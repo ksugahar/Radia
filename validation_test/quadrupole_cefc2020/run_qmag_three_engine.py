@@ -37,7 +37,7 @@ import radia  # noqa: E402
 import qmag_case as Q  # noqa: E402
 from run_qmag_hdiv import _load_engines, parse_case  # noqa: E402
 from radia.kelvin_identify_ngsolve import detect_kelvin_offset, HasKelvinIdentification  # noqa: E402
-from radia.vim import mesh_conformity_report  # noqa: E402
+from radia.vim import MeshConformityReport  # noqa: E402
 
 SCHEMA = "radia.qmag-cefc2020-three-engine.v1"
 GAUSS_2 = (-1.0 / np.sqrt(3.0), 1.0 / np.sqrt(3.0))
@@ -161,7 +161,7 @@ def main(argv=None) -> int:
     else:
         with ng.TaskManager():
             hdiv_mesh = ng.Mesh(str(options.hdiv_mesh.resolve()))
-        conformity = mesh_conformity_report(hdiv_mesh)
+        conformity = MeshConformityReport(hdiv_mesh)
         if not conformity["conforming"]:
             raise RuntimeError(f"non-conforming HDiv mesh: {conformity}")
         field, diag = engines.solve_hdiv(

@@ -230,7 +230,7 @@ _LANES = {
 
 
 def _nonlinear_solve(case, lane, load):
-    from radia.mixed_omega_newton import solve_magnetostatic_mixed_total_reduced_omega_newton_kelvin
+    from radia.mixed_omega_newton import SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin
 
     mesh, source, potential, table = case
     common = dict(bh_table=table, nonlinear_materials=("total",), reduced_materials=("reduced",),
@@ -238,7 +238,7 @@ def _nonlinear_solve(case, lane, load):
                   dirichlet_bbbnd="GND", kelvin_mats=(), reduced_source_load=load,
                   bonus_intorder=SOURCE_BONUS_INTORDER)
     with ng.TaskManager():
-        return solve_magnetostatic_mixed_total_reduced_omega_newton_kelvin(
+        return SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
             mesh, source, potential, 1.0, (3.0, 0.0, 0.0), tolerance=1e-8,
             residual_tolerance=1e-10, **_LANES[lane], **common)
 

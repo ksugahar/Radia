@@ -191,7 +191,7 @@ def _solve_ellipsoid(mesh, axes, direction, radius, offset, order, mu_r,
     vector = VectorPotentialSolver(mesh, iron_domains="iron", mu_r=mu_r, order=order,
                                    kelvin_region="kelvin", kelvin_radius=radius,
                                    kelvin_center=offset)
-    vector.set_source_cf(MU_0 * source, kelvin_source_cf=ng.CoefficientFunction((0., 0., 0.)))
+    vector.SetSourceCoefficientFunction(MU_0 * source, kelvin_source_cf=ng.CoefficientFunction((0., 0., 0.)))
     vector.solve_linear(dirichlet="", solver="sparsecholesky", eps=1e-10,
                         kelvin_eps=1e-10, bonus_intorder=assembly_bonus)
     a_seconds = perf_counter() - started

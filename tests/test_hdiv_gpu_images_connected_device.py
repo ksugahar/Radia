@@ -3,7 +3,7 @@
 Guards: on a one-cell polar sector, which holds both vertices of each identified pair, straight and with a Q2 deformation,
 BDM1 and BDM2, the device energy operator on the dense and the compressed routes, the mass and the linear solve on
 ``Compress(Periodic(HDiv))`` agree with the CPU operators of that space on identical inputs, also when a master carries the
-larger number of its pair (seams renumbered by ``renumber_periodic_seam``). A two-cell sector reproduces the explicit ring.
+larger number of its pair (seams renumbered by ``RenumberPeriodicSeam``). A two-cell sector reproduces the explicit ring.
 Wrong orientation classes, a seam face left in the skin, a missing image sum or an unmapped DOF move these far beyond the
 detectors. A labeled seam without the pair, a sector without identifications, an antiperiodic pair and seam numberings
 that NGSolve would tie to the wrong face refuse.
@@ -102,7 +102,7 @@ def cuda():
 @pytest.fixture(scope="module")
 def meshes(tmp_path_factory):
     import ngsolve as ng
-    from radia.vim import renumber_periodic_seam
+    from radia.vim import RenumberPeriodicSeam
     root = tmp_path_factory.mktemp("connected")
     raw = dict(sector=_yoke(1, 12), sector2=_yoke(2, 8), ring2=_yoke(2, 8, ring=True),
                unidentified=_yoke(1, 12, identified=False),
@@ -111,7 +111,7 @@ def meshes(tmp_path_factory):
                untied=_yoke(1, 12, numbering=[5, 3, 6, 4, 0, 1, 7, 2]))
     # Renumber the geometry-free construction before .vol loading can attach a geometry object.
     for name in ("shuffled", "swapped"):
-        raw[name] = renumber_periodic_seam(ng.Mesh(raw[name + "_raw"]), SEAM).ngmesh
+        raw[name] = RenumberPeriodicSeam(ng.Mesh(raw[name + "_raw"]), SEAM).ngmesh
     meshes = {name: root/f"{name}.vol" for name in raw}
     for name, mesh in raw.items():
         mesh.Save(str(meshes[name]))

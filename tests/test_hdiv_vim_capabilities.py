@@ -4,7 +4,7 @@ import pytest
 
 pytest.importorskip("ngsolve")
 
-from radia.vim import hdiv_capabilities  # noqa: E402
+from radia.vim import HDivCapabilities  # noqa: E402
 from radia.vim._capabilities import validate_hdiv_configuration  # noqa: E402
 
 
@@ -12,7 +12,7 @@ def test_capability_table_is_dimension_and_topology_explicit():
     table = {
         (c.dimension, c.topology, c.hdiv_order):
             (c.geometry_orders, c.recommended_geometry_order)
-        for c in hdiv_capabilities()
+        for c in HDivCapabilities()
     }
     assert table[(2, "quad", 1)] == ((1, 2), 2)
     assert table[(2, "quad", 2)] == ((1, 2, 3), 3)
@@ -22,7 +22,7 @@ def test_capability_table_is_dimension_and_topology_explicit():
     # Broken RT0 builds the topology operator but is not a solve order.
     solve_orders = {
         (c.dimension, c.topology, c.hdiv_order): c.production_solve
-        for c in hdiv_capabilities()}
+        for c in HDivCapabilities()}
     assert solve_orders[(3, "tet", 0)] is False
     assert solve_orders[(3, "hex", 0)] is False
     assert all(value for key, value in solve_orders.items() if key[2] > 0)

@@ -28,7 +28,7 @@ import radia  # noqa: E402
 
 import qmag_case as Q  # noqa: E402
 from radia import vim  # noqa: E402
-from radia.vim import mesh_conformity_report  # noqa: E402
+from radia.vim import MeshConformityReport  # noqa: E402
 
 SCHEMA = "radia.qmag-cefc2020-multipoles.v1"
 
@@ -114,7 +114,7 @@ def main(argv=None) -> int:
     options = parser.parse_args(argv)
     mesh_path = options.mesh.resolve()
     mesh = ng.Mesh(str(mesh_path))
-    conformity = mesh_conformity_report(mesh)
+    conformity = MeshConformityReport(mesh)
     if not conformity["conforming"]:
         raise RuntimeError(f"non-conforming iron mesh: {conformity}")
     points = circle_points(options.radius, options.n_phi)

@@ -9,8 +9,8 @@ import numpy as np
 import ngsolve as ng
 
 from radia.planar_materials import (
-    per_region_chi as _region_chi_for,
-    per_region_law as _per_region_law_mats,
+    PerRegionChi as _region_chi_for,
+    PerRegionLaw as _per_region_law_mats,
     region_ids as _region_ids,
 )
 
@@ -63,7 +63,7 @@ def _element_materials(mesh):
     return [el.mat for el in mesh.Elements(ng.VOL)]
 
 
-def per_region_chi(mesh, mu_r_dict):
+def PerRegionChi(mesh, mu_r_dict):
     """Per-element chi from a ``{region_name: mu_r}`` dict."""
     return _region_chi_for(_element_materials(mesh), mu_r_dict)
 
@@ -94,12 +94,12 @@ def _pm_hard_M(mesh, pm, mats, nElem):
     return M
 
 
-def per_region_law(mesh, bh_dict):
+def PerRegionLaw(mesh, bh_dict):
     """Per-element ``(M_of_h, chi_sec, chi0)`` from a ``{region: B-H table}`` dict."""
     return _per_region_law_mats(_element_materials(mesh), bh_dict)
 
 
 # Private compatibility names for modules that share these helpers internally.
 _M_avg = M_avg
-_per_region_chi = per_region_chi
-_per_region_law = per_region_law
+_per_region_chi = PerRegionChi
+_per_region_law = PerRegionLaw

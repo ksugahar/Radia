@@ -97,7 +97,7 @@ def main():
 
     solver = ScalarPotentialSolver(mesh, iron_domains='iron',
                                   mu_r=1000, order=2)
-    solver.set_source_from_radia(mag, resolution=31)
+    solver.SetSourceFromRadia(mag, resolution=31)
     phi_gf = solver.solve(method='single')
 
     # Step 4: Get results

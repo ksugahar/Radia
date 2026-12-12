@@ -50,5 +50,5 @@ def test_kelvin_knowledge_points_to_executable_newton_route():
     assert "9e16dc212" in kelvin
     for guidance in (kelvin, get_electromagnet_documentation("kelvin_workflow"),
                      get_radia_documentation("vector_potential")):
-        assert "solve_nonlinear_newton" in guidance
+        assert "SolveNonlinearNewton" in guidance
         assert "kelvin" in guidance

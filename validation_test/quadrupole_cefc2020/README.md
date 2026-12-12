@@ -53,7 +53,7 @@ python run_qmag_three_engine.py --fem-mesh private-runtime-path --fem-mesh-repor
 ```
 
 The HEX mesh builder writes conforming z-swept HEX (imprint/merge, per-volume
-explicit sweep, `check-vol` and `radia.vim.mesh_conformity_report` gates).  The
+explicit sweep, `check-vol` and `radia.vim.MeshConformityReport` gates).  The
 solves are heavy (one charge Gram per HDiv case, a 183k-element Kelvin FEM per
 formulation) and run on compute-host, one job at a time; results are committed under
 `results/` with the host name in the file name.

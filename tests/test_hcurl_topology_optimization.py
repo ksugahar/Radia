@@ -4,17 +4,17 @@ from ngsolve.meshes import MakeStructured3DMesh
 from types import SimpleNamespace
 
 from radia.hcurl_topology_optimization import (
-    assemble_ngsolve_hcurl_resistance_shape_tangents,
+    AssembleNGSolveHCurlResistanceShapeTangents,
     HCurlJouleLoadCase,
     HCurlConductivityInterpolation,
     HCurlMultiFrequencyJouleLinearization,
-    linearize_and_solve_hcurl_sheet_joule_lp,
-    linearize_and_solve_hcurl_activation_sheet_joule_lp,
-    linearize_hcurl_joule_loss_from_ngsolve,
-    linearize_hcurl_multifrequency_joule_loss_from_ngsolve,
-    linearize_hcurl_multifrequency_activation_joule_loss_from_ngsolve,
-    optimize_hcurl_eddy_bubble_hex_sheet,
-    solve_hcurl_joule_lp,
+    LinearizeAndSolveHCurlSheetJouleLinearProgram,
+    LinearizeAndSolveHCurlActivationSheetJouleLinearProgram,
+    LinearizeHCurlJouleLossFromNGSolve,
+    LinearizeHCurlMultifrequencyJouleLossFromNGSolve,
+    LinearizeHCurlMultifrequencyActivationJouleLossFromNGSolve,
+    OptimizeHCurlEddyBubbleHexahedralSheet,
+    SolveHCurlJouleLinearProgram,
 )
 from radia import vim
 
@@ -26,14 +26,14 @@ def test_ngsolve_hcurl_resistance_piola_scaling_derivative():
     scaling=ng.GridFunction(space);scaling.Set(ng.CF((ng.x,ng.y,ng.z)))
     vectors=np.random.default_rng(72).normal(size=(fes.ndof,2))
     with ng.TaskManager():
-        result=assemble_ngsolve_hcurl_resistance_shape_tangents(
+        result=AssembleNGSolveHCurlResistanceShapeTangents(
             fes,vectors,[scaling],conductivity=5.8e7)
     np.testing.assert_allclose(result.jacobian[0],-result.matrix,
         rtol=2e-12,atol=2e-20)
 
 
 def test_hcurl_joule_modal_lp_obeys_bounds_move_and_volume():
-    result=solve_hcurl_joule_lp([.5,.5],[-2.,1.],move_limit=.2,
+    result=SolveHCurlJouleLinearProgram([.5,.5],[-2.,1.],move_limit=.2,
         lower_bounds=0.,upper_bounds=1.,volume_gradient=[1.,1.],volume_limit=0.)
     assert np.all(np.abs(result.delta)<=.2+1e-12)
     assert np.sum(result.delta)<=1e-12
@@ -51,7 +51,7 @@ def test_gettrafo_hcurl_joule_complex_adjoint_closes_scaling_tangent():
     space=ng.VectorH1(mesh,order=1)
     scaling=ng.GridFunction(space);scaling.Set(ng.CF((ng.x,ng.y,ng.z)))
     with ng.TaskManager():
-        result=linearize_hcurl_joule_loss_from_ngsolve(mesh=mesh,fes=fes,
+        result=LinearizeHCurlJouleLossFromNGSolve(mesh=mesh,fes=fes,
             vectors=vectors[:,None],interaction=interaction,
             deformation_modes=[scaling],frequency_hz=100.,rhs=[1.],
             conductivity=5.8e7)
@@ -76,10 +76,10 @@ def test_multifrequency_joule_objective_and_gradient_are_weighted_adjoint_sum():
     cases=(HCurlJouleLoadCase(50.,np.array([1.+.2j]),.25),
            HCurlJouleLoadCase(500.,np.array([.7-.1j]),1.5))
     with ng.TaskManager():
-        result=linearize_hcurl_multifrequency_joule_loss_from_ngsolve(
+        result=LinearizeHCurlMultifrequencyJouleLossFromNGSolve(
             mesh=mesh,fes=fes,vectors=vectors[:,None],interaction=interaction,
             deformation_modes=[scaling],load_cases=cases,conductivity=5.8e7)
-        singles=[linearize_hcurl_joule_loss_from_ngsolve(
+        singles=[LinearizeHCurlJouleLossFromNGSolve(
             mesh=mesh,fes=fes,vectors=vectors[:,None],interaction=interaction,
             deformation_modes=[scaling],frequency_hz=case.frequency_hz,
             rhs=case.rhs,conductivity=5.8e7) for case in cases]
@@ -92,12 +92,12 @@ def test_multifrequency_joule_objective_and_gradient_are_weighted_adjoint_sum():
 def test_sheet_lp_adapter_maps_analytic_modes_without_inventing_topology_gradient(monkeypatch):
     import radia.hcurl_topology_optimization as ht
     linearization=HCurlMultiFrequencyJouleLinearization((),3.,np.array([-2.]),np.array([1.]))
-    monkeypatch.setattr(ht,"linearize_hcurl_multifrequency_joule_loss_from_ngsolve",
+    monkeypatch.setattr(ht,"LinearizeHCurlMultifrequencyJouleLossFromNGSolve",
         lambda **kwargs:linearization)
     state=SimpleNamespace(normal_displacement=np.zeros(2),thickness=np.ones(2),
         activation=np.ones(2))
     mapping=np.array([[1.,-1.,0.,0.,0.,0.]])
-    step=linearize_and_solve_hcurl_sheet_joule_lp(state=state,mesh=None,fes=None,
+    step=LinearizeAndSolveHCurlSheetJouleLinearProgram(state=state,mesh=None,fes=None,
         vectors=None,interaction=None,deformation_modes=[object()],load_cases=[object()],
         design_mode_jacobian=mapping,area=np.ones(2),volume_max=2.,
         displacement_move=.1,thickness_move=0.,activation_move=0.,
@@ -113,13 +113,13 @@ def test_hcurl_hex_driver_rebuilds_step_inputs_after_mesh_update(monkeypatch):
     states=[SimpleNamespace(mesh=SimpleNamespace(name="initial")),
             SimpleNamespace(mesh=SimpleNamespace(name="remeshed"))]
     seen=[]
-    monkeypatch.setattr(ht,"linearize_and_solve_hcurl_sheet_joule_lp",
+    monkeypatch.setattr(ht,"LinearizeAndSolveHCurlSheetJouleLinearProgram",
         lambda **kwargs:seen.append((kwargs["state"],kwargs["mesh"],kwargs["token"])) or "step")
     def fake_driver(initial_state,*,linearize_step,**kwargs):
         assert initial_state is states[0] and kwargs["sentinel"]==7
         return [linearize_step(state) for state in states]
     monkeypatch.setattr(sm,"optimize_hex_sheet_topology",fake_driver)
-    result=optimize_hcurl_eddy_bubble_hex_sheet(states[0],
+    result=OptimizeHCurlEddyBubbleHexahedralSheet(states[0],
         build_step_inputs=lambda state:{"token":state.mesh.name},sentinel=7)
     assert result==["step","step"]
     assert [(mesh.name,token) for _,mesh,token in seen]==[
@@ -138,7 +138,7 @@ def test_eddy_bubble_activation_adjoint_matches_objective_regression_fd():
     law=HCurlConductivityInterpolation(5.8e7,2.0e5,2.3)
     cases=(HCurlJouleLoadCase(240.,np.array([1.+.15j]),1.),)
     with ng.TaskManager():
-        result=linearize_hcurl_multifrequency_activation_joule_loss_from_ngsolve(
+        result=LinearizeHCurlMultifrequencyActivationJouleLossFromNGSolve(
             mesh=mesh,fes=fes,vectors=vectors[:,None],interaction=interaction,
             activation=rho,load_cases=cases,conductivity=law,
             inductance_power=1.4)
@@ -169,7 +169,7 @@ def test_eddy_bubble_cellwise_activation_gradient_keeps_element_locality():
     case=(HCurlJouleLoadCase(120.,np.array([1.-.1j])),)
     rho=np.linspace(.45,.8,mesh.ne)
     def evaluate(values):
-        return linearize_hcurl_multifrequency_activation_joule_loss_from_ngsolve(
+        return LinearizeHCurlMultifrequencyActivationJouleLossFromNGSolve(
             mesh=mesh,fes=fes,vectors=vectors[:,None],interaction=interaction,
             activation=values,load_cases=case,conductivity=law,
             inductance_power=1.2)
@@ -187,11 +187,11 @@ def test_activation_sheet_lp_updates_only_material_topology(monkeypatch):
     linearization=HCurlMultiFrequencyJouleLinearization(
         (),1.,np.array([-2.,1.]),np.array([1.]))
     monkeypatch.setattr(ht,
-        "linearize_hcurl_multifrequency_activation_joule_loss_from_ngsolve",
+        "LinearizeHCurlMultifrequencyActivationJouleLossFromNGSolve",
         lambda **kwargs:linearization)
     state=SimpleNamespace(normal_displacement=np.zeros(2),
         thickness=np.ones(2),activation=np.array([.5,.5]))
-    step=linearize_and_solve_hcurl_activation_sheet_joule_lp(
+    step=LinearizeAndSolveHCurlActivationSheetJouleLinearProgram(
         state=state,mesh=None,fes=None,vectors=None,interaction=None,
         load_cases=None,conductivity=None,area=np.ones(2),volume_max=1.,
         activation_move=.2)

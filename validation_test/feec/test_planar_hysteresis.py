@@ -1,7 +1,7 @@
 """Golden lock for the SHARED 2D play-hysteresis demag (radia.planar_hysteresis + the
 PrandtlIshlinskiiMaterial operator) on the direct-N + Newton framework.
 
-Gates: play tangent (chi_inc == finite-diff); anhysteretic limit (eta=0 == linear demag); the full
+Gates: play tangent (ChiIncident == finite-diff); anhysteretic limit (eta=0 == linear demag); the full
 direct-N Newton disk loop == the independent scalar reference M = play(H_ext - D M), D=1/2; 2nd-cycle
 loop closure; nonzero remanence + coercivity; Newton fail-loud.
 """
@@ -26,14 +26,14 @@ def _disk(maxh=0.3):
 
 def _scalar_ref(play, H_seq, D=0.5):
     """1D reference: M = play(H_ext - D M) per step (single site)."""
-    p = play.fresh_state(1)
+    p = play.FreshState(1)
     M = 0.0
     out = []
     for Hext in H_seq:
         for _ in range(200):
             H = np.array([Hext - D * M])
             F = M - play.M(H, p)[0]
-            J = 1.0 + play.chi_inc(H, p)[0] * D
+            J = 1.0 + play.ChiIncident(H, p)[0] * D
             Mn = M - F / J
             if abs(Mn - M) < 1e-13 * max(abs(Mn), 1.0):
                 M = Mn; break
@@ -45,11 +45,11 @@ def _scalar_ref(play, H_seq, D=0.5):
 
 def test_play_tangent():
     play = radia.PrandtlIshlinskiiMaterial(ETA, W)
-    p = play.advance(np.array([0.3]), play.fresh_state(1))
+    p = play.advance(np.array([0.3]), play.FreshState(1))
     H = np.array([0.5]); dh = 1e-6
     fd = (play.M(H + dh, p)[0] - play.M(H - dh, p)[0]) / (2 * dh)
-    assert abs(play.chi_inc(H, p)[0] - fd) < 1e-6, (play.chi_inc(H, p)[0], fd)
-    assert np.all(play.chi_inc(np.linspace(-3, 3, 50), np.zeros((50, len(ETA)))) >= 0)   # always >= 0
+    assert abs(play.ChiIncident(H, p)[0] - fd) < 1e-6, (play.ChiIncident(H, p)[0], fd)
+    assert np.all(play.ChiIncident(np.linspace(-3, 3, 50), np.zeros((50, len(ETA)))) >= 0)   # always >= 0
 
 
 def test_anhysteretic_limit_is_linear_demag():

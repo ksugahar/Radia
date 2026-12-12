@@ -122,7 +122,7 @@ foliated fields). The concrete open questions:
    HDiv-VIM in the convex B-input / `A⁺` form (the de Rham-dual Newton) stay
    well-conditioned at the knee where the M-Picard diverges? Validate against
    the scalar sphere fixed point `H_int = 3H₀/(μ_r(H_int)+2)` and then a
-   `div M ≠ 0` body. (The existing `solve_nonlinear_newton` already gives the
+   `div M ≠ 0` body. (The existing `SolveNonlinearNewton` already gives the
    right answer via a damped Newton; the question is whether the convex form
    removes the damping/warmstart heuristics.)
 

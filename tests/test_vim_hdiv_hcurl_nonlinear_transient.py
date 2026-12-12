@@ -9,8 +9,8 @@ from radia.vim import (
     CoupleHybridVIMWithHDivMMM,
     MagnetizationBasis,
     SampledCurrentBasis,
-    solve_hdiv_hcurl_nonlinear_transient,
-    solve_hdiv_hcurl_transient,
+    SolveHDivHCurlNonlinearTransient,
+    SolveHDivHCurlTransient,
 )
 
 
@@ -77,7 +77,7 @@ def _rectangular_coupling_system():
 
 
 def test_nonlinear_driver_accepts_rectangular_magnetic_eddy_coupling():
-    result = solve_hdiv_hcurl_nonlinear_transient(
+    result = SolveHDivHCurlNonlinearTransient(
         _rectangular_coupling_system(),
         [0.0, 1.0e-3],
         bh_curve=_linear_bh(),
@@ -96,14 +96,14 @@ def test_linear_bh_matches_existing_transient_driver():
     system = _system()
     times = [0.0, 1.0e-3, 2.0e-3]
     demag = np.asarray([[1.999]])
-    linear = solve_hdiv_hcurl_transient(
+    linear = SolveHDivHCurlTransient(
         system,
         times,
         magnetic_operator=np.asarray([[2.0]]),
         magnetic_rhs=np.asarray([1.0]),
         mu=1.0,
     )
-    nonlinear = solve_hdiv_hcurl_nonlinear_transient(
+    nonlinear = SolveHDivHCurlNonlinearTransient(
         system,
         times,
         bh_curve=_linear_bh(),
@@ -126,7 +126,7 @@ def test_linear_bh_matches_existing_transient_driver():
 def test_saturating_bh_runs_coupled_newton_and_changes_response():
     system = _system()
     times = [0.0, 1.0e-3, 2.0e-3, 3.0e-3]
-    linear = solve_hdiv_hcurl_nonlinear_transient(
+    linear = SolveHDivHCurlNonlinearTransient(
         system,
         times,
         bh_curve=_linear_bh(mu_r=20.0),
@@ -135,7 +135,7 @@ def test_saturating_bh_runs_coupled_newton_and_changes_response():
         mu=1.0,
         residual_tolerance=1.0e-9,
     )
-    saturating = solve_hdiv_hcurl_nonlinear_transient(
+    saturating = SolveHDivHCurlNonlinearTransient(
         system,
         times,
         bh_curve=np.asarray(
@@ -163,7 +163,7 @@ def test_saturating_bh_runs_coupled_newton_and_changes_response():
 
 def test_nonlinear_driver_requires_demag_contract():
     with pytest.raises(ValueError, match="demag_operator"):
-        solve_hdiv_hcurl_nonlinear_transient(
+        SolveHDivHCurlNonlinearTransient(
             _system(),
             [0.0, 1.0e-3],
             bh_curve=_linear_bh(),
@@ -174,7 +174,7 @@ def test_nonlinear_driver_requires_demag_contract():
 
 def test_nonlinear_driver_rejects_nonmonotone_bh():
     with pytest.raises(ValueError, match="strictly increasing"):
-        solve_hdiv_hcurl_nonlinear_transient(
+        SolveHDivHCurlNonlinearTransient(
             _system(),
             [0.0, 1.0e-3],
             bh_curve=np.asarray([[0.0, 0.0], [1.0, 2.0], [2.0, 1.0]]),

@@ -61,7 +61,7 @@ from radia.kelvin_solver import (  # noqa: E402
 )
 from radia.picard_acceleration import ConstrainedAndersonAccelerator  # noqa: E402
 from radia.mixed_omega_newton import (  # noqa: E402
-    solve_magnetostatic_mixed_total_reduced_omega_newton_kelvin,
+    SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin,
     MixedOmegaNewtonNotConverged)
 from radia.vector_potential_solver import (  # noqa: E402
     _build_nu_of_b_interpolator,
@@ -1021,7 +1021,7 @@ def solve_mixed_omega_box(mesh: ng.Mesh, coil: int, material, *, nonlinear: bool
     with ng.TaskManager():
         if nonlinear:
             try:
-                result = solve_magnetostatic_mixed_total_reduced_omega_newton_kelvin(
+                result = SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
                     mesh, source_h, hodge["potential"], 1.0, (10.0, 0.0, 0.0),
                     bh_table=material, nonlinear_materials=("iron",),
                     tolerance=float(tolerance), max_iterations=int(max_iterations),

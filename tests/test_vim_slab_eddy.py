@@ -4,8 +4,8 @@ import pytest
 
 from radia.vim import (
     ConductiveSlab,
-    parallel_slab_exact_response,
-    refine_parallel_slab_reduced,
+    ParallelSlabExactResponse,
+    RefineParallelSlabReduced,
     slab_surface_model,
     solve_parallel_slab_reduced,
 )
@@ -22,7 +22,7 @@ SLAB = ConductiveSlab(
 @pytest.mark.parametrize("frequency_hz", [100.0, 1.0e4, 1.0e6])
 def test_parallel_slab_p1_converges_to_closed_form(frequency_hz):
     result = solve_parallel_slab_reduced(SLAB, frequency_hz, elements=128)
-    expected = parallel_slab_exact_response(SLAB, frequency_hz)
+    expected = ParallelSlabExactResponse(SLAB, frequency_hz)
     relative_error = abs(result["effective_relative_permeability"] - expected) / abs(expected)
     assert relative_error < 0.012
     assert result["normalized_algebraic_residual"] < 1.0e-10
@@ -30,7 +30,7 @@ def test_parallel_slab_p1_converges_to_closed_form(frequency_hz):
 
 
 def test_refinement_ledger_resolves_high_frequency_skin_depth():
-    ledger = refine_parallel_slab_reduced(SLAB, [100.0, 1.0e4, 1.0e6])
+    ledger = RefineParallelSlabReduced(SLAB, [100.0, 1.0e4, 1.0e6])
     assert ledger["levels"] == [64, 96, 128]
     assert ledger["final_max_relative_change"] < 0.01
     assert min(row["elements_per_skin_depth"] for row in ledger["final_rows"]) >= 4.0

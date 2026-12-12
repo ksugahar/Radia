@@ -52,7 +52,7 @@ def _nonlinear_case_data():
 
 
 def test_nonlinear_memoisation_leaves_the_newton_p2_solution_unchanged(nonlinear_case):
-    from radia.mixed_omega_newton import solve_magnetostatic_mixed_total_reduced_omega_newton_kelvin as solve
+    from radia.mixed_omega_newton import SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin as solve
 
     mesh, source, potential, harmonic, table = nonlinear_case
     common = dict(bh_table=table, nonlinear_materials=("total",), reduced_materials=("reduced",),

@@ -347,7 +347,7 @@ A simultaneous update of bulk nonlinear B-H and local ESIM is a separate
 double-nonlinear constitutive iteration and remains open.
 
 Geometry order and HDiv order are independent Piola-FEM choices.  The
-authoritative table is `radia.vim.hdiv_capabilities()`: in 2D, BDM1 supports
+authoritative table is `radia.vim.HDivCapabilities()`: in 2D, BDM1 supports
 geometry orders 1/2 (Q2 recommended) and BDM2 supports 1/2/3 (Q3 recommended);
 in 3D, TET/HEX/WEDGE BDM1 and BDM2 expose geometry orders 1/2 (P2/Q2
 recommended).  A combination outside the table fails loudly.  In particular,

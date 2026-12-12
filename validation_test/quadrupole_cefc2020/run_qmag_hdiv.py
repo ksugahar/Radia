@@ -66,7 +66,7 @@ from qmag_source import require_radia_source as _require_radia_source  # noqa: E
 _require_radia_source(RADIA_SOURCE, radia.__file__, REPO / "src")
 
 import qmag_case as Q  # noqa: E402
-from radia.vim import mesh_conformity_report  # noqa: E402
+from radia.vim import MeshConformityReport  # noqa: E402
 
 CTYPE_RUNNER_PATH = REPO / "validation_test" / "c_type_three_engine" / "run_three_engine.py"
 SCHEMA = "radia.qmag-cefc2020-hdiv-result.v1"
@@ -170,7 +170,7 @@ def main(argv=None) -> int:
         raise FileNotFoundError(mesh_path)
     with ng.TaskManager():
         mesh = ng.Mesh(str(mesh_path))
-    conformity = mesh_conformity_report(mesh)
+    conformity = MeshConformityReport(mesh)
     if not conformity["conforming"]:
         raise RuntimeError(f"non-conforming iron mesh: {conformity}")
     if set(mesh.GetMaterials()) != {"iron"}:

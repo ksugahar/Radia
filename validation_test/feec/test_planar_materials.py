@@ -18,10 +18,10 @@ def _chi_from_axis(chi_par, chi_perp, easy_deg=0.0):
 
 
 def test_law_from_table_basics():
-    H, M, chi0 = pm.hm_arrays(BH)
+    H, M, chi0 = pm.FieldStrengthMagnetizationArrays(BH)
     assert H[0] == 0.0 and np.all(np.diff(H) > 0)
     np.testing.assert_allclose(M, np.asarray(BH)[:, 1] / MU0 - H, rtol=0, atol=1e-6)
-    M_of_h, chi_sec, c0 = pm.law_from_table(BH)
+    M_of_h, chi_sec, c0 = pm.LawFromTable(BH)
     assert c0 == chi0 and chi0 > 0
     assert np.allclose(M_of_h(H), M, rtol=1e-12, atol=1e-6)   # the curve passes through every row
     assert np.isclose(M_of_h(np.array([1e9]))[0], M[-1])      # clamps at Msat beyond Hmax
@@ -36,14 +36,14 @@ def test_planar_law_is_the_3d_pchip_law():
     from radia.vim._nonlinear import _bh_table_funcs
     H, B = np.asarray(BH).T
     Mof3, _, _, _, _ = _bh_table_funcs(H, B)
-    M_of_h, _, _ = pm.law_from_table(BH)
+    M_of_h, _, _ = pm.LawFromTable(BH)
     h = np.concatenate([np.linspace(0.0, 20000.0, 401), [3e4, 1e6]])
     assert np.allclose(M_of_h(h), [Mof3(x) for x in h], rtol=1e-13, atol=1e-6)
 
 
 def test_planar_law_is_c1_at_table_rows():
     """PCHIP keeps dM/dH continuous at a row; the old piecewise-linear M(H) jumped there."""
-    M_of_h, _, _ = pm.law_from_table(BH)
+    M_of_h, _, _ = pm.LawFromTable(BH)
     for row in (200.0, 800.0, 3000.0):
         d = 1e-3
         left = (M_of_h(np.array([row])) - M_of_h(np.array([row - d])))[0] / d
@@ -53,26 +53,26 @@ def test_planar_law_is_c1_at_table_rows():
 
 def test_bad_tables_fail_loud():
     with pytest.raises(ValueError):
-        pm.hm_arrays([[0, 0], [100, 0.1]])                    # < 3 rows
+        pm.FieldStrengthMagnetizationArrays([[0, 0], [100, 0.1]])                    # < 3 rows
     with pytest.raises(ValueError):
-        pm.hm_arrays([[0, 0], [100, 0.1], [100, 0.2], [200, 0.3]])   # non-increasing H
+        pm.FieldStrengthMagnetizationArrays([[0, 0], [100, 0.1], [100, 0.2], [200, 0.3]])   # non-increasing H
     with pytest.raises(ValueError):
-        pm.hm_arrays([[0, 0], [1e6, 0.1], [2e6, 0.2], [3e6, 0.3]])   # B < mu0 H -> not soft iron
+        pm.FieldStrengthMagnetizationArrays([[0, 0], [1e6, 0.1], [2e6, 0.2], [3e6, 0.3]])   # B < mu0 H -> not soft iron
 
 
 def test_per_region_law_and_chi():
     mats = ["a", "a", "b", "b", "b"]
     BH_B = [[0.0, 0.0], [150.0, 0.60], [600.0, 1.30], [2500.0, 1.75], [20000.0, 2.05]]
-    M_of_h, chi_sec, chi0_e = pm.per_region_law(mats, {"a": BH, "b": BH_B})
+    M_of_h, chi_sec, chi0_e = pm.PerRegionLaw(mats, {"a": BH, "b": BH_B})
     assert chi0_e.shape == (5,) and np.all(chi0_e[:2] == chi0_e[0]) and np.all(chi0_e[2:] == chi0_e[2])
     h = np.full(5, 50.0)
-    _, sec_a, _ = pm.law_from_table(BH)
-    _, sec_b, _ = pm.law_from_table(BH_B)
+    _, sec_a, _ = pm.LawFromTable(BH)
+    _, sec_b, _ = pm.LawFromTable(BH_B)
     assert np.allclose(chi_sec(h), np.r_[sec_a(h[:2]), sec_b(h[2:])])   # each element reads its region
-    chi = pm.per_region_chi(mats, {"a": 1000.0, "b": 500.0})
+    chi = pm.PerRegionChi(mats, {"a": 1000.0, "b": 500.0})
     assert np.allclose(chi[:2], 999.0) and np.allclose(chi[2:], 499.0)
     with pytest.raises(ValueError):
-        pm.per_region_chi(mats, {"a": 1000.0})               # region 'b' missing -> fail loud
+        pm.PerRegionChi(mats, {"a": 1000.0})               # region 'b' missing -> fail loud
 
 
 def test_chi_tensor_uniaxial():
@@ -94,4 +94,4 @@ def test_chi_tensor_uniaxial():
 def test_hdiv_imports_the_canonical_law():
     """_vim2d imports the SAME law object from planar_materials (no per-method copy)."""
     from radia.vim import _vim2d
-    assert _vim2d._law_from_table is pm.law_from_table
+    assert _vim2d._law_from_table is pm.LawFromTable

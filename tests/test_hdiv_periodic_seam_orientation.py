@@ -4,7 +4,7 @@ Guards: on one straight HEX sector cell (fold 12) with three vertex numberings o
 ``Compress(Periodic(HDiv))`` space reproduces the seam-varying periodic field f = (-y, x, 0) (1e5/0.04) (1 + 50 z) to
 round-off at BDM1 and BDM2. Its exact squared L2 norm (32914.709526) is integrated on the mesh, independently of the
 reduced space. A numbering whose seam faces order their vertices unlike their image is refused before NGSolve ties it.
-``renumber_periodic_seam`` repairs such a mesh and moves slave vertices only. With the stock tie, the swapped numbering
+``RenumberPeriodicSeam`` repairs such a mesh and moves slave vertices only. With the stock tie, the swapped numbering
 loses 1.5e-2 (p1) and 8.5e-3 (p2) of the norm, because NGSolve ties its slave face to a non-seam face.
 Assumes: the field is in both spaces on this straight cell; exact representability is the oracle, so 1e-12 is a
 round-off bound, not an accuracy criterion. The check is conservative: it also refuses the shuffled numbering, whose
@@ -79,9 +79,9 @@ def test_a_misoriented_seam_numbering_refuses(name):
 @pytest.mark.parametrize("order", [1, 2])
 @pytest.mark.parametrize("name", list(NUMBERINGS))
 def test_the_renumbered_seam_reproduces_a_periodic_field(name, order):
-    from radia.vim import renumber_periodic_seam
+    from radia.vim import RenumberPeriodicSeam
     raw = _cell(NUMBERINGS[name])
-    fixed = renumber_periodic_seam(raw, SEAM)
+    fixed = RenumberPeriodicSeam(raw, SEAM)
     slaves = {int(getattr(b, "nr", b)) for _a, b, _n in raw.ngmesh.GetIdentifications()}
     moved = [k + 1 for k, (p, q) in enumerate(zip(raw.ngmesh.Coordinates(), fixed.ngmesh.Coordinates())) if not np.array_equal(p, q)]
     assert set(moved) <= slaves, f"{name}: non-slave vertices moved: {moved} slaves {sorted(slaves)}"
@@ -93,7 +93,7 @@ def test_the_renumbered_seam_reproduces_a_periodic_field(name, order):
 def test_the_seam_contract_refuses_other_identification_types_empty_seams_and_cad_bound_meshes():
     from netgen.meshing import IdentificationType
     from netgen.occ import Box, OCCGeometry
-    from radia.vim import check_periodic_seam_orientation, renumber_periodic_seam
+    from radia.vim import check_periodic_seam_orientation, RenumberPeriodicSeam
     closing = _cell(None)
     pairs = closing.ngmesh.GetIdentifications()
     closing = _cell(None, identified=False)
@@ -106,4 +106,4 @@ def test_the_seam_contract_refuses_other_identification_types_empty_seams_and_ca
         check_periodic_seam_orientation(_cell(None), ("skin_a", "skin_b"))
     cad = ng.Mesh(OCCGeometry(Box((0, 0, 0), (1, 1, 1))).GenerateMesh(maxh=0.5))
     with pytest.raises(ValueError, match="OCCGeometry"):
-        renumber_periodic_seam(cad, SEAM)
+        RenumberPeriodicSeam(cad, SEAM)

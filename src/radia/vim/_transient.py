@@ -68,7 +68,7 @@ def _surface_value(surface_impedance, step: int, time_s: float, dt: float):
         scale = max(float(np.linalg.norm(matrix)), 1.0)
         if np.linalg.norm(matrix.imag) > 1.0e-12 * scale:
             raise ValueError(
-                "solve_hdiv_hcurl_transient requires real instantaneous surface "
+                "SolveHDivHCurlTransient requires real instantaneous surface "
                 "resistance; use a convolution-quadrature driver for complex ESIM/SIBC"
             )
         return value
@@ -76,7 +76,7 @@ def _surface_value(surface_impedance, step: int, time_s: float, dt: float):
     scale = max(float(np.linalg.norm(array)), 1.0)
     if np.iscomplexobj(array) and np.linalg.norm(array.imag) > 1.0e-12 * scale:
         raise ValueError(
-            "solve_hdiv_hcurl_transient rejects complex surface impedance; "
+            "SolveHDivHCurlTransient rejects complex surface impedance; "
             "use a convolution-quadrature driver for ESIM/SIBC"
         )
     real = np.asarray(array.real if np.iscomplexobj(array) else array, dtype=float)
@@ -215,7 +215,7 @@ def _resolve_nonlinear_demag(system, demag_operator, constitutive):
     return 0.5 * (demag + demag.T)
 
 
-def solve_hdiv_hcurl_nonlinear_transient(
+def SolveHDivHCurlNonlinearTransient(
     system,
     times,
     *,
@@ -565,7 +565,7 @@ def solve_hdiv_hcurl_nonlinear_transient(
     }
 
 
-def solve_hdiv_hcurl_transient(
+def SolveHDivHCurlTransient(
     system,
     times,
     *,
@@ -897,7 +897,7 @@ def solve_hdiv_hcurl_transient(
     }
 
 
-def save_transient_artifact(result: dict, path, *, metadata=None) -> None:
+def SaveTransientArtifact(result: dict, path, *, metadata=None) -> None:
     """Write a JSON-safe transient result with optional case metadata."""
 
     def encode(value):
@@ -920,7 +920,7 @@ def save_transient_artifact(result: dict, path, *, metadata=None) -> None:
 
 
 __all__ = [
-    "solve_hdiv_hcurl_transient",
-    "solve_hdiv_hcurl_nonlinear_transient",
-    "save_transient_artifact",
+    "SolveHDivHCurlTransient",
+    "SolveHDivHCurlNonlinearTransient",
+    "SaveTransientArtifact",
 ]

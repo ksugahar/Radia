@@ -2,9 +2,9 @@
 
 ONE source of truth for the material side so a new law is written ONCE:
 
-  * B-H table parse/validate           -> ``hm_arrays`` (H, M, chi0)
-  * anhysteretic isotropic scalar law  -> ``law_from_table`` (M_of_h, chi_sec, chi0)
-  * per-region (multi-grade) laws      -> ``per_region_chi`` / ``per_region_law`` (element-mats list)
+  * B-H table parse/validate           -> ``FieldStrengthMagnetizationArrays`` (H, M, chi0)
+  * anhysteretic isotropic scalar law  -> ``LawFromTable`` (M_of_h, chi_sec, chi0)
+  * per-region (multi-grade) laws      -> ``PerRegionChi`` / ``PerRegionLaw`` (element-mats list)
   * anisotropic linear susceptibility  -> ``radia.LinearMaterial``
 
 The HDiv-VIM planar layer imposes M = X.H (X = chi I for isotropic) via a per-element
@@ -21,7 +21,7 @@ from radia import MU0 as _MU0
 
 # ---- B-H table -> anhysteretic isotropic law ----------------------------------------------------
 
-def hm_arrays(bh_table):
+def FieldStrengthMagnetizationArrays(bh_table):
     """[[H,B],...] (A/m, T) -> (H, M, chi0): 0-anchored, strictly-increasing-H validated, M = B/mu0 - H,
     chi0 = M[1]/H[1] the initial susceptibility.  Raises on a non-soft-iron table (B < mu0 H)."""
     tab = np.asarray(bh_table, float)
@@ -61,10 +61,10 @@ def _pchip_magnetization(H, M):
     return M_of_h, chi_sec
 
 
-def law_from_table(bh_table):
+def LawFromTable(bh_table):
     """[[H,B],...] -> (M_of_h, chi_sec, chi0).  M_of_h is the PCHIP B(H) law saturated beyond Hmax,
     chi_sec(h)=M(h)/h its secant susceptibility; chi0 = M[1]/H[1] is the first-row secant."""
-    H, M, chi0 = hm_arrays(bh_table)
+    H, M, chi0 = FieldStrengthMagnetizationArrays(bh_table)
     M_of_h, chi_sec = _pchip_magnetization(H, M)
     return M_of_h, chi_sec, chi0
 
@@ -87,7 +87,7 @@ def _check_regions(mats, provided, what):
                          % (sorted(missing), what, sorted(provided)))
 
 
-def per_region_chi(mats, mu_r_dict):
+def PerRegionChi(mats, mu_r_dict):
     """Per-element chi from a {region: mu_r} dict (multi-grade linear soft iron)."""
     _check_regions(mats, mu_r_dict, "mu_r")
     chi = np.empty(len(mats))
@@ -99,12 +99,12 @@ def per_region_chi(mats, mu_r_dict):
     return chi
 
 
-def per_region_law(mats, bh_dict):
+def PerRegionLaw(mats, bh_dict):
     """Per-element (M_of_h, chi_sec, chi0_e) from a {region: [[H,B],...]} dict (multi-grade nonlinear).
     M_of_h / chi_sec take a per-element h array and dispatch region-by-region."""
     _check_regions(mats, bh_dict, "bh_table")
     rid = region_ids(mats)
-    law = {name: law_from_table(bh_dict[name]) for name in rid}
+    law = {name: LawFromTable(bh_dict[name]) for name in rid}
     chi0_e = np.empty(len(mats))
     for name, ids in rid.items():
         chi0_e[ids] = law[name][2]
@@ -138,7 +138,7 @@ class PrandtlIshlinskiiMaterial:
     reusable/immutable.  eta=0 (all thresholds) reduces to the linear anhysteretic chi = sum w_k.
 
         play = PrandtlIshlinskiiMaterial(eta=[0.1,0.3,0.6], w=[3,2,1])
-        p = play.fresh_state(n);  M = play.M(H, p);  chi = play.chi_inc(H, p);  p = play.advance(H, p)
+        p = play.FreshState(n);  M = play.M(H, p);  chi = play.ChiIncident(H, p);  p = play.advance(H, p)
     """
     def __init__(self, eta, w):
         self.eta = np.asarray(eta, float)
@@ -151,7 +151,7 @@ class PrandtlIshlinskiiMaterial:
             raise ValueError("PrandtlIshlinskiiMaterial: weights w must be >= 0 (monotone loop)")
         self.chi0 = float(self.w.sum())               # anhysteretic initial susceptibility
 
-    def fresh_state(self, n):
+    def FreshState(self, n):
         return np.zeros((int(n), len(self.eta)))
 
     def _trial(self, H, p):
@@ -162,7 +162,7 @@ class PrandtlIshlinskiiMaterial:
         """Magnetisation at signed field H (n,) given committed state p (n,K) -- does NOT advance."""
         return self._trial(H, p) @ self.w
 
-    def chi_inc(self, H, p):
+    def ChiIncident(self, H, p):
         """Incremental susceptibility dM/dH (n,), >= 0 everywhere."""
         H = np.asarray(H, float)
         return (np.abs(H[:, None] - p) > self.eta[None, :]) @ self.w

@@ -441,7 +441,7 @@ def _exterior_bnd_elements(mesh, *, excluded_boundaries=()):
     return kept
 
 
-def mesh_conformity_report(mesh) -> dict:
+def MeshConformityReport(mesh) -> dict:
     """Count the non-conforming contacts of a volume mesh: hanging facets and duplicated boundary faces.
 
     A facet owned by exactly ONE volume element must be a boundary element; otherwise a neighbour touches

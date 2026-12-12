@@ -9,8 +9,8 @@ from radia.vim import (
     CoupleHybridVIMWithHDivMMM,
     MagnetizationBasis,
     SampledCurrentBasis,
-    save_transient_artifact,
-    solve_hdiv_hcurl_transient,
+    SaveTransientArtifact,
+    SolveHDivHCurlTransient,
 )
 
 
@@ -61,7 +61,7 @@ def test_eleven_step_moving_transient_production_contract(tmp_path):
     def provider(step, _time_s, _previous):
         return _validation_system(int(step))
 
-    result = solve_hdiv_hcurl_transient(
+    result = SolveHDivHCurlTransient(
         provider,
         times,
         magnetic_rhs=lambda step, time_s, _previous: np.asarray(
@@ -85,7 +85,7 @@ def test_eleven_step_moving_transient_production_contract(tmp_path):
     )
 
     artifact_path = tmp_path / "moving_transient_validation.json"
-    save_transient_artifact(
+    SaveTransientArtifact(
         result,
         artifact_path,
         metadata={

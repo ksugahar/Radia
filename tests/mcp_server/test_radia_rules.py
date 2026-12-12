@@ -351,7 +351,7 @@ class TestCoilScalarPotentialAsLift:
         assert findings[0]['rule'] == 'coil-scalar-potential-as-lift'
 
     def test_detects_total_reduced_call(self):
-        code = 'solver.solve_total_reduced_potential(coil)\n'
+        code = 'solver.SolveTotalReducedPotential(coil)\n'
         findings = _run(check_coil_scalar_potential_as_lift, code)
         assert len(findings) == 1
         assert findings[0]['severity'] == 'HIGH'
@@ -364,7 +364,7 @@ class TestCoilScalarPotentialAsLift:
         assert _run(check_coil_scalar_potential_as_lift, code) == []
 
     def test_skips_owner_file(self):
-        code = 'def solve_total_reduced_potential(self):\n    pass\n'
+        code = 'def SolveTotalReducedPotential(self):\n    pass\n'
         assert _run(check_coil_scalar_potential_as_lift, code,
                     filepath="scalar_potential_solver.py") == []
 

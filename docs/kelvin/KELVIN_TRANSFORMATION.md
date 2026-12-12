@@ -1031,7 +1031,7 @@ with ng.TaskManager():
 ```
 
 The nonlinear driver,
-`radia.mixed_omega_newton.solve_magnetostatic_mixed_total_reduced_omega_newton_kelvin`,
+`radia.mixed_omega_newton.SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin`,
 is a quadrature-point PCHIP Newton that consumes the same `B(H)` law and
 preserves this topological/source contract.  It is intentionally not a hysteresis solver.
 EnergyStop and Play state evolution need their own committed material-state
@@ -1044,13 +1044,13 @@ the native Kelvin 0-form and twisted-1-form transforms.
 
 #### Reduced vector potential with a B-H curve
 
-`VectorPotentialSolver.solve_nonlinear_newton` uses periodic HCurl on the
+`VectorPotentialSolver.SolveNonlinearNewton` uses periodic HCurl on the
 identified Kelvin mesh. In physical air, the source cross term cancels the
 source work, leaving the vacuum energy of the reaction curl. The Kelvin
 exterior uses that same reaction energy with the Kelvin reluctivity metric.
 Only iron uses the total field in the B-H coenergy and includes source work.
 The solve needs the physical source in iron. Supply a pulled-back source
-through `set_source_cf` to evaluate the exterior total field.
+through `SetSourceCoefficientFunction` to evaluate the exterior total field.
 
 #### Analytical solutions for benchmark cases
 

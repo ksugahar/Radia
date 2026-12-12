@@ -152,7 +152,7 @@ def test_compatible_junction_with_free_dofs_is_solved():
 @pytest.mark.parametrize('order', [1, 2])
 def test_nonlinear_total_and_reduced_representations_match(order):
     import ngsolve as ng
-    from radia.mixed_omega_newton import solve_magnetostatic_mixed_total_reduced_omega_newton_kelvin as solve
+    from radia.mixed_omega_newton import SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin as solve
     mesh, source, options = _case()
     options.update(bh_table=[(0., 0.), (50., .001), (100., .0015), (200., .002)],
                    nonlinear_materials=('iron',), mu_r_initial=10.,

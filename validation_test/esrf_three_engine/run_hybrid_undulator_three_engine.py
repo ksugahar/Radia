@@ -314,7 +314,7 @@ def _solve_reduced_a(mesh: ng.Mesh, source, bh_table, points: np.ndarray, *,
         kelvin_radius=float(kelvin_radius),
         kelvin_center=kelvin_center,
     )
-    solver.set_source_cf(MU0 * radia.FieldCoefficient(source, "h"))
+    solver.SetSourceCoefficientFunction(MU0 * radia.FieldCoefficient(source, "h"))
     with ng.TaskManager():
         solution = solver.solve_nonlinear(
             bh_table,
