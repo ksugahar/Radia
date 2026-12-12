@@ -2,7 +2,7 @@
 
 Rewrite of the 2026-02 script-style demo this file used to hold: that
 version drove a `PEECBuilder.SetFrequency()` API that no longer exists
-(frequency moved into `PEECCircuitSolver.compute_port_impedance(freq,
+(frequency moved into `PEECCircuitSolver.ComputePortImpedance(freq,
 Zs=...)`), printed instead of asserting, and wrote a PNG into the CWD.
 The physics it demonstrated is asserted here against closed forms:
 
@@ -55,7 +55,7 @@ def test_dc_resistance_is_the_analytic_bar_value():
     r_analytic = RHO_CU * length / (w * h)
     assert float(np.asarray(topo["R"]).sum()) == pytest.approx(r_analytic,
                                                                rel=1e-12)
-    z = solver.compute_port_impedance(10.0)
+    z = solver.ComputePortImpedance(10.0)
     assert z.real == pytest.approx(r_analytic, rel=1e-9)
 
 
@@ -67,8 +67,8 @@ def test_zs_adds_to_the_port_resistance_exactly():
     r_dc = float(np.asarray(topo["R"]).sum())
     freq = 1.0e5
     zs = np.array([3.7e-3 + 2.1e-3j])
-    z0 = solver.compute_port_impedance(freq)
-    z1 = solver.compute_port_impedance(freq, Zs=zs)
+    z0 = solver.ComputePortImpedance(freq)
+    z1 = solver.ComputePortImpedance(freq, Zs=zs)
     assert z1.real - z0.real == pytest.approx(zs[0].real, rel=1e-9)
     assert z1.imag - z0.imag == pytest.approx(zs[0].imag, rel=1e-9)
     assert z0.real == pytest.approx(r_dc, rel=1e-9)
@@ -95,7 +95,7 @@ def test_bessel_round_wire_sibc_through_the_port():
     r_dc = CylinderDirectCurrentResistance(a, SIGMA_CU) * length
     zs = np.array([z_wire - r_dc])
 
-    z = solver.compute_port_impedance(freq, Zs=zs)
+    z = solver.ComputePortImpedance(freq, Zs=zs)
     assert z.real == pytest.approx(z_wire.real, rel=1e-9)
 
 

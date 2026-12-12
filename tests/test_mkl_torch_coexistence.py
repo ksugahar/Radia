@@ -47,7 +47,7 @@ topology = BuildPEECFromPath(
     np.full(2, 1.0e-3),
     np.full(2, 1.0e-3),
 )
-impedance = PEECCircuitSolver(topology).compute_port_impedance(1.0e5)
+impedance = PEECCircuitSolver(topology).ComputePortImpedance(1.0e5)
 assert np.isfinite([impedance.real, impedance.imag]).all()
 """
     env = _subprocess_env()

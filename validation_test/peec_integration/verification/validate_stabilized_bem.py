@@ -411,7 +411,7 @@ def test_three_solver_comparison():
         topo = builder.build_topology()
         solver_peec = PEECCircuitSolver(topo)
 
-        Z_peec = np.array([solver_peec.compute_port_impedance(f) for f in freqs])
+        Z_peec = np.array([solver_peec.ComputePortImpedance(f) for f in freqs])
         R_peec = np.real(Z_peec)
         L_peec = np.imag(Z_peec) / (2 * np.pi * freqs)
 

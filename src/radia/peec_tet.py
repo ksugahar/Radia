@@ -163,7 +163,7 @@ def _solve_kkt_hmatrix(mesh, H, n, m, rr, rc, rv, dr, dc, dv, g, omega, rtol, ma
     return x[:n], float(res), count[0]
 
 
-def solve_tet_peec(mesh, sigma, frequency_hz, cut, region=None, operator="dense", near_factor=3.0,
+def SolveTetrahedralPEEC(mesh, sigma, frequency_hz, cut, region=None, operator="dense", near_factor=3.0,
                    moderate_factor=10.0, near_order=3, max_dense_gib=16.0, aca_eps=1e-8, leaf_size=64, eta=2.0,
                    max_rank=400, rtol=1e-9, max_iter=50, restart=200):
     """Impedance and losses of a conductor driven by a loop voltage across the internal surface ``cut``.

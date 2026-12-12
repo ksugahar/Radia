@@ -139,7 +139,7 @@ def _build_hybrid_surface_topology(rings, mesh_stations):
         0, 1, s_count, k_count, stations)
 
 
-def assemble_experimental_fin_peec(graph, rings, *, sigma, sheet_depth):
+def AssembleExperimentalFinPEEC(graph, rings, *, sigma, sheet_depth):
     """Assemble an exploratory thin-sheet PEEC with the existing C++ kernel.
 
     The local transverse width is the dual axial spacing and the axial
@@ -199,7 +199,7 @@ def assemble_experimental_fin_peec(graph, rings, *, sigma, sheet_depth):
     return PEECCircuitSolver(topo), np.asarray(widths, dtype=float)
 
 
-def build_hybrid_surface_topology_from_straight_prism_step(
+def BuildHybridSurfaceTopologyFromStraightPrismStep(
         step_path, *, n_peri=32, n_stations=9, cad_units_per_meter=1000.0,
         lane_grading="uniform", n_outline=2048, tip_lanes=8):
     """Directly section a single z-extruded STEP solid, including a fin tip.

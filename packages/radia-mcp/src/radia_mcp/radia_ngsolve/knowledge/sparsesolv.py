@@ -1079,7 +1079,7 @@ coarsened nodal blocks:
 - `auto_line_smoothing=False` by default. Turn it on only for flat meshes. It
   requires `beta_zero` and excludes `mixed_precision` and `reuse_hierarchy`.
 - `pmis_rank`: optional H1-node ranks from
-  `radia.ngsolve_sparse.stable_pmis_rank(coordinates, fine_axis=...)`, so that
+  `radia.ngsolve_sparse.StableParallelModifiedIndependentSetRank(coordinates, fine_axis=...)`, so that
   coarsening does not depend on thread or input order.
 - `line_max_length` (16..1024, default 256) and `line_min_length`
   (4..line_max_length, default 16) are diagnostic caps on merged lines.
@@ -1211,7 +1211,7 @@ as a successful optional skip.
 
 NGSolve's generated real-double sparse class names differ across compiler
 builds. Do not select a name by OS, guessed suffix or a chain of aliases.
-Use radia.ngsolve_sparse.real_sparse_matrix_type(symmetric=...) which
+Use radia.ngsolve_sparse.RealSparseMatrixType(symmetric=...) which
 assembles a small real-double matrix, checks its dtype and COO-construction
 capability, and returns its actual class. Unresolved capability raises;
 this does not authorize a different solver or storage route.

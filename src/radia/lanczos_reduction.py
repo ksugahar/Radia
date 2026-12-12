@@ -70,7 +70,7 @@ class LanczosReducer:
         self.tol = tol
         self.max_rank = max_rank
 
-    def lanczos_symmetric(self, A: np.ndarray, k: int = None,
+    def LanczosSymmetric(self, A: np.ndarray, k: int = None,
                           v0: np.ndarray = None) -> LanczosResult:
         """
         Lanczos tridiagonalization for symmetric matrix.
@@ -149,7 +149,7 @@ class LanczosReducer:
             rank=k
         )
 
-    def lanczos_generalized(self, L: np.ndarray, R: np.ndarray,
+    def LanczosGeneralized(self, L: np.ndarray, R: np.ndarray,
                             k: int = None,
                             v0: np.ndarray = None) -> LanczosResult:
         """
@@ -181,7 +181,7 @@ class LanczosReducer:
             R_sqrt_inv = np.diag(1.0 / np.sqrt(np.diag(R)))
             A = R_sqrt_inv @ L @ R_sqrt_inv
             start = None if v0 is None else np.sqrt(np.diag(R)) * v0
-            result = self.lanczos_symmetric(A, k, v0=start)
+            result = self.LanczosSymmetric(A, k, v0=start)
             # Transform back: Q_original = R_sqrt_inv @ Q
             result.Q = R_sqrt_inv @ result.Q
             return result
@@ -192,12 +192,12 @@ class LanczosReducer:
                 C_inv = linalg.solve_triangular(C, np.eye(n), lower=True)
                 A = C_inv @ L @ C_inv.T
                 start = None if v0 is None else C.T @ v0
-                result = self.lanczos_symmetric(A, k, v0=start)
+                result = self.LanczosSymmetric(A, k, v0=start)
                 result.Q = C_inv.T @ result.Q
                 return result
             except linalg.LinAlgError:
                 # R not positive definite - fall back to standard
-                return self.lanczos_symmetric(L, k)
+                return self.LanczosSymmetric(L, k)
 
 # ACAPlus class was removed (2026-01-17)
 # Reason: ACA+ doesn't reduce element count in standard SPICE netlists.
@@ -390,7 +390,7 @@ class LCResonantPRIMA:
         self.tol = tol
         self.max_rank = max_rank
 
-    def reduce_rlc_system(self, L: np.ndarray, R: np.ndarray, C: np.ndarray,
+    def ReduceResistanceInductanceCapacitanceSystem(self, L: np.ndarray, R: np.ndarray, C: np.ndarray,
                            port_indices: List[int] = None,
                            k: int = 10) -> dict:
         """
@@ -557,7 +557,7 @@ class LCResonantPRIMA:
         Z(s) = B_red.T @ (s*C_d_red + G_d_red)^{-1} @ B_red
 
         Parameters:
-            reduced_system: Output from reduce_rlc_system()
+            reduced_system: Output from ReduceResistanceInductanceCapacitanceSystem()
             frequencies: Array of frequencies [Hz]
 
         Returns:
@@ -582,7 +582,7 @@ class LCResonantPRIMA:
 
         return Z
 
-    def compute_impedance_direct(self, L: np.ndarray, R: np.ndarray,
+    def ComputeImpedanceDirect(self, L: np.ndarray, R: np.ndarray,
                                   C: np.ndarray, frequencies: np.ndarray,
                                   port_indices: List[int] = None) -> np.ndarray:
         """
@@ -656,7 +656,7 @@ class SecondOrderArnoldi:
     def __init__(self, tol: float = 1e-10):
         self.tol = tol
 
-    def reduce_second_order(self, M: np.ndarray, D: np.ndarray, K: np.ndarray,
+    def ReduceSecondOrder(self, M: np.ndarray, D: np.ndarray, K: np.ndarray,
                              B: np.ndarray, k: int = 10) -> dict:
         """
         SOAR reduction for second-order system.
@@ -760,7 +760,7 @@ class SecondOrderArnoldi:
         Z(s) = B_red.T @ (s^2 M_red + s D_red + K_red)^{-1} @ B_red
 
         Parameters:
-            reduced: Output from reduce_second_order()
+            reduced: Output from ReduceSecondOrder()
             frequencies: Array of frequencies [Hz]
 
         Returns:
@@ -789,7 +789,7 @@ class SecondOrderArnoldi:
 
         return Z
 
-    def compute_impedance_direct(self, M: np.ndarray, D: np.ndarray,
+    def ComputeImpedanceDirect(self, M: np.ndarray, D: np.ndarray,
                                   K: np.ndarray, B: np.ndarray,
                                   frequencies: np.ndarray) -> np.ndarray:
         """Reference: direct impedance computation."""
@@ -877,7 +877,7 @@ class LoopStarMagneticPRIMA:
 
         # Step 1: Lanczos on Loop block (start from port excitation)
         k_L_use = min(k_L, n_L)
-        result_L = self.lanczos.lanczos_symmetric(L, k=k_L_use, v0=e_port)
+        result_L = self.lanczos.LanczosSymmetric(L, k=k_L_use, v0=e_port)
         Q_L = result_L.Q
 
         # Step 2: Lanczos on Star block
@@ -888,7 +888,7 @@ class LoopStarMagneticPRIMA:
         else:
             v0_S = v0_S / np.linalg.norm(v0_S)
         k_S_use = min(k_S, n_S)
-        result_S = self.lanczos.lanczos_symmetric(P, k=k_S_use, v0=v0_S)
+        result_S = self.lanczos.LanczosSymmetric(P, k=k_S_use, v0=v0_S)
         Q_S = result_S.Q
 
         # Step 3: Lanczos on Magnetic block
@@ -901,7 +901,7 @@ class LoopStarMagneticPRIMA:
         # Symmetrize Z_MM
         Z_MM_sym = 0.5 * (Z_MM + Z_MM.T)
         k_M_use = min(k_M, n_M)
-        result_M = self.lanczos.lanczos_symmetric(Z_MM_sym, k=k_M_use, v0=v0_M)
+        result_M = self.lanczos.LanczosSymmetric(Z_MM_sym, k=k_M_use, v0=v0_M)
         Q_M = result_M.Q
 
         # Get actual dimensions after Lanczos
@@ -1035,7 +1035,7 @@ class LoopStarMagneticPRIMA:
             Z[i] = self._compute_schur_impedance(reduced, s)
         return Z
 
-    def compute_impedance_direct(self,
+    def ComputeImpedanceDirect(self,
                                   L: np.ndarray, R: np.ndarray, P: np.ndarray,
                                   K_LS: np.ndarray, K_LM: np.ndarray, Z_MM: np.ndarray,
                                   frequencies: np.ndarray,
@@ -1177,7 +1177,7 @@ def _demo_loop_star_magnetic_prima():
     # Reference: Direct computation
     print("\n--- Reference: Direct Computation ---")
     prima = LoopStarMagneticPRIMA(tol=1e-12)
-    Z_ref = prima.compute_impedance_direct(L, R, P, K_LS, K_LM, Z_MM, frequencies)
+    Z_ref = prima.ComputeImpedanceDirect(L, R, P, K_LS, K_LM, Z_MM, frequencies)
 
     # Find resonance
     Z_mag = np.abs(Z_ref)
@@ -1391,7 +1391,7 @@ class KANMaterialInterface:
 
         return result
 
-    def get_state_matrices(self) -> dict:
+    def GetStateMatrices(self) -> dict:
         """Get state-space matrices for transient simulation."""
         if self.state_space is None:
             raise ValueError("No state-space model loaded")
@@ -1424,13 +1424,13 @@ class KANInverseLaplace:
         inv_lap = KANInverseLaplace()
 
         # 方法1: 周波数データから学習
-        inv_lap.fit_frequency_data(frequencies, mu_complex)
+        inv_lap.FitFrequencyData(frequencies, mu_complex)
 
         # 方法2: 数値逆ラプラスからh(t)を直接学習
         inv_lap.fit_time_kernel(t_samples, h_samples)
 
         # 時間領域カーネル取得
-        h = inv_lap.evaluate_kernel(t)
+        h = inv_lap.EvaluateKernel(t)
 
         # 畳み込み計算
         M = inv_lap.convolve(H_history, dt)
@@ -1451,7 +1451,7 @@ class KANInverseLaplace:
         self.kan_model = None  # PyKAN model (if used)
         self._fitted = False
 
-    def fit_frequency_data(self, frequencies: np.ndarray,
+    def FitFrequencyData(self, frequencies: np.ndarray,
                             mu_complex: np.ndarray,
                             method: str = 'vector_fitting',
                             enforce_stability: bool = True,
@@ -1675,7 +1675,7 @@ class KANInverseLaplace:
         f(s) = Σ c_k/(s - p_k) + d + s*e
         """
         if not self._fitted:
-            raise ValueError("Model not fitted. Call fit_frequency_data() first.")
+            raise ValueError("Model not fitted. Call FitFrequencyData() first.")
 
         result = np.full(len(s), self.d + 0j)
 
@@ -1687,7 +1687,7 @@ class KANInverseLaplace:
 
         return result
 
-    def evaluate_kernel(self, t: np.ndarray) -> np.ndarray:
+    def EvaluateKernel(self, t: np.ndarray) -> np.ndarray:
         """
         時間領域インパルス応答 h(t) を評価
 
@@ -1701,7 +1701,7 @@ class KANInverseLaplace:
             h(t): インパルス応答 (複素数、通常は実部のみ使用)
         """
         if not self._fitted:
-            raise ValueError("Model not fitted. Call fit_frequency_data() first.")
+            raise ValueError("Model not fitted. Call FitFrequencyData() first.")
 
         h = np.zeros(len(t), dtype=complex)
 
@@ -1928,7 +1928,7 @@ class ACACircuitExtraction:
 
         return self.U, self.V, self.rank
 
-    def extract_rlc_circuit(self,
+    def ExtractResistanceInductanceCapacitanceCircuit(self,
                             Z_s: Callable[[complex], np.ndarray],
                             frequencies: np.ndarray,
                             port_names: List[str] = None) -> dict:
@@ -2208,7 +2208,7 @@ class ACACircuitExtraction:
 
         return poles, residues, d, e
 
-    def to_spice_netlist(self, circuit: dict,
+    def ToSimulationProgramWithIntegratedCircuitEmphasisNetlist(self, circuit: dict,
                          filename: str = None) -> str:
         """
         Convert extracted circuit to SPICE netlist.
@@ -2216,7 +2216,7 @@ class ACACircuitExtraction:
         Parameters
         ----------
         circuit : dict
-            Circuit from extract_rlc_circuit()
+            Circuit from ExtractResistanceInductanceCapacitanceCircuit()
         filename : str, optional
             Output file path
 
@@ -2341,7 +2341,7 @@ class PyKANSurfaceImpedance:
         # Training history
         self.train_loss_history = []
 
-    def train_from_esim_data(self, H_data: np.ndarray, f_data: np.ndarray,
+    def TrainFromESIMData(self, H_data: np.ndarray, f_data: np.ndarray,
                               Zs_data: np.ndarray,
                               epochs: int = 100, lr: float = 0.01,
                               verbose: bool = True) -> dict:
@@ -2431,7 +2431,7 @@ class PyKANSurfaceImpedance:
             'width': self.width
         }
 
-    def train_from_measurement(self, H_data: np.ndarray, f_data: np.ndarray,
+    def TrainFromMeasurement(self, H_data: np.ndarray, f_data: np.ndarray,
                                 Rs_data: np.ndarray, Xs_data: np.ndarray,
                                 **kwargs) -> dict:
         """
@@ -2454,7 +2454,7 @@ class PyKANSurfaceImpedance:
             Training results
         """
         Zs_data = Rs_data + 1j * Xs_data
-        return self.train_from_esim_data(H_data, f_data, Zs_data, **kwargs)
+        return self.TrainFromESIMData(H_data, f_data, Zs_data, **kwargs)
 
     def predict(self, H: np.ndarray, f: np.ndarray) -> np.ndarray:
         """
@@ -2473,7 +2473,7 @@ class PyKANSurfaceImpedance:
             Complex surface impedance [Ohm]
         """
         if not self.is_trained:
-            raise ValueError("Model not trained. Call train_from_esim_data first.")
+            raise ValueError("Model not trained. Call TrainFromESIMData first.")
 
         import torch
 
@@ -2611,7 +2611,7 @@ class SchurACACircuitExtraction:
         self.schur_tol = schur_tol
         self.aca = ACACircuitExtraction(tol=aca_tol)
 
-    def full_extraction(self,
+    def FullExtraction(self,
                         L: np.ndarray, R: np.ndarray, P: np.ndarray,
                         K_LS: np.ndarray, K_LM: np.ndarray,
                         Z_MM: np.ndarray,
@@ -2710,13 +2710,13 @@ class SchurACACircuitExtraction:
 
         # Extract circuit using ACA
         print("\nExtracting sparse circuit via ACA...")
-        circuit = self.aca.extract_rlc_circuit(
+        circuit = self.aca.ExtractResistanceInductanceCapacitanceCircuit(
             Z_port, frequencies,
             port_names=[f'Port_{i+1}' for i in range(n_ports)]
         )
 
         # Generate SPICE netlist
-        netlist = self.aca.to_spice_netlist(circuit)
+        netlist = self.aca.ToSimulationProgramWithIntegratedCircuitEmphasisNetlist(circuit)
 
         # Compute impedance comparison using pole-residue model
         print("\nValidation (Vector Fitting model):")

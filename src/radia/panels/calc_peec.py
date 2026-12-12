@@ -74,7 +74,7 @@ def _solve_prima(topo, args):
     f_lo = max(1.0, freq / 10)
     f_hi = freq * 10
     freqs_sweep = np.logspace(np.log10(f_lo), np.log10(f_hi), 21)
-    Z_sweep = model.impedance_sweep(freqs_sweep)
+    Z_sweep = model.ImpedanceSweep(freqs_sweep)
 
     return Z, t_build, model, freqs_sweep, Z_sweep
 
@@ -90,7 +90,7 @@ def solve_hacapk(topo, args):
         bicgstab_outer_tol=1e-8,
         outer_method="saddle",
     )
-    Z = solver.compute_port_impedance(float(args.frequency))
+    Z = solver.ComputePortImpedance(float(args.frequency))
     t_solve = time.perf_counter() - t0
     return Z, t_solve
 
@@ -101,7 +101,7 @@ def solve_dense(topo, args):
 
     t0 = time.perf_counter()
     solver = PEECCircuitSolver(topo)
-    Z = solver.compute_port_impedance(float(args.frequency))
+    Z = solver.ComputePortImpedance(float(args.frequency))
     t_solve = time.perf_counter() - t0
     return Z, t_solve
 

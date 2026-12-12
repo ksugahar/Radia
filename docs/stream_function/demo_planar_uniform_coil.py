@@ -446,7 +446,7 @@ def run_peec_chain(path, I_w):
         solver = PEECCircuitSolver(topo)
         freq = 1.0e3
         t0 = time.time()
-        Z = solver.compute_port_impedance(freq)
+        Z = solver.ComputePortImpedance(freq)
         Zc = complex(np.asarray(Z).ravel()[0]) if np.ndim(Z) else complex(Z)
         L = Zc.imag / (2 * np.pi * freq)
         R = Zc.real

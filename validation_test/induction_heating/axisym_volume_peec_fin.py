@@ -94,10 +94,10 @@ def _peec_runtime():
 def solve_peec(points, tris, region, frequency, sigma, threads):
     """The native axisymmetric volume PEEC (radia.peec_axisym) on one meridian mesh."""
     import ngsolve as ng
-    from radia.peec_axisym import solve_axisym_ring_peec
+    from radia.peec_axisym import SolveAxisymmetricRingPEEC
     ng.SetNumThreads(threads)
     with ng.TaskManager():
-        out = solve_axisym_ring_peec(points, tris, frequency, sigma, region=region)
+        out = SolveAxisymmetricRingPEEC(points, tris, frequency, sigma, region=region)
     regional = out["region_loss_W_per_A2"]
     total = float(out["cell_loss_W_per_A2"].sum())
     return dict(cells=out["cells"], R_ohm=out["R_ohm"], L_H=out["L_H"], power_balance=out["power_balance"],

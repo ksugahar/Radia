@@ -164,8 +164,8 @@ E1 N1 N2 w=1e-3 h=1e-3 sigma=5.8e7
 
     # Compare at 1 MHz
     freq = 1e6
-    Z_parsed = solver_parsed.compute_port_impedance(freq)
-    Z_manual = solver_manual.compute_port_impedance(freq)
+    Z_parsed = solver_parsed.ComputePortImpedance(freq)
+    Z_manual = solver_manual.ComputePortImpedance(freq)
 
     R_parsed = np.real(Z_parsed)
     R_manual = np.real(Z_manual)
@@ -210,7 +210,7 @@ E2 N1 N2 w=1e-3 h=1e-3 sigma=5.8e7
     solver = PEECCircuitSolver(topo)
 
     # At DC, two identical parallel resistors -> R_total = R_single / 2
-    Z_dc = solver.compute_port_impedance(1.0)  # Near-DC
+    Z_dc = solver.ComputePortImpedance(1.0)  # Near-DC
     R_dc = np.real(Z_dc)
 
     # Single wire resistance
@@ -227,7 +227,7 @@ E2 N1 N2 w=1e-3 h=1e-3 sigma=5.8e7
 
     # At 1 MHz, check inductance
     freq = 1e6
-    Z_ac = solver.compute_port_impedance(freq)
+    Z_ac = solver.ComputePortImpedance(freq)
     L_parallel = np.imag(Z_ac) / (2 * np.pi * freq)
 
     print(f"  L_parallel = {L_parallel*1e9:.2f} nH at {freq/1e6:.0f} MHz")
@@ -274,8 +274,8 @@ E1 N1 N2 w=3e-3 h=3e-3 sigma=5.8e7 nwinc=3 nhinc=3
 
     # Compare at 1 MHz
     freq = 1e6
-    Z_parsed = solver_parsed.compute_port_impedance(freq)
-    Z_manual = solver_manual.compute_port_impedance(freq)
+    Z_parsed = solver_parsed.ComputePortImpedance(freq)
+    Z_manual = solver_manual.ComputePortImpedance(freq)
 
     Z_err = abs(Z_parsed - Z_manual) / abs(Z_manual) * 100
 
@@ -328,7 +328,7 @@ E4 N4 N5
     solver = PEECCircuitSolver(topo)
 
     # DC resistance: 4 series segments, each 25mm
-    Z_dc = solver.compute_port_impedance(1.0)
+    Z_dc = solver.ComputePortImpedance(1.0)
     R_dc = np.real(Z_dc)
 
     l_total = 0.1

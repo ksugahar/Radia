@@ -37,7 +37,7 @@ class VolumePEECTopology:
     port_plus: int
     port_minus: int
 
-    def native_geometry(self):
+    def NativeGeometry(self):
         """Return Cartesian bar arrays matching each actual dual support.
 
         Width/height use the native PEEC frame: x/y bars have width along z,
@@ -56,7 +56,7 @@ class VolumePEECTopology:
                     directions=direction, lengths=length, widths=width,
                     heights=height, sigmas=sigma)
 
-    def native_builder(self, *, quadrature_order):
+    def NativeBuilder(self, *, quadrature_order):
         """Select the finite-volume native operator explicitly; no Zs added.
 
         Native import/build identity remains the caller's responsibility.
@@ -68,7 +68,7 @@ class VolumePEECTopology:
             raise ValueError('Explicit finite-volume quadrature order must be integer 8..256')
         from . import peec_matrices
         builder = peec_matrices.PEECBuilder(volume_order=quadrature_order)
-        geometry = self.native_geometry()
+        geometry = self.NativeGeometry()
         for i in range(len(self.branches)):
             builder.add_segment(geometry['centers'][i], geometry['directions'][i],
                                 geometry['lengths'][i], geometry['widths'][i],
@@ -84,13 +84,13 @@ class VolumePEECTopology:
                             np.tile(np.arange(n), 2))),
                           shape=(len(self.nodes_m), n))
 
-    def mean_branch_power_W(self, current_peak_A):
+    def ComputeMeanBranchPowerInWatts(self, current_peak_A):
         current = np.asarray(current_peak_A, dtype=complex)
         if current.shape != self.resistance_ohm.shape or not np.isfinite(current).all():
             raise ValueError('Finite complex peak current required for every branch')
         return .5*self.resistance_ohm*np.abs(current)**2
 
-    def mean_cell_power_W(self, current_peak_A):
+    def ComputeMeanCellPowerInWatts(self, current_peak_A):
         """Integrate each branch half in its actual material cell, no heat fitting."""
         current = np.asarray(current_peak_A, dtype=complex)
         if current.shape != self.resistance_ohm.shape or not np.isfinite(current).all():

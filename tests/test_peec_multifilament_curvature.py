@@ -130,7 +130,7 @@ def test_straight_bundle_skin_ordering_is_physical():
     b.add_port(n0, n1)
     topo = b.build_topology()
     solver = PEECCircuitSolver(topo)
-    I = np.real(solver.compute_branch_currents(1e8, [1.0]))
+    I = np.real(solver.ComputeBranchCurrents(1e8, [1.0]))
 
     L = np.asarray(topo["L"])
     limit = np.linalg.solve(L, np.ones(9))

@@ -1075,13 +1075,13 @@ def test_iccg_contract_reports_auto_shift(poisson_2d):
 
 def _dense_system(entries, rhs, x0=None):
     """NGSolve matrix and vectors for a small dense system (rows of entries)."""
-    from radia.ngsolve_sparse import real_sparse_matrix_type
+    from radia.ngsolve_sparse import RealSparseMatrixType
     n = len(entries)
     rows, cols, vals = [], [], []
     for i, row in enumerate(entries):
         for j, value in enumerate(row):
             rows.append(i); cols.append(j); vals.append(float(value))
-    m = real_sparse_matrix_type().CreateFromCOO(rows, cols, vals, n, n)
+    m = RealSparseMatrixType().CreateFromCOO(rows, cols, vals, n, n)
     b = m.CreateRowVector()
     b.FV().NumPy()[:] = rhs
     x = m.CreateColVector()
@@ -2368,10 +2368,10 @@ def _dense(matrix):
 
 
 def _sparse(matrix):
-    from radia.ngsolve_sparse import real_sparse_matrix_type
+    from radia.ngsolve_sparse import RealSparseMatrixType
 
     rows, columns = np.nonzero(matrix)
-    return real_sparse_matrix_type().CreateFromCOO(
+    return RealSparseMatrixType().CreateFromCOO(
         rows.tolist(), columns.tolist(), matrix[rows, columns].tolist(), *matrix.shape
     )
 
@@ -2530,7 +2530,7 @@ def test_ams_stable_pmis_keeps_coarse_points_under_permutation(mesh_case):
     from netgen.csg import unit_cube
     from ngsolve.meshes import MakeStructured3DMesh
     from scipy.sparse import csr_matrix
-    from radia.ngsolve_sparse import real_sparse_matrix_type, stable_pmis_rank
+    from radia.ngsolve_sparse import RealSparseMatrixType, StableParallelModifiedIndependentSetRank
     from radia.sparsesolv_ngsolve import HypreBasedAMSPreconditioner
 
     if mesh_case is None:
@@ -2554,15 +2554,15 @@ def test_ams_stable_pmis_keeps_coarse_points_under_permutation(mesh_case):
 
     def native(mat):
         coo = mat.tocoo()
-        return real_sparse_matrix_type().CreateFromCOO(
+        return RealSparseMatrixType().CreateFromCOO(
             coo.row.tolist(), coo.col.tolist(), coo.data.tolist(), *coo.shape
         )
 
     system, grad = csr(form.mat), csr(gradient)
     rng = np.random.default_rng(6641)
     e, n = rng.permutation(system.shape[0]), rng.permutation(len(coords))
-    rank = stable_pmis_rank(coords, fine_axis=fine_axis)
-    permuted_rank = stable_pmis_rank(coords[n], fine_axis=fine_axis)
+    rank = StableParallelModifiedIndependentSetRank(coords, fine_axis=fine_axis)
+    permuted_rank = StableParallelModifiedIndependentSetRank(coords[n], fine_axis=fine_axis)
     assert permuted_rank == np.asarray(rank)[n].tolist()
     base = HypreBasedAMSPreconditioner(
         native(system), native(grad), None, *coords.T.tolist(), beta_zero=True, pmis_rank=rank
@@ -2624,12 +2624,12 @@ def test_ams_stable_pmis_coarse_ids_are_pinned_across_platforms():
     """
     import hashlib
     import json
-    from radia.ngsolve_sparse import stable_pmis_rank
+    from radia.ngsolve_sparse import StableParallelModifiedIndependentSetRank
     from radia.sparsesolv_ngsolve import HypreBasedAMSPreconditioner
 
     form, grad, coords = _stable_pmis_hex(12, 10, 8)
     pre = HypreBasedAMSPreconditioner(form.mat, grad, None, *coords.T.tolist(),
-                                      beta_zero=True, pmis_rank=stable_pmis_rank(coords))
+                                      beta_zero=True, pmis_rank=StableParallelModifiedIndependentSetRank(coords))
     ids = pre.pmis_coarse_ids
     sizes = [[len(level) for level in axis] for axis in ids]
     digest = hashlib.sha256(json.dumps(ids).encode()).hexdigest()
@@ -2642,11 +2642,11 @@ def test_ams_stable_pmis_coarse_ids_are_pinned_across_platforms():
 @pytest.mark.parametrize("bad", ["short", "duplicate"])
 def test_ams_stable_pmis_rejects_invalid_ranks(bad):
     """Guards: a wrong-size or non-permutation rank fails loudly."""
-    from radia.ngsolve_sparse import stable_pmis_rank
+    from radia.ngsolve_sparse import StableParallelModifiedIndependentSetRank
     from radia.sparsesolv_ngsolve import HypreBasedAMSPreconditioner
 
     form, grad, coords = _stable_pmis_hex(4, 4, 4)
-    rank = stable_pmis_rank(coords)
+    rank = StableParallelModifiedIndependentSetRank(coords)
     rank = rank[:-1] if bad == "short" else [rank[0]] + rank[:-1]
     with pytest.raises((ValueError, RuntimeError)):
         HypreBasedAMSPreconditioner(form.mat, grad, None, *coords.T.tolist(),

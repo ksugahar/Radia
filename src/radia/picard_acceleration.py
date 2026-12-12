@@ -197,7 +197,7 @@ class ConstrainedAndersonAccelerator:
         }
 
 
-def estimate_contraction_rate(history, window: int = 6):
+def EstimateContractionRate(history, window: int = 6):
     """Geometric-mean ratio of the last ``window`` consecutive residuals, or None.
 
     The rate turns a step-size stopping criterion into an error estimate
@@ -213,4 +213,4 @@ def estimate_contraction_rate(history, window: int = 6):
     return rate if np.isfinite(rate) else None
 
 
-__all__ = ["ConstrainedAndersonAccelerator", "estimate_contraction_rate"]
+__all__ = ["ConstrainedAndersonAccelerator", "EstimateContractionRate"]

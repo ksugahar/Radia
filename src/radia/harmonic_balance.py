@@ -2,7 +2,7 @@
 
 The functions in this module are deliberately independent of a particular
 field discretization.  A FEM, BEM, reduced-order, or analytical field update
-can be supplied to :func:`solve_odd_harmonic_balance`; the sampling, Fourier
+can be supplied to :func:`SolveOddHarmonicBalance`; the sampling, Fourier
 normalization, convergence history, and waveform-closure checks remain the
 same.
 """
@@ -54,7 +54,7 @@ def _validated_harmonics(harmonics: Iterable[int]) -> tuple[int, ...]:
     return values
 
 
-def hysteresis_cycle_metrics(
+def ComputeHysteresisCycleMetrics(
     field_a_per_m: Array,
     flux_density_t: Array,
     *,
@@ -107,7 +107,7 @@ def periodic_phase(samples_per_period: int, period_count: int = 1) -> Array:
     return 2.0 * np.pi * np.arange(count, dtype=float) / samples
 
 
-def synthesize_odd_sine_series(
+def SynthesizeOddSineSeries(
     coefficients: Array,
     harmonics: Iterable[int],
     phase: Array,
@@ -127,7 +127,7 @@ def synthesize_odd_sine_series(
     return values @ basis
 
 
-def project_odd_sine_harmonics(
+def ProjectOddSineHarmonics(
     waveform: Array,
     harmonics: Iterable[int],
     *,
@@ -150,7 +150,7 @@ def project_odd_sine_harmonics(
     return (2.0 / values.size) * (basis @ values)
 
 
-def solve_odd_harmonic_balance(
+def SolveOddHarmonicBalance(
     material_response: Callable[[Array], Array],
     field_update: Callable[[Array], Array],
     initial_h_coefficients: Array,
@@ -189,11 +189,11 @@ def solve_odd_harmonic_balance(
     converged = False
 
     for _ in range(int(max_iterations)):
-        h_waveform = synthesize_odd_sine_series(h_coefficients, modes, phase)
+        h_waveform = SynthesizeOddSineSeries(h_coefficients, modes, phase)
         b_waveform = np.asarray(material_response(h_waveform), dtype=float)
         if b_waveform.shape != h_waveform.shape or not np.all(np.isfinite(b_waveform)):
             raise ValueError("material_response must return a finite waveform of matching shape")
-        b_coefficients = project_odd_sine_harmonics(
+        b_coefficients = ProjectOddSineHarmonics(
             b_waveform,
             modes,
             samples_per_period=samples_per_period,
@@ -212,15 +212,15 @@ def solve_odd_harmonic_balance(
             converged = True
             break
 
-    h_waveform = synthesize_odd_sine_series(h_coefficients, modes, phase)
+    h_waveform = SynthesizeOddSineSeries(h_coefficients, modes, phase)
     b_waveform = np.asarray(material_response(h_waveform), dtype=float)
-    b_coefficients = project_odd_sine_harmonics(
+    b_coefficients = ProjectOddSineHarmonics(
         b_waveform,
         modes,
         samples_per_period=samples_per_period,
         period_count=period_count,
     )
-    reconstructed_b = synthesize_odd_sine_series(b_coefficients, modes, phase)
+    reconstructed_b = SynthesizeOddSineSeries(b_coefficients, modes, phase)
     waveform_scale = max(float(np.linalg.norm(b_waveform)), np.finfo(float).tiny)
     waveform_closure = float(np.linalg.norm(b_waveform - reconstructed_b) / waveform_scale)
 
@@ -247,9 +247,9 @@ def solve_odd_harmonic_balance(
 __all__ = [
     "HysteresisCycleMetrics",
     "OddHarmonicBalanceResult",
-    "hysteresis_cycle_metrics",
+    "ComputeHysteresisCycleMetrics",
     "periodic_phase",
-    "project_odd_sine_harmonics",
-    "solve_odd_harmonic_balance",
-    "synthesize_odd_sine_series",
+    "ProjectOddSineHarmonics",
+    "SolveOddHarmonicBalance",
+    "SynthesizeOddSineSeries",
 ]

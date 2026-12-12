@@ -5,14 +5,14 @@ import numpy as np
 import pytest
 
 ng = pytest.importorskip("ngsolve")
-from radia.ngsolve_sparse import real_sparse_matrix_type
+from radia.ngsolve_sparse import RealSparseMatrixType
 
 
 @pytest.fixture(autouse=True)
 def clear_type_cache():
-    real_sparse_matrix_type.cache_clear()
+    RealSparseMatrixType.cache_clear()
     yield
-    real_sparse_matrix_type.cache_clear()
+    RealSparseMatrixType.cache_clear()
 
 
 @pytest.mark.parametrize("symmetric", [False, True])
@@ -26,14 +26,14 @@ def test_type_matches_independently_assembled_storage(symmetric):
                               symmetric_storage=symmetric)
         form += u * v * ng.dx
         form.Assemble()
-        actual = real_sparse_matrix_type(symmetric=symmetric)
+        actual = RealSparseMatrixType(symmetric=symmetric)
     assert actual is type(form.mat), (actual, type(form.mat))
-    assert real_sparse_matrix_type(symmetric=symmetric) is actual
+    assert RealSparseMatrixType(symmetric=symmetric) is actual
 
 
 def test_coo_preserves_nonsymmetric_operator():
     with ng.TaskManager():
-        cls = real_sparse_matrix_type()
+        cls = RealSparseMatrixType()
     matrix = cls.CreateFromCOO([0, 0, 1, 1], [0, 1, 0, 1],
                                [2., 3., 4., 5.], 2, 2)
     source = matrix.CreateColVector()
@@ -45,12 +45,12 @@ def test_coo_preserves_nonsymmetric_operator():
 
 def test_resolution_does_not_require_exported_class_names(monkeypatch):
     with ng.TaskManager():
-        types = [real_sparse_matrix_type(symmetric=flag) for flag in (False, True)]
+        types = [RealSparseMatrixType(symmetric=flag) for flag in (False, True)]
     for cls in types:
         monkeypatch.delattr(ng.la, cls.__name__)
-    real_sparse_matrix_type.cache_clear()
+    RealSparseMatrixType.cache_clear()
     with ng.TaskManager():
-        resolved = [real_sparse_matrix_type(symmetric=flag) for flag in (False, True)]
+        resolved = [RealSparseMatrixType(symmetric=flag) for flag in (False, True)]
     assert resolved == types
 
 
@@ -59,5 +59,5 @@ def test_unresolved_storage_raises_without_an_alternate_route(monkeypatch):
         raise TypeError("test unavailable storage")
     monkeypatch.setattr(ng, "BilinearForm", unavailable)
     with pytest.raises(RuntimeError, match="cannot resolve NGSolve real-double") as caught:
-        real_sparse_matrix_type()
+        RealSparseMatrixType()
     assert isinstance(caught.value.__cause__, TypeError)

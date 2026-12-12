@@ -27,7 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 from radia.coil_builder import CoilBuilder
 from radia.coil_profile import RectProfile
-from radia.peec_bundle import build_bundle_solver, filament_currents
+from radia.peec_bundle import BuildBundleSolver, FilamentCurrents
 
 MM = 1e-3
 CU_SIGMA = 5.8e7
@@ -113,11 +113,11 @@ def run_peec_and_plot(coil, nw, nh, freq, out_path):
     paths, _ = coil.ToFilaments(nw=nw, nh=nh, frequency=freq,
                                   sigma=CU_SIGMA)
     info = coil._last_filament_info
-    solver, seg_of_fil, _p, _m = build_bundle_solver(
+    solver, seg_of_fil, _p, _m = BuildBundleSolver(
         paths, dw=None, dh=None, sigma=CU_SIGMA,
         cell_wh=info['cell_wh'])
-    I_branch = solver.compute_branch_currents(freq, [complex(coil.current)])
-    I = filament_currents(I_branch, seg_of_fil)
+    I_branch = solver.ComputeBranchCurrents(freq, [complex(coil.current)])
+    I = FilamentCurrents(I_branch, seg_of_fil)
     J = np.abs(I).reshape(nw, nh)
     phase = np.angle(I.reshape(nw, nh), deg=True)
 

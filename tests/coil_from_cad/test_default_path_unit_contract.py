@@ -55,7 +55,7 @@ def _flat_points(topo):
 
 
 def _port_L_nH(topo):
-    Z = topo["solver"].compute_port_impedance(1.0)
+    Z = topo["solver"].ComputePortImpedance(1.0)
     return float(np.imag(Z) / (2.0 * np.pi * 1.0) * 1e9)
 
 

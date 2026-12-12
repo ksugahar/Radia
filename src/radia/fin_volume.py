@@ -524,7 +524,7 @@ def _solve_assembled_fin_volume(sweep, lat, topo, energy, *, frequency, sigma,
         peec = PEECCircuitSolver(topo)
         r_branch = np.asarray(np.diag(peec.R_dc) if peec.R_dc.ndim == 2 else peec.R_dc,
                               dtype=float)
-        current = np.asarray(peec.compute_branch_currents(frequency, [float(current_A)]),
+        current = np.asarray(peec.ComputeBranchCurrents(frequency, [float(current_A)]),
                              dtype=complex)
     else:
         current, prima = _evaluate_fin_prima(reduced, len(lat.branches), frequency,

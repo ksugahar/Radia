@@ -57,7 +57,7 @@ builder.add_port(n1, n2)
 
 topo_nostar = builder.build_topology(include_star=False)
 solver_nostar = PEECCircuitSolver(topo_nostar)
-Z_nostar = solver_nostar.compute_port_impedance(1e6)
+Z_nostar = solver_nostar.ComputePortImpedance(1e6)
 
 check(not solver_nostar.has_panels, "No panels when include_star=False")
 check(Z_nostar.imag > 0, "Inductive at 1 MHz",
@@ -103,8 +103,8 @@ print("\n--- Test 3: Low-frequency consistency ---")
 
 # At low frequency, panels should have minimal effect
 # (capacitors are open circuit at low freq)
-Z_rlcm_low = solver2.compute_port_impedance(100.0)  # 100 Hz
-Z_loop_low = solver_nostar.compute_port_impedance(100.0)
+Z_rlcm_low = solver2.ComputePortImpedance(100.0)  # 100 Hz
+Z_loop_low = solver_nostar.ComputePortImpedance(100.0)
 
 # R should be similar (same wire)
 R_ratio = abs(Z_rlcm_low.real - Z_loop_low.real) / abs(Z_loop_low.real)
@@ -119,7 +119,7 @@ check(Z_rlcm_low.imag > 0, "Inductive at 100 Hz",
 # =========================================================================
 print("\n--- Test 4: DC fallback ---")
 
-Z_dc = solver2.compute_port_impedance(0.0)
+Z_dc = solver2.ComputePortImpedance(0.0)
 check(abs(Z_dc.imag) < 1e-10, "DC has zero reactance",
       "X=%.4e" % Z_dc.imag)
 check(Z_dc.real > 0, "DC has positive resistance",
@@ -148,10 +148,10 @@ check(Z_mag_mid > Z_mag_low, "Z increases with frequency",
 # =========================================================================
 print("\n--- Test 6: Resonance detection ---")
 
-res = solver2.get_resonant_frequencies(1e3, 1e12, 10000)
+res = solver2.GetResonantFrequencies(1e3, 1e12, 10000)
 if len(res) > 0:
     for i, fr in enumerate(res[:3]):
-        Z_res = solver2.compute_port_impedance(fr)
+        Z_res = solver2.ComputePortImpedance(fr)
         check(abs(Z_res.imag) < abs(Z_res.real) * 10,
               "Near resonance: Im(Z)/Re(Z) < 10 at f=%.3e" % fr,
               "Im=%.4e, Re=%.4e" % (Z_res.imag, Z_res.real))
@@ -224,7 +224,7 @@ check(solver8.has_panels, "Mesh-based panels detected")
 check(topo8['n_star'] > 0, "Star DOFs from mesh panels",
       "n_star=%d" % topo8['n_star'])
 
-Z8 = solver8.compute_port_impedance(1e6)
+Z8 = solver8.ComputePortImpedance(1e6)
 check(Z8.imag != 0, "Non-zero reactance at 1 MHz",
       "X=%.4e" % Z8.imag)
 

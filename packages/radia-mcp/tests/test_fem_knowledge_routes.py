@@ -40,7 +40,7 @@ def test_every_retired_topic_has_a_radia_mcp_route():
 def test_unlanded_ngsolve_mcp_know_how_is_in_radia_mcp():
     """AMS and Newton notes that were only on the unpushed ngsolve-mcp branch."""
     ams = get_sparsesolv_documentation("ams")
-    for key in ("auto_line_smoothing", "stable_pmis_rank", "line_max_length", 'Backend="gpu"'):
+    for key in ("auto_line_smoothing", "StableParallelModifiedIndependentSetRank", "line_max_length", 'Backend="gpu"'):
         assert key in ams, key
     nonlinear = get_ngsolve_documentation("nonlinear")
     assert "d nu / d(B^2) >= 0" in nonlinear

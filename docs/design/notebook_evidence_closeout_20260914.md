@@ -45,7 +45,7 @@ read by these four functions.
 | Figure | Actual source | Acceptance limit |
 | --- | --- | --- |
 | 1, matrix properties | `PEECBuilder.create_loop`, matrix eigenvalues, symmetry norms | Internal numerical diagnostic, not external measurement. |
-| 2, reduction | `LanczosReducer.lanczos_symmetric` and projected R/L matrices | Not demonstrated to be the complete PRIMA algorithm; catches singular solves by substituting a diagonal entry. Plot labels do not establish algorithm equivalence. |
+| 2, reduction | `LanczosReducer.LanczosSymmetric` and projected R/L matrices | Not demonstrated to be the complete PRIMA algorithm; catches singular solves by substituting a diagonal entry. Plot labels do not establish algorithm equivalence. |
 | 3, adaptive error/speedup | Assumed `(a/r)^3` curve, assumed near-field fraction and cost ratio 10 | Conceptual model, **not measured error or benchmark**. |
 | 4, WPT | PEEC loop matrices, `sum(R + j*omega*L)` | Simulated model only; the marked 85 kHz sweep point uses the nearest grid sample, not necessarily exactly 85 kHz. |
 

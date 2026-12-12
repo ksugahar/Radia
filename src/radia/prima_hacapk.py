@@ -15,8 +15,8 @@ Usage:
     from radia.prima_hacapk import PRIMAHACApKModel
 
     model = PRIMAHACApKModel.from_topology(topo, q=30)
-    Z_sweep = model.impedance_sweep(freqs)        # (n_freq,) complex
-    L_dc, R_dc = model.dc_inductance_resistance()  # scalar
+    Z_sweep = model.ImpedanceSweep(freqs)        # (n_freq,) complex
+    L_dc, R_dc = model.DirectCurrentInductanceResistance()  # scalar
 
 Cost:
     Build:  q iterations x 2 real HACApK matvecs = O(q N log N)
@@ -69,7 +69,7 @@ class PRIMAHACApKModel:
             aca_eps: ACA tolerance (default 1e-8, the PEEC sweet spot).
 
         Returns:
-            PRIMAHACApKModel ready for impedance_sweep().
+            PRIMAHACApKModel ready for ImpedanceSweep().
         """
         import time
         from radia.peec_hacapk_solver import PEECHACApKSolver
@@ -224,7 +224,7 @@ class PRIMAHACApKModel:
         x = np.linalg.solve(Z_q, self.port_vec_q.astype(np.complex128))
         return complex(self.port_vec_q @ x)
 
-    def impedance_sweep(self, freqs) -> np.ndarray:
+    def ImpedanceSweep(self, freqs) -> np.ndarray:
         """Evaluate Z_port at multiple frequencies.
 
         Args:
@@ -239,7 +239,7 @@ class PRIMAHACApKModel:
             Z_out[i] = self.port_impedance(float(f))
         return Z_out
 
-    def dc_inductance_resistance(self):
+    def DirectCurrentInductanceResistance(self):
         """Extract DC inductance and resistance from the reduced model.
 
         Returns:

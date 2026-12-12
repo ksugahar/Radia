@@ -156,7 +156,7 @@ class PEECHACApKSolver:
             raise ValueError(f"x must have shape ({self.N},), got {x.shape}")
         return self._mgr.apply(x) if self.Backend == 'gpu' else self._mgr.MatVec(x)
 
-    def get_L_diag(self) -> np.ndarray:
+    def GetInductanceDiagonal(self) -> np.ndarray:
         """Diagonal of L extracted via N HACApK matvecs.  Cached.
 
         Cost: O(N) H-matrix matvecs, each O(N log N).  Intended for
@@ -176,7 +176,7 @@ class PEECHACApKSolver:
             self._L_diag = diag
         return self._L_diag
 
-    def build_jacobi_preconditioner(self,
+    def BuildJacobiPreconditioner(self,
                                     freq_hz: float,
                                     Zs: Optional[np.ndarray] = None,
                                     R: Optional[np.ndarray] = None
@@ -195,7 +195,7 @@ class PEECHACApKSolver:
             Zs_diag = np.zeros(N, dtype=np.complex128)
         else:
             Zs_diag = np.asarray(Zs, dtype=np.complex128)
-        L_diag = self.get_L_diag()
+        L_diag = self.GetInductanceDiagonal()
         diag_A = (R_diag + Zs_diag.real) + 1j * (omega * L_diag + Zs_diag.imag)
         return LinearOperator(
             shape=(N, N),

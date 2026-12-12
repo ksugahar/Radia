@@ -189,8 +189,8 @@ def compare_peec(state: dict, step_path: Path, *, n_peri: int,
                  lane_grading: str = "uniform"):
     """Build the PEEC topology at one refinement and compare it to ``state``."""
     from radia.peec_fin_topology import (
-        assemble_experimental_fin_peec,
-        build_hybrid_surface_topology_from_straight_prism_step,
+        AssembleExperimentalFinPEEC,
+        BuildHybridSurfaceTopologyFromStraightPrismStep,
     )
 
     sigma = state["sigma"]
@@ -202,7 +202,7 @@ def compare_peec(state: dict, step_path: Path, *, n_peri: int,
     area = state["area"]
     j_complex = state["j_complex"]
 
-    graph, cad = build_hybrid_surface_topology_from_straight_prism_step(
+    graph, cad = BuildHybridSurfaceTopologyFromStraightPrismStep(
         step_path, n_peri=n_peri, n_stations=n_stations,
         lane_grading=lane_grading)
     cad = dict(cad)
@@ -251,14 +251,14 @@ def compare_peec(state: dict, step_path: Path, *, n_peri: int,
         rings[-1] = graph.branch_xyz[
             (graph.n_stations - 2) * graph.n_lanes:
             (graph.n_stations - 1) * graph.n_lanes, 1]
-        peec, widths = assemble_experimental_fin_peec(
+        peec, widths = AssembleExperimentalFinPEEC(
             graph, rings, sigma=sigma, sheet_depth=delta)
         # Leontovich sheet reactance equals sheet resistance at this omega.
         r_branch = (np.diag(peec.R_dc) if peec.R_dc.ndim == 2
                     else peec.R_dc)
-        z_peec = peec.compute_port_impedance(
+        z_peec = peec.ComputePortImpedance(
             frequency, Zs=1j * r_branch)
-        current = peec.compute_branch_currents(
+        current = peec.ComputeBranchCurrents(
             frequency, [1.0], Zs=1j * r_branch)
         r_power = float(np.real(np.vdot(current, r_branch * current)))
         l_external = float(np.real(np.vdot(current, peec.L @ current)))
@@ -421,10 +421,10 @@ def build_section_topology_cad(step_path: Path, *, n_peri: int,
                                n_stations: int, lane_grading: str):
     """The CAD summary ``--mesh-only`` reports, without the section analysis."""
     from radia.peec_fin_topology import (
-        build_hybrid_surface_topology_from_straight_prism_step,
+        BuildHybridSurfaceTopologyFromStraightPrismStep,
     )
 
-    _graph, cad = build_hybrid_surface_topology_from_straight_prism_step(
+    _graph, cad = BuildHybridSurfaceTopologyFromStraightPrismStep(
         step_path, n_peri=n_peri, n_stations=n_stations,
         lane_grading=lane_grading)
     cad = dict(cad)

@@ -101,7 +101,7 @@ def test_1_dc_resistance():
     builder1.add_port(n1, n2)
     topo1 = builder1.build_topology()
     solver1 = PEECCircuitSolver(topo1)
-    Z_dc_1 = solver1.compute_port_impedance(0.001)  # near-DC
+    Z_dc_1 = solver1.ComputePortImpedance(0.001)  # near-DC
     R_dc_1 = Z_dc_1.real
     print(f"  1x1 R_dc = {R_dc_1*1e6:.4f} uOhm")
 
@@ -113,7 +113,7 @@ def test_1_dc_resistance():
     builder9.add_port(n1, n2)
     topo9 = builder9.build_topology()
     solver9 = PEECCircuitSolver(topo9)
-    Z_dc_9 = solver9.compute_port_impedance(0.001)
+    Z_dc_9 = solver9.ComputePortImpedance(0.001)
     R_dc_9 = Z_dc_9.real
     print(f"  3x3 R_dc = {R_dc_9*1e6:.4f} uOhm")
 
@@ -152,7 +152,7 @@ def test_2_inductance_reduction():
     solver1 = PEECCircuitSolver(topo1)
 
     freq = 1000  # Low frequency (no skin effect)
-    Z_1 = solver1.compute_port_impedance(freq)
+    Z_1 = solver1.ComputePortImpedance(freq)
     L_1 = Z_1.imag / (2 * np.pi * freq)
     print(f"  1x1 L = {L_1*1e9:.4f} nH")
 
@@ -165,7 +165,7 @@ def test_2_inductance_reduction():
     topo9 = builder9.build_topology()
     solver9 = PEECCircuitSolver(topo9)
 
-    Z_9 = solver9.compute_port_impedance(freq)
+    Z_9 = solver9.ComputePortImpedance(freq)
     L_9 = Z_9.imag / (2 * np.pi * freq)
     print(f"  3x3 L = {L_9*1e9:.4f} nH")
 
@@ -212,11 +212,11 @@ def test_3_ac_resistance():
     solver = PEECCircuitSolver(topo)
 
     # DC resistance
-    Z_dc = solver.compute_port_impedance(0.001)
+    Z_dc = solver.ComputePortImpedance(0.001)
     R_dc = Z_dc.real
 
     # AC resistance at high frequency
-    Z_ac = solver.compute_port_impedance(freq_high)
+    Z_ac = solver.ComputePortImpedance(freq_high)
     R_ac = Z_ac.real
 
     ratio = R_ac / R_dc
@@ -259,7 +259,7 @@ def test_4_convergence():
         builder.add_port(n1, n2)
         topo = builder.build_topology()
         solver = PEECCircuitSolver(topo)
-        Z = solver.compute_port_impedance(freq)
+        Z = solver.ComputePortImpedance(freq)
         Z_values.append(Z)
 
         n_fil = topo['n_loop']
@@ -319,7 +319,7 @@ def test_5_series_multifilament():
 
     # Solve
     solver = PEECCircuitSolver(topo)
-    Z = solver.compute_port_impedance(1000)  # 1 kHz
+    Z = solver.ComputePortImpedance(1000)  # 1 kHz
 
     # Compare with single-filament series
     builder_1 = PEECBuilder()
@@ -331,7 +331,7 @@ def test_5_series_multifilament():
     builder_1.add_port(n1, n3)
     topo_1 = builder_1.build_topology()
     solver_1 = PEECCircuitSolver(topo_1)
-    Z_1 = solver_1.compute_port_impedance(1000)
+    Z_1 = solver_1.ComputePortImpedance(1000)
 
     print(f"  1x1 Z = {Z_1.real*1e6:.4f} + j{Z_1.imag*1e6:.4f} uOhm")
     print(f"  2x2 Z = {Z.real*1e6:.4f} + j{Z.imag*1e6:.4f} uOhm")

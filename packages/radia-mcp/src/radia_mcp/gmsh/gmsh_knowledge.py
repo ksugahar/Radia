@@ -1684,9 +1684,9 @@ lines):
 A SOLVED PEEC circuit goes straight to a picture -- no hand-assembled
 polylines -- through ``ExportPEECTopologyGmshMesh`` (the
 ``build_topology()`` dict + branch currents) or its one-hop wrapper
-``PEECCircuitSolver.export_gmsh(msh, freq, port_currents)``:
+``PEECCircuitSolver.ExportGmsh(msh, freq, port_currents)``:
 
-    solver.export_gmsh("coil_I.msh", 50e3, [1.0],
+    solver.ExportGmsh("coil_I.msh", 50e3, [1.0],
                        direction_view=True, complex_steps=True)
     gmsh_render("coil_I.msh", "coil_I.png", merge_files=["coil.step"])
 

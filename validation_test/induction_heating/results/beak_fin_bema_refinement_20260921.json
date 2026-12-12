@@ -62,7 +62,7 @@
   "what_would_close_it": "score each route against the independent 2-D reference instead of against the other, which is the rule the mixed-Omega work already adopted, or give the BEM-A surface mesh a fin-local refinement control so its perimeter sampling can be converged independently of maxh. Neither is done here.",
   "not_claimed": "this says nothing about which route is more accurate at a converged discretisation, and it does not change the delivery-metric definitions",
   "cause": {
-    "statement": "the BEM-A side of this comparison is geometrically first order. compare_beak_fin_bema.py builds its surface through _extract_surface_mesh_filtered, which returns a flat P1 surface mesh and never calls mesh.Curve, so the 0.25 mm rounded tip is a polygon at every maxh. The repository does have a curvature-aware extractor, ExtractSurfaceCurved with geom_order >= 2, but it returns raw P2 node arrays for the SIBC-HACApK kernel and does not feed ComputeInductanceSourceSink, which this comparison uses",
+    "statement": "the BEM-A side of this comparison is geometrically first order. compare_beak_fin_bema.py builds its surface through _extract_surface_mesh_filtered, which returns a flat P1 surface mesh and never calls mesh.Curve, so the 0.25 mm rounded tip is a polygon at every maxh. The repository does have a curvature-aware extractor, extract_surface_curved with geom_order >= 2, but it returns raw P2 node arrays for the SIBC-HACApK kernel and does not feed compute_inductance_source_sink, which this comparison uses",
     "evidence": [
       {
         "maxh_mm": 0.75,
@@ -91,7 +91,7 @@
     ],
     "why_this_is_geometric_not_algebraic": "the PEEC-over-BEM-A tip ratios are constant -- 1.026, 1.026, 1.024 in |K| and 1.061, 1.061, 1.057 in loss -- across a 1.6x change in face count. A discretisation error shrinks under refinement; this does not, because the tip's element size is already set by its own curvature and maxh cannot reach it. BEM-A's tip loss fraction sits at 0.1846 +/- 0.0007 against the 2-D reference 0.2023, i.e. -8.7% and flat, while PEEC is -4.0%",
     "not_the_sibc_model": "the 2-D SIBC reference converges to the continuum value and PEEC, which uses the same SIBC sheet, lands within 4% of it. The disagreement tracks the tip geometry, not the impedance model. The BEM-A solve is algebraically sound on its own mesh: R partition closure -4.3e-15 and current continuity about 3.2e-16",
-    "fix": "give ComputeInductanceSourceSink a curved surface, or route this comparison through the curved SIBC path. Until then BEM-A cannot serve as the converged reference this gate assumes",
+    "fix": "give compute_inductance_source_sink a curved surface, or route this comparison through the curved SIBC path. Until then BEM-A cannot serve as the converged reference this gate assumes",
     "superseded": "the statement above named geometry order as the cause. Measurement does not support it and the entry below replaces it. The code fact is correct -- the coil BEM-A is geometrically first order while the workpiece BEM-A is curve-aware -- but its size is wrong"
   },
   "cause_measured": {
@@ -111,7 +111,7 @@
       "verdict": "curving raises the tip area by 0.47% and R by 0.067%. Real, converged by order 2, and far too small to explain an 8.7% tip-loss deficit"
     },
     "basis_order": {
-      "test": "ComputeInductanceSourceSink defaults to fes_order=0, RT0/RWG, the lowest order. One order step, on maxh 1.8 mm with the dense cocr solver",
+      "test": "compute_inductance_source_sink defaults to fes_order=0, RT0/RWG, the lowest order. One order step, on maxh 1.8 mm with the dense cocr solver",
       "maxh_mm": 1.8,
       "R_uOhm": {
         "fes_order=0": 123.68237,

@@ -185,7 +185,7 @@
   "discretization": "BDM1",
   "open_boundary": "Coulomb charge Gram; iron-only mesh",
   "mesh_elements": 6040,
-  "MeshVertices": 8272,
+  "mesh_vertices": 8272,
   "ndof": 153296,
   "linear_iterations": 34,
   "nonlinear": false,

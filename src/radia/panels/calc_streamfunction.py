@@ -2754,7 +2754,7 @@ def _peec_inductance(chain, diam, sigma, freq):
         b.add_connected_segment(ids[k], ids[k + 1], diam, diam, sigma)
     b.add_port(ids[0], ids[-1])
     solver = PEECCircuitSolver(b.build_topology())
-    Z = complex(solver.compute_port_impedance(freq))
+    Z = complex(solver.ComputePortImpedance(freq))
     omega = 2.0 * np.pi * freq
     return {"freq_Hz": freq, "Z_re_ohm": Z.real, "Z_im_ohm": Z.imag,
             "L_H": (Z.imag / omega) if omega > 0 else 0.0, "R_ohm": Z.real,

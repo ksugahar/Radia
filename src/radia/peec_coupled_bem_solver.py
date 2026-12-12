@@ -13,14 +13,14 @@ body reaction; it is not used to manufacture the terminal resistance.
 import math
 import numpy as np
 
-from radia.peec_bundle import solve_loop_bundle
+from radia.peec_bundle import SolveLoopBundle
 
 
 class CoupledPEECBEMSolver:
     """Iterative PEEC filament coil + workpiece scalar BIE + SIBC.
 
     The coil is given pre-reduced to filament loop form (``R_f``, ``L_f``
-    from ``peec_bundle.build_loop_bundle_impedance``) plus the filament
+    from ``peec_bundle.BuildLoopBundleImpedance``) plus the filament
     polylines and the optional per-filament shape-specific internal
     impedance correction ``Zs_fil``.  The workpiece is the same
     ``ScalarBIESIBCSolver`` used by
@@ -89,7 +89,7 @@ class CoupledPEECBEMSolver:
         Returns ``(I_f, Z_port)`` with ``Z_port = V_port / I_port``.
         """
         freq = omega / (2.0 * math.pi)
-        I_f, V_port = solve_loop_bundle(
+        I_f, V_port = SolveLoopBundle(
             self.R_f, self.L_f, freq, I_port=I_port,
             Zs_fil=self.Zs_fil, emf=emf)
         Z_port = V_port / I_port if I_port else 0.0 + 0.0j

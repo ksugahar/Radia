@@ -836,7 +836,7 @@ where `P_ohmic,ac` is the actual eddy-current dissipation at the
 given `H_t` and `P_ohmic,dc` is the equivalent DC dissipation
 `I² R_dc = I² ρ L / A`.  This ratio is used inside `peec_bundle`
 to scale per-filament Dowell resistances (when `Zs_fil` is provided
-to `solve_loop_bundle`).
+to `SolveLoopBundle`).
 
 Implementation:
 [`esim_cell_problem.py:706-744`](../../src/radia/esim_cell_problem.py#L706-L744)

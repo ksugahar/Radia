@@ -6,14 +6,14 @@ a single port+ and port-" workflow.
 Given a list of N filament polylines (e.g. from
 CoilBuilder.ToFilaments()), build a PEECCircuitSolver where every
 filament is electrically in parallel between two logical nodes.
-Calling solver.compute_branch_currents(freq, [I_total]) then returns
+Calling solver.ComputeBranchCurrents(freq, [I_total]) then returns
 per-filament complex AC currents including full (R + jwM) coupling.
 
 Usage:
-    from radia.peec_bundle import build_bundle_solver
-    solver, seg_of_fil, port_p, port_m = build_bundle_solver(
+    from radia.peec_bundle import BuildBundleSolver
+    solver, seg_of_fil, port_p, port_m = BuildBundleSolver(
         filament_paths, dw, dh, sigma)
-    I_branch = solver.compute_branch_currents(freq, [I_total])
+    I_branch = solver.ComputeBranchCurrents(freq, [I_total])
     # Per-filament current (series chain, so all segments equal):
     I_k = np.array([np.mean(I_branch[seg_of_fil[k]]) for k in range(N)])
 
@@ -35,7 +35,7 @@ from radia.peec_matrices import PEECBuilder
 from radia.peec_topology import PEECCircuitSolver
 
 
-def build_bundle_solver(filament_paths, dw, dh, sigma, cell_wh=None):
+def BuildBundleSolver(filament_paths, dw, dh, sigma, cell_wh=None):
     """Build a PEECCircuitSolver for N parallel filaments sharing one port.
 
     Args:
@@ -151,7 +151,7 @@ def _assert_solver_L_finite(solver, seg_indices, filament_paths):
     near-coincident.  The Ruehli mutual-inductance kernel is singular
     on coincident segment pairs, and the dense kernel returned NaN /
     Inf silently rather than raising.  Downstream
-    ``compute_port_impedance`` then propagated the NaN into a
+    ``ComputePortImpedance`` then propagated the NaN into a
     ``L_coil_nH = NaN`` JSON output that exited 0 -- the user saw
     a "successful" run with garbage numbers.
 
@@ -215,12 +215,12 @@ def _assert_solver_L_finite(solver, seg_indices, filament_paths):
         "without parallel transport, eliminating the singular pair.")
 
 
-def build_loop_bundle_impedance(solver, seg_of_filament):
+def BuildLoopBundleImpedance(solver, seg_of_filament):
     """Reduce a parallel-filament PEEC bundle to filament-level (R_f, L_f).
 
     For a bundle of K filaments where each filament is a SERIES CHAIN
     of segments with shared port start/end nodes (the topology produced
-    by build_bundle_solver), every segment in filament k carries the same
+    by BuildBundleSolver), every segment in filament k carries the same
     current I_f[k]. Under this constraint the nodal MNA system collapses
     exactly to a K x K Loop-form problem:
 
@@ -248,7 +248,7 @@ def build_loop_bundle_impedance(solver, seg_of_filament):
     return R_f, L_f
 
 
-def solve_loop_bundle(R_f, L_f, frequency, I_port=1.0, Zs_fil=None, emf=None):
+def SolveLoopBundle(R_f, L_f, frequency, I_port=1.0, Zs_fil=None, emf=None):
     """Solve the K x K Loop-form bundle system at one frequency.
 
     Extended system (K+1 x K+1) with port voltage V_port as an unknown:
@@ -288,18 +288,18 @@ def solve_loop_bundle(R_f, L_f, frequency, I_port=1.0, Zs_fil=None, emf=None):
     return x[:K], complex(x[K])
 
 
-def filament_currents(I_branch, seg_of_filament):
+def FilamentCurrents(I_branch, seg_of_filament):
     """Aggregate per-filament current from per-segment branch current array.
 
-    In a bundle built by build_bundle_solver, each filament is a series
+    In a bundle built by BuildBundleSolver, each filament is a series
     chain of PEEC segments with no interior taps, so all segments of one
     filament carry the same current. We take the mean to suppress any
     round-off noise.
 
     Args:
         I_branch: (n_loop,) complex array from
-            solver.compute_branch_currents(freq, port_currents).
-        seg_of_filament: second return value of build_bundle_solver.
+            solver.ComputeBranchCurrents(freq, port_currents).
+        seg_of_filament: second return value of BuildBundleSolver.
 
     Returns:
         I: (N,) complex array. sum(I) equals port_currents[0] up to

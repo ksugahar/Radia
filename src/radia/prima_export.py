@@ -151,7 +151,7 @@ class PoleResidueForm:
         return (self.D0 + s * self.D1
                 + np.tensordot(1.0 / (s - self.poles), self.residues, axes=1))
 
-    def real_sections(self) -> list[dict]:
+    def RealSections(self) -> list[dict]:
         """Real sections: ``{"order": 1, "num": [r], "den": [a]}`` is
         ``r / (s + a)``; ``{"order": 2, "num": [b1, b0], "den": [a1, a0]}`` is
         ``(b1 s + b0) / (s^2 + a1 s + a0)``.  ``num`` entries are (p, p)."""

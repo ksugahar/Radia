@@ -9,16 +9,16 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from radia.peec_fin_topology import (
-    assemble_experimental_fin_peec,
+    AssembleExperimentalFinPEEC,
     _build_hybrid_surface_topology,
-    build_hybrid_surface_topology_from_straight_prism_step,
+    BuildHybridSurfaceTopologyFromStraightPrismStep,
 )
 
 
 def test_beak_fin_step_preserves_direct_cad_cross_section():
     fixture = (Path(__file__).parent / "coil_from_cad" / "fixtures"
                / "beak_fin_straight.step")
-    graph, meta = build_hybrid_surface_topology_from_straight_prism_step(
+    graph, meta = BuildHybridSurfaceTopologyFromStraightPrismStep(
         fixture, n_peri=64, n_stations=5)
     assert meta["cad_source"] == "step_straight_prism_sections"
     assert meta["cross_section_kind"] == "unknown"
@@ -91,10 +91,10 @@ def test_experimental_cpp_peec_keeps_physical_geometry_and_kcl():
     # The port is one logical node, but the four physical starting points
     # remain distinct in the partial-inductance geometry.
     assert len({tuple(p) for p in graph.branch_xyz[:4, 0]}) == 4
-    solver, widths = assemble_experimental_fin_peec(
+    solver, widths = AssembleExperimentalFinPEEC(
         graph, rings, sigma=5.8e7, sheet_depth=0.1e-3)
     assert widths.shape == (20,)
-    currents = np.asarray(solver.compute_branch_currents(1e3, [1.0]))
+    currents = np.asarray(solver.ComputeBranchCurrents(1e3, [1.0]))
     assert currents.shape == (20,)
     rhs = np.zeros(len(graph.nodes), dtype=complex)
     rhs[graph.port_plus] = -1.0

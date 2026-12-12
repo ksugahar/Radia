@@ -1,6 +1,6 @@
 # フィン PEEC と生産バックエンドの境界設計（2026-09-19）
 
-対象：`radia.fin_section` / `radia.fin_sweep` / `peec_fin_topology.assemble_experimental_fin_peec`
+対象：`radia.fin_section` / `radia.fin_sweep` / `peec_fin_topology.AssembleExperimentalFinPEEC`
 で構成される「フィン対応表面 PEEC」を、生産経路（`panels/calc_inductance.py` と
 `simulink/ih_operator_assembly.py`）へどう接続するかの契約。数値精度の受け入れ
 （`validation_test/induction_heating/FIN_PEEC_IMPLEMENTATION_2026-09-19.md`）とは
@@ -14,7 +14,7 @@ H1 P1）だけを受け取る。したがってフィン PEEC は **`calc_induct
 ソルバ `fin-surface`** として実装すれば、IH アセンブラは CLI 引数の追加のみで到達する。
 
 ```
-STEP ─ fin_sweep.FinGraphFromStandardForTheExchangeOfProductModelData ─ assemble_experimental_fin_peec ─ 枝電流 I_b
+STEP ─ fin_sweep.FinGraphFromStandardForTheExchangeOfProductModelData ─ AssembleExperimentalFinPEEC ─ 枝電流 I_b
         │                                                              │
         └ 断面解析（フィン・先端・探針）                                  ▼
                                    coil_data = {source_type:"filament", paths:[枝], I_fil:I_b, ...}

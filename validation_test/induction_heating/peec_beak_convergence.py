@@ -19,15 +19,15 @@ def run(step_path: Path, *, n_peri: int, max_axial_m: float,
     from build123d import import_step
 
     from radia.peec_fin_topology import (
-        assemble_experimental_fin_peec,
-        build_hybrid_surface_topology_from_straight_prism_step,
+        AssembleExperimentalFinPEEC,
+        BuildHybridSurfaceTopologyFromStraightPrismStep,
     )
 
     solid = import_step(str(step_path)).solids()[0]
     bbox = solid.bounding_box()
     length_m = (float(bbox.max.Z) - float(bbox.min.Z)) / 1000.0
     n_stations = math.ceil(length_m / max_axial_m) + 1
-    graph, cad = build_hybrid_surface_topology_from_straight_prism_step(
+    graph, cad = BuildHybridSurfaceTopologyFromStraightPrismStep(
         step_path, n_peri=n_peri, n_stations=n_stations,
         lane_grading=lane_grading)
     rings = np.empty((graph.n_stations, graph.n_lanes, 3))
@@ -41,10 +41,10 @@ def run(step_path: Path, *, n_peri: int, max_axial_m: float,
     mu0 = 4e-7 * math.pi
     omega = 2 * math.pi * frequency
     delta = math.sqrt(2 / (omega * mu0 * sigma))
-    peec, _ = assemble_experimental_fin_peec(
+    peec, _ = AssembleExperimentalFinPEEC(
         graph, rings, sigma=sigma, sheet_depth=delta)
     r_branch = np.diag(peec.R_dc) if peec.R_dc.ndim == 2 else peec.R_dc
-    current = peec.compute_branch_currents(
+    current = peec.ComputeBranchCurrents(
         frequency, [1.0], Zs=1j * r_branch)
     resistance = float(np.real(np.vdot(current, r_branch * current)))
     return {"length_m": length_m, "n_peri": n_peri,

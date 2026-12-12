@@ -1070,7 +1070,7 @@ class VectorPotentialSolver:
             raise RuntimeError("Set source field first")
 
         from radia.picard_acceleration import (
-            ConstrainedAndersonAccelerator, estimate_contraction_rate)
+            ConstrainedAndersonAccelerator, EstimateContractionRate)
 
         nu_of_b, B_sat = _build_nu_of_b_interpolator(bh_data)
         nu_iron_init = nu_of_b(0.0)
@@ -1314,7 +1314,7 @@ class VectorPotentialSolver:
             'anderson_depth': int(anderson_depth),
             'warm_start': nu_initial is not None,
             'history': history,
-            'contraction_rate_estimate': estimate_contraction_rate(
+            'contraction_rate_estimate': EstimateContractionRate(
                 [row['relative_B_change'] for row in history
                  if 'relative_B_change' in row]),
             'nu_elements': nu_current.tolist(),
@@ -1746,7 +1746,7 @@ class VectorPotentialSolver:
         their own vertices, so each row is an edge-vertex pair as AMS requires.
         """
         from ngsolve import H1, HCurl, Periodic, ConvertOperator, grad
-        from radia.ngsolve_sparse import real_sparse_matrix_type
+        from radia.ngsolve_sparse import RealSparseMatrixType
 
         h1 = Periodic(H1(self.mesh, order=1))
         u = h1.TrialFunction()
@@ -1774,7 +1774,7 @@ class VectorPotentialSolver:
         rows = np.concatenate([rows, prow[fill]])
         cols = np.concatenate([cols, pcol[fill]])
         vals = np.concatenate([vals, pval[fill]])
-        matrix = real_sparse_matrix_type().CreateFromCOO(
+        matrix = RealSparseMatrixType().CreateFromCOO(
             rows.tolist(), cols.tolist(), vals.tolist(), fes.ndof, h1.ndof)
         return matrix, int(h1.ndof)
 

@@ -675,7 +675,7 @@ def solve_fem(vol_file="", fes_order=1,
                 fil_currents = [I_total]
             else:
                 peec_solver = topo["solver"]
-                I_branch = peec_solver.compute_branch_currents(
+                I_branch = peec_solver.ComputeBranchCurrents(
                     frequency, [I_total])
                 seg_of_fil = topo["seg_of_filament"]
                 fil_currents = []
@@ -1674,11 +1674,11 @@ def solve_fem(vol_file="", fes_order=1,
                 # At DC, Z is real. For this resistive filament bundle, the
                 # first-order port reactance is the inductive quadratic form
                 # of the DC branch currents normalized to unit port current.
-                dc_currents = peec_solver_obj.compute_branch_currents(0, [1.0])
+                dc_currents = peec_solver_obj.ComputeBranchCurrents(0, [1.0])
                 L_peec = float(np.vdot(dc_currents, peec_solver_obj.L @ dc_currents).real)
                 _log(f"PEEC:L_peec={L_peec*1e9:.3f}nH (DC magnetic energy)")
             else:
-                Z_port = peec_solver_obj.compute_port_impedance(frequency)
+                Z_port = peec_solver_obj.ComputePortImpedance(frequency)
                 L_peec = float(Z_port.imag) / (2 * math.pi * frequency)
                 _log(f"PEEC:L_peec={L_peec*1e9:.3f}nH (Z_port)")
 

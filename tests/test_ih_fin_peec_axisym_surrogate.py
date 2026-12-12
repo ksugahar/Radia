@@ -1,7 +1,7 @@
 """Surrogate test of the adopted axisymmetric volume PEEC on the beak fin.
 
 Guards: the native ring partial inductance, the loop-voltage circuit solve and
-the regional loss split of ``radia.peec_axisym.solve_axisym_ring_peec`` on the
+the regional loss split of ``radia.peec_axisym.SolveAxisymmetricRingPEEC`` on the
 coarsest level of the adopted fin series (R, partial L, root and tip heat).
 Assumes: surrogate test of adoption record induction_heating/20261116_fin_peec_axisym_p2 (convergence level 1).
 The 0.06 mm meridian mesh is a stored fixture written by the validation
@@ -25,7 +25,7 @@ pm = pytest.importorskip("radia.peec_matrices")
 if not hasattr(pm, "axisym_ring_inductance"):
     pytest.fail("radia.peec_matrices lacks axisym_ring_inductance: rebuild the native module")
 
-from radia.peec_axisym import solve_axisym_ring_peec  # noqa: E402
+from radia.peec_axisym import SolveAxisymmetricRingPEEC  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = Path(__file__).parent / "fixtures" / "ih_fin"
@@ -48,7 +48,7 @@ def test_coarsest_fin_level_matches_adopted_history():
     lock = _lock()
     baseline = lock.load_baseline(FIXTURES / "fin_peec_axisym_h060_76fb6b3a2.json")
     conditions = dict(baseline["conditions"])
-    out = solve_axisym_ring_peec(points, tris, conditions["frequency_Hz"], conditions["sigma_S_per_m"], region=region)
+    out = SolveAxisymmetricRingPEEC(points, tris, conditions["frequency_Hz"], conditions["sigma_S_per_m"], region=region)
     assert out["true_relative_residual"] <= 1e-6, out["true_relative_residual"]
     assert abs(out["power_balance"]) <= 1e-10, out["power_balance"]
     loss = out["region_loss_W_per_A2"]

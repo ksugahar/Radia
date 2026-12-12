@@ -25,24 +25,24 @@ Physics:
 
 Usage:
     from radia.peec_matrices import PEECBuilder
-    from radia.peec_shield import add_shield_mesh, add_coil_from_segments
+    from radia.peec_shield import AddShieldMesh, AddCoilFromSegments
     from radia.peec_topology import PEECCircuitSolver
 
     builder = PEECBuilder()
 
     # Add coil
-    n_start, n_end = add_coil_from_segments(
+    n_start, n_end = AddCoilFromSegments(
         builder, p1_m, p2_m, wire_w, wire_h, sigma_cu)
     builder.add_port(n_start, n_end)
 
     # Add shield (no port - floating conductor)
-    add_shield_mesh(builder, [0, 0, -0.005], 0.05, 0.05,
+    AddShieldMesh(builder, [0, 0, -0.005], 0.05, 0.05,
                     thickness=1e-3, sigma=3.5e7, nx=8, ny=8)
 
     # Solve
     topo = builder.build_topology()
     solver = PEECCircuitSolver(topo)
-    Z = solver.compute_port_impedance(freq)
+    Z = solver.ComputePortImpedance(freq)
 
 Part of Radia project
 """
@@ -55,7 +55,7 @@ from collections import Counter
 SIGMA_AL = 3.5e7
 
 
-def add_shield_mesh(builder, center, size_x, size_y, thickness, sigma,
+def AddShieldMesh(builder, center, size_x, size_y, thickness, sigma,
                     nx, ny):
     """Add a rectangular conducting shield as PEEC filament grid.
 
@@ -136,7 +136,7 @@ def add_shield_mesh(builder, center, size_x, size_y, thickness, sigma,
     }
 
 
-def add_coil_from_segments(builder, p1_m, p2_m, wire_width, wire_height,
+def AddCoilFromSegments(builder, p1_m, p2_m, wire_width, wire_height,
                            sigma=5.8e7):
     """Add coil segments to PEECBuilder, maintaining connectivity.
 
@@ -216,7 +216,7 @@ def add_coil_from_segments(builder, p1_m, p2_m, wire_width, wire_height,
     return (local_to_builder[terminals[0]], local_to_builder[terminals[1]])
 
 
-def compute_shield_effect(coil_p1_m, coil_p2_m, wire_width, wire_height,
+def ComputeShieldEffect(coil_p1_m, coil_p2_m, wire_width, wire_height,
                           shield_center, shield_size_x, shield_size_y,
                           shield_thickness, shield_sigma, shield_nx, shield_ny,
                           freqs, coil_sigma=5.8e7):
@@ -255,7 +255,7 @@ def compute_shield_effect(coil_p1_m, coil_p2_m, wire_width, wire_height,
 
     # --- Model 1: Coil only ---
     builder1 = PEECBuilder()
-    port1 = add_coil_from_segments(builder1, coil_p1_m, coil_p2_m,
+    port1 = AddCoilFromSegments(builder1, coil_p1_m, coil_p2_m,
                                    wire_width, wire_height, coil_sigma)
     builder1.add_port(port1[0], port1[1])
     topo1 = builder1.build_topology()
@@ -266,10 +266,10 @@ def compute_shield_effect(coil_p1_m, coil_p2_m, wire_width, wire_height,
 
     # --- Model 2: Coil + Shield ---
     builder2 = PEECBuilder()
-    port2 = add_coil_from_segments(builder2, coil_p1_m, coil_p2_m,
+    port2 = AddCoilFromSegments(builder2, coil_p1_m, coil_p2_m,
                                    wire_width, wire_height, coil_sigma)
     builder2.add_port(port2[0], port2[1])
-    shield_info = add_shield_mesh(builder2, shield_center,
+    shield_info = AddShieldMesh(builder2, shield_center,
                                   shield_size_x, shield_size_y,
                                   shield_thickness, shield_sigma,
                                   shield_nx, shield_ny)

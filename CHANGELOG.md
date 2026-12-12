@@ -638,7 +638,7 @@ Release candidate; publication and four-host acceptance are not yet complete.
   symmetric saddle.  The Krylov basis is unchanged, `G + G^T` is positive
   semidefinite as PRIMA's passivity argument requires, and the previous
   symmetric-saddle projection could yield unstable out-of-band poles.
-  `dc_inductance_resistance` returns `L = dZ/ds` at `s = 0` with the correct
+  `DirectCurrentInductanceResistance` returns `L = dZ/ds` at `s = 0` with the correct
   sign, and the series-chain model's `R_total`/`L_total` directly.
 
 ## 5.2.0 - Solver maintenance and label-specific cooling
@@ -2937,7 +2937,7 @@ unaffected.
 
 Released 2026-05-20.
 
-New module `radia.peec_proximity.solve_proximity_iterative` wraps the
+New module `radia.peec_proximity.SolveProximityIterative` wraps the
 existing perimeter PEEC loop-bundle solve with an outer iteration
 that augments per-filament `Zs_fil` with the Leontovich surface
 dissipation `½ Re(Z_s) · |H_t|² · s_k · L_k` evaluated from the
@@ -3532,7 +3532,7 @@ before this release: +8 boundary tests).
 Released 2026-05-16.  Hot-fix for the symptom that surfaced AFTER
 v4.48.1 routed keiko's `1turn_coil_loft_outsideline.step` through the
 correct OPEN longest-edge predicate: the build succeeded, the bbox
-covered the leads, but `compute_port_impedance` returned
+covered the leads, but `ComputePortImpedance` returned
 `L_coil_nH = NaN` -- a "successful" run with garbage numbers (CLAUDE.md
 "No Fallbacks - Fail Fast, Fail Loud" violation).
 
@@ -3553,7 +3553,7 @@ the worst possible failure mode (silently wrong "OK" output).
 
 ### What shipped
 
-1. **`peec_bundle.build_bundle_solver` now calls
+1. **`peec_bundle.BuildBundleSolver` now calls
    `_assert_solver_L_finite`** immediately after constructing
    `PEECCircuitSolver`.  If `solver.L` has any non-finite entries,
    raises `ValueError` with: NaN count, diagonal-NaN count, sample

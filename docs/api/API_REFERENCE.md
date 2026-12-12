@@ -947,12 +947,12 @@ from peec_topology import PEECCircuitSolver
 solver = PEECCircuitSolver(topo)
 
 # Single frequency
-Z = solver.compute_port_impedance(freq=1e6)
+Z = solver.ComputePortImpedance(freq=1e6)
 R = Z.real   # Resistance (Ohm)
 L = Z.imag / (2 * np.pi * 1e6)  # Inductance (H)
 
 # Multi-port Z-matrix
-Z_matrix = solver.compute_Z_matrix(freq=1e6)  # (n_ports x n_ports) complex
+Z_matrix = solver.ComputeImpedanceMatrix(freq=1e6)  # (n_ports x n_ports) complex
 
 # Coupling coefficient
 result = solver.compute_coupling_coefficient(freq=1e6)

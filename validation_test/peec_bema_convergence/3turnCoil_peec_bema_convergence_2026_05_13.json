@@ -83,7 +83,7 @@
     ]
   },
   "todo": [
-    "Implement HACApK / FMM-accelerated path in coil_inductance_ngsolve.py::ComputeInductanceSourceSink to enable BEM-A above 10k tris.",
+    "Implement HACApK / FMM-accelerated path in coil_inductance_ngsolve.py::compute_inductance_source_sink to enable BEM-A above 10k tris.",
     "Add block-diagonal preconditioner for MINRES (SL approx + Schur complement) to make iterative saddle-point solve viable on dense large matrices.",
     "Investigate Dowell vs SIBC R-coil disparity: trace through the analytical derivations on a canonical straight round wire of length L, radius r, at 150 kHz; both methods should give identical R = L/(2*pi*r*sigma*delta) in the thin-skin limit.  If they disagree on this trivial geometry, the issue is a unit/normalization bug; if they agree, the 3turnCoil disagreement is due to curvature/junction effects."
   ]

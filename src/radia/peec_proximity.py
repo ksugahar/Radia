@@ -7,7 +7,7 @@ The PEEC pipeline uses a shape-specific isolated-conductor model for
 self-skin but misses proximity (eddy currents driven by neighbour-turn
 H field).
 
-This module wraps ``solve_loop_bundle`` with an outer iteration:
+This module wraps ``SolveLoopBundle`` with an outer iteration:
 
 1. Solve bundle with current ``Zs_fil`` → ``I_fil``
 2. From ``I_fil``, evaluate the total tangential H at each
@@ -113,7 +113,7 @@ def _flatten_paths(filament_paths):
             np.asarray(fil_of_seg, dtype=int))
 
 
-def solve_proximity_iterative(
+def SolveProximityIterative(
     R_f: np.ndarray,
     L_f: np.ndarray,
     filament_paths,
@@ -136,11 +136,11 @@ def solve_proximity_iterative(
     Returns dict with R_coil, L_coil, history etc.  See module
     docstring for the algorithm and validation notes.
     """
-    from radia.peec_bundle import solve_loop_bundle
+    from radia.peec_bundle import SolveLoopBundle
 
     omega = 2.0 * math.pi * frequency
     if omega <= 0:
-        I_fil, V_port = solve_loop_bundle(R_f, L_f, frequency, I_port=I_port)
+        I_fil, V_port = SolveLoopBundle(R_f, L_f, frequency, I_port=I_port)
         return {
             "I_fil": I_fil, "V_port": V_port,
             "L_coil": 0.0,
@@ -227,7 +227,7 @@ def solve_proximity_iterative(
     I_floor = abs(I_port) / (10.0 * K)   # protect against |I_k| → 0
 
     for it in range(max_iter):
-        I_fil, V_port = solve_loop_bundle(
+        I_fil, V_port = SolveLoopBundle(
             R_f, L_f, frequency, I_port=I_port, Zs_fil=Zs_fil)
         R_now = float(V_port.real / abs(I_port) ** 2)
 
@@ -286,7 +286,7 @@ def solve_proximity_iterative(
         Zs_fil = (1.0 - relax) * Zs_fil + relax * Zs_new
 
     # Final consistent solve
-    I_fil, V_port = solve_loop_bundle(
+    I_fil, V_port = SolveLoopBundle(
         R_f, L_f, frequency, I_port=I_port, Zs_fil=Zs_fil)
     Z_coil = V_port / I_port
     L_coil = float(Z_coil.imag / omega)
