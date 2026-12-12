@@ -53,7 +53,7 @@ publication is claimed. Its calculation cells and saved outputs are unchanged.
 | --- | --- |
 | `analytical_formulas/analytical_formulas.ipynb` | 12 records: nine IEE Japan reports, PPPL-1517, Montgomery (1969), Ortner et al. (2023 volume; online 2022). |
 | `cohomology/tomega_wire.ipynb` | Kotiuga (1987), explicitly selected Bossavit book (1998), Pellikka et al. (2013). |
-| `mesh_fusion/mesh_fusion.ipynb` | Five records: Becker et al., Hansbo et al., Buffa et al., and Egger preprints 2005.12020 / 2112.05572. |
+| `nonconforming_mesh_coupling/nonconforming_mesh_coupling.ipynb` | Five records: Becker et al., Hansbo et al., Buffa et al., and Egger preprints 2005.12020 / 2112.05572. |
 | `mixed_galerkin/mixed_galerkin_results.ipynb` | Six records, explicitly distinguishing Senior's 1960 article and 1962 note, plus Mitzner, Yuferev/Ida, Kameari and Quarteroni/Valli. |
 | `peec_integration/peec_showcase.ipynb` | Dowell, FASTHENRY, explicitly selected Grover 2004 reprint and PRIMA. Numeric/figure provenance is separately qualified below and in the notebook. |
 

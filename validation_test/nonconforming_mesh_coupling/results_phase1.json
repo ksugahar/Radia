@@ -1,6 +1,6 @@
 {
-  "schema": "radia.validation.mesh_fusion.phase1.v1",
-  "source_notebook": "docs/mesh_fusion/mesh_fusion.ipynb",
+  "schema": "radia.validation.nonconforming_mesh_coupling.phase1.v1",
+  "source_notebook": "docs/nonconforming_mesh_coupling/nonconforming_mesh_coupling.ipynb",
   "checks": {
     "l2_error_decreases": true,
     "finest_l2_error_lt_1e_6": true

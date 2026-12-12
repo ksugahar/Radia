@@ -1,4 +1,4 @@
-"""Regression tests for the read-only legacy private reference solver FFAG manifest reader."""
+"""Regression tests for the read-only legacy imported FFAG manifest reader."""
 
 from __future__ import annotations
 

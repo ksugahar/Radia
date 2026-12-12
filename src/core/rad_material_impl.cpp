@@ -1423,7 +1423,7 @@ int radTApplication::BuildMatrix(int ObjKey, const char* image)
 // Examples:
 //   "+x" -> X mirror with symmetric BC
 //   "-z" -> Z mirror with antisymmetric BC
-//   "+x-z" -> X and Z mirrors, X symmetric, Z antisymmetric (legacy reference solver quarter model)
+//   "+x-z" -> X and Z mirrors, X symmetric, Z antisymmetric
 //-------------------------------------------------------------------------
 bool radTApplication::ApplyIMASymmetryToInteraction(radTInteraction* pIntrc, const char* imageSpec, bool skipDenseIMA)
 {
