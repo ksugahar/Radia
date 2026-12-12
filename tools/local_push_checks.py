@@ -253,12 +253,12 @@ def mcp_commands(root, base, paths, env):
     steps = steps['jobs']['selftest']['steps']
     selection = root / 'radia-mcp-ci-selection.json'
     command = [sys.executable, MCP_PREFIX + 'tools/select_ci_tests.py',
-               '--changed-files-json', json.dumps(paths), '--base', base,
+               '--changed-files-json', '-', '--base', base,
                '--output', str(selection)]
     commands = [
         ('MCP test dependencies',
-         [sys.executable, '-c', 'import h5py, mcp, numpy, psutil, pytest, scipy'], root, env),
-        ('MCP selection', command, root, env),
+         [sys.executable, '-c', 'import h5py, mcp, numpy, psutil, pytest, scipy'], root, env, None),
+        ('MCP selection', command, root, env, json.dumps(paths)),
     ]
     first_check = False
     for step in steps:
@@ -278,12 +278,12 @@ def mcp_commands(root, base, paths, env):
             script = script.split('\n', 1)[1]
         if script.startswith("python - <<'PY'\n") and script.endswith('\nPY'):
             body = script.split('\n', 1)[1].rsplit('\n', 1)[0]
-            commands.append((name, [sys.executable, '-c', body], cwd, env))
+            commands.append((name, [sys.executable, '-c', body], cwd, env, None))
         else:
             for line in script.splitlines():
                 if not line.startswith('python '):
                     raise ValueError(f'unsupported MCP selftest command in {name}: {line}')
-                commands.append((name, [sys.executable, *line.split()[1:]], cwd, env))
+                commands.append((name, [sys.executable, *line.split()[1:]], cwd, env, None))
     if not any(name == 'Compatibility import check' for name, *_ in commands):
         raise ValueError('MCP compatibility check missing from selftest')
     return commands
@@ -362,7 +362,7 @@ def run(root, base, candidate):
     if not mcp_docs_only and (result['mcp_tests'] or result['lanes']['radia-mcp-matrix']['required']):
         mcp_env = dict(env, RADIA_MCP_FORCE_MINIMAL='1')
         mcp_env['PYTHONPATH'] = str(root / MCP_PREFIX / 'src')
-        commands.extend((*command, None) for command in mcp_commands(root, base, paths, mcp_env))
+        commands.extend(mcp_commands(root, base, paths, mcp_env))
         wheel_check = 'from local_push_checks import verify_mcp_wheel; from pathlib import Path; verify_mcp_wheel(Path.cwd())'
         commands.append(('MCP installed-wheel checks', [sys.executable, '-c', wheel_check], root, env, None))
     deadline = time.monotonic() + COMMAND_BUDGETS_S['compact_tests']
