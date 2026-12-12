@@ -36,7 +36,7 @@ Three implementation slices are now available in `radia::beam`:
    momentum magnitude to roundoff in the analytic uniform-field gate.
 
 Thin pybind11 and standalone MEX boundaries call these same C++ sources of
-truth through `radia.beam.propagate_grid_function_linear_map` and
+truth through `radia.beam.PropagateGridFunctionLinearMap` and
 `radia.beam.propagateGridFunctionLinearMap`, respectively. Native field
 sampling, `LorentzEquation.rhs`, one-step integration, and trajectory building
 are likewise available independently in both languages. The compatibility
@@ -315,15 +315,15 @@ by NGSolve. The beam API does not build or consume a regular-grid field map.
 
 Lie point evaluation locates the containing element with the HCurl
 GridFunction's mesh and evaluates the vector potential itself at the mapped
-point.  `track_hcurl_vector_potential_canonical_s` does the same for `A_s,A_y`
+point.  `TrackHCurlVectorPotentialCanonicalArcLength` does the same for `A_s,A_y`
 and recovers transverse derivatives from fourth-order centred differences of
 those NGSolve-owned point values in the exact unexpanded Hamiltonian. It does
 not ask HCurl for a nonconforming element-interior `Grad(A)` field.
-`track_b_coefficient_cartesian_s` independently evaluates
+`TrackFluxDensityCoefficientCartesianArcLength` independently evaluates
 HDiv-MMM's supplied B CoefficientFunction in Cartesian Lorentz RK, or an
 HDiv GridFunction when explicitly testing that projection.  `curl(A)` is a
 diagnostic consistency quantity, never the B-map validation substitute.
-`compare_hcurl_lie_map_to_direct_rk` records Lie-versus-A truncation,
+`CompareHCurlLieMapToDirectRungeKutta` records Lie-versus-A truncation,
 A-versus-B field-route discrepancy, and total Lie-versus-B discrepancy as
 separate arrays.  The B route consults the A gauge only when converting
 canonical to mechanical momentum at the entrance/exit.
@@ -337,9 +337,9 @@ Only the A and B fields generated from the accepted physical magnet solution
 cross the EarlyTimes boundary; held-out measurements may independently check
 that solution.
 
-For a fourth-order A-map, `sample_transverse_vector_potential` evaluates the
+For a fourth-order A-map, `SampleTransverseVectorPotential` evaluates the
 HCurl GridFunction on the full upper/lower local `(x,y)` patch.
-The public `fourth_order_lie_map_from_hcurl_transverse` boundary certifies
+The public `FourthOrderLieMapFromHCurlTransverse` boundary certifies
 HCurl order, `A_x=0`, design-orbit `A_s=A_y=0`, and the declared normal/skew
 symmetry before its private degree-five jet recovery.  Arbitrary polynomial
 coefficients are not a field-map input. Separate left/right patch fits expose
@@ -349,7 +349,7 @@ two-trace average. The Lie engine differentiates the complete six-dimensional
 symmetry the first-order horizontal/vertical blocks vanish, while all
 symmetry-allowed second- through fourth-order xy and momentum-offset cross
 terms remain available for zero or nonzero optimization targets;
-`differentiate_hcurl_transverse_lie_map` chains any supplied HCurl-DOF or
+`DifferentiateHCurlTransverseLieMap` chains any supplied HCurl-DOF or
 topology response through the complete fit-and-map calculation.
 
 The map builder requires the Hamiltonian linear term to vanish within a
@@ -828,7 +828,7 @@ The public Python package is `radia.beam`. C++ bindings may remain internal in
 The implemented HCurl vector-potential entry is:
 
 ```python
-result = radia.beam.propagate_grid_function_linear_map(
+result = radia.beam.PropagateGridFunctionLinearMap(
     solved_a,
     lengths_m,
     reference_positions_m,
@@ -991,7 +991,7 @@ The preferred path is an in-process native vector-potential `GridFunction`:
 p = 5
 A = ngsolve.GridFunction(ngsolve.HCurl(mesh, order=p), name="A")
 # Project only the gauge-constrained HDiv-MMM A CoefficientFunction.
-maps = project_earlytimes_grid_function_maps(A_coefficient, mesh)
+maps = ProjectEarlytimesGridFunctionMaps(A_coefficient, mesh)
 A = maps.vector_potential
 # Keep B_coefficient as the independent HDiv-MMM direct-B RK source.
 ```

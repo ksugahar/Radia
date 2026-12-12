@@ -83,10 +83,10 @@ def test_enge_form_factors_preserve_orbit_and_ffag_contract() -> None:
     assert "air-volume-mesh-free magnet optimization" in enge
     assert "BDM1" in enge
     assert "double counts" in enge
-    assert "build_ffag_cell_target_family" in enge
+    assert "BuildFFAGCellTargetFamily" in enge
     assert "MultiMomentumTransferMatrixObjective" in enge
-    assert "build_multi_orbit_field_response_matrix" in enge
-    assert "optimize_hdiv_mmm_magnet_from_transfer_matrices" in enge
+    assert "BuildMultiOrbitFieldResponseMatrix" in enge
+    assert "OptimizeHDivMMMMagnetFromTransferMatrices" in enge
 
 
 def test_engineering_topics_cover_static_ramped_and_superconducting_magnets() -> None:

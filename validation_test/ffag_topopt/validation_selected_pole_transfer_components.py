@@ -48,19 +48,19 @@ def run(args):
     from radia.accelerator_magnet_topopt import (
         MultiMomentumTransferMatrixObjective,
         PlanarDesignOrbit,
-        build_multi_orbit_field_response_matrix,
-        optimize_hdiv_mmm_magnet_from_transfer_matrices,
-        solve_transfer_matrix_field_correction,
-        static_magnet_symplectic_residual,
-        static_magnet_transfer_component_entries,
+        BuildMultiOrbitFieldResponseMatrix,
+        OptimizeHDivMMMMagnetFromTransferMatrices,
+        SolveTransferMatrixFieldCorrection,
+        StaticMagnetSymplecticResidual,
+        StaticMagnetTransferComponentEntries,
     )
     from radia.ffag_topopt import (
-        build_ffag_fixed_design_orbit_target_family,
+        BuildFFAGFixedDesignOrbitTargetFamily,
     )
     from radia import MU0
     from radia.isochronous_topopt import (
-        combined_function_transfer_map_from_field_response,
-        uniform_field_load,
+        CombinedFunctionTransferMapFromFieldResponse,
+        UniformFieldLoad,
     )
     from radia.topology_optimization import solve_hdiv_mmm_active_elements
     from radia.vim._vim import build_charge_gram
@@ -75,7 +75,7 @@ def run(args):
         _, gram, _ = build_charge_gram(
             fes, eps=1.0e-10, leafsize=256, eta=2.0,
             internal_interfaces=True)
-        source = uniform_field_load(fes, (0.0, 0.0, args.source_h_a_per_m))
+        source = UniformFieldLoad(fes, (0.0, 0.0, args.source_h_a_per_m))
     rhs = np.asarray(source.vec.FV().NumPy(), dtype=float).copy()
     initial_active = np.array([True, False])
     target_active = np.array([True, True])
@@ -90,14 +90,14 @@ def run(args):
         target_state = solve_hdiv_mmm_active_elements(
             active_elements=target_active, **solve_options)[0]
 
-    entries = static_magnet_transfer_component_entries(
+    entries = StaticMagnetTransferComponentEntries(
         CONTROLLED_COMPONENTS)
     provisional_orbit = _one_segment_arc()
     provisional_objective = MultiMomentumTransferMatrixObjective(
         (provisional_orbit,), np.eye(6)[None, :, :], 1.0, 1.0,
         response_entries=entries)
     with ng.TaskManager():
-        response_matrix = build_multi_orbit_field_response_matrix(
+        response_matrix = BuildMultiOrbitFieldResponseMatrix(
             gram, provisional_objective, gradient_offset=args.gradient_offset,
             field_scale=MU0)
     incident = np.array([MU0*args.source_h_a_per_m, 0.0])
@@ -111,10 +111,10 @@ def run(args):
         provisional_orbit.positions, provisional_orbit.tangents,
         magnetic_rigidity=rigidity,
         bend_axis=provisional_orbit.bend_axis)
-    target_map = combined_function_transfer_map_from_field_response(
+    target_map = CombinedFunctionTransferMapFromFieldResponse(
         target_raw, orbit.segment_lengths, orbit.magnetic_rigidity,
         curvature_sign=charge, response_entries=entries).matrix
-    initial_map = combined_function_transfer_map_from_field_response(
+    initial_map = CombinedFunctionTransferMapFromFieldResponse(
         initial_raw, orbit.segment_lengths, orbit.magnetic_rigidity,
         curvature_sign=charge, response_entries=entries).matrix
     selected_change = max(
@@ -125,19 +125,19 @@ def run(args):
         raise RuntimeError("manufactured pole block produced no response")
     transfer_band = args.relative_band*selected_change
     bend_band = args.relative_band*bend_change
-    family = build_ffag_fixed_design_orbit_target_family(
+    family = BuildFFAGFixedDesignOrbitTargetFamily(
         (orbit,), target_map[None, :, :],
         transfer_matrix_band=transfer_band,
         bend_field_band=bend_band,
         controlled_components=CONTROLLED_COMPONENTS,
         curvature_sign=charge)
     objective = family.objective
-    field_correction = solve_transfer_matrix_field_correction(
+    field_correction = SolveTransferMatrixFieldCorrection(
         objective, initial_raw, relative_tolerance=1.0e-10)
     volumes = np.asarray(
         ng.Integrate(1.0, mesh, element_wise=True), dtype=float)
     with ng.TaskManager():
-        result = optimize_hdiv_mmm_magnet_from_transfer_matrices(
+        result = OptimizeHDivMMMMagnetFromTransferMatrices(
             (orbit,), target_map[None, :, :],
             transfer_matrix_band=transfer_band,
             bend_field_band=bend_band,
@@ -160,7 +160,7 @@ def run(args):
             objective.response_entries
             == ((1, 0), (3, 2), (0, 5), (1, 5))),
         "target_map_is_symplectic": bool(
-            static_magnet_symplectic_residual(target_map) < 1.0e-12),
+            StaticMagnetSymplecticResidual(target_map) < 1.0e-12),
         "known_pole_block_recovered": bool(np.array_equal(
             result.active_elements, target_active)),
         "selected_transfer_components_reached": bool(
@@ -194,7 +194,7 @@ def run(args):
             "controlled_components": list(CONTROLLED_COMPONENTS),
             "response_entries": [list(entry) for entry in entries],
             "target_symplectic_residual": (
-                static_magnet_symplectic_residual(target_map)),
+                StaticMagnetSymplecticResidual(target_map)),
             "transfer_matrix_band": transfer_band,
             "bend_field_band": bend_band,
             "target_matrix": target_map.tolist(),

@@ -94,12 +94,12 @@ def run(args):
     from ngsolve.meshes import MakeStructured3DMesh
 
     from radia.accelerator_magnet_topopt import (
-        build_multi_orbit_field_response_matrix,
-        optimize_hdiv_mmm_magnet_from_transfer_matrices,
+        BuildMultiOrbitFieldResponseMatrix,
+        OptimizeHDivMMMMagnetFromTransferMatrices,
     )
-    from radia.ffag_topopt import build_ffag_cell_target_family
+    from radia.ffag_topopt import BuildFFAGCellTargetFamily
     from radia import MU0
-    from radia.isochronous_topopt import uniform_field_load
+    from radia.isochronous_topopt import UniformFieldLoad
     from radia.topology_optimization import solve_hdiv_mmm_active_elements
     from radia.vim._vim import build_charge_gram
 
@@ -111,19 +111,19 @@ def run(args):
             -0.15 + 1.40*x, -4.55 + 0.90*y, 0.10 + 0.30*z))
     fes = ng.HDiv(mesh, order=args.hdiv_order, discontinuous=True)
     with ng.TaskManager():
-        source = uniform_field_load(fes, (0.0, 0.0, args.source_h_a_per_m))
+        source = UniformFieldLoad(fes, (0.0, 0.0, args.source_h_a_per_m))
         rhs = np.asarray(source.vec.FV().NumPy(), dtype=float).copy()
         _, gram, _ = build_charge_gram(
             fes, eps=args.hmatrix_eps, leafsize=args.leaf_size,
             eta=args.hmatrix_eta, internal_interfaces=True)
     hmatrix_done = time.perf_counter()
 
-    family = build_ffag_cell_target_family(
+    family = BuildFFAGCellTargetFamily(
         args.energies, n_segments=args.segments,
         transfer_matrix_band=args.transfer_band,
         bend_field_band=args.bend_band)
     with ng.TaskManager():
-        field_rows = build_multi_orbit_field_response_matrix(
+        field_rows = BuildMultiOrbitFieldResponseMatrix(
             gram, family.objective, gradient_offset=args.gradient_offset,
             field_scale=MU0)
     rows_done = time.perf_counter()
@@ -164,7 +164,7 @@ def run(args):
         / family.objective.response_band)))
     initial_done = time.perf_counter()
 
-    result = optimize_hdiv_mmm_magnet_from_transfer_matrices(
+    result = OptimizeHDivMMMMagnetFromTransferMatrices(
         tuple(reference.orbit for reference in family.references),
         np.asarray([reference.transfer.matrix
                     for reference in family.references]),

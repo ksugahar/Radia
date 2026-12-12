@@ -2933,7 +2933,7 @@ def export_particle_tracks_msh(tracks, output_msh, *, label="track",
                                comet_window=0.15):
     """Export time-domain Lorentz particle tracks as GMSH line elements.
 
-    Bridges ``radia.particle_tracking.track_lorentz_ivp`` (and the
+    Bridges ``radia.particle_tracking.TrackLorentzInitialValueProblem`` (and the
     momentum-scan helpers, via their ``tracks`` lists) to the GMSH
     post-processing lane: each track becomes one physical group of
     2-node line elements carrying per-segment ElementData views
@@ -2959,7 +2959,7 @@ def export_particle_tracks_msh(tracks, output_msh, *, label="track",
 
     Args:
         tracks: one track dict, or a sequence of them.  A track is the
-            return value of ``track_lorentz_ivp`` (schema
+            return value of ``TrackLorentzInitialValueProblem`` (schema
             ``radia-time-domain-lorentz-track/v1``); for the
             five-momentum optics helpers pass ``result["tracks"]``.
         output_msh: output .msh v4.2 path.
@@ -3038,7 +3038,7 @@ def export_particle_tracks_msh(tracks, output_msh, *, label="track",
             raise ValueError(
                 f"track {k} schema {schema!r} is not a "
                 f"{_TRACK_SCHEMA_PREFIX}* track (pass the "
-                "track_lorentz_ivp result dict)")
+                "TrackLorentzInitialValueProblem result dict)")
         missing = [key for key in ("time_s", "position_m", "velocity_m_s",
                                    "kinetic_energy_j") if key not in track]
         if missing:

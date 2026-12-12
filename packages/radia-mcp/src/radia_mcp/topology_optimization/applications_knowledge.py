@@ -446,18 +446,18 @@ API (radia.isochronous_topopt):
 - DensityAdjointVIM: .linearize(s, state_load, loads, warm=) = state + K adjoints
   on ONE factorization; ALL element sensitivities from a single element-wise
   Integrate(lambda . m):  dJ/ds_e = -lambda^T M^(e) m.
-- field_functional_load: F^T c by DIPOLE-ARRAY kernel reciprocity (the adjoint
+- FieldFunctionalLoad: F^T c by DIPOLE-ARRAY kernel reciprocity (the adjoint
   load is the mass projection of the analytic H of point dipoles at the orbit
   points; the dense magnetization-to-field matrix is never formed).  Derivative
   functionals (dB_z/dr for the focusing integral gL) as +/- pairs via
-  gradient_pair_points(direction=per-point radial); orbit_arc_points helper.
+  GradientPairPoints(direction=per-point radial); OrbitArcPoints helper.
 - HelmholtzFilter (self-adjoint chain, FD-locked; the loop clips the filtered
-  density to [0,1] with the piecewise-exact chain rule), density_to_s
+  density to [0,1] with the piecewise-exact chain rule), MapDensityToInverseSusceptibility
   (validated chi_min = 1e-6 ersatz floor; SIMP penalty chi ~ rho^p -- use p=3
-  for runs whose result will be thresholded), optimize_density (trust-region
+  for runs whose result will be thresholded), OptimizeDensity (trust-region
   SLP over radia.topology_optimization.solve_lp_update; isochronism/mean-B
   constraints as +/- row pairs in the A_ub slot).
-- iron_only_mesh + verify_design_iron_only: the Stage-3 exact-void protocol --
+- IronOnlyMesh + VerifyDesignIronOnly: the Stage-3 exact-void protocol --
   threshold, extract the kept elements into a NEW iron-only mesh, and compare
   MATCHED 0/1 representations (embedded ersatz vs exact void) per functional.
 

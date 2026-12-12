@@ -101,7 +101,7 @@ do not add artificial Cubit periodic faces: use a full-ring coil source and
 Only a redesigned continuous yoke that actually crosses the sector cuts uses
 the NGSolve periodic-trace route.  Create two exact rotationally matched Cubit
 surfaces, name them `periodic_min` and `periodic_max`, export curved-Q2
-geometry, and call `identify_ffag_cyclic_sector_vertices` before `radia.Solve`.
+geometry, and call `IdentifyFFAGCyclicSectorVertices` before `radia.Solve`.
 The Q2-node rotation residual must be at most `1.0e-9` relative.  A close-looking
 legacy CAD face is not a periodic face.
 
@@ -109,7 +109,7 @@ legacy CAD face is not a periodic face.
 
 Create an explicit `radia.sat-coilbuilder-design/v1` DesignSpec.  Build each
 path in metres with `CoilBuilder`, and build the common source with
-`CoilBuilderHDivSource.from_coilbuilders(...)`.
+`CoilBuilderHDivSource.FromCoilBuilders(...)`.
 
 ```python
 from radia.accelerator_magnet_topopt import CoilBuilderHDivSource
@@ -121,17 +121,17 @@ coil = (
     .set_cross_section(width_m, height_m)
     # Add only DesignSpec-declared straight and arc pieces here.
 )
-source = CoilBuilderHDivSource.from_coilbuilders(
+source = CoilBuilderHDivSource.FromCoilBuilders(
     [coil], n_arc=200, closure_tolerance=1.0e-9
 )
 ```
 
 Use this `source` for the HDiv incident-field/RHS route.  Use
-`source.to_radia_object()` only after its closure check passes when native
+`source.ToRadiaObject()` only after its closure check passes when native
 Radia tracking needs the equivalent finite-filament object.  Do not separately
 discretize a solid-current coil for one path and a filament coil for the other.
 For a periodic FFAG cell, use
-`build_ffag_cyclic_hdiv_excitation(source, validate_ffag_cyclic_sector_contract(12))`
+`BuildFFAGCyclicHDivExcitation(source, ValidateFFAGCyclicSectorContract(12))`
 to bind the full-ring RHS source, cyclic iron images, and the native tracking
 source into one fail-loud contract.
 
@@ -140,7 +140,7 @@ source into one fail-loud contract.
 1. Verify every path is continuous and closed at the declared tolerance.
 2. Check the direct analytic source field at the DesignSpec probes.
 3. Check the HDiv RHS / reconstructed field against the same direct source.
-4. Compare `source.to_radia_object()` fields and native tracking with the same
+4. Compare `source.ToRadiaObject()` fields and native tracking with the same
    finite-segment source at the probes.
 5. Compare the accepted full HDiv model with the private reference solver at declared probe locations
    and report components, norms, mesh order, and current convention.

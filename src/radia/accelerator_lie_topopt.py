@@ -36,7 +36,7 @@ from scipy.linalg import expm, expm_frechet
 from . import _radia_pybind as _native
 from .accelerator_magnet_topopt import (
     PlanarDesignOrbit,
-    differentiate_transfer_matrix_field_response,
+    DifferentiateTransferMatrixFieldResponse,
 )
 from .accelerator_taylor_topopt import (
     THIRD_ORDER_MULTIPOLE_COMPONENTS,
@@ -51,8 +51,8 @@ from .accelerator_taylor_topopt import (
     _third_order_rhs,
     _third_order_rk4_step,
     _unpack_third_order_multipoles,
-    optimize_hdiv_mmm_magnet_from_third_order_taylor_map,
-    run_third_order_taylor_material_inverse_pipeline,
+    OptimizeHDivMMMMagnetFromThirdOrderTaylorMap,
+    RunThirdOrderTaylorMaterialInversePipeline,
 )
 from radia import MU0
 
@@ -71,7 +71,7 @@ FOURTH_ORDER_MULTIPOLE_COMPONENTS = THIRD_ORDER_MULTIPOLE_COMPONENTS + (
 )
 
 
-def canonical_poisson_matrix() -> np.ndarray:
+def CanonicalPoissonMatrix() -> np.ndarray:
     """Return the Radia six-dimensional static-magnet Poisson matrix."""
     result = np.zeros((6, 6), dtype=float)
     for position, momentum, sign in ((0, 1, 1.0), (2, 3, 1.0), (4, 5, -1.0)):
@@ -80,7 +80,7 @@ def canonical_poisson_matrix() -> np.ndarray:
     return result
 
 
-_POISSON = canonical_poisson_matrix()
+_POISSON = CanonicalPoissonMatrix()
 
 _DEGREE5_BASIS_CACHE: list = []
 
@@ -493,7 +493,7 @@ def _canonical_vector_potential_hamiltonian_jet(
     )
 
 
-def canonical_body_hamiltonian_jet(
+def CanonicalBodyHamiltonianJet(
     coefficients,
     magnetic_rigidity,
     *,
@@ -726,7 +726,7 @@ def canonical_body_hamiltonian_jet(
 
     # C++ is the runtime numerical source of truth; the Python construction
     # above owns the analytic parameter tangents and is checked against it.
-    from .beam import canonical_body_hamiltonian_jet as native_hamiltonian_jet
+    from .beam import CanonicalBodyHamiltonianJet as native_hamiltonian_jet
 
     native = native_hamiltonian_jet(
         values,
@@ -780,7 +780,7 @@ def canonical_body_hamiltonian_jet(
     )
 
 
-def canonical_body_hamiltonian_rhs(
+def CanonicalBodyHamiltonianRightHandSide(
     state,
     coefficients,
     magnetic_rigidity,
@@ -854,7 +854,7 @@ def canonical_body_hamiltonian_rhs(
     )
 
 
-def canonical_vector_potential_hamiltonian_rhs(
+def CanonicalVectorPotentialHamiltonianRightHandSide(
     state,
     normalized_vector_potential,
     normalized_potential_gradient_per_m,
@@ -939,7 +939,7 @@ class FormalSymplecticResidual:
     maximum: float
 
 
-def formal_symplectic_residual(R, T, U) -> FormalSymplecticResidual:
+def ComputeFormalSymplecticResidual(R, T, U) -> FormalSymplecticResidual:
     """Measure formal symplecticity through quadratic Jacobian degree."""
     R = _finite_array(R, shape=(6, 6), name="R")
     T = _finite_array(T, shape=(6, 6, 6), name="T")
@@ -1016,11 +1016,11 @@ class FormalFourthOrderSymplecticResidual:
     maximum: float
 
 
-def formal_fourth_order_symplectic_residual(
+def ComputeFormalFourthOrderSymplecticResidual(
     R, T, U, V
 ) -> FormalFourthOrderSymplecticResidual:
     """Measure formal symplecticity of a factorial ``R/T/U/V`` map."""
-    lower = formal_symplectic_residual(R, T, U)
+    lower = ComputeFormalSymplecticResidual(R, T, U)
     R = _finite_array(R, shape=(6, 6), name="R")
     T = _finite_array(T, shape=(6, 6, 6), name="T")
     U = _finite_array(U, shape=(6, 6, 6, 6), name="U")
@@ -1147,7 +1147,7 @@ def _homogeneous_generator_gradient_hessian(tensor, state):
     return gradient, hessian
 
 
-def apply_homogeneous_lie_generator(
+def ApplyHomogeneousLieGenerator(
     generator,
     state,
     *,
@@ -1208,7 +1208,7 @@ def apply_homogeneous_lie_generator(
     return value
 
 
-def apply_dragt_finn_map_batch(
+def ApplyDragtFinnMapBatch(
     factorization,
     states,
     *,
@@ -1219,7 +1219,7 @@ def apply_dragt_finn_map_batch(
     """Apply the Dragt--Finn factors to a particle ENSEMBLE ``(n, 6)``.
 
     Identical factor order and flow semantics to
-    :func:`apply_dragt_finn_map`; the tracking promise of the map route
+    :func:`ApplyDragtFinnMap`; the tracking promise of the map route
     lives here -- one map build, then the whole ensemble advances through
     the particle-parallel C++ kernel (``rad_lie_map_batch.cpp``), which
     mirrors the single-state implicit-midpoint reference to roundoff.
@@ -1254,7 +1254,7 @@ def apply_dragt_finn_map_batch(
     )
 
 
-def apply_dragt_finn_map(
+def ApplyDragtFinnMap(
     factorization: DragtFinnFactorization | DragtFinnFourthOrderFactorization,
     state,
     *,
@@ -1267,7 +1267,7 @@ def apply_dragt_finn_map(
     ):
         raise TypeError("factorization must be a Dragt-Finn factorization")
     if isinstance(factorization, DragtFinnFourthOrderFactorization):
-        value, f5_jacobian = apply_homogeneous_lie_generator(
+        value, f5_jacobian = ApplyHomogeneousLieGenerator(
             factorization.f5,
             state,
             substeps=generator_substeps,
@@ -1276,13 +1276,13 @@ def apply_dragt_finn_map(
     else:
         value = _finite_array(state, shape=(6,), name="state")
         f5_jacobian = np.eye(6)
-    value, f4_jacobian = apply_homogeneous_lie_generator(
+    value, f4_jacobian = ApplyHomogeneousLieGenerator(
         factorization.f4,
         value,
         substeps=generator_substeps,
         return_jacobian=True,
     )
-    value, f3_jacobian = apply_homogeneous_lie_generator(
+    value, f3_jacobian = ApplyHomogeneousLieGenerator(
         factorization.f3,
         value,
         substeps=generator_substeps,
@@ -1295,7 +1295,7 @@ def apply_dragt_finn_map(
     return value
 
 
-def dragt_finn_factorize_third_order(
+def DragtFinnFactorizeThirdOrder(
     R,
     T,
     U,
@@ -1426,8 +1426,8 @@ def dragt_finn_factorize_third_order(
         f3_symmetry_defect=f3_defect,
         f4_symmetry_defect=f4_defect,
         relative_reconstruction_error=reconstruction_error,
-        raw_symplectic_residual=formal_symplectic_residual(R, T, U),
-        reconstructed_symplectic_residual=formal_symplectic_residual(
+        raw_symplectic_residual=ComputeFormalSymplecticResidual(R, T, U),
+        reconstructed_symplectic_residual=ComputeFormalSymplecticResidual(
             R, reconstructed_T, reconstructed_U
         ),
     )
@@ -1821,7 +1821,7 @@ def _compose_fourth_order(outer, inner):
     return R, T, U, V, dR, dT, dU, dV
 
 
-def dragt_finn_factorize_fourth_order(
+def DragtFinnFactorizeFourthOrder(
     R,
     T,
     U,
@@ -1914,7 +1914,7 @@ def dragt_finn_factorize_fourth_order(
             ),
         )
 
-    lower = dragt_finn_factorize_third_order(
+    lower = DragtFinnFactorizeThirdOrder(
         R,
         T,
         U,
@@ -2046,14 +2046,14 @@ def dragt_finn_factorize_fourth_order(
         f4_symmetry_defect=lower.f4_symmetry_defect,
         f5_symmetry_defect=f5_defect,
         relative_reconstruction_error=reconstruction_error,
-        raw_symplectic_residual=formal_fourth_order_symplectic_residual(R, T, U, V),
-        reconstructed_symplectic_residual=formal_fourth_order_symplectic_residual(
+        raw_symplectic_residual=ComputeFormalFourthOrderSymplecticResidual(R, T, U, V),
+        reconstructed_symplectic_residual=ComputeFormalFourthOrderSymplecticResidual(
             R, lower.T, lower.U, reconstructed_V
         ),
     )
 
 
-def third_order_lie_map_from_multipoles(
+def ThirdOrderLieMapFromMultipoles(
     multipole_response,
     segment_lengths,
     magnetic_rigidity,
@@ -2100,7 +2100,7 @@ def third_order_lie_map_from_multipoles(
     dA_values = np.empty((lengths.size, 7, 6, 6))
     total_steps = 0
     for segment, length in enumerate(lengths):
-        jet = canonical_body_hamiltonian_jet(
+        jet = CanonicalBodyHamiltonianJet(
             coefficients[:, segment],
             magnetic_rigidity,
             curvature_sign=curvature_sign,
@@ -2148,9 +2148,9 @@ def third_order_lie_map_from_multipoles(
         embedded[5][indexes] = local[5]
         accumulated = _compose_third_order(embedded, accumulated)
 
-    from .beam import propagate_variational_map
+    from .beam import PropagateVariationalMap
 
-    native = propagate_variational_map(
+    native = PropagateVariationalMap(
         lengths,
         A_values,
         F2_values,
@@ -2172,7 +2172,7 @@ def third_order_lie_map_from_multipoles(
         )
 
     exact_R, exact_dR = _exact_linear_map_with_tangent(A_values, dA_values, lengths)
-    factorization = dragt_finn_factorize_third_order(
+    factorization = DragtFinnFactorizeThirdOrder(
         exact_R,
         native_T,
         native_U,
@@ -2208,7 +2208,7 @@ def third_order_lie_map_from_multipoles(
     )
 
 
-def fourth_order_lie_map_from_multipoles(
+def FourthOrderLieMapFromMultipoles(
     multipole_response,
     segment_lengths,
     magnetic_rigidity,
@@ -2261,7 +2261,7 @@ def fourth_order_lie_map_from_multipoles(
     # The established native-valued third-order lane remains the independent
     # lower-order oracle.  The new rank-five variational equation is checked
     # against it before f5 projection.
-    lower = third_order_lie_map_from_multipoles(
+    lower = ThirdOrderLieMapFromMultipoles(
         coefficients[:7].reshape(-1),
         lengths,
         magnetic_rigidity,
@@ -2276,7 +2276,7 @@ def fourth_order_lie_map_from_multipoles(
     accumulated = _identity_fourth_order(parameter_count)
     total_steps = 0
     for segment, length in enumerate(lengths):
-        jet = canonical_body_hamiltonian_jet(
+        jet = CanonicalBodyHamiltonianJet(
             coefficients[:, segment],
             magnetic_rigidity,
             curvature_sign=curvature_sign,
@@ -2332,7 +2332,7 @@ def fourth_order_lie_map_from_multipoles(
         )
     exact_dR = np.zeros((parameter_count, 6, 6), dtype=float)
     exact_dR[: 7 * lengths.size] = lower.R_jacobian
-    factorization = dragt_finn_factorize_fourth_order(
+    factorization = DragtFinnFactorizeFourthOrder(
         lower.R,
         lower.raw_T,
         lower.raw_U,
@@ -2716,7 +2716,7 @@ def _fourth_order_lie_map_from_vector_potential_polynomials(
                 )
             accumulated = _compose_fourth_order(tuple(embedded), accumulated)
 
-    factorization = dragt_finn_factorize_fourth_order(
+    factorization = DragtFinnFactorizeFourthOrder(
         accumulated[0],
         accumulated[1],
         accumulated[2],
@@ -2777,7 +2777,7 @@ def _fourth_order_lie_map_from_vector_potential_polynomials(
     )
 
 
-def fourth_order_lie_map_from_hcurl_transverse(
+def FourthOrderLieMapFromHCurlTransverse(
     vector_potential,
     orbit: PlanarDesignOrbit,
     x_m,
@@ -2813,11 +2813,11 @@ def fourth_order_lie_map_from_hcurl_transverse(
     if not isinstance(orbit, PlanarDesignOrbit):
         raise TypeError("orbit must be a PlanarDesignOrbit")
     from .beam import (
-        fit_transverse_vector_potential_polynomials,
-        sample_transverse_vector_potential,
+        FitTransverseVectorPotentialPolynomials,
+        SampleTransverseVectorPotential,
     )
 
-    samples = sample_transverse_vector_potential(
+    samples = SampleTransverseVectorPotential(
         vector_potential,
         orbit,
         x_m,
@@ -2832,7 +2832,7 @@ def fourth_order_lie_map_from_hcurl_transverse(
             "HCurl GridFunction order must be at least the transverse "
             "polynomial degree"
         )
-    polynomial_fit = fit_transverse_vector_potential_polynomials(
+    polynomial_fit = FitTransverseVectorPotentialPolynomials(
         samples,
         degree=degree,
         symmetry_class=field_symmetry,
@@ -2869,7 +2869,7 @@ def fourth_order_lie_map_from_hcurl_transverse(
     )
 
 
-def differentiate_hcurl_transverse_lie_map(
+def DifferentiateHCurlTransverseLieMap(
     result: HCurlTransverseFourthOrderLieMap,
     Ay_sample_response,
     As_sample_response,
@@ -2939,7 +2939,7 @@ class PlanarThirdOrderLieMapObjective(PlanarThirdOrderTaylorMapObjective):
             or target_tolerance < 0.0
         ):
             raise ValueError("Lie objective beta/tolerance are invalid")
-        target_residual = formal_symplectic_residual(
+        target_residual = ComputeFormalSymplecticResidual(
             self.target_R, self.target_T, self.target_U
         )
         if target_residual.maximum > target_tolerance:
@@ -2959,8 +2959,8 @@ class PlanarThirdOrderLieMapObjective(PlanarThirdOrderTaylorMapObjective):
     def derivative_backend(self) -> str:
         return "forward-mode-hamiltonian-lie-ad"
 
-    def evaluate_taylor_map(self, field_response) -> ThirdOrderLieMap:
-        return third_order_lie_map_from_multipoles(
+    def EvaluateTaylorMap(self, field_response) -> ThirdOrderLieMap:
+        return ThirdOrderLieMapFromMultipoles(
             field_response,
             self.orbit.segment_lengths,
             self.orbit.magnetic_rigidity,
@@ -3026,7 +3026,7 @@ class PlanarFourthOrderLieMapObjective(PlanarThirdOrderLieMapObjective):
         V_entries = _checked_v_entries(self.V_entries)
         if not np.all(np.isfinite(V_band)) or np.any(V_band <= 0.0):
             raise ValueError("V_band must be finite and positive")
-        target_residual = formal_fourth_order_symplectic_residual(
+        target_residual = ComputeFormalFourthOrderSymplecticResidual(
             self.target_R, self.target_T, self.target_U, target_V
         )
         if target_residual.maximum > self.target_symplectic_tolerance:
@@ -3072,8 +3072,8 @@ class PlanarFourthOrderLieMapObjective(PlanarThirdOrderLieMapObjective):
         start = lower[-1][1].stop
         return lower + (("V", slice(start, start + len(self.V_entries))),)
 
-    def evaluate_taylor_map(self, field_response) -> FourthOrderLieMap:
-        return fourth_order_lie_map_from_multipoles(
+    def EvaluateTaylorMap(self, field_response) -> FourthOrderLieMap:
+        return FourthOrderLieMapFromMultipoles(
             field_response,
             self.orbit.segment_lengths,
             self.orbit.magnetic_rigidity,
@@ -3090,7 +3090,7 @@ class PlanarFourthOrderLieMapObjective(PlanarThirdOrderLieMapObjective):
             len(self.orbit.segment_lengths),
             require_decapole=True,
         )
-        transfer = self.evaluate_taylor_map(values.reshape(-1))
+        transfer = self.EvaluateTaylorMap(values.reshape(-1))
         return np.r_[
             values[0],
             [transfer.R[index] for index in self.R_entries],
@@ -3100,7 +3100,7 @@ class PlanarFourthOrderLieMapObjective(PlanarThirdOrderLieMapObjective):
         ]
 
     def transform_jacobian(self, field_response) -> np.ndarray:
-        transfer = self.evaluate_taylor_map(field_response)
+        transfer = self.EvaluateTaylorMap(field_response)
         count = len(self.orbit.segment_lengths)
         dipole = np.zeros((count, self.raw_field_response_size))
         dipole[np.arange(count), np.arange(count)] = 1.0
@@ -3187,24 +3187,24 @@ class FourthOrderLieTopologyResult:
         )
 
 
-def run_third_order_lie_material_inverse_pipeline(
+def RunThirdOrderLieMaterialInversePipeline(
     objective: PlanarThirdOrderLieMapObjective, current_multipole_response, **options
 ):
     """Run TSVD plus ACA/QR/TSVD material inversion against a Lie objective."""
     if not isinstance(objective, PlanarThirdOrderLieMapObjective):
         raise TypeError("objective must be PlanarThirdOrderLieMapObjective")
-    return run_third_order_taylor_material_inverse_pipeline(
+    return RunThirdOrderTaylorMaterialInversePipeline(
         objective, current_multipole_response, **options
     )
 
 
-def optimize_hdiv_mmm_magnet_from_third_order_lie_map(
+def OptimizeHDivMMMMagnetFromThirdOrderLieMap(
     objective: PlanarThirdOrderLieMapObjective, **options
 ):
     """Optimize binary HDiv-MMM material against canonical Lie ``R/T/U``."""
     if not isinstance(objective, PlanarThirdOrderLieMapObjective):
         raise TypeError("objective must be PlanarThirdOrderLieMapObjective")
-    return optimize_hdiv_mmm_magnet_from_third_order_taylor_map(objective, **options)
+    return OptimizeHDivMMMMagnetFromThirdOrderTaylorMap(objective, **options)
 
 
 @dataclass(frozen=True)
@@ -3246,7 +3246,7 @@ def _require_earlytimes_grid_function(field, family: str, name: str):
     return space
 
 
-def project_earlytimes_grid_function_maps(
+def ProjectEarlytimesGridFunctionMaps(
     vector_potential_coefficient,
     mesh,
     *,
@@ -3498,7 +3498,7 @@ class HCurlAMapBCoefficientRKBatchComparison:
             np.abs(self.final_state_differences), axis=0, initial=0.0
         )
 
-    def fit_affine_route_difference(
+    def FitAffineRouteDifference(
         self,
         *,
         input_indices=None,
@@ -3743,7 +3743,7 @@ def _evaluate_hcurl_local_A_and_gradient(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Evaluate local A and fourth-order transverse differences of A."""
     reference = np.asarray(orbit.position_at(float(s_m)), dtype=float)
-    horizontal, vertical, tangent = orbit.frame_at(float(s_m))
+    horizontal, vertical, tangent = orbit.FrameAt(float(s_m))
     basis = np.stack((horizontal, vertical, tangent))
     point = reference + float(x_m) * horizontal + float(y_m) * vertical
     mesh = vector_potential.space.mesh
@@ -3804,7 +3804,7 @@ def _evaluate_hcurl_local_A(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Evaluate only local A, without derivative work needed by A-RK."""
     reference = np.asarray(orbit.position_at(float(s_m)), dtype=float)
-    horizontal, vertical, tangent = orbit.frame_at(float(s_m))
+    horizontal, vertical, tangent = orbit.FrameAt(float(s_m))
     basis = np.stack((horizontal, vertical, tangent))
     point = reference + float(x_m) * horizontal + float(y_m) * vertical
     mesh = vector_potential.space.mesh
@@ -3839,7 +3839,7 @@ def _canonical_trajectory_from_samples(
     s_values = np.asarray(sample_s, dtype=float)
     states = np.asarray(sample_states, dtype=float)
     reference_positions = orbit.position_at(s_values)
-    horizontal, vertical, tangent = orbit.frame_at(s_values)
+    horizontal, vertical, tangent = orbit.FrameAt(s_values)
     global_positions = (
         reference_positions
         + states[:, 0, None] * horizontal
@@ -3861,7 +3861,7 @@ def _canonical_trajectory_from_samples(
     )
 
 
-def track_hcurl_vector_potential_canonical_s(
+def TrackHCurlVectorPotentialCanonicalArcLength(
     vector_potential,
     orbit: PlanarDesignOrbit,
     initial_state,
@@ -3991,7 +3991,7 @@ def track_hcurl_vector_potential_canonical_s(
             normalized_gradient[2, 1] = (
                 normalization * metric * local_gradient[2, 1]
             )
-            return canonical_vector_potential_hamiltonian_rhs(
+            return CanonicalVectorPotentialHamiltonianRightHandSide(
                 value,
                 normalized_A,
                 normalized_gradient,
@@ -4088,7 +4088,7 @@ def _evaluate_direct_B_batch(coefficient, points, *, field_mesh=None) -> np.ndar
     )
 
 
-def compare_earlytimes_b_representations(
+def CompareEarlytimesFluxDensityRepresentations(
     vector_potential,
     magnetic_flux_density,
     source_magnetic_flux_density,
@@ -4168,7 +4168,7 @@ def compare_earlytimes_b_representations(
     )
 
 
-def track_b_coefficient_cartesian_s(
+def TrackFluxDensityCoefficientCartesianArcLength(
     magnetic_flux_density_coefficient,
     vector_potential,
     orbit: PlanarDesignOrbit,
@@ -4193,7 +4193,7 @@ def track_b_coefficient_cartesian_s(
     point.  The HCurl A-map is used only to convert canonical and mechanical
     momenta at the entrance/exit; B is never obtained from ``curl(A)``.  This
     generic coefficient route is retained for source-to-HDiv diagnostics.  The
-    production B-map entry point is :func:`track_hdiv_b_map_cartesian_s`.
+    production B-map entry point is :func:`TrackHDivFluxDensityMapCartesianArcLength`.
     """
     if not isinstance(orbit, PlanarDesignOrbit):
         raise TypeError("orbit must be a PlanarDesignOrbit")
@@ -4245,7 +4245,7 @@ def track_b_coefficient_cartesian_s(
 
     stations = orbit.arc_length_stations
     s0 = float(stations[0])
-    horizontal0, vertical0, tangent0 = orbit.frame_at(s0)
+    horizontal0, vertical0, tangent0 = orbit.FrameAt(s0)
     reference0 = np.asarray(orbit.position_at(s0), dtype=float)
     position0 = (
         reference0
@@ -4290,7 +4290,7 @@ def track_b_coefficient_cartesian_s(
         y_value = float(value[1])
         direction = np.asarray(value[2:5], dtype=float)
         reference = np.asarray(orbit.position_at(design_s), dtype=float)
-        horizontal, vertical, tangent = orbit.frame_at(design_s)
+        horizontal, vertical, tangent = orbit.FrameAt(design_s)
         position = (
             reference
             + x_value * np.asarray(horizontal, dtype=float)
@@ -4317,7 +4317,7 @@ def track_b_coefficient_cartesian_s(
         ]
 
     exit_origin = np.asarray(orbit.position_at(float(stations[-1])), dtype=float)
-    horizontal1, vertical1, tangent1 = orbit.frame_at(float(stations[-1]))
+    horizontal1, vertical1, tangent1 = orbit.FrameAt(float(stations[-1]))
     sample_s = [s0]
     sample_values = [state0.copy()]
     state = state0.copy()
@@ -4351,7 +4351,7 @@ def track_b_coefficient_cartesian_s(
     s_values = np.asarray(sample_s, dtype=float)
     values = np.asarray(sample_values, dtype=float)
     reference_positions = orbit.position_at(s_values)
-    horizontal_values, vertical_values, _ = orbit.frame_at(s_values)
+    horizontal_values, vertical_values, _ = orbit.FrameAt(s_values)
     positions = (
         reference_positions
         + values[:, 0, None] * horizontal_values
@@ -4415,7 +4415,7 @@ def track_b_coefficient_cartesian_s(
     )
 
 
-def track_hdiv_b_map_cartesian_s(
+def TrackHDivFluxDensityMapCartesianArcLength(
     magnetic_flux_density,
     vector_potential,
     orbit: PlanarDesignOrbit,
@@ -4439,7 +4439,7 @@ def track_hdiv_b_map_cartesian_s(
         raise ValueError("HCurl A and HDiv B GridFunctions must share one loft mesh")
     if "field_mesh" in rk_options:
         raise TypeError("field_mesh is inferred from the HDiv B GridFunction")
-    result = track_b_coefficient_cartesian_s(
+    result = TrackFluxDensityCoefficientCartesianArcLength(
         magnetic_flux_density,
         vector_potential,
         orbit,
@@ -4450,7 +4450,7 @@ def track_hdiv_b_map_cartesian_s(
     return replace(result, field_representation="hdiv-B-GridFunction")
 
 
-def compare_hcurl_a_map_to_b_coefficient_rk(
+def CompareHCurlVectorPotentialMapToFluxDensityCoefficientRungeKutta(
     vector_potential,
     magnetic_flux_density_coefficient,
     orbit: PlanarDesignOrbit,
@@ -4462,13 +4462,13 @@ def compare_hcurl_a_map_to_b_coefficient_rk(
     """Run the independent A-RK/B-RK error side of the Lie error triangle."""
     a_options = dict(rk_options)
     a_options.pop("exit_plane_tolerance_m", None)
-    a_map = track_hcurl_vector_potential_canonical_s(
+    a_map = TrackHCurlVectorPotentialCanonicalArcLength(
         vector_potential,
         orbit,
         initial_state,
         **a_options,
     )
-    b_map = track_b_coefficient_cartesian_s(
+    b_map = TrackFluxDensityCoefficientCartesianArcLength(
         magnetic_flux_density_coefficient,
         vector_potential,
         orbit,
@@ -4479,7 +4479,7 @@ def compare_hcurl_a_map_to_b_coefficient_rk(
     return HCurlAMapBCoefficientRKComparison(a_map=a_map, b_map=b_map)
 
 
-def compare_hcurl_a_map_to_b_coefficient_rk_batch(
+def CompareHCurlVectorPotentialMapToFluxDensityCoefficientRungeKuttaBatch(
     vector_potential,
     magnetic_flux_density_coefficient,
     orbit: PlanarDesignOrbit,
@@ -4495,7 +4495,7 @@ def compare_hcurl_a_map_to_b_coefficient_rk_batch(
     if states.ndim != 2 or states.shape[1] != 6:
         raise ValueError("initial_states must have shape (n_case,6)")
     cases = tuple(
-        compare_hcurl_a_map_to_b_coefficient_rk(
+        CompareHCurlVectorPotentialMapToFluxDensityCoefficientRungeKutta(
             vector_potential,
             magnetic_flux_density_coefficient,
             orbit,
@@ -4511,7 +4511,7 @@ def compare_hcurl_a_map_to_b_coefficient_rk_batch(
     )
 
 
-def compare_hcurl_a_map_to_hdiv_b_map_rk(
+def CompareHCurlVectorPotentialMapToHDivFluxDensityMapRungeKutta(
     vector_potential,
     magnetic_flux_density,
     orbit: PlanarDesignOrbit,
@@ -4521,13 +4521,13 @@ def compare_hcurl_a_map_to_hdiv_b_map_rk(
     """Compare direct HCurl-A RK with the conforming HDiv-B RK route."""
     a_options = dict(rk_options)
     a_options.pop("exit_plane_tolerance_m", None)
-    a_map = track_hcurl_vector_potential_canonical_s(
+    a_map = TrackHCurlVectorPotentialCanonicalArcLength(
         vector_potential,
         orbit,
         initial_state,
         **a_options,
     )
-    b_map = track_hdiv_b_map_cartesian_s(
+    b_map = TrackHDivFluxDensityMapCartesianArcLength(
         magnetic_flux_density,
         vector_potential,
         orbit,
@@ -4537,7 +4537,7 @@ def compare_hcurl_a_map_to_hdiv_b_map_rk(
     return HCurlAMapBCoefficientRKComparison(a_map=a_map, b_map=b_map)
 
 
-def compare_hcurl_a_map_to_hdiv_b_map_rk_batch(
+def CompareHCurlVectorPotentialMapToHDivFluxDensityMapRungeKuttaBatch(
     vector_potential,
     magnetic_flux_density,
     orbit: PlanarDesignOrbit,
@@ -4551,7 +4551,7 @@ def compare_hcurl_a_map_to_hdiv_b_map_rk_batch(
     if states.ndim != 2 or states.shape[1] != 6:
         raise ValueError("initial_states must have shape (n_case,6)")
     cases = tuple(
-        compare_hcurl_a_map_to_hdiv_b_map_rk(
+        CompareHCurlVectorPotentialMapToHDivFluxDensityMapRungeKutta(
             vector_potential,
             magnetic_flux_density,
             orbit,
@@ -4566,7 +4566,7 @@ def compare_hcurl_a_map_to_hdiv_b_map_rk_batch(
     )
 
 
-def compare_hcurl_lie_map_to_a_rk(
+def CompareHCurlLieMapToVectorPotentialRungeKutta(
     vector_potential,
     result: HCurlTransverseFourthOrderLieMap,
     initial_states,
@@ -4611,14 +4611,14 @@ def compare_hcurl_lie_map_to_a_rk(
     transfer = result.lie_map.transfer
     cases = []
     for initial in states:
-        a_map = track_hcurl_vector_potential_canonical_s(
+        a_map = TrackHCurlVectorPotentialCanonicalArcLength(
             vector_potential,
             result.orbit,
             initial,
             **configured,
         )
         lie_state = np.asarray(
-            apply_dragt_finn_map(
+            ApplyDragtFinnMap(
                 transfer.factorization,
                 initial,
                 generator_substeps=substeps,
@@ -4649,7 +4649,7 @@ def compare_hcurl_lie_map_to_a_rk(
     return HCurlLieAMapRKComparison(cases=tuple(cases))
 
 
-def compare_hcurl_lie_map_to_direct_rk(
+def CompareHCurlLieMapToDirectRungeKutta(
     vector_potential,
     magnetic_flux_density,
     result: HCurlTransverseFourthOrderLieMap,
@@ -4659,7 +4659,7 @@ def compare_hcurl_lie_map_to_direct_rk(
     **rk_options,
 ) -> HCurlLieRKComparison:
     """Build the Lie/A-RK/HDiv-B-RK error triangle from physical maps."""
-    a_comparison = compare_hcurl_lie_map_to_a_rk(
+    a_comparison = CompareHCurlLieMapToVectorPotentialRungeKutta(
         vector_potential,
         result,
         initial_states,
@@ -4672,7 +4672,7 @@ def compare_hcurl_lie_map_to_direct_rk(
     configured.setdefault("maximum_step_m", result.maximum_step_m)
     cases = []
     for a_case in a_comparison.cases:
-        b_map = track_hdiv_b_map_cartesian_s(
+        b_map = TrackHDivFluxDensityMapCartesianArcLength(
             magnetic_flux_density,
             vector_potential,
             result.orbit,
@@ -4708,7 +4708,7 @@ def compare_hcurl_lie_map_to_direct_rk(
     return HCurlLieRKComparison(cases=tuple(cases))
 
 
-def track_canonical_hamiltonian_s(
+def TrackCanonicalHamiltonianArcLength(
     orbit: PlanarDesignOrbit,
     multipole_response,
     initial_state,
@@ -4723,7 +4723,7 @@ def track_canonical_hamiltonian_s(
     """Track canonical coordinates with design-orbit arc length ``s``.
 
     The moving coordinates are generated by ``orbit.position_at(s)`` and
-    ``orbit.frame_at(s)``.  Their geometric scale factor uses the same
+    ``orbit.FrameAt(s)``.  Their geometric scale factor uses the same
     segment-averaged design curvature ``orbit.signed_curvature`` supplied to
     the LIE-map generator.  ``multipole_response`` has the established
     component-major seven- or nine-block layout through octupole/decapole.
@@ -4768,7 +4768,7 @@ def track_canonical_hamiltonian_s(
         stop = float(stations[segment + 1])
 
         def rhs(_s, value, segment=segment):
-            return canonical_body_hamiltonian_rhs(
+            return CanonicalBodyHamiltonianRightHandSide(
                 value,
                 coefficients[:, segment],
                 orbit.magnetic_rigidity,
@@ -4818,7 +4818,7 @@ def track_canonical_hamiltonian_s(
     s_values = np.asarray(sample_s, dtype=float)
     states = np.asarray(sample_states, dtype=float)
     reference_positions = orbit.position_at(s_values)
-    horizontal, vertical, tangent = orbit.frame_at(s_values)
+    horizontal, vertical, tangent = orbit.FrameAt(s_values)
     global_positions = (
         reference_positions
         + states[:, 0, None] * horizontal
@@ -4840,7 +4840,7 @@ def track_canonical_hamiltonian_s(
     )
 
 
-def track_tracked_lie_map_canonical_s(
+def TrackTrackedLieMapCanonicalArcLength(
     result: TrackedOrbitFourthOrderLieMap,
     initial_state,
     **options,
@@ -4855,7 +4855,7 @@ def track_tracked_lie_map_canonical_s(
     configured.setdefault(
         "reference_beta", float(result.field_fit["lie_reference_beta"])
     )
-    return track_canonical_hamiltonian_s(
+    return TrackCanonicalHamiltonianArcLength(
         result.orbit,
         result.multipole_response,
         initial_state,
@@ -4988,7 +4988,7 @@ class HCurlLieMapPConvergence:
         return None
 
 
-def planar_orbit_quartic_multipole_observations(
+def PlanarOrbitQuarticMultipoleObservations(
     orbit: PlanarDesignOrbit, *, sample_radius
 ) -> tuple[np.ndarray, np.ndarray]:
     """Return HDiv field observations through normal/skew decapole."""
@@ -4997,7 +4997,7 @@ def planar_orbit_quartic_multipole_observations(
     )
 
 
-def build_planar_orbit_quartic_multipole_response_matrix(
+def BuildPlanarOrbitQuarticMultipoleResponseMatrix(
     charge_gram,
     orbit: PlanarDesignOrbit,
     *,
@@ -5011,7 +5011,7 @@ def build_planar_orbit_quartic_multipole_response_matrix(
     scale = float(field_scale)
     if not np.isfinite(scale) or scale == 0.0:
         raise ValueError("field_scale must be finite and nonzero")
-    points, weights = planar_orbit_quartic_multipole_observations(
+    points, weights = PlanarOrbitQuarticMultipoleObservations(
         orbit, sample_radius=sample_radius
     )
     rows = scale * np.asarray(native(points, weights), dtype=float)
@@ -5029,7 +5029,7 @@ def build_planar_orbit_quartic_multipole_response_matrix(
     return np.ascontiguousarray(rows)
 
 
-def fourth_order_lie_map_from_tracked_orbit(
+def FourthOrderLieMapFromTrackedOrbit(
     vector_potential,
     orbit: PlanarDesignOrbit,
     *,
@@ -5045,7 +5045,7 @@ def fourth_order_lie_map_from_tracked_orbit(
 ) -> TrackedOrbitFourthOrderLieMap:
     """Fit moving-frame multipoles after reference-orbit RK tracking.
 
-    Use :func:`radia.ffag_topopt.recover_periodic_planar_closed_orbit` (or an
+    Use :func:`radia.ffag_topopt.RecoverPeriodicPlanarClosedOrbit` (or an
     equivalent Lorentz RK tracker) first.  This function consumes its
     :class:`PlanarDesignOrbit`, constructs the local transverse Bishop/RMF
     frame with the fourth-order double-reflection method, samples the native
@@ -5066,7 +5066,7 @@ def fourth_order_lie_map_from_tracked_orbit(
     noise_factor = float(multipole_noise_factor)
     if not np.isfinite(noise_factor) or noise_factor < 1.0:
         raise ValueError("multipole_noise_factor must be finite and at least one")
-    from .beam import propagate_hcurl_grid_function_multipole_map
+    from .beam import PropagateHCurlGridFunctionMultipoleMap
 
     horizontal_seed = (
         np.cross(orbit.bend_axis, orbit.tangents[0])
@@ -5075,7 +5075,7 @@ def fourth_order_lie_map_from_tracked_orbit(
     )
     tangents = orbit.tangents[:-1] + orbit.tangents[1:]
     tangents /= np.linalg.norm(tangents, axis=1)[:, None]
-    fitted = propagate_hcurl_grid_function_multipole_map(
+    fitted = PropagateHCurlGridFunctionMultipoleMap(
         vector_potential,
         orbit.segment_lengths,
         orbit.sample_positions,
@@ -5149,7 +5149,7 @@ def fourth_order_lie_map_from_tracked_orbit(
             skew[:, 4],
         )
     ).reshape(-1)
-    transfer = fourth_order_lie_map_from_multipoles(
+    transfer = FourthOrderLieMapFromMultipoles(
         response,
         orbit.segment_lengths,
         orbit.magnetic_rigidity,
@@ -5193,7 +5193,7 @@ def _canonical_rk_track(
     *,
     maximum_step_m: float,
 ) -> np.ndarray:
-    return track_tracked_lie_map_canonical_s(
+    return TrackTrackedLieMapCanonicalArcLength(
         result,
         initial_state,
         integrator="DOP853",
@@ -5314,7 +5314,7 @@ def _canonical_exit_coordinates(
     )
 
 
-def compare_tracked_lie_map_to_rk(
+def CompareTrackedLieMapToRungeKutta(
     vector_potential,
     result: TrackedOrbitFourthOrderLieMap,
     initial_states,
@@ -5378,7 +5378,7 @@ def compare_tracked_lie_map_to_rk(
         LorentzEquation,
         ParticleSpecies,
         Tracker,
-        bishop_rmf_frame,
+        BuildBishopRotationMinimizingFrame,
     )
 
     particle = ParticleSpecies.proton() if species is None else species
@@ -5392,7 +5392,7 @@ def compare_tracked_lie_map_to_rk(
         shape=(3,),
         name="LIE initial horizontal",
     )
-    frame = bishop_rmf_frame(
+    frame = BuildBishopRotationMinimizingFrame(
         result.orbit.positions,
         result.orbit.tangents,
         initial_horizontal=seed,
@@ -5458,7 +5458,7 @@ def compare_tracked_lie_map_to_rk(
     cases = []
     for initial in states:
         lie = np.asarray(
-            apply_dragt_finn_map(result.transfer.factorization, initial),
+            ApplyDragtFinnMap(result.transfer.factorization, initial),
             dtype=float,
         )
         polynomial = _fourth_order_polynomial_state(result.transfer, initial)
@@ -5508,7 +5508,7 @@ def compare_tracked_lie_map_to_rk(
     )
 
 
-def certify_p5_lie_aperture_against_b_map(
+def CertifyP5LieApertureAgainstFluxDensityMap(
     vector_potential,
     magnetic_flux_density,
     result: HCurlTransverseFourthOrderLieMap,
@@ -5638,7 +5638,7 @@ def certify_p5_lie_aperture_against_b_map(
     }
     if maximum_step_m is not None:
         comparison_options["maximum_step_m"] = maximum_step_m
-    comparison = compare_hcurl_lie_map_to_direct_rk(
+    comparison = CompareHCurlLieMapToDirectRungeKutta(
         vector_potential,
         magnetic_flux_density,
         result,
@@ -5748,7 +5748,7 @@ def _entrywise_normalized_change(
     return float(np.max(np.abs(right - left) / scale, initial=0.0))
 
 
-def fourth_order_lie_map_p_convergence(
+def ComputeFourthOrderLieMapPConvergence(
     vector_potential_coefficient,
     mesh,
     orbit: PlanarDesignOrbit,
@@ -5832,7 +5832,7 @@ def fourth_order_lie_map_p_convergence(
         )
         vector_potential.Set(vector_potential_coefficient)
         try:
-            result = fourth_order_lie_map_from_tracked_orbit(
+            result = FourthOrderLieMapFromTrackedOrbit(
                 vector_potential, orbit, **map_options
             )
         except RuntimeError as error:
@@ -5934,7 +5934,7 @@ def fourth_order_lie_map_p_convergence(
     )
 
 
-def differentiate_fourth_order_lie_field_response(
+def DifferentiateFourthOrderLieFieldResponse(
     objective: PlanarFourthOrderLieMapObjective,
     current_multipole_response,
     *,
@@ -5943,12 +5943,12 @@ def differentiate_fourth_order_lie_field_response(
     """Return full/directional forward AD for selected ``R/T/U/V`` rows."""
     if not isinstance(objective, PlanarFourthOrderLieMapObjective):
         raise TypeError("objective must be PlanarFourthOrderLieMapObjective")
-    return differentiate_transfer_matrix_field_response(
+    return DifferentiateTransferMatrixFieldResponse(
         objective, current_multipole_response, field_basis=field_basis
     )
 
 
-def run_fourth_order_lie_material_inverse_pipeline(
+def RunFourthOrderLieMaterialInversePipeline(
     objective: PlanarFourthOrderLieMapObjective,
     current_multipole_response,
     **options,
@@ -5959,11 +5959,11 @@ def run_fourth_order_lie_material_inverse_pipeline(
     current = _finite_array(
         current_multipole_response, name="current_multipole_response"
     ).reshape(-1)
-    base = run_third_order_taylor_material_inverse_pipeline(
+    base = RunThirdOrderTaylorMaterialInversePipeline(
         objective, current, **options
     )
-    realized = objective.evaluate_taylor_map(current)
-    proposed = objective.evaluate_taylor_map(
+    realized = objective.EvaluateTaylorMap(current)
+    proposed = objective.EvaluateTaylorMap(
         base.material_selection.predicted_response
     )
     return FourthOrderLieMaterialInversePipelineResult(
@@ -5993,16 +5993,16 @@ def run_fourth_order_lie_material_inverse_pipeline(
     )
 
 
-def optimize_hdiv_mmm_magnet_from_fourth_order_lie_map(
+def OptimizeHDivMMMMagnetFromFourthOrderLieMap(
     objective: PlanarFourthOrderLieMapObjective, **options
 ) -> FourthOrderLieTopologyResult:
     """Optimize binary HDiv-MMM material against selected ``R/T/U/V`` rows."""
     if not isinstance(objective, PlanarFourthOrderLieMapObjective):
         raise TypeError("objective must be PlanarFourthOrderLieMapObjective")
-    base = optimize_hdiv_mmm_magnet_from_third_order_taylor_map(
+    base = OptimizeHDivMMMMagnetFromThirdOrderTaylorMap(
         objective, **options
     )
-    transfer = objective.evaluate_taylor_map(base.realized_multipole_response)
+    transfer = objective.EvaluateTaylorMap(base.realized_multipole_response)
     V_ratio = max(
         abs((transfer.V[index] - objective.target_V[index]) / objective.V_band[index])
         for index in objective.V_entries
@@ -6057,42 +6057,42 @@ __all__ = [
     "TrackedOrbitFourthOrderLieMap",
     "HCurlLieMapPConvergence",
     "VectorPotentialFourthOrderLieMap",
-    "apply_dragt_finn_map",
-    "apply_homogeneous_lie_generator",
-    "build_planar_orbit_quartic_multipole_response_matrix",
-    "canonical_body_hamiltonian_jet",
-    "canonical_body_hamiltonian_rhs",
-    "canonical_poisson_matrix",
-    "canonical_vector_potential_hamiltonian_rhs",
-    "certify_p5_lie_aperture_against_b_map",
-    "compare_earlytimes_b_representations",
-    "compare_hcurl_a_map_to_b_coefficient_rk",
-    "compare_hcurl_a_map_to_b_coefficient_rk_batch",
-    "compare_hcurl_a_map_to_hdiv_b_map_rk",
-    "compare_hcurl_a_map_to_hdiv_b_map_rk_batch",
-    "compare_hcurl_lie_map_to_a_rk",
-    "compare_hcurl_lie_map_to_direct_rk",
-    "compare_tracked_lie_map_to_rk",
-    "differentiate_fourth_order_lie_field_response",
-    "differentiate_hcurl_transverse_lie_map",
-    "dragt_finn_factorize_fourth_order",
-    "dragt_finn_factorize_third_order",
-    "formal_fourth_order_symplectic_residual",
-    "formal_symplectic_residual",
-    "fourth_order_lie_map_from_hcurl_transverse",
-    "fourth_order_lie_map_from_multipoles",
-    "fourth_order_lie_map_from_tracked_orbit",
-    "fourth_order_lie_map_p_convergence",
-    "optimize_hdiv_mmm_magnet_from_fourth_order_lie_map",
-    "optimize_hdiv_mmm_magnet_from_third_order_lie_map",
-    "planar_orbit_quartic_multipole_observations",
-    "project_earlytimes_grid_function_maps",
-    "run_fourth_order_lie_material_inverse_pipeline",
-    "run_third_order_lie_material_inverse_pipeline",
-    "third_order_lie_map_from_multipoles",
-    "track_b_coefficient_cartesian_s",
-    "track_hdiv_b_map_cartesian_s",
-    "track_canonical_hamiltonian_s",
-    "track_hcurl_vector_potential_canonical_s",
-    "track_tracked_lie_map_canonical_s",
+    "ApplyDragtFinnMap",
+    "ApplyHomogeneousLieGenerator",
+    "BuildPlanarOrbitQuarticMultipoleResponseMatrix",
+    "CanonicalBodyHamiltonianJet",
+    "CanonicalBodyHamiltonianRightHandSide",
+    "CanonicalPoissonMatrix",
+    "CanonicalVectorPotentialHamiltonianRightHandSide",
+    "CertifyP5LieApertureAgainstFluxDensityMap",
+    "CompareEarlytimesFluxDensityRepresentations",
+    "CompareHCurlVectorPotentialMapToFluxDensityCoefficientRungeKutta",
+    "CompareHCurlVectorPotentialMapToFluxDensityCoefficientRungeKuttaBatch",
+    "CompareHCurlVectorPotentialMapToHDivFluxDensityMapRungeKutta",
+    "CompareHCurlVectorPotentialMapToHDivFluxDensityMapRungeKuttaBatch",
+    "CompareHCurlLieMapToVectorPotentialRungeKutta",
+    "CompareHCurlLieMapToDirectRungeKutta",
+    "CompareTrackedLieMapToRungeKutta",
+    "DifferentiateFourthOrderLieFieldResponse",
+    "DifferentiateHCurlTransverseLieMap",
+    "DragtFinnFactorizeFourthOrder",
+    "DragtFinnFactorizeThirdOrder",
+    "ComputeFormalFourthOrderSymplecticResidual",
+    "ComputeFormalSymplecticResidual",
+    "FourthOrderLieMapFromHCurlTransverse",
+    "FourthOrderLieMapFromMultipoles",
+    "FourthOrderLieMapFromTrackedOrbit",
+    "ComputeFourthOrderLieMapPConvergence",
+    "OptimizeHDivMMMMagnetFromFourthOrderLieMap",
+    "OptimizeHDivMMMMagnetFromThirdOrderLieMap",
+    "PlanarOrbitQuarticMultipoleObservations",
+    "ProjectEarlytimesGridFunctionMaps",
+    "RunFourthOrderLieMaterialInversePipeline",
+    "RunThirdOrderLieMaterialInversePipeline",
+    "ThirdOrderLieMapFromMultipoles",
+    "TrackFluxDensityCoefficientCartesianArcLength",
+    "TrackHDivFluxDensityMapCartesianArcLength",
+    "TrackCanonicalHamiltonianArcLength",
+    "TrackHCurlVectorPotentialCanonicalArcLength",
+    "TrackTrackedLieMapCanonicalArcLength",
 ]

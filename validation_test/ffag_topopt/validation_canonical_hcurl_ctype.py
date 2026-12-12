@@ -5,13 +5,13 @@ Stage-3 first verification of the CanonicalHCurl production space
 
   1. solve HDiv-MMM, track the design orbit;
   2. fit a CanonicalHCurl chain by the full-volume 3-component frame B fit
-     (correct ``frame_at`` order: horizontal, vertical, tangent);
+     (correct ``FrameAt`` order: horizontal, vertical, tangent);
   3. certificates: honest fit residual vs an independent audit cloud,
      hard interface continuity, vacuum defect spectrum, dimension law;
   4. build the fourth-order Lie map from the chain's per-segment covariant
      transverse coefficient arrays (midpoint s-staging) and compare against
      the NATIVE canonical A-map RK (DOP853 on
-     ``canonical_vector_potential_hamiltonian_rhs`` with the chain's exact
+     ``CanonicalVectorPotentialHamiltonianRightHandSide`` with the chain's exact
      polynomial A and gradients) -- the pair isolates the Lie truncation.
 
 The independent HDiv B-map RK cross-route and the exact-source (ungauged)
@@ -53,12 +53,12 @@ import radia
 from radia import vim
 from radia.accelerator_lie_topopt import (
     _fourth_order_lie_map_from_vector_potential_polynomials,
-    apply_dragt_finn_map,
-    canonical_vector_potential_hamiltonian_rhs,
+    ApplyDragtFinnMap,
+    CanonicalVectorPotentialHamiltonianRightHandSide,
 )
 from radia.beam_canonical_hcurl import (
     CanonicalHCurlChain,
-    graded_breaks,
+    GradedBreaks,
 )
 
 
@@ -87,7 +87,7 @@ def parser():
     result.add_argument("--reference-orbit-tolerance", type=float,
                         default=2.0e-3)
     result.add_argument("--grade-fringe", type=float, default=0.0,
-                        help="graded_breaks strength on the |dBy/ds| orbit "
+                        help="GradedBreaks strength on the |dBy/ds| orbit "
                              "monitor (0 = uniform elements)")
     result.add_argument("--include-cross-routes", action="store_true",
                         help="also run the exact-source canonical A-RK "
@@ -131,7 +131,7 @@ def sample_frame_cloud(orbit, b_batch, s_range, half_width, half_height,
         sv = np.array([s_value])
         centre = orbit.position_at(sv)[0]
         horizontal, vertical, tangent = (np.asarray(w[0], dtype=float)
-                                         for w in orbit.frame_at(sv))
+                                         for w in orbit.FrameAt(sv))
         x = rng.uniform(-half_width, half_width, n_xy)
         # The basis parity is exact and the source is symmetrized, so the
         # y<0 half of the cloud carries no independent information; the
@@ -157,7 +157,7 @@ def sample_frame_cloud(orbit, b_batch, s_range, half_width, half_height,
 
 def frame_axes(orbit, s_value):
     horizontal, vertical, tangent = (np.asarray(w[0], dtype=float)
-                                     for w in orbit.frame_at(
+                                     for w in orbit.FrameAt(
                                          np.array([s_value])))
     return horizontal, vertical, tangent
 
@@ -200,7 +200,7 @@ def track_exact_source_a_rk(frame_a, htilde_of_s, rigidity, state,
                           - frame_a(x_value, y_value - fd_step, s_value)) \
             / (2.0 * fd_step)
         evaluations += 5
-        return canonical_vector_potential_hamiltonian_rhs(
+        return CanonicalVectorPotentialHamiltonianRightHandSide(
             z, centre / rigidity, gradient / rigidity,
             reference_curvature_per_m=float(htilde_of_s(s_value)))
 
@@ -265,10 +265,10 @@ def track_chain_a_rk(chain, curvature_of_s, rigidity, state, s_span,
     """Native canonical A-map RK on the chain's exact polynomials."""
 
     def rhs(s_value, z):
-        a, gradient = chain.vector_potential_and_gradient_frame(
+        a, gradient = chain.VectorPotentialAndGradientFrame(
             np.array([float(z[0])]), np.array([float(z[2])]),
             np.array([s_value]))
-        return canonical_vector_potential_hamiltonian_rhs(
+        return CanonicalVectorPotentialHamiltonianRightHandSide(
             z, a[0] / rigidity, gradient[0] / rigidity,
             reference_curvature_per_m=float(curvature_of_s(s_value)),
         )
@@ -316,7 +316,7 @@ def main(argv=None):
             for sv in monitor_s
         ])
         monitor = np.abs(np.gradient(by_orbit, monitor_s))
-        breaks = graded_breaks(monitor_s, monitor, int(options.elements),
+        breaks = GradedBreaks(monitor_s, monitor, int(options.elements),
                                strength=float(options.grade_fringe))
         sizes = np.diff(breaks)
         print(f"graded breaks (strength {float(options.grade_fringe):g}): "
@@ -347,7 +347,7 @@ def main(argv=None):
         orbit, b_batch, (0.0, s_total), float(options.half_width),
         float(options.half_height), rng, int(options.fit_stations),
         int(options.fit_points_per_station), breaks=breaks)
-    fit = chain.fit_frame_samples(*fit_cloud)
+    fit = chain.FitFrameSamples(*fit_cloud)
     audit_cloud = sample_frame_cloud(
         orbit, b_batch, (0.0, s_total), float(options.half_width),
         float(options.half_height), rng, int(options.fit_stations) // 2,
@@ -367,11 +367,11 @@ def main(argv=None):
     # ---- fourth-order Lie map from the chain ---------------------------
     lie_started = time.perf_counter()
     if options.lie_staging == "element-spoly":
-        Ay, As, lengths, curvatures = chain.lie_element_spoly_arrays(
+        Ay, As, lengths, curvatures = chain.BuildLieElementArcLengthPolynomialArrays(
             degree=int(options.lie_degree))
         staging_note = f"{chain.element_count} element-spoly segments"
     else:
-        Ay, As, lengths, curvatures = chain.lie_segment_arrays(
+        Ay, As, lengths, curvatures = chain.LieSegmentArrays(
             int(options.lie_segments), degree=int(options.lie_degree))
         staging_note = f"{int(options.lie_segments)} midpoint segments"
     lie = _fourth_order_lie_map_from_vector_potential_polynomials(
@@ -394,7 +394,7 @@ def main(argv=None):
     records = []
     for scale in options.track_scales:
         state = float(scale) * base
-        lie_state = apply_dragt_finn_map(
+        lie_state = ApplyDragtFinnMap(
             lie.transfer.factorization, state, generator_substeps=8)
         rk_state, nfev = track_chain_a_rk(
             chain, htilde_of_s, float(options.magnetic_rigidity), state,
@@ -425,13 +425,13 @@ def main(argv=None):
     cross_record = None
     if options.include_cross_routes:
         cross_started = time.perf_counter()
-        from radia.beam import build_curvilinear_beam_mesh
+        from radia.beam import BuildCurvilinearBeamMesh
         margin = 0.0005
         extended_orbit = track_reference_orbit(
             b_point, float(options.magnetic_rigidity), station_count=65,
             entrance_x_m=-0.040 - margin, exit_x_m=0.040 + margin)
         with ng.TaskManager():
-            tube = build_curvilinear_beam_mesh(
+            tube = BuildCurvilinearBeamMesh(
                 extended_orbit, half_width_m=float(options.half_width),
                 half_height_m=float(options.half_height),
                 maxh_m=0.02, vertical_layers=3, curve_order=2)
@@ -454,7 +454,7 @@ def main(argv=None):
             [1.0e-3, 1.0e-3, 1.0e-3, 1.0e-3, 0.0, 1.0e-3])
 
         def chain_a_normalized(x_value, y_value, s_value):
-            value = chain.vector_potential_frame(
+            value = chain.VectorPotentialFrame(
                 np.array([x_value]), np.array([y_value]),
                 np.array([s_value]))[0]
             return value / rigidity
@@ -468,7 +468,7 @@ def main(argv=None):
         chain_entry[1] += a_entry_chain[0]
         chain_entry[3] += a_entry_chain[1]
 
-        lie_exit = apply_dragt_finn_map(
+        lie_exit = ApplyDragtFinnMap(
             lie.transfer.factorization, chain_entry, generator_substeps=8)
         chain_exit, _chain_nfev = track_chain_a_rk(
             chain, htilde_of_s, rigidity, chain_entry, (0.0, s_total),

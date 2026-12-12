@@ -12,12 +12,12 @@ from radia.particle_tracking import (
     TrackingBox,
     TrackingPlane,
     _speed_from_kinetic_voltage,
-    track_lorentz_ivp,
+    TrackLorentzInitialValueProblem,
     _track_two_momentum_exit_dispersion,
     _fit_five_momentum_exit_optics,
     _track_five_momentum_exit_optics,
     _uniform_magnetic_trajectory,
-    velocity_from_kinetic_voltage,
+    VelocityFromKineticVoltage,
 )
 
 
@@ -34,10 +34,10 @@ def _uniform_bz(x, y, z):
 
 def test_uniform_magnetic_orbit_matches_closed_form_and_preserves_energy():
     times = np.linspace(0.0, 5.0e-8, 101)
-    velocity0 = velocity_from_kinetic_voltage(
+    velocity0 = VelocityFromKineticVoltage(
         ELECTRON, 100.0, (1.0, 0.0, 0.0), relativistic=False
     )
-    result = track_lorentz_ivp(
+    result = TrackLorentzInitialValueProblem(
         ELECTRON,
         (0.0, 0.0, 0.0),
         velocity0,
@@ -77,7 +77,7 @@ def test_electric_field_changes_kinetic_energy():
     def electric_x(x, y, z):
         return -1000.0, 0.0, 0.0
 
-    result = track_lorentz_ivp(
+    result = TrackLorentzInitialValueProblem(
         ELECTRON,
         (0.0, 0.0, 0.0),
         (1.0e5, 0.0, 0.0),
@@ -88,7 +88,7 @@ def test_electric_field_changes_kinetic_energy():
 
 
 def test_first_stop_box_face_is_reported():
-    result = track_lorentz_ivp(
+    result = TrackLorentzInitialValueProblem(
         ELECTRON,
         (0.0, 0.0, 0.0),
         (2.0, 0.0, 0.0),
@@ -103,7 +103,7 @@ def test_first_stop_box_face_is_reported():
 
 def test_exit_plane_reports_exact_position_and_velocity():
     plane = TrackingPlane((0.25, 0.0, 0.0), (2.0, 0.0, 0.0), direction=1)
-    result = track_lorentz_ivp(
+    result = TrackLorentzInitialValueProblem(
         ELECTRON,
         (0.0, 0.1, 0.0),
         (2.0, 0.0, 0.0),

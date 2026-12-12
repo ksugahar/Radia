@@ -3,7 +3,7 @@
 The fixture track is the CLOSED-FORM uniform-B orbit from
 radia.particle_tracking._uniform_magnetic_trajectory (numpy only, no
 scipy), wrapped in the radia-time-domain-lorentz-track/v1 schema that
-track_lorentz_ivp emits -- so the exporter is tested against exact
+TrackLorentzInitialValueProblem emits -- so the exporter is tested against exact
 circle geometry, and the schema contract is locked without the 'beam'
 extra installed.
 """

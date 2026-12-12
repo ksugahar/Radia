@@ -160,17 +160,17 @@ remeshing).  Stage 1 therefore lands as a separate APPLICATION module
 precedent, importing the LP driver, editing nothing in the shared module.
 
 **Stage-1 status (2026-07-28): build items 1 and 2 SHIPPED** in
-`radia.isochronous_topopt` (plus the `density_to_s` floor of item 3 and the
+`radia.isochronous_topopt` (plus the `MapDensityToInverseSusceptibility` floor of item 3 and the
 warm-start lever of Sec. 8).
 
 **Stage-2 status (2026-07-28): item 3 SHIPPED** (`HelmholtzFilter` with the
 self-adjoint chain and the clipped-with-exact-chain-rule composition inside
-`optimize_density`; smooth tanh PROJECTION remains future polish -- the
+`OptimizeDensity`; smooth tanh PROJECTION remains future polish -- the
 converged surrogate designs carry ~45 % intermediate-density elements at
 verification-mesh coarseness).
 
-**Stage-3 status (2026-07-28): item 4 SHIPPED** (`iron_only_mesh` +
-`verify_design_iron_only` + SIMP `penalty`).  The build list of Sec. 5 is
+**Stage-3 status (2026-07-28): item 4 SHIPPED** (`IronOnlyMesh` +
+`VerifyDesignIronOnly` + SIMP `penalty`).  The build list of Sec. 5 is
 complete; what remains is the STUDY itself (Sec. 6.2: real isochronous
 profile, penalty/projection continuation, study-scale development/build host runs, RK4 Hill
 re-measure on the verified iron-only design).
@@ -194,9 +194,9 @@ Knowledge homes unchanged: `radia_mcp.topology_optimization`,
 | Stage | Content | Gate |
 |---|---|---|
 | 0 | **DONE 2026-07-28.** Reconnaissance of `radia.topology_optimization` (LP semantics, reuse points, filter status) | Sec. 5 findings: adjoint exists only shape-side; density adjoint + `F^T c` + filter are the build list; LP driver and `A_ub` constraint slot reused as-is; new work lands in `radia/isochronous_topopt.py` |
-| 1 | **DONE 2026-07-28.** `radia.isochronous_topopt` shipped: `DensityAdjointVIM` (one weighted-mass assembly + factorization, state+adjoint CG, ALL element sensitivities from one element-wise `Integrate`), `field_functional_load` (`F^T c` by dipole-pair reciprocity; dense `F` never formed), `gradient_pair_points`, `density_to_s` (validated `chi_min = 1e-6` floor) + chain rule, warm-started CG with the rhs-anchored ABSOLUTE tolerance (krylovspace's relative tol is anchored to the run's first residual, which makes warm restarts harder, not cheaper -- anchor to `\|\|rhs\|\|_pre`; upstream `abstol=` kwarg is broken, use `atol=`) | gate PASSED (unit ball, log-uniform `s` in [1e-2, 1]): adjoint == central FD to 8.1e-10 directional / 3.9e-7 worst per-element (the smallest-gradient element, FD noise floor); reciprocity load == the independent C++ charge evaluator to 1.1e-10 at `bonus_intorder=10`; locked by `tests/test_isochronous_topopt.py` (9 tests) |
-| 2 | **DONE 2026-07-28 (verification scale).** `optimize_density` shipped in `radia.isochronous_topopt`: trust-region SLP (LP via `solve_lp_update` with normalized `A_ub` constraint rows -- Tesla-scale rows sit below HiGHS's ABSOLUTE feasibility tolerance and must be scaled to O(1)), absolute engineering bands (default 0.5 % of target) with restore/hold modes, acceptance = monotone J AND (violation <= 1.25 band OR strict geometric decrease) -- no ratchet path; `HelmholtzFilter` (self-adjoint chain, FD-locked; filtered density clipped to [0,1] with the piecewise-exact chain rule -- the P1 realization undershoots ~1e-2 at bang-bang transitions), `DensityAdjointVIM.linearize` (state + K adjoints on ONE factorization, warm-started), per-point-direction `gradient_pair_points` + `orbit_arc_points` | gate MET at verification scale: sector-pole surrogate (194 tets; arc-orbit radial `dB_z/dr` objective, two mean-`B_z` arc constraints, volume budget) J strictly MONOTONE **+16.1 %** riding the active band at 1.06 x band (ball: +0.7 %, peak 1.24 x band <= the 1.25 cap); median 115-120 ms/iterate incl. trial evaluations (informal validation host; ~50 warm CG iters/solve, LP 3-5 ms); locked by `tests/test_isochronous_topopt.py` (15 tests). STUDY-SCALE timing = the planned development/build host job (Sec. 8); rejected schemes recorded in the docstring (fixed-move SLP limit-cycles; violation-relative shrink bands lock into a ratcheting hold mode) |
-| 3 | **DONE 2026-07-28 (protocol shipped; full RK4 Hill re-measure joins the Sec.-6.2 design study).** `iron_only_mesh` (kept-element extraction into a NEW straight-tet netgen mesh: exact void removal at the design's own discretization; volume identity 4e-16; NGSolve-vs-netgen element-order verified per call, fail-loud; SURFACE-ORIENTATION TRAP documented -- netgen stores boundary triangles right-hand-outward for `domin=1/domout=0`, the Radia `TETRA_FACES` handedness is opposite and flips every charge into runaway magnetization, `<Mz>` 18-34 instead of 2.2) + `verify_design_iron_only` (threshold -> matched-0/1 embedded vs exact-void bands per functional, loads rebuilt from BUILDERS on both spaces) + SIMP `penalty` in `density_to_s`/`optimize_density` | gate MET: the protocol MEASURES and STATES the band per design. Hemisphere machinery validation: matched-shape ersatz `<Mz>` band -8.3/-8.8 % (maxh .35/.22, pre-asymptotic jagged interface; the smooth-interface case is the established O(h)); jagged-vs-smooth +4.6/+7.7 % (STAIRCASE boundaries do not converge to the smooth body -- manufacturing-shape numbers need the Sec.-6 shape route). Sector surrogate: matched-0/1 FUNCTIONAL band **+0.69 %** (filtered design) / +10.2 % (bang-bang, more interface); the protocol EXPOSED the gray-design gap (continuous-vs-threshold -96 %, constraints destroyed) -> `penalty=3` shipped (intermediate 0.73 -> 0.28, gap -91 -> -33 %, iron-only constraint shift -81 -> -23 % at 30 move-limited iterations); threshold-READY designs need penalty/projection continuation at study scale = the Sec.-6.2 design study. Locked by `tests/test_isochronous_topopt.py` (19 tests) |
+| 1 | **DONE 2026-07-28.** `radia.isochronous_topopt` shipped: `DensityAdjointVIM` (one weighted-mass assembly + factorization, state+adjoint CG, ALL element sensitivities from one element-wise `Integrate`), `FieldFunctionalLoad` (`F^T c` by dipole-pair reciprocity; dense `F` never formed), `GradientPairPoints`, `MapDensityToInverseSusceptibility` (validated `chi_min = 1e-6` floor) + chain rule, warm-started CG with the rhs-anchored ABSOLUTE tolerance (krylovspace's relative tol is anchored to the run's first residual, which makes warm restarts harder, not cheaper -- anchor to `\|\|rhs\|\|_pre`; upstream `abstol=` kwarg is broken, use `atol=`) | gate PASSED (unit ball, log-uniform `s` in [1e-2, 1]): adjoint == central FD to 8.1e-10 directional / 3.9e-7 worst per-element (the smallest-gradient element, FD noise floor); reciprocity load == the independent C++ charge evaluator to 1.1e-10 at `bonus_intorder=10`; locked by `tests/test_isochronous_topopt.py` (9 tests) |
+| 2 | **DONE 2026-07-28 (verification scale).** `OptimizeDensity` shipped in `radia.isochronous_topopt`: trust-region SLP (LP via `solve_lp_update` with normalized `A_ub` constraint rows -- Tesla-scale rows sit below HiGHS's ABSOLUTE feasibility tolerance and must be scaled to O(1)), absolute engineering bands (default 0.5 % of target) with restore/hold modes, acceptance = monotone J AND (violation <= 1.25 band OR strict geometric decrease) -- no ratchet path; `HelmholtzFilter` (self-adjoint chain, FD-locked; filtered density clipped to [0,1] with the piecewise-exact chain rule -- the P1 realization undershoots ~1e-2 at bang-bang transitions), `DensityAdjointVIM.linearize` (state + K adjoints on ONE factorization, warm-started), per-point-direction `GradientPairPoints` + `OrbitArcPoints` | gate MET at verification scale: sector-pole surrogate (194 tets; arc-orbit radial `dB_z/dr` objective, two mean-`B_z` arc constraints, volume budget) J strictly MONOTONE **+16.1 %** riding the active band at 1.06 x band (ball: +0.7 %, peak 1.24 x band <= the 1.25 cap); median 115-120 ms/iterate incl. trial evaluations (informal validation host; ~50 warm CG iters/solve, LP 3-5 ms); locked by `tests/test_isochronous_topopt.py` (15 tests). STUDY-SCALE timing = the planned development/build host job (Sec. 8); rejected schemes recorded in the docstring (fixed-move SLP limit-cycles; violation-relative shrink bands lock into a ratcheting hold mode) |
+| 3 | **DONE 2026-07-28 (protocol shipped; full RK4 Hill re-measure joins the Sec.-6.2 design study).** `IronOnlyMesh` (kept-element extraction into a NEW straight-tet netgen mesh: exact void removal at the design's own discretization; volume identity 4e-16; NGSolve-vs-netgen element-order verified per call, fail-loud; SURFACE-ORIENTATION TRAP documented -- netgen stores boundary triangles right-hand-outward for `domin=1/domout=0`, the Radia `TETRA_FACES` handedness is opposite and flips every charge into runaway magnetization, `<Mz>` 18-34 instead of 2.2) + `VerifyDesignIronOnly` (threshold -> matched-0/1 embedded vs exact-void bands per functional, loads rebuilt from BUILDERS on both spaces) + SIMP `penalty` in `MapDensityToInverseSusceptibility`/`OptimizeDensity` | gate MET: the protocol MEASURES and STATES the band per design. Hemisphere machinery validation: matched-shape ersatz `<Mz>` band -8.3/-8.8 % (maxh .35/.22, pre-asymptotic jagged interface; the smooth-interface case is the established O(h)); jagged-vs-smooth +4.6/+7.7 % (STAIRCASE boundaries do not converge to the smooth body -- manufacturing-shape numbers need the Sec.-6 shape route). Sector surrogate: matched-0/1 FUNCTIONAL band **+0.69 %** (filtered design) / +10.2 % (bang-bang, more interface); the protocol EXPOSED the gray-design gap (continuous-vs-threshold -96 %, constraints destroyed) -> `penalty=3` shipped (intermediate 0.73 -> 0.28, gap -91 -> -33 %, iron-only constraint shift -81 -> -23 % at 30 move-limited iterations); threshold-READY designs need penalty/projection continuation at study scale = the Sec.-6.2 design study. Locked by `tests/test_isochronous_topopt.py` (19 tests) |
 | 4 | **DONE 2026-07-29.** Promotion complete per the ladder: `validation_test/isochronous_topopt/` (adjoint-gate lane + design-loop/verification lane with golden bands from the measured values, committed record JSON `results_design_loop_lane.json`; 6 lane tests, ~1 min); result-bearing companion notebook `isochronous_topopt.ipynb` in this directory (executed: FD 1.4e-8 on its direction / reciprocity 1.1e-10 / +16.10 % monotone / ersatz +0.69 %, with history+density figures embedded); knowledge synced to `radia_mcp.topology_optimization` (`topology_opt_applications(topic="isochronous")`: API map + the six measured traps) | ladder rules of CLAUDE.md; the remaining WORK is the STUDY itself (real isochronism profile, penalty/projection continuation, study-scale development/build host runs, RK4 Hill re-measure) -- tracked as the Sec.-6.2 design study, not a stage |
 
 In parallel: the design-scale timing of the Python assembled route runs on
@@ -208,7 +208,7 @@ run (isochronous gamma-profile targets) exposed that an INFEASIBLE-start
 profile dead-ends the Stage-2 acceptance (zero accepted iterates: shrink
 demands in the constraint ROWS go LP-infeasible as the move box shrinks,
 and monotone-J acceptance blocks feasibility restoration).
-`optimize_density` is now a THREE-TIER SLP: inside the 1.25-band acceptance
+`OptimizeDensity` is now a THREE-TIER SLP: inside the 1.25-band acceptance
 cap the tested Stage-2 behavior is unchanged (monotone J, pull-back rows,
 hold fallback); beyond the cap a DEEP-RESTORATION phase puts the steepest
 band-weighted violation descent in the LP OBJECTIVE (rows become the
@@ -221,11 +221,11 @@ gamma profile, after which the J-polish phase engages.
 that three penalty phases with about 14 accepted iterates each were not enough
 to leave the flat-density basin (`intermediate_fraction = 1.00`).  The reusable
 design API now includes `HeavisideProjection(beta, eta)` with the exact
-projection/filter/SIMP chain rule in `optimize_density`.  Continue `beta`
+projection/filter/SIMP chain rule in `OptimizeDensity`.  Continue `beta`
 between phases (start gently; do not launch a large-beta projection from the
 flat design).  Every accepted history row records `intermediate_fraction`,
 `binary_distance_mean`, and `binary_distance_max`.  Before Stage-3 extraction,
-call `iron_only_verification_ready`; an all-gray design is now classified as
+call `IronOnlyVerificationReady`; an all-gray design is now classified as
 not ready instead of reaching the meaningless empty threshold mask.  The
 projection directional chain is locked against central differences, and the
 complete fast suite is 23/23 green.  The native Jacobi-PCG closure below makes
@@ -308,7 +308,7 @@ Remaining levers, in order:
   right-hand-OUTWARD for `FaceDescriptor(domin=1, domout=0)`; the Radia
   `TETRA_FACES` ordering is the opposite handedness in this context and
   produces runaway magnetization if used for surface reconstruction
-  (`iron_only_mesh` carries the correct `_TET_BOUNDARY_FACES`).
+  (`IronOnlyMesh` carries the correct `_TET_BOUNDARY_FACES`).
 * **Ownership**: `src/core/rad_hacapk_hdiv.*`, `src/radia/vim/**` are the
   co-agent's active area -- coordinate before editing; heavy timings run on
   the development/build host in an isolated job.

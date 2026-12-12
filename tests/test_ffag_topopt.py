@@ -6,29 +6,29 @@ import pytest
 
 from radia.accelerator_magnet_topopt import (
     MultiMomentumTransferMatrixObjective,
-    build_multi_orbit_field_response_matrix,
-    optimize_hdiv_mmm_magnet_from_transfer_matrices,
-    solve_transfer_matrix_field_correction,
-    static_magnet_symplectic_residual,
-    static_magnet_transfer_component_entries,
+    BuildMultiOrbitFieldResponseMatrix,
+    OptimizeHDivMMMMagnetFromTransferMatrices,
+    SolveTransferMatrixFieldCorrection,
+    StaticMagnetSymplecticResidual,
+    StaticMagnetTransferComponentEntries,
 )
 from radia.ffag_topopt import (
     FFAG_CELL_CHARGE_SIGN,
-    build_ffag_cyclic_hdiv_excitation,
+    BuildFFAGCyclicHDivExcitation,
     FFAGCyclicSectorContract,
     FFAGFixedDesignOrbitTargetFamily,
     FFAGSoftEdgeCellSpec,
-    build_ffag_cell_target_family,
-    build_ffag_fixed_design_orbit_target_family,
+    BuildFFAGCellTargetFamily,
+    BuildFFAGFixedDesignOrbitTargetFamily,
     enge_fringe_integrals,
     _expand_ffag_cyclic_coil_source,
-    magnetic_rigidity_from_kinetic_energy,
-    recover_periodic_planar_closed_orbit,
-    recover_periodic_planar_closed_orbit_native,
-    validate_ffag_cyclic_sector_contract,
+    MagneticRigidityFromKineticEnergy,
+    RecoverPeriodicPlanarClosedOrbit,
+    RecoverPeriodicPlanarClosedOrbitNative,
+    ValidateFFAGCyclicSectorContract,
 )
 from radia.isochronous_topopt import (
-    combined_function_transfer_map_from_field_response,
+    CombinedFunctionTransferMapFromFieldResponse,
 )
 
 
@@ -49,7 +49,7 @@ def _one_segment_arc(*, radius=10.0, angle=0.1, rigidity=1.5):
 
 
 def test_ffag_cyclic_contract_accepts_disjoint_periodic_cells():
-    contract = validate_ffag_cyclic_sector_contract(12)
+    contract = ValidateFFAGCyclicSectorContract(12)
 
     assert isinstance(contract, FFAGCyclicSectorContract)
     assert contract.fold == 12
@@ -60,10 +60,10 @@ def test_ffag_cyclic_contract_accepts_disjoint_periodic_cells():
 
 def test_ffag_cyclic_contract_rejects_unidentified_continuous_yoke_seam():
     with pytest.raises(ValueError, match="HDiv normal traces"):
-        validate_ffag_cyclic_sector_contract(
+        ValidateFFAGCyclicSectorContract(
             12, body_crosses_periodic_planes=True)
 
-    contract = validate_ffag_cyclic_sector_contract(
+    contract = ValidateFFAGCyclicSectorContract(
         12, body_crosses_periodic_planes=True,
         periodic_trace_identified=True)
     assert contract.reduction_mode == "connected-periodic-fem-sector"
@@ -73,11 +73,11 @@ def test_ffag_cyclic_contract_rejects_unidentified_continuous_yoke_seam():
 
 def test_ffag_broken_vim_contract_requires_periodic_charge_pair():
     with pytest.raises(ValueError, match="surface-charge rows"):
-        validate_ffag_cyclic_sector_contract(
+        ValidateFFAGCyclicSectorContract(
             12, body_crosses_periodic_planes=True,
             formulation="vim-broken")
 
-    contract = validate_ffag_cyclic_sector_contract(
+    contract = ValidateFFAGCyclicSectorContract(
         12, body_crosses_periodic_planes=True,
         formulation="vim-broken", periodic_charge_paired=True)
     assert contract.reduction_mode == "connected-periodic-vim-sector"
@@ -87,7 +87,7 @@ def test_ffag_broken_vim_contract_requires_periodic_charge_pair():
 
 def test_ffag_antiperiodic_contract_requires_even_fold():
     with pytest.raises(ValueError, match="even fold"):
-        validate_ffag_cyclic_sector_contract(5, field_antiperiodic=True)
+        ValidateFFAGCyclicSectorContract(5, field_antiperiodic=True)
 
 
 def test_ffag_cyclic_contract_expands_the_coil_source_to_the_full_ring():
@@ -100,14 +100,14 @@ def test_ffag_cyclic_contract_expands_the_coil_source_to_the_full_ring():
         [[0.8, 0.0, 0.1], [0.8, 0.0, -0.1]],
     ])
     sector = CoilBuilderHDivSource(((loop, 900.0),))
-    periodic = validate_ffag_cyclic_sector_contract(12)
+    periodic = ValidateFFAGCyclicSectorContract(12)
     ring = _expand_ffag_cyclic_coil_source(sector, periodic)
 
     assert ring.segment_count == 12*sector.segment_count
     np.testing.assert_allclose(
         [current for _segments, current in ring.segment_groups],
         np.full(12, 900.0))
-    antiperiodic = validate_ffag_cyclic_sector_contract(
+    antiperiodic = ValidateFFAGCyclicSectorContract(
         12, field_antiperiodic=True)
     alternating = _expand_ffag_cyclic_coil_source(sector, antiperiodic)
     np.testing.assert_allclose(
@@ -125,8 +125,8 @@ def test_ffag_cyclic_excitation_binds_the_full_ring_source_to_vim_images():
         [[0.8, 0.0, 0.1], [0.8, 0.0, -0.1]],
     ])
     sector_source = CoilBuilderHDivSource(((loop, 900.0),))
-    disjoint = build_ffag_cyclic_hdiv_excitation(
-        sector_source, validate_ffag_cyclic_sector_contract(12))
+    disjoint = BuildFFAGCyclicHDivExcitation(
+        sector_source, ValidateFFAGCyclicSectorContract(12))
     options = disjoint.solve_kwargs()
 
     assert disjoint.source.segment_count == 12*sector_source.segment_count
@@ -134,16 +134,16 @@ def test_ffag_cyclic_excitation_binds_the_full_ring_source_to_vim_images():
     assert options["H_ext"].dim == 3
     assert "cyclic_periodic_boundaries" not in options
 
-    connected_contract = validate_ffag_cyclic_sector_contract(
+    connected_contract = ValidateFFAGCyclicSectorContract(
         12, body_crosses_periodic_planes=True,
         periodic_trace_identified=True)
     with pytest.raises(ValueError, match="two named periodic boundaries"):
-        build_ffag_cyclic_hdiv_excitation(sector_source, connected_contract)
+        BuildFFAGCyclicHDivExcitation(sector_source, connected_contract)
     with pytest.raises(TypeError, match="pair of names"):
-        build_ffag_cyclic_hdiv_excitation(
+        BuildFFAGCyclicHDivExcitation(
             sector_source, connected_contract,
             periodic_boundaries="periodic_min")
-    connected = build_ffag_cyclic_hdiv_excitation(
+    connected = BuildFFAGCyclicHDivExcitation(
         sector_source, connected_contract,
         periodic_boundaries=("periodic_min", "periodic_max"))
     assert connected.solve_kwargs()["cyclic_periodic_boundaries"] == (
@@ -179,7 +179,7 @@ def test_build_fixed_design_orbit_target_family_uses_caller_maps_directly():
     matrices = np.repeat(np.eye(6)[None, :, :], 2, axis=0)
     matrices[0, 0, 1] = 0.31
     matrices[1, 4, 5] = 0.17
-    family = build_ffag_fixed_design_orbit_target_family(
+    family = BuildFFAGFixedDesignOrbitTargetFamily(
         orbits, matrices, transfer_matrix_band=2.0e-3,
         bend_field_band=(1.0e-3, 2.0e-3),
         response_entries=((0, 1), (4, 5)))
@@ -206,7 +206,7 @@ def test_build_fixed_design_orbit_target_family_uses_caller_maps_directly():
 def test_fixed_design_orbit_target_selects_named_pole_components():
     orbit = _one_segment_arc(radius=8.0, angle=0.08, rigidity=1.2)
     matrix = np.eye(6)[None, :, :]
-    family = build_ffag_fixed_design_orbit_target_family(
+    family = BuildFFAGFixedDesignOrbitTargetFamily(
         (orbit,), matrix,
         controlled_components=(
             "horizontal-focusing", "vertical_focusing",
@@ -217,7 +217,7 @@ def test_fixed_design_orbit_target_selects_named_pole_components():
         "horizontal_focusing", "vertical_focusing",
         "horizontal_dispersion")
     assert family.objective.response_entries == expected
-    assert static_magnet_transfer_component_entries(
+    assert StaticMagnetTransferComponentEntries(
         family.controlled_components) == expected
     np.testing.assert_allclose(family.target_symplectic_residuals, 0.0)
 
@@ -228,17 +228,17 @@ def test_fixed_design_orbit_target_rejects_unit_determinant_nonsymplectic_map():
     matrix[0, 0] = 2.0
     matrix[2, 2] = 0.5
     assert np.linalg.det(matrix) == pytest.approx(1.0)
-    assert static_magnet_symplectic_residual(matrix) > 0.9
+    assert StaticMagnetSymplecticResidual(matrix) > 0.9
 
     with pytest.raises(ValueError, match="not symplectic"):
-        build_ffag_fixed_design_orbit_target_family(
+        BuildFFAGFixedDesignOrbitTargetFamily(
             (orbit,), matrix[None, :, :],
             controlled_components="horizontal_focusing")
 
 
 def test_named_pole_components_reject_unknown_group():
     with pytest.raises(ValueError, match="unknown transfer component"):
-        static_magnet_transfer_component_entries(("not_a_component",))
+        StaticMagnetTransferComponentEntries(("not_a_component",))
 
 
 def test_direct_design_orbit_api_delegates_without_reference_field(
@@ -256,9 +256,9 @@ def test_direct_design_orbit_api_delegates_without_reference_field(
         return sentinel
 
     monkeypatch.setattr(
-        ffag, "optimize_ffag_hdiv_mmm_from_fixed_design_orbits",
+        ffag, "OptimizeFFAGHDivMMMFromFixedDesignOrbits",
         fake_optimize)
-    result = ffag.optimize_ffag_hdiv_mmm_from_design_orbits(
+    result = ffag.OptimizeFFAGHDivMMMFromDesignOrbits(
         (orbit,), matrix, transfer_matrix_band=3.0e-4,
         bend_field_band=4.0e-4,
         controlled_components=(
@@ -635,7 +635,7 @@ def test_ffag_validation_restart_chains_delta_histories(tmp_path):
 
 def test_relativistic_proton_rigidity_and_tanh_enge_integrals():
     np.testing.assert_allclose(
-        magnetic_rigidity_from_kinetic_energy([31.0, 250.0]),
+        MagneticRigidityFromKineticEnergy([31.0, 250.0]),
         [0.8111430402581485, 2.4321284387255044], rtol=2e-14)
     coordinate = np.linspace(-12.0, 12.0, 48001)
     field = 0.5 * (1.0 - np.tanh(coordinate))
@@ -648,8 +648,8 @@ def test_relativistic_proton_rigidity_and_tanh_enge_integrals():
 
 
 def test_bell_abell_soft_edge_family_is_periodic_and_hits_its_exact_map():
-    spec = FFAGSoftEdgeCellSpec.bell_abell()
-    family = build_ffag_cell_target_family(
+    spec = FFAGSoftEdgeCellSpec.BellAbell()
+    family = BuildFFAGCellTargetFamily(
         [31.0, 140.0, 250.0], spec=spec, n_segments=96,
         transfer_matrix_band=2e-3, bend_field_band=2e-3)
     raw = np.concatenate([
@@ -680,7 +680,7 @@ def test_multi_momentum_map_jacobian_matches_regression_difference():
         orbits[1].magnetic_rigidity * orbits[1].signed_curvature[0], -0.08,
     ])
     matrices = np.asarray([
-        combined_function_transfer_map_from_field_response(
+        CombinedFunctionTransferMapFromFieldResponse(
             raw[2*index:2*index+2], orbit.segment_lengths,
             orbit.magnetic_rigidity,
             response_entries=((0, 0), (0, 5), (2, 2))).matrix
@@ -714,7 +714,7 @@ def test_full_field_periodic_orbit_recovers_uniform_field_circle():
     radius = 3.2
     angle = 0.25
     bending_field = rigidity / radius
-    result = recover_periodic_planar_closed_orbit(
+    result = RecoverPeriodicPlanarClosedOrbit(
         UniformField(bending_field), magnetic_rigidity=rigidity,
         cell_angle_rad=angle, initial_radius_m=1.03 * radius,
         initial_incidence_angle_rad=0.02, n_segments=32,
@@ -756,7 +756,7 @@ def test_native_periodic_orbit_recovery_matches_uniform_field_circle():
     radius = 3.2
     angle = 0.25
     bending_field = rigidity / radius
-    result = recover_periodic_planar_closed_orbit_native(
+    result = RecoverPeriodicPlanarClosedOrbitNative(
         UniformField(bending_field),
         constant_field_t=(0.0, 0.0, bending_field),
         magnetic_rigidity=rigidity, cell_angle_rad=angle,
@@ -784,7 +784,7 @@ def test_two_rigidity_bdm1_hex_topology_reaches_both_cell_maps():
 
     from radia.accelerator_magnet_topopt import PlanarDesignOrbit
     from radia import MU0
-    from radia.isochronous_topopt import uniform_field_load
+    from radia.isochronous_topopt import UniformFieldLoad
     from radia.topology_optimization import solve_hdiv_mmm_active_elements
     from radia.vim._vim import build_charge_gram
 
@@ -795,7 +795,7 @@ def test_two_rigidity_bdm1_hex_topology_reaches_both_cell_maps():
             fes, eps=1e-10, leafsize=256, eta=2.0,
             internal_interfaces=True)
     with ng.TaskManager():
-        source = uniform_field_load(fes, (0.0, 0.0, 1.0e5))
+        source = UniformFieldLoad(fes, (0.0, 0.0, 1.0e5))
     rhs = np.asarray(source.vec.FV().NumPy(), dtype=float).copy()
     initial = np.array([True, False])
     target_active = np.ones(2, dtype=bool)
@@ -817,7 +817,7 @@ def test_two_rigidity_bdm1_hex_topology_reaches_both_cell_maps():
     provisional_objective = MultiMomentumTransferMatrixObjective(
         provisional_orbits, provisional_maps, 1.0, 1.0)
     with ng.TaskManager():
-        native_rows = build_multi_orbit_field_response_matrix(
+        native_rows = BuildMultiOrbitFieldResponseMatrix(
             gram, provisional_objective, gradient_offset=(0.02, 0.025),
             field_scale=MU0)
     incident = np.array([MU0 * 1.0e5, 0.0, MU0 * 1.0e5, 0.0])
@@ -831,7 +831,7 @@ def test_two_rigidity_bdm1_hex_topology_reaches_both_cell_maps():
         for index, orbit in enumerate(provisional_orbits))
     assert all(orbit.magnetic_rigidity > 0.0 for orbit in orbits)
     maps = np.asarray([
-        combined_function_transfer_map_from_field_response(
+        CombinedFunctionTransferMapFromFieldResponse(
             target_raw[2*index:2*index+2], orbit.segment_lengths,
             orbit.magnetic_rigidity, curvature_sign=charge,
             response_entries=tuple(
@@ -844,7 +844,7 @@ def test_two_rigidity_bdm1_hex_topology_reaches_both_cell_maps():
     bend_change = np.max(np.abs(
         target_raw[[0, 2]] - initial_raw[[0, 2]]))
     map_change = max(np.max(np.abs(
-        maps[index] - combined_function_transfer_map_from_field_response(
+        maps[index] - CombinedFunctionTransferMapFromFieldResponse(
             initial_raw[2*index:2*index+2], orbit.segment_lengths,
             orbit.magnetic_rigidity, curvature_sign=charge,
             response_entries=tuple(
@@ -856,10 +856,10 @@ def test_two_rigidity_bdm1_hex_topology_reaches_both_cell_maps():
     volumes = np.asarray(ng.Integrate(1.0, mesh, element_wise=True))
     objective = MultiMomentumTransferMatrixObjective(
         orbits, maps, map_band, bend_band, curvature_sign=charge)
-    field_correction = solve_transfer_matrix_field_correction(
+    field_correction = SolveTransferMatrixFieldCorrection(
         objective, initial_raw, relative_tolerance=1e-10)
 
-    result = optimize_hdiv_mmm_magnet_from_transfer_matrices(
+    result = OptimizeHDivMMMMagnetFromTransferMatrices(
         orbits, maps, transfer_matrix_band=map_band,
         bend_field_band=bend_band, charge_gram=gram, fes=fes, inv_chi=.2,
         rhs=rhs, field_response_matrix=native_rows,
@@ -894,7 +894,7 @@ def test_full_field_outer_loop_tracks_only_before_and_after_binary_batch(
     )
     from radia.ffag_topopt import FullFieldClosedOrbit
 
-    family=build_ffag_cell_target_family(
+    family=BuildFFAGCellTargetFamily(
         [31.0,40.0],n_segments=16,
         transfer_matrix_band=2e-4,bend_field_band=2e-4,
         response_entries=((0,0),(0,5),(2,2)))
@@ -909,7 +909,7 @@ def test_full_field_outer_loop_tracks_only_before_and_after_binary_batch(
                 family.references,family.objective.objectives):
             count=objective.raw_field_response_size
             field=np.asarray(raw[offset:offset+count],dtype=float)
-            transfer=combined_function_transfer_map_from_field_response(
+            transfer=CombinedFunctionTransferMapFromFieldResponse(
                 field,reference.orbit.segment_lengths,
                 reference.orbit.magnetic_rigidity,
                 curvature_sign=objective.curvature_sign,
@@ -943,7 +943,7 @@ def test_full_field_outer_loop_tracks_only_before_and_after_binary_batch(
             tuple(orbits),np.asarray(matrices),
             kwargs["transfer_matrix_band"],kwargs["bend_field_band"],
             kwargs["response_entries"],kwargs["curvature_sign"])
-        split=objective.split_raw_response(correction.target_field_response)
+        split=objective.SplitRawResponse(correction.target_field_response)
         return MultiMomentumAcceleratorMagnetTopologyResult(
             objective,generation,split,
             np.asarray(matrices),np.ones(len(orbits)),
@@ -956,10 +956,10 @@ def test_full_field_outer_loop_tracks_only_before_and_after_binary_batch(
     ])
     source=CoilBuilderHDivSource(((segments,1.0),))
     monkeypatch.setattr(
-        CoilBuilderHDivSource,"assemble_hdiv_rhs",
+        CoilBuilderHDivSource,"AssembleHDivRightHandSide",
         lambda self,fes:np.zeros(2))
     monkeypatch.setattr(
-        CoilBuilderHDivSource,"incident_orbit_field_response",
+        CoilBuilderHDivSource,"IncidentOrbitFieldResponse",
         lambda self,objective,gradient_offset:current_raw.copy())
     monkeypatch.setattr(
         topopt,"solve_hdiv_mmm_active_elements",
@@ -968,16 +968,16 @@ def test_full_field_outer_loop_tracks_only_before_and_after_binary_batch(
         topopt,"ngsolve_growth_topology",
         lambda mesh,active:dummy_topology)
     monkeypatch.setattr(ffag,"CoilHDivTotalField",lambda *args,**kwargs:object())
-    monkeypatch.setattr(ffag,"recover_ffag_closed_orbit_family",fake_recover)
+    monkeypatch.setattr(ffag,"RecoverFFAGClosedOrbitFamily",fake_recover)
     monkeypatch.setattr(
-        ffag,"build_multi_orbit_field_response_matrix",
+        ffag,"BuildMultiOrbitFieldResponseMatrix",
         lambda gram,objective,gradient_offset:np.zeros((
             objective.raw_field_response_size,2)))
     monkeypatch.setattr(
-        ffag,"optimize_hdiv_mmm_magnet_from_transfer_matrices",fake_optimize)
+        ffag,"OptimizeHDivMMMMagnetFromTransferMatrices",fake_optimize)
     fes=SimpleNamespace(ndof=2,mesh=object())
 
-    result=ffag.optimize_ffag_hdiv_mmm_from_transfer_matrices(
+    result=ffag.OptimizeFFAGHDivMMMFromTransferMatrices(
         family,source=source,charge_gram=object(),fes=fes,inv_chi=0.1,
         active_elements=active_initial,element_volumes=np.ones(2),
         volume_max=2.0,optimize_source_scale=False,orbit_segments=16,
@@ -1005,13 +1005,13 @@ def test_fixed_design_orbit_path_never_runs_periodic_orbit_recovery(
         MultiMomentumAcceleratorMagnetTopologyResult,
     )
 
-    fixture=build_ffag_cell_target_family(
+    fixture=BuildFFAGCellTargetFamily(
         [31.0,40.0],n_segments=16,
         transfer_matrix_band=2e-4,bend_field_band=2e-4,
         response_entries=((0,0),(0,5),(2,2)))
     target_raw=np.concatenate([
         reference.field_response for reference in fixture.references])
-    family=build_ffag_fixed_design_orbit_target_family(
+    family=BuildFFAGFixedDesignOrbitTargetFamily(
         tuple(reference.orbit for reference in fixture.references),
         fixture.objective.target_matrices,
         transfer_matrix_band=fixture.objective.transfer_matrix_band,
@@ -1046,7 +1046,7 @@ def test_fixed_design_orbit_path_never_runs_periodic_orbit_recovery(
             tuple(orbits),np.asarray(matrices),
             kwargs["transfer_matrix_band"],kwargs["bend_field_band"],
             kwargs["response_entries"],kwargs["curvature_sign"])
-        split=objective.split_raw_response(correction.target_field_response)
+        split=objective.SplitRawResponse(correction.target_field_response)
         return MultiMomentumAcceleratorMagnetTopologyResult(
             objective,generation,split,np.asarray(matrices),
             np.full(len(orbits),ratio),np.zeros(len(orbits)),
@@ -1059,27 +1059,27 @@ def test_fixed_design_orbit_path_never_runs_periodic_orbit_recovery(
     ])
     source=CoilBuilderHDivSource(((segments,1.0),))
     monkeypatch.setattr(
-        CoilBuilderHDivSource,"assemble_hdiv_rhs",
+        CoilBuilderHDivSource,"AssembleHDivRightHandSide",
         lambda self,fes:np.zeros(2))
     monkeypatch.setattr(
-        CoilBuilderHDivSource,"incident_orbit_field_response",
+        CoilBuilderHDivSource,"IncidentOrbitFieldResponse",
         lambda self,objective,gradient_offset:current_raw.copy())
     monkeypatch.setattr(
         topopt,"solve_hdiv_mmm_active_elements",
         lambda **kwargs:(np.zeros(2),np.zeros(1),0))
     monkeypatch.setattr(
-        ffag,"build_multi_orbit_field_response_matrix",
+        ffag,"BuildMultiOrbitFieldResponseMatrix",
         lambda gram,objective,gradient_offset:np.zeros((
             objective.raw_field_response_size,2)))
     monkeypatch.setattr(
-        ffag,"optimize_hdiv_mmm_magnet_from_transfer_matrices",fake_optimize)
+        ffag,"OptimizeHDivMMMMagnetFromTransferMatrices",fake_optimize)
     monkeypatch.setattr(
-        ffag,"recover_ffag_closed_orbit_family",
+        ffag,"RecoverFFAGClosedOrbitFamily",
         lambda *args,**kwargs:(_ for _ in ()).throw(
             AssertionError("fixed one-pass path must not recover a closed orbit")))
     fes=SimpleNamespace(ndof=2,mesh=object())
 
-    result=ffag.optimize_ffag_hdiv_mmm_from_fixed_design_orbits(
+    result=ffag.OptimizeFFAGHDivMMMFromFixedDesignOrbits(
         family,source=source,charge_gram=object(),fes=fes,inv_chi=0.1,
         active_elements=active_initial,element_volumes=np.ones(2),
         volume_max=2.0,optimize_source_scale=False,
@@ -1120,7 +1120,7 @@ def test_fixed_design_orbit_path_never_runs_periodic_orbit_recovery(
         topopt,"solve_hdiv_mmm_active_elements",
         lambda **kwargs:(_ for _ in ()).throw(
             AssertionError("checked warm start must skip the initial solve")))
-    warm_result=ffag.optimize_ffag_hdiv_mmm_from_fixed_design_orbits(
+    warm_result=ffag.OptimizeFFAGHDivMMMFromFixedDesignOrbits(
         family,source=source,charge_gram=object(),fes=fes,inv_chi=0.1,
         active_elements=active_initial,element_volumes=np.ones(2),
         volume_max=2.0,optimize_source_scale=False,
@@ -1136,19 +1136,19 @@ def test_fixed_design_orbit_path_never_runs_periodic_orbit_recovery(
         active_elements=active_initial,element_volumes=np.ones(2),
         volume_max=2.0,optimize_source_scale=False)
     with pytest.raises(TypeError,match="material_iterations_per_optics"):
-        ffag.optimize_ffag_hdiv_mmm_from_fixed_design_orbits(
+        ffag.OptimizeFFAGHDivMMMFromFixedDesignOrbits(
             family,max_iterations=1,**common)
     with pytest.raises(ValueError,match="iteration counts must be positive"):
-        ffag.optimize_ffag_hdiv_mmm_from_fixed_design_orbits(
+        ffag.OptimizeFFAGHDivMMMFromFixedDesignOrbits(
             family,max_optics_iterations=0,**common)
     with pytest.raises(ValueError,match="map_ratio_tolerance"):
-        ffag.optimize_ffag_hdiv_mmm_from_fixed_design_orbits(
+        ffag.OptimizeFFAGHDivMMMFromFixedDesignOrbits(
             family,map_ratio_tolerance=np.inf,**common)
     with pytest.raises(ValueError,match="beam width and depth"):
-        ffag.optimize_ffag_hdiv_mmm_from_fixed_design_orbits(
+        ffag.OptimizeFFAGHDivMMMFromFixedDesignOrbits(
             family,direct_map_oracle_exact_beam_width=2,**common)
     with pytest.raises(ValueError,match="graph-front proposal limit"):
-        ffag.optimize_ffag_hdiv_mmm_from_fixed_design_orbits(
+        ffag.OptimizeFFAGHDivMMMFromFixedDesignOrbits(
             family,direct_map_oracle_graph_front_proposal_limit=-1,**common)
 
     reject_calls=[]
@@ -1170,7 +1170,7 @@ def test_fixed_design_orbit_path_never_runs_periodic_orbit_recovery(
             tuple(orbits),np.asarray(matrices),
             kwargs["transfer_matrix_band"],kwargs["bend_field_band"],
             kwargs["response_entries"],kwargs["curvature_sign"])
-        split=objective.split_raw_response(correction.target_field_response)
+        split=objective.SplitRawResponse(correction.target_field_response)
         return MultiMomentumAcceleratorMagnetTopologyResult(
             objective,generation,split,np.asarray(matrices),
             np.full(len(orbits),ratio),np.zeros(len(orbits)),
@@ -1178,8 +1178,8 @@ def test_fixed_design_orbit_path_never_runs_periodic_orbit_recovery(
             dummy_topology,correction)
 
     monkeypatch.setattr(
-        ffag,"optimize_hdiv_mmm_magnet_from_transfer_matrices",fake_reject)
-    rejected=ffag.optimize_ffag_hdiv_mmm_from_fixed_design_orbits(
+        ffag,"OptimizeHDivMMMMagnetFromTransferMatrices",fake_reject)
+    rejected=ffag.OptimizeFFAGHDivMMMFromFixedDesignOrbits(
         family,source=source,charge_gram=object(),fes=fes,inv_chi=0.1,
         active_elements=active_initial,element_volumes=np.ones(2),
         volume_max=2.0,optimize_source_scale=False,
@@ -1218,7 +1218,7 @@ def test_fixed_design_orbit_path_never_runs_periodic_orbit_recovery(
             tuple(orbits),np.asarray(matrices),
             kwargs["transfer_matrix_band"],kwargs["bend_field_band"],
             kwargs["response_entries"],kwargs["curvature_sign"])
-        split=objective.split_raw_response(raw)
+        split=objective.SplitRawResponse(raw)
         return MultiMomentumAcceleratorMagnetTopologyResult(
             objective,generation,split,np.asarray(matrices),
             np.full(len(orbits),ratio),np.zeros(len(orbits)),
@@ -1226,8 +1226,8 @@ def test_fixed_design_orbit_path_never_runs_periodic_orbit_recovery(
             dummy_topology,correction)
 
     monkeypatch.setattr(
-        ffag,"optimize_hdiv_mmm_magnet_from_transfer_matrices",fake_oracle)
-    oracle=ffag.optimize_ffag_hdiv_mmm_from_fixed_design_orbits(
+        ffag,"OptimizeHDivMMMMagnetFromTransferMatrices",fake_oracle)
+    oracle=ffag.OptimizeFFAGHDivMMMFromFixedDesignOrbits(
         family,source=source,charge_gram=object(),fes=fes,inv_chi=0.1,
         active_elements=active_initial,element_volumes=np.ones(2),
         volume_max=2.0,optimize_source_scale=False,

@@ -7,16 +7,16 @@ from radia.accelerator_magnet_topopt import (
     MultiMomentumTransferMatrixObjective,
     PlanarDesignOrbit,
     PlanarTransferMatrixObjective,
-    build_multi_orbit_field_response_matrix,
-    build_planar_orbit_field_response_matrix,
-    multi_orbit_field_observations,
-    optimize_hdiv_mmm_magnet_from_transfer_matrix,
-    planar_orbit_field_observations,
-    run_transfer_matrix_material_inverse_pipeline,
-    solve_transfer_matrix_field_correction,
+    BuildMultiOrbitFieldResponseMatrix,
+    BuildPlanarOrbitFieldResponseMatrix,
+    MultiOrbitFieldObservations,
+    OptimizeHDivMMMMagnetFromTransferMatrix,
+    PlanarOrbitFieldObservations,
+    RunTransferMatrixMaterialInversePipeline,
+    SolveTransferMatrixFieldCorrection,
 )
 from radia.isochronous_topopt import (
-    combined_function_transfer_map_from_field_response,
+    CombinedFunctionTransferMapFromFieldResponse,
 )
 
 
@@ -47,7 +47,7 @@ def test_material_map_acceptance_uses_calibrated_incident_field(monkeypatch, orb
     scale = 2.0
     state = raw_one / 2.0
     np.testing.assert_allclose(response_matrix @ state + scale * incident, raw)
-    target = combined_function_transfer_map_from_field_response(
+    target = CombinedFunctionTransferMapFromFieldResponse(
         raw_one, orbit.segment_lengths, orbit.magnetic_rigidity).matrix
 
     def material_kernel(**kwargs):
@@ -64,12 +64,12 @@ def test_material_map_acceptance_uses_calibrated_incident_field(monkeypatch, orb
         active_elements=np.ones(2, dtype=bool), element_volumes=np.ones(2),
         volume_max=2.0, incident_field_response=incident)
     if orbit_count == 1:
-        result = magnet.optimize_hdiv_mmm_magnet_from_transfer_matrix(orbit, target, **kwargs)
+        result = magnet.OptimizeHDivMMMMagnetFromTransferMatrix(orbit, target, **kwargs)
         np.testing.assert_array_equal(result.realized_field_response, raw)
         assert result.orbit_field_max_band_ratio < 1e-6
         assert result.transfer_matrix_max_band_ratio < 1e-6
     else:
-        result = magnet.optimize_hdiv_mmm_magnet_from_transfer_matrices(
+        result = magnet.OptimizeHDivMMMMagnetFromTransferMatrices(
             (orbit,) * orbit_count, np.repeat(target[None], orbit_count, axis=0), **kwargs)
         np.testing.assert_array_equal(np.concatenate(result.realized_field_responses), raw)
         assert np.max(result.orbit_field_max_band_ratios) < 1e-6
@@ -81,7 +81,7 @@ def test_planar_transfer_matrix_objective_uses_orbit_curvature_and_full_map():
     orbit=_one_segment_arc()
     bend_field=float(orbit.magnetic_rigidity*orbit.signed_curvature[0])
     raw=np.array([bend_field,0.17])
-    transfer=combined_function_transfer_map_from_field_response(
+    transfer=CombinedFunctionTransferMapFromFieldResponse(
         raw,orbit.segment_lengths,orbit.magnetic_rigidity,
         response_entries=tuple(
             (row,column) for row in range(6) for column in range(6)))
@@ -102,7 +102,7 @@ def test_transfer_matrix_inverse_produces_field_target_before_material_step():
     bend=float(orbit.magnetic_rigidity*orbit.signed_curvature[0])
     current=np.array([bend,0.15])
     wanted=np.array([bend,0.17])
-    target_map=combined_function_transfer_map_from_field_response(
+    target_map=CombinedFunctionTransferMapFromFieldResponse(
         wanted,orbit.segment_lengths,orbit.magnetic_rigidity,
         response_entries=tuple(
             (row,column) for row in range(6) for column in range(6)))
@@ -110,7 +110,7 @@ def test_transfer_matrix_inverse_produces_field_target_before_material_step():
         orbit,target_map.matrix,transfer_matrix_band=2e-5,
         bend_field_band=2e-6)
 
-    correction=solve_transfer_matrix_field_correction(
+    correction=SolveTransferMatrixFieldCorrection(
         objective,current,relative_tolerance=1e-10,
         line_search_steps=8)
 
@@ -148,7 +148,7 @@ def test_transfer_matrix_inverse_reports_unreachable_local_component():
         def transform_jacobian(field):
             return np.array([[1.0],[0.0]])
 
-    correction=solve_transfer_matrix_field_correction(
+    correction=SolveTransferMatrixFieldCorrection(
         PartlyUnreachableObjective(),np.array([0.0]),
         relative_tolerance=1e-12,line_search_steps=8)
 
@@ -164,7 +164,7 @@ def test_field_to_map_to_aca_qr_tsvd_material_pipeline_is_auditable():
     bend=float(orbit.magnetic_rigidity*orbit.signed_curvature[0])
     current=np.array([bend,0.15])
     wanted=np.array([bend,0.17])
-    target_map=combined_function_transfer_map_from_field_response(
+    target_map=CombinedFunctionTransferMapFromFieldResponse(
         wanted,orbit.segment_lengths,orbit.magnetic_rigidity,
         response_entries=tuple(
             (row,column) for row in range(6) for column in range(6)))
@@ -180,7 +180,7 @@ def test_field_to_map_to_aca_qr_tsvd_material_pipeline_is_auditable():
         np.array([0.0,0.02]),
         np.array([-1.0e-6,0.0]),
     ))
-    result=run_transfer_matrix_material_inverse_pipeline(
+    result=RunTransferMatrixMaterialInversePipeline(
         objective,current,candidate_elements=np.array([10,11]),
         candidate_field_response_delta=candidate_delta,
         candidate_volumes=np.ones(2),volume_budget=2.0,
@@ -234,7 +234,7 @@ def test_transfer_matrix_inverse_uses_minimax_direction_in_tsvd_space():
         def transform_jacobian(field):
             return np.array([[1.0],[-10.0]])
 
-    correction=solve_transfer_matrix_field_correction(
+    correction=SolveTransferMatrixFieldCorrection(
         CompetingResponseObjective(),np.array([0.0]),
         relative_tolerance=1e-12,line_search_steps=8)
 
@@ -249,7 +249,7 @@ def test_transfer_matrix_inverse_uses_minimax_direction_in_tsvd_space():
 
 def test_planar_orbit_observations_measure_binormal_field_and_normal_gradient():
     orbit=_one_segment_arc()
-    points,weights=planar_orbit_field_observations(
+    points,weights=PlanarOrbitFieldObservations(
         orbit,gradient_offset=0.02)
     tangent=np.sum(orbit.tangents,axis=0)
     tangent/=np.linalg.norm(tangent)
@@ -281,10 +281,10 @@ def test_multi_orbit_shape_observations_match_batched_field_rows():
     objective = MultiMomentumTransferMatrixObjective(
         orbits, np.asarray([np.eye(6), np.eye(6)]), 1.0, 1.0)
     gradient_offsets = (0.02, 0.03)
-    points, weights = multi_orbit_field_observations(
+    points, weights = MultiOrbitFieldObservations(
         objective, gradient_offset=gradient_offsets, field_scale=1.7)
     packed = AnalyticRows.configured_field_functional_rows(points, weights)
-    batched = build_multi_orbit_field_response_matrix(
+    batched = BuildMultiOrbitFieldResponseMatrix(
         AnalyticRows(), objective, gradient_offset=gradient_offsets,
         field_scale=1.7)
 
@@ -306,11 +306,11 @@ def test_coilbuilder_source_owns_hdiv_rhs_incident_rows_and_total_field():
             .set_start([0.2, 0.0, 2.0])
             .set_cross_section(0.01, 0.01)
             .add_arc(radius=0.2, arc_angle=360.0))
-    source = CoilBuilderHDivSource.from_coilbuilders(coil, n_arc=24)
+    source = CoilBuilderHDivSource.FromCoilBuilders(coil, n_arc=24)
     points = np.array([[0.1, 0.1, 0.5], [0.2, 0.2, 0.6]])
     segments, current = coil.to_wire_segments(n_arc=24)
     np.testing.assert_allclose(
-        source.h_field(points),
+        source.EvaluateMagneticField(points),
         h_segments_batch(np.asarray(segments), points, current=current),
         rtol=2e-14, atol=1e-14)
     assert source.segment_count == 24
@@ -318,7 +318,7 @@ def test_coilbuilder_source_owns_hdiv_rhs_incident_rows_and_total_field():
     mesh = MakeStructured3DMesh(hexes=True, nx=1, ny=1, nz=1)
     fes = ng.HDiv(mesh, order=1, discontinuous=True)
     with ng.TaskManager():
-        rhs = source.assemble_hdiv_rhs(fes, bonus_intorder=3)
+        rhs = source.AssembleHDivRightHandSide(fes, bonus_intorder=3)
         _, gram, _ = build_charge_gram(
             fes, eps=1e-10, leafsize=256, eta=2.0,
             internal_interfaces=True)
@@ -328,9 +328,9 @@ def test_coilbuilder_source_owns_hdiv_rhs_incident_rows_and_total_field():
     orbit = _one_segment_arc(radius=8.0, angle=0.08, rigidity=2.0)
     objective = MultiMomentumTransferMatrixObjective(
         (orbit,), np.asarray([np.eye(6)]), 1.0, 1.0)
-    incident = source.incident_orbit_field_response(
+    incident = source.IncidentOrbitFieldResponse(
         objective, gradient_offset=0.02)
-    observation_points, weights = planar_orbit_field_observations(
+    observation_points, weights = PlanarOrbitFieldObservations(
         orbit, gradient_offset=0.02)
     np.testing.assert_allclose(
         incident,
@@ -359,7 +359,7 @@ def test_coilbuilder_source_materializes_the_same_native_filaments():
         .set_cross_section(0.008, 0.008)
         .add_arc(radius=0.15, arc_angle=360.0),
     )
-    source = CoilBuilderHDivSource.from_coilbuilders(coils, n_arc=32)
+    source = CoilBuilderHDivSource.FromCoilBuilders(coils, n_arc=32)
     points = np.array([
         [0.01, 0.01, 0.05],
         [0.10, 0.00, 0.10],
@@ -368,7 +368,7 @@ def test_coilbuilder_source_materializes_the_same_native_filaments():
 
     radia._test_reset_registry()
     try:
-        native = source.to_radia_object()
+        native = source.ToRadiaObject()
         expected = source.b_field(points)
         actual = np.asarray(radia.Field(native, "b", points), dtype=float)
         relative = np.linalg.norm(actual - expected, axis=1) / np.maximum(
@@ -390,7 +390,7 @@ def test_coilbuilder_source_cyclic_copies_keep_one_shared_full_ring_source():
     ])
     source = CoilBuilderHDivSource(((segments, 1250.0),))
     fold = 6
-    cyclic = source.cyclic_copies(fold)
+    cyclic = source.CyclicCopies(fold)
 
     assert cyclic.segment_count == fold*source.segment_count
     assert len(cyclic.segment_groups) == fold
@@ -405,13 +405,13 @@ def test_coilbuilder_source_cyclic_copies_keep_one_shared_full_ring_source():
 
     point = np.asarray([0.30, 0.15, 0.25])
     np.testing.assert_allclose(
-        cyclic.h_field(rotation @ point), rotation @ cyclic.h_field(point),
+        cyclic.EvaluateMagneticField(rotation @ point), rotation @ cyclic.EvaluateMagneticField(point),
         rtol=2.0e-13, atol=2.0e-12)
     with np.testing.assert_raises_regex(ValueError, "integer >= 2"):
-        source.cyclic_copies(1)
+        source.CyclicCopies(1)
     with np.testing.assert_raises_regex(ValueError, "even fold"):
-        source.cyclic_copies(3, alternating=True)
-    alternating = source.cyclic_copies(4, alternating=True)
+        source.CyclicCopies(3, alternating=True)
+    alternating = source.CyclicCopies(4, alternating=True)
     np.testing.assert_allclose(
         [current for _segments, current in alternating.segment_groups],
         [1250.0, -1250.0, 1250.0, -1250.0])
@@ -427,7 +427,7 @@ def test_native_coil_materialization_rejects_an_open_path():
 
     with np.testing.assert_raises_regex(
             ValueError, "continuous closed filament path"):
-        source.to_radia_object()
+        source.ToRadiaObject()
 
 
 def test_orbit_and_transfer_matrix_create_target_whole_hex_magnet():
@@ -459,7 +459,7 @@ def test_orbit_and_transfer_matrix_create_target_whole_hex_magnet():
 
     orbit=_one_segment_arc(radius=8.0,angle=0.08,rigidity=2.0)
     with ng.TaskManager():
-        native_rows=build_planar_orbit_field_response_matrix(
+        native_rows=BuildPlanarOrbitFieldResponseMatrix(
             gram,orbit,gradient_offset=0.025,field_scale=1.0)
     assert native_rows.shape==(2,fes.ndof)
     assert native_rows.flags.c_contiguous
@@ -470,7 +470,7 @@ def test_orbit_and_transfer_matrix_create_target_whole_hex_magnet():
         np.linalg.lstsq(states,np.array([0.0,bend_field]),rcond=None)[0],
         np.linalg.lstsq(states,np.array([0.0,target_gradient]),rcond=None)[0],
     ))
-    target_map=combined_function_transfer_map_from_field_response(
+    target_map=CombinedFunctionTransferMapFromFieldResponse(
         [bend_field,target_gradient],orbit.segment_lengths,
         orbit.magnetic_rigidity,
         response_entries=tuple(
@@ -479,11 +479,11 @@ def test_orbit_and_transfer_matrix_create_target_whole_hex_magnet():
     objective=PlanarTransferMatrixObjective(
         orbit,target_map.matrix,transfer_matrix_band=2e-7,
         bend_field_band=2e-8)
-    field_correction=solve_transfer_matrix_field_correction(
+    field_correction=SolveTransferMatrixFieldCorrection(
         objective,field_response@initial_state,
         relative_tolerance=1e-10)
 
-    result=optimize_hdiv_mmm_magnet_from_transfer_matrix(
+    result=OptimizeHDivMMMMagnetFromTransferMatrix(
         orbit,target_map.matrix,transfer_matrix_band=2e-7,
         bend_field_band=2e-8,charge_gram=gram,fes=fes,inv_chi=.2,
         rhs=rhs,field_response_matrix=field_response,

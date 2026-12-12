@@ -14,10 +14,10 @@ from pathlib import Path
 
 import numpy as np
 
-from radia.accelerator_magnet_topopt import static_magnet_symplectic_residual
+from radia.accelerator_magnet_topopt import StaticMagnetSymplecticResidual
 from radia.ffag_topopt import (
     FFAGSoftEdgeCellSpec,
-    build_ffag_cell_target_family,
+    BuildFFAGCellTargetFamily,
 )
 
 
@@ -32,10 +32,10 @@ def _machine_tune(trace, cell_count):
 
 
 def run(output=DEFAULT_RESULT):
-    spec = FFAGSoftEdgeCellSpec.bell_abell(full_gap_m=0.10)
+    spec = FFAGSoftEdgeCellSpec.BellAbell(full_gap_m=0.10)
     energies = np.asarray([31.0, 50.0, 80.0, 120.0,
                            160.0, 205.0, 250.0])
-    family = build_ffag_cell_target_family(
+    family = BuildFFAGCellTargetFamily(
         energies, spec=spec, n_segments=256,
         transfer_matrix_band=2.0e-3, bend_field_band=2.0e-3)
     raw = np.concatenate([
@@ -70,7 +70,7 @@ def run(output=DEFAULT_RESULT):
                 reference.transfer.optics.radial_trace, spec.cell_count),
             "vertical_machine_tune": _machine_tune(
                 reference.transfer.optics.vertical_trace, spec.cell_count),
-            "symplectic_residual": static_magnet_symplectic_residual(
+            "symplectic_residual": StaticMagnetSymplecticResidual(
                 reference.transfer.matrix),
         })
     maximum_bend_error = max(abs(item["bend_angle_error_rad"])

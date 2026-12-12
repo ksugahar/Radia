@@ -3,7 +3,7 @@ import pytest
 
 
 native = pytest.importorskip("radia._radia_pybind")
-from radia.beam import propagate_variational_map
+from radia.beam import PropagateVariationalMap
 
 
 def _zero_jets(count):
@@ -22,7 +22,7 @@ def test_native_variational_map_attributes_ordered_nonlinear_regions():
     f2[1, 2, 1, 0] = 1.5
     f3[2, 3, 0, 0, 0] = -0.7
 
-    report = propagate_variational_map(
+    report = PropagateVariationalMap(
         lengths,
         a,
         f2,
@@ -61,7 +61,7 @@ def test_native_variational_map_matches_normal_quadrupole_matrix():
     a[0, 2, 3] = 1.0
     a[0, 3, 2] = strength
 
-    report = propagate_variational_map(
+    report = PropagateVariationalMap(
         [length], a, maximum_order=1, maximum_step_m=0.001
     )
     phase = root * length
@@ -86,7 +86,7 @@ def test_native_variational_map_rejects_nonsymmetric_f2():
     a, f2, _ = _zero_jets(1)
     f2[0, 0, 0, 1] = 1.0
     with pytest.raises(ValueError, match="F2 input indices must be symmetric"):
-        propagate_variational_map([1.0], a, f2, maximum_order=2)
+        PropagateVariationalMap([1.0], a, f2, maximum_order=2)
 
 
 def test_native_variational_map_keeps_substep_cascade_in_one_region():
@@ -95,7 +95,7 @@ def test_native_variational_map_keeps_substep_cascade_in_one_region():
     f2[0, 2, 0, 1] = 1.5
     f2[0, 2, 1, 0] = 1.5
 
-    report = propagate_variational_map(
+    report = PropagateVariationalMap(
         [1.0], a, f2, maximum_order=3, maximum_step_m=0.1
     )
 

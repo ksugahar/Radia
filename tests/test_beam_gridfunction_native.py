@@ -22,21 +22,21 @@ from radia.accelerator_lie_topopt import (
 )
 from radia.accelerator_lie_topopt import (
     HCurlAMapBCoefficientRKBatchComparison,
-    certify_p5_lie_aperture_against_b_map,
-    compare_earlytimes_b_representations,
-    compare_hcurl_a_map_to_b_coefficient_rk,
-    compare_hcurl_a_map_to_b_coefficient_rk_batch,
-    compare_hcurl_a_map_to_hdiv_b_map_rk,
-    compare_hcurl_a_map_to_hdiv_b_map_rk_batch,
-    compare_hcurl_lie_map_to_a_rk,
-    compare_hcurl_lie_map_to_direct_rk,
-    compare_tracked_lie_map_to_rk,
-    differentiate_hcurl_transverse_lie_map,
-    fourth_order_lie_map_from_hcurl_transverse,
-    fourth_order_lie_map_from_tracked_orbit,
-    fourth_order_lie_map_p_convergence,
-    project_earlytimes_grid_function_maps,
-    track_hcurl_vector_potential_canonical_s,
+    CertifyP5LieApertureAgainstFluxDensityMap,
+    CompareEarlytimesFluxDensityRepresentations,
+    CompareHCurlVectorPotentialMapToFluxDensityCoefficientRungeKutta,
+    CompareHCurlVectorPotentialMapToFluxDensityCoefficientRungeKuttaBatch,
+    CompareHCurlVectorPotentialMapToHDivFluxDensityMapRungeKutta,
+    CompareHCurlVectorPotentialMapToHDivFluxDensityMapRungeKuttaBatch,
+    CompareHCurlLieMapToVectorPotentialRungeKutta,
+    CompareHCurlLieMapToDirectRungeKutta,
+    CompareTrackedLieMapToRungeKutta,
+    DifferentiateHCurlTransverseLieMap,
+    FourthOrderLieMapFromHCurlTransverse,
+    FourthOrderLieMapFromTrackedOrbit,
+    ComputeFourthOrderLieMapPConvergence,
+    ProjectEarlytimesGridFunctionMaps,
+    TrackHCurlVectorPotentialCanonicalArcLength,
 )
 from radia.accelerator_magnet_topopt import PlanarDesignOrbit
 from radia.beam import (
@@ -47,13 +47,13 @@ from radia.beam import (
     ParticleSpecies,
     Tracker,
     TrackPlan,
-    build_curvilinear_beam_mesh,
-    fit_transverse_vector_potential_polynomials,
-    project_design_orbit_gauge,
-    propagate_grid_function_linear_map,
-    propagate_grid_function_multipole_map,
-    propagate_hcurl_grid_function_multipole_map,
-    sample_transverse_vector_potential,
+    BuildCurvilinearBeamMesh,
+    FitTransverseVectorPotentialPolynomials,
+    ProjectDesignOrbitGauge,
+    PropagateGridFunctionLinearMap,
+    PropagateGridFunctionMultipoleMap,
+    PropagateHCurlGridFunctionMultipoleMap,
+    SampleTransverseVectorPotential,
 )
 
 
@@ -208,7 +208,7 @@ def test_grid_function_field_is_linearized_and_accumulated_in_cpp(
     tangents = np.tile([0.0, 0.0, 1.0], (3, 1))
     rigidity = 3.0
 
-    result = propagate_grid_function_linear_map(
+    result = PropagateGridFunctionLinearMap(
         field,
         lengths,
         positions,
@@ -282,7 +282,7 @@ def test_grid_function_frame_matches_bishop_double_reflection_on_helix(
     )
 
     with TaskManager():
-        result = propagate_grid_function_linear_map(
+        result = PropagateGridFunctionLinearMap(
             field,
             np.full(6, 0.02),
             positions,
@@ -313,7 +313,7 @@ def test_bishop_frame_rejects_duplicate_reference_stations(
 ):
     field = affine_combined_function_field[0]
     with pytest.raises(ValueError, match="consecutive reference positions"):
-        propagate_grid_function_linear_map(
+        PropagateGridFunctionLinearMap(
             field,
             [0.1, 0.1],
             [[0.0, 0.0, 0.4], [0.0, 0.0, 0.4]],
@@ -351,7 +351,7 @@ def test_periodic_minimal_twist_frame_distributes_closed_orbit_holonomy(
         "field_representation": "magnetic_flux_density",
     }
     with TaskManager():
-        open_frame = propagate_grid_function_linear_map(
+        open_frame = PropagateGridFunctionLinearMap(
             field,
             np.full(len(angle), 0.01),
             positions,
@@ -359,7 +359,7 @@ def test_periodic_minimal_twist_frame_distributes_closed_orbit_holonomy(
             3.0,
             **common,
         )
-        periodic = propagate_grid_function_linear_map(
+        periodic = PropagateGridFunctionLinearMap(
             field,
             np.full(len(angle), 0.01),
             positions,
@@ -421,7 +421,7 @@ def test_grid_function_sampling_fails_loudly_outside_mesh(
 ):
     field = affine_combined_function_field[0]
     with pytest.raises(RuntimeError, match="outside the volume mesh"):
-        propagate_grid_function_linear_map(
+        PropagateGridFunctionLinearMap(
             field,
             [0.1],
             [[0.0, 0.0, 1.2]],
@@ -452,7 +452,7 @@ def test_python_binding_matches_the_matlab_fixture_contract():
         field.Set(CF((x, y, z)))
 
     lengths = np.array([0.2, 0.3])
-    result = propagate_grid_function_linear_map(
+    result = PropagateGridFunctionLinearMap(
         field,
         lengths,
         [[0.0, 0.2, 0.25], [0.0, 0.2, 0.75]],
@@ -492,7 +492,7 @@ def test_cubic_grid_function_builds_multipoles_and_nonlinear_map(
 ):
     field, normal, skew = cubic_multipole_field
     lengths = np.array([0.03, 0.04])
-    result = propagate_grid_function_multipole_map(
+    result = PropagateGridFunctionMultipoleMap(
         field,
         lengths,
         [[0.0, 0.0, 0.3], [0.0, 0.0, 0.7]],
@@ -539,7 +539,7 @@ def test_hcurl_vector_potential_is_the_default_and_curled_before_map_fit(
     hcurl_cubic_vector_potential,
 ):
     vector_potential, normal, skew = hcurl_cubic_vector_potential
-    result = propagate_grid_function_multipole_map(
+    result = PropagateGridFunctionMultipoleMap(
         vector_potential,
         [0.03],
         [[0.0, 0.0, 0.5]],
@@ -573,7 +573,7 @@ def test_hcurl_vector_potential_mode_rejects_non_hcurl_grid_function(
     cubic_multipole_field,
 ):
     with pytest.raises(ValueError, match="requires a GridFunction.*HCurl"):
-        propagate_hcurl_grid_function_multipole_map(
+        PropagateHCurlGridFunctionMultipoleMap(
             cubic_multipole_field[0],
             [0.03],
             [[0.0, 0.0, 0.5]],
@@ -628,7 +628,7 @@ def test_rk_orbit_moving_frame_feeds_fourth_order_lie_map(
         bend_axis=np.array([0.0, 1.0, 0.0]),
     )
     with TaskManager():
-        result = fourth_order_lie_map_from_tracked_orbit(
+        result = FourthOrderLieMapFromTrackedOrbit(
             vector_potential,
             orbit,
             sample_radius_m=0.01,
@@ -692,13 +692,13 @@ def _validate_tracked_lie_map_self_contained_difference_against_field_rk(
         ]
     )
     with TaskManager():
-        lie_map = fourth_order_lie_map_from_tracked_orbit(
+        lie_map = FourthOrderLieMapFromTrackedOrbit(
             vector_potential,
             orbit,
             sample_radius_m=0.01,
             maximum_step_m=0.002,
         )
-        comparison = compare_tracked_lie_map_to_rk(
+        comparison = CompareTrackedLieMapToRungeKutta(
             vector_potential,
             lie_map,
             initial,
@@ -763,7 +763,7 @@ def _validate_curvilinear_s_rk_uses_direct_hcurl_a_and_hdiv_b_map(
     initial = np.array([2.0e-4, 3.0e-4, -1.0e-4, -2.0e-4, 0.0, 2.0e-4])
     with TaskManager():
         magnetic_flux_density.Set(source_magnetic_flux_density, use_simd=False)
-        batch = compare_hcurl_a_map_to_hdiv_b_map_rk_batch(
+        batch = CompareHCurlVectorPotentialMapToHDivFluxDensityMapRungeKuttaBatch(
             vector_potential,
             magnetic_flux_density,
             orbit,
@@ -815,7 +815,7 @@ def test_a_b_batch_affine_fit_separates_bias_and_transfer_matrix_difference():
         ),
     )
 
-    linearization = batch.fit_affine_route_difference()
+    linearization = batch.FitAffineRouteDifference()
     assert linearization.input_indices == (0, 1, 2, 3, 5)
     assert linearization.output_indices == (0, 1, 2, 3, 5)
     assert linearization.rank == 6
@@ -853,7 +853,7 @@ def test_curved_sector_hcurl_a_and_b_follow_same_design_orbit():
         bend_axis=np.array([0.0, 0.0, 1.0]),
         path_length_stations=stations,
     )
-    tube = build_curvilinear_beam_mesh(
+    tube = BuildCurvilinearBeamMesh(
         orbit,
         half_width_m=0.01,
         half_height_m=0.005,
@@ -881,7 +881,7 @@ def test_curved_sector_hcurl_a_and_b_follow_same_design_orbit():
         magnetic_flux_density.Set(
             CF((0.0, 0.0, -field_magnitude)), use_simd=False
         )
-        comparison = compare_hcurl_a_map_to_hdiv_b_map_rk(
+        comparison = CompareHCurlVectorPotentialMapToHDivFluxDensityMapRungeKutta(
             vector_potential,
             magnetic_flux_density,
             orbit,
@@ -902,7 +902,7 @@ def test_earlytimes_boundary_projects_hdiv_mmm_coefficients_to_gridfunctions(
     vector_potential_coefficient = CF((0.0, 0.0, -1.2 * x**2))
     magnetic_flux_density_coefficient = CF((0.0, 2.4 * x, 0.0))
     with TaskManager():
-        maps = project_earlytimes_grid_function_maps(
+        maps = ProjectEarlytimesGridFunctionMaps(
             vector_potential_coefficient,
             mesh,
             magnetic_flux_density_coefficient=magnetic_flux_density_coefficient,
@@ -911,7 +911,7 @@ def test_earlytimes_boundary_projects_hdiv_mmm_coefficients_to_gridfunctions(
         point = mesh(0.01, 0.0, 0.5)
         sampled_a = np.asarray(maps.vector_potential(point), dtype=float)
         sampled_b = np.asarray(maps.magnetic_flux_density(point), dtype=float)
-        comparison = compare_earlytimes_b_representations(
+        comparison = CompareEarlytimesFluxDensityRepresentations(
             maps.vector_potential,
             maps.magnetic_flux_density,
             lambda points: np.column_stack(
@@ -958,7 +958,7 @@ def test_hdiv_b_rk_rejects_unprojected_b_coefficient_function(
         path_length_stations=np.array([0.0, 0.4]),
     )
     with pytest.raises(TypeError, match="GridFunction on HDiv"):
-        compare_hcurl_a_map_to_hdiv_b_map_rk(
+        CompareHCurlVectorPotentialMapToHDivFluxDensityMapRungeKutta(
             vector_potential,
             CF((0.0, 0.0, 0.0)),
             orbit,
@@ -975,7 +975,7 @@ def test_earlytimes_lie_and_a_rk_reject_unprojected_a_coefficient_function():
         path_length_stations=np.array([0.0, 0.4]),
     )
     with pytest.raises(TypeError, match="GridFunction on HCurl"):
-        track_hcurl_vector_potential_canonical_s(
+        TrackHCurlVectorPotentialCanonicalArcLength(
             CF((0.0, 0.0, -1.2 * x**2)),
             orbit,
             np.zeros(6),
@@ -1015,16 +1015,16 @@ def test_hcurl_lie_uses_the_standard_planar_metric_connection(monkeypatch):
     )
     monkeypatch.setattr(
         beam_module,
-        "sample_transverse_vector_potential",
+        "SampleTransverseVectorPotential",
         lambda *_args, **_kwargs: samples,
     )
     monkeypatch.setattr(
         beam_module,
-        "fit_transverse_vector_potential_polynomials",
+        "FitTransverseVectorPotentialPolynomials",
         lambda *_args, **_kwargs: polynomial_fit,
     )
 
-    result = fourth_order_lie_map_from_hcurl_transverse(
+    result = FourthOrderLieMapFromHCurlTransverse(
         object(),
         orbit,
         [-0.01, 0.0, 0.01],
@@ -1062,7 +1062,7 @@ def _validate_hcurl_volume_recovers_full_p5_xy_jet_and_lie_gradient(
     x_offsets = np.linspace(-0.02, 0.02, 13)
     y_offsets = np.linspace(-0.02, 0.02, 9)
     with TaskManager():
-        result = fourth_order_lie_map_from_hcurl_transverse(
+        result = FourthOrderLieMapFromHCurlTransverse(
             hcurl_p5_xy_vector_potential,
             orbit,
             x_offsets,
@@ -1116,7 +1116,7 @@ def _validate_hcurl_volume_recovers_full_p5_xy_jet_and_lie_gradient(
     Ay_response = np.zeros(response_shape)
     As_response = np.zeros(response_shape)
     Ay_response[..., 0] = x_grid * y_grid
-    differentiated = differentiate_hcurl_transverse_lie_map(
+    differentiated = DifferentiateHCurlTransverseLieMap(
         result,
         Ay_response,
         As_response,
@@ -1177,7 +1177,7 @@ def _validate_hcurl_volume_recovers_full_p5_xy_jet_and_lie_gradient(
     )
     orbit_breaking_response = np.zeros(response_shape)
     orbit_breaking_response[..., 0] = x_grid
-    orbit_constraint = differentiate_hcurl_transverse_lie_map(
+    orbit_constraint = DifferentiateHCurlTransverseLieMap(
         result,
         np.zeros(response_shape),
         orbit_breaking_response,
@@ -1197,13 +1197,13 @@ def _validate_hcurl_volume_recovers_full_p5_xy_jet_and_lie_gradient(
         [1.0e-4, 2.0e-4, -8.0e-5, -1.0e-4, 0.0, 1.0e-4]
     )
     with TaskManager():
-        a_only_comparison = compare_hcurl_lie_map_to_a_rk(
+        a_only_comparison = CompareHCurlLieMapToVectorPotentialRungeKutta(
             hcurl_p5_xy_vector_potential,
             result,
             initial,
             maximum_step_m=2.0e-4,
         )
-        comparison = compare_hcurl_lie_map_to_direct_rk(
+        comparison = CompareHCurlLieMapToDirectRungeKutta(
             hcurl_p5_xy_vector_potential,
             B_map,
             result,
@@ -1230,7 +1230,7 @@ def _validate_hcurl_volume_recovers_full_p5_xy_jet_and_lie_gradient(
     assert comparison.maximum_total_lie_b_error < 3.0e-9
 
     with TaskManager():
-        certificate = certify_p5_lie_aperture_against_b_map(
+        certificate = CertifyP5LieApertureAgainstFluxDensityMap(
             hcurl_p5_xy_vector_potential,
             B_map,
             result,
@@ -1264,7 +1264,7 @@ def test_hcurl_volume_reports_incompatible_left_and_right_jets(
     x_offsets = np.linspace(-0.02, 0.02, 13)
     y_offsets = np.linspace(-0.02, 0.02, 9)
     with TaskManager():
-        samples = sample_transverse_vector_potential(
+        samples = SampleTransverseVectorPotential(
             hcurl_p5_xy_vector_potential,
             orbit,
             x_offsets,
@@ -1276,7 +1276,7 @@ def test_hcurl_volume_reports_incompatible_left_and_right_jets(
     )
     incompatible = replace(samples, As_t_m=incompatible_As)
     with pytest.raises(RuntimeError, match="left/right transverse A jets"):
-        fit_transverse_vector_potential_polynomials(
+        FitTransverseVectorPotentialPolynomials(
             incompatible,
             degree=5,
             left_right_tolerance_t_m=1.0e-7,
@@ -1287,7 +1287,7 @@ def test_hcurl_volume_reports_incompatible_left_and_right_jets(
         Ay_t_m=samples.Ay_t_m + 0.01 * samples.x_m[None, :, None],
     )
     with pytest.raises(ValueError, match="median-plane symmetry"):
-        fit_transverse_vector_potential_polynomials(
+        FitTransverseVectorPotentialPolynomials(
             parity_broken,
             degree=5,
             symmetry_tolerance_t_m=1.0e-8,
@@ -1315,7 +1315,7 @@ def test_lie_map_p_convergence_includes_odd_orders_and_selects_p5(
         bend_axis=np.array([0.0, 1.0, 0.0]),
     )
     with TaskManager():
-        study = fourth_order_lie_map_p_convergence(
+        study = ComputeFourthOrderLieMapPConvergence(
             vector_potential,
             vector_potential.space.mesh,
             orbit,
@@ -1360,7 +1360,7 @@ def _validate_design_orbit_gauge_preserves_the_earlytimes_lie_map():
         magnetic_rigidity=1.5,
         bend_axis=np.array([0.0, 1.0, 0.0]),
     )
-    tube = build_curvilinear_beam_mesh(
+    tube = BuildCurvilinearBeamMesh(
         orbit,
         half_width_m=0.008,
         half_height_m=0.004,
@@ -1371,19 +1371,19 @@ def _validate_design_orbit_gauge_preserves_the_earlytimes_lie_map():
         (0.2 + 0.1 * x, 0.3 + 0.2 * z, -0.1 + 0.05 * y)
     )
     with TaskManager():
-        gauged = project_design_orbit_gauge(
+        gauged = ProjectDesignOrbitGauge(
             coefficient,
             tube,
             order=5,
             gauge_tolerance=2.0e-6,
         )
-        raw_map = fourth_order_lie_map_from_tracked_orbit(
+        raw_map = FourthOrderLieMapFromTrackedOrbit(
             gauged.ungauged_vector_potential,
             orbit,
             sample_radius_m=0.002,
             maximum_step_m=0.005,
         )
-        gauged_map = fourth_order_lie_map_from_tracked_orbit(
+        gauged_map = FourthOrderLieMapFromTrackedOrbit(
             gauged.vector_potential,
             orbit,
             sample_radius_m=0.002,
@@ -1413,7 +1413,7 @@ def _validate_design_orbit_gauge_preserves_the_earlytimes_lie_map():
 def test_multipole_schema_and_fit_model_do_not_depend_on_map_order(
     cubic_multipole_field,
 ):
-    result = propagate_grid_function_multipole_map(
+    result = PropagateGridFunctionMultipoleMap(
         cubic_multipole_field[0],
         [0.02],
         [[0.0, 0.0, 0.3]],
@@ -1438,7 +1438,7 @@ def test_multipole_map_agrees_with_direct_grid_function_tracking(
     field = cubic_multipole_field[0]
     rigidity = 3.0
     length = 0.02
-    map_result = propagate_grid_function_multipole_map(
+    map_result = PropagateGridFunctionMultipoleMap(
         field,
         [length],
         [[0.0, 0.0, 0.3]],

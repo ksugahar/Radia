@@ -25,8 +25,8 @@ from .accelerator_magnet_topopt import (
     PlanarDesignOrbit,
     TransferMatrixAutomaticDifferentiation,
     TransferMatrixFieldCorrection,
-    differentiate_transfer_matrix_field_response,
-    solve_transfer_matrix_field_correction,
+    DifferentiateTransferMatrixFieldResponse,
+    SolveTransferMatrixFieldCorrection,
 )
 from radia import MU0
 from .topology_optimization import (
@@ -362,7 +362,7 @@ def _planar_orbit_multipole_observations(
     return (np.ascontiguousarray(points), np.ascontiguousarray(weights))
 
 
-def planar_orbit_multipole_observations(
+def PlanarOrbitMultipoleObservations(
     orbit: PlanarDesignOrbit, *, sample_radius
 ) -> tuple[np.ndarray, np.ndarray]:
     """Return native field points/weights for five multipole blocks.
@@ -378,7 +378,7 @@ def planar_orbit_multipole_observations(
     )
 
 
-def planar_orbit_cubic_multipole_observations(
+def PlanarOrbitCubicMultipoleObservations(
     orbit: PlanarDesignOrbit, *, sample_radius
 ) -> tuple[np.ndarray, np.ndarray]:
     """Return native field points/weights through normal/skew octupole."""
@@ -387,7 +387,7 @@ def planar_orbit_cubic_multipole_observations(
     )
 
 
-def build_planar_orbit_multipole_response_matrix(
+def BuildPlanarOrbitMultipoleResponseMatrix(
     charge_gram, orbit: PlanarDesignOrbit, *, sample_radius, field_scale=MU0
 ) -> np.ndarray:
     """Build native HDiv rows for dipole through skew-sextupole response."""
@@ -397,7 +397,7 @@ def build_planar_orbit_multipole_response_matrix(
     scale = float(field_scale)
     if not np.isfinite(scale) or scale == 0.0:
         raise ValueError("field_scale must be finite and nonzero")
-    points, weights = planar_orbit_multipole_observations(
+    points, weights = PlanarOrbitMultipoleObservations(
         orbit, sample_radius=sample_radius
     )
     rows = scale * np.asarray(native(points, weights), dtype=float)
@@ -412,7 +412,7 @@ def build_planar_orbit_multipole_response_matrix(
     return np.ascontiguousarray(rows)
 
 
-def build_planar_orbit_cubic_multipole_response_matrix(
+def BuildPlanarOrbitCubicMultipoleResponseMatrix(
     charge_gram, orbit: PlanarDesignOrbit, *, sample_radius, field_scale=MU0
 ) -> np.ndarray:
     """Build native HDiv rows for dipole through skew-octupole response."""
@@ -422,7 +422,7 @@ def build_planar_orbit_cubic_multipole_response_matrix(
     scale = float(field_scale)
     if not np.isfinite(scale) or scale == 0.0:
         raise ValueError("field_scale must be finite and nonzero")
-    points, weights = planar_orbit_cubic_multipole_observations(
+    points, weights = PlanarOrbitCubicMultipoleObservations(
         orbit, sample_radius=sample_radius
     )
     rows = scale * np.asarray(native(points, weights), dtype=float)
@@ -780,7 +780,7 @@ class SecondOrderTaylorMap:
     value_backend: str = "native-cpp-variational-map"
 
 
-def second_order_taylor_map_from_multipoles(
+def SecondOrderTaylorMapFromMultipoles(
     multipole_response,
     segment_lengths,
     magnetic_rigidity,
@@ -835,9 +835,9 @@ def second_order_taylor_map_from_multipoles(
     # The native C++ implementation remains the value source of truth.  The
     # Python path above exists to propagate exact tangents through the same
     # RK4/composition algebra and must agree before a result is exposed.
-    from .beam import propagate_variational_map
+    from .beam import PropagateVariationalMap
 
-    native = propagate_variational_map(
+    native = PropagateVariationalMap(
         lengths,
         A_values,
         F2_values,
@@ -877,7 +877,7 @@ class ThirdOrderTaylorMap:
     value_backend: str = "native-cpp-variational-map"
 
 
-def third_order_taylor_map_from_multipoles(
+def ThirdOrderTaylorMapFromMultipoles(
     multipole_response,
     segment_lengths,
     magnetic_rigidity,
@@ -936,9 +936,9 @@ def third_order_taylor_map_from_multipoles(
         embedded[5][indexes] = local[5]
         accumulated = _compose_third_order(embedded, accumulated)
 
-    from .beam import propagate_variational_map
+    from .beam import PropagateVariationalMap
 
-    native = propagate_variational_map(
+    native = PropagateVariationalMap(
         lengths,
         A_values,
         F2_values,
@@ -1062,8 +1062,8 @@ class PlanarSecondOrderTaylorMapObjective:
             ("T", slice(R_stop, R_stop + len(self.T_entries))),
         )
 
-    def evaluate_taylor_map(self, field_response) -> SecondOrderTaylorMap:
-        return second_order_taylor_map_from_multipoles(
+    def EvaluateTaylorMap(self, field_response) -> SecondOrderTaylorMap:
+        return SecondOrderTaylorMapFromMultipoles(
             field_response,
             self.orbit.segment_lengths,
             self.orbit.magnetic_rigidity,
@@ -1073,7 +1073,7 @@ class PlanarSecondOrderTaylorMapObjective:
 
     def transform(self, field_response) -> np.ndarray:
         values = _unpack_multipoles(field_response, len(self.orbit.segment_lengths))
-        transfer = self.evaluate_taylor_map(values.reshape(-1))
+        transfer = self.EvaluateTaylorMap(values.reshape(-1))
         return np.r_[
             values[0],
             [transfer.R[index] for index in self.R_entries],
@@ -1081,7 +1081,7 @@ class PlanarSecondOrderTaylorMapObjective:
         ]
 
     def transform_jacobian(self, field_response) -> np.ndarray:
-        transfer = self.evaluate_taylor_map(field_response)
+        transfer = self.EvaluateTaylorMap(field_response)
         count = len(self.orbit.segment_lengths)
         dipole = np.zeros((count, self.raw_field_response_size))
         dipole[np.arange(count), np.arange(count)] = 1.0
@@ -1215,8 +1215,8 @@ class PlanarThirdOrderTaylorMapObjective:
             ("U", slice(T_stop, T_stop + len(self.U_entries))),
         )
 
-    def evaluate_taylor_map(self, field_response) -> ThirdOrderTaylorMap:
-        return third_order_taylor_map_from_multipoles(
+    def EvaluateTaylorMap(self, field_response) -> ThirdOrderTaylorMap:
+        return ThirdOrderTaylorMapFromMultipoles(
             field_response,
             self.orbit.segment_lengths,
             self.orbit.magnetic_rigidity,
@@ -1228,7 +1228,7 @@ class PlanarThirdOrderTaylorMapObjective:
         values = _unpack_third_order_multipoles(
             field_response, len(self.orbit.segment_lengths)
         )
-        transfer = self.evaluate_taylor_map(values.reshape(-1))
+        transfer = self.EvaluateTaylorMap(values.reshape(-1))
         return np.r_[
             values[0],
             [transfer.R[index] for index in self.R_entries],
@@ -1237,7 +1237,7 @@ class PlanarThirdOrderTaylorMapObjective:
         ]
 
     def transform_jacobian(self, field_response) -> np.ndarray:
-        transfer = self.evaluate_taylor_map(field_response)
+        transfer = self.EvaluateTaylorMap(field_response)
         count = len(self.orbit.segment_lengths)
         dipole = np.zeros((count, self.raw_field_response_size))
         dipole[np.arange(count), np.arange(count)] = 1.0
@@ -1270,7 +1270,7 @@ class TaylorMapReachabilityCertificate:
     relative_tolerance: float
 
 
-def certify_taylor_map_reachability(
+def CertifyTaylorMapReachability(
     objective,
     current_multipole_response,
     *,
@@ -1296,7 +1296,7 @@ def certify_taylor_map_reachability(
         or acceptance < 0.0
     ):
         raise ValueError("reachability tolerances must be finite and nonnegative")
-    automatic = differentiate_transfer_matrix_field_response(
+    automatic = DifferentiateTransferMatrixFieldResponse(
         objective,
         current_multipole_response,
         field_basis=field_basis,
@@ -1478,7 +1478,7 @@ class DecoupledFirstOrderReachabilityCertificate:
     relative_tolerance: float
 
 
-def certify_decoupled_first_order_reachability(
+def CertifyDecoupledFirstOrderReachability(
     multipole_response,
     segment_lengths,
     magnetic_rigidity,
@@ -1522,7 +1522,7 @@ def certify_decoupled_first_order_reachability(
     ):
         raise ValueError("rank and decoupling tolerances must be nonnegative")
 
-    transfer = second_order_taylor_map_from_multipoles(
+    transfer = SecondOrderTaylorMapFromMultipoles(
         response,
         lengths,
         magnetic_rigidity,
@@ -1612,7 +1612,7 @@ class DecoupledFirstOrderContinuationResult:
     final_transverse_rank: int
 
 
-def solve_decoupled_first_order_continuation(
+def SolveDecoupledFirstOrderContinuation(
     initial_multipole_response,
     segment_lengths,
     magnetic_rigidity,
@@ -1701,7 +1701,7 @@ def solve_decoupled_first_order_continuation(
         if cache.get("key") == key:
             return cache["value"]
         response = initial + basis @ coefficients
-        transfer = second_order_taylor_map_from_multipoles(
+        transfer = SecondOrderTaylorMapFromMultipoles(
             response,
             lengths,
             magnetic_rigidity,
@@ -1927,7 +1927,7 @@ class SecondOrderTaylorMaterialInversePipelineResult:
     )
 
 
-def differentiate_second_order_taylor_field_response(
+def DifferentiateSecondOrderTaylorFieldResponse(
     objective: PlanarSecondOrderTaylorMapObjective,
     current_multipole_response,
     *,
@@ -1960,7 +1960,7 @@ def differentiate_second_order_taylor_field_response(
     )
 
 
-def differentiate_third_order_taylor_field_response(
+def DifferentiateThirdOrderTaylorFieldResponse(
     objective: PlanarThirdOrderTaylorMapObjective,
     current_multipole_response,
     *,
@@ -1969,14 +1969,14 @@ def differentiate_third_order_taylor_field_response(
     """Return the full/directional AD Jacobian of selected ``R/T/U`` rows."""
     if not isinstance(objective, PlanarThirdOrderTaylorMapObjective):
         raise TypeError("objective must be PlanarThirdOrderTaylorMapObjective")
-    return differentiate_transfer_matrix_field_response(
+    return DifferentiateTransferMatrixFieldResponse(
         objective,
         current_multipole_response,
         field_basis=field_basis,
     )
 
 
-def run_second_order_taylor_material_inverse_pipeline(
+def RunSecondOrderTaylorMaterialInversePipeline(
     objective: PlanarSecondOrderTaylorMapObjective,
     current_multipole_response,
     *,
@@ -2004,10 +2004,10 @@ def run_second_order_taylor_material_inverse_pipeline(
     current = _finite_array(
         current_multipole_response, name="current_multipole_response"
     ).reshape(-1)
-    automatic = differentiate_second_order_taylor_field_response(
+    automatic = DifferentiateSecondOrderTaylorFieldResponse(
         objective, current, field_basis=field_basis
     )
-    correction = solve_transfer_matrix_field_correction(
+    correction = SolveTransferMatrixFieldCorrection(
         objective,
         current,
         field_basis=automatic.field_basis,
@@ -2015,7 +2015,7 @@ def run_second_order_taylor_material_inverse_pipeline(
         maximum_step_scale=field_inverse_maximum_step_scale,
         line_search_steps=field_inverse_line_search_steps,
     )
-    realized = objective.evaluate_taylor_map(current)
+    realized = objective.EvaluateTaylorMap(current)
     selection = select_tsvd_element_candidates(
         current_response=current,
         response_target=correction.target_field_response,
@@ -2036,7 +2036,7 @@ def run_second_order_taylor_material_inverse_pipeline(
         maximum_changed_elements=maximum_changed_elements,
         candidate_secondary_cost=candidate_secondary_cost,
     )
-    proposed = objective.evaluate_taylor_map(selection.predicted_response)
+    proposed = objective.EvaluateTaylorMap(selection.predicted_response)
     proposed_design = objective.transform(selection.predicted_response)
     proposed_ratio = float(
         np.max(
@@ -2097,7 +2097,7 @@ class ThirdOrderTaylorMaterialInversePipelineResult:
     )
 
 
-def run_third_order_taylor_material_inverse_pipeline(
+def RunThirdOrderTaylorMaterialInversePipeline(
     objective: PlanarThirdOrderTaylorMapObjective,
     current_multipole_response,
     *,
@@ -2129,17 +2129,17 @@ def run_third_order_taylor_material_inverse_pipeline(
     current = _finite_array(
         current_multipole_response, name="current_multipole_response"
     ).reshape(-1)
-    automatic = differentiate_third_order_taylor_field_response(
+    automatic = DifferentiateThirdOrderTaylorFieldResponse(
         objective, current, field_basis=field_basis
     )
-    reachability = certify_taylor_map_reachability(
+    reachability = CertifyTaylorMapReachability(
         objective,
         current,
         field_basis=automatic.field_basis,
         relative_tolerance=reachability_relative_tolerance,
         acceptance_band_ratio=reachability_acceptance_band_ratio,
     )
-    correction = solve_transfer_matrix_field_correction(
+    correction = SolveTransferMatrixFieldCorrection(
         objective,
         current,
         field_basis=automatic.field_basis,
@@ -2147,7 +2147,7 @@ def run_third_order_taylor_material_inverse_pipeline(
         maximum_step_scale=field_inverse_maximum_step_scale,
         line_search_steps=field_inverse_line_search_steps,
     )
-    realized = objective.evaluate_taylor_map(current)
+    realized = objective.EvaluateTaylorMap(current)
     selection = select_tsvd_element_candidates(
         current_response=current,
         response_target=correction.target_field_response,
@@ -2168,7 +2168,7 @@ def run_third_order_taylor_material_inverse_pipeline(
         maximum_changed_elements=maximum_changed_elements,
         candidate_secondary_cost=candidate_secondary_cost,
     )
-    proposed = objective.evaluate_taylor_map(selection.predicted_response)
+    proposed = objective.EvaluateTaylorMap(selection.predicted_response)
     proposed_design = objective.transform(selection.predicted_response)
     proposed_ratio = float(
         np.max(
@@ -2225,7 +2225,7 @@ class SecondOrderTaylorTopologyResult:
         )
 
 
-def optimize_hdiv_mmm_magnet_from_second_order_taylor_map(
+def OptimizeHDivMMMMagnetFromSecondOrderTaylorMap(
     objective: PlanarSecondOrderTaylorMapObjective,
     *,
     charge_gram,
@@ -2296,7 +2296,7 @@ def optimize_hdiv_mmm_magnet_from_second_order_taylor_map(
         **generation_options,
     )
     raw = np.asarray(generation.response, dtype=float)
-    transfer = objective.evaluate_taylor_map(raw)
+    transfer = objective.EvaluateTaylorMap(raw)
     count = len(objective.orbit.segment_lengths)
     dipole_ratio = float(
         np.max(
@@ -2353,7 +2353,7 @@ class ThirdOrderTaylorTopologyResult:
         )
 
 
-def optimize_hdiv_mmm_magnet_from_third_order_taylor_map(
+def OptimizeHDivMMMMagnetFromThirdOrderTaylorMap(
     objective: PlanarThirdOrderTaylorMapObjective,
     *,
     charge_gram,
@@ -2418,7 +2418,7 @@ def optimize_hdiv_mmm_magnet_from_third_order_taylor_map(
         **generation_options,
     )
     raw = np.asarray(generation.response, dtype=float)
-    transfer = objective.evaluate_taylor_map(raw)
+    transfer = objective.EvaluateTaylorMap(raw)
     count = len(objective.orbit.segment_lengths)
     dipole_ratio = float(
         np.max(
@@ -2471,19 +2471,19 @@ __all__ = [
     "ThirdOrderTaylorMap",
     "ThirdOrderTaylorMaterialInversePipelineResult",
     "ThirdOrderTaylorTopologyResult",
-    "build_planar_orbit_cubic_multipole_response_matrix",
-    "build_planar_orbit_multipole_response_matrix",
-    "certify_decoupled_first_order_reachability",
-    "certify_taylor_map_reachability",
-    "differentiate_second_order_taylor_field_response",
-    "differentiate_third_order_taylor_field_response",
-    "optimize_hdiv_mmm_magnet_from_second_order_taylor_map",
-    "optimize_hdiv_mmm_magnet_from_third_order_taylor_map",
-    "planar_orbit_cubic_multipole_observations",
-    "planar_orbit_multipole_observations",
-    "run_second_order_taylor_material_inverse_pipeline",
-    "run_third_order_taylor_material_inverse_pipeline",
-    "second_order_taylor_map_from_multipoles",
-    "solve_decoupled_first_order_continuation",
-    "third_order_taylor_map_from_multipoles",
+    "BuildPlanarOrbitCubicMultipoleResponseMatrix",
+    "BuildPlanarOrbitMultipoleResponseMatrix",
+    "CertifyDecoupledFirstOrderReachability",
+    "CertifyTaylorMapReachability",
+    "DifferentiateSecondOrderTaylorFieldResponse",
+    "DifferentiateThirdOrderTaylorFieldResponse",
+    "OptimizeHDivMMMMagnetFromSecondOrderTaylorMap",
+    "OptimizeHDivMMMMagnetFromThirdOrderTaylorMap",
+    "PlanarOrbitCubicMultipoleObservations",
+    "PlanarOrbitMultipoleObservations",
+    "RunSecondOrderTaylorMaterialInversePipeline",
+    "RunThirdOrderTaylorMaterialInversePipeline",
+    "SecondOrderTaylorMapFromMultipoles",
+    "SolveDecoupledFirstOrderContinuation",
+    "ThirdOrderTaylorMapFromMultipoles",
 ]

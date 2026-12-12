@@ -123,7 +123,7 @@ class CurvilinearObservationTube:
         ), axis=-1)
 
 
-def circular_transverse_offsets(radius_m: float, sample_count: int = 48) -> np.ndarray:
+def CircularTransverseOffsets(radius_m: float, sample_count: int = 48) -> np.ndarray:
     """Return one centered transverse circle for station multipole analysis."""
     radius = float(radius_m)
     sample_count = int(sample_count)
@@ -208,7 +208,7 @@ def _evaluate_vector_field(
     return values.reshape(points.shape)
 
 
-def sample_field_engine(
+def SampleFieldEngine(
     engine: MagnetFieldEngine, tube: CurvilinearObservationTube
 ) -> MagnetFieldSample:
     """Evaluate one engine once on the complete common observation tube."""
@@ -242,7 +242,7 @@ def _same_tube(left: CurvilinearObservationTube, right: CurvilinearObservationTu
     return True
 
 
-def compare_magnetic_flux_density(
+def CompareMagneticFluxDensity(
     samples: Sequence[MagnetFieldSample], *, scale_floor_t: float = 1.0e-15
 ) -> dict:
     """Return gauge-invariant pairwise B residuals on one common tube."""
@@ -313,7 +313,7 @@ def compare_magnetic_flux_density(
     }
 
 
-def transverse_multipole_spectrum(
+def TransverseMultipoleSpectrum(
     sample: MagnetFieldSample, maximum_order: int = 6
 ) -> np.ndarray:
     """Fit ``By+i*Bx = sum C_n (x+i*y)^(n-1)`` at every station.

@@ -6,8 +6,8 @@ import radia.accelerator_magnet_topopt as magnet_topopt
 from radia.accelerator_magnet_topopt import (
     MeasuredMedianPlaneFieldTarget,
     PlanarDesignOrbit,
-    build_measured_median_plane_field_response_matrix,
-    optimize_hdiv_mmm_magnet_to_measured_median_plane,
+    BuildMeasuredMedianPlaneFieldResponseMatrix,
+    OptimizeHDivMMMMagnetToMeasuredMedianPlane,
 )
 
 
@@ -67,7 +67,7 @@ def test_measured_response_matrix_uses_native_hdiv_functional_rows():
             assert points.shape == (4, 3)
             return weights[:, :, 1]
 
-    rows = build_measured_median_plane_field_response_matrix(
+    rows = BuildMeasuredMedianPlaneFieldResponseMatrix(
         ChargeGram(), target, field_scale=2.0
     )
     np.testing.assert_allclose(rows, 2.0 * np.eye(4))
@@ -107,7 +107,7 @@ def test_measured_field_topology_objective_never_reconstructs_off_plane(
     monkeypatch.setattr(
         magnet_topopt, "ngsolve_growth_topology", lambda mesh, active: topology
     )
-    result = optimize_hdiv_mmm_magnet_to_measured_median_plane(
+    result = OptimizeHDivMMMMagnetToMeasuredMedianPlane(
         target,
         charge_gram=object(),
         fes=SimpleNamespace(ndof=2, mesh=object()),

@@ -56,7 +56,7 @@ __all__ = [
     "CanonicalHCurlChain",
     "CanonicalHCurlElement",
     "CanonicalHCurlFit",
-    "graded_breaks",
+    "GradedBreaks",
 ]
 
 
@@ -140,7 +140,7 @@ def _canonical_subspace_basis(vectors):
     return np.ascontiguousarray(basis)
 
 
-def graded_breaks(s_nodes_m, weight, element_count, *, strength=1.0):
+def GradedBreaks(s_nodes_m, weight, element_count, *, strength=1.0):
     """Element boundaries equidistributing the monitor ``1 + strength*w``.
 
     ``weight`` are non-negative monitor samples at ``s_nodes_m`` (e.g.
@@ -461,7 +461,7 @@ class CanonicalHCurlElement:
         n_ay = len(self.ay_exponents)
         return self.basis[:n_ay], self.basis[n_ay:]
 
-    def component_columns(self, xi, eta, zeta):
+    def ComponentColumns(self, xi, eta, zeta):
         """Value columns of (a_y, covariant a_s) at normalized points."""
         xi = np.asarray(xi, dtype=float).reshape(-1)
         eta = np.asarray(eta, dtype=float).reshape(-1)
@@ -531,7 +531,7 @@ class CanonicalHCurlElement:
         return T
 
     # -- Lie / A-map consumption ----------------------------------------
-    def transverse_coefficients(self, zeta, degree=5):
+    def TransverseCoefficients(self, zeta, degree=5):
         """Physical ``(d+1, d+1)`` coefficient maps at fixed ``zeta``.
 
         Returns ``(Ay_map, As_map)``: matrices of shape ``(d+1, d+1,
@@ -726,7 +726,7 @@ class CanonicalHCurlChain:
         return index, zeta
 
     # -- projection ------------------------------------------------------
-    def fit_frame_samples(self, x_m, y_m, s_m, bx_t, by_t, bs_t):
+    def FitFrameSamples(self, x_m, y_m, s_m, bx_t, by_t, bs_t):
         """Full-volume B fit in frame components (the production projection).
 
         ``bx, by, bs`` are the physical frame components of ``B`` sampled at
@@ -828,11 +828,11 @@ class CanonicalHCurlChain:
 
     def _require_fit(self):
         if self._fit is None:
-            raise RuntimeError("call fit_frame_samples before evaluation")
+            raise RuntimeError("call FitFrameSamples before evaluation")
         return self._fit.coefficients
 
     # -- evaluation ------------------------------------------------------
-    def vector_potential_frame(self, x_m, y_m, s_m):
+    def VectorPotentialFrame(self, x_m, y_m, s_m):
         """``(a_x, a_y, a_s_covariant)`` at frame points, in T*m."""
         coefficients = self._require_fit()
         x, y, s = _matching_finite_vectors(
@@ -846,7 +846,7 @@ class CanonicalHCurlChain:
             mask = index == e
             if not np.any(mask):
                 continue
-            ay_cols, as_cols = element.component_columns(
+            ay_cols, as_cols = element.ComponentColumns(
                 x[mask] / element.half_width_m,
                 y[mask] / element.half_height_m, zeta[mask])
             c = coefficients[offsets[e]:offsets[e + 1]]
@@ -855,14 +855,14 @@ class CanonicalHCurlChain:
         out[:, 2] += self.ring_circulation_t_m
         return out
 
-    def vector_potential_and_gradient_frame(self, x_m, y_m, s_m):
+    def VectorPotentialAndGradientFrame(self, x_m, y_m, s_m):
         """``(a, da/d(x,y))`` for the canonical A-map RK.
 
         Returns ``(a, gradient)`` with ``a`` of shape ``(n, 3)`` as in
-        :meth:`vector_potential_frame` (covariant ``a_s``) and ``gradient``
+        :meth:`VectorPotentialFrame` (covariant ``a_s``) and ``gradient``
         of shape ``(n, 3, 2)`` holding ``d a_i / d(x, y)`` in T*m/m --
         exactly the layout of
-        ``accelerator_lie_topopt.canonical_vector_potential_hamiltonian_rhs``.
+        ``accelerator_lie_topopt.CanonicalVectorPotentialHamiltonianRightHandSide``.
         """
         coefficients = self._require_fit()
         x, y, s = _matching_finite_vectors(
@@ -926,7 +926,7 @@ class CanonicalHCurlChain:
             out[mask, 2] = bs_cols @ c
         return out
 
-    def lie_element_spoly_arrays(self, degree=5):
+    def BuildLieElementArcLengthPolynomialArrays(self, degree=5):
         """Per-ELEMENT s-polynomial transverse arrays for the Lie kernel.
 
         Returns ``(Ay, As_covariant, lengths, curvature_polys)`` with
@@ -965,7 +965,7 @@ class CanonicalHCurlChain:
         lengths = np.diff(self.s_breaks_m)
         return Ay, As, lengths, curvature_polys
 
-    def lie_segment_arrays(self, segment_count, degree=5):
+    def LieSegmentArrays(self, segment_count, degree=5):
         """Per-segment transverse coefficient arrays for the Lie kernel.
 
         Splits the chain into ``segment_count`` equal arc-length segments,
@@ -994,7 +994,7 @@ class CanonicalHCurlChain:
         curvatures = np.zeros(count)
         for seg in range(count):
             element = self.elements[int(index[seg])]
-            Ay_map, As_map = element.transverse_coefficients(
+            Ay_map, As_map = element.TransverseCoefficients(
                 zeta[seg], degree=degree)
             c = coefficients[offsets[index[seg]]:offsets[index[seg] + 1]]
             Ay[seg] = Ay_map @ c

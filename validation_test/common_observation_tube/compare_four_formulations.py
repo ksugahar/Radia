@@ -36,10 +36,10 @@ sys.path.insert(0, str(ROOT / "src"))
 from radia.accelerator_field_validation import (
     CurvilinearObservationTube,
     MagnetFieldEngine,
-    circular_transverse_offsets,
-    compare_magnetic_flux_density,
-    sample_field_engine,
-    transverse_multipole_spectrum,
+    CircularTransverseOffsets,
+    CompareMagneticFluxDensity,
+    SampleFieldEngine,
+    TransverseMultipoleSpectrum,
 )
 
 MU0 = 4.0e-7 * math.pi
@@ -152,7 +152,7 @@ def observation_tube(stations=41, circle_points=24, radius=0.006):
         tangent=np.tile([0.0, 0.0, 1.0], (s.size, 1)),
         normal=np.tile([1.0, 0.0, 0.0], (s.size, 1)),
         binormal=np.tile([0.0, 1.0, 0.0], (s.size, 1)),
-        transverse_offsets=circular_transverse_offsets(radius, circle_points),
+        transverse_offsets=CircularTransverseOffsets(radius, circle_points),
     )
 
 
@@ -480,13 +480,13 @@ def run(
     for constructor in constructors:
         t0 = time.perf_counter()
         engine, detail = constructor()
-        samples.append(sample_field_engine(engine, tube))
+        samples.append(SampleFieldEngine(engine, tube))
         diagnostics[engine.name] = detail
         timings[engine.name] = time.perf_counter() - t0
 
-    comparison = compare_magnetic_flux_density(samples)
+    comparison = CompareMagneticFluxDensity(samples)
     multipoles = {
-        sample.engine_name: transverse_multipole_spectrum(sample, maximum_order=6)
+        sample.engine_name: TransverseMultipoleSpectrum(sample, maximum_order=6)
         for sample in samples
     }
     reference_radius = float(np.linalg.norm(tube.transverse_offsets[0]))

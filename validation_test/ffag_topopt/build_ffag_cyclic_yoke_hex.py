@@ -175,14 +175,14 @@ def _postprocess(args, child_report):
     import ngsolve as ng
     from radia.vol_check import LoadCheckedMesh
     from radia.ffag_topopt import (
-        build_ffag_cyclic_density_map,
-        identify_ffag_cyclic_sector_vertices,
+        BuildFFAGCyclicDensityMap,
+        IdentifyFFAGCyclicSectorVertices,
     )
 
     sector_path = args.sector_output.resolve()
     full_path = args.full_output.resolve()
     sector = ng.Mesh(str(sector_path))
-    identification = identify_ffag_cyclic_sector_vertices(sector, args.fold)
+    identification = IdentifyFFAGCyclicSectorVertices(sector, args.fold)
     sector.ngmesh.Save(str(sector_path))
     sector, sector_check = LoadCheckedMesh(
         sector_path, min_curve_order=2, required_materials=("yoke",),
@@ -196,7 +196,7 @@ def _postprocess(args, child_report):
             or {len(element.vertices) for element in full.Elements(ng.VOL)} != {8}
             or sector.GetCurveOrder() != 2 or full.GetCurveOrder() != 2):
         raise RuntimeError("FFAG Cubit lane requires pure curved-Q2 HEX")
-    density_map = build_ffag_cyclic_density_map(sector)
+    density_map = BuildFFAGCyclicDensityMap(sector)
     with ng.TaskManager():
         sector_volume = float(ng.Integrate(ng.CF(1.0), sector))
         full_volume = float(ng.Integrate(ng.CF(1.0), full))

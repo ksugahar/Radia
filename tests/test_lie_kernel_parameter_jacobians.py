@@ -12,9 +12,9 @@ import numpy as np
 
 from radia.accelerator_lie_topopt import (
     _fourth_order_lie_map_from_vector_potential_polynomials,
-    apply_dragt_finn_map,
-    apply_dragt_finn_map_batch,
-    dragt_finn_factorize_third_order,
+    ApplyDragtFinnMap,
+    ApplyDragtFinnMapBatch,
+    DragtFinnFactorizeThirdOrder,
 )
 
 RIGIDITY = 3.0
@@ -103,20 +103,20 @@ def test_batch_map_application_matches_single_state():
     rng = np.random.default_rng(11)
     states = 5.0e-3 * rng.standard_normal((64, 6))
     states[:, 4] = 0.0
-    batch = apply_dragt_finn_map_batch(
+    batch = ApplyDragtFinnMapBatch(
         lie.transfer.factorization, states, generator_substeps=2)
     singles = np.vstack([
-        apply_dragt_finn_map(lie.transfer.factorization, states[i],
+        ApplyDragtFinnMap(lie.transfer.factorization, states[i],
                              generator_substeps=2)
         for i in range(states.shape[0])
     ])
     assert float(np.max(np.abs(batch - singles))) < 1.0e-13
 
-    third = dragt_finn_factorize_third_order(
+    third = DragtFinnFactorizeThirdOrder(
         lie.transfer.R, lie.transfer.T, lie.transfer.U)
-    batch3 = apply_dragt_finn_map_batch(third, states)
+    batch3 = ApplyDragtFinnMapBatch(third, states)
     singles3 = np.vstack([
-        apply_dragt_finn_map(third, states[i])
+        ApplyDragtFinnMap(third, states[i])
         for i in range(states.shape[0])
     ])
     assert float(np.max(np.abs(batch3 - singles3))) < 1.0e-13

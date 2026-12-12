@@ -24,9 +24,9 @@ from .accelerator_magnet_topopt import (
 )
 from .accelerator_taylor_topopt import (
     PlanarSecondOrderTaylorMapObjective,
-    build_planar_orbit_multipole_response_matrix,
-    planar_orbit_multipole_observations,
-    second_order_taylor_map_from_multipoles,
+    BuildPlanarOrbitMultipoleResponseMatrix,
+    PlanarOrbitMultipoleObservations,
+    SecondOrderTaylorMapFromMultipoles,
 )
 from .topology_optimization import (
     GrowthTopologyReport,
@@ -138,7 +138,7 @@ class MultiMomentumSecondOrderTaylorMapObjective:
                 item.required_normal_dipole.shape).astype(float)
             for item in self.objectives])
 
-    def split_raw_response(self, field_response) -> tuple[np.ndarray, ...]:
+    def SplitRawResponse(self, field_response) -> tuple[np.ndarray, ...]:
         values = _finite_array(
             field_response, name="multi-momentum multipole response"
         ).reshape(-1)
@@ -154,10 +154,10 @@ class MultiMomentumSecondOrderTaylorMapObjective:
         return np.concatenate([
             item.transform(values)
             for item, values in zip(
-                self.objectives, self.split_raw_response(field_response))])
+                self.objectives, self.SplitRawResponse(field_response))])
 
     def transform_jacobian(self, field_response) -> np.ndarray:
-        values = self.split_raw_response(field_response)
+        values = self.SplitRawResponse(field_response)
         blocks = [item.transform_jacobian(value)
                   for item, value in zip(self.objectives, values)]
         row_count = sum(block.shape[0] for block in blocks)
@@ -171,7 +171,7 @@ class MultiMomentumSecondOrderTaylorMapObjective:
         return result
 
 
-def build_multi_orbit_multipole_response_matrix(
+def BuildMultiOrbitMultipoleResponseMatrix(
         charge_gram, objective: MultiMomentumSecondOrderTaylorMapObjective,
         *, sample_radius, field_scale=None) -> np.ndarray:
     """Build HDiv rows for every momentum-indexed multipole observation."""
@@ -184,7 +184,7 @@ def build_multi_orbit_multipole_response_matrix(
         raise ValueError(
             "sample_radius must be scalar or have one value per momentum")
     options = {} if field_scale is None else {"field_scale": field_scale}
-    rows = [build_planar_orbit_multipole_response_matrix(
+    rows = [BuildPlanarOrbitMultipoleResponseMatrix(
         charge_gram, item.orbit, sample_radius=radius, **options)
         for item, radius in zip(objective.objectives, radii)]
     result = np.ascontiguousarray(np.vstack(rows))
@@ -193,7 +193,7 @@ def build_multi_orbit_multipole_response_matrix(
     return result
 
 
-def incident_multi_orbit_multipole_response(
+def IncidentMultiOrbitMultipoleResponse(
         source: CoilBuilderHDivSource,
         objective: MultiMomentumSecondOrderTaylorMapObjective, *,
         sample_radius) -> np.ndarray:
@@ -210,7 +210,7 @@ def incident_multi_orbit_multipole_response(
             "sample_radius must be scalar or have one value per momentum")
     responses = []
     for item, radius in zip(objective.objectives, radii):
-        points, weights = planar_orbit_multipole_observations(
+        points, weights = PlanarOrbitMultipoleObservations(
             item.orbit, sample_radius=radius)
         responses.append(np.einsum(
             "rpc,pc->r", weights, source.b_field(points)))
@@ -220,7 +220,7 @@ def incident_multi_orbit_multipole_response(
     return result
 
 
-def build_ffag_second_order_taylor_objective(
+def BuildFFAGSecondOrderTaylorObjective(
         target_family, *, T_band=1.0e6, T_entries=None,
         maximum_step_m=1.0e-3
         ) -> MultiMomentumSecondOrderTaylorMapObjective:
@@ -243,7 +243,7 @@ def build_ffag_second_order_taylor_objective(
         ideal = np.zeros((5, count), dtype=float)
         ideal[0] = reference.field_response[:count]
         ideal[1] = reference.field_response[count:]
-        ideal_map = second_order_taylor_map_from_multipoles(
+        ideal_map = SecondOrderTaylorMapFromMultipoles(
             ideal.reshape(-1), reference.orbit.segment_lengths,
             reference.orbit.magnetic_rigidity,
             curvature_sign=target_family.objective.curvature_sign,
@@ -299,7 +299,7 @@ class FFAGSecondOrderTaylorTopologyResult:
         return self.max_band_ratio <= 1.0
 
 
-def optimize_ffag_hdiv_mmm_from_second_order_taylor_maps(
+def OptimizeFFAGHDivMMMFromSecondOrderTaylorMaps(
         objective: MultiMomentumSecondOrderTaylorMapObjective, *, source,
         charge_gram, fes, inv_chi, active_elements, element_volumes,
         volume_max, sample_radius, source_scale=1.0,
@@ -330,7 +330,7 @@ def optimize_ffag_hdiv_mmm_from_second_order_taylor_maps(
     if not np.isfinite(scale) or scale <= 0.0:
         raise ValueError("source_scale must be positive and finite")
     response_matrix = (
-        build_multi_orbit_multipole_response_matrix(
+        BuildMultiOrbitMultipoleResponseMatrix(
             charge_gram, objective, sample_radius=sample_radius)
         if multipole_response_matrix is None else
         _finite_array(
@@ -342,7 +342,7 @@ def optimize_ffag_hdiv_mmm_from_second_order_taylor_maps(
             "multipole_response_matrix must have shape "
             "(objective.raw_field_response_size,fes.ndof)")
     incident = (
-        incident_multi_orbit_multipole_response(
+        IncidentMultiOrbitMultipoleResponse(
             source, objective, sample_radius=sample_radius)
         if incident_multipole_response is None else
         _finite_array(
@@ -387,7 +387,7 @@ def optimize_ffag_hdiv_mmm_from_second_order_taylor_maps(
             if ratio > limit + tolerance:
                 return False
         return True
-    source_rhs = source.assemble_hdiv_rhs(fes)
+    source_rhs = source.AssembleHDivRightHandSide(fes)
     rhs = scale * source_rhs
     incident = scale * incident
     reserved = {
@@ -430,8 +430,8 @@ def optimize_ffag_hdiv_mmm_from_second_order_taylor_maps(
         source_calibration_norm=(
             "linf" if optimize_source_scale else "mean"),
         **generation_options)
-    raw_by_orbit = objective.split_raw_response(generation.response)
-    maps = [item.evaluate_taylor_map(raw)
+    raw_by_orbit = objective.SplitRawResponse(generation.response)
+    maps = [item.EvaluateTaylorMap(raw)
             for item, raw in zip(objective.objectives, raw_by_orbit)]
     dipole_ratios = []
     R_ratios = []
@@ -473,8 +473,8 @@ def optimize_ffag_hdiv_mmm_from_second_order_taylor_maps(
 __all__ = [
     "FFAGSecondOrderTaylorTopologyResult",
     "MultiMomentumSecondOrderTaylorMapObjective",
-    "build_ffag_second_order_taylor_objective",
-    "build_multi_orbit_multipole_response_matrix",
-    "incident_multi_orbit_multipole_response",
-    "optimize_ffag_hdiv_mmm_from_second_order_taylor_maps",
+    "BuildFFAGSecondOrderTaylorObjective",
+    "BuildMultiOrbitMultipoleResponseMatrix",
+    "IncidentMultiOrbitMultipoleResponse",
+    "OptimizeFFAGHDivMMMFromSecondOrderTaylorMaps",
 ]

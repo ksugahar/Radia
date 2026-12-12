@@ -5,7 +5,7 @@ The local frame is ``x = bend_axis x tangent``, ``y = bend_axis``,
 ``-x`` (metric ``1 + h*x``), and ``curvature_sign`` is the charge sign in
 ``h = q*B_y/p`` and ``k1 = q*(dB_y/dx)/p``.  Every map below is compared with
 Cartesian Lorentz tracking of the same analytic field, projected on
-``PlanarDesignOrbit.frame_at``, so an internally consistent but mirrored
+``PlanarDesignOrbit.FrameAt``, so an internally consistent but mirrored
 transverse axis cannot pass.
 """
 
@@ -14,15 +14,15 @@ import pytest
 from scipy.integrate import solve_ivp
 
 from radia.accelerator_lie_topopt import (
-    third_order_lie_map_from_multipoles,
-    track_canonical_hamiltonian_s,
+    ThirdOrderLieMapFromMultipoles,
+    TrackCanonicalHamiltonianArcLength,
 )
 from radia.accelerator_magnet_topopt import (
     PlanarDesignOrbit,
     PlanarTransferMatrixObjective,
-    planar_orbit_field_observations,
+    PlanarOrbitFieldObservations,
 )
-from radia.accelerator_taylor_topopt import second_order_taylor_map_from_multipoles
+from radia.accelerator_taylor_topopt import SecondOrderTaylorMapFromMultipoles
 
 RADIUS = 3.2
 RIGIDITY = 1.7
@@ -71,10 +71,10 @@ class _SectorField:
 def _exact_exit(orbit, field, charge, state):
     """Track ``(x, px, y, py, delta)`` to the design exit plane."""
     x, px, y, py, delta = state
-    h0, v0, t0 = (value[0] for value in orbit.frame_at(np.array([0.0])))
+    h0, v0, t0 = (value[0] for value in orbit.FrameAt(np.array([0.0])))
     s_end = orbit.arc_length_stations[-1]
     origin = orbit.position_at(s_end)
-    h1, v1, t1 = orbit.frame_at(s_end)
+    h1, v1, t1 = orbit.FrameAt(s_end)
     momentum = 1.0 + delta
     direction = (
         px * h0 + py * v0 + np.sqrt(momentum**2 - px**2 - py**2) * t0
@@ -146,7 +146,7 @@ PHASE_SPACE = [0, 1, 2, 3, 5]
 def test_design_orbit_frame_is_right_handed_and_bends_toward_negative_x():
     for axis_sign in (+1.0, -1.0):
         orbit = _orbit(axis_sign)
-        horizontal, vertical, tangent = orbit.frame_at(orbit.arc_length_stations)
+        horizontal, vertical, tangent = orbit.FrameAt(orbit.arc_length_stations)
         np.testing.assert_allclose(
             np.einsum("ij,ij->i", np.cross(horizontal, vertical), tangent),
             1.0,
@@ -167,7 +167,7 @@ def test_design_orbit_frame_is_right_handed_and_bends_toward_negative_x():
 def test_linear_combined_function_map_matches_cartesian_tracking(axis_sign, charge):
     orbit = _orbit(axis_sign)
     field = _SectorField(orbit, charge, GRADIENT)
-    points, weights = planar_orbit_field_observations(orbit, gradient_offset=1.0e-4)
+    points, weights = PlanarOrbitFieldObservations(orbit, gradient_offset=1.0e-4)
     rows = np.einsum(
         "rpk,pk->r", weights, np.asarray([field(point) for point in points])
     )
@@ -180,7 +180,7 @@ def test_linear_combined_function_map_matches_cartesian_tracking(axis_sign, char
         objective.required_bend_field, rows[: len(orbit.segment_lengths)],
         rtol=1.0e-8,
     )
-    model = objective.evaluate_transfer_map(rows).matrix
+    model = objective.EvaluateTransferMap(rows).matrix
     exact = _exact_linear_map(orbit, field, charge)
     np.testing.assert_allclose(
         model[np.ix_([0, 1, 2, 3], PHASE_SPACE)], exact, rtol=0.0, atol=2.0e-6
@@ -193,14 +193,14 @@ def test_taylor_and_lie_multipole_maps_match_cartesian_tracking(axis_sign, charg
     field = _SectorField(orbit, charge, GRADIENT)
     response = _multipole_response(orbit, field, GRADIENT)
     exact = _exact_linear_map(orbit, field, charge)
-    taylor = second_order_taylor_map_from_multipoles(
+    taylor = SecondOrderTaylorMapFromMultipoles(
         response[: 5 * len(orbit.segment_lengths)],
         orbit.segment_lengths,
         RIGIDITY,
         curvature_sign=charge,
         maximum_step_m=0.004,
     )
-    lie = third_order_lie_map_from_multipoles(
+    lie = ThirdOrderLieMapFromMultipoles(
         response,
         orbit.segment_lengths,
         RIGIDITY,
@@ -219,7 +219,7 @@ def test_canonical_s_tracking_reconstructs_the_cartesian_trajectory(axis_sign, c
     orbit = _orbit(axis_sign)
     field = _SectorField(orbit, charge, 0.0)
     initial = np.array([0.05, 0.004, 0.0, 0.0, 0.0, 0.002])
-    tracked = track_canonical_hamiltonian_s(
+    tracked = TrackCanonicalHamiltonianArcLength(
         orbit,
         _multipole_response(orbit, field, 0.0),
         initial,

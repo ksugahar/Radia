@@ -24,7 +24,7 @@ integral ``gL``) is realized by kernel reciprocity: the adjoint load is the
 mass projection of the analytic H field of a point-DIPOLE array at the
 evaluation points.  The dense magnetization-to-field matrix ``F`` is never
 formed; derivative functionals enter as +/- point pairs
-(:func:`gradient_pair_points`).
+(:func:`GradientPairPoints`).
 
 Verified 2026-07-28 on the promoted unit-ball gate (270 tets, log-uniform
 ``s`` in [1e-2, 1]): adjoint gradient matches
@@ -60,33 +60,33 @@ CHI_MIN = 1.0e-6
 __all__ = [
     "MU0", "CHI_MIN", "AdjointGradientResult", "DensityAdjointVIM",
     "FunctionalLinearization", "DensityDesignResult", "HelmholtzFilter",
-    "HeavisideProjection", "density_discreteness",
-    "iron_only_verification_ready",
-    "IronOnlyVerification", "density_to_s",
-    "density_gradient_from_s_gradient", "gradient_pair_points",
-    "dipole_array_field_cf", "field_functional_load", "uniform_field_load",
-    "demag_field_from_solution", "demag_field_evaluator",
-    "orbit_arc_points", "optimize_density",
-    "SectorOrbit", "SectorLinearOptics", "track_sector_orbit",
-    "sector_linear_optics", "isochronous_increment_targets",
-    "isochronous_total_field_bands", "isochronous_profile_metrics",
-    "CombinedFunctionLinearOptics", "combined_function_linear_optics",
-    "CombinedFunctionTransferMap", "combined_function_transfer_map",
-    "combined_function_transfer_map_from_field_response",
-    "TransferMapReachability", "transfer_map_reachability",
-    "TransferMapTargetDesign", "design_combined_function_transfer_map_target",
-    "CombinedFunctionExitMetrics", "combined_function_exit_metrics",
-    "combined_function_exit_metrics_from_field_response",
-    "StraightenedBendValidation", "straightened_bend_validation",
-    "AchromaticGradientDesign", "design_achromatic_gradient_profile",
-    "iron_only_mesh", "verify_design_iron_only",
+    "HeavisideProjection", "DensityDiscreteness",
+    "IronOnlyVerificationReady",
+    "IronOnlyVerification", "MapDensityToInverseSusceptibility",
+    "ComputeDensityGradientFromInverseSusceptibilityGradient", "GradientPairPoints",
+    "DipoleArrayFieldCoefficientFunction", "FieldFunctionalLoad", "UniformFieldLoad",
+    "DemagnetizingFieldEvaluator",
+    "OrbitArcPoints", "OptimizeDensity",
+    "SectorOrbit", "SectorLinearOptics", "TrackSectorOrbit",
+    "ComputeSectorLinearOptics", "IsochronousIncrementTargets",
+    "IsochronousTotalFieldBands", "IsochronousProfileMetrics",
+    "CombinedFunctionLinearOptics", "ComputeCombinedFunctionLinearOptics",
+    "CombinedFunctionTransferMap", "ComputeCombinedFunctionTransferMap",
+    "CombinedFunctionTransferMapFromFieldResponse",
+    "TransferMapReachability", "ComputeTransferMapReachability",
+    "TransferMapTargetDesign", "DesignCombinedFunctionTransferMapTarget",
+    "CombinedFunctionExitMetrics", "ComputeCombinedFunctionExitMetrics",
+    "CombinedFunctionExitMetricsFromFieldResponse",
+    "StraightenedBendValidation", "ValidateStraightenedBend",
+    "AchromaticGradientDesign", "DesignAchromaticGradientProfile",
+    "IronOnlyMesh", "VerifyDesignIronOnly",
 ]
 
 
 # --------------------------------------------------------------------------
 # density <-> s mapping
 # --------------------------------------------------------------------------
-def density_to_s(density, chi_iron, chi_min=CHI_MIN, penalty=1.0):
+def MapDensityToInverseSusceptibility(density, chi_iron, chi_min=CHI_MIN, penalty=1.0):
     """Map a per-element density ``rho in [0, 1]`` to ``s = 1/chi(rho)``.
 
     SIMP-style interpolation in susceptibility, ``chi(rho) = chi_min +
@@ -104,43 +104,43 @@ def density_to_s(density, chi_iron, chi_min=CHI_MIN, penalty=1.0):
     if not (np.isfinite(chi_iron) and np.isfinite(chi_min)
             and chi_iron > chi_min > 0.0):
         raise ValueError(
-            "density_to_s: need chi_iron > chi_min > 0 (got chi_iron=%r, chi_min=%r)"
+            "MapDensityToInverseSusceptibility: need chi_iron > chi_min > 0 (got chi_iron=%r, chi_min=%r)"
             % (chi_iron, chi_min))
     if not np.isfinite(penalty) or penalty < 1.0:
-        raise ValueError("density_to_s: penalty must be >= 1")
+        raise ValueError("MapDensityToInverseSusceptibility: penalty must be >= 1")
     if not np.all(np.isfinite(rho)):
-        raise ValueError("density_to_s: density must be finite")
+        raise ValueError("MapDensityToInverseSusceptibility: density must be finite")
     if np.any(rho < -1e-9) or np.any(rho > 1.0 + 1e-9):
         raise ValueError(
-            "density_to_s: density must lie in [0, 1] (got min=%r, max=%r)"
+            "MapDensityToInverseSusceptibility: density must lie in [0, 1] (got min=%r, max=%r)"
             % (float(rho.min()), float(rho.max())))
     chi = chi_min + (chi_iron - chi_min) * np.clip(rho, 0.0, 1.0) ** penalty
     return 1.0 / chi
 
 
-def density_gradient_from_s_gradient(density, s_gradient, chi_iron,
+def ComputeDensityGradientFromInverseSusceptibilityGradient(density, s_gradient, chi_iron,
                                      chi_min=CHI_MIN, penalty=1.0):
-    """Chain rule ``dJ/drho_e = dJ/ds_e * ds/drho_e`` for :func:`density_to_s`.
+    """Chain rule ``dJ/drho_e = dJ/ds_e * ds/drho_e`` for :func:`MapDensityToInverseSusceptibility`.
 
     ``ds/drho = -(chi_iron - chi_min) penalty rho^(penalty-1) / chi(rho)^2``.
     """
     rho = np.asarray(density, dtype=float)
     grad_s = np.asarray(s_gradient, dtype=float)
     if rho.shape != grad_s.shape:
-        raise ValueError("density_gradient_from_s_gradient: shape mismatch %r vs %r"
+        raise ValueError("ComputeDensityGradientFromInverseSusceptibilityGradient: shape mismatch %r vs %r"
                          % (rho.shape, grad_s.shape))
     chi_iron = float(chi_iron)
     chi_min = float(chi_min)
     penalty = float(penalty)
     if not (np.isfinite(chi_iron) and np.isfinite(chi_min)
             and chi_iron > chi_min > 0.0):
-        raise ValueError("density_gradient_from_s_gradient: need "
+        raise ValueError("ComputeDensityGradientFromInverseSusceptibilityGradient: need "
                          "chi_iron > chi_min > 0")
     if not np.isfinite(penalty) or penalty < 1.0:
-        raise ValueError("density_gradient_from_s_gradient: penalty must be >= 1")
+        raise ValueError("ComputeDensityGradientFromInverseSusceptibilityGradient: penalty must be >= 1")
     if (not np.all(np.isfinite(rho)) or not np.all(np.isfinite(grad_s))
             or np.any(rho < 0.0) or np.any(rho > 1.0)):
-        raise ValueError("density_gradient_from_s_gradient: density and "
+        raise ValueError("ComputeDensityGradientFromInverseSusceptibilityGradient: density and "
                          "gradient must be finite, with density in [0, 1]")
     chi = chi_min + (chi_iron - chi_min) * rho ** penalty
     dchi = ((chi_iron - chi_min) * penalty * rho ** (penalty - 1.0)
@@ -151,7 +151,7 @@ def density_gradient_from_s_gradient(density, s_gradient, chi_iron,
 # --------------------------------------------------------------------------
 # field-functional loads (F^T c by kernel reciprocity)
 # --------------------------------------------------------------------------
-def gradient_pair_points(points, weights, delta, axis=0, direction=None):
+def GradientPairPoints(points, weights, delta, axis=0, direction=None):
     """Realize ``sum_i w_i d(field)/d(direction) (x_i)`` as +/- evaluation pairs.
 
     Returns ``(points_out, weights_out)`` with ``2 N`` rows: each input point
@@ -165,29 +165,29 @@ def gradient_pair_points(points, weights, delta, axis=0, direction=None):
     pts = np.asarray(points, dtype=float).reshape(-1, 3)
     wts = np.asarray(weights, dtype=float).ravel()
     if len(pts) != len(wts):
-        raise ValueError("gradient_pair_points: %d points but %d weights"
+        raise ValueError("GradientPairPoints: %d points but %d weights"
                          % (len(pts), len(wts)))
     if not delta > 0.0:
-        raise ValueError("gradient_pair_points: delta must be positive")
+        raise ValueError("GradientPairPoints: delta must be positive")
     if direction is None:
         if axis not in (0, 1, 2):
-            raise ValueError("gradient_pair_points: axis must be 0, 1, or 2")
+            raise ValueError("GradientPairPoints: axis must be 0, 1, or 2")
         direction = np.zeros(3)
         direction[axis] = 1.0
     d = np.asarray(direction, dtype=float)
     d = np.broadcast_to(d.reshape(-1, 3), pts.shape).copy()
     norms = np.linalg.norm(d, axis=1)
     if np.any(norms <= 0.0):
-        raise ValueError("gradient_pair_points: zero direction vector")
+        raise ValueError("GradientPairPoints: zero direction vector")
     d /= norms[:, None]
     shift = 0.5 * float(delta) * d
     return (np.concatenate([pts + shift, pts - shift]),
             np.concatenate([wts / delta, -wts / delta]))
 
 
-def orbit_arc_points(radius, z, n, span=(0.0, 2.0 * pi)):
+def OrbitArcPoints(radius, z, n, span=(0.0, 2.0 * pi)):
     """Equispaced points on a circular arc (radius, height ``z``), with the
-    per-point radial unit vectors for :func:`gradient_pair_points`.
+    per-point radial unit vectors for :func:`GradientPairPoints`.
 
     Returns ``(points (n,3), radial_directions (n,3))``.  A full circle
     (span of 2 pi) omits the duplicate endpoint.
@@ -367,11 +367,11 @@ def _orbit_field_value(field, point):
     if value.shape == (1, 3):
         value = value[0]
     if value.shape != (3,) or not np.all(np.isfinite(value)):
-        raise ValueError("track_sector_orbit: field must return one finite 3-vector")
+        raise ValueError("TrackSectorOrbit: field must return one finite 3-vector")
     return value
 
 
-def track_sector_orbit(field, radius, span, inverse_rigidity, *, n_steps=720,
+def TrackSectorOrbit(field, radius, span, inverse_rigidity, *, n_steps=720,
                        radial_offset=0.0, vertical_offset=0.0,
                        radial_slope=0.0, vertical_slope=0.0):
     """Track ``dr/ds=u, du/ds=(q/p) u x B`` through a nominal circular arc.
@@ -379,7 +379,7 @@ def track_sector_orbit(field, radius, span, inverse_rigidity, *, n_steps=720,
     ``field(point)`` returns magnetic flux density in tesla and
     ``inverse_rigidity=q/p`` in inverse tesla-metre, including its sign.
     The integration length is ``radius * abs(span[1]-span[0])``.  Offsets and
-    slopes are validation perturbations for :func:`sector_linear_optics`; they
+    slopes are validation perturbations for :func:`ComputeSectorLinearOptics`; they
     are not topology sensitivities and never enter the optimization gradient.
     """
     radius = float(radius)
@@ -387,7 +387,7 @@ def track_sector_orbit(field, radius, span, inverse_rigidity, *, n_steps=720,
     n_steps = int(n_steps)
     lo, hi = map(float, span)
     if not radius > 0.0 or not np.isfinite(inverse_rigidity) or n_steps < 4:
-        raise ValueError("track_sector_orbit: need radius>0, finite rigidity, n_steps>=4")
+        raise ValueError("TrackSectorOrbit: need radius>0, finite rigidity, n_steps>=4")
     direction = 1.0 if hi >= lo else -1.0
     er = np.array([np.cos(lo), np.sin(lo), 0.0])
     et = direction * np.array([-np.sin(lo), np.cos(lo), 0.0])
@@ -421,23 +421,23 @@ def track_sector_orbit(field, radius, span, inverse_rigidity, *, n_steps=720,
         exit_angle=float(np.arctan2(position[1], position[0])))
 
 
-def sector_linear_optics(field, radius, span, inverse_rigidity, *,
+def ComputeSectorLinearOptics(field, radius, span, inverse_rigidity, *,
                          n_steps=720, position_step=1e-5,
                          slope_step=1e-5):
     """Track symmetric orbit pencils and return radial/vertical 2x2 maps."""
     if position_step <= 0.0 or slope_step <= 0.0:
-        raise ValueError("sector_linear_optics: perturbation steps must be positive")
+        raise ValueError("ComputeSectorLinearOptics: perturbation steps must be positive")
     kwargs = dict(n_steps=n_steps)
-    reference = track_sector_orbit(field, radius, span, inverse_rigidity, **kwargs)
+    reference = TrackSectorOrbit(field, radius, span, inverse_rigidity, **kwargs)
     end = reference.position[-1]
     er = np.array([end[0], end[1], 0.0])
     er /= np.linalg.norm(er)
     et = np.array([-er[1], er[0], 0.0])
 
     def difference(kind, step):
-        plus = track_sector_orbit(
+        plus = TrackSectorOrbit(
             field, radius, span, inverse_rigidity, **kwargs, **{kind: step})
-        minus = track_sector_orbit(
+        minus = TrackSectorOrbit(
             field, radius, span, inverse_rigidity, **kwargs, **{kind: -step})
         def exit_plane_state(orbit):
             r = orbit.position[-1].copy()
@@ -466,7 +466,7 @@ def sector_linear_optics(field, radius, span, inverse_rigidity, *,
         vertical_determinant=float(np.linalg.det(vertical)))
 
 
-def combined_function_linear_optics(curvature, normalized_gradient,
+def ComputeCombinedFunctionLinearOptics(curvature, normalized_gradient,
                                     segment_lengths, *, eta0=0.0,
                                     eta_prime0=0.0,
                                     curvature_jacobian=None,
@@ -680,7 +680,7 @@ def _forward_ad_left_compose(
     return value, tangent
 
 
-def combined_function_transfer_map(
+def ComputeCombinedFunctionTransferMap(
         curvature, normalized_gradient, segment_lengths, *,
         curvature_jacobian=None, gradient_jacobian=None,
         segment_length_jacobian=None,
@@ -790,7 +790,7 @@ def combined_function_transfer_map(
             vertical_propagator, dvertical_propagator,
             vertical, dvertical)
 
-    optics = combined_function_linear_optics(
+    optics = ComputeCombinedFunctionLinearOptics(
         h, k, ds,
         curvature_jacobian=(dh if supplied else None),
         gradient_jacobian=(dk if supplied else None),
@@ -820,7 +820,7 @@ def combined_function_transfer_map(
         optics=optics)
 
 
-def combined_function_transfer_map_from_field_response(
+def CombinedFunctionTransferMapFromFieldResponse(
         field_response, segment_lengths, magnetic_rigidity, *,
         field_response_jacobian=None, curvature_sign=1.0,
         segment_length_jacobian=None,
@@ -856,7 +856,7 @@ def combined_function_transfer_map_from_field_response(
             curvature_sign * jacobian[:lengths.size] / rigidity)
         gradient_jacobian = (
             curvature_sign * jacobian[lengths.size:] / rigidity)
-    return combined_function_transfer_map(
+    return ComputeCombinedFunctionTransferMap(
         curvature_sign * values[:lengths.size] / rigidity,
         curvature_sign * values[lengths.size:] / rigidity,
         lengths,
@@ -867,7 +867,7 @@ def combined_function_transfer_map_from_field_response(
         stability_tolerance=stability_tolerance)
 
 
-def design_combined_function_transfer_map_target(*, length, bend_angle,
+def DesignCombinedFunctionTransferMapTarget(*, length, bend_angle,
         radial_matrix, vertical_matrix, n_segments=16,
         normalized_gradient_limit=None, initial_normalized_gradient=None,
         endpoint_tolerance=1e-9, symplectic_tolerance=1e-8,
@@ -881,7 +881,7 @@ def design_combined_function_transfer_map_target(*, length, bend_angle,
     problem is solved here; the returned gradient profile is *not* prescribed
     to the magnet.  HDiv-MMM topology optimization instead matches the
     returned 6-by-6 matrix through
-    :func:`combined_function_transfer_map_from_field_response`.
+    :func:`CombinedFunctionTransferMapFromFieldResponse`.
 
     The nonlinear least-squares Jacobian is assembled from exact matrix-
     exponential Frechet derivatives.  Finite differences are not used.
@@ -933,7 +933,7 @@ def design_combined_function_transfer_map_target(*, length, bend_angle,
                   block_scale(vertical)]
 
     def evaluate(values):
-        return combined_function_transfer_map(
+        return ComputeCombinedFunctionTransferMap(
             curvature, values, lengths,
             gradient_jacobian=identity, response_entries=entries)
 
@@ -966,7 +966,7 @@ def design_combined_function_transfer_map_target(*, length, bend_angle,
         residual, initial, jac=residual_jacobian,
         bounds=(lower, upper), max_nfev=int(max_iterations),
         xtol=1e-12, ftol=1e-12, gtol=1e-12)
-    ideal = combined_function_transfer_map(
+    ideal = ComputeCombinedFunctionTransferMap(
         curvature, result.x, lengths)
     requested = np.eye(6)
     requested[:2, :2] = radial
@@ -998,7 +998,7 @@ def design_combined_function_transfer_map_target(*, length, bend_angle,
         status=str(result.message))
 
 
-def transfer_map_reachability(current_response, response_jacobian,
+def ComputeTransferMapReachability(current_response, response_jacobian,
                               target_response, response_band, *,
                               relative_tolerance=1e-10,
                               acceptance_ratio=1.0,
@@ -1137,7 +1137,7 @@ def transfer_map_reachability(current_response, response_jacobian,
         retained_condition_number=condition)
 
 
-def combined_function_exit_metrics(
+def ComputeCombinedFunctionExitMetrics(
         curvature, normalized_gradient, segment_lengths, *,
         reference_curvature, downstream_drift=0.0,
         curvature_jacobian=None, gradient_jacobian=None):
@@ -1154,7 +1154,7 @@ def combined_function_exit_metrics(
 
     Dispersion obeys the usual
     ``eta'' + (h**2 + k1) eta = h`` equation and is delegated to
-    :func:`combined_function_linear_optics`.  Both states are transported
+    :func:`ComputeCombinedFunctionLinearOptics`.  Both states are transported
     through an optional straight downstream drift to the common score plane.
     Optional curvature/gradient Jacobians have shape
     ``(n_segment, n_parameter)`` and are propagated analytically.
@@ -1186,7 +1186,7 @@ def combined_function_exit_metrics(
             "combined-function exit metrics inputs must be finite, with "
             "positive lengths and nonnegative downstream drift")
 
-    optics = combined_function_linear_optics(
+    optics = ComputeCombinedFunctionLinearOptics(
         h, k, ds,
         curvature_jacobian=curvature_jacobian,
         gradient_jacobian=gradient_jacobian)
@@ -1264,7 +1264,7 @@ def combined_function_exit_metrics(
     )
 
 
-def combined_function_exit_metrics_from_field_response(
+def CombinedFunctionExitMetricsFromFieldResponse(
         field_response, segment_lengths, magnetic_rigidity, *,
         reference_curvature, downstream_drift=0.0,
         field_response_jacobian=None, curvature_sign=1.0):
@@ -1303,7 +1303,7 @@ def combined_function_exit_metrics_from_field_response(
             curvature_sign * jacobian[:lengths.size] / rigidity)
         gradient_jacobian = (
             curvature_sign * jacobian[lengths.size:] / rigidity)
-    return combined_function_exit_metrics(
+    return ComputeCombinedFunctionExitMetrics(
         curvature_sign * values[:lengths.size] / rigidity,
         curvature_sign * values[lengths.size:] / rigidity,
         lengths,
@@ -1314,14 +1314,14 @@ def combined_function_exit_metrics_from_field_response(
     )
 
 
-def straightened_bend_validation(s, bz, gradient, magnetic_rigidity, *,
+def ValidateStraightenedBend(s, bz, gradient, magnetic_rigidity, *,
                                  eta0=0.0, eta_prime0=0.0,
                                  initial_angle=None):
     """Reconstruct a physical bend orbit and linear optics from field samples.
 
     ``s`` is the straightened longitudinal coordinate of the electromagnetic
     model.  Trapezoidal cell averages of ``bz`` and ``gradient=dBz/dx`` drive
-    the same combined-function equations as :func:`combined_function_linear_optics`.
+    the same combined-function equations as :func:`ComputeCombinedFunctionLinearOptics`.
     The reference orbit is integrated exactly within every constant-curvature
     cell.  When ``initial_angle`` is omitted, the orbit is centred about the
     longitudinal chord by choosing half the realized bend angle on each side.
@@ -1341,7 +1341,7 @@ def straightened_bend_validation(s, bz, gradient, magnetic_rigidity, *,
     ds=np.diff(s)
     curvature=0.5*(bz[:-1]+bz[1:])/magnetic_rigidity
     normalized_gradient=0.5*(gradient[:-1]+gradient[1:])/magnetic_rigidity
-    optics=combined_function_linear_optics(
+    optics=ComputeCombinedFunctionLinearOptics(
         curvature,normalized_gradient,ds,eta0=float(eta0),
         eta_prime0=float(eta_prime0))
     increments=curvature*ds
@@ -1368,7 +1368,7 @@ def straightened_bend_validation(s, bz, gradient, magnetic_rigidity, *,
         position=position,tangent=tangent,optics=optics)
 
 
-def design_achromatic_gradient_profile(*, length, bend_angle,
+def DesignAchromaticGradientProfile(*, length, bend_angle,
         n_segments=4, normalized_gradient_limit=None,
         stability_margin=0.2, smoothness=2e-3,
         endpoint_tolerance=1e-10, max_iterations=1000,
@@ -1405,7 +1405,7 @@ def design_achromatic_gradient_profile(*, length, bend_angle,
     identity=np.eye(n)
 
     def evaluate(values):
-        return combined_function_linear_optics(
+        return ComputeCombinedFunctionLinearOptics(
             h,values,ds,gradient_jacobian=identity)
 
     difference=np.zeros((max(0,n-1),n))
@@ -1465,17 +1465,17 @@ def design_achromatic_gradient_profile(*, length, bend_angle,
         objective(result.x),int(result.nit),str(result.message))
 
 
-def isochronous_profile_metrics(radii, bz, gamma):
+def IsochronousProfileMetrics(radii, bz, gamma):
     """Relative field-shape and revolution-period errors for ``B~gamma``."""
     radii = np.asarray(radii, dtype=float).ravel()
     bz = np.asarray(bz, dtype=float).ravel()
     gamma = np.asarray(gamma, dtype=float).ravel()
     if radii.size < 2 or bz.shape != radii.shape or gamma.shape != radii.shape:
-        raise ValueError("isochronous_profile_metrics: matching vectors of length >=2 required")
+        raise ValueError("IsochronousProfileMetrics: matching vectors of length >=2 required")
     if (not np.all(np.isfinite(radii)) or not np.all(np.isfinite(bz))
             or not np.all(np.isfinite(gamma)) or np.any(bz == 0.0)
             or np.any(gamma <= 0.0)):
-        raise ValueError("isochronous_profile_metrics: invalid profile")
+        raise ValueError("IsochronousProfileMetrics: invalid profile")
     reference = radii.size//2
     normalized = (bz/bz[reference])/(gamma/gamma[reference])
     field_error = normalized-1.0
@@ -1489,7 +1489,7 @@ def isochronous_profile_metrics(radii, bz, gamma):
         rms_period_error=float(np.sqrt(np.mean(period_error**2))))
 
 
-def isochronous_increment_targets(gamma, reference_increment, external_bz,
+def IsochronousIncrementTargets(gamma, reference_increment, external_bz,
                                   reference_index=None):
     """Targets for a design-dependent field increment under a fixed field.
 
@@ -1504,20 +1504,20 @@ def isochronous_increment_targets(gamma, reference_increment, external_bz,
     """
     gamma = np.asarray(gamma, dtype=float).ravel()
     if gamma.size < 2 or not np.all(np.isfinite(gamma)) or np.any(gamma <= 0.0):
-        raise ValueError("isochronous_increment_targets: gamma must be a "
+        raise ValueError("IsochronousIncrementTargets: gamma must be a "
                          "positive finite vector of length >=2")
     reference = gamma.size//2 if reference_index is None else int(reference_index)
     if reference < 0 or reference >= gamma.size:
-        raise ValueError("isochronous_increment_targets: reference_index out of range")
+        raise ValueError("IsochronousIncrementTargets: reference_index out of range")
     reference_increment = float(reference_increment)
     external_bz = float(external_bz)
     if not np.isfinite(reference_increment) or not np.isfinite(external_bz):
-        raise ValueError("isochronous_increment_targets: field values must be finite")
+        raise ValueError("IsochronousIncrementTargets: field values must be finite")
     return ((external_bz + reference_increment) * gamma / gamma[reference]
             - external_bz)
 
 
-def isochronous_total_field_bands(increment_targets, external_bz,
+def IsochronousTotalFieldBands(increment_targets, external_bz,
                                   relative_band):
     """Absolute increment-functional bands defined relative to total ``Bz``."""
     increments = np.asarray(increment_targets, dtype=float).ravel()
@@ -1526,28 +1526,28 @@ def isochronous_total_field_bands(increment_targets, external_bz,
     if (increments.size < 1 or not np.all(np.isfinite(increments))
             or not np.isfinite(external_bz)
             or not np.isfinite(relative_band) or relative_band <= 0.0):
-        raise ValueError("isochronous_total_field_bands: need finite targets, "
+        raise ValueError("IsochronousTotalFieldBands: need finite targets, "
                          "field, and positive relative_band")
     bands = relative_band * np.abs(external_bz + increments)
     if np.any(bands == 0.0):
-        raise ValueError("isochronous_total_field_bands: total target is zero")
+        raise ValueError("IsochronousTotalFieldBands: total target is zero")
     return bands
 
 
-def dipole_array_field_cf(points, moments):
+def DipoleArrayFieldCoefficientFunction(points, moments):
     """Analytic H field CoefficientFunction of a point-dipole array.
 
     ``H(y) = (1/4pi) sum_i [3 (m_i . r) r/|r|^5 - m_i/|r|^3]``, ``r = y - x_i``.
     Singular at the dipole points -- integrate it only over regions that
-    exclude them (:func:`field_functional_load` enforces this).
+    exclude them (:func:`FieldFunctionalLoad` enforces this).
     """
     pts = np.asarray(points, dtype=float).reshape(-1, 3)
     mom = np.asarray(moments, dtype=float).reshape(-1, 3)
     if len(pts) != len(mom):
-        raise ValueError("dipole_array_field_cf: %d points but %d moments"
+        raise ValueError("DipoleArrayFieldCoefficientFunction: %d points but %d moments"
                          % (len(pts), len(mom)))
     if not len(pts):
-        raise ValueError("dipole_array_field_cf: empty dipole array")
+        raise ValueError("DipoleArrayFieldCoefficientFunction: empty dipole array")
     total = None
     for (px, py, pz), (mx, my, mz) in zip(pts, mom):
         rx, ry, rz = ng.x - px, ng.y - py, ng.z - pz
@@ -1580,7 +1580,7 @@ def _require_points_outside(mesh, pts, who):
             % (who, len(inside), pts[inside[0]].tolist()))
 
 
-def field_functional_load(fes, points, weights, axis=2, scale=_MU0,
+def FieldFunctionalLoad(fes, points, weights, axis=2, scale=_MU0,
                           bonus_intorder=10):
     """Assembled adjoint load ``f`` with ``f^T m = scale * sum_i w_i H_d[m]_axis(x_i)``.
 
@@ -1597,14 +1597,14 @@ def field_functional_load(fes, points, weights, axis=2, scale=_MU0,
     pts = np.asarray(points, dtype=float).reshape(-1, 3)
     wts = np.asarray(weights, dtype=float).ravel()
     if len(pts) != len(wts):
-        raise ValueError("field_functional_load: %d points but %d weights"
+        raise ValueError("FieldFunctionalLoad: %d points but %d weights"
                          % (len(pts), len(wts)))
     if axis not in (0, 1, 2):
-        raise ValueError("field_functional_load: axis must be 0, 1, or 2")
-    _require_points_outside(fes.mesh, pts, "field_functional_load")
+        raise ValueError("FieldFunctionalLoad: axis must be 0, 1, or 2")
+    _require_points_outside(fes.mesh, pts, "FieldFunctionalLoad")
     moments = np.zeros((len(wts), 3))
     moments[:, axis] = wts
-    cf = dipole_array_field_cf(pts, moments)
+    cf = DipoleArrayFieldCoefficientFunction(pts, moments)
     v = fes.TestFunction()
     f = ng.LinearForm(fes)
     f += float(scale) * ng.InnerProduct(cf, v) * ng.dx(
@@ -1613,11 +1613,11 @@ def field_functional_load(fes, points, weights, axis=2, scale=_MU0,
     return f
 
 
-def uniform_field_load(fes, H_ext):
+def UniformFieldLoad(fes, H_ext):
     """Assembled state load for a uniform external field ``H_ext`` (A/m)."""
     H = tuple(float(c) for c in H_ext)
     if len(H) != 3:
-        raise ValueError("uniform_field_load: H_ext must have 3 components")
+        raise ValueError("UniformFieldLoad: H_ext must have 3 components")
     v = fes.TestFunction()
     f = ng.LinearForm(fes)
     f += ng.CoefficientFunction(H) * v * ng.dx
@@ -1625,27 +1625,7 @@ def uniform_field_load(fes, H_ext):
     return f
 
 
-def demag_field_from_solution(demag, gfM, points, algorithm="direct"):
-    """Demagnetizing field H_d (A/m) of a solved magnetization at ``points``.
-
-    Independent verification/reporting path: evaluates the exact analytic
-    field of the BDM charge representation through the C++ evaluator of
-    ``radia.Field``.  This is the ONE sanctioned coupling point to
-    the vim result-dict internals (the same keys ``radia.Solve`` stores).
-    """
-    if not isinstance(demag, DemagOperator):
-        raise TypeError("demag_field_from_solution: demag must be a vim.DemagOperator")
-    if gfM.space is not demag.space:
-        raise ValueError("demag_field_from_solution: gfM does not live on the "
-                         "operator's HDiv space")
-    res = {"gfM": gfM, "order": int(demag.space.globalorder),
-           "_charge_gram": demag._G,
-           "_m_coefficients": np.ascontiguousarray(
-               gfM.vec.FV().NumPy(), dtype=np.float64)}
-    return radia.Field(res, "h", points, algorithm=algorithm)
-
-
-def demag_field_evaluator(demag, gfM, algorithm="direct"):
+def DemagnetizingFieldEvaluator(demag, gfM, algorithm="direct"):
     """Return a reusable callable for one solved demagnetizing field.
 
     The callable retains the immutable native source evaluator after its first
@@ -1653,9 +1633,9 @@ def demag_field_evaluator(demag, gfM, algorithm="direct"):
     magnetization thousands of times.
     """
     if not isinstance(demag, DemagOperator):
-        raise TypeError("demag_field_evaluator: demag must be a vim.DemagOperator")
+        raise TypeError("DemagnetizingFieldEvaluator: demag must be a vim.DemagOperator")
     if gfM.space is not demag.space:
-        raise ValueError("demag_field_evaluator: gfM does not live on the "
+        raise ValueError("DemagnetizingFieldEvaluator: gfM does not live on the "
                          "operator's HDiv space")
     result = {"gfM": gfM, "order": int(demag.space.globalorder),
               "_charge_gram": demag._G,
@@ -1774,15 +1754,15 @@ class HeavisideProjection:
         return gradient*self.derivative(rho)
 
 
-def density_discreteness(density, *, lower=0.1, upper=0.9):
+def DensityDiscreteness(density, *, lower=0.1, upper=0.9):
     """Return stable grayness diagnostics for a continuous density design."""
     rho = np.asarray(density, dtype=float).reshape(-1)
     if (rho.size == 0 or not np.all(np.isfinite(rho))
             or np.any(rho < 0.0) or np.any(rho > 1.0)):
-        raise ValueError("density_discreteness: density must be non-empty in [0,1]")
+        raise ValueError("DensityDiscreteness: density must be non-empty in [0,1]")
     lower, upper = float(lower), float(upper)
     if not 0.0 <= lower < upper <= 1.0:
-        raise ValueError("density_discreteness: need 0 <= lower < upper <= 1")
+        raise ValueError("DensityDiscreteness: need 0 <= lower < upper <= 1")
     intermediate = (rho > lower) & (rho < upper)
     return {
         "intermediate_fraction": float(np.mean(intermediate)),
@@ -1791,13 +1771,13 @@ def density_discreteness(density, *, lower=0.1, upper=0.9):
     }
 
 
-def iron_only_verification_ready(density, *, maximum_intermediate_fraction=0.05,
+def IronOnlyVerificationReady(density, *, maximum_intermediate_fraction=0.05,
                                  lower=0.1, upper=0.9):
     """Whether thresholded exact-void verification is scientifically useful."""
     limit = float(maximum_intermediate_fraction)
     if not np.isfinite(limit) or not 0.0 <= limit <= 1.0:
         raise ValueError("maximum_intermediate_fraction must lie in [0,1]")
-    metrics = density_discreteness(density, lower=lower, upper=upper)
+    metrics = DensityDiscreteness(density, lower=lower, upper=upper)
     return metrics["intermediate_fraction"] <= limit, metrics
 
 
@@ -1890,7 +1870,7 @@ class DensityAdjointVIM:
         if not np.all(s > 0.0):
             raise ValueError(
                 "DensityAdjointVIM: s = 1/chi must be strictly positive "
-                "(min=%r); map densities through density_to_s" % float(s.min()))
+                "(min=%r); map densities through MapDensityToInverseSusceptibility" % float(s.min()))
         self._s_gf.vec.FV().NumPy()[:] = s
         u, v = self.fes.TnT()
         mass = ng.BilinearForm(self.fes, symmetric=True)
@@ -2115,7 +2095,7 @@ class DensityAdjointVIM:
             gfLambdas=tuple(gfls), state_iterations=it_m,
             adjoint_iterations=tuple(its))
 
-    def objective_and_gradient(self, s, state_load, adjoint_load,
+    def ObjectiveAndGradient(self, s, state_load, adjoint_load,
                                tol=1e-12, maxiter=20000, warm=None,
                                solver="native-jacobi"):
         """State + adjoint solve and the full per-element gradient.
@@ -2165,7 +2145,7 @@ _BAND_ACCEPT_OVERSHOOT = 0.1
 
 @dataclass
 class DensityDesignResult:
-    """Converged/terminal state of :func:`optimize_density`."""
+    """Converged/terminal state of :func:`OptimizeDensity`."""
     density: np.ndarray       # raw (unfiltered) element densities in [0, 1]
     history: tuple            # one dict per ACCEPTED iterate
     converged: bool           # move limit collapsed below move_min
@@ -2301,7 +2281,7 @@ def _solve_minimax_lp_update(density, gradients, violation, band,
         str(result2.message), int(result.nit)+int(result2.nit))
 
 
-def optimize_density(problem, state_load, objective_load, constraint_loads=(),
+def OptimizeDensity(problem, state_load, objective_load, constraint_loads=(),
                      targets=(), *, chi_iron, volume_fraction,
                      density_filter=None, density_projection=None,
                      design_map=None,
@@ -2357,33 +2337,33 @@ def optimize_density(problem, state_load, objective_load, constraint_loads=(),
     constraint_loads = list(constraint_loads)
     targets = np.asarray(targets, dtype=float).ravel()
     if len(constraint_loads) != targets.size:
-        raise ValueError("optimize_density: %d constraint loads but %d targets"
+        raise ValueError("OptimizeDensity: %d constraint loads but %d targets"
                          % (len(constraint_loads), targets.size))
     if not 0.0 < volume_fraction <= 1.0:
-        raise ValueError("optimize_density: volume_fraction must be in (0, 1]")
+        raise ValueError("OptimizeDensity: volume_fraction must be in (0, 1]")
     move_limit = float(move_limit)
     move_min = float(move_min)
     if (not np.isfinite(move_limit) or not np.isfinite(move_min)
             or not 0.0 < move_min <= move_limit <= 1.0):
-        raise ValueError("optimize_density: need 0 < move_min <= "
+        raise ValueError("OptimizeDensity: need 0 < move_min <= "
                          "move_limit <= 1")
     max_iterations_i = int(max_iterations)
     if max_iterations_i < 1 or max_iterations_i != max_iterations:
-        raise ValueError("optimize_density: max_iterations must be a positive integer")
+        raise ValueError("OptimizeDensity: max_iterations must be a positive integer")
     objective_slack = float(objective_slack)
     if not np.isfinite(objective_slack) or objective_slack < 0.0:
-        raise ValueError("optimize_density: objective_slack must be non-negative")
+        raise ValueError("OptimizeDensity: objective_slack must be non-negative")
     if not np.all(np.isfinite(targets)):
-        raise ValueError("optimize_density: targets must be finite")
+        raise ValueError("OptimizeDensity: targets must be finite")
     if linear_solver not in {
             "native-batch", "native-cluster", "native-jacobi", "native", "ngsolve-cg"}:
         raise ValueError(
-            "optimize_density: linear_solver must be 'native-batch', 'native-cluster', "
+            "OptimizeDensity: linear_solver must be 'native-batch', 'native-cluster', "
             "'native-jacobi', 'native', or 'ngsolve-cg'")
     element_volumes = np.asarray(problem.element_volumes, dtype=float)
     if element_volumes.shape != (problem.n_el,):
         raise ValueError(
-            "optimize_density: element volume shape does not match problem")
+            "OptimizeDensity: element volume shape does not match problem")
     if design_map is None:
         n_design = int(problem.n_el)
         volumes = element_volumes
@@ -2398,18 +2378,18 @@ def optimize_density(problem, state_load, objective_load, constraint_loads=(),
         if (int(design_map.element_count) != int(problem.n_el)
                 or int(design_map.variable_count) < 1):
             raise ValueError(
-                "optimize_density: design_map does not match problem elements")
+                "OptimizeDensity: design_map does not match problem elements")
         n_design = int(design_map.variable_count)
         volumes = np.asarray(
             design_map.contract(element_volumes), dtype=float).reshape(-1)
         if volumes.shape != (n_design,) or not np.all(volumes > 0.0):
-            raise ValueError("optimize_density: invalid mapped design volumes")
+            raise ValueError("OptimizeDensity: invalid mapped design volumes")
         design_group_sizes = np.asarray(
             design_map.contract(np.ones(problem.n_el)),
             dtype=float).reshape(-1)
         if (design_group_sizes.shape != (n_design,)
                 or not np.all(design_group_sizes >= 1.0)):
-            raise ValueError("optimize_density: invalid design-map groups")
+            raise ValueError("OptimizeDensity: invalid design-map groups")
 
         def expand_design(values):
             return np.asarray(design_map.expand(values), dtype=float)
@@ -2432,11 +2412,11 @@ def optimize_density(problem, state_load, objective_load, constraint_loads=(),
         if design_map is not None and rho.shape == (problem.n_el,):
             rho = np.asarray(design_map.reduce(rho), dtype=float)
         if rho.shape != (n_design,):
-            raise ValueError("optimize_density: initial_density shape %r != "
+            raise ValueError("OptimizeDensity: initial_density shape %r != "
                              "(%d,)" % (rho.shape, n_design))
     if (not np.all(np.isfinite(rho)) or np.any(rho < 0.0)
             or np.any(rho > 1.0)):
-        raise ValueError("optimize_density: initial_density must be finite "
+        raise ValueError("OptimizeDensity: initial_density must be finite "
                          "and lie in [0, 1]")
 
     def transform_density(rho_vec):
@@ -2465,17 +2445,17 @@ def optimize_density(problem, state_load, objective_load, constraint_loads=(),
     initial_volume = float(element_volumes @ rho_material_initial)
     if initial_volume > volume_max + 1e-12 * max(1.0, abs(volume_max)):
         raise ValueError(
-            "optimize_density: initial_density exceeds the projected "
+            "OptimizeDensity: initial_density exceeds the projected "
             "iron volume budget")
     if band_floor is None:
         if not np.isfinite(band_relative) or band_relative <= 0.0:
-            raise ValueError("optimize_density: band_relative must be positive")
+            raise ValueError("OptimizeDensity: band_relative must be positive")
         band = float(band_relative) * np.maximum(np.abs(targets), 1e-300)
     else:
         band = np.broadcast_to(np.asarray(band_floor, dtype=float),
                                targets.shape).astype(float)
     if targets.size and not np.all(band > 0.0):
-        raise ValueError("optimize_density: constraint bands must be positive")
+        raise ValueError("OptimizeDensity: constraint bands must be positive")
     loads = [objective_load] + constraint_loads
 
     evaluation_index = 0
@@ -2491,7 +2471,7 @@ def optimize_density(problem, state_load, objective_load, constraint_loads=(),
         # [0, 1] with the exact piecewise chain rule (zero derivative on
         # clipped elements) before the material map.
         rho_f, rho_material, unclipped = transform_density(rho_vec)
-        lin = problem.linearize(density_to_s(
+        lin = problem.linearize(MapDensityToInverseSusceptibility(
             rho_material, chi_iron, penalty=penalty),
                                 state_load, loads, tol=tol,
                                 maxiter=cg_maxiter, warm=warm,
@@ -2507,7 +2487,7 @@ def optimize_density(problem, state_load, objective_load, constraint_loads=(),
             return contract_elements(density_filter.chain(g_rf))
 
         def to_rho(g_s):
-            return to_raw(density_gradient_from_s_gradient(
+            return to_raw(ComputeDensityGradientFromInverseSusceptibilityGradient(
                 rho_material, g_s, chi_iron, penalty=penalty))
 
         gJ = to_rho(lin.jacobians[0])
@@ -2723,7 +2703,7 @@ def optimize_density(problem, state_load, objective_load, constraint_loads=(),
             rho_report = rho_elements
         if density_projection is not None:
             rho_report = density_projection.apply(rho_report)
-        entry.update(density_discreteness(rho_report))
+        entry.update(DensityDiscreteness(rho_report))
         history.append(entry)
         if callback is not None:
             callback(entry)
@@ -2745,7 +2725,7 @@ def optimize_density(problem, state_load, objective_load, constraint_loads=(),
 _TET_BOUNDARY_FACES = ((0, 3, 1), (1, 3, 2), (2, 3, 0), (0, 1, 2))
 
 
-def iron_only_mesh(mesh, keep, *, boundary_classifier=None,
+def IronOnlyMesh(mesh, keep, *, boundary_classifier=None,
                    tetrahedralize_hex=False):
     """New straight TET/HEX/WEDGE mesh from the kept VOL elements.
 
@@ -2761,19 +2741,19 @@ def iron_only_mesh(mesh, keep, *, boundary_classifier=None,
 
     keep = np.asarray(keep, dtype=bool).ravel()
     if mesh.dim != 3:
-        raise NotImplementedError("iron_only_mesh: 3D meshes only")
+        raise NotImplementedError("IronOnlyMesh: 3D meshes only")
     if mesh.GetCurveOrder() >= 2:
         raise NotImplementedError(
-            "iron_only_mesh: curved parent meshes are not supported (the "
+            "IronOnlyMesh: curved parent meshes are not supported (the "
             "extraction copies vertices only); pass the straight design mesh")
     src = mesh.ngmesh
     points = list(src.Points())
     elements = list(src.Elements3D())
     if keep.size != len(elements):
-        raise ValueError("iron_only_mesh: mask has %d entries, mesh has %d "
+        raise ValueError("IronOnlyMesh: mask has %d entries, mesh has %d "
                          "volume elements" % (keep.size, len(elements)))
     if not keep.any() or keep.all():
-        raise ValueError("iron_only_mesh: the kept set must be a proper "
+        raise ValueError("IronOnlyMesh: the kept set must be a proper "
                          "non-empty subset (got %d of %d elements)"
                          % (int(keep.sum()), keep.size))
     # the mask lives in NGSolve VOL numbering -- verify it matches the
@@ -2782,7 +2762,7 @@ def iron_only_mesh(mesh, keep, *, boundary_classifier=None,
         if (tuple(sorted(v.nr for v in ng_el.vertices))
                 != tuple(sorted(v.nr - 1 for v in nm_el.vertices))):
             raise RuntimeError(
-                "iron_only_mesh: NGSolve VOL element numbering does not "
+                "IronOnlyMesh: NGSolve VOL element numbering does not "
                 "match the netgen Elements3D order on this mesh")
     new = nm.Mesh(3)
     new.SetMaterial(1, "iron")
@@ -2801,10 +2781,10 @@ def iron_only_mesh(mesh, keep, *, boundary_classifier=None,
         current=supported.get(len(vs))
         if current is None:
             raise NotImplementedError(
-                "iron_only_mesh: only straight TET/HEX/WEDGE are supported")
+                "IronOnlyMesh: only straight TET/HEX/WEDGE are supported")
         family=current if family is None else family
         if family!=current:
-            raise NotImplementedError("iron_only_mesh: mixed element families are not supported")
+            raise NotImplementedError("IronOnlyMesh: mixed element families are not supported")
         new.Add(nm.Element3D(1,[pid(v) for v in vs]))
         cell_coordinates=np.asarray([points[v-1].p for v in vs],dtype=float)
         cell_center=np.mean(cell_coordinates,axis=0)
@@ -2821,7 +2801,7 @@ def iron_only_mesh(mesh, keep, *, boundary_classifier=None,
                                 face_coordinates[2]-face_coordinates[0])
             norm=float(np.linalg.norm(normal))
             if norm==0.0:
-                raise RuntimeError("iron_only_mesh: degenerate boundary facet")
+                raise RuntimeError("IronOnlyMesh: degenerate boundary facet")
             facets.setdefault(tuple(sorted(face_vertices)),[]).append(
                 (tuple(face_vertices),face_center,normal/norm))
     boundary=[]
@@ -2829,14 +2809,14 @@ def iron_only_mesh(mesh, keep, *, boundary_classifier=None,
         if len(occurrences)==1:
             boundary.append(occurrences[0])
         elif len(occurrences)!=2:
-            raise RuntimeError("iron_only_mesh: facet shared by %d kept elements"
+            raise RuntimeError("IronOnlyMesh: facet shared by %d kept elements"
                                %len(occurrences))
     classified=[]
     for vertices,center,normal in boundary:
         name=("outer" if boundary_classifier is None else
               str(boundary_classifier(center.copy(),normal.copy())))
         if not name:
-            raise ValueError("iron_only_mesh: boundary classifier returned an empty name")
+            raise ValueError("IronOnlyMesh: boundary classifier returned an empty name")
         classified.append((name,vertices))
     names=sorted({name for name,_ in classified})
     descriptors={}
@@ -2849,7 +2829,7 @@ def iron_only_mesh(mesh, keep, *, boundary_classifier=None,
     if tetrahedralize_hex:
         if family != "HEX":
             raise ValueError(
-                "iron_only_mesh: tetrahedralize_hex requires a pure HEX input")
+                "IronOnlyMesh: tetrahedralize_hex requires a pure HEX input")
         # Netgen owns the conforming HEX -> six-TET split, including the
         # matching diagonal on every shared/boundary quadrilateral.  Calling
         # it only after exact-void extraction makes this a one-time handoff
@@ -2881,7 +2861,7 @@ class IronOnlyVerification:
     iron_solution: object
 
 
-def verify_design_iron_only(problem, density, state_load_builder,
+def VerifyDesignIronOnly(problem, density, state_load_builder,
                             functional_builders, *, chi_iron, threshold=0.5,
                             density_filter=None, chi_min=CHI_MIN,
                             tol=1e-10, cg_maxiter=20000, gram_kwargs=None,
@@ -2891,7 +2871,7 @@ def verify_design_iron_only(problem, density, state_load_builder,
     Thresholds the (filtered) density at ``threshold``, evaluates every
     functional on (a) the PARENT mesh with the 0/1 ersatz void
     (``chi_min``) and (b) a NEW iron-only mesh with the void REMOVED
-    (:func:`iron_only_mesh` -- the exact-void gold standard), and reports
+    (:func:`IronOnlyMesh` -- the exact-void gold standard), and reports
     the per-functional ersatz band.  Loads are mesh-bound, so the caller
     passes BUILDERS: ``state_load_builder(fes)`` and
     ``functional_builders = [f(fes) -> assembled load, ...]`` are invoked
@@ -2907,7 +2887,7 @@ def verify_design_iron_only(problem, density, state_load_builder,
     """
     density = np.asarray(density, dtype=float).ravel()
     if density.shape != (problem.n_el,):
-        raise ValueError("verify_design_iron_only: density shape %r != (%d,)"
+        raise ValueError("VerifyDesignIronOnly: density shape %r != (%d,)"
                          % (density.shape, problem.n_el))
     rho_f = (np.clip(density_filter.apply(density), 0.0, 1.0)
              if density_filter is not None else density)
@@ -2919,7 +2899,7 @@ def verify_design_iron_only(problem, density, state_load_builder,
                                    solver=linear_solver)
     values_emb = np.array([float(ng.InnerProduct(load.vec, gf_emb.vec))
                            for load in loads])
-    mesh_iron = iron_only_mesh(problem.mesh, keep)
+    mesh_iron = IronOnlyMesh(problem.mesh, keep)
     internal_interfaces = bool(
         getattr(problem.demag, "internal_interfaces", False))
     fes_iron = ng.HDiv(
@@ -2930,7 +2910,7 @@ def verify_design_iron_only(problem, density, state_load_builder,
         supplied = iron_gram_kwargs.setdefault("internal_interfaces", True)
         if not supplied:
             raise ValueError(
-                "verify_design_iron_only: the parent problem uses explicit "
+                "VerifyDesignIronOnly: the parent problem uses explicit "
                 "internal interface charges but gram_kwargs disables them")
     problem_iron = DensityAdjointVIM(fes_iron, **iron_gram_kwargs)
     loads_iron = [b(fes_iron) for b in functional_builders]

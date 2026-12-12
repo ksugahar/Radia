@@ -264,11 +264,11 @@ def _manufactured_fixed_orbit_target(
         cluster_deflation_size, recycle_size):
     """Make a reachable full-C-yoke map from an exact active-set solve."""
     from radia.accelerator_magnet_topopt import (
-        build_multi_orbit_field_response_matrix,
-        static_magnet_symplectic_residual,
+        BuildMultiOrbitFieldResponseMatrix,
+        StaticMagnetSymplecticResidual,
     )
     from radia.ffag_topopt import (
-        build_ffag_fixed_design_orbit_target_family,
+        BuildFFAGFixedDesignOrbitTargetFamily,
     )
     from radia.topology_optimization import (
         ngsolve_growth_topology,
@@ -297,10 +297,10 @@ def _manufactured_fixed_orbit_target(
             "manufactured target elements violate the topology gate")
 
     objective = base_target.objective
-    response_matrix = build_multi_orbit_field_response_matrix(
+    response_matrix = BuildMultiOrbitFieldResponseMatrix(
         charge_gram, objective, gradient_offset=gradient_offset)
-    rhs = float(source_scale) * source.assemble_hdiv_rhs(fes)
-    incident = float(source_scale) * source.incident_orbit_field_response(
+    rhs = float(source_scale) * source.AssembleHDivRightHandSide(fes)
+    incident = float(source_scale) * source.IncidentOrbitFieldResponse(
         objective, gradient_offset=gradient_offset)
     solve_options = dict(
         charge_gram=charge_gram, fes=fes, inv_chi=inv_chi, rhs=rhs,
@@ -316,13 +316,13 @@ def _manufactured_fixed_orbit_target(
     )
     _, target_raw, target_iterations = solve_hdiv_mmm_active_elements(
         active_elements=target_active, **solve_options)
-    initial_blocks = objective.split_raw_response(initial_raw)
-    target_blocks = objective.split_raw_response(target_raw)
+    initial_blocks = objective.SplitRawResponse(initial_raw)
+    target_blocks = objective.SplitRawResponse(target_raw)
     initial_matrices = np.asarray([
-        item.evaluate_transfer_map(values).matrix
+        item.EvaluateTransferMap(values).matrix
         for item, values in zip(objective.objectives, initial_blocks)])
     target_matrices = np.asarray([
-        item.evaluate_transfer_map(values).matrix
+        item.EvaluateTransferMap(values).matrix
         for item, values in zip(objective.objectives, target_blocks)])
 
     matrix_band = np.ones_like(target_matrices)
@@ -348,7 +348,7 @@ def _manufactured_fixed_orbit_target(
             np.abs(target_values[:count] - item.required_bend_field))
         bend_bands.append(
             float(bend_slack) * np.maximum(deviation, 1.0e-9))
-    target_family = build_ffag_fixed_design_orbit_target_family(
+    target_family = BuildFFAGFixedDesignOrbitTargetFamily(
         objective.orbits, target_matrices,
         transfer_matrix_band=matrix_band,
         bend_field_band=tuple(bend_bands),
@@ -381,7 +381,7 @@ def _manufactured_fixed_orbit_target(
         "initial_transfer_matrices": initial_matrices.tolist(),
         "target_transfer_matrices": target_matrices.tolist(),
         "target_symplectic_residuals": [
-            static_magnet_symplectic_residual(matrix)
+            StaticMagnetSymplecticResidual(matrix)
             for matrix in target_matrices],
         "initial_solve_iterations": int(initial_iterations),
         "target_solve_iterations": int(target_iterations),
@@ -396,17 +396,17 @@ def run(args):
 
     from radia.accelerator_magnet_topopt import (
         CoilBuilderHDivSource,
-        build_multi_orbit_field_response_matrix,
-        optimize_hdiv_mmm_magnet_from_transfer_matrices,
-        static_magnet_transfer_component_entries,
+        BuildMultiOrbitFieldResponseMatrix,
+        OptimizeHDivMMMMagnetFromTransferMatrices,
+        StaticMagnetTransferComponentEntries,
     )
     from radia.coil_builder import audit_coil_yoke_clearance
     from radia.ffag_topopt import (
         FFAGFixedOrbitHDivMMMTopologyResult,
         FFAGFixedOrbitMapTrial,
-        build_ffag_cell_target_family,
-        build_ffag_fixed_design_orbit_target_family,
-        optimize_ffag_hdiv_mmm_from_design_orbits,
+        BuildFFAGCellTargetFamily,
+        BuildFFAGFixedDesignOrbitTargetFamily,
+        OptimizeFFAGHDivMMMFromDesignOrbits,
     )
     from radia.topology_optimization import (
         ngsolve_discontinuous_element_dof_blocks,
@@ -429,7 +429,7 @@ def run(args):
         raise RuntimeError(
             "CoilBuilder/yoke clearance audit failed: " +
             json.dumps(clearance))
-    source = CoilBuilderHDivSource.from_coilbuilders(
+    source = CoilBuilderHDivSource.FromCoilBuilders(
         coils, n_arc=args.coil_arc_segments)
     centers = _element_centroids(mesh)
     radius = np.linalg.norm(centers[:, :2], axis=1)
@@ -447,9 +447,9 @@ def run(args):
         ng.Integrate(1.0, mesh, element_wise=True), dtype=float)
     controlled_components = tuple(args.controlled_components or ())
     selected_entries = (
-        static_magnet_transfer_component_entries(controlled_components)
+        StaticMagnetTransferComponentEntries(controlled_components)
         if controlled_components else None)
-    fixture = build_ffag_cell_target_family(
+    fixture = BuildFFAGCellTargetFamily(
         args.energies, n_segments=args.segments,
         transfer_matrix_band=args.transfer_band,
         bend_field_band=args.bend_band,
@@ -466,7 +466,7 @@ def run(args):
     else:
         direct_target_options["response_entries"] = (
             fixture.objective.response_entries)
-    direct_target = build_ffag_fixed_design_orbit_target_family(
+    direct_target = BuildFFAGFixedDesignOrbitTargetFamily(
         design_orbits, target_transfer_matrices, **direct_target_options)
 
     setup_done = time.perf_counter() if args.record_performance else None
@@ -730,15 +730,15 @@ def run(args):
         if args.material_proposal_model == "direct-map-only":
             source_scale = float(args.manufactured_source_scale)
             objective = direct_target.objective
-            rhs = source_scale * source.assemble_hdiv_rhs(fes)
-            response_matrix = build_multi_orbit_field_response_matrix(
+            rhs = source_scale * source.AssembleHDivRightHandSide(fes)
+            response_matrix = BuildMultiOrbitFieldResponseMatrix(
                 gram, objective, gradient_offset=args.gradient_offset)
             incident_response = (
-                source_scale * source.incident_orbit_field_response(
+                source_scale * source.IncidentOrbitFieldResponse(
                     objective, gradient_offset=args.gradient_offset))
 
             def solve_direct_map(max_iterations):
-                return optimize_hdiv_mmm_magnet_from_transfer_matrices(
+                return OptimizeHDivMMMMagnetFromTransferMatrices(
                     design_orbits, target_transfer_matrices,
                     transfer_matrix_band=objective.transfer_matrix_band,
                     bend_field_band=objective.bend_field_band,
@@ -794,7 +794,7 @@ def run(args):
                 optics_history, termination_reason, initial_ratio,
                 (map_trial,))
         else:
-            result = optimize_ffag_hdiv_mmm_from_design_orbits(
+            result = OptimizeFFAGHDivMMMFromDesignOrbits(
                 design_orbits, target_transfer_matrices,
                 transfer_matrix_band=(
                     direct_target.objective.transfer_matrix_band),

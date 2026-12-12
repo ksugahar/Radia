@@ -185,7 +185,7 @@ def _load_source_backend(source_root: Path = ROOT):
             "beam benchmark resolved outside the selected source tree; "
             "installed-wheel fallback is forbidden"
         )
-    return radia, native, beam.propagate_variational_map, provenance
+    return radia, native, beam.PropagateVariationalMap, provenance
 
 
 def _observables(result):

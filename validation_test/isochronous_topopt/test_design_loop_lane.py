@@ -27,7 +27,7 @@ from ngsolve import HDiv, InnerProduct, Mesh, SetNumThreads, TaskManager  # noqa
 
 import radia  # noqa: E402
 from radia import MU0
-from radia.isochronous_topopt import DensityAdjointVIM, HelmholtzFilter, density_to_s, field_functional_load, gradient_pair_points, optimize_density, orbit_arc_points, uniform_field_load, verify_design_iron_only
+from radia.isochronous_topopt import DensityAdjointVIM, HelmholtzFilter, MapDensityToInverseSusceptibility, FieldFunctionalLoad, GradientPairPoints, OptimizeDensity, OrbitArcPoints, UniformFieldLoad, VerifyDesignIronOnly
 
 RESULTS = Path(__file__).with_name("results_design_loop_lane.json")
 
@@ -47,23 +47,23 @@ def study():
     SetNumThreads(4)
     chi_iron = 1000.0
     span = (pi / 12, pi / 2 - pi / 12)
-    obj_pts, obj_radial = orbit_arc_points(0.115, 0.0, 7, span=span)
-    pair_pts, pair_wts = gradient_pair_points(
+    obj_pts, obj_radial = OrbitArcPoints(0.115, 0.0, 7, span=span)
+    pair_pts, pair_wts = GradientPairPoints(
         obj_pts, np.full(len(obj_pts), 1.0 / len(obj_pts)), delta=0.01,
         direction=obj_radial)
     con_radii = (0.08, 0.10)
 
     def state_builder(fes):
-        return uniform_field_load(fes, (0.0, 0.0, 1.0e5))
+        return UniformFieldLoad(fes, (0.0, 0.0, 1.0e5))
 
     def objective_builder(fes):
-        return field_functional_load(fes, pair_pts, pair_wts, axis=2,
+        return FieldFunctionalLoad(fes, pair_pts, pair_wts, axis=2,
                                      scale=MU0, bonus_intorder=10)
 
     def constraint_builder(radius):
         def build(fes):
-            cpts, _ = orbit_arc_points(radius, 0.0, 7, span=span)
-            return field_functional_load(
+            cpts, _ = OrbitArcPoints(radius, 0.0, 7, span=span)
+            return FieldFunctionalLoad(
                 fes, cpts, np.full(len(cpts), 1.0 / len(cpts)), axis=2,
                 scale=MU0, bonus_intorder=10)
         return build
@@ -78,14 +78,14 @@ def study():
         cons = [b(fes) for b in con_builders]
         filt = HelmholtzFilter(mesh, radius=0.012)
         lin0 = prob.linearize(
-            density_to_s(filt.apply(np.full(prob.n_el, 0.5)), chi_iron),
+            MapDensityToInverseSusceptibility(filt.apply(np.full(prob.n_el, 0.5)), chi_iron),
             f_state, [f_obj] + cons)
         targets = [float(v) for v in lin0.values[1:]]
-        result = optimize_density(prob, f_state, f_obj, cons, targets,
+        result = OptimizeDensity(prob, f_state, f_obj, cons, targets,
                                   chi_iron=chi_iron, volume_fraction=0.5,
                                   density_filter=filt, move_limit=0.1,
                                   max_iterations=30)
-        verification = verify_design_iron_only(
+        verification = VerifyDesignIronOnly(
             prob, result.density, state_builder,
             [objective_builder] + con_builders, chi_iron=chi_iron,
             density_filter=filt, gram_kwargs=dict(eps=1e-7))

@@ -10,9 +10,9 @@ _native = pytest.importorskip("radia._radia_pybind")
 Box = occ.Box
 Pnt = occ.Pnt
 PlanarDesignOrbit = orbit_module.PlanarDesignOrbit
-bishop_rmf_frame = beam_module.bishop_rmf_frame
-build_curvilinear_beam_mesh = beam_module.build_curvilinear_beam_mesh
-project_design_orbit_gauge = beam_module.project_design_orbit_gauge
+BuildBishopRotationMinimizingFrame = beam_module.BuildBishopRotationMinimizingFrame
+BuildCurvilinearBeamMesh = beam_module.BuildCurvilinearBeamMesh
+ProjectDesignOrbitGauge = beam_module.ProjectDesignOrbitGauge
 
 
 def _arc_orbit(n_station=7):
@@ -34,7 +34,7 @@ def _arc_orbit(n_station=7):
 
 def test_planar_bishop_frame_keeps_y_normal_to_median_plane():
     orbit = _arc_orbit()
-    frame = bishop_rmf_frame(
+    frame = BuildBishopRotationMinimizingFrame(
         orbit.positions,
         orbit.tangents,
         initial_horizontal=np.cross(orbit.bend_axis, orbit.tangents[0]),
@@ -63,7 +63,7 @@ def test_double_reflection_survives_straight_to_curved_transition():
     tangents = np.array(
         [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.98, 0.0, 0.20]]
     )
-    frame = bishop_rmf_frame(
+    frame = BuildBishopRotationMinimizingFrame(
         positions, tangents, initial_horizontal=[0.0, 0.0, -1.0]
     )
 
@@ -78,7 +78,7 @@ def test_double_reflection_survives_straight_to_curved_transition():
 
 def test_curvilinear_beam_mesh_lofts_centered_rmf_sections():
     orbit = _arc_orbit()
-    result = build_curvilinear_beam_mesh(
+    result = BuildCurvilinearBeamMesh(
         orbit,
         half_width_m=0.008,
         half_height_m=0.004,
@@ -126,7 +126,7 @@ def test_curvilinear_beam_mesh_lofts_centered_rmf_sections():
 
 
 def test_curvilinear_mesh_accepts_p6_hcurl_vector_potential():
-    result = build_curvilinear_beam_mesh(
+    result = BuildCurvilinearBeamMesh(
         _arc_orbit(n_station=4),
         half_width_m=0.008,
         half_height_m=0.004,
@@ -167,7 +167,7 @@ def test_curvilinear_mesh_rejects_nonpositive_or_even_vertical_layers(
     vertical_layers,
 ):
     with pytest.raises(ValueError, match="positive odd integer"):
-        build_curvilinear_beam_mesh(
+        BuildCurvilinearBeamMesh(
             _arc_orbit(n_station=4),
             half_width_m=0.008,
             half_height_m=0.004,
@@ -180,7 +180,7 @@ def test_curvilinear_mesh_rejects_nonpositive_or_even_vertical_layers(
 @pytest.mark.parametrize("subdivisions", [0, -1])
 def test_curvilinear_mesh_rejects_invalid_horizontal_subdivisions(subdivisions):
     with pytest.raises(ValueError, match="positive integer"):
-        build_curvilinear_beam_mesh(
+        BuildCurvilinearBeamMesh(
             _arc_orbit(n_station=4),
             half_width_m=0.008,
             half_height_m=0.004,
@@ -191,7 +191,7 @@ def test_curvilinear_mesh_rejects_invalid_horizontal_subdivisions(subdivisions):
 
 
 def test_p6_hp_mesh_covers_twenty_millimetre_transverse_aperture():
-    result = build_curvilinear_beam_mesh(
+    result = BuildCurvilinearBeamMesh(
         _arc_orbit(n_station=4),
         half_width_m=0.020,
         half_height_m=0.020,
@@ -215,7 +215,7 @@ def test_p6_hp_mesh_covers_twenty_millimetre_transverse_aperture():
 
 
 def _validate_p5_design_orbit_gauge_zeroes_As_Ay_without_changing_curl():
-    result = build_curvilinear_beam_mesh(
+    result = BuildCurvilinearBeamMesh(
         _arc_orbit(n_station=5),
         half_width_m=0.008,
         half_height_m=0.004,
@@ -230,7 +230,7 @@ def _validate_p5_design_orbit_gauge_zeroes_As_Ay_without_changing_curl():
         )
     )
     with ng.TaskManager():
-        gauged = project_design_orbit_gauge(
+        gauged = ProjectDesignOrbitGauge(
             vector_potential,
             result,
             order=5,
@@ -257,7 +257,7 @@ def test_python_rmf_matches_earlytimes_native_frame():
         [[1.0, 0.0, 0.1], [1.0, 0.0, 0.2], [1.0, 0.0, 0.3]]
     )
     seed = np.array([0.0, 1.0, 0.0])
-    frame = bishop_rmf_frame(
+    frame = BuildBishopRotationMinimizingFrame(
         positions, tangents, initial_horizontal=seed
     )
 

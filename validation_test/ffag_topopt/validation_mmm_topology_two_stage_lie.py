@@ -69,8 +69,8 @@ def run(args):
 
     from radia.accelerator_lie_topopt import (
         PlanarFourthOrderLieMapObjective,
-        fourth_order_lie_map_from_multipoles,
-        planar_orbit_quartic_multipole_observations,
+        FourthOrderLieMapFromMultipoles,
+        PlanarOrbitQuarticMultipoleObservations,
     )
     from radia.accelerator_magnet_topopt import PlanarDesignOrbit
     from radia import MU0
@@ -126,7 +126,7 @@ def run(args):
         bend_axis=np.asarray([0.0, 1.0, 0.0]),
     )
     observations, response_weights = (
-        planar_orbit_quartic_multipole_observations(
+        PlanarOrbitQuarticMultipoleObservations(
             orbit, sample_radius=args.sample_radius_mm*1.0e-3))
     response_weights = MU0*np.asarray(response_weights, dtype=float)
     full_active = np.ones(mesh.ne, dtype=bool)
@@ -270,25 +270,25 @@ def run(args):
             active_elements=initial_active,
             solve_tolerance=args.solve_tolerance,
         ))
-    target_map = fourth_order_lie_map_from_multipoles(
+    target_map = FourthOrderLieMapFromMultipoles(
         target_system["raw"],
         orbit.segment_lengths,
         orbit.magnetic_rigidity,
         maximum_step_m=0.005,
     )
-    undeformed_map = fourth_order_lie_map_from_multipoles(
+    undeformed_map = FourthOrderLieMapFromMultipoles(
         undeformed_full["raw"],
         orbit.segment_lengths,
         orbit.magnetic_rigidity,
         maximum_step_m=0.005,
     )
-    initial_map = fourth_order_lie_map_from_multipoles(
+    initial_map = FourthOrderLieMapFromMultipoles(
         initial_raw,
         orbit.segment_lengths,
         orbit.magnetic_rigidity,
         maximum_step_m=0.005,
     )
-    stage_full_map = fourth_order_lie_map_from_multipoles(
+    stage_full_map = FourthOrderLieMapFromMultipoles(
         stage_system["raw"],
         orbit.segment_lengths,
         orbit.magnetic_rigidity,

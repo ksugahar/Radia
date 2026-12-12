@@ -7,12 +7,12 @@ from radia.accelerator_taylor_topopt import (
     DecoupledFirstOrderTarget,
     PlanarSecondOrderTaylorMapObjective,
     Symplectic2x2KAN,
-    certify_decoupled_first_order_reachability,
-    optimize_hdiv_mmm_magnet_from_second_order_taylor_map,
-    planar_orbit_multipole_observations,
-    run_second_order_taylor_material_inverse_pipeline,
-    second_order_taylor_map_from_multipoles,
-    solve_decoupled_first_order_continuation,
+    CertifyDecoupledFirstOrderReachability,
+    OptimizeHDivMMMMagnetFromSecondOrderTaylorMap,
+    PlanarOrbitMultipoleObservations,
+    RunSecondOrderTaylorMaterialInversePipeline,
+    SecondOrderTaylorMapFromMultipoles,
+    SolveDecoupledFirstOrderContinuation,
 )
 
 
@@ -26,7 +26,7 @@ def _straight_orbit(length=0.08, rigidity=3.0):
 
 
 def _xy_objective(orbit, wanted):
-    target = second_order_taylor_map_from_multipoles(
+    target = SecondOrderTaylorMapFromMultipoles(
         wanted, orbit.segment_lengths, orbit.magnetic_rigidity, maximum_step_m=0.01
     )
     return PlanarSecondOrderTaylorMapObjective(
@@ -44,7 +44,7 @@ def _xy_objective(orbit, wanted):
 
 def test_nine_point_harmonic_rows_recover_normal_and_skew_multipoles():
     orbit = _straight_orbit()
-    points, weights = planar_orbit_multipole_observations(orbit, sample_radius=0.01)
+    points, weights = PlanarOrbitMultipoleObservations(orbit, sample_radius=0.01)
     coefficients = np.array([0.2, 1.1, -0.4, 2.3, 0.7])
     coordinate = points[:, 0] + 1.0j * points[:, 1]
     complex_field = (
@@ -83,7 +83,7 @@ def test_second_order_R_T_forward_ad_matches_centered_difference():
         ]
     )
     lengths = np.array([0.03, 0.04])
-    differentiated = second_order_taylor_map_from_multipoles(
+    differentiated = SecondOrderTaylorMapFromMultipoles(
         raw, lengths, 3.0, maximum_step_m=0.01
     )
 
@@ -100,10 +100,10 @@ def test_second_order_R_T_forward_ad_matches_centered_difference():
         step = 1.0e-6 * max(1.0, abs(raw[parameter]))
         direction = np.zeros_like(raw)
         direction[parameter] = step
-        plus = second_order_taylor_map_from_multipoles(
+        plus = SecondOrderTaylorMapFromMultipoles(
             raw + direction, lengths, 3.0, maximum_step_m=0.01
         )
-        minus = second_order_taylor_map_from_multipoles(
+        minus = SecondOrderTaylorMapFromMultipoles(
             raw - direction, lengths, 3.0, maximum_step_m=0.01
         )
         np.testing.assert_allclose(
@@ -158,7 +158,7 @@ def test_decoupled_first_order_rank_certificate_rejects_drift_and_accepts_seed()
     count = 8
     lengths = np.full(count, 0.08)
     drift = np.zeros((5, count))
-    drift_certificate = certify_decoupled_first_order_reachability(
+    drift_certificate = CertifyDecoupledFirstOrderReachability(
         drift.reshape(-1),
         lengths,
         3.0,
@@ -171,7 +171,7 @@ def test_decoupled_first_order_rank_certificate_rejects_drift_and_accepts_seed()
     seeded[1] = np.asarray(
         [70.5, -123.0, 0.0, -157.0, -8.33, 106.0, 131.0, 0.1]
     )
-    seeded_certificate = certify_decoupled_first_order_reachability(
+    seeded_certificate = CertifyDecoupledFirstOrderReachability(
         seeded.reshape(-1),
         lengths,
         3.0,
@@ -190,10 +190,10 @@ def test_decoupled_first_order_rank_certificate_rejects_drift_and_accepts_seed()
         minus = seeded.copy()
         plus[1, direction] += step
         minus[1, direction] -= step
-        plus_parameters = certify_decoupled_first_order_reachability(
+        plus_parameters = CertifyDecoupledFirstOrderReachability(
             plus.reshape(-1), lengths, 3.0, maximum_step_m=0.008
         ).parameters
-        minus_parameters = certify_decoupled_first_order_reachability(
+        minus_parameters = CertifyDecoupledFirstOrderReachability(
             minus.reshape(-1), lengths, 3.0, maximum_step_m=0.008
         ).parameters
         finite_difference = (plus_parameters - minus_parameters) / (2.0 * step)
@@ -207,7 +207,7 @@ def test_decoupled_first_order_rank_certificate_rejects_drift_and_accepts_seed()
     drift_target = DecoupledFirstOrderTarget.from_matrix(
         drift_certificate.transfer_matrix
     )
-    rejected = solve_decoupled_first_order_continuation(
+    rejected = SolveDecoupledFirstOrderContinuation(
         drift.reshape(-1),
         lengths,
         3.0,
@@ -226,7 +226,7 @@ def test_rank6_continuation_reaches_random_nearby_decoupled_targets():
     seeded[1] = np.asarray(
         [70.5, -123.0, 0.0, -157.0, -8.33, 106.0, 131.0, 0.1]
     )
-    certificate = certify_decoupled_first_order_reachability(
+    certificate = CertifyDecoupledFirstOrderReachability(
         seeded.reshape(-1),
         lengths,
         3.0,
@@ -243,7 +243,7 @@ def test_rank6_continuation_reaches_random_nearby_decoupled_targets():
             Symplectic2x2KAN(*wanted[3:6]),
             wanted[6],
         )
-        result = solve_decoupled_first_order_continuation(
+        result = SolveDecoupledFirstOrderContinuation(
             seeded.reshape(-1),
             lengths,
             3.0,
@@ -279,7 +279,7 @@ def test_second_order_pipeline_selects_skew_xy_material_column():
         )
     )
 
-    result = run_second_order_taylor_material_inverse_pipeline(
+    result = RunSecondOrderTaylorMaterialInversePipeline(
         objective,
         current,
         candidate_elements=np.array([10, 11]),
@@ -361,7 +361,7 @@ def test_whole_hex_topology_controls_R_and_xy_second_order_T():
     objective = _xy_objective(orbit, wanted)
     volumes = np.asarray(ng.Integrate(1.0, mesh, element_wise=True))
 
-    result = optimize_hdiv_mmm_magnet_from_second_order_taylor_map(
+    result = OptimizeHDivMMMMagnetFromSecondOrderTaylorMap(
         objective,
         charge_gram=gram,
         fes=fes,

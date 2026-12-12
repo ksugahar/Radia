@@ -382,11 +382,11 @@ The reduced target family is available without an air volume mesh:
 
     from radia.ffag_topopt import (
         FFAGSoftEdgeCellSpec,
-        build_ffag_cell_target_family,
+        BuildFFAGCellTargetFamily,
     )
 
-    spec = FFAGSoftEdgeCellSpec.bell_abell(full_gap_m=0.10)
-    family = build_ffag_cell_target_family(
+    spec = FFAGSoftEdgeCellSpec.BellAbell(full_gap_m=0.10)
+    family = BuildFFAGCellTargetFamily(
         [31.0, 140.0, 250.0], spec=spec, n_segments=256,
         bend_field_band=2e-3, transfer_matrix_band=2e-3)
 
@@ -397,8 +397,8 @@ offset, sampled soft-edge field, and cell map at every energy.
 analytic `transform` and `transform_jacobian` consumed by the binary master.
 
 For a BDM1 iron candidate mesh, build all physical vacuum rows with
-`build_multi_orbit_field_response_matrix(...)`, then call
-`optimize_hdiv_mmm_magnet_from_transfer_matrices(...)`.  The latter sends one
+`BuildMultiOrbitFieldResponseMatrix(...)`, then call
+`OptimizeHDivMMMMagnetFromTransferMatrices(...)`.  The latter sends one
 fused multi-momentum contract to the existing whole-element Schur,
 ACA--QR--TSVD, and 0--1 LP driver.  The optimizer does not finite-difference a
 design variable.  A completed design must still recover the full-field closed

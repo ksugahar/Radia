@@ -15,19 +15,19 @@ import numpy as np
 import pytest
 
 ng = pytest.importorskip("ngsolve")
-pytest.importorskip("radia")
+radia = pytest.importorskip("radia")
 
 from netgen.occ import OCCGeometry, Pnt, Sphere  # noqa: E402
 from ngsolve import HDiv, InnerProduct, Mesh, SetNumThreads, TaskManager  # noqa: E402
 
 from radia.ffag_topopt import FFAGCyclicDensityMap  # noqa: E402
 from radia import MU0
-from radia.isochronous_topopt import CHI_MIN, DensityAdjointVIM, HelmholtzFilter, HeavisideProjection, _accept_deep_restoration, _solve_minimax_lp_update, demag_field_from_solution, demag_field_evaluator, density_gradient_from_s_gradient, density_discreteness, density_to_s, field_functional_load, gradient_pair_points, iron_only_verification_ready, iron_only_mesh, optimize_density, orbit_arc_points, uniform_field_load, verify_design_iron_only, track_sector_orbit, sector_linear_optics, combined_function_exit_metrics, combined_function_exit_metrics_from_field_response, combined_function_linear_optics, combined_function_transfer_map, combined_function_transfer_map_from_field_response, design_combined_function_transfer_map_target, design_achromatic_gradient_profile, straightened_bend_validation, isochronous_increment_targets, isochronous_total_field_bands, isochronous_profile_metrics, transfer_map_reachability
+from radia.isochronous_topopt import CHI_MIN, DensityAdjointVIM, HelmholtzFilter, HeavisideProjection, _accept_deep_restoration, _solve_minimax_lp_update, DemagnetizingFieldEvaluator, ComputeDensityGradientFromInverseSusceptibilityGradient, DensityDiscreteness, MapDensityToInverseSusceptibility, FieldFunctionalLoad, GradientPairPoints, IronOnlyVerificationReady, IronOnlyMesh, OptimizeDensity, OrbitArcPoints, UniformFieldLoad, VerifyDesignIronOnly, TrackSectorOrbit, ComputeSectorLinearOptics, ComputeCombinedFunctionExitMetrics, CombinedFunctionExitMetricsFromFieldResponse, ComputeCombinedFunctionLinearOptics, ComputeCombinedFunctionTransferMap, CombinedFunctionTransferMapFromFieldResponse, DesignCombinedFunctionTransferMapTarget, DesignAchromaticGradientProfile, ValidateStraightenedBend, IsochronousIncrementTargets, IsochronousTotalFieldBands, IsochronousProfileMetrics, ComputeTransferMapReachability
 
 
 def test_combined_function_sector_map_and_analytic_gradient_chain():
     rho=2.3;theta=0.41
-    optics=combined_function_linear_optics(
+    optics=ComputeCombinedFunctionLinearOptics(
         [1.0/rho],[0.0],[rho*theta],gradient_jacobian=[[1.0]])
     np.testing.assert_allclose(
         optics.dispersion[-1],
@@ -38,8 +38,8 @@ def test_combined_function_sector_map_and_analytic_gradient_chain():
     assert optics.radial_stable and not optics.vertical_stable
 
     step=2e-6
-    plus=combined_function_linear_optics([1/rho],[step],[rho*theta])
-    minus=combined_function_linear_optics([1/rho],[-step],[rho*theta])
+    plus=ComputeCombinedFunctionLinearOptics([1/rho],[step],[rho*theta])
+    minus=ComputeCombinedFunctionLinearOptics([1/rho],[-step],[rho*theta])
     fd=(plus.dispersion[-1]-minus.dispersion[-1])/(2*step)
     np.testing.assert_allclose(optics.endpoint_jacobian[:,0],fd,
                                rtol=2e-9,atol=2e-11)
@@ -52,7 +52,7 @@ def test_combined_function_exit_metrics_match_sector_and_score_drift():
     radius = 1.0 / curvature
     score_drift = 0.3
 
-    metrics = combined_function_exit_metrics(
+    metrics = ComputeCombinedFunctionExitMetrics(
         [curvature], [0.0], [length],
         reference_curvature=curvature,
         downstream_drift=score_drift,
@@ -70,7 +70,7 @@ def test_combined_function_exit_metrics_match_sector_and_score_drift():
 
 
 def test_positive_curvature_error_bends_central_orbit_opposite_dispersion():
-    metrics = combined_function_exit_metrics(
+    metrics = ComputeCombinedFunctionExitMetrics(
         [0.08], [0.0], [0.2], reference_curvature=0.05)
     assert metrics.psi0_rad < 0.0
     assert metrics.x0_m < 0.0
@@ -93,7 +93,7 @@ def test_combined_function_four_response_jacobian_is_analytic():
         [-0.02, 0.06],
         [0.03, 0.01],
     ])
-    metrics = combined_function_exit_metrics(
+    metrics = ComputeCombinedFunctionExitMetrics(
         curvature, gradient, lengths,
         reference_curvature=reference,
         downstream_drift=0.3,
@@ -106,14 +106,14 @@ def test_combined_function_four_response_jacobian_is_analytic():
     step = 1.0e-6
     finite_difference = np.empty_like(metrics.response_jacobian)
     for parameter in range(curvature_jacobian.shape[1]):
-        plus = combined_function_exit_metrics(
+        plus = ComputeCombinedFunctionExitMetrics(
             curvature + step * curvature_jacobian[:, parameter],
             gradient + step * gradient_jacobian[:, parameter],
             lengths,
             reference_curvature=reference,
             downstream_drift=0.3,
         )
-        minus = combined_function_exit_metrics(
+        minus = ComputeCombinedFunctionExitMetrics(
             curvature - step * curvature_jacobian[:, parameter],
             gradient - step * gradient_jacobian[:, parameter],
             lengths,
@@ -142,14 +142,14 @@ def test_hdiv_field_response_fuses_into_four_optics_rows_with_charge_sign():
         [1.0, -2.0],
         [-0.5, 0.4],
     ])
-    fused = combined_function_exit_metrics_from_field_response(
+    fused = CombinedFunctionExitMetricsFromFieldResponse(
         np.r_[bz, gradient], lengths, rigidity,
         reference_curvature=0.06,
         downstream_drift=0.2,
         field_response_jacobian=field_jacobian,
         curvature_sign=-1.0,
     )
-    direct = combined_function_exit_metrics(
+    direct = ComputeCombinedFunctionExitMetrics(
         -bz / rigidity, -gradient / rigidity, lengths,
         reference_curvature=0.06,
         downstream_drift=0.2,
@@ -165,7 +165,7 @@ def test_combined_function_transfer_map_matches_uniform_sector():
     radius = 2.3
     angle = 0.41
     length = radius * angle
-    result = combined_function_transfer_map(
+    result = ComputeCombinedFunctionTransferMap(
         [1.0 / radius], [0.0], [length])
     matrix = result.matrix
     expected_radial = np.array([
@@ -203,7 +203,7 @@ def test_transfer_map_field_chain_uses_forward_ad_jacobian():
     length_jacobian = np.array([
         [0.03, -0.02], [-0.01, 0.04], [0.02, 0.01],
     ])
-    differentiated = combined_function_transfer_map_from_field_response(
+    differentiated = CombinedFunctionTransferMapFromFieldResponse(
         field, lengths, rigidity,
         field_response_jacobian=field_jacobian,
         segment_length_jacobian=length_jacobian,
@@ -217,11 +217,11 @@ def test_transfer_map_field_chain_uses_forward_ad_jacobian():
     step = 1.0e-6
     finite_difference = np.empty_like(differentiated.response_jacobian)
     for parameter in range(field_jacobian.shape[1]):
-        plus = combined_function_transfer_map_from_field_response(
+        plus = CombinedFunctionTransferMapFromFieldResponse(
             field + step * field_jacobian[:, parameter],
             lengths + step * length_jacobian[:, parameter], rigidity,
             curvature_sign=-1.0)
-        minus = combined_function_transfer_map_from_field_response(
+        minus = CombinedFunctionTransferMapFromFieldResponse(
             field - step * field_jacobian[:, parameter],
             lengths - step * length_jacobian[:, parameter], rigidity,
             curvature_sign=-1.0)
@@ -233,7 +233,7 @@ def test_transfer_map_field_chain_uses_forward_ad_jacobian():
 
 
 def test_transfer_map_reachability_rejects_uncontrolled_matrix_entry():
-    failed = transfer_map_reachability(
+    failed = ComputeTransferMapReachability(
         [0.0, 0.0], [[1.0, 0.0], [0.0, 0.0]],
         [1.0, 1.0], [1.0, 1.0], acceptance_ratio=0.5)
     assert failed.numerical_rank == 1
@@ -241,7 +241,7 @@ def test_transfer_map_reachability_rejects_uncontrolled_matrix_entry():
     np.testing.assert_allclose(failed.residual, [0.0, -1.0])
     assert not failed.reachable
 
-    passed = transfer_map_reachability(
+    passed = ComputeTransferMapReachability(
         [0.0, 0.0], [[1.0], [0.0]], [1.0, 0.0], [1.0, 1.0])
     assert passed.reachable
 
@@ -254,10 +254,10 @@ def test_transfer_map_reachability_aca_qr_tsvd_matches_dense_oracle():
         np.array([0.3, -0.1, 0.9, 0.2, -0.7, 0.4]), second)
     target_step = np.array([0.2, -0.15, 0.1, 0.05, -0.08])
     target = matrix @ target_step
-    dense = transfer_map_reachability(
+    dense = ComputeTransferMapReachability(
         np.zeros(6), matrix, target, np.ones(6),
         relative_tolerance=1e-11, method="dense")
-    compressed = transfer_map_reachability(
+    compressed = ComputeTransferMapReachability(
         np.zeros(6), matrix, target, np.ones(6),
         relative_tolerance=1e-9, method="aca_qr_tsvd",
         aca_tolerance=1e-13)
@@ -289,11 +289,11 @@ def test_transfer_map_reachability_completes_aca_pivot_breakdown(monkeypatch):
 
     monkeypatch.setattr(stream_function, "aca_tsvd", rank_one_seed)
     target = matrix@np.array([0.2, -0.1, 0.05])
-    completed = transfer_map_reachability(
+    completed = ComputeTransferMapReachability(
         np.zeros(4), matrix, target, np.ones(4),
         relative_tolerance=1.0e-11, method="aca_qr_tsvd",
         aca_tolerance=1.0e-13)
-    dense = transfer_map_reachability(
+    dense = ComputeTransferMapReachability(
         np.zeros(4), matrix, target, np.ones(4),
         relative_tolerance=1.0e-11, method="dense")
 
@@ -309,7 +309,7 @@ def test_transfer_map_reachability_completes_aca_pivot_breakdown(monkeypatch):
 def test_ideal_optics_calculates_realisable_achromatic_transfer_target():
     radial = np.array([[0.0, -3.0], [1.0 / 3.0, 0.0]])
     vertical = np.array([[0.0, 4.0], [-0.25, 0.0]])
-    design = design_combined_function_transfer_map_target(
+    design = DesignCombinedFunctionTransferMapTarget(
         length=8.0, bend_angle=np.pi / 6.0,
         radial_matrix=radial, vertical_matrix=vertical,
         n_segments=16, normalized_gradient_limit=12.0)
@@ -332,7 +332,7 @@ def test_ideal_optics_calculates_realisable_achromatic_transfer_target():
 
 
 def test_analytic_achromatic_gradient_design_has_zero_endpoint_eta():
-    design=design_achromatic_gradient_profile(
+    design=DesignAchromaticGradientProfile(
         length=4.0,bend_angle=np.pi/6,n_segments=4,
         normalized_gradient_limit=5.0)
     optics=design.optics
@@ -345,7 +345,7 @@ def test_analytic_achromatic_gradient_design_has_zero_endpoint_eta():
 
 
 def test_analytic_achromatic_gradient_design_supports_reachable_sign_branch():
-    design=design_achromatic_gradient_profile(
+    design=DesignAchromaticGradientProfile(
         length=4.0,bend_angle=np.pi/6,n_segments=4,
         normalized_gradient_limit=5.0,
         initial_normalized_gradient=[-2.3,2.85,.5,1.9],
@@ -360,7 +360,7 @@ def test_iron_only_mesh_extracts_hex_and_names_shape_boundaries():
     from ngsolve.meshes import MakeStructured3DMesh
     mesh=MakeStructured3DMesh(hexes=True,nx=2,ny=1,nz=1)
     keep=np.array([True,False])
-    extracted=iron_only_mesh(
+    extracted=IronOnlyMesh(
         mesh,keep,boundary_classifier=lambda center,normal:
         "pole" if normal[0]>0.9 else "fixed")
     assert extracted.ne==1
@@ -371,7 +371,7 @@ def test_iron_only_mesh_extracts_hex_and_names_shape_boundaries():
 def test_iron_only_mesh_can_handoff_active_hexes_as_conforming_tets():
     from ngsolve.meshes import MakeStructured3DMesh
     mesh=MakeStructured3DMesh(hexes=True,nx=2,ny=1,nz=1)
-    extracted=iron_only_mesh(
+    extracted=IronOnlyMesh(
         mesh,np.array([True,False]),tetrahedralize_hex=True,
         boundary_classifier=lambda center,normal:
         "pole" if normal[0]>0.9 else "fixed")
@@ -395,10 +395,10 @@ def test_heaviside_projection_chain_and_grayness_gate():
     np.testing.assert_allclose(analytic, fd, rtol=2e-8, atol=2e-10)
     projected = projection.apply(rho)
     assert np.all(np.diff(projected)>0) and np.all((projected>=0)&(projected<=1))
-    ready, metrics = iron_only_verification_ready([0., 0.02, .98, 1.])
+    ready, metrics = IronOnlyVerificationReady([0., 0.02, .98, 1.])
     assert ready and metrics["intermediate_fraction"] == 0.0
-    ready, metrics = iron_only_verification_ready(np.full(20, .5))
-    assert not ready and metrics == density_discreteness(np.full(20, .5))
+    ready, metrics = IronOnlyVerificationReady(np.full(20, .5))
+    assert not ready and metrics == DensityDiscreteness(np.full(20, .5))
 
 
 @pytest.fixture(scope="module")
@@ -414,11 +414,11 @@ def problem():
         orbit = np.stack([1.6 * np.cos(theta), 1.6 * np.sin(theta),
                           0.3 * np.ones_like(theta)], axis=1)
         w_orbit = np.array([1.0, -0.7, 1.3, 0.5, -1.1, 0.9])
-        pts, wts = gradient_pair_points(orbit, w_orbit, delta=0.1, axis=0)
-        f_state = uniform_field_load(fes, (0.0, 0.0, 1.0))
-        f_adj = field_functional_load(fes, pts, wts, axis=2, scale=MU0,
+        pts, wts = GradientPairPoints(orbit, w_orbit, delta=0.1, axis=0)
+        f_state = UniformFieldLoad(fes, (0.0, 0.0, 1.0))
+        f_adj = FieldFunctionalLoad(fes, pts, wts, axis=2, scale=MU0,
                                       bonus_intorder=10)
-        base = prob.objective_and_gradient(s0, f_state, f_adj)
+        base = prob.ObjectiveAndGradient(s0, f_state, f_adj)
     return SimpleNamespace(mesh=mesh, fes=fes, prob=prob, s0=s0,
                            dipole_points=pts, dipole_weights=wts,
                            f_state=f_state, f_adj=f_adj, base=base, rng=rng)
@@ -475,8 +475,7 @@ def test_adjoint_gradient_per_element_fd(problem):
 def test_reciprocity_matches_cpp_field_evaluator(problem):
     """f_adj^T m == MU0 * sum_i w_i H_d[m]_z(x_i) via the independent C++ path."""
     with TaskManager():
-        H_d = demag_field_from_solution(problem.prob.demag, problem.base.gfM,
-                                        problem.dipole_points)
+        H_d = DemagnetizingFieldEvaluator(problem.prob.demag, problem.base.gfM)(problem.dipole_points)
     independent = float(MU0 * np.dot(problem.dipole_weights, H_d[:, 2]))
     rel = abs(problem.base.objective - independent) / abs(independent)
     assert rel < 1e-7, (problem.base.objective, independent, rel)
@@ -484,8 +483,15 @@ def test_reciprocity_matches_cpp_field_evaluator(problem):
 
 def test_reusable_demag_field_evaluator_matches_batch_path(problem):
     points = problem.dipole_points[:3]
-    reusable = demag_field_evaluator(problem.prob.demag, problem.base.gfM)
-    batch = demag_field_from_solution(problem.prob.demag, problem.base.gfM, points)
+    reusable = DemagnetizingFieldEvaluator(problem.prob.demag, problem.base.gfM)
+    result = {
+        "gfM": problem.base.gfM,
+        "order": int(problem.prob.demag.space.globalorder),
+        "_charge_gram": problem.prob.demag._G,
+        "_m_coefficients": np.ascontiguousarray(
+            problem.base.gfM.vec.FV().NumPy(), dtype=np.float64),
+    }
+    batch = radia.Field(result, "h", points, algorithm="direct")
     np.testing.assert_allclose(reusable(points), batch, rtol=0.0, atol=0.0)
     np.testing.assert_allclose(reusable(points[0]), batch[0], rtol=0.0, atol=0.0)
 
@@ -503,8 +509,7 @@ def test_native_flat_tet_field_functional_rows_match_exact_batch(broken_problem)
         rows=np.asarray(
             broken_problem.prob.demag._G.configured_field_functional_rows(
                 points,weights),dtype=float)
-        field=demag_field_from_solution(
-            broken_problem.prob.demag,gf,points)
+        field=DemagnetizingFieldEvaluator(broken_problem.prob.demag, gf)(points)
     expected=np.einsum("rpc,pc->r",weights,field)
     assert rows.shape==(3,broken_problem.fes.ndof)
     assert rows.flags.c_contiguous
@@ -551,7 +556,7 @@ def test_native_affine_hex_bdm1_field_functional_rows_match_exact_batch():
             far_points,far_weights[None,:,:]))[0]
         reciprocal=np.zeros(fes.ndof)
         for axis in range(3):
-            reciprocal+=field_functional_load(
+            reciprocal+=FieldFunctionalLoad(
                 fes,far_points,far_weights[:,axis],axis=axis,scale=1.0,
                 bonus_intorder=14).vec.FV().NumPy()
     np.testing.assert_allclose(far_row,reciprocal,rtol=3e-9,atol=3e-11)
@@ -594,7 +599,7 @@ def test_native_affine_hex_bdm2_field_functional_rows_match_exact_batch():
             far_points,far_weights[None,:,:]))[0]
         reciprocal=np.zeros(fes.ndof)
         for axis in range(3):
-            reciprocal+=field_functional_load(
+            reciprocal+=FieldFunctionalLoad(
                 fes,far_points,far_weights[:,axis],axis=axis,scale=1.0,
                 bonus_intorder=20).vec.FV().NumPy()
     np.testing.assert_allclose(far_row,reciprocal,rtol=3e-8,atol=3e-10)
@@ -669,7 +674,7 @@ def test_native_polynomial_field_is_accurate_far_from_the_source(hexes,order):
     with TaskManager():
         for index,point in enumerate(points):
             for axis in range(3):
-                reference[index,axis]=field_functional_load(
+                reference[index,axis]=FieldFunctionalLoad(
                     fes,point[None,:],np.array([1.0]),axis=axis,scale=1.0,
                     bonus_intorder=30).vec.FV().NumPy()@coefficients
     scale=np.linalg.norm(reference,axis=1)[:,None]
@@ -731,7 +736,7 @@ def test_native_flat_tet_field_rows_are_finite_on_coplanar_panel_extension():
     from ngsolve.meshes import MakeStructured3DMesh
 
     parent=MakeStructured3DMesh(hexes=True,nx=2,ny=1,nz=1)
-    mesh=iron_only_mesh(
+    mesh=IronOnlyMesh(
         parent,np.array([True,False]),tetrahedralize_hex=True)
     fes=ng.HDiv(mesh,order=1)
     point=np.array([[0.25,-0.25,0.0]],dtype=float)
@@ -753,7 +758,7 @@ def test_native_flat_tet_field_rows_are_finite_on_coplanar_panel_extension():
 def test_warm_start_reproduces_and_saves_iterations(problem):
     """Warm-started re-solve at the same design matches and converges fast."""
     with TaskManager():
-        again = problem.prob.objective_and_gradient(
+        again = problem.prob.ObjectiveAndGradient(
             problem.s0, problem.f_state, problem.f_adj, warm=problem.base)
     rel = abs(again.objective - problem.base.objective) / abs(problem.base.objective)
     assert rel < 1e-9
@@ -836,7 +841,7 @@ def test_native_batched_multi_rhs_is_row_major_and_true_residual(problem):
 
 def test_dipole_point_inside_mesh_raises(problem):
     with pytest.raises(ValueError, match="INSIDE"):
-        field_functional_load(problem.fes, [[0.0, 0.0, 0.0]], [1.0])
+        FieldFunctionalLoad(problem.fes, [[0.0, 0.0, 0.0]], [1.0])
 
 
 def test_wrong_design_vector_raises(problem):
@@ -901,22 +906,22 @@ def test_broken_rt0_is_reduced_complete_topology_space(problem):
 
 def test_density_mapping_floor_and_chain_rule():
     chi_iron = 100.0
-    s = density_to_s(np.array([0.0, 1.0, 0.5]), chi_iron)
+    s = MapDensityToInverseSusceptibility(np.array([0.0, 1.0, 0.5]), chi_iron)
     assert s[0] == pytest.approx(1.0 / CHI_MIN)
     assert s[1] == pytest.approx(1.0 / chi_iron)
     rho = np.array([0.1, 0.4, 0.9])
     grad_s = np.array([2.0, -1.0, 0.5])
     h = 1e-7
-    fd = (grad_s * (density_to_s(rho + h, chi_iron)
-                    - density_to_s(rho - h, chi_iron)) / (2.0 * h))
-    chain = density_gradient_from_s_gradient(rho, grad_s, chi_iron)
+    fd = (grad_s * (MapDensityToInverseSusceptibility(rho + h, chi_iron)
+                    - MapDensityToInverseSusceptibility(rho - h, chi_iron)) / (2.0 * h))
+    chain = ComputeDensityGradientFromInverseSusceptibilityGradient(rho, grad_s, chi_iron)
     assert np.allclose(chain, fd, rtol=1e-5)
     with pytest.raises(ValueError, match=r"\[0, 1\]"):
-        density_to_s(np.array([1.5]), chi_iron)
+        MapDensityToInverseSusceptibility(np.array([1.5]), chi_iron)
 
 
 def test_gradient_pair_points_contract():
-    pts, wts = gradient_pair_points([[1.0, 2.0, 3.0]], [4.0], delta=0.2, axis=1)
+    pts, wts = GradientPairPoints([[1.0, 2.0, 3.0]], [4.0], delta=0.2, axis=1)
     assert pts.shape == (2, 3) and wts.shape == (2,)
     np.testing.assert_allclose(pts[0], [1.0, 2.1, 3.0])
     np.testing.assert_allclose(pts[1], [1.0, 1.9, 3.0])
@@ -960,14 +965,14 @@ def test_helmholtz_filter_transpose_and_invariants(problem):
 
 def test_native_linearize_matches_ngsolve_reference(problem):
     with TaskManager():
-        cpts, _ = orbit_arc_points(1.4, -0.3, 6)
-        f_con = field_functional_load(problem.fes, cpts,
+        cpts, _ = OrbitArcPoints(1.4, -0.3, 6)
+        f_con = FieldFunctionalLoad(problem.fes, cpts,
                                       np.full(len(cpts), 1.0 / len(cpts)),
                                       axis=2, scale=MU0, bonus_intorder=10)
         s = problem.s0
         lin = problem.prob.linearize(s, problem.f_state,
                                      [problem.f_adj, f_con])
-        single = problem.prob.objective_and_gradient(
+        single = problem.prob.ObjectiveAndGradient(
             s, problem.f_state, f_con, solver="ngsolve-cg")
     assert lin.values[0] == pytest.approx(problem.base.objective, rel=1e-10)
     np.testing.assert_allclose(lin.jacobians[0], problem.base.gradient,
@@ -980,16 +985,16 @@ def test_native_linearize_matches_ngsolve_reference(problem):
 def test_optimize_density_constrained_monotone(problem):
     with TaskManager():
         filt = HelmholtzFilter(problem.mesh, radius=0.12)
-        cpts, _ = orbit_arc_points(1.4, -0.3, 8)
-        f_con = field_functional_load(problem.fes, cpts,
+        cpts, _ = OrbitArcPoints(1.4, -0.3, 8)
+        f_con = FieldFunctionalLoad(problem.fes, cpts,
                                       np.full(len(cpts), 1.0 / len(cpts)),
                                       axis=2, scale=MU0, bonus_intorder=10)
         rho0 = np.full(problem.prob.n_el, 0.5)
         lin0 = problem.prob.linearize(
-            density_to_s(filt.apply(rho0), 100.0), problem.f_state,
+            MapDensityToInverseSusceptibility(filt.apply(rho0), 100.0), problem.f_state,
             [problem.f_adj, f_con])
         target = float(lin0.values[1])
-        result = optimize_density(
+        result = OptimizeDensity(
             problem.prob, problem.f_state, problem.f_adj, [f_con], [target],
             chi_iron=100.0, volume_fraction=0.5, density_filter=filt,
             move_limit=0.1, max_iterations=6)
@@ -1009,7 +1014,7 @@ def test_optimize_density_constrained_monotone(problem):
 
 def test_optimize_density_unconstrained_runs(problem):
     with TaskManager():
-        result = optimize_density(
+        result = OptimizeDensity(
             problem.prob, problem.f_state, problem.f_adj,
             chi_iron=100.0, volume_fraction=0.5, max_iterations=3)
     objectives = [h["objective"] for h in result.history]
@@ -1020,18 +1025,18 @@ def test_optimize_density_unconstrained_runs(problem):
 
 def test_optimize_density_validation_errors(problem):
     with pytest.raises(ValueError, match="targets"):
-        optimize_density(problem.prob, problem.f_state, problem.f_adj,
+        OptimizeDensity(problem.prob, problem.f_state, problem.f_adj,
                          [problem.f_adj], [], chi_iron=100.0,
                          volume_fraction=0.5)
     with pytest.raises(ValueError, match="volume_fraction"):
-        optimize_density(problem.prob, problem.f_state, problem.f_adj,
+        OptimizeDensity(problem.prob, problem.f_state, problem.f_adj,
                          chi_iron=100.0, volume_fraction=0.0)
     with pytest.raises(ValueError, match="move_min"):
-        optimize_density(problem.prob, problem.f_state, problem.f_adj,
+        OptimizeDensity(problem.prob, problem.f_state, problem.f_adj,
                          chi_iron=100.0, volume_fraction=0.5,
                          move_limit=-0.1)
     with pytest.raises(ValueError, match="volume budget"):
-        optimize_density(problem.prob, problem.f_state, problem.f_adj,
+        OptimizeDensity(problem.prob, problem.f_state, problem.f_adj,
                          chi_iron=100.0, volume_fraction=0.5,
                          initial_density=np.ones(problem.prob.n_el))
 
@@ -1057,7 +1062,7 @@ def test_optimize_density_deep_restoration_prioritizes_feasibility():
                 gfM=None, gfLambdas=(None, None), state_iterations=0,
                 adjoint_iterations=(0, 0))
 
-    result = optimize_density(
+    result = OptimizeDensity(
         LinearProblem(), object(), object(), [object()], [0.2],
         chi_iron=chi_iron, volume_fraction=1.0,
         initial_density=np.array([0.9, 0.1]), band_floor=0.01,
@@ -1089,7 +1094,7 @@ def test_deep_restoration_reduces_worst_band_normalized_violation():
                 gfM=None, gfLambdas=(None, None, None),
                 state_iterations=0, adjoint_iterations=(0, 0, 0))
 
-    result = optimize_density(
+    result = OptimizeDensity(
         UnevenLinearProblem(), object(), object(), [object(), object()],
         [0.2, 0.2], chi_iron=chi_iron, volume_fraction=1.0,
         initial_density=np.array([0.9, 0.5]), band_floor=[0.01, 0.01],
@@ -1150,7 +1155,7 @@ def test_optimize_density_applies_projection_and_reports_discreteness():
                 state_iterations=0,adjoint_iterations=(0,))
 
     checkpoints=[]
-    result = optimize_density(LinearProblem(),object(),object(),
+    result = OptimizeDensity(LinearProblem(),object(),object(),
         chi_iron=chi_iron,volume_fraction=.5,
         initial_density=np.array([.4,.6]),density_projection=HeavisideProjection(2.),
         move_limit=.1,max_iterations=1,
@@ -1196,7 +1201,7 @@ def test_optimize_density_uses_periodic_reduced_variables_and_full_checkpoints()
                 adjoint_iterations=(0,))
 
     checkpoints = []
-    result = optimize_density(
+    result = OptimizeDensity(
         LinearProblem(), object(), object(), chi_iron=chi_iron,
         volume_fraction=0.5, design_map=density_map,
         initial_density=np.array([0.4, 0.4]), move_limit=0.1,
@@ -1213,7 +1218,7 @@ def test_optimize_density_uses_periodic_reduced_variables_and_full_checkpoints()
     assert result.history[0]["design_volume"] == pytest.approx(
         np.sum(result.density))
     with pytest.raises(ValueError, match="not equal"):
-        optimize_density(
+        OptimizeDensity(
             LinearProblem(), object(), object(), chi_iron=chi_iron,
             volume_fraction=0.5, design_map=density_map,
             initial_density=np.array([0.4, 0.5]), max_iterations=1)
@@ -1228,7 +1233,7 @@ def test_optimize_density_rejects_projected_volume_over_budget():
             raise AssertionError("an infeasible projected design must fail before solve")
 
     with pytest.raises(ValueError, match="projected iron volume budget"):
-        optimize_density(
+        OptimizeDensity(
             LinearProblem(), object(), object(), chi_iron=100.0,
             volume_fraction=0.5, initial_density=np.full(2, 0.5),
             density_projection=HeavisideProjection(beta=4.0, eta=0.3),
@@ -1254,7 +1259,7 @@ def test_optimize_density_retries_nonconverged_trial_with_smaller_move():
                 gfM=None, gfLambdas=(None,), state_iterations=0,
                 adjoint_iterations=(0,))
 
-    result = optimize_density(
+    result = OptimizeDensity(
         RetryProblem(), object(), object(), chi_iron=chi_iron,
         volume_fraction=0.5, initial_density=np.array([0.5, 0.5]),
         move_limit=0.1, move_min=0.01, max_iterations=1)
@@ -1278,14 +1283,14 @@ def test_iron_only_extraction_and_ersatz_band(problem):
         cz = np.asarray(ng.Integrate(ng.z, problem.mesh, element_wise=True),
                         float) / vols
         keep = cz > 0.0
-        hemi = iron_only_mesh(problem.mesh, keep)
+        hemi = IronOnlyMesh(problem.mesh, keep)
         V_kept = float(vols[keep].sum())
         V_new = float(ng.Integrate(ng.CoefficientFunction(1.0), hemi))
         assert abs(V_new - V_kept) / V_kept < 1e-12
         assert hemi.ne == int(keep.sum())
         prob_h = DensityAdjointVIM(ng.HDiv(hemi, order=1), eps=1e-7)
         gf, _ = prob_h.solve(np.full(prob_h.n_el, 1.0 / 100.0),
-                             uniform_field_load(prob_h.fes, (0, 0, 1.0)))
+                             UniformFieldLoad(prob_h.fes, (0, 0, 1.0)))
         Mz_extracted = float(ng.Integrate(gf[2], hemi)) / V_new
         s_bin = np.where(keep, 1.0 / 100.0, 1.0 / CHI_MIN)
         gf_b, _ = problem.prob.solve(s_bin, problem.f_state)
@@ -1307,16 +1312,16 @@ def test_verify_design_iron_only_protocol(problem):
         cz = np.asarray(ng.Integrate(ng.z, problem.mesh, element_wise=True),
                         float) / vols
         density = (cz > 0.0).astype(float)
-        cpts, _ = orbit_arc_points(1.5, 0.4, 6)
+        cpts, _ = OrbitArcPoints(1.5, 0.4, 6)
 
         def state_builder(fes):
-            return uniform_field_load(fes, (0.0, 0.0, 1.0))
+            return UniformFieldLoad(fes, (0.0, 0.0, 1.0))
 
         def functional_builder(fes):
-            return field_functional_load(fes, cpts, np.full(6, 1.0 / 6.0),
+            return FieldFunctionalLoad(fes, cpts, np.full(6, 1.0 / 6.0),
                                          axis=2, scale=MU0, bonus_intorder=10)
 
-        ver = verify_design_iron_only(
+        ver = VerifyDesignIronOnly(
             problem.prob, density, state_builder, [functional_builder],
             chi_iron=100.0, gram_kwargs=dict(eps=1e-7))
     assert ver.keep.sum() == int((cz > 0.0).sum())
@@ -1336,17 +1341,17 @@ def test_broken_hdiv_binary_topology_matches_exact_void(broken_problem):
             ng.Integrate(ng.z, broken_problem.mesh, element_wise=True),
             dtype=float) / vols
         density = (cz > 0.0).astype(float)
-        cpts, _ = orbit_arc_points(1.5, 0.4, 6)
+        cpts, _ = OrbitArcPoints(1.5, 0.4, 6)
 
         def state_builder(fes):
-            return uniform_field_load(fes, (0.0, 0.0, 1.0))
+            return UniformFieldLoad(fes, (0.0, 0.0, 1.0))
 
         def functional_builder(fes):
-            return field_functional_load(
+            return FieldFunctionalLoad(
                 fes, cpts, np.full(6, 1.0 / 6.0), axis=2,
                 scale=MU0, bonus_intorder=10)
 
-        ver = verify_design_iron_only(
+        ver = VerifyDesignIronOnly(
             broken_problem.prob, density, state_builder,
             [functional_builder], chi_iron=100.0,
             gram_kwargs=dict(eps=1e-7), linear_solver="native")
@@ -1357,19 +1362,19 @@ def test_broken_hdiv_binary_topology_matches_exact_void(broken_problem):
 def test_iron_only_mesh_guards(problem):
     n_el = problem.prob.n_el
     with pytest.raises(ValueError, match="proper non-empty subset"):
-        iron_only_mesh(problem.mesh, np.ones(n_el, bool))
+        IronOnlyMesh(problem.mesh, np.ones(n_el, bool))
     with pytest.raises(ValueError, match="mask has"):
-        iron_only_mesh(problem.mesh, np.ones(3, bool))
+        IronOnlyMesh(problem.mesh, np.ones(3, bool))
     with pytest.raises(ValueError, match="shape"):
-        verify_design_iron_only(problem.prob, np.ones(3),
+        VerifyDesignIronOnly(problem.prob, np.ones(3),
                                 lambda fes: None, [], chi_iron=100.0)
 
 
 def test_density_penalty_mapping():
     chi_iron = 1000.0
     rho = np.array([0.0, 0.5, 1.0])
-    s1 = density_to_s(rho, chi_iron, penalty=1.0)
-    s3 = density_to_s(rho, chi_iron, penalty=3.0)
+    s1 = MapDensityToInverseSusceptibility(rho, chi_iron, penalty=1.0)
+    s3 = MapDensityToInverseSusceptibility(rho, chi_iron, penalty=3.0)
     # endpoints penalty-invariant; interior penalized (chi smaller -> s larger)
     assert s3[0] == s1[0] and s3[2] == s1[2]
     assert s3[1] > s1[1]
@@ -1377,23 +1382,23 @@ def test_density_penalty_mapping():
     rho = np.array([0.2, 0.5, 0.9])
     grad_s = np.array([1.0, -2.0, 0.5])
     h = 1e-7
-    fd = grad_s * (density_to_s(rho + h, chi_iron, penalty=3.0)
-                   - density_to_s(rho - h, chi_iron, penalty=3.0)) / (2 * h)
-    chain = density_gradient_from_s_gradient(rho, grad_s, chi_iron,
+    fd = grad_s * (MapDensityToInverseSusceptibility(rho + h, chi_iron, penalty=3.0)
+                   - MapDensityToInverseSusceptibility(rho - h, chi_iron, penalty=3.0)) / (2 * h)
+    chain = ComputeDensityGradientFromInverseSusceptibilityGradient(rho, grad_s, chi_iron,
                                              penalty=3.0)
     np.testing.assert_allclose(chain, fd, rtol=1e-5)
     with pytest.raises(ValueError, match="penalty"):
-        density_to_s(rho, chi_iron, penalty=0.5)
+        MapDensityToInverseSusceptibility(rho, chi_iron, penalty=0.5)
 
 
 def test_orbit_arc_and_direction_pairs():
-    pts, radial = orbit_arc_points(2.0, 0.5, 4)
+    pts, radial = OrbitArcPoints(2.0, 0.5, 4)
     assert pts.shape == (4, 3) and radial.shape == (4, 3)
     np.testing.assert_allclose(np.linalg.norm(radial, axis=1), 1.0)
     np.testing.assert_allclose(pts[0], [2.0, 0.0, 0.5], atol=1e-14)
     # full circle omits the duplicate endpoint
     assert not np.allclose(pts[-1], pts[0])
-    ppts, wts = gradient_pair_points(pts, np.ones(4), delta=0.2,
+    ppts, wts = GradientPairPoints(pts, np.ones(4), delta=0.2,
                                      direction=radial)
     assert ppts.shape == (8, 3)
     np.testing.assert_allclose(ppts[0], [2.1, 0.0, 0.5], atol=1e-14)
@@ -1401,7 +1406,7 @@ def test_orbit_arc_and_direction_pairs():
     np.testing.assert_allclose(wts[:4], 5.0)
     np.testing.assert_allclose(wts[4:], -5.0)
     with pytest.raises(ValueError, match="zero direction"):
-        gradient_pair_points(pts, np.ones(4), delta=0.2,
+        GradientPairPoints(pts, np.ones(4), delta=0.2,
                              direction=np.zeros((4, 3)))
 
 
@@ -1413,11 +1418,11 @@ def test_sector_orbit_and_linear_optics_uniform_field():
         return np.array([0.0, 0.0, field_strength])
 
     inverse_rigidity = -1.0/(radius*field_strength)
-    orbit = track_sector_orbit(
+    orbit = TrackSectorOrbit(
         field, radius, span, inverse_rigidity, n_steps=360)
     assert orbit.exit_radius == pytest.approx(radius, rel=2e-11)
     assert orbit.exit_angle == pytest.approx(span[1], abs=2e-11)
-    optics = sector_linear_optics(
+    optics = ComputeSectorLinearOptics(
         field, radius, span, inverse_rigidity, n_steps=360)
     assert optics.radial_determinant == pytest.approx(1.0, rel=2e-6)
     assert optics.vertical_determinant == pytest.approx(1.0, rel=2e-6)
@@ -1427,7 +1432,7 @@ def test_straightened_bend_validation_uniform_combined_function():
     length=4.0;rigidity=2.0;angle=pi/6.0
     stations=np.linspace(0.0,length,81)
     bz=np.full(stations.shape,rigidity*angle/length)
-    result=straightened_bend_validation(
+    result=ValidateStraightenedBend(
         stations,bz,np.zeros_like(stations),rigidity)
     assert result.bend_angle == pytest.approx(angle,rel=2e-15)
     np.testing.assert_allclose(result.position[-1,0],0.0,atol=2e-14)
@@ -1442,19 +1447,19 @@ def test_straightened_bend_validation_uniform_combined_function():
 def test_isochronous_profile_metrics_exact_gamma_law():
     radii = np.linspace(0.1, 0.4, 5)
     gamma = 1.0/np.sqrt(1.0-(radii/0.8)**2)
-    exact = isochronous_profile_metrics(radii, 1.7*gamma, gamma)
+    exact = IsochronousProfileMetrics(radii, 1.7*gamma, gamma)
     assert exact["max_abs_field_error"] < 3e-16
     assert exact["max_abs_period_error"] < 3e-16
 
 
 def test_isochronous_increment_targets_include_fixed_coil_field():
     gamma = np.array([1.0, 1.1, 1.25])
-    targets = isochronous_increment_targets(
+    targets = IsochronousIncrementTargets(
         gamma, reference_increment=0.2, external_bz=1.0,
         reference_index=1)
     total = 1.0 + targets
     np.testing.assert_allclose(total/total[1], gamma/gamma[1], rtol=1e-15)
     assert not np.allclose(targets, 0.2*gamma/gamma[1])
     np.testing.assert_allclose(
-        isochronous_total_field_bands(targets, 1.0, 5e-3),
+        IsochronousTotalFieldBands(targets, 1.0, 5e-3),
         5e-3*np.abs(total))

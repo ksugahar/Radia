@@ -311,7 +311,7 @@ def coil_from_build123d_sweep(profile, path, current, u_axis=None,
     # Initial frame from first edge
     e0 = edges[0]
     p0 = _vec_np(e0.position_at(0.0))
-    t0 = _vec_np(e0.tangent_at(0.0))
+    t0 = _vec_np(e0.TangentAt(0.0))
     norm_t0 = np.linalg.norm(t0)
     if norm_t0 < 1e-15:
         raise ValueError("Zero tangent at start of path.")
@@ -341,11 +341,11 @@ def coil_from_build123d_sweep(profile, path, current, u_axis=None,
                 raise ValueError(f"Non-positive circle radius: {radius}")
             # Signed arc_angle about +Z:
             # magnitude from length/radius; sign from tangent vs 90-deg CCW
-            # rotation of (start - center). tangent_at(0) aligned with
+            # rotation of (start - center). TangentAt(0) aligned with
             # CCW direction implies positive arc.
             c = _vec_np(e.arc_center)
             ps = _vec_np(e.position_at(0.0))
-            ts = _vec_np(e.tangent_at(0.0))
+            ts = _vec_np(e.TangentAt(0.0))
             v0 = ps - c
             # Rotate v0 by +90 deg around +Z -> expected tangent if CCW
             rot_v0 = np.array([-v0[1], v0[0], 0.0])

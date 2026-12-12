@@ -9,11 +9,11 @@ from radia.accelerator_field_validation import (
     CurvilinearObservationTube,
     MagnetFieldEngine,
     MagnetFieldSample,
-    circular_transverse_offsets,
-    compare_magnetic_flux_density,
+    CircularTransverseOffsets,
+    CompareMagneticFluxDensity,
     radial_field_index,
-    sample_field_engine,
-    transverse_multipole_spectrum,
+    SampleFieldEngine,
+    TransverseMultipoleSpectrum,
 )
 
 
@@ -30,7 +30,7 @@ def _straight_tube(offsets: np.ndarray) -> CurvilinearObservationTube:
 
 
 def test_common_tube_pairwise_b_residual_is_gauge_independent():
-    tube = _straight_tube(circular_transverse_offsets(0.02, 16))
+    tube = _straight_tube(CircularTransverseOffsets(0.02, 16))
 
     def exact(points):
         return np.column_stack((points[:, 1], points[:, 0], 1.5 + 0 * points[:, 2]))
@@ -40,16 +40,16 @@ def test_common_tube_pairwise_b_residual_is_gauge_independent():
         value[:, 1] += 2.0e-4
         return value
 
-    left = sample_field_engine(MagnetFieldEngine("native_radia", exact), tube)
-    right = sample_field_engine(
+    left = SampleFieldEngine(MagnetFieldEngine("native_radia", exact), tube)
+    right = SampleFieldEngine(
         MagnetFieldEngine("hdiv_mmm", shifted, vector_potential=lambda p: 0 * p), tube)
-    result = compare_magnetic_flux_density((left, right))
+    result = CompareMagneticFluxDensity((left, right))
     assert result["raw_vector_potential_compared"] is False
     assert result["pairs"][0]["maximum_vector_error_t"] == pytest.approx(2.0e-4)
 
 
 def test_manual_field_sample_validates_shape_finiteness_and_a_pair():
-    tube = _straight_tube(circular_transverse_offsets(0.02, 8))
+    tube = _straight_tube(CircularTransverseOffsets(0.02, 8))
     expected = (tube.station_count, tube.transverse_point_count, 3)
     values = np.zeros(expected)
     sample = MagnetFieldSample("checked", tube, values, values)
@@ -66,15 +66,15 @@ def test_manual_field_sample_validates_shape_finiteness_and_a_pair():
 
 def test_quadrupole_multipole_is_recovered_in_local_frame():
     gradient = 7.5
-    tube = _straight_tube(circular_transverse_offsets(0.01, 24))
+    tube = _straight_tube(CircularTransverseOffsets(0.01, 24))
 
     def quadrupole(points):
         return np.column_stack((gradient * points[:, 1],
                                 gradient * points[:, 0],
                                 np.zeros(points.shape[0])))
 
-    sample = sample_field_engine(MagnetFieldEngine("quadrupole", quadrupole), tube)
-    coefficients = transverse_multipole_spectrum(sample, maximum_order=4)
+    sample = SampleFieldEngine(MagnetFieldEngine("quadrupole", quadrupole), tube)
+    coefficients = TransverseMultipoleSpectrum(sample, maximum_order=4)
     np.testing.assert_allclose(coefficients[:, 1], gradient, atol=2.0e-13)
     np.testing.assert_allclose(coefficients[:, [0, 2, 3]], 0.0, atol=3.0e-12)
 
@@ -97,8 +97,8 @@ def test_multipole_fit_accepts_nonuniform_circle_samples():
         )
         return np.column_stack((value.imag, value.real, np.zeros(value.size)))
 
-    sample = sample_field_engine(MagnetFieldEngine("nonuniform", field), tube)
-    coefficients = transverse_multipole_spectrum(sample, maximum_order=3)
+    sample = SampleFieldEngine(MagnetFieldEngine("nonuniform", field), tube)
+    coefficients = TransverseMultipoleSpectrum(sample, maximum_order=3)
     np.testing.assert_allclose(
         coefficients,
         np.tile(expected, (tube.station_count, 1)),
@@ -112,7 +112,7 @@ def test_multipole_fit_rejects_rank_deficient_circle_samples():
     values = np.zeros((tube.station_count, tube.transverse_point_count, 3))
     sample = MagnetFieldSample("rank-deficient", tube, values, values)
     with pytest.raises(ValueError, match="full-rank"):
-        transverse_multipole_spectrum(sample, maximum_order=4)
+        TransverseMultipoleSpectrum(sample, maximum_order=4)
 
 
 def test_radial_field_index_recovers_power_law():
@@ -123,7 +123,7 @@ def test_radial_field_index_recovers_power_law():
 
 
 def test_left_handed_observation_frame_is_rejected():
-    offsets = circular_transverse_offsets(0.01, 8)
+    offsets = CircularTransverseOffsets(0.01, 8)
     s = np.array([0.0])
     with pytest.raises(ValueError, match="tangent x normal"):
         CurvilinearObservationTube(

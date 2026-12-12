@@ -138,7 +138,7 @@ def run_validation(args):
     import ngsolve as ng
 
     import radia
-    from radia.ffag_topopt import recover_periodic_planar_closed_orbit_native
+    from radia.ffag_topopt import RecoverPeriodicPlanarClosedOrbitNative
     from radia import MU0
 
     print("[1/6] Building explicit full-ring BDM2 F/D source mesh", flush=True)
@@ -195,7 +195,7 @@ def run_validation(args):
         "iron_algorithm": args.iron_algorithm,
     }
     print("[3/6] Recovering a coarse native closed-orbit seed", flush=True)
-    coarse_orbit = recover_periodic_planar_closed_orbit_native(
+    coarse_orbit = RecoverPeriodicPlanarClosedOrbitNative(
         field,
         initial_radius_m=args.radius,
         initial_incidence_angle_rad=args.initial_incidence_angle_rad,
@@ -206,7 +206,7 @@ def run_validation(args):
         **recovery_common,
     )
     print("[4/6] Reclosing the seed with the accepted direct integration", flush=True)
-    orbit = recover_periodic_planar_closed_orbit_native(
+    orbit = RecoverPeriodicPlanarClosedOrbitNative(
         field,
         initial_radius_m=coarse_orbit.entrance_radius_m,
         initial_incidence_angle_rad=coarse_orbit.entrance_incidence_angle_rad,
