@@ -11,6 +11,7 @@ import sys
 import os
 import time
 import numpy as np
+from ngsolve import TaskManager
 
 _script_dir = os.path.dirname(os.path.abspath(__file__))
 _src_radia = os.path.normpath(os.path.join(_script_dir, "..", "..", "..", "src", "radia"))
@@ -81,7 +82,8 @@ def main():
         order=0, intorder=5,
     )
 
-    ngbem_solver.Assemble()
+    with TaskManager():
+        ngbem_solver.Assemble()
     t_assemble_ngbem = time.perf_counter() - t0_ngbem
 
     print("  n_loop (edges):  %d" % ngbem_solver.n_loop)
