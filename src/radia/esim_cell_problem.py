@@ -30,7 +30,7 @@ from scipy.interpolate import interp1d
 from scipy.constants import mu_0
 
 from radia.bh_law import monotone_bh_pchip
-from radia.esim_depth import AdaptiveDepth, depth_mesh, _linear_cell
+from radia.esim_depth import AdaptiveDepth, DepthMesh, _linear_cell
 
 
 def require_esim_converged(result, context="ESIM cell solve"):
@@ -323,7 +323,7 @@ class ComplexPermeabilityInterpolator:
         """Get imaginary part magnitude |mu"| [H/m] (returned as positive value)."""
         return abs(self.mu(H_abs).imag)
 
-    def loss_tangent(self, H_abs):
+    def LossTangent(self, H_abs):
         """
         Get magnetic loss tangent tan(delta_m) = mu" / mu'.
 
@@ -342,7 +342,7 @@ class ComplexPermeabilityInterpolator:
 
         return mu_pp / mu_p
 
-    def set_frequency(self, frequency):
+    def SetFrequency(self, frequency):
         """Set operating frequency [Hz]."""
         self.frequency = frequency
         if self.mode == 'f_dependent':
@@ -442,7 +442,7 @@ class ESIMFiniteSlabSolver(AdaptiveDepth):
         self.xi = half_thickness / self.delta if self.delta < float('inf') else 0
 
         # Create physically graded nonuniform depth mesh; cylinder runs axis to surface.
-        self.mesh_points = depth_mesh(half_thickness, self.delta, n_nodes, geometry == 'cylinder')
+        self.mesh_points = DepthMesh(half_thickness, self.delta, n_nodes, geometry == 'cylinder')
         self.n_elements = n_nodes - 1
 
     def _get_mu(self, H_abs):
@@ -454,7 +454,7 @@ class ESIMFiniteSlabSolver(AdaptiveDepth):
         else:
             return self.bh_interp.mu(H_abs)
 
-    def set_radius(self, R):
+    def SetRadius(self, R):
         """Reset the solver to use a new local radius / half-thickness.
 
         Used by ``solve(H0, R_local=...)`` so a single solver instance
@@ -469,7 +469,7 @@ class ESIMFiniteSlabSolver(AdaptiveDepth):
             self.xi = R / self.delta
         else:
             self.xi = 0.0
-        self.mesh_points = depth_mesh(R, self.delta, self.n_nodes, self.geometry == 'cylinder')
+        self.mesh_points = DepthMesh(R, self.delta, self.n_nodes, self.geometry == 'cylinder')
 
     def _solve_on_mesh(self, H0, tol=1e-6, max_iter=200, relaxation=0.5,
                        R_local=None):
@@ -493,7 +493,7 @@ class ESIMFiniteSlabSolver(AdaptiveDepth):
             result: dict with solution data
         """
         if R_local is not None:
-            self.set_radius(float(R_local))
+            self.SetRadius(float(R_local))
         n = self.n_nodes
         z = self.mesh_points
         a = self.half_thickness
@@ -785,7 +785,7 @@ class ESIMCellProblemSolver(AdaptiveDepth):
         self._create_mesh()
 
     def _create_mesh(self):
-        self.mesh_points = depth_mesh(self.L, self.delta_initial, self.n_nodes)
+        self.mesh_points = DepthMesh(self.L, self.delta_initial, self.n_nodes)
         self.n_elements = self.n_nodes - 1
 
     def _linear_skin_depth(self, mu):
@@ -1007,7 +1007,7 @@ class ESIMCellProblemSolver(AdaptiveDepth):
 
         return np.array(table)
 
-    def get_linear_sibc(self, mu_r=None, complex_mu_r=None):
+    def GetLinearSIBC(self, mu_r=None, complex_mu_r=None):
         """
         Get classical local SIBC impedance for comparison.
 
@@ -1152,7 +1152,7 @@ class ESITable:
         self.sigma = sigma
         self.frequency = frequency
 
-    def get_impedance(self, H0):
+    def GetImpedance(self, H0):
         """
         Get effective surface impedance for given H0.
 
@@ -1167,7 +1167,7 @@ class ESITable:
         Z_imag = float(self._Z_imag_interp(log_H0))
         return Z_real + 1j * Z_imag
 
-    def get_power_loss(self, H0):
+    def GetPowerLoss(self, H0):
         """
         Get specific power losses for given H0.
 
@@ -1201,7 +1201,7 @@ class ESITable:
 
 
 # Convenience function for Python API
-def generate_esi_table_from_bh_curve(bh_curve, sigma, frequency, n_points=50):
+def GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve(bh_curve, sigma, frequency, n_points=50):
     """
     Generate ESI table from BH curve data.
 
@@ -1292,7 +1292,7 @@ if __name__ == "__main__":
     print()
 
     # Compare with linear SIBC
-    Z_linear = solver.get_linear_sibc()
+    Z_linear = solver.GetLinearSIBC()
     print(f"Linear SIBC (mu_r_initial): Z = {Z_linear.real*1e3:.4f} + j{Z_linear.imag*1e3:.4f} mOhm")
 
     # ==========================================================
@@ -1341,7 +1341,7 @@ if __name__ == "__main__":
     print()
 
     # Compare with analytical SIBC for complex mu
-    Z_linear_complex = solver_complex.get_linear_sibc()
+    Z_linear_complex = solver_complex.GetLinearSIBC()
     print(f"Linear SIBC (complex mu): Z = {Z_linear_complex.real*1e3:.4f} + j{Z_linear_complex.imag*1e3:.4f} mOhm")
 
     # ==========================================================

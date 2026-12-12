@@ -82,8 +82,8 @@ def main():
                             + np.linalg.norm(xy[(k + 1) % n_lanes] - xy[k]))
 
     assumed = kernel_frame(axis)
-    tip = fin.tip_mask(xy)
-    beak = fin.fin_mask(xy)
+    tip = fin.TipMask(xy)
+    beak = fin.FinMask(xy)
     step = max(1, n_lanes // args.pairs)
 
     rows = []

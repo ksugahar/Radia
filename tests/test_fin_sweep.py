@@ -8,16 +8,16 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from radia.fin_section import analyze_section, _resample_outline
+from radia.fin_section import AnalyzeSection, _resample_outline
 from radia.fin_sweep import (
     StationOutline,
     _is_straight_prism,
     _align_outline_origin,
-    align_station_origins,
-    build_fin_graph,
+    AlignStationOrigins,
+    BuildFinGraph,
     _parallel_transport_frames,
     _probe_points_3d,
-    station_outlines_from_step,
+    StationOutlinesFromStandardForTheExchangeOfProductModelData,
 )
 
 
@@ -86,8 +86,8 @@ def test_straight_tapering_fin_sweep_builds_conservative_graph():
     scales = np.linspace(1.0, 0.0, n_st)            # fin vanishes at the end
     rng = np.random.default_rng(0)
     raw = _stations(centroids, scales, roll=rng.integers(0, 1024, n_st))
-    stations = align_station_origins(raw)
-    result = build_fin_graph(stations, n_lanes=64, lane_grading="auto")
+    stations = AlignStationOrigins(raw)
+    result = BuildFinGraph(stations, n_lanes=64, lane_grading="auto")
     g = result.graph
     assert g.n_stations == n_st and g.n_lanes == 64
     assert g.mesh_stations == tuple(range(1, n_st - 1))
@@ -103,7 +103,7 @@ def test_straight_tapering_fin_sweep_builds_conservative_graph():
     # graded where a fin exists, uniform elsewhere
     assert result.features[0].graded and not result.features[-1].graded
     # fin lanes shrink with the fin: current-carrying tip lanes vanish
-    tip0 = result.features[0].fin.tip_mask(result.features[0].lane_uv).sum()
+    tip0 = result.features[0].fin.TipMask(result.features[0].lane_uv).sum()
     assert tip0 >= 8
 
 
@@ -112,8 +112,8 @@ def test_curved_sweep_lifts_rings_with_the_frame():
     theta = np.linspace(0, np.pi / 2, n_st)
     r0 = 0.040
     centroids = np.c_[r0 * np.cos(theta), r0 * np.sin(theta), np.zeros(n_st)]
-    stations = align_station_origins(_stations(centroids, np.ones(n_st)))
-    result = build_fin_graph(stations, n_lanes=48, lane_grading="auto")
+    stations = AlignStationOrigins(_stations(centroids, np.ones(n_st)))
+    result = BuildFinGraph(stations, n_lanes=48, lane_grading="auto")
     rings = result.rings
     # every ring lies in its station plane spanned by (u, v)
     for i, st in enumerate(stations):
@@ -124,7 +124,7 @@ def test_curved_sweep_lifts_rings_with_the_frame():
     assert np.allclose(stations[0].u_hat, [0, 0, 1])
     # the section's +u (fin axis) maps to +z on a planar coil
     f0 = result.features[0]
-    ext = stations[0].to_xyz(f0.fin.extremity[None, :])[0]
+    ext = stations[0].ToCartesianCoordinates(f0.fin.extremity[None, :])[0]
     assert ext[2] > stations[0].centroid[2] + 3.9e-3
     assert len(result.graph.branches) == (n_st - 1) * 48 + (n_st - 2) * 48
     probe = _probe_points_3d(f0, stations[0], offset=1e-3, n=5)
@@ -136,16 +136,16 @@ def test_curved_sweep_lifts_rings_with_the_frame():
 def test_build_requires_three_stations_and_known_grading():
     c = np.c_[np.zeros(2), np.zeros(2), [0.0, 0.01]]
     with pytest.raises(ValueError):
-        build_fin_graph(_stations(c, np.ones(2)), n_lanes=32)
+        BuildFinGraph(_stations(c, np.ones(2)), n_lanes=32)
     c = np.c_[np.zeros(3), np.zeros(3), [0.0, 0.01, 0.02]]
     with pytest.raises(ValueError):
-        build_fin_graph(_stations(c, np.ones(3)), n_lanes=32, lane_grading="x")
+        BuildFinGraph(_stations(c, np.ones(3)), n_lanes=32, lane_grading="x")
 
 
 def test_straight_step_adapter_preserves_wire_order_and_scale():
     fixture = (Path(__file__).parent / "coil_from_cad" / "fixtures"
                / "beak_fin_short.step")
-    stations, tag = station_outlines_from_step(
+    stations, tag = StationOutlinesFromStandardForTheExchangeOfProductModelData(
         fixture, n_stations=3, n_outline=256, cad_units_per_meter=1000)
     assert tag == "step_straight_prism_sections"
     assert len(stations) == 3
@@ -154,7 +154,7 @@ def test_straight_step_adapter_preserves_wire_order_and_scale():
         edge_lengths = np.linalg.norm(np.roll(st.uv, -1, axis=0) - st.uv,
                                       axis=1)
         assert np.max(edge_lengths) < 2.0 * st.perimeter / len(st.uv)
-        assert analyze_section(st.uv).primary is not None
+        assert AnalyzeSection(st.uv).primary is not None
 
 
 def test_flat_planar_coil_is_not_classified_as_axial_z_sweep():
@@ -295,26 +295,26 @@ def test_branch_budget_is_judged_on_the_pinned_discretisation():
 
 
 def test_branch_budget_holds_when_every_value_is_pinned():
-    """Guards: fin_graph_from_step refuses an all-explicit discretisation
+    """Guards: FinGraphFromStandardForTheExchangeOfProductModelData refuses an all-explicit discretisation
     over the branch budget before building the graph (no auto pass runs).
     Assumes: 160 lanes x 40 stations = 12320 branches > the 12000 default."""
-    from radia.fin_sweep import DEFAULT_MAX_BRANCHES, fin_graph_from_step
+    from radia.fin_sweep import DEFAULT_MAX_BRANCHES, FinGraphFromStandardForTheExchangeOfProductModelData
 
     assert (2 * 40 - 3) * 160 == 12320 > DEFAULT_MAX_BRANCHES
     with pytest.raises(ValueError, match="12320 branches"):
-        fin_graph_from_step(FIXTURES / "beak_fin_short.step", n_lanes=160,
+        FinGraphFromStandardForTheExchangeOfProductModelData(FIXTURES / "beak_fin_short.step", n_lanes=160,
                             n_stations=40, n_outline=64, lane_grading="uniform",
                             tip_lanes=2)
 
 
 def test_fin_graph_from_step_needs_only_the_file_and_records_its_choice():
-    from radia.fin_sweep import fin_graph_from_step
+    from radia.fin_sweep import FinGraphFromStandardForTheExchangeOfProductModelData
 
-    sweep = fin_graph_from_step(FIXTURES / "beak_fin_short.step")
+    sweep = FinGraphFromStandardForTheExchangeOfProductModelData(FIXTURES / "beak_fin_short.step")
     resolution = sweep.meta["resolution"]
 
     assert sweep.meta["auto_resolution"] is not None
     assert sweep.meta["n_lanes"] == resolution["n_lanes"]
     assert sweep.meta["n_stations"] == resolution["n_stations"]
     # A prismatic beak fin has its fin at every station.
-    assert len(sweep.fin_station_indices()) == resolution["n_stations"]
+    assert len(sweep.FinStationIndices()) == resolution["n_stations"]

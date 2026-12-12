@@ -15,7 +15,7 @@ from radia.panels import calc_ih
 def test_regular_panel_and_api_default_to_meridian(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(ih_workflow, "_run_meridian", lambda case, cell: {"route_seen": "meridian"})
     monkeypatch.setattr(ih_workflow, "_run_3d", lambda case: {"route_seen": "3d"})
-    assert ih_workflow.solve_ih_esim_heat({})["route_seen"] == "meridian"
+    assert ih_workflow.SolveIHESIMHeat({})["route_seen"] == "meridian"
     case = tmp_path / "case.json"
     case.write_text("{}", encoding="utf-8")
     assert calc_ih.main([str(case)]) == 0
@@ -53,4 +53,4 @@ def test_regular_route_refuses_non_axisymmetric_workpiece(tmp_path, monkeypatch)
     monkeypatch.setattr(ih_workflow, "_write_incident", unexpected)
     monkeypatch.setattr(ih_workflow, "_run_3d", unexpected)
     with pytest.raises(ValueError, match="--route 3d"):
-        ih_workflow.solve_ih_esim_heat(case)
+        ih_workflow.SolveIHESIMHeat(case)

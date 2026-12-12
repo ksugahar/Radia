@@ -83,7 +83,7 @@ def transient_conductor_replay_identity_gate(
                     joule_errors.append(_relative_error(joule, current * current * resistance))
                     flux_errors.append(_relative_error(flux, current * inductance))
             mesh_pairs.append(
-                (int(variant.get("mesh_elements", 0)), int(variant.get("mesh_vertices", 0)))
+                (int(variant.get("mesh_elements", 0)), int(variant.get("MeshVertices", 0)))
             )
             parsed_variants.append({"label": str(variant.get("label", "")), **series})
         parsed_replays.append(parsed_variants)

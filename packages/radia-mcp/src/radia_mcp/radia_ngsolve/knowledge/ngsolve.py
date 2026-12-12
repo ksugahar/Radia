@@ -1836,7 +1836,7 @@ gf_q = GridFunction(fes_q)
 gf_q.vec[:] = 0                          # interior DOFs stay 0
 gf_q.Set(q_surf_cf, definedon=wp_region) # only boundary DOFs touched
 gf_q.Save("q.sol")                       # raw coefficient vector
-ih_thermal.write_field_sidecar(          # radia: q.sol.json, required
+ih_thermal.WriteFieldSidecar(          # radia: q.sol.json, required
     "q.sol", mesh_path="em.vol", mesh=mesh, fes_order=1,
     quantity=ih_thermal.QSURF_QUANTITY, unit=ih_thermal.QSURF_UNIT,
     boundaries=["sibc"], extra={"P_wp_W": P_wp})
@@ -1854,7 +1854,7 @@ before `Load` (a raw `Load` of the wrong pair succeeds silently):
 
 ```python
 from radia import ih_thermal
-em_mesh, gf_q_em, audit = ih_thermal.load_field(
+em_mesh, gf_q_em, audit = ih_thermal.LoadField(
     "q.sol", quantity=ih_thermal.QSURF_QUANTITY, mesh_path="em.vol")
 ```
 
@@ -3257,7 +3257,7 @@ H(inf) = 0   (decay into bulk)
 ### ESI Table Generation
 
 ```python
-from radia import generate_esi_table_from_bh_curve, ESITable
+from radia import GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve, ESITable
 
 # BH curve for steel (H in A/m, B in Tesla)
 bh_curve = [[0, 0], [100, 0.5], [500, 1.2], [2000, 1.5], [50000, 2.0]]
@@ -3265,11 +3265,11 @@ sigma = 5e6        # conductivity [S/m]
 freq = 10000       # frequency [Hz]
 
 # Generate ESI table: Zs(H0) for H0 = 1..100000 A/m (log-spaced)
-esi_table = generate_esi_table_from_bh_curve(bh_curve, sigma, freq, n_points=50)
+esi_table = GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve(bh_curve, sigma, freq, n_points=50)
 
 # Query impedance at specific surface H
-Zs = esi_table.get_impedance(H0=1000)  # complex Zs [Ohm]
-P, Q = esi_table.get_power_loss(H0=1000)  # W/m^2, var/m^2
+Zs = esi_table.GetImpedance(H0=1000)  # complex Zs [Ohm]
+P, Q = esi_table.GetPowerLoss(H0=1000)  # W/m^2, var/m^2
 
 # Save/load for reuse across simulations
 esi_table.save('steel_10kHz.esi')
@@ -3336,11 +3336,11 @@ Robin-type boundary condition on the conductor surface:
 
 ```python
 from ngsolve import *
-from radia import generate_esi_table_from_bh_curve
+from radia import GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve
 
 # 1. Pre-compute ESI table
 bh_curve = [[0, 0], [100, 0.5], [500, 1.2], [2000, 1.5], [50000, 2.0]]
-esi_table = generate_esi_table_from_bh_curve(bh_curve, sigma=5e6, frequency=10e3)
+esi_table = GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve(bh_curve, sigma=5e6, frequency=10e3)
 
 # 2. FEM setup (air mesh only; conductor excluded, surface is boundary)
 fesA = HCurl(mesh, order=2, nograds=True, dirichlet="outer", complex=True)
@@ -3352,7 +3352,7 @@ s = 2j * pi * freq
 fes_bnd = SurfaceL2(mesh, order=0, definedon=mesh.Boundaries("workpiece"))
 Zs_real_gf = GridFunction(fes_bnd)
 Zs_imag_gf = GridFunction(fes_bnd)
-Zs_init = esi_table.get_impedance(100)  # initial guess
+Zs_init = esi_table.GetImpedance(100)  # initial guess
 Zs_real_gf.Set(Zs_init.real)
 Zs_imag_gf.Set(Zs_init.imag)
 
@@ -3382,7 +3382,7 @@ for iteration in range(50):
         mip = mesh(*el_centroid(el))
         H_vec = H_surf(mip)
         H_mag = abs(sqrt(sum(h**2 for h in H_vec)))
-        Zs_new = esi_table.get_impedance(max(H_mag, 1.0))
+        Zs_new = esi_table.GetImpedance(max(H_mag, 1.0))
 
         # Under-relaxation for stability
         alpha = 0.3
@@ -3403,7 +3403,7 @@ for el in mesh.Elements(BND):
         continue
     mip = mesh(*el_centroid(el))
     H_mag = abs(sqrt(sum(h**2 for h in H_surf(mip))))
-    P_loss, _ = esi_table.get_power_loss(max(H_mag, 1.0))
+    P_loss, _ = esi_table.GetPowerLoss(max(H_mag, 1.0))
     total_loss += P_loss * el_area(el)  # integrate P' over surface
 ```
 
@@ -3452,7 +3452,7 @@ and the material is nonlinear, use ESIM.
 | `esim_cell_problem.py` | `ESIMCellProblemSolver` | Semi-infinite 1D solver |
 | `esim_cell_problem.py` | `ESIMFiniteSlabSolver` | Finite thickness solver |
 | `esim_cell_problem.py` | `ESITable` | Zs(H) lookup with interpolation |
-| `esim_cell_problem.py` | `generate_esi_table_from_bh_curve()` | Main entry point |
+| `esim_cell_problem.py` | `GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve()` | Main entry point |
 | `esim_coupled_solver.py` | `ESIMCoupledSolver` | PEEC + ESIM coupled solver |
 | `esim_workpiece.py` | `ESIMWorkpiece` | 3D workpiece with ESI tables |
 """

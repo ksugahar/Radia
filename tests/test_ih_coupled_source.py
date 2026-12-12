@@ -88,7 +88,7 @@ def case(tmp_path_factory):
              {"P_wp_W": P}),
             (hs, ih_thermal.HT_QUANTITY, ih_thermal.HT_UNIT,
              {"frequency_Hz": 7000.0})):
-        ih_thermal.write_field_sidecar(
+        ih_thermal.WriteFieldSidecar(
             sol, mesh_path=vol, mesh=mesh, fes_order=1, quantity=quantity,
             unit=unit, boundaries=["heated"], extra=extra)
     return {"dir": d, "vol": vol, "q": qs, "ht": hs, "mesh": mesh}
@@ -197,7 +197,7 @@ def test_axisymmetric_solver_uses_ring_samples(tmp_path):
              {"P_wp_W": P}),
             (hs, ih_thermal.HT_QUANTITY, ih_thermal.HT_UNIT,
              {"frequency_Hz": 7000.0})):
-        ih_thermal.write_field_sidecar(
+        ih_thermal.WriteFieldSidecar(
             sol, mesh_path=vol, mesh=mesh, fes_order=1, quantity=quantity,
             unit=unit, boundaries=["side"], extra=extra)
     geo = SplineGeometry()

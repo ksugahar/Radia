@@ -11,9 +11,9 @@ J_s is constant per triangle.
 
 This module provides:
 
-* :func:`phi_to_Js` -- convert per-vertex complex phi to per-triangle complex J_s.
+* :func:`PhiToSurfaceCurrentDensity` -- convert per-vertex complex phi to per-triangle complex J_s.
 * :class:`WorkpieceSurfaceBundle` -- Radia-style ``.fld('b'|'a', obs)`` access.
-* :func:`delta_L_telegen` -- ΔL from coil reciprocity (uses PEEC A_inc on
+* :func:`ComputeTelegenInductanceChange` -- ΔL from coil reciprocity (uses PEEC A_inc on
   workpiece centroids; returns complex ΔL [Henry]).
 
 All field queries use the C++ kernels in ``rad_biot_savart_surface.{h,cpp}``
@@ -111,7 +111,7 @@ def _cpp_h_segments_complex():
         return None
 
 
-def phi_to_Js(vertices, triangles, phi_v, normals=None):
+def PhiToSurfaceCurrentDensity(vertices, triangles, phi_v, normals=None):
     """Convert per-vertex complex phi to per-triangle complex J_s.
 
     For a P1 hat-function phi on a flat triangle T with vertices v1, v2, v3
@@ -192,7 +192,7 @@ class WorkpieceSurfaceBundle:
         vertices:  (N_v, 3) float vertex coordinates [m]
         triangles: (N_t, 3) int vertex indices (0-based)
         J_s:       (N_t, 3) complex per-triangle surface current density [A/m]
-                   (already computed; e.g., via :func:`phi_to_Js`)
+                   (already computed; e.g., via :func:`PhiToSurfaceCurrentDensity`)
 
     Use :meth:`fld` to evaluate B [T] or A [T*m] at observation points.
     """
@@ -260,7 +260,7 @@ class WorkpieceSurfaceBundle:
         raise ValueError(f"unknown field kind {kind!r}; expected 'b', 'a', 'h'")
 
 
-def delta_L_telegen(filament_paths, currents,
+def ComputeTelegenInductanceChange(filament_paths, currents,
                      centroids, areas, J_s,
                      I_port,
                      n_threads=0):
@@ -345,12 +345,12 @@ def delta_L_telegen(filament_paths, currents,
     return delta_L
 
 
-def delta_L_telegen_phiB(filament_paths, currents,
+def ComputeTelegenInductanceChangeFromPotentialAndFluxDensity(filament_paths, currents,
                           centroids, areas, normals, phi_avg,
                           I_port, n_threads=0):
     """Gauge-invariant Δ L_port via the ∫_S φ (n · B_inc) dS form.
 
-    Mathematically equivalent to :func:`delta_L_telegen` in the
+    Mathematically equivalent to :func:`ComputeTelegenInductanceChange` in the
     continuum (J_s · A_inc form), but stable at the discrete level.
 
     Continuum identity (closed surface S, J_s = -n × ∇_s φ):
@@ -370,7 +370,7 @@ def delta_L_telegen_phiB(filament_paths, currents,
     Args:
         filament_paths: K filament polylines (each [(p1, p2), ...])
         currents: (K,) complex per-filament currents I_fil [A] (same as
-                  for delta_L_telegen)
+                  for ComputeTelegenInductanceChange)
         centroids: (N_t, 3) workpiece triangle centroids [m]
         areas: (N_t,) workpiece triangle areas [m^2]
         normals: (N_t, 3) per-triangle outward unit normals.  MUST match
@@ -380,7 +380,7 @@ def delta_L_telegen_phiB(filament_paths, currents,
         phi_avg: (N_t,) complex per-triangle area-averaged scalar
                  potential, phi_avg_T = (1/area_T) ∫_T φ_h dT [A].  For
                  P1 phi_h on flat triangles this equals (φ_1+φ_2+φ_3)/3.
-        I_port: scalar coil port current [A] (same as delta_L_telegen).
+        I_port: scalar coil port current [A] (same as ComputeTelegenInductanceChange).
         n_threads: TaskManager thread count for B_inc evaluation.
 
     Returns:

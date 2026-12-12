@@ -28,7 +28,7 @@ from netgen.occ import Cylinder, Pnt, Vec, OCCGeometry, Glue
 import radia.bem_sibc_solver as sibc
 import radia.biot_savart as bs
 import radia._radia_pybind as native
-from radia.workpiece_surface import _complete_sibc_reaction, delta_L_telegen_phiB
+from radia.workpiece_surface import _complete_sibc_reaction, ComputeTelegenInductanceChangeFromPotentialAndFluxDensity
 from radia.bem_loop_extension import SolveLoopExtended, VectorPotentialFromFilaments
 
 
@@ -66,7 +66,7 @@ def solve(maxh, bore=0.0, coil_a=0.0):
         intree_geom_order=1, intree_singular_n_q=6, intree_regular_quad_degree=7)
     result = solver.solve(psi.astype(complex), Z_s=zs, omega=omega)
     phi = result["phi_vec"]  # result['phi'] contains only the real part!
-    magnetic = delta_L_telegen_phiB(paths, currents, cents, areas, normals,
+    magnetic = ComputeTelegenInductanceChangeFromPotentialAndFluxDensity(paths, currents, cents, areas, normals,
                                    phi[tri].mean(axis=1), I_port=1.)
     complete = _complete_sibc_reaction(magnetic, psi, phi, solver.K, zs, omega, 1.)
     surface = result["P_density"] * result["area"]

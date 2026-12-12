@@ -135,7 +135,7 @@ def _summary_row(record: dict) -> dict:
         "passed": validation.get("passed", False),
         "volume_rel_error": validation.get("volume_rel_error"),
         "mesh_elements": validation.get("mesh_elements"),
-        "mesh_vertices": validation.get("mesh_vertices"),
+        "mesh_vertices": validation.get("MeshVertices"),
         "post_nodes": validation.get("post_nodes"),
     }
 

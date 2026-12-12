@@ -68,7 +68,7 @@ def _prepared_surface(case):
     source = _checked_mesh(case["source_vol"], case["source_contract"], 3)
     triangles = ih_thermal.boundary_triangles(source, case["source_boundaries"])
     vertices, inverse = np.unique(triangles, return_inverse=True)
-    points = ih_thermal.mesh_vertices(source)[vertices]
+    points = ih_thermal.MeshVertices(source)[vertices]
     triangles, _ = orient_surface_triangles(points, inverse.reshape(triangles.shape))
     return source, vertices, points, triangles
 
@@ -93,7 +93,7 @@ def _write_incident(case, surface, rz, closed):
 def _run_meridian(case, cell_factory):
     from radia import ih_thermal
     from radia.ih_axisym_esim import (_checked_mesh, _ordered_boundary,
-                                     solve_peec_axisym_esim_heat)
+                                     SolvePEECAxisymmetricESIMHeat)
 
     try:
         target = _checked_mesh(case["workpiece_vol"], case["workpiece_contract"], 2)
@@ -125,7 +125,7 @@ def _run_meridian(case, cell_factory):
         drive, audit = None, {}
         if not files.get("real") or not files.get("imag"):
             raise ValueError("both incident potential components are required")
-    result = solve_peec_axisym_esim_heat(
+    result = SolvePEECAxisymmetricESIMHeat(
         case["workpiece_vol"], source_vol=case["source_vol"],
         workpiece_contract=case["workpiece_contract"],
         source_contract=case["source_contract"],
@@ -157,7 +157,7 @@ def _run_3d(case):
                       _wp_mesh=mesh, **case["thermal"])
 
 
-def solve_ih_esim_heat(case, *, route="meridian", cell_factory=None):
+def SolveIHESIMHeat(case, *, route="meridian", cell_factory=None):
     """Run the regular PEEC–ESIM heating workflow.
 
     The case supplies checked source and workpiece meshes, the coil arguments,

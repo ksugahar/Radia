@@ -28,7 +28,7 @@ def _incident_on_meridian(real_sol, imag_sol, source_vol, source_contract,
     """Average each signed component of the coil-only complex potential."""
     from ngsolve import GridFunction, H1
 
-    real, imag = [ih_thermal.read_field_sidecar(path)
+    real, imag = [ih_thermal.ReadFieldSidecar(path)
                   for path in (real_sol, imag_sol)]
     for part, component in ((real, "real"), (imag, "imag")):
         if (part is None or part.get("component") != component
@@ -43,12 +43,12 @@ def _incident_on_meridian(real_sol, imag_sol, source_vol, source_contract,
     if not math.isfinite(frequency) or frequency <= 0:
         raise ValueError("invalid incident frequency")
     mesh = _checked_mesh(source_vol, source_contract, 3)
-    points = ih_thermal.mesh_vertices(mesh)
+    points = ih_thermal.MeshVertices(mesh)
     triangles = ih_thermal.boundary_triangles(mesh, real["boundaries"])
     field = GridFunction(H1(mesh, order=1))
     values = []
     for path in (real_sol, imag_sol):
-        ih_thermal.verify_field_pair(
+        ih_thermal.VerifyFieldPair(
             path, source_vol, mesh, 1,
             quantity=ih_thermal.INCIDENT_POTENTIAL_QUANTITY)
         field.Load(path)
@@ -63,7 +63,7 @@ def _incident_on_meridian(real_sol, imag_sol, source_vol, source_contract,
     if flux_paths is not None:
         flux_values = []
         for path, component in zip(flux_paths, ("real", "imag")):
-            part = ih_thermal.read_field_sidecar(path)
+            part = ih_thermal.ReadFieldSidecar(path)
             if (part is None or part.get("unit") != "Wb"
                     or part.get("producer") != "calc_inductance"
                     or part.get("component") != component
@@ -75,7 +75,7 @@ def _incident_on_meridian(real_sol, imag_sol, source_vol, source_contract,
                 anchor = part.get("carrier_anchor_rz")
             elif part.get("carrier_anchor_rz") != anchor:
                 raise ValueError("coil-linked flux components have different carriers")
-            ih_thermal.verify_field_pair(path, source_vol, mesh, 1,
+            ih_thermal.VerifyFieldPair(path, source_vol, mesh, 1,
                                          quantity=ih_thermal.INCIDENT_FLUX_QUANTITY)
             field.Load(path)
             coefficients = field.vec.FV().NumPy()
@@ -93,7 +93,7 @@ def _ordered_boundary(mesh, names):
     """Return all physical boundary edge numbers in positive meridian order."""
     from ngsolve import BND
 
-    points = ih_thermal.mesh_vertices(mesh)[:, :2]
+    points = ih_thermal.MeshVertices(mesh)[:, :2]
     adjacency = {}
     segment = {}
     for element in mesh.Elements(BND):
@@ -225,7 +225,7 @@ class MeridianESIMSource:
             previous_power = power
         raise RuntimeError("meridian BEM–ESIM did not converge in impedance and power")
 
-    def power_converged(self):
+    def PowerConverged(self):
         return (self.previous_power is not None
                 and abs(self.power - self.previous_power)
                 <= self.power_tolerance * max(self.power, self.previous_power))
@@ -239,7 +239,7 @@ class MeridianESIMSource:
         return record
 
 
-def solve_peec_axisym_esim_heat(
+def SolvePEECAxisymmetricESIMHeat(
         wp_vol, *, workpiece_contract, source_vol, source_contract,
         incident_real_sol=None, incident_imag_sol=None, heat_flux_boundaries,
         cell_factory, esim_tolerance, power_tolerance, max_esim_iterations,

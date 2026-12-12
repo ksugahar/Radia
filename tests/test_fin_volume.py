@@ -16,9 +16,9 @@ def _shoelace(uv):
 
 @pytest.fixture(scope="module")
 def short_fin():
-    from radia.fin_volume import solve_fin_volume
+    from radia.fin_volume import SolveFinVolume
 
-    return solve_fin_volume(FIXTURES / "beak_fin_short.step", frequency=222e3,
+    return SolveFinVolume(FIXTURES / "beak_fin_short.step", frequency=222e3,
                             sigma=5.8e7, current_A=2.0, n_layers=2, n_lanes=16,
                             n_stations=7, lane_grading="uniform")
 
@@ -69,10 +69,10 @@ def test_volume_lattice_rejects_points_outside_the_section():
     outer lattice ring."""
     import dataclasses
 
-    from radia.fin_sweep import fin_graph_from_step
+    from radia.fin_sweep import FinGraphFromStandardForTheExchangeOfProductModelData
     from radia.fin_volume import _build_volume_lattice
 
-    sweep = fin_graph_from_step(FIXTURES / "beak_fin_short.step", n_lanes=16,
+    sweep = FinGraphFromStandardForTheExchangeOfProductModelData(FIXTURES / "beak_fin_short.step", n_lanes=16,
                                 n_stations=7, lane_grading="uniform")
     stations = list(sweep.stations)
     stations[3] = dataclasses.replace(stations[3], uv=0.5 * stations[3].uv)
@@ -95,7 +95,7 @@ def test_branch_budget_refuses_actual_stations_before_the_lattice(monkeypatch):
     def lattice(*a, **k):
         raise AssertionError("lattice built")
 
-    monkeypatch.setattr(fsw, "fin_graph_from_step", graph)
+    monkeypatch.setattr(fsw, "FinGraphFromStandardForTheExchangeOfProductModelData", graph)
     monkeypatch.setattr(fv, "_build_volume_lattice", lattice)
     kw = dict(sigma=5.8e7, n_layers=6, n_lanes=24, n_stations=29)
     graph.actual = 31

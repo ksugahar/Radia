@@ -20,7 +20,7 @@ def _depth_controls(args):
                 max_nodes=getattr(args, 'esim_cell_max_nodes', 32769))
 
 
-def depth_mesh(length, delta, count, cylinder=False):
+def DepthMesh(length, delta, count, cylinder=False):
     """Fixed physical grading strength; increasing count never collapses cells."""
     if not np.isfinite(length) or length <= 0 or int(count) != count or count < 4:
         raise ValueError('ESIM depth requires positive length and >=4 nodes')
@@ -107,7 +107,7 @@ class AdaptiveDepth:
         try:
             for _ in range(4):
                 self.L *= 2
-                self.mesh_points = depth_mesh(self.L, self.delta_initial, self.n_nodes)
+                self.mesh_points = DepthMesh(self.L, self.delta_initial, self.n_nodes)
                 extended = self._adaptive_solve(H0, tol, max_iter, relaxation)
                 error = max(abs(extended[k]-result[k])/max(abs(extended[k]), np.finfo(float).tiny)
                             for k in ('Z', 'P_prime', 'Q_prime'))
@@ -127,9 +127,9 @@ class AdaptiveDepth:
         if int(max_iter) != max_iter or max_iter < 1 or not 0 < relaxation <= 1 or not 0 < tol < 1:
             raise ValueError('Invalid ESIM nonlinear iteration controls')
         if R_local is not None:
-            if not hasattr(self, 'set_radius'):
+            if not hasattr(self, 'SetRadius'):
                 raise ValueError('R_local requires a finite cell')
-            self.set_radius(float(R_local))
+            self.SetRadius(float(R_local))
         original, original_n = self.mesh_points, self.n_nodes
         history = []
         try:

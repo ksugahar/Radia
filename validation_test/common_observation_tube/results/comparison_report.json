@@ -83,7 +83,7 @@
     },
     "hdiv_mmm": {
       "mesh_elements": 1954,
-      "mesh_vertices": 615,
+      "MeshVertices": 615,
       "ndof": 13332,
       "iterations": 31,
       "field_evaluator": {
@@ -112,14 +112,14 @@
     },
     "reduced_a": {
       "mesh_elements": 13800,
-      "mesh_vertices": 2690,
+      "MeshVertices": 2690,
       "order": 2,
       "ndof": 73564,
       "outer_radius_m": 0.12
     },
     "omega_reduced_omega": {
       "mesh_elements": 17758,
-      "mesh_vertices": 3712,
+      "MeshVertices": 3712,
       "order": 2,
       "ndof": 26437,
       "free_dofs": 23918,

@@ -8,20 +8,20 @@ vanish) and produces the hybrid lane/ring graph that
 
 Pipeline
 --------
-1. ``station_outlines_from_step`` — dense (default 2048-point) outline of
+1. ``StationOutlinesFromStandardForTheExchangeOfProductModelData`` — dense (default 2048-point) outline of
    the cross-section at every station in the station's parallel-transport
    frame: direct z-sectioning for straight prisms, otherwise the
    terminal-to-terminal section march of :mod:`radia.fin_cap_march`
    (leads, elbows and narrow terminal gaps included).  No PEEC solver is
    built here.
-2. ``align_station_origins`` — the first station starts at a geometric
+2. ``AlignStationOrigins`` — the first station starts at a geometric
    origin (:func:`radia.fin_cap_march._outline_origin`); each later outline
    is expressed in its predecessor's frame transported onto its own
    tangent and cyclically re-registered to the predecessor, so lane k
    follows the same material line along the sweep whatever the local
    in-plane frames or wire seams are.
-3. ``build_fin_graph`` — every station is analysed with
-   :func:`radia.fin_section.analyze_section`; lanes are graded toward the
+3. ``BuildFinGraph`` — every station is analysed with
+   :func:`radia.fin_section.AnalyzeSection`; lanes are graded toward the
    detected fin tip (``lane_grading="auto"``) or uniform; the ring points
    are lifted back to 3-D with the station frame; circumferential rings are
    placed at every interior station so longitudinal redistribution is
@@ -42,8 +42,8 @@ import numpy as np
 from radia.fin_section import (
     SectionAnalysis,
     _as_closed_ccw,
-    analyze_section,
-    graded_lane_arclengths,
+    AnalyzeSection,
+    GradedLaneArclengths,
     _outline_arclength,
     _outline_points_at,
 )
@@ -64,7 +64,7 @@ class StationOutline:
     area: float
     perimeter: float
 
-    def to_xyz(self, uv):
+    def ToCartesianCoordinates(self, uv):
         q = np.asarray(uv, dtype=float)
         return (self.centroid[None, :] + q[:, :1] * self.u_hat[None, :]
                 + q[:, 1:2] * self.v_hat[None, :])
@@ -91,7 +91,7 @@ class FinSweepGraph:
     features: tuple[StationFeatures, ...]
     meta: dict = field(default_factory=dict)
 
-    def fin_station_indices(self):
+    def FinStationIndices(self):
         return tuple(f.index for f in self.features if f.fin is not None)
 
 
@@ -176,7 +176,7 @@ def _align_outline_origin(reference_uv, uv):
     return np.roll(b, -shift, axis=0), shift
 
 
-def align_station_origins(stations):
+def AlignStationOrigins(stations):
     """Return stations re-registered so lane origins follow material lines.
 
     Station ``i`` is compared with station ``i-1`` in the predecessor's
@@ -212,28 +212,28 @@ def align_station_origins(stations):
 
 def _lane_fraction_for_station(analysis, n_lanes, lane_grading, tip_lanes, lane_phase):
     if lane_grading == "auto" and analysis.fins:
-        s = graded_lane_arclengths(analysis, n_lanes, tip_lanes=tip_lanes)
+        s = GradedLaneArclengths(analysis, n_lanes, tip_lanes=tip_lanes)
         return s / analysis.perimeter, True
     if lane_phase == "anchored":  # lane 0 on the geometric outline origin
         return np.arange(n_lanes) / n_lanes, False
     return (np.arange(n_lanes) + 0.5) / n_lanes, False
 
 
-def build_fin_graph(stations, *, n_lanes=64, lane_grading="auto",
+def BuildFinGraph(stations, *, n_lanes=64, lane_grading="auto",
                     tip_lanes=8, mesh_stations="all", fin_kwargs=None,
                     lane_phase="centered"):
     """Analyse every station and build the hybrid lane/ring PEEC graph.
 
     Args:
         stations: sequence of :class:`StationOutline` (already origin
-            aligned; see :func:`align_station_origins`).
+            aligned; see :func:`AlignStationOrigins`).
         n_lanes: longitudinal lanes (constant along the sweep).
         lane_grading: ``"auto"`` grades toward detected fin tips per station,
             ``"uniform"`` keeps equal arc length everywhere.
         tip_lanes: cells on each tip arc when grading.
         mesh_stations: ``"all"`` (every interior station gets a ring) or an
             explicit iterable of interior station indices.
-        fin_kwargs: forwarded to :func:`analyze_section`.
+        fin_kwargs: forwarded to :func:`AnalyzeSection`.
         lane_phase: ``"anchored"`` puts lane 0 on the outline origin (the
             cap-march route starts outlines at a geometric anchor);
             ``"centered"`` offsets uniform lanes by half a spacing.
@@ -252,14 +252,14 @@ def build_fin_graph(stations, *, n_lanes=64, lane_grading="auto",
     rings = np.empty((len(stations), n_lanes, 3))
     for i, st in enumerate(stations):
         closed = _as_closed_ccw(st.uv)
-        analysis = analyze_section(closed, **fin_kwargs)
+        analysis = AnalyzeSection(closed, **fin_kwargs)
         frac, graded = _lane_fraction_for_station(
             analysis, n_lanes, lane_grading, tip_lanes, lane_phase)
         if np.any(np.diff(frac) <= 0):
             raise ValueError(f"station {st.index}: lane fractions not increasing")
         _s, per = _outline_arclength(closed)
         lane_uv = _outline_points_at(closed, frac * per)
-        rings[i] = st.to_xyz(lane_uv)
+        rings[i] = st.ToCartesianCoordinates(lane_uv)
         features.append(StationFeatures(st.index, analysis, frac, lane_uv, graded))
     if mesh_stations == "all":
         mesh = range(1, len(stations) - 1)
@@ -285,7 +285,7 @@ def _probe_points_3d(feature, station, offset, n=41):
     fin = feature.fin
     if fin is None:
         raise ValueError("station has no fin")
-    return station.to_xyz(fin.probe_points(offset=offset, n=n))
+    return station.ToCartesianCoordinates(fin.probe_points(offset=offset, n=n))
 
 
 # ----------------------------------------------------------------------
@@ -433,7 +433,7 @@ def _cap_march_station_outlines(outline_xyz, centroids, tangents, areas,
     Frames come from :func:`radia.fin_cap_march._section_frames`; every
     outline is put counter-clockwise in its frame and started at
     :func:`radia.fin_cap_march._outline_origin` along the transported ``u``.
-    Registration (:func:`align_station_origins`) then carries the first
+    Registration (:func:`AlignStationOrigins`) then carries the first
     station's origin along the sweep.
     """
     from radia.fin_cap_march import _outline_in_frame, _outline_origin, _section_frames
@@ -467,7 +467,7 @@ def _stations_from_cap_march(step_path, solid, n_stations, n_outline,
     return stations, "step_cap_march"
 
 
-def station_outlines_from_step(step_path, *, n_stations=20, n_outline=2048,
+def StationOutlinesFromStandardForTheExchangeOfProductModelData(step_path, *, n_stations=20, n_outline=2048,
                                cad_units_per_meter="auto", route="auto"):
     """Dense per-station outlines of one STEP conductor.
 
@@ -496,9 +496,9 @@ def station_outlines_from_step(step_path, *, n_stations=20, n_outline=2048,
         if cad_units_per_meter != "auto":
             raise ValueError("cad_units_per_meter must be a number or 'auto'")
         cad_units_per_meter = _resolve_cad_units_per_meter(
-            solid, "station_outlines_from_step")
+            solid, "StationOutlinesFromStandardForTheExchangeOfProductModelData")
     cad_units_per_meter = _check_solid_extent_plausible(
-        solid, cad_units_per_meter, "station_outlines_from_step")
+        solid, cad_units_per_meter, "StationOutlinesFromStandardForTheExchangeOfProductModelData")
     if route == "auto":
         route = "straight_prism" if _is_straight_prism(solid) else "cap_march"
     if route == "straight_prism":
@@ -516,7 +516,7 @@ def station_outlines_from_step(step_path, *, n_stations=20, n_outline=2048,
     else:
         stations, tag = _stations_from_cap_march(
             step_path, solid, n_stations, n_outline, cad_units_per_meter)
-    return align_station_origins(stations), tag
+    return AlignStationOrigins(stations), tag
 
 
 #: Body lane spacing as a fraction of the fin tip radius.  The tip
@@ -581,10 +581,10 @@ def _auto_fin_resolution(step_path, *, cad_units_per_meter="auto",
     dense kernel cannot afford both; coarsening one of them quietly would
     hide that, so the caller is told the cost and pins a value itself.
     """
-    stations, tag = station_outlines_from_step(
+    stations, tag = StationOutlinesFromStandardForTheExchangeOfProductModelData(
         step_path, n_stations=probe_stations, n_outline=probe_outline,
         cad_units_per_meter=cad_units_per_meter, route=route)
-    analyses = [analyze_section(_as_closed_ccw(st.uv)) for st in stations]
+    analyses = [AnalyzeSection(_as_closed_ccw(st.uv)) for st in stations]
     perimeter = max(float(a.perimeter) for a in analyses)
     areas = np.array([float(st.area) for st in stations])
     tip_radii = [float(a.primary.tip_radius)
@@ -707,7 +707,7 @@ def _require_branch_budget(n_lanes, n_stations, max_branches):
     return branches
 
 
-def fin_graph_from_step(step_path, *, n_lanes=None, n_stations=None,
+def FinGraphFromStandardForTheExchangeOfProductModelData(step_path, *, n_lanes=None, n_stations=None,
                         n_outline=None, lane_grading=None, tip_lanes=None,
                         cad_units_per_meter="auto", route="auto",
                         max_branches=DEFAULT_MAX_BRANCHES):
@@ -731,11 +731,11 @@ def fin_graph_from_step(step_path, *, n_lanes=None, n_stations=None,
     # The same budget holds whether the values were measured or all pinned.
     _require_branch_budget(requested["n_lanes"], requested["n_stations"], max_branches)
 
-    stations, tag = station_outlines_from_step(
+    stations, tag = StationOutlinesFromStandardForTheExchangeOfProductModelData(
         step_path, n_stations=requested["n_stations"],
         n_outline=requested["n_outline"],
         cad_units_per_meter=cad_units_per_meter, route=route)
-    result = build_fin_graph(stations, n_lanes=requested["n_lanes"],
+    result = BuildFinGraph(stations, n_lanes=requested["n_lanes"],
                              lane_grading=requested["lane_grading"],
                              tip_lanes=requested["tip_lanes"],
                              lane_phase="anchored" if tag == "step_cap_march" else "centered")

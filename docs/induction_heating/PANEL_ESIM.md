@@ -4,7 +4,7 @@
 
 Use `python -m radia.panels.calc_ih case.json` for the regular PEEC窶摘SIM
 heating workflow. Python callers invoke
-`radia.ih_workflow.solve_ih_esim_heat(case)` inside their NGSolve
+`radia.ih_workflow.SolveIHESIMHeat(case)` inside their NGSolve
 `TaskManager` region. The workflow checks the
 source surface against the declared meridian before solving the coil.
 It solves the coil once, integrates its azimuthally averaged complex

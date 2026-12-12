@@ -20,8 +20,8 @@ from radia.fin_cap_march import MarchError, _outline_origin, _section_frames
 from radia.fin_section import _resample_outline
 from radia.fin_sweep import (
     StationOutline,
-    align_station_origins,
-    build_fin_graph,
+    AlignStationOrigins,
+    BuildFinGraph,
     _cap_march_station_outlines,
 )
 
@@ -109,8 +109,8 @@ def _pipeline(kind, section, n_st=12, n_lanes=24, grading="uniform", seed=0):
     area = 1.0
     per = float(np.sum(np.linalg.norm(np.roll(section, -1, axis=0) - section, axis=1)))
     stations = _cap_march_station_outlines(xyz, c, t, [area] * n_st, [per] * n_st)
-    stations = align_station_origins(stations)
-    g = build_fin_graph(stations, n_lanes=n_lanes, lane_grading=grading,
+    stations = AlignStationOrigins(stations)
+    g = BuildFinGraph(stations, n_lanes=n_lanes, lane_grading=grading,
                         lane_phase="anchored")
     d = g.rings - c[:, None, :]
     ab_lanes = np.stack([np.einsum("ikj,ij->ik", d, U), np.einsum("ikj,ij->ik", d, V)], axis=-1)
@@ -155,8 +155,8 @@ def test_registration_ignores_independently_rotated_local_frames():
         local = np.roll(base @ np.array([[c, -s], [s, c]]), 37 * i, axis=0)  # (a,b) -> (u,v)
         st.append(StationOutline(i, np.array([0, 0, 0.01 * i]), u, v,
                                  np.array([0, 0, 1.0]), local, 1.0, 1.0))
-    out = align_station_origins(st)
-    first = np.array([s.to_xyz(s.uv[:1])[0] - s.centroid for s in out])
+    out = AlignStationOrigins(st)
+    first = np.array([s.ToCartesianCoordinates(s.uv[:1])[0] - s.centroid for s in out])
     assert np.abs(first - first[0]).max() < 1e-12, first
 
 

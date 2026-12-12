@@ -21,9 +21,9 @@ sys.path.insert(0, str(ROOT / "src"))
 def run(step_path: Path, *, n_lanes=None, n_stations=None, n_outline=None,
         lane_grading=None, tip_lanes=None, frequency=150_000.0, sigma=5.8e7,
         cad_units_per_meter="auto", route="auto", probe_points=41):
-    from radia.fin_surface_solver import solve_fin_surface
+    from radia.fin_surface_solver import SolveFinSurface
 
-    sol = solve_fin_surface(
+    sol = SolveFinSurface(
         step_path, frequency=frequency, sigma=sigma, n_lanes=n_lanes,
         n_stations=n_stations, n_outline=n_outline, lane_grading=lane_grading,
         tip_lanes=tip_lanes, cad_units_per_meter=cad_units_per_meter,

@@ -111,7 +111,7 @@ class FinMeasurementRegions:
         return {"schema": "radia.fin.measurement-regions.v1", **asdict(self),
                 "ownership": "half-open intervals; upper boundary belongs to next region"}
 
-    def point_region(self, point):
+    def PointRegion(self, point):
         """For reference quadrature points, not centroid-only cell assignment."""
         d = _sub(_point(point), self.origin_m)
         z, u = _dot(d, self.span_axis), _dot(d, self.fin_axis)
@@ -120,7 +120,7 @@ class FinMeasurementRegions:
         return next(name for name, lo, hi in self.intervals()
                     if (lo is None or lo <= u) and (hi is None or u < hi))
 
-    def polygon_weights(self, vertices):
+    def PolygonWeights(self, vertices):
         """Exact planar clipping of a convex constant-density support polygon.
 
         Weights are relative to the FULL support, not renormalized to the
@@ -211,7 +211,7 @@ def _peec_fin_loss_observables(graph, resistance_diagonal_ohm, current_peak_A, r
             low = _scale(regions.span_axis, -.5*(offsets[s]-offsets[s-1]))
             high = _scale(regions.span_axis, .5*(offsets[s+1]-offsets[s]))
             patches.append((_add(p0, low), _add(p1, low), _add(p1, high), _add(p0, high)))
-        measures = [regions.polygon_weights(p) for p in patches]
+        measures = [regions.PolygonWeights(p) for p in patches]
         area = math.fsum(m['area_m2'] for m in measures)
         power = .5*resistance*abs(current)**2
         if not math.isfinite(power):

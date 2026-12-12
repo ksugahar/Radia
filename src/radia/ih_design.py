@@ -107,7 +107,7 @@ FEM_SOLVERS = {
 # (e.g. the coil .step typed into wp_vol and the workpiece .vol into
 # peec_step) is repaired deterministically at the spec boundary instead
 # of failing later inside a mesh or STEP reader.  See
-# IHDesignSpec.normalize_geometry_roles.
+# IHDesignSpec.NormalizeGeometryRoles.
 GEOMETRY_SLOT_EXTENSIONS: dict[str, tuple[str, ...]] = {
     "wp_vol": (".vol", ".vol.gz"),
     "coil_vol": (".vol", ".vol.gz"),
@@ -246,7 +246,7 @@ class IHDesignSpec:
     # the q_surf sidecar; thermal boundary names are never borrowed.
     em_heat_boundaries: str = ""
 
-    # Repairs applied by normalize_geometry_roles, newest last.  Kept on
+    # Repairs applied by NormalizeGeometryRoles, newest last.  Kept on
     # the spec so the Simulink runner / MCP callers can surface them.
     geometry_role_notes: tuple[str, ...] = ()
     convection_map: str = ""
@@ -266,9 +266,9 @@ class IHDesignSpec:
         if self.wp_loop_dof not in {"auto", "on"}:
             raise ValueError("wp_loop_dof must be auto or on")
         self.geometry_role_notes = tuple(self.geometry_role_notes or ())
-        self.normalize_geometry_roles()
+        self.NormalizeGeometryRoles()
 
-    def normalize_geometry_roles(self) -> tuple[str, ...]:
+    def NormalizeGeometryRoles(self) -> tuple[str, ...]:
         """Repair geometry file inputs whose values were crossed.
 
         The .vol / .step / .sol path fields are the inputs users
@@ -333,7 +333,7 @@ class IHDesignSpec:
             return "esim"
         raise ValueError(f"Unknown impedance model: {self.impedance_model}")
 
-    def coil_solver_cli(self) -> str:
+    def CoilSolverCommandLine(self) -> str:
         if self.method in (METHOD_BEMA_IND, METHOD_BEMA_BEM,
                             METHOD_BEMA_BEM_STRONG):
             return "bem-a"
@@ -488,7 +488,7 @@ class IHDesignSpec:
 
         # Idempotent: covers specs whose path fields were mutated after
         # construction (construction itself normalizes in __post_init__).
-        self.normalize_geometry_roles()
+        self.NormalizeGeometryRoles()
         py = python or sys.executable
         if self.method in THERMAL_METHODS:
             return self._build_thermal_command(py, panels_dir)
@@ -509,7 +509,7 @@ class IHDesignSpec:
         raise ValueError(f"Unknown IH method: {self.method}")
 
     def _coil_input_args(self) -> tuple[list[str], str]:
-        coil_solver = self.coil_solver_cli()
+        coil_solver = self.CoilSolverCommandLine()
         if coil_solver == "peec":
             if not self.peec_step:
                 raise ValueError("Coil STEP file is required for PEEC mode.")
@@ -551,7 +551,7 @@ class IHDesignSpec:
         panels_dir: str | Path | None,
     ) -> list[str]:
         coil_arg, coil_in = self._coil_input_args()
-        coil_solver = self.coil_solver_cli()
+        coil_solver = self.CoilSolverCommandLine()
         bem_size = self._bem_size()
         cmd = [
             py,
@@ -576,7 +576,7 @@ class IHDesignSpec:
         panels_dir: str | Path | None,
     ) -> list[str]:
         coil_arg, coil_in = self._coil_input_args()
-        coil_solver = self.coil_solver_cli()
+        coil_solver = self.CoilSolverCommandLine()
         bem_size = self._bem_size()
         cmd = [
             py,

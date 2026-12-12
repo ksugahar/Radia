@@ -390,17 +390,17 @@ The `ESIMFiniteSlabSolver` class has a per-call radius override:
 ```python
 def solve(self, H0, tol=1e-6, max_iter=None, relaxation=0.5, R_local=None):
     if R_local is not None:
-        self.set_radius(float(R_local))
+        self.SetRadius(float(R_local))
     ...
 ```
 ([`esim_cell_problem.py:457-479`](../../src/radia/esim_cell_problem.py#L457-L479))
 
-`set_radius(R)` rebuilds the mesh in place:
+`SetRadius(R)` rebuilds the mesh in place:
 
 ```python
-def set_radius(self, R):
+def SetRadius(self, R):
     self.half_thickness = R
-    self.mesh_points = depth_mesh(R, self.delta, self.n_nodes,
+    self.mesh_points = DepthMesh(R, self.delta, self.n_nodes,
                                   cylinder=self.geometry == "cylinder")
 ```
 ([`esim_cell_problem.py:440-455`](../../src/radia/esim_cell_problem.py#L440-L455))
@@ -489,7 +489,7 @@ geometry-aware via cylinder mode but does NOT see the local curvature
 
 This subsection derives the gauge-invariant formula for the
 workpiece-induced port impedance change `ΔZ`, implemented in
-`calc_inductance.py` via [`radia.workpiece_surface.delta_L_telegen_phiB`](../../src/radia/workpiece_surface.py).
+`calc_inductance.py` via [`radia.workpiece_surface.ComputeTelegenInductanceChangeFromPotentialAndFluxDensity`](../../src/radia/workpiece_surface.py).
 
 **Naming note.**  The codebase function name uses "telegen" as lab
 shorthand.  The correct literature term for the integral identity
@@ -1053,7 +1053,7 @@ kHz) drop to `--esim-relax 0.3`.
 Production outer iterations using `ESIMFiniteSlabSolver` start with
 `esim.solve(5.0)['Z']`. The solve uses the configured nonlinear iteration
 limit and adaptive-depth gates; it is not capped at five iterations.
-`get_linear_sibc()` belongs to the separate half-space
+`GetLinearSIBC()` belongs to the separate half-space
 `ESIMCellProblemSolver` API and is not a finite-slab method. A failed seed
 raises rather than supplying an unconverged impedance to the outer loop.
 

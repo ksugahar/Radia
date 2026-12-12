@@ -717,7 +717,7 @@
       },
       "runtime_s": 11.588810799992643,
       "mesh_elements": 1009219,
-      "mesh_vertices": 172202,
+      "MeshVertices": 172202,
       "phase_totals_s": {
         "assemble_s": 0.2599094000470359,
         "preconditioner_s": 3.6597940000065137,

@@ -93,7 +93,7 @@ def test_staggered_run_conserves_energy_through_the_curie_band():
     from radia import ih_heat_transient as iht
     em_mat, th = _materials()
     mesh = _slice(2.5e-4)
-    result, gfT, em = C.run_coupled(
+    result, gfT, em = C.RunCoupled(
         mesh, frequency=7000.0, workpiece="wp", coils={"coil": 3000.0},
         dirichlet="axis", em_material=em_mat, thermal_material=th,
         boundaries=iht.HeatBoundaryTerms(), dt=0.05, t_end=1.5)
@@ -130,7 +130,7 @@ def test_command_line_writes_a_reloadable_temperature(tmp_path):
     ex = result["thermal_exposure"]
     assert ex["region"] == "wp"
     assert ex["T_min_C"] >= 20.0 - 1e-6        # air is not counted
-    mesh2, gf, audit = ih_thermal.load_field(
+    mesh2, gf, audit = ih_thermal.LoadField(
         str(out), quantity=ih_thermal.TEMPERATURE_QUANTITY)
     assert audit["provenance"] == "sidecar-verified"
     again = ih_thermal_post.thermal_exposure(mesh2, gf, [100.0],
@@ -138,7 +138,7 @@ def test_command_line_writes_a_reloadable_temperature(tmp_path):
     assert again["T_max_C"] == pytest.approx(ex["T_max_C"], rel=1e-12)
     # the post-processing command reads region and geometry from the sidecar
     report = tmp_path / "exposure.json"
-    assert ih_thermal_post.main(["exposure", "--temperature", str(out),
+    assert ih_thermal_post.Main(["exposure", "--temperature", str(out),
                                  "--thresholds", "100",
                                  "--output", str(report)]) == 0
     import json
@@ -174,7 +174,7 @@ def test_material_table_starting_above_zero_is_not_tripped_by_air(tmp_path):
     em_mat, _ = _materials(curie=False)
     th = itm.ThermalMaterial(rho=7800.0, T=[20.0, 1500.0], k=[40.0, 30.0],
                              cp=[450.0, 700.0], source="20C table")
-    result, gfT, em = C.run_coupled(
+    result, gfT, em = C.RunCoupled(
         _slice(2.45e-3), frequency=7000.0, workpiece="wp",
         coils={"coil": 1500.0}, dirichlet="axis", em_material=em_mat,
         thermal_material=th, boundaries=iht.HeatBoundaryTerms(), dt=0.1,

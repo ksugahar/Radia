@@ -110,7 +110,7 @@ def provenance(argv, source_commit):
 def wall_source(em, zs):
     """q(z) [W/m^2] into the side wall and |H_t|(z) [A/m] just outside."""
     from ngsolve import IfPos, Integrate, x as r, y
-    Q = em.heat_density()
+    Q = em.HeatDensity()
     out_q, out_h = [], []
     dz = 0.5e-3
     for zi in zs:
@@ -135,7 +135,7 @@ def route_a(mesh, frequency, current, dt, t_end, em_every):
     th = itm.ThermalMaterial.constant(RHO, CP, K)
     t0 = time.time()
     with TaskManager():
-        result, gfT, em = C.run_coupled(
+        result, gfT, em = C.RunCoupled(
             mesh, frequency=frequency, workpiece="wp",
             coils={"coil": current}, dirichlet="axis|outer|top|bot",
             em_material=em_material(), thermal_material=th,
@@ -189,8 +189,8 @@ def route_b(workdir, zs, q0, h0, frequency, dt, t_end, P0):
     vol = os.path.join(workdir, "em_cylinder.vol")
     OCCGeometry(solid).GenerateMesh(maxh=0.001).Save(vol)
     em = Mesh(vol)
-    pts = ih_thermal.mesh_vertices(em)
-    side = ih_thermal.boundary_vertex_numbers(em, ["side"])
+    pts = ih_thermal.MeshVertices(em)
+    side = ih_thermal.BoundaryVertexNumbers(em, ["side"])
     q = GridFunction(H1(em, order=1))
     h = GridFunction(H1(em, order=1))
     q.vec[:] = 0.0
@@ -210,7 +210,7 @@ def route_b(workdir, zs, q0, h0, frequency, dt, t_end, P0):
              {"P_wp_W": P_side}),
             (hs, ih_thermal.HT_QUANTITY, ih_thermal.HT_UNIT,
              {"frequency_Hz": frequency})):
-        ih_thermal.write_field_sidecar(
+        ih_thermal.WriteFieldSidecar(
             sol, mesh_path=vol, mesh=em, fes_order=1, quantity=quantity,
             unit=unit, boundaries=["side"],
             extra={**extra, "producer": "route A wall"})

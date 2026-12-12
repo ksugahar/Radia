@@ -5,14 +5,14 @@
   volumes are quadrature sums of the indicator ``T > T_limit`` over the
   element integration points, so a thin overheated skin is counted even
   when no vertex lies inside it.
-* :func:`case_depth` -- depth below the surface at which the temperature
+* :func:`CaseDepth` -- depth below the surface at which the temperature
   falls through a threshold (for example the austenitising temperature
   that sets the hardened case), marched along the inward normal from
   stations on the surface.
 
 Both work on 3D meshes and on axisymmetric (r, z) meshes.  Temperatures are
 evaluated with the mesh exactly as loaded (see
-:func:`radia.ih_thermal.load_field`); nothing here calls ``Mesh.Curve``.
+:func:`radia.ih_thermal.LoadField`); nothing here calls ``Mesh.Curve``.
 """
 from __future__ import annotations
 
@@ -165,7 +165,7 @@ def thermal_exposure(mesh, gf, thresholds_C: Iterable[float] = (), *,
     vals, w, X = s["values"], s["weights"], s["coords"]
     if not np.all(np.isfinite(vals)):
         raise RuntimeError("the temperature field contains non-finite values")
-    pts = _it.mesh_vertices(mesh)[:, :mesh.dim]
+    pts = _it.MeshVertices(mesh)[:, :mesh.dim]
     vv = _vertex_values(mesh, gf)
     in_region = None
     if region is not None:
@@ -231,7 +231,7 @@ def _ring_spread(mesh, gf, point, axis, n):
     r = math.hypot(point[iu], point[iw])
     tris = np.asarray([[v.nr for v in el.vertices][:3]
                        for el in mesh.Elements(BND)], int)
-    inset = min(0.25 * _it._median_edge_length(_it.mesh_vertices(mesh), tris),
+    inset = min(0.25 * _it._median_edge_length(_it.MeshVertices(mesh), tris),
                 0.5 * r)
     q0 = np.array(point, float)
     if r > 0:
@@ -290,7 +290,7 @@ def _region_boundary(mesh, rmask):
     or segments (2D, including interfaces with other regions)."""
     from collections import Counter
     from ngsolve import BND
-    pts = _it.mesh_vertices(mesh)[:, :mesh.dim]
+    pts = _it.MeshVertices(mesh)[:, :mesh.dim]
     region_vertices = set()
     for el in mesh.Elements():
         if rmask is None or rmask[el.nr]:
@@ -416,7 +416,7 @@ def _surface_stations(mesh, boundary_names: Sequence[str],
     a short step along the normal stays in the region.
     Returns ``(origins, normals, h, edge_flags)``.
     """
-    pts = _it.mesh_vertices(mesh)[:, :mesh.dim]
+    pts = _it.MeshVertices(mesh)[:, :mesh.dim]
     if mesh.dim == 3:
         tris = _it.boundary_triangles(mesh, boundary_names)
         a, b, c = pts[tris[:, 0]], pts[tris[:, 1]], pts[tris[:, 2]]
@@ -453,7 +453,7 @@ def _surface_stations(mesh, boundary_names: Sequence[str],
     return origins, normals, h, edge
 
 
-def case_depth(mesh, gf, threshold_C: float, *, span: float,
+def CaseDepth(mesh, gf, threshold_C: float, *, span: float,
                origins=None, normals=None,
                boundary_names: Sequence[str] | None = None,
                step: float | None = None, axis: str = "z", n_phi: int = 0,
@@ -615,7 +615,7 @@ def _read_stations(path: str):
     return data[:, :nc] * scale, data[:, nc:], s_col
 
 
-def main(argv=None) -> int:
+def Main(argv=None) -> int:
     import argparse
     import json
 
@@ -650,7 +650,7 @@ def main(argv=None) -> int:
     ap.add_argument("--csv", default="", help="depth: CSV output file")
     a = ap.parse_args(argv)
 
-    mesh, gf, audit = _it.load_field(a.temperature,
+    mesh, gf, audit = _it.LoadField(a.temperature,
                                      quantity=_it.TEMPERATURE_QUANTITY,
                                      mesh_path=a.mesh)
     record = audit.pop("sidecar_record")
@@ -677,12 +677,12 @@ def main(argv=None) -> int:
         s_col = None
         if a.stations:
             o, n, s_col = _read_stations(a.stations)
-            result = case_depth(mesh, gf, a.threshold, origins=o, normals=n,
+            result = CaseDepth(mesh, gf, a.threshold, origins=o, normals=n,
                                 span=a.span, step=a.step, axis=a.axis,
                                 n_phi=a.n_phi, region=region)
         else:
             names = [b for b in a.boundaries.split("|") if b.strip()]
-            result = case_depth(mesh, gf, a.threshold, boundary_names=names,
+            result = CaseDepth(mesh, gf, a.threshold, boundary_names=names,
                                 span=a.span, step=a.step, region=region)
         if a.csv:
             _write_depth_csv(a.csv, result, s_col)
@@ -718,4 +718,4 @@ def _write_depth_csv(path, result, s_col):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(Main())

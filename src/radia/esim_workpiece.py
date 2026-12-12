@@ -22,9 +22,9 @@ import numpy as np
 from scipy.constants import mu_0
 
 try:
-    from .esim_cell_problem import ESITable, generate_esi_table_from_bh_curve
+    from .esim_cell_problem import ESITable, GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve
 except ImportError:
-    from esim_cell_problem import ESITable, generate_esi_table_from_bh_curve
+    from esim_cell_problem import ESITable, GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve
 
 
 class SurfacePanel:
@@ -391,7 +391,7 @@ class ESIMWorkpiece:
         """Return the total surface area [m^2]."""
         return sum(p.area for p in self.panels)
 
-    def set_tangential_field(self, panel_id, H_tangential):
+    def SetTangentialField(self, panel_id, H_tangential):
         """
         Set the tangential magnetic field for a panel.
 
@@ -403,9 +403,9 @@ class ESIMWorkpiece:
 
         # Update surface impedance from ESI table
         H_abs = abs(H_tangential)
-        self.panels[panel_id].Z_surface = self.esi_table.get_impedance(H_abs)
+        self.panels[panel_id].Z_surface = self.esi_table.GetImpedance(H_abs)
 
-    def compute_power_losses(self):
+    def ComputePowerLosses(self):
         """
         Compute power losses for all panels.
 
@@ -418,7 +418,7 @@ class ESIMWorkpiece:
 
         for panel in self.panels:
             H_abs = abs(panel.H_tangential)
-            P_prime, Q_prime = self.esi_table.get_power_loss(H_abs)
+            P_prime, Q_prime = self.esi_table.GetPowerLoss(H_abs)
 
             panel.P_loss = P_prime * panel.area
             panel.Q_loss = Q_prime * panel.area
@@ -428,7 +428,7 @@ class ESIMWorkpiece:
 
         return P_total, Q_total
 
-    def get_power_distribution(self):
+    def GetPowerDistribution(self):
         """
         Get the power loss distribution over the workpiece surface.
 
@@ -454,7 +454,7 @@ class ESIMWorkpiece:
         Returns:
             summary: Dict with workpiece information
         """
-        P_total, Q_total = self.compute_power_losses()
+        P_total, Q_total = self.ComputePowerLosses()
 
         # Find max power density
         max_P_density = 0.0
@@ -472,7 +472,7 @@ class ESIMWorkpiece:
         }
 
 
-def create_esim_block(center, dimensions, bh_curve, sigma, frequency,
+def CreateESIMBlock(center, dimensions, bh_curve, sigma, frequency,
                       panels_per_side=5, esi_n_points=30):
     """
     Convenience function to create an ESIM block workpiece.
@@ -490,7 +490,7 @@ def create_esim_block(center, dimensions, bh_curve, sigma, frequency,
         workpiece: ESIMWorkpiece object
     """
     # Generate ESI table
-    esi_table = generate_esi_table_from_bh_curve(
+    esi_table = GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve(
         bh_curve, sigma, frequency, n_points=esi_n_points
     )
 
@@ -506,7 +506,7 @@ def create_esim_block(center, dimensions, bh_curve, sigma, frequency,
     return workpiece
 
 
-def create_esim_cylinder(center, radius, height, bh_curve, sigma, frequency,
+def CreateESIMCylinder(center, radius, height, bh_curve, sigma, frequency,
                          panels_radial=8, panels_axial=5, esi_n_points=30):
     """
     Convenience function to create an ESIM cylinder workpiece.
@@ -526,7 +526,7 @@ def create_esim_cylinder(center, radius, height, bh_curve, sigma, frequency,
         workpiece: ESIMWorkpiece object
     """
     # Generate ESI table
-    esi_table = generate_esi_table_from_bh_curve(
+    esi_table = GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve(
         bh_curve, sigma, frequency, n_points=esi_n_points
     )
 
@@ -566,7 +566,7 @@ if __name__ == "__main__":
     freq = 50000  # 50 kHz
 
     print("Creating ESIM block workpiece...")
-    workpiece = create_esim_block(
+    workpiece = CreateESIMBlock(
         center=[0, 0, -0.01],
         dimensions=[0.1, 0.1, 0.02],  # 100mm x 100mm x 20mm
         bh_curve=bh_curve_steel,
@@ -583,10 +583,10 @@ if __name__ == "__main__":
     print("Simulating uniform H_t = 1000 A/m on all panels...")
     H_t_uniform = 1000.0  # A/m
     for panel in workpiece.panels:
-        workpiece.set_tangential_field(panel.panel_id, H_t_uniform)
+        workpiece.SetTangentialField(panel.panel_id, H_t_uniform)
 
     # Compute power losses
-    P_total, Q_total = workpiece.compute_power_losses()
+    P_total, Q_total = workpiece.ComputePowerLosses()
     print(f"Total active power: {P_total:.2f} W")
     print(f"Total reactive power: {Q_total:.2f} var")
     print()

@@ -77,7 +77,7 @@ def _write_uniform_qsurf_cylinder(tmp_path, q_flux=10.0):
     from radia import ih_thermal
     power = float(Integrate(gf_q, em_mesh, BND,
                             definedon=em_mesh.Boundaries("em_surface")))
-    ih_thermal.write_field_sidecar(
+    ih_thermal.WriteFieldSidecar(
         str(q_sol), mesh_path=str(em_vol), mesh=em_mesh, fes_order=1,
         quantity=ih_thermal.QSURF_QUANTITY, unit=ih_thermal.QSURF_UNIT,
         boundaries=["em_surface"], extra={"P_wp_W": power})

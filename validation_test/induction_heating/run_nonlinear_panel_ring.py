@@ -12,7 +12,7 @@ import ngsolve as ng
 from run_loop_work_ring import ring_mesh
 from radia.em_material import EMMaterial
 from radia.esim_cell_problem import require_esim_converged
-from radia.esim_panel_evaluator import PanelESIMEvaluator, solve_panel_esim
+from radia.esim_panel_evaluator import PanelESIMEvaluator, SolvePanelESIM
 from radia.peec_coupled_bem_solver import CoupledPEECBEMSolver
 
 
@@ -38,7 +38,7 @@ def run():
             def solve_em(z):
                 return solver.solve(z,omega,I_port=current,max_iter=40,
                     tol=1e-8,relax=.8,loop_dof=True)
-            z,state,record=solve_panel_esim(ev,solve_em,
+            z,state,record=SolvePanelESIM(ev,solve_em,
                 np.full(len(tri),seed_factor*seed),tolerance=1e-3,max_iter=30,
                 relaxation=.7,inner_tolerance=1e-8)
             np.testing.assert_array_equal(z.values,state['Z_s_per_panel'])

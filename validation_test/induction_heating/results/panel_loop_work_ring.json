@@ -26,7 +26,7 @@
               -1.3272709342769393e-10,
               -6.7516166958008245e-12
             ],
-            "power_balance": 0.0062807480533684235,
+            "PowerBalance": 0.0062807480533684235,
             "residual": 2.875421200060997e-16,
             "faraday_residual": 1.9526540931638406e-16,
             "seam_jump_deviation": 5.164899701703973e-06
@@ -41,7 +41,7 @@
               -1.353106012888872e-10,
               -5.196679253194167e-12
             ],
-            "power_balance": 0.0026359624362946033
+            "PowerBalance": 0.0026359624362946033
           },
           "delta_power_w": 2.397756428011435e-07,
           "g1b_field_relative": 0.0010802746803604429,
@@ -66,7 +66,7 @@
               -1.326474623949365e-10,
               -6.634045472423002e-12
             ],
-            "power_balance": 0.012201907898771847,
+            "PowerBalance": 0.012201907898771847,
             "residual": 7.78544341363026e-17,
             "faraday_residual": 8.741387985880698e-18,
             "seam_jump_deviation": 8.693150231886548e-06
@@ -81,7 +81,7 @@
               -1.3514015075003858e-10,
               -5.1515386925541815e-12
             ],
-            "power_balance": 0.0046532794678963985
+            "PowerBalance": 0.0046532794678963985
           },
           "delta_power_w": 2.240576185175076e-07,
           "g1b_field_relative": 0.001954076333412953,
@@ -112,7 +112,7 @@
               -1.3637510788681927e-10,
               -6.932122016641784e-12
             ],
-            "power_balance": 0.0015080484797354021,
+            "PowerBalance": 0.0015080484797354021,
             "residual": 7.993442704239018e-16,
             "faraday_residual": 1.9461669720682004e-16,
             "seam_jump_deviation": 3.848029184183588e-08
@@ -127,7 +127,7 @@
               -1.3902444055995597e-10,
               -5.360363036575953e-12
             ],
-            "power_balance": 0.0006622942344585159
+            "PowerBalance": 0.0006622942344585159
           },
           "delta_power_w": 2.458089743891918e-07,
           "g1b_field_relative": 0.00027072178217287646,
@@ -152,7 +152,7 @@
               -1.36351128043829e-10,
               -6.89918857466963e-12
             ],
-            "power_balance": 0.003055326636496769,
+            "PowerBalance": 0.003055326636496769,
             "residual": 1.7406081434957268e-16,
             "faraday_residual": 1.01391358318735e-17,
             "seam_jump_deviation": 4.962583574075197e-07
@@ -167,7 +167,7 @@
               -1.3897534672281723e-10,
               -5.347382955935448e-12
             ],
-            "power_balance": 0.0012732618637210091
+            "PowerBalance": 0.0012732618637210091
           },
           "delta_power_w": 2.4152415294054854e-07,
           "g1b_field_relative": 0.0005058502667908331,
@@ -198,7 +198,7 @@
               -1.3733651452120788e-10,
               -6.953828526270312e-12
             ],
-            "power_balance": 0.0003696966759649811,
+            "PowerBalance": 0.0003696966759649811,
             "residual": 1.0060046656796767e-16,
             "faraday_residual": 2.658539095430189e-18,
             "seam_jump_deviation": 1.0686651563673877e-10
@@ -213,7 +213,7 @@
               -1.399787876589174e-10,
               -5.401095266618479e-12
             ],
-            "power_balance": 0.0001636754701750398
+            "PowerBalance": 0.0001636754701750398
           },
           "delta_power_w": 2.436379377280706e-07,
           "g1b_field_relative": 6.761270557829589e-05,
@@ -242,7 +242,7 @@
               -1.373306870891431e-10,
               -6.94557940731237e-12
             ],
-            "power_balance": 0.0007587335245733406,
+            "PowerBalance": 0.0007587335245733406,
             "residual": 8.203538776997263e-16,
             "faraday_residual": 1.4462925313640541e-18,
             "seam_jump_deviation": 2.7441735550581825e-09
@@ -257,7 +257,7 @@
               -1.3996665279600967e-10,
               -5.39785808849585e-12
             ],
-            "power_balance": 0.0003205087463866718
+            "PowerBalance": 0.0003205087463866718
           },
           "delta_power_w": 2.425600089222537e-07,
           "g1b_field_relative": 0.0001256517528381315,
@@ -359,7 +359,7 @@
         "case": "panel",
         "power_w": 6.053404384956341e-05,
         "alpha_amplitude_a": 0.3429537216279505,
-        "power_balance": 9.212332767553356e-07,
+        "PowerBalance": 9.212332767553356e-07,
         "solver_used_written_panel_values": true,
         "ht_export_includes_loop": true,
         "assembly_route": "weighted-panel"
@@ -368,7 +368,7 @@
         "case": "rewrite",
         "power_w": 6.505458503626695e-05,
         "alpha_amplitude_a": 0.34197766270775565,
-        "power_balance": 7.6009312221619725e-06,
+        "PowerBalance": 7.6009312221619725e-06,
         "solver_used_written_panel_values": true,
         "ht_export_includes_loop": true,
         "assembly_route": "weighted-panel"
@@ -377,7 +377,7 @@
         "case": "uniform",
         "power_w": 4.632067784176148e-05,
         "alpha_amplitude_a": 0.3467521201027399,
-        "power_balance": 0.000163781053400666,
+        "PowerBalance": 0.000163781053400666,
         "assembly_route": "scalar-equal-faces"
       }
     ],

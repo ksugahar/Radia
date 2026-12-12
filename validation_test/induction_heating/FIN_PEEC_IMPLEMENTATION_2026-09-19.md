@@ -849,14 +849,14 @@ argument and needs its own check.
 
 The beak/tip regions and the workpiece-side probe are no longer fixture
 constants (`x >= 1.6 mm`, `x >= 3.5 mm`, probe at `x = 5 mm`).
-`radia.fin_section.analyze_section` derives them from the dense CAD outline:
+`radia.fin_section.AnalyzeSection` derives them from the dense CAD outline:
 
 - local thickness by inward-normal ray casting; fin = contiguous thin run
   (`t < 0.5 * median(t)`), merged across the rounded tip and walked back to
   the geometric root (`t < 0.9 * t_body` stops at the shoulder faces);
 - root chord, fin axis, extremity; tip radius by least-squares circle fit
   (chord-polygonisation insensitive); tip arc by circle membership;
-- `fin_mask` = on/beyond the root plane, `tip_mask` = within `2 r_tip` of the
+- `FinMask` = on/beyond the root plane, `TipMask` = within `2 r_tip` of the
   extremity along the axis, `probe_points` = perpendicular segment at
   `max(5 delta, 4 r_tip)` beyond the tip spanning the body half width.
 
@@ -879,7 +879,7 @@ tests. The CAD sampler's fifth argument is the requested point count, so the
 eight lanes on the fitted CAD tip arc and completed the 896-branch native C++
 PEEC assembly/solve. During verification, centre-only region masks exposed a
 3.27% lane-phase jump when one graded dual cell straddled the detected root.
-Integrated metrics now use `feature_panel_weights`, the exact overlap fraction
+Integrated metrics now use `FeaturePanelWeights`, the exact overlap fraction
 of each perimeter dual cell with the automatically detected fin/tip interval;
 the declared graded-vs-uniform tolerances then pass without relaxation.
 `tip_mean_absK_over_mean` is consequently an arc-length-weighted tip mean,
@@ -888,7 +888,7 @@ definition. Arc coordinates use continuous nearest-segment projection, so two
 lanes cannot silently collapse onto one dense-outline sample; duplicate or
 unordered lanes fail loudly. Unit tests cover dual-cell arc-length conservation,
 less than 0.5% change under a half-cell lane-phase shift, and duplicate-lane
-rejection. A `FinFeature.fin_mask` is a single-feature half-space convenience;
+rejection. A `FinFeature.FinMask` is a single-feature half-space convenience;
 for multiple fins in the same half-space, connected-interval weights are the
 required integration route.
 
@@ -901,22 +901,22 @@ the thin walk, not at a corner).
 
 `radia.fin_sweep` generalises the straight-prism fixture route:
 
-- `station_outlines_from_step` returns dense per-station outlines in the
+- `StationOutlinesFromStandardForTheExchangeOfProductModelData` returns dense per-station outlines in the
   station frame using the existing CAD extractors.  `route="auto"` takes
   a single z-extruded prism through direct z-sectioning and everything
   else through the spine sectioner; the sectioner's front half was
   factored out of `_filaments_from_section_planes` as
   `coil_from_cad._section_faces_from_solid` (behaviour of the filament
   builder unchanged) so no PEEC solver is built for outline extraction.
-- `align_station_origins` re-registers each station's arc-length origin to
+- `AlignStationOrigins` re-registers each station's arc-length origin to
   its predecessor by FFT cross-correlation.  The CAD sampler starts at the
   boundary point nearest +u, which jumps when a fin appears; without this
   step lane k would change material line and the longitudinal branches
   would cross the section.
-- `build_fin_graph` analyses every station (`fin_section.analyze_section`),
+- `BuildFinGraph` analyses every station (`fin_section.AnalyzeSection`),
   grades lanes toward the fin tip where a fin exists and keeps uniform
   lanes elsewhere, lifts the lanes to 3-D with the station frame and puts
-  circumferential rings at every interior station.  `graded_lane_arclengths`
+  circumferential rings at every interior station.  `GradedLaneArclengths`
   gained `max_ratio` (default 8) so a fin tapering to nothing along the
   sweep never demands more lanes than the budget; `max_ratio=None` keeps
   the strict fixture behaviour.
@@ -962,7 +962,7 @@ assembler has no electromagnetic solve of its own; it calls
 `calc_inductance.run_inductance` and consumes `qsurf.sol`.  Hence the fin
 PEEC enters production as a third coil solver:
 
-- `radia.fin_surface_solver.solve_fin_surface` is the single implementation
+- `radia.fin_surface_solver.SolveFinSurface` is the single implementation
   (STEP -> `fin_sweep` graph -> surface PEEC -> branch currents -> per-station
   fin metrics); `fin_peec_from_step.py` now calls it, so the runner and the
   production backend report identical numbers.

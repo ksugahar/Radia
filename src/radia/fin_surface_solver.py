@@ -56,7 +56,7 @@ def _coil_true_residuals(peec, z_diag, current, frequency, port_current):
             "limit": RELATIVE_LIMIT}
 
 
-def solve_fin_surface(step_path, *, frequency, sigma, n_lanes=None,
+def SolveFinSurface(step_path, *, frequency, sigma, n_lanes=None,
                       n_stations=None, n_outline=None, lane_grading=None,
                       tip_lanes=None, cad_units_per_meter="auto",
                       route="auto", probe_points=41, current_A=1.0):
@@ -75,8 +75,8 @@ def solve_fin_surface(step_path, *, frequency, sigma, n_lanes=None,
     ``I_fil`` in the ``calc_inductance`` coil_data convention (one
     two-point polyline per branch).
     """
-    from radia.fin_section import feature_panel_weights
-    from radia.fin_sweep import fin_graph_from_step, _probe_points_3d
+    from radia.fin_section import FeaturePanelWeights
+    from radia.fin_sweep import FinGraphFromStandardForTheExchangeOfProductModelData, _probe_points_3d
     from radia.peec_fin_topology import assemble_experimental_fin_peec
     from radia.peec_proximity import _biot_savart_H
 
@@ -88,11 +88,11 @@ def solve_fin_surface(step_path, *, frequency, sigma, n_lanes=None,
     delta = math.sqrt(2 / (omega * mu0 * sigma))
     rs = 1.0 / (sigma * delta)
 
-    sweep = fin_graph_from_step(
+    sweep = FinGraphFromStandardForTheExchangeOfProductModelData(
         step_path, n_lanes=n_lanes, n_stations=n_stations,
         n_outline=n_outline, lane_grading=lane_grading, tip_lanes=tip_lanes,
         cad_units_per_meter=cad_units_per_meter, route=route)
-    # fin_graph_from_step measured whatever was left as None.
+    # FinGraphFromStandardForTheExchangeOfProductModelData measured whatever was left as None.
     tip_lanes = int(sweep.meta["resolution"]["tip_lanes"])
     graph = sweep.graph
     peec, widths = assemble_experimental_fin_peec(
@@ -130,9 +130,9 @@ def solve_fin_surface(step_path, *, frequency, sigma, n_lanes=None,
                      np.max(np.abs(k_lane)) / (abs(np.sum(i_lane)) / np.sum(w_lane)))}
         fin = feat.fin
         if fin is not None:
-            wb = feature_panel_weights(feat.analysis, fin, feat.lane_uv)
-            wt = feature_panel_weights(feat.analysis, fin, feat.lane_uv, tip=True)
-            lane_s = feat.analysis.arclength_of(feat.lane_uv)
+            wb = FeaturePanelWeights(feat.analysis, fin, feat.lane_uv)
+            wt = FeaturePanelWeights(feat.analysis, fin, feat.lane_uv, tip=True)
+            lane_s = feat.analysis.ArclengthOf(feat.lane_uv)
             axial = fin.project(feat.lane_uv)
             offset = max(5.0 * delta, 4.0 * fin.tip_radius)
             probe = _probe_points_3d(feat, st, offset, n=probe_points)
@@ -148,7 +148,7 @@ def solve_fin_surface(step_path, *, frequency, sigma, n_lanes=None,
                     np.sum(np.abs(i_lane) * wb)),
                 "tip_lanes": int(tip_lanes),
                 "tip_arc_lane_centers": int(np.count_nonzero(
-                    fin.on_tip_arc(lane_s, feat.analysis.perimeter))),
+                    fin.OnTipArc(lane_s, feat.analysis.perimeter))),
                 "tip_overlap_majority_panels": int(np.count_nonzero(wt > 0.5)),
                 "fin_length_m": float(fin.length),
                 "tip_radius_m": float(fin.tip_radius),

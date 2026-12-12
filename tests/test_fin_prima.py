@@ -57,11 +57,11 @@ def test_cpp_prima_matches_python_reference_on_identical_inputs(small_fin):
     E, G, B (compared through the subspace angle and the reduced port
     impedance over DC..1 MHz).
     Assumes: one port, expansion at s0 = 0 (the Python reference's point)."""
-    from radia.fin_prima import reduce_topology
+    from radia.fin_prima import ReduceTopology
 
     _lat, topo = small_fin
     q = 8
-    model, info = reduce_topology(topo, q)
+    model, info = ReduceTopology(topo, q)
     V_py, E_py, G_py, B_py, q_py = _python_prima(topo, q)
     assert info["q"] == q_py == q
     assert info["max_solve_residual"] <= 1e-10, info
@@ -83,11 +83,11 @@ def test_full_reference_matches_the_verified_circuit_solver(small_fin):
     """Guards: the numpy unreduced MNA used for order selection gives the
     same port impedance as the verified C++ circuit solver.
     Assumes: the circuit solver uses DC branch resistance (Zs=None)."""
-    from radia.fin_prima import full_port_impedance
+    from radia.fin_prima import FullPortImpedance
     from radia.peec_topology import PEECCircuitSolver
 
     _lat, topo = small_fin
-    z = full_port_impedance(topo["L"], topo["R"], topo["segment_nodes"], topo["n_nodes"],
+    z = FullPortImpedance(topo["L"], topo["R"], topo["segment_nodes"], topo["n_nodes"],
                             [topo["ports"][0][:2]], F_OP)[0, 0]
     z_ref = complex(PEECCircuitSolver(topo).compute_port_impedance(F_OP))
     assert abs(z - z_ref) <= 1e-9 * abs(z_ref), (z, z_ref)
@@ -98,21 +98,21 @@ def test_reduced_matches_unreduced_and_is_passive(small_fin):
     222 kHz as the order grows (exact once the Krylov space is complete),
     and the congruence keeps E >= 0 and G + G^T >= 0 (passivity).
     Assumes: small lattice, dense full solve affordable."""
-    from radia.fin_prima import order_error_table, reduce_topology, select_order
+    from radia.fin_prima import OrderErrorTable, ReduceTopology, SelectOrder
 
     _lat, topo = small_fin
     full = len(topo["R"]) + int(topo["n_nodes"]) - 1
-    table = order_error_table(topo, [1, 2, 4, 8, 16, full], F_OP)
+    table = OrderErrorTable(topo, [1, 2, 4, 8, 16, full], F_OP)
     err = [row["rel_error"] for row in table["rows"]]
     assert err[-1] <= 1e-9, table
     assert err[3] <= 5e-3 * err[0], err  # q=8; user-approved 2026-11-21 (was 1e-3)
-    assert select_order(table, 1e-6)["q"] <= 16, err
+    assert SelectOrder(table, 1e-6)["q"] <= 16, err
     with pytest.raises(ValueError, match="no PRIMA order"):
-        select_order({"frequency_Hz": F_OP, "rows": table["rows"][:1]}, 1e-12)
+        SelectOrder({"frequency_Hz": F_OP, "rows": table["rows"][:1]}, 1e-12)
     with pytest.raises(ValueError, match="explicit tolerance"):
-        select_order(table, None)
+        SelectOrder(table, None)
 
-    model, _ = reduce_topology(topo, 8)
+    model, _ = ReduceTopology(topo, 8)
     G = -model.A
     for sym in (model.E, G + G.T):
         ev = np.linalg.eigvalsh(0.5 * (sym + sym.T))
@@ -139,7 +139,7 @@ def test_block_arnoldi_two_ports_reaches_the_exact_impedance_matrix():
     """Guards: block (multi-port) start vectors, deflation and projection:
     a complete Krylov basis reproduces the full 2x2 impedance matrix.
     Assumes: ports (0, 1) and (2k+3, 1) share ground node 1."""
-    from radia.fin_prima import full_port_impedance
+    from radia.fin_prima import FullPortImpedance
     from radia.peec_matrices import prima_reduce
 
     L, R, br, n_nodes = _ladder()
@@ -149,7 +149,7 @@ def test_block_arnoldi_two_ports_reaches_the_exact_impedance_matrix():
     assert r["B"].shape[1] == 2 and r["q"] > 2, r["q"]
     s = 2j * math.pi * F_OP
     z_q = r["B"].T @ np.linalg.solve(r["G"] + s * r["E"], r["B"].astype(complex))
-    z = full_port_impedance(L, R, br, n_nodes, ports, F_OP)
+    z = FullPortImpedance(L, R, br, n_nodes, ports, F_OP)
     assert np.linalg.norm(z_q - z) <= 1e-9 * np.linalg.norm(z), (z_q, z)
     r2 = prima_reduce(L, R, br, n_nodes, [p[0] for p in ports], [p[1] for p in ports], 2)
     assert r2["q"] == 2 and r2["B"].shape == (2, 2)
@@ -191,28 +191,28 @@ def test_prima_rejects_unsupported_input():
 
 
 def test_solve_fin_volume_prima_matches_dense_and_gates_low_order():
-    """Guards: the opt-in ``prima_order`` route of ``solve_fin_volume``
+    """Guards: the opt-in ``prima_order`` route of ``SolveFinVolume``
     recovers the dense branch currents from the PRIMA basis expanded at the
     operating frequency, records q and its residuals, and an order too low to
     pass the shared KCL/KVL true-residual gate raises instead of returning.
     Assumes: the 84-branch fixture lattice; at order 24 its Krylov space is
     complete enough to meet the 1e-6 residual limit."""
-    from radia.fin_volume import solve_fin_volume
+    from radia.fin_volume import SolveFinVolume
 
     kw = dict(frequency=F_OP, sigma=5.8e7, current_A=10.0, n_layers=1, n_lanes=8,
               n_stations=5, lane_grading="uniform", box_order=4)
     step = FIXTURES / "beak_fin_short.step"
-    dense = solve_fin_volume(step, **kw)
-    red = solve_fin_volume(step, prima_order=24, **kw)
+    dense = SolveFinVolume(step, **kw)
+    red = SolveFinVolume(step, prima_order=24, **kw)
     err = np.linalg.norm(red["current"] - dense["current"]) / np.linalg.norm(dense["current"])
     assert err < 1e-6, (err, red["prima"])
     assert red["prima"]["s0"] == pytest.approx(2 * math.pi * F_OP)
     assert red["coil_true_residual"]["kvl_relative"] <= 1e-6
     assert dense["prima"] is None
     with pytest.raises(RuntimeError, match="true relative residual"):
-        solve_fin_volume(step, prima_order=1, **kw)
+        SolveFinVolume(step, prima_order=1, **kw)
     with pytest.raises(ValueError, match="CPU-only"):
-        solve_fin_volume(step, prima_order=4, backend="gpu", **kw)
+        SolveFinVolume(step, prima_order=4, backend="gpu", **kw)
 
 
 def test_fin_prima_sweep_builds_once_and_gates_each_frequency(monkeypatch):
@@ -223,7 +223,7 @@ def test_fin_prima_sweep_builds_once_and_gates_each_frequency(monkeypatch):
     points = (2 * F_OP, F_OP / 2, F_OP)
     kw = dict(sigma=5.8e7, current_A=10., n_layers=1, n_lanes=8,
               n_stations=5, lane_grading="uniform", box_order=4)
-    dense = [fin_volume.solve_fin_volume(step, frequency=f, **kw) for f in points]
+    dense = [fin_volume.SolveFinVolume(step, frequency=f, **kw) for f in points]
     assembled = fin_volume._assemble_fin_volume
     reduce = peec_matrices.prima_reduce
     calls = {"assembly": 0, "basis": 0}
@@ -238,7 +238,7 @@ def test_fin_prima_sweep_builds_once_and_gates_each_frequency(monkeypatch):
 
     monkeypatch.setattr(fin_volume, "_assemble_fin_volume", count_assembly)
     monkeypatch.setattr(peec_matrices, "prima_reduce", count_basis)
-    sweep = fin_volume.solve_fin_volume_prima_sweep(
+    sweep = fin_volume.SolveFinVolumePassiveReducedOrderInterconnectMacromodelingAlgorithmSweep(
         step, frequencies=points, expansion_frequency=F_OP, prima_order=24, **kw)
     assert calls == {"assembly": 1, "basis": 1}
     assert len(sweep["points"]) == len(points)
@@ -252,11 +252,11 @@ def test_fin_prima_sweep_builds_once_and_gates_each_frequency(monkeypatch):
 
     for invalid in (14.5, True, 0, -3, "14"):
         with pytest.raises(ValueError, match="positive integer"):
-            fin_volume.solve_fin_volume_prima_sweep(
+            fin_volume.SolveFinVolumePassiveReducedOrderInterconnectMacromodelingAlgorithmSweep(
                 step, frequencies=points, expansion_frequency=F_OP, prima_order=invalid, **kw)
     assert calls == {"assembly": 1, "basis": 1}
     with pytest.raises(RuntimeError, match="true relative residual"):
-        fin_volume.solve_fin_volume_prima_sweep(
+        fin_volume.SolveFinVolumePassiveReducedOrderInterconnectMacromodelingAlgorithmSweep(
             step, frequencies=points, expansion_frequency=F_OP, prima_order=1, **kw)
 
 
@@ -278,7 +278,7 @@ def test_fin_prima_sweep_rejects_a_later_residual_failure(monkeypatch):
 
     monkeypatch.setattr(fin_volume, "_evaluate_fin_prima", restore_with_second_point_failure)
     with pytest.raises(RuntimeError, match="true relative residual"):
-        fin_volume.solve_fin_volume_prima_sweep(
+        fin_volume.SolveFinVolumePassiveReducedOrderInterconnectMacromodelingAlgorithmSweep(
             FIXTURES / "beak_fin_short.step", frequencies=points,
             expansion_frequency=F_OP, prima_order=24, sigma=5.8e7, current_A=10.0,
             n_layers=1, n_lanes=8, n_stations=5, lane_grading="uniform", box_order=4)
@@ -347,7 +347,7 @@ def test_uniform_field_sweep_matches_dense_mna(monkeypatch, field_free):
     field = np.zeros(3) if field_free else np.array([.2 + .4j, -.9, .6])
     drive = 1.5
     frequencies = (F_OP / 2, F_OP, 2 * F_OP)
-    trial = fin_volume.solve_fin_volume_prima_sweep(
+    trial = fin_volume.SolveFinVolumePassiveReducedOrderInterconnectMacromodelingAlgorithmSweep(
         None, frequencies=frequencies, expansion_frequency=F_OP, prima_order=8,
         sigma=5.8e7, current_A=drive, n_layers=1, n_lanes=8, n_stations=5,
         max_branches=13000, uniform_field_A_per_m=field)

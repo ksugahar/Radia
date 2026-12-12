@@ -2283,7 +2283,7 @@
       ],
       "kelvin_radius_m": 0.16,
       "mesh_elements": 134686,
-      "mesh_vertices": 24064,
+      "MeshVertices": 24064,
       "ndof": 705838,
       "nonlinear": true,
       "linear_solver": "bddc",
@@ -74656,7 +74656,7 @@
       "kelvin_radius_m": 0.16,
       "bonus_intorder": 4,
       "mesh_elements": 134686,
-      "mesh_vertices": 24064,
+      "MeshVertices": 24064,
       "ndof": 216302,
       "nonlinear": true,
       "nonlinear_stats": {

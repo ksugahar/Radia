@@ -46,12 +46,12 @@ def cylinder(tmp_path_factory):
 # ---------------------------------------------------------------- artifacts
 
 def test_sidecar_round_trip_and_load(cylinder):
-    ih_thermal.write_field_sidecar(
+    ih_thermal.WriteFieldSidecar(
         cylinder["sol"], mesh_path=cylinder["vol"], mesh=cylinder["mesh"],
         fes_order=1, quantity=ih_thermal.QSURF_QUANTITY,
         unit=ih_thermal.QSURF_UNIT, boundaries=["side"],
         extra={"P_wp_W": 1.0})
-    mesh, gf, audit = ih_thermal.load_field(
+    mesh, gf, audit = ih_thermal.LoadField(
         cylinder["sol"], quantity=ih_thermal.QSURF_QUANTITY)
     assert audit["provenance"] == "sidecar-verified"
     assert audit["mesh_curve_order"] == mesh.GetCurveOrder()
@@ -61,7 +61,7 @@ def test_sidecar_round_trip_and_load(cylinder):
 
 def test_wrong_order_is_rejected_by_size(cylinder):
     with pytest.raises(ValueError, match="do not belong together"):
-        ih_thermal.verify_field_pair(cylinder["sol"], cylinder["vol"],
+        ih_thermal.VerifyFieldPair(cylinder["sol"], cylinder["vol"],
                                      cylinder["mesh"], 2,
                                      quantity=ih_thermal.QSURF_QUANTITY)
 
@@ -70,12 +70,12 @@ def test_modified_field_is_rejected(cylinder, tmp_path):
     sol = tmp_path / "q.sol"
     data = np.fromfile(cylinder["sol"], dtype="<f8")
     data.tofile(sol)
-    ih_thermal.write_field_sidecar(
+    ih_thermal.WriteFieldSidecar(
         str(sol), mesh_path=cylinder["vol"], mesh=cylinder["mesh"],
         fes_order=1, quantity="q", unit="W/m^2")
     (2.0 * data).tofile(sol)
     with pytest.raises(ValueError, match="changed after its sidecar"):
-        ih_thermal.verify_field_pair(str(sol), cylinder["vol"],
+        ih_thermal.VerifyFieldPair(str(sol), cylinder["vol"],
                                      cylinder["mesh"], 1, quantity="q")
 
 
@@ -85,18 +85,18 @@ def test_a_different_mesh_file_is_rejected(cylinder, tmp_path):
         other.write_bytes(src.read() + b"\n")
     sol = tmp_path / "q.sol"
     np.fromfile(cylinder["sol"], dtype="<f8").tofile(sol)
-    ih_thermal.write_field_sidecar(
+    ih_thermal.WriteFieldSidecar(
         str(sol), mesh_path=cylinder["vol"], mesh=cylinder["mesh"],
         fes_order=1, quantity="q", unit="W/m^2")
     with pytest.raises(ValueError, match="mesh file digest"):
-        ih_thermal.verify_field_pair(str(sol), str(other), cylinder["mesh"], 1,
+        ih_thermal.VerifyFieldPair(str(sol), str(other), cylinder["mesh"], 1,
                                      quantity="q")
 
 
 # ---------------------------------------------------------------- transfer
 
 def test_surface_field_rejects_points_off_the_source(cylinder):
-    field = ih_thermal.SurfaceP1Field.from_gridfunction(
+    field = ih_thermal.SurfaceP1Field.FromGridFunction(
         cylinder["mesh"], cylinder["gf"], ["side"])
     on = np.array([[1.0, 0.0, 0.3], [0.0, -1.0, -0.5]])
     vals, dist = field.evaluate(on, max_distance=0.05)
@@ -110,12 +110,12 @@ def test_profile_conserves_power_and_is_azimuth_free(cylinder):
 
     gf = GridFunction(H1(cylinder["mesh"], order=1))
     gf.Set(2.0 + x)                     # azimuthal part averages out
-    prof = ih_thermal.AxisymmetricSurfaceProfile.from_gridfunction(
+    prof = ih_thermal.AxisymmetricSurfaceProfile.FromGridFunction(
         cylinder["mesh"], gf, ["side"])
     assert prof.power == pytest.approx(prof.source_power, rel=1e-12)
     phis = np.linspace(0, 2 * math.pi, 7, endpoint=False)
     ring = np.c_[np.cos(phis), np.sin(phis), np.full(7, 0.2)]
-    vals, _ = prof.evaluate_xyz(ring)
+    vals, _ = prof.EvaluateCartesianCoordinates(ring)
     assert np.ptp(vals) == 0.0          # identical at every azimuth
     assert vals[0] == pytest.approx(2.0, abs=0.02)
 
@@ -129,7 +129,7 @@ def test_profile_rejects_a_body_that_is_not_of_revolution(tmp_path):
     gf = GridFunction(H1(mesh, order=1))
     gf.vec[:] = 1.0
     with pytest.raises(ValueError, match="not a body of revolution"):
-        ih_thermal.AxisymmetricSurfaceProfile.from_gridfunction(
+        ih_thermal.AxisymmetricSurfaceProfile.FromGridFunction(
             mesh, gf, mesh.GetBoundaries())
 
 
@@ -147,12 +147,12 @@ def test_rotation_about_each_axis_is_right_handed():
 
 
 def test_power_balance_refuses_a_lossy_transfer():
-    ok = ih_thermal.power_balance(1.001, 1.0, 0.02, what="t")
+    ok = ih_thermal.PowerBalance(1.001, 1.0, 0.02, what="t")
     assert ok["relative_error"] == pytest.approx(1e-3)
     with pytest.raises(ValueError, match="refusing to solve"):
-        ih_thermal.power_balance(0.5, 1.0, 0.02, what="t")
+        ih_thermal.PowerBalance(0.5, 1.0, 0.02, what="t")
     # a signed test field with no net power is judged against |q|
-    assert ih_thermal.power_balance(1e-9, 0.0, 0.02, what="t",
+    assert ih_thermal.PowerBalance(1e-9, 0.0, 0.02, what="t",
                                     scale=1.0)["relative_error"] < 1e-8
 
 
@@ -178,17 +178,17 @@ def test_a_field_without_a_sidecar_is_refused(cylinder, tmp_path):
     sol = tmp_path / "bare.sol"
     np.fromfile(cylinder["sol"], dtype="<f8").tofile(sol)
     with pytest.raises(ValueError, match="no .sol.json sidecar|no .json"):
-        ih_thermal.verify_field_pair(str(sol), cylinder["vol"],
+        ih_thermal.VerifyFieldPair(str(sol), cylinder["vol"],
                                      cylinder["mesh"], 1,
                                      quantity=ih_thermal.QSURF_QUANTITY)
     with pytest.raises(ValueError, match="sidecar"):
-        ih_thermal.load_field(str(sol), quantity=ih_thermal.QSURF_QUANTITY)
+        ih_thermal.LoadField(str(sol), quantity=ih_thermal.QSURF_QUANTITY)
     # the explicit adoption path
-    assert ih_thermal.main([
+    assert ih_thermal.Main([
         "sidecar", "--sol", str(sol), "--mesh", cylinder["vol"],
         "--order", "1", "--quantity", ih_thermal.QSURF_QUANTITY,
         "--boundaries", "side", "--p-wp", "1.0"]) == 0
-    assert ih_thermal.verify_field_pair(
+    assert ih_thermal.VerifyFieldPair(
         str(sol), cylinder["vol"], cylinder["mesh"], 1,
         quantity=ih_thermal.QSURF_QUANTITY)["provenance"] == \
         "sidecar-verified"
@@ -196,7 +196,7 @@ def test_a_field_without_a_sidecar_is_refused(cylinder, tmp_path):
 
 def test_a_field_of_another_quantity_is_refused(cylinder):
     with pytest.raises(ValueError, match="quantity"):
-        ih_thermal.verify_field_pair(cylinder["sol"], cylinder["vol"],
+        ih_thermal.VerifyFieldPair(cylinder["sol"], cylinder["vol"],
                                      cylinder["mesh"], 1,
                                      quantity=ih_thermal.HT_QUANTITY)
 
@@ -222,7 +222,7 @@ def test_curved_em_mesh_passes_the_sidecar_power_check(tmp_path):
     sol = str(tmp_path / "q.sol")
     gf.Save(sol)
     P = float(Integrate(gf, mesh, BND, definedon=mesh.Boundaries("side")))
-    ih_thermal.write_field_sidecar(
+    ih_thermal.WriteFieldSidecar(
         sol, mesh_path=vol, mesh=mesh, fes_order=1,
         quantity=ih_thermal.QSURF_QUANTITY, unit=ih_thermal.QSURF_UNIT,
         boundaries=["side"], extra={"P_wp_W": P})

@@ -1,6 +1,6 @@
 """Volume-lattice PEEC of a swept fin conductor (experimental).
 
-Each spine station of :func:`radia.fin_sweep.fin_graph_from_step` is filled
+Each spine station of :func:`radia.fin_sweep.FinGraphFromStandardForTheExchangeOfProductModelData` is filled
 with a lattice of ``n_layers`` concentric rings (the surface lanes scaled
 toward the section centroid by ``rho_j = 1 - (j / n_layers)**exponent``,
 graded to the surface) plus one centre node.  Every station shares the
@@ -95,7 +95,7 @@ def _build_volume_lattice(sweep, n_layers, *, exponent=2.0):
     uv = rho[None, :, None, None] * lane_uv[:, None, :, :]
     xyz = np.empty((S, J, K, 3))
     for s, st in enumerate(stations):
-        xyz[s] = st.to_xyz(uv[s].reshape(-1, 2)).reshape(J, K, 3)
+        xyz[s] = st.ToCartesianCoordinates(uv[s].reshape(-1, 2)).reshape(J, K, 3)
     centre = np.array([st.centroid for st in stations], dtype=float)
 
     # Signed cells and dual areas in each section plane.
@@ -248,7 +248,7 @@ def _build_volume_lattice(sweep, n_layers, *, exponent=2.0):
 
 
 
-def require_energy_admissible(L):
+def RequireEnergyAdmissible(L):
     """Fail loudly unless the inductance matrix is positive semidefinite.
 
     The input must be a real, finite, non-empty, square and exactly
@@ -318,7 +318,7 @@ def _fin_volume_lattice(step_path, *, n_layers, n_lanes, n_stations, n_outline=N
                        lane_grading=None, tip_lanes=None, exponent=2.0, route="auto",
                        cad_units_per_meter="auto", max_branches=None):
     """STEP -> (sweep, volume lattice) within the dense-kernel branch budget."""
-    from radia.fin_sweep import DEFAULT_MAX_BRANCHES, fin_graph_from_step
+    from radia.fin_sweep import DEFAULT_MAX_BRANCHES, FinGraphFromStandardForTheExchangeOfProductModelData
 
     if n_lanes is None or n_stations is None:
         raise ValueError("fin-volume needs explicit n_lanes and n_stations")
@@ -328,7 +328,7 @@ def _fin_volume_lattice(step_path, *, n_layers, n_lanes, n_stations, n_outline=N
         raise ValueError(f"the volume lattice needs {m} branches ({n_lanes} lanes x "
                          f"{n_layers} layers x {n_stations} stations), over the "
                          f"{budget} the dense partial-element kernel is budgeted for")
-    sweep = fin_graph_from_step(
+    sweep = FinGraphFromStandardForTheExchangeOfProductModelData(
         step_path, n_lanes=n_lanes, n_stations=n_stations, n_outline=n_outline,
         lane_grading=lane_grading, tip_lanes=tip_lanes,
         cad_units_per_meter=cad_units_per_meter, route=route, max_branches=budget)
@@ -355,7 +355,7 @@ def _assemble_fin_volume(step_path, *, sigma, n_layers, n_lanes, n_stations,
     Returns ``(sweep, lattice, builder, topology, energy)``; ``topology``
     carries the lattice incidence (``segment_nodes``, ``n_nodes``) and the
     one terminal port, and ``energy`` is the
-    :func:`require_energy_admissible` record of its L.
+    :func:`RequireEnergyAdmissible` record of its L.
     """
     from radia.peec_matrices import PEECBuilder
 
@@ -380,11 +380,11 @@ def _assemble_fin_volume(step_path, *, sigma, n_layers, n_lanes, n_stations,
     topo["segment_nodes"] = lat.branches.copy()
     topo["n_nodes"] = len(lat.nodes)
     topo["ports"] = [(lat.port_plus, lat.port_minus, 0)]
-    energy = require_energy_admissible(np.asarray(topo["L"]))
+    energy = RequireEnergyAdmissible(np.asarray(topo["L"]))
     return sweep, lat, builder, topo, energy
 
 
-def solve_fin_volume(step_path, *, frequency, sigma, current_A, n_layers,
+def SolveFinVolume(step_path, *, frequency, sigma, current_A, n_layers,
                      n_lanes, n_stations, n_outline=None, lane_grading=None,
                      tip_lanes=None, exponent=2.0, route="auto",
                      cad_units_per_meter="auto", max_branches=None,
@@ -393,14 +393,14 @@ def solve_fin_volume(step_path, *, frequency, sigma, current_A, n_layers,
 
     ``backend`` selects the route explicitly: ``"cpu"`` builds L with the
     C++ builder and solves on the host; ``"gpu"`` assembles, gates and
-    solves on the device (:func:`solve_fin_volume_gpu`). No fallback.
+    solves on the device (:func:`SolveFinVolumeGraphicsProcessingUnit`). No fallback.
 
     Every inductance entry, self included, is the Galerkin integral of
     uniform currents over the bars' oriented boxes (kernel option
     ``oriented_box_order`` = ``box_order``; each bar's width axis comes from
     the lattice).  Filament mutuals make the lattice L indefinite: the
     transverse bars are short, wide plates.  Before the solve, L must pass
-    :func:`require_energy_admissible`.
+    :func:`RequireEnergyAdmissible`.
 
     ``prima_order`` (CPU only, opt-in) replaces the dense solve by a PRIMA
     model of that order expanded at ``s0 = 2 pi frequency``
@@ -420,7 +420,7 @@ def solve_fin_volume(step_path, *, frequency, sigma, current_A, n_layers,
             n_outline=n_outline, lane_grading=lane_grading, tip_lanes=tip_lanes,
             exponent=exponent, route=route, cad_units_per_meter=cad_units_per_meter,
             max_branches=max_branches)
-        out = solve_fin_volume_gpu(lat, frequency=frequency, sigma=sigma,
+        out = SolveFinVolumeGraphicsProcessingUnit(lat, frequency=frequency, sigma=sigma,
                                    current_A=current_A, box_order=box_order)
         out["sweep"] = sweep
         return out
@@ -440,7 +440,7 @@ def solve_fin_volume(step_path, *, frequency, sigma, current_A, n_layers,
                                        reduced=reduced)
 
 
-def solve_fin_volume_prima_sweep(step_path, *, frequencies, expansion_frequency,
+def SolveFinVolumePassiveReducedOrderInterconnectMacromodelingAlgorithmSweep(step_path, *, frequencies, expansion_frequency,
                                  prima_order, sigma, current_A, n_layers,
                                  n_lanes, n_stations, n_outline=None, lane_grading=None,
                                  tip_lanes=None, exponent=2.0, route="auto",
@@ -608,7 +608,7 @@ def _bar_geometry(lattice):
     return center, d, length, w, has
 
 
-def solve_fin_volume_gpu(lattice, *, frequency, sigma, current_A, box_order=BOX_ORDER):
+def SolveFinVolumeGraphicsProcessingUnit(lattice, *, frequency, sigma, current_A, box_order=BOX_ORDER):
     """Device-resident solve of a built volume lattice.
 
     L (oriented-box Galerkin, the same shared kernel as the CPU builder) is

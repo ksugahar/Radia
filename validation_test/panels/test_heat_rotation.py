@@ -42,7 +42,7 @@ def _write_em_pair(mesh, gf, td, name="q", boundary="default"):
     mesh.ngmesh.Save(vol)
     power = float(Integrate(gf, mesh, BND,
                             definedon=mesh.Boundaries(boundary)))
-    ih_thermal.write_field_sidecar(
+    ih_thermal.WriteFieldSidecar(
         sol, mesh_path=vol, mesh=mesh, fes_order=1,
         quantity=ih_thermal.QSURF_QUANTITY, unit=ih_thermal.QSURF_UNIT,
         boundaries=[boundary], extra={"P_wp_W": power})
@@ -102,7 +102,7 @@ def _single(tmp_path, mesh):
 
 def _surface(mesh, q_cf, rot):
     from radia import ih_thermal
-    return ih_thermal.mesh_vertices(mesh)[rot.vnrs], rot.vnrs
+    return ih_thermal.MeshVertices(mesh)[rot.vnrs], rot.vnrs
 
 
 def test_a_turned_body_of_revolution_follows_the_fixed_coil(tmp_path):
@@ -161,7 +161,7 @@ def _rotor(tmp_path, angles, period=math.pi / 2, tolerance=None):
     from radia import ih_thermal
     from ngsolve import GridFunction, H1
     man = _cube_states(tmp_path, angles, period)
-    states, meta = ih_thermal.load_rotor_states(man)
+    states, meta = ih_thermal.LoadRotorStates(man)
     thermal = _cube(maxh=0.3)                 # meshed independently
     gf = GridFunction(H1(thermal, order=1))
     rot = ih_thermal.RotatingSurfaceSource(
@@ -260,9 +260,9 @@ def test_phi_average_removes_the_azimuthal_part(cylinder_mesh, tmp_path):
                                             str(tmp_path))
     assert resample is None and "_source" not in audit
     assert audit["mode"] == "phi-average"
-    side = ih_thermal.boundary_vertex_numbers(cylinder_mesh, ["default"])
+    side = ih_thermal.BoundaryVertexNumbers(cylinder_mesh, ["default"])
     vals = q_cf.vec.FV().NumPy()[side] - 2.0
-    r = np.hypot(*ih_thermal.mesh_vertices(cylinder_mesh)[side, :2].T)
+    r = np.hypot(*ih_thermal.MeshVertices(cylinder_mesh)[side, :2].T)
     # |x| reaches 1 on this surface.  Away from the axis the residual is
     # the facet asymmetry of each ring; within one element of the axis the
     # triangles straddle it and the meridian coordinate is not linear on
@@ -277,8 +277,8 @@ def test_phi_average_keeps_an_axisymmetric_source(cylinder_mesh, tmp_path):
     from radia import ih_thermal
     q_cf, _, audit = _phi_average_on(cylinder_mesh, 1.0 + z * z,
                                      str(tmp_path))
-    pts = ih_thermal.mesh_vertices(cylinder_mesh)
-    side = ih_thermal.boundary_vertex_numbers(cylinder_mesh, ["default"])
+    pts = ih_thermal.MeshVertices(cylinder_mesh)
+    side = ih_thermal.BoundaryVertexNumbers(cylinder_mesh, ["default"])
     vals = q_cf.vec.FV().NumPy()[side]
     # The largest deviation (about 1.5 % of the value) is at the rims,
     # where one bin of width h/4 averages across the kink between the side
@@ -323,7 +323,7 @@ def test_body_frame_states_match_the_world_frame(tmp_path):
         "schema": "radia.ih-rotor-states/1", "axis": "z",
         "period_rad": math.pi / 2, "frame": "body", "states": states}),
         encoding="utf-8")
-    loaded, meta = ih_thermal.load_rotor_states(str(man))
+    loaded, meta = ih_thermal.LoadRotorStates(str(man))
     thermal = _cube(maxh=0.3)
     gf = GridFunction(H1(thermal, order=1))
     rot = ih_thermal.RotatingSurfaceSource(

@@ -25,7 +25,7 @@
         "air": 5254
       },
       "mesh_elements": 6208,
-      "mesh_vertices": 1292,
+      "MeshVertices": 1292,
       "expected_volumes": {
         "plate": 16000.0,
         "coil": 1796.38934211693,
@@ -48,7 +48,7 @@
         "air": 5076
       },
       "mesh_elements": 6021,
-      "mesh_vertices": 1279,
+      "MeshVertices": 1279,
       "expected_volumes": {
         "plate": 30720.0,
         "coil": 3344.66807156732,
@@ -71,7 +71,7 @@
         "air": 5863
       },
       "mesh_elements": 6605,
-      "mesh_vertices": 1335,
+      "MeshVertices": 1335,
       "expected_volumes": {
         "plate": 9504.0,
         "coil": 1303.2698840543899,

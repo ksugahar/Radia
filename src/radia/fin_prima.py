@@ -175,7 +175,7 @@ def _port_model(reduced, port_names, metadata):
                                dict(metadata))
 
 
-def reduce_topology(topology, order, *, s0=0.0, port_names=None):
+def ReduceTopology(topology, order, *, s0=0.0, port_names=None):
     """PRIMA model of one assembled topology.
 
     ``topology`` holds ``L``, ``R``, ``segment_nodes`` (branch node pairs),
@@ -196,7 +196,7 @@ def reduce_topology(topology, order, *, s0=0.0, port_names=None):
     return model, info
 
 
-def full_port_impedance(L, R, branches, n_nodes, ports, frequency):
+def FullPortImpedance(L, R, branches, n_nodes, ports, frequency):
     """Unreduced port impedance matrix from a dense complex MNA solve (numpy).
 
     Independent of the C++ reduction; used as the order-selection reference.
@@ -233,20 +233,20 @@ def full_port_impedance(L, R, branches, n_nodes, ports, frequency):
     return rhs.T @ x
 
 
-def order_error_table(topology, orders, frequency, *, s0=0.0):
+def OrderErrorTable(topology, orders, frequency, *, s0=0.0):
     """Relative port-impedance error of each PRIMA order at ``frequency``.
 
     The error is ``||Z_q - Z_full||_F / ||Z_full||_F`` with ``Z_full`` from
-    :func:`full_port_impedance` on the same L, R and incidence.
+    :func:`FullPortImpedance` on the same L, R and incidence.
     """
     plus, minus = _ports(topology)
     ports = list(zip(plus, minus))
-    z_full = full_port_impedance(topology["L"], topology["R"], topology["segment_nodes"],
+    z_full = FullPortImpedance(topology["L"], topology["R"], topology["segment_nodes"],
                                  topology["n_nodes"], ports, frequency)
     s = 2j * math.pi * float(frequency)
     rows = []
     for order in orders:
-        model, info = reduce_topology(topology, order, s0=s0)
+        model, info = ReduceTopology(topology, order, s0=s0)
         z_q = model.response(s)
         rows.append({"order": int(order), "q": int(info["q"]),
                      "Z_ohm": z_q.tolist() if z_q.size > 1 else complex(z_q[0, 0]),
@@ -257,13 +257,13 @@ def order_error_table(topology, orders, frequency, *, s0=0.0):
             "rows": rows}
 
 
-def select_order(table, tolerance):
+def SelectOrder(table, tolerance):
     """Smallest order of ``table`` whose measured error is <= ``tolerance``.
 
     ``tolerance`` is user-owned and required.  Raises when no order meets it.
     """
     if tolerance is None or not tolerance > 0:
-        raise ValueError("select_order needs an explicit tolerance > 0")
+        raise ValueError("SelectOrder needs an explicit tolerance > 0")
     passing = [row for row in table["rows"] if row["rel_error"] <= tolerance]
     if not passing:
         best = min(row["rel_error"] for row in table["rows"])
@@ -272,4 +272,4 @@ def select_order(table, tolerance):
     return min(passing, key=lambda row: row["q"])
 
 
-__all__ = ["full_port_impedance", "order_error_table", "reduce_topology", "select_order"]
+__all__ = ["FullPortImpedance", "OrderErrorTable", "ReduceTopology", "SelectOrder"]

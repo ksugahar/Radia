@@ -9,11 +9,11 @@ import numpy as np
 from scipy.constants import mu_0
 
 try:
-    from .esim_workpiece import ESIMWorkpiece, create_esim_block, create_esim_cylinder
-    from .esim_cell_problem import ESITable, generate_esi_table_from_bh_curve
+    from .esim_workpiece import ESIMWorkpiece, CreateESIMBlock, CreateESIMCylinder
+    from .esim_cell_problem import ESITable, GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve
 except ImportError:
-    from esim_workpiece import ESIMWorkpiece, create_esim_block, create_esim_cylinder
-    from esim_cell_problem import ESITable, generate_esi_table_from_bh_curve
+    from esim_workpiece import ESIMWorkpiece, CreateESIMBlock, CreateESIMCylinder
+    from esim_cell_problem import ESITable, GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve
 
 
 class InductionHeatingCoil:
@@ -84,17 +84,17 @@ class InductionHeatingCoil:
             self.normal = np.array(self.params.get('normal', [0, 0, 1]))
             self.normal = self.normal / np.linalg.norm(self.normal)
 
-    def set_frequency(self, frequency):
+    def SetFrequency(self, frequency):
         """Set the operating frequency [Hz]."""
         self.frequency = frequency
         if self._rad is not None and self.handle is not None:
             self._rad.CndSetFrequency(self.handle, frequency)
 
-    def set_current(self, current):
+    def SetCurrent(self, current):
         """Set the coil current [A]."""
         self.current = current
 
-    def compute_field_at_point(self, point):
+    def ComputeFieldAtPoint(self, point):
         """
         Compute B field at a single point.
 
@@ -184,7 +184,7 @@ class InductionHeatingCoil:
             return self._rad.CndNumPanels(self.handle)
         return 0
 
-    def get_wire_segments(self, n_segments=100):
+    def GetWireSegments(self, n_segments=100):
         """
         Get discretized wire segments for Neumann integral calculation.
 
@@ -275,7 +275,7 @@ class InductionHeatingCoil:
 
         return segments, dl_vectors, midpoints
 
-    def compute_self_inductance_neumann(self, n_segments=100):
+    def ComputeSelfInductanceNeumann(self, n_segments=100):
         """
         Compute self-inductance using Neumann integral with GMD correction.
 
@@ -292,7 +292,7 @@ class InductionHeatingCoil:
         Returns:
             L: Self-inductance [H]
         """
-        segments, dl_vectors, midpoints = self.get_wire_segments(n_segments)
+        segments, dl_vectors, midpoints = self.GetWireSegments(n_segments)
         n = len(segments)
 
         if n == 0:
@@ -348,7 +348,7 @@ class ESIMCoupledSolver:
         self.omega = 2 * np.pi * frequency
 
         # Set frequency on coil
-        self.coil.set_frequency(frequency)
+        self.coil.SetFrequency(frequency)
 
         # Solver state
         self.converged = False
@@ -370,14 +370,14 @@ class ESIMCoupledSolver:
             "ESIMCoupledSolver.solve has no workpiece reaction-field solve; "
             "use a validated FEM/BEM coupling instead")
 
-    def get_power_distribution(self):
+    def GetPowerDistribution(self):
         """
         Get the power distribution over the workpiece surface.
 
         Returns:
             power_data: List of panel power data
         """
-        return self.workpiece.get_power_distribution()
+        return self.workpiece.GetPowerDistribution()
 
     def _compute_coil_self_impedance(self):
         """
@@ -524,14 +524,14 @@ class ESIMCoupledSolver:
 
         if self.Z_reflected is None:
             # Use current power values
-            P_total, Q_total = self.workpiece.compute_power_losses()
+            P_total, Q_total = self.workpiece.ComputePowerLosses()
             self._compute_reflected_impedance(P_total, Q_total)
 
         self.Z_total = self.Z_coil_self + self.Z_reflected
 
         return self.Z_total
 
-    def get_impedance_summary(self):
+    def GetImpedanceSummary(self):
         """
         Get a summary of all impedance values.
 
@@ -572,7 +572,7 @@ class ESIMCoupledSolver:
         return summary
 
 
-def compute_mutual_inductance(coil1, coil2, n_segments=100):
+def ComputeMutualInductance(coil1, coil2, n_segments=100):
     """
     Compute mutual inductance between two coils using Neumann integral.
 
@@ -590,8 +590,8 @@ def compute_mutual_inductance(coil1, coil2, n_segments=100):
         M: Mutual inductance [H]
     """
     # Get wire segments for both coils
-    _, dl1_vectors, midpoints1 = coil1.get_wire_segments(n_segments)
-    _, dl2_vectors, midpoints2 = coil2.get_wire_segments(n_segments)
+    _, dl1_vectors, midpoints1 = coil1.GetWireSegments(n_segments)
+    _, dl2_vectors, midpoints2 = coil2.GetWireSegments(n_segments)
 
     n1 = len(midpoints1)
     n2 = len(midpoints2)
@@ -643,14 +643,14 @@ def compute_coupling_coefficient(coil1, coil2, n_segments=100,
     """
     # Compute self-inductances if not provided
     if L1 is None:
-        L1 = coil1.compute_self_inductance_neumann(n_segments)
+        L1 = coil1.ComputeSelfInductanceNeumann(n_segments)
 
     if L2 is None:
-        L2 = coil2.compute_self_inductance_neumann(n_segments)
+        L2 = coil2.ComputeSelfInductanceNeumann(n_segments)
 
     # Compute mutual inductance if not provided
     if M is None:
-        M = compute_mutual_inductance(coil1, coil2, n_segments)
+        M = ComputeMutualInductance(coil1, coil2, n_segments)
 
     # Compute coupling coefficient
     if L1 > 0 and L2 > 0:
@@ -705,8 +705,8 @@ class WPTCoupledSolver:
         self.omega = 2 * np.pi * frequency
 
         # Set frequency on coils
-        self.coil1.set_frequency(frequency)
-        self.coil2.set_frequency(frequency)
+        self.coil1.SetFrequency(frequency)
+        self.coil2.SetFrequency(frequency)
 
         # Inductance values
         self.L1 = None  # Primary self-inductance [H]
@@ -733,11 +733,11 @@ class WPTCoupledSolver:
             L1, L2, M, k: Inductances [H] and coupling coefficient
         """
         # Self-inductances
-        self.L1 = self.coil1.compute_self_inductance_neumann(n_segments)
-        self.L2 = self.coil2.compute_self_inductance_neumann(n_segments)
+        self.L1 = self.coil1.ComputeSelfInductanceNeumann(n_segments)
+        self.L2 = self.coil2.ComputeSelfInductanceNeumann(n_segments)
 
         # Mutual inductance
-        self.M = compute_mutual_inductance(self.coil1, self.coil2, n_segments)
+        self.M = ComputeMutualInductance(self.coil1, self.coil2, n_segments)
 
         # Coupling coefficient
         if self.L1 > 0 and self.L2 > 0:
@@ -973,8 +973,8 @@ class WPTCoupledSolver:
             # ===== Biot-Savart field integration =====
             # Compute actual H field at wire locations using full Biot-Savart
             try:
-                _, dl_vec1, mid1 = self.coil1.get_wire_segments(n_segments)
-                _, dl_vec2, mid2 = self.coil2.get_wire_segments(n_segments)
+                _, dl_vec1, mid1 = self.coil1.GetWireSegments(n_segments)
+                _, dl_vec2, mid2 = self.coil2.GetWireSegments(n_segments)
 
                 # Compute H at coil2 wire from coil1 (I1 = 1A)
                 H2_values = []
@@ -1356,10 +1356,10 @@ if __name__ == "__main__":
         cross_section='r',
         conductivity=5.8e7
     )
-    coil.set_current(100)  # 100 A
+    coil.SetCurrent(100)  # 100 A
 
     # Create workpiece
-    workpiece = create_esim_block(
+    workpiece = CreateESIMBlock(
         center=[0, 0, -0.01],  # 10mm below origin
         dimensions=[0.1, 0.1, 0.02],  # 100mm x 100mm x 20mm
         bh_curve=bh_curve_steel,
@@ -1381,7 +1381,7 @@ if __name__ == "__main__":
     print()
     print("Power Distribution on Top Face:")
     print("-" * 50)
-    power_data = solver.get_power_distribution()
+    power_data = solver.GetPowerDistribution()
 
     # Show top face panels (first n^2 panels where n=panels_per_side)
     n_top = 36  # 6x6 for panels_per_side=6

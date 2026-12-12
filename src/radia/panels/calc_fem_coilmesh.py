@@ -685,7 +685,7 @@ def solve_fem_coilmesh(vol, frequency, I_target,
             # calc_fem_kelvin): power-conserving and non-negative; zero off
             # the workpiece surface
             from radia import ih_thermal
-            gf_q, on_wp = ih_thermal.lumped_surface_p1(mesh, q_surf_cf,
+            gf_q, on_wp = ih_thermal.LumpedSurfaceP1(mesh, q_surf_cf,
                                                        wp_region)
             qsurf_p1_power = float(
                 Integrate(gf_q, mesh, BND, definedon=wp_region).real)
@@ -781,7 +781,7 @@ def solve_fem_coilmesh(vol, frequency, I_target,
                 from radia import ih_thermal
                 heated = sorted(n for n in set(mesh.GetBoundaries())
                                 if _re.fullmatch(str(sibc_bnd), n))
-                ih_thermal.write_field_sidecar(
+                ih_thermal.WriteFieldSidecar(
                     sol_Q, mesh_path=vol_B, mesh=mesh, fes_order=1,
                     quantity=ih_thermal.QSURF_QUANTITY,
                     unit=ih_thermal.QSURF_UNIT, boundaries=heated,

@@ -103,20 +103,20 @@ from .esim_cell_problem import (
     BHCurveInterpolator,
     ComplexPermeabilityInterpolator,
     ESITable,
-    generate_esi_table_from_bh_curve,
+    GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve,
 )
 from .esim_workpiece import (
     ESIMWorkpiece,
     SurfacePanel,
-    create_esim_block,
-    create_esim_cylinder,
+    CreateESIMBlock,
+    CreateESIMCylinder,
 )
 from .esim_coupled_solver import (
     InductionHeatingCoil,
     ESIMCoupledSolver,
     # WPT (Wireless Power Transfer) analysis
     WPTCoupledSolver,
-    compute_mutual_inductance,
+    ComputeMutualInductance,
     compute_coupling_coefficient,
 )
 

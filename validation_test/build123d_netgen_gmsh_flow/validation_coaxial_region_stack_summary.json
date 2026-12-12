@@ -25,7 +25,7 @@
         "outer_conductor": 593
       },
       "mesh_elements": 2689,
-      "mesh_vertices": 587
+      "MeshVertices": 587
     },
     {
       "label": "coax_tall_slender",
@@ -43,7 +43,7 @@
         "outer_conductor": 1553
       },
       "mesh_elements": 10459,
-      "mesh_vertices": 1997
+      "MeshVertices": 1997
     },
     {
       "label": "coax_thick_shield",
@@ -61,7 +61,7 @@
         "outer_conductor": 802
       },
       "mesh_elements": 2213,
-      "mesh_vertices": 518
+      "MeshVertices": 518
     }
   ],
   "n_ok": 3,

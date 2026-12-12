@@ -62,7 +62,7 @@ def test_meridian_esim_heat_entry(tmp_path, real_cell):
 
     from radia import ih_thermal
     from radia.esim_cell_problem import ESIMFiniteSlabSolver
-    from radia.ih_axisym_esim import solve_peec_axisym_esim_heat
+    from radia.ih_axisym_esim import SolvePEECAxisymmetricESIMHeat
 
     solid = Cylinder(Axes(Pnt(0, 0, 0), Z), r=0.02, h=0.04)
     solid.mat("workpiece")
@@ -76,7 +76,7 @@ def test_meridian_esim_heat_entry(tmp_path, real_cell):
         path = str(tmp_path / f"{component}.sol")
         gf.Set(coefficient * z)
         gf.Save(path)
-        ih_thermal.write_field_sidecar(
+        ih_thermal.WriteFieldSidecar(
             path, mesh_path=source, mesh=mesh, fes_order=1,
             quantity=ih_thermal.INCIDENT_POTENTIAL_QUANTITY, unit="A",
             boundaries=["surface"],
@@ -125,8 +125,8 @@ def test_meridian_esim_heat_entry(tmp_path, real_cell):
         _write_solution=False)
     if not real_cell:
         with pytest.raises(RuntimeError, match="did not converge in impedance and power"):
-            solve_peec_axisym_esim_heat(**options, max_esim_iterations=1)
-    result = solve_peec_axisym_esim_heat(**options, max_esim_iterations=30)
+            SolvePEECAxisymmetricESIMHeat(**options, max_esim_iterations=1)
+    result = SolvePEECAxisymmetricESIMHeat(**options, max_esim_iterations=30)
     assert result["q_source"] == "axisymmetric-peec-bem-esim"
     assert result["n_steps"] == 3
     assert len(result["step_wall_seconds"]) == 3

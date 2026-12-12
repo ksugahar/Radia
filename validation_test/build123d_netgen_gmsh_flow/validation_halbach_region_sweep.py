@@ -179,7 +179,7 @@ def _summary_row(record: dict) -> dict:
         "max_mallinson_angle_error_deg": validation.get("max_mallinson_angle_error_deg"),
         "region_count": validation.get("region_count"),
         "mesh_elements": validation.get("mesh_elements"),
-        "mesh_vertices": validation.get("mesh_vertices"),
+        "mesh_vertices": validation.get("MeshVertices"),
     }
 
 

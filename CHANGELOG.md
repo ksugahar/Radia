@@ -734,7 +734,7 @@ MATLAB/Simulink acceptance are tracked separately and remain under verification.
   reports the temperature spread around the hottest ring;
   `--exposure-thresholds` and `--temperature-limit` add it to heat results
   as an optimiser constraint.
-- **Case depth with explicit ray outcomes.** `case_depth` and
+- **Case depth with explicit ray outcomes.** `CaseDepth` and
   `python -m radia.ih_thermal_post depth` classify each ray as `ok`,
   `not_reached`, `through`, `beyond_span` or `edge` instead of reporting a
   probe length as a depth; station origins are projected onto the material

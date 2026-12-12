@@ -340,7 +340,7 @@ def _solve_coil_fin_surface(args):
     coupling is rejected in ``run_inductance`` (the coupled PEEC solver
     needs the K x K lane bundle).
     """
-    from radia.fin_surface_solver import solve_fin_surface
+    from radia.fin_surface_solver import SolveFinSurface
 
     progress("FIN", f"STEP -> fin-graded surface PEEC "
                     f"(n_lanes={args.fin_n_lanes or 'auto'}, "
@@ -348,7 +348,7 @@ def _solve_coil_fin_surface(args):
                     f"grading={args.fin_lane_grading or 'auto'}, "
                     f"route={args.fin_route})")
     t0 = time.perf_counter()
-    sol = solve_fin_surface(
+    sol = SolveFinSurface(
         args.coil_step, frequency=float(args.frequency),
         sigma=float(args.coil_sigma), n_lanes=args.fin_n_lanes,
         n_stations=args.fin_n_stations, n_outline=args.fin_n_outline,
@@ -399,13 +399,13 @@ def _solve_coil_fin_volume(args):
     carries DC bar resistance and partial inductance only (no surface
     impedance); weak coupling only.
     """
-    from radia.fin_volume import solve_fin_volume
+    from radia.fin_volume import SolveFinVolume
 
     progress("FIN", f"STEP -> volume-lattice PEEC (n_lanes={args.fin_n_lanes}, "
                     f"n_layers={args.fin_n_layers}, n_stations={args.fin_n_stations}, "
                     f"route={args.fin_route})")
     t0 = time.perf_counter()
-    sol = solve_fin_volume(
+    sol = SolveFinVolume(
         args.coil_step, frequency=float(args.frequency),
         sigma=float(args.coil_sigma), current_A=float(args.current),
         n_layers=args.fin_n_layers, n_lanes=args.fin_n_lanes,
@@ -767,7 +767,7 @@ def _delta_L_telegen_phiB_from_surface_J(
         wp_centroids, wp_areas, wp_norms, wp_phi_avg, I_port):
     """Gauge-invariant Δ L_port via ∫_S φ (n · B_inc) dS, surface-J source.
 
-    Parallel to ``radia.workpiece_surface.delta_L_telegen_phiB`` but for
+    Parallel to ``radia.workpiece_surface.ComputeTelegenInductanceChangeFromPotentialAndFluxDensity`` but for
     BEM-A surface-current coil.  1-point centroid quadrature for B_inc.
     """
     H_inc = _H_from_surface_J_complex(
@@ -1132,7 +1132,7 @@ def _save_weak_heat_fields(args, vol_mesh, wp_mesh, _wp_new_to_old, q_per_dof,
                                          or 0.0),
                       "impedance_model": str(args.impedance_model),
                       "producer": "calc_inductance"}
-            ih_thermal.write_field_sidecar(
+            ih_thermal.WriteFieldSidecar(
                 sol_Q, mesh_path=args.vol, mesh=vol_mesh, fes_order=1,
                 quantity=ih_thermal.QSURF_QUANTITY,
                 unit=ih_thermal.QSURF_UNIT, boundaries=heated,
@@ -1150,7 +1150,7 @@ def _save_weak_heat_fields(args, vol_mesh, wp_mesh, _wp_new_to_old, q_per_dof,
             sol_H = os.path.join(base_dir,
                                  f"{stem}_Ht.sol").replace("\\", "/")
             gf_h_vol.Save(sol_H)
-            ih_thermal.write_field_sidecar(
+            ih_thermal.WriteFieldSidecar(
                 sol_H, mesh_path=args.vol, mesh=vol_mesh, fes_order=1,
                 quantity=ih_thermal.HT_QUANTITY, unit=ih_thermal.HT_UNIT,
                 boundaries=heated,
@@ -1185,7 +1185,7 @@ def _save_weak_heat_fields(args, vol_mesh, wp_mesh, _wp_new_to_old, q_per_dof,
                         gf_inc.vec.FV().NumPy()[vol_of_wp] = getattr(values, component)
                         path = os.path.join(base_dir, f"{stem}_{name}_{component}.sol")
                         gf_inc.Save(path)
-                        ih_thermal.write_field_sidecar(
+                        ih_thermal.WriteFieldSidecar(
                             path, mesh_path=args.vol, mesh=vol_mesh, fes_order=1,
                             quantity=quantity, unit=unit, boundaries=heated,
                             extra={**common, "geometry": "3d",
@@ -1213,7 +1213,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
 
     Branches on coil_data["source_type"] for both phi_inc bridge and
     Telegen evaluation:
-      * "filament" -> ComputePhiIncidentFromFilaments + delta_L_telegen_phiB
+      * "filament" -> ComputePhiIncidentFromFilaments + ComputeTelegenInductanceChangeFromPotentialAndFluxDensity
       * "surface"  -> ComputePhiIncidentFromSurfaceCurrentDensity + _delta_L_telegen_phiB_from_surface_J
     """
     from ngsolve import (Mesh, BND, Integrate, CF, GridFunction,
@@ -1765,11 +1765,11 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         delta_L_complex = res_bem["loop_reaction_integral"] / args.current**2
         power_delta_L = res_bem["loop_power_reaction_integral"] / args.current**2
     else:
-        from radia.workpiece_surface import _complete_sibc_reaction, delta_L_telegen_phiB
+        from radia.workpiece_surface import _complete_sibc_reaction, ComputeTelegenInductanceChangeFromPotentialAndFluxDensity
 
         if coil_data["source_type"] == "filament":
             def magnetic(currents):
-                return delta_L_telegen_phiB(
+                return ComputeTelegenInductanceChangeFromPotentialAndFluxDensity(
                     coil_data["paths"], currents, wp_centroids_arr,
                     wp_areas_arr, wp_norms_arr, wp_phi_avg_arr, I_port=args.current)
             drive = np.asarray(coil_data["I_fil"], dtype=complex)
@@ -2219,7 +2219,7 @@ def _strong_panel_esim(args, mesh, solve_em, *, field_scale):
     """Reuse the finite-cell law at the actual terminal operating current."""
     from em_material import EMMaterial, LoadFluxDensityFieldStrengthFile
     from radia.esim_cell_problem import require_esim_converged
-    from radia.esim_panel_evaluator import PanelESIMEvaluator, solve_panel_esim
+    from radia.esim_panel_evaluator import PanelESIMEvaluator, SolvePanelESIM
     from ngsolve import BND
     material = EMMaterial(name='wp', sigma=args.sigma, mu_r=args.mu_r,
                           bh_curve=LoadFluxDensityFieldStrengthFile(args.bh_file))
@@ -2229,7 +2229,7 @@ def _strong_panel_esim(args, mesh, solve_em, *, field_scale):
     evaluator = PanelESIMEvaluator(cell, mode=(getattr(args, 'esim_panel_evaluator', None) or 'table'),
         interpolation_tol=float(args.esim_tol)/10,
         max_table_cells=getattr(args, 'esim_table_max_cells', 4096))
-    z, state, diagnostics = solve_panel_esim(evaluator, solve_em,
+    z, state, diagnostics = SolvePanelESIM(evaluator, solve_em,
         np.full(mesh.GetNE(BND), seed, dtype=complex), tolerance=float(args.esim_tol),
         max_iter=int(args.esim_max_iter), relaxation=float(args.esim_relax),
         field_scale=field_scale, inner_tolerance=min(float(args.coupling_tol), float(args.esim_tol)/10))
@@ -2889,7 +2889,7 @@ def run_fin_volume_prima_heating_sweep(args, *, frequencies, expansion_frequency
     from pathlib import Path
 
     from ngsolve import TaskManager
-    from radia.fin_volume import solve_fin_volume_prima_sweep
+    from radia.fin_volume import SolveFinVolumePassiveReducedOrderInterconnectMacromodelingAlgorithmSweep
 
     if (args.coil_solver != "fin-volume" or args.coupling_mode != "weak"
             or args.impedance_model != "sibc" or args.h1_order != 1
@@ -2902,7 +2902,7 @@ def run_fin_volume_prima_heating_sweep(args, *, frequencies, expansion_frequency
         raise ValueError("uniform_field_A_per_m needs three finite real Cartesian components")
 
     with TaskManager():
-        sweep = solve_fin_volume_prima_sweep(
+        sweep = SolveFinVolumePassiveReducedOrderInterconnectMacromodelingAlgorithmSweep(
             args.coil_step, frequencies=frequencies, expansion_frequency=expansion_frequency,
             prima_order=args.fin_prima_order, sigma=args.coil_sigma,
             current_A=args.current, n_layers=args.fin_n_layers, n_lanes=args.fin_n_lanes,

@@ -77,11 +77,11 @@ def wall_split_3d(res):
     mesh = Mesh(res["qsurf_em_vol"])
     gf = GridFunction(H1(mesh, order=1))
     gf.Load(res["qsurf_sol"])
-    field = ih_thermal.SurfaceP1Field.from_gridfunction(mesh, gf, ["sibc"])
+    field = ih_thermal.SurfaceP1Field.FromGridFunction(mesh, gf, ["sibc"])
     P, T, V = field.points, field.tris, field.values
     c = P[T].mean(axis=1)
     r, z = np.hypot(c[:, 0], c[:, 1]), c[:, 2]
-    area = ih_thermal.triangle_areas(P, T)
+    area = ih_thermal.TriangleAreas(P, T)
     pw = area * V[T].mean(axis=1)
     tol = 0.25 * field.h_median
     ends = np.abs(np.abs(z) - H / 2) < tol
@@ -136,7 +136,7 @@ def axisym_solve(f, shell_factor, current):
     ratio, _ = em.skin_resolution(np.full(n, d))
     rec = em.solve(np.full(n, SIGMA), np.full(n, 1.0))
     # attribute each element's loss to the nearest face
-    Q = em.heat_density()
+    Q = em.HeatDensity()
     pe = np.asarray(Integrate(Q * 2 * math.pi * rr, mesh, element_wise=True,
                               order=8), float)
     cr = np.asarray(Integrate(rr, mesh, element_wise=True), float)

@@ -20,9 +20,9 @@ from radia.esim_cell_problem import (
     ESIMFiniteSlabSolver,
     BHCurveInterpolator,
     ESITable,
-    generate_esi_table_from_bh_curve,
+    GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve,
 )
-from radia.esim_workpiece import create_esim_block
+from radia.esim_workpiece import CreateESIMBlock
 from radia.esim_coupled_solver import InductionHeatingCoil
 
 
@@ -152,15 +152,15 @@ def test_esi_table_generation():
     freq = 50000
 
     # Generate table (use actual API without H0_min/H0_max)
-    esi_table = generate_esi_table_from_bh_curve(
+    esi_table = GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve(
         bh_curve, sigma, freq,
         n_points=20
     )
 
-    # Test interpolation (use actual API: get_impedance, get_power_loss)
+    # Test interpolation (use actual API: GetImpedance, GetPowerLoss)
     H0_test = 500
-    Z = esi_table.get_impedance(H0_test)
-    P_prime, Q_prime = esi_table.get_power_loss(H0_test)
+    Z = esi_table.GetImpedance(H0_test)
+    P_prime, Q_prime = esi_table.GetPowerLoss(H0_test)
 
     print(f"  Table generated with {len(esi_table.H0_values)} points")
     print(f"  H0 range: {esi_table.H0_values[0]:.1f} to {esi_table.H0_values[-1]:.1f} A/m")
@@ -168,7 +168,7 @@ def test_esi_table_generation():
     print(f"  P' = {P_prime:.2e} W/m^2, Q' = {Q_prime:.2e} var/m^2")
 
     # Check monotonicity of |Z| with H0 (should decrease due to saturation)
-    Z_mags = [abs(esi_table.get_impedance(H)) for H in [100, 500, 1000, 5000]]
+    Z_mags = [abs(esi_table.GetImpedance(H)) for H in [100, 500, 1000, 5000]]
     monotonic = all(Z_mags[i] >= Z_mags[i+1] for i in range(len(Z_mags)-1))
 
     if monotonic:
@@ -195,10 +195,10 @@ def test_coil_field_computation():
         num_turns=3,
         axis=[0, 0, 1],
     )
-    coil.set_current(100)
+    coil.SetCurrent(100)
 
     # Test field on axis
-    B_axis = coil.compute_field_at_point([0, 0, 0])
+    B_axis = coil.ComputeFieldAtPoint([0, 0, 0])
     B_mag = np.linalg.norm(np.real(B_axis))
 
     print(f"  Coil: 3-turn spiral, R_in=30mm, R_out=50mm, I=100A")
@@ -214,8 +214,8 @@ def test_coil_field_computation():
         passed = False
 
     # Test field decay with distance
-    B_near = np.linalg.norm(np.real(coil.compute_field_at_point([0, 0, 0.01])))
-    B_far = np.linalg.norm(np.real(coil.compute_field_at_point([0, 0, 0.10])))
+    B_near = np.linalg.norm(np.real(coil.ComputeFieldAtPoint([0, 0, 0.01])))
+    B_far = np.linalg.norm(np.real(coil.ComputeFieldAtPoint([0, 0, 0.10])))
 
     if B_near > B_far:
         print(f"  B decays with distance: {B_near*1000:.2f} mT > {B_far*1000:.2f} mT [PASS]")
@@ -239,7 +239,7 @@ def test_workpiece_power_distribution_uses_converged_esi_table():
     sigma = 2e6
     freq = 50000
 
-    workpiece = create_esim_block(
+    workpiece = CreateESIMBlock(
         center=[0, 0, -0.01],
         dimensions=[0.08, 0.08, 0.02],
         bh_curve=bh_curve,
@@ -252,9 +252,9 @@ def test_workpiece_power_distribution_uses_converged_esi_table():
     for panel in workpiece.panels:
         panel.H_tangential = surface_field + 0j
 
-    p_density, q_density = workpiece.esi_table.get_power_loss(surface_field)
+    p_density, q_density = workpiece.esi_table.GetPowerLoss(surface_field)
     summary = workpiece.get_summary()
-    distribution = workpiece.get_power_distribution()
+    distribution = workpiece.GetPowerDistribution()
 
     assert summary['P_total'] == pytest.approx(
         p_density * workpiece.total_surface_area

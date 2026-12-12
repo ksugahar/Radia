@@ -599,7 +599,7 @@ def acoustic_interface_result_package_gate(
                 if reflected < -residual_tolerance or transmitted < -residual_tolerance:
                     bad_power_split.append({"index": index, "reason": "negative_power_ratio"})
                 if abs(balance) > residual_tolerance:
-                    bad_power_split.append({"index": index, "reason": "power_balance", "power_balance_error": balance})
+                    bad_power_split.append({"index": index, "reason": "PowerBalance", "power_balance_error": balance})
 
         details.append({
             "index": index,

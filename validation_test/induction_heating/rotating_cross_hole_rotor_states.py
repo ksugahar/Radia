@@ -146,7 +146,7 @@ def build_set(work, frame, n, maxh, backend):
 
 def average_source(man, thermal, tolerance):
     from ngsolve import BND, GridFunction, H1, Integrate
-    states, meta = ih_thermal.load_rotor_states(man)
+    states, meta = ih_thermal.LoadRotorStates(man)
     gf = GridFunction(H1(thermal, order=1))
     rot = ih_thermal.RotatingSurfaceSource(
         thermal, ["surf"], gf, states=states, power_tolerance=0.03,

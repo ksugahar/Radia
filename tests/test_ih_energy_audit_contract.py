@@ -44,4 +44,4 @@ def test_storage_diagnostic_does_not_silently_change_throughput_gate(
     # Exercise the actual gate without constructing a numerical stepper.
     stepper = object.__new__(iht.NonlinearHeatStepper)
     stepper.audit = audit
-    assert stepper.check_energy() == pytest.approx(closure)
+    assert stepper.CheckEnergy() == pytest.approx(closure)

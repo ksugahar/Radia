@@ -232,7 +232,7 @@ class PanelESIMEvaluator:
                     cell_time_kind='sum-of-direct-cell-wall-times')
 
 
-def solve_panel_esim(evaluator, solve_em, seed, *, tolerance, max_iter,
+def SolvePanelESIM(evaluator, solve_em, seed, *, tolerance, max_iter,
                      relaxation=.5, field_scale=1., inner_tolerance=None):
     """Damped material Picard with a re-solved, direct-certified EM state.
 

@@ -32,7 +32,7 @@ def solve_axisym_ring_peec(points, triangles, frequency_hz, sigma, region=None,
 
     Returns:
         dict with R_ohm, L_H, impedance_ohm, current_A (at V = 1), cell_loss_W_per_A2,
-        region_loss_W_per_A2, power_balance (2 * total loss vs Re Z), true_relative_residual,
+        region_loss_W_per_A2, PowerBalance (2 * total loss vs Re Z), true_relative_residual,
         cells, assembly_s, solve_s.
     """
     points = np.ascontiguousarray(points, dtype=float)
