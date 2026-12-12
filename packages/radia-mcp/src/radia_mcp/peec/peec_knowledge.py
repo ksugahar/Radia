@@ -456,7 +456,7 @@ def circular_sibc(freq, radius, sigma, mu_r=1.0):
 
 For thin rectangular conductors where thickness d << width w. The closed-form
 Dowell factors live in Python:
-`radia.em_material.EMMaterial.dowell_Zs(freq, R)` (tanh surface impedance) and
+`radia.em_material.EMMaterial.ComputeDowellSurfaceImpedance(freq, R)` (tanh surface impedance) and
 `radia_mcp.radia_ngsolve.solve.deep_bar_resistance_factor` /
 `deep_bar_reactance_factor` (the single-conductor `F(xi)` / `G(xi)` ratios; the
 C++ PEEC assembly in `rad_peec_matrices.cpp` consumes the per-segment `Z_s`).

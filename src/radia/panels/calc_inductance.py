@@ -1460,11 +1460,11 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
     # 5. Workpiece SIBC: BIE solve (optionally Karl-iterated for ESIM)
     bh_curve = None
     if args.bh_file:
-        from em_material import load_bh_file
-        bh_curve = load_bh_file(args.bh_file)
+        from em_material import LoadFluxDensityFieldStrengthFile
+        bh_curve = LoadFluxDensityFieldStrengthFile(args.bh_file)
     mat_wp = EMMaterial(name="wp", sigma=args.sigma, mu_r=args.mu_r,
                          bh_curve=bh_curve)
-    delta_wp = mat_wp.skin_depth(args.frequency)
+    delta_wp = mat_wp.ComputeSkinDepth(args.frequency)
 
     esim_seed_seconds = 0.0
     if panel_zs_file:
@@ -1477,7 +1477,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         # ESIM cell solver: 1D nonlinear B-H(H) Karl iteration on a
         # cylindrical workpiece slice of radius `half_thickness`.
         # The converged H0=5 A/m seed initializes the outer Karl loop.
-        esim_solver = mat_wp.create_esim_solver(
+        esim_solver = mat_wp.CreateESIMSolver(
             args.frequency, args.half_thickness, geometry='cylinder', **_depth_controls(args))
         from radia.esim_cell_problem import require_esim_converged
         seed_started = time.perf_counter()
@@ -2217,13 +2217,13 @@ def _strong_workpiece_impedance(args, mesh, scalar_impedance, genus):
 
 def _strong_panel_esim(args, mesh, solve_em, *, field_scale):
     """Reuse the finite-cell law at the actual terminal operating current."""
-    from em_material import EMMaterial, load_bh_file
+    from em_material import EMMaterial, LoadFluxDensityFieldStrengthFile
     from radia.esim_cell_problem import require_esim_converged
     from radia.esim_panel_evaluator import PanelESIMEvaluator, solve_panel_esim
     from ngsolve import BND
     material = EMMaterial(name='wp', sigma=args.sigma, mu_r=args.mu_r,
-                          bh_curve=load_bh_file(args.bh_file))
-    cell = material.create_esim_solver(args.frequency, args.half_thickness,
+                          bh_curve=LoadFluxDensityFieldStrengthFile(args.bh_file))
+    cell = material.CreateESIMSolver(args.frequency, args.half_thickness,
                                       geometry='cylinder', **_depth_controls(args))
     seed = complex(require_esim_converged(cell.solve(5.), 'Strong ESIM seed')['Z'])
     evaluator = PanelESIMEvaluator(cell, mode=(getattr(args, 'esim_panel_evaluator', None) or 'table'),
@@ -2298,7 +2298,7 @@ def _solve_workpiece_strong_coupled(args):
     # --- global Leontovich Z_s (delta includes mu_r), same convention as
     #     the linear weak path: Z_s = (1+j) * rho / delta ---
     mat_wp = EMMaterial(name="wp", sigma=args.sigma, mu_r=args.mu_r)
-    delta_wp = mat_wp.skin_depth(args.frequency)
+    delta_wp = mat_wp.ComputeSkinDepth(args.frequency)
     Z_s_scalar = (1.0 + 1j) * (1.0 / args.sigma) / delta_wp
     Z_s = _strong_workpiece_impedance(args, wp_mesh, Z_s_scalar, wp_genus)
     z_description = ('per-panel ESIM (finite-cell seed)' if args.impedance_model == 'esim' else
@@ -2487,7 +2487,7 @@ def _solve_workpiece_strong_coupled_peec(args, coil_data):
     _resolve_workpiece_backend(args, wp_genus, wp_mesh.nv)
 
     mat_wp = EMMaterial(name="wp", sigma=args.sigma, mu_r=args.mu_r)
-    delta_wp = mat_wp.skin_depth(args.frequency)
+    delta_wp = mat_wp.ComputeSkinDepth(args.frequency)
     Z_s_scalar = (1.0 + 1j) * (1.0 / args.sigma) / delta_wp
     Z_s = _strong_workpiece_impedance(args, wp_mesh, Z_s_scalar, wp_genus)
     z_description = ('per-panel ESIM (finite-cell seed)' if args.impedance_model == 'esim' else

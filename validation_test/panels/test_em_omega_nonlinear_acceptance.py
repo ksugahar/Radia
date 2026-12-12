@@ -148,8 +148,8 @@ def test_omega_newton_panel_equals_the_independent_route(tmp_path, mesh_file, b0
 
     source = tmp_path / "source.py"
     source.write_text(SOURCE.format(b0=b0), encoding="utf-8")
-    material = EMMaterial.from_name("steel", bh_file=str(SAMPLE_BH))
-    table, _ = material.get_bh_curve()
+    material = EMMaterial.FromName("steel", bh_file=str(SAMPLE_BH))
+    table, _ = material.GetFluxDensityFieldStrengthCurve()
     panel = solve_accel(
         coil_script=str(source),
         vol_file=str(mesh_file),
@@ -192,8 +192,8 @@ def test_aphi_newton_panel_converges_toward_the_dual_omega_route(
 
     source = tmp_path / "source.py"
     source.write_text(SOURCE.format(b0=b0), encoding="utf-8")
-    material = EMMaterial.from_name("steel", bh_file=str(SAMPLE_BH))
-    table, _ = material.get_bh_curve()
+    material = EMMaterial.FromName("steel", bh_file=str(SAMPLE_BH))
+    table, _ = material.GetFluxDensityFieldStrengthCurve()
     differences = []
     for vol in (mesh_file, fine_mesh_file):
         panel = solve_accel(
@@ -232,7 +232,7 @@ def test_omega_picard_rejects_a_relaxation_that_never_updates(tmp_path, mesh_fil
 
     source = tmp_path / "source.py"
     source.write_text(SOURCE.format(b0=0.05), encoding="utf-8")
-    material = EMMaterial.from_name("steel", bh_file=str(SAMPLE_BH))
+    material = EMMaterial.FromName("steel", bh_file=str(SAMPLE_BH))
     with pytest.raises(ValueError, match="relax"):
         solve_accel(
             coil_script=str(source),

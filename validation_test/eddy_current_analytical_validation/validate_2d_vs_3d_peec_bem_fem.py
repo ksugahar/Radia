@@ -37,7 +37,7 @@ from em_material import EMMaterial
 def run_2d_axisym(freq, coil_R=0.030, coil_a=0.003,
                    wp_R=0.025, wp_H=0.025):
     from reference_2d_axisym import solve_2d_axisym
-    mat = EMMaterial.from_name("copper")
+    mat = EMMaterial.FromName("copper")
     r = solve_2d_axisym(
         r_coil=coil_R, a_coil=coil_a, r_wp=wp_R, h_wp=wp_H,
         mat=mat, frequency=freq, I_total=1.0,

@@ -963,9 +963,9 @@ def load_binput_data(hdf5_file):
         'Bplay': ndarray, play grid (descending from Bmax to -Bmax)
         'eta': ndarray, play thresholds [T]
     """
-    from radia.hysteresis_io import load_hdf5
+    from radia.hysteresis_io import LoadHierarchicalDataFormat5
 
-    loops, dB, BMax = load_hdf5(hdf5_file)
+    loops, dB, BMax = LoadHierarchicalDataFormat5(hdf5_file)
     # LUT branches retain descending maximum-flux order.
     BH_curves = [(loop['H'], loop['B']) for loop in loops]
     K = len(BH_curves)

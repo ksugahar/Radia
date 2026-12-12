@@ -21,8 +21,8 @@ def verify(output):
     source = here / "fixtures/potter_schmulian/B_input.hdf5"
     generator = source.with_name("CASE_02.m")
     fixture = here / "binput_play_fixture.npz"
-    loops, db, bmax = module.load_hdf5(source)
-    eta, tables, bplay = module.build_shape_functions(loops, db)
+    loops, db, bmax = module.LoadHierarchicalDataFormat5(source)
+    eta, tables, bplay = module.BuildShapeFunctions(loops, db)
     reconstructed = {"K": len(eta), "eta": eta, "chi": eta,
                      "dB": db, "Bplay": bplay,
                      "K_sub": len(eta[::2]), "eta_sub": eta[::2], "chi_sub": eta[::2]}

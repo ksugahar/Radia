@@ -6,11 +6,11 @@ for EnergyBasedHysteresis.
 
 Functions:
     _load_hys(filepath)              - tabulated .hys hysteresis reader
-    load_hdf5(filepath)              - HDF5 branch reader (Potter-Schmulian)
-    build_shape_functions(loops, K) - ShapeFunction.m port
+    LoadHierarchicalDataFormat5(filepath)              - HDF5 branch reader (Potter-Schmulian)
+    BuildShapeFunctions(loops, K) - ShapeFunction.m port
     play_hysteron(f_k, Bx, By, eta, px, py) - PlayHysteron.m port (verification)
     _convert_play_to_energy(eta, f_k_tables)  - B-input Play -> energy params
-    hys_to_radia(filepath, K)       - One-step .hys -> Radia params
+    HysteresisToRadia(filepath, K)       - One-step .hys -> Radia params
 """
 
 import numpy as np
@@ -69,7 +69,7 @@ def _load_hys(filepath):
         else:
             H, B = block[:, 0], block[:, 1]
         # Enforce the DESCENDING branch convention (Bmax -> -Bmax) promised by
-        # this function's docstring and required by build_shape_functions. The input may
+        # this function's docstring and required by BuildShapeFunctions. The input may
         # store branches in ascending B order, which otherwise yields garbage shape
         # functions (~1500 A/m reconstruction error, near-zero material).
         if B[0] < B[-1]:
@@ -84,7 +84,7 @@ def _load_hys(filepath):
     return loops
 
 
-def load_hdf5(filepath):
+def LoadHierarchicalDataFormat5(filepath):
     """Read SI scalar branches from radia.hysteresis-branches.v1 HDF5.
 
     Datasets retain original logical shapes. Branches are numbered from zero
@@ -127,7 +127,7 @@ def load_hdf5(filepath):
 # ShapeFunction.m port
 # =====================================================================
 
-def build_shape_functions(loops, dB=None):
+def BuildShapeFunctions(loops, dB=None):
     """Construct B-input Play shape functions from B-H loop data.
 
     Port of MATLAB ShapeFunction.m.
@@ -344,7 +344,7 @@ def _convert_play_to_energy(eta, f_k_tables):
     eta : ndarray, shape (K,)
         B-input Play thresholds.
     f_k_tables : list of (r, f) tuples
-        Shape function tables from build_shape_functions().
+        Shape function tables from BuildShapeFunctions().
 
     Returns
     -------
@@ -366,7 +366,7 @@ def _convert_play_to_energy(eta, f_k_tables):
 # Convenience: one-step file -> Radia params
 # =====================================================================
 
-def hys_to_radia(filepath, K=None, eps=1e-8):
+def HysteresisToRadia(filepath, K=None, eps=1e-8):
     """Convert .hys file to energy-based hysteresis parameters.
 
     Returns a dict of parameters ready for radia.EnergyHysteresisMaterial().
@@ -387,7 +387,7 @@ def hys_to_radia(filepath, K=None, eps=1e-8):
         Usage: radia.EnergyHysteresisMaterial(**params)
     """
     loops = _load_hys(filepath)
-    eta, f_k_tables, Bplay = build_shape_functions(loops)
+    eta, f_k_tables, Bplay = BuildShapeFunctions(loops)
 
     if K is not None and K < len(f_k_tables):
         indices = np.linspace(0, len(f_k_tables) - 1, K, dtype=int)
@@ -403,7 +403,7 @@ def hys_to_radia(filepath, K=None, eps=1e-8):
 # Convenience: one-step file -> Play model params
 # =====================================================================
 
-def hys_to_play_radia(filepath, K=None):
+def ConvertHysteresisLoopsToRadiaPlayModel(filepath, K=None):
     """Convert .hys file to Play model parameters.
 
     Returns (K, eta, f_k_tables) ready for radia.PlayHysteresisMaterial().
@@ -425,7 +425,7 @@ def hys_to_play_radia(filepath, K=None):
         Shape function tables.
     """
     loops = _load_hys(filepath)
-    eta, f_k_tables, Bplay = build_shape_functions(loops)
+    eta, f_k_tables, Bplay = BuildShapeFunctions(loops)
 
     if K is not None and K < len(f_k_tables):
         indices = np.linspace(0, len(f_k_tables) - 1, K, dtype=int)

@@ -90,10 +90,10 @@ def _solve_weak_peec_gpu(args, cli):
     coil_material = cli._peec_cross_section_model(cad,args.coil_sigma,omega,args.peec_n_peri)
     if coil_material is None:
         raise ValueError("GPU PEEC proximity requires a cross-section impedance model")
-    from em_material import EMMaterial, load_bh_file
+    from em_material import EMMaterial, LoadFluxDensityFieldStrengthFile
     body_material = EMMaterial(name="wp",sigma=args.sigma,mu_r=args.mu_r,
-                               bh_curve=load_bh_file(args.bh_file) if args.bh_file else None)
-    delta = body_material.skin_depth(args.frequency)
+                               bh_curve=LoadFluxDensityFieldStrengthFile(args.bh_file) if args.bh_file else None)
+    delta = body_material.ComputeSkinDepth(args.frequency)
     z = (1.+1.j)/(args.sigma*delta)
     panel_z = np.empty(0,dtype=np.complex128)
     if args.panel_zs_file:
@@ -104,7 +104,7 @@ def _solve_weak_peec_gpu(args, cli):
     if args.impedance_model == "esim":
         from radia.esim_cell_problem import require_esim_converged
         from radia.esim_panel_evaluator import PanelESIMEvaluator
-        cell = body_material.create_esim_solver(
+        cell = body_material.CreateESIMSolver(
             args.frequency,args.half_thickness,geometry="cylinder",**cli._depth_controls(args))
         seed = complex(require_esim_converged(cell.solve(5.0),"GPU BEM ESIM seed cell solve")["Z"])
         panel_z = np.full(len(triangles),seed,dtype=np.complex128)

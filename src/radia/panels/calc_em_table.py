@@ -203,7 +203,7 @@ def run(args):
     if args.n_H < 2 or args.n_T < 2:
         raise ValueError("--n-H and --n-T must each be >= 2")
 
-    material = EMMaterial.from_args(args)
+    material = EMMaterial.FromArguments(args)
     _log(f"material={material.name} sigma_default={material.sigma:.3e} "
          f"mu_r={material.mu_r:g} bh={'yes' if material.bh_curve else 'no'}")
 
@@ -288,8 +288,8 @@ def main():
         description="Build (|H_t|, T) -> Z_s table for the engineering "
                     "heat-only IH workflow.")
     # Material (shared --material / --sigma / --mu-r / --bh-file).
-    from em_material import add_material_args
-    add_material_args(parser, default_material="steel")
+    from em_material import AddMaterialArguments
+    AddMaterialArguments(parser, default_material="steel")
 
     parser.add_argument("--frequency", type=float, required=True,
                         help="Operating frequency [Hz]")

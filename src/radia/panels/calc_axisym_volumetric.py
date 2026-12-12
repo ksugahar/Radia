@@ -496,8 +496,8 @@ def main():
         SRC_ = _os.path.abspath(_os.path.join(HERE_, ".."))
         if SRC_ not in _sys.path:
             _sys.path.insert(0, SRC_)
-        from em_material import load_bh_file  # type: ignore
-        bh = load_bh_file(args.bh_file)
+        from em_material import LoadFluxDensityFieldStrengthFile  # type: ignore
+        bh = LoadFluxDensityFieldStrengthFile(args.bh_file)
         if isinstance(bh, tuple):
             H_arr, B_arr = bh
             bh_curve = list(zip(H_arr.tolist(), B_arr.tolist()))

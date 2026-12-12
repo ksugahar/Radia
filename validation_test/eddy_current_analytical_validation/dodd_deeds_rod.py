@@ -141,7 +141,7 @@ if __name__ == "__main__":
     parser.add_argument("--sweep", action="store_true")
     args = parser.parse_args()
 
-    mat = EMMaterial.from_name(args.material)
+    mat = EMMaterial.FromName(args.material)
     r_c = args.r_coil
     a = args.r_rod
 
@@ -155,9 +155,9 @@ if __name__ == "__main__":
               f"{'dR[mOhm]':>10s} {'P/I^2[W/A^2]':>12s}")
         print("-" * 60)
         for mname in ['copper', 'steel']:
-            m = EMMaterial.from_name(mname)
+            m = EMMaterial.FromName(mname)
             for freq in [100, 1000, 7000, 50000]:
-                delta = m.skin_depth(freq)
+                delta = m.ComputeSkinDepth(freq)
                 rd = a / delta if delta < 1e10 else 0
                 r = dodd_deeds_rod(r_c, a, m.sigma, m.mu_r, freq)
                 print(f"{mname:>6s} {freq:>8.0f} {rd:>6.1f} "
@@ -167,7 +167,7 @@ if __name__ == "__main__":
     else:
         print(f"Material: {mat.name} (sigma={mat.sigma:.2e}, mu_r={mat.mu_r})")
         print(f"Frequency: {args.freq:.0f} Hz")
-        delta = mat.skin_depth(args.freq)
+        delta = mat.ComputeSkinDepth(args.freq)
         print(f"Skin depth: {delta*1e3:.3f} mm, R/delta = {a/delta:.1f}")
         print()
 

@@ -772,7 +772,7 @@ and `ESIMCellProblemSolver.__init__`, lines 866-875):
 ### 4.5.1 Real BH curve (saturation only)
 
 A two-column table `H[A/m] → B[T]` is loaded via
-[`em_material.load_bh_file`](../../src/radia/em_material.py#L81).
+[`em_material.LoadFluxDensityFieldStrengthFile`](../../src/radia/em_material.py#L81).
 The cell solver interpolates `μ(|H|) = B(|H|) / |H|` (cubic spline if
 ≥4 points, linear otherwise — see [`esim_cell_problem.py:75`](../../src/radia/esim_cell_problem.py#L75)).
 This branch models **saturation only**; the loss is purely Joule
@@ -992,7 +992,7 @@ Closed-form references for the SIBC + ESIM combination:
 | Geometry | Reference | Status |
 |---|---|---|
 | Cylinder + linear μ | Wakao–Igarashi–Fujiwara Part 5 (Bessel) | **VERIFIED** (matches to ~10⁻⁴; benchmark at [`validation_test/ih_esim_benchmark/`](../../validation_test/ih_esim_benchmark/)) |
-| Slab + linear μ | Dowell (tanh) | **VERIFIED** (Dowell closed-form baked into `mat.dowell_Zs`) |
+| Slab + linear μ | Dowell (tanh) | **VERIFIED** (Dowell closed-form baked into `mat.ComputeDowellSurfaceImpedance`) |
 | Cylinder + nonlinear μ (BH) | Stoll 1974 (analytical envelope) | **open** (roadmap § 7) |
 | Plate + 2-sided heating | Lavers–Biringer 1985 | **open** (roadmap § 7; implementation exists at `ESIMFiniteSlabSolver`, no cross-check harness) |
 

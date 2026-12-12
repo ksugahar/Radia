@@ -289,8 +289,8 @@ def fem_solve(R, Z_s, B0, omega, formulation="scattered",
 def run_single(mat, freq, R=0.01, B0=0.001, maxh=None):
     """Run analytical + BEM + FEM for one (material, frequency) point."""
     omega = 2 * math.pi * freq
-    Z_s = mat.dowell_Zs(freq, R)
-    delta = mat.skin_depth(freq)
+    Z_s = mat.ComputeDowellSurfaceImpedance(freq, R)
+    delta = mat.ComputeSkinDepth(freq)
     ratio = R / delta if delta < 1e10 else 0
 
     H_ana = analytical_H_t(R, Z_s, B0, omega)
@@ -364,7 +364,7 @@ if __name__ == "__main__":
               f"{'BEM':>8s}  {'FEM-scat':>10s}  {'FEM-total':>10s}")
         print("-" * 78)
         for mname in materials:
-            mat = EMMaterial.from_name(mname)
+            mat = EMMaterial.FromName(mname)
             for f in freqs:
                 try:
                     r = run_single(mat, f, R=args.R, B0=args.B0,
@@ -373,11 +373,11 @@ if __name__ == "__main__":
                 except Exception as e:
                     print(f"  {mname:>8s} {f:>8.0f} Hz  FAILED: {e}")
     else:
-        mat = EMMaterial.from_name(args.material)
+        mat = EMMaterial.FromName(args.material)
         print(f"\nMaterial: {mat.name} (sigma={mat.sigma:.2e}, mu_r={mat.mu_r})")
         print(f"R = {args.R*1e3:.1f} mm, B0 = {args.B0*1e3:.1f} mT, "
               f"f = {args.freq:.0f} Hz")
-        delta = mat.skin_depth(args.freq)
+        delta = mat.ComputeSkinDepth(args.freq)
         print(f"Skin depth = {delta*1e3:.3f} mm, R/delta = {args.R/delta:.1f}")
         print()
 

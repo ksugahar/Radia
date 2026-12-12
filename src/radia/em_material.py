@@ -3,25 +3,25 @@
 Provides a single source of truth for material properties (sigma, mu_r,
 BH curves) used across all Radia calc scripts, PEEC topology, and GUI
 panels.  Replaces the scattered ``sigma_for_material()``,
-``get_bh_curve()``, and per-script argparse defaults that previously
+``GetFluxDensityFieldStrengthCurve()``, and per-script argparse defaults that previously
 made it easy for ``--material copper`` to silently keep the steel
 default ``sigma=2e6``.
 
 Usage (calc script)::
 
-    from em_material import EMMaterial, add_material_args
+    from em_material import EMMaterial, AddMaterialArguments
 
-    add_material_args(parser)                # consistent --material / --sigma / --mu-r
+    AddMaterialArguments(parser)                # consistent --material / --sigma / --mu-r
     args = parser.parse_args()
-    mat = EMMaterial.from_args(args)          # auto-resolves sigma, mu_r, BH
-    Z_s = mat.dowell_Zs(frequency, R)        # surface impedance
-    esim = mat.create_esim_solver(freq, R)   # ESIM cell-problem solver
+    mat = EMMaterial.FromArguments(args)          # auto-resolves sigma, mu_r, BH
+    Z_s = mat.ComputeDowellSurfaceImpedance(frequency, R)        # surface impedance
+    esim = mat.CreateESIMSolver(freq, R)   # ESIM cell-problem solver
 
 Usage (PEEC / Radia C++ bridge)::
 
-    mat = EMMaterial.from_name("copper")
+    mat = EMMaterial.FromName("copper")
     builder.add_segment(n1, n2, w, h, sigma=mat.sigma)
-    radia_mat = mat.create_radia_material()  # radia.LinearMaterial or radia.NonlinearMaterial(table=...)
+    radia_mat = mat.CreateRadiaMaterial()  # radia.LinearMaterial or radia.NonlinearMaterial(table=...)
 """
 
 from __future__ import annotations
@@ -79,7 +79,7 @@ STEEL_BH: List[List[float]] = [
 ]
 
 
-def load_bh_file(path: str) -> List[List[float]]:
+def LoadFluxDensityFieldStrengthFile(path: str) -> List[List[float]]:
     """Load a 2-column BH file (H [A/m], B [T]).
 
     Public helper used by `calc_inductance` / `calc_fem_coilmesh` to
@@ -91,9 +91,6 @@ def load_bh_file(path: str) -> List[List[float]]:
     return data[:, :2].tolist()
 
 
-# Backward-compatibility alias: existing callers may still import
-# `_load_bh_file`.  Prefer the public `load_bh_file` in new code.
-_load_bh_file = load_bh_file
 
 
 @dataclass
@@ -138,7 +135,7 @@ class EMMaterial:
         """True if sigma > 0."""
         return self.sigma > 0
 
-    def skin_depth(self, frequency: float) -> float:
+    def ComputeSkinDepth(self, frequency: float) -> float:
         """Classical skin depth [m] at *frequency* [Hz].
 
         Uses *mu_r* (ignoring BH nonlinearity).  Returns inf for DC or
@@ -153,7 +150,7 @@ class EMMaterial:
     # ESIM / SIBC helpers
     # ------------------------------------------------------------------
 
-    def dowell_Zs(self, frequency: float, R: float) -> complex:
+    def ComputeDowellSurfaceImpedance(self, frequency: float, R: float) -> complex:
         """Linear surface impedance via Dowell tanh formula.
 
         Args:
@@ -175,13 +172,13 @@ class EMMaterial:
             # below machine precision (|tanh - 1| < 1e-26 at xi = 30).  Use it
             # explicitly: np.tanh OVERFLOWS to nan past xi ~ 710 emitting only a
             # RuntimeWarning (NOT an OverflowError), so the old `except
-            # OverflowError` never fired and dowell_Zs SILENTLY returned nan for
+            # OverflowError` never fired and ComputeDowellSurfaceImpedance SILENTLY returned nan for
             # thick conductors (e.g. an induction-heating steel workpiece at
             # high frequency).
             return (self.rho / R) * gamma_a          # = (1+1j) * rho / delta
         return (self.rho / R) * gamma_a * np.tanh(gamma_a)
 
-    def create_esim_solver(self, frequency: float, half_thickness: float,
+    def CreateESIMSolver(self, frequency: float, half_thickness: float,
                            geometry: str = "cylinder", *, n_nodes=200,
                            mesh_tol=1e-3, max_nodes=32769,
                            max_refinements=16, cell_max_iter=200):
@@ -208,7 +205,7 @@ class EMMaterial:
     # Radia C++ material bridge
     # ------------------------------------------------------------------
 
-    def create_radia_material(self):
+    def CreateRadiaMaterial(self):
         """Create a Radia material handle (LinearMaterial or NonlinearMaterial(table=...)).
 
         Requires ``import radia`` to be available.
@@ -223,7 +220,7 @@ class EMMaterial:
     # BH curve access (for callers that need raw data)
     # ------------------------------------------------------------------
 
-    def get_bh_curve(self) -> Tuple[Optional[List[List[float]]], Optional[float]]:
+    def GetFluxDensityFieldStrengthCurve(self) -> Tuple[Optional[List[List[float]]], Optional[float]]:
         """Return (bh_curve, mu_r) in the legacy format.
 
         Returns:
@@ -239,7 +236,7 @@ class EMMaterial:
     # ------------------------------------------------------------------
 
     @classmethod
-    def from_name(cls, name: str, *, bh_file: str = "",
+    def FromName(cls, name: str, *, bh_file: str = "",
                   hys_file: str = "") -> "EMMaterial":
         """Look up a material by preset name.
 
@@ -250,7 +247,7 @@ class EMMaterial:
         if key in ("steel", "legacy_steel"):
             bh = STEEL_BH
             if bh_file and bh_file != "(built-in Steel)" and os.path.exists(bh_file):
-                bh = _load_bh_file(bh_file)
+                bh = LoadFluxDensityFieldStrengthFile(bh_file)
             return cls(name=key, sigma=2e6, mu_r=100.0,
                        bh_curve=bh, hys_file=hys_file)
         if key == "copper":
@@ -277,15 +274,15 @@ class EMMaterial:
         """Create a custom material with explicit properties."""
         bh = None
         if bh_file and os.path.exists(bh_file):
-            bh = _load_bh_file(bh_file)
+            bh = LoadFluxDensityFieldStrengthFile(bh_file)
         return cls(name="custom", sigma=sigma, mu_r=mu_r,
                    bh_curve=bh, hys_file=hys_file)
 
     @classmethod
-    def from_args(cls, args) -> "EMMaterial":
+    def FromArguments(cls, args) -> "EMMaterial":
         """Build an EMMaterial from an argparse.Namespace.
 
-        Expects the arguments added by :func:`add_material_args`.  When
+        Expects the arguments added by :func:`AddMaterialArguments`.  When
         ``--material`` is a preset name the corresponding sigma/mu_r are
         used **regardless** of ``--sigma`` / ``--mu-r`` defaults; explicit
         user overrides (non-default values) still win.
@@ -309,7 +306,7 @@ class EMMaterial:
                               hys_file=hys_file)
 
         # Preset: start from canonical values
-        mat = cls.from_name(material, bh_file=bh_file, hys_file=hys_file)
+        mat = cls.FromName(material, bh_file=bh_file, hys_file=hys_file)
 
         # Allow explicit overrides.  We detect "explicit" by checking
         # whether the parser default was touched.  For robustness we
@@ -325,7 +322,7 @@ class EMMaterial:
         return mat
 
 
-# Sentinel defaults so from_args can distinguish "user passed --sigma"
+# Sentinel defaults so FromArguments can distinguish "user passed --sigma"
 # from "argparse default".  These are intentionally unusual values that
 # no real material would have.
 _SENTINEL_SIGMA = -1.0
@@ -336,7 +333,7 @@ _SENTINEL_MU_R = -1.0
 # argparse integration
 # ============================================================
 
-def add_material_args(parser, *,
+def AddMaterialArguments(parser, *,
                       default_material: str = "steel",
                       include_custom: bool = True,
                       include_hys: bool = False,
@@ -347,7 +344,7 @@ def add_material_args(parser, *,
     """Add standard ``--material``, ``--sigma``, ``--mu-r``, ``--bh-file``
     arguments to *parser*.
 
-    The defaults are sentinel values so that :meth:`EMMaterial.from_args`
+    The defaults are sentinel values so that :meth:`EMMaterial.FromArguments`
     can distinguish "user explicitly passed --sigma 2e6" from "argparse
     default".  This way, ``--material copper`` correctly sets sigma to
     5.8e7 without the user having to also pass ``--sigma 5.8e7``.

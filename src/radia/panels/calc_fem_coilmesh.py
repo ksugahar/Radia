@@ -230,8 +230,8 @@ def solve_fem_coilmesh(vol, frequency, I_target,
 
     bh_curve = None
     if bh_file:
-        from em_material import load_bh_file
-        bh_curve = load_bh_file(bh_file)
+        from em_material import LoadFluxDensityFieldStrengthFile
+        bh_curve = LoadFluxDensityFieldStrengthFile(bh_file)
     if impedance_model == "esim" and bh_curve is None:
         raise ValueError(
             "impedance_model='esim' requires bh_file with a 2-column "
@@ -239,15 +239,15 @@ def solve_fem_coilmesh(vol, frequency, I_target,
 
     wp_mat = EMMaterial(name="wp", sigma=wp_sigma, mu_r=wp_mu_r,
                          bh_curve=bh_curve)
-    delta_wp = wp_mat.skin_depth(frequency)
+    delta_wp = wp_mat.ComputeSkinDepth(frequency)
     if impedance_model == "esim":
         # A seed must satisfy the same nonlinear and depth-mesh gates.
-        esim_solver = wp_mat.create_esim_solver(
+        esim_solver = wp_mat.CreateESIMSolver(
             frequency, half_thickness, geometry='cylinder', **(esim_cell_controls or {}))
         Z_s_wp = complex(esim_solver.solve(5.0)['Z'])
     else:
         esim_solver = None
-        Z_s_wp = wp_mat.dowell_Zs(frequency, half_thickness)
+        Z_s_wp = wp_mat.ComputeDowellSurfaceImpedance(frequency, half_thickness)
     robin_wp = s / Z_s_wp
 
     # Non-magnetic coil convention (Cu/Al only -- coil_mu_r=1).

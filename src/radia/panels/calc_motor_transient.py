@@ -81,7 +81,7 @@ if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
 from calc_common import (MU_0, NU_0, setup_paths, progress, calc_main,
-                          EMMaterial, add_material_args, apply_fe_inverse)
+                          EMMaterial, AddMaterialArguments, apply_fe_inverse)
 
 
 def _log(msg):

@@ -40,7 +40,7 @@ SRC = HERE.parent / "src" / "radia"
 sys.path.insert(0, str(SRC))
 
 from esim_cell_problem import ESIMFiniteSlabSolver
-from em_material import load_bh_file
+from em_material import LoadFluxDensityFieldStrengthFile
 
 
 SIGMA = 2e6                  # S/m
@@ -66,7 +66,7 @@ def saturated_thin_skin_Zs(omega, sigma):
 
 @pytest.fixture(scope="module")
 def cell_solver():
-    bh = load_bh_file(str(BH_PATH))
+    bh = LoadFluxDensityFieldStrengthFile(str(BH_PATH))
     if isinstance(bh, tuple):
         H_arr, B_arr = bh
         bh_curve = list(zip(H_arr.tolist(), B_arr.tolist()))

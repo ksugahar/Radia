@@ -67,7 +67,7 @@ if _this_dir not in sys.path:
 from calc_common import (MU_0, NU_0, setup_paths,
                           add_periodic_kelvin, detect_kelvin_offset,
                           get_bh_curve, progress, calc_main,
-                          EMMaterial, add_material_args, apply_fe_inverse)
+                          EMMaterial, AddMaterialArguments, apply_fe_inverse)
 from radia.em_design import FEM_SOLVERS
 
 
@@ -311,7 +311,7 @@ def solve_accel(coil_script="", vol_file="", formulation="omega",
         # initial-permeability solution as converged.
         raise ValueError("relax must lie in (0, 1]; 1 is the full material step")
     if mat is None:
-        mat = EMMaterial.from_name("steel")
+        mat = EMMaterial.FromName("steel")
     material = mat.name
     mu_r = mat.mu_r
     bh_file = ""  # BH data now lives in mat.bh_curve
@@ -437,9 +437,9 @@ def solve_accel(coil_script="", vol_file="", formulation="omega",
         # Omega-reduced:  M = alpha * H + R(H),     H directly available
         # Both: constant LHS factored once, only RHS updated per iteration
 
-        from hysteresis_io import hys_to_play_radia
+        from hysteresis_io import ConvertHysteresisLoopsToRadiaPlayModel
 
-        K_hys, eta, f_k_tables = hys_to_play_radia(hys_file)
+        K_hys, eta, f_k_tables = ConvertHysteresisLoopsToRadiaPlayModel(hys_file)
         _log(f"HYS:Play model K={K_hys}, file={os.path.basename(hys_file)}")
 
         # Create per-element material handles (each has independent state)
@@ -460,7 +460,7 @@ def solve_accel(coil_script="", vol_file="", formulation="omega",
         is_nonlinear = True
 
     elif has_yoke and material not in ("linear", "hysteresis"):
-        bh_data, _ = mat.get_bh_curve()
+        bh_data, _ = mat.GetFluxDensityFieldStrengthCurve()
         if bh_data:
             bh_interp = _create_bh_interpolators(bh_data)
             mu_r_init = bh_interp['mu_r_init']
@@ -1118,7 +1118,7 @@ def build_argparser():
                         help="omega = scalar H1, a = vector HCurl")
     parser.add_argument("--fes-order", type=int, default=1,
                         help="FE polynomial order")
-    add_material_args(parser, default_material="steel",
+    AddMaterialArguments(parser, default_material="steel",
                       include_custom=False, include_hys=True)
     parser.add_argument("--n-steps", type=int, default=1,
                         help="Quasi-static steps (hysteresis: 0->I->0)")
@@ -1153,7 +1153,7 @@ def main():
             vol_file=args.vol,
             formulation=args.formulation,
             fes_order=args.fes_order,
-            mat=EMMaterial.from_args(args),
+            mat=EMMaterial.FromArguments(args),
             n_steps=args.n_steps,
             max_iter=args.max_iter,
             tol=args.tol,
