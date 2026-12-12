@@ -140,7 +140,7 @@ cubit.cmd("block 1 add volume all")
 cubit.cmd('block 1 name "core"')
 
 # Export to .vol (order 3 curved)
-cubit_to_netgen.build(order=3, refit=True).Save("core.vol")
+cubit_to_netgen.Build(order=3, refit=True).Save("core.vol")
 
 # Load in NGSolve -> Radia
 mesh = Mesh("core.vol")
@@ -175,7 +175,7 @@ cubit.cmd('sideset 1 name "source"')
 cubit.cmd("sideset 2 add surface 5")
 cubit.cmd('sideset 2 name "sink"')
 
-cubit_to_netgen.build(order=2).Save("coil.vol")
+cubit_to_netgen.Build(order=2).Save("coil.vol")
 ```
 
 For simple coils without surface mesh, use analytical current sources:
@@ -210,7 +210,7 @@ cubit.cmd("volume all size 0.005")
 cubit.cmd("mesh volume all")
 cubit.cmd("block 1 add volume all")
 cubit.cmd('block 1 name "core"')
-cubit_to_netgen.build(order=3, refit=True).Save("core.vol")
+cubit_to_netgen.Build(order=3, refit=True).Save("core.vol")
 
 mesh_core = Mesh("core.vol")
 core_obj = radia.Compound.FromMesh(mesh_core)
@@ -285,7 +285,7 @@ cubit.cmd("mesh volume all")
 cubit.cmd("block 1 add volume all")
 
 # 3. Export with high-order curving (NetgenCurver + ACIS projection)
-cubit_to_netgen.build(order=2).Save("mesh.vol")
+cubit_to_netgen.Build(order=2).Save("mesh.vol")
 
 # 4. Load in NGSolve — high-order nodes embedded in .vol
 mesh = Mesh("mesh.vol")
@@ -293,12 +293,12 @@ mesh = Mesh("mesh.vol")
 
 ### 3.5 Automatic Curving
 
-`radia.cubit_to_netgen.build` handles all high-order curving automatically via
+`radia.cubit_to_netgen.Build` handles all high-order curving automatically via
 NetgenCurver + ACIS CallbackGeometry. No SetGeomInfo, no STEP file, no
 `mesh.Curve()` call needed:
 
 ```python
-cubit_to_netgen.build(order=3, refit=True).Save("mesh.vol")
+cubit_to_netgen.Build(order=3, refit=True).Save("mesh.vol")
 mesh = Mesh("mesh.vol")  # already curved to order 3
 ```
 
@@ -450,7 +450,7 @@ cubit.cmd("sideset 1 surface all")
 cubit.cmd("sideset 1 name 'boundary'")
 
 # Export to Netgen .vol
-cubit_to_netgen.build(order=2).Save("model.vol")
+cubit_to_netgen.Build(order=2).Save("model.vol")
 mesh = Mesh("model.vol")
 
 # Verify
@@ -606,7 +606,7 @@ GMSH is used **only** for visualization and post-processing:
 
 ### Q4: What if `mesh.Curve(order)` fails on an imported mesh?
 
-**A:** Use `radia.cubit_to_netgen.build(order=N).Save("mesh.vol")` in the Cubit session, which handles high-order curving automatically via NetgenCurver + ACIS CallbackGeometry. No `mesh.Curve()` call or SetGeomInfo API needed.
+**A:** Use `radia.cubit_to_netgen.Build(order=N).Save("mesh.vol")` in the Cubit session, which handles high-order curving automatically via NetgenCurver + ACIS CallbackGeometry. No `mesh.Curve()` call or SetGeomInfo API needed.
 
 ---
 
@@ -634,7 +634,7 @@ Combined model (electromagnets, etc.):
   Iron mesh + Coil source -> radia.Compound() -> radia.Solve()
 
 High-order curving (Cubit):
-  CAD -> Cubit -> cubit_to_netgen.build(order=N).Save("mesh.vol") -> Mesh("mesh.vol")
+  CAD -> Cubit -> cubit_to_netgen.Build(order=N).Save("mesh.vol") -> Mesh("mesh.vol")
   (NetgenCurver + ACIS projection, no mesh.Curve() needed)
 ```
 

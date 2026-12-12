@@ -103,7 +103,7 @@ production tool for this is Coreform Cubit with the
 
 ```
 cubit_export_vol(journal_path, "model.vol", order=N, periodic=..., add_kelvin=...)
-# or, in a worker Python:  radia.cubit_to_netgen.build(order=N).Save("model.vol")
+# or, in a worker Python:  radia.cubit_to_netgen.Build(order=N).Save("model.vol")
 ```
 
 Single call, single round trip: blocks → materials, sidesets →

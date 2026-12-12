@@ -82,10 +82,10 @@ def test_converter_writes_versioned_provenance(tmp_path, monkeypatch, converter,
         converter.Save(source, out, order=order, **options)
     assert len(opened) == 1
 
-@pytest.mark.parametrize("entry", ["build", "BuildWithMetadata", "Save", "curve"])
+@pytest.mark.parametrize("entry", ["Build", "BuildWithMetadata", "Save", "Curve"])
 @pytest.mark.parametrize(("order", "options"), [(3, {}), (2, {"refit": True})])
 def test_invalid_refit_choice_fails_before_cubit_access(converter, entry, order, options):
-    args = {"Save": ("missing.cub5", "mesh.vol"), "curve": (None,)}.get(entry, ())
+    args = {"Save": ("missing.cub5", "mesh.vol"), "Curve": (None,)}.get(entry, ())
     with pytest.raises(ValueError, match="refit"):
         getattr(converter, entry)(*args, order=order, **options)
 

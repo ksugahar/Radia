@@ -99,7 +99,7 @@ def test_sphere_tet_orders():
 
     for order in [1, 2, 3, 4]:
         vol_path = os.path.join(OUT_DIR, f"sphere_o{order}.vol")
-        cubit_to_netgen.build(order=order, refit=order >= 3).Save(vol_path)
+        cubit_to_netgen.Build(order=order, refit=order >= 3).Save(vol_path)
         sz = check_vol_file(vol_path)
         print(f"  order {order}: {sz:,} bytes")
 
@@ -117,7 +117,7 @@ def test_brick_hex():
     cubit.cmd('block 1 name "brick"')
 
     vol_path = os.path.join(OUT_DIR, "brick_hex_o2.vol")
-    cubit_to_netgen.build(order=2).Save(vol_path)
+    cubit_to_netgen.Build(order=2).Save(vol_path)
     sz = check_vol_file(vol_path)
     print(f"  hex order 2: {sz:,} bytes")
 
@@ -140,7 +140,7 @@ def test_multi_block_labels():
     cubit.cmd('block 2 name "air"')
 
     vol_path = os.path.join(OUT_DIR, "multi_block.vol")
-    cubit_to_netgen.build(order=2).Save(vol_path)
+    cubit_to_netgen.Build(order=2).Save(vol_path)
     sz = check_vol_file(vol_path)
     print(f"  multi-block: {sz:,} bytes")
 
@@ -168,7 +168,7 @@ def test_sideset_labels():
     cubit.cmd('sideset 2 name "top"')
 
     vol_path = os.path.join(OUT_DIR, "sideset_labels.vol")
-    cubit_to_netgen.build(order=2).Save(vol_path)
+    cubit_to_netgen.Build(order=2).Save(vol_path)
     sz = check_vol_file(vol_path)
     print(f"  sideset: {sz:,} bytes")
 
@@ -199,7 +199,7 @@ def test_volume_accuracy():
     results = {}
     for order in [1, 2]:
         vol_path = os.path.join(OUT_DIR, f"sphere_vol_o{order}.vol")
-        cubit_to_netgen.build(order=order).Save(vol_path)
+        cubit_to_netgen.Build(order=order).Save(vol_path)
 
         mesh = Mesh(vol_path)
         vol = Integrate(CF(1), mesh)
@@ -233,7 +233,7 @@ def test_ngsolve_readback():
     cubit.cmd('block 1 name "solid"')
 
     vol_path = os.path.join(OUT_DIR, "fem_test.vol")
-    cubit_to_netgen.build(order=2).Save(vol_path)
+    cubit_to_netgen.Build(order=2).Save(vol_path)
 
     mesh = Mesh(vol_path)
     print(f"  Mesh: {mesh.ne} elements, {mesh.nv} vertices")

@@ -91,7 +91,7 @@ def gen_bem(cubit):
     cubit.cmd("reset")
     cubit.cmd('play "%s"' % BEM_JOU.replace("\\", "/"))
     from radia import cubit_to_netgen
-    cubit_to_netgen.build(order=1).Save(BEM_VOL.replace("\\", "/"))
+    cubit_to_netgen.Build(order=1).Save(BEM_VOL.replace("\\", "/"))
     _require(BEM_VOL, "BEM (dia 50 BIE surface mesh)")
 
 

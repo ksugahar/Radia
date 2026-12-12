@@ -64,7 +64,7 @@ Curvature is a property of how the mesh was made, not something added later:
 | Netgen/OCC `.vol` that embeds its CAD | yes, explicitly: `EnsureCurveOrder` (OCC only, with vertex, box and measure checks) |
 | Netgen CSG `.vol` | no: save it after `Curve(p)` in the producing process |
 | Cubit model, in the Cubit session that meshed it | yes: `radia_mcp.cubit.vol_mesh.mesh_from_cubit` builds the mesh in memory and `vol_mesh.curve(mesh, p)` curves it again at any order 1-5 (model check, geometric refit, periodic copy); never `mesh.Curve(p)` |
-| Cubit `.vol` saved at order `p` (`cubit_to_netgen.build(order=p).Save(...)`, no CAD in the file) | no: the loaded file keeps order `p`; curve the in-memory mesh or export again at the order needed |
+| Cubit `.vol` saved at order `p` (`cubit_to_netgen.Build(order=p).Save(...)`, no CAD in the file) | no: the loaded file keeps order `p`; curve the in-memory mesh or export again at the order needed |
 | structured or hand-built mesh (no CAD) | only a straight map, explicitly: `StraightCurveOrder(mesh, p)` |
 
 No Radia route curves a mesh. The routes that take a mesh object
@@ -105,7 +105,7 @@ current straight map, which is exact only for flat geometry.
 2. **Curve where the CAD lives.** Call `Curve(p)` right after
    `OCCGeometry(shape).GenerateMesh(...)` in the same process, inside
    `TaskManager`, then save. For Cubit, build at the order:
-   `radia.cubit_to_netgen.build(order=<p>).Save("<f>.vol")`.
+   `radia.cubit_to_netgen.Build(order=<p>).Save("<f>.vol")`.
 3. **Mesh in final units.** Scale the shape, not the mesh:
    `shape = shape.Scale(Pnt(0, 0, 0), 1e-3)` before `GenerateMesh`.
    `ngmesh.Scale` after meshing leaves the embedded CAD in the old units

@@ -4,7 +4,7 @@ Demonstrates the Cubit-to-Netgen capability (`radia.cubit_to_netgen`) that Netge
 **curved, high-order hexahedral meshes consumed by NGSolve.**
 
 A sphere meshed with 56 hexes (`volume scheme sphere` in Coreform Cubit) is exported to a
-high-order Netgen `.vol` (`block 1 add hex all`, then `cubit_to_netgen.build(order=N).Save("hexsph_oN.vol")`).
+high-order Netgen `.vol` (`block 1 add hex all`, then `cubit_to_netgen.Build(order=N).Save("hexsph_oN.vol")`).
 NGSolve loads each `.vol` and integrates the volume; the curved hex boundary makes it
 converge to the analytic `4/3 pi r^3` (measured with the retired `export vol` plugin):
 
@@ -41,5 +41,5 @@ In an external CPython that imported the matched `ngsolve` before `import cubit`
 cubit.cmd("volume 1 size 0.012 ; volume 1 scheme sphere ; mesh volume 1")
 cubit.cmd("block 1 add hex all")
 from radia import cubit_to_netgen
-cubit_to_netgen.build(order=N).Save("hexsph_oN.vol")
+cubit_to_netgen.Build(order=N).Save("hexsph_oN.vol")
 ```

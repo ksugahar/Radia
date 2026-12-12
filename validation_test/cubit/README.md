@@ -10,7 +10,7 @@ from an external CPython that imported `ngsolve` before `cubit`:
 
 ```python
 from radia import cubit_to_netgen
-cubit_to_netgen.build(order=2).Save("model.vol")
+cubit_to_netgen.Build(order=2).Save("model.vol")
 ```
 
 The old top-level Python helpers such as `extract_curved_mesh`,

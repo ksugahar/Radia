@@ -1107,7 +1107,7 @@ def check_curve_after_vol_import(filepath: str, lines: List[str]) -> List[Dict]:
     NGSolve 6.2.2607, see docs/ngsolve_integration/curve_order.md and
     tests/test_curve_order_contract.py):
 
-    * CAD-less .vol (Cubit ``cubit_to_netgen.build(order=N)``), fresh process:
+    * CAD-less .vol (Cubit ``cubit_to_netgen.Build(order=N)``), fresh process:
       every k gives the FLAT polytope while GetCurveOrder() reports k
       (a curved order-2 hex ball: DtN floor ~320x worse, NGSolve 6.2.2604).
     * CAD-less .vol after another geometry-bearing mesh was loaded in the same

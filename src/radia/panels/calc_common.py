@@ -85,9 +85,9 @@ def SetupCubit(cub5_path=None, load_plugins=False):
         cubit module (or None if Cubit unavailable)
     """
     SetupPaths()
-    from radia.cubit_locator import find_cubit_bin
+    from radia.cubit_locator import FindCubitBinary
 
-    cubit_path = find_cubit_bin()
+    cubit_path = FindCubitBinary()
     if not cubit_path:
         return None
 
@@ -141,7 +141,7 @@ def ExportMesh(cubit_mod, order=2, surface_only=False, split_quads=None):
     SetupPaths()
     from ngsolve import Mesh as NGMesh  # load NGSolve before the converter
     from radia import cubit_to_netgen
-    return NGMesh(cubit_to_netgen.build(order=int(order), refit=int(order) >= 3))
+    return NGMesh(cubit_to_netgen.Build(order=int(order), refit=int(order) >= 3))
 
 
 # ============================================================

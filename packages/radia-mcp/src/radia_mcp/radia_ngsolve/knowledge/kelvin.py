@@ -240,7 +240,7 @@ Verified with NGSolve 6.2.2603, Coreform Cubit 2025.12.
    - sideset "kelvin_ext": exterior sphere surface (kelvin boundary)
    - These MUST be set explicitly in the .py -- offset spheres do not share
      a face, so DomainIn/DomainOut auto-detection does NOT work
-10. cubit_to_netgen.build(order, None, (tx,ty,tz), match) (translation/match from
+10. cubit_to_netgen.Build(order, None, (tx,ty,tz), match) (translation/match from
     radia_mcp.cubit.kelvin.pair_fields(info)):
     - C++ reads bc names "kelvin_int" / "kelvin_ext" from sidesets
     - Each kelvin_int patch must have exactly one kelvin_ext patch that is

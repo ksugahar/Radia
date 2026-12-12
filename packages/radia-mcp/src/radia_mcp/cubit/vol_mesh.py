@@ -75,7 +75,7 @@ def _options(kelvin, kelvin_match, periodic):
 def _build(order, kelvin, kelvin_match, periodic, *, metadata=False, refit=None):
     options = _options(kelvin, kelvin_match, periodic)
     native = _native()
-    operation = native.BuildWithMetadata if metadata else native.build
+    operation = native.BuildWithMetadata if metadata else native.Build
     return operation(int(order), *options, refit=refit)
 
 
@@ -98,10 +98,10 @@ def curve(mesh, order: int, *, refit: bool | None = None):
     ``mesh`` is the ``netgen.meshing.Mesh`` or an ``ngsolve.Mesh`` made from it.
     """
     ngmesh = getattr(mesh, "ngmesh", mesh)
-    _native().curve(ngmesh, int(order), refit=refit)
+    _native().Curve(ngmesh, int(order), refit=refit)
     return mesh
 
 
 def is_live(mesh) -> bool:
     """True when ``mesh`` still carries the Cubit geometry it was built on."""
-    return bool(_native().is_live(getattr(mesh, "ngmesh", mesh)))
+    return bool(_native().IsLive(getattr(mesh, "ngmesh", mesh)))

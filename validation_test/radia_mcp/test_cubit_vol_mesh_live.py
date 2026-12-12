@@ -54,10 +54,10 @@ def test_live_state_follows_native_mesh(monkeypatch):
     del original
     gc.collect()
     assert wrapper() is None
-    assert converter.is_live(mesh.ngmesh)
+    assert converter.IsLive(mesh.ngmesh)
 
     unrelated = Mesh(dim=3)
-    assert not converter.is_live(unrelated)
+    assert not converter.IsLive(unrelated)
     del mesh
     gc.collect()
     converter._remember_live_mesh(unrelated, converter.LiveModel((), None))

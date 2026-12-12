@@ -85,8 +85,8 @@ try:
     if _SOURCE_ONLY:
         _cubit_path = None
     else:
-        from radia.cubit_locator import find_cubit_bin
-        _cubit_path = find_cubit_bin()
+        from radia.cubit_locator import FindCubitBinary
+        _cubit_path = FindCubitBinary()
 except BaseException:
     _cubit_path = None
 if _cubit_path and _cubit_path not in sys.path:

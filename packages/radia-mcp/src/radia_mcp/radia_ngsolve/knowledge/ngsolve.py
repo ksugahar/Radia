@@ -4827,7 +4827,7 @@ Complete pipeline for accelerator electromagnet analysis.
 
 ```
 CoilBuilder → Biot-Savart Hs (no coil mesh)
-Cubit → hex mesh + cubit_to_netgen.build(order=N) → .vol
+Cubit → hex mesh + cubit_to_netgen.Build(order=N) → .vol
 NGSolve → Omega-reduced Omega + Kelvin + Energy-based B-input Play
 ```
 
@@ -4856,7 +4856,7 @@ import tempfile
 from ngsolve import Mesh
 from radia import cubit_to_netgen
 vol_path = tempfile.mktemp(suffix='.vol')
-cubit_to_netgen.build(order=3, refit=True).Save(vol_path)
+cubit_to_netgen.Build(order=3, refit=True).Save(vol_path)
 mesh = Mesh(vol_path)
 # ACIS CallbackGeometry: no STEP, no OCC, no seam problems
 ```
