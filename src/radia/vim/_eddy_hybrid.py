@@ -10065,7 +10065,7 @@ class LocalESIMSurfaceModel:
             z_nodes = []
             iterations = []
             for h_value in h_nodes:
-                result = solver.solve(
+                result = solver.Solve(
                     float(h_value),
                     tol=self.cell_tolerance,
                     max_iter=self.cell_max_iterations,
@@ -10169,7 +10169,7 @@ def BuildLocalESIMSurfaceLUT(
     for frequency_index, frequency in enumerate(frequencies):
         solver = model._cell_solver(float(frequency))
         for field_index, h_value in enumerate(fields):
-            result = solver.solve(
+            result = solver.Solve(
                 float(h_value),
                 tol=model.cell_tolerance,
                 max_iter=model.cell_max_iterations,
@@ -10245,7 +10245,7 @@ def ValidateLocalESIMSurfaceLUT(
         solver = model._cell_solver(float(frequency))
         direct = np.empty(fields.size, dtype=complex)
         for index, h_value in enumerate(fields):
-            result = solver.solve(
+            result = solver.Solve(
                 float(h_value),
                 tol=model.cell_tolerance,
                 max_iter=model.cell_max_iterations,

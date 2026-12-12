@@ -270,7 +270,7 @@ class AxisymEddyCurrent:
         return np.sqrt(2.0 / (self.omega * MU0 * np.asarray(mu_r)
                               * np.asarray(sigma)))
 
-    def skin_resolution(self, delta_wp):
+    def SkinResolution(self, delta_wp):
         """Largest h/delta over workpiece elements within three local skin
         depths of the workpiece boundary; returns (ratio, element nr)."""
         from scipy.spatial import cKDTree
@@ -369,8 +369,8 @@ def RunCoupled(mesh, *, frequency, workpiece, coils, dirichlet,
         em_material.Evaluate(np.asarray(stepper._sampled_range()))
         Tel = _element_mean_temperature(mesh, gfT, wp_el)
         sig, mu = em_material.Evaluate(Tel)
-        delta = em.skin_depth(sig, mu)
-        ratio, worst = em.skin_resolution(delta)
+        delta = em.SkinDepth(sig, mu)
+        ratio, worst = em.SkinResolution(delta)
         if ratio > skin_resolution:
             raise ValueError(
                 f"the workpiece mesh does not resolve the skin depth: element "

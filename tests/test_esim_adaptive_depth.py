@@ -13,7 +13,7 @@ def test_adaptive_solve_preserves_mesh_seed(geometry):
     solver = ESIMFiniteSlabSolver(.005, sigma=5e6, frequency=222e3,
                                  mu_r=100, geometry=geometry, n_nodes=24)
     seed = solver.mesh_points.copy()
-    solver.solve(1000.)
+    solver.Solve(1000.)
     np.testing.assert_array_equal(seed, solver.mesh_points)
 
 
@@ -23,14 +23,14 @@ def test_nonlinear_iteration_limit_fails_loudly():
     solver = ESIMFiniteSlabSolver(.005, bh_curve=bh, sigma=5e6,
                 frequency=222e3, geometry='cylinder', n_nodes=60)
     with pytest.raises(RuntimeError, match='iteration limit'):
-        solver.solve(4000., max_iter=1)
+        solver.Solve(4000., max_iter=1)
 
 
 def test_unresolved_mesh_budget_fails_and_cache_controls_are_hashed():
     solver = ESIMFiniteSlabSolver(.005, mu_r=100, sigma=5e6,
                                  frequency=222e3, n_nodes=24, max_nodes=24)
     with pytest.raises(RuntimeError, match='node budget'):
-        solver.solve(1000.)
+        solver.Solve(1000.)
     evaluator = PanelESIMEvaluator(solver)
     solver.mesh_tol *= .5
     with pytest.raises(RuntimeError, match='configuration changed'):

@@ -1,4 +1,4 @@
-"""Contracts of radia.ih_thermal_post.thermal_exposure.
+"""Contracts of radia.ih_thermal_post.ThermalExposure.
 
 Overheating must be visible in the result: a molten skin that no vertex
 falls inside, or a hot spot at one azimuth of a nominally axisymmetric
@@ -41,8 +41,8 @@ def test_subdomain_temperature_requires_an_explicit_region(order):
     gf = GridFunction(H1(mesh, order=order, definedon=mesh.Materials("hot")))
     gf.Set(100.)
     with pytest.raises(ValueError, match="defined on a subdomain"):
-        ih_thermal_post.thermal_exposure(mesh, gf, [50.], ring_samples=0)
-    result = ih_thermal_post.thermal_exposure(
+        ih_thermal_post.ThermalExposure(mesh, gf, [50.], ring_samples=0)
+    result = ih_thermal_post.ThermalExposure(
         mesh, gf, [50.], region="hot", ring_samples=0)
     assert result["domain_measure_m3"] == pytest.approx(1.)
 
@@ -53,7 +53,7 @@ def test_volume_above_threshold_matches_the_analytic_value():
     mesh = _cube()
     gf = GridFunction(H1(mesh, order=2))
     gf.Set(1000.0 * x)
-    ex = ih_thermal_post.thermal_exposure(mesh, gf, [600.0, 2000.0],
+    ex = ih_thermal_post.ThermalExposure(mesh, gf, [600.0, 2000.0],
                                           ring_samples=0)
     above = {e["T_C"]: e for e in ex["thresholds"]}
     assert above[600.0]["volume_m3"] == pytest.approx(0.4, abs=2e-3)
@@ -71,7 +71,7 @@ def test_a_hot_layer_on_a_coarse_mesh_is_counted():
     mesh = _cube(maxh=0.5)
     gf = GridFunction(H1(mesh, order=2))
     gf.Set(1000.0 - 16000.0 * (x - 0.25) ** 2)
-    ex = ih_thermal_post.thermal_exposure(mesh, gf, [900.0], ring_samples=0)
+    ex = ih_thermal_post.ThermalExposure(mesh, gf, [900.0], ring_samples=0)
     exact = 2.0 * math.sqrt(100.0 / 16000.0)     # width of the T > 900 layer
     assert ex["thresholds"][0]["volume_m3"] == pytest.approx(exact, rel=0.1)
     vertex_max = max(gf(mesh(*v.point)) for v in mesh.vertices)
@@ -89,7 +89,7 @@ def test_axisymmetric_volume_is_revolved():
     mesh = Mesh(geo.GenerateMesh(maxh=0.1))
     gf = GridFunction(H1(mesh, order=2))
     gf.Set(1000.0 * x)
-    ex = ih_thermal_post.thermal_exposure(mesh, gf, [500.0],
+    ex = ih_thermal_post.ThermalExposure(mesh, gf, [500.0],
                                           axisymmetric=True)
     assert ex["domain_measure_m3"] == pytest.approx(math.pi, rel=1e-3)
     assert ex["thresholds"][0]["volume_m3"] == pytest.approx(
@@ -105,11 +105,11 @@ def test_hottest_ring_exposes_an_azimuthal_hot_spot():
                 .GenerateMesh(maxh=0.2))
     axisym = GridFunction(H1(mesh, order=1))
     axisym.Set(100.0 * z)
-    ring = ih_thermal_post.thermal_exposure(mesh, axisym, [])["hottest_ring"]
+    ring = ih_thermal_post.ThermalExposure(mesh, axisym, [])["hottest_ring"]
     assert ring["spread_C"] < 1e-6 * 100
     hot = GridFunction(H1(mesh, order=1))
     hot.Set(100.0 * z + 50.0 * x)
-    ring = ih_thermal_post.thermal_exposure(mesh, hot, [])["hottest_ring"]
+    ring = ih_thermal_post.ThermalExposure(mesh, hot, [])["hottest_ring"]
     assert ring["n_inside"] == ring["n_requested"]
     assert ring["spread_C"] > 90.0
 
@@ -120,7 +120,7 @@ def test_limit_check_is_an_optimiser_constraint():
     mesh = _cube()
     gf = GridFunction(H1(mesh, order=1))
     gf.Set(1000.0 * x)
-    ex = ih_thermal_post.thermal_exposure(mesh, gf, [900.0], ring_samples=0)
+    ex = ih_thermal_post.ThermalExposure(mesh, gf, [900.0], ring_samples=0)
     rec = ih_thermal_post._limit_check(ex, 900.0)
     assert rec["exceeded"] and rec["excess_C"] == pytest.approx(100.0)
     assert rec["volume_above_m3"] == pytest.approx(0.1, abs=3e-3)

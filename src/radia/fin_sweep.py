@@ -285,7 +285,7 @@ def _probe_points_3d(feature, station, offset, n=41):
     fin = feature.fin
     if fin is None:
         raise ValueError("station has no fin")
-    return station.ToCartesianCoordinates(fin.probe_points(offset=offset, n=n))
+    return station.ToCartesianCoordinates(fin.ProbePoints(offset=offset, n=n))
 
 
 # ----------------------------------------------------------------------

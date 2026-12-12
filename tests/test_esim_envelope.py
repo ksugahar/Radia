@@ -101,10 +101,10 @@ def _validate_peak_envelope_matches_bessel(cell_solver):
     solver, bh_curve = cell_solver
     # Sweep to find the |Z_s| peak.
     H_sweep = np.logspace(0, 3, 30)  # 1..1000 A/m
-    Z_abs = np.array([abs(solver.solve(H)["Z"]) for H in H_sweep])
+    Z_abs = np.array([abs(solver.Solve(H)["Z"]) for H in H_sweep])
     i_peak = int(np.argmax(Z_abs))
     H_peak = float(H_sweep[i_peak])
-    Z_peak_cell = complex(solver.solve(H_peak)["Z"])
+    Z_peak_cell = complex(solver.Solve(H_peak)["Z"])
     mu_r_peak = _mu_r_from_bh(bh_curve, H_peak)
     Z_peak_anal = low_H_bessel_Zs(2 * math.pi * FREQ, SIGMA, HALF_THICK, mu_r_peak)
     err = abs(Z_peak_cell - Z_peak_anal) / abs(Z_peak_anal)
@@ -132,7 +132,7 @@ def test_high_H_approaches_saturated_thin_skin(cell_solver):
     solver, _ = cell_solver
     H_high = 1e5
     Z_sat = saturated_thin_skin_Zs(2 * math.pi * FREQ, SIGMA)
-    Z_cell = complex(solver.solve(H_high)["Z"])
+    Z_cell = complex(solver.Solve(H_high)["Z"])
     ratio = abs(Z_cell) / abs(Z_sat)
     print(f"\nHigh-H: H={H_high:.1e}, "
           f"|Z_sat|={abs(Z_sat)*1e3:.3f} mOhm, "
@@ -155,7 +155,7 @@ def test_monotone_envelope(cell_solver):
     """
     solver, _ = cell_solver
     H_sweep = np.logspace(0, 5, 11)  # 1, 3.16, 10, ..., 1e5
-    Z_abs = np.array([abs(solver.solve(H)["Z"]) for H in H_sweep])
+    Z_abs = np.array([abs(solver.Solve(H)["Z"]) for H in H_sweep])
     print(f"\nEnvelope sweep |Z_s| (mOhm):", (Z_abs * 1e3).round(2))
     # Allow tiny non-monotone wiggles (cell-solver discretisation noise),
     # but the OVERALL trend from H=1 to H=1e5 must drop by at least

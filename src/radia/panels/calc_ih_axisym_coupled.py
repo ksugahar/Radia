@@ -189,7 +189,7 @@ def _solve_ih_axisym_coupled(mesh_path, *, workpiece, coils, frequency,
 
 def _exposure_on_workpiece(mesh, gfT, thresholds, workpiece, post):
     """thermal_exposure restricted to the workpiece region."""
-    return post.thermal_exposure(mesh, gfT, thresholds, axisymmetric=True,
+    return post.ThermalExposure(mesh, gfT, thresholds, axisymmetric=True,
                                  region=workpiece)
 
 

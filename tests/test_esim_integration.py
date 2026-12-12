@@ -118,7 +118,7 @@ def test_cell_problem_solver():
     passed = True
 
     for H0 in H0_values:
-        result = solver.solve(H0)
+        result = solver.Solve(H0)
         Z = result['Z']  # Correct key name
         P_prime = result['P_prime']
 

@@ -162,7 +162,7 @@ async def exercise(args, job):
                     "panelEm=jsondecode(fileread(emPath)); assert(string(panelEm.impedance_model)=='specified-panel'); "
                     "usedZs=complex(panelEm.esim_per_panel_Z_s_real,panelEm.esim_per_panel_Z_s_imag); "
                     "assert(isequal(size(usedZs),size(zs)) && max(abs(usedZs-zs))<=1e-12*max(abs(zs))); "
-                    "firstHash=string(cfg.surface_impedance.file_sha256); "
+                    "firstHash=string(cfg.surface_impedance.FileSHA256); "
                     "fresh=radia.simulink.updateIHGeometry(model); "
                     "assert(~fresh.rebuilt && string(fresh.reason)=='up-to-date'); "
                     "workspace=get_param(model,'ModelWorkspace'); "
@@ -185,7 +185,7 @@ async def exercise(args, job):
                     "radia.simulink.writeIHPanelImpedance(fullfile(job,'zs-template.json'),fullfile(job,'zs.json'),1.1*zs); "
                     "changed=radia.simulink.updateIHGeometry(model); assert(changed.rebuilt); "
                     "newcfg=jsondecode(fileread(fullfile(job,'panel-native.json'))); "
-                    "assert(string(newcfg.surface_impedance.file_sha256)~=firstHash); "
+                    "assert(string(newcfg.surface_impedance.FileSHA256)~=firstHash); "
                     "changedEm=jsondecode(fileread(emPath)); assert(string(changedEm.impedance_model)=='specified-panel'); "
                     "usedChangedZs=complex(changedEm.esim_per_panel_Z_s_real,changedEm.esim_per_panel_Z_s_imag); "
                     "assert(isequal(size(usedChangedZs),size(zs)) && max(abs(usedChangedZs-1.1*zs))<=1e-12*max(abs(zs)));")

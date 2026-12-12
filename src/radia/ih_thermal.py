@@ -51,7 +51,7 @@ _SECTION_ANGLE_RAD = 0.3717028531
 # Artifacts
 # ---------------------------------------------------------------------------
 
-def file_sha256(path: str, chunk: int = 1 << 20) -> str:
+def FileSHA256(path: str, chunk: int = 1 << 20) -> str:
     """Return the hex SHA-256 digest of ``path``."""
     digest = hashlib.sha256()
     with open(path, "rb") as handle:
@@ -70,7 +70,7 @@ def _h1(mesh, order, definedon=None):
     return H1(mesh, order=int(order))
 
 
-def sidecar_path(sol_path: str) -> str:
+def SidecarPath(sol_path: str) -> str:
     """Return the sidecar path that belongs to ``sol_path``."""
     return os.fspath(sol_path) + SIDECAR_SUFFIX
 
@@ -110,9 +110,9 @@ def WriteFieldSidecar(sol_path: str, *, mesh_path: str, mesh, fes_order: int,
         "fes_order": int(fes_order),
         "ndof": ndof,
         "sol_file": os.path.basename(sol_path),
-        "sol_sha256": file_sha256(sol_path),
+        "sol_sha256": FileSHA256(sol_path),
         "mesh_file": mesh_path.replace("\\", "/"),
-        "mesh_sha256": file_sha256(mesh_path),
+        "mesh_sha256": FileSHA256(mesh_path),
         "mesh_nv": int(mesh.nv),
         "mesh_ne": int(mesh.ne),
         "mesh_dim": int(mesh.dim),
@@ -125,7 +125,7 @@ def WriteFieldSidecar(sol_path: str, *, mesh_path: str, mesh, fes_order: int,
         if overlap:
             raise ValueError(f"sidecar extra keys collide with {sorted(overlap)}")
         record.update(extra)
-    out = sidecar_path(sol_path)
+    out = SidecarPath(sol_path)
     with open(out, "w", encoding="utf-8") as handle:
         json.dump(record, handle, indent=1, ensure_ascii=False)
     return out
@@ -133,7 +133,7 @@ def WriteFieldSidecar(sol_path: str, *, mesh_path: str, mesh, fes_order: int,
 
 def ReadFieldSidecar(sol_path: str) -> dict | None:
     """Return the sidecar record for ``sol_path`` or ``None`` when absent."""
-    path = sidecar_path(os.path.abspath(sol_path))
+    path = SidecarPath(os.path.abspath(sol_path))
     if not os.path.isfile(path):
         return None
     with open(path, encoding="utf-8") as handle:
@@ -175,11 +175,11 @@ def VerifyFieldPair(sol_path: str, mesh_path: str, mesh, fes_order: int,
         problems.append(f"order {record['fes_order']} != {fes_order}")
     if int(record["ndof"]) != ndof:
         problems.append(f"ndof {record['ndof']} != {ndof}")
-    mesh_digest = file_sha256(mesh_path)
+    mesh_digest = FileSHA256(mesh_path)
     if record["mesh_sha256"] != mesh_digest:
         problems.append("mesh file digest differs from the one the field "
                         f"was saved on ({record['mesh_file']})")
-    if record["sol_sha256"] != file_sha256(sol_path):
+    if record["sol_sha256"] != FileSHA256(sol_path):
         problems.append("field file changed after its sidecar was written")
     if record["quantity"] != quantity:
         problems.append(f"quantity {record['quantity']!r} != {quantity!r}")
@@ -188,7 +188,7 @@ def VerifyFieldPair(sol_path: str, mesh_path: str, mesh, fes_order: int,
             f"{os.path.basename(sol_path)} does not match its sidecar: "
             + "; ".join(problems))
     return {"provenance": "sidecar-verified", "ndof": ndof,
-            "sidecar": sidecar_path(sol_path),
+            "sidecar": SidecarPath(sol_path),
             "quantity": record["quantity"]}
 
 
@@ -239,7 +239,7 @@ def MeshVertices(mesh) -> np.ndarray:
     return pts
 
 
-def boundary_triangles(mesh, boundary_names: Iterable[str]) -> np.ndarray:
+def BoundaryTriangles(mesh, boundary_names: Iterable[str]) -> np.ndarray:
     """Vertex numbers of the triangles on the named boundaries, ``(m, 3)``."""
     from ngsolve import BND
 
@@ -423,7 +423,7 @@ class SurfaceP1Field:
         if gf.space.globalorder != 1:
             raise ValueError("SurfaceP1Field needs an H1 order-1 field")
         vals = np.asarray(gf.vec.FV().NumPy(), float)[:mesh.nv]
-        return cls(MeshVertices(mesh), boundary_triangles(mesh, boundary_names),
+        return cls(MeshVertices(mesh), BoundaryTriangles(mesh, boundary_names),
                    vals)
 
     @property
@@ -699,7 +699,7 @@ class AxisymmetricSurfaceProfile:
             raise ValueError("AxisymmetricSurfaceProfile needs an H1 order-1 "
                              "field")
         vals = np.asarray(gf.vec.FV().NumPy(), float)[:mesh.nv]
-        return cls(MeshVertices(mesh), boundary_triangles(mesh, boundary_names),
+        return cls(MeshVertices(mesh), BoundaryTriangles(mesh, boundary_names),
                    vals, **kwargs)
 
     # -- meridian section ---------------------------------------------------

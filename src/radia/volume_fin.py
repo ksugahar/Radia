@@ -194,7 +194,7 @@ def MeasureVolumeFin(topology, solution, regions, *, quadrature_order, conventio
         raise ValueError('Solution/topology identity mismatch')
     if not isinstance(convention, str) or not convention:
         raise ValueError('Explicit partial-potential/return convention required')
-    names = tuple(name for name, _, _ in regions.intervals())+('outside_window',)
+    names = tuple(name for name, _, _ in regions.Intervals())+('outside_window',)
     pieces = []
     heat = dict.fromkeys(names, 0.)
     for i, support in enumerate(topology.support_boxes_m):

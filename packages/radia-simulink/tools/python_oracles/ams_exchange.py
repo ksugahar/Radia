@@ -91,7 +91,7 @@ def read_exchange(path):
         return node(manifest["tree"])
 
 
-def file_sha256(path):
+def FileSHA256(path):
     """Hash even multi-GB inputs using bounded memory."""
     import hashlib
     digest = hashlib.sha256()

@@ -42,7 +42,7 @@ class _FakeCell:
     def __init__(self, converged):
         self.converged = converged
 
-    def solve(self, _field, **_kwargs):
+    def Solve(self, _field, **_kwargs):
         return {"converged": self.converged, "iterations": 3,
                 "relative_change": 0.1, "Z": 1.0 + 1.0j}
 

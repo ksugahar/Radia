@@ -28,7 +28,7 @@ def _complex_esim_factory(path):
         def __init__(self, surface_temperature):
             self.temperature = surface_temperature
 
-        def solve(self, amplitude):
+        def Solve(self, amplitude):
             # Approaching a field node uses the first tabulated impedance.
             z_s = lookup((np.log(max(float(amplitude), h[0])), self.temperature)).item()
             return {"Z": z_s, "converged": True}
@@ -66,7 +66,7 @@ def _prepared_surface(case):
     from radia.panels.surface_mesh_extract import OrientSurfaceTriangles
 
     source = _checked_mesh(case["source_vol"], case["source_contract"], 3)
-    triangles = ih_thermal.boundary_triangles(source, case["source_boundaries"])
+    triangles = ih_thermal.BoundaryTriangles(source, case["source_boundaries"])
     vertices, inverse = np.unique(triangles, return_inverse=True)
     points = ih_thermal.MeshVertices(source)[vertices]
     triangles, _ = OrientSurfaceTriangles(points, inverse.reshape(triangles.shape))

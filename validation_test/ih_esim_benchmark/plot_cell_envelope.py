@@ -89,7 +89,7 @@ def main():
     H_sweep = np.logspace(0, 5, 60)
     Z_re, Z_im, Z_abs = [], [], []
     for H_t in H_sweep:
-        r = solver.solve(H_t)
+        r = solver.Solve(H_t)
         Z = r["Z"]
         Z_re.append(Z.real); Z_im.append(Z.imag); Z_abs.append(abs(Z))
     Z_re = np.array(Z_re); Z_im = np.array(Z_im); Z_abs = np.array(Z_abs)

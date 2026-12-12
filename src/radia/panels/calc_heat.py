@@ -883,17 +883,17 @@ def SolveHeat(wp_vol,
     thresholds = sorted(set(float(t) for t in (exposure_thresholds or ())))
     if temperature_limit is not None:
         thresholds = sorted(set(thresholds) | {float(temperature_limit)})
-    thermal_exposure = ih_thermal_post.thermal_exposure(
+    ThermalExposure = ih_thermal_post.ThermalExposure(
         wp_mesh, gfT, thresholds, axis=rotation_axis)
-    limit_record = (ih_thermal_post._limit_check(thermal_exposure,
+    limit_record = (ih_thermal_post._limit_check(ThermalExposure,
                                                 temperature_limit)
                     if temperature_limit is not None else None)
-    for entry in thermal_exposure["thresholds"]:
+    for entry in ThermalExposure["thresholds"]:
         _log(f"EXPOSURE:T>{entry['T_C']:g} C volume "
              f"{entry['volume_m3'] * 1e9:.3f} mm^3 "
              f"({entry['volume_fraction']:.3%})")
-    if "hottest_ring" in thermal_exposure:
-        ring = thermal_exposure["hottest_ring"]
+    if "hottest_ring" in ThermalExposure:
+        ring = ThermalExposure["hottest_ring"]
         if "spread_C" in ring:
             _log(f"EXPOSURE:hottest ring r={ring['r_m']:.4g} m spread "
                  f"{ring['spread_C']:.1f} C around the {rotation_axis} axis")
@@ -1066,7 +1066,7 @@ def SolveHeat(wp_vol,
                            else "qsurf_sol")),
         "q_phi_average": bool(q_phi_average),
         "qsurf_projection": qsurf_projection,
-        "thermal_exposure": thermal_exposure,
+        "thermal_exposure": ThermalExposure,
         "temperature_limit": limit_record,
         "T_max_history_C": T_max_history,
         "qsurf_sol": qsurf_sol if q_uniform is None else "",

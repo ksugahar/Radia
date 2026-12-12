@@ -44,7 +44,7 @@ def _incident_on_meridian(real_sol, imag_sol, source_vol, source_contract,
         raise ValueError("invalid incident frequency")
     mesh = _checked_mesh(source_vol, source_contract, 3)
     points = ih_thermal.MeshVertices(mesh)
-    triangles = ih_thermal.boundary_triangles(mesh, real["boundaries"])
+    triangles = ih_thermal.BoundaryTriangles(mesh, real["boundaries"])
     field = GridFunction(H1(mesh, order=1))
     values = []
     for path in (real_sol, imag_sol):
@@ -190,7 +190,7 @@ class MeridianESIMSource:
             if self._evaluate_impedance is None:
                 result = np.array([
                     RequireESIMConverged(
-                        cell.solve(max(float(h), 1e-12)), "meridian ESIM")["Z"]
+                        cell.Solve(max(float(h), 1e-12)), "meridian ESIM")["Z"]
                     for cell, h in zip(cells, field)
                 ], dtype=complex)
             else:

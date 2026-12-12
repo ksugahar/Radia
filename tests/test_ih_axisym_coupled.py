@@ -133,7 +133,7 @@ def test_command_line_writes_a_reloadable_temperature(tmp_path):
     mesh2, gf, audit = ih_thermal.LoadField(
         str(out), quantity=ih_thermal.TEMPERATURE_QUANTITY)
     assert audit["provenance"] == "sidecar-verified"
-    again = ih_thermal_post.thermal_exposure(mesh2, gf, [100.0],
+    again = ih_thermal_post.ThermalExposure(mesh2, gf, [100.0],
                                              axisymmetric=True, region="wp")
     assert again["T_max_C"] == pytest.approx(ex["T_max_C"], rel=1e-12)
     # the post-processing command reads region and geometry from the sidecar

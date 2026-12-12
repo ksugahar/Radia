@@ -2,7 +2,7 @@
 
 For a small 5x5 table at constant sigma, asserts that
 ``em_table.InterpolateSurfaceHeatFlux(H, T_grid_node)`` reproduces a direct
-ESIMCellProblemSolver.solve(H).Z value (via q_surf = 0.5*Re(Z)*H^2)
+ESIMCellProblemSolver.Solve(H).Z value (via q_surf = 0.5*Re(Z)*H^2)
 to within 1%.  This proves the table is the same physical quantity
 the existing Karl outer loop in calc_fem_kelvin converges to, just
 looked up instead of solved.
@@ -109,7 +109,7 @@ class TestFixedT_OnePercentGate:
 
         q_table = float(InterpolateSurfaceHeatFlux(small_table, H_node, T_node))
 
-        Z_direct = complex(direct_solver.solve(H_node)["Z"])
+        Z_direct = complex(direct_solver.Solve(H_node)["Z"])
         q_direct = 0.5 * Z_direct.real * H_node ** 2
 
         rel_err = abs(q_table - q_direct) / abs(q_direct)
@@ -125,7 +125,7 @@ class TestFixedT_OnePercentGate:
         T_node = float(small_table.T_grid[0])
 
         Z_table = complex(InterpolateSurfaceImpedance(small_table, H_node, T_node))
-        Z_direct = complex(direct_solver.solve(H_node)["Z"])
+        Z_direct = complex(direct_solver.Solve(H_node)["Z"])
 
         rel_err_re = abs(Z_table.real - Z_direct.real) / abs(Z_direct.real)
         rel_err_im = abs(Z_table.imag - Z_direct.imag) / abs(Z_direct.imag)

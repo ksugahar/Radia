@@ -195,7 +195,7 @@ class FinFeature:
     root_tolerance: float = 0.0      # root-plane inclusion tolerance (~2 outline steps)
 
     # --- classification of arbitrary points (lanes, triangle centroids) ---
-    def project(self, xy):
+    def Project(self, xy):
         q = np.asarray(xy, dtype=float)
         return (q - self.root_mid) @ self.axis
 
@@ -210,12 +210,12 @@ class FinFeature:
         outline interval (for example :func:`FeaturePanelWeights`) rather
         than combining multiple ``FinMask`` results.
         """
-        return self.project(xy) >= -self.root_tolerance
+        return self.Project(xy) >= -self.root_tolerance
 
     def TipMask(self, xy):
-        return self.project(xy) >= self.length - self.tip_span - 1e-9 * self.length
+        return self.Project(xy) >= self.length - self.tip_span - 1e-9 * self.length
 
-    def probe_points(self, offset=None, n=41, half_width=None):
+    def ProbePoints(self, offset=None, n=41, half_width=None):
         """Segment perpendicular to the axis, ``offset`` beyond the tip.
 
         ``offset`` defaults to four tip radii (>= a few skin depths for the

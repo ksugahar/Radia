@@ -72,7 +72,7 @@ def radia_Zs_cylinder(R, sigma, mu_r, frequency, n_nodes=2000):
         n_nodes=n_nodes,
         geometry='cylinder',
     )
-    res = esim.solve(H0=1.0)
+    res = esim.Solve(H0=1.0)
     return complex(res['Z'])
 
 

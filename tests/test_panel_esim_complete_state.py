@@ -9,7 +9,7 @@ from tests.test_bem_strong_panel_impedance import setup_cases, make_solver, comp
 class Law:
     def __init__(self, z, nonlinear=False):
         self.z, self.nonlinear = z, nonlinear
-    def solve(self, h):
+    def Solve(self, h):
         return dict(Z=self.z*(1+.15*np.log1p(h)) if self.nonlinear else self.z,
                     converged=True)
 
@@ -25,7 +25,7 @@ def test_constant_law_and_nonlinear_seed_independence(setup_cases, model, genus)
     with ng.TaskManager():
         solver=make_solver(setup_cases, model, genus)
         def solve_em(values):
-            return solver.solve(values,omega,max_iter=40,tol=1e-8,relax=.8,loop_dof=bool(genus))
+            return solver.Solve(values,omega,max_iter=40,tol=1e-8,relax=.8,loop_dof=bool(genus))
         fixed=solve_em(z)
         impedance,state,record=SolvePanelESIM(evaluate(Law(z)),solve_em,
             np.full(len(solver.wp_tris),z),tolerance=1e-5,max_iter=2,
@@ -52,7 +52,7 @@ def test_final_direct_certificate_rejects_stale_field():
     def changing_em(z):
         calls.append(z.values.copy())
         return dict(wp_H_t_tri=np.array([[0.,0.,0.]]) if len(calls)==1 else np.array([[100.,0.,0.]]))
-    seed=np.array([law.solve(1e-3)['Z']])
+    seed=np.array([law.Solve(1e-3)['Z']])
     with pytest.raises(RuntimeError,match='direct ESIM'):
         SolvePanelESIM(evaluator,changing_em,seed,tolerance=1e-3,max_iter=2)
     assert len(calls)==2 and evaluator.counts['certification_cell_calls']==1
@@ -73,7 +73,7 @@ def test_surface_coil_actual_current_law_and_secant_power(setup_cases, genus):
     with ng.TaskManager():
         solver=make_solver(setup_cases,'surface',genus)
         def solve_em(values):
-            return solver.solve(values,omega,max_iter=40,tol=1e-8,relax=.8,loop_dof=bool(genus))
+            return solver.Solve(values,omega,max_iter=40,tol=1e-8,relax=.8,loop_dof=bool(genus))
         def material(scale, callback):
             return SolvePanelESIM(evaluate(Law(z,True)),callback,
                 np.full(len(solver.wp_tris),z),tolerance=1e-5,max_iter=30,
@@ -125,7 +125,7 @@ def test_weak_genus_one_law_uses_complete_loop_field(setup_cases,tmp_path,monkey
         assert result['wp_loop_dof'] and result['wp_loop_faraday_residual_rel']<=1e-6
         field=np.array(result['esim_per_panel_H_t'])
         values=np.array(result['esim_per_panel_Z_s_real'])+1j*np.array(result['esim_per_panel_Z_s_imag'])
-        target=np.array([Law(z,nonlinear).solve(max(h,1e-3))['Z'] for h in field])
+        target=np.array([Law(z,nonlinear).Solve(max(h,1e-3))['Z'] for h in field])
         assert np.max(abs(target-values)/abs(values))<=1e-5
         assert result['esim_panel_evaluation']['certification_cell_calls']==len(field)
         assert result['wp_power_balance_relative_error']<.1
