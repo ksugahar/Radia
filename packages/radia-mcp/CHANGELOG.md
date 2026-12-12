@@ -672,13 +672,13 @@ crystallized as its own package.
 
 ## [1.4.46] - 2026-08-27
 
-- cubit: added a reusable solver-deck consumer gate that verifies the exact deck
+- cubit: added a reusable Nastran consumer gate that verifies the exact BDF
   digest, dimension, element order, counts, bounding box, retained imported
   mesh, material assignment, and optional set semantics without confusing a
   downstream importer limitation with an exporter defect.
-- cubit: synchronized executable knowledge with Cubit's solver-deck exporters
-  and retained a vendor-specific deck export only as an explicit
-  legacy-journal compatibility path.
+- cubit: synchronized executable knowledge with the solver-neutral
+  `export nastran_bdf` command and retained a vendor-specific Nastran export
+  only as an explicit legacy-journal compatibility path.
 
 ## [1.4.45] - 2026-08-27
 
@@ -1506,7 +1506,7 @@ Released 2026-06-02.  Bumped in lockstep with the radia 4.89.0 triple
 Released 2026-06-01.
 
 The cubit / radia_ngsolve knowledge now documents the renamed Cubit
-plugin commands (`export netgen / gmsh / vtk / femeem / meg` + a vendor-specific solver-deck
+plugin commands (`export netgen / gmsh / vtk / femeem / meg` + a vendor-specific Nastran
 export) instead of the old `radia_export` verb, matching
 cubit-mesh-export 0.11.0 / radia 4.88.0.
 
