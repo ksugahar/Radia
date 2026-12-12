@@ -287,7 +287,7 @@ def test_transfer_map_reachability_completes_aca_pivot_breakdown(monkeypatch):
             U=exact_u[:, :1], S=exact_s[:1], V=exact_vh[:1].T,
             k_aca=1, method="aca_qr_tsvd")
 
-    monkeypatch.setattr(stream_function, "aca_tsvd", rank_one_seed)
+    monkeypatch.setattr(stream_function, "ACATruncatedSingularValueDecomposition", rank_one_seed)
     target = matrix@np.array([0.2, -0.1, 0.05])
     completed = ComputeTransferMapReachability(
         np.zeros(4), matrix, target, np.ones(4),

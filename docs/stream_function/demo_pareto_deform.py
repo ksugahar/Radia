@@ -39,7 +39,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 
 from demo_planar_uniform_fem_psi_advanced import build_fem_matrix_deformed
 from demo_planar_uniform_fem_psi import build_h1_stiffness
-from radia.stream_function import aca_tsvd, RegularizedTSVD
+from radia.stream_function import ACATruncatedSingularValueDecomposition, RegularizedTSVD
 from ngsolve import grad, GridFunction, exp, TaskManager
 
 
@@ -96,10 +96,10 @@ class DeformPareto:
             Af = A[:, fi]
             S = build_h1_stiffness(fes, fi)
         md = float(np.mean(np.diag(Af.T @ Af)))
-        base = aca_tsvd(len(self.targets), len(fi),
+        base = ACATruncatedSingularValueDecomposition(len(self.targets), len(fi),
                         lambda i, j: float(Af[i, j]), modes=len(self.targets),
                         kmax=min(len(self.targets), len(fi)), aca_eps=1e-10)
-        reg = RegularizedTSVD.from_stiffness(base, S)
+        reg = RegularizedTSVD.FromStiffness(base, S)
         vpts = np.array([list(v.point) for v in mesh.vertices])
         gf = GridFunction(fes)
 

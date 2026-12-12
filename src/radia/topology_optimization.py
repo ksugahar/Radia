@@ -76,7 +76,7 @@ class VIMMatrixFreeLinearization:
         return (self.inv_chi*np.asarray(self.mass@x).reshape(-1)
                 +np.asarray(self.charge_map.T@self.charge_gram.matvec_sym(bx)).reshape(-1))
 
-    def directional_matvec(self, mode, x):
+    def DirectionalMatrixVectorProduct(self, mode, x):
         """Apply dA[mode] without materializing dG or dA."""
         x=np.asarray(x,dtype=float).reshape(-1); k=int(mode)
         B=self.charge_map; dB=self.dcharge_map[k]
@@ -86,9 +86,9 @@ class VIMMatrixFreeLinearization:
         right=np.asarray(B.T@self.charge_gram.matvec_sym(dbx)).reshape(-1)
         return self.inv_chi*np.asarray(self.dmass[k]@x).reshape(-1)+left+middle+right
 
-    def as_scipy_linear_operator(self, mode=None):
+    def AsSciPyLinearOperator(self, mode=None):
         from scipy.sparse.linalg import LinearOperator
-        action=self.matvec if mode is None else lambda x:self.directional_matvec(mode,x)
+        action=self.matvec if mode is None else lambda x:self.DirectionalMatrixVectorProduct(mode,x)
         return LinearOperator(self.shape,matvec=action,rmatvec=action,dtype=float)
 
 
@@ -130,7 +130,7 @@ class VIMStateShapeJacobian:
     timings_s: dict | None = None
 
 
-def sample_production_gettrafo_displacements(fes, displacement_modes, charge_basis,
+def SampleProductionGetTransformationDisplacements(fes, displacement_modes, charge_basis,
                                               *, family=None):
     """Evaluate deformation modes on the exact nodes stored by ChargeGram.
 
@@ -202,11 +202,11 @@ def _materialize_charge_gram(charge_gram):
     return np.array([[charge_gram.entry(i,j) for j in range(n)] for i in range(n)])
 
 
-def linearize_production_charge_gram(charge_gram, geometry, *, charge_map=None):
+def LinearizeProductionChargeGram(charge_gram, geometry, *, charge_map=None):
     """Dispatch complete production ``dG`` for TET/HEX/WEDGE.
 
     ``geometry`` must be sampled by
-    :func:`sample_production_gettrafo_displacements`.  The production C++
+    :func:`SampleProductionGetTransformationDisplacements`.  The production C++
     kernels own all singular and non-singular integration.  No finite
     difference is used here.
     """
@@ -222,7 +222,7 @@ def linearize_production_charge_gram(charge_gram, geometry, *, charge_map=None):
     else:
         faces=np.stack(geometry.face,axis=1) if geometry.face else None
     if family=="tet":
-        dG,dB=production_tet_charge_gram_derivatives(
+        dG,dB=ProductionTetrahedralChargeGramDerivatives(
             charge_gram,cells,faces,charge_map=charge_map)
         if charge_map is None: dB=None
         else: dB=np.asarray([x.toarray() if hasattr(x,"toarray") else x for x in dB])
@@ -238,7 +238,7 @@ def linearize_production_charge_gram(charge_gram, geometry, *, charge_map=None):
     return ChargeGramLinearization(_materialize_charge_gram(charge_gram),dG),dB
 
 
-def linearize_production_charge_gram_matrix_free(charge_gram, geometry, *,
+def LinearizeProductionChargeGramMatrixFree(charge_gram, geometry, *,
                                                   eps=1e-10, leaf=64, eta=2.0):
     """Build analytic directional ChargeGram H-matrices without dense ``dG``.
 
@@ -264,7 +264,7 @@ def linearize_production_charge_gram_matrix_free(charge_gram, geometry, *,
     return ChargeGramDirectionalOperators(charge_gram,tuple(operators))
 
 
-def linearize_vim_operator_matrix_free(mass, charge_map, charge_gram,
+def LinearizeVolumeIntegralMethodOperatorMatrixFree(mass, charge_map, charge_gram,
                                        *, inv_chi, dmass, dcharge_map,
                                        dcharge_gram):
     """Create matrix-free ``A``/``dA`` actions using the complete product rule."""
@@ -280,7 +280,7 @@ def linearize_vim_operator_matrix_free(mass, charge_map, charge_gram,
     return VIMMatrixFreeLinearization(M,B,charge_gram,dM,dB,dG,float(inv_chi))
 
 
-def assemble_ngsolve_hdiv_shape_tangents(fes, displacement_modes, charge_map,
+def AssembleNGSolveHDivShapeTangents(fes, displacement_modes, charge_map,
                                           *, sparse=False):
     """Assemble analytic HDiv mass and Piola-exact charge-map tangents.
 
@@ -314,7 +314,7 @@ def assemble_ngsolve_hdiv_shape_tangents(fes, displacement_modes, charge_map,
     return mass.toarray(),np.asarray(tangents),np.zeros((len(modes),*B.shape))
 
 
-def assemble_ngsolve_hdiv_linear_form_shape_tangents(fes, coefficient,
+def AssembleNGSolveHDivLinearFormShapeTangents(fes, coefficient,
         displacement_modes, *, bonus_intorder=None, base_values=None):
     """Assemble ``int coefficient.u`` and its analytic material derivatives.
 
@@ -378,7 +378,7 @@ def assemble_ngsolve_hdiv_linear_form_shape_tangents(fes, coefficient,
     return values,np.asarray(tangents,dtype=float).reshape(len(modes),fes.ndof)
 
 
-def assemble_ngsolve_hdiv_mass_shape_contractions(fes, displacement_modes,
+def AssembleNGSolveHDivMassShapeContractions(fes, displacement_modes,
         left_vectors, right_vector, *, bonus_intorder=None):
     """Assemble all ``left.T @ dM[mode] @ right`` contractions once.
 
@@ -407,7 +407,7 @@ def assemble_ngsolve_hdiv_mass_shape_contractions(fes, displacement_modes,
     # retain the already verified sparse dM assembly for HEX/WEDGE parity.
     if any(len(element.vertices)!=4 for element in fes.mesh.Elements(ng.VOL)):
         import scipy.sparse as sp
-        _,dmass,_=assemble_ngsolve_hdiv_shape_tangents(
+        _,dmass,_=AssembleNGSolveHDivShapeTangents(
             fes,modes,sp.csr_matrix((0,fes.ndof)),sparse=True)
         return np.asarray([[row@(matrix@right) for matrix in dmass]
                            for row in left],dtype=float)
@@ -429,7 +429,7 @@ def assemble_ngsolve_hdiv_mass_shape_contractions(fes, displacement_modes,
     return result
 
 
-def linearize_production_vim_from_ngsolve(*, fes, deformation_modes,
+def LinearizeProductionVolumeIntegralMethodFromNGSolve(*, fes, deformation_modes,
                                            charge_basis, charge_gram, charge_map,
                                            applied_coefficients, inv_chi,
                                            dapplied_coefficients=None,
@@ -443,22 +443,22 @@ def linearize_production_vim_from_ngsolve(*, fes, deformation_modes,
     zero material derivative.
     """
     modes=tuple(deformation_modes)
-    geometry=sample_production_gettrafo_displacements(
+    geometry=SampleProductionGetTransformationDisplacements(
         fes,modes,charge_basis,family=family)
-    mass,dmass,dcharge=assemble_ngsolve_hdiv_shape_tangents(
+    mass,dmass,dcharge=AssembleNGSolveHDivShapeTangents(
         fes,modes,charge_map)
-    charge,dcharge_native=linearize_production_charge_gram(
+    charge,dcharge_native=LinearizeProductionChargeGram(
         charge_gram,geometry,charge_map=charge_map)
     if dcharge_native is not None: dcharge=dcharge_native
     B=charge_map.toarray() if hasattr(charge_map,"toarray") else np.asarray(charge_map)
-    operator=linearize_vim_operator(mass,B,charge.matrix,applied_coefficients,
+    operator=LinearizeVolumeIntegralMethodOperator(mass,B,charge.matrix,applied_coefficients,
         inv_chi=inv_chi,dmass=dmass,dcharge_map=dcharge,
         dcharge_gram=charge.jacobian,
         dapplied_coefficients=dapplied_coefficients)
     return ProductionVIMLinearization(geometry,charge,operator)
 
 
-def linearize_production_vim_matrix_free_from_ngsolve(*, fes, deformation_modes,
+def LinearizeProductionVolumeIntegralMethodMatrixFreeFromNGSolve(*, fes, deformation_modes,
             charge_basis, charge_gram, charge_map, inv_chi, family=None,
             eps=1e-10, leaf=64, eta=2.0):
     """Close GetTrafo through matrix-free ``A`` and analytic ``dA`` actions.
@@ -468,11 +468,11 @@ def linearize_production_vim_matrix_free_from_ngsolve(*, fes, deformation_modes,
     """
     import scipy.sparse as sp
     modes=tuple(deformation_modes)
-    geometry=sample_production_gettrafo_displacements(
+    geometry=SampleProductionGetTransformationDisplacements(
         fes,modes,charge_basis,family=family)
-    mass,dmass,dcharge=assemble_ngsolve_hdiv_shape_tangents(
+    mass,dmass,dcharge=AssembleNGSolveHDivShapeTangents(
         fes,modes,charge_map,sparse=True)
-    charge=linearize_production_charge_gram_matrix_free(
+    charge=LinearizeProductionChargeGramMatrixFree(
         charge_gram,geometry,eps=eps,leaf=leaf,eta=eta)
     B=sp.csr_matrix(charge_map)
     if geometry.family=="tet":
@@ -483,13 +483,13 @@ def linearize_production_vim_matrix_free_from_ngsolve(*, fes, deformation_modes,
             for c,f in zip(cells,faces))
     else:
         dcharge=tuple(sp.csr_matrix(x) for x in dcharge)
-    operator=linearize_vim_operator_matrix_free(
+    operator=LinearizeVolumeIntegralMethodOperatorMatrixFree(
         mass,B,charge_gram,inv_chi=inv_chi,dmass=dmass,
         dcharge_map=dcharge,dcharge_gram=charge.jacobian)
     return geometry,charge,operator
 
 
-def production_vim_rms_adjoint_gradient_streaming(*, fes, deformation_modes,
+def ProductionVolumeIntegralMethodRootMeanSquareAdjointGradientStreaming(*, fes, deformation_modes,
             charge_basis, charge_gram, charge_map, applied_coefficients,
             inv_chi, response_matrix, family=None, incident_response=None,
             dapplied_coefficients=None, dresponse_matrix=None,
@@ -515,11 +515,11 @@ def production_vim_rms_adjoint_gradient_streaming(*, fes, deformation_modes,
 
     # Geometry mass is mode-independent; assembling it once also keeps all FE
     # orientation/Piola plumbing in NGSolve.
-    mass,_,_=assemble_ngsolve_hdiv_shape_tangents(fes,(),B,sparse=True)
+    mass,_,_=AssembleNGSolveHDivShapeTangents(fes,(),B,sparse=True)
     M=sp.csr_matrix(mass)
-    base=linearize_vim_operator_matrix_free(M,B,charge_gram,inv_chi=inv_chi,
+    base=LinearizeVolumeIntegralMethodOperatorMatrixFree(M,B,charge_gram,inv_chi=inv_chi,
         dmass=(),dcharge_map=(),dcharge_gram=())
-    A=base.as_scipy_linear_operator(); rhs=np.asarray(M@h).reshape(-1)
+    A=base.AsSciPyLinearOperator(); rhs=np.asarray(M@h).reshape(-1)
     state,state_info=cg(A,rhs,rtol=solve_tolerance,atol=0.0,maxiter=solve_max_iterations)
     if state_info!=0: raise RuntimeError(f"matrix-free VIM state solve failed (info={state_info})")
     response=C@state
@@ -534,7 +534,7 @@ def production_vim_rms_adjoint_gradient_streaming(*, fes, deformation_modes,
                             atol=0.0,maxiter=solve_max_iterations)
     if adjoint_info!=0: raise RuntimeError(f"matrix-free VIM adjoint solve failed (info={adjoint_info})")
 
-    geometry=sample_production_gettrafo_displacements(fes,modes,charge_basis,family=family)
+    geometry=SampleProductionGetTransformationDisplacements(fes,modes,charge_basis,family=family)
     cells=np.stack(geometry.cell,axis=1)
     if geometry.family=="wedge":
         faces=np.zeros((q,len(geometry.face),9,3))
@@ -547,7 +547,7 @@ def production_vim_rms_adjoint_gradient_streaming(*, fes, deformation_modes,
     Gbx=np.asarray(charge_gram.matvec_sym(bx)).reshape(-1)
     gradient=np.empty(q)
     for k,mode in enumerate(modes):
-        _,dmass,dcharge=assemble_ngsolve_hdiv_shape_tangents(
+        _,dmass,dcharge=AssembleNGSolveHDivShapeTangents(
             fes,(mode,),B,sparse=True)
         dM=sp.csr_matrix(dmass[0])
         if geometry.family=="tet":
@@ -565,7 +565,7 @@ def production_vim_rms_adjoint_gradient_streaming(*, fes, deformation_modes,
                               int(state_info),int(adjoint_info),0)
 
 
-def production_vim_state_shape_jacobian_streaming(*, fes,
+def ProductionVolumeIntegralMethodStateShapeJacobianStreaming(*, fes,
         deformation_modes, charge_basis, charge_gram, charge_map,
         inv_chi, rhs, rhs_jacobian, family=None,
         solve_tolerance=1e-9, solve_max_iterations=5000,
@@ -576,7 +576,7 @@ def production_vim_state_shape_jacobian_streaming(*, fes,
     """Differentiate the complete HDiv-VIM state without dense ``dA``.
 
     This is the forward counterpart of
-    :func:`production_vim_functional_shape_jacobian_streaming`.  It is used
+    :func:`ProductionVolumeIntegralMethodFunctionalShapeJacobianStreaming`.  It is used
     when a downstream nonlinear operation, such as closed-orbit tracking,
     needs the field tangent itself rather than a fixed list of adjoint
     contractions.  ``dM``, ``dB``, ``dG`` and ``drhs`` all participate in
@@ -614,7 +614,7 @@ def production_vim_state_shape_jacobian_streaming(*, fes,
         raise ValueError("invalid directional H-matrix controls")
 
     geometry_started = time.perf_counter()
-    geometry = sample_production_gettrafo_displacements(
+    geometry = SampleProductionGetTransformationDisplacements(
         fes, modes, charge_basis, family=family)
     cells = np.stack(geometry.cell, axis=1)
     if geometry.family == "wedge":
@@ -643,7 +643,7 @@ def production_vim_state_shape_jacobian_streaming(*, fes,
     state_solve_s = time.perf_counter()-state_solve_started
 
     tangent_started = time.perf_counter()
-    _, dmass, dcharge = assemble_ngsolve_hdiv_shape_tangents(
+    _, dmass, dcharge = AssembleNGSolveHDivShapeTangents(
         fes, modes, B, sparse=True)
     bx = np.asarray(B@state_value).reshape(-1)
     Gbx = np.asarray(charge_gram.matvec_sym(bx)).reshape(-1)
@@ -702,7 +702,7 @@ def production_vim_state_shape_jacobian_streaming(*, fes,
         tangent_iterations, timings)
 
 
-def production_vim_functional_shape_jacobian_streaming(*, fes,
+def ProductionVolumeIntegralMethodFunctionalShapeJacobianStreaming(*, fes,
         deformation_modes, charge_basis, charge_gram, charge_map,
         inv_chi, rhs, response_matrix, rhs_jacobian=None,
         dresponse_matrix=None, response_observations=None,
@@ -769,7 +769,7 @@ def production_vim_functional_shape_jacobian_streaming(*, fes,
     # before the expensive multi-RHS solve so an invalid resumed GetTrafo
     # mapping fails immediately instead of after a long Krylov run.
     geometry_started=time.perf_counter()
-    geometry=sample_production_gettrafo_displacements(
+    geometry=SampleProductionGetTransformationDisplacements(
         fes,modes,charge_basis,family=family)
     geometry_s=time.perf_counter()-geometry_started
     cells=np.stack(geometry.cell,axis=1)
@@ -854,7 +854,7 @@ def production_vim_functional_shape_jacobian_streaming(*, fes,
             for left in badjoints],axis=0)
     gram_s=time.perf_counter()-gram_started
     mass_started=time.perf_counter()
-    mass_terms=assemble_ngsolve_hdiv_mass_shape_contractions(
+    mass_terms=AssembleNGSolveHDivMassShapeContractions(
         fes,modes,adjoints,state)
     mass_s=time.perf_counter()-mass_started
     post_started=time.perf_counter()
@@ -886,7 +886,7 @@ def production_vim_functional_shape_jacobian_streaming(*, fes,
         state_iteration_count,adjoint_iteration_counts,timings)
 
 
-def linearize_laplace_pair_gram(points, weights, displacement_modes,
+def LinearizeLaplacePairGram(points, weights, displacement_modes,
                                 relative_weight_derivatives=None):
     """Analytic geometry derivative of the off-diagonal Laplace pair Gram.
 
@@ -915,7 +915,7 @@ def linearize_laplace_pair_gram(points, weights, displacement_modes,
     return gram,derivative
 
 
-def affine_cell_self_energy_shape_derivative(cell_type, nodes, displacement_modes):
+def AffineCellSelfEnergyShapeDerivative(cell_type, nodes, displacement_modes):
     """C++ analytic singular self-term derivative for an affine cell.
 
     This is the constant physical volume-charge block.  ``displacement_modes``
@@ -928,7 +928,7 @@ def affine_cell_self_energy_shape_derivative(cell_type, nodes, displacement_mode
     return float(result["value"]),np.asarray(result["derivative"],dtype=float)
 
 
-def production_hex_volume_self_block_derivatives(charge_gram, host_node_displacements):
+def ProductionHexahedralVolumeSelfBlockDerivatives(charge_gram, host_node_displacements):
     """Differentiate production HEX polynomial volume-charge self blocks.
 
     ``host_node_displacements[h]`` has shape ``(q,27,3)`` in the exact Q2
@@ -949,7 +949,7 @@ def production_hex_volume_self_block_derivatives(charge_gram, host_node_displace
     return tuple(result)
 
 
-def production_hex_face_self_block_derivatives(charge_gram, host_node_displacements):
+def ProductionHexahedralFaceSelfBlockDerivatives(charge_gram, host_node_displacements):
     """Differentiate production HEX quad-face polynomial self blocks.
 
     Each host displacement array has shape ``(q,9,3)`` in the Q2 face
@@ -969,7 +969,7 @@ def production_hex_face_self_block_derivatives(charge_gram, host_node_displaceme
     return tuple(result)
 
 
-def production_tet_volume_self_block_derivatives(charge_gram, host_vertex_displacements):
+def ProductionTetrahedralVolumeSelfBlockDerivatives(charge_gram, host_vertex_displacements):
     """Differentiate flat production TET volume self blocks analytically."""
     result=[]; expected=None
     for host,modes in enumerate(host_vertex_displacements):
@@ -981,7 +981,7 @@ def production_tet_volume_self_block_derivatives(charge_gram, host_vertex_displa
     return tuple(result)
 
 
-def production_tet_face_self_block_derivatives(charge_gram, host_vertex_displacements):
+def ProductionTetrahedralFaceSelfBlockDerivatives(charge_gram, host_vertex_displacements):
     """Differentiate flat production TET triangular-face self blocks analytically."""
     result=[]; expected=None
     for host,modes in enumerate(host_vertex_displacements):
@@ -993,7 +993,7 @@ def production_tet_face_self_block_derivatives(charge_gram, host_vertex_displace
     return tuple(result)
 
 
-def production_tet_charge_gram_derivatives(charge_gram, cell_vertex_displacements,
+def ProductionTetrahedralChargeGramDerivatives(charge_gram, cell_vertex_displacements,
                                            face_vertex_displacements, charge_map=None):
     """Differentiate the complete flat production TET ChargeGram analytically.
 
@@ -1028,7 +1028,7 @@ def production_tet_charge_gram_derivatives(charge_gram, cell_vertex_displacement
     return dG,dB
 
 
-def production_wedge_volume_self_block_derivatives(charge_gram, host_node_displacements):
+def ProductionWedgeVolumeSelfBlockDerivatives(charge_gram, host_node_displacements):
     """Differentiate production WEDGE volume self blocks (18-node lattice)."""
     result=[]; expected_modes=None
     for host,modes in enumerate(host_node_displacements):
@@ -1041,7 +1041,7 @@ def production_wedge_volume_self_block_derivatives(charge_gram, host_node_displa
     return tuple(result)
 
 
-def production_wedge_face_self_block_derivatives(charge_gram, host_node_displacements):
+def ProductionWedgeFaceSelfBlockDerivatives(charge_gram, host_node_displacements):
     """Differentiate mixed WEDGE face blocks (six-node tri or nine-node quad)."""
     result=[]; expected_modes=None
     for host,modes in enumerate(host_node_displacements):
@@ -1054,7 +1054,7 @@ def production_wedge_face_self_block_derivatives(charge_gram, host_node_displace
     return tuple(result)
 
 
-def production_wedge_charge_gram_derivatives(charge_gram, cell_node_displacements,
+def ProductionWedgeChargeGramDerivatives(charge_gram, cell_node_displacements,
                                               face_node_displacements):
     """Differentiate the complete production WEDGE ChargeGram for each mode.
 
@@ -1074,7 +1074,7 @@ def production_wedge_charge_gram_derivatives(charge_gram, cell_node_displacement
         for c,f in zip(cells,faces)])
 
 
-def linearize_laplace_charge_gram(points, weights, displacement_modes, *,
+def LinearizeLaplaceChargeGram(points, weights, displacement_modes, *,
                                   relative_weight_derivatives=None,
                                   self_cell_types=None, self_nodes=None,
                                   self_node_displacements=None):
@@ -1085,7 +1085,7 @@ def linearize_laplace_charge_gram(points, weights, displacement_modes, *,
     arrays are the values of caller-owned NGSolve/GetTrafo deformation modes;
     this function deliberately does not reconstruct FE bases or Piola maps.
     """
-    gram,jac=linearize_laplace_pair_gram(
+    gram,jac=LinearizeLaplacePairGram(
         points,weights,displacement_modes,relative_weight_derivatives)
     n=gram.shape[0]; q=jac.shape[0]
     if self_cell_types is None or self_nodes is None or self_node_displacements is None:
@@ -1096,12 +1096,12 @@ def linearize_laplace_charge_gram(points, weights, displacement_modes, *,
         modes=np.asarray(modes,dtype=float)
         if modes.ndim!=3 or modes.shape[0]!=q:
             raise ValueError("each self-node displacement array must have shape (q,nnode,3)")
-        value,derivative=affine_cell_self_energy_shape_derivative(kind,nodes,modes)
+        value,derivative=AffineCellSelfEnergyShapeDerivative(kind,nodes,modes)
         gram[i,i]=value; jac[:,i,i]=derivative
     return ChargeGramLinearization(gram,jac)
 
 
-def linearize_vim_operator(mass, charge_map, charge_gram, applied_coefficients, *,
+def LinearizeVolumeIntegralMethodOperator(mass, charge_map, charge_gram, applied_coefficients, *,
                            inv_chi, dmass, dcharge_map, dcharge_gram,
                            dapplied_coefficients=None) -> VIMOperatorLinearization:
     """Differentiate ``A=inv_chi*M+B.T*G*B`` and ``b=M*h`` analytically."""
@@ -1121,7 +1121,7 @@ def linearize_vim_operator(mass, charge_map, charge_gram, applied_coefficients, 
     return VIMOperatorLinearization(A,rhs,dA,db)
 
 
-def linearize_vim_system(A, b, C, dA, db=None, dC=None) -> VIMLinearization:
+def LinearizeVolumeIntegralMethodSystem(A, b, C, dA, db=None, dC=None) -> VIMLinearization:
     """Analytically linearize ``A(rho)m=b(rho), y=C(rho)m`` by design cell."""
     A=np.asarray(A); b=np.asarray(b); C=np.asarray(C); dA=np.asarray(dA)
     if A.ndim!=2 or A.shape[0]!=A.shape[1]: raise ValueError("A must be square")
@@ -1458,7 +1458,7 @@ class GrowthTopologyReport:
     valid: bool
 
 
-def finite_element_insertion_response(*, solve_active, active_state,
+def FiniteElementInsertionResponse(*, solve_active, active_state,
         active_to_candidate, candidate_matrix, candidate_rhs,
         active_response_matrix, candidate_response_matrix,
         active_adjoint=None) -> ElementInsertionResponse:
@@ -1523,7 +1523,7 @@ def _ngsolve_volume_facet_graph(mesh):
         np.asarray(sorted(exterior),dtype=np.int64)
 
 
-def ngsolve_growth_topology(mesh, active_elements) -> GrowthTopologyReport:
+def NGSolveGrowthTopology(mesh, active_elements) -> GrowthTopologyReport:
     """Check connected iron and absence of an enclosed inactive component.
 
     An inactive component is admissible when it touches a boundary facet of
@@ -1564,14 +1564,14 @@ def ngsolve_growth_topology(mesh, active_elements) -> GrowthTopologyReport:
                                 bool(iron_connected and air_ok))
 
 
-def ngsolve_boundary_growth_candidates(mesh, active_elements, *,
+def NGSolveBoundaryGrowthCandidates(mesh, active_elements, *,
         fixed_inactive_elements=None, predecessor_elements=None,
         include_predecessor_descendants=False):
     """Return inactive volume elements sharing a complete facet with iron.
 
     Restricting generation to this set preserves iron connectivity when the
     initial seed is connected, but facet adjacency alone does *not* prevent a
-    growing shell from enclosing a void.  Use :func:`ngsolve_growth_topology`
+    growing shell from enclosing a void.  Use :func:`NGSolveGrowthTopology`
     as the acceptance gate.  ``predecessor_elements[e]`` optionally identifies
     the inward cell of an outward growth column; candidate ``e`` is eligible
     only after that predecessor is active.  NGSolve owns facet topology for
@@ -1625,7 +1625,7 @@ def ngsolve_boundary_growth_candidates(mesh, active_elements, *,
     return np.asarray(sorted(candidates),dtype=np.int64)
 
 
-def ngsolve_boundary_removal_candidates(mesh, active_elements, *,
+def NGSolveBoundaryRemovalCandidates(mesh, active_elements, *,
         fixed_active_elements=None, predecessor_elements=None):
     """Return removable outer iron cells while preserving the no-hole topology.
 
@@ -1660,12 +1660,12 @@ def ngsolve_boundary_removal_candidates(mesh, active_elements, *,
         if has_active_child[element]:
             continue
         trial=active.copy();trial[element]=False
-        if np.any(trial) and ngsolve_growth_topology(mesh,trial).valid:
+        if np.any(trial) and NGSolveGrowthTopology(mesh,trial).valid:
             result.append(element)
     return np.asarray(result,dtype=np.int64)
 
 
-def ngsolve_discontinuous_element_dof_blocks(fes):
+def NGSolveDiscontinuousElementDegreeOfFreedomBlocks(fes):
     """Return one disjoint HDiv DOF block per volume element.
 
     Element generation requires a broken space so constraining an inactive
@@ -1694,7 +1694,7 @@ def ngsolve_discontinuous_element_dof_blocks(fes):
     return tuple(blocks)
 
 
-def linearize_hdiv_mmm_element_generation(*, charge_gram, fes, inv_chi,
+def LinearizeHDivMMMElementGeneration(*, charge_gram, fes, inv_chi,
         rhs, response_matrix, active_elements, candidate_elements=None,
         incident_response=None, solve_tolerance=1e-9,
         solve_max_iterations=5000, candidate_batch_size=64,
@@ -1727,14 +1727,14 @@ def linearize_hdiv_mmm_element_generation(*, charge_gram, fes, inv_chi,
     candidate solve count from local-HDiv-DOF rank to element-response rank;
     every accepted move still receives a complete physical active-set solve.
     """
-    blocks=ngsolve_discontinuous_element_dof_blocks(fes)
+    blocks=NGSolveDiscontinuousElementDegreeOfFreedomBlocks(fes)
     if (candidate_screen_context is not None and
             not isinstance(candidate_screen_context,dict)):
         raise ValueError("candidate_screen_context must be a dictionary")
     active_el=np.asarray(active_elements,dtype=bool).reshape(-1)
     if active_el.shape!=(len(blocks),) or not np.any(active_el):
         raise ValueError("active_elements must select a non-empty subset of the mesh")
-    candidates=(ngsolve_boundary_growth_candidates(fes.mesh,active_el)
+    candidates=(NGSolveBoundaryGrowthCandidates(fes.mesh,active_el)
                 if candidate_elements is None else
                 np.asarray(candidate_elements,dtype=np.int64).reshape(-1))
     if candidates.size==0:
@@ -2192,11 +2192,11 @@ def linearize_hdiv_mmm_element_generation(*, charge_gram, fes, inv_chi,
             for direction in selected_directions)))
 
 
-def hdiv_mmm_block_insertion_response(linearization,
+def ComputeHDivMMMBlockInsertionResponse(linearization,
         selected_elements) -> HDivMMMBlockInsertionResponse:
     """Evaluate a multi-element insertion from one reduced Schur matrix.
 
-    ``linearize_hdiv_mmm_element_generation`` has already eliminated every
+    ``LinearizeHDivMMMElementGeneration`` has already eliminated every
     active DOF.  This routine therefore solves only the candidate DOFs in the
     requested bundle, while retaining all candidate-candidate interactions.
     A full-block linearization is algebraically identical to enlarging and
@@ -2231,7 +2231,7 @@ def hdiv_mmm_block_insertion_response(linearization,
         bool(linearization.candidate_directional_reduction))
 
 
-def hdiv_mmm_removal_group_responses(linearization,removal_groups,*,
+def ComputeHDivMMMRemovalGroupResponses(linearization,removal_groups,*,
         full_elements=None) -> HDivMMMRemovalGroupResponses:
     """Evaluate arbitrary element-group deletions with one Schur factorization.
 
@@ -2339,14 +2339,14 @@ def hdiv_mmm_removal_group_responses(linearization,removal_groups,*,
         removed_response_delta=removed)
 
 
-def hdiv_mmm_all_single_removal_responses(linearization,
+def HDivMMMAllSingleRemovalResponses(linearization,
         full_elements=None) -> HDivMMMSingleRemovalResponses:
     """Evaluate every one-element deletion with one dense Schur factorization."""
     available=np.asarray(
         linearization.candidate_elements,dtype=np.int64).reshape(-1)
     selected=(available.copy() if full_elements is None else
               np.asarray(full_elements,dtype=np.int64).reshape(-1))
-    grouped=hdiv_mmm_removal_group_responses(
+    grouped=ComputeHDivMMMRemovalGroupResponses(
         linearization,tuple(np.asarray([element],dtype=np.int64)
                             for element in selected),
         full_elements=selected)
@@ -2358,7 +2358,7 @@ def hdiv_mmm_all_single_removal_responses(linearization,
         removed_response_delta=grouped.removed_response_delta)
 
 
-def select_tsvd_element_candidates(*, current_response, response_target,
+def SelectTruncatedSingularValueDecompositionElementCandidates(*, current_response, response_target,
         response_band, candidate_elements, candidate_response_delta,
         candidate_volumes, volume_budget, active_elements=None,
         predecessor_elements=None, relative_tolerance=1e-3,
@@ -2434,8 +2434,8 @@ def select_tsvd_element_candidates(*, current_response, response_target,
     # factorization.  It treats every candidate as a source column while
     # sampling only the entries required by ACA; no Python SVD implementation
     # or candidate-count heuristic is maintained here.
-    from .stream_function import aca_tsvd
-    factor=aca_tsvd(
+    from .stream_function import ACATruncatedSingularValueDecomposition
+    factor=ACATruncatedSingularValueDecomposition(
         normalized.shape[0],normalized.shape[1],
         lambda row,column:normalized[row,column],
         modes=min(normalized.shape),kmax=min(normalized.shape),
@@ -2575,7 +2575,7 @@ def select_tsvd_element_candidates(*, current_response, response_target,
             if move_directions[column]>0 and
                int(predecessors[element]) in lookup]
 
-    best=solve_element_generation_lp(
+    best=SolveElementGenerationLinearProgram(
         current,target,band,move_delta,move_volumes,
         volume_budget=float(volume_budget),
         maximum_new_elements=maximum_changed_elements,
@@ -2597,7 +2597,7 @@ def select_tsvd_element_candidates(*, current_response, response_target,
             linearized_reachable,abe_murata_diagnostics=diagnostics)
     capture_ratio=(current_ratio-improvement_capture*
                    (current_ratio-best.predicted_max_band_ratio))
-    compact=solve_element_generation_lp(
+    compact=SolveElementGenerationLinearProgram(
         current,target,band,move_delta,move_volumes,
         volume_budget=float(volume_budget),
         maximum_new_elements=maximum_changed_elements,
@@ -2711,7 +2711,7 @@ def _clustered_tsvd_candidate_front(*,candidate_elements,
         if element in lookup and element not in mandatory:
             mandatory.append(element)
 
-    from .stream_function import aca_tsvd
+    from .stream_function import ACATruncatedSingularValueDecomposition
     from scipy.linalg import qr
     first=[];extras=[]
     normalized=np.ascontiguousarray(delta/band[:,None])
@@ -2721,7 +2721,7 @@ def _clustered_tsvd_candidate_front(*,candidate_elements,
         if columns.size==1:
             ranked=[(int(columns[0]),1.0)]
         else:
-            factor=aca_tsvd(
+            factor=ACATruncatedSingularValueDecomposition(
                 local.shape[0],local.shape[1],
                 lambda row,column:local[row,column],
                 modes=min(local.shape),kmax=min(local.shape),
@@ -2816,7 +2816,7 @@ def _adjoint_corrected_removal_material_response(*,charge_gram,inv_chi,
         direct,partial,rows,band)
 
 
-def select_tsvd_exact_block_batch(*, current_response, response_target,
+def SelectTruncatedSingularValueDecompositionExactBlockBatch(*, current_response, response_target,
         response_band, candidate_elements, candidate_volumes,
         proposal_elements, representative_elements, evaluate_bundle_response,
         volume_budget, active_elements=None, predecessor_elements=None,
@@ -2977,7 +2977,7 @@ def _validate_hdiv_mmm_active_state(*, charge_gram, fes, inv_chi, rhs,
     inactive-DOF constraints; a stale state from another active set, RHS, or
     material law therefore fails before it can enter an optimization loop.
     """
-    blocks=ngsolve_discontinuous_element_dof_blocks(fes)
+    blocks=NGSolveDiscontinuousElementDegreeOfFreedomBlocks(fes)
     active=np.asarray(active_elements,dtype=bool).reshape(-1)
     n=int(fes.ndof);rhs_full=np.asarray(rhs,dtype=float).reshape(-1)
     value=np.asarray(state,dtype=float).reshape(-1)
@@ -3023,7 +3023,7 @@ def _validate_hdiv_mmm_active_state(*, charge_gram, fes, inv_chi, rhs,
     return relative_residual
 
 
-def solve_hdiv_mmm_active_elements(*, charge_gram, fes, inv_chi, rhs,
+def SolveHDivMMMActiveElements(*, charge_gram, fes, inv_chi, rhs,
         response_matrix, active_elements, incident_response=None,
         solve_tolerance=1e-9, solve_max_iterations=5000, mass_riesz=True,
         cluster_coarse_size=0, cluster_deflation_size=0, recycle_size=0,
@@ -3040,7 +3040,7 @@ def solve_hdiv_mmm_active_elements(*, charge_gram, fes, inv_chi, rhs,
     the native Krylov solve, and the final state still passes the exact
     true-residual gate.
     """
-    blocks=ngsolve_discontinuous_element_dof_blocks(fes)
+    blocks=NGSolveDiscontinuousElementDegreeOfFreedomBlocks(fes)
     active=np.asarray(active_elements,dtype=bool).reshape(-1)
     if active.shape!=(len(blocks),) or not np.any(active):
         raise ValueError("active_elements must select a non-empty subset")
@@ -3582,7 +3582,7 @@ def grow_hdiv_mmm_by_superposition(*, charge_gram, fes, inv_chi, rhs,
             if (dependent.size and
                     np.any(~values[predecessors[dependent]])):
                 return False
-        if not ngsolve_growth_topology(fes.mesh,values).valid:
+        if not NGSolveGrowthTopology(fes.mesh,values).valid:
             return False
         if active_set_validator is None:
             return True
@@ -3632,7 +3632,7 @@ def grow_hdiv_mmm_by_superposition(*, charge_gram, fes, inv_chi, rhs,
         raise ValueError("predecessor_elements must contain element indices or -1")
     if include_predecessor_descendants and predecessors is None:
         raise ValueError("predecessor descendants require predecessor_elements")
-    topology=ngsolve_growth_topology(fes.mesh,active)
+    topology=NGSolveGrowthTopology(fes.mesh,active)
     if not topology.valid:
         raise ValueError("initial iron seed must be connected and contain no enclosed inactive cavity")
     if active_set_validator is not None and not valid_active_set(active):
@@ -3662,7 +3662,7 @@ def grow_hdiv_mmm_by_superposition(*, charge_gram, fes, inv_chi, rhs,
         # Keep candidate comparisons reproducible. A tolerance-equivalent
         # nearby Krylov seed can still perturb an extremely narrow objective
         # band; callers may request warm starts through the low-level API.
-        solved=solve_hdiv_mmm_active_elements(
+        solved=SolveHDivMMMActiveElements(
             charge_gram=charge_gram,fes=fes,inv_chi=inv_chi,rhs=rhs,
             response_matrix=response_rows,active_elements=active_value,
             incident_response=incident,solve_tolerance=solve_tolerance,
@@ -3687,7 +3687,7 @@ def grow_hdiv_mmm_by_superposition(*, charge_gram, fes, inv_chi, rhs,
         if exact_state_cache is not None:
             exact_state_cache[active_cache_key(active)]=state.copy()
     state,response,source_scale=calibrate_source(state,response)
-    element_blocks=ngsolve_discontinuous_element_dof_blocks(fes)
+    element_blocks=NGSolveDiscontinuousElementDegreeOfFreedomBlocks(fes)
     ratio=lambda values:float(np.max(np.abs((np.asarray(values)-target)/band)))
     objective_response=transform_response(response)
     if not exact_response_is_valid(response,objective_response):
@@ -3805,11 +3805,11 @@ def grow_hdiv_mmm_by_superposition(*, charge_gram, fes, inv_chi, rhs,
         graph_front_data=None
         exact_trial_states=[]
         remaining=float(volume_max)-float(volumes@active)
-        candidates=ngsolve_boundary_growth_candidates(
+        candidates=NGSolveBoundaryGrowthCandidates(
             fes.mesh,active,fixed_inactive_elements=fixed,
             predecessor_elements=predecessors,
             include_predecessor_descendants=include_predecessor_descendants)
-        raw_removal_candidates=ngsolve_boundary_removal_candidates(
+        raw_removal_candidates=NGSolveBoundaryRemovalCandidates(
             fes.mesh,active,fixed_active_elements=fixed_active,
             predecessor_elements=predecessors)
         removal_candidates,removal_members=grouped_removal_candidates(
@@ -3831,7 +3831,7 @@ def grow_hdiv_mmm_by_superposition(*, charge_gram, fes, inv_chi, rhs,
                     material.append(objective_response-transform_response(removed))
                 except (RuntimeError,ValueError):
                     material.append(np.zeros_like(objective_response))
-            removal_tsvd=select_tsvd_element_candidates(
+            removal_tsvd=SelectTruncatedSingularValueDecompositionElementCandidates(
                 current_response=objective_response,response_target=target,
                 response_band=band,candidate_elements=removal_candidates,
                 candidate_response_delta=np.column_stack(material),
@@ -4232,7 +4232,7 @@ def grow_hdiv_mmm_by_superposition(*, charge_gram, fes, inv_chi, rhs,
                 np.asarray(base_objective,dtype=float).copy(),
                 material_elements.copy(),material_matrix.copy(),
                 material_volumes.copy(),material_is_active.copy())
-            tsvd_proposal=select_tsvd_element_candidates(
+            tsvd_proposal=SelectTruncatedSingularValueDecompositionElementCandidates(
                 current_response=base_objective,response_target=target,
                 response_band=band,candidate_elements=material_elements,
                 candidate_response_delta=material_matrix,
@@ -4402,7 +4402,7 @@ def grow_hdiv_mmm_by_superposition(*, charge_gram, fes, inv_chi, rhs,
                 direct_capture["delta"]=np.asarray(
                     approximate_delta,dtype=float).copy()
                 return np.empty(0,dtype=np.int64)
-            linearize_hdiv_mmm_element_generation(
+            LinearizeHDivMMMElementGeneration(
                 **common_linearization,
                 candidate_selector=capture_direct_candidates,
                 screen_with_adjoint=False)
@@ -4436,14 +4436,14 @@ def grow_hdiv_mmm_by_superposition(*, charge_gram, fes, inv_chi, rhs,
                 return select_exact_candidates(
                     elements,interpolated,approximate_state,
                     approximate_response)
-            lin=linearize_hdiv_mmm_element_generation(
+            lin=LinearizeHDivMMMElementGeneration(
                 **common_linearization,
                 candidate_selector=select_interpolated_candidates,
                 screen_with_adjoint=use_proposal_adjoint,
                 screen_adjoint_rows=proposal_adjoint_rows)
         else:
             use_proposal_adjoint=proposal_adjoint_rows.size>0
-            lin=linearize_hdiv_mmm_element_generation(
+            lin=LinearizeHDivMMMElementGeneration(
                 **common_linearization,
                 candidate_selector=select_exact_candidates,
                 screen_with_adjoint=use_proposal_adjoint,
@@ -4509,7 +4509,7 @@ def grow_hdiv_mmm_by_superposition(*, charge_gram, fes, inv_chi, rhs,
                         minimum_volume,initial_trust*(0.5**shrink))
                     if trust_budget>=proposed_changed_volume-ratio_tolerance:
                         continue
-                    alternate=select_tsvd_element_candidates(
+                    alternate=SelectTruncatedSingularValueDecompositionElementCandidates(
                         current_response=material_base,
                         response_target=target,response_band=band,
                         candidate_elements=material_elements,
@@ -4768,7 +4768,7 @@ def grow_hdiv_mmm_by_superposition(*, charge_gram, fes, inv_chi, rhs,
                     removal_volumes=np.asarray([
                         np.sum(volumes[removal_members[int(element)]])
                         for element in available_removals],dtype=float)
-                    unrestricted=solve_element_generation_lp(
+                    unrestricted=SolveElementGenerationLinearProgram(
                         objective_response,target,band,-removal_matrix,
                         removal_volumes,volume_budget=max(0.0,remaining),
                         maximum_new_elements=maximum_cap,
@@ -4791,7 +4791,7 @@ def grow_hdiv_mmm_by_superposition(*, charge_gram, fes, inv_chi, rhs,
                         proposal=(unrestricted if
                             count==initial_count and
                             np.count_nonzero(unrestricted.selected) else
-                            solve_element_generation_lp(
+                            SolveElementGenerationLinearProgram(
                                 objective_response,target,band,
                                 -removal_matrix,removal_volumes,
                                 volume_budget=max(0.0,remaining),
@@ -4899,7 +4899,7 @@ def grow_hdiv_mmm_by_superposition(*, charge_gram, fes, inv_chi, rhs,
                 if preferred.size:
                     return preferred[:min(16,int(exact_candidate_limit))]
                 return np.empty(0,dtype=np.int64)
-            lin=linearize_hdiv_mmm_element_generation(
+            lin=LinearizeHDivMMMElementGeneration(
                 charge_gram=charge_gram,fes=fes,inv_chi=inv_chi,rhs=rhs,
                 response_matrix=linear_response_matrix,
                 active_elements=active,candidate_elements=candidates,
@@ -4928,7 +4928,7 @@ def grow_hdiv_mmm_by_superposition(*, charge_gram, fes, inv_chi, rhs,
                 stop_reason="full_solve_rejected_removal_only_tsvd";break
 
         def evaluate_bundle(elements):
-            block=hdiv_mmm_block_insertion_response(lin,elements)
+            block=ComputeHDivMMMBlockInsertionResponse(lin,elements)
             if objective_projection is not None:
                 return objective_response+block.response_delta
             inserted=lin.response+block.response_delta
@@ -4955,7 +4955,7 @@ def grow_hdiv_mmm_by_superposition(*, charge_gram, fes, inv_chi, rhs,
                 # not discard it merely because the preceding low-rank model
                 # supplied no QR representatives.
                 exact_representatives=exact_candidates.copy()
-            exact=select_tsvd_exact_block_batch(
+            exact=SelectTruncatedSingularValueDecompositionExactBlockBatch(
                 current_response=lp_response,response_target=target,
                 response_band=band,candidate_elements=exact_candidates,
                 candidate_volumes=volumes[exact_candidates],
@@ -5058,7 +5058,7 @@ def grow_hdiv_mmm_by_superposition(*, charge_gram, fes, inv_chi, rhs,
             # to a fresh complete solve and the topology gate.
             trial_active=active.copy();trial_active[selected]=True
             trial_active[np.asarray(removed_elements,dtype=np.int64)]=False
-            trial_topology=ngsolve_growth_topology(fes.mesh,trial_active)
+            trial_topology=NGSolveGrowthTopology(fes.mesh,trial_active)
             if not trial_topology.valid or not valid_active_set(trial_active):
                 stop_reason="topology_gate_rejected_exact_bundle";break
             trial_state,trial_response,trial_iterations=solve_exact_active(
@@ -5212,7 +5212,7 @@ def grow_hdiv_mmm_by_superposition(*, charge_gram, fes, inv_chi, rhs,
         tuple(graph_front_diagnostics))
 
 
-def solve_element_generation_lp(current_response, response_target,
+def SolveElementGenerationLinearProgram(current_response, response_target,
         response_band, candidate_response_delta, candidate_volumes, *,
         volume_budget, maximum_new_elements=None,
         candidate_objective_change=None, whole_elements=True,
@@ -5367,7 +5367,7 @@ def _shape_linearization_arrays(parameters, linearization):
     return q,g,y,J,target,band
 
 
-def solve_shape_lp(parameters, linearization: ShapeLinearization, *, move_limit,
+def SolveShapeLinearProgram(parameters, linearization: ShapeLinearization, *, move_limit,
                    parameter_bounds=None, laplacian=None,
                    curvature_limit=None, A_ub=None, b_ub=None) -> ShapeLPUpdate:
     """Solve a topology-preserving GetTrafo shape step.
@@ -5464,7 +5464,7 @@ def solve_shape_lp(parameters, linearization: ShapeLinearization, *, move_limit,
         predicted_ratio,bool(current_ratio>1.0),status,total_iterations)
 
 
-def solve_lp_update(density, objective_gradient, cell_volumes, volume_max, *,
+def SolveLinearProgramUpdate(density, objective_gradient, cell_volumes, volume_max, *,
                     move_limit=0.2, A_ub=None, b_ub=None) -> LPUpdate:
     """Solve one bounded linear material-distribution update with HiGHS."""
     from scipy.optimize import linprog
@@ -5485,7 +5485,7 @@ def solve_lp_update(density, objective_gradient, cell_volumes, volume_max, *,
     return LPUpdate(result.x,result.x-density,float(gradient@result.x),str(result.message),int(result.nit))
 
 
-def optimize_vim_lp(initial_density, cell_volumes, volume_fraction, linearize, *,
+def OptimizeVolumeIntegralMethodLinearProgram(initial_density, cell_volumes, volume_fraction, linearize, *,
                     objective_weights, move_limit=0.2, max_iterations=30,
                     density_tolerance=1e-3):
     """Run sequential VIM linearization and bounded LP material updates."""
@@ -5501,7 +5501,7 @@ def optimize_vim_lp(initial_density, cell_volumes, volume_fraction, linearize, *
         response=np.asarray(model.response).reshape(-1)
         if jacobian.shape!=(weights.size,density.size): raise ValueError("linearized response shape mismatch")
         gradient=np.real(weights@jacobian)
-        update=solve_lp_update(density,gradient,volumes,volume_max,move_limit=move_limit)
+        update=SolveLinearProgramUpdate(density,gradient,volumes,volume_max,move_limit=move_limit)
         change=float(np.max(np.abs(update.delta)))
         history.append({"iteration":iteration,"objective":float(np.real(weights@response)),
                         "volume":float(volumes@update.density),"max_density_change":change})
@@ -5510,7 +5510,7 @@ def optimize_vim_lp(initial_density, cell_volumes, volume_fraction, linearize, *
     return TopologyOptimizationResult(density,tuple(history),converged)
 
 
-def write_cubit_density_journal(path, element_ids, density, *, threshold=0.5,
+def WriteCubitDensityJournal(path, element_ids, density, *, threshold=0.5,
                                 solid_block=1001, void_block=1002):
     """Write deterministic Cubit block assignment commands for a density field."""
     ids=np.asarray(element_ids,dtype=np.int64).reshape(-1); rho=np.asarray(density,dtype=float).reshape(-1)
@@ -5532,7 +5532,7 @@ __all__=["VIMLinearization","VIMStateShapeJacobian",
          "ChargeGramDirectionalOperators","VIMMatrixFreeLinearization","VIMAdjointGradient",
          "VIMFunctionalShapeJacobian",
          "ProductionGetTrafoDisplacements","ProductionVIMLinearization","LPUpdate",
-         "ShapeLinearization","ShapeLPUpdate","solve_shape_lp",
+         "ShapeLinearization","ShapeLPUpdate","SolveShapeLinearProgram",
          "ElementInsertionResponse","ElementGenerationLPUpdate",
          "HDivMMMElementGenerationLinearization",
          "HDivMMMSingleRemovalResponses",
@@ -5542,32 +5542,32 @@ __all__=["VIMLinearization","VIMStateShapeJacobian",
          "HDivMMMGenerationIteration","HDivMMMGraphFrontDiagnostics",
          "HDivMMMExactSearchTrial",
          "HDivMMMGenerationResult",
-         "GrowthTopologyReport","ngsolve_growth_topology",
-         "finite_element_insertion_response","ngsolve_boundary_growth_candidates",
-         "ngsolve_boundary_removal_candidates",
-         "ngsolve_discontinuous_element_dof_blocks",
-         "linearize_hdiv_mmm_element_generation","solve_hdiv_mmm_active_elements",
-         "hdiv_mmm_block_insertion_response",
-         "hdiv_mmm_all_single_removal_responses",
-         "hdiv_mmm_removal_group_responses",
-         "select_tsvd_element_candidates",
-         "select_tsvd_exact_block_batch",
-         "grow_hdiv_mmm_by_superposition","solve_element_generation_lp",
-         "TopologyOptimizationResult","sample_production_gettrafo_displacements",
-         "assemble_ngsolve_hdiv_shape_tangents","linearize_production_charge_gram",
-         "assemble_ngsolve_hdiv_linear_form_shape_tangents",
-         "assemble_ngsolve_hdiv_mass_shape_contractions",
-         "linearize_production_charge_gram_matrix_free","linearize_vim_operator_matrix_free",
-         "linearize_production_vim_matrix_free_from_ngsolve",
-         "production_vim_rms_adjoint_gradient_streaming",
-         "production_vim_state_shape_jacobian_streaming",
-         "production_vim_functional_shape_jacobian_streaming",
-         "linearize_production_vim_from_ngsolve","linearize_laplace_pair_gram",
-         "affine_cell_self_energy_shape_derivative",
-         "production_hex_volume_self_block_derivatives","production_hex_face_self_block_derivatives",
-         "production_tet_volume_self_block_derivatives","production_tet_face_self_block_derivatives",
-         "production_tet_charge_gram_derivatives",
-         "production_wedge_volume_self_block_derivatives","production_wedge_face_self_block_derivatives",
-         "production_wedge_charge_gram_derivatives","linearize_laplace_charge_gram",
-         "linearize_vim_operator","linearize_vim_system","solve_lp_update",
-         "optimize_vim_lp","write_cubit_density_journal"]
+         "GrowthTopologyReport","NGSolveGrowthTopology",
+         "FiniteElementInsertionResponse","NGSolveBoundaryGrowthCandidates",
+         "NGSolveBoundaryRemovalCandidates",
+         "NGSolveDiscontinuousElementDegreeOfFreedomBlocks",
+         "LinearizeHDivMMMElementGeneration","SolveHDivMMMActiveElements",
+         "ComputeHDivMMMBlockInsertionResponse",
+         "HDivMMMAllSingleRemovalResponses",
+         "ComputeHDivMMMRemovalGroupResponses",
+         "SelectTruncatedSingularValueDecompositionElementCandidates",
+         "SelectTruncatedSingularValueDecompositionExactBlockBatch",
+         "grow_hdiv_mmm_by_superposition","SolveElementGenerationLinearProgram",
+         "TopologyOptimizationResult","SampleProductionGetTransformationDisplacements",
+         "AssembleNGSolveHDivShapeTangents","LinearizeProductionChargeGram",
+         "AssembleNGSolveHDivLinearFormShapeTangents",
+         "AssembleNGSolveHDivMassShapeContractions",
+         "LinearizeProductionChargeGramMatrixFree","LinearizeVolumeIntegralMethodOperatorMatrixFree",
+         "LinearizeProductionVolumeIntegralMethodMatrixFreeFromNGSolve",
+         "ProductionVolumeIntegralMethodRootMeanSquareAdjointGradientStreaming",
+         "ProductionVolumeIntegralMethodStateShapeJacobianStreaming",
+         "ProductionVolumeIntegralMethodFunctionalShapeJacobianStreaming",
+         "LinearizeProductionVolumeIntegralMethodFromNGSolve","LinearizeLaplacePairGram",
+         "AffineCellSelfEnergyShapeDerivative",
+         "ProductionHexahedralVolumeSelfBlockDerivatives","ProductionHexahedralFaceSelfBlockDerivatives",
+         "ProductionTetrahedralVolumeSelfBlockDerivatives","ProductionTetrahedralFaceSelfBlockDerivatives",
+         "ProductionTetrahedralChargeGramDerivatives",
+         "ProductionWedgeVolumeSelfBlockDerivatives","ProductionWedgeFaceSelfBlockDerivatives",
+         "ProductionWedgeChargeGramDerivatives","LinearizeLaplaceChargeGram",
+         "LinearizeVolumeIntegralMethodOperator","LinearizeVolumeIntegralMethodSystem","SolveLinearProgramUpdate",
+         "OptimizeVolumeIntegralMethodLinearProgram","WriteCubitDensityJournal"]

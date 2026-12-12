@@ -204,7 +204,7 @@ For `S = I`, since the TSVD has orthonormal `V` columns,
 
     ψ = V · Σ⁻¹ · Uᵀ B
 
-which is exactly `pseudo_inverse_solve(result, B)`.  This is verified
+which is exactly `PseudoInverseSolve(result, B)`.  This is verified
 to machine precision (relative diff `≈ 1e-15`) in
 `demo_regularized_aca.py` and the unit-test sanity script in the
 implementation history.
@@ -409,7 +409,7 @@ replaces the slow scipy SLSQP path:
   - ACA+TSVD of `A` runs ONCE.
   - Each IRLS iter rebuilds `S^(k)` (weighted H¹ stiffness with
     per-vertex penalty depending on the previous iterate's gradient
-    distribution) and a fresh `RegularizedTSVD.from_stiffness(res,
+    distribution) and a fresh `RegularizedTSVD.FromStiffness(res,
     S^(k))` cache.  The vertex weights are **bounded-ratio**
     (`weight_ratio_max`, default 20) and **damped** (default 0.5)
     to prevent the classical pure-Lawson IRLS oscillation.

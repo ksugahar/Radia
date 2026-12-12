@@ -14,7 +14,7 @@ Two kernels are exercised:
      in numpy HERE, to cross-check against the validated Fortran reference
      coil_solver.f90 (the recompression gives the same SVD by either route);
   2. Radia's OWN field computation (radia.Field over permanent-magnet objects via
-     radia_field_kernel), to prove the same machinery serves magnetic materials,
+     RadiaFieldKernel), to prove the same machinery serves magnetic materials,
      not just coils.
 """
 import os
@@ -24,11 +24,11 @@ import numpy as np
 import pytest
 
 from radia.stream_function import (
-    aca_tsvd, pseudo_inverse_solve, radia_field_kernel,
-    RegularizedTSVD, StreamTSVD, pseudo_inverse_solve_regularized,
-    abe_nearest_field_distance_scales, abe_reduce_node_potential_scales,
-    solve_abe_current_potential,
-    solve_abe_bounded_current_potential,
+    ACATruncatedSingularValueDecomposition, PseudoInverseSolve, RadiaFieldKernel,
+    RegularizedTSVD, StreamTSVD, PseudoInverseSolveRegularized,
+    AbeNearestFieldDistanceScales, AbeReduceNodePotentialScales,
+    SolveAbeCurrentPotential,
+    SolveAbeBoundedCurrentPotential,
 )
 
 # f2py reference (validation runtime-only network drive).
@@ -123,7 +123,7 @@ def test_reconstruction_near_field_full_rank():
     M, N = obs.shape[0], centers.shape[0]
     A = _coil_dense_A(obs, centers, offsets)
     entry = lambda i, j: A[i, j]
-    res = aca_tsvd(M, N, entry, modes=min(M, N), kmax=min(M, N),
+    res = ACATruncatedSingularValueDecomposition(M, N, entry, modes=min(M, N), kmax=min(M, N),
                    aca_eps=1.0e-8)
     assert res.k_aca == min(M, N)
     assert _recon_err(A, res) < 1.0e-10
@@ -137,7 +137,7 @@ def test_low_rank_far_field_compresses():
     M, N = obs.shape[0], centers.shape[0]
     A = _coil_dense_A(obs, centers, offsets)
     entry = lambda i, j: A[i, j]
-    res = aca_tsvd(M, N, entry, modes=min(M, N), kmax=min(M, N),
+    res = ACATruncatedSingularValueDecomposition(M, N, entry, modes=min(M, N), kmax=min(M, N),
                    aca_eps=1.0e-8)
     assert res.k_aca < min(M, N)        # compression happened
     assert res.k_aca >= 1
@@ -150,7 +150,7 @@ def test_truncation_monotonic():
     M, N = obs.shape[0], centers.shape[0]
     A = _coil_dense_A(obs, centers, offsets)
     entry = lambda i, j: A[i, j]
-    res = aca_tsvd(M, N, entry, modes=min(M, N), kmax=min(M, N),
+    res = ACATruncatedSingularValueDecomposition(M, N, entry, modes=min(M, N), kmax=min(M, N),
                    aca_eps=1.0e-10)
     errs = [_recon_err(A, res, k=k) for k in (5, 10, 15, res.k_aca)]
     for a, b in zip(errs, errs[1:]):
@@ -172,18 +172,18 @@ def test_qr_and_dense_methods_agree_with_svd():
     s_dense = np.linalg.svd(A, compute_uv=False)
 
     # method="dense" == the exact direct TSVD of A
-    rd = aca_tsvd(M, N, entry, modes=min(M, N), method="dense")
+    rd = ACATruncatedSingularValueDecomposition(M, N, entry, modes=min(M, N), method="dense")
     assert rd.method == "dense"
     nd = rd.modes
     assert np.linalg.norm(rd.S[:nd] - s_dense[:nd]) / np.linalg.norm(s_dense) < 1.0e-12
     assert np.linalg.norm(A - (rd.U * rd.S) @ rd.V.T) / np.linalg.norm(A) < 1.0e-12
 
     # method="aca_qr_tsvd" (default) matches the dense SVD to the ACA tolerance
-    rq = aca_tsvd(M, N, entry, modes=min(M, N), kmax=min(M, N), aca_eps=1.0e-10)
+    rq = ACATruncatedSingularValueDecomposition(M, N, entry, modes=min(M, N), kmax=min(M, N), aca_eps=1.0e-10)
     assert rq.method == "aca_qr_tsvd"
     nq = rq.modes
     assert np.linalg.norm(rq.S[:nq] - s_dense[:nq]) / np.linalg.norm(s_dense) < 1.0e-8
-    # orthonormal factors -- required by RegularizedTSVD.from_stiffness (W = V^T V = I)
+    # orthonormal factors -- required by RegularizedTSVD.FromStiffness (W = V^T V = I)
     assert np.linalg.norm(rq.U.T @ rq.U - np.eye(nq)) < 1.0e-10, "U not orthonormal"
     assert np.linalg.norm(rq.V.T @ rq.V - np.eye(nq)) < 1.0e-10, "V not orthonormal"
 
@@ -191,7 +191,7 @@ def test_qr_and_dense_methods_agree_with_svd():
     # the terse "qr"/"aca", and any unknown value all RAISE.
     for bad in (2, 3, "qr", "aca", "bogus"):
         with pytest.raises(ValueError):
-            aca_tsvd(M, N, entry, modes=min(M, N), method=bad)
+            ACATruncatedSingularValueDecomposition(M, N, entry, modes=min(M, N), method=bad)
 
 
 # --------------------------------------------------------------------------
@@ -204,12 +204,12 @@ def test_pseudo_inverse_solve_recovers_range():
     M, N = obs.shape[0], centers.shape[0]
     A = _coil_dense_A(obs, centers, offsets)
     entry = lambda i, j: A[i, j]
-    res = aca_tsvd(M, N, entry, modes=min(M, N), kmax=min(M, N),
+    res = ACATruncatedSingularValueDecomposition(M, N, entry, modes=min(M, N), kmax=min(M, N),
                    aca_eps=1.0e-10)
     rng = np.random.default_rng(0)
     phi0 = rng.standard_normal(N)
     B = A @ phi0
-    phi = pseudo_inverse_solve(res, B, k_mode=res.k_aca)
+    phi = PseudoInverseSolve(res, B, k_mode=res.k_aca)
     assert phi.shape == (N,)
     assert np.linalg.norm(A @ phi - B) / np.linalg.norm(B) < 1.0e-8
     assert np.linalg.norm(phi) <= np.linalg.norm(phi0) + 1.0e-9
@@ -219,17 +219,17 @@ def test_pseudo_inverse_solve_validates_B_length():
     obs, centers, offsets = _coil_geometry(obs_z=0.05)
     M, N = obs.shape[0], centers.shape[0]
     A = _coil_dense_A(obs, centers, offsets)
-    res = aca_tsvd(M, N, lambda i, j: A[i, j], modes=min(M, N),
+    res = ACATruncatedSingularValueDecomposition(M, N, lambda i, j: A[i, j], modes=min(M, N),
                    kmax=min(M, N), aca_eps=1.0e-8)
     with pytest.raises(ValueError):
-        pseudo_inverse_solve(res, np.zeros(M + 1))
+        PseudoInverseSolve(res, np.zeros(M + 1))
 
 
 def test_aca_tsvd_validates_args():
     with pytest.raises(ValueError):
-        aca_tsvd(0, 5, lambda i, j: 0.0, modes=1, kmax=1)
+        ACATruncatedSingularValueDecomposition(0, 5, lambda i, j: 0.0, modes=1, kmax=1)
     with pytest.raises(TypeError):
-        aca_tsvd(5, 5, 123, modes=1, kmax=1)  # not callable
+        ACATruncatedSingularValueDecomposition(5, 5, 123, modes=1, kmax=1)  # not callable
 
 
 def test_aca_tsvd_rethrows_entry_callback_failure():
@@ -237,7 +237,7 @@ def test_aca_tsvd_rethrows_entry_callback_failure():
         raise RuntimeError(f"entry failure at {i},{j}")
 
     with pytest.raises(RuntimeError, match="entry failure"):
-        aca_tsvd(4, 4, failing_entry, modes=2, kmax=2, aca_eps=1.0e-8)
+        ACATruncatedSingularValueDecomposition(4, 4, failing_entry, modes=2, kmax=2, aca_eps=1.0e-8)
 
 
 # --------------------------------------------------------------------------
@@ -246,14 +246,14 @@ def test_aca_tsvd_rethrows_entry_callback_failure():
 def test_abe_distance_weights_are_nearest_distance_squared_not_area():
     nodes = np.array([[0.0, 0.0], [2.0, 0.0], [0.0, 3.0]])
     fields = np.array([[0.0, 1.0], [4.0, 0.0]])
-    got = abe_nearest_field_distance_scales(nodes, fields, normalize=False)
+    got = AbeNearestFieldDistanceScales(nodes, fields, normalize=False)
     assert np.allclose(got, [1.0, 4.0, 4.0])
 
 
 def test_abe_distance_weights_reject_touching_source_and_field_meshes():
     with pytest.raises(ValueError, match="coincides"):
-        abe_nearest_field_distance_scales([[0.0, 0.0]], [[0.0, 0.0]])
-    got = abe_nearest_field_distance_scales(
+        AbeNearestFieldDistanceScales([[0.0, 0.0]], [[0.0, 0.0]])
+    got = AbeNearestFieldDistanceScales(
         [[0.0, 0.0]], [[0.0, 0.0]], distance_floor=0.25,
         normalize=False)
     assert got.tolist() == pytest.approx([0.25 ** 2])
@@ -268,7 +268,7 @@ def test_abe_node_scale_reduction_matches_weighted_component_average():
         [0.0, 1.0],
         [0.0, 1.0],
     ]))
-    got = abe_reduce_node_potential_scales(R, [1.0, 3.0, 2.0, 4.0])
+    got = AbeReduceNodePotentialScales(R, [1.0, 3.0, 2.0, 4.0])
     assert np.allclose(got, [2.0 / 3.0, 1.0])
 
 
@@ -294,7 +294,7 @@ def test_abe_weighted_initial_potential_matches_dense_formula():
     rhs = wb * (target - external - A @ initial)
     q = np.linalg.pinv(weighted, rcond=1.0e-14) @ rhs
     expected = initial + R @ (delta * q)
-    result = solve_abe_current_potential(
+    result = SolveAbeCurrentPotential(
         A, target, reduction=R, field_weights=wb,
         independent_potential_scales=delta, initial_potential=initial,
         external_field=external, method="dense")
@@ -308,7 +308,7 @@ def test_abe_mode_strength_selection_is_not_a_contiguous_prefix():
     """Strong mode 3 survives while weak mode 2 is omitted (Abe eq. 19)."""
     A = np.diag([9.0, 5.0, 2.0])
     target = np.array([1.0, 1.0e-3, 1.0])
-    result = solve_abe_current_potential(
+    result = SolveAbeCurrentPotential(
         A, target, minimum_mode_strength=0.1, method="dense")
     assert result.selected_modes.tolist() == [0, 2]
     assert np.allclose(result.reconstructed_field, [1.0, 0.0, 1.0],
@@ -322,7 +322,7 @@ def test_abe_initial_potential_retains_unselected_high_order_content():
     A = np.diag([9.0, 5.0, 2.0])
     initial = np.array([0.0, 0.4, 0.0])
     target = A @ initial + np.array([9.0, 0.0, 4.0])
-    result = solve_abe_current_potential(
+    result = SolveAbeCurrentPotential(
         A, target, initial_potential=initial,
         allowed_modes=[0, 2], method="dense")
     assert result.selected_modes.tolist() == [0, 2]
@@ -333,7 +333,7 @@ def test_abe_residual_target_stops_before_unneeded_modes():
     """Residual quality, not a fixed k, determines the accumulated modes."""
     A = np.diag([9.0, 5.0, 2.0])
     target = np.array([1.0, 1.0e-2, 1.0e-3])
-    result = solve_abe_current_potential(
+    result = SolveAbeCurrentPotential(
         A, target, residual_rms=1.0e-2, method="dense")
     assert result.selected_modes.tolist() == [0]
     assert result.converged
@@ -345,7 +345,7 @@ def test_abe_residual_target_stops_before_unneeded_modes():
 def test_abe_potential_limit_fails_loudly_after_field_fit():
     """A field fit outside the engineering current limit is not 'converged'."""
     A = np.diag([9.0, 5.0, 2.0])
-    result = solve_abe_current_potential(
+    result = SolveAbeCurrentPotential(
         A, [18.0, 0.0, 0.0], maximum_abs_potential=1.0,
         method="dense")
     assert not result.converged
@@ -355,11 +355,11 @@ def test_abe_potential_limit_fails_loudly_after_field_fit():
 
 def test_abe_precomputed_factor_reuses_identical_weighted_operator():
     A = np.diag([9.0, 5.0, 2.0])
-    first = solve_abe_current_potential(A, [1.0, 0.2, -0.3], method="dense")
-    second = solve_abe_current_potential(
+    first = SolveAbeCurrentPotential(A, [1.0, 0.2, -0.3], method="dense")
+    second = SolveAbeCurrentPotential(
         A, [-0.4, 0.7, 0.1], precomputed_factor=first.factor,
         method="dense")
-    direct = solve_abe_current_potential(A, [-0.4, 0.7, 0.1], method="dense")
+    direct = SolveAbeCurrentPotential(A, [-0.4, 0.7, 0.1], method="dense")
     assert second.factor is first.factor
     assert np.linalg.norm(second.potential - direct.potential) < 1.0e-13
 
@@ -369,16 +369,16 @@ def test_abe_rejects_malformed_precomputed_factor_and_fractional_modes():
     malformed = StreamTSVD(
         U=np.eye(2), S=np.array([]), V=np.eye(2), k_aca=0, method="dense")
     with pytest.raises(ValueError, match="at least one mode"):
-        solve_abe_current_potential(
+        SolveAbeCurrentPotential(
             A, [1.0, 0.0], precomputed_factor=malformed)
     with pytest.raises(ValueError, match="integer mode indices"):
-        solve_abe_current_potential(
+        SolveAbeCurrentPotential(
             A, [1.0, 0.0], allowed_modes=[0.5], method="dense")
 
 
 def test_abe_bounded_iteration_requires_a_physical_acceptance_target():
     with pytest.raises(ValueError, match="acceptance criterion"):
-        solve_abe_bounded_current_potential(
+        SolveAbeBoundedCurrentPotential(
             np.eye(2), [1.0, 0.0], lower_potential=0.0,
             method="dense")
 
@@ -386,7 +386,7 @@ def test_abe_bounded_iteration_requires_a_physical_acceptance_target():
 def test_abe_positive_only_iteration_redistributes_clipped_solution():
     """Abe's positive-iron loop repeatedly solves the post-clip error."""
     A = np.array([[1.0, -1.0]])
-    result = solve_abe_bounded_current_potential(
+    result = SolveAbeBoundedCurrentPotential(
         A, [1.0], lower_potential=0.0, residual_rms=1.0e-9,
         max_iterations=64, method="dense")
     assert result.converged
@@ -399,7 +399,7 @@ def test_abe_positive_only_iteration_redistributes_clipped_solution():
 
 
 def test_abe_bounded_iteration_reports_unattainable_capacity():
-    result = solve_abe_bounded_current_potential(
+    result = SolveAbeBoundedCurrentPotential(
         np.array([[1.0]]), [2.0], lower_potential=0.0,
         upper_potential=1.0, residual_rms=1.0e-10,
         max_iterations=10, method="dense")
@@ -411,7 +411,7 @@ def test_abe_bounded_iteration_reports_unattainable_capacity():
 
 def test_abe_bounded_iteration_rejects_post_clip_constraint_violation():
     with pytest.raises(ValueError, match="already reduced response"):
-        solve_abe_bounded_current_potential(
+        SolveAbeBoundedCurrentPotential(
             np.eye(2), [1.0, 0.0], reduction=np.eye(2),
             lower_potential=0.0, method="dense")
 
@@ -426,7 +426,7 @@ def _random_dense_problem(M=12, N=90, seed=0):
     rng = np.random.default_rng(seed)
     A = rng.standard_normal((M, N)) / np.sqrt(N)
     B = rng.standard_normal(M)
-    res = aca_tsvd(M, N, lambda i, j: float(A[i, j]),
+    res = ACATruncatedSingularValueDecomposition(M, N, lambda i, j: float(A[i, j]),
                    modes=M, kmax=min(M, N), aca_eps=1.0e-13)
     return A, B, res
 
@@ -440,11 +440,11 @@ def _spd(N, seed):
 def test_regularized_identity_matches_standard_pseudo_inverse():
     """S = I reduces to the plain min-Euclidean-norm pseudo-inverse:
     W = V^T V = I_k (V columns orthonormal from TSVD), so the formula
-    collapses to phi = V Sigma^-1 U^T B == pseudo_inverse_solve."""
+    collapses to phi = V Sigma^-1 U^T B == PseudoInverseSolve."""
     A, B, res = _random_dense_problem()
     N = A.shape[1]
-    phi_std = pseudo_inverse_solve(res, B)
-    phi_reg = pseudo_inverse_solve_regularized(res, B, np.eye(N))
+    phi_std = PseudoInverseSolve(res, B)
+    phi_reg = PseudoInverseSolveRegularized(res, B, np.eye(N))
     rel = np.linalg.norm(phi_reg - phi_std) / np.linalg.norm(phi_std)
     assert rel < 1.0e-10
 
@@ -455,7 +455,7 @@ def test_regularized_matches_direct_lagrangian_spd():
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     S = _spd(N, seed=1)
-    phi_reg = pseudo_inverse_solve_regularized(res, B, S)
+    phi_reg = PseudoInverseSolveRegularized(res, B, S)
     # Direct reference
     Sinv_AT = np.linalg.solve(S, A.T)
     small = A @ Sinv_AT
@@ -470,7 +470,7 @@ def test_regularized_satisfies_constraint():
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     S = _spd(N, seed=2)
-    phi = pseudo_inverse_solve_regularized(res, B, S)
+    phi = PseudoInverseSolveRegularized(res, B, S)
     assert np.linalg.norm(A @ phi - B) / np.linalg.norm(B) < 1.0e-7
 
 
@@ -483,8 +483,8 @@ def test_regularized_minimises_S_seminorm():
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     S = _spd(N, seed=3)
-    phi_reg = pseudo_inverse_solve_regularized(res, B, S)
-    phi_l2 = pseudo_inverse_solve(res, B)
+    phi_reg = PseudoInverseSolveRegularized(res, B, S)
+    phi_l2 = PseudoInverseSolve(res, B)
     sn_reg = float(phi_reg @ S @ phi_reg)
     sn_l2 = float(phi_l2 @ S @ phi_l2)
     assert sn_reg <= sn_l2 + 1.0e-9
@@ -503,18 +503,18 @@ def test_regularized_minimises_S_seminorm():
 
 
 def test_regularized_cache_reuse_across_B():
-    """RegularizedTSVD.from_stiffness factorises ONCE; .solve(B) reused
+    """RegularizedTSVD.FromStiffness factorises ONCE; .solve(B) reused
     across many right-hand sides gives the same answer as the one-shot
     helper (this is the Path-A iteration pattern)."""
     A, _, res = _random_dense_problem()
     N, M = A.shape[1], A.shape[0]
     S = _spd(N, seed=4)
-    reg = RegularizedTSVD.from_stiffness(res, S)
+    reg = RegularizedTSVD.FromStiffness(res, S)
     rng = np.random.default_rng(5)
     for _ in range(5):
         B = rng.standard_normal(M)
         phi_cached = reg.solve(B)
-        phi_oneshot = pseudo_inverse_solve_regularized(res, B, S)
+        phi_oneshot = PseudoInverseSolveRegularized(res, B, S)
         assert np.linalg.norm(phi_cached - phi_oneshot) < 1.0e-12
 
 
@@ -525,7 +525,7 @@ def test_regularized_k_mode_truncation():
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     S = _spd(N, seed=6)
-    reg = RegularizedTSVD.from_stiffness(res, S)
+    reg = RegularizedTSVD.FromStiffness(res, S)
     k = max(1, res.modes // 2)
     phi_k = reg.solve(B, k_mode=k)
     assert phi_k.shape == (N,)
@@ -546,29 +546,29 @@ def test_regularized_sparse_S_matches_dense():
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     S = _spd(N, seed=7)
-    phi_dense = pseudo_inverse_solve_regularized(res, B, S)
-    phi_sparse = pseudo_inverse_solve_regularized(res, B, sparse.csr_matrix(S))
+    phi_dense = PseudoInverseSolveRegularized(res, B, S)
+    phi_sparse = PseudoInverseSolveRegularized(res, B, sparse.csr_matrix(S))
     assert np.linalg.norm(phi_dense - phi_sparse) / np.linalg.norm(phi_dense) < 1.0e-9
 
 
 def test_regularized_validates_B_length():
     A, _, res = _random_dense_problem()
     N = A.shape[1]
-    reg = RegularizedTSVD.from_stiffness(res, np.eye(N))
+    reg = RegularizedTSVD.FromStiffness(res, np.eye(N))
     with pytest.raises(ValueError):
         reg.solve(np.zeros(res.M + 1))
 
 
 def test_regularized_validates_S_shape():
-    """from_stiffness rejects an S whose size does not match V's rows."""
+    """FromStiffness rejects an S whose size does not match V's rows."""
     A, _, res = _random_dense_problem()
     N = A.shape[1]
     with pytest.raises(ValueError):
-        RegularizedTSVD.from_stiffness(res, np.eye(N + 3))
+        RegularizedTSVD.FromStiffness(res, np.eye(N + 3))
 
 
 def test_regularized_rejects_singular_and_illconditioned_S():
-    """No-Fallback: from_stiffness must RAISE (not silently degrade) on an S
+    """No-Fallback: FromStiffness must RAISE (not silently degrade) on an S
     it cannot use, and the happy path must not regress.
 
     (1) Singular S -- the dense path raises numpy LinAlgError and the sparse
@@ -589,9 +589,9 @@ def test_regularized_rejects_singular_and_illconditioned_S():
     # (1) singular S: dense LinAlgError + sparse RuntimeError -> one ValueError
     S_sing = np.zeros((N, N))
     with pytest.raises(ValueError, match="singular"):
-        RegularizedTSVD.from_stiffness(res, S_sing)
+        RegularizedTSVD.FromStiffness(res, S_sing)
     with pytest.raises(ValueError, match="singular"):
-        RegularizedTSVD.from_stiffness(res, sparse.csr_matrix(S_sing))
+        RegularizedTSVD.FromStiffness(res, sparse.csr_matrix(S_sing))
 
     # (2) SPD S acting as diag(d), d in [1, 1e-13], on span(V) (so
     #     W = V^T S^-1 V has cond ~ 1e13 > 1e12) and identity off V.
@@ -600,10 +600,10 @@ def test_regularized_rejects_singular_and_illconditioned_S():
     S_ill = V @ np.diag(d) @ V.T + (np.eye(N) - P)
     S_ill = 0.5 * (S_ill + S_ill.T)
     with pytest.raises(ValueError, match="ill-conditioned"):
-        RegularizedTSVD.from_stiffness(res, S_ill)
+        RegularizedTSVD.FromStiffness(res, S_ill)
 
     # (3) well-conditioned S: exact data fit (alpha=0) to machine precision.
-    reg = RegularizedTSVD.from_stiffness(res, _spd(N, seed=11))
+    reg = RegularizedTSVD.FromStiffness(res, _spd(N, seed=11))
     phi = reg.solve(B)
     assert np.linalg.norm(A @ phi - B) / np.linalg.norm(B) < 1.0e-9
 
@@ -620,7 +620,7 @@ def test_tikhonov_matches_dense_spd():
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     S = _spd(N, seed=11)
-    reg = RegularizedTSVD.from_stiffness(res, S)
+    reg = RegularizedTSVD.FromStiffness(res, S)
     AtA, AtB = A.T @ A, A.T @ B
     for alpha in (1.0e-3, 1.0e-1, 1.0, 1.0e1):
         phi_fold = reg.solve(B, alpha=alpha)
@@ -635,7 +635,7 @@ def test_tikhonov_identity_reduces_to_filter_factors():
     W = V^T V = I and S^-1 V = V -- no S-solve, machine precision)."""
     A, B, res = _random_dense_problem()
     N = A.shape[1]
-    reg = RegularizedTSVD.from_stiffness(res, np.eye(N))
+    reg = RegularizedTSVD.FromStiffness(res, np.eye(N))
     U, Sig, V = res.U, res.S, res.V
     UtB = U.T @ B
     for alpha in (1.0e-3, 1.0e-1, 1.0, 1.0e1):
@@ -651,7 +651,7 @@ def test_tikhonov_alpha_zero_recovers_exact_fit():
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     S = _spd(N, seed=12)
-    reg = RegularizedTSVD.from_stiffness(res, S)
+    reg = RegularizedTSVD.FromStiffness(res, S)
     phi0 = reg.solve(B)
     assert np.linalg.norm(reg.solve(B, alpha=0.0) - phi0) < 1.0e-12
     alpha_tiny = (float(res.S.min()) ** 2) * 1.0e-6
@@ -666,7 +666,7 @@ def test_tikhonov_lcurve_monotone():
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     S = _spd(N, seed=13)
-    reg = RegularizedTSVD.from_stiffness(res, S)
+    reg = RegularizedTSVD.FromStiffness(res, S)
     alphas = [1.0e-3, 1.0e-2, 1.0e-1, 1.0, 1.0e1]
     misfit = [float(np.linalg.norm(A @ reg.solve(B, alpha=a) - B))
               for a in alphas]
@@ -682,7 +682,7 @@ def test_tikhonov_lcurve_monotone():
 # --------------------------------------------------------------------------
 def test_radia_field_kernel_magnets():
     """The same (ACA+)+TSVD machinery works with Radia's fixed-magnet field over
-    permanent-magnet objects (not coils), via radia_field_kernel + radia.Field.
+    permanent-magnet objects (not coils), via RadiaFieldKernel + radia.Field.
     Proves the solver is kernel-agnostic and reuses Radia's existing kernels."""
     import radia
     radia._test_reset_registry()
@@ -702,10 +702,10 @@ def test_radia_field_kernel_magnets():
         obs = np.column_stack([ox.ravel(), oy.ravel(), np.full(ox.size, 0.06)])
         M = obs.shape[0]
 
-        entry = radia_field_kernel(obs, sources, component=2, field="b")
+        entry = RadiaFieldKernel(obs, sources, component=2, field="b")
         A = np.array([[entry(i, j) for j in range(N)] for i in range(M)])
 
-        res = aca_tsvd(M, N, entry, modes=min(M, N), kmax=min(M, N),
+        res = ACATruncatedSingularValueDecomposition(M, N, entry, modes=min(M, N), kmax=min(M, N),
                        aca_eps=1.0e-8)
         assert 1 <= res.k_aca <= min(M, N)
         assert _recon_err(A, res) < 1.0e-5
@@ -723,7 +723,7 @@ _F90_SUBPROCESS = r"""
 import os, sys
 import numpy as np
 import radia  # noqa: F401  (loads radia + ngsolve MKL first, as in production)
-from radia.stream_function import aca_tsvd
+from radia.stream_function import ACATruncatedSingularValueDecomposition
 
 ref = sys.argv[1]
 try:
@@ -779,7 +779,7 @@ entry = lambda i, j: A[i, j]
 fails = []
 # radia has ONE recompression (aca_qr_tsvd) -> the SAME SVD as BOTH f90 methods
 # (all recompress the same ACA product), so compute it once.
-r = aca_tsvd(M, N, entry, modes=modes, kmax=kmax, aca_eps=eps)
+r = ACATruncatedSingularValueDecomposition(M, N, entry, modes=modes, kmax=kmax, aca_eps=eps)
 for f90name in ("method_aca_tsvd_2", "method_aca_tsvd_1"):
     fn = getattr(coil_solver, f90name)
     Uf, Sf, Vf, kf, _t1, _t2, _pk = fn(

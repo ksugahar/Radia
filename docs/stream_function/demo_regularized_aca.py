@@ -11,7 +11,7 @@ sparse / dense solves.
 
 This is the SAME factorisation re-used across:
 
-    L2 (S = I)               -- equivalent to ``pseudo_inverse_solve``
+    L2 (S = I)               -- equivalent to ``PseudoInverseSolve``
     H1 (S = stiffness)       -- min surface current density L2 norm
     H1-sigma (1/sigma weighted) -- true ohmic dissipation
     Inductance-diag (h_cf weighted) -- self-inductance proxy
@@ -39,7 +39,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 
 from radia.stream_function import (
-    aca_tsvd, pseudo_inverse_solve, RegularizedTSVD,
+    ACATruncatedSingularValueDecomposition, PseudoInverseSolve, RegularizedTSVD,
 )
 from demo_planar_uniform_fem_psi import (
     build_fem_matrix, build_h1_stiffness, sample_psi_grid,
@@ -169,7 +169,7 @@ def main():
 
     # ------- ACA+TSVD factorise A_free ONCE ------------------------------
     t0 = time.time()
-    res = aca_tsvd(M_dim, N_dim, lambda i, j: float(A_free[i, j]),
+    res = ACATruncatedSingularValueDecomposition(M_dim, N_dim, lambda i, j: float(A_free[i, j]),
                    modes=M_dim, kmax=min(M_dim, N_dim),
                    aca_eps=args.aca_eps)
     t_aca = time.time() - t0
@@ -213,7 +213,7 @@ def main():
             psi, info = solve_linf_irls(A, B_target, fes, jmax=args.jmax,
                                          n_iter=12, verbose=False)
         else:
-            reg = RegularizedTSVD.from_stiffness(res, S_free)
+            reg = RegularizedTSVD.FromStiffness(res, S_free)
         t1 = time.time()
         t_fold_ms = (t1 - t0) * 1000.0
 

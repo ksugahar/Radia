@@ -73,7 +73,7 @@ def run(args) -> dict:
     import time
     from ngsolve import TaskManager, SetNumThreads, Mesh
 
-    from streamfunction_volume import design_volume_coil, write_wires_msh
+    from streamfunction_volume import DesignVolumeCoil, WriteWiresGmshMesh
 
     SetNumThreads(int(args.n_threads))
 
@@ -83,7 +83,7 @@ def run(args) -> dict:
         t_mesh_s = time.perf_counter() - t0
 
         t1 = time.perf_counter()
-        res = design_volume_coil(
+        res = DesignVolumeCoil(
             mesh,
             target_bz=args.target_bz,
             n_leaves=args.n_leaves,
@@ -101,7 +101,7 @@ def run(args) -> dict:
 
     gmsh_file = ""
     if args.msh_output:
-        n_node, n_line = write_wires_msh(wires, args.msh_output)
+        n_node, n_line = WriteWiresGmshMesh(wires, args.msh_output)
         gmsh_file = args.msh_output
         res["msh_nodes"] = int(n_node)
         res["msh_lines"] = int(n_line)

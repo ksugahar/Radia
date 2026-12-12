@@ -34,7 +34,7 @@ import psutil
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "src"))
 
-from radia.stream_function import aca_tsvd
+from radia.stream_function import ACATruncatedSingularValueDecomposition
 
 _N_EVAL = 0  # global kernel-evaluation counter
 
@@ -85,7 +85,7 @@ def run_case(N, modes, alpha=400.0, aca_eps=1.0e-8, seed=0):
     # --- (ACA+)+TSVD: ACA evaluates only k_aca*(M+N)-ish entries ---
     _N_EVAL = 0
     t0 = time.perf_counter()
-    res = aca_tsvd(M, N, kernel, modes=modes, kmax=min(M, N),
+    res = ACATruncatedSingularValueDecomposition(M, N, kernel, modes=modes, kmax=min(M, N),
                    aca_eps=aca_eps, method=3)
     t_aca = time.perf_counter() - t0
     n_eval_aca = _N_EVAL
@@ -108,7 +108,7 @@ def run_case(N, modes, alpha=400.0, aca_eps=1.0e-8, seed=0):
          "iterations": int(min(M, N)), "converged": True,
          "peak_memory_mb": mem_naive, "n_kernel_evals": n_eval_naive,
          "k_aca": int(min(M, N))},
-        {"method": "aca_tsvd", "N": N, "M": M, "modes": modes,
+        {"method": "ACATruncatedSingularValueDecomposition", "N": N, "M": M, "modes": modes,
          "t_setup": 0.0, "t_solve": t_aca, "t_total": t_aca,
          "iterations": int(res.k_aca), "converged": True,
          "peak_memory_mb": mem_aca, "n_kernel_evals": n_eval_aca,
@@ -123,9 +123,9 @@ def main():
     args = ap.parse_args()
 
     print("=== (ACA+)+TSVD vs naive dense TSVD (same per-call kernel) ===")
-    # Warm up (first aca_tsvd call pays one-off pybind/HACApK setup).
+    # Warm up (first ACATruncatedSingularValueDecomposition call pays one-off pybind/HACApK setup).
     _ow = np.zeros((4, 3))
-    aca_tsvd(4, 8, lambda i, j: 1.0 / (1.0 + i + j), modes=2, kmax=4, aca_eps=1e-8)
+    ACATruncatedSingularValueDecomposition(4, 8, lambda i, j: 1.0 / (1.0 + i + j), modes=2, kmax=4, aca_eps=1e-8)
 
     results = []
     N = 256

@@ -82,7 +82,7 @@ def test_periodic_table_requires_odd_uniform_grid_without_duplicate_endpoint():
 
 def test_port_contract_zeroes_internal_eddy_voltage():
     ports = MotorPortContract(("A", "B", "C"), ("bulk", "bridge", "sibc"))
-    voltage = ports.generalized_voltage((1.0, 2.0, 3.0))
+    voltage = ports.GeneralizedVoltage((1.0, 2.0, 3.0))
     np.testing.assert_array_equal(voltage, (1.0, 2.0, 3.0, 0.0, 0.0, 0.0))
     assert ports.diagnostics()["n_eddy"] == 3
 
@@ -149,10 +149,10 @@ def test_cogging_coenergy_drives_torque_and_is_in_power_balance():
     )
     theta = 0.23
     expected = -12.0e-3 * np.sin(6.0 * theta)
-    assert motor.torque_components(theta, (0.0, 0.0))["cogging"] == pytest.approx(
+    assert motor.TorqueComponents(theta, (0.0, 0.0))["cogging"] == pytest.approx(
         expected, abs=2.0e-13
     )
-    assert motor.virtual_work_torque(theta, (0.0, 0.0)) == pytest.approx(
+    assert motor.VirtualWorkTorque(theta, (0.0, 0.0)) == pytest.approx(
         expected, rel=2.0e-9
     )
 
@@ -185,9 +185,9 @@ def test_torque_audit_matches_fourier_derivative_virtual_work_and_maxwell_route(
     motor = _motor(motion=False)
     theta = 0.43
     q = np.array((2.0, -0.7))
-    components = motor.torque_components(theta, q)
+    components = motor.TorqueComponents(theta, q)
     maxwell = components["reluctance"] + components["permanent_magnet"]
-    audit = motor.torque_audit(theta, q, maxwell_torque_Nm=maxwell)
+    audit = motor.TorqueAudit(theta, q, maxwell_torque_Nm=maxwell)
     assert audit["relative_spread"] < 1.0e-9
 
 
@@ -334,7 +334,7 @@ def test_hybrid_vim_factory_requires_passive_realization_when_sibc_is_active():
 
 def test_npz_export_preserves_platform_neutral_port_and_angle_arrays(tmp_path):
     motor = _motor()
-    path = motor.save_npz(tmp_path / "motor_rom.npz")
+    path = motor.SaveNumPyArchive(tmp_path / "motor_rom.npz")
     data = np.load(path)
     assert data["inductance_H"].shape == (33, 2, 2)
     assert data["phase_names"].tolist() == ["A"]

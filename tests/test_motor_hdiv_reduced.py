@@ -97,7 +97,7 @@ def test_native_planar_field_cf_matches_explicit_frame_transform():
 
     with ng.TaskManager():
         motor = HDivReducedMotor(mesh, 1001.0)
-        state = motor.solve_angle(0.0, (8.0e4, 0.0))
+        state = motor.SolveAngle(0.0, (8.0e4, 0.0))
         field_cf = motor.body.field_cf(
             state.coefficients,
             source_angle=source_angle,

@@ -48,7 +48,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 
-from radia.stream_function import aca_tsvd, RegularizedTSVD
+from radia.stream_function import ACATruncatedSingularValueDecomposition, RegularizedTSVD
 from demo_planar_uniform_fem_psi import build_fem_matrix, sample_psi_grid
 from demo_planar_uniform_coil import (
     contour_polylines_xy, single_stroke_spiral_xy, chain_xy_to_3d, bz_at,
@@ -156,7 +156,7 @@ def main():
 
     # ------- ACA+TSVD of A: computed ONCE, reused every trial -----------
     t0 = time.time()
-    res = aca_tsvd(M_dim, N_dim, lambda i, j: float(A_free[i, j]),
+    res = ACATruncatedSingularValueDecomposition(M_dim, N_dim, lambda i, j: float(A_free[i, j]),
                    modes=M_dim, kmax=min(M_dim, N_dim),
                    aca_eps=args.aca_eps)
     t_aca = time.time() - t0
@@ -174,7 +174,7 @@ def main():
         S_free = build_sigma_stiffness(fes, free_idx, amp, cx, cy, width)
         # *** ACA+ base `res` REUSED here -- only the fold is per-trial ***
         t1 = time.time()
-        reg = RegularizedTSVD.from_stiffness(res, S_free)
+        reg = RegularizedTSVD.FromStiffness(res, S_free)
         psi_free = reg.solve(B_target)
         timing["fold_ms"].append((time.time() - t1) * 1000.0)
 
@@ -209,7 +209,7 @@ def main():
 
     # ------- baseline: uniform sigma (= plain h1) for comparison --------
     S_base = build_sigma_stiffness(fes, free_idx, 0.0, 0.0, 0.0, 0.01)
-    reg_base = RegularizedTSVD.from_stiffness(res, S_base)
+    reg_base = RegularizedTSVD.FromStiffness(res, S_base)
     psi_base = np.zeros(A.shape[1])
     psi_base[free_idx] = reg_base.solve(B_target)
     m_base = evaluate_psi(psi_base, A, fes, mesh, B_target, args.plane_half,
@@ -284,7 +284,7 @@ def main():
                               bp["sigma_cy"], bp["sigma_width"])
         # best psi
         S_best = build_sigma_stiffness(fes, free_idx, amp, cx, cy, width)
-        reg_best = RegularizedTSVD.from_stiffness(res, S_best)
+        reg_best = RegularizedTSVD.FromStiffness(res, S_best)
         psi_best = np.zeros(A.shape[1])
         psi_best[free_idx] = reg_best.solve(B_target)
         psi_grid, g = sample_psi_grid(psi_best, fes, mesh, args.plane_half,

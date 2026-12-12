@@ -61,14 +61,14 @@ short *entry point*; this folder is the detailed reference.
 ## Quick-start (5 lines)
 
 ```python
-from radia.stream_function import aca_tsvd, pseudo_inverse_solve, radia_field_kernel
+from radia.stream_function import ACATruncatedSingularValueDecomposition, PseudoInverseSolve, RadiaFieldKernel
 
 obs = ...                         # (M, 3) observation points
 sources = [radia_obj_1, ...]      # N Radia handles (coils OR magnets)
 
-entry = radia_field_kernel(obs, sources, component=2)   # Bz kernel
-res = aca_tsvd(len(obs), len(sources), entry, modes=20)
-phi = pseudo_inverse_solve(res, B_target, k_mode=10)
+entry = RadiaFieldKernel(obs, sources, component=2)   # Bz kernel
+res = ACATruncatedSingularValueDecomposition(len(obs), len(sources), entry, modes=20)
+phi = PseudoInverseSolve(res, B_target, k_mode=10)
 ```
 
 For the human-facing path, start from the result-saved public notebooks instead

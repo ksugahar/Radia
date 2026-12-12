@@ -194,7 +194,7 @@ def test_whole_hex_topology_controls_skew_octupole_U_term():
     import ngsolve as ng
     from ngsolve.meshes import MakeStructured3DMesh
 
-    from radia.topology_optimization import solve_hdiv_mmm_active_elements
+    from radia.topology_optimization import SolveHDivMMMActiveElements
     from radia.vim._vim import build_charge_gram
 
     mesh = MakeStructured3DMesh(hexes=True, nx=2, ny=1, nz=1)
@@ -208,7 +208,7 @@ def test_whole_hex_topology_controls_skew_octupole_U_term():
     initial = np.array([True, False])
     target_active = np.ones(2, dtype=bool)
     zero_response = np.zeros((1, fes.ndof))
-    initial_state = solve_hdiv_mmm_active_elements(
+    initial_state = SolveHDivMMMActiveElements(
         charge_gram=gram,
         fes=fes,
         inv_chi=0.2,
@@ -217,7 +217,7 @@ def test_whole_hex_topology_controls_skew_octupole_U_term():
         active_elements=initial,
         solve_tolerance=1.0e-11,
     )[0]
-    target_state = solve_hdiv_mmm_active_elements(
+    target_state = SolveHDivMMMActiveElements(
         charge_gram=gram,
         fes=fes,
         inv_chi=0.2,

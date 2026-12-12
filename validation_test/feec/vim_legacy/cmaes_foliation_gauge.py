@@ -17,7 +17,7 @@ landscape (multi-basin), run CMA-ES (-> ~global), and run a LOCAL optimizer from
 a shallow-basin start (-> stuck, higher complexity).
 
 Reuses foliation_choice_wall.py (build_mesh, loop_field) + radia.stream_function
-(aca_tsvd) UNCHANGED.  Caller wraps NGSolve work in TaskManager.
+(ACATruncatedSingularValueDecomposition) UNCHANGED.  Caller wraps NGSolve work in TaskManager.
 
 Run:  python validation_test/feec/vim_legacy/cmaes_foliation_gauge.py
 """
@@ -35,7 +35,7 @@ sys.path.insert(0, os.path.join(_HERE, "..", "..", "src", "radia"))
 
 from ngsolve import (H1, GridFunction, CF, grad, InnerProduct, dx, x, y, z,
                      LinearForm, TaskManager, Cross, Integrate)
-from radia.stream_function import aca_tsvd, pseudo_inverse_solve
+from radia.stream_function import ACATruncatedSingularValueDecomposition, PseudoInverseSolve
 
 MU0 = 4e-7 * math.pi
 
@@ -84,9 +84,9 @@ def main(n_trials=40):
         def cost(theta, phi):
             A = _response(fes, targets, theta, phi)
             M, N = A.shape
-            res = aca_tsvd(M, N, lambda i, j: A[i, j], modes=min(M, N),
+            res = ACATruncatedSingularValueDecomposition(M, N, lambda i, j: A[i, j], modes=min(M, N),
                            kmax=min(M, N), aca_eps=1e-12)
-            lam = pseudo_inverse_solve(res, B_two)
+            lam = PseudoInverseSolve(res, B_two)
             fit = float(np.linalg.norm(A @ lam - B_two)
                         / (np.linalg.norm(B_two) + 1e-30))
             return _gnorm(fes, mesh, lam, theta, phi), fit

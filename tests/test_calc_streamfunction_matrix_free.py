@@ -9,7 +9,7 @@ import pytest
 ng = pytest.importorskip("ngsolve")
 
 from radia.panels import calc_streamfunction as cs  # noqa: E402
-from radia.stream_function import RegularizedTSVD, aca_tsvd  # noqa: E402
+from radia.stream_function import RegularizedTSVD, ACATruncatedSingularValueDecomposition  # noqa: E402
 
 pytestmark = pytest.mark.usefixtures("ngsolve_taskmanager")
 
@@ -62,9 +62,9 @@ def test_aca_on_operator_reproduces_the_stored_solution():
     B = PTS[:, 2]
     phi = []
     for entry in (lambda i, j: float(dense[i, j]), op.entry):
-        base = aca_tsvd(M, N, entry, **kw)
+        base = ACATruncatedSingularValueDecomposition(M, N, entry, **kw)
         alpha = 1e-3 * np.sum(base.S ** 2) / N
-        phi.append(RegularizedTSVD.from_stiffness(base, S).solve(B, alpha=alpha))
+        phi.append(RegularizedTSVD.FromStiffness(base, S).solve(B, alpha=alpha))
     assert np.linalg.norm(phi[1] - phi[0]) < 1e-8 * np.linalg.norm(phi[0])
     assert 0.0 < op.release() <= 1.0
     assert op._rows == {} and op._cols == {}

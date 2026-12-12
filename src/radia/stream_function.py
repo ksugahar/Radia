@@ -14,7 +14,7 @@ computation -- there is no field kernel baked into this module:
     - permanent magnets,   : fixed-magnet field from magnetization
       soft iron
 
-For convenience, ``radia_field_kernel`` builds such a callback directly from
+For convenience, ``RadiaFieldKernel`` builds such a callback directly from
 Radia object handles via ``radia.Field`` (works for coils AND magnetic materials).
 
 C++ core: src/core/rad_stream_function.cpp (ACA+ delegated to HACApK; only the
@@ -23,14 +23,14 @@ TSVD recompression, manuscript Method 2/3 of IEEJ SA-25-020, lives there).
 Example
 -------
     import numpy as np, radia as rad
-    from radia.stream_function import aca_tsvd, pseudo_inverse_solve, radia_field_kernel
+    from radia.stream_function import ACATruncatedSingularValueDecomposition, PseudoInverseSolve, RadiaFieldKernel
 
     obs = np.random.rand(M, 3)          # observation points
     sources = [radia.MagnetBox(...), ...] # N Radia objects (coils or magnets)
 
-    entry = radia_field_kernel(obs, sources, component=2)   # A(i,j) = Bz(obs_i, src_j)
-    res = aca_tsvd(M, N, entry, modes=40)
-    phi = pseudo_inverse_solve(res, B_target, k_mode=30)
+    entry = RadiaFieldKernel(obs, sources, component=2)   # A(i,j) = Bz(obs_i, src_j)
+    res = ACATruncatedSingularValueDecomposition(M, N, entry, modes=40)
+    phi = PseudoInverseSolve(res, B_target, k_mode=30)
 """
 
 from __future__ import annotations
@@ -47,15 +47,15 @@ __all__ = [
     "AbeCurrentPotentialSolution",
     "RegularizedTSVD",
     "StreamTSVD",
-    "abe_nearest_field_distance_scales",
-    "abe_reduce_node_potential_scales",
-    "aca_tsvd",
-    "pseudo_inverse_solve",
-    "pseudo_inverse_solve_regularized",
-    "radia_field_kernel",
+    "AbeNearestFieldDistanceScales",
+    "AbeReduceNodePotentialScales",
+    "ACATruncatedSingularValueDecomposition",
+    "PseudoInverseSolve",
+    "PseudoInverseSolveRegularized",
+    "RadiaFieldKernel",
     "solve",
-    "solve_abe_bounded_current_potential",
-    "solve_abe_current_potential",
+    "SolveAbeBoundedCurrentPotential",
+    "SolveAbeCurrentPotential",
 ]
 
 
@@ -140,7 +140,7 @@ class AbeCurrentPotentialModeDiagnostics:
     magnitude divided by ``sqrt(M)`` (Abe's magnetic-field strength).  Modes
     are *not* required to form one contiguous prefix: symmetry, target-field
     significance, or engineering judgement can be supplied through
-    ``allowed_modes`` in :func:`solve_abe_current_potential`.
+    ``allowed_modes`` in :func:`SolveAbeCurrentPotential`.
     """
 
     singular_values: np.ndarray
@@ -225,7 +225,7 @@ def _reduction_apply(reduction, value):
                       dtype=float).reshape(-1)
 
 
-def abe_nearest_field_distance_scales(node_points, field_points, *,
+def AbeNearestFieldDistanceScales(node_points, field_points, *,
                                       distance_floor=None, normalize=True):
     """Return Abe's squared nearest-field-point node weights.
 
@@ -273,7 +273,7 @@ def abe_nearest_field_distance_scales(node_points, field_points, *,
     return np.ascontiguousarray(nearest_squared)
 
 
-def abe_reduce_node_potential_scales(reduction, node_potential_scales,
+def AbeReduceNodePotentialScales(reduction, node_potential_scales,
                                      *, normalize=True):
     """Average full-node DUCAS scales into the independent-potential space.
 
@@ -315,7 +315,7 @@ def abe_reduce_node_potential_scales(reduction, node_potential_scales,
     return np.ascontiguousarray(result)
 
 
-def solve_abe_current_potential(response, target_field, *, reduction=None,
+def SolveAbeCurrentPotential(response, target_field, *, reduction=None,
         field_weights=None, node_potential_scales=None,
         independent_potential_scales=None, initial_potential=None,
         external_field=None, allowed_modes=None, minimum_mode_strength=0.0,
@@ -402,7 +402,7 @@ def solve_abe_current_potential(response, target_field, *, reduction=None,
             independent_potential_scales is not None):
         raise ValueError("supply node_potential_scales or independent_potential_scales, not both")
     if node_potential_scales is not None:
-        delta = abe_reduce_node_potential_scales(
+        delta = AbeReduceNodePotentialScales(
             reduction, node_potential_scales, normalize=True)
     else:
         delta = _as_positive_vector(
@@ -447,7 +447,7 @@ def solve_abe_current_potential(response, target_field, *, reduction=None,
     if not np.isfinite(aca_eps) or aca_eps <= 0.0:
         raise ValueError("aca_eps must be finite and positive")
     if precomputed_factor is None:
-        factor = aca_tsvd(
+        factor = ACATruncatedSingularValueDecomposition(
             M, K, lambda i, j: float(weighted[i, j]), modes=mode_count,
             kmax=max_rank, aca_eps=aca_eps, method=method)
     else:
@@ -587,7 +587,7 @@ def solve_abe_current_potential(response, target_field, *, reduction=None,
         peak_abs_potential=peak_potential)
 
 
-def solve_abe_bounded_current_potential(response, target_field, *,
+def SolveAbeBoundedCurrentPotential(response, target_field, *,
         lower_potential=None, upper_potential=None, max_iterations=64,
         relaxation=1.0, stagnation_tolerance=1.0e-12, **solve_options
         ) -> AbeBoundedCurrentPotentialSolution:
@@ -606,7 +606,7 @@ def solve_abe_bounded_current_potential(response, target_field, *,
     still map signed material demand to full-strength topology changes and
     re-solve the physical HDiv-MMM system.
 
-    All keyword arguments accepted by :func:`solve_abe_current_potential` are
+    All keyword arguments accepted by :func:`SolveAbeCurrentPotential` are
     accepted through ``solve_options`` except ``precomputed_factor`` (managed
     here), ``maximum_abs_potential`` (use explicit bounds instead), and a
     nontrivial ``reduction``.  Apply ``R`` first and pass the reduced response
@@ -691,7 +691,7 @@ def solve_abe_bounded_current_potential(response, target_field, *,
     stop_reason = "bounded_max_iterations"
     converged = False
     for _ in range(max_iterations):
-        unconstrained = solve_abe_current_potential(
+        unconstrained = SolveAbeCurrentPotential(
             A, target, initial_potential=current,
             precomputed_factor=factor, **solve_options)
         if factor is None:
@@ -738,7 +738,7 @@ def solve_abe_bounded_current_potential(response, target_field, *,
         converged=converged, stop_reason=stop_reason)
 
 
-def aca_tsvd(M, N, entry, modes=None, kmax=None,
+def ACATruncatedSingularValueDecomposition(M, N, entry, modes=None, kmax=None,
              aca_eps=1.0e-4, method="aca_qr_tsvd") -> StreamTSVD:
     """Truncated SVD of an M x N matrix A supplied by the callback ``entry(i,j)``.
 
@@ -824,7 +824,7 @@ def aca_tsvd(M, N, entry, modes=None, kmax=None,
     return StreamTSVD(U=U, S=S, V=V, k_aca=int(k_aca), method="aca_qr_tsvd")
 
 
-def pseudo_inverse_solve(result: StreamTSVD, B, k_mode=None) -> np.ndarray:
+def PseudoInverseSolve(result: StreamTSVD, B, k_mode=None) -> np.ndarray:
     """Least-norm pseudo-inverse solve:  phi = V diag(1/S) U^T B.
 
     Uses the first ``k_mode`` singular triplets (TSVD regularization).
@@ -892,7 +892,7 @@ class RegularizedTSVD:
 
     Special case ``S = I``: ``W = V^T V = I_k`` since ACA+TSVD V columns
     are orthonormal, so ``phi = V Sigma^-1 U^T B`` -- reduces exactly to
-    the standard L2 pseudo-inverse (see ``pseudo_inverse_solve``).
+    the standard L2 pseudo-inverse (see ``PseudoInverseSolve``).
 
     Parameters
     ----------
@@ -921,7 +921,7 @@ class RegularizedTSVD:
     W: np.ndarray = None       # (k, k) = V^T S^-1 V; needed for alpha > 0
 
     @classmethod
-    def from_stiffness(cls, base: "StreamTSVD", S) -> "RegularizedTSVD":
+    def FromStiffness(cls, base: "StreamTSVD", S) -> "RegularizedTSVD":
         """Precompute ``Sinv_V`` and ``W_inv`` from an SPD stiffness ``S``.
 
         Parameters
@@ -1069,10 +1069,10 @@ class RegularizedTSVD:
         return Sinv_V @ y
 
 
-def pseudo_inverse_solve_regularized(result: StreamTSVD, B, S, k_mode=None):
+def PseudoInverseSolveRegularized(result: StreamTSVD, B, S, k_mode=None):
     """One-shot regularised pseudo-inverse solve.
 
-    Builds ``RegularizedTSVD.from_stiffness(result, S)`` and applies
+    Builds ``RegularizedTSVD.FromStiffness(result, S)`` and applies
     it once.  Use ``RegularizedTSVD`` directly when the same ``S`` is
     reused across multiple ``B`` (= Path-A compensated iteration).
 
@@ -1092,7 +1092,7 @@ def pseudo_inverse_solve_regularized(result: StreamTSVD, B, S, k_mode=None):
     ndarray, shape (N,)
         ``phi`` satisfying ``A phi = B`` with minimum ``phi^T S phi``.
     """
-    reg = RegularizedTSVD.from_stiffness(result, S)
+    reg = RegularizedTSVD.FromStiffness(result, S)
     return reg.solve(B, k_mode=k_mode)
 
 
@@ -1100,19 +1100,19 @@ def solve(M, N, entry, B, modes=None, k_mode=None,
           kmax=None, aca_eps=1.0e-4, method="aca_qr_tsvd"):
     """Convenience: (ACA+)+TSVD decompose then pseudo-inverse solve.
     ``method`` selects "aca_qr_tsvd" (ACA+QR+TSVD, default) or "dense" (direct
-    TSVD); see :func:`aca_tsvd`.
+    TSVD); see :func:`ACATruncatedSingularValueDecomposition`.
 
     Returns
     -------
     (phi, result) : (ndarray shape (N,), StreamTSVD)
     """
-    result = aca_tsvd(M, N, entry, modes=modes, kmax=kmax,
+    result = ACATruncatedSingularValueDecomposition(M, N, entry, modes=modes, kmax=kmax,
                       aca_eps=aca_eps, method=method)
-    phi = pseudo_inverse_solve(result, B, k_mode=k_mode)
+    phi = PseudoInverseSolve(result, B, k_mode=k_mode)
     return phi, result
 
 
-def radia_field_kernel(obs_points, sources, component=2, field="b"):
+def RadiaFieldKernel(obs_points, sources, component=2, field="b"):
     """Build a matrix-entry callback from Radia's existing field computation.
 
     ``A(i, j)`` = (``component`` of the ``field``) at observation point i
@@ -1135,7 +1135,7 @@ def radia_field_kernel(obs_points, sources, component=2, field="b"):
     Returns
     -------
     callable
-        ``entry(i, j) -> float`` for use with ``aca_tsvd`` / ``solve``
+        ``entry(i, j) -> float`` for use with ``ACATruncatedSingularValueDecomposition`` / ``solve``
         (M = len(obs_points), N = len(sources)).
     """
     import radia

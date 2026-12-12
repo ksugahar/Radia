@@ -84,7 +84,7 @@ class MotorPortContract:
     def generalized_names(self) -> tuple[str, ...]:
         return self.phase_names + self.eddy_names
 
-    def generalized_voltage(self, phase_voltages) -> np.ndarray:
+    def GeneralizedVoltage(self, phase_voltages) -> np.ndarray:
         result = np.zeros(self.n_generalized)
         result[: self.n_phase] = _vector(
             phase_voltages, self.n_phase, "phase_voltages_V"
@@ -563,7 +563,7 @@ class AnglePeriodicMotorROM:
             return np.zeros(self.ports.n_generalized)
         return self._eval(self.motion_flux_gradient_Wb_per_rad, angle_rad)
 
-    def cogging_coenergy(self, angle_rad: float, *, derivative: int = 0) -> float:
+    def CoggingCoenergy(self, angle_rad: float, *, derivative: int = 0) -> float:
         if self.cogging_coenergy_J is None:
             return 0.0
         return float(self._eval(self.cogging_coenergy_J, angle_rad, derivative))
@@ -577,15 +577,15 @@ class AnglePeriodicMotorROM:
         return (
             self.magnetic_energy(angle_rad, q)
             + float(q @ self.pm_flux(angle_rad))
-            + self.cogging_coenergy(angle_rad)
+            + self.CoggingCoenergy(angle_rad)
         )
 
-    def torque_components(self, angle_rad: float, currents) -> dict[str, float]:
+    def TorqueComponents(self, angle_rad: float, currents) -> dict[str, float]:
         q = _vector(currents, self.ports.n_generalized, "currents")
         reluctance = 0.5 * float(q @ self.inductance(angle_rad, derivative=1) @ q)
         permanent_magnet = float(q @ self.pm_flux(angle_rad, derivative=1))
         motional = float(q @ self._motion_flux_gradient(angle_rad))
-        cogging = self.cogging_coenergy(angle_rad, derivative=1)
+        cogging = self.CoggingCoenergy(angle_rad, derivative=1)
         return {
             "reluctance": reluctance,
             "permanent_magnet": permanent_magnet,
@@ -595,7 +595,7 @@ class AnglePeriodicMotorROM:
             "total": reluctance + permanent_magnet + motional + cogging,
         }
 
-    def virtual_work_torque(
+    def VirtualWorkTorque(
         self,
         angle_rad: float,
         currents,
@@ -611,7 +611,7 @@ class AnglePeriodicMotorROM:
             - self.coenergy(float(angle_rad) - delta, q)
         ) / (2.0 * delta)
 
-    def torque_audit(
+    def TorqueAudit(
         self,
         angle_rad: float,
         currents,
@@ -619,13 +619,13 @@ class AnglePeriodicMotorROM:
         maxwell_torque_Nm: float,
         delta_angle_rad: float = 1.0e-5,
     ) -> dict[str, float]:
-        components = self.torque_components(angle_rad, currents)
+        components = self.TorqueComponents(angle_rad, currents)
         coenergy = (
             components["reluctance"]
             + components["permanent_magnet"]
             + components["cogging"]
         )
-        virtual = self.virtual_work_torque(
+        virtual = self.VirtualWorkTorque(
             angle_rad, currents, delta_angle_rad=delta_angle_rad
         )
         maxwell = float(maxwell_torque_Nm)
@@ -695,7 +695,7 @@ class AnglePeriodicMotorROM:
             self.ports.n_generalized,
             "state.generalized_currents_A",
         )
-        u = self.ports.generalized_voltage(command.phase_voltages_V)
+        u = self.ports.GeneralizedVoltage(command.phase_voltages_V)
         load = float(command.load_torque_Nm)
         ambient = (
             state.temperature_K
@@ -745,7 +745,7 @@ class AnglePeriodicMotorROM:
                 rhs,
             )
             q_mid = 0.5 * (q0 + q_next)
-            components = self.torque_components(theta_mid, q_mid)
+            components = self.TorqueComponents(theta_mid, q_mid)
             components["hysteresis"] = htorque
             components["total"] += htorque
             torque = components["total"]
@@ -784,7 +784,7 @@ class AnglePeriodicMotorROM:
         R_mid = self.resistance(
             theta_mid, 0.5 * (state.temperature_K + temperature1)
         )
-        components = self.torque_components(theta_mid, q_mid)
+        components = self.TorqueComponents(theta_mid, q_mid)
         hysteresis_loss = 0.0
         next_hstate = state.hysteresis_state
         next_hflux = hflux0
@@ -818,13 +818,13 @@ class AnglePeriodicMotorROM:
         stored0 = (
             self.magnetic_energy(theta0, q0)
             + 0.5 * self.inertia_kg_m2 * omega0**2
-            - self.cogging_coenergy(theta0)
+            - self.CoggingCoenergy(theta0)
             + float(state.hysteresis_stored_energy_J)
         )
         stored1 = (
             self.magnetic_energy(theta1, q1)
             + 0.5 * self.inertia_kg_m2 * omega1**2
-            - self.cogging_coenergy(theta1)
+            - self.CoggingCoenergy(theta1)
             + float(next_henergy)
         )
         energy_rate = (stored1 - stored0) / dt
@@ -885,7 +885,7 @@ class AnglePeriodicMotorROM:
             "interpolation": self.inductance_H.diagnostics(),
         }
 
-    def save_npz(self, path) -> str:
+    def SaveNumPyArchive(self, path) -> str:
         """Write the platform-neutral arrays consumed by C/Simulink/FMI wrappers."""
 
         path = Path(path)
@@ -935,7 +935,7 @@ class AnglePeriodicMotorROM:
 
 
 def LoadAnglePeriodicMotorROM(path, *, hysteresis_port=None) -> AnglePeriodicMotorROM:
-    """Reconstruct a motor ROM from :meth:`AnglePeriodicMotorROM.save_npz`.
+    """Reconstruct a motor ROM from :meth:`AnglePeriodicMotorROM.SaveNumPyArchive`.
 
     Hysteresis history is intentionally not serialized.  A hysteretic bundle
     requires an explicit functional hysteresis port at load time; omitting it

@@ -25,7 +25,7 @@ contour family DOES vary smoothly with psi (no level-set topology jumps
 like the Gx fingerprint), so the iteration is expected to actually
 converge here.  This validates the principle "simple coil -> easy
 single-stroke -> Path A converges" from the
-``radia-mcp aca_tsvd(single_stroke)`` discussion.
+``radia-mcp ACATruncatedSingularValueDecomposition(single_stroke)`` discussion.
 
 Run:  python demo_planar_uniform_coil.py [--n 21] [--nlevels 12]
                                           [--compensated-iter N] [--with-peec]
@@ -39,7 +39,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 
-from radia.stream_function import aca_tsvd, pseudo_inverse_solve
+from radia.stream_function import ACATruncatedSingularValueDecomposition, PseudoInverseSolve
 from radia import MU0
 from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 
@@ -239,10 +239,10 @@ def main():
 
     # ------- [1] SF solve via (ACA+)+TSVD --------------------------------
     modes = min(M, N) if args.k <= 0 else min(args.k, M, N)
-    res = aca_tsvd(M, N, entry, modes=modes, kmax=min(M, N),
+    res = ACATruncatedSingularValueDecomposition(M, N, entry, modes=modes, kmax=min(M, N),
                    aca_eps=1.0e-8)
     k_use = res.modes if args.k <= 0 else min(args.k, res.modes)
-    psi = pseudo_inverse_solve(res, B_target, k_mode=k_use)
+    psi = PseudoInverseSolve(res, B_target, k_mode=k_use)
 
     print(f"[1] SF design: plane {args.n}x{args.n} -> N={N} basis loops,"
           f" M={M} target obs at z={args.target_z*1e3:.0f}mm")
@@ -291,7 +291,7 @@ def main():
                 tag = " <-- best"
             print(f"     iter {it+1}: I_w = {I_w_it:.3e},"
                   f" |B_target - chain|/|B_target| = {res_norm:.3e}{tag}")
-            delta_phi = pseudo_inverse_solve(res, residual, k_mode=k_use)
+            delta_phi = PseudoInverseSolve(res, residual, k_mode=k_use)
             psi = psi + args.compensated_step * delta_phi
             psi_xy = psi.reshape(args.n, args.n)
             polylines, dI = contour_polylines_xy(

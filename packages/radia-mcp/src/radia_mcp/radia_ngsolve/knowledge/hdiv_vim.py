@@ -512,7 +512,7 @@ production sizes the far cost is the kernel double sum alone.
 
 Body-only meshes are the native input of this solver: the demag operator
 is an integral equation, so no air mesh, Kelvin-transformation domain, or PML exists to
-re-mesh when the body changes.  `radia.topopt_cad.write_vfrac_exodus`
+re-mesh when the body changes.  `radia.topopt_cad.WriteVolumeFractionExodus`
 writes a density as Sculpt-native volume fractions (`sculpt
 --input_vfrac`).  The caller meshes the body with Sculpt and supplies the
 resulting all-hex mesh as a checked body-only `.vol` (closure, inversion
@@ -521,7 +521,7 @@ returns the uniform-field demag factor, iterations and timings on it.
 
 ### Multi-material
 
-`write_vfrac_exodus` accepts `{material_name: nodal_field}`: every
+`WriteVolumeFractionExodus` accepts `{material_name: nodal_field}`: every
 sub-sample goes to the largest field that clears the level, so the
 fractions PARTITION the body and Sculpt builds a CONFORMAL hex interface
 between the regions (shared nodes -- an STL route would have to boolean

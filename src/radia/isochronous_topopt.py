@@ -1050,7 +1050,7 @@ def ComputeTransferMapReachability(current_response, response_jacobian,
             scaled, full_matrices=False)
         v = vh.T
     else:
-        from .stream_function import aca_tsvd
+        from .stream_function import ACATruncatedSingularValueDecomposition
         available = min(scaled.shape)
         if maximum_rank is None:
             kmax = available
@@ -1059,7 +1059,7 @@ def ComputeTransferMapReachability(current_response, response_jacobian,
             if kmax < 1:
                 raise ValueError("maximum_rank must be positive")
             kmax = min(kmax, available)
-        decomposition = aca_tsvd(
+        decomposition = ACATruncatedSingularValueDecomposition(
             scaled.shape[0], scaled.shape[1],
             lambda row, column: scaled[row, column],
             modes=kmax, kmax=kmax, aca_eps=aca_eps,
@@ -2302,7 +2302,7 @@ def OptimizeDensity(problem, state_load, objective_load, constraint_loads=(),
     weighted-mass assembly and ``1 + n_constraints``
     warm-started CG solves (:meth:`DensityAdjointVIM.linearize`), one
     element-wise Integrate per functional, and a milliseconds HiGHS LP
-    (:func:`radia.topology_optimization.solve_lp_update` with the constraint
+    (:func:`radia.topology_optimization.SolveLinearProgramUpdate` with the constraint
     rows in its ``A_ub`` slot, normalized to O(1) -- Tesla-scale rows sit
     below HiGHS's absolute feasibility tolerance and read as noise).
 
@@ -2332,7 +2332,7 @@ def OptimizeDensity(problem, state_load, objective_load, constraint_loads=(),
     timings are recorded in the history; benchmark-grade timings belong on
     the quiet compute hosts, per the repository benchmark policy.
     """
-    from .topology_optimization import LPUpdate, solve_lp_update
+    from .topology_optimization import LPUpdate, SolveLinearProgramUpdate
 
     constraint_loads = list(constraint_loads)
     targets = np.asarray(targets, dtype=float).ravel()
@@ -2600,7 +2600,7 @@ def OptimizeDensity(problem, state_load, objective_load, constraint_loads=(),
                              or np.all(np.abs(viol) <= band) else "restore")
                 A_ub, b_ub = lp_rows(bands_eff)
                 try:
-                    update = solve_lp_update(rho, lp_objective, volumes,
+                    update = SolveLinearProgramUpdate(rho, lp_objective, volumes,
                                              raw_volume_max if transformed_volume
                                              else volume_max, move_limit=move,
                                              A_ub=A_ub, b_ub=b_ub)
@@ -2608,7 +2608,7 @@ def OptimizeDensity(problem, state_load, objective_load, constraint_loads=(),
                     bands_eff = np.maximum(band, np.abs(viol))
                     band_mode = "hold"
                     A_ub, b_ub = lp_rows(bands_eff)
-                    update = solve_lp_update(rho, lp_objective, volumes,
+                    update = SolveLinearProgramUpdate(rho, lp_objective, volumes,
                                              raw_volume_max if transformed_volume
                                              else volume_max, move_limit=move,
                                              A_ub=A_ub, b_ub=b_ub)

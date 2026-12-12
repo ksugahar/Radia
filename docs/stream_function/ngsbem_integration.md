@@ -103,7 +103,7 @@ This means our SF inverse design (off-surface targets) stays on the
 **(A) path**: callback into HACApK from a per-`(target, basis)`
 integration (our current `demo_planar_uniform_fem_psi_aca.py`).  The
 callback contract is identical in shape — `entry(i, j) -> float` —
-just hosted by `radia.stream_function.aca_tsvd` instead of
+just hosted by `radia.stream_function.ACATruncatedSingularValueDecomposition` instead of
 `ngsolve.bem.IntegralOperator`.
 
 For SURFACE-TO-SURFACE applications (= inductance extraction, mutual
@@ -132,7 +132,7 @@ acceleration.  Different layer, different geometry class.
 If/when Joachim's H-matrix support in `ngsolve.bem` is fleshed out:
 
   - For surface-to-surface (standard BEM): drop-in replacement of
-    `radia.stream_function.aca_tsvd` with `ngsolve.bem` H-matrix.
+    `radia.stream_function.ACATruncatedSingularValueDecomposition` with `ngsolve.bem` H-matrix.
     Saves the per-entry numerical integration cost (huge for
     material kernels).
   - For SF inverse design (off-surface targets): KEEP the (A) callback
@@ -158,7 +158,7 @@ def entry(i, j):
                          np.array([j], dtype=np.int32))
     return float(np.asarray(M)[0, 0])
 
-# Rest (radia.stream_function.aca_tsvd, Path-A, ...) unchanged
+# Rest (radia.stream_function.ACATruncatedSingularValueDecomposition, Path-A, ...) unchanged
 ```
 
 ## Cross-reference

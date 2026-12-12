@@ -118,7 +118,7 @@ def test_hcurl_hex_driver_rebuilds_step_inputs_after_mesh_update(monkeypatch):
     def fake_driver(initial_state,*,linearize_step,**kwargs):
         assert initial_state is states[0] and kwargs["sentinel"]==7
         return [linearize_step(state) for state in states]
-    monkeypatch.setattr(sm,"optimize_hex_sheet_topology",fake_driver)
+    monkeypatch.setattr(sm,"OptimizeHexahedralSheetTopology",fake_driver)
     result=OptimizeHCurlEddyBubbleHexahedralSheet(states[0],
         build_step_inputs=lambda state:{"token":state.mesh.name},sentinel=7)
     assert result==["step","step"]

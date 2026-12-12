@@ -68,7 +68,7 @@ def _solve_motor_hdiv_reduced(
         if msh_output:
             from radia.gmsh_post_export import GmshPostExport
 
-            state = motor.solve_angle(float(rotor_angles[-1]), field_global)
+            state = motor.SolveAngle(float(rotor_angles[-1]), field_global)
             magnetization = ng.GridFunction(motor.body.fes)
             magnetization.vec.FV().NumPy()[:] = state.coefficients
             magnetization_3d = ng.CoefficientFunction(

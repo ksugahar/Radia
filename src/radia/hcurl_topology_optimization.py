@@ -474,7 +474,7 @@ def LinearizeAndSolveHCurlSheetJouleLinearProgram(
     explicitly through ``additional_sheet_gradient``; they are never silently
     replaced by zero physics.
     """
-    from .sheet_metal_optimization import solve_sheet_metal_lp
+    from .sheet_metal_optimization import SolveSheetMetalLinearProgram
 
     linearization = LinearizeHCurlMultifrequencyJouleLossFromNGSolve(
         mesh=mesh, fes=fes, vectors=vectors, interaction=interaction,
@@ -493,7 +493,7 @@ def LinearizeAndSolveHCurlSheetJouleLinearProgram(
         if extra.shape != (3*n,):
             raise ValueError(f"additional_sheet_gradient must have shape ({3*n},)")
         sheet_gradient = sheet_gradient + extra
-    update = solve_sheet_metal_lp(
+    update = SolveSheetMetalLinearProgram(
         state.normal_displacement, state.thickness, state.activation,
         sheet_gradient, area, volume_max=volume_max,
         displacement_move=displacement_move, thickness_move=thickness_move,
@@ -508,7 +508,7 @@ def LinearizeAndSolveHCurlActivationSheetJouleLinearProgram(
     area, volume_max, activation_move, inductance_power=1.0, materials=None,
 ) -> HCurlSheetLPStep:
     """Close pure material-topology sensitivities into activation-only LP."""
-    from .sheet_metal_optimization import solve_sheet_metal_lp
+    from .sheet_metal_optimization import SolveSheetMetalLinearProgram
 
     linearization = LinearizeHCurlMultifrequencyActivationJouleLossFromNGSolve(
         mesh=mesh, fes=fes, vectors=vectors, interaction=interaction,
@@ -521,7 +521,7 @@ def LinearizeAndSolveHCurlActivationSheetJouleLinearProgram(
         raise RuntimeError("activation gradient and sheet-cell count differ")
     gradient = np.r_[np.zeros(2*n), linearization.gradient]
     frozen_move = np.finfo(float).eps
-    update = solve_sheet_metal_lp(
+    update = SolveSheetMetalLinearProgram(
         state.normal_displacement, state.thickness, state.activation,
         gradient, area, volume_max=volume_max, displacement_move=frozen_move,
         thickness_move=frozen_move, activation_move=activation_move,
@@ -542,7 +542,7 @@ def OptimizeHCurlEddyBubbleHexahedralSheet(
     returned step already exposes the ``.update`` contract consumed by the
     shared HEX-sheet driver.
     """
-    from .sheet_metal_optimization import optimize_hex_sheet_topology
+    from .sheet_metal_optimization import OptimizeHexahedralSheetTopology
 
     if not callable(build_step_inputs):
         raise TypeError("build_step_inputs must be callable")
@@ -555,7 +555,7 @@ def OptimizeHCurlEddyBubbleHexahedralSheet(
         inputs.setdefault("mesh", state.mesh)
         return LinearizeAndSolveHCurlSheetJouleLinearProgram(**inputs)
 
-    return optimize_hex_sheet_topology(
+    return OptimizeHexahedralSheetTopology(
         initial_state, linearize_step=linearize_step, **hex_driver_options
     )
 
@@ -564,7 +564,7 @@ def OptimizeHCurlEddyBubbleActivationHexahedralSheet(
     initial_state, *, build_step_inputs, **hex_driver_options,
 ):
     """Run pure activation topology with deform-first/Cubit remeshing."""
-    from .sheet_metal_optimization import optimize_hex_sheet_topology
+    from .sheet_metal_optimization import OptimizeHexahedralSheetTopology
 
     if not callable(build_step_inputs):
         raise TypeError("build_step_inputs must be callable")
@@ -577,7 +577,7 @@ def OptimizeHCurlEddyBubbleActivationHexahedralSheet(
         inputs.setdefault("mesh", state.mesh)
         return LinearizeAndSolveHCurlActivationSheetJouleLinearProgram(**inputs)
 
-    return optimize_hex_sheet_topology(
+    return OptimizeHexahedralSheetTopology(
         initial_state, linearize_step=linearize_step, **hex_driver_options
     )
 

@@ -20,8 +20,8 @@ of coil design, generalised to any Radia source family.
   [`regularization.ipynb`](stream_function/regularization.ipynb), and
   [`deformation.ipynb`](stream_function/deformation.ipynb)
 - Tests: `tests/test_stream_function.py`
-- MCP knowledge: `aca_tsvd(topic=session_2026_05_30)` for the full session-log
-  narrative; `aca_tsvd(topic=single_stroke)` for the chain construction detail.
+- MCP knowledge: `ACATruncatedSingularValueDecomposition(topic=session_2026_05_30)` for the full session-log
+  narrative; `ACATruncatedSingularValueDecomposition(topic=single_stroke)` for the chain construction detail.
 
 ## 1. Problem
 
@@ -125,11 +125,11 @@ numerical algorithm is the TSVD recompression, which HACApK does not provide.
 
 ```python
 from radia.stream_function import (
-    aca_tsvd, pseudo_inverse_solve, solve, radia_field_kernel, StreamTSVD,
+    ACATruncatedSingularValueDecomposition, PseudoInverseSolve, solve, RadiaFieldKernel, StreamTSVD,
 )
 ```
 
-### `aca_tsvd(M, N, entry, modes=None, kmax=None, aca_eps=1e-4, method="aca_qr_tsvd") -> StreamTSVD`
+### `ACATruncatedSingularValueDecomposition(M, N, entry, modes=None, kmax=None, aca_eps=1e-4, method="aca_qr_tsvd") -> StreamTSVD`
 
 (ACA+)+TSVD of the `M x N` matrix whose entries are returned by
 `entry(i, j) -> float` (0-based `i in [0,M)`, `j in [0,N)`). `entry` is called
@@ -146,16 +146,16 @@ on demand by ACA+, not over the full grid.
 Returns a `StreamTSVD` with `U (M,modes)`, `S (modes,)`, `V (N,modes)` (row-major
 NumPy arrays), `k_aca`, and `method`.
 
-### `pseudo_inverse_solve(result, B, k_mode=None) -> phi`
+### `PseudoInverseSolve(result, B, k_mode=None) -> phi`
 
 `phi = V diag(1/S) U^T B` using the first `k_mode` modes (default `result.modes`).
 `B` has length `M`; returns `phi` of length `N`.
 
 ### `solve(M, N, entry, B, modes=None, k_mode=None, ...) -> (phi, result)`
 
-Convenience: `aca_tsvd` then `pseudo_inverse_solve`.
+Convenience: `ACATruncatedSingularValueDecomposition` then `PseudoInverseSolve`.
 
-### `radia_field_kernel(obs_points, sources, component=2, field="b") -> entry`
+### `RadiaFieldKernel(obs_points, sources, component=2, field="b") -> entry`
 
 Builds the `entry(i, j)` callback from a list of Radia object handles via
 `radia.Field`: `A(i,j) = (component of field) at obs_points[i] from sources[j]`.
@@ -166,14 +166,14 @@ Radia field id (`"b"`, `"h"`, `"a"`, ...).
 
 ```python
 import numpy as np, radia as rad
-from radia.stream_function import aca_tsvd, pseudo_inverse_solve, radia_field_kernel
+from radia.stream_function import ACATruncatedSingularValueDecomposition, PseudoInverseSolve, RadiaFieldKernel
 
 loops = [rad.FilamentCurrent(square_loop(c), 1.0) for c in centers]   # N current loops
 obs   = ...                                                     # (M,3) field points
 
-entry = radia_field_kernel(obs, loops, component=2)             # A(i,j) = Bz_i(loop_j)
-res   = aca_tsvd(len(obs), len(loops), entry, modes=20)
-phi   = pseudo_inverse_solve(res, B_target, k_mode=10)          # loop currents
+entry = RadiaFieldKernel(obs, loops, component=2)             # A(i,j) = Bz_i(loop_j)
+res   = ACATruncatedSingularValueDecomposition(len(obs), len(loops), entry, modes=20)
+phi   = PseudoInverseSolve(res, B_target, k_mode=10)          # loop currents
 ```
 
 ### Headless CLI (Stage 2): `calc_stream_coil.py`

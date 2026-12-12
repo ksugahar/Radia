@@ -78,8 +78,8 @@ def test_two_stage_facade_runs_lego_before_shape_and_checks_final_bands(
         return shape
 
     monkeypatch.setattr(mmm, "grow_hdiv_mmm_by_superposition", fake_lego)
-    monkeypatch.setattr(mmm, "optimize_topology_preserving_shape", fake_shape)
-    result = mmm.optimize_mmm_topology(
+    monkeypatch.setattr(mmm, "OptimizeTopologyPreservingShape", fake_shape)
+    result = mmm.OptimizeMMMTopology(
         lego_options={"marker": 17},
         build_shape_state=build_shape,
         linearize_shape_step="linearize",
@@ -112,10 +112,10 @@ def test_two_stage_facade_does_not_claim_acceptance_without_band_checker(
     monkeypatch.setattr(
         mmm, "grow_hdiv_mmm_by_superposition", lambda **kwargs: generation)
     monkeypatch.setattr(
-        mmm, "optimize_topology_preserving_shape",
+        mmm, "OptimizeTopologyPreservingShape",
         lambda initial, **kwargs: shape)
 
-    result = mmm.optimize_mmm_topology(
+    result = mmm.OptimizeMMMTopology(
         lego_options={},
         build_shape_state=lambda observed: state,
         linearize_shape_step=object(),
@@ -129,7 +129,7 @@ def test_two_stage_facade_does_not_claim_acceptance_without_band_checker(
 
 def test_two_stage_facade_rejects_sculpt_core_policy_and_reserved_overrides():
     with pytest.raises(ValueError, match="Sculpt"):
-        mmm.optimize_mmm_topology(
+        mmm.OptimizeMMMTopology(
             lego_options={},
             build_shape_state=object(),
             linearize_shape_step=object(),
@@ -146,7 +146,7 @@ def test_two_stage_facade_rejects_sculpt_core_policy_and_reserved_overrides():
         original = mmm.grow_hdiv_mmm_by_superposition
         try:
             mmm.grow_hdiv_mmm_by_superposition = lambda **kwargs: generation
-            mmm.optimize_mmm_topology(
+            mmm.OptimizeMMMTopology(
                 lego_options={},
                 build_shape_state=lambda observed: state,
                 linearize_shape_step=object(),

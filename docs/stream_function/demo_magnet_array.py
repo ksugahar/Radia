@@ -3,7 +3,7 @@
 This is the SAME solver as `demo_coil_field_synthesis.py`, but the basis
 sources are permanent-magnet cubes (`radia.MagnetBox`) instead of current
 loops.  The matrix entry now comes from Radia's fixed-magnet field -- again via
-`radia_field_kernel` + `radia.Field`, with zero
+`RadiaFieldKernel` + `radia.Field`, with zero
 changes to the solver.  This demonstrates that the (ACA+)+TSVD machinery is
 kernel-agnostic: it serves coils and magnetic materials alike.
 
@@ -17,7 +17,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 
 import radia
-from radia.stream_function import aca_tsvd, pseudo_inverse_solve, radia_field_kernel
+from radia.stream_function import ACATruncatedSingularValueDecomposition, PseudoInverseSolve, RadiaFieldKernel
 
 
 def main():
@@ -45,11 +45,11 @@ def main():
         M = obs.shape[0]
 
         # --- matrix entry from Radia's fixed-magnet field --------------------
-        entry = radia_field_kernel(obs, sources, component=2, field="b")
+        entry = RadiaFieldKernel(obs, sources, component=2, field="b")
         A = np.array([[entry(i, j) for j in range(N)] for i in range(M)])
 
         # --- (ACA+)+TSVD factorization ---------------------------------------
-        res = aca_tsvd(M, N, entry, modes=min(M, N), kmax=min(M, N),
+        res = ACATruncatedSingularValueDecomposition(M, N, entry, modes=min(M, N), kmax=min(M, N),
                        aca_eps=1.0e-8)
         Alr = res.U @ np.diag(res.S) @ res.V.T
         recon = np.linalg.norm(A - Alr) / np.linalg.norm(A)
@@ -65,7 +65,7 @@ def main():
         rng = np.random.default_rng(0)
         phi0 = rng.standard_normal(N)
         B = A @ phi0
-        phi = pseudo_inverse_solve(res, B, k_mode=res.k_aca)
+        phi = PseudoInverseSolve(res, B, k_mode=res.k_aca)
         solve_err = np.linalg.norm(A @ phi - B) / np.linalg.norm(B)
         print(f"least-norm solve ||A phi - B|| / ||B|| = {solve_err:.3e} "
               f"(||phi||={np.linalg.norm(phi):.3e}, ||phi0||={np.linalg.norm(phi0):.3e})")

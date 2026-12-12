@@ -134,7 +134,7 @@ def _sf_design():
     from demo_sf_to_peec_gx import (
         loop_corners, make_dsv, _loop_Hz, contour_polylines_phi_z,
     )
-    from radia.stream_function import aca_tsvd, pseudo_inverse_solve
+    from radia.stream_function import ACATruncatedSingularValueDecomposition, PseudoInverseSolve
 
     a, L, Gx, dsv = 0.15, 0.50, 1.0, 0.10
     nphi, nz, nlevels = 24, 40, 12
@@ -152,9 +152,9 @@ def _sf_design():
     def entry(i, j):
         return _loop_Hz(obs[i], corners[j])
 
-    res = aca_tsvd(M, N, entry, modes=min(M, N), kmax=min(M, N),
+    res = ACATruncatedSingularValueDecomposition(M, N, entry, modes=min(M, N), kmax=min(M, N),
                    aca_eps=1e-8)
-    psi = pseudo_inverse_solve(res, B, k_mode=res.modes).reshape(nz, nphi)
+    psi = PseudoInverseSolve(res, B, k_mode=res.modes).reshape(nz, nphi)
     polylines, dI, _ = contour_polylines_phi_z(psi, phi_grid, z_grid, nlevels)
     return polylines, dI, a, L
 
@@ -316,7 +316,7 @@ def build_chain_msh(out_msh, show_cylinder=True):
         single_stroke_chain_phi_z, single_stroke_lobe_chain_phi_z,
         single_stroke_kuijpers_chain_phi_z, chain_phi_z_to_3d,
     )
-    from radia.stream_function import aca_tsvd, pseudo_inverse_solve
+    from radia.stream_function import ACATruncatedSingularValueDecomposition, PseudoInverseSolve
 
     a, L, Gx, dsv = 0.15, 0.50, 1.0, 0.10
     nphi, nz, nlevels = 24, 40, 12
@@ -334,9 +334,9 @@ def build_chain_msh(out_msh, show_cylinder=True):
     def entry(i, j):
         return _loop_Hz(obs[i], corners[j])
 
-    res = aca_tsvd(M, N, entry, modes=min(M, N), kmax=min(M, N),
+    res = ACATruncatedSingularValueDecomposition(M, N, entry, modes=min(M, N), kmax=min(M, N),
                    aca_eps=1e-8)
-    psi = pseudo_inverse_solve(res, B, k_mode=res.modes).reshape(nz, nphi)
+    psi = PseudoInverseSolve(res, B, k_mode=res.modes).reshape(nz, nphi)
     polys, _, _ = contour_polylines_phi_z(psi, phi_grid, z_grid, nlevels)
     # default = Kuijpers 2023 Method-1 inspired chain (per-lobe cut line,
     # straight 'rung' blends between contours -- the cleanest of the three

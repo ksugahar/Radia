@@ -60,10 +60,10 @@ def run(args):
     from radia import MU0
     from radia.isochronous_topopt import UniformFieldLoad
     from radia.topology_optimization import (
-        hdiv_mmm_removal_group_responses,
-        linearize_hdiv_mmm_element_generation,
-        ngsolve_discontinuous_element_dof_blocks,
-        solve_hdiv_mmm_active_elements,
+        ComputeHDivMMMRemovalGroupResponses,
+        LinearizeHDivMMMElementGeneration,
+        NGSolveDiscontinuousElementDegreeOfFreedomBlocks,
+        SolveHDivMMMActiveElements,
     )
     from radia.vim._vim import build_charge_gram
 
@@ -105,10 +105,10 @@ def run(args):
                    dtype=float) / volumes
         for coordinate in (ng.x, ng.y, ng.z)
     ])
-    blocks = ngsolve_discontinuous_element_dof_blocks(fes)
+    blocks = NGSolveDiscontinuousElementDegreeOfFreedomBlocks(fes)
 
     state_unit, response_unit, initial_iterations = (
-        solve_hdiv_mmm_active_elements(
+        SolveHDivMMMActiveElements(
             charge_gram=gram, fes=fes, inv_chi=1.0/(args.mu_r-1.0),
             rhs=rhs, response_matrix=field_rows,
             active_elements=active, incident_response=incident,
@@ -169,7 +169,7 @@ def run(args):
     target_active = active.copy()
     target_active[target_elements] = False
     target_state_unit, target_response_unit, target_iterations = (
-        solve_hdiv_mmm_active_elements(
+        SolveHDivMMMActiveElements(
             charge_gram=gram, fes=fes, inv_chi=1.0/(args.mu_r-1.0),
             rhs=rhs, response_matrix=field_rows,
             active_elements=target_active, incident_response=incident,
@@ -198,7 +198,7 @@ def run(args):
         # solve per candidate group.
         retained_active = active.copy()
         retained_active[design_ids] = False
-        schur = linearize_hdiv_mmm_element_generation(
+        schur = LinearizeHDivMMMElementGeneration(
             charge_gram=gram, fes=fes,
             inv_chi=1.0/(args.mu_r-1.0), rhs=rhs,
             response_matrix=field_rows,
@@ -217,7 +217,7 @@ def run(args):
                                   design_ids, args.target_cell_count))
         combined_groups = (singleton_groups if args.target_cell_count == 1
                            else singleton_groups + oracle_groups)
-        removal_oracle = hdiv_mmm_removal_group_responses(
+        removal_oracle = ComputeHDivMMMRemovalGroupResponses(
             schur, combined_groups, full_elements=design_ids)
         t_removal_oracle = time.perf_counter()
         schur_reduction_seconds = t_schur_built-t_target
@@ -313,7 +313,7 @@ def run(args):
     final_active = active.copy()
     final_active[selected_elements] = False
     final_state_unit, final_response_unit, final_iterations = (
-        solve_hdiv_mmm_active_elements(
+        SolveHDivMMMActiveElements(
             charge_gram=gram, fes=fes, inv_chi=1.0/(args.mu_r-1.0),
             rhs=rhs, response_matrix=field_rows,
             active_elements=final_active, incident_response=incident,

@@ -120,7 +120,7 @@ def test_separate_line_writer_preserves_fields(tmp_path):
 def test_streamfunction_wire_writer_opens_in_gmsh(tmp_path):
     # Execute the production function without importing unrelated solver kernels.
     tree = ast.parse((ROOT / 'src/radia/streamfunction_volume.py').read_text(encoding='utf-8'))
-    function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'write_wires_msh')
+    function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'WriteWiresGmshMesh')
     namespace = {'math': math}
     exec(compile(ast.Module(body=[function], type_ignores=[]), str(ROOT / 'src/radia/streamfunction_volume.py'), 'exec'), namespace)
     path = tmp_path / 'wires.msh'

@@ -30,8 +30,8 @@ from .topology_optimization import (
     HDivMMMGenerationResult,
     TSVDElementCandidateSelection,
     grow_hdiv_mmm_by_superposition,
-    ngsolve_growth_topology,
-    select_tsvd_element_candidates,
+    NGSolveGrowthTopology,
+    SelectTruncatedSingularValueDecompositionElementCandidates,
 )
 
 _ALL_TRANSFER_ENTRIES = tuple(
@@ -1265,7 +1265,7 @@ def RunTransferMatrixMaterialInversePipeline(
     difference = np.asarray(targets - realized, dtype=float)
     normalized_difference = difference / matrix_bands
 
-    selection = select_tsvd_element_candidates(
+    selection = SelectTruncatedSingularValueDecompositionElementCandidates(
         current_response=current,
         response_target=correction.target_field_response,
         response_band=correction.field_response_band,
@@ -1736,7 +1736,7 @@ def OptimizeHDivMMMMagnetToMeasuredMedianPlane(
         generation=generation,
         realized_field_response_t=np.ascontiguousarray(realized),
         maximum_measurement_band_ratio=ratio,
-        topology=ngsolve_growth_topology(fes.mesh, generation.active_elements),
+        topology=NGSolveGrowthTopology(fes.mesh, generation.active_elements),
     )
 
 
@@ -1836,7 +1836,7 @@ def OptimizeHDivMMMMagnetFromTransferMatrix(
         for row, column in objective.response_entries])
     transfer_ratio = float(np.max(np.abs(
         (transfer.response - target_values) / target_band)))
-    topology = ngsolve_growth_topology(fes.mesh, generation.active_elements)
+    topology = NGSolveGrowthTopology(fes.mesh, generation.active_elements)
     return AcceleratorMagnetTopologyResult(
         objective, generation, np.asarray(raw, dtype=float),
         np.asarray(transfer.matrix, dtype=float), orbit_ratio,
@@ -1958,7 +1958,7 @@ def OptimizeHDivMMMMagnetFromTransferMatrices(
     realized_symplectic = np.asarray([
         StaticMagnetSymplecticResidual(matrix)
         for matrix in realized_matrices])
-    topology = ngsolve_growth_topology(fes.mesh, generation.active_elements)
+    topology = NGSolveGrowthTopology(fes.mesh, generation.active_elements)
     return MultiMomentumAcceleratorMagnetTopologyResult(
         objective, generation, tuple(np.asarray(value, dtype=float)
                                      for value in split),

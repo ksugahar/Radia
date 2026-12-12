@@ -17,7 +17,7 @@ Maintained demo sources live under docs/stream_function; validation runners
 live under validation_test/stream_function. Tests: tests/test_stream_function.py.
 
 The MCP server exposes this via ``streamfunction(topic=...)`` on the
-streamfunction domain (radia-mcp.optimize coil profile) (moved from radia-ngsolve aca_tsvd in 2026-06).
+streamfunction domain (radia-mcp.optimize coil profile) (moved from radia-ngsolve ACATruncatedSingularValueDecomposition in 2026-06).
 Topics: overview,
 method, api, kernel_agnostic, performance, cmaes, validation, literature
 (stream function method theory + Turner/Peeren/Abe-DUCAS lineage), workflow
@@ -101,33 +101,33 @@ ACA_TSVD_API = r"""
 # Python API (radia.stream_function)
 
     from radia.stream_function import (
-        aca_tsvd, pseudo_inverse_solve, solve, radia_field_kernel, StreamTSVD,
+        ACATruncatedSingularValueDecomposition, PseudoInverseSolve, solve, RadiaFieldKernel, StreamTSVD,
     )
 
-## aca_tsvd(M, N, entry, modes=None, kmax=None, aca_eps=1e-4, method=3) -> StreamTSVD
+## ACATruncatedSingularValueDecomposition(M, N, entry, modes=None, kmax=None, aca_eps=1e-4, method=3) -> StreamTSVD
   entry(i, j) -> float : A(i,j), 0-based i in [0,M), j in [0,N).  Called on
   demand by ACA+ (O(k_aca(M+N)) calls, not M*N).
   Returns StreamTSVD: U (M,modes) row-major, S (modes,), V (N,modes) row-major,
   k_aca, method.  modes clamped to k_aca; kmax default min(M,N).
 
-## pseudo_inverse_solve(result, B, k_mode=None) -> phi
+## PseudoInverseSolve(result, B, k_mode=None) -> phi
   phi = V diag(1/S) U^T B using the first k_mode modes (default result.modes).
   For truncated-Tikhonov damping do it yourself from result.U/S/V:
     f = S/(S^2 + lam^2);  phi = V[:, :k] @ (f[:k] * (U[:, :k].T @ B))
 
 ## solve(M, N, entry, B, modes=None, k_mode=None, ...) -> (phi, result)
-  Convenience: aca_tsvd then pseudo_inverse_solve.
+  Convenience: ACATruncatedSingularValueDecomposition then PseudoInverseSolve.
 
-## radia_field_kernel(obs_points, sources, component=2, field="b") -> entry
+## RadiaFieldKernel(obs_points, sources, component=2, field="b") -> entry
   Builds entry(i,j) = (component of field) at obs_points[i] from Radia object
   sources[j] via radia.Field.  Reuses Radia's existing field for ANY source
   (coils, permanent magnets, soft iron).  component 0/1/2 = x/y/z.
 
 ## Example
 
-    entry = radia_field_kernel(obs, loops, component=2)   # A(i,j)=Bz_i(loop_j)
-    res   = aca_tsvd(len(obs), len(loops), entry, modes=20)
-    phi   = pseudo_inverse_solve(res, B_target, k_mode=10) # loop currents
+    entry = RadiaFieldKernel(obs, loops, component=2)   # A(i,j)=Bz_i(loop_j)
+    res   = ACATruncatedSingularValueDecomposition(len(obs), len(loops), entry, modes=20)
+    phi   = PseudoInverseSolve(res, B_target, k_mode=10) # loop currents
 """
 
 
@@ -142,7 +142,7 @@ field computation:
   permanent magnets / soft iron -> HDiv-VIM surface-charge field
                                    (MagnetBox, Hexahedron, ...)
 
-Use radia_field_kernel(obs, sources, ...) to build the callback from Radia
+Use RadiaFieldKernel(obs, sources, ...) to build the callback from Radia
 object handles -- there is no coil/magnet-specific code in the solver.
 
 Why this matters (history, 2026-05-29):
@@ -348,7 +348,7 @@ kernel-agnostic re-implementation of exactly this CP+TSVD solve.
     node weights W_I suppress peaked currents; eigenmode strength
     D_i = u_i^T W_B B_TG; pick MD so residual peak-to-peak < eps.
   Mapping to us: Abe MD <-> our truncation `k_mode`; Abe A response matrix <->
-  our radia_field_kernel; Abe node weights <-> optional W in the solve.  We ADD
+  our RadiaFieldKernel; Abe node weights <-> optional W in the solve.  We ADD
   ACA+ acceleration (Abe forms A densely) and make A a generic callback so the
   same code drives coils AND magnets/iron.  The lab f90 coil_solver.f90
   (method_aca_tsvd_1/2) we validate against is a DUCAS-lineage code.
@@ -475,7 +475,7 @@ connection-optimisation loop tractable.
     is the natural sequel to SA-25-020 "ACA stream function + CMA-ES".
   E (kernel-agnostic generality) -- single-stroke design WITH magnetic
     materials (iron yoke / active shield) and on NON-cylindrical /
-    conformal surfaces, using radia_field_kernel (fixed-magnetization Radia field evaluator).  Free-space
+    conformal surfaces, using RadiaFieldKernel (fixed-magnetization Radia field evaluator).  Free-space
     Biot-Savart SFM tools (Turner/Peeren/Kuijpers) do not address this
     setup, so it is the natural application area for our callback-based
     pipeline.  Originality of this scope in OSS subject to literature
@@ -913,7 +913,7 @@ via the same callback contract.  FMM stays in ngsolve.bem because
 its math is kernel-specific.
 
 **This validates Radia's (A) path retroactively**: the
-``radia.stream_function.aca_tsvd`` entry-function contract
+``radia.stream_function.ACATruncatedSingularValueDecomposition`` entry-function contract
 ``entry(i, j) -> float`` is the same shape as ngsolve.bem's
 ``CalcSubMatrix`` (just block of size 1).  When we swap the interim
 ``LinearForm`` matrix assembly for the ngsolve.bem operator, the
@@ -995,12 +995,12 @@ then benchmark on large M and the cylindrical Gx fingerprint.
 
 In parallel with the ngsolve.bem wait, the (A) path -- "wrap the FE
 matrix as a per-entry callback for the existing
-``radia.stream_function.aca_tsvd`` (HACApK ACA+ + Method-3 TSVD)"
+``radia.stream_function.ACATruncatedSingularValueDecomposition`` (HACApK ACA+ + Method-3 TSVD)"
 -- has been implemented and validated:
 
   - ``demo_planar_uniform_fem_psi_aca.py``: M=25 x N_free=1773 FE
     matrix is built via the interim LinearForm path, wrapped as
-    ``entry(i, j) -> float``, passed to ``aca_tsvd(M, N, entry,
+    ``entry(i, j) -> float``, passed to ``ACATruncatedSingularValueDecomposition(M, N, entry,
     modes=M, kmax=min(M,N), aca_eps=1e-10, method=3)``.
   - ``k_aca = 25`` (full-rank for M-bounded matrix), factorisation
     time 0.033 s.
@@ -1012,7 +1012,7 @@ matrix as a per-entry callback for the existing
     of the ACA+ truncation, but the factorisation is re-used at
     ~1 ms per back-substitution).
   - Identical pipeline shape to the basis-loop demo: same
-    ``entry`` contract, same ``pseudo_inverse_solve`` API, same
+    ``entry`` contract, same ``PseudoInverseSolve`` API, same
     Path-A loop.  This is the empirical confirmation that the
     callback contract carries over.
 
@@ -1297,7 +1297,7 @@ The infrastructure mirrors the SA-25-020 "(ACA+)+TSVD + CMA-ES" pattern
 choices on the inner side.
 
   (e) ``--regularize l2_aca``: routes the L2 (Euclidean min-norm) solve
-      through ``radia.stream_function.aca_tsvd`` (HACApK ACA+ + Method-3
+      through ``radia.stream_function.ACATruncatedSingularValueDecomposition`` (HACApK ACA+ + Method-3
       TSVD).  Validated 2026-05-30 on the planar uniform-Bz demo:
       RMS identical to ``np.linalg.lstsq`` (1.78 % vs 1.78 %) and Path-A
       cache-friendly.  Slightly slower at M=25 (1.12 s vs 0.92 s)
@@ -1440,13 +1440,13 @@ check pending):
     H-matrix solver, callback via ``HACApK_set_entry_func``.
   - Radia (ESRF + Sugahara Lab): HDiv-VIM charge-Gram / Radia field kernels,
     PEEC, single-stroke chain construction, Path-A iteration,
-    kernel-agnostic ``radia.stream_function.aca_tsvd``.
+    kernel-agnostic ``radia.stream_function.ACATruncatedSingularValueDecomposition``.
 
 Value of the integration:
 
   1. Callback-contract alignment -- ngsolve.bem ``CalcSubMatrix``,
      HACApK ``HACApK_set_entry_func``, and
-     ``radia.stream_function.aca_tsvd(entry)`` are all
+     ``radia.stream_function.ACATruncatedSingularValueDecomposition(entry)`` are all
      ``entry(i, j) -> float`` (or block-form) compatible.  This
      alignment is upstream-organic; we provide the SF-coil-design
      glue that uses it.
@@ -1461,7 +1461,7 @@ Value of the integration:
      A commercial FE package with an optimization module is comparable in scope
      but closed source.
   4. Active upstream alignment -- NGSolve 6.2.2604+ shipped the
-     ``ngsolve.bem`` HTool bridge that our ``aca_tsvd`` callback
+     ``ngsolve.bem`` HTool bridge that our ``ACATruncatedSingularValueDecomposition`` callback
      contract is structurally compatible with.
 
 For the paper:
@@ -1533,13 +1533,13 @@ Shipped as ``radia.stream_function.RegularizedTSVD`` (radia 4.83.0+):
         W_inv: ndarray              # (k, k) precomputed (V^T S^-1 V)^-1
 
         @classmethod
-        def from_stiffness(cls, base, S) -> RegularizedTSVD: ...
+        def FromStiffness(cls, base, S) -> RegularizedTSVD: ...
 
         def solve(self, B, k_mode=None) -> ndarray:
             return self.Sinv_V @ (self.W_inv @ ((self.base.U.T @ B)
                                                  / self.base.S))
 
-Plus a one-shot helper ``pseudo_inverse_solve_regularized(result, B,
+Plus a one-shot helper ``PseudoInverseSolveRegularized(result, B,
 S)`` for non-iterated use.
 
 ## Derivation
@@ -1555,7 +1555,7 @@ S)`` for non-iterated use.
 ## Sanity (verified 2026-05-31)
 
   - S = I: W = V^T V = I_k (because V has orthonormal cols), so
-    formula reduces to psi = V Sigma^-1 U^T B == ``pseudo_inverse_solve``.
+    formula reduces to psi = V Sigma^-1 U^T B == ``PseudoInverseSolve``.
     Numerical match: 9.96e-16 (machine precision).
   - Random SPD S: matches the direct Lagrangian solution
     psi = S^-1 A^T (A S^-1 A^T)^-1 B to 9.3e-15.
@@ -1582,7 +1582,7 @@ STANDARD (identity) Tikhonov is just S = I:
     psi(lambda) = V diag(sigma_n/(sigma_n^2+lambda^2)) U^T B
                 = sum_n [sigma_n^2/(sigma_n^2+lambda^2)] (u_n^T B / sigma_n) v_n
 
-i.e. ``pseudo_inverse_solve`` damped by f = Sigma/(Sigma^2 + lambda^2)
+i.e. ``PseudoInverseSolve`` damped by f = Sigma/(Sigma^2 + lambda^2)
 (the api topic gives this one-liner).  GENERALISED (S != I) Tikhonov
 min ||A psi - B||^2 + lambda^2 ||L psi||^2 with S = L^T L is classically
 the GSVD of the pair (A, L); the folded ``RegularizedTSVD`` is an
@@ -1679,11 +1679,11 @@ matter before trusting an L-curve.
 ## Path-A cached integration (production pattern)
 
 ```python
-from radia.stream_function import aca_tsvd, RegularizedTSVD
+from radia.stream_function import ACATruncatedSingularValueDecomposition, RegularizedTSVD
 
 # Once per design problem
-res = aca_tsvd(M, N, entry, modes=M, aca_eps=1e-10)
-reg = RegularizedTSVD.from_stiffness(res, S_free)
+res = ACATruncatedSingularValueDecomposition(M, N, entry, modes=M, aca_eps=1e-10)
+reg = RegularizedTSVD.FromStiffness(res, S_free)
 psi_initial = reg.solve(B_target)
 
 # In the Path-A outer loop:
@@ -1703,11 +1703,11 @@ work shrinks to a few matvecs.
 rebuilds S^(k) each IRLS iter (vertex weights that depend on
 |grad psi^(k-1)|) but ALWAYS folds into the SAME ACA+TSVD base:
 
-    res = aca_tsvd(...)                # ONCE
+    res = ACATruncatedSingularValueDecomposition(...)                # ONCE
     for k in range(n_iter_irls):
         w_v = bounded_active_set_weight(|grad psi^(k-1)|_v)
         S_k = assemble_weighted_h1_stiffness(w_v)
-        reg_k = RegularizedTSVD.from_stiffness(res, S_k)
+        reg_k = RegularizedTSVD.FromStiffness(res, S_k)
         psi_k = reg_k.solve(B)
 
 Bounded-ratio (``weight_ratio_max=20``) + damped (``damping=0.5``) +

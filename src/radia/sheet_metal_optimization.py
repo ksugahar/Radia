@@ -200,10 +200,10 @@ class CubitSculptShapeRemeshBackend:
     tetrahedralize_for_analysis: bool = False
 
     def rebuild(self, request: CubitShapeRemeshRequest):
-        from .topopt_cad import (exact_surface_stl_from_mesh,
-                                 nearest_boundary_label_classifier,
-                                 relabel_straight_mesh,
-                                 rescale_netgen_vol_points)
+        from .topopt_cad import (ExactSurfaceStereolithographyFromMesh,
+                                 NearestBoundaryLabelClassifier,
+                                 RelabelStraightMesh,
+                                 RescaleNetgenVolumeMeshPoints)
         import ngsolve as ng
 
         if request.source_mesh is None:
@@ -226,7 +226,7 @@ class CubitSculptShapeRemeshBackend:
         scaled_vol = stem.with_name(stem.name + "_scaled.vol")
         scaled_msh = stem.with_name(stem.name + "_scaled.msh")
         physical_unlabeled = stem.with_name(stem.name + "_physical_raw.vol")
-        surface = exact_surface_stl_from_mesh(
+        surface = ExactSurfaceStereolithographyFromMesh(
             request.source_mesh, surface_path,
             deformation=request.source_deformation,
             coordinate_scale=scale)
@@ -243,13 +243,13 @@ class CubitSculptShapeRemeshBackend:
                 + json.dumps({"status": report.get("status"),
                               "gates": report.get("gates")},
                              ensure_ascii=False))
-        rescale_netgen_vol_points(
+        RescaleNetgenVolumeMeshPoints(
             scaled_vol, physical_unlabeled, 1.0 / scale)
         raw_mesh = ng.Mesh(str(physical_unlabeled))
-        transferred_classifier = nearest_boundary_label_classifier(
+        transferred_classifier = NearestBoundaryLabelClassifier(
             request.source_mesh, deformation=request.source_deformation,
             fallback=self.boundary_classifier)
-        labeled = relabel_straight_mesh(
+        labeled = RelabelStraightMesh(
             raw_mesh, transferred_classifier,
             material_name=self.material_name)
         sculpt_elements = tuple(labeled.Elements(ng.VOL))
@@ -343,7 +343,7 @@ class CubitSculptShapeRemeshBackend:
         return CubitShapeRemeshResult(mesh, combined)
 
 
-def elastic_normal_deformation_modes(mesh, scalar_boundary_modes, *,
+def ElasticNormalDeformationModes(mesh, scalar_boundary_modes, *,
         movable_boundaries, fixed_boundaries, order=1, shear_modulus=1.0,
         bulk_modulus=0.1, inverse="sparsecholesky"):
     """Extend boundary-normal shape modes into the volume by elasticity.
@@ -391,7 +391,7 @@ def elastic_normal_deformation_modes(mesh, scalar_boundary_modes, *,
     return tuple(result)
 
 
-def combine_deformation_modes(displacement_modes, coefficients):
+def CombineDeformationModes(displacement_modes, coefficients):
     """Form one GetTrafo field from a superposed set of shape modes."""
     import ngsolve as ng
 
@@ -413,9 +413,9 @@ def combine_deformation_modes(displacement_modes, coefficients):
     return field
 
 
-def relative_gettrafo_displacements(mesh, deformation):
+def RelativeGetTransformationDisplacements(mesh, deformation):
     """Maximum nodal displacement divided by cell diameter, per element."""
-    sampled = sample_affine_gettrafo_cells(mesh, (deformation,))
+    sampled = SampleAffineGetTransformationCells(mesh, (deformation,))
     relative = []
     for nodes, values in zip(sampled.nodes, sampled.node_displacements):
         diameter = float(np.max(np.linalg.norm(
@@ -428,7 +428,7 @@ def relative_gettrafo_displacements(mesh, deformation):
     return np.asarray(relative, dtype=float)
 
 
-def sample_affine_gettrafo_cells(mesh, displacement_modes) -> AffineGetTrafoCells:
+def SampleAffineGetTransformationCells(mesh, displacement_modes) -> AffineGetTrafoCells:
     """Sample affine TET/HEX/WEDGE geometry and deformation via ``GetTrafo``.
 
     NGSolve owns the reference-to-physical map and deformation evaluation.
@@ -471,7 +471,7 @@ def sample_affine_gettrafo_cells(mesh, displacement_modes) -> AffineGetTrafoCell
     return AffineGetTrafoCells(tuple(kinds),tuple(all_nodes),tuple(all_modes),centroids,centroid_modes)
 
 
-def solve_sheet_metal_lp(
+def SolveSheetMetalLinearProgram(
     normal_displacement,
     thickness,
     activation,
@@ -533,7 +533,7 @@ def solve_sheet_metal_lp(
     return SheetMetalUpdate(x[:n],x[n:2*n],x[2*n:],x-current,str(result.message))
 
 
-def local_trust_region(element_sizes, *, fraction=0.1, minimum=None, maximum=None):
+def LocalTrustRegion(element_sizes, *, fraction=0.1, minimum=None, maximum=None):
     """Return per-design-cell displacement bounds proportional to local size."""
     sizes=np.asarray(element_sizes,dtype=float).reshape(-1)
     if sizes.size==0 or np.any(sizes<=0) or not 0<fraction<1: raise ValueError("invalid element sizes or trust fraction")
@@ -543,7 +543,7 @@ def local_trust_region(element_sizes, *, fraction=0.1, minimum=None, maximum=Non
     return bounds
 
 
-def reference_aware_condition_limit(reference_conditions, *, requested=20.0,
+def ReferenceAwareConditionLimit(reference_conditions, *, requested=20.0,
                                     margin=1.25):
     """Return an absolute condition limit that admits the base mesh."""
     conditions = np.asarray(reference_conditions, dtype=float).reshape(-1)
@@ -561,7 +561,7 @@ def reference_aware_condition_limit(reference_conditions, *, requested=20.0,
         float(requested), float(margin) * float(np.max(conditions))))
 
 
-def route_mesh_update(jacobian_determinants, jacobian_conditions, relative_displacements, *,
+def RouteMeshUpdate(jacobian_determinants, jacobian_conditions, relative_displacements, *,
                       refine_threshold=0.25, rebuild_threshold=0.5,
                       minimum_jacobian=0.2, maximum_condition=20.0,
                       topology_changed=False) -> MeshUpdateDecision:
@@ -583,7 +583,7 @@ def route_mesh_update(jacobian_determinants, jacobian_conditions, relative_displ
     return MeshUpdateDecision(route,np.flatnonzero(bad),tuple(reasons),float(det.min()),float(cond.max()),float(disp.max()))
 
 
-def apply_ngsolve_mesh_route(mesh, deformation, decision: MeshUpdateDecision):
+def ApplyNGSolveMeshRoute(mesh, deformation, decision: MeshUpdateDecision):
     """Apply an NGSolve-owned deformation/refinement route.
 
     A Cubit rebuild is deliberately returned as an external action because it
@@ -603,7 +603,7 @@ def apply_ngsolve_mesh_route(mesh, deformation, decision: MeshUpdateDecision):
     raise ValueError(f"unknown mesh route: {decision.route}")
 
 
-def sample_trafo_quality(mesh, *, integration_order=2, reference_determinants=None):
+def SampleTransformationQuality(mesh, *, integration_order=2, reference_determinants=None):
     """Sample every volume-element Jacobian through NGSolve ``GetTrafo``."""
     import ngsolve as ng
     determinants=[]; conditions=[]
@@ -625,7 +625,7 @@ def sample_trafo_quality(mesh, *, integration_order=2, reference_determinants=No
     return determinants,conditions
 
 
-def backtrack_ngsolve_deformation(mesh, deformation, relative_displacements, *,
+def BacktrackNGSolveDeformation(mesh, deformation, relative_displacements, *,
                                   minimum_scale=1/64, contraction=0.5,
                                   minimum_jacobian_ratio=0.2, maximum_condition=20.0,
                                   refine_threshold=0.25, rebuild_threshold=0.5,
@@ -639,14 +639,14 @@ def backtrack_ngsolve_deformation(mesh, deformation, relative_displacements, *,
     import ngsolve as ng
     if not 0<contraction<1 or not 0<minimum_scale<=1: raise ValueError("invalid backtracking parameters")
     if getattr(mesh,"deformation",None) is not None: mesh.UnsetDeformation()
-    reference,_=sample_trafo_quality(mesh,integration_order=integration_order)
+    reference,_=SampleTransformationQuality(mesh,integration_order=integration_order)
     trial=ng.GridFunction(deformation.space)
     scale=1.0; trials=0; last=None
     while scale>=minimum_scale:
         trials+=1; trial.vec.data=scale*deformation.vec
         mesh.SetDeformation(trial)
-        ratios,conditions=sample_trafo_quality(mesh,integration_order=integration_order,reference_determinants=reference)
-        last=route_mesh_update(ratios,conditions,scale*np.asarray(relative_displacements),
+        ratios,conditions=SampleTransformationQuality(mesh,integration_order=integration_order,reference_determinants=reference)
+        last=RouteMeshUpdate(ratios,conditions,scale*np.asarray(relative_displacements),
             refine_threshold=refine_threshold,rebuild_threshold=rebuild_threshold,
             minimum_jacobian=minimum_jacobian_ratio,maximum_condition=maximum_condition)
         unsafe=np.any(ratios<=0) or np.any(ratios<=minimum_jacobian_ratio) or np.any(conditions>=2*maximum_condition)
@@ -658,7 +658,7 @@ def backtrack_ngsolve_deformation(mesh, deformation, relative_displacements, *,
     return DeformationAcceptance(False,0.0,last,trials)
 
 
-def backtrack_ngsolve_target_deformation(mesh, deformation_factory,
+def BacktrackNGSolveTargetDeformation(mesh, deformation_factory,
         current_normal, target_normal, relative_displacements, *,
         minimum_scale=1/64, contraction=0.5, minimum_jacobian_ratio=0.2,
         maximum_condition=20.0, refine_threshold=0.25,
@@ -669,15 +669,15 @@ def backtrack_ngsolve_target_deformation(mesh, deformation_factory,
     current=np.asarray(current_normal,dtype=float); target=np.asarray(target_normal,dtype=float)
     if current.shape!=target.shape: raise ValueError("current/target normal shape mismatch")
     if getattr(mesh,"deformation",None) is not None: mesh.UnsetDeformation()
-    reference,_=sample_trafo_quality(mesh,integration_order=integration_order)
+    reference,_=SampleTransformationQuality(mesh,integration_order=integration_order)
     scale=1.0; trials=0; last=None; accepted_deformation=None
     while scale>=minimum_scale:
         trials+=1; candidate=current+scale*(target-current)
         deformation=deformation_factory(mesh,candidate)
         mesh.SetDeformation(deformation)
-        ratios,conditions=sample_trafo_quality(mesh,integration_order=integration_order,
+        ratios,conditions=SampleTransformationQuality(mesh,integration_order=integration_order,
                                                reference_determinants=reference)
-        last=route_mesh_update(ratios,conditions,scale*np.asarray(relative_displacements),
+        last=RouteMeshUpdate(ratios,conditions,scale*np.asarray(relative_displacements),
             refine_threshold=refine_threshold,rebuild_threshold=rebuild_threshold,
             minimum_jacobian=minimum_jacobian_ratio,maximum_condition=maximum_condition,
             topology_changed=topology_changed)
@@ -800,7 +800,7 @@ def _cubit_shape_equivalence(trial, remeshed, linearization, *,
     return True, "Cubit remesh physical equivalence gates passed"
 
 
-def optimize_topology_preserving_shape(
+def OptimizeTopologyPreservingShape(
         initial_state: TopologyPreservingShapeState, *, linearize_step,
         deformation_factory, rebuild_model, evaluate_model, move_limit,
         trial_model_gate=None,
@@ -830,7 +830,7 @@ def optimize_topology_preserving_shape(
     or physical-equivalence gates leaves the accepted GetTrafo shape intact;
     a quality-mandated rebuild still backtracks.
     """
-    from .topology_optimization import solve_shape_lp
+    from .topology_optimization import SolveShapeLinearProgram
 
     max_iterations_value = float(max_iterations)
     if (not np.isfinite(max_iterations_value) or max_iterations_value < 1.0
@@ -880,7 +880,7 @@ def optimize_topology_preserving_shape(
 
     for iteration in range(int(max_iterations_value)):
         linearization = linearize_step(state)
-        update = solve_shape_lp(
+        update = SolveShapeLinearProgram(
             q, linearization, move_limit=move_limit,
             parameter_bounds=parameter_bounds, laplacian=laplacian,
             curvature_limit=curvature_limit, A_ub=A_ub, b_ub=b_ub)
@@ -890,9 +890,9 @@ def optimize_topology_preserving_shape(
         mesh = state.mesh
         if getattr(mesh, "deformation", None) is not None:
             mesh.UnsetDeformation()
-        reference_determinants, reference_conditions = sample_trafo_quality(
+        reference_determinants, reference_conditions = SampleTransformationQuality(
             mesh, integration_order=integration_order)
-        condition_limit = reference_aware_condition_limit(
+        condition_limit = ReferenceAwareConditionLimit(
             reference_conditions, requested=maximum_condition)
         scale = 1.0
         accepted = None
@@ -900,13 +900,13 @@ def optimize_topology_preserving_shape(
         while scale >= minimum_scale:
             candidate = q + scale * update.delta
             deformation = deformation_factory(mesh, qref, candidate)
-            relative = relative_gettrafo_displacements(mesh, deformation)
+            relative = RelativeGetTransformationDisplacements(mesh, deformation)
             mesh.SetDeformation(deformation)
             try:
-                ratios, conditions = sample_trafo_quality(
+                ratios, conditions = SampleTransformationQuality(
                     mesh, integration_order=integration_order,
                     reference_determinants=reference_determinants)
-                decision = route_mesh_update(
+                decision = RouteMeshUpdate(
                     ratios, conditions, relative,
                     refine_threshold=refine_threshold,
                     rebuild_threshold=rebuild_threshold,
@@ -1075,7 +1075,7 @@ def optimize_topology_preserving_shape(
     return TopologyPreservingShapeResult(state, tuple(history), converged)
 
 
-def optimize_hex_sheet_topology(initial_state: HexSheetTopologyState, *,
+def OptimizeHexahedralSheetTopology(initial_state: HexSheetTopologyState, *,
         linearize_step, deformation_factory, rebuild_model, evaluate_objective,
         element_sizes, cubit_backend: CubitHexRemeshBackend,
         cubit_work_directory, max_iterations=20, objective_tolerance=1e-4,
@@ -1115,7 +1115,7 @@ def optimize_hex_sheet_topology(initial_state: HexSheetTopologyState, *,
         pending_topology=(desired_topology!=committed_topology)
         pending_count=int(np.count_nonzero(pending_topology))
         topology_changed=bool(pending_count>0 and (pending_count/max(1,pending_topology.size)>=cubit_batch_fraction or iteration-last_cubit_iteration+1>=int(cubit_batch_interval)))
-        acceptance,_=backtrack_ngsolve_target_deformation(state.mesh,deformation_factory,
+        acceptance,_=BacktrackNGSolveTargetDeformation(state.mesh,deformation_factory,
             old_u,new_u,relative,minimum_scale=minimum_scale,contraction=contraction,
             minimum_jacobian_ratio=minimum_jacobian_ratio,
             maximum_condition=maximum_condition,refine_threshold=refine_threshold,
@@ -1136,7 +1136,7 @@ def optimize_hex_sheet_topology(initial_state: HexSheetTopologyState, *,
             u=old_u+scale*(new_u-old_u); t=old_t+scale*(new_t-old_t); r=old_r+scale*(new_r-old_r)
             route=decision.route; mesh=state.mesh
             if route=="ngsolve_refine":
-                apply_ngsolve_mesh_route(mesh,deformation_factory(mesh,u),decision)
+                ApplyNGSolveMeshRoute(mesh,deformation_factory(mesh,u),decision)
         model=rebuild_model(mesh,u,t,r,route)
         objective=float(evaluate_objective(model))
         if not np.isfinite(objective): raise RuntimeError("non-finite topology objective")
@@ -1158,11 +1158,11 @@ __all__=["SheetMetalUpdate","MeshUpdateDecision","DeformationAcceptance",
          "ShapeModelEvaluation","TopologyPreservingShapeState",
          "TopologyPreservingShapeIteration","TopologyPreservingShapeResult",
          "CubitShapeRemeshRequest","CubitShapeRemeshResult",
-         "elastic_normal_deformation_modes",
-         "combine_deformation_modes","relative_gettrafo_displacements",
-         "reference_aware_condition_limit",
-         "optimize_topology_preserving_shape",
-         "sample_affine_gettrafo_cells","solve_sheet_metal_lp","local_trust_region",
-         "route_mesh_update","apply_ngsolve_mesh_route","sample_trafo_quality",
-         "backtrack_ngsolve_deformation","backtrack_ngsolve_target_deformation",
-         "optimize_hex_sheet_topology"]
+         "ElasticNormalDeformationModes",
+         "CombineDeformationModes","RelativeGetTransformationDisplacements",
+         "ReferenceAwareConditionLimit",
+         "OptimizeTopologyPreservingShape",
+         "SampleAffineGetTransformationCells","SolveSheetMetalLinearProgram","LocalTrustRegion",
+         "RouteMeshUpdate","ApplyNGSolveMeshRoute","SampleTransformationQuality",
+         "BacktrackNGSolveDeformation","BacktrackNGSolveTargetDeformation",
+         "OptimizeHexahedralSheetTopology"]

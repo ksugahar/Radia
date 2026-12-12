@@ -57,10 +57,10 @@ def run(args):
     from radia.isochronous_topopt import ComputeTransferMapReachability
     from radia.topology_optimization import (
         ShapeLinearization,
-        assemble_ngsolve_hdiv_linear_form_shape_tangents,
-        production_vim_state_shape_jacobian_streaming,
-        sample_production_gettrafo_displacements,
-        solve_shape_lp,
+        AssembleNGSolveHDivLinearFormShapeTangents,
+        ProductionVolumeIntegralMethodStateShapeJacobianStreaming,
+        SampleProductionGetTransformationDisplacements,
+        SolveShapeLinearProgram,
     )
     from radia.vim._field_batch import _create_field_evaluator
     from radia.vim._vim import _charge_basis, build_charge_gram
@@ -137,7 +137,7 @@ def run(args):
                     fes, eps=args.hmatrix_eps,
                     leafsize=args.leaf_size, eta=args.hmatrix_eta,
                     image_masks=[4], image_signs=[-1.0])
-                rhs, _ = assemble_ngsolve_hdiv_linear_form_shape_tangents(
+                rhs, _ = AssembleNGSolveHDivLinearFormShapeTangents(
                     fes, applied, (), bonus_intorder=args.integration_order)
                 solved = gram.solve_configured_linear_material_auto_prec_many(
                     inv_chi, np.ascontiguousarray(rhs[None, :]),
@@ -209,10 +209,10 @@ def run(args):
             with ng.TaskManager():
                 basis = _charge_basis(fes, 3, materialize_mass=False)
                 _, rhs_jacobian = (
-                    assemble_ngsolve_hdiv_linear_form_shape_tangents(
+                    AssembleNGSolveHDivLinearFormShapeTangents(
                         fes, applied, modes,
                         bonus_intorder=args.integration_order))
-                state_shape = production_vim_state_shape_jacobian_streaming(
+                state_shape = ProductionVolumeIntegralMethodStateShapeJacobianStreaming(
                     fes=fes, deformation_modes=modes, charge_basis=basis,
                     charge_gram=package["gram"],
                     charge_map=package["charge_map"], inv_chi=inv_chi,
@@ -224,7 +224,7 @@ def run(args):
                     derivative_eta=args.hmatrix_eta,
                     state=package["state"],
                     state_iterations=package["iterations"])
-                geometry = sample_production_gettrafo_displacements(
+                geometry = SampleProductionGetTransformationDisplacements(
                     fes, modes, basis, family="tet")
                 cells = np.ascontiguousarray(
                     np.stack(geometry.cell, axis=1))
@@ -537,7 +537,7 @@ def run(args):
         for reduction in range(args.trust_region_reductions):
             move_limit = (args.move_limit_mm*1.0e-3
                           * args.trust_region_shrink**reduction)
-            update = solve_shape_lp(
+            update = SolveShapeLinearProgram(
                 parameters, analytic,
                 move_limit=np.full(mode_count, move_limit),
                 parameter_bounds=(

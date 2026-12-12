@@ -35,7 +35,7 @@ from ngsolve import (
 )
 from netgen.csg import CSGeometry, Cylinder, Plane, Pnt, Vec
 
-from radia.stream_function import aca_tsvd, pseudo_inverse_solve
+from radia.stream_function import ACATruncatedSingularValueDecomposition, PseudoInverseSolve
 
 MU0 = 4e-7 * math.pi
 
@@ -116,9 +116,9 @@ def main():
         A = assemble_response(fes, targets)
         Btar = np.full(M, B0)
 
-        res = aca_tsvd(M, ndof, lambda i, j: A[i, j],
+        res = ACATruncatedSingularValueDecomposition(M, ndof, lambda i, j: A[i, j],
                        modes=M, kmax=M, aca_eps=1e-10)
-        Tco = pseudo_inverse_solve(res, Btar)
+        Tco = PseudoInverseSolve(res, Btar)
 
         fit_res = np.linalg.norm(A @ Tco - Btar) / np.linalg.norm(Btar)
         Bz_check, J = bz_from_T(fes, Tco, targets, mesh)

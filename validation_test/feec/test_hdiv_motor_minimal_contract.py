@@ -39,11 +39,11 @@ def test_planar_hdiv_motor_saliency_angle_sweep_contract():
         # A fixed global field and rotor angles -/+theta correspond to local
         # field angles +/-theta.
         for rotor_angle in (-theta, theta):
-            state = motor.solve_angle(rotor_angle, (H0, 0.0))
+            state = motor.SolveAngle(rotor_angle, (H0, 0.0))
             torque_sets.append((
-                motor.maxwell_torque(state, 0.28, circle_points=1440),
+                motor.MaxwellTorque(state, 0.28, circle_points=1440),
                 state.torque_volume_Nm,
-                motor.virtual_work_torque(
+                motor.VirtualWorkTorque(
                     rotor_angle, (H0, 0.0), delta_angle=np.radians(0.1)),
             ))
 
@@ -81,11 +81,11 @@ def test_curved_bdm2_motor_improves_the_q2_bdm1_torque_contract():
             ).GenerateMesh(maxh=b_el/2.5))
             mesh.Curve(curve_order)
             motor = HDivReducedMotor(mesh, chi+1.0, order=order)
-            state = motor.solve_angle(-theta, (H0, 0.0))
+            state = motor.SolveAngle(-theta, (H0, 0.0))
             routes = (
-                motor.maxwell_torque(state, 0.28, circle_points=1440),
+                motor.MaxwellTorque(state, 0.28, circle_points=1440),
                 state.torque_volume_Nm,
-                motor.virtual_work_torque(
+                motor.VirtualWorkTorque(
                     -theta, (H0, 0.0), delta_angle=np.radians(0.1)),
             )
             spread = (max(routes)-min(routes))/max(

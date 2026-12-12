@@ -62,7 +62,7 @@ def run(args):
         CombinedFunctionTransferMapFromFieldResponse,
         UniformFieldLoad,
     )
-    from radia.topology_optimization import solve_hdiv_mmm_active_elements
+    from radia.topology_optimization import SolveHDivMMMActiveElements
     from radia.vim._vim import build_charge_gram
 
     ng.SetNumThreads(args.threads)
@@ -85,9 +85,9 @@ def run(args):
         rhs=rhs, response_matrix=zero_response,
         solve_tolerance=1.0e-11)
     with ng.TaskManager():
-        initial_state = solve_hdiv_mmm_active_elements(
+        initial_state = SolveHDivMMMActiveElements(
             active_elements=initial_active, **solve_options)[0]
-        target_state = solve_hdiv_mmm_active_elements(
+        target_state = SolveHDivMMMActiveElements(
             active_elements=target_active, **solve_options)[0]
 
     entries = StaticMagnetTransferComponentEntries(

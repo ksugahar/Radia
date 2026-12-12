@@ -142,7 +142,7 @@ def test_ffag_taylor_optimizer_eliminates_source_scale_on_every_solve(
 
     monkeypatch.setattr(fusion, "grow_hdiv_mmm_by_superposition", fake_grow)
     monkeypatch.setattr(
-        fusion, "ngsolve_growth_topology",
+        fusion, "NGSolveGrowthTopology",
         lambda mesh, values: SimpleNamespace(valid=True))
     fes = SimpleNamespace(ndof=4, mesh=object())
     result = fusion.OptimizeFFAGHDivMMMFromSecondOrderTaylorMaps(

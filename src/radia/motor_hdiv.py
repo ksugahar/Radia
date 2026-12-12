@@ -81,7 +81,7 @@ class HDivReducedMotor:
         self.area = float(np.sum(self.body.areas))
         self.gram_build_count = 1
 
-    def solve_angle(self, rotor_angle: float, field_global) -> HDivMotorState:
+    def SolveAngle(self, rotor_angle: float, field_global) -> HDivMotorState:
         """Solve one angle while reusing the body's charge Gram."""
         angle = float(rotor_angle)
         if not math.isfinite(angle):
@@ -119,7 +119,7 @@ class HDivReducedMotor:
         local_field = self.body.H_at(local_points, state.coefficients)
         return local_field @ rotation.T
 
-    def maxwell_torque(self, state: HDivMotorState, radius: float,
+    def MaxwellTorque(self, state: HDivMotorState, radius: float,
                        *, circle_points: int = 1440) -> float:
         """Air-gap Maxwell-stress torque for the solved state."""
         if not float(radius) > 0.0:
@@ -134,14 +134,14 @@ class HDivReducedMotor:
         return self.stack_length * radia.Torque(
             total_field, radia.Circle(self.center, radius), samples=circle_points)
 
-    def virtual_work_torque(self, rotor_angle: float, field_global,
+    def VirtualWorkTorque(self, rotor_angle: float, field_global,
                             *, delta_angle: float = math.radians(0.25)) -> float:
         """Central derivative of fixed-current magnetic coenergy."""
         delta = float(delta_angle)
         if not delta > 0.0:
             raise ValueError("virtual-work delta_angle must be positive")
-        minus = self.solve_angle(float(rotor_angle)-delta, field_global)
-        plus = self.solve_angle(float(rotor_angle)+delta, field_global)
+        minus = self.SolveAngle(float(rotor_angle)-delta, field_global)
+        plus = self.SolveAngle(float(rotor_angle)+delta, field_global)
         return (plus.coenergy_J-minus.coenergy_J)/(2.0*delta)
 
     def sweep(self, rotor_angles, field_global, *, maxwell_radius: float,
@@ -155,10 +155,10 @@ class HDivReducedMotor:
         started = time.perf_counter()
         rows = []
         for angle in angles:
-            state = self.solve_angle(float(angle), field_global)
-            torque_maxwell = self.maxwell_torque(
+            state = self.SolveAngle(float(angle), field_global)
+            torque_maxwell = self.MaxwellTorque(
                 state, maxwell_radius, circle_points=circle_points)
-            torque_energy = self.virtual_work_torque(
+            torque_energy = self.VirtualWorkTorque(
                 float(angle), field_global, delta_angle=energy_delta_angle)
             scale = max(abs(torque_maxwell), abs(torque_energy),
                         abs(state.torque_volume_Nm), 1e-30)

@@ -94,7 +94,7 @@ def topology_opt_applications(topic: str = "all") -> str:
                  exactly-affine per-element adjoint (one element-wise
                  Integrate for ALL sensitivities), F^T c by dipole-array
                  kernel reciprocity, trust-region SLP with banded orbit
-                 constraints in solve_lp_update's A_ub slot, the exact-void
+                 constraints in SolveLinearProgramUpdate's A_ub slot, the exact-void
                  iron-only verification protocol, and the measured traps
                  (HiGHS row scaling, warm-start tol anchoring, netgen
                  surface handedness, gray designs, staircase boundaries).
