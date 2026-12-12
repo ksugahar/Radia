@@ -2378,8 +2378,7 @@ def magnetic_circuit_inductance(N, area, gap, iron_path, mu_r):
     opens (more flux short-cuts the window). On the #27 window frame the FE L is
     ~1.27x (g=4 mm) -> ~1.52x (g=9 mm) this model: the gap that leakage adds is
     exactly the physical content the lumped model misses. Validated
-    (radia FE vs an independent 2D FE
-    reference to ~0.4 %; vs this leakage-free model as the documented lower bound)."""
+    against this leakage-free model as the documented lower bound."""
     return N * N * MU0 * area / (gap + iron_path / mu_r)
 
 
@@ -2539,8 +2538,7 @@ def pm_circuit_loadline_gap_field(Br, magnet_len, gap, iron_path, mu_r, mu_rec=1
     across the window instead of reaching the gap, so a 2D FE solve gives B_gap BELOW this,
     and the deficit GROWS as the gap opens (the gap reluctance rises, flux prefers the leak
     path). On the #27 window frame the FE B_gap is ~0.86x (g=2 mm) -> ~0.68x (g=8 mm) this
-    model. Validated (radia FE vs an independent 2D FE
-    reference to ~0.3 %; vs this leakage-free load line as the documented upper bound)."""
+    model. Validated against this leakage-free load line as the documented upper bound."""
     return Br * magnet_len / (magnet_len + mu_rec * gap + iron_path / mu_r)
 
 
