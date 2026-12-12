@@ -574,7 +574,7 @@ Contains everything in 5.2.1; `v5.2.1` and its wheel are unchanged.
   which is not a Newton step and diverged (also at 0.05 T).  It now converges
   in 5-8 iterations on the acceptance cases (Omega and A-Phi).  The
   correction solve keeps the 1e-6 true-residual gate, measured against the
-  system load (`apply_fe_inverse(reference_norm=...)`, finite and positive)
+  system load (`ApplyFiniteElementInverse(reference_norm=...)`, finite and positive)
   instead of the vanishing nonlinear residual.
 - Omega/A-Phi method: `relax` is the fraction of the new material step, in
   (0, 1] (1 = full step), as the code always applied it; the help text said

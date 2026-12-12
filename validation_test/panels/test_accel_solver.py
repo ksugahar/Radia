@@ -511,29 +511,29 @@ class TestIncrementResidualScale:
     @pytest.mark.parametrize("bad", [float("inf"), float("nan"), 0.0, -1.0])
     def test_reference_norm_must_be_finite_and_positive(self, poisson, bad):
         sys.path.insert(0, os.path.join(_repo, "src", "radia", "panels"))
-        from calc_common import apply_fe_inverse
+        from calc_common import ApplyFiniteElementInverse
 
         fes, a, f, gfu = poisson
         inverse = a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky")
         with pytest.raises(ValueError, match="finite positive"):
-            apply_fe_inverse(a.mat, inverse, f.vec, gfu.vec, fes.FreeDofs(),
+            ApplyFiniteElementInverse(a.mat, inverse, f.vec, gfu.vec, fes.FreeDofs(),
                              reference_norm=bad)
 
     def test_inaccurate_increment_fails_against_a_valid_load_scale(self, poisson):
         sys.path.insert(0, os.path.join(_repo, "src", "radia", "panels"))
-        from calc_common import apply_fe_inverse
+        from calc_common import ApplyFiniteElementInverse
 
         fes, a, f, gfu = poisson
         exact = a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky")
         load = f.vec.Norm()
         # Accurate solve passes against the load scale ...
-        assert apply_fe_inverse(a.mat, exact, f.vec, gfu.vec, fes.FreeDofs(),
+        assert ApplyFiniteElementInverse(a.mat, exact, f.vec, gfu.vec, fes.FreeDofs(),
                                 reference_norm=load) <= 1e-6
         # ... a wrong inverse (half the exact one) does not.
         gfu.vec[:] = 0.0
         wrong = 0.5 * exact
         with pytest.raises(RuntimeError, match="true residual"):
-            apply_fe_inverse(a.mat, wrong, f.vec, gfu.vec, fes.FreeDofs(),
+            ApplyFiniteElementInverse(a.mat, wrong, f.vec, gfu.vec, fes.FreeDofs(),
                              reference_norm=load)
 
 

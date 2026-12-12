@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from radia.panels.calc_accel_magnet import _accel_inverse
-from radia.panels.calc_common import apply_fe_inverse
+from radia.panels.calc_common import ApplyFiniteElementInverse
 
 
 @pytest.mark.parametrize("form,order,backend", [
@@ -39,7 +39,7 @@ def test_accel_backend_matches_direct(form, order, backend):
         inverse.tol = 1e-14
     result = GridFunction(fes)
     with TaskManager():
-        residual = apply_fe_inverse(a.mat, inverse, f.vec, result.vec, fes.FreeDofs())
+        residual = ApplyFiniteElementInverse(a.mat, inverse, f.vec, result.vec, fes.FreeDofs())
     assert residual < 1e-8
     assert np.linalg.norm(result.vec.FV().NumPy() - expected) / np.linalg.norm(expected) < 1e-5
 

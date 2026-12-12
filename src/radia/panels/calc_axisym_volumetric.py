@@ -32,7 +32,7 @@ from pathlib import Path
 
 import numpy as np
 
-from radia.panels.calc_common import apply_fe_inverse
+from radia.panels.calc_common import ApplyFiniteElementInverse
 
 from radia import MU0 as _MU0
 
@@ -208,7 +208,7 @@ def RunAxisymmetricNonlinear(args, bh_curve):
             # Each Picard linear system has homogeneous Dirichlet data.
             # Solve it afresh, retaining the original load as residual scale.
             gfu.vec[:] = 0.0
-            linear_residual = apply_fe_inverse(
+            linear_residual = ApplyFiniteElementInverse(
                 a.mat, inverse, f.vec, gfu.vec, fes.FreeDofs())
 
             B_peak_cf = PeakFluxDensityCoefficientFunction(gfu)
@@ -398,7 +398,7 @@ def RunAxisymmetricLinear(args):
         gfu = GridFunction(fes)
         t0 = time.perf_counter()
         inverse = a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky")
-        linear_residual = apply_fe_inverse(
+        linear_residual = ApplyFiniteElementInverse(
             a.mat, inverse, f.vec, gfu.vec, fes.FreeDofs())
         print(f"solved in {time.perf_counter()-t0:.2f}s")
 

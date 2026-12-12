@@ -152,7 +152,7 @@ solver = EddyCurrentBEMSIBC(mesh, sigma=5.8e7, mu_r=1.0, order=2)
 solver.Assemble(intorder=12)  # Done once
 
 # Fast frequency sweep (BEM operators cached)
-results = solver.frequency_sweep(
+results = solver.FrequencySweep(
     freqs=np.logspace(3, 7, 50),
     B_ext=[0, 0, 1.0]
 )
@@ -1303,7 +1303,7 @@ print(f"H_rms = {result['H_rms']:.2f} A/m")
 print(f"P_loss = {result['P_loss']:.4f} W")
 
 # 3. Frequency sweep (Z_s recomputed per frequency)
-results = solver.frequency_sweep(H_inc_cf, freqs=[1e3, 10e3, 100e3],
+results = solver.FrequencySweep(H_inc_cf, freqs=[1e3, 10e3, 100e3],
                                   sigma=5.8e7)  # copper
 ```
 

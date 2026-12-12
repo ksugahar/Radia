@@ -23,7 +23,7 @@ MU_0 = 4e-7 * np.pi
 NU_0 = 1.0 / MU_0
 
 
-def apply_fe_inverse(matrix, inverse, rhs, solution, free_dofs, reference_norm=None):
+def ApplyFiniteElementInverse(matrix, inverse, rhs, solution, free_dofs, reference_norm=None):
     """Apply a Dirichlet correction and check the original free-row residual.
 
     ``reference_norm`` is the load scale for an increment solve: a Newton

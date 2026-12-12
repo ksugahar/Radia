@@ -26,14 +26,14 @@ def test_coilmesh_checks_each_dirichlet_solve(tmp_path, monkeypatch, model, fail
                         lambda *args, **kwargs: ConstantImpedance())
     bh = tmp_path / 'bh.txt'
     bh.write_text('0 0\n100 0.1\n1000 0.5\n', encoding='utf-8')
-    original = solver.apply_fe_inverse
+    original = solver.ApplyFiniteElementInverse
     calls = []
     def checked(matrix, inverse, rhs, solution, free):
         calls.append(None)
         if len(calls) == fail_call:
             inverse = 0 * inverse
         return original(matrix, inverse, rhs, solution, free)
-    monkeypatch.setattr(solver, 'apply_fe_inverse', checked)
+    monkeypatch.setattr(solver, 'ApplyFiniteElementInverse', checked)
     def solve():
         return solver.SolveFiniteElementCoilMesh(
             str(vol), frequency=1000., I_target=1., coil_sigma=1e5,

@@ -81,7 +81,7 @@ if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
 from calc_common import (MU_0, NU_0, SetupPaths, progress, ComputeMain,
-                          EMMaterial, AddMaterialArguments, apply_fe_inverse)
+                          EMMaterial, AddMaterialArguments, ApplyFiniteElementInverse)
 
 
 def _log(msg):
@@ -151,7 +151,7 @@ def _solve_nonlinear_op_point(mesh, fes, A, nu_cf, f_assembled,
         a.Assemble()
         inv = a.mat.Inverse(fes.FreeDofs(), inverse=_LINEAR_SOLVER)
         A.vec[:] = 0
-        apply_fe_inverse(a.mat, inv, f_assembled.vec, A.vec, fes.FreeDofs())
+        ApplyFiniteElementInverse(a.mat, inv, f_assembled.vec, A.vec, fes.FreeDofs())
         diff = (A.vec - A_prev).Norm() / max(A.vec.Norm(), 1e-30)
         if diff < tol:
             break
@@ -190,7 +190,7 @@ def _extract_L_inc(mesh, fes, A, nu_cf, phase_regions, n_turns, slot_area,
             f += -J_density * v * dx(definedon=mesh.Materials(neg_mat))
             f.Assemble()
             gfu_j = GridFunction(fes)
-            apply_fe_inverse(a_lin.mat, inv, f.vec, gfu_j.vec, fes.FreeDofs())
+            ApplyFiniteElementInverse(a_lin.mat, inv, f.vec, gfu_j.vec, fes.FreeDofs())
             gfu_phases.append(gfu_j)
 
         # Flux linkage: psi_kj = stack_length * N_turns/A_slot *
