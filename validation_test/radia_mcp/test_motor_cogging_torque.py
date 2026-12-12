@@ -88,6 +88,9 @@ def torque_curve(mesh, thetas):
 # locked to radia's recorded amplitude:
 #     tau(theta) = T0 sin(2 theta),  T0 = 7.8215e-3 N*m     (1 mm stack)
 # via the weighted Maxwell-stress (eggshell) method [Henrotte].  Locked in here as a regression.
+# Provenance: recorded 2026-12-12 by this unchanged test on NGSolve 6.2.2608-543-g5505464d6 /
+# Netgen 6.2.2608.post2003.  An earlier radia value, 7.6296e-3 N*m, came from an older
+# environment; the cause of the 2.5 % difference is not established (likely the Netgen mesh).
 RGAP_T = 10.9                       # fine air-gap annulus outer radius [mm]
 TX0, TX1, TY = 11.0, 20.0, 8.0      # tooth: x in [11,20], y in [-8,8]
 RBT_IN, RBT_OUT = 10.2, 10.8        # eggshell band inside the 1 mm air gap
