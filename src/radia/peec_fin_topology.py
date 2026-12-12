@@ -32,7 +32,7 @@ class HybridSurfaceTopology:
     n_lanes: int
     mesh_stations: tuple[int, ...]
 
-    def incidence(self):
+    def Incidence(self):
         """Node-by-branch incidence, with -1 at source and +1 at sink."""
         from scipy.sparse import csr_matrix
 
@@ -68,7 +68,7 @@ class HybridSurfaceTopology:
         if np.min(np.linalg.eigvalsh(l)) < -1e-12 * max(1.0, np.linalg.norm(l)):
             raise ValueError("L must be positive semidefinite")
         z = r + 2j * np.pi * float(frequency) * l
-        a = self.incidence().toarray()
+        a = self.Incidence().toarray()
         keep = np.arange(len(self.nodes)) != self.port_minus
         ah = a[keep]
         rhs_kcl = np.zeros(len(self.nodes), dtype=complex)

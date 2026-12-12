@@ -86,14 +86,14 @@ class ConstrainedAndersonAccelerator:
         self.accelerated_steps = 0
 
     # ------------------------------------------------------------------ helpers
-    def reset(self) -> None:
+    def Reset(self) -> None:
         """Forget the mixing history (the next step is a plain damped Picard step)."""
         self._iterates.clear()
         self._residuals.clear()
         self._previous_residual_norm = None
         self._candidate = None
 
-    def project(self, values):
+    def Project(self, values):
         """Clip ``values`` to the admissible interval, counting whether anything moved."""
         array = np.asarray(values, dtype=float)
         projected = np.clip(array, self.lower, self.upper)
@@ -139,9 +139,9 @@ class ConstrainedAndersonAccelerator:
                 and residual_norm > self.accept_growth * self._accepted[2]):
             accepted_x, accepted_g, accepted_norm = self._accepted
             self.rejections += 1
-            self.reset()
+            self.Reset()
             self._previous_residual_norm = accepted_norm
-            return self.project(self._picard(accepted_x, accepted_g))
+            return self.Project(self._picard(accepted_x, accepted_g))
         self._candidate = None
         self._accepted = (x.copy(), g.copy(), residual_norm)
 
@@ -162,7 +162,7 @@ class ConstrainedAndersonAccelerator:
         picard_next = self._picard(x, g)
         history = len(self._iterates) - 1
         if self.depth == 0 or history == 0:
-            return self.project(picard_next)
+            return self.Project(picard_next)
         iterates = list(self._iterates)
         residuals = list(self._residuals)
         dU = np.column_stack([iterates[i + 1] - iterates[i] for i in range(history)])
@@ -175,11 +175,11 @@ class ConstrainedAndersonAccelerator:
             correction *= limit / norm
             self.clips += 1
         self.accelerated_steps += 1
-        candidate = self.project(self._inverse(self._forward(picard_next) + correction))
+        candidate = self.Project(self._inverse(self._forward(picard_next) + correction))
         self._candidate = candidate.copy()
         return candidate
 
-    def stats(self) -> dict[str, object]:
+    def GetStatistics(self) -> dict[str, object]:
         """Counters and the residual history for the engine's ``nonlinear_stats``."""
         return {
             "anderson_depth": int(self.depth),

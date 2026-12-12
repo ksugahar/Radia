@@ -73,7 +73,7 @@ def test_residual_growth_restarts_the_history():
     assert accelerator.restarts == 0
     accelerator.Step(x, np.array([10.0, 10.0]))
     assert accelerator.restarts == 1
-    assert accelerator.stats()["restarts"] == 1
+    assert accelerator.GetStatistics()["restarts"] == 1
 
 
 def test_non_finite_input_fails_loud():

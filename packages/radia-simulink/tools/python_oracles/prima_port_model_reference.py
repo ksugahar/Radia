@@ -45,9 +45,9 @@ def export_prima_lti_json(model: DescriptorPortModel, path, *,
     response at a few frequencies; the MATLAB loader refuses the file when
     its ``dss`` object does not reproduce them.
     """
-    oriented = model.oriented(orientation or model.orientation)
+    oriented = model.Oriented(orientation or model.orientation)
     frequencies = _check_frequencies(oriented)
-    response = np.stack([oriented.response(2j * math.pi * f) for f in frequencies])
+    response = np.stack([oriented.Response(2j * math.pi * f) for f in frequencies])
     payload = {
         "schema": SCHEMA,
         "orientation": oriented.orientation,

@@ -75,7 +75,7 @@ class VolumePEECTopology:
                                 geometry['heights'][i], geometry['sigmas'][i])
         return builder
 
-    def incidence(self):
+    def Incidence(self):
         """Return node-by-branch CSR: -1 at origin, +1 at destination."""
         from scipy.sparse import csr_matrix
         n = len(self.branches)

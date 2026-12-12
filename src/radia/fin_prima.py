@@ -247,7 +247,7 @@ def OrderErrorTable(topology, orders, frequency, *, s0=0.0):
     rows = []
     for order in orders:
         model, info = ReduceTopology(topology, order, s0=s0)
-        z_q = model.response(s)
+        z_q = model.Response(s)
         rows.append({"order": int(order), "q": int(info["q"]),
                      "Z_ohm": z_q.tolist() if z_q.size > 1 else complex(z_q[0, 0]),
                      "rel_error": float(np.linalg.norm(z_q - z_full) / np.linalg.norm(z_full)),
