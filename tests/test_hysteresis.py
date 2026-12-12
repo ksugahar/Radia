@@ -251,7 +251,7 @@ class TestEnergyHysteresisMaterial:
 
 
 class TestShapeFunctionIdentificationRegression:
-    """Regression tests for the JMAG shape function identification pipeline.
+    """Regression tests for the shape function identification pipeline.
 
     These tests would have caught the three hysteresis_io.py bugs fixed on
     2026-05-02 (branch reader .flat[0] bug, sort direction inverted, r=0 anchor
@@ -274,10 +274,10 @@ class TestShapeFunctionIdentificationRegression:
             assert len(loop['H']) == len(loop['B']), \
                 f"loop[{i}]: H/B length mismatch"
 
-    def test_jmag_identification_reproduces_input_branches(self):
+    def test_shape_function_identification_reproduces_input_branches(self):
         """Identified shape functions must reproduce input descending branches.
 
-        The JMAG identification is exact for the input data (it inverts a
+        The identification is exact for the input data (it inverts a
         finite-difference operator). Forward-evaluating the identified Play
         model on the same B trajectory must reconstruct H to machine
         precision (< 1e-9 A/m). Any deviation indicates a bug in
@@ -338,7 +338,7 @@ class TestShapeFunctionIdentificationRegression:
         H_model = H_model_full[n_pre:]
         max_err = float(np.max(np.abs(H_model - H_input)))
         assert max_err < 1e-9, \
-            (f"JMAG identification reconstruction error {max_err:.3e} A/m "
+            (f"identification reconstruction error {max_err:.3e} A/m "
              f"exceeds 1e-9 tolerance — possible regression in "
              f"hysteresis_io.build_shape_functions or load_hdf5.")
 

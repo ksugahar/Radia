@@ -187,7 +187,7 @@ order rises only when `r_bridge` is the dominant requirement.
 ## 2. Coexistence with HDiv-VIM
 
 The construction should coexist with Radia's existing HDiv-VIM path, in the same
-spirit as an ELF-style mixed formulation.
+spirit as a mixed formulation.
 
 The reason is the de Rham map:
 

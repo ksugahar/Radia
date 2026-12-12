@@ -1,4 +1,4 @@
-"""Regression tests for the read-only legacy JMAG FFAG manifest reader."""
+"""Regression tests for the read-only legacy imported FFAG manifest reader."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import zipfile
 
 import pytest
 
-from validation_test.ffag_topopt.legacy_imported_ffag import inspect_jmag_project
+from validation_test.ffag_topopt.legacy_imported_ffag import inspect_legacy_project
 
 
 HIERARCHY = """<?xml version="1.0" encoding="UTF-8"?>
@@ -60,7 +60,7 @@ def test_extracts_coil_ampere_turns_and_material_bh_table(tmp_path):
     path = tmp_path / "ffag.jproj"
     _write_project(path)
 
-    result = inspect_jmag_project(path, include_sha256=False)
+    result = inspect_legacy_project(path, include_sha256=False)
 
     assert result["model"]["title"] == "FFAG F-D model"
     assert result["study"] == {
@@ -86,7 +86,7 @@ def test_rejects_an_archive_without_project_xml(tmp_path):
     _write_project(path, include_project=False)
 
     with pytest.raises(ValueError, match="project.xml"):
-        inspect_jmag_project(path, include_sha256=False)
+        inspect_legacy_project(path, include_sha256=False)
 
 
 @pytest.mark.parametrize("old,new,match", [
@@ -103,7 +103,7 @@ def test_invalid_physics_does_not_become_a_zero_current_manifest(
         archive.writestr('hierarchy.xml', HIERARCHY)
         archive.writestr('project.xml', PROJECT.replace(old, new))
     with pytest.raises(ValueError, match=match):
-        inspect_jmag_project(path)
+        inspect_legacy_project(path)
 
 
 def test_multiple_models_are_not_reported_as_one_physics_contract(tmp_path):
@@ -112,11 +112,11 @@ def test_multiple_models_are_not_reported_as_one_physics_contract(tmp_path):
         archive.writestr('hierarchy.xml', HIERARCHY.replace('</jproj>', '<model /></jproj>'))
         archive.writestr('project.xml', PROJECT)
     with pytest.raises(ValueError, match='exactly one model'):
-        inspect_jmag_project(path)
+        inspect_legacy_project(path)
 
 
 def test_source_hash_identifies_the_archive(tmp_path):
     import hashlib
     path = tmp_path / 'ffag.jproj'
     _write_project(path)
-    assert inspect_jmag_project(path)['source_sha256'] == hashlib.sha256(path.read_bytes()).hexdigest()
+    assert inspect_legacy_project(path)['source_sha256'] == hashlib.sha256(path.read_bytes()).hexdigest()

@@ -149,7 +149,7 @@ void radTArcCur::B_compElliptic(radTField* FieldPtr)
 	const double Pi = 3.141592653589793238;
 	const double TwoPi = 2.0 * Pi;
 	// Biot-Savart constant: B = (mu_0/4*pi) * integral(I dl x r / r^3)
-	// Radia now uses SI units (meters) internally, matching ELF.
+	// Radia now uses SI units (meters) internally.
 	// ConstForJ = mu_0/(4*pi) = 1e-7 H/m
 	const double ConstForJ = 1.0e-7;
 

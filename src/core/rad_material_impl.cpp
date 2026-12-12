@@ -1423,7 +1423,7 @@ int radTApplication::BuildMatrix(int ObjKey, const char* image)
 // Examples:
 //   "+x" -> X mirror with symmetric BC
 //   "-z" -> Z mirror with antisymmetric BC
-//   "+x-z" -> X and Z mirrors, X symmetric, Z antisymmetric (ELF quarter model)
+//   "+x-z" -> X and Z mirrors, X symmetric, Z antisymmetric
 //-------------------------------------------------------------------------
 bool radTApplication::ApplyIMASymmetryToInteraction(radTInteraction* pIntrc, const char* imageSpec, bool skipDenseIMA)
 {
@@ -2692,7 +2692,7 @@ TVector3d radTPlayHysteresisMaterial::Inverse(const TVector3d& H_target)
 	else
 	{
 		// Cold start: linear estimate B = mu_0 * (1 + chi_init) * H
-		double chi_init = GetInitialChi_ELF_Style();
+		double chi_init = GetInitialChiFromBHCurve();
 		if(chi_init < 1.0) chi_init = 1.0;
 		double mu_r = 1.0 + chi_init;
 		B.x = PLAY_MU_0 * mu_r * H_target.x;
@@ -2808,7 +2808,7 @@ TVector3d radTPlayHysteresisMaterial::Inverse(const TVector3d& H_target)
 		// NaN check
 		if(dB.x != dB.x || dB.y != dB.y || dB.z != dB.z)
 		{
-			double chi = GetInitialChi_ELF_Style();
+			double chi = GetInitialChiFromBHCurve();
 			if(chi < 1.0) chi = 1.0;
 			B.x = PLAY_MU_0 * (1.0 + chi) * H_target.x;
 			B.y = PLAY_MU_0 * (1.0 + chi) * H_target.y;
@@ -3018,7 +3018,7 @@ double radTPlayHysteresisMaterial::ComputeChiFromH(const TVector3d& H)
 {
 	TVector3d B = Inverse(H);
 	double H_mag = sqrt(H.x*H.x + H.y*H.y + H.z*H.z);
-	if(H_mag < 1e-30) return GetInitialChi_ELF_Style();
+	if(H_mag < 1e-30) return GetInitialChiFromBHCurve();
 	double B_mag = sqrt(B.x*B.x + B.y*B.y + B.z*B.z);
 	return B_mag / (PLAY_MU_0 * H_mag) - 1.0;
 }

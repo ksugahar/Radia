@@ -692,7 +692,7 @@ double* radTInteraction::GetInteractBlock(int row_elem, int col_elem)
 
 	// Block starts at row offset_row, column offset_col in the totalDOF x totalDOF matrix
 	// ROW-MAJOR: element at (row, col) is at index [row * m_totalDOF + col]
-	// A[target][source] format: ELF-compatible, BiCGSTAB/HACApK-optimal
+	// A[target][source] format: target-major order for BiCGSTAB/HACApK
 	// CRITICAL: Use size_t cast to avoid int32 overflow for DOF > 46340
 	return &m_flatInteractMatrix[(size_t)offset_row * m_totalDOF + offset_col];
 }
@@ -705,7 +705,7 @@ const double* radTInteraction::GetInteractBlock(int row_elem, int col_elem) cons
 	int offset_col = m_elemDOFOffset[col_elem];
 
 	// ROW-MAJOR: element at (row, col) is at index [row * m_totalDOF + col]
-	// A[target][source] format: ELF-compatible, BiCGSTAB/HACApK-optimal
+	// A[target][source] format: target-major order for BiCGSTAB/HACApK
 	// CRITICAL: Use size_t cast to avoid int32 overflow for DOF > 46340
 	return &m_flatInteractMatrix[(size_t)offset_row * m_totalDOF + offset_col];
 }
@@ -839,7 +839,7 @@ int radTInteraction::SetupInteractMatrix_VariableDOF()
 
 					// Get pointer to this block in the flattened matrix
 					// ROW-MAJOR: A(row, col) at index [row * m_totalDOF + col]
-					// A[target][source] format: ELF-compatible, BiCGSTAB/HACApK-optimal
+					// A[target][source] format: target-major order for BiCGSTAB/HACApK
 					// CRITICAL: Use size_t cast to avoid int32 overflow for DOF > 46340
 					double* block = &m_flatInteractMatrix[(size_t)offset_row * m_totalDOF + offset_col];
 
@@ -879,7 +879,7 @@ int radTInteraction::SetupInteractMatrix_VariableDOF()
 
 				// Get pointer to this block in the flattened matrix
 				// ROW-MAJOR: A(row, col) at index [row * m_totalDOF + col]
-				// A[target][source] format: ELF-compatible, BiCGSTAB/HACApK-optimal
+				// A[target][source] format: target-major order for BiCGSTAB/HACApK
 				// CRITICAL: Use size_t cast to avoid int32 overflow for DOF > 46340
 				double* block = &m_flatInteractMatrix[(size_t)offset_row * m_totalDOF + offset_col];
 
@@ -964,7 +964,7 @@ int radTInteraction::SetupInteractMatrix_VariableDOF()
 
 			// Get pointer to this block in the flattened matrix
 			// ROW-MAJOR: A(row, col) at index [row * m_totalDOF + col]
-			// A[target][source] format: ELF-compatible, BiCGSTAB/HACApK-optimal
+			// A[target][source] format: target-major order for BiCGSTAB/HACApK
 			// CRITICAL: Use size_t cast to avoid int32 overflow for DOF > 46340
 			double* block = &m_flatInteractMatrix[(size_t)offset_row * m_totalDOF + offset_col];
 
@@ -1640,7 +1640,7 @@ static void FieldGradFromChargedTriangleLocal(const double* obs,
 //=========================================================================
 // Compute3x3BlockFast: Fast 3x3 interaction block for tetrahedra
 // Uses pre-computed geometry (no B_comp overhead)
-// ELF-style compact-tetrahedron field kernel used by dense interaction assembly.
+// Compact tetrahedron field kernel used by dense interaction assembly.
 //=========================================================================
 
 void radTInteraction::Compute3x3BlockFast(int elem_i, int elem_j, double* N_mat) const
@@ -2581,7 +2581,7 @@ int radTInteraction::GetMirrorElementIndex(int elemIdx, int symmetryAxis) const
 	return best_match;
 }
 
-// Legacy ELF face-permutation + IMA-mirror block (ApplyDOFPermutation, ApplyRowPermutation,
+// Legacy face-permutation + IMA-mirror block (ApplyDOFPermutation, ApplyRowPermutation,
 // Compute6x6BlockIMA, Compute6x6BlockMirrored, Compute6x6BlockMirroredTarget) deleted.
 
 //-------------------------------------------------------------------------

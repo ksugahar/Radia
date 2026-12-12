@@ -21,7 +21,7 @@ hex sweep, block/sideset).
 |---|---|---|
 | `01_pure_cad.jou` | easy | TRANSLATE. primitives + boolean + move + rename only. |
 | `02_sweep_revolve.jou` | medium | TRANSLATE. revolve + fillet; selector logic for fillet is the tricky bit. |
-| `03_imprint_hex.jou` | hard | **SKIP**. `imprint all` + `merge all` + hex sweep + block — no build123d equivalents. Keep `.jou` for hex → Radia/ELF. |
+| `03_imprint_hex.jou` | hard | **SKIP**. `imprint all` + `merge all` + hex sweep + block — no build123d equivalents. Keep `.jou` for hex → Radia. |
 
 ## Scoring rubric
 

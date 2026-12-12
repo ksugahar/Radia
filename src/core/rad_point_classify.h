@@ -26,7 +26,7 @@ struct ElementData {
     int num_faces;
 };
 
-// Solid Angle Method (Rigorous, ELF-compatible)
+// Solid Angle Method
 double ComputeTriangleSolidAngle(const TVector3d& obs,
                                   const TVector3d& v0,
                                   const TVector3d& v1,

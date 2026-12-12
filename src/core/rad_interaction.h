@@ -255,7 +255,7 @@ class radTInteraction : public radTg {
 
 	//-------------------------------------------------------------------------
 	// Pre-computed tetrahedron geometry for fast 3x3 block computation
-	// Reference: ELF-style optimization avoiding B_comp() overhead
+	// Optimization avoiding B_comp() overhead
 	//-------------------------------------------------------------------------
 	bool m_tetraGeomReady;                        // True if geometry is pre-computed
 	std::vector<double> m_tetraCenters;           // n_tet * 3: element centers
@@ -328,7 +328,7 @@ public:
 
 	//-------------------------------------------------------------------------
 	// IMA (Image) Symmetry for face-coefficient elements
-	// Reference: ELF_MAGIC IMA approach with image summation during matrix assembly
+	// Reference: mirror-image approach with image summation during matrix assembly
 	// Enables half-model (x-mirror), quarter-model (xy), eighth-model (xyz) analysis
 	//-------------------------------------------------------------------------
 	enum IMASymmetryFlags {
@@ -445,21 +445,20 @@ public:
 
 	//-------------------------------------------------------------------------
 	// Nonlinear iteration helpers (unified across LU, BiCGSTAB, HACApK solvers)
-	// Reference: ELF mucal0/mucal1/mucal2 pattern (Modern Fortran implementation)
 	//-------------------------------------------------------------------------
 
-	// Initialize chi array for all elements using ELF mucal0 style
+	// Initialize chi array for all elements
 	// Returns: true if all materials are linear (single solve suffices)
 	// polyCache: output vector of cached radTPolyhedron* for 6DOF elements
 	// chiArray: output chi value for each element
 	bool InitializeChiArray(std::vector<double>& chiArray,
 	                        std::vector<radTPolyhedron*>& polyCache);
 
-	// Initialize H field for first iteration (ELF mucal0 style)
+	// Initialize H field for first iteration
 	// Uses H_init_mag as initial field magnitude
 	void InitializeHField(double H_init_mag = 100.0);
 
-	// Store old B-field norms for convergence check (ELF mucal2 style)
+	// Store old B-field norms for convergence check
 	// Also stores old magnetization values in OldMagn
 	// chiArray: current chi for each element (from InitializeChiArray or UpdateChiAndCheckConvergence)
 	void StoreOldBnorm(std::vector<double>& OldBnorm,
@@ -472,7 +471,7 @@ public:
 	void UpdateElementMagnetization(const std::vector<radTPolyhedron*>& polyCache,
 	                                const std::vector<double>& chiArray);
 
-	// Update chi from H and check B-field convergence (ELF mucal1+mucal2 combined)
+	// Update chi from H and check B-field convergence
 	// chiArray: input/output chi values (updated with new chi)
 	// OldBnorm: input old B-field norms (from StoreOldBnorm)
 	// relax: under-relaxation parameter (0.0 = full step, 0.0-1.0 damping)
@@ -508,7 +507,7 @@ public:
 
 	//-------------------------------------------------------------------------
 	// IMA (Image) Symmetry Methods
-	// Reference: ELF_MAGIC IMA approach - matrix construction with image summation
+	// Reference: mirror-image approach - matrix construction with image summation
 	//-------------------------------------------------------------------------
 
 	// Configure IMA symmetry mode

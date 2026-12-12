@@ -101,10 +101,10 @@ void radTNonlinearIsotropMaterial::FindNewH(TVector3d& InstantH, const TMatrix3d
 		}
 		else
 		{
-			// ELF-compatible: B-H curve interpolation
+			// B-H curve interpolation
 			if(AbsInstantH <= AbsHZeroTol)
 			{
-				// ELF method: At H=0, use 2nd B-H point for initial chi
+				// At H=0, use 2nd B-H point for initial chi
 				// chi = B[1] / (mu_0 * H[1]) - 1 (mucal0 style)
 				if(gLenArrayHB >= 2 && gArrayHB[1].x > 1.0e-15)
 				{
@@ -198,10 +198,10 @@ double radTNonlinearIsotropMaterial::FuncNewAbsH(double AbsH, const TMatrix3d& M
 	}
 	else
 	{
-		// ELF-compatible: B-H curve interpolation
+		// B-H curve interpolation
 		if(AbsH <= AbsHZeroTol)
 		{
-			// ELF method: At H=0, use 2nd B-H point for initial chi
+			// At H=0, use 2nd B-H point for initial chi
 			// chi = B[1] / (mu_0 * H[1]) - 1 (mucal0 style)
 			if(gLenArrayHB >= 2 && gArrayHB[1].x > 1.0e-15)
 			{
@@ -327,11 +327,11 @@ void radTNonlinearIsotropMaterial::DefineScalarM_dMdH(double AbsH, double& f, do
 	}
 	else
 	{
-		// ELF-compatible: B-H curve interpolation
+		// B-H curve interpolation
 		if(AbsH < AbsZeroTolH)
 		{
 			f = 0;
-			// ELF method: use 2nd B-H point for initial chi
+			// use 2nd B-H point for initial chi
 			if(gLenArrayHB >= 2 && gArrayHB[1].x > 1.0e-15)
 			{
 				dfdH = gArrayHB[1].y / (mu_0 * gArrayHB[1].x) - 1.0;
@@ -368,10 +368,10 @@ void radTNonlinearIsotropMaterial::DefineScalarM(double AbsInstantH, double& f, 
 	}
 	else
 	{
-		// ELF-compatible: B-H curve interpolation
+		// B-H curve interpolation
 		if(AbsInstantH <= AbsHZeroTol)
 		{
-			// ELF method: At H=0, use 2nd B-H point for initial chi
+			// At H=0, use 2nd B-H point for initial chi
 			// chi = B[1] / (mu_0 * H[1]) - 1 (mucal0 style)
 			if(gLenArrayHB >= 2 && gArrayHB[1].x > 1.0e-15)
 			{
@@ -512,7 +512,7 @@ double radTNonlinearIsotropMaterial::Derivative3(TVector2d* f, int PoIndx)
 
 //-------------------------------------------------------------------------
 
-// Compute dB/dH derivatives for B-H curve (ELF-compatible)
+// Compute dB/dH derivatives for B-H curve
 // Now processes B-H curve directly (ArrayHB stores H,B pairs)
 void radTNonlinearIsotropMaterial::Compute_dBdH(TVector2d* ArrayHB, double* dBdH, int LenArrayHB, double& MaxKsi)
 {
@@ -610,7 +610,7 @@ void radTNonlinearIsotropMaterial::Compute_dBdH(TVector2d* ArrayHB, double* dBdH
 
 //-------------------------------------------------------------------------
 
-// Check and correct dB/dH derivatives for B-H curve (ELF-compatible)
+// Check and correct dB/dH derivatives for B-H curve
 void radTNonlinearIsotropMaterial::CheckAndCorrect_dBdH(TVector2d* ArrayHB, double* dBdH, int LenArrayHB)
 {
 	if((ArrayHB == 0) || (dBdH == 0) || (LenArrayHB <= 0)) return;
@@ -674,14 +674,14 @@ void radTNonlinearIsotropMaterial::CheckAndCorrect_dBdH(TVector2d* ArrayHB, doub
 
 //-------------------------------------------------------------------------
 
-// ELF-compatible B(H) interpolation approach
+// Linear B(H) interpolation approach
 // ArrayHB now stores (H, B) pairs directly, NOT (H, M)
 // Returns M = B/mu_0 - H computed from interpolated B value
 double radTNonlinearIsotropMaterial::AbsMvsAbsH_Interpol(double AbsH, TVector2d* ArrayHB, double* dBdH, int LenArrayHB)
 {
 	static const double mu_0 = 4.0e-7 * 3.14159265358979323846;  // 4*pi*1e-7
 
-	// Use LINEAR interpolation for B(H) - same as ELF
+	// Use LINEAR interpolation for B(H)
 	TVector2d *tHB = ArrayHB;  // Renamed to clarify: stores (H, B) not (H, M)
 	int Indx = 0;
 	for(int i=0; i<LenArrayHB; i++)
@@ -702,8 +702,7 @@ double radTNonlinearIsotropMaterial::AbsMvsAbsH_Interpol(double AbsH, TVector2d*
 	}
 	else if(Indx >= (LenArrayHB - 1))
 	{
-		// Above last point: linear extrapolation using last slope (ELF-compatible)
-		// ELF magic.f90 line 4241-4245: continues linear interpolation beyond last point
+		// Above last point: linear extrapolation using last slope
 		TVector2d *pHB_last = ArrayHB + (LenArrayHB - 1);
 		TVector2d *pHB_prev = ArrayHB + (LenArrayHB - 2);
 		double H_last = pHB_last->x;
@@ -729,7 +728,7 @@ double radTNonlinearIsotropMaterial::AbsMvsAbsH_Interpol(double AbsH, TVector2d*
 
 //-------------------------------------------------------------------------
 
-// ELF-compatible inverse interpolation: find H given M
+// Inverse interpolation: find H given M
 // ArrayHB stores (H, B) pairs, need to find H such that B/mu_0 - H = M
 double radTNonlinearIsotropMaterial::AbsHvsAbsM_Interpol(double AbsM, TVector2d* ArrayHB, double* dBdH, int LenArrayHB)
 {
@@ -763,7 +762,7 @@ double radTNonlinearIsotropMaterial::AbsHvsAbsM_Interpol(double AbsM, TVector2d*
 
 //-------------------------------------------------------------------------
 
-// ELF Method 2: H+B sum interpolation (CGS normalized)
+// Method 2: H+B sum interpolation (CGS normalized)
 // Given hb_sum = H/H_scale + B/B_scale, find H and B on BH curve
 // Note: ArrayHB stores (H, M) pairs - we compute B = mu_0 * (H + M)
 void radTNonlinearIsotropMaterial::InterpolateBH_HBSum(double hb_sum_target, TVector2d* ArrayHB, int LenArrayHB,
@@ -882,7 +881,7 @@ void radTNonlinearIsotropMaterial::InterpolateBH_HBSum(double hb_sum_target, TVe
 
 //-------------------------------------------------------------------------
 
-// ELF dual-method chi update
+// Dual-method chi update
 // Method 1: Standard mu = B(H)/(mu_0*H)
 // Method 2: H+B sum interpolation
 // Selects method with smaller |mu_new - mu_old|
@@ -891,7 +890,7 @@ double radTNonlinearIsotropMaterial::ComputeChiDualMethod(double H_mag, double m
 {
 	static const double mu_0 = 4.0e-7 * 3.14159265358979323846;
 
-	// CGS conversion factors (ELF uses CGS internally)
+	// CGS conversion factors
 	const double H_scale = 79.577;   // A/m per Oe
 	const double B_scale = 1.0e-4;   // T per Gauss
 
@@ -914,7 +913,7 @@ double radTNonlinearIsotropMaterial::ComputeChiDualMethod(double H_mag, double m
 	}
 	else
 	{
-		// Use 2nd BH point for initial chi (ELF mucal0 style)
+		// Use 2nd BH point for initial chi
 		// gArrayHB stores (H, B) pairs directly
 		double H1 = gArrayHB[1].x;
 		double B1 = gArrayHB[1].y;  // This is B, not M!
@@ -922,7 +921,7 @@ double radTNonlinearIsotropMaterial::ComputeChiDualMethod(double H_mag, double m
 		B_interp = B1;
 	}
 
-	// ELF Method 1 correction: ONLY when relax=0 (no under-relaxation)
+	// Method 1 correction: ONLY when relax=0 (no under-relaxation)
 	// hn = H + (bo - bn) / uo; unn = bn / hn; un = MAX(un, unn)
 	// This prevents overshooting by considering B change
 	if(relax <= 1.0e-10)
@@ -945,8 +944,8 @@ double radTNonlinearIsotropMaterial::ComputeChiDualMethod(double H_mag, double m
 		un1 = un1 * (1.0 - relax) + mu_old * relax;
 	}
 
-	// Method 2: H+B sum interpolation (ELF update_chi_from_bh_fast)
-	// ELF uses CGS units (Oe, Gauss) where H and B are comparable.
+	// Method 2: H+B sum interpolation
+	// The normalized interpolation uses CGS units (Oe, Gauss) where H and B are comparable.
 	double B_old = mu_0 * mu_old * H_mag;
 	double hb_sum = H_mag / H_scale + B_old / B_scale;
 	double H_new, B_new;
@@ -962,7 +961,7 @@ double radTNonlinearIsotropMaterial::ComputeChiDualMethod(double H_mag, double m
 		un2 = un1;  // Fallback to Method 1
 	}
 
-	// Apply under-relaxation to Method 2 (ELF always applies this)
+	// Apply under-relaxation to Method 2
 	un2 = un2 * (1.0 - relax) + mu_old * relax;
 
 	// Select method with smaller change from mu_old
@@ -1075,7 +1074,7 @@ double radTNonlinearIsotropMaterial::GetHfromM_Analytical(double AbsM) const
 
 //-------------------------------------------------------------------------
 
-// ELF-compatible: returns M and dM/dH from B-H curve
+// Returns M and dM/dH from B-H curve
 // ArrayHB stores (H, B) pairs, computes M = B/mu_0 - H and dM/dH = dB/dH/mu_0 - 1
 void radTNonlinearIsotropMaterial::AbsMvsAbsH_FuncAndDer_Interpol(double AbsH, TVector2d* ArrayHB, double* dBdH, int LenArrayHB, double& f, double& fDer)
 {

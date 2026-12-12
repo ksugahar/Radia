@@ -1293,7 +1293,7 @@
       "engine": "omega_reduced_omega"
     }
   },
-  "mesh_result": "<private-path>/radia_tosca_overlay\\validation\\mesh_result.json",
+  "mesh_result": "<private-path>",
   "mesh_result_sha256": "e11c76598cb4dbe037fc3ef27660fdea5144ced480ec971fdf058f05c210e03b",
   "bh_table": null,
   "bh_table_sha256": null,

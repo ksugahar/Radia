@@ -1313,11 +1313,11 @@ void radTPolyhedron::B_comp_hexahedron_FaceCharge(radTField* FieldPtr)
 		else
 		{
 			// Soft material (solved): use Sigma values directly
-			// The solver uses A = -K/(4pi) - 1/chi * I (ELF-compatible), giving sigma with correct sign
+			// The solver uses A = -K/(4pi) - 1/chi * I, giving sigma with correct sign
 			// Field formula: H = 2 * (sigma / 4pi) * solid_angle_integral
 			//
 			// Factor of 2 explanation: sigma represents the sum of charges on
-			// both sides of each face.  ELF uses this convention for efficiency
+			// both sides of each face.
 			// in the matrix computation.
 			// When computing field, we need 2x to account for both charge sheets.
 			for(int i = 0; i < nFaces; i++)
@@ -1328,7 +1328,7 @@ void radTPolyhedron::B_comp_hexahedron_FaceCharge(radTField* FieldPtr)
 				H_total.z += H_face.z;
 			}
 
-			// Apply 1/(4*pi) factor - consistent with matrix construction (ELF uses same factor for both)
+			// Apply 1/(4*pi) factor - consistent with matrix construction
 			H_total.x *= RadConst::INV_FOUR_PI;
 			H_total.y *= RadConst::INV_FOUR_PI;
 			H_total.z *= RadConst::INV_FOUR_PI;
@@ -2144,11 +2144,11 @@ TVector3d radTPolyhedron::FieldFromChargedTriangle(const TVector3d& obs,
 	// Analytic field from uniformly charged triangle
 	// Implements BOTH tangential (log terms) AND normal (atan terms) components
 	// Returns field WITHOUT 4pi divisor (4pi is applied in matrix assembly)
-	// Matches ELF_MAGIC: m_legacy_surface.f90::calc_field_quad_tria
+
 
 	const double EPS = 1.0e-20;
 
-	// Build local coordinate system (ELF_MAGIC convention)
+	// Build the local coordinate system
 	// basis_a = edge (v1-v0) normalized (local X)
 	// basis_c = face normal (local Z)
 	// basis_b = basis_c x basis_a (local Y)
@@ -2167,13 +2167,13 @@ TVector3d radTPolyhedron::FieldFromChargedTriangle(const TVector3d& obs,
 	if(cLen < EPS) return TVector3d(0.0, 0.0, 0.0);
 	basis_c.x /= cLen; basis_c.y /= cLen; basis_c.z /= cLen;
 
-	// basis_a = e1 normalized (ELF: tri_verts(:,2) - tri_verts(:,1) = v1-v0 = e1)
+	// basis_a = e1 normalized (e1 = v1 - v0)
 	TVector3d basis_a = e1;
 	double aLen = sqrt(basis_a.x*basis_a.x + basis_a.y*basis_a.y + basis_a.z*basis_a.z);
 	if(aLen < EPS) return TVector3d(0.0, 0.0, 0.0);
 	basis_a.x /= aLen; basis_a.y /= aLen; basis_a.z /= aLen;
 
-	// basis_b = basis_c x basis_a (ELF: normalize_cross_product(basis_c, basis_a, basis_b))
+	// basis_b = basis_c x basis_a
 	TVector3d basis_b;
 	basis_b.x = basis_c.y * basis_a.z - basis_c.z * basis_a.y;
 	basis_b.y = basis_c.z * basis_a.x - basis_c.x * basis_a.z;
@@ -2185,7 +2185,7 @@ TVector3d radTPolyhedron::FieldFromChargedTriangle(const TVector3d& obs,
 	TVector3d AA = basis_a;  // Local X
 	TVector3d BB = basis_b;  // Local Y
 
-	// Convert vertices to local 2D coordinates (v0 = origin, ELF: face_origin = tri_verts(:,1))
+	// Convert vertices to local 2D coordinates (v0 = origin)
 	double xy0_x = 0.0, xy0_y = 0.0;
 
 	double xy1_x = e1.x*AA.x + e1.y*AA.y + e1.z*AA.z;
@@ -2251,7 +2251,7 @@ TVector3d radTPolyhedron::FieldFromChargedTriangle(const TVector3d& obs,
 	}
 
 	// Field components in local frame WITHOUT 4pi divisor
-	// (matches ELF_MAGIC convention - 4pi is applied in matrix assembly)
+	// (4pi is applied in matrix assembly)
 	// Tangential components (log terms): H_tan = sigma * sum of log terms
 	double HH1 = sigma * (-YD[0]*AL[0] - YD[1]*AL[1] - YD[2]*AL[2]);
 	double HH2 = sigma * (-XD[0]*AL[0] - XD[1]*AL[1] - XD[2]*AL[2]);
@@ -2622,7 +2622,7 @@ TVector3d radTPolyhedron::FieldFromPointCharge(const TVector3d& obs, double char
 {
 	// Magnetic field from point magnetic charge (monopole) at element center
 	// H = m * (r - p) / |r - p|^3
-	// Returns field WITHOUT 4pi divisor (matches ELF_MAGIC convention)
+	// Returns field WITHOUT 4pi divisor
 	// 4pi is applied in matrix assembly
 
 	TVector3d r_minus_p;
@@ -2641,7 +2641,7 @@ TVector3d radTPolyhedron::FieldFromPointCharge(const TVector3d& obs, double char
 
 	double r_mag = sqrt(r_mag_sq);
 	double r_mag_cubed = r_mag_sq * r_mag;
-	// No 4pi divisor here - matches ELF_MAGIC convention
+	// No 4pi divisor here
 	double coef = charge / r_mag_cubed;
 
 	TVector3d H;
@@ -3185,7 +3185,7 @@ void radTPolyhedron::B_comp_frJ(radTField* pField)
 	}
 
 	// Biot-Savart constant: B = (mu_0/4*pi) * integral(J x r / r^3) dV
-	// Radia now uses SI units (meters) internally, matching ELF.
+	// Radia now uses SI units (meters) internally.
 	// ConstForJ = mu_0/(4*pi) = 1e-7 H/m
 	const double ConstForJ = 1.0e-7;
 	TVector3d Jmain = J;
@@ -3562,7 +3562,7 @@ void radTPolyhedron::B_intComp_frJ(radTField* pField)
 		vResLocIB += signZ_FaceNorm*vFaceContribIB;
 	}
 	// Biot-Savart constant: B = (mu_0/4*pi) * integral(J x r / r^3) dV
-	// Radia now uses SI units (meters) internally, matching ELF.
+	// Radia now uses SI units (meters) internally.
 	// Note: This uses 2e-7 (= 2 * mu_0/(4*pi)) for specific integral formula
 	const double ConstForJ = 2.0e-7;
 	vResLocIB *= ConstForJ;

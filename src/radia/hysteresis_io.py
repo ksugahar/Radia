@@ -5,7 +5,7 @@ B-input Play model shape functions. Converts to energy-based parameters
 for EnergyBasedHysteresis.
 
 Functions:
-    _load_hys(filepath)              - JMAG .hys file reader
+    _load_hys(filepath)              - tabulated .hys hysteresis reader
     load_hdf5(filepath)              - HDF5 branch reader (Potter-Schmulian)
     build_shape_functions(loops, K) - ShapeFunction.m port
     play_hysteron(f_k, Bx, By, eta, px, py) - PlayHysteron.m port (verification)
@@ -24,9 +24,9 @@ from scipy.integrate import cumulative_trapezoid
 # =====================================================================
 
 def _load_hys(filepath):
-    """Read JMAG .hys file.
+    """Read a tabulated .hys hysteresis file.
 
-    Format (multi-loop JMAG, as written by JilesAtherton.m):
+    Format (multi-loop hysteresis, as written by JilesAtherton.m):
         Line 1: model type ("Jiles Atherton")
         Line 2: type  maxpts  nloops
         Then, repeated nloops times (one self-contained block per loop):
@@ -53,7 +53,7 @@ def _load_hys(filepath):
     idx = 2
     for _ in range(nloops):
         # Each loop is a self-contained block: per-loop header + units + npts
-        # data rows. JMAG (e.g. JilesAtherton.m) writes a header AND a units
+        # data rows. The tabulated format uses a header AND a units
         # line before EVERY loop; the previous single-header + np.loadtxt reader
         # only worked for nloops == 1 and crashed on multi-loop files
         # ("number of columns changed from 2 to 3" at the second loop header).
@@ -69,8 +69,8 @@ def _load_hys(filepath):
         else:
             H, B = block[:, 0], block[:, 1]
         # Enforce the DESCENDING branch convention (Bmax -> -Bmax) promised by
-        # this function's docstring and required by build_shape_functions; JMAG
-        # stores each branch B-ascending, which otherwise yields garbage shape
+        # this function's docstring and required by build_shape_functions. The input may
+        # store branches in ascending B order, which otherwise yields garbage shape
         # functions (~1500 A/m reconstruction error, near-zero material).
         if B[0] < B[-1]:
             B, H = B[::-1], H[::-1]

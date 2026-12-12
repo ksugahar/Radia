@@ -106,7 +106,7 @@ bool PointInHexahedron(const TVector3d& pt, const TVector3d verts[8])
 }
 
 //=============================================================================
-// Solid Angle Method (Rigorous, ELF-compatible)
+// Solid Angle Method
 //=============================================================================
 
 double ComputeTriangleSolidAngle(const TVector3d& obs,

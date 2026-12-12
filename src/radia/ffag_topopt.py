@@ -80,7 +80,7 @@ class FFAGCyclicHDivExcitation:
     accidentally using different current systems.
 
     ``periodic_boundaries`` is empty for a disjoint magnet cell, including the
-    legacy 12-cell JMAG FFAG SAT assembly.  It is required only when an iron
+    legacy imported 12-cell FFAG SAT assembly.  It is required only when an iron
     body itself is cut by the two azimuthal sector faces.  In that case the
     caller must first add NGSolve PERIODIC point identifications to the Cubit
     mesh using :func:`identify_ffag_cyclic_sector_vertices`.

@@ -12,7 +12,6 @@ Key features:
 
 The generated Verilog-A modules can be used in:
 - Cadence Spectre
-- Keysight ADS
 - Synopsys HSPICE
 - Any Verilog-A compatible simulator
 

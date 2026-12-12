@@ -54,7 +54,7 @@ may retain them for research convenience.
 ## Electromagnet Simulink block
 
 See `em/README.md` for the full C-yoke corpus (1/1 / 1/2 / 1/4
-/ 1/8 reductions, ELF reference, Kelvin Benchmark mode).
+/ 1/8 reductions, Kelvin Benchmark mode).
 
 Top-level canonical trio (all shipped):
 

@@ -42,7 +42,7 @@ CoilBuilder must remain the authoritative `.py` definition.
 
 
 Known-good (and known-missing) variants of the C-type dipole EM
-sample for `calc_accel_magnet.py`, derived from the canonical ELF
+sample for `calc_accel_magnet.py`, derived from the canonical
 CEFC 2020 C-type geometry.  The old examples staging copy was pruned;
 rescued STEP fixtures now live under
 `src/radia/panels/samples/em/c_type_dipole/`.
@@ -56,7 +56,7 @@ adds the Kelvin exterior sphere and the GND nodeset.
 |---------|--------|--------|-------|
 | `em_1-1_full.jou` | **WORKING** (2026-04-25) | [em_full_mu1000.json](../../../../../validation_test/panels/golden/em_full_mu1000.json) | True 1/1 FULL geometry: yoke at full extent in x, y, z; air sphere with z=0 mesh seam (geometry full, seam for Kelvin copy-mesh anchor only).  Auto-Kelvin auto-detects `symmetry=['z']` from the air's volume centroids straddling z=0 (centroid-based heuristic, fixes a vertex-range-based bug that spuriously detected 'x' too).  Largest of the 4 variants in DOFs (~8x the 1/8 model). |
 | `em_1-2_half_z.jou` | **WORKING** | [em_sample_mu1000.json](../../../../../validation_test/panels/golden/em_sample_mu1000.json) | Z-plane webcut on air sphere (mesh seam for Kelvin copy-mesh).  Yoke has full x, full z; only coil + coil-mirror about z gives the physical field.  Verified end-to-end at NI=1 and NI=2000, mu_r=1000, PARDISO. |
-| `em_1-4_quarter_xz.jou` | **WORKING** (2026-04-25) | [em_quarter_xz_mu1000.json](../../../../../validation_test/panels/golden/em_quarter_xz_mu1000.json) | True 1/4 reduction (x>=0 AND z>=0) via `add_kelvin_cubit(reduction={x: bn=0, z: ht=0})`.  Air quarter-sphere via `intersect` with an octant brick (cleaner than webcut+delete).  `sym_bn=0_x` and `sym_ht=0_z` sidesets propagated to Netgen bcnames; FEM Omega picks Dirichlet on z=0 automatically.  Regression guard only, not a physics-accuracy match to the ELF published -976 mT (coil is not x/z-symmetric). |
+| `em_1-4_quarter_xz.jou` | **WORKING** (2026-04-25) | [em_quarter_xz_mu1000.json](../../../../../validation_test/panels/golden/em_quarter_xz_mu1000.json) | True 1/4 reduction (x>=0 AND z>=0) via `add_kelvin_cubit(reduction={x: bn=0, z: ht=0})`.  Air quarter-sphere via `intersect` with an octant brick (cleaner than webcut+delete).  `sym_bn=0_x` and `sym_ht=0_z` sidesets propagated to Netgen bcnames; FEM Omega picks Dirichlet on z=0 automatically.  The coil lacks XZ symmetry. This case guards the reduction pipeline. |
 | `em_1-8_eighth.jou` | **WORKING** (2026-04-25) | [em_eighth_mu1000.json](../../../../../validation_test/panels/golden/em_eighth_mu1000.json) | True 1/8 reduction (x>=0, y>=0, z>=0) via single-axis Kelvin offset (default along the first reduction axis = x).  The Kelvin sphere's three webcut planes through its centre coincide with the AIR's two non-offset sym planes (sym_<bc>_y and sym_<bc>_z combined with air); the third (perpendicular to offset_dir) becomes a new "kelvin_far" sideset that calc_accel_magnet treats as always-Dirichlet (an "infinity plane" extension of the GND vertex).  Physically-impossible all-bn=0 (B=0) is rejected with a clear ValueError.  The exporter writes no Kelvin identifications; `add_periodic_kelvin` adds them at solve time. |
 
 ## Workflow for each variant
@@ -108,28 +108,9 @@ or its parent `panels/samples/`):
 | Mesh | `em_sample.jou` -> `em_sample.vol` (yoke + air + Kelvin) | FEM domain (`--vol`) |
 | Material | `em_sample_bh.txt` (or built-in `STEEL_BH`) | Nonlinear iron BH curve (`--bh-file`) |
 
-## The full-ELF-CEFC-2020 reference
+## Geometry of the symmetry samples
 
-The published C-type electromagnet reference is the **quarter_xz** variant with
-the HDiv-VIM electromagnet path with `IMA='+x-z'` symmetry,
-giving `B_z = -228.1 mT` at `NI=2000, mu_r=1000` (verified by
-running the reference 2026-04-25; earlier README revisions
-incorrectly cited -976 mT, which was a transcription error).
-Matching that number in FEM requires:
-
-- `em_1-4_quarter_xz.jou` (now WORKING) at the ELF-matched yoke
-  geometry (NOT the simplified bricks currently shipped -- ELF uses
-  17mm pole bevel + 25mm thick C-back at specific positions).
-- The C-type electromagnet racetrack coil (a CoilBuilder script with
-  Y_CENTER = 131.25 mm, NOT the 151.25 mm in `em_sample_coil.py`).
-- Mesh refinement matching the ELF discretization for FEM
-  convergence to ~1% accuracy.
-
-The currently-shipping samples (`em_1-1_full`, `em_1-2_half_z`,
-`em_1-4_quarter_xz`, `em_1-8_eighth`) are INTERNAL REGRESSION GUARDS
-for the reduction-mode + Auto-Kelvin pipeline plumbing.  None of
-them match ELF physics: their yoke uses a simplified brick-only
-geometry and their coil (`em_sample_coil.py`) sits at y=151.25mm
-instead of the ELF y=131.25mm.  The 4 reductions give 4 different
-B numbers because the sym BCs impose different constraints on a
-non-symmetric source.
+The four shipped geometries exercise the symmetry reductions and Auto-Kelvin
+setup. Their brick yoke and racetrack coil are simplified. The coil lacks
+the full model's XZ symmetry, so different symmetry boundary conditions
+produce different fields.

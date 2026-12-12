@@ -142,9 +142,9 @@ def test_div_J_zero_at_interior():
     Jpy = plate_eddy_J(P + [0.0, h], a, b, sigma, Bdot, n_terms=200)
     Jmy = plate_eddy_J(P + [0.0, -h], a, b, sigma, Bdot, n_terms=200)
     div = (Jpx[0] - Jmx[0]) / (2 * h) + (Jpy[1] - Jmy[1]) / (2 * h)
-    Jmag = np.linalg.norm(plate_eddy_J(P, a, b, sigma, Bdot, n_terms=200))
+    J_norm = np.linalg.norm(plate_eddy_J(P, a, b, sigma, Bdot, n_terms=200))
     # Mathematically zero; FD truncation gives O(h**2 * max|J'''|).
-    assert abs(div) / Jmag < 1e-5
+    assert abs(div) / J_norm < 1e-5
 
 
 # ---------------------------------------------------------------------------

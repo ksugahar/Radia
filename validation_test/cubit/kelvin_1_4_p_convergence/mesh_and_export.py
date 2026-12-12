@@ -2,7 +2,7 @@
 + air + Kelvin and export Netgen .vol at orders 1, 2, 3.
 
 Reuses `add_kelvin_cubit(reduction={"x":"bn=0","y":"bn=0"}, offset_dir="z")`
-which is the verified 1/4 path (matches em_elf_quarter pattern).
+which is the verified 1/4 path (matches em_1-4_quarter_xz pattern).
 
 Why 1/4 not 1/8: Cubit's copy mesh on a 3-cut octant cap produces
 ~5% of vertex pairs with O(2 cm) translation error and creates a

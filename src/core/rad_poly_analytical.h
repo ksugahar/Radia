@@ -168,7 +168,7 @@ double RadScalarPotentialFromTriangleFaceGlobal(
 	const TVector3d& elemCentroid);
 
 //-------------------------------------------------------------------------
-// ELF-style optimized functions for HACApK 3DOF tetrahedra
+// Optimized functions for HACApK 3DOF tetrahedra
 // These functions compute the full 3x3 demagnetization tensor in one pass
 // by reusing coordinate transformations across all 3 magnetization directions.
 //-------------------------------------------------------------------------
@@ -177,7 +177,7 @@ double RadScalarPotentialFromTriangleFaceGlobal(
  * Pre-computed face basis for fast 3x3 tensor computation
  * Stores all geometric data needed for field computation
  *
- * ELF-style optimization: pre-compute edge parameters (DS, AM, XD, YD)
+ * Precompute edge parameters (DS, AM, XD, YD)
  * to avoid recomputing them for each magnetization direction.
  */
 struct RadTriangleFaceBasis {
@@ -189,7 +189,7 @@ struct RadTriangleFaceBasis {
 	double charge_sign;       // +1 if outward normal, -1 if inward
 	bool valid;               // True if face is non-degenerate
 
-	// Pre-computed edge parameters (ELF optimization)
+	// Pre-computed edge parameters
 	double DS[4];             // Edge lengths
 	double AM[4];             // Edge slopes (dy/dx)
 	double XD[4];             // Edge direction X
@@ -198,7 +198,7 @@ struct RadTriangleFaceBasis {
 };
 
 /**
- * Compute face basis for a triangular face (ELF-style)
+ * Compute face basis for a triangular face
  *
  * This function computes all geometric data needed for field computation
  * from a triangular face. The basis is computed ONCE per face and can be
@@ -216,7 +216,7 @@ void RadComputeTriangleFaceBasis(
 	RadTriangleFaceBasis& basis);
 
 /**
- * Compute H field from a triangular face using pre-computed basis (ELF-style)
+ * Compute H field from a triangular face using pre-computed basis
  *
  * This function computes the H field at an observation point from a
  * triangular face with given surface charge density, using a pre-computed
@@ -234,7 +234,7 @@ TVector3d RadFieldFromTriangleFaceWithBasis(
 	const TVector3d& obsPoint);
 
 /**
- * Compute full 3x3 demagnetization tensor from a tetrahedron (ELF-style optimized)
+ * Compute full 3x3 demagnetization tensor from a tetrahedron (Optimized)
  *
  * This function computes the 3x3 demagnetization tensor N such that:
  *   H = -N * M / (4*pi)

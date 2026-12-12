@@ -247,7 +247,7 @@ class radTNonlinearIsotropMaterial : public radTMaterial {
 	double Ms[3], ks[3];
 	int lenMs_ks;
 
-	// B-H curve storage (ELF-compatible approach)
+	// B-H curve storage
 	// gArrayHB stores (H, B) pairs directly, NOT (H, M)
 	std::vector<TVector2d> vgArrayHB;
 	TVector2d* gArrayHB;          // gArrayHB[i].x = H, gArrayHB[i].y = B (not M!)
@@ -306,18 +306,18 @@ public:
 	static double Derivative5(TVector2d* f, int PoIndx);
 	static double Derivative3(TVector2d* f, int PoIndx);
 
-	// ELF-compatible B(H) interpolation: returns M = B/mu_0 - H
+	// Linear B(H) interpolation: returns M = B/mu_0 - H
 	static double AbsMvsAbsH_Interpol(double AbsH, TVector2d* ArrayHB, double* dBdH, int LenArrayHB);
 
-	// ELF-compatible inverse: find H given M
+	// Inverse: find H given M
 	static double AbsHvsAbsM_Interpol(double AbsM, TVector2d* ArrayHB, double* dBdH, int LenArrayHB);
 
-	// ELF Method 2: H+B sum interpolation (CGS normalized)
+	// Method 2: H+B sum interpolation (CGS normalized)
 	// Given hb_sum = H/H_scale + B/B_scale, find H and B on BH curve
 	static void InterpolateBH_HBSum(double hb_sum_target, TVector2d* ArrayHB, int LenArrayHB,
 	                                double H_scale, double B_scale, double& H_out, double& B_out);
 
-	// ELF dual-method chi update: returns optimal chi using both methods
+	// Dual-method chi update: returns optimal chi using both methods
 	// Method 1: Standard mu = B(H)/(mu_0*H)
 	// Method 2: H+B sum interpolation
 	// Selects method with smaller |mu_new - mu_old|
@@ -341,10 +341,10 @@ public:
 
 	double GetHfromM_Analytical(double AbsM) const;
 
-	// ELF mucal0 style: get initial chi from 2nd point of B-H curve
+	// Get initial chi from 2nd point of B-H curve
 	// Returns chi = B2/(mu0*H2) - 1 where (H2, B2) is the 2nd data point
 	// Returns -1 if B-H table is not available or has fewer than 2 points
-	double GetInitialChi_ELF_Style() const
+	double GetInitialChiFromBHCurve() const
 	{
 		if(gLenArrayHB >= 2 && gArrayHB != nullptr)
 		{
@@ -360,15 +360,15 @@ public:
 		return -1.0;  // Indicate failure
 	}
 
-	// Get B saturation value from BH curve (ELF-compatible)
-	// ELF uses: B_sat = B(last) - H(last)
+	// Get B saturation value from BH curve
+	// The saturation estimate uses B_sat = B(last) - H(last)
 	// Note: In Radia's BH curve, gArrayHB[i].x = H, gArrayHB[i].y = B
-	// ELF subtracts H from B for normalization (though dimensionally unusual)
+	// This expression subtracts H from B for normalization (though dimensionally unusual)
 	double GetBsaturation() const
 	{
 		if(gLenArrayHB >= 1 && gArrayHB != nullptr)
 		{
-			// ELF-compatible: B_sat = B(last) - H(last)
+			// Saturation estimate: B_sat = B(last) - H(last)
 			double B_last = gArrayHB[gLenArrayHB - 1].y;
 			double H_last = gArrayHB[gLenArrayHB - 1].x;
 			double B_sat = B_last - H_last;
@@ -378,7 +378,7 @@ public:
 		return 1.0;  // Fallback: 1 Tesla
 	}
 
-	// ELF-compatible: returns M and dM/dH from B-H curve
+	// Returns M and dM/dH from B-H curve
 	static void AbsMvsAbsH_FuncAndDer_Interpol(double AbsH, TVector2d* ArrayHB, double* dBdH, int LenArrayHB, double& f, double& fDer);
 	void DefineScalarM(double AbsInstantH, double& f, double& InstKsi);
 	void DefineScalarM_dMdH(double AbsInstantH, double& f, double& dfdH);
@@ -487,7 +487,7 @@ inline TVector3d radTNonlinearIsotropMaterial::M(const TVector3d& H)
 	}
 	else
 	{
-		// ELF-compatible: B-H curve interpolation, returns M = B/mu_0 - H
+		// B-H curve interpolation, returns M = B/mu_0 - H
 		AbsM = AbsMvsAbsH_Interpol(AbsH, gArrayHB, gdBdH, gLenArrayHB);
 	}
 
@@ -1059,7 +1059,7 @@ public:
 		            B.y*INV_MU_0_local - H.y,
 		            B.z*INV_MU_0_local - H.z);
 		double Mn = sqrt(M.x*M.x + M.y*M.y + M.z*M.z);
-		if(Hn < 1.0e-30) return GetInitialChi_ELF_Style();
+		if(Hn < 1.0e-30) return GetInitialChiFromBHCurve();
 		double chi = Mn / Hn;
 		if(chi < 0.0) chi = 0.0;
 		if(chi > 1.0e10) chi = 1.0e10;
@@ -1067,7 +1067,7 @@ public:
 	}
 
 	// Initialization helpers
-	virtual double GetInitialChi_ELF_Style() const = 0;
+	virtual double GetInitialChiFromBHCurve() const = 0;
 	virtual double GetBsaturation() const = 0;
 };
 
@@ -1145,7 +1145,7 @@ public:
 	double ComputeChiDualMethod(double H_mag, double mu_old, double relax = 0.0);
 	double ComputeDifferentialChi(double H_mag) override;
 
-	double GetInitialChi_ELF_Style() const override
+	double GetInitialChiFromBHCurve() const override
 	{
 		// Play model: H = sum_k f_k(|p_k|) * p_hat
 		// For small B (all operators following): dH/dB = sum_k f'_k(0)
@@ -1353,7 +1353,7 @@ public:
 	int SizeOfThis() { return sizeof(radTEnergyHysteresisMaterial); }
 
 	// All other methods (M, DefineInstantKsiTensor, ComputeChiFromH,
-	// ComputeDifferentialChi, GetInitialChi_ELF_Style, GetBsaturation,
+	// ComputeDifferentialChi, GetInitialChiFromBHCurve, GetBsaturation,
 	// Forward, Inverse, ComputeJacobian, SaveState, RestoreState,
 	// ResetState, CommitState, GetStateSize, SaveStateToArray,
 	// RestoreStateFromArray) are inherited from radTPlayHysteresisMaterial.

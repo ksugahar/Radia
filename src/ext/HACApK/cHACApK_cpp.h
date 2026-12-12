@@ -280,7 +280,7 @@ int* HACApK_lcontrol_get_lod(void *ptr);
 double HACApK_lcontrol_get_time(void *ptr, int idx);
 
 /**
- * Calculate actual H-matrix memory usage (ELF-compatible)
+ * Calculate actual H-matrix memory usage
  *
  * Returns memory in bytes by iterating over all leaf blocks:
  * - Low-rank (ltmtx=1): (ndl + ndt) * kt * sizeof(double)
@@ -308,7 +308,6 @@ int HACApK_get_current_lod_size(void);
  * Only dense diagonal blocks (ltmtx==2 && nstrtl==nstrtt) are recomputed.
  * Low-rank off-diagonal blocks remain unchanged.
  *
- * This follows ELF_MAGIC's HACApK_update_diagonal_omp pattern.
  */
 void HACApK_update_diagonal_wrapper(
     void *leafmtxp,            /* st_cHACApK_leafmtxp_t* */

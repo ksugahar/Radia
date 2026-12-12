@@ -1318,9 +1318,8 @@ Released 2026-08-28.
 Released 2026-08-27.
 
 - Hardened the standalone `cubit-mesh-export` Nastran interchange path for
-  JMAG/COMSOL handoff: the Radia menu now calls the solver-neutral
-  `export nastran_bdf` command, while old `export jmag_nastran` journals remain
-  compatible. Corrected 2D coordinates and properties, group cards and PID
+  commercial-solver handoff: the Radia menu calls `export nastran_bdf`.
+  Corrected 2D coordinates and properties, group cards and PID
   collisions, and added real-Cubit plus independent pyNastran validation.
 - Added an executable MCP consumer gate that keeps producer validity separate
   from downstream import, remeshing, element-order, bounding-box, material,
@@ -2426,8 +2425,7 @@ Released 2026-06-02.
 Released 2026-06-01.
 
 The Cubit mesh-export commands now extend Cubit's native `export` verb
-(`export netgen / gmsh / vtk / femeem / meg`, plus `export jmag_nastran`
-for the JMAG-targeted Nastran BDF) instead of the old `radia_export`
+(`export netgen / gmsh / vtk / femeem / meg`, plus the Nastran BDF export) instead of the old `radia_export`
 verb.  The radia-side panels (`radia_export_menu`) emit the new commands;
 the plugin binary lives solely in the cubit-mesh-export package (Tier-2),
 so the radia wheel no longer bundles the `.ccm` / `.pyd`.
@@ -2492,12 +2490,10 @@ Released 2026-05-31.
 (`EMMaterial.skin_depth`) already includes mu_r, so the surface impedance
 came out proportional to mu_r instead of the standard Leontovich
 sqrt(mu_r) -- i.e. sqrt(mu_r)x too large for magnetic (mu_r != 1)
-workpieces.  Found via a radia-ih <-> COMSOL cross-validation (COMSOL
-material sigma=5e5, mu_r=1000 gave radia Z_s=1.312 vs the correct 0.04149,
-a factor sqrt(1000)~31.6; P_wp ~1/8).
+workpieces.
 
 The fix drops the extra `* math.sqrt(args.mu_r)`; the result now matches
-`analytical_formulas.planar_surface_impedance` exactly and COMSOL.  Scope:
+`analytical_formulas.planar_surface_impedance` exactly.  Scope:
 only mu_r != 1 (magnetic) workpieces in Linear-SIBC mode on the BEM-A /
 PEEC weak-coupling inductance path.  Cu/Al (mu_r=1) were unaffected
 (sqrt(1)=1); the ESIM and FEM paths use a different formula and were
@@ -3945,7 +3941,7 @@ thin wrappers.  1/8 sphere build script ships for research only — the
 .vol is **not** shipped because the magnetic-sphere-in-uniform-Hz BVP
 fundamentally lacks 1/8 symmetry (z=0 mirror reverses Hzẑ source).
 Realistic 1/8 EM workloads (C-yokes, dipoles) use the existing
-`em/em_1-8_eighth.jou` C-yoke sample with the ELF `-x-y+z` convention.
+`em/em_1-8_eighth.jou` C-yoke sample with the `-x-y+z` mirror convention.
 
 Surprise (rho_min sweep): for compact-geometry Kelvin samples
 (offset = 3R), the Periodic + sym BCs do most of the open-boundary

@@ -1,6 +1,6 @@
 """Time-averaged Maxwell-stress surface force for a COMPLEX time-harmonic field
 (force.maxwell_surface_force_harmonic), validated by REDUCTION to the
-COMSOL-cross-validated static force.maxwell_surface_force.
+independently checked static force.maxwell_surface_force.
 
 The time-average of the quadratic Maxwell stress over a closed surface obeys two
 exact identities (n real, B = a + i b phasor):
@@ -79,7 +79,7 @@ def main():
             f"complex decomposition failed k={k}: {Fh_cplx[k]:.6e} vs {expect:.6e} (rel {err:.2e})"
 
     print("\n[OK] maxwell_surface_force_harmonic validated by reduction to the "
-          "COMSOL-cross-validated static force:\n"
+          "independently checked static force:\n"
           "     real phasor   -> 0.5*static(a)              (cos^2 time-average)\n"
           "     complex a+i b -> 0.5*(static(a)+static(b))  (oscillating cross-terms drop).\n"
           "     This is the SIBC-workpiece eddy-force handle for calc_fem_kelvin's "

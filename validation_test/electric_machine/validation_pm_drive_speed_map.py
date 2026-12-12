@@ -1,6 +1,6 @@
 """Validation-class PM machine drive and short-circuit speed map.
 
-This example stitches together the readable dq helpers used in JMAG/FEMM-style
+This example stitches together the readable dq helpers used in FEMM-style
 motor studies:
 
 * MTPA -> field weakening -> MTPV region selection

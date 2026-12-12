@@ -4,7 +4,7 @@ T-Omega eddy-current formulation: the SOURCE/REACTION split, gated by the Bessel
 The T-Omega method writes H = T - grad(Omega): the magnetic scalar potential Omega
 carries the curl-free (applied / current-source) part, while the electric vector
 potential T carries the eddy reaction (J = curl T) inside the conductor. This is the
-multiply-connected eddy core used by COMSOL/JMAG (and the partner of the reduced scalar
+multiply-connected eddy core (and the partner of the reduced scalar
 potential + cohomology cuts).
 
 We forge that SPLIT on a conducting cylinder (radius a, sigma, mu) in a uniform axial AC

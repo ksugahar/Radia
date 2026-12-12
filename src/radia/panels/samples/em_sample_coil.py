@@ -31,7 +31,7 @@ from coil_builder import CoilBuilder
 
 
 def build_coil():
-    """Build racetrack coil matching ELF C-type dipole geometry.
+    """Build racetrack coil for the C-type dipole geometry.
 
     The coil wraps around the main leg of the C-type yoke.
     Two straight sections run along the beam (z) direction,
@@ -45,7 +45,7 @@ def build_coil():
     """
     mm = 1e-3
 
-    # ELF coil dimensions
+    # Coil dimensions
     NI = 2000                         # Ampere-turns
     COIL_RADIAL = 35 * mm             # cross-section radial width
     COIL_AXIAL = 105 * mm             # cross-section axial height (x-dir)
@@ -55,7 +55,7 @@ def build_coil():
     ARC_R_MEAN = (ARC_R_INNER + ARC_R_OUTER) / 2  # 22.5 mm centerline
 
     # Coil center position (from gap face)
-    # ELF: coil center at (0, 131.25, 0) mm in original coords
+    # Reference coil center at (0, 131.25, 0) mm in original coords
     # In panel coords: y = 151.25 mm (main leg center)
     Y_CENTER = 151.25 * mm
 
@@ -68,7 +68,7 @@ def build_coil():
     # Straight runs along z from -STRAIGHT_LEN/2 to +STRAIGHT_LEN/2
     # For quarter model (z > 0), the full coil still provides correct field
     # Racetrack: 4 straights + 4 quarter-circle arcs (tilt=0 for XY plane)
-    X_CAP = 50 * mm              # X-cap length (from ELF: x=-25 to +25)
+    X_CAP = 50 * mm              # X-cap length (from x=-25 to +25)
     X_CENTER = 47.5 * mm         # inner Y-straight x position
 
     coil = (CoilBuilder(current=NI)

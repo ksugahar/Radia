@@ -17,7 +17,7 @@ stress tensor over a circle in the air around wire 1 using the EXPLICIT outward 
 normal (no specialcf orientation ambiguity). The contour result must reproduce the
 analytic force in magnitude AND sign, and be independent of the contour radius.
 
-Pure NGSolve (Bash-robust; no MCP / Cubit / COMSOL dependency).
+Pure NGSolve (Bash-robust; no MCP / Cubit dependency).
 """
 import math
 import pytest

@@ -28,7 +28,7 @@ Before creating a source, collect and check all of the following:
 - an explicit, closed centerline for every electrical circuit;
 - turns, signed current, conductor cross-section, and intended series/parallel
   connection; and
-- independent acceptance probes: JMAG reference values where available, plus
+- independent acceptance probes: private reference solver values where available, plus
   the physical locations and components to compare.
 
 Use [references/designspec.md](references/designspec.md) as the source-model
@@ -85,7 +85,7 @@ export a `cubit_volume_inventory.json` containing, for every volume, the Cubit
 volume id, SAT/CAD name, bounding box, and assigned role (`iron`, `coil`,
 `void`, or `discard`).  Inspect all coil candidates visually.
 
-Do not promote legacy JMAG external-air volumes to an HDiv FEM air domain.
+Do not promote legacy imported external-air volumes to an HDiv FEM air domain.
 For open-region HDiv calculations, retain the iron and current geometry and use
 the Kelvin exterior treatment.  Keep an air gap only where it is a physical
 local gap needing mesh resolution.
@@ -142,7 +142,7 @@ source into one fail-loud contract.
 3. Check the HDiv RHS / reconstructed field against the same direct source.
 4. Compare `source.to_radia_object()` fields and native tracking with the same
    finite-segment source at the probes.
-5. Compare the accepted full HDiv model with JMAG at declared probe locations
+5. Compare the accepted full HDiv model with the private reference solver at declared probe locations
    and report components, norms, mesh order, and current convention.
 6. For FFAG work, certify the periodic sector pairing and then compare the
    closed orbit by independent native tracking and direct-field tracking.
@@ -155,8 +155,8 @@ coil bounding box is never a field-accuracy acceptance result.
 
 - Do not infer turns, polarity, connectivity, or centerlines from a solid body.
 - Do not overwrite the supplied SAT or hide its unit conversion.
-- Do not use a legacy air box merely because it exists in a JMAG assembly.
+- Do not use a legacy air box merely because it exists in an imported assembly.
 - Do not accept a field comparison that silently falls back to another source
   model.
-- Do not claim JMAG agreement until the probe locations, component convention,
+- Do not claim agreement with the private reference solver until the probe locations, component convention,
   and both current conventions are recorded.

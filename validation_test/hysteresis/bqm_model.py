@@ -811,7 +811,7 @@ def make_default_material(M_an=None, N=20, k_max=140.0, ndim=2):
 def compute_shape_functions(HdataLUT, Bplay):
     """Compute play model shape functions from descending branch data.
 
-    Python translation of ShapeFunction.m (JMAG identification method).
+    Python translation of ShapeFunction.m (play-model identification method).
     Decomposes descending H(B) branches into play operator contributions
     using nested finite differences.
 

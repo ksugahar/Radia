@@ -1170,7 +1170,7 @@ void cHACApK_count_lntmx(
   /* Convert element-based cluster start indices to DOF-based indices */
   nstrtl=(st_cltl->nstrt-1)*nffc+1; nstrtt=(st_cltt->nstrt-1)*nffc+1;
   nnsonl=st_cltl->nnson; nnsont=st_cltt->nnson;
-  /* ELF-compatible: convert element-based leaf_size to DOF-based threshold */
+  /* Convert element-based leaf_size to DOF-based threshold */
   nleaf=((int)param[21]+1)*nffc; nlmax=(int)(param[22]*nofc)*nffc;
 
   // printf("ndl=%12d; nleaf=%12d",ndl,nleaf); stop
@@ -1248,7 +1248,7 @@ void cHACApK_generate_leafmtx(
   nstrtl=(st_cltl->nstrt-1)*nffc+1; nstrtt=(st_cltt->nstrt-1)*nffc+1;
   nnsonl=st_cltl->nnson; nnsont=st_cltt->nnson;
   // printf("%12d %12d %12d %12d\n",nnsonl,ndl,nnsont,ndt);
-  /* ELF-compatible: convert element-based leaf_size to DOF-based threshold */
+  /* Convert element-based leaf_size to DOF-based threshold */
   nleaf=((int)param[21]+1)*nffc; nlmax=(int)(param[22]*nofc)*nffc;
   // printf("nlmax=%12d\n",nlmax); stop
 

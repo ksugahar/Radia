@@ -1097,7 +1097,7 @@ class ScalarPotentialSolver:
         B_of_H = _build_bh_interpolator(bh)
         B_sat = float(B_tab[-1])
 
-        # Initial mu_r from second B-H point (ELF convention)
+        # Initial mu_r from second B-H point
         if len(H_tab) >= 2 and H_tab[1] > 0:
             mu_r_init = B_tab[1] / (MU_0 * H_tab[1])
         else:

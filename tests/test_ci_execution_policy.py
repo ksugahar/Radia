@@ -364,7 +364,6 @@ def test_policy_twins_define_the_same_compute_host_routing():
             "(PBS, outside CI") in normalized
     assert "Build owns CI/formal artifacts" not in normalized
     assert "validation host" not in normalized
-    assert "JMAG runs no Radia" in normalized
     assert "GPU speed bar (user 2026-12-10): the Grace CPU of the same GB200 node, 16 cores, on the same inputs and in the same job." in normalized
     assert "including matrix build and transfers" in normalized
     assert "Timings are diagnostic" in normalized

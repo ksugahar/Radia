@@ -1,12 +1,12 @@
 ########################################################################
-###	3D CDB file (ANSYS format)
+###	3D CDB file
 ###	Status: Experimental - may have issues
 ########################################################################
 
 from datetime import datetime
 
 def export_3D_CDB(cubit, FileName):
-	"""Export mesh to ANSYS CDB format.
+	"""Export mesh to CDB format.
 
 	Note: This is experimental code in other_formats/.
 	"""
@@ -28,7 +28,7 @@ def export_3D_CDB(cubit, FileName):
 
 	# Write file
 	fid = open(FileName,'w',encoding='UTF-8')
-	fid.write(f'/COM,ANSYS RELEASE 15.0\n')
+	fid.write(f'/COM,Radia mesh export\n')
 	fid.write(f'! Exported from Coreform Cubit 2024.3\n')
 	fid.write(f'! {datetime.now().strftime("%Y/%m/%d %I:%M:%S %p")}\n')
 	fid.write(f'/PREP7\n')

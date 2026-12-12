@@ -6,7 +6,7 @@ from ngsolve import VOL, ET
 
 
 # Standard tetrahedral face topology (1-indexed for Radia)
-# Face winding from ELF/MAGIC KK4T definition for compatibility
+# Face winding for the tetrahedron connectivity
 # Netgen vertices: v0, v1, v2, v3 (0-indexed) -> 1, 2, 3, 4 (Radia 1-indexed)
 # Each face is a triangle opposite to one vertex
 TETRA_FACES = [

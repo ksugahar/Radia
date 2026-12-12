@@ -43,7 +43,7 @@ type=IdentificationType.PERIODIC)``.
 
 NGSolve's `Periodic(H1(mesh, ...))` FES then deduces high-order edge /
 face DOF coupling from the point pairs + mesh topology automatically;
-verified 2026-04-25 on em_elf_quarter at p=2 (slaved=6085 DOFs,
+verified 2026-04-25 on em_1-4_quarter_xz at p=2 (slaved=6085 DOFs,
 boundary `Set(1)`-integral ratio kelvin_int/kelvin_ext = 1.0).
 
 Relation to `calc_common.py`
@@ -220,7 +220,7 @@ def add_kelvin_identification(
     NGSolve's `Periodic(H1(mesh, ...))` then derives high-order DOF
     coupling from the point pairs + mesh topology automatically; no
     explicit segment / surface-element identification is added by this
-    helper (verified 2026-04-25 on em_elf_quarter at p=2, slaved=6085).
+    helper (verified 2026-04-25 on em_1-4_quarter_xz at p=2, slaved=6085).
 
     Args:
         mesh: ngsolve.Mesh with `inner_bnd` and `outer_bnd` boundary

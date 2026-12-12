@@ -1,7 +1,7 @@
 # Mesh-fusion validation
 
 The five `results_phase*.json` files record the numerical evidence presented by
-`docs/mesh_fusion/mesh_fusion.ipynb`:
+`docs/nonconforming_mesh_coupling/nonconforming_mesh_coupling.ipynb`:
 
 1. heterogeneous-mesh Poisson convergence,
 2. Nitsche-mortar Poisson convergence and interface continuity,

@@ -62,7 +62,7 @@ periodic guide field and uses equal signed currents in every copy.  Alternating
 currents are an exceptional, explicit mode and require an even fold; connected
 HDiv sector traces are currently periodic rather than antiperiodic.
 
-The 2016 JMAG SAT is one complete, disjoint FFAG magnet cell in a 12-cell
+The 2016 imported SAT assembly is one complete, disjoint FFAG magnet cell in a 12-cell
 ring, so its actual production contract is simply
 `build_ffag_cyclic_hdiv_excitation(sector_source, validate_ffag_cyclic_sector_contract(12))`.
 It does **not** name artificial periodic faces: no iron volume crosses its

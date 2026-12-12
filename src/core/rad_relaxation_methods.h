@@ -166,8 +166,8 @@ void StoreOldValuesAndComputeBnorm(NonlinearContext& ctx, radTInteraction* Intrc
 void UpdateMagnAndComputeH(NonlinearContext& ctx, radTInteraction* IntrctPtr);
 
 /**
- * Update chi using ELF-style dual method and check convergence.
- * Returns max relative B-field change (ELF mucal2 criterion).
+ * Update chi using the two interpolation methods and check convergence.
+ * Returns max relative B-field change.
  *
  * @param ctx Context with CurrentChiArray to update
  * @param IntrctPtr Interaction data

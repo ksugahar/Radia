@@ -305,7 +305,7 @@ FR4 の $\varepsilon_r$ は周波数に依存し、一般的に以下のよう�
 
 SRF 付近の $\varepsilon_r \approx 4.0$ を用いると $\varepsilon_\mathrm{eff} = (1+4.0)/2 = 2.5$ となり、半空間モデルでも誤差が -8.7% から ${\sim}$-5% に改善します。ただし、これだけでは残りの誤差を解消できないため、案1 または案2 との併用が有効です。
 
-> **佐藤先生へのお伺い**: JMAG FEM プロジェクト (`3D_14turn_air.femprj`) で使用されている $\varepsilon_r$ の設定値、および周波数依存性のモデルがありましたら、PEEC モデルへの反映が可能です。
+> 参照 FEM プロジェクト で使用されている $\varepsilon_r$ の設定値、および周波数依存性のモデルがありましたら、PEEC モデルへの反映が可能です。
 
 #### 案4: 測定 SRF からの逆算 (現状の暫定対応)
 
@@ -323,7 +323,7 @@ $$
 |--------|------|---------|--------------|
 | 高 | 基板厚さ $h_d$ の確認 | PCB 設計データ | Hammerstad-Jensen で $\varepsilon_\mathrm{eff}$ を自動決定 |
 | 中 | 基板スタックアップ | 層構成図 | 水平/垂直パネル別の $\varepsilon_\mathrm{eff}$ |
-| 中 | JMAG の $\varepsilon_r$ 設定 | FEM プロジェクト | 周波数依存性の反映 |
+| 中 | 参照 FEM の $\varepsilon_r$ 設定 | FEM プロジェクト | 周波数依存性の反映 |
 | 低 | FR4 データシート | 材料仕様 | Dk(f), Df(f) の精密入力 |
 
 $L_\mathrm{DC}$ の -1.5% 誤差は形状近似の範囲内であり、大幅な改善は困難です。一方、SRF の -8.7% 誤差は**基板厚さの情報のみで大部分を解消できる見込み**があり、改善の費用対効果が最も高い項目です。
@@ -387,7 +387,6 @@ python spiral_peec.py               # ベースライン L/R (表皮効果のみ
 | `provided_by_sato/3Dmodel_14turns.x_t` | CAD モデル (Parasolid) |
 | `provided_by_sato/3Dmodel_14turns.step` | CAD モデル (STEP) |
 | `provided_by_sato/14tAir_周波数特性測定値.xlsx` | インピーダンス測定データ |
-| `provided_by_sato/3D_14turn_air.femprj` | JMAG FEM プロジェクト (参考) |
 | `peec_visualization.cub5` | Cubit 可視化ファイル |
 
 ### 出力図

@@ -455,9 +455,9 @@ static double normalize3(double* v) {
 /**
  * @brief Create hexahedral element from 8 vertices
  *
- * Face ordering follows ELF kkh array convention: Face 0-5
+ * Face ordering: indices 0 through 5
  *
- * ELF assigns faces based on TOPOLOGY (vertex connectivity from kkh array).
+ * Faces are assigned by vertex connectivity.
  * Each face is defined by the 4 vertices specified in the kkh array.
  *
  * @param vertices 8 vertices in CHEXA ordering
@@ -494,7 +494,7 @@ int CreateHexahedron(py::list vertices, py::array_t<double> magnetization) {
     //    |/   |/       -> outward normal by right-hand rule
     //    2----3
     //
-    // Face definitions (Netgen/ELF convention, 1-indexed):
+    // Face definitions (1-indexed):
     //   Face 1 (index 0): z- = 1-2-3-4  (bottom)
     //   Face 2 (index 1): x+ = 2-6-7-3  (right)
     //   Face 3 (index 2): y- = 1-5-6-2  (front)
@@ -645,7 +645,7 @@ int CreateTetrahedronCurrent(py::list vertices, py::array_t<double> current_dens
  * 5 faces total: 2 triangular (top/bottom) + 3 quadrilateral (sides)
  * 5 surface-face coefficients for fixed-magnetization field evaluation.
  *
- * Vertex convention (ELF MMB6T compatible):
+ * Vertex convention:
  *      3-----5
  *     /|    /|
  *    / |   / |
@@ -5330,7 +5330,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                   image: Image symmetry string (e.g., "+x", "-z", "+x-z")
                          +x: X-axis symmetric mirror (default)
                          -z: Z-axis antisymmetric mirror
-                         +x-z: X symmetric + Z antisymmetric (ELF quarter model)
+                         +x-z: X symmetric + Z antisymmetric
 
               Returns:
                   Tuple (residual, ?, ?, iterations)

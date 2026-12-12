@@ -46,7 +46,7 @@ from radia_mcp.build123d.modeling import (annular_segment, tube, racetrack_coil,
                                           shape_role_metadata_gate,
                                           shape_transition_role_metadata_gate,
                                           shape_cubit_meshing_scheme_intent_gate,
-                                          cst_cad_volume_export_manifest_gate,
+                                          cad_volume_export_manifest_gate,
                                           shape_volume_crosscheck_summary,
                                           shape_perforated_prism_roundtrip_gate,
                                           shape_volume_crosscheck_source_coverage_gate,
@@ -126,7 +126,7 @@ def test_build123d_lab_policy_routes_tet_to_netgen_and_mixed_to_cubit():
     assert "volume as the common currency" in doc
     assert "build123d_volume_crosscheck" in doc
     assert "shape_volume_crosscheck_source_coverage_gate" in doc
-    assert "(\"cubit\", \"cst_import\")" in doc
+    assert "(\"cubit\", \"external_cad\")" in doc
     assert "Slot331 extends the volume crosscheck with source-identity metadata" in doc
     assert "shape_volume_crosscheck_source_identity_gate" in doc
     assert "build123d_volume_crosscheck_source_identity_gate" in doc
@@ -152,7 +152,7 @@ def test_build123d_lab_policy_routes_tet_to_netgen_and_mixed_to_cubit():
     assert "source`, `sink`, `sibc`, `coil`, `workpiece`, and\n`air" in doc
     assert "Slot449 adds the one-loop learning closure rule for build123d" in doc
     assert "learning_lanes.source_tool=verified" in doc
-    assert "CST are\ncross-kernel volume witnesses" in doc
+    assert "external CAD provide\ncross-kernel volume witnesses" in doc
     assert "shape_mass_property_crosscheck_summary" in doc
     assert "build123d_mass_property_crosscheck" in doc
     assert "Slot211 tightens that bridge" in doc
@@ -768,7 +768,7 @@ def test_build123d_cad_handoff_manifest_bundles_volume_files_and_quality():
         [row],
         {
             "cubit": [{"name": "terminal_block", "volume": row["volume"]}],
-            "cst": [{"name": "terminal_block", "volume": row["volume"]}],
+            "external_cad": [{"name": "terminal_block", "volume": row["volume"]}],
         },
         rtol=1.0e-12,
     )
@@ -1074,7 +1074,7 @@ def test_build123d_cad_handoff_manifest_bundles_volume_files_and_quality():
         "build123d_occt_volume_area_bbox_component_basis_v1"
     ]
     assert gate["require_measurement_component_basis_schema"] is True
-    assert gate["external_volume_sources"] == ["cubit", "cst"]
+    assert gate["external_volume_sources"] == ["cubit", "external_cad"]
     assert gate["cubit_quality_ledger_handoff_policy"] == "build123d_cubit_quality_ledger_handoff_gate"
     assert gate["cubit_solver_route_handoff_policy"] == "build123d_cubit_solver_route_handoff_gate"
     assert gate["cubit_meshing_scheme_handoff_policy"] == "build123d_cubit_meshing_scheme_intent_gate"
@@ -2512,7 +2512,7 @@ def test_shape_volume_crosscheck_summary_accepts_cubit_and_external_cad_rows():
     assert by_name["coil"]["reason"] == "missing measured row"
 
 
-def test_shape_volume_crosscheck_source_coverage_gate_requires_cubit_and_cst_rows():
+def test_shape_volume_crosscheck_source_coverage_gate_requires_cubit_and_external_cad_rows():
     reference = [
         {"name": "stator", "volume": 100.0},
         {"name": "coil", "volume": 25.0},
@@ -2524,7 +2524,7 @@ def test_shape_volume_crosscheck_source_coverage_gate_requires_cubit_and_cst_row
                 {"name": "stator", "volume": 100.0},
                 {"name": "coil", "volume": 25.0},
             ],
-            "cst_import": [
+            "external_cad": [
                 {"name": "stator", "volume": 100.00000001},
                 {"name": "coil", "volume": 24.99999999},
             ],
@@ -2534,7 +2534,7 @@ def test_shape_volume_crosscheck_source_coverage_gate_requires_cubit_and_cst_row
 
     gate = shape_volume_crosscheck_source_coverage_gate(
         summary,
-        required_sources=("cubit", "cst_import"),
+        required_sources=("cubit", "external_cad"),
         max_allowed_volume_rel_error=1.0e-8,
     )
 
@@ -2543,14 +2543,14 @@ def test_shape_volume_crosscheck_source_coverage_gate_requires_cubit_and_cst_row
     assert gate["checks"]["required_sources_present"] is True
     assert gate["checks"]["volume_error_within_limit"] is True
 
-    missing_cst = shape_volume_crosscheck_summary(
+    missing_external_cad = shape_volume_crosscheck_summary(
         reference,
         {"cubit": [{"name": "stator", "volume": 100.0}, {"name": "coil", "volume": 25.0}]},
         rtol=1.0e-8,
     )
-    bad = shape_volume_crosscheck_source_coverage_gate(missing_cst)
+    bad = shape_volume_crosscheck_source_coverage_gate(missing_external_cad)
     assert bad["status"] == "needs_attention"
-    assert bad["missing_sources"] == ["cst_import"]
+    assert bad["missing_sources"] == ["external_cad"]
     assert bad["checks"]["required_sources_present"] is False
 
 
@@ -2578,14 +2578,14 @@ def test_shape_volume_crosscheck_source_identity_gate_binds_methods_body_keys_an
                 "objective_observable_family": "cad_volume_crosscheck",
             },
             {
-                "source": "cst_import",
+                "source": "external_cad",
                 "rows": [
                     {"name": "stator", "volume": 100.00000001},
                     {"name": "coil", "volume": 24.99999999},
                 ],
-                "measurement_method": "cst_modeler_solid_volume_export",
+                "measurement_method": "cad_solid_volume_export",
                 "body_identity_key": "name",
-                "source_artifact_id": "slot331_cst_volume_rows_v1",
+                "source_artifact_id": "slot331_external_cad_volume_rows_v1",
                 "parameter_set_artifact_id": "slot391_cad_parameter_set_v1",
                 "parameter_set_digest": "sha256:slot391-cad-parameter-set",
                 "parameter_set_path": r"artifacts/build123d/slot391_cad_parameter_set.json",
@@ -2599,38 +2599,38 @@ def test_shape_volume_crosscheck_source_identity_gate_binds_methods_body_keys_an
     assert summary["status"] == "ok"
     by_source = {item["source"]: item for item in summary["comparison_sets"]}
     assert by_source["cubit"]["measurement_method"] == "coreform_cubit_volume_command"
-    assert by_source["cst_import"]["source_artifact_id"] == "slot331_cst_volume_rows_v1"
+    assert by_source["external_cad"]["source_artifact_id"] == "slot331_external_cad_volume_rows_v1"
 
     gate = shape_volume_crosscheck_source_identity_gate(
         summary,
         expected_measurement_methods={
             "cubit": "coreform_cubit_volume_command",
-            "cst_import": "cst_modeler_solid_volume_export",
+            "external_cad": "cad_solid_volume_export",
         },
-        expected_body_identity_keys={"cubit": "name", "cst_import": "name"},
+        expected_body_identity_keys={"cubit": "name", "external_cad": "name"},
         expected_source_artifact_ids={
             "cubit": "slot331_cubit_volume_rows_v1",
-            "cst_import": "slot331_cst_volume_rows_v1",
+            "external_cad": "slot331_external_cad_volume_rows_v1",
         },
         expected_parameter_set_artifact_ids={
             "cubit": "slot391_cad_parameter_set_v1",
-            "cst_import": "slot391_cad_parameter_set_v1",
+            "external_cad": "slot391_cad_parameter_set_v1",
         },
         expected_parameter_set_digests={
             "cubit": "sha256:slot391-cad-parameter-set",
-            "cst_import": "sha256:slot391-cad-parameter-set",
+            "external_cad": "sha256:slot391-cad-parameter-set",
         },
         expected_parameter_set_paths={
             "cubit": r"artifacts/build123d/slot391_cad_parameter_set.json",
-            "cst_import": r"artifacts/build123d/slot391_cad_parameter_set.json",
+            "external_cad": r"artifacts/build123d/slot391_cad_parameter_set.json",
         },
         expected_objective_observable_ids={
             "cubit": "slot391_volume_quality_objective_v1",
-            "cst_import": "slot391_volume_quality_objective_v1",
+            "external_cad": "slot391_volume_quality_objective_v1",
         },
         expected_objective_observable_families={
             "cubit": "cad_volume_crosscheck",
-            "cst_import": "cad_volume_crosscheck",
+            "external_cad": "cad_volume_crosscheck",
         },
     )
 
@@ -2729,11 +2729,11 @@ def test_shape_external_cad_volume_evidence_package_binds_coverage_identity_and_
             "objective_observable_family": "cad_volume_crosscheck",
         },
         {
-            "source": "cst_import",
+            "source": "external_cad",
             "rows": [{"name": "cad_block", "volume": 24.0}],
-            "measurement_method": "cst_modeler_solid_volume_export",
+            "measurement_method": "cad_solid_volume_export",
             "body_identity_key": "name",
-            "source_artifact_id": "slot339_cst_volume_rows_v1",
+            "source_artifact_id": "slot339_external_cad_volume_rows_v1",
             "parameter_set_artifact_id": "slot391_cad_parameter_set_v1",
             "parameter_set_digest": "sha256:slot391-cad-parameter-set",
             "parameter_set_path": r"artifacts/build123d/slot391_cad_parameter_set.json",
@@ -2746,36 +2746,36 @@ def test_shape_external_cad_volume_evidence_package_binds_coverage_identity_and_
     package = shape_external_cad_volume_evidence_package_gate(
         [row],
         summary,
-        required_sources=("cubit", "cst_import"),
+        required_sources=("cubit", "external_cad"),
         max_allowed_volume_rel_error=1.0e-12,
         expected_measurement_methods={
             "cubit": "coreform_cubit_volume_command",
-            "cst_import": "cst_modeler_solid_volume_export",
+            "external_cad": "cad_solid_volume_export",
         },
-        expected_body_identity_keys={"cubit": "name", "cst_import": "name"},
+        expected_body_identity_keys={"cubit": "name", "external_cad": "name"},
         expected_source_artifact_ids={
             "cubit": "slot339_cubit_volume_rows_v1",
-            "cst_import": "slot339_cst_volume_rows_v1",
+            "external_cad": "slot339_external_cad_volume_rows_v1",
         },
         expected_parameter_set_artifact_ids={
             "cubit": "slot391_cad_parameter_set_v1",
-            "cst_import": "slot391_cad_parameter_set_v1",
+            "external_cad": "slot391_cad_parameter_set_v1",
         },
         expected_parameter_set_digests={
             "cubit": "sha256:slot391-cad-parameter-set",
-            "cst_import": "sha256:slot391-cad-parameter-set",
+            "external_cad": "sha256:slot391-cad-parameter-set",
         },
         expected_parameter_set_paths={
             "cubit": r"artifacts/build123d/slot391_cad_parameter_set.json",
-            "cst_import": r"artifacts/build123d/slot391_cad_parameter_set.json",
+            "external_cad": r"artifacts/build123d/slot391_cad_parameter_set.json",
         },
         expected_objective_observable_ids={
             "cubit": "slot391_volume_quality_objective_v1",
-            "cst_import": "slot391_volume_quality_objective_v1",
+            "external_cad": "slot391_volume_quality_objective_v1",
         },
         expected_objective_observable_families={
             "cubit": "cad_volume_crosscheck",
-            "cst_import": "cad_volume_crosscheck",
+            "external_cad": "cad_volume_crosscheck",
         },
         expected_route="cubit_hex_or_mixed_path",
         expected_length_unit="m",
@@ -2797,7 +2797,7 @@ def test_shape_external_cad_volume_evidence_package_binds_coverage_identity_and_
     missing_artifact_summary = {
         **summary,
         "comparison_sets": [
-            {key: value for key, value in item.items() if not (item["source"] == "cst_import" and key == "source_artifact_id")}
+            {key: value for key, value in item.items() if not (item["source"] == "external_cad" and key == "source_artifact_id")}
             for item in summary["comparison_sets"]
         ],
     }
@@ -2892,7 +2892,7 @@ def test_shape_cad_route_source_contract_gate_requires_route_and_source_groups()
     bad_source = shape_cad_route_source_contract_gate([row], missing_external)
     assert bad_source["status"] == "needs_attention"
     assert bad_source["checks"]["required_source_groups_present"] is False
-    assert bad_source["missing_source_groups"] == [["external_cad", "cst_import"]]
+    assert bad_source["missing_source_groups"] == [["external_cad"]]
 
     wrong_unit = dict(row)
     wrong_unit["volume_unit"] = "mm^3"
@@ -2918,12 +2918,12 @@ def test_shape_cad_route_source_contract_gate_requires_route_and_source_groups()
     assert "required CAD provenance metadata" in " ".join(bad_metadata["issues"])
 
 
-def test_cst_cad_volume_export_manifest_gate_normalizes_rows_for_crosscheck():
+def test_cad_volume_export_manifest_gate_normalizes_rows_for_crosscheck():
     manifest = {
-        "source_tool": "CST Studio Suite",
+        "source_tool": "external CAD",
         "project_id": "cad_volume_widget",
         "run_id": "run_geom_001",
-        "export_id": "cst_volume_export_D",
+        "export_id": "external_cad_volume_export_D",
         "geometry_id": "widget_revA",
         "volume_unit": "mm^3",
         "volume_rows": [
@@ -2931,14 +2931,14 @@ def test_cst_cad_volume_export_manifest_gate_normalizes_rows_for_crosscheck():
             {"solid_name": "coil", "volume": 25.0e9, "status": "exported"},
         ],
     }
-    gate = cst_cad_volume_export_manifest_gate(
+    gate = cad_volume_export_manifest_gate(
         manifest,
         expected_geometry_id="widget_revA",
-        expected_export_id="cst_volume_export_D",
+        expected_export_id="external_cad_volume_export_D",
         required_shape_names=("stator", "coil"),
     )
 
-    assert gate["policy"] == "cst_cad_volume_export_manifest_gate"
+    assert gate["policy"] == "cad_volume_export_manifest_gate"
     assert gate["status"] == "ok"
     assert gate["normalized_rows"][0]["volume_m3"] == pytest.approx(100.0)
     assert gate["normalized_rows"][1]["volume_m3"] == pytest.approx(25.0)
@@ -2947,7 +2947,7 @@ def test_cst_cad_volume_export_manifest_gate_normalizes_rows_for_crosscheck():
     summary = shape_volume_crosscheck_summary(
         [{"name": "stator", "volume": 100.0}, {"name": "coil", "volume": 25.0}],
         {
-            "cst_import": gate["normalized_rows"],
+            "external_cad": gate["normalized_rows"],
             "cubit": [{"name": "stator", "volume": 100.0}, {"name": "coil", "volume": 25.0}],
         },
         rtol=1.0e-12,
@@ -2959,13 +2959,13 @@ def test_cst_cad_volume_export_manifest_gate_normalizes_rows_for_crosscheck():
     duplicate = dict(manifest)
     duplicate["volume_rows"] = [dict(row) for row in manifest["volume_rows"]]
     duplicate["volume_rows"][1]["solid_name"] = "stator"
-    duplicate_gate = cst_cad_volume_export_manifest_gate(duplicate)
+    duplicate_gate = cad_volume_export_manifest_gate(duplicate)
     assert duplicate_gate["status"] == "needs_attention"
     assert duplicate_gate["checks"]["shape_names_unique"] is False
 
     unknown_unit = dict(manifest)
     unknown_unit["volume_unit"] = "litre"
-    unit_gate = cst_cad_volume_export_manifest_gate(unknown_unit)
+    unit_gate = cad_volume_export_manifest_gate(unknown_unit)
     assert unit_gate["status"] == "needs_attention"
     assert unit_gate["checks"]["volume_units_known"] is False
 
@@ -2993,10 +2993,10 @@ def test_shape_name_identity_gate_rejects_extra_missing_and_duplicate_shapes():
             {"name": "stator", "volume": 100.0, "area": 220.0},
             {"name": "bolt", "volume": 1.0, "area": 2.0},
         ],
-        measured_label="cst_import",
+        measured_label="external_cad",
     )
     assert bad["status"] == "needs_attention"
-    assert bad["measured_label"] == "cst_import"
+    assert bad["measured_label"] == "external_cad"
     assert bad["missing_names"] == ["coil"]
     assert bad["extra_names"] == ["bolt", "stator"]
     assert bad["duplicate_measured_names"] == ["stator"]
@@ -3004,7 +3004,7 @@ def test_shape_name_identity_gate_rejects_extra_missing_and_duplicate_shapes():
 
     summary = shape_mass_property_crosscheck_summary(
         reference,
-        {"cst_import": [
+        {"external_cad": [
             {"name": "stator", "volume": 100.0, "area": 220.0},
             {"name": "coil", "volume": 25.0, "area": 60.0},
             {"name": "bolt", "volume": 1.0, "area": 2.0},
@@ -3774,11 +3774,11 @@ def test_build123d_volume_crosscheck_source_gates_mcp_tool_dispatch_json():
             "objective_observable_family": "cad_volume_crosscheck",
         },
         {
-            "source": "cst_import",
+            "source": "external_cad",
             "rows": [{"name": "box", "volume": 24.0}],
-            "measurement_method": "cst_modeler_solid_volume_export",
+            "measurement_method": "cad_solid_volume_export",
             "body_identity_key": "name",
-            "source_artifact_id": "slot331_cst_volume_rows_v1",
+            "source_artifact_id": "slot331_external_cad_volume_rows_v1",
             "parameter_set_artifact_id": "slot391_cad_parameter_set_v1",
             "parameter_set_digest": "sha256:slot391-cad-parameter-set",
             "parameter_set_path": r"artifacts/build123d/slot391_cad_parameter_set.json",
@@ -3789,42 +3789,42 @@ def test_build123d_volume_crosscheck_source_gates_mcp_tool_dispatch_json():
     summary_json = build123d_volume_crosscheck(json.dumps(reference), json.dumps(measured))
     coverage = json.loads(build123d_volume_crosscheck_source_coverage_gate(
         summary_json,
-        required_sources_json=json.dumps(["cubit", "cst_import"]),
+        required_sources_json=json.dumps(["cubit", "external_cad"]),
         max_allowed_volume_rel_error=1.0e-12,
     ))
     identity = json.loads(build123d_volume_crosscheck_source_identity_gate(
         summary_json,
         expected_measurement_methods_json=json.dumps({
             "cubit": "coreform_cubit_volume_command",
-            "cst_import": "cst_modeler_solid_volume_export",
+            "external_cad": "cad_solid_volume_export",
         }),
         expected_body_identity_keys_json=json.dumps({
             "cubit": "name",
-            "cst_import": "name",
+            "external_cad": "name",
         }),
         expected_source_artifact_ids_json=json.dumps({
             "cubit": "slot331_cubit_volume_rows_v1",
-            "cst_import": "slot331_cst_volume_rows_v1",
+            "external_cad": "slot331_external_cad_volume_rows_v1",
         }),
         expected_parameter_set_artifact_ids_json=json.dumps({
             "cubit": "slot391_cad_parameter_set_v1",
-            "cst_import": "slot391_cad_parameter_set_v1",
+            "external_cad": "slot391_cad_parameter_set_v1",
         }),
         expected_parameter_set_digests_json=json.dumps({
             "cubit": "sha256:slot391-cad-parameter-set",
-            "cst_import": "sha256:slot391-cad-parameter-set",
+            "external_cad": "sha256:slot391-cad-parameter-set",
         }),
         expected_parameter_set_paths_json=json.dumps({
             "cubit": r"artifacts/build123d/slot391_cad_parameter_set.json",
-            "cst_import": r"artifacts/build123d/slot391_cad_parameter_set.json",
+            "external_cad": r"artifacts/build123d/slot391_cad_parameter_set.json",
         }),
         expected_objective_observable_ids_json=json.dumps({
             "cubit": "slot391_volume_quality_objective_v1",
-            "cst_import": "slot391_volume_quality_objective_v1",
+            "external_cad": "slot391_volume_quality_objective_v1",
         }),
         expected_objective_observable_families_json=json.dumps({
             "cubit": "cad_volume_crosscheck",
-            "cst_import": "cad_volume_crosscheck",
+            "external_cad": "cad_volume_crosscheck",
         }),
     ))
 
@@ -3880,11 +3880,11 @@ def test_build123d_external_cad_volume_evidence_package_mcp_tool_dispatch_json()
             "objective_observable_family": "cad_volume_crosscheck",
         },
         {
-            "source": "cst_import",
+            "source": "external_cad",
             "rows": [{"name": "box", "volume": 24.0}],
-            "measurement_method": "cst_modeler_solid_volume_export",
+            "measurement_method": "cad_solid_volume_export",
             "body_identity_key": "name",
-            "source_artifact_id": "slot339_cst_volume_rows_v1",
+            "source_artifact_id": "slot339_external_cad_volume_rows_v1",
             "parameter_set_artifact_id": "slot391_cad_parameter_set_v1",
             "parameter_set_digest": "sha256:slot391-cad-parameter-set",
             "parameter_set_path": r"artifacts/build123d/slot391_cad_parameter_set.json",
@@ -3896,35 +3896,35 @@ def test_build123d_external_cad_volume_evidence_package_mcp_tool_dispatch_json()
     payload = json.loads(build123d_external_cad_volume_evidence_package(
         json.dumps([shape_row]),
         volume_summary_json,
-        required_sources_json=json.dumps(["cubit", "cst_import"]),
+        required_sources_json=json.dumps(["cubit", "external_cad"]),
         expected_measurement_methods_json=json.dumps({
             "cubit": "coreform_cubit_volume_command",
-            "cst_import": "cst_modeler_solid_volume_export",
+            "external_cad": "cad_solid_volume_export",
         }),
-        expected_body_identity_keys_json=json.dumps({"cubit": "name", "cst_import": "name"}),
+        expected_body_identity_keys_json=json.dumps({"cubit": "name", "external_cad": "name"}),
         expected_source_artifact_ids_json=json.dumps({
             "cubit": "slot339_cubit_volume_rows_v1",
-            "cst_import": "slot339_cst_volume_rows_v1",
+            "external_cad": "slot339_external_cad_volume_rows_v1",
         }),
         expected_parameter_set_artifact_ids_json=json.dumps({
             "cubit": "slot391_cad_parameter_set_v1",
-            "cst_import": "slot391_cad_parameter_set_v1",
+            "external_cad": "slot391_cad_parameter_set_v1",
         }),
         expected_parameter_set_digests_json=json.dumps({
             "cubit": "sha256:slot391-cad-parameter-set",
-            "cst_import": "sha256:slot391-cad-parameter-set",
+            "external_cad": "sha256:slot391-cad-parameter-set",
         }),
         expected_parameter_set_paths_json=json.dumps({
             "cubit": r"artifacts/build123d/slot391_cad_parameter_set.json",
-            "cst_import": r"artifacts/build123d/slot391_cad_parameter_set.json",
+            "external_cad": r"artifacts/build123d/slot391_cad_parameter_set.json",
         }),
         expected_objective_observable_ids_json=json.dumps({
             "cubit": "slot391_volume_quality_objective_v1",
-            "cst_import": "slot391_volume_quality_objective_v1",
+            "external_cad": "slot391_volume_quality_objective_v1",
         }),
         expected_objective_observable_families_json=json.dumps({
             "cubit": "cad_volume_crosscheck",
-            "cst_import": "cad_volume_crosscheck",
+            "external_cad": "cad_volume_crosscheck",
         }),
         expected_length_unit="m",
         expected_area_unit="m^2",
@@ -3961,12 +3961,12 @@ def test_build123d_mass_property_crosscheck_mcp_tool_dispatches_json():
             "size": [2.0, 3.0, 4.0],
         },
     }]
-    measured = {"cubit": [dict(reference[0])], "cst_import": [dict(reference[0])]}
+    measured = {"cubit": [dict(reference[0])], "external_cad": [dict(reference[0])]}
     payload = json.loads(build123d_mass_property_crosscheck(json.dumps(reference), json.dumps(measured)))
 
     assert payload["status"] == "ok"
     assert payload["n_sources"] == 2
-    assert payload["sources"] == ["cubit", "cst_import"]
+    assert payload["sources"] == ["cubit", "external_cad"]
     assert payload["comparison_sets"][0]["rows"][0]["passed"] is True
 
 
@@ -4000,7 +4000,7 @@ def test_build123d_cad_route_source_contract_mcp_tool_dispatches_json():
         rows,
         {
             "coreform_cubit": [{"name": "box", "volume": 24.0}],
-            "cst_import": [{"name": "box", "volume": 24.0}],
+            "external_cad": [{"name": "box", "volume": 24.0}],
         },
         rtol=1.0e-12,
     )
@@ -4020,7 +4020,7 @@ def test_build123d_cad_route_source_contract_mcp_tool_dispatches_json():
     ))
 
     assert payload["status"] == "ok"
-    assert payload["external_crosscheck_sources"] == ["coreform_cubit", "cst_import"]
+    assert payload["external_crosscheck_sources"] == ["coreform_cubit", "external_cad"]
     assert payload["checks"]["required_source_groups_present"] is True
     assert payload["checks"]["shape_volume_unit_expected_ok"] is True
     assert payload["checks"]["required_shape_metadata_present"] is True
@@ -4301,7 +4301,7 @@ def test_shape_mass_property_crosscheck_summary_handles_multiple_cad_sources():
     reference = [shape_measurement_row(box, name="cad_block")]
     measured = {
         "cubit": [dict(reference[0])],
-        "cst_import": [dict(reference[0])],
+        "external_cad": [dict(reference[0])],
     }
 
     summary = shape_mass_property_crosscheck_summary(
@@ -4313,17 +4313,17 @@ def test_shape_mass_property_crosscheck_summary_handles_multiple_cad_sources():
 
     assert summary["policy"] == "build123d_external_cad_volume_area_bbox_crosscheck"
     assert summary["status"] == "ok"
-    assert summary["sources"] == ["cubit", "cst_import"]
+    assert summary["sources"] == ["cubit", "external_cad"]
     assert summary["n_sources"] == 2
     assert summary["n_failed_rows"] == 0
     assert summary["max_area_rel_error"] == pytest.approx(0.0)
     assert all(row["n_bbox_compared"] == 1 for row in summary["comparison_sets"])
 
-    bad_cst = dict(reference[0])
-    bad_cst["area"] *= 1.01
+    bad_external_cad = dict(reference[0])
+    bad_external_cad["area"] *= 1.01
     bad_summary = shape_mass_property_crosscheck_summary(
         reference,
-        {"cubit": [dict(reference[0])], "cst_import": [bad_cst]},
+        {"cubit": [dict(reference[0])], "external_cad": [bad_external_cad]},
         rtol=1.0e-4,
         bbox_atol=1.0e-12,
     )
@@ -4332,8 +4332,8 @@ def test_shape_mass_property_crosscheck_summary_handles_multiple_cad_sources():
     assert bad_summary["status"] == "needs_attention"
     assert bad_summary["ok_for_cad_roundtrip_mass_properties"] is False
     assert by_source["cubit"]["status"] == "ok"
-    assert by_source["cst_import"]["status"] == "needs_attention"
-    assert by_source["cst_import"]["worst_comparisons"][0]["reason"] == "outside tolerance"
+    assert by_source["external_cad"]["status"] == "needs_attention"
+    assert by_source["external_cad"]["worst_comparisons"][0]["reason"] == "outside tolerance"
 
 
 def test_segment_meshes_in_netgen():

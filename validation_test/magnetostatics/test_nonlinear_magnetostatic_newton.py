@@ -20,7 +20,7 @@ applied to A_ex, hence A = A_ex is the exact (unique) discrete root. Tests:
   * from a perturbation of the root, Newton converges QUADRATICALLY (accelerating
     residual drop, machine zero in a few steps) -- i.e. the linearization is correct.
 
-Pure NGSolve (Bash-robust; no MCP / Cubit / COMSOL dependency).
+Pure NGSolve (Bash-robust; no MCP / Cubit dependency).
 """
 import math
 import pytest

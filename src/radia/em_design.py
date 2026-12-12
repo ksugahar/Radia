@@ -29,7 +29,7 @@ EM_METHODS = (
 )
 
 FEM_SOLVERS = ("auto", "sparsecholesky", "bddc_ams", "bddc", "iccg")
-MATERIALS = ("steel", "copper", "aluminum", "elf_steel", "linear", "hysteresis")
+MATERIALS = ("steel", "copper", "aluminum", "legacy_steel", "linear", "hysteresis")
 # Options of the Omega/A-Phi FEM iteration that the HDiv-VIM route cannot apply.
 _FEM_ONLY_OPTIONS = ("n_steps", "max_iter", "tol", "relax", "newton", "solver")
 

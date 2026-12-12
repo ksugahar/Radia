@@ -968,7 +968,7 @@ S-Function calls these kernels but does not become their only entry point.
 ## No EarlyTimes Format Compatibility
 
 The migration intentionally does not parse or emit `et.inp`,
-`latticeParameter.inp`, `table.dat`, `input-TOSCA.dat`, Fortran namelists,
+`latticeParameter.inp`, `table.dat`, `solver-input.dat`, Fortran namelists,
 fixed-column lattice records, numbered Fortran units, or EarlyTimes `.xy`
 files. It also does not expose the old six-value cylindrical state array.
 

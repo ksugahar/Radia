@@ -85,7 +85,7 @@ static int get_num_threads(void) {
 
 /*=========================================================================
  * Persistent work arrays for matvec (avoid repeated allocation)
- * ELF-style: allocate once, reuse across multiple matvec calls
+ * Allocate once, reuse across multiple matvec calls
  *=========================================================================*/
 static double *g_x_perm = NULL;      /* Permuted input vector */
 static double *g_y_perm = NULL;      /* Permuted output vector */
@@ -417,10 +417,10 @@ static int build_hmatrix_uniform(
     ctl->param[61] = 1;                     /* ACA norm (MREM) */
     ctl->param[62] = (double)max_rank;     /* Max rank initial */
     ctl->param[63] = (double)max_rank;     /* Max rank */
-    ctl->param[64] = 1;                     /* Min rank (ELF uses 1) */
+    ctl->param[64] = 1;                     /* Min rank */
     ctl->param[71] = eps;                   /* ACA tolerance */
     /* param[72]: ACA_EPS multiplier (HACApK standard: 1.0e-3, LatticeH: 1.0e-9) */
-    /* ELF uses standard HACApK (not LatticeH), so use 1.0e-3 for compatibility */
+    /* Use the standard HACApK tolerance */
     ctl->param[72] = 1.0e-3;
 
     /* MPI stub setup (single process) */
@@ -682,7 +682,7 @@ int HACApK_build_geometry_wrapper(void *matrix, void *control, double *coordinat
 
 /*=========================================================================
  * Recursive helper for generating leaf matrices with variable DOF
- * Following ELF's HACApK_generate_leafmtx_varDOF pattern exactly
+ * Generate leaf matrices for variable degrees of freedom
  *
  * Key insight: DOF indices are computed by cumulative sum in permuted order
  * - perm_dof_start_l = sum of DOFs for elements 1..(elem_start-1) in Morton order
@@ -735,7 +735,7 @@ static void generate_leafmtx_varDOF_recursive(
 
     /*=========================================================================
      * Calculate permuted DOF start index (1-based) for ROW cluster
-     * ELF pattern: Sum DOFs of all elements before elem_start_l in permuted order
+     * Sum DOFs of all elements before elem_start_l in permuted order
      *=========================================================================*/
     perm_dof_start_l = 1;
     for (il = 1; il < elem_start_l; il++) {
@@ -853,7 +853,7 @@ static void generate_leafmtx_varDOF_recursive(
 
 /*=========================================================================
  * Build H-matrix with variable DOF per element (for mixed hex+tetra meshes)
- * Following ELF_MAGIC's HACApK_generate_varDOF_omp pattern
+ * Generate variable-degree-of-freedom blocks with OpenMP
  *=========================================================================*/
 int HACApK_build_hmatrix_varDOF_wrapper(
     void *leafmtxp_void,
@@ -1021,7 +1021,7 @@ int HACApK_build_hmatrix_varDOF_wrapper(
     }
 
     /*=========================================================================
-     * Generate leaf matrices using recursive varDOF approach (ELF pattern)
+     * Generate leaf matrices using recursive varDOF approach
      *=========================================================================*/
     for (il = 0; il < 5; il++) lnmtx[il] = 0;
     nlf = 0;
@@ -1899,13 +1899,12 @@ double HACApK_lcontrol_get_time(void *ptr, int idx) {
 }
 
 /*=========================================================================
- * Calculate actual H-matrix memory usage (ELF-compatible)
+ * Calculate actual H-matrix memory usage
  *
  * Returns memory in bytes by iterating over all leaf blocks:
  * - Low-rank (ltmtx=1): (ndl + ndt) * kt * sizeof(double)
  * - Dense (ltmtx=2):    ndl * ndt * sizeof(double)
  *
- * This matches ELF's HACApK_get_stats implementation exactly.
  *=========================================================================*/
 void HACApK_get_memory_stats(void *leafmtxp_void,
                               int64_t *hmat_bytes_out,
@@ -1949,7 +1948,7 @@ void HACApK_get_memory_stats(void *leafmtxp_void,
 /*=========================================================================
  * Update dense diagonal blocks for nonlinear iteration
  *
- * This function follows ELF_MAGIC's HACApK_update_diagonal_omp pattern:
+ * Update diagonal blocks with OpenMP:
  * - Only dense diagonal blocks (ltmtx==2 && nstrtl==nstrtt) are recomputed
  * - Low-rank off-diagonal blocks remain unchanged (geometry doesn't change)
  * - Entry function callback is called for each element of diagonal blocks

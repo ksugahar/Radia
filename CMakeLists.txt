@@ -527,7 +527,7 @@ set(RADIA_EXT_SOURCES
 
 # HACApK sources (H-matrix with ACA+ compression)
 # Note: C files compiled as C (not C++) to avoid typedef struct * compatibility issues
-# Using standard HACApK 1.0.0 (same ACA+ implementation as ELF)
+# Using standard HACApK 1.0.0 with ACA+
 # MPI replaced with stub (single-process), TaskManager parallelization, unified logging
 set(HACAPK_SOURCES
 	${EXT_DIR}/HACApK/cHACApK_base.c

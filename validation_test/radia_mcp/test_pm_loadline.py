@@ -144,7 +144,7 @@ def test_continuous_loop_pm_temperature_demag_sweep_gate():
     assert sweep["rows"][-1]["demag_margin_A_per_m"] == pytest.approx(-54988.18063331157)
 
 
-def test_continuous_loop_slot46_elf_hbrm_hbcn_loadline_contract():
+def test_continuous_loop_slot46_hbrm_hbcn_loadline_contract():
     sweep = pm_temperature_demag_sweep_summary(
         Br_20C=1.2,
         H_knee_20C=-9.0e5,

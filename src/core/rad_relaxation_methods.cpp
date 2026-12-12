@@ -176,7 +176,7 @@ bool InitializeNonlinearContext(NonlinearContext& ctx, radTInteraction* IntrctPt
 		ctx.polyCache[elem] = dynamic_cast<radTPolyhedron*>(IntrctPtr->g3dRelaxPtrVect[elem]);
 	}
 
-	// Initialize chi and H field (ELF mucal0 style)
+	// Initialize chi and H field
 	const double H_init_mag = 100.0;
 	for(int elem = 0; elem < ctx.AmOfMainElem; elem++)
 	{
@@ -185,13 +185,13 @@ bool InitializeNonlinearContext(NonlinearContext& ctx, radTInteraction* IntrctPt
 		radTg3dRelax* g3dRelaxPtr = IntrctPtr->g3dRelaxPtrVect[elem];
 		radTMaterial* MaterPtr = (radTMaterial*)(g3dRelaxPtr->MaterHandle.rep);
 
-		// Get initial chi (ELF style - from BH curve 2nd point)
+		// Get initial chi from the second B-H point
 		double chi_init = 1.0;
 		radTNonlinearIsotropMaterial* NonlinMater = dynamic_cast<radTNonlinearIsotropMaterial*>(MaterPtr);
 		radTHysteresisMaterial* HystMater = dynamic_cast<radTHysteresisMaterial*>(MaterPtr);
 		if(HystMater != nullptr)
 		{
-			chi_init = HystMater->GetInitialChi_ELF_Style();
+			chi_init = HystMater->GetInitialChiFromBHCurve();
 			if(chi_init <= 0) chi_init = 1.0;
 			ctx.all_materials_linear = false;
 			ctx.B_sat = HystMater->GetBsaturation();
@@ -199,7 +199,7 @@ bool InitializeNonlinearContext(NonlinearContext& ctx, radTInteraction* IntrctPt
 		}
 		else if(NonlinMater != nullptr)
 		{
-			chi_init = NonlinMater->GetInitialChi_ELF_Style();
+			chi_init = NonlinMater->GetInitialChiFromBHCurve();
 			if(chi_init <= 0) chi_init = 1.0;
 			double H_ext_mag = 0.0;
 			if(dof == 3)
@@ -366,7 +366,7 @@ void StoreOldValuesAndComputeBnorm(NonlinearContext& ctx, radTInteraction* Intrc
 
 //-------------------------------------------------------------------------
 // Helper function to compute actual H field at element centers from sigma values
-// This is the ELF-compatible approach: H = H_ext + H_demag (from all sigma contributions)
+// H = H_ext + H_demag (from all sigma contributions)
 //
 // FIX (2026-02-05): For IMA (Image Method Analysis), add demagnetizing field from
 // mirror elements. Without this, nonlinear IMA produces ~22% error because chi
@@ -401,7 +401,7 @@ void ComputeActualHFieldFromSigma(NonlinearContext& ctx, radTInteraction* Intrct
 				}
 
 				// Compute effective magnetization from sigma using weighted least-squares
-				// M_x = sum(sigma_i * n_x_i) / sum(n_x_i^2) (ELF-compatible)
+				// M_x = sum(sigma_i * n_x_i) / sum(n_x_i^2)
 				double Mx = 0.0, My = 0.0, Mz = 0.0;
 				double wx = 0.0, wy = 0.0, wz = 0.0;
 				for(int face = 0; face < dof; face++)
@@ -424,11 +424,10 @@ void ComputeActualHFieldFromSigma(NonlinearContext& ctx, radTInteraction* Intrct
 
 	// Second pass: compute H field for chi update
 	// For 6DOF hexahedral elements: use H = M/chi (constitutive relation)
-	// This is the same approach used by HACApK and matches ELF behavior.
+
 	//
 	// NOTE (FIX 2026-02-02): The previous approach computed H = H_ext + H_demag via B_comp,
-	// but this caused ~2% error vs ELF because of numerical issues in self-field computation.
-	// HACApK uses H = M/chi and matches ELF perfectly, so we adopt the same approach here.
+	// but self-field computation introduced numerical error. This path uses H = M/chi.
 	//
 	// KNOWN ISSUE (2026-02-05): For IMA (Image Method Analysis), the H = M/chi approach
 	// does NOT properly account for nonlinear material behavior with mirror elements.
@@ -489,7 +488,7 @@ void ComputeActualHFieldFromSigma(NonlinearContext& ctx, radTInteraction* Intrct
 void UpdateMagnAndComputeH(NonlinearContext& ctx, radTInteraction* IntrctPtr)
 {
 	// For 3DOF elements: use H = M / chi (constitutive relation)
-	// For 6DOF elements: compute actual H from sigma (ELF-compatible)
+	// For 6DOF elements: compute actual H from sigma
 
 	// First, update magnetization for all elements
 	for(int elem = 0; elem < ctx.AmOfMainElem; elem++)
@@ -523,7 +522,7 @@ void UpdateMagnAndComputeH(NonlinearContext& ctx, radTInteraction* IntrctPtr)
 					poly->Sigma[k] = ctx.FlatMagn[offset + k];
 				}
 
-				// Compute effective magnetization from sigma (ELF-compatible weighted least-squares)
+				// Compute effective magnetization from sigma using weighted least squares
 				double Mx = 0.0, My = 0.0, Mz = 0.0;
 				double wx = 0.0, wy = 0.0, wz = 0.0;
 				for(int face = 0; face < dof; face++)
@@ -545,10 +544,9 @@ void UpdateMagnAndComputeH(NonlinearContext& ctx, radTInteraction* IntrctPtr)
 	}
 
 	// For 6DOF elements: compute H = M / chi (constitutive relation)
-	// This approach is stable and gives convergent solutions, though with ~18% error vs ELF.
-	// The error is likely due to different matrix formulations between Radia and ELF.
+	// This approach gives convergent solutions.
 	//
-	// Note: Using H = |sum(sigma*n)| (ELF mucal1 style) was tested but gave 85% error,
+	// Using H = |sum(sigma*n)| is sensitive to self-field error,
 	// suggesting that Radia's matrix formulation requires the H = M/chi approach.
 	for(int elem = 0; elem < ctx.AmOfMainElem; elem++)
 	{
@@ -1849,7 +1847,7 @@ int radTRelaxationMethNo_0::SolveLinearStep(NonlinearContext& ctx, int iterCount
 		systemMatrixReady = true;
 		return true;
 	};
-	// System equation: (-K/(4pi) + I/chi) * sigma = H_ext_n (ELF-compatible); BaseMatrix already negated
+	// System equation: (-K/(4pi) + I/chi) * sigma = H_ext_n; BaseMatrix already negated
 	// in SetupBaseMatrix_VariableDOF.  Build RHS vector (will be overwritten with solution by dgesv).
 	std::vector<double> RHS(totalDOF);
 

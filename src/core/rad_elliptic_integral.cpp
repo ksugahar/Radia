@@ -178,7 +178,7 @@ int PerfectEllipticIntegral(double k2, double kd2, double* K, double* E)
 //-------------------------------------------------------------------------
 // Circular loop B-field using elliptic integrals (from EMPY bring0_)
 //
-// Radia now uses SI units (meters) internally, matching ELF.
+// Radia now uses SI units (meters) internally.
 // All coordinates (R, Z, CR, CZ) are in meters, CI is in Amperes.
 // Output is in Tesla.
 //
@@ -248,7 +248,7 @@ void CircularLoopBField(double R, double Z, double CR, double CZ, double CI,
 //-------------------------------------------------------------------------
 // Circular loop vector potential A_phi using elliptic integrals (from EMPY psi_)
 //
-// Radia now uses SI units (meters) internally, matching ELF.
+// Radia now uses SI units (meters) internally.
 // All coordinates (R, Z, CR, CZ) are in meters, CI is in Amperes.
 // Output is in Tesla*m (vector potential in SI units).
 //

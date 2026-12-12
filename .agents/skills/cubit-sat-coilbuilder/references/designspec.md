@@ -52,7 +52,7 @@ open_region:
 acceptance:
   closure_tolerance_m: 1.0e-9
   source_probe_file: private-runtime-path    # REQUIRED when available
-  jmag_reference_file: private-runtime-path
+  reference_solver_file: private-runtime-path
   required_components: [Bx, By, Bz]
   periodic_sector:
     enabled: true                                  # REQUIRED decision

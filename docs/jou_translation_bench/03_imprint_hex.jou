@@ -1,7 +1,7 @@
 # 03_imprint_hex.jou — multi-body CAD with shared topology + hex mesh
 # Expected: DO NOT translate. This file uses imprint/merge + hex sweep +
 # block tagging, none of which have a build123d equivalent. Should be
-# kept as-is for Cubit → hex → Radia/ELF.
+# kept as-is for Cubit → hex → Radia.
 reset
 
 # Iron core with a coil window

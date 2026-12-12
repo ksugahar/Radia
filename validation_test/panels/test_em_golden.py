@@ -2,7 +2,7 @@
 
 Locks the C-type dipole EM panel end-to-end path:
 
-    em_sample.jou  (ELF CEFC 2020 C-Type geometry, half-z model)
+    em_sample.jou  (CEFC 2020 C-type geometry, half-z model)
        --> .vol export  (via Cubit + Auto-Kelvin)
           --> em_sample.vol      (with cd3names "GND" from nodeset propagation)
 
@@ -131,7 +131,7 @@ def _check_common(result: dict, exp: dict, tol: dict):
 
 @pytest.mark.slow
 def test_em_sample_coil_py_NI_2000():
-    """Python coil `build_coil()`: ELF racetrack via 4 straight + 4 arc
+    """Python coil `build_coil()`: racetrack via 4 straight + 4 arc
     CoilBuilder segments (84 wire segments), NI=2000.  Absolute-value
     snapshot for regression guard.
 

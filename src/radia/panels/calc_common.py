@@ -366,7 +366,7 @@ def create_esim_solver(material="steel", frequency=7000, sigma=2e6,
     """
     mat = EMMaterial.from_name(material, bh_file=bh_file or "")
     # Override sigma if the caller passed an explicit value (legacy API).
-    if sigma != 2e6 or material not in ("steel", "elf_steel"):
+    if sigma != 2e6 or material not in ("steel", "legacy_steel"):
         mat = EMMaterial(name=mat.name, sigma=sigma, mu_r=mat.mu_r,
                          bh_curve=mat.bh_curve, hys_file=mat.hys_file)
     return mat.create_esim_solver(frequency, half_thickness, geometry)

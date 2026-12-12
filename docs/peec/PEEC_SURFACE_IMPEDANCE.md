@@ -991,7 +991,7 @@ $$
 
 ## Comparison with Other Tools
 
-| Feature | Radia Integrated | ANSYS Maxwell | FastHenry | FEKO |
+| Feature | Radia Integrated | Commercial FEM | FastHenry | Commercial MoM |
 |---------|------------------|---------------|-----------|------|
 | Magnetic materials | HDiv-VIM / reduced FEM | FEM | None | MoM |
 | Conductors | PEEC+Zs | FEM | PEEC | MoM |

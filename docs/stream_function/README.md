@@ -119,7 +119,7 @@ What may be **new** (subject to literature search before publication):
 | SF inverse design                | ACA+TSVD, kernel-agnostic   | CoilGen (MRI-only OSS)     |
 | Single-stroke connection         | 3 methods, Kuijpers Method-1| Kuijpers 2023 (paper only) |
 | Single-stroke compensation       | Path-A monotone (FE-direct) | Kuijpers 2023 observes; we iterate |
-| Bilevel (inner SF, outer geom)   | Optuna CMA-ES               | Comsol Opt Module (commercial) |
+| Bilevel (inner SF, outer geom)   | Optuna CMA-ES               | Commercial optimization module |
 | Regularisation choices           | 5 (L2/H1/σ/L∞/L_diag)       | Liu-Hennig-Korvink 2012 (H²) |
 | High-order FE ψ                  | H¹ order p (any)            | NGSolve raw                |
 | **Single-current sheet-metal distortion** | plane/cyl/sphere, ONE feed | geometric shim — no separate-feed analogue |

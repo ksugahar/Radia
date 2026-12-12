@@ -14,7 +14,7 @@
  *   i_bemv  - Problem type identifier (unused in Radia)
  *
  * Returns:
- *   The (i,j) element of the interaction matrix A = -N - diag(1/chi) (ELF-compatible)
+ *   The (i,j) element of the interaction matrix A = -N - diag(1/chi)
  *
  * Note: Radia supplies problem-specific interaction entries through this
  * callback.  HACApK only sees A(i,j); the physical unknown and material

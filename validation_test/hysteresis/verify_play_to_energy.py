@@ -1,7 +1,7 @@
 """Verify B-input Play model from Potter-Schmulian data (Step 3).
 
 Tests:
-1. Shape function computation (JMAG identification method)
+1. Shape function computation (play-model identification method)
 2. Shape function properties (anti-symmetry, positivity)
 3. Play model sinusoidal trajectory
 4. Play model matches MATLAB B_input_case_1 reference

@@ -6,7 +6,7 @@ and the potential profile is  u(r) = u_in * ln(b/r)/ln(b/a).
 Exercises radia_mcp.radia_ngsolve.scalar_fem2d.{solve_electrostatic, capacitance,
 solve_current_flow, conductance, solve_thermal, thermal_conductance,
 solve_magnetic_scalar, permeance}. The magnetic member (mu) is the current-free
-magnetic scalar potential (COMSOL mfnc) -- the magnetic-circuit reluctance primitive.
+magnetic scalar potential -- the magnetic-circuit reluctance primitive.
 """
 import math
 import os

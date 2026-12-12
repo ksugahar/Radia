@@ -243,11 +243,11 @@ class EMMaterial:
                   hys_file: str = "") -> "EMMaterial":
         """Look up a material by preset name.
 
-        Supported names: "steel", "elf_steel", "copper", "aluminum".
+        Supported names: "steel", "legacy_steel", "copper", "aluminum".
         Raises ValueError for unknown names.
         """
         key = name.lower().strip()
-        if key in ("steel", "elf_steel"):
+        if key in ("steel", "legacy_steel"):
             bh = STEEL_BH
             if bh_file and bh_file != "(built-in Steel)" and os.path.exists(bh_file):
                 bh = _load_bh_file(bh_file)
@@ -356,7 +356,7 @@ def add_material_args(parser, *,
     if include_custom:
         choices.append("custom")
     if include_hys:
-        choices.extend(["elf_steel", "linear", "hysteresis"])
+        choices.extend(["legacy_steel", "linear", "hysteresis"])
 
     parser.add_argument(
         "--material", default=default_material, choices=choices,

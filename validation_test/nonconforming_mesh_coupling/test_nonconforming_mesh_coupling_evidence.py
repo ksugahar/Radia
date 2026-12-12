@@ -42,7 +42,7 @@ def test_poisson_and_em_phase_convergence():
     }
 
     for phase, data in ((1, phase1), (2, phase2), (3, phase3)):
-        assert data["schema"] == f"radia.validation.mesh_fusion.phase{phase}.v1"
+        assert data["schema"] == f"radia.validation.nonconforming_mesh_coupling.phase{phase}.v1"
         assert data["checks"] == derived[phase]
         assert all(derived[phase].values())
 
@@ -52,7 +52,7 @@ def test_harmonic_mortar_fourier_orthogonality():
     ratios = [row["off_diag_ratio"] for row in data["results"]]
     derived = {"all_off_diagonal_ratios_lt_1e_6": max(ratios) < 1e-6}
 
-    assert data["schema"] == "radia.validation.mesh_fusion.phase4.v1"
+    assert data["schema"] == "radia.validation.nonconforming_mesh_coupling.phase4.v1"
     assert data["checks"] == derived
     assert all(derived.values())
 
@@ -69,7 +69,7 @@ def test_shim_yoke_field_converges():
         "last_two_relative_change_lt_1e_3": relative_change < 1e-3,
     }
 
-    assert data["schema"] == "radia.validation.mesh_fusion.phase5.v1"
+    assert data["schema"] == "radia.validation.nonconforming_mesh_coupling.phase5.v1"
     assert data["checks"] == derived
     assert all(derived.values())
     assert _strictly_decreases(meshes)

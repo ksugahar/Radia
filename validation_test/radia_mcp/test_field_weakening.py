@@ -199,7 +199,7 @@ def test_pm_drive_speed_sweep_records_infeasible_rows():
     assert wide["rows"][0]["voltage_utilization"] > wide["rows"][0]["voltage_utilization_lossless"]
 
 
-def test_jmag_pm_drive_speed_sweep_gate_records_region_and_voltage_contract():
+def test_reference_pm_drive_speed_sweep_gate_records_region_and_voltage_contract():
     sweep = pm_drive_speed_sweep(
         0.1,
         8.0e-3,
@@ -224,7 +224,7 @@ def test_jmag_pm_drive_speed_sweep_gate_records_region_and_voltage_contract():
     assert rows[2]["voltage_utilization"] > rows[2]["voltage_utilization_lossless"]
 
 
-def test_jmag_efficiency_map_health_gate_summarizes_drive_rows():
+def test_reference_efficiency_map_health_gate_summarizes_drive_rows():
     sweep = pm_drive_speed_sweep(
         0.1,
         8.0e-3,

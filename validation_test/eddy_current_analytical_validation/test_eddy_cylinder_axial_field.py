@@ -22,7 +22,7 @@ This forges the eddy weak form TWO ways, both gated by that closed form (no fabr
   (C) low-frequency limit ka->0 : H_z -> H0 (no shielding);
   (D) eddy power loss per unit length from the solved profile vs the analytic Bessel value.
 
-Pure NGSolve + scipy.special (Bash-robust, no MCP / Cubit / COMSOL dependency).
+Pure NGSolve + scipy.special (Bash-robust, no MCP / Cubit dependency).
 """
 import math
 import cmath

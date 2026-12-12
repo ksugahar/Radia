@@ -55,7 +55,7 @@ For validation scope, see the [validation guide](VALIDATION_GUIDE.md).
 - [ESIM induction-heating benchmark -- verified results validation](induction_heating/induction_heating_demo_showcase.ipynb)
 - [CG-Smoother Acceleration for Equilibrated Error Estimation](kelvin/Supplement/cg_smoother_demo.ipynb)
 - [Kelvin transformation: the exterior source, the twisted pullback, and A-Phi at p = 2](kelvin/kelvin_exterior_source_and_aphi.ipynb)
-- [Mesh Fusion in NGSolve -- 5-phase non-conforming coupling study](mesh_fusion/mesh_fusion.ipynb)
+- [Nonconforming mesh coupling in NGSolve](nonconforming_mesh_coupling/nonconforming_mesh_coupling.ipynb)
 - [Krylov + SIBC (with HOIBC corrections) -- verified results showcase](mixed_galerkin/mixed_galerkin_results.ipynb)
 - [Nodal Force (Eggshell) Method -- 2D EM force, three ways](nodal_force/nodal_force.ipynb)
 - [Open boundary: exact DtN and Foster diffusion memory](open_boundary/open_boundary_demo.ipynb)

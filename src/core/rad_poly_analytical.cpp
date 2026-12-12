@@ -286,7 +286,7 @@ TVector3d RadFieldFromTriangleFaceGlobal(
 {
 	// =========================================================================
 	// ALLOCATION-FREE path (2026-07-04): delegate to RadComputeTriangleFaceBasis (stack struct) +
-	// RadFieldFromTriangleFaceWithBasis (the ELF closed form the HACApK path already uses).
+	// RadFieldFromTriangleFaceWithBasis (the closed form the HACApK path already uses).
 	//
 	// The previous route through RadAnalyticalFieldFromPolygonCharge allocated EIGHT std::vectors per
 	// call (3 here: obs_points/field_result/XY; 5 there: DS/AM/SM/XD/YD) AND ran a NESTED
@@ -314,7 +314,7 @@ TVector3d RadFieldFromTriangleFaceGlobal(
 }
 
 //-------------------------------------------------------------------------
-// ELF-style optimized functions for HACApK 3DOF tetrahedra
+// Optimized functions for HACApK 3DOF tetrahedra
 //-------------------------------------------------------------------------
 
 void RadComputeTriangleFaceBasis(
@@ -422,7 +422,7 @@ void RadComputeTriangleFaceBasis(
 	basis.local_v[2].x = d2.x*basis.basis_a.x + d2.y*basis.basis_a.y + d2.z*basis.basis_a.z;
 	basis.local_v[2].y = d2.x*basis.basis_b.x + d2.y*basis.basis_b.y + d2.z*basis.basis_b.z;
 
-	// ELF optimization: pre-compute edge parameters (saves recomputation for each M direction)
+	// Precompute edge parameters (saves recomputation for each M direction)
 	const double ONE = 1.0;
 	const double ZER = 0.0;
 	const double EDGE_EPS = 1.0e-20;
@@ -464,7 +464,7 @@ TVector3d RadFieldFromTriangleFaceWithBasis(
 		return TVector3d(0., 0., 0.);
 	}
 
-	// ELF-style optimized field computation using pre-computed edge parameters
+	// Optimized field computation using pre-computed edge parameters
 	// No edge parameter recomputation - uses basis.DS, basis.AM, basis.XD, basis.YD
 	const double EPS = 1.0e-20;
 
@@ -974,7 +974,7 @@ void RadDemagTensorFromTetrahedron(
 		const TVector3d& V1 = face_vertices[f * 3 + 1];
 		const TVector3d& V2 = face_vertices[f * 3 + 2];
 
-		// Compute face basis ONCE per face (ELF optimization)
+		// Compute face basis ONCE per face
 		RadTriangleFaceBasis basis;
 		RadComputeTriangleFaceBasis(V0, V1, V2, elemCentroid, basis);
 

@@ -3,8 +3,7 @@
 These are preserved research observations, not three-engine field acceptance,
 not a published-wheel certificate, and not evidence that all HDiv-MMM cases are
 complete. This is linear iron with mu_r=1000 on the public ESRF example-derived
-CoilBuilder model, not the original example's nonlinear material law. No CST,
-TOSCA, or JMAG result, commercial project file, license key, or solver binary is
+CoilBuilder model, not the original example's nonlinear material law. No commercial solver result, commercial project file, license key, or solver binary is
 included. The JSON contains laboratory paths and host/runtime provenance.
 
 ## Reproduction Identity

@@ -30,7 +30,7 @@ DATA_DIR = (r'W:\999_菅原賢悟\19_磁気ヒステリシス'
 MAT_FILE = os.path.join(os.path.dirname(__file__), 'fixtures', 'potter_schmulian', 'B_input.hdf5')
 
 # =====================================================================
-# 1. Load data and compute JMAG shape functions (reference play model)
+# 1. Load data and compute play-model shape functions (reference play model)
 # =====================================================================
 print('=== Loading B-input data ===')
 data = load_binput_data(MAT_FILE)
@@ -258,7 +258,7 @@ print(f'  NNLS: H_mean desc={np.mean(Hx_co[idx_desc]):.1f}, '
 # =====================================================================
 fig, axes = plt.subplots(2, 3, figsize=(18, 10))
 
-# Shape function signs (original JMAG)
+# Shape function signs (original play model)
 ax = axes[0, 0]
 r_plot = np.linspace(0.01, Bmax * 0.9, 200)
 for k in range(0, min(Np, 20), 2):
@@ -267,7 +267,7 @@ for k in range(0, min(Np, 20), 2):
 ax.axhline(y=0, color='k', linewidth=0.5, linestyle='--')
 ax.set_xlabel('|p| (T)')
 ax.set_ylabel('f_k(|p|) (A/m)')
-ax.set_title('JMAG shape functions (signed)')
+ax.set_title('play-model shape functions (signed)')
 ax.legend(fontsize=7)
 ax.grid(True, alpha=0.3)
 
@@ -343,7 +343,7 @@ print('  Proof: On the descending branch at B=0, all play operators p_k > 0')
 print('  (for k >= 1). With non-negative f_k, H(B=0) = sum f_k(eta_k) >= 0.')
 print('  But physics requires H(B=0) < 0 (past remanence point).')
 print()
-print('  The JMAG decomposition overcomes this by allowing f_k < 0 for k > 0,')
+print('  The play-model decomposition overcomes this by allowing f_k < 0 for k > 0,')
 print('  but negative f_k means non-convex V_k, which breaks the energy')
 print('  minimization formulation (no unique minimum).')
 print()

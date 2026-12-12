@@ -499,7 +499,7 @@ def _fit_five_momentum_exit_optics(
     ``x(delta)`` and ``psi(delta)`` are fitted in the basis
     ``(1, delta, delta**2)``.  For the canonical offsets
     ``[-0.001, -0.0005, 0, 0.0005, 0.001]`` the linear coefficient has
-    weights ``[-400, -200, 0, 200, 400]``, matching the shared COMSOL/Radia
+    weights ``[-400, -200, 0, 200, 400]``, matching the shared reference
     acceptance contract.  ``x0`` and ``psi0`` are the actually tracked
     central-particle values, not the fitted intercepts.
     """

@@ -1502,10 +1502,9 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         # (= sqrt(2*rho/(omega*mu0*mu_r))), so rho/delta_wp already equals
         # sqrt(omega*mu0*mu_r/(2*sigma)), i.e. the correct Z_s proportional to
         # sqrt(mu_r) -- matching analytical_formulas.planar_surface_impedance
-        # and COMSOL.  A prior `* math.sqrt(args.mu_r)` here double-counted
+        # exactly. A prior `* math.sqrt(args.mu_r)` here double-counted
         # mu_r (Z_s came out proportional to mu_r, sqrt(mu_r)x too large for
-        # magnetic workpieces); removed 2026-05-31 after keiko's COMSOL
-        # cross-check.  Cu/Al (mu_r=1) were unaffected.
+        # magnetic workpieces). Cu/Al (mu_r=1) were unaffected.
         rho_wp = 1.0 / args.sigma
         Z_s_wp = (1.0 + 1j) * rho_wp / delta_wp
         esim_solver = None

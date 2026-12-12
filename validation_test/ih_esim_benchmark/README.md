@@ -259,7 +259,7 @@ The current production code uses **triangle-wise P1 gradient
   sample).  Sharp-cornered or strongly anisotropic-H_t workpieces
   will widen the inter-path discrepancy.
 - No convergence-vs-mesh study for this digest sweep.
-- No external commercial-solver (Ansys, COMSOL) cross-check; the
+- No external commercial-solver cross-check; the
   accuracy claim is intra-Radia only.  External cross-check is a
   Phase A.2 follow-up.
 - `--esim-relax 0.5` default throughout; we did not characterise

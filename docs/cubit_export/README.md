@@ -39,7 +39,7 @@ documentation demo, not a Cubit menu action or engineering design panel.
 
 | Folder | Format | Description |
 |--------|--------|-------------|
-| [other_formats/](other_formats/) | Custom formats | FreeFEM, ANSYS CDB, Lukas 2D |
+| [other_formats/](other_formats/) | Custom formats | FreeFEM, CDB, Lukas 2D |
 
 ## Validation examples
 

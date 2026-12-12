@@ -1,5 +1,5 @@
 # C-type dipole yoke -- half model (Z symmetry), HEX yoke + tet air
-# Canonical geometry: ELF CEFC 2020 C-Type model (yoke.jou -> yoke.step),
+# Canonical geometry: CEFC 2020 C-type model (yoke.jou -> yoke.step),
 # mirrored about x=0 to recover full depth so the Export Vol "Add Kelvin" option
 # can reduce only the single (z>=0) half and use the IH-style zplane
 # seam to copy the air sphere mesh onto the Kelvin exterior 1:1.
@@ -23,17 +23,17 @@
 reset
 
 # === Pole piece (near gap) ===
-# ELF: 40mm(y) x 100mm(z) x 25mm(x) - full depth
+# Yoke segment: 40mm(y) x 100mm(z) x 25mm(x) - full depth
 brick x 0.025 y 0.040 z 0.050
 move volume 1 x 0 y 0.020 z 0.025
 
 # === Yoke back (horizontal return) ===
-# ELF: 80mm(y) x 50mm(z) x 25mm(x)
+# Yoke segment: 80mm(y) x 50mm(z) x 25mm(x)
 brick x 0.025 y 0.080 z 0.025
 move volume 2 x 0 y 0.080 z 0.0125
 
 # === Main leg (where coil sits) ===
-# ELF: 62.5mm(y) x 105mm(z) x 25mm(x)
+# Yoke segment: 62.5mm(y) x 105mm(z) x 25mm(x)
 brick x 0.025 y 0.0625 z 0.0525
 move volume 3 x 0 y 0.15125 z 0.02625
 

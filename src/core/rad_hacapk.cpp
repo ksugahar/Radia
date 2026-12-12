@@ -580,7 +580,6 @@ void RadHACApKBase::UpdateDiagonal(const std::vector<double>& inv_chi) {
     // OPTIMIZATION: Use fast diagonal update (2025-12-30)
     // Only updates true diagonal entries (i==j) using pre-computed N_ii values
     // This is O(ndof) instead of O(block_size^2 * n_diag_blocks)
-    // Performance: ELF 0.39s vs old Radia 4.6s (12x slower due to slow method)
     if (m_diag_cached && m_diag_N.size() == (size_t)m_ndof) {
         HACApK_update_diagonal_fast_wrapper(m_leafmtxp, m_control,
                                              m_diag_N.data(), inv_chi.data(), m_ndof);
