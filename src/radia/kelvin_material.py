@@ -97,7 +97,7 @@ def _is_kelvin_material(name, keys, *, exact=False):
     return any(name == key if exact else key in name for key in keys)
 
 
-def make_kelvin_nu_cf(mesh, R_K, offset, nu_0=NU_0,
+def MakeKelvinReluctivityCoefficientFunction(mesh, R_K, offset, nu_0=NU_0,
                        kelvin_mats=("kelvin",), mu_r_by_material=None, kelvin_match_exact=False):
     """NGSolve CoefficientFunction for nu(r) with Kelvin modulation.
 
@@ -162,7 +162,7 @@ def MakeKelvinMuCoefficientFunction(mesh, R_K, offset, mu_0=MU_0,
                        kelvin_mats=("kelvin",), mu_r_by_material=None, kelvin_match_exact=False):
     """Return permeability with physical material and Kelvin metric factors.
 
-    This is the explicit reciprocal companion to :func:`make_kelvin_nu_cf`.
+    This is the explicit reciprocal companion to :func:`MakeKelvinReluctivityCoefficientFunction`.
     It is kept separate rather than constructed as ``1 / nu_cf`` so the
     Kelvin-centre regularization is visible and no symbolic division by zero
     is introduced at the GND point (the image of physical infinity).

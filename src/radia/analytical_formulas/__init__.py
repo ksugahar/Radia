@@ -105,7 +105,7 @@ from .plate_eddy import (
 from .solenoid_central import (
     ComputeFabriFormFactor,
     CentralField as SolenoidCentralField,
-    axial_field as SolenoidAxialField,
+    ComputeSolenoidAxialField as SolenoidAxialField,
 )
 from .three_phase_line import (
     VectorPotentialZ,

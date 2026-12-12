@@ -73,7 +73,7 @@ def test_geometry_builder_does_not_promise_an_isolated_ground():
     inner = Sphere(Pnt(0, 0, 0), 1)
     inner.name = 'air'
     inner.faces.name = 'kelvin_int'
-    shape, info = geometry.add_kelvin_exterior_domain(inner, (3, 0, 0), 1)
+    shape, info = geometry.AddKelvinExteriorDomain(inner, (3, 0, 0), 1)
     assert info['gnd_vertex'] is None
     mesh = Mesh(OCCGeometry(shape).GenerateMesh(maxh=0.8))
     with pytest.raises(ValueError, match='connected vertex'):

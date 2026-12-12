@@ -209,7 +209,7 @@ class CoupledBEMSolver:
             dtype=np.int64)
         self._phi_poisson = SurfacePoissonPhiInc(self.wp_nodes, self.wp_tris)
 
-    def solve(self, Z_s, omega, max_iter=10, tol=1e-3, relax=0.5,
+    def Solve(self, Z_s, omega, max_iter=10, tol=1e-3, relax=0.5,
               verbose=False, loop_dof=False):
         """Couple the complete body reaction at each coil-current iterate.
 

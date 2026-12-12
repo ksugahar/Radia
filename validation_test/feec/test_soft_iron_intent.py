@@ -39,7 +39,7 @@ def test_soft_iron_hdiv_from_vol(tmp_path):
         with ng.TaskManager():
             iron = radia.SoftIron(vol, mu_r=MU_R)                  # intent object, no Hexahedron
             src = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])    # applied H = H0
-            iron.solve(source=src, backend=backend)
+            iron.Solve(source=src, backend=backend)
             mz = sum(m[2] for (_c, m) in iron.magnetization()) / len(iron.magnetization())
             # field() returns total (iron+source); check it is finite at the centre
             bz = iron.field("b", [[0.0, 0.0, 0.0]])[0][2]
@@ -60,6 +60,6 @@ def test_soft_iron_repr_and_auto(tmp_path):
         assert "SoftIron" in repr(iron) and "mu_r=100" in repr(iron)
         # auto on a mesh-backed iron -> HDiv-VIM (returns the solve dict)
         src = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])
-        res = iron.solve(source=src, backend="auto")
+        res = iron.Solve(source=src, backend="auto")
     assert isinstance(res, dict) and "M_avg" in res, "auto on a .vol iron should dispatch HDiv (dict result)"
     radia._test_reset_registry()

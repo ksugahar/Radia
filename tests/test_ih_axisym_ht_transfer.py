@@ -27,7 +27,7 @@ def test_meridian_bins_preserve_squared_field_moment():
     amplitude = 3 + points[:, 0]
     profile = ih_thermal.AxisymmetricSurfaceProfile(
         points, tris, amplitude**2, bin_width=2)
-    values, _ = profile.evaluate([[1, 1]])
+    values, _ = profile.Evaluate([[1, 1]])
     assert values[0] == pytest.approx(9.5)
     faceted_area = 4 * len(ring) * np.sin(np.pi / len(ring))
     assert profile.power == pytest.approx(9.5 * faceted_area)

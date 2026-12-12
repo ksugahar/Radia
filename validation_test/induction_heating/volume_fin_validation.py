@@ -15,7 +15,7 @@ import ngsolve as ng
 import radia
 from radia import peec_matrices
 from radia.fin_observables import FinMeasurementRegions
-from radia.volume_peec import build_volume_peec
+from radia.volume_peec import BuildVolumePEEC
 from radia.volume_fin import SolveVolumeFin, MeasureVolumeFin
 
 
@@ -33,7 +33,7 @@ def public_fin(level):
     metal = (yc < 0) | (abs(xc) < .001)
     source = [(0, j, k, 0, -1) for j in range(level) for k in range(level)]
     sink = [(len(x)-2, j, k, 0, 1) for j in range(level) for k in range(level)]
-    return build_volume_peec((x, y, z), metal, 5.8e7,
+    return BuildVolumePEEC((x, y, z), metal, 5.8e7,
                              source_faces=source, sink_faces=sink)
 
 

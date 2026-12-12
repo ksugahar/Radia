@@ -134,7 +134,7 @@ def axisym_solve(f, shell_factor, current):
     n = len(em.workpiece_elements)
     d = skin_depth(f)
     ratio, _ = em.skin_resolution(np.full(n, d))
-    rec = em.solve(np.full(n, SIGMA), np.full(n, 1.0))
+    rec = em.Solve(np.full(n, SIGMA), np.full(n, 1.0))
     # attribute each element's loss to the nearest face
     Q = em.HeatDensity()
     pe = np.asarray(Integrate(Q * 2 * math.pi * rr, mesh, element_wise=True,

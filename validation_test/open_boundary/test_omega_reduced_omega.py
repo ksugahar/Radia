@@ -95,7 +95,7 @@ class TestOmegaReducedOmegaKelvin:
             kelvin_center=list(KELVIN_CENTER))
         solver.SetSourceFromRadia(coil)
         with TaskManager():
-            solver.solve()
+            solver.Solve()
         return solver, mesh
 
     def test_auto_selects_total_reduced(self, fem_solver):

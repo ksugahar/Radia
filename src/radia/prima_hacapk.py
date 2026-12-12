@@ -210,7 +210,7 @@ class PRIMAHACApKModel:
             build_stats=stats,
         )
 
-    def port_impedance(self, freq_hz: float) -> complex:
+    def PortImpedance(self, freq_hz: float) -> complex:
         """Evaluate Z_port at a single frequency from the reduced model.
 
         For series chain (q=1): Z = R_total + s * L_total (exact).
@@ -236,7 +236,7 @@ class PRIMAHACApKModel:
         freqs = np.asarray(freqs, dtype=np.float64)
         Z_out = np.zeros(len(freqs), dtype=np.complex128)
         for i, f in enumerate(freqs):
-            Z_out[i] = self.port_impedance(float(f))
+            Z_out[i] = self.PortImpedance(float(f))
         return Z_out
 
     def DirectCurrentInductanceResistance(self):

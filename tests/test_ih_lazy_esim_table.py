@@ -31,7 +31,7 @@ def test_demand_fill_cache_hits_and_material_invalidation(tmp_path, monkeypatch)
                    frequency=7000, cache_dir=tmp_path, workers=2)
     temperatures, fields = [20, 30], [10, 50]
     cold = esim_lazy_table.LazyESIMTable(**options)
-    actual = cold.evaluate_impedance(temperatures, fields, 7000)
+    actual = cold.EvaluateImpedance(temperatures, fields, 7000)
     full_grid = np.array([sigma + np.log(options["field_knots"]) + 7000j
                           for sigma in (1, 2, 3)])
     lookup = RegularGridInterpolator(
@@ -41,20 +41,20 @@ def test_demand_fill_cache_hits_and_material_invalidation(tmp_path, monkeypatch)
 
     calls.clear()
     warm = esim_lazy_table.LazyESIMTable(**options)
-    assert np.array_equal(warm.evaluate_impedance(temperatures, fields, 7000), actual)
+    assert np.array_equal(warm.EvaluateImpedance(temperatures, fields, 7000), actual)
     assert calls == []
-    warm.evaluate_impedance([80], [1000], 7000)
+    warm.EvaluateImpedance([80], [1000], 7000)
     assert calls == [(3, 7000, 1000)]
 
     options["cells"][0]["sigma"] = 5
     changed = esim_lazy_table.LazyESIMTable(**options)
     assert changed.cache_key != cold.cache_key
-    assert changed.evaluate_impedance([20], [10], 7000)[0] == actual[0] + 4
+    assert changed.EvaluateImpedance([20], [10], 7000)[0] == actual[0] + 4
     assert calls[-1] == (5, 7000, 10)
     with pytest.raises(ValueError, match="outside the table grid"):
-        changed.evaluate_impedance([90], [10], 7000)
+        changed.EvaluateImpedance([90], [10], 7000)
     with pytest.raises(ValueError, match="coil frequency"):
-        changed.evaluate_impedance([20], [10], 8000)
+        changed.EvaluateImpedance([20], [10], 8000)
 
 
 def test_vectorized_real_permeability_matches_scalar():

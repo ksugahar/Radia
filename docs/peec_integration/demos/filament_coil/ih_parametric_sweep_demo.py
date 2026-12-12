@@ -75,7 +75,7 @@ def main():
     results = []
     for (r_mm, a_deg) in combos:
         coil = build_round_torus(r_mm, a_deg)
-        res = ctx.evaluate(coil, nw=5, nh=8)
+        res = ctx.Evaluate(coil, nw=5, nh=8)
         results.append((r_mm, a_deg, res))
         print(header.format(
             r=f"{r_mm:.1f}", a=f"{a_deg:.0f}",

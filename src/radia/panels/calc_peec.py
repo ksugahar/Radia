@@ -68,7 +68,7 @@ def _solve_prima(topo, args):
     t_build = time.perf_counter() - t0
 
     freq = float(args.frequency)
-    Z = model.port_impedance(freq)
+    Z = model.PortImpedance(freq)
 
     # Also do a sweep around the target frequency (1 decade below to above)
     f_lo = max(1.0, freq / 10)

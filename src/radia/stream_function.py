@@ -989,7 +989,7 @@ class RegularizedTSVD:
         W_inv = np.linalg.inv(W)               # back-compat; W is sound past here
         return cls(base=base, Sinv_V=Sinv_V, W_inv=W_inv, W=W)
 
-    def solve(self, B, k_mode=None, alpha=0.0) -> np.ndarray:
+    def Solve(self, B, k_mode=None, alpha=0.0) -> np.ndarray:
         """Apply the cached regularised pseudo-inverse to ``B``.
 
         ``alpha = 0`` (default) -- exact data fit, minimum ``S`` seminorm::
@@ -1093,10 +1093,10 @@ def PseudoInverseSolveRegularized(result: StreamTSVD, B, S, k_mode=None):
         ``phi`` satisfying ``A phi = B`` with minimum ``phi^T S phi``.
     """
     reg = RegularizedTSVD.FromStiffness(result, S)
-    return reg.solve(B, k_mode=k_mode)
+    return reg.Solve(B, k_mode=k_mode)
 
 
-def solve(M, N, entry, B, modes=None, k_mode=None,
+def Solve(M, N, entry, B, modes=None, k_mode=None,
           kmax=None, aca_eps=1.0e-4, method="aca_qr_tsvd"):
     """Convenience: (ACA+)+TSVD decompose then pseudo-inverse solve.
     ``method`` selects "aca_qr_tsvd" (ACA+QR+TSVD, default) or "dense" (direct

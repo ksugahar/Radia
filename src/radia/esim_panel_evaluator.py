@@ -182,7 +182,7 @@ class PanelESIMEvaluator:
         self._extend(float(bounds.min()), float(bounds.max()))
         return np.log(self.knots), np.asarray([self.cache[h] for h in self.knots])
 
-    def evaluate(self, fields):
+    def Evaluate(self, fields):
         values = self._fields(fields)
         started = time.perf_counter()
         try:
@@ -297,7 +297,7 @@ def SolvePanelESIM(evaluator, solve_em, seed, *, tolerance, max_iter,
 
     for iteration in range(int(max_iter)):
         held, state, field = state_at(values)
-        target = evaluator.evaluate(field)
+        target = evaluator.Evaluate(field)
         mismatch = float(np.max(abs(target-values)/np.maximum(abs(values), 1e-30)))
         history.append(dict(iteration=iteration+1,
             held_Z_sha256=hashlib.sha256(values.astype('<c16').tobytes()).hexdigest(),

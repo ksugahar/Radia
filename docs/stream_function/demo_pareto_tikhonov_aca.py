@@ -119,8 +119,8 @@ class FoldedPareto:
 
     # ---- folded Tikhonov core via the library: ~50 us per alpha ----
     def solve(self, lam, reg):
-        # reg.solve(B, alpha) = Sinv_V . (alpha I + Sigma^2 W)^-1 . Sigma . U^T B
-        return reg.solve(self.B, alpha=lam * self.md)   # psi_free
+        # reg.Solve(B, alpha) = Sinv_V . (alpha I + Sigma^2 W)^-1 . Sigma . U^T B
+        return reg.Solve(self.B, alpha=lam * self.md)   # psi_free
 
     # ---- objectives ----
     def grad_vert(self, psi_free):

@@ -71,7 +71,7 @@ def test_solver_frequency_domain_solve_converges():
     solver = PEECHACApKSolver(*_parallel_filaments(n))
     V = np.zeros(n, dtype=np.complex128)
     V[0] = 1.0
-    res = solver.solve(100.0e3, V)
+    res = solver.Solve(100.0e3, V)
     assert res.converged, f"BiCGSTAB info={res.info} res={res.final_residual:.2e}"
     assert np.all(np.isfinite(res.x))
     assert int(np.argmax(np.abs(res.x))) == 0, "driven filament must carry max |I|"

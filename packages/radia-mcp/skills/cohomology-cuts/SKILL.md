@@ -39,7 +39,7 @@ solver = CohomologyCutSolver()
 with TaskManager():
     n_coils = solver.SetupFromMesh(mesh)
     # Check n_coils against the declared physical topology before excitation.
-    solver.solve([100.0], {"iron": 1000.0})
+    solver.Solve([100.0], {"iron": 1000.0})
     B = solver.GetFluxDensity()
 ```
 

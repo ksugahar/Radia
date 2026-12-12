@@ -339,7 +339,7 @@ def run_peec(freqs, include_shield=False, shield_center_z_mm=10.0,
              use_sibc=True):
     """Run PEEC calculation with optional shield.
 
-    Uses FastHenryParser.solve() which handles shield BEM internally.
+    Uses FastHenryParser.Solve() which handles shield BEM internally.
 
     Args:
         freqs: Array of frequencies [Hz]
@@ -426,8 +426,8 @@ def run_peec(freqs, include_shield=False, shield_center_z_mm=10.0,
             return np.array([Zs_per_l * seg_lengths[i]
                              for i in range(n_fil)])
 
-    # Solve using parser.solve() which handles shield BEM internally
-    result = parser.solve(freqs=freqs, Zs_func=Zs_fn)
+    # Solve using parser.Solve() which handles shield BEM internally
+    result = parser.Solve(freqs=freqs, Zs_func=Zs_fn)
 
     return result
 
@@ -436,7 +436,7 @@ def run_peec_core():
     """Core coupling moved out of PEEC.
 
     Magnetic cores are validated with FEM / HDiv-VIM.  FastHenry
-    `.magnetic` blocks are intentionally rejected by `FastHenryParser.solve()`.
+    `.magnetic` blocks are intentionally rejected by `FastHenryParser.Solve()`.
     """
     raise NotImplementedError(
         "PEEC core coupling is not a supported validation path; use FEM / "

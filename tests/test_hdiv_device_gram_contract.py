@@ -336,25 +336,25 @@ def test_prepared_excitation_reuses_a_fixed_rhs_only_in_its_own_workflow(monkeyp
     field[:] = 0.
     assembled[0][:] = np.nan
     for scale in (1., .9, 0., -1.):
-        np.testing.assert_array_equal(prepared.solve(excitation, excitation_scale=scale)["x"], expected * scale)
+        np.testing.assert_array_equal(prepared.Solve(excitation, excitation_scale=scale)["x"], expected * scale)
     assert len(assembled) == 1
-    np.testing.assert_array_equal(prepared.solve([1., 2., 3.])["x"], expected)
+    np.testing.assert_array_equal(prepared.Solve([1., 2., 3.])["x"], expected)
     assert len(assembled) == 2
 
     other, law = _fake_workflow(monkeypatch, [])
     other._initialize("mesh.vol", law, 1, dict(hdiv_gpu.GRAM_ACA_PRESET), 1)
     with pytest.raises(ValueError, match="different HDiv workflow"):
-        other.solve(excitation)
+        other.Solve(excitation)
     with pytest.raises(ValueError, match="requires PrepareExcitation"):
-        prepared.solve(field, excitation_scale=.9)
+        prepared.Solve(field, excitation_scale=.9)
     with pytest.raises(ValueError, match="finite real scalar"):
-        prepared.solve(excitation, excitation_scale=np.inf)
+        prepared.Solve(excitation, excitation_scale=np.inf)
     with pytest.raises(ValueError, match="finite RHS"):
-        prepared.solve(excitation, excitation_scale=1e308)
+        prepared.Solve(excitation, excitation_scale=1e308)
     assert len(submitted) == 5
     prepared.close()
     with pytest.raises(RuntimeError, match="closed"):
-        prepared.solve(excitation)
+        prepared.Solve(excitation)
 
 
 def test_allocations_beyond_the_preflight_bound_fail_and_release(monkeypatch):

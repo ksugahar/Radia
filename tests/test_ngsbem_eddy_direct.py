@@ -17,7 +17,7 @@ def test_dirichlet_solve_matches_independent_dense_system(frequency, order):
     with ngs.TaskManager():
         solver.AssembleFiniteElement(frequency)
         solver.SetSourceField(1 + 20 * ngs.x + 10j * ngs.y)
-        solution = solver.solve()
+        solution = solver.Solve()
     # Assemble the independent free-row Dirichlet problem from native COO,
     # retaining the returned boundary values and all complex coefficients.
     from scipy.sparse import coo_matrix
@@ -40,7 +40,7 @@ def test_fembem_sparsecholesky_blocks_converge(frequency, amplitude, order):
     solver = EddyCurrentFEMBEM(mesh, order=order)
     with ngs.TaskManager():
         solver.AssembleFiniteElementBEM(frequency, intorder=6)
-        solution = solver.solve(B_ext=[0, 0, amplitude], mode="fembem")
+        solution = solver.Solve(B_ext=[0, 0, amplitude], mode="fembem")
     assert np.all(np.isfinite(solution.vec.FV().NumPy()))
     assert solver.true_relative_residual <= 1e-8
 
@@ -59,5 +59,5 @@ def test_fembem_rejects_unconverged_iterate(monkeypatch):
     with ngs.TaskManager():
         solver.AssembleFiniteElementBEM(500.0, intorder=6)
         with pytest.raises(RuntimeError, match="FEM-BEM true relative residual"):
-            solver.solve(B_ext=[0, 0, 1e-3], mode="fembem")
+            solver.Solve(B_ext=[0, 0, 1e-3], mode="fembem")
     assert not solver._solved

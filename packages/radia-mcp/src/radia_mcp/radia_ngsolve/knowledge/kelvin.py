@@ -803,7 +803,7 @@ NU_0 = 1.0 / MU_0
 mesh = Mesh("model.vol")  # Contains "coil", "air", "kelvin" materials
 
 # Detect Kelvin sphere
-kelvin_center = detect_kelvin_offset(mesh)  # centroid of "kelvin" elements
+kelvin_center = DetectKelvinOffset(mesh)  # centroid of "kelvin" elements
 a_kelvin = estimate_kelvin_radius(mesh)     # min vertex distance from center
 
 # Reluctivity with Kelvin modulation
@@ -2829,7 +2829,7 @@ freq = 50.0                        # Hz
 p = 2                              # FE order
 sigma_cond = 5.8e7                 # S/m, material "conductor_name"
 # Absolute centre of the meshed Kelvin (outer) sphere in mesh coordinates
-# and its inversion radius R_K in metres.  detect_kelvin_offset(mesh)
+# and its inversion radius R_K in metres.  DetectKelvinOffset(mesh)
 # returns the inner-to-outer translation, not this centre: for a shifted
 # inner sphere add the inner centre, or read both values from the geometry.
 kelvin_center = (0.0, 0.0, 0.0)    # m

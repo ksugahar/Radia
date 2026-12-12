@@ -190,7 +190,7 @@ def _project_Ht_ref(wp_mesh, dof_xyz, em_vol, ht_sol):
     gf_J.Load(ht_sol)
     field = ih_thermal.SurfaceP1Field.FromGridFunction(
         em_mesh, gf_J, record["boundaries"])
-    values, dist = field.evaluate(np.asarray(dof_xyz, float),
+    values, dist = field.Evaluate(np.asarray(dof_xyz, float),
                                   max_distance=0.25 * field.h_median,
                                   what="heat-flux DOFs")
     return values, {**pair, "max_transfer_distance_m": float(dist.max()),

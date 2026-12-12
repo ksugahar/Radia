@@ -16,8 +16,8 @@ import numpy as np
 from netgen.occ import Box, Pnt, Sphere, Glue, OCCGeometry, X, Y, Z
 from ngsolve import (Mesh, HCurl, H1, Periodic, BilinearForm, LinearForm, GridFunction, BSpline,
                      curl, grad, dx, sqrt, x, y, z, IfPos, CF, TaskManager, Integrate, InnerProduct)
-from radia.kelvin_geometry import add_kelvin_exterior_domain
-from radia.kelvin_material import make_kelvin_nu_cf, NU_0, MU_0
+from radia.kelvin_geometry import AddKelvinExteriorDomain
+from radia.kelvin_material import MakeKelvinReluctivityCoefficientFunction, NU_0, MU_0
 
 import os
 R_K = 0.25
@@ -86,7 +86,7 @@ def build_mesh(maxh_steel=0.004, maxh_coil=0.015, maxh_air=0.03, curve=2):
     air = Sphere(Pnt(0, 0, 0), R_K)
     for f in air.faces: f.name = 'kelvin_int'
     air = air - coil - steel[0] - steel[1] - steel[2]; air.mat('air'); air.maxh = maxh_air
-    geo, info = add_kelvin_exterior_domain([air, coil] + steel, OFFSET, R_K, inner_maxh=maxh_air, outer_maxh_factor=2.0)
+    geo, info = AddKelvinExteriorDomain([air, coil] + steel, OFFSET, R_K, inner_maxh=maxh_air, outer_maxh_factor=2.0)
     mesh = Mesh(OCCGeometry(geo).GenerateMesh(maxh=maxh_air * 2))
     if curve: mesh.Curve(curve)
     return mesh

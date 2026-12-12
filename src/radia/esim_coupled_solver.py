@@ -364,10 +364,10 @@ class ESIMCoupledSolver:
         self.R_coil = None            # Coil AC resistance [Ohm]
         self.M_mutual = None          # Mutual inductance [H]
 
-    def solve(self, tol=1e-4, max_iter=50, relaxation=0.5, verbose=True):
+    def Solve(self, tol=1e-4, max_iter=50, relaxation=0.5, verbose=True):
         """Reject the former incident-only iteration; it had no reaction field."""
         raise NotImplementedError(
-            "ESIMCoupledSolver.solve has no workpiece reaction-field solve; "
+            "ESIMCoupledSolver.Solve has no workpiece reaction-field solve; "
             "use a validated FEM/BEM coupling instead")
 
     def GetPowerDistribution(self):
@@ -1376,7 +1376,7 @@ if __name__ == "__main__":
 
     # Create and run solver
     solver = ESIMCoupledSolver(coil, workpiece, freq)
-    result = solver.solve(tol=1e-4, max_iter=20, verbose=True)
+    result = solver.Solve(tol=1e-4, max_iter=20, verbose=True)
 
     print()
     print("Power Distribution on Top Face:")

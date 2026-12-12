@@ -660,7 +660,7 @@ def build_flux_tube_mesh(
         side_chart.append([(xs, np.full_like(xs, c[2])), (np.full_like(yr, c[1]), yr),
                            (xs, np.full_like(xs, c[3])), (np.full_like(ys, c[0]), ys)])
     allxe = np.vstack([np.column_stack(s) for sc in side_chart for s in sc])
-    allpts = np.asarray(patch.chart(allxe[:, 0], allxe[:, 1]), float)
+    allpts = np.asarray(patch.Chart(allxe[:, 0], allxe[:, 1]), float)
     scale = float(np.max(np.ptp(allpts, axis=0)))
     unique, owner = _merge_points(allpts, 1e-9 * scale)
     lines, record = trace_field_lines(field_T, unique, step_m=step_m, max_steps=max_steps,

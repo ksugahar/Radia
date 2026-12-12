@@ -162,7 +162,7 @@ def compare(work, *, maxh, current, frequency, dt, steps):
             seed = cells.evaluate(np.linalg.norm(incident_field[tris].mean(axis=1), axis=1))
 
         def solve_at(impedance):
-            solved = bem.solve(incident.astype(complex), impedance, omega)
+            solved = bem.Solve(incident.astype(complex), impedance, omega)
             amplitude = PanelTangentialFieldRootMeanSquare(bem.fes, solved["phi_vec"])
             solved["wp_H_t_tri"] = np.column_stack((amplitude, np.zeros((len(amplitude), 2))))
             return solved

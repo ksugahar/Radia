@@ -166,7 +166,7 @@ class PeriodicAngleTable:
     def value_shape(self) -> tuple[int, ...]:
         return self.values.shape[1:]
 
-    def evaluate(
+    def Evaluate(
         self,
         angle_rad: float,
         *,
@@ -218,7 +218,7 @@ class HysteresisEvaluation:
 class HysteresisPort(Protocol):
     """Functional hysteresis adapter; trial calls must not mutate state."""
 
-    def evaluate(
+    def Evaluate(
         self,
         rotor_angle_rad: float,
         generalized_currents_A: np.ndarray,
@@ -288,7 +288,7 @@ class HDivHysteresisPort:
             return float("nan")
         return float(self._element_volumes @ density)
 
-    def evaluate(
+    def Evaluate(
         self,
         rotor_angle_rad: float,
         generalized_currents_A: np.ndarray,
@@ -509,7 +509,7 @@ class AnglePeriodicMotorROM:
                 raise ValueError("interpolated resistance must be positive semidefinite")
 
     def _eval(self, table: PeriodicAngleTable, angle: float, derivative: int = 0):
-        return table.evaluate(
+        return table.Evaluate(
             angle,
             derivative=derivative,
             skew_span_rad=self.skew_span_rad,
@@ -519,7 +519,7 @@ class AnglePeriodicMotorROM:
         """Evaluate one pure trial and validate every returned quantity."""
         if self.hysteresis_port is None:
             raise RuntimeError("hysteresis port is not configured")
-        evaluated = self.hysteresis_port.evaluate(
+        evaluated = self.hysteresis_port.Evaluate(
             float(angle_rad), np.asarray(currents, dtype=float), committed_state
         )
         flux = _vector(
@@ -678,7 +678,7 @@ class AnglePeriodicMotorROM:
             hysteresis_stored_energy_J=hysteresis_energy,
         )
 
-    def step(
+    def Step(
         self,
         state: MotorROMState,
         command: MotorROMInput,

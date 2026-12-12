@@ -132,7 +132,7 @@ class AxisymmetricSIBC:
             if not np.isfinite(self._magnetic_diagonal) or self._magnetic_diagonal <= 0:
                 raise RuntimeError("invalid meridian loop magnetic self-work")
 
-    def solve(self, incident_potential, impedance, frequency, *, incident_flux=None):
+    def Solve(self, incident_potential, impedance, frequency, *, incident_flux=None):
         """Solve at peak phasor amplitude and integrate time-averaged loss."""
         incident = np.asarray(incident_potential, dtype=complex)
         impedance = np.broadcast_to(np.asarray(impedance, dtype=complex),

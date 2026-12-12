@@ -228,7 +228,7 @@ def validate(library_path: Path) -> dict[str, object]:
     dt = 2.0e-6
     try:
         for _ in range(1000):
-            py_state, py_output = motor.step(py_state, py_input, dt)
+            py_state, py_output = motor.Step(py_state, py_input, dt)
             status = library.rad_motor_rom_step(
                 handle, ct.byref(c_state), ct.byref(c_input), dt, 30, 1.0e-11,
                 ct.byref(c_output),

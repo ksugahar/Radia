@@ -104,7 +104,7 @@ class DeformPareto:
         gf = GridFunction(fes)
 
         def sp(lam):
-            psi = reg.solve(self.B, alpha=lam * md)
+            psi = reg.Solve(self.B, alpha=lam * md)
             gf.vec.FV().NumPy()[:] = 0.0
             gf.vec.FV().NumPy()[fi] = psi
             gv = np.array(grad(gf)(mesh(vpts[:, 0], vpts[:, 1])))

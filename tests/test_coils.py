@@ -1,4 +1,4 @@
-"""Filament current-loop helpers (radia.coils): CircularLoop / helmholtz_pair,
+"""Filament current-loop helpers (radia.coils): CircularLoop / HelmholtzPair,
 validated against the single-loop and Helmholtz on-axis closed forms. Run via
 PowerShell (radia C-ext needs the pwsh launch)."""
 
@@ -29,7 +29,7 @@ def main():
     assert e96 < e48, "loop faceting did not converge in nseg"
 
     # 2) Helmholtz pair (separation = radius) centre vs (4/5)^{3/2} mu0 I / R
-    hp = coils.helmholtz_pair([0, 0, 0], R, I, axis="z", nseg=96)
+    hp = coils.HelmholtzPair([0, 0, 0], R, I, axis="z", nseg=96)
     bc = radia.Field(hp, 'bz', [0, 0, 0])
     bref = coils._helmholtz_center_field(R, I)
     eh = abs(bc - bref) / bref
@@ -55,7 +55,7 @@ def main():
         print(f"  solenoid z={z:.3f}  Bz={b:.6e}  ref={bref:.6e}  err={e:.2e}")
     assert worst_s < 1e-2, f"solenoid axial off by {worst_s:.2e}"
 
-    print("\n[OK] radia.coils CircularLoop + helmholtz_pair + solenoid validated vs the "
+    print("\n[OK] radia.coils CircularLoop + HelmholtzPair + solenoid validated vs the "
           "loop / Helmholtz / finite-solenoid closed forms (<0.05% loops, <1% solenoid).")
 
 

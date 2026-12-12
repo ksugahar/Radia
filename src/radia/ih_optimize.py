@@ -45,8 +45,8 @@ class IHOptimizer:
         objective_fn: callable(metrics: dict) -> float. Default:
             lambda m: m['P_total'] -- maximize heating power.
         maximize: True to maximize objective_fn, False to minimize.
-        nw, nh: filament grid density passed to ctx.evaluate (default 5, 8).
-        **kwargs: forwarded to ctx.evaluate.
+        nw, nh: filament grid density passed to ctx.Evaluate (default 5, 8).
+        **kwargs: forwarded to ctx.Evaluate.
     """
 
     def __init__(self, ctx, proposer: Callable,
@@ -79,7 +79,7 @@ class IHOptimizer:
             obj = self._bad_objective()
             try:
                 coil = _build_coil_from_spec(spec)
-                metrics = self.ctx.evaluate(
+                metrics = self.ctx.Evaluate(
                     coil, nw=self.nw, nh=self.nh, **self.kwargs)
             except (ValueError, RuntimeError, ArithmeticError,
                     np.linalg.LinAlgError) as e:

@@ -95,7 +95,7 @@ class CoupledPEECBEMSolver:
         Z_port = V_port / I_port if I_port else 0.0 + 0.0j
         return I_f, Z_port
 
-    def solve(self, Z_s, omega, I_port=1.0, max_iter=10, tol=1e-3,
+    def Solve(self, Z_s, omega, I_port=1.0, max_iter=10, tol=1e-3,
               relax=0.5, verbose=False, loop_dof=False):
         """Couple the complete total body field at every current iterate.
 

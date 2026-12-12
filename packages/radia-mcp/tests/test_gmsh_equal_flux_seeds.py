@@ -44,7 +44,7 @@ def test_probed_seeds_match_the_analytic_field(tmp_path, counts):
     patch = flux_seeding.planar_patch(ORIGIN, E_XI, E_ETA)
     field = lambda p: np.stack(np.broadcast_arrays(0.0, 0.0, bz(np.asarray(p))), axis=-1)
     nodes = np.linspace(0, 1, 5)
-    common = dict(xi_nodes=nodes, eta_nodes=nodes, chart=patch.chart, metric=patch.metric)
+    common = dict(xi_nodes=nodes, eta_nodes=nodes, chart=patch.Chart, metric=patch.Metric)
     if "n_lines" in counts:
         reference = flux_seeding.balanced_equal_flux_seeds(patch.flux_density(field),
                                                            n_lines=5, **common)

@@ -68,7 +68,7 @@ class HCurlConductivityInterpolation:
     void: float
     power: float = 3.0
 
-    def evaluate(self, activation):
+    def Evaluate(self, activation):
         rho = np.asarray(activation, dtype=float)
         if np.any(~np.isfinite(rho)) or np.any((rho < 0) | (rho > 1)):
             raise ValueError("activation must be finite and lie in [0,1]")
@@ -178,7 +178,7 @@ def LinearizeHCurlMultifrequencyActivationJouleLoss(
         raise ValueError(
             f"cell_curl_grams must be finite with shape ({len(rho)},{n},{n})"
         )
-    sigma, dsigma = conductivity.evaluate(rho)
+    sigma, dsigma = conductivity.Evaluate(rho)
     inverse_sigma = 1.0/sigma
     inverse_sigma_derivative = -dsigma/sigma**2
     r_matrix = np.einsum("e,eij->ij", inverse_sigma, grams)
@@ -376,7 +376,7 @@ def LinearizeHCurlMultifrequencyActivationJouleLossFromNGSolve(
     if not isinstance(inductance, HCurlHMatrixOperator):
         raise NotImplementedError("activation adjoints require matrix_free=True")
     rho = np.asarray(activation, dtype=float).reshape(-1)
-    sigma, dsigma = conductivity.evaluate(rho)
+    sigma, dsigma = conductivity.Evaluate(rho)
     inverse_sigma = 1.0/sigma
     inverse_sigma_derivative = -dsigma/sigma**2
     inverse_cf, elements = _ngsolve_cellwise_coefficient(

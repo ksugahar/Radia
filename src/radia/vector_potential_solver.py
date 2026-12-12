@@ -1266,7 +1266,7 @@ class VectorPotentialSolver:
                 observed_previous = observed_field
 
             # Damped Picard (depth 0) or constrained Anderson mixing of nu.
-            nu_current = np.asarray(accelerator.step(nu_current, nu_target), dtype=float)
+            nu_current = np.asarray(accelerator.Step(nu_current, nu_target), dtype=float)
             for (nr, _), value in zip(iron_elements, nu_current):
                 nu_gf.vec[nr] = float(value)
             entry["nu_min"] = float(np.min(nu_current)) if nu_current.size else None

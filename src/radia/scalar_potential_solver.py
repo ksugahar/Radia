@@ -25,7 +25,7 @@ Usage:
         kelvin_region='kelvin', kelvin_radius=0.3,
         kelvin_center=[0, 0.07, 0])
     solver.SetSourceFromRadia(coil)
-    solver.solve(dirichlet='outer')
+    solver.Solve(dirichlet='outer')
     B_cf = solver.GetFluxDensity()
 
 Reference:
@@ -1026,7 +1026,7 @@ class ScalarPotentialSolver:
     # Convenience: auto-select method
     # ------------------------------------------------------------------
 
-    def solve(self, method='auto', **kwargs):
+    def Solve(self, method='auto', **kwargs):
         """Solve the magnetostatic problem (linear materials).
 
         Parameters

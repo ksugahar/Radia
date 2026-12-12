@@ -138,11 +138,11 @@ def specification():
 
 
 def peec_case(level, frequency, order, checkpoint_folder=None):
-    from radia.volume_peec import build_volume_peec
+    from radia.volume_peec import BuildVolumePEEC
     from radia.volume_fin import SolveVolumeFin, MeasureVolumeFin
     from radia.fin_observables import FinMeasurementRegions
     edges, mask, source, sink = grid(level)
-    model = build_volume_peec(edges, mask, SIGMA, source_faces=source, sink_faces=sink)
+    model = BuildVolumePEEC(edges, mask, SIGMA, source_faces=source, sink_faces=sink)
     start = time.perf_counter()
     result = SolveVolumeFin(model, frequency_hz=frequency, drive_current_peak_A=1., quadrature_order=order)
     solve_s = time.perf_counter()-start

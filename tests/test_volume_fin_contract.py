@@ -14,13 +14,13 @@ import json
 import numpy as np
 import pytest
 from radia._residual_gate import RELATIVE_LIMIT
-from radia.volume_peec import build_volume_peec
+from radia.volume_peec import BuildVolumePEEC
 from radia.volume_fin import SolveVolumeFin, MeasureVolumeFin
 from radia.fin_observables import FinMeasurementRegions
 
 
 def topology(sigma=5.8e7):
-    return build_volume_peec(([0., .001],)*3, np.ones((1, 1, 1), dtype=bool), sigma,
+    return BuildVolumePEEC(([0., .001],)*3, np.ones((1, 1, 1), dtype=bool), sigma,
         source_faces=[(0, 0, 0, 0, -1)], sink_faces=[(0, 0, 0, 0, 1)])
 
 
@@ -90,7 +90,7 @@ def test_mixed_volume_region_measurement_contract(record_testsuite_property):
     sigma = np.empty((2, 2, 2))
     for index in itertools.product(range(2), repeat=3):
         sigma[index] = 5.8e7 if sum(index) % 2 == 0 else 1e7
-    model = build_volume_peec(edges, np.ones((2, 2, 2), dtype=bool), sigma,
+    model = BuildVolumePEEC(edges, np.ones((2, 2, 2), dtype=bool), sigma,
         source_faces=[(0, 0, 0, 0, -1)], sink_faces=[(1, 1, 1, 2, 1)])
     drive = .7+1.1j  # Removing conjugation cannot hide behind a real drive.
     solved = SolveVolumeFin(model, frequency_hz=12000.,

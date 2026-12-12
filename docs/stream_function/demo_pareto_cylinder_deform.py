@@ -116,7 +116,7 @@ class CylinderDeformPareto:
         den_phi = (np.roll(Phi, -1) - np.roll(Phi, 1)) % TWO_PI
 
         def sp(lam):
-            psi = reg.solve(self.B, alpha=lam * md)
+            psi = reg.Solve(self.B, alpha=lam * md)
             P = psi.reshape(self.nz, self.nphi)
             dpz = np.gradient(P, Z, axis=0)
             dpp = (np.roll(P, -1, 1) - np.roll(P, 1, 1)) / den_phi[None, :]

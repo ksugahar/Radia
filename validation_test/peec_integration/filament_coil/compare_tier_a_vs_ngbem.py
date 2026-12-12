@@ -245,7 +245,7 @@ def run_sibc(wp_mesh, phi_inc, frequency, sigma, mu_r):
     Z_s = complex(1, 1) * rho / delta   # linear SIBC
 
     solver = ScalarBIESIBCSolver(wp_mesh, order=1)
-    result = solver.solve(phi_inc, Z_s=Z_s, omega=omega)
+    result = solver.Solve(phi_inc, Z_s=Z_s, omega=omega)
 
     area = result['area']
     H_t_rms = result['H_t_rms']

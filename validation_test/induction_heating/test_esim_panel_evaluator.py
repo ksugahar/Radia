@@ -25,7 +25,7 @@ def test_all_panels_directly_certified_even_duplicates(mode):
     ev = evaluator(cell, mode=mode)
     fields = np.array([.001, .02, 1., 1., 10.])
     expected = np.array([cell.law(h) for h in fields])
-    np.testing.assert_allclose(ev.evaluate(fields), expected, rtol=1e-14)
+    np.testing.assert_allclose(ev.Evaluate(fields), expected, rtol=1e-14)
     before = len(cell.calls)
     np.testing.assert_allclose(ev.certify(fields), expected, rtol=1e-14)
     assert len(cell.calls) - before == len(fields)
@@ -35,9 +35,9 @@ def test_all_panels_directly_certified_even_duplicates(mode):
 def test_table_cache_reuse_and_floor():
     cell = Cell()
     ev = evaluator(cell, mode='table')
-    ev.evaluate([0, .0001])
+    ev.Evaluate([0, .0001])
     assert cell.calls == [.001]
-    ev.evaluate([.001])
+    ev.Evaluate([.001])
     assert len(cell.calls) == 1
 
 
@@ -45,7 +45,7 @@ def test_table_range_extension_no_extrapolation_and_component_errors():
     cell = Cell(lambda h: (1+.1*np.log1p(h)**2)*(1+2j))
     ev = evaluator(cell, mode='table', interpolation_tol=1e-4)
     for fields in (np.geomspace(.01, 10, 23), np.geomspace(.001, 100, 43)):
-        actual = ev.evaluate(fields)
+        actual = ev.Evaluate(fields)
         exact = np.array([cell.law(h) for h in fields])
         assert np.max(np.abs(actual-exact)/np.abs(exact)) < 2e-4
         assert ev.knots[0] <= min(fields) and ev.knots[-1] >= max(fields)
@@ -56,7 +56,7 @@ def test_table_range_extension_no_extrapolation_and_component_errors():
 def test_complete_identity_mutation_rejected():
     state = {'sigma': 1}
     ev = PanelESIMEvaluator(Cell(), mode='table', configuration=lambda: state)
-    ev.evaluate([1.])
+    ev.Evaluate([1.])
     state['sigma'] = 2
     with pytest.raises(RuntimeError, match='configuration changed'):
         ev.certify([1.])
@@ -65,7 +65,7 @@ def test_complete_identity_mutation_rejected():
 @pytest.mark.parametrize('fields', [[-1], [np.nan], [np.inf], [[1]]])
 def test_invalid_fields(fields):
     with pytest.raises(ValueError, match='finite nonnegative 1D'):
-        evaluator(Cell()).evaluate(fields)
+        evaluator(Cell()).Evaluate(fields)
 
 
 @pytest.mark.parametrize('value', [-1+1j, complex(np.nan, 1)])
@@ -79,14 +79,14 @@ def test_unconverged_direct_cell_rejected():
         def solve(self, h):
             return dict(Z=1j, converged=False)
     with pytest.raises(RuntimeError, match='converg'):
-        evaluator(Failed()).evaluate([1.])
+        evaluator(Failed()).Evaluate([1.])
 
 
 def test_table_budget_fails_loudly():
     ev = evaluator(Cell(lambda h: 1+np.log(h)**2+1j), mode='table',
                    interpolation_tol=1e-10, max_table_cells=3)
     with pytest.raises(RuntimeError, match='budget exhausted'):
-        ev.evaluate([.1, 1.])
+        ev.Evaluate([.1, 1.])
 
 
 def test_empirical_probe_is_not_used_as_final_certification():
@@ -94,7 +94,7 @@ def test_empirical_probe_is_not_used_as_final_certification():
     cell = Cell(lambda h: 1 + .1*np.sin(2*np.pi*np.log(h)) + 1j)
     ev = evaluator(cell, mode='table', interpolation_tol=1e-4)
     fields = np.exp([0., .25, 1.])
-    interpolated = ev.evaluate(fields)
+    interpolated = ev.Evaluate(fields)
     certified = ev.certify(fields)
     assert np.max(abs(interpolated-certified)/abs(certified)) > .01
     assert ev.diagnostics()['certification_cell_calls'] == len(fields)
@@ -106,10 +106,10 @@ def test_real_finite_cell_configuration_and_constant_reduction():
                                mu_r=1., geometry='cylinder')
     ev = PanelESIMEvaluator(cell, mode='table', interpolation_tol=1e-4)
     fields = np.geomspace(.001, 1e4, 31)
-    np.testing.assert_allclose(ev.evaluate(fields), ev.certify(fields), rtol=1e-10)
+    np.testing.assert_allclose(ev.Evaluate(fields), ev.certify(fields), rtol=1e-10)
     cell.sigma *= 2
     with pytest.raises(RuntimeError, match='configuration changed'):
-        ev.evaluate(fields)
+        ev.Evaluate(fields)
 
 
 @pytest.mark.parametrize('kwargs', [dict(mode='unknown'), dict(interpolation_tol=0),
@@ -131,10 +131,10 @@ def test_table_failure_advises_explicit_direct_without_fallback(failure):
     ev=evaluator(cell,mode='table',max_table_cells=3)
     with pytest.raises(RuntimeError,match='--esim-panel-evaluator direct'):
         if failure=='depth': ev._refine(1.,2.,depth=40)
-        elif failure=='range': ev.evaluate([.001,1e10])
+        elif failure=='range': ev.Evaluate([.001,1e10])
         elif failure=='cell':
             cell.law=lambda h: complex(float('nan'),1)
-            ev.evaluate([1.])
-        else: ev.evaluate([.1,100.])
+            ev.Evaluate([1.])
+        else: ev.Evaluate([.1,100.])
     assert ev.mode=='table'
     assert ev.diagnostics()['iteration_cell_calls']==0

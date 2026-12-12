@@ -12,7 +12,7 @@ Usage:
     from radia.bem_sibc_solver import ScalarBIESIBCSolver
 
     solver = ScalarBIESIBCSolver(mesh, order=1)
-    result = solver.solve(phi_inc_cf, Z_s=Z_s, omega=omega)
+    result = solver.Solve(phi_inc_cf, Z_s=Z_s, omega=omega)
 
     J_rms = result['H_t_rms']       # Surface current RMS [A/m]
     P = result['P_density']          # Power loss density [W/m^2]
@@ -554,7 +554,7 @@ class ScalarBIESIBCSolver:
             return _assemble_panel_impedance_stiffness(self.fes, Z_s)
         return _uniform_surface_impedance(Z_s, self.ndof) * self.K
 
-    def solve(self, phi_inc_cf, Z_s, omega, *, _prepared_key=None):
+    def Solve(self, phi_inc_cf, Z_s, omega, *, _prepared_key=None):
         """Solve scalar BIE + SIBC for given incident potential and impedance.
 
         Args:
@@ -1029,7 +1029,7 @@ def _telegen_extract_coil_LR(solver, phi_vec, current, omega, Z_s):
     Inputs:
         solver  : ScalarBIESIBCSolver, with M and K already assembled.
         phi_vec : complex ndarray (ndof,) -- TOTAL psi on the coil
-                  surface (= phi_inc + phi_response from solver.solve()).
+                  surface (= phi_inc + phi_response from solver.Solve()).
         current : complex scalar -- prescribed coil current I [A]
                   (the current carried by the topological cut filament
                   used to build phi_inc).

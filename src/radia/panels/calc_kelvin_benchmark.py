@@ -45,7 +45,7 @@ if _this_dir not in sys.path:
 
 from calc_common import (
     SetupPaths, progress, ComputeMain,
-    detect_kelvin_offset, AddPeriodicKelvin, apply_fe_inverse,
+    DetectKelvinOffset, AddPeriodicKelvin, apply_fe_inverse,
 )
 
 
@@ -110,7 +110,7 @@ def SolveKelvinBenchmark(vol_path, mu_r=100.0, H0=1.0,
             return {"error": f"required boundary {required!r} missing; "
                              f"got {sorted(set(boundaries))}"}
 
-    offset = detect_kelvin_offset(mesh)
+    offset = DetectKelvinOffset(mesh)
     _log(f"kelvin_offset = {offset}")
     if AddPeriodicKelvin(mesh, offset):
         mesh = ngsolve.Mesh(mesh.ngmesh)

@@ -48,7 +48,7 @@ import ngsolve as ng
 import radia
 
 from radia.coil_builder import CoilBuilder
-from radia.kelvin_identify_ngsolve import detect_kelvin_offset
+from radia.kelvin_identify_ngsolve import DetectKelvinOffset
 from radia.kelvin_material import BuildKelvinMappedRadiaMagneticFieldCoefficientFunction
 from radia.kelvin_solver import SolveMagnetostaticReducedOmegaKelvin
 from radia.static_electromagnet import (
@@ -133,7 +133,7 @@ def main() -> int:
 
     report = json.loads((options.level / "mesh_result.json").read_text(encoding="utf-8"))
     mesh = ng.Mesh(str(options.level / "kelvin_domain.vol"))
-    offset = np.asarray(detect_kelvin_offset(mesh), dtype=float)
+    offset = np.asarray(DetectKelvinOffset(mesh), dtype=float)
     physical_center = np.asarray(report["kelvin_physical_center_m"], dtype=float)
     kelvin_center = tuple((physical_center + offset).tolist())
     radius = float(report["kelvin_radius_m"])

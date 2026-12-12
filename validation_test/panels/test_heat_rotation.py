@@ -92,7 +92,7 @@ def _single(tmp_path, mesh):
 
     sol, vol = _write_em_pair(mesh, _world_field(mesh, 2.0 + x),
                               str(tmp_path))
-    args = calc_heat.qsurf_args(qsurf_sol=sol, em_vol=vol,
+    args = calc_heat.SurfaceHeatFluxArguments(qsurf_sol=sol, em_vol=vol,
                                 heat_flux_boundary_names=["default"])
     q_cf, _, audit = calc_heat._build_qsurf_source(mesh, args)
     return q_cf, ih_thermal.RotatingSurfaceSource(
@@ -245,7 +245,7 @@ def _phi_average_on(mesh, expression, td):
     import calc_heat
 
     sol, vol = _write_em_pair(mesh, _world_field(mesh, expression), td)
-    args = calc_heat.qsurf_args(
+    args = calc_heat.SurfaceHeatFluxArguments(
         qsurf_sol=sol, em_vol=vol, heat_flux_boundary_names=["default"],
         q_phi_average=True)
     return calc_heat._build_qsurf_source(mesh, args)
@@ -295,7 +295,7 @@ def test_phi_average_requires_spatial_not_uniform(cylinder_mesh):
     already azimuthally uniform) and must fail loud."""
     import calc_heat
 
-    args = calc_heat.qsurf_args(
+    args = calc_heat.SurfaceHeatFluxArguments(
         q_uniform=1.0e6, heat_flux_boundary_names=["default"],
         q_phi_average=True)
     with pytest.raises(ValueError, match="q-phi-average"):

@@ -472,7 +472,7 @@ def solve_linf_irls(A, B, fes, jmax=None, n_iter=12, weight_ratio_max=20.0,
     for k in range(n_iter):
         S_free = assemble_weighted_stiffness(w)
         reg = RegularizedTSVD.FromStiffness(res, S_free)
-        psi_free = reg.solve(B)
+        psi_free = reg.Solve(B)
         grad_norm = peak_gradient(psi_free)
         peak = float(np.max(grad_norm))
         mean = float(np.mean(grad_norm))

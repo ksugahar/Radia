@@ -143,14 +143,14 @@ def solve(N=100, I_coil=1.0, core_radius=0.008, core_height=0.030,
         zs = [0.0, 0.010, 0.020]
 
         # (1) coil + iron core (mu_r):
-        solver.solve([NI], {'iron': mu_r}, order=order, dirichlet='outer')
+        solver.Solve([NI], {'iron': mu_r}, order=order, dirichlet='outer')
         H = solver.GetFieldStrength()
         B = solver.GetFluxDensity()
         amp = abs(_ampere_meridian(H, mesh, ax0, ax1, -az, az))   # = NI carried
         bz_iron = [float(B(mesh(0.0, 0.0, z))[2]) for z in zs]
 
         # (2) SAME coil, air core (mu_r = 1) -- same solver, apples-to-apples:
-        solver.solve([NI], {'iron': 1.0}, order=order, dirichlet='outer')
+        solver.Solve([NI], {'iron': 1.0}, order=order, dirichlet='outer')
         B_air = solver.GetFluxDensity()
         bz_air = [float(B_air(mesh(0.0, 0.0, z))[2]) for z in zs]
 

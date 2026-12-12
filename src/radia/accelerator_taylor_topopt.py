@@ -171,7 +171,7 @@ class Symplectic2x2KAN:
         )
 
     @classmethod
-    def from_matrix(cls, matrix, *, tolerance=1.0e-10):
+    def FromMatrix(cls, matrix, *, tolerance=1.0e-10):
         """Recover KAN coordinates after checking ``det(matrix) == 1``."""
         value = _finite_array(matrix, shape=(2, 2), name="symplectic block")
         tolerance = float(tolerance)
@@ -239,7 +239,7 @@ class DecoupledFirstOrderTarget:
         return result
 
     @classmethod
-    def from_matrix(cls, matrix, *, tolerance=1.0e-10):
+    def FromMatrix(cls, matrix, *, tolerance=1.0e-10):
         """Validate and parameterize a decoupled magnetostatic ``6 x 6`` map."""
         value = _finite_array(
             matrix, shape=(6, 6), name="decoupled first-order target"
@@ -270,8 +270,8 @@ class DecoupledFirstOrderTarget:
                 f"residual={longitudinal_residual:.3e}"
             )
         return cls(
-            Symplectic2x2KAN.from_matrix(value[0:2, 0:2], tolerance=tolerance),
-            Symplectic2x2KAN.from_matrix(value[2:4, 2:4], tolerance=tolerance),
+            Symplectic2x2KAN.FromMatrix(value[0:2, 0:2], tolerance=tolerance),
+            Symplectic2x2KAN.FromMatrix(value[2:4, 2:4], tolerance=tolerance),
             float(longitudinal[0, 1]),
         )
 
@@ -1655,7 +1655,7 @@ def SolveDecoupledFirstOrderContinuation(
     target_value = (
         target
         if isinstance(target, DecoupledFirstOrderTarget)
-        else DecoupledFirstOrderTarget.from_matrix(target)
+        else DecoupledFirstOrderTarget.FromMatrix(target)
     )
     basis = (
         _default_normal_quadrupole_basis(lengths.size)
@@ -1725,7 +1725,7 @@ def SolveDecoupledFirstOrderContinuation(
         raise ValueError("continuation requires an initially decoupled map")
     # This also validates the magnetostatic longitudinal block and both
     # transverse determinants at the starting point.
-    DecoupledFirstOrderTarget.from_matrix(
+    DecoupledFirstOrderTarget.FromMatrix(
         initial_data[1].R, tolerance=max(decoupling_tolerance, 1.0e-10)
     )
     target_parameters = target_value.parameters.copy()

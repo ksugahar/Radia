@@ -17,7 +17,7 @@ from .y_admittance_urn import (
 )
 
 
-def redundant_y_bases(model, freqs_hz, *, response_tolerance=0.01):
+def RedundantAdmittanceBases(model, freqs_hz, *, response_tolerance=0.01):
     """Find same-family shapes equal up to positive scale on the supplied band.
 
     Near time constants alone are insufficient: exponent and resonance Q affect
@@ -58,7 +58,7 @@ def redundant_y_bases(model, freqs_hz, *, response_tolerance=0.01):
     return pairs
 
 
-def reduce_y_admittance_urn(
+def ReduceAdmittanceURN(
     model: YAdmittanceURN,
     freqs_hz,
     z_data,
@@ -111,7 +111,7 @@ def reduce_y_admittance_urn(
         if not np.all(np.isfinite(prediction)):
             raise RuntimeError("nonfinite reduction prediction")
         ratio = float(np.max(np.abs(prediction - target) / budget))
-        pairs = redundant_y_bases(current, freqs, response_tolerance=response_tolerance)
+        pairs = RedundantAdmittanceBases(current, freqs, response_tolerance=response_tolerance)
         accepted = ratio <= 1.0
         trials.append(
             {

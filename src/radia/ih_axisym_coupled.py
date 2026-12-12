@@ -105,7 +105,7 @@ class EMMaterialTable:
             self.max_excursion_C = max(self.max_excursion_C, over)
         return np.clip(T, lo, hi)
 
-    def evaluate(self, T):
+    def Evaluate(self, T):
         Tc = self._T(T)
         return (np.interp(Tc, self.T, self.sigma),
                 np.interp(Tc, self.T, self.mu_r))
@@ -201,7 +201,7 @@ class AxisymEddyCurrent:
     def workpiece_elements(self):
         return self._wp
 
-    def solve(self, sigma_wp, mu_wp):
+    def Solve(self, sigma_wp, mu_wp):
         """Solve with per-workpiece-element sigma, mu_r; return a record."""
         from ngsolve import (BilinearForm, Integrate, InnerProduct,
                              LinearForm, dx, grad, x as r)
@@ -366,9 +366,9 @@ def RunCoupled(mesh, *, frequency, workpiece, coils, dirichlet,
     def em_update():
         # the table must cover every temperature in the elements, not only
         # their means
-        em_material.evaluate(np.asarray(stepper._sampled_range()))
+        em_material.Evaluate(np.asarray(stepper._sampled_range()))
         Tel = _element_mean_temperature(mesh, gfT, wp_el)
-        sig, mu = em_material.evaluate(Tel)
+        sig, mu = em_material.Evaluate(Tel)
         delta = em.skin_depth(sig, mu)
         ratio, worst = em.skin_resolution(delta)
         if ratio > skin_resolution:
@@ -378,7 +378,7 @@ def RunCoupled(mesh, *, frequency, workpiece, coils, dirichlet,
                 f"{skin_resolution:g}; min skin depth "
                 f"{float(delta.min()) * 1e3:.3f} mm). Refine the surface "
                 "layer of the workpiece mesh.")
-        rec = em.solve(sig, mu)
+        rec = em.Solve(sig, mu)
         if not abs(rec["power_balance_relative_error"]) <= power_tolerance:
             raise RuntimeError(
                 "eddy-current solve inconsistent: Joule "

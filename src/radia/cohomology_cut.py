@@ -33,7 +33,7 @@ Usage:
     mesh = ng.Mesh(...)               # air + iron, each coil region a through-hole (multiply-connected)
     solver = CohomologyCutSolver()
     n = solver.SetupFromMesh(mesh)  # n = number of independent coil loops (= b1)
-    solver.solve([100.0], {'iron': 1000.0})  # NI=100, mu_r=1000
+    solver.Solve([100.0], {'iron': 1000.0})  # NI=100, mu_r=1000
     B_cf = solver.GetFluxDensity()
 
 For MULTIPLE coils, pass ``loop_circles`` -- one (cx, cy, rho[, z]) test circle threading each coil -- so the
@@ -127,7 +127,7 @@ class CohomologyCutSolver:
         self._h_basis = basis
         return b1
 
-    def solve(self, NI_list, mu_r_dict=None, order=2,
+    def Solve(self, NI_list, mu_r_dict=None, order=2,
               dirichlet='outer', kelvin_region=None, kelvin_radius=None,
               kelvin_center=None):
         """Solve the total scalar potential problem.

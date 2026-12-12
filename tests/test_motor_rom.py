@@ -60,8 +60,8 @@ def test_periodic_fourier_value_derivative_and_continuous_skew():
     theta = 0.371
     expected = 2.0 + 0.5 * np.cos(3.0 * theta) - 0.2 * np.sin(2.0 * theta)
     derivative = -1.5 * np.sin(3.0 * theta) - 0.4 * np.cos(2.0 * theta)
-    assert table.evaluate(theta) == pytest.approx(expected, abs=2.0e-14)
-    assert table.evaluate(theta, derivative=1) == pytest.approx(derivative, abs=2.0e-13)
+    assert table.Evaluate(theta) == pytest.approx(expected, abs=2.0e-14)
+    assert table.Evaluate(theta, derivative=1) == pytest.approx(derivative, abs=2.0e-13)
 
     span = 0.4
     skewed = (
@@ -69,7 +69,7 @@ def test_periodic_fourier_value_derivative_and_continuous_skew():
         + 0.5 * np.sinc(3.0 * span / (2.0 * np.pi)) * np.cos(3.0 * theta)
         - 0.2 * np.sinc(2.0 * span / (2.0 * np.pi)) * np.sin(2.0 * theta)
     )
-    assert table.evaluate(theta, skew_span_rad=span) == pytest.approx(skewed, abs=2.0e-14)
+    assert table.Evaluate(theta, skew_span_rad=span) == pytest.approx(skewed, abs=2.0e-14)
 
 
 def test_periodic_table_requires_odd_uniform_grid_without_duplicate_endpoint():
@@ -125,7 +125,7 @@ def test_motion_induces_eddy_current_and_implicit_step_closes_power_balance():
     command = MotorROMInput(np.array((2.0,)), load_torque_Nm=0.1)
     worst_balance = 0.0
     for _ in range(1000):
-        state, output = motor.step(state, command, 2.0e-6)
+        state, output = motor.Step(state, command, 2.0e-6)
         worst_balance = max(worst_balance, abs(output.energy_balance_residual_W))
     assert abs(state.generalized_currents_A[1]) > 1.0e-3
     assert worst_balance < 1.0e-7
@@ -160,7 +160,7 @@ def test_cogging_coenergy_drives_torque_and_is_in_power_balance():
     command = MotorROMInput(np.array((0.0,)))
     worst_balance = 0.0
     for _ in range(100):
-        state, output = motor.step(state, command, 1.0e-6)
+        state, output = motor.Step(state, command, 1.0e-6)
         worst_balance = max(worst_balance, abs(output.energy_balance_residual_W))
     assert worst_balance < 1.0e-7
     assert motor.diagnostics()["has_cogging_coenergy"] is True
@@ -172,7 +172,7 @@ def test_temperature_scaling_thermal_state_and_end_effects_preserve_passivity():
     hot = motor.resistance(0.0, 393.15)
     np.testing.assert_allclose(hot, 1.39 * cold, rtol=1.0e-14)
     state = motor.initial_state(phase_currents_A=(10.0,), temperature_K=293.15)
-    next_state, output = motor.step(
+    next_state, output = motor.Step(
         state,
         MotorROMInput(np.array((0.0,)), ambient_temperature_K=293.15),
         1.0e-3,
@@ -195,7 +195,7 @@ class _FunctionalHysteresis:
     def __init__(self, n):
         self.n = n
 
-    def evaluate(self, rotor_angle_rad, generalized_currents_A, committed_state):
+    def Evaluate(self, rotor_angle_rad, generalized_currents_A, committed_state):
         previous = 0 if committed_state is None else int(committed_state)
         q = np.asarray(generalized_currents_A)
         return HysteresisEvaluation(
@@ -219,7 +219,7 @@ def test_functional_hysteresis_state_is_carried_by_time_domain_rom():
     )
     state = motor.initial_state(phase_currents_A=(1.0,))
     assert state.hysteresis_state == 1
-    next_state, output = motor.step(
+    next_state, output = motor.Step(
         state, MotorROMInput(np.array((1.0,))), 1.0e-5
     )
     assert next_state.hysteresis_state > state.hysteresis_state
@@ -228,7 +228,7 @@ def test_functional_hysteresis_state_is_carried_by_time_domain_rom():
 
 
 class _AcceptedStateHysteresis:
-    def evaluate(self, rotor_angle_rad, generalized_currents_A, committed_state):
+    def Evaluate(self, rotor_angle_rad, generalized_currents_A, committed_state):
         q = np.asarray(generalized_currents_A, dtype=float).copy()
         return HysteresisEvaluation(
             flux_linkage_Wb=1.0e-4 * q,
@@ -250,7 +250,7 @@ def test_hysteresis_state_is_committed_at_the_accepted_step_state():
         hysteresis_port=_AcceptedStateHysteresis(),
     )
     state = motor.initial_state(phase_currents_A=(0.0,))
-    next_state, _ = motor.step(
+    next_state, _ = motor.Step(
         state, MotorROMInput(np.array((100.0,))), 1.0e-3, tolerance=1.0
     )
     accepted_angle, accepted_currents = next_state.hysteresis_state
@@ -262,8 +262,8 @@ def test_hysteresis_state_is_committed_at_the_accepted_step_state():
 
 def test_hysteresis_nonfinite_or_negative_dissipation_fails_loud():
     class BadHysteresis(_AcceptedStateHysteresis):
-        def evaluate(self, rotor_angle_rad, generalized_currents_A, committed_state):
-            result = super().evaluate(
+        def Evaluate(self, rotor_angle_rad, generalized_currents_A, committed_state):
+            result = super().Evaluate(
                 rotor_angle_rad, generalized_currents_A, committed_state
             )
             return HysteresisEvaluation(

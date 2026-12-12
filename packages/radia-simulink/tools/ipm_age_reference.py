@@ -168,7 +168,7 @@ def settling_reference(model, inductance, resistance, inertia, friction, offset)
         current_integral += dt * current_ki * current_error
         emf = omega * model.pm_flux(angle, derivative=1)
         voltage = (current_kp * current_error + current_integral) @ basis + emf
-        state, output = model.step(state, MotorROMInput(voltage), dt)
+        state, output = model.Step(state, MotorROMInput(voltage), dt)
         angle = state.rotor_angle_rad
         basis = np.stack((np.cos(angle + offset - PHASE), -np.sin(angle + offset - PHASE)))
         current = (2 / 3) * basis @ state.generalized_currents_A
@@ -247,7 +247,7 @@ def replay(path, *, settle=False):
     voltage_state = model.initial_state()
     for k in range(400):
         voltage = -0.1 * np.sin(voltage_state.rotor_angle_rad + offset - PHASE)
-        voltage_state, outputs = model.step(voltage_state, MotorROMInput(voltage), dt)
+        voltage_state, outputs = model.Step(voltage_state, MotorROMInput(voltage), dt)
         voltage_replay.append([k * dt + dt, voltage_state.rotor_angle_rad,
                                voltage_state.rotor_speed_rad_s,
                                *voltage_state.generalized_currents_A, outputs.electromagnetic_torque_Nm])
@@ -256,7 +256,7 @@ def replay(path, *, settle=False):
         basis_q = -np.sin(state.rotor_angle_rad + offset - PHASE)
         current_ref = np.clip(0.25 * (10. - state.rotor_speed_rad_s), -4., 4.) * basis_q
         voltage = resistance @ current_ref + 0.4 * (current_ref - state.generalized_currents_A)
-        state, outputs = model.step(state, MotorROMInput(voltage), dt)
+        state, outputs = model.Step(state, MotorROMInput(voltage), dt)
         closed.append([k * dt + dt, state.rotor_angle_rad, state.rotor_speed_rad_s,
                        *state.generalized_currents_A, outputs.electromagnetic_torque_Nm])
     result = dict(prescribed_current_torque_Nm=prescribed,

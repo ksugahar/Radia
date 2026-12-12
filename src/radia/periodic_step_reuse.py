@@ -283,7 +283,7 @@ class PeriodicStepReuseSolver:
         x = _real_finite_vector(x_prev, self.n, "x_prev")
         return self.sign * x[self.perm]
 
-    def step(self, rhs, x_prev=None) -> np.ndarray:
+    def Step(self, rhs, x_prev=None) -> np.ndarray:
         """Advance one periodic pitch step reusing the single setup.
 
         Raises RuntimeError, without counting the step, when PCG breaks down or

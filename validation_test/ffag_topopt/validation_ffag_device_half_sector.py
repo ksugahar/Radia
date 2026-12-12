@@ -101,9 +101,9 @@ def _solve(path, checked, args, *, compression, nonlinear, **images):
         setup_s = time.perf_counter() - started
         started = time.perf_counter()
         if nonlinear:
-            solved = device.solve(source, tolerance=args.nonlinear_tol, linear_tolerance=args.device_tol)
+            solved = device.Solve(source, tolerance=args.nonlinear_tol, linear_tolerance=args.device_tol)
         else:
-            solved = device.solve(source, 1.0/(args.mu_r - 1.0), tolerance=args.device_tol, max_iterations=args.max_iterations)
+            solved = device.Solve(source, 1.0/(args.mu_r - 1.0), tolerance=args.device_tol, max_iterations=args.max_iterations)
         solve_s = time.perf_counter() - started
         magnetization = ng.GridFunction(device.fespace)
         magnetization.vec.FV().NumPy()[:] = solved["x"]

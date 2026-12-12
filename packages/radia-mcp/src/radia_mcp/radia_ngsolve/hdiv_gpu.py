@@ -89,7 +89,7 @@ def hdiv_nonlinear_gpu_run(vol_path: str, label_contract: str, law_path: str,
                     curve_order=curve_order) as prepared:
                 record["family"] = prepared.family
                 for field in applied_fields:
-                    result = prepared.solve(field, preconditioner=preconditioner,
+                    result = prepared.Solve(field, preconditioner=preconditioner,
                                             tolerance=tolerance, linear_tolerance=linear_tolerance)
                     # Normalize NumPy scalars/arrays without importing numerical
                     # packages on the cold MCP discovery path. Serialize before

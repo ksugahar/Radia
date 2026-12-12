@@ -330,17 +330,17 @@ def AddPeriodicKelvin(mesh, kelvin_offset):
     return info["n_pairs"] > 0
 
 
-def detect_kelvin_offset(mesh):
+def DetectKelvinOffset(mesh):
     """Compatibility shim -- delegates to `kelvin_identify_ngsolve`.
 
     The full implementation lives in
-    `radia.kelvin_identify_ngsolve.detect_kelvin_offset`.  Kept here for
+    `radia.kelvin_identify_ngsolve.DetectKelvinOffset`.  Kept here for
     backward compatibility with existing panel callers
     (`calc_fem_kelvin.py`, `calc_fem_coilmesh.py`, `calc_kelvin_benchmark.py`,
     `calc_accel_magnet.py`).  New code should `from radia import
-    detect_kelvin_offset` directly.
+    DetectKelvinOffset` directly.
     """
-    from radia.kelvin_identify_ngsolve import detect_kelvin_offset as _impl
+    from radia.kelvin_identify_ngsolve import DetectKelvinOffset as _impl
     return _impl(mesh)
 
 

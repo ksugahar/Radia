@@ -20,7 +20,7 @@ def _iter_inner_shapes(inner):
     else:
         shapes = [inner]
     if not shapes:
-        raise ValueError("add_kelvin_exterior_domain: inner shape list is empty")
+        raise ValueError("AddKelvinExteriorDomain: inner shape list is empty")
     return shapes
 
 
@@ -33,7 +33,7 @@ def _find_named_face(shapes, face_name):
     return None, None
 
 
-def add_kelvin_exterior_domain(inner_shape, offset, R_K,
+def AddKelvinExteriorDomain(inner_shape, offset, R_K,
                                  inner_kelvin_face_name="kelvin_int",
                                  outer_kelvin_face_name="kelvin_ext",
                                  kelvin_mat="kelvin",
@@ -87,7 +87,7 @@ def add_kelvin_exterior_domain(inner_shape, offset, R_K,
                                               inner_kelvin_face_name)
     if inner_kelvin_face is None:
         raise ValueError(
-            f"add_kelvin_exterior_domain: no face named "
+            f"AddKelvinExteriorDomain: no face named "
             f"{inner_kelvin_face_name!r} found on the provided inner "
             f"shape(s); tag the outward sphere face before calling "
             f"(e.g. ``for f in inner_sphere.faces: f.name = "

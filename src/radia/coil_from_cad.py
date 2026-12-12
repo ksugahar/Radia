@@ -3294,7 +3294,7 @@ def _filaments_from_walked_centerline(ng_solid, start_hint, *, sigma,
 
     profile_names = [type(profile).__name__ for profile in res.profiles]
     profile_areas = np.asarray(
-        [float(profile.total_area()) for profile in res.profiles],
+        [float(profile.TotalArea()) for profile in res.profiles],
         dtype=np.float64)
 
     result = {

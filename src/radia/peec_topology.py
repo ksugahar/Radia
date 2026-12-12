@@ -308,7 +308,7 @@ class PEECCircuitSolver:
             raise NotImplementedError(
                 "SetSolverMethod is not applicable when use_hacapk=True"
             )
-        self._solver.SetSolverMethod(method)
+        self._solver.set_solver_method(method)
 
     def SetStabilizedBiconjugateGradientParameters(self, tol=1e-10, max_iter=1000):
         """Set BiCGSTAB solver parameters.
@@ -321,7 +321,7 @@ class PEECCircuitSolver:
             self._bicgstab_inner_tol = float(tol)
             self._bicgstab_maxiter = int(max_iter)
             return
-        self._solver.SetStabilizedBiconjugateGradientParameters(tol, max_iter)
+        self._solver.set_bicgstab_params(tol, max_iter)
 
     def ComputePortImpedance(self, freq, Zs=None):
         """
@@ -753,7 +753,7 @@ class PEECCircuitSolver:
             counters["outer"] += 1
             b = A_hat.T @ np.asarray(v, dtype=np.complex128)
             b = np.ascontiguousarray(b.reshape(-1))
-            res = solver.solve(
+            res = solver.Solve(
                 float(freq), b, Zs=Zs,
                 rtol=self._bicgstab_inner_tol,
                 maxiter=self._bicgstab_maxiter,
@@ -1023,7 +1023,7 @@ class PEECCircuitSolver:
         # A_full^T V computed directly from segment endpoints (A_hat drops gnd
         # row, but V[gnd]=0 so the missing row contributes nothing).
         A_full_T_V = A_hat.T @ V_red
-        res = solver.solve(
+        res = solver.Solve(
             float(freq), np.ascontiguousarray(A_full_T_V),
             Zs=Zs_arr,
             rtol=self._bicgstab_inner_tol,

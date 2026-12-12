@@ -24,8 +24,8 @@ def test_uniform_surface_matches_independent_eigenmode_solution(impedance):
     omega = 1000.
     source = np.array([1., -1.])
     expected = source / (0.5 + 2*impedance/(1j*omega*module.MU_0))
-    result = solver.solve(source, impedance, omega)
-    repeated = solver.solve(source, np.full(2, impedance), omega)
+    result = solver.Solve(source, impedance, omega)
+    repeated = solver.Solve(source, np.full(2, impedance), omega)
     np.testing.assert_allclose(result['phi_vec'], expected, rtol=1e-13)
     np.testing.assert_array_equal(result['phi_vec'], repeated['phi_vec'])
     assert result['linear_residual_rel'] <= module.RELATIVE_LIMIT
@@ -35,7 +35,7 @@ def test_uniform_surface_matches_independent_eigenmode_solution(impedance):
 def test_variable_surface_is_rejected_before_wrong_observation_scaling():
     solver = _two_mode_surface()
     with pytest.raises(NotImplementedError, match='source-side coefficient-weighted'):
-        solver.solve(np.array([1., -1.]), np.array([0.01, 0.02]), 1000.)
+        solver.Solve(np.array([1., -1.]), np.array([0.01, 0.02]), 1000.)
 
 
 @pytest.mark.parametrize("info", [1, -1])

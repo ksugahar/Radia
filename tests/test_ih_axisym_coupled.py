@@ -62,7 +62,7 @@ def test_eddy_loss_matches_the_bessel_solution(sigma, mu_r, rtol):
     em = C.AxisymEddyCurrent(mesh, frequency=f, workpiece="wp",
                              coils={"coil": 1000.0}, dirichlet="axis")
     n = len(em.workpiece_elements)
-    rec = em.solve(np.full(n, sigma), np.full(n, mu_r))
+    rec = em.Solve(np.full(n, sigma), np.full(n, mu_r))
     exact = CylinderAxialEddyLoss(1000.0 / L, A, 2 * math.pi * f, sigma,
                                      mu_r) * L
     assert rec["P_joule_W"] == pytest.approx(exact, rel=rtol)

@@ -33,7 +33,7 @@ def _complex_esim_factory(path):
             z_s = lookup((np.log(max(float(amplitude), h[0])), self.temperature)).item()
             return {"Z": z_s, "converged": True}
 
-    def evaluate_impedance(temperatures, amplitudes, excitation_frequency):
+    def EvaluateImpedance(temperatures, amplitudes, excitation_frequency):
         if not np.isclose(excitation_frequency, frequency, rtol=1e-8, atol=0):
             raise ValueError("ESIM table frequency differs from the coil frequency")
         return lookup((np.log(np.maximum(amplitudes, h[0])), temperatures))
@@ -43,7 +43,7 @@ def _complex_esim_factory(path):
             raise ValueError("ESIM table frequency differs from the coil frequency")
         return Cell(surface_temperature)
 
-    factory.evaluate_impedance = evaluate_impedance
+    factory.EvaluateImpedance = EvaluateImpedance
     return factory
 
 
@@ -105,7 +105,7 @@ def _run_meridian(case, cell_factory):
             points, triangles, np.zeros(len(points)),
             bin_width=case["esim"].get("bin_width"),
             axisymmetry_tolerance=case["esim"].get("geometry_tolerance"))
-        profile.evaluate(rz, what="declared meridian boundary")
+        profile.Evaluate(rz, what="declared meridian boundary")
     except ValueError as exc:
         raise ValueError(f"{exc}. Use --route 3d for a non-axisymmetric workpiece.") from exc
 

@@ -309,7 +309,7 @@ The Python API is organized in 5 layers:
 
 | Function | Description |
 |----------|-------------|
-| `add_kelvin_exterior_domain(inner_shape, offset, R_K)` | Build two-sphere OCC geometry with periodic identification |
+| `AddKelvinExteriorDomain(inner_shape, offset, R_K)` | Build two-sphere OCC geometry with periodic identification |
 
 Returns `(geometry, info)` where info contains `center`, `R_K`,
 `outer_shape`, `gnd_vertex`, face names for periodic BC.
@@ -318,7 +318,7 @@ Returns `(geometry, info)` where info contains `center`, `R_K`,
 
 | Function | Description |
 |----------|-------------|
-| `make_kelvin_nu_cf(mesh, R_K, offset, nu_0, kelvin_mats)` | NGSolve CF for Kelvin-modulated nu |
+| `MakeKelvinReluctivityCoefficientFunction(mesh, R_K, offset, nu_0, kelvin_mats)` | NGSolve CF for Kelvin-modulated nu |
 | `BuildKelvinMappedVectorPotentialCoefficientFunction(mesh, A_factory, R_K, offset)` | Wraps external A_s with Kelvin pullback |
 
 ### Layer 3: FEM Drivers (`radia.kelvin_solver`)

@@ -64,7 +64,7 @@ def solve(maxh, bore=0.0, coil_a=0.0):
     solver = sibc.ScalarBIESIBCSolver(
         mesh, order=1, assemble_dense=True, use_intree_bem=True,
         intree_geom_order=1, intree_singular_n_q=6, intree_regular_quad_degree=7)
-    result = solver.solve(psi.astype(complex), Z_s=zs, omega=omega)
+    result = solver.Solve(psi.astype(complex), Z_s=zs, omega=omega)
     phi = result["phi_vec"]  # result['phi'] contains only the real part!
     magnetic = ComputeTelegenInductanceChangeFromPotentialAndFluxDensity(paths, currents, cents, areas, normals,
                                    phi[tri].mean(axis=1), I_port=1.)

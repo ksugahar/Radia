@@ -216,7 +216,7 @@ def main():
 
     import radia
     from radia import kelvin_solver as ks
-    from radia.kelvin_identify_ngsolve import detect_kelvin_offset
+    from radia.kelvin_identify_ngsolve import DetectKelvinOffset
 
     rte = load_module(args.three_engine, "_rte")
     reference = json.loads(args.reference.read_text(encoding="utf-8"))
@@ -237,7 +237,7 @@ def main():
     coil, coil_manifest = rte.build_coil()
     builder = build_builder()
     mesh = ng.Mesh(str(kelvin_vol))
-    offset = np.asarray(detect_kelvin_offset(mesh), dtype=float)
+    offset = np.asarray(DetectKelvinOffset(mesh), dtype=float)
     kelvin_center = tuple((np.asarray(mesh_report["kelvin_physical_center_m"]) + offset).tolist())
     kelvin_radius = float(mesh_report["kelvin_radius_m"])
     h_s = radia.FieldCoefficient(coil, "h")

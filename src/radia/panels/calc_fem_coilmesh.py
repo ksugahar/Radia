@@ -223,7 +223,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
                          GridFunction, Integrate, Conj, curl, grad, dx, ds,
                          CF, BND, VOL, TaskManager, sqrt as ngsqrt, IfPos,
                          x, y, z, specialcf)
-    from calc_fem_kelvin import detect_kelvin_offset
+    from calc_fem_kelvin import DetectKelvinOffset
 
     omega = 2 * math.pi * frequency
     s = 1j * omega
@@ -300,7 +300,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
     a_kelvin = 0.0
     kelvin_center = np.array([0.0, 0.0, 0.0])
     if has_kelvin:
-        kelvin_center = np.array(detect_kelvin_offset(mesh))
+        kelvin_center = np.array(DetectKelvinOffset(mesh))
         kelvin_verts = set()
         for el in mesh.Elements(VOL):
             if el.mat == "kelvin":

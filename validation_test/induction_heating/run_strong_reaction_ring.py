@@ -31,7 +31,7 @@ def run(levels=(16, 32)):
             mesh, points, tri = ring_mesh(resolution)
             solver = CoupledPEECBEMSolver(paths, np.diag([.002, .003]),
                 np.array([[3e-7, 1e-7], [1e-7, 3.5e-7]]), mesh)
-            result = solver.solve(z, omega, max_iter=40, tol=1e-9,
+            result = solver.Solve(z, omega, max_iter=40, tol=1e-9,
                                   relax=.8, loop_dof=True)
             assert result['body_power_balance_relative_error'] < .1
             assert result['coupling_residual'] <= 1e-9
@@ -58,7 +58,7 @@ def run(levels=(16, 32)):
                        currents=[[v.real, v.imag] for v in result['I_f']],
                        alpha=[result['wp_loop_alpha'].real, result['wp_loop_alpha'].imag])
             if resolution == levels[0]:
-                scaled = solver.solve(z, omega, I_port=5., max_iter=40, tol=1e-9,
+                scaled = solver.Solve(z, omega, I_port=5., max_iter=40, tol=1e-9,
                                       relax=.8, loop_dof=True)
                 for key in ('P_total', 'body_reaction_power_W', 'port_power_W',
                             'coil_loss_W', 'coil_loss_change_W'):

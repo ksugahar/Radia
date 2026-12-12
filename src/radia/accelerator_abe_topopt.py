@@ -326,7 +326,7 @@ class BinnedInterfaceHeight:
     def second_centres(self):
         return 0.5 * (self.second_edges[:-1] + self.second_edges[1:])
 
-    def sample(self, first_coordinate, second_coordinate):
+    def Sample(self, first_coordinate, second_coordinate):
         """Bilinearly sample the height field; return zero outside its bins."""
         from scipy.interpolate import RegularGridInterpolator
 

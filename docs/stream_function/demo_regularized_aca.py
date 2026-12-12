@@ -223,7 +223,7 @@ def main():
             t_fold_ms = None
         else:
             t0 = time.time()
-            psi_free = reg.solve(B_target)
+            psi_free = reg.Solve(B_target)
             psi = np.zeros(A.shape[1])
             psi[free_idx] = psi_free
             t_solve_ms = (time.time() - t0) * 1000.0

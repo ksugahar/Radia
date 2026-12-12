@@ -466,7 +466,7 @@ def _assemble_iron_reaction(fes, n, obs_pts, comps, iron_vol, mu_r,
                          GridFunction, grad, dx, InnerProduct, ElementId, VOL,
                          IntegrationRule, x, y, z)
     sys.path.insert(0, os.path.dirname(__file__))
-    from calc_common import detect_kelvin_offset
+    from calc_common import DetectKelvinOffset
 
     if fes.ndof > ndof_cap:
         raise ValueError(
@@ -492,9 +492,9 @@ def _assemble_iron_reaction(fes, n, obs_pts, comps, iron_vol, mu_r,
     if pairs["source"] == "post_hoc":
         mesh = Mesh(mesh.ngmesh)  # new point pairs: rebuild the topology
 
-    # Kelvin ball geometry from the mesh: centre via detect_kelvin_offset,
+    # Kelvin ball geometry from the mesh: centre via DetectKelvinOffset,
     # radius = max kelvin-vertex distance from that centre (same as calc_fem_kelvin).
-    kc = np.array(detect_kelvin_offset(mesh))
+    kc = np.array(DetectKelvinOffset(mesh))
     kverts = sorted({v.nr for el in mesh.Elements() if el.mat == "kelvin"
                      for v in el.vertices})
     if not kverts:
@@ -1230,7 +1230,7 @@ def _solve_and_metrics(P, alpha, args=None):
     if args is not None and getattr(args, "inverse_method", "regularized") == "abe":
         psi_f = _solve_abe_problem(P, args)
     else:
-        psi_f = reg.solve(Bc, alpha=alpha * md) if alpha > 0 else reg.solve(Bc)
+        psi_f = reg.Solve(Bc, alpha=alpha * md) if alpha > 0 else reg.Solve(Bc)
     fit_rms = float(np.linalg.norm(Af @ psi_f - Bc) / (np.linalg.norm(Bc) + 1e-30))
     # true homogeneity = field error at the INTERIOR measure points (not
     # constraints) -> captures the between-constraint deviation.  Af/Am are
@@ -1293,7 +1293,7 @@ def _linf_irls_front(P, alpha, n_iter, weight_ratio_max=20.0, damping=0.5,
     for k in range(n_iter):
         Sw = R.T @ _weighted_surface_stiffness(fes, coil, w) @ R
         reg = RegularizedTSVD.FromStiffness(base, Sw)
-        psi_f = reg.solve(Bc, alpha=alpha * md) if alpha > 0 else reg.solve(Bc)
+        psi_f = reg.Solve(Bc, alpha=alpha * md) if alpha > 0 else reg.Solve(Bc)
         psi = R @ psi_f
         gfu = GridFunction(fes); gfu.vec.FV().NumPy()[:] = psi
         gnorm = _per_vertex_grad_norm(fes, coil, gfu)

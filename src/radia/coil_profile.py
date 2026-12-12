@@ -66,7 +66,7 @@ class Profile(ABC):
         """
 
     @abstractmethod
-    def total_area(self):
+    def TotalArea(self):
         """Total cross-section area."""
 
     @abstractmethod
@@ -79,7 +79,7 @@ class Profile(ABC):
         subclass at path parameter t in [0, 1]. Raise NotImplementedError
         if not supported."""
 
-    def sample(self, n_a, n_b):
+    def Sample(self, n_a, n_b):
         """Cell-center (u, v, area) on uniform (n_a, n_b) grid in [0,1]^2.
 
         alpha_k = (i + 0.5) / n_a, beta_k = (j + 0.5) / n_b for indices
@@ -92,19 +92,19 @@ class Profile(ABC):
         alphas = ((i_idx + 0.5) / n_a).ravel()
         betas = ((j_idx + 0.5) / n_b).ravel()
         u, v = self.SampleAt(alphas, betas)
-        A = self.total_area() / (n_a * n_b)
+        A = self.TotalArea() / (n_a * n_b)
         area = np.full(u.size, A)
         return u, v, area
 
-    def cell_wh(self, n_a, n_b):
+    def CellWidthAndHeight(self, n_a, n_b):
         """Equivalent-square sub-filament dimensions (dw, dh). Isotropic by
         default: sqrt(A_cell) for both. Anisotropic profiles (e.g. Rect)
         can override."""
-        A = self.total_area() / (int(n_a) * int(n_b))
+        A = self.TotalArea() / (int(n_a) * int(n_b))
         side = float(np.sqrt(A))
         return side, side
 
-    def interpolate(self, other, t):
+    def Interpolate(self, other, t):
         """Profile at path parameter t in [0, 1] between self (t=0) and
         other (t=1). Same-type lofts use the subclass _interpolate_same()
         fast path; cross-type falls back to InterpolatedProfile."""
@@ -159,13 +159,13 @@ class RectProfile(Profile):
         u[m4] = -0.5 * w;                 v[m4] =  0.5 * h - (s[m4] - 2 * w - h)
         return u, v
 
-    def total_area(self):
+    def TotalArea(self):
         return self.w * self.h
 
     def BoundingWidthAndHeight(self):
         return self.w, self.h
 
-    def cell_wh(self, n_a, n_b):
+    def CellWidthAndHeight(self, n_a, n_b):
         """Anisotropic: sub-filament cell is exactly (w/n_a, h/n_b)."""
         return self.w / int(n_a), self.h / int(n_b)
 
@@ -211,7 +211,7 @@ class CircleProfile(Profile):
         theta = 2.0 * np.pi * (np.arange(n) + 0.5) / n
         return self.r * np.cos(theta), self.r * np.sin(theta)
 
-    def total_area(self):
+    def TotalArea(self):
         return np.pi * self.r * self.r
 
     def BoundingWidthAndHeight(self):
@@ -268,7 +268,7 @@ class AnnularProfile(Profile):
         theta = 2.0 * np.pi * (np.arange(n) + 0.5) / n
         return self.r_out * np.cos(theta), self.r_out * np.sin(theta)
 
-    def total_area(self):
+    def TotalArea(self):
         return np.pi * (self.r_out * self.r_out - self.r_in * self.r_in)
 
     def BoundingWidthAndHeight(self):
@@ -399,7 +399,7 @@ class PolygonProfile(Profile):
         B = self._boundary_point(betas)
         return B[..., 0], B[..., 1]
 
-    def total_area(self):
+    def TotalArea(self):
         return self._area
 
     def BoundingWidthAndHeight(self):
@@ -459,9 +459,9 @@ class InterpolatedProfile(Profile):
         t = self.t
         return (1.0 - t) * ua + t * ub, (1.0 - t) * va + t * vb
 
-    def total_area(self):
+    def TotalArea(self):
         t = self.t
-        return (1.0 - t) * self.a.total_area() + t * self.b.total_area()
+        return (1.0 - t) * self.a.TotalArea() + t * self.b.TotalArea()
 
     def BoundingWidthAndHeight(self):
         wa, ha = self.a.BoundingWidthAndHeight()

@@ -11,7 +11,7 @@ without manual coordinate tracking.
 Outputs:
   - ToRadia(): Radia field source objects (BoxCurrent, ArcCurrent)
   - ToOpenCascade(): OCC shape for STEP export / GMSH visualization
-  - write_step(): Direct STEP file export
+  - WriteSTEP(): Direct STEP file export
 
 Example:
 	>>> from coil_builder import CoilBuilder
@@ -27,7 +27,7 @@ Example:
 	>>>
 	>>> radia_objects = coil.ToRadia()      # Radia field sources
 	>>> occ_shape = coil.ToOpenCascade()            # OCC shape for visualization
-	>>> coil.write_step("racetrack.step")    # STEP export
+	>>> coil.WriteSTEP("racetrack.step")    # STEP export
 """
 
 import hashlib
@@ -258,7 +258,7 @@ class LoftStraightSegment(CoilSegment):
 
 	def ProfileAt(self, s):
 		"""Interpolated profile at normalized path parameter s in [0, 1]."""
-		return self.profile_start.interpolate(self.profile_end, s)
+		return self.profile_start.Interpolate(self.profile_end, s)
 
 	def ToOpenCascadeShape(self, index=0):
 		"""Loft OCC shape from profile_start at s=0 to profile_end at s=1.
@@ -374,7 +374,7 @@ class LoftArcSegment(CoilSegment):
 		return rotation_matrix @ self.orientation
 
 	def ProfileAt(self, s):
-		return self.profile_start.interpolate(self.profile_end, s)
+		return self.profile_start.Interpolate(self.profile_end, s)
 
 	def ToOpenCascadeShape(self, index=0):
 		"""Interpolated rectangular/circular arc loft; refine n_sub for CAD convergence.
@@ -1042,7 +1042,7 @@ class CoilBuilder:
 			if curved:
 				waypoints = []
 				for s in np.linspace(0, 1, n_arc + 1)[1:]:
-					u, v = start.interpolate(end, s).SampleAt(alpha.ravel(), beta.ravel())
+					u, v = start.Interpolate(end, s).SampleAt(alpha.ravel(), beta.ravel())
 					theta = s * np.deg2rad(seg.arc_angle)
 					radial = np.cos(theta) * frame[0] + np.sin(theta) * frame[1]
 					waypoints.append(seg.arc_center + (seg.radius + u)[:, None] * radial + v[:, None] * frame[2])
@@ -1232,7 +1232,7 @@ class CoilBuilder:
 			return shapes[0]
 		return Glue(shapes)
 
-	def write_step(self, filename):
+	def WriteSTEP(self, filename):
 		"""Export coil geometry as a SWEPT SOLID STEP file.
 
 		Produces the swept rectangular cross-section glued across all
@@ -1393,7 +1393,7 @@ class CoilBuilder:
 			if isinstance(seg, LoftStraightSegment):
 				n_sub = seg.n_sub
 				s_waypoints = np.linspace(0.0, 1.0, n_sub + 1)
-				profile_at_s = [seg.profile_start.interpolate(seg.profile_end, s)
+				profile_at_s = [seg.profile_start.Interpolate(seg.profile_end, s)
 				                for s in s_waypoints]
 				uv_wp = [pr.SampleAt(alphas, betas) for pr in profile_at_s]
 				for p_idx in range(n_sub):
@@ -1401,10 +1401,10 @@ class CoilBuilder:
 					s2 = s_waypoints[p_idx + 1]
 					u1, v1 = uv_wp[p_idx]
 					u2, v2 = uv_wp[p_idx + 1]
-					pr_mid = seg.profile_start.interpolate(
+					pr_mid = seg.profile_start.Interpolate(
 						seg.profile_end, 0.5 * (s1 + s2))
-					dw_mid, dh_mid = pr_mid.cell_wh(nw, nh)
-					A_mid = pr_mid.total_area() / (nw * nh)
+					dw_mid, dh_mid = pr_mid.CellWidthAndHeight(nw, nh)
+					A_mid = pr_mid.TotalArea() / (nw * nh)
 					for k in range(N):
 						p1 = (seg.start_pos + s1 * seg.length * y_hat
 						      + u1[k] * x_hat + v1[k] * z_hat)
@@ -1418,8 +1418,8 @@ class CoilBuilder:
 
 			elif isinstance(seg, StraightSegment):
 				us_s, vs_s = seg.profile.SampleAt(alphas, betas)
-				du_s, dv_s = seg.profile.cell_wh(nw, nh)
-				A_cell_s = seg.profile.total_area() / (nw * nh)
+				du_s, dv_s = seg.profile.CellWidthAndHeight(nw, nh)
+				A_cell_s = seg.profile.TotalArea() / (nw * nh)
 				for k in range(N):
 					offset = us_s[k] * x_hat + vs_s[k] * z_hat
 					p1 = seg.start_pos + offset
@@ -1433,8 +1433,8 @@ class CoilBuilder:
 				theta_total = np.deg2rad(seg.arc_angle)
 				R_arc = seg.radius
 				us_s, vs_s = seg.profile.SampleAt(alphas, betas)
-				du_s, dv_s = seg.profile.cell_wh(nw, nh)
-				A_cell_s = seg.profile.total_area() / (nw * nh)
+				du_s, dv_s = seg.profile.CellWidthAndHeight(nw, nh)
+				A_cell_s = seg.profile.TotalArea() / (nw * nh)
 				_check_arc_inner_radius(R_arc, us_s)
 				for k in range(N):
 					u, v = us_s[k], vs_s[k]
@@ -1458,7 +1458,7 @@ class CoilBuilder:
 				R_arc = seg.radius
 				n_sub = seg.n_sub
 				s_waypoints = np.linspace(0.0, 1.0, n_sub + 1)
-				profile_at_s = [seg.profile_start.interpolate(seg.profile_end, s)
+				profile_at_s = [seg.profile_start.Interpolate(seg.profile_end, s)
 				                for s in s_waypoints]
 				uv_wp = [pr.SampleAt(alphas, betas) for pr in profile_at_s]
 				# Check inner radius across all s, all k.
@@ -1471,10 +1471,10 @@ class CoilBuilder:
 					theta2 = theta_total * s2
 					u1, v1 = uv_wp[p_idx]
 					u2, v2 = uv_wp[p_idx + 1]
-					pr_mid = seg.profile_start.interpolate(
+					pr_mid = seg.profile_start.Interpolate(
 						seg.profile_end, 0.5 * (s1 + s2))
-					dw_mid, dh_mid = pr_mid.cell_wh(nw, nh)
-					A_mid = pr_mid.total_area() / (nw * nh)
+					dw_mid, dh_mid = pr_mid.CellWidthAndHeight(nw, nh)
+					A_mid = pr_mid.TotalArea() / (nw * nh)
 					for k in range(N):
 						r_k_1 = R_arc + u1[k]
 						r_k_2 = R_arc + u2[k]
@@ -1582,7 +1582,7 @@ class CoilBuilder:
 					"profile size or increase arc radius.")
 
 		def _cell_side(profile):
-			side = float(np.sqrt(profile.total_area() / n_peri))
+			side = float(np.sqrt(profile.TotalArea() / n_peri))
 			return side, side
 
 		for seg in self.segments:
@@ -1593,7 +1593,7 @@ class CoilBuilder:
 			if isinstance(seg, LoftStraightSegment):
 				n_sub = seg.n_sub
 				s_waypoints = np.linspace(0.0, 1.0, n_sub + 1)
-				profile_at_s = [seg.profile_start.interpolate(seg.profile_end, s)
+				profile_at_s = [seg.profile_start.Interpolate(seg.profile_end, s)
 				                for s in s_waypoints]
 				uv_wp = [pr.SamplePerimeter(n_peri) for pr in profile_at_s]
 				for p_idx in range(n_sub):
@@ -1601,10 +1601,10 @@ class CoilBuilder:
 					s2 = s_waypoints[p_idx + 1]
 					u1, v1 = uv_wp[p_idx]
 					u2, v2 = uv_wp[p_idx + 1]
-					pr_mid = seg.profile_start.interpolate(
+					pr_mid = seg.profile_start.Interpolate(
 						seg.profile_end, 0.5 * (s1 + s2))
 					dw_mid, dh_mid = _cell_side(pr_mid)
-					A_mid = pr_mid.total_area() / n_peri
+					A_mid = pr_mid.TotalArea() / n_peri
 					for k in range(N):
 						p1 = (seg.start_pos + s1 * seg.length * y_hat
 						      + u1[k] * x_hat + v1[k] * z_hat)
@@ -1619,7 +1619,7 @@ class CoilBuilder:
 			elif isinstance(seg, StraightSegment):
 				us_s, vs_s = seg.profile.SamplePerimeter(n_peri)
 				du_s, dv_s = _cell_side(seg.profile)
-				A_cell_s = seg.profile.total_area() / n_peri
+				A_cell_s = seg.profile.TotalArea() / n_peri
 				for k in range(N):
 					offset = us_s[k] * x_hat + vs_s[k] * z_hat
 					p1 = seg.start_pos + offset
@@ -1634,7 +1634,7 @@ class CoilBuilder:
 				R_arc = seg.radius
 				us_s, vs_s = seg.profile.SamplePerimeter(n_peri)
 				du_s, dv_s = _cell_side(seg.profile)
-				A_cell_s = seg.profile.total_area() / n_peri
+				A_cell_s = seg.profile.TotalArea() / n_peri
 				_check_arc_inner_radius(R_arc, us_s)
 				for k in range(N):
 					u, v = us_s[k], vs_s[k]
@@ -1658,7 +1658,7 @@ class CoilBuilder:
 				R_arc = seg.radius
 				n_sub = seg.n_sub
 				s_waypoints = np.linspace(0.0, 1.0, n_sub + 1)
-				profile_at_s = [seg.profile_start.interpolate(seg.profile_end, s)
+				profile_at_s = [seg.profile_start.Interpolate(seg.profile_end, s)
 				                for s in s_waypoints]
 				uv_wp = [pr.SamplePerimeter(n_peri) for pr in profile_at_s]
 				for pr_idx, (u_s, _) in enumerate(uv_wp):
@@ -1670,10 +1670,10 @@ class CoilBuilder:
 					theta2 = theta_total * s2
 					u1, v1 = uv_wp[p_idx]
 					u2, v2 = uv_wp[p_idx + 1]
-					pr_mid = seg.profile_start.interpolate(
+					pr_mid = seg.profile_start.Interpolate(
 						seg.profile_end, 0.5 * (s1 + s2))
 					dw_mid, dh_mid = _cell_side(pr_mid)
-					A_mid = pr_mid.total_area() / n_peri
+					A_mid = pr_mid.TotalArea() / n_peri
 					for k in range(N):
 						r_k_1 = R_arc + u1[k]
 						r_k_2 = R_arc + u2[k]

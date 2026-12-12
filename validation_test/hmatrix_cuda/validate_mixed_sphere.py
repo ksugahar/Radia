@@ -50,7 +50,7 @@ def device_level(path, order, args, checked, table, linear_expected, nonlinear_e
     with PreparedHDivLinear(path, backend="gpu", order=order, gram_compression="aca", **checked) as prepared:
         setup = time.perf_counter() - start
         start = time.perf_counter()
-        linear = prepared.solve((0., 0., args.field), 1/args.chi, tolerance=1e-10, max_iterations=args.max_iterations,
+        linear = prepared.Solve((0., 0., args.field), 1/args.chi, tolerance=1e-10, max_iterations=args.max_iterations,
                                 preconditioner="mass-diagonal")
         solve = time.perf_counter() - start
         stats = prepared.stats()
@@ -58,7 +58,7 @@ def device_level(path, order, args, checked, table, linear_expected, nonlinear_e
     with PreparedHDivNonlinear.FromFluxDensityFieldStrengthTable(path, table, backend="gpu", order=order, **checked) as prepared:
         nonlinear_setup = time.perf_counter() - start
         start = time.perf_counter()
-        nonlinear = prepared.solve((0., 0., args.field), tolerance=1e-10, max_iterations=args.max_newton, linear_tolerance=args.linear_tolerance,
+        nonlinear = prepared.Solve((0., 0., args.field), tolerance=1e-10, max_iterations=args.max_newton, linear_tolerance=args.linear_tolerance,
                                    max_linear_iterations=args.max_linear_iterations, preconditioner=args.preconditioner,
                                    degree=args.degree, lower_fraction=args.lower_fraction)
         nonlinear_solve = time.perf_counter() - start

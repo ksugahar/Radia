@@ -105,7 +105,7 @@ def test_tube_eddy_loss_matches_the_bessel_solution(sigma, mu_r, rtol):
     n = len(em.workpiece_elements)
     ratio, _ = em.skin_resolution(np.full(n, delta))
     assert ratio <= 1.0
-    rec = em.solve(np.full(n, sigma), np.full(n, mu_r))
+    rec = em.Solve(np.full(n, sigma), np.full(n, mu_r))
     P, P_s = tube_axial_eddy_loss(1000.0 / L, A_IN, A_OUT, omega, sigma,
                                   mu_r)
     assert P_s == pytest.approx(P, rel=1e-8)       # the reference itself

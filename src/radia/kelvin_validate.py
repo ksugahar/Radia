@@ -25,7 +25,7 @@ from ngsolve import (CoefficientFunction as CF, GridFunction,
                       Mesh)
 from netgen.occ import OCCGeometry
 
-from radia.kelvin_geometry import add_kelvin_exterior_domain
+from radia.kelvin_geometry import AddKelvinExteriorDomain
 from radia.kelvin_solver import (SolveFullVectorPotentialKelvin, _inductance_from_energy,
                                  NU_0)
 
@@ -110,7 +110,7 @@ def CompareAgainstRadiaSelfInductance(
         ``t_mesh``, ``t_fem``, ``t_radia``.
     """
     t_mesh_0 = time.perf_counter()
-    geometry, info = add_kelvin_exterior_domain(
+    geometry, info = AddKelvinExteriorDomain(
         inner_shapes, offset=kelvin_offset, R_K=R_K, inner_maxh=maxh)
     # NOTE: Caller MUST be inside `with TaskManager():` per CLAUDE.md
     # "Caller Wraps, Helper Does NOT" (2026-05-27).

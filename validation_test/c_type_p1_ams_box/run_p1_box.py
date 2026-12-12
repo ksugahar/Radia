@@ -749,7 +749,7 @@ class ReducedAP1Box:
             nu_target = law.reluctivity(magnitude)
             accelerator.lower = min(accelerator.lower, float(np.min(nu_target)))
             accelerator.upper = max(accelerator.upper, float(np.max(nu_target)))
-            nu_current = np.asarray(accelerator.step(nu_current, nu_target), dtype=float)
+            nu_current = np.asarray(accelerator.Step(nu_current, nu_target), dtype=float)
             self._set_material(nu_current)
             entry["material_update_s"] = time.perf_counter() - t0
             entry["nu_min"], entry["nu_max"] = float(np.min(nu_current)), float(np.max(nu_current))

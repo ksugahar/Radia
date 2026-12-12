@@ -91,11 +91,11 @@ def test_prima_hacapk_descriptor_model_is_stable_and_exported_exactly():
     model = pe.FromPassiveReducedOrderInterconnectMacromodelingAlgorithmHACApK(prima, port_name="helix")
     for frequency in (1e2, 1e4, 1e6):
         assert model.response(2j * math.pi * frequency)[0, 0] == pytest.approx(
-            prima.port_impedance(frequency), rel=1e-12)
-        assert prima.port_impedance(frequency).real > 0.0
+            prima.PortImpedance(frequency), rel=1e-12)
+        assert prima.PortImpedance(frequency).real > 0.0
     form = pe.ComputePoleResidue(model)
     assert np.all(form.poles.real < 0.0)
     L_dc, R_dc = prima.DirectCurrentInductanceResistance()
-    z_low = prima.port_impedance(1.0)
+    z_low = prima.PortImpedance(1.0)
     assert R_dc == pytest.approx(z_low.real, rel=1e-6)
     assert L_dc == pytest.approx(z_low.imag / (2.0 * math.pi), rel=1e-6)

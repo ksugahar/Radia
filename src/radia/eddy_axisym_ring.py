@@ -100,7 +100,7 @@ class AxisymRingResult:
         return (ng.CF(self.scale) * self.sigma_S_per_m
                 * (1.0 / (2.0 * np.pi * ng.x) - 1j * omega * self.gf_a))
 
-    def loss_density(self):
+    def LossDensity(self):
         """``|J|^2 / (2 sigma)``: time-average watts per cubic metre."""
         import ngsolve as ng
 
@@ -116,7 +116,7 @@ class AxisymRingResult:
         from radia.axisym_measure import _axi_volume_integral
 
         return float(_axi_volume_integral(
-            self.loss_density(), self.mesh,
+            self.LossDensity(), self.mesh,
             definedon=self.mesh.Materials(self.conductor)).real)
 
     def LossBeyond(self, r_m):
@@ -124,7 +124,7 @@ class AxisymRingResult:
         from radia.axisym_measure import _axi_volume_beyond
 
         return float(_axi_volume_beyond(
-            self.loss_density(), self.mesh, r_m,
+            self.LossDensity(), self.mesh, r_m,
             definedon=self.mesh.Materials(self.conductor)).real)
 
 

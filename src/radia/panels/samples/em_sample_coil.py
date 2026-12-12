@@ -100,7 +100,7 @@ if __name__ == "__main__":
 
     # STEP export for visualization
     try:
-        coil.write_step("coil_dipole.step")
+        coil.WriteSTEP("coil_dipole.step")
         print("Wrote coil_dipole.step")
     except Exception as e:
         print(f"STEP export skipped: {e}")

@@ -28,8 +28,8 @@ import pytest
 _seeding = pytest.importorskip("radia.flux_seeding")
 annular_patch, balanced_equal_flux_seeds, planar_patch = (
     _seeding.annular_patch, _seeding.balanced_equal_flux_seeds, _seeding.planar_patch)
-RingEqualFluxCells, BuildSphericalCapPatch, surface_crossings = (
-    _seeding.RingEqualFluxCells, _seeding.BuildSphericalCapPatch, _seeding.surface_crossings)
+RingEqualFluxCells, BuildSphericalCapPatch, SurfaceCrossings = (
+    _seeding.RingEqualFluxCells, _seeding.BuildSphericalCapPatch, _seeding.SurfaceCrossings)
 
 from radia_mcp.gmsh.flux_tube_mesh import (STATUS, build_flux_tube_mesh, face_census,  # noqa: E402
                                            flux_tube_report, hex_corner_jacobians, hex_jacobian_lower_bound,
@@ -78,7 +78,7 @@ def _meridian_angle(p):
 def test_ring_cells_carry_equal_flux_and_share_sector_breaks():
     patch = annular_patch([0, 0, 0], [0, 0, 1], 0.04)
     field = lambda p: np.broadcast_to([0.0, 0.0, 0.3], np.shape(p))  # noqa: E731
-    cells = RingEqualFluxCells(patch.flux_density(field), patch.metric, n_lines=40,
+    cells = RingEqualFluxCells(patch.flux_density(field), patch.Metric, n_lines=40,
                                   rim_factor=2, transition=True)
     nc, nx, ny = cells.n_centre, cells.n_rings, cells.n_sectors
     assert nc + ny * (nx - 1 + 2) == 40, (nc, nx, ny)
@@ -99,9 +99,9 @@ def test_ring_cells_reject_impossible_layouts():
     patch = annular_patch([0, 0, 0], [0, 0, 1], 0.04)
     g = patch.flux_density(lambda p: np.broadcast_to([0.0, 0.0, 1.0], np.shape(p)))
     with pytest.raises(ValueError, match="no ring layout"):
-        RingEqualFluxCells(g, patch.metric, n_lines=7)
+        RingEqualFluxCells(g, patch.Metric, n_lines=7)
     with pytest.raises(ValueError, match="rim_factor = 2"):
-        RingEqualFluxCells(g, patch.metric, n_lines=40, rim_factor=3, transition=True)
+        RingEqualFluxCells(g, patch.Metric, n_lines=40, rim_factor=3, transition=True)
 
 
 def test_spherical_cap_chart_area_and_locate():
@@ -112,7 +112,7 @@ def test_spherical_cap_chart_area_and_locate():
     g = cap.flux_density(lambda p: np.broadcast_to([0.0, 0.0, 2.0], np.shape(p)))
     flux = float(np.sum(np.outer(w, w) * g(XI, ET)))
     assert flux == pytest.approx(2.0 * np.pi * (0.03 * np.sin(np.pi / 3)) ** 2, rel=1e-10)
-    s, xi, eta = cap.locate(cap.chart(XI, ET))
+    s, xi, eta = cap.Locate(cap.Chart(XI, ET))
     assert np.max(np.abs(s)) < 1e-15 and np.allclose(xi, XI) and np.allclose(eta, ET)
 
 
@@ -127,10 +127,10 @@ def test_a_chord_through_a_sphere_cap_crosses_it_twice():
     cap = BuildSphericalCapPatch([0, 0, 0], [0, 0, 1], 1.0, np.pi / 2)
     chord = np.array([[-3.0, 0, 0.5], [-2.0, 0, 0.5], [2.0, 0, 0.5]])
     split = np.array([[-3.0, 0, 0.5], [-2.0, 0, 0.5], [0.0, 0, 0.5], [2.0, 0, 0.5]])
-    assert surface_crossings(chord, cap, seed_vertex=0, closed=False) == [-1, 1]
-    assert surface_crossings(split, cap, seed_vertex=0, closed=False) == [-1, 1]
+    assert SurfaceCrossings(chord, cap, seed_vertex=0, closed=False) == [-1, 1]
+    assert SurfaceCrossings(split, cap, seed_vertex=0, closed=False) == [-1, 1]
     below = chord - [0, 0, 1.0]                     # z = -0.5: lower hemisphere only
-    assert surface_crossings(below, cap, seed_vertex=0, closed=False) == []
+    assert SurfaceCrossings(below, cap, seed_vertex=0, closed=False) == []
 
 
 def _sampled_jacobians(X, points):
@@ -199,7 +199,7 @@ def test_jacobian_bound_is_exact_for_affine_and_below_sampled_minimum():
 def sphere_mesh():
     field = _sphere_field(A, 1.0)
     patch = annular_patch([0, 0, 0], [0, 0, 1], 0.999 * A)
-    seeds = RingEqualFluxCells(patch.flux_density(field), patch.metric, n_lines=16,
+    seeds = RingEqualFluxCells(patch.flux_density(field), patch.Metric, n_lines=16,
                                   rim_factor=2, transition=True)
     mesh = build_flux_tube_mesh(
         field, patch, seeds, angle_fn=_meridian_angle, n_sections=8, step_m=0.002,
@@ -295,7 +295,7 @@ def test_closed_walls_of_an_open_tube_keep_its_signed_level_range():
     and spans signed levels -3..3; every wall line must run from -135 to +135 degrees along +B."""
     class Patch:
         @staticmethod
-        def chart(u, v):
+        def Chart(u, v):
             return np.column_stack((0.1 + 0.1 * np.asarray(u), np.zeros_like(u), 0.02 * np.asarray(v)))
 
     class Seeds:
@@ -364,7 +364,7 @@ def test_wire_tubes_on_balanced_cells():
     patch = planar_patch([r1, 0, -h / 2], [r2 - r1, 0, 0], [0, 0, h])
     nodes = np.linspace(0, 1, 33)
     seeds = balanced_equal_flux_seeds(patch.flux_density(field), xi_nodes=nodes, eta_nodes=nodes,
-                                      n_lines=12, chart=patch.chart, metric=patch.metric)
+                                      n_lines=12, chart=patch.Chart, metric=patch.Metric)
     mesh = build_flux_tube_mesh(
         field, patch, seeds, angle_fn=lambda p: np.arctan2(np.asarray(p)[..., 1], np.asarray(p)[..., 0]),
         n_sections=12, step_m=0.001, max_steps=1000, cells_per_side=3)
@@ -394,7 +394,7 @@ def test_ring_centre_cells_get_one_even_eta_count():
         return np.stack([-p[..., 1] * s, p[..., 0] * s, 0 * s], axis=-1)
 
     patch = annular_patch([R, 0, 0], [0, 1, 0], b, r_inner_m=0.0)
-    seeds = RingEqualFluxCells(patch.flux_density(field), patch.metric, n_lines=8)
+    seeds = RingEqualFluxCells(patch.flux_density(field), patch.Metric, n_lines=8)
     mesh = build_flux_tube_mesh(
         field, patch, seeds, angle_fn=lambda p: np.arctan2(np.asarray(p)[..., 1], np.asarray(p)[..., 0]),
         n_sections=4, step_m=0.002, max_steps=3000, extent_m={"min": [-1.0] * 3, "max": [1.0] * 3},

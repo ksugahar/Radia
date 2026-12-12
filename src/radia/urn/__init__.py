@@ -7,7 +7,7 @@ try:
         GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist,
         TrainURN,
     )
-    from .reduction import reduce_y_admittance_urn, redundant_y_bases
+    from .reduction import ReduceAdmittanceURN, RedundantAdmittanceBases
     from .y_admittance_urn import (
         StackedYURN,
         YAdmittanceURN,
@@ -36,8 +36,8 @@ __all__ = [
     "ActiveBasisRefitConfiguration",
     "GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist",
     "RefitActiveAdmittanceBases",
-    "reduce_y_admittance_urn",
-    "redundant_y_bases",
+    "ReduceAdmittanceURN",
+    "RedundantAdmittanceBases",
     "s_domain_rmse",
     "TrainStackedAdmittanceURN",
     "TrainURN",

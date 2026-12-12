@@ -53,17 +53,17 @@ This is the public, importable version of the helpers in
 - `AddPeriodicKelvin` (panel-internal, calls
   `_add_kelvin_point_idents_manual` after skip-if-existing check)
 - `_add_kelvin_point_idents_manual` (the matching algorithm)
-- `detect_kelvin_offset` (offset auto-detection)
+- `DetectKelvinOffset` (offset auto-detection)
 
 This module re-exports them as `AddKelvinIdentification(...)` and
-`detect_kelvin_offset(...)` with cleaner names + a richer return dict.
+`DetectKelvinOffset(...)` with cleaner names + a richer return dict.
 The panel internals continue to use the `calc_common` versions for
 backward compatibility (those are now thin shims calling here).
 
 Public API
 ----------
 - ``AddKelvinIdentification(mesh, kelvin_offset=None, ...) -> dict``
-- ``detect_kelvin_offset(mesh) -> tuple[float, float, float]``
+- ``DetectKelvinOffset(mesh) -> tuple[float, float, float]``
 - ``HasKelvinIdentification(mesh) -> bool``
 
 Example
@@ -88,13 +88,13 @@ import numpy as np
 
 __all__ = [
     "AddKelvinIdentification",
-    "detect_kelvin_offset",
+    "DetectKelvinOffset",
     "EnsureKelvinIdentification",
     "HasKelvinIdentification",
 ]
 
 
-def detect_kelvin_offset(mesh) -> Tuple[float, float, float]:
+def DetectKelvinOffset(mesh) -> Tuple[float, float, float]:
     """Detect Kelvin translation offset from kelvin_int / kelvin_ext BND.
 
     The offset is the rigid translation mapping interior Kelvin sphere
@@ -227,7 +227,7 @@ def AddKelvinIdentification(
             labels (and matching 1:1 vertex count on the two sides).
         kelvin_offset: (x, y, z) rigid translation from interior to
             exterior Kelvin sphere.  Pass None to auto-detect via
-            ``detect_kelvin_offset(mesh)`` (recommended).
+            ``DetectKelvinOffset(mesh)`` (recommended).
         inner_bnd: boundary name for the interior Kelvin sphere
             (typically the air sphere outer surface).
         outer_bnd: boundary name for the exterior Kelvin shell.
@@ -311,10 +311,10 @@ def AddKelvinIdentification(
 
     # --- Auto-detect kelvin_offset if not provided --------------------------
     if kelvin_offset is None:
-        kelvin_offset = detect_kelvin_offset(mesh)
+        kelvin_offset = DetectKelvinOffset(mesh)
         if kelvin_offset == (0.0, 0.0, 0.0):
             raise ValueError(
-                "detect_kelvin_offset(mesh) returned (0, 0, 0).  Either "
+                "DetectKelvinOffset(mesh) returned (0, 0, 0).  Either "
                 "the kelvin_int / kelvin_ext boundaries have no surface "
                 "elements, or the two spheres are at the same centre "
                 "(degenerate Kelvin geometry).  Pass kelvin_offset "
@@ -431,7 +431,7 @@ def EnsureKelvinIdentification(mesh, *, inner_bnd: str = "kelvin_int",
             "pairing after load would leave the paired faces' curved "
             "coefficients unsynchronised. Export it with the Kelvin pairs "
             "(export vol ... kelvin_tx/ty/tz kelvin_match)")
-    offset = detect_kelvin_offset(mesh)
+    offset = DetectKelvinOffset(mesh)
     off_len = math.sqrt(sum(c * c for c in offset))
     if not (off_len > 0 and math.isfinite(off_len)):
         raise ValueError(f"no Kelvin offset could be detected from {inner_bnd}/"

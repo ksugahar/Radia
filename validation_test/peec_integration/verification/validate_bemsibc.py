@@ -152,7 +152,7 @@ def test_solve_single(solver):
     B_ext = [0, 0, 1.0]  # 1 T in z-direction
 
     t0 = time.perf_counter()
-    solver.solve(freq, B_ext, printrates=True)
+    solver.Solve(freq, B_ext, printrates=True)
     t_solve = time.perf_counter() - t0
 
     report("BEM+SIBC solve", solver._solved,
@@ -226,7 +226,7 @@ def test_physical_plausibility(mesh):
     losses = []
 
     for freq in test_freqs:
-        solver.solve(freq, B_ext)
+        solver.Solve(freq, B_ext)
         Hz_scat = solver._Hz_scat_surf
         Hz_inc_vec = np.full(solver._n_surf, Hz_inc, dtype=complex)
         Hz_total = Hz_scat + Hz_inc_vec

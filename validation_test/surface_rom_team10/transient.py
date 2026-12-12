@@ -72,7 +72,7 @@ class Model:
         self.mesh = (build_mesh_half if half else build_mesh)(maxh_steel=maxh); m = self.mesh
         self.fes = spaces(m, order); self.dt = dt; self.order = order; self.maxh = maxh
         u, v = self.fes.TnT(); w, _ = energy_density()
-        nu = make_kelvin_nu_cf(m, R_K, OFFSET)
+        nu = MakeKelvinReluctivityCoefficientFunction(m, R_K, OFFSET)
         self.An = GridFunction(self.fes)
         steel = m.Materials('steel'); rest = ~steel
         self.a = BilinearForm(self.fes, symmetric=True)

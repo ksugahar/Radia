@@ -188,7 +188,7 @@ class SoftIron:
             coefficient = coefficient + radia.FieldCoefficient(source, "h")
         return coefficient if field == "h" else coefficient["xy".index(field[1])]
 
-    def solve(self, source=None, backend="auto", prec=1e-6, maxiter=2000, method=0, image=None):
+    def Solve(self, source=None, backend="auto", prec=1e-6, maxiter=2000, method=0, image=None):
         """Solve the demagnetization in the applied field ``source``.
 
         Parameters

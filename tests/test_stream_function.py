@@ -513,7 +513,7 @@ def test_regularized_cache_reuse_across_B():
     rng = np.random.default_rng(5)
     for _ in range(5):
         B = rng.standard_normal(M)
-        phi_cached = reg.solve(B)
+        phi_cached = reg.Solve(B)
         phi_oneshot = PseudoInverseSolveRegularized(res, B, S)
         assert np.linalg.norm(phi_cached - phi_oneshot) < 1.0e-12
 
@@ -527,7 +527,7 @@ def test_regularized_k_mode_truncation():
     S = _spd(N, seed=6)
     reg = RegularizedTSVD.FromStiffness(res, S)
     k = max(1, res.modes // 2)
-    phi_k = reg.solve(B, k_mode=k)
+    phi_k = reg.Solve(B, k_mode=k)
     assert phi_k.shape == (N,)
     # The truncated solve uses only the top-k singular directions; the
     # residual on the retained directions (U[:, :k]^T (A phi - B)) ~ 0.
@@ -556,7 +556,7 @@ def test_regularized_validates_B_length():
     N = A.shape[1]
     reg = RegularizedTSVD.FromStiffness(res, np.eye(N))
     with pytest.raises(ValueError):
-        reg.solve(np.zeros(res.M + 1))
+        reg.Solve(np.zeros(res.M + 1))
 
 
 def test_regularized_validates_S_shape():
@@ -604,7 +604,7 @@ def test_regularized_rejects_singular_and_illconditioned_S():
 
     # (3) well-conditioned S: exact data fit (alpha=0) to machine precision.
     reg = RegularizedTSVD.FromStiffness(res, _spd(N, seed=11))
-    phi = reg.solve(B)
+    phi = reg.Solve(B)
     assert np.linalg.norm(A @ phi - B) / np.linalg.norm(B) < 1.0e-9
 
 
@@ -623,7 +623,7 @@ def test_tikhonov_matches_dense_spd():
     reg = RegularizedTSVD.FromStiffness(res, S)
     AtA, AtB = A.T @ A, A.T @ B
     for alpha in (1.0e-3, 1.0e-1, 1.0, 1.0e1):
-        phi_fold = reg.solve(B, alpha=alpha)
+        phi_fold = reg.Solve(B, alpha=alpha)
         phi_dense = np.linalg.solve(AtA + alpha * S, AtB)
         rel = np.linalg.norm(phi_fold - phi_dense) / np.linalg.norm(phi_dense)
         assert rel < 1.0e-6, f"alpha={alpha}: rel={rel:.2e}"
@@ -639,7 +639,7 @@ def test_tikhonov_identity_reduces_to_filter_factors():
     U, Sig, V = res.U, res.S, res.V
     UtB = U.T @ B
     for alpha in (1.0e-3, 1.0e-1, 1.0, 1.0e1):
-        phi_fold = reg.solve(B, alpha=alpha)
+        phi_fold = reg.Solve(B, alpha=alpha)
         phi_filter = V @ ((Sig / (Sig ** 2 + alpha)) * UtB)
         rel = np.linalg.norm(phi_fold - phi_filter) / np.linalg.norm(phi_filter)
         assert rel < 1.0e-10, f"alpha={alpha}: rel={rel:.2e}"
@@ -652,10 +652,10 @@ def test_tikhonov_alpha_zero_recovers_exact_fit():
     N = A.shape[1]
     S = _spd(N, seed=12)
     reg = RegularizedTSVD.FromStiffness(res, S)
-    phi0 = reg.solve(B)
-    assert np.linalg.norm(reg.solve(B, alpha=0.0) - phi0) < 1.0e-12
+    phi0 = reg.Solve(B)
+    assert np.linalg.norm(reg.Solve(B, alpha=0.0) - phi0) < 1.0e-12
     alpha_tiny = (float(res.S.min()) ** 2) * 1.0e-6
-    rel = np.linalg.norm(reg.solve(B, alpha=alpha_tiny) - phi0) \
+    rel = np.linalg.norm(reg.Solve(B, alpha=alpha_tiny) - phi0) \
         / np.linalg.norm(phi0)
     assert rel < 1.0e-4, f"alpha_tiny rel={rel:.2e}"
 
@@ -668,9 +668,9 @@ def test_tikhonov_lcurve_monotone():
     S = _spd(N, seed=13)
     reg = RegularizedTSVD.FromStiffness(res, S)
     alphas = [1.0e-3, 1.0e-2, 1.0e-1, 1.0, 1.0e1]
-    misfit = [float(np.linalg.norm(A @ reg.solve(B, alpha=a) - B))
+    misfit = [float(np.linalg.norm(A @ reg.Solve(B, alpha=a) - B))
               for a in alphas]
-    seminorm = [float(reg.solve(B, alpha=a) @ S @ reg.solve(B, alpha=a))
+    seminorm = [float(reg.Solve(B, alpha=a) @ S @ reg.Solve(B, alpha=a))
                 for a in alphas]
     for i in range(len(alphas) - 1):
         assert misfit[i] <= misfit[i + 1] + 1.0e-9

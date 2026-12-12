@@ -115,7 +115,7 @@ class ConstrainedAndersonAccelerator:
         return self.relaxation * g + (1.0 - self.relaxation) * x
 
     # ------------------------------------------------------------------ the step
-    def step(self, current, target):
+    def Step(self, current, target):
         """Return the next iterate from ``x_k`` and ``g(x_k)``.
 
         ``target`` is the fixed-point map value (the material coefficient the linear

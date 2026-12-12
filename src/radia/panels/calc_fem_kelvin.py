@@ -36,7 +36,7 @@ if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
 from calc_common import (MU_0, NU_0, SetupPaths,
-                          detect_kelvin_offset,
+                          DetectKelvinOffset,
                           progress, ComputeMain,
                           EMMaterial, AddMaterialArguments)
 from calc_heat import QSURF_HANDOFF_ORDER
@@ -349,7 +349,7 @@ def solve_fem(vol_file="", fes_order=1,
     has_kelvin_periodic = False
     kelvin_pairs_source = None
     if "kelvin" in mats_pre:
-        kelvin_center = detect_kelvin_offset(mesh)
+        kelvin_center = DetectKelvinOffset(mesh)
 
         # Estimate a_kelvin = sphere radius from MAX vertex distance from
         # the kelvin centroid. The 2-sphere model uses a solid sphere

@@ -142,13 +142,13 @@ def test_eddy_bubble_activation_adjoint_matches_objective_regression_fd():
             mesh=mesh,fes=fes,vectors=vectors[:,None],interaction=interaction,
             activation=rho,load_cases=cases,conductivity=law,
             inductance_power=1.4)
-    sigma,_=law.evaluate(rho)
+    sigma,_=law.Evaluate(rho)
     # Structured tetrahedra share the same activation here, so this regression
     # can perturb all cells together without reassembling FE plumbing.
     Rbase=result.cases[0].resistance*sigma[0]
     Lbase=interaction.matrix.to_dense(); omega=2*np.pi*cases[0].frequency_hz
     def objective(value):
-        sig,_=law.evaluate(np.array([value]))
+        sig,_=law.Evaluate(np.array([value]))
         R=Rbase/sig[0];L=value**(2*1.4)*Lbase
         x=np.linalg.solve(R+1j*omega*L,cases[0].rhs)
         return .5*np.real(np.vdot(x,R@x))

@@ -34,7 +34,7 @@ def main():
     sys.modules["_rte"] = rte
     spec.loader.exec_module(rte)
     import radia
-    from radia.kelvin_identify_ngsolve import detect_kelvin_offset
+    from radia.kelvin_identify_ngsolve import DetectKelvinOffset
 
     reference = json.loads(reference_path.read_text(encoding="utf-8"))
     report_path = mesh_dir / "mesh_result.json"
@@ -54,7 +54,7 @@ def main():
               for name, values in reference["fields_T"].items()}
     coil, coil_manifest = rte.build_coil()
     mesh = ng.Mesh(str(mesh_dir / "kelvin_domain.vol"))
-    offset = np.asarray(detect_kelvin_offset(mesh), dtype=float)
+    offset = np.asarray(DetectKelvinOffset(mesh), dtype=float)
     kelvin_center = tuple((physical + offset).tolist())
     kelvin_radius = float(report["kelvin_radius_m"])
 

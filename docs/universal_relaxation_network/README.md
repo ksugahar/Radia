@@ -120,13 +120,13 @@ workflow and acceptance contract. The implementation composition is:
 ```python
 from radia.urn import (
     YAdmittanceURNConfig,
-    reduce_y_admittance_urn,
+    ReduceAdmittanceURN,
     TrainAdmittanceURN,
 )
 
 cfg = YAdmittanceURNConfig.Research34Basis()
 model = TrainAdmittanceURN(freq_hz, Z_measured, cfg)
-compact, trace = reduce_y_admittance_urn(
+compact, trace = ReduceAdmittanceURN(
     model, freq_hz, Z_measured, uncertainty_ohm=measurement_error_budget_ohm,
 )
 # compact is None if no tested candidate meets the supplied measurement budget.

@@ -262,7 +262,7 @@ class EddyCurrentFEMBEM:
         """
         self._Hz_inc_cf = Hz_inc_cf
 
-    def solve(self, B_ext=None, mode='fem', printrates=False):
+    def Solve(self, B_ext=None, mode='fem', printrates=False):
         """Solve for eddy current distribution under external field.
 
         Args:
@@ -725,7 +725,7 @@ class EddyCurrentBEMSIBC:
         mesh = CreateConductorMesh(0.01, 0.01, 0.005, maxh=0.003)
         solver = EddyCurrentBEMSIBC(mesh, sigma=5.8e7, order=2)
         solver.Assemble(intorder=12)
-        solver.solve(freq=1e6, B_ext=[0, 0, 1.0])
+        solver.Solve(freq=1e6, B_ext=[0, 0, 1.0])
         P = solver.ComputeLoss()
 
         # Efficient frequency sweep
@@ -905,7 +905,7 @@ class EddyCurrentBEMSIBC:
         """
         self._Hz_inc_cf = Hz_inc_cf
 
-    def solve(self, freq, B_ext=None, printrates=False):
+    def Solve(self, freq, B_ext=None, printrates=False):
         """Solve at a single frequency using BEM+SIBC.
 
         Args:
@@ -1148,7 +1148,7 @@ class EddyCurrentBEMSIBC:
         delta_arr = np.zeros(n_freq)
 
         for i, f in enumerate(freqs):
-            self.solve(f, B_ext)
+            self.Solve(f, B_ext)
             P_loss[i] = self.ComputeLoss()
             W_stored[i] = self.ComputeStoredEnergy()
             Z_s_arr[i] = self.compute_impedance()
@@ -1498,7 +1498,7 @@ class ShieldBEMSIBC:
         self._assembled = True
         self.t_assemble = time.time() - t0
 
-    def solve(self, freq, A_inc_func=None):
+    def Solve(self, freq, A_inc_func=None):
         """Solve for eddy currents at given frequency.
 
         System: (Zs * M_LL + jw * mu_0 * V_LL) * I_loop = -jw * b_loop
@@ -1941,7 +1941,7 @@ class ShieldBEMSIBC:
 
         t0 = time.time()
         for i, f in enumerate(freqs):
-            self.solve(f, A_inc_func)
+            self.Solve(f, A_inc_func)
             P_loss[i] = self.ComputeLoss()
             W_stored[i] = self.ComputeStoredEnergy()
             delta_arr[i] = self.delta

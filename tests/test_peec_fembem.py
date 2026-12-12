@@ -34,7 +34,7 @@ def main():
                                        conductor_label="conductor",
                                        surface_label="surface")
         eddy_fem.AssembleFiniteElement(freq)
-        eddy_fem.solve(B_ext=[0, 0, 1.0], mode='fem')
+        eddy_fem.Solve(B_ext=[0, 0, 1.0], mode='fem')
         Hz_avg_fem = Integrate(eddy_fem.GetTotalField(), mesh) / volume
         mu_eff_fem = mu_r * Hz_avg_fem / Hz_inc
         eddy_fem.PrintSummary()
@@ -46,7 +46,7 @@ def main():
                                        conductor_label="conductor",
                                        surface_label="surface")
         eddy_bem.AssembleFiniteElementBEM(freq)
-        eddy_bem.solve(B_ext=[0, 0, 1.0], mode='fembem', printrates=False)
+        eddy_bem.Solve(B_ext=[0, 0, 1.0], mode='fembem', printrates=False)
         Hz_avg_bem = Integrate(eddy_bem.GetTotalField(), mesh) / volume
         mu_eff_bem = mu_r * Hz_avg_bem / Hz_inc
         eddy_bem.PrintSummary()

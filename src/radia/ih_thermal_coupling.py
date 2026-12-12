@@ -75,7 +75,7 @@ class ThermalLaw:
         for key, value in [('kelvin', axis), ('cp', cp), ('kappa', k), ('emissivity', e)]:
             object.__setattr__(self, key, value)
 
-    def evaluate(self, table, temperature):
+    def Evaluate(self, table, temperature):
         t = np.asarray(temperature, float)
         if t.shape != (len(table),) or not np.all(np.isfinite(t)) or np.any(t < self.kelvin[0]) or np.any(t > self.kelvin[-1]):
             raise ValueError("Temperature outside declared Kelvin material table")
@@ -84,9 +84,9 @@ class ThermalLaw:
         slope = (table[row, j+1]-table[row, j]) / (self.kelvin[j+1]-self.kelvin[j])
         return table[row, j] + slope*(t-self.kelvin[j]), slope
 
-    def enthalpy(self, temperature):
+    def Enthalpy(self, temperature):
         t = np.asarray(temperature, float)
-        cp, _ = self.evaluate(self.cp, t)
+        cp, _ = self.Evaluate(self.cp, t)
         j = np.clip(np.searchsorted(self.kelvin, t, side='right')-1, 0, len(self.kelvin)-2)
         cumulative = np.c_[np.zeros(len(t)), np.cumsum(.5*(self.cp[:, :-1]+self.cp[:, 1:])*np.diff(self.kelvin), axis=1)]
         row = np.arange(len(t))
@@ -138,10 +138,10 @@ class ThermalQuadrature:
             raise ValueError("Positive time step and ambient Kelvin required")
         e, g, b = self.basis, self.gradient, self.boundary_basis
         tq, oldq, tb = e@x, e@old, b@x
-        cp, _ = self.law.evaluate(self.law.cp, tq)
-        k, dk = self.law.evaluate(self.law.kappa, tq)
-        eps, deps = self.law.evaluate(self.law.emissivity, tb)
-        de = self.volume_weights*self.density*(self.law.enthalpy(tq)-self.law.enthalpy(oldq))/dt
+        cp, _ = self.law.Evaluate(self.law.cp, tq)
+        k, dk = self.law.Evaluate(self.law.kappa, tq)
+        eps, deps = self.law.Evaluate(self.law.emissivity, tb)
+        de = self.volume_weights*self.density*(self.law.Enthalpy(tq)-self.law.Enthalpy(oldq))/dt
         grad = g@x
         boundary = self.convection*(tb-ambient) + eps*SIGMA*(tb**4-ambient**4)
         dboundary = self.convection + SIGMA*(deps*(tb**4-ambient**4)+4*eps*tb**3)
@@ -167,7 +167,7 @@ class ThermalQuadrature:
             residual_scale_W=residual_scale)
         return r, j, balance
 
-    def step(self, accepted, load, ambient, dt, *, tolerance=1e-10, max_iterations=30):
+    def Step(self, accepted, load, ambient, dt, *, tolerance=1e-10, max_iterations=30):
         """Explicit CPU reference; transactional return, no mutation on failure."""
         if not 0 < tolerance <= 1e-6 or not 1 <= max_iterations <= 100:
             raise ValueError("Invalid nonlinear tolerance/iteration bound")

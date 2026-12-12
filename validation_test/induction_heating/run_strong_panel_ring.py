@@ -35,7 +35,7 @@ def run(levels=(16, 32)):
                     ('panel', PanelSurfaceImpedance(values), 1.),
                     ('rewrite', PanelSurfaceImpedance(1.1*values), 1.),
                     ('scaled', PanelSurfaceImpedance(values), 5.)]:
-                result = solver.solve(impedance, omega, I_port=current,
+                result = solver.Solve(impedance, omega, I_port=current,
                     max_iter=40, tol=1e-9, relax=.8, loop_dof=True)
                 assert result['body_power_balance_relative_error'] < .1
                 assert result['coupling_residual'] <= 1e-9 and result['body_residual'] <= 1e-6

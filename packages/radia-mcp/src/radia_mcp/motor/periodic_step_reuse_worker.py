@@ -220,7 +220,7 @@ def run(request) -> dict:
         for index in range(params["steps"]):
             rhs = rng.standard_normal(n) if params["rhs"] == "random" else np.zeros(n)
             b_eff = rhs + (M @ (mapping_sign * x_prev[perm])) / dt
-            x_next = solver.step(rhs, x_prev=x_prev)
+            x_next = solver.Step(rhs, x_prev=x_prev)
             b_norm = float(np.linalg.norm(b_eff))
             relative = float(np.linalg.norm(A @ x_next - b_eff)) / residual_scale(b_norm)
             if not math.isfinite(relative) or relative > RELATIVE_LIMIT:

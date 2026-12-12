@@ -27,13 +27,13 @@ def test_mcp_reuse_failure_evidence_and_release(tmp_path, monkeypatch, fail, tab
             events.append("prepare")
             assert kwargs["curve_order"] == 2 and kwargs["mesh_check_receipt"] == "receipt.json", kwargs
         @classmethod
-        def from_bh_table(cls, *args, **kwargs):
+        def FromFluxDensityFieldStrengthTable(cls, *args, **kwargs):
             events.append("table")
             return cls(*args, **kwargs)
         def __enter__(self): return self
         def __exit__(self, *_): events.append("close")
         def stats(self): return dict(closed=True)
-        def solve(self, field, **kwargs):
+        def Solve(self, field, **kwargs):
             events.append("solve")
             if fail and events.count("solve") == 2:
                 raise RuntimeError("native convergence failure")

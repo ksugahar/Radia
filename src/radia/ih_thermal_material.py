@@ -111,7 +111,7 @@ class ThermalMaterial:
     def conductivity(self, T):
         return np.interp(self._check(T), self.T, self.k)
 
-    def enthalpy(self, T):
+    def Enthalpy(self, T):
         """Volumetric enthalpy [J/m^3] relative to the table start.
 
         With extrapolation allowed, ``cp`` is held at its end values, so the

@@ -36,7 +36,7 @@ import radia  # noqa: E402
 
 import qmag_case as Q  # noqa: E402
 from run_qmag_hdiv import _load_engines, parse_case  # noqa: E402
-from radia.kelvin_identify_ngsolve import detect_kelvin_offset, HasKelvinIdentification  # noqa: E402
+from radia.kelvin_identify_ngsolve import DetectKelvinOffset, HasKelvinIdentification  # noqa: E402
 from radia.vim import MeshConformityReport  # noqa: E402
 
 SCHEMA = "radia.qmag-cefc2020-three-engine.v1"
@@ -133,7 +133,7 @@ def main(argv=None) -> int:
         fem_mesh = ng.Mesh(str(fem_path))
     if not HasKelvinIdentification(fem_mesh):
         raise RuntimeError("FEM mesh has no Kelvin point identification")
-    kelvin_center = tuple(float(v) for v in detect_kelvin_offset(fem_mesh))
+    kelvin_center = tuple(float(v) for v in DetectKelvinOffset(fem_mesh))
     kelvin_radius = float(fem_report["parameters"]["kelvin_radius_m"])
     points = Q.observation_points()
     fem_points = _cube_points(points, options.observation_half_width)

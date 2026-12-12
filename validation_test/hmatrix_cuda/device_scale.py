@@ -56,7 +56,7 @@ def run_case(path, args, checked):
                                 curve_order=args.curve_order, **checked) as prepared:
             setup_seconds = time.perf_counter() - start
             start = time.perf_counter()
-            solution = prepared.solve((0., 0., args.field), args.inv_chi, tolerance=args.tolerance,
+            solution = prepared.Solve((0., 0., args.field), args.inv_chi, tolerance=args.tolerance,
                                       max_iterations=args.max_iterations, preconditioner=args.preconditioner)
             solve_seconds = time.perf_counter() - start
             stats = prepared.stats()
@@ -82,7 +82,7 @@ def run_nonlinear(path, args, checked):
                                              curve_order=args.curve_order, **checked) as prepared:
         setup_seconds = time.perf_counter() - start
         start = time.perf_counter()
-        solution = prepared.solve((0., 0., args.field), tolerance=tolerance)
+        solution = prepared.Solve((0., 0., args.field), tolerance=tolerance)
         solve_seconds = time.perf_counter() - start
         stats = prepared.stats()
     residual = float(solution["relative_residual"])

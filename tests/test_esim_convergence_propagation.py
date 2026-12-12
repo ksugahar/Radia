@@ -53,4 +53,4 @@ def test_multiport_rejects_the_specific_unconverged_port():
                     SimpleNamespace(name="transverse")]
     solver._solvers = [_FakeCell(True), _FakeCell(False)]
     with pytest.raises(RuntimeError, match=r"port 1 \(transverse\).*"):
-        solver.solve([10.0, 20.0])
+        solver.Solve([10.0, 20.0])

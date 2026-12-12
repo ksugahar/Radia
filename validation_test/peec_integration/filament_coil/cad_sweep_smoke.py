@@ -157,7 +157,7 @@ def main():
     wp = _extract_surface_mesh_filtered(Mesh(vol), keep_label='workpiece')
     ctx = IHWorkpieceContext(wp, frequency=7e3, sigma=2e6, mu_r=100.0)
     coil = build_cad_circle_torus()  # CAD -> CoilBuilder in 3 lines
-    r = ctx.evaluate(coil, nw=5, nh=8)
+    r = ctx.Evaluate(coil, nw=5, nh=8)
     print(f"  CAD-first torus:  H_t_rms={r['H_t_rms']:.4f}  "
           f"P_total={r['P_total']:.3e}  t_coil={r['timings']['total_ms']:.0f} ms")
     print("  (matches ih_cad_first_demo Coil A exactly -- the only "

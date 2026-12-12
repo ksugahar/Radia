@@ -37,7 +37,7 @@ from radia.electromagnet_validation import (
     RequireStaticElectromagnetThreeEngineContract,
 )
 from radia.esrf_examples import GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable
-from radia.kelvin_identify_ngsolve import detect_kelvin_offset, HasKelvinIdentification
+from radia.kelvin_identify_ngsolve import DetectKelvinOffset, HasKelvinIdentification
 
 from esrf_coil_yoke import (
     average_observation_field,
@@ -503,7 +503,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     if not np.isfinite(source_field).all():
         raise RuntimeError("CoilBuilder source field is non-finite at an observation point")
-    kelvin_center = tuple(float(value) for value in detect_kelvin_offset(fem_mesh))
+    kelvin_center = tuple(float(value) for value in DetectKelvinOffset(fem_mesh))
     engines = _load_shared_engines()
     bh_table = GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable(case.number)
     mixed_nonlinear_maximum_iterations = (

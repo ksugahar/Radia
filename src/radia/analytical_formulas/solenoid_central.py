@@ -112,7 +112,7 @@ def CentralField(a1: float, a2: float, b: float, J: float) -> float:
     return MU_0 * a1 * J * ComputeFabriFormFactor(a2 / a1, b / a1)
 
 
-def axial_field(z, a1: float, a2: float, b: float, J: float) -> np.ndarray:
+def ComputeSolenoidAxialField(z, a1: float, a2: float, b: float, J: float) -> np.ndarray:
     """``B_z`` on the symmetry axis at distance(s) ``z`` from centre.
 
     Closed-form integral of Biot-Savart over the rectangular cross-

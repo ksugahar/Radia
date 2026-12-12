@@ -241,13 +241,13 @@ def test_a_two_cell_sector_reproduces_the_ring(meshes, request, prepared, cuda, 
     kw = dict(backend="gpu", order=order, gram_compression="dense", curve_order=2 if deform else 1, q2_deformation=deform, **_RECEIPT)
     source = _applied()
     with prepared.PreparedHDivLinear(meshes["ring2"], **kw) as device:
-        ring = device.solve(source, INV_CHI, tolerance=1e-10, max_iterations=4000)
+        ring = device.Solve(source, INV_CHI, tolerance=1e-10, max_iterations=4000)
         ring_mean, ring_field, ring_dofs = _mean_tangential(device, ring["x"]), device.field(ring["x"], probes, algorithm="direct")["field"], device.dofs
     with prepared.PreparedHDivLinear(meshes["sector2"], image_cyclic=8, cyclic_periodic_boundaries=SEAM, **kw) as device:
-        sector = device.solve(source, INV_CHI, tolerance=1e-10, max_iterations=4000)
+        sector = device.Solve(source, INV_CHI, tolerance=1e-10, max_iterations=4000)
         sector_mean, sector_field, sector_dofs = _mean_tangential(device, sector["x"]), device.field(sector["x"], probes, algorithm="direct")["field"], device.dofs
     with prepared.PreparedHDivLinear(meshes["sector2"], **kw) as device:
-        lone = device.solve(source, INV_CHI, tolerance=1e-10, max_iterations=4000)
+        lone = device.Solve(source, INV_CHI, tolerance=1e-10, max_iterations=4000)
         lone_mean = _mean_tangential(device, lone["x"])
     mean_error = abs(sector_mean - ring_mean)/abs(ring_mean)
     field_error = np.max(np.linalg.norm(sector_field - ring_field, axis=1))/1e5

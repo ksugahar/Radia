@@ -96,14 +96,14 @@ def main():
                 "replay_max_relative_error": replay_error,
                 "s_domain_rmse": core.s_domain_rmse(prediction, target),
                 "log_component_rmse": core.log_component_rmse(prediction, target),
-                "redundant_pairs": reduction.redundant_y_bases(model, freq),
+                "redundant_pairs": reduction.RedundantAdmittanceBases(model, freq),
             }
             report["checkpoints"].append(record)
             print(json.dumps(record), flush=True)
             if stem != "yurn_compact":
                 continue
             started = time.perf_counter()
-            _, trace = reduction.reduce_y_admittance_urn(
+            _, trace = reduction.ReduceAdmittanceURN(
                 model,
                 freq,
                 target,
