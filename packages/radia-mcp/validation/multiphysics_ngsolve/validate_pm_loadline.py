@@ -4,7 +4,7 @@ A magnet in a window frame drives flux across an air gap; the load-line gap fiel
 B_gap = Br l_m/(l_m + mu_rec g + l_fe/mu_r) is the leakage-free UPPER bound. Tool-independent
 gate: the FE B_gap is BELOW the load line (window leakage), the deficit GROWS with the gap,
 and B_gap falls monotonically with the gap (more demagnetisation). A radia self-regression
-pins the values (an independent 2D FE solver matches them to ~0.3 %, recorded internally).
+pins the values.
 The PM counterpart of the coil-driven #27 (force) / #39 (inductance)."""
 import math
 import os

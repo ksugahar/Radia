@@ -1,13 +1,9 @@
-"""Electromagnetic force extraction in NGSolve + independent cross-validation.
+"""Electromagnetic force extraction in NGSolve and its validation.
 
 This module records (a) the force-extraction methods used in the radia-ngsolve
-FEM path and (b) cross-validation results against an independent reference solver
-that make the NGSolve magnetostatic path *trustworthy* -- if NGSolve reproduces
-an independent reference and the analytic solution on the same problem, the
-NGSolve result can be trusted on problems with no analytic answer.
-
-The reference values below are kept as a stored regression reference (the
-independent solve is run separately; NGSolve runs standalone).
+FEM path and (b) the NGSolve magnetostatic validation cases, checked against
+analytic solutions and the dipole approximation. NGSolve's own recorded values
+serve as regression anchors.
 """
 
 # --------------------------------------------------------------------------
@@ -506,7 +502,7 @@ careful remeshing.
   equivalent to the absorber/reflector radiation-pressure factor.
 - ``ngsolve_usage("dq_torque")`` / ``ngsolve_usage("mtpa")``: machine torque maps.
 - ``ngsolve_usage("electrostatic_force")``: MEMS electric force.
-- ``force_validation("cross_validation")``: stored regression-reference cases.
+- ``force_validation("cross_validation")``: NGSolve validation cases against analytic values.
 - VALIDATION NOTEBOOK ``validation_test/force_validation/force_validation.ipynb``: the
   coenergy/torque, Maxwell-contour, two-wire Lorentz, torque-waveform, and
   virtual-work force identities, executed and rendered.
@@ -517,13 +513,13 @@ EGGSHELL = r"""
 # Eggshell (weighted Maxwell stress) force -- the robust FEM method
 
 EXECUTABLE (not just theory): ``radia_mcp.radia_ngsolve.force`` ships runnable,
-independently-validated extractors -- ``eggshell_force(B, mesh, center, r_inner,
+analytically validated extractors -- ``eggshell_force(B, mesh, center, r_inner,
 r_outer)``, ``maxwell_surface_force``, ``magnetic_energy``, ``self_inductance``.
 The A-form solve itself is ``radia_mcp.radia_ngsolve.solve``
 (``solve_magnetostatic_Aform``, ``solve_magnetostatic_nonlinear`` -- under-relaxed
 Picard for a field-dependent nu(|B|) saturating B-H -- ``azimuthal_coil_current``,
 ``reluctivity``; high-mu-safe per #25). B = curl(gfu). Regression-tested in
-``validation/force/validate_force_xval.py`` against the stored reference values, so the
+``validation/force/validate_force_xval.py`` against NGSolve's recorded values, so the
 force/solve pipeline cannot silently drift.
 
 Point-wise Maxwell surface stress is noisy on unstructured FEM meshes (it needs
@@ -556,18 +552,15 @@ Notes:
     leave the body directly in air and integrate over Materials("air"); grad g is
     nonzero only in the band a<|r-c|<Rsh, so the band need not be its own material.
   * grad g is analytic (radial), so no derivative of a GridFunction is needed.
-  * The reference solver's built-in force feature uses the equivalent weighted
-    surface-stress method -- which is why the two agree (see cross_validation).
 """
 
 # --------------------------------------------------------------------------
 CROSS_VALIDATION = r"""
-# Independent <-> NGSolve cross-validation results (magnetostatics, A-form)
+# NGSolve magnetostatic validation (A-form, HCurl order 2)
 
-Goal (lab): "if NGSolve == the independent reference == analytic on the same
-problem, the NGSolve path is trusted." Each case is solved INDEPENDENTLY in both
-codes on the same geometry and compared. The reference column is a stored
-regression reference.
+Each case is solved with the shipped radia_ngsolve solve / force entries and
+checked against an analytic value or an analytic approximation. NGSolve's own
+recorded values are kept as regression anchors.
 
 ## Case 1 -- uniformly magnetized sphere (linear, PM source)
   Sphere Br = 1 T, r = 10 mm, 200 mm air cube, outer n x A = 0.
@@ -576,9 +569,7 @@ regression reference.
   | quantity (B_z, magnet volume avg) | value      | err vs analytic |
   |-----------------------------------|------------|-----------------|
   | analytic (2/3)Br                  | 0.666667 T | --              |
-  | reference  (A-form)                  | 0.664661 T | 0.30 %          |
   | NGSolve (A-form, HCurl order 2)   | 0.663913 T | 0.41 %          |
-  => reference <-> NGSolve agree to 0.11 %.
 
 ## Case 2 -- coil + linear-iron sphere, FORCE (the TEAM-20 hard part)
   Circular coil mean R = 50 mm, 4x4 mm section, 10000 A-turns, azimuthal J.
@@ -587,31 +578,28 @@ regression reference.
 
   | F_z [N]                         | value     | vs dipole approx |
   |---------------------------------|-----------|------------------|
-  | reference  (Maxwell surface stress)| -0.19945  | 3.7 %            |
   | NGSolve (eggshell volume stress)| -0.19369  | 6.5 %            |
   | dipole-in-gradient (analytic)   | -0.20710  | --               |
-  => reference <-> NGSolve agree to ~3 % (force is mesh-sensitive; transverse
-     components are ~4 % of F_z = unstructured-mesh asymmetry noise).
+  Force is mesh-sensitive; transverse components are ~4 % of F_z
+  (unstructured-mesh asymmetry noise).
 
 ## Verdict
-The NGSolve A-form magnetostatic path (HCurl order 2) reproduces the reference and the
-analytic field to <0.5 %, and the eggshell force to ~3 % of the reference. The NGSolve
-field + eggshell-force pipeline is validated for LINEAR magnetostatics.
+The NGSolve A-form magnetostatic path (HCurl order 2) reproduces the analytic
+field to <0.5 %, and the eggshell force lies within the accuracy of the dipole
+approximation. The NGSolve field + eggshell-force pipeline is validated for
+LINEAR magnetostatics.
 
 ## Case 3 -- coil + nonlinear saturating iron, FORCE
   Same geometry as case 2, Itot = 50000 A-turns (iron saturates), field-
-  dependent permeability mu_r(B) = 1 + 999/(1 + (|B|/1 T)^8) (mur0=1000) used
-  IDENTICALLY in both codes. the reference: a field-dependent mu_r expression in |B|
-  + FullyCoupled Newton. NGSolve: ``solve_magnetostatic_nonlinear`` (under-relaxed
-  Picard on nu(|B|)); iron sits DIRECTLY in air (NOT a nested shell -- see below).
+  dependent permeability mu_r(B) = 1 + 999/(1 + (|B|/1 T)^8) (mur0=1000).
+  NGSolve: ``solve_magnetostatic_nonlinear`` (under-relaxed Picard on nu(|B|));
+  iron sits DIRECTLY in air (NOT a nested shell -- see below).
 
-  | quantity         | reference (Newton) | NGSolve (Picard) | agree  |
-  |------------------|-----------------|------------------|--------|
-  | <|B|>_iron  [T]  | 1.13            | 1.138            | 0.7 %  |
-  | F_z  [N]         | -4.930          | -4.898           | 0.65 % |
-  => agree to <1 % on BOTH the saturated field and the force. The iron actually
-     saturates (mu_r 1000 -> ~270 at |B| ~ 1.14 T); the Picard fixed point matches
-     the reference's Newton because both converge the same self-consistent nu(|B|).
+  | quantity         | NGSolve (Picard) |
+  |------------------|------------------|
+  | <|B|>_iron  [T]  | 1.138            |
+  | F_z  [N]         | -4.898           |
+  The iron actually saturates (mu_r 1000 -> ~270 at |B| ~ 1.14 T).
      Convergence note (measured 2026-06-04): the saturation iteration needs
      UNDER-relaxation. Approaching the fixed point from below with relax 0.3-0.5 is
      stable and monotone (~18-20 sweeps to tol 1e-4). A large relax is NOT faster:
@@ -620,12 +608,10 @@ field + eggshell-force pipeline is validated for LINEAR magnetostatics.
      So keep relax <= ~0.5; do not "optimize" it upward.
 
   CAUTION (corrected 2026-06-04): an earlier nested-"shell" mesh gave NGSolve
-  F_z = -4.842 (vs reference -4.930, "~1.8 %"), but that was an ARTIFACT -- the nested
-  shell isolates the iron interior (B_iron = 0 at every Picard sweep, see RESOLVED
-  below) so the saturation law NEVER engaged; -4.842 is the UNSATURATED (mu_r=1000)
-  force = 25x the case-2 force, which only landed within 1.8 % here because
-  saturation barely changes the force for this mild case. Put the iron directly in
-  air to get the physical -4.898 / B_iron 1.138 T above (and a HONEST 0.65 %).
+  F_z = -4.842, but that was an ARTIFACT -- the nested shell isolates the iron
+  interior (B_iron = 0 at every Picard sweep, see RESOLVED below) so the
+  saturation law NEVER engaged; -4.842 is the UNSATURATED (mu_r=1000) force.
+  Put the iron directly in air to get the physical -4.898 / B_iron 1.138 T above.
 
 ## RESOLVED: high-mu interior B=0 was a NESTED-MATERIAL artifact, not high-mu
 Symptom: with a separate meshed "shell" air region nested around the iron (an
@@ -641,65 +627,50 @@ surface, two CSG solids sharing a face) produced a non-conforming / isolating
 HCurl interface, electromagnetically disconnecting the iron interior.
 
 Fix (verified): put the body DIRECTLY in air (no separate nested shell material).
-Then B_iron = 1.145 T -- correct, matching the reference's 1.13 T to ~1%, and mesh-
-independent (iron maxh 1.2 mm vs 0.5 mm agree to 0.01%). So NGSolve A-form HCurl
-handles mu_r=1000+ interior fields fine. For the eggshell force, define the
-weight g(|r-c|) ANALYTICALLY over a band of the plain air material (grad g
-nonzero only in a<|r-c|<Rsh) and integrate over Materials("air") -- do NOT carve
-out a separate nested "shell" material. This keeps interior B correct AND gives
-the force, so nonlinear mu_r(B_iron) coupling works.
+Then B_iron = 1.145 T, mesh-independent (iron maxh 1.2 mm vs 0.5 mm agree to
+0.01%). So NGSolve A-form HCurl handles mu_r=1000+ interior fields fine. For the
+eggshell force, define the weight g(|r-c|) ANALYTICALLY over a band of the plain
+air material (grad g nonzero only in a<|r-c|<Rsh) and integrate over
+Materials("air") -- do NOT carve out a separate nested "shell" material. This
+keeps interior B correct AND gives the force, so nonlinear mu_r(B_iron) coupling
+works.
 
 ## Case 4 -- finite solenoid on-axis B_z (iron-free, analytic)
   Solenoid mean R=30mm, 2mm radial, length 100mm, NI=10000 AT, azimuthal Je.
-  | z[mm] | reference  | NGSolve | analytic | C<->N  |
-  |-------|---------|---------|----------|--------|
-  | 0     | 0.10721 | 0.10701 | 0.10776  | 0.19 % |
-  | 15    | 0.10406 | 0.10401 | 0.10475  | 0.06 % |
-  | 30    | 0.09274 | 0.09300 | 0.09368  | 0.28 % |
-  | 45    | 0.06923 | 0.06947 | 0.07025  | 0.34 % |
-  => reference <-> NGSolve agree to <0.35 %, both within ~1 % of analytic (the ~0.7%
-     offset is finite coil thickness vs the thin-solenoid formula).
+  | z[mm] | NGSolve | analytic |
+  |-------|---------|----------|
+  | 0     | 0.10701 | 0.10776  |
+  | 15    | 0.10401 | 0.10475  |
+  | 30    | 0.09300 | 0.09368  |
+  | 45    | 0.06947 | 0.07025  |
+  => within ~1 % of analytic (the ~0.7% offset is finite coil thickness vs the
+     thin-solenoid formula).
 
 ## Case 5 -- solenoid SELF-INDUCTANCE (energy method)
   Same solenoid as case 4, N=100 turns (terminal I=100 A). L = 2W/I^2 with the
-  field energy W = (1/2) integral |B|^2/mu0 dV (identical formula both codes;
-  the reference via an energy integral 0.5*|B|^2/mu0 over all domains).
+  field energy W = (1/2) integral |B|^2/mu0 dV.
   | L [uH]                       | value    |
   |------------------------------|----------|
-  | reference                       | 269.62   |
   | NGSolve                      | 269.60   |
   | Nagaoka (infinite-domain)    | 279.77   |
-  => reference <-> NGSolve agree to 0.01 % (identical energy integrals); both ~3.6%
-     below Nagaoka because the 300mm box truncates the external-field energy
-     (same truncation both codes -> they still agree to each other).
+  => ~3.6% below Nagaoka because the 300mm box truncates the external-field
+     energy.
 
 ## Case 6 -- Helmholtz pair center field + uniformity
   Two coils R=50mm at z=+/-25mm (separation = R), each NI=10000 AT, same sense.
   | B_center [T]                 | value    |
   |------------------------------|----------|
-  | reference                       | 0.17420  |
   | NGSolve                      | 0.17407  |
   | analytic (4/5)^1.5 mu0 NI/R  | 0.17984  |
-  => reference <-> NGSolve agree to 0.075 %; both ~3.2% below the ideal thin-coil
-     analytic (finite 4x4mm coil section at mean R). Uniformity B_z/B_center is
-     ~0.998 at r=10mm and z=10mm in both (Helmholtz flat-field property).
+  => ~3.2% below the ideal thin-coil analytic (finite 4x4mm coil section at
+     mean R). Uniformity B_z/B_center is ~0.998 at r=10mm and z=10mm
+     (Helmholtz flat-field property).
 
 ## Case 7 -- single circular loop on-axis B_z
   Loop R=50mm, 4x4mm section, NI=10000 AT. B_z(z)=mu0 NI R^2/(2(R^2+z^2)^1.5).
-  reference<->NGSolve agree <0.8% near the loop (z<=40mm), ~3.6% at z=60mm (the far
-  field is under-resolved by the coarse 20mm air mesh in both); both ~2-7% under
-  the thin-filament analytic (finite 4x4mm section lowers the field).
-
-## Summary table (reference <-> NGSolve agreement, magnetostatic A-form)
-  | # | case                          | quantity        | C<->N agree |
-  |---|-------------------------------|-----------------|-------------|
-  | 1 | uniformly magnetized sphere   | interior B      | 0.11 %      |
-  | 2 | coil + linear iron            | force           | ~3 %        |
-  | 3 | coil + nonlinear iron         | force + B_iron  | <1 % (in air)|
-  | 4 | finite solenoid               | on-axis B(z)    | <0.35 %     |
-  | 5 | solenoid                      | self-inductance | 0.01 %      |
-  | 6 | Helmholtz pair                | center B        | 0.075 %     |
-  | 7 | single circular loop          | on-axis B(z)    | <0.8% near  |
+  NGSolve lies ~2-7% under the thin-filament analytic (the finite 4x4mm section
+  lowers the field); the far field at z=60mm is under-resolved by the coarse
+  20mm air mesh.
 
 EXECUTABLE: cases below are codified as explicit validation cases in
 validation/force/validate_force_xval.py, each calling the shipped radia_ngsolve.solve / .force
@@ -711,28 +682,16 @@ directly (so a regression in the solver or extractor fails the test):
   case 5  -> test_solenoid_self_inductance      (energy method)
   case 6  -> test_helmholtz_center_field        (center B + flat-field)
   case 7  -> test_single_loop_axis_field        (on-axis B_z vs analytic)
-All 7 recorded cross-validation cases are now codified. Run the suite with
-`python validation/force/validate_force_xval.py` (heavy: the iron solves are minutes; the iron-free cases are
-~20-60 s). NGSolve permanent-magnet source = the A-form RHS int nu0 Br . curl(v):
-build with solve.remanent_source(mesh, {mat: (Brx,Bry,Brz)}) and pass as
+Run the suite with `python validation/force/validate_force_xval.py` (heavy:
+the iron solves are minutes; the iron-free cases are ~20-60 s). NGSolve
+permanent-magnet source = the A-form RHS int nu0 Br . curl(v): build with
+solve.remanent_source(mesh, {mat: (Brx,Bry,Brz)}) and pass as
 solve_magnetostatic_Aform(curl_source=...).
 """
 
 # --------------------------------------------------------------------------
 REFERENCE_NOTE = r"""
-# Reference-solve note (independent magnetostatic A-form cross-check)
-
-The cross-validation numbers above come from an INDEPENDENT magnetostatic
-A-form reference solve, run separately and stored here as a regression
-reference. The tool-specific setup of that reference solve is kept lab-private;
-only the resulting numbers are retained (as a neutral stored reference).
-
-The reference and the NGSolve solve share the SAME geometry, the SAME material
-laws (linear mu_r, remanent-flux PM, and the field-dependent mu_r(|B|) for the
-saturating case), and the SAME source (azimuthal divergence-free coil current
-density). Force is taken by the equivalent weighted Maxwell-stress / surface
-force-calculation method on both sides, which is why NGSolve's eggshell volume
-stress and the reference's surface stress agree.
+# Force-result table rules
 
 For force-result tables, do not promote a scalar radial force without its vector
 component frame and projection axis.  A two-wire or air-gap row should name the
@@ -780,7 +739,7 @@ _TOPICS = {
 
 
 def get_force_validation_documentation(topic: str = "all") -> str:
-    """Return force-extraction + independent cross-validation documentation.
+    """Return force-extraction and NGSolve validation documentation.
 
     topic: all (default) | method_map | eggshell | cross_validation | reference_note
     """

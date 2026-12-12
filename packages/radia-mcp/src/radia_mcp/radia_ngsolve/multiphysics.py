@@ -167,9 +167,9 @@ def joule_heated_cylinder_peak_dT(q, a, k):
         dT_peak = q a^2 / (4 k).
 
     The cylindrical sibling of the slab electro-thermal (#19, dT_peak = sigma V^2/(8 k)); the
-    classic current-carrying-wire / ampacity temperature rise. Validated LIVE 3-way (NGSolve
-    :func:`solve_heat_steady` on a disk == this closed form == the reference commercial FE
-    code, all 0.00 %) -- tests/test_cylinder_joule_heating.py."""
+    classic current-carrying-wire / ampacity temperature rise. Validated (NGSolve
+    :func:`solve_heat_steady` on a disk == this closed form) --
+    tests/test_cylinder_joule_heating.py."""
     return q * a * a / (4.0 * k)
 
 
@@ -216,9 +216,8 @@ def convective_slab_peak_dT(q, thickness, k, h):
     the CONDUCTION parabola (#19/#41, q L^2/8k) PLUS the convective FILM rise q L/(2 h) (the
     surface floats this far above the coolant). The surface rise alone is q L/(2 h); as
     h -> inf the film vanishes and the fixed-T result q L^2/8k is recovered. The realistic
-    Joule-heated / cooled-device temperature rise. Validated LIVE 3-way (NGSolve
-    :func:`solve_heat_steady_robin` == this closed form == the reference commercial FE code)
-    -- tests/test_convective_electrothermal.py."""
+    Joule-heated / cooled-device temperature rise. Validated (NGSolve
+    :func:`solve_heat_steady_robin` == this closed form) -- tests/test_convective_electrothermal.py."""
     return q * thickness * thickness / (8.0 * k) + q * thickness / (2.0 * h)
 
 
@@ -259,8 +258,7 @@ def thermal_resistance_series(thicknesses, conductivities):
     die stack is Q * R_total (plus q*L1^2/(2 k1) for self-heating WITHIN a uniformly
     heat-generating top layer). The electronics-cooling / multilayer-wall workhorse:
     high-k layers (Cu spreader) drop little, low-k layers (solder, TIM) dominate. Validated
-    LIVE 3-way (NGSolve solve_heat_steady region-wise k == this network == the reference FE
-    code) -- tests/test_die_stack_thermal.py."""
+    (NGSolve solve_heat_steady region-wise k == this network) -- tests/test_die_stack_thermal.py."""
     return sum(L / k for L, k in zip(thicknesses, conductivities))
 
 
@@ -294,9 +292,9 @@ def fin_efficiency(m, length):
 
     = actual heat dissipated / the heat if the WHOLE fin were at the base temperature. eta -> 1
     for a short/fat/conductive fin (mL -> 0) and -> 1/(mL) -> 0 for a long/thin/insulating one
-    -- the classic heat-sink design trade-off. Validated LIVE 3-way (NGSolve
-    :func:`solve_heat_steady_robin` with a base Dirichlet + convective faces == this closed form
-    == the reference FE code) -- tests/test_cooling_fin.py."""
+    -- the classic heat-sink design trade-off. Validated (NGSolve
+    :func:`solve_heat_steady_robin` with a base Dirichlet + convective faces == this closed form)
+    -- tests/test_cooling_fin.py."""
     import math as _m
     return _m.tanh(m * length) / (m * length)
 

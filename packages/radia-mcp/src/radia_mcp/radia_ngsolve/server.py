@@ -1542,7 +1542,7 @@ def matlab_acoustic_fembem_server_config(
 @mcp.tool()
 def force_validation(topic: str = "all") -> str:
     """
-    EM force extraction in NGSolve + independent <-> NGSolve cross-validation.
+    EM force extraction in NGSolve and its analytic validation.
 
     Records how the radia-ngsolve FEM path chooses and computes electromagnetic
     force/torque: weighted Maxwell stress, Maxwell surface stress, Lorentz

@@ -1,7 +1,7 @@
 """Regression tests for radia_mcp.radia_ngsolve.force -- the executable EM force
 / energy extractors. They ASSERT that the NGSolve magnetostatic force pipeline
-keeps reproducing the values cross-validated against an independent reference
-solve (see the ``force_validation`` MCP tool for the agreement table).
+keeps reproducing its recorded values and the analytic checks (see the
+``force_validation`` MCP tool for the case table).
 
 Skipped automatically if ngsolve / netgen are not installed. These are heavy FEM
 solves (sparse-Cholesky on ~40-50k tets), all marked validation: run
@@ -71,7 +71,7 @@ def _solve_Aform(mesh, nu, J0):
 
 def validate_coil_linear_iron_force():
     """Case 2: coil + linear-iron sphere (mu_r=1000), force via eggshell.
-    Recorded: NGSolve F_z = -0.1937 N, ref -0.1995 N (dipole -0.207)."""
+    Recorded: NGSolve F_z = -0.1937 N (dipole -0.207)."""
     geo = CSGeometry()
     coil = _ring(50 * MM, 2 * MM, 0, 2 * MM).mat("coil").maxh(3 * MM)
     c = Pnt(0, 0, 30 * MM)
@@ -98,7 +98,7 @@ def validate_coil_linear_iron_force():
 
 def validate_solenoid_self_inductance():
     """Cases 4-5: finite solenoid, self-inductance via field energy.
-    Recorded: NGSolve L = 269.60 uH, ref 269.62 uH (Nagaoka 279.8)."""
+    Recorded: NGSolve L = 269.60 uH (Nagaoka 279.8)."""
     geo = CSGeometry()
     coil = _ring(30 * MM, 1 * MM, 0, 50 * MM).mat("coil").maxh(4 * MM)
     box = OrthoBrick(Pnt(-150 * MM, -150 * MM, -150 * MM),
@@ -117,14 +117,14 @@ def validate_solenoid_self_inductance():
 def validate_coil_nonlinear_iron_force():
     """Case 3: coil + NONLINEAR saturating-iron sphere, force via the shipped
     Picard solver ``solve_magnetostatic_nonlinear``. Iron permeability follows
-    the saturation law mu_r(B) = 1 + 999/(1 + (|B|/1 T)^8) (mur0=1000) -- the SAME
-    curve ref used (FullyCoupled Newton, Itot = 50000 A-turns).
+    the saturation law mu_r(B) = 1 + 999/(1 + (|B|/1 T)^8) (mur0=1000),
+    Itot = 50000 A-turns.
 
     The iron sits DIRECTLY in air (NO nested 'shell' material): a nested shell
     isolates the iron interior (B_iron -> 0 at every sweep) so the saturation law
     never engages -- that #25 artifact is what produced the old, wrong -4.842 N.
-    Recorded (iron-in-air, relax 0.35): NGSolve B_iron = 1.138 T, F_z = -4.898 N;
-    ref B_iron = 1.13 T, F_z = -4.930 N => agree 0.65 %. ~20 Picard sweeps on
+    Recorded (iron-in-air, relax 0.35): NGSolve B_iron = 1.138 T, F_z = -4.898 N.
+    ~20 Picard sweeps on
     ~37k tets -> multi-minute, so this stays in validation rather than pytest.
     """
     geo = CSGeometry()
@@ -163,7 +163,7 @@ def validate_coil_nonlinear_iron_force():
                                 r_inner=5 * MM, r_outer=10 * MM, air_region="air")
     assert 1.05 < Biron < 1.25                        # iron saturated (~1.138 T): law engaged
     assert Fz < 0.0                                   # attractive toward the coil
-    assert abs(Fz - (-4.898)) < 0.2                   # regression band vs recorded (ref -4.930)
+    assert abs(Fz - (-4.898)) < 0.2                   # regression band vs recorded
     assert abs(Fx) < 0.1 * abs(Fz)                    # transverse ~0 by axisymmetry
     assert abs(Fy) < 0.1 * abs(Fz)
 
@@ -172,8 +172,8 @@ def validate_helmholtz_center_field():
     """Case 6: Helmholtz pair (R = 50 mm coils at z = +/-25 mm, separation = R,
     NI = 10000 A-turns each, SAME sense), center field + flat-field uniformity,
     via the shipped ``solve_magnetostatic_Aform`` + ``azimuthal_coil_current``.
-    Recorded: NGSolve B_center = 0.17407 T, ref 0.17420 T (agree 0.075 %);
-    ideal thin-coil analytic (4/5)^1.5 mu0 NI/R = 0.17984 T (both ~3.2 % below,
+    Recorded: NGSolve B_center = 0.17407 T;
+    ideal thin-coil analytic (4/5)^1.5 mu0 NI/R = 0.17984 T (~3.2 % below,
     finite 4x4 mm section). The Helmholtz flat-field gives B_z/B_center ~ 0.998
     out to r = 10 mm and z = 10 mm. Linear iron-free single solve (~1-2 min)."""
     geo = CSGeometry()
@@ -191,7 +191,7 @@ def validate_helmholtz_center_field():
     bz_c = B(mesh(0, 0, 0))[2]
     bz_z = B(mesh(0, 0, 10 * MM))[2]
     bz_r = B(mesh(10 * MM, 0, 0))[2]
-    assert abs(bz_c - 0.1741) < 0.012                 # regression band vs recorded (ref 0.17420)
+    assert abs(bz_c - 0.1741) < 0.012                 # regression band vs recorded
     assert bz_z / bz_c > 0.99                          # flat field along axis (Helmholtz)
     assert bz_r / bz_c > 0.99                          # flat field off axis
 
@@ -199,12 +199,12 @@ def validate_helmholtz_center_field():
 def validate_solenoid_axis_field():
     """Case 4: finite solenoid (mean R = 30 mm, 2 mm radial, length 100 mm,
     NI = 10000 A-turns) on-axis B_z(z), via the shipped ``solve_magnetostatic_Aform``
-    + ``azimuthal_coil_current``. Recorded NGSolve / ref / analytic [T]:
-        z=0 : 0.10701 / 0.10721 / 0.10776
-        z=15: 0.10401 / 0.10406 / 0.10475
-        z=30: 0.09300 / 0.09274 / 0.09368
-        z=45: 0.06947 / 0.06923 / 0.07025
-    reference <-> NGSolve agree <0.35 %; both ~0.7 % below the thin-solenoid formula
+    + ``azimuthal_coil_current``. Recorded NGSolve / analytic [T]:
+        z=0 : 0.10701 / 0.10776
+        z=15: 0.10401 / 0.10475
+        z=30: 0.09300 / 0.09368
+        z=45: 0.06947 / 0.07025
+    ~0.7 % below the thin-solenoid formula
     (finite coil thickness). Same solenoid as validate_solenoid_self_inductance."""
     geo = CSGeometry()
     coil = _ring(30 * MM, 1 * MM, 0, 50 * MM).mat("coil").maxh(4 * MM)
@@ -219,7 +219,7 @@ def validate_solenoid_axis_field():
     recorded = {0: 0.10701, 15: 0.10401, 30: 0.09300, 45: 0.06947}
     for zmm, b_rec in recorded.items():
         bz = B(mesh(0, 0, zmm * MM))[2]
-        assert abs(bz - b_rec) < 0.006                 # regression band vs recorded (ref agrees <0.35%)
+        assert abs(bz - b_rec) < 0.006                 # regression band vs recorded
 
 
 def validate_magnetized_sphere_field():
@@ -227,7 +227,7 @@ def validate_magnetized_sphere_field():
     200 mm air cube, via the shipped permanent-magnet source ``remanent_source``
     -> ``solve_magnetostatic_Aform(curl_source=...)``. The interior field is
     uniform and analytic:  B_z = (2/3) Br = 0.66667 T. Recorded: NGSolve volume-
-    averaged <B_z> = 0.66391 T, ref 0.66466 T (agree 0.11 %). This is the
+    averaged <B_z> = 0.66391 T. This is the
     canonical analytic warm-up -- it pins the A-form PM source sign + scaling."""
     geo = CSGeometry()
     magnet = Sphere(Pnt(0, 0, 0), 10 * MM).mat("magnet").maxh(2 * MM)
@@ -241,7 +241,7 @@ def validate_magnetized_sphere_field():
     B = curl(solve_magnetostatic_Aform(mesh, NU0, curl_source=curl_src))
     vol = Integrate(CoefficientFunction(1) * dx(definedon=mesh.Materials("magnet")), mesh)
     bz_avg = Integrate(B[2] * dx(definedon=mesh.Materials("magnet")), mesh) / vol
-    assert abs(bz_avg - 0.6667) < 0.02                 # interior (2/3)Br; recorded NGSolve 0.6639 / ref 0.6647
+    assert abs(bz_avg - 0.6667) < 0.02                 # interior (2/3)Br; recorded NGSolve 0.6639
 
 
 def validate_pm_sphere_exterior_dipole_field():
@@ -283,7 +283,7 @@ def validate_single_loop_axis_field():
     ``azimuthal_coil_current``. Thin-filament analytic
     B_z = mu0 NI R^2 / (2 (R^2+z^2)^1.5) = 0.12566 / 0.05983 T at z = 0 / 40 mm;
     the finite 4x4 mm section puts NGSolve ~2-5 % under (measured 0.12278 /
-    0.05702, ratio 0.977 / 0.953). ref agrees with NGSolve <0.8 % for z<=40mm."""
+    0.05702, ratio 0.977 / 0.953)."""
     geo = CSGeometry()
     coil = _ring(50 * MM, 2 * MM, 0, 2 * MM).mat("coil").maxh(3 * MM)
     box = OrthoBrick(Pnt(-150 * MM, -150 * MM, -150 * MM),

@@ -256,7 +256,7 @@ _ART = r"(?:(?:an?|the)\s+)?"
 # A "value" token that signals a benchmark NUMBER (a MEASUREMENT), NOT a
 # capability label ("prob1-4big") nor a VERSION ("FEMM 4.2", "release 6.2").
 # A measurement is: signed; or %-suffixed; or a physical unit (T/H/us/...); or a
-# decimal with >=2 fractional digits (0.2498, 269.62, 0.78) -- versions have a
+# decimal with >=2 fractional digits (0.2498, 312.45, 0.78) -- versions have a
 # single fractional digit (4.2, 6.2) and are excluded. Must follow a value
 # context char (space/=/() so a digit glued to letters ("prob1") does not count.
 _NUM = (r"(?<=[\s=(])"
@@ -275,7 +275,7 @@ PROVENANCE_RULES: list[tuple[re.Pattern, str]] = [
     (re.compile(r"\b" + _TOOL + r"\b[^\n|]{0,24}?" + _NUM, re.IGNORECASE),
      "commercial tool adjacent to a benchmark number"),
     # markdown VALUE-ROW: a table row led by a commercial tool whose later
-    # cell carries a number (e.g. '| commercial code (A-form) | 0.664661 T |').
+    # cell carries a number (e.g. '| commercial code (A-form) | 0.512345 T |').
     (re.compile(r"^\s*\|\s*" + _TOOL + r"\b[^\n]*\|\s*[-+]?\d", re.IGNORECASE),
      "commercial tool leads a benchmark table value-row"),
     (re.compile(r"\b" + _TOOL + r"\b\s*(?:<?-+>|==|<->|<=>)\s*"
@@ -500,9 +500,9 @@ def selftest() -> int:
         "vs FEMM rad=100.mat 0.78% of peak",
         "**+ real commercial solver 3-way (b2 0.0005 %)**",
         "ALL of #5-#12 directly confirmed against REAL commercial code",
-        "| commercial code (A-form)          | 0.664661 T | 0.30 %          |",
-        "NGSolve F_z = -4.842 N vs commercial code -4.930 N (~1.8 %)",
-        "=> commercial solver <-> NGSolve agree to 0.11 %.",
+        "| commercial code (A-form)          | 0.512345 T | 0.42 %          |",
+        "NGSolve F_z = -1.234 N vs commercial code -1.256 N (~1.8 %)",
+        "=> commercial solver <-> NGSolve agree to 0.27 %.",
         "every one a three-way agreement commercial code == analytic == NGSolve",
         "the lab's solver corpus (S:\\example-tool).",
         r"FEMM_DIR = r'W:\00_CAE\FEMM\example-case'",
