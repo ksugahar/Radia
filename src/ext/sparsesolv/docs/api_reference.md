@@ -14,7 +14,7 @@ from radia.sparsesolv_ngsolve import (
     CompactAMSPreconditionerImpl,        # Real AMS type (with Update())
     ComplexCompactAMSPreconditioner,     # Complex Re/Im fused AMS
     ComplexCompactAMSPreconditionerImpl, # Complex AMS type (with Update())
-    has_compact_ams,                     # Check Compact AMG/AMS availability
+    HasCompactAMS,                     # Check Compact AMG/AMS availability
 
     # Iterative Solvers
     SparseSolvSolver,      # Unified iterative solver (ICCG/CG/COCR)
@@ -331,12 +331,12 @@ for k in range(max_newton):
 
 ---
 
-## has_compact_ams
+## HasCompactAMS
 
 Compact AMG/AMSサポートが利用可能かどうかを確認する関数。
 
 ```python
-ssn.has_compact_ams()  # -> True if Compact AMG/AMS support is available
+ssn.HasCompactAMS()  # -> True if Compact AMG/AMS support is available
 ```
 
 ---

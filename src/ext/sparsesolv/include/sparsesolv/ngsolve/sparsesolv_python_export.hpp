@@ -1764,7 +1764,7 @@ surrogate), beta_zero and mixed_precision (real systems only). A complex
 wirebasket matrix S uses the real surrogate Re S + Im S.
 )raw_string");
 
-  m.def("has_compact_ams", []() { return true; },
+  m.def("HasCompactAMS", []() { return true; },
     "Returns True if Compact AMG/AMS support is available.");
 
   // Back-compat aliases (renamed 2026-06-27: CompactAMS -> HypreBasedAMS, since the algorithm IS HYPRE's

@@ -187,7 +187,7 @@ jobs:
         env:
           PYTHONPATH: '${{ github.workspace }}\src'
         run: |
-          python -c "import pathlib,radia.sparsesolv_ngsolve as s; p=pathlib.Path(s.__file__).resolve(); assert p.parent == (pathlib.Path.cwd()/'src'/'radia').resolve(), p; assert s.has_compact_ams(), 'AMS support missing'; print('tested native module:',p)"
+          python -c "import pathlib,radia.sparsesolv_ngsolve as s; p=pathlib.Path(s.__file__).resolve(); assert p.parent == (pathlib.Path.cwd()/'src'/'radia').resolve(), p; assert s.HasCompactAMS(), 'AMS support missing'; print('tested native module:',p)"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -c "import pathlib,importlib.machinery,radia.peec_matrices as p; assert isinstance(p.__loader__,importlib.machinery.ExtensionFileLoader), p.__file__; assert pathlib.Path(p.__file__).resolve().parent == (pathlib.Path.cwd()/'src'/'radia').resolve(); assert hasattr(p,'PEECBuilder'); print('tested PEEC module:',p.__file__)"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -145,14 +145,14 @@ def test_solver_workflow_builds_before_testing_on_hosted_windows():
     assert "head.repo.full_name == github.repository" in job["if"]
     script = "\n".join(step.get("run", "") for step in job["steps"])
     assert script.index("--target sparsesolv_ngsolve") < script.index("--profile sparsesolv")
-    assert "s.has_compact_ams()" in script
+    assert "s.HasCompactAMS()" in script
     assert "p.parent ==" in script
 
 
 def test_ams_unavailable_is_not_a_silent_skip():
     source = (ROOT / SUITE).read_text(encoding="utf-8")
     assert "pytest.skip(" not in source
-    assert source.count("assert has_compact_ams()") == 3
+    assert source.count("assert HasCompactAMS()") == 3
 
 
 @pytest.mark.parametrize("old,new,skip", [
