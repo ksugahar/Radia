@@ -331,7 +331,7 @@ def test_prepared_excitation_reuses_a_fixed_rhs_only_in_its_own_workflow(monkeyp
     monkeypatch.setattr(hdiv_gpu, "_applied_source", record_source)
     prepared._operator.solve_nonlinear_material = record_solve
     field = np.array([1., 2., 3.])
-    excitation = prepared.prepare_excitation(field)
+    excitation = prepared.PrepareExcitation(field)
     expected = assembled[0].copy()
     field[:] = 0.
     assembled[0][:] = np.nan
@@ -345,7 +345,7 @@ def test_prepared_excitation_reuses_a_fixed_rhs_only_in_its_own_workflow(monkeyp
     other._initialize("mesh.vol", law, 1, dict(hdiv_gpu.GRAM_ACA_PRESET), 1)
     with pytest.raises(ValueError, match="different HDiv workflow"):
         other.solve(excitation)
-    with pytest.raises(ValueError, match="requires prepare_excitation"):
+    with pytest.raises(ValueError, match="requires PrepareExcitation"):
         prepared.solve(field, excitation_scale=.9)
     with pytest.raises(ValueError, match="finite real scalar"):
         prepared.solve(excitation, excitation_scale=np.inf)

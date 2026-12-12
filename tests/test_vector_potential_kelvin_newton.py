@@ -58,7 +58,7 @@ def make_solver(mesh, source):
     exterior = dict(kelvin_region="kelvin", kelvin_radius=RADIUS, kelvin_center=CENTER)
     solver = VectorPotentialSolver(
         mesh, order=1, iron_domains="iron", **exterior)
-    solver.set_source_cf(source)
+    solver.SetSourceCoefficientFunction(source)
     return solver
 
 
@@ -73,7 +73,7 @@ def test_kelvin_newton_matches_picard():
         newton = make_solver(mesh, source)
         picard = make_solver(mesh, source)
         options = dict(tol=TOL, solver="direct", eps=EPS, verbose=False)
-        newton.solve_nonlinear_newton(BH, **options)
+        newton.SolveNonlinearNewton(BH, **options)
         picard.solve_nonlinear(BH, **options)
         assert picard._last_nonlinear_stats["converged"]
         actual, expected = newton.get_B(), picard.get_B()

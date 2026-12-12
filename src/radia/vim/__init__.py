@@ -72,9 +72,9 @@ from ._vim import (  # noqa: F401  (ngsolve.bem-style operator + .mat)
     DemagOperator,
     H1HodgeDemagOperator,
     build_charge_gram as _charge_gram_impl,
-    mesh_conformity_report,
+    MeshConformityReport,
 )
-from ._periodic_seam import check_periodic_seam_orientation, renumber_periodic_seam  # noqa: F401  (Periodic(HDiv) seam contract)
+from ._periodic_seam import check_periodic_seam_orientation, RenumberPeriodicSeam  # noqa: F401  (Periodic(HDiv) seam contract)
 from ._hysteresis import (  # noqa: F401  (B-input hysteresis stepping: ONE Gram build, per-step W-CG)
     EnergyStopMaterial,
 )
@@ -85,7 +85,7 @@ from ._coupled import (  # noqa: F401
     solve_coupled_hysteresis as _solve_coupled_hysteresis_impl,
     solve_coupled as _solve_coupled_impl,
 )
-from ._capabilities import HDivCapability, hdiv_capabilities  # noqa: F401
+from ._capabilities import HDivCapability, HDivCapabilities  # noqa: F401
 from ._eddy_hybrid import (  # noqa: F401  (reduced HCurl/T + surface-Omega/SIBC eddy-current VIM primitives)
     SkinDepth,
     EddySIBCApplicability,
@@ -203,15 +203,15 @@ from ._eddy_foster import (  # noqa: F401
 )
 from ._slab_eddy import (  # noqa: F401  (exact 1-D HDiv-MMM/HCurl-eddy validation reduction)
     ConductiveSlab,
-    parallel_slab_exact_response,
-    refine_parallel_slab_reduced,
+    ParallelSlabExactResponse,
+    RefineParallelSlabReduced,
     slab_surface_model,
     solve_parallel_slab_reduced,
 )
 from ._transient import (  # noqa: F401  (backward-Euler HDiv/HCurl transient driver)
-    save_transient_artifact,
-    solve_hdiv_hcurl_nonlinear_transient,
-    solve_hdiv_hcurl_transient,
+    SaveTransientArtifact,
+    SolveHDivHCurlNonlinearTransient,
+    SolveHDivHCurlTransient,
 )
 
 
@@ -245,13 +245,13 @@ for _new, _old in [
     ])
 
 __all__ = [
-    "mesh_conformity_report",
+    "MeshConformityReport",
     "DemagOperator", "H1HodgeDemagOperator", "ChargeGram",
     "EnergyStopMaterial",
     "EnvelopeStopVector3D",
     "CoupledBody", "SolveCoupled",
     "CoupledHistoryBody", "SolveCoupledHysteresis",
-    "HDivCapability", "hdiv_capabilities",
+    "HDivCapability", "HDivCapabilities",
     "SkinDepth", "EddySIBCApplicability",
     "EddyTracePolynomialDim", "EddyParentOrderLedger",
     "SampledCurrentBasis", "SampledCurrentMagneticField",
@@ -306,10 +306,10 @@ __all__ = [
     "SkinImpedance", "SIBCAdmittanceTail",
     "SIBCSchurTerminationImpedance", "SIBCSchurTerminationAdmittance",
     "ExternalVectorPotentialRHS",
-    "ConductiveSlab", "parallel_slab_exact_response",
+    "ConductiveSlab", "ParallelSlabExactResponse",
     "slab_surface_model", "solve_parallel_slab_reduced",
-    "refine_parallel_slab_reduced",
-    "solve_hdiv_hcurl_transient", "solve_hdiv_hcurl_nonlinear_transient",
-    "save_transient_artifact",
+    "RefineParallelSlabReduced",
+    "SolveHDivHCurlTransient", "SolveHDivHCurlNonlinearTransient",
+    "SaveTransientArtifact",
     "_nonlinear", "_vim", "_solve", "_radsolve", "_hysteresis",
 ]

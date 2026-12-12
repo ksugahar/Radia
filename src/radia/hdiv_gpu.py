@@ -163,7 +163,7 @@ class PreparedHDivNonlinear:
             self.close()
             raise
 
-    def prepare_excitation(self, applied_field):
+    def PrepareExcitation(self, applied_field):
         """Assemble a fixed field once and capture its weak RHS in this FE space.
 
         Pass the result to this object's solve with excitation_scale for changes
@@ -182,7 +182,7 @@ class PreparedHDivNonlinear:
         """Solve an applied H (A/m) and return coefficients, history and mean magnetization.
 
         Accept a uniform field, a CoefficientFunction or the result of
-        prepare_excitation. A non-unit excitation_scale requires a prepared
+        PrepareExcitation. A non-unit excitation_scale requires a prepared
         excitation and scales the RHS only, with the same nonlinear B-H law.
 
         Native Newton recertifies the original nonlinear equation. This is not
@@ -192,7 +192,7 @@ class PreparedHDivNonlinear:
                 or not math.isfinite(excitation_scale)):
             raise ValueError("excitation_scale must be a finite real scalar")
         if excitation_scale != 1.0 and not isinstance(applied_field, _PreparedExcitation):
-            raise ValueError("excitation_scale requires prepare_excitation")
+            raise ValueError("excitation_scale requires PrepareExcitation")
         if preconditioner not in ("reference-diagonal", "reference-chebyshev", "reference-chebyshev-graph"):
             raise ValueError("Unsupported explicit shared Newton preconditioner")
         for value, limit in ((tolerance, 1e-6), (linear_tolerance, 1e-4)):

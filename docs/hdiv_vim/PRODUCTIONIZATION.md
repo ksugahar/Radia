@@ -73,7 +73,7 @@ requires the explicit `RT=True` flag and is not implied by the `HDiv` name.
   converged mixed solution under fixed-Gram replay to machine precision.
   This promotes nonlinear skin coupling, not simultaneous bulk nonlinear B-H;
   the latter remains an explicit open item.
-- `radia.vim.hdiv_capabilities()` is the sole field/geometry-order table.  Do
+- `radia.vim.HDivCapabilities()` is the sole field/geometry-order table.  Do
   not derive geometry order from HDiv order with one cross-dimensional p+1
   rule; Policy 8 rejects duplicated arithmetic guards.
 - NGSolve spaces, coefficient functions, and bilinear forms are declared in

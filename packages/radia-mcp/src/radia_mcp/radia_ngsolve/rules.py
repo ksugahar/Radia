@@ -1381,9 +1381,9 @@ def check_coil_scalar_potential_as_lift(filepath: str, lines: List[str]) -> List
         a += mu * grad(u) * grad(v) * dx
         f += mu * H_s * grad(v) * dx          # H = H_s - grad(Omega)
 
-    Likewise ``ScalarPotentialSolver.solve_total_reduced_potential`` (the
+    Likewise ``ScalarPotentialSolver.SolveTotalReducedPotential`` (the
     Omega_s-lift two-scalar method) is broken for coil sources -- prefer
-    ``solve_single_potential`` / ``solve_nonlinear_newton`` (vector H_s).
+    ``SolveSinglePotential`` / ``SolveNonlinearNewton`` (vector H_s).
     """
     findings = []
     # The owner of the (deprecated/broken) method legitimately defines and
@@ -1392,7 +1392,7 @@ def check_coil_scalar_potential_as_lift(filepath: str, lines: List[str]) -> List
         return findings
     text = '\n'.join(lines)
     has_phi = bool(re.search(r"(?:FieldCoefficient|\brad(?:ia)?\.Field)\s*\([^)]*['\"]phi['\"]", text))
-    calls_total_reduced = 'solve_total_reduced_potential' in text
+    calls_total_reduced = 'SolveTotalReducedPotential' in text
     if not (has_phi or calls_total_reduced):
         return findings
 
@@ -1480,17 +1480,17 @@ def check_coil_scalar_potential_as_lift(filepath: str, lines: List[str]) -> List
                     ),
                 })
         # (b) the broken Omega_s-lift two-scalar method, called (not defined)
-        if 'solve_total_reduced_potential' in code and not code.lstrip().startswith('def '):
+        if 'SolveTotalReducedPotential' in code and not code.lstrip().startswith('def '):
             findings.append({
                 'line': i,
                 'severity': 'HIGH',
                 'rule': 'coil-scalar-potential-as-lift',
                 'message': (
-                    "solve_total_reduced_potential() (Omega_s-lift two-scalar) is broken "
+                    "SolveTotalReducedPotential() (Omega_s-lift two-scalar) is broken "
                     "for coil sources: it couples the coil via its MULTIVALUED scalar "
                     "potential Omega_s on the iron boundary -> ~100% wrong gap field "
-                    "(validated only on uniform sources). Use solve_single_potential / "
-                    "solve_nonlinear_newton, which use the vector H_s = FieldCoefficient(coil,'h')."
+                    "(validated only on uniform sources). Use SolveSinglePotential / "
+                    "SolveNonlinearNewton, which use the vector H_s = FieldCoefficient(coil,'h')."
                 ),
             })
     return findings

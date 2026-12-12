@@ -517,7 +517,7 @@ Vector potential formulation, particularly useful for coil problems.
 
 ## 3D Magnetostatic Reduced-A Newton
 
-Use `radia.vector_potential_solver.VectorPotentialSolver.solve_nonlinear_newton`
+Use `radia.vector_potential_solver.VectorPotentialSolver.SolveNonlinearNewton`
 with Radia 5.5.1 containing commit `9e16dc212` or a later release. Start
 from a checked mesh with persisted Kelvin point pairs, the `kelvin`
 material, the inversion radius and the exterior chart center.
@@ -530,16 +530,16 @@ solver = VectorPotentialSolver(
     mesh, iron_domains="iron", order=2, kelvin_region="kelvin",
     kelvin_radius=radius, kelvin_center=exterior_center,
 )
-solver.set_source_cf(B_source)
+solver.SetSourceCoefficientFunction(B_source)
 with ngsolve.TaskManager():
-    solver.solve_nonlinear_newton(bh_data, solver="sparsecholesky")
+    solver.SolveNonlinearNewton(bh_data, solver="sparsecholesky")
 B = solver.get_B()
 ```
 
 The exterior uses vacuum reluctivity times `(rho_prime/R)**2`.
 The source enters the iron energy only. If you need total B in the
 compactified exterior, supply its pulled-back source in
-`set_source_cf(..., kelvin_source_cf=...)`.
+`SetSourceCoefficientFunction(..., kelvin_source_cf=...)`.
 
 The historical accelerator magnet driver used `--formulation a --newton`
 with a periodic HCurl space and an element-sampled tangent (commit
@@ -2012,7 +2012,7 @@ solver = ScalarPotentialSolver(
     kelvin_radius=R,                   # inner sphere radius [m]
     kelvin_center=[cx, cy, cz])        # outer sphere center [m]
 
-solver.set_source_from_radia(coil)     # radia.Field -> H1 GridFunction (smooth)
+solver.SetSourceFromRadia(coil)     # radia.Field -> H1 GridFunction (smooth)
 solver.solve()                         # auto-selects total_reduced for Kelvin
 B_cf = solver.get_B()                  # per-material B CoefficientFunction
 
@@ -2031,13 +2031,13 @@ covered by `validation_test/open_boundary/test_omega_reduced_omega.py`.
 Cross-formulation field accuracy is owned by the maintained HDiv-MMM,
 reduced-A, and omega convergence artifacts under `validation_test/`.
 
-CAVEAT -- the source in the Kelvin exterior.  `set_source_from_radia` projects
+CAVEAT -- the source in the Kelvin exterior.  `SetSourceFromRadia` projects
 the Radia field onto the physical materials only and leaves the Kelvin region
 at ZERO.  That is fine while the coil field is small at rho'=R (the validated
 regime above), but it is NOT a general rule: for a background that does not
 decay before the Kelvin radius, dropping the exterior source costs exactly a
 factor 2/3.  See kelvin_transformation(topic="exterior_source") for the
-measured 3-route golden and for `set_source_cf` +
+measured 3-route golden and for `SetSourceCoefficientFunction` +
 `MakeReducedPotentialBackgroundCoefficientFunction`, which is the correct route in that
 case.
 
@@ -2069,9 +2069,9 @@ exterior. Omega (being a 0-form) vanishes at infinity, so the
 Kelvin-image-of-infinity (rho' = 0) naturally gives GND Dirichlet.
 
 **!! WARNING: the fully-reduced single-potential method
-(`ScalarPotentialSolver.solve_single_potential`) does NOT work for
+(`ScalarPotentialSolver.SolveSinglePotential`) does NOT work for
 coil sources with Kelvin.** It requires H_s defined in the Kelvin
-region via 1-form pullback, which `set_source_from_radia` does not
+region via 1-form pullback, which `SetSourceFromRadia` does not
 provide. Setting H_s=0 in Kelvin makes it worse (tested:
 99% error vs 43% baseline). The CORRECT pattern is the EMPY-style
 **total+reduced split** described below.
@@ -2122,7 +2122,7 @@ from radia.kelvin_source import KelvinPermeabilityFactor
 #     HIGH-LEVEL API (recommended):
 solver = ScalarPotentialSolver(mesh, iron_domains='iron', mu_r=100,
     kelvin_region='air_outer', kelvin_radius=R, kelvin_center=c)
-solver.set_source_from_radia(coil)   # builds Omega_s + H_s as GridFunctions
+solver.SetSourceFromRadia(coil)   # builds Omega_s + H_s as GridFunctions
 solver.solve()                        # auto-selects total_reduced
 B = solver.get_B()
 #
@@ -3466,7 +3466,7 @@ that straight forms (`a`, `b`) do not.  `H_s` is twisted, hence the minus in
 
 ## Known limitation of ScalarPotentialSolver
 
-`radia.scalar_potential_solver.ScalarPotentialSolver.set_source_from_radia`
+`radia.scalar_potential_solver.ScalarPotentialSolver.SetSourceFromRadia`
 projects the Radia source field onto physical materials only and leaves the
 Kelvin region at zero -- i.e. route **Z** above.  For a COMPACT coil well
 inside the Kelvin radius the resulting error tracks H_s at rho'=R and stays
@@ -3474,7 +3474,7 @@ small when the source has decayed sufficiently at that surface. For a background
 applied at infinity the
 same choice costs the full 1/3.  If your source is not small at the Kelvin
 radius, build H_s with `MakeReducedPotentialBackgroundCoefficientFunction` and pass it via
-`set_source_cf` instead.
+`SetSourceCoefficientFunction` instead.
 
 ## Rendered explanation (docs notebook)
 

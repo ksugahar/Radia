@@ -177,7 +177,7 @@ def solve_static_electromagnet_mixed_total_reduced_omega(
     """Solve one static electromagnet through the required H1 formulation.
 
     With ``bh_table`` the nonlinear iron is solved by the quadrature PCHIP
-    Newton of :func:`radia.mixed_omega_newton.solve_magnetostatic_mixed_total_reduced_omega_newton_kelvin`
+    Newton of :func:`radia.mixed_omega_newton.SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin`
     (orders one and two, residual backtracking; it replaced the Picard lanes on
     2026-09-30).  ``nonlinear_mu_r_initial`` is the scalar starting permeability,
     ``nonlinear_residual_tolerance`` bounds the free-DOF equation residual and
@@ -504,14 +504,14 @@ def solve_static_electromagnet_mixed_total_reduced_omega(
     else:
         if not domain.nonlinear_materials:
             raise ValueError("bh_table requires declared nonlinear_materials")
-        from .mixed_omega_newton import solve_magnetostatic_mixed_total_reduced_omega_newton_kelvin
+        from .mixed_omega_newton import SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin
 
         iteration_options = dict(residual_tolerance=float(nonlinear_residual_tolerance),
                                  material_bonus_intorder=nonlinear_material_bonus_intorder)
         if reduced_source_load != "volume":
             # Newton forwards it to its linear solve.
             iteration_options["reduced_source_load"] = reduced_source_load
-        result = solve_magnetostatic_mixed_total_reduced_omega_newton_kelvin(
+        result = SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
             mesh,
             source_h,
             source_potential,

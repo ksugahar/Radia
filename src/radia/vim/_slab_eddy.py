@@ -94,7 +94,7 @@ def slab_surface_model(
     }
 
 
-def parallel_slab_exact_response(slab: ConductiveSlab, frequency_hz: float) -> complex:
+def ParallelSlabExactResponse(slab: ConductiveSlab, frequency_hz: float) -> complex:
     """Return the exact complex effective relative permeability of the slab."""
 
     delta = _skin_depth(slab, frequency_hz)
@@ -178,7 +178,7 @@ def solve_parallel_slab_reduced(
     }
 
 
-def refine_parallel_slab_reduced(
+def RefineParallelSlabReduced(
     slab: ConductiveSlab,
     frequencies_hz: Iterable[float],
     *,

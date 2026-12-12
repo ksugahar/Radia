@@ -96,12 +96,12 @@ def validate_hdiv_configuration(dimension: int, vertex_counts, hdiv_order: int,
     return capability
 
 
-def hdiv_capabilities() -> tuple[HDivCapability, ...]:
+def HDivCapabilities() -> tuple[HDivCapability, ...]:
     """Return the immutable production capability table for docs/lint/tests."""
     return _CAPABILITIES
 
 
 __all__ = [
     "HDivCapability", "classify_hdiv_topology", "validate_hdiv_configuration",
-    "hdiv_capabilities",
+    "HDivCapabilities",
 ]

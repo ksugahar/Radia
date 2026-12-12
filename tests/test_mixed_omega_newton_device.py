@@ -2,7 +2,7 @@
 
 Guards: the device tangent and its preconditioner stay consistent with the CPU linearization, through
 the host-evaluated point tensor and its update on every Newton step, for the production entry
-``solve_magnetostatic_mixed_total_reduced_omega_newton_kelvin(..., Backend="gpu")``.
+``SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(..., Backend="gpu")``.
 Assumes: the nonlinear residual stays the same host quadrature in both routes, so identical stopping
 tests hold on identical inputs. SOLUTION_REL on B and FIRST_STEP_REL on the residual after the first
 Newton step are PROPOSED detectors; the CPU direct solve is the reference, not validation of the
@@ -20,7 +20,7 @@ import pytest
 
 ng = pytest.importorskip("ngsolve")
 
-from radia.mixed_omega_newton import solve_magnetostatic_mixed_total_reduced_omega_newton_kelvin as solve
+from radia.mixed_omega_newton import SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin as solve
 
 SOLUTION_REL = 1e-6
 FIRST_STEP_REL = 1e-6

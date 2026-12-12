@@ -81,12 +81,12 @@ def test_harmonic_balance_reports_nonconvergence_instead_of_nominal_mode_count()
 def test_play_state_is_committed_only_after_acceptance_and_cycle_loss_is_positive():
     eta = np.arange(10, dtype=float) * 300.0
     play = radia.PrandtlIshlinskiiMaterial(eta=eta, w=np.full(10, 140.0))
-    committed = play.fresh_state(1)
+    committed = play.FreshState(1)
     trial_field = np.array([1800.0])
 
     first_trial = play.M(trial_field, committed)
     second_trial = play.M(trial_field, committed)
-    np.testing.assert_array_equal(committed, play.fresh_state(1))
+    np.testing.assert_array_equal(committed, play.FreshState(1))
     np.testing.assert_allclose(second_trial, first_trial, rtol=0.0, atol=0.0)
 
     peak = 2400.0

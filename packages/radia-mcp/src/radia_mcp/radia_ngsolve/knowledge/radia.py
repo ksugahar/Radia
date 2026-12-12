@@ -1760,13 +1760,13 @@ from radia.scalar_potential_solver import ScalarPotentialSolver
 solver = ScalarPotentialSolver(mesh, iron_domains='iron', mu_r=1000, order=2)
 
 # Source from Radia object (voxel interpolation)
-solver.set_source_from_radia(radia_obj, resolution=31)
+solver.SetSourceFromRadia(radia_obj, resolution=31)
 
 # Or from callback
-solver.set_source_from_callback(lambda x,y,z: (Hx, Hy, Hz), resolution=31)
+solver.SetSourceFromCallback(lambda x,y,z: (Hx, Hy, Hz), resolution=31)
 
 # Or from CoefficientFunction directly
-solver.set_source_cf(H_source_cf)
+solver.SetSourceCoefficientFunction(H_source_cf)
 
 # Solve
 solver.solve(method='auto')  # 'single' if mu_r<5000, 'two' otherwise
@@ -1813,14 +1813,14 @@ variable (H = H_s - grad(phi)). The energy density uses B(H), not H(B).
 
 ```python
 import numpy as np
-from radia.scalar_potential_solver import ScalarPotentialSolver, sample_bh_constitutive_response
+from radia.scalar_potential_solver import ScalarPotentialSolver, SampleFluxDensityFieldStrengthConstitutiveResponse
 
 bh_data = np.loadtxt('BH.txt')            # rows [H in A/m, B in T], H strictly increasing
 # The production law: monotone PCHIP B(H) through the magnetization, vacuum
 # slope beyond the last row, and the matching coenergy w(H) = int_0^H B dH'.
-response = sample_bh_constitutive_response(bh_data, np.linspace(0.0, 2.0e5, 401))
+response = SampleFluxDensityFieldStrengthConstitutiveResponse(bh_data, np.linspace(0.0, 2.0e5, 401))
 # ... build `solver = ScalarPotentialSolver(...)` for the model, then
-# solver.solve_nonlinear_newton(bh_data) assembles SymbolicEnergy from this law.
+# solver.SolveNonlinearNewton(bh_data) assembles SymbolicEnergy from this law.
 ```
 
 A hand-built `BSpline(2, [0] + H_data, B_data)` is not this law: it is not
@@ -1849,7 +1849,7 @@ solver = ScalarPotentialSolver(
     mesh, iron_domains='iron', order=2,
     kelvin_region='kelvin', kelvin_radius=AIR_R,
     kelvin_center=SPHERE_CENTER)
-solver.set_source_from_radia(coil, resolution=51)
+solver.SetSourceFromRadia(coil, resolution=51)
 
 # Build SymbolicEnergy form
 H_s = solver._H_source_cf  # VoxelCoefficient from Radia
@@ -1946,7 +1946,7 @@ converged solution as initial guess for the next level:
 ```python
 for AT in range(1000, 21000, 1000):
     coil = build_radia_coil(AT)
-    solver.set_source_from_radia(coil, resolution=51)
+    solver.SetSourceFromRadia(coil, resolution=51)
     # ... rebuild a with new H_s ...
     # sol.vec keeps previous converged state -> fast convergence
     # Newton iteration (typically 3-5 iterations after first level)
@@ -1979,7 +1979,7 @@ vector field, NOT a scalar potential phi.
 ScalarPotentialSolver computes it automatically:
 
 ```python
-solver.set_source_from_radia(coil, resolution=51)
+solver.SetSourceFromRadia(coil, resolution=51)
 # Internally: radia.Field(coil, 'h', grid_points) -> VoxelCoefficient
 ```
 
@@ -1988,11 +1988,11 @@ Resolution 31-51 points per axis is typically sufficient.
 Alternative source methods:
 ```python
 # From a callback function
-solver.set_source_from_callback(
+solver.SetSourceFromCallback(
     lambda x, y, z: (Hx, Hy, Hz), resolution=31)
 
 # From an existing NGSolve CoefficientFunction
-solver.set_source_cf(H_source_coefficient_function)
+solver.SetSourceCoefficientFunction(H_source_coefficient_function)
 ```
 
 ### Nonlinear Solver API
@@ -2002,10 +2002,10 @@ solver = ScalarPotentialSolver(
     mesh, iron_domains='iron', order=2,
     kelvin_region='kelvin', kelvin_radius=0.3,
     kelvin_center=[0, 0.07, 0])
-solver.set_source_from_radia(coil, resolution=51)
+solver.SetSourceFromRadia(coil, resolution=51)
 
 # Newton (RECOMMENDED) -- quadratic convergence, ~30 iterations
-phi = solver.solve_nonlinear_newton(
+phi = solver.SolveNonlinearNewton(
     bh_data=bh_data,   # [[H(A/m), B(T)], ...]
     tol=1e-4,
     maxiter=80,
@@ -2108,19 +2108,19 @@ and the numerical evidence for Kelvin reduced-A Newton.
 from radia.vector_potential_solver import VectorPotentialSolver
 
 solver = VectorPotentialSolver(mesh, iron_domains='iron', mu_r=1000.0, order=2)
-solver.set_source_from_radia(coil, resolution=41)
+solver.SetSourceFromRadia(coil, resolution=41)
 
 # Linear solve
 solver.solve_linear(dirichlet='outer')
 
 # Nonlinear Newton (RECOMMENDED)
-solver.solve_nonlinear_newton(bh_data=bh_data, tol=1e-4, maxiter=50, dirichlet='outer')
+solver.SolveNonlinearNewton(bh_data=bh_data, tol=1e-4, maxiter=50, dirichlet='outer')
 
 # Nonlinear Picard
 solver.solve_nonlinear(bh_data=bh_data, tol=1e-4, maxiter=50, relax=0.3, dirichlet='outer')
 
 # Hysteresis (Hantila polarization method, energy play model)
-solver.solve_hysteresis(mat_factory, tol=1e-3, maxiter=60, alpha=500.0,
+solver.SolveHysteresis(mat_factory, tol=1e-3, maxiter=60, alpha=500.0,
                         dirichlet='outer', relax=0.5)
 
 # Results
@@ -2159,8 +2159,8 @@ from radia.scalar_potential_solver import ScalarPotentialSolver
 solver_S = ScalarPotentialSolver(mesh, iron_domains='iron', order=2,
                                   kelvin_region='kelvin', kelvin_radius=R,
                                   kelvin_center=center)
-solver_S.set_source_from_radia(coil, resolution=41)
-solver_S.solve_hysteresis(mat_factory, tol=1e-3, maxiter=60,
+solver_S.SetSourceFromRadia(coil, resolution=41)
+solver_S.SolveHysteresis(mat_factory, tol=1e-3, maxiter=60,
                           alpha=500.0, dirichlet='outer', relax=0.5)
 ```
 
@@ -2182,15 +2182,15 @@ solver_S.solve_hysteresis(mat_factory, tol=1e-3, maxiter=60,
 
 ## FEM -> Radia Analytical Field Pipeline (Beam Tracking)
 
-After solve_hysteresis(), the solved per-element magnetization M can be
+After SolveHysteresis(), the solved per-element magnetization M can be
 exported to Radia objects for exact analytical field evaluation in the gap
 (no mesh needed, no cancellation error):
 
 ```python
 # 1. Solve hysteresis
 solver = VectorPotentialSolver(mesh, iron_domains='iron', mu_r=1000.0, order=2)
-solver.set_source_from_radia(coil)
-solver.solve_hysteresis(mat_factory, alpha=500.0, relax=0.5)
+solver.SetSourceFromRadia(coil)
+solver.SolveHysteresis(mat_factory, alpha=500.0, relax=0.5)
 
 # 2. Export to Radia (iron M + coil combined)
 combined = solver.to_radia(coil=coil)
@@ -2212,7 +2212,7 @@ B_voxel = radia.FieldCoefficient(combined, 'b').as_voxel_cf(mesh, resolution=61)
 - Arbitrary evaluation points without element search
 
 **API**:
-- `solver.get_M_per_element()` -> dict {el_nr: [Mx, My, Mz]} in A/m
+- `solver.GetMagnetizationPerElement()` -> dict {el_nr: [Mx, My, Mz]} in A/m
 - `solver.to_radia(coil=None)` -> Radia container handle
 - Available on both VectorPotentialSolver and ScalarPotentialSolver
 

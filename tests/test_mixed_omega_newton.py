@@ -6,7 +6,7 @@ import pytest
 
 ng = pytest.importorskip('ngsolve')
 from radia.mixed_omega_newton import (
-    solve_magnetostatic_mixed_total_reduced_omega_newton_kelvin as solve,
+    SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin as solve,
     MixedOmegaNewtonNotConverged)
 
 

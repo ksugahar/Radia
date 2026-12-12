@@ -29,7 +29,7 @@ sys.path.insert(0, str(HERE))
 import ngsolve as ng  # noqa: E402
 
 import qmag_case as Q  # noqa: E402
-from radia.vim import mesh_conformity_report  # noqa: E402
+from radia.vim import MeshConformityReport  # noqa: E402
 
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -57,7 +57,7 @@ def main(argv=None) -> int:
         Q.export_vol(journal, vol, order=options.order, cubit_bin=options.cubit_bin)
         with ng.TaskManager():
             mesh = ng.Mesh(str(vol))
-        conformity = mesh_conformity_report(mesh)
+        conformity = MeshConformityReport(mesh)
         if not conformity["conforming"]:
             raise RuntimeError(f"{vol}: non-conforming mesh {conformity}")
         check_vol = shutil.which("check-vol")

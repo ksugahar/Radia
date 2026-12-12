@@ -390,7 +390,7 @@ def solve_reduced_a(
         kelvin_radius=kelvin_radius,
         kelvin_center=kelvin_center,
     )
-    solver.set_source_cf(radia.FieldCoefficient(coil, "b"))
+    solver.SetSourceCoefficientFunction(radia.FieldCoefficient(coil, "b"))
     with ng.TaskManager():
         if nonlinear:
             solution = solver.solve_nonlinear(

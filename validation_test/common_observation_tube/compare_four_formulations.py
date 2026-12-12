@@ -295,7 +295,7 @@ def reduced_a_engine(order=2):
     solver = VectorPotentialSolver(
         mesh, iron_domains="iron", mu_r=MODEL["mu_r"], order=order
     )
-    solver.set_source_cf(ng.CF((0.0, MODEL["applied_b_t"], 0.0)))
+    solver.SetSourceCoefficientFunction(ng.CF((0.0, MODEL["applied_b_t"], 0.0)))
     with ng.TaskManager():
         # ``.*`` would also match the named iron-air interfaces and would
         # incorrectly clamp tangential A_r there, eliminating the reaction

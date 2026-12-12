@@ -1,6 +1,6 @@
 """Reduced-A Newton and linear paths integrate a non-polynomial source alike.
 
-Guards: ``VectorPotentialSolver.solve_nonlinear_newton`` integrates the source
+Guards: ``VectorPotentialSolver.SolveNonlinearNewton`` integrates the source
 field B_s with the same quadrature as ``solve_linear`` for the same
 ``bonus_intorder``. In the linear B-H range the two paths must then give the
 same per-element iron B. With the default energy quadrature the Newton path
@@ -94,12 +94,12 @@ def test_newton_matches_linear_per_iron_element(element, order):
 
     with ng.TaskManager():
         linear = VectorPotentialSolver(mesh, mu_r_dict={"iron": MU_R_FIRST_SEGMENT}, order=order)
-        linear.set_source_cf(source)
+        linear.SetSourceCoefficientFunction(source)
         linear.solve_linear(dirichlet="outer", solver="direct")
         b_linear = iron_means(linear.get_B())
         newton = VectorPotentialSolver(mesh, iron_domains="iron", order=order)
-        newton.set_source_cf(source)
-        newton.solve_nonlinear_newton(BH, dirichlet="outer", solver="direct",
+        newton.SetSourceCoefficientFunction(source)
+        newton.SolveNonlinearNewton(BH, dirichlet="outer", solver="direct",
                                       tol=1e-12, verbose=False)
         b_newton = iron_means(newton.get_B())
 
@@ -114,6 +114,6 @@ def test_newton_matches_linear_per_iron_element(element, order):
 def test_newton_rejects_negative_bonus_intorder():
     mesh = ng.Mesh(ng.unit_cube.GenerateMesh(maxh=1.0))
     solver = VectorPotentialSolver(mesh, iron_domains=mesh.GetMaterials()[0], order=1)
-    solver.set_source_cf(ng.CF((0.1, 0.0, 0.0)))
+    solver.SetSourceCoefficientFunction(ng.CF((0.1, 0.0, 0.0)))
     with pytest.raises(ValueError, match="bonus_intorder"):
-        solver.solve_nonlinear_newton(BH, bonus_intorder=-1, verbose=False)
+        solver.SolveNonlinearNewton(BH, bonus_intorder=-1, verbose=False)

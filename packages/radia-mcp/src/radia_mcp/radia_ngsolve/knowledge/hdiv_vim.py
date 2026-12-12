@@ -771,7 +771,7 @@ Current direction:
   persistent-field paths, including mapped/non-affine and curved-Q2 pure HEX
   BDM2 through the cancellation-preserving composite ChargeGram.  Mapped HEX
   BDM2 shape derivatives remain fail-loud.  Planar BDM1 is supported through
-  Q2 and planar BDM2 through Q3.  `radia.vim.hdiv_capabilities()` is the sole
+  Q2 and planar BDM2 through Q3.  `radia.vim.HDivCapabilities()` is the sole
   order-pair table; geometry order is not inferred from one global p+1 rule.
 - Fixed/given 3D magnetization: source-owned HDiv projection and native C++
   field coupling for BDM1/BDM2 TET/HEX/WEDGE, including Curve(2)

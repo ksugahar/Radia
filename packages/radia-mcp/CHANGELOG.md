@@ -276,7 +276,7 @@ crystallized as its own package.
   unreferenced `radia_ngsolve.hysteresis_knowledge` module is removed.
 - B-H knowledge states that an NGSolve `BSpline` is zero beyond its last knot
   and needs a vacuum tail, points scalar-potential users to
-  `ScalarPotentialSolver.solve_nonlinear_newton` and the monotone PCHIP of
+  `ScalarPotentialSolver.SolveNonlinearNewton` and the monotone PCHIP of
   `radia.bh_law`, and fixes the `BSpline(order, knots, values)` call in the
   air-gap motor workflow.
 - Optional dependencies match the imports: `gmsh` adds NumPy/SciPy/Matplotlib,

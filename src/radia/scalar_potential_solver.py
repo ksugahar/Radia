@@ -24,7 +24,7 @@ Usage:
         mesh, mu_r_dict={'iron': 1000}, order=3,
         kelvin_region='kelvin', kelvin_radius=0.3,
         kelvin_center=[0, 0.07, 0])
-    solver.set_source_from_radia(coil)
+    solver.SetSourceFromRadia(coil)
     solver.solve(dirichlet='outer')
     B_cf = solver.get_B()
 
@@ -148,7 +148,7 @@ def _build_bh_coenergy_interpolator(bh_data):
     return coenergy_of_H
 
 
-def sample_bh_constitutive_response(bh_data, h_values):
+def SampleFluxDensityFieldStrengthConstitutiveResponse(bh_data, h_values):
     """Evaluate the production isotropic B-H law on an explicit SI grid.
 
     The returned response binds the imported knots separately from the
@@ -436,7 +436,7 @@ class ScalarPotentialSolver:
         self._H_source_cf = None
         self._radia_obj = None
         # Precomputed source CFs for total+reduced solver (built eagerly
-        # in set_source_from_radia while the Radia handle is alive)
+        # in SetSourceFromRadia while the Radia handle is alive)
         self._Omega_s_cf = None   # scalar VoxelCoefficient
         self._Bs_cf = None        # vector CF = MU_0 * H_source_cf
 
@@ -449,7 +449,7 @@ class ScalarPotentialSolver:
     # Source field setup
     # ------------------------------------------------------------------
 
-    def set_source_from_radia(self, radia_obj, resolution=None):
+    def SetSourceFromRadia(self, radia_obj, resolution=None):
         """Set source field from a Radia object.
 
         Evaluates ``radia.Field('h')`` and ``radia.Field('phi')`` at mesh DoF
@@ -560,7 +560,7 @@ class ScalarPotentialSolver:
         self._Bs_cf = MU_0 * self._H_source_gf
         self._Omega_s_cf = self._Omega_s_gf
 
-    def set_source_from_callback(self, h_func, resolution=41):
+    def SetSourceFromCallback(self, h_func, resolution=41):
         """Set source field H_s from a Python callback.
 
         Parameters
@@ -614,7 +614,7 @@ class ScalarPotentialSolver:
             H_field = H_field.reshape(-1, 3)
         else:
             warnings.warn(
-                "set_source_from_callback: h_func is not NumPy-vectorized; "
+                "SetSourceFromCallback: h_func is not NumPy-vectorized; "
                 "falling back to np.vectorize wrapper "
                 "(~50-200x slower at resolution=41). "
                 "Make h_func accept ndarrays of x, y, z and return "
@@ -636,7 +636,7 @@ class ScalarPotentialSolver:
 
         self._H_source_cf = CF(tuple(cfs))
 
-    def set_source_cf(self, H_source_cf):
+    def SetSourceCoefficientFunction(self, H_source_cf):
         """Set source field H_s directly from an NGSolve CoefficientFunction.
 
         Parameters
@@ -650,7 +650,7 @@ class ScalarPotentialSolver:
     # Single-potential solver (reduced potential)
     # ------------------------------------------------------------------
 
-    def solve_single_potential(self, dirichlet='default'):
+    def SolveSinglePotential(self, dirichlet='default'):
         """Solve using a single reduced potential on the full domain.
 
         Finds phi in H1 satisfying:
@@ -670,7 +670,7 @@ class ScalarPotentialSolver:
                              grad, dx, x, y, z, sqrt, Preconditioner)
 
         if self._H_source_cf is None:
-            raise RuntimeError("Set source field first (set_source_from_radia)")
+            raise RuntimeError("Set source field first (SetSourceFromRadia)")
 
         mu_cf = (self._build_mu_cf_with_kelvin()
                  if self._kelvin_region else self._build_mu_cf())
@@ -731,7 +731,7 @@ class ScalarPotentialSolver:
                              grad, dx, CF, x, y, z, sqrt, Preconditioner)
 
         if self._H_source_cf is None:
-            raise RuntimeError("Set source field first (set_source_from_radia)")
+            raise RuntimeError("Set source field first (SetSourceFromRadia)")
 
         iron_re = '|'.join(self.iron_domains)
 
@@ -810,7 +810,7 @@ class ScalarPotentialSolver:
     # Total+reduced split (EMPY pattern) — required for Kelvin + coil
     # ------------------------------------------------------------------
 
-    def solve_total_reduced_potential(self, dirichlet='GND',
+    def SolveTotalReducedPotential(self, dirichlet='GND',
                                       iron_boundary='default'):
         """Solve using EMPY-style total+reduced split with Kelvin.
 
@@ -824,7 +824,7 @@ class ScalarPotentialSolver:
         coil-driven C-yoke; uniform-source Omega_s = H0*z, being single-valued,
         works -- which is the ONLY case this method was ever validated on).
 
-        Use ``solve_single_potential`` / ``solve_nonlinear_newton`` instead:
+        Use ``SolveSinglePotential`` / ``SolveNonlinearNewton`` instead:
         they drive the reduced potential with the single-valued VECTOR source
         H_s = radia.FieldCoefficient(coil,'h') in a VOLUME integral (H = H_s - grad Omega),
         exactly as the production ``calc_accel_magnet.py`` pipeline does -- that
@@ -842,7 +842,7 @@ class ScalarPotentialSolver:
         Kelvin region receives NO source term.
 
         All source CFs (Omega_s, B_s) are pre-built by
-        ``set_source_from_radia`` — this method uses only NGSolve CFs,
+        ``SetSourceFromRadia`` — this method uses only NGSolve CFs,
         no Radia calls.
 
         Parameters
@@ -867,18 +867,18 @@ class ScalarPotentialSolver:
 
         if self._H_source_cf is None:
             raise RuntimeError(
-                "Set source first via set_source_from_radia()")
+                "Set source first via SetSourceFromRadia()")
         if not self._kelvin_region:
             raise RuntimeError(
-                "solve_total_reduced_potential requires Kelvin "
+                "SolveTotalReducedPotential requires Kelvin "
                 "configuration (kelvin_region, kelvin_radius, "
                 "kelvin_center)")
         if self._Omega_s_cf is None:
             raise RuntimeError(
-                "Omega_s not built — set_source_from_radia must be "
+                "Omega_s not built — SetSourceFromRadia must be "
                 "called with Kelvin configured")
 
-        # Use pre-built CFs from set_source_from_radia
+        # Use pre-built CFs from SetSourceFromRadia
         Omega_s_cf = self._Omega_s_cf
         Bs_cf = self._Bs_cf
 
@@ -1050,11 +1050,11 @@ class ScalarPotentialSolver:
                 method = 'single'
 
         if method == 'single':
-            return self.solve_single_potential(**kwargs)
+            return self.SolveSinglePotential(**kwargs)
         elif method == 'two':
             return self._solve_two_potential(**kwargs)
         elif method == 'total_reduced':
-            return self.solve_total_reduced_potential(**kwargs)
+            return self.SolveTotalReducedPotential(**kwargs)
         else:
             raise ValueError(
                 "method must be 'single', 'two', "
@@ -1114,7 +1114,7 @@ class ScalarPotentialSolver:
     # Nonlinear solver (Newton + SymbolicEnergy)
     # ------------------------------------------------------------------
 
-    def solve_nonlinear_newton(self, bh_data, tol=1e-4, maxiter=50,
+    def SolveNonlinearNewton(self, bh_data, tol=1e-4, maxiter=50,
                                dirichlet='default', verbose=True):
         """Newton iteration with SymbolicEnergy for nonlinear B-H curve.
 
@@ -1279,7 +1279,7 @@ class ScalarPotentialSolver:
     # Hysteresis solver (energy play model, Picard iteration)
     # ------------------------------------------------------------------
 
-    def solve_hysteresis(self, mat_factory, tol=1e-4, maxiter=50, alpha=500.0,
+    def SolveHysteresis(self, mat_factory, tol=1e-4, maxiter=50, alpha=500.0,
                          dirichlet='default', verbose=True, relax=0.0):
         """Polarization-method Picard iteration with energy hysteresis material.
 
@@ -1540,7 +1540,7 @@ class ScalarPotentialSolver:
         B_gf.Set(self._B_cf)
         return B_gf
 
-    def get_M_per_element(self):
+    def GetMagnetizationPerElement(self):
         """Get per-element magnetization from hysteresis solve.
 
         Returns
@@ -1549,14 +1549,14 @@ class ScalarPotentialSolver:
             {element_nr: [Mx, My, Mz]} in A/m.
         """
         if not hasattr(self, '_M_per_element') or self._M_per_element is None:
-            raise RuntimeError("Call solve_hysteresis() first")
+            raise RuntimeError("Call SolveHysteresis() first")
         return self._M_per_element
 
     def to_radia(self, coil=None):
         """Convert solved magnetization to Radia objects for analytical field.
 
         Creates Radia Tetrahedron/Hexahedron elements with per-element
-        magnetization from solve_hysteresis(). The resulting Radia objects
+        magnetization from SolveHysteresis(). The resulting Radia objects
         evaluate B using exact analytical surface charge formulas -- no mesh
         needed in the gap region.
 
@@ -1572,7 +1572,7 @@ class ScalarPotentialSolver:
         """
         import radia
 
-        M_dict = self.get_M_per_element()
+        M_dict = self.GetMagnetizationPerElement()
 
         container = radia.Compound.FromMesh(
             self.mesh,

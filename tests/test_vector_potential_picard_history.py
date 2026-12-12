@@ -41,7 +41,7 @@ def _solve(mesh, **overrides):
     solver = VectorPotentialSolver(mesh, iron_domains="iron", mu_r=1000.0, order=1)
     # A source that drives the block into the knee of the table, with a tolerance
     # tight enough that the damped Picard loop needs a genuine iteration count.
-    solver.set_source_cf(ng.CoefficientFunction((0.0, 0.0, 1.3)))
+    solver.SetSourceCoefficientFunction(ng.CoefficientFunction((0.0, 0.0, 1.3)))
     settings = dict(tol=1.0e-6, maxiter=80, relax=0.3, dirichlet="outer",
                     verbose=False, solver="direct")
     settings.update(overrides)
@@ -107,7 +107,7 @@ def test_reduced_a_does_not_clip_rising_permeability_targets(monkeypatch):
     monkeypatch.setattr(ConstrainedAndersonAccelerator, "step", record_step)
     mesh = _iron_in_air()
     solver = VectorPotentialSolver(mesh, iron_domains="iron", mu_r=1000.0, order=1)
-    solver.set_source_cf(ng.CoefficientFunction((0.0, 0.0, 0.1)))
+    solver.SetSourceCoefficientFunction(ng.CoefficientFunction((0.0, 0.0, 0.1)))
     table = get_esrf_bh_table(7)
     with ng.TaskManager():
         solver.solve_nonlinear(table, maxiter=2, tol=1e-12, relax=0.1,

@@ -50,11 +50,11 @@ def test_switching_source_discards_previous_kelvin_source(monkeypatch, source_ki
     value = selector(1)
     value.mesh = types.SimpleNamespace(ngmesh=types.SimpleNamespace(
         bounding_box=((0, 0, 0), (1, 1, 1))))
-    value.set_source_cf(object(), kelvin_source_cf=object())
+    value.SetSourceCoefficientFunction(object(), kelvin_source_cf=object())
     if source_kind == "radia":
-        value.set_source_from_radia(1, resolution=2, bbox=[[0, 1]] * 3)
+        value.SetSourceFromRadia(1, resolution=2, bbox=[[0, 1]] * 3)
     else:
-        value.set_source_from_callback(
+        value.SetSourceFromCallback(
             lambda x, y, z: np.column_stack((x, y, z)), resolution=2)
     assert value._kelvin_source_cf is None
     assert len(value._B_source_cf) == 3
@@ -112,7 +112,7 @@ def test_periodic_kelvin_accepts_explicit_order_one_ams():
 def test_gauge_defaults_are_stable_and_shared_across_solve_paths():
     assert MODULE.DEFAULT_GAUGE_EPSILON == pytest.approx(1.0e-6)
     for method_name in (
-        "solve_linear", "solve_nonlinear", "solve_nonlinear_newton"
+        "solve_linear", "solve_nonlinear", "SolveNonlinearNewton"
     ):
         signature = inspect.signature(getattr(VectorPotentialSolver, method_name))
         assert signature.parameters["eps"].default == pytest.approx(1.0e-6)
@@ -137,7 +137,7 @@ def test_gauge_rejects_non_positive_or_non_finite_values(eps):
 def test_nonlinear_reduced_a_assembles_split_gauge_coefficients():
     source = MODULE_PATH.read_text(encoding="utf-8")
     nonlinear = source.split("def solve_nonlinear(", 1)[1].split(
-        "def solve_hysteresis(", 1
+        "def SolveHysteresis(", 1
     )[0]
 
     assert "physical_gauge_coeff = physical_eps * nu_air" in nonlinear
@@ -148,7 +148,7 @@ def test_nonlinear_reduced_a_assembles_split_gauge_coefficients():
 
 def test_newton_reduced_a_uses_vacuum_scaled_gauge_energy():
     source = MODULE_PATH.read_text(encoding="utf-8")
-    newton = source.split("def solve_nonlinear_newton(", 1)[1].split(
+    newton = source.split("def SolveNonlinearNewton(", 1)[1].split(
         "def solve_nonlinear(", 1
     )[0]
 
@@ -160,7 +160,7 @@ def test_newton_reduced_a_uses_vacuum_scaled_gauge_energy():
 def test_linear_solve_has_finite_solution_and_true_residual_gate():
     source = MODULE_PATH.read_text(encoding="utf-8")
     linear = source.split("def solve_linear(", 1)[1].split(
-        "def solve_nonlinear_newton(", 1
+        "def SolveNonlinearNewton(", 1
     )[0]
 
     assert "np.all(np.isfinite(solution_values))" in linear

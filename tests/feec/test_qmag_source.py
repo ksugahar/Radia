@@ -152,7 +152,7 @@ for name in ("ngsolve", "numpy", "radia", "qmag_case"):
     sys.modules[name] = types.ModuleType(name)
 sys.modules["radia"].__file__ = {str(repo / "src/radia/__init__.py")!r}
 sys.modules["radia"].__path__ = []
-# This intentionally old module does not expose mesh_conformity_report.
+# This intentionally old module does not expose MeshConformityReport.
 sys.modules["radia.vim"] = types.ModuleType("radia.vim")
 sys.argv = [{str(runner)!r}, "--radia-source", "installed"]
 runpy.run_path({str(runner)!r}, run_name="__main__")

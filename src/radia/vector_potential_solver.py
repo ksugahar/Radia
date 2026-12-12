@@ -20,7 +20,7 @@ Usage:
     from radia.vector_potential_solver import VectorPotentialSolver
 
     solver = VectorPotentialSolver(mesh, mu_r_dict={'iron': 1000}, order=2)
-    solver.set_source_from_radia(coil, resolution=41)
+    solver.SetSourceFromRadia(coil, resolution=41)
     solver.solve_linear(dirichlet='outer')
     B_cf = solver.get_B()
 
@@ -279,7 +279,7 @@ class VectorPotentialSolver:
     # Source field setup
     # ------------------------------------------------------------------
 
-    def set_source_from_radia(self, radia_obj, resolution=41, bbox=None):
+    def SetSourceFromRadia(self, radia_obj, resolution=41, bbox=None):
         """Set source field B_s from a Radia coil object.
 
         Computes B_s on a voxel grid via ``radia.Field(obj, 'b', points)``
@@ -329,9 +329,9 @@ class VectorPotentialSolver:
             data = np.ascontiguousarray(data.transpose(2, 1, 0))
             cfs.append(VoxelCoefficient(start, end, data, linear=True))
 
-        self.set_source_cf(CF(tuple(cfs)))
+        self.SetSourceCoefficientFunction(CF(tuple(cfs)))
 
-    def set_source_from_callback(self, b_func, resolution=41):
+    def SetSourceFromCallback(self, b_func, resolution=41):
         """Set source field B_s from a Python callback.
 
         Parameters
@@ -385,7 +385,7 @@ class VectorPotentialSolver:
             B_field = B_field.reshape(-1, 3)
         else:
             warnings.warn(
-                "set_source_from_callback: b_func is not NumPy-vectorized; "
+                "SetSourceFromCallback: b_func is not NumPy-vectorized; "
                 "falling back to np.vectorize wrapper "
                 "(~50-200x slower at resolution=41). "
                 "Make b_func accept ndarrays of x, y, z and return "
@@ -405,7 +405,7 @@ class VectorPotentialSolver:
             data = np.ascontiguousarray(data.transpose(2, 1, 0))
             cfs.append(VoxelCoefficient(start, end, data, linear=True))
 
-        self.set_source_cf(CF(tuple(cfs)))
+        self.SetSourceCoefficientFunction(CF(tuple(cfs)))
 
     def _total_flux_density(self, reaction_cf):
         """Total B, with the Kelvin material handled explicitly.
@@ -433,7 +433,7 @@ class VectorPotentialSolver:
                 default=total[component]))
         return CoefficientFunction(tuple(components))
 
-    def set_source_cf(self, B_source_cf, kelvin_source_cf=None):
+    def SetSourceCoefficientFunction(self, B_source_cf, kelvin_source_cf=None):
         """Set source field B_s directly from an NGSolve CoefficientFunction.
 
         ``kelvin_source_cf`` is the SAME source pulled back into the Kelvin
@@ -637,7 +637,7 @@ class VectorPotentialSolver:
         from ngsolve.krylovspace import CGSolver
 
         if self._B_source_cf is None:
-            raise RuntimeError("Set source field first (set_source_from_radia)")
+            raise RuntimeError("Set source field first (SetSourceFromRadia)")
 
         nu_cf = self._build_nu_cf()
         nu_0 = 1.0 / MU_0
@@ -744,7 +744,7 @@ class VectorPotentialSolver:
     # Newton nonlinear solver (coenergy)
     # ------------------------------------------------------------------
 
-    def solve_nonlinear_newton(self, bh_data, tol=1e-4, maxiter=50,
+    def SolveNonlinearNewton(self, bh_data, tol=1e-4, maxiter=50,
                                dirichlet='default', verbose=True,
                                solver='auto', eps=DEFAULT_GAUGE_EPSILON,
                                *, bonus_intorder=0, ams_solve_context=nullcontext):
@@ -1343,7 +1343,7 @@ class VectorPotentialSolver:
     # Hysteresis solver (Hantila polarization method for A_r)
     # ------------------------------------------------------------------
 
-    def solve_hysteresis(self, mat_factory, tol=1e-4, maxiter=50, alpha=500.0,
+    def SolveHysteresis(self, mat_factory, tol=1e-4, maxiter=50, alpha=500.0,
                          dirichlet='default', verbose=True, solver='auto',
                          relax=0.0, *, ams_solve_context=nullcontext):
         """Hantila polarization iteration for A_r with energy hysteresis.
@@ -1586,7 +1586,7 @@ class VectorPotentialSolver:
         B = B_s + curl(A_r).
         """
         if self._B_cf is None:
-            raise RuntimeError("Call solve_linear() or solve_nonlinear_newton() first")
+            raise RuntimeError("Call solve_linear() or SolveNonlinearNewton() first")
         return self._B_cf
 
     def get_H(self):
@@ -1595,13 +1595,13 @@ class VectorPotentialSolver:
         H = nu * B.
         """
         if self._H_cf is None:
-            raise RuntimeError("Call solve_linear() or solve_nonlinear_newton() first")
+            raise RuntimeError("Call solve_linear() or SolveNonlinearNewton() first")
         return self._H_cf
 
     def get_A(self):
         """Get reduced vector potential GridFunction (HCurl)."""
         if self._A_gf is None:
-            raise RuntimeError("Call solve_linear() or solve_nonlinear_newton() first")
+            raise RuntimeError("Call solve_linear() or SolveNonlinearNewton() first")
         return self._A_gf
 
     def project_to_hdiv(self, order=None):
@@ -1629,7 +1629,7 @@ class VectorPotentialSolver:
         B_gf.Set(self._B_cf)
         return B_gf
 
-    def get_M_per_element(self):
+    def GetMagnetizationPerElement(self):
         """Get per-element magnetization from hysteresis solve.
 
         Returns
@@ -1638,14 +1638,14 @@ class VectorPotentialSolver:
             {element_nr: [Mx, My, Mz]} in A/m.
         """
         if not hasattr(self, '_M_per_element') or self._M_per_element is None:
-            raise RuntimeError("Call solve_hysteresis() first")
+            raise RuntimeError("Call SolveHysteresis() first")
         return self._M_per_element
 
     def to_radia(self, coil=None):
         """Convert solved magnetization to Radia objects for analytical field.
 
         Creates Radia Tetrahedron/Hexahedron elements with per-element
-        magnetization from solve_hysteresis(). The resulting Radia objects
+        magnetization from SolveHysteresis(). The resulting Radia objects
         evaluate B using exact analytical surface charge formulas -- no mesh
         needed in the gap region.
 
@@ -1661,7 +1661,7 @@ class VectorPotentialSolver:
         """
         import radia
 
-        M_dict = self.get_M_per_element()
+        M_dict = self.GetMagnetizationPerElement()
 
         container = radia.Compound.FromMesh(
             self.mesh,

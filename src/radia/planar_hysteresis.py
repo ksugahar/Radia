@@ -4,7 +4,7 @@ A soft-magnetic body with a Prandtl-Ishlinskii play law (``PrandtlIshlinskiiMate
 through a sequence of applied fields; at each step the demagnetising fixed point M = play(H0 + N M) is
 solved by NEWTON on the dense demag operator N (``planar_aniso._dense_demag_operator``, assembled on the SHARED
 planar_charges kernel).  The play's INCREMENTAL susceptibility (>= 0 even on the descending branch) keeps
-the Newton Jacobian I - diag(chi_inc) N well-conditioned -- a secant-chi Picard would see negative chi
+the Newton Jacobian I - diag(ChiIncident) N well-conditioned -- a secant-chi Picard would see negative chi
 near coercivity and break.  Because N comes from the shared kernel, this stays aligned with the
 HDiv-VIM planar layer.
 
@@ -38,7 +38,7 @@ def _newton(play, Nxx, H0, p, m_init, tol, maxit):
         F = M - play.M(H, p)
         if np.linalg.norm(F) < tol * max(np.linalg.norm(M), 1.0):
             break
-        J = np.eye(n) - (play.chi_inc(H, p)[:, None] * Nxx)
+        J = np.eye(n) - (play.ChiIncident(H, p)[:, None] * Nxx)
         M = M - np.linalg.solve(J, F)
     else:
         raise RuntimeError("planar_hysteresis: Newton did NOT converge in %d iters (residual %.2e) -- "
@@ -56,7 +56,7 @@ def _solve_hysteresis_demag(mesh, play, H_ext_seq, ngauss=6, newton_tol=1e-10, n
     n = len(areas)
     Nxx = _dense_demag_operator(mesh, centroids, ngauss)[0::2, 0::2]     # x-field from x-magnetisation block
     w = areas / areas.sum()
-    p = play.fresh_state(n)
+    p = play.FreshState(n)
     M = np.zeros(n)
     M_avg = np.empty(len(H_ext_seq))
     for i, Hext in enumerate(H_ext_seq):

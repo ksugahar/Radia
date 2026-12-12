@@ -238,9 +238,9 @@ def _validate_reduced_a_newton(request):
             mesh, iron_domains="iron", order=order, kelvin_region="kelvin",
             kelvin_radius=radius, kelvin_center=center,
         )
-        solver.set_source_cf(ng.CF((0.0, 0.0, background)))
+        solver.SetSourceCoefficientFunction(ng.CF((0.0, 0.0, background)))
         try:
-            solution = solver.solve_nonlinear_newton(
+            solution = solver.SolveNonlinearNewton(
                 bh, solver="sparsecholesky", tol=1e-12, verbose=False
             )
         except NotImplementedError as exc:
@@ -263,7 +263,7 @@ def _validate_reduced_a_newton(request):
         "request": normalized,
         "request_sha256": _sha256(normalized),
         "three_dimensional": {
-            "route": "VectorPotentialSolver.solve_nonlinear_newton",
+            "route": "VectorPotentialSolver.SolveNonlinearNewton",
             "linear_solver": "sparsecholesky", "radia_version": radia.__version__,
             "ndof": solution.space.ndof, "volume_elements": mesh.ne,
             "exact_iron_Bz_T": exact, "relative_iron_field_l2": relative_error,

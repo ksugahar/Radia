@@ -58,7 +58,7 @@ def _point_tangent(mesh, table, nonlinear, linear_mu_cf, iron_h, mu0):
 
 
 @_memoize_linked_source
-def solve_magnetostatic_mixed_total_reduced_omega_newton_kelvin(
+def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
         mesh, H_s, source_potential, R_K, offset, *, bh_table,
         nonlinear_materials, reduced_materials, total_materials,
         interface_boundary, order=1, mu_r_initial=1000.0,

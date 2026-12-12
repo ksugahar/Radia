@@ -18,7 +18,7 @@ def test_hdiv_source_projection_is_autodiffdiff_compatible():
 
     mesh = _unit_mesh()
     solver = VectorPotentialSolver(mesh, iron_domains="iron", order=1)
-    solver.set_source_cf(ng.CF((ng.x, 2 * ng.y, 3 * ng.z)))
+    solver.SetSourceCoefficientFunction(ng.CF((ng.x, 2 * ng.y, 3 * ng.z)))
     with ng.TaskManager():
         source = solver._materialize_source_hdiv(order=1)
 
@@ -54,7 +54,7 @@ def test_hdiv_source_projection_satisfies_weak_l2_equations():
     mesh = _unit_mesh()
     source_cf = ng.CF((ng.exp(ng.x), ng.sin(ng.y), ng.cos(ng.z)))
     solver = VectorPotentialSolver(mesh, iron_domains="iron", order=1)
-    solver.set_source_cf(source_cf)
+    solver.SetSourceCoefficientFunction(source_cf)
     with ng.TaskManager():
         source = solver._materialize_source_hdiv(order=1)
         trial = source.space.TrialFunction()
@@ -81,7 +81,7 @@ def test_hdiv_source_projection_requires_a_source_and_positive_order():
         solver._materialize_source_hdiv()
     import ngsolve as ng
 
-    solver.set_source_cf(ng.CF((0.0, 0.0, 0.0)))
+    solver.SetSourceCoefficientFunction(ng.CF((0.0, 0.0, 0.0)))
     with pytest.raises(ValueError, match="at least one"):
         solver._materialize_source_hdiv(order=0)
     with pytest.raises(ValueError, match="tolerance"):
@@ -100,7 +100,7 @@ def test_hdiv_source_projection_persists_failed_cg_diagnostics():
     from radia.vector_potential_solver import VectorPotentialSolver
 
     solver = VectorPotentialSolver(_unit_mesh(), iron_domains="iron", order=1)
-    solver.set_source_cf(ng.CF((ng.exp(ng.x), ng.sin(ng.y), ng.cos(ng.z))))
+    solver.SetSourceCoefficientFunction(ng.CF((ng.exp(ng.x), ng.sin(ng.y), ng.cos(ng.z))))
     with ng.TaskManager(), pytest.raises(RuntimeError) as captured:
         solver._materialize_source_hdiv(order=1, tol=1.0e-30, maxiter=1)
     diagnostics = solver._source_projection_diagnostics

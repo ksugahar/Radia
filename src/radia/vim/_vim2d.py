@@ -32,8 +32,8 @@ import scipy.sparse as sp
 from ._vim import build_charge_gram
 from ._capabilities import validate_hdiv_configuration
 import radia._radia_pybind as _rp
-from radia.planar_materials import law_from_table as _law_from_table
-from radia.planar_materials import per_region_chi, per_region_law
+from radia.planar_materials import LawFromTable as _law_from_table
+from radia.planar_materials import PerRegionChi, PerRegionLaw
 
 from radia import MU0 as _MU0
 
@@ -361,7 +361,7 @@ def solve_planar_demag(mesh, mu_r=None, H_ext=None, bh_table=None, *, magnets=No
     mu_ext = body.project(H_ext)
     if isinstance(mu_r, dict):
         regions = [element.mat for element in mesh.Elements(ng.VOL)]
-        susceptibility = per_region_chi(regions, mu_r)
+        susceptibility = PerRegionChi(regions, mu_r)
         if np.all(susceptibility == susceptibility[0]):
             m = body.solve_linear(susceptibility[0], mu_ext)
         else:
@@ -375,7 +375,7 @@ def solve_planar_demag(mesh, mu_r=None, H_ext=None, bh_table=None, *, magnets=No
     else:
         if isinstance(bh_table, dict):
             regions = [element.mat for element in mesh.Elements(ng.VOL)]
-            M_of_h, chi_sec, _ = per_region_law(regions, bh_table)
+            M_of_h, chi_sec, _ = PerRegionLaw(regions, bh_table)
         else:
             M_of_h, chi_sec, _ = _law_from_table(bh_table)
         m, _, iters, res = body.solve_nonlinear(M_of_h, chi_sec, mu_ext,

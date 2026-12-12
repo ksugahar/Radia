@@ -36,8 +36,8 @@ def test_newton_postprocessing_keeps_high_field_constitutive_response(source_b):
         mesh = MakeStructured3DMesh(hexes=False, nx=1, ny=1, nz=1)
         material = mesh.GetMaterials()[0]
         solver = VectorPotentialSolver(mesh, iron_domains=material, order=1)
-        solver.set_source_cf(ng.CF((source_b, 0.0, 0.0)))
-        solver.solve_nonlinear_newton(
+        solver.SetSourceCoefficientFunction(ng.CF((source_b, 0.0, 0.0)))
+        solver.SolveNonlinearNewton(
             [[0.0, 0.0], [100.0, 0.2], [1000.0, 1.0], [1.0e6, 3.0]],
             solver="direct", maxiter=3, tol=1e-10, verbose=False)
         point = mesh(0.23, 0.31, 0.41)

@@ -90,7 +90,7 @@ def test_linear_law_matches_the_independent_linear_solve(box_mesh):
                              linear_solver="direct")
     assert result["stats"]["iterations"] <= 2
     vps = VectorPotentialSolver(box_mesh, mu_r_dict={"iron": mu_r}, order=1)
-    vps.set_source_cf(ng.CF((0.0, 0.0, 0.8)))
+    vps.SetSourceCoefficientFunction(ng.CF((0.0, 0.0, 0.8)))
     with ng.TaskManager():
         vps.solve_linear(dirichlet="outer", solver="direct")
     expected = np.asarray([[float(c) for c in vps.get_B()(box_mesh(*p))] for p in POINTS])
@@ -163,7 +163,7 @@ def test_vector_potential_solver_entry(box_mesh):
     from radia.vector_potential_solver import VectorPotentialSolver
 
     vps = VectorPotentialSolver(box_mesh, mu_r_dict={"iron": 1000.0}, order=1)
-    vps.set_source_cf(ng.CF((0.0, 0.0, 0.8)))
+    vps.SetSourceCoefficientFunction(ng.CF((0.0, 0.0, 0.8)))
     vps._solve_nonlinear_newton_p1(TABLE, dirichlet="outer", newton_tolerance=1e-9, field_tolerance=1e-6)
     values = np.asarray([[float(c) for c in vps.get_B()(box_mesh(*p))] for p in POINTS])
     np.testing.assert_allclose(values, reduced(box_mesh)["observation_B_T"], rtol=1e-12, atol=1e-14)

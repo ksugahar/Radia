@@ -113,7 +113,7 @@ def test_reduced_a_explicit_sparsecholesky_matches_direct_field(method):
     fields = []
     for backend in ("sparsecholesky", "direct"):
         solver = VectorPotentialSolver(mesh, iron_domains="iron", mu_r=10, order=1)
-        solver.set_source_cf(ng.CF((0, 0, ng.x)))
+        solver.SetSourceCoefficientFunction(ng.CF((0, 0, ng.x)))
         if method == "linear":
             solver.solve_linear(dirichlet=".*", solver=backend, eps=1e-3)
             stats = solver._last_linear_stats

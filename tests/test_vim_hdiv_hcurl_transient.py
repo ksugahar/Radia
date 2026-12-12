@@ -10,8 +10,8 @@ from radia.vim import (
     CoupleHybridVIMWithHDivMMM,
     MagnetizationBasis,
     SampledCurrentBasis,
-    save_transient_artifact,
-    solve_hdiv_hcurl_transient,
+    SaveTransientArtifact,
+    SolveHDivHCurlTransient,
 )
 
 
@@ -69,7 +69,7 @@ def _two_magnet_mode_system():
 
 def test_backward_euler_records_all_steps_and_energy_observables():
     system = _system()
-    result = solve_hdiv_hcurl_transient(
+    result = SolveHDivHCurlTransient(
         system,
         [0.0, 1.0e-3, 2.0e-3, 3.0e-3],
         magnetic_operator=np.asarray([[2.0]]),
@@ -105,7 +105,7 @@ def test_transient_accepts_a_moved_system_provider():
         calls.append((step, time_s, tuple(previous["magnetization"])))
         return _system()
 
-    result = solve_hdiv_hcurl_transient(
+    result = SolveHDivHCurlTransient(
         provider,
         [0.0, 1.0e-3, 2.0e-3],
         magnetic_rhs=np.asarray([1.0]),
@@ -117,7 +117,7 @@ def test_transient_accepts_a_moved_system_provider():
 
 
 def test_nonzero_initial_state_counts_first_operator_motion_work():
-    result = solve_hdiv_hcurl_transient(
+    result = SolveHDivHCurlTransient(
         _system(),
         [0.0, 1.0e-3],
         magnetic_operator=lambda step, time_s, previous: np.asarray([[2.0 + step]]),
@@ -135,7 +135,7 @@ def test_nonzero_initial_state_counts_first_operator_motion_work():
 
 def test_complex_surface_impedance_is_rejected_for_local_time_driver():
     with pytest.raises(ValueError, match="convolution-quadrature"):
-        solve_hdiv_hcurl_transient(
+        SolveHDivHCurlTransient(
             _system(),
             [0.0, 1.0e-3],
             magnetic_operator=np.asarray([[2.0]]),
@@ -147,7 +147,7 @@ def test_complex_surface_impedance_is_rejected_for_local_time_driver():
 
 def test_energy_inconsistent_operator_is_rejected_by_default():
     with pytest.raises(RuntimeError, match="energy balance mixed norm"):
-        solve_hdiv_hcurl_transient(
+        SolveHDivHCurlTransient(
             _two_magnet_mode_system(),
             [0.0, 1.0e-3],
             magnetic_operator=np.asarray([[2.0, 10.0], [-10.0, 2.0]]),
@@ -159,7 +159,7 @@ def test_energy_inconsistent_operator_is_rejected_by_default():
 
 
 def test_transient_artifact_is_json_safe(tmp_path):
-    result = solve_hdiv_hcurl_transient(
+    result = SolveHDivHCurlTransient(
         _system(),
         [0.0, 1.0e-3],
         magnetic_operator=np.asarray([[2.0]]),
@@ -167,7 +167,7 @@ def test_transient_artifact_is_json_safe(tmp_path):
         mu=1.0,
     )
     path = tmp_path / "transient.json"
-    save_transient_artifact(
+    SaveTransientArtifact(
         result,
         path,
         metadata={"case_id": "manufactured", "accepted": np.bool_(True)},

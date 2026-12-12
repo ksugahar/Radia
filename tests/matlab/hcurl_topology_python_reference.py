@@ -24,8 +24,8 @@ import radia._radia_pybind as _rp  # noqa: E402
 from radia.hcurl_topology_optimization import (  # noqa: E402
     HCurlConductivityInterpolation,
     HCurlJouleLoadCase,
-    linearize_hcurl_multifrequency_activation_joule_loss,
-    linearize_hcurl_multifrequency_joule_loss,
+    LinearizeHCurlMultifrequencyActivationJouleLoss,
+    LinearizeHCurlMultifrequencyJouleLoss,
 )
 from radia.vim._hcurl_tet_interaction import HCurlHMatrixOperator  # noqa: E402
 from radia.vim._vim import _f64_buffer, _i32_buffer, _outer_tet  # noqa: E402
@@ -139,7 +139,7 @@ def build_reference():
         frequencies[index], rhs[:, index], weights[index],
         rhs_jacobian[:, :, index],
     ) for index in range(len(frequencies)))
-    shape_result = linearize_hcurl_multifrequency_joule_loss(
+    shape_result = LinearizeHCurlMultifrequencyJouleLoss(
         inductance=operator, resistance=resistance,
         resistance_jacobian=resistance_jacobian,
         cell_vertex_velocities=velocity, load_cases=cases,
@@ -152,7 +152,7 @@ def build_reference():
          [0.12, 0.05, 1.2]],
     ])
     conductivity = HCurlConductivityInterpolation(5.0, 0.4, 2.3)
-    activation_result = linearize_hcurl_multifrequency_activation_joule_loss(
+    activation_result = LinearizeHCurlMultifrequencyActivationJouleLoss(
         inductance=operator, cell_curl_grams=cell_curl_grams,
         activation=activation, load_cases=cases, conductivity=conductivity,
         inductance_power=activation_power,

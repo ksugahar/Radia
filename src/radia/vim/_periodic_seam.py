@@ -7,7 +7,7 @@ trace map only when each slave face orders its vertices like the image of its
 master face.  On other numberings the tie targets the wrong face or the wrong
 face-mode orientation, and the reduced space silently loses the exact periodic
 field.  ``check_periodic_seam_orientation`` rejects such meshes.
-``renumber_periodic_seam`` returns a copy whose seam numbering satisfies the
+``RenumberPeriodicSeam`` returns a copy whose seam numbering satisfies the
 contract on every face type.
 """
 
@@ -82,11 +82,11 @@ def check_periodic_seam_orientation(mesh, boundaries):
         raise ValueError(
             "radia.Solve: %d of %d periodic seam face pairs order their vertex numbers differently from their image; "
             "NGSolve Periodic(HDiv) would tie those faces to the wrong face or face-mode orientation and silently "
-            "change the reduced space. Renumber the mesh with radia.vim.renumber_periodic_seam(mesh, %r) first."
+            "change the reduced space. Renumber the mesh with radia.vim.RenumberPeriodicSeam(mesh, %r) first."
             % (misoriented, total, tuple(boundaries)))
 
 
-def renumber_periodic_seam(mesh, boundaries=("periodic_min", "periodic_max")):
+def RenumberPeriodicSeam(mesh, boundaries=("periodic_min", "periodic_max")):
     """A copy of a linear netgen mesh whose slave seam vertices follow their masters' order.
 
     Every non-slave vertex keeps its number.  The slave vertices keep their set of
@@ -103,23 +103,23 @@ def renumber_periodic_seam(mesh, boundaries=("periodic_min", "periodic_max")):
         mesh = ng.Mesh(mesh)
     source = mesh.ngmesh
     if source.dim != 3:
-        raise ValueError("renumber_periodic_seam: needs a 3D mesh")
+        raise ValueError("RenumberPeriodicSeam: needs a 3D mesh")
     if source.GetCurveOrder() > 1:
-        raise ValueError("renumber_periodic_seam: curved meshes are not supported; renumber before curving")
+        raise ValueError("RenumberPeriodicSeam: curved meshes are not supported; renumber before curving")
     geometry = source.GetGeometry()
     if geometry is not None and type(geometry).__name__ != "NetgenGeometry":
-        raise ValueError("renumber_periodic_seam: a mesh bound to %s geometry would lose it; renumber the plain .vol"
+        raise ValueError("RenumberPeriodicSeam: a mesh bound to %s geometry would lose it; renumber the plain .vol"
                          % type(geometry).__name__)
     if len(source.Elements0D()):
-        raise ValueError("renumber_periodic_seam: 0D elements are not supported")
+        raise ValueError("RenumberPeriodicSeam: 0D elements are not supported")
     faces = _seam_faces(mesh, boundaries)
     vertex_map = periodic_seam_vertex_map(
         source, {name: {v for face in faces[name] for v in face} for name in boundaries}, boundaries)
     if not vertex_map:
-        raise ValueError("renumber_periodic_seam: no PERIODIC identification joins %r" % (boundaries,))
+        raise ValueError("RenumberPeriodicSeam: no PERIODIC identification joins %r" % (boundaries,))
     slaves = set(vertex_map.values())
     if slaves & set(vertex_map):
-        raise ValueError("renumber_periodic_seam: a seam vertex is both master and slave")
+        raise ValueError("RenumberPeriodicSeam: a seam vertex is both master and slave")
     count = len(source.Points())
     new = {v: v for v in range(1, count + 1)}
     for number, master in zip(sorted(slaves), sorted(vertex_map)):
@@ -128,7 +128,7 @@ def renumber_periodic_seam(mesh, boundaries=("periodic_min", "periodic_max")):
 
     def renumbered(element):
         if len(element.points) != len(element.vertices):
-            raise ValueError("renumber_periodic_seam: second-order elements are not supported")
+            raise ValueError("RenumberPeriodicSeam: second-order elements are not supported")
         return [new[int(p.nr)] for p in element.vertices]
 
     target = Mesh(dim=3)
@@ -154,5 +154,5 @@ def renumber_periodic_seam(mesh, boundaries=("periodic_min", "periodic_max")):
         target.AddPointIdentification(new[a], new[b], identnr=int(identnr), type=source.GetIdentificationType(int(identnr)))
     result = ng.Mesh(target)
     if periodic_seam_misoriented_faces(result, boundaries)[0]:
-        raise AssertionError("renumber_periodic_seam: the renumbered seam is still misoriented")
+        raise AssertionError("RenumberPeriodicSeam: the renumbered seam is still misoriented")
     return result

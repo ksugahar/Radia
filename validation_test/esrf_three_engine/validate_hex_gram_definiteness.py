@@ -241,8 +241,8 @@ def lobpcg_generalized(G, M_geom, n_face, k, maxiter, seed=6):
 
 
 def mesh_conformity(mesh) -> dict:
-    """Hanging facets / duplicated boundary faces (see ``radia.vim.mesh_conformity_report``)."""
-    return vim.mesh_conformity_report(mesh)
+    """Hanging facets / duplicated boundary faces (see ``radia.vim.MeshConformityReport``)."""
+    return vim.MeshConformityReport(mesh)
 
 
 def main(argv=None) -> int:

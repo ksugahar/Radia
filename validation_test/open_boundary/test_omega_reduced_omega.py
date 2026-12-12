@@ -93,7 +93,7 @@ class TestOmegaReducedOmegaKelvin:
             mesh, iron_domains='iron', mu_r=MU_R, order=FE_ORDER,
             kelvin_region='air_outer', kelvin_radius=PHYS_R,
             kelvin_center=list(KELVIN_CENTER))
-        solver.set_source_from_radia(coil)
+        solver.SetSourceFromRadia(coil)
         with TaskManager():
             solver.solve()
         return solver, mesh

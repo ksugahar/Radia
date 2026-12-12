@@ -82,7 +82,7 @@ class HCurlConductivityInterpolation:
         return sigma, dsigma
 
 
-def linearize_hcurl_multifrequency_joule_loss(
+def LinearizeHCurlMultifrequencyJouleLoss(
     *, inductance, resistance, resistance_jacobian, cell_vertex_velocities,
     load_cases,
 ) -> HCurlMultiFrequencyJouleLinearization:
@@ -162,7 +162,7 @@ def linearize_hcurl_multifrequency_joule_loss(
     )
 
 
-def linearize_hcurl_multifrequency_activation_joule_loss(
+def LinearizeHCurlMultifrequencyActivationJouleLoss(
     *, inductance, cell_curl_grams, activation, load_cases, conductivity,
     inductance_power=1.0,
 ) -> HCurlMultiFrequencyJouleLinearization:
@@ -261,7 +261,7 @@ def _ngsolve_cellwise_coefficient(mesh, values, materials=None):
     return field, tuple(elements)
 
 
-def assemble_ngsolve_hcurl_resistance_shape_tangents(
+def AssembleNGSolveHCurlResistanceShapeTangents(
     fes, vectors, deformation_modes, *, conductivity=1.0, definedon=None
 ) -> HCurlResistanceLinearization:
     """Assemble reduced ``R`` and analytic HCurl-Piola geometry tangents."""
@@ -304,7 +304,7 @@ def assemble_ngsolve_hcurl_resistance_shape_tangents(
     return HCurlResistanceLinearization(reduced, jacobian)
 
 
-def linearize_hcurl_joule_loss_from_ngsolve(
+def LinearizeHCurlJouleLossFromNGSolve(
     *, mesh, fes, vectors, interaction, deformation_modes, frequency_hz,
     rhs, conductivity=1.0, rhs_jacobian=None, materials=None,
 ) -> HCurlJouleAdjointLinearization:
@@ -315,13 +315,13 @@ def linearize_hcurl_joule_loss_from_ngsolve(
     if not isinstance(inductance, HCurlHMatrixOperator):
         raise NotImplementedError("analytic shape adjoints require matrix_free=True")
     modes = tuple(deformation_modes)
-    resistance = assemble_ngsolve_hcurl_resistance_shape_tangents(
+    resistance = AssembleNGSolveHCurlResistanceShapeTangents(
         fes, vectors, modes, conductivity=conductivity, definedon=materials
     )
     subtet_velocity = SampleNgsolveHCurlCellSubtetVelocities(
         mesh, modes, interaction, materials=materials
     )
-    return linearize_hcurl_multifrequency_joule_loss(
+    return LinearizeHCurlMultifrequencyJouleLoss(
         inductance=inductance, resistance=resistance.matrix,
         resistance_jacobian=resistance.jacobian,
         cell_vertex_velocities=subtet_velocity,
@@ -331,7 +331,7 @@ def linearize_hcurl_joule_loss_from_ngsolve(
     ).cases[0]
 
 
-def linearize_hcurl_multifrequency_joule_loss_from_ngsolve(
+def LinearizeHCurlMultifrequencyJouleLossFromNGSolve(
     *, mesh, fes, vectors, interaction, deformation_modes, load_cases,
     conductivity=1.0, materials=None,
 ) -> HCurlMultiFrequencyJouleLinearization:
@@ -350,20 +350,20 @@ def linearize_hcurl_multifrequency_joule_loss_from_ngsolve(
     if not cases:
         raise ValueError("load_cases must not be empty")
     modes = tuple(deformation_modes)
-    resistance = assemble_ngsolve_hcurl_resistance_shape_tangents(
+    resistance = AssembleNGSolveHCurlResistanceShapeTangents(
         fes, vectors, modes, conductivity=conductivity, definedon=materials
     )
     subtet_velocity = SampleNgsolveHCurlCellSubtetVelocities(
         mesh, modes, interaction, materials=materials
     )
-    return linearize_hcurl_multifrequency_joule_loss(
+    return LinearizeHCurlMultifrequencyJouleLoss(
         inductance=inductance, resistance=resistance.matrix,
         resistance_jacobian=resistance.jacobian,
         cell_vertex_velocities=subtet_velocity, load_cases=cases,
     )
 
 
-def linearize_hcurl_multifrequency_activation_joule_loss_from_ngsolve(
+def LinearizeHCurlMultifrequencyActivationJouleLossFromNGSolve(
     *, mesh, fes, vectors, interaction, activation, load_cases,
     conductivity, inductance_power=1.0, materials=None,
 ) -> HCurlMultiFrequencyJouleLinearization:
@@ -459,7 +459,7 @@ def linearize_hcurl_multifrequency_activation_joule_loss_from_ngsolve(
     )
 
 
-def linearize_and_solve_hcurl_sheet_joule_lp(
+def LinearizeAndSolveHCurlSheetJouleLinearProgram(
     *, state, mesh, fes, vectors, interaction, deformation_modes, load_cases,
     design_mode_jacobian, area, volume_max, displacement_move,
     thickness_move, activation_move, thickness_bounds,
@@ -476,7 +476,7 @@ def linearize_and_solve_hcurl_sheet_joule_lp(
     """
     from .sheet_metal_optimization import solve_sheet_metal_lp
 
-    linearization = linearize_hcurl_multifrequency_joule_loss_from_ngsolve(
+    linearization = LinearizeHCurlMultifrequencyJouleLossFromNGSolve(
         mesh=mesh, fes=fes, vectors=vectors, interaction=interaction,
         deformation_modes=deformation_modes, load_cases=load_cases,
         conductivity=conductivity, materials=materials,
@@ -503,14 +503,14 @@ def linearize_and_solve_hcurl_sheet_joule_lp(
     return HCurlSheetLPStep(linearization, update)
 
 
-def linearize_and_solve_hcurl_activation_sheet_joule_lp(
+def LinearizeAndSolveHCurlActivationSheetJouleLinearProgram(
     *, state, mesh, fes, vectors, interaction, load_cases, conductivity,
     area, volume_max, activation_move, inductance_power=1.0, materials=None,
 ) -> HCurlSheetLPStep:
     """Close pure material-topology sensitivities into activation-only LP."""
     from .sheet_metal_optimization import solve_sheet_metal_lp
 
-    linearization = linearize_hcurl_multifrequency_activation_joule_loss_from_ngsolve(
+    linearization = LinearizeHCurlMultifrequencyActivationJouleLossFromNGSolve(
         mesh=mesh, fes=fes, vectors=vectors, interaction=interaction,
         activation=state.activation, load_cases=load_cases,
         conductivity=conductivity, inductance_power=inductance_power,
@@ -531,14 +531,14 @@ def linearize_and_solve_hcurl_activation_sheet_joule_lp(
     return HCurlSheetLPStep(linearization, update)
 
 
-def optimize_hcurl_eddy_bubble_hex_sheet(
+def OptimizeHCurlEddyBubbleHexahedralSheet(
     initial_state, *, build_step_inputs, **hex_driver_options,
 ):
     """Run the deform-first/Cubit HEX driver with HCurl Joule adjoints.
 
     ``build_step_inputs(state)`` rebuilds the NGSolve/HCurl objects owned by
     the application after each deformation or remesh and returns keyword
-    arguments for :func:`linearize_and_solve_hcurl_sheet_joule_lp`.  The
+    arguments for :func:`LinearizeAndSolveHCurlSheetJouleLinearProgram`.  The
     returned step already exposes the ``.update`` contract consumed by the
     shared HEX-sheet driver.
     """
@@ -553,14 +553,14 @@ def optimize_hcurl_eddy_bubble_hex_sheet(
         inputs = dict(build_step_inputs(state))
         inputs.setdefault("state", state)
         inputs.setdefault("mesh", state.mesh)
-        return linearize_and_solve_hcurl_sheet_joule_lp(**inputs)
+        return LinearizeAndSolveHCurlSheetJouleLinearProgram(**inputs)
 
     return optimize_hex_sheet_topology(
         initial_state, linearize_step=linearize_step, **hex_driver_options
     )
 
 
-def optimize_hcurl_eddy_bubble_activation_hex_sheet(
+def OptimizeHCurlEddyBubbleActivationHexahedralSheet(
     initial_state, *, build_step_inputs, **hex_driver_options,
 ):
     """Run pure activation topology with deform-first/Cubit remeshing."""
@@ -575,14 +575,14 @@ def optimize_hcurl_eddy_bubble_activation_hex_sheet(
         inputs = dict(build_step_inputs(state))
         inputs.setdefault("state", state)
         inputs.setdefault("mesh", state.mesh)
-        return linearize_and_solve_hcurl_activation_sheet_joule_lp(**inputs)
+        return LinearizeAndSolveHCurlActivationSheetJouleLinearProgram(**inputs)
 
     return optimize_hex_sheet_topology(
         initial_state, linearize_step=linearize_step, **hex_driver_options
     )
 
 
-def solve_hcurl_joule_lp(
+def SolveHCurlJouleLinearProgram(
     design, objective_gradient, *, move_limit, lower_bounds=None,
     upper_bounds=None, volume_gradient=None, volume_limit=None,
 ) -> HCurlJouleLPUpdate:
@@ -618,14 +618,14 @@ __all__ = [
     "HCurlJouleLPUpdate", "HCurlJouleLoadCase",
     "HCurlMultiFrequencyJouleLinearization", "HCurlSheetLPStep",
     "HCurlConductivityInterpolation",
-    "assemble_ngsolve_hcurl_resistance_shape_tangents",
-    "linearize_hcurl_multifrequency_joule_loss",
-    "linearize_hcurl_multifrequency_activation_joule_loss",
-    "linearize_hcurl_joule_loss_from_ngsolve", "solve_hcurl_joule_lp",
-    "linearize_hcurl_multifrequency_joule_loss_from_ngsolve",
-    "linearize_hcurl_multifrequency_activation_joule_loss_from_ngsolve",
-    "linearize_and_solve_hcurl_sheet_joule_lp",
-    "linearize_and_solve_hcurl_activation_sheet_joule_lp",
-    "optimize_hcurl_eddy_bubble_hex_sheet",
-    "optimize_hcurl_eddy_bubble_activation_hex_sheet",
+    "AssembleNGSolveHCurlResistanceShapeTangents",
+    "LinearizeHCurlMultifrequencyJouleLoss",
+    "LinearizeHCurlMultifrequencyActivationJouleLoss",
+    "LinearizeHCurlJouleLossFromNGSolve", "SolveHCurlJouleLinearProgram",
+    "LinearizeHCurlMultifrequencyJouleLossFromNGSolve",
+    "LinearizeHCurlMultifrequencyActivationJouleLossFromNGSolve",
+    "LinearizeAndSolveHCurlSheetJouleLinearProgram",
+    "LinearizeAndSolveHCurlActivationSheetJouleLinearProgram",
+    "OptimizeHCurlEddyBubbleHexahedralSheet",
+    "OptimizeHCurlEddyBubbleActivationHexahedralSheet",
 ]

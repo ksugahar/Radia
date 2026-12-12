@@ -129,7 +129,7 @@ def test_linear_ams_enters_caller_context_after_setup(kelvin_mesh, monkeypatch):
 
     pytest.importorskip("radia.sparsesolv_ngsolve")
     solver = _solver(kelvin_mesh)
-    solver.set_source_cf(ng.CF((0, 0, 0.2)))
+    solver.SetSourceCoefficientFunction(ng.CF((0, 0, 0.2)))
     events = []
     setup = solver._setup_ams_preconditioner
     cg = krylov.CGSolver
