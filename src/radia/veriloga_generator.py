@@ -12,7 +12,6 @@ Key features:
 
 The generated Verilog-A modules can be used in:
 - commercial analysis package commercial circuit simulator
-- commercial analysis tools commercial circuit simulator
 - commercial analysis package commercial SPICE simulator
 - Any Verilog-A compatible simulator
 

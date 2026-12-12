@@ -1,8 +1,8 @@
-"""Read the physics contract from a legacy private reference solver ``.jproj`` archive.
+"""Read the physics contract from a legacy ``.jproj`` archive.
 
-private reference solver project files are ZIP containers.  This module deliberately extracts only
+Legacy project files are ZIP containers.  This module deliberately extracts only
 portable validation inputs (model/study identity, coil current conditions, and
-magnetic-material B-H tables).  It does not attempt to run private reference solver or translate
+magnetic-material B-H tables).  It does not attempt to run the originating solver or translate
 its mesh.  Geometry remains owned by the accompanying SAT model and must be
 converted through the supported Cubit -> Netgen ``.vol`` boundary.
 """
@@ -31,7 +31,7 @@ def _definition_index(root: ET.Element) -> dict[tuple[str, str], ET.Element]:
         key = element.attrib.get("key")
         if key and element.tag.startswith("T"):
             if (element.tag, key) in result:
-                raise ValueError(f"duplicate private reference solver definition {element.tag}:{key}")
+                raise ValueError(f"duplicate legacy definition {element.tag}:{key}")
             result[(element.tag, key)] = element
     return result
 
@@ -142,10 +142,10 @@ def _persistent_table(
     values = [float(item.text) for item in table.findall("data") if item.text]
     if rows <= 0 or cols <= 0 or len(values) != rows * cols:
         raise ValueError(
-            f"invalid private reference solver persistent table {key}: rows={rows}, cols={cols}, "
+            f"invalid legacy persistent table {key}: rows={rows}, cols={cols}, "
             f"values={len(values)}")
     if not all(math.isfinite(value) for value in values):
-        raise ValueError(f"non-finite private reference solver persistent table {key}")
+        raise ValueError(f"non-finite legacy persistent table {key}")
     matrix = [values[index:index + cols] for index in range(0, len(values), cols)]
     units = [item.text or "" for item in table.findall("col_units")]
     return matrix, units
@@ -207,7 +207,7 @@ def _materials(
 
 
 def inspect_legacy_project(path: str | Path, *, include_sha256: bool = True) -> dict:
-    """Return the portable physics manifest stored in one private reference solver project."""
+    """Return the portable physics manifest stored in one legacy project."""
     source = Path(path).resolve()
     if not source.is_file():
         raise FileNotFoundError(source)
@@ -216,7 +216,7 @@ def inspect_legacy_project(path: str | Path, *, include_sha256: bool = True) -> 
         required = {"hierarchy.xml", "project.xml"}
         missing = required - names
         if missing:
-            raise ValueError(f"private reference solver archive is missing: {sorted(missing)}")
+            raise ValueError(f"Legacy archive is missing: {sorted(missing)}")
         hierarchy = ET.fromstring(archive.read("hierarchy.xml"))
         project = ET.fromstring(archive.read("project.xml"))
         entry_count = len(archive.infolist())
@@ -227,7 +227,7 @@ def inspect_legacy_project(path: str | Path, *, include_sha256: bool = True) -> 
     model = models[0]
     study = model.find("study")
     document = {
-        "schema": "radia.validation.legacy-private_reference_solver-ffag.v1",
+        "schema": "radia.validation.legacy-imported-ffag.v2",
         "source": str(source),
         "source_size_bytes": source.stat().st_size,
         "archive_entry_count": entry_count,
