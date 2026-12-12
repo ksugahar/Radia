@@ -53,7 +53,7 @@ def device_level(path, order, args, checked, table, linear_expected, nonlinear_e
         linear = prepared.Solve((0., 0., args.field), 1/args.chi, tolerance=1e-10, max_iterations=args.max_iterations,
                                 preconditioner="mass-diagonal")
         solve = time.perf_counter() - start
-        stats = prepared.stats()
+        stats = prepared.GetStatistics()
     start = time.perf_counter()
     with PreparedHDivNonlinear.FromFluxDensityFieldStrengthTable(path, table, backend="gpu", order=order, **checked) as prepared:
         nonlinear_setup = time.perf_counter() - start

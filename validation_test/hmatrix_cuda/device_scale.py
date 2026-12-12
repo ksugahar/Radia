@@ -59,7 +59,7 @@ def run_case(path, args, checked):
             solution = prepared.Solve((0., 0., args.field), args.inv_chi, tolerance=args.tolerance,
                                       max_iterations=args.max_iterations, preconditioner=args.preconditioner)
             solve_seconds = time.perf_counter() - start
-            stats = prepared.stats()
+            stats = prepared.GetStatistics()
     residual = float(solution["relative_residual"])
     return dict(passed=residual <= args.tolerance, relative_residual=residual, iterations=int(solution["iterations"]),
                 preconditioner=args.preconditioner, dofs=stats["dofs"], family=stats["family"],
@@ -84,7 +84,7 @@ def run_nonlinear(path, args, checked):
         start = time.perf_counter()
         solution = prepared.Solve((0., 0., args.field), tolerance=tolerance)
         solve_seconds = time.perf_counter() - start
-        stats = prepared.stats()
+        stats = prepared.GetStatistics()
     residual = float(solution["relative_residual"])
     return dict(passed=residual <= tolerance, nonlinear_relative_residual=residual, newton_iterations=int(solution["newton_iterations"]),
                 setup_peak_device_bytes=stats["assembly"]["setup_peak_device_bytes"],

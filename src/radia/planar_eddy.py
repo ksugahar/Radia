@@ -19,7 +19,7 @@ call it inside the caller's TaskManager region (the eddy FEM Assemble/Inverse ru
     import ngsolve as ng
     import radia.planar_eddy as pe
     with ng.TaskManager():
-        res = pe.couple(iron_mesh, iron_solve, cond_air_mesh, sigma=3.7e7, freq=150.0,
+        res = pe.Couple(iron_mesh, iron_solve, cond_air_mesh, sigma=3.7e7, freq=150.0,
                         applied_Az_cf=B0*y, H_app=H_app)
     res["M"]          # complex per-element iron magnetisation (nEl, 2)
     res["gfu"]        # NGSolve complex GridFunction: the eddy reaction potential A_r
@@ -89,7 +89,7 @@ def _eddy_reaction(fes, inv, w, sigma, applied_Az_cf, conductor="conductor"):
 
 # ---- staggered coupling (method-agnostic) -------------------------------------------------------
 
-def couple(iron_mesh, iron_solve, fem_mesh, sigma, freq, *, applied_Az_cf, H_app,
+def Couple(iron_mesh, iron_solve, fem_mesh, sigma, freq, *, applied_Az_cf, H_app,
            order=4, tol=1e-6, maxit=40, ngauss=2, conductor="conductor"):
     """Staggered planar-iron <-> reduced-eddy-FEM coupling.
 
@@ -123,7 +123,7 @@ def couple(iron_mesh, iron_solve, fem_mesh, sigma, freq, *, applied_Az_cf, H_app
             it += 1
             break
     else:
-        raise RuntimeError("planar_eddy.couple: staggered iteration NOT converged "
+        raise RuntimeError("planar_eddy.Couple: staggered iteration NOT converged "
                            "(rel dM=%.2e after %d iters -- returning M would be a silent wrong result)"
                            % (hist[-1] if hist else np.inf, maxit))
     wa = areas / areas.sum()

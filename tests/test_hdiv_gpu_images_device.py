@@ -395,8 +395,8 @@ def test_linear_solve_and_field_match_cpu(meshes, request, prepared, cuda, name,
     with prepared.PreparedHDivLinear(meshes[name], backend="gpu", order=order, gram_compression=compression,
                                      **_RECEIPT, **images) as device:
         solved = device.Solve((0.0, 0.0, 1e5), INV_CHI, tolerance=1e-10, max_iterations=4000)
-        same_state = device.field(x_cpu, _PROBES, algorithm="direct")
-        rows = {(row["payload"], row["direction"]): row["bytes"] for row in device.stats()["assembly"]["transfer_ledger"]}
+        same_state = device.Field(x_cpu, _PROBES, algorithm="direct")
+        rows = {(row["payload"], row["direction"]): row["bytes"] for row in device.GetStatistics()["assembly"]["transfer_ledger"]}
     terms = prepared._device_image_terms(images.get("image"), images.get("image_cyclic"))
     reference = x_cpu
     if name == "distorted":
@@ -452,7 +452,7 @@ def test_a_field_probe_on_a_source_face_refuses(meshes, prepared):
     with prepared.PreparedHDivLinear(meshes["poles"], backend="gpu", order=1, gram_compression="dense", **_RECEIPT, image_cyclic=6) as device:
         state = np.ones(device.fespace.ndof)
         with pytest.raises(RuntimeError, match="nonfinite"):
-            device.field(state, np.array([[0.02, 0.03, 0.01]]), algorithm="direct")
+            device.Field(state, np.array([[0.02, 0.03, 0.01]]), algorithm="direct")
 
 
 @pytest.mark.gpu_device

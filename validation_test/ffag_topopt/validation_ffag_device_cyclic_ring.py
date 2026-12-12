@@ -52,8 +52,8 @@ def _device_solve(path, checked, probes, args, compression, **images):
         solved = device.Solve((0.0, 0.0, args.applied_field_am), 1.0/(args.mu_r - 1.0), tolerance=args.device_tol,
                               max_iterations=args.max_iterations)
         solve_s = time.perf_counter() - started
-        field = device.field(solved["x"], probes)
-        stats = device.stats()
+        field = device.Field(solved["x"], probes)
+        stats = device.GetStatistics()
     return dict(x=solved["x"], mean_mz=float(solved["mean_magnetization"][2]), field=np.asarray(field["field"]),
                 dofs=int(device.dofs), iterations=int(solved["iterations"]), relative_residual=float(solved["relative_residual"]),
                 gram_route=stats["gram_route"], field_route=field["route"], setup_s=setup_s, solve_s=solve_s,
@@ -68,8 +68,8 @@ def _device_nonlinear(path, checked, probes, args, **images):
         started = time.perf_counter()
         solved = device.Solve((0.0, 0.0, args.applied_field_am), tolerance=args.nonlinear_tol, linear_tolerance=args.device_tol)
         solve_s = time.perf_counter() - started
-        field = device.field(solved["x"], probes)
-        stats = device.stats()
+        field = device.Field(solved["x"], probes)
+        stats = device.GetStatistics()
     return dict(mean_mz=float(solved["mean_magnetization"][2]), field=np.asarray(field["field"]), dofs=int(device.dofs),
                 newton_iterations=int(solved["newton_iterations"]), relative_residual=float(solved["relative_residual"]),
                 field_route=field["route"], setup_s=setup_s, solve_s=solve_s,

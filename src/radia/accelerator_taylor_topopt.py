@@ -33,7 +33,7 @@ from .topology_optimization import (
     GrowthTopologyReport,
     HDivMMMGenerationResult,
     TSVDElementCandidateSelection,
-    grow_hdiv_mmm_by_superposition,
+    GrowHDivMMMBySuperposition,
     NGSolveGrowthTopology,
     SelectTruncatedSingularValueDecompositionElementCandidates,
 )
@@ -2279,7 +2279,7 @@ def OptimizeHDivMMMMagnetFromSecondOrderTaylorMap(
             "generation_options cannot override the Taylor-map contract: "
             + ", ".join(sorted(overlap))
         )
-    generation = grow_hdiv_mmm_by_superposition(
+    generation = GrowHDivMMMBySuperposition(
         charge_gram=charge_gram,
         fes=fes,
         inv_chi=inv_chi,
@@ -2401,7 +2401,7 @@ def OptimizeHDivMMMMagnetFromThirdOrderTaylorMap(
             "generation_options cannot override the Taylor-map contract: "
             + ", ".join(sorted(overlap))
         )
-    generation = grow_hdiv_mmm_by_superposition(
+    generation = GrowHDivMMMBySuperposition(
         charge_gram=charge_gram,
         fes=fes,
         inv_chi=inv_chi,

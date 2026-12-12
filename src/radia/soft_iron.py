@@ -270,7 +270,7 @@ class SoftIron:
         self._spatial_magnets = tuple(magnets)
         return self.result
 
-    def field(self, kind, points, include_source=True):
+    def Field(self, kind, points, include_source=True):
         """Field of the solved system (analytic open boundary).  ``kind`` = 'b'|'h'|'a'|'m'.
         By default includes the applied source from the last ``solve`` (the TOTAL field)."""
         if self._dimension == 2:
@@ -312,7 +312,7 @@ class SoftIron:
                 values = values + radia.Field(source, kind, points)
         return values
 
-    def magnetization(self):
+    def Magnetization(self):
         """Return each volume element center and magnetization vector."""
         if self._dimension == 2:
             from radia.planar_aniso import _extract_geometry

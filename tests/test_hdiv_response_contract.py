@@ -7,7 +7,7 @@ from radia.topology_optimization import (
     LinearizeHDivMMMElementGeneration,
     ComputeHDivMMMBlockInsertionResponse,
     ComputeHDivMMMRemovalGroupResponses,
-    grow_hdiv_mmm_by_superposition,
+    GrowHDivMMMBySuperposition,
 )
 
 
@@ -106,7 +106,7 @@ def test_hdiv_mmm_nonlinear_transform_may_reduce_response_dimension():
     target=transform(inserted)
     volumes=np.asarray(ng.Integrate(1.0,mesh,element_wise=True))
 
-    result=grow_hdiv_mmm_by_superposition(
+    result=GrowHDivMMMBySuperposition(
         charge_gram=gram,fes=fes,inv_chi=.2,rhs=rhs,
         response_matrix=response_matrix,active_elements=active,
         element_volumes=volumes,response_target=target,

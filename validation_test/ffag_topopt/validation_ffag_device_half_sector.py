@@ -108,7 +108,7 @@ def _solve(path, checked, args, *, compression, nonlinear, **images):
         magnetization = ng.GridFunction(device.fespace)
         magnetization.vec.FV().NumPy()[:] = solved["x"]
         mean = _mean_z(magnetization, device.fespace.mesh)
-        ledger = device.stats()["assembly"]["transfer_ledger"]
+        ledger = device.GetStatistics()["assembly"]["transfer_ledger"]
     return dict(mean_z=mean, dofs=int(device.dofs), setup_s=setup_s, solve_s=solve_s, transfer_ledger=ledger,
                 iterations=int(solved.get("newton_iterations", solved.get("iterations", 0))), relative_residual=float(solved["relative_residual"]))
 

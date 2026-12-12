@@ -29,7 +29,7 @@ from .topology_optimization import (
     GrowthTopologyReport,
     HDivMMMGenerationResult,
     TSVDElementCandidateSelection,
-    grow_hdiv_mmm_by_superposition,
+    GrowHDivMMMBySuperposition,
     NGSolveGrowthTopology,
     SelectTruncatedSingularValueDecompositionElementCandidates,
 )
@@ -1710,7 +1710,7 @@ def OptimizeHDivMMMMagnetToMeasuredMedianPlane(
             "generation_options cannot override the measured-field contract: "
             + ", ".join(sorted(overlap))
         )
-    generation = grow_hdiv_mmm_by_superposition(
+    generation = GrowHDivMMMBySuperposition(
         charge_gram=charge_gram,
         fes=fes,
         inv_chi=inv_chi,
@@ -1811,7 +1811,7 @@ def OptimizeHDivMMMMagnetFromTransferMatrix(
                 "field correction must match the raw orbit field rows")
         response_transform = None
         response_transform_jacobian = None
-    generation = grow_hdiv_mmm_by_superposition(
+    generation = GrowHDivMMMBySuperposition(
         charge_gram=charge_gram, fes=fes, inv_chi=inv_chi, rhs=rhs,
         response_matrix=response_matrix, active_elements=active_elements,
         element_volumes=element_volumes,
@@ -1918,7 +1918,7 @@ def OptimizeHDivMMMMagnetFromTransferMatrices(
                 "field correction must match all raw orbit field rows")
         response_transform = None
         response_transform_jacobian = None
-    generation = grow_hdiv_mmm_by_superposition(
+    generation = GrowHDivMMMBySuperposition(
         charge_gram=charge_gram, fes=fes, inv_chi=inv_chi, rhs=rhs,
         response_matrix=response_matrix, active_elements=active_elements,
         element_volumes=element_volumes,

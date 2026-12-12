@@ -103,7 +103,7 @@ def ParallelSlabExactResponse(slab: ConductiveSlab, frequency_hz: float) -> comp
     return slab.relative_permeability * np.tanh(half_argument) / half_argument
 
 
-def solve_parallel_slab_reduced(
+def SolveParallelSlabReduced(
     slab: ConductiveSlab,
     frequency_hz: float,
     *,
@@ -195,7 +195,7 @@ def RefineParallelSlabReduced(
 
     runs = []
     for level in mesh_levels:
-        rows = [solve_parallel_slab_reduced(slab, frequency, elements=level) for frequency in frequencies]
+        rows = [SolveParallelSlabReduced(slab, frequency, elements=level) for frequency in frequencies]
         runs.append({"elements": level, "rows": rows})
     previous = runs[-2]["rows"]
     final = runs[-1]["rows"]

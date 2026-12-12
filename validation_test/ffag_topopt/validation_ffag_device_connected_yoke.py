@@ -106,9 +106,9 @@ def _device_solve(path, checked, probes, args, compression, reference_state=None
         started = time.perf_counter()
         solved = device.Solve(_applied(args), 1.0/(args.mu_r - 1.0), tolerance=args.device_tol, max_iterations=args.max_iterations)
         solve_s = time.perf_counter() - started
-        field = device.field(solved["x"], probes)
-        reference_field = None if reference_state is None else np.asarray(device.field(reference_state, probes)["field"])
-        stats = device.stats()
+        field = device.Field(solved["x"], probes)
+        reference_field = None if reference_state is None else np.asarray(device.Field(reference_state, probes)["field"])
+        stats = device.GetStatistics()
         magnetization = ng.GridFunction(device.fespace)
         magnetization.vec.FV().NumPy()[:] = solved["x"]
         mean = _mean_tangential_magnetization(dict(gfM=magnetization), device.fespace.mesh)
@@ -131,8 +131,8 @@ def _device_nonlinear(path, checked, probes, args, **images):
         started = time.perf_counter()
         solved = device.Solve(_applied(args), tolerance=args.nonlinear_tol, linear_tolerance=args.device_tol)
         solve_s = time.perf_counter() - started
-        field = device.field(solved["x"], probes)
-        stats = device.stats()
+        field = device.Field(solved["x"], probes)
+        stats = device.GetStatistics()
         magnetization = ng.GridFunction(device.fespace)
         magnetization.vec.FV().NumPy()[:] = solved["x"]
         mean = _mean_tangential_magnetization(dict(gfM=magnetization), device.fespace.mesh)

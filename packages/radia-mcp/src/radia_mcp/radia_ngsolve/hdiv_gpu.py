@@ -99,7 +99,7 @@ def hdiv_nonlinear_gpu_run(vol_path: str, label_contract: str, law_path: str,
                         default=lambda value: value.tolist(), allow_nan=False))
                     record["cases"].append(case)
                     save()
-            record["closed"] = prepared.stats()["closed"]
+            record["closed"] = prepared.GetStatistics()["closed"]
         record["accepted"] = True
         save()
     except BaseException as exc:

@@ -206,7 +206,7 @@ from ._slab_eddy import (  # noqa: F401  (exact 1-D HDiv-MMM/HCurl-eddy validati
     ParallelSlabExactResponse,
     RefineParallelSlabReduced,
     SlabSurfaceModel,
-    solve_parallel_slab_reduced,
+    SolveParallelSlabReduced,
 )
 from ._transient import (  # noqa: F401  (backward-Euler HDiv/HCurl transient driver)
     SaveTransientArtifact,
@@ -307,7 +307,7 @@ __all__ = [
     "SIBCSchurTerminationImpedance", "SIBCSchurTerminationAdmittance",
     "ExternalVectorPotentialRHS",
     "ConductiveSlab", "ParallelSlabExactResponse",
-    "SlabSurfaceModel", "solve_parallel_slab_reduced",
+    "SlabSurfaceModel", "SolveParallelSlabReduced",
     "RefineParallelSlabReduced",
     "SolveHDivHCurlTransient", "SolveHDivHCurlNonlinearTransient",
     "SaveTransientArtifact",

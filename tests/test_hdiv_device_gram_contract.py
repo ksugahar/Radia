@@ -300,7 +300,7 @@ def test_material_context_and_its_live_budget_precede_the_gram(monkeypatch):
     prepared, law = _fake_workflow(monkeypatch, calls)
     prepared._initialize("mesh.vol", law, 1, dict(hdiv_gpu.GRAM_ACA_PRESET), 1)
     assert calls == ["material", "operator"], calls
-    assert prepared.stats()["material_budget"]["limiting_term"] == "incidence"
+    assert prepared.GetStatistics()["material_budget"]["limiting_term"] == "incidence"
     calls.clear()
     budget_error = RuntimeError("Flat material device budget exceeded: limiting term incidence")
     prepared, law = _fake_workflow(monkeypatch, calls, material_fail=budget_error)
@@ -352,7 +352,7 @@ def test_prepared_excitation_reuses_a_fixed_rhs_only_in_its_own_workflow(monkeyp
     with pytest.raises(ValueError, match="finite RHS"):
         prepared.Solve(excitation, excitation_scale=1e308)
     assert len(submitted) == 5
-    prepared.close()
+    prepared.Close()
     with pytest.raises(RuntimeError, match="closed"):
         prepared.Solve(excitation)
 

@@ -70,7 +70,7 @@ class VIMMatrixFreeLinearization:
         n=int(self.charge_map.shape[1])
         return (n,n)
 
-    def matvec(self, x):
+    def Apply(self, x):
         x=np.asarray(x,dtype=float).reshape(-1)
         bx=np.asarray(self.charge_map@x).reshape(-1)
         return (self.inv_chi*np.asarray(self.mass@x).reshape(-1)
@@ -88,7 +88,7 @@ class VIMMatrixFreeLinearization:
 
     def AsSciPyLinearOperator(self, mode=None):
         from scipy.sparse.linalg import LinearOperator
-        action=self.matvec if mode is None else lambda x:self.DirectionalMatrixVectorProduct(mode,x)
+        action=self.Apply if mode is None else lambda x:self.DirectionalMatrixVectorProduct(mode,x)
         return LinearOperator(self.shape,matvec=action,rmatvec=action,dtype=float)
 
 
@@ -3185,7 +3185,7 @@ def _hdiv_mmm_proposal_solve_tolerance(*, solve_tolerance,
     return proposal
 
 
-def grow_hdiv_mmm_by_superposition(*, charge_gram, fes, inv_chi, rhs,
+def GrowHDivMMMBySuperposition(*, charge_gram, fes, inv_chi, rhs,
         response_matrix, active_elements, element_volumes,
         response_target, response_band, volume_max,
         incident_response=None, initial_state=None, exact_state_cache=None,
@@ -5552,7 +5552,7 @@ __all__=["VIMLinearization","VIMStateShapeJacobian",
          "ComputeHDivMMMRemovalGroupResponses",
          "SelectTruncatedSingularValueDecompositionElementCandidates",
          "SelectTruncatedSingularValueDecompositionExactBlockBatch",
-         "grow_hdiv_mmm_by_superposition","SolveElementGenerationLinearProgram",
+         "GrowHDivMMMBySuperposition","SolveElementGenerationLinearProgram",
          "TopologyOptimizationResult","SampleProductionGetTransformationDisplacements",
          "AssembleNGSolveHDivShapeTangents","LinearizeProductionChargeGram",
          "AssembleNGSolveHDivLinearFormShapeTangents",

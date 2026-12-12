@@ -683,7 +683,7 @@ def test_field_of_the_cpu_state_matches_cpu(meshes, request, prepared, cuda, nam
     field_cpu = np.asarray(radia.Field(cpu, "h", _PROBES, algorithm="direct"), float)
     with prepared.PreparedHDivLinear(meshes[name], backend="gpu", order=order, gram_compression="dense", curve_order=curve_order,
                                      **_RECEIPT, **images) as device:
-        same_state = device.field(x_cpu, _PROBES, algorithm="direct")
+        same_state = device.Field(x_cpu, _PROBES, algorithm="direct")
     relative = np.linalg.norm(same_state["field"] - field_cpu)/np.linalg.norm(field_cpu)
     request.node.user_properties += [("field_relative", float(relative)), ("field_route", same_state["route"])]
     assert relative <= FIELD_REL, (f"{name} order={order} curve={curve_order} {images} field relative={relative:.3e} "
@@ -708,8 +708,8 @@ def test_device_affine_field_mixes_exact_and_far_pairs(tmp_path, request, cuda, 
     with prepared.PreparedHDivLinear(path, backend="gpu", order=1, gram_compression="dense",
                                      **_RECEIPT) as device:
         state = np.linspace(0.1, 0.9, device.dofs)
-        direct = device.field(state, _PROBES, algorithm="direct")
-        default = device.field(state, _PROBES)
+        direct = device.Field(state, _PROBES, algorithm="direct")
+        default = device.Field(state, _PROBES)
 
     assert default["field_rule"] == "multipole"
     assert default["far_pairs"] > 0 and default["exact_pairs"] > 0, default

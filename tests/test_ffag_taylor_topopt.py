@@ -140,7 +140,7 @@ def test_ffag_taylor_optimizer_eliminates_source_scale_on_every_solve(
             objective_response=kwargs["response_transform"](response),
             stop_reason="contract regression")
 
-    monkeypatch.setattr(fusion, "grow_hdiv_mmm_by_superposition", fake_grow)
+    monkeypatch.setattr(fusion, "GrowHDivMMMBySuperposition", fake_grow)
     monkeypatch.setattr(
         fusion, "NGSolveGrowthTopology",
         lambda mesh, values: SimpleNamespace(valid=True))
