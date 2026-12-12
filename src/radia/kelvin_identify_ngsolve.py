@@ -50,7 +50,7 @@ Relation to `calc_common.py`
 ----------------------------
 This is the public, importable version of the helpers in
 `radia.panels.calc_common`:
-- `add_periodic_kelvin` (panel-internal, calls
+- `AddPeriodicKelvin` (panel-internal, calls
   `_add_kelvin_point_idents_manual` after skip-if-existing check)
 - `_add_kelvin_point_idents_manual` (the matching algorithm)
 - `detect_kelvin_offset` (offset auto-detection)

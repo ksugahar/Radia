@@ -49,8 +49,8 @@ _this_dir = os.path.dirname(os.path.abspath(__file__))
 if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
-from calc_common import (MU_0, setup_paths,
-                          get_bh_curve, progress, calc_main,
+from calc_common import (MU_0, SetupPaths,
+                          get_bh_curve, progress, ComputeMain,
                           EMMaterial, AddMaterialArguments)
 
 
@@ -59,7 +59,7 @@ def _log(msg):
     progress("HDiv", msg)
 
 
-def ima_from_mesh_labels(boundaries):
+def BuildMirrorSymmetryFromMeshLabels(boundaries):
     """Auto-assemble a Radia IMA string from sym_<bc>_<axis> labels.
 
     Scans the list of mesh boundary labels for the canonical
@@ -104,7 +104,7 @@ def _load_coil_script(script_path):
     if not script_path or not os.path.exists(script_path):
         raise FileNotFoundError(f"Coil script not found: {script_path}")
 
-    setup_paths()
+    SetupPaths()
 
     # EM panel contract (2026-04-25): .py only.  See
     # calc_accel_magnet._load_coil_script for the rationale.
@@ -200,7 +200,7 @@ def solve_hdiv(coil_script="", vol_file="",
     mu_r = mat.mu_r
     bh_file = ""  # BH data now lives in mat.bh_curve
 
-    setup_paths()
+    SetupPaths()
     import radia
 
     t_total_start = time.perf_counter()
@@ -235,7 +235,7 @@ def solve_hdiv(coil_script="", vol_file="",
     # auto-detected labels).
     if not ima:
         mesh_bnds = list(mesh.GetBoundaries())
-        ima_auto = ima_from_mesh_labels(mesh_bnds)
+        ima_auto = BuildMirrorSymmetryFromMeshLabels(mesh_bnds)
         if ima_auto:
             _log(f"IMA:auto-detected {ima_auto!r} from sym_*_* labels "
                  f"(pass --ima to override)")
@@ -500,7 +500,7 @@ def build_argparser():
     return parser
 
 
-def main():
+def Main():
     parser = build_argparser()
 
     def run(args):
@@ -514,8 +514,8 @@ def main():
             hdiv_order=args.hdiv_order,
         )
 
-    calc_main(run, parser)
+    ComputeMain(run, parser)
 
 
 if __name__ == "__main__":
-    main()
+    Main()

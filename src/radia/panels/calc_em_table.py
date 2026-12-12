@@ -66,9 +66,9 @@ _panels_dir = os.path.dirname(os.path.abspath(__file__))
 if _panels_dir not in sys.path:
     sys.path.insert(0, _panels_dir)
 
-from calc_common import setup_paths, progress, calc_main  # noqa: E402
+from calc_common import SetupPaths, progress, ComputeMain  # noqa: E402
 
-setup_paths()
+SetupPaths()
 from em_material import EMMaterial  # noqa: E402
 from em_table import EM_TABLE_SCHEMA_VERSION  # noqa: E402
 from esim_cell_problem import ESIMCellProblemSolver  # noqa: E402
@@ -193,7 +193,7 @@ def _build_table(material, frequency, H_grid, T_grid, sigma_at,
 
 
 def run(args):
-    setup_paths()
+    SetupPaths()
     if args.H_grid_min <= 0:
         raise ValueError("--H-grid-min must be positive (log spacing)")
     if args.H_grid_max <= args.H_grid_min:
@@ -283,7 +283,7 @@ def run(args):
     }
 
 
-def main():
+def Main():
     parser = argparse.ArgumentParser(
         description="Build (|H_t|, T) -> Z_s table for the engineering "
                     "heat-only IH workflow.")
@@ -326,8 +326,8 @@ def main():
                         help="ESIM domain depth in skin depths")
     parser.add_argument("--em-table-output", default="",
                         help=".npz output path (required)")
-    calc_main(run, parser)
+    ComputeMain(run, parser)
 
 
 if __name__ == "__main__":
-    main()
+    Main()

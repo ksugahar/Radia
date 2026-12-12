@@ -27,7 +27,7 @@ import matplotlib.pyplot as plt
 from pathlib import Path
 
 from radia.urn import (
-    UniversalRelaxationNetwork, URNConfig, train_urn, generate_spice_netlist
+    UniversalRelaxationNetwork, URNConfig, TrainURN, GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist
 )
 import torch
 
@@ -106,7 +106,7 @@ def run_urn_fitting(freq, Z_data, n_restarts=3):
     )
 
     start_time = time.time()
-    model = train_urn(freq, Z_data, config)
+    model = TrainURN(freq, Z_data, config)
     train_time = time.time() - start_time
 
     # Get fitted response
@@ -115,7 +115,7 @@ def run_urn_fitting(freq, Z_data, n_restarts=3):
     Z_fit = model(omega_tensor).detach().numpy()
 
     # Count active parameters
-    active_components = model.get_active_components()
+    active_components = model.GetActiveComponents()
     active_params = sum(len(v) for v in active_components.values())
 
     return Z_fit, model, active_params, train_time

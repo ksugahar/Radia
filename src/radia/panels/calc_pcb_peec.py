@@ -28,7 +28,7 @@ _this_dir = os.path.dirname(os.path.abspath(__file__))
 if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
-from calc_common import setup_paths, progress, calc_main
+from calc_common import SetupPaths, progress, ComputeMain
 
 
 def _log(msg):
@@ -54,7 +54,7 @@ def solve_peec(inp_file="", inp_text="",
     Returns:
         dict with freqs, Z, L, R, topology info, etc.
     """
-    setup_paths()
+    SetupPaths()
     from fasthenry_parser import FastHenryParser
     from radia.peec_topology import PEECCircuitSolver
 
@@ -196,7 +196,7 @@ def build_argparser():
     return parser
 
 
-def main():
+def Main():
     parser = build_argparser()
 
     def run(args):
@@ -208,8 +208,8 @@ def main():
             solver_method=args.solver_method,
         )
 
-    calc_main(run, parser)
+    ComputeMain(run, parser)
 
 
 if __name__ == "__main__":
-    main()
+    Main()

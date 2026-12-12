@@ -72,7 +72,7 @@ def _gmsh5_identity(gmsh):
     return identity
 
 
-def main(argv):
+def Main(argv):
     panel_log, _panel_log_exception = _import_panel_log()
 
     if len(argv) < 2:
@@ -165,4 +165,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    sys.exit(Main(sys.argv))

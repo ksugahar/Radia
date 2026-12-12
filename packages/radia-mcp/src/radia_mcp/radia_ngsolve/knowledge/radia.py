@@ -3115,7 +3115,7 @@ CRITICAL: The operation order matters. Mesh air FIRST, then create kelvin and co
    target curve <dst_c> target vertex <dst_v>
 7. Tet mesh kelvin volumes (copied surface constrains boundary)
 8. Create blocks: yoke, air, kelvin, kelvin_int, kelvin_ext
-9. cubit_to_netgen -> Scale(mm_to_m) -> add_periodic_kelvin
+9. cubit_to_netgen -> Scale(mm_to_m) -> AddPeriodicKelvin
 ```
 
 ### Why This Order
@@ -3139,7 +3139,7 @@ The offset is the TRANSLATION vector from int to ext sphere, NOT the ext center:
 # Int sphere at (0, sy, 0), ext at (offset_x, sy, 0)
 # Translation = (offset_x, 0, 0), NOT (offset_x, sy, 0)
 kelvin_offset = (offset_x * scale, 0.0, 0.0)
-add_periodic_kelvin(mesh, kelvin_offset)
+AddPeriodicKelvin(mesh, kelvin_offset)
 ```
 
 detect_kelvin_offset() returns the centroid of kelvin region (= ext center),

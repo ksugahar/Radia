@@ -4,8 +4,8 @@ try:
     from .universal_relaxation_network import (
         URNConfig,
         UniversalRelaxationNetwork,
-        generate_spice_netlist,
-        train_urn,
+        GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist,
+        TrainURN,
     )
     from .reduction import reduce_y_admittance_urn, redundant_y_bases
     from .y_admittance_urn import (
@@ -13,11 +13,11 @@ try:
         YAdmittanceURN,
         YAdmittanceURNActiveBasis,
         YAdmittanceURNConfig,
-        active_basis_refit_config,
-        refit_y_admittance_active_bases,
+        ActiveBasisRefitConfiguration,
+        RefitActiveAdmittanceBases,
         s_domain_rmse,
-        train_stacked_y_urn,
-        train_y_admittance_urn,
+        TrainStackedAdmittanceURN,
+        TrainAdmittanceURN,
     )
 except ModuleNotFoundError as exc:
     if exc.name == "torch":
@@ -33,13 +33,13 @@ __all__ = [
     "YAdmittanceURN",
     "YAdmittanceURNActiveBasis",
     "YAdmittanceURNConfig",
-    "active_basis_refit_config",
-    "generate_spice_netlist",
-    "refit_y_admittance_active_bases",
+    "ActiveBasisRefitConfiguration",
+    "GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist",
+    "RefitActiveAdmittanceBases",
     "reduce_y_admittance_urn",
     "redundant_y_bases",
     "s_domain_rmse",
-    "train_stacked_y_urn",
-    "train_urn",
-    "train_y_admittance_urn",
+    "TrainStackedAdmittanceURN",
+    "TrainURN",
+    "TrainAdmittanceURN",
 ]

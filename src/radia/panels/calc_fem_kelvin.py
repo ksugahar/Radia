@@ -35,9 +35,9 @@ _this_dir = os.path.dirname(os.path.abspath(__file__))
 if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
-from calc_common import (MU_0, NU_0, setup_paths,
+from calc_common import (MU_0, NU_0, SetupPaths,
                           detect_kelvin_offset,
-                          progress, calc_main,
+                          progress, ComputeMain,
                           EMMaterial, AddMaterialArguments)
 from calc_heat import QSURF_HANDOFF_ORDER
 
@@ -302,7 +302,7 @@ def solve_fem(vol_file="", fes_order=1,
                          BND, VOL, TaskManager, Preconditioner, InnerProduct)
     from ngsolve import x, y, z, sqrt, IfPos
 
-    setup_paths()
+    SetupPaths()
 
     t_total_start = time.perf_counter()
 
@@ -1830,7 +1830,7 @@ def build_argparser():
     return parser
 
 
-def main():
+def Main():
     parser = build_argparser()
 
     def run(args):
@@ -1895,8 +1895,8 @@ def main():
             Backend=args.backend,
         )
 
-    calc_main(run, parser)
+    ComputeMain(run, parser)
 
 
 if __name__ == "__main__":
-    main()
+    Main()

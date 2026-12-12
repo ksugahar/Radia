@@ -51,7 +51,7 @@ def _ensure(gen_script, out_vol):
 
 def _run_heat(wp_vol, tmp_path):
     """Run calc_heat.py with a uniform q_surf (no .sol needed) and
-    return the parsed JSON result.  calc_main always exits 0 and prints
+    return the parsed JSON result.  ComputeMain always exits 0 and prints
     the result dict (errors included) as the last stdout line."""
     cmd = [sys.executable, CALC_HEAT,
            "--wp-vol", wp_vol,
@@ -62,7 +62,7 @@ def _run_heat(wp_vol, tmp_path):
            "--output", str(tmp_path / "heat.json"),
            "--msh-output", str(tmp_path / "heat_T.msh")]
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
-    # calc_main exits non-zero on error (radia >= 4.92.0, commit
+    # ComputeMain exits non-zero on error (radia >= 4.92.0, commit
     # 5b88b67f, "No Fallbacks -- Fail Fast" policy).  Either a
     # successful run (returncode 0) or a clean JSON error
     # (returncode 1 + last stdout line is JSON with "error" key) is

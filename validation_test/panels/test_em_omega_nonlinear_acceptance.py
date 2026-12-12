@@ -1,6 +1,6 @@
 """Electromagnet block, Omega route: nonlinear solve and energy against an independent route.
 
-``calc_accel_magnet.solve_accel`` (the Simulink Electromagnet block's Omega
+``calc_accel_magnet.SolveAcceleratorMagnet`` (the Simulink Electromagnet block's Omega
 method) solves a soft-iron block in a uniform applied field with the sample
 steel B-H table.  The independent reference minimises the co-energy of the
 same reduced-potential problem with NGSolve's line-search Newton, using the
@@ -143,14 +143,14 @@ def _reference(vol, b0, table):
 
 @pytest.mark.parametrize("b0", [0.05, 2.0])
 def test_omega_newton_panel_equals_the_independent_route(tmp_path, mesh_file, b0):
-    from calc_accel_magnet import solve_accel
+    from calc_accel_magnet import SolveAcceleratorMagnet
     from calc_common import EMMaterial
 
     source = tmp_path / "source.py"
     source.write_text(SOURCE.format(b0=b0), encoding="utf-8")
     material = EMMaterial.FromName("steel", bh_file=str(SAMPLE_BH))
     table, _ = material.GetFluxDensityFieldStrengthCurve()
-    panel = solve_accel(
+    panel = SolveAcceleratorMagnet(
         coil_script=str(source),
         vol_file=str(mesh_file),
         formulation="omega",
@@ -187,7 +187,7 @@ def test_aphi_newton_panel_converges_toward_the_dual_omega_route(
     """A-Phi is B-conforming and Omega H-conforming: they are independent
     discretizations of the same problem and approach each other under
     refinement (the outer boundary condition differs: n x A = 0 vs phi = 0)."""
-    from calc_accel_magnet import solve_accel
+    from calc_accel_magnet import SolveAcceleratorMagnet
     from calc_common import EMMaterial
 
     source = tmp_path / "source.py"
@@ -196,7 +196,7 @@ def test_aphi_newton_panel_converges_toward_the_dual_omega_route(
     table, _ = material.GetFluxDensityFieldStrengthCurve()
     differences = []
     for vol in (mesh_file, fine_mesh_file):
-        panel = solve_accel(
+        panel = SolveAcceleratorMagnet(
             coil_script=str(source),
             vol_file=str(vol),
             formulation="a",
@@ -227,14 +227,14 @@ def test_aphi_newton_panel_converges_toward_the_dual_omega_route(
 
 
 def test_omega_picard_rejects_a_relaxation_that_never_updates(tmp_path, mesh_file):
-    from calc_accel_magnet import solve_accel
+    from calc_accel_magnet import SolveAcceleratorMagnet
     from calc_common import EMMaterial
 
     source = tmp_path / "source.py"
     source.write_text(SOURCE.format(b0=0.05), encoding="utf-8")
     material = EMMaterial.FromName("steel", bh_file=str(SAMPLE_BH))
     with pytest.raises(ValueError, match="relax"):
-        solve_accel(
+        SolveAcceleratorMagnet(
             coil_script=str(source),
             vol_file=str(mesh_file),
             formulation="omega",

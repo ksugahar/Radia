@@ -72,7 +72,7 @@ _this_dir = os.path.dirname(os.path.abspath(__file__))
 if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
-from calc_common import setup_paths, progress, calc_main  # noqa: E402
+from calc_common import SetupPaths, progress, ComputeMain  # noqa: E402
 
 
 QSURF_HANDOFF_ORDER = 1
@@ -548,7 +548,7 @@ def solve_heat(wp_vol,
                _wp_mesh=None,
                _write_solution=True, convection_map=None):
     """Run the transient heat solve.  See module docstring for inputs."""
-    setup_paths()
+    SetupPaths()
     t0 = time.perf_counter()
     from radia import ih_thermal
 
@@ -1115,7 +1115,7 @@ def _grad_dot(u, v):
 # CLI
 # -----------------------------------------------------------------
 
-def main():
+def Main():
     parser = argparse.ArgumentParser(
         description="Transient heat-transfer solver for IH workpieces.")
     parser.add_argument("--wp-vol", required=True,
@@ -1424,8 +1424,8 @@ def main():
             csv_output=args.csv_output,
         )
 
-    calc_main(run, parser)
+    ComputeMain(run, parser)
 
 
 if __name__ == "__main__":
-    main()
+    Main()

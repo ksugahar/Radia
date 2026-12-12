@@ -108,17 +108,17 @@ class YAdmittanceURNConfig:
         )
 
     @classmethod
-    def research_34_basis(cls, **overrides: Any) -> "YAdmittanceURNConfig":
+    def Research34Basis(cls, **overrides: Any) -> "YAdmittanceURNConfig":
         """Single-layer expanded dictionary; basis count is not mechanism count."""
         values = dict(n_series_rlc=6, n_parallel_rlc=4, n_coil_antiresonance=4,
                       loss_mode="log_components", conductance_floor=1e-6,
                       sparsity_weight=1e-6, n_epochs=16_000, n_restarts=3,
                       seed=77)
         values.update(overrides)
-        return cls.paper_22_basis(**values)
+        return cls.Paper22Basis(**values)
 
     @classmethod
-    def paper_22_basis(cls, **overrides: Any) -> "YAdmittanceURNConfig":
+    def Paper22Basis(cls, **overrides: Any) -> "YAdmittanceURNConfig":
         """Return the research-meeting 22-basis attention-free configuration."""
 
         values = {
@@ -216,7 +216,7 @@ def _raw_for_gate(value: float) -> float:
     return float(np.log(np.expm1(gate)))
 
 
-def scattering_transform(z: torch.Tensor, z0: float) -> torch.Tensor:
+def ScatteringTransform(z: torch.Tensor, z0: float) -> torch.Tensor:
     """Map impedance to a bounded S-like response using a real reference z0."""
 
     z0_t = torch.as_tensor(float(z0), dtype=torch.float64, device=z.device)
@@ -242,7 +242,7 @@ def s_domain_rmse(
     return float(np.sqrt(np.mean(np.abs(s_fit - s_target) ** 2)))
 
 
-def log_component_residual(
+def LogComponentResidual(
     z_fit: torch.Tensor,
     z_target: torch.Tensor,
     floor: float,
@@ -250,7 +250,7 @@ def log_component_residual(
     """Relative-scale residual of Re and Im fitted independently.
 
     Returns ``dlog(Re) + j * d(arcsinh(Im/floor))`` so the two per-component
-    relative errors can be fed to :func:`complex_smooth_l1` unchanged.
+    relative errors can be fed to :func:`ComputeComplexSmoothL1Norm` unchanged.
     """
 
     floor_t = torch.as_tensor(float(floor), dtype=torch.float64, device=z_fit.device)
@@ -286,7 +286,7 @@ def log_component_rmse(
     return float(np.sqrt(np.mean(d_re**2 + d_im**2)))
 
 
-def complex_smooth_l1(
+def ComputeComplexSmoothL1Norm(
     residual: torch.Tensor,
     beta: float,
     weight: torch.Tensor | None = None,
@@ -324,7 +324,7 @@ _BASIS_COUNT_FIELDS = {
 }
 
 
-def active_basis_refit_config(
+def ActiveBasisRefitConfiguration(
     active_bases: list[YAdmittanceURNActiveBasis],
     base_config: YAdmittanceURNConfig | None = None,
     **overrides: Any,
@@ -341,7 +341,7 @@ def active_basis_refit_config(
             raise ValueError(f"unsupported active basis type: {basis.basis_type!r}")
         counts[_BASIS_COUNT_FIELDS[basis.basis_type]] += 1
 
-    base = base_config or YAdmittanceURNConfig.paper_22_basis()
+    base = base_config or YAdmittanceURNConfig.Paper22Basis()
     values = {
         field_name: getattr(base, field_name)
         for field_name in YAdmittanceURNConfig.__dataclass_fields__
@@ -661,7 +661,7 @@ class YAdmittanceURN(nn.Module):
 
         return torch.nn.functional.softplus(self.gate_raw)
 
-    def basis_matrix(self, omega: torch.Tensor, *, normalize: bool = True) -> torch.Tensor:
+    def BasisMatrix(self, omega: torch.Tensor, *, normalize: bool = True) -> torch.Tensor:
         """Return basis responses in admittance space with shape ``(N, M)``.
 
         The RMS normalisation is always computed on the training grid, so the
@@ -774,10 +774,10 @@ class YAdmittanceURN(nn.Module):
 
         return torch.cat(cols, dim=1).to(torch.complex128)
 
-    def forward_admittance(self, omega: torch.Tensor, mask: torch.Tensor | None = None) -> torch.Tensor:
+    def ForwardAdmittance(self, omega: torch.Tensor, mask: torch.Tensor | None = None) -> torch.Tensor:
         """Evaluate the fitted admittance ``Y(omega)``."""
 
-        basis = self.basis_matrix(omega, normalize=True)
+        basis = self.BasisMatrix(omega, normalize=True)
         weights = self.gates()[None, :]
         if mask is not None:
             weights = weights * mask.to(dtype=torch.float64, device=weights.device)[None, :]
@@ -792,25 +792,25 @@ class YAdmittanceURN(nn.Module):
     def forward(self, omega: torch.Tensor, mask: torch.Tensor | None = None) -> torch.Tensor:
         """Evaluate the fitted impedance ``Z(omega)=1/Y(omega)``."""
 
-        y = self.forward_admittance(omega, mask=mask)
+        y = self.ForwardAdmittance(omega, mask=mask)
         y_floor = torch.as_tensor(self.y_ref * 1.0e-24, dtype=torch.float64, device=y.device)
         return 1.0 / (y + y_floor)
 
     def loss(self, omega: torch.Tensor, z_target: torch.Tensor) -> tuple[torch.Tensor, dict[str, float]]:
         z_pred = self(omega)
         if self.config.loss_mode == "log_components":
-            residual = log_component_residual(
+            residual = LogComponentResidual(
                 z_pred,
                 z_target,
                 self.z0 * float(self.config.log_loss_floor_relative),
             )
         elif self.config.loss_mode == "s_domain":
-            residual = scattering_transform(z_pred, self.z0) - scattering_transform(
+            residual = ScatteringTransform(z_pred, self.z0) - ScatteringTransform(
                 z_target, self.z0
             )
         else:
             raise ValueError("loss_mode must be 's_domain' or 'log_components'")
-        loss_fit = complex_smooth_l1(residual, self.config.huber_delta)
+        loss_fit = ComputeComplexSmoothL1Norm(residual, self.config.huber_delta)
         loss_sparse = self.config.sparsity_weight * torch.mean(self.gates())
         loss = loss_fit + loss_sparse
         return loss, {
@@ -846,7 +846,7 @@ class YAdmittanceURN(nn.Module):
                 out.append(float(importance.detach().cpu()))
         return np.asarray(out, dtype=np.float64)
 
-    def parameter_summary(self) -> list[dict[str, float | int | str]]:
+    def ParameterSummary(self) -> list[dict[str, float | int | str]]:
         """Return current physical parameters in basis order."""
 
         summaries: list[dict[str, float | int | str]] = []
@@ -875,7 +875,7 @@ class YAdmittanceURN(nn.Module):
 
         cutoff = self.config.active_threshold if threshold is None else float(threshold)
         importance = self._output_ablation_importance(freqs_hz)
-        summaries = self.parameter_summary()
+        summaries = self.ParameterSummary()
         active: list[YAdmittanceURNActiveBasis] = []
         for item, imp in zip(summaries, importance, strict=True):
             if imp < cutoff:
@@ -971,7 +971,7 @@ class YAdmittanceURN(nn.Module):
         return out
 
 
-def train_y_admittance_urn(
+def TrainAdmittanceURN(
     freqs_hz: np.ndarray | list[float],
     z_data: np.ndarray | list[complex],
     config: YAdmittanceURNConfig | None = None,
@@ -1114,7 +1114,7 @@ class StackedYURN:
         raise ValueError("composition must be 'series' or 'parallel'")
 
 
-def train_stacked_y_urn(
+def TrainStackedAdmittanceURN(
     freqs_hz: np.ndarray | list[float],
     z_data: np.ndarray | list[complex],
     config: YAdmittanceURNConfig | None = None,
@@ -1174,29 +1174,29 @@ def train_stacked_y_urn(
             optimizer = optim.Adam(section.parameters(), lr=cfg.lr)
             for _epoch in range(cfg.n_epochs):
                 optimizer.zero_grad()
-                y_section = section.forward_admittance(omega)
+                y_section = section.ForwardAdmittance(omega)
                 if composition == "series":
                     prediction = frozen + 1.0 / (y_section + _EPS)
                 else:
                     prediction = 1.0 / (frozen + y_section + _EPS)
-                residual = scattering_transform(prediction, z0_value) - scattering_transform(
+                residual = ScatteringTransform(prediction, z0_value) - ScatteringTransform(
                     z_target, z0_value
                 )
-                loss = complex_smooth_l1(residual, cfg.huber_delta)
+                loss = ComputeComplexSmoothL1Norm(residual, cfg.huber_delta)
                 loss = loss + cfg.sparsity_weight * torch.mean(section.gates())
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(section.parameters(), max_norm=10.0)
                 optimizer.step()
             with torch.no_grad():
-                y_section = section.forward_admittance(omega)
+                y_section = section.ForwardAdmittance(omega)
                 if composition == "series":
                     prediction = frozen + 1.0 / (y_section + _EPS)
                 else:
                     prediction = 1.0 / (frozen + y_section + _EPS)
-                residual = scattering_transform(prediction, z0_value) - scattering_transform(
+                residual = ScatteringTransform(prediction, z0_value) - ScatteringTransform(
                     z_target, z0_value
                 )
-                final = float(complex_smooth_l1(residual, cfg.huber_delta).cpu())
+                final = float(ComputeComplexSmoothL1Norm(residual, cfg.huber_delta).cpu())
             if final < best_loss:
                 best_loss = final
                 best_model = section
@@ -1210,7 +1210,7 @@ def train_stacked_y_urn(
         best_model.load_state_dict(best_state)
         stack.sections.append(best_model)
         with torch.no_grad():
-            y_section = best_model.forward_admittance(omega)
+            y_section = best_model.ForwardAdmittance(omega)
             if composition == "series":
                 frozen = frozen + 1.0 / (y_section + _EPS)
             else:
@@ -1232,7 +1232,7 @@ def train_stacked_y_urn(
     return stack
 
 
-def refit_y_admittance_active_bases(
+def RefitActiveAdmittanceBases(
     freqs_hz: np.ndarray | list[float],
     z_data: np.ndarray | list[complex],
     active_bases: list[YAdmittanceURNActiveBasis],
@@ -1248,7 +1248,7 @@ def refit_y_admittance_active_bases(
     if freqs.shape != z_arr.shape:
         raise ValueError("freqs_hz and z_data must have the same length")
 
-    cfg = active_basis_refit_config(active, config)
+    cfg = ActiveBasisRefitConfiguration(active, config)
     tau_values = [
         float(item.parameters["tau"])
         for item in active
@@ -1310,13 +1310,13 @@ __all__ = [
     "YAdmittanceURN",
     "YAdmittanceURNActiveBasis",
     "YAdmittanceURNConfig",
-    "active_basis_refit_config",
-    "complex_smooth_l1",
-    "log_component_residual",
+    "ActiveBasisRefitConfiguration",
+    "ComputeComplexSmoothL1Norm",
+    "LogComponentResidual",
     "log_component_rmse",
-    "refit_y_admittance_active_bases",
+    "RefitActiveAdmittanceBases",
     "s_domain_rmse",
-    "scattering_transform",
-    "train_stacked_y_urn",
-    "train_y_admittance_urn",
+    "ScatteringTransform",
+    "TrainStackedAdmittanceURN",
+    "TrainAdmittanceURN",
 ]

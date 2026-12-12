@@ -34,7 +34,7 @@ import matplotlib.pyplot as plt
 from pathlib import Path
 
 from radia.urn import (
-    UniversalRelaxationNetwork, URNConfig, train_urn, generate_spice_netlist
+    UniversalRelaxationNetwork, URNConfig, TrainURN, GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist
 )
 
 DOCS_URN_DIR = (
@@ -163,7 +163,7 @@ def run_urn_fitting(freq, Z_data, config=None):
         )
 
     start_time = time.time()
-    model = train_urn(freq, Z_data, config)  # train_urn returns only model
+    model = TrainURN(freq, Z_data, config)  # TrainURN returns only model
     train_time = time.time() - start_time
 
     # Get fitted response
@@ -172,8 +172,8 @@ def run_urn_fitting(freq, Z_data, config=None):
     omega_tensor = torch.tensor(omega, dtype=torch.float64)
     Z_fit = model(omega_tensor).detach().numpy()
 
-    # Count active parameters via get_active_components
-    active_components = model.get_active_components()
+    # Count active parameters via GetActiveComponents
+    active_components = model.GetActiveComponents()
     active_params = sum(len(v) for v in active_components.values())
 
     # Get discovered mechanisms (renamed API)
@@ -294,7 +294,7 @@ def main():
     )
 
     # Generate SPICE netlist
-    spice_bat = generate_spice_netlist(model_bat, "BATTERY_URN")
+    spice_bat = GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist(model_bat, "BATTERY_URN")
     spice_path_bat = output_dir / 'battery_urn.sp'
     with open(spice_path_bat, 'w') as f:
         f.write(spice_bat)
@@ -358,7 +358,7 @@ def main():
     )
 
     # Generate SPICE netlist
-    spice_fer = generate_spice_netlist(model_fer, "FERRITE_URN")
+    spice_fer = GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist(model_fer, "FERRITE_URN")
     spice_path_fer = output_dir / 'ferrite_urn.sp'
     with open(spice_path_fer, 'w') as f:
         f.write(spice_fer)

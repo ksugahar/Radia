@@ -19,7 +19,7 @@ from dataclasses import dataclass, asdict
 from typing import Dict, List
 import os
 
-from radia.urn import URNConfig, train_urn
+from radia.urn import URNConfig, TrainURN
 
 
 @dataclass
@@ -77,14 +77,14 @@ def run_focused_benchmarks():
         )
 
         t0 = time.time()
-        model = train_urn(freqs, mu_true, config, verbose=False)
+        model = TrainURN(freqs, mu_true, config, verbose=False)
         train_time = time.time() - t0
 
         with torch.no_grad():
             mu_pred = model(torch.tensor(omega, dtype=torch.float64)).numpy()
 
         rel_err = np.abs(mu_pred - mu_true) / np.abs(mu_true)
-        active = model.get_active_components()
+        active = model.GetActiveComponents()
 
         result = TestResult(
             name=tc['name'], category='ferrite', description=tc['desc'],
@@ -132,14 +132,14 @@ def run_focused_benchmarks():
         )
 
         t0 = time.time()
-        model = train_urn(freqs, Z_true, config, verbose=False)
+        model = TrainURN(freqs, Z_true, config, verbose=False)
         train_time = time.time() - t0
 
         with torch.no_grad():
             Z_pred = model(torch.tensor(omega, dtype=torch.float64)).numpy()
 
         rel_err = np.abs(Z_pred - Z_true) / np.abs(Z_true)
-        active = model.get_active_components()
+        active = model.GetActiveComponents()
 
         skin_detected = 'skin_effect' in active
 
@@ -196,14 +196,14 @@ def run_focused_benchmarks():
         )
 
         t0 = time.time()
-        model = train_urn(freqs, Z_true, config, verbose=False)
+        model = TrainURN(freqs, Z_true, config, verbose=False)
         train_time = time.time() - t0
 
         with torch.no_grad():
             Z_pred = model(torch.tensor(omega, dtype=torch.float64)).numpy()
 
         rel_err = np.abs(Z_pred - Z_true) / np.abs(Z_true)
-        active = model.get_active_components()
+        active = model.GetActiveComponents()
 
         warburg_detected = 'warburg' in active
 
@@ -256,14 +256,14 @@ def run_focused_benchmarks():
         )
 
         t0 = time.time()
-        model = train_urn(freqs, eps_true, config, verbose=False)
+        model = TrainURN(freqs, eps_true, config, verbose=False)
         train_time = time.time() - t0
 
         with torch.no_grad():
             eps_pred = model(torch.tensor(omega, dtype=torch.float64)).numpy()
 
         rel_err = np.abs(eps_pred - eps_true) / np.abs(eps_true)
-        active = model.get_active_components()
+        active = model.GetActiveComponents()
 
         result = TestResult(
             name=tc['name'], category='dielectric', description=tc['desc'],

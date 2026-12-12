@@ -1,7 +1,7 @@
 """1% fixed-T consistency gate for the 2D EM table.
 
 For a small 5x5 table at constant sigma, asserts that
-``em_table.interp_qsurf(H, T_grid_node)`` reproduces a direct
+``em_table.InterpolateSurfaceHeatFlux(H, T_grid_node)`` reproduces a direct
 ESIMCellProblemSolver.solve(H).Z value (via q_surf = 0.5*Re(Z)*H^2)
 to within 1%.  This proves the table is the same physical quantity
 the existing Karl outer loop in calc_fem_kelvin converges to, just
@@ -27,7 +27,7 @@ _panels_dir = os.path.abspath(
 if _panels_dir not in sys.path:
     sys.path.insert(0, _panels_dir)
 
-from em_table import load_em_table, interp_qsurf, interp_Zs  # noqa: E402
+from em_table import LoadElectromagneticTable, InterpolateSurfaceHeatFlux, InterpolateSurfaceImpedance  # noqa: E402
 
 
 # Build one table per session so the ESIM solves are amortised across
@@ -54,7 +54,7 @@ def small_table(tmp_path_factory):
         f"calc_em_table.py failed: stdout={proc.stdout}\n"
         f"stderr={proc.stderr}")
     assert npz_path.exists(), f"Table not written to {npz_path}"
-    return load_em_table(str(npz_path))
+    return LoadElectromagneticTable(str(npz_path))
 
 
 class TestTableShape:
@@ -107,7 +107,7 @@ class TestFixedT_OnePercentGate:
         H_node = float(H_grid[int(np.argmin(np.abs(H_grid - H_t)))])
         T_node = float(small_table.T_grid[0])  # 20 degC
 
-        q_table = float(interp_qsurf(small_table, H_node, T_node))
+        q_table = float(InterpolateSurfaceHeatFlux(small_table, H_node, T_node))
 
         Z_direct = complex(direct_solver.solve(H_node)["Z"])
         q_direct = 0.5 * Z_direct.real * H_node ** 2
@@ -124,7 +124,7 @@ class TestFixedT_OnePercentGate:
         H_node = float(H_grid[int(np.argmin(np.abs(H_grid - H_t)))])
         T_node = float(small_table.T_grid[0])
 
-        Z_table = complex(interp_Zs(small_table, H_node, T_node))
+        Z_table = complex(InterpolateSurfaceImpedance(small_table, H_node, T_node))
         Z_direct = complex(direct_solver.solve(H_node)["Z"])
 
         rel_err_re = abs(Z_table.real - Z_direct.real) / abs(Z_direct.real)
@@ -140,7 +140,7 @@ class TestInterpolation:
         i, j = 2, 3
         H = float(small_table.H_grid[i])
         T = float(small_table.T_grid[j])
-        q = float(interp_qsurf(small_table, H, T))
+        q = float(InterpolateSurfaceHeatFlux(small_table, H, T))
         np.testing.assert_allclose(q, small_table.q_surf[i, j], rtol=1e-12)
 
     def test_mid_cell_bounded(self, small_table):
@@ -150,7 +150,7 @@ class TestInterpolation:
         H = float(np.exp(0.5 * (np.log(small_table.H_grid[i])
                                 + np.log(small_table.H_grid[i + 1]))))
         T = float(0.5 * (small_table.T_grid[j] + small_table.T_grid[j + 1]))
-        q = float(interp_qsurf(small_table, H, T))
+        q = float(InterpolateSurfaceHeatFlux(small_table, H, T))
         corners = [small_table.q_surf[i, j], small_table.q_surf[i + 1, j],
                    small_table.q_surf[i, j + 1], small_table.q_surf[i + 1, j + 1]]
         assert min(corners) <= q <= max(corners)
@@ -159,20 +159,20 @@ class TestInterpolation:
         # Below H_min and above H_max should clamp to grid edges, not raise.
         T = float(small_table.T_grid[0])
         H_min, H_max = float(small_table.H_grid[0]), float(small_table.H_grid[-1])
-        q_below = float(interp_qsurf(small_table, 0.1 * H_min, T))
-        q_at_min = float(interp_qsurf(small_table, H_min, T))
+        q_below = float(InterpolateSurfaceHeatFlux(small_table, 0.1 * H_min, T))
+        q_at_min = float(InterpolateSurfaceHeatFlux(small_table, H_min, T))
         np.testing.assert_allclose(q_below, q_at_min, rtol=1e-12)
 
-        q_above = float(interp_qsurf(small_table, 10.0 * H_max, T))
-        q_at_max = float(interp_qsurf(small_table, H_max, T))
+        q_above = float(InterpolateSurfaceHeatFlux(small_table, 10.0 * H_max, T))
+        q_at_max = float(InterpolateSurfaceHeatFlux(small_table, H_max, T))
         np.testing.assert_allclose(q_above, q_at_max, rtol=1e-12)
 
     def test_vector_input(self, small_table):
         H_arr = np.array([1e3, 1e4, 1e5])
         T_arr = np.array([20.0, 100.0, 600.0])
-        q = interp_qsurf(small_table, H_arr, T_arr)
+        q = InterpolateSurfaceHeatFlux(small_table, H_arr, T_arr)
         assert q.shape == (3,)
         # Each entry must match the scalar call.
         for k in range(3):
-            qk = float(interp_qsurf(small_table, float(H_arr[k]), float(T_arr[k])))
+            qk = float(InterpolateSurfaceHeatFlux(small_table, float(H_arr[k]), float(T_arr[k])))
             np.testing.assert_allclose(q[k], qk, rtol=1e-12)

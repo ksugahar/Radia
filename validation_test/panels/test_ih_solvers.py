@@ -165,11 +165,11 @@ class TestIHFEM:
     def occ_fem_mesh(self):
         """Create 3D IH mesh via OCC (no Cubit).
 
-        Uses build_occ_ih_mesh_3d from calc_common.
+        Uses BuildOpenCascadeIHMeshThreeDimensional from calc_common.
         """
-        from calc_common import build_occ_ih_mesh_3d
+        from calc_common import BuildOpenCascadeIHMeshThreeDimensional
 
-        mesh, info = build_occ_ih_mesh_3d(
+        mesh, info = BuildOpenCascadeIHMeshThreeDimensional(
             R_coil=0.030, a_coil=0.003, gap_deg=10,
             R_wp=0.010, H_wp=0.020,
             a_kelvin=0.060, kelvin_offset=0.300,
@@ -205,7 +205,7 @@ class TestIHFEM:
         assert "sibc" in bnds, f"Missing 'sibc' (hole approach), got {bnds}"
 
     # End-to-end FEM test removed 2026-04-18 together with the T0 path:
-    # solve_fem now requires --peec-step, but build_occ_ih_mesh_3d does
+    # solve_fem now requires --peec-step, but BuildOpenCascadeIHMeshThreeDimensional does
     # not emit a companion STEP.  Coverage is retained by the 3-way
     # compare in docs/peec_integration/demos/filament_coil/
     # compare_fem_vs_peec_skin.py (A-V T0 row excluded, PEEC+BR validated
@@ -223,12 +223,12 @@ class TestCalcCommonProtocol:
         assert "BEM-SIBC:wp R=10.0mm, sigma=2e6" in captured.err
 
     def test_sigma_for_material(self):
-        """sigma_for_material returns reasonable values."""
-        from calc_common import sigma_for_material
-        assert sigma_for_material("steel") == 2e6
-        assert sigma_for_material("copper") == 5.8e7
-        assert sigma_for_material("aluminum") == 3.5e7
-        assert sigma_for_material("unknown") == 2e6  # default
+        """SigmaForMaterial returns reasonable values."""
+        from calc_common import SigmaForMaterial
+        assert SigmaForMaterial("steel") == 2e6
+        assert SigmaForMaterial("copper") == 5.8e7
+        assert SigmaForMaterial("aluminum") == 3.5e7
+        assert SigmaForMaterial("unknown") == 2e6  # default
 
     def test_get_bh_curve_steel(self):
         """Built-in steel BH curve should be monotonic."""

@@ -59,7 +59,7 @@ embedded demonstration results.
 
 ```python
 from radia.urn import (
-    UniversalRelaxationNetwork, URNConfig, train_urn, generate_spice_netlist
+    UniversalRelaxationNetwork, URNConfig, TrainURN, GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist
 )
 import numpy as np
 import torch
@@ -71,16 +71,16 @@ freq, Z = load_nasa_battery_data()
 
 # Configure and train the legacy URN path
 config = URNConfig(n_debye=3, n_cole_cole=2, n_warburg=2, sparsity_weight=0.01)
-model = train_urn(freq, Z, config)  # Returns trained model
+model = TrainURN(freq, Z, config)  # Returns trained model
 
 # View discovered mechanisms
-mechanisms = model.get_active_components()
+mechanisms = model.GetActiveComponents()
 for name, components in mechanisms.items():
     for comp in components:
         print(f"{name}: {comp}")
 
 # Generate SPICE netlist (uses learned parameters)
-netlist = generate_spice_netlist(model, "BATTERY")
+netlist = GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist(model, "BATTERY")
 with open("battery_model.sp", "w") as f:
     f.write(netlist)
 print("SPICE netlist saved to battery_model.sp")
@@ -121,11 +121,11 @@ workflow and acceptance contract. The implementation composition is:
 from radia.urn import (
     YAdmittanceURNConfig,
     reduce_y_admittance_urn,
-    train_y_admittance_urn,
+    TrainAdmittanceURN,
 )
 
-cfg = YAdmittanceURNConfig.research_34_basis()
-model = train_y_admittance_urn(freq_hz, Z_measured, cfg)
+cfg = YAdmittanceURNConfig.Research34Basis()
+model = TrainAdmittanceURN(freq_hz, Z_measured, cfg)
 compact, trace = reduce_y_admittance_urn(
     model, freq_hz, Z_measured, uncertainty_ohm=measurement_error_budget_ohm,
 )

@@ -11,7 +11,7 @@ For every ``src/radia/panels/calc_*.py``:
 
   C1. Has a top-level ``build_argparser() -> ArgumentParser`` callable.
   C2. Has a ``calc(args) -> dict`` callable.
-  C3. ``__main__`` block calls ``calc_main(build_argparser, calc)``.
+  C3. ``__main__`` block calls ``ComputeMain(build_argparser, calc)``.
   C4. Heavy imports (ngsolve, radia, cubit, netgen) are NOT at module top.
   C5. ``build_argparser()`` body has NO heavy imports either (must be
       cheap so DesignSpecs can inspect it without paying the NGSolve cost).
@@ -217,7 +217,7 @@ def _audit_calc(path: pathlib.Path) -> list[str]:
         viols.append(f"{rel}: C1 missing `def build_argparser():`")
 
     # C2: a callable named `run` or `calc` (the work function passed to
-    # calc_main).  Either name is fine; can be at module top OR nested
+    # ComputeMain).  Either name is fine; can be at module top OR nested
     # inside `def main():` -- the canonical pattern defines it as a
     # closure capturing the parsed args.
     if not (_has_callable_anywhere(tree, "run")
@@ -225,10 +225,10 @@ def _audit_calc(path: pathlib.Path) -> list[str]:
         viols.append(f"{rel}: C2 missing work function `def run(args):` "
                      f"(or `def calc(args):`)")
 
-    # C3: calc_main(...) must be called somewhere (not necessarily in
+    # C3: ComputeMain(...) must be called somewhere (not necessarily in
     # __main__; legacy convention is to wrap it in main()).
-    if not _calls_anywhere(tree, "calc_main"):
-        viols.append(f"{rel}: C3 module does not call calc_main(...) -- "
+    if not _calls_anywhere(tree, "ComputeMain"):
+        viols.append(f"{rel}: C3 module does not call ComputeMain(...) -- "
                      f"the helper that handles --output JSON dump")
 
     # C4

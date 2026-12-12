@@ -334,7 +334,7 @@ in-plane lamination as `radia.lamination.laminated_mu_eff`:
 
     mu_eff = mu0 [ fill*mu_r*tanh(b)/b + (1-fill) ],   b = (d/2) sqrt(j w mu0 mu_r sigma)
 
-Use it as the analytic ground truth for `solve_cell_problem`'s effective
+Use it as the analytic ground truth for `SolveCellProblem`'s effective
 permeability in the linear regime.  An independent 1D FE (symmetric cell, iron
 centered between insulation halves) reproduces it to < 2.2 % from |b| = 0.5 to
 |b| ~ 10 (validation_test/radia_mcp/test_laminated_mu_eff_freqsweep.py).

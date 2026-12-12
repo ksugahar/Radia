@@ -38,7 +38,7 @@ from dataclasses import dataclass
 try:
     from .relaxation_basis_library import (
         # Debye family (RC parallel)
-        debye, cole_cole, cole_davidson, havriliak_negami, _debye_two_site,
+        debye, cole_cole, ColeDavidson, HavriliakNegami, _debye_two_site,
         # CPE (RC ladder)
         cpe, _cpe_bounded,
         # Diffusion (RC ladder)
@@ -48,7 +48,7 @@ try:
         # Skin effect (RL ladder)
         _skin_effect_dowell, _skin_effect_cylindrical, _multilayer_winding,
         # Magnetic (RL network)
-        magnetic_debye, magnetic_cole_cole, two_relaxation_permeability,
+        MagneticDebye, MagneticColeCole, TwoRelaxationPermeability,
         # RLC resonance
         _rlc_series, _rlc_parallel, _piezoelectric_bvd,
         # Viscoelastic
@@ -59,7 +59,7 @@ try:
 except ImportError:  # pragma: no cover - keeps direct script execution usable
     from relaxation_basis_library import (
     # Debye family (RC parallel)
-    debye, cole_cole, cole_davidson, havriliak_negami, _debye_two_site,
+    debye, cole_cole, ColeDavidson, HavriliakNegami, _debye_two_site,
     # CPE (RC ladder)
     cpe, _cpe_bounded,
     # Diffusion (RC ladder)
@@ -69,7 +69,7 @@ except ImportError:  # pragma: no cover - keeps direct script execution usable
     # Skin effect (RL ladder)
     _skin_effect_dowell, _skin_effect_cylindrical, _multilayer_winding,
     # Magnetic (RL network)
-    magnetic_debye, magnetic_cole_cole, two_relaxation_permeability,
+    MagneticDebye, MagneticColeCole, TwoRelaxationPermeability,
     # RLC resonance
     _rlc_series, _rlc_parallel, _piezoelectric_bvd,
     # Viscoelastic
@@ -412,7 +412,7 @@ class UniversalRelaxationNetwork(nn.Module):
             beta = torch.sigmoid(self.cd_beta_raw) * 0.8 + 0.2
             weights = self._get_weight(self.cd_weight_mag, self.cd_weight_phase)
             for k in range(self.config.n_cole_davidson):
-                basis_contrib = weights[k] * cole_davidson(omega_norm, tau[k], beta[k])
+                basis_contrib = weights[k] * ColeDavidson(omega_norm, tau[k], beta[k])
                 if attention is not None:
                     basis_contrib = basis_contrib * attention[:, basis_idx]
                     basis_idx += 1
@@ -425,7 +425,7 @@ class UniversalRelaxationNetwork(nn.Module):
             beta = torch.sigmoid(self.hn_beta_raw) * 0.8 + 0.2
             weights = self._get_weight(self.hn_weight_mag, self.hn_weight_phase)
             for k in range(self.config.n_havriliak_negami):
-                basis_contrib = weights[k] * havriliak_negami(omega_norm, tau[k], alpha[k], beta[k])
+                basis_contrib = weights[k] * HavriliakNegami(omega_norm, tau[k], alpha[k], beta[k])
                 if attention is not None:
                     basis_contrib = basis_contrib * attention[:, basis_idx]
                     basis_idx += 1
@@ -600,7 +600,7 @@ class UniversalRelaxationNetwork(nn.Module):
 
         return total
 
-    def get_active_components(self, threshold: float = 0.05) -> Dict[str, List[Dict]]:
+    def GetActiveComponents(self, threshold: float = 0.05) -> Dict[str, List[Dict]]:
         """Return components with weight magnitude above threshold."""
         active = {}
 
@@ -683,7 +683,7 @@ class UniversalRelaxationNetwork(nn.Module):
         return {k: v for k, v in active.items() if len(v) > 0}
 
 
-def train_urn(
+def TrainURN(
     freqs: np.ndarray,
     Z_data: np.ndarray,
     config: Optional[URNConfig] = None,
@@ -732,7 +732,7 @@ def train_urn(
 
         final_loss = loss_fit.item()
         if verbose:
-            n_active = sum(len(v) for v in model.get_active_components().values())
+            n_active = sum(len(v) for v in model.GetActiveComponents().values())
             print(f"  Restart {restart+1}: loss = {final_loss:.6f}, active = {n_active}")
 
         if final_loss < best_loss:
@@ -842,7 +842,7 @@ class URNEnsemble:
                 Z_ref=self.Z_ref,
             )
 
-            model = train_urn(freqs_boot, Z_boot, config_i, verbose=False)
+            model = TrainURN(freqs_boot, Z_boot, config_i, verbose=False)
             self.models.append(model)
 
             if verbose:
@@ -902,7 +902,7 @@ class URNEnsemble:
         """
         all_active = []
         for model in self.models:
-            active = model.get_active_components(threshold)
+            active = model.GetActiveComponents(threshold)
             all_active.append(active)
 
         # Count mechanism occurrences
@@ -947,7 +947,7 @@ class URNEnsemble:
 
         return result
 
-    def uncertainty_summary(self, freqs: np.ndarray, Z_data: np.ndarray) -> Dict:
+    def UncertaintySummary(self, freqs: np.ndarray, Z_data: np.ndarray) -> Dict:
         """
         Generate summary statistics for uncertainty analysis.
 
@@ -1117,7 +1117,7 @@ class AdaptiveURN:
             Z_ref=self.Z_ref,
         )
 
-        model = train_urn(freqs, Z_data, current_config, verbose=verbose)
+        model = TrainURN(freqs, Z_data, current_config, verbose=verbose)
         self.models.append(model)
 
         # Evaluate initial fit
@@ -1205,7 +1205,7 @@ class AdaptiveURN:
             )
 
             # Train with refined basis set
-            model = train_urn(freqs, Z_data, current_config, verbose=verbose)
+            model = TrainURN(freqs, Z_data, current_config, verbose=verbose)
             self.models.append(model)
 
             # Evaluate refined fit
@@ -1271,13 +1271,13 @@ class AdaptiveURN:
 
         return Z_pred
 
-    def get_active_components(self, threshold: float = 0.05) -> Dict[str, List[Dict]]:
+    def GetActiveComponents(self, threshold: float = 0.05) -> Dict[str, List[Dict]]:
         """Get active components from final model."""
         if self.final_model is None:
             raise ValueError("Model not trained. Call fit() first.")
-        return self.final_model.get_active_components(threshold)
+        return self.final_model.GetActiveComponents(threshold)
 
-    def get_refinement_summary(self) -> Dict:
+    def GetRefinementSummary(self) -> Dict:
         """Get summary of refinement process."""
         return {
             'n_stages': len(self.refinement_history),
@@ -1442,7 +1442,7 @@ class URNLayer(nn.Module):
 
         return Z_total
 
-    def get_parameters_dict(self) -> Dict:
+    def GetParametersDictionary(self) -> Dict:
         """Get layer parameters as dictionary."""
         params = {
             'debye': [],
@@ -1562,7 +1562,7 @@ class HierarchicalURN(nn.Module):
 
         return Z_total
 
-    def get_level_contributions(self, omega: torch.Tensor) -> Dict[str, np.ndarray]:
+    def GetLevelContributions(self, omega: torch.Tensor) -> Dict[str, np.ndarray]:
         """
         Get individual level contributions.
 
@@ -1589,16 +1589,16 @@ class HierarchicalURN(nn.Module):
             'total': Z_inf_arr + Z1 + Z2 + Z3,
         }
 
-    def get_all_parameters(self) -> Dict:
+    def GetAllParameters(self) -> Dict:
         """Get all hierarchical parameters."""
         return {
             'Z_inf': complex(self.Z_inf_real.item(), self.Z_inf_imag.item()) * self.Z_ref,
-            'level1_slow': self.level1.get_parameters_dict(),
-            'level2_medium': self.level2.get_parameters_dict(),
-            'level3_fast': self.level3.get_parameters_dict(),
+            'level1_slow': self.level1.GetParametersDictionary(),
+            'level2_medium': self.level2.GetParametersDictionary(),
+            'level3_fast': self.level3.GetParametersDictionary(),
         }
 
-    def get_active_components(self, threshold: float = 0.05) -> Dict[str, List[Dict]]:
+    def GetActiveComponents(self, threshold: float = 0.05) -> Dict[str, List[Dict]]:
         """
         Get active components across all levels.
 
@@ -1608,7 +1608,7 @@ class HierarchicalURN(nn.Module):
         Returns:
             Dictionary with active components per level
         """
-        all_params = self.get_all_parameters()
+        all_params = self.GetAllParameters()
         active = {}
 
         for level_name in ['level1_slow', 'level2_medium', 'level3_fast']:
@@ -1732,7 +1732,7 @@ def _train_hierarchical_urn(
         print(f"\nBest loss: {best_loss.item():.6f}")
 
         # Show active components
-        active = best_model.get_active_components()
+        active = best_model.GetActiveComponents()
         print("\nActive components by level:")
         for key, comps in active.items():
             print(f"  {key}: {len(comps)} active")
@@ -1801,7 +1801,7 @@ def _test_hierarchical_urn():
     print(f"  Mean error: {rel_error.mean()*100:.2f}%")
 
     # Show level contributions
-    contributions = model.get_level_contributions(omega_torch)
+    contributions = model.GetLevelContributions(omega_torch)
     print(f"\nLevel contributions (magnitude at 1 kHz):")
     idx_1k = np.argmin(np.abs(freqs - 1000))
     for name, Z in contributions.items():
@@ -1820,7 +1820,7 @@ def _test_hierarchical_urn():
         print(f"  {name}: |Z| = {np.abs(Z_val):.2f} Ohm")
 
     # Show learned parameters
-    params = model.get_all_parameters()
+    params = model.GetAllParameters()
     print(f"\nLearned time constants:")
     for level_name in ['level1_slow', 'level2_medium', 'level3_fast']:
         print(f"  {level_name}:")
@@ -1920,7 +1920,7 @@ class AttentionBasisBank(nn.Module):
             torch.linspace(-4, -2, config.n_skin_effect, dtype=torch.float64)
         )
 
-    def get_all_basis_responses(self, omega: torch.Tensor) -> torch.Tensor:
+    def GetAllBasisResponses(self, omega: torch.Tensor) -> torch.Tensor:
         """
         Compute all basis function responses at given frequencies.
 
@@ -1972,7 +1972,7 @@ class AttentionBasisBank(nn.Module):
         # Stack into (n_freq, n_bases)
         return torch.stack(responses, dim=1)
 
-    def get_basis_info(self) -> List[Dict]:
+    def GetBasisInformation(self) -> List[Dict]:
         """Get information about each basis function."""
         info = []
 
@@ -2144,7 +2144,7 @@ class AttentionURN(nn.Module):
             Complex impedance Z(omega)
         """
         # Get all basis responses: (n_freq, n_bases)
-        basis_responses = self.basis_bank.get_all_basis_responses(omega)
+        basis_responses = self.basis_bank.GetAllBasisResponses(omega)
 
         # Get gate values: (n_freq, n_bases) in [0, 1]
         gates = self.attention(omega)
@@ -2169,7 +2169,7 @@ class AttentionURN(nn.Module):
 
         return Z_total
 
-    def get_dominant_bases(self, omega: torch.Tensor, threshold: float = 0.1) -> List[Dict]:
+    def GetDominantBases(self, omega: torch.Tensor, threshold: float = 0.1) -> List[Dict]:
         """
         Get dominant basis functions at each frequency.
 
@@ -2182,7 +2182,7 @@ class AttentionURN(nn.Module):
         """
         with torch.no_grad():
             attn = self.attention(omega).numpy()
-            basis_info = self.basis_bank.get_basis_info()
+            basis_info = self.basis_bank.GetBasisInformation()
 
             results = []
             freqs = omega.numpy() / (2 * np.pi)
@@ -2205,7 +2205,7 @@ class AttentionURN(nn.Module):
 
             return results
 
-    def get_active_components(self, threshold: float = 0.1) -> Dict:
+    def GetActiveComponents(self, threshold: float = 0.1) -> Dict:
         """Get summary of active components (high average gate activation)."""
         # Sample across frequency range
         omega_sample = torch.logspace(-1, 9, 100, dtype=torch.float64) * 2 * np.pi
@@ -2214,7 +2214,7 @@ class AttentionURN(nn.Module):
             gates = self.attention(omega_sample).numpy()
             avg_gate = gates.mean(axis=0)
 
-            basis_info = self.basis_bank.get_basis_info()
+            basis_info = self.basis_bank.GetBasisInformation()
             active = {}
 
             for i, info in enumerate(basis_info):
@@ -2346,7 +2346,7 @@ def _train_attention_urn(freqs: np.ndarray, Z_data: np.ndarray,
         print(f"\nBest loss: {best_loss.item():.6f}")
 
         # Show active components
-        active = best_model.get_active_components()
+        active = best_model.GetActiveComponents()
         print("\nActive components (avg gate > 10%):")
         for basis_type, comps in active.items():
             print(f"  {basis_type}:")
@@ -2430,7 +2430,7 @@ def _test_attention_urn():
     key_freqs = [100, 10000, 10e6]  # 100 Hz, 10 kHz, 10 MHz
     for f in key_freqs:
         idx = np.argmin(np.abs(freqs - f))
-        dominant = model.get_dominant_bases(omega_torch[idx:idx+1], threshold=0.1)
+        dominant = model.GetDominantBases(omega_torch[idx:idx+1], threshold=0.1)
         if dominant and dominant[0]['dominant_bases']:
             print(f"  f = {f:.0e} Hz:")
             for base in dominant[0]['dominant_bases'][:2]:
@@ -2442,7 +2442,7 @@ def _test_attention_urn():
     return model
 
 
-def generate_spice_netlist(model: UniversalRelaxationNetwork, port_name: str = "Z") -> str:
+def GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist(model: UniversalRelaxationNetwork, port_name: str = "Z") -> str:
     """
     Generate SPICE netlist from learned model.
 
@@ -2458,7 +2458,7 @@ def generate_spice_netlist(model: UniversalRelaxationNetwork, port_name: str = "
         "",
     ]
 
-    active = model.get_active_components()
+    active = model.GetActiveComponents()
     node = 1  # Current node number
 
     # Z_inf as series resistance
@@ -2726,7 +2726,7 @@ class GeneralizedRelaxation(nn.Module):
 
         return torch.sum(Z_elements, dim=1)  # (n_freq,)
 
-    def get_parameters(self) -> List[Dict]:
+    def GetParameters(self) -> List[Dict]:
         """Get learned parameters for each element."""
         params = []
         tau = 10 ** self.log_tau
@@ -2811,7 +2811,7 @@ class GeneralizedCPE(nn.Module):
 
         return torch.sum(Z_elements, dim=1)
 
-    def get_parameters(self) -> List[Dict]:
+    def GetParameters(self) -> List[Dict]:
         """Get learned parameters for each element."""
         params = []
         Q = 10 ** self.log_Q
@@ -2870,17 +2870,17 @@ class LearnableExponentURN(nn.Module):
 
         return (Z_inf + Z_relax + Z_cpe) * self.Z_ref
 
-    def get_active_components(self, threshold: float = 0.1) -> Dict:
+    def GetActiveComponents(self, threshold: float = 0.1) -> Dict:
         """Get components with significant weights."""
         active = {'generalized_relaxation': [], 'generalized_cpe': []}
 
         # Relaxation
-        for p in self.relaxation.get_parameters():
+        for p in self.relaxation.GetParameters():
             if p['weight_magnitude'] > threshold:
                 active['generalized_relaxation'].append(p)
 
         # CPE
-        for p in self.cpe.get_parameters():
+        for p in self.cpe.GetParameters():
             if p['weight_magnitude'] > threshold:
                 active['generalized_cpe'].append(p)
 
@@ -2897,11 +2897,11 @@ class LearnableExponentURN(nn.Module):
         else:
             return f"Havriliak-Negami (alpha={alpha:.2f}, beta={beta:.2f})"
 
-    def get_physical_interpretation(self) -> List[Dict]:
+    def GetPhysicalInterpretation(self) -> List[Dict]:
         """Get physical interpretation of learned components."""
         interpretations = []
 
-        for p in self.relaxation.get_parameters():
+        for p in self.relaxation.GetParameters():
             if p['weight_magnitude'] > 0.1:
                 relax_type = self._classify_relaxation_type(p['alpha'], p['beta'])
                 f_c = 1 / (2 * np.pi * p['tau'])
@@ -2914,7 +2914,7 @@ class LearnableExponentURN(nn.Module):
                     'weight': p['weight_magnitude'],
                 })
 
-        for p in self.cpe.get_parameters():
+        for p in self.cpe.GetParameters():
             if p['weight_magnitude'] > 0.1:
                 if abs(p['n'] - 0.5) < 0.1:
                     cpe_type = "Warburg diffusion"
@@ -3027,7 +3027,7 @@ def _train_learnable_exponent_urn(freqs: np.ndarray, Z_data: np.ndarray,
     if verbose:
         print(f"\nBest loss: {best_loss.item():.6f}")
         print("\nPhysical interpretation:")
-        for interp in best_model.get_physical_interpretation():
+        for interp in best_model.GetPhysicalInterpretation():
             print(f"  {interp['type']}")
             for k, v in interp.items():
                 if k != 'type':
@@ -3168,7 +3168,7 @@ class SymbolicDiscovery:
 
         # Analyze relaxation elements
         if hasattr(self.model, 'relaxation'):
-            for p in self.model.relaxation.get_parameters():
+            for p in self.model.relaxation.GetParameters():
                 if p['weight_magnitude'] > 0.1:
                     alpha_snap, alpha_sym, alpha_meaning = self._snap_to_known(p['alpha'])
                     beta_snap, beta_sym, beta_meaning = self._snap_to_known(p['beta'])
@@ -3201,7 +3201,7 @@ class SymbolicDiscovery:
 
         # Analyze CPE elements
         if hasattr(self.model, 'cpe'):
-            for p in self.model.cpe.get_parameters():
+            for p in self.model.cpe.GetParameters():
                 if p['weight_magnitude'] > 0.1:
                     n_snap, n_sym, n_meaning = self._snap_to_known(p['n'])
 
@@ -3421,10 +3421,10 @@ def _test_ferrite_permeability():
     config = URNConfig(n_debye=3, n_cole_cole=2, n_skin_effect=0, n_rlc=0,
                        sparsity_weight=0.005, n_epochs=4000)
 
-    model = train_urn(freqs, mu_data, config)
+    model = TrainURN(freqs, mu_data, config)
 
     # Show active components
-    active = model.get_active_components()
+    active = model.GetActiveComponents()
     print("\nActive components:")
     for name, comps in active.items():
         print(f"  {name}:")
@@ -3460,9 +3460,9 @@ def _test_skin_effect_conductor():
     config = URNConfig(n_debye=2, n_cole_cole=1, n_cpe=2, n_skin_effect=2,
                        sparsity_weight=0.01, n_epochs=5000)
 
-    model = train_urn(freqs, Z_data, config)
+    model = TrainURN(freqs, Z_data, config)
 
-    active = model.get_active_components()
+    active = model.GetActiveComponents()
     print("\nActive components:")
     for name, comps in active.items():
         print(f"  {name}:")
@@ -3511,9 +3511,9 @@ def _test_electrochemistry_diffusion():
     config = URNConfig(n_debye=3, n_cole_cole=1, n_cpe=2, n_warburg=2,
                        n_gerischer=1, sparsity_weight=0.01, n_epochs=5000)
 
-    model = train_urn(freqs, Z_data, config)
+    model = TrainURN(freqs, Z_data, config)
 
-    active = model.get_active_components()
+    active = model.GetActiveComponents()
     print("\nActive components:")
     for name, comps in active.items():
         print(f"  {name}:")
@@ -3548,11 +3548,11 @@ def _test_spice_generation():
     config = URNConfig(n_debye=2, n_cole_cole=0, n_cpe=0, n_warburg=0,
                        n_skin_effect=0, n_rlc=0, sparsity_weight=0.01)
 
-    model = train_urn(freqs, Z_data, config, verbose=False)
+    model = TrainURN(freqs, Z_data, config, verbose=False)
 
     print("\nGenerated SPICE netlist:")
     print("-" * 40)
-    netlist = generate_spice_netlist(model, "PORT1")
+    netlist = GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist(model, "PORT1")
     print(netlist)
 
 
@@ -3609,7 +3609,7 @@ def _test_uncertainty_quantification():
           f"mean={error_vs_clean.mean()*100:.1f}%")
 
     # Uncertainty summary
-    summary = ensemble.uncertainty_summary(freqs, Z_noisy)
+    summary = ensemble.UncertaintySummary(freqs, Z_noisy)
     print(f"\nUncertainty Summary:")
     print(f"  Mean relative error: {summary['mean_rel_error']*100:.2f}%")
     print(f"  Coverage (2-sigma): {summary['coverage_2sigma']*100:.0f}%")
@@ -3667,7 +3667,7 @@ def _test_adaptive_urn():
     adaptive = _train_adaptive_urn(freqs, Z_data, config, verbose=True)
 
     # Show refinement history
-    summary = adaptive.get_refinement_summary()
+    summary = adaptive.GetRefinementSummary()
     print(f"\nRefinement Summary:")
     print(f"  Total stages: {summary['n_stages']}")
     print(f"  Error improvement: {summary['improvement']*100:.1f}%")
@@ -3678,7 +3678,7 @@ def _test_adaptive_urn():
               f"max_error={stage['max_error']*100:.1f}%")
 
     # Show active components
-    active = adaptive.get_active_components()
+    active = adaptive.GetActiveComponents()
     print("\nActive components (final):")
     for name, comps in active.items():
         print(f"  {name}: {len(comps)} active")

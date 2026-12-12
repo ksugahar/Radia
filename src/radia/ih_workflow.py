@@ -63,13 +63,13 @@ def _coil_arguments(case):
 def _prepared_surface(case):
     from radia import ih_thermal
     from radia.ih_axisym_esim import _checked_mesh
-    from radia.panels.surface_mesh_extract import orient_surface_triangles
+    from radia.panels.surface_mesh_extract import OrientSurfaceTriangles
 
     source = _checked_mesh(case["source_vol"], case["source_contract"], 3)
     triangles = ih_thermal.boundary_triangles(source, case["source_boundaries"])
     vertices, inverse = np.unique(triangles, return_inverse=True)
     points = ih_thermal.MeshVertices(source)[vertices]
-    triangles, _ = orient_surface_triangles(points, inverse.reshape(triangles.shape))
+    triangles, _ = OrientSurfaceTriangles(points, inverse.reshape(triangles.shape))
     return source, vertices, points, triangles
 
 

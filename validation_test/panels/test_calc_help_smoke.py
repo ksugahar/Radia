@@ -31,7 +31,7 @@ PANELS_DIR = ROOT / "src" / "radia" / "panels"
 
 
 def _calc_scripts() -> list[Path]:
-    # calc_common.py is a helper module (calc_main, progress, etc.) not
+    # calc_common.py is a helper module (ComputeMain, progress, etc.) not
     # a CLI; it has no argparse and its --help exits 0 with no output.
     return [p for p in sorted(PANELS_DIR.glob("calc_*.py"))
             if p.stem != "calc_common"]

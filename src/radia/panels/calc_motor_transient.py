@@ -80,7 +80,7 @@ _this_dir = os.path.dirname(os.path.abspath(__file__))
 if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
-from calc_common import (MU_0, NU_0, setup_paths, progress, calc_main,
+from calc_common import (MU_0, NU_0, SetupPaths, progress, ComputeMain,
                           EMMaterial, AddMaterialArguments, apply_fe_inverse)
 
 
@@ -348,7 +348,7 @@ def _solve_motor_transient(
     msh_output="",
 ):
     """Transient motor solve -- Lange-Henrotte-Hameyer linearization."""
-    setup_paths()
+    SetupPaths()
     from ngsolve import Mesh
 
     if not vol_file or not os.path.exists(vol_file):
@@ -652,7 +652,7 @@ def build_argparser():
     return parser
 
 
-def main():
+def Main():
     parser = build_argparser()
 
     def run(args):
@@ -688,8 +688,8 @@ def main():
             msh_output=args.msh_output,
         )
 
-    calc_main(run, parser)
+    ComputeMain(run, parser)
 
 
 if __name__ == "__main__":
-    main()
+    Main()

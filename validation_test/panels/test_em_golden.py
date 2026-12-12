@@ -22,10 +22,10 @@ will trip the test:
 
   - ExportVolCommand.cpp  (CD3 propagation / nodeset -> BBBND)
   - add_kelvin_cubit.py      (air + kelvin periodic pair)
-  - add_periodic_kelvin      (graceful skip on Cubit-written ident)
+  - AddPeriodicKelvin      (graceful skip on Cubit-written ident)
   - coil_from_step.to_coil_builder  (tuple unpack + planar coil extract)
   - calc_accel_magnet._load_coil_script  (STEP dispatch)
-  - calc_accel_magnet solve_accel  (BND+BBBND union, Dirichlet GND)
+  - calc_accel_magnet SolveAcceleratorMagnet  (BND+BBBND union, Dirichlet GND)
 
 Run::
 
@@ -243,7 +243,7 @@ def test_em_eighth_coil_py_NI_2000():
         - ExportVolCommand all-or-nothing identification policy
           (when copy-mesh leaves a few unmatched corner vertices for
           large geometry scales, skip C++ identification entirely;
-          NGSolve's add_periodic_kelvin recovers at solve time, and
+          NGSolve's AddPeriodicKelvin recovers at solve time, and
           the kelvin_far Dirichlet anchors the field)
 
     NOT a physics-accuracy comparison -- coil is full racetrack, not
@@ -288,7 +288,7 @@ def test_em_panel_rejects_step_coil_input():
          "--material", "linear", "--mu-r", "1000"],
         capture_output=True, text=True, timeout=60)
 
-    # calc_main wraps exceptions in JSON {"error": ...} on stdout AND
+    # ComputeMain wraps exceptions in JSON {"error": ...} on stdout AND
     # exits non-zero (radia >= 4.92.0, commit 5b88b67f, "No Fallbacks
     # -- Fail Fast" policy).  Both stdout and stderr are inspected
     # for the message text.

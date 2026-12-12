@@ -52,7 +52,7 @@ calc_fem_kelvin.py auto-detects "GND" in boundary labels.
 
 ### OCC/STEP Path (Future, for organizations without Cubit license)
 
-- OCC fallback via `build_occ_ih_mesh_3d()` in `calc_common.py`
+- OCC fallback via `BuildOpenCascadeIHMeshThreeDimensional()` in `calc_common.py`
 - Uses `netgen.occ.Identify()` for periodic (mesher generates matching mesh)
 - No Cubit dependency
 - Target: standalone Python script (STEP file input, not panel subprocess)

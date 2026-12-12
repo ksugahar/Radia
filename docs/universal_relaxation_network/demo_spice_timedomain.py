@@ -28,7 +28,7 @@ from pathlib import Path
 from scipy import signal
 
 from radia.urn import (
-    UniversalRelaxationNetwork, URNConfig, train_urn, generate_spice_netlist
+    UniversalRelaxationNetwork, URNConfig, TrainURN, GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist
 )
 
 
@@ -98,7 +98,7 @@ def simulate_step_response(freq, Z_data, model, title, output_path):
     fig, axes = plt.subplots(2, 2, figsize=(12, 10))
 
     # Get model parameters
-    mechanisms = model.get_active_components()
+    mechanisms = model.GetActiveComponents()
     omega = 2 * np.pi * freq
     omega_torch = torch.tensor(omega, dtype=torch.float64)
     Z_fit = model(omega_torch).detach().numpy()
@@ -245,7 +245,7 @@ def simulate_step_response(freq, Z_data, model, title, output_path):
 
 def write_model_netlist(model, name, output_path):
     """Write the fitted port model with the shared SPICE exporter."""
-    netlist = generate_spice_netlist(model, name)
+    netlist = GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist(model, name)
     output_path.write_text(netlist, encoding="utf-8", newline="\n")
     print(f"  Saved SPICE netlist: {output_path}")
 
@@ -336,7 +336,7 @@ def main():
         n_debye_parallel=2, n_warburg_parallel=1,
         sparsity_weight=0.01, n_epochs=2000, n_restarts=2
     )
-    model_bat = train_urn(freq_bat, Z_bat, config_bat)
+    model_bat = TrainURN(freq_bat, Z_bat, config_bat)
 
     # Generate time-domain plots
     simulate_step_response(
@@ -367,7 +367,7 @@ def main():
         n_debye_parallel=2, n_cole_cole_parallel=1,
         sparsity_weight=0.01, n_epochs=2000, n_restarts=2
     )
-    model_fer = train_urn(freq_fer, Z_fer, config_fer)
+    model_fer = TrainURN(freq_fer, Z_fer, config_fer)
 
     # Generate time-domain plots
     simulate_step_response(

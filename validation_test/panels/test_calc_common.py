@@ -2,7 +2,7 @@
 
 Tests:
   - progress() writes to stderr in expected format
-  - calc_main() handles success, error, --output file
+  - ComputeMain() handles success, error, --output file
 """
 
 import argparse
@@ -20,7 +20,7 @@ _panels_dir = os.path.abspath(_panels_dir)
 if _panels_dir not in sys.path:
     sys.path.insert(0, _panels_dir)
 
-from calc_common import progress, calc_main
+from calc_common import progress, ComputeMain
 
 
 class TestProgress:
@@ -43,7 +43,7 @@ class TestProgress:
 
 class TestCalcMain:
     def _run_calc_main(self, solve_func, extra_args=None, cli_args=None):
-        """Helper: run calc_main capturing stdout/stderr."""
+        """Helper: run ComputeMain capturing stdout/stderr."""
         parser = argparse.ArgumentParser()
         if extra_args:
             for arg_spec in extra_args:
@@ -60,7 +60,7 @@ class TestCalcMain:
         try:
             sys.stdout = stdout_buf
             sys.stderr = stderr_buf
-            calc_main(solve_func, parser)
+            ComputeMain(solve_func, parser)
         finally:
             sys.stdout = old_stdout
             sys.stderr = old_stderr
@@ -77,7 +77,7 @@ class TestCalcMain:
         stdout, stderr = self._run_calc_main(solve)
         result = json.loads(stdout.strip())
         assert result["value"] == 42
-        # calc_main stamps the radia version into every result dict
+        # ComputeMain stamps the radia version into every result dict
         # (auditability of the persisted .json).
         assert "radia_version" in result
         assert stderr == ""
@@ -114,7 +114,7 @@ class TestCalcMain:
             os.unlink(tmp_path)
 
     def test_auto_adds_output_arg(self):
-        """calc_main adds --output if parser doesn't have it."""
+        """ComputeMain adds --output if parser doesn't have it."""
         parser = argparse.ArgumentParser()
         # No --output argument added
 
@@ -127,7 +127,7 @@ class TestCalcMain:
         buf = io.StringIO()
         try:
             sys.stdout = buf
-            calc_main(solve, parser)
+            ComputeMain(solve, parser)
         finally:
             sys.stdout = old_stdout
             sys.argv = old_argv

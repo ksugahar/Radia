@@ -2,7 +2,7 @@
 
 Provides a single source of truth for material properties (sigma, mu_r,
 BH curves) used across all Radia calc scripts, PEEC topology, and GUI
-panels.  Replaces the scattered ``sigma_for_material()``,
+panels.  Replaces the scattered ``SigmaForMaterial()``,
 ``GetFluxDensityFieldStrengthCurve()``, and per-script argparse defaults that previously
 made it easy for ``--material copper`` to silently keep the steel
 default ``sigma=2e6``.

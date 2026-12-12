@@ -31,7 +31,7 @@ _this_dir = os.path.dirname(os.path.abspath(__file__))
 if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
-from calc_common import setup_paths, progress, calc_main
+from calc_common import SetupPaths, progress, ComputeMain
 
 
 def _log(msg):
@@ -46,7 +46,7 @@ def _evaluate_mesh(vol_base, max_order=5):
                   Expects {base}_p1.vol ... {base}_p5.vol etc.
         max_order: Maximum polynomial order (1-5).
     """
-    setup_paths()
+    SetupPaths()
     from ngsolve import Mesh as NGMesh, Integrate, CF, BND, BBND
     from ngsolve import TaskManager
 
@@ -206,7 +206,7 @@ def _evaluate_mesh(vol_base, max_order=5):
     }
 
 
-def main():
+def Main():
     parser = argparse.ArgumentParser(
         description="Mesh evaluation: format QA + p-convergence (no Cubit)")
     parser.add_argument("--vol-base", required=True,
@@ -216,8 +216,8 @@ def main():
     def run(args):
         return _evaluate_mesh(args.vol_base, args.max_order)
 
-    calc_main(run, parser)
+    ComputeMain(run, parser)
 
 
 if __name__ == "__main__":
-    main()
+    Main()

@@ -11,7 +11,7 @@ solver:
   2. Scales the reference surface tangential field |H_t_ref(r)| by
      I(t)/I_ref (linear in the weak-saturation limit -- the table
      itself captures any |H_t|-dependent Z_s nonlinearity).
-  3. For each surface DOF, looks up q_surf_i = interp_qsurf(table,
+  3. For each surface DOF, looks up q_surf_i = InterpolateSurfaceHeatFlux(table,
      |H_t(r_i, t)|, T(r_i, t)) in the 2D table from calc_em_table.py.
   4. Steps the heat PDE forward (backward Euler) with the new q_surf
      as Neumann RHS.
@@ -88,8 +88,8 @@ _panels_dir = os.path.dirname(os.path.abspath(__file__))
 if _panels_dir not in sys.path:
     sys.path.insert(0, _panels_dir)
 
-from calc_common import setup_paths, progress, calc_main  # noqa: E402
-from em_table import load_em_table, interp_qsurf  # noqa: E402
+from calc_common import SetupPaths, progress, ComputeMain  # noqa: E402
+from em_table import LoadElectromagneticTable, InterpolateSurfaceHeatFlux  # noqa: E402
 from calc_heat import (  # noqa: E402
     SIGMA_SB,
     THERMAL_PRESETS,
@@ -333,7 +333,7 @@ def solve_heat_em_table(wp_vol, em_table_path,
                          allow_table_extrapolation=False,
                          allow_frozen_ht=False, convection_map=None):
     """Backward-Euler heat solve with per-step 2D-table q_surf lookup."""
-    setup_paths()
+    SetupPaths()
     t0 = time.perf_counter()
 
     from ngsolve import (Mesh, H1, BilinearForm, LinearForm, GridFunction,
@@ -348,7 +348,7 @@ def solve_heat_em_table(wp_vol, em_table_path,
     if not os.path.isfile(em_table_path):
         return {"error": f"--em-table not found: {em_table_path}"}
 
-    tab = load_em_table(em_table_path)
+    tab = LoadElectromagneticTable(em_table_path)
     _log(f"TABLE:{os.path.basename(em_table_path)} "
          f"material={tab.material} f={tab.frequency:g}Hz "
          f"H_range=[{tab.H_grid[0]:.2e},{tab.H_grid[-1]:.2e}] A/m "
@@ -557,7 +557,7 @@ def solve_heat_em_table(wp_vol, em_table_path,
             max_H_excursion = max(max_H_excursion,
                                   H_hi / float(tab.H_grid[-1]),
                                   float(tab.H_grid[0]) / max(H_lo, 1e-300))
-        q_dof = interp_qsurf(tab, Ht_now, T_dof)
+        q_dof = InterpolateSurfaceHeatFlux(tab, Ht_now, T_dof)
 
         qv_fv[:] = 0.0
         for k_dof, idx in enumerate(dof_vnrs):
@@ -676,7 +676,7 @@ def solve_heat_em_table(wp_vol, em_table_path,
     }
 
 
-def main():
+def Main():
     parser = argparse.ArgumentParser(
         description="Heat-only IH solver driven by a 2D EM table "
                     "(|H_t|, T) -> Z_s (no per-step Karl FEM iteration).")
@@ -828,8 +828,8 @@ def main():
             allow_frozen_ht=args.allow_frozen_ht,
         )
 
-    calc_main(run, parser)
+    ComputeMain(run, parser)
 
 
 if __name__ == "__main__":
-    main()
+    Main()

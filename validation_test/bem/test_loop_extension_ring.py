@@ -54,7 +54,7 @@ def ring_setup():
     panels = Path(__file__).resolve().parents[2] / "src" / "radia" / "panels"
     if str(panels) not in sys.path:
         sys.path.insert(0, str(panels))
-    from surface_mesh_extract import orient_surface_triangles
+    from surface_mesh_extract import OrientSurfaceTriangles
     from radia.bem_sibc_solver import ScalarBIESIBCSolver
 
     with TaskManager():
@@ -69,7 +69,7 @@ def ring_setup():
                         for i in range(mesh0.nv)])
         tris = np.array([[v.nr for v in el.vertices]
                          for el in mesh0.Elements(BND)], dtype=np.int64)
-        tris, _ = orient_surface_triangles(pts, tris)
+        tris, _ = OrientSurfaceTriangles(pts, tris)
 
         nm = ngmsh.Mesh()
         nm.dim = 3

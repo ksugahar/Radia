@@ -471,7 +471,7 @@ FULL_EXAMPLE = r"""
 ```python
 import sys
 sys.path.insert(0, 'repo:/src/radia/panels')
-from calc_common import setup_paths; setup_paths()
+from calc_common import SetupPaths; SetupPaths()
 import calc_em_force as cef
 from netgen.occ import Rectangle, OCCGeometry, Glue
 from ngsolve import Mesh

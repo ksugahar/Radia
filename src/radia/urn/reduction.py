@@ -12,7 +12,7 @@ import torch
 from .y_admittance_urn import (
     YAdmittanceURN,
     log_component_rmse,
-    refit_y_admittance_active_bases,
+    RefitActiveAdmittanceBases,
     s_domain_rmse,
 )
 
@@ -34,7 +34,7 @@ def redundant_y_bases(model, freqs_hz, *, response_tolerance=0.01):
         raise ValueError("freqs_hz must be a finite positive vector")
     with torch.no_grad():
         columns = (
-            model.basis_matrix(torch.tensor(2 * np.pi * freqs, dtype=torch.float64))
+            model.BasisMatrix(torch.tensor(2 * np.pi * freqs, dtype=torch.float64))
             .cpu()
             .numpy()
         )
@@ -173,7 +173,7 @@ def reduce_y_admittance_urn(
             y_ref=current.y_ref,
             omega_ref=current.omega_ref,
         )
-        current = refit_y_admittance_active_bases(
+        current = RefitActiveAdmittanceBases(
             freqs, target, retained, config, verbose=False
         )
     return selected, {

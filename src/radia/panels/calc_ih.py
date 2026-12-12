@@ -7,7 +7,7 @@ from pathlib import Path
 from radia.ih_workflow import SolveIHESIMHeat
 
 
-def main(argv=None):
+def Main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", type=Path, help="IH case JSON")
     parser.add_argument("--route", choices=("3d",),
@@ -27,4 +27,4 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(Main())

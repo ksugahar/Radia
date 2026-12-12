@@ -25,7 +25,7 @@ import warnings
 warnings.filterwarnings('ignore')
 
 # URN imports
-from radia.urn import URNConfig, UniversalRelaxationNetwork, train_urn
+from radia.urn import URNConfig, UniversalRelaxationNetwork, TrainURN
 import torch
 
 VALIDATION_DIR = Path(__file__).resolve().parent
@@ -272,7 +272,7 @@ def run_comparison(name: str, category: str, freqs: np.ndarray, Z_data: np.ndarr
 
     # === URN fitting ===
     start_urn = time.time()
-    urn_model = train_urn(freqs, Z_data, urn_config, verbose=False)
+    urn_model = TrainURN(freqs, Z_data, urn_config, verbose=False)
     urn_time = time.time() - start_urn
 
     omega = 2 * np.pi * freqs
@@ -284,7 +284,7 @@ def run_comparison(name: str, category: str, freqs: np.ndarray, Z_data: np.ndarr
     urn_max_err = float(urn_rel_err.max() * 100)
     urn_mean_err = float(urn_rel_err.mean() * 100)
 
-    active = urn_model.get_active_components()
+    active = urn_model.GetActiveComponents()
     urn_n_active = sum(len(v) for v in active.values())
     urn_mechanisms = list(active.keys())
 
@@ -305,7 +305,7 @@ def run_comparison(name: str, category: str, freqs: np.ndarray, Z_data: np.ndarr
         Z_noisy = add_noise(Z_data, noise_snr)
 
         # URN on noisy data
-        urn_noisy = train_urn(freqs, Z_noisy, urn_config, verbose=False)
+        urn_noisy = TrainURN(freqs, Z_noisy, urn_config, verbose=False)
         with torch.no_grad():
             Z_urn_noisy = urn_noisy(omega_torch).numpy()
         # Compare to clean data

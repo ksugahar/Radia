@@ -24,7 +24,7 @@ import sys
 # when run as a subprocess.
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from radia.panels.calc_common import calc_main
+from radia.panels.calc_common import ComputeMain
 
 
 def build_argparser() -> argparse.ArgumentParser:
@@ -61,7 +61,7 @@ def build_argparser() -> argparse.ArgumentParser:
     p.add_argument("--msh-output", default=None,
                    help="GMSH .msh (v4.2) wire overlay to write. The runner sets it.")
     p.add_argument("--output", default=None,
-                   help="Result JSON.  calc_main writes the return dict here.")
+                   help="Result JSON.  ComputeMain writes the return dict here.")
     return p
 
 
@@ -113,10 +113,10 @@ def run(args) -> dict:
     return res
 
 
-def main():
+def Main():
     parser = build_argparser()
-    calc_main(run, parser)
+    ComputeMain(run, parser)
 
 
 if __name__ == "__main__":
-    main()
+    Main()

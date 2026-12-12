@@ -64,7 +64,7 @@ def _run_calc(coil, evalv, target, extra=None, expect_error=False):
         if ("mkl" in low or "dll" in low or "libiomp" in low
                 or (not r.stderr.strip() and abs(r.returncode) > 1000000)):
             pytest.skip("NGSolve/MKL subprocess env issue (LAB pytest)")
-        # fail-loud calc_main (CLAUDE.md No-Fallback) exits non-zero on an
+        # fail-loud ComputeMain (CLAUDE.md No-Fallback) exits non-zero on an
         # {"error": ...} result but STILL prints the error JSON to stdout; for
         # an EXPECTED user error parse + return that dict, else re-raise.
         if expect_error:

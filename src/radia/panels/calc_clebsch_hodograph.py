@@ -61,7 +61,7 @@ _this_dir = os.path.dirname(os.path.abspath(__file__))
 if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
-from calc_common import progress, calc_main
+from calc_common import progress, ComputeMain
 
 
 def _log(msg):
@@ -94,7 +94,7 @@ def build_argparser() -> argparse.ArgumentParser:
     p.add_argument("--msh-output", default=None,
                    help="GMSH .msh path for flux-line / equipotential viz.")
     p.add_argument("--output", default=None,
-                   help="Result JSON path (calc_main writes the return dict).")
+                   help="Result JSON path (ComputeMain writes the return dict).")
     return p
 
 
@@ -352,9 +352,9 @@ def _emit_msh(mesh, gpsi, Phi_scalar, H_fem, path) -> str:
     return os.path.abspath(path)
 
 
-def main():
-    calc_main(run, build_argparser())
+def Main():
+    ComputeMain(run, build_argparser())
 
 
 if __name__ == "__main__":
-    main()
+    Main()

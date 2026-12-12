@@ -74,7 +74,7 @@ def cole_cole(omega: torch.Tensor, tau: torch.Tensor, alpha: torch.Tensor) -> to
     return 1.0 / (1.0 + _safe_power(1j * omega * tau, alpha))
 
 
-def cole_davidson(omega: torch.Tensor, tau: torch.Tensor, beta: torch.Tensor) -> torch.Tensor:
+def ColeDavidson(omega: torch.Tensor, tau: torch.Tensor, beta: torch.Tensor) -> torch.Tensor:
     """
     Cole-Davidson Relaxation
     Formula: 1 / (1 + j*omega*tau)^beta
@@ -86,7 +86,7 @@ def cole_davidson(omega: torch.Tensor, tau: torch.Tensor, beta: torch.Tensor) ->
     return 1.0 / (1.0 + 1j * omega * tau) ** beta
 
 
-def havriliak_negami(omega: torch.Tensor, tau: torch.Tensor,
+def HavriliakNegami(omega: torch.Tensor, tau: torch.Tensor,
                      alpha: torch.Tensor, beta: torch.Tensor) -> torch.Tensor:
     """
     Havriliak-Negami Relaxation
@@ -274,7 +274,7 @@ def _multilayer_winding(omega: torch.Tensor, R_dc: torch.Tensor,
 # 3. Ferromagnetic resonance (FMR): GHz range for thin films/nanoparticles
 # 4. Eddy current losses: Depends on conductivity and geometry
 
-def magnetic_debye(omega: torch.Tensor, mu_s: torch.Tensor, mu_inf: torch.Tensor,
+def MagneticDebye(omega: torch.Tensor, mu_s: torch.Tensor, mu_inf: torch.Tensor,
                    tau: torch.Tensor) -> torch.Tensor:
     """
     Magnetic Debye Relaxation
@@ -286,7 +286,7 @@ def magnetic_debye(omega: torch.Tensor, mu_s: torch.Tensor, mu_inf: torch.Tensor
     return mu_inf + (mu_s - mu_inf) / (1.0 + 1j * omega * tau)
 
 
-def magnetic_cole_cole(omega: torch.Tensor, mu_s: torch.Tensor, mu_inf: torch.Tensor,
+def MagneticColeCole(omega: torch.Tensor, mu_s: torch.Tensor, mu_inf: torch.Tensor,
                        tau: torch.Tensor, alpha: torch.Tensor) -> torch.Tensor:
     """
     Magnetic Cole-Cole Relaxation
@@ -298,7 +298,7 @@ def magnetic_cole_cole(omega: torch.Tensor, mu_s: torch.Tensor, mu_inf: torch.Te
     return mu_inf + (mu_s - mu_inf) / (1.0 + _safe_power(1j * omega * tau, alpha))
 
 
-def two_relaxation_permeability(omega: torch.Tensor, mu_dc: torch.Tensor,
+def TwoRelaxationPermeability(omega: torch.Tensor, mu_dc: torch.Tensor,
                                  omega_1: torch.Tensor, omega_2: torch.Tensor) -> torch.Tensor:
     """
     Two-Relaxation Permeability Model
@@ -562,13 +562,13 @@ BASIS_FUNCTIONS: Dict[str, Dict] = {
         'circuit': 'RC ladder (5-7 stages, Charef method)'
     },
     'cole_davidson': {
-        'func': cole_davidson,
+        'func': ColeDavidson,
         'params': ['tau', 'beta'],
         'category': 'Debye family',
         'circuit': 'RC ladder (asymmetric distribution)'
     },
     'havriliak_negami': {
-        'func': havriliak_negami,
+        'func': HavriliakNegami,
         'params': ['tau', 'alpha', 'beta'],
         'category': 'Debye family',
         'circuit': 'RC ladder (generalized Foster)'
@@ -650,19 +650,19 @@ BASIS_FUNCTIONS: Dict[str, Dict] = {
 
     # CATEGORY 6: Magnetic (RL Network)
     'magnetic_debye': {
-        'func': magnetic_debye,
+        'func': MagneticDebye,
         'params': ['mu_s', 'mu_inf', 'tau'],
         'category': 'Magnetic',
         'circuit': 'L_inf + (L_delta || R)'
     },
     'magnetic_cole_cole': {
-        'func': magnetic_cole_cole,
+        'func': MagneticColeCole,
         'params': ['mu_s', 'mu_inf', 'tau', 'alpha'],
         'category': 'Magnetic',
         'circuit': 'RL ladder (Foster for permeability)'
     },
     'two_relaxation_mu': {
-        'func': two_relaxation_permeability,
+        'func': TwoRelaxationPermeability,
         'params': ['mu_dc', 'omega_1', 'omega_2'],
         'category': 'Magnetic',
         'circuit': 'Two RL stages (domain wall + spin)'

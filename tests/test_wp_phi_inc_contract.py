@@ -51,7 +51,7 @@ def test_ih_designspec_roundtrips_wp_flags():
 
     def _calc_argv(cmd):
         """Drop [python, script] and the calc_common-level '--output PATH'
-        pair (added by calc_main, not build_argparser); everything else
+        pair (added by ComputeMain, not build_argparser); everything else
         must parse STRICTLY."""
         argv, skip = [], False
         for a in cmd[2:]:

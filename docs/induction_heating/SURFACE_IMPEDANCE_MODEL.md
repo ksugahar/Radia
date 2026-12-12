@@ -34,7 +34,7 @@ q = model.heat_flux(H, 20, frequency_hz=150000)
 ```
 
 Existing `EMTable` data can be wrapped with
-`SurfaceImpedanceModel.from_table(table, name="material-revision")`.
+`SurfaceImpedanceModel.FromTable(table, name="material-revision")`.
 The table uses bilinear interpolation in log(H) and T, with at least two
 strictly increasing nodes per axis. Unlike the older raw interpolation API,
 this wrapper rejects out-of-range queries. Positive H nodes are required;

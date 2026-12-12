@@ -106,7 +106,7 @@ def solve_dense(topo, args):
     return Z, t_solve
 
 
-def main():
+def Main():
     p = argparse.ArgumentParser(description="PEEC coil impedance extraction")
     # Coil geometry
     p.add_argument("--coil-radius", type=float, required=True,
@@ -210,4 +210,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    Main()

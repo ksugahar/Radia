@@ -67,7 +67,7 @@ from pathlib import Path
 import numpy as np
 
 
-def main():
+def Main():
     parser = argparse.ArgumentParser(
         description="Extract / evaluate an equivalence-theorem near-field source"
     )
@@ -222,4 +222,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(Main())
