@@ -46,7 +46,7 @@ import matplotlib.pyplot as plt
 
 from pathlib import Path
 import radia
-from radia.hysteresis_io import load_hdf5, build_shape_functions
+from radia.hysteresis_io import LoadHierarchicalDataFormat5, BuildShapeFunctions
 
 MU_0 = 4 * np.pi * 1e-7
 
@@ -60,8 +60,8 @@ os.makedirs(FIG_DIR, exist_ok=True)
 
 def main():
     print("Loading Potter-Schmulian shape functions...")
-    loops, dB, BMax = load_hdf5(DATA)
-    eta, f_tables, _ = build_shape_functions(loops, dB)
+    loops, dB, BMax = LoadHierarchicalDataFormat5(DATA)
+    eta, f_tables, _ = BuildShapeFunctions(loops, dB)
     K = len(eta)
     print(f"  K = {K} Play operators, B_sat = {max(np.abs(BMax)):.3f} T")
 

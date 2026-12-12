@@ -115,7 +115,7 @@ Scenario
 │
 └── Time-domain transient with hysteresis (Picard / Newton)
     └── radia.calc_motor_transient + radia.PlayHysteresisMaterial state mgmt
-        (commit_state after each converged time step)
+        (CommitState after each converged time step)
 ```
 
 ## Common pitfalls

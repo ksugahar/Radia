@@ -68,7 +68,7 @@ class PlayHysteresis:
         Gives the analytic loop area ``4 a_k eta_k (Bm - eta_k)`` per dissipative cell.
     f_k : list of callables, optional
         General shape functions ``f_k(r) -> H`` (used instead of ``a`` if given, e.g. identified
-        from measured loops via ``radia.hysteresis_io.build_shape_functions``).
+        from measured loops via ``radia.hysteresis_io.BuildShapeFunctions``).
     """
 
     def __init__(self, eta, a=None, f_k=None):

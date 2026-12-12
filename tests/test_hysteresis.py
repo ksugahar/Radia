@@ -261,16 +261,16 @@ class TestShapeFunctionIdentificationRegression:
     """
 
     def test_load_hdf5_preserves_full_branch(self):
-        """load_hdf5 must return all H/B values, not just the first scalar."""
-        from radia.hysteresis_io import load_hdf5
+        """LoadHierarchicalDataFormat5 must return all H/B values, not just the first scalar."""
+        from radia.hysteresis_io import LoadHierarchicalDataFormat5
         hdf5_file = str(Path(__file__).resolve().parents[1] / "validation_test/hysteresis/fixtures/potter_schmulian/B_input.hdf5")
         assert Path(hdf5_file).is_file(), "Required HDF5 fixture missing"
-        loops, dB, BMax = load_hdf5(hdf5_file)
+        loops, dB, BMax = LoadHierarchicalDataFormat5(hdf5_file)
         # Each loop must have B and H of length > 1; the .flat[0] bug
         # produced single-element arrays.
         for i, loop in enumerate(loops):
             assert len(loop['B']) > 1, \
-                f"loop[{i}] has only {len(loop['B'])} B-points (load_hdf5 regression)"
+                f"loop[{i}] has only {len(loop['B'])} B-points (LoadHierarchicalDataFormat5 regression)"
             assert len(loop['H']) == len(loop['B']), \
                 f"loop[{i}]: H/B length mismatch"
 
@@ -281,13 +281,13 @@ class TestShapeFunctionIdentificationRegression:
         finite-difference operator). Forward-evaluating the identified Play
         model on the same B trajectory must reconstruct H to machine
         precision (< 1e-9 A/m). Any deviation indicates a bug in
-        build_shape_functions, load_hdf5, or the Play evaluator.
+        BuildShapeFunctions, LoadHierarchicalDataFormat5, or the Play evaluator.
         """
-        from radia.hysteresis_io import load_hdf5, build_shape_functions
+        from radia.hysteresis_io import LoadHierarchicalDataFormat5, BuildShapeFunctions
         hdf5_file = str(Path(__file__).resolve().parents[1] / "validation_test/hysteresis/fixtures/potter_schmulian/B_input.hdf5")
         assert Path(hdf5_file).is_file(), "Required HDF5 fixture missing"
-        loops, dB, BMax = load_hdf5(hdf5_file)
-        eta, f_tables, _ = build_shape_functions(loops, dB)
+        loops, dB, BMax = LoadHierarchicalDataFormat5(hdf5_file)
+        eta, f_tables, _ = BuildShapeFunctions(loops, dB)
         K = len(eta)
 
         # Run scalar Play on the largest input branch and compare to input H.
@@ -340,7 +340,7 @@ class TestShapeFunctionIdentificationRegression:
         assert max_err < 1e-9, \
             (f"identification reconstruction error {max_err:.3e} A/m "
              f"exceeds 1e-9 tolerance — possible regression in "
-             f"hysteresis_io.build_shape_functions or load_hdf5.")
+             f"hysteresis_io.BuildShapeFunctions or LoadHierarchicalDataFormat5.")
 
     def test_inverse_monotone_continuous_sweep(self, full_fixture):
         """Virgin Play material driven by continuous ascending H sweep should
@@ -545,11 +545,11 @@ class TestShapeFunctionIdentificationRegression:
         noise caused `Bplay >= 0` to drop the middle index, leaving
         f_k tables that started at r = dB/2 instead of 0.
         """
-        from radia.hysteresis_io import load_hdf5, build_shape_functions
+        from radia.hysteresis_io import LoadHierarchicalDataFormat5, BuildShapeFunctions
         hdf5_file = str(Path(__file__).resolve().parents[1] / "validation_test/hysteresis/fixtures/potter_schmulian/B_input.hdf5")
         assert Path(hdf5_file).is_file(), "Required HDF5 fixture missing"
-        loops, dB, BMax = load_hdf5(hdf5_file)
-        _, f_tables, _ = build_shape_functions(loops, dB)
+        loops, dB, BMax = LoadHierarchicalDataFormat5(hdf5_file)
+        _, f_tables, _ = BuildShapeFunctions(loops, dB)
         for k, (r, f) in enumerate(f_tables):
             r0 = float(np.asarray(r)[0])
             f0 = float(np.asarray(f)[0])

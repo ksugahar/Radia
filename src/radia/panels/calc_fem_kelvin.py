@@ -38,7 +38,7 @@ if _this_dir not in sys.path:
 from calc_common import (MU_0, NU_0, setup_paths,
                           detect_kelvin_offset,
                           progress, calc_main,
-                          EMMaterial, add_material_args)
+                          EMMaterial, AddMaterialArguments)
 from calc_heat import QSURF_HANDOFF_ORDER
 
 # Shared linear acceptance threshold; nonlinear and accuracy gates are separate.
@@ -292,7 +292,7 @@ def solve_fem(vol_file="", fes_order=1,
     if Backend not in ("cpu", "gpu"):
         raise ValueError(f"Backend must be 'cpu' or 'gpu', got {Backend!r}")
     if mat is None:
-        mat = EMMaterial.from_name("steel")
+        mat = EMMaterial.FromName("steel")
     sigma = mat.sigma
     mu_r = mat.mu_r
     # NGSolve must be imported BEFORE Cubit
@@ -518,14 +518,14 @@ def solve_fem(vol_file="", fes_order=1,
     elif impedance_model == "esim":
         # Seed Z_s with a converged small-H cell solve.  An unconverged seed
         # is not a cheaper approximation: it changes every outer Karl matrix.
-        esim = mat.create_esim_solver(frequency, half_thickness,
+        esim = mat.CreateESIMSolver(frequency, half_thickness,
                                       geometry='cylinder', **(esim_cell_controls or {}))
         seed_result = require_esim_converged(
             esim.solve(5.0), "FEM ESIM seed cell solve")
         Z_s = seed_result['Z']
     else:
         # Linear SIBC via Dowell tanh formula
-        Z_s = mat.dowell_Zs(frequency, half_thickness)
+        Z_s = mat.ComputeDowellSurfaceImpedance(frequency, half_thickness)
         esim = None
 
     _log(f"SIBC:Z_s={Z_s:.4e}, model={impedance_model}")
@@ -1663,7 +1663,7 @@ def solve_fem(vol_file="", fes_order=1,
     # ============================================================
     # Step 8: Result JSON
     # ============================================================
-    delta_skin = mat.skin_depth(frequency)
+    delta_skin = mat.ComputeSkinDepth(frequency)
 
     # PEEC: AC port reactance or DC magnetic energy at one ampere.
     L_peec = None
@@ -1759,7 +1759,7 @@ def build_argparser():
                         help="HCurl polynomial order (1-3)")
     parser.add_argument("--frequency", type=float, default=7000,
                         help="Frequency [Hz]")
-    add_material_args(parser, include_custom=True)
+    AddMaterialArguments(parser, include_custom=True)
     parser.add_argument("--impedance", default="sibc",
                         choices=["sibc", "esim"],
                         help="Impedance model")
@@ -1874,7 +1874,7 @@ def main():
             vol_file=args.vol,
             fes_order=args.fes_order,
             frequency=args.frequency,
-            mat=EMMaterial.from_args(args),
+            mat=EMMaterial.FromArguments(args),
             impedance_model=args.impedance,
             formulation=args.formulation,
             I_total=args.current,

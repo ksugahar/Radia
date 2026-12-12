@@ -29,7 +29,7 @@ def main():
         for bore in (0.0, 0.0075):
             for order in (2, 3):
                 result = solve_2d_axisym(
-                    mat=EMMaterial.from_name("copper"), frequency=1000,
+                    mat=EMMaterial.FromName("copper"), frequency=1000,
                     r_wp_inner=bore, order=order, skin_ratio=3,
                     maxh_air=0.015, sigma_coil=0.0, a_coil=args.coil_radius)
                 result["order"] = order

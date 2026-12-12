@@ -42,7 +42,7 @@ def run_convergence(freq, material='copper',
     mu_r = mu_r_map[material]
 
     mat = EMMaterial(name=material, sigma=sigma, mu_r=mu_r)
-    delta = mat.skin_depth(freq)
+    delta = mat.ComputeSkinDepth(freq)
     r_over_d = r_wp / delta
 
     print()

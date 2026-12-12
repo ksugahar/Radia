@@ -2,7 +2,7 @@
 
 Uses shape functions built from measured B-H loops (Jiles-Atherton model,
 40 major loops) via the B-input Play model pipeline:
-    BH.mat -> build_shape_functions() -> f_k_tables -> EnergyHysteresisMaterial()
+    BH.mat -> BuildShapeFunctions() -> f_k_tables -> EnergyHysteresisMaterial()
 
 Direction convention (B-input Play model):
     Forward  = B -> H  (natural direction for B-input)
@@ -46,7 +46,7 @@ def load_fixture(use_subset=True):
     """Load real B-input Play model shape functions from fixture.
 
     The fixture was generated from 40 Jiles-Atherton B-H loops via
-    build_shape_functions() in hysteresis_io.py.
+    BuildShapeFunctions() in hysteresis_io.py.
 
     Parameters
     ----------

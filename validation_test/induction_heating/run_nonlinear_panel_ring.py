@@ -31,7 +31,7 @@ def run():
             np.array([[3e-7,1e-7],[1e-7,3.5e-7]]),mesh)
         for current,mode,seed_factor in [(1.,'direct',1.),(2.,'direct',1.),
                                         (1.,'table',1.),(1.,'direct',2.)]:
-            cell=EMMaterial('self',5.8e7,1,bh_curve=bh).create_esim_solver(
+            cell=EMMaterial('self',5.8e7,1,bh_curve=bh).CreateESIMSolver(
                 frequency,.003,geometry='cylinder')
             seed=complex(require_esim_converged(cell.solve(5.))['Z'])
             ev=PanelESIMEvaluator(cell,mode=mode,interpolation_tol=1e-4)

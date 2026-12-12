@@ -42,9 +42,9 @@ def test_bh_sample_ships():
 def test_bh_sample_loads():
     """The file parses via numpy.loadtxt with default whitespace delim."""
     sys.path.insert(0, str(REPO / "src" / "radia"))
-    from em_material import _load_bh_file
+    from em_material import LoadFluxDensityFieldStrengthFile
 
-    rows = _load_bh_file(str(SAMPLE_BH))
+    rows = LoadFluxDensityFieldStrengthFile(str(SAMPLE_BH))
     assert isinstance(rows, list)
     assert len(rows) >= 50, f"too few BH points: {len(rows)}"
     Hs = [row[0] for row in rows]
@@ -59,9 +59,9 @@ def test_bh_sample_loads():
 def test_bh_sample_matches_builtin():
     """Shipped file ~ built-in STEEL_BH (file is full-precision source)."""
     sys.path.insert(0, str(REPO / "src" / "radia"))
-    from em_material import STEEL_BH, _load_bh_file
+    from em_material import STEEL_BH, LoadFluxDensityFieldStrengthFile
 
-    loaded = _load_bh_file(str(SAMPLE_BH))
+    loaded = LoadFluxDensityFieldStrengthFile(str(SAMPLE_BH))
     assert len(loaded) == len(STEEL_BH), (
         f"point count mismatch: file={len(loaded)} builtin={len(STEEL_BH)}")
     max_rel = 0.0
@@ -80,7 +80,7 @@ def test_emmaterial_from_name_bh_file_path():
     sys.path.insert(0, str(REPO / "src" / "radia"))
     from em_material import EMMaterial
 
-    mat = EMMaterial.from_name("steel", bh_file=str(SAMPLE_BH))
+    mat = EMMaterial.FromName("steel", bh_file=str(SAMPLE_BH))
     assert mat.is_nonlinear
     assert mat.bh_curve is not None
     assert len(mat.bh_curve) >= 50

@@ -63,7 +63,7 @@ def solve_2d_axisym(r_coil=0.030, a_coil=0.003, r_wp=0.025, h_wp=0.025,
     Returns dict with L, P, H_t_rms, diagnostics.
     """
     if mat is None:
-        mat = EMMaterial.from_name("steel")
+        mat = EMMaterial.FromName("steel")
     if not 0 <= r_wp_inner < r_wp:
         raise ValueError("Require 0 <= r_wp_inner < r_wp")
     if kelvin and r_wp_inner:
@@ -83,7 +83,7 @@ def solve_2d_axisym(r_coil=0.030, a_coil=0.003, r_wp=0.025, h_wp=0.025,
     mu_r_val = mat.mu_r
     nu0 = 1.0 / MU_0
     nu_wp = 1.0 / (mu_r_val * MU_0)
-    delta = mat.skin_depth(frequency)
+    delta = mat.ComputeSkinDepth(frequency)
 
     if maxh_wp is None:
         maxh_wp = delta / skin_ratio
@@ -448,12 +448,12 @@ if __name__ == "__main__":
               f"{'ndof':>6s} {'t[s]':>5s}")
         print("-" * 80)
         for mname in ['copper', 'steel']:
-            mat = EMMaterial.from_name(mname)
+            mat = EMMaterial.FromName(mname)
             for freq in [1000, 7000, 50000]:
                 try:
                     r = solve_2d_axisym(mat=mat, frequency=freq,
                                         kelvin=args.kelvin)
-                    delta = mat.skin_depth(freq)
+                    delta = mat.ComputeSkinDepth(freq)
                     rd = 0.025 / delta
                     print(f"{mname:>6s} {freq:>8.0f} {rd:>6.1f} "
                           f"{r['maxh_wp']*1e3:>7.3f}mm "
@@ -463,11 +463,11 @@ if __name__ == "__main__":
                 except Exception as e:
                     print(f"{mname:>6s} {freq:>8.0f}  FAILED: {e}")
     else:
-        mat = EMMaterial.from_name(args.material)
+        mat = EMMaterial.FromName(args.material)
         print(f"\nMaterial: {mat.name} (sigma={mat.sigma:.2e}, "
               f"mu_r={mat.mu_r})")
         print(f"Frequency: {args.freq:.0f} Hz")
-        delta = mat.skin_depth(args.freq)
+        delta = mat.ComputeSkinDepth(args.freq)
         print(f"Skin depth: {delta*1e3:.3f} mm")
         print()
 

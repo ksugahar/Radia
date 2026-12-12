@@ -51,7 +51,7 @@ if _this_dir not in sys.path:
 
 from calc_common import (MU_0, setup_paths,
                           get_bh_curve, progress, calc_main,
-                          EMMaterial, add_material_args)
+                          EMMaterial, AddMaterialArguments)
 
 
 def _log(msg):
@@ -195,7 +195,7 @@ def solve_hdiv(coil_script="", vol_file="",
         dict with B_center, n_elem, ndof, iterations, converged, etc.
     """
     if mat is None:
-        mat = EMMaterial.from_name("steel")
+        mat = EMMaterial.FromName("steel")
     material = mat.name
     mu_r = mat.mu_r
     bh_file = ""  # BH data now lives in mat.bh_curve
@@ -260,7 +260,7 @@ def solve_hdiv(coil_script="", vol_file="",
     is_linear = (material == "linear")
     bh_data = None
     if not is_linear:
-        bh_data, _ = mat.get_bh_curve()
+        bh_data, _ = mat.GetFluxDensityFieldStrengthCurve()
         if bh_data is None:
             return {"error": f"No BH curve for material: {material}"}
 
@@ -482,7 +482,7 @@ def build_argparser():
     # the generated command fails with
     # `error: argument --material: invalid choice: 'custom'` --
     # caught 2026-04-26.  See validation_test/panels/test_em_hdiv_smoke.py.
-    add_material_args(parser, default_material="steel",
+    AddMaterialArguments(parser, default_material="steel",
                       include_custom=True, include_hys=True)
     parser.add_argument("--ima", default="",
                         help="IMA string: '+x-z' (quarter), '+x' (half-x), "
@@ -507,7 +507,7 @@ def main():
         return solve_hdiv(
             coil_script=args.coil_script,
             vol_file=args.vol,
-            mat=EMMaterial.from_args(args),
+            mat=EMMaterial.FromArguments(args),
             ima=args.ima,
             msh_output=args.msh_output,
             demag_backend=args.demag_backend,

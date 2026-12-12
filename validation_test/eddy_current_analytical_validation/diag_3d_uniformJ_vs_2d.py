@@ -85,7 +85,7 @@ def solve_3d_uniformJ(vol_file, mat, frequency=7000, I_total=1.0,
     J_cf = J0 * CF((-y / r_safe, x / r_safe, 0))
 
     # SIBC Robin
-    Z_s = mat.dowell_Zs(frequency, half_thickness)
+    Z_s = mat.ComputeDowellSurfaceImpedance(frequency, half_thickness)
     omega = 2 * math.pi * frequency
     robin = 1j * omega / Z_s
     print(f'  Z_s = {Z_s:.4e}, Robin = {robin:.4e}')
@@ -164,7 +164,7 @@ def main():
     print('=' * 70)
     vol = os.path.join(HERE, '..', '..', 'src', 'radia', 'panels', 'samples',
                         'ih_closed_torus.vol')
-    mat = EMMaterial.from_name('copper')
+    mat = EMMaterial.FromName('copper')
     r = solve_3d_uniformJ(vol, mat, frequency=7000, I_total=1.0,
                            a_coil=0.003, half_thickness=0.0125,
                            fes_order=1)

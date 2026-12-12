@@ -31,7 +31,7 @@ def test_payload_and_direct_readers(monkeypatch):
             assert list(array.shape) == record['shape']
             assert array.dtype.str == record['dtype']
             assert hashlib.sha256(array.tobytes(order='C')).hexdigest() == record['raw_sha256']
-    loops, db, levels = reader.load_hdf5(FIXTURE)
+    loops, db, levels = reader.LoadHierarchicalDataFormat5(FIXTURE)
     assert len(loops) == 20 and db == 0.095 and levels.shape == (20,)
     # Inject only the explicitly loaded Python reader; no native solver is tested.
     monkeypatch.setitem(sys.modules, 'radia', types.ModuleType('radia'))
@@ -51,4 +51,4 @@ def test_rejects_unsupported_schema(tmp_path):
     with h5py.File(path, 'w') as data:
         data.attrs['schema'] = 'unknown'
     with pytest.raises(ValueError, match='schema'):
-        reader.load_hdf5(path)
+        reader.LoadHierarchicalDataFormat5(path)

@@ -254,7 +254,7 @@ class TestEMMaterial:
 
     def test_from_name_steel(self):
         from em_material import EMMaterial
-        mat = EMMaterial.from_name("steel")
+        mat = EMMaterial.FromName("steel")
         assert mat.sigma == 2e6
         assert mat.mu_r == 100.0
         assert mat.bh_curve is not None
@@ -264,7 +264,7 @@ class TestEMMaterial:
 
     def test_from_name_copper(self):
         from em_material import EMMaterial
-        mat = EMMaterial.from_name("copper")
+        mat = EMMaterial.FromName("copper")
         assert mat.sigma == 5.8e7
         assert mat.mu_r == 1.0
         assert mat.bh_curve is None
@@ -273,14 +273,14 @@ class TestEMMaterial:
 
     def test_from_name_aluminum(self):
         from em_material import EMMaterial
-        mat = EMMaterial.from_name("aluminum")
+        mat = EMMaterial.FromName("aluminum")
         assert mat.sigma == 3.5e7
         assert mat.mu_r == 1.0
 
     def test_from_name_unknown(self):
         from em_material import EMMaterial
         with pytest.raises(ValueError, match="Unknown material"):
-            EMMaterial.from_name("unobtanium")
+            EMMaterial.FromName("unobtanium")
 
     def test_custom(self):
         from em_material import EMMaterial
@@ -291,54 +291,54 @@ class TestEMMaterial:
 
     def test_skin_depth(self):
         from em_material import EMMaterial
-        mat = EMMaterial.from_name("copper")
-        delta = mat.skin_depth(50000)
+        mat = EMMaterial.FromName("copper")
+        delta = mat.ComputeSkinDepth(50000)
         # Copper at 50 kHz: delta ~ 0.3 mm
         assert 0.0002 < delta < 0.0005
 
     def test_skin_depth_dc(self):
         from em_material import EMMaterial
-        mat = EMMaterial.from_name("copper")
-        assert mat.skin_depth(0) == float("inf")
+        mat = EMMaterial.FromName("copper")
+        assert mat.ComputeSkinDepth(0) == float("inf")
 
     def test_dowell_Zs(self):
         from em_material import EMMaterial
-        mat = EMMaterial.from_name("copper")
-        Z = mat.dowell_Zs(50000, 0.01)
+        mat = EMMaterial.FromName("copper")
+        Z = mat.ComputeDowellSurfaceImpedance(50000, 0.01)
         assert Z.real > 0
         assert Z.imag > 0
 
     def test_dowell_Zs_dc(self):
         from em_material import EMMaterial
-        mat = EMMaterial.from_name("copper")
-        Z = mat.dowell_Zs(0, 0.01)
+        mat = EMMaterial.FromName("copper")
+        Z = mat.ComputeDowellSurfaceImpedance(0, 0.01)
         assert Z == 0
 
     def test_rho(self):
         from em_material import EMMaterial
-        mat = EMMaterial.from_name("copper")
+        mat = EMMaterial.FromName("copper")
         assert abs(mat.rho - 1.0 / 5.8e7) < 1e-15
 
     def test_get_bh_curve_method(self):
         from em_material import EMMaterial
-        mat = EMMaterial.from_name("steel")
-        bh, mu = mat.get_bh_curve()
+        mat = EMMaterial.FromName("steel")
+        bh, mu = mat.GetFluxDensityFieldStrengthCurve()
         assert bh is not None
         assert mu is None
 
-        mat2 = EMMaterial.from_name("copper")
-        bh2, mu2 = mat2.get_bh_curve()
+        mat2 = EMMaterial.FromName("copper")
+        bh2, mu2 = mat2.GetFluxDensityFieldStrengthCurve()
         assert bh2 is None
         assert mu2 == 1.0
 
     def test_from_args_preset(self):
         """--material copper should auto-set sigma=5.8e7."""
         import argparse
-        from em_material import EMMaterial, add_material_args
+        from em_material import EMMaterial, AddMaterialArguments
         parser = argparse.ArgumentParser()
-        add_material_args(parser)
+        AddMaterialArguments(parser)
         args = parser.parse_args(["--material", "copper"])
-        mat = EMMaterial.from_args(args)
+        mat = EMMaterial.FromArguments(args)
         assert mat.sigma == 5.8e7
         assert mat.mu_r == 1.0
         assert mat.name == "copper"
@@ -346,41 +346,41 @@ class TestEMMaterial:
     def test_from_args_preset_override_sigma(self):
         """--material steel --sigma 5e6 should override sigma only."""
         import argparse
-        from em_material import EMMaterial, add_material_args
+        from em_material import EMMaterial, AddMaterialArguments
         parser = argparse.ArgumentParser()
-        add_material_args(parser)
+        AddMaterialArguments(parser)
         args = parser.parse_args(["--material", "steel", "--sigma", "5e6"])
-        mat = EMMaterial.from_args(args)
+        mat = EMMaterial.FromArguments(args)
         assert mat.sigma == 5e6
         assert mat.bh_curve is not None  # steel BH still present
 
     def test_from_args_custom(self):
         """--material custom --sigma 1e7 --mu-r 50."""
         import argparse
-        from em_material import EMMaterial, add_material_args
+        from em_material import EMMaterial, AddMaterialArguments
         parser = argparse.ArgumentParser()
-        add_material_args(parser, include_custom=True)
+        AddMaterialArguments(parser, include_custom=True)
         args = parser.parse_args(["--material", "custom",
                                   "--sigma", "1e7", "--mu-r", "50"])
-        mat = EMMaterial.from_args(args)
+        mat = EMMaterial.FromArguments(args)
         assert mat.sigma == 1e7
         assert mat.mu_r == 50
 
     def test_from_args_default_steel(self):
         """Default (no args) should be steel."""
         import argparse
-        from em_material import EMMaterial, add_material_args
+        from em_material import EMMaterial, AddMaterialArguments
         parser = argparse.ArgumentParser()
-        add_material_args(parser)
+        AddMaterialArguments(parser)
         args = parser.parse_args([])
-        mat = EMMaterial.from_args(args)
+        mat = EMMaterial.FromArguments(args)
         assert mat.name == "steel"
         assert mat.sigma == 2e6
 
     def test_linear_mode(self):
         """--material linear for accelerator yoke."""
         from em_material import EMMaterial
-        mat = EMMaterial.from_name("linear")
+        mat = EMMaterial.FromName("linear")
         assert mat.mu_r == 1000.0
         assert mat.bh_curve is None
         assert not mat.is_nonlinear

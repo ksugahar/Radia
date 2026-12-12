@@ -90,7 +90,7 @@ class TestFixedT_OnePercentGate:
         sys.path.insert(0, os.path.join(_panels_dir, ".."))
         from esim_cell_problem import ESIMCellProblemSolver
         from em_material import EMMaterial
-        mat = EMMaterial.from_name("steel")
+        mat = EMMaterial.FromName("steel")
         return ESIMCellProblemSolver(
             bh_curve=mat.bh_curve, sigma=mat.sigma,
             frequency=50e3, n_nodes=100, num_skin_depths=10)

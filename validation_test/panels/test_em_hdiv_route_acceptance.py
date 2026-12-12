@@ -65,8 +65,8 @@ def test_hdiv_panel_reports_the_production_solve(tmp_path, current):
     coil = tmp_path / "coil.py"
     _iron_block_vol(vol)
     _coil_script(coil, current)
-    material = EMMaterial.from_name("steel", bh_file=str(SAMPLE_BH))
-    bh_table, _ = material.get_bh_curve()
+    material = EMMaterial.FromName("steel", bh_file=str(SAMPLE_BH))
+    bh_table, _ = material.GetFluxDensityFieldStrengthCurve()
 
     result = solve_hdiv(
         coil_script=str(coil),

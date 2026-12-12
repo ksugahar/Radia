@@ -60,7 +60,7 @@ def apply_fe_inverse(matrix, inverse, rhs, solution, free_dofs, reference_norm=N
 _radia_src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 if os.path.abspath(_radia_src) not in sys.path:
     sys.path.insert(0, os.path.abspath(_radia_src))
-from em_material import STEEL_BH, EMMaterial, add_material_args  # noqa: E402
+from em_material import STEEL_BH, EMMaterial, AddMaterialArguments  # noqa: E402
 
 
 def setup_paths():
@@ -353,8 +353,8 @@ def get_bh_curve(material="steel", bh_file=None):
 
     Delegates to :class:`EMMaterial`.  Kept for backward compatibility.
     """
-    mat = EMMaterial.from_name(material, bh_file=bh_file or "")
-    return mat.get_bh_curve()
+    mat = EMMaterial.FromName(material, bh_file=bh_file or "")
+    return mat.GetFluxDensityFieldStrengthCurve()
 
 
 def create_esim_solver(material="steel", frequency=7000, sigma=2e6,
@@ -364,12 +364,12 @@ def create_esim_solver(material="steel", frequency=7000, sigma=2e6,
 
     Delegates to :class:`EMMaterial`.  Kept for backward compatibility.
     """
-    mat = EMMaterial.from_name(material, bh_file=bh_file or "")
+    mat = EMMaterial.FromName(material, bh_file=bh_file or "")
     # Override sigma if the caller passed an explicit value (legacy API).
     if sigma != 2e6 or material not in ("steel", "legacy_steel"):
         mat = EMMaterial(name=mat.name, sigma=sigma, mu_r=mat.mu_r,
                          bh_curve=mat.bh_curve, hys_file=mat.hys_file)
-    return mat.create_esim_solver(frequency, half_thickness, geometry)
+    return mat.CreateESIMSolver(frequency, half_thickness, geometry)
 
 
 def sigma_for_material(material):
@@ -378,7 +378,7 @@ def sigma_for_material(material):
     Delegates to :class:`EMMaterial`.  Kept for backward compatibility.
     """
     try:
-        return EMMaterial.from_name(material).sigma
+        return EMMaterial.FromName(material).sigma
     except ValueError:
         return 2e6
 

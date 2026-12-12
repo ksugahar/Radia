@@ -214,10 +214,10 @@ core.mat = mat
 ### Play Model (Recommended)
 
 ```python
-from radia.hysteresis_io import hys_to_play_radia
+from radia.hysteresis_io import ConvertHysteresisLoopsToRadiaPlayModel
 
 # One-step from a .hys hysteresis file
-K, eta, f_k_tables = hys_to_play_radia('material.hys', K=20)
+K, eta, f_k_tables = ConvertHysteresisLoopsToRadiaPlayModel('material.hys', K=20)
 mat = radia.PlayHysteresisMaterial(K, eta, f_k_tables)
 iron.mat = mat
 ```
@@ -225,9 +225,9 @@ iron.mat = mat
 ### Energy Model (Legacy)
 
 ```python
-from radia.hysteresis_io import hys_to_radia
+from radia.hysteresis_io import HysteresisToRadia
 
-params = hys_to_radia('material.hys', K=20, eps=1e-8)
+params = HysteresisToRadia('material.hys', K=20, eps=1e-8)
 mat = radia.EnergyHysteresisMaterial(**params)
 iron.mat = mat
 ```
@@ -2394,15 +2394,15 @@ evaluation are separate from the spatial field solve.
 | One history on one mesh | `radia.SolveHysteresis(mesh, h_steps, ...)` |
 | Continuation and geometry reuse | `radia.SolveHysteresis(iron, ...)` |
 | Material object | `radia.PlayHysteresisMaterial(K, eta, f_k_tables)` |
-| `.hys` / MATLAB identification import | `radia.hysteresis_io.hys_to_play_radia` / `mat_to_play_radia` |
+| `.hys` / MATLAB identification import | `radia.hysteresis_io.ConvertHysteresisLoopsToRadiaPlayModel` / `mat_to_play_radia` |
 
 ```python
 import ngsolve as ng
 import radia
 from radia import vim
-from radia.hysteresis_io import hys_to_play_radia
+from radia.hysteresis_io import ConvertHysteresisLoopsToRadiaPlayModel
 
-K, eta, tables = hys_to_play_radia("material.hys", K=20)
+K, eta, tables = ConvertHysteresisLoopsToRadiaPlayModel("material.hys", K=20)
 material = radia.PlayHysteresisMaterial(K, eta, tables)
 h_steps = [
     [0.0, 0.0, 0.0],

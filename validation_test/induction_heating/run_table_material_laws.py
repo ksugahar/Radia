@@ -55,7 +55,7 @@ def run(directory):
                 result=ci.run_inductance(args);assert result['status']=='ok',result
                 z=np.array(result['esim_per_panel_Z_s_real'])+1j*np.array(result['esim_per_panel_Z_s_imag'])
                 field=np.array(result['esim_per_panel_H_t'])
-                cell=EMMaterial('self',5.8e7,1,bh_curve=bh.tolist()).create_esim_solver(50000,.003,geometry='cylinder')
+                cell=EMMaterial('self',5.8e7,1,bh_curve=bh.tolist()).CreateESIMSolver(50000,.003,geometry='cylinder')
                 target=PanelESIMEvaluator(cell,mode='direct').certify(field)
                 mismatch=float(np.max(abs(target-z)/abs(z)));assert mismatch<=.001
                 evaluation=result['esim_panel_evaluation']

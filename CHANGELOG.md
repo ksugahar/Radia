@@ -337,7 +337,7 @@ qualification is pending for 5.4.3.
   integrate current loads with `bonus_intorder=2` so cubic divergence-free
   currents receive sufficient quadrature.
 - Hysteresis I/O is HDF5-only: `load_mat`, `mat_to_radia` and
-  `mat_to_play_radia` are replaced by `load_hdf5`, `hdf5_to_radia` and
+  `mat_to_play_radia` are replaced by `LoadHierarchicalDataFormat5`, `hdf5_to_radia` and
   `hdf5_to_play_radia` with schema validation; `h5py>=3.10` is now a required
   dependency.
 - Remove the `radia.equation` module.
