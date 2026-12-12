@@ -19,7 +19,7 @@ def test_reuses_only_constant_thermal_factor_for_equal_step_sizes():
     with ng.TaskManager():
         mesh = MakeStructured2DMesh(nx=3, ny=3)
         fes = ng.H1(mesh, order=2)
-        material = ThermalMaterial.constant(7800, 500, 40)
+        material = ThermalMaterial.Constant(7800, 500, 40)
 
         def solve(reuse):
             temperature = ng.GridFunction(fes)
@@ -29,7 +29,7 @@ def test_reuses_only_constant_thermal_factor_for_equal_step_sizes():
                 volume_source=ng.CF(2500) * (1 + ng.x),
                 reuse_constant_matrix=reuse)
             for dt in (.2, .2, .1, .1):
-                stepper.advance(dt)
+                stepper.Advance(dt)
             return temperature.vec.FV().NumPy().copy(), stepper.audit
 
         reference, reference_audit = solve(False)

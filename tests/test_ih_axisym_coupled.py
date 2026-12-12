@@ -85,7 +85,7 @@ def _materials(curie=True):
         sigma=[6.0e6, 2.4e6, 1.3e6, 1.15e6, 0.85e6],
         mu_r=[100.0, 90.0, 80.0, 1.0, 1.0] if curie else [1.0] * 5,
         source="illustrative")
-    th = itm.ThermalMaterial.constant(7800.0, 600.0, 35.0)
+    th = itm.ThermalMaterial.Constant(7800.0, 600.0, 35.0)
     return em, th
 
 

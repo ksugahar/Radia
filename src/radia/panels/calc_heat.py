@@ -416,14 +416,14 @@ def _build_qsurf_source(wp_mesh, args):
                      if args.power_tolerance is None else args.power_tolerance)
         gf_wp_q = GridFunction(H1(wp_mesh, order=1))
         a0, s0 = states[0]
-        first = s0.transfer(
+        first = s0.Transfer(
             wp_mesh, list(args.heat_flux_boundary_names), gf_wp_q,
             power_tolerance=power_tol,
             theta=a0 if meta["frame"] == "world" else 0.0)
         first.pop("vertex_numbers")
         audit = {"mode": "rotor-states", **meta,
                  "power_tolerance": float(power_tol), "initial": first,
-                 "states": [{"angle_rad": a, **src.audit()}
+                 "states": [{"angle_rad": a, **src.Audit()}
                             for a, src in states],
                  "_rotor_states": (states, meta)}
         _log(f"Q_SURF:rotor states {meta['n_states']} from "
@@ -464,10 +464,10 @@ def _build_qsurf_source(wp_mesh, args):
          f"P_EM={source.power:.6e} W")
 
     gf_wp_q = GridFunction(H1(wp_mesh, order=1))
-    first = source.transfer(wp_mesh, heat_names, gf_wp_q,
+    first = source.Transfer(wp_mesh, heat_names, gf_wp_q,
                             power_tolerance=power_tol)
     vnrs = first.pop("vertex_numbers")
-    audit = source.audit()
+    audit = source.Audit()
     audit.update({"power_tolerance": float(power_tol), "initial": first})
     _log(f"Q_SURF:{source.mode} transfer to {first['target_vertices']} "
          f"vertices, max distance {first['max_transfer_distance_m']:.3e} m, "
@@ -691,7 +691,7 @@ def SolveHeat(wp_vol,
         except ValueError as exc:
             return {"error": str(exc)}
         qsurf_projection["rotation"] = {
-            **rotating.audit(), "omega_rad_s": omega_mech,
+            **rotating.Audit(), "omega_rad_s": omega_mech,
             "swept_per_step_rad": omega_mech * float(dt),
             "step_source": "exact average over the swept angles"}
         _log(f"ROTATION:rpm={float(rotation_rpm):g} {rotating.kind}, "
@@ -715,7 +715,7 @@ def SolveHeat(wp_vol,
         else:
             if latent_heat:
                 raise ValueError("--latent-heat needs --material-table")
-            thermal_material = ih_thermal_material.ThermalMaterial.constant(
+            thermal_material = ih_thermal_material.ThermalMaterial.Constant(
                 rho_v, cp_v, k_v)
     except (ValueError, OSError) as exc:
         return {"error": f"material table: {exc}"}
@@ -772,7 +772,7 @@ def SolveHeat(wp_vol,
                 emissivity=float(emissivity)),
             q_source=q_cf,
             q_update=(None if coupled is None else
-                      (lambda g: coupled.update(g, coupled_T_dofs))),
+                      (lambda g: coupled.Update(g, coupled_T_dofs))),
             q_damping=None if coupled is None else coupled.gf_damping,
             linear_solver=linear_solver,
             newton_tol_K=float(newton_tol),
@@ -784,7 +784,7 @@ def SolveHeat(wp_vol,
                 fes_T.GetDofNrs(_NodeId(_VERTEX, int(vn)))[0]
                 for vn in coupled.dofs])
             try:
-                coupled.update(gfT, coupled_T_dofs)
+                coupled.Update(gfT, coupled_T_dofs)
             except ValueError as exc:
                 return {"error": str(exc)}
         _log(f"SOLVER:{linear_solver} (enthalpy backward-euler + Newton, "
@@ -823,11 +823,11 @@ def SolveHeat(wp_vol,
         t = step * float(dt)
         if rotation_active:
             # the source averaged over the angles swept during this step
-            rotating.average(omega_mech * (t - float(dt)), omega_mech * t)
+            rotating.Average(omega_mech * (t - float(dt)), omega_mech * t)
         if nonlinear:
             try:
                 with TaskManager():
-                    stepper.advance(float(dt))
+                    stepper.Advance(float(dt))
             except (ValueError, RuntimeError) as exc:
                 return {"error": f"t={t:.4g} s: {exc}"}
         else:
@@ -871,7 +871,7 @@ def SolveHeat(wp_vol,
         q_int = stepper.last_heat_input_W
     if coupled is not None:
         qsurf_projection["temperature_dependent_source"].update(
-            coupled.audit())
+            coupled.Audit())
 
     # Final stats use physical field samples.  Raw order>=2 H1
     # coefficients are not temperatures, and vertices alone can miss an
@@ -1043,7 +1043,7 @@ def SolveHeat(wp_vol,
         "fes_order": int(fes_order),
         "mesh_geometry": mesh_geometry,
         "material": material,
-        "thermal_material": thermal_material.audit(),
+        "thermal_material": thermal_material.Audit(),
         "nonlinear_transient": stepper.audit.AsDictionary() if nonlinear else None,
         "rho_kg_m3": float(rho_v),
         "cp_J_kgK": float(cp_v),

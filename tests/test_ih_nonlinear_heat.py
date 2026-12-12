@@ -60,7 +60,7 @@ def test_constant_material_reproduces_linear_backward_euler():
                               cp=[460.0, 460.0], source="test")
     gf, st = _stepper(mesh, mat, 2.0e6)
     for _ in range(5):
-        st.advance(0.1)
+        st.Advance(0.1)
 
     fes = H1(mesh, order=2)
     u, v = fes.TnT()
@@ -85,7 +85,7 @@ def test_energy_balance_is_exact_with_latent_heat():
     gf, st = _stepper(mesh, _steel_like(), 3.0e6, convection="edge",
                       h_conv=50.0, t_ext=20.0)
     for _ in range(20):
-        st.advance(0.25)
+        st.Advance(0.25)
     audit = st.audit.AsDictionary()
     assert np.max(gf.vec.FV().NumPy()) > 770.0      # crossed the latent band
     assert abs(audit["energy_balance_relative_error"]) < 1e-5
@@ -111,7 +111,7 @@ def test_label_specific_convection_matches_independent_boundary_loss():
     expected = (12.0 * (100.0 - 5.0) * edge_area
                 + 31.0 * (100.0 - 45.0) * heated_area)
     assert st._flows(CF(0.0))[1] == pytest.approx(expected, rel=1.0e-12)
-    st.advance(0.01)
+    st.Advance(0.01)
     assert st.audit.energy_loss_J > 0.0
     assert abs(st.audit.AsDictionary()["energy_balance_relative_error"]) < 1.0e-5
 
@@ -144,7 +144,7 @@ def test_uniform_heating_follows_the_enthalpy_curve():
     area, vol = 2 * 0.02 * 0.02, 0.02 * 0.02 * 0.002
     t = 0.0
     for _ in range(20):
-        st.advance(0.25)
+        st.Advance(0.25)
         t += 0.25
         H_expected = float(fast.Enthalpy(20.0)) + q * area * t / vol
         grid = np.linspace(0.0, 1400.0, 140001)
@@ -162,13 +162,13 @@ def test_leaving_the_table_is_an_error_unless_allowed():
     gf, st = _stepper(mesh, short, 5.0e6)
     with pytest.raises(ValueError, match="material table range"):
         for _ in range(20):
-            st.advance(0.5)
+            st.Advance(0.5)
     ok = itm.ThermalMaterial(rho=7800.0, T=[0.0, 100.0], k=[40.0, 41.0],
                              cp=[460.0, 470.0], source="short",
                              allow_extrapolation=True)
     gf, st = _stepper(mesh, ok, 5.0e6)
     for _ in range(4):
-        st.advance(0.5)
+        st.Advance(0.5)
     assert st.audit.table_extrapolation_C > 0.0
 
 

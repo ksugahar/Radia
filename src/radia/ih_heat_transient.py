@@ -311,7 +311,7 @@ class NonlinearHeatStepper:
             self.audit.table_extrapolation_C = max(
                 self.audit.table_extrapolation_C, over)
 
-    def energy(self, gf=None):
+    def Energy(self, gf=None):
         from ngsolve import Integrate
         H = self.H_cf if gf is None else self.material.CoefficientFunctions(
             gf)[1]
@@ -454,11 +454,11 @@ class NonlinearHeatStepper:
             self.q_update(self.gfT)
         return None, None
 
-    def advance(self, dt, depth=0):
+    def Advance(self, dt, depth=0):
         """Advance by ``dt``, halving on non-convergence."""
         if depth == 0:
             self.audit.steps += 1
-        e0 = self.energy()
+        e0 = self.Energy()
         its, q_cf = self._solve_step(dt)
         if its is None:
             if depth >= self.max_halvings:
@@ -468,8 +468,8 @@ class NonlinearHeatStepper:
                     f"{depth} of {self.max_halvings} allowed halvings used); "
                     "reduce --dt, or allow step halving explicitly")
             self.audit.halvings += 1
-            self.advance(0.5 * dt, depth + 1)
-            self.advance(0.5 * dt, depth + 1)
+            self.Advance(0.5 * dt, depth + 1)
+            self.Advance(0.5 * dt, depth + 1)
             return
         self._check_range()
         qin, loss = self._flows(q_cf)
@@ -479,6 +479,6 @@ class NonlinearHeatStepper:
             self.audit.max_newton_iterations, its)
         self.audit.energy_in_J += qin * dt
         self.audit.energy_loss_J += loss * dt
-        self.audit.energy_stored_J += self.energy() - e0
+        self.audit.energy_stored_J += self.Energy() - e0
         self.last_q_cf = q_cf
         self.last_heat_input_W = qin

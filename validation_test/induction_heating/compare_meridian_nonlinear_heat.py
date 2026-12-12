@@ -197,14 +197,14 @@ def compare(work, *, maxh, current, frequency, dt, steps):
 
     probe = (.015, .008)
     stepper = NonlinearHeatStepper(
-        tfield, ThermalMaterial.constant(RHO, CP, K),
+        tfield, ThermalMaterial.Constant(RHO, CP, K),
         HeatBoundaryTerms(heat_flux="surface"), q_source=qfield,
         q_update=refresh, q_converged=converged_power)
     probe3 = [float(tfield(mesh(probe[0], 0, probe[1])))]
     power3, times3 = [], []
     for i in range(steps):
         stamp = time.perf_counter()
-        stepper.advance(dt)
+        stepper.Advance(dt)
         times3.append(time.perf_counter() - stamp)
         power3.append(stepper.last_heat_input_W)
         probe3.append(float(tfield(mesh(probe[0], 0, probe[1]))))

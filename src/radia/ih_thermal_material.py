@@ -40,7 +40,7 @@ class ThermalMaterial:
 
     # -- construction ---------------------------------------------------
     @classmethod
-    def constant(cls, rho, cp, k):
+    def Constant(cls, rho, cp, k):
         return cls(rho=float(rho), T=np.array([-273.15, 1.0e4]),
                    k=np.array([float(k)] * 2), cp=np.array([float(cp)] * 2),
                    allow_extrapolation=False, source="constant")
@@ -108,7 +108,7 @@ class ThermalMaterial:
         self._grid = grid
         self._H = self.rho * h
 
-    def conductivity(self, T):
+    def Conductivity(self, T):
         return np.interp(self._check(T), self.T, self.k)
 
     def Enthalpy(self, T):
@@ -125,7 +125,7 @@ class ThermalMaterial:
         return H + c_hi * np.maximum(T - hi, 0.0) + c_lo * np.minimum(T - lo,
                                                                       0.0)
 
-    def capacity(self, T):
+    def Capacity(self, T):
         """dH/dT [J/(m^3 K)] (piecewise constant between grid points)."""
         T = np.asarray(self._check(T), float)
         i = np.clip(np.searchsorted(self._grid, T, side="right") - 1, 0,
@@ -167,7 +167,7 @@ class ThermalMaterial:
                 + IfPos(lo - u, c_lo * (u - lo), 0.0))
         return k_spl(uc), H_cf, c_spl(uc)
 
-    def audit(self) -> dict:
+    def Audit(self) -> dict:
         return {"source": self.source, "rho_kg_m3": self.rho,
                 "T_range_C": [float(self.T[0]), float(self.T[-1])],
                 "k_range_W_mK": [float(self.k.min()), float(self.k.max())],

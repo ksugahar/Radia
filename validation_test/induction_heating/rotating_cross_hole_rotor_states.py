@@ -154,15 +154,15 @@ def average_source(man, thermal, tolerance):
         angle_step_tolerance=tolerance)
     snap = {}
     for theta in (0.0, PERIOD / 4, PERIOD / 2):
-        rot.at(theta)
+        rot.At(theta)
         snap[f"{theta:.6f}"] = gf.vec.FV().NumPy()[rot.vnrs].copy()
-    rot.average(0.0, 2 * math.pi)
+    rot.Average(0.0, 2 * math.pi)
     avg = gf.vec.FV().NumPy()[rot.vnrs].copy()
     p_avg = float(Integrate(gf, thermal, BND,
                             definedon=thermal.Boundaries("surf")))
     knot_p = []
     for a in rot.angles:
-        rot.at(a)
+        rot.At(a)
         knot_p.append(float(Integrate(gf, thermal, BND,
                                       definedon=thermal.Boundaries("surf"))))
     kp = np.r_[knot_p, knot_p[0]]
@@ -171,7 +171,7 @@ def average_source(man, thermal, tolerance):
     return rot, avg, snap, {"P_average_field_W": p_avg,
                             "P_knot_mean_W": p_trap,
                             "identity_relative_error": p_avg / p_trap - 1,
-                            "knot_P_W": knot_p, **rot.audit()}
+                            "knot_P_W": knot_p, **rot.Audit()}
 
 
 def rel(a, b):
