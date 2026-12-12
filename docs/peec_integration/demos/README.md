@@ -126,7 +126,7 @@ python spice/demo_veriloga_export.py
 | Format | Extension | Compatibility | Use case |
 |--------|-----------|---------------|----------|
 | SPICE netlist | `.sp` | High (SPICE simulators) | Circuit simulation |
-| Verilog-A | `.va` | Limited (Spectre, ADS, HSPICE) | Advanced modeling |
+| Verilog-A | `.va` | Verilog-A simulator required | Advanced modeling |
 
 ## Paper Figure Generation
 

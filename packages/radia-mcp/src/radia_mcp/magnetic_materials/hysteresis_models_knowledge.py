@@ -3503,7 +3503,7 @@ Documented here for completeness + decision-tree depth.
 
 ## Chan model (SPICE transformer) — Chan 1991, IEEE TCAD 10:476
 
-The **production SPICE / PSpice transformer-core hysteresis model**
+The **SPICE transformer-core hysteresis model**
 (implemented in DSPICE = Daisy's SPICE; now standard in most SPICE
 transformer libraries).
 
