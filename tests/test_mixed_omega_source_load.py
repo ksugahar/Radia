@@ -95,29 +95,29 @@ def test_mixed_point_gauge_does_not_absorb_source_flux():
 
 
 def test_boundary_normal_points_from_domin_to_domout():
-    from radia.kelvin_solver import material_set_boundary_signs
+    from radia.kelvin_solver import MaterialSetBoundarySigns
 
     mesh = _mesh(0.5)
     position = ng.CF((ng.x, ng.y, ng.z))
     for material, volume in (("reduced", 4.0), ("total", 4.0)):
-        signs = material_set_boundary_signs(mesh, (material,))
+        signs = MaterialSetBoundarySigns(mesh, (material,))
         flux = ng.Integrate(
             mesh.BoundaryCF(signs, default=0.0) * ng.InnerProduct(position, ng.specialcf.normal(3))
             * ng.ds(definedon=mesh.Boundaries("|".join(signs))), mesh)
         assert flux / 3.0 == pytest.approx(volume, rel=1e-12)
-    assert material_set_boundary_signs(mesh, ("reduced",))["source_total_interface"] == 1.0
-    assert material_set_boundary_signs(mesh, ("total",))["source_total_interface"] == -1.0
+    assert MaterialSetBoundarySigns(mesh, ("reduced",))["source_total_interface"] == 1.0
+    assert MaterialSetBoundarySigns(mesh, ("total",))["source_total_interface"] == -1.0
 
 
 def test_shared_label_cannot_carry_one_orientation():
-    from radia.kelvin_solver import material_set_boundary_signs
+    from radia.kelvin_solver import MaterialSetBoundarySigns
     from netgen.occ import Box, Glue, OCCGeometry, Pnt
 
     left = Box(Pnt(-1, -1, -1), Pnt(0, 1, 1)); left.mat("a"); left.faces.name = "outer"
     right = Box(Pnt(0, -1, -1), Pnt(1, 1, 1)); right.mat("b"); right.faces.name = "outer"
     mesh = ng.Mesh(OCCGeometry(Glue([left, right])).GenerateMesh(maxh=0.7))
     with pytest.raises(ValueError, match="exclusive labels|both orientations"):
-        material_set_boundary_signs(mesh, ("a",))
+        MaterialSetBoundarySigns(mesh, ("a",))
 
 
 @pytest.mark.parametrize("order", [1, 2])
@@ -176,7 +176,7 @@ def test_surface_flux_load_matches_the_volume_load(order):
 @pytest.mark.parametrize("order", [1, 2])
 @pytest.mark.parametrize("on_boundary", [False, True])
 def test_nodal_interpolant_reproduces_its_polynomial_space(order, on_boundary):
-    from radia.kelvin_solver import interpolate_source_field
+    from radia.kelvin_solver import InterpolateSourceField
 
     mesh = _mesh(0.5)  # straight-sided, so physical polynomials are in the space
     region = (mesh.Boundaries("source_total_interface|total_outer") if on_boundary
@@ -184,7 +184,7 @@ def test_nodal_interpolant_reproduces_its_polynomial_space(order, on_boundary):
     polynomial = (ng.CF((1 + ng.x + 2 * ng.y - ng.z, 3 * ng.x - ng.y, ng.z - 0.5))
                   if order == 1 else
                   ng.CF((ng.x * ng.x - ng.y * ng.z, ng.x * ng.y + ng.z, 1 - ng.z * ng.z)))
-    result = interpolate_source_field(mesh, polynomial, region, order=order)
+    result = InterpolateSourceField(mesh, polynomial, region, order=order)
     measure = (ng.ds(definedon=region) if on_boundary else ng.dx(definedon=region))
     difference = result["field"] - polynomial
     error = ng.Integrate(ng.InnerProduct(difference, difference) * measure, mesh)
@@ -203,7 +203,7 @@ def test_nodal_interpolant_reproduces_its_polynomial_space(order, on_boundary):
 def nonlinear_case():
     import math
     from netgen.meshing import Element0D
-    from radia.kelvin_solver import project_source_interface_potential
+    from radia.kelvin_solver import ProjectSourceInterfacePotential
 
     mesh = _mesh(0.5)
     material = mesh.GetMaterials().index("total") + 1
@@ -218,7 +218,7 @@ def nonlinear_case():
     # Saturating, so the constitutive update is genuinely nonlinear here.
     table = ((0.0, 0.0), (0.5, 0.5 * mu0 * 2000.0), (2.0, 1.4e-3), (8.0, 2.0e-3), (40.0, 2.4e-3))
     with ng.TaskManager():
-        potential = project_source_interface_potential(
+        potential = ProjectSourceInterfacePotential(
             mesh, source, "source_total_interface", order=2, relative_tolerance=0.05)["potential"]
     return mesh, source, potential, table
 
@@ -290,7 +290,7 @@ def test_auto_source_load_prefers_the_gated_surface_route_for_bh_iron(monkeypatc
         raise Stop
 
     monkeypatch.setattr(kelvin, "ProjectSourceTotalHodge", hodge)
-    monkeypatch.setattr(kelvin, "project_source_interface_potential", stop)
+    monkeypatch.setattr(kelvin, "ProjectSourceInterfacePotential", stop)
     monkeypatch.setattr(StaticElectromagnetMixedDomain, "_validate_mesh_labels",
                         lambda self, *args: None)
     domain = StaticElectromagnetMixedDomain(

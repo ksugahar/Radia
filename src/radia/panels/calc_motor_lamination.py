@@ -417,7 +417,7 @@ def _solve_global_fe_with_em(vol_file, em_table, H_amplitude, freq,
             post.AddVectorField(
                 "B_T", magnetic_flux_density, cell_data=True
             )
-            post.write(gmsh_file)
+            post.Write(gmsh_file)
 
     return {
         "vol_file": vol_file,

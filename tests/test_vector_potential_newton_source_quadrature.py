@@ -95,7 +95,7 @@ def test_newton_matches_linear_per_iron_element(element, order):
     with ng.TaskManager():
         linear = VectorPotentialSolver(mesh, mu_r_dict={"iron": MU_R_FIRST_SEGMENT}, order=order)
         linear.SetSourceCoefficientFunction(source)
-        linear.solve_linear(dirichlet="outer", solver="direct")
+        linear.SolveLinear(dirichlet="outer", solver="direct")
         b_linear = iron_means(linear.GetFluxDensity())
         newton = VectorPotentialSolver(mesh, iron_domains="iron", order=order)
         newton.SetSourceCoefficientFunction(source)

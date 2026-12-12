@@ -242,7 +242,7 @@ class CohomologyCutSolver:
 
         return self._phi_gf
 
-    def solve_nonlinear(self, NI_list, bh_data, order=2,
+    def SolveNonlinear(self, NI_list, bh_data, order=2,
                         dirichlet='outer', iron_domain='iron',
                         tol=1e-4, maxiter=50, relax=1.0):
         """Solve with nonlinear B-H curve (Newton-Raphson).

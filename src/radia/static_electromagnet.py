@@ -291,15 +291,15 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
     total_load_h = source_h
     interpolation = {}
     if source_representation == "nodal":
-        from radia.kelvin_solver import interpolate_source_field, material_set_boundary_signs
+        from radia.kelvin_solver import InterpolateSourceField, MaterialSetBoundarySigns
 
         def load_region(materials, load):
             if load == "volume":
                 return mesh.Materials("|".join(materials))
             return mesh.Boundaries("|".join(sorted(
-                material_set_boundary_signs(mesh, materials))))
+                MaterialSetBoundarySigns(mesh, materials))))
 
-        reduced_interpolant = interpolate_source_field(
+        reduced_interpolant = InterpolateSourceField(
             mesh, source_h, load_region(tuple(domain.reduced_materials), reduced_source_load),
             order=int(source_interpolation_order))
         reduced_load_h = reduced_interpolant["field"]
@@ -308,7 +308,7 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
         if source_potential_contract == "total_hodge":
             iron_materials = tuple(name for name in domain.total_materials
                                    if name not in domain.kelvin_materials)
-            total_interpolant = interpolate_source_field(
+            total_interpolant = InterpolateSourceField(
                 mesh, source_h, load_region(iron_materials, total_source_load),
                 order=int(source_interpolation_order))
             total_load_h = total_interpolant["field"]
@@ -320,19 +320,19 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
         SurfaceFluxGateFailed,
         ProjectSourceTotalHodge,
         _project_source_physical_potential,
-        project_source_interface_potential,
+        ProjectSourceInterfacePotential,
         SolveMagnetostaticMixedTotalReducedOmegaKelvin,
     )
 
     if source_potential_contract == "surface_trace":
-        source_trace = project_source_interface_potential(
+        source_trace = ProjectSourceInterfacePotential(
             mesh,
             trace_source_h,
             domain.reduced_total_interface,
             order=int(source_projection_order),
             relative_tolerance=source_trace_tolerance,
         )
-        kelvin_trace = project_source_interface_potential(
+        kelvin_trace = ProjectSourceInterfacePotential(
             mesh,
             trace_source_h,
             domain.kelvin_interface,
@@ -398,7 +398,7 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
         # all, so the projection is skipped rather than computed and dropped.
         kelvin_trace = (
             None if kelvin_source_h is not None
-            else project_source_interface_potential(
+            else ProjectSourceInterfacePotential(
                 mesh,
                 trace_source_h,
                 domain.kelvin_interface,

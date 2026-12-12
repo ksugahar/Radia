@@ -140,8 +140,8 @@ def build_omega_kelvin_mesh(radius=0.12, offset=(0.30, 0.0, 0.0)):
     )
     with ng.TaskManager():
         ngmesh = OCCGeometry(shape).GenerateMesh(maxh=0.020, grading=0.4)
-    from radia.kelvin_geometry import ground_kelvin_scalar_mesh
-    return ground_kelvin_scalar_mesh(ng.Mesh(ngmesh), offset, "air_outer")
+    from radia.kelvin_geometry import GroundKelvinScalarMesh
+    return GroundKelvinScalarMesh(ng.Mesh(ngmesh), offset, "air_outer")
 
 
 def observation_tube(stations=41, circle_points=24, radius=0.006):
@@ -300,7 +300,7 @@ def reduced_a_engine(order=2):
         # ``.*`` would also match the named iron-air interfaces and would
         # incorrectly clamp tangential A_r there, eliminating the reaction
         # field.  Only the true truncation boundary is essential.
-        solution = solver.solve_linear(dirichlet="outer", eps=1.0e-2, solver="direct")
+        solution = solver.SolveLinear(dirichlet="outer", eps=1.0e-2, solver="direct")
     b_cf = solver.GetFluxDensity()
     return MagnetFieldEngine(
         "reduced_a", lambda points: _evaluate_cf(mesh, b_cf, points)

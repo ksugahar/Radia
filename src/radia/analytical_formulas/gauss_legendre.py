@@ -12,7 +12,7 @@ The ``n``-point Gauss-Legendre rule on the canonical interval
 A polynomial of degree ``2 n - 1`` is integrated exactly. To use the
 rule on a general interval ``[a, b]`` apply the affine map
 ``t = (b - a)/2 * x + (b + a)/2`` and rescale weights by ``(b - a)/2``;
-helper :func:`integrate` does both.
+helper :func:`GaussLegendreIntegrate` does both.
 
 This module pre-computes the table that the original Wakao paper
 prints (Tables 3-a and 3-b) at runtime via NumPy's
@@ -53,7 +53,7 @@ def NodesWeights(n: int) -> tuple[np.ndarray, np.ndarray]:
     return x, w
 
 
-def integrate(f, a: float, b: float, n: int = 16) -> float:
+def GaussLegendreIntegrate(f, a: float, b: float, n: int = 16) -> float:
     """Approximate ``int_a^b f(x) dx`` by an n-point Gauss-Legendre rule.
 
     Parameters

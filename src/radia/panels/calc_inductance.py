@@ -1813,7 +1813,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
             from radia.gmsh_post_export import GmshPostExport
             post = GmshPostExport(wp_mesh, boundary=True)
             post.AddScalarField("q_surf_W_per_m2", q_per_dof)
-            post.write(args.msh_output)
+            post.Write(args.msh_output)
             msh_file = args.msh_output
             progress("BEM", f"wp .msh written: {args.msh_output}")
         except Exception as exc:

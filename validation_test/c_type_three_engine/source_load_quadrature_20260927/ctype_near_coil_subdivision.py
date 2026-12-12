@@ -187,7 +187,7 @@ def main():
 
     kelvin_trace = None
     with ng.TaskManager():
-        kelvin_trace = ks.project_source_interface_potential(
+        kelvin_trace = ks.ProjectSourceInterfacePotential(
             mesh, h_s, "kelvin_int", order=order, relative_tolerance=0.05)
         source = ks.ProjectSourceTotalHodge(mesh, h_s, ("iron",), order=order,
                                                bonus_intorder=bonus)

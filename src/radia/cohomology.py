@@ -20,22 +20,22 @@ stars)
 
 The dimension b1 is topological (metric-independent), so the identity-star Laplacian gives the correct b1 and
 a valid closed-non-exact representative in each class -- exactly what a T-Omega scalar-potential "cut" or a
-loop basis needs (the period/circulation is what matters, not the metric shape).
+loop basis needs (the period/Circulation is what matters, not the metric shape).
 
 The harmonic cochains are realised as HCurl(order=0) GridFunctions (``CohomologyBasis``) and normalised to
 UNIT CIRCULATION around a homology-generator basis (so each h_k carries one ampere-turn of one loop), using a
 spanning-tree gauge + cotree-period construction -- again no Gmsh.
 
 Validated (see ``__main__`` self-test): solid b1=0, washer (genus 1) b1=1, two-hole plate b1=2; the washer
-basis function is curl-free (||curl h||/||h|| ~ 1e-13), has unit circulation around the hole (~+1) and ~0 on
+basis function is curl-free (||curl h||/||h|| ~ 1e-13), has unit Circulation around the hole (~+1) and ~0 on
 a contractible loop; the two-hole period matrix is a non-singular "one loop per hole" permutation.
 
 Public API:
     ChainComplex(mesh)                 -> (G, Curl, eidx, EI, V, E, F)   sparse d0, d1 + edge tables
     BettiNumbers(mesh)                 -> (b0, b1)
     ComputeCohomology(mesh)                    -> (b1, harm, ctx, vals)          raw harmonic 1-cochains (E x b1)
-    CohomologyBasis(mesh, ...)         -> (basis, b1, fes, ctx, loops)   HCurl(order=0) unit-circulation h_k
-    circulation(h, mesh, cx, cy, rho)   -> oint h.dl around a test circle (validation helper)
+    CohomologyBasis(mesh, ...)         -> (basis, b1, fes, ctx, loops)   HCurl(order=0) unit-Circulation h_k
+    Circulation(h, mesh, cx, cy, rho)   -> oint h.dl around a test circle (validation helper)
 
 This is the order-0 (Whitney) realisation; it is the topology engine the T-Omega ``CohomologyCutSolver`` is
 being migrated onto (dropping its Gmsh dependency).
@@ -48,7 +48,7 @@ import scipy.sparse.linalg as spla
 import scipy.linalg as sla
 import ngsolve as ng
 
-__all__ = ["ChainComplex", "BettiNumbers", "ComputeCohomology", "CohomologyBasis", "circulation",
+__all__ = ["ChainComplex", "BettiNumbers", "ComputeCohomology", "CohomologyBasis", "Circulation",
            "SurfaceChainComplex", "SurfaceCohomology", "SurfaceFundamentalCycles",
            "SurfaceHomologyLoops"]
 
@@ -269,7 +269,7 @@ def BettiNumbers(mesh):
     return b0, b1
 
 
-# ----------------------------------------------------------------------- unit-circulation normalisation
+# ----------------------------------------------------------------------- unit-Circulation normalisation
 def _spanning_tree(V, EI):
     """BFS spanning forest of the 1-skeleton -> (order, parent_edge, cotree)."""
     from collections import deque
@@ -343,7 +343,7 @@ def CohomologyBasis(mesh, unit_circulation=True):
     return basis, b1, fes, ctx, loops
 
 
-def circulation(h, mesh, cx, cy, rho, z=0.0, M=240):
+def Circulation(h, mesh, cx, cy, rho, z=0.0, M=240):
     """oint h.dl around a circle (centre (cx,cy,z), radius rho in the xy-plane) -- numeric line integral.
     Validation helper: ~1 around a hole that h_k threads, ~0 on a contractible loop."""
     s = 0.0
@@ -379,15 +379,15 @@ if __name__ == "__main__":
     h = basis[0]
     curl_rel = (np.sqrt(ng.Integrate(ng.InnerProduct(ng.curl(h), ng.curl(h)), mesh))
                 / np.sqrt(ng.Integrate(ng.InnerProduct(h, h), mesh)))
-    c_hole = circulation(h, mesh, 0, 0, 0.035)
-    c_contr = circulation(h, mesh, 0.035, 0, 0.006)
+    c_hole = Circulation(h, mesh, 0, 0, 0.035)
+    c_contr = Circulation(h, mesh, 0.035, 0, 0.006)
     print(f"   ||curl h||/||h||={curl_rel:.1e}  oint_hole={c_hole:+.4f} (unit~+-1)  oint_contractible={c_contr:+.1e}")
     ok1 = curl_rel < 1e-6 and abs(abs(c_hole) - 1) < 0.05 and abs(c_contr) < 1e-2
 
     print("--- two-hole period matrix (one loop per hole?) ---")
     mesh2 = ng.Mesh(OCCGeometry(twohole).GenerateMesh(maxh=0.02))
     basis2, b12, _, _, _ = CohomologyBasis(mesh2)
-    P = np.array([[circulation(basis2[k], mesh2, cx, 0.0, 0.026) for cx in (-0.04, 0.04)]
+    P = np.array([[Circulation(basis2[k], mesh2, cx, 0.0, 0.026) for cx in (-0.04, 0.04)]
                   for k in range(b12)])
     print(f"   det(period matrix) = {np.linalg.det(P):+.4f} (non-singular separates the holes)")
     ok2 = abs(np.linalg.det(P)) > 0.1

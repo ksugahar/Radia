@@ -266,7 +266,7 @@ class AxisymEddyCurrent:
         return (0.5 * self.gf_sigma * self.omega ** 2
                 * InnerProduct(self.gfA, self.gfA).real)
 
-    def skin_depth(self, sigma, mu_r):
+    def SkinDepth(self, sigma, mu_r):
         return np.sqrt(2.0 / (self.omega * MU0 * np.asarray(mu_r)
                               * np.asarray(sigma)))
 

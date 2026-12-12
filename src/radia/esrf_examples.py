@@ -351,7 +351,7 @@ def BuildEuropeanSynchrotronRadiationFacilityCoils(number: int) -> list[CoilBuil
                 width=radial, height=axial * MM, centre=(0, 0, zc * MM),
                 orientation=xy_x_straight,
             )
-            coils.extend((base, base.mirror("xy")))
+            coils.extend((base, base.Mirror("xy")))
         return coils
     if number == 5:
         # RacetrackCoil centre pc=[0,p6_y,0], L=[50,62.5] mm.

@@ -2012,7 +2012,7 @@ phi = solver.SolveNonlinearNewton(
     dirichlet='outer')
 
 # Picard (fixed-point) -- linear convergence, needs under-relaxation
-phi = solver.solve_nonlinear(
+phi = solver.SolveNonlinear(
     bh_data=bh_data,
     tol=1e-4,
     maxiter=50,
@@ -2111,13 +2111,13 @@ solver = VectorPotentialSolver(mesh, iron_domains='iron', mu_r=1000.0, order=2)
 solver.SetSourceFromRadia(coil, resolution=41)
 
 # Linear solve
-solver.solve_linear(dirichlet='outer')
+solver.SolveLinear(dirichlet='outer')
 
 # Nonlinear Newton (RECOMMENDED)
 solver.SolveNonlinearNewton(bh_data=bh_data, tol=1e-4, maxiter=50, dirichlet='outer')
 
 # Nonlinear Picard
-solver.solve_nonlinear(bh_data=bh_data, tol=1e-4, maxiter=50, relax=0.3, dirichlet='outer')
+solver.SolveNonlinear(bh_data=bh_data, tol=1e-4, maxiter=50, relax=0.3, dirichlet='outer')
 
 # Hysteresis (Hantila polarization method, energy play model)
 solver.SolveHysteresis(mat_factory, tol=1e-3, maxiter=60, alpha=500.0,
@@ -3079,8 +3079,8 @@ int_face.Identify(ext_face, "periodic", IdentificationType.PERIODIC)
 shape = Glue([inner_air, coil, outer_sphere])
 # For scalar H1 only, before Curve/spaces:
 mesh = Mesh(OCCGeometry(shape).GenerateMesh(maxh=maxh))
-from radia.kelvin_geometry import ground_kelvin_scalar_mesh
-mesh = ground_kelvin_scalar_mesh(mesh, (offset, 0, 0))
+from radia.kelvin_geometry import GroundKelvinScalarMesh
+mesh = GroundKelvinScalarMesh(mesh, (offset, 0, 0))
 # HCurl uses its formulation gauge; point GND constrains no edge DOF.
 ```
 

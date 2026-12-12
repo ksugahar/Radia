@@ -299,7 +299,7 @@ with TaskManager():
         post.AddVectorField('curl_A', curl_A_cf)
         post.AddVectorField('B_HDiv', gf_B)
         post.AddScalarField('curl_A_minus_B_error', gf_error)
-        post.write('verify_curl_A_B.msh')
+        post.Write('verify_curl_A_B.msh')
         print('  [OK] verify_curl_A_B.msh exported')
 
     except Exception as e:

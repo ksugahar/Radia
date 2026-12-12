@@ -136,7 +136,7 @@ def test_gauge_rejects_non_positive_or_non_finite_values(eps):
 
 def test_nonlinear_reduced_a_assembles_split_gauge_coefficients():
     source = MODULE_PATH.read_text(encoding="utf-8")
-    nonlinear = source.split("def solve_nonlinear(", 1)[1].split(
+    nonlinear = source.split("def SolveNonlinear(", 1)[1].split(
         "def SolveHysteresis(", 1
     )[0]
 
@@ -149,7 +149,7 @@ def test_nonlinear_reduced_a_assembles_split_gauge_coefficients():
 def test_newton_reduced_a_uses_vacuum_scaled_gauge_energy():
     source = MODULE_PATH.read_text(encoding="utf-8")
     newton = source.split("def SolveNonlinearNewton(", 1)[1].split(
-        "def solve_nonlinear(", 1
+        "def SolveNonlinear(", 1
     )[0]
 
     assert "eps, _ = self._resolve_gauge_epsilons(eps, None)" in newton
@@ -159,7 +159,7 @@ def test_newton_reduced_a_uses_vacuum_scaled_gauge_energy():
 
 def test_linear_solve_has_finite_solution_and_true_residual_gate():
     source = MODULE_PATH.read_text(encoding="utf-8")
-    linear = source.split("def solve_linear(", 1)[1].split(
+    linear = source.split("def SolveLinear(", 1)[1].split(
         "def SolveNonlinearNewton(", 1
     )[0]
 

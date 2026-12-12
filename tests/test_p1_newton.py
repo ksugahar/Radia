@@ -92,7 +92,7 @@ def test_linear_law_matches_the_independent_linear_solve(box_mesh):
     vps = VectorPotentialSolver(box_mesh, mu_r_dict={"iron": mu_r}, order=1)
     vps.SetSourceCoefficientFunction(ng.CF((0.0, 0.0, 0.8)))
     with ng.TaskManager():
-        vps.solve_linear(dirichlet="outer", solver="direct")
+        vps.SolveLinear(dirichlet="outer", solver="direct")
     expected = np.asarray([[float(c) for c in vps.GetFluxDensity()(box_mesh(*p))] for p in POINTS])
     np.testing.assert_allclose(result["observation_B_T"], expected, rtol=1e-6, atol=1e-8)
 

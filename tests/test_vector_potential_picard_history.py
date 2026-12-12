@@ -46,7 +46,7 @@ def _solve(mesh, **overrides):
                     verbose=False, solver="direct")
     settings.update(overrides)
     with ng.TaskManager():
-        solver.solve_nonlinear(_bh_table(), **settings)
+        solver.SolveNonlinear(_bh_table(), **settings)
     return solver, dict(solver._last_nonlinear_stats)
 
 
@@ -110,7 +110,7 @@ def test_reduced_a_does_not_clip_rising_permeability_targets(monkeypatch):
     solver.SetSourceCoefficientFunction(ng.CoefficientFunction((0.0, 0.0, 0.1)))
     table = GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable(7)
     with ng.TaskManager():
-        solver.solve_nonlinear(table, maxiter=2, tol=1e-12, relax=0.1,
+        solver.SolveNonlinear(table, maxiter=2, tol=1e-12, relax=0.1,
                                anderson_depth=0, dirichlet="outer", solver="direct",
                                verbose=False)
     assert len(steps) == 2

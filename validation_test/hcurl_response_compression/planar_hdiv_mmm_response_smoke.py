@@ -97,7 +97,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         reduced = model.solve()
         projected = [model.body.project(field) for field in fields]
         parent = np.column_stack(
-            [model.body.solve_linear(args.mu_r - 1.0, values) for values in projected]
+            [model.body.SolveLinear(args.mu_r - 1.0, values) for values in projected]
         )
 
     inv_chi = 1.0 / (args.mu_r - 1.0)

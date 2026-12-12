@@ -299,7 +299,7 @@ fes = H1(mesh, order=2, dirichlet="surface_inf")
 A = GridFunction(fes)   # operating-point A
 
 # 4. Nonlinear operating-point solve
-def solve_nonlinear(i_phase, theta_rotor, A_init):
+def SolveNonlinear(i_phase, theta_rotor, A_init):
     a = BilinearForm(fes, symmetric=True)
     # ... assemble with ν(|grad A|²) using i_phase as current source
     # Newton with line search, return converged A

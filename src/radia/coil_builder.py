@@ -1823,12 +1823,12 @@ class CoilBuilder:
 		"""Close the coil loop using an explicit strategy: 'arc_optimize' or 'direct'."""
 		m = str(mode).strip().lower()
 		if m == "arc_optimize":
-			return self.close() if tolerance is None else self.close(tolerance=tolerance)
+			return self.Close() if tolerance is None else self.Close(tolerance=tolerance)
 		if m == "direct":
 			return self._close_direct() if tolerance is None else self._close_direct(tolerance=tolerance)
 		raise ValueError(f"Unknown CloseLoop mode {mode!r}; expected 'arc_optimize' or 'direct'")
 
-	def close(self, tolerance=1e-6):
+	def Close(self, tolerance=1e-6):
 		"""Verify loop closure or optimize arc angles to close the gap.
 
 		If the gap is within tolerance, does nothing.
@@ -1929,7 +1929,7 @@ class CoilBuilder:
 		self._orientation = orient
 		return self
 
-	def mirror(self, plane='xz'):
+	def Mirror(self, plane='xz'):
 		"""Create a mirrored copy of the coil.
 
 		Returns a new CoilBuilder whose segments trace the mirror image

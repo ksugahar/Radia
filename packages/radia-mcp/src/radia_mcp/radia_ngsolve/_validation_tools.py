@@ -19,7 +19,7 @@ def ellipsoid_delta_benchmark(
     The result is diagnostic and does not certify an exact-geometry bracket.
     """
     import ngsolve as ng
-    from radia.dual_fem_delta import ellipsoid_delta_benchmark as benchmark
+    from radia.dual_fem_delta import EllipsoidDeltaBenchmark as benchmark
 
     with ng.TaskManager():
         return benchmark(order=order, curve_order=curve_order, iron_maxh=iron_maxh,
@@ -43,7 +43,7 @@ def ellipsoid_delta_series(
     before solving. Reported CAD errors apply to the source-conjugate moment.
     """
     import ngsolve as ng
-    from radia.dual_fem_delta import ellipsoid_delta_series as series
+    from radia.dual_fem_delta import EllipsoidDeltaSeries as series
 
     with ng.TaskManager():
         return series(orders=(2, 3, 4) if orders is None else orders,

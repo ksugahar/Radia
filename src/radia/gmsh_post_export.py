@@ -19,7 +19,7 @@ Usage:
     post.AddField("J", gf_J, material="coil")           # coil only
     post.AddField("B", gf_B, material="core")            # core only
     post.AddScalarField("|H|", Norm(gf_H))              # all materials
-    post.write("results.msh")
+    post.Write("results.msh")
 
     # Mesh only (no field data):
     post.WriteMesh("mesh_only.msh")
@@ -57,7 +57,7 @@ def _point3(point):
 # ============================================================
 # Unified GMSH v4.2 payload model (Phase E.1, 2026-04-15)
 # ============================================================
-# Both the single-mesh writer (GmshPostExport.write) and the multi-mesh
+# Both the single-mesh writer (GmshPostExport.Write) and the multi-mesh
 # writer (WriteCombinedGmshMeshVersion42) build PayloadV42 instances and emit
 # through _emit_v42_msh. Every on-disk field of the .msh format lives
 # here once, so format changes only need touching one place.
@@ -486,12 +486,12 @@ class GmshPostExport:
         post.AddField("J", gf_J, material="coil")   # coil elements only
         post.AddField("B", gf_B, material="core")    # core elements only
         post.AddScalarField("T", temp_cf)            # all elements
-        post.write("results.msh")
+        post.Write("results.msh")
 
         # BEM surface export with high-order elements:
         post = GmshPostExport(mesh, boundary=True)
         post.AddField("|J|", node_J, ncomp=1)
-        post.write("bem_results.msh")
+        post.Write("bem_results.msh")
     """
 
     def __init__(self, mesh, boundary=False):
@@ -553,7 +553,7 @@ class GmshPostExport:
         self._fields.append((name, ncomp, arr, assoc,
                              _normalize_materials(material)))
 
-    def write(self, filename, time=0.0, timestep=0):
+    def Write(self, filename, time=0.0, timestep=0):
         """Write mesh + field data to GMSH .msh v4.2 format.
 
         ASCII MSH v4.2 is the only supported post-processing format.
@@ -649,7 +649,7 @@ class GmshPostExport:
                     gmsh_type=gmsh_type, connectivity=conns_1indexed))
 
         # Data fields (preserving the material-filter semantics of the
-        # original GmshPostExport.write path)
+        # original GmshPostExport.Write path)
         data_fields = []
         n_nodes = len(nodes)
         gmsh_id_of = {oi: gid for pairs in mat_elem_map.values()
@@ -762,7 +762,7 @@ class GmshPostExport:
         """Write mesh only (no field data)."""
         fields_backup = self._fields
         self._fields = []
-        result = self.write(filename)
+        result = self.Write(filename)
         self._fields = fields_backup
         return result
 
@@ -1480,7 +1480,7 @@ def ConvertNetgenVolumeMeshToGmshMesh(output_msh, vol_path, fields, *, mesh_curv
         else:
             n_sca += 1
 
-    post.write(output_msh)
+    post.Write(output_msh)
     if companion_opt:
         # Pass view_ncomps so _write_companion_opt classifies each view
         # by its actual component count (vector vs scalar) rather than
@@ -1599,7 +1599,7 @@ def WriteCombinedGmshMeshVersion42(filename, mesh_surf, J_nodes,
     Writes companion .geo/.geo.opt/.msh.opt display artifacts.
 
     Phase E.1 (2026-04-15): builds a PayloadV42 and emits via
-    _emit_v42_msh (shared with GmshPostExport.write).
+    _emit_v42_msh (shared with GmshPostExport.Write).
     """
     surf_nodes, surf_elems, wire_edges = _extract_tri6_surface(mesh_surf)
     nv_surf = len(surf_nodes)
@@ -1950,7 +1950,7 @@ def _compute_material_bboxes(nodes, mat_names, elem_data):
 # _write_entities, _write_nodes, _write_elements_grouped,
 # _write_node_data, _write_node_data_filtered,
 # _write_element_data_filtered) were collapsed into _emit_v42_msh /
-# _emit_data_section at the top of this file. Both GmshPostExport.write
+# _emit_data_section at the top of this file. Both GmshPostExport.Write
 # and WriteCombinedGmshMeshVersion42 now build a PayloadV42 and call the unified
 # emitter, so changing the .msh on-disk layout is a one-touch edit.
 

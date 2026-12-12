@@ -1321,7 +1321,7 @@ def add_kelvin_occ(air_shape, R, symmetry=None,
         The compound_shape is ready for OCCGeometry().GenerateMesh().
         No scalar point constraint is fabricated from an isolated OCC vertex.
         For Radia scalar H1 use, pass the generated mesh through
-        radia.kelvin_geometry.ground_kelvin_scalar_mesh(mesh, info["center"])
+        radia.kelvin_geometry.GroundKelvinScalarMesh(mesh, info["center"])
         before curving or creating spaces. This fixes an additive gauge, not
         a prescribed physical value at infinity; HCurl needs its own gauge.
         info_dict has keys: 'R', 'center', 'symmetry', 'offset_dir'.

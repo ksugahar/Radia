@@ -6,7 +6,7 @@ import ngsolve as ng
 from netgen.csg import unit_cube
 from pytest import raises
 
-from radia.dual_fem_delta import ellipsoid_delta_benchmark, ellipsoid_delta_series, EvaluateDelta
+from radia.dual_fem_delta import EllipsoidDeltaBenchmark, EllipsoidDeltaSeries, EvaluateDelta
 from radia.kelvin_material import MU_0
 
 
@@ -35,12 +35,12 @@ def test_delta_matches_integrated_constant_fields_and_handles_zero_gap():
 
 def test_curved_geometry_order_cannot_exceed_field_order():
     with raises(ValueError, match="curve_order"):
-        ellipsoid_delta_benchmark(order=2, curve_order=3)
+        EllipsoidDeltaBenchmark(order=2, curve_order=3)
 
 
 def test_kelvin_geometry_and_midpoint_are_reported():
     with ng.TaskManager():
-        result = ellipsoid_delta_series(orders=(2,))
+        result = EllipsoidDeltaSeries(orders=(2,))
     geometry = result["geometry"]
     assert not geometry["failed_tetrahedra_by_material"]
     assert geometry["min_signed_scaled_jacobian"] > 0
@@ -54,7 +54,7 @@ def test_kelvin_geometry_and_midpoint_are_reported():
 
 def test_prolate_requires_affine_mesh_input():
     with raises(ValueError, match="vol_path"):
-        ellipsoid_delta_series(shape="prolate")
+        EllipsoidDeltaSeries(shape="prolate")
 
 
 def test_dual_bracket_reference_freezes_reference_and_applies_r_rule():

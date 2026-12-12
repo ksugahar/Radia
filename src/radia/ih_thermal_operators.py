@@ -290,12 +290,12 @@ def _export_fields(
     volume_path = run_dir / "ih_heat_density.msh"
     volume = GmshPostExport(mesh)
     volume.AddScalarField("heat_density_W_per_m3_at_1A", density)
-    volume.write(str(volume_path))
+    volume.Write(str(volume_path))
     surface_path = run_dir / "ih_surface_heat_flux.msh"
     # The scalar trace is carried by the 2D H1 grid function. The current
     # exporter has no 1D boundary topology route; retain the meridian domain
     # instead of silently writing a zero-element boundary artifact.
     surface = GmshPostExport(mesh, boundary=(mesh.dim == 3))
     surface.AddScalarField("heat_flux_W_per_m2_at_1A", qsurf)
-    surface.write(str(surface_path))
+    surface.Write(str(surface_path))
     return [volume_path.resolve(), surface_path.resolve()]

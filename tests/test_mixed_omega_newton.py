@@ -16,7 +16,7 @@ def case():
     helper = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(helper)
     from netgen.meshing import Element0D
-    from radia.kelvin_solver import project_source_interface_potential
+    from radia.kelvin_solver import ProjectSourceInterfacePotential
     mesh, source, _, table = helper._picard_case(maxh=0.65)
     material = mesh.GetMaterials().index('total') + 1
     vertex = next(v for e in mesh.ngmesh.Elements3D() if e.index == material
@@ -26,7 +26,7 @@ def case():
     mesh.ngmesh.SetCD3Name(gauge_index, 'GND')
     with ng.TaskManager():
         mesh = ng.Mesh(mesh.ngmesh)
-        potential = project_source_interface_potential(
+        potential = ProjectSourceInterfacePotential(
             mesh, source, 'source_total_interface', order=2)['potential']
     return mesh, source, potential, table
 
@@ -200,10 +200,10 @@ def test_invalid_law_is_rejected_before_assembly(case):
 
 @pytest.mark.parametrize('order', [1, 2])
 def test_matching_trace_newton_preserves_harmonic_source_and_field(case, order):
-    from radia.kelvin_solver import project_source_interface_potential
+    from radia.kelvin_solver import ProjectSourceInterfacePotential
     mesh, source, _, table = case
     with ng.TaskManager():
-        trace = project_source_interface_potential(mesh, source, 'source_total_interface',
+        trace = ProjectSourceInterfacePotential(mesh, source, 'source_total_interface',
                                                   order=order)['potential']
     consistent = mesh, source, trace, table
     options = dict(order=order, total_source_h=ng.CF((0.01, 0., 0.02)),

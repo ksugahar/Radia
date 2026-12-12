@@ -129,7 +129,7 @@ def test_omega_and_hdiv_share_the_nonlinear_bh_interpolation_contract():
     assert "def _build_bh_interpolator(" in source
     assert "from radia.bh_law import MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator" in source
     assert "B_max + MU_0 * (value - H_max)" in source
-    nonlinear = source.split("def solve_nonlinear(", 1)[1].split(
+    nonlinear = source.split("def SolveNonlinear(", 1)[1].split(
         "def SolveNonlinearNewton(", 1
     )[0]
     assert "B_of_H = _build_bh_interpolator(bh)" in nonlinear
@@ -156,7 +156,7 @@ def test_reduced_a_nonlinear_direct_path_is_symmetric_and_residual_checked():
     source = (
         ROOT / "src" / "radia" / "vector_potential_solver.py"
     ).read_text(encoding="utf-8")
-    nonlinear = source.split("def solve_nonlinear(", 1)[1].split(
+    nonlinear = source.split("def SolveNonlinear(", 1)[1].split(
         "def SolveHysteresis(", 1
     )[0]
     assert "BilinearForm(fes, symmetric=True)" in nonlinear

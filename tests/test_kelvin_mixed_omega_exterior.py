@@ -95,15 +95,15 @@ def _solve(mesh, coil, mu_r_iron=1.0, kelvin_scale=1.0,
     import radia
     from radia.kelvin_material import MakeKelvinMuCoefficientFunction, MU_0
     from radia.kelvin_solver import (
-        project_source_interface_potential,
+        ProjectSourceInterfacePotential,
         SolveMagnetostaticMixedTotalReducedOmegaKelvin,
     )
 
     h_s = radia.FieldCoefficient(coil, "h")
     with ng.TaskManager():
-        source = project_source_interface_potential(
+        source = ProjectSourceInterfacePotential(
             mesh, h_s, "iron_air_interface", order=2, relative_tolerance=0.08)
-        kelvin_source = project_source_interface_potential(
+        kelvin_source = ProjectSourceInterfacePotential(
             mesh, h_s, "kelvin_int", order=2, relative_tolerance=0.08)
         kelvin_mu = MakeKelvinMuCoefficientFunction(mesh, RADIUS, OFFSET,
                                       kelvin_mats=("kelvin",),

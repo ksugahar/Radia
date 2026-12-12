@@ -177,7 +177,7 @@ def test_checked_vol_mesh_field_export_and_animation(tmp_path):
         post = writer.GmshPostExport(mesh)
         post.AddVectorField('B', ng.CF((ng.x, 2*ng.y, -ng.z)))
         path = tmp_path / 'volume.msh'
-        post.write(str(path))
+        post.Write(str(path))
         actual, target = _views(path)
         coords = {v.nr+1: list(v.point) for v in mesh.vertices}
         expected = {t: [x, 2*y, -z] for t, (x, y, z) in coords.items()}

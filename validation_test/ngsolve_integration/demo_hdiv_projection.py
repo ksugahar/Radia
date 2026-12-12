@@ -237,7 +237,7 @@ with TaskManager():
     gmsh_filename = os.path.join(output_dir, "demo_hdiv_projection.msh")
     post = GmshPostExport(mesh)
     post.AddVectorField("B_hdiv", B_gf_hdiv)
-    post.write(gmsh_filename)
+    post.Write(gmsh_filename)
 
     print(f"  GMSH file exported: {gmsh_filename}")
 

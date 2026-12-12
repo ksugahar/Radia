@@ -694,8 +694,8 @@ ext_face = next(f for s in shape.solids for f in s.faces if f.name == "kelvin_ex
 int_face.Identify(ext_face, "periodic", IdentificationType.PERIODIC)
 geo = OCCGeometry(shape)
 mesh = Mesh(geo.GenerateMesh(maxh=0.03))
-from radia.kelvin_geometry import ground_kelvin_scalar_mesh
-mesh = ground_kelvin_scalar_mesh(mesh, (offset_x, 0, 0), "air_outer")
+from radia.kelvin_geometry import GroundKelvinScalarMesh
+mesh = GroundKelvinScalarMesh(mesh, (offset_x, 0, 0), "air_outer")
 
 # Periodic FE space
 fes_before = H1(mesh, order=3, dirichlet_bbbnd="GND")
@@ -1586,7 +1586,7 @@ int_face.Identify(ext_face, "kelvin", IdentificationType.PERIODIC)
 Netgen meshes WITHOUT any identification when the faces are not translated
 copies, so check `len(mesh.ngmesh.GetIdentifications()) > 0` after meshing.
 Then attach the scalar gauge with
-`radia.kelvin_geometry.ground_kelvin_scalar_mesh(mesh, info["center"])`.
+`radia.kelvin_geometry.GroundKelvinScalarMesh(mesh, info["center"])`.
 
 **Cubit**: `add_kelvin_cubit()` makes the Kelvin surface a translated mesh
 copy, and `vol_mesh.mesh_from_cubit(order, kelvin=info)` (translation and
@@ -1692,8 +1692,8 @@ are errors in the scalar solver.
 ```python
 shape = Glue([air, torus, ext_sphere])
 mesh = Mesh(OCCGeometry(shape).GenerateMesh(maxh=maxh))
-from radia.kelvin_geometry import ground_kelvin_scalar_mesh
-mesh = ground_kelvin_scalar_mesh(mesh, (kelvin_offset, 0, 0))
+from radia.kelvin_geometry import GroundKelvinScalarMesh
+mesh = GroundKelvinScalarMesh(mesh, (kelvin_offset, 0, 0))
 fes = Periodic(H1(mesh, order=order, dirichlet_bbbnd="GND"))
 ```
 
@@ -2269,17 +2269,17 @@ cancel numerically in the high-mu material -- which is the cancellation the
 from ngsolve import TaskManager
 import radia
 from radia.kelvin_solver import (
-    project_source_interface_potential,
+    ProjectSourceInterfacePotential,
     SolveMagnetostaticMixedTotalReducedOmegaKelvin,
 )
 
 H_source = radia.FieldCoefficient(coil, "h")
 with TaskManager():
-    iron_trace = project_source_interface_potential(
+    iron_trace = ProjectSourceInterfacePotential(
         mesh, H_source, "iron_air_interface", order=2,
         relative_tolerance=0.05,
     )
-    kelvin_trace = project_source_interface_potential(
+    kelvin_trace = ProjectSourceInterfacePotential(
         mesh, H_source, "kelvin_int", order=2,
         relative_tolerance=0.05,
     )
@@ -2370,7 +2370,7 @@ B_cf = result["B_cf"]
   It is represented by `kelvin_interface_boundary` and
   `kelvin_source_potential`; do not omit it or evaluate a source in the Kelvin
   exterior.
-- `project_source_interface_potential` obtains `Phi_source` from the exact
+- `ProjectSourceInterfacePotential` obtains `Phi_source` from the exact
   Radia H trace. With an explicit positive finite tolerance it is an acceptance
   gate; `None` is diagnostic-only and reports `acceptance=not_evaluated`.
 - Material selectors are case-insensitive. Use `kelvin_match_exact=True`

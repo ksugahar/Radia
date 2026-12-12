@@ -2964,7 +2964,7 @@ def RunDesign(args):
                 psi_v = (psi_p if P.get("is_shielded")
                          else psi)[:P["coil"].nv]
                 post.AddField("psi", psi_v, ncomp=1)
-                post.write(args.msh_output)
+                post.Write(args.msh_output)
                 result["msh"] = args.msh_output
             except Exception as e:                 # noqa: BLE001
                 result["msh_error"] = str(e)
@@ -3535,7 +3535,7 @@ def RunManufacture(args):
                 from radia.gmsh_post_export import GmshPostExport
                 post = GmshPostExport(coil, boundary=True)
                 post.AddField("psi", psi_v, ncomp=1)
-                post.write(args.msh_output)
+                post.Write(args.msh_output)
                 result["msh"] = args.msh_output
             except Exception as e:                 # noqa: BLE001
                 result["msh_error"] = str(e)

@@ -269,7 +269,7 @@ def _gmsh_export(
         "field_vector",
         CoefficientFunction((field_real[0], field_real[1], 0.0)),
     )
-    post.write(str(msh))
+    post.Write(str(msh))
     geo = msh.with_suffix(".geo")
     paths = {
         "gmsh_msh": msh,

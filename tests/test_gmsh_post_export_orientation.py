@@ -103,7 +103,7 @@ def test_single_element_both_orientations(family, orientation):
     case = _CASES[family]
     mesh = _mesh_from_elements(case["points"], [case[orientation]])
     out = os.path.join(_TMP, f"orient_{family}_{orientation}.msh")
-    GmshPostExport(mesh).write(out)
+    GmshPostExport(mesh).Write(out)
     negative, total = _count_negative_jacobians(out)
     assert total > 0
     assert negative == 0, (family, orientation, negative, total)
@@ -117,7 +117,7 @@ def test_second_order_positive_listing(family):
     mesh = _mesh_from_elements(case["points"], [case["pos"]])
     mesh.Curve(2)
     out = os.path.join(_TMP, f"orient_{family}_pos_order2.msh")
-    GmshPostExport(mesh).write(out)
+    GmshPostExport(mesh).Write(out)
     negative, total = _count_negative_jacobians(out)
     assert total > 0
     assert negative == 0, (family, "pos_order2", negative, total)
@@ -133,7 +133,7 @@ def test_mixed_orientations_in_one_mesh():
     ]
     mesh = _mesh_from_elements(points, elements)
     out = os.path.join(_TMP, "orient_mixed_tets.msh")
-    GmshPostExport(mesh).write(out)
+    GmshPostExport(mesh).Write(out)
     negative, total = _count_negative_jacobians(out)
     assert total > 0
     assert negative == 0, (negative, total)

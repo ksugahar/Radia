@@ -190,7 +190,7 @@ class _PlanarDemagBody:
         W.Assemble()
         return W.mat
 
-    def solve_linear(self, chi, mu_ext):
+    def SolveLinear(self, chi, mu_ext):
         """(M/chi + B^T G B) m = M mu_ext via C++ mass-Riesz CG."""
         return self._solve_mass_system(self.Mm, 1.0 / chi, self.Mm @ mu_ext)
 
@@ -204,7 +204,7 @@ class _PlanarDemagBody:
         hdem = -self._mass_riesz(self.apply_demag(m))
         return self._element_average(mu_ext + hdem)
 
-    def solve_nonlinear(self, M_of_h, chi_sec, mu_ext, tol=1e-6, maxit=300, damp=0.6,
+    def SolveNonlinear(self, M_of_h, chi_sec, mu_ext, tol=1e-6, maxit=300, damp=0.6,
                         chi_floor=1e-12):
         """Scalar-chi Picard with damping + safeguarded Anderson(1) on the chi vector.
 
@@ -363,14 +363,14 @@ def solve_planar_demag(mesh, mu_r=None, H_ext=None, bh_table=None, *, magnets=No
         regions = [element.mat for element in mesh.Elements(ng.VOL)]
         susceptibility = PerRegionChi(regions, mu_r)
         if np.all(susceptibility == susceptibility[0]):
-            m = body.solve_linear(susceptibility[0], mu_ext)
+            m = body.SolveLinear(susceptibility[0], mu_ext)
         else:
             m = body.solve_weighted(1.0 / susceptibility, mu_ext)
         iters, res, nonlinear = 1, 0.0, False
     elif mu_r is not None:
         if not mu_r > 1.0:
             raise ValueError("radia.Solve: mu_r must be > 1 (got %r)" % (mu_r,))
-        m = body.solve_linear(mu_r - 1.0, mu_ext)
+        m = body.SolveLinear(mu_r - 1.0, mu_ext)
         iters, res, nonlinear = 1, 0.0, False
     else:
         if isinstance(bh_table, dict):
@@ -378,7 +378,7 @@ def solve_planar_demag(mesh, mu_r=None, H_ext=None, bh_table=None, *, magnets=No
             M_of_h, chi_sec, _ = PerRegionLaw(regions, bh_table)
         else:
             M_of_h, chi_sec, _ = _law_from_table(bh_table)
-        m, _, iters, res = body.solve_nonlinear(M_of_h, chi_sec, mu_ext,
+        m, _, iters, res = body.SolveNonlinear(M_of_h, chi_sec, mu_ext,
                                                 tol=nl_tol, maxit=nl_maxit)
         nonlinear = True
     Mx, My = body.M_avg(m)

@@ -535,7 +535,7 @@ from radia.gmsh_post_export import GmshPostExport
 
 post = GmshPostExport(mesh)
 post.AddField("|B|", CF(B_total.Norm()), ncomp=1)
-post.write("magnet_field.msh")
+post.Write("magnet_field.msh")
 
 # Overlay with coil STEP in GMSH:
 # gmsh magnet_field.msh dipole_coils.step

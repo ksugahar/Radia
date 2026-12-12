@@ -80,7 +80,7 @@ def _solve_motor_hdiv_reduced(
             post.AddVectorField(
                 "M_local_A_per_m", magnetization_3d, cell_data=True
             )
-            post.write(gmsh_file)
+            post.Write(gmsh_file)
     result["vol_file"] = os.path.abspath(vol_file)
     result["field_angle_deg"] = float(field_angle_deg)
     result["gmsh_file"] = gmsh_file

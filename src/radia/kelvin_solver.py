@@ -193,7 +193,7 @@ def _solve_checked_direct(a_bf, f_lf, fes, potential_gf, inverse, *, free_dofs=N
         f_lf.vec.FV().NumPy(), free, "direct FE")
 
 
-def project_source_interface_potential(
+def ProjectSourceInterfacePotential(
         mesh, H_s, interface_boundary, *, order=2, inverse="sparsecholesky",
         gauge_epsilon=1.0e-12, relative_tolerance=None):
     """Project the scalar source-potential trace on a source/total interface.
@@ -283,7 +283,7 @@ def _project_source_physical_potential(
     """Project one globally consistent source scalar potential in physical space.
 
     This is the permanent-magnet counterpart to
-    :func:`project_source_interface_potential`.  Outside fixed magnetization
+    :func:`ProjectSourceInterfacePotential`.  Outside fixed magnetization
     bodies, a prescribed-magnetization field has no free-current circulation,
     so ``H_s = -grad(Phi_s)`` holds throughout the connected physical
     air/iron domain.  Projecting it once in that volume preserves the relative
@@ -444,7 +444,7 @@ def _check_source_load(name, value):
         raise ValueError(f"{name} must be one of {SOURCE_LOADS}; got {value!r}")
 
 
-def material_set_boundary_signs(mesh, materials):
+def MaterialSetBoundarySigns(mesh, materials):
     """Outward-normal sign of every boundary label that encloses ``materials``.
 
     ``specialcf.normal`` on a boundary face points from the face's ``domin``
@@ -538,7 +538,7 @@ def _evaluate_cf_at_points(mesh, field, points):
     return np.asarray(field(located), dtype=float).reshape(len(points), -1)
 
 
-def interpolate_source_field(mesh, H_s, region, *, order=2, point_evaluator=None):
+def InterpolateSourceField(mesh, H_s, region, *, order=2, point_evaluator=None):
     """Nodal H1 interpolant of a smooth vector source on ``region``.
 
     ``region`` is a material or boundary region (``mesh.Materials(...)`` or
@@ -867,7 +867,7 @@ def ProjectSourceTotalHodge(
         f_lf += -InnerProduct(H_s, grad(test)) * d_total
     else:
         from ngsolve import specialcf
-        signs = material_set_boundary_signs(mesh, names)
+        signs = MaterialSetBoundarySigns(mesh, names)
         normal_flux = mesh.BoundaryCF(dict(signs), default=0.0) * InnerProduct(
             H_s, specialcf.normal(mesh.dim))
         f_lf += -normal_flux * test.Trace() * ds(
@@ -1567,7 +1567,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             ``H_s + grad(Phi_s)``, and a constant permeability per material
             (linear only; a supplied ``mu_cf`` must match it).
         load_source_h: optional representation of ``H_s`` used only in the
-            reduced load (for example :func:`interpolate_source_field`).  The
+            reduced load (for example :func:`InterpolateSourceField`).  The
             reported reduced field still uses the exact ``H_s``.
         current_free_total_source_boxes: explicit conservative SI enclosures
             of all source currents, shape (N,2,3). Certify disjoint source
@@ -1882,7 +1882,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
         mu_reduced = _uniform_permeability(
             mesh, mu_cf, reduced_materials, mu_r_by_material, role="reduced")
         flux_form, source_load_diagnostics["reduced"] = OutwardSourceFluxForm(
-            mesh, reduced_load_h, material_set_boundary_signs(mesh, reduced_materials),
+            mesh, reduced_load_h, MaterialSetBoundarySigns(mesh, reduced_materials),
             test_reduced.Trace(), materials=reduced_materials, order=order,
             bonus_intorder=bonus_intorder, scale=mu_reduced)
         fixed_rhs += flux_form
@@ -1928,7 +1928,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
                 mu_material = _uniform_permeability(
                     mesh, mu_cf, (name,), mu_r_by_material, role="total")
                 flux_form, source_load_diagnostics[f"total:{name}"] = OutwardSourceFluxForm(
-                    mesh, total_source_h, material_set_boundary_signs(mesh, (name,)),
+                    mesh, total_source_h, MaterialSetBoundarySigns(mesh, (name,)),
                     test_total.Trace(), materials=(name,), order=order,
                     bonus_intorder=bonus_intorder, scale=mu_material)
                 f_lf += flux_form

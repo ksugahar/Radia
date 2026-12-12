@@ -114,7 +114,7 @@ def test_occ_kelvin_hcurl_order2_bddc_is_finite_and_resolved():
             kelvin_center=(0.0, 0.0, 3.0),
         )
         solver.SetSourceCoefficientFunction(CoefficientFunction((0.0, 0.0, 1.0)))
-        solution = solver.solve_linear(dirichlet="GND", solver="bddc")
+        solution = solver.SolveLinear(dirichlet="GND", solver="bddc")
 
     values = np.asarray(solution.vec.FV().NumPy())
     assert np.all(np.isfinite(values))

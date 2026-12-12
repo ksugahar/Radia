@@ -74,7 +74,7 @@ def test_kelvin_newton_matches_picard():
         picard = make_solver(mesh, source)
         options = dict(tol=TOL, solver="direct", eps=EPS, verbose=False)
         newton.SolveNonlinearNewton(BH, **options)
-        picard.solve_nonlinear(BH, **options)
+        picard.SolveNonlinear(BH, **options)
         assert picard._last_nonlinear_stats["converged"]
         actual, expected = newton.GetFluxDensity(), picard.GetFluxDensity()
         difference = actual - expected

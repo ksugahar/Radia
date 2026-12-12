@@ -348,7 +348,7 @@ def _emit_msh(mesh, gpsi, Phi_scalar, H_fem, path) -> str:
     post.AddScalarField("psi_flux", gpsi)
     post.AddScalarField("Phi_scalar", Phi_scalar)
     post.AddScalarField("absB", Norm(H_fem))
-    post.write(path)
+    post.Write(path)
     return os.path.abspath(path)
 
 

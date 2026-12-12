@@ -1294,7 +1294,7 @@ post.AddVectorField("B_im", B.imag)
 post.AddVectorField("J_re", J.real)
 post.AddVectorField("J_im", J.imag)
 post.AddScalarField("Q", Q)
-post.write("eddy_current_result.msh")
+post.Write("eddy_current_result.msh")
 
 # ============================================================
 # Output with material ID
@@ -1307,7 +1307,7 @@ post = GmshPostExport(mesh)
 post.AddScalarField("MaterialID", mat_id)
 post.AddVectorField("B_real", B.real)
 post.AddScalarField("Q", Q)
-post.write("result_with_id.msh")
+post.Write("result_with_id.msh")
 
 # ============================================================
 # Thermal time-step files
@@ -1316,7 +1316,7 @@ for step in range(n_steps):
     # ... solve time step ...
     post = GmshPostExport(mesh)
     post.AddScalarField("Temperature", gfT)
-    post.write(f"thermal_series_{step:04d}.msh", time=t, timestep=step)
+    post.Write(f"thermal_series_{step:04d}.msh", time=t, timestep=step)
 
 # Index generated files from result.json for reproducible playback.
 ```
@@ -1601,7 +1601,7 @@ from radia.gmsh_post_export import GmshPostExport
 
 post = GmshPostExport(mesh)
 post.AddScalarField("Temperature", gfT)
-post.write("temperature.msh")
+post.Write("temperature.msh")
 ```
 """
 

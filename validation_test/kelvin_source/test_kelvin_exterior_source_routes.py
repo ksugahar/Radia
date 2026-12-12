@@ -113,8 +113,8 @@ def _build_mesh():
 
     with TaskManager():
         mesh = Mesh(OCCGeometry(geo).GenerateMesh(maxh=MAXH, grading=0.5))
-        from radia.kelvin_geometry import ground_kelvin_scalar_mesh
-        mesh = ground_kelvin_scalar_mesh(mesh, OFFSET, "kelvin_air")
+        from radia.kelvin_geometry import GroundKelvinScalarMesh
+        mesh = GroundKelvinScalarMesh(mesh, OFFSET, "kelvin_air")
         mesh.Curve(ORDER)
     return mesh
 

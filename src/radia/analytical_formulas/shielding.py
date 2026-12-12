@@ -145,7 +145,7 @@ def ShieldingFactorSphereThinAlternatingCurrent(
     Valid limits:
 
     * thin wall:    ``Delta << a``
-    * quasi-static: ``Delta << skin_depth = sqrt(2 / (omega mu_0 sigma))``
+    * quasi-static: ``Delta << SkinDepth = sqrt(2 / (omega mu_0 sigma))``
 
     The shell is non-magnetic (mu_r = 1). Inside the shell the field
     is uniform and equal to ``S * H_applied`` (complex phasor; magnitude

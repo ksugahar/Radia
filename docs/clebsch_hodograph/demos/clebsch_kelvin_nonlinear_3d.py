@@ -113,7 +113,7 @@ def _demag_fixed_point(H0, mur0, Hk, n=200000):
     return H, mur, contraction
 
 
-def solve_nonlinear(mur0=20.0, Hk=0.25, order=3, maxh=0.06, a=0.2, R_K=0.5,
+def SolveNonlinear(mur0=20.0, Hk=0.25, order=3, maxh=0.06, a=0.2, R_K=0.5,
                     offset=(2.0, 0.0, 0.0), H0=1.0, niter=120, tol=1e-8,
                     relax=1.0, with_airbox=True, maxh_airbox=None):
     """Single under-relaxed reduced-Omega Picard on the Kelvin two-sphere domain
