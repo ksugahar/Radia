@@ -56,7 +56,7 @@ def run(directory):
                 z=np.array(result['esim_per_panel_Z_s_real'])+1j*np.array(result['esim_per_panel_Z_s_imag'])
                 field=np.array(result['esim_per_panel_H_t'])
                 cell=EMMaterial('self',5.8e7,1,bh_curve=bh.tolist()).CreateESIMSolver(50000,.003,geometry='cylinder')
-                target=PanelESIMEvaluator(cell,mode='direct').certify(field)
+                target=PanelESIMEvaluator(cell,mode='direct').Certify(field)
                 mismatch=float(np.max(abs(target-z)/abs(z)));assert mismatch<=.001
                 evaluation=result['esim_panel_evaluation']
                 assert evaluation['mode']==mode and evaluation['certification_cell_calls']==len(z)

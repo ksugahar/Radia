@@ -133,7 +133,7 @@ def axisym_solve(f, shell_factor, current):
                              coils={"coil": current}, dirichlet="axis|outer")
     n = len(em.workpiece_elements)
     d = skin_depth(f)
-    ratio, _ = em.skin_resolution(np.full(n, d))
+    ratio, _ = em.SkinResolution(np.full(n, d))
     rec = em.Solve(np.full(n, SIGMA), np.full(n, 1.0))
     # attribute each element's loss to the nearest face
     Q = em.HeatDensity()

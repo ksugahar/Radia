@@ -262,7 +262,7 @@ def ComputeShieldEffect(coil_p1_m, coil_p2_m, wire_width, wire_height,
     n_coil = topo1['n_loop']
 
     solver1 = PEECCircuitSolver(topo1)
-    Z_without = solver1.frequency_sweep(freqs)
+    Z_without = solver1.FrequencySweep(freqs)
 
     # --- Model 2: Coil + Shield ---
     builder2 = PEECBuilder()
@@ -276,7 +276,7 @@ def ComputeShieldEffect(coil_p1_m, coil_p2_m, wire_width, wire_height,
     topo2 = builder2.build_topology()
 
     solver2 = PEECCircuitSolver(topo2)
-    Z_with = solver2.frequency_sweep(freqs)
+    Z_with = solver2.FrequencySweep(freqs)
 
     # Compute differences
     Delta_Z = Z_with - Z_without

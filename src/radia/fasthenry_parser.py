@@ -919,13 +919,13 @@ class FastHenryParser:
             shield_solvers = self._build_shield_solvers()
             shield = shield_solvers[0]
             solver = ShieldedPEECSolver(topo, shield)
-            Z_port = solver.frequency_sweep(freqs, Zs_func)
+            Z_port = solver.FrequencySweep(freqs, Zs_func)
 
         else:
             # Standard PEEC solve (no magnetic coupling)
             from radia.peec_topology import PEECCircuitSolver
             solver = PEECCircuitSolver(topo)
-            Z_port = solver.frequency_sweep(freqs, Zs_func)
+            Z_port = solver.FrequencySweep(freqs, Zs_func)
 
         # Extract R and L
         R = np.real(Z_port)
@@ -1014,7 +1014,7 @@ class FastHenryParser:
 
         # Solve using PEECCircuitSolver (same as PEEC path)
         solver = PEECCircuitSolver(topo)
-        Z_port = solver.frequency_sweep(freqs, Zs_func)
+        Z_port = solver.FrequencySweep(freqs, Zs_func)
 
         # Extract R and L
         R = np.real(Z_port)

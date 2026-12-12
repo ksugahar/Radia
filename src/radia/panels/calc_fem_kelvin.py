@@ -521,7 +521,7 @@ def SolveFiniteElement(vol_file="", fes_order=1,
         esim = mat.CreateESIMSolver(frequency, half_thickness,
                                       geometry='cylinder', **(esim_cell_controls or {}))
         seed_result = RequireESIMConverged(
-            esim.solve(5.0), "FEM ESIM seed cell solve")
+            esim.Solve(5.0), "FEM ESIM seed cell solve")
         Z_s = seed_result['Z']
     else:
         # Linear SIBC via Dowell tanh formula
@@ -1250,7 +1250,7 @@ def SolveFiniteElement(vol_file="", fes_order=1,
                     continue
                 Ht_i = abs(1j * omega / Zsi_old) * float(At_amp_per_dof[i])
                 sol_new = RequireESIMConverged(
-                    esim.solve(max(Ht_i, 1e-3)),
+                    esim.Solve(max(Ht_i, 1e-3)),
                     f"FEM per-panel ESIM cell solve at DOF {i}")
                 Z_s_new_arr[i] = complex(sol_new['Z'])
                 n_called += 1
@@ -1287,7 +1287,7 @@ def SolveFiniteElement(vol_file="", fes_order=1,
             Z_s_old = Z_s
             if esim is not None:
                 sol_new = RequireESIMConverged(
-                    esim.solve(max(float(H_t_rms), 1e-3)),
+                    esim.Solve(max(float(H_t_rms), 1e-3)),
                     "FEM scalar ESIM cell solve")
                 Z_s = relax * sol_new['Z'] + (1 - relax) * Z_s_old
             # else: linear SIBC, Z_s constant (no iteration needed)

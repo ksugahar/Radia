@@ -183,7 +183,7 @@ def run_orbit(offset_m, options, b_point, b_batch, iron_evaluator, coil,
             float(stations[-1]),
             float(reference.arc_length_stations[-1])), stations.size)
         gap = float(np.max(np.linalg.norm(
-            reference.position_at(common) - orbit.PositionAtArcLength(common),
+            reference.PositionAtArcLength(common) - orbit.PositionAtArcLength(common),
             axis=1)))
         print(f"orbit cross gate: native vs scipy max |dr| {gap:.2e} m, "
               f"out-of-plane {oop_m:.1e} m "

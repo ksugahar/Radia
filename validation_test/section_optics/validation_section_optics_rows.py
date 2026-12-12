@@ -171,7 +171,7 @@ def main(argv=None):
     seg_mids = 0.5 * (stations[:-1] + stations[1:])
     monitor_s = np.linspace(0.0, s_total, 401)
     by_orbit = np.einsum(
-        "ij,ij->i", b_batch(orbit.position_at(monitor_s)),
+        "ij,ij->i", b_batch(orbit.PositionAtArcLength(monitor_s)),
         np.asarray([frame_axes(orbit, sv)[1] for sv in monitor_s]))
 
     # The section is a geometric region.  Choose it once from the baseline
@@ -208,7 +208,7 @@ def main(argv=None):
                + operator[:, count:2 * count, None]
                * (metric[:, None] * vertical)
                + operator[:, 2 * count:, None] * tangent)
-    points = orbit.position_at(s_cloud) + (x_cloud[:, None] * horizontal
+    points = orbit.PositionAtArcLength(s_cloud) + (x_cloud[:, None] * horizontal
                                            + y_cloud[:, None] * vertical)
     tick = time.perf_counter()
     rows = MU0 * np.asarray(gram.configured_field_functional_rows(

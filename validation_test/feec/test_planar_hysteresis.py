@@ -38,14 +38,14 @@ def _scalar_ref(play, H_seq, D=0.5):
             if abs(Mn - M) < 1e-13 * max(abs(Mn), 1.0):
                 M = Mn; break
             M = Mn
-        p = play.advance(np.array([Hext - D * M]), p)
+        p = play.Advance(np.array([Hext - D * M]), p)
         out.append(M)
     return np.array(out)
 
 
 def test_play_tangent():
     play = radia.PrandtlIshlinskiiMaterial(ETA, W)
-    p = play.advance(np.array([0.3]), play.FreshState(1))
+    p = play.Advance(np.array([0.3]), play.FreshState(1))
     H = np.array([0.5]); dh = 1e-6
     fd = (play.M(H + dh, p)[0] - play.M(H - dh, p)[0]) / (2 * dh)
     assert abs(play.ChiIncident(H, p)[0] - fd) < 1e-6, (play.ChiIncident(H, p)[0], fd)

@@ -33,7 +33,7 @@ def run():
                                         (1.,'table',1.),(1.,'direct',2.)]:
             cell=EMMaterial('self',5.8e7,1,bh_curve=bh).CreateESIMSolver(
                 frequency,.003,geometry='cylinder')
-            seed=complex(RequireESIMConverged(cell.solve(5.))['Z'])
+            seed=complex(RequireESIMConverged(cell.Solve(5.))['Z'])
             ev=PanelESIMEvaluator(cell,mode=mode,interpolation_tol=1e-4)
             def solve_em(z):
                 return solver.Solve(z,omega,I_port=current,max_iter=40,

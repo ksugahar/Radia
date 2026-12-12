@@ -73,7 +73,7 @@ def _build_coil_from_spec(spec: CoilSpec):
     from radia.coil_builder import CoilBuilder
     from radia.coil_profile import CircleProfile, RectProfile
 
-    spec.validate()
+    spec.Validate()
 
     if spec.profile_type == 'circle':
         profile = CircleProfile(r=spec.r_wire)

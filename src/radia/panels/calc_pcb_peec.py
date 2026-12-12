@@ -126,7 +126,7 @@ def SolvePEEC(inp_file="", inp_text="",
         t0 = time.perf_counter()
 
         if n_ports == 1:
-            Z_port = solver.frequency_sweep(freqs)
+            Z_port = solver.FrequencySweep(freqs)
             R_arr = np.real(Z_port)
             L_arr = np.imag(Z_port) / (2 * np.pi * np.maximum(freqs, 1e-30))
         else:

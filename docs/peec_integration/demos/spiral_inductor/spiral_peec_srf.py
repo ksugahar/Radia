@@ -145,7 +145,7 @@ Zs_func = make_dowell_Zs_func(
 freqs = np.logspace(2, 7.7, 30)
 print(f"\nFrequency sweep ({len(freqs)} points)...")
 t0 = time.perf_counter()
-Z_port = solver.frequency_sweep(freqs, Zs_func)
+Z_port = solver.FrequencySweep(freqs, Zs_func)
 dt_sweep = time.perf_counter() - t0
 print(f"Sweep time: {dt_sweep:.1f} s ({dt_sweep/len(freqs):.1f} s/freq)")
 
