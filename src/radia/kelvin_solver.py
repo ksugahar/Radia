@@ -2555,7 +2555,7 @@ def solve_magnetostatic_matching_trace_total_reduced_omega(
             raise RuntimeError("radia-gpu is not installed") from error
         boundary_values = np.array(solution.vec.FV().NumPy(), copy=True)
         boundary_values[free_mask] = 0.0
-        device_report = fem_gpu.solve_h1(
+        device_report = fem_gpu.SolveH1(
             fes, fem_gpu.Coefficients(stiff=material_mu, stiff_aux=material_mu),
             np.array(f_lf.vec.FV().NumPy(), copy=True), Backend="gpu", lift=boundary_values,
             bonus=(bonus_intorder, 0, 0), tolerance=float(cg_tolerance),

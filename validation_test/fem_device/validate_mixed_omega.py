@@ -75,7 +75,7 @@ def run_case(text, tolerance):
     mu = {name: float(MU_0 * value) for name, value in MU_R.items()}
     coefficients = route.Coefficients(stiff=mu, stiff_aux=mu)
     started = time.perf_counter()
-    device = route.solve_h1(fes, coefficients, rhs, Backend="gpu", lift=boundary, bonus=(BONUS, 0, 0), tolerance=tolerance, max_iterations=2000)
+    device = route.SolveH1(fes, coefficients, rhs, Backend="gpu", lift=boundary, bonus=(BONUS, 0, 0), tolerance=tolerance, max_iterations=2000)
     device_seconds = time.perf_counter() - started
     entry = solve_cpu(mesh, source_h, trace, solver="cg", cg_preconditioner="bddc_h1amg", cg_tolerance=tolerance, Backend="gpu", **common)
     entry_difference = float(np.linalg.norm(entry["solution"].vec.FV().NumPy() - reference) / np.linalg.norm(reference))

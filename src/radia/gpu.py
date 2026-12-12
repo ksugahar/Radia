@@ -8,7 +8,7 @@ from __future__ import annotations
 import math
 from numbers import Integral, Real
 
-__all__ = ["solve_spd", "AMG", "ResidentAMG"]
+__all__ = ["SolveSymmetricPositiveDefinite", "AMG", "ResidentAMG"]
 
 
 def _controls(tolerance, max_iterations):
@@ -130,7 +130,7 @@ def _native(name):
 
 
 
-def solve_spd(matrix, rhs, *, backend, tolerance=1e-10, max_iterations=10000,
+def SolveSymmetricPositiveDefinite(matrix, rhs, *, backend, tolerance=1e-10, max_iterations=10000,
               preconditioner=None):
     """Solve a real SPD NGSolve matrix with an explicitly selected backend.
 
@@ -160,7 +160,7 @@ def solve_spd(matrix, rhs, *, backend, tolerance=1e-10, max_iterations=10000,
         if any(not np.array_equal(system[k], preconditioner._system[k])
                for k in ("rows", "cols", "rowptr", "columns", "values")):
             raise ValueError("the matrix differs from the GPU hierarchy snapshot")
-        result = preconditioner.solve(b, tolerance=tolerance, max_iterations=max_iterations)
+        result = preconditioner.Solve(b, tolerance=tolerance, max_iterations=max_iterations)
     else:
         import numpy as np
         rows = np.repeat(np.arange(b.size), np.diff(system["rowptr"]))
@@ -202,7 +202,7 @@ class _Resident:
             raise RuntimeError("GPU hierarchy is closed")
         return self._owner
 
-    def solve(self, rhs, *, tolerance=1e-12, max_iterations=10000):
+    def Solve(self, rhs, *, tolerance=1e-12, max_iterations=10000):
         """Solve the snapshot operator; every matrix/vector operation is on GPU."""
         owner = self._require_open()
         tolerance, max_iterations = _controls(tolerance, max_iterations)
@@ -210,13 +210,13 @@ class _Resident:
         result = owner.solve(b, tolerance, max_iterations)
         return _checked_result(self._system, b, result, "gpu", tolerance)
 
-    def apply(self, rhs):
+    def Apply(self, rhs):
         """Apply one preconditioner cycle. This does not certify a solved system."""
         owner = self._require_open()
         b = _vector(rhs, self._system["rows"])
         return _checked_result(self._system, b, owner.apply(b), "gpu", 0., solve=False)
 
-    def close(self):
+    def Close(self):
         owner = self._owner
         if owner is not None:
             owner.close()
@@ -227,7 +227,7 @@ class _Resident:
         return self
 
     def __exit__(self, *_):
-        self.close()
+        self.Close()
 
 
 class AMG(_Resident):
@@ -263,7 +263,7 @@ class ResidentAMG:
                 value.flags.writeable = False
         self._owner = _native("_gpu_resident_amg").Resident(levels, coarse_inverse)
 
-    def solve(self, rhs, *, tolerance=1e-12, max_iterations=10000):
+    def Solve(self, rhs, *, tolerance=1e-12, max_iterations=10000):
         tolerance, max_iterations = _controls(tolerance, max_iterations)
         if self._owner is None:
             raise RuntimeError("Resident AMG owner is closed")
@@ -271,7 +271,7 @@ class ResidentAMG:
         result = self._owner.solve(b, tolerance, max_iterations)
         return _checked_result(self._system, b, result, "gpu", tolerance)
 
-    def close(self):
+    def Close(self):
         owner = getattr(self, "_owner", None)
         if owner is not None:
             owner.close()
@@ -283,4 +283,4 @@ class ResidentAMG:
         return self
 
     def __exit__(self, *_):
-        self.close()
+        self.Close()

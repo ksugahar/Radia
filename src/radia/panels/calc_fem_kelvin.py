@@ -192,8 +192,8 @@ def _solve_device(fes, mesh, nu_dict, reg, shift_eps, omega, robin, sibc_bnd, rh
         trace={name: value.real for name, value in trace.items()}, trace_im={name: value.imag for name, value in trace.items()},
         trace_aux={name: abs(value) for name, value in trace.items()})
     system = fem_gpu.DeviceSystem(fes, coefficients, bonus=(4, 0, 0))
-    system.setup(solver, cycles=BDDC_AMS_COARSE_CYCLES if solver == "bddc" else None)
-    return system.solve(np.array(rhs_vec.FV().NumPy(), copy=True), tolerance=tolerance, max_iterations=max_iterations)
+    system.Setup(solver, cycles=BDDC_AMS_COARSE_CYCLES if solver == "bddc" else None)
+    return system.Solve(np.array(rhs_vec.FV().NumPy(), copy=True), tolerance=tolerance, max_iterations=max_iterations)
 
 
 def _element_line_quadrature(mesh, start, direction, nodes, weights, *, max_evaluations=100000):

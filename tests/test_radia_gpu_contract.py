@@ -76,7 +76,7 @@ def test_unsupported_backend_does_not_load_native(monkeypatch):
     gpu = load("gpu")
     monkeypatch.setattr(gpu, "_native", lambda _: pytest.fail("must not load GPU"))
     with pytest.raises(ValueError, match="explicitly cpu or gpu"):
-        gpu.solve_spd(None, None, backend="auto")
+        gpu.SolveSymmetricPositiveDefinite(None, None, backend="auto")
     with pytest.raises(ValueError, match="explicit backend"):
         gpu.ResidentAMG([], None, backend="cpu")
 
@@ -96,14 +96,14 @@ def test_resident_handle_closes_once_and_never_falls_back(monkeypatch):
     levels = [{"a": {"n": 1, "m": 1, "row": np.array([0, 1], dtype=np.int32),
                        "col": np.array([0], dtype=np.int32), "val": np.array([1.])}}]
     with gpu.ResidentAMG(levels, None, backend="gpu") as context:
-        x, info = context.solve(np.array([2.]), max_iterations=100)
+        x, info = context.Solve(np.array([2.]), max_iterations=100)
         assert x.tolist() == [2.] and info["residual_checked"]
         with pytest.raises(ValueError, match="tolerance"):
-            context.solve("rhs", tolerance=float("nan"))
-    context.close()
+            context.Solve("rhs", tolerance=float("nan"))
+    context.Close()
     assert [item[0] for item in calls] == ["solve", "close"]
     with pytest.raises(RuntimeError, match="closed"):
-        context.solve("rhs")
+        context.Solve("rhs")
 
 
 def test_build_entry_rejects_unreviewed_toolchain_and_admission(tmp_path, monkeypatch):
@@ -321,7 +321,7 @@ def test_resident_amg_rejects_backend_and_false_native_residual(monkeypatch, res
     with gpu.ResidentAMG(levels, None, backend="gpu") as context:
         values[:] = 2. / 99.  # Caller mutation must not change the reference equation.
         with pytest.raises(RuntimeError, match="backend|residual"):
-            context.solve(np.array([2.]))
+            context.Solve(np.array([2.]))
 
 
 def test_native_core_receipt_missing_raises_import_error(tmp_path, monkeypatch):

@@ -66,7 +66,7 @@ def timed_call(timing, name, fn, *args, **kwargs):
 
 
 def cpu_route(space, coefficients, rhs, lift, bonus, algorithm, timing):
-    assemble_form = fem.cpu_form
+    assemble_form = fem.AssembleCentralProcessingUnitForm
     make_ams = fem._cpu_ams
     solve_cg = fem._cpu_cg
     import radia.sparsesolv_ngsolve as ssn
@@ -108,10 +108,10 @@ def cpu_route(space, coefficients, rhs, lift, bonus, algorithm, timing):
                 timing["krylov_seconds"] = time.perf_counter() - start
                 return out
 
-    with patch.object(fem, "cpu_form", make_form), patch.object(fem, "_cpu_cg", cg), \
+    with patch.object(fem, "AssembleCentralProcessingUnitForm", make_form), patch.object(fem, "_cpu_cg", cg), \
          patch.object(fem, "_cpu_ams", lambda *a: timed_call(timing, "ams_with_aux_seconds", make_ams, *a)), \
          patch.object(ssn, "COCRSolver", TimedCOCR):
-        return fem.cpu_solve(space, coefficients, rhs, lift=lift, preconditioner=algorithm,
+        return fem.SolveOnCentralProcessingUnit(space, coefficients, rhs, lift=lift, preconditioner=algorithm,
                              bonus=bonus, cycles=4, tolerance=1e-11, max_iterations=2000)
 
 
@@ -137,8 +137,8 @@ def run(args, report):
             fields = cpu_route(space, coefficients, rhs, lift, bonus, algorithm, timing)
         else:
             system = timed_call(timing, "device_system_seconds", fem.DeviceSystem, space, coefficients, bonus=bonus)
-            timed_call(timing, "device_setup_seconds", system.setup, algorithm, cycles=4)
-            fields = timed_call(timing, "device_solve_seconds", system.solve, rhs, lift=lift,
+            timed_call(timing, "device_setup_seconds", system.Setup, algorithm, cycles=4)
+            fields = timed_call(timing, "device_solve_seconds", system.Solve, rhs, lift=lift,
                                 tolerance=1e-11, max_iterations=2000)
         report["fresh_seconds"] = time.perf_counter() - started
 

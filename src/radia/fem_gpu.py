@@ -381,10 +381,10 @@ class DeviceSystem:
         self.hierarchy = None
         self.preconditioner = None
 
-    def update_tangent(self, *, reuse_ams=False, element_tensors=None):
+    def UpdateTangent(self, *, reuse_ams=False, element_tensors=None):
         """Evaluate the point tensors again and rebuild the operators on the device.
 
-        Call ``setup`` before solving again, or request values-only refresh of an existing AMS.
+        Call ``Setup`` before solving again, or request values-only refresh of an existing AMS.
         """
         if self.has_element_tensors:
             values = _validated_element_tensors(element_tensors, self.mesh)
@@ -403,7 +403,7 @@ class DeviceSystem:
         if reuse_ams:
             self.preconditioner, self.hierarchy = preconditioner, hierarchy
 
-    def setup(self, preconditioner, *, cycles=None, min_coarse=None, theta=AMG_THETA, beta_zero=False):
+    def Setup(self, preconditioner, *, cycles=None, min_coarse=None, theta=AMG_THETA, beta_zero=False):
         if beta_zero and (preconditioner != "ams" or self.complex_values or
                           any(np.any(group["coef"][:, 3:]) for group in self.groups)):
             raise ValueError("beta_zero requires real curl-curl AMS without mass or boundary terms")
@@ -435,27 +435,27 @@ class DeviceSystem:
         self.preconditioner = preconditioner
         return self.hierarchy
 
-    def action(self, which, x):
+    def Action(self, which, x):
         index = {"re": 0, "im": 1, "aux": 2}[which]
         return self.native.probe_action(index, np.ascontiguousarray(x, dtype=np.float64))
 
-    def apply_preconditioner(self, x):
+    def ApplyPreconditioner(self, x):
         parts = _complex_parts(x, self.fes.ndof, "probe", self.complex_values)
         y_re, y_im = self.native.probe_preconditioner(parts[0], parts[1])
         return y_re + 1j * y_im if self.complex_values else y_re
 
-    def ams_transfer(self, space, x, *, transpose=False):
+    def ApplyAMSTransfer(self, space, x, *, transpose=False):
         """The device AMS gradient (space 0) or interpolation (1, 2, 3 for x, y, z), or its transpose, on a probe vector."""
         return self.native.probe_ams_transfer(int(space), bool(transpose), np.ascontiguousarray(x, dtype=np.float64))
 
-    def ledger(self):
+    def Ledger(self):
         rows = self.native.ledger()
         forbidden = [r for r in rows if not r["payload"].startswith(PERMITTED_PAYLOADS)]
         if forbidden:
             raise RuntimeError(f"a payload outside the permitted families crossed: {forbidden}")
         return rows
 
-    def solve(self, rhs, *, lift=None, tolerance=1e-10, max_iterations=500,
+    def Solve(self, rhs, *, lift=None, tolerance=1e-10, max_iterations=500,
               _relative_residual_limit=RELATIVE_LIMIT):
         ndof = int(self.fes.ndof)
         rhs_re, rhs_im = _complex_parts(rhs, ndof, "rhs", self.complex_values)
@@ -469,7 +469,7 @@ class DeviceSystem:
         result["device"] = _native().device_name()
         result["preconditioner"] = self.preconditioner
         result["hierarchy"] = self.hierarchy
-        result["ledger"] = self.ledger()
+        result["ledger"] = self.Ledger()
         result["nonzeros"] = self.native.nonzeros()
         result["device_peak_bytes"] = self.native.peak_device_bytes()
         result["timing_diagnostic"] = {**self._times, **self.native.timings()}
@@ -496,7 +496,7 @@ def _is_zero(value):
     return not value if not isinstance(value, dict) else not any(value.values())
 
 
-def cpu_form(fes, coefficients, *, bonus=(0, 0, 0), part="system"):
+def AssembleCentralProcessingUnitForm(fes, coefficients, *, bonus=(0, 0, 0), part="system"):
     """The same form on the CPU; ``part`` is ``"system"`` or ``"aux"``. Not assembled."""
     import ngsolve as ng
 
@@ -559,7 +559,7 @@ def _cpu_cg(matrix, pre, b, free, tolerance, max_iterations):
     raise RuntimeError(f"CPU CG did not converge in {max_iterations} iterations: relative residual {history[-1]}")
 
 
-def cpu_solve(fes, coefficients, rhs, *, lift=None, preconditioner="direct", bonus=(0, 0, 0), tolerance=1e-10, max_iterations=500,
+def SolveOnCentralProcessingUnit(fes, coefficients, rhs, *, lift=None, preconditioner="direct", bonus=(0, 0, 0), tolerance=1e-10, max_iterations=500,
               cycles=None, min_coarse=None, theta=AMG_THETA):
     """Solve the same system with the CPU route. Direct solves use sparsecholesky only."""
     import ngsolve as ng
@@ -570,7 +570,7 @@ def cpu_solve(fes, coefficients, rhs, *, lift=None, preconditioner="direct", bon
     complex_values = bool(fes.is_complex)
     ndof = int(fes.ndof)
     free = np.array(list(fes.FreeDofs()), dtype=bool)
-    form = cpu_form(fes, coefficients, bonus=bonus)
+    form = AssembleCentralProcessingUnitForm(fes, coefficients, bonus=bonus)
     if preconditioner == "bddc":
         if kind == "HCurl":
             for dof in range(mesh.nedge, fes.ndof):
@@ -627,7 +627,7 @@ def cpu_solve(fes, coefficients, rhs, *, lift=None, preconditioner="direct", bon
 
 
 def _aux_matrix(fes, coefficients, bonus):
-    form = cpu_form(fes, coefficients, bonus=bonus, part="aux")
+    form = AssembleCentralProcessingUnitForm(fes, coefficients, bonus=bonus, part="aux")
     form.Assemble()
     return form.mat
 
@@ -650,30 +650,30 @@ def _cpu_ams(fes, coefficients, bonus, ssn, ndof):
 def _solve(space, coefficients, rhs, *, Backend, lift, preconditioner, bonus, tolerance, max_iterations, cycles):
     _check_backend(Backend)
     if Backend == "cpu":
-        return cpu_solve(space, coefficients, rhs, lift=lift, preconditioner=preconditioner, bonus=bonus, tolerance=tolerance,
+        return SolveOnCentralProcessingUnit(space, coefficients, rhs, lift=lift, preconditioner=preconditioner, bonus=bonus, tolerance=tolerance,
                          max_iterations=max_iterations, cycles=cycles)
     if preconditioner == "direct":
         raise ValueError("the device route has no direct solver; select amg, ams or bddc")
     system = DeviceSystem(space, coefficients, bonus=bonus)
-    system.setup(preconditioner, cycles=cycles)
-    return system.solve(rhs, lift=lift, tolerance=tolerance, max_iterations=max_iterations)
+    system.Setup(preconditioner, cycles=cycles)
+    return system.Solve(rhs, lift=lift, tolerance=tolerance, max_iterations=max_iterations)
 
 
-def solve_h1(space, coefficients, rhs, *, Backend, lift=None, preconditioner=None, bonus=(0, 0, 0), tolerance=1e-10,
+def SolveH1(space, coefficients, rhs, *, Backend, lift=None, preconditioner=None, bonus=(0, 0, 0), tolerance=1e-10,
              max_iterations=500, cycles=None):
     """Solve an H1 form: ``amg`` with one DOF per vertex, ``bddc`` otherwise; no implicit backend change."""
     if _space_kind(space) != "H1":
-        raise ValueError("solve_h1 needs an H1 space")
+        raise ValueError("SolveH1 needs an H1 space")
     selected = preconditioner or ("amg" if space.ndof == space.mesh.nv else "bddc")
     return _solve(space, coefficients, rhs, Backend=Backend, lift=lift, preconditioner=selected, bonus=bonus, tolerance=tolerance,
                   max_iterations=max_iterations, cycles=cycles)
 
 
-def solve_hcurl(space, coefficients, rhs, *, Backend, lift=None, preconditioner=None, bonus=(0, 0, 0), tolerance=1e-8,
+def SolveHCurl(space, coefficients, rhs, *, Backend, lift=None, preconditioner=None, bonus=(0, 0, 0), tolerance=1e-8,
                 max_iterations=500, cycles=None):
     """Solve a curl-curl form: ``ams`` with one DOF per edge, ``bddc`` over AMS otherwise (p>1, or HCurl order 1 on hexes)."""
     if _space_kind(space) != "HCurl":
-        raise ValueError("solve_hcurl needs an HCurl space")
+        raise ValueError("SolveHCurl needs an HCurl space")
     selected = preconditioner or ("ams" if space.ndof == space.mesh.nedge else "bddc")
     return _solve(space, coefficients, rhs, Backend=Backend, lift=lift, preconditioner=selected, bonus=bonus, tolerance=tolerance,
                   max_iterations=max_iterations, cycles=cycles)

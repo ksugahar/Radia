@@ -85,8 +85,8 @@ def _relative(actual, expected):
 def _check_space(route, fes, real_fes, coefficients):
     system = route.DeviceSystem(fes, coefficients, bonus=BONUS)
     assert system.native.nonzeros() > 0
-    reference = route.cpu_form(fes, coefficients, bonus=BONUS)
-    auxiliary = route.cpu_form(real_fes, coefficients, bonus=BONUS, part="aux")
+    reference = route.AssembleCentralProcessingUnitForm(fes, coefficients, bonus=BONUS)
+    auxiliary = route.AssembleCentralProcessingUnitForm(real_fes, coefficients, bonus=BONUS, part="aux")
     with ng.TaskManager():
         reference.Assemble()
         auxiliary.Assemble()
@@ -98,20 +98,20 @@ def _check_space(route, fes, real_fes, coefficients):
         out = vector.CreateVector()
         out.data = reference.mat * vector
         expected = np.array(out.FV().NumPy(), copy=True)
-        real_part = _relative(system.action("re", x), expected.real)
+        real_part = _relative(system.Action("re", x), expected.real)
         assert real_part <= ACTION_REL, f"real action off by {real_part}, limit {ACTION_REL}"
-        imaginary = _relative(system.action("im", x), expected.imag)
+        imaginary = _relative(system.Action("im", x), expected.imag)
         assert imaginary <= ACTION_REL, f"imaginary action off by {imaginary}, limit {ACTION_REL}"
         vector = auxiliary.mat.CreateRowVector()
         vector.FV().NumPy()[:] = x
         out = vector.CreateVector()
         out.data = auxiliary.mat * vector
-        aux = _relative(system.action("aux", x), out.FV().NumPy())
+        aux = _relative(system.Action("aux", x), out.FV().NumPy())
         assert aux <= ACTION_REL, f"auxiliary action off by {aux}, limit {ACTION_REL}"
-    payloads = {row["payload"] for row in system.ledger()}
+    payloads = {row["payload"] for row in system.Ledger()}
     assert not any("matrix" in name or "operator" in name for name in payloads), payloads
     assert any(name.startswith("mesh.dofs") for name in payloads), payloads
-    assert not any(row["direction"] == "D2H" and row["payload"].startswith(("mesh.", "table.", "coef.")) for row in system.ledger())
+    assert not any(row["direction"] == "D2H" and row["payload"].startswith(("mesh.", "table.", "coef.")) for row in system.Ledger())
 
 
 # The curved case stops at p=2 to stay within the runtime target.
@@ -153,7 +153,7 @@ def test_point_tensor_matches_ngsolve_and_updates(route, mesh_name, order):
     for value in (1.0, 2.5):
         scale.Set(value)
         if value != 1.0:
-            system.update_tangent()
+            system.UpdateTangent()
         form = ng.BilinearForm(fes)
         form += ng.InnerProduct(full * ng.grad(u), ng.grad(v)) * ng.dx(bonus_intorder=BONUS[0])
         form.Assemble()
@@ -162,7 +162,7 @@ def test_point_tensor_matches_ngsolve_and_updates(route, mesh_name, order):
         vector.FV().NumPy()[:] = x
         out = vector.CreateVector()
         out.data = form.mat * vector
-        error = _relative(system.action("re", x), out.FV().NumPy())
+        error = _relative(system.Action("re", x), out.FV().NumPy())
         assert error <= ACTION_REL, f"tensor action off by {error} at scale {value}, limit {ACTION_REL}"
 
 
@@ -171,4 +171,4 @@ def test_unknown_region_and_backend_raise(route):
     with pytest.raises(ValueError, match="regions the mesh does not have"):
         route.DeviceSystem(ng.H1(mesh, order=1), route.Coefficients(stiff={"nowhere": 1.0}))
     with pytest.raises(ValueError, match="Backend must be"):
-        route.solve_h1(ng.H1(mesh, order=1), route.Coefficients(stiff=1.0), np.zeros(mesh.nv), Backend="auto")
+        route.SolveH1(ng.H1(mesh, order=1), route.Coefficients(stiff=1.0), np.zeros(mesh.nv), Backend="auto")

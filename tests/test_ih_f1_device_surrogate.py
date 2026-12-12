@@ -45,7 +45,7 @@ def _compute(route, p):
     with ng.TaskManager():
         g.Set(boundary_A, definedon=mesh.Boundaries(".*"))
     lift = np.array(g.vec.FV().NumPy(), copy=True)
-    result = route.solve_hcurl(space, coefficients, np.zeros(space.ndof, dtype=complex), Backend="gpu", lift=lift,
+    result = route.SolveHCurl(space, coefficients, np.zeros(space.ndof, dtype=complex), Backend="gpu", lift=lift,
                                bonus=(2 * p + 2, 2 * p + 2, 0), tolerance=1e-11, cycles=4)
     free = np.array(list(space.FreeDofs()), dtype=bool)
     assert np.array_equal(result["solution"][~free], lift[~free]), "the Dirichlet lift changed"

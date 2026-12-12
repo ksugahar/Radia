@@ -74,7 +74,7 @@ def _curl_difference(fes, actual, expected):
 
 def _check(route, solve, fes, coefficients, rhs, *, lift=None, bonus=(0, 0, 0), cycles=None, compare_curl=False, iteration_limit=ITERATION_LIMIT):
     with ng.TaskManager():
-        expected = route.cpu_solve(fes, coefficients, rhs, lift=lift, preconditioner="direct", bonus=bonus)
+        expected = route.SolveOnCentralProcessingUnit(fes, coefficients, rhs, lift=lift, preconditioner="direct", bonus=bonus)
     actual = solve(fes, coefficients, rhs, Backend="gpu", lift=lift, bonus=bonus, tolerance=TOLERANCE, cycles=cycles)
     assert actual["backend"] == "gpu"
     print("device iterations", actual["iterations"], "hierarchy", actual["hierarchy"])
@@ -98,7 +98,7 @@ def test_h1_amg_with_lift(route):
     coefficients = route.Coefficients(stiff=2.0, mass=0.5, stiff_aux=2.0, mass_aux=0.5)
     lift = ng.GridFunction(fes)
     lift.Set(1 + ng.x, definedon=mesh.Boundaries("left|right"))
-    result = _check(route, route.solve_h1, fes, coefficients, _rhs(fes, "H1"), lift=np.array(lift.vec.FV().NumPy(), copy=True),
+    result = _check(route, route.SolveH1, fes, coefficients, _rhs(fes, "H1"), lift=np.array(lift.vec.FV().NumPy(), copy=True),
                     iteration_limit=H1_AMG_ITERATION_LIMIT)
     assert len(result["hierarchy"][0]["rows"]) >= 2, result["hierarchy"]
 
@@ -109,7 +109,7 @@ def _check_pure_neumann(route, fes, stiffness, min_coarse):
     coefficients = route.Coefficients(stiff=stiffness, stiff_aux=stiffness)
     rhs = _rhs(fes, "H1")
     rhs -= rhs.mean()
-    form = route.cpu_form(fes, coefficients)
+    form = route.AssembleCentralProcessingUnitForm(fes, coefficients)
     with ng.TaskManager():
         form.Assemble()
     rows, columns, values = form.mat.COO()
@@ -119,10 +119,10 @@ def _check_pure_neumann(route, fes, stiffness, min_coarse):
     expected = np.zeros(fes.ndof)
     expected[kept] = np.linalg.solve(dense[np.ix_(kept, kept)], rhs[kept])
     system = route.DeviceSystem(fes, coefficients)
-    hierarchy = system.setup("amg", min_coarse=min_coarse)
+    hierarchy = system.Setup("amg", min_coarse=min_coarse)
     assert hierarchy[0]["pinned"] == 1, hierarchy[0]
     assert hierarchy[0]["rows"][-1] > 1, hierarchy[0]
-    actual = system.solve(rhs, tolerance=TOLERANCE, max_iterations=ITERATION_LIMIT)
+    actual = system.Solve(rhs, tolerance=TOLERANCE, max_iterations=ITERATION_LIMIT)
     print("device iterations", actual["iterations"], "hierarchy", hierarchy[0])
     difference = actual["solution"] - actual["solution"].mean() - (expected - expected.mean())
     relative = float(np.linalg.norm(difference) / np.linalg.norm(expected - expected.mean()))
@@ -154,7 +154,7 @@ def test_real_curl_curl_ams(route):
     mesh = _cube(8)
     fes = ng.HCurl(mesh, order=1, nograds=True, dirichlet=".*")
     coefficients = route.Coefficients(stiff=1.0, mass=10.0, stiff_aux=1.0, mass_aux=10.0)
-    result = _check(route, route.solve_hcurl, fes, coefficients, _rhs(fes, "HCurl"))
+    result = _check(route, route.SolveHCurl, fes, coefficients, _rhs(fes, "HCurl"))
     assert len(result["hierarchy"]) == 4, result["hierarchy"]
 
 
@@ -176,7 +176,7 @@ def test_ams_transfers_equal_the_cpu_tables_on_identical_inputs(route):
     fes = ng.HCurl(mesh, order=1, nograds=True, dirichlet=".*")
     coefficients = route.Coefficients(stiff=1.0, mass=10.0, stiff_aux=1.0, mass_aux=10.0)
     system = route.DeviceSystem(fes, coefficients)
-    system.setup("ams")
+    system.Setup("ams")
     tables = route._cpu_ams(fes, coefficients, (0, 0, 0), ssn, fes.ndof)._accelerator_snapshot()["spaces"]
     assert len(tables) == 4, f"{len(tables)} CPU spaces, expected the gradient and three interpolations"
     gradient = _csr(ng.HCurl(mesh, order=1, nograds=True).CreateGradient()[0])
@@ -189,7 +189,7 @@ def test_ams_transfers_equal_the_cpu_tables_on_identical_inputs(route):
     for space, table in enumerate(tables):
         P, Pt = (sp.csr_matrix((t["values"], t["columns"], t["rowptr"]), shape=(t["rows"], t["cols"])) for t in (table["P"], table["Pt"]))
         for transpose, probe, cpu_table, other in ((False, nodal, P, independent[space]), (True, edge, Pt, independent[space].T)):
-            actual = system.ams_transfer(space, probe, transpose=transpose)
+            actual = system.ApplyAMSTransfer(space, probe, transpose=transpose)
             for name, expected in (("CPU route", cpu_table @ probe), ("NGSolve", other @ probe)):
                 error = float(np.abs(actual - expected).max() / np.abs(expected).max())
                 report.append(error)
@@ -197,7 +197,7 @@ def test_ams_transfers_equal_the_cpu_tables_on_identical_inputs(route):
                     f"space {space} transpose {transpose}: {error} against the {name} table, limit {TRANSFER_REL}; "
                     f"actual {actual[:4]}, expected {expected[:4]}")
     print("device transfer errors, largest", max(report))
-    assert {row["payload"].split(".")[0] for row in system.ledger()} <= set(name.rstrip(".") for name in route.PERMITTED_PAYLOADS)
+    assert {row["payload"].split(".")[0] for row in system.Ledger()} <= set(name.rstrip(".") for name in route.PERMITTED_PAYLOADS)
 
 
 def test_complex_curl_curl_with_sibc_term(route):
@@ -206,7 +206,7 @@ def test_complex_curl_curl_with_sibc_term(route):
     robin = 40.0
     coefficients = route.Coefficients(stiff=1.0, mass=1e-3, stiff_aux=1.0, mass_aux=1e-3, trace_im={"back": robin},
                                       trace_aux={"back": robin})
-    _check(route, route.solve_hcurl, fes, coefficients, _curl_form_rhs(fes) + 0j, bonus=(4, 0, 0), compare_curl=True)
+    _check(route, route.SolveHCurl, fes, coefficients, _curl_form_rhs(fes) + 0j, bonus=(4, 0, 0), compare_curl=True)
 
 
 @pytest.mark.parametrize("order", [2, 3])
@@ -214,7 +214,7 @@ def test_h1_bddc(route, order):
     mesh = _cube(4)
     fes = ng.H1(mesh, order=order, dirichlet="left", wb_withedges=False)
     coefficients = route.Coefficients(stiff=3.0, stiff_aux=3.0)
-    _check(route, route.solve_h1, fes, coefficients, _rhs(fes, "H1"))
+    _check(route, route.SolveH1, fes, coefficients, _rhs(fes, "H1"))
 
 
 @pytest.mark.parametrize("order", [2, 3])
@@ -222,7 +222,7 @@ def test_complex_hcurl_bddc(route, order):
     mesh = _cube(3)
     fes = ng.HCurl(mesh, order=order, complex=True, dirichlet=".*")
     coefficients = route.Coefficients(stiff=1.0, mass_im=30.0, stiff_aux=1.0, mass_aux=30.0)
-    _check(route, route.solve_hcurl, fes, coefficients, _rhs(fes, "HCurl") + 0j, bonus=(2, 2, 2), cycles=3)
+    _check(route, route.SolveHCurl, fes, coefficients, _rhs(fes, "HCurl") + 0j, bonus=(2, 2, 2), cycles=3)
 
 
 @pytest.mark.parametrize("order", [2, 3])
@@ -234,7 +234,7 @@ def test_complex_hcurl_bddc_with_sibc_term_and_gauge_mass(route, order):
     robin = 40.0 * (1 + 1j)
     coefficients = route.Coefficients(stiff=1.0, mass=1e-6, stiff_aux=1.0, mass_aux=1e-6, trace={"back": robin.real},
                                       trace_im={"back": robin.imag}, trace_aux={"back": abs(robin)})
-    _check(route, route.solve_hcurl, fes, coefficients, _curl_form_rhs(fes) + 0j, bonus=(4, 0, 0), cycles=3, compare_curl=True)
+    _check(route, route.SolveHCurl, fes, coefficients, _curl_form_rhs(fes) + 0j, bonus=(4, 0, 0), cycles=3, compare_curl=True)
 
 
 def test_gradient_space_kernel_is_seeded_on_the_coarse_level(route):
@@ -249,11 +249,11 @@ def test_gradient_space_kernel_is_seeded_on_the_coarse_level(route):
                                       trace_im={"back": robin.imag}, trace_aux={"back": abs(robin)})
     rhs = _curl_form_rhs(fes)
     with ng.TaskManager():
-        expected = route.cpu_solve(fes, coefficients, rhs, preconditioner="direct", bonus=(4, 0, 0))
+        expected = route.SolveOnCentralProcessingUnit(fes, coefficients, rhs, preconditioner="direct", bonus=(4, 0, 0))
     system = route.DeviceSystem(fes, coefficients, bonus=(4, 0, 0))
-    hierarchy = system.setup("bddc", cycles=3, min_coarse=50)
+    hierarchy = system.Setup("bddc", cycles=3, min_coarse=50)
     assert hierarchy[0]["pinned"] == 1, hierarchy[0]
-    actual = system.solve(rhs, tolerance=TOLERANCE, max_iterations=ITERATION_LIMIT)
+    actual = system.Solve(rhs, tolerance=TOLERANCE, max_iterations=ITERATION_LIMIT)
     print("device iterations", actual["iterations"], "hierarchy", hierarchy[0])
     relative = _curl_difference(fes, actual["solution"], expected["solution"])
     assert relative <= SOLUTION_REL, f"the curl differs by {relative}, limit {SOLUTION_REL}; iterations {actual['iterations']}"
@@ -271,7 +271,7 @@ def _other_mesh(name):
 def test_h1_on_other_elements(route, mesh_name, order):
     mesh = _other_mesh(mesh_name)
     fes = ng.H1(mesh, order=order, dirichlet=".*", wb_withedges=False)
-    actual = _check(route, route.solve_h1, fes, route.Coefficients(stiff=3.0, stiff_aux=3.0), _rhs(fes, "H1"))
+    actual = _check(route, route.SolveH1, fes, route.Coefficients(stiff=3.0, stiff_aux=3.0), _rhs(fes, "H1"))
     assert actual["preconditioner"] == ("amg" if order == 1 else "bddc"), actual["preconditioner"]
 
 
@@ -281,7 +281,7 @@ def test_complex_hcurl_on_other_elements(route, mesh_name, order):
     mesh = _other_mesh(mesh_name)
     fes = ng.HCurl(mesh, order=order, nograds=True, complex=True, dirichlet=".*")
     coefficients = route.Coefficients(stiff=1.0, mass_im=30.0, stiff_aux=1.0, mass_aux=30.0)
-    actual = _check(route, route.solve_hcurl, fes, coefficients, _rhs(fes, "HCurl") + 0j, bonus=(2, 2, 2), cycles=3)
+    actual = _check(route, route.SolveHCurl, fes, coefficients, _rhs(fes, "HCurl") + 0j, bonus=(2, 2, 2), cycles=3)
     assert actual["preconditioner"] == "bddc", actual["preconditioner"]
 
 
@@ -290,13 +290,13 @@ def test_real_right_hand_side_is_complex_checked(route):
     fes = ng.H1(mesh, order=1, dirichlet="left")
     coefficients = route.Coefficients(stiff=1.0, stiff_aux=1.0)
     system = route.DeviceSystem(fes, coefficients)
-    system.setup("amg")
+    system.Setup("amg")
     with pytest.raises(ValueError, match="complex but the system is real"):
-        system.solve(np.ones(fes.ndof) * 1j)
+        system.Solve(np.ones(fes.ndof) * 1j)
     with pytest.raises(ValueError, match="must be a finite vector"):
-        system.solve(np.ones(fes.ndof + 1))
+        system.Solve(np.ones(fes.ndof + 1))
     with pytest.raises(RuntimeError, match="right-hand side is zero"):
-        system.solve(np.zeros(fes.ndof))
+        system.Solve(np.zeros(fes.ndof))
 
 
 def test_true_residual_limit_raises(route, monkeypatch):
@@ -305,7 +305,7 @@ def test_true_residual_limit_raises(route, monkeypatch):
     coefficients = route.Coefficients(stiff=1.0, stiff_aux=1.0)
     monkeypatch.setattr(route, "RELATIVE_LIMIT", 1e-30)
     with pytest.raises(RuntimeError, match="true relative residual"):
-        route.solve_h1(fes, coefficients, _rhs(fes, "H1"), Backend="gpu", tolerance=1e-6)
+        route.SolveH1(fes, coefficients, _rhs(fes, "H1"), Backend="gpu", tolerance=1e-6)
 
 
 def test_bddc_rejects_lowest_order(route):
@@ -313,4 +313,4 @@ def test_bddc_rejects_lowest_order(route):
     fes = ng.H1(mesh, order=1, dirichlet="left")
     system = route.DeviceSystem(fes, route.Coefficients(stiff=1.0, stiff_aux=1.0))
     with pytest.raises(ValueError, match="BDDC applies to p>1"):
-        system.setup("bddc")
+        system.Setup("bddc")
