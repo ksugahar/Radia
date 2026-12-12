@@ -418,6 +418,6 @@ def RunCoupled(mesh, *, frequency, workpiece, coils, dirichlet,
         "em_material": em_material.audit(),
         "thermal_material": thermal_material.audit(),
         "history": history, "em_history": em_history,
-        "nonlinear_transient": stepper.audit.as_dict(),
+        "nonlinear_transient": stepper.audit.AsDictionary(),
     }
     return result, gfT, em

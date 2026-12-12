@@ -9,9 +9,9 @@ STEP.
     STEP file (swept solid with cross-section)
         |
         +-> load_step_solid()
-        +-> extract_centerline()
+        +-> ExtractCenterline()
                 |
-                +-> to_coil_builder()  (intermediate -- NOT called
+                +-> ToCoilBuilder()  (intermediate -- NOT called
                                           by any panel directly)
                         then subdivided by coil_from_cad into
                         PEECBuilder filaments (nwinc x nhinc) for
@@ -70,7 +70,7 @@ def _pnt_to_np(p):
 
 @dataclass
 class CenterlineResult:
-    """Output of extract_centerline()."""
+    """Output of ExtractCenterline()."""
     polyline: np.ndarray            # (M,3) centerline points
     tangents: np.ndarray            # (M,3) unit tangents
     profiles: list                  # M Profile objects
@@ -92,8 +92,8 @@ def _scale_centerline_result(res: "CenterlineResult",
     operates in the STEP file's native CAD units (typically mm), while
     CoilBuilder / PEEC consume metres (CLAUDE.md "Radia always uses
     meters").  Callers pass ``scale = 1 / cad_units_per_meter``
-    immediately after ``extract_centerline`` and BEFORE
-    ``to_coil_builder``.
+    immediately after ``ExtractCenterline`` and BEFORE
+    ``ToCoilBuilder``.
 
     Tangents are direction cosines (scale-free).  Profiles carry
     cross-section dimensions, so each is rebuilt with scaled dimensions;
@@ -757,7 +757,7 @@ def _march(solid, p0, t0, *, step_size, max_stations, close_tol,
     return points, tangents, profiles, polygons, areas, closed, turns
 
 
-def extract_centerline(step_path_or_solid, *,
+def ExtractCenterline(step_path_or_solid, *,
                        start_hint=None,
                        step_size=None,
                        max_stations=2000,
@@ -877,7 +877,7 @@ def extract_centerline(step_path_or_solid, *,
                 overlap += 1
         if overlap > max(4, 0.1 * n_sta):
             raise RuntimeError(
-                f"extract_centerline: self-overlapping walk -- "
+                f"ExtractCenterline: self-overlapping walk -- "
                 f"{overlap}/{n_sta} stations lie within "
                 f"{0.7 * step_size:.3g} of a station more than 2 steps "
                 f"away along the walk, after {turns} corner turn(s).  "
@@ -995,13 +995,13 @@ def _estimate_plane_normal(polyline):
     return Vt[-1] / np.linalg.norm(Vt[-1])
 
 
-def polyline_to_segments(result, *,
+def PolylineToSegments(result, *,
                          straight_kappa_threshold=2.0,
                          curvature_var_tol=0.20):
     """Group polyline stations into straight + arc segments.
 
     Args:
-        result: CenterlineResult from extract_centerline().
+        result: CenterlineResult from ExtractCenterline().
         straight_kappa_threshold: kappa < threshold/avg_radius -> straight
             (default: stations with kappa less than 1/(50 * avg_radius)).
         curvature_var_tol: relative variation of kappa within an arc
@@ -1137,7 +1137,7 @@ def polyline_to_segments(result, *,
     return segs
 
 
-def to_coil_builder(result, current=1.0):
+def ToCoilBuilder(result, current=1.0):
     """Build a CoilBuilder from an extracted centerline result.
 
     Currently supports planar coils with straight + circular-arc
@@ -1145,7 +1145,7 @@ def to_coil_builder(result, current=1.0):
     helical / non-planar arcs are NOT yet handled.
     """
     from radia.coil_builder import CoilBuilder
-    segs = polyline_to_segments(result)
+    segs = PolylineToSegments(result)
     if not segs:
         raise RuntimeError("no segments reconstructed")
 
@@ -1198,7 +1198,7 @@ def coil_from_step_file(step_path, *, current_a: float, close_mode: str | None =
         step_path: Path to the STEP file containing a swept coil solid.
         current_a: Required coil current in amperes.
         close_mode: Optional explicit closure mode ('arc_optimize' or 'direct'); None leaves path as extracted.
-        **extract_kwargs: Forwarded to ``extract_centerline``.
+        **extract_kwargs: Forwarded to ``ExtractCenterline``.
 
     Returns:
         Tuple of ``(builder, segments, summary_dict)``. The reconstructed
@@ -1208,8 +1208,8 @@ def coil_from_step_file(step_path, *, current_a: float, close_mode: str | None =
     """
     if not np.isfinite(current_a):
         raise ValueError(f"current_a must be finite, got {current_a}")
-    result = extract_centerline(os.fsdecode(step_path), **extract_kwargs)
-    builder, segs = to_coil_builder(result, current=float(current_a))
+    result = ExtractCenterline(os.fsdecode(step_path), **extract_kwargs)
+    builder, segs = ToCoilBuilder(result, current=float(current_a))
     gap_before = float(builder.gap)
     if close_mode is not None:
         builder.CloseLoop(mode=close_mode)
@@ -1227,5 +1227,5 @@ def coil_from_step_file(step_path, *, current_a: float, close_mode: str | None =
 
 # coil_builder_from_step / coil_builder_from_wire_step were removed
 # 2026-04-25.  The EM panel is CoilBuilder-only (.py); the PEEC
-# pipeline uses `extract_centerline` + `to_coil_builder` internally
+# pipeline uses `ExtractCenterline` + `ToCoilBuilder` internally
 # via `coil_from_cad.FilamentsFromStandardForTheExchangeOfProductModelData`.

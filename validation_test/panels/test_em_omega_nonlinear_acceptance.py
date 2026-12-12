@@ -47,7 +47,7 @@ class UniformSource:
     def ToWireSegments(self, n_arc=20):
         return [], None
 
-    def to_radia(self):
+    def ToRadia(self):
         return [radia.BackgroundField(lambda point: [0.0, 0.0, {b0}])]
 
 

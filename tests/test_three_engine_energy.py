@@ -126,6 +126,6 @@ def test_reduced_a_explicit_sparsecholesky_matches_direct_field(method):
             assert stats["converged"]
         if backend == "sparsecholesky":
             assert stats["direct_inverse"] == backend
-        fields.append(np.array(solver.get_B()(mesh(.3, .4, .5))))
+        fields.append(np.array(solver.GetFluxDensity()(mesh(.3, .4, .5))))
     assert np.linalg.norm(fields[0] - fields[1]) < 1e-8
 

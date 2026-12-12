@@ -262,7 +262,7 @@ def fem_build_coil(beta_rad=0.0):
     import radia
     up = _fem_coil_path(+1, beta_rad)
     lo = _fem_coil_path(-1, beta_rad)
-    return radia.Compound(up.to_radia() + lo.to_radia())
+    return radia.Compound(up.ToRadia() + lo.ToRadia())
 
 
 def _fem_footprint(z0, z1, beta):

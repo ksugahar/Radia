@@ -389,11 +389,11 @@ def test_heaviside_projection_chain_and_grayness_gate():
     gradient = np.array([1.0, -2.0, 0.5, 0.3, -0.7])
     step = 1e-7
     direction = np.array([0.2, -0.1, 0.3, -0.2, 0.1])
-    analytic = projection.chain(rho, gradient)@direction
-    fd = gradient@(projection.apply(rho+step*direction)
-                   - projection.apply(rho-step*direction))/(2*step)
+    analytic = projection.ApplyChainRule(rho, gradient)@direction
+    fd = gradient@(projection.Apply(rho+step*direction)
+                   - projection.Apply(rho-step*direction))/(2*step)
     np.testing.assert_allclose(analytic, fd, rtol=2e-8, atol=2e-10)
-    projected = projection.apply(rho)
+    projected = projection.Apply(rho)
     assert np.all(np.diff(projected)>0) and np.all((projected>=0)&(projected<=1))
     ready, metrics = IronOnlyVerificationReady([0., 0.02, .98, 1.])
     assert ready and metrics["intermediate_fraction"] == 0.0
@@ -435,7 +435,7 @@ def broken_problem(problem):
 
 def _objective_at(problem, s):
     with TaskManager():
-        gf, _ = problem.prob.solve(s, problem.f_state)
+        gf, _ = problem.prob.Solve(s, problem.f_state)
     return float(InnerProduct(problem.f_adj.vec, gf.vec))
 
 
@@ -768,7 +768,7 @@ def test_warm_start_reproduces_and_saves_iterations(problem):
 def test_native_jacobi_solver_satisfies_true_residual(problem):
     """Native convergence is checked against b-Ax, not its CG recurrence."""
     with TaskManager():
-        gf, _ = problem.prob.solve(
+        gf, _ = problem.prob.Solve(
             problem.s0, problem.f_state, tol=1e-10,
             solver="native-jacobi")
         _, operator, _ = problem.prob._system(problem.s0)
@@ -802,7 +802,7 @@ def test_native_batched_multi_rhs_is_row_major_and_true_residual(problem):
             residual.data = load.vec - operator * gf.vec
             relative = ng.Norm(residual) / ng.Norm(load.vec)
             assert relative < 1.1e-10
-        reference, _ = problem.prob.solve(
+        reference, _ = problem.prob.Solve(
             problem.s0, problem.f_state, tol=1e-10,
             solver="native-jacobi")
         reference_array = np.asarray(reference.vec.FV().NumPy(), dtype=float)
@@ -846,9 +846,9 @@ def test_dipole_point_inside_mesh_raises(problem):
 
 def test_wrong_design_vector_raises(problem):
     with pytest.raises(ValueError, match="entries"):
-        problem.prob.solve(np.ones(3), problem.f_state)
+        problem.prob.Solve(np.ones(3), problem.f_state)
     with pytest.raises(ValueError, match="positive"):
-        problem.prob.solve(np.zeros(problem.prob.n_el), problem.f_state)
+        problem.prob.Solve(np.zeros(problem.prob.n_el), problem.f_state)
 
 
 def test_broken_hdiv_interface_charge_preserves_uniform_field(
@@ -946,20 +946,20 @@ def test_helmholtz_filter_transpose_and_invariants(problem):
         rho = rng.uniform(0.2, 0.8, n_el)
         g = rng.standard_normal(n_el)
         # constants are exact fixed points (pure-Neumann Helmholtz)
-        np.testing.assert_allclose(filt.apply(np.ones(n_el)), 1.0, atol=1e-9)
+        np.testing.assert_allclose(filt.Apply(np.ones(n_el)), 1.0, atol=1e-9)
         # chain == transpose of apply: FD of g . apply(rho) per component
-        chain = filt.chain(g)
+        chain = filt.ApplyChainRule(g)
         h = 1e-6
         for e in [0, n_el // 2, n_el - 1]:
             rp = rho.copy(); rp[e] += h
             rm = rho.copy(); rm[e] -= h
-            fd = (g @ filt.apply(rp) - g @ filt.apply(rm)) / (2.0 * h)
+            fd = (g @ filt.Apply(rp) - g @ filt.Apply(rm)) / (2.0 * h)
             assert abs(fd - chain[e]) <= 1e-8 * max(1.0, abs(chain[e]))
         # smoothing: a spike loses amplitude; the P1 Helmholtz realization
         # undershoots slightly (measured -1.0e-3 here) -- the design loop
         # clips the filtered density with the piecewise-exact chain rule.
         spike = np.zeros(n_el); spike[n_el // 3] = 1.0
-        smoothed = filt.apply(spike)
+        smoothed = filt.Apply(spike)
         assert smoothed.max() < 0.9 and smoothed.min() > -5e-3
 
 
@@ -970,7 +970,7 @@ def test_native_linearize_matches_ngsolve_reference(problem):
                                       np.full(len(cpts), 1.0 / len(cpts)),
                                       axis=2, scale=MU0, bonus_intorder=10)
         s = problem.s0
-        lin = problem.prob.linearize(s, problem.f_state,
+        lin = problem.prob.Linearize(s, problem.f_state,
                                      [problem.f_adj, f_con])
         single = problem.prob.ObjectiveAndGradient(
             s, problem.f_state, f_con, solver="ngsolve-cg")
@@ -990,8 +990,8 @@ def test_optimize_density_constrained_monotone(problem):
                                       np.full(len(cpts), 1.0 / len(cpts)),
                                       axis=2, scale=MU0, bonus_intorder=10)
         rho0 = np.full(problem.prob.n_el, 0.5)
-        lin0 = problem.prob.linearize(
-            MapDensityToInverseSusceptibility(filt.apply(rho0), 100.0), problem.f_state,
+        lin0 = problem.prob.Linearize(
+            MapDensityToInverseSusceptibility(filt.Apply(rho0), 100.0), problem.f_state,
             [problem.f_adj, f_con])
         target = float(lin0.values[1])
         result = OptimizeDensity(
@@ -1049,7 +1049,7 @@ def test_optimize_density_deep_restoration_prioritizes_feasibility():
         n_el = 2
         element_volumes = np.ones(2)
 
-        def linearize(self, s, state_load, loads, **kwargs):
+        def Linearize(self, s, state_load, loads, **kwargs):
             chi = 1.0 / np.asarray(s, dtype=float)
             rho = (chi - CHI_MIN) / (chi_iron - CHI_MIN)
             # Objective and constraint both increase with rho[0].  Reaching
@@ -1081,7 +1081,7 @@ def test_deep_restoration_reduces_worst_band_normalized_violation():
         n_el = 2
         element_volumes = np.ones(2)
 
-        def linearize(self, s, state_load, loads, **kwargs):
+        def Linearize(self, s, state_load, loads, **kwargs):
             chi = 1.0 / np.asarray(s, dtype=float)
             rho = (chi - CHI_MIN) / (chi_iron - CHI_MIN)
             grad0 = np.array([
@@ -1146,7 +1146,7 @@ def test_optimize_density_applies_projection_and_reports_discreteness():
         n_el = 2
         element_volumes = np.ones(2)
 
-        def linearize(self, s, state_load, loads, **kwargs):
+        def Linearize(self, s, state_load, loads, **kwargs):
             chi = 1.0/np.asarray(s, dtype=float)
             material_rho = (chi-CHI_MIN)/(chi_iron-CHI_MIN)
             grad_s = np.array([-(chi[0]**2)/(chi_iron-CHI_MIN), 0.0])
@@ -1178,17 +1178,17 @@ def test_optimize_density_uses_periodic_reduced_variables_and_full_checkpoints()
 
         matrix = np.diag([1.0, 0.5])
 
-        def apply(self, values):
+        def Apply(self, values):
             return self.matrix @ np.asarray(values, dtype=float)
 
-        def chain(self, gradient):
+        def ApplyChainRule(self, gradient):
             return self.matrix.T @ np.asarray(gradient, dtype=float)
 
     class LinearProblem:
         n_el = 2
         element_volumes = np.ones(2)
 
-        def linearize(self, s, state_load, loads, **kwargs):
+        def Linearize(self, s, state_load, loads, **kwargs):
             chi = 1.0/np.asarray(s, dtype=float)
             material_rho = (chi-CHI_MIN)/(chi_iron-CHI_MIN)
             material_states.append(material_rho.copy())
@@ -1229,7 +1229,7 @@ def test_optimize_density_rejects_projected_volume_over_budget():
         n_el = 2
         element_volumes = np.ones(2)
 
-        def linearize(self, s, state_load, loads, **kwargs):
+        def Linearize(self, s, state_load, loads, **kwargs):
             raise AssertionError("an infeasible projected design must fail before solve")
 
     with pytest.raises(ValueError, match="projected iron volume budget"):
@@ -1247,7 +1247,7 @@ def test_optimize_density_retries_nonconverged_trial_with_smaller_move():
         n_el = 2
         element_volumes = np.ones(2)
 
-        def linearize(self, s, state_load, loads, **kwargs):
+        def Linearize(self, s, state_load, loads, **kwargs):
             chi = 1.0 / np.asarray(s, dtype=float)
             rho = (chi - CHI_MIN) / (chi_iron - CHI_MIN)
             if rho[0] > 0.575:
@@ -1289,11 +1289,11 @@ def test_iron_only_extraction_and_ersatz_band(problem):
         assert abs(V_new - V_kept) / V_kept < 1e-12
         assert hemi.ne == int(keep.sum())
         prob_h = DensityAdjointVIM(ng.HDiv(hemi, order=1), eps=1e-7)
-        gf, _ = prob_h.solve(np.full(prob_h.n_el, 1.0 / 100.0),
+        gf, _ = prob_h.Solve(np.full(prob_h.n_el, 1.0 / 100.0),
                              UniformFieldLoad(prob_h.fes, (0, 0, 1.0)))
         Mz_extracted = float(ng.Integrate(gf[2], hemi)) / V_new
         s_bin = np.where(keep, 1.0 / 100.0, 1.0 / CHI_MIN)
-        gf_b, _ = problem.prob.solve(s_bin, problem.f_state)
+        gf_b, _ = problem.prob.Solve(s_bin, problem.f_state)
         vals = np.asarray(ng.Integrate(gf_b[2], problem.mesh,
                                        element_wise=True), float)
         Mz_embedded = float(vals[keep].sum() / V_kept)

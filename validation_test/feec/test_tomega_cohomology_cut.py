@@ -39,7 +39,7 @@ def _solve_tomega_wire(I=100.0, R_out=0.05, r_w=0.005, L=0.10, maxh=0.008,
         solver = CohomologyCutSolver()
         b1 = solver.SetupFromMesh(mesh)
         solver.solve([I], dirichlet="outer", order=order)
-        H = solver.get_H()
+        H = solver.GetFieldStrength()
 
         rs = np.linspace(1.6 * r_w, 0.8 * R_out, 8)
         errs = []

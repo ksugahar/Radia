@@ -106,7 +106,7 @@ def test_mixed_cubit_mesh_matches_the_gmsh_writer_nodes(tmp_path):
     assert set(info["elements"]) == {"CHEXA", "CTETRA", "CPYRAM"}, info
 
     msh = tmp_path / "mixed.msh"
-    GmshPostExport(mesh).write_mesh(str(msh))
+    GmshPostExport(mesh).WriteMesh(str(msh))
     keep = {12: (17, 20), 14: (7, 5), 11: (11, 10)}  # Hex27->20, Pyr14->5, Tet10
     trunc = tmp_path / "mixed_trunc.msh"
     gmsh.initialize(["-nt", "1"])

@@ -28,7 +28,7 @@ from .accelerator_fundamentals_knowledge import (
 TOPICS: dict[str, str] = {
     "overview":             "Accelerator electromagnet analysis pipeline architecture",
     "coilbuilder":          "CoilBuilder API: AddStraight/AddArc + close optimization, "
-                             "mirror/RotateCopies for symmetry, to_radia for Biot-Savart Hs",
+                             "mirror/RotateCopies for symmetry, ToRadia for Biot-Savart Hs",
     "kelvin_workflow":      "Kelvin transform open-boundary workflow: Cubit hex mesh + "
                              "ACIS callbackgeometry curving + NGSolve Omega-reduced",
     "hantila":              "Hantila polarization method: B = mu_0(1+alpha)H + mu_0*R, "
@@ -63,7 +63,7 @@ CoilBuilder (Radia)
   AddStraight() / AddArc() -> continuous path (beam optics style)
   close() -> multi-variable optimization for loop closure
   mirror() / RotateCopies() -> symmetry (dipole, quadrupole)
-  to_radia() -> Biot-Savart source Hs (NO coil mesh needed)
+  ToRadia() -> Biot-Savart source Hs (NO coil mesh needed)
   write_step() -> GMSH visualization
        |
        | Hs (analytical, Biot-Savart)
@@ -201,7 +201,7 @@ coil = (CoilBuilder(current=2000)
 
 | Method | Returns | Use Case |
 |--------|---------|----------|
-| `to_radia()` | List of Radia objects | Audited solid-current comparison source |
+| `ToRadia()` | List of Radia objects | Audited solid-current comparison source |
 | `ToOpenCascade()` | OCC shape | STEP export, visualization |
 | `write_step(path)` | None (writes file) | GMSH overlay |
 | `ToWireSegments()` | (segments, current) | Wire model for panels |
@@ -223,7 +223,7 @@ implementation and is compared through a separate constitutive-response gate.
 
 ## Loft Field Routing
 
-`to_radia()` accepts constant rectangular straight/arc solids; unsupported
+`ToRadia()` accepts constant rectangular straight/arc solids; unsupported
 profiles and lofts must not be omitted or replaced with bounding rectangles.
 For matching rectangular or circular straight lofts and positive-angle arc lofts, use
 `ToRadiaLoftFilaments(nw, nh, n_arc=64)` explicitly. This is a native
@@ -251,7 +251,7 @@ use centered endpoint sections; arc lofts interpolate circularly placed
 sections through `ToOpenCascadeShape()`. Arc CAD requires `0 < angle < 360`,
 `n_sub >= 4`, positive dimensions and a clear inner radius. Refine `n_sub`
 for CAD geometry convergence and verify analytic volume and STEP round trips.
-CAD export does not make `to_radia()` support native solid loft fields.
+CAD export does not make `ToRadia()` support native solid loft fields.
 Circular field sampling uses an equal-area radial/angular grid; refine both
 section counts and arc chords, and validate against an independent integral.
 
@@ -343,7 +343,7 @@ if not clearance["passed"]:
 
 If the optional Radia solid-current representation is used for an independent
 field check, compare it with the canonical filament source at beam-region
-points first. `to_radia()` now chooses arc subdivisions adaptively, but the
+points first. `ToRadia()` now chooses arc subdivisions adaptively, but the
 audit remains the acceptance gate:
 
 ```python
@@ -496,7 +496,7 @@ mu_cf = mesh.MaterialCF({
 coeff = mu_cf * kelvin_weight
 
 # Coil source field (Biot-Savart, no mesh needed)
-coil_objs = coil_builder.to_radia()
+coil_objs = coil_builder.ToRadia()
 Hs = radia.FieldCoefficient(radia.Compound(coil_objs), 'h')
 
 # Omega-reduced formulation

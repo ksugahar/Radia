@@ -49,8 +49,8 @@ from radia import MU0 as _MU0
 PI = math.pi
 
 __all__ = [
-    "TubeExtent", "RadialGradientMuCoefficientFunction", "assemble_response", "solve_lambda",
-    "helicity_relative", "extract_wires", "FluxDensityZSegments", "FluxDensityZRadia",
+    "TubeExtent", "RadialGradientMuCoefficientFunction", "AssembleResponse", "SolveLambda",
+    "HelicityRelative", "ExtractWires", "FluxDensityZSegments", "FluxDensityZRadia",
     "WriteWiresGmshMesh", "DesignVolumeCoil", "MU0",
 ]
 
@@ -93,7 +93,7 @@ def RadialGradientMuCoefficientFunction():
 # ----------------------------------------------------------------------
 # Stage A: linear inverse design (ACA+TSVD) for the foliated lambda
 # ----------------------------------------------------------------------
-def assemble_response(mesh, fes, targets):
+def AssembleResponse(mesh, fes, targets):
     """Dense M x N Biot-Savart response A[i,j] = Bz at target i from basis j.
 
     Since grad(mu)_z = 0,
@@ -116,12 +116,12 @@ def assemble_response(mesh, fes, targets):
     return A
 
 
-def solve_lambda(mesh, fes, targets, b0, aca_eps=1e-10):
+def SolveLambda(mesh, fes, targets, b0, aca_eps=1e-10):
     """Least-norm foliated lambda for uniform axial Bz=b0 at the targets.
 
     Returns (gf_lambda, k_aca, fit_res)."""
     M, N = len(targets), fes.ndof
-    A = assemble_response(mesh, fes, targets)
+    A = AssembleResponse(mesh, fes, targets)
     res = ACATruncatedSingularValueDecomposition(M, N, lambda i, j: A[i, j],
                    modes=M, kmax=M, aca_eps=aca_eps)
     lam = PseudoInverseSolve(res, np.full(M, b0))
@@ -131,7 +131,7 @@ def solve_lambda(mesh, fes, targets, b0, aca_eps=1e-10):
     return gf, int(res.k_aca), fit_res
 
 
-def helicity_relative(mesh, T_cf, order=3):
+def HelicityRelative(mesh, T_cf, order=3):
     """H_rel = |int T . curl T| / (||T|| ||curl T||) in [0,1] for a CF T.
 
     ~0 => Clebsch-representable (clean level-set wire extraction possible);
@@ -159,7 +159,7 @@ def _sample_cylinder(mesh, gf, r_k, zl, nphi, nz):
     return phis, zs, LAM
 
 
-def extract_wires(mesh, gf, r0, r1, zl, n_leaves, rings_per_span,
+def ExtractWires(mesh, gf, r0, r1, zl, n_leaves, rings_per_span,
                   nphi=49, nz=41):
     """Contour lambda on each mu-leaf cylinder at GLOBAL equal-Delta-lambda.
 
@@ -302,13 +302,13 @@ def DesignVolumeCoil(mesh, target_bz=1.0e-3, n_leaves=3, fes_order=2,
     zt = np.linspace(-0.6 * zl, 0.6 * zl, int(n_targets))
     targets = [(0.0, 0.0, float(zz)) for zz in zt]
 
-    gf, k_aca, fit_res = solve_lambda(mesh, fes, targets, target_bz, aca_eps)
+    gf, k_aca, fit_res = SolveLambda(mesh, fes, targets, target_bz, aca_eps)
 
     # helicity gate (radial foliation T = lambda*grad(mu) is Clebsch -> ~0)
     T_cf = gf * RadialGradientMuCoefficientFunction()
-    h_rel = helicity_relative(mesh, T_cf)
+    h_rel = HelicityRelative(mesh, T_cf)
 
-    wires, currents = extract_wires(mesh, gf, r0, r1, zl, n_leaves,
+    wires, currents = ExtractWires(mesh, gf, r0, r1, zl, n_leaves,
                                     rings_per_span, nphi, nz)
     bz_wire = FluxDensityZSegments(wires, currents, targets)
     bz_rad = FluxDensityZRadia(wires, currents, targets)

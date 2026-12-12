@@ -43,7 +43,7 @@ class HybridSurfaceTopology:
         return csr_matrix((data, (rows, cols)),
                           shape=(len(self.nodes), m))
 
-    def solve_reference(self, frequency, resistance, inductance,
+    def SolveReference(self, frequency, resistance, inductance,
                         port_current=1.0, emf=None):
         """Small dense MNA reference solve; return branch currents and KCL.
 
@@ -302,5 +302,5 @@ def BuildHybridSurfaceTopologyFromStraightPrismStep(
                    "n_stations": graph.n_stations,
                    "lane_grading": lane_grading if analysis.fins else "uniform",
                    "n_outline": int(n_outline),
-                   "fin_analysis": analysis.as_dict(),
+                   "fin_analysis": analysis.AsDictionary(),
                    "section_analysis": analysis}

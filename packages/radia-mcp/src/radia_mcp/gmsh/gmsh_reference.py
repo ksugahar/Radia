@@ -266,7 +266,7 @@ view index. `run` creates a new view and returns its tag (or -1 on error).
 ## Canonical post-processing workflow (lab-style)
 
 The solver consumes checked Cubit/Netgen `.vol`. Produce the derived MSH 4.2
-mesh with the existing `GmshPostExport.write_mesh` or `.write` API from
+mesh with the existing `GmshPostExport.WriteMesh` or `.write` API from
 `radia.gmsh_post_export`; generic Netgen mesh-format export is not this
 post-processing contract. Post physical groups describe the exported result,
 not the solver label contract.

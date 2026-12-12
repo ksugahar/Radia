@@ -54,7 +54,7 @@ def create_beam_steering_builder():
 def create_beam_steering_coil():
 	"""Original solid-current object contract, using the same shared geometry."""
 	builder = create_beam_steering_builder()
-	coil_segments = builder.to_radia()
+	coil_segments = builder.ToRadia()
 
 	# Combine all coils
 	coils_container = radia.Compound(coil_segments)

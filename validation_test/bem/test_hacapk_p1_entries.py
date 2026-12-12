@@ -168,7 +168,7 @@ def test_explicit_genus0_on_demand_matches_retained_dense_body(panel):
                 use_intree_bem=True,use_intree_hacapk=True,intree_geom_order=1,
                 intree_regular_quad_degree=7,intree_singular_n_q=6,
                 hacapk_construction='on-demand' if compressed else 'auto')
-            outputs.append(solver.solve_hacapk(-ng.z,impedance,omega,
+            outputs.append(solver.SolveHACApK(-ng.z,impedance,omega,
                 tol=1e-12,maxiter=500,restart=100))
     old,new=outputs
     for key in ('H_t_rms','P_density','area'):

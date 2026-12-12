@@ -170,7 +170,7 @@ def induction_heating_esim(topic: str = "all") -> str:
             "per_element"          - --esim-per-panel: when it pays off,
                                      convergence caveats, backend restrictions
             "convergence"          - --esim-relax tuning, reading esim_history
-            "json_output"          - Output JSON schema (esim_history, etc.)
+            "JavaScriptObjectNotationOutput"          - Output JSON schema (esim_history, etc.)
             "troubleshooting"      - Common errors + sanity checks
             "scalar_vs_vector_bem" - Why scalar BIE-SIBC + curved Tri6 is
                                      the right combination (vs vector BEM-A

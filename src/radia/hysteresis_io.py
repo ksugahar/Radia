@@ -8,7 +8,7 @@ Functions:
     _load_hys(filepath)              - tabulated .hys hysteresis reader
     LoadHierarchicalDataFormat5(filepath)              - HDF5 branch reader (Potter-Schmulian)
     BuildShapeFunctions(loops, K) - ShapeFunction.m port
-    play_hysteron(f_k, Bx, By, eta, px, py) - PlayHysteron.m port (verification)
+    PlayHysteron(f_k, Bx, By, eta, px, py) - PlayHysteron.m port (verification)
     _convert_play_to_energy(eta, f_k_tables)  - B-input Play -> energy params
     HysteresisToRadia(filepath, K)       - One-step .hys -> Radia params
 """
@@ -276,7 +276,7 @@ def BuildShapeFunctions(loops, dB=None):
 # PlayHysteron.m port (for verification)
 # =====================================================================
 
-def play_hysteron(f_k_interps, Bx, By, eta, px, py):
+def PlayHysteron(f_k_interps, Bx, By, eta, px, py):
     """B-input Play operator (vector). Port of PlayHysteron.m.
 
     Parameters

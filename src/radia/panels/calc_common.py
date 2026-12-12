@@ -348,7 +348,7 @@ def detect_kelvin_offset(mesh):
 # ESIM / SIBC Solver
 # ============================================================
 
-def get_bh_curve(material="steel", bh_file=None):
+def GetFluxDensityFieldStrengthCurve(material="steel", bh_file=None):
     """Get BH curve data for material.
 
     Delegates to :class:`EMMaterial`.  Kept for backward compatibility.
@@ -357,7 +357,7 @@ def get_bh_curve(material="steel", bh_file=None):
     return mat.GetFluxDensityFieldStrengthCurve()
 
 
-def create_esim_solver(material="steel", frequency=7000, sigma=2e6,
+def CreateESIMSolver(material="steel", frequency=7000, sigma=2e6,
                        half_thickness=0.010, geometry='cylinder',
                        bh_file=None):
     """Create ESIMFiniteSlabSolver with appropriate material settings.

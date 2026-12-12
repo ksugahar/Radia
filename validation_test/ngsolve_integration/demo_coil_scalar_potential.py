@@ -216,8 +216,8 @@ def main():
     # Step 4: Compare fields
     print()
     print("4. Comparing coil-only vs FEM-corrected (with iron core):")
-    B_cf = solver.get_B()
-    H_cf = solver.get_H()
+    B_cf = solver.GetFluxDensity()
+    H_cf = solver.GetFieldStrength()
 
     from ngsolve import CF, sqrt as ngsqrt
 
@@ -251,7 +251,7 @@ def main():
     # Step 5: Project to HDiv
     print()
     print("5. Projecting B to HDiv space (div(B)=0)...")
-    B_hdiv = solver.project_to_hdiv()
+    B_hdiv = solver.ProjectToHDiv()
     print(f"   HDiv DOFs: {B_hdiv.space.ndof}")
 
     # Step 6: GMSH export

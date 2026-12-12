@@ -418,7 +418,7 @@ The source audit found no route difference:
 | Closure | closed; 0.0 mm gap | closed loop |
 | Racetrack radius/width | 22.5 / 35 mm | inner/outer radii 5 / 40 mm |
 
-Both routes used the same `CoilBuilder.to_radia` solid-current field in the
+Both routes used the same `CoilBuilder.ToRadia` solid-current field in the
 iron. The coil is therefore not a current explanation for the discrepancy.
 
 ## 3. Cubit and HEX/TET cross-check

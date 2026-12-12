@@ -25,7 +25,7 @@ IMA string '-x+z'.  Pass --ima <string> to override.  Pre-2026-04-25
 samples that omit the sym_*_* sidesets work unchanged -- auto-detect
 yields '' which is "no IMA".
 
-Coil is NOT meshed -- Biot-Savart analytical source via CoilBuilder.to_radia().
+Coil is NOT meshed -- Biot-Savart analytical source via CoilBuilder.ToRadia().
 
 Mesh interface:
   This script takes a Netgen .vol file via --vol (not .cub5).  The .vol
@@ -50,7 +50,7 @@ if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
 from calc_common import (MU_0, SetupPaths,
-                          get_bh_curve, progress, ComputeMain,
+                          GetFluxDensityFieldStrengthCurve, progress, ComputeMain,
                           EMMaterial, AddMaterialArguments)
 
 
@@ -211,7 +211,7 @@ def solve_hdiv(coil_script="", vol_file="",
     _log("COIL:loading script")
     coil = _load_coil_script(coil_script)
     current = coil.current
-    radia_coil_objs = coil.to_radia()
+    radia_coil_objs = coil.ToRadia()
     coil_container = radia.Compound(radia_coil_objs)
     _log(f"COIL:{len(radia_coil_objs)} Radia objects, I={current}A")
 

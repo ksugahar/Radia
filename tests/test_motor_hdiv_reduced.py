@@ -34,7 +34,7 @@ def test_motor_design_builds_hdiv_reduced_cli_command():
         hdiv_order=2,
     )
 
-    command = spec.build_command(python="python", panels_dir="panels")
+    command = spec.BuildCommand(python="python", panels_dir="panels")
 
     assert any("calc_motor_hdiv_reduced.py" in part for part in command)
     assert command[command.index("--mu-r") + 1] == "1200"
@@ -43,24 +43,24 @@ def test_motor_design_builds_hdiv_reduced_cli_command():
     assert command[command.index("--msh-output") + 1].endswith(
         "rotor_motor_hdiv_reduced.msh"
     )
-    assert spec.visible_fields() >= {
+    assert spec.VisibleFields() >= {
         "rotor_vol", "hdiv_h_amplitude", "r_airgap_mid", "energy_delta_deg"
     }
-    assert "hdiv_order" in spec.visible_fields()
-    assert "vol" not in spec.visible_fields()
+    assert "hdiv_order" in spec.VisibleFields()
+    assert "vol" not in spec.VisibleFields()
     defaults = MotorDesignSpec(
-        analysis=ANALYSIS_HDIV_REDUCED, rotor_vol="rotor.vol").build_command(
+        analysis=ANALYSIS_HDIV_REDUCED, rotor_vol="rotor.vol").BuildCommand(
             python="python", panels_dir="panels")
     assert defaults[defaults.index("--mu-r") + 1] == "1000.0"
     assert defaults[defaults.index("--H-amplitude") + 1] == "80000.0"
     with pytest.raises(ValueError, match="Unknown motor analysis"):
-        MotorDesignSpec(analysis="unknown").visible_fields()
+        MotorDesignSpec(analysis="unknown").VisibleFields()
 
 
 def test_motor_spatial_modes_declare_gmsh_output():
     transient = MotorDesignSpec(
         analysis=ANALYSIS_TRANSIENT, vol="motor.vol"
-    ).build_command(python="python", panels_dir="panels")
+    ).BuildCommand(python="python", panels_dir="panels")
     assert transient[transient.index("--msh-output") + 1].endswith(
         "motor_motor_transient.msh"
     )
@@ -70,7 +70,7 @@ def test_motor_spatial_modes_declare_gmsh_output():
         lamination_mode="global",
         vol="motor.vol",
         em_table="em.json",
-    ).build_command(python="python", panels_dir="panels")
+    ).BuildCommand(python="python", panels_dir="panels")
     assert global_lamination[
         global_lamination.index("--msh-output") + 1
     ].endswith("motor_motor_lamination.msh")
@@ -78,13 +78,13 @@ def test_motor_spatial_modes_declare_gmsh_output():
     cell = MotorDesignSpec(
         analysis=ANALYSIS_LAMINATION,
         lamination_mode="cell",
-    ).build_command(python="python", panels_dir="panels")
+    ).BuildCommand(python="python", panels_dir="panels")
     assert "--msh-output" not in cell
     for command in (transient, global_lamination, cell):
         assert command[command.index("--linear-solver") + 1] == "sparsecholesky"
     for analysis in (ANALYSIS_TRANSIENT, ANALYSIS_LAMINATION):
         with pytest.raises(ValueError, match="require sparsecholesky"):
-            MotorDesignSpec(analysis=analysis, linear_solver="pardiso").build_command()
+            MotorDesignSpec(analysis=analysis, linear_solver="pardiso").BuildCommand()
 
 
 def test_native_planar_field_cf_matches_explicit_frame_transform():

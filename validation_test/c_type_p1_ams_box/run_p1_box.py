@@ -192,7 +192,7 @@ class PiecewiseLinearIronLaw:
         h = np.where(b > self._b[-1], self._h[-1] + NU0*(b-self._b[-1]), h)
         return np.divide(h, b, out=np.full_like(b, self.nu_initial), where=b > 0)
 
-    def differential_reluctivity(self, magnitude):
+    def DifferentialReluctivity(self, magnitude):
         b = np.asarray(magnitude, dtype=float)
         if not np.isfinite(b).all() or np.any(b < 0):
             raise ValueError("finite nonnegative flux magnitude required")
@@ -610,7 +610,7 @@ class ReducedAP1Box:
         if law is None:
             return
         # Newton rank-one coefficient (dH/dB - nu)/|B|^2 and the element field.
-        dhdb = law.differential_reluctivity(magnitude)
+        dhdb = law.DifferentialReluctivity(magnitude)
         safe = np.where(magnitude > 1.0e-9, magnitude, 1.0)
         q = np.where(magnitude > 1.0e-9, (dhdb - nu_iron) / (safe * safe), 0.0)
         q_values = self.q_gf.vec.FV().NumPy()
@@ -977,7 +977,7 @@ def coil_current_phi(mesh: ng.Mesh, coil_manifest: dict, cut_radius: float | Non
     section's half diagonal and the in-plane distance to the opposite leg, so
     the plane's second crossing of the loop is excluded.
     """
-    from radia.meshed_current import solve_closed_coil_current_phi
+    from radia.meshed_current import SolveClosedCoilCurrentPhi
 
     centre = np.asarray(coil_manifest["centre_m"], dtype=float)
     leg_x = 0.5 * float(coil_manifest["straight_x_m"]) + float(coil_manifest["radius_m"])
@@ -991,7 +991,7 @@ def coil_current_phi(mesh: ng.Mesh, coil_manifest: dict, cut_radius: float | Non
         raise ValueError(f"cut radius must lie in ({half_diagonal:.4g}, {opposite:.4g}) m")
     origin = centre + np.array([leg_x, 0.0, 0.0])
     with ng.TaskManager():
-        result = solve_closed_coil_current_phi(
+        result = SolveClosedCoilCurrentPhi(
             mesh, current_A=float(coil_manifest["current_A"]), cut_origin=origin,
             cut_normal=(0.0, 1.0, 0.0), cut_radius_m=radius, materials=("coil",))
     result["cut"] = {"origin_m": origin.tolist(), "normal": [0.0, 1.0, 0.0], "radius_m": radius}

@@ -81,7 +81,7 @@ def main():
         order=0, intorder=5,
     )
 
-    ngbem_solver.assemble()
+    ngbem_solver.Assemble()
     t_assemble_ngbem = time.perf_counter() - t0_ngbem
 
     print("  n_loop (edges):  %d" % ngbem_solver.n_loop)
@@ -139,7 +139,7 @@ def main():
     parser = FastHenryParser()
     parser.ParseString(inp_text)
 
-    summary = parser.get_summary()
+    summary = parser.GetSummary()
     print("  Model: %s" % str(summary))
 
     builder = parser.ToPEECBuilder()

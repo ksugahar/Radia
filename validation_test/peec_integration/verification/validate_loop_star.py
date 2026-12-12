@@ -100,7 +100,7 @@ def test_module_import():
         record("import LoopStarTransform", "FAIL", str(e))
 
     try:
-        from radia.ngsbem_interface import NGBEMBridge, extract_edge_geometry
+        from radia.ngsbem_interface import NGBEMBridge, ExtractEdgeGeometry
         record("import NGBEMBridge", "PASS")
     except ImportError as e:
         record("import NGBEMBridge", "FAIL", str(e))
@@ -415,12 +415,12 @@ def test_divergence_free():
         record("divergence-free", "SKIP", "ngbem not installed")
         return
 
-    from radia.ngsbem_peec import NGBEMPEECSolver, create_plate_mesh
+    from radia.ngsbem_peec import NGBEMPEECSolver, CreatePlateMesh
     from radia.ngsbem_interface import LoopStarTransform
 
-    mesh = create_plate_mesh(0.01, 0.001, 0.003)
+    mesh = CreatePlateMesh(0.01, 0.001, 0.003)
     solver = NGBEMPEECSolver(mesh, sigma=5.8e7, thickness=1e-3)
-    solver.assemble()
+    solver.Assemble()
 
     ls = LoopStarTransform(mesh)
 
@@ -460,12 +460,12 @@ def test_l_matrix_blocks():
         record("L blocks", "SKIP", "ngbem not installed")
         return
 
-    from radia.ngsbem_peec import NGBEMPEECSolver, create_plate_mesh
+    from radia.ngsbem_peec import NGBEMPEECSolver, CreatePlateMesh
     from radia.ngsbem_interface import LoopStarTransform
 
-    mesh = create_plate_mesh(0.01, 0.001, 0.003)
+    mesh = CreatePlateMesh(0.01, 0.001, 0.003)
     solver = NGBEMPEECSolver(mesh, sigma=5.8e7, thickness=1e-3)
-    solver.assemble()
+    solver.Assemble()
 
     ls = LoopStarTransform(mesh)
 
@@ -530,12 +530,12 @@ def test_bridge_loop_star():
         record("bridge loop-star", "SKIP", "ngbem not installed")
         return
 
-    from radia.ngsbem_peec import NGBEMPEECSolver, create_plate_mesh
+    from radia.ngsbem_peec import NGBEMPEECSolver, CreatePlateMesh
     from radia.ngsbem_interface import NGBEMBridge
 
-    mesh = create_plate_mesh(0.01, 0.001, 0.003)
+    mesh = CreatePlateMesh(0.01, 0.001, 0.003)
     solver = NGBEMPEECSolver(mesh, sigma=5.8e7, thickness=1e-3)
-    solver.assemble()
+    solver.Assemble()
 
     bridge = NGBEMBridge(solver, port_spec='auto')
     topo = bridge.ToTopologyDictionary(decompose_loop_star=True)
@@ -579,8 +579,8 @@ def test_bridge_loop_star():
 
     # Check transform object is accessible
     ls_transform = ls_data['transform']
-    ls_transform.print_summary()
-    record("print_summary works", "PASS")
+    ls_transform.PrintSummary()
+    record("PrintSummary works", "PASS")
 
 
 # =====================================================================

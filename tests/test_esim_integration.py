@@ -253,7 +253,7 @@ def test_workpiece_power_distribution_uses_converged_esi_table():
         panel.H_tangential = surface_field + 0j
 
     p_density, q_density = workpiece.esi_table.GetPowerLoss(surface_field)
-    summary = workpiece.get_summary()
+    summary = workpiece.GetSummary()
     distribution = workpiece.GetPowerDistribution()
 
     assert summary['P_total'] == pytest.approx(

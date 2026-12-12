@@ -40,7 +40,7 @@ _DEMO_VOL = _SAMPLES / "ih_fem_kelvin_demo.vol"
 
 
 # ----------------------------------------------------------------------
-# 3. shared application DesignSpec build_command <-> calc argparse
+# 3. shared application DesignSpec BuildCommand <-> calc argparse
 # ----------------------------------------------------------------------
 
 

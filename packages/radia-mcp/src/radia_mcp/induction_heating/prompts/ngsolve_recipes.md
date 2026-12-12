@@ -18,7 +18,7 @@ The implemented surface equation is
 `(0.5 M - DL + gamma SL M^-1 K) phi = rhs`, with a mean-potential
 Lagrange multiplier and uniform `gamma = Z_s / (1j omega mu0)`.
 Use the assembled solver's `solve(phi_inc, Z_s, omega)` for dense solving,
-`solve_hacapk(...)` for its assembled HACApK operator, or
+`SolveHACApK(...)` for its assembled HACApK operator, or
 `SolveIterative(...)` for its matrix-free operator. Iterative paths use GMRES,
 not HCurl AMS or COCR. Caller owns NGSolve TaskManager where required.
 

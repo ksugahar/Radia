@@ -99,7 +99,7 @@ def test_coilbuilder_incident_multipoles_use_same_observation_rows():
         points, weights = PlanarOrbitMultipoleObservations(
             item.orbit, sample_radius=radius)
         expected.append(np.einsum(
-            "rpc,pc->r", weights, source.b_field(points)))
+            "rpc,pc->r", weights, source.FluxDensityField(points)))
 
     actual = IncidentMultiOrbitMultipoleResponse(
         source, objective, sample_radius=radius)

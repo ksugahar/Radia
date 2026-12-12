@@ -100,7 +100,7 @@ class CurvilinearObservationTube:
     def transverse_point_count(self) -> int:
         return int(self.transverse_offsets.shape[0])
 
-    def global_points(self) -> np.ndarray:
+    def GlobalPoints(self) -> np.ndarray:
         """Return points with shape ``(station, transverse point, xyz)``."""
         x = self.transverse_offsets[:, 0]
         y = self.transverse_offsets[:, 1]
@@ -212,7 +212,7 @@ def SampleFieldEngine(
     engine: MagnetFieldEngine, tube: CurvilinearObservationTube
 ) -> MagnetFieldSample:
     """Evaluate one engine once on the complete common observation tube."""
-    points = tube.global_points()
+    points = tube.GlobalPoints()
     b_global = _evaluate_vector_field(
         f"{engine.name}.B", engine.magnetic_flux_density, points)
     b_local = tube._vectors_to_local(b_global)
@@ -344,7 +344,7 @@ def TransverseMultipoleSpectrum(
     return coefficients.T
 
 
-def radial_field_index(radius_m, main_field_t) -> tuple[np.ndarray, np.ndarray]:
+def RadialFieldIndex(radius_m, main_field_t) -> tuple[np.ndarray, np.ndarray]:
     """Return centered ``d log|B| / d log r`` on a positive radial line."""
     radius = np.asarray(radius_m, dtype=float).reshape(-1)
     field = np.asarray(main_field_t, dtype=float).reshape(-1)

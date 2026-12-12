@@ -560,7 +560,7 @@ class UnifiedSurfaceSolver:
         self._n_stars_d = P_dd.shape[0]
         self._P_cd = np.asarray(P_cd) if P_cd is not None else None
 
-    def set_magnetic_material(self, N: np.ndarray, mu_r: complex = 1000.0,
+    def SetMagneticMaterial(self, N: np.ndarray, mu_r: complex = 1000.0,
                                L_Lm: Optional[np.ndarray] = None):
         """
         Set magnetic material matrices.

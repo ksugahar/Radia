@@ -38,7 +38,7 @@ from dataclasses import dataclass
 try:
     from .relaxation_basis_library import (
         # Debye family (RC parallel)
-        debye, cole_cole, ColeDavidson, HavriliakNegami, _debye_two_site,
+        debye, ColeCole, ColeDavidson, HavriliakNegami, _debye_two_site,
         # CPE (RC ladder)
         cpe, _cpe_bounded,
         # Diffusion (RC ladder)
@@ -59,7 +59,7 @@ try:
 except ImportError:  # pragma: no cover - keeps direct script execution usable
     from relaxation_basis_library import (
     # Debye family (RC parallel)
-    debye, cole_cole, ColeDavidson, HavriliakNegami, _debye_two_site,
+    debye, ColeCole, ColeDavidson, HavriliakNegami, _debye_two_site,
     # CPE (RC ladder)
     cpe, _cpe_bounded,
     # Diffusion (RC ladder)
@@ -400,7 +400,7 @@ class UniversalRelaxationNetwork(nn.Module):
             alpha = torch.sigmoid(self.cc_alpha_raw) * 0.8 + 0.2  # [0.2, 1.0]
             weights = self._get_weight(self.cc_weight_mag, self.cc_weight_phase)
             for k in range(self.config.n_cole_cole):
-                basis_contrib = weights[k] * cole_cole(omega_norm, tau[k], alpha[k])
+                basis_contrib = weights[k] * ColeCole(omega_norm, tau[k], alpha[k])
                 if attention is not None:
                     basis_contrib = basis_contrib * attention[:, basis_idx]
                     basis_idx += 1

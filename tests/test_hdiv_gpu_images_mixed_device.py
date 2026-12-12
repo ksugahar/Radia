@@ -310,7 +310,7 @@ def test_operator_and_solve_equal_the_folded_cpu_equation(meshes, request, prepa
 
 @pytest.mark.parametrize("name,order,images,applied", [("sector", 1, dict(image_cyclic=8), (0.0, 0.0, 1e5)), ("cut", 2, dict(image="-x"), (1e5, 0.0, 0.0))])
 def test_nonlinear_solve_matches_the_explicit_copies(meshes, request, prepared, cuda, name, order, images, applied):
-    with prepared.PreparedHDivNonlinear.from_bh_table(meshes[name], _BH, backend="gpu", order=order, **_RECEIPT, **images) as device:
+    with prepared.PreparedHDivNonlinear.FromFluxDensityFieldStrengthTable(meshes[name], _BH, backend="gpu", order=order, **_RECEIPT, **images) as device:
         solved = device.solve(applied, tolerance=1e-9, linear_tolerance=1e-10)
         means = _device_means(device, solved["x"])
     reference, spread = _cpu_means(meshes[name + "_copies"], len(means), order, applied, images, bh_table=_BH, nl_tol=1e-11)

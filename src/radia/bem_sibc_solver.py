@@ -332,7 +332,7 @@ class ScalarBIESIBCSolver:
                 # When use_intree_hacapk=True the compressed handles are
                 # built and stored as self._SL_hacapk / self._DL_hacapk; the
                 # caller can then choose between solve() (dense LU) and
-                # solve_hacapk() (GMRES via H-matrix MatVec).  At N<5000 on
+                # SolveHACApK() (GMRES via H-matrix MatVec).  At N<5000 on
                 # compact wp geometries (~80%+ near-field) compression gives
                 # essentially no speedup, but at N>10K or for frequency
                 # sweeps with reused operators the compressed MatVec wins.
@@ -671,7 +671,7 @@ class ScalarBIESIBCSolver:
             'linear_residual_limit': RELATIVE_LIMIT,
         }
 
-    def solve_hacapk(self, phi_inc_cf, Z_s, omega, *,
+    def SolveHACApK(self, phi_inc_cf, Z_s, omega, *,
                        tol=1e-8, maxiter=300, restart=50):
         """SIBC solve via scipy GMRES + HACApK H-matrix MatVec.
 
@@ -693,7 +693,7 @@ class ScalarBIESIBCSolver:
         from scipy.sparse.linalg import LinearOperator, gmres
         if self._SL_hacapk is None or self._DL_hacapk is None:
             raise RuntimeError(
-                "solve_hacapk: HACApK handles not built.  Construct the "
+                "SolveHACApK: HACApK handles not built.  Construct the "
                 "solver with use_intree_bem=True and use_intree_hacapk=True.")
 
         t0 = time.perf_counter()

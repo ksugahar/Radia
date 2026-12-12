@@ -365,7 +365,7 @@ class TestMeshImportSolver(unittest.TestCase):
         mu_r = 1000.0
         B_ext = MU_0 * 1000.0
 
-        radia.set_demag_backend("auto")
+        radia.SetDemagnetizationBackend("auto")
         radia._test_reset_registry()
         nodes, hexahedra = create_cube_hex_mesh(center, size, n_div)
         polyhedra = [radia.Hexahedron([nodes[i] for i in hx], [0, 0, 0]) for hx in hexahedra]

@@ -290,14 +290,14 @@ def place_equal_flux_seeds(path: str | Path, seed_patch: dict, *,
 
 def _flux_account(traced: dict, placed: dict, chart, scale: float) -> tuple[dict, list[str]]:
     """How the traced lines represent the seeded and the opposite flux (radia.field_lines)."""
-    from radia.field_lines import FieldLine, flux_account
+    from radia.field_lines import FieldLine, FluxAccount
 
     lines = [FieldLine(line["seed_index"], np.asarray(poly["points"], dtype=float) * scale, None,
                        poly["seed_vertex"], poly["closed"], dict(line["reasons"]))
              for line, poly in zip(traced["lines"], traced["polylines"])]
     sign = placed["orientation"]
     opposite = placed["negative_flux_Wb"] if sign > 0 else placed["positive_flux_Wb"]
-    return flux_account(lines, chart, n_seeds=len(placed["seeds"]),
+    return FluxAccount(lines, chart, n_seeds=len(placed["seeds"]),
                         flux_per_line_Wb=placed["flux_per_line_Wb"], orientation=sign,
                         opposite_flux_Wb=opposite)
 
@@ -320,7 +320,7 @@ def trace_field_lines(path: str | Path, *, seed_patch: dict | None = None,
     segment; it is not flux-weighted and is reported as such. Exactly one
     must be given. trace_options are the tracer keywords in TRACE_OPTIONS
     (extent = {"min", "max"} stops lines at a box). The result is the
-    tracer's result plus "seeding" and, for equal flux, "flux_account" and
+    tracer's result plus "seeding" and, for equal flux, "FluxAccount" and
     "warnings". flux_per_line_Wb is the signed nominal flux of each seed's
     cell; tracer lengths and returned points are in the file's coordinates,
     point_m in metres, fluxes in Wb. Malformed values (JSON null, booleans,

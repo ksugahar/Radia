@@ -182,7 +182,7 @@ class PatchSolution:
         j = self.current_density()
         return (j * ng.Conj(j)).real / (2.0 * self.sigma_S_per_m)
 
-    def loss_beyond(self, x_m):
+    def LossBeyond(self, x_m):
         """Dissipation per unit length in the conductor beyond ``x_m``."""
         import ngsolve as ng
 

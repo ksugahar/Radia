@@ -274,7 +274,7 @@ def BuildFinGraph(stations, *, n_lanes=64, lane_grading="auto",
         "fin_stations": fin_idx,
         "fin_fraction_of_sweep": len(fin_idx) / len(stations),
         "station_fins": [
-            None if f.fin is None else f.fin.as_dict() for f in features],
+            None if f.fin is None else f.fin.AsDictionary() for f in features],
         "n_branches": len(graph.branches),
     }
     return FinSweepGraph(graph, rings, stations, tuple(features), meta)

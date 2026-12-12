@@ -8,8 +8,8 @@ import sys
 from .panel_design_common import (
     _append_switch,
     _append_value,
-    calc_script,
-    json_output,
+    ComputeScript,
+    JavaScriptObjectNotationOutput,
     msh_output,
 )
 
@@ -97,7 +97,7 @@ class StreamFunctionDesignSpec:
     nz: int = 41
     n_threads: int = 4
 
-    def visible_fields(self) -> set[str]:
+    def VisibleFields(self) -> set[str]:
         fields = {"method"}
         if self.method == METHOD_VOLUME_3D:
             fields.update({
@@ -131,7 +131,7 @@ class StreamFunctionDesignSpec:
             })
         return fields
 
-    def missing_required_inputs(self) -> list[str]:
+    def MissingRequiredInputs(self) -> list[str]:
         if self.method == METHOD_VOLUME_3D:
             return [] if self.volume_vol.strip() else ["Conductor .vol"]
         missing = []
@@ -141,10 +141,10 @@ class StreamFunctionDesignSpec:
             missing.append("Eval region .vol")
         return missing
 
-    def is_runnable(self) -> bool:
-        return not self.missing_required_inputs()
+    def IsRunnable(self) -> bool:
+        return not self.MissingRequiredInputs()
 
-    def build_command(self, *, python: str | None = None, panels_dir=None) -> list[str]:
+    def BuildCommand(self, *, python: str | None = None, panels_dir=None) -> list[str]:
         if self.method == METHOD_VOLUME_3D:
             return self._build_volume(python or sys.executable, panels_dir)
         return self._build_surface(python or sys.executable, panels_dir)
@@ -157,7 +157,7 @@ class StreamFunctionDesignSpec:
         cli_method = _SURFACE_CLI[self.method]
         cmd = [
             py,
-            calc_script("calc_streamfunction.py", panels_dir),
+            ComputeScript("calc_streamfunction.py", panels_dir),
             "--coil-vol", self.coil_vol,
             "--eval-vol", self.eval_vol,
             "--method", cli_method,
@@ -169,7 +169,7 @@ class StreamFunctionDesignSpec:
             "--aca-eps", str(self.aca_eps),
             "--eval-max", str(self.eval_max),
             "--msh-output", msh_output(self.coil_vol, f"_sf_{cli_method}"),
-            "--output", json_output(self.coil_vol, f"_sf_{cli_method}"),
+            "--output", JavaScriptObjectNotationOutput(self.coil_vol, f"_sf_{cli_method}"),
         ]
         if self.target_harmonic:
             _append_value(cmd, "--target-harmonic", self.target_harmonic)
@@ -242,7 +242,7 @@ class StreamFunctionDesignSpec:
             raise ValueError("Volume 3D stream-function design requires --vol.")
         return [
             py,
-            calc_script("calc_streamfunction_volume.py", panels_dir),
+            ComputeScript("calc_streamfunction_volume.py", panels_dir),
             "--vol", self.volume_vol,
             "--target-bz", str(self.target_bz),
             "--n-leaves", str(self.n_leaves),
@@ -254,5 +254,5 @@ class StreamFunctionDesignSpec:
             "--nz", str(self.nz),
             "--n-threads", str(self.n_threads),
             "--msh-output", msh_output(self.volume_vol, "_sf_volume"),
-            "--output", json_output(self.volume_vol, "_sf_volume"),
+            "--output", JavaScriptObjectNotationOutput(self.volume_vol, "_sf_volume"),
         ]

@@ -190,7 +190,7 @@ def _legacy_python38():
 
 
 def radia_reference_engine(tube, output_dir, segmentation):
-    points = tube.global_points().reshape(-1, 3)
+    points = tube.GlobalPoints().reshape(-1, 3)
     request_path = output_dir / "radia_reference_request.json"
     request_path.write_text(
         json.dumps(
@@ -301,7 +301,7 @@ def reduced_a_engine(order=2):
         # incorrectly clamp tangential A_r there, eliminating the reaction
         # field.  Only the true truncation boundary is essential.
         solution = solver.solve_linear(dirichlet="outer", eps=1.0e-2, solver="direct")
-    b_cf = solver.get_B()
+    b_cf = solver.GetFluxDensity()
     return MagnetFieldEngine(
         "reduced_a", lambda points: _evaluate_cf(mesh, b_cf, points)
     ), {

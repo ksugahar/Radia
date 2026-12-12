@@ -73,7 +73,7 @@ def test_mirror_symmetric_points_keep_their_own_values(mode):
 def test_static_workflow_memoises_the_coil_for_the_whole_solve(monkeypatch):
     """Source projections, gates and loads share one coil cache, cleared after."""
     from radia.static_electromagnet import (
-        StaticElectromagnetMixedDomain, solve_static_electromagnet_mixed_total_reduced_omega)
+        StaticElectromagnetMixedDomain, SolveStaticElectromagnetMixedTotalReducedOmega)
 
     source = radia.FieldCoefficient(_coil(), "h")
     seen = {}
@@ -92,7 +92,7 @@ def test_static_workflow_memoises_the_coil_for_the_whole_solve(monkeypatch):
         reduced_materials=("air",), total_materials=("iron", "kelvin"),
         nonlinear_materials=("iron",))
     with pytest.raises(Stop):
-        solve_static_electromagnet_mixed_total_reduced_omega(
+        SolveStaticElectromagnetMixedTotalReducedOmega(
             mesh, source, domain, 1.0, (0.0, 0.0, 0.0), order=1,
             linear_mu_r_by_material={"iron": 100.0}, source_trace_tolerance=0.05)
     assert seen == {"memoize": True}

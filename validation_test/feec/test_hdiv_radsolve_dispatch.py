@@ -44,7 +44,7 @@ def test_radsolve_hdiv_equals_direct():
     iron = radia.SoftIron(mesh, mu_r=MU_R).container
     bkg = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])      # free-space B whose H is H0
     cont = radia.Compound([iron, bkg])
-    # No set_demag_backend: a mesh-backed TET soft iron (SoftIron) auto-routes to HDiv-VIM RT1.
+    # No SetDemagnetizationBackend: a mesh-backed TET soft iron (SoftIron) auto-routes to HDiv-VIM RT1.
     with ng.TaskManager():
         res = radia.Solve(cont, 1e-6, 1000, 0)
 
@@ -68,7 +68,7 @@ def test_meshless_hex_soft_iron_not_registered_fails_loud():
     """A hex soft iron built the mesh-less way (Hexahedron + LinearMaterial, NOT via SoftIron) has
     no mesh association, so radia.Solve does NOT route it to HDiv-VIM."""
     from radia.vim import _radsolve
-    radia.set_demag_backend("auto")
+    radia.SetDemagnetizationBackend("auto")
     radia._test_reset_registry()
     hexv = [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
             [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]
@@ -79,7 +79,7 @@ def test_meshless_hex_soft_iron_not_registered_fails_loud():
     with pytest.raises(RuntimeError, match="[Mm]esh-less soft iron"):
         radia.Solve(cont, 1e-6, 100, 0)
     radia._test_reset_registry()
-    radia.set_demag_backend("auto")
+    radia.SetDemagnetizationBackend("auto")
 
 
 def test_radsolve_multiple_irons_dispatches_coupled_hdiv_and_sums_field():

@@ -135,7 +135,7 @@ coil_segments = (CoilBuilder(current=1000)
 	.AddArc(radius=50*mm, arc_angle=180, tilt=90)
 	.AddStraight(length=100*mm)
 	.AddArc(radius=50*mm, arc_angle=180, tilt=90)
-	.to_radia())
+	.ToRadia())
 
 # Combine into Radia container
 coils = radia.Compound(coil_segments)
@@ -158,7 +158,7 @@ coil = (CoilBuilder(current=1265)
 	.AddArc(121*mm, 115.4, tilt=-90)
 	.AddStraight(1018.5*mm, tilt=90)
 	.AddArc(121*mm, 64.6, tilt=-90)
-	.to_radia())
+	.ToRadia())
 ```
 
 For the complete example with field calculation and visualization, see `visualize_coils.py`.
@@ -174,17 +174,17 @@ CoilSegment (ABC)
 ├── StraightSegment
 │   ├── Geometry: rectangular conductor
 │   ├── end_pos: linear progression
-│   └── to_radia(): BoxCurrent + transforms
+│   └── ToRadia(): BoxCurrent + transforms
 │
 └── ArcSegment
 	├── Geometry: toroidal sector
 	├── end_pos: rotation around center
-	└── to_radia(): ArcCurrent + transforms
+	└── ToRadia(): ArcCurrent + transforms
 
 CoilBuilder
 ├── State management: position, orientation, cross-section
 ├── Fluent methods: AddStraight(), AddArc()
-└── Conversion: to_radia()
+└── Conversion: ToRadia()
 ```
 
 ### Design Patterns Used
@@ -221,7 +221,7 @@ segments = (CoilBuilder(current=1000)
 	.SetCrossSection(20*mm, 20*mm)
 	.AddStraight(100*mm)
 	.AddArc(50*mm, 180, tilt=90)
-	.to_radia())
+	.ToRadia())
 ```
 
 **Benefits:**

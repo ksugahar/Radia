@@ -79,7 +79,7 @@ class TransientAudit:
     linear_true_residual_max: float = 0.0
     matrix_assemblies: int = 0
 
-    def as_dict(self):
+    def AsDictionary(self):
         """Report throughput closure and a separate net-storage diagnostic.
 
         The throughput-normalized metric is the established acceptance gate.
@@ -286,7 +286,7 @@ class NonlinearHeatStepper:
         steady state. Inspect ``energy_storage_relative_error`` separately;
         this diagnostic does not introduce a second acceptance threshold.
         """
-        rel = self.audit.as_dict()["energy_balance_relative_error"]
+        rel = self.audit.AsDictionary()["energy_balance_relative_error"]
         if not abs(rel) <= tolerance:
             raise RuntimeError(
                 "heat energy balance failed: stored "

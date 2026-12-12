@@ -674,7 +674,7 @@ def generate_dielectric_data():
         'eps_inf': 2.2,
         'tau': 1e-9,
         'alpha': 0.7,
-        'model': 'cole_cole',
+        'model': 'ColeCole',
         'description': 'Glass dielectric (Cole-Cole)'
     })
 
@@ -712,7 +712,7 @@ def compute_dielectric_permittivity(tc: Dict, freqs: np.ndarray) -> np.ndarray:
     if tc['model'] == 'HavriliakNegami':
         eps = tc['eps_inf'] + (tc['eps_s'] - tc['eps_inf']) / (1 + (1j * omega * tc['tau'])**tc['alpha'])**tc['beta']
 
-    elif tc['model'] == 'cole_cole':
+    elif tc['model'] == 'ColeCole':
         eps = tc['eps_inf'] + (tc['eps_s'] - tc['eps_inf']) / (1 + (1j * omega * tc['tau'])**tc['alpha'])
 
     elif tc['model'] == 'debye_conductive':

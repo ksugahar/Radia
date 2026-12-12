@@ -3,7 +3,7 @@
 Two discretisations of the same resistive (minimum-dissipation) current:
 
 * :func:`SolveClosedCoilCurrent` -- mixed RT0/P0, exactly divergence-free.
-* :func:`solve_closed_coil_current_phi` -- A-phi primal form: an electric scalar
+* :func:`SolveClosedCoilCurrentPhi` -- A-phi primal form: an electric scalar
   potential in H1 with one thick cut across the loop. Its piecewise-constant J
   is weakly divergence-free against every P1 function, i.e. orthogonal to the
   gradients inside lowest-order Nedelec spaces, which keeps a curl-curl
@@ -205,7 +205,7 @@ class _CoilCurrentResult(dict):
         return value
 
 
-def solve_closed_coil_current_phi(mesh, *, current_A, cut_origin, cut_normal,
+def SolveClosedCoilCurrentPhi(mesh, *, current_A, cut_origin, cut_normal,
                                   cut_radius_m, materials=("coil",),
                                   inverse="iccg"):
     """A-phi DC current of a closed coil: J = -sigma (grad phi + h), phi in H1.

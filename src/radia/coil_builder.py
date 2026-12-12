@@ -9,7 +9,7 @@ the next segment's start state, enabling continuous coil path definition
 without manual coordinate tracking.
 
 Outputs:
-  - to_radia(): Radia field source objects (BoxCurrent, ArcCurrent)
+  - ToRadia(): Radia field source objects (BoxCurrent, ArcCurrent)
   - ToOpenCascade(): OCC shape for STEP export / GMSH visualization
   - write_step(): Direct STEP file export
 
@@ -25,7 +25,7 @@ Example:
 	...	 .AddStraight(100*mm)
 	...	 .AddArc(radius=50*mm, arc_angle=180, tilt=90))
 	>>>
-	>>> radia_objects = coil.to_radia()      # Radia field sources
+	>>> radia_objects = coil.ToRadia()      # Radia field sources
 	>>> occ_shape = coil.ToOpenCascade()            # OCC shape for visualization
 	>>> coil.write_step("racetrack.step")    # STEP export
 """
@@ -62,7 +62,7 @@ class CoilSegment(ABC):
 			profile (Profile, optional): Explicit cross-section Profile. If
 				given, replaces the implicit RectProfile(width, height) used
 				for filament sampling. width/height are still stored for
-				legacy consumers (to_radia, ToOpenCascade) and reporting.
+				legacy consumers (ToRadia, ToOpenCascade) and reporting.
 		"""
 		self.current = current
 		self.start_pos = np.array(start_pos)
@@ -101,7 +101,7 @@ class CoilSegment(ABC):
 		Z angles.  That is not the inverse rotation -- it happens to agree
 		for identity and for 180-degree poses, which is why it stayed
 		unnoticed, but it mirrors every tilted arc about its arc centre and
-		is simply wrong for a general orientation.  ``to_radia`` composes
+		is simply wrong for a general orientation.  ``ToRadia`` composes
 		the same angles in the correct order (transformations compose on the right), which
 		is why the FIELD was right while the STEP was not.
 		"""
@@ -531,7 +531,7 @@ class CoilBuilder:
 		...	 .AddStraight(length=32.9*mm, tilt=0)
 		...	 .AddArc(radius=121*mm, arc_angle=64.6, tilt=90)
 		...	 .AddStraight(length=1018.5*mm, tilt=90)
-		...	 .to_radia())
+		...	 .ToRadia())
 		>>>
 		>>> import radia
 		>>> coils = radia.Compound(coil_radia_objects)
@@ -961,7 +961,7 @@ class CoilBuilder:
 		both section and path resolution require convergence checks.
 
 		Returns a list of native object IDs, one per continuous filament.
-		Unlike to_radia(), this explicitly selects an approximate section
+		Unlike ToRadia(), this explicitly selects an approximate section
 		model. Geometry is validated before allocating any native objects.
 		Set require_closed=True to require matching entry/exit sections and
 		closed current paths. No implicit return wire is added.
@@ -1063,7 +1063,7 @@ class CoilBuilder:
 				path[-1] = path[0].copy()
 		return [radia.FilamentCurrent(path, float(self.current) / (nw * nh)) for path in paths]
 
-	def to_radia(self, arc_max_segment_length=None):
+	def ToRadia(self, arc_max_segment_length=None):
 		"""
 		Convert all segments to Radia objects.
 
@@ -2269,7 +2269,7 @@ def AuditCoilFieldConsistency(coils, sample_points, *, n_arc=200,
 		segments,current=builder.ToWireSegments(n_arc=n_arc)
 		wire_field+=MU0*EvaluateSegmentMagneticFieldBatch(
 			segments,points,current=float(current))
-		solid_objects.extend(builder.to_radia(
+		solid_objects.extend(builder.ToRadia(
 			arc_max_segment_length=arc_max_segment_length))
 	solid_container=radia.Compound(solid_objects)
 	solid_field=np.asarray(radia.Field(solid_container,"b",points),dtype=float)

@@ -96,7 +96,7 @@ def test_uniform_vertical_field_exact_in_curved_chart():
     fit = chain.FitFrameSamples(x, y, s, np.zeros(n),
                                   np.full(n, 0.375), np.zeros(n))
     assert fit.maximum_residual_t < 1.0e-12
-    b = chain.magnetic_flux_density_frame(x, y, s)
+    b = chain.MagneticFluxDensityFrame(x, y, s)
     assert float(np.max(np.abs(b - [0.0, 0.375, 0.0]))) < 1.0e-12
 
 
@@ -176,7 +176,7 @@ def test_chain_fit_interfaces_are_hard():
     assert fit.maximum_interface_ay_jump < 1.0e-14
     assert fit.maximum_interface_b_value_jump < 1.0e-14
     assert fit.relative_residual < 1.0e-3
-    b = chain.magnetic_flux_density_frame(x, y, s)
+    b = chain.MagneticFluxDensityFrame(x, y, s)
     check = np.max(np.abs(b - np.column_stack((bx, by, bs))))
     assert float(check) < 4.0 * fit.maximum_residual_t + 1e-15
 
@@ -284,7 +284,7 @@ def test_curl_of_a_matches_b_evaluator_in_curved_chart():
     def a_at(px_, py_, ps_):
         return chain.VectorPotentialFrame(px_, py_, ps_)
 
-    b_eval = chain.magnetic_flux_density_frame(
+    b_eval = chain.MagneticFluxDensityFrame(
         probes[:, 0], probes[:, 1], probes[:, 2])
     for row, (px_, py_, ps_) in enumerate(probes):
         d_dx = (a_at([px_ + step], [py_], [ps_])
@@ -320,10 +320,10 @@ def test_periodic_chain_spline_dimension_and_cohomology():
     s = rng.uniform(0.0, 0.08, n)
     fit = ring.FitFrameSamples(x, y, s, np.zeros(n), np.full(n, 0.2),
                                  np.zeros(n))
-    b_before = ring.magnetic_flux_density_frame(x, y, s)
+    b_before = ring.MagneticFluxDensityFrame(x, y, s)
     a_before = ring.VectorPotentialFrame(x, y, s)
     ring._set_ring_circulation(1.6e-4)      # linked flux, T*m^2
-    b_after = ring.magnetic_flux_density_frame(x, y, s)
+    b_after = ring.MagneticFluxDensityFrame(x, y, s)
     a_after = ring.VectorPotentialFrame(x, y, s)
     # Cohomology mode: pure circulation, zero field.
     assert float(np.max(np.abs(b_after - b_before))) == 0.0
@@ -421,7 +421,7 @@ def test_public_sample_and_evaluation_boundaries_fail_loudly():
     evaluators = (
         chain.VectorPotentialFrame,
         chain.VectorPotentialAndGradientFrame,
-        chain.magnetic_flux_density_frame,
+        chain.MagneticFluxDensityFrame,
     )
     for evaluate in evaluators:
         with pytest.raises(ValueError, match="x/y/s arrays must share one length"):

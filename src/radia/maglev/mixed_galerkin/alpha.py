@@ -278,7 +278,7 @@ def ComputeTotalLeadingSIBCCoefficient(area_total: float, sigma: float, mu: floa
 # ---------------------------------------------------------------------------
 
 
-def Y_mixed(s, lam, tau, g_n, K_SIBC, c1):
+def ComputeMixedAdmittance(s, lam, tau, g_n, K_SIBC, c1):
     """Additive composition Y(s) = Y_bulk_Foster(s) + K_SIBC / sqrt(s) + c_1 / s.
 
     Bulk Foster sum Y_bulk(s) = sum_n g_n / (1 + s tau_n) covers
@@ -354,7 +354,7 @@ def ComputeMixedAdmittanceMatrix(s, lam, tau, G_n, K_mat, C1_mat):
     G_n is the (n_eigen, P, P) residue tensor from
     BulkFosterMatrixViaEigen; K_mat from ComputeLeadingSIBCCoefficientMatrix; C1_mat the
     per-edge moment matrix (cad_edges.EdgeMomentMatrix), all P x P.  The
-    P=1 case reproduces Y_mixed(s, lam, tau, g_n, K_SIBC, c1).
+    P=1 case reproduces ComputeMixedAdmittance(s, lam, tau, g_n, K_SIBC, c1).
     """
     s_complex = complex(s) if not isinstance(s, complex) else s
     P = G_n.shape[1]

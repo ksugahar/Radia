@@ -1787,11 +1787,11 @@ def _centerline_from_topology_spine(solid, n_segments: int,
     derives per-segment widths from the measured areas.  ``n_segments``
     is unused (parameter kept for dispatch signature parity).
     """
-    from radia.coil_from_step import extract_centerline, _axis_agnostic_seed
+    from radia.coil_from_step import ExtractCenterline, _axis_agnostic_seed
 
     ng_solid = _bd_shape_to_netgen_solid(solid)
     seed = _axis_agnostic_seed(ng_solid)
-    res = extract_centerline(ng_solid, start_hint=seed, verbose=False)
+    res = ExtractCenterline(ng_solid, start_hint=seed, verbose=False)
 
     if not res.closed:
         pts_arr = np.asarray(res.polyline, dtype=float)
@@ -1893,7 +1893,7 @@ def ExtractCenterlineFromStandardForTheExchangeOfProductModelData(step_path: str
 
     ARCHITECTURE (v4.95.x): ONE geometric marching engine + exact
     CAD-feature fast paths.  The walking-plane march
-    (``coil_from_step.extract_centerline``: axis-agnostic seed,
+    (``coil_from_step.ExtractCenterline``: axis-agnostic seed,
     bidirectional, corner-turning) is the geometry-marching engine --
     Predicate 5 (CLOSED) delegates to it, as does the default
     ``FilamentsFromStandardForTheExchangeOfProductModelData`` path.  Predicates 1-4 are NOT alternative
@@ -2733,7 +2733,7 @@ def _filaments_from_step_compute(step_path: str,
 
     **CoilBuilder path** (use_coil_builder=True, n_peri=None, default
     for nwinc/nhinc volume-grid mode):
-        STEP -> extract_centerline -> to_coil_builder -> ToFilaments
+        STEP -> ExtractCenterline -> ToCoilBuilder -> ToFilaments
         -> peec_bundle.  Uses Profile.SampleAt() to place filaments
         according to the actual cross-section shape (circular, rect,
         loft).  Correct for any cross-section geometry.
@@ -2750,7 +2750,7 @@ def _filaments_from_step_compute(step_path: str,
         whole spine in one pass rather than walking step-by-step.
 
     **Legacy path** (use_coil_builder=False):
-        STEP -> extract_centerline -> BuildPEECFromPath
+        STEP -> ExtractCenterline -> BuildPEECFromPath
         -> C++ ExpandFilaments (rectangular grid only).
         Does not respect circular cross-section boundaries.
 
@@ -3255,17 +3255,17 @@ def _filaments_from_walked_centerline(ng_solid, start_hint, *, sigma,
     extents by ~8% (bspline control-polygon hull) and collapses z to
     +-1e-7 (falsely degenerate) while ``.mass`` stays correct.
     """
-    from radia.coil_from_step import (extract_centerline,
+    from radia.coil_from_step import (ExtractCenterline,
                                       _scale_centerline_result,
-                                      to_coil_builder)
+                                      ToCoilBuilder)
     from radia.peec_bundle import BuildBundleSolver
     import numpy as np
 
-    res = extract_centerline(ng_solid, start_hint=start_hint, verbose=False)
+    res = ExtractCenterline(ng_solid, start_hint=start_hint, verbose=False)
     res = _scale_centerline_result(res, 1.0 / cad_units_per_meter)
 
     # Reconstruct CoilBuilder from centerline + profiles (metres).
-    coil, _segs = to_coil_builder(res, current=1.0)
+    coil, _segs = ToCoilBuilder(res, current=1.0)
 
     # Generate profile-aware filaments.
     if n_peri is not None:

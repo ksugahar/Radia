@@ -1,4 +1,4 @@
-"""Sprint 1 smoke test for coil_from_step.extract_centerline.
+"""Sprint 1 smoke test for coil_from_step.ExtractCenterline.
 
 Round-trip: build a known coil with CoilBuilder -> write STEP ->
 extract centerline + profiles back -> verify geometry matches.
@@ -25,7 +25,7 @@ SRC_RADIA = os.path.abspath(os.path.join(HERE, '..', '..', '..',
                                          'src', 'radia'))
 sys.path.insert(0, SRC_RADIA)
 
-from coil_from_step import extract_centerline, load_step_solid    # noqa: E402
+from coil_from_step import ExtractCenterline, load_step_solid    # noqa: E402
 from coil_profile import RectProfile, CircleProfile                # noqa: E402
 
 
@@ -54,7 +54,7 @@ def test_circular_torus():
     _build_torus_step(step, R, a)
 
     # Walk needs a hint (closed loop). Start at (R,0,0) with tangent +y.
-    res = extract_centerline(
+    res = ExtractCenterline(
         step,
         start_hint=(np.array([R, 0, 0]), np.array([0, 1, 0])),
         step_size=0.003,
@@ -96,7 +96,7 @@ def test_square_torus():
     step = os.path.join(HERE, "out_smoke_torus_square.step")
     _build_square_torus_step(step, R, w, h)
 
-    res = extract_centerline(
+    res = ExtractCenterline(
         step,
         start_hint=(np.array([R, 0, 0]), np.array([0, 1, 0])),
         step_size=0.003,
@@ -144,7 +144,7 @@ def test_racetrack():
     print("=" * 70)
     print("  Test 3: racetrack (2 straights + 2 semicircles)")
     print("=" * 70)
-    from coil_from_step import (extract_centerline, polyline_to_segments)
+    from coil_from_step import (ExtractCenterline, PolylineToSegments)
     length, radius = 0.040, 0.020
     w, h = 0.006, 0.006
     step = os.path.join(HERE, "out_smoke_racetrack.step")
@@ -153,7 +153,7 @@ def test_racetrack():
     except Exception as e:
         print(f"  Build failed: {e}")
         return
-    res = extract_centerline(
+    res = ExtractCenterline(
         step,
         start_hint=(np.array([0, -radius, 0]), np.array([0, 1, 0])),
         step_size=0.003,
@@ -166,7 +166,7 @@ def test_racetrack():
     print(f"  arclength : {L:.4f} m  (expected {L_expected:.4f} m, "
           f"err {(L - L_expected) / L_expected * 100:+.2f}%)")
 
-    segs = polyline_to_segments(res)
+    segs = PolylineToSegments(res)
     print(f"  Reconstructed {len(segs)} segments (expected 4):")
     for i, s in enumerate(segs):
         if s.kind == 'arc':
@@ -178,9 +178,9 @@ def test_racetrack():
 
     print()
     print("  Building CoilBuilder...")
-    from coil_from_step import to_coil_builder
+    from coil_from_step import ToCoilBuilder
     try:
-        builder, _ = to_coil_builder(res, current=1.0)
+        builder, _ = ToCoilBuilder(res, current=1.0)
         print(f"  CoilBuilder OK with {len(builder.segments)} segments")
     except Exception as e:
         print(f"  ERROR: {e}")
@@ -191,16 +191,16 @@ def test_sprint2_segments():
     print("=" * 70)
     print("  Sprint 2: polyline -> CoilBuilder reconstruction")
     print("=" * 70)
-    from coil_from_step import (extract_centerline, polyline_to_segments,
-                                 to_coil_builder)
+    from coil_from_step import (ExtractCenterline, PolylineToSegments,
+                                 ToCoilBuilder)
     R, a = 0.030, 0.003
     step = os.path.join(HERE, "out_smoke_torus_circular.step")
-    res = extract_centerline(
+    res = ExtractCenterline(
         step,
         start_hint=(np.array([R, 0, 0]), np.array([0, 1, 0])),
         step_size=0.003,
     )
-    segs = polyline_to_segments(res)
+    segs = PolylineToSegments(res)
     print(f"  Reconstructed {len(segs)} segments:")
     for i, s in enumerate(segs):
         if s.kind == 'arc':
@@ -217,7 +217,7 @@ def test_sprint2_segments():
     print()
     print("  Building CoilBuilder...")
     try:
-        builder, _ = to_coil_builder(res, current=1.0)
+        builder, _ = ToCoilBuilder(res, current=1.0)
         print(f"  CoilBuilder OK with {len(builder.segments)} segments")
     except Exception as e:
         print(f"  ERROR: {e}")

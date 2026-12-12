@@ -36,7 +36,7 @@ def _run(mesh, route):
                                           source_material='iron', **options)
     source = solver.ProjectKelvinVectorPotentialSource(mesh, ng.CF((-ng.y, ng.x, 0)), order=1)
     if route == 'reduced':
-        return solver.solve_reduced_A_kelvin(mesh, source, **options)
+        return solver.SolveReducedVectorPotentialKelvin(mesh, source, **options)
     return solver.SolveMagnetostaticReducedVectorPotentialKelvin(
         mesh, source, mu_r_by_material={'iron': 5.}, **options)
 

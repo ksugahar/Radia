@@ -119,7 +119,7 @@ class AxisymRingResult:
             self.loss_density(), self.mesh,
             definedon=self.mesh.Materials(self.conductor)).real)
 
-    def loss_beyond(self, r_m):
+    def LossBeyond(self, r_m):
         """Dissipated power in the part of the ring beyond radius ``r_m``."""
         from radia.axisym_measure import _axi_volume_beyond
 

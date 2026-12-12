@@ -171,7 +171,7 @@ class TestMaterialApplication:
 
     def test_hexahedron_soft_iron_requires_mesh_backed_hdiv(self):
         """Hexahedron + LinearMaterial soft iron is not a supported mesh-less solve path."""
-        radia.set_demag_backend("auto")
+        radia.SetDemagnetizationBackend("auto")
         s = 0.05
         vertices = [
             [-s, -s, -s], [s, -s, -s], [s, s, -s], [-s, s, -s],

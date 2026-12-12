@@ -3,7 +3,7 @@
 Several library modules under ``src/radia/`` historically imported their
 sibling modules with a *bare* top-level name, e.g.::
 
-    # coil_from_step.py (inside to_coil_builder)
+    # coil_from_step.py (inside ToCoilBuilder)
     from coil_builder import CoilBuilder
 
 That only resolves when ``src/radia`` itself is on ``sys.path`` -- the
@@ -14,7 +14,7 @@ site-packages -- is on the path), the bare form raises
 function is called.
 
 Concretely, ``FilamentsFromStandardForTheExchangeOfProductModelData(...)`` -> ``_filaments_via_coil_builder``
--> ``to_coil_builder`` hit ``coil_from_step.py`` line 737 and blew up for
+-> ``ToCoilBuilder`` hit ``coil_from_step.py`` line 737 and blew up for
 installed users.  The fix is to use ``from radia.X import Y`` everywhere
 (the convention documented in ``tests/conftest.py``: src/radia is
 deliberately NOT on sys.path, "All tests now use ``from radia.X import
@@ -30,7 +30,7 @@ These tests lock that convention:
 
 2. ``test_filaments_from_step_reaches_coil_builder`` runs the real
    ``FilamentsFromStandardForTheExchangeOfProductModelData`` end-to-end on the keiko fixture STEP, which
-   exercises ``to_coil_builder`` -- catching a re-introduced bare import
+   exercises ``ToCoilBuilder`` -- catching a re-introduced bare import
    inside the function body that the import-time test would miss.  Runs
    under the conftest only-src config.
 """
@@ -100,7 +100,7 @@ def _validate_fixed_modules_import_only_src_on_path():
         except ModuleNotFoundError:
             pass
 
-        # The primary fix: the CoilBuilder symbol used by to_coil_builder.
+        # The primary fix: the CoilBuilder symbol used by ToCoilBuilder.
         from radia.coil_builder import CoilBuilder  # noqa: F401
 
         SIBLINGS = {
@@ -145,7 +145,7 @@ def _validate_fixed_modules_import_only_src_on_path():
 def test_to_coil_builder_import_resolves():
     """Lock coil_from_step.py line 737 specifically.
 
-    ``to_coil_builder`` does ``from radia.coil_builder import CoilBuilder``
+    ``ToCoilBuilder`` does ``from radia.coil_builder import CoilBuilder``
     as its FIRST statement, before any geometry work.  Calling it under the
     conftest only-src config (src/radia NOT on sys.path) must reach PAST
     that import and fail later on the deliberately-invalid ``result``.  A
@@ -154,12 +154,12 @@ def test_to_coil_builder_import_resolves():
     the exact bug from the report.  No build123d / STEP needed, so this
     runs everywhere.
     """
-    from radia.coil_from_step import to_coil_builder
+    from radia.coil_from_step import ToCoilBuilder
 
     with pytest.raises(Exception) as exc:
         # Reaches the line-737 import (must succeed), then fails when
-        # polyline_to_segments(None) dereferences result.polyline.
-        to_coil_builder(None)
+        # PolylineToSegments(None) dereferences result.polyline.
+        ToCoilBuilder(None)
 
     err = exc.value
     assert not (isinstance(err, ModuleNotFoundError)
@@ -173,7 +173,7 @@ def _validate_filaments_from_step_runs_only_src_on_path(monkeypatch):
 
     The conftest deliberately keeps src/radia OFF sys.path, so any bare
     intra-package import anywhere in the FilamentsFromStandardForTheExchangeOfProductModelData pipeline
-    (centerline extraction -> to_coil_builder -> peec bundle) would raise
+    (centerline extraction -> ToCoilBuilder -> peec bundle) would raise
     ``ModuleNotFoundError`` here.  The keiko loft routes through the
     walking-plane reconstruction (its result dict has no ``coil_builder``
     key), so we only assert the pipeline COMPLETED and produced filaments

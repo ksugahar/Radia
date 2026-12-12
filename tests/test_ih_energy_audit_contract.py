@@ -22,7 +22,7 @@ _spec.loader.exec_module(iht)
 def test_energy_audit_handles_steady_state_and_zero_input(incoming, loss, stored, expected):
     audit = iht.TransientAudit(energy_in_J=incoming, energy_loss_J=loss,
                               energy_stored_J=stored)
-    assert audit.as_dict()['energy_balance_relative_error'] == pytest.approx(expected)
+    assert audit.AsDictionary()['energy_balance_relative_error'] == pytest.approx(expected)
 
 
 @pytest.mark.parametrize('incoming,loss,stored,defect,closure,storage_error', [
@@ -35,7 +35,7 @@ def test_storage_diagnostic_does_not_silently_change_throughput_gate(
         incoming, loss, stored, defect, closure, storage_error):
     audit = iht.TransientAudit(energy_in_J=incoming, energy_loss_J=loss,
                               energy_stored_J=stored)
-    result = audit.as_dict()
+    result = audit.AsDictionary()
     assert result['energy_balance_residual_J'] == pytest.approx(defect)
     assert result['energy_balance_relative_error'] == pytest.approx(closure)
     assert result['energy_storage_relative_error'] == pytest.approx(storage_error)

@@ -553,7 +553,7 @@ def _export_strong_panel_heat(workpiece, options, payload, run_dir, field_path):
     solution = (run_dir/"strong-panel-qsurf.sol").resolve()
     output.Save(str(solution))
     fields = GmshPostExport(volume)
-    fields.add_scalar_field("accepted_panel_heat_W_per_m2", output)
+    fields.AddScalarField("accepted_panel_heat_W_per_m2", output)
     fields.write(str(field_path))
     payload.update(qsurf_sol=str(solution), qsurf_em_vol=str(workpiece), msh_file=str(field_path),
                    simulink_heat_projection="solved-face-positive-lumped-P1",
@@ -564,7 +564,7 @@ def _write_esim_panel_artifact(workpiece, options, payload, run_dir):
     """Bind converged material state to mesh and direct all-panel certificate."""
     from ngsolve import Mesh
     from radia.panels.calc_inductance import _extract_bnd_only_inline
-    from radia.surface_impedance import write_panel_impedance, _read_panel_impedance
+    from radia.surface_impedance import WritePanelImpedance, _read_panel_impedance
     genus = int(payload.get("wp_genus", 0))
     if genus not in (0, 1) or (genus == 1 and not payload.get("wp_loop_dof", False)):
         raise RuntimeError("Simulink ESIM requires a validated genus-0 or active genus-1 loop route")
@@ -586,7 +586,7 @@ def _write_esim_panel_artifact(workpiece, options, payload, run_dir):
     values = (np.asarray(payload["esim_per_panel_Z_s_real"], float)
               + 1j*np.asarray(payload["esim_per_panel_Z_s_imag"], float))
     artifact = (run_dir/"converged-panel-zs.json").resolve()
-    write_panel_impedance(artifact, surface, values, frequency_hz=options.frequency_hz)
+    WritePanelImpedance(artifact, surface, values, frequency_hz=options.frequency_hz)
     provenance = dict(mode="per-panel-esim", evaluator=options.esim_panel_evaluator,
         bh_sha256=_sha256(Path(options.esim_bh_file)),
         iterations=int(payload["esim_iterations"]), final_residual=residual,

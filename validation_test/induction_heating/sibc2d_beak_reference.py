@@ -89,7 +89,7 @@ def solve_beak_sibc_2d(step_path: Path, *, frequency=150_000.0,
             np.sum(np.abs(panel_current) * beak_weight * fin.project(xy)) /
             np.sum(np.abs(panel_current) * beak_weight)
             + fin.root_mid @ fin.axis),
-        "fin": fin.as_dict(),
+        "fin": fin.AsDictionary(),
         "lane_grading": cad["lane_grading"],
         "probe_xy_m": probe.tolist(),
         "probe_H_abs_A_per_m": float(np.sqrt(abs(hx)**2 + abs(hy)**2)),

@@ -275,9 +275,9 @@ def main():
     # Production route first: the harness must reproduce it before any variant counts.
     started = time.perf_counter()
     # The same call as run_three_engine.solve_omega (linear), plus the chosen inverse.
-    from radia.static_electromagnet import solve_static_electromagnet_mixed_total_reduced_omega
+    from radia.static_electromagnet import SolveStaticElectromagnetMixedTotalReducedOmega
     with ng.TaskManager():
-        production_result = solve_static_electromagnet_mixed_total_reduced_omega(
+        production_result = SolveStaticElectromagnetMixedTotalReducedOmega(
             mesh, radia.FieldCoefficient(coil, "h"), rte.MIXED_DOMAIN, kelvin_radius, kelvin_center,
             order=order, linear_mu_r_by_material={"iron": args.mu_r}, bh_table=None,
             source_trace_tolerance=0.05, source_potential_contract="total_hodge",

@@ -89,7 +89,7 @@ from radia.esrf_examples import (
 from radia.kelvin_identify_ngsolve import detect_kelvin_offset, HasKelvinIdentification
 from radia.static_electromagnet import (
     StaticElectromagnetMixedDomain,
-    solve_static_electromagnet_mixed_total_reduced_omega,
+    SolveStaticElectromagnetMixedTotalReducedOmega,
 )
 from radia.vector_potential_solver import VectorPotentialSolver
 
@@ -325,7 +325,7 @@ def _solve_reduced_a(mesh: ng.Mesh, source, bh_table, points: np.ndarray, *,
             verbose=False,
             solver=linear_solver,
         )
-    return _evaluate_cf(solver.get_B(), mesh, points), {
+    return _evaluate_cf(solver.GetFluxDensity(), mesh, points), {
         "formulation": "HCurl reduced-A",
         "open_boundary": "periodic spherical Kelvin transform",
         "source_contract": "same C++ fixed-magnetization B source; iron contrast RHS",
@@ -347,7 +347,7 @@ def _solve_mixed_omega(mesh: ng.Mesh, source, bh_table, points: np.ndarray, *,
                        material_bonus_intorder: int | None = None) -> tuple[np.ndarray, dict[str, object]]:
     started = time.perf_counter()
     with ng.TaskManager():
-        result = solve_static_electromagnet_mixed_total_reduced_omega(
+        result = SolveStaticElectromagnetMixedTotalReducedOmega(
             mesh,
             radia.FieldCoefficient(source, "h"),
             MIXED_DOMAIN,

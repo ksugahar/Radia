@@ -21,7 +21,7 @@ coil = (CoilBuilder(current=1000)
     .AddArc(radius=15*mm, arc_angle=180))
 
 # Use it
-radia_objects = coil.to_radia()       # Radia BoxCurrent/ArcCurrent list
+radia_objects = coil.ToRadia()       # Radia BoxCurrent/ArcCurrent list
 coil.write_step("coil.step")          # STEP export for visualization
 segments, I = coil.ToWireSegments() # Wire segments for Biot-Savart
 ```
@@ -79,14 +79,14 @@ Add a toroidal arc segment.
 
 ## Output Methods
 
-### to_radia()
+### ToRadia()
 
 Convert all segments to Radia objects (`BoxCurrent`, `ArcCurrent`) with transformations.
 
 Returns a list of owning Radia objects. Pass to `radia.Compound(...)`.
 
 ```python
-coil_objects = coil.to_radia()
+coil_objects = coil.ToRadia()
 container = radia.Compound(coil_objects)
 B = radia.Field(container, 'b', [0, 0, 0.1])
 ```
@@ -264,7 +264,7 @@ CoilSegment (ABC)
 CoilBuilder
   State: position, orientation (3x3), cross-section
   AddStraight/AddArc -> append segment, auto-update state
-  to_radia()           -> convert all segments to Radia objects
+  ToRadia()           -> convert all segments to Radia objects
   write_step()         -> OCC Loft + STEP export
   ToWireSegments()   -> centerline discretization for Biot-Savart
 ```

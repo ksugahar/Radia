@@ -634,7 +634,7 @@ class FastHenryParser:
         """
         for block in self.panel_blocks:
             if block['type'] == 'plate':
-                from radia.peec_mesh_import import create_plate_mesh
+                from radia.peec_mesh_import import CreatePlateMesh
                 # Use a temporary builder to get the panel vertices
                 center = block['center']
                 size = block['size']
@@ -720,7 +720,7 @@ class FastHenryParser:
 
                 shield = ShieldBEMSIBC(
                     mesh, block['sigma'], mu_r=block['mu_r'])
-                shield.assemble(intorder=4)
+                shield.Assemble(intorder=4)
                 solvers.append(shield)
 
         return solvers
@@ -764,7 +764,7 @@ class FastHenryParser:
         n_points = int(n_decades * ndec) + 1
         return np.logspace(np.log10(fmin), np.log10(fmax), n_points)
 
-    def get_summary(self):
+    def GetSummary(self):
         """
         Get a summary of the parsed model.
 
@@ -1004,7 +1004,7 @@ class FastHenryParser:
         ngsbem_solver = NGBEMPEECSolver(
             mesh, sigma=sigma, thickness=thickness,
             order=order, intorder=intorder, mode=mode)
-        ngsbem_solver.assemble()
+        ngsbem_solver.Assemble()
 
         # Bridge ngsbem matrices to topology_dict
         # Determine port specification from parser's .external directives
@@ -1136,7 +1136,7 @@ class FastHenryParser:
         return (pos_coords.tolist(), neg_coords.tolist())
 
     def __repr__(self):
-        summary = self.get_summary()
+        summary = self.GetSummary()
         parts = [
             f"nodes={summary['n_nodes']}",
             f"segments={summary['n_segments']}",

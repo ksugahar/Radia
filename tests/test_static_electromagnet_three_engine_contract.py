@@ -106,7 +106,7 @@ def test_mixed_h1_domain_requires_interfaces_and_kelvin_vertex_gauge():
         ("iron_air_interface", "kelvin_int"),
         ("GND",),
     )
-    assert domain.as_dict()["reduced_total_interface"] == "iron_air_interface"
+    assert domain.AsDictionary()["reduced_total_interface"] == "iron_air_interface"
     with pytest.raises(ValueError, match="missing_boundaries"):
         domain._validate_mesh_labels(("air", "iron", "kelvin"), (), ("GND",))
     with pytest.raises(ValueError, match="missing_bbboundaries"):
@@ -140,7 +140,7 @@ def test_mixed_h1_uses_kelvin_vertex_gauge_not_surface_dirichlet_label():
 def test_total_hodge_default_matches_response_and_overorder_is_diagnostic(monkeypatch, requested, expected, compatible):
     from types import SimpleNamespace
     import radia.kelvin_solver as ks
-    from radia.static_electromagnet import solve_static_electromagnet_mixed_total_reduced_omega
+    from radia.static_electromagnet import SolveStaticElectromagnetMixedTotalReducedOmega
     mesh = SimpleNamespace(GetMaterials=lambda: ('air','iron','kelvin'),
         GetBoundaries=lambda: ('iron_air_interface','kelvin_int'),
         GetBBBoundaries=lambda: ('GND',))
@@ -151,7 +151,7 @@ def test_total_hodge_default_matches_response_and_overorder_is_diagnostic(monkey
         return dict(potential=0, harmonic_field=0, relative_harmonic_norm=0., bonus_intorder=3)
     monkeypatch.setattr(ks, 'ProjectSourceTotalHodge', project)
     monkeypatch.setattr(ks, 'solve_magnetostatic_mixed_total_reduced_omega_kelvin', lambda *args, **kwargs: {})
-    result = solve_static_electromagnet_mixed_total_reduced_omega(
+    result = SolveStaticElectromagnetMixedTotalReducedOmega(
         mesh, 0, domain=domain, kelvin_radius=1, kelvin_offset=(0,0,0), order=1,
         source_potential_contract='total_hodge', kelvin_source_h=0,
         source_projection_order=requested, linear_mu_r_by_material={'iron':1})

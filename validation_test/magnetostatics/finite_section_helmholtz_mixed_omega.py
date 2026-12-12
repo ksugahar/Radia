@@ -43,7 +43,7 @@ def build_coil():
             builder.AddArc(radius, 90.0)
         if not builder.is_closed:
             raise RuntimeError("CoilBuilder path did not close")
-        objects.extend(builder.to_radia(arc_max_segment_length=0.5))
+        objects.extend(builder.ToRadia(arc_max_segment_length=0.5))
     return radia.Compound(objects)
 
 

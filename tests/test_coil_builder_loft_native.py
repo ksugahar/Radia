@@ -37,7 +37,7 @@ def test_tapered_volume_reference_and_section_convergence(point):
 def test_zero_taper_matches_solid_limit():
     c = CoilBuilder(100).SetCrossSection(4, 6).AddStraight(20)
     point = [20, 10, 15]
-    exact = radia.Field(radia.Compound(c.to_radia()), 'b', point)
+    exact = radia.Field(radia.Compound(c.ToRadia()), 'b', point)
     value = radia.Field(radia.Compound(c.ToRadiaLoftFilaments(32, 32)), 'b', point)
     np.testing.assert_allclose(value, exact, rtol=1e-4, atol=1e-16)
 

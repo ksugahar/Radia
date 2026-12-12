@@ -22,7 +22,7 @@ Usage:
     solver = VectorPotentialSolver(mesh, mu_r_dict={'iron': 1000}, order=2)
     solver.SetSourceFromRadia(coil, resolution=41)
     solver.solve_linear(dirichlet='outer')
-    B_cf = solver.get_B()
+    B_cf = solver.GetFluxDensity()
 
 Comparison with ScalarPotentialSolver (Simkin):
     ScalarPotentialSolver: H = H_s - grad(phi),  source = H_s
@@ -965,7 +965,7 @@ class VectorPotentialSolver:
         and iron domains: reduced A with the source set by ``set_source_*``
         (``B = B_s + curl A``), or total A when ``current_cf`` (A/m^2 on
         ``current_materials``, e.g. from
-        :func:`radia.meshed_current.solve_closed_coil_current_phi`) is given.
+        :func:`radia.meshed_current.SolveClosedCoilCurrentPhi`) is given.
         The element flux is constant per element and the reluctivity the
         exact inverse of the shared PCHIP law; see the module for the Jacobian,
         the linear solvers (``linear_solver='ams'`` beta-zero by default,
@@ -1560,7 +1560,7 @@ class VectorPotentialSolver:
         H_air = nu_0 * B_cf
         self._H_cf = iron_indicator * H_iron + (1 - iron_indicator) * H_air
 
-        # Save per-element M for to_radia() pipeline
+        # Save per-element M for ToRadia() pipeline
         self._M_per_element = {}
         for idx, (el_nr, centroid) in enumerate(iron_els):
             try:
@@ -1580,7 +1580,7 @@ class VectorPotentialSolver:
     # Result access
     # ------------------------------------------------------------------
 
-    def get_B(self):
+    def GetFluxDensity(self):
         """Get B field CoefficientFunction (Tesla, dim=3).
 
         B = B_s + curl(A_r).
@@ -1589,7 +1589,7 @@ class VectorPotentialSolver:
             raise RuntimeError("Call solve_linear() or SolveNonlinearNewton() first")
         return self._B_cf
 
-    def get_H(self):
+    def GetFieldStrength(self):
         """Get H field CoefficientFunction (A/m, dim=3).
 
         H = nu * B.
@@ -1604,7 +1604,7 @@ class VectorPotentialSolver:
             raise RuntimeError("Call solve_linear() or SolveNonlinearNewton() first")
         return self._A_gf
 
-    def project_to_hdiv(self, order=None):
+    def ProjectToHDiv(self, order=None):
         """Project B field onto HDiv GridFunction (ensures div(B)=0).
 
         Parameters
@@ -1641,7 +1641,7 @@ class VectorPotentialSolver:
             raise RuntimeError("Call SolveHysteresis() first")
         return self._M_per_element
 
-    def to_radia(self, coil=None):
+    def ToRadia(self, coil=None):
         """Convert solved magnetization to Radia objects for analytical field.
 
         Creates Radia Tetrahedron/Hexahedron elements with per-element

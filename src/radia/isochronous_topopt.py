@@ -1702,11 +1702,11 @@ class HelmholtzFilter:
         return np.asarray(ng.Integrate(self._u_gf, self.mesh,
                                        element_wise=True), dtype=float)
 
-    def apply(self, density):
+    def Apply(self, density):
         """Filtered element densities (same shape, smoothed over ``radius``)."""
         return self._bt_kinv_b(density) / self._volumes
 
-    def chain(self, gradient_filtered):
+    def ApplyChainRule(self, gradient_filtered):
         """Transpose map: gradient w.r.t. raw density from the filtered one."""
         return self._bt_kinv_b(
             np.asarray(gradient_filtered, dtype=float) / self._volumes)
@@ -1730,7 +1730,7 @@ class HeavisideProjection:
         self._denominator = (np.tanh(self.beta*self.eta)
                              + np.tanh(self.beta*(1.0-self.eta)))
 
-    def apply(self, density):
+    def Apply(self, density):
         rho = np.asarray(density, dtype=float)
         if (not np.all(np.isfinite(rho)) or np.any(rho < 0.0)
                 or np.any(rho > 1.0)):
@@ -1738,7 +1738,7 @@ class HeavisideProjection:
         return ((np.tanh(self.beta*self.eta)
                  + np.tanh(self.beta*(rho-self.eta))) / self._denominator)
 
-    def derivative(self, density):
+    def Differentiate(self, density):
         rho = np.asarray(density, dtype=float)
         if (not np.all(np.isfinite(rho)) or np.any(rho < 0.0)
                 or np.any(rho > 1.0)):
@@ -1746,12 +1746,12 @@ class HeavisideProjection:
         return (self.beta / self._denominator
                 / np.cosh(self.beta*(rho-self.eta))**2)
 
-    def chain(self, density, gradient_projected):
+    def ApplyChainRule(self, density, gradient_projected):
         gradient = np.asarray(gradient_projected, dtype=float)
         rho = np.asarray(density, dtype=float)
         if gradient.shape != rho.shape:
             raise ValueError("HeavisideProjection.chain: shape mismatch")
-        return gradient*self.derivative(rho)
+        return gradient*self.Differentiate(rho)
 
 
 def DensityDiscreteness(density, *, lower=0.1, upper=0.9):
@@ -2010,7 +2010,7 @@ class DensityAdjointVIM:
         return fields, iterations
 
     # ------------------------------------------------------------ public API
-    def solve(self, s, load, tol=1e-12, maxiter=20000, warm=None,
+    def Solve(self, s, load, tol=1e-12, maxiter=20000, warm=None,
               solver="native-jacobi"):
         """One SPD solve ``(M_s + N) x = load.vec``.
 
@@ -2037,7 +2037,7 @@ class DensityAdjointVIM:
                          warm_vec=None if warm is None else warm.vec)
         return gf, iters
 
-    def linearize(self, s, state_load, functional_loads,
+    def Linearize(self, s, state_load, functional_loads,
                   tol=1e-12, maxiter=20000, warm=None,
                   solver="native-jacobi"):
         """State + one adjoint per functional, sharing one configured matrix.
@@ -2115,7 +2115,7 @@ class DensityAdjointVIM:
                 gfLambdas=(warm.gfLambda,),
                 state_iterations=warm.state_iterations,
                 adjoint_iterations=(warm.adjoint_iterations,))
-        lin = self.linearize(s, state_load, [adjoint_load], tol=tol,
+        lin = self.Linearize(s, state_load, [adjoint_load], tol=tol,
                              maxiter=maxiter, warm=warm_lin, solver=solver)
         return AdjointGradientResult(
             objective=float(lin.values[0]), gradient=lin.jacobians[0],
@@ -2381,21 +2381,21 @@ def OptimizeDensity(problem, state_load, objective_load, constraint_loads=(),
                 "OptimizeDensity: design_map does not match problem elements")
         n_design = int(design_map.variable_count)
         volumes = np.asarray(
-            design_map.contract(element_volumes), dtype=float).reshape(-1)
+            design_map.Contract(element_volumes), dtype=float).reshape(-1)
         if volumes.shape != (n_design,) or not np.all(volumes > 0.0):
             raise ValueError("OptimizeDensity: invalid mapped design volumes")
         design_group_sizes = np.asarray(
-            design_map.contract(np.ones(problem.n_el)),
+            design_map.Contract(np.ones(problem.n_el)),
             dtype=float).reshape(-1)
         if (design_group_sizes.shape != (n_design,)
                 or not np.all(design_group_sizes >= 1.0)):
             raise ValueError("OptimizeDensity: invalid design-map groups")
 
         def expand_design(values):
-            return np.asarray(design_map.expand(values), dtype=float)
+            return np.asarray(design_map.Expand(values), dtype=float)
 
         def contract_elements(values):
-            return np.asarray(design_map.contract(values), dtype=float)
+            return np.asarray(design_map.Contract(values), dtype=float)
 
     def symmetrize_elements(values):
         values = np.asarray(values, dtype=float).reshape(-1)
@@ -2410,7 +2410,7 @@ def OptimizeDensity(problem, state_load, objective_load, constraint_loads=(),
     else:
         rho = np.asarray(initial_density, dtype=float).copy()
         if design_map is not None and rho.shape == (problem.n_el,):
-            rho = np.asarray(design_map.reduce(rho), dtype=float)
+            rho = np.asarray(design_map.Reduce(rho), dtype=float)
         if rho.shape != (n_design,):
             raise ValueError("OptimizeDensity: initial_density shape %r != "
                              "(%d,)" % (rho.shape, n_design))
@@ -2422,7 +2422,7 @@ def OptimizeDensity(problem, state_load, objective_load, constraint_loads=(),
     def transform_density(rho_vec):
         rho_elements = expand_design(rho_vec)
         if density_filter is not None:
-            rho_f_raw = density_filter.apply(rho_elements)
+            rho_f_raw = density_filter.Apply(rho_elements)
             # A Cartesian/topological filter generally does not know that the
             # two sector cuts are adjacent.  Project its output back onto the
             # periodic material quotient before clipping/projection.  This
@@ -2435,7 +2435,7 @@ def OptimizeDensity(problem, state_load, objective_load, constraint_loads=(),
             rho_f = rho_elements
             unclipped = None
         if density_projection is not None:
-            rho_material = density_projection.apply(rho_f)
+            rho_material = density_projection.Apply(rho_f)
         else:
             rho_material = rho_f
         return rho_f, rho_material, unclipped
@@ -2471,7 +2471,7 @@ def OptimizeDensity(problem, state_load, objective_load, constraint_loads=(),
         # [0, 1] with the exact piecewise chain rule (zero derivative on
         # clipped elements) before the material map.
         rho_f, rho_material, unclipped = transform_density(rho_vec)
-        lin = problem.linearize(MapDensityToInverseSusceptibility(
+        lin = problem.Linearize(MapDensityToInverseSusceptibility(
             rho_material, chi_iron, penalty=penalty),
                                 state_load, loads, tol=tol,
                                 maxiter=cg_maxiter, warm=warm,
@@ -2480,11 +2480,11 @@ def OptimizeDensity(problem, state_load, objective_load, constraint_loads=(),
         def to_raw(g_material):
             g_rf = np.asarray(g_material, dtype=float)
             if density_projection is not None:
-                g_rf = density_projection.chain(rho_f, g_rf)
+                g_rf = density_projection.ApplyChainRule(rho_f, g_rf)
             if density_filter is None:
                 return contract_elements(g_rf)
             g_rf = symmetrize_elements(np.where(unclipped, g_rf, 0.0))
-            return contract_elements(density_filter.chain(g_rf))
+            return contract_elements(density_filter.ApplyChainRule(g_rf))
 
         def to_rho(g_s):
             return to_raw(ComputeDensityGradientFromInverseSusceptibilityGradient(
@@ -2698,11 +2698,11 @@ def OptimizeDensity(problem, state_load, objective_load, constraint_loads=(),
         rho_elements = expand_design(rho)
         if density_filter is not None:
             rho_report = np.clip(
-                density_filter.apply(rho_elements), 0.0, 1.0)
+                density_filter.Apply(rho_elements), 0.0, 1.0)
         else:
             rho_report = rho_elements
         if density_projection is not None:
-            rho_report = density_projection.apply(rho_report)
+            rho_report = density_projection.Apply(rho_report)
         entry.update(DensityDiscreteness(rho_report))
         history.append(entry)
         if callback is not None:
@@ -2889,12 +2889,12 @@ def VerifyDesignIronOnly(problem, density, state_load_builder,
     if density.shape != (problem.n_el,):
         raise ValueError("VerifyDesignIronOnly: density shape %r != (%d,)"
                          % (density.shape, problem.n_el))
-    rho_f = (np.clip(density_filter.apply(density), 0.0, 1.0)
+    rho_f = (np.clip(density_filter.Apply(density), 0.0, 1.0)
              if density_filter is not None else density)
     keep = rho_f >= float(threshold)
     loads = [b(problem.fes) for b in functional_builders]
     s_bin = np.where(keep, 1.0 / chi_iron, 1.0 / chi_min)
-    gf_emb, it_emb = problem.solve(s_bin, state_load_builder(problem.fes),
+    gf_emb, it_emb = problem.Solve(s_bin, state_load_builder(problem.fes),
                                    tol=tol, maxiter=cg_maxiter,
                                    solver=linear_solver)
     values_emb = np.array([float(ng.InnerProduct(load.vec, gf_emb.vec))
@@ -2914,7 +2914,7 @@ def VerifyDesignIronOnly(problem, density, state_load_builder,
                 "internal interface charges but gram_kwargs disables them")
     problem_iron = DensityAdjointVIM(fes_iron, **iron_gram_kwargs)
     loads_iron = [b(fes_iron) for b in functional_builders]
-    gf_iron, it_iron = problem_iron.solve(
+    gf_iron, it_iron = problem_iron.Solve(
         np.full(problem_iron.n_el, 1.0 / chi_iron),
         state_load_builder(fes_iron), tol=tol, maxiter=cg_maxiter,
         solver=linear_solver)

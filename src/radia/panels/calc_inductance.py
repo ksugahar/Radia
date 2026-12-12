@@ -1543,7 +1543,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         if args.wp_bem_backend == "intree-dense":
             res_bem = bem.solve(phi_inc, Z_s=surface_z(), omega=omega)
         else:
-            res_bem = bem.solve_hacapk(
+            res_bem = bem.SolveHACApK(
                 phi_inc, Z_s=surface_z(), omega=omega,
                 tol=args.wp_gmres_tol, maxiter=500, restart=80)
         t_iter = time.perf_counter() - t0
@@ -1632,7 +1632,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         if args.wp_bem_backend == "intree-dense":
             res_bem = bem.solve(phi_inc, Z_s=surface_z(), omega=omega)
         else:
-            res_bem = bem.solve_hacapk(
+            res_bem = bem.SolveHACApK(
                 phi_inc, Z_s=surface_z(), omega=omega,
                 tol=args.wp_gmres_tol, maxiter=500, restart=80)
         if wp_loop_apply:

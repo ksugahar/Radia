@@ -144,9 +144,9 @@ def test_iron_integrals_never_evaluate_the_air_source(case):
 
 
 def test_public_workflow_rejects_material_bonus_without_bh_iron():
-    from radia.static_electromagnet import solve_static_electromagnet_mixed_total_reduced_omega
+    from radia.static_electromagnet import SolveStaticElectromagnetMixedTotalReducedOmega
     with pytest.raises(ValueError, match='nonlinear \\(bh_table\\) solve only'):
-        solve_static_electromagnet_mixed_total_reduced_omega(
+        SolveStaticElectromagnetMixedTotalReducedOmega(
             None, None, None, 1., (0., 0., 0.), order=1,
             linear_mu_r_by_material={'iron': 100.}, nonlinear_material_bonus_intorder=2)
 

@@ -135,7 +135,7 @@ class PEECCircuitSolver:
                 Python MNA driver that uses a HACApK H-matrix for L and
                 a flexible outer Krylov for the branch Z_branch^{-1}
                 matvec.  Only ComputeImpedanceMatrix / ComputePortImpedance /
-                frequency_sweep / compute_coupling_coefficient are
+                frequency_sweep / ComputeCouplingCoefficient are
                 supported in this mode (others raise NotImplementedError).
             hacapk_params: Optional dict forwarded to PEECHACApKSolver
                 (keys: aca_eps, leaf_size, eta, max_rank, print_level).
@@ -475,7 +475,7 @@ class PEECCircuitSolver:
         Zs_arg = np.asarray(Zs, dtype=complex) if Zs is not None else None
         return np.array(self._solver.solve_z_matrix(freq, Zs_arg))
 
-    def compute_coupling_coefficient(self, freq, Zs=None):
+    def ComputeCouplingCoefficient(self, freq, Zs=None):
         """Compute coupling coefficient k between ports from Z-parameters.
 
         Uses the relation:
@@ -530,7 +530,7 @@ class PEECCircuitSolver:
             'M': L[0, 1] if n_ports >= 2 else 0.0,
         }
 
-    def frequency_sweep_multiport(self, freqs, Zs_func=None):
+    def FrequencySweepMultiport(self, freqs, Zs_func=None):
         """Compute Z-parameter matrix and coupling over a frequency range.
 
         Args:
@@ -861,8 +861,8 @@ class PEECCircuitSolver:
             V = xy[N:]
             I_re = np.ascontiguousarray(I.real)
             I_im = np.ascontiguousarray(I.imag)
-            LI_re = solver.apply_L(I_re)
-            LI_im = solver.apply_L(I_im)
+            LI_re = solver.ApplyInductance(I_re)
+            LI_im = solver.ApplyInductance(I_im)
             # Z_branch I = (R + Re Zs) I + j (Im Zs) I + j*omega*L I
             # j*omega*(LI_re + j*LI_im) = -omega*LI_im + j*omega*LI_re
             ZI = diag_scal * I + (-omega * LI_im + 1j * omega * LI_re)

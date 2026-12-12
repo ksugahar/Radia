@@ -232,8 +232,8 @@ class TestCalcCommonProtocol:
 
     def test_get_bh_curve_steel(self):
         """Built-in steel BH curve should be monotonic."""
-        from calc_common import get_bh_curve
-        bh, mu_r = get_bh_curve("steel")
+        from calc_common import GetFluxDensityFieldStrengthCurve
+        bh, mu_r = GetFluxDensityFieldStrengthCurve("steel")
         assert bh is not None
         assert mu_r is None
         # Check monotonicity
@@ -243,8 +243,8 @@ class TestCalcCommonProtocol:
 
     def test_get_bh_curve_copper(self):
         """Copper has no BH curve, just mu_r=1."""
-        from calc_common import get_bh_curve
-        bh, mu_r = get_bh_curve("copper")
+        from calc_common import GetFluxDensityFieldStrengthCurve
+        bh, mu_r = GetFluxDensityFieldStrengthCurve("copper")
         assert bh is None
         assert mu_r == 1.0
 

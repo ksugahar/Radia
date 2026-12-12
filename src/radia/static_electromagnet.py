@@ -114,7 +114,7 @@ class StaticElectromagnetMixedDomain:
                 f"missing_bbboundaries={missing_bbboundaries}"
             )
 
-    def as_dict(self) -> dict[str, object]:
+    def AsDictionary(self) -> dict[str, object]:
         return {
             "formulation": MIXED_TOTAL_REDUCED_OMEGA_LABEL,
             "reduced_materials": list(self.reduced_materials),
@@ -146,7 +146,7 @@ def _memoized_coil(function):
 
 
 @_memoized_coil
-def solve_static_electromagnet_mixed_total_reduced_omega(
+def SolveStaticElectromagnetMixedTotalReducedOmega(
     mesh,
     source_h,
     domain: StaticElectromagnetMixedDomain,
@@ -549,6 +549,6 @@ def solve_static_electromagnet_mixed_total_reduced_omega(
                 "source lift exceeds the response space; a smaller source projection "
                 "residual does not imply a more accurate physical field. Run a vacuum "
                 "split-invariance test or increase response order.")
-    result["static_electromagnet_contract"] = domain.as_dict()
+    result["static_electromagnet_contract"] = domain.AsDictionary()
     result["static_electromagnet_contract"]["source_trace"] = source_diagnostics
     return result

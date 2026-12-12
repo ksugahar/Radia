@@ -120,7 +120,7 @@ def main():
     print("*** Foster ref is N=99/199/399 Aitken at low-mid f, Mellin at high f.")
     print()
 
-    print(f"{'f (Hz)':>10}  {'|Y_ref|':>12}  {'|Y_mixed|':>12}  {'rel err vs ref':>14}")
+    print(f"{'f (Hz)':>10}  {'|Y_ref|':>12}  {'|ComputeMixedAdmittance|':>12}  {'rel err vs ref':>14}")
     for f in [1.0, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8]:
         s = 1j * 2 * math.pi * f
         Y_ref = Y_exact_cube3d(s, L, SIGMA, MU)
@@ -130,7 +130,7 @@ def main():
 
     print()
     print("Also compare to Mellin asymptote directly at high f:")
-    print(f"{'f (Hz)':>10}  {'|Y_Mellin|':>12}  {'|Y_mixed|':>12}  {'rel err vs Mellin':>16}")
+    print(f"{'f (Hz)':>10}  {'|Y_Mellin|':>12}  {'|ComputeMixedAdmittance|':>12}  {'rel err vs Mellin':>16}")
     for f in [1e6, 1e7, 1e8]:
         s = 1j * 2 * math.pi * f
         Y_M = Y_mellin_cube3d(s, L, SIGMA, MU)

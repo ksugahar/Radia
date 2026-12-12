@@ -16,7 +16,7 @@ def test_loft_cad_does_not_imply_native_solid_field_support():
     assert '0 < angle < 360' in text
     assert 'n_sub >= 4' in text
     assert 'STEP round trips' in text
-    assert 'CAD export does not make `to_radia()` support' in text
+    assert 'CAD export does not make `ToRadia()` support' in text
 
 
 def test_circular_loft_routing_requires_explicit_approximation():

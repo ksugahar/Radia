@@ -35,12 +35,12 @@ class CoilSpec:
     arc_deg: float = 355.0                 # [deg] arc span, (0, 360]
     current: float = 1.0                   # [A]
 
-    def to_dict(self) -> dict:
+    def ToDictionary(self) -> dict:
         d = dataclasses.asdict(self)
         return {k: v for k, v in d.items() if v is not None}
 
     def ToJavaScriptObjectNotation(self, indent: Optional[int] = None) -> str:
-        return json.dumps(self.to_dict(), indent=indent)
+        return json.dumps(self.ToDictionary(), indent=indent)
 
     def validate(self):
         if self.profile_type == 'circle':

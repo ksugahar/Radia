@@ -326,7 +326,7 @@ Returns `(geometry, info)` where info contains `center`, `R_K`,
 | Function | Description |
 |----------|-------------|
 | `SolveFullVectorPotentialKelvin()` | Full-A HCurl FEM with volume J source |
-| `solve_reduced_A_kelvin()` | Reduced-A with external A_s (PEEC filaments) |
+| `SolveReducedVectorPotentialKelvin()` | Reduced-A with external A_s (PEEC filaments) |
 
 ### Layer 4: Validation (`radia.kelvin_validate`)
 

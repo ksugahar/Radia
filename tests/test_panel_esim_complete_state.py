@@ -109,7 +109,7 @@ def test_weak_genus_one_law_uses_complete_loop_field(setup_cases,tmp_path,monkey
     mesh.ngmesh.Save(path)
     original_mesh=ng.Mesh
     monkeypatch.setattr(ng,'Mesh',lambda value,*a,**k:mesh if value==path else original_mesh(value,*a,**k))
-    monkeypatch.setattr(em_material.EMMaterial,'create_esim_solver',lambda *a,**k:Law(z,nonlinear))
+    monkeypatch.setattr(em_material.EMMaterial,'CreateESIMSolver',lambda *a,**k:Law(z,nonlinear))
     original_evaluator=evaluation.PanelESIMEvaluator
     monkeypatch.setattr(evaluation,'PanelESIMEvaluator',lambda cell,**k:
         original_evaluator(cell,configuration=lambda:dict(analytic_law=1),**k))

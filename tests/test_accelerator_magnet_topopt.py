@@ -334,14 +334,14 @@ def test_coilbuilder_source_owns_hdiv_rhs_incident_rows_and_total_field():
         orbit, gradient_offset=0.02)
     np.testing.assert_allclose(
         incident,
-        np.einsum("rpc,pc->r", weights, source.b_field(observation_points)),
+        np.einsum("rpc,pc->r", weights, source.FluxDensityField(observation_points)),
         rtol=2e-14, atol=1e-15)
 
     total = CoilHDivTotalField(
         source, gram, np.zeros(fes.ndof), source_scale=1.7,
         hdiv_order=1)
     np.testing.assert_allclose(
-        total.b_field(points), 1.7 * source.b_field(points),
+        total.FluxDensityField(points), 1.7 * source.FluxDensityField(points),
         rtol=2e-14, atol=1e-15)
 
 
@@ -369,7 +369,7 @@ def test_coilbuilder_source_materializes_the_same_native_filaments():
     radia._test_reset_registry()
     try:
         native = source.ToRadiaObject()
-        expected = source.b_field(points)
+        expected = source.FluxDensityField(points)
         actual = np.asarray(radia.Field(native, "b", points), dtype=float)
         relative = np.linalg.norm(actual - expected, axis=1) / np.maximum(
             np.linalg.norm(expected, axis=1), np.finfo(float).tiny)

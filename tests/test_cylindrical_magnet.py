@@ -64,7 +64,7 @@ def test_axial_cylinder_on_axis():
     max_error = 0.0
     for z in z_values:
         # Our implementation
-        B_ours = cyl_ours.get_B([0, 0, z])
+        B_ours = cyl_ours.GetFluxDensity([0, 0, z])
         Bz_ours = B_ours[2]
 
         # Expected from magpylib if available
@@ -144,7 +144,7 @@ def test_axial_cylinder_off_axis():
 
         max_error = 0.0
         for pt in test_points_mm:
-            B_ours = cyl_ours.get_B(list(pt))
+            B_ours = cyl_ours.GetFluxDensity(list(pt))
             pt_m = tuple(p / 1000.0 for p in pt)
             B_magpy = cyl_magpy.getB(pt_m)
 
@@ -165,7 +165,7 @@ def test_axial_cylinder_off_axis():
         print("-" * 70)
 
         for pt in test_points_mm:
-            B = cyl_ours.get_B(list(pt))
+            B = cyl_ours.GetFluxDensity(list(pt))
             print(f"({pt[0]:6.1f}, {pt[1]:6.1f}, {pt[2]:6.1f}) "
                   f"{B[0]:>12.6e} {B[1]:>12.6e} {B[2]:>12.6e}")
 
@@ -216,7 +216,7 @@ def test_diametric_cylinder():
 
         max_error = 0.0
         for pt in test_points_mm:
-            B_ours = cyl_ours.get_B(list(pt))
+            B_ours = cyl_ours.GetFluxDensity(list(pt))
             pt_m = tuple(p / 1000.0 for p in pt)
             B_magpy = cyl_magpy.getB(pt_m)
 
@@ -237,7 +237,7 @@ def test_diametric_cylinder():
         print("-" * 70)
 
         for pt in test_points_mm:
-            B = cyl_ours.get_B(list(pt))
+            B = cyl_ours.GetFluxDensity(list(pt))
             print(f"({pt[0]:6.1f}, {pt[1]:6.1f}, {pt[2]:6.1f}) "
                   f"{B[0]:>12.6e} {B[1]:>12.6e} {B[2]:>12.6e}")
 
@@ -285,7 +285,7 @@ def test_ring_magnet():
 
         max_error = 0.0
         for z in z_values_mm:
-            B_ours = ring_ours.get_B([0, 0, z])
+            B_ours = ring_ours.GetFluxDensity([0, 0, z])
             B_magpy = ring_magpy.getB((0, 0, z / 1000.0))
 
             if abs(B_magpy[2]) > 1e-15:
@@ -304,7 +304,7 @@ def test_ring_magnet():
         print("-" * 30)
 
         for z in z_values_mm:
-            B = ring_ours.get_B([0, 0, z])
+            B = ring_ours.GetFluxDensity([0, 0, z])
             print(f"{z:>10.1f} {B[2]:>15.6e}")
 
         print("-" * 30)
@@ -392,7 +392,7 @@ def test_vector_potential():
     ]
 
     # Get B at same point
-    B = cyl.get_B(pt)
+    B = cyl.GetFluxDensity(pt)
 
     print(f"  curl(A) = [{curl_A[0]:.6e}, {curl_A[1]:.6e}, {curl_A[2]:.6e}] T")
     print(f"  B       = [{B[0]:.6e}, {B[1]:.6e}, {B[2]:.6e}] T")
@@ -417,7 +417,7 @@ def test_vector_potential():
 def test_vector_potential_diametric_raises():
     """No-Fallback: get_A() must RAISE on diametric (transverse) magnetization
     rather than SILENTLY returning an axial-only (wrong) / zero A -- the
-    diametric contribution is not implemented.  (get_B handles all directions;
+    diametric contribution is not implemented.  (GetFluxDensity handles all directions;
     see test_diametric_cylinder.)"""
     import pytest
     # pure diametric (Mx) -> raise instead of silently returning zero A

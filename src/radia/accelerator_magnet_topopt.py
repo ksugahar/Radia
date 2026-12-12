@@ -1485,7 +1485,7 @@ class CoilBuilderHDivSource:
             field += EvaluateSegmentMagneticFieldBatch(segments, values, current=current)
         return field[0] if single else field
 
-    def b_field(self, points) -> np.ndarray:
+    def FluxDensityField(self, points) -> np.ndarray:
         """Evaluate the source magnetic flux density in tesla."""
         return MU0 * self.EvaluateMagneticField(points)
 
@@ -1571,7 +1571,7 @@ class CoilBuilderHDivSource:
             points, weights = PlanarOrbitFieldObservations(
                 orbit, gradient_offset=offset)
             responses.append(np.einsum(
-                "rpc,pc->r", weights, self.b_field(points)))
+                "rpc,pc->r", weights, self.FluxDensityField(points)))
         result = np.ascontiguousarray(np.concatenate(responses))
         if result.shape != (objective.raw_field_response_size,):
             raise RuntimeError("CoilBuilder orbit response size mismatch")
@@ -1605,7 +1605,7 @@ class CoilHDivTotalField:
         self._evaluator = evaluator
         self.stats = stats
 
-    def b_field(self, points) -> np.ndarray:
+    def FluxDensityField(self, points) -> np.ndarray:
         raw = np.asarray(points, dtype=float)
         single = raw.shape == (3,)
         values = np.ascontiguousarray(raw.reshape(-1, 3))
@@ -1619,7 +1619,7 @@ class CoilHDivTotalField:
     def __call__(self, x, y=None, z=None):
         point = (np.asarray(x, dtype=float) if y is None and z is None else
                  np.asarray([x, y, z], dtype=float))
-        return self.b_field(point)
+        return self.FluxDensityField(point)
 
 
 @dataclass(frozen=True)

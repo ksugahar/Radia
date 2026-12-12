@@ -85,7 +85,7 @@ def test_disconnected_coils_require_separate_normalization():
 
 # --- A-phi (scalar potential with one thick cut) --------------------------------
 
-from radia.meshed_current import solve_closed_coil_current_phi  # noqa: E402
+from radia.meshed_current import SolveClosedCoilCurrentPhi  # noqa: E402
 
 
 def ring_mesh(maxh):
@@ -99,7 +99,7 @@ def ring_mesh(maxh):
 
 def solve_phi(mesh, current, radius=1.0, origin=(1.5, 0.0, 0.5)):
     with ng.TaskManager():
-        return solve_closed_coil_current_phi(
+        return SolveClosedCoilCurrentPhi(
             mesh, current_A=current, cut_origin=origin, cut_normal=(0, 1, 0),
             cut_radius_m=radius, materials=("drive", "return"))
 
@@ -163,8 +163,8 @@ def test_phi_iterative_default_matches_the_direct_solve(ring):
     kwargs = dict(current_A=2.0, cut_origin=(1.5, 0.0, 0.5), cut_normal=(0, 1, 0),
                   cut_radius_m=1.0, materials=("drive", "return"))
     with ng.TaskManager():
-        default = solve_closed_coil_current_phi(ring, **kwargs)
-        direct = solve_closed_coil_current_phi(ring, inverse="sparsecholesky", **kwargs)
+        default = SolveClosedCoilCurrentPhi(ring, **kwargs)
+        direct = SolveClosedCoilCurrentPhi(ring, inverse="sparsecholesky", **kwargs)
     assert default["stats"]["inverse"] == "iccg"
     for a, b in zip(default["components"], direct["components"]):
         np.testing.assert_allclose(a.vec.FV().NumPy(), b.vec.FV().NumPy(), rtol=0,

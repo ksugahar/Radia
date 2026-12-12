@@ -7,7 +7,7 @@ Converts NGBEMPEECSolver matrices (L, P, M_LS from HDivSurface/SurfaceL2)
 into topology_dict format consumed by PEECCircuitSolver.
 
 Architecture:
-    NGBEMPEECSolver.assemble() -> L, P, M_LS, R
+    NGBEMPEECSolver.Assemble() -> L, P, M_LS, R
                 |
         NGBEMBridge.ToTopologyDictionary()
                 |
@@ -37,12 +37,12 @@ Loop-Star Decomposition:
         M_LS * T_loop = 0      (loops are divergence-free)
 
 Usage:
-    from radia.ngsbem_peec import NGBEMPEECSolver, create_plate_mesh
+    from radia.ngsbem_peec import NGBEMPEECSolver, CreatePlateMesh
     from radia.ngsbem_interface import NGBEMBridge, LoopStarTransform
 
-    mesh = create_plate_mesh(0.01, 0.001, 0.003)
+    mesh = CreatePlateMesh(0.01, 0.001, 0.003)
     solver = NGBEMPEECSolver(mesh, sigma=5.8e7, thickness=1e-3)
-    solver.assemble()
+    solver.Assemble()
 
     # Option 1: Direct bridge to PEEC
     bridge = NGBEMBridge(solver, port_spec=([0,0,0], [0.1,0,0]))
@@ -62,7 +62,7 @@ Part of Radia project
 import numpy as np
 
 
-def extract_edge_geometry(mesh):
+def ExtractEdgeGeometry(mesh):
     """Extract edge midpoints, directions, lengths from NGSolve mesh.
 
     For order=0 HDivSurface, each DOF corresponds to one mesh edge.
@@ -458,7 +458,7 @@ class LoopStarTransform:
         product = M_LS @ self.T_loop
         return np.max(np.abs(product))
 
-    def print_summary(self):
+    def PrintSummary(self):
         """Print Loop-Star transform summary."""
         print("LoopStarTransform Summary:")
         print(f"  Mesh: {self._n_vertices} vertices, "
@@ -508,14 +508,14 @@ class NGBEMBridge:
         if ngsbem_solver.L is None:
             raise RuntimeError(
                 "NGBEMPEECSolver must be assembled before creating bridge. "
-                "Call solver.assemble() first.")
+                "Call solver.Assemble() first.")
 
         self.solver = ngsbem_solver
         self.mesh = ngsbem_solver.mesh
         self.port_spec = port_spec
 
         # Extract geometry on construction
-        self._edge_geom = extract_edge_geometry(self.mesh)
+        self._edge_geom = ExtractEdgeGeometry(self.mesh)
         self._virtual_topo = None
         self._ports = None
 
@@ -756,7 +756,7 @@ class NGBEMBridge:
             'n_junction': n_nodes,
         }
 
-    def print_summary(self):
+    def PrintSummary(self):
         """Print summary of the bridge mapping."""
         if self._virtual_topo is None:
             self._build_virtual_topology()

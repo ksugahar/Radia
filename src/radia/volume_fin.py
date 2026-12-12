@@ -225,7 +225,7 @@ def MeasureVolumeFin(topology, solution, regions, *, quadrature_order, conventio
     allocation = _allocate_fin_partial_inductance(
         names, q, drive_current_peak_A=solution.drive_current_peak_A, convention=convention)
     norm = abs(solution.drive_current_peak_A)**2
-    return dict(status='diagnostic-not-validated', region_definition=regions.as_dict(),
+    return dict(status='diagnostic-not-validated', region_definition=regions.AsDictionary(),
                 mean_power_W=heat, equivalent_resistance_ohm={k: 2*v/norm for k, v in heat.items()},
                 partial_inductance=allocation, restricted_support_count=len(pieces),
                 green_partition_difference_H=allocation['total_H']-solution.partial_inductance_H,

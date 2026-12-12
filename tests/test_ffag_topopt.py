@@ -20,7 +20,7 @@ from radia.ffag_topopt import (
     FFAGSoftEdgeCellSpec,
     BuildFFAGCellTargetFamily,
     BuildFFAGFixedDesignOrbitTargetFamily,
-    enge_fringe_integrals,
+    ComputeEngeFringeIntegrals,
     _expand_ffag_cyclic_coil_source,
     MagneticRigidityFromKineticEnergy,
     RecoverPeriodicPlanarClosedOrbit,
@@ -639,7 +639,7 @@ def test_relativistic_proton_rigidity_and_tanh_enge_integrals():
         [0.8111430402581485, 2.4321284387255044], rtol=2e-14)
     coordinate = np.linspace(-12.0, 12.0, 48001)
     field = 0.5 * (1.0 - np.tanh(coordinate))
-    result = enge_fringe_integrals(
+    result = ComputeEngeFringeIntegrals(
         coordinate, field, body_field_t=1.0, full_gap_m=1.0)
     assert abs(result.effective_boundary_m) < 2e-14
     np.testing.assert_allclose(result.i1, np.pi**2 / 24.0, atol=2e-8)

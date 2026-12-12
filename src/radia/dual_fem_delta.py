@@ -210,7 +210,7 @@ def _solve_ellipsoid(mesh, axes, direction, radius, offset, order, mu_r,
     started = perf_counter()
     iron_region = mesh.Materials("iron")
     result = EvaluateDelta(
-        mesh, vector.get_H(), omega["H_cf"], omega["mu_cf"], source, mu_r - 1,
+        mesh, vector.GetFieldStrength(), omega["H_cf"], omega["mu_cf"], source, mu_r - 1,
         iron=iron_region, air=mesh.Materials("air"), kelvin=mesh.Materials("kelvin"),
         integration_order=integration_order)
     volume = float(ng.Integrate(1.0, mesh, definedon=iron_region, order=integration_order))

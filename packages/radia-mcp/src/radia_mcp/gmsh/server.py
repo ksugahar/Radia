@@ -1078,7 +1078,7 @@ def gmsh_streamlines(msh_path: str, seed_patch: dict | None = None,
     line color, per-line termination reasons (left_data | left_extent |
     closed | stagnation | max_steps) and optional direction arrows.
     extent {"min": [x,y,z], "max": [x,y,z]} stops lines at a box. For
-    equal flux the result adds "flux_account": flux by line end (closed,
+    equal flux the result adds "FluxAccount": flux by line end (closed,
     open, truncated, stagnation), repeat crossings of the seed surface and
     the share of the opposite-sign flux the returning lines draw, plus
     "warnings" where line density stops standing for flux (truncated lines,

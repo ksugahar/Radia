@@ -79,7 +79,7 @@ def _solve_prima(topo, args):
     return Z, t_build, model, freqs_sweep, Z_sweep
 
 
-def solve_hacapk(topo, args):
+def SolveHACApK(topo, args):
     """Single-frequency HACApK saddle-point solve."""
     from radia.peec_topology import PEECCircuitSolver
 
@@ -95,7 +95,7 @@ def solve_hacapk(topo, args):
     return Z, t_solve
 
 
-def solve_dense(topo, args):
+def SolveDense(topo, args):
     """Dense C++ MNA solve (reference)."""
     from radia.peec_topology import PEECCircuitSolver
 
@@ -166,10 +166,10 @@ def Main():
     if args.solver == "prima":
         Z, t_solve, model, freqs_sweep, Z_sweep = _solve_prima(topo, args)
     elif args.solver == "hacapk":
-        Z, t_solve = solve_hacapk(topo, args)
+        Z, t_solve = SolveHACApK(topo, args)
         freqs_sweep, Z_sweep = None, None
     else:
-        Z, t_solve = solve_dense(topo, args)
+        Z, t_solve = SolveDense(topo, args)
         freqs_sweep, Z_sweep = None, None
 
     L = Z.imag / omega if omega > 0 else 0.0

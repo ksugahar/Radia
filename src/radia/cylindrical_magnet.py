@@ -27,11 +27,11 @@ Usage:
     )
 
     # Get field at point
-    B = cyl.get_B([5, 0, 15])  # Returns [Bx, By, Bz] in Tesla
+    B = cyl.GetFluxDensity([5, 0, 15])  # Returns [Bx, By, Bz] in Tesla
 
     # Use as background field with Radia
     import radia
-    bckg = radia.BackgroundField(cyl.get_B)
+    bckg = radia.BackgroundField(cyl.GetFluxDensity)
 """
 
 import numpy as np
@@ -491,7 +491,7 @@ class CylindricalMagnet:
         if self.axis not in ['x', 'y', 'z']:
             raise ValueError("axis must be 'x', 'y', or 'z'")
 
-    def get_B(self, point: List[float]) -> List[float]:
+    def GetFluxDensity(self, point: List[float]) -> List[float]:
         """
         Get magnetic field B at observation point.
 
@@ -557,7 +557,7 @@ class CylindricalMagnet:
 
         return [Bx, By, Bz]
 
-    def get_H(self, point: List[float]) -> List[float]:
+    def GetFieldStrength(self, point: List[float]) -> List[float]:
         """
         Get H-field at observation point.
 
@@ -570,7 +570,7 @@ class CylindricalMagnet:
         Returns:
             [Hx, Hy, Hz] H-field in A/m
         """
-        B = self.get_B(point)
+        B = self.GetFluxDensity(point)
         return [B[0] / _MU0, B[1] / _MU0, B[2] / _MU0]
 
     def get_A(self, point: List[float], n_gauss: int = 20) -> List[float]:
@@ -606,14 +606,14 @@ class CylindricalMagnet:
         # Diametric (transverse) magnetization contributes to A through a volume
         # integral that is NOT implemented here.  Raise rather than SILENTLY
         # return an axial-only (wrong) A or zero -- a plausible-but-wrong A is
-        # worse than a clear error (No-Fallback).  get_B()/get_H() are
+        # worse than a clear error (No-Fallback).  GetFluxDensity()/GetFieldStrength() are
         # implemented for all magnetization directions.
         if abs(M_local[0]) > 1.0e-15 or abs(M_local[1]) > 1.0e-15:
             raise NotImplementedError(
                 "CylindricalMagnet.get_A() is implemented for AXIAL "
                 "magnetization only; this magnet has a diametric (transverse "
                 "Mx/My) component whose vector-potential contribution would be "
-                "silently dropped. Use get_B() / get_H() (implemented for all "
+                "silently dropped. Use GetFluxDensity() / GetFieldStrength() (implemented for all "
                 "directions), or implement the diametric A volume integral.")
 
         # Compute A in local coordinates
@@ -658,7 +658,7 @@ class CylindricalMagnet:
         Returns:
             [Bx, By, Bz] magnetic field in Tesla
         """
-        return self.get_B(point)
+        return self.GetFluxDensity(point)
 
 
 class RingMagnet(CylindricalMagnet):
@@ -693,7 +693,7 @@ class RingMagnet(CylindricalMagnet):
         self.inner_radius = float(inner_radius)
         self.outer_radius = float(outer_radius)
 
-    def get_B(self, point: List[float]) -> List[float]:
+    def GetFluxDensity(self, point: List[float]) -> List[float]:
         """
         Get magnetic field B at observation point.
 
@@ -709,11 +709,11 @@ class RingMagnet(CylindricalMagnet):
         try:
             # Field from outer cylinder
             self.radius = self.outer_radius
-            B_outer = super().get_B(point)
+            B_outer = super().GetFluxDensity(point)
 
             # Field from inner cylinder
             self.radius = self.inner_radius
-            B_inner = super().get_B(point)
+            B_inner = super().GetFluxDensity(point)
         finally:
             self.radius = saved_radius
 

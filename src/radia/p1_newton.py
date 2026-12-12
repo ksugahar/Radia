@@ -99,13 +99,13 @@ class FluxSideLaw:
 
     @property
     def dhdb_table(self) -> np.ndarray:
-        """dH/dB at :attr:`grid`; :meth:`differential_reluctivity` interpolates it linearly."""
+        """dH/dB at :attr:`grid`; :meth:`DifferentialReluctivity` interpolates it linearly."""
         return self._dhdb
 
     def reluctivity(self, magnitude: np.ndarray) -> np.ndarray:
         return np.interp(magnitude, self._grid, self._nu)
 
-    def differential_reluctivity(self, magnitude: np.ndarray) -> np.ndarray:
+    def DifferentialReluctivity(self, magnitude: np.ndarray) -> np.ndarray:
         return np.interp(magnitude, self._grid, self._dhdb)
 
 

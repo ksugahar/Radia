@@ -74,14 +74,14 @@ def test_alpha_pec_high_frequency_limit():
     g_n = np.array([SIGMA_CU * V * 0.30, SIGMA_CU * V * 0.10, SIGMA_CU * V * 0.05])
     K = A.ComputeTotalLeadingSIBCCoefficient(6e-4, SIGMA_CU, MU0)
     c1 = -6.08e4
-    a_hi = A.ComputePolarizabilityFromAdmittance(A.Y_mixed(1j * 2 * math.pi * 1e12, lam, tau, g_n, K, c1),
+    a_hi = A.ComputePolarizabilityFromAdmittance(A.ComputeMixedAdmittance(1j * 2 * math.pi * 1e12, lam, tau, g_n, K, c1),
                           V, SIGMA_CU)
     assert (a_hi / V).real == pytest.approx(1.0, abs=2e-3)
     assert abs((a_hi / V).imag) < 1e-2
 
 
 def test_state_space_lti_matches_closed_form_Y():
-    """ss(A,B,C,D) transfer function reproduces Y_mixed(s) to <1% over 1 Hz-10 kHz."""
+    """ss(A,B,C,D) transfer function reproduces ComputeMixedAdmittance(s) to <1% over 1 Hz-10 kHz."""
     V = 1.25e-7
     lam = np.array([10.0, 40.0, 90.0])
     tau = MU0 * SIGMA_CU / lam
@@ -99,7 +99,7 @@ def test_state_space_lti_matches_closed_form_Y():
     for f in (1.0, 1e2, 1e4):
         s = 1j * 2 * math.pi * f
         y_ss = (C_ @ np.linalg.solve(s * eye - A_, B_) + D_)[0, 0]
-        y_cf = A.Y_mixed(s, lam, tau, g_n, K, c1)
+        y_cf = A.ComputeMixedAdmittance(s, lam, tau, g_n, K, c1)
         assert abs(y_ss - y_cf) / abs(y_cf) < 1e-2
 
 
@@ -171,7 +171,7 @@ def test_cube_alpha_sweep_end_to_end():
     # PEC high-frequency limit alpha(1 GHz)/V in [0.95, 1.02]
     K = A.ComputeTotalLeadingSIBCCoefficient(6 * L * L, SIGMA_CU, MU0)
     s = 1j * 2 * math.pi * 1e9
-    a = A.ComputePolarizabilityFromAdmittance(A.Y_mixed(s, lam, tau, g_n, K, c1), V, SIGMA_CU)
+    a = A.ComputePolarizabilityFromAdmittance(A.ComputeMixedAdmittance(s, lam, tau, g_n, K, c1), V, SIGMA_CU)
     assert 0.95 < (a / V).real < 1.02
 
 
@@ -207,7 +207,7 @@ def _synthetic_matrix_system(P=3):
 
 
 def test_matrix_Y_reduces_to_scalar():
-    """P=1 ComputeMixedAdmittanceMatrix[0,0] == scalar Y_mixed; alpha likewise (exact)."""
+    """P=1 ComputeMixedAdmittanceMatrix[0,0] == scalar ComputeMixedAdmittance; alpha likewise (exact)."""
     V = 1.25e-7
     lam = np.array([10.0, 40.0, 90.0])
     tau = MU0 * SIGMA_CU / lam
@@ -218,7 +218,7 @@ def test_matrix_Y_reduces_to_scalar():
     for f in (1.0, 1e3, 1e6):
         s = 1j * 2 * math.pi * f
         y_mat = A.ComputeMixedAdmittanceMatrix(s, lam, tau, G_n, [[K]], [[c1]])
-        y_sca = A.Y_mixed(s, lam, tau, g_n, K, c1)
+        y_sca = A.ComputeMixedAdmittance(s, lam, tau, g_n, K, c1)
         assert abs(y_mat[0, 0] - y_sca) <= 1e-12 * abs(y_sca)
         a_mat = A.ComputePolarizabilityMatrixFromAdmittance(y_mat, V, SIGMA_CU)
         a_sca = A.ComputePolarizabilityFromAdmittance(y_sca, V, SIGMA_CU)
@@ -253,7 +253,7 @@ def test_mimo_state_space_matches_matrix_Y():
 
 
 def test_mimo_reduces_to_scalar_transfer():
-    """P=1 MIMO transfer == scalar Y_mixed (different realization, same TF)."""
+    """P=1 MIMO transfer == scalar ComputeMixedAdmittance (different realization, same TF)."""
     V = 1.25e-7
     lam = np.array([10.0, 40.0, 90.0])
     tau = MU0 * SIGMA_CU / lam
@@ -267,7 +267,7 @@ def test_mimo_reduces_to_scalar_transfer():
     for f in (1.0, 1e2, 1e4):
         s = 1j * 2 * math.pi * f
         H = (Cm @ np.linalg.solve(s * eye - Am, Bm) + Dm)[0, 0]
-        y = A.Y_mixed(s, lam, tau, g_n, K, c1)
+        y = A.ComputeMixedAdmittance(s, lam, tau, g_n, K, c1)
         assert abs(H - y) / abs(y) < 1.5e-2
 
 
@@ -412,7 +412,7 @@ def test_cube_admittance_matrix_end_to_end():
     a00 = A.ComputePolarizabilityMatrixFromAdmittance(Ymat, V, SIGMA_CU)[0, 0] / V
     # equals the scalar path at the same frequency
     K_s = A.ComputeTotalLeadingSIBCCoefficient(S_cad, SIGMA_CU, MU0)
-    a_scalar = A.ComputePolarizabilityFromAdmittance(A.Y_mixed(s, lam_s, tau_s, g_s, K_s, c1_s),
+    a_scalar = A.ComputePolarizabilityFromAdmittance(A.ComputeMixedAdmittance(s, lam_s, tau_s, g_s, K_s, c1_s),
                               V_s, SIGMA_CU) / V_s
     assert abs(a00 - a_scalar) < 1e-9 * abs(a_scalar)
     assert 0.95 < a00.real < 1.02     # analytic perfect-conductor limit

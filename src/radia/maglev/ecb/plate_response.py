@@ -9,4 +9,4 @@ from __future__ import annotations
 import math
 import numpy as np
 
-from ..mixed_galerkin.alpha import Y_mixed, ComputePolarizabilityFromAdmittance
+from ..mixed_galerkin.alpha import ComputeMixedAdmittance, ComputePolarizabilityFromAdmittance

@@ -551,7 +551,7 @@ class EddyCurrentFEMBEM:
         """
         return self.delta
 
-    def print_summary(self):
+    def PrintSummary(self):
         """Print summary of solver state."""
         print(f"EddyCurrentFEMBEM Summary:")
         print(f"  Mode: {self._mode}")
@@ -724,7 +724,7 @@ class EddyCurrentBEMSIBC:
     Usage:
         mesh = CreateConductorMesh(0.01, 0.01, 0.005, maxh=0.003)
         solver = EddyCurrentBEMSIBC(mesh, sigma=5.8e7, order=2)
-        solver.assemble(intorder=12)
+        solver.Assemble(intorder=12)
         solver.solve(freq=1e6, B_ext=[0, 0, 1.0])
         P = solver.ComputeLoss()
 
@@ -779,7 +779,7 @@ class EddyCurrentBEMSIBC:
         self.t_assemble = 0.0
         self.t_solve = 0.0
 
-    def assemble(self, intorder=12):
+    def Assemble(self, intorder=12):
         """Assemble frequency-independent BEM operators.
 
         Extracts V, K, D, M operators to numpy arrays for efficient
@@ -792,9 +792,9 @@ class EddyCurrentBEMSIBC:
                               CF, Cross, ds, dx, grad, specialcf)
         from ngsolve.bem import LaplaceDL, LaplaceSL
         try:
-            from .ngsbem_peec import extract_dense_matrix
+            from .ngsbem_peec import ExtractDenseMatrix
         except ImportError:
-            from ngsbem_peec import extract_dense_matrix
+            from ngsbem_peec import ExtractDenseMatrix
 
         t_start = time.perf_counter()
         label = self.surface_label
@@ -1162,7 +1162,7 @@ class EddyCurrentBEMSIBC:
             'delta': delta_arr,
         }
 
-    def print_summary(self):
+    def PrintSummary(self):
         """Print summary of solver state."""
         print("EddyCurrentBEMSIBC Summary:")
         print(f"  Conductivity: {self.sigma:.2e} S/m")
@@ -1416,7 +1416,7 @@ class ShieldBEMSIBC:
         self.t_assemble = 0.0
         self.t_solve = 0.0
 
-    def assemble(self, intorder=4):
+    def Assemble(self, intorder=4):
         """Assemble BEM operators and build loop basis.
 
         This is the expensive step (done once). After assembly,
@@ -1818,7 +1818,7 @@ class ShieldBEMSIBC:
         # Reshape to (n_obs*3, n_active) for efficient matrix multiply
         return C.reshape(n_obs * 3, n_active)
 
-    def compute_impedance_matrix(self, freq, topology_dict):
+    def ComputeImpedanceMatrix(self, freq, topology_dict):
         """Compute shield contribution to PEEC impedance matrix.
 
         Optimized version using precomputed operators:
@@ -1957,7 +1957,7 @@ class ShieldBEMSIBC:
             't_total': t_total,
         }
 
-    def print_summary(self):
+    def PrintSummary(self):
         """Print solver summary."""
         print("ShieldBEMSIBC Summary:")
         print(f"  Conductivity: {self.sigma:.2e} S/m")

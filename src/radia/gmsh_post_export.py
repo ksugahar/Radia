@@ -22,7 +22,7 @@ Usage:
     post.write("results.msh")
 
     # Mesh only (no field data):
-    post.write_mesh("mesh_only.msh")
+    post.WriteMesh("mesh_only.msh")
 
 Supports:
     1st order: Tri3 (2), Quad4 (3), Tet4 (4), Hex8 (5), Wedge6 (6), Pyr5 (7)
@@ -758,7 +758,7 @@ class GmshPostExport:
             node_blocks=node_blocks, element_blocks=element_blocks,
             data_fields=data_fields)
 
-    def write_mesh(self, filename):
+    def WriteMesh(self, filename):
         """Write mesh only (no field data)."""
         fields_backup = self._fields
         self._fields = []

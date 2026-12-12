@@ -40,7 +40,7 @@ with TaskManager():
     n_coils = solver.SetupFromMesh(mesh)
     # Check n_coils against the declared physical topology before excitation.
     solver.solve([100.0], {"iron": 1000.0})
-    B = solver.get_B()
+    B = solver.GetFluxDensity()
 ```
 
 For multiple coils, declare `loop_circles` to associate unit circulations with

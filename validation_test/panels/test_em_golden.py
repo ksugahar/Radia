@@ -23,7 +23,7 @@ will trip the test:
   - ExportVolCommand.cpp  (CD3 propagation / nodeset -> BBBND)
   - add_kelvin_cubit.py      (air + kelvin periodic pair)
   - AddPeriodicKelvin      (graceful skip on Cubit-written ident)
-  - coil_from_step.to_coil_builder  (tuple unpack + planar coil extract)
+  - coil_from_step.ToCoilBuilder  (tuple unpack + planar coil extract)
   - calc_accel_magnet._load_coil_script  (STEP dispatch)
   - calc_accel_magnet SolveAcceleratorMagnet  (BND+BBBND union, Dirichlet GND)
 

@@ -53,7 +53,7 @@ c1 = alpha.ComputePolyhedralLeadingCoefficient(edges, 4e-7*3.14159)
 # alpha(s) at any frequency
 import math
 s = 1j * 2 * math.pi * 1e3   # 1 kHz
-Y = alpha.Y_mixed(s, lam, tau, g_n, K_SIBC, c1)
+Y = alpha.ComputeMixedAdmittance(s, lam, tau, g_n, K_SIBC, c1)
 a = alpha.ComputePolarizabilityFromAdmittance(Y, V, sigma=5.8e7)
 print(f"alpha(1 kHz) / V = {a/V:.4f}")
 ```

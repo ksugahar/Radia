@@ -228,7 +228,7 @@ def run_orbit(offset_m, options, b_point, b_batch, iron_evaluator, coil,
         orbit, b_batch, (0.0, s_total), float(options.half_width),
         float(options.half_height), rng, int(options.fit_stations) // 2,
         int(options.fit_points_per_station), breaks=breaks)
-    audit_b = chain.magnetic_flux_density_frame(*audit_cloud[:3])
+    audit_b = chain.MagneticFluxDensityFrame(*audit_cloud[:3])
     audit_max = float(np.max(np.linalg.norm(
         audit_b - np.column_stack(audit_cloud[3:]), axis=1)))
     lap("audit")

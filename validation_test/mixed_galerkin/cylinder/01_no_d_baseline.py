@@ -128,7 +128,7 @@ def Y_mixed_galerkin(s):
 
 SWEEP = np.logspace(0, 8, 81)
 WALL_BAND_HZ = (1e4, 1e6)
-METRIC = "abs(Y_exact - Y_mixed) / abs(Y_exact)"
+METRIC = "abs(Y_exact - ComputeMixedAdmittance) / abs(Y_exact)"
 
 
 def summary() -> dict:
@@ -166,7 +166,7 @@ def main():
     print()
 
     f_tests = [1.0, 1e2, 1e3, 1e4, 5e4, 1e5, 1.58e5, 2.51e5, 5e5, 1e6, 1e7, 1e8]
-    print(f"{'f (Hz)':>10}  {'|Y_exact|':>12}  {'|Y_mixed|':>12}  {'rel err':>10}")
+    print(f"{'f (Hz)':>10}  {'|Y_exact|':>12}  {'|ComputeMixedAdmittance|':>12}  {'rel err':>10}")
     for f in f_tests:
         s = 1j * 2 * math.pi * f
         Y_e = Y_exact_cylinder(s, A, SIGMA, MU)

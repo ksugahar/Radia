@@ -172,14 +172,14 @@ def main():
             "seconds": time.perf_counter() - t0,
             "recovered_current_A": abs(solution.total_current()),
             "total_loss_W_per_m": total,
-            "beak_loss_fraction": solution.loss_beyond(BEAK_X_M) * scale / total,
-            "tip_loss_fraction": solution.loss_beyond(TIP_X_M) * scale / total,
+            "beak_loss_fraction": solution.LossBeyond(BEAK_X_M) * scale / total,
+            "tip_loss_fraction": solution.LossBeyond(TIP_X_M) * scale / total,
         })
         print(json.dumps({"phase": "control", **controls[-1]}), flush=True)
         control, control_scale = solution, scale
     truth_total = controls[-1]["total_loss_W_per_m"]
-    truth_beak = control.loss_beyond(BEAK_X_M) * control_scale
-    truth_tip = control.loss_beyond(TIP_X_M) * control_scale
+    truth_beak = control.LossBeyond(BEAK_X_M) * control_scale
+    truth_tip = control.LossBeyond(TIP_X_M) * control_scale
 
     sibc_total = float(np.sum(surface_loss))
     outer_only = {
@@ -199,13 +199,13 @@ def main():
         t0 = time.perf_counter()
         patch = SolveCutPatch(face, x_cut=cut, side="high",
                                 air_pad=args.patch_pad_mm * 1e-3, **common)
-        exact_inside = control.loss_beyond(cut) * control_scale
+        exact_inside = control.LossBeyond(cut) * control_scale
         single.append({
             "x_cut_mm": cut_mm,
             "cut_over_skin_depth_from_root": (BEAK_X_M - cut) / delta,
             "ndof": patch.ndof, "seconds": time.perf_counter() - t0,
             "exact_loss_beyond_cut_W_per_m": exact_inside,
-            "patched_relative": patch.loss_beyond(cut) / exact_inside - 1.0,
+            "patched_relative": patch.LossBeyond(cut) / exact_inside - 1.0,
             "outer_only_relative": float(
                 np.sum(surface_loss[xy[:, 0] >= cut])) / exact_inside - 1.0,
             "outer_only_relative_outside_cut": float(
@@ -224,7 +224,7 @@ def main():
         left = SolveCutPatch(face, x_cut=lo, side="low",
                                air_pad=args.patch_pad_mm * 1e-3, **common)
         band = float(np.sum(surface_loss[(xy[:, 0] >= lo) & (xy[:, 0] < hi)]))
-        total = right.loss_beyond(hi) + left.total_loss() + band
+        total = right.LossBeyond(hi) + left.total_loss() + band
         composite.append({
             "outer_band_mm": [lo_mm, hi_mm],
             "outer_band_share": band / total,
@@ -232,11 +232,11 @@ def main():
             "seconds": time.perf_counter() - t0,
             "total_loss_W_per_m": total,
             "total_loss_relative": total / truth_total - 1.0,
-            "beak_loss_fraction": right.loss_beyond(BEAK_X_M) / total,
-            "beak_relative": (right.loss_beyond(BEAK_X_M) / total
+            "beak_loss_fraction": right.LossBeyond(BEAK_X_M) / total,
+            "beak_relative": (right.LossBeyond(BEAK_X_M) / total
                               * truth_total / truth_beak - 1.0),
-            "tip_loss_fraction": right.loss_beyond(TIP_X_M) / total,
-            "tip_relative": (right.loss_beyond(TIP_X_M) / total
+            "tip_loss_fraction": right.LossBeyond(TIP_X_M) / total,
+            "tip_relative": (right.LossBeyond(TIP_X_M) / total
                              * truth_total / truth_tip - 1.0),
         })
         print(json.dumps({"phase": "composite", **composite[-1]}), flush=True)

@@ -533,7 +533,7 @@ solver = VectorPotentialSolver(
 solver.SetSourceCoefficientFunction(B_source)
 with ngsolve.TaskManager():
     solver.SolveNonlinearNewton(bh_data, solver="sparsecholesky")
-B = solver.get_B()
+B = solver.GetFluxDensity()
 ```
 
 The exterior uses vacuum reluctivity times `(rho_prime/R)**2`.
@@ -2014,7 +2014,7 @@ solver = ScalarPotentialSolver(
 
 solver.SetSourceFromRadia(coil)     # radia.Field -> H1 GridFunction (smooth)
 solver.solve()                         # auto-selects total_reduced for Kelvin
-B_cf = solver.get_B()                  # per-material B CoefficientFunction
+B_cf = solver.GetFluxDensity()                  # per-material B CoefficientFunction
 
 # Evaluate B at any point (physical or Kelvin exterior)
 mip = mesh(x, y, z)
@@ -2124,7 +2124,7 @@ solver = ScalarPotentialSolver(mesh, iron_domains='iron', mu_r=100,
     kelvin_region='air_outer', kelvin_radius=R, kelvin_center=c)
 solver.SetSourceFromRadia(coil)   # builds Omega_s + H_s as GridFunctions
 solver.solve()                        # auto-selects total_reduced
-B = solver.get_B()
+B = solver.GetFluxDensity()
 #
 #     MANUAL (for custom setups):
 Omega_s_cf = ...  # H1 GridFunction from -radia.Field('phi')

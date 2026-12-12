@@ -45,7 +45,7 @@ def test_rect_2d_matches_long_3d_cuboid(aspect_z):
     # Sample external points at z = 0 (mid-plane) along a line at y = b/2.
     xs = np.array([0.05, 0.10, 0.15])
     for x in xs:
-        B3d = np.array(cuboid.get_B([x, b * 0.5, 0.0]))
+        B3d = np.array(cuboid.GetFluxDensity([x, b * 0.5, 0.0]))
         B2d = RectangularMagnetTwoDimensionalFluxDensity([x, b * 0.5], a, b, M=(Mx, 0.0))
         # B_z must be ~zero for both; B_x, B_y of the 3D field at z = 0
         # converges to the 2D result as Lz / a -> infty.
@@ -138,7 +138,7 @@ def _stacked_loops_axial_Bz(z_obs, a1, a2, b, J, n_r=20, n_z=80):
                 axis="z",
                 units="m",
             )
-            Bz += loop.get_B([0.0, 0.0, z_obs])[2]
+            Bz += loop.GetFluxDensity([0.0, 0.0, z_obs])[2]
     return Bz
 
 

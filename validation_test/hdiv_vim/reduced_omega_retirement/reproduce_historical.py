@@ -53,7 +53,7 @@ from radia.kelvin_material import BuildKelvinMappedRadiaMagneticFieldCoefficient
 from radia.kelvin_solver import SolveMagnetostaticReducedOmegaKelvin
 from radia.static_electromagnet import (
     StaticElectromagnetMixedDomain,
-    solve_static_electromagnet_mixed_total_reduced_omega,
+    SolveStaticElectromagnetMixedTotalReducedOmega,
 )
 
 MU0 = 4.0e-7 * math.pi
@@ -84,7 +84,7 @@ def build_coil() -> int:
     )
     if not builder.is_closed or builder.gap > 1e-12:
         raise RuntimeError("C-type CoilBuilder path is open by %.3e m" % builder.gap)
-    return radia.Compound(builder.to_radia(arc_max_segment_length=0.004))
+    return radia.Compound(builder.ToRadia(arc_max_segment_length=0.004))
 
 
 def shifted_omega_energy(mesh, h_cf, mu_cf, h_source, kelvin_h_source,
@@ -168,7 +168,7 @@ def main() -> int:
 
         started = time.perf_counter()
         with ng.TaskManager():
-            mixed = solve_static_electromagnet_mixed_total_reduced_omega(
+            mixed = SolveStaticElectromagnetMixedTotalReducedOmega(
                 mesh, h_source, MIXED_DOMAIN, radius, kelvin_center,
                 order=int(order),
                 linear_mu_r_by_material={"iron": float(options.mu_r)},

@@ -10,7 +10,7 @@ two-sphere Kelvin geometry built via
   region is part of the mesh as a separate material, e.g. ``coil``).
   Solves ``curl(nu_kelvin curl A) = J_src`` on the whole domain.
 
-* ``solve_reduced_A_kelvin`` -- external A_s (analytic / Biot-Savart)
+* ``SolveReducedVectorPotentialKelvin`` -- external A_s (analytic / Biot-Savart)
   source. The total A is decomposed as ``A = A_r + A_s`` with
   ``A_s`` satisfying ``curl(nu_0 curl A_s) = J_s`` in free space.
   The reduced unknown A_r is solved with the Kelvin-weighted form,
@@ -1023,7 +1023,7 @@ def SolveFullVectorPotentialKelvin(mesh, J_source_cf, R_K, offset,
     return {"gfu": gfu, "fes": fes, "nu_cf": nu_cf}
 
 
-def solve_reduced_A_kelvin(mesh, A_s_cf, R_K, offset,
+def SolveReducedVectorPotentialKelvin(mesh, A_s_cf, R_K, offset,
                             nu_0=NU_0,
                             order=1,
                             dirichlet_bbnd="GND",

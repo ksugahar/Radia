@@ -175,7 +175,7 @@ def test_partial_walk_fails_loud(tmp_path, monkeypatch):
     f_m = tmp_path / "torus_partial.step"
     _make_torus_step(f_m, 1.0)
 
-    real_extract = cfs.extract_centerline
+    real_extract = cfs.ExtractCenterline
 
     def truncated(*args, **kwargs):
         res = real_extract(*args, **kwargs)
@@ -189,7 +189,7 @@ def test_partial_walk_fails_loud(tmp_path, monkeypatch):
             closed=False,
         )
 
-    monkeypatch.setattr(cfs, "extract_centerline", truncated)
+    monkeypatch.setattr(cfs, "ExtractCenterline", truncated)
     with pytest.raises(ValueError, match="coil_builder"):
         FilamentsFromStandardForTheExchangeOfProductModelData(str(f_m), cad_units_per_meter=1.0)
 

@@ -247,7 +247,7 @@ def _validate_reduced_a_newton(request):
             raise ValueError(f"reduced_a_newton requires {required}; found {radia.__version__}") from exc
         region = mesh.Materials("iron")
         volume = ng.Integrate(ng.CF(1.0), mesh, definedon=region)
-        delta = solver.get_B() - ng.CF((0.0, 0.0, exact))
+        delta = solver.GetFluxDensity() - ng.CF((0.0, 0.0, exact))
         relative_error = math.sqrt(
             ng.Integrate(ng.InnerProduct(delta, delta), mesh, definedon=region,
                          order=2 * order + 4) / volume

@@ -195,7 +195,7 @@ coil = (CoilBuilder(current=1000)
 	.AddArc(radius=50, arc_angle=180, tilt=90)
 	.AddStraight(length=100)
 	.AddArc(radius=50, arc_angle=180, tilt=90)
-	.to_radia())
+	.ToRadia())
 ```
 
 

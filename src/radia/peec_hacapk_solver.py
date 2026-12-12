@@ -149,7 +149,7 @@ class PEECHACApKSolver:
             return self._mgr.stats()
         return self._mgr.GetStats()
 
-    def apply_L(self, x: np.ndarray) -> np.ndarray:
+    def ApplyInductance(self, x: np.ndarray) -> np.ndarray:
         """Real matvec y = L @ x via HACApK (exposed for diagnostics)."""
         x = np.ascontiguousarray(x, dtype=np.float64)
         if x.shape != (self.N,):
@@ -171,7 +171,7 @@ class PEECHACApKSolver:
             for j in range(N):
                 e[:] = 0.0
                 e[j] = 1.0
-                col = self.apply_L(e)
+                col = self.ApplyInductance(e)
                 diag[j] = col[j]
             self._L_diag = diag
         return self._L_diag
@@ -242,8 +242,8 @@ class PEECHACApKSolver:
             x_im = np.ascontiguousarray(x.imag)
 
             # Two real HACApK matvecs per complex matvec (Option A):
-            Lxr = self.apply_L(x_re)   # L @ Re(x)
-            Lxi = self.apply_L(x_im)   # L @ Im(x)
+            Lxr = self.ApplyInductance(x_re)   # L @ Re(x)
+            Lxi = self.ApplyInductance(x_im)   # L @ Im(x)
 
             # y = diag_complex * x + j*omega * L * x
             #   diag term:  (R + Re Zs) x + j (Im Zs) x
@@ -402,7 +402,7 @@ if __name__ == "__main__":
     e = np.zeros(N, dtype=np.float64)
     for j in range(N):
         e[:] = 0.0; e[j] = 1.0
-        L_dense[:, j] = solver.apply_L(e)
+        L_dense[:, j] = solver.ApplyInductance(e)
     t_extract = time.perf_counter() - t0
     print(f"  dense-L extraction: {t_extract*1e3:.1f} ms "
           f"(||L - L^T||_F / ||L||_F = "

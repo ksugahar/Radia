@@ -61,7 +61,7 @@ def main():
     solver = NGBEMPEECSolver(mesh, conductor_label="conductor",
                               sigma=sigma, thickness=thickness,
                               order=0, intorder=5)
-    solver.assemble()
+    solver.Assemble()
     print(f"Conductor: {solver.n_loop} loop DOFs, {mesh.ne} elements")
 
     # --- Case 1: Air only ---
@@ -95,7 +95,7 @@ def main():
         shield_mesh = NGMesh(OCCGeometry(shield_plate).GenerateMesh(maxh=0.003))
 
         shield = ShieldBEMSIBC(shield_mesh, sigma=3.7e7)
-        shield.assemble(intorder=4)
+        shield.Assemble(intorder=4)
         t_shield = time.perf_counter() - t0
         print(f"Shield: {shield._loop.n_loops} loops, {shield._loop.n_active} active DOFs")
         print(f"Shield assembly: {t_shield*1e3:.0f} ms")
@@ -110,7 +110,7 @@ def main():
         Z_shield = np.zeros(len(freqs), dtype=complex)
         for k, f in enumerate(freqs):
             omega = 2 * np.pi * f
-            Delta_Z = shield.compute_impedance_matrix(f, topo_dict)
+            Delta_Z = shield.ComputeImpedanceMatrix(f, topo_dict)
             Z_branch = np.diag(solver.R_loop.astype(complex)) + 1j * omega * solver.L + Delta_Z
             Y = np.linalg.inv(Z_branch)
             e = np.ones(solver.n_loop) / solver.n_loop
@@ -120,7 +120,7 @@ def main():
         Z_both = np.zeros(len(freqs), dtype=complex)
         for k, f in enumerate(freqs):
             omega = 2 * np.pi * f
-            Delta_Z = shield.compute_impedance_matrix(f, topo_dict)
+            Delta_Z = shield.ComputeImpedanceMatrix(f, topo_dict)
             Z_branch = np.diag(solver.R_loop.astype(complex)) + 1j * omega * L_with_core + Delta_Z
             Y = np.linalg.inv(Z_branch)
             e = np.ones(solver.n_loop) / solver.n_loop

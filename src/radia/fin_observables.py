@@ -107,7 +107,7 @@ class FinMeasurementRegions:
         return (("body", None, -w), ("root", -w, w),
                 ("fin_shaft", w, self.tip_start_m), ("tip", self.tip_start_m, None))
 
-    def as_dict(self):
+    def AsDictionary(self):
         return {"schema": "radia.fin.measurement-regions.v1", **asdict(self),
                 "ownership": "half-open intervals; upper boundary belongs to next region"}
 
@@ -226,7 +226,7 @@ def _peec_fin_loss_observables(graph, resistance_diagonal_ohm, current_peak_A, r
         rows.append(dict(branch=index, kind=kind, mean_power_W=power,
                          support_area_m2=area, window_weight=window, region_weights=weights))
     window = math.fsum(x['window_W'] for x in by_kind.values())
-    return dict(schema='radia.fin.peec-loss-observables.v1', regions=regions.as_dict(),
+    return dict(schema='radia.fin.peec-loss-observables.v1', regions=regions.AsDictionary(),
                 convention='complex peak branch current; mean power=R*abs(I)^2/2',
                 status='diagnostic-not-validated',
                 assumption='uniform branch loss over straight-prism dual surface supports',

@@ -952,7 +952,7 @@ rad.Solve auto dispatch BDM1, mid-plane map by ONE batch rad.Field):
     loops explicitly so its reference geometry does not depend on that helper.
   - rad.FieldCoefficient on a transformed CONTAINER crashes the process with 0xC0000374 heap
     corruption (rad.Field on the same container is fine; transforms on primitive objects inside a container
-    is fine -- CoilBuilder.to_radia relies on that).  Bake transformations into segment
+    is fine -- CoilBuilder.ToRadia relies on that).  Bake transformations into segment
     geometry instead.
 Regression locks: tests/test_coil_builder_mirror.py and
 validation_test/feec/test_edge_focusing_tracking.py::test_fem_coil_pair_is_clean.

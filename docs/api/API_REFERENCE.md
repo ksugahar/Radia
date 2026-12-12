@@ -955,7 +955,7 @@ L = Z.imag / (2 * np.pi * 1e6)  # Inductance (H)
 Z_matrix = solver.ComputeImpedanceMatrix(freq=1e6)  # (n_ports x n_ports) complex
 
 # Coupling coefficient
-result = solver.compute_coupling_coefficient(freq=1e6)
+result = solver.ComputeCouplingCoefficient(freq=1e6)
 k = result['k']      # Coupling coefficient
 L1 = result['L1']    # Self-inductance port 1
 L2 = result['L2']    # Self-inductance port 2
@@ -976,7 +976,7 @@ def Zs_func(freq, n_loop):
 Z_sweep = solver.frequency_sweep(freqs, Zs_func=Zs_func)
 
 # Multi-port frequency sweep
-Z_matrix_sweep = solver.frequency_sweep_multiport(freqs)
+Z_matrix_sweep = solver.FrequencySweepMultiport(freqs)
 ```
 
 **Solver Method Selection**:
@@ -1015,7 +1015,7 @@ E1 N1 N2 w=1 h=1 nwinc=3 nhinc=3
 """)
 
 # Inspect model
-print(parser.get_summary())
+print(parser.GetSummary())
 freqs = parser.GetFrequencies()
 
 # Convert to PEECBuilder
@@ -1185,14 +1185,14 @@ from radia import BHCurveInterpolator
 
 interp = BHCurveInterpolator(bh_data)
 
-B = interp.get_B(H=5000)           # B at given H
+B = interp.GetFluxDensity(H=5000)           # B at given H
 mu_r = interp.get_mu_r(H=5000)     # Relative permeability
 dB_dH = interp.get_dB_dH(H=5000)   # Differential permeability
 ```
 
 | Method | Returns |
 |--------|---------|
-| `get_B(H)` | B [T] at field H [A/m] |
+| `GetFluxDensity(H)` | B [T] at field H [A/m] |
 | `get_mu_r(H)` | Relative permeability mu_r at H |
 | `get_dB_dH(H)` | Differential dB/dH at H |
 | `get_B_sat()` | Saturation B [T] |
@@ -1740,8 +1740,8 @@ sphere = SphericalMagnet(
     diameter=20.0,          # mm
     magnetization=[0, 0, 955000]  # A/m
 )
-B = sphere.get_B([15, 0, 0])  # [Bx, By, Bz] in Tesla
-H = sphere.get_H([15, 0, 0])  # [Hx, Hy, Hz] in A/m
+B = sphere.GetFluxDensity([15, 0, 0])  # [Bx, By, Bz] in Tesla
+H = sphere.GetFieldStrength([15, 0, 0])  # [Hx, Hy, Hz] in A/m
 A = sphere.get_A([15, 0, 0])  # [Ax, Ay, Az] in T*m
 
 # Cuboid magnet (20x20x10 mm)
@@ -1750,7 +1750,7 @@ cuboid = CuboidMagnet(
     dimensions=[20, 20, 10],  # mm
     magnetization=[0, 0, 955000]  # A/m
 )
-B = cuboid.get_B([25, 0, 0])
+B = cuboid.GetFluxDensity([25, 0, 0])
 A = cuboid.get_A([25, 0, 0])  # Exact analytical (not dipole approximation)
 
 # Current loop (diameter 50mm, current 100A)
@@ -1760,7 +1760,7 @@ loop = CurrentLoop(
     current=100.0,  # A
     axis='z'
 )
-B = loop.get_B([0, 0, 25])
+B = loop.GetFluxDensity([0, 0, 25])
 ```
 
 ### Use as Background Field Source
@@ -1777,7 +1777,7 @@ pm = CuboidMagnet(
 )
 
 # Create Radia background field object
-bkg = radia.BackgroundField(pm)  # Uses pm.__call__() which returns get_B()
+bkg = radia.BackgroundField(pm)  # Uses pm.__call__() which returns GetFluxDensity()
 
 # Create mesh-backed soft iron to solve
 from ngsolve.meshes import MakeStructured3DMesh
@@ -1816,7 +1816,7 @@ def numerical_curl(magnet, pt):
     ]
 
 curl_A = numerical_curl(cuboid, [25, 0, 0])
-B = cuboid.get_B([25, 0, 0])
+B = cuboid.GetFluxDensity([25, 0, 0])
 # curl_A should equal B within numerical precision
 ```
 

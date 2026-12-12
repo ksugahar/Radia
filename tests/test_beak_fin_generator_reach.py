@@ -29,7 +29,7 @@ def _analyse(tip_x_mm, tmp_path):
     export_step(make_beak_fin(12.0, tip_x_mm), str(step))
     _, cad = BuildHybridSurfaceTopologyFromStraightPrismStep(
         step, n_peri=256, n_stations=3, lane_grading="uniform")
-    return cad["section_analysis"].primary.as_dict()
+    return cad["section_analysis"].primary.AsDictionary()
 
 
 @pytest.mark.parametrize("tip_x_mm", [4.0, 3.2, 2.4])

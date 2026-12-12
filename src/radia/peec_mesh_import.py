@@ -162,7 +162,7 @@ def _extract_edges(faces):
     return edges, edge_to_faces
 
 
-def create_plate_mesh(center, size, divisions, sigma=5.8e7, thickness=1e-3,
+def CreatePlateMesh(center, size, divisions, sigma=5.8e7, thickness=1e-3,
                       ports=None, include_panels=True):
     """Create a rectangular plate surface mesh and convert to PEEC.
 

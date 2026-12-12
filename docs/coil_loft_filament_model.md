@@ -2,7 +2,7 @@
 
 `CoilBuilder.ToRadiaLoftFilaments(nw, nh)` exports straight rectangular
 segments and straight linear rectangular lofts into native `FilamentCurrent` objects.
-The existing solid `to_radia()` API does not silently select this approximation.
+The existing solid `ToRadia()` API does not silently select this approximation.
 
 Matching circular straight and arc lofts are also supported. Their canonical
 section grid uses radius `r*sqrt(alpha)` and angle `2*pi*beta`, with equal
@@ -84,7 +84,7 @@ interpolate radius linearly. OCC section interpolation can have nonmonotone
 volume errors; check the analytic volume and successive refined geometries,
 not just a presumed convergence rate. Circular field export remains an explicit
 external thin-filament approximation. This does not change the native-solid
-restrictions of `to_radia()`.
+restrictions of `ToRadia()`.
 
 `tests/test_coil_builder_loft_cad.py` checks analytic volume, refinement,
 rigid poses, STEP round trips and unsupported-geometry rejection.

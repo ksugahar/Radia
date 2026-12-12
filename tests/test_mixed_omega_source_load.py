@@ -271,7 +271,7 @@ def test_auto_source_load_prefers_the_gated_surface_route_for_bh_iron(monkeypatc
 
     import radia.kelvin_solver as kelvin
     from radia.static_electromagnet import (
-        StaticElectromagnetMixedDomain, solve_static_electromagnet_mixed_total_reduced_omega)
+        StaticElectromagnetMixedDomain, SolveStaticElectromagnetMixedTotalReducedOmega)
 
     calls = []
 
@@ -300,7 +300,7 @@ def test_auto_source_load_prefers_the_gated_surface_route_for_bh_iron(monkeypatc
     tolerance = None if case == "bh_no_tolerance" else 0.05
     with warnings.catch_warnings(record=True) as caught, pytest.raises(Stop):
         warnings.simplefilter("always")
-        solve_static_electromagnet_mixed_total_reduced_omega(
+        SolveStaticElectromagnetMixedTotalReducedOmega(
             _mesh(0.6), ng.CF((0.0, 0.0, 1.0)), domain, 1.0, (0.0, 0.0, 0.0), order=1,
             source_potential_contract="total_hodge", source_trace_tolerance=tolerance, **material)
     assert calls == expected
@@ -320,7 +320,7 @@ def test_auto_source_load_prefers_the_gated_surface_route_for_bh_iron(monkeypatc
 def test_source_load_fallback_is_limited_to_the_auto_gate(monkeypatch, explicit, error):
     import radia.kelvin_solver as kelvin
     from radia.static_electromagnet import (
-        StaticElectromagnetMixedDomain, solve_static_electromagnet_mixed_total_reduced_omega)
+        StaticElectromagnetMixedDomain, SolveStaticElectromagnetMixedTotalReducedOmega)
 
     calls = []
 
@@ -337,7 +337,7 @@ def test_source_load_fallback_is_limited_to_the_auto_gate(monkeypatch, explicit,
         reduced_materials=("air",), total_materials=("iron", "kelvin"), nonlinear_materials=("iron",))
     expected = kelvin.SurfaceFluxGateFailed if error == "gate" else RuntimeError
     with pytest.raises(expected):
-        solve_static_electromagnet_mixed_total_reduced_omega(
+        SolveStaticElectromagnetMixedTotalReducedOmega(
             _mesh(0.6), ng.CF((0.0, 0.0, 1.0)), domain, 1.0, (0.0, 0.0, 0.0), order=1,
             source_potential_contract="total_hodge", source_trace_tolerance=0.05,
             total_source_load=explicit, bh_table=[[0.0, 0.0], [1.0, 1.0]])

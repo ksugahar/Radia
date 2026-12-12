@@ -24,7 +24,7 @@ def test_native_export_rejects_unsupported_geometry_before_allocation(monkeypatc
         return original(*args, **kwargs)
     monkeypatch.setattr(radia, 'BoxCurrent', record_allocation)
     with pytest.raises(NotImplementedError, match='segment 1'):
-        coil.to_radia()
+        coil.ToRadia()
     assert created==[]
 
 
@@ -41,7 +41,7 @@ def test_rectangular_profile_dimensions_must_match_native_geometry(monkeypatch, 
     monkeypatch.setattr(radia, 'BoxCurrent', unexpected_allocation)
     monkeypatch.setattr(radia, 'ArcCurrent', unexpected_allocation)
     with pytest.raises(ValueError, match='segment 0: profile and native dimensions'):
-        coil.to_radia()
+        coil.ToRadia()
 
 
 def test_matching_explicit_rectangle_preserves_native_field():
@@ -49,7 +49,7 @@ def test_matching_explicit_rectangle_preserves_native_field():
     explicit = CoilBuilder(100).SetCrossSection(.004, .006)
     plain.AddStraight(.02).AddArc(.02, 90)
     explicit.AddStraight(.02, profile=RectProfile(.004, .006)).AddArc(.02, 90)
-    a, b = plain.to_radia(), explicit.to_radia()
+    a, b = plain.ToRadia(), explicit.ToRadia()
     assert len(a) == len(b) == 2
     for obj_a, obj_b in zip(a, b):
         assert radia.Field(obj_a, 'b', [.1, .1, .1]) == pytest.approx(
@@ -83,4 +83,4 @@ def test_invalid_tail_does_not_allocate_valid_prefix(monkeypatch, fault):
     monkeypatch.setattr(radia,'BoxCurrent',unexpected)
     monkeypatch.setattr(radia,'ArcCurrent',unexpected)
     with pytest.raises(ValueError):
-        coil.to_radia(**kwargs)
+        coil.ToRadia(**kwargs)
