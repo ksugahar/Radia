@@ -872,7 +872,7 @@ def SampleTransverseVectorPotential(
             raise ValueError("s_m must not be empty")
 
     horizontal, vertical, tangent = orbit.FrameAt(longitudinal)
-    reference = orbit.position_at(longitudinal)
+    reference = orbit.PositionAtArcLength(longitudinal)
     points = (
         reference[:, None, None, :]
         + x_offsets[None, :, None, None] * horizontal[:, None, None, :]
@@ -1015,7 +1015,7 @@ def BuildCurvilinearBeamMesh(
             np.linspace(left, right, subdivisions + 1, dtype=float)[1:].tolist()
         )
     longitudinal = np.asarray(longitudinal, dtype=float)
-    positions = np.asarray(orbit.position_at(longitudinal), dtype=float)
+    positions = np.asarray(orbit.PositionAtArcLength(longitudinal), dtype=float)
     tangents = np.asarray(orbit.TangentAt(longitudinal), dtype=float)
 
     seed = (

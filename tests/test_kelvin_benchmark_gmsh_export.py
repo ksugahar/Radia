@@ -121,7 +121,7 @@ def test_kelvin_benchmark_export_failure_propagates(tmp_path, monkeypatch):
     def boom(self, filename, time=0.0, timestep=0):
         raise RuntimeError("export failed")
 
-    monkeypatch.setattr(gpe.GmshPostExport, "write", boom)
+    monkeypatch.setattr(gpe.GmshPostExport, "Write", boom)
     with pytest.raises(RuntimeError, match="export failed"):
         SolveKelvinBenchmark(str(_sphere_vol(tmp_path)), fes_order=2,
                                output_msh=str(tmp_path / "sphere.msh"))

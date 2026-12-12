@@ -112,7 +112,7 @@ def test_full_turn_cad_volume_and_step(profile,tmp_path):
     rotation=Rotation.from_euler('xyz',[23,41,-17],degrees=True).as_matrix()
     segment=LoftArcSegment(100,np.array([3,-7,9]),rotation.T,profile,profile,20,360)
     shape=segment.ToOpenCascadeShape()
-    expected=2*np.pi*20*profile.total_area()
+    expected=2*np.pi*20*profile.TotalArea()
     assert len(shape.solids)==1
     assert shape.mass==pytest.approx(expected,rel=1e-10)
     path=tmp_path/'closed_coil.step'

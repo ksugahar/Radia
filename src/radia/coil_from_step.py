@@ -78,7 +78,7 @@ class CenterlineResult:
     arclen: np.ndarray              # (M,) cumulative arclength
     closed: bool                    # True if returned to start
     # (M,) measured cross-section areas (piece.mass / slab thickness --
-    # the volume-based TRUE section area, unlike Profile.total_area()
+    # the volume-based TRUE section area, unlike Profile.TotalArea()
     # which inherits the world-AABB inflation of _piece_bbox_uv on
     # tilted sections).  None only for hand-built results.
     areas: np.ndarray = None

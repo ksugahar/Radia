@@ -49,7 +49,7 @@ def test_launcher_refuses_gmsh4_before_opening(monkeypatch, tmp_path):
     native = types.ModuleType("radia._gmsh_native_fields")
     native.validate_native_msh_fields = lambda path: None
     monkeypatch.setitem(sys.modules, "radia._gmsh_native_fields", native)
-    status = launcher.main(["open_gmsh.py", str(msh)])
+    status = launcher.Main(["open_gmsh.py", str(msh)])
     assert (status, calls) == (6, []), f"status={status}, calls={calls}"
 
 

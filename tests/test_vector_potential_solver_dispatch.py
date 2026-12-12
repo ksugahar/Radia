@@ -111,10 +111,12 @@ def test_periodic_kelvin_accepts_explicit_order_one_ams():
 
 def test_gauge_defaults_are_stable_and_shared_across_solve_paths():
     assert MODULE.DEFAULT_GAUGE_EPSILON == pytest.approx(1.0e-6)
-    for method_name in (
-        "solve_linear", "solve_nonlinear", "SolveNonlinearNewton"
+    for method in (
+        VectorPotentialSolver.SolveLinear,
+        VectorPotentialSolver.SolveNonlinear,
+        VectorPotentialSolver.SolveNonlinearNewton,
     ):
-        signature = inspect.signature(getattr(VectorPotentialSolver, method_name))
+        signature = inspect.signature(method)
         assert signature.parameters["eps"].default == pytest.approx(1.0e-6)
 
 

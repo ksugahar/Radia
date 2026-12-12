@@ -14,5 +14,5 @@ def test_plain_reduced_omega_fails_without_numerical_dependencies():
     namespace = {}
     exec(compile(ast.Module(body=[function], type_ignores=[]), str(source), "exec"),
          namespace)
-    with pytest.raises(NotImplementedError, match="Migrate to .*mixed_total_reduced"):
+    with pytest.raises(NotImplementedError, match="Migrate to SolveMagnetostaticMixedTotalReducedOmegaKelvin"):
         namespace[function.name](None, None, None, None, mu_r_by_material={})
