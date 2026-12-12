@@ -11,7 +11,7 @@ Trace every public setting through this chain:
 masked Simulink block
   -> versioned application config JSON
   -> DesignSpec
-  -> DesignSpec.build_command()
+  -> DesignSpec.BuildCommand()
   -> calc_<topic>.py argparse
 ```
 

@@ -120,8 +120,8 @@ def shares(result, radius_mm):
     looks most trustworthy.
     """
     total = result.total_loss()
-    beak = result.loss_beyond((radius_mm + BEAK_X_MM) * 1e-3)
-    tip = result.loss_beyond((radius_mm + TIP_X_MM) * 1e-3)
+    beak = result.LossBeyond((radius_mm + BEAK_X_MM) * 1e-3)
+    tip = result.LossBeyond((radius_mm + TIP_X_MM) * 1e-3)
     return total, beak / total, tip / total
 
 

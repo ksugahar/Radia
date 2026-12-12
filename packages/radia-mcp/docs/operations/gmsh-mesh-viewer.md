@@ -39,7 +39,7 @@ curved maps need a retained-geometry protocol and fail explicitly here.
 The parent assigns a staging child under its new receipt/operation directory
 before starting the conversion worker. The worker creates it exclusively when
 conversion reaches that phase; the receipt must name that exact assigned path.
-The existing production `radia.gmsh_post_export.GmshPostExport.write_mesh` writes
+The existing production `radia.gmsh_post_export.GmshPostExport.WriteMesh` writes
 there. `RADIA_MESH_VIEWER_SCRATCH` selects an existing
 ASCII job directory outside the source directory; an ASCII output directory is
 the default. Japanese output directories require that explicit scratch setting

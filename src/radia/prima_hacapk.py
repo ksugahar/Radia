@@ -148,7 +148,7 @@ class PRIMAHACApKModel:
             # Only ONE HACApK matvec needed!
             t0 = time.perf_counter()
             ones = np.ones(N, dtype=np.float64)
-            L_ones = solver.apply_L(ones)
+            L_ones = solver.ApplyInductance(ones)
             L_total = float(ones @ L_ones)
             R_total = float(np.sum(R_dc))
             t_build = time.perf_counter() - t0
@@ -319,7 +319,7 @@ def _descriptor_prima(solver, R_dc, A_hat, e_port, q, inv_R=None):
     def apply_E(x_full):
         """E x = [L * I; 0]."""
         I_ = x_full[:N]
-        LI = solver.apply_L(np.ascontiguousarray(I_))
+        LI = solver.ApplyInductance(np.ascontiguousarray(I_))
         out = np.zeros(dim, dtype=np.float64)
         out[:N] = LI
         return out
@@ -426,7 +426,7 @@ def _lanczos_rinvl(solver, inv_R, b, q):
 
     for j in range(q):
         # w = A v_j = R^{-1} L v_j
-        Lv = solver.apply_L(np.ascontiguousarray(V[:, j]))
+        Lv = solver.ApplyInductance(np.ascontiguousarray(V[:, j]))
         w = inv_R * Lv
 
         # alpha_j = <v_j, w>_R = v_j^T R w

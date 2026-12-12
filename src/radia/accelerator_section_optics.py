@@ -436,7 +436,7 @@ def ChainFieldOperator(chain, probe_s, nodes_x, nodes_y):
         mask = index == element_index
         if not np.any(mask):
             continue
-        gbx, gby, bs_columns = element.b_row_columns(
+        gbx, gby, bs_columns = element.FluxDensityRowColumns(
             grid_x[mask] / element.half_width_m,
             grid_y[mask] / element.half_height_m, zeta[mask])
         where = np.flatnonzero(mask)
@@ -495,7 +495,7 @@ def ChainBendRow(chain, monitor_s):
         if not np.any(mask):
             continue
         zeros = np.zeros(int(np.sum(mask)))
-        _gbx, gby, _bs = element.b_row_columns(zeros, zeros, zeta[mask])
+        _gbx, gby, _bs = element.FluxDensityRowColumns(zeros, zeros, zeta[mask])
         row[offsets[element_index]:offsets[element_index + 1]] += \
             quadrature[mask] @ gby
     return row @ chain._reduced

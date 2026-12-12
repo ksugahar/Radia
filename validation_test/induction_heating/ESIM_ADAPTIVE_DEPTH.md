@@ -21,7 +21,7 @@ The half-space calculation separately doubles the domain until the impedance
 and powers agree within the same tolerance. Four depth extensions are allowed.
 
 `ESIMFiniteSlabSolver`, `ESIMCellProblemSolver` and
-`EMMaterial.create_esim_solver` accept `mesh_tol=1e-3`, `max_nodes=32769`,
+`EMMaterial.CreateESIMSolver` accept `mesh_tol=1e-3`, `max_nodes=32769`,
 `max_refinements=16`, and `cell_max_iter=200`. `n_nodes` selects the seed,
 not the accepted final resolution. `solve(max_iter=...)` explicitly overrides
 the nonlinear cap. Exhausted nonlinear, mesh, or depth budgets raise; failed

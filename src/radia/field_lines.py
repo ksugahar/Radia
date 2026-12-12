@@ -55,7 +55,7 @@ seed, not at the seed, and the gap is recorded. A tolerance at
 or above the drift of a non-closing line per turn (a helix of small pitch)
 marks it closed.
 
-flux_account reports how the lines represent the seeded flux: how each
+FluxAccount reports how the lines represent the seeded flux: how each
 ended, how often it crosses the seed surface again in the seeded sense
 (drawn twice) and a flux-weighted count of its observed returns through
 the opposite-sign part (a count, not a coverage). Line density stands for
@@ -76,7 +76,7 @@ flux.
 Seeding one sign of the surface flux draws each flux tube once only if
 every line crosses the surface once in each sense. Magnetostatic lines need
 not close: they may cover a surface or wander without returning, and then
-cross again or never return. flux_account reports what the traced lines
+cross again or never return. FluxAccount reports what the traced lines
 actually do; it does not assume closure.
 """
 
@@ -861,7 +861,7 @@ def surface_crossings(line: FieldLine, chart) -> list[int]:
                               closed=line.closed)
 
 
-def flux_account(lines: list[FieldLine], chart, *, n_seeds: int, flux_per_line_Wb: float,
+def FluxAccount(lines: list[FieldLine], chart, *, n_seeds: int, flux_per_line_Wb: float,
                  orientation: int, opposite_flux_Wb: float) -> tuple[dict, list[str]]:
     """How traced lines represent the seeded and the opposite flux.
 

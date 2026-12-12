@@ -96,12 +96,12 @@ def test_newton_matches_linear_per_iron_element(element, order):
         linear = VectorPotentialSolver(mesh, mu_r_dict={"iron": MU_R_FIRST_SEGMENT}, order=order)
         linear.SetSourceCoefficientFunction(source)
         linear.solve_linear(dirichlet="outer", solver="direct")
-        b_linear = iron_means(linear.get_B())
+        b_linear = iron_means(linear.GetFluxDensity())
         newton = VectorPotentialSolver(mesh, iron_domains="iron", order=order)
         newton.SetSourceCoefficientFunction(source)
         newton.SolveNonlinearNewton(BH, dirichlet="outer", solver="direct",
                                       tol=1e-12, verbose=False)
-        b_newton = iron_means(newton.get_B())
+        b_newton = iron_means(newton.GetFluxDensity())
 
     w = volume[iron]
     assert np.abs(b_linear).max() < 0.9, np.abs(b_linear).max()   # stays on the linear segment

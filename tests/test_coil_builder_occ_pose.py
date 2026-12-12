@@ -5,7 +5,7 @@
 Locks the 2026-08-07 fix.  ``CoilSegment.euler_angles`` holds the NEGATED
 intrinsic ZXZ angles (a, b, c) of ``orientation``, so the local->world
 rotation is ``Rz(ea[2]) Rx(ea[1]) Rz(ea[0])`` -- which is exactly what
-``to_radia`` composes (transformations compose on the right).  The three
+``ToRadia`` composes (transformations compose on the right).  The three
 ``ToOpenCascadeShape`` implementations applied the same three angles in the
 OPPOSITE order, i.e. ``Rz(ea[0]) Rx(ea[1]) Rz(ea[2])``.  Swapping the two
 Z angles is NOT the inverse rotation; it coincides with the correct one
@@ -17,7 +17,7 @@ Consequence before the fix, measured on a cylinder-wrapped saddle coil
 (R = 40 mm, 2*phi = 70 deg, L = 120 mm, fillet 6 mm): the STEP held 11
 solids instead of 8, spanned y = -89.1..64.0 mm instead of -64..64, and
 placed end-turn solids at radii 31.5 / 46.4 mm instead of ~40 mm.  The
-FIELD was unaffected (``to_radia`` composed correctly), so the defect was
+FIELD was unaffected (``ToRadia`` composed correctly), so the defect was
 visible only in the exported CAD.
 
 Invariants locked here:

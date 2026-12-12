@@ -100,7 +100,7 @@ def test_assembly():
 
     # Assemble
     t0 = time.perf_counter()
-    solver.assemble(intorder=8)
+    solver.Assemble(intorder=8)
     t_asm = time.perf_counter() - t0
 
     ok = (solver._V_np is not None and
@@ -218,7 +218,7 @@ def test_physical_plausibility(mesh):
     # Build solver on given mesh
     solver = EddyCurrentBEMSIBC(mesh, sigma=sigma, order=2,
                                   surface_label="surface")
-    solver.assemble(intorder=8)
+    solver.Assemble(intorder=8)
 
     # Test shielding: Hz_scat -> -Hz_inc at high frequency
     test_freqs = [1e5, 1e6, 1e7]

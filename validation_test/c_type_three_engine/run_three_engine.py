@@ -54,7 +54,7 @@ from radia.electromagnet_validation import (
 )
 from radia.static_electromagnet import (
     StaticElectromagnetMixedDomain,
-    solve_static_electromagnet_mixed_total_reduced_omega,
+    SolveStaticElectromagnetMixedTotalReducedOmega,
 )
 from radia.vector_potential_solver import VectorPotentialSolver
 
@@ -133,7 +133,7 @@ def build_coil() -> tuple[int, dict[str, object]]:
     )
     if not builder.is_closed or builder.gap > 1e-12:
         raise RuntimeError(f"C-type CoilBuilder path is open by {builder.gap:.6e} m")
-    objects = builder.to_radia(arc_max_segment_length=0.004)
+    objects = builder.ToRadia(arc_max_segment_length=0.004)
     if not objects:
         raise RuntimeError("C-type CoilBuilder produced no Radia current objects")
     return radia.Compound(objects), {
@@ -409,7 +409,7 @@ def solve_reduced_a(
             solution = solver.solve_linear(
                 dirichlet="GND", solver=linear_solver
             )
-    field = evaluate_cf(solver.get_B(), mesh, points)
+    field = evaluate_cf(solver.GetFluxDensity(), mesh, points)
     solve_runtime = time.perf_counter() - started
     energy_started = time.perf_counter()
     energy = energy_observer.reduced_a(solver, coil) if energy_observer else None
@@ -487,7 +487,7 @@ def solve_omega(
     if exact_exterior_source and exterior_source is None:
         raise RuntimeError("exact Kelvin exterior source was not constructed")
     with ng.TaskManager():
-        result = solve_static_electromagnet_mixed_total_reduced_omega(
+        result = SolveStaticElectromagnetMixedTotalReducedOmega(
             mesh,
             source_h,
             MIXED_DOMAIN,
@@ -775,7 +775,7 @@ def main() -> None:
         "engine": "mixed_total_reduced_omega",
         "implementation_sha256": sha256(
             Path(sys.modules[
-                solve_static_electromagnet_mixed_total_reduced_omega.__module__
+                SolveStaticElectromagnetMixedTotalReducedOmega.__module__
             ].__file__).resolve()
         ),
     }

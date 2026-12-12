@@ -30,7 +30,7 @@ Usage:
 
     # Build shield BEM solver (NGSolve mesh)
     shield = ShieldBEMSIBC(mesh, sigma=3.7e7)
-    shield.assemble(intorder=4)
+    shield.Assemble(intorder=4)
 
     # Coupled solve
     solver = ShieldedPEECSolver(topo, shield)
@@ -93,7 +93,7 @@ class ShieldedPEECSolver(PEECCircuitSolver):
         if self._cached_freq is not None and abs(freq - self._cached_freq) < 1e-6:
             return self._cached_Delta_Z
 
-        Delta_Z = self.shield.compute_impedance_matrix(freq, self._topology_dict)
+        Delta_Z = self.shield.ComputeImpedanceMatrix(freq, self._topology_dict)
         self._cached_freq = freq
         self._cached_Delta_Z = Delta_Z
         return Delta_Z

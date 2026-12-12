@@ -66,7 +66,7 @@ if _this_dir not in sys.path:
 
 from calc_common import (MU_0, NU_0, SetupPaths,
                           AddPeriodicKelvin, detect_kelvin_offset,
-                          get_bh_curve, progress, ComputeMain,
+                          GetFluxDensityFieldStrengthCurve, progress, ComputeMain,
                           EMMaterial, AddMaterialArguments, apply_fe_inverse)
 from radia.em_design import FEM_SOLVERS
 
@@ -338,7 +338,7 @@ def SolveAcceleratorMagnet(coil_script="", vol_file="", formulation="omega",
     segments, _ = coil.ToWireSegments(n_arc=20)  # for segment count info
 
     # Create Radia coil objects (BoxCurrent, ArcCurrent) with exact formulas
-    radia_coil_objs = coil.to_radia()
+    radia_coil_objs = coil.ToRadia()
     coil_container = radia.Compound(radia_coil_objs)
     _log(f"COIL:{len(radia_coil_objs)} Radia objects, I={current}A")
 

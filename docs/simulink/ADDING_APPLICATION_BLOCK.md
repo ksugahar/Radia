@@ -33,7 +33,7 @@ language.
 from dataclasses import dataclass
 import sys
 
-from radia.panel_design import calc_script, json_output
+from radia.panel_design import ComputeScript, JavaScriptObjectNotationOutput
 
 
 @dataclass
@@ -42,19 +42,19 @@ class TopicDesignSpec:
     frequency: str = "50"
     solver: str = "hdiv"
 
-    def missing_required_inputs(self) -> list[str]:
+    def MissingRequiredInputs(self) -> list[str]:
         return [] if self.vol else ["Mesh .vol"]
 
-    def build_command(self, *, python: str | None = None) -> list[str]:
+    def BuildCommand(self, *, python: str | None = None) -> list[str]:
         if not self.vol:
             raise ValueError("Mesh .vol is required.")
         return [
             python or sys.executable,
-            calc_script("calc_topic.py"),
+            ComputeScript("calc_topic.py"),
             "--vol", self.vol,
             "--frequency", self.frequency,
             "--solver", self.solver,
-            "--output", json_output(self.vol, "_topic"),
+            "--output", JavaScriptObjectNotationOutput(self.vol, "_topic"),
         ]
 ```
 

@@ -181,7 +181,7 @@ class FFAGCyclicDensityMap:
     def variable_count(self) -> int:
         return len(self.groups)
 
-    def expand(self, reduced_values) -> np.ndarray:
+    def Expand(self, reduced_values) -> np.ndarray:
         """Expand one value per periodic equivalence class to elements."""
         values = np.asarray(reduced_values, dtype=float).reshape(-1)
         if values.size != self.variable_count:
@@ -190,7 +190,7 @@ class FFAGCyclicDensityMap:
                 f"expected {self.variable_count}")
         return np.ascontiguousarray(values[self.element_to_variable])
 
-    def contract(self, element_values) -> np.ndarray:
+    def Contract(self, element_values) -> np.ndarray:
         """Apply the transpose map, summing element gradients/volumes."""
         values = np.asarray(element_values, dtype=float).reshape(-1)
         if values.size != self.element_count:
@@ -201,7 +201,7 @@ class FFAGCyclicDensityMap:
         np.add.at(reduced, self.element_to_variable, values)
         return reduced
 
-    def reduce(self, element_values, *, tolerance=1.0e-12) -> np.ndarray:
+    def Reduce(self, element_values, *, tolerance=1.0e-12) -> np.ndarray:
         """Reduce an already periodic element vector, failing on drift."""
         values = np.asarray(element_values, dtype=float).reshape(-1)
         if values.size != self.element_count:
@@ -539,7 +539,7 @@ class EngeFringeIntegrals:
     full_gap_m: float
 
 
-def enge_fringe_integrals(
+def ComputeEngeFringeIntegrals(
         coordinate_m, bending_field_t, *, body_field_t, full_gap_m
         ) -> EngeFringeIntegrals:
     """Evaluate exit-fringe ``I1`` and ``I2`` from a sampled field.
@@ -708,7 +708,7 @@ class FFAGSoftEdgeCellSpec:
         coordinate = np.linspace(-extent, extent, count)
         normalized = 0.5 * (
             1.0 - np.tanh(coordinate / self.fringe_epsilon_m))
-        return enge_fringe_integrals(
+        return ComputeEngeFringeIntegrals(
             coordinate, normalized, body_field_t=1.0,
             full_gap_m=self.full_gap_m)
 
@@ -977,13 +977,13 @@ def BuildFFAGFixedDesignOrbitTargetFamily(
 
 
 def _evaluate_b_field(field, points) -> np.ndarray:
-    """Evaluate a callable or ``b_field`` provider in tesla."""
+    """Evaluate a callable or ``FluxDensityField`` provider in tesla."""
     values = np.asarray(points, dtype=float)
     single = values.shape == (3,)
     points_2d = np.ascontiguousarray(values.reshape(-1, 3))
     if not np.all(np.isfinite(points_2d)):
         raise ValueError("field-evaluation points must be finite")
-    evaluator = getattr(field, "b_field", None)
+    evaluator = getattr(field, "FluxDensityField", None)
     if evaluator is not None:
         result = np.asarray(evaluator(points_2d), dtype=float)
     else:
@@ -2760,7 +2760,7 @@ __all__ = [
     "BuildFFAGCellTargetFamily",
     "BuildFFAGCyclicDensityMap",
     "BuildFFAGFixedDesignOrbitTargetFamily",
-    "enge_fringe_integrals",
+    "ComputeEngeFringeIntegrals",
     "DifferentiateRecoveredPlanarOrbitShapeNative",
     "IdentifyFFAGCyclicSectorVertices",
     "MagneticRigidityFromKineticEnergy",

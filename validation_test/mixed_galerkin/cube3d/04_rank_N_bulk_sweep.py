@@ -143,7 +143,7 @@ def main():
         gL = abs(cmath.sqrt(s * MS) * L)
         Y_A = Y_AITKEN[f]
         print(f"\nf = {f:.2e} Hz, |gamma L| = {gL:.2f}, |Y_Aitken_F799| = {Y_A:.6e}")
-        print(f"  {'rank':>4}  {'|Y_mixed|':>14}  {'Y_mix/Y_A':>10}  {'rel err':>12}  {'top mode':>14}")
+        print(f"  {'rank':>4}  {'|ComputeMixedAdmittance|':>14}  {'Y_mix/Y_A':>10}  {'rel err':>12}  {'top mode':>14}")
         for N in [1, 2, 4, 7, 10, 14, 20]:
             Y = Y_mixed_rank_N(s, N)
             modes = enumerate_bulk_modes(N)

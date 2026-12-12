@@ -190,7 +190,7 @@ not imply a timing certificate.
 
 **total_a** -- lowest-order Nedelec total `A` with the coil meshed and no
 analytical source field: the coil current is the A-phi DC current of
-`radia.meshed_current.solve_closed_coil_current_phi` (electric scalar
+`radia.meshed_current.SolveClosedCoilCurrentPhi` (electric scalar
 potential in H1, one thick cut across the middle of the first straight leg,
 net current through the cut equal to the coil current). Its piecewise-constant
 current density is weakly divergence-free against every P1 function, so the

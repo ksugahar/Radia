@@ -50,8 +50,8 @@ def test_directional_adjoint_matches_fd(gate):
     predicted = float(gate.base.gradient @ ds)
     h = 1e-5
     with TaskManager():
-        gp, _ = gate.prob.solve(gate.s0 + h * ds, gate.f_state, tol=1e-12)
-        gm, _ = gate.prob.solve(gate.s0 - h * ds, gate.f_state, tol=1e-12)
+        gp, _ = gate.prob.Solve(gate.s0 + h * ds, gate.f_state, tol=1e-12)
+        gm, _ = gate.prob.Solve(gate.s0 - h * ds, gate.f_state, tol=1e-12)
     fd = (float(InnerProduct(gate.f_adj.vec, gp.vec))
           - float(InnerProduct(gate.f_adj.vec, gm.vec))) / (2.0 * h)
     rel = abs(fd - predicted) / abs(predicted)

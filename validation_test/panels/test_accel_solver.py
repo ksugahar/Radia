@@ -83,7 +83,7 @@ class TestCoilBuilderWireSegments:
 
 
 # ============================================================
-# Test: CoilBuilder.to_radia() + FieldCoefficient
+# Test: CoilBuilder.ToRadia() + FieldCoefficient
 # ============================================================
 class TestCoilRadiaField:
 
@@ -95,7 +95,7 @@ class TestCoilRadiaField:
             .SetStart([0, 0, 0])
             .SetCrossSection(10*mm, 10*mm)
             .AddStraight(100*mm))
-        objs = coil.to_radia()
+        objs = coil.ToRadia()
         assert len(objs) >= 1
 
     def test_radiafield_cf_b(self):
@@ -107,7 +107,7 @@ class TestCoilRadiaField:
             .SetStart([0, 0, 0])
             .SetCrossSection(10*mm, 10*mm)
             .AddStraight(100*mm))
-        objs = coil.to_radia()
+        objs = coil.ToRadia()
         container = radia.Compound(objs)
         B_cf = radia.FieldCoefficient(container, 'b')
         assert B_cf.dim == 3
@@ -121,7 +121,7 @@ class TestCoilRadiaField:
             .SetStart([0, 0, 0])
             .SetCrossSection(10*mm, 10*mm)
             .AddStraight(100*mm))
-        objs = coil.to_radia()
+        objs = coil.ToRadia()
         container = radia.Compound(objs)
         H_cf = radia.FieldCoefficient(container, 'h')
         assert H_cf.dim == 3
@@ -136,7 +136,7 @@ class TestCoilRadiaField:
             .SetStart([R, 0, 0])
             .SetCrossSection(0.005, 0.005)
             .AddArc(R, 360))
-        objs = coil.to_radia()
+        objs = coil.ToRadia()
         container = radia.Compound(objs)
 
         # B at center of loop: mu_0 * I / (2R) for thin loop
@@ -167,7 +167,7 @@ class TestOmegaReducedLinear:
             .SetStart([R_coil, 0, 0])
             .SetCrossSection(0.003, 0.003)
             .AddArc(R_coil, 360))
-        objs = coil.to_radia()
+        objs = coil.ToRadia()
         container = radia.Compound(objs)
         H_s = radia.FieldCoefficient(container, 'h')
         B_s = radia.FieldCoefficient(container, 'b')
@@ -233,7 +233,7 @@ class TestAFormulationLinear:
             .SetStart([0.03, 0, 0])
             .SetCrossSection(0.003, 0.003)
             .AddArc(0.03, 360))
-        objs = coil.to_radia()
+        objs = coil.ToRadia()
         container = radia.Compound(objs)
         B_s = radia.FieldCoefficient(container, 'b')
 

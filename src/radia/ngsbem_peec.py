@@ -23,12 +23,12 @@ Modes:
 
 Usage:
     from ngsolve import Mesh
-    from radia.ngsbem_peec import NGBEMPEECSolver, create_plate_mesh
+    from radia.ngsbem_peec import NGBEMPEECSolver, CreatePlateMesh
 
-    mesh = create_plate_mesh(0.01, 0.01, 0.003, label="conductor")
+    mesh = CreatePlateMesh(0.01, 0.01, 0.003, label="conductor")
     solver = NGBEMPEECSolver(mesh, conductor_label="conductor",
                               sigma=5.8e7, thickness=0.035e-3)
-    solver.assemble()
+    solver.Assemble()
 
     freqs = np.logspace(1, 6, 50)
     Z = solver.solve_frequency(freqs, mode='full')
@@ -62,7 +62,7 @@ def _bem_measure_pair(ds, label, intorder, trial_order, test_order):
 # Dowell formula for skin effect in rectangular conductors
 # ============================================================
 
-def dowell_F_R(xi):
+def ComputeDowellResistanceFactor(xi):
     """Dowell AC resistance factor: R_ac/R_dc.
 
     F_R(xi) = xi * (sinh(2*xi) + sin(2*xi)) / (cosh(2*xi) - cos(2*xi))
@@ -92,7 +92,7 @@ def dowell_F_R(xi):
         return result
 
 
-def dowell_F_L(xi):
+def ComputeDowellInductanceFactor(xi):
     """Dowell AC inductance factor: L_ac/L_dc (internal inductance only).
 
     F_L(xi) = 3*(sinh(2*xi) - sin(2*xi)) / (xi^3 * (cosh(2*xi) - cos(2*xi)))
@@ -125,7 +125,7 @@ def dowell_F_L(xi):
         return result
 
 
-def make_dowell_Zs_func(n_loop, R_dc_per_edge, thickness, sigma, mu_r=1.0):
+def BuildDowellSurfaceImpedanceFunction(n_loop, R_dc_per_edge, thickness, sigma, mu_r=1.0):
     """Create Dowell Zs_func callable for use with solve_frequency(Zs_func=...).
 
     The Dowell formula gives the AC resistance factor F_R(xi) where
@@ -151,14 +151,14 @@ def make_dowell_Zs_func(n_loop, R_dc_per_edge, thickness, sigma, mu_r=1.0):
         omega = 2.0 * np.pi * freq
         delta = np.sqrt(2.0 / (omega * mu * sigma))
         xi = thickness / (2.0 * delta)
-        F_R = dowell_F_R(xi)
+        F_R = ComputeDowellResistanceFactor(xi)
         # Excess AC resistance (beyond R_dc which is already in R_loop)
         return R_dc_per_edge * (F_R - 1.0) + 0j
 
     return Zs_func
 
 
-def extract_dense_matrix(mat, ndof):
+def ExtractDenseMatrix(mat, ndof):
     """Extract dense numpy matrix from NGSolve BaseMatrix.
 
     Uses COO() extraction when available (SparseMatrix with use_fmm=False),
@@ -200,7 +200,7 @@ def extract_dense_matrix(mat, ndof):
     return M
 
 
-def create_plate_mesh(width, height, maxh, label="conductor"):
+def CreatePlateMesh(width, height, maxh, label="conductor"):
     """Create rectangular plate surface mesh using Netgen OCC.
 
     Args:
@@ -310,7 +310,7 @@ class NGBEMPEECSolver:
         # Timing
         self.t_assemble = 0.0
 
-    def assemble(self):
+    def Assemble(self):
         """Assemble L, P, Q_0, M_LS, R matrices using ngsbem.
 
         This is the main computation step. Call once, then use
@@ -353,7 +353,7 @@ class NGBEMPEECSolver:
             j_trial.Trace() * l_source_ds
         ) * j_test.Trace() * l_test_ds
 
-        L_dense = extract_dense_matrix(L_op.mat, self.n_loop)
+        L_dense = ExtractDenseMatrix(L_op.mat, self.n_loop)
         L_dense = 0.5 * (L_dense + L_dense.T)
         self.L = MU_0 * L_dense
 
@@ -364,7 +364,7 @@ class NGBEMPEECSolver:
         )
         V_op = LaplaceSL(uL2 * source_ds) * vL2 * test_ds
 
-        V_dense = extract_dense_matrix(V_op.mat, self.n_star)
+        V_dense = ExtractDenseMatrix(V_op.mat, self.n_star)
         V_dense = 0.5 * (V_dense + V_dense.T)
         self.V_0 = V_dense              # Raw LaplaceSL (for stabilized mode)
         self.P = V_dense / EPS_0         # Potential coefficient P = V_0/eps_0
@@ -428,7 +428,7 @@ class NGBEMPEECSolver:
         n_star = self.n_star
         n_total = n_loop + n_star
 
-        M_full = extract_dense_matrix(bf.mat, n_total)
+        M_full = ExtractDenseMatrix(bf.mat, n_total)
 
         # Extract the (1,0) block: M_LS = M_full[n_loop:, :n_loop]
         M_LS = M_full[n_loop:n_loop + n_star, :n_loop]
@@ -470,7 +470,7 @@ class NGBEMPEECSolver:
         ) * vL2 * ds(bonus_intorder=self.intorder)
 
         # Extract the full product-space matrix and get the (1,0) block
-        Q_full = extract_dense_matrix(Q_op.mat, n_total)
+        Q_full = ExtractDenseMatrix(Q_op.mat, n_total)
 
         # Q_op maps HDivSurface trial [0:n_loop] to SurfaceL2 test [n_loop:]
         Q_0 = np.real(Q_full[self.n_loop:, :self.n_loop])
@@ -759,7 +759,7 @@ class NGBEMPEECSolver:
             'n_star': self.n_star,
         }
 
-    def print_summary(self):
+    def PrintSummary(self):
         """Print summary of assembled matrices."""
         if self.L is None:
             print("NGBEMPEECSolver: Not assembled yet. Call assemble() first.")

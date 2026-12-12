@@ -483,7 +483,7 @@ def ClosedCoilCurrentPhi(mesh: object, materials: list[int], current_A: float, o
                          normal: object, radius: float, inverse: str = "sparsecholesky") -> dict:
     """A-phi DC current of a closed conductor with one thick cut (conductor-only, native).
 
-    Used by radia.meshed_current.solve_closed_coil_current_phi. ``inverse`` is
+    Used by radia.meshed_current.SolveClosedCoilCurrentPhi. ``inverse`` is
     "iccg" (IC(0)-CG on the scaled system to 1e-12, fails loudly) or an NGSolve inverse type. Returns
     ``elements``, ``density`` (n, 3), ``vertices``, ``phi``, the cut statistics,
     ``relative_weak_divergence``, ``cut_face_flux_A`` and ``timing``.

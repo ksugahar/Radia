@@ -125,22 +125,22 @@ def test_ffag_cyclic_vertex_identification_and_density_transpose_map():
     assert density_map.element_count == 2
     assert density_map.variable_count == 1
     np.testing.assert_array_equal(density_map.element_to_variable, [0, 0])
-    np.testing.assert_allclose(density_map.expand([0.4]), [0.4, 0.4])
-    np.testing.assert_allclose(density_map.contract([2.0, 3.0]), [5.0])
-    np.testing.assert_allclose(density_map.reduce([0.4, 0.4]), [0.4])
+    np.testing.assert_allclose(density_map.Expand([0.4]), [0.4, 0.4])
+    np.testing.assert_allclose(density_map.Contract([2.0, 3.0]), [5.0])
+    np.testing.assert_allclose(density_map.Reduce([0.4, 0.4]), [0.4])
     with pytest.raises(ValueError, match="not equal"):
-        density_map.reduce([0.4, 0.5])
+        density_map.Reduce([0.4, 0.5])
     with pytest.raises(ValueError, match="non-negative"):
-        density_map.reduce([0.4, 0.4], tolerance=-1.0)
+        density_map.Reduce([0.4, 0.4], tolerance=-1.0)
 
     element_gradient = np.array([2.0, 3.0])
     reduced = np.array([0.4])
     step = 1.0e-7
     finite_difference = (
-        element_gradient @ density_map.expand(reduced+step)
-        - element_gradient @ density_map.expand(reduced-step)) / (2.0*step)
+        element_gradient @ density_map.Expand(reduced+step)
+        - element_gradient @ density_map.Expand(reduced-step)) / (2.0*step)
     np.testing.assert_allclose(
-        density_map.contract(element_gradient), finite_difference,
+        density_map.Contract(element_gradient), finite_difference,
         rtol=1.0e-9, atol=1.0e-10)
 
 

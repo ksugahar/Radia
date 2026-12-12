@@ -117,7 +117,7 @@ from .esim_coupled_solver import (
     # WPT (Wireless Power Transfer) analysis
     WPTCoupledSolver,
     ComputeMutualInductance,
-    compute_coupling_coefficient,
+    ComputeCouplingCoefficient,
 )
 
 # NOTE: Old conductor API (CndLoop, CndRecBlock, CplMag*, Rwg*) removed (2026-02-13).
@@ -164,8 +164,8 @@ from .kelvin_identify_ngsolve import (
 #   - mesh-BACKED unsupported element mixes fail loud until HDiv coverage is added.
 #   - mesh-LESS surface-charge soft iron is retired; build a mesh and use SoftIron.
 #   - permanent-magnet field objects and legacy non-soft-iron C++ operations are unchanged.
-# set_demag_backend("hdiv") is accepted for explicitness.
-# set_demag_backend("auto"/None) restores the split.
+# SetDemagnetizationBackend("hdiv") is accepted for explicitness.
+# SetDemagnetizationBackend("auto"/None) restores the split.
 # ---------------------------------------------------------------------------
 
 _demag_backend = None   # None/"auto" = default; "hdiv" = explicit HDiv-VIM
@@ -174,7 +174,7 @@ _demag_backend = None   # None/"auto" = default; "hdiv" = explicit HDiv-VIM
 _BACKEND_MISSING = object()
 
 
-def set_demag_backend(name):
+def SetDemagnetizationBackend(name):
     """Select the soft-iron demag backend.
 
     Accepted values are ``"hdiv"`` and ``"auto"``/``None``.
@@ -189,7 +189,7 @@ def set_demag_backend(name):
     return _demag_backend or "auto"
 
 
-def get_demag_backend():
+def GetDemagnetizationBackend():
     """The selected soft-iron demag backend: "hdiv" or "auto"."""
     return _demag_backend or "auto"
 
@@ -229,7 +229,7 @@ if "Solve" in globals():
           - mesh-BACKED unsupported element mixes fail loud until HDiv support lands;
           - mesh-LESS surface-charge soft iron is retired and rejected by the C++ relaxation layer;
           - permanent magnets and legacy non-soft-iron operations stay on the C++ path.
-        A per-call demag_backend=('hdiv'|'auto') overrides the global set_demag_backend choice."""
+        A per-call demag_backend=('hdiv'|'auto') overrides the global SetDemagnetizationBackend choice."""
         from ngsolve import Mesh
 
         geometry = args[0] if args else kwargs.get("mesh")
@@ -411,11 +411,11 @@ if "SolverConfig" in globals():
 
     def SolverConfig(**kwargs):   # noqa: F811  (adds demag_backend on top of the C++ SolverConfig)
         """Unified solver config.  Adds the demag_backend selector ("hdiv" | "auto", see
-        set_demag_backend); nonlinear LU-state options such as relax_param,
+        SetDemagnetizationBackend); nonlinear LU-state options such as relax_param,
         newton_method, and keep_magnetization pass through to the C++ SolverConfig.
         HDiv, PEEC, and BEM compression settings belong to their solver APIs."""
         if "demag_backend" in kwargs:
-            set_demag_backend(kwargs.pop("demag_backend"))
+            SetDemagnetizationBackend(kwargs.pop("demag_backend"))
         if kwargs:
             _cpp_SolverConfig(**kwargs)
 

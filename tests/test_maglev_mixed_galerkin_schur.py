@@ -137,7 +137,7 @@ def test_dc_is_exact_and_band_matches_references(cube):
 
 
 def test_projected_beats_additive_in_the_wall_band(cube):
-    """The additive Y_mixed is tens of percent off where the projection is 0.4 %."""
+    """The additive ComputeMixedAdmittance is tens of percent off where the projection is 0.4 %."""
     mesh, mg = cube
     from ngsolve import TaskManager
     with TaskManager():
@@ -145,7 +145,7 @@ def test_projected_beats_additive_in_the_wall_band(cube):
     K = A.ComputeTotalLeadingSIBCCoefficient(6 * L * L, SIGMA_CU, MU0)
     c1 = -48 * L / (math.pi * MU0)
     s = 2j * math.pi * 1e4
-    add = abs(A.Y_mixed(s, lam, tau, g_n, K, c1))
+    add = abs(A.ComputeMixedAdmittance(s, lam, tau, g_n, K, c1))
     assert abs(add / Y_AITKEN[1e4] - 1) > 0.2
     assert abs(abs(mg.Y(s)) / Y_AITKEN[1e4] - 1) < 6e-3
 

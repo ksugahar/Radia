@@ -55,7 +55,7 @@ def test_module_import():
     print("=" * 60)
 
     try:
-        from radia.ngsbem_interface import NGBEMBridge, extract_edge_geometry
+        from radia.ngsbem_interface import NGBEMBridge, ExtractEdgeGeometry
         record("import NGBEMBridge", "PASS")
     except ImportError as e:
         record("import NGBEMBridge", "FAIL", str(e))
@@ -73,15 +73,15 @@ def test_ngbem_bridge_topology():
         record("NGSolve BEM bridge topology", "SKIP", "NGSolve BEM unavailable")
         return
 
-    from radia.ngsbem_peec import NGBEMPEECSolver, create_plate_mesh
+    from radia.ngsbem_peec import NGBEMPEECSolver, CreatePlateMesh
     from radia.ngsbem_interface import NGBEMBridge
 
     # Create simple plate mesh
-    mesh = create_plate_mesh(0.01, 0.001, 0.003)
+    mesh = CreatePlateMesh(0.01, 0.001, 0.003)
 
     # Assemble the NGSolve BEM solver.
     solver = NGBEMPEECSolver(mesh, sigma=5.8e7, thickness=1e-3)
-    solver.assemble()
+    solver.Assemble()
 
     # Create bridge
     bridge = NGBEMBridge(solver, port_spec='auto')
@@ -138,12 +138,12 @@ def test_matrix_symmetry():
         record("matrix symmetry", "SKIP", "NGSolve BEM unavailable")
         return
 
-    from radia.ngsbem_peec import NGBEMPEECSolver, create_plate_mesh
+    from radia.ngsbem_peec import NGBEMPEECSolver, CreatePlateMesh
     from radia.ngsbem_interface import NGBEMBridge
 
-    mesh = create_plate_mesh(0.01, 0.001, 0.003)
+    mesh = CreatePlateMesh(0.01, 0.001, 0.003)
     solver = NGBEMPEECSolver(mesh, sigma=5.8e7, thickness=1e-3)
-    solver.assemble()
+    solver.Assemble()
 
     bridge = NGBEMBridge(solver)
     topo = bridge.ToTopologyDictionary()

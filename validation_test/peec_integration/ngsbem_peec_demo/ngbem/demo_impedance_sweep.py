@@ -38,7 +38,7 @@ def main():
     solver = NGBEMPEECSolver(mesh, conductor_label="conductor",
                               sigma=sigma, thickness=thickness,
                               order=0, intorder=5)
-    solver.assemble()
+    solver.Assemble()
     t_assemble = time.perf_counter() - t0
 
     print(f"DOFs: {solver.n_loop} loop + {solver.n_star} star")

@@ -10,7 +10,7 @@ Two forms of the same reduced model are drawn:
   projected  `schur.BoxMixedGalerkin` -- bulk eigenmodes and the surface
              envelope in one Galerkin space, the crossover decided by the
              Schur complement; exact at DC.  The solid curves.
-  additive   `alpha.Y_mixed` -- Y_bulk_Foster + K_SIBC/sqrt(s) + c_1/s, the
+  additive   `alpha.ComputeMixedAdmittance` -- Y_bulk_Foster + K_SIBC/sqrt(s) + c_1/s, the
              composition behind the LTI export; its c_1/s diverges at DC, so
              it is drawn only where a/delta >= 1.  The thin grey curves.
 
@@ -67,7 +67,7 @@ def run_sweep():
         a_proj = mg.alpha(s)
         re_p.append((a_proj / V).real)
         im_p.append((a_proj / V).imag)
-        a_add = A.ComputePolarizabilityFromAdmittance(A.Y_mixed(s, lam, tau, g_n, K_SIBC, c1), V, SIGMA_CU)
+        a_add = A.ComputePolarizabilityFromAdmittance(A.ComputeMixedAdmittance(s, lam, tau, g_n, K_SIBC, c1), V, SIGMA_CU)
         re_a.append((a_add / V).real)
         im_a.append((a_add / V).imag)
         delta = math.sqrt(2.0 / (2 * math.pi * f * MU0 * SIGMA_CU))
@@ -95,7 +95,7 @@ def run_sweep():
             "platform_class": platform.system(),
             "script": "cube_alpha_sweep_figure.py",
             "description": ("mixed Galerkin alpha(s) of a 5 mm Cu cube: projected "
-                            "(BoxMixedGalerkin, main curves) and additive (Y_mixed)"),
+                            "(BoxMixedGalerkin, main curves) and additive (ComputeMixedAdmittance)"),
         },
     }
 

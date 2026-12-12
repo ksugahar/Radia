@@ -13,7 +13,7 @@ def test_ams_request_is_not_an_alias_for_bddc(order):
                            "--solver", "ams", "--formulation", "a",
                            "--fes-order", str(order)])
     with pytest.raises(ValueError, match="Unsupported FE solver"):
-        EMDesignSpec(coil_script="coil.py", solver="ams").build_command()
+        EMDesignSpec(coil_script="coil.py", solver="ams").BuildCommand()
     with pytest.raises(ValueError, match="Unsupported FE solver"):
         _select_accel_solver("ams", "a", order, False, 100)
     assert _select_accel_solver("bddc_ams", "a", order, False, 100) == "bddc_ams"
@@ -32,4 +32,4 @@ def test_other_explicit_backends_are_preserved():
     assert _select_accel_solver("sparsecholesky", "omega", 2, False, 900000) == "sparsecholesky"
     assert _select_accel_solver("bddc", "omega", 2, False, 100) == "bddc"
     with pytest.raises(ValueError, match="Unsupported FE solver"):
-        EMDesignSpec(coil_script="coil.py", solver="pardiso").build_command()
+        EMDesignSpec(coil_script="coil.py", solver="pardiso").BuildCommand()

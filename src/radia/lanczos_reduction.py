@@ -1799,7 +1799,7 @@ class PRIMAWithKANMaterial:
         self.kan_mu = None
         self.kan_eps = None
 
-    def set_magnetic_material(self, kan_material: KANMaterialInterface):
+    def SetMagneticMaterial(self, kan_material: KANMaterialInterface):
         """Set KAN model for complex permeability mu*."""
         self.kan_mu = kan_material
 
@@ -2506,7 +2506,7 @@ class PyKANSurfaceImpedance:
 
         return Zs.reshape(H.shape)
 
-    def plot_comparison(self, H_test: np.ndarray, f_test: np.ndarray,
+    def PlotComparison(self, H_test: np.ndarray, f_test: np.ndarray,
                         Zs_true: np.ndarray, save_path: str = None):
         """
         Plot KAN prediction vs true values.

@@ -1,10 +1,10 @@
 """Test isolation for the HDiv/collocation demag-backend GLOBAL.
 
-``radia.set_demag_backend(...)`` mutates a module-global (``radia._demag_backend``).
+``radia.SetDemagnetizationBackend(...)`` mutates a module-global (``radia._demag_backend``).
 A test that forces a backend must restore it, or it LEAKS into later tests -- which
 is exactly how ``validation_test/feec/`` went chronically CI-red: a retired
 hex/wedge HDiv test forced ``"hdiv"`` and tried to restore it by storing the
-return value of ``set_demag_backend("hdiv")``.  That function returns the NEW
+return value of ``SetDemagnetizationBackend("hdiv")``.  That function returns the NEW
 value (not the previous), so the restore re-applied ``"hdiv"`` and later tests
 ran with the wrong global backend.
 
@@ -55,8 +55,8 @@ def _isolate_demag_backend():
     except Exception:                      # radia unavailable -> feec tests skip anyway
         yield
         return
-    radia.set_demag_backend("auto")          # clean start, regardless of any prior leak
+    radia.SetDemagnetizationBackend("auto")          # clean start, regardless of any prior leak
     try:
         yield
     finally:
-        radia.set_demag_backend("auto")      # clean end, regardless of test outcome
+        radia.SetDemagnetizationBackend("auto")      # clean end, regardless of test outcome

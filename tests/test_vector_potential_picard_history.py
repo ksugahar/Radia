@@ -85,9 +85,9 @@ def test_reduced_a_picard_warm_start_and_anderson_reach_the_same_field():
     assert mixed["anderson"]["accelerated_steps"] >= 1
     assert mixed["iterations"] <= cold["iterations"]
     probe = mesh(0.0, 0.0, 0.9)
-    reference = np.asarray(cold_solver.get_B()(probe))
-    np.testing.assert_allclose(np.asarray(warm_solver.get_B()(probe)), reference, rtol=2.0e-3)
-    np.testing.assert_allclose(np.asarray(mixed_solver.get_B()(probe)), reference, rtol=5.0e-3)
+    reference = np.asarray(cold_solver.GetFluxDensity()(probe))
+    np.testing.assert_allclose(np.asarray(warm_solver.GetFluxDensity()(probe)), reference, rtol=2.0e-3)
+    np.testing.assert_allclose(np.asarray(mixed_solver.GetFluxDensity()(probe)), reference, rtol=5.0e-3)
     with pytest.raises(ValueError, match="one reluctivity per iron element"):
         _solve(mesh, nu_initial=np.ones(2))
 

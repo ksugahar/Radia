@@ -69,7 +69,7 @@ def test_ih_designspec_roundtrips_wp_flags():
     spec = IHDesignSpec(method=METHOD_BEMA_BEM, coil_vol="c.vol",
                         wp_vol="w.vol", solver="Dense LU (small)",
                         wp_loop_dof="on")
-    cmd = spec.build_command()
+    cmd = spec.BuildCommand()
     assert cmd[cmd.index("--wp-loop-dof") + 1] == "on"
     ns = ci.build_argparser().parse_args(_calc_argv(cmd))
     assert ns.wp_loop_dof == "on"
@@ -80,14 +80,14 @@ def test_ih_designspec_roundtrips_wp_flags():
     base = IHDesignSpec(method=METHOD_BEMA_BEM, coil_vol="c.vol",
                         wp_vol="w.vol", solver="Dense LU (small)")
     assert base.wp_loop_dof == "auto"
-    cmd0 = base.build_command()
+    cmd0 = base.BuildCommand()
     assert "--wp-loop-dof" not in cmd0 and "--wp-phi-inc" not in cmd0
     ns0 = ci.build_argparser().parse_args(_calc_argv(cmd0))
     assert ns0.wp_loop_dof == "auto"
 
 
 def test_ih_designspec_exposes_loop_dof_for_weak_bem_only():
-    """visible_fields(): the loop-DOF mode appears on the
+    """VisibleFields(): the loop-DOF mode appears on the
     calc_inductance weak methods and stays hidden on strong /
     FEM-Kelvin (which do not take it)."""
     from radia.ih_design import (IHDesignSpec, METHOD_BEMA_BEM,
@@ -95,11 +95,11 @@ def test_ih_designspec_exposes_loop_dof_for_weak_bem_only():
                                  METHOD_PEEC_FEM_KELVIN)
 
     for m in (METHOD_PEEC_BEM, METHOD_BEMA_BEM):
-        vis = IHDesignSpec(method=m).visible_fields()
+        vis = IHDesignSpec(method=m).VisibleFields()
         assert "wp_loop_dof" in vis, m
         assert "wp_phi_inc" not in vis, m
     for m in (METHOD_BEMA_BEM_STRONG, METHOD_PEEC_FEM_KELVIN):
-        vis = IHDesignSpec(method=m).visible_fields()
+        vis = IHDesignSpec(method=m).VisibleFields()
         assert "wp_loop_dof" not in vis, m
 
 
@@ -112,7 +112,7 @@ def test_ih_designspec_preserves_boolean_loop_dof_constructor(legacy, expected):
         wp_loop_dof=legacy,
     )
     assert spec.wp_loop_dof == expected
-    cmd = spec.build_command(python="python", panels_dir=_PANELS)
+    cmd = spec.BuildCommand(python="python", panels_dir=_PANELS)
     if expected == "on":
         assert cmd[cmd.index("--wp-loop-dof") + 1] == "on"
     else:
@@ -123,4 +123,4 @@ def test_ih_designspec_hides_loop_dof_when_inapplicable():
     esim = IHDesignSpec(method=METHOD_PEEC_BEM, impedance_model="Nonlinear ESIM")
     p2 = IHDesignSpec(method=METHOD_PEEC_BEM, fes_order=2)
     for spec in (esim, p2):
-        assert "wp_loop_dof" not in spec.visible_fields()
+        assert "wp_loop_dof" not in spec.VisibleFields()

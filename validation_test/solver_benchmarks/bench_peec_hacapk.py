@@ -212,7 +212,7 @@ def run_case(nwinc: int) -> dict:
         for j in range(N):
             e[:] = 0.0
             e[j] = 1.0
-            diag_L[j] = solver.apply_L(e)[j]
+            diag_L[j] = solver.ApplyInductance(e)[j]
         diag_A = R_dc.astype(np.complex128) + 1j * omega * diag_L
     else:
         # Approximate diag(L) via Grover self-inductance (rectangular cross-

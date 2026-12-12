@@ -225,8 +225,8 @@ def run_validation(args):
         periodic_trace_identified=True)
     density_map = BuildFFAGCyclicDensityMap(sector)
     reduced_trial = np.linspace(0.2, 0.8, density_map.variable_count)
-    element_trial = density_map.expand(reduced_trial)
-    roundtrip = density_map.reduce(element_trial)
+    element_trial = density_map.Expand(reduced_trial)
+    roundtrip = density_map.Reduce(element_trial)
 
     mu0 = 4.0e-7*math.pi
     bh_table = np.asarray([

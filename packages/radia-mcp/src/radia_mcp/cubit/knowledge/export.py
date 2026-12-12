@@ -62,7 +62,7 @@ The converter writes only `.vol`. Other formats are converted from the checked
 
 | Target | Call | Orders |
 |--------|------|--------|
-| Gmsh MSH 4.2 (post-processing) | `GmshPostExport(mesh).write_mesh("f.msh")` (`radia.gmsh_post_export`) | the mesh curve order, 1-5 (prism up to 2) |
+| Gmsh MSH 4.2 (post-processing) | `GmshPostExport(mesh).WriteMesh("f.msh")` (`radia.gmsh_post_export`) | the mesh curve order, 1-5 (prism up to 2) |
 | Nastran BDF | `WriteNASTRANBulkDataFile(mesh, "f.bdf", order=2)` (`radia.nastran_export`), or `python -m radia.nastran_export f.vol f.bdf` | 1-2 |
 
 - `GmshPostExport` writes the volume elements per material; pass

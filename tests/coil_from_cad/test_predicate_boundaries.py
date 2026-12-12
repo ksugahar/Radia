@@ -805,7 +805,7 @@ def test_extent_plausibility_guard_names_mm_scale_for_oversize_input():
 def test_axis_agnostic_seed_walks_oblique_closed_coil():
     """The default seed must close a coil whose axis is not Cartesian."""
     from netgen.occ import Axis, Axes, Dir, Pnt, WorkPlane
-    from radia.coil_from_step import _axis_agnostic_seed, extract_centerline
+    from radia.coil_from_step import _axis_agnostic_seed, ExtractCenterline
 
     radius = 0.030
     wire_radius = 0.003
@@ -817,7 +817,7 @@ def test_axis_agnostic_seed_walks_oblique_closed_coil():
     coil = coil.Rotate(Axis(Pnt(0, 0, 0), Dir(0, 1, 0)), 23)
 
     point, tangent = _axis_agnostic_seed(coil)
-    result = extract_centerline(
+    result = ExtractCenterline(
         coil,
         start_hint=(point, tangent),
         step_size=0.004,

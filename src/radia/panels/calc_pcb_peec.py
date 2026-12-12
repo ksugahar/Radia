@@ -35,7 +35,7 @@ def _log(msg):
     progress("PEEC", msg)
 
 
-def solve_peec(inp_file="", inp_text="",
+def SolvePEEC(inp_file="", inp_text="",
                freq_min=1e3, freq_max=1e9, n_freq=50,
                solver_method=0, solver_prec=1e-4, solver_maxiter=1000):
     """PEEC solver: FastHenry .inp -> impedance extraction.
@@ -73,7 +73,7 @@ def solve_peec(inp_file="", inp_text="",
     else:
         return {"error": "No .inp file or text provided"}
 
-    summary = parser.get_summary()
+    summary = parser.GetSummary()
     _log(f"PARSE:{summary.get('n_nodes', 0)} nodes, "
          f"{summary.get('n_segments', 0)} segments, "
          f"{summary.get('n_ports', 0)} ports")
@@ -131,7 +131,7 @@ def solve_peec(inp_file="", inp_text="",
             L_arr = np.imag(Z_port) / (2 * np.pi * np.maximum(freqs, 1e-30))
         else:
             # Multi-port
-            sweep = solver.frequency_sweep_multiport(freqs)
+            sweep = solver.FrequencySweepMultiport(freqs)
             Z_port = sweep.get('Z_matrix', np.zeros((len(freqs), n_ports, n_ports),
                                                       dtype=complex))
             # Extract diagonal for summary
@@ -176,7 +176,7 @@ def build_argparser():
     """argparse factory shared by main() and notebook DesignSpec callers.
 
     Adding/removing/renaming an option here must be reflected by
-    PCBDesignSpec.build_command() and the Simulink application-runner tests.
+    PCBDesignSpec.BuildCommand() and the Simulink application-runner tests.
     """
     parser = argparse.ArgumentParser(
         description="PCB impedance extraction via PEEC")
@@ -200,7 +200,7 @@ def Main():
     parser = build_argparser()
 
     def run(args):
-        return solve_peec(
+        return SolvePEEC(
             inp_file=args.inp,
             freq_min=args.freq_min,
             freq_max=args.freq_max,

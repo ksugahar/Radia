@@ -137,7 +137,7 @@ the work breaks down approximately as:
 | Sub-step | Time | Implementation |
 |---|---|---|
 | STEP load via build123d / OCC | ~0.5-1.0 s | `import_step(step_path)` |
-| Centerline extraction (5 predicates) | ~1.0-1.5 s | `extract_centerline(...)` |
+| Centerline extraction (5 predicates) | ~1.0-1.5 s | `ExtractCenterline(...)` |
 | Cross-section discretisation + filament placement | ~0.3-0.5 s | `coil.ToFilamentsPerimeter(...)` |
 | PEEC topology + L matrix build (Ruehli kernel) | ~0.1-0.2 s | `BuildBundleSolver(...)` |
 
@@ -156,7 +156,7 @@ multi-run scenarios but adds a new caching mechanism to maintain.
 
 ### 2.3 Sub-step 2: Centerline extraction
 
-This is the largest single cost.  `extract_centerline` dispatches
+This is the largest single cost.  `ExtractCenterline` dispatches
 across five positive-match predicates (multi-station loft / united
 multi-turn / revolution+plane / OPEN / CLOSED) to determine the coil
 topology class, then applies the appropriate centerline-recovery

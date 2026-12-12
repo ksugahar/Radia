@@ -81,7 +81,7 @@ def test_designspec_strong_build_command_parses():
         wp_sigma="5.8e6", mu_r="100", half_thickness="0.005")
     assert spec.CoilSolverCommandLine() == "bem-a"
 
-    cmd = [str(c) for c in spec.build_command(python="python", panels_dir=None)]
+    cmd = [str(c) for c in spec.BuildCommand(python="python", panels_dir=None)]
     assert cmd[cmd.index("--coupling-mode") + 1] == "strong"
     assert cmd[cmd.index("--coil-solver") + 1] == "bem-a"
     # wp BIE backend is surfaced (HACApK by default -> scalable workpiece).
@@ -91,7 +91,7 @@ def test_designspec_strong_build_command_parses():
     assert cmd[cmd.index("--coil-saddle-solver") + 1] == "auto"
     emitted = [c for c in cmd if c.startswith("--")]
     unknown = [f for f in emitted if f not in known]
-    assert not unknown, f"strong build_command emits flags argparse rejects: {unknown}"
+    assert not unknown, f"strong BuildCommand emits flags argparse rejects: {unknown}"
 
     large = ihd.IHDesignSpec(
         method=ihd.METHOD_BEMA_BEM_STRONG,
@@ -99,18 +99,18 @@ def test_designspec_strong_build_command_parses():
         coil_vol="coil.vol", wp_vol="wp.vol",
         frequency="7000", current="6700", coil_sigma="5.8e7",
         wp_sigma="5.8e6", mu_r="100", half_thickness="0.005")
-    large_cmd = [str(c) for c in large.build_command(
+    large_cmd = [str(c) for c in large.BuildCommand(
         python="python", panels_dir=None)]
     assert large_cmd[large_cmd.index("--coil-saddle-solver") + 1] == "hacapk_cocr"
 
     # strong is linear-SIBC only: no ESIM / fes-order / impedance-model.
-    vf = spec.visible_fields()
+    vf = spec.VisibleFields()
     assert "impedance_model" not in vf
     assert "fes_order" not in vf
     assert {"coil_vol", "wp_vol", "wp_sigma", "mu_r", "half_thickness"} <= vf
 
     missing = ihd.IHDesignSpec(
-        method=ihd.METHOD_BEMA_BEM_STRONG).missing_required_inputs()
+        method=ihd.METHOD_BEMA_BEM_STRONG).MissingRequiredInputs()
     assert "Coil .vol" in missing and "Workpiece .vol" in missing
 
 

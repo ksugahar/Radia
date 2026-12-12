@@ -77,7 +77,7 @@ class PreparedHDivNonlinear:
     """
 
     @classmethod
-    def from_bh_table(cls, mesh_path, bh_table, *, backend, label_contract, mesh_check_receipt,
+    def FromFluxDensityFieldStrengthTable(cls, mesh_path, bh_table, *, backend, label_contract, mesh_check_receipt,
                       mesh_check_receipt_sha256, mesh_check_provenance, order=1, gram_aca=None, curve_order=1,
                       image=None, image_cyclic=None, image_cyclic_alternating=False, cyclic_periodic_boundaries=(),
                       q2_deformation=None):

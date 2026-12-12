@@ -8,7 +8,7 @@ FE core.  The Radia C++ side already has ``radia.PlayHysteresisMaterial`` / ``En
 standalone (B-H loop post-processing, iron-loss from the real loop area) and, per Gauss point, inside
 a hysteresis-aware FE solve.
 
-Model (B-input vector Play, matching ``radia.hysteresis_io.play_hysteron`` and the unified Radia
+Model (B-input vector Play, matching ``radia.hysteresis_io.PlayHysteron`` and the unified Radia
 Type 5/6 formulation, where the energy-model ``chi`` == the Play threshold ``eta``):
 
     for each cell k with B-space threshold eta_k and play state p_k (a vector in B-space):

@@ -616,7 +616,7 @@ def ComputeMutualInductance(coil1, coil2, n_segments=100):
     return M
 
 
-def compute_coupling_coefficient(coil1, coil2, n_segments=100,
+def ComputeCouplingCoefficient(coil1, coil2, n_segments=100,
                                   L1=None, L2=None, M=None):
     """
     Compute coupling coefficient k between two coils.
@@ -1046,7 +1046,7 @@ class WPTCoupledSolver:
         self.Rm = Rm
         return Rm
 
-    def compute_impedance_matrix(self, include_mutual_resistance=True):
+    def ComputeImpedanceMatrix(self, include_mutual_resistance=True):
         """
         Compute the 2x2 impedance matrix of the coupled coil system.
 
@@ -1151,7 +1151,7 @@ class WPTCoupledSolver:
             P_total: Total input power [W]
         """
         if self.L1 is None or self.R1 is None:
-            self.compute_impedance_matrix()
+            self.ComputeImpedanceMatrix()
 
         # Quality factors
         Q1 = self.omega * self.L1 / self.R1
@@ -1191,7 +1191,7 @@ class WPTCoupledSolver:
             eta_max: Maximum efficiency
         """
         if self.L1 is None or self.R1 is None:
-            self.compute_impedance_matrix()
+            self.ComputeImpedanceMatrix()
 
         Q1 = self.omega * self.L1 / self.R1
         Q2 = self.omega * self.L2 / self.R2
@@ -1222,7 +1222,7 @@ class WPTCoupledSolver:
         self._compute_inductances(n_segments)
 
         # Compute impedance matrix
-        self.compute_impedance_matrix()
+        self.ComputeImpedanceMatrix()
 
         # Compute resonant capacitors
         C1, C2 = self._compute_resonant_capacitors(topology)

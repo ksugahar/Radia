@@ -145,7 +145,7 @@ def test_far_field_dipole_closed():
     source box (corner-primitive values are ``O(1)`` and cancel to give
     a tiny averaged result). For accurate far-field evaluation, keep
     the target box dimensions on the same order as the source box;
-    for true point evaluation, call ``CuboidMagnet.get_B(point)`` directly.
+    for true point evaluation, call ``CuboidMagnet.GetFluxDensity(point)`` directly.
     """
     src_size = np.array([0.5, 0.5, 0.5])
     src_min = -src_size / 2

@@ -950,7 +950,7 @@ def _build_shielded_problem(args, eval_scale=1.0):
 
     Returns a dict compatible with ``_solve_and_metrics``.  Extra keys
     ``is_shielded``, ``n_primary``, ``n_shield``, etc. are used by
-    ``run_design`` for split reporting."""
+    ``RunDesign`` for split reporting."""
     import copy
     import scipy.sparse as sp
     from ngsolve import Mesh, H1, specialcf
@@ -1078,7 +1078,7 @@ def _build_shielded_problem(args, eval_scale=1.0):
         abe_response=np.vstack([Ac_f, Ae_f]), abe_target=B_stack,
         abe_field_weights=np.r_[np.ones(Ac_f.shape[0]),
                                 np.full(Ae_f.shape[0], w)],
-        # shield-specific (run_design uses these for split reporting):
+        # shield-specific (RunDesign uses these for split reporting):
         is_shielded=True,
         n_primary=n_fp, n_shield=n_fs,
         fes=fes_p, shield_fes=fes_s,
@@ -2838,7 +2838,7 @@ def _search_nlevels_for_L(P, psi_v, verts, tris, tol, args, L_target,
             "in_range": bool(in_range), "n_peec_evals": len(memo)}
 
 
-def run_design(args):
+def RunDesign(args):
     from ngsolve import GridFunction, TaskManager
     t0 = time.perf_counter()
     with TaskManager():
@@ -3550,7 +3550,7 @@ def RunManufacture(args):
 
 
 def run(args):
-    dispatch = {"design": run_design, "pareto": _run_pareto,
+    dispatch = {"design": RunDesign, "pareto": _run_pareto,
                 "manufacture": RunManufacture}
     return dispatch[args.method](args)
 

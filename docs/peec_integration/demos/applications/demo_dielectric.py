@@ -389,7 +389,7 @@ def test_inductor_with_magnetic_core():
 
     print(f"\nCoupling coefficient L_Lm: {coupling_factor*1e6:.4f} uH/A")
 
-    solver.set_magnetic_material(N_mm, mu_r, L_Lm)
+    solver.SetMagneticMaterial(N_mm, mu_r, L_Lm)
 
     # Frequency sweep
     frequencies = np.logspace(3, 7, 100)  # 1 kHz to 10 MHz
@@ -508,7 +508,7 @@ def test_lc_with_magnetic_core():
     chi = mu_r - 1.0
     coupling = np.sqrt(L_air * (mu_eff - 1.0) * (1.0 + chi * N) / chi)
     L_Lm = np.array([[coupling]])
-    solver.set_magnetic_material(N_mm, mu_r, L_Lm)
+    solver.SetMagneticMaterial(N_mm, mu_r, L_Lm)
 
     # Frequency sweep
     frequencies = np.logspace(5, 8, 300)  # 100 kHz to 100 MHz

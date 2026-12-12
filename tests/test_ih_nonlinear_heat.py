@@ -86,7 +86,7 @@ def test_energy_balance_is_exact_with_latent_heat():
                       h_conv=50.0, t_ext=20.0)
     for _ in range(20):
         st.advance(0.25)
-    audit = st.audit.as_dict()
+    audit = st.audit.AsDictionary()
     assert np.max(gf.vec.FV().NumPy()) > 770.0      # crossed the latent band
     assert abs(audit["energy_balance_relative_error"]) < 1e-5
     assert audit["energy_loss_J"] > 0.0
@@ -113,7 +113,7 @@ def test_label_specific_convection_matches_independent_boundary_loss():
     assert st._flows(CF(0.0))[1] == pytest.approx(expected, rel=1.0e-12)
     st.advance(0.01)
     assert st.audit.energy_loss_J > 0.0
-    assert abs(st.audit.as_dict()["energy_balance_relative_error"]) < 1.0e-5
+    assert abs(st.audit.AsDictionary()["energy_balance_relative_error"]) < 1.0e-5
 
 
 def test_core_convection_map_validates_mode_and_boundary_labels():

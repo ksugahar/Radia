@@ -123,7 +123,7 @@ def test_mixed_volume_region_measurement_contract(record_testsuite_property):
                   for a in range(3)]
     for name, value in {
             'sigma_S_per_m': sigma.tolist(), 'drive_peak_A': [drive.real, drive.imag],
-            'axis_current_norms_A': axis_norms, 'ROI': roi.as_dict(),
+            'axis_current_norms_A': axis_norms, 'ROI': roi.AsDictionary(),
             'actual_heat_W': measured['mean_power_W'], 'independent_heat_W': expected,
             'heat_roundoff_gamma_k': gamma_k,
             'green_partition_difference_H': measured['green_partition_difference_H'],

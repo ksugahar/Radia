@@ -294,7 +294,7 @@ class PEECAnalysisSolver(AnalysisSolver):
         # MQS mode flag
         self._use_mqs = True  # If True, neglect Star currents
 
-    def set_peec_matrices(self, L: np.ndarray, R: np.ndarray,
+    def SetPEECMatrices(self, L: np.ndarray, R: np.ndarray,
                           P: Optional[np.ndarray] = None,
                           M_LS: Optional[np.ndarray] = None):
         """
@@ -404,7 +404,7 @@ class PEECAnalysisSolver(AnalysisSolver):
         substituting another reduction.
         """
         if self._L is None or self._R is None:
-            raise ValueError("PEEC matrices not set. Call set_peec_matrices() first.")
+            raise ValueError("PEEC matrices not set. Call SetPEECMatrices() first.")
         from .lanczos_reduction import LanczosReducer
 
         L = np.asarray(self._L, dtype=np.float64)
@@ -1167,7 +1167,7 @@ class UnifiedAnalysis:
             M_LS: Loop-Star coupling matrix (optional)
             reduction_order: PRIMA Krylov dimension (default: 5)
         """
-        self._solver.set_peec_matrices(L, R, P, M_LS)
+        self._solver.SetPEECMatrices(L, R, P, M_LS)
         self._solver.SetReductionOrder(reduction_order)
         self._is_configured = True
 
@@ -1327,7 +1327,7 @@ class UnifiedAnalysis:
         self._solver.SetMultiportMatrices(L_matrix, R_matrix, port_indices)
         self._is_configured = True
 
-    def frequency_sweep_multiport(self, frequencies: np.ndarray) -> MultiPortResult:
+    def FrequencySweepMultiport(self, frequencies: np.ndarray) -> MultiPortResult:
         """
         Perform multi-port frequency response for WPT analysis.
 
@@ -1345,7 +1345,7 @@ class UnifiedAnalysis:
 
         Example:
             >>> freqs = np.logspace(3, 6, 100)  # 1 kHz to 1 MHz
-            >>> result = analysis.frequency_sweep_multiport(freqs)
+            >>> result = analysis.FrequencySweepMultiport(freqs)
             >>> print(f"k = {result.coupling_coefficient[50]:.3f}")
             >>> print(f"Max eta = {np.max(result.power_transfer_efficiency)*100:.1f}%")
         """

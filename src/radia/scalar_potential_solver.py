@@ -26,7 +26,7 @@ Usage:
         kelvin_center=[0, 0.07, 0])
     solver.SetSourceFromRadia(coil)
     solver.solve(dirichlet='outer')
-    B_cf = solver.get_B()
+    B_cf = solver.GetFluxDensity()
 
 Reference:
     J. Simkin and C. W. Trowbridge, "On the use of the total scalar
@@ -1474,7 +1474,7 @@ class ScalarPotentialSolver:
         iron_indicator = self._build_domain_indicator()
         self._B_cf = MU_0 * H_cf + MU_0 * iron_indicator * M_approx
 
-        # Save per-element M for to_radia() pipeline
+        # Save per-element M for ToRadia() pipeline
         self._M_per_element = {}
         for idx, (el_nr, centroid) in enumerate(iron_els):
             try:
@@ -1491,19 +1491,19 @@ class ScalarPotentialSolver:
     # Result access
     # ------------------------------------------------------------------
 
-    def get_H(self):
+    def GetFieldStrength(self):
         """Get H field CoefficientFunction (A/m, dim=3)."""
         if self._H_cf is None:
             raise RuntimeError("Call solve() first")
         return self._H_cf
 
-    def get_B(self):
+    def GetFluxDensity(self):
         """Get B field CoefficientFunction (Tesla, dim=3)."""
         if self._B_cf is None:
             raise RuntimeError("Call solve() first")
         return self._B_cf
 
-    def get_phi(self):
+    def GetPhi(self):
         """Get scalar potential GridFunction(s).
 
         Single-potential: returns phi GridFunction.
@@ -1515,7 +1515,7 @@ class ScalarPotentialSolver:
             return self._phi_gf
         raise RuntimeError("Call solve() first")
 
-    def project_to_hdiv(self, order=None):
+    def ProjectToHDiv(self, order=None):
         """Project B field onto HDiv GridFunction (ensures div(B)=0).
 
         Parameters
@@ -1552,7 +1552,7 @@ class ScalarPotentialSolver:
             raise RuntimeError("Call SolveHysteresis() first")
         return self._M_per_element
 
-    def to_radia(self, coil=None):
+    def ToRadia(self, coil=None):
         """Convert solved magnetization to Radia objects for analytical field.
 
         Creates Radia Tetrahedron/Hexahedron elements with per-element

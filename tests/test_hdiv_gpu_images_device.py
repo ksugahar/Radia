@@ -421,7 +421,7 @@ def test_linear_solve_and_field_match_cpu(meshes, request, prepared, cuda, name,
 @pytest.mark.gpu_device
 def test_nonlinear_solve_matches_cpu(meshes, request, prepared, cuda, name, order, images):
     _, x_cpu = _cpu_solve(meshes[name], order, bh_table=_BH, nl_tol=REFERENCE_NL_TOL, **images)
-    with prepared.PreparedHDivNonlinear.from_bh_table(meshes[name], _BH, backend="gpu", order=order, **_RECEIPT, **images) as device:
+    with prepared.PreparedHDivNonlinear.FromFluxDensityFieldStrengthTable(meshes[name], _BH, backend="gpu", order=order, **_RECEIPT, **images) as device:
         solved = device.solve((0.0, 0.0, 1e5), tolerance=1e-9, linear_tolerance=1e-10)
     relative = np.linalg.norm(solved["x"] - x_cpu)/np.linalg.norm(x_cpu)
     request.node.user_properties += [("solve_relative", float(relative)), ("newton", int(solved["newton_iterations"]))]

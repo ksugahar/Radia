@@ -1,7 +1,7 @@
 """cube_alpha_sweep.py -- Generate a 5mm Cu cube .vol and sweep alpha(s).
 
 Demonstrates the radia.maglev.mixed_galerkin API on the simplest case: the
-CAD-direct edge topology, the bulk Foster spectrum, the additive Y_mixed
+CAD-direct edge topology, the bulk Foster spectrum, the additive ComputeMixedAdmittance
 (the form behind the LTI export) and the projected BoxMixedGalerkin (bulk
 modes and surface envelope in one Galerkin space, exact at DC).
 """
@@ -19,7 +19,7 @@ from radia.maglev.mixed_galerkin import (
     BulkFosterViaEigen,
     ComputeTotalLeadingSIBCCoefficient,
     MeasureTotalArea,
-    Y_mixed,
+    ComputeMixedAdmittance,
     ComputePolarizabilityFromAdmittance,
     ComputeComputerAidedDesignTopologyLeadingCoefficient,
     ComputerAidedDesignTopologyTotalArea,
@@ -63,13 +63,13 @@ def main():
     print(f"V = {V*1e9:.3f} mm^3, K_SIBC = {K_SIBC:.4e}")
     print(f"Foster modes: {len(lam)}")
     print()
-    print("projected (BoxMixedGalerkin, exact at DC) | additive (Y_mixed, LTI export form)")
+    print("projected (BoxMixedGalerkin, exact at DC) | additive (ComputeMixedAdmittance, LTI export form)")
     print(f"  {'f (Hz)':>10}  {'Re(alpha)/V':>12}  {'-Im(alpha)/V':>13}  |  {'Re(alpha)/V':>12}  {'-Im(alpha)/V':>13}")
     for f in [0.0, 1e2, 1e3, 1e4, 1e5, 1e6, 1e9]:
         s = 1j * 2 * math.pi * f
         a_p = projected.alpha(s)
         if f > 0:
-            Y = Y_mixed(s, lam, tau, g_n, K_SIBC, c1_cad)   # use CAD-direct c_1
+            Y = ComputeMixedAdmittance(s, lam, tau, g_n, K_SIBC, c1_cad)   # use CAD-direct c_1
             a_a = ComputePolarizabilityFromAdmittance(Y, V, SIGMA_CU)
             add = f"{a_a.real/V:+12.4e}  {-a_a.imag/V:+13.4e}"
         else:

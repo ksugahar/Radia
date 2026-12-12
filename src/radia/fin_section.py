@@ -239,7 +239,7 @@ class FinFeature:
                    perimeter)
         return u <= self.tip_arc_length + 1e-12 * perimeter
 
-    def as_dict(self):
+    def AsDictionary(self):
         return {
             "root_a_m": self.root_a.tolist(), "root_b_m": self.root_b.tolist(),
             "root_mid_m": self.root_mid.tolist(),
@@ -290,12 +290,12 @@ class SectionAnalysis:
             return None
         return max(self.fins, key=lambda f: f.length)
 
-    def as_dict(self):
+    def AsDictionary(self):
         return {
             "perimeter_m": self.perimeter,
             "body_thickness_m": self.body_thickness,
             "n_fins": len(self.fins),
-            "fins": [f.as_dict() for f in self.fins],
+            "fins": [f.AsDictionary() for f in self.fins],
         }
 
 

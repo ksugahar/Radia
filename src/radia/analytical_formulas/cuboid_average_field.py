@@ -52,7 +52,7 @@ box: the corner-primitive values are ``O(1)`` and the alternating
 sum needs to evaluate to a much smaller number, with ULP roundoff
 dominating. Keep target and source box dimensions of similar order;
 for true *point* field evaluation (not box average), call
-:meth:`radia.analytical_magnet.CuboidMagnet.get_B` directly.
+:meth:`radia.analytical_magnet.CuboidMagnet.GetFluxDensity` directly.
 
 References
 ----------
@@ -362,7 +362,7 @@ def _average_B_in_box_numerical(
         for j, y in enumerate(yp):
             for k, z in enumerate(zp):
                 w = w_x[i] * w_y[j] * w_z[k]
-                B = np.array(magnet.get_B([x, y, z]))
+                B = np.array(magnet.GetFluxDensity([x, y, z]))
                 B_acc += w * B
                 W_acc += w
     return B_acc / W_acc

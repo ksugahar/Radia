@@ -74,7 +74,7 @@ def test_three_engine_runner_has_shared_physics_contract():
     assert "HCurl reduced-A" in runner
     assert "H1 mixed total/reduced Omega" in runner
     assert "StaticElectromagnetMixedDomain" in runner
-    assert "solve_static_electromagnet_mixed_total_reduced_omega" in runner
+    assert "SolveStaticElectromagnetMixedTotalReducedOmega" in runner
     assert 'reduced_materials=("air",)' in runner
     assert 'total_materials=("iron", "kelvin")' in runner
     assert 'reduced_total_interface="iron_air_interface"' in runner

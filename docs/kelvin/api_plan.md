@@ -31,7 +31,7 @@ foundation is solid enough to design a general-purpose API on top.
 +---------------------------------------------------------------+
 |  L3  FEM drivers                                              |
 |       SolveFullVectorPotentialKelvin(geo, J_source_cf, ...)              |
-|       solve_reduced_A_kelvin(geo, A_s_factory, ...)           |
+|       SolveReducedVectorPotentialKelvin(geo, A_s_factory, ...)           |
 +---------------------------------------------------------------+
 |  L2  field / material CFs (mesh-aware)                        |
 |       make_kelvin_nu_cf(mesh, R_K, offset, ...)               |
@@ -121,7 +121,7 @@ def SolveFullVectorPotentialKelvin(
     (gfu, fes, nu_cf) for downstream postprocessing.
     """
 
-def solve_reduced_A_kelvin(
+def SolveReducedVectorPotentialKelvin(
         mesh, A_s_cf,
         R_K, offset, nu_0=NU_0,
         order=1, dirichlet_bbnd="GND",

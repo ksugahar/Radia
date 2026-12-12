@@ -37,7 +37,7 @@ def main():
         eddy_fem.solve(B_ext=[0, 0, 1.0], mode='fem')
         Hz_avg_fem = Integrate(eddy_fem.GetTotalField(), mesh) / volume
         mu_eff_fem = mu_r * Hz_avg_fem / Hz_inc
-        eddy_fem.print_summary()
+        eddy_fem.PrintSummary()
         print(f"  mu_eff = {mu_eff_fem.real:.6f}{mu_eff_fem.imag:+.6f}j")
 
         # === FEM-BEM ===
@@ -49,7 +49,7 @@ def main():
         eddy_bem.solve(B_ext=[0, 0, 1.0], mode='fembem', printrates=False)
         Hz_avg_bem = Integrate(eddy_bem.GetTotalField(), mesh) / volume
         mu_eff_bem = mu_r * Hz_avg_bem / Hz_inc
-        eddy_bem.print_summary()
+        eddy_bem.PrintSummary()
         print(f"  mu_eff = {mu_eff_bem.real:.6f}{mu_eff_bem.imag:+.6f}j")
 
         # === Analytical ===

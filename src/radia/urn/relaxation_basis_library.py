@@ -61,7 +61,7 @@ def debye(omega: torch.Tensor, tau: torch.Tensor) -> torch.Tensor:
     return 1.0 / (1.0 + 1j * omega * tau)
 
 
-def cole_cole(omega: torch.Tensor, tau: torch.Tensor, alpha: torch.Tensor) -> torch.Tensor:
+def ColeCole(omega: torch.Tensor, tau: torch.Tensor, alpha: torch.Tensor) -> torch.Tensor:
     """
     Cole-Cole Relaxation
     Formula: 1 / (1 + (j*omega*tau)^alpha)
@@ -556,7 +556,7 @@ BASIS_FUNCTIONS: Dict[str, Dict] = {
         'circuit': 'R || C (tau = RC)'
     },
     'cole_cole': {
-        'func': cole_cole,
+        'func': ColeCole,
         'params': ['tau', 'alpha'],
         'category': 'Debye family',
         'circuit': 'RC ladder (5-7 stages, Charef method)'

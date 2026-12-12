@@ -154,7 +154,7 @@ Z_mat = solver.ComputeImpedanceMatrix(freq=1e6)
 # Z11 = V1/I1 (port 2 open), Z12 = V1/I2 (port 1 open), etc.
 
 # Coupling coefficient
-result = solver.compute_coupling_coefficient(freq=1e6)
+result = solver.ComputeCouplingCoefficient(freq=1e6)
 k = result['k']       # k = M12 / sqrt(L1 * L2)
 L1 = result['L1']     # Self-inductance port 1 [H]
 L2 = result['L2']     # Self-inductance port 2 [H]

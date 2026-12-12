@@ -159,7 +159,7 @@ def test_genus0_hacapk_released_storage_matches_retained_storage(setup_cases,pan
             solvers.append(solver)
             impedance=(PanelSurfaceImpedance(np.full(len(list(body.Elements(ng.BND))),z))
                        if panel else z)
-            outputs.append(solver.solve_hacapk(-ng.z,impedance,omega,tol=1e-12,maxiter=500,restart=100))
+            outputs.append(solver.SolveHACApK(-ng.z,impedance,omega,tol=1e-12,maxiter=500,restart=100))
     old,new=outputs
     for key in ('H_t_rms','P_density','area'):
         assert abs(new[key]-old[key])<=1e-10*abs(old[key])
@@ -193,7 +193,7 @@ def test_tight_frozen_hacapk_matches_plain_weak_solve():
         loop=SolveLoopExtended(solver,incident,z,omega,a_inc,
             carrier_ring=carrier,section_anchor=(.03,0),hacapk=True,
             gmres=dict(tol=1e-13,maxiter=500,restart=100),_reuse_prepared=True)
-        plain=solver.solve_hacapk(incident,z,omega,tol=1e-13,maxiter=500,restart=100)
+        plain=solver.SolveHACApK(incident,z,omega,tol=1e-13,maxiter=500,restart=100)
     assert loop['loop_frozen_residual_rel']<=1e-6
     assert plain['linear_residual_rel']<=1e-6
     assert loop['loop_frozen_gmres_iterations']>0

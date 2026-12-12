@@ -10,7 +10,7 @@ Example::
 
     import radia
     iron = radia.SoftIron("yoke.vol", mu_r=1000)          # or bh_table=[[H,B],...]
-    coil = radia.Compound(my_coilbuilder.to_radia())
+    coil = radia.Compound(my_coilbuilder.ToRadia())
     radia.Solve(iron, sources=[coil])
     B = radia.Field(iron, "b", [[0, 0, 0.05]])
 """

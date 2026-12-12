@@ -90,7 +90,7 @@ def test_boundary_export_omits_interior_nodes_and_keeps_nodal_values(tmp_path):
     finally:
         gmsh.finalize()
 
-    volume = GmshPostExport(mesh).write_mesh(str(tmp_path / "volume.msh"))
+    volume = GmshPostExport(mesh).WriteMesh(str(tmp_path / "volume.msh"))
     assert _reopen(volume)[2] == mesh.nv
 
 
@@ -154,7 +154,7 @@ def test_curved_export_without_gmsh_fails_loudly(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "gmsh", None)
     out = tmp_path / "no_gmsh.msh"
     with pytest.raises(RuntimeError, match="needs the gmsh module"):
-        GmshPostExport(mesh).write_mesh(str(out))
+        GmshPostExport(mesh).WriteMesh(str(out))
     assert not out.exists()
 
 
@@ -171,7 +171,7 @@ def test_volume_element_orientation_tet_hex_prism():
     mesh = Mesh(geo.GenerateMesh(maxh=0.5))
     curve_mesh(mesh, 2)
     out = os.path.join(_TMP, "rt_orient_tet.msh")
-    GmshPostExport(mesh).write_mesh(out)
+    GmshPostExport(mesh).WriteMesh(out)
     _assert_positive_jacobians(out, expect_vol=4.0 / 3.0 * math.pi, rel=5e-3)
 
     for tag, kwargs in (("hex", {"hexes": True}),
@@ -180,7 +180,7 @@ def test_volume_element_orientation_tet_hex_prism():
                                     **kwargs)
         curve_mesh(mesh, 2)
         out = os.path.join(_TMP, f"rt_orient_{tag}.msh")
-        GmshPostExport(mesh).write_mesh(out)
+        GmshPostExport(mesh).WriteMesh(out)
         _assert_positive_jacobians(out, expect_vol=1.0)
 
 
@@ -215,7 +215,7 @@ def test_volume_element_orientation_pyramid():
         if order >= 2:
             curve_mesh(mesh, order)
         out = os.path.join(_TMP, f"rt_orient_{tag}.msh")
-        GmshPostExport(mesh).write_mesh(out)
+        GmshPostExport(mesh).WriteMesh(out)
         _assert_positive_jacobians(out, expect_vol=base_area / 3.0, rel=1e-6)
 
 
@@ -462,11 +462,11 @@ def test_element_node_data_rejects_bad_requests():
 
 
 def test_mesh_only_roundtrip():
-    """write_mesh (no fields) still produces a gmsh-valid file with 0 views."""
+    """WriteMesh (no fields) still produces a gmsh-valid file with 0 views."""
     mesh = MakeStructured3DMesh(hexes=True, nx=2, ny=2, nz=2)
     post = GmshPostExport(mesh)
     out = os.path.join(_TMP, "rt_meshonly_test.msh")
-    post.write_mesh(out)
+    post.WriteMesh(out)
     _assert_launch_companions(out)
     _named, vtypes, n_nodes, n_views = _reopen(out)
     assert 5 in vtypes, f"expected Hex8 (type 5) in {vtypes}"  # order-1 hex

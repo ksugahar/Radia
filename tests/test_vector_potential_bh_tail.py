@@ -41,8 +41,8 @@ def test_newton_postprocessing_keeps_high_field_constitutive_response(source_b):
             [[0.0, 0.0], [100.0, 0.2], [1000.0, 1.0], [1.0e6, 3.0]],
             solver="direct", maxiter=3, tol=1e-10, verbose=False)
         point = mesh(0.23, 0.31, 0.41)
-        observed_b = np.asarray(solver.get_B()(point))
-        observed_h = np.asarray(solver.get_H()(point))
+        observed_b = np.asarray(solver.GetFluxDensity()(point))
+        observed_h = np.asarray(solver.GetFieldStrength()(point))
     np.testing.assert_allclose(observed_b, [source_b, 0.0, 0.0], atol=1e-9)
     expected_h = 1.0e6 + (source_b - 3.0) / MU_0
     np.testing.assert_allclose(observed_h, [expected_h, 0.0, 0.0], rtol=1e-10, atol=1e-7)

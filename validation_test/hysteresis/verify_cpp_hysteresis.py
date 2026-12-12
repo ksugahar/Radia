@@ -38,7 +38,7 @@ repo_root = os.path.dirname(os.path.dirname(script_dir))
 sys.path.insert(0, os.path.join(repo_root, 'src', 'radia'))
 
 import radia
-from hysteresis_io import play_hysteron
+from hysteresis_io import PlayHysteron
 from scipy.interpolate import interp1d
 
 
@@ -227,7 +227,7 @@ def test_cpp_vs_python_play():
     py = np.zeros(K)
     H_py = np.zeros(n_steps)
     for i, Bx in enumerate(B_sweep):
-        Hx, Hy, px, py = play_hysteron(f_k_interps, Bx, 0.0, eta, px, py)
+        Hx, Hy, px, py = PlayHysteron(f_k_interps, Bx, 0.0, eta, px, py)
         H_py[i] = Hx
 
     # --- C++ energy model: Inverse H -> M -> B ---

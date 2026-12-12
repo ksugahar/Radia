@@ -54,7 +54,7 @@ def _beak_rings():
 def test_no_mesh_reduces_to_independent_series_lanes():
     graph = _build_hybrid_surface_topology(_rings(), ())
     assert graph.branches.shape == (16, 2)
-    currents, residual = graph.solve_reference(
+    currents, residual = graph.SolveReference(
         0.0, np.ones(16), np.zeros((16, 16)), 4.0)
     np.testing.assert_allclose(currents, 1.0, atol=1e-12)
     np.testing.assert_allclose(residual, 0.0, atol=1e-12)
@@ -69,7 +69,7 @@ def test_mesh_transition_is_not_an_equipotential_short():
     # but every transition node still obeys KCL.
     emf = np.zeros(20)
     emf[4] = 1.0
-    currents, residual = graph.solve_reference(
+    currents, residual = graph.SolveReference(
         0.0, np.ones(20), np.zeros((20, 20)), 0.0, emf)
     assert np.max(np.abs(currents[16:])) > 1e-3
     np.testing.assert_allclose(residual, 0.0, atol=1e-12)
@@ -111,7 +111,7 @@ def test_beak_polygon_keeps_tip_lane_and_transverse_redistribution():
     n = len(graph.branches)
     emf = np.zeros(n)
     emf[graph.n_lanes + 3] = 0.2
-    currents, residual = graph.solve_reference(
+    currents, residual = graph.SolveReference(
         0.0, np.ones(n), np.zeros((n, n)), 1.0, emf)
     assert np.linalg.norm(currents[graph.branch_kind.count("longitudinal"):]) > 1e-3
     np.testing.assert_allclose(residual, 0.0, atol=1e-12)

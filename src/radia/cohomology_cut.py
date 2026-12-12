@@ -34,7 +34,7 @@ Usage:
     solver = CohomologyCutSolver()
     n = solver.SetupFromMesh(mesh)  # n = number of independent coil loops (= b1)
     solver.solve([100.0], {'iron': 1000.0})  # NI=100, mu_r=1000
-    B_cf = solver.get_B()
+    B_cf = solver.GetFluxDensity()
 
 For MULTIPLE coils, pass ``loop_circles`` -- one (cx, cy, rho[, z]) test circle threading each coil -- so the
 basis is tied to the physical coils (oint_{circle j} h_k = delta_jk); then NI_list[j] is the j-th coil.
@@ -68,7 +68,7 @@ class CohomologyCutSolver:
            (so the domain is multiply-connected; b1 = number of coils).
         2. Call SetupFromMesh() to compute the cohomology cut basis (via radia.cohomology, no gmsh).
         3. Call solve() with ampere-turns and material properties.
-        4. Access results via get_H(), get_B(), get_phi().
+        4. Access results via GetFieldStrength(), GetFluxDensity(), GetPhi().
     """
 
     def __init__(self):
@@ -338,19 +338,19 @@ class CohomologyCutSolver:
     # Result access
     # ------------------------------------------------------------------
 
-    def get_H(self):
+    def GetFieldStrength(self):
         """Get H field CoefficientFunction (A/m, dim=3)."""
         if self._H_cf is None:
             raise RuntimeError("Call solve() first")
         return self._H_cf
 
-    def get_B(self):
+    def GetFluxDensity(self):
         """Get B field CoefficientFunction (Tesla, dim=3)."""
         if self._B_cf is None:
             raise RuntimeError("Call solve() first")
         return self._B_cf
 
-    def get_phi(self):
+    def GetPhi(self):
         """Get scalar potential GridFunction."""
         if self._phi_gf is None:
             raise RuntimeError("Call solve() first")
@@ -360,7 +360,7 @@ class CohomologyCutSolver:
         """Get list of HCurl GridFunctions (cohomology basis)."""
         return self._h_basis
 
-    def project_to_hdiv(self, order=None):
+    def ProjectToHDiv(self, order=None):
         """Project B field onto HDiv GridFunction (ensures div(B)=0).
 
         Parameters

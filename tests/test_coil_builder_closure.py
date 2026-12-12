@@ -75,8 +75,8 @@ def test_step_entry_requires_explicit_current_and_forwards_it(coil_modules, monk
         builder.AddStraight(0.05)
         return builder, original_segments
 
-    monkeypatch.setattr(step, "extract_centerline", lambda name: extracted if name == str(path) else None)
-    monkeypatch.setattr(step, "to_coil_builder", build)
+    monkeypatch.setattr(step, "ExtractCenterline", lambda name: extracted if name == str(path) else None)
+    monkeypatch.setattr(step, "ToCoilBuilder", build)
     with pytest.raises(TypeError, match="current_a"):
         step.coil_from_step_file(path)
     with pytest.raises(ValueError, match="finite"):

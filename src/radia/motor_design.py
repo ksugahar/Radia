@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import sys
 
-from .panel_design_common import _append_value, calc_script, json_output, msh_output
+from .panel_design_common import _append_value, ComputeScript, JavaScriptObjectNotationOutput, msh_output
 
 
 ANALYSIS_TRANSIENT = "Transient"
@@ -73,7 +73,7 @@ class MotorDesignSpec:
     hdiv_eta: str = "2.0"
     hdiv_order: int = 1
 
-    def visible_fields(self) -> set[str]:
+    def VisibleFields(self) -> set[str]:
         fields = {"analysis"}
         if self.analysis == ANALYSIS_TRANSIENT:
             fields.update({
@@ -108,7 +108,7 @@ class MotorDesignSpec:
             raise ValueError(f"Unknown motor analysis: {self.analysis}")
         return fields
 
-    def missing_required_inputs(self) -> list[str]:
+    def MissingRequiredInputs(self) -> list[str]:
         if self.analysis == ANALYSIS_TRANSIENT:
             return [] if self.vol.strip() else ["Motor .vol"]
         if self.analysis == ANALYSIS_HDIV_REDUCED:
@@ -121,10 +121,10 @@ class MotorDesignSpec:
             return []
         raise ValueError(f"Unknown motor analysis: {self.analysis}")
 
-    def is_runnable(self) -> bool:
-        return not self.missing_required_inputs()
+    def IsRunnable(self) -> bool:
+        return not self.MissingRequiredInputs()
 
-    def build_command(self, *, python: str | None = None, panels_dir=None) -> list[str]:
+    def BuildCommand(self, *, python: str | None = None, panels_dir=None) -> list[str]:
         if self.analysis in (ANALYSIS_TRANSIENT, ANALYSIS_LAMINATION) and self.linear_solver not in LINEAR_SOLVERS:
             raise ValueError("Motor direct FE solves require sparsecholesky")
         if self.analysis == ANALYSIS_TRANSIENT:
@@ -140,7 +140,7 @@ class MotorDesignSpec:
             raise ValueError("Transient motor analysis requires a .vol mesh.")
         return [
             py,
-            calc_script("calc_motor_transient.py", panels_dir),
+            ComputeScript("calc_motor_transient.py", panels_dir),
             "--vol", self.vol,
             "--method", self.method,
             "--fes-order", str(self.fes_order),
@@ -166,7 +166,7 @@ class MotorDesignSpec:
             "--dt-circ", str(self.dt_circ),
             "--n-steps-per-FE", str(self.n_steps_per_fe),
             "--msh-output", msh_output(self.vol, "_motor_transient"),
-            "--output", json_output(self.vol, "_motor_transient"),
+            "--output", JavaScriptObjectNotationOutput(self.vol, "_motor_transient"),
         ]
 
     def _build_lamination(self, py: str, panels_dir) -> list[str]:
@@ -177,7 +177,7 @@ class MotorDesignSpec:
         stem = self.vol or "motor_lamination"
         cmd = [
             py,
-            calc_script("calc_motor_lamination.py", panels_dir),
+            ComputeScript("calc_motor_lamination.py", panels_dir),
             "--mode", self.lamination_mode,
             "--d-iron", str(self.d_iron),
             "--d-ins", str(self.d_ins),
@@ -189,7 +189,7 @@ class MotorDesignSpec:
             "--drive", self.drive,
             "--J-s-iron", str(self.j_s_iron),
             "--linear-solver", self.linear_solver,
-            "--output", json_output(stem, "_motor_lamination"),
+            "--output", JavaScriptObjectNotationOutput(stem, "_motor_lamination"),
         ]
         _append_value(cmd, "--vol", self.vol)
         _append_value(cmd, "--em-table", self.em_table)
@@ -207,7 +207,7 @@ class MotorDesignSpec:
             raise ValueError("HDiv Reduced motor analysis requires a rotor-only 2D .vol mesh.")
         return [
             py,
-            calc_script("calc_motor_hdiv_reduced.py", panels_dir),
+            ComputeScript("calc_motor_hdiv_reduced.py", panels_dir),
             "--vol", self.rotor_vol,
             "--mu-r", str(self.hdiv_mu_r),
             "--H-amplitude", str(self.hdiv_h_amplitude),
@@ -224,5 +224,5 @@ class MotorDesignSpec:
             "--eta", str(self.hdiv_eta),
             "--order", str(self.hdiv_order),
             "--msh-output", msh_output(self.rotor_vol, "_motor_hdiv_reduced"),
-            "--output", json_output(self.rotor_vol, "_motor_hdiv_reduced"),
+            "--output", JavaScriptObjectNotationOutput(self.rotor_vol, "_motor_hdiv_reduced"),
         ]

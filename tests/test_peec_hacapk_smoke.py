@@ -57,7 +57,7 @@ def test_solver_inductance_signs_and_decay():
 
     e0 = np.zeros(n)
     e0[0] = 1.0
-    col0 = solver.apply_L(e0)  # column 0 of L
+    col0 = solver.ApplyInductance(e0)  # column 0 of L
     assert col0[0] > 0.0, f"self-inductance L00={col0[0]:.3e} must be > 0"
     assert col0[1] > 0.0, "parallel same-sense mutual must be > 0"
     assert abs(col0[1]) > abs(col0[n - 1]), "mutual L must decay with distance"

@@ -11,7 +11,7 @@ from radia.accelerator_field_validation import (
     MagnetFieldSample,
     CircularTransverseOffsets,
     CompareMagneticFluxDensity,
-    radial_field_index,
+    RadialFieldIndex,
     SampleFieldEngine,
     TransverseMultipoleSpectrum,
 )
@@ -117,7 +117,7 @@ def test_multipole_fit_rejects_rank_deficient_circle_samples():
 
 def test_radial_field_index_recovers_power_law():
     radius = np.geomspace(0.01, 0.1, 21)
-    sampled_radius, index = radial_field_index(radius, 3.0 * radius ** 2.5)
+    sampled_radius, index = RadialFieldIndex(radius, 3.0 * radius ** 2.5)
     np.testing.assert_allclose(sampled_radius, radius[1:-1])
     np.testing.assert_allclose(index, 2.5, atol=2.0e-14)
 

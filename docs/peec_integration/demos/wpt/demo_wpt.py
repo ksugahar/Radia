@@ -68,7 +68,7 @@ def demo_basic_wpt():
     frequencies = np.logspace(4, 6, 200)
 
     # Run multi-port analysis
-    result = analysis.frequency_sweep_multiport(frequencies)
+    result = analysis.FrequencySweepMultiport(frequencies)
 
     print(f"\nAnalysis completed in {result.computation_time:.3f} s")
     print(f"Number of frequency points: {len(frequencies)}")
@@ -162,7 +162,7 @@ def demo_variable_coupling():
 
         analysis = UnifiedAnalysis()
         analysis.SetMultiportModel(L_matrix, R_matrix)
-        result = analysis.frequency_sweep_multiport(frequencies)
+        result = analysis.FrequencySweepMultiport(frequencies)
 
         eta = result.power_transfer_efficiency[0] * 100
         Z21_mag = np.abs(result.transfer_impedance[0])
@@ -237,7 +237,7 @@ def demo_s_parameters():
 
     # Frequency sweep around resonance
     frequencies = np.linspace(1e6, 15e6, 200)
-    result = analysis.frequency_sweep_multiport(frequencies)
+    result = analysis.FrequencySweepMultiport(frequencies)
 
     # Get S-parameters (50 Ohm reference)
     S = result.GetScatteringMatrix(Z0=50.0)
@@ -374,7 +374,7 @@ def demo_multi_turn_coils():
 
     # Frequency sweep
     frequencies = np.logspace(4, 6, 100)
-    result = analysis.frequency_sweep_multiport(frequencies)
+    result = analysis.FrequencySweepMultiport(frequencies)
 
     print(f"\nMulti-port analysis: {result.n_ports} ports")
 

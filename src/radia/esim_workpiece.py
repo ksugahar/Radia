@@ -447,7 +447,7 @@ class ESIMWorkpiece:
             })
         return power_data
 
-    def get_summary(self):
+    def GetSummary(self):
         """
         Get a summary of the workpiece state.
 
@@ -592,7 +592,7 @@ if __name__ == "__main__":
     print()
 
     # Get summary
-    summary = workpiece.get_summary()
+    summary = workpiece.GetSummary()
     print("Summary:")
     for key, value in summary.items():
         if isinstance(value, float):

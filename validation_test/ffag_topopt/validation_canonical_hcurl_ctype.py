@@ -352,7 +352,7 @@ def main(argv=None):
         orbit, b_batch, (0.0, s_total), float(options.half_width),
         float(options.half_height), rng, int(options.fit_stations) // 2,
         int(options.fit_points_per_station), breaks=breaks)
-    audit_b = chain.magnetic_flux_density_frame(*audit_cloud[:3])
+    audit_b = chain.MagneticFluxDensityFrame(*audit_cloud[:3])
     audit_ref = np.column_stack(audit_cloud[3:])
     audit_max = float(np.max(np.linalg.norm(audit_b - audit_ref, axis=1)))
     fit_wall = time.perf_counter() - fit_started

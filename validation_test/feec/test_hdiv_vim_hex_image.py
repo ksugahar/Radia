@@ -88,7 +88,7 @@ def test_radsolve_auto_hex_uses_hdiv_with_image():
     including with image= (the reflected-block IMA)."""
     from radia.vim import _radsolve
     MU0 = 4.0e-7 * math.pi
-    radia.set_demag_backend("auto")
+    radia.SetDemagnetizationBackend("auto")
     radia._test_reset_registry()
     with ng.TaskManager():
         iron = radia.SoftIron(_box(0.0, A, -A, A, -A, A, 2, 4, 4), mu_r=MU_R).container
@@ -98,4 +98,4 @@ def test_radsolve_auto_hex_uses_hdiv_with_image():
     assert isinstance(res, dict) and "demag" in res, "auto hex+image did not route to the HDiv-VIM dispatch"
     assert 0.2 < res["demag"] < 0.45, f"hex demag {res['demag']:.4f} out of physical band"
     radia._test_reset_registry()
-    radia.set_demag_backend("auto")
+    radia.SetDemagnetizationBackend("auto")

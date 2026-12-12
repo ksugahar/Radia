@@ -184,8 +184,8 @@ class PhysicalVolumeEnergy:
         import ngsolve as ng
         import radia
         mapped = solver.mesh(*self.computational_points.T)
-        b = np.asarray(solver.get_B()(mapped)).copy()
-        h = np.asarray(solver.get_H()(mapped)).copy()
+        b = np.asarray(solver.GetFluxDensity()(mapped)).copy()
+        h = np.asarray(solver.GetFieldStrength()(mapped)).copy()
         if np.any(self.exterior):
             # Only the reaction curl is in the Kelvin frame. Add the actual
             # source at physical exterior points after transforming it.

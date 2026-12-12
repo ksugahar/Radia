@@ -50,7 +50,7 @@ def test_panel_esim_workflow_preserves_heat_and_panel_identity(tmp_path, monkeyp
         # The panel module currently imports this dependency by its standalone
         # script name; patch that exact module, not a second package instance.
         material = em_material
-        monkeypatch.setattr(material.EMMaterial, 'create_esim_solver',
+        monkeypatch.setattr(material.EMMaterial, 'CreateESIMSolver',
                             lambda *a, **kw: PrescribedCell())
         args = calc.build_argparser().parse_args([
             '--coil-solver', 'peec', '--coil-step', 'not-used.step', '--vol', label,

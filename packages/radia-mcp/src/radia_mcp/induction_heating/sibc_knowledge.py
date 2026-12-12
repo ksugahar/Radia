@@ -151,7 +151,7 @@ length will equal `esim_iterations` (one entry per outer Karl iter).
   start; the converged solution differs by an order of magnitude in P_wp.
 - **BH file required for ESIM**: Simulink block and calc scripts raise if
   `--bh-file` is empty when `--impedance-model esim` is selected
-  (pre-validation in `IHDesignSpec.build_command`).
+  (pre-validation in `IHDesignSpec.BuildCommand`).
 - **Karl iteration diverges with very high relax**: lower the relax flag
   for SUS430 / S50C above 30 kHz: `--esim-relax 0.3`.  (CLI default is
   0.5; matches `calc_fem_kelvin`'s historical setting.)

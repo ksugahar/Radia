@@ -112,7 +112,7 @@ def main():
         Y_Mellin = Y_mellin_cube3d(s, L, SIGMA, MU)
 
         print(f"\nf = {f:.2e} Hz, |gamma L| = {gL:.2f}")
-        print(f"  |Y_mixed| (closed K_ss) = {abs(Y_mix):.6e}")
+        print(f"  |ComputeMixedAdmittance| (closed K_ss) = {abs(Y_mix):.6e}")
         print(f"  |Y_Mellin (3-term)|     = {abs(Y_Mellin):.6e}")
 
         # Foster N sweep

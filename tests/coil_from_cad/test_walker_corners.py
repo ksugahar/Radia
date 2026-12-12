@@ -1,6 +1,6 @@
 """Walker sharp-corner turning + bidirectional march locks.
 
-Background (2026-07-29): ``coil_from_step.extract_centerline`` halted
+Background (2026-07-29): ``coil_from_step.ExtractCenterline`` halted
 whenever the Frenet tangent could not bend around a sharp spine corner
 (the adaptive step-halving follows curvature, not kinks) and only ever
 marched FORWARD from the seed.  Consequences on real developer STEPs:
@@ -47,11 +47,11 @@ def _u_bar():
 
 def test_square_frame_walk_closes_through_corners():
     """4 sharp 90-deg corners must be turned and the loop closed."""
-    from radia.coil_from_step import _axis_agnostic_seed, extract_centerline
+    from radia.coil_from_step import _axis_agnostic_seed, ExtractCenterline
 
     solid = _square_frame()
     seed = _axis_agnostic_seed(solid)
-    res = extract_centerline(solid, start_hint=seed)
+    res = ExtractCenterline(solid, start_hint=seed)
 
     assert res.closed, (
         f"square-frame walk did not close ({len(res.polyline)} stations)"
@@ -76,11 +76,11 @@ def test_square_frame_walk_closes_through_corners():
 def test_u_bar_bidirectional_covers_both_arms():
     """A mid-bottom seed must cover BOTH arms (backward march) and turn
     both corners; the walk stays open (true ends exist)."""
-    from radia.coil_from_step import _axis_agnostic_seed, extract_centerline
+    from radia.coil_from_step import _axis_agnostic_seed, ExtractCenterline
 
     solid = _u_bar()
     seed = _axis_agnostic_seed(solid)
-    res = extract_centerline(solid, start_hint=seed)
+    res = ExtractCenterline(solid, start_hint=seed)
 
     assert not res.closed
     pts = np.asarray(res.polyline)

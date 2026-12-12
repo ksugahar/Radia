@@ -204,7 +204,7 @@ def compute_peec_4cases(freq_test=10000):
 
     shield = ShieldBEMSIBC(shield_mesh, sigma=SIGMA_AL)
     print("  Assembling shield BEM...")
-    shield.assemble(intorder=4)
+    shield.Assemble(intorder=4)
     print(f"  Assembly: {shield.t_assemble:.1f} s")
     print(f"  Skin depth at {freq_test / 1e3:.0f} kHz: {delta_shield * 1e3:.2f} mm")
 
@@ -220,7 +220,7 @@ def compute_peec_4cases(freq_test=10000):
     }
 
     print(f"  Computing Delta_Z ({n_seg}x{n_seg}) at {freq_test / 1e3:.0f} kHz...")
-    Delta_Z = shield.compute_impedance_matrix(freq_test, peec_topo)
+    Delta_Z = shield.ComputeImpedanceMatrix(freq_test, peec_topo)
 
     # For single-loop (series segments): Z_loop = ones^T @ Z_branch @ ones
     ones = np.ones(n_seg)

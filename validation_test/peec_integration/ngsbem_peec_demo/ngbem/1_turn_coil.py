@@ -455,7 +455,7 @@ def main():
     plate_mesh = create_shield_plate_mesh(
         plate_size, plate_thickness, gap, maxh=3e-3)
     shield = ShieldBEMSIBC(plate_mesh, sigma=sigma_al, mu_r=1.0)
-    shield.assemble(intorder=4)
+    shield.Assemble(intorder=4)
     dt_asm = time.perf_counter() - t0
     print(f"  Assembly: {dt_asm*1e3:.0f} ms")
 
@@ -467,7 +467,7 @@ def main():
     t0 = time.perf_counter()
     for k, f in enumerate(freqs_sibc):
         omega_k = 2.0 * np.pi * f
-        Delta_Z = shield.compute_impedance_matrix(f, topo_dict)
+        Delta_Z = shield.ComputeImpedanceMatrix(f, topo_dict)
         # Single-turn: all segments in series, same current
         Delta_Z_total = np.sum(Delta_Z)
         L_eff_arr[k] = L_best + np.imag(Delta_Z_total) / omega_k

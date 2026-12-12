@@ -92,7 +92,7 @@ def create_animation_msh(rotor_vol, output_msh, n_steps=20,
     # Write the mesh structure (TET10 for a Curve(2) .vol)
     with TaskManager():
         post = GmshPostExport(mesh)
-        post.write_mesh(output_msh)
+        post.WriteMesh(output_msh)
 
     # GmshPostExport writes GMSH tet corners in NGSolve el.vertices order,
     # which is an odd (inverted) permutation of the GMSH-positive ordering

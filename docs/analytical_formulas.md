@@ -385,7 +385,7 @@ term added to the H-field part returned by the corner sum.
 **Numerical caveat.** The 64-corner sum suffers ULP cancellation when
 ``V_T ≪ V_S`` (the corner-primitive values are O(1) and the
 alternating sum needs to evaluate to a much smaller number). For
-true point-field evaluation, call ``CuboidMagnet.get_B(point)``
+true point-field evaluation, call ``CuboidMagnet.GetFluxDensity(point)``
 directly. For mismatched-scale box averages, ``AverageFluxDensityInBox(...,
 method="numerical", n_quad=8)`` falls back to tensor-product
 Gauss-Legendre quadrature kept for diagnostic / cross-validation use.

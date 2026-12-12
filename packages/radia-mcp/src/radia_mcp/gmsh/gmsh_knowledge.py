@@ -1487,7 +1487,7 @@ decreasing exactness -- always prefer the highest one that applies:
    the flux crosses both ways (a magnet mid-plane) needs sign "positive" or
    "negative": seed ONE side, because each closed line crosses it once
    each way and both sides would draw every tube twice.  Read the result's
-   flux_account: opposite_crossing_flux_ratio counts the observed returns,
+   FluxAccount: opposite_crossing_flux_ratio counts the observed returns,
    flux weighted; near 1 the returning lines meet about the other side's
    flux, but it is a count, not a coverage (a line may return twice, or a
    part of the other side may be missed); truncated lines (max_steps),
@@ -1705,7 +1705,7 @@ from step 0 of ``I_complex`` (= Re I, with a diverging colormap);
 
 CoilBuilder closes the loop end-to-end: ``write_step()`` for the CAD
 solid, ``ToFilaments(nw, nh, frequency=...)`` for the Tier-A current
-distribution, ``to_radia()`` for the Biot-Savart field -- the three
+distribution, ``ToRadia()`` for the Biot-Savart field -- the three
 layers of one overlay figure come from one builder.
 
 Executable showcase: ``docs/gmsh_post/em_fieldlines.ipynb`` runs the

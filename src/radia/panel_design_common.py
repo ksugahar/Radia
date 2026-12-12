@@ -9,7 +9,7 @@ def panels_dir() -> Path:
     return Path(__file__).resolve().parent / "panels"
 
 
-def calc_script(name: str, panel_dir: str | Path | None = None) -> str:
+def ComputeScript(name: str, panel_dir: str | Path | None = None) -> str:
     base = Path(panel_dir) if panel_dir is not None else panels_dir()
     return str(base / name)
 
@@ -23,7 +23,7 @@ def msh_output(base_path: str | Path, suffix: str) -> str:
     return _with_suffix(base_path, suffix, ".msh")
 
 
-def json_output(base_path: str | Path, suffix: str) -> str:
+def JavaScriptObjectNotationOutput(base_path: str | Path, suffix: str) -> str:
     return _with_suffix(base_path, suffix, ".json")
 
 

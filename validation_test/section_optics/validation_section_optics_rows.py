@@ -103,7 +103,7 @@ def chain_design_rows(chain, x, y, s):
             continue
         xi = x[mask] / element.half_width_m
         eta = y[mask] / element.half_height_m
-        gbx, gby, bs_columns = element.b_row_columns(xi, eta, zeta[mask])
+        gbx, gby, bs_columns = element.FluxDensityRowColumns(xi, eta, zeta[mask])
         g, _ = element._metric(xi, zeta[mask])
         where = np.flatnonzero(mask)
         columns = slice(offsets[e], offsets[e + 1])

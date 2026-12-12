@@ -10,7 +10,7 @@ The helper preserves the specified width and measures it independently from pair
 
 ## Current models are different
 
-`CoilBuilder.to_radia()` constructs constant rectangular straight and arc sources. Arc primitives use uniform azimuthal current density. A resistive scalar-potential current in a curved solid generally has a radial distribution (approximately inverse radius in a concentric bend). Equal geometry and ampere-turns do not prove equal source fields. Actual insulated turns can follow another declared distribution.
+`CoilBuilder.ToRadia()` constructs constant rectangular straight and arc sources. Arc primitives use uniform azimuthal current density. A resistive scalar-potential current in a curved solid generally has a radial distribution (approximately inverse radius in a concentric bend). Equal geometry and ampere-turns do not prove equal source fields. Actual insulated turns can follow another declared distribution.
 
 Compare coil-only vector fields before attributing any full-model discrepancy to reduced-A, Omega or HDiv-MMM. Record core and fringe differences, geometric/source refinement, and current closure. If the source difference exceeds the engineering limit, keep the original conservative volume-current source for solver parity, or adopt a documented filament/current-distribution representation and validate it. Do not switch representations silently.
 

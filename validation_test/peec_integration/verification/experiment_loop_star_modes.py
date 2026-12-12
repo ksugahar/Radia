@@ -23,7 +23,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../../src'))
 
-from radia.ngsbem_peec import NGBEMPEECSolver, create_plate_mesh
+from radia.ngsbem_peec import NGBEMPEECSolver, CreatePlateMesh
 
 # Physical constants
 MU_0 = 4.0 * np.pi * 1e-7
@@ -49,14 +49,14 @@ def main():
     print(f"  Mesh: maxh={maxh*1e3:.1f}mm")
 
     # --- Create mesh and solver ---
-    mesh = create_plate_mesh(width, height, maxh, label="conductor")
+    mesh = CreatePlateMesh(width, height, maxh, label="conductor")
     solver = NGBEMPEECSolver(mesh, conductor_label="conductor",
                               sigma=sigma, thickness=thickness,
                               order=0, intorder=5)
 
     print("\n  Assembling matrices...")
-    solver.assemble()
-    solver.print_summary()
+    solver.Assemble()
+    solver.PrintSummary()
 
     # --- Diagnostic: check matrix scales ---
     print("  Matrix Scale Analysis:")

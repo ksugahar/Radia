@@ -15,27 +15,27 @@ MU0 = 4.0e-7 * math.pi
 
 
 def test_backend_default_is_auto():
-    radia.set_demag_backend("auto")
-    assert radia.get_demag_backend() == "auto"
+    radia.SetDemagnetizationBackend("auto")
+    assert radia.GetDemagnetizationBackend() == "auto"
 
 
 def test_set_hdiv_accepted():
-    assert radia.set_demag_backend("hdiv") == "hdiv"
-    assert radia.get_demag_backend() == "hdiv"
-    assert radia.set_demag_backend("auto") == "auto"
-    radia.set_demag_backend("auto")
+    assert radia.SetDemagnetizationBackend("hdiv") == "hdiv"
+    assert radia.GetDemagnetizationBackend() == "hdiv"
+    assert radia.SetDemagnetizationBackend("auto") == "auto"
+    radia.SetDemagnetizationBackend("auto")
 
 
 def test_invalid_backend_raises():
     with pytest.raises(ValueError):
-        radia.set_demag_backend("bogus")
-    radia.set_demag_backend("auto")
+        radia.SetDemagnetizationBackend("bogus")
+    radia.SetDemagnetizationBackend("auto")
 
 
 def test_invalid_per_call_backend_raises_before_cpp_dispatch():
     with pytest.raises(ValueError):
         radia.Solve(0, demag_backend="bogus")
-    radia.set_demag_backend("auto")
+    radia.SetDemagnetizationBackend("auto")
 
 
 def test_legacy_cpp_solve_defaults_to_supported_lu(monkeypatch):
@@ -65,12 +65,12 @@ def test_legacy_solver_default_matches_native_and_matlab_surfaces():
 def test_solverconfig_hdiv_and_auto_ok():
     radia.SolverConfig(demag_backend="hdiv")
     radia.SolverConfig(demag_backend="auto")
-    radia.set_demag_backend("auto")
+    radia.SetDemagnetizationBackend("auto")
 
 
 def test_meshless_hex_soft_iron_rejected():
     """Hexahedron + LinearMaterial soft iron must use a mesh-backed HDiv route."""
-    radia.set_demag_backend("auto")
+    radia.SetDemagnetizationBackend("auto")
     radia._test_reset_registry()
     L = 0.01
     hexv = [[-L, -L, -L], [L, -L, -L], [L, L, -L], [-L, L, -L],
@@ -83,7 +83,7 @@ def test_meshless_hex_soft_iron_rejected():
     with pytest.raises(RuntimeError, match="[Mm]esh-less soft iron"):
         radia.Solve(cont, 1e-6, 1000, 0)
     radia._test_reset_registry()
-    radia.set_demag_backend("auto")
+    radia.SetDemagnetizationBackend("auto")
 
 
 def _mesh_backed_top(mesh, ng):
@@ -112,7 +112,7 @@ def test_mesh_backed_hex_is_hdiv_auto_eligible():
     assert _radsolve.is_hdiv_eligible(_mesh_backed_top(hex_mesh, ng))
 
     radia._test_reset_registry()
-    radia.set_demag_backend("auto")
+    radia.SetDemagnetizationBackend("auto")
 
 
 def test_mesh_backed_wedge_is_hdiv_auto_eligible():
@@ -132,7 +132,7 @@ def test_mesh_backed_wedge_is_hdiv_auto_eligible():
     assert _radsolve.is_hdiv_eligible(_mesh_backed_top(wedge_mesh, ng))
 
     radia._test_reset_registry()
-    radia.set_demag_backend("auto")
+    radia.SetDemagnetizationBackend("auto")
 
 
 def test_multiple_mesh_backed_irons_are_hdiv_auto_eligible():
@@ -156,4 +156,4 @@ def test_multiple_mesh_backed_irons_are_hdiv_auto_eligible():
     assert _radsolve.is_hdiv_eligible(top)
 
     radia._test_reset_registry()
-    radia.set_demag_backend("auto")
+    radia.SetDemagnetizationBackend("auto")

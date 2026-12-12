@@ -113,8 +113,8 @@ def one_point(tip_x_mm, frequency, sigma, *, n_peri, maxh_over_delta, order,
         air_pad=air_pad_mm * 1e-3, order=order)
     scale = 1.0 / abs(control.total_current()) ** 2
     total = control.total_loss() * scale
-    beak = control.loss_beyond(beak_cut) * scale / total
-    tip = control.loss_beyond(tip_cut) * scale / total
+    beak = control.LossBeyond(beak_cut) * scale / total
+    tip = control.LossBeyond(tip_cut) * scale / total
     if min(beak, tip) <= 0.0:
         raise ValueError(
             f"a cut fell outside the conductor: beak at {beak_cut:.4e} m, "

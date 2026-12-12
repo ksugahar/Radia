@@ -2841,9 +2841,9 @@ release**.
 
 ### Architectural notes
 
-* IHPanel.is_runnable, .build_command, .wp_vol_path delegate to the
+* IHPanel.IsRunnable, .BuildCommand, .wp_vol_path delegate to the
   embedded HeatPanel when method == Thermal.  HeatPanel's own
-  build_command picks calc_heat_axisym.py vs calc_heat.py based on
+  BuildCommand picks calc_heat_axisym.py vs calc_heat.py based on
   the mesh_type combo, enforces the v4.58.0 strict
   ``.sol + .vol`` contract, and inherits the v4.58.0 rotation
   feature (``--rotation-rpm > 0`` re-projects q_surf each timestep).
@@ -2919,8 +2919,8 @@ Both `calc_heat.py` and `calc_heat_axisym.py` now raise ValueError
 when `--qsurf-sol` is given without `--em-vol`.  Error message
 points the user at the typical `<stem>_fem.vol` companion.
 `radia_heat.py` panel: "EM .vol (auto):" label dropped (now just
-"EM .vol:"), tooltip explains the contract, `is_runnable()`
-requires both paths to exist, `build_command()` raises if either
+"EM .vol:"), tooltip explains the contract, `IsRunnable()`
+requires both paths to exist, `BuildCommand()` raises if either
 is empty (defence in depth).
 
 `radia_ih.py`'s "Run thermal..." launch button still auto-resolves
@@ -3637,7 +3637,7 @@ Two parallel bugs:
 
 1. `AnalysisWindow._browse_vol()` updated the `.vol` line edit text but
    never re-inspected the file.  `IHPanel._vol_mats` stayed `None`,
-   `is_runnable()` returned `False`, the Run button never enabled.
+   `IsRunnable()` returned `False`, the Run button never enabled.
 2. `IHWindow.__init__` called `_reload_vol_info(vol_path)` using the
    constructor argument, so even when `_restore_settings()` repopulated
    the line edit from saved `radia_ih.json`, the QSettings-restored
@@ -3972,7 +3972,7 @@ coil/wp material sections) left the test suite stale.  Rewrites:
 
   - `tests/panels/test_ih_panel_qt.py` — was 14/15 failing, now 17/17
     passing (method combo, per-method widget visibility, solver
-    items, SIBC vs ESIM toggle, build_command roundtrip).
+    items, SIBC vs ESIM toggle, BuildCommand roundtrip).
   - `tests/panels/test_panel_state_restore.py` — 6 tests rewritten
     from the obsolete 2-method labels to the canonical METHOD_*
     constants.  Round-trip widgets updated from retired

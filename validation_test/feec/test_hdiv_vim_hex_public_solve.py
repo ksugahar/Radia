@@ -145,7 +145,7 @@ def test_rad_solve_auto_on_hex_uses_hdiv():
     """The wrapper path with the production default: radia.Solve(auto) on HEX SoftIron returns the
     HDiv-VIM result dict and writes per-element M back."""
     radia._test_reset_registry()
-    radia.set_demag_backend("auto")
+    radia.SetDemagnetizationBackend("auto")
     with ng.TaskManager():
         iron = radia.SoftIron(_cube(3), mu_r=MU_R).container
     src = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])
@@ -160,13 +160,13 @@ def test_rad_solve_auto_on_hex_uses_hdiv():
     assert M.shape[0] == 27
     assert float(M[:, 2].mean()) > 1e2
     radia._test_reset_registry()
-    radia.set_demag_backend("auto")
+    radia.SetDemagnetizationBackend("auto")
 
 
 def test_rad_solve_auto_preserves_mesh_soft_iron_rt2_order():
     """The user-intent bridge must not collapse an RT2 request back to RT1."""
     radia._test_reset_registry()
-    radia.set_demag_backend("auto")
+    radia.SetDemagnetizationBackend("auto")
     with ng.TaskManager():
         iron = radia.SoftIron(_cube(2), mu_r=MU_R, order=2).container
     src = radia.BackgroundField(lambda p: [0.0, 0.0, MU0 * H0])
@@ -179,4 +179,4 @@ def test_rad_solve_auto_preserves_mesh_soft_iron_rt2_order():
     assert np.isfinite(res["M_avg"]).all()
     assert float(res["M_avg"][2]) > 1e2
     radia._test_reset_registry()
-    radia.set_demag_backend("auto")
+    radia.SetDemagnetizationBackend("auto")

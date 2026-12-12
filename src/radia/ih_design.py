@@ -126,7 +126,7 @@ def _panels_dir() -> Path:
     return Path(__file__).resolve().parent / "panels"
 
 
-def calc_script(name: str, panels_dir: str | Path | None = None) -> str:
+def ComputeScript(name: str, panels_dir: str | Path | None = None) -> str:
     base = Path(panels_dir) if panels_dir is not None else _panels_dir()
     return str(base / name)
 
@@ -136,7 +136,7 @@ def msh_output(base_path: str | Path, suffix: str) -> str:
     return str(base.with_suffix("")) + suffix + ".msh"
 
 
-def json_output(base_path: str | Path, suffix: str) -> str:
+def JavaScriptObjectNotationOutput(base_path: str | Path, suffix: str) -> str:
     base = Path(base_path) if base_path else Path("output")
     return str(base.with_suffix("")) + suffix + ".json"
 
@@ -339,7 +339,7 @@ class IHDesignSpec:
             return "bem-a"
         return "peec"
 
-    def visible_fields(self) -> set[str]:
+    def VisibleFields(self) -> set[str]:
         """Return spec fields that should be exposed for the current method."""
 
         fields = {"method"}
@@ -421,7 +421,7 @@ class IHDesignSpec:
                     fields.add("q_phi_average")
         return fields
 
-    def missing_required_inputs(
+    def MissingRequiredInputs(
         self,
         *,
         check_exists: bool = False,
@@ -467,12 +467,12 @@ class IHDesignSpec:
                      "Radiation boundary selector")
         return missing
 
-    def is_runnable(self, *, check_exists: bool = False) -> bool:
+    def IsRunnable(self, *, check_exists: bool = False) -> bool:
         """Return whether the current spec has the required user inputs."""
 
-        return not self.missing_required_inputs(check_exists=check_exists)
+        return not self.MissingRequiredInputs(check_exists=check_exists)
 
-    def build_command(
+    def BuildCommand(
         self,
         vol_path: str | None = None,
         *,
@@ -555,7 +555,7 @@ class IHDesignSpec:
         bem_size = self._bem_size()
         cmd = [
             py,
-            calc_script("calc_inductance.py", panels_dir),
+            ComputeScript("calc_inductance.py", panels_dir),
             *coil_arg,
             "--coil-solver", coil_solver,
             "--coil-bem-solver", bem_size["coil_bem_solver"],
@@ -563,7 +563,7 @@ class IHDesignSpec:
             "--current", self.current,
             "--coil-sigma", self.coil_sigma,
             "--msh-output", msh_output(coil_in, "_peec_ind"),
-            "--output", json_output(coil_in, "_peec_ind"),
+            "--output", JavaScriptObjectNotationOutput(coil_in, "_peec_ind"),
         ]
         if coil_solver == "peec":
             cmd += ["--peec-n-peri", str(self.peec_n_peri)]
@@ -580,7 +580,7 @@ class IHDesignSpec:
         bem_size = self._bem_size()
         cmd = [
             py,
-            calc_script("calc_inductance.py", panels_dir),
+            ComputeScript("calc_inductance.py", panels_dir),
             *coil_arg,
             "--coil-solver", coil_solver,
             "--coil-bem-solver", bem_size["coil_bem_solver"],
@@ -596,7 +596,7 @@ class IHDesignSpec:
             "--impedance-model", self._impedance_model_cli(),
             "--h1-order", str(self.fes_order),
             "--msh-output", msh_output(vol_path, "_peec_bem"),
-            "--output", json_output(vol_path, "_peec_bem"),
+            "--output", JavaScriptObjectNotationOutput(vol_path, "_peec_bem"),
         ]
         if coil_solver == "peec":
             cmd += ["--peec-n-peri", str(self.peec_n_peri)]
@@ -628,7 +628,7 @@ class IHDesignSpec:
         bem_size = self._bem_size()
         return [
             py,
-            calc_script("calc_inductance.py", panels_dir),
+            ComputeScript("calc_inductance.py", panels_dir),
             *coil_arg,
             "--coil-solver", "bem-a",
             "--coil-bem-solver", bem_size["coil_bem_solver"],
@@ -644,7 +644,7 @@ class IHDesignSpec:
             "--mu-r", self.mu_r,
             "--coupling-mode", "strong",
             "--msh-output", msh_output(vol_path, "_bema_bem_strong"),
-            "--output", json_output(vol_path, "_bema_bem_strong"),
+            "--output", JavaScriptObjectNotationOutput(vol_path, "_bema_bem_strong"),
         ]
 
     def _build_fem_kelvin_command(
@@ -657,7 +657,7 @@ class IHDesignSpec:
             raise ValueError("PEEC STEP file is required for PEEC+FEM+Kelvin.")
         cmd = [
             py,
-            calc_script("calc_fem_kelvin.py", panels_dir),
+            ComputeScript("calc_fem_kelvin.py", panels_dir),
             "--vol", vol_path,
             "--fes-order", str(self.fes_order),
             "--frequency", self.frequency,
@@ -676,7 +676,7 @@ class IHDesignSpec:
             "--peec-n-peri", str(self.peec_n_peri),
             "--require-kelvin",
             "--msh-output", msh_output(vol_path, "_fem_kelvin"),
-            "--output", json_output(vol_path, "_fem_kelvin"),
+            "--output", JavaScriptObjectNotationOutput(vol_path, "_fem_kelvin"),
         ]
         self._append_esim_args(cmd, include_anderson=False, kelvin=True)
         return cmd
@@ -689,7 +689,7 @@ class IHDesignSpec:
     ) -> list[str]:
         cmd = [
             py,
-            calc_script("calc_fem_coilmesh.py", panels_dir),
+            ComputeScript("calc_fem_coilmesh.py", panels_dir),
             "--vol", vol_path,
             "--frequency", self.frequency,
             "--current", self.current,
@@ -706,7 +706,7 @@ class IHDesignSpec:
             "--impedance-model", self._impedance_model_cli(),
             "--require-kelvin",
             "--msh-output", msh_output(vol_path, "_fem_full"),
-            "--output", json_output(vol_path, "_fem_full"),
+            "--output", JavaScriptObjectNotationOutput(vol_path, "_fem_full"),
         ]
         self._append_esim_args(cmd, include_anderson=False, kelvin=False)
         return cmd
@@ -807,7 +807,7 @@ class IHDesignSpec:
 
         cmd = [
             py,
-            calc_script(calc, panels_dir),
+            ComputeScript(calc, panels_dir),
             "--wp-vol", wp,
             "--heat-flux-boundaries", self.heat_flux_boundaries,
             "--material", material_cli,
@@ -822,7 +822,7 @@ class IHDesignSpec:
             "--fes-order", str(thermal_fes_order),
             "--rotation-rpm", str(rotation_rpm),
             "--msh-output", msh_output(wp, "_heat"),
-            "--output", json_output(wp, "_heat"),
+            "--output", JavaScriptObjectNotationOutput(wp, "_heat"),
         ]
 
         # A 2D (r,z) solve is already fixed about the z axis.

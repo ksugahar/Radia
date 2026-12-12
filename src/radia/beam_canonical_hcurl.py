@@ -480,7 +480,7 @@ class CanonicalHCurlElement:
         )
         return ay_monomials @ basis_ay, as_monomials @ basis_as
 
-    def b_row_columns(self, xi, eta, zeta):
+    def FluxDensityRowColumns(self, xi, eta, zeta):
         """Columns of the POLYNOMIAL row quantities (g*Bx, g*By, Bs).
 
         The fit contract multiplies the sampled physical ``Bx, By`` by the
@@ -767,7 +767,7 @@ class CanonicalHCurlChain:
                 continue
             xi = x[mask] / element.half_width_m
             eta = y[mask] / element.half_height_m
-            gbx, gby, bs_cols = element.b_row_columns(xi, eta, zeta[mask])
+            gbx, gby, bs_cols = element.FluxDensityRowColumns(xi, eta, zeta[mask])
             g, _ = element._metric(xi, zeta[mask])
             where = np.flatnonzero(mask)
             sl = slice(offsets[e], offsets[e + 1])
@@ -902,7 +902,7 @@ class CanonicalHCurlChain:
         a[:, 2] += self.ring_circulation_t_m
         return a, gradient
 
-    def magnetic_flux_density_frame(self, x_m, y_m, s_m):
+    def MagneticFluxDensityFrame(self, x_m, y_m, s_m):
         """Physical frame ``(Bx, By, Bs)`` of the fitted field, in T."""
         coefficients = self._require_fit()
         x, y, s = _matching_finite_vectors(
@@ -917,7 +917,7 @@ class CanonicalHCurlChain:
             if not np.any(mask):
                 continue
             xi = x[mask] / element.half_width_m
-            gbx, gby, bs_cols = element.b_row_columns(
+            gbx, gby, bs_cols = element.FluxDensityRowColumns(
                 xi, y[mask] / element.half_height_m, zeta[mask])
             g, _ = element._metric(xi, zeta[mask])
             c = coefficients[offsets[e]:offsets[e + 1]]

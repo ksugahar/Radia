@@ -9,8 +9,8 @@ import sys
 from .panel_design_common import (
     _append_switch,
     _append_value,
-    calc_script,
-    json_output,
+    ComputeScript,
+    JavaScriptObjectNotationOutput,
     msh_output,
 )
 
@@ -62,7 +62,7 @@ class EMDesignSpec:
     clebsch_maxh: str = "0.08"
     clebsch_fes_order: int = 3
 
-    def visible_fields(self) -> set[str]:
+    def VisibleFields(self) -> set[str]:
         fields = {"method"}
         if self.method in (METHOD_OMEGA, METHOD_APHI):
             fields.update({
@@ -90,17 +90,17 @@ class EMDesignSpec:
             })
         return fields
 
-    def missing_required_inputs(self) -> list[str]:
+    def MissingRequiredInputs(self) -> list[str]:
         if self.method in (METHOD_OMEGA, METHOD_APHI, METHOD_HDIV):
             return [] if self.coil_script.strip() else ["Coil script"]
         if self.method == METHOD_KELVIN_BENCH:
             return [] if self.vol.strip() else ["Mesh .vol"]
         return []
 
-    def is_runnable(self) -> bool:
-        return not self.missing_required_inputs()
+    def IsRunnable(self) -> bool:
+        return not self.MissingRequiredInputs()
 
-    def build_command(self, *, python: str | None = None, panels_dir=None) -> list[str]:
+    def BuildCommand(self, *, python: str | None = None, panels_dir=None) -> list[str]:
         py = python or sys.executable
         if self.method in (METHOD_OMEGA, METHOD_APHI):
             return self._build_fem_command(py, panels_dir)
@@ -127,7 +127,7 @@ class EMDesignSpec:
         stem = self.vol or self.coil_script
         cmd = [
             py,
-            calc_script("calc_accel_magnet.py", panels_dir),
+            ComputeScript("calc_accel_magnet.py", panels_dir),
             "--coil-script", self.coil_script,
             "--formulation", "a" if self.method == METHOD_APHI else "omega",
             "--fes-order", str(self.fes_order),
@@ -137,7 +137,7 @@ class EMDesignSpec:
             "--relax", str(self.relax),
             "--solver", self.solver,
             "--msh-output", msh_output(stem, "_emfem"),
-            "--output", json_output(stem, "_emfem"),
+            "--output", JavaScriptObjectNotationOutput(stem, "_emfem"),
         ]
         _append_value(cmd, "--vol", self.vol)
         self._append_material(cmd)
@@ -162,12 +162,12 @@ class EMDesignSpec:
         stem = self.vol or self.coil_script
         cmd = [
             py,
-            calc_script("calc_accel_hdiv.py", panels_dir),
+            ComputeScript("calc_accel_hdiv.py", panels_dir),
             "--coil-script", self.coil_script,
             "--hdiv-order", str(self.fes_order),
             "--demag-backend", self.demag_backend,
             "--msh-output", msh_output(stem, "_hdiv"),
-            "--output", json_output(stem, "_hdiv"),
+            "--output", JavaScriptObjectNotationOutput(stem, "_hdiv"),
         ]
         _append_value(cmd, "--vol", self.vol)
         _append_value(cmd, "--ima", self.ima)
@@ -179,7 +179,7 @@ class EMDesignSpec:
             raise ValueError("Kelvin Benchmark requires a .vol mesh.")
         return [
             py,
-            calc_script("calc_kelvin_benchmark.py", panels_dir),
+            ComputeScript("calc_kelvin_benchmark.py", panels_dir),
             "--vol", self.vol,
             "--fes-order", str(self.fes_order),
             "--mu-r", str(self.kelvin_mu_r),
@@ -187,18 +187,18 @@ class EMDesignSpec:
             "--field-axis", self.field_axis,
             "--R-kelvin", str(self.r_kelvin),
             "--msh-output", msh_output(self.vol, "_kelvin_bench"),
-            "--output", json_output(self.vol, "_kelvin_bench"),
+            "--output", JavaScriptObjectNotationOutput(self.vol, "_kelvin_bench"),
         ]
 
     def _build_clebsch_command(self, py: str, panels_dir) -> list[str]:
         stem = self.clebsch_geometry or "clebsch"
         return [
             py,
-            calc_script("calc_clebsch_hodograph.py", panels_dir),
+            ComputeScript("calc_clebsch_hodograph.py", panels_dir),
             "--geometry", self.clebsch_geometry,
             "--mu-r", str(self.clebsch_mu_r),
             "--maxh", str(self.clebsch_maxh),
             "--fes-order", str(self.clebsch_fes_order),
             "--msh-output", msh_output(stem, "_clebsch"),
-            "--output", json_output(stem, "_clebsch"),
+            "--output", JavaScriptObjectNotationOutput(stem, "_clebsch"),
         ]

@@ -2314,7 +2314,7 @@ Edge selection in build123d uses selectors, e.g.
   `.vol` materials. Specify and check boundary labels separately.
   Save the authoritative solver mesh as native `.vol` and validate its label
   contract. For derived MSH 4.2 post output, use the existing
-  `radia.gmsh_post_export.GmshPostExport.write_mesh` or `.write` exporter;
+  `radia.gmsh_post_export.GmshPostExport.WriteMesh` or `.write` exporter;
   the generic Netgen multi-format exporter is not the post-format contract.
 - Cubit APREPRO variables (`{var = 10}`) — use plain Python variables.
 

@@ -41,7 +41,7 @@ def _is_link(path: Path) -> bool:
 def _load_exporter():
     from radia import gmsh_post_export as exporter
     if (not hasattr(exporter, 'PayloadV42')
-            or not callable(getattr(getattr(exporter, 'GmshPostExport', None), 'write_mesh', None))):
+            or not callable(getattr(getattr(exporter, 'GmshPostExport', None), 'WriteMesh', None))):
         raise RuntimeError('Installed radia lacks the production MSH 4.2 exporter; update radia')
     return exporter
 
@@ -156,7 +156,7 @@ def convert_post_view(source: Path, output: str, checked_report: str,
     if not expected_groups or any(not name for _, name in expected_groups):
         raise ValueError('Selected region scope has no named physical groups')
     staged = staging / 'view.msh'
-    exporter.GmshPostExport(mesh, boundary=boundary).write_mesh(str(staged))
+    exporter.GmshPostExport(mesh, boundary=boundary).WriteMesh(str(staged))
     from radia_mcp.gmsh.runtime import require_msh42
     from radia_mcp.gmsh.msh_inspect import inspect_msh
     require_msh42(staged)

@@ -591,7 +591,7 @@ coil = (CoilBuilder(current=20000.0)
     .close())
 
 coil.write_step("coil.step")       # OCC STEP export
-objs = coil.to_radia()             # Radia current objects
+objs = coil.ToRadia()             # Radia current objects
 container = radia.Compound(objs)
 B = radia.Field(container, 'b', [0, 0, 0])
 ```
@@ -1066,7 +1066,7 @@ Surface Mesh (Netgen OCC)
   |
   +-> ShieldBEMSIBC (ngsbem_eddy.py)
   |     - BEM + SIBC for conducting shields
-  |     - compute_impedance_matrix() -> Delta_Z (shield coupling)
+  |     - ComputeImpedanceMatrix() -> Delta_Z (shield coupling)
   |
   +-> Application-specific magnetic coupling
         - Keep PEEC/BEM impedance extraction separate from mesh-backed
@@ -1080,21 +1080,21 @@ Surface Mesh (Netgen OCC)
 | `ngsbem_peec.py` | `NGBEMPEECSolver` | Galerkin PEEC: L, P, M_LS assembly + impedance sweep |
 | `ngsbem_eddy.py` | `ShieldBEMSIBC` | Loop-only BEM+SIBC for conducting shields |
 | `ngsbem_eddy.py` | `LoopBasisBuilder` | Div-free loop basis from face-edge topology |
-| `ngsbem_interface.py` | `extract_edge_geometry` | Bridge: ngsolve.bem mesh to PEEC topology |
+| `ngsbem_interface.py` | `ExtractEdgeGeometry` | Bridge: ngsolve.bem mesh to PEEC topology |
 
 ## Quick Start: Plate Impedance
 
 ```python
-from radia.ngsbem_peec import NGBEMPEECSolver, create_plate_mesh
+from radia.ngsbem_peec import NGBEMPEECSolver, CreatePlateMesh
 import numpy as np
 
 # Create conductor surface mesh
-mesh = create_plate_mesh(0.01, 0.01, maxh=0.003, label="conductor")
+mesh = CreatePlateMesh(0.01, 0.01, maxh=0.003, label="conductor")
 
 # Assemble PEEC matrices (Galerkin BEM)
 solver = NGBEMPEECSolver(mesh, conductor_label="conductor",
                           sigma=5.8e7, thickness=35e-6, order=0)
-solver.assemble()
+solver.Assemble()
 
 # MQS frequency sweep (10 Hz - 1 MHz)
 freqs = np.logspace(1, 6, 50)
@@ -1255,10 +1255,10 @@ plate_mesh = create_shield_plate_mesh(30e-3, 2e-3, gap=0.5e-3, maxh=3e-3)
 
 # 3. SIBC solver (also supports mu_r for magnetic conductors)
 shield = ShieldBEMSIBC(plate_mesh, sigma=3.7e7, mu_r=1.0)
-shield.assemble(intorder=4)
+shield.Assemble(intorder=4)
 
 # 4. Frequency sweep: Delta_Z -> L_eff, R_eff
-Delta_Z = shield.compute_impedance_matrix(freq, topo_dict)
+Delta_Z = shield.ComputeImpedanceMatrix(freq, topo_dict)
 Delta_Z_total = np.sum(Delta_Z)  # single-turn: all segments in series
 L_eff = L_air + np.imag(Delta_Z_total) / omega   # L decreases (Lenz)
 R_eff = R_dc + np.real(Delta_Z_total)             # R increases (eddy loss)
@@ -1299,15 +1299,15 @@ Shield eddy currents are computed using the EFIE with surface impedance:
 
 ```python
 from radia.ngsbem_eddy import ShieldBEMSIBC
-from radia.ngsbem_interface import extract_edge_geometry
+from radia.ngsbem_interface import ExtractEdgeGeometry
 
 # Create shield mesh (aluminum plate)
 shield_mesh = ...  # Netgen OCC Box mesh
 shield = ShieldBEMSIBC(shield_mesh, sigma=3.7e7)
-shield.assemble(intorder=4)
+shield.Assemble(intorder=4)
 
 # Extract PEEC edge geometry for coupling
-edge_geom = extract_edge_geometry(conductor_mesh)
+edge_geom = ExtractEdgeGeometry(conductor_mesh)
 topo_dict = {
     'segment_centers': edge_geom['centers'],
     'segment_directions': edge_geom['directions'],
@@ -1315,7 +1315,7 @@ topo_dict = {
 }
 
 # Compute coupling at each frequency
-Delta_Z = shield.compute_impedance_matrix(freq, topo_dict)
+Delta_Z = shield.ComputeImpedanceMatrix(freq, topo_dict)
 Z_shielded = Z_air + Delta_Z  # Add to PEEC branch impedance
 ```
 
@@ -1772,9 +1772,9 @@ solver.SetSourceCoefficientFunction(H_source_cf)
 solver.solve(method='auto')  # 'single' if mu_r<5000, 'two' otherwise
 
 # Results
-B_cf = solver.get_B()        # CoefficientFunction (Tesla)
-H_cf = solver.get_H()        # CoefficientFunction (A/m)
-B_hdiv = solver.project_to_hdiv()  # HDiv GridFunction (div(B)=0)
+B_cf = solver.GetFluxDensity()        # CoefficientFunction (Tesla)
+H_cf = solver.GetFieldStrength()        # CoefficientFunction (A/m)
+B_hdiv = solver.ProjectToHDiv()  # HDiv GridFunction (div(B)=0)
 ```
 
 ## Coil Modeling via Equivalent Magnetization
@@ -2020,8 +2020,8 @@ phi = solver.solve_nonlinear(
     dirichlet='outer')
 
 # Post-process
-B_cf = solver.get_B()   # CoefficientFunction
-H_cf = solver.get_H()
+B_cf = solver.GetFluxDensity()   # CoefficientFunction
+H_cf = solver.GetFieldStrength()
 ```
 
 Newton is strongly recommended: quadratic convergence, energy-based
@@ -2124,10 +2124,10 @@ solver.SolveHysteresis(mat_factory, tol=1e-3, maxiter=60, alpha=500.0,
                         dirichlet='outer', relax=0.5)
 
 # Results
-B = solver.get_B()    # CoefficientFunction: B_s + curl(A_r)
-H = solver.get_H()    # CoefficientFunction: nu * B
+B = solver.GetFluxDensity()    # CoefficientFunction: B_s + curl(A_r)
+H = solver.GetFieldStrength()    # CoefficientFunction: nu * B
 A = solver.get_A()    # GridFunction (HCurl)
-B_gf = solver.project_to_hdiv()  # HDiv GridFunction
+B_gf = solver.ProjectToHDiv()  # HDiv GridFunction
 ```
 
 ## Hysteresis: Hantila Polarization Method for A_r
@@ -2193,7 +2193,7 @@ solver.SetSourceFromRadia(coil)
 solver.SolveHysteresis(mat_factory, alpha=500.0, relax=0.5)
 
 # 2. Export to Radia (iron M + coil combined)
-combined = solver.to_radia(coil=coil)
+combined = solver.ToRadia(coil=coil)
 
 # 3. Exact analytical B at any point (no gap mesh needed)
 B = radia.Field(combined, 'b', [0, 0, 0])           # single point
@@ -2213,7 +2213,7 @@ B_voxel = radia.FieldCoefficient(combined, 'b').as_voxel_cf(mesh, resolution=61)
 
 **API**:
 - `solver.GetMagnetizationPerElement()` -> dict {el_nr: [Mx, My, Mz]} in A/m
-- `solver.to_radia(coil=None)` -> Radia container handle
+- `solver.ToRadia(coil=None)` -> Radia container handle
 - Available on both VectorPotentialSolver and ScalarPotentialSolver
 
 ### Verified Results (C-type, NI=20000, Energy Play)
@@ -2847,7 +2847,7 @@ result = FastHenryParser().ParseString(inp).solve()  # L, R, Z(f)
 ```python
 from radia.ngsbem_peec import NGBEMPEECSolver
 solver = NGBEMPEECSolver(mesh, order=0, sigma=5.8e7)
-solver.assemble(intorder=6)
+solver.Assemble(intorder=6)
 Z = solver.solve_frequency(1e6)
 ```
 - Surface current captures skin/proximity effects

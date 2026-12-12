@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../../../src/radia')
 from peec_matrices import PEECBuilder
 from peec_topology import PEECCircuitSolver
 from fasthenry_parser import FastHenryParser
-from peec_mesh_import import create_plate_mesh
+from peec_mesh_import import CreatePlateMesh
 
 MU_0 = 4 * np.pi * 1e-7
 
@@ -188,7 +188,7 @@ E1 N1 N2 w=1 h=1 nwinc=3 nhinc=3
 .end
 """)
 
-summary = parser.get_summary()
+summary = parser.GetSummary()
 check(summary['n_panel_blocks'] == 1, "1 panel block parsed")
 check(summary['n_nodes'] == 2, "2 nodes parsed")
 check(summary['n_segments'] == 1, "1 segment parsed")
@@ -207,7 +207,7 @@ check(L_low > 0, "Positive inductance",
 # =========================================================================
 print("\n--- Test 8: Surface mesh -> PEEC with panels ---")
 
-builder8 = create_plate_mesh(
+builder8 = CreatePlateMesh(
     center=[0.0, 0.0, 0.005],
     size=[0.08, 0.02],
     divisions=[4, 2],
@@ -255,7 +255,7 @@ E1 N1 N2 w=1e-3 h=1e-3 sigma=5.8e7
 .end
 """)
 
-check(parser9.get_summary()['n_panel_blocks'] == 2, "2 panel blocks parsed")
+check(parser9.GetSummary()['n_panel_blocks'] == 2, "2 panel blocks parsed")
 result9 = parser9.solve()
 check(len(result9['Z_port']) == 1, "Single frequency solved")
 

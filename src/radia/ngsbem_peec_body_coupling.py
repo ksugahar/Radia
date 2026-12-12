@@ -167,7 +167,7 @@ class CoupledPEECBody:
         })
         self._hz_inc_gfs = None  # Invalidate cache
 
-    def set_peec_matrices(self, L, R):
+    def SetPEECMatrices(self, L, R):
         """Set PEEC inductance and resistance matrices directly.
 
         Args:

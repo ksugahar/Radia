@@ -222,14 +222,14 @@ def _coil_segments_from_step(coil_step):
 
     ``segments`` is an (N_seg, 2, 3) float array of filament endpoints
     suitable for ``radia.biot_savart.EvaluateSegmentMagneticFieldBatch``.  This reuses
-    the same ``extract_centerline`` walker the PEEC path uses, so the
+    the same ``ExtractCenterline`` walker the PEEC path uses, so the
     coil is described by ONE filament tracing the conductor centerline
     (a multi-turn solid traces all turns, giving the correct
     amp-turns).
     """
-    from radia.coil_from_step import extract_centerline
+    from radia.coil_from_step import ExtractCenterline
 
-    res = extract_centerline(coil_step)
+    res = ExtractCenterline(coil_step)
     closed = bool(res.closed)
     return _polyline_to_filament_segments(res.polyline, closed), closed
 

@@ -514,7 +514,7 @@ and production deploys (development host, historical_cpu_worker) match within 10
 ```
 src/radia/
   esim_cell_problem.py        # Layer 1: cell problem (FD tridiagonal)
-  em_material.py              # Material wrapper + create_esim_solver factory
+  em_material.py              # Material wrapper + CreateESIMSolver factory
   bem_sibc_solver.py          # Layer 2 (BIE): ScalarBIESIBCSolver
   peec_bundle.py              # Layer 2 (PEEC coil): BuildLoopBundleImpedance
   workpiece_surface.py        # Telegen reciprocity helpers

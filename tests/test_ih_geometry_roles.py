@@ -28,7 +28,7 @@ from radia.ih_design import (
 def test_hcurl_design_preserves_automatic_ams_selection(order):
     command = IHDesignSpec(method=METHOD_PEEC_FEM_KELVIN,
                            wp_vol="workpiece.vol", peec_step="coil.step",
-                           fes_order=order).build_command(python="python", panels_dir="panels")
+                           fes_order=order).BuildCommand(python="python", panels_dir="panels")
     assert command[command.index("--solver") + 1] == "auto"
 
 
@@ -65,7 +65,7 @@ def test_strong_bem_rejects_nonlinear_esim_instead_of_substituting_sibc():
         bh_file="steel.bh",
     )
     with pytest.raises(ValueError, match="strong coupling.*only Linear SIBC"):
-        spec.build_command(python="python", panels_dir="panels")
+        spec.BuildCommand(python="python", panels_dir="panels")
 
 
 def test_unknown_impedance_model_is_not_treated_as_linear_sibc():
@@ -160,7 +160,7 @@ def test_build_command_normalizes_post_construction_mutation():
     spec.wp_vol, spec.peec_step = spec.peec_step, spec.wp_vol
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        command = spec.build_command()
+        command = spec.BuildCommand()
     assert spec.wp_vol == "wp.vol"
     assert "coil.step" in command
     index = command.index("--coil-step")
@@ -195,7 +195,7 @@ def test_thermal_fes_order_uses_method_specific_default(method, expected_order):
         wp_vol="workpiece.vol",
         heat_flux_boundaries="heated",
         convection_boundaries="exposed",
-    ).build_command(
+    ).BuildCommand(
         python="python", panels_dir="panels"
     )
     assert command[command.index("--fes-order") + 1] == expected_order
@@ -220,7 +220,7 @@ def test_thermal_design_rejects_unknown_material_and_time_scheme(
         **kwargs,
     )
     with pytest.raises(ValueError, match=message):
-        spec.build_command(python="python", panels_dir="panels")
+        spec.BuildCommand(python="python", panels_dir="panels")
 
 
 @pytest.mark.parametrize("method", [METHOD_THERMAL_AXISYM, METHOD_THERMAL_3D_STATIC])
@@ -231,7 +231,7 @@ def test_thermal_fes_order_explicit_override_is_preserved(method):
         heat_flux_boundaries="heated",
         convection_boundaries="exposed",
         thermal_fes_order=3,
-    ).build_command(python="python", panels_dir="panels")
+    ).BuildCommand(python="python", panels_dir="panels")
     assert command[command.index("--fes-order") + 1] == "3"
 
 
@@ -244,7 +244,7 @@ def test_axisym_spatial_heat_uses_converged_phi_default_and_no_3d_axis_flag():
         em_vol="em.vol",
         heat_flux_boundaries="heated",
         convection_boundaries="exposed",
-    ).build_command(python="python", panels_dir="panels")
+    ).BuildCommand(python="python", panels_dir="panels")
 
     assert command[command.index("--n-phi-samples") + 1] == "128"
     assert "--rotation-axis" not in command
@@ -263,7 +263,7 @@ def test_axisym_spatial_heat_rejects_invalid_phi_sample_count(invalid):
         convection_boundaries="exposed",
     )
     with pytest.raises(ValueError, match="positive integer"):
-        spec.build_command(python="python", panels_dir="panels")
+        spec.BuildCommand(python="python", panels_dir="panels")
 
 
 @pytest.mark.parametrize("method", [METHOD_THERMAL_AXISYM, METHOD_THERMAL_3D_STATIC])
@@ -273,7 +273,7 @@ def test_thermal_spatial_output_is_gmsh_only(method):
         wp_vol="workpiece.vol",
         heat_flux_boundaries="heated",
         convection_boundaries="exposed",
-    ).build_command(python="python", panels_dir="panels")
+    ).BuildCommand(python="python", panels_dir="panels")
     assert command[command.index("--msh-output") + 1].endswith("_heat.msh")
     assert "--vtu-prefix" not in command
     assert not hasattr(IHDesignSpec(), "vtu_prefix")
@@ -287,7 +287,7 @@ def test_thermal_fes_order_rejects_invalid_values(invalid):
         thermal_fes_order=invalid,
     )
     with pytest.raises(ValueError, match="positive integer"):
-        spec.build_command(python="python", panels_dir="panels")
+        spec.BuildCommand(python="python", panels_dir="panels")
 
 
 def test_thermal_boundary_roles_are_independent_cli_settings():
@@ -299,7 +299,7 @@ def test_thermal_boundary_roles_are_independent_cli_settings():
         radiation_boundaries="outer",
         emissivity="0.8",
     )
-    command = spec.build_command(python="python", panels_dir="panels")
+    command = spec.BuildCommand(python="python", panels_dir="panels")
 
     assert command[command.index("--heat-flux-boundaries") + 1] == (
         "heated_outer|heated_end"
@@ -317,9 +317,9 @@ def test_thermal_boundary_roles_fail_fast_when_active_role_is_missing():
         wp_vol="workpiece.vol",
         heat_flux_boundaries="heated",
     )
-    assert spec.missing_required_inputs() == ["Convection boundary selector"]
+    assert spec.MissingRequiredInputs() == ["Convection boundary selector"]
     with pytest.raises(ValueError, match="convection_boundaries"):
-        spec.build_command(python="python", panels_dir="panels")
+        spec.BuildCommand(python="python", panels_dir="panels")
 
 
 def test_legacy_surface_label_is_rejected_with_migration_guidance():
@@ -339,7 +339,7 @@ def test_spatial_qsurf_high_order_is_rejected_before_command_execution():
         convection_boundaries="exposed",
     )
     with pytest.raises(ValueError, match="qsurf_order=1"):
-        spec.build_command(python="python", panels_dir="panels")
+        spec.BuildCommand(python="python", panels_dir="panels")
 
 
 def test_overheating_constraint_and_material_table_reach_the_heat_solver():
@@ -355,7 +355,7 @@ def test_overheating_constraint_and_material_table_reach_the_heat_solver():
         exposure_thresholds="850,1400",
         temperature_limit="1450",
         thermal_material_table="steel_kcp.csv",
-    ).build_command(python="python", panels_dir="panels")
+    ).BuildCommand(python="python", panels_dir="panels")
     assert command[command.index("--temperature-limit") + 1] == "1450"
     assert command[command.index("--exposure-thresholds") + 1] == "850,1400"
     assert command[command.index("--material-table") + 1] == "steel_kcp.csv"
@@ -368,23 +368,23 @@ def test_thermal_constraint_fields_are_visible_and_halvings_are_explicit():
         method=METHOD_THERMAL_AXISYM, wp_vol="workpiece_axisym.vol",
         heat_source=HEAT_SRC_SPATIAL, qsurf_sol="qsurf.sol", em_vol="em.vol",
         heat_flux_boundaries="heated", convection_boundaries="exposed")
-    visible = spec.visible_fields()
+    visible = spec.VisibleFields()
     assert {"exposure_thresholds", "temperature_limit",
             "thermal_material_table", "em_heat_boundaries"} <= visible
     assert "max_halvings" not in visible          # linear solve: no Newton
-    command = spec.build_command(python="python", panels_dir="panels")
+    command = spec.BuildCommand(python="python", panels_dir="panels")
     assert "--max-halvings" not in command
     with pytest.raises(ValueError, match="material-table"):
-        replace(spec, max_halvings=2).build_command(
+        replace(spec, max_halvings=2).BuildCommand(
             python="python", panels_dir="panels")
     nonlinear = replace(spec, max_halvings=2,
                         thermal_material_table="kcp.csv")
-    assert "max_halvings" in nonlinear.visible_fields()
-    command = nonlinear.build_command(python="python", panels_dir="panels")
+    assert "max_halvings" in nonlinear.VisibleFields()
+    command = nonlinear.BuildCommand(python="python", panels_dir="panels")
     assert command[command.index("--max-halvings") + 1] == "2"
     with pytest.raises(ValueError, match="non-negative integer"):
         replace(nonlinear, max_halvings=1.5) \
-            .build_command(python="python", panels_dir="panels")
+            .BuildCommand(python="python", panels_dir="panels")
 
 
 def test_rotor_states_reach_the_rotating_heat_solver():
@@ -395,8 +395,8 @@ def test_rotor_states_reach_the_rotating_heat_solver():
         heat_source=HEAT_SRC_SPATIAL, rotor_states="rotor.json",
         rotation_rpm=60.0, heat_flux_boundaries="heated",
         convection_boundaries="exposed")
-    assert "rotor_states" in spec.visible_fields()
-    command = spec.build_command(python="python", panels_dir="panels")
+    assert "rotor_states" in spec.VisibleFields()
+    command = spec.BuildCommand(python="python", panels_dir="panels")
     assert command[command.index("--rotor-states") + 1] == "rotor.json"
     assert "--qsurf-sol" not in command
     for bad, match in (({"qsurf_sol": "q.sol"}, "leave qsurf_sol"),
@@ -404,7 +404,7 @@ def test_rotor_states_reach_the_rotating_heat_solver():
                        ({"method": METHOD_THERMAL_AXISYM,
                          "wp_vol": "workpiece_axisym.vol"}, "rotating 3D")):
         with pytest.raises(ValueError, match=match):
-            replace(spec, **bad).build_command(python="python",
+            replace(spec, **bad).BuildCommand(python="python",
                                                panels_dir="panels")
 
 
@@ -416,7 +416,7 @@ def test_a_non_numeric_temperature_limit_fails_early():
             heat_flux_boundaries="heated",
             convection_boundaries="exposed",
             temperature_limit="hot",
-        ).build_command(python="python", panels_dir="panels")
+        ).BuildCommand(python="python", panels_dir="panels")
 
 
 @pytest.mark.parametrize("method", [METHOD_THERMAL_AXISYM, METHOD_THERMAL_3D_STATIC])
@@ -424,10 +424,10 @@ def test_thermal_convection_map_path_is_preserved_in_command(method):
     cooling_path = "case with spaces/cooling.json"
     spec = IHDesignSpec(method=method, wp_vol="workpiece.vol",
                         heat_flux_boundaries="heated", convection_map=cooling_path)
-    command = spec.build_command(python="python", panels_dir="panels")
+    command = spec.BuildCommand(python="python", panels_dir="panels")
     assert command[command.index("--convection-map") + 1] == cooling_path
     assert "--convection-boundaries" not in command
-    assert "Convection boundary selector" not in spec.missing_required_inputs()
+    assert "Convection boundary selector" not in spec.MissingRequiredInputs()
 
 
 def test_thermal_convection_map_rejects_uniform_selector_mix():
@@ -435,4 +435,4 @@ def test_thermal_convection_map_rejects_uniform_selector_mix():
                         heat_flux_boundaries="heated", convection_map="cooling.json",
                         convection_boundaries="air_cooling")
     with pytest.raises(ValueError, match="mutually exclusive"):
-        spec.build_command(python="python", panels_dir="panels")
+        spec.BuildCommand(python="python", panels_dir="panels")

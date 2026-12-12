@@ -102,8 +102,8 @@ def main():
 
     # Step 4: Get results
     print("4. Getting results...")
-    B_cf = solver.get_B()
-    H_cf = solver.get_H()
+    B_cf = solver.GetFluxDensity()
+    H_cf = solver.GetFieldStrength()
 
     # Evaluate at a test point in air (above the iron)
     from ngsolve import Integrate, CF, sqrt
@@ -140,7 +140,7 @@ def main():
     # Step 5: Project to HDiv (optional)
     print()
     print("5. Projecting B to HDiv space...")
-    B_hdiv = solver.project_to_hdiv()
+    B_hdiv = solver.ProjectToHDiv()
     print(f"   HDiv DOFs: {B_hdiv.space.ndof}")
 
     # Step 6: GMSH export (optional)

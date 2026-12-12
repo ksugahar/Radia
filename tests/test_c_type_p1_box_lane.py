@@ -53,7 +53,7 @@ def test_piecewise_linear_h_of_b_contract():
     b = np.array([0,.5,1.,1.5,2.,3.])
     h = np.array([0,50,100,250,400,400+1/MU0])
     np.testing.assert_allclose(law.reluctivity(b)*b,h)
-    np.testing.assert_allclose(law.differential_reluctivity(np.array([.5,1.5,3.])),
+    np.testing.assert_allclose(law.DifferentialReluctivity(np.array([.5,1.5,3.])),
                               [100,300,1/MU0])
     for invalid in ([[1,1],[2,2]], [[0,0],[1,0]], [[0,0],[float('nan'),1]]):
         with pytest.raises(ValueError):
@@ -149,9 +149,9 @@ def test_the_flux_side_law_matches_the_production_inverse():
     samples = np.array([0.05, 0.3, 0.9, 1.3, 1.7, 2.5])
     expected = np.array([nu_of_b(b) for b in samples])
     np.testing.assert_allclose(law.reluctivity(samples), expected, rtol=1.0e-4)
-    assert np.all(law.differential_reluctivity(samples) > 0.0)
+    assert np.all(law.DifferentialReluctivity(samples) > 0.0)
     # Beyond the table the law continues with the vacuum slope.
-    assert law.differential_reluctivity(np.array([5.0]))[0] == pytest.approx(1.0 / MU0, rel=0.05)
+    assert law.DifferentialReluctivity(np.array([5.0]))[0] == pytest.approx(1.0 / MU0, rel=0.05)
     with pytest.raises(ValueError):
         lane().SoftIronLaw([[0.0, 0.0]])
 

@@ -75,7 +75,7 @@ builder.add_port(n3, n4)  # Port 1: wire 2
 topo = builder.build_topology()
 solver = PEECCircuitSolver(topo)
 
-result = solver.compute_coupling_coefficient(1e6)
+result = solver.ComputeCouplingCoefficient(1e6)
 
 check(len(solver.ports) == 2, "Two ports defined")
 check(result['Z_matrix'].shape == (2, 2), "Z-matrix is 2x2",
@@ -149,7 +149,7 @@ for d in separations:
     b.add_port(nc, nd)
     t = b.build_topology()
     s = PEECCircuitSolver(t)
-    r = s.compute_coupling_coefficient(1e6)
+    r = s.ComputeCouplingCoefficient(1e6)
     k_values.append(r['k'])
     print("  INFO: d=%.1f mm -> k=%.4f" % (d * 1e3, r['k']))
 
@@ -201,7 +201,7 @@ E7 N7 N8 w=1 h=1
 .end
 """)
 
-summary = parser.get_summary()
+summary = parser.GetSummary()
 check(summary['n_nodes'] == 8, "8 nodes parsed",
       "got %d" % summary['n_nodes'])
 check(summary['n_segments'] == 6, "6 segments parsed",
@@ -213,7 +213,7 @@ fh_builder = parser.ToPEECBuilder()
 fh_topo = fh_builder.build_topology()
 fh_solver = PEECCircuitSolver(fh_topo)
 
-fh_result = fh_solver.compute_coupling_coefficient(1e6)
+fh_result = fh_solver.ComputeCouplingCoefficient(1e6)
 
 check(fh_result['Z_matrix'].shape == (2, 2), "2x2 Z-matrix from FastHenry")
 check(fh_result['k'] > 0, "Positive coupling",
@@ -264,7 +264,7 @@ builder7.add_port(rx_n[0], rx_n[3])  # Rx port: open ends
 
 topo7 = builder7.build_topology()
 solver7 = PEECCircuitSolver(topo7)
-result7 = solver7.compute_coupling_coefficient(1e6)
+result7 = solver7.ComputeCouplingCoefficient(1e6)
 
 check(result7['k'] > 0, "WPT: positive coupling",
       "k=%.4f" % result7['k'])
@@ -291,7 +291,7 @@ print("  INFO: gap=%dmm, k=%.4f, L1=%.2f nH, L2=%.2f nH, M=%.2f nH" %
 print("\n--- Test 8: Frequency sweep multiport ---")
 
 freqs = np.logspace(3, 8, 20)
-sweep = solver.frequency_sweep_multiport(freqs)
+sweep = solver.FrequencySweepMultiport(freqs)
 
 check(sweep['Z_matrix'].shape == (20, 2, 2), "Z_matrix shape (20, 2, 2)",
       "got %s" % str(sweep['Z_matrix'].shape))
@@ -328,7 +328,7 @@ builder9.add_port(nc, nd)
 
 topo9 = builder9.build_topology()
 solver9 = PEECCircuitSolver(topo9)
-result9 = solver9.compute_coupling_coefficient(1e6)
+result9 = solver9.ComputeCouplingCoefficient(1e6)
 
 check(result9['k'] > 0, "Multi-filament: k > 0",
       "k=%.4f" % result9['k'])
@@ -356,7 +356,7 @@ builder10.add_port(nc, nd)
 
 topo10 = builder10.build_topology()
 solver10 = PEECCircuitSolver(topo10)
-result10 = solver10.compute_coupling_coefficient(1e6)
+result10 = solver10.ComputeCouplingCoefficient(1e6)
 
 check(result10['k'] < 0.01, "Far wires: k < 0.01 (nearly decoupled)",
       "k=%.6f" % result10['k'])

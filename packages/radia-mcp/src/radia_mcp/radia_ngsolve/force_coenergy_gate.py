@@ -3843,7 +3843,7 @@ def force_coenergy_displacement_gate(
                 and lorentz_orientation.get("lorentz_cross_product") == "J_cross_B"
                 and lorentz_orientation.get("coordinate_handedness")
                 == "right_handed"
-                and lorentz_orientation.get("magnetic_flux_density_frame")
+                and lorentz_orientation.get("MagneticFluxDensityFrame")
                 == "global_cartesian"
                 and lorentz_orientation.get("force_component_frame")
                 == "global_cartesian"

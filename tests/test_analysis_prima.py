@@ -18,7 +18,7 @@ def _peec(n=12, seed=0):
 def test_prima_series_model_is_exact_for_any_order(order):
     inductance, resistance = _peec()
     solver = PEECAnalysisSolver()
-    solver.set_peec_matrices(inductance, resistance)
+    solver.SetPEECMatrices(inductance, resistance)
     solver.SetReductionOrder(order)
     solver.build()
     reduced = solver._reduced
@@ -56,12 +56,12 @@ def test_build_fails_loudly_on_invalid_matrices():
     solver = PEECAnalysisSolver()
     skew = inductance.copy()
     skew[0, 1] += 1.0e-6
-    solver.set_peec_matrices(skew, resistance)
+    solver.SetPEECMatrices(skew, resistance)
     with pytest.raises(ValueError, match="symmetric"):
         solver.build()
     negative = resistance.copy()
     negative[0, 0] = -1.0
-    solver.set_peec_matrices(inductance, negative)
+    solver.SetPEECMatrices(inductance, negative)
     with pytest.raises(ValueError, match="positive definite"):
         solver.build()
     with pytest.raises(ValueError, match="positive integer"):
@@ -71,6 +71,6 @@ def test_build_fails_loudly_on_invalid_matrices():
 def test_loop_star_sweep_requires_its_matrices():
     inductance, resistance = _peec()
     solver = PEECAnalysisSolver()
-    solver.set_peec_matrices(inductance, resistance)
+    solver.SetPEECMatrices(inductance, resistance)
     with pytest.raises(ValueError, match="Loop-Star matrices not set"):
         solver.SolveFrequencyLoopStar(np.array([1.0e3]))

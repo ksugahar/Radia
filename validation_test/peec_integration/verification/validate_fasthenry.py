@@ -51,7 +51,7 @@ E2 N2 N3
     parser = FastHenryParser()
     parser.ParseString(inp_text)
 
-    summary = parser.get_summary()
+    summary = parser.GetSummary()
 
     # Check units
     assert summary['units'] == 'mm', f"Expected mm, got {summary['units']}"

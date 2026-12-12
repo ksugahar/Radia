@@ -22,7 +22,7 @@ def test_coilmesh_checks_each_dirichlet_solve(tmp_path, monkeypatch, model, fail
     class ConstantImpedance:
         def solve(self, *args, **kwargs):
             return {'Z': .001 + .001j}
-    monkeypatch.setattr(solver.EMMaterial, 'create_esim_solver',
+    monkeypatch.setattr(solver.EMMaterial, 'CreateESIMSolver',
                         lambda *args, **kwargs: ConstantImpedance())
     bh = tmp_path / 'bh.txt'
     bh.write_text('0 0\n100 0.1\n1000 0.5\n', encoding='utf-8')

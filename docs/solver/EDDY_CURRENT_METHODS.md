@@ -119,7 +119,7 @@ mesh = CreateConductorMesh(0.1, 0.1, 0.002, maxh=0.025)  # 100x100x2 mm plate
 solver = ShieldBEMSIBC(mesh, sigma=3.7e7, mu_r=1.0)
 
 # Assemble BEM operators (expensive, done ONCE)
-solver.assemble(intorder=4)
+solver.Assemble(intorder=4)
 
 # Define incident field from PEEC coil
 import numpy as np
@@ -149,7 +149,7 @@ from radia.ngsbem_eddy import EddyCurrentBEMSIBC, CreateConductorMesh
 mesh = CreateConductorMesh(0.01, 0.01, 0.005, maxh=0.003)
 
 solver = EddyCurrentBEMSIBC(mesh, sigma=5.8e7, mu_r=1.0, order=2)
-solver.assemble(intorder=12)  # Done once
+solver.Assemble(intorder=12)  # Done once
 
 # Fast frequency sweep (BEM operators cached)
 results = solver.frequency_sweep(

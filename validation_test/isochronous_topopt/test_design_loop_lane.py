@@ -77,8 +77,8 @@ def study():
         f_obj = objective_builder(fes)
         cons = [b(fes) for b in con_builders]
         filt = HelmholtzFilter(mesh, radius=0.012)
-        lin0 = prob.linearize(
-            MapDensityToInverseSusceptibility(filt.apply(np.full(prob.n_el, 0.5)), chi_iron),
+        lin0 = prob.Linearize(
+            MapDensityToInverseSusceptibility(filt.Apply(np.full(prob.n_el, 0.5)), chi_iron),
             f_state, [f_obj] + cons)
         targets = [float(v) for v in lin0.values[1:]]
         result = OptimizeDensity(prob, f_state, f_obj, cons, targets,

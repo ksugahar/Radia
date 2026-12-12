@@ -139,8 +139,8 @@ def solve_level(mesh, ext_radius, ext_z, radius_mm, frequency, sigma, order, mod
                             exterior_radius=ext_radius, exterior_center_z=ext_z, exterior_modes=modes)
     seconds = time.perf_counter() - t0
     total = res.total_loss()
-    beak = res.loss_beyond((radius_mm + ROOT_X_MM)*1e-3)
-    tip = res.loss_beyond((radius_mm + TIP_X_MM)*1e-3)
+    beak = res.LossBeyond((radius_mm + ROOT_X_MM)*1e-3)
+    tip = res.LossBeyond((radius_mm + TIP_X_MM)*1e-3)
     scale = 0.5*res.resistance_ohm/total
     row = dict(order=order, ndof=int(res.ndof), elements=int(mesh.ne), seconds=seconds,
                R_ohm=res.resistance_ohm, L_H=res.inductance_H,

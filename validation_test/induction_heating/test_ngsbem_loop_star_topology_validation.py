@@ -14,10 +14,10 @@ def test_loop_star_keeps_global_cohomology_modes():
     from netgen.occ import Axes, Dir, OCCGeometry, Pnt, WorkPlane
 
     from radia.ngsbem_interface import LoopStarTransform
-    from radia.ngsbem_peec import create_plate_mesh
+    from radia.ngsbem_peec import CreatePlateMesh
 
     with ngsolve.TaskManager():
-        plate = create_plate_mesh(0.1, 0.05, 0.025, label="conductor")
+        plate = CreatePlateMesh(0.1, 0.05, 0.025, label="conductor")
         workplane = WorkPlane(
             Axes(p=Pnt(0, 0, 0), n=Dir(0, 0, 1), h=Dir(1, 0, 0))
         )

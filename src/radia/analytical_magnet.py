@@ -31,15 +31,15 @@ Usage:
 
     # Spherical magnet
     sphere = SphericalMagnet(center=[0,0,0], diameter=20.0, magnetization=[0,0,955000])
-    B = sphere.get_B([10, 0, 0])
+    B = sphere.GetFluxDensity([10, 0, 0])
 
     # Cuboid magnet
     cuboid = CuboidMagnet(center=[0,0,0], dimensions=[20,20,10], magnetization=[0,0,955000])
-    B = cuboid.get_B([15, 0, 0])
+    B = cuboid.GetFluxDensity([15, 0, 0])
 
     # Current loop
     loop = CurrentLoop(center=[0,0,0], diameter=50.0, current=100.0)
-    B = loop.get_B([0, 0, 25])
+    B = loop.GetFluxDensity([0, 0, 25])
 """
 
 import numpy as np
@@ -90,7 +90,7 @@ class SphericalMagnet:
         # Polarization J = mu0 * M [T]
         self.polarization = _MU0 * self.magnetization
 
-    def get_B(self, point: List[float]) -> List[float]:
+    def GetFluxDensity(self, point: List[float]) -> List[float]:
         """
         Get magnetic field B at observation point.
 
@@ -124,7 +124,7 @@ class SphericalMagnet:
         B = factor * (3.0 * J_dot_r * r_hat - self.polarization)
         return list(B)
 
-    def get_H(self, point: List[float]) -> List[float]:
+    def GetFieldStrength(self, point: List[float]) -> List[float]:
         """
         Get H-field at observation point.
 
@@ -134,7 +134,7 @@ class SphericalMagnet:
         Returns:
             [Hx, Hy, Hz] H-field in A/m
         """
-        B = np.array(self.get_B(point))
+        B = np.array(self.GetFluxDensity(point))
         r_vec = np.array(point, dtype=float) - self.center
         r = np.linalg.norm(r_vec)
 
@@ -181,7 +181,7 @@ class SphericalMagnet:
 
     def __call__(self, point: List[float]) -> List[float]:
         """Callable interface for use with rad.BackgroundField()."""
-        return self.get_B(point)
+        return self.GetFluxDensity(point)
 
 
 # =============================================================================
@@ -371,7 +371,7 @@ class CuboidMagnet:
         # On edge if on 2+ surfaces and inside along remaining dimension
         return np.sum(on_surface) >= 2 and np.all(inside)
 
-    def get_B(self, point: List[float]) -> List[float]:
+    def GetFluxDensity(self, point: List[float]) -> List[float]:
         """
         Get magnetic field B at observation point.
 
@@ -398,7 +398,7 @@ class CuboidMagnet:
 
         return [Bx, By, Bz]
 
-    def get_H(self, point: List[float]) -> List[float]:
+    def GetFieldStrength(self, point: List[float]) -> List[float]:
         """
         Get H-field at observation point.
 
@@ -408,7 +408,7 @@ class CuboidMagnet:
         Returns:
             [Hx, Hy, Hz] H-field in A/m
         """
-        B = np.array(self.get_B(point))
+        B = np.array(self.GetFluxDensity(point))
         p = np.array(point, dtype=float)
 
         if self._is_inside(p):
@@ -674,7 +674,7 @@ class CuboidMagnet:
 
     def __call__(self, point: List[float]) -> List[float]:
         """Callable interface for use with rad.BackgroundField()."""
-        return self.get_B(point)
+        return self.GetFluxDensity(point)
 
 
 # =============================================================================
@@ -803,7 +803,7 @@ class CurrentLoop:
         scale = 795774.7154594767
         return Hr * scale, Hz * scale
 
-    def get_B(self, point: List[float]) -> List[float]:
+    def GetFluxDensity(self, point: List[float]) -> List[float]:
         """
         Get magnetic field B at observation point.
 
@@ -851,7 +851,7 @@ class CurrentLoop:
 
         return [Bx, By, Bz]
 
-    def get_H(self, point: List[float]) -> List[float]:
+    def GetFieldStrength(self, point: List[float]) -> List[float]:
         """
         Get H-field at observation point.
 
@@ -861,7 +861,7 @@ class CurrentLoop:
         Returns:
             [Hx, Hy, Hz] H-field in A/m
         """
-        B = self.get_B(point)
+        B = self.GetFluxDensity(point)
         return [B[0] / _MU0, B[1] / _MU0, B[2] / _MU0]
 
     def _vector_potential_cylindrical(self, rho: float, z: float) -> float:
@@ -973,7 +973,7 @@ class CurrentLoop:
 
     def __call__(self, point: List[float]) -> List[float]:
         """Callable interface for use with rad.BackgroundField()."""
-        return self.get_B(point)
+        return self.GetFluxDensity(point)
 
 
 # =============================================================================

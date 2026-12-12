@@ -107,7 +107,7 @@ def coilbuilder_fields(
     owned_objects = []
     for builder in builders:
         owned_objects.extend(
-            builder.to_radia(arc_max_segment_length=float(arc_max_segment_length_m))
+            builder.ToRadia(arc_max_segment_length=float(arc_max_segment_length_m))
         )
     container = radia.Compound(owned_objects)
     vector_potential = np.asarray(

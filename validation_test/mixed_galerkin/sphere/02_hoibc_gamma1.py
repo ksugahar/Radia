@@ -137,7 +137,7 @@ def Y_mixed_galerkin(s, with_gamma1: bool):
 
 SWEEP = np.logspace(0, 8, 81)
 WALL_BAND_HZ = (1e4, 1e6)
-METRIC = "abs(Y_exact - Y_mixed) / abs(Y_exact)"
+METRIC = "abs(Y_exact - ComputeMixedAdmittance) / abs(Y_exact)"
 
 
 def summary() -> dict:

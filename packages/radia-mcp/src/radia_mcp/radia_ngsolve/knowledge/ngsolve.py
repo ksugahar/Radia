@@ -4847,7 +4847,7 @@ coil = (CoilBuilder(current=10000)
 
 lower = coil.mirror('xy')       # dipole symmetry
 coil.write_step("coil.step")    # GMSH visualization
-radia_objects = coil.to_radia() # Biot-Savart source (NO mesh)
+radia_objects = coil.ToRadia() # Biot-Savart source (NO mesh)
 ```
 
 ### 2. Cubit Hex Mesh + Curving
@@ -4864,7 +4864,7 @@ mesh = Mesh(vol_path)
 ### 3. Omega-reduced Omega + Kelvin
 ```python
 # 2-scalar method (fastest formulation for magnetostatics)
-# Source: Hs from Radia Biot-Savart (CoilBuilder.to_radia())
+# Source: Hs from Radia Biot-Savart (CoilBuilder.ToRadia())
 # Iron: H = nu_rev * B + H_irr(B)  (Energy-based Play model)
 # Kelvin: open boundary transformation (no PML)
 # LU factored ONCE, iteration = back-substitution only

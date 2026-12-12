@@ -203,7 +203,7 @@ For static magnetostatic with current source:
 ## When to use
 
 ★ Accelerator magnet design (Radia/NGSolve, lab production):
-- Coil source = Biot-Savart from `CoilBuilder.to_radia()`
+- Coil source = Biot-Savart from `CoilBuilder.ToRadia()`
 - Iron yoke = FEM with reduced Omega
 - No coil mesh needed → huge mesh savings
 - See `radia_mcp.electromagnet` and `radia_mcp.accelerator`
@@ -295,7 +295,7 @@ post-saturation; the knee is in the non-converged regime (a catch-22).
 
 `B = B_s + curl A_r`:
 - `B_s = mu0 H_s` = the coil's Biot-Savart field (`curl H_s = J`), from Radia /
-  `CoilBuilder.to_radia()` -- **no meshed coil, no div-J** issue.
+  `CoilBuilder.ToRadia()` -- **no meshed coil, no div-J** issue.
 - `A_r in H(curl)` = the iron reaction.
 - `nu(|B|)` saturable in iron, `nu0 = 1/mu0` in air.  Since
   `curl(nu0 B_s) = curl H_s = J`, the governing `curl(nu(|B|) B) = J` becomes

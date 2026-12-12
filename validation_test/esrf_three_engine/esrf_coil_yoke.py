@@ -173,7 +173,7 @@ def build_radia_coil_source(number: int) -> tuple[int, dict[str, object]]:
                 f"ESRF example {case.number} CoilBuilder {index} is open by "
                 f"{builder.gap:.6e} m"
             )
-        created = builder.to_radia(arc_max_segment_length=0.004)
+        created = builder.ToRadia(arc_max_segment_length=0.004)
         if not created:
             raise RuntimeError(
                 f"ESRF example {case.number} CoilBuilder {index} created no "

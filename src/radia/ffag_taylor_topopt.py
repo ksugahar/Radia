@@ -213,7 +213,7 @@ def IncidentMultiOrbitMultipoleResponse(
         points, weights = PlanarOrbitMultipoleObservations(
             item.orbit, sample_radius=radius)
         responses.append(np.einsum(
-            "rpc,pc->r", weights, source.b_field(points)))
+            "rpc,pc->r", weights, source.FluxDensityField(points)))
     result = np.ascontiguousarray(np.concatenate(responses))
     if result.shape != (objective.raw_field_response_size,):
         raise RuntimeError("CoilBuilder multipole response size mismatch")

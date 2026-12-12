@@ -28,7 +28,7 @@ if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1" and "radia" not in sys.m
     _BARE["radia"].__path__ = [str(Path(__file__).resolve().parents[1] / "src" / "radia")]
     sys.modules.update(_BARE)
 
-from radia.field_lines import (_off_interfaces, flux_account, surface_crossings, trace_field_lines,
+from radia.field_lines import (_off_interfaces, FluxAccount, surface_crossings, trace_field_lines,
                                WriteFieldLinesHierarchicalDataFormat5, _write_field_lines_msh)
 from radia.flux_seeding import balanced_equal_flux_seeds, planar_patch
 from radia.flux_seeding import surface_crossings as _seeding_crossings
@@ -116,7 +116,7 @@ def test_rotation_field_returns_once_with_the_opposite_sign():
     seeds = balanced_equal_flux_seeds(g, xi_nodes=nodes, eta_nodes=nodes, n_lines=4,
                                       chart=patch.chart, metric=patch.metric, sign="positive")
     lines, _ = trace_field_lines(rotation, seeds.points_m, step_m=0.02, max_steps=400)
-    account, warnings = flux_account(lines, patch, n_seeds=4,
+    account, warnings = FluxAccount(lines, patch, n_seeds=4,
                                      flux_per_line_Wb=seeds.target_cell_flux_Wb,
                                      orientation=seeds.orientation,
                                      opposite_flux_Wb=seeds.negative_flux_Wb)
@@ -151,7 +151,7 @@ def test_truncation_one_sided_tracing_and_untraced_seeds_are_warned():
     seeds = [[-0.2, 0, 0], [5.0, 0, 0]]  # the second seed lies outside the data
     field = lambda p: np.where(np.linalg.norm(p, axis=1)[:, None] < 1, rotation(p), np.nan)
     lines, _ = trace_field_lines(field, seeds, step_m=0.02, max_steps=5, both_directions=False)
-    account, warnings = flux_account(lines, patch, n_seeds=2, flux_per_line_Wb=0.01,
+    account, warnings = FluxAccount(lines, patch, n_seeds=2, flux_per_line_Wb=0.01,
                                      orientation=1, opposite_flux_Wb=-0.02)
     assert account["lines_by_end"]["truncated"] == 1 and account["not_traced_lines"] == 1
     joined = " ".join(warnings)

@@ -119,6 +119,6 @@ FIN_PEEC_IMPLEMENTATION_2026-09-19.md` で、そちらは `accepted=false` の�
 ## 6. 後段（この文書の範囲外）
 
 - gate 4：ワーク反作用を **枝ごとの emf** で KVL に入れる。BEM 側は枝の線積分
-  `∫ A_wp·dl` を返す関数が要る。`HybridSurfaceTopology.solve_reference(emf=...)` は受け口を
+  `∫ A_wp·dl` を返す関数が要る。`HybridSurfaceTopology.SolveReference(emf=...)` は受け口を
   既に持つ。
 - 別ソリッドのフィン（CAD で unite）、フィレット根元、断面積 ±30% フィルタ。

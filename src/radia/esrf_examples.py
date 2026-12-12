@@ -41,7 +41,7 @@ class ESRFExampleSpec:
     reference_observables: tuple[str, ...]
     cad_fidelity: str = "exact tutorial dimensions"
 
-    def to_dict(self) -> dict[str, Any]:
+    def ToDictionary(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -1269,7 +1269,7 @@ def ExportEuropeanSynchrotronRadiationFacilityCubitAssets(number: int, output_di
             "\n".join(source_lines) + "\n", encoding="utf-8"
         )
     manifest = {
-        "spec": spec.to_dict(), "step_files": files,
+        "spec": spec.ToDictionary(), "step_files": files,
         "solver_step_files": {
             category: files[category] for category in solver_categories},
         "solver_vol": str(vol_path) if solver_categories else None,
@@ -1364,7 +1364,7 @@ def _validate_esrf_radia_reference(number: int, *, n_points: int = 301) -> dict[
         native = native_profile()
         builder_objects: list[radia.Object] = []
         for coil in BuildEuropeanSynchrotronRadiationFacilityCoils(2):
-            builder_objects.extend(coil.to_radia())
+            builder_objects.extend(coil.ToRadia())
         builder = np.asarray(
             radia.Field(radia.Compound(builder_objects), "bz", points), dtype=float)
         delta = builder - native

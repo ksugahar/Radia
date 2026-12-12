@@ -46,7 +46,7 @@ def _argparse_dry_run(cmd):
 
 
 def test_hdiv_command_uses_calc_accel_hdiv():
-    cmd = _hdiv_spec().build_command(python=sys.executable)
+    cmd = _hdiv_spec().BuildCommand(python=sys.executable)
     assert cmd[1].endswith("calc_accel_hdiv.py"), cmd[1]
 
 
@@ -62,7 +62,7 @@ def test_hdiv_material_modes_parse(material, mu_r, bh_file, hys_file):
     spec.mu_r = mu_r
     spec.bh_file = bh_file
     spec.hys_file = hys_file
-    cmd = spec.build_command(python=sys.executable)
+    cmd = spec.BuildCommand(python=sys.executable)
     assert "--material" in cmd
     assert cmd[cmd.index("--material") + 1] == material
     rc, err = _argparse_dry_run(cmd)
@@ -76,8 +76,8 @@ def test_hdiv_command_does_not_offer_fem_iteration_options():
     and the CLI must reject them instead of ignoring them.
     """
     spec = _hdiv_spec()
-    assert not {"max_iter", "tol", "relax", "hdiv_solver"} & spec.visible_fields()
-    cmd = spec.build_command(python=sys.executable)
+    assert not {"max_iter", "tol", "relax", "hdiv_solver"} & spec.VisibleFields()
+    cmd = spec.BuildCommand(python=sys.executable)
     for flag in ("--solver", "--max-iter", "--tol", "--relax"):
         assert flag not in cmd
     rc, err = _argparse_dry_run(cmd)
@@ -98,13 +98,13 @@ def test_hdiv_spec_rejects_an_explicit_fem_option(name, value):
     spec = _hdiv_spec()
     setattr(spec, name, value)
     with pytest.raises(ValueError, match=name):
-        spec.build_command(python=sys.executable)
+        spec.BuildCommand(python=sys.executable)
 
 
 def test_hdiv_fes_order_reaches_cli():
     spec = _hdiv_spec()
     spec.fes_order = 2
-    cmd = spec.build_command(python=sys.executable)
+    cmd = spec.BuildCommand(python=sys.executable)
     assert cmd[cmd.index("--hdiv-order") + 1] == "2"
     rc, err = _argparse_dry_run(cmd)
     assert rc == 0, err
@@ -129,7 +129,7 @@ def test_hdiv_headless_entries_are_owned_by_application_manifest():
 def test_hdiv_ima_passthrough():
     spec = _hdiv_spec()
     spec.ima = "+x-z"
-    cmd = spec.build_command(python=sys.executable)
+    cmd = spec.BuildCommand(python=sys.executable)
     assert "--ima" in cmd
     assert cmd[cmd.index("--ima") + 1] == "+x-z"
     rc, err = _argparse_dry_run(cmd)

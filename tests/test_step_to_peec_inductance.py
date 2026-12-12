@@ -1,6 +1,6 @@
 """End-to-end test: STEP -> centerline -> filaments -> PEEC -> inductance.
 
-Verifies that the full pipeline (coil_from_step.extract_centerline ->
+Verifies that the full pipeline (coil_from_step.ExtractCenterline ->
 coil_from_cad.BuildPEECFromPath -> PEECBuilder -> L) produces correct
 inductance for a circular torus coil with known analytical self-inductance.
 
@@ -80,11 +80,11 @@ def _build_square_torus_step(path, R, w):
 def _step_to_peec_inductance(step_path, R, wire_w, wire_h,
                              sigma=5.8e7, nwinc=1, step_size=None):
     """Full pipeline: STEP -> centerline -> filaments -> PEEC -> L."""
-    from radia.coil_from_step import extract_centerline
+    from radia.coil_from_step import ExtractCenterline
     from radia.coil_from_cad import BuildPEECFromPath
     from radia.peec_topology import PEECCircuitSolver
 
-    res = extract_centerline(
+    res = ExtractCenterline(
         step_path,
         start_hint=(np.array([R, 0, 0]), np.array([0, 1, 0])),
         step_size=step_size or (R * 2 * math.pi / 60),
