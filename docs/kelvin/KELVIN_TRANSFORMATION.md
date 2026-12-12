@@ -391,7 +391,7 @@ Returns `(geometry, info)` where info contains `center`, `R_K`,
    ```python
    # external CPython: import the matched ngsolve before `import cubit`
    from radia import cubit_to_netgen
-   mesh = cubit_to_netgen.build(order=3, refit=True, kelvin_translation=(0, 0, 0.15),
+   mesh = cubit_to_netgen.Build(order=3, refit=True, kelvin_translation=(0, 0, 0.15),
                                 kelvin_match=1e-6 * 0.06)  # 1e-6 R, the mesh_from_cubit default
    mesh.Save("model.vol")
    ```
@@ -465,7 +465,7 @@ block 2 name "kelvin"
 export step "model_peec.step" volume 3 overwrite
 
 # Name the kelvin_int / kelvin_ext sidesets, then convert in Python:
-#   cubit_to_netgen.build(order=2, kelvin_translation=(0, 0, 0.15),
+#   cubit_to_netgen.Build(order=2, kelvin_translation=(0, 0, 0.15),
 #                         kelvin_match=1e-6 * 0.06).Save("model.vol")
 ```
 

@@ -3,7 +3,7 @@
 The public contract is the Radia wheel's converter:
 
     from radia import cubit_to_netgen
-    cubit_to_netgen.build(order=N).Save("model.vol")
+    cubit_to_netgen.Build(order=N).Save("model.vol")
 """
 
 from __future__ import annotations

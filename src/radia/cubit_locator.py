@@ -28,7 +28,7 @@ def _has_cubit_python(bin_dir: Path) -> bool:
     return (bin_dir / "cubit.py").is_file() or (bin_dir / "cubit").is_dir()
 
 
-def find_cubit_bin() -> str | None:
+def FindCubitBinary() -> str | None:
     """Return the Cubit ``bin`` directory as a string, or None when none is found.
 
     An environment variable that names a directory without Cubit's Python

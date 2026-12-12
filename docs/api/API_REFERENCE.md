@@ -119,7 +119,7 @@ The following APIs have been removed from Radia. Calling them will raise an erro
 The **only supported mesh input format** for Radia and NGSolve is **Netgen `.vol`**:
 
 ```
-Cubit → radia.cubit_to_netgen.build(order) → mesh.Save("mesh.vol") → NGSolve Mesh("mesh.vol") → radia.Compound.FromMesh()
+Cubit → radia.cubit_to_netgen.Build(order) → mesh.Save("mesh.vol") → NGSolve Mesh("mesh.vol") → radia.Compound.FromMesh()
 ```
 
 ---
@@ -716,7 +716,7 @@ the order reported by the native geometry.
 The **only** supported mesh import path for Radia magnetostatic analysis is:
 
 ```
-Cubit → radia.cubit_to_netgen.build(order) → mesh.Save("mesh.vol") → NGSolve Mesh("mesh.vol") → radia.Compound.FromMesh()
+Cubit → radia.cubit_to_netgen.Build(order) → mesh.Save("mesh.vol") → NGSolve Mesh("mesh.vol") → radia.Compound.FromMesh()
 ```
 
 Nastran BDF import and Gmsh `.msh` import are **not supported** for Radia/NGSolve input.

@@ -230,7 +230,7 @@ fes = HDivSurface(mesh, order=0)
 # fes.ndof = number of surface edges only (all active in BEM)
 
 # WRONG: dim=3 volume mesh (HDivSurface includes interior edges)
-# Created by: cubit_to_netgen.build(order=N) on a tet volume mesh
+# Created by: cubit_to_netgen.Build(order=N) on a tet volume mesh
 mesh = Mesh(ngmesh)  # mesh.dim == 3
 fes = HDivSurface(mesh, order=0)
 # fes.ndof = ALL edges (interior + boundary)
@@ -256,7 +256,7 @@ triangles. For 1mm wire: `maxh=0.5e-3`. Larger gives cond ~1e17 (singular).
 
 ## PITFALL: ds(label) Boundary Name Mismatch
 
-When using `cubit_to_netgen.build(order=N)`, boundary labels come from
+When using `cubit_to_netgen.Build(order=N)`, boundary labels come from
 Cubit block names. Using `ds('conductor')` when the boundary block has
 a different name causes LaplaceSL to **hang indefinitely** (no error, no timeout).
 
@@ -282,7 +282,7 @@ edge orientation to be inconsistent.
 import tempfile
 from radia import cubit_to_netgen
 vol_path = tempfile.mktemp(suffix='.vol')
-cubit_to_netgen.build(order=3, refit=True).Save(vol_path)
+cubit_to_netgen.Build(order=3, refit=True).Save(vol_path)
 mesh = Mesh(vol_path)
 
 # For manual mesh construction (rare), call explicitly:
@@ -513,7 +513,7 @@ NGBEM_CUBIT_WORKFLOW = """
 1. Cubit: Create geometry (torus, cylinder, helix, ...)
 2. Cubit: Tet or hex mesh
 3. Cubit: Define blocks (domain, conductor surface)
-4. Python: cubit_to_netgen.build(order=3, refit=True).Save("mesh.vol")
+4. Python: cubit_to_netgen.Build(order=3, refit=True).Save("mesh.vol")
 5. Python: ngsolve.bem LaplaceSL -> inductance extraction
 ```
 
@@ -553,7 +553,7 @@ cubit.cmd('block 1 add volume 1')
 
 # --- Step 4: Export with curving ---
 vol_path = tempfile.mktemp(suffix='.vol')
-cubit_to_netgen.build(order=2).Save(vol_path)
+cubit_to_netgen.Build(order=2).Save(vol_path)
 mesh = Mesh(vol_path)
 
 # --- Step 5: BEM inductance (energy method) ---
@@ -591,7 +591,7 @@ but BEM inductance accuracy is dominated by **DOF density** (mesh refinement):
 significantly. HDivSurface order=0 (RT0) current resolution is the bottleneck.
 Mesh refinement (more DOFs) is more effective for L accuracy.
 
-`cubit_to_netgen.build(order=2)` provides quadratic-accurate surfaces
+`cubit_to_netgen.Build(order=2)` provides quadratic-accurate surfaces
 via ACIS CallbackGeometry. order=2 is the recommended default for BEM.
 
 ## Tri and Quad Surface Meshes
@@ -609,7 +609,7 @@ cubit.cmd("block 1 add volume all")
 import tempfile
 from radia import cubit_to_netgen
 vol_path = tempfile.mktemp(suffix='.vol')
-cubit_to_netgen.build(order=2).Save(vol_path)
+cubit_to_netgen.Build(order=2).Save(vol_path)
 mesh = Mesh(vol_path)
 ```
 
@@ -855,7 +855,7 @@ cubit.cmd('sideset 2 add surface {sink_sid};   sideset 2 name "sink"')
 import tempfile
 from radia import cubit_to_netgen
 vol_path = tempfile.mktemp(suffix='.vol')
-cubit_to_netgen.build(order=2).Save(vol_path)
+cubit_to_netgen.Build(order=2).Save(vol_path)
 mesh = Mesh(vol_path)
 
 # Energy method

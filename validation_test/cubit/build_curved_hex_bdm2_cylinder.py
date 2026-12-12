@@ -44,7 +44,7 @@ def build(output: Path) -> Path:
             f"(got {cubit.get_hex_count()})"
         )
     from radia import cubit_to_netgen
-    cubit_to_netgen.build(order=2).Save(str(output))
+    cubit_to_netgen.Build(order=2).Save(str(output))
     if not output.is_file():
         raise RuntimeError(f"Cubit did not create {output}")
     return output

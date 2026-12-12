@@ -32,7 +32,7 @@ def test_newest_version_wins_numerically(tmp_path, monkeypatch):
     monkeypatch.delenv("CUBIT_BIN_DIR", raising=False)
     monkeypatch.delenv("CUBIT_INSTALL_DIR", raising=False)
     monkeypatch.setattr(locator, "_DEFAULT_PATTERNS", (str(tmp_path / "Coreform Cubit */bin"),))
-    found = locator.find_cubit_bin()
+    found = locator.FindCubitBinary()
     expected = str((tmp_path / "Coreform Cubit 2026.10" / "bin").resolve())
     assert found == expected, (found, expected)
 
@@ -41,4 +41,4 @@ def test_override_without_cubit_python_raises(tmp_path, monkeypatch):
     locator = _locator()
     monkeypatch.setenv("CUBIT_BIN_DIR", str(tmp_path))
     with pytest.raises(FileNotFoundError, match="CUBIT_BIN_DIR"):
-        locator.find_cubit_bin()
+        locator.FindCubitBinary()

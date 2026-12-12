@@ -17,7 +17,7 @@ In an external CPython that imported the matched `ngsolve` before
 
 ```python
 from radia import cubit_to_netgen
-mesh = cubit_to_netgen.build(order=2)   # netgen.meshing.Mesh, labels kept
+mesh = cubit_to_netgen.Build(order=2)   # netgen.meshing.Mesh, labels kept
 mesh.Save("filename.vol")
 ```
 
@@ -73,7 +73,7 @@ cubit.cmd("mesh volume all")
 
 # Convert with order 3 curving and save
 from radia import cubit_to_netgen
-cubit_to_netgen.build(order=3, refit=True).Save("mesh.vol")
+cubit_to_netgen.Build(order=3, refit=True).Save("mesh.vol")
 
 # Load in NGSolve — no STEP file needed
 mesh = Mesh("mesh.vol")
@@ -158,7 +158,7 @@ cubit.cmd('block 1 name "iron"')
 cubit.cmd("block 2 add tet all in volume 2")
 cubit.cmd('block 2 name "air"')
 
-cubit_to_netgen.build(order=3, refit=True).Save("mesh.vol")
+cubit_to_netgen.Build(order=3, refit=True).Save("mesh.vol")
 # mesh.GetMaterials() -> ('iron', 'air')
 ```
 
@@ -239,8 +239,8 @@ The converter resolves `FaceDescriptor.DomainIn`/`DomainOut` from Cubit's surfac
 `build` handles curving and labels in one call; `cubit_export_vol` adds the
 Kelvin options and the companion JSON.  The extension curves in-process from
 the extracted mesh arrays and Cubit geometry callbacks.  While the Cubit model
-is unchanged, `cubit_to_netgen.curve(mesh, order)` curves the same mesh again
-at another order (1-5) and `cubit_to_netgen.is_live(mesh)` reports whether it
+is unchanged, `cubit_to_netgen.Curve(mesh, order)` curves the same mesh again
+at another order (1-5) and `cubit_to_netgen.IsLive(mesh)` reports whether it
 still carries the live geometry.  A saved `.vol` keeps the order it was saved at.
 
 ## Troubleshooting

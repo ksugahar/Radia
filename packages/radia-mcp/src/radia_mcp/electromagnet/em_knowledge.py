@@ -70,7 +70,7 @@ CoilBuilder (Radia)
        v
 Cubit (hex mesh)
   Iron yoke + air + Kelvin domain -> hex sweep mesh
-  cubit_to_netgen.build(order=N) -> arbitrary-order hex mesh
+  cubit_to_netgen.Build(order=N) -> arbitrary-order hex mesh
   CallbackGeometry -> ACIS direct curving (NO STEP/OCC)
        |
        | curved hex mesh (.vol)
@@ -456,7 +456,7 @@ sideset 2 add surface {kelvin_outer}
 sideset 2 name "kelvin_ext"
 
 # 6. Export: cubit_export_vol(journal, "magnet.vol", order=2)
-#    (in Python: cubit_to_netgen.build(order=2).Save("magnet.vol"))
+#    (in Python: cubit_to_netgen.Build(order=2).Save("magnet.vol"))
 ```
 
 ## 3D Reduced-A Newton

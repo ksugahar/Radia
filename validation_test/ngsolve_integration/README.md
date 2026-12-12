@@ -115,7 +115,7 @@ cubit.init(['cubit', '-nojournal', '-batch'])
 cubit.cmd("import geometry 'model.step'")
 cubit.cmd("mesh volume all")
 from radia import cubit_to_netgen
-cubit_to_netgen.build(order=1).Save("model.vol")
+cubit_to_netgen.Build(order=1).Save("model.vol")
 mesh = Mesh("model.vol")
 cube = radia.Compound.FromMesh(mesh, magnetization=[0,0,0])
 

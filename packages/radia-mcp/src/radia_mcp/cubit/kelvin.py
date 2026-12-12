@@ -1262,7 +1262,7 @@ def validate_options(options):
 
 
 def pair_fields(info, match=None):
-    """The Kelvin pairing for ``radia.cubit_to_netgen.build`` as ``(translation, match)``.
+    """The Kelvin pairing for ``radia.cubit_to_netgen.Build`` as ``(translation, match)``.
 
     ``info`` is the dict ``add_kelvin_cubit`` returns; its ``center`` is the
     translation from each ``kelvin_int`` point to its ``kelvin_ext`` copy.

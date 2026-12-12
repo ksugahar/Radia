@@ -140,7 +140,7 @@ def step1_cubit_mesh():
         print(f"  radia.cubit_to_netgen import failed: {e}")
         print("  Falling back to OCC mesh path.")
         return False
-    cubit_to_netgen.build(order=1).Save(vol_path)
+    cubit_to_netgen.Build(order=1).Save(vol_path)
     if not INNER_VOL.exists():
         print(f"  ERROR: cubit_to_netgen did not produce {INNER_VOL}")
         return False

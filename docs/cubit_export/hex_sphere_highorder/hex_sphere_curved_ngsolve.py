@@ -6,7 +6,7 @@ CPython (``import ngsolve`` before ``import cubit``):
 
     cubit.cmd("block 1 add hex all")
     from radia import cubit_to_netgen
-    cubit_to_netgen.build(order=N).Save("hexsph_oN.vol")
+    cubit_to_netgen.Build(order=N).Save("hexsph_oN.vol")
 
 NGSolve loads the .vol directly and integrates the volume; as the element order rises
 the curved hex boundary captures the sphere and the volume converges to 4/3 pi r^3:

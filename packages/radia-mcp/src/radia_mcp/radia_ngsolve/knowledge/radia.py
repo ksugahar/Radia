@@ -735,7 +735,7 @@ container.mat = mat
 import radia
 from ngsolve import Mesh
 
-# Load .vol exported from Cubit (cubit_to_netgen.build(order=N).Save("mesh.vol"))
+# Load .vol exported from Cubit (cubit_to_netgen.Build(order=N).Save("mesh.vol"))
 mesh = Mesh("mesh.vol")
 container = radia.Compound.FromMesh(mesh, magnetization=[0, 0, 0])
 ```

@@ -120,7 +120,7 @@ def test_radia_export_vol_does_not_create_phantom_block(fresh_cubit, tmp_path):
     vol_path = str(tmp_path / "out.vol")
     # The bug message: ERROR: No block with ID 2 was found.
     from radia import cubit_to_netgen
-    cubit_to_netgen.build(order=1).Save(vol_path)
+    cubit_to_netgen.Build(order=1).Save(vol_path)
 
     snapshot_after = _snapshot_cubit_state()
 
@@ -154,12 +154,12 @@ def test_radia_export_vol_is_state_idempotent(fresh_cubit, tmp_path):
 
     # First export -- treat its post-state as the reference.
     from radia import cubit_to_netgen
-    cubit_to_netgen.build(order=1).Save(str(tmp_path / "out_0.vol"))
+    cubit_to_netgen.Build(order=1).Save(str(tmp_path / "out_0.vol"))
     s0 = _snapshot_cubit_state()
 
     # Subsequent exports must not drift.
     for i in range(1, 3):
-        cubit_to_netgen.build(order=1).Save(str(tmp_path / f"out_{i}.vol"))
+        cubit_to_netgen.Build(order=1).Save(str(tmp_path / f"out_{i}.vol"))
         si = _snapshot_cubit_state()
         drifted = {k: (s0[k], si[k]) for k in s0 if s0[k] != si[k]}
         assert not drifted, (

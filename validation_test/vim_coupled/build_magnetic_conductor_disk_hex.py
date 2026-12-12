@@ -96,7 +96,7 @@ def build_mesh(
         cubit.cmd(command)
     from radia import cubit_to_netgen
 
-    cubit_to_netgen.build(order=1).Save(str(output))
+    cubit_to_netgen.Build(order=1).Save(str(output))
 
     if not output.is_file() or output.stat().st_size == 0:
         raise RuntimeError(f"Cubit did not create {output}")

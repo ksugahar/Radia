@@ -49,7 +49,7 @@ writes the `.vol` and its `.vol.json` companion.
 
 ```python
 from radia import cubit_to_netgen
-mesh = cubit_to_netgen.build(order=2, periodic=None,
+mesh = cubit_to_netgen.Build(order=2, periodic=None,
                              kelvin_translation=None, kelvin_match=None)
 ```
 
@@ -103,7 +103,7 @@ source beside the other outputs as `model.vol.cub5`.
 ### curve
 
 ```python
-cubit_to_netgen.curve(mesh, 4, refit=True)
+cubit_to_netgen.Curve(mesh, 4, refit=True)
 ```
 
 Curves a mesh from `build` again at another order (1-5) while the Cubit
@@ -115,7 +115,7 @@ again. Periodic curvature is copied again after each curving.
 ### is_live
 
 ```python
-cubit_to_netgen.is_live(mesh)   # True while the mesh carries the live Cubit geometry
+cubit_to_netgen.IsLive(mesh)   # True while the mesh carries the live Cubit geometry
 ```
 
 ### PeriodicIdentification
@@ -127,7 +127,7 @@ p.master_label, p.slave_label = "master", "slave"
 p.translation = (0.0, 0.0, 0.1)
 p.matching_distance = 1e-9
 p.boundary_pairs = [(1, 2)]
-mesh = cubit_to_netgen.build(order=2, periodic=p)
+mesh = cubit_to_netgen.Build(order=2, periodic=p)
 ```
 
 | Field | Description |
@@ -148,7 +148,7 @@ elements and support curving orders 1 through 5.
 Curved meshes come from the converter:
 
 ```python
-mesh = cubit_to_netgen.build(order=3, refit=True)
+mesh = cubit_to_netgen.Build(order=3, refit=True)
 ```
 
 The extension curves the mesh in-process after Cubit has supplied linear

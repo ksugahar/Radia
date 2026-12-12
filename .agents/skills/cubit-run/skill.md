@@ -17,7 +17,7 @@ output. Retain its worker result, file digest and Cubit diagnostics.
 An export or readback failure is a failed check.
 
 For a p-convergence study in an external Cubit Python process, use
-`radia.cubit_to_netgen.build(order=1)`, then
-`radia.cubit_to_netgen.curve(mesh, order)` for each requested order.
+`radia.cubit_to_netgen.Build(order=1)`, then
+`radia.cubit_to_netgen.Curve(mesh, order)` for each requested order.
 `mesh.Save(path)` saves the current geometry coefficients. Rebuild the live
 mesh after changing the Cubit model.

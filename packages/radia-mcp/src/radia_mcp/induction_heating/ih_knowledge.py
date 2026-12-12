@@ -244,7 +244,7 @@ cubit.cmd('sideset 2 name "sink"')
 
 # Export
 out = os.path.abspath("model.vol")
-cubit_to_netgen.build(order=2).Save(out)
+cubit_to_netgen.Build(order=2).Save(out)
 ```
 
 Then on the NGSolve side: `mesh = Mesh("model.vol")`.

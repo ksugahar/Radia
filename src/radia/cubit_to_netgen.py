@@ -97,7 +97,7 @@ def _fingerprint(cubit):
     )
     groups = tuple(
         (kind, group, cubit.get_exodus_entity_name(kind, group),
-         tuple((element, tuple(query(cubit, element, f"in {kind} {group}")))
+         tuple((element, tuple(Query(cubit, element, f"in {kind} {group}")))
                for element in kinds))
         for kind, kinds in (("block", tuple(_CELL_VERTICES)), ("sideset", ("tri", "face", "edge")),
                             ("nodeset", ("node",)))
@@ -114,7 +114,7 @@ def _curve(mesh, order, attach, *, refit):
     return {}
 
 
-def curve(mesh, order, *, refit=None):
+def Curve(mesh, order, *, refit=None):
     order = _validate_order(order)
     refit = _validate_refit(order, refit)
     state = _live_state(mesh)
@@ -131,11 +131,11 @@ def curve(mesh, order, *, refit=None):
         raise
 
 
-def is_live(mesh):
+def IsLive(mesh):
     return (state := _live_state(mesh)) is not None and not state.failed
 
 
-def build(order=2, periodic=None, kelvin_translation=None, kelvin_match=None, *, refit=None):
+def Build(order=2, periodic=None, kelvin_translation=None, kelvin_match=None, *, refit=None):
     return BuildWithMetadata(order, periodic, kelvin_translation, kelvin_match, refit=refit)[0]
 
 
@@ -222,7 +222,7 @@ def Save(cub5, output, order=2, periodic=None, kelvin_translation=None, kelvin_m
 
 
 
-def query(cubit, kind, expression):
+def Query(cubit, kind, expression):
     try:
         return cubit.parse_cubit_list(kind, expression)
     except SyntaxError:
@@ -254,7 +254,7 @@ def _measure_periods(sid, surface):
     return tuple(periods), diagnostics
 
 
-def unwrap(value, reference, period):
+def Unwrap(value, reference, period):
     return value + period * round((reference-value)/period) if period else value
 
 
@@ -267,8 +267,8 @@ def BuildWithMetadata(order, periodic=None, kelvin_translation=None, kelvin_matc
     if (kelvin_translation is None) != (kelvin_match is None) or periodic and kelvin_translation is not None:
         raise ValueError("Provide exactly one complete periodic contract")
     calls = Counter()
-    xyz = {node: tuple(cubit.get_nodal_coordinates(node)) for node in query(cubit, "node", "all")}
-    blocks = [(b, cubit.get_block_name(b) or f"volume_{b}") for b in query(cubit, "block", "all")]
+    xyz = {node: tuple(cubit.get_nodal_coordinates(node)) for node in Query(cubit, "node", "all")}
+    blocks = [(b, cubit.get_block_name(b) or f"volume_{b}") for b in Query(cubit, "block", "all")]
     volumes = {}
     cells = []
     element_ids = {kind: set() for kind in _CELL_VERTICES}
@@ -278,7 +278,7 @@ def BuildWithMetadata(order, periodic=None, kelvin_translation=None, kelvin_matc
                 raise ValueError(f"Cubit volume {volume} belongs to multiple blocks")
             volumes[volume] = domain
         for kind, count in _CELL_VERTICES.items():
-            for element in query(cubit, kind, f"in block {block}"):
+            for element in Query(cubit, kind, f"in block {block}"):
                 if element in element_ids[kind]:
                     raise ValueError(f"Duplicate {kind} {element} across blocks")
                 element_ids[kind].add(element)
@@ -292,17 +292,17 @@ def BuildWithMetadata(order, periodic=None, kelvin_translation=None, kelvin_matc
     surfaces = [(sid, cubit.surface(sid), cubit.get_entity_name("surface",sid),
                  [volumes[v] for v in cubit.get_relatives("surface",sid,"volume")],
                  [cubit.get_connectivity(kind, elem) for kind in ("tri", "face")
-                  for elem in query(cubit, kind, f"in surface {sid}")
+                  for elem in Query(cubit, kind, f"in surface {sid}")
                   if len(cubit.get_connectivity(kind, elem)) == (3 if kind == "tri" else 4)])
                 for sid in cubit.get_entities("surface")]
     sides = {sid: cubit.get_exodus_entity_name("sideset", group)
-             for group in query(cubit, "sideset","all") for sid in cubit.get_sideset_surfaces(group)}
+             for group in Query(cubit, "sideset","all") for sid in cubit.get_sideset_surfaces(group)}
     nodesets = [(cubit.get_exodus_entity_name("nodeset", group), cubit.get_nodeset_nodes_inclusive(group))
-                for group in query(cubit, "nodeset","all")]
+                for group in Query(cubit, "nodeset","all")]
     curve_labels = {cid: cubit.get_exodus_entity_name("sideset", group)
-                    for group in query(cubit, "sideset","all") for cid in cubit.get_sideset_curves(group)}
-    curves = [(cid, cubit.curve(cid), query(cubit, "surface", f"in curve {cid}"),
-               [cubit.get_connectivity("edge",eid) for eid in query(cubit, "edge",f"in curve {cid}")])
+                    for group in Query(cubit, "sideset","all") for cid in cubit.get_sideset_curves(group)}
+    curves = [(cid, cubit.curve(cid), Query(cubit, "surface", f"in curve {cid}"),
+               [cubit.get_connectivity("edge",eid) for eid in Query(cubit, "edge",f"in curve {cid}")])
               for cid in cubit.get_entities("curve")]
     mesh = ng.Mesh(dim=3)
     # MeshExport emits nodes by first encounter in volume connectivity.
@@ -341,7 +341,7 @@ def BuildWithMetadata(order, periodic=None, kelvin_translation=None, kelvin_matc
         uv = {n:surface.u_v_from_position(xyz[n]) for n in dict.fromkeys(n for face in faces for n in face)}
         hints[sid] = [(*xyz[n], *uv[n]) for n in uv]
         for face in faces:
-            uvs = [tuple(unwrap(v,ref,p) for v,ref,p in zip(uv[node],uv[face[0]],periods))
+            uvs = [tuple(Unwrap(v,ref,p) for v,ref,p in zip(uv[node],uv[face[0]],periods))
                    for node in face]
             mesh.Add(ng.Element2D(index,[point[n] for n in face],uvs))
     face_owner = {index: sid for sid, index in by_id.items()}
@@ -389,7 +389,7 @@ def BuildWithMetadata(order, periodic=None, kelvin_translation=None, kelvin_matc
         projected, params = project_cad(index, (x,y,z))
         periods = by_index[index][1]
         if hint:
-            params = tuple(unwrap(w,ref,p) for w,ref,p in zip(params,(u,v),periods))
+            params = tuple(Unwrap(w,ref,p) for w,ref,p in zip(params,(u,v),periods))
         return (*projected,*params)
 
     def normal(index,*location):
@@ -413,9 +413,9 @@ def BuildWithMetadata(order, periodic=None, kelvin_translation=None, kelvin_matc
         p = tuple(curve.closest_point_trimmed(mid))
         period = curve.end_param()-curve.start_param() if curve.is_periodic() else 0.
         u1 = curve.u_from_position(a)
-        u2 = unwrap(curve.u_from_position(b),u1,period)
+        u2 = Unwrap(curve.u_from_position(b),u1,period)
         expected = u1 + fraction*(u2-u1)
-        candidate = unwrap(curve.u_from_position(p),expected,period)
+        candidate = Unwrap(curve.u_from_position(p),expected,period)
         chord = dist(a,b)
         endpoint_tol = 1e-8*chord+1e-15
         if min(u1,u2)-0.01*abs(u2-u1) <= candidate <= max(u1,u2)+0.01*abs(u2-u1):

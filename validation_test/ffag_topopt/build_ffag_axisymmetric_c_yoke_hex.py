@@ -115,7 +115,7 @@ def build_mesh(cubit, *, output: Path, step_output: Path | None,
             'sideset 20 name "yoke_boundary"'):
         cubit.cmd(command)
     from radia import cubit_to_netgen
-    cubit_to_netgen.build(order=1).Save(scaled_output.as_posix())
+    cubit_to_netgen.Build(order=1).Save(scaled_output.as_posix())
     hexes = int(cubit.get_hex_count())
     sidesets = []
     for sideset_id in cubit.get_sideset_id_list():

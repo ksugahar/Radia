@@ -95,7 +95,7 @@ The converter writes only `.vol`. Other formats are converted from the checked
 In an external CPython that imported `cubit` (the export worker's
 environment, never the MCP server or Cubit's embedded Python),
 `radia_mcp.cubit.vol_mesh.mesh_from_cubit(order, kelvin=..., periodic=...)`
-runs the same conversion as `cubit_export_vol` (`radia.cubit_to_netgen.build`)
+runs the same conversion as `cubit_export_vol` (`radia.cubit_to_netgen.Build`)
 and returns the `netgen.meshing.Mesh` instead of writing it. The mesh keeps the Cubit geometry, so
 `vol_mesh.curve(mesh, p, refit=...)` curves it again (with the geometric refit
 when `refit=True`, and the periodic coefficient copy; order >= 3 needs the

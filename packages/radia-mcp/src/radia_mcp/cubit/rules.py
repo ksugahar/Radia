@@ -10,9 +10,9 @@ import re
 import os
 from typing import List, Dict
 
-# The .vol conversion calls the rules key on: radia.cubit_to_netgen.build(...),
+# The .vol conversion calls the rules key on: radia.cubit_to_netgen.Build(...),
 # vol_mesh.mesh_from_cubit(...) and the cubit_export_vol tool.
-_VOL_EXPORT = re.compile(r'\b(?:cubit_to_netgen\.build(?:_with_metadata)?|mesh_from_cubit|cubit_export_vol)\s*\(')
+_VOL_EXPORT = re.compile(r'\b(?:cubit_to_netgen\.Build(?:WithMetadata)?|mesh_from_cubit|cubit_export_vol)\s*\(')
 # The APREPRO command of the removed native plugin.
 _RETIRED_EXPORT_VOL = re.compile(r"""cubit\.cmd\s*\(\s*f?["'].*\bexport\s+vol\s""", re.IGNORECASE)
 
@@ -29,7 +29,7 @@ def check_retired_export_vol(filepath: str, lines: List[str]) -> List[Dict]:
 				'message': (
 					'The `export vol` command came from the removed native plugin. '
 					"In the export worker's Python: from radia import cubit_to_netgen; "
-					'cubit_to_netgen.build(order=N).Save("f.vol"), or call the MCP tool '
+					'cubit_to_netgen.Build(order=N).Save("f.vol"), or call the MCP tool '
 					'cubit_export_vol(journal, "f.vol", order=N).'
 				),
 			}]
@@ -529,7 +529,7 @@ def check_manual_curve(filepath: str, lines: List[str]) -> List[Dict]:
 		'message': (
 			'mesh.Curve() called but no Cubit conversion found. '
 			'For Cubit meshes, convert at the order needed with '
-			'cubit_to_netgen.build(order=N).Save("f.vol") or cubit_export_vol, or, in the Cubit session, '
+			'cubit_to_netgen.Build(order=N).Save("f.vol") or cubit_export_vol, or, in the Cubit session, '
 			'build the mesh with vol_mesh.mesh_from_cubit and change its order with '
 			'vol_mesh.curve(mesh, p). See: netgen_workflow_guide("cubit_export_vol")'
 		),
@@ -537,8 +537,8 @@ def check_manual_curve(filepath: str, lines: List[str]) -> List[Dict]:
 
 
 # Conversion calls that take the refit choice, with the position of ``order``.
-_REFIT_CALLS = {'build': 0, 'BuildWithMetadata': 0, 'mesh_from_cubit': 0, 'Save': 2,
-                'curve': 1, 'cubit_export_vol': 2, 'run_export': 2}
+_REFIT_CALLS = {'Build': 0, 'BuildWithMetadata': 0, 'mesh_from_cubit': 0, 'Save': 2,
+                'curve': 1, 'Curve': 1, 'cubit_export_vol': 2, 'run_export': 2}
 _REFIT_OWNERS = ('cubit_to_netgen', 'vol_mesh', 'native', 'runner', '_runner')
 
 

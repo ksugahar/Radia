@@ -99,7 +99,7 @@ about 35x Netgen's export time.
 
 `refit` is the user's choice, with no default: every conversion at order >= 3
 (`cubit_export_vol`, `vol_mesh.mesh_from_cubit`, `vol_mesh.curve`,
-`radia.cubit_to_netgen.build`/`Save`/`curve`) needs `refit=True` or
+`radia.cubit_to_netgen.Build`/`Save`/`curve`) needs `refit=True` or
 `refit=False` and raises without it; `refit=True` at order <= 2 raises too.
 The choice is stored in the `.vol` provenance (`options.refit`).
 - Cubit meshes: the refit usually helps (the sphere figures above), so
