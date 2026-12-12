@@ -33,7 +33,7 @@ def test_sphere_pec():
         # PEC: Z_s = 0
         H_inc = CF((0, 0, H0))
         phi_inc = CF(-H0 * z)
-        result = solver.solve(H_inc, Zs=0, omega=omega, phi_inc_cf=phi_inc)
+        result = solver.Solve(H_inc, Zs=0, omega=omega, phi_inc_cf=phi_inc)
 
         H_ana = 1.5 * H0 * math.sqrt(2.0 / 3.0)
         err = abs(result['H_rms'] / H_ana - 1)
@@ -76,7 +76,7 @@ def test_sphere_sibc_sweep():
         J_max_ana = abs(1.5 * 1j * omega * B0 * R / (beta + Zs))
         H_ana = J_max_ana * math.sqrt(2.0 / 3.0)
 
-        result = solver.solve(H_inc, Zs, omega, phi_inc_cf=phi_inc)
+        result = solver.Solve(H_inc, Zs, omega, phi_inc_cf=phi_inc)
         err = abs(result['H_rms'] / H_ana - 1)
         max_err = max(max_err, err)
         print(f"{ratio:8.3f} {H_ana:10.2f} {result['H_rms']:10.2f} "
@@ -114,8 +114,8 @@ def test_phi_inc_from_H():
     # Compare: direct phi_inc vs reconstructed from H_inc
     Zs = 1.0 * abs(beta) * (1 + 1j) / math.sqrt(2)
 
-    r_direct = solver.solve(H_inc, Zs, omega, phi_inc_cf=phi_inc_direct)
-    r_recon = solver.solve(H_inc, Zs, omega, phi_inc_cf=None)
+    r_direct = solver.Solve(H_inc, Zs, omega, phi_inc_cf=phi_inc_direct)
+    r_recon = solver.Solve(H_inc, Zs, omega, phi_inc_cf=None)
 
     err = abs(r_direct['H_rms'] / r_recon['H_rms'] - 1)
     print(f"\nDirect phi_inc: H_rms = {r_direct['H_rms']:.4f}")
@@ -146,7 +146,7 @@ def test_frequency_sweep():
     phi_inc = CF(-H0 * z)
     H_inc = CF((0, 0, H0))
 
-    results = solver.frequency_sweep(H_inc, freqs=[1e3, 10e3, 100e3],
+    results = solver.FrequencySweep(H_inc, freqs=[1e3, 10e3, 100e3],
                                       sigma=sigma_cu, phi_inc_cf=phi_inc)
 
     print(f"\n{'freq':>10s} {'delta_mm':>10s} {'H_rms':>10s} {'P_loss':>12s}")

@@ -1412,7 +1412,7 @@ are well-defined for H1 (order >= 1).
 from radia.bem_sibc_solver import ScalarBIESIBCSolver
 
 solver = ScalarBIESIBCSolver(mesh_wp, order=1)   # assemble once
-result = solver.solve(phi_inc, Z_s=Z_s, omega=omega)  # fast per Z_s
+result = solver.Solve(phi_inc, Z_s=Z_s, omega=omega)  # fast per Z_s
 H_t_rms = result['H_t_rms']
 P_density = result['P_density']   # [W/m^2]
 ```
@@ -1442,7 +1442,7 @@ Direct numerical Biot-Savart (vectorized NumPy) is used as workaround.
 from radia.bem_coupled_solver import CoupledBEMSolver
 
 solver = CoupledBEMSolver(mesh_coil, mesh_wp)
-result = solver.solve(Z_s=Z_s, omega=omega, max_iter=10, tol=1e-3,
+result = solver.Solve(Z_s=Z_s, omega=omega, max_iter=10, tol=1e-3,
                       relax=0.5)
 # result keys:
 #   L_air      coil-only inductance (no workpiece)
@@ -1785,11 +1785,11 @@ No new C++ code needed.
 from radia.scalar_bie_sibc import ScalarBoundaryIntegralEquationSIBC
 
 solver = ScalarBoundaryIntegralEquationSIBC(mesh, order=1)  # assemble once
-result = solver.solve(H_inc_cf, Zs, omega)  # solve per frequency
+result = solver.Solve(H_inc_cf, Zs, omega)  # solve per frequency
 # result['H_rms'], result['P_loss'], result['Q_reactive']
 
 # Frequency sweep (Z_s auto-computed from sigma)
-results = solver.frequency_sweep(H_inc_cf, freqs=[1e3, 10e3], sigma=5.8e7)
+results = solver.FrequencySweep(H_inc_cf, freqs=[1e3, 10e3], sigma=5.8e7)
 ```
 
 ## Formulation Comparison Table

@@ -67,7 +67,7 @@ if _this_dir not in sys.path:
 from calc_common import (MU_0, NU_0, SetupPaths,
                           AddPeriodicKelvin, DetectKelvinOffset,
                           GetFluxDensityFieldStrengthCurve, progress, ComputeMain,
-                          EMMaterial, AddMaterialArguments, apply_fe_inverse)
+                          EMMaterial, AddMaterialArguments, ApplyFiniteElementInverse)
 from radia.em_design import FEM_SOLVERS
 
 
@@ -675,7 +675,7 @@ def SolveAcceleratorMagnet(coil_script="", vol_file="", formulation="omega",
 
                 # Back-substitution (no re-factorization)
                 with TaskManager():
-                    linear_residual = apply_fe_inverse(
+                    linear_residual = ApplyFiniteElementInverse(
                         a_bf.mat, inv_a, f_lf.vec, gfu.vec, fes.FreeDofs())
 
                 t_solve_iter = time.perf_counter() - t0_iter
@@ -850,13 +850,13 @@ def SolveAcceleratorMagnet(coil_script="", vol_file="", formulation="omega",
                     np.asarray(f_load.vec.FV().NumPy())[load_free]))
                 gf_delta = GridFunction(fes)
                 with TaskManager():
-                    linear_residual = apply_fe_inverse(
+                    linear_residual = ApplyFiniteElementInverse(
                         a_bf.mat, inv_a, f_lf.vec, gf_delta.vec, fes.FreeDofs(),
                         reference_norm=load_norm)
                 gfu.vec.data += gf_delta.vec
             else:
                 with TaskManager():
-                    linear_residual = apply_fe_inverse(
+                    linear_residual = ApplyFiniteElementInverse(
                         a_bf.mat, inv_a, f_lf.vec, gfu.vec, fes.FreeDofs())
 
             t_solve_iter = time.perf_counter() - t0_iter

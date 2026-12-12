@@ -12,7 +12,7 @@ from radia.panels import calc_axisym_volumetric as solver
 def test_direct_correction_can_reuse_a_converged_solution(complex_space):
     from netgen.geom2d import unit_square
     from ngsolve import Mesh, H1, BilinearForm, LinearForm, GridFunction, TaskManager, dx, grad, x, BND
-    from radia.panels.calc_common import apply_fe_inverse
+    from radia.panels.calc_common import ApplyFiniteElementInverse
 
     mesh = Mesh(unit_square.GenerateMesh(maxh=.2))
     fes = H1(mesh, order=2, complex=complex_space, dirichlet=".*")
@@ -27,10 +27,10 @@ def test_direct_correction_can_reuse_a_converged_solution(complex_space):
         a.Assemble()
         f.Assemble()
         inverse = a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky")
-        apply_fe_inverse(a.mat, inverse, f.vec, solution.vec, fes.FreeDofs())
+        ApplyFiniteElementInverse(a.mat, inverse, f.vec, solution.vec, fes.FreeDofs())
         first = solution.vec.FV().NumPy().copy()
         for _ in range(3):
-            assert apply_fe_inverse(a.mat, inverse, f.vec, solution.vec, fes.FreeDofs()) < 1e-8
+            assert ApplyFiniteElementInverse(a.mat, inverse, f.vec, solution.vec, fes.FreeDofs()) < 1e-8
     np.testing.assert_allclose(solution.vec.FV().NumPy(), first, rtol=1e-12, atol=1e-12)
 
 

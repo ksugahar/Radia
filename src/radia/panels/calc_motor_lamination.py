@@ -74,7 +74,7 @@ _this_dir = os.path.dirname(os.path.abspath(__file__))
 if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
-from calc_common import (MU_0, NU_0, SetupPaths, progress, ComputeMain, apply_fe_inverse)
+from calc_common import (MU_0, NU_0, SetupPaths, progress, ComputeMain, ApplyFiniteElementInverse)
 from radia.lamination import laminated_mu_eff
 
 
@@ -213,7 +213,7 @@ def SolveCellProblem(d_iron=0.35e-3, d_ins=0.05e-3,
         f.Assemble()
 
         inv = a.mat.Inverse(fes.FreeDofs(), inverse=_LINEAR_SOLVER)
-        linear_residual = apply_fe_inverse(a.mat, inv, f.vec, A_sol.vec, fes.FreeDofs())
+        linear_residual = ApplyFiniteElementInverse(a.mat, inv, f.vec, A_sol.vec, fes.FreeDofs())
 
         V_iron = Integrate(CoefficientFunction(1.0), mesh,
                             definedon=mesh.Materials("iron"))
@@ -387,7 +387,7 @@ def _solve_global_fe_with_em(vol_file, em_table, H_amplitude, freq,
             f.Assemble()
 
     inv = a.mat.Inverse(fes.FreeDofs(), inverse=_LINEAR_SOLVER)
-    linear_residual = apply_fe_inverse(a.mat, inv, f.vec, A.vec, fes.FreeDofs())
+    linear_residual = ApplyFiniteElementInverse(a.mat, inv, f.vec, A.vec, fes.FreeDofs())
 
     # Post-process: average |B|^2 in stator_iron, multiply by ECL density
     gA = grad(A)

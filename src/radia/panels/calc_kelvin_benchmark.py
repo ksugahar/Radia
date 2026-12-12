@@ -45,7 +45,7 @@ if _this_dir not in sys.path:
 
 from calc_common import (
     SetupPaths, progress, ComputeMain,
-    DetectKelvinOffset, AddPeriodicKelvin, apply_fe_inverse,
+    DetectKelvinOffset, AddPeriodicKelvin, ApplyFiniteElementInverse,
 )
 
 
@@ -219,7 +219,7 @@ def SolveKelvinBenchmark(vol_path, mu_r=100.0, H0=1.0,
         # The source lift only builds the load; the solved potential has
         # homogeneous essential data, as in the original direct solve.
         gfOmega.vec[:] = 0.0
-        linear_residual = apply_fe_inverse(
+        linear_residual = ApplyFiniteElementInverse(
             a.mat, inverse, f.vec, gfOmega.vec, fes.FreeDofs())
 
     # ---- Probe field at probe point (in magnetic region: H = grad(Omega)) ----

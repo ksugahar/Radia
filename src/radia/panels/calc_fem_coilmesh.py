@@ -41,7 +41,7 @@ if SRC_RADIA not in sys.path:
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-from calc_common import apply_fe_inverse, ComputeMain, progress
+from calc_common import ApplyFiniteElementInverse, ComputeMain, progress
 from em_material import EMMaterial, MU_0
 
 NU_0 = 1.0 / MU_0
@@ -448,7 +448,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
         with TaskManager():
             rhs = gfu.vec.CreateVector()
             rhs[:] = 0
-            linear_residual = apply_fe_inverse(
+            linear_residual = ApplyFiniteElementInverse(
                 a_bf.mat, a_bf.mat.Inverse(free_dofs, inverse=solver),
                 rhs, gfu.vec, free_dofs)
             linear_residuals.append(float(linear_residual))
@@ -598,7 +598,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
         with TaskManager():
             rhs = gfu.vec.CreateVector()
             rhs[:] = 0
-            linear_residual = apply_fe_inverse(
+            linear_residual = ApplyFiniteElementInverse(
                 a_bf.mat, a_bf.mat.Inverse(free_dofs, inverse=solver),
                 rhs, gfu.vec, free_dofs)
             linear_residuals.append(float(linear_residual))

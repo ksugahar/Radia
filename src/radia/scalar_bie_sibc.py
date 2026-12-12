@@ -55,7 +55,7 @@ class ScalarBoundaryIntegralEquationSIBC:
 
     Usage:
         solver = ScalarBoundaryIntegralEquationSIBC(mesh, order=1)
-        result = solver.solve(H_inc_cf, Zs, omega)
+        result = solver.Solve(H_inc_cf, Zs, omega)
         # result['phi'], result['H_rms'], result['P_loss'], ...
     """
 
@@ -170,7 +170,7 @@ class ScalarBoundaryIntegralEquationSIBC:
         lf.Assemble()
         return lf.vec.FV().NumPy().copy()
 
-    def solve(self, H_inc_cf, Zs, omega, phi_inc_cf=None):
+    def Solve(self, H_inc_cf, Zs, omega, phi_inc_cf=None):
         """Solve scalar BIE with SIBC for given incident field and impedance.
 
         Args:
@@ -256,7 +256,7 @@ class ScalarBoundaryIntegralEquationSIBC:
             'gf_phi_im': gf_im,
         }
 
-    def frequency_sweep(self, H_inc_cf, freqs, sigma, mu_r=1.0,
+    def FrequencySweep(self, H_inc_cf, freqs, sigma, mu_r=1.0,
                         phi_inc_cf=None):
         """Sweep frequency with automatic Z_s computation.
 
@@ -282,7 +282,7 @@ class ScalarBoundaryIntegralEquationSIBC:
             delta = math.sqrt(2 * rho / (omega * mu))
             Zs = (1 + 1j) * rho / delta  # = (1+1j)/sqrt(2) * sqrt(rho*omega*mu)
 
-            result = self.solve(H_inc_cf, Zs, omega, phi_inc_cf=phi_inc_cf)
+            result = self.Solve(H_inc_cf, Zs, omega, phi_inc_cf=phi_inc_cf)
             result['frequency'] = float(f)
             result['skin_depth'] = float(delta)
             results.append(result)
