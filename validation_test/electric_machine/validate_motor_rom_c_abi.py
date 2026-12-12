@@ -204,7 +204,7 @@ def validate(library_path: Path) -> dict[str, object]:
     c_state = State(ABI, 0.0, 0.2, 40.0, 293.15, pointer(currents), pointer(hflux), 0.0)
     c_input = Input(ABI, pointer(voltages), 0.1, 0, 293.15)
     c_output = Output(ABI, pointer(phase_flux), pointer(speed_voltage))
-    py_state = motor.initial_state(
+    py_state = motor.InitialState(
         rotor_angle_rad=0.2,
         rotor_speed_rad_s=40.0,
         phase_currents_A=(1.0,),

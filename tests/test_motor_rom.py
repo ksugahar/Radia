@@ -84,7 +84,7 @@ def test_port_contract_zeroes_internal_eddy_voltage():
     ports = MotorPortContract(("A", "B", "C"), ("bulk", "bridge", "sibc"))
     voltage = ports.GeneralizedVoltage((1.0, 2.0, 3.0))
     np.testing.assert_array_equal(voltage, (1.0, 2.0, 3.0, 0.0, 0.0, 0.0))
-    assert ports.diagnostics()["n_eddy"] == 3
+    assert ports.Diagnostics()["n_eddy"] == 3
 
 
 @dataclass
@@ -117,7 +117,7 @@ def test_rigid_rotation_v_cross_b_projection_pairs_voltage_and_torque():
 
 def test_motion_induces_eddy_current_and_implicit_step_closes_power_balance():
     motor = _motor(motion=True)
-    state = motor.initial_state(
+    state = motor.InitialState(
         rotor_angle_rad=0.2,
         rotor_speed_rad_s=40.0,
         phase_currents_A=(1.0,),
@@ -130,8 +130,8 @@ def test_motion_induces_eddy_current_and_implicit_step_closes_power_balance():
     assert abs(state.generalized_currents_A[1]) > 1.0e-3
     assert worst_balance < 1.0e-7
     assert output.resistive_loss_W >= 0.0
-    assert motor.diagnostics()["passive"] is True
-    assert motor.diagnostics()["has_motional_v_cross_b"] is True
+    assert motor.Diagnostics()["passive"] is True
+    assert motor.Diagnostics()["has_motional_v_cross_b"] is True
 
 
 def test_cogging_coenergy_drives_torque_and_is_in_power_balance():
@@ -156,22 +156,22 @@ def test_cogging_coenergy_drives_torque_and_is_in_power_balance():
         expected, rel=2.0e-9
     )
 
-    state = motor.initial_state(rotor_angle_rad=theta, rotor_speed_rad_s=10.0)
+    state = motor.InitialState(rotor_angle_rad=theta, rotor_speed_rad_s=10.0)
     command = MotorROMInput(np.array((0.0,)))
     worst_balance = 0.0
     for _ in range(100):
         state, output = motor.Step(state, command, 1.0e-6)
         worst_balance = max(worst_balance, abs(output.energy_balance_residual_W))
     assert worst_balance < 1.0e-7
-    assert motor.diagnostics()["has_cogging_coenergy"] is True
+    assert motor.Diagnostics()["has_cogging_coenergy"] is True
 
 
 def test_temperature_scaling_thermal_state_and_end_effects_preserve_passivity():
     motor = _motor(motion=False, thermal=True)
-    cold = motor.resistance(0.0, 293.15)
-    hot = motor.resistance(0.0, 393.15)
+    cold = motor.Resistance(0.0, 293.15)
+    hot = motor.Resistance(0.0, 393.15)
     np.testing.assert_allclose(hot, 1.39 * cold, rtol=1.0e-14)
-    state = motor.initial_state(phase_currents_A=(10.0,), temperature_K=293.15)
+    state = motor.InitialState(phase_currents_A=(10.0,), temperature_K=293.15)
     next_state, output = motor.Step(
         state,
         MotorROMInput(np.array((0.0,)), ambient_temperature_K=293.15),
@@ -217,7 +217,7 @@ def test_functional_hysteresis_state_is_carried_by_time_domain_rom():
         inertia_kg_m2=base.inertia_kg_m2,
         hysteresis_port=_FunctionalHysteresis(base.ports.n_generalized),
     )
-    state = motor.initial_state(phase_currents_A=(1.0,))
+    state = motor.InitialState(phase_currents_A=(1.0,))
     assert state.hysteresis_state == 1
     next_state, output = motor.Step(
         state, MotorROMInput(np.array((1.0,))), 1.0e-5
@@ -249,7 +249,7 @@ def test_hysteresis_state_is_committed_at_the_accepted_step_state():
         inertia_kg_m2=base.inertia_kg_m2,
         hysteresis_port=_AcceptedStateHysteresis(),
     )
-    state = motor.initial_state(phase_currents_A=(0.0,))
+    state = motor.InitialState(phase_currents_A=(0.0,))
     next_state, _ = motor.Step(
         state, MotorROMInput(np.array((100.0,))), 1.0e-3, tolerance=1.0
     )
@@ -284,7 +284,7 @@ def test_hysteresis_nonfinite_or_negative_dissipation_fails_loud():
         hysteresis_port=BadHysteresis(),
     )
     with pytest.raises(ValueError, match="must be non-negative"):
-        motor.initial_state(phase_currents_A=(0.0,))
+        motor.InitialState(phase_currents_A=(0.0,))
 
 
 @dataclass
@@ -329,7 +329,7 @@ def test_hybrid_vim_factory_requires_passive_realization_when_sibc_is_active():
         time_domain_eddy_inductance_H=np.array([[0.015]]),
         **kwargs,
     )
-    assert motor.diagnostics()["passive"] is True
+    assert motor.Diagnostics()["passive"] is True
 
 
 def test_npz_export_preserves_platform_neutral_port_and_angle_arrays(tmp_path):
@@ -342,8 +342,8 @@ def test_npz_export_preserves_platform_neutral_port_and_angle_arrays(tmp_path):
 
     loaded = LoadAnglePeriodicMotorROM(path)
     for angle in (0.0, 0.37, 2.41):
-        np.testing.assert_allclose(loaded.inductance(angle), motor.inductance(angle))
+        np.testing.assert_allclose(loaded.Inductance(angle), motor.Inductance(angle))
         np.testing.assert_allclose(
-            loaded.resistance(angle, 310.0), motor.resistance(angle, 310.0)
+            loaded.Resistance(angle, 310.0), motor.Resistance(angle, 310.0)
         )
-        np.testing.assert_allclose(loaded.pm_flux(angle), motor.pm_flux(angle))
+        np.testing.assert_allclose(loaded.PermanentMagnetFlux(angle), motor.PermanentMagnetFlux(angle))

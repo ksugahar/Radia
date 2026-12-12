@@ -149,7 +149,7 @@ def settling_reference(model, inductance, resistance, inertia, friction, offset)
     speed_kp, speed_ki = (2 * inertia * ws - friction) / kt, inertia * ws**2 / kt
     speed_target = 10.
     limit = 8.
-    state = model.initial_state()
+    state = model.InitialState()
     speed_integral = 0.
     current_integral = np.zeros(2)
     trace = []
@@ -166,7 +166,7 @@ def settling_reference(model, inductance, resistance, inertia, friction, offset)
             speed_integral += dt * speed_ki * speed_error
         current_error = np.array([0., iq]) - current
         current_integral += dt * current_ki * current_error
-        emf = omega * model.pm_flux(angle, derivative=1)
+        emf = omega * model.PermanentMagnetFlux(angle, derivative=1)
         voltage = (current_kp * current_error + current_integral) @ basis + emf
         state, output = model.Step(state, MotorROMInput(voltage), dt)
         angle = state.rotor_angle_rad
@@ -230,11 +230,11 @@ def replay(path, *, settle=False):
     for angle in angles:
         basis = np.stack((np.cos(angle + sample_offset - PHASE), -np.sin(angle + sample_offset - PHASE)))
         currents = dq @ basis
-        predicted_flux.append(currents @ model.inductance(angle).T + model.pm_flux(angle))
+        predicted_flux.append(currents @ model.Inductance(angle).T + model.PermanentMagnetFlux(angle))
         prescribed.append([model.TorqueComponents(angle, row)["total"] for row in currents])
     # Cascaded proportional speed and current loops; saturation keeps requests in the fixture range.
     dt = 1e-5
-    state = model.initial_state()
+    state = model.InitialState()
     imposed = []
     angle = speed = 0.
     for k in range(400):
@@ -244,7 +244,7 @@ def replay(path, *, settle=False):
         angle += dt * speed
         imposed.append([k * dt + dt, angle, speed, *current, motor_torque])
     voltage_replay = []
-    voltage_state = model.initial_state()
+    voltage_state = model.InitialState()
     for k in range(400):
         voltage = -0.1 * np.sin(voltage_state.rotor_angle_rad + offset - PHASE)
         voltage_state, outputs = model.Step(voltage_state, MotorROMInput(voltage), dt)

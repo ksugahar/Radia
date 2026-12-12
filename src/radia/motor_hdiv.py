@@ -144,7 +144,7 @@ class HDivReducedMotor:
         plus = self.SolveAngle(float(rotor_angle)+delta, field_global)
         return (plus.coenergy_J-minus.coenergy_J)/(2.0*delta)
 
-    def sweep(self, rotor_angles, field_global, *, maxwell_radius: float,
+    def Sweep(self, rotor_angles, field_global, *, maxwell_radius: float,
               circle_points: int = 1440,
               energy_delta_angle: float = math.radians(0.25)) -> dict:
         """Run a mechanical-angle sweep with three independent torque reads."""
