@@ -598,6 +598,18 @@
     "native-field": {
       "description": "Native API, field and integration tests requiring the compiled Radia or NGSolve runtime.",
       "paths": [
+        "tests/coil_from_cad/test_intra_package_imports.py",
+        "tests/coil_from_cad/test_keiko_outsideline_centerline.py",
+        "tests/test_b3d_shim_wire_traversal.py",
+        "tests/test_beak_fin_generator_reach.py",
+        "tests/test_equivalence_source.py",
+        "tests/test_filaments_from_shape.py",
+        "tests/test_hdiv_gpu_curved_device.py",
+        "tests/test_hdiv_gpu_hex_device.py",
+        "tests/test_kelvin_source.py",
+        "tests/test_mkl_torch_coexistence.py",
+        "tests/test_peec_oriented_box.py",
+        "tests/test_prima_export.py",
         "tests/coil_from_cad/test_predicate_boundaries.py",
         "tests/test_biot_savart.py",
         "tests/test_coil_topology.py",
