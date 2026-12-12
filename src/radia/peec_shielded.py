@@ -161,7 +161,7 @@ class ShieldedPEECSolver(PEECCircuitSolver):
 
         return Z_port
 
-    def frequency_sweep(self, freqs, Zs_func=None):
+    def FrequencySweep(self, freqs, Zs_func=None):
         """Compute port impedance over a frequency range with shield coupling.
 
         At each frequency, computes Delta_Z_shield from BEM solution.

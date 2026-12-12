@@ -20,7 +20,7 @@ def test_prima_series_model_is_exact_for_any_order(order):
     solver = PEECAnalysisSolver()
     solver.SetPEECMatrices(inductance, resistance)
     solver.SetReductionOrder(order)
-    solver.build()
+    solver.Build()
     reduced = solver._reduced
     q = reduced["Q"]
     np.testing.assert_allclose(q.T @ resistance @ q, np.eye(reduced["order"]), atol=1e-10)
@@ -28,7 +28,7 @@ def test_prima_series_model_is_exact_for_any_order(order):
     assert reduced["L_series"] == pytest.approx(inductance.sum(), rel=1e-13)
 
     frequencies = np.array([0.0, 1.0e3, 1.0e5])
-    result = solver.solve_frequency(frequencies)
+    result = solver.SolveFrequency(frequencies)
     expected = np.trace(resistance) + 2j * np.pi * frequencies * inductance.sum()
     np.testing.assert_allclose(result.impedance, expected, rtol=1e-13)
 
@@ -42,7 +42,7 @@ def test_transient_converges_to_the_exact_series_rl_step_response():
         analysis = UnifiedAnalysis()
         analysis.SetPEECModel(inductance, resistance, reduction_order=4)
         time = np.linspace(0.0, 5.0 * tau, steps + 1)
-        result = analysis.transient(time, lambda _t: 1.0, "voltage")
+        result = analysis.Transient(time, lambda _t: 1.0, "voltage")
         exact = (1.0 - np.exp(-time / tau)) / r_total
         errors.append(np.max(np.abs(result.current - exact)) * r_total)
     assert errors[-1] < 1.0e-3
@@ -58,12 +58,12 @@ def test_build_fails_loudly_on_invalid_matrices():
     skew[0, 1] += 1.0e-6
     solver.SetPEECMatrices(skew, resistance)
     with pytest.raises(ValueError, match="symmetric"):
-        solver.build()
+        solver.Build()
     negative = resistance.copy()
     negative[0, 0] = -1.0
     solver.SetPEECMatrices(inductance, negative)
     with pytest.raises(ValueError, match="positive definite"):
-        solver.build()
+        solver.Build()
     with pytest.raises(ValueError, match="positive integer"):
         solver.SetReductionOrder(0)
 

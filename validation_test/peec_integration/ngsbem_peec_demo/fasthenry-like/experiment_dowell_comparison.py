@@ -91,7 +91,7 @@ def main():
 
     print("  1a) Frequency sweep: DC resistance only (Zs_func=None)")
     t0 = time.perf_counter()
-    Z_ngbem_dc = ngbem_solver.solve_frequency(key_freqs, mode="mqs", Zs_func=None)
+    Z_ngbem_dc = ngbem_solver.SolveFrequency(key_freqs, mode="mqs", Zs_func=None)
     t_dc_ngbem = time.perf_counter() - t0
     print("      Sweep time: %.4f s" % t_dc_ngbem)
 
@@ -101,7 +101,7 @@ def main():
         thickness, sigma, mu_r=1.0,
     )
     t0 = time.perf_counter()
-    Z_ngbem_dowell = ngbem_solver.solve_frequency(key_freqs, mode="mqs", Zs_func=Zs_func_ngbem)
+    Z_ngbem_dowell = ngbem_solver.SolveFrequency(key_freqs, mode="mqs", Zs_func=Zs_func_ngbem)
     t_dowell_ngbem = time.perf_counter() - t0
     print("      Sweep time: %.4f s" % t_dowell_ngbem)
 

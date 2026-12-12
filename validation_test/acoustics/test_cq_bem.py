@@ -32,7 +32,7 @@ def _worst_frequency_error():
     n = np.arange(N)
     rho = (np.finfo(float).eps ** 0.5) ** (1.0 / N)
     zeta = rho * np.exp(-2j * np.pi * n / N)
-    s = cq.bdf_delta(zeta, "BDF2") / DT
+    s = cq.BackwardDifferentiationFormulaDelta(zeta, "BDF2") / DT
     kappa = 1j * s / C
     mesh, fes = cq._build_sphere_screen(R, 0.4, 3, 7.0)
     u, v = fes.TnT()

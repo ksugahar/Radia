@@ -19,8 +19,8 @@ def test_complex_k_series_matches_real_soft_sphere():
 
 def test_bdf_delta_values():
     z = 0.3 + 0.1j
-    np.testing.assert_allclose(cq.bdf_delta(z, "BDF1"), 1 - z)
-    np.testing.assert_allclose(cq.bdf_delta(z, "BDF2"), 1.5 - 2 * z + 0.5 * z**2)
+    np.testing.assert_allclose(cq.BackwardDifferentiationFormulaDelta(z, "BDF1"), 1 - z)
+    np.testing.assert_allclose(cq.BackwardDifferentiationFormulaDelta(z, "BDF2"), 1.5 - 2 * z + 0.5 * z**2)
 
 
 def test_complex_k_series_finite_at_complex_k():

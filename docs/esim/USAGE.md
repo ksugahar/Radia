@@ -241,7 +241,7 @@ temperature update. A two-dimensional LUT is not a substitute for additional
 state variables required by hysteresis, rotational magnetization, or a genuinely
 two/three-dimensional corner cell problem.
 
-The converged Gram can be passed to `CoupledHDivHybridVIMSystem.solve_frequency`
+The converged Gram can be passed to `CoupledHDivHybridVIMSystem.SolveFrequency`
 for a fixed HDiv-MMM magnetic operator. A simultaneous outer iteration that
 also updates the ordinary nonlinear HDiv constitutive operator is not yet a
 one-call API; it must not be described as completed production functionality.

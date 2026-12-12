@@ -92,12 +92,12 @@ def round_wire_anchor(sigma, order, maxh_over_delta):
                       air_pad=20.0 * a, maxh_air=0.5 * a, order=order,
                       exterior_potential=exterior)
         currents = [SolveCutPatch(face, axial_E_field=drive,
-                                    **common).total_current()
+                                    **common).TotalCurrent()
                     for drive in (0.0 + 0j, 1.0 + 0j)]
         drive = (1.0 - currents[0]) / (currents[1] - currents[0])
         patch = SolveCutPatch(face, axial_E_field=drive, **common)
-        current = patch.total_current()
-        resistance = 2.0 * patch.total_loss() / abs(current) ** 2
+        current = patch.TotalCurrent()
+        resistance = 2.0 * patch.TotalLoss() / abs(current) ** 2
         k = np.sqrt(-1j * omega * MU0 * sigma)
         exact = float(((k / (2.0 * np.pi * a * sigma))
                        * jv(0, k * a) / jv(1, k * a)).real)
@@ -165,12 +165,12 @@ def main():
         t0 = time.perf_counter()
         solution = SolveCutPatch(face, x_cut=None, air_pad=pad_mm * 1e-3,
                                    **common)
-        scale = 1.0 / abs(solution.total_current()) ** 2
-        total = solution.total_loss() * scale
+        scale = 1.0 / abs(solution.TotalCurrent()) ** 2
+        total = solution.TotalLoss() * scale
         controls.append({
             "air_pad_mm": pad_mm, "ndof": solution.ndof,
             "seconds": time.perf_counter() - t0,
-            "recovered_current_A": abs(solution.total_current()),
+            "recovered_current_A": abs(solution.TotalCurrent()),
             "total_loss_W_per_m": total,
             "beak_loss_fraction": solution.LossBeyond(BEAK_X_M) * scale / total,
             "tip_loss_fraction": solution.LossBeyond(TIP_X_M) * scale / total,
@@ -224,7 +224,7 @@ def main():
         left = SolveCutPatch(face, x_cut=lo, side="low",
                                air_pad=args.patch_pad_mm * 1e-3, **common)
         band = float(np.sum(surface_loss[(xy[:, 0] >= lo) & (xy[:, 0] < hi)]))
-        total = right.LossBeyond(hi) + left.total_loss() + band
+        total = right.LossBeyond(hi) + left.TotalLoss() + band
         composite.append({
             "outer_band_mm": [lo_mm, hi_mm],
             "outer_band_share": band / total,

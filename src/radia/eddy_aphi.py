@@ -61,7 +61,7 @@ class EddyAPhiResult:
     conductor: str
     scale: complex
 
-    def current_density(self):
+    def CurrentDensity(self):
         """``J = -j omega sigma (A + grad Vt)`` at unit terminal current."""
         import ngsolve as ng
 
@@ -69,7 +69,7 @@ class EddyAPhiResult:
         return (-1j * omega * self.sigma_S_per_m
                 * (self.gf_A + ng.grad(self.gf_V)) * self.scale)
 
-    def flux_density(self):
+    def FluxDensity(self):
         """``B = curl A`` as a CoefficientFunction."""
         import ngsolve as ng
 
@@ -233,7 +233,7 @@ def OhmicLoss(result):
     """Volume loss ``int |J|^2 / (2 sigma)`` at the rescaled unit current."""
     import ngsolve as ng
 
-    j_field = result.current_density()
+    j_field = result.CurrentDensity()
     return float(ng.Integrate(
         (j_field * ng.Conj(j_field)).real / (2.0 * result.sigma_S_per_m),
         result.mesh, definedon=result.mesh.Materials(result.conductor)).real)

@@ -86,9 +86,9 @@ def main():
     freqs = np.array([100, 1e3, 1e4, 1e5, 1e6, 1e7])
 
     print("  Solving for each mode...")
-    Z_mqs = solver.solve_frequency(freqs, mode='mqs')
-    Z_full = solver.solve_frequency(freqs, mode='full')
-    Z_stab = solver.solve_frequency(freqs, mode='stabilized')
+    Z_mqs = solver.SolveFrequency(freqs, mode='mqs')
+    Z_full = solver.SolveFrequency(freqs, mode='full')
+    Z_stab = solver.SolveFrequency(freqs, mode='stabilized')
 
     R_mqs = np.real(Z_mqs)
     R_full = np.real(Z_full)

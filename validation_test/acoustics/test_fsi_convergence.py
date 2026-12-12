@@ -37,7 +37,7 @@ def _sweep():
         errs = {1: [], 2: []}
         ndof = {1: [], 2: []}
         for h in MAXH:
-            mesh = fsi.sphere_mesh(R, maxh=h)
+            mesh = fsi.BuildSphereMesh(R, maxh=h)
             for p in (1, 2):
                 s = fsi.FluidStructureInteractionDirichletToNeumannSolve(mesh, K, cL=MAT["cL"], cT=MAT["cT"],
                                       rho_s=MAT["rho_s"], order=p, obs=OBS)

@@ -62,9 +62,9 @@ class FastHenryParser:
     }
 
     def __init__(self):
-        self.reset()
+        self.Reset()
 
-    def reset(self):
+    def Reset(self):
         """Reset parser state."""
         self.unit_scale = 1.0  # Default: meters
         self.unit_name = 'm'
@@ -128,7 +128,7 @@ class FastHenryParser:
         with open(filename, 'r') as f:
             lines = f.readlines()
 
-        self.reset()
+        self.Reset()
         self._current_file_dir = os.path.dirname(os.path.abspath(filename))
         self._parse_lines(lines)
 
@@ -140,7 +140,7 @@ class FastHenryParser:
             text: FastHenry format text
         """
         lines = text.splitlines(keepends=True)
-        self.reset()
+        self.Reset()
         self._current_file_dir = os.getcwd()
         self._parse_lines(lines)
 

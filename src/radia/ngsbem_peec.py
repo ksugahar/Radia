@@ -31,7 +31,7 @@ Usage:
     solver.Assemble()
 
     freqs = np.logspace(1, 6, 50)
-    Z = solver.solve_frequency(freqs, mode='full')
+    Z = solver.SolveFrequency(freqs, mode='full')
 
 Part of Radia project
 """
@@ -126,7 +126,7 @@ def ComputeDowellInductanceFactor(xi):
 
 
 def BuildDowellSurfaceImpedanceFunction(n_loop, R_dc_per_edge, thickness, sigma, mu_r=1.0):
-    """Create Dowell Zs_func callable for use with solve_frequency(Zs_func=...).
+    """Create Dowell Zs_func callable for use with SolveFrequency(Zs_func=...).
 
     The Dowell formula gives the AC resistance factor F_R(xi) where
     xi = d/(2*delta), d = thickness, delta = skin depth = sqrt(2/(w*mu*sigma)).
@@ -314,7 +314,7 @@ class NGBEMPEECSolver:
         """Assemble L, P, Q_0, M_LS, R matrices using ngsbem.
 
         This is the main computation step. Call once, then use
-        solve_frequency() for multiple frequency sweeps.
+        SolveFrequency() for multiple frequency sweeps.
 
         Assembles:
         - L: mu_0 * LaplaceSL(HDivSurface) — inductance
@@ -515,7 +515,7 @@ class NGBEMPEECSolver:
         R_per_edge = R_sheet * mean_edge_length / w_eff
         return np.full(self.n_loop, R_per_edge)
 
-    def solve_frequency(self, freqs, mode='mqs', Zs_func=None):
+    def SolveFrequency(self, freqs, mode='mqs', Zs_func=None):
         """Compute port impedance Z(f) over a frequency range.
 
         Args:
@@ -532,7 +532,7 @@ class NGBEMPEECSolver:
             Z_port: Complex impedance array, shape (len(freqs),)
         """
         if self.L is None:
-            raise RuntimeError("Call assemble() before solve_frequency()")
+            raise RuntimeError("Call assemble() before SolveFrequency()")
 
         freqs = np.asarray(freqs, dtype=float)
         Z_port = np.zeros(len(freqs), dtype=complex)
@@ -842,7 +842,7 @@ def ComputeVectorPotential(solver, I_loop, obs_points):
     Args:
         solver: NGBEMPEECSolver instance (must be assembled)
         I_loop: Complex array (n_loop,) of edge current coefficients
-                (from SolveLoopStar or solve_frequency)
+                (from SolveLoopStar or SolveFrequency)
         obs_points: Array of observation points, shape (N, 3) [m]
 
     Returns:

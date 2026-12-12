@@ -8531,7 +8531,7 @@ class CoupledHDivHybridVIMSystem:
             result["operator"] = op
         return result
 
-    def solve_frequency(
+    def SolveFrequency(
         self,
         frequency_hz: float,
         *,
@@ -8823,7 +8823,7 @@ class CoupledHDivHybridVIMSystem:
                 "from eddy_block_roles"
             )
         keep, eliminate = self.adjacency_class_block_partition()
-        return self.solve_frequency(
+        return self.SolveFrequency(
             frequency_hz,
             mixed_galerkin_keep_blocks=keep,
             mixed_galerkin_eliminate_blocks=eliminate,
@@ -10691,7 +10691,7 @@ def SolveCoupledLocalESIMSurfaceVIM(
     converged = False
     for iteration in range(1, outer_max_iterations + 1):
         solved_gram = current_gram
-        mixed_solution = system.solve_frequency(
+        mixed_solution = system.SolveFrequency(
             frequency,
             magnetic_operator=magnetic_operator,
             magnetic_rhs=magnetic_rhs,

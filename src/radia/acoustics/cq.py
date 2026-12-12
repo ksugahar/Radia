@@ -19,7 +19,7 @@ import numpy as np
 from scipy.special import eval_legendre, hankel1, jv
 
 
-def bdf_delta(zeta, method="BDF2"):
+def BackwardDifferentiationFormulaDelta(zeta, method="BDF2"):
     """BDF generating function delta(zeta) for the CQ Laplace nodes s = delta/dt."""
     values = np.asarray(zeta, dtype=complex)
     if not np.all(np.isfinite(values)):
@@ -94,7 +94,7 @@ def _cq_grid(sample_count, time_step, sound_speed, method):
     index = np.arange(sample_count)
     radius = np.finfo(float).eps ** (1.0 / (2.0 * sample_count))
     zeta = radius * np.exp(-2j * np.pi * index / sample_count)
-    nodes = bdf_delta(zeta, method) / time_step
+    nodes = BackwardDifferentiationFormulaDelta(zeta, method) / time_step
     return {
         "backend": "numpy",
         "cq_radius": float(radius),

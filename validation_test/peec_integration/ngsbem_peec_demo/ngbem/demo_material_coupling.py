@@ -66,7 +66,7 @@ def main():
 
     # --- Case 1: Air only ---
     freqs = np.array([100.0, 1e3, 10e3, 100e3])
-    Z_air = solver.solve_frequency(freqs, mode='mqs')
+    Z_air = solver.SolveFrequency(freqs, mode='mqs')
 
     # --- Case 2: +Ferrite (analytical) ---
     mu_r = 1000.0

@@ -345,7 +345,7 @@ class PEECCircuitSolver:
         Z_mat = np.array(self._solver.solve_z_matrix(freq, Zs_arg))
         return Z_mat[0, 0]
 
-    def frequency_sweep(self, freqs, Zs_func=None):
+    def FrequencySweep(self, freqs, Zs_func=None):
         """
         Compute port impedance over a frequency range.
 
@@ -615,7 +615,7 @@ class PEECCircuitSolver:
             return []
 
         freqs = np.logspace(np.log10(freq_min), np.log10(freq_max), n_points)
-        Z_sweep = self.frequency_sweep(freqs)
+        Z_sweep = self.FrequencySweep(freqs)
         im_Z = Z_sweep.imag
 
         # Find zero crossings of Im(Z)

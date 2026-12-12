@@ -200,7 +200,7 @@ R = Z.real                         # Resistance [Ohm]
 
 # Frequency sweep
 freqs = np.logspace(3, 9, 100)     # 1 kHz to 1 GHz
-Z_sweep = solver.frequency_sweep(freqs)
+Z_sweep = solver.FrequencySweep(freqs)
 ```
 
 ## With Surface Impedance (Skin Effect)
@@ -223,7 +223,7 @@ def circular_sibc(freq, radius, sigma, mu_r=1.0):
 def Zs_func(freq):
     return np.array([circular_sibc(freq, 0.5e-3, 5.8e7)] * n_seg)
 
-Z_sweep = solver.frequency_sweep(freqs, Zs_func=Zs_func)
+Z_sweep = solver.FrequencySweep(freqs, Zs_func=Zs_func)
 ```
 
 ## Solver Methods

@@ -138,7 +138,7 @@ def solve_level(mesh, ext_radius, ext_z, radius_mm, frequency, sigma, order, mod
     res = solve_axisym_ring(mesh, conductor="conductor", frequency_hz=frequency, sigma=sigma, order=order,
                             exterior_radius=ext_radius, exterior_center_z=ext_z, exterior_modes=modes)
     seconds = time.perf_counter() - t0
-    total = res.total_loss()
+    total = res.TotalLoss()
     beak = res.LossBeyond((radius_mm + ROOT_X_MM)*1e-3)
     tip = res.LossBeyond((radius_mm + TIP_X_MM)*1e-3)
     scale = 0.5*res.resistance_ohm/total

@@ -298,7 +298,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
 
     rows = []
     for frequency in args.frequencies:
-        direct_solution = mixed.solve_frequency(
+        direct_solution = mixed.SolveFrequency(
             frequency,
             solver=args.mixed_solver,
         )

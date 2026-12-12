@@ -167,7 +167,7 @@ class PatchSolution:
     axial_E_field_V_per_m: complex
     boundary_data_error: float | None
 
-    def current_density(self):
+    def CurrentDensity(self):
         """``J = sigma (E0 - j omega A)`` inside the conductor."""
         import ngsolve as ng
 
@@ -179,7 +179,7 @@ class PatchSolution:
         """``|J|^2 / (2 sigma)``: time-average watts per cubic metre."""
         import ngsolve as ng
 
-        j = self.current_density()
+        j = self.CurrentDensity()
         return (j * ng.Conj(j)).real / (2.0 * self.sigma_S_per_m)
 
     def LossBeyond(self, x_m):
@@ -191,7 +191,7 @@ class PatchSolution:
             self.mesh, definedon=self.mesh.Materials(self.conductor),
             order=10).real)
 
-    def total_loss(self):
+    def TotalLoss(self):
         """Dissipation per unit length in the whole patched conductor."""
         import ngsolve as ng
 
@@ -199,12 +199,12 @@ class PatchSolution:
             self.LossDensity(), self.mesh,
             definedon=self.mesh.Materials(self.conductor), order=10).real)
 
-    def total_current(self):
+    def TotalCurrent(self):
         """Axial current carried by the patched conductor, in amperes."""
         import ngsolve as ng
 
         return complex(ng.Integrate(
-            self.current_density(), self.mesh,
+            self.CurrentDensity(), self.mesh,
             definedon=self.mesh.Materials(self.conductor), order=10))
 
 

@@ -134,7 +134,7 @@ def main():
         seconds = time.perf_counter() - t0
         # The loss split that the delivery gate compares, measured in the
         # volume rather than on a surface band.
-        j_field = result.current_density()
+        j_field = result.CurrentDensity()
         loss_density = (j_field * ng.Conj(j_field)).real / (2.0 * args.sigma)
         mid = ng.IfPos((ng.z - (z_lo + 0.35 * length))
                        * ((z_lo + 0.65 * length) - ng.z), 1.0, 0.0)

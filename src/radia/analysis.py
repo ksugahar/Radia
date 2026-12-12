@@ -205,7 +205,7 @@ class AnalysisSolver(ABC):
         self._is_built = False
 
     @abstractmethod
-    def build(self) -> bool:
+    def Build(self) -> bool:
         """Build the system matrices."""
         pass
 
@@ -215,7 +215,7 @@ class AnalysisSolver(ABC):
         pass
 
     @abstractmethod
-    def solve_frequency(self, frequencies: np.ndarray) -> FrequencyResult:
+    def SolveFrequency(self, frequencies: np.ndarray) -> FrequencyResult:
         """Perform frequency response analysis."""
         pass
 
@@ -397,7 +397,7 @@ class PEECAnalysisSolver(AnalysisSolver):
 
         self._is_built = False
 
-    def build(self) -> bool:
+    def Build(self) -> bool:
         """Build the PRIMA-reduced series model from the PEEC matrices.
 
         Fails loudly on non-symmetric or indefinite input instead of
@@ -488,7 +488,7 @@ class PEECAnalysisSolver(AnalysisSolver):
             inductance=L_dc
         )
 
-    def solve_frequency(self, frequencies: np.ndarray) -> FrequencyResult:
+    def SolveFrequency(self, frequencies: np.ndarray) -> FrequencyResult:
         """
         Perform frequency response analysis of the PRIMA-reduced series model.
 
@@ -507,7 +507,7 @@ class PEECAnalysisSolver(AnalysisSolver):
         t_start = time.time()
 
         if not self._is_built:
-            self.build()
+            self.Build()
 
         frequencies = np.asarray(frequencies)
         n_freq = len(frequencies)
@@ -1072,7 +1072,7 @@ class PEECAnalysisSolver(AnalysisSolver):
         t_start = time_module.time()
 
         if not self._is_built:
-            self.build()
+            self.Build()
         if v_or_i not in ('v', 'i'):
             raise ValueError("v_or_i must be 'v' or 'i'")
 
@@ -1136,17 +1136,17 @@ class UnifiedAnalysis:
         >>> analysis.SetPEECModel(L, R)
         >>>
         >>> # Static analysis
-        >>> result = analysis.static()
+        >>> result = analysis.Static()
         >>> print(f"DC Resistance: {result.resistance:.3e} Ohm")
         >>>
         >>> # Frequency sweep
         >>> freqs = np.logspace(0, 6, 100)  # 1 Hz to 1 MHz
-        >>> result = analysis.frequency_sweep(freqs)
+        >>> result = analysis.FrequencySweep(freqs)
         >>>
         >>> # Transient analysis
         >>> time = np.linspace(0, 1e-3, 1000)  # 1 ms
         >>> voltage = lambda t: 1.0 if t > 0 else 0.0  # Step function
-        >>> result = analysis.transient(time, voltage)
+        >>> result = analysis.Transient(time, voltage)
     """
 
     def __init__(self):
@@ -1185,13 +1185,13 @@ class UnifiedAnalysis:
         self._solver.SetConductivity(sigma)
         self._solver.SetSkinEffectModel(use_dowell, height=conductor_height)
 
-    def static(self) -> StaticResult:
+    def Static(self) -> StaticResult:
         """Perform static (DC) analysis."""
         if not self._is_configured:
             raise RuntimeError("Model not configured. Call SetPEECModel() first.")
         return self._solver.SolveStatic()
 
-    def frequency_sweep(self, frequencies: np.ndarray) -> FrequencyResult:
+    def FrequencySweep(self, frequencies: np.ndarray) -> FrequencyResult:
         """
         Perform frequency response analysis.
 
@@ -1203,9 +1203,9 @@ class UnifiedAnalysis:
         """
         if not self._is_configured:
             raise RuntimeError("Model not configured. Call SetPEECModel() first.")
-        return self._solver.solve_frequency(frequencies)
+        return self._solver.SolveFrequency(frequencies)
 
-    def transient(self, time: np.ndarray,
+    def Transient(self, time: np.ndarray,
                   excitation: Callable[[float], float],
                   excitation_type: str = 'voltage') -> TransientResult:
         """
