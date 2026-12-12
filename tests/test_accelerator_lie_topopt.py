@@ -353,7 +353,7 @@ def test_design_orbit_exposes_continuous_global_xyz_frame_and_h_of_s():
     )
 
     np.testing.assert_allclose(orbit.arc_length_stations, stations, atol=0.0)
-    np.testing.assert_allclose(orbit.position_at(stations), positions, atol=2.0e-15)
+    np.testing.assert_allclose(orbit.PositionAtArcLength(stations), positions, atol=2.0e-15)
     np.testing.assert_allclose(orbit.TangentAt(stations), tangents, atol=2.0e-15)
     # Counter-clockwise about bend_axis=+y bends toward +x: h < 0.
     np.testing.assert_allclose(

@@ -55,9 +55,9 @@ def scenario_polygon_dc():
     h = 3 * MM
     verts = [(-w/2, -h/2), (w/2, -h/2), (w/2, h/2), (-w/2, h/2)]
     profile = PolygonProfile(verts)
-    print(f"         PolygonProfile.total_area = {profile.total_area():.6e}  "
+    print(f"         PolygonProfile.TotalArea = {profile.TotalArea():.6e}  "
           f"(expected {w*h:.6e})")
-    assert abs(profile.total_area() - w * h) / (w * h) < 1e-9
+    assert abs(profile.TotalArea() - w * h) / (w * h) < 1e-9
 
     coil = (CoilBuilder(current=100.0)
             .SetStart([0, 0, 0])
@@ -80,8 +80,8 @@ def scenario_b123d_rect_face():
     face = Rectangle(5 * MM, 3 * MM).face()
     profile = ProfileFrombuild123dFace(face, n_per_edge=8)
     print(f"         face.area = {face.area:.6e}")
-    print(f"         PolygonProfile.total_area = {profile.total_area():.6e}")
-    rel = abs(profile.total_area() - face.area) / face.area
+    print(f"         PolygonProfile.TotalArea = {profile.TotalArea():.6e}")
+    rel = abs(profile.TotalArea() - face.area) / face.area
     print(f"         relative area error = {rel*100:.3f}%")
     assert rel < 1e-6, f"Area mismatch {rel}"
     print("         OK: polygon area matches CAD")
@@ -107,8 +107,8 @@ def scenario_b123d_loft():
     import numpy as _np
     circle_ideal = _np.pi * (2.5 * MM) ** 2
     print(f"         circle area capture: "
-          f"{p1.total_area() / circle_ideal * 100:.2f}% of true")
-    assert p1.total_area() / circle_ideal > 0.99, \
+          f"{p1.TotalArea() / circle_ideal * 100:.2f}% of true")
+    assert p1.TotalArea() / circle_ideal > 0.99, \
         "auto n_per_edge for curved edges should give >99% area capture"
 
     coil = (CoilBuilder(current=100.0)

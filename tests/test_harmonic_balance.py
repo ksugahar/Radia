@@ -100,7 +100,7 @@ def test_play_state_is_committed_only_after_acceptance_and_cycle_loss_is_positiv
     for value in field:
         h = np.array([value])
         flux.append(4.0e-7 * np.pi * play.M(h, committed)[0])
-        committed = play.advance(h, committed)
+        committed = play.Advance(h, committed)
     metrics = ComputeHysteresisCycleMetrics(field, np.asarray(flux))
 
     assert metrics.passive_orientation

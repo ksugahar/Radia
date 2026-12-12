@@ -57,7 +57,7 @@ def _solve_motor_hdiv_reduced(
         ReportProgress(
             "MOTOR-HDIV",
             f"Gram built once: ndof={motor.body.ndof}, charges={motor.body.n_charge}")
-        result = motor.sweep(
+        result = motor.Sweep(
             rotor_angles,
             field_global,
             maxwell_radius=maxwell_radius,

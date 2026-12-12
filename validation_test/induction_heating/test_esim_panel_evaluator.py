@@ -71,7 +71,7 @@ def test_invalid_fields(fields):
 @pytest.mark.parametrize('value', [-1+1j, complex(np.nan, 1)])
 def test_bad_direct_cells_rejected(value):
     with pytest.raises(RuntimeError, match='nonfinite or nonpassive'):
-        evaluator(Cell(lambda h: value)).certify([1.])
+        evaluator(Cell(lambda h: value)).Certify([1.])
 
 
 def test_unconverged_direct_cell_rejected():

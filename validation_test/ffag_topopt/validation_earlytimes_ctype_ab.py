@@ -223,7 +223,7 @@ def track_reference_orbit(
         path_length_stations=stations,
     )
     midpoint_s = 0.5 * (stations[:-1] + stations[1:])
-    midpoint_positions = geometric_orbit.position_at(midpoint_s)
+    midpoint_positions = geometric_orbit.PositionAtArcLength(midpoint_s)
     _, midpoint_vertical, _ = geometric_orbit.FrameAt(midpoint_s)
     midpoint_b = np.asarray(
         [magnetic_flux_density(point) for point in midpoint_positions]
