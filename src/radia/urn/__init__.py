@@ -15,7 +15,7 @@ try:
         YAdmittanceURNConfig,
         ActiveBasisRefitConfiguration,
         RefitActiveAdmittanceBases,
-        s_domain_rmse,
+        ScatteringParameterRootMeanSquareError,
         TrainStackedAdmittanceURN,
         TrainAdmittanceURN,
     )
@@ -38,7 +38,7 @@ __all__ = [
     "RefitActiveAdmittanceBases",
     "ReduceAdmittanceURN",
     "RedundantAdmittanceBases",
-    "s_domain_rmse",
+    "ScatteringParameterRootMeanSquareError",
     "TrainStackedAdmittanceURN",
     "TrainURN",
     "TrainAdmittanceURN",

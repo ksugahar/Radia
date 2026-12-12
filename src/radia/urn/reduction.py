@@ -11,9 +11,9 @@ import torch
 
 from .y_admittance_urn import (
     YAdmittanceURN,
-    log_component_rmse,
+    LogComponentRootMeanSquareError,
     RefitActiveAdmittanceBases,
-    s_domain_rmse,
+    ScatteringParameterRootMeanSquareError,
 )
 
 
@@ -107,7 +107,7 @@ def ReduceAdmittanceURN(
     trials = []
     removed = None
     while True:
-        prediction = current.predict(freqs)
+        prediction = current.Predict(freqs)
         if not np.all(np.isfinite(prediction)):
             raise RuntimeError("nonfinite reduction prediction")
         ratio = float(np.max(np.abs(prediction - target) / budget))
@@ -118,8 +118,8 @@ def ReduceAdmittanceURN(
                 "basis_count": current.config.total_basis_functions,
                 "max_uncertainty_ratio": ratio,
                 "accepted": accepted,
-                "s_domain_rmse": s_domain_rmse(prediction, target, z0=model.z0),
-                "log_component_rmse": log_component_rmse(
+                "s_domain_rmse": ScatteringParameterRootMeanSquareError(prediction, target, z0=model.z0),
+                "log_component_rmse": LogComponentRootMeanSquareError(
                     prediction,
                     target,
                     floor=model.z0 * model.config.log_loss_floor_relative,
@@ -132,7 +132,7 @@ def ReduceAdmittanceURN(
             selected = current
         if current.config.total_basis_functions == 1:
             break
-        active = current.active_bases(freqs, threshold=0.0)
+        active = current.ActiveBases(freqs, threshold=0.0)
         duplicate_indices = {i for pair in pairs for i in pair["indices"]}
         pool = [b for b in active if b.basis_index in duplicate_indices] or active
         scores = {}
@@ -145,13 +145,13 @@ def ReduceAdmittanceURN(
                 mask[basis.basis_index] = 0.0
                 without = current(omega, mask=mask).cpu().numpy()
                 if current.config.loss_mode == "log_components":
-                    score = log_component_rmse(
+                    score = LogComponentRootMeanSquareError(
                         without,
                         target,
                         floor=model.z0 * model.config.log_loss_floor_relative,
                     )
                 else:
-                    score = s_domain_rmse(without, target, z0=model.z0)
+                    score = ScatteringParameterRootMeanSquareError(without, target, z0=model.z0)
                 if not np.isfinite(score):
                     raise RuntimeError("nonfinite candidate ablation error")
                 scores[basis.basis_index] = score

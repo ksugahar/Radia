@@ -223,7 +223,7 @@ def ScatteringTransform(z: torch.Tensor, z0: float) -> torch.Tensor:
     return (z - z0_t) / (z + z0_t + _EPS)
 
 
-def s_domain_rmse(
+def ScatteringParameterRootMeanSquareError(
     z_fit: np.ndarray | list[complex],
     z_target: np.ndarray | list[complex],
     *,
@@ -263,7 +263,7 @@ def LogComponentResidual(
     return d_re + 1j * d_im
 
 
-def log_component_rmse(
+def LogComponentRootMeanSquareError(
     z_fit: np.ndarray | list[complex],
     z_target: np.ndarray | list[complex],
     *,
@@ -621,7 +621,7 @@ class YAdmittanceURN(nn.Module):
             raise ValueError("source model must use the same frequency grid")
 
         source_label_to_index = {label: i for i, label in enumerate(source.basis_labels)}
-        source_gates = source.gates().detach().cpu().numpy()
+        source_gates = source.Gates().detach().cpu().numpy()
         with torch.no_grad():
             self.gate_raw.fill_(_raw_for_gate(extra_gate))
             for target_index, label in enumerate(self.basis_labels):
@@ -656,7 +656,7 @@ class YAdmittanceURN(nn.Module):
     def _omega0(self, raw: torch.Tensor) -> torch.Tensor:
         return _positive_range_from_raw(raw, self.omega_min, self.omega_max)
 
-    def gates(self) -> torch.Tensor:
+    def Gates(self) -> torch.Tensor:
         """Return nonnegative dimensionless gates."""
 
         return torch.nn.functional.softplus(self.gate_raw)
@@ -778,7 +778,7 @@ class YAdmittanceURN(nn.Module):
         """Evaluate the fitted admittance ``Y(omega)``."""
 
         basis = self.BasisMatrix(omega, normalize=True)
-        weights = self.gates()[None, :]
+        weights = self.Gates()[None, :]
         if mask is not None:
             weights = weights * mask.to(dtype=torch.float64, device=weights.device)[None, :]
         total = torch.sum(weights.to(torch.complex128) * basis, dim=1)
@@ -796,7 +796,7 @@ class YAdmittanceURN(nn.Module):
         y_floor = torch.as_tensor(self.y_ref * 1.0e-24, dtype=torch.float64, device=y.device)
         return 1.0 / (y + y_floor)
 
-    def loss(self, omega: torch.Tensor, z_target: torch.Tensor) -> tuple[torch.Tensor, dict[str, float]]:
+    def Loss(self, omega: torch.Tensor, z_target: torch.Tensor) -> tuple[torch.Tensor, dict[str, float]]:
         z_pred = self(omega)
         if self.config.loss_mode == "log_components":
             residual = LogComponentResidual(
@@ -811,16 +811,16 @@ class YAdmittanceURN(nn.Module):
         else:
             raise ValueError("loss_mode must be 's_domain' or 'log_components'")
         loss_fit = ComputeComplexSmoothL1Norm(residual, self.config.huber_delta)
-        loss_sparse = self.config.sparsity_weight * torch.mean(self.gates())
+        loss_sparse = self.config.sparsity_weight * torch.mean(self.Gates())
         loss = loss_fit + loss_sparse
         return loss, {
             "loss": float(loss.detach().cpu()),
             "loss_fit": float(loss_fit.detach().cpu()),
             "loss_sparse": float(loss_sparse.detach().cpu()),
-            "mean_gate": float(torch.mean(self.gates()).detach().cpu()),
+            "mean_gate": float(torch.mean(self.Gates()).detach().cpu()),
         }
 
-    def predict(self, freqs_hz: np.ndarray | list[float]) -> np.ndarray:
+    def Predict(self, freqs_hz: np.ndarray | list[float]) -> np.ndarray:
         freqs = _as_1d_float64(freqs_hz, "freqs_hz")
         omega = torch.tensor(2.0 * np.pi * freqs, dtype=torch.float64)
         with torch.no_grad():
@@ -850,7 +850,7 @@ class YAdmittanceURN(nn.Module):
         """Return current physical parameters in basis order."""
 
         summaries: list[dict[str, float | int | str]] = []
-        gates = self.gates().detach().cpu().numpy()
+        gates = self.Gates().detach().cpu().numpy()
         param_iters = self._parameter_values_by_type()
         for basis_index, (basis_type, local_index) in enumerate(self.basis_labels):
             params = dict(param_iters[basis_type][local_index])
@@ -865,7 +865,7 @@ class YAdmittanceURN(nn.Module):
             )
         return summaries
 
-    def active_bases(
+    def ActiveBases(
         self,
         freqs_hz: np.ndarray | list[float] | None = None,
         *,
@@ -1017,7 +1017,7 @@ def TrainAdmittanceURN(
 
         def remember_if_best(epoch_number: int) -> None:
             nonlocal best_epoch_loss, best_epoch_state
-            current_loss, current_parts = model.loss(omega, z_target)
+            current_loss, current_parts = model.Loss(omega, z_target)
             current_value = float(current_loss.detach().cpu())
             if current_value < best_epoch_loss:
                 best_epoch_loss = current_value
@@ -1033,7 +1033,7 @@ def TrainAdmittanceURN(
         remember_if_best(0)
         for epoch in range(cfg.n_epochs):
             optimizer.zero_grad()
-            loss, parts = model.loss(omega, z_target)
+            loss, parts = model.Loss(omega, z_target)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=10.0)
             optimizer.step()
@@ -1046,9 +1046,9 @@ def TrainAdmittanceURN(
         if keep_best_epoch and best_epoch_state is not None:
             model.load_state_dict(best_epoch_state)
 
-        final_loss, final_parts = model.loss(omega, z_target)
+        final_loss, final_parts = model.Loss(omega, z_target)
         final_value = float(final_loss.detach().cpu())
-        active_count = len(model.active_bases(freqs))
+        active_count = len(model.ActiveBases(freqs))
         restart_summaries.append(
             {
                 "restart": float(restart + 1),
@@ -1097,19 +1097,19 @@ class StackedYURN:
     sections: list[YAdmittanceURN] = field(default_factory=list)
     training_log: list[dict[str, float]] = field(default_factory=list)
 
-    def predict(self, freqs_hz: np.ndarray | list[float]) -> np.ndarray:
+    def Predict(self, freqs_hz: np.ndarray | list[float]) -> np.ndarray:
         freqs = _as_1d_float64(freqs_hz, "freqs_hz")
         if not self.sections:
             raise RuntimeError("stack has no sections")
         if self.composition == "series":
             total = np.zeros(freqs.shape, dtype=np.complex128)
             for section in self.sections:
-                total = total + section.predict(freqs)
+                total = total + section.Predict(freqs)
             return total
         if self.composition == "parallel":
             total_y = np.zeros(freqs.shape, dtype=np.complex128)
             for section in self.sections:
-                total_y = total_y + 1.0 / section.predict(freqs)
+                total_y = total_y + 1.0 / section.Predict(freqs)
             return 1.0 / total_y
         raise ValueError("composition must be 'series' or 'parallel'")
 
@@ -1183,7 +1183,7 @@ def TrainStackedAdmittanceURN(
                     z_target, z0_value
                 )
                 loss = ComputeComplexSmoothL1Norm(residual, cfg.huber_delta)
-                loss = loss + cfg.sparsity_weight * torch.mean(section.gates())
+                loss = loss + cfg.sparsity_weight * torch.mean(section.Gates())
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(section.parameters(), max_norm=10.0)
                 optimizer.step()
@@ -1215,7 +1215,7 @@ def TrainStackedAdmittanceURN(
                 frozen = frozen + 1.0 / (y_section + _EPS)
             else:
                 frozen = frozen + y_section
-        stack_rmse = s_domain_rmse(stack.predict(freqs), z_arr)
+        stack_rmse = ScatteringParameterRootMeanSquareError(stack.Predict(freqs), z_arr)
         stack.training_log.append(
             {
                 "section": float(section_index),
@@ -1275,7 +1275,7 @@ def RefitActiveAdmittanceBases(
         history: list[dict[str, float]] = []
         for epoch in range(cfg.n_epochs):
             optimizer.zero_grad()
-            loss, parts = model.loss(omega, z_target)
+            loss, parts = model.Loss(omega, z_target)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=10.0)
             optimizer.step()
@@ -1284,7 +1284,7 @@ def RefitActiveAdmittanceBases(
                 parts["epoch"] = float(epoch + 1)
                 history.append(parts)
 
-        final_loss, final_parts = model.loss(omega, z_target)
+        final_loss, final_parts = model.Loss(omega, z_target)
         final_value = float(final_loss.detach().cpu())
         if verbose:
             print(
@@ -1313,9 +1313,9 @@ __all__ = [
     "ActiveBasisRefitConfiguration",
     "ComputeComplexSmoothL1Norm",
     "LogComponentResidual",
-    "log_component_rmse",
+    "LogComponentRootMeanSquareError",
     "RefitActiveAdmittanceBases",
-    "s_domain_rmse",
+    "ScatteringParameterRootMeanSquareError",
     "ScatteringTransform",
     "TrainStackedAdmittanceURN",
     "TrainAdmittanceURN",
