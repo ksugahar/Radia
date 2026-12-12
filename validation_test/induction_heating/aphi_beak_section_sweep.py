@@ -217,7 +217,7 @@ def main():
     if args.output.exists():
         raise FileExistsError(args.output)
 
-    from radia.eddy_axisym_ring import solve_axisym_ring
+    from radia.eddy_axisym_ring import SolveAxisymmetricRing
 
     rows = []
     for factor in args.exterior_factor:
@@ -228,7 +228,7 @@ def main():
                     maxh_air_mm=args.maxh_air_mm, exterior_factor=factor)
                 for frequency in args.frequency_hz:
                     t0 = time.perf_counter()
-                    res = solve_axisym_ring(
+                    res = SolveAxisymmetricRing(
                         mesh, conductor="conductor", frequency_hz=frequency,
                         sigma=args.sigma, order=args.order,
                         exterior_radius=ext_radius,

@@ -573,7 +573,7 @@ class CylindricalMagnet:
         B = self.GetFluxDensity(point)
         return [B[0] / _MU0, B[1] / _MU0, B[2] / _MU0]
 
-    def get_A(self, point: List[float], n_gauss: int = 20) -> List[float]:
+    def GetVectorPotential(self, point: List[float], n_gauss: int = 20) -> List[float]:
         """
         Get vector potential A at observation point.
 
@@ -610,7 +610,7 @@ class CylindricalMagnet:
         # implemented for all magnetization directions.
         if abs(M_local[0]) > 1.0e-15 or abs(M_local[1]) > 1.0e-15:
             raise NotImplementedError(
-                "CylindricalMagnet.get_A() is implemented for AXIAL "
+                "CylindricalMagnet.GetVectorPotential() is implemented for AXIAL "
                 "magnetization only; this magnet has a diametric (transverse "
                 "Mx/My) component whose vector-potential contribution would be "
                 "silently dropped. Use GetFluxDensity() / GetFieldStrength() (implemented for all "

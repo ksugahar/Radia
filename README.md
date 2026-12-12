@@ -182,11 +182,11 @@ Lorentz volume integration, air-side Maxwell stress, time-averaged complex
 phasors, virtual work/coenergy, or a cylindrical air-gap shear estimate:
 
 ```python
-from radia.force import integrate_lorentz_force
+from radia.force import IntegrateLorentzForce
 
 # One quadrature sample: J = 2 MA/m^2 in +z, B = 0.3 T in +y,
 # with 2.5 cm^3 of physical volume. The force points in -x.
-force_n = integrate_lorentz_force(
+force_n = IntegrateLorentzForce(
     [0.0, 0.0, 2.0e6],
     [0.0, 0.3, 0.0],
     2.5e-6,
@@ -195,7 +195,7 @@ print(force_n)  # [-1.5, 0.0, 0.0] N
 ```
 
 Supplying quadrature positions and a pivot to
-`integrate_lorentz_force_and_torque` returns both resultants.
+`IntegrateLorentzForceAndTorque` returns both resultants.
 The [force and torque validation corpus](validation_test/force_validation/README.md)
 records the Lorentz, Maxwell-stress, and virtual-work checks used to verify
 signs and force extraction before attaching them to a production field solve.

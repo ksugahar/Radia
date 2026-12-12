@@ -95,10 +95,10 @@ nfs = NearFieldSource.FromSurfaceMesh(
 )
 ```
 
-### 4.2 From a NGSolve FEM solve — `extract_ngsolve`
+### 4.2 From a NGSolve FEM solve — `ExtractFromNGSolve`
 
 ```python
-nfs = NearFieldSource.extract_ngsolve(
+nfs = NearFieldSource.ExtractFromNGSolve(
     mesh,           # NGSolve mesh (must have the surface as a BND label)
     gf_E=gf_E,      # NGSolve GridFunction(HCurl) on the volume — optional for static
     gf_H=gf_H,      # NGSolve GridFunction(HCurl) on the volume — required
@@ -157,7 +157,7 @@ for a verified end-to-end test.
 └──────────────────────────┬──────────────────────────────────────┘
                            │ gf_H on "nfs_surface" BND
 ┌──────────────────────────┼──────────────────────────────────────┐
-│  nfs = NearFieldSource.extract_ngsolve(                         │
+│  nfs = NearFieldSource.ExtractFromNGSolve(                         │
 │             mesh, gf_H=gf_H,                                    │
 │             surface_label="nfs_surface", omega=0)               │
 │  nfs.save("model.nfs.json")                                     │

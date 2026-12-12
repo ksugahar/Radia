@@ -321,7 +321,7 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
         ProjectSourceTotalHodge,
         _project_source_physical_potential,
         project_source_interface_potential,
-        solve_magnetostatic_mixed_total_reduced_omega_kelvin,
+        SolveMagnetostaticMixedTotalReducedOmegaKelvin,
     )
 
     if source_potential_contract == "surface_trace":
@@ -488,7 +488,7 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
         "total_source_materials": total_source_materials,
     }
     if bh_table is None:
-        result = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        result = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh,
             source_h,
             source_potential,

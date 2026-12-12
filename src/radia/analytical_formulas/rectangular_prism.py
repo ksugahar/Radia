@@ -37,7 +37,7 @@ def _factor_along_c(a: float, b: float, c: float) -> float:
     return value / math.pi
 
 
-def rectangular_prism_demag_factors(
+def RectangularPrismDemagnetizingFactors(
     a: float,
     b: float,
     c: float,

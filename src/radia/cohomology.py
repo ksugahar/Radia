@@ -1,7 +1,7 @@
-"""Pure-Python (gmsh-free) cohomology of a multiply-connected NGSolve/Netgen mesh.
+"""Pure-Python (gmsh-free) ComputeCohomology of a multiply-connected NGSolve/Netgen mesh.
 
-NGSolve/Netgen do not ship a homology/cohomology solver, and the legacy ``cohomology_cut.py`` path leaned on
-Gmsh's ``computeHomology`` plus a ``.msh`` -> ``.vol`` transfer.  This module computes the first cohomology of
+NGSolve/Netgen do not ship a homology/ComputeCohomology solver, and the legacy ``cohomology_cut.py`` path leaned on
+Gmsh's ``computeHomology`` plus a ``.msh`` -> ``.vol`` transfer.  This module computes the first ComputeCohomology of
 a tetrahedral mesh -- the "loops"/"cuts" of a holed magnetic body -- WITHOUT Gmsh, straight from the mesh.
 
 The discrete de Rham complex of the tet mesh (lowest-order Whitney forms):
@@ -9,7 +9,7 @@ The discrete de Rham complex of the tet mesh (lowest-order Whitney forms):
     C0 (vertices) --d0=G--> C1 (edges) --d1=Curl--> C2 (faces)
 
 is built with the CANONICAL sorted-global-vertex orientation (edge oriented lo->hi; triangle a<b<c maps to
-+e(a,b) +e(b,c) -e(a,c)), which guarantees the complex property ``Curl . G = 0``.  The first cohomology
++e(a,b) +e(b,c) -e(a,c)), which guarantees the complex property ``Curl . G = 0``.  The first ComputeCohomology
 
     H^1 = ker(d1) / im(d0)   (closed 1-cochains modulo exact),    dim = b1 = number of independent loops,
 
@@ -33,7 +33,7 @@ a contractible loop; the two-hole period matrix is a non-singular "one loop per 
 Public API:
     ChainComplex(mesh)                 -> (G, Curl, eidx, EI, V, E, F)   sparse d0, d1 + edge tables
     BettiNumbers(mesh)                 -> (b0, b1)
-    cohomology(mesh)                    -> (b1, harm, ctx, vals)          raw harmonic 1-cochains (E x b1)
+    ComputeCohomology(mesh)                    -> (b1, harm, ctx, vals)          raw harmonic 1-cochains (E x b1)
     CohomologyBasis(mesh, ...)         -> (basis, b1, fes, ctx, loops)   HCurl(order=0) unit-circulation h_k
     circulation(h, mesh, cx, cy, rho)   -> oint h.dl around a test circle (validation helper)
 
@@ -48,7 +48,7 @@ import scipy.sparse.linalg as spla
 import scipy.linalg as sla
 import ngsolve as ng
 
-__all__ = ["ChainComplex", "BettiNumbers", "cohomology", "CohomologyBasis", "circulation",
+__all__ = ["ChainComplex", "BettiNumbers", "ComputeCohomology", "CohomologyBasis", "circulation",
            "SurfaceChainComplex", "SurfaceCohomology", "SurfaceFundamentalCycles",
            "SurfaceHomologyLoops"]
 
@@ -72,7 +72,7 @@ def _assemble_d0_d1(V, EI, FI, eidx):
 
 def _harmonic_cochains(ctx, maxgen, tol):
     """Nullspace of the combinatorial Hodge Laplacian L1 = G G^T + Curl^T Curl
-    (shared by ``cohomology`` and ``SurfaceCohomology``).  Returns
+    (shared by ``ComputeCohomology`` and ``SurfaceCohomology``).  Returns
     ``(b1, harm, vals)``."""
     G, Curl, eidx, EI, V, E, F = ctx
     assert abs(Curl @ G).sum() < 1e-9, "Curl.G != 0 -- orientation bug in the chain complex"
@@ -154,8 +154,8 @@ def SurfaceChainComplex(tris, nv=None):
     return G, Curl, eidx, EI, V, len(EI), len(FI)
 
 
-def cohomology(mesh, maxgen=24, tol=1e-4):
-    """First cohomology via the combinatorial Hodge-Laplacian nullspace.
+def ComputeCohomology(mesh, maxgen=24, tol=1e-4):
+    """First ComputeCohomology via the combinatorial Hodge-Laplacian nullspace.
 
     Returns ``(b1, harm, ctx, vals)``: ``harm`` is ``(E x b1)`` -- columns are harmonic 1-cochains (edge
     values in the canonical orientation), ``ctx = (G, Curl, eidx, EI, V, E, F)``, ``vals`` the smallest
@@ -167,8 +167,8 @@ def cohomology(mesh, maxgen=24, tol=1e-4):
 
 
 def SurfaceCohomology(tris, nv=None, maxgen=24, tol=1e-4):
-    """First cohomology of a triangulated surface (b1 = 2*genus for closed orientable) -- the surface
-    counterpart of ``cohomology``.  Pure numpy/scipy: same combinatorial Hodge-Laplacian nullspace, on the
+    """First ComputeCohomology of a triangulated surface (b1 = 2*genus for closed orientable) -- the surface
+    counterpart of ``ComputeCohomology``.  Pure numpy/scipy: same combinatorial Hodge-Laplacian nullspace, on the
     ``SurfaceChainComplex``.  Returns ``(b1, harm, ctx, vals)``.
     """
     ctx = SurfaceChainComplex(tris, nv)
@@ -265,7 +265,7 @@ def BettiNumbers(mesh):
         if ra != rb:
             parent[ra] = rb
     b0 = len({find(v) for v in range(V)})
-    b1, _, _, _ = cohomology(mesh)
+    b1, _, _, _ = ComputeCohomology(mesh)
     return b0, b1
 
 
@@ -312,14 +312,14 @@ def _periods(harm, V, EI):
 
 
 def CohomologyBasis(mesh, unit_circulation=True):
-    """Realise the harmonic 1-cochains as HCurl(order=0) GridFunctions ``h_k`` -- the cohomology basis the
+    """Realise the harmonic 1-cochains as HCurl(order=0) GridFunctions ``h_k`` -- the ComputeCohomology basis the
     T-Omega scalar-potential cut needs.  They are curl-free (the sorted-vertex orientation matches NGSolve's
     HCurl order-0 lo->hi edge convention, so the discrete curl vanishes).  With ``unit_circulation`` the basis
     is normalised so the periods around a homology-generator basis are the IDENTITY (each ``h_k`` carries one
     ampere-turn of loop k).  Returns ``(basis, b1, fes, ctx, loops)``; ``loops`` are the generator cotree edge
     indices (or ``None`` if not normalised).  The CALLER opens ``with ng.TaskManager():``.
     """
-    b1, harm, ctx, vals = cohomology(mesh)
+    b1, harm, ctx, vals = ComputeCohomology(mesh)
     V, EI = ctx[4], ctx[3]
     loops = None
     if unit_circulation and b1 > 0:
@@ -367,7 +367,7 @@ if __name__ == "__main__":
     allok = True
     for name, shape, exp in cases:
         mesh = ng.Mesh(OCCGeometry(shape).GenerateMesh(maxh=0.02))
-        b1, harm, ctx, vals = cohomology(mesh)   # caller-wraps policy: self-test runs serial
+        b1, harm, ctx, vals = ComputeCohomology(mesh)   # caller-wraps policy: self-test runs serial
         V, E, F = ctx[4], ctx[5], ctx[6]
         allok &= (b1 == exp)
         print(f"{name:22s} {V:5d} {E:6d} {F:6d} {b1:3d} {exp:4d}  " + " ".join(f"{v:+.1e}" for v in vals[:4])
@@ -391,4 +391,4 @@ if __name__ == "__main__":
                   for k in range(b12)])
     print(f"   det(period matrix) = {np.linalg.det(P):+.4f} (non-singular separates the holes)")
     ok2 = abs(np.linalg.det(P)) > 0.1
-    print(f"\n   {'SELF-TEST PASS' if (allok and ok1 and ok2) else 'SELF-TEST FAIL'} -- gmsh-free cohomology.")
+    print(f"\n   {'SELF-TEST PASS' if (allok and ok1 and ok2) else 'SELF-TEST FAIL'} -- gmsh-free ComputeCohomology.")

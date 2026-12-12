@@ -113,7 +113,7 @@ def _load_sigma_T_csv(path):
 _MU_0 = 4.0e-7 * np.pi
 
 
-def curie_factor(T_c, T_curie, exp=0.5):
+def CurieFactor(T_c, T_curie, exp=0.5):
     """Curie-collapse scale f(T) in [0, 1] applied to the MAGNETIC part
     of the BH curve.  f = 1 below ~0 C, decreasing to 0 at/above the
     Curie temperature ``T_curie`` (ferromagnetic -> paramagnetic).
@@ -136,7 +136,7 @@ def curie_factor(T_c, T_curie, exp=0.5):
     return x ** float(exp)
 
 
-def curie_scaled_bh(bh_curve, f):
+def CurieScaledFluxDensityFieldStrength(bh_curve, f):
     """Scale the magnetic part of a ``[[H, B], ...]`` BH curve by ``f``:
     ``B_T(H) = mu_0*H + f*(B0(H) - mu_0*H)``.  f = 1 leaves it unchanged;
     f = 0 collapses to the paramagnetic line B = mu_0*H (mu_r = 1).  A
@@ -157,7 +157,7 @@ def _build_table(material, frequency, H_grid, T_grid, sigma_at,
 
     sigma(T) enters via ``sigma_at(T)``.  When ``curie_temp > 0`` the BH
     curve's magnetic part is additionally scaled per column by the Curie
-    factor f(T) (see curie_factor) so mu(T) -> 1 approaching Tc.  Both
+    factor f(T) (see CurieFactor) so mu(T) -> 1 approaching Tc.  Both
     are user-opted-in; constant otherwise.
     """
     n_H = len(H_grid)
@@ -171,8 +171,8 @@ def _build_table(material, frequency, H_grid, T_grid, sigma_at,
     for j, T_c in enumerate(T_grid):
         sigma_T = sigma_at(T_c)
         if use_curie:
-            f = curie_factor(T_c, curie_temp, curie_exp)
-            bh = curie_scaled_bh(bh0, f)
+            f = CurieFactor(T_c, curie_temp, curie_exp)
+            bh = CurieScaledFluxDensityFieldStrength(bh0, f)
         else:
             f = 1.0
             bh = bh0

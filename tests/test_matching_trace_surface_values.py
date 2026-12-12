@@ -5,7 +5,7 @@ import ngsolve as ng
 from netgen.occ import Box, Glue, OCCGeometry, Pnt, Z
 from radia.kelvin_solver import (
     SolveMagnetostaticMatchingTraceTotalReducedOmega as condensed,
-    solve_magnetostatic_mixed_total_reduced_omega_kelvin as multiplier,
+    SolveMagnetostaticMixedTotalReducedOmegaKelvin as multiplier,
 )
 
 

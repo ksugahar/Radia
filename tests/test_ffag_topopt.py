@@ -662,7 +662,7 @@ def test_bell_abell_soft_edge_family_is_periodic_and_hits_its_exact_map():
     assert max(reference.periodic_tangent_residual
                for reference in family.references) < 8e-14
     np.testing.assert_allclose(
-        family.objective.transform(raw),
+        family.objective.Transform(raw),
         family.objective.response_target, atol=3e-12)
     assert family.objective.raw_field_response_size == 6 * 96
     assert np.all(np.diff([
@@ -688,15 +688,15 @@ def test_multi_momentum_map_jacobian_matches_regression_difference():
     objective = MultiMomentumTransferMatrixObjective(
         orbits, matrices, 1e-3, 1e-3,
         response_entries=((0, 0), (0, 5), (2, 2)))
-    analytic = objective.transform_jacobian(raw)
+    analytic = objective.TransformJacobian(raw)
     regression = np.empty_like(analytic)
     step = 2.0e-7
     for column in range(raw.size):
         delta = np.zeros_like(raw)
         delta[column] = step
         regression[:, column] = (
-            objective.transform(raw + delta)
-            - objective.transform(raw - delta)) / (2.0 * step)
+            objective.Transform(raw + delta)
+            - objective.Transform(raw - delta)) / (2.0 * step)
     np.testing.assert_allclose(analytic, regression, rtol=2e-7, atol=2e-9)
 
 

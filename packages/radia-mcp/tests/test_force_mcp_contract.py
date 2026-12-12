@@ -160,7 +160,7 @@ def test_force_lorentz_delegates_to_radia_force(monkeypatch):
         server,
         "_load_force_api",
         lambda: SimpleNamespace(
-            integrate_lorentz_force=integrate,
+            IntegrateLorentzForce=integrate,
             force_torque_result=_build_result,
         ),
     )
@@ -215,7 +215,7 @@ def test_force_lorentz_returns_torque_when_sample_points_are_supplied(monkeypatc
         server,
         "_load_force_api",
         lambda: SimpleNamespace(
-            integrate_lorentz_force_and_torque=integrate,
+            IntegrateLorentzForceAndTorque=integrate,
             force_torque_result=_build_result,
         ),
     )

@@ -25,7 +25,7 @@ def test_inverse_is_the_exact_other_orientation():
 
 def test_pole_residue_recovers_the_analytic_coupled_rl_impedance():
     # Z = R1 + sL1 - (sM)^2 / (R2 + sL2) = 0.58 + 9.2e-4 s - 80 / (s + 1000).
-    form = pe.pole_residue(coupled_rl_admittance().inverse())
+    form = pe.ComputePoleResidue(coupled_rl_admittance().inverse())
     assert np.allclose(form.poles, [-1000.0], rtol=1e-12)
     assert np.allclose(form.residues.real, [[[-80.0]]], rtol=1e-9)
     assert np.allclose(form.D0, [[0.58]], rtol=1e-12)
@@ -37,7 +37,7 @@ def test_complex_pole_pairs_become_one_real_second_order_section():
     A = np.array([[-1.0, -1.0], [1.0, 0.0]])          # series R-L-C admittance
     model = pe.DescriptorPortModel(E, A, np.array([[1.0], [0.0]]), np.array([[1.0, 0.0]]),
                                    np.zeros((1, 1)), "voltage", ("rlc",))
-    sections = pe.pole_residue(model).RealSections()
+    sections = pe.ComputePoleResidue(model).RealSections()
     assert [section["order"] for section in sections] == [2]
     a1, a0 = sections[0]["den"]
     assert a1 == pytest.approx(1e3) and a0 == pytest.approx(1e9)   # s^2 + (R/L) s + 1/(LC)
@@ -46,7 +46,7 @@ def test_complex_pole_pairs_become_one_real_second_order_section():
 
 def test_unstable_and_malformed_models_fail_loudly():
     with pytest.raises(ValueError, match="unstable poles"):
-        pe.pole_residue(pe.DescriptorPortModel(
+        pe.ComputePoleResidue(pe.DescriptorPortModel(
             np.eye(1), np.eye(1), np.eye(1), np.eye(1), np.zeros((1, 1)), "current", ("p",)))
     with pytest.raises(ValueError, match="input_quantity"):
         pe.DescriptorPortModel(np.eye(1), -np.eye(1), np.eye(1), np.eye(1), np.zeros((1, 1)),
@@ -86,14 +86,14 @@ def test_prima_hacapk_descriptor_model_is_stable_and_exported_exactly():
     path = HelixPath(radius=0.01, pitch=0.003, n_turns=3, n_points=n_seg + 1)
     topo = BuildPEECFromPath(path, np.full(n_seg, 1e-3), np.full(n_seg, 1e-3),
                                 sigma=5.8e7, nwinc=3, nhinc=3)
-    prima = PRIMAHACApKModel.from_topology(topo, q=12)
+    prima = PRIMAHACApKModel.FromTopology(topo, q=12)
     assert prima.build_stats["is_descriptor"]
-    model = pe.from_prima_hacapk(prima, port_name="helix")
+    model = pe.FromPassiveReducedOrderInterconnectMacromodelingAlgorithmHACApK(prima, port_name="helix")
     for frequency in (1e2, 1e4, 1e6):
         assert model.response(2j * math.pi * frequency)[0, 0] == pytest.approx(
             prima.port_impedance(frequency), rel=1e-12)
         assert prima.port_impedance(frequency).real > 0.0
-    form = pe.pole_residue(model)
+    form = pe.ComputePoleResidue(model)
     assert np.all(form.poles.real < 0.0)
     L_dc, R_dc = prima.DirectCurrentInductanceResistance()
     z_low = prima.port_impedance(1.0)

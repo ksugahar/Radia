@@ -4,7 +4,7 @@ Status: experimental post-processing. The mesh shows where equal-flux tubes
 run; it is not an analysis-ready volume mesh and no solver consumes it.
 
 Input. A field callable field_T(points_m) -> (..., 3) in tesla, a seed chart
-from radia.flux_seeding and equal-flux seed cells on it (ring_equal_flux_cells
+from radia.flux_seeding and equal-flux seed cells on it (RingEqualFluxCells
 for a disk-like chart, balanced_equal_flux_seeds otherwise). Every cell is the
 cross-section of one tube.
 

@@ -111,10 +111,10 @@ def test_unknown_region_and_boundary_names_are_refused(wire):
 
 
 def test_umfpack_eddy_solver_option_is_rejected(wire):
-    from radia.eddy_axisym_ring import solve_axisym_ring
+    from radia.eddy_axisym_ring import SolveAxisymmetricRing
 
     with pytest.raises(ValueError, match="UMFPACK solver is no longer supported"):
         _solve(wire, 1.0, solver="umfpack")
     with pytest.raises(ValueError, match="UMFPACK solver is no longer supported"):
-        solve_axisym_ring(None, conductor="conductor", frequency_hz=1.0,
+        SolveAxisymmetricRing(None, conductor="conductor", frequency_hz=1.0,
                          sigma=SIGMA, exterior_radius=0.15, solver="umfpack")

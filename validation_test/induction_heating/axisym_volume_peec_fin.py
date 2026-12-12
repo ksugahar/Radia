@@ -125,7 +125,7 @@ def _branch_ring_solver():
         spec.loader.exec_module(module)
     from radia import axifem
     axifem_path = Path(axifem.__file__)
-    return sys.modules[name].solve_axisym_ring, dict(
+    return sys.modules[name].SolveAxisymmetricRing, dict(
         natives=str(Path(radia.__file__).parent), version=radia.__version__,
         axifem=str(axifem_path), axifem_sha256=hashlib.sha256(axifem_path.read_bytes()).hexdigest(),
         ring_solver=str(path.relative_to(ROOT)), ring_solver_sha256=hashlib.sha256(path.read_bytes()).hexdigest())

@@ -164,9 +164,9 @@ class EnergyBasedPlayModel:
         Returns:
             H: float, magnetic field intensity
         """
-        return self.nu_rev * B + self.irreversible(B)
+        return self.nu_rev * B + self.IrreversibleMagneticField(B)
 
-    def irreversible(self, B):
+    def IrreversibleMagneticField(self, B):
         """Evaluate irreversible component H_irr(B).
 
         For each Play operator k, the contribution is g_k(|p_k|) * sign(p_k),
@@ -225,7 +225,7 @@ class EnergyBasedPlayModel:
         for it in range(max_iter):
             self._p = p_save.copy()
 
-            H_irr = self.irreversible(B)
+            H_irr = self.IrreversibleMagneticField(B)
             F = self.nu_rev * B + H_irr - H
 
             if abs(F) < tol:
@@ -246,7 +246,7 @@ class EnergyBasedPlayModel:
 
         # Final state update with converged B
         self._p = p_save.copy()
-        self.irreversible(B)
+        self.IrreversibleMagneticField(B)
         return B
 
     def _jacobian(self, B):

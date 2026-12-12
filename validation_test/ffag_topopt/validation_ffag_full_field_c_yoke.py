@@ -354,11 +354,11 @@ def _manufactured_fixed_orbit_target(
         bend_field_band=tuple(bend_bands),
         controlled_components=base_target.controlled_components)
     target_ratio = float(np.max(np.abs(
-        (target_family.objective.transform(target_raw)
+        (target_family.objective.Transform(target_raw)
          - target_family.objective.response_target)
         / target_family.objective.response_band)))
     initial_ratio = float(np.max(np.abs(
-        (target_family.objective.transform(initial_raw)
+        (target_family.objective.Transform(initial_raw)
          - target_family.objective.response_target)
         / target_family.objective.response_band)))
     if target_ratio > 1.0 or initial_ratio <= 1.0:

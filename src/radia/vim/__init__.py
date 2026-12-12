@@ -74,7 +74,7 @@ from ._vim import (  # noqa: F401  (ngsolve.bem-style operator + .mat)
     build_charge_gram as _charge_gram_impl,
     MeshConformityReport,
 )
-from ._periodic_seam import check_periodic_seam_orientation, RenumberPeriodicSeam  # noqa: F401  (Periodic(HDiv) seam contract)
+from ._periodic_seam import CheckPeriodicSeamOrientation, RenumberPeriodicSeam  # noqa: F401  (Periodic(HDiv) seam contract)
 from ._hysteresis import (  # noqa: F401  (B-input hysteresis stepping: ONE Gram build, per-step W-CG)
     EnergyStopMaterial,
 )
@@ -205,7 +205,7 @@ from ._slab_eddy import (  # noqa: F401  (exact 1-D HDiv-MMM/HCurl-eddy validati
     ConductiveSlab,
     ParallelSlabExactResponse,
     RefineParallelSlabReduced,
-    slab_surface_model,
+    SlabSurfaceModel,
     solve_parallel_slab_reduced,
 )
 from ._transient import (  # noqa: F401  (backward-Euler HDiv/HCurl transient driver)
@@ -307,7 +307,7 @@ __all__ = [
     "SIBCSchurTerminationImpedance", "SIBCSchurTerminationAdmittance",
     "ExternalVectorPotentialRHS",
     "ConductiveSlab", "ParallelSlabExactResponse",
-    "slab_surface_model", "solve_parallel_slab_reduced",
+    "SlabSurfaceModel", "solve_parallel_slab_reduced",
     "RefineParallelSlabReduced",
     "SolveHDivHCurlTransient", "SolveHDivHCurlNonlinearTransient",
     "SaveTransientArtifact",

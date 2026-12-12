@@ -1009,7 +1009,7 @@ Public API:
 ```python
 from radia.kelvin_solver import (
     project_source_interface_potential,
-    solve_magnetostatic_mixed_total_reduced_omega_kelvin,
+    SolveMagnetostaticMixedTotalReducedOmegaKelvin,
 )
 
 with ng.TaskManager():
@@ -1019,7 +1019,7 @@ with ng.TaskManager():
     kelvin_trace = project_source_interface_potential(
         mesh, H_s, "kelvin_int", order=2,
         relative_tolerance=5e-2)
-    result = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+    result = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
         mesh, H_s, iron_trace["potential"], R_K, kelvin_offset,
         mu_r_by_material={"iron": 1000.0},
         reduced_materials=("source_air",),

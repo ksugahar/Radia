@@ -61,7 +61,7 @@ def _divergence_free_source():
 def test_mixed_point_gauge_does_not_absorb_source_flux():
     from netgen.meshing import Element0D, PointId
     from radia.kelvin_solver import (
-        ProjectSourceTotalHodge, solve_magnetostatic_mixed_total_reduced_omega_kelvin)
+        ProjectSourceTotalHodge, SolveMagnetostaticMixedTotalReducedOmegaKelvin)
     mesh = _mesh(0.7)
     # The finite mixed route puts its point gauge in the total-potential space.
     candidates = [v.nr for v in mesh.vertices if v.point[0] > 0.99]
@@ -76,7 +76,7 @@ def test_mixed_point_gauge_does_not_absorb_source_flux():
         hodge = ProjectSourceTotalHodge(
             mesh, source, ('total',), order=2, bonus_intorder=0,
             source_load='surface_flux', tangential_tolerance=.2)
-        results = [solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        results = [SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, source, hodge['potential'], 1., (3., 0., 0.),
             mu_r_by_material={'reduced': 1., 'total': 50.},
             reduced_materials=('reduced',), total_materials=('total',),
@@ -123,7 +123,7 @@ def test_shared_label_cannot_carry_one_orientation():
 @pytest.mark.parametrize("order", [1, 2])
 def test_surface_flux_load_matches_the_volume_load(order):
     from radia.kelvin_solver import (
-        ProjectSourceTotalHodge, solve_magnetostatic_mixed_total_reduced_omega_kelvin)
+        ProjectSourceTotalHodge, SolveMagnetostaticMixedTotalReducedOmegaKelvin)
 
     mesh = _mesh(0.4, point_gauge=True)
     source = _divergence_free_source()
@@ -139,10 +139,10 @@ def test_surface_flux_load_matches_the_volume_load(order):
         surface_hodge = ProjectSourceTotalHodge(
             mesh, source, ("total",), order=order, source_load="surface_flux",
             tangential_tolerance=0.2, bonus_intorder=SOURCE_BONUS_INTORDER)
-        volume = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        volume = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, source, volume_hodge["potential"], 1.0, (3.0, 0.0, 0.0),
             total_source_h=volume_hodge["harmonic_field"], **common)
-        surface = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        surface = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, source, surface_hodge["potential"], 1.0, (3.0, 0.0, 0.0),
             total_source_h=source, total_source_potential=surface_hodge["potential"],
             reduced_source_load="surface_flux", total_source_load="surface_flux", **common)
@@ -364,7 +364,7 @@ def test_surface_flux_hodge_refuses_a_linked_source():
 
 def test_surface_flux_needs_its_gate_and_its_permeability():
     from radia.kelvin_solver import (
-        MU_0, ProjectSourceTotalHodge, solve_magnetostatic_mixed_total_reduced_omega_kelvin)
+        MU_0, ProjectSourceTotalHodge, SolveMagnetostaticMixedTotalReducedOmegaKelvin)
 
     mesh = _mesh(0.6, point_gauge=True)
     source = _divergence_free_source()
@@ -375,11 +375,11 @@ def test_surface_flux_needs_its_gate_and_its_permeability():
     common = dict(reduced_materials=("reduced",), total_materials=("total",),
                   interface_boundary="source_total_interface", order=1, dirichlet_bbbnd="GND")
     with ng.TaskManager(), pytest.raises(ValueError, match="assembled permeability"):
-        solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, source, 0.0, 1.0, (3.0, 0.0, 0.0),
             mu_cf=ng.CF(5.0 * MU_0), mu_r_by_material={"reduced": 1.0, "total": 5.0},
             reduced_source_load="surface_flux", **common)
     with pytest.raises(ValueError, match="total_source_potential"):
-        solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, source, 0.0, 1.0, (3.0, 0.0, 0.0), mu_r_by_material={"total": 5.0},
             total_source_load="surface_flux", **common)

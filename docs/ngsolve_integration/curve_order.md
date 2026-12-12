@@ -164,7 +164,7 @@ together with this page and should move to `EnsureCurveOrder`:
 
 - `packages/radia-mcp/.../vol2d_scalar.py`, `vol2d_thermal.py`,
   `vol2d_circuit.py` (`mesh.Curve(order)` after loading a `.vol`),
-- `gmsh_post_export.vol2msh(..., mesh_curve_order>=2)`.
+- `gmsh_post_export.ConvertNetgenVolumeMeshToGmshMesh(..., mesh_curve_order>=2)`.
 
 `curvaturesafety` advice also differs between `ngsbem_inductance` (≥ 1,
 degenerate elements otherwise) and `docs/bem_extractor` (0.5); both statements

@@ -5,7 +5,7 @@ physical sphere, because the material touching that sphere is the reduced
 source enclosure.  The periodic identification then pairs nothing, the whole
 exterior block is eliminated, and the open boundary silently degenerates into a
 Dirichlet truncation at the sphere.  These tests lock the coupling that the
-:func:`radia.kelvin_solver.solve_magnetostatic_mixed_total_reduced_omega_kelvin`
+:func:`radia.kelvin_solver.SolveMagnetostaticMixedTotalReducedOmegaKelvin`
 formulation actually needs.
 """
 import math
@@ -96,7 +96,7 @@ def _solve(mesh, coil, mu_r_iron=1.0, kelvin_scale=1.0,
     from radia.kelvin_material import MakeKelvinMuCoefficientFunction, MU_0
     from radia.kelvin_solver import (
         project_source_interface_potential,
-        solve_magnetostatic_mixed_total_reduced_omega_kelvin,
+        SolveMagnetostaticMixedTotalReducedOmegaKelvin,
     )
 
     h_s = radia.FieldCoefficient(coil, "h")
@@ -113,7 +113,7 @@ def _solve(mesh, coil, mu_r_iron=1.0, kelvin_scale=1.0,
             "air": MU_0,
             "kelvin": kelvin_scale * kelvin_mu,
         }, default=MU_0)
-        result = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        result = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, h_s, source["potential"], RADIUS, OFFSET,
             mu_cf=mu_cf, reduced_materials=("air",),
             total_materials=("iron", "kelvin"),

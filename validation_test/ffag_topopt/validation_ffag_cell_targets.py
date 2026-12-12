@@ -41,7 +41,7 @@ def run(output=DEFAULT_RESULT):
     raw = np.concatenate([
         reference.field_response for reference in family.references])
     transform_residual = float(np.max(np.abs(
-        family.objective.transform(raw) - family.objective.response_target)))
+        family.objective.Transform(raw) - family.objective.response_target)))
     records = []
     for reference in family.references:
         radius = np.linalg.norm(reference.orbit.positions[:, :2], axis=1)

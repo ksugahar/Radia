@@ -350,7 +350,7 @@ def run(args):
     response_band = objective.response_band
 
     def design_response(raw):
-        return np.asarray(objective.transform(raw), dtype=float)
+        return np.asarray(objective.Transform(raw), dtype=float)
 
     initial_design = design_response(initial_raw)
     undeformed_design = design_response(undeformed_full["raw"])
@@ -389,7 +389,7 @@ def run(args):
             shape_fes, derivative=True, internal_interfaces=False)
         response = design_response(solved["raw"])
         jacobian = (
-            objective.transform_jacobian(solved["raw"])
+            objective.TransformJacobian(solved["raw"])
             @ solved["raw_jacobian"])
         return ShapeLinearization(
             objective=0.0,
@@ -432,8 +432,8 @@ def run(args):
             "response_band": response_band,
             "volume_max": float(np.sum(volumes))+1.0e-14,
             "fixed_active_elements": initial_active,
-            "response_transform": objective.transform,
-            "response_transform_jacobian": objective.transform_jacobian,
+            "response_transform": objective.Transform,
+            "response_transform_jacobian": objective.TransformJacobian,
             "maximum_batch_elements": 1,
             "graph_front_proposal_limit": 0,
             "max_iterations": 1,

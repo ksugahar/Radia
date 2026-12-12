@@ -3373,11 +3373,11 @@ def _filaments_via_coil_builder(step_path, sigma, nwinc, nhinc, n_slices,
     If ``n_peri`` is given, uses perimeter-only placement via
     ``ToFilamentsPerimeter`` (thin-skin limit) and ignores ``nwinc``/``nhinc``.
     """
-    from radia.coil_from_step import load_step_solid, _axis_agnostic_seed
+    from radia.coil_from_step import LoadSTEPSolid, _axis_agnostic_seed
     from radia._b3d_shim import import_step as _import_step_bbox
 
     # Load the conductor solid ONCE (seed + walk share it).
-    ng_solid = load_step_solid(step_path)
+    ng_solid = LoadSTEPSolid(step_path)
 
     # Tight conductor AABB for coverage verification (build123d; the
     # netgen.occ bbox of a loaded shape is unreliable -- see

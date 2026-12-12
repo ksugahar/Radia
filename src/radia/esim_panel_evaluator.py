@@ -13,11 +13,11 @@ import time
 
 import numpy as np
 
-from radia.esim_cell_problem import require_esim_converged
+from radia.esim_cell_problem import RequireESIMConverged
 
 def _solve_cell(solver, field):
     started = time.perf_counter()
-    result = require_esim_converged(
+    result = RequireESIMConverged(
         solver.solve(float(field)),
         f'ESIM direct cell at H={field:g}')
     value = complex(result['Z'])

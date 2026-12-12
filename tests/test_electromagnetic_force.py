@@ -9,16 +9,16 @@ from radia.force import (
     air_gap_shear_torque_from_angle_samples,
     coenergy_torque_from_angle_samples,
     force_torque_result,
-    integrate_lorentz_force,
-    integrate_lorentz_force_and_torque,
+    IntegrateLorentzForce,
+    IntegrateLorentzForceAndTorque,
     integrate_maxwell_surface_force,
-    integrate_maxwell_surface_force_and_torque,
-    integrate_time_average_lorentz_force_and_torque,
-    integrate_time_average_maxwell_surface_force,
+    IntegrateMaxwellSurfaceForceAndTorque,
+    IntegrateTimeAverageLorentzForceAndTorque,
+    IntegrateTimeAverageMaxwellSurfaceForce,
     LorentzForceDensity,
     maxwell_stress_tensor_air,
     maxwell_traction_air,
-    time_average_air_gap_shear_torque_from_angle_samples,
+    TimeAverageAirGapShearTorqueFromAngleSamples,
     TimeAverageLorentzForceDensity,
     TimeAverageMaxwellStressTensorAir,
     virtual_work_force_from_displacement_samples,
@@ -41,7 +41,7 @@ def test_lorentz_density_and_volume_integral_have_si_sign_and_units():
     density = LorentzForceDensity(current_density, magnetic_flux_density)
     np.testing.assert_allclose(density, [-6.0e5, 0.0, 0.0])
     np.testing.assert_allclose(
-        integrate_lorentz_force(current_density, magnetic_flux_density, 2.5e-6),
+        IntegrateLorentzForce(current_density, magnetic_flux_density, 2.5e-6),
         [-1.5, 0.0, 0.0],
     )
 
@@ -75,7 +75,7 @@ def test_two_wire_lorentz_and_maxwell_routes_match_analytic_force_per_length():
     source_field_at_target = np.array(
         [0.0, MU0 * source_current_A / (2.0 * math.pi * separation_m), 0.0]
     )
-    lorentz = integrate_lorentz_force(
+    lorentz = IntegrateLorentzForce(
         target_current_density,
         source_field_at_target,
         target_area_m2,
@@ -113,13 +113,13 @@ def test_lorentz_force_and_torque_use_physical_points_and_pivot():
     current_density = [[1.0, 0.0, 0.0]]
     magnetic_flux_density = [[0.0, 1.0, 0.0]]
     point = [[0.0, 1.0, 0.0]]
-    force, torque = integrate_lorentz_force_and_torque(
+    force, torque = IntegrateLorentzForceAndTorque(
         current_density,
         magnetic_flux_density,
         [2.0],
         point,
     )
-    shifted_force, shifted_torque = integrate_lorentz_force_and_torque(
+    shifted_force, shifted_torque = IntegrateLorentzForceAndTorque(
         current_density,
         magnetic_flux_density,
         [2.0],
@@ -138,7 +138,7 @@ def test_maxwell_surface_force_and_torque_obey_resultant_moment_identity():
     normals = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
     weights = [0.25, 0.5]
     points = [[0.0, 0.1, 0.0], [0.2, 0.0, 0.0]]
-    force, torque = integrate_maxwell_surface_force_and_torque(
+    force, torque = IntegrateMaxwellSurfaceForceAndTorque(
         field,
         normals,
         weights,
@@ -170,7 +170,7 @@ def test_peak_phasor_force_and_stress_reduce_to_half_static_real_fields():
         0.5 * maxwell_stress_tensor_air(b.real),
     )
     np.testing.assert_allclose(
-        integrate_time_average_maxwell_surface_force(
+        IntegrateTimeAverageMaxwellSurfaceForce(
             [b],
             [[1.0, 0.0, 0.0]],
             [2.0],
@@ -188,7 +188,7 @@ def test_peak_phasor_force_and_stress_reduce_to_half_static_real_fields():
 def test_phasor_lorentz_phase_and_torque_are_conjugation_consistent():
     current = [[0.0, 0.0, 2.0 + 0.0j]]
     quadrature_field = [[0.0, 0.0 + 0.5j, 0.0]]
-    force, torque = integrate_time_average_lorentz_force_and_torque(
+    force, torque = IntegrateTimeAverageLorentzForceAndTorque(
         current,
         quadrature_field,
         [3.0],
@@ -231,7 +231,7 @@ def test_sampled_static_and_phasor_air_gap_torque_cover_a_full_motor_period():
         0.05,
         axial_length_m=0.1,
     )
-    phasor = time_average_air_gap_shear_torque_from_angle_samples(
+    phasor = TimeAverageAirGapShearTorqueFromAngleSamples(
         angles,
         radial.astype(complex),
         tangential.astype(complex),
@@ -268,7 +268,7 @@ def test_force_torque_result_records_frame_pivot_units_and_phasor_convention():
         (lambda: LorentzForceDensity([1.0, 0.0], [0.0, 0.0, 1.0]), "shape"),
         (lambda: maxwell_traction_air([0.0, 0.0, 1.0], [0.0, 0.0, 0.0]), "nonzero"),
         (
-            lambda: integrate_lorentz_force(
+            lambda: IntegrateLorentzForce(
                 [[0.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
                 [0.0, 1.0, 0.0],
                 [1.0, -1.0],

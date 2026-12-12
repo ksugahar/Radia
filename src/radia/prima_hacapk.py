@@ -14,7 +14,7 @@ Typical q = 20-40 gives broadband accuracy to ~0.1% over DC-10 MHz.
 Usage:
     from radia.prima_hacapk import PRIMAHACApKModel
 
-    model = PRIMAHACApKModel.from_topology(topo, q=30)
+    model = PRIMAHACApKModel.FromTopology(topo, q=30)
     Z_sweep = model.ImpedanceSweep(freqs)        # (n_freq,) complex
     L_dc, R_dc = model.DirectCurrentInductanceResistance()  # scalar
 
@@ -56,7 +56,7 @@ class PRIMAHACApKModel:
     build_stats: dict = field(default_factory=dict)
 
     @staticmethod
-    def from_topology(topology_dict: dict, *,
+    def FromTopology(topology_dict: dict, *,
                       q: int = 30,
                       hacapk_params: Optional[dict] = None,
                       aca_eps: float = 1e-8) -> "PRIMAHACApKModel":

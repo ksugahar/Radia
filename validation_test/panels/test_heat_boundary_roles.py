@@ -486,7 +486,7 @@ def test_3d_heat_preserves_loaded_vol_geometry_at_p2(tmp_path):
     [
         calc_heat.solve_heat,
         calc_heat_axisym.solve_heat_axisym,
-        calc_heat_with_em_table.solve_heat_em_table,
+        calc_heat_with_em_table.SolveHeatElectromagneticTable,
     ],
 )
 def test_thermal_solvers_do_not_call_curve(solver):

@@ -53,7 +53,7 @@ def test_fem_cell_convergence_gate_keeps_diagnostics():
     with pytest.raises(
             RuntimeError,
             match=r"FEM scalar ESIM.*iterations=9.*relative_change=0.02"):
-        solver.require_esim_converged(
+        solver.RequireESIMConverged(
             {"converged": False, "iterations": 9,
              "relative_change": 0.02, "Z": 1.0 + 1.0j},
             "FEM scalar ESIM cell solve")

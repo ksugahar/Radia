@@ -204,7 +204,7 @@ final_res = solve_outer_BEM_or_FEM(Z_s=Z_s)
 | Scalar BEM-SIBC (PEEC coil) | `calc_inductance.py` | `_solve_workpiece_weak_coupled` |
 | Scalar BEM-SIBC (BEM-A coil) | `calc_inductance.py` (same) | (same) |
 | FEM-HCurl with Robin (PEEC coil) | `calc_fem_kelvin.py` | `solve_fem_kelvin` |
-| FEM A-V with Robin (FEM coil) | `calc_fem_coilmesh.py` | `solve_fem_coilmesh` |
+| FEM A-V with Robin (FEM coil) | `calc_fem_coilmesh.py` | `SolveFiniteElementCoilMesh` |
 
 All four return the same JSON Karl diagnostic schema:
 `esim_iterations`, `esim_converged`, `esim_history` (list of per-iter

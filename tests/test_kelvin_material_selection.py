@@ -36,7 +36,7 @@ def test_exact_match_does_not_transform_similarly_named_physical_material():
 
 
 def test_mixed_solver_rejects_metric_on_reduced_domain():
-    from radia.kelvin_solver import solve_magnetostatic_mixed_total_reduced_omega_kelvin
+    from radia.kelvin_solver import SolveMagnetostaticMixedTotalReducedOmegaKelvin
     from netgen.occ import Glue
     air = Box(Pnt(-1, -1, -1), Pnt(0, 1, 1))
     iron = Box(Pnt(0, -1, -1), Pnt(1, 1, 1))
@@ -45,7 +45,7 @@ def test_mixed_solver_rejects_metric_on_reduced_domain():
     air.faces.name = iron.faces.name = 'source_total_interface'
     mesh = ng.Mesh(OCCGeometry(Glue([air, iron])).GenerateMesh(maxh=1))
     with pytest.raises(ValueError, match='must not match reduced'):
-        solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, ng.CoefficientFunction((0, 0, 1)), -ng.z, 2, (0, 0, 0),
             reduced_materials=('reduced',), total_materials=('total',),
             interface_boundary='source_total_interface', kelvin_mats=('REDUCED',))

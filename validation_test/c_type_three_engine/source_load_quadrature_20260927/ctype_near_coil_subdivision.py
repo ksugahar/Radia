@@ -207,7 +207,7 @@ def main():
     def solve(label, vector):
         started = time.perf_counter()
         with ng.TaskManager():
-            result = ks.solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+            result = ks.SolveMagnetostaticMixedTotalReducedOmegaKelvin(
                 mesh, h_s, source["potential"], kelvin_radius, kelvin_center,
                 mu_r_by_material={"iron": 1000.0}, reduced_materials=("air",),
                 total_materials=("iron", "kelvin"), interface_boundary="iron_air_interface",

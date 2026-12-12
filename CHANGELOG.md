@@ -619,7 +619,7 @@ Release candidate; publication and four-host acceptance are not yet complete.
   that `Shift >= 1` is required (the native factorization rejects smaller values).
 - PRIMA port-model export: `radia.prima_export.DescriptorPortModel` holds a
   real descriptor port model in impedance or admittance orientation (switched
-  through the exact descriptor inverse; `from_prima_hacapk` for single-port
+  through the exact descriptor inverse; `FromPassiveReducedOrderInterconnectMacromodelingAlgorithmHACApK` for single-port
   PRIMA results).  `spicesim_subckt`/`write_spicesim_subckt` write an SpiceSim
   `.subckt` with one Laplace source per real pole section, in a proper
   orientation, from a pole-residue form checked against the descriptor

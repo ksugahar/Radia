@@ -24,7 +24,7 @@ tree.body = [node for node in tree.body if not (
     isinstance(node, ast.ImportFrom) and node.module in {"radia.bh_law", "radia._constants"})]
 from types import ModuleType
 material_module = ModuleType("energy_material_under_test")
-material_module.monotone_bh_pchip = law_module.monotone_bh_pchip
+material_module.MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator = law_module.MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator
 material_module._MU0 = constants.MU0
 exec(compile(tree, str(source), "exec"), material_module.__dict__)
 

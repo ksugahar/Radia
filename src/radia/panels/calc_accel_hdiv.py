@@ -333,7 +333,7 @@ def solve_hdiv(coil_script="", vol_file="",
 
     # ============================================================
     # Step 6: Optional GMSH output (element-center B field)
-    # Write .vol + .sol first, then vol2msh for GMSH visualization
+    # Write .vol + .sol first, then ConvertNetgenVolumeMeshToGmshMesh for GMSH visualization
     # ============================================================
     gmsh_file = ""
     if msh_output:
@@ -403,13 +403,13 @@ def _build_ngmesh_from_elements(elements):
 
 
 def _write_hdiv_vol_sol_msh(msh_path, elements, model, radia):
-    """.vol + .sol first, then vol2msh to GMSH v4.2 with ElementData.
+    """.vol + .sol first, then ConvertNetgenVolumeMeshToGmshMesh to GMSH v4.2 with ElementData.
 
     Outputs:
       <base>.vol      netgen mesh (hex/tet/wedge)
       <base>_B.sol    L2 order=0 dim=3 element-centered B [T]
       <base>_Bmag.sol L2 order=0 scalar element-centered |B| [T]
-      <base>.msh      GMSH v4.2 with $ElementData views (via vol2msh)
+      <base>.msh      GMSH v4.2 with $ElementData views (via ConvertNetgenVolumeMeshToGmshMesh)
     """
     from ngsolve import Mesh as NMesh, L2, GridFunction
     from ngsolve import TaskManager
@@ -423,7 +423,7 @@ def _write_hdiv_vol_sol_msh(msh_path, elements, model, radia):
     ngm.Save(vol_path)
 
     # Reload so FES/GridFunction build on the saved-and-loaded mesh
-    # (keeps element ordering deterministic between save and later vol2msh).
+    # (keeps element ordering deterministic between save and later ConvertNetgenVolumeMeshToGmshMesh).
     from netgen.meshing import Mesh as _NGMesh
     ng2 = _NGMesh()
     ng2.Load(vol_path)
@@ -453,8 +453,8 @@ def _write_hdiv_vol_sol_msh(msh_path, elements, model, radia):
         gf_b.Save(b_sol)
         gf_bm.Save(bmag_sol)
 
-        from gmsh_post_export import vol2msh
-        vol2msh(
+        from gmsh_post_export import ConvertNetgenVolumeMeshToGmshMesh
+        ConvertNetgenVolumeMeshToGmshMesh(
             msh_path, vol_path,
             [
                 {"name": "B [T]", "sol": b_sol, "fes": "L2",

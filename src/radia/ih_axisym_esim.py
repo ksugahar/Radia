@@ -7,7 +7,7 @@ import numpy as np
 
 from radia import ih_thermal
 from radia.bem_axisym_sibc import AxisymmetricSIBC
-from radia.esim_cell_problem import require_esim_converged
+from radia.esim_cell_problem import RequireESIMConverged
 from radia.vol_check import LoadCheckedMesh
 
 
@@ -189,7 +189,7 @@ class MeridianESIMSource:
             # Direct cell solvers require a positive field.
             if self._evaluate_impedance is None:
                 result = np.array([
-                    require_esim_converged(
+                    RequireESIMConverged(
                         cell.solve(max(float(h), 1e-12)), "meridian ESIM")["Z"]
                     for cell, h in zip(cells, field)
                 ], dtype=complex)

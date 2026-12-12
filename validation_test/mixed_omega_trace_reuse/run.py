@@ -12,7 +12,7 @@ sys.path.insert(0,str(root/'tests'))
 import radia,ngsolve as ng,numpy as np
 from scipy.sparse import coo_matrix,diags
 from radia.kelvin_solver import _matching_trace_direct_inverse as updated
-from radia.kelvin_solver import solve_magnetostatic_mixed_total_reduced_omega_kelvin
+from radia.kelvin_solver import SolveMagnetostaticMixedTotalReducedOmegaKelvin
 import test_kelvin_mixed_omega as fixture
 tree=ast.parse(args.baseline_source.read_text())
 node=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='_matching_trace_direct_inverse')
@@ -28,7 +28,7 @@ record=dict(platform_class=platform.system(),ngsolve=ng.__version__,threads=8,ca
 for maxh in (.2,.12,.09):
     mesh,source,potential,_=fixture._picard_case(maxh=maxh)
     with ng.TaskManager():
-        result=solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        result=SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh,source,potential,1.,(3.,0.,0.),reduced_materials=('reduced',),
             total_materials=('total',),interface_boundary='source_total_interface',order=2,
             dirichlet_bbbnd='outer',mu_r_by_material={'total':1000.},return_system=True)

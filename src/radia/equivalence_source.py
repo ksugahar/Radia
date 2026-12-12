@@ -22,7 +22,7 @@ Typical workflow:
 
     >>> # 1. Extract from an NGSolve solution
     >>> from radia.equivalence_source import NearFieldSource
-    >>> nfs = NearFieldSource.extract_ngsolve(
+    >>> nfs = NearFieldSource.ExtractFromNGSolve(
     ...     mesh, gf_E=None, gf_H=B_cf / MU_0,
     ...     surface_label="nfs_surface", omega=0)
     >>> nfs.save("magnet.nfs.json")
@@ -200,7 +200,7 @@ class NearFieldSource:
     # -----------------------------------------------------------------
 
     @classmethod
-    def extract_ngsolve(cls, mesh, gf_E=None, gf_H=None,
+    def ExtractFromNGSolve(cls, mesh, gf_E=None, gf_H=None,
                           surface_label: str = "nfs_surface",
                           omega: float = 0.0,
                           quadrature_order: int = 1):
@@ -229,7 +229,7 @@ class NearFieldSource:
             from ngsolve import BND, CoefficientFunction, Integrate
         except ImportError as e:
             raise ImportError(
-                "extract_ngsolve requires NGSolve to be importable") from e
+                "ExtractFromNGSolve requires NGSolve to be importable") from e
 
         if gf_H is None:
             raise ValueError("gf_H must be provided")
@@ -243,7 +243,7 @@ class NearFieldSource:
             # dense points to FromSurfaceMesh().
             raise NotImplementedError(
                 f"quadrature_order={quadrature_order} (> 1, Gauss quadrature) "
-                f"is not implemented in extract_ngsolve, which samples by "
+                f"is not implemented in ExtractFromNGSolve, which samples by "
                 f"area-average (order 1). Refine the mesh and extract at "
                 f"quadrature_order=1, or use FromSurfaceMesh() with "
                 f"externally-sampled dense points for higher accuracy.")

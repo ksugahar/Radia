@@ -146,7 +146,7 @@ def test_fem_kelvin_to_heat_chain(tmp_path):
         f"{em_msh}.  Phase A's .sol output regressed?")
     assert os.path.isfile(msh_stem + "_fem.vol"), (
         f"calc_fem_kelvin did not write _fem.vol next to "
-        f"{em_msh}.  vol2msh SaveNetgenVolumeMeshSolutionPair regressed?")
+        f"{em_msh}.  ConvertNetgenVolumeMeshToGmshMesh SaveNetgenVolumeMeshSolutionPair regressed?")
     em_qsurf = msh_stem + "_qsurf.sol"
     em_fem_vol = msh_stem + "_fem.vol"
 

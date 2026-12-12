@@ -132,7 +132,7 @@ def add_kelvin_exterior_domain(inner_shape, offset, R_K,
     return geometry, info
 
 
-def require_kelvin_scalar_ground(mesh, kelvin_material, name="GND"):
+def RequireKelvinScalarGround(mesh, kelvin_material, name="GND"):
     """Reject missing/disconnected point labels before a scalar factorization.
 
     This checks actual volume vertices, not merely a boundary-name table.
@@ -175,7 +175,7 @@ def ground_kelvin_scalar_mesh(mesh, center, kelvin_material="kelvin", name="GND"
     if mesh.dim != 3 or len(center) != 3 or not all(map(isfinite, center)):
         raise ValueError("scalar Kelvin grounding requires a 3-D mesh and finite center")
     if name in mesh.GetBBBoundaries():
-        require_kelvin_scalar_ground(mesh, kelvin_material, name)
+        RequireKelvinScalarGround(mesh, kelvin_material, name)
         return mesh
     vertices = {v.nr for el in mesh.Elements(VOL)
                 if el.mat == kelvin_material for v in el.vertices}
@@ -187,5 +187,5 @@ def ground_kelvin_scalar_mesh(mesh, center, kelvin_material="kelvin", name="GND"
     mesh.ngmesh.Add(Element0D(vertex + 1, index=index))
     mesh.ngmesh.SetCD3Name(index, name)
     result = Mesh(mesh.ngmesh)
-    require_kelvin_scalar_ground(result, kelvin_material, name)
+    RequireKelvinScalarGround(result, kelvin_material, name)
     return result

@@ -982,10 +982,10 @@ Z_matrix_sweep = solver.FrequencySweepMultiport(freqs)
 **Solver Method Selection**:
 
 ```python
-solver.set_solver_method(0)  # LU (LAPACK zgesv_, default)
-solver.set_solver_method(1)  # BiCGSTAB (templated, MKL BLAS)
+solver.SetSolverMethod(0)  # LU (LAPACK zgesv_, default)
+solver.SetSolverMethod(1)  # BiCGSTAB (templated, MKL BLAS)
 
-solver.set_bicgstab_params(tol=1e-10, max_iter=1000)
+solver.SetStabilizedBiconjugateGradientParameters(tol=1e-10, max_iter=1000)
 ```
 
 ### FastHenryParser - FastHenry .inp Import
@@ -1742,7 +1742,7 @@ sphere = SphericalMagnet(
 )
 B = sphere.GetFluxDensity([15, 0, 0])  # [Bx, By, Bz] in Tesla
 H = sphere.GetFieldStrength([15, 0, 0])  # [Hx, Hy, Hz] in A/m
-A = sphere.get_A([15, 0, 0])  # [Ax, Ay, Az] in T*m
+A = sphere.GetVectorPotential([15, 0, 0])  # [Ax, Ay, Az] in T*m
 
 # Cuboid magnet (20x20x10 mm)
 cuboid = CuboidMagnet(
@@ -1751,7 +1751,7 @@ cuboid = CuboidMagnet(
     magnetization=[0, 0, 955000]  # A/m
 )
 B = cuboid.GetFluxDensity([25, 0, 0])
-A = cuboid.get_A([25, 0, 0])  # Exact analytical (not dipole approximation)
+A = cuboid.GetVectorPotential([25, 0, 0])  # Exact analytical (not dipole approximation)
 
 # Current loop (diameter 50mm, current 100A)
 loop = CurrentLoop(
@@ -1802,12 +1802,12 @@ h = 0.1  # mm step
 h_m = h / 1000.0  # meters
 
 def numerical_curl(magnet, pt):
-    A_px = magnet.get_A([pt[0]+h, pt[1], pt[2]])
-    A_mx = magnet.get_A([pt[0]-h, pt[1], pt[2]])
-    A_py = magnet.get_A([pt[0], pt[1]+h, pt[2]])
-    A_my = magnet.get_A([pt[0], pt[1]-h, pt[2]])
-    A_pz = magnet.get_A([pt[0], pt[1], pt[2]+h])
-    A_mz = magnet.get_A([pt[0], pt[1], pt[2]-h])
+    A_px = magnet.GetVectorPotential([pt[0]+h, pt[1], pt[2]])
+    A_mx = magnet.GetVectorPotential([pt[0]-h, pt[1], pt[2]])
+    A_py = magnet.GetVectorPotential([pt[0], pt[1]+h, pt[2]])
+    A_my = magnet.GetVectorPotential([pt[0], pt[1]-h, pt[2]])
+    A_pz = magnet.GetVectorPotential([pt[0], pt[1], pt[2]+h])
+    A_mz = magnet.GetVectorPotential([pt[0], pt[1], pt[2]-h])
 
     return [
         (A_py[2] - A_my[2]) / (2*h_m) - (A_pz[1] - A_mz[1]) / (2*h_m),

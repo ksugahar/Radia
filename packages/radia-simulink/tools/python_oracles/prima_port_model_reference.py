@@ -15,7 +15,7 @@ sys.modules[spec.name] = prima_export
 spec.loader.exec_module(prima_export)
 
 DescriptorPortModel = prima_export.DescriptorPortModel
-pole_residue = prima_export.pole_residue
+pole_residue = prima_export.ComputePoleResidue
 SCHEMA = prima_export.SCHEMA
 RECONSTRUCTION_LIMIT = prima_export.RECONSTRUCTION_LIMIT
 _QUANTITIES = prima_export._QUANTITIES

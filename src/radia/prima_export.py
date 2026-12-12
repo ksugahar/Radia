@@ -113,7 +113,7 @@ class DescriptorPortModel:
         return self if orientation == self.orientation else self.inverse()
 
 
-def from_prima_hacapk(model, *, port_name: str = "P1") -> DescriptorPortModel:
+def FromPassiveReducedOrderInterconnectMacromodelingAlgorithmHACApK(model, *, port_name: str = "P1") -> DescriptorPortModel:
     """Descriptor port model of a :class:`radia.prima_hacapk.PRIMAHACApKModel`.
 
     The descriptor branch stores the MNA projection ``(G_q + s E_q) x = b``
@@ -168,7 +168,7 @@ class PoleResidueForm:
         return sections
 
 
-def pole_residue(model: DescriptorPortModel) -> PoleResidueForm:
+def ComputePoleResidue(model: DescriptorPortModel) -> PoleResidueForm:
     """Pole-residue expansion of ``model``, checked against its response."""
     alpha_beta, left, right = scipy.linalg.eig(
         model.A, model.E, left=True, right=True, homogeneous_eigvals=True)
@@ -266,6 +266,6 @@ __all__ = [
     "SCHEMA",
     "DescriptorPortModel",
     "PoleResidueForm",
-    "from_prima_hacapk",
-    "pole_residue",
+    "FromPassiveReducedOrderInterconnectMacromodelingAlgorithmHACApK",
+    "ComputePoleResidue",
 ]

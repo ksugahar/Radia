@@ -348,7 +348,7 @@ class BoxMixedGalerkin:
         Y = self.sigma * (self.M + self.B.T @ xi[:N] + b_s.T @ xi[N:])
         return Y[0, 0] if P == 1 else Y
 
-    def Y_bulk(self, s):
+    def ComputeBulkAdmittance(self, s):
         """Bulk modes alone (same truncation, no envelope); exact at DC."""
         if s == 0:
             Y = self.sigma * self.M

@@ -23,8 +23,8 @@ from ngsolve.meshes import MakeStructured3DMesh
 from radia.gmsh_post_export import (
     GmshPostExport,
     _get_gmsh_ref_points,
-    export_element_activation_animation,
-    export_nodal_deformation_animation,
+    ExportElementActivationAnimation,
+    ExportNodalDeformationAnimation,
 )
 from tests._ngsolve_2607 import curve_mesh
 
@@ -477,7 +477,7 @@ def test_mesh_only_roundtrip():
 def test_element_activation_animation_roundtrip():
     mesh = MakeStructured3DMesh(hexes=True, nx=2, ny=1, nz=1)
     out = os.path.join(_TMP, "rt_element_activation_animation.msh")
-    artifact = export_element_activation_animation(
+    artifact = ExportElementActivationAnimation(
         mesh, [[True, False], [True, True], [True, True]], out)
     _assert_launch_companions(out)
     assert artifact["active_counts"] == [1, 2, 2]
@@ -502,7 +502,7 @@ def test_element_activation_animation_roundtrip():
 def test_element_activation_animation_rejects_removal():
     mesh = MakeStructured3DMesh(hexes=True, nx=2, ny=1, nz=1)
     with pytest.raises(ValueError, match="removes active elements"):
-        export_element_activation_animation(
+        ExportElementActivationAnimation(
             mesh, [[True, True], [True, False]],
             os.path.join(_TMP, "rt_nonmonotone_activation.msh"))
 
@@ -511,7 +511,7 @@ def test_element_activation_animation_rejects_removal():
 def test_element_activation_animation_rejects_nonbinary_masks(invalid):
     mesh = MakeStructured3DMesh(hexes=True, nx=2, ny=1, nz=1)
     with pytest.raises(ValueError, match="boolean or binary"):
-        export_element_activation_animation(
+        ExportElementActivationAnimation(
             mesh, [invalid],
             os.path.join(_TMP, "rt_invalid_activation.msh"))
 
@@ -522,7 +522,7 @@ def test_nodal_deformation_animation_roundtrip():
     displacement = np.column_stack((
         0.01 * nodes[:, 0], -0.02 * nodes[:, 1], 0.03 * nodes[:, 2]))
     out = os.path.join(_TMP, "rt_nodal_deformation_animation.msh")
-    artifact = export_nodal_deformation_animation(
+    artifact = ExportNodalDeformationAnimation(
         mesh, [np.zeros_like(displacement), displacement], out)
     geo_path, _, _ = _assert_launch_companions(out)
     assert artifact["steps"] == 2
@@ -551,7 +551,7 @@ def test_curved_nodal_deformation_samples_ngsolve_callable():
     curve_mesh(mesh, 2)
     displacement = CF((0.01 * x, -0.02 * y, 0.03 * z))
     out = os.path.join(_TMP, "rt_curved_nodal_deformation.msh")
-    export_nodal_deformation_animation(mesh, [displacement], out)
+    ExportNodalDeformationAnimation(mesh, [displacement], out)
 
     gmsh.initialize()
     try:

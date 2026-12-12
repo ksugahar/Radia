@@ -38,7 +38,7 @@ out-of-band poles.
 ### Circuit and Simulink export
 
 `radia.prima_export` turns a PRIMA result into a descriptor port model
-`E x' = A x + B u`, `y = C x + D u` (`from_prima_hacapk`, or
+`E x' = A x + B u`, `y = C x + D u` (`FromPassiveReducedOrderInterconnectMacromodelingAlgorithmHACApK`, or
 `DescriptorPortModel` from explicit matrices). The input is the port
 current (impedance) or the port voltage (admittance). `inverse()` switches
 orientation exactly.

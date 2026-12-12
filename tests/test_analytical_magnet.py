@@ -282,7 +282,7 @@ def test_vector_potentials():
     sphere = SphericalMagnet(center=[0, 0, 0], diameter=20.0, magnetization=[0, 0, 1e6])
     pt = [15, 0, 0]
     B = sphere.GetFluxDensity(pt)
-    curl_A = numerical_curl(sphere.get_A, pt, use_meters=True)
+    curl_A = numerical_curl(sphere.GetVectorPotential, pt, use_meters=True)
     B_mag = np.linalg.norm(B)
     error = np.linalg.norm(np.array(curl_A) - np.array(B)) / B_mag * 100 if B_mag > 1e-15 else 0
     print(f"   B       = [{B[0]:.6e}, {B[1]:.6e}, {B[2]:.6e}]")
@@ -296,7 +296,7 @@ def test_vector_potentials():
     loop = CurrentLoop(center=[0, 0, 0], diameter=50.0, current=100.0)
     pt = [10, 0, 25]
     B = loop.GetFluxDensity(pt)
-    curl_A = numerical_curl(loop.get_A, pt, use_meters=True)
+    curl_A = numerical_curl(loop.GetVectorPotential, pt, use_meters=True)
     B_mag = np.linalg.norm(B)
     error = np.linalg.norm(np.array(curl_A) - np.array(B)) / B_mag * 100 if B_mag > 1e-15 else 0
     print(f"   B       = [{B[0]:.6e}, {B[1]:.6e}, {B[2]:.6e}]")
@@ -310,7 +310,7 @@ def test_vector_potentials():
     cuboid = CuboidMagnet(center=[0, 0, 0], dimensions=[20, 20, 10], magnetization=[0, 0, 1e6])
     pt = [50, 0, 0]
     B = cuboid.GetFluxDensity(pt)
-    curl_A = numerical_curl(cuboid.get_A, pt, use_meters=True)
+    curl_A = numerical_curl(cuboid.GetVectorPotential, pt, use_meters=True)
     B_mag = np.linalg.norm(B)
     error = np.linalg.norm(np.array(curl_A) - np.array(B)) / B_mag * 100 if B_mag > 1e-15 else 0
     print(f"   B       = [{B[0]:.6e}, {B[1]:.6e}, {B[2]:.6e}]")

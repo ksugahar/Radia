@@ -203,8 +203,8 @@ class NonlinearHeatStepper:
         self._check_boundaries_on_region(set(vertices))
         self._range_points = self._integration_points()
         from ngsolve import IfPos
-        self.k_cf, self.H_cf, self.c_cf = material.coefficient_functions(gfT)
-        self.k_old, self.H_old, _ = material.coefficient_functions(self.gf_old)
+        self.k_cf, self.H_cf, self.c_cf = material.CoefficientFunctions(gfT)
+        self.k_old, self.H_old, _ = material.CoefficientFunctions(self.gf_old)
         dT = gfT - self.gf_old
         eps = 1.0e-6
         big = IfPos(dT * dT - eps * eps, 1.0, 0.0)
@@ -313,7 +313,7 @@ class NonlinearHeatStepper:
 
     def energy(self, gf=None):
         from ngsolve import Integrate
-        H = self.H_cf if gf is None else self.material.coefficient_functions(
+        H = self.H_cf if gf is None else self.material.CoefficientFunctions(
             gf)[1]
         kw = ({"definedon": self.mesh.Materials(self.region)}
               if self.region else {})

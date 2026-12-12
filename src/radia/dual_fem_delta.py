@@ -182,7 +182,7 @@ def _solve_ellipsoid(mesh, axes, direction, radius, offset, order, mu_r,
     import ngsolve as ng
     from scipy.special import elliprd
     from radia.kelvin_material import MU_0
-    from radia.kelvin_solver import solve_magnetostatic_mixed_total_reduced_omega_kelvin
+    from radia.kelvin_solver import SolveMagnetostaticMixedTotalReducedOmegaKelvin
     from radia.vector_potential_solver import VectorPotentialSolver
 
     source = ng.CoefficientFunction(direction)
@@ -197,7 +197,7 @@ def _solve_ellipsoid(mesh, axes, direction, radius, offset, order, mu_r,
     a_seconds = perf_counter() - started
 
     started = perf_counter()
-    omega = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+    omega = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
         mesh, source, source_potential, radius, offset,
         mu_r_by_material={"iron": mu_r}, reduced_materials=("air",),
         total_materials=("iron", "kelvin"), interface_boundary="iron_air",
@@ -235,7 +235,7 @@ def _solve_ellipsoid(mesh, axes, direction, radius, offset, order, mu_r,
         "order": order,
         "mu_r": mu_r, "integration_order": integration_order,
         "semiaxes_m": axes, "applied_h_a_per_m": direction,
-        "elements": mesh.ne, "ndof_a": vector.get_A().space.ndof,
+        "elements": mesh.ne, "ndof_a": vector.GetVectorPotential().space.ndof,
         "ndof_omega": omega["fes"].ndof,
         "volume_m3": volume, "exact_volume_m3": exact_volume,
         "iron_interface_potential_jump_l2": trace_l2,

@@ -11,7 +11,7 @@ import numpy as np
 import ngsolve as ng
 from run_loop_work_ring import ring_mesh
 from radia.em_material import EMMaterial
-from radia.esim_cell_problem import require_esim_converged
+from radia.esim_cell_problem import RequireESIMConverged
 from radia.esim_panel_evaluator import PanelESIMEvaluator, SolvePanelESIM
 from radia.peec_coupled_bem_solver import CoupledPEECBEMSolver
 
@@ -33,7 +33,7 @@ def run():
                                         (1.,'table',1.),(1.,'direct',2.)]:
             cell=EMMaterial('self',5.8e7,1,bh_curve=bh).CreateESIMSolver(
                 frequency,.003,geometry='cylinder')
-            seed=complex(require_esim_converged(cell.solve(5.))['Z'])
+            seed=complex(RequireESIMConverged(cell.solve(5.))['Z'])
             ev=PanelESIMEvaluator(cell,mode=mode,interpolation_tol=1e-4)
             def solve_em(z):
                 return solver.solve(z,omega,I_port=current,max_iter=40,

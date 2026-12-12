@@ -29,11 +29,11 @@ import numpy as np
 from scipy.interpolate import interp1d
 from scipy.constants import mu_0
 
-from radia.bh_law import monotone_bh_pchip
+from radia.bh_law import MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator
 from radia.esim_depth import AdaptiveDepth, DepthMesh, _linear_cell
 
 
-def require_esim_converged(result, context="ESIM cell solve"):
+def RequireESIMConverged(result, context="ESIM cell solve"):
     """Return a cell result only when its nonlinear iteration converged."""
     if not isinstance(result, dict):
         raise TypeError(f"{context} returned {type(result).__name__}, expected dict")
@@ -90,7 +90,7 @@ class BHCurveInterpolator:
         # Use the production monotone-M law on the tabulated interval. Above
         # the last row, hold magnetization constant so B continues with the
         # vacuum slope instead of extrapolating a cubic polynomial.
-        self._B_interp = monotone_bh_pchip(
+        self._B_interp = MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator(
             self.H_data, self.B_data, extrapolate=False
         )
         self._saturation_magnetization = (
@@ -136,7 +136,7 @@ class BHCurveInterpolator:
         B = self.B(H_abs)
         return B / H_abs
 
-    def mu_array(self, amplitudes):
+    def PermeabilityArray(self, amplitudes):
         """Evaluate the scalar B-H law over a depth mesh in one call."""
         result = np.full(amplitudes.shape, self.mu_initial, dtype=float)
         saturated = amplitudes > self.H_data[-1]
@@ -315,11 +315,11 @@ class ComplexPermeabilityInterpolator:
         """
         return self.mu(H_abs) / mu_0
 
-    def mu_prime(self, H_abs):
+    def RealPermeability(self, H_abs):
         """Get real part of permeability mu' [H/m]."""
         return self.mu(H_abs).real
 
-    def mu_double_prime(self, H_abs):
+    def ImaginaryPermeabilityMagnitude(self, H_abs):
         """Get imaginary part magnitude |mu"| [H/m] (returned as positive value)."""
         return abs(self.mu(H_abs).imag)
 
@@ -866,7 +866,7 @@ class ESIMCellProblemSolver(AdaptiveDepth):
             if self.use_complex_mu:
                 mu_new = np.array([self._get_mu(abs(h)) for h in H_new], dtype=complex)
             else:
-                mu_new = self.bh_interp.mu_array(np.abs(H_new))
+                mu_new = self.bh_interp.PermeabilityArray(np.abs(H_new))
 
             # Check convergence (relative change in |mu|)
             rel_change = np.max(np.abs(mu_new - mu_dist)) / np.max(np.abs(mu_dist))

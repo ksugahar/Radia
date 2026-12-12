@@ -111,7 +111,7 @@ static kernel with J_s and rho_m terms.
 
 `src/radia/equivalence_source.py` provides the NearFieldSource class:
 
-    nfs = NearFieldSource.extract_ngsolve(mesh, gf_E, gf_H,
+    nfs = NearFieldSource.ExtractFromNGSolve(mesh, gf_E, gf_H,
                                            surface_label="nfs_surface")
     nfs.save("artifact.nfs.json")
     nfs2 = NearFieldSource.load("artifact.nfs.json")
@@ -324,7 +324,7 @@ _NGSOLVE_RECIPE = r"""
 # NGSolve recipe -- extracting an NFS from a GridFunction
 
 This is the implementation pattern that `src/radia/equivalence_source.py
-::NearFieldSource.extract_ngsolve` follows.  Reproduced here as a
+::NearFieldSource.ExtractFromNGSolve` follows.  Reproduced here as a
 hand-written recipe for when you want to do something one-off without
 the abstraction.
 
@@ -396,7 +396,7 @@ its own area-weighted source.
 
 For magnetostatic problems (Radia's main use case), `omega = 0` and
 you only need (H, B) on the surface.  Pass `E_cf = None` to
-extract_ngsolve; the resulting NFS has `E = 0` everywhere and
+ExtractFromNGSolve; the resulting NFS has `E = 0` everywhere and
 evaluate() takes the magnetostatic-reduction code path automatically.
 
 ## Common pitfalls

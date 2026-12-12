@@ -135,8 +135,8 @@ def export(path, inputs, data):
 def settling_reference(model, inductance, resistance, inertia, friction, offset):
     """Run cascaded PI loops in the plant's declared Park frame."""
     q_axis = -np.sin(offset - PHASE)
-    zero_torque = model.torque_components(0., np.zeros(3))["total"]
-    kt = model.torque_components(0., q_axis)["total"] - zero_torque
+    zero_torque = model.TorqueComponents(0., np.zeros(3))["total"]
+    kt = model.TorqueComponents(0., q_axis)["total"] - zero_torque
     L = float(q_axis @ inductance @ q_axis / (q_axis @ q_axis))
     R = float(q_axis @ resistance @ q_axis / (q_axis @ q_axis))
     if kt <= 1e-9:
@@ -231,7 +231,7 @@ def replay(path, *, settle=False):
         basis = np.stack((np.cos(angle + sample_offset - PHASE), -np.sin(angle + sample_offset - PHASE)))
         currents = dq @ basis
         predicted_flux.append(currents @ model.inductance(angle).T + model.pm_flux(angle))
-        prescribed.append([model.torque_components(angle, row)["total"] for row in currents])
+        prescribed.append([model.TorqueComponents(angle, row)["total"] for row in currents])
     # Cascaded proportional speed and current loops; saturation keeps requests in the fixture range.
     dt = 1e-5
     state = model.initial_state()
@@ -239,7 +239,7 @@ def replay(path, *, settle=False):
     angle = speed = 0.
     for k in range(400):
         current = -2. * np.sin(angle + offset - PHASE)
-        motor_torque = model.torque_components(angle, current)["total"]
+        motor_torque = model.TorqueComponents(angle, current)["total"]
         speed += dt * (motor_torque - friction * speed) / inertia
         angle += dt * speed
         imposed.append([k * dt + dt, angle, speed, *current, motor_torque])

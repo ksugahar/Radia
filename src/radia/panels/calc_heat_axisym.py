@@ -669,7 +669,7 @@ def solve_heat_axisym(wp_vol,
 
     # Final-state field export.  GmshPostExport handles 2D meshes
     # natively (z is padded to 0 in the .msh nodes table) so the
-    # axisym panel uses the same vol2msh path as the 3D thermal
+    # axisym panel uses the same ConvertNetgenVolumeMeshToGmshMesh path as the 3D thermal
     # panel.  q_surf overlay is bundled alongside T so the user
     # sees both the input flux and the resulting volume temperature
     # in one GMSH view.
@@ -678,7 +678,7 @@ def solve_heat_axisym(wp_vol,
     heat_vol_file = ""
     if msh_output:
         try:
-            from gmsh_post_export import SaveNetgenVolumeMeshSolutionPair, vol2msh
+            from gmsh_post_export import SaveNetgenVolumeMeshSolutionPair, ConvertNetgenVolumeMeshToGmshMesh
             base_dir = os.path.dirname(os.path.abspath(msh_output))
             stem = os.path.splitext(os.path.basename(msh_output))[0]
             sol_T = os.path.join(base_dir, f"{stem}_T.sol").replace("\\", "/")
@@ -718,7 +718,7 @@ def solve_heat_axisym(wp_vol,
                 raise RuntimeError(
                     f"could not write the q_surf overlay: "
                     f"{type(e).__name__}: {e}") from e
-            vol2msh(msh_output, vol_T, sol_entries)
+            ConvertNetgenVolumeMeshToGmshMesh(msh_output, vol_T, sol_entries)
             gmsh_file = msh_output
             _log(f"GMSH:wrote {os.path.basename(msh_output)} "
                  f"({len(sol_entries)} fields, 2D axisym)")

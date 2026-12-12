@@ -2434,7 +2434,7 @@ class HCurlTransverseFourthOrderLieMapJacobian:
     def derivative_backend(self) -> str:
         return "sample-fit-linear-chain-plus-forward-hamiltonian-lie-ad"
 
-    def objective_gradient(self, **tensor_weights) -> np.ndarray:
+    def ComputeObjectiveGradient(self, **tensor_weights) -> np.ndarray:
         """Contract map cotangents into a gradient over supplied design modes.
 
         Accepted keyword names are ``R,T,U,V,f3,f4,f5``.  Each value is the
@@ -2885,7 +2885,7 @@ def DifferentiateHCurlTransverseLieMap(
     """
     if not isinstance(result, HCurlTransverseFourthOrderLieMap):
         raise TypeError("result must be an HCurlTransverseFourthOrderLieMap")
-    parameter_response = result.polynomial_fit.lie_parameter_response(
+    parameter_response = result.polynomial_fit.ComputeLieParameterResponse(
         Ay_sample_response,
         As_sample_response,
     )
@@ -3084,7 +3084,7 @@ class PlanarFourthOrderLieMapObjective(PlanarThirdOrderLieMapObjective):
             factorization_tolerance=self.factorization_tolerance,
         )
 
-    def transform(self, field_response) -> np.ndarray:
+    def Transform(self, field_response) -> np.ndarray:
         values = _unpack_fourth_order_multipoles(
             field_response,
             len(self.orbit.segment_lengths),
@@ -3099,7 +3099,7 @@ class PlanarFourthOrderLieMapObjective(PlanarThirdOrderLieMapObjective):
             [transfer.V[index] for index in self.V_entries],
         ]
 
-    def transform_jacobian(self, field_response) -> np.ndarray:
+    def TransformJacobian(self, field_response) -> np.ndarray:
         transfer = self.EvaluateTaylorMap(field_response)
         count = len(self.orbit.segment_lengths)
         dipole = np.zeros((count, self.raw_field_response_size))

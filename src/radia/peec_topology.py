@@ -298,7 +298,7 @@ class PEECCircuitSolver:
                 C_gath_arg,
             )
 
-    def set_solver_method(self, method):
+    def SetSolverMethod(self, method):
         """Set solver method for Z_branch inversion.
 
         Args:
@@ -306,11 +306,11 @@ class PEECCircuitSolver:
         """
         if self._use_hacapk:
             raise NotImplementedError(
-                "set_solver_method is not applicable when use_hacapk=True"
+                "SetSolverMethod is not applicable when use_hacapk=True"
             )
-        self._solver.set_solver_method(method)
+        self._solver.SetSolverMethod(method)
 
-    def set_bicgstab_params(self, tol=1e-10, max_iter=1000):
+    def SetStabilizedBiconjugateGradientParameters(self, tol=1e-10, max_iter=1000):
         """Set BiCGSTAB solver parameters.
 
         Args:
@@ -321,7 +321,7 @@ class PEECCircuitSolver:
             self._bicgstab_inner_tol = float(tol)
             self._bicgstab_maxiter = int(max_iter)
             return
-        self._solver.set_bicgstab_params(tol, max_iter)
+        self._solver.SetStabilizedBiconjugateGradientParameters(tol, max_iter)
 
     def ComputePortImpedance(self, freq, Zs=None):
         """

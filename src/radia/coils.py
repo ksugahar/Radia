@@ -135,7 +135,7 @@ def _loop_axial_field(radius, current, z):
     return _MU0 * current * radius * radius / (2.0 * (radius * radius + z * z) ** 1.5)
 
 
-def solenoid_axial_field(radius, length, nturns, current, z):
+def SolenoidAxialField(radius, length, nturns, current, z):
     """On-axis flux density [T] of a thin finite solenoid (radius R, length L, N turns,
     per-turn current I), at axial position ``z`` measured from the solenoid centre:
 

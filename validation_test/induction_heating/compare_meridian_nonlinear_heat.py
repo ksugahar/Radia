@@ -25,7 +25,7 @@ from radia import ih_thermal
 from radia.bem_sibc_solver import (ScalarBIESIBCSolver, _project_sibc_surface_heat,
                                    ComputePhiIncidentSurfacePoisson)
 from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
-from radia.esim_cell_problem import ESIMCellProblemSolver, require_esim_converged
+from radia.esim_cell_problem import ESIMCellProblemSolver, RequireESIMConverged
 from radia.esim_panel_evaluator import SolvePanelESIM
 from radia.ih_axisym_esim import SolvePEECAxisymmetricESIMHeat
 from radia.ih_heat_transient import HeatBoundaryTerms, NonlinearHeatStepper
@@ -42,7 +42,7 @@ class DirectCells:
 
     def evaluate(self, field):
         return np.array([
-            require_esim_converged(cell.solve(max(float(h), 1e-12)),
+            RequireESIMConverged(cell.solve(max(float(h), 1e-12)),
                                    "3D comparison cell")["Z"]
             for cell, h in zip(self.cells, field)])
 

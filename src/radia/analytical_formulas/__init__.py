@@ -157,7 +157,7 @@ from .induction_heating import (
     CylinderAxialEddyLossThinSkin,
 )
 from .rectangular_prism import (
-    rectangular_prism_demag_factors,
+    RectangularPrismDemagnetizingFactors,
     LinearPrismAverageFluxDensity,
 )
 
@@ -231,6 +231,6 @@ __all__ = [
     "ComputeCylinderAxialEddyLossAtSmallWaveNumberRadiusProduct",
     "CylinderAxialEddyLossThinSkin",
     # rectangular_prism (Aharoni magnetometric reference)
-    "rectangular_prism_demag_factors",
+    "RectangularPrismDemagnetizingFactors",
     "LinearPrismAverageFluxDensity",
 ]

@@ -43,7 +43,7 @@ from calc_heat import QSURF_HANDOFF_ORDER
 
 # Shared linear acceptance threshold; nonlinear and accuracy gates are separate.
 from radia._residual_gate import RELATIVE_LIMIT as LINEAR_TRUE_RESIDUAL_LIMIT
-from radia.esim_cell_problem import require_esim_converged
+from radia.esim_cell_problem import RequireESIMConverged
 # iterative-refinement steps allowed after the first linear solve; each step
 # must converge on its own and all are recorded
 MAX_RESIDUAL_CORRECTIONS = 3
@@ -520,7 +520,7 @@ def solve_fem(vol_file="", fes_order=1,
         # is not a cheaper approximation: it changes every outer Karl matrix.
         esim = mat.CreateESIMSolver(frequency, half_thickness,
                                       geometry='cylinder', **(esim_cell_controls or {}))
-        seed_result = require_esim_converged(
+        seed_result = RequireESIMConverged(
             esim.solve(5.0), "FEM ESIM seed cell solve")
         Z_s = seed_result['Z']
     else:
@@ -1249,7 +1249,7 @@ def solve_fem(vol_file="", fes_order=1,
                 if abs(Zsi_old) <= 1e-30:
                     continue
                 Ht_i = abs(1j * omega / Zsi_old) * float(At_amp_per_dof[i])
-                sol_new = require_esim_converged(
+                sol_new = RequireESIMConverged(
                     esim.solve(max(Ht_i, 1e-3)),
                     f"FEM per-panel ESIM cell solve at DOF {i}")
                 Z_s_new_arr[i] = complex(sol_new['Z'])
@@ -1286,7 +1286,7 @@ def solve_fem(vol_file="", fes_order=1,
             # Scalar Karl (legacy path)
             Z_s_old = Z_s
             if esim is not None:
-                sol_new = require_esim_converged(
+                sol_new = RequireESIMConverged(
                     esim.solve(max(float(H_t_rms), 1e-3)),
                     "FEM scalar ESIM cell solve")
                 Z_s = relax * sol_new['Z'] + (1 - relax) * Z_s_old
@@ -1531,7 +1531,7 @@ def solve_fem(vol_file="", fes_order=1,
     # magnitude under the vector view automatically). The companion
     # .msh.opt hides volume mesh elements so arrows are visible.
     # Phase B: save .vol + .sol (NGSolve native) first, then convert to
-    # GMSH via the shared vol2msh helper. Gives a single source of truth
+    # GMSH via the shared ConvertNetgenVolumeMeshToGmshMesh helper. Gives a single source of truth
     # (the .vol+.sol pair) so the .msh can be regenerated / swapped
     # later without re-solving.
     gmsh_file = ""
@@ -1540,7 +1540,7 @@ def solve_fem(vol_file="", fes_order=1,
     if msh_output:
         _log("SAVE:start .vol + .sol")
         try:
-            from gmsh_post_export import SaveNetgenVolumeMeshSolutionPair, vol2msh
+            from gmsh_post_export import SaveNetgenVolumeMeshSolutionPair, ConvertNetgenVolumeMeshToGmshMesh
             base_dir = os.path.dirname(os.path.abspath(msh_output))
             name_stem = os.path.splitext(os.path.basename(msh_output))[0]
 
@@ -1650,7 +1650,7 @@ def solve_fem(vol_file="", fes_order=1,
             _log(f"SAVE:{os.path.basename(vol_B)} + {len(sol_paths)} .sol")
 
             # 3. Convert .vol + .sol to .msh via the shared helper.
-            vol2msh(msh_output, vol_B, sol_entries)
+            ConvertNetgenVolumeMeshToGmshMesh(msh_output, vol_B, sol_entries)
             gmsh_file = msh_output
             _log(f"GMSH:wrote {os.path.basename(msh_output)}")
         except Exception as e:

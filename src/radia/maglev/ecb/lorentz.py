@@ -381,7 +381,7 @@ def ComputeLorentzForceTorqueViaHCurlVolumeIntegralMethod(
     to different quadrature or phasor conventions.
     """
 
-    from radia.force import integrate_time_average_lorentz_force_and_torque
+    from radia.force import IntegrateTimeAverageLorentzForceAndTorque
 
     coefficients = np.asarray(model.solve_vector_potential_drive(s, drive))
     if coefficients.ndim != 1:
@@ -390,7 +390,7 @@ def ComputeLorentzForceTorqueViaHCurlVolumeIntegralMethod(
     if modes.ndim != 3 or modes.shape[0] != coefficients.size or modes.shape[2] != 3:
         raise ValueError("current_basis.modes must have shape (n_modes, n_samples, 3)")
     current = np.einsum("a,aik->ik", coefficients, modes)
-    force, torque = integrate_time_average_lorentz_force_and_torque(
+    force, torque = IntegrateTimeAverageLorentzForceAndTorque(
         current,
         magnetic_flux_density_phasor_T,
         current_basis.weights,

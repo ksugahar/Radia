@@ -150,15 +150,15 @@ class MultiMomentumSecondOrderTaylorMapObjective:
         return tuple(values[left:right] for left, right in zip(
             offsets[:-1], offsets[1:]))
 
-    def transform(self, field_response) -> np.ndarray:
+    def Transform(self, field_response) -> np.ndarray:
         return np.concatenate([
-            item.transform(values)
+            item.Transform(values)
             for item, values in zip(
                 self.objectives, self.SplitRawResponse(field_response))])
 
-    def transform_jacobian(self, field_response) -> np.ndarray:
+    def TransformJacobian(self, field_response) -> np.ndarray:
         values = self.SplitRawResponse(field_response)
-        blocks = [item.transform_jacobian(value)
+        blocks = [item.TransformJacobian(value)
                   for item, value in zip(self.objectives, values)]
         row_count = sum(block.shape[0] for block in blocks)
         result = np.zeros((row_count, self.raw_field_response_size))
@@ -370,14 +370,14 @@ def OptimizeFFAGHDivMMMFromSecondOrderTaylorMaps(
     full_band = objective.response_band
 
     def primary_transform(raw_response):
-        return objective.transform(raw_response)[primary_rows]
+        return objective.Transform(raw_response)[primary_rows]
 
     def primary_transform_jacobian(raw_response):
-        return objective.transform_jacobian(raw_response)[primary_rows, :]
+        return objective.TransformJacobian(raw_response)[primary_rows, :]
 
     def exact_group_guard(raw_response, primary_response):
         del primary_response
-        design_response = objective.transform(raw_response)
+        design_response = objective.Transform(raw_response)
         for name, limit in guards.items():
             rows = objective._response_group_indices((name,))
             ratio = float(np.max(np.abs(
@@ -412,9 +412,9 @@ def OptimizeFFAGHDivMMMFromSecondOrderTaylorMaps(
         response_band=full_band[primary_rows],
         volume_max=volume_max,
         incident_response=np.ascontiguousarray(incident),
-        response_transform=(objective.transform if
+        response_transform=(objective.Transform if
             primary_rows.size == full_target.size else primary_transform),
-        response_transform_jacobian=(objective.transform_jacobian if
+        response_transform_jacobian=(objective.TransformJacobian if
             primary_rows.size == full_target.size else
             primary_transform_jacobian),
         exact_response_validator=(exact_group_guard if guards else None),

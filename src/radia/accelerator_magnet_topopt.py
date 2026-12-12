@@ -668,13 +668,13 @@ class PlanarTransferMatrixObjective:
             curvature_sign=self.curvature_sign,
             response_entries=self.response_entries)
 
-    def transform(self, field_response) -> np.ndarray:
+    def Transform(self, field_response) -> np.ndarray:
         values = np.asarray(field_response, dtype=float).reshape(-1)
         count = len(self.orbit.segment_lengths)
         transfer = self.EvaluateTransferMap(values)
         return np.r_[values[:count], transfer.response]
 
-    def transform_jacobian(self, field_response) -> np.ndarray:
+    def TransformJacobian(self, field_response) -> np.ndarray:
         values = np.asarray(field_response, dtype=float).reshape(-1)
         identity = np.eye(self.raw_field_response_size)
         transfer = self.EvaluateTransferMap(
@@ -928,15 +928,15 @@ class MultiMomentumTransferMatrixObjective:
         return tuple(values[left:right]
                      for left, right in itertools.pairwise(offsets))
 
-    def transform(self, field_response) -> np.ndarray:
+    def Transform(self, field_response) -> np.ndarray:
         return np.concatenate([
-            objective.transform(values)
+            objective.Transform(values)
             for objective, values in zip(
                 self.objectives, self.SplitRawResponse(field_response))])
 
-    def transform_jacobian(self, field_response) -> np.ndarray:
+    def TransformJacobian(self, field_response) -> np.ndarray:
         values = self.SplitRawResponse(field_response)
-        blocks = [objective.transform_jacobian(value)
+        blocks = [objective.TransformJacobian(value)
                   for objective, value in zip(self.objectives, values)]
         rows = sum(block.shape[0] for block in blocks)
         jacobian = np.zeros((rows, self.raw_field_response_size))
@@ -964,7 +964,7 @@ def DifferentiateTransferMatrixFieldResponse(
     differentiation of the optics model, not a design finite difference.
     """
     required = (
-        "raw_field_response_size", "transform", "transform_jacobian")
+        "raw_field_response_size", "Transform", "TransformJacobian")
     if any(not hasattr(objective, name) for name in required):
         raise TypeError(
             "objective must expose the planar transfer-matrix field contract")
@@ -983,10 +983,10 @@ def DifferentiateTransferMatrixFieldResponse(
                 "field_basis must have shape "
                 "(raw_field_response_size,n_mode)")
     design = _finite_array(
-        objective.transform(current), name="current_design_response"
+        objective.Transform(current), name="current_design_response"
     ).reshape(-1)
     jacobian = _finite_array(
-        objective.transform_jacobian(current),
+        objective.TransformJacobian(current),
         name="field_to_transfer_jacobian")
     if jacobian.shape != (design.size, raw_size):
         raise RuntimeError(
@@ -1028,7 +1028,7 @@ def SolveTransferMatrixFieldCorrection(
     """
     required = (
         "raw_field_response_size", "response_target", "response_band",
-        "transform", "transform_jacobian")
+        "Transform", "TransformJacobian")
     if any(not hasattr(objective, name) for name in required):
         raise TypeError(
             "objective must expose the planar transfer-matrix field contract")
@@ -1138,7 +1138,7 @@ def SolveTransferMatrixFieldCorrection(
         for index in range(line_search_steps):
             scale = maximum_scale * (0.5 ** index)
             candidate = _finite_array(
-                objective.transform(current + scale * unconstrained_correction),
+                objective.Transform(current + scale * unconstrained_correction),
                 name="line_search_design_response").reshape(-1)
             candidate_ratio = max_ratio(candidate)
             if candidate_ratio < nonlinear_ratio:
@@ -1792,8 +1792,8 @@ def OptimizeHDivMMMMagnetFromTransferMatrix(
     if field_correction is None:
         generation_target = objective.response_target
         generation_band = objective.response_band
-        response_transform = objective.transform
-        response_transform_jacobian = objective.transform_jacobian
+        response_transform = objective.Transform
+        response_transform_jacobian = objective.TransformJacobian
     else:
         if not isinstance(field_correction, TransferMatrixFieldCorrection):
             raise TypeError(
@@ -1899,8 +1899,8 @@ def OptimizeHDivMMMMagnetFromTransferMatrices(
     if field_correction is None:
         generation_target = objective.response_target
         generation_band = objective.response_band
-        response_transform = objective.transform
-        response_transform_jacobian = objective.transform_jacobian
+        response_transform = objective.Transform
+        response_transform_jacobian = objective.TransformJacobian
     else:
         if not isinstance(field_correction, TransferMatrixFieldCorrection):
             raise TypeError(

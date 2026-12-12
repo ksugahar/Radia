@@ -10,7 +10,7 @@ def test_reduced_normal_boundary_is_not_total_normal_boundary():
     import ngsolve as ng
     from netgen.occ import Box, Pnt, Glue, OCCGeometry
     from netgen.meshing import Element0D
-    from radia.kelvin_solver import solve_magnetostatic_mixed_total_reduced_omega_kelvin
+    from radia.kelvin_solver import SolveMagnetostaticMixedTotalReducedOmegaKelvin
     iron=Box(Pnt(-.3,-.3,-.3),Pnt(.3,.3,.3))
     iron.mat('total'); iron.faces.name='interface'
     outer=Box(Pnt(-1,-1,-1),Pnt(1,1,1));outer.faces.name='outer'
@@ -25,20 +25,20 @@ def test_reduced_normal_boundary_is_not_total_normal_boundary():
                 reduced_materials=('reduced',),total_materials=('total',),
                 interface_boundary='interface',kelvin_mats=(),order=1)
     with ng.TaskManager():
-        correction=solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        correction=SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh,source,-ng.z,1.,(0,0,0),reduced_zero_normal_boundary='outer',
             current_free_total_source_boxes=[[[2.,2.,2.],[3.,3.,3.]]],**kwargs)
-        shifted=solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        shifted=SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh,source,-ng.z,1.,(0,0,0),reduced_zero_normal_boundary='outer',
             total_dirichlet_cf=ng.CoefficientFunction(2.),
             current_free_total_source_boxes=[[[2.,2.,2.],[3.,3.,3.]]],**kwargs)
-        total=solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        total=SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh,source,-ng.z,1.,(0,0,0),**kwargs)
         with pytest.raises(ValueError,match='exterior'):
-            solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+            SolveMagnetostaticMixedTotalReducedOmegaKelvin(
                 mesh,source,-ng.z,1.,(0,0,0),reduced_zero_normal_boundary='interface',**kwargs)
         with pytest.raises(ValueError,match='cannot carry'):
-            solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+            SolveMagnetostaticMixedTotalReducedOmegaKelvin(
                 mesh,source,-ng.z,1.,(0,0,0),total_source_h=source,
                 current_free_total_source_boxes=[[[2.,2.,2.],[3.,3.,3.]]],**kwargs)
     assert correction['current_free_total_certificate']['passed']
@@ -59,7 +59,7 @@ def test_lift_only_drive_is_judged_by_its_effective_load():
     import ngsolve as ng
     from netgen.occ import Box, Pnt, Glue, OCCGeometry
     from netgen.meshing import Element0D
-    from radia.kelvin_solver import solve_magnetostatic_mixed_total_reduced_omega_kelvin
+    from radia.kelvin_solver import SolveMagnetostaticMixedTotalReducedOmegaKelvin
     iron=Box(Pnt(-.3,-.3,-.3),Pnt(.3,.3,.3))
     iron.mat('total'); iron.faces.name='interface'
     outer=Box(Pnt(-1,-1,-1),Pnt(1,1,1));outer.faces.name='outer'
@@ -70,7 +70,7 @@ def test_lift_only_drive_is_judged_by_its_effective_load():
     mesh.ngmesh.Add(Element0D(e.vertices[0],index=1));mesh.ngmesh.SetCD3Name(1,'GND')
     mesh=ng.Mesh(mesh.ngmesh)
     with ng.TaskManager():
-        result=solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        result=SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh,ng.CoefficientFunction((0.,0.,0.)),ng.CoefficientFunction(0.),1.,(0,0,0),
             mu_r_by_material={'total':1.,'reduced':1.},
             reduced_materials=('reduced',),total_materials=('total',),
@@ -153,7 +153,7 @@ def _add_symmetry_point_gauges(mesh, offsets):
 def test_mixed_omega_symmetry_potential_boundaries_constrain_both_spaces():
     """Guards: both essential spaces. Assumes: a real point fixes the natural gauge."""
     import ngsolve as ng
-    from radia.kelvin_solver import solve_magnetostatic_mixed_total_reduced_omega_kelvin
+    from radia.kelvin_solver import SolveMagnetostaticMixedTotalReducedOmegaKelvin
 
     mesh = _add_symmetry_point_gauges(_symmetry_potential_mesh(), (0.0,))
     source = ng.CoefficientFunction((0.0, 0.0, 0.0))
@@ -165,13 +165,13 @@ def test_mixed_omega_symmetry_potential_boundaries_constrain_both_spaces():
     assert sum(baseline.FreeDofs()) - sum(gauged.FreeDofs()) == 1
 
     with ng.TaskManager():
-        natural = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        natural = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, source, 0.0, 1.0, (3.0, 0.0, 0.0),
             mu_r_by_material={"reduced": 1.0, "total": 1.0},
             reduced_materials=("reduced",), total_materials=("total",),
             interface_boundary="source_total_interface", order=1,
             dirichlet_bbbnd="GND")
-        fixed = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        fixed = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, source, 0.0, 1.0, (3.0, 0.0, 0.0),
             mu_r_by_material={"reduced": 1.0, "total": 1.0},
             reduced_materials=("reduced",), total_materials=("total",),
@@ -186,7 +186,7 @@ def test_mixed_omega_symmetry_potential_boundaries_constrain_both_spaces():
     assert np.linalg.norm(np.asarray(fixed["H_cf"](mesh(0.5, 0.0, 0.0)))) < 1e-10
 
     with ng.TaskManager():
-        loaded = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        loaded = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, ng.CoefficientFunction((0.0, 0.0, 1.0)), 0.0,
             1.0, (3.0, 0.0, 0.0),
             mu_r_by_material={"reduced": 1.0, "total": 1.0},
@@ -197,7 +197,7 @@ def test_mixed_omega_symmetry_potential_boundaries_constrain_both_spaces():
             total_dirichlet_boundary="norm_boundary")
     assert loaded["linear_residual"]["free_dofs"]["relative"] < 1e-8
     with ng.TaskManager():
-        edge_fixed = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        edge_fixed = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, ng.CoefficientFunction((0.0, 0.0, 1.0)), 0.0,
             1.0, (3.0, 0.0, 0.0),
             mu_r_by_material={"reduced": 1.0, "total": 1.0},
@@ -229,7 +229,7 @@ def test_mixed_omega_rejects_floating_components_before_assembly(monkeypatch, of
 
     monkeypatch.setattr(solver, "BilinearForm", must_not_assemble)
     with ng.TaskManager(), pytest.raises(ValueError, match="common constant.*: 1 connected"):
-        solver.solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        solver.SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, ng.CF((0.0, 0.0, 0.0)), 0.0, 1.0, (3.0, 0.0, 0.0),
             mu_r_by_material={"reduced": 1.0, "total": 1.0},
             reduced_materials=("reduced",), total_materials=("total",),
@@ -242,7 +242,7 @@ def test_mixed_total_reduced_omega_keeps_source_out_of_high_mu_total_region():
     import ngsolve as ng
     from radia.kelvin_solver import (
         project_source_interface_potential,
-        solve_magnetostatic_mixed_total_reduced_omega_kelvin,
+        SolveMagnetostaticMixedTotalReducedOmegaKelvin,
     )
 
     mesh = _add_symmetry_point_gauges(_two_region_mesh(maxh=0.32), (0.0,))
@@ -267,7 +267,7 @@ def test_mixed_total_reduced_omega_keeps_source_out_of_high_mu_total_region():
         source_trace = project_source_interface_potential(
             mesh, h_source, "source_total_interface", order=2,
             relative_tolerance=0.03)
-        result = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        result = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, h_source, source_trace["potential"], 1.0, (3.0, 0.0, 0.0),
             mu_r_by_material={"reduced": 1.0, "total": 1000.0},
             reduced_materials=("reduced",), total_materials=("total",),
@@ -301,11 +301,11 @@ def test_mixed_total_reduced_omega_requires_an_exhaustive_material_partition():
     """An omitted Kelvin/iron material must fail before an invalid solve starts."""
     import ngsolve as ng
     import pytest
-    from radia.kelvin_solver import solve_magnetostatic_mixed_total_reduced_omega_kelvin
+    from radia.kelvin_solver import SolveMagnetostaticMixedTotalReducedOmegaKelvin
 
     mesh = _two_region_mesh(maxh=0.7)
     with pytest.raises(ValueError, match="total_materials"):
-        solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, ng.CoefficientFunction((0.0, 0.0, 0.0)), 0.0,
             1.0, (3.0, 0.0, 0.0), mu_r_by_material={"reduced": 1.0},
             reduced_materials=("reduced",), total_materials=(),
@@ -417,7 +417,7 @@ def test_mixed_omega_accepts_the_total_hodge_source_components():
     import ngsolve as ng
     from radia.kelvin_solver import (
         ProjectSourceTotalHodge,
-        solve_magnetostatic_mixed_total_reduced_omega_kelvin,
+        SolveMagnetostaticMixedTotalReducedOmegaKelvin,
     )
 
     mesh = _add_symmetry_point_gauges(_two_region_mesh(maxh=0.55), (0.0,))
@@ -425,7 +425,7 @@ def test_mixed_omega_accepts_the_total_hodge_source_components():
     with ng.TaskManager():
         source = ProjectSourceTotalHodge(
             mesh, source_h, ("total",), order=1)
-        result = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        result = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh,
             source_h,
             source["potential"],
@@ -449,7 +449,7 @@ def test_mixed_omega_accepts_the_total_hodge_source_components():
 def test_mixed_omega_accepts_preassembled_reduced_source_load():
     """Replacing only the reduced volume load preserves the full system."""
     import ngsolve as ng
-    from radia.kelvin_solver import solve_magnetostatic_mixed_total_reduced_omega_kelvin
+    from radia.kelvin_solver import SolveMagnetostaticMixedTotalReducedOmegaKelvin
 
     mesh = _add_symmetry_point_gauges(_two_region_mesh(maxh=0.55), (0.0,))
     source_h = ng.CoefficientFunction((ng.x * ng.x, ng.y, ng.z))
@@ -459,7 +459,7 @@ def test_mixed_omega_accepts_preassembled_reduced_source_load():
                 interface_boundary="source_total_interface", order=1,
                 dirichlet_bbbnd="GND", return_system=True)
     with ng.TaskManager():
-        original = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        original = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, source_h, trace, 1.0, (3.0, 0.0, 0.0), **args)
         reduced = original["fes_reduced"]
         test = reduced.TestFunction()
@@ -467,7 +467,7 @@ def test_mixed_omega_accepts_preassembled_reduced_source_load():
         load += (4e-7 * np.pi) * ng.InnerProduct(source_h, ng.grad(test)) * ng.dx(
             definedon=mesh.Materials("reduced"), bonus_intorder=4)
         load.Assemble()
-        supplied = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        supplied = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, source_h, trace, 1.0, (3.0, 0.0, 0.0),
             source_rhs_reduced=load.vec.FV().NumPy().copy(), **args)
 
@@ -482,7 +482,7 @@ def test_mixed_omega_accepts_preassembled_reduced_source_load():
                            original["H_cf"](mesh(*point)),
                            rtol=1e-9, atol=1e-9)
     with pytest.raises(ValueError, match="source_rhs_reduced"):
-        solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, source_h, trace, 1.0, (3.0, 0.0, 0.0),
             source_rhs_reduced=np.zeros(2), **args)
 
@@ -494,7 +494,7 @@ def test_matching_trace_condensation_matches_multiplier_and_cg(order):
     import ngsolve as ng
     from radia.kelvin_solver import (
         SolveMagnetostaticMatchingTraceTotalReducedOmega,
-        solve_magnetostatic_mixed_total_reduced_omega_kelvin,
+        SolveMagnetostaticMixedTotalReducedOmegaKelvin,
     )
 
     reduced = Box(Pnt(-1, -1, -1), Pnt(0, 1, 1))
@@ -524,7 +524,7 @@ def test_matching_trace_condensation_matches_multiplier_and_cg(order):
         interface_boundary="source_total_interface", order=order,
     )
     with ng.TaskManager():
-        saddle = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        saddle = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, source_h, trace, 1.0, (3.0, 0.0, 0.0),
             dirichlet_bbbnd=None,
             reduced_dirichlet_boundary="norm_boundary",
@@ -633,13 +633,13 @@ def test_matching_trace_condensation_rejects_unsupported_trace_and_order():
 
 def test_mixed_omega_prescribed_reduced_normal_flux_recovers_uniform_source():
     import ngsolve as ng
-    from radia.kelvin_solver import solve_magnetostatic_mixed_total_reduced_omega_kelvin
+    from radia.kelvin_solver import SolveMagnetostaticMixedTotalReducedOmegaKelvin
 
     mesh = _add_symmetry_point_gauges(_two_region_mesh(maxh=0.55), (0.0,))
     source_h = ng.CoefficientFunction((0., 0., 1.))
     flux = (4e-7 * np.pi) * ng.InnerProduct(source_h, ng.specialcf.normal(3))
     with ng.TaskManager():
-        result = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        result = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, source_h, -ng.z, 1.0, (3., 0., 0.),
             mu_r_by_material={"reduced": 1., "total": 1.},
             reduced_materials=("reduced",), total_materials=("total",),
@@ -783,11 +783,11 @@ def test_trace_without_tolerance_is_not_accepted():
 def test_sparse_direct_saddle_solve_satisfies_original_system(order):
     from radia.ngsolve_sparse import RealSparseMatrixType
     import ngsolve as ng
-    from radia.kelvin_solver import solve_magnetostatic_mixed_total_reduced_omega_kelvin
+    from radia.kelvin_solver import SolveMagnetostaticMixedTotalReducedOmegaKelvin
     mesh, source, potential, _ = _picard_case(maxh=0.7)
     mesh = _add_symmetry_point_gauges(mesh, (0.0,))
     with ng.TaskManager():
-        result = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+        result = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, source, potential, 1., (3., 0., 0.),
             mu_r_by_material={"reduced": 1., "total": 1000.},
             reduced_materials=("reduced",), total_materials=("total",),
@@ -839,7 +839,7 @@ def test_sparse_direct_saddle_solve_satisfies_original_system(order):
 
 def test_current_free_physical_support_rejects_transformed_total_region():
     import ngsolve as ng
-    from radia.kelvin_solver import solve_magnetostatic_mixed_total_reduced_omega_kelvin
+    from radia.kelvin_solver import SolveMagnetostaticMixedTotalReducedOmegaKelvin
     mesh = _two_region_mesh(maxh=.8)
     material = mesh.GetMaterials().index('total') + 1
     mesh.ngmesh.SetMaterial(material, 'kelvin')
@@ -847,7 +847,7 @@ def test_current_free_physical_support_rejects_transformed_total_region():
     with ng.TaskManager():
         mesh.Curve(1)
         with pytest.raises(ValueError, match='transformed Kelvin'):
-            solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+            SolveMagnetostaticMixedTotalReducedOmegaKelvin(
                 mesh, ng.CoefficientFunction((0., 0., 0.)), 0., 1., (3., 0., 0.),
                 reduced_materials=('reduced',), total_materials=('kelvin',),
                 interface_boundary='source_total_interface', kelvin_mats=('kelvin',),

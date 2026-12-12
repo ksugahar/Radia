@@ -1071,7 +1071,7 @@ class PlanarSecondOrderTaylorMapObjective:
             maximum_step_m=self.maximum_step_m,
         )
 
-    def transform(self, field_response) -> np.ndarray:
+    def Transform(self, field_response) -> np.ndarray:
         values = _unpack_multipoles(field_response, len(self.orbit.segment_lengths))
         transfer = self.EvaluateTaylorMap(values.reshape(-1))
         return np.r_[
@@ -1080,7 +1080,7 @@ class PlanarSecondOrderTaylorMapObjective:
             [transfer.T[index] for index in self.T_entries],
         ]
 
-    def transform_jacobian(self, field_response) -> np.ndarray:
+    def TransformJacobian(self, field_response) -> np.ndarray:
         transfer = self.EvaluateTaylorMap(field_response)
         count = len(self.orbit.segment_lengths)
         dipole = np.zeros((count, self.raw_field_response_size))
@@ -1224,7 +1224,7 @@ class PlanarThirdOrderTaylorMapObjective:
             maximum_step_m=self.maximum_step_m,
         )
 
-    def transform(self, field_response) -> np.ndarray:
+    def Transform(self, field_response) -> np.ndarray:
         values = _unpack_third_order_multipoles(
             field_response, len(self.orbit.segment_lengths)
         )
@@ -1236,7 +1236,7 @@ class PlanarThirdOrderTaylorMapObjective:
             [transfer.U[index] for index in self.U_entries],
         ]
 
-    def transform_jacobian(self, field_response) -> np.ndarray:
+    def TransformJacobian(self, field_response) -> np.ndarray:
         transfer = self.EvaluateTaylorMap(field_response)
         count = len(self.orbit.segment_lengths)
         dipole = np.zeros((count, self.raw_field_response_size))
@@ -1948,8 +1948,8 @@ def DifferentiateSecondOrderTaylorFieldResponse(
     )
     if basis.ndim != 2 or basis.shape[0] != current.size:
         raise ValueError("field_basis must have one row per raw multipole response")
-    design = objective.transform(current)
-    jacobian = objective.transform_jacobian(current)
+    design = objective.Transform(current)
+    jacobian = objective.TransformJacobian(current)
     return TransferMatrixAutomaticDifferentiation(
         backend="forward-mode-rk4-taylor-ad",
         current_field_response=current.copy(),
@@ -2037,7 +2037,7 @@ def RunSecondOrderTaylorMaterialInversePipeline(
         candidate_secondary_cost=candidate_secondary_cost,
     )
     proposed = objective.EvaluateTaylorMap(selection.predicted_response)
-    proposed_design = objective.transform(selection.predicted_response)
+    proposed_design = objective.Transform(selection.predicted_response)
     proposed_ratio = float(
         np.max(
             np.abs(
@@ -2169,7 +2169,7 @@ def RunThirdOrderTaylorMaterialInversePipeline(
         candidate_secondary_cost=candidate_secondary_cost,
     )
     proposed = objective.EvaluateTaylorMap(selection.predicted_response)
-    proposed_design = objective.transform(selection.predicted_response)
+    proposed_design = objective.Transform(selection.predicted_response)
     proposed_ratio = float(
         np.max(
             np.abs(
@@ -2291,8 +2291,8 @@ def OptimizeHDivMMMMagnetFromSecondOrderTaylorMap(
         response_band=objective.response_band,
         volume_max=volume_max,
         incident_response=incident,
-        response_transform=objective.transform,
-        response_transform_jacobian=objective.transform_jacobian,
+        response_transform=objective.Transform,
+        response_transform_jacobian=objective.TransformJacobian,
         **generation_options,
     )
     raw = np.asarray(generation.response, dtype=float)
@@ -2413,8 +2413,8 @@ def OptimizeHDivMMMMagnetFromThirdOrderTaylorMap(
         response_band=objective.response_band,
         volume_max=volume_max,
         incident_response=incident,
-        response_transform=objective.transform,
-        response_transform_jacobian=objective.transform_jacobian,
+        response_transform=objective.Transform,
+        response_transform_jacobian=objective.TransformJacobian,
         **generation_options,
     )
     raw = np.asarray(generation.response, dtype=float)

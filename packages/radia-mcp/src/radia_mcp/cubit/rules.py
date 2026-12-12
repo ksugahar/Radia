@@ -537,7 +537,7 @@ def check_manual_curve(filepath: str, lines: List[str]) -> List[Dict]:
 
 
 # Conversion calls that take the refit choice, with the position of ``order``.
-_REFIT_CALLS = {'build': 0, 'build_with_metadata': 0, 'mesh_from_cubit': 0, 'Save': 2,
+_REFIT_CALLS = {'build': 0, 'BuildWithMetadata': 0, 'mesh_from_cubit': 0, 'Save': 2,
                 'curve': 1, 'cubit_export_vol': 2, 'run_export': 2}
 _REFIT_OWNERS = ('cubit_to_netgen', 'vol_mesh', 'native', 'runner', '_runner')
 

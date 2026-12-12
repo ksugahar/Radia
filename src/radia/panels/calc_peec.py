@@ -64,7 +64,7 @@ def _solve_prima(topo, args):
     from prima_hacapk import PRIMAHACApKModel
 
     t0 = time.perf_counter()
-    model = PRIMAHACApKModel.from_topology(topo, q=args.prima_q, aca_eps=1e-8)
+    model = PRIMAHACApKModel.FromTopology(topo, q=args.prima_q, aca_eps=1e-8)
     t_build = time.perf_counter() - t0
 
     freq = float(args.frequency)

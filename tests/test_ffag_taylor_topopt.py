@@ -47,7 +47,7 @@ def test_multi_momentum_taylor_objective_has_block_ad_jacobian():
         _single_taylor_objective(rigidity=2.4, raw=raw_b),
     ))
     raw = np.r_[raw_a, raw_b]
-    jacobian = objective.transform_jacobian(raw)
+    jacobian = objective.TransformJacobian(raw)
     first_rows = objective.objectives[0].response_target.size
 
     assert objective.raw_offsets.tolist() == [0, 5, 10]
@@ -55,7 +55,7 @@ def test_multi_momentum_taylor_objective_has_block_ad_jacobian():
     assert objective._response_group_indices(("R",)).tolist() == [1, 2, 3, 7, 8, 9]
     assert objective._response_group_indices(("normal_dipole", "T")).tolist() == [
         0, 4, 5, 6, 10, 11]
-    assert objective._group_max_band_ratio(objective.transform(raw), "R") == 0.0
+    assert objective._group_max_band_ratio(objective.Transform(raw), "R") == 0.0
     assert jacobian.shape == (2 * first_rows, 10)
     np.testing.assert_allclose(jacobian[:first_rows, 5:], 0.0)
     np.testing.assert_allclose(jacobian[first_rows:, :5], 0.0)
@@ -65,8 +65,8 @@ def test_multi_momentum_taylor_objective_has_block_ad_jacobian():
     ])
     step = 2e-7
     regression = (
-        objective.transform(raw + step * direction)
-        - objective.transform(raw - step * direction)) / (2.0 * step)
+        objective.Transform(raw + step * direction)
+        - objective.Transform(raw - step * direction)) / (2.0 * step)
     np.testing.assert_allclose(
         jacobian @ direction, regression, rtol=2e-6, atol=2e-9)
 
@@ -171,7 +171,7 @@ def test_ffag_taylor_optimizer_eliminates_source_scale_on_every_solve(
     captured.clear()
     response = np.r_[raw_a, raw_b]
     dipole_limit = (
-        objective._group_max_band_ratio(objective.transform(response),
+        objective._group_max_band_ratio(objective.Transform(response),
                                        "normal_dipole") + 0.1)
     hierarchical = fusion.OptimizeFFAGHDivMMMFromSecondOrderTaylorMaps(
         objective, source=source, charge_gram=object(), fes=fes,

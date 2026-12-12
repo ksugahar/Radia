@@ -191,7 +191,7 @@ public:
 from radia.equivalence_source import NearFieldSource
 
 # Construction (unchanged)
-nfs = NearFieldSource.extract_ngsolve(mesh, gf_E=None, gf_H=H_cf,
+nfs = NearFieldSource.ExtractFromNGSolve(mesh, gf_E=None, gf_H=H_cf,
                                         surface_label="nfs_surface", omega=0)
 
 # Probing — internally delegates to C++ kernels

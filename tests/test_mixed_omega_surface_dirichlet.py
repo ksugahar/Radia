@@ -22,7 +22,7 @@ def _case():
 
 def test_surface_dirichlet_fixes_physical_field_without_point_gauge():
     import ngsolve as ng
-    from radia.kelvin_solver import solve_magnetostatic_mixed_total_reduced_omega_kelvin as solve
+    from radia.kelvin_solver import SolveMagnetostaticMixedTotalReducedOmegaKelvin as solve
     mesh, source, options = _case()
     with ng.TaskManager():
         result = solve(mesh, source, -100*ng.z, 1., (0, 0, 0),
@@ -34,7 +34,7 @@ def test_surface_dirichlet_fixes_physical_field_without_point_gauge():
 def test_vacuum_hodge_split_requires_response_representable_lift():
     import ngsolve as ng
     from radia.kelvin_solver import (
-        solve_magnetostatic_mixed_total_reduced_omega_kelvin as solve,
+        SolveMagnetostaticMixedTotalReducedOmegaKelvin as solve,
         ProjectSourceTotalHodge,
     )
     mesh, _, options = _case()
@@ -82,7 +82,7 @@ def test_constitutive_audit_detects_centroid_secant_defect():
 
 def test_total_surface_requires_source_lift_not_reduced_zero():
     import ngsolve as ng
-    from radia.kelvin_solver import solve_magnetostatic_mixed_total_reduced_omega_kelvin as solve
+    from radia.kelvin_solver import SolveMagnetostaticMixedTotalReducedOmegaKelvin as solve
     mesh, source, options = _case()
     options.update(reduced_materials=('iron',), total_materials=('air',),
                    mu_r_by_material={'air': 1., 'iron': 1.})
@@ -106,7 +106,7 @@ def test_total_surface_requires_source_lift_not_reduced_zero():
 ])
 def test_surface_dirichlet_rejects_ambiguous_boundary(bad, match):
     import ngsolve as ng
-    from radia.kelvin_solver import solve_magnetostatic_mixed_total_reduced_omega_kelvin as solve
+    from radia.kelvin_solver import SolveMagnetostaticMixedTotalReducedOmegaKelvin as solve
     mesh, source, options = _case()
     options.update(bad)
     with pytest.raises(ValueError, match=match):
@@ -126,7 +126,7 @@ def _junction_mesh(maxh):
 
 def _solve_junction(mesh):
     import ngsolve as ng
-    from radia.kelvin_solver import solve_magnetostatic_mixed_total_reduced_omega_kelvin as solve
+    from radia.kelvin_solver import SolveMagnetostaticMixedTotalReducedOmegaKelvin as solve
     return solve(mesh, ng.CoefficientFunction((0,0,1)), -ng.z, 1., (0,0,0),
                  reduced_materials=('air',), total_materials=('iron',),
                  interface_boundary='interface', kelvin_mats=(),

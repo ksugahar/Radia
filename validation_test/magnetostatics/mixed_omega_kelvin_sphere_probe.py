@@ -27,7 +27,7 @@ def main():
     namespace=types.ModuleType('radia');namespace.__path__=[str(root)]
     sys.modules['radia']=namespace
     from radia.kelvin_material import MakeKelvinMuCoefficientFunction, MU_0
-    from radia.kelvin_solver import solve_magnetostatic_mixed_total_reduced_omega_kelvin as solve
+    from radia.kelvin_solver import SolveMagnetostaticMixedTotalReducedOmegaKelvin as solve
     ng.SetNumThreads(1)
     start=time.perf_counter()
     record=dict(schema='mixed-omega.kelvin-response-sphere.v1',passed=False,

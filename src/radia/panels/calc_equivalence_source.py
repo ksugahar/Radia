@@ -156,7 +156,7 @@ def Main():
             E_cf = None
 
         # Extract NFS
-        nfs = NearFieldSource.extract_ngsolve(
+        nfs = NearFieldSource.ExtractFromNGSolve(
             mesh, gf_E=E_cf, gf_H=H_cf,
             surface_label=args.surface,
             omega=args.omega,

@@ -203,7 +203,7 @@ def force_lorentz(
     try:
         force_api = _load_force_api()
         if sample_points_m is None:
-            force_n = force_api.integrate_lorentz_force(
+            force_n = force_api.IntegrateLorentzForce(
                 current_density_a_per_m2,
                 magnetic_flux_density_t,
                 volume_weights_m3,
@@ -211,7 +211,7 @@ def force_lorentz(
             torque_nm = None
             result_pivot = None
         else:
-            force_n, torque_nm = force_api.integrate_lorentz_force_and_torque(
+            force_n, torque_nm = force_api.IntegrateLorentzForceAndTorque(
                 current_density_a_per_m2,
                 magnetic_flux_density_t,
                 volume_weights_m3,
@@ -264,7 +264,7 @@ def force_maxwell_surface(
             torque_nm = None
             result_pivot = None
         else:
-            force_n, torque_nm = force_api.integrate_maxwell_surface_force_and_torque(
+            force_n, torque_nm = force_api.IntegrateMaxwellSurfaceForceAndTorque(
                 magnetic_flux_density_t,
                 outward_normals,
                 area_weights_m2,
@@ -318,7 +318,7 @@ def force_time_average_lorentz(
             "magnetic_flux_density",
         )
         if sample_points_m is None:
-            force_n = force_api.integrate_time_average_lorentz_force(
+            force_n = force_api.IntegrateTimeAverageLorentzForce(
                 current,
                 field,
                 volume_weights_m3,
@@ -328,7 +328,7 @@ def force_time_average_lorentz(
             result_pivot = None
         else:
             force_n, torque_nm = (
-                force_api.integrate_time_average_lorentz_force_and_torque(
+                force_api.IntegrateTimeAverageLorentzForceAndTorque(
                     current,
                     field,
                     volume_weights_m3,
@@ -379,7 +379,7 @@ def force_time_average_maxwell_surface(
             "magnetic_flux_density",
         )
         if sample_points_m is None:
-            force_n = force_api.integrate_time_average_maxwell_surface_force(
+            force_n = force_api.IntegrateTimeAverageMaxwellSurfaceForce(
                 field,
                 outward_normals,
                 area_weights_m2,
@@ -390,7 +390,7 @@ def force_time_average_maxwell_surface(
             result_pivot = None
         else:
             force_n, torque_nm = (
-                force_api.integrate_time_average_maxwell_surface_force_and_torque(
+                force_api.IntegrateTimeAverageMaxwellSurfaceForceAndTorque(
                     field,
                     outward_normals,
                     area_weights_m2,
@@ -605,7 +605,7 @@ def force_time_average_air_gap_torque_samples(
             magnetic_flux_density_tangential_imag_t,
             "tangential flux density",
         )
-        summary = force_api.time_average_air_gap_shear_torque_from_angle_samples(
+        summary = force_api.TimeAverageAirGapShearTorqueFromAngleSamples(
             angles_rad,
             radial,
             tangential,

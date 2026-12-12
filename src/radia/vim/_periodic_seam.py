@@ -6,7 +6,7 @@ from its master face without a sign or mode map.  The copy is the rotation's
 trace map only when each slave face orders its vertices like the image of its
 master face.  On other numberings the tie targets the wrong face or the wrong
 face-mode orientation, and the reduced space silently loses the exact periodic
-field.  ``check_periodic_seam_orientation`` rejects such meshes.
+field.  ``CheckPeriodicSeamOrientation`` rejects such meshes.
 ``RenumberPeriodicSeam`` returns a copy whose seam numbering satisfies the
 contract on every face type.
 """
@@ -75,7 +75,7 @@ def periodic_seam_misoriented_faces(mesh, boundaries):
     return misoriented, len(faces[first])
 
 
-def check_periodic_seam_orientation(mesh, boundaries):
+def CheckPeriodicSeamOrientation(mesh, boundaries):
     """Fail loudly unless every seam face pair is orientation-consistent for ``Periodic(HDiv)``."""
     misoriented, total = periodic_seam_misoriented_faces(mesh, boundaries)
     if misoriented:

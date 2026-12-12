@@ -21,7 +21,7 @@ way. The model is exact when g is bilinear in (xi, eta).
 
 Supported geometry. Any one-to-one chart. planar_patch builds the planar
 parallelogram, annular_patch a planar annulus or disk sector in polar
-coordinates, BuildCylindricalPatch a circular cylinder sector, spherical_cap_patch
+coordinates, BuildCylindricalPatch a circular cylinder sector, BuildSphericalCapPatch
 a sphere cap about an axis (polar angle and azimuth). Each chart also
 gives its metric (physical length per unit chart coordinate) and locate(),
 the signed offset from the surface and the chart coordinates of a point.
@@ -33,7 +33,7 @@ seeds by recursive equal-flux bisection: every split cuts the longer
 physical side of a chart rectangle so that each part carries flux in
 proportion to its seed count (a one-dimensional inverse of the marginal),
 so cells stay near square where the grid gives thin strips.
-ring_equal_flux_cells lays out cells on a chart whose eta is periodic and
+RingEqualFluxCells lays out cells on a chart whose eta is periodic and
 whose xi = 0 side is one point (a disk or a cap): centre sectors, then rings
 with shared sector breaks, so neighbouring cells meet without T-junctions;
 it is exact when the flux density separates in (xi, eta). Balanced seeding
@@ -454,7 +454,7 @@ def BuildCylindricalPatch(axis_origin_m: ArrayLike, axis_m: ArrayLike, radius_m:
                             radius, *_theta_range(theta_range))
 
 
-def spherical_cap_patch(center_m: ArrayLike, axis: ArrayLike, radius_m: float, theta_max: float,
+def BuildSphericalCapPatch(center_m: ArrayLike, axis: ArrayLike, radius_m: float, theta_max: float,
                         *, theta_range=(0.0, 2 * np.pi),
                         reference: ArrayLike | None = None) -> SphericalCapPatch:
     """Build a sphere cap chart: polar angle 0..theta_max (0 < theta_max <= pi) from axis."""
@@ -1120,7 +1120,7 @@ class RingFluxCells:
     diagnostics: dict = field(default_factory=dict)
 
 
-def ring_equal_flux_cells(flux_density: Callable, metric: Callable, *, n_lines: int,
+def RingEqualFluxCells(flux_density: Callable, metric: Callable, *, n_lines: int,
                           n_centre: int = 4, rim_factor: int = 1, n_rings: int | None = None,
                           transition: bool = False, n_samples: int = 300) -> RingFluxCells:
     """Equal-flux cells of a disk-like chart without T-junctions.

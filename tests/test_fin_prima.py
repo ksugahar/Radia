@@ -24,13 +24,13 @@ def small_fin():
 
 
 class _DenseL:
-    """apply_L shim so the Python PRIMA reference runs on the identical L."""
+    """ApplyInductance shim so the Python PRIMA reference runs on the identical L."""
 
     def __init__(self, L):
         self.L = np.asarray(L, dtype=float)
         self.N = self.L.shape[0]
 
-    def apply_L(self, x):
+    def ApplyInductance(self, x):
         return self.L @ x
 
 

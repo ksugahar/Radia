@@ -103,7 +103,7 @@ def SolveVolumeFin(topology, *, frequency_hz, drive_current_peak_A,
     solver = peec_matrices.MNASolver(
         L, topology.resistance_ohm, np.asarray(topology.branches, dtype=np.int32),
         nodes, [(topology.port_plus, topology.port_minus, 0)])
-    solver.set_solver_method(0)  # explicit native MKL direct route
+    solver.SetSolverMethod(0)  # explicit native MKL direct route
     current = np.asarray(solver.solve_branch_currents(frequency, np.array([drive])))
     port_z = complex(np.asarray(solver.solve_z_matrix(frequency))[0, 0])
     if current.shape != (n,) or not np.isfinite(current).all() or not np.isfinite(port_z):

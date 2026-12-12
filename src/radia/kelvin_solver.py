@@ -207,7 +207,7 @@ def project_source_interface_potential(
 
     The returned potential is defined only on ``interface_boundary`` and is
     suitable as ``source_potential`` for
-    :func:`solve_magnetostatic_mixed_total_reduced_omega_kelvin`.  Its additive
+    :func:`SolveMagnetostaticMixedTotalReducedOmegaKelvin`.  Its additive
     constant is fixed by a negligible surface mass gauge.  A non-small residual
     means that the interface has nontrivial topology or intersects current; in
     that case create an explicit cut/cohomology representation rather than
@@ -484,7 +484,7 @@ def material_set_boundary_signs(mesh, materials):
     return signs
 
 
-def outward_source_flux_form(mesh, H_s, signs, test_trace, *, materials, order,
+def OutwardSourceFluxForm(mesh, H_s, signs, test_trace, *, materials, order,
                              bonus_intorder, scale=1.0):
     """Compatible source boundary load in the scalar H1 test space.
 
@@ -1151,7 +1151,7 @@ def SolveMagnetostaticReducedOmegaKelvin(
     """Retired plain reduced-Omega Kelvin entry point; always raises.
 
     The legacy exterior/interface convention is not validated. Use
-    :func:`solve_magnetostatic_mixed_total_reduced_omega_kelvin` with explicit
+    :func:`SolveMagnetostaticMixedTotalReducedOmegaKelvin` with explicit
     material partitions, interface traces and Kelvin source data instead.
     This is not a drop-in substitution: missing physical input must not be
     inferred. The retirement does not reject reduced-potential formulations
@@ -1161,7 +1161,7 @@ def SolveMagnetostaticReducedOmegaKelvin(
     raise NotImplementedError(
         "SolveMagnetostaticReducedOmegaKelvin is retired: the legacy "
         "Kelvin exterior/interface convention is not validated. Migrate to "
-        "solve_magnetostatic_mixed_total_reduced_omega_kelvin with explicit "
+        "SolveMagnetostaticMixedTotalReducedOmegaKelvin with explicit "
         "material partitions, source-potential traces and Kelvin interface "
         "data; automatic substitution is not supported.")
 
@@ -1409,7 +1409,7 @@ def _assembled_primal_energy(a_bf, f_lf, solution, fes, primal_blocks):
             "primal_blocks": list(primal_blocks)}
 
 
-def solve_magnetostatic_mixed_total_reduced_omega_kelvin(
+def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
         mesh, H_s, source_potential, R_K, offset, *, mu_r_by_material=None,
         reduced_materials, total_materials, interface_boundary,
         order=1, dirichlet_bbbnd="GND", bonus_intorder=4,
@@ -1881,7 +1881,7 @@ def solve_magnetostatic_mixed_total_reduced_omega_kelvin(
     elif source_rhs_reduced is None:
         mu_reduced = _uniform_permeability(
             mesh, mu_cf, reduced_materials, mu_r_by_material, role="reduced")
-        flux_form, source_load_diagnostics["reduced"] = outward_source_flux_form(
+        flux_form, source_load_diagnostics["reduced"] = OutwardSourceFluxForm(
             mesh, reduced_load_h, material_set_boundary_signs(mesh, reduced_materials),
             test_reduced.Trace(), materials=reduced_materials, order=order,
             bonus_intorder=bonus_intorder, scale=mu_reduced)
@@ -1927,7 +1927,7 @@ def solve_magnetostatic_mixed_total_reduced_omega_kelvin(
             for name in total_source_materials:
                 mu_material = _uniform_permeability(
                     mesh, mu_cf, (name,), mu_r_by_material, role="total")
-                flux_form, source_load_diagnostics[f"total:{name}"] = outward_source_flux_form(
+                flux_form, source_load_diagnostics[f"total:{name}"] = OutwardSourceFluxForm(
                     mesh, total_source_h, material_set_boundary_signs(mesh, (name,)),
                     test_total.Trace(), materials=(name,), order=order,
                     bonus_intorder=bonus_intorder, scale=mu_material)

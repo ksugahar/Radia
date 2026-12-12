@@ -19,7 +19,7 @@ from ngsolve import CoefficientFunction, Mesh, TaskManager, x, y, z  # noqa: E40
 from radia import MU0
 from radia.force import (  # noqa: E402
     integrate_maxwell_surface_force,
-    integrate_time_average_maxwell_surface_force,
+    IntegrateTimeAverageMaxwellSurfaceForce,
 )
 from radia.force_ngsolve import (  # noqa: E402
     maxwell_surface_force,
@@ -111,7 +111,7 @@ def test_phasor_surface_force_matches_the_sampled_phasor_kernel():
     sampled_field[:, 0] = points[:, 0] + 0.5j * points[:, 1]
     sampled_field[:, 1] = -points[:, 1]
     sampled_field[:, 2] = 0.25j * points[:, 2]
-    sampled = integrate_time_average_maxwell_surface_force(
+    sampled = IntegrateTimeAverageMaxwellSurfaceForce(
         sampled_field, normals, areas, amplitude="peak"
     )
 

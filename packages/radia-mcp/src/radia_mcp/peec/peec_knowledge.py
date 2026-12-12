@@ -229,9 +229,9 @@ Z_sweep = solver.frequency_sweep(freqs, Zs_func=Zs_func)
 ## Solver Methods
 
 ```python
-solver.set_solver_method(0)   # LU (LAPACK zgesv_, default)
-solver.set_solver_method(1)   # BiCGSTAB (large systems)
-solver.set_bicgstab_params(tol=1e-10, max_iter=1000)
+solver.SetSolverMethod(0)   # LU (LAPACK zgesv_, default)
+solver.SetSolverMethod(1)   # BiCGSTAB (large systems)
+solver.SetStabilizedBiconjugateGradientParameters(tol=1e-10, max_iter=1000)
 ```
 
 ## Resonance Detection (with panels)

@@ -145,7 +145,7 @@ class SphericalMagnet:
             # Outside: H = B/mu0
             return list(B / _MU0)
 
-    def get_A(self, point: List[float]) -> List[float]:
+    def GetVectorPotential(self, point: List[float]) -> List[float]:
         """
         Get vector potential A at observation point.
 
@@ -418,7 +418,7 @@ class CuboidMagnet:
             # Outside: H = B/mu0
             return list(B / _MU0)
 
-    def get_A(self, point: List[float]) -> List[float]:
+    def GetVectorPotential(self, point: List[float]) -> List[float]:
         """
         Get vector potential A at observation point.
 
@@ -925,7 +925,7 @@ class CurrentLoop:
 
         return A_phi
 
-    def get_A(self, point: List[float]) -> List[float]:
+    def GetVectorPotential(self, point: List[float]) -> List[float]:
         """
         Get vector potential A at observation point.
 

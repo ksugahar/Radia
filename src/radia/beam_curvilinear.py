@@ -419,7 +419,7 @@ class TransverseVectorPotentialPolynomialFit:
         """Name the exact linear derivative used for internal jet recovery."""
         return "scaled-least-squares-exact-linear-jacobian"
 
-    def lie_parameter_response(
+    def ComputeLieParameterResponse(
         self,
         Ay_sample_response,
         As_sample_response,

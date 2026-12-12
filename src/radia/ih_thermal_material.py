@@ -145,7 +145,7 @@ class ThermalMaterial:
         return np.clip(T, self.T[0], self.T[-1])
 
     # -- NGSolve coefficient functions -------------------------------------
-    def coefficient_functions(self, u):
+    def CoefficientFunctions(self, u):
         """(k(u), H(u), dH/dT(u)) as NGSolve coefficient functions of ``u``.
 
         ``u`` is clamped to the table range inside the CFs; whether that
