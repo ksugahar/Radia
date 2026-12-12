@@ -102,7 +102,7 @@ def _ka(a: float, omega: float, sigma: float, mu_r: float) -> float:
     return a * math.sqrt(omega * sigma * mu_r * MU_0)
 
 
-def cylinder_axial_eddy_loss(
+def CylinderAxialEddyLoss(
     H_0: float,
     a: float,
     omega: float,
@@ -124,8 +124,8 @@ def cylinder_axial_eddy_loss(
                   + \\mathrm{bei}(ka) \\mathrm{bei}'(ka)}
                  {\\mathrm{ber}(ka)^2 + \\mathrm{bei}(ka)^2},
 
-    with ``k = sqrt(omega sigma mu)``. See ``cylinder_axial_eddy_loss_small_ka``
-    and ``cylinder_axial_eddy_loss_thin_skin`` for the asymptotic limits.
+    with ``k = sqrt(omega sigma mu)``. See ``ComputeCylinderAxialEddyLossAtSmallWaveNumberRadiusProduct``
+    and ``CylinderAxialEddyLossThinSkin`` for the asymptotic limits.
 
     Parameters
     ----------
@@ -166,7 +166,7 @@ def cylinder_axial_eddy_loss(
     return loss
 
 
-def cylinder_axial_eddy_loss_small_ka(
+def ComputeCylinderAxialEddyLossAtSmallWaveNumberRadiusProduct(
     H_0: float,
     a: float,
     omega: float,
@@ -174,7 +174,7 @@ def cylinder_axial_eddy_loss_small_ka(
     mu_r: float = 1.0,
 ) -> float:
     """Small-``ka`` (thick-skin / low-frequency) asymptote of
-    ``cylinder_axial_eddy_loss``.
+    ``CylinderAxialEddyLoss``.
 
     .. math::
 
@@ -184,7 +184,7 @@ def cylinder_axial_eddy_loss_small_ka(
     cylinder (no shielding), the induced ``E_phi(r) = (r/2) omega B``
     by Faraday, the Joule integrand ``sigma E^2 / 2`` integrated over
     the cross-section gives the formula above. This matches
-    ``cylinder_axial_eddy_loss`` for ``ka << 1``.
+    ``CylinderAxialEddyLoss`` for ``ka << 1``.
     """
     if H_0 < 0 or a <= 0 or omega < 0 or sigma <= 0 or mu_r < 1:
         raise ValueError(
@@ -195,7 +195,7 @@ def cylinder_axial_eddy_loss_small_ka(
     return math.pi / 16.0 * sigma * omega ** 2 * mu ** 2 * H_0 ** 2 * a ** 4
 
 
-def cylinder_axial_eddy_loss_thin_skin(
+def CylinderAxialEddyLossThinSkin(
     H_0: float,
     a: float,
     omega: float,
@@ -203,7 +203,7 @@ def cylinder_axial_eddy_loss_thin_skin(
     mu_r: float = 1.0,
 ) -> float:
     """Large-``ka`` (thin-skin / high-frequency) asymptote of
-    ``cylinder_axial_eddy_loss``.
+    ``CylinderAxialEddyLoss``.
 
     .. math::
 
@@ -214,7 +214,7 @@ def cylinder_axial_eddy_loss_thin_skin(
     :math:`Z_s = (1 + j) / (\\sigma \\delta)` around the cylinder
     perimeter ``2 pi a`` with surface current amplitude ``H_0`` per
     unit length and computing the time-averaged surface dissipation.
-    Matches ``cylinder_axial_eddy_loss`` for ``ka >> 1``.
+    Matches ``CylinderAxialEddyLoss`` for ``ka >> 1``.
     """
     if H_0 < 0 or a <= 0 or omega < 0 or sigma <= 0 or mu_r < 1:
         raise ValueError(

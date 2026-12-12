@@ -123,9 +123,9 @@ def _equivalent_wire_radius_m(topo, n_peri):
 def _peec_cross_section_model(topo, sigma, omega, n_peri):
     """Resolve the physical internal-impedance model from CAD metadata."""
     from radia.analytical_formulas.conductor_impedance import (
-        cylinder_ac_impedance,
-        cylinder_dc_resistance,
-        dowell_rectangular_ac_impedance,
+        CylinderAlternatingCurrentImpedance,
+        CylinderDirectCurrentResistance,
+        DowellRectangularAlternatingCurrentImpedance,
     )
 
     kind = str(topo.get("cross_section_kind") or "unknown").lower()
@@ -146,7 +146,7 @@ def _peec_cross_section_model(topo, sigma, omega, n_peri):
         return {
             "name": "rectangular-dowell",
             "cross_section_kind": kind,
-            "impedance_per_m": dowell_rectangular_ac_impedance(
+            "impedance_per_m": DowellRectangularAlternatingCurrentImpedance(
                 width_m, thickness_m, sigma, omega),
             "dc_resistance_per_m": 1.0 / (sigma * width_m * thickness_m),
             "perimeter_m": perimeter_m,
@@ -170,9 +170,9 @@ def _peec_cross_section_model(topo, sigma, omega, n_peri):
         "name": ("round-bessel" if kind == "circle"
                  else "equivalent-round-bessel"),
         "cross_section_kind": kind,
-        "impedance_per_m": cylinder_ac_impedance(
+        "impedance_per_m": CylinderAlternatingCurrentImpedance(
             a=radius_m, sigma=sigma, omega=omega),
-        "dc_resistance_per_m": cylinder_dc_resistance(
+        "dc_resistance_per_m": CylinderDirectCurrentResistance(
             a=radius_m, sigma=sigma),
         "perimeter_m": perimeter_m,
         "radius_m": radius_m,
@@ -217,12 +217,12 @@ def _solve_coil_peec(args):
       * t_coil_s, n_filaments
     """
     progress("PEEC", f"STEP -> perimeter filaments (n_peri={args.peec_n_peri})")
-    from radia.coil_from_cad import filaments_from_step
+    from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
     from radia.peec_bundle import build_loop_bundle_impedance, solve_loop_bundle
 
     omega = 2.0 * math.pi * args.frequency
     t0 = time.perf_counter()
-    topo = filaments_from_step(args.coil_step,
+    topo = FilamentsFromStandardForTheExchangeOfProductModelData(args.coil_step,
                                sigma=args.coil_sigma,
                                n_peri=args.peec_n_peri,
                                use_coil_builder=True)
@@ -1022,10 +1022,10 @@ def _phi_inc_poisson(args, coil_data, wp_mesh, obs, *, uniform_field=None):
             f"(len(obs)={len(obs)} != wp_mesh.nv={wp_mesh.nv}).")
 
     if coil_data["source_type"] == "filament":
-        from radia.biot_savart import h_segments_batch
+        from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
         H = np.zeros((len(obs), 3), dtype=complex)
         for fil_segs, Ik in zip(coil_data["paths"], coil_data["I_fil"]):
-            H += complex(Ik) * h_segments_batch(fil_segs, obs)
+            H += complex(Ik) * EvaluateSegmentMagneticFieldBatch(fil_segs, obs)
     elif coil_data["source_type"] == "surface":
         coil_Jc = (complex(args.current)
                    * coil_data["coil_J_per_tri"]).astype(complex)
@@ -1501,7 +1501,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         # delta_wp = mat_wp.skin_depth ALREADY includes mu_r
         # (= sqrt(2*rho/(omega*mu0*mu_r))), so rho/delta_wp already equals
         # sqrt(omega*mu0*mu_r/(2*sigma)), i.e. the correct Z_s proportional to
-        # sqrt(mu_r) -- matching analytical_formulas.planar_surface_impedance
+        # sqrt(mu_r) -- matching analytical_formulas.PlanarSurfaceImpedance
         # exactly. A prior `* math.sqrt(args.mu_r)` here double-counted
         # mu_r (Z_s came out proportional to mu_r, sqrt(mu_r)x too large for
         # magnetic workpieces). Cu/Al (mu_r=1) were unaffected.
@@ -2446,7 +2446,7 @@ def _solve_workpiece_strong_coupled_peec(args, coil_data):
     """
     from ngsolve import Mesh, BND
     from surface_mesh_extract import _extract_surface_mesh_filtered
-    from radia.coil_from_cad import filaments_from_step
+    from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
     from radia.peec_bundle import build_loop_bundle_impedance
     from radia.peec_coupled_bem_solver import CoupledPEECBEMSolver
     from em_material import EMMaterial
@@ -2459,7 +2459,7 @@ def _solve_workpiece_strong_coupled_peec(args, coil_data):
     progress("COUPLED", f"PEEC bundle from {os.path.basename(args.coil_step)} "
                         f"(n_peri={args.peec_n_peri})")
     t0 = time.perf_counter()
-    topo = filaments_from_step(args.coil_step, sigma=args.coil_sigma,
+    topo = FilamentsFromStandardForTheExchangeOfProductModelData(args.coil_step, sigma=args.coil_sigma,
                                n_peri=args.peec_n_peri, use_coil_builder=True)
     paths = topo["filament_paths"]
     R_f, L_f = build_loop_bundle_impedance(topo["solver"],
@@ -2754,7 +2754,7 @@ def _biot_savart_B_on_vertices(mesh, filament_paths, fil_currents):
     of the complex phasor) so the magnitude pattern matches the physical
     AC peak field.
     """
-    from biot_savart import h_segments_batch, MU0
+    from biot_savart import EvaluateSegmentMagneticFieldBatch, MU0
     verts = np.asarray([list(v.point) for v in mesh.vertices], dtype=float)
     if verts.shape[1] != 3:
         raise ValueError("_biot_savart_B_on_vertices: 3D mesh required")
@@ -2766,7 +2766,7 @@ def _biot_savart_B_on_vertices(mesh, filament_paths, fil_currents):
         Im = float(abs(complex(I)))
         if Im < 1e-30:
             continue
-        H_total += h_segments_batch(segments, verts, current=Im)
+        H_total += EvaluateSegmentMagneticFieldBatch(segments, verts, current=Im)
     return MU0 * H_total
 
 

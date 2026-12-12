@@ -34,7 +34,7 @@ import numpy as np
 import radia
 
 from radia.electromagnet_validation import (
-    require_static_electromagnet_three_engine_contract,
+    RequireStaticElectromagnetThreeEngineContract,
 )
 from radia.esrf_examples import get_esrf_bh_table
 from radia.kelvin_identify_ngsolve import detect_kelvin_offset, has_kelvin_identification
@@ -724,7 +724,7 @@ def main(argv: list[str] | None = None) -> int:
             "shared_input_contract": common,
         }, indent=2, allow_nan=False) + "\n", encoding="utf-8")
         return 0
-    formulation_contract = require_static_electromagnet_three_engine_contract(diagnostics)
+    formulation_contract = RequireStaticElectromagnetThreeEngineContract(diagnostics)
     all_points = np.ones(len(points), dtype=bool)
     core = core_selector(case.number, points)
     raw_pairs = _pairwise(fields, all_points)

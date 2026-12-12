@@ -3,7 +3,7 @@
 Tests for scalar potential (Phi) field computation.
 
 Tests verify that:
-1. magnet_box (rectangular fixed-M PM) and a hand-built Hexahedron give consistent Phi values
+1. MagnetBox (rectangular fixed-M PM) and a hand-built Hexahedron give consistent Phi values
 2. Phi is computed using face-based integration (not dipole approximation)
 3. Phi symmetry properties are correct
 
@@ -33,11 +33,11 @@ class TestPhiFieldBasic:
         radia._test_reset_registry()
 
     def test_phi_on_z_axis_recmag_vs_hexahedron(self):
-        """Test that Phi matches between magnet_box and a hand-built Hexahedron on z-axis."""
+        """Test that Phi matches between MagnetBox and a hand-built Hexahedron on z-axis."""
         dx, dy, dz = 0.02, 0.02, 0.03
 
-        # Create magnet_box (rectangular fixed-M PM = surface-charge Hexahedron)
-        rec_mag = radia.magnet_box([0, 0, 0], [2*dx, 2*dy, 2*dz], [0, 0, Mr])
+        # Create MagnetBox (rectangular fixed-M PM = surface-charge Hexahedron)
+        rec_mag = radia.MagnetBox([0, 0, 0], [2*dx, 2*dy, 2*dz], [0, 0, Mr])
 
         # Create Hexahedron
         vertices = [
@@ -66,7 +66,7 @@ class TestPhiFieldBasic:
         """Test Phi at diagonal points (not on symmetry axes)."""
         dx, dy, dz = 0.02, 0.02, 0.03
 
-        rec_mag = radia.magnet_box([0, 0, 0], [2*dx, 2*dy, 2*dz], [0, 0, Mr])
+        rec_mag = radia.MagnetBox([0, 0, 0], [2*dx, 2*dy, 2*dz], [0, 0, Mr])
         vertices = [
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],
@@ -199,10 +199,10 @@ class TestPhiFieldConsistency:
         assert abs(Phi) > 1.0, f"|Phi| should be non-zero at diagonal point, got {Phi}"
 
     def test_b_field_consistency(self):
-        """Test that B field is consistent between magnet_box and a hand-built Hexahedron."""
+        """Test that B field is consistent between MagnetBox and a hand-built Hexahedron."""
         dx, dy, dz = 0.02, 0.02, 0.03
 
-        rec_mag = radia.magnet_box([0, 0, 0], [2*dx, 2*dy, 2*dz], [0, 0, Mr])
+        rec_mag = radia.MagnetBox([0, 0, 0], [2*dx, 2*dy, 2*dz], [0, 0, Mr])
         vertices = [
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],

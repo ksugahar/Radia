@@ -120,12 +120,12 @@ def face_to_coilbuilder(face,*,current_A,turns,extrusion_vector_m,
         a,b=ends[k];a,b=(b,a) if rev else (a,b);entry,exit=nodes[a],nodes[b]
         if builder.segments:gap=max(gap,float(np.linalg.norm(entry-builder.segments[-1].end_pos)));entry=builder.segments[-1].end_pos.copy()
         if primitives[k]['kind']=='line':
-            tangent=unit(exit-entry);frame=np.array([np.cross(tangent,normal),tangent,normal]);builder.set_start(entry,frame).set_cross_section(width,height).add_straight(float(np.linalg.norm(exit-entry)))
+            tangent=unit(exit-entry);frame=np.array([np.cross(tangent,normal),tangent,normal]);builder.SetStart(entry,frame).SetCrossSection(width,height).AddStraight(float(np.linalg.norm(exit-entry)))
             converted=np.array([entry+(exit-entry)*t for t in np.linspace(0,1,len(original))]);tin=tout=tangent
             radial_vectors=np.tile(frame[0],(len(original),1));volume+=width*height*np.linalg.norm(exit-entry)
         else:
             center,radius=circle([entry,original[len(original)//2],exit],normal);theta=arc_angle(entry,original[len(original)//2],exit,center,normal);radial=unit(entry-center);sign=1 if theta>0 else -1;tangent=sign*np.cross(normal,radial)
-            frame=np.array([radial,tangent,sign*normal]);builder.set_start(entry,frame).set_cross_section(width,height).add_arc(radius,float(abs(theta)*180/math.pi))
+            frame=np.array([radial,tangent,sign*normal]);builder.SetStart(entry,frame).SetCrossSection(width,height).AddArc(radius,float(abs(theta)*180/math.pi))
             angles=np.linspace(0,theta,len(original));converted=np.array([center+radius*(radial*np.cos(t)+np.cross(normal,radial)*np.sin(t)) for t in angles]);tin=tangent;tout=builder.segments[-1].end_orientation[1]
             radial_vectors=(converted-center)/radius;volume+=width*height*radius*abs(theta)
         deviation=max(deviation,float(np.max(np.linalg.norm(converted-original,axis=1))));tangents.append((tin,tout))
@@ -148,10 +148,10 @@ def write_builder_module(builder,path,certificate_path=None,certificate=None):
     """Save a portable build_coil(ampere_turns_A=None) module using public APIs."""
     path=Path(path);lines=['"""Generated and certified planar CoilBuilder; geometry in SI metres."""','from radia.coil_builder import CoilBuilder','','def build_coil(ampere_turns_A=None):',f'    coil = CoilBuilder(current={float(builder.current)!r} if ampere_turns_A is None else float(ampere_turns_A))']
     for seg in builder.segments:
-        lines.append(f'    coil.set_start({seg.start_pos.tolist()!r}, orientation={seg.orientation.tolist()!r})')
-        lines.append(f'    coil.set_cross_section({float(seg.width)!r}, {float(seg.height)!r})')
-        if hasattr(seg,'radius'):lines.append(f'    coil.add_arc(radius={float(seg.radius)!r}, arc_angle={float(seg.arc_angle)!r})')
-        else:lines.append(f'    coil.add_straight(length={float(seg.length)!r})')
+        lines.append(f'    coil.SetStart({seg.start_pos.tolist()!r}, orientation={seg.orientation.tolist()!r})')
+        lines.append(f'    coil.SetCrossSection({float(seg.width)!r}, {float(seg.height)!r})')
+        if hasattr(seg,'radius'):lines.append(f'    coil.AddArc(radius={float(seg.radius)!r}, arc_angle={float(seg.arc_angle)!r})')
+        else:lines.append(f'    coil.AddStraight(length={float(seg.length)!r})')
     lines.append('    return coil');path.write_text('\n'.join(lines)+'\n',encoding='utf-8')
     if certificate_path is not None:Path(certificate_path).write_text(json.dumps(certificate,indent=2),encoding='utf-8')
 

@@ -252,7 +252,7 @@ class TestTrfOrntPolyhedronApplied:
 
 	def test_hexahedron_translation_applied(self):
 		radia._test_reset_registry()
-		mag = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930.0])
+		mag = radia.MagnetBox([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930.0])
 		probe = np.array([0.02, 0.003, 0.015])
 		B_orig = np.asarray(radia.Field(mag, "b", probe.tolist()))
 		shift = np.array([0.05, 0.0, 0.0])
@@ -264,7 +264,7 @@ class TestTrfOrntPolyhedronApplied:
 
 	def test_hexahedron_rotation_applied(self):
 		radia._test_reset_registry()
-		mag = radia.magnet_box([0.02, 0, 0], [0.01, 0.01, 0.01], [954930.0, 0, 0])
+		mag = radia.MagnetBox([0.02, 0, 0], [0.01, 0.01, 0.01], [954930.0, 0, 0])
 		probe = np.array([0.05, 0.004, 0.006])
 		B_orig = np.asarray(radia.Field(mag, "b", probe.tolist()))
 		angle = 0.5 * np.pi
@@ -277,8 +277,8 @@ class TestTrfOrntPolyhedronApplied:
 
 	def test_container_of_hexahedra_translation_applied(self):
 		radia._test_reset_registry()
-		mag1 = radia.magnet_box([0, 0, 0], [0.008, 0.008, 0.008], [0, 0, 954930.0])
-		mag2 = radia.magnet_box([0.02, 0, 0], [0.008, 0.008, 0.008], [0, 0, 954930.0])
+		mag1 = radia.MagnetBox([0, 0, 0], [0.008, 0.008, 0.008], [0, 0, 954930.0])
+		mag2 = radia.MagnetBox([0.02, 0, 0], [0.008, 0.008, 0.008], [0, 0, 954930.0])
 		cnt = radia.Compound([mag1, mag2])
 		probe = np.array([0.01, 0.005, 0.02])
 		B_orig = np.asarray(radia.Field(cnt, "b", probe.tolist()))

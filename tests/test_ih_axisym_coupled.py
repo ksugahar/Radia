@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(ROOT, "src", "radia", "panels"))
 from radia import MU0  # noqa: E402
 from radia import ih_axisym_coupled as C  # noqa: E402
 from radia.analytical_formulas.induction_heating import (  # noqa: E402
-    cylinder_axial_eddy_loss,
+    CylinderAxialEddyLoss,
 )
 
 A, L, RC, TC, ROUT = 0.02, 0.01, 0.024, 5e-4, 0.03
@@ -63,7 +63,7 @@ def test_eddy_loss_matches_the_bessel_solution(sigma, mu_r, rtol):
                              coils={"coil": 1000.0}, dirichlet="axis")
     n = len(em.workpiece_elements)
     rec = em.solve(np.full(n, sigma), np.full(n, mu_r))
-    exact = cylinder_axial_eddy_loss(1000.0 / L, A, 2 * math.pi * f, sigma,
+    exact = CylinderAxialEddyLoss(1000.0 / L, A, 2 * math.pi * f, sigma,
                                      mu_r) * L
     assert rec["P_joule_W"] == pytest.approx(exact, rel=rtol)
     assert abs(rec["power_balance_relative_error"]) < 1e-7

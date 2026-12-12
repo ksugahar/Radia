@@ -2210,7 +2210,7 @@ Workarounds for a current-driven coil source:
    bundles. Supports complex per-filament currents.
 
 3. **Equivalent-magnetization coil**: model a solenoid as hollow
-   magnet_box blocks with M_z = N*I/h. Then radia.Field('phi') works.
+   MagnetBox blocks with M_z = N*I/h. Then radia.Field('phi') works.
 
 ## Critical geometry constraints (5 hard-won bugs)
 

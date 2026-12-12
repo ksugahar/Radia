@@ -6,7 +6,7 @@ Locks the 2026-08-07 fix.  ``CoilSegment.euler_angles`` holds the NEGATED
 intrinsic ZXZ angles (a, b, c) of ``orientation``, so the local->world
 rotation is ``Rz(ea[2]) Rx(ea[1]) Rz(ea[0])`` -- which is exactly what
 ``to_radia`` composes (transformations compose on the right).  The three
-``to_occ_shape`` implementations applied the same three angles in the
+``ToOpenCascadeShape`` implementations applied the same three angles in the
 OPPOSITE order, i.e. ``Rz(ea[0]) Rx(ea[1]) Rz(ea[2])``.  Swapping the two
 Z angles is NOT the inverse rotation; it coincides with the correct one
 only for special poses (identity, 180-degree), which is why the bug
@@ -62,7 +62,7 @@ def _shape_bbox(shape):
 
 
 def _path_bbox(coil, n_arc=400):
-    segs, _ = coil.to_wire_segments(n_arc=n_arc)
+    segs, _ = coil.ToWireSegments(n_arc=n_arc)
     p = np.array([s[0] for s in segs] + [segs[-1][1]])
     return np.array([[p[:, i].min(), p[:, i].max()] for i in range(3)]), p
 
@@ -70,7 +70,7 @@ def _path_bbox(coil, n_arc=400):
 def _assert_solid_hugs_path(coil, tag):
     """The solid must cover the centerline and not stray beyond the
     cross-section half-diagonal."""
-    shape = coil.to_occ()
+    shape = coil.ToOpenCascade()
     ob = _shape_bbox(shape)
     pb, _ = _path_bbox(coil)
     outward = float(np.maximum(pb[:, 0] - ob[:, 0], ob[:, 1] - pb[:, 1]).max())
@@ -94,9 +94,9 @@ def test_euler_product_is_the_inverse_orientation():
         ori = Rotation.random(random_state=int(rng.integers(1 << 30))
                               ).as_matrix()
         coil = (CoilBuilder(1000.0)
-                .set_start([0.0, 0.0, 0.0], ori)
-                .set_cross_section(W_CS, H_CS)
-                .add_straight(60 * MM))
+                .SetStart([0.0, 0.0, 0.0], ori)
+                .SetCrossSection(W_CS, H_CS)
+                .AddStraight(60 * MM))
         seg = coil.segments[-1]
         assert np.allclose(_euler_product(seg), ori.T, atol=1e-9), k
 
@@ -104,9 +104,9 @@ def test_euler_product_is_the_inverse_orientation():
 @pytest.mark.parametrize("tilt", [0, 45, 90, 135, 180, -45, -90])
 def test_arc_solid_matches_centerline_for_every_tilt(tilt):
     coil = (CoilBuilder(1000.0)
-            .set_start([0.0, 0.0, 0.0])
-            .set_cross_section(W_CS, H_CS)
-            .add_arc(radius=30 * MM, arc_angle=90, tilt=tilt))
+            .SetStart([0.0, 0.0, 0.0])
+            .SetCrossSection(W_CS, H_CS)
+            .AddArc(radius=30 * MM, arc_angle=90, tilt=tilt))
     _assert_solid_hugs_path(coil, f"arc tilt={tilt}")
 
 
@@ -115,21 +115,21 @@ def test_solids_match_centerline_for_a_rotated_start_frame():
     ori = np.array([[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]])
     for tilt in (0, 90, -90):
         coil = (CoilBuilder(1000.0)
-                .set_start([0.02, -0.01, 0.0], ori)
-                .set_cross_section(W_CS, H_CS)
-                .add_straight(40 * MM)
-                .add_arc(radius=25 * MM, arc_angle=120, tilt=tilt))
+                .SetStart([0.02, -0.01, 0.0], ori)
+                .SetCrossSection(W_CS, H_CS)
+                .AddStraight(40 * MM)
+                .AddArc(radius=25 * MM, arc_angle=120, tilt=tilt))
         _assert_solid_hugs_path(coil, f"rotated frame, tilt={tilt}")
 
 
 def _saddle(current, phi_center_deg, *, R=40 * MM, L=120 * MM,
             phi_half=35.0, r_fillet=6 * MM):
     """The tilt-search recipe validated here was promoted to
-    radia.coil_builder.saddle_coil (2026-08-09); the pose test now
+    radia.coil_builder.SaddleCoil (2026-08-09); the pose test now
     exercises the shipped API instead of a private copy."""
-    from radia.coil_builder import saddle_coil
+    from radia.coil_builder import SaddleCoil
 
-    return saddle_coil(current, radius=R, length=L,
+    return SaddleCoil(current, radius=R, length=L,
                        span_deg=2 * phi_half, bend_radius=r_fillet,
                        width=W_CS, height=H_CS, axis="y",
                        phi_center_deg=phi_center_deg)
@@ -147,7 +147,7 @@ def test_saddle_coil_step_is_on_the_cylinder():
     assert r.min() == pytest.approx(R, abs=1e-9)
     assert r.max() - R < 1.0 * MM
 
-    shape = coil.to_occ()
+    shape = coil.ToOpenCascade()
     solids = list(shape.solids)
     assert len(solids) == len(coil.segments) == 8
 

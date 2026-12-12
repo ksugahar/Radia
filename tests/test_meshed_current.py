@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 ng = pytest.importorskip("ngsolve")
-from radia.meshed_current import solve_closed_coil_current
+from radia.meshed_current import SolveClosedCoilCurrent
 
 
 @pytest.fixture(scope="module")
@@ -18,7 +18,7 @@ def ring():
 def solve(mesh, current):
     drive = mesh.MaterialCF({"drive":ng.CF((0,1,0))}, default=ng.CF((0,0,0)))
     with ng.TaskManager():
-        return solve_closed_coil_current(mesh, drive, current_A=current,
+        return SolveClosedCoilCurrent(mesh, drive, current_A=current,
                     drive_length_m=2, materials=("drive","return"), inverse="sparsecholesky")
 
 
@@ -62,14 +62,14 @@ def test_rt0_schur_preserves_original_saddle_solution(ring, monkeypatch):
 
 def test_gradient_drive_has_no_closed_current(ring):
     with ng.TaskManager(), pytest.raises(ValueError,match="closed current path"):
-        solve_closed_coil_current(ring, ng.CF((1,0,0)), current_A=1,
+        SolveClosedCoilCurrent(ring, ng.CF((1,0,0)), current_A=1,
                                  drive_length_m=1, materials=("drive","return"))
 
 
 @pytest.mark.parametrize('current,length', [(float('nan'),1),(1,0),(1,float('inf'))])
 def test_invalid_normalization(ring,current,length):
     with pytest.raises(ValueError,match="finite"):
-        solve_closed_coil_current(ring,ng.CF((0,1,0)),current_A=current,
+        SolveClosedCoilCurrent(ring,ng.CF((0,1,0)),current_A=current,
                                  drive_length_m=length,materials=("drive","return"))
 
 
@@ -80,7 +80,7 @@ def test_disconnected_coils_require_separate_normalization():
     first.mat('coil'); second.mat('coil')
     mesh=ng.Mesh(OCCGeometry(Glue([first,second])).GenerateMesh(maxh=1))
     with pytest.raises(ValueError,match='face-connected'):
-        solve_closed_coil_current(mesh,ng.CF((0,1,0)),current_A=1,drive_length_m=1)
+        SolveClosedCoilCurrent(mesh,ng.CF((0,1,0)),current_A=1,drive_length_m=1)
 
 
 # --- A-phi (scalar potential with one thick cut) --------------------------------
@@ -149,7 +149,7 @@ def test_phi_and_mixed_currents_converge_to_one_distribution():
         mesh = ring_mesh(maxh)
         drive = mesh.MaterialCF({"drive": ng.CF((0, 1, 0))}, default=ng.CF((0, 0, 0)))
         with ng.TaskManager():
-            mixed = solve_closed_coil_current(mesh, drive, current_A=2, drive_length_m=2,
+            mixed = SolveClosedCoilCurrent(mesh, drive, current_A=2, drive_length_m=2,
                                               materials=("drive", "return"))["current"]
         primal = solve_phi(mesh, 2)["current"]
         region = mesh.Materials("drive|return")

@@ -37,7 +37,7 @@ def _solve_weak_peec_gpu(args, cli):
     import numpy as np
     from ngsolve import Mesh
     from radia.bem.sibc_hacapk import extract_surface_curved
-    from radia.coil_from_cad import filaments_from_step
+    from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
 
     start = time.perf_counter()
     mesh = Mesh(args.vol)
@@ -73,7 +73,7 @@ def _solve_weak_peec_gpu(args, cli):
     mesh_elapsed = time.perf_counter()-start
 
     begin_coil = time.perf_counter()
-    cad = filaments_from_step(args.coil_step, sigma=args.coil_sigma,
+    cad = FilamentsFromStandardForTheExchangeOfProductModelData(args.coil_step, sigma=args.coil_sigma,
         n_peri=args.peec_n_peri, use_coil_builder=True, geometry_only=True)
     raw = cad["segment_geometry"]
     branches = np.column_stack([raw["segment_centers"],raw["segment_directions"],

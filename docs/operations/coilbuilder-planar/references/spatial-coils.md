@@ -2,7 +2,7 @@
 
 ## Current implementation boundary
 
-`src/radia/coil_builder.py` provides `CoilBuilder.set_start(position, orientation)`, straight and circular-arc segments with `tilt`, loft segments, rigid transforms and a `saddle_coil` constructor. These can describe spatial chains when their geometry is explicitly supplied. Review the actual implementation in the selected wheel/source before choosing a route. A tilted planar loop remains planar; it is not evidence of arbitrary nonplanar winding support.
+`src/radia/coil_builder.py` provides `CoilBuilder.SetStart(position, orientation)`, straight and circular-arc segments with `tilt`, loft segments, rigid transforms and a `SaddleCoil` constructor. These can describe spatial chains when their geometry is explicitly supplied. Review the actual implementation in the selected wheel/source before choosing a route. A tilted planar loop remains planar; it is not evidence of arbitrary nonplanar winding support.
 
 The bundled `face_to_coilbuilder` converter supports planar ribbons only. There is no certified automatic extractor of a general spatial centerline and section frame from an arbitrary Netgen/OCC solid in this skill. Spline, helical and general nonplanar CAD conversion require an implementation and independent validation before being advertised as supported. Never silently replace them with a planar loop or an unverified polyline.
 

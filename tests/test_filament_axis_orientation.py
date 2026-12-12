@@ -27,7 +27,7 @@ import numpy as np
 import pytest
 
 import radia
-from radia.biot_savart import h_filament
+from radia.biot_savart import EvaluateFilamentMagneticField
 
 MU0 = 4.0e-7 * math.pi
 
@@ -106,7 +106,7 @@ def test_filament_negx_segment_matches_reference():
     Bz = radia.Field(h, 'b', obs)[2]
     radia._test_reset_registry()
 
-    Bz_ref = MU0 * h_filament(start, end, obs, 1.0)[2]
+    Bz_ref = MU0 * EvaluateFilamentMagneticField(start, end, obs, 1.0)[2]
     assert Bz_ref != 0.0
     assert abs(Bz - Bz_ref) <= RTOL * abs(Bz_ref), (
         f"-x segment field wrong: Radia Bz={Bz:+.6e}, ref={Bz_ref:+.6e}"
@@ -139,7 +139,7 @@ def test_filament_axis_aligned_all_six_directions():
         h = radia.FilamentCurrent([start, end], 1.0)
         B = np.array(radia.Field(h, 'b', obs))
         radia._test_reset_registry()
-        B_ref = MU0 * h_filament(start, end, obs, 1.0)
+        B_ref = MU0 * EvaluateFilamentMagneticField(start, end, obs, 1.0)
         err = np.linalg.norm(B - B_ref)
         assert err <= RTOL * (np.linalg.norm(B_ref) + 1e-30), (
             f"axis {name}: Radia B={B}, ref={B_ref}, err={err:.3e}"

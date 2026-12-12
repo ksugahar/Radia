@@ -68,7 +68,7 @@ class TestNGSolveIntegration:
         # Create test magnet (permanent magnet)
         self.magnet_center = [0, 0, 0]  # meters
         self.magnet_size = [0.020, 0.020, 0.030]  # 20mm x 20mm x 30mm
-        self.magnet = radia.magnet_box(
+        self.magnet = radia.MagnetBox(
             self.magnet_center,
             self.magnet_size,
             [0, 0, 1000.0],
@@ -270,7 +270,7 @@ class TestNGSolveFunctionSpaces:
 
         radia._test_reset_registry()
 
-        self.magnet = radia.magnet_box([0, 0, 0], [0.02, 0.02, 0.03], [0, 0, 1000.0])
+        self.magnet = radia.MagnetBox([0, 0, 0], [0.02, 0.02, 0.03], [0, 0, 1000.0])
 
         yield
         radia._test_reset_registry()

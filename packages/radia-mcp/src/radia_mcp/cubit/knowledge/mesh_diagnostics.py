@@ -462,7 +462,7 @@ cubit.cmd('import stl "model.stl" feature_angle 135.0 merge stitch')
 For the Radia + NGSolve stack, the recommended flow when assemblies
 have alignment tolerance issues is:
 
-- Export the assembly from build123d with `export_step_with_labels` so
+- Export the assembly from build123d with `ExportStepWithLabels` so
   the faces are pre-named (see memory
   `project_joachim_glue_step_report.md`).
 - Use `cubit.cmd("import step ... no_heal")` to prevent Cubit's healing

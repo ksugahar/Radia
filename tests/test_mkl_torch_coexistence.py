@@ -33,7 +33,7 @@ import os
 import torch
 import numpy as np
 
-from radia.coil_from_cad import build_peec_from_path
+from radia.coil_from_cad import BuildPEECFromPath
 from radia.peec_topology import PEECCircuitSolver
 
 assert os.environ["MKL_THREADING_LAYER"] == "TBB"
@@ -42,7 +42,7 @@ path = np.array([
     [0.01, 0.0, 0.0],
     [0.01, 0.01, 0.0],
 ])
-topology = build_peec_from_path(
+topology = BuildPEECFromPath(
     path,
     np.full(2, 1.0e-3),
     np.full(2, 1.0e-3),

@@ -171,7 +171,7 @@ class TestPlaySolverIntegration:
         mat = radia.PlayHysteresisMaterial(K, eta, tables)
 
         # Simple iron block
-        mag = radia.magnet_box([0, 0, 0], [0.02, 0.02, 0.02], [0, 0, 0])
+        mag = radia.MagnetBox([0, 0, 0], [0.02, 0.02, 0.02], [0, 0, 0])
         mag.mat = mat
 
         bkg = radia.BackgroundField(lambda p: [0, 0, 0.1])

@@ -21,9 +21,9 @@ API
 - ``_classify_axis(solid, hint)``: returns the rotation-axis unit vector
   (``z`` hard-coded for now; ``hint`` reserved for future PCA-based
   detection).
-- ``extract_coil_topology(solid)``: build a fully populated
+- ``ExtractCoilTopology(solid)``: build a fully populated
   ``CoilTopology``.
-- ``generate_spine(topo, n_segments)``: ``(n_segments, 3)`` spine
+- ``GenerateSpine(topo, n_segments)``: ``(n_segments, 3)`` spine
   polyline.  OPEN samples ``[theta_a, theta_b]`` along the arc the
   extractor measured as occupied with ``endpoint=True``; CLOSED samples
   ``[0, 2pi)`` with ``endpoint=False``.
@@ -328,7 +328,7 @@ def _bbox_spine_radius(solid) -> float:
 # ----------------------------------------------------------------------
 # Top-level extractor
 # ----------------------------------------------------------------------
-def extract_coil_topology(solid, axis_hint: str = "z") -> CoilTopology:
+def ExtractCoilTopology(solid, axis_hint: str = "z") -> CoilTopology:
     """Single-source-of-truth classifier for a coil solid.
 
     Determines OPEN vs CLOSED, cap faces + their angles around the
@@ -345,12 +345,12 @@ def extract_coil_topology(solid, axis_hint: str = "z") -> CoilTopology:
       - 0 cap faces -> CLOSED.  ``sweep_deg = 360``.
     """
     if solid is None:
-        raise ValueError("extract_coil_topology: solid is None")
+        raise ValueError("ExtractCoilTopology: solid is None")
 
     R_spine = _bbox_spine_radius(solid)
     if R_spine <= 0.0:
         raise ValueError(
-            f"extract_coil_topology: degenerate bbox (R_spine={R_spine})")
+            f"ExtractCoilTopology: degenerate bbox (R_spine={R_spine})")
 
     axis = _classify_axis(solid, axis_hint)
     caps = _detect_cap_faces(solid)
@@ -380,14 +380,14 @@ def extract_coil_topology(solid, axis_hint: str = "z") -> CoilTopology:
     azimuths = _lateral_azimuths(solid, caps)
     if azimuths.size == 0:
         raise ValueError(
-            "extract_coil_topology: the solid has no lateral face "
+            "ExtractCoilTopology: the solid has no lateral face "
             "outside the two caps, so the occupied arc cannot be "
             "measured.")
     relative = (azimuths - theta_a) % (2.0 * math.pi)
     frac_ccw = float(np.count_nonzero(relative < delta_ccw)) / relative.size
     if 0.25 < frac_ccw < 0.75:
         raise ValueError(
-            f"extract_coil_topology: the lateral surface straddles both "
+            f"ExtractCoilTopology: the lateral surface straddles both "
             f"arcs between the caps ({frac_ccw:.0%} of "
             f"{relative.size} samples on the CCW side), so the solid is "
             f"not a single arc sweep about {axis.tolist()} "
@@ -411,11 +411,11 @@ def extract_coil_topology(solid, axis_hint: str = "z") -> CoilTopology:
 # ----------------------------------------------------------------------
 # Spine generation
 # ----------------------------------------------------------------------
-def generate_spine(topo: CoilTopology, n_segments: int) -> np.ndarray:
+def GenerateSpine(topo: CoilTopology, n_segments: int) -> np.ndarray:
     """Spine polyline along the conductor centerline.
 
     Args:
-        topo: ``CoilTopology`` from ``extract_coil_topology``.
+        topo: ``CoilTopology`` from ``ExtractCoilTopology``.
         n_segments: number of stations.  For OPEN, the first station
             sits on cap A and the last station on cap B; for CLOSED,
             ``endpoint=False`` so the last station does NOT wrap back
@@ -427,10 +427,10 @@ def generate_spine(topo: CoilTopology, n_segments: int) -> np.ndarray:
     """
     if n_segments < 2:
         raise ValueError(
-            f"generate_spine: need n_segments >= 2 (got {n_segments})")
+            f"GenerateSpine: need n_segments >= 2 (got {n_segments})")
     if not np.allclose(topo.axis, _AXIS_Z):
         raise NotImplementedError(
-            "generate_spine: non-z rotation axis not yet supported")
+            "GenerateSpine: non-z rotation axis not yet supported")
 
     if topo.is_open:
         # Walk the arc the extractor MEASURED as occupied, in its

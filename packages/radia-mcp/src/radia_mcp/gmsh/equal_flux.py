@@ -168,7 +168,7 @@ def _check_value(key: str, value: Any) -> str | None:
 
 
 def _chart(spec: dict, scale: float):
-    from radia.flux_seeding import annular_patch, cylindrical_patch, planar_patch
+    from radia.flux_seeding import annular_patch, BuildCylindricalPatch, planar_patch
 
     v = {k: (scale * np.asarray(val, dtype=float) if k in LENGTH_KEYS else val)
          for k, val in spec.items()}
@@ -179,7 +179,7 @@ def _chart(spec: dict, scale: float):
     if shape == "annulus":
         return annular_patch(v["center"], v["normal"], float(v["r_outer"]),
                              r_inner_m=float(v.get("r_inner", 0.0)), **extra)
-    return cylindrical_patch(v["axis_origin"], v["axis"], float(v["radius"]), **extra)
+    return BuildCylindricalPatch(v["axis_origin"], v["axis"], float(v["radius"]), **extra)
 
 
 def _place(path, spec, *, view, time_step, length_unit, timeout_s):
@@ -204,8 +204,8 @@ def _place(path, spec, *, view, time_step, length_unit, timeout_s):
     view = 0 if view is None else view
     try:
         import radia.field_lines  # noqa: F401  (the flux account needs it)
-        from radia.flux_seeding import (SampleBudget, balanced_cell_flux_quadrature,
-                                        balanced_equal_flux_seeds, cell_flux_quadrature,
+        from radia.flux_seeding import (SampleBudget, BalancedCellFluxQuadrature,
+                                        balanced_equal_flux_seeds, CellFluxQuadrature,
                                         equal_flux_seeds)
     except ImportError as exc:
         return {"ok": False, "error": "radia.flux_seeding or radia.field_lines is unavailable "
@@ -228,11 +228,11 @@ def _place(path, spec, *, view, time_step, length_unit, timeout_s):
                                               n_lines=spec["n_lines"], chart=chart.chart,
                                               metric=chart.metric,
                                               sign=spec.get("sign", "auto"))
-            check_fn = balanced_cell_flux_quadrature
+            check_fn = BalancedCellFluxQuadrature
         else:
             seeds = equal_flux_seeds(g, xi_nodes=nodes, eta_nodes=nodes, n_u=spec["n_u"],
                                      n_v=spec["n_v"], chart=chart.chart, metric=chart.metric)
-            check_fn = cell_flux_quadrature
+            check_fn = CellFluxQuadrature
         check = None
         if order > 0:
             q = check_fn(g, seeds, xi_nodes=nodes, eta_nodes=nodes, order=order)

@@ -1,4 +1,4 @@
-"""Surrogate tests for CoilBuilder closure helpers (_close_direct / close_loop).
+"""Surrogate tests for CoilBuilder closure helpers (_close_direct / CloseLoop).
 
 Guards: explicit direct-segment loop closure and mode validation without
 requiring native _radia_pybind or CAD binaries.
@@ -34,17 +34,17 @@ def coil_modules(monkeypatch):
 def test_close_direct_closes_open_rectangular_path(coil_modules):
     CoilBuilder, RectProfile, _ = coil_modules
     cb = CoilBuilder(current=100.0)
-    cb.set_start([0.0, 0.0, 0.0])
-    cb.set_profile(RectProfile(0.005, 0.005))
-    cb.add_straight(0.10)
-    cb.add_arc(radius=0.01, arc_angle=90.0)
-    cb.add_straight(0.05)
-    cb.add_arc(radius=0.01, arc_angle=90.0)
-    cb.add_straight(0.10)
+    cb.SetStart([0.0, 0.0, 0.0])
+    cb.SetProfile(RectProfile(0.005, 0.005))
+    cb.AddStraight(0.10)
+    cb.AddArc(radius=0.01, arc_angle=90.0)
+    cb.AddStraight(0.05)
+    cb.AddArc(radius=0.01, arc_angle=90.0)
+    cb.AddStraight(0.10)
     assert cb.gap > 0.05
     assert not cb.is_closed
 
-    cb.close_loop(mode="direct")
+    cb.CloseLoop(mode="direct")
     assert cb.is_closed
     assert cb.gap < 1e-10
     assert len(cb.segments) == 6
@@ -53,11 +53,11 @@ def test_close_direct_closes_open_rectangular_path(coil_modules):
 def test_close_loop_rejects_unknown_mode(coil_modules):
     CoilBuilder, RectProfile, _ = coil_modules
     cb = CoilBuilder(current=10.0)
-    cb.set_start([0.0, 0.0, 0.0])
-    cb.set_profile(RectProfile(0.005, 0.005))
-    cb.add_straight(0.05)
+    cb.SetStart([0.0, 0.0, 0.0])
+    cb.SetProfile(RectProfile(0.005, 0.005))
+    cb.AddStraight(0.05)
     with pytest.raises(ValueError):
-        cb.close_loop(mode="magic_auto")
+        cb.CloseLoop(mode="magic_auto")
 
 
 def test_step_entry_requires_explicit_current_and_forwards_it(coil_modules, monkeypatch, tmp_path):
@@ -70,9 +70,9 @@ def test_step_entry_requires_explicit_current_and_forwards_it(coil_modules, monk
     def build(result, current):
         seen.append((result, current))
         builder = builder_class(current=current)
-        builder.set_start([0.0, 0.0, 0.0])
-        builder.set_profile(profile_class(0.005, 0.005))
-        builder.add_straight(0.05)
+        builder.SetStart([0.0, 0.0, 0.0])
+        builder.SetProfile(profile_class(0.005, 0.005))
+        builder.AddStraight(0.05)
         return builder, original_segments
 
     monkeypatch.setattr(step, "extract_centerline", lambda name: extracted if name == str(path) else None)

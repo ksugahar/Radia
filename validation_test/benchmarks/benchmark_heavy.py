@@ -41,7 +41,7 @@ def create_complex_magnet():
 	magnets = []
 
 	# Central magnet
-	mag1 = radia.magnet_box([0, 0, 0], [30, 30, 30], [0, 0, 0])
+	mag1 = radia.MagnetBox([0, 0, 0], [30, 30, 30], [0, 0, 0])
 	mag1.magnetization = [0, 0, 1500]
 	magnets.append(mag1)
 
@@ -51,7 +51,7 @@ def create_complex_magnet():
 		x = 40 * (1 if i % 2 == 0 else 0) * (1 if i < 2 else -1)
 		y = 40 * (1 if i % 2 == 1 else 0) * (1 if (i==1 or i==2) else -1)
 
-		mag = radia.magnet_box([x, y, 0], [15, 15, 30], [0, 0, 0])
+		mag = radia.MagnetBox([x, y, 0], [15, 15, 30], [0, 0, 0])
 		mag.magnetization = [0, 0, 1200]
 		magnets.append(mag)
 

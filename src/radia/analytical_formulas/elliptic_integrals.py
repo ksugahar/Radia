@@ -107,7 +107,7 @@ def _hastings_E(k: np.ndarray, table) -> np.ndarray:
     return out
 
 
-def K_hastings_2(k):
+def ComputeFirstKindEllipticIntegralHastingsP2(k):
     """Complete elliptic integral of the 1st kind, degree-2 Hastings.
 
     Accurate to ``< 4e-5`` for ``0 <= k**2 <= 1``.
@@ -115,12 +115,12 @@ def K_hastings_2(k):
     return _hastings_K(np.asarray(k, dtype=float), _TABLE1)
 
 
-def E_hastings_2(k):
+def ComputeSecondKindEllipticIntegralHastingsP2(k):
     """Complete elliptic integral of the 2nd kind, degree-2 Hastings."""
     return _hastings_E(np.asarray(k, dtype=float), _TABLE1)
 
 
-def K_hastings_4(k):
+def ComputeFirstKindEllipticIntegralHastingsP4(k):
     """Complete elliptic integral of the 1st kind, degree-4 Hastings.
 
     Accurate to ``< 2e-8`` for ``0 <= k**2 <= 1``.
@@ -128,11 +128,11 @@ def K_hastings_4(k):
     return _hastings_K(np.asarray(k, dtype=float), _TABLE2)
 
 
-def E_hastings_4(k):
+def ComputeSecondKindEllipticIntegralHastingsP4(k):
     """Complete elliptic integral of the 2nd kind, degree-4 Hastings."""
     return _hastings_E(np.asarray(k, dtype=float), _TABLE2)
 
 
 # Convenience alias: prefer the degree-4 form by default.
-K = K_hastings_4
-E = E_hastings_4
+K = ComputeFirstKindEllipticIntegralHastingsP4
+E = ComputeSecondKindEllipticIntegralHastingsP4

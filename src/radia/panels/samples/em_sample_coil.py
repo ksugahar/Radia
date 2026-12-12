@@ -72,16 +72,16 @@ def build_coil():
     X_CENTER = 47.5 * mm         # inner Y-straight x position
 
     coil = (CoilBuilder(current=NI)
-        .set_start([X_CENTER, Y_INNER, 0])
-        .set_cross_section(width=COIL_RADIAL, height=COIL_AXIAL)
-        .add_straight(STRAIGHT_LEN)            # Y up
-        .add_arc(radius=ARC_R_MEAN, arc_angle=90)   # top-right
-        .add_straight(X_CAP)                   # X-cap top (-x)
-        .add_arc(radius=ARC_R_MEAN, arc_angle=90)   # top-left
-        .add_straight(STRAIGHT_LEN)            # Y down
-        .add_arc(radius=ARC_R_MEAN, arc_angle=90)   # bottom-left
-        .add_straight(X_CAP)                   # X-cap bottom (+x)
-        .add_arc(radius=ARC_R_MEAN, arc_angle=90))   # bottom-right (close)
+        .SetStart([X_CENTER, Y_INNER, 0])
+        .SetCrossSection(width=COIL_RADIAL, height=COIL_AXIAL)
+        .AddStraight(STRAIGHT_LEN)            # Y up
+        .AddArc(radius=ARC_R_MEAN, arc_angle=90)   # top-right
+        .AddStraight(X_CAP)                   # X-cap top (-x)
+        .AddArc(radius=ARC_R_MEAN, arc_angle=90)   # top-left
+        .AddStraight(STRAIGHT_LEN)            # Y down
+        .AddArc(radius=ARC_R_MEAN, arc_angle=90)   # bottom-left
+        .AddStraight(X_CAP)                   # X-cap bottom (+x)
+        .AddArc(radius=ARC_R_MEAN, arc_angle=90))   # bottom-right (close)
 
     return coil
 
@@ -89,7 +89,7 @@ def build_coil():
 if __name__ == "__main__":
     # Quick test: print wire segments and write STEP
     coil = build_coil()
-    segments, current = coil.to_wire_segments()
+    segments, current = coil.ToWireSegments()
     print(f"Wire segments: {len(segments)}, current: {current} A")
     print(f"Gap: {coil.gap:.6e} m, closed: {coil.is_closed}")
 

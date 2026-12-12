@@ -144,7 +144,7 @@ def _load_coil_script(script_path):
     # EM panel contract (2026-04-25): analytical coils are authored
     # as a Python module exposing `build_coil() -> CoilBuilder`.
     # STEP input is intentionally NOT supported here; it belongs to
-    # the PEEC side (IH panel -> coil_from_cad.filaments_from_step).
+    # the PEEC side (IH panel -> coil_from_cad.FilamentsFromStandardForTheExchangeOfProductModelData).
     # The separation is explicit: .py for Biot-Savart analytical,
     # .step for PEEC filament circuits.
     ext = os.path.splitext(script_path)[1].lower()
@@ -335,7 +335,7 @@ def solve_accel(coil_script="", vol_file="", formulation="omega",
     _log("COIL:loading script")
     coil = _load_coil_script(coil_script)
     current = coil.current
-    segments, _ = coil.to_wire_segments(n_arc=20)  # for segment count info
+    segments, _ = coil.ToWireSegments(n_arc=20)  # for segment count info
 
     # Create Radia coil objects (BoxCurrent, ArcCurrent) with exact formulas
     radia_coil_objs = coil.to_radia()

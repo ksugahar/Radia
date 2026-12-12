@@ -129,13 +129,13 @@ def _build_racetrack_step(path, length=0.040, radius=0.020, w=0.006, h=0.006):
     sys.path.insert(0, SRC_RADIA)
     from coil_builder import CoilBuilder
     cb = (CoilBuilder(current=1.0)
-          .set_start([0, -radius, 0],
+          .SetStart([0, -radius, 0],
                      orientation=np.array([[1, 0, 0], [0, 1, 0], [0, 0, 1]]))
-          .set_cross_section(width=w, height=h)
-          .add_straight(length)
-          .add_arc(radius=radius, arc_angle=180, tilt=0)
-          .add_straight(length)
-          .add_arc(radius=radius, arc_angle=180, tilt=0))
+          .SetCrossSection(width=w, height=h)
+          .AddStraight(length)
+          .AddArc(radius=radius, arc_angle=180, tilt=0)
+          .AddStraight(length)
+          .AddArc(radius=radius, arc_angle=180, tilt=0))
     cb.write_step(path)
 
 

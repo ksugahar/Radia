@@ -37,24 +37,24 @@ __all__ = [
     "force_torque_result",
     "integrate_lorentz_force",
     "integrate_lorentz_force_and_torque",
-    "integrate_lorentz_torque",
+    "IntegrateLorentzTorque",
     "integrate_maxwell_surface_force",
     "integrate_maxwell_surface_force_and_torque",
-    "integrate_maxwell_surface_torque",
+    "IntegrateMaxwellSurfaceTorque",
     "integrate_time_average_lorentz_force",
     "integrate_time_average_lorentz_force_and_torque",
-    "integrate_time_average_lorentz_torque",
+    "IntegrateTimeAverageLorentzTorque",
     "integrate_time_average_maxwell_surface_force",
     "integrate_time_average_maxwell_surface_force_and_torque",
-    "integrate_time_average_maxwell_surface_torque",
-    "lorentz_force_density",
+    "IntegrateTimeAverageMaxwellSurfaceTorque",
+    "LorentzForceDensity",
     "maxwell_stress_tensor_air",
     "maxwell_traction_air",
-    "time_average_air_gap_shear_stress",
+    "TimeAverageAirGapShearStress",
     "time_average_air_gap_shear_torque_from_angle_samples",
-    "time_average_lorentz_force_density",
-    "time_average_maxwell_stress_tensor_air",
-    "time_average_maxwell_traction_air",
+    "TimeAverageLorentzForceDensity",
+    "TimeAverageMaxwellStressTensorAir",
+    "TimeAverageMaxwellTractionAir",
     "virtual_work_force_from_displacement_samples",
 ]
 
@@ -212,7 +212,7 @@ def _energy_sign(energy_kind: str) -> float:
     )
 
 
-def lorentz_force_density(current_density_A_per_m2, magnetic_flux_density_T):
+def LorentzForceDensity(current_density_A_per_m2, magnetic_flux_density_T):
     """Return the magnetostatic Lorentz force density ``J x B`` in N/m^3.
 
     Inputs may be one three-vector or broadcast-compatible arrays whose last
@@ -242,7 +242,7 @@ def integrate_lorentz_force(
     the leading sample dimensions of ``J`` and ``B``.
     """
 
-    density = lorentz_force_density(
+    density = LorentzForceDensity(
         current_density_A_per_m2,
         magnetic_flux_density_T,
     )
@@ -262,7 +262,7 @@ def integrate_lorentz_force_and_torque(
     the J/B rows.  Returns ``(force_N, torque_Nm)`` as Cartesian arrays.
     """
 
-    density = lorentz_force_density(
+    density = LorentzForceDensity(
         current_density_A_per_m2,
         magnetic_flux_density_T,
     )
@@ -275,7 +275,7 @@ def integrate_lorentz_force_and_torque(
     )
 
 
-def integrate_lorentz_torque(
+def IntegrateLorentzTorque(
     current_density_A_per_m2,
     magnetic_flux_density_T,
     volume_weights_m3,
@@ -293,7 +293,7 @@ def integrate_lorentz_torque(
     )[1]
 
 
-def time_average_lorentz_force_density(
+def TimeAverageLorentzForceDensity(
     current_density_phasor_A_per_m2,
     magnetic_flux_density_phasor_T,
     amplitude="peak",
@@ -324,7 +324,7 @@ def integrate_time_average_lorentz_force(
 ):
     """Integrate cycle-averaged phasor Lorentz force in N."""
 
-    density = time_average_lorentz_force_density(
+    density = TimeAverageLorentzForceDensity(
         current_density_phasor_A_per_m2,
         magnetic_flux_density_phasor_T,
         amplitude=amplitude,
@@ -342,7 +342,7 @@ def integrate_time_average_lorentz_force_and_torque(
 ):
     """Integrate cycle-averaged Lorentz force and torque from phasors."""
 
-    density = time_average_lorentz_force_density(
+    density = TimeAverageLorentzForceDensity(
         current_density_phasor_A_per_m2,
         magnetic_flux_density_phasor_T,
         amplitude=amplitude,
@@ -356,7 +356,7 @@ def integrate_time_average_lorentz_force_and_torque(
     )
 
 
-def integrate_time_average_lorentz_torque(
+def IntegrateTimeAverageLorentzTorque(
     current_density_phasor_A_per_m2,
     magnetic_flux_density_phasor_T,
     volume_weights_m3,
@@ -406,7 +406,7 @@ def maxwell_stress_tensor_air(magnetic_flux_density_T, permeability_H_per_m=_MU0
     ) / permeability
 
 
-def time_average_maxwell_stress_tensor_air(
+def TimeAverageMaxwellStressTensorAir(
     magnetic_flux_density_phasor_T,
     permeability_H_per_m=_MU0,
     amplitude="peak",
@@ -466,7 +466,7 @@ def maxwell_traction_air(
     return np.einsum("...ij,...j->...i", stress, unit_normals)
 
 
-def time_average_maxwell_traction_air(
+def TimeAverageMaxwellTractionAir(
     magnetic_flux_density_phasor_T,
     outward_normal,
     permeability_H_per_m=_MU0,
@@ -493,7 +493,7 @@ def time_average_maxwell_traction_air(
     if np.any(normal_magnitude == 0.0):
         raise ValueError("outward_normal must be nonzero")
     unit_normals = normals / normal_magnitude[..., np.newaxis]
-    stress = time_average_maxwell_stress_tensor_air(
+    stress = TimeAverageMaxwellStressTensorAir(
         magnetic_flux_density,
         permeability_H_per_m=permeability_H_per_m,
         amplitude=amplitude,
@@ -546,7 +546,7 @@ def integrate_maxwell_surface_force_and_torque(
     )
 
 
-def integrate_maxwell_surface_torque(
+def IntegrateMaxwellSurfaceTorque(
     magnetic_flux_density_T,
     outward_normal,
     area_weights_m2,
@@ -575,7 +575,7 @@ def integrate_time_average_maxwell_surface_force(
 ):
     """Integrate cycle-averaged Maxwell surface force from phasor B."""
 
-    traction = time_average_maxwell_traction_air(
+    traction = TimeAverageMaxwellTractionAir(
         magnetic_flux_density_phasor_T,
         outward_normal,
         permeability_H_per_m=permeability_H_per_m,
@@ -595,7 +595,7 @@ def integrate_time_average_maxwell_surface_force_and_torque(
 ):
     """Integrate cycle-averaged Maxwell surface force and torque."""
 
-    traction = time_average_maxwell_traction_air(
+    traction = TimeAverageMaxwellTractionAir(
         magnetic_flux_density_phasor_T,
         outward_normal,
         permeability_H_per_m=permeability_H_per_m,
@@ -610,7 +610,7 @@ def integrate_time_average_maxwell_surface_force_and_torque(
     )
 
 
-def integrate_time_average_maxwell_surface_torque(
+def IntegrateTimeAverageMaxwellSurfaceTorque(
     magnetic_flux_density_phasor_T,
     outward_normal,
     area_weights_m2,
@@ -682,7 +682,7 @@ def air_gap_shear_stress(
     return radial * tangential / permeability
 
 
-def time_average_air_gap_shear_stress(
+def TimeAverageAirGapShearStress(
     magnetic_flux_density_radial_phasor_T,
     magnetic_flux_density_tangential_phasor_T,
     permeability_H_per_m=_MU0,

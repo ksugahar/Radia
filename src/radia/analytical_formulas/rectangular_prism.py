@@ -58,7 +58,7 @@ def rectangular_prism_demag_factors(
     )
 
 
-def linear_prism_average_flux_density(
+def LinearPrismAverageFluxDensity(
     H0: float,
     mu_r: float,
     demag_factor: float,

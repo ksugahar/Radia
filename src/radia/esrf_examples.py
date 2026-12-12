@@ -285,14 +285,14 @@ def _racetrack(
     frame = np.eye(3) if orientation is None else np.asarray(orientation, dtype=float)
     centre_vec = np.asarray(centre, dtype=float)
     start = centre_vec + radius * frame[0] - 0.5 * straight * frame[1]
-    coil = CoilBuilder(current).set_start(start, orientation=frame)
-    coil.set_cross_section(width, height)
+    coil = CoilBuilder(current).SetStart(start, orientation=frame)
+    coil.SetCrossSection(width, height)
     if abs(straight) < 1.0e-15:
-        return coil.add_arc(radius, 360)
-    return (coil.add_straight(straight)
-            .add_arc(radius, 180)
-            .add_straight(straight)
-            .add_arc(radius, 180))
+        return coil.AddArc(radius, 360)
+    return (coil.AddStraight(straight)
+            .AddArc(radius, 180)
+            .AddStraight(straight)
+            .AddArc(radius, 180))
 
 
 def _rounded_rectangle(
@@ -311,12 +311,12 @@ def _rounded_rectangle(
     frame = np.eye(3) if orientation is None else np.asarray(orientation, dtype=float)
     c = np.asarray(centre, dtype=float)
     start = c + (0.5 * straight_x + radius) * frame[0] - 0.5 * straight_y * frame[1]
-    return (CoilBuilder(current).set_start(start, orientation=frame)
-            .set_cross_section(width, height)
-            .add_straight(straight_y).add_arc(radius, 90)
-            .add_straight(straight_x).add_arc(radius, 90)
-            .add_straight(straight_y).add_arc(radius, 90)
-            .add_straight(straight_x).add_arc(radius, 90))
+    return (CoilBuilder(current).SetStart(start, orientation=frame)
+            .SetCrossSection(width, height)
+            .AddStraight(straight_y).AddArc(radius, 90)
+            .AddStraight(straight_x).AddArc(radius, 90)
+            .AddStraight(straight_y).AddArc(radius, 90)
+            .AddStraight(straight_x).AddArc(radius, 90))
 
 
 def build_esrf_coils(number: int) -> list[CoilBuilder]:
@@ -372,12 +372,12 @@ def build_esrf_coils(number: int) -> list[CoilBuilder]:
                 current, radius=radius, straight_x=60 * MM,
                 straight_y=26 * MM, width=width, height=height,
                 centre=(0, 0, centre_z),
-            ).rotate_copies(axis="x", n_copies=8)
+            ).RotateCopies(axis="x", n_copies=8)
             positive = _rounded_rectangle(
                 -current, radius=radius, straight_x=60 * MM,
                 straight_y=26 * MM, width=width, height=height,
                 centre=(0, 0, centre_z),
-            ).rotate_copies(axis="x", n_copies=8)
+            ).RotateCopies(axis="x", n_copies=8)
             # Example #6 first reflects the base winding across its diagonal
             # quadrupole plane (which reverses the current), then makes the
             # 180-degree pair and finally rotates the complete model by 45
@@ -400,12 +400,12 @@ def build_esrf_coils(number: int) -> list[CoilBuilder]:
                 width=14.2 * MM, height=height * MM,
                 centre=(0, 178 * MM, 0), orientation=orientation,
             )
-            minus = base.rotate_copies("z", 8)
+            minus = base.RotateCopies("z", 8)
             plus_base = _racetrack(
                 -turns * 533.3, radius=radius * MM, straight=402 * MM,
                 width=14.2 * MM, height=height * MM,
                 centre=(0, 178 * MM, 0), orientation=orientation,
-            ).rotate_copies("z", 8)
+            ).RotateCopies("z", 8)
             phase_indices = (7, 1, 3, 5)
             layers.extend(minus[index] if i % 2 == 0 else plus_base[index]
                           for i, index in enumerate(phase_indices))
@@ -895,7 +895,7 @@ def build_esrf_occ(number: int, *, include_coils: bool = True) -> dict[str, Any]
     if include_coils:
         coils = build_esrf_coils(number)
         if coils:
-            shapes["coil"] = _compound([coil.to_occ() for coil in coils], "coil")
+            shapes["coil"] = _compound([coil.ToOpenCascade() for coil in coils], "coil")
     return shapes
 
 
@@ -987,7 +987,7 @@ def _solid_count(shape: Any) -> int:
 
 
 def _coil_source_manifest(coil: CoilBuilder, index: int) -> dict[str, Any]:
-    wires, current = coil.to_wire_segments(n_arc=24)
+    wires, current = coil.ToWireSegments(n_arc=24)
     points = np.asarray([p for wire in wires for p in wire], dtype=float)
     widths = np.asarray([segment.width for segment in coil.segments])
     heights = np.asarray([segment.height for segment in coil.segments])
@@ -1322,7 +1322,7 @@ def _validate_esrf_radia_reference(number: int, *, n_points: int = 301) -> dict[
     if number == 1:
         # The maintained SI binding accepts magnetization in A/m, whereas
         # the 2023 notebook supplies mu0*M in tesla.
-        handle = radia.magnet_box(
+        handle = radia.MagnetBox(
             [0., 0., 0.], [MM, MM, MM],
             np.asarray([-0.5, 1.0, 0.7]) / _MU0,
         )

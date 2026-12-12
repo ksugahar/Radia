@@ -68,7 +68,7 @@ interior cells that carry no current at these frequencies.  Perimeter
 placement spends them all where the current actually flows.
 
 Per-filament SIBC is now wired (2026-05-19): `_solve_coil_peec`
-computes `Zs_fil_k = n_peri · (cylinder_ac_impedance(a_eq, σ, ω) −
+computes `Zs_fil_k = n_peri · (CylinderAlternatingCurrentImpedance(a_eq, σ, ω) −
 R_DC_per_m) · L_filament_k` and passes it as the `Zs_fil` argument
 of `solve_loop_bundle`.  The result is the full round-wire Bessel
 AC impedance bundle (R_DC at ω → 0, `(1+j)/(σδ·2πa)` per unit length
@@ -115,7 +115,7 @@ and the recipe for keeping coil STEPs in the most general form
 PEEC_IND_CENTERLINE = """
 # PEEC inductance — STEP centerline extraction
 
-**v4.48.1 (2026-05-15)**: ``extract_centerline_from_step`` in
+**v4.48.1 (2026-05-15)**: ``ExtractCenterlineFromStandardForTheExchangeOfProductModelData`` in
 ``src/radia/coil_from_cad.py`` uses **classification-based single
 dispatch** (CLAUDE.md "STEP-Only Centerline: Auto-Detect or Fail" +
 "No Fallbacks - Fail Fast, Fail Loud").  Five positive-match
@@ -187,7 +187,7 @@ at least one PLANE end-cap face.
   4. Pick the smallest-area PLANE face as the cross-section cap
   5. Spine radius = distance from cap centroid to the sweep axis
   6. Cross-section area = cap.area → equivalent-square side for
-     downstream ``filaments_from_polyline``
+     downstream ``FilamentsFromPolyline``
 
 **Topology → faces seen** (verified 2026-04-21):
 
@@ -212,7 +212,7 @@ by area and picking the smallest correctly identifies the cap.
 ## Predicate 4. OPEN coil with leads (longest open lateral rim)
 
 **Trigger**: predicates 1-3 did not match AND
-``coil_topology.extract_coil_topology(solid).is_open == True`` (the
+``coil_topology.ExtractCoilTopology(solid).is_open == True`` (the
 solid has 2 cap faces detected -- BSPLINE-lofted "arc + leads" or
 free-form helix).
 
@@ -225,12 +225,12 @@ cross-section centroids and areas.
 **Why this path is critical** (2026-05-15 incident):
 BSPLINE-lofted coils whose lateral is split into 2 equal halves at
 the z-equator fail Predicate 1 (dominance ~0.5 < 0.8), have no
-multi-station planar faces (Predicate 1 of filaments_from_step has
+multi-station planar faces (Predicate 1 of FilamentsFromStandardForTheExchangeOfProductModelData has
 2 BSPLINE half-faces total), have no CIRCLE-edge stations
 (Predicate 2 here -- the only CIRCLE edges sit at the caps, not
 along the spine), and have no revolution-type lateral
 (Predicate 3 here).  They DO have 2 PLANE cap faces, so
-``extract_coil_topology`` returns ``is_open=True`` and routes here.
+``ExtractCoilTopology`` returns ``is_open=True`` and routes here.
 The long lateral rim correctly traces the LEAD extensions even
 when the caps sit far from the round arc (e.g. caps at
 ``(+-13, +50, 0) mm`` with the arc at ``R ~ 30 mm`` -- the rim
@@ -239,11 +239,11 @@ follows ``arc + lead`` faithfully).
 ## Predicate 5. CLOSED full-revolution coil (no caps)
 
 **Trigger** (``_centerline_from_topology_spine``): predicates 1-4 did
-not match AND ``coil_topology.extract_coil_topology(solid).is_open ==
+not match AND ``coil_topology.ExtractCoilTopology(solid).is_open ==
 False`` (no cap faces -- typical for CLOSED full 360deg loop, e.g.
 ``ih_closed_torus_coil.step``).
 
-**Algorithm**: ``coil_topology.generate_spine`` produces the full
+**Algorithm**: ``coil_topology.GenerateSpine`` produces the full
 360deg arc at the bbox-derived ``R_spine``; section once at the
 midpoint to recover cross-section area; equivalent-square side from
 the section area.
@@ -272,7 +272,7 @@ declaration entirely.  The contract is simple:
   * .jou ``move Surface`` x/y/z must be metres
   * .jou ``create surface circle radius`` must be metres
 
-``filaments_from_step(...)`` and ``parse_jou_centerline(...)``
+``FilamentsFromStandardForTheExchangeOfProductModelData(...)`` and ``parse_jou_centerline(...)``
 default to ``cad_units_per_meter=1.0``.  Override only if you
 KNOW your input is in another unit (e.g. legacy mm-mode Cubit
 journals).
@@ -285,7 +285,7 @@ Cubit set-up to produce metre-unit output:
 PEEC_IND_FILAMENT_DISPATCH = """
 # PEEC inductance — filament placement dispatch (n_peri perimeter mode)
 
-Since **v4.48.1** (2026-05-15), ``filaments_from_step`` dispatches
+Since **v4.48.1** (2026-05-15), ``FilamentsFromStandardForTheExchangeOfProductModelData`` dispatches
 filament placement through **classification-based single dispatch**
 (CLAUDE.md "STEP-Only Centerline: Auto-Detect or Fail" + "No
 Fallbacks - Fail Fast, Fail Loud").  Each predicate is a positive
@@ -355,13 +355,13 @@ rect-torus and similar united-rect-cross-section coils.
 ## Path 3 — Constant equivalent-circle (legacy catch-all)
 
 **Trigger**: none of the above predicates matched.  The centerline
-comes from ``extract_centerline_from_step``'s classification
+comes from ``ExtractCenterlineFromStandardForTheExchangeOfProductModelData``'s classification
 dispatch (see "centerline" topic for the 5-predicate breakdown),
-then ``filaments_from_polyline`` places ``n_peri`` filaments on the
+then ``FilamentsFromPolyline`` places ``n_peri`` filaments on the
 equivalent-circle perimeter at the mean cross-section area.
 
 After v4.48.1 the centerline coming back from
-``extract_centerline_from_step`` either (a) covers the conductor
+``ExtractCenterlineFromStandardForTheExchangeOfProductModelData`` either (a) covers the conductor
 bbox -- success, or (b) fails the
 ``_check_filaments_cover_solid_bbox`` sanity check -- raises with a
 diagnostic and a HINT pointing at CAD regeneration or BEM-A switch.
@@ -414,7 +414,7 @@ cases:
 |---------------------------------------------------|----------------------------|----------|
 | Cross-section **discontinuity** along the spine (circle→rect, sudden step in area) | Tier 2 connects sample-k-station-i to sample-k-station-i+1 across the discontinuity → non-physical filament path; Tier 3 averages the area → loses detail | Path 2c partial coverage (smooth shape transitions OK; sharp area steps still produce non-physical filament paths) |
 | **United** multi-loft with non-circular cross-section (rect / polygon / shape-transition) | **v4.24.0+: Path 2c (`_filaments_from_section_planes`)**: sections the solid at n_stations along a rotation-axis-derived spine; gives 138 nH on the synth rect torus golden (was NaN before v4.24.0).  Pre-v4.24.0 fell to Tier 3 (longest-edge equivalent-circle, returned NaN for rect cross-section). | Shipped v4.24.0; see `project_peec_phase_c_heavy_shipped_v4_24_0.md` |
-| **T-junction / Y-branch** bus bar                  | single-spine polyline assumption breaks; ``filaments_from_polyline`` cannot represent topology | Multi-spine PEEC re-architecture (no concrete plan) |
+| **T-junction / Y-branch** bus bar                  | single-spine polyline assumption breaks; ``FilamentsFromPolyline`` cannot represent topology | Multi-spine PEEC re-architecture (no concrete plan) |
 | **>2-port** coil (multi-tap)                       | ``add_port(n1, n2)`` is single-pair; cannot express 3+ port impedance matrix | Multi-port PEEC topology extension |
 | **Closed loop** with no external terminals         | port assignment fails; cannot define the source current | Out of scope; PEEC inherently needs at least 1 driving port |
 | **Litz wire** (N strands per cross-section)        | perimeter is sampled as a single outer wire; bundle inter-strand mutual L is not represented | Bundle-PEEC (multiple parallel filament sets per spine station) |
@@ -561,8 +561,8 @@ A 10-line build123d probe (also exposed by MCP tool
 
 ```python
 import build123d as bd
-from radia.coil_from_cad import extract_centerline_from_step
-from radia.coil_topology import extract_coil_topology
+from radia.coil_from_cad import ExtractCenterlineFromStandardForTheExchangeOfProductModelData
+from radia.coil_topology import ExtractCoilTopology
 
 step = "my_coil.step"
 solid = bd.import_step(step)
@@ -578,11 +578,11 @@ for f in solid.faces():
     face_kinds[k] = face_kinds.get(k, 0) + 1
 print("face kinds:", face_kinds)
 
-topo = extract_coil_topology(solid)
+topo = ExtractCoilTopology(solid)
 print(f"is_open={topo.is_open}  sweep_deg={topo.sweep_deg:.1f}")
 
 # Final answer: which predicate will hit?
-path_m, w, h = extract_centerline_from_step(step, 100, 1.0)
+path_m, w, h = ExtractCenterlineFromStandardForTheExchangeOfProductModelData(step, 100, 1.0)
 print(f"centerline ok: {len(path_m)} pts, equiv R = "
       f"{(w*h).mean()**0.5*1e3/3.14**0.5:.2f} mm")
 print(f"bbox match:  filament y in "

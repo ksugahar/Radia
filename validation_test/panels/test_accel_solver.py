@@ -36,7 +36,7 @@ MU_0 = 4e-7 * math.pi
 
 
 # ============================================================
-# Test: CoilBuilder.to_wire_segments()
+# Test: CoilBuilder.ToWireSegments()
 # ============================================================
 class TestCoilBuilderWireSegments:
 
@@ -44,10 +44,10 @@ class TestCoilBuilderWireSegments:
         from coil_builder import CoilBuilder
         mm = 1e-3
         coil = (CoilBuilder(current=100)
-            .set_start([0, 0, 0])
-            .set_cross_section(10*mm, 10*mm)
-            .add_straight(100*mm))
-        segs, I = coil.to_wire_segments()
+            .SetStart([0, 0, 0])
+            .SetCrossSection(10*mm, 10*mm)
+            .AddStraight(100*mm))
+        segs, I = coil.ToWireSegments()
         assert I == 100
         assert len(segs) == 1
         p1, p2 = segs[0]
@@ -60,23 +60,23 @@ class TestCoilBuilderWireSegments:
         from coil_builder import CoilBuilder
         mm = 1e-3
         coil = (CoilBuilder(current=100)
-            .set_start([0, 0, 0])
-            .set_cross_section(10*mm, 10*mm)
-            .add_arc(50*mm, 90))
-        segs, I = coil.to_wire_segments(n_arc=10)
+            .SetStart([0, 0, 0])
+            .SetCrossSection(10*mm, 10*mm)
+            .AddArc(50*mm, 90))
+        segs, I = coil.ToWireSegments(n_arc=10)
         assert len(segs) == 10  # 10 sub-segments for one arc
 
     def test_racetrack(self):
         from coil_builder import CoilBuilder
         mm = 1e-3
         coil = (CoilBuilder(current=500)
-            .set_start([0, 0, 0])
-            .set_cross_section(10*mm, 10*mm)
-            .add_straight(50*mm)
-            .add_arc(25*mm, 180, tilt=90)
-            .add_straight(50*mm)
-            .add_arc(25*mm, 180, tilt=90))
-        segs, I = coil.to_wire_segments(n_arc=20)
+            .SetStart([0, 0, 0])
+            .SetCrossSection(10*mm, 10*mm)
+            .AddStraight(50*mm)
+            .AddArc(25*mm, 180, tilt=90)
+            .AddStraight(50*mm)
+            .AddArc(25*mm, 180, tilt=90))
+        segs, I = coil.ToWireSegments(n_arc=20)
         assert I == 500
         # 2 straights + 2 arcs * 20 = 42 segments
         assert len(segs) == 42
@@ -92,9 +92,9 @@ class TestCoilRadiaField:
         mm = 1e-3
         radia._test_reset_registry()
         coil = (CoilBuilder(current=1000)
-            .set_start([0, 0, 0])
-            .set_cross_section(10*mm, 10*mm)
-            .add_straight(100*mm))
+            .SetStart([0, 0, 0])
+            .SetCrossSection(10*mm, 10*mm)
+            .AddStraight(100*mm))
         objs = coil.to_radia()
         assert len(objs) >= 1
 
@@ -104,9 +104,9 @@ class TestCoilRadiaField:
         mm = 1e-3
         radia._test_reset_registry()
         coil = (CoilBuilder(current=1000)
-            .set_start([0, 0, 0])
-            .set_cross_section(10*mm, 10*mm)
-            .add_straight(100*mm))
+            .SetStart([0, 0, 0])
+            .SetCrossSection(10*mm, 10*mm)
+            .AddStraight(100*mm))
         objs = coil.to_radia()
         container = radia.Compound(objs)
         B_cf = radia.FieldCoefficient(container, 'b')
@@ -118,9 +118,9 @@ class TestCoilRadiaField:
         mm = 1e-3
         radia._test_reset_registry()
         coil = (CoilBuilder(current=1000)
-            .set_start([0, 0, 0])
-            .set_cross_section(10*mm, 10*mm)
-            .add_straight(100*mm))
+            .SetStart([0, 0, 0])
+            .SetCrossSection(10*mm, 10*mm)
+            .AddStraight(100*mm))
         objs = coil.to_radia()
         container = radia.Compound(objs)
         H_cf = radia.FieldCoefficient(container, 'h')
@@ -133,9 +133,9 @@ class TestCoilRadiaField:
         from coil_builder import CoilBuilder
         R = 0.05  # 50mm radius
         coil = (CoilBuilder(current=1000)
-            .set_start([R, 0, 0])
-            .set_cross_section(0.005, 0.005)
-            .add_arc(R, 360))
+            .SetStart([R, 0, 0])
+            .SetCrossSection(0.005, 0.005)
+            .AddArc(R, 360))
         objs = coil.to_radia()
         container = radia.Compound(objs)
 
@@ -164,9 +164,9 @@ class TestOmegaReducedLinear:
         from coil_builder import CoilBuilder
         R_coil = 0.03
         coil = (CoilBuilder(current=1000)
-            .set_start([R_coil, 0, 0])
-            .set_cross_section(0.003, 0.003)
-            .add_arc(R_coil, 360))
+            .SetStart([R_coil, 0, 0])
+            .SetCrossSection(0.003, 0.003)
+            .AddArc(R_coil, 360))
         objs = coil.to_radia()
         container = radia.Compound(objs)
         H_s = radia.FieldCoefficient(container, 'h')
@@ -230,9 +230,9 @@ class TestAFormulationLinear:
         radia._test_reset_registry()
         from coil_builder import CoilBuilder
         coil = (CoilBuilder(current=1000)
-            .set_start([0.03, 0, 0])
-            .set_cross_section(0.003, 0.003)
-            .add_arc(0.03, 360))
+            .SetStart([0.03, 0, 0])
+            .SetCrossSection(0.003, 0.003)
+            .AddArc(0.03, 360))
         objs = coil.to_radia()
         container = radia.Compound(objs)
         B_s = radia.FieldCoefficient(container, 'b')

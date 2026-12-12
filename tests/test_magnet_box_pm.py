@@ -14,7 +14,7 @@ CENTER = [0.0, 0.0, 0.0]
 DIMS = [0.02, 0.02, 0.01]
 MAGN = [0.0, 0.0, 954930.0]
 
-# Reference B (Tesla), magnet_box, captured + RecMag-cross-validated (rel ~1e-7) 2026-06-28.
+# Reference B (Tesla), MagnetBox, captured + RecMag-cross-validated (rel ~1e-7) 2026-06-28.
 REF = {
     (0.0, 0.0, 0.02): [0.0, 0.0, 0.06661383297],
     (0.015, 0.01, 0.012): [0.04986655, 0.030685837, 0.009070943],
@@ -30,7 +30,7 @@ def test_magnet_box_reproduces_reference_field():
         b = np.array(radia.Field(pm, "b", list(pt)))
         ref = np.array(b_ref)
         assert np.linalg.norm(b - ref) <= 1e-5 * np.linalg.norm(ref) + 1e-6, (
-            f"magnet_box B{pt} = {b} != reference {ref}"
+            f"MagnetBox B{pt} = {b} != reference {ref}"
         )
     radia._test_reset_registry()
 

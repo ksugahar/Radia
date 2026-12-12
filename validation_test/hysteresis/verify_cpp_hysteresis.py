@@ -12,7 +12,7 @@ Tests:
 1. Material creation + H->M evaluation with real shape functions
 2. B-H loop: hysteresis detection (ascending != descending)
 3. C++ energy model vs Python Play model comparison (diagnostic)
-4. Solver integration: material assignment and Solve on a magnet_box
+4. Solver integration: material assignment and Solve on a MagnetBox
 5. Performance: C++ timing for K=80 real operators
 
 NOTE on Test 3 (C++ vs Python Play):
@@ -265,7 +265,7 @@ def test_solver_integration():
     K, chi, f_k_tables = load_fixture(use_subset=True)
     tables = _to_tables_arg(f_k_tables)
 
-    iron = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 0])
+    iron = radia.MagnetBox([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 0])
     mat = radia.EnergyHysteresisMaterial(K, chi.tolist(), tables, 1e-8)
     iron.mat = mat
 

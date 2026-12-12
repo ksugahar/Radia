@@ -145,7 +145,7 @@ class IHOptimizer:
             return "\n".join(lines)
         lines += [
             f"best  : iter {best.iteration}  obj={best.objective:.4e}",
-            f"spec  : {best.spec.to_json()}",
+            f"spec  : {best.spec.ToJavaScriptObjectNotation()}",
             f"H_t_rms={best.metrics['H_t_rms']:.4f}  "
             f"P_total={best.metrics['P_total']:.4e}  "
             f"Q_total={best.metrics['Q_total']:.4e}",

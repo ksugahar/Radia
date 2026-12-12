@@ -65,7 +65,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 
 from radia import MU0
-from radia.biot_savart import h_segments_batch
+from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 
 from demo_planar_uniform_coil import (
     contour_polylines_xy, single_stroke_spiral_xy, chain_xy_to_3d,
@@ -81,7 +81,7 @@ from demo_planar_uniform_fem_psi import sample_psi_grid
 def bz_at_deformed(path_3d, current, obs):
     """Bz from a 3D wire path at given observation points (Tesla)."""
     segs = np.stack([path_3d[:-1], path_3d[1:]], axis=1)
-    H = h_segments_batch(segs, obs, current=current)
+    H = EvaluateSegmentMagneticFieldBatch(segs, obs, current=current)
     return MU0 * H[:, 2]
 
 

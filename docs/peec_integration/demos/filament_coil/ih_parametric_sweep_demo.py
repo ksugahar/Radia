@@ -34,9 +34,9 @@ WP_MU_R = 100.0
 
 def build_round_torus(wire_r_mm, arc_deg):
     return (CoilBuilder(current=COIL_CURRENT)
-            .set_start([R_MAJOR, 0.0, 0.0])
-            .set_profile(CircleProfile(r=wire_r_mm * MM))
-            .add_arc(radius=R_MAJOR, arc_angle=arc_deg))
+            .SetStart([R_MAJOR, 0.0, 0.0])
+            .SetProfile(CircleProfile(r=wire_r_mm * MM))
+            .AddArc(radius=R_MAJOR, arc_angle=arc_deg))
 
 
 def main():

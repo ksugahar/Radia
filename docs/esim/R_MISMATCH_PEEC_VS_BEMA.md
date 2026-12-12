@@ -177,11 +177,11 @@ model from checked CAD metadata and injects its excess as `Zs_fil`:
 ```python
 # calc_inductance.py:_peec_cross_section_model
 if topo["cross_section_kind"] == "rect":
-    Z_ac = dowell_rectangular_ac_impedance(width, thickness, sigma, omega)
+    Z_ac = DowellRectangularAlternatingCurrentImpedance(width, thickness, sigma, omega)
     R_dc_m = 1 / (sigma * width * thickness)
 else:
-    Z_ac = cylinder_ac_impedance(radius, sigma, omega)
-    R_dc_m = cylinder_dc_resistance(radius, sigma)
+    Z_ac = CylinderAlternatingCurrentImpedance(radius, sigma, omega)
+    R_dc_m = CylinderDirectCurrentResistance(radius, sigma)
 dZ_per_m = Z_ac - R_dc_m                                   # skin contribution only
 for k:
     Zs_fil[k] = n_peri * dZ_per_m * L_filament_k

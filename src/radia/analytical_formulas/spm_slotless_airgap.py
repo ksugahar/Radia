@@ -29,10 +29,10 @@ import numpy as np
 
 from radia import MU0 as _MU0
 
-__all__ = ["slotless_spm_airgap_field"]
+__all__ = ["SlotlessSurfaceMountedPermanentMagnetAirgapField"]
 
 
-def slotless_spm_airgap_field(r_m, theta_rad, pole_pairs: int, remanence_t: float,
+def SlotlessSurfaceMountedPermanentMagnetAirgapField(r_m, theta_rad, pole_pairs: int, remanence_t: float,
                               recoil_permeability: float, rotor_radius_m: float,
                               magnet_radius_m: float, stator_radius_m: float,
                               pole_arc_fraction: float, max_harmonic: int = 199):

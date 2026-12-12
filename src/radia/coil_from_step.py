@@ -2,7 +2,7 @@
 
 Extract coil centerline + per-station profile from an arbitrary STEP
 swept-solid via a walking-plane sweep.  Used exclusively by the PEEC
-path (``coil_from_cad.filaments_from_step``); the EM / analytical
+path (``coil_from_cad.FilamentsFromStandardForTheExchangeOfProductModelData``); the EM / analytical
 Biot-Savart path is CoilBuilder-only (`.py` ``build_coil()``), not
 STEP.
 
@@ -703,7 +703,7 @@ def _march(solid, p0, t0, *, step_size, max_stations, close_tol,
             # Sharp-corner turn (v4.95.x): the halving cannot bend the
             # Frenet tangent around a corner sharper than the local
             # curvature it can follow -- probe a direction fan instead.
-            wh_max = max(max(pf.bounding_wh()) for pf in profiles[-5:])
+            wh_max = max(max(pf.BoundingWidthAndHeight()) for pf in profiles[-5:])
             c, area, sub, d = _turn_search(
                 solid, points[-1], t, points, areas, wh_max,
                 step_size=step_size, slab_radius=slab_radius,
@@ -1178,16 +1178,16 @@ def to_coil_builder(result, current=1.0):
         z_axis = z_axis / np.linalg.norm(z_axis)
         x_axis = np.cross(y_axis, z_axis)
     orient = np.array([x_axis, y_axis, z_axis])  # row vectors
-    builder.set_start(first.start_pos.tolist(), orientation=orient)
-    builder.set_profile(first.profile)
+    builder.SetStart(first.start_pos.tolist(), orientation=orient)
+    builder.SetProfile(first.profile)
     for s in segs:
         if s.profile is not None:
             # Refresh profile in case it changed across segment boundary
-            builder.set_profile(s.profile)
+            builder.SetProfile(s.profile)
         if s.kind == 'straight':
-            builder.add_straight(length=s.length)
+            builder.AddStraight(length=s.length)
         else:
-            builder.add_arc(radius=s.radius, arc_angle=s.angle_deg)
+            builder.AddArc(radius=s.radius, arc_angle=s.angle_deg)
     return builder, segs
 
 
@@ -1212,7 +1212,7 @@ def coil_from_step_file(step_path, *, current_a: float, close_mode: str | None =
     builder, segs = to_coil_builder(result, current=float(current_a))
     gap_before = float(builder.gap)
     if close_mode is not None:
-        builder.close_loop(mode=close_mode)
+        builder.CloseLoop(mode=close_mode)
     summary = {
         "step_path": str(step_path),
         "current_a": float(current_a),
@@ -1228,4 +1228,4 @@ def coil_from_step_file(step_path, *, current_a: float, close_mode: str | None =
 # coil_builder_from_step / coil_builder_from_wire_step were removed
 # 2026-04-25.  The EM panel is CoilBuilder-only (.py); the PEEC
 # pipeline uses `extract_centerline` + `to_coil_builder` internally
-# via `coil_from_cad.filaments_from_step`.
+# via `coil_from_cad.FilamentsFromStandardForTheExchangeOfProductModelData`.

@@ -1,6 +1,6 @@
 """Traced field lines drawn as tubes in Blender, then verified after reopening.
 
-Reads a ``radia.field-lines.v1`` HDF5 file (``radia.field_lines.write_field_lines_h5``),
+Reads a ``radia.field-lines.v1`` HDF5 file (``radia.field_lines.WriteFieldLinesHierarchicalDataFormat5``),
 has the bpy worker write a ``.blend`` and previews, reopens the ``.blend`` in a
 second process and compares the drawn tubes with the dataset.  No smoothing,
 resampling or Gmsh step: each traced point is one ring of the tube.

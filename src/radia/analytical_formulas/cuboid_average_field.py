@@ -234,7 +234,7 @@ def _overlap_volume(source_min, source_max, target_min, target_max):
     return float(np.prod(overlap))
 
 
-def average_demag_tensor(source_min, source_max, target_min, target_max):
+def AverageDemagnetizingTensor(source_min, source_max, target_min, target_max):
     """3x3 average demag tensor ``A`` such that ``<B>_T = mu_0 (A @ M + M * V_overlap/V_T)``.
 
     Closed-form 64-corner sum of the Phase-alpha antiderivatives ``G1``, ``G2``.
@@ -262,7 +262,7 @@ def average_demag_tensor(source_min, source_max, target_min, target_max):
     return _average_demag_tensor_python(source_min, source_max, target_min, target_max)
 
 
-def average_B_in_box(
+def AverageFluxDensityInBox(
     M,
     source_min,
     source_max,
@@ -305,7 +305,7 @@ def average_B_in_box(
             tmin = np.ascontiguousarray(target_min, dtype=float)
             tmax = np.ascontiguousarray(target_max, dtype=float)
             return _cpp_average_B_in_box(M_arr, smin, smax, tmin, tmax)
-        A = average_demag_tensor(source_min, source_max, target_min, target_max)
+        A = AverageDemagnetizingTensor(source_min, source_max, target_min, target_max)
         M_arr = np.asarray(M, dtype=float)
         V_T = float(np.prod(np.asarray(target_max) - np.asarray(target_min)))
         V_overlap = _overlap_volume(source_min, source_max, target_min, target_max)
@@ -326,10 +326,10 @@ def _average_B_in_box_numerical(
     """Tensor-product Gauss-Legendre numerical integration of ``B(r)`` over target box.
 
     Kept for diagnostic / cross-validation use; production calls go through
-    :func:`average_B_in_box` (closed form).
+    :func:`AverageFluxDensityInBox` (closed form).
     """
     from radia.analytical_magnet import CuboidMagnet
-    from .gauss_legendre import nodes_weights
+    from .gauss_legendre import NodesWeights
 
     src_min = np.asarray(source_min, dtype=float)
     src_max = np.asarray(source_max, dtype=float)
@@ -347,9 +347,9 @@ def _average_B_in_box_numerical(
         units="m",
     )
 
-    x_n, w_x = nodes_weights(min(n_quad, 24))
-    y_n, w_y = nodes_weights(min(n_quad, 24))
-    z_n, w_z = nodes_weights(min(n_quad, 24))
+    x_n, w_x = NodesWeights(min(n_quad, 24))
+    y_n, w_y = NodesWeights(min(n_quad, 24))
+    z_n, w_z = NodesWeights(min(n_quad, 24))
 
     half = 0.5 * tgt_size
     xp = half[0] * x_n + tgt_centre[0]

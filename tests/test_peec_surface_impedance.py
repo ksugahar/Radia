@@ -12,7 +12,7 @@ The physics it demonstrated is asserted here against closed forms:
   R_dc + Re(Zs) to machine precision (this is the contract the SIBC
   workflow stands on);
 * the frequency-dependent resistance itself comes from the SHIPPED
-  closed form `radia.analytical_formulas.cylinder_ac_impedance` (full
+  closed form `radia.analytical_formulas.CylinderAlternatingCurrentImpedance` (full
   Bessel round-wire solution), pinned against its thin-skin asymptote
   R_ac/R_dc -> a/(2 delta) + 1/4 + O(delta/a).
 """
@@ -27,9 +27,9 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from radia.analytical_formulas import (  # noqa: E402
-    cylinder_ac_impedance,
-    cylinder_dc_resistance,
-    dowell_rectangular_ac_impedance,
+    CylinderAlternatingCurrentImpedance,
+    CylinderDirectCurrentResistance,
+    DowellRectangularAlternatingCurrentImpedance,
     skin_depth,
 )
 from radia.peec_matrices import PEECBuilder  # noqa: E402
@@ -91,8 +91,8 @@ def test_bessel_round_wire_sibc_through_the_port():
 
     freq = 1.0e6
     omega = 2 * math.pi * freq
-    z_wire = cylinder_ac_impedance(a, SIGMA_CU, omega) * length
-    r_dc = cylinder_dc_resistance(a, SIGMA_CU) * length
+    z_wire = CylinderAlternatingCurrentImpedance(a, SIGMA_CU, omega) * length
+    r_dc = CylinderDirectCurrentResistance(a, SIGMA_CU) * length
     zs = np.array([z_wire - r_dc])
 
     z = solver.compute_port_impedance(freq, Zs=zs)
@@ -104,11 +104,11 @@ def test_skin_effect_resistance_matches_the_thin_skin_asymptote():
     a/(2 delta) + 1/4 asymptote, and monotone growth with frequency --
     the physics the old demo plotted, as assertions."""
     a = 1.0e-3
-    r_dc = cylinder_dc_resistance(a, SIGMA_CU)
+    r_dc = CylinderDirectCurrentResistance(a, SIGMA_CU)
     prev = 1.0
     for freq in (1.0e4, 1.0e5, 1.0e6, 1.0e7):
         omega = 2 * math.pi * freq
-        ratio = cylinder_ac_impedance(a, SIGMA_CU, omega).real / r_dc
+        ratio = CylinderAlternatingCurrentImpedance(a, SIGMA_CU, omega).real / r_dc
         assert ratio > prev * 1.01, (freq, ratio, prev)
         prev = ratio
         delta = skin_depth(SIGMA_CU, omega)
@@ -121,9 +121,9 @@ def test_skin_effect_resistance_matches_the_thin_skin_asymptote():
 def test_rectangular_dowell_preserves_dc_and_orientation():
     width, thickness = 10.0e-3, 0.2e-3
     r_dc = 1.0 / (SIGMA_CU * width * thickness)
-    assert dowell_rectangular_ac_impedance(
+    assert DowellRectangularAlternatingCurrentImpedance(
         width, thickness, SIGMA_CU, 0.0) == pytest.approx(r_dc)
-    assert dowell_rectangular_ac_impedance(
+    assert DowellRectangularAlternatingCurrentImpedance(
         thickness, width, SIGMA_CU, 0.0) == pytest.approx(r_dc)
 
 
@@ -136,7 +136,7 @@ def test_rectangular_dowell_matches_closed_form_resistance_factor():
         math.sinh(2.0 * xi) + math.sin(2.0 * xi)
     ) / (math.cosh(2.0 * xi) - math.cos(2.0 * xi))
     r_dc = 1.0 / (SIGMA_CU * width * thickness)
-    z = dowell_rectangular_ac_impedance(
+    z = DowellRectangularAlternatingCurrentImpedance(
         width, thickness, SIGMA_CU, omega)
     assert z.real / r_dc == pytest.approx(expected_factor, rel=1.0e-12)
 
@@ -144,7 +144,7 @@ def test_rectangular_dowell_matches_closed_form_resistance_factor():
 def test_rectangular_dowell_internal_inductance_and_skin_asymptote():
     width, thickness = 10.0e-3, 0.1e-3
     omega_low = 1.0
-    z_low = dowell_rectangular_ac_impedance(
+    z_low = DowellRectangularAlternatingCurrentImpedance(
         width, thickness, SIGMA_CU, omega_low)
     expected_l_internal = 4.0e-7 * math.pi * thickness / (12.0 * width)
     assert z_low.imag / omega_low == pytest.approx(
@@ -154,7 +154,7 @@ def test_rectangular_dowell_internal_inductance_and_skin_asymptote():
     delta = skin_depth(SIGMA_CU, omega_high)
     expected_surface = (1.0 + 1.0j) / (
         2.0 * SIGMA_CU * width * delta)
-    z_high = dowell_rectangular_ac_impedance(
+    z_high = DowellRectangularAlternatingCurrentImpedance(
         width, thickness, SIGMA_CU, omega_high)
     assert z_high == pytest.approx(expected_surface, rel=1.0e-12)
 
@@ -162,5 +162,5 @@ def test_rectangular_dowell_internal_inductance_and_skin_asymptote():
 @pytest.mark.parametrize("width,thickness", [(0.0, 1.0), (1.0, -1.0)])
 def test_rectangular_dowell_rejects_nonphysical_dimensions(width, thickness):
     with pytest.raises(ValueError):
-        dowell_rectangular_ac_impedance(
+        DowellRectangularAlternatingCurrentImpedance(
             width, thickness, SIGMA_CU, 1.0)

@@ -10,7 +10,7 @@ Tests transformation creation and application:
 Transform(obj, tr) MOVES the field source: subsequent field evaluations see the
 object at the transformed position (classic Radia semantics; the field of the
 moved object, not an extra copy).  Until 2026-07-10 polyhedron elements
-(Hexahedron etc., incl. radia.magnet_box) silently IGNORED their transform
+(Hexahedron etc., incl. radia.MagnetBox) silently IGNORED their transform
 list, which is why older revisions of this file claimed Transform "adds a
 symmetry copy" -- that description matched the bug, not the intended
 behavior.  See tests/test_radiafield_transformed_container.py for the full
@@ -44,13 +44,13 @@ class TestTranslation:
 		radia._test_reset_registry()
 
 		# Magnet built directly at the translated position (reference)
-		mag_ref = radia.magnet_box([0, 0, 0.05], [0.01, 0.01, 0.01], [0, 0, 954930])
+		mag_ref = radia.MagnetBox([0, 0, 0.05], [0.01, 0.01, 0.01], [0, 0, 954930])
 		H_ref = radia.Field(mag_ref, 'h', [0.05, 0, 0.05])
 
 		radia._test_reset_registry()
 
 		# Magnet at origin, then Transform-translated by the same offset
-		mag = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
+		mag = radia.MagnetBox([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
 		mag.Move([0, 0, 0.05])
 		H_moved = radia.Field(mag, 'h', [0.05, 0, 0.05])
 
@@ -61,13 +61,13 @@ class TestTranslation:
 		"""Two successive Transform translations compose (total offset)."""
 		radia._test_reset_registry()
 
-		mag_ref = radia.magnet_box([0.010, 0.020, 0], [0.01, 0.01, 0.01],
+		mag_ref = radia.MagnetBox([0.010, 0.020, 0], [0.01, 0.01, 0.01],
 		                         [0, 0, 954930])
 		H_ref = radia.Field(mag_ref, 'h', [0.010, 0.020, 0.030])
 
 		radia._test_reset_registry()
 
-		mag = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
+		mag = radia.MagnetBox([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
 		mag.Move([0.010, 0, 0])
 		mag.Move([0, 0.020, 0])
 
@@ -95,13 +95,13 @@ class TestRotation:
 		radia._test_reset_registry()
 
 		# Reference: magnet along y-axis with y-magnetization
-		mag_ref = radia.magnet_box([0, 0.01, 0], [0.005, 0.005, 0.005], [0, 1, 0])
+		mag_ref = radia.MagnetBox([0, 0.01, 0], [0.005, 0.005, 0.005], [0, 1, 0])
 		H_ref = radia.Field(mag_ref, 'h', [0, 0.015, 0])
 
 		radia._test_reset_registry()
 
 		# Magnet along x-axis with x-magnetization, rotated +90deg about z
-		mag = radia.magnet_box([0.01, 0, 0], [0.005, 0.005, 0.005], [1, 0, 0])
+		mag = radia.MagnetBox([0.01, 0, 0], [0.005, 0.005, 0.005], [1, 0, 0])
 		mag.Rotate([0, 0, 0], [0, 0, 1], np.pi / 2)
 		H_rot = radia.Field(mag, 'h', [0, 0.015, 0])
 
@@ -112,13 +112,13 @@ class TestRotation:
 		"""Transform 180-degree rotation about z moves the magnet to -x."""
 		radia._test_reset_registry()
 
-		mag_ref = radia.magnet_box([-0.010, 0, 0], [0.005, 0.005, 0.005],
+		mag_ref = radia.MagnetBox([-0.010, 0, 0], [0.005, 0.005, 0.005],
 		                         [-1, 0, 0])
 		H_ref = radia.Field(mag_ref, 'h', [-0.015, 0, 0])
 
 		radia._test_reset_registry()
 
-		mag = radia.magnet_box([0.010, 0, 0], [0.005, 0.005, 0.005], [1, 0, 0])
+		mag = radia.MagnetBox([0.010, 0, 0], [0.005, 0.005, 0.005], [1, 0, 0])
 		tr = radia.Rotation([0, 0, 0], [0, 0, 1], np.pi)
 		mag.Transform(tr)
 
@@ -131,7 +131,7 @@ class TestRotation:
 		"""Test rotation around non-origin point"""
 		radia._test_reset_registry()
 
-		mag = radia.magnet_box([0.010, 0, 0], [0.005, 0.005, 0.005], [1, 0, 0])
+		mag = radia.MagnetBox([0.010, 0, 0], [0.005, 0.005, 0.005], [1, 0, 0])
 
 		# Rotate around point [0.010, 0, 0] (magnet center)
 		tr = radia.Rotation([0.010, 0, 0], [0, 0, 1], np.pi/2)
@@ -159,7 +159,7 @@ class TestCombinedTransformations:
 		assert isinstance(tr_combined, radia.Transformation)
 
 		# Apply to magnet (moves the source by the combined offset)
-		mag = radia.magnet_box([0, 0, 0], [0.005, 0.005, 0.005], [0, 0, 954930])
+		mag = radia.MagnetBox([0, 0, 0], [0.005, 0.005, 0.005], [0, 0, 954930])
 		mag.Transform(tr_combined)
 
 		# Verify field computation succeeds
@@ -179,7 +179,7 @@ class TestCombinedTransformations:
 		tr_combined = tr_trsl * tr_rot
 
 		# Apply to magnet (moves the source)
-		mag = radia.magnet_box([0.010, 0, 0], [0.005, 0.005, 0.005], [1, 0, 0])
+		mag = radia.MagnetBox([0.010, 0, 0], [0.005, 0.005, 0.005], [1, 0, 0])
 		mag.Transform(tr_combined)
 
 		# Verify field computation succeeds
@@ -200,17 +200,17 @@ class TestTransformationOnGroups:
 		"""Translating a container moves the fields of all its members."""
 		radia._test_reset_registry()
 
-		mag1r = radia.magnet_box([0, 0.050, 0], [0.005, 0.005, 0.005],
+		mag1r = radia.MagnetBox([0, 0.050, 0], [0.005, 0.005, 0.005],
 		                       [0, 0, 954930])
-		mag2r = radia.magnet_box([0.010, 0.050, 0], [0.005, 0.005, 0.005],
+		mag2r = radia.MagnetBox([0.010, 0.050, 0], [0.005, 0.005, 0.005],
 		                       [0, 0, 954930])
 		group_ref = radia.Compound([mag1r, mag2r])
 		H_ref = radia.Field(group_ref, 'h', [0.005, 0.050, 0.020])
 
 		radia._test_reset_registry()
 
-		mag1 = radia.magnet_box([0, 0, 0], [0.005, 0.005, 0.005], [0, 0, 954930])
-		mag2 = radia.magnet_box([0.010, 0, 0], [0.005, 0.005, 0.005], [0, 0, 954930])
+		mag1 = radia.MagnetBox([0, 0, 0], [0.005, 0.005, 0.005], [0, 0, 954930])
+		mag2 = radia.MagnetBox([0.010, 0, 0], [0.005, 0.005, 0.005], [0, 0, 954930])
 		group = radia.Compound([mag1, mag2])
 		group.Move([0, 0.050, 0])
 
@@ -223,15 +223,15 @@ class TestTransformationOnGroups:
 		"""Rotating a container moves the fields of all its members."""
 		radia._test_reset_registry()
 
-		mag1r = radia.magnet_box([0, 0.010, 0], [0.005, 0.005, 0.005], [0, 1, 0])
-		mag2r = radia.magnet_box([0, 0.020, 0], [0.005, 0.005, 0.005], [0, 1, 0])
+		mag1r = radia.MagnetBox([0, 0.010, 0], [0.005, 0.005, 0.005], [0, 1, 0])
+		mag2r = radia.MagnetBox([0, 0.020, 0], [0.005, 0.005, 0.005], [0, 1, 0])
 		group_ref = radia.Compound([mag1r, mag2r])
 		H_ref = radia.Field(group_ref, 'h', [0, 0.015, 0])
 
 		radia._test_reset_registry()
 
-		mag1 = radia.magnet_box([0.010, 0, 0], [0.005, 0.005, 0.005], [1, 0, 0])
-		mag2 = radia.magnet_box([0.020, 0, 0], [0.005, 0.005, 0.005], [1, 0, 0])
+		mag1 = radia.MagnetBox([0.010, 0, 0], [0.005, 0.005, 0.005], [1, 0, 0])
+		mag2 = radia.MagnetBox([0.020, 0, 0], [0.005, 0.005, 0.005], [1, 0, 0])
 		group = radia.Compound([mag1, mag2])
 		group.Rotate([0, 0, 0], [0, 0, 1], np.pi/2)
 

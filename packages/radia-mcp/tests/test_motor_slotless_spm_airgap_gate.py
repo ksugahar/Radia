@@ -19,9 +19,9 @@ def _gate(br, bt, **kw):
 
 
 def test_exact_passes_shifted_and_wrong_sign_fail():
-    from radia.analytical_formulas.spm_slotless_airgap import slotless_spm_airgap_field
+    from radia.analytical_formulas.spm_slotless_airgap import SlotlessSurfaceMountedPermanentMagnetAirgapField
     g = {k: v for k, v in GEO.items() if k != "radius_m"}
-    br, bt = slotless_spm_airgap_field(GEO["radius_m"], TH, g["pole_pairs"], g["remanence_t"],
+    br, bt = SlotlessSurfaceMountedPermanentMagnetAirgapField(GEO["radius_m"], TH, g["pole_pairs"], g["remanence_t"],
                                        g["recoil_permeability"], g["rotor_radius_m"],
                                        g["magnet_radius_m"], g["stator_radius_m"], g["pole_arc_fraction"])
     ok = _gate(br.tolist(), bt.tolist())

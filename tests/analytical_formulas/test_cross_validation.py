@@ -11,8 +11,8 @@ import numpy as np
 import pytest
 
 from radia.analytical_formulas import (
-    rect_magnet_2d_B,
-    shielding_factor_sphere,
+    RectangularMagnetTwoDimensionalFluxDensity,
+    ShieldingFactorSphere,
 )
 from radia.analytical_formulas.rect_magnet_2d import MU_0
 
@@ -46,7 +46,7 @@ def test_rect_2d_matches_long_3d_cuboid(aspect_z):
     xs = np.array([0.05, 0.10, 0.15])
     for x in xs:
         B3d = np.array(cuboid.get_B([x, b * 0.5, 0.0]))
-        B2d = rect_magnet_2d_B([x, b * 0.5], a, b, M=(Mx, 0.0))
+        B2d = RectangularMagnetTwoDimensionalFluxDensity([x, b * 0.5], a, b, M=(Mx, 0.0))
         # B_z must be ~zero for both; B_x, B_y of the 3D field at z = 0
         # converges to the 2D result as Lz / a -> infty.
         assert abs(B3d[2]) < 1e-10
@@ -66,7 +66,7 @@ def test_rect_2d_far_field_matches_2d_dipole_law():
     rs = np.array([0.5, 1.0, 5.0, 20.0])
     for r in rs:
         # On the +x axis, the M-along-x bar's far-field B is along +x.
-        B = rect_magnet_2d_B([r, 0.0], a, b, M=(Mx, 0.0))
+        B = RectangularMagnetTwoDimensionalFluxDensity([r, 0.0], a, b, M=(Mx, 0.0))
         Bd = MU_0 * m_2D / (2.0 * math.pi * r * r)
         # Convergence rate goes like (a/r)**2, so tolerance scales likewise.
         rel_tol = 5.0 * (max(a, b) / r) ** 2
@@ -94,7 +94,7 @@ def test_sphere_shielding_high_mu_limit():
     for mu_r in (1e4, 1e6, 1e8):
         for t_over_b in (1e-3, 1e-2, 0.05):
             a = 1.0 - t_over_b
-            S = shielding_factor_sphere(a, 1.0, mu_r)
+            S = ShieldingFactorSphere(a, 1.0, mu_r)
             S_asym = 9.0 / (2.0 * mu_r * (1.0 - a ** 3))
             S_pred = S_asym / (1.0 + S_asym)
             # Convergence rate is 1 / mu_r at fixed t/b.
@@ -144,13 +144,13 @@ def _stacked_loops_axial_Bz(z_obs, a1, a2, b, J, n_r=20, n_z=80):
 
 @pytest.mark.parametrize("z_obs", [0.0, 0.05, 0.15])
 def test_solenoid_axial_field_matches_stacked_currentloops(z_obs):
-    """Closed-form ``solenoid_axial_field`` matches a numerical stack of
+    """Closed-form ``SolenoidAxialField`` matches a numerical stack of
     ``CurrentLoop`` rings to midpoint-rule precision.
     """
-    from radia.analytical_formulas import solenoid_axial_field
+    from radia.analytical_formulas import SolenoidAxialField
 
     a1, a2, b, J = 0.05, 0.10, 0.10, 1.0e7
-    Bz_closed = float(solenoid_axial_field(z_obs, a1, a2, b, J))
+    Bz_closed = float(SolenoidAxialField(z_obs, a1, a2, b, J))
     Bz_num = _stacked_loops_axial_Bz(z_obs, a1, a2, b, J, n_r=20, n_z=80)
     # 20 x 80 midpoint rule is well below 1e-3 relative on this problem.
     assert Bz_num == pytest.approx(Bz_closed, rel=2e-3, abs=1e-9)
@@ -158,10 +158,10 @@ def test_solenoid_axial_field_matches_stacked_currentloops(z_obs):
 
 def test_solenoid_axial_field_midpoint_convergence():
     """The stacked-loop approximation converges as the grid is refined."""
-    from radia.analytical_formulas import solenoid_axial_field
+    from radia.analytical_formulas import SolenoidAxialField
 
     a1, a2, b, J = 0.05, 0.10, 0.10, 1.0e7
-    Bz_ref = float(solenoid_axial_field(0.05, a1, a2, b, J))
+    Bz_ref = float(SolenoidAxialField(0.05, a1, a2, b, J))
     err1 = abs(_stacked_loops_axial_Bz(0.05, a1, a2, b, J, n_r=10, n_z=40)
                - Bz_ref)
     err2 = abs(_stacked_loops_axial_Bz(0.05, a1, a2, b, J, n_r=20, n_z=80)
@@ -182,7 +182,7 @@ def test_plate_eddy_total_moment_against_quick_estimate():
     Here we just check the dimensional scaling and the negative sign
     expected from Lenz's law (m_z opposes B_dot > 0).
     """
-    from radia.analytical_formulas import plate_eddy_T
+    from radia.analytical_formulas import ComputePlateEddyCurrentVectorPotential
 
     sigma, Bdot = 5.0e7, 1.0
     a, b = 0.10, 0.05
@@ -191,7 +191,7 @@ def test_plate_eddy_total_moment_against_quick_estimate():
     y = np.linspace(-b, b, ny)
     X, Y = np.meshgrid(x, y)
     pts = np.stack([X.ravel(), Y.ravel()], axis=-1)
-    T = plate_eddy_T(pts, a, b, sigma, Bdot, n_terms=120).reshape(X.shape)
+    T = ComputePlateEddyCurrentVectorPotential(pts, a, b, sigma, Bdot, n_terms=120).reshape(X.shape)
     dx = x[1] - x[0]
     dy = y[1] - y[0]
     integrated_T = np.sum(T) * dx * dy

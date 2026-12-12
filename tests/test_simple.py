@@ -18,7 +18,7 @@ def test_import_radia():
     import radia
 
     assert hasattr(radia, "__version__")
-    assert hasattr(radia, "magnet_box")
+    assert hasattr(radia, "MagnetBox")
 
 
 @pytest.mark.basic
@@ -34,7 +34,7 @@ def test_rectangular_magnet(radia_clean):
     radia = radia_clean
 
     # Create 10x10x10 mm magnet with magnetization (1000 A/m in Z)
-    magnet = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1000])
+    magnet = radia.MagnetBox([0, 0, 0], [10, 10, 10], [0, 0, 1000])
     assert isinstance(magnet, radia.Object)
 
     # Compute field at (0, 0, 20) mm

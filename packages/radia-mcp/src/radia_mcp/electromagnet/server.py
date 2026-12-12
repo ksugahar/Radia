@@ -153,11 +153,11 @@ def electromagnet_coil_yoke_clearance_audit(
     is read from STEP, intersected with the swept copper solid, and checked
     before any field solve is started.
     """
-    from radia.coil_builder import audit_coil_yoke_clearance
+    from radia.coil_builder import AuditCoilYokeClearance
 
     coils = _load_coils_for_audit(coil_script)
     yoke_path = Path(yoke_step).expanduser().resolve(strict=True)
-    report = audit_coil_yoke_clearance(
+    report = AuditCoilYokeClearance(
         coils,
         yoke_path,
         minimum_clearance=minimum_clearance,
@@ -190,10 +190,10 @@ def electromagnet_coil_field_audit(
     conductor. This also rejects open current paths. It is intended as a
     pre-solve source-model gate, not as a replacement for the FE solve.
     """
-    from radia.coil_builder import audit_coil_field_consistency
+    from radia.coil_builder import AuditCoilFieldConsistency
 
     coils = _load_coils_for_audit(coil_script)
-    report = audit_coil_field_consistency(
+    report = AuditCoilFieldConsistency(
         coils,
         sample_points,
         n_arc=n_arc,
@@ -246,7 +246,7 @@ def new_electromagnet_simulation(magnet_type: str = "dipole") -> str:
             "Dipole-specific notes:\n"
             "- 2-fold symmetry: allowed harmonics b_1, b_3, b_5, ...\n"
             "- Quarter model with IMA '+x-z' (Bz parallel to X, perp to Z)\n"
-            "- Racetrack coil: add_straight + add_arc(180 deg)\n"
+            "- Racetrack coil: AddStraight + AddArc(180 deg)\n"
             "- Gap field estimate: B ~ mu_0 * NI / gap\n"
         )
     elif type_lower == "quadrupole":

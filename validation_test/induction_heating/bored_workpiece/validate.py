@@ -24,7 +24,7 @@ import scipy
 import radia
 import radia.bem_loop_extension as loop
 from radia.bem_sibc_solver import ScalarBIESIBCSolver, compute_phi_inc_surface_poisson
-from radia.biot_savart import h_segments_batch
+from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 
 FREQ, SIGMA, MUR, CURRENT = 100000., 5e6, 10., 100.
 OMEGA = 2*math.pi*FREQ
@@ -95,7 +95,7 @@ def bem(h,paths,currents,compare):
     solver=ScalarBIESIBCSolver(ng.Mesh(surface),order=1,assemble_dense=True,
         use_intree_bem=True,intree_geom_order=1,intree_singular_n_q=6,
         intree_regular_quad_degree=7)
-    H=sum(I*h_segments_batch(p,pts) for p,I in zip(paths,currents))
+    H=sum(I*EvaluateSegmentMagneticFieldBatch(p,pts) for p,I in zip(paths,currents))
     phi,graderr=compute_phi_inc_surface_poisson(pts,tris,H,max_grad_residual=.10)
     A=lambda x: loop.A_from_filaments(x,paths,currents)
     auto=loop.solve_loop_extended(solver,phi,ZS,OMEGA,A)

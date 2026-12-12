@@ -20,7 +20,7 @@ For the circular cross-section this ratio has the exact closed form in Kelvin fu
 (ber, bei), against which :func:`ac_resistance_round_wire` is validated to machine
 precision (see ``kelvin_ac_resistance_ratio``). The SAME physics is carried by the
 trusted in-repo analytic baseline ``radia.analytical_formulas.conductor_impedance``
-(``cylinder_ac_impedance`` / ``cylinder_dc_resistance``, in Bessel J0/J1 of the complex
+(``CylinderAlternatingCurrentImpedance`` / ``CylinderDirectCurrentResistance``, in Bessel J0/J1 of the complex
 argument k a); the FEM solve, the Kelvin ber/bei ratio, and that Bessel impedance all
 agree to ~1e-10 across xi = 0.5..6. Related: the analytic proximity-effect AC copper-loss
 model lives in ``radia_mcp.peec`` (Carstensen); this module is the direct FEM solve of

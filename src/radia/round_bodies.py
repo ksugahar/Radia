@@ -8,9 +8,9 @@ Magnetization is in A/m.  For a
 remanence Br [T] pass ``M = Br / mu0`` (mu0 = 4*pi*1e-7), i.e. Br * 7.9577e5.
 
 VERIFIED (R=10, L=20, Br=1.2; run via PowerShell -- see tests/test_round_bodies.py):
-  * cyl_mag axial on-axis field == equivalent-solenoid analytic to ~1e-3
+  * CylinderMagnet axial on-axis field == equivalent-solenoid analytic to ~1e-3
     (N-gon faceting, convergent in nseg).
-  * sphere_mag center field == (2/3)Br (demag N=1/3) to ~6e-4 (convergent in nz).
+  * SphereMagnet center field == (2/3)Br (demag N=1/3) to ~6e-4 (convergent in nz).
 """
 
 import math
@@ -27,7 +27,7 @@ def _ngon(cu, cv, R, n):
              cv + R * math.sin(2.0 * math.pi * i / n)] for i in range(n)]
 
 
-def cyl_mag(center, radius, height, magnetization, axis="z", nseg=72):
+def CylinderMagnet(center, radius, height, magnetization, axis="z", nseg=72):
     """Solid cylinder magnet as an extruded regular ``nseg``-gon.
 
     The polygon faceting error in the field
@@ -55,7 +55,7 @@ def cyl_mag(center, radius, height, magnetization, axis="z", nseg=72):
     return _analytic_extrusion(center[ia], height, poly, axis, list(magnetization))
 
 
-def sphere_mag(center, radius, magnetization, nz=80, nseg=48, axis="z"):
+def SphereMagnet(center, radius, magnetization, nz=80, nseg=48, axis="z"):
     """Solid sphere magnet as a stack of extruded polygonal disks.
 
     Each z-slice is an extruded N-gon of radius sqrt(R^2 - z_mid^2); the stack

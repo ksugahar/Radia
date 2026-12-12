@@ -149,21 +149,21 @@ def test_image_masks_numpy_robust():
 
 
 def test_magnet_box_field():
-    """magnet_box builds a uniform PERMANENT-MAGNET box (radia.magnet_box) with an analytic external field."""
+    """MagnetBox builds a uniform PERMANENT-MAGNET box (radia.MagnetBox) with an analytic external field."""
     radia._test_reset_registry()
-    mag = radia.magnet_box((0, 0, 0), (2 * A, 2 * A, 2 * A), (0, 0, 1.2 / MU0))
+    mag = radia.MagnetBox((0, 0, 0), (2 * A, 2 * A, 2 * A), (0, 0, 1.2 / MU0))
     B = np.array(radia.Field(mag, 'b', [0, 0, 3 * A]), float)
-    assert abs(B[2]) > 1e-3, f"magnet_box PM field Bz {B[2]:.2e} implausibly small"
+    assert abs(B[2]) > 1e-3, f"MagnetBox PM field Bz {B[2]:.2e} implausibly small"
     radia._test_reset_registry()
 
 
 def test_magnet_drives_soft_iron_via_hdiv():
-    """A magnet_box (PM source) and mesh-backed iron in one container: radia.Solve auto-routes the iron to the
+    """A MagnetBox (PM source) and mesh-backed iron in one container: radia.Solve auto-routes the iron to the
     HDiv-VIM with the magnet's field as the applied H_ext; the iron magnetizes (non-zero M)."""
     from radia.vim import _radsolve
     radia._test_reset_registry(); _radsolve.clear_registry()
     with ng.TaskManager():
-        mag = radia.magnet_box((0, 0, 0), (2 * A, 2 * A, 2 * A), (0, 0, 1.2 / MU0))
+        mag = radia.MagnetBox((0, 0, 0), (2 * A, 2 * A, 2 * A), (0, 0, 1.2 / MU0))
         iron = radia.SoftIron(_centered_cube(3, z_center=4*A), mu_r=MU_R).container
         res = radia.Solve(radia.Compound([iron, mag]), 1e-6, 2000, 0)             # auto: iron -> HDiv, PM = source
     assert isinstance(res, dict) and "demag" in res, "PM and mesh-backed iron did not route to the HDiv-VIM"

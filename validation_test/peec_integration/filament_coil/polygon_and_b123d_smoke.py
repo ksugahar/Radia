@@ -9,7 +9,7 @@ Scenarios
    (within a few %) since the sqrt-scaled radial map is approximately
    area-preserving for a regular polygon.
 
-2. profile_from_build123d_face(Rectangle) -- detect a square via the
+2. ProfileFrombuild123dFace(Rectangle) -- detect a square via the
    build123d bridge and confirm area matches Rectangle.area.
 
 3. Loft using the build123d bridge: Rectangle(5x3) face -> Circle(2.5)
@@ -30,7 +30,7 @@ for p in (SRC, SRC_RADIA):
 
 from radia.coil_builder import CoilBuilder
 from radia.coil_profile import (RectProfile, CircleProfile, PolygonProfile)
-from radia.coil_profile_occ import profile_from_build123d_face
+from radia.coil_profile_occ import ProfileFrombuild123dFace
 from peec_bundle import build_bundle_solver, filament_currents
 
 MM = 1e-3
@@ -38,7 +38,7 @@ CU_SIGMA = 5.8e7
 
 
 def _peec(coil, nw, nh, frequency):
-    paths, _ = coil.to_filaments(nw=nw, nh=nh, frequency=frequency,
+    paths, _ = coil.ToFilaments(nw=nw, nh=nh, frequency=frequency,
                                   sigma=CU_SIGMA)
     info = coil._last_filament_info
     solver, seg_of_fil, *_ = build_bundle_solver(
@@ -60,9 +60,9 @@ def scenario_polygon_dc():
     assert abs(profile.total_area() - w * h) / (w * h) < 1e-9
 
     coil = (CoilBuilder(current=100.0)
-            .set_start([0, 0, 0])
-            .set_profile(profile)
-            .add_straight(length=40 * MM))
+            .SetStart([0, 0, 0])
+            .SetProfile(profile)
+            .AddStraight(length=40 * MM))
     I = _peec(coil, nw=5, nh=5, frequency=0.0)
     mag = np.abs(I)
     spread = np.ptp(mag) / np.mean(mag)
@@ -78,7 +78,7 @@ def scenario_b123d_rect_face():
     print("\n=== Scenario 2: build123d Rectangle face -> PolygonProfile ===")
     from build123d import Rectangle
     face = Rectangle(5 * MM, 3 * MM).face()
-    profile = profile_from_build123d_face(face, n_per_edge=8)
+    profile = ProfileFrombuild123dFace(face, n_per_edge=8)
     print(f"         face.area = {face.area:.6e}")
     print(f"         PolygonProfile.total_area = {profile.total_area():.6e}")
     rel = abs(profile.total_area() - face.area) / face.area
@@ -87,7 +87,7 @@ def scenario_b123d_rect_face():
     print("         OK: polygon area matches CAD")
 
     # Also verify bounding box
-    w_b, h_b = profile.bounding_wh()
+    w_b, h_b = profile.BoundingWidthAndHeight()
     print(f"         bounding (w, h) = ({w_b*1e3:.3f}, {h_b*1e3:.3f}) mm "
           f"(expected 5, 3)")
 
@@ -98,8 +98,8 @@ def scenario_b123d_loft():
     # Use auto n_per_edge: LINE edges get only 2 samples, curved edges
     # get 32 by default. So rectangle -> 4 edges x 2 = 8 vertices,
     # circle -> 1 edge x 32 = 32 vertices.
-    p0 = profile_from_build123d_face(Rectangle(5 * MM, 3 * MM).face())
-    p1 = profile_from_build123d_face(Circle(2.5 * MM).face())
+    p0 = ProfileFrombuild123dFace(Rectangle(5 * MM, 3 * MM).face())
+    p1 = ProfileFrombuild123dFace(Circle(2.5 * MM).face())
 
     print(f"         profile_start: {p0!r}")
     print(f"         profile_end:   {p1!r}")
@@ -112,9 +112,9 @@ def scenario_b123d_loft():
         "auto n_per_edge for curved edges should give >99% area capture"
 
     coil = (CoilBuilder(current=100.0)
-            .set_start([0, 0, 0])
-            .set_profile(p0)
-            .add_loft_straight(profile_end=p1, length=40 * MM, n_sub=20))
+            .SetStart([0, 0, 0])
+            .SetProfile(p0)
+            .AddLoftStraight(profile_end=p1, length=40 * MM, n_sub=20))
     I = _peec(coil, nw=5, nh=8, frequency=0.0)
     mag = np.abs(I)
     spread = np.ptp(mag) / np.mean(mag)
@@ -127,13 +127,13 @@ def scenario_b123d_loft():
 def scenario_b123d_loft_ac():
     print("\n=== Scenario 4: CAD loft Rect->Circle AC 7 kHz (physics) ===")
     from build123d import Rectangle, Circle
-    p0 = profile_from_build123d_face(Rectangle(5 * MM, 3 * MM).face())
-    p1 = profile_from_build123d_face(Circle(2.5 * MM).face())
+    p0 = ProfileFrombuild123dFace(Rectangle(5 * MM, 3 * MM).face())
+    p1 = ProfileFrombuild123dFace(Circle(2.5 * MM).face())
 
     coil = (CoilBuilder(current=100.0)
-            .set_start([0, 0, 0])
-            .set_profile(p0)
-            .add_loft_straight(profile_end=p1, length=40 * MM, n_sub=20))
+            .SetStart([0, 0, 0])
+            .SetProfile(p0)
+            .AddLoftStraight(profile_end=p1, length=40 * MM, n_sub=20))
     I = _peec(coil, nw=5, nh=8, frequency=7e3)
     mag = np.abs(I)
     ph = np.angle(I, deg=True)
@@ -150,9 +150,9 @@ def scenario_loft_arc():
     print("\n=== Scenario 5: LoftArc Rect(5x5)->Circle(r=2.5) 180deg DC ===")
     from radia.coil_profile import RectProfile, CircleProfile
     coil = (CoilBuilder(current=100.0)
-            .set_start([0, 0, 0])
-            .set_profile(RectProfile(5 * MM, 5 * MM))
-            .add_loft_arc(profile_end=CircleProfile(2.5 * MM),
+            .SetStart([0, 0, 0])
+            .SetProfile(RectProfile(5 * MM, 5 * MM))
+            .AddLoftArc(profile_end=CircleProfile(2.5 * MM),
                            radius=30 * MM, arc_angle=180, n_sub=40))
     I = _peec(coil, nw=5, nh=5, frequency=0.0)
     mag = np.abs(I)
@@ -168,9 +168,9 @@ def scenario_loft_arc():
 
     print("\n=== Scenario 6: LoftArc AC 7 kHz ===")
     coil_ac = (CoilBuilder(current=100.0)
-               .set_start([0, 0, 0])
-               .set_profile(RectProfile(5 * MM, 5 * MM))
-               .add_loft_arc(profile_end=CircleProfile(2.5 * MM),
+               .SetStart([0, 0, 0])
+               .SetProfile(RectProfile(5 * MM, 5 * MM))
+               .AddLoftArc(profile_end=CircleProfile(2.5 * MM),
                               radius=30 * MM, arc_angle=180, n_sub=40))
     I_ac = _peec(coil_ac, nw=5, nh=5, frequency=7e3)
     mag_ac = np.abs(I_ac)

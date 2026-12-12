@@ -3,11 +3,11 @@ Biot-Savart field computation.
 
 Two APIs:
   1. Point evaluation (PEEC coupling, BackgroundField callbacks):
-     h_filament(p1, p2, obs) -> H [A/m] at a single point (analytical, exact)
+     EvaluateFilamentMagneticField(p1, p2, obs) -> H [A/m] at a single point (analytical, exact)
 
   2. CoefficientFunction (FEM source, IH coil field):
-     biot_savart_wire(segments) -> CF(dim=3) H field (BiotSavartCF multipole)
-     biot_savart_loop(center, radius) -> CF
+     BiotSavartWire(segments) -> CF(dim=3) H field (BiotSavartCF multipole)
+     BiotSavartLoop(center, radius) -> CF
 
 BiotSavartCF returns H field (A/m). Multiply by mu_0 for B (Tesla).
 """
@@ -24,7 +24,7 @@ INV_4PI = 1.0 / (4.0 * math.pi)
 # Point evaluation (analytical, no mesh required)
 # ============================================================
 
-def h_filament(p1, p2, obs_point, current=1.0):
+def EvaluateFilamentMagneticField(p1, p2, obs_point, current=1.0):
     """H-field at obs_point from a finite current filament (p1 -> p2).
 
     Exact analytical formula:
@@ -66,7 +66,7 @@ def h_filament(p1, p2, obs_point, current=1.0):
     return current * INV_4PI / d * (cos_a1 - cos_a2) * e_perp
 
 
-def h_segments_batch(segments, obs_points, current=1.0):
+def EvaluateSegmentMagneticFieldBatch(segments, obs_points, current=1.0):
     """H-field at multiple observation points from wire segments (vectorized).
 
     Computes H = sum_seg I/(4*pi*d) * (cos_a1 - cos_a2) * e_perp
@@ -138,7 +138,7 @@ def h_segments_batch(segments, obs_points, current=1.0):
 def _h_filament_cf(p1, p2, current=1.0):
     """Exact finite-filament H field as a differentiable NGSolve CF.
 
-    This is the same analytic expression as :func:`h_filament`, written from
+    This is the same analytic expression as :func:`EvaluateFilamentMagneticField`, written from
     NGSolve coordinate CoefficientFunctions.  Consequently ``Diff(x/y/z)``
     supplies the spatial derivative needed by GetTrafo shape calculus; no
     point sampling or finite-difference gradient is involved.  The filament
@@ -191,14 +191,14 @@ def _h_filament_cf(p1, p2, current=1.0):
     )
 
 
-def h_segments_cf(segments, current=1.0):
+def BuildSegmentMagneticFieldCoefficientFunction(segments, current=1.0):
     """Sum exact differentiable finite-filament fields in one NGSolve CF."""
     fields = [
         _h_filament_cf(start, end, current=current)
         for start, end in segments
     ]
     if not fields:
-        raise ValueError("h_segments_cf: no wire segments provided")
+        raise ValueError("BuildSegmentMagneticFieldCoefficientFunction: no wire segments provided")
     # NGSolve differentiates/evaluates CF expression trees recursively.  A
     # balanced reduction keeps the expression depth O(log(n_segment)).
     while len(fields) > 1:
@@ -250,7 +250,7 @@ def _a_filament(p1, p2, obs_point, current=1.0):
 # ============================================================
 
 
-def biot_savart_wire(segments, current=1.0, center=(0, 0, 0), rad=None,
+def BiotSavartWire(segments, current=1.0, center=(0, 0, 0), rad=None,
                      order=15, n_quad=10):
     """Create H-field CoefficientFunction from wire current segments.
 
@@ -291,7 +291,7 @@ def biot_savart_wire(segments, current=1.0, center=(0, 0, 0), rad=None,
     return bs
 
 
-def biot_savart_loop(center=(0, 0, 0), radius=0.030, normal=(0, 0, 1),
+def BiotSavartLoop(center=(0, 0, 0), radius=0.030, normal=(0, 0, 1),
                      current=1.0, n_segments=100, order=15, n_quad=10):
     """Create H-field CoefficientFunction from a circular current loop.
 
@@ -328,5 +328,5 @@ def biot_savart_loop(center=(0, 0, 0), radius=0.030, normal=(0, 0, 1),
         p2 = center + radius * (math.cos(theta2) * t1 + math.sin(theta2) * t2)
         segments.append((tuple(p1), tuple(p2)))
 
-    return biot_savart_wire(segments, current=current, center=tuple(center),
+    return BiotSavartWire(segments, current=current, center=tuple(center),
                             order=order, n_quad=n_quad)

@@ -14,7 +14,7 @@ def main():
     radia._test_reset_registry()
 
     # Create magnet (meters, A/m)
-    pm = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
+    pm = radia.MagnetBox([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
 
     # Background field with callable
     bkg = radia.BackgroundField(lambda p: [0, 0, 0.1])

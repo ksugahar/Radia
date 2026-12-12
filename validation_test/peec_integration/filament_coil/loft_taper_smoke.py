@@ -47,7 +47,7 @@ CU_SIGMA = 5.8e7
 
 def _peec_currents(coil, nw, nh, frequency):
     """Run the PEEC bundle on the coil's filament discretization."""
-    paths, _ = coil.to_filaments(nw=nw, nh=nh, frequency=frequency,
+    paths, _ = coil.ToFilaments(nw=nw, nh=nh, frequency=frequency,
                                   sigma=CU_SIGMA)
     info = coil._last_filament_info
     cell_wh = info['cell_wh']
@@ -74,9 +74,9 @@ def _print_filament_summary(tag, I, coil, info):
 def scenario_1_uniform_straight():
     print("\n=== Scenario 1: baseline uniform 5x5 straight, DC ===")
     coil = (CoilBuilder(current=100.0)
-            .set_start([0.0, 0.0, 0.0])
-            .set_cross_section(width=5 * MM, height=5 * MM)
-            .add_straight(length=40 * MM))
+            .SetStart([0.0, 0.0, 0.0])
+            .SetCrossSection(width=5 * MM, height=5 * MM)
+            .AddStraight(length=40 * MM))
     I, info = _peec_currents(coil, nw=5, nh=5, frequency=0.0)
     _print_filament_summary('uniform DC', I, coil, info)
     spread = np.ptp(np.abs(I)) / np.mean(np.abs(I))
@@ -88,9 +88,9 @@ def scenario_1_uniform_straight():
 def scenario_2_taper_dc():
     print("\n=== Scenario 2: rect taper 5x5 -> 3x5, 40 mm straight, DC ===")
     coil = (CoilBuilder(current=100.0)
-            .set_start([0.0, 0.0, 0.0])
-            .set_cross_section(width=5 * MM, height=5 * MM)
-            .add_loft_straight(profile_end=RectProfile(3 * MM, 5 * MM),
+            .SetStart([0.0, 0.0, 0.0])
+            .SetCrossSection(width=5 * MM, height=5 * MM)
+            .AddLoftStraight(profile_end=RectProfile(3 * MM, 5 * MM),
                                length=40 * MM, n_sub=20))
     I, info = _peec_currents(coil, nw=5, nh=5, frequency=0.0)
     _print_filament_summary('taper DC', I, coil, info)
@@ -107,9 +107,9 @@ def scenario_2_taper_dc():
 def scenario_3_taper_ac():
     print("\n=== Scenario 3: rect taper 5x5 -> 3x5, 40 mm, AC 7 kHz ===")
     coil = (CoilBuilder(current=100.0)
-            .set_start([0.0, 0.0, 0.0])
-            .set_cross_section(width=5 * MM, height=5 * MM)
-            .add_loft_straight(profile_end=RectProfile(3 * MM, 5 * MM),
+            .SetStart([0.0, 0.0, 0.0])
+            .SetCrossSection(width=5 * MM, height=5 * MM)
+            .AddLoftStraight(profile_end=RectProfile(3 * MM, 5 * MM),
                                length=40 * MM, n_sub=20))
     I, info = _peec_currents(coil, nw=5, nh=5, frequency=7e3)
     _print_filament_summary('taper AC', I, coil, info)

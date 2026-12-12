@@ -13,7 +13,7 @@ from run_loop_work_ring import ring_mesh
 from radia.bem_complete_reaction import electric_incident_vertex_load, solve_complete_body
 from radia.bem_loop_extension import A_from_filaments
 from radia.bem_sibc_solver import SurfacePoissonPhiInc
-from radia.biot_savart import h_segments_batch
+from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 from radia.peec_coupled_bem_solver import CoupledPEECBEMSolver
 
 
@@ -42,7 +42,7 @@ def run(levels=(16, 32)):
                               +result['coil_loss_change_W'], rtol=1e-12)
             poisson = SurfacePoissonPhiInc(points, tri)
             centers = points[tri].mean(axis=1)
-            hs = np.stack([h_segments_batch(path, points) for path in paths])
+            hs = np.stack([EvaluateSegmentMagneticFieldBatch(path, points) for path in paths])
             aa = np.stack([A_from_filaments(centers, [path], [1.]) for path in paths])
             reaction = np.empty((2, 2), complex)
             for k in range(2):

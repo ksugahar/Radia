@@ -1,10 +1,10 @@
 """cad_sweep_smoke.py
 
-Smoke test for coil_from_build123d_sweep: CAD -> PEEC one-liner.
+Smoke test for CoilFrombuild123dSweep: CAD -> PEEC one-liner.
 
 Compares two equivalent ways of authoring a racetrack coil:
   (M) Manually via CoilBuilder fluent API
-  (C) CAD-first via build123d Wire + coil_from_build123d_sweep
+  (C) CAD-first via build123d Wire + CoilFrombuild123dSweep
 
 Both should produce bit-identical filament currents and workpiece
 metrics when fed through IHWorkpieceContext.
@@ -26,7 +26,7 @@ import build123d as b3d
 from build123d import Circle, Edge, Plane, Vector, Wire
 
 from radia.coil_profile import CircleProfile
-from radia.coil_profile_occ import coil_from_build123d_sweep
+from radia.coil_profile_occ import CoilFrombuild123dSweep
 from radia.coil_builder import CoilBuilder
 
 MM = 1e-3
@@ -35,9 +35,9 @@ MM = 1e-3
 def build_manual_circle_torus():
     """Round wire torus, R_major=30mm, r=3mm, 355 deg arc."""
     return (CoilBuilder(current=1.0)
-            .set_start([30 * MM, 0.0, 0.0])
-            .set_profile(CircleProfile(r=3 * MM))
-            .add_arc(radius=30 * MM, arc_angle=355.0))
+            .SetStart([30 * MM, 0.0, 0.0])
+            .SetProfile(CircleProfile(r=3 * MM))
+            .AddArc(radius=30 * MM, arc_angle=355.0))
 
 
 def build_cad_circle_torus():
@@ -47,18 +47,18 @@ def build_cad_circle_torus():
     # Path: single 355-deg arc of radius 30 mm, CCW, starting at (30,0,0)
     path_edge = Edge.make_circle(
         radius=30 * MM, plane=Plane.XY, start_angle=0.0, end_angle=355.0)
-    return coil_from_build123d_sweep(prof_face, [path_edge], current=1.0)
+    return CoilFrombuild123dSweep(prof_face, [path_edge], current=1.0)
 
 
 def build_manual_racetrack():
     """Rect 5x3mm racetrack: 40mm straight + 180 arc + 40mm + 180 arc."""
     return (CoilBuilder(current=1.0)
-            .set_start([0.0, 0.0, 0.0])
-            .set_cross_section(5 * MM, 3 * MM)
-            .add_straight(40 * MM)
-            .add_arc(radius=15 * MM, arc_angle=180.0)
-            .add_straight(40 * MM)
-            .add_arc(radius=15 * MM, arc_angle=180.0))
+            .SetStart([0.0, 0.0, 0.0])
+            .SetCrossSection(5 * MM, 3 * MM)
+            .AddStraight(40 * MM)
+            .AddArc(radius=15 * MM, arc_angle=180.0)
+            .AddStraight(40 * MM)
+            .AddArc(radius=15 * MM, arc_angle=180.0))
 
 
 def build_cad_racetrack():
@@ -81,7 +81,7 @@ def build_cad_racetrack():
         radius=15 * MM,
         plane=Plane(origin=(-15 * MM, 0, 0), x_dir=(1, 0, 0), z_dir=(0, 0, 1)),
         start_angle=180.0, end_angle=360.0)
-    return coil_from_build123d_sweep(prof_face, [e1, e2, e3, e4], current=1.0)
+    return CoilFrombuild123dSweep(prof_face, [e1, e2, e3, e4], current=1.0)
 
 
 def summarize(tag, coil):
@@ -100,8 +100,8 @@ def summarize(tag, coil):
 
 
 def compare_filaments(coil_a, coil_b, tag, nw=3, nh=3, freq=7e3):
-    paths_a, _ = coil_a.to_filaments(nw=nw, nh=nh, frequency=freq)
-    paths_b, _ = coil_b.to_filaments(nw=nw, nh=nh, frequency=freq)
+    paths_a, _ = coil_a.ToFilaments(nw=nw, nh=nh, frequency=freq)
+    paths_b, _ = coil_b.ToFilaments(nw=nw, nh=nh, frequency=freq)
     if len(paths_a) != len(paths_b):
         print(f"  {tag}: FIL COUNT MISMATCH  {len(paths_a)} vs {len(paths_b)}")
         return False

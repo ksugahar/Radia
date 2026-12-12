@@ -247,7 +247,7 @@ The selected mode is recorded in `esim_panel_evaluation.mode`.
 ## Advantages
 
 - **No coil volume mesh needed** — coil is a filament bundle from
-  `CoilBuilder.to_filaments()` or `coil_from_build123d_sweep()`.
+  `CoilBuilder.ToFilaments()` or `CoilFrombuild123dSweep()`.
 - Only workpiece surface mesh + per-step rebuild as WP moves.
 - BEM solver construction cached once per WP mesh (`IHWorkpieceContext`).
 - L from PEEC `Z_port` is mesh-independent (matches analytical to <1%).
@@ -263,10 +263,10 @@ from radia.bem_sibc_solver import (ScalarBIESIBCSolver,
 
 # 1. Coil geometry via CAD-first API (NO mesh)
 coil = (CoilBuilder(current=I_total)
-        .set_start([R_major, 0, 0])
-        .set_cross_section(width=SIDE, height=SIDE)
-        .add_arc(radius=R_major, arc_angle=355))
-paths, _ = coil.to_filaments(nw=3, nh=3, frequency=f,
+        .SetStart([R_major, 0, 0])
+        .SetCrossSection(width=SIDE, height=SIDE)
+        .AddArc(radius=R_major, arc_angle=355))
+paths, _ = coil.ToFilaments(nw=3, nh=3, frequency=f,
                               sigma=5.8e7, mu_r=1.0, n_arc=40)
 info = coil._last_filament_info
 dw, dh = info['w']/3, info['h']/3

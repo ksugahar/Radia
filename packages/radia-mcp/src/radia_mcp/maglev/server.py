@@ -193,11 +193,11 @@ def maglev_cuboid_magnet_force_gate(
     not a closed-form error.  Relative difference = |F - F_ref|_inf / |F_ref|_2.
     """
     import numpy as np
-    from radia.analytical_formulas.cuboid_magnet_force import cuboid_magnet_force
+    from radia.analytical_formulas.cuboid_magnet_force import CuboidMagnetForce
 
     policy = "radia.maglev-cuboid-magnet-force/v1"
     try:
-        ref = cuboid_magnet_force(polarization_1_t, size_1_m, polarization_2_t, size_2_m,
+        ref = CuboidMagnetForce(polarization_1_t, size_1_m, polarization_2_t, size_2_m,
                                   center_offset_m)
         got = np.asarray(computed_force_n, float)
         if got.shape != (3,) or not np.all(np.isfinite(got)):

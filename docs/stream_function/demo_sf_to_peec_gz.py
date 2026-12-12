@@ -13,7 +13,7 @@ Closes the design loop for a cylindrical Gz gradient coil:
 
 The single-stroke connection is what turns an abstract current density into a
 real coil wound from one continuous conductor.  Field evaluation uses the exact
-biot_savart.h_segments_batch (NOT FilamentCurrent, which has an orientation bug).
+biot_savart.EvaluateSegmentMagneticFieldBatch (NOT FilamentCurrent, which has an orientation bug).
 
 Run:  python demo_sf_to_peec_gz.py [--nrings N] [--nwires N] [--with-peec]
 """
@@ -28,7 +28,7 @@ HERE = Path(__file__).resolve().parent
 import radia
 from radia.stream_function import aca_tsvd, pseudo_inverse_solve, radia_field_kernel
 from radia import MU0
-from radia.biot_savart import h_segments_batch
+from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 
 A_CYL = 0.15       # cylinder radius [m]
 L_CYL = 0.50       # cylinder length [m]
@@ -105,7 +105,7 @@ def field_on_axis(path, I_w, z):
     """[6] Exact Biot-Savart Bz(0,0,z) of the continuous wire path."""
     segs = np.stack([path[:-1], path[1:]], axis=1)        # (Nseg, 2, 3)
     obs = np.column_stack([np.zeros_like(z), np.zeros_like(z), z])
-    H = h_segments_batch(segs, obs, current=I_w)
+    H = EvaluateSegmentMagneticFieldBatch(segs, obs, current=I_w)
     return MU0 * H[:, 2]
 
 
@@ -181,7 +181,7 @@ def run_peec_chain(path, I_w):
     step_path = str(HERE / "sf_coil_gz.step")
     try:
         import build123d as b3d
-        from radia.coil_from_cad import export_step_with_labels
+        from radia.coil_from_cad import ExportStepWithLabels
         mm = 1000.0
         pmm = cpath * mm
         wire = b3d.Spline(*[b3d.Vector(float(x), float(y), float(z)) for x, y, z in pmm])
@@ -201,7 +201,7 @@ def run_peec_chain(path, I_w):
                 solid.label = "coil"
             except Exception:
                 pass
-            export_step_with_labels([solid], step_path)
+            ExportStepWithLabels([solid], step_path)
             print(f"[4] CAD: round wire r={r_wire:.2f}mm swept along helix -> "
                   f"{os.path.basename(step_path)} ({os.path.getsize(step_path)//1024} KB, "
                   f"vol={solid.volume:.0f} mm^3, {time.time()-t0:.1f}s)")

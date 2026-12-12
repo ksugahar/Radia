@@ -1360,7 +1360,7 @@ def motor_slotless_spm_airgap_field_gate(
     are added; those are modelling differences, not closed-form errors.
     """
     import numpy as np
-    from radia.analytical_formulas.spm_slotless_airgap import slotless_spm_airgap_field
+    from radia.analytical_formulas.spm_slotless_airgap import SlotlessSurfaceMountedPermanentMagnetAirgapField
 
     policy = "radia.motor-slotless-spm-airgap-field/v1"
     try:
@@ -1372,7 +1372,7 @@ def motor_slotless_spm_airgap_field_gate(
             raise ValueError("computed field must be finite")
         if not (np.isfinite(maximum_relative_difference) and maximum_relative_difference > 0):
             raise ValueError("maximum_relative_difference must be finite and positive")
-        rr, rt = slotless_spm_airgap_field(radius_m, th, pole_pairs, remanence_t, recoil_permeability,
+        rr, rt = SlotlessSurfaceMountedPermanentMagnetAirgapField(radius_m, th, pole_pairs, remanence_t, recoil_permeability,
                                            rotor_radius_m, magnet_radius_m, stator_radius_m,
                                            pole_arc_fraction)
         scale = float(np.abs(rr).max())

@@ -39,7 +39,7 @@ class CoilSpec:
         d = dataclasses.asdict(self)
         return {k: v for k, v in d.items() if v is not None}
 
-    def to_json(self, indent: Optional[int] = None) -> str:
+    def ToJavaScriptObjectNotation(self, indent: Optional[int] = None) -> str:
         return json.dumps(self.to_dict(), indent=indent)
 
     def validate(self):
@@ -81,6 +81,6 @@ def _build_coil_from_spec(spec: CoilSpec):
         profile = RectProfile(w=spec.wire_w, h=spec.wire_h)
 
     return (CoilBuilder(current=spec.current)
-            .set_start([spec.R_major, 0.0, 0.0])
-            .set_profile(profile)
-            .add_arc(radius=spec.R_major, arc_angle=spec.arc_deg))
+            .SetStart([spec.R_major, 0.0, 0.0])
+            .SetProfile(profile)
+            .AddArc(radius=spec.R_major, arc_angle=spec.arc_deg))

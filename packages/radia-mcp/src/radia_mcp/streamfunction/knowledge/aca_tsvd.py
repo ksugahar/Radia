@@ -140,7 +140,7 @@ field computation:
 
   coils (thin wires)            -> Biot-Savart (FilamentCurrent, ArcCurrent)
   permanent magnets / soft iron -> HDiv-VIM surface-charge field
-                                   (magnet_box, Hexahedron, ...)
+                                   (MagnetBox, Hexahedron, ...)
 
 Use radia_field_kernel(obs, sources, ...) to build the callback from Radia
 object handles -- there is no coil/magnet-specific code in the solver.
@@ -402,7 +402,7 @@ dBz/dz ~ 0.99, ~2.6% nonlinearity, L ~ 38 uH, R ~ 16 mOhm @ 1 kHz.  Confirms the
 SF design survives the single-stroke manufacturing constraint.
 
 ## Helper APIs used
-radia.biot_savart.h_segments_batch(segments, obs, current) -- exact segment
+radia.biot_savart.EvaluateSegmentMagneticFieldBatch(segments, obs, current) -- exact segment
 Biot-Savart (B = MU0 * H), the trustworthy kernel.  radia.coil_from_cad (STEP
 centerline).  peec_matrices.PEECBuilder / peec_topology.PEECCircuitSolver.
 CoilBuilder is for PLANAR racetrack/saddle coils; a solenoidal helix uses the
@@ -781,7 +781,7 @@ Implemented as ``coil_distort_3d`` + CLI ``--distort --distort-comps
 {xyz,xy,z} --distort-penalty L --distort-grid N --distort-iter K
 --distort-fit-n F``.  A fast vectorised ``bz_fast`` (broadcast
 segments x obs, z-component only) replaces the per-segment Python loop
-of ``h_segments_batch`` for the Gauss-Newton Jacobian (the field is
+of ``EvaluateSegmentMagneticFieldBatch`` for the Gauss-Newton Jacobian (the field is
 called ~N_dof times per iter).
 
 CYLINDER PORT (done 2026-06-01) -- ``demo_sf_to_peec_gx.py --distort``:

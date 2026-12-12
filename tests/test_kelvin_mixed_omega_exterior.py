@@ -79,10 +79,10 @@ def _coil():
     import radia
     from radia.coil_builder import CoilBuilder
 
-    builder = CoilBuilder(COIL_CURRENT).set_start((COIL_RADIUS, 0.0, 0.0))
-    builder = builder.set_cross_section(0.05, 0.05)
+    builder = CoilBuilder(COIL_CURRENT).SetStart((COIL_RADIUS, 0.0, 0.0))
+    builder = builder.SetCrossSection(0.05, 0.05)
     for _ in range(4):
-        builder = builder.add_arc(COIL_RADIUS, 90.0)
+        builder = builder.AddArc(COIL_RADIUS, 90.0)
     if not builder.is_closed or builder.gap > 1.0e-12:
         raise RuntimeError("test coil path is open by %.3e m" % builder.gap)
     return radia.Compound(builder.to_radia(arc_max_segment_length=0.05))

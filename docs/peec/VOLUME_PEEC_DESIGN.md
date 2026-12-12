@@ -164,7 +164,7 @@ shows lead R is small.
 ## Why the existing `_filaments_via_coil_builder` (walker) path
 does NOT work
 
-`filaments_from_step(step, n_peri=None, nwinc=N, nhinc=M, ...)`
+`FilamentsFromStandardForTheExchangeOfProductModelData(step, n_peri=None, nwinc=N, nhinc=M, ...)`
 dispatches to `_filaments_via_coil_builder` which uses the **walker**.
 The walker steps along the spine, sections the solid at each step,
 and identifies cross-section corners.
@@ -190,7 +190,7 @@ sample to a `nwinc × nhinc` grid INSIDE the cross-section.
 
 ```
 STEP solid
-  -> extract_centerline_from_step (longest-edge)        # works on 3turncoil
+  -> ExtractCenterlineFromStandardForTheExchangeOfProductModelData (longest-edge)        # works on 3turncoil
   -> n_stations × n_peri (perimeter) samples            # existing
   -> per-station local basis (tangent, u_hat, v_hat)    # existing
   -> for each (station, perim) point:
@@ -266,10 +266,10 @@ The local `u_hat`, `v_hat` come from the parallel-transport frame
 
 ### API surface
 
-New args to `filaments_from_step`:
+New args to `FilamentsFromStandardForTheExchangeOfProductModelData`:
 
 ```python
-def filaments_from_step(
+def FilamentsFromStandardForTheExchangeOfProductModelData(
     step_path,
     sigma=5.8e7,
     n_peri=None,             # legacy perimeter-only count
@@ -321,7 +321,7 @@ runs.)  Target: match measured 15 mΩ to within 20%.
 
 ### Existing infrastructure reuse
 
-* `extract_centerline_from_step` (longest-edge UV path) -- works
+* `ExtractCenterlineFromStandardForTheExchangeOfProductModelData` (longest-edge UV path) -- works
   on 3turncoil, returns centerline + per-station basis.
 * `_compute_rmf_frame` -- existing parallel-transport frame.
 * `build_bundle_solver(filament_paths, ..., cell_wh=cell_wh)` --

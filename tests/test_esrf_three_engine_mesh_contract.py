@@ -231,7 +231,7 @@ def test_coil_yoke_runner_keeps_one_coil_source_and_three_required_engines():
     assert 'source_potential_contract="total_hodge"' in (
         ROOT / "validation_test" / "c_type_three_engine" / "run_three_engine.py"
     ).read_text(encoding="utf-8")
-    assert "require_static_electromagnet_three_engine_contract" in text
+    assert "RequireStaticElectromagnetThreeEngineContract" in text
     assert "finite_outer_air_box_forbidden\": True" in text
     assert "fem_kelvin_mesh_shared\": True" in text
     assert "fem_periodic_kelvin_mesh_shared" not in text

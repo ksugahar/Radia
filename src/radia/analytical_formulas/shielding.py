@@ -74,7 +74,7 @@ import math
 MU_0 = 4.0e-7 * math.pi
 
 
-def shielding_factor_cylinder(a: float, b: float, mu_r: float) -> float:
+def ShieldingFactorCylinder(a: float, b: float, mu_r: float) -> float:
     """Shielding factor of an infinite cylindrical magnetic shell (eq 23).
 
     Parameters
@@ -100,7 +100,7 @@ def shielding_factor_cylinder(a: float, b: float, mu_r: float) -> float:
     )
 
 
-def shielding_factor_sphere(a: float, b: float, mu_r: float) -> float:
+def ShieldingFactorSphere(a: float, b: float, mu_r: float) -> float:
     """Shielding factor of a spherical magnetic shell (eq 24).
 
     Parameters
@@ -132,7 +132,7 @@ def shielding_factor_sphere(a: float, b: float, mu_r: float) -> float:
 # ---------------------------------------------------------------------------
 
 
-def shielding_factor_sphere_thin_ac(
+def ShieldingFactorSphereThinAlternatingCurrent(
     a: float,
     delta: float,
     sigma: float,
@@ -177,7 +177,7 @@ def shielding_factor_sphere_thin_ac(
     return 1.0 / (1.0 + 1j * omega * MU_0 * sigma * a * delta / 3.0)
 
 
-def shielding_factor_cylinder_thin_ac(
+def ShieldingFactorCylinderThinAlternatingCurrent(
     a: float,
     delta: float,
     sigma: float,
@@ -189,7 +189,7 @@ def shielding_factor_cylinder_thin_ac(
         S = 1 / (1 + j omega mu_0 sigma a Delta / 2)
 
     Same thin-wall + quasi-static assumptions as
-    :func:`shielding_factor_sphere_thin_ac`. The "/ 2" factor (vs "/ 3"
+    :func:`ShieldingFactorSphereThinAlternatingCurrent`. The "/ 2" factor (vs "/ 3"
     for the sphere) reflects the geometry-only image-dipole strength.
     """
     if a <= 0 or delta <= 0:
@@ -206,7 +206,7 @@ def shielding_factor_cylinder_thin_ac(
 # ---------------------------------------------------------------------------
 
 
-def spherical_shell_internal_field(
+def SphericalShellInternalField(
     H0: float,
     a: float,
     b: float,
@@ -237,7 +237,7 @@ def spherical_shell_internal_field(
         ``M_shell``      : magnetisation of the shell wall [A/m]
         ``M_image``      : dipole moment of the equivalent external image [A m^2]
         ``S``            : shielding factor ``H_hollow / H0`` (matches
-                           :func:`shielding_factor_sphere`)
+                           :func:`ShieldingFactorSphere`)
     """
     if a <= 0 or b <= a:
         raise ValueError(f"require 0 < a < b, got a={a}, b={b}")

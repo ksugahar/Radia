@@ -167,7 +167,7 @@ industrial / laboratory uses:
 Permanent-magnet force check: `maglev_cuboid_magnet_force_gate` compares a
 computed force between two z-magnetised, axis-aligned cuboids (Radia, FEM,
 measurement) with the Akoun-Yonnet closed form
-(`radia.analytical_formulas.cuboid_magnet_force`; IEEE Trans. Magn. 20:1962,
+(`radia.analytical_formulas.CuboidMagnetForce`; IEEE Trans. Magn. 20:1962,
 1984).  The closed form is exact for rigid uniform magnets (mu_r = 1), so it
 isolates force-integration error from material modelling.
 

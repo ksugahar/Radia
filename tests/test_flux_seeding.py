@@ -10,7 +10,7 @@ which a piecewise-linear table reproduces exactly because g is bilinear.
 import numpy as np
 import pytest
 
-from radia.flux_seeding import cell_flux_quadrature, equal_flux_seeds, planar_patch
+from radia.flux_seeding import CellFluxQuadrature, equal_flux_seeds, planar_patch
 
 UNIT = planar_patch([0, 0, 0], [1, 0, 0], [0, 1, 0])
 
@@ -114,7 +114,7 @@ def test_curved_cell_quadrature_separates_table_and_quadrature_error():
         nodes = np.linspace(0, 1, n)
         seeds = equal_flux_seeds(wavy, xi_nodes=nodes, eta_nodes=nodes, n_u=6, n_v=6,
                                  chart=UNIT.chart)
-        check = cell_flux_quadrature(wavy, seeds, xi_nodes=nodes, eta_nodes=nodes, order=8)
+        check = CellFluxQuadrature(wavy, seeds, xi_nodes=nodes, eta_nodes=nodes, order=8)
         deviations.append(check["max_relative_cell_deviation"])
         assert check["coverage"] == pytest.approx(1, abs=1e-12)
         assert check["independent_total_flux_Wb"] == pytest.approx(1.25 + 2 / np.pi**2)
@@ -123,6 +123,6 @@ def test_curved_cell_quadrature_separates_table_and_quadrature_error():
     nodes = np.linspace(0, 1, 17)
     seeds = equal_flux_seeds(wavy, xi_nodes=nodes, eta_nodes=nodes, n_u=6, n_v=6,
                              chart=UNIT.chart)
-    by_order = [cell_flux_quadrature(wavy, seeds, xi_nodes=nodes, eta_nodes=nodes,
+    by_order = [CellFluxQuadrature(wavy, seeds, xi_nodes=nodes, eta_nodes=nodes,
                                      order=k)["max_relative_cell_deviation"] for k in (6, 10)]
     assert by_order[0] == pytest.approx(by_order[1], rel=1e-6), by_order

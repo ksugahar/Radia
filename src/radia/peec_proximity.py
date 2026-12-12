@@ -206,10 +206,10 @@ def solve_proximity_iterative(
             raise ValueError(
                 "wire_radius_m is required for the round-wire Bessel model")
         from radia.analytical_formulas.conductor_impedance import (
-            cylinder_ac_impedance, cylinder_dc_resistance,
+            CylinderAlternatingCurrentImpedance, CylinderDirectCurrentResistance,
         )
-        Z_ac = cylinder_ac_impedance(wire_radius_m, sigma, omega)
-        R_dc_per_m = cylinder_dc_resistance(wire_radius_m, sigma)
+        Z_ac = CylinderAlternatingCurrentImpedance(wire_radius_m, sigma, omega)
+        R_dc_per_m = CylinderDirectCurrentResistance(wire_radius_m, sigma)
         resolved_model = internal_impedance_model or "round-bessel"
     else:
         Z_ac = complex(self_impedance_per_m)
@@ -234,7 +234,7 @@ def solve_proximity_iterative(
         # Compute H_t at each filament's "representative" eval point.
         # For proximity-aware Zs, we want |H_t_total|² INCLUDING all
         # contributions (self + neighbour).  The Bessel "self" part is
-        # baked into the initial Zs_fil (cylinder_ac_impedance); to
+        # baked into the initial Zs_fil (CylinderAlternatingCurrentImpedance); to
         # avoid double-counting, we evaluate only the DIFFERENCE
         # between the bundle's actual surface H and the isolated-wire
         # symmetric value.  Simpler: just compute total |H_t|² and

@@ -13,7 +13,7 @@ site-packages -- is on the path), the bare form raises
 ``ModuleNotFoundError: No module named 'coil_builder'`` the moment the
 function is called.
 
-Concretely, ``filaments_from_step(...)`` -> ``_filaments_via_coil_builder``
+Concretely, ``FilamentsFromStandardForTheExchangeOfProductModelData(...)`` -> ``_filaments_via_coil_builder``
 -> ``to_coil_builder`` hit ``coil_from_step.py`` line 737 and blew up for
 installed users.  The fix is to use ``from radia.X import Y`` everywhere
 (the convention documented in ``tests/conftest.py``: src/radia is
@@ -29,7 +29,7 @@ These tests lock that convention:
    (optional-dep absence, e.g. ngsolve, is a skip).
 
 2. ``test_filaments_from_step_reaches_coil_builder`` runs the real
-   ``filaments_from_step`` end-to-end on the keiko fixture STEP, which
+   ``FilamentsFromStandardForTheExchangeOfProductModelData`` end-to-end on the keiko fixture STEP, which
    exercises ``to_coil_builder`` -- catching a re-introduced bare import
    inside the function body that the import-time test would miss.  Runs
    under the conftest only-src config.
@@ -169,10 +169,10 @@ def test_to_coil_builder_import_resolves():
 
 
 def _validate_filaments_from_step_runs_only_src_on_path(monkeypatch):
-    """End-to-end: filaments_from_step on a real STEP under only-src config.
+    """End-to-end: FilamentsFromStandardForTheExchangeOfProductModelData on a real STEP under only-src config.
 
     The conftest deliberately keeps src/radia OFF sys.path, so any bare
-    intra-package import anywhere in the filaments_from_step pipeline
+    intra-package import anywhere in the FilamentsFromStandardForTheExchangeOfProductModelData pipeline
     (centerline extraction -> to_coil_builder -> peec bundle) would raise
     ``ModuleNotFoundError`` here.  The keiko loft routes through the
     walking-plane reconstruction (its result dict has no ``coil_builder``
@@ -183,11 +183,11 @@ def _validate_filaments_from_step_runs_only_src_on_path(monkeypatch):
     pytest.importorskip("netgen")
     assert os.path.isfile(KEIKO_STEP), KEIKO_STEP
 
-    from radia.coil_from_cad import filaments_from_step
+    from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
 
     # A cache hit would skip the imports this test is meant to exercise.
     monkeypatch.setenv("RADIA_PEEC_CACHE_DISABLE", "1")
-    res = filaments_from_step(
+    res = FilamentsFromStandardForTheExchangeOfProductModelData(
         KEIKO_STEP, nwinc=2, nhinc=2, cad_units_per_meter=1000.0,
     )
     assert isinstance(res, dict)

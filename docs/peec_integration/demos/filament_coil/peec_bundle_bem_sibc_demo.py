@@ -47,13 +47,13 @@ def build_torus_filaments(R, a, current, gap_deg, nw, nh, n_arc,
     """CoilBuilder circular torus (z-axis) -> filament paths."""
     from radia.coil_builder import CoilBuilder
     cb = (CoilBuilder(current=current)
-          .set_start([R, 0, 0],
+          .SetStart([R, 0, 0],
                      orientation=np.array([[1, 0, 0],
                                             [0, 1, 0],
                                             [0, 0, 1]]))
-          .set_cross_section(width=2 * a, height=2 * a)
-          .add_arc(radius=R, arc_angle=360.0 - gap_deg, tilt=0))
-    paths, _ = cb.to_filaments(
+          .SetCrossSection(width=2 * a, height=2 * a)
+          .AddArc(radius=R, arc_angle=360.0 - gap_deg, tilt=0))
+    paths, _ = cb.ToFilaments(
         nw, nh, frequency=frequency, sigma=sigma, n_arc=n_arc)
     return cb, paths
 

@@ -115,7 +115,7 @@ def test_three_engine_runner_has_shared_physics_contract():
     assert '"all_pairwise_within_tolerance"' in runner
     assert 'dirichlet="GND"' in runner
     assert "finite_outer_air_box_forbidden" in runner
-    assert "require_static_electromagnet_three_engine_contract" in runner
+    assert "RequireStaticElectromagnetThreeEngineContract" in runner
     assert '"static_electromagnet_formulation_contract"' in runner
     assert "outer_boundary" not in runner
 

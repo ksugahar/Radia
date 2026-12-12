@@ -1,6 +1,6 @@
 # Rectangular Loft: Prescribed Stream Tubes
 
-`CoilBuilder.to_radia_loft_filaments(nw, nh)` exports straight rectangular
+`CoilBuilder.ToRadiaLoftFilaments(nw, nh)` exports straight rectangular
 segments and straight linear rectangular lofts into native `FilamentCurrent` objects.
 The existing solid `to_radia()` API does not silently select this approximation.
 
@@ -40,7 +40,7 @@ a return path; an open segment is only a source-field contribution.
 
 ## Limits
 
-Use `require_closed=True` in `to_radia_loft_filaments` for complete current
+Use `require_closed=True` in `ToRadiaLoftFilaments` for complete current
 loops. The exporter checks endpoint sections and individual paths before
 allocation and snaps roundoff-sized endpoint differences; it never adds a
 return wire. A single full-turn loft with unequal endpoint profiles is
@@ -64,7 +64,7 @@ oracle, chord convergence, rigid transforms, and a bend-to-straight join.
 
 ## CAD Export
 
-`audit_segment_volume_overlaps()` uses CAD Boolean intersections before a
+`AuditSegmentVolumeOverlaps()` uses CAD Boolean intersections before a
 volume mesh is built. It reports positive-volume intersections of distinct
 segments (including neighbours), permitting zero-volume face contact. The
 relative threshold is measured against the smaller segment volume. It does

@@ -117,7 +117,7 @@ def main():
         raise FileExistsError(args.output)
 
     from radia.analytical_formulas.conductor_impedance import (
-        cylinder_ac_impedance, cylinder_dc_resistance)
+        CylinderAlternatingCurrentImpedance, CylinderDirectCurrentResistance)
     from radia.eddy_aphi import solve_eddy_aphi
 
     radius = args.radius_mm * 1e-3
@@ -131,7 +131,7 @@ def main():
                       "boundaries": sorted(set(mesh.GetBoundaries()))}),
           flush=True)
 
-    r_dc = cylinder_dc_resistance(radius, args.sigma)
+    r_dc = CylinderDirectCurrentResistance(radius, args.sigma)
     rows = []
     for ratio in args.a_over_delta:
         delta = radius / ratio
@@ -144,7 +144,7 @@ def main():
                                  print_dofs=True)
         seconds = time.perf_counter() - t0
         z_num = result.terminal_impedance_ohm / length
-        z_exact = cylinder_ac_impedance(radius, args.sigma, omega)
+        z_exact = CylinderAlternatingCurrentImpedance(radius, args.sigma, omega)
         row = {
             "a_over_delta": ratio,
             "frequency_hz": frequency,

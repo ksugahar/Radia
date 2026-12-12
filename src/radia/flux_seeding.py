@@ -21,7 +21,7 @@ way. The model is exact when g is bilinear in (xi, eta).
 
 Supported geometry. Any one-to-one chart. planar_patch builds the planar
 parallelogram, annular_patch a planar annulus or disk sector in polar
-coordinates, cylindrical_patch a circular cylinder sector, spherical_cap_patch
+coordinates, BuildCylindricalPatch a circular cylinder sector, spherical_cap_patch
 a sphere cap about an axis (polar angle and azimuth). Each chart also
 gives its metric (physical length per unit chart coordinate) and locate(),
 the signed offset from the surface and the chart coordinates of a point.
@@ -128,7 +128,7 @@ def _insert_nearest_points(p: NDArray, d: NDArray) -> tuple[NDArray, NDArray]:
 class _Chart:
     """Common chart interface: chart, area_vector, metric, locate, flux_density."""
 
-    def monotone_points(self, points_m: NDArray) -> tuple[NDArray, NDArray]:
+    def MonotonePoints(self, points_m: NDArray) -> tuple[NDArray, NDArray]:
         """Insert points so the signed offset is monotone along every segment.
 
         Returns the points and the new index of each original vertex. The
@@ -294,7 +294,7 @@ class CylindricalPatch(_Chart):
         xi = np.mod(np.arctan2(y, x) - self.theta0, 2 * np.pi) / self.dtheta
         return np.hypot(x, y) - self.radius_m, xi, (d @ self.axis_unit) / self.height_m
 
-    def monotone_points(self, points_m):
+    def MonotonePoints(self, points_m):
         """Add each segment's point nearest the axis: the radius is convex along
         a segment, so a chord entering and leaving the cylinder gets both roots."""
         p = np.asarray(points_m, dtype=float)
@@ -345,7 +345,7 @@ class SphericalCapPatch(_Chart):
         eta = np.mod(np.arctan2(y, x) - self.theta0, 2 * np.pi) / self.dtheta
         return r - self.radius_m, xi, eta
 
-    def monotone_points(self, points_m):
+    def MonotonePoints(self, points_m):
         """Add each segment's point nearest the centre: the distance from it is convex
         along a segment, so a chord crossing the sphere twice gets both roots."""
         p = np.asarray(points_m, dtype=float)
@@ -372,7 +372,7 @@ def surface_crossings(points_m: ArrayLike, chart, *, seed_vertex: int,
     """Signs (+1 along the area normal) of a polyline's crossings of a seed surface.
 
     The polyline is first made monotone in the signed offset (see
-    monotone_points). A crossing is a change of sign between consecutive
+    MonotonePoints). A crossing is a change of sign between consecutive
     vertices off the surface; vertices on it do not count, so a line that
     touches the surface and returns is no crossing and one that passes
     through a vertex on it is one. "On it" means an offset within the
@@ -387,7 +387,7 @@ def surface_crossings(points_m: ArrayLike, chart, *, seed_vertex: int,
     original = np.asarray(points_m, dtype=float)
     if len(original) < 2:
         return []
-    pts, index = chart.monotone_points(original)
+    pts, index = chart.MonotonePoints(original)
     s, _, _ = chart.locate(pts)
     centre = np.asarray(chart.chart(0.5, 0.5), dtype=float)
     corners = np.asarray(chart.chart(np.array([0.0, 1.0, 0.0, 1.0]),
@@ -439,7 +439,7 @@ def annular_patch(center_m: ArrayLike, normal: ArrayLike, r_outer_m: float, *,
     return AnnularPatch(c, n, e1, e2, r0, r1, *_theta_range(theta_range))
 
 
-def cylindrical_patch(axis_origin_m: ArrayLike, axis_m: ArrayLike, radius_m: float, *,
+def BuildCylindricalPatch(axis_origin_m: ArrayLike, axis_m: ArrayLike, radius_m: float, *,
                       theta_range=(0.0, 2 * np.pi),
                       reference: ArrayLike | None = None) -> CylindricalPatch:
     """Build a cylinder sector chart; axis_m spans the height from axis_origin_m."""
@@ -705,7 +705,7 @@ def _gauss(order: int):
     return 0.5 * (nodes + 1), 0.5 * weights
 
 
-def cell_flux_quadrature(
+def CellFluxQuadrature(
     flux_density: Callable,
     seeds: EqualFluxSeeds,
     *,
@@ -1038,7 +1038,7 @@ def balanced_equal_flux_seeds(
     )
 
 
-def balanced_cell_flux_quadrature(
+def BalancedCellFluxQuadrature(
     flux_density: Callable,
     seeds: BalancedFluxSeeds,
     *,

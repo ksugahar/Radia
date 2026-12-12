@@ -18,7 +18,7 @@ def _box_vertices(center, dimensions):
     return verts
 
 
-def magnet_box(center, dimensions, magnetization):
+def MagnetBox(center, dimensions, magnetization):
     """Build a fixed-magnetization Hexahedron using meters and A/m."""
     return radia.Hexahedron(_box_vertices(center, dimensions),
                             [float(value) for value in magnetization])

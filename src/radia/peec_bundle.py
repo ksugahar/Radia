@@ -4,7 +4,7 @@ Filament-bundle PEEC helper for the "N parallel filaments between
 a single port+ and port-" workflow.
 
 Given a list of N filament polylines (e.g. from
-CoilBuilder.to_filaments()), build a PEECCircuitSolver where every
+CoilBuilder.ToFilaments()), build a PEECCircuitSolver where every
 filament is electrically in parallel between two logical nodes.
 Calling solver.compute_branch_currents(freq, [I_total]) then returns
 per-filament complex AC currents including full (R + jwM) coupling.

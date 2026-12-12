@@ -241,12 +241,12 @@ def _fem_coil_path(z_sign, beta_rad):
     L_side = 2 * y_off - t_o - t_a
     L_bar = 2 * F_COIL_XSIDE / cbeta - t_a - t_o
     return (CoilBuilder(current=F_NI)
-            .set_start([F_COIL_XSIDE, -y_off - F_COIL_XSIDE * tb + t_o, z_coil])
-            .set_cross_section(width=F_COIL_W, height=F_COIL_H)
-            .add_straight(L_side).add_arc(radius=F_COIL_RC, arc_angle=90 - bdeg)
-            .add_straight(L_bar).add_arc(radius=F_COIL_RC, arc_angle=90 + bdeg)
-            .add_straight(L_side).add_arc(radius=F_COIL_RC, arc_angle=90 - bdeg)
-            .add_straight(L_bar).add_arc(radius=F_COIL_RC, arc_angle=90 + bdeg))
+            .SetStart([F_COIL_XSIDE, -y_off - F_COIL_XSIDE * tb + t_o, z_coil])
+            .SetCrossSection(width=F_COIL_W, height=F_COIL_H)
+            .AddStraight(L_side).AddArc(radius=F_COIL_RC, arc_angle=90 - bdeg)
+            .AddStraight(L_bar).AddArc(radius=F_COIL_RC, arc_angle=90 + bdeg)
+            .AddStraight(L_side).AddArc(radius=F_COIL_RC, arc_angle=90 - bdeg)
+            .AddStraight(L_bar).AddArc(radius=F_COIL_RC, arc_angle=90 + bdeg))
 
 
 def fem_build_coil(beta_rad=0.0):

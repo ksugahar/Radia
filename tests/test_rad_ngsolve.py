@@ -60,7 +60,7 @@ class TestRadNGSolve:
 		import radia
 
 		radia._test_reset_registry()
-		magnet = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
+		magnet = radia.MagnetBox([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
 
 		# Create FieldCoefficient
 		bf = FieldCoefficient(magnet, 'b')
@@ -98,7 +98,7 @@ class TestRadNGSolve:
 		radia._test_reset_registry()
 
 		# Create a simple permanent magnet (M in A/m, Br=1.2T -> M=954930 A/m)
-		magnet = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
+		magnet = radia.MagnetBox([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
 		print(f"  [OK] Radia magnet created: ID={magnet}")
 
 		# Create FieldCoefficient
@@ -127,7 +127,7 @@ class TestRadNGSolve:
 
 		radia._test_reset_registry()
 
-		magnet = radia.magnet_box([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
+		magnet = radia.MagnetBox([0, 0, 0], [0.01, 0.01, 0.01], [0, 0, 954930])
 
 		# Test all field types
 		for ftype in ['b', 'h', 'a', 'm', 'phi']:

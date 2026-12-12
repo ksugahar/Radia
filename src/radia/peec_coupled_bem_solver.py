@@ -104,7 +104,7 @@ class CoupledPEECBEMSolver:
         """
         from radia.bem_loop_work import _check_strong_loop_size
         _check_strong_loop_size(self.wp_solver, loop_dof)
-        from radia.biot_savart import h_segments_batch
+        from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
         from radia.bem_loop_extension import A_from_filaments
         from radia.bem_complete_reaction import (electric_incident_vertex_load,
                                                 solve_complete_body, _iterate_complete_current)
@@ -119,7 +119,7 @@ class CoupledPEECBEMSolver:
         centers = self.wp_nodes[self.wp_tris].mean(axis=1)
         areas = poisson._areas
         # Exact unit-filament fields use the SAME functions as the weak path.
-        unit_h = np.stack([h_segments_batch(path, self.wp_nodes) for path in self.paths])
+        unit_h = np.stack([EvaluateSegmentMagneticFieldBatch(path, self.wp_nodes) for path in self.paths])
         unit_a = np.stack([A_from_filaments(centers, [path], [1.]) for path in self.paths])
         currents_air, z_air = self._bundle_solve(omega, I_port)
         currents = currents_air.copy()

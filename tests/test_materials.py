@@ -51,7 +51,7 @@ class TestLinearMaterials:
 		radia._test_reset_registry()
 
 		# Create magnet
-		mag = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
+		mag = radia.MagnetBox([0, 0, 0], [10, 10, 10], [0, 0, 1])
 
 		# Create and apply material (anisotropic, easy axis [1,1,1])
 		mat = radia.LinearMaterial([1000, 1], [1, 1, 1])
@@ -81,7 +81,7 @@ class TestNonlinearMaterials:
 		radia._test_reset_registry()
 
 		# Create magnet
-		mag = radia.magnet_box([0, 0, 0], [20, 20, 20], [1, 0, 0])
+		mag = radia.MagnetBox([0, 0, 0], [20, 20, 20], [1, 0, 0])
 
 		# Create nonlinear material
 		HM_data = [[0, 0], [100, 800], [500, 1200], [1000, 1400], [5000, 1500]]
@@ -103,8 +103,8 @@ class TestMaterialOnGroups:
 		radia._test_reset_registry()
 
 		# Create multiple objects
-		mag1 = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
-		mag2 = radia.magnet_box([15, 0, 0], [10, 10, 10], [0, 0, 1])
+		mag1 = radia.MagnetBox([0, 0, 0], [10, 10, 10], [0, 0, 1])
+		mag2 = radia.MagnetBox([15, 0, 0], [10, 10, 10], [0, 0, 1])
 		group = radia.Compound([mag1, mag2])
 
 		# Apply material to group (anisotropic, easy axis [1,1,1])
@@ -120,11 +120,11 @@ class TestMaterialOnGroups:
 		radia._test_reset_registry()
 
 		# Create two magnets with different materials
-		mag1 = radia.magnet_box([0, 0, 0], [10, 10, 10], [0, 0, 1])
+		mag1 = radia.MagnetBox([0, 0, 0], [10, 10, 10], [0, 0, 1])
 		mat1 = radia.LinearMaterial([1000, 1], [1, 1, 1])  # Easy axis [1,1,1]
 		mag1.mat = mat1
 
-		mag2 = radia.magnet_box([20, 0, 0], [10, 10, 10], [0, 0, 1])
+		mag2 = radia.MagnetBox([20, 0, 0], [10, 10, 10], [0, 0, 1])
 		mat2 = radia.LinearMaterial([2000, 1], [1, 0, 0])  # Easy axis [1,0,0] (x-direction)
 		mag2.mat = mat2
 
@@ -144,7 +144,7 @@ class TestMaterialWithRelaxation:
 		radia._test_reset_registry()
 
 		# Create iron core with nonlinear material
-		core = radia.magnet_box([0, 0, 0], [20, 20, 20], [1, 0, 0])
+		core = radia.MagnetBox([0, 0, 0], [20, 20, 20], [1, 0, 0])
 
 		# Nonlinear material
 		HM_data = [[0, 0], [100, 800], [500, 1200], [1000, 1400], [5000, 1500], [10000, 1500]]

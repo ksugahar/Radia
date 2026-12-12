@@ -26,7 +26,7 @@ __all__ = [
     "MU0",
     "AirGapTorque",
     "maxwell_surface_force",
-    "time_average_maxwell_surface_force",
+    "TimeAverageMaxwellSurfaceForce",
 ]
 
 
@@ -91,7 +91,7 @@ def maxwell_surface_force(
     ]
 
 
-def time_average_maxwell_surface_force(
+def TimeAverageMaxwellSurfaceForce(
     magnetic_flux_density_phasor,
     mesh,
     boundary,

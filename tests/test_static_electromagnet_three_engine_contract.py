@@ -7,8 +7,8 @@ import pytest
 from radia.electromagnet_validation import (
     ESRF_RADIA_SEVEN_CASES,
     STATIC_ELECTROMAGNET_FORMULATIONS,
-    esrf_radia_seven_case_contract,
-    require_static_electromagnet_three_engine_contract,
+    EuropeanSynchrotronRadiationFacilityRadiaSevenCaseContract,
+    RequireStaticElectromagnetThreeEngineContract,
 )
 from radia.esrf_examples import build_esrf_coils, _list_esrf_example_specs
 from radia.static_electromagnet import StaticElectromagnetMixedDomain
@@ -25,13 +25,13 @@ def _diagnostics():
 
 
 def test_static_electromagnets_require_all_three_formulations():
-    contract = require_static_electromagnet_three_engine_contract(_diagnostics())
+    contract = RequireStaticElectromagnetThreeEngineContract(_diagnostics())
     assert contract["h1_acceptance_route"] == "mixed_total_reduced_omega"
     assert contract["global_reduced_omega_acceptance_forbidden"] is True
 
 
 def test_esrf_seven_case_corpus_is_source_traceable_and_physical():
-    contract = esrf_radia_seven_case_contract()
+    contract = EuropeanSynchrotronRadiationFacilityRadiaSevenCaseContract()
     cases = contract["cases"]
     assert cases == list(ESRF_RADIA_SEVEN_CASES)
     assert [case["number"] for case in cases] == list(range(1, 8))
@@ -59,7 +59,7 @@ def test_esrf_seven_case_corpus_is_source_traceable_and_physical():
 
 
 def test_esrf_validation_registry_cannot_drift_from_source_definitions():
-    registry = esrf_radia_seven_case_contract()["cases"]
+    registry = EuropeanSynchrotronRadiationFacilityRadiaSevenCaseContract()["cases"]
     sources = _list_esrf_example_specs()
     assert [(case["number"], case["slug"], case["source_notebook"])
             for case in registry] == [
@@ -71,7 +71,7 @@ def test_esrf_validation_registry_cannot_drift_from_source_definitions():
 def test_esrf_source_kinds_match_the_executable_source_builders():
     cases = {
         case["number"]: case
-        for case in esrf_radia_seven_case_contract()["cases"]
+        for case in EuropeanSynchrotronRadiationFacilityRadiaSevenCaseContract()["cases"]
     }
     assert {number for number in cases if build_esrf_coils(number)} == {2, 5, 6, 7}
     assert cases[1]["source_kind"] == "fixed_magnetization"
@@ -85,14 +85,14 @@ def test_global_reduced_omega_cannot_be_relabelled_as_mixed_h1():
         "H1 global reduced Omega"
     )
     with pytest.raises(ValueError, match="mixed total/reduced Omega"):
-        require_static_electromagnet_three_engine_contract(diagnostics)
+        RequireStaticElectromagnetThreeEngineContract(diagnostics)
 
 
 def test_static_electromagnet_contract_rejects_an_incomplete_result():
     diagnostics = _diagnostics()
     diagnostics.pop("reduced_a")
     with pytest.raises(ValueError, match="exactly"):
-        require_static_electromagnet_three_engine_contract(diagnostics)
+        RequireStaticElectromagnetThreeEngineContract(diagnostics)
 
 
 def test_mixed_h1_domain_requires_interfaces_and_kelvin_vertex_gauge():

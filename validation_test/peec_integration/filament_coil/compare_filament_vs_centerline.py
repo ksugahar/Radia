@@ -86,7 +86,7 @@ def biot_savart_segments(segments_with_currents, probe_points):
 
 def coil_to_segments(coil, nw, nh, frequency, sigma):
     """CoilBuilder -> list of (p1, p2, I_complex) for Biot-Savart."""
-    paths, currents = coil.to_filaments(nw=nw, nh=nh, frequency=frequency,
+    paths, currents = coil.ToFilaments(nw=nw, nh=nh, frequency=frequency,
                                         sigma=sigma)
     flat = []
     for path_k, I_k in zip(paths, currents):
@@ -100,12 +100,12 @@ def main():
 
     # Same racetrack as smoke test
     coil = (CoilBuilder(current=100.0)
-            .set_start([0.0, 0.0, 0.0])
-            .set_cross_section(width=5 * mm, height=5 * mm)
-            .add_straight(length=40 * mm)
-            .add_arc(radius=15 * mm, arc_angle=180)
-            .add_straight(length=40 * mm)
-            .add_arc(radius=15 * mm, arc_angle=180))
+            .SetStart([0.0, 0.0, 0.0])
+            .SetCrossSection(width=5 * mm, height=5 * mm)
+            .AddStraight(length=40 * mm)
+            .AddArc(radius=15 * mm, arc_angle=180)
+            .AddStraight(length=40 * mm)
+            .AddArc(radius=15 * mm, arc_angle=180))
 
     f = 7e3
     sigma = 5.8e7

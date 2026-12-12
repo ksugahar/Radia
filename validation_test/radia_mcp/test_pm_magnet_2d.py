@@ -43,7 +43,7 @@ def test_magnet_center_internal_field():
     import numpy as np
     mesh, B, (a_h, b_h, M) = _solve()
     bx, by = B(mesh(0.0, 0.0))
-    ban = rmag.rect_magnet_2d_B(np.array([0.0, 0.0]), a_h, b_h, M)
+    ban = rmag.RectangularMagnetTwoDimensionalFluxDensity(np.array([0.0, 0.0]), a_h, b_h, M)
     assert by == pytest.approx(float(ban[1]), rel=3e-3)        # square 2D magnet center By = mu0 M/2
     assert abs(bx) < 1e-2 * abs(by)                            # symmetry: Bx ~ 0
 
@@ -53,7 +53,7 @@ def test_magnet_exterior_field_matches_closed_form():
     mesh, B, (a_h, b_h, M) = _solve()
     for px, py in [(0.0, 0.25), (0.25, 0.0), (0.0, -0.3)]:
         bx, by = B(mesh(px, py))
-        ban = rmag.rect_magnet_2d_B(np.array([px, py]), a_h, b_h, M)
+        ban = rmag.RectangularMagnetTwoDimensionalFluxDensity(np.array([px, py]), a_h, b_h, M)
         den = max(abs(ban[0]), abs(ban[1]))
         assert max(abs(bx - ban[0]), abs(by - ban[1])) / den < 2e-2   # finite box ~1%
 

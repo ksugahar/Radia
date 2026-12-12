@@ -156,15 +156,15 @@ def build_coil_and_filaments(current, frequency_for_tier_a):
     """Returns (coil, filament_paths, I_tier_a, dw, dh).
 
     Geometry: circular arc 355 deg, area-equivalent square cross-section.
-    filament_paths + I_tier_a are both outputs of CoilBuilder.to_filaments
+    filament_paths + I_tier_a are both outputs of CoilBuilder.ToFilaments
     at the specified frequency (Tier A currents). The same filament_paths
     are reused as input to the PEEC bundle solver.
     """
     coil = (CoilBuilder(current=current)
-            .set_start([R_MAJOR, 0.0, 0.0])
-            .set_cross_section(width=TIER_A_SIDE, height=TIER_A_SIDE)
-            .add_arc(radius=R_MAJOR, arc_angle=ARC_DEG))
-    paths, I_tier_a = coil.to_filaments(
+            .SetStart([R_MAJOR, 0.0, 0.0])
+            .SetCrossSection(width=TIER_A_SIDE, height=TIER_A_SIDE)
+            .AddArc(radius=R_MAJOR, arc_angle=ARC_DEG))
+    paths, I_tier_a = coil.ToFilaments(
         nw=NW, nh=NH, frequency=frequency_for_tier_a,
         sigma=CU_SIGMA, mu_r=CU_MU_R, n_arc=N_ARC)
     info = coil._last_filament_info

@@ -156,7 +156,7 @@ def water_sdf(p):
 
 
 def frame(path, f, n_seed):
-    from radia.field_lines import trace_field_lines, write_field_lines_h5
+    from radia.field_lines import trace_field_lines, WriteFieldLinesHierarchicalDataFormat5
     mesh, gf = _STATE["mesh"], _STATE["gf"]
     gf.vec.FV().NumPy()[:] = np.asarray(weights(f)) @ _STATE["sols"]
     ph = 2 * np.pi * f / PER
@@ -185,7 +185,7 @@ def frame(path, f, n_seed):
     tri = np.r_[np.column_stack([i, j, j + 32]), np.column_stack([i, j + 32, i + 32]),
                 np.column_stack([i + 32, j + 32, np.full(32, 64)])]
     bodies = {"plate": box_mesh([W / 2, W / 2, PT / 2], [W / 2, W / 2, PT / 2]), "water": (verts, tri)}
-    write_field_lines_h5(path, lines, bodies=bodies,
+    WriteFieldLinesHierarchicalDataFormat5(path, lines, bodies=bodies,
                          provenance={"source": "docs/blender_video/microwave_E_lines_clip.py", "frame": f,
                                      "phase_rad": ph, "port_lag_rad": psi(f)})
     as_electric(path)

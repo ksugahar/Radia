@@ -1,7 +1,7 @@
 """Same (ACA+)+TSVD solver on a permanent-magnet array (magnetic material).
 
 This is the SAME solver as `demo_coil_field_synthesis.py`, but the basis
-sources are permanent-magnet cubes (`radia.magnet_box`) instead of current
+sources are permanent-magnet cubes (`radia.MagnetBox`) instead of current
 loops.  The matrix entry now comes from Radia's fixed-magnet field -- again via
 `radia_field_kernel` + `radia.Field`, with zero
 changes to the solver.  This demonstrates that the (ACA+)+TSVD machinery is
@@ -30,7 +30,7 @@ def main():
         for cx in xs:
             for cy in ys:
                 # 10 mm cube, Br ~ 1.2 T  (M = Br/mu0 ~ 954930 A/m), +z.
-                sources.append(radia.magnet_box([float(cx), float(cy), 0.0],
+                sources.append(radia.MagnetBox([float(cx), float(cy), 0.0],
                                              [0.01, 0.01, 0.01],
                                              [0.0, 0.0, 954930.0]))
         N = len(sources)

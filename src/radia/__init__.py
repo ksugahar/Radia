@@ -435,7 +435,7 @@ def _test_reset_registry():
 # radia.SoftIron("yoke.vol", mu_r=) exposes the HDiv-VIM soft-iron path behind one
 # .vol-driven object; the Hexahedron/... primitives become an internal representation detail.
 from .soft_iron import SoftIron  # noqa: E402,F401
-from .magnet import magnet_box  # noqa: E402,F401
+from .magnet import MagnetBox  # noqa: E402,F401
 from .planar_charges import Circle as Circle  # noqa: E402,F401
 
 if "Force" in globals():

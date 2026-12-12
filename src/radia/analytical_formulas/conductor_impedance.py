@@ -87,7 +87,7 @@ def skin_depth(sigma: float, omega: float, mu_r: float = 1.0) -> float:
     return math.sqrt(2.0 / (omega * MU_0 * mu_r * sigma))
 
 
-def planar_surface_impedance(
+def PlanarSurfaceImpedance(
     sigma: float, omega: float, mu_r: float = 1.0
 ) -> complex:
     """Planar surface impedance ``Z_s = (1 + j) / (sigma d_skin)``
@@ -105,7 +105,7 @@ def planar_surface_impedance(
     return (1.0 + 1.0j) / (sigma * d)
 
 
-def dowell_rectangular_ac_impedance(
+def DowellRectangularAlternatingCurrentImpedance(
     width: float,
     thickness: float,
     sigma: float,
@@ -160,7 +160,7 @@ def dowell_rectangular_ac_impedance(
     return complex(r_dc * factor)
 
 
-def cylinder_ac_impedance(
+def CylinderAlternatingCurrentImpedance(
     a: float,
     sigma: float,
     omega: float,
@@ -211,12 +211,12 @@ def cylinder_ac_impedance(
     return complex(ka * J0 / (2.0 * math.pi * a * a * sigma * J1))
 
 
-def cylinder_dc_resistance(a: float, sigma: float) -> float:
-    """DC limit of :func:`cylinder_ac_impedance`."""
+def CylinderDirectCurrentResistance(a: float, sigma: float) -> float:
+    """DC limit of :func:`CylinderAlternatingCurrentImpedance`."""
     return 1.0 / (math.pi * a * a * sigma)
 
 
-def cylinder_internal_inductance() -> float:
+def CylinderInternalInductance() -> float:
     """DC (low-frequency) internal inductance per unit length of a solid
     cylindrical conductor: ``mu_0 / (8 pi)``.
     """

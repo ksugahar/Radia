@@ -1,7 +1,7 @@
 """Structural regression tests for lead-aware PEEC chain reconstruction.
 
 Verifies that ``_filaments_from_circle_edges_per_station`` (Path 2b in
-``filaments_from_step``) produces a chain that:
+``FilamentsFromStandardForTheExchangeOfProductModelData``) produces a chain that:
 
 1. Starts at one lead's OUTER tip (= port +) and ends at the other
    lead's OUTER tip (= port -).
@@ -40,8 +40,8 @@ def topology():
     if not os.path.isfile(SAMPLE_STEP):
         pytest.skip(f"Sample STEP not available: {SAMPLE_STEP}")
     import radia  # noqa: F401  -- ensure DLL setup runs first
-    from radia.coil_from_cad import filaments_from_step
-    return filaments_from_step(SAMPLE_STEP, n_peri=8, sigma=5.8e7,
+    from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
+    return FilamentsFromStandardForTheExchangeOfProductModelData(SAMPLE_STEP, n_peri=8, sigma=5.8e7,
                                 cad_units_per_meter=1.0)
 
 

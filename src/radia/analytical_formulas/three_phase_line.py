@@ -25,18 +25,18 @@ below, called consistently the "amplitude".
 
 Functions
 ---------
-``vector_potential_z(positions, currents, observation)``
+``VectorPotentialZ(positions, currents, observation)``
     Exact A_z of an arbitrary set of straight currents (z-directed).
 
-``field_xy(positions, currents, observation)``
+``FieldXYPlane(positions, currents, observation)``
     Exact ``(B_x, B_y)`` from the analytic gradient of A_z.
 
-``triangle_far_field_amplitude(r, I_peak, a)``,
-``planar_far_field_amplitude(r, I_peak, d)``
+``TriangleFarFieldAmplitude(r, I_peak, a)``,
+``PlanarFarFieldAmplitude(r, I_peak, d)``
     Time-constant ``|B|`` at far observation ``r`` (eq 38-43 of Part 4).
     Both decay as ``1 / r**2``.
 
-``helical_far_field_amplitude(r, I_peak, a, p)``
+``HelicalFarFieldAmplitude(r, I_peak, a, p)``
     Time-constant ``|B|`` at far ``r`` for a triangle-arrangement
     *helical* three-phase line of pitch ``p`` (Part 5, eq 28). Decay
     is exponential in ``r / p``.
@@ -44,8 +44,8 @@ Functions
 Hexagonal arrangement
 ---------------------
 A naive "two anti-phase three-phase sets at opposite vertices"
-arrangement (built by :func:`hexagon_positions` plus
-:func:`balanced_six_phase_currents`) gives ``1 / r**2`` decay -- the
+arrangement (built by :func:`HexagonPositions` plus
+:func:`BalancedSixPhaseCurrents`) gives ``1 / r**2`` decay -- the
 opposite-position anti-phase wires reinforce, not cancel, the 2D
 dipole moment. The 1/r**3 hexagonal asymptote in PDF eq 44 corresponds
 to a specific phase-on-vertex assignment described in Fig 5(b) of the
@@ -73,7 +73,7 @@ SQRT2 = math.sqrt(2.0)
 # ---------------------------------------------------------------------------
 
 
-def vector_potential_z(
+def VectorPotentialZ(
     positions,
     currents,
     observation,
@@ -111,7 +111,7 @@ def vector_potential_z(
     )
 
 
-def field_xy(
+def FieldXYPlane(
     positions,
     currents,
     observation,
@@ -147,7 +147,7 @@ def field_xy(
 # ---------------------------------------------------------------------------
 
 
-def triangle_far_field_amplitude(r: float, I_peak: float, a: float) -> float:
+def TriangleFarFieldAmplitude(r: float, I_peak: float, a: float) -> float:
     """Time-constant ``|B|`` far from a triangle-arrangement three-phase
     line (Part 4 eq 38-39).
 
@@ -162,7 +162,7 @@ def triangle_far_field_amplitude(r: float, I_peak: float, a: float) -> float:
     return 3.0 * MU_0 * a * I_peak / (4.0 * math.pi * r * r)
 
 
-def planar_far_field_amplitude(r: float, I_peak: float, d: float) -> float:
+def PlanarFarFieldAmplitude(r: float, I_peak: float, d: float) -> float:
     """Time-locus axis ``|B|`` far from a coplanar three-phase line
     (Part 4 eq 41-43).
 
@@ -178,7 +178,7 @@ def planar_far_field_amplitude(r: float, I_peak: float, d: float) -> float:
     return math.sqrt(3.0) * MU_0 * d * I_peak / (2.0 * math.pi * r * r)
 
 
-def helical_near_field_amplitude(
+def HelicalNearFieldAmplitude(
     r: float, I_peak: float, a: float, p: float
 ) -> float:
     """Time-constant ``|B|`` close to (but outside) a helical three-phase
@@ -190,10 +190,10 @@ def helical_near_field_amplitude(
     """
     if p <= 0.0:
         raise ValueError(f"pitch p must be > 0, got {p}")
-    return triangle_far_field_amplitude(r, I_peak, a)
+    return TriangleFarFieldAmplitude(r, I_peak, a)
 
 
-def helical_far_field_amplitude(
+def HelicalFarFieldAmplitude(
     r: float, I_peak: float, a: float, p: float
 ) -> float:
     """Time-constant ``|B|`` far from a helical three-phase line in the
@@ -215,7 +215,7 @@ def helical_far_field_amplitude(
 # ---------------------------------------------------------------------------
 
 
-def triangle_positions(a: float) -> np.ndarray:
+def TrianglePositions(a: float) -> np.ndarray:
     """Cartesian positions of three conductors at radius ``a`` and
     angles 0, 2 pi / 3, 4 pi / 3.
     """
@@ -223,12 +223,12 @@ def triangle_positions(a: float) -> np.ndarray:
     return np.stack([a * np.cos(angles), a * np.sin(angles)], axis=-1)
 
 
-def planar_positions(d: float) -> np.ndarray:
+def PlanarPositions(d: float) -> np.ndarray:
     """Three coplanar conductors at ``(-d, 0)``, ``(0, 0)``, ``(d, 0)``."""
     return np.array([[-d, 0.0], [0.0, 0.0], [d, 0.0]])
 
 
-def hexagon_positions(a: float) -> np.ndarray:
+def HexagonPositions(a: float) -> np.ndarray:
     """Six conductors at the vertices of a regular hexagon of radius ``a``,
     listed in order ``angle = 0, pi/3, 2 pi/3, pi, 4 pi/3, 5 pi/3``.
 
@@ -236,7 +236,7 @@ def hexagon_positions(a: float) -> np.ndarray:
     ----
     The 1/r**3 hexagon asymptote in PDF eq 44 requires a specific
     phase-on-vertex assignment that is not encoded by
-    :func:`balanced_six_phase_currents` below. Combining these two
+    :func:`BalancedSixPhaseCurrents` below. Combining these two
     helpers gives a 1/r**2 (dipole-dominant) far field. See the
     module docstring for context.
     """
@@ -244,7 +244,7 @@ def hexagon_positions(a: float) -> np.ndarray:
     return np.stack([a * np.cos(angles), a * np.sin(angles)], axis=-1)
 
 
-def balanced_three_phase_currents(I_peak: float) -> np.ndarray:
+def BalancedThreePhaseCurrents(I_peak: float) -> np.ndarray:
     """Three balanced phasor currents of peak amplitude ``I_peak``.
 
     For an RMS current ``I_rms`` pass ``I_peak = sqrt(2) * I_rms``.
@@ -253,14 +253,14 @@ def balanced_three_phase_currents(I_peak: float) -> np.ndarray:
     return np.array([I_peak, I_peak * q, I_peak * q ** 2])
 
 
-def balanced_six_phase_currents(I_peak: float) -> np.ndarray:
+def BalancedSixPhaseCurrents(I_peak: float) -> np.ndarray:
     """Six phasor currents corresponding to a balanced three-phase set
     plus its anti-phase replica:
 
         [I_peak, I_peak q, I_peak q**2, -I_peak, -I_peak q, -I_peak q**2]
 
     with ``q = exp(-j 2 pi / 3)``. Useful as a building block; see
-    the note in :func:`hexagon_positions` about quadrupole arrangements.
+    the note in :func:`HexagonPositions` about quadrupole arrangements.
     """
-    three = balanced_three_phase_currents(I_peak)
+    three = BalancedThreePhaseCurrents(I_peak)
     return np.concatenate([three, -three])

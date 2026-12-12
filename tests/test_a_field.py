@@ -3,7 +3,7 @@
 Tests for vector potential (A) field computation.
 
 Tests verify that:
-1. magnet_box (rectangular fixed-M PM) and a hand-built Hexahedron give consistent A values off-axis
+1. MagnetBox (rectangular fixed-M PM) and a hand-built Hexahedron give consistent A values off-axis
 2. A is computed using face-based integration
 3. A field symmetry properties are correct
 4. A = 0 on symmetry axes is physically correct for face-based method
@@ -34,14 +34,14 @@ class TestAFieldBasic:
         radia._test_reset_registry()
 
     def test_a_off_axis_recmag_vs_hexahedron(self):
-        """Test that A matches between magnet_box and a hand-built Hexahedron off-axis.
+        """Test that A matches between MagnetBox and a hand-built Hexahedron off-axis.
 
-        magnet_box is now the rectangular permanent magnet (fixed-M surface-charge Hexahedron),
+        MagnetBox is now the rectangular permanent magnet (fixed-M surface-charge Hexahedron),
         so this cross-checks the box-helper's vertex winding against a hand-built hexahedron.
         """
         dx, dy, dz = 0.02, 0.02, 0.03
 
-        rec_mag = radia.magnet_box([0, 0, 0], [2*dx, 2*dy, 2*dz], [0, 0, Mr])
+        rec_mag = radia.MagnetBox([0, 0, 0], [2*dx, 2*dy, 2*dz], [0, 0, Mr])
         vertices = [
             [-dx, -dy, -dz], [dx, -dy, -dz], [dx, dy, -dz], [-dx, dy, -dz],
             [-dx, -dy, dz], [dx, -dy, dz], [dx, dy, dz], [-dx, dy, dz],

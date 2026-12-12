@@ -60,7 +60,7 @@ def test_current_source_paths_are_closed_and_finite(number):
     assert coils
     for coil in coils:
         assert coil.is_closed
-        wires, current = coil.to_wire_segments(n_arc=12)
+        wires, current = coil.ToWireSegments(n_arc=12)
         assert wires
         assert np.isfinite(current)
         assert np.isfinite(np.asarray(wires)).all()

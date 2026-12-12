@@ -5,7 +5,7 @@ import math
 import pytest
 
 from radia.analytical_formulas import (
-    linear_prism_average_flux_density,
+    LinearPrismAverageFluxDensity,
     rectangular_prism_demag_factors,
 )
 
@@ -28,7 +28,7 @@ def test_factors_are_scale_invariant_and_sum_to_one() -> None:
 
 def test_low_susceptibility_flux_reference() -> None:
     nx = rectangular_prism_demag_factors(0.011, 0.009, 0.027)[0]
-    value = linear_prism_average_flux_density(125000.0, 1.04, nx)
+    value = LinearPrismAverageFluxDensity(125000.0, 1.04, nx)
     assert value == pytest.approx(0.1608936859629949, rel=2.0e-15)
 
 
@@ -41,4 +41,4 @@ def test_invalid_side_lengths_fail_closed(sides) -> None:
 @pytest.mark.parametrize("demag", [-0.1, 1.1])
 def test_invalid_demag_factor_fails_closed(demag) -> None:
     with pytest.raises(ValueError, match="demag_factor"):
-        linear_prism_average_flux_density(1.0, 2.0, demag)
+        LinearPrismAverageFluxDensity(1.0, 2.0, demag)

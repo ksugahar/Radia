@@ -185,7 +185,7 @@ def test_impedance_efie_wire_bessel():
     from radia.bem.coil_inductance_ngsolve import (
         compute_inductance_source_sink)
     from radia.analytical_formulas.conductor_impedance import (
-        cylinder_ac_impedance)
+        CylinderAlternatingCurrentImpedance)
 
     a = 3.15e-3
     Lw = 60e-3
@@ -213,7 +213,7 @@ def test_impedance_efie_wire_bessel():
             mesh, "source", "sink",
             omega=omega, Z_s_complex=_zs(SIGMA_CU, omega))
 
-    R_bessel = cylinder_ac_impedance(a, SIGMA_CU, omega).real * Lw
+    R_bessel = CylinderAlternatingCurrentImpedance(a, SIGMA_CU, omega).real * Lw
     R = float(res["R"])
     assert abs(R / R_bessel - 1.0) < 0.03, (
         f"impedance-EFIE wire R={R*1e3:.4f} mOhm vs Bessel "

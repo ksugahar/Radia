@@ -79,12 +79,12 @@ def test_lti_exchange_is_row_major_and_self_checking(tmp_path):
 def test_prima_hacapk_descriptor_model_is_stable_and_exported_exactly():
     """The MNA projection keeps every reduced pole stable (the symmetric
     saddle projection left unstable out-of-band poles)."""
-    from radia.coil_from_cad import build_peec_from_path, helix_path
+    from radia.coil_from_cad import BuildPEECFromPath, HelixPath
     from radia.prima_hacapk import PRIMAHACApKModel
 
     n_seg = 36
-    path = helix_path(radius=0.01, pitch=0.003, n_turns=3, n_points=n_seg + 1)
-    topo = build_peec_from_path(path, np.full(n_seg, 1e-3), np.full(n_seg, 1e-3),
+    path = HelixPath(radius=0.01, pitch=0.003, n_turns=3, n_points=n_seg + 1)
+    topo = BuildPEECFromPath(path, np.full(n_seg, 1e-3), np.full(n_seg, 1e-3),
                                 sigma=5.8e7, nwinc=3, nhinc=3)
     prima = PRIMAHACApKModel.from_topology(topo, q=12)
     assert prima.build_stats["is_descriptor"]

@@ -9,7 +9,7 @@ lateral surface.  Geometry summary (verified 2026-05-15):
   - cross-section: circular wire radius ~ 3 mm
   - "round" portion at R ~ 30 mm, two leads extending to y = +50 mm
 
-Historical bug (pre-v4.48.1): ``extract_centerline_from_step`` had
+Historical bug (pre-v4.48.1): ``ExtractCenterlineFromStandardForTheExchangeOfProductModelData`` had
 a try/except cascade `revolution_sweep -> topology_spine -> open_spine`.
 The middle path ``_centerline_from_topology_spine`` returned a planar
 arc at R = 0.85 * bbox_max = 42.5 mm.  That arc:
@@ -28,8 +28,8 @@ topology_spine path.
 Fix (v4.48.1): per the "No Fallbacks -- Fail Fast, Fail Loud" policy
 (CLAUDE.md), the try/except cascade was replaced with a
 classification-based single dispatch in
-``extract_centerline_from_step``.  OPEN coils (cap faces detected by
-``coil_topology.extract_coil_topology``) route directly to
+``ExtractCenterlineFromStandardForTheExchangeOfProductModelData``.  OPEN coils (cap faces detected by
+``coil_topology.ExtractCoilTopology``) route directly to
 ``_centerline_from_open_spine``; CLOSED coils route directly to
 ``_centerline_from_topology_spine`` (which now raises if called on
 an OPEN coil -- programming-error indicator, NOT a soft-fallback
@@ -57,10 +57,10 @@ KEIKO_STEP = os.path.join(FIXTURE_DIR, "keiko_outsideline.step")
 
 def _validate_keiko_outsideline_centerline_covers_lead():
     """STEP auto-detect must trace the lead bar (y -> +50 mm), not bypass it."""
-    from radia.coil_from_cad import extract_centerline_from_step
+    from radia.coil_from_cad import ExtractCenterlineFromStandardForTheExchangeOfProductModelData
 
     assert os.path.exists(KEIKO_STEP), KEIKO_STEP
-    path_m, widths_m, heights_m = extract_centerline_from_step(
+    path_m, widths_m, heights_m = ExtractCenterlineFromStandardForTheExchangeOfProductModelData(
         KEIKO_STEP, n_segments=100, cad_units_per_meter=1.0)
 
     # 1. Lead bar at y=+50 mm must be traced (gap < 1.5 * wire_radius = 4.5 mm).
@@ -97,14 +97,14 @@ def _validate_keiko_outsideline_succeeds_with_adaptive_resampling(monkeypatch):
     resampling caps n_segments at floor(spine_length / (1.10 *
     wire_radius)) = floor(208 / 3.19) = 65, giving segments >= 3.2 mm.
     """
-    from radia.coil_from_cad import filaments_from_step
+    from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
     import numpy as np
 
     assert os.path.exists(KEIKO_STEP), KEIKO_STEP
     # Exercise the current extractor.  Historical format-1 caches predate
     # the default-walker unit boundary and are intentionally rejected.
     monkeypatch.setenv("RADIA_PEEC_CACHE_DISABLE", "1")
-    topo = filaments_from_step(KEIKO_STEP, sigma=5.8e7, n_peri=16)
+    topo = FilamentsFromStandardForTheExchangeOfProductModelData(KEIKO_STEP, sigma=5.8e7, n_peri=16)
     L = np.asarray(topo["solver"].L)
     assert np.isfinite(L).all(), (
         "L matrix has non-finite entries even after adaptive resampling")
@@ -122,11 +122,11 @@ def _validate_keiko_outsideline_succeeds_with_adaptive_resampling(monkeypatch):
 def test_filaments_from_step_no_path_points_kwarg():
     """`path_points_m` was removed in v4.48.0 (STEP-only centerline policy)."""
     import inspect
-    from radia.coil_from_cad import filaments_from_step
+    from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
 
-    sig = inspect.signature(filaments_from_step)
+    sig = inspect.signature(FilamentsFromStandardForTheExchangeOfProductModelData)
     assert "path_points_m" not in sig.parameters, (
-        "filaments_from_step still accepts path_points_m -- the v4.48.0 "
+        "FilamentsFromStandardForTheExchangeOfProductModelData still accepts path_points_m -- the v4.48.0 "
         "policy is STEP auto-detect as the single source of truth")
 
 
@@ -151,7 +151,7 @@ def test_vertex_aligned_replica_routes_predicate_1_uv():
     import build123d as bd
     import tempfile
 
-    from radia.coil_from_cad import _find_lateral_surface, filaments_from_step
+    from radia.coil_from_cad import _find_lateral_surface, FilamentsFromStandardForTheExchangeOfProductModelData
 
     WIRE_R = 0.0029
     ARC_R = 0.030
@@ -201,7 +201,7 @@ def test_vertex_aligned_replica_routes_predicate_1_uv():
             "smooth Spline sweep produced fragmented surface")
 
         # PEEC build must succeed and produce finite L
-        topo = filaments_from_step(step_path, sigma=5.8e7, n_peri=16)
+        topo = FilamentsFromStandardForTheExchangeOfProductModelData(step_path, sigma=5.8e7, n_peri=16)
         assert topo["source"] == "step_uv", (
             f"expected source='step_uv' (Predicate 1 UV), "
             f"got {topo['source']!r}")
