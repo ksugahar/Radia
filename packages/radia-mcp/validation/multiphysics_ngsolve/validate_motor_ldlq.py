@@ -35,7 +35,7 @@ Rbore, Rsout, Rout = 14e-3, 24e-3, 70e-3
 rc, rw = 12e-3, 1.0e-3
 A_LONG, A_SHORT = 18e-3, 6e-3
 DEPTH, NTURNS, CURRENT, MUR = 1e-3, 100, 1.0, 1000.0
-LD_REF, LQ_REF = 3.61245e-5, 2.94685e-5        # stored regression references [H], 1 mm stack
+LD_REF, LQ_REF = 3.61245e-5, 2.94685e-5        # radia's recorded values [H], 1 mm stack
 
 
 def _mesh(a, b):
@@ -79,4 +79,4 @@ def validate_ldlq_saliency():
 
 if __name__ == "__main__":
     validate_ldlq_saliency()
-    print("[OK] Ld/Lq saliency validated against the reference.")
+    print("[OK] Ld/Lq saliency validated against the recorded values.")

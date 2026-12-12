@@ -18,10 +18,11 @@ B. PROVENANCE guard (``scan_text_tree``): public artifacts must NOT attribute
    published basis, but never write "vs FEMM <number>", "REAL commercial
    solver", a tool-attributed benchmark table, any lab-local
    ``S:`` / ``W:`` absolute path, a user-profile ``C:\\Users\\Administrator``
-   path, an ``_crossval`` path, etc. A commercial-derived verification
-   *number* may REMAIN, but reworded as a neutral "stored regression reference"
-   WITHOUT the tool name. This scanner reports ``file:line: <reason>`` so each
-   such leak can be scrubbed (number kept, attribution removed).
+   path, an ``_crossval`` path, etc. Commercial-derived verification numbers
+   do not belong in public artifacts either: anchor regressions to Radia's or
+   NGSolve's own recorded values, analytic or published benchmark values.
+   This scanner reports ``file:line: <reason>`` so each such leak can be
+   scrubbed.
 
    ALLOWED (never flagged): open-source tool citations (NGSolve, ONELAB/GetDP,
    Gmsh), published method / author citations (e.g. "Abdel-Razek air-gap

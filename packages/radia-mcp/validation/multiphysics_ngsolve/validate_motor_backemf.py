@@ -35,7 +35,7 @@ HC = 1.0 / MU0                       # Br = 1 T rigid PM
 Rr, Rbore, Rsout, Rout = 10.0, 14.0, 24.0, 70.0
 rc, rw, NTURNS = 12.0, 1.0, 100
 SCALE_WB = 1e-6                      # mm-solve helper(depth=1) -> Wb (see module docstring)
-LAMBDA0_REF_WB = 1.4418e-3          # stored regression reference [Wb], 1 mm stack
+LAMBDA0_REF_WB = 1.4418e-3          # radia's recorded value [Wb], 1 mm stack
 
 
 def _mesh():
@@ -80,4 +80,4 @@ def validate_flux_linkage_amplitude():
 
 if __name__ == "__main__":
     validate_flux_linkage_amplitude()
-    print("[OK] PMSM no-load flux linkage / back-EMF validated against the reference.")
+    print("[OK] PMSM no-load flux linkage / back-EMF validated against the recorded value.")

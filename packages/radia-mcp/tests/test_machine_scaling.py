@@ -24,7 +24,7 @@ def test_torque_matches_mm_convention():
     # i.e. mm mesh (length_unit_m=1e-3), 1 mm stack, full machine.
     sc = MachineScaling(stack_length=1e-3, symmetry_factor=1.0, length_unit_m=1e-3)
     assert math.isclose(sc.torque(1.0), 1e-6 * 1e-3, rel_tol=1e-15)
-    # back out the raw 2D value that yields the stored 7.8215e-3 N*m reference
+    # back out the raw 2D value that yields the recorded 7.8215e-3 N*m amplitude
     tau_2d = 7.8215e-3 / (1e-6 * 1e-3)
     assert math.isclose(sc.torque(tau_2d), 7.8215e-3, rel_tol=1e-12)
 

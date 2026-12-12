@@ -7410,10 +7410,9 @@ monotone in B); ``h_of_b`` is the iron curve, e.g. H = 51 B + 2.5 B^15 (mu_r ~ 1
 hard saturation above ~1.5 T).
 
 Validated: self-consistent (Ampere residual -> 0), the constant-mu limit reproduces the linear
-reluctance NI/(l_fe/mu0/mu_r + gap/mu0) to machine precision, and -- as a CROSS-TOOL anchor -- a live
-nonlinear FE of a closed iron-frame electromagnet with this BH curve drives the iron to B ~ 1.56 T at
-NI = 32 A-turns over a ~15.6 mm mean path (a stored regression reference), exactly the operating point
-the lumped solver returns. The lumped B is the loop average; a 2-D FE adds corner/leakage detail (the
+reluctance NI/(l_fe/mu0/mu_r + gap/mu0) to machine precision, and with this BH curve
+the lumped solver drives the iron to B ~ 1.56 T at NI = 32 A-turns over a ~15.6 mm mean path
+(recorded operating point). The lumped B is the loop average; a 2-D FE adds corner/leakage detail (the
 two legs carry +-B in opposite directions around the frame). The nonlinear-FE companion to the
 constant-mu circuits and to the saturating-inductance knee (#28). tests/test_nonlinear_magnetic_circuit.py.
 """
