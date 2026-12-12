@@ -262,7 +262,7 @@ def build_summary(
             total_coenergy_plus - total_coenergy_minus
         ) / (2.0 * virtual_delta)
         flux_relative_error = float(
-            np.linalg.norm(motor.pm_flux(angle) - pm_flux)
+            np.linalg.norm(motor.PermanentMagnetFlux(angle) - pm_flux)
             / max(np.linalg.norm(pm_flux), np.finfo(float).tiny)
         )
         rows.append(
@@ -345,7 +345,7 @@ def build_summary(
             "mechanical_period_rad": float(mechanical_period),
             "generalized_current_order": list(motor.ports.generalized_names),
             "current_operating_point_A": currents.tolist(),
-            "passive": motor.diagnostics()["passive"],
+            "passive": motor.Diagnostics()["passive"],
             "includes_cogging_coenergy": True,
         },
         "metrics": metrics,

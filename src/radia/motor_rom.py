@@ -91,7 +91,7 @@ class MotorPortContract:
         )
         return result
 
-    def diagnostics(self) -> dict[str, object]:
+    def Diagnostics(self) -> dict[str, object]:
         return {
             "phase_names": self.phase_names,
             "eddy_names": self.eddy_names,
@@ -193,7 +193,7 @@ class PeriodicAngleTable:
             raise RuntimeError("periodic interpolation produced a non-negligible imaginary part")
         return np.asarray(np.real(result), dtype=float)
 
-    def diagnostics(self) -> dict[str, object]:
+    def Diagnostics(self) -> dict[str, object]:
         return {
             "samples": int(self.angles_rad.size),
             "period_rad": self.period_rad,
@@ -495,8 +495,8 @@ class AnglePeriodicMotorROM:
     def _validate_passivity(self) -> None:
         count = max(65, 4 * self.inductance_H.angles_rad.size + 1)
         for angle in np.linspace(0.0, self.period_rad, count, endpoint=False):
-            L = self.inductance(angle)
-            R = self.resistance(angle, self.reference_temperature_K)
+            L = self.Inductance(angle)
+            R = self.Resistance(angle, self.reference_temperature_K)
             if not np.allclose(L, L.T, rtol=1.0e-10, atol=1.0e-12):
                 raise ValueError("interpolated inductance must be symmetric")
             if not np.allclose(R, R.T, rtol=1.0e-10, atol=1.0e-12):
@@ -538,13 +538,13 @@ class AnglePeriodicMotorROM:
             )
         return evaluated, flux, torque, stored, dissipated
 
-    def inductance(self, angle_rad: float, *, derivative: int = 0) -> np.ndarray:
+    def Inductance(self, angle_rad: float, *, derivative: int = 0) -> np.ndarray:
         value = self._eval(self.inductance_H, angle_rad, derivative)
         if derivative == 0:
             value = value + self.end_winding_inductance_H
         return 0.5 * (value + value.T)
 
-    def resistance(self, angle_rad: float, temperature_K: float) -> np.ndarray:
+    def Resistance(self, angle_rad: float, temperature_K: float) -> np.ndarray:
         base = self._eval(self.resistance_ohm, angle_rad) + self.end_winding_resistance_ohm
         factor = 1.0 + self.resistance_temperature_coefficient_per_K * (
             float(temperature_K) - self.reference_temperature_K
@@ -555,7 +555,7 @@ class AnglePeriodicMotorROM:
         return 0.5 * ((scale[:, None] * base * scale[None, :]) +
                       (scale[:, None] * base * scale[None, :]).T)
 
-    def pm_flux(self, angle_rad: float, *, derivative: int = 0) -> np.ndarray:
+    def PermanentMagnetFlux(self, angle_rad: float, *, derivative: int = 0) -> np.ndarray:
         return self._eval(self.pm_flux_linkage_Wb, angle_rad, derivative)
 
     def _motion_flux_gradient(self, angle_rad: float) -> np.ndarray:
@@ -568,22 +568,22 @@ class AnglePeriodicMotorROM:
             return 0.0
         return float(self._eval(self.cogging_coenergy_J, angle_rad, derivative))
 
-    def magnetic_energy(self, angle_rad: float, currents) -> float:
+    def MagneticEnergy(self, angle_rad: float, currents) -> float:
         q = _vector(currents, self.ports.n_generalized, "currents")
-        return 0.5 * float(q @ self.inductance(angle_rad) @ q)
+        return 0.5 * float(q @ self.Inductance(angle_rad) @ q)
 
-    def coenergy(self, angle_rad: float, currents) -> float:
+    def Coenergy(self, angle_rad: float, currents) -> float:
         q = _vector(currents, self.ports.n_generalized, "currents")
         return (
-            self.magnetic_energy(angle_rad, q)
-            + float(q @ self.pm_flux(angle_rad))
+            self.MagneticEnergy(angle_rad, q)
+            + float(q @ self.PermanentMagnetFlux(angle_rad))
             + self.CoggingCoenergy(angle_rad)
         )
 
     def TorqueComponents(self, angle_rad: float, currents) -> dict[str, float]:
         q = _vector(currents, self.ports.n_generalized, "currents")
-        reluctance = 0.5 * float(q @ self.inductance(angle_rad, derivative=1) @ q)
-        permanent_magnet = float(q @ self.pm_flux(angle_rad, derivative=1))
+        reluctance = 0.5 * float(q @ self.Inductance(angle_rad, derivative=1) @ q)
+        permanent_magnet = float(q @ self.PermanentMagnetFlux(angle_rad, derivative=1))
         motional = float(q @ self._motion_flux_gradient(angle_rad))
         cogging = self.CoggingCoenergy(angle_rad, derivative=1)
         return {
@@ -607,8 +607,8 @@ class AnglePeriodicMotorROM:
             raise ValueError("delta_angle_rad must be positive")
         q = _vector(currents, self.ports.n_generalized, "currents")
         return (
-            self.coenergy(float(angle_rad) + delta, q)
-            - self.coenergy(float(angle_rad) - delta, q)
+            self.Coenergy(float(angle_rad) + delta, q)
+            - self.Coenergy(float(angle_rad) - delta, q)
         ) / (2.0 * delta)
 
     def TorqueAudit(
@@ -638,7 +638,7 @@ class AnglePeriodicMotorROM:
             "relative_spread": float((np.max(values) - np.min(values)) / scale),
         }
 
-    def initial_state(
+    def InitialState(
         self,
         *,
         rotor_angle_rad: float = 0.0,
@@ -713,7 +713,7 @@ class AnglePeriodicMotorROM:
                 "state.hysteresis_flux_linkage_Wb",
             )
         )
-        lambda0 = self.inductance(theta0) @ q0 + self.pm_flux(theta0) + hflux0
+        lambda0 = self.Inductance(theta0) @ q0 + self.PermanentMagnetFlux(theta0) + hflux0
         theta1 = theta0 + dt * omega0
         omega1 = omega0
         q1 = q0.copy()
@@ -724,7 +724,7 @@ class AnglePeriodicMotorROM:
             theta_mid = 0.5 * (theta0 + theta1)
             omega_mid = 0.5 * (omega0 + omega1)
             temperature_mid = 0.5 * (state.temperature_K + temperature1)
-            R_mid = self.resistance(theta_mid, temperature_mid)
+            R_mid = self.Resistance(theta_mid, temperature_mid)
             motion = self._motion_flux_gradient(theta_mid)
             hflux1 = hflux0
             htorque = 0.0
@@ -737,11 +737,11 @@ class AnglePeriodicMotorROM:
                 + dt * u
                 - 0.5 * dt * (R_mid @ q0)
                 - dt * omega_mid * motion
-                - self.pm_flux(theta1)
+                - self.PermanentMagnetFlux(theta1)
                 - hflux1
             )
             q_next = np.linalg.solve(
-                self.inductance(theta1) + 0.5 * dt * R_mid,
+                self.Inductance(theta1) + 0.5 * dt * R_mid,
                 rhs,
             )
             q_mid = 0.5 * (q0 + q_next)
@@ -781,7 +781,7 @@ class AnglePeriodicMotorROM:
         theta_mid = 0.5 * (theta0 + theta1)
         omega_mid = 0.5 * (omega0 + omega1)
         q_mid = 0.5 * (q0 + q1)
-        R_mid = self.resistance(
+        R_mid = self.Resistance(
             theta_mid, 0.5 * (state.temperature_K + temperature1)
         )
         components = self.TorqueComponents(theta_mid, q_mid)
@@ -816,13 +816,13 @@ class AnglePeriodicMotorROM:
         electrical_power = float(q_mid @ u)
         mechanical_load_power = load * omega_mid
         stored0 = (
-            self.magnetic_energy(theta0, q0)
+            self.MagneticEnergy(theta0, q0)
             + 0.5 * self.inertia_kg_m2 * omega0**2
             - self.CoggingCoenergy(theta0)
             + float(state.hysteresis_stored_energy_J)
         )
         stored1 = (
-            self.magnetic_energy(theta1, q1)
+            self.MagneticEnergy(theta1, q1)
             + 0.5 * self.inertia_kg_m2 * omega1**2
             - self.CoggingCoenergy(theta1)
             + float(next_henergy)
@@ -837,13 +837,13 @@ class AnglePeriodicMotorROM:
             - energy_rate
         )
         speed_voltage = omega_mid * (
-            self.inductance(theta_mid, derivative=1) @ q_mid
-            + self.pm_flux(theta_mid, derivative=1)
+            self.Inductance(theta_mid, derivative=1) @ q_mid
+            + self.PermanentMagnetFlux(theta_mid, derivative=1)
             + self._motion_flux_gradient(theta_mid)
         )
         flux = (
-            self.inductance(theta1) @ q1
-            + self.pm_flux(theta1)
+            self.Inductance(theta1) @ q1
+            + self.PermanentMagnetFlux(theta1)
             + next_hflux
         )
         output = MotorROMStepOutput(
@@ -863,16 +863,16 @@ class AnglePeriodicMotorROM:
         )
         return next_state, output
 
-    def diagnostics(self) -> dict[str, object]:
+    def Diagnostics(self) -> dict[str, object]:
         angles = np.linspace(0.0, self.period_rad, 129, endpoint=False)
-        lmin = min(float(np.min(np.linalg.eigvalsh(self.inductance(a)))) for a in angles)
+        lmin = min(float(np.min(np.linalg.eigvalsh(self.Inductance(a)))) for a in angles)
         rmin = min(
-            float(np.min(np.linalg.eigvalsh(self.resistance(a, self.reference_temperature_K))))
+            float(np.min(np.linalg.eigvalsh(self.Resistance(a, self.reference_temperature_K))))
             for a in angles
         )
         return {
             "schema": "radia.motor.angle_periodic_rom.v1",
-            "ports": self.ports.diagnostics(),
+            "ports": self.ports.Diagnostics(),
             "period_rad": self.period_rad,
             "skew_span_rad": self.skew_span_rad,
             "minimum_inductance_eigenvalue_H": lmin,
@@ -882,7 +882,7 @@ class AnglePeriodicMotorROM:
             "has_cogging_coenergy": self.cogging_coenergy_J is not None,
             "has_hysteresis": self.hysteresis_port is not None,
             "has_thermal_state": self.thermal_capacity_J_per_K is not None,
-            "interpolation": self.inductance_H.diagnostics(),
+            "interpolation": self.inductance_H.Diagnostics(),
         }
 
     def SaveNumPyArchive(self, path) -> str:
