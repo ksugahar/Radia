@@ -12,7 +12,7 @@ J_s is constant per triangle.
 This module provides:
 
 * :func:`PhiToSurfaceCurrentDensity` -- convert per-vertex complex phi to per-triangle complex J_s.
-* :class:`WorkpieceSurfaceBundle` -- Radia-style ``.fld('b'|'a', obs)`` access.
+* :class:`WorkpieceSurfaceBundle` -- Radia-style ``.Field('b'|'a', obs)`` access.
 * :func:`ComputeTelegenInductanceChange` -- ΔL from coil reciprocity (uses PEEC A_inc on
   workpiece centroids; returns complex ΔL [Henry]).
 
@@ -221,7 +221,7 @@ class WorkpieceSurfaceBundle:
     def __repr__(self):
         return f"WorkpieceSurfaceBundle(n_triangles={self._n_t})"
 
-    def fld(self, kind, obs, n_threads=0):
+    def Field(self, kind, obs, n_threads=0):
         """Evaluate field at observation points.
 
         Args:
@@ -255,7 +255,7 @@ class WorkpieceSurfaceBundle:
                               obs_c, n_threads)
             return A_re + 1j * A_im
         if kind_low == 'h':
-            B = self.fld('b', obs_c, n_threads)
+            B = self.Field('b', obs_c, n_threads)
             return B / MU_0
         raise ValueError(f"unknown field kind {kind!r}; expected 'b', 'a', 'h'")
 

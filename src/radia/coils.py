@@ -96,12 +96,12 @@ def HelmholtzPair(center, radius, current, axis="z", nseg=48):
     ])
 
 
-def solenoid(center, radius, length, current, nturns, axis="z", nseg=48):
-    """Finite solenoid as a stack of ``nturns`` coaxial circular-loop filaments of
+def Solenoid(center, radius, length, current, nturns, axis="z", nseg=48):
+    """Finite Solenoid as a stack of ``nturns`` coaxial circular-loop filaments of
     ``radius`` evenly spaced over ``length``, each carrying ``current``.
 
     Args:
-        center: [x, y, z] centre of the solenoid.
+        center: [x, y, z] centre of the Solenoid.
         radius: winding radius.
         length: axial length.
         current: per-turn current [A].
@@ -136,12 +136,12 @@ def _loop_axial_field(radius, current, z):
 
 
 def SolenoidAxialField(radius, length, nturns, current, z):
-    """On-axis flux density [T] of a thin finite solenoid (radius R, length L, N turns,
-    per-turn current I), at axial position ``z`` measured from the solenoid centre:
+    """On-axis flux density [T] of a thin finite Solenoid (radius R, length L, N turns,
+    per-turn current I), at axial position ``z`` measured from the Solenoid centre:
 
         B(z) = (mu0 N I / 2L) [ (z+L/2)/sqrt(R^2+(z+L/2)^2) - (z-L/2)/sqrt(R^2+(z-L/2)^2) ].
 
-    Centre (z=0): B = mu0 N I (L/2) / (L sqrt(R^2+(L/2)^2)).  Infinite-solenoid limit
+    Centre (z=0): B = mu0 N I (L/2) / (L sqrt(R^2+(L/2)^2)).  Infinite-Solenoid limit
     L>>R: B -> mu0 N I / L = mu0 n I."""
     n = nturns / length
     zp, zm = z + 0.5 * length, z - 0.5 * length

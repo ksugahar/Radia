@@ -750,7 +750,7 @@ The lower-level `NgsolveHDivMMMReduction` applies the parent HDiv mass matrix an
 `DemagOperator` column by column, then forms `Q^* M Q`, `Q^* N Q`, and
 `A_m = Q^* M Q / (mu_r - 1) + Q^* N Q` without constructing a dense parent
 matrix.  Its `external_field_rhs` method projects new stator or rotor-angle
-fields without rebuilding the demagnetizing operator.  `solve_frequency` uses
+fields without rebuilding the demagnetizing operator.  `SolveFrequency` uses
 that stored magnetic operator and projected excitation RHS.  It derives the
 half-space skin impedance from the stored conductivity unless an explicit SIBC
 impedance is supplied.  The direct coupled production solve keeps the

@@ -90,7 +90,7 @@ class AxisymRingResult:
         """Ring impedance divided by the mean circumference."""
         return self.terminal_impedance_ohm / (2.0 * np.pi * self.mean_radius_m)
 
-    def current_density(self):
+    def CurrentDensity(self):
         """``J_phi`` as a CoefficientFunction, at unit terminal current."""
         import ngsolve as ng
 
@@ -104,10 +104,10 @@ class AxisymRingResult:
         """``|J|^2 / (2 sigma)``: time-average watts per cubic metre."""
         import ngsolve as ng
 
-        j = self.current_density()
+        j = self.CurrentDensity()
         return (j * ng.Conj(j)).real / (2.0 * self.sigma_S_per_m)
 
-    def total_loss(self):
+    def TotalLoss(self):
         """Dissipated power in the whole ring, in watts.
 
         Integrated in the revolved volume measure -- see

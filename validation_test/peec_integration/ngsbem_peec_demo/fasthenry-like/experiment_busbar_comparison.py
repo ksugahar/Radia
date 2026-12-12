@@ -78,7 +78,7 @@ print(f"  R_dc (per-edge mean): {np.mean(solver_ngbem.R_loop)*1e6:.3f} uOhm")
 
 # DC only sweep
 t0 = time.perf_counter()
-Z_ngbem_dc = solver_ngbem.solve_frequency(freqs_test, mode='mqs')
+Z_ngbem_dc = solver_ngbem.SolveFrequency(freqs_test, mode='mqs')
 t_ngbem_dc_sweep = time.perf_counter() - t0
 
 # Dowell sweep
@@ -89,7 +89,7 @@ Zs_ngbem = make_dowell_Zs_func(
     sigma=sigma,
 )
 t0 = time.perf_counter()
-Z_ngbem_dw = solver_ngbem.solve_frequency(freqs_test, mode='mqs', Zs_func=Zs_ngbem)
+Z_ngbem_dw = solver_ngbem.SolveFrequency(freqs_test, mode='mqs', Zs_func=Zs_ngbem)
 t_ngbem_dw_sweep = time.perf_counter() - t0
 
 print(f"  Sweep DC:     {t_ngbem_dc_sweep*1e3:.1f} ms")

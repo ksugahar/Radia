@@ -116,7 +116,7 @@ def test_hdiv_vim_knowledge_requires_frequency_appropriate_sibc_routing():
     assert "EddySIBCApplicability" in coupled
     assert "assembled model identity" in coupled
     assert "within the same volumetric or SIBC regime" in coupled
-    assert "solve_frequency` rejects" in coupled
+    assert "SolveFrequency` rejects" in coupled
     assert "Rebuild the topology-aware system" in coupled
     assert "invalid extrapolation" in coupled
     assert "machine precision" in coupled

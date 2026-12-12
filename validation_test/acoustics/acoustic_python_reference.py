@@ -14,7 +14,7 @@ sys.path.insert(0, str(REPOSITORY_ROOT / "src"))
 import radia.acoustics as acoustic
 from radia.acoustics.cq import (
     _cq_grid,
-    bdf_delta,
+    BackwardDifferentiationFormulaDelta,
     ComputeSoftSphereScatteringAtComplexWaveNumber,
 )
 
@@ -65,8 +65,8 @@ def build_reference():
         "complex_wavenumber": complex_wavenumber,
         "complex_scattered": complex_scattered.reshape(-1, 1),
         "zeta": zeta,
-        "bdf1": np.asarray(bdf_delta(zeta, "BDF1")),
-        "bdf2": np.asarray(bdf_delta(zeta, "BDF2")),
+        "bdf1": np.asarray(BackwardDifferentiationFormulaDelta(zeta, "BDF1")),
+        "bdf2": np.asarray(BackwardDifferentiationFormulaDelta(zeta, "BDF2")),
     }
     for name, grid in grids.items():
         result[f"{name}_cq_radius"] = grid["cq_radius"]

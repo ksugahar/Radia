@@ -104,7 +104,7 @@ def test_parallel_plate_capacitor():
     solver = DielectricSolver()
     solver.AddDielectric(mesh_top, name='top_plate')
     solver.AddDielectric(mesh_bottom, name='bottom_plate')
-    solver.build()
+    solver.Build()
 
     P = solver.GetPMatrix()
     n = len(P)
@@ -219,7 +219,7 @@ def test_lc_circuit_with_dielectric():
 
     # Frequency sweep
     frequencies = np.logspace(6, 8, 300)  # 1 MHz to 100 MHz
-    result = solver.solve_frequency(frequencies)
+    result = solver.SolveFrequency(frequencies)
 
     # Find resonance
     idx_max = np.argmax(np.abs(result['impedance']))
@@ -300,7 +300,7 @@ def test_sphere_mesh():
     mesh.eps_r_outside = 1.0
     solver = DielectricSolver()
     solver.AddDielectric(mesh, name='sphere')
-    solver.build()
+    solver.Build()
 
     P = solver.GetPMatrix()
     print(f"\nP-matrix size: {P.shape}")
@@ -393,7 +393,7 @@ def test_inductor_with_magnetic_core():
 
     # Frequency sweep
     frequencies = np.logspace(3, 7, 100)  # 1 kHz to 10 MHz
-    result = solver.solve_frequency(frequencies)
+    result = solver.SolveFrequency(frequencies)
 
     # Check effective inductance at low frequency
     idx_low = 10  # ~1.6 kHz
@@ -512,7 +512,7 @@ def test_lc_with_magnetic_core():
 
     # Frequency sweep
     frequencies = np.logspace(5, 8, 300)  # 100 kHz to 100 MHz
-    result = solver.solve_frequency(frequencies)
+    result = solver.SolveFrequency(frequencies)
 
     # Find resonance (peak impedance)
     idx_max = np.argmax(np.abs(result['impedance']))

@@ -730,7 +730,7 @@ class EddyCurrentBEMSIBC:
 
         # Efficient frequency sweep
         freqs = np.logspace(3, 7, 50)
-        results = solver.frequency_sweep(freqs, B_ext=[0, 0, 1.0])
+        results = solver.FrequencySweep(freqs, B_ext=[0, 0, 1.0])
     """
 
     def __init__(self, mesh, sigma=5.8e7, mu_r=1.0, order=2,
@@ -1117,7 +1117,7 @@ class EddyCurrentBEMSIBC:
         """
         return self.delta
 
-    def frequency_sweep(self, freqs, B_ext=None):
+    def FrequencySweep(self, freqs, B_ext=None):
         """Efficient multi-frequency sweep.
 
         BEM operators are assembled once (in assemble()). Only the SIBC
@@ -1918,7 +1918,7 @@ class ShieldBEMSIBC:
 
         return Delta_Z
 
-    def frequency_sweep(self, freqs, A_inc_func=None):
+    def FrequencySweep(self, freqs, A_inc_func=None):
         """Multi-frequency sweep (fast: only Zs, omega change).
 
         Args:

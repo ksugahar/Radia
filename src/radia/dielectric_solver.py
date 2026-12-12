@@ -112,7 +112,7 @@ class DielectricSolver:
         >>> solver.AddDielectric(mesh, name='sphere')
         >>>
         >>> # Build P-matrix
-        >>> solver.build()
+        >>> solver.Build()
         >>>
         >>> # Get P-matrix for Loop-Star integration
         >>> P_dd = solver.GetPMatrix()
@@ -136,7 +136,7 @@ class DielectricSolver:
         self._dielectrics[name] = mesh
         self._is_built = False
 
-    def build(self, use_gauss_quadrature: bool = True, n_quad: int = 4):
+    def Build(self, use_gauss_quadrature: bool = True, n_quad: int = 4):
         """
         Build the P-matrix (potential coefficient matrix).
 
@@ -827,7 +827,7 @@ class UnifiedSurfaceSolver:
 
         return Z
 
-    def solve_frequency(self, frequencies: np.ndarray,
+    def SolveFrequency(self, frequencies: np.ndarray,
                          H_external: Optional[np.ndarray] = None) -> dict:
         """
         Solve for impedance and field quantities at given frequencies.
@@ -1051,7 +1051,7 @@ class CombinedLoopStarDielectric:
         self._n_stars_d = P_dd.shape[0]
         self._P_cd = np.asarray(P_cd) if P_cd is not None else None
 
-    def solve_frequency(self, frequencies: np.ndarray) -> dict:
+    def SolveFrequency(self, frequencies: np.ndarray) -> dict:
         """
         Solve for impedance at given frequencies.
 

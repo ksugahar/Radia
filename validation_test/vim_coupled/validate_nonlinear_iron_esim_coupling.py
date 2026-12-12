@@ -205,7 +205,7 @@ def _solve_amplitude(mixed, model, amplitude: float) -> dict[str, object]:
         "mixed_galerkin_eliminate_blocks": "volume",
     }
     linear_impedance = model.linear_impedance(FREQUENCY_HZ)
-    linear = mixed.solve_frequency(
+    linear = mixed.SolveFrequency(
         FREQUENCY_HZ,
         surface_impedance=linear_impedance,
         **solve_options,
@@ -218,7 +218,7 @@ def _solve_amplitude(mixed, model, amplitude: float) -> dict[str, object]:
         outer_relaxation=0.7,
         **solve_options,
     )
-    fixed_gram = mixed.solve_frequency(
+    fixed_gram = mixed.SolveFrequency(
         FREQUENCY_HZ,
         surface_impedance=nonlinear.surface_impedance,
         **solve_options,

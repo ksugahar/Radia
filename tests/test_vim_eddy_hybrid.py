@@ -447,7 +447,7 @@ def test_frequency_solve_applies_faraday_scale_to_stored_vector_potential_rhs():
         adjoint_coupling_scale=s,
     )
 
-    solved = coupled.solve_frequency(frequency, surface_impedance=0.0)
+    solved = coupled.SolveFrequency(frequency, surface_impedance=0.0)
 
     np.testing.assert_allclose(solved.reduced_rhs, expected_rhs)
     np.testing.assert_allclose(
@@ -463,8 +463,8 @@ def test_frequency_solve_preserves_raw_and_explicit_eddy_rhs():
         eddy_rhs_contract="vector_potential"
     )
 
-    raw_solved = raw.solve_frequency(25.0, surface_impedance=0.0)
-    explicit_solved = vector_potential.solve_frequency(
+    raw_solved = raw.SolveFrequency(25.0, surface_impedance=0.0)
+    explicit_solved = vector_potential.SolveFrequency(
         25.0,
         eddy_rhs=np.array([2.25]),
         surface_impedance=0.0,
@@ -3094,7 +3094,7 @@ def test_ngsolve_one_call_hcurl_vim_hdiv_mmm_builder_returns_mixed_system():
     assert hdiv_info["demag_hmatrix_active"] is True
     assert "ChargeGramHMatrix" in hdiv_info["demag_hmatrix_backend"]
 
-    solved = mixed.solve_frequency(100.0)
+    solved = mixed.SolveFrequency(100.0)
     assert isinstance(solved, vim.HCurlVIMHDivMMMSolution)
     assert solved.eddy_block_roles == ("bulk", "bridge", "sibc")
     assert solved.diagnostics()["eddy_block_roles"] == [

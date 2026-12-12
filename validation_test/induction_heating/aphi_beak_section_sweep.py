@@ -119,7 +119,7 @@ def shares(result, radius_mm):
     but it is a bias, not noise, and it is smallest exactly where the model
     looks most trustworthy.
     """
-    total = result.total_loss()
+    total = result.TotalLoss()
     beak = result.LossBeyond((radius_mm + BEAK_X_MM) * 1e-3)
     tip = result.LossBeyond((radius_mm + TIP_X_MM) * 1e-3)
     return total, beak / total, tip / total

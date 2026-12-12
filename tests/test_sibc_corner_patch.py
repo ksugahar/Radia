@@ -54,14 +54,14 @@ def test_interior_solve_reproduces_the_exact_round_wire():
 
     with pytest.warns(RuntimeWarning, match="unverified boundary data"):
         currents = [SolveCutPatch(face, axial_E_field=drive,
-                                    **common).total_current()
+                                    **common).TotalCurrent()
                     for drive in (0.0 + 0j, 1.0 + 0j)]
         drive = (1.0 - currents[0]) / (currents[1] - currents[0])
         patch = SolveCutPatch(face, axial_E_field=drive, **common)
     assert patch.boundary_data_error is None
 
-    assert abs(patch.total_current()) == pytest.approx(1.0, rel=1e-9)
-    resistance = 2.0 * patch.total_loss() / abs(patch.total_current()) ** 2
+    assert abs(patch.TotalCurrent()) == pytest.approx(1.0, rel=1e-9)
+    resistance = 2.0 * patch.TotalLoss() / abs(patch.TotalCurrent()) ** 2
     k = np.sqrt(-1j * omega * MU0 * sigma)
     exact = float(((k / (2.0 * math.pi * a * sigma))
                    * jv(0, k * a) / jv(1, k * a)).real)

@@ -3,7 +3,7 @@
 End-to-end physics locks for the coupled magnetization + eddy-current hybrid
 VIM (`radia.vim` `NgsolveBDMEddyBubbleVIM` -> `CoupledHDivHybridVIMSystem`),
 at the physical harmonic coupling scales (magnetic row `-K/mu0`, eddy row
-`s K^H`; `solve_frequency` defaults since commit 6ed8d39d1).
+`s K^H`; `SolveFrequency` defaults since commit 6ed8d39d1).
 
 | Lane | Reference | What it locks |
 |------|-----------|---------------|

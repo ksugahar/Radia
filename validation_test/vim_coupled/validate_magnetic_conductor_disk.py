@@ -493,7 +493,7 @@ def solve_coupled_smoke(
             hcurl_interaction_max_subtets=2048,
             **interaction_options,
         )
-    solution = mixed.solve_frequency(
+    solution = mixed.SolveFrequency(
         frequency_hz,
         solver="dense",
         surface_impedance=vim.SkinImpedance(
@@ -504,7 +504,7 @@ def solve_coupled_smoke(
     )
     stale_error = None
     try:
-        mixed.solve_frequency(10_000.0, solver="dense", surface_impedance=0.0)
+        mixed.SolveFrequency(10_000.0, solver="dense", surface_impedance=0.0)
     except ValueError as exc:
         stale_error = str(exc)
     weights = np.asarray(mixed.magnetization_basis.weights)

@@ -282,7 +282,7 @@ class CoupledPEECBody:
 
         return Delta_Z
 
-    def solve_frequency(self, freqs, printrates=False):
+    def SolveFrequency(self, freqs, printrates=False):
         """Compute coupled impedance Z_coupled(f) over a frequency range.
 
         Z_coupled = Z_PEEC + Delta_Z(omega)

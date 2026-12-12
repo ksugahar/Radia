@@ -48,15 +48,15 @@ def main():
     freqs = np.logspace(1, 6, 50)  # 10 Hz to 1 MHz
 
     t0 = time.perf_counter()
-    Z_mqs = solver.solve_frequency(freqs, mode='mqs')
+    Z_mqs = solver.SolveFrequency(freqs, mode='mqs')
     t_mqs = time.perf_counter() - t0
 
     t0 = time.perf_counter()
-    Z_full = solver.solve_frequency(freqs, mode='full')
+    Z_full = solver.SolveFrequency(freqs, mode='full')
     t_full = time.perf_counter() - t0
 
     t0 = time.perf_counter()
-    Z_stab = solver.solve_frequency(freqs, mode='stabilized')
+    Z_stab = solver.SolveFrequency(freqs, mode='stabilized')
     t_stab = time.perf_counter() - t0
 
     print(f"\nSweep times ({len(freqs)} freqs):")
@@ -71,7 +71,7 @@ def main():
         thickness=thickness,
         sigma=sigma,
     )
-    Z_mqs_dowell = solver.solve_frequency(freqs, mode='mqs', Zs_func=Zs_dowell)
+    Z_mqs_dowell = solver.SolveFrequency(freqs, mode='mqs', Zs_func=Zs_dowell)
 
     # --- Results table ---
     print(f"\n{'Freq [Hz]':>12s}  {'L_mqs [nH]':>12s}  {'L_full [nH]':>12s}  "

@@ -4,7 +4,7 @@ Protocol (2026-07-28 study): S1 calibrates ONE complex amplitude c at the
 smallest a/delta point of the mu_r=1 eddy-only sweep (it absorbs the
 reduced-basis drive/extraction amplitude convention); everything downstream is
 calibration-frozen.  S2 solves the coupled [[A_M, -K/mu0],[s K^H, Z(s)]]
-system at mu_r=100 (the solve_frequency physical scales) and compares the
+system at mu_r=100 (the SolveFrequency physical scales) and compares the
 total dipole m = int M dV + 1/2 int r x J dV against the exact alpha; S3 locks
 the vanishing DC current from a static magnetization (the s K^H fix).
 

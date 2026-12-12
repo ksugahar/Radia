@@ -111,8 +111,8 @@ def one_point(tip_x_mm, frequency, sigma, *, n_peri, maxh_over_delta, order,
         omega=outer["omega_rad_per_s"], sigma=sigma,
         maxh_conductor=maxh_over_delta * delta, maxh_air=4.0e-3,
         air_pad=air_pad_mm * 1e-3, order=order)
-    scale = 1.0 / abs(control.total_current()) ** 2
-    total = control.total_loss() * scale
+    scale = 1.0 / abs(control.TotalCurrent()) ** 2
+    total = control.TotalLoss() * scale
     beak = control.LossBeyond(beak_cut) * scale / total
     tip = control.LossBeyond(tip_cut) * scale / total
     if min(beak, tip) <= 0.0:

@@ -393,7 +393,7 @@ def solve_h1_hcurl_mixed_reference(mesh: ng.Mesh) -> dict[str, object]:
     )
     reduction = mixed.hdiv_reduction
     hdiv = reduction.fes
-    solution = mixed.solve_frequency(100.0)
+    solution = mixed.SolveFrequency(100.0)
     generation = reduction.basis_generation
     reduced_spectrum = sla.eigh(
         0.5 * (reduction.demag + reduction.demag.T),

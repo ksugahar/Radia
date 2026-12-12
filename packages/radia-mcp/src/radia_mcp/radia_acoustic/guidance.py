@@ -78,8 +78,8 @@ def acoustic_capabilities() -> dict:
         "topics": sorted(_TOPICS),
         "apis": {
             "analytic": ["soft_sphere_scattering", "rigid_sphere_scattering", "fluid_sphere_scattering", "elastic_sphere_scattering"],
-            "fsi": ["radia.acoustics.fsi.sphere_mesh", "radia.acoustics.fsi.FluidStructureInteractionDirichletToNeumannSolve"],
-            "cq": ["radia.acoustics.cq.bdf_delta", "radia.acoustics.cq.ConvolutionQuadratureSoftSphereScattering", "radia.acoustics.cq.ComputeSoftSphereScatteringAtComplexWaveNumber"],
+            "fsi": ["radia.acoustics.fsi.BuildSphereMesh", "radia.acoustics.fsi.FluidStructureInteractionDirichletToNeumannSolve"],
+            "cq": ["radia.acoustics.cq.BackwardDifferentiationFormulaDelta", "radia.acoustics.cq.ConvolutionQuadratureSoftSphereScattering", "radia.acoustics.cq.ComputeSoftSphereScatteringAtComplexWaveNumber"],
         },
         "education_solver": "ksugahar/matlab-acoustic-fembem (separate)",
     }

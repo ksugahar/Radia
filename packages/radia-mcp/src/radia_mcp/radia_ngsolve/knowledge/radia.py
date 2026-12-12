@@ -1062,7 +1062,7 @@ Surface Mesh (Netgen OCC)
   |     - P matrix: SingleLayerPotential on SurfaceL2 (capacitance)
   |     - M_LS:     div coupling (FEM, not BEM)
   |     - R:        sheet resistance from sigma, thickness
-  |     - solve_frequency() -> Z(f) = R + jwL (MQS) or full Loop-Star
+  |     - SolveFrequency() -> Z(f) = R + jwL (MQS) or full Loop-Star
   |
   +-> ShieldBEMSIBC (ngsbem_eddy.py)
   |     - BEM + SIBC for conducting shields
@@ -1098,7 +1098,7 @@ solver.Assemble()
 
 # MQS frequency sweep (10 Hz - 1 MHz)
 freqs = np.logspace(1, 6, 50)
-Z = solver.solve_frequency(freqs, mode='mqs')
+Z = solver.SolveFrequency(freqs, mode='mqs')
 L_nH = np.imag(Z) / (2 * np.pi * freqs) * 1e9
 ```
 
@@ -1423,7 +1423,7 @@ Fix requires MFIE `n x curl(SL)` (not available in ngsolve.bem).
 
 ## Loop-Star Solver Modes (FIXED 2026-02-22)
 
-NGBEMPEECSolver supports three modes via `solve_frequency(freqs, mode=...)`:
+NGBEMPEECSolver supports three modes via `SolveFrequency(freqs, mode=...)`:
 
 | Mode | System Solved | Use Case |
 |------|--------------|----------|
@@ -2848,7 +2848,7 @@ result = FastHenryParser().ParseString(inp).solve()  # L, R, Z(f)
 from radia.ngsbem_peec import NGBEMPEECSolver
 solver = NGBEMPEECSolver(mesh, order=0, sigma=5.8e7)
 solver.Assemble(intorder=6)
-Z = solver.solve_frequency(1e6)
+Z = solver.SolveFrequency(1e6)
 ```
 - Surface current captures skin/proximity effects
 - Eddy current: scalar FEM-BEM (mu_r=1) or vector FEM-BEM (any mu_r)

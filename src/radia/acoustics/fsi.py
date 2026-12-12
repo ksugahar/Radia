@@ -115,7 +115,7 @@ def _ng_to_scipy(mat):
                          shape=(mat.height, mat.width))
 
 
-def sphere_mesh(radius=1.0, maxh=0.4):
+def BuildSphereMesh(radius=1.0, maxh=0.4):
     """A sphere volume tet mesh (boundary face named 'gamma') for the FSI solve."""
     from netgen.occ import OCCGeometry, Sphere
     from ngsolve import Mesh

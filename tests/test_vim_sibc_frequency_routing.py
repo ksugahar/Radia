@@ -75,14 +75,14 @@ def test_frequency_route_reports_same_regime_and_crossing():
 def test_frequency_solve_allows_same_route_but_rejects_stale_model():
     system = _single_mode_system(_volumetric_gate())
 
-    solved = system.solve_frequency(200.0, surface_impedance=0.0)
+    solved = system.SolveFrequency(200.0, surface_impedance=0.0)
 
     assert np.all(np.isfinite(solved.reduced_solution))
     with pytest.raises(
         ValueError,
         match="frequency sweep crosses the assembled eddy-model route",
     ):
-        system.solve_frequency(10_000.0, surface_impedance=0.0)
+        system.SolveFrequency(10_000.0, surface_impedance=0.0)
 
 
 def test_coupled_diagnostics_preserve_frequency_gate():

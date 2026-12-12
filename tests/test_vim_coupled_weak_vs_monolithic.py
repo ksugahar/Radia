@@ -2,7 +2,7 @@
 HDiv-MMM x HCurl-VIM system, at the PHYSICAL harmonic coupling scales.
 
 The stored coupling block is the mutual-energy matrix K_ij = int M_i.B[J_j] dV;
-solve_frequency applies the physical scales that follow from it and from the
+SolveFrequency applies the physical scales that follow from it and from the
 reciprocity int J_j.A_M[M_i] dV = K_ij:
 
     magnetic row  U = -K/mu0    (the currents' H-field, -<M_i, H_J>)
@@ -14,7 +14,7 @@ mu_r=100 transition tracks the exact polarizability).
 
 Locks:
 1. INDEPENDENT block reconstruction: [[A_M U],[L Z(s)]] rebuilt from the
-   public parts must reproduce solve_frequency's solution -- pins
+   public parts must reproduce SolveFrequency's solution -- pins
    s = j*2*pi*f, the SIBC surface term Zs = SkinImpedance(s, sigma), and the
    physical coupling scales.  A sign / transpose / scale drift breaks it.
 2. The production-style SEQUENTIAL weak iteration (block Gauss-Seidel:
@@ -82,7 +82,7 @@ def coupled():
             port_vector_potentials=(swirl_vector_potential,),
             coupling_kernel_epsilon=0.1,
         )
-        solution = mixed.solve_frequency(FREQ)
+        solution = mixed.SolveFrequency(FREQ)
     return mixed, solution
 
 
@@ -96,7 +96,7 @@ def _blocks_and_rhs(mixed, s):
     b_M = np.asarray(mixed.magnetic_rhs).reshape(A_M.shape[0], -1)
     b_J = np.asarray(mixed.eddy_rhs).reshape(Z.shape[0], -1)
     if mixed.eddy_rhs_contract == "vector_potential":
-        # The stored projection is <J, A_ext>; solve_frequency applies
+        # The stored projection is <J, A_ext>; SolveFrequency applies
         # Faraday's law before solving the physical harmonic system.
         b_J = -s * b_J
     return A_M, U, L, Z, b_M, b_J

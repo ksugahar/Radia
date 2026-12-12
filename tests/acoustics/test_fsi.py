@@ -20,7 +20,7 @@ def _rel(a, b):
 
 def test_p2_more_accurate_than_p1_on_same_mesh():
     with TaskManager():
-        mesh = fsi.sphere_mesh(R, maxh=0.4)
+        mesh = fsi.BuildSphereMesh(R, maxh=0.4)
         far = ElasticSphereScattering(K, R, OBS, longitudinal_speed=2.0,
                                         shear_speed=1.0, density_ratio=1.5)["scattered"]
         s1 = fsi.FluidStructureInteractionDirichletToNeumannSolve(mesh, K, order=1, obs=OBS)
@@ -36,7 +36,7 @@ def test_p2_more_accurate_than_p1_on_same_mesh():
 
 def test_stiff_limit_approaches_rigid_sphere():
     with TaskManager():
-        mesh = fsi.sphere_mesh(R, maxh=0.32)
+        mesh = fsi.BuildSphereMesh(R, maxh=0.32)
         s = fsi.FluidStructureInteractionDirichletToNeumannSolve(mesh, K, cL=50.0, cT=25.0, rho_s=50.0, order=2, obs=OBS)
         rig = RigidSphereScattering(K, R, OBS)["scattered"]
     # a very stiff/heavy elastic sphere radiates like a sound-hard sphere

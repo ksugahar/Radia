@@ -455,7 +455,7 @@ def demo_skin_effect():
         conductor_width=conductor_width
     )
 
-    result_dowell = solver_dowell.solve_frequency(frequencies)
+    result_dowell = solver_dowell.SolveFrequency(frequencies)
     R_dowell = result_dowell['resistance']
     L_dowell = result_dowell['inductance']
 
@@ -472,7 +472,7 @@ def demo_skin_effect():
         conductor_height=conductor_height
     )
 
-    result_sibc = solver_sibc.solve_frequency(frequencies)
+    result_sibc = solver_sibc.SolveFrequency(frequencies)
     R_sibc = result_sibc['resistance']
 
     # Test 3: No skin effect (reference)
@@ -481,7 +481,7 @@ def demo_skin_effect():
         L=np.array([[L1]]),
         R=np.array([[R_dc]])
     )
-    result_noskin = solver_noskin.solve_frequency(frequencies)
+    result_noskin = solver_noskin.SolveFrequency(frequencies)
     R_noskin = result_noskin['resistance']
     L_noskin = result_noskin['inductance']
 

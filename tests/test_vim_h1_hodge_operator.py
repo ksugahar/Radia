@@ -147,7 +147,7 @@ def test_h1_hodge_bdm2_reduction_feeds_hcurl_eddy_bubble_on_mapped_hexes():
                 cross_only=False,
             ),
         )
-        solution = mixed.solve_frequency(100.0)
+        solution = mixed.SolveFrequency(100.0)
 
     reduction = mixed.hdiv_reduction
     generation = reduction.basis_generation

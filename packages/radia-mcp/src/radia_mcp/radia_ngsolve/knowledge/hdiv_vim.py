@@ -93,7 +93,7 @@ supplied BDM or `RT=True` comparison space is required.
 The eddy-bubble reduction is face- and topology-aware.  Bulk response modes,
 conductive-graph cycle/bridge modes, and surface-Omega modes are retained as
 separate blocks.  Only conductor faces touching air are SIBC faces; internal
-conductor-conductor faces are not SIBC.  `solve_frequency` reconstructs parent
+conductor-conductor faces are not SIBC.  `SolveFrequency` reconstructs parent
 HCurl `T`, parent BDM magnetization, sampled currents in every retained block,
 average Joule loss, and residuals.  `solution.eddy_flux_density(points)` sums
 the quasi-static Biot--Savart field of bulk, bridge, and SIBC currents; pass a
@@ -172,7 +172,7 @@ result JSON.
 that can be reused across an arbitrary frequency sweep.  The gate is carried
 from `TopologyAwareHybridVIM` into `CoupledHDivHybridVIMSystem`.  A frequency
 solve may move within the same volumetric or SIBC regime, but
-`solve_frequency` rejects a point whose thickness/skin-depth and curvature
+`SolveFrequency` rejects a point whose thickness/skin-depth and curvature
 test changes the selected route.  Rebuild the topology-aware system at that
 frequency so the retained volume and surface bases match the physics model.
 

@@ -21,7 +21,7 @@ Public API (readable SciPy analytical references, intentionally not native):
 Submodules (need NGSolve / ngsolve.bem, import explicitly):
   radia.acoustics.fsi        -- elastic fluid-structure interaction coupled solve
                                 (NGSolve VectorH1(order=p) interior + spherical DtN
-                                exterior); fsi.FluidStructureInteractionDirichletToNeumannSolve, fsi.sphere_mesh.
+                                exterior); fsi.FluidStructureInteractionDirichletToNeumannSolve, fsi.BuildSphereMesh.
   radia.acoustics.cq         -- Lubich convolution-quadrature time-domain sound-soft
                                 BEM (ngsolve.bem Helmholtz single layer at complex
                                 kappa); cq.ConvolutionQuadratureSoftSphereScattering,
