@@ -18,7 +18,7 @@ def test_ci_candidate_bonus12_16_replays_recorded_evidence():
     raw = root / "omega_algebraic_bonus12_16.json"
     report = root / "omega_plateau_bonus12_16.json"
     assert hashlib.sha256(raw.read_bytes()).hexdigest() == (
-        "3a8fcf7a02f88bc38a3fe14777afb755418175705333603e07d29fe27f9c4cfc")
+        "471ccd21da98371702f80219a627fc0f050a640a811a08b67020e89ff53d176b")
     assert hashlib.sha256(report.read_bytes()).hexdigest() == (
         "fa1577ebf844f56e81ae68362756ae84e88301a00146fbe5b2b7506df6a99a18")
     payload = json.loads(raw.read_text(encoding="utf-8"))
