@@ -19,7 +19,7 @@ STEP ─ fin_sweep.fin_graph_from_step ─ assemble_experimental_fin_peec ─ �
         └ 断面解析（フィン・先端・探針）                                  ▼
                                    coil_data = {source_type:"filament", paths:[枝], I_fil:I_b, ...}
                                                                        │
-                       既存: VectorPotentialFromFilaments / phi_inc / Biot-Savart / export_filaments_msh
+                       既存: VectorPotentialFromFilaments / phi_inc / Biot-Savart / ExportFilamentsGmshMesh
                                                                        ▼
                                           ワーク BEM-SIBC（weak）→ qsurf.sol → IH 作用素
 ```
@@ -38,7 +38,7 @@ STEP ─ fin_sweep.fin_graph_from_step ─ assemble_experimental_fin_peec ─ �
 | 追加 | — | `fin_sweep`（station ごとのフィン検出）、`fin_metrics`（分担・重心・探針 H） |
 
 下流で「レーン = 全長で 1 電流」を前提にした箇所は `_export_coil_msh_viz` の
-`export_filaments_msh` を含めて無い（すべて `paths × I_fil` を独立に積分する）。
+`ExportFilamentsGmshMesh` を含めて無い（すべて `paths × I_fil` を独立に積分する）。
 `peec_coupled_bem_solver`（strong）は K×K bundle の `R_f, L_f` を前提にするので、
 `fin-surface` は **weak のみ**。strong は明示的に拒否する（gate 4 まで）。
 

@@ -153,7 +153,7 @@ def _solve_weak_peec_gpu(args, cli):
     if args.msh_output:
         from radia.gmsh_post_export import GmshPostExport
         post = GmshPostExport(body,boundary=True)
-        post.add_scalar_field("q_surf_W_per_m2",heat)
+        post.AddScalarField("q_surf_W_per_m2",heat)
         post.write(args.msh_output)
         mesh_output = str(args.msh_output)
     areas = .5*np.linalg.norm(np.cross(xyz[triangles[:,1]]-xyz[triangles[:,0]],

@@ -299,7 +299,7 @@ def main():
     def hodge(b):
         if b not in hodge_cache:
             with ng.TaskManager():
-                hodge_cache[b] = ks.project_source_total_hodge(
+                hodge_cache[b] = ks.ProjectSourceTotalHodge(
                     mesh, h_s, ("iron",), order=order, bonus_intorder=b)
         return hodge_cache[b]
 

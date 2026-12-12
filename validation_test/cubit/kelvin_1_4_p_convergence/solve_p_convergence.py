@@ -52,10 +52,10 @@ def solve_at_order(vol_path, order, mu_r=100.0, H0=1.0, R_kelvin=0.20):
     print(f"  boundaries={mesh.GetBoundaries()}")
 
     # The exported .vol carries the Kelvin pairs; nothing is paired here.
-    from radia.kelvin_identify_ngsolve import detect_kelvin_offset, has_kelvin_identification
+    from radia.kelvin_identify_ngsolve import detect_kelvin_offset, HasKelvinIdentification
     offset = detect_kelvin_offset(mesh)
     print(f"  detect_kelvin_offset = {offset}")
-    if not has_kelvin_identification(mesh):
+    if not HasKelvinIdentification(mesh):
         raise RuntimeError(f"{vol_path}: the .vol does not pair kelvin_int with kelvin_ext; "
                            "export it with the Kelvin pairs")
     print(f"  Kelvin pairs in .vol: {len(mesh.ngmesh.GetIdentifications())}")
@@ -87,9 +87,9 @@ def solve_at_order(vol_path, order, mu_r=100.0, H0=1.0, R_kelvin=0.20):
     # 3D_sphere_with_Kelvin.py setup.
     sys.path.insert(0, os.path.join(os.path.dirname(__file__),
                                      "..", "..", "..", "src", "radia"))
-    from kelvin_source import (KelvinPermeabilityFactor, build_material_cf)
+    from kelvin_source import (KelvinPermeabilityFactor, BuildMaterialCoefficientFunction)
     mu_kelvin_factor = KelvinPermeabilityFactor(center=tuple(offset), radius=R_kelvin, coefficient=True)
-    mu_cf = build_material_cf(
+    mu_cf = BuildMaterialCoefficientFunction(
         mesh, mu0, mu_kelvin_factor,
         outer_keyword="kelvin",
         overrides={"magnetic": mu_r * mu0},

@@ -62,7 +62,7 @@ def main():
     sys.modules['radia'] = namespace
     from radia.kelvin_material import MU_0
     from radia.kelvin_solver import solve_magnetostatic_mixed_total_reduced_omega_kelvin as solve
-    from radia.kelvin_star import RoundedDiskBoundary, SphereBoundary, star_kelvin_map, star_kelvin_mu_cf, star_kelvin_physical_h
+    from radia.kelvin_star import RoundedDiskBoundary, SphereBoundary, StarKelvinMap, StarKelvinMuCoefficientFunction, EvaluateStarKelvinPhysicalMagneticField
     boundary = {'sphere': SphereBoundary(.3), 'disk': RoundedDiskBoundary(.2, .1), 'thin-disk': RoundedDiskBoundary(.25, .05)}[args.shape]
     mu_r, iron_radius, center = 100.0, 0.07, (0.9, 0.0, 0.0)
     start = time.perf_counter()
@@ -102,7 +102,7 @@ def main():
             source = ng.GridFunction(space)
             source.Set(-ng.z)
             zero = ng.GridFunction(space)
-            mu = star_kelvin_mu_cf(mesh, boundary, center, mu_r_by_material={'iron': mu_r})
+            mu = StarKelvinMuCoefficientFunction(mesh, boundary, center, mu_r_by_material={'iron': mu_r})
             result = solve(mesh, ng.CF((0, 0, 1)), source, 1.0, center, mu_cf=mu, reduced_materials=('air',), total_materials=('iron', 'kelvin'),
                            interface_boundary='interface', kelvin_interface_boundary='kelvin_int', reduced_normal_flux=MU_0*ng.specialcf.normal(3)[2],
                            reduced_flux_boundary='kelvin_int', kelvin_source_potential=zero, order=args.order)
@@ -113,9 +113,9 @@ def main():
         actual = np.array([np.array(result['H_cf'](mesh(*point))) for point in points])
         exact = np.array([exact_h(point, mu_r, iron_radius) for point in points])
         far = np.array([(0.6, 0.0, 0.1), (0.2, 0.5, 0.2), (0.0, 0.1, 0.45), (1.2, 0.5, 0.8)])
-        computational = star_kelvin_map(far, boundary, (0.0, 0.0, 0.0)) + np.asarray(center)
+        computational = StarKelvinMap(far, boundary, (0.0, 0.0, 0.0)) + np.asarray(center)
         comp_h = np.array([np.array(result['H_cf'](mesh(*point))) for point in computational])
-        recovered = star_kelvin_physical_h(comp_h, computational, boundary, center)
+        recovered = EvaluateStarKelvinPhysicalMagneticField(comp_h, computational, boundary, center)
         reaction = np.array([exact_reaction(point, mu_r, iron_radius) for point in far])
         record.update(elements=mesh.ne, dofs=int(result.get('ndof', 0)) if isinstance(result.get('ndof', 0), int) else None, points=points, actual_H=actual.tolist(), exact_H=exact.tolist(),
                       relative_rms=float(np.linalg.norm(actual - exact)/np.linalg.norm(exact)),

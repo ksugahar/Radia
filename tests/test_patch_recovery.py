@@ -102,7 +102,7 @@ def test_degenerate_tetrahedra_are_rejected():
 def test_condensed_solver_recovery_keeps_solution_and_source():
     import ngsolve as ng
     from netgen.occ import Box, Glue, OCCGeometry, Pnt, X
-    from radia.kelvin_solver import solve_magnetostatic_matching_trace_total_reduced_omega
+    from radia.kelvin_solver import SolveMagnetostaticMatchingTraceTotalReducedOmega
 
     left = Box(Pnt(-1, -1, -1), Pnt(0, 1, 1)); left.mat('reduced')
     right = Box(Pnt(0, -1, -1), Pnt(1, 1, 1)); right.mat('total')
@@ -113,7 +113,7 @@ def test_condensed_solver_recovery_keeps_solution_and_source():
     mesh = ng.Mesh(OCCGeometry(Glue([left, right])).GenerateMesh(maxh=.4))
     trace = ng.GridFunction(ng.H1(mesh, order=1, definedon=mesh.Boundaries('interface')))
     with ng.TaskManager():
-        result = solve_magnetostatic_matching_trace_total_reduced_omega(
+        result = SolveMagnetostaticMatchingTraceTotalReducedOmega(
             mesh, ng.CF((1, 0, 0)), trace, reduced_materials=('reduced',),
             total_materials=('total',), interface_boundary='interface',
             dirichlet_boundary='fixed', order=1, inverse='sparsecholesky',

@@ -22,7 +22,7 @@ The dimension b1 is topological (metric-independent), so the identity-star Lapla
 a valid closed-non-exact representative in each class -- exactly what a T-Omega scalar-potential "cut" or a
 loop basis needs (the period/circulation is what matters, not the metric shape).
 
-The harmonic cochains are realised as HCurl(order=0) GridFunctions (``cohomology_basis``) and normalised to
+The harmonic cochains are realised as HCurl(order=0) GridFunctions (``CohomologyBasis``) and normalised to
 UNIT CIRCULATION around a homology-generator basis (so each h_k carries one ampere-turn of one loop), using a
 spanning-tree gauge + cotree-period construction -- again no Gmsh.
 
@@ -31,10 +31,10 @@ basis function is curl-free (||curl h||/||h|| ~ 1e-13), has unit circulation aro
 a contractible loop; the two-hole period matrix is a non-singular "one loop per hole" permutation.
 
 Public API:
-    chain_complex(mesh)                 -> (G, Curl, eidx, EI, V, E, F)   sparse d0, d1 + edge tables
-    betti_numbers(mesh)                 -> (b0, b1)
+    ChainComplex(mesh)                 -> (G, Curl, eidx, EI, V, E, F)   sparse d0, d1 + edge tables
+    BettiNumbers(mesh)                 -> (b0, b1)
     cohomology(mesh)                    -> (b1, harm, ctx, vals)          raw harmonic 1-cochains (E x b1)
-    cohomology_basis(mesh, ...)         -> (basis, b1, fes, ctx, loops)   HCurl(order=0) unit-circulation h_k
+    CohomologyBasis(mesh, ...)         -> (basis, b1, fes, ctx, loops)   HCurl(order=0) unit-circulation h_k
     circulation(h, mesh, cx, cy, rho)   -> oint h.dl around a test circle (validation helper)
 
 This is the order-0 (Whitney) realisation; it is the topology engine the T-Omega ``CohomologyCutSolver`` is
@@ -48,9 +48,9 @@ import scipy.sparse.linalg as spla
 import scipy.linalg as sla
 import ngsolve as ng
 
-__all__ = ["chain_complex", "betti_numbers", "cohomology", "cohomology_basis", "circulation",
-           "surface_chain_complex", "surface_cohomology", "surface_fundamental_cycles",
-           "surface_homology_loops"]
+__all__ = ["ChainComplex", "BettiNumbers", "cohomology", "CohomologyBasis", "circulation",
+           "SurfaceChainComplex", "SurfaceCohomology", "SurfaceFundamentalCycles",
+           "SurfaceHomologyLoops"]
 
 
 def _assemble_d0_d1(V, EI, FI, eidx):
@@ -72,7 +72,7 @@ def _assemble_d0_d1(V, EI, FI, eidx):
 
 def _harmonic_cochains(ctx, maxgen, tol):
     """Nullspace of the combinatorial Hodge Laplacian L1 = G G^T + Curl^T Curl
-    (shared by ``cohomology`` and ``surface_cohomology``).  Returns
+    (shared by ``cohomology`` and ``SurfaceCohomology``).  Returns
     ``(b1, harm, vals)``."""
     G, Curl, eidx, EI, V, E, F = ctx
     assert abs(Curl @ G).sum() < 1e-9, "Curl.G != 0 -- orientation bug in the chain complex"
@@ -95,7 +95,7 @@ def _harmonic_cochains(ctx, maxgen, tol):
     return b1, harm, vals
 
 
-def chain_complex(mesh):
+def ChainComplex(mesh):
     """Build d0=G (E x V) and d1=Curl (F x E) of the tet mesh in the canonical sorted-vertex orientation.
 
     Edges (6 per tet) and faces (4 per tet) are enumerated FROM THE TETS and deduped by sorted-vertex key --
@@ -121,10 +121,10 @@ def chain_complex(mesh):
     return G, Curl, eidx, EI, V, len(EI), len(FI)
 
 
-def surface_chain_complex(tris, nv=None):
+def SurfaceChainComplex(tris, nv=None):
     """Build d0=G and d1=Curl of a TRIANGULATED SURFACE (pure arrays, no NGSolve mesh).
 
-    The triangle-surface counterpart of ``chain_complex``: C0 = vertices, C1 = edges, C2 = the triangles
+    The triangle-surface counterpart of ``ChainComplex``: C0 = vertices, C1 = edges, C2 = the triangles
     themselves, in the same canonical sorted-vertex orientation (so ``Curl @ G == 0`` by construction).
     The complex is combinatorial -- only connectivity enters, no coordinates.  For a CLOSED orientable
     surface, dim H^1 = b1 = 2 * genus.
@@ -134,7 +134,7 @@ def surface_chain_complex(tris, nv=None):
         nv: vertex-id space size (default ``tris.max() + 1``); pass the mesh vertex count when isolated
             vertices must keep their ids.
 
-    Returns ``(G, Curl, eidx, EI, V, E, F)`` exactly like ``chain_complex``.
+    Returns ``(G, Curl, eidx, EI, V, E, F)`` exactly like ``ChainComplex``.
     """
     tris = np.asarray(tris, dtype=np.int64)
     V = int(nv) if nv is not None else int(tris.max()) + 1
@@ -161,22 +161,22 @@ def cohomology(mesh, maxgen=24, tol=1e-4):
     values in the canonical orientation), ``ctx = (G, Curl, eidx, EI, V, E, F)``, ``vals`` the smallest
     eigenvalues (for inspecting the spectral gap).  The CALLER opens ``with ng.TaskManager():`` if desired.
     """
-    ctx = chain_complex(mesh)
+    ctx = ChainComplex(mesh)
     b1, harm, vals = _harmonic_cochains(ctx, maxgen, tol)
     return b1, harm, ctx, vals
 
 
-def surface_cohomology(tris, nv=None, maxgen=24, tol=1e-4):
+def SurfaceCohomology(tris, nv=None, maxgen=24, tol=1e-4):
     """First cohomology of a triangulated surface (b1 = 2*genus for closed orientable) -- the surface
     counterpart of ``cohomology``.  Pure numpy/scipy: same combinatorial Hodge-Laplacian nullspace, on the
-    ``surface_chain_complex``.  Returns ``(b1, harm, ctx, vals)``.
+    ``SurfaceChainComplex``.  Returns ``(b1, harm, ctx, vals)``.
     """
-    ctx = surface_chain_complex(tris, nv)
+    ctx = SurfaceChainComplex(tris, nv)
     b1, harm, vals = _harmonic_cochains(ctx, maxgen, tol)
     return b1, harm, ctx, vals
 
 
-def surface_fundamental_cycles(tris, nv=None, maxgen=24, tol=1e-4):
+def SurfaceFundamentalCycles(tris, nv=None, maxgen=24, tol=1e-4):
     """Harmonic periods over ALL cotree fundamental cycles of a triangulated surface, plus an expander.
 
     Every cotree edge closes a FUNDAMENTAL CYCLE through the spanning tree -- always a simple vertex loop --
@@ -192,7 +192,7 @@ def surface_fundamental_cycles(tris, nv=None, maxgen=24, tol=1e-4):
       * ``expand(k) -> [v0, v1, ...]`` : vertex loop (implicitly closed) of fundamental cycle ``k``.
       * ``cotree``  : the cycles' cotree edge indices into the complex's ``EI``.
     """
-    b1, harm, ctx, _vals = surface_cohomology(tris, nv, maxgen, tol)
+    b1, harm, ctx, _vals = SurfaceCohomology(tris, nv, maxgen, tol)
     V, EI = ctx[4], ctx[3]
     if b1 == 0:
         return 0, np.zeros((0, 0)), None, []
@@ -229,7 +229,7 @@ def surface_fundamental_cycles(tris, nv=None, maxgen=24, tol=1e-4):
     return b1, Pi, expand, cotree
 
 
-def surface_homology_loops(tris, nv=None):
+def SurfaceHomologyLoops(tris, nv=None):
     """Vertex-cycle representatives of a homology-generator basis of a triangulated surface.
 
     Returns a list of b1 (= 2*genus, closed orientable) vertex loops, each a list of vertex ids that is
@@ -240,19 +240,19 @@ def surface_homology_loops(tris, nv=None):
     NOTE: the representatives are only guaranteed INDEPENDENT, not class-pure (a genus-1 basis may come out
     as {toroidal+poloidal, poloidal}).  A caller that needs a PRESCRIBED class (e.g. the pure toroidal cut of
     the ``radia.bem_loop_extension`` loop DOF) should classify all fundamental cycles via
-    ``surface_fundamental_cycles`` instead.  This is the surface H^1 sibling of the volume
-    ``cohomology_basis`` the T-Omega cut consumes.
+    ``SurfaceFundamentalCycles`` instead.  This is the surface H^1 sibling of the volume
+    ``CohomologyBasis`` the T-Omega cut consumes.
     """
-    b1, Pi, expand, _cotree = surface_fundamental_cycles(tris, nv)
+    b1, Pi, expand, _cotree = SurfaceFundamentalCycles(tris, nv)
     if b1 == 0:
         return []
     _, _, piv = sla.qr(Pi.T, pivoting=True, mode="economic")   # most-independent cotree rows first
     return [expand(k) for k in piv[:b1]]
 
 
-def betti_numbers(mesh):
+def BettiNumbers(mesh):
     """Return ``(b0, b1)`` -- number of connected components and number of independent loops."""
-    G, Curl, eidx, EI, V, E, F = chain_complex(mesh)
+    G, Curl, eidx, EI, V, E, F = ChainComplex(mesh)
     parent = list(range(V))
 
     def find(a):
@@ -311,7 +311,7 @@ def _periods(harm, V, EI):
     return Pi, cotree
 
 
-def cohomology_basis(mesh, unit_circulation=True):
+def CohomologyBasis(mesh, unit_circulation=True):
     """Realise the harmonic 1-cochains as HCurl(order=0) GridFunctions ``h_k`` -- the cohomology basis the
     T-Omega scalar-potential cut needs.  They are curl-free (the sorted-vertex orientation matches NGSolve's
     HCurl order-0 lo->hi edge convention, so the discrete curl vanishes).  With ``unit_circulation`` the basis
@@ -375,7 +375,7 @@ if __name__ == "__main__":
 
     print("\n--- HCurl basis, UNIT-normalised (washer) ---")
     mesh = ng.Mesh(OCCGeometry(cyl(-0.015, 0.05, 0.03) - cyl(-0.025, 0.02, 0.05)).GenerateMesh(maxh=0.02))
-    basis, b1, fes, ctx, loops = cohomology_basis(mesh)
+    basis, b1, fes, ctx, loops = CohomologyBasis(mesh)
     h = basis[0]
     curl_rel = (np.sqrt(ng.Integrate(ng.InnerProduct(ng.curl(h), ng.curl(h)), mesh))
                 / np.sqrt(ng.Integrate(ng.InnerProduct(h, h), mesh)))
@@ -386,7 +386,7 @@ if __name__ == "__main__":
 
     print("--- two-hole period matrix (one loop per hole?) ---")
     mesh2 = ng.Mesh(OCCGeometry(twohole).GenerateMesh(maxh=0.02))
-    basis2, b12, _, _, _ = cohomology_basis(mesh2)
+    basis2, b12, _, _, _ = CohomologyBasis(mesh2)
     P = np.array([[circulation(basis2[k], mesh2, cx, 0.0, 0.026) for cx in (-0.04, 0.04)]
                   for k in range(b12)])
     print(f"   det(period matrix) = {np.linalg.det(P):+.4f} (non-singular separates the holes)")

@@ -7,8 +7,8 @@ already loaded, WITHOUT going through the Cubit panel launcher or
 re-running OCC `Identify(IdentificationType.PERIODIC)`.
 
 Public API: `radia.kelvin_identify_ngsolve` (also re-exported at
-`radia.add_kelvin_identification`, `radia.detect_kelvin_offset`,
-`radia.has_kelvin_identification`).
+`radia.AddKelvinIdentification`, `radia.detect_kelvin_offset`,
+`radia.HasKelvinIdentification`).
 """
 
 from .kelvin import KELVIN_CURVED_GEOMETRY
@@ -29,7 +29,7 @@ open-boundary truncation.  Reaching this state typically means:
     stays the independent check of those pairs (same pairs on a stripped
     copy) and the route for a `.vol` that has labels but no pairs.
     `calc_fem_kelvin` / `calc_fem_coilmesh` call
-    `radia.kelvin_identify_ngsolve.ensure_kelvin_identification`, which
+    `radia.kelvin_identify_ngsolve.EnsureKelvinIdentification`, which
     pairs such a flat mesh after load and refuses curved or partly
     identified meshes.
   - The mesh came from somewhere outside the Cubit panel pipeline --
@@ -43,10 +43,10 @@ open-boundary truncation.  Reaching this state typically means:
 
 ```python
 from ngsolve import Mesh
-from radia import add_kelvin_identification
+from radia import AddKelvinIdentification
 
 mesh = Mesh("my_model.vol")              # has kelvin_int / kelvin_ext labels
-info = add_kelvin_identification(mesh)   # auto-detects offset + pairs vertices
+info = AddKelvinIdentification(mesh)   # auto-detects offset + pairs vertices
 print(f"Added {info['n_pairs']} pairs, max_dist={info['max_dist']:.2e} m")
 ```
 
@@ -72,7 +72,7 @@ supported** -- Netgen produces different vertex distributions on
 each surface, the Hungarian pairing gives garbage pairs, and the
 resulting Periodic FES does not couple.
 
-To diagnose: after calling `add_kelvin_identification`, inspect
+To diagnose: after calling `AddKelvinIdentification`, inspect
 `info["n_unmatched"]`:
   - `0`  -> full 1:1 coverage (good)
   - `>0` -> partial coverage; the open-boundary truncation will be
@@ -81,12 +81,12 @@ To diagnose: after calling `add_kelvin_identification`, inspect
 """
 
 API = """
-# API: `radia.add_kelvin_identification(mesh, ...)`
+# API: `radia.AddKelvinIdentification(mesh, ...)`
 
 ## Signature
 
 ```python
-def add_kelvin_identification(
+def AddKelvinIdentification(
     mesh,                                    # ngsolve.Mesh
     kelvin_offset=None,                      # auto-detected if None
     *,
@@ -137,9 +137,9 @@ WORKFLOW = """
 ## Step 0: Pre-flight check (optional but recommended)
 
 ```python
-from radia import has_kelvin_identification, detect_kelvin_offset
+from radia import HasKelvinIdentification, detect_kelvin_offset
 
-if has_kelvin_identification(mesh):
+if HasKelvinIdentification(mesh):
     print("Mesh already has identifications -- nothing to do.")
 else:
     offset = detect_kelvin_offset(mesh)
@@ -149,8 +149,8 @@ else:
 ## Step 1: Add identifications
 
 ```python
-from radia import add_kelvin_identification
-info = add_kelvin_identification(mesh)
+from radia import AddKelvinIdentification
+info = AddKelvinIdentification(mesh)
 assert info["n_unmatched"] == 0, (
     f"Partial 1:1 coverage ({info['n_unmatched']} unmatched).  "
     f"The two Kelvin surfaces are NOT a rigid translate of each "
@@ -190,10 +190,10 @@ SNIPPET = """
 
 ```python
 from ngsolve import Mesh, H1, Periodic
-from radia import add_kelvin_identification
+from radia import AddKelvinIdentification
 
 mesh = Mesh("model_with_kelvin_int_kelvin_ext.vol")
-info = add_kelvin_identification(mesh)
+info = AddKelvinIdentification(mesh)
 print(f"[kelvin] {info['n_pairs']} pairs, max_dist={info['max_dist']:.2e}, "
       f"unmatched={info['n_unmatched']}")
 assert info["n_unmatched"] == 0, "Mesh is not 1:1; rebuild via Cubit/OCC."

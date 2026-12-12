@@ -397,9 +397,9 @@ def _export_gmsh(
     root.mkdir(parents=True, exist_ok=True)
     msh = root / f"{basename}.msh"
     post = GmshPostExport(mesh)
-    post.add_scalar_field(potential_name, gfu)
-    post.add_scalar_field("B_magnitude", sqrt(InnerProduct(field, field)))
-    post.add_vector_field(
+    post.AddScalarField(potential_name, gfu)
+    post.AddScalarField("B_magnitude", sqrt(InnerProduct(field, field)))
+    post.AddVectorField(
         "B_vector",
         CoefficientFunction((field[0], field[1], 0.0)),
     )

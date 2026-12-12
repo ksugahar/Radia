@@ -147,8 +147,8 @@ class TestComputeBFieldCF:
         with tempfile.TemporaryDirectory() as tmpdir:
             msh_file = os.path.join(tmpdir, "test_B.msh")
             post = GmshPostExport(mesh_vol)
-            post.add_vector_field("B", gf_B)
-            post.add_scalar_field("|B|", Norm(gf_B))
+            post.AddVectorField("B", gf_B)
+            post.AddScalarField("|B|", Norm(gf_B))
             post.write(msh_file)
 
             assert os.path.exists(msh_file)

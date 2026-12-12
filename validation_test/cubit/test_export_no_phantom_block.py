@@ -15,7 +15,7 @@ in Cubit's database as a side effect, with id ~ K+1.  Downstream
 parse_cubit_list("volume", "in block K+1") then errors because the
 phantom block has no volume membership.
 
-Fix: src/cubit_plugin/MeshData.cpp:extract_elements -- take a snapshot
+Fix: src/cubit_plugin/MeshData.cpp:ExtractElements -- take a snapshot
 of CubitInterface::parse_cubit_list("block", "all") BEFORE the
 side-effecting iface->get_block_list call, and skip block IDs not in
 the snapshot.

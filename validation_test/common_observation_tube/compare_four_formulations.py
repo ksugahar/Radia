@@ -330,13 +330,13 @@ def omega_reduced_omega_engine(order=2):
         y,
     )
 
-    from radia.kelvin_source import build_material_cf, KelvinPermeabilityFactor
+    from radia.kelvin_source import BuildMaterialCoefficientFunction, KelvinPermeabilityFactor
 
     radius = 0.12
     offset = (0.30, 0.0, 0.0)
     mesh = build_omega_kelvin_mesh(radius, offset)
     mesh.Curve(order)
-    mu = build_material_cf(
+    mu = BuildMaterialCoefficientFunction(
         mesh,
         MU0,
         KelvinPermeabilityFactor(center=offset, radius=radius, coefficient=True),

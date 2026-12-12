@@ -42,7 +42,7 @@ def main():
     namespace = types.ModuleType('radia')
     namespace.__path__ = [str(root)]
     sys.modules['radia'] = namespace
-    from radia.kelvin_solver import solve_magnetostatic_matching_trace_total_reduced_omega as solve
+    from radia.kelvin_solver import SolveMagnetostaticMatchingTraceTotalReducedOmega as solve
     ng.SetNumThreads(1)
     result = dict(schema='mixed-omega.csr-backend-probe.v1', passed=False,
                   ngsolve=ng.__version__, ngsolve_path=ng.__file__,

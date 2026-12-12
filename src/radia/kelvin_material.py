@@ -23,7 +23,7 @@ TWO DIFFERENT BACKGROUND-FIELD CONVENTIONS (DON'T CONFUSE):
     (e.g. PEEC filament coil in inner air):
         A_comp(r') = (R/rho')^2 * H * A_phys(r_phys)        (1-form)
         B_comp(r') = -(R/rho')^4 * H * B_phys(r_phys)       (2-form)
-    Helper: make_kelvin_aware_A_s_cf (full pullback, evaluates A_phys
+    Helper: BuildKelvinMappedVectorPotentialCoefficientFunction (full pullback, evaluates A_phys
     at the Kelvin-mapped physical point r_phys = T(r')).
     Has 1/rho'^3 singularity at offset for unbounded A_phys.
 
@@ -34,7 +34,7 @@ TWO DIFFERENT BACKGROUND-FIELD CONVENTIONS (DON'T CONFUSE):
     metric-tensor scaling gives:
         H_s'(r') = -(rho'/R)^2 * H_s(r')   (3D, evaluated at comp coords)
         A_s'(r') = -(rho'/R)^2 * A_s(r')   (3D, A is also a 1-form)
-    Helper: make_reduced_potential_background_cf (vanishes at offset =
+    Helper: MakeReducedPotentialBackgroundCoefficientFunction (vanishes at offset =
     no singularity, sign-flipped for opposite-normal periodic BC matching
     at the Kelvin sphere boundary).
     The right-hand sides are evaluated at LOCAL (offset-relative)
@@ -44,7 +44,7 @@ TWO DIFFERENT BACKGROUND-FIELD CONVENTIONS (DON'T CONFUSE):
     any Omega-reduced route that carries a background POTENTIAL rather
     than a background FIELD in the Kelvin exterior, is
         Omega_s'(r') = -(rho'/R)^2 * Omega_s(r' - offset)   (3D)
-    Helper: make_reduced_potential_scalar_cf.
+    Helper: MakeReducedPotentialScalarCoefficientFunction.
 
     WARNING (verified symbolically, locked by
     tests/test_reduced_potential_background.py): the 0-form and 1-form
@@ -158,7 +158,7 @@ def make_kelvin_nu_cf(mesh, R_K, offset, nu_0=NU_0,
     return mesh.MaterialCF(nu_dict, default=nu_0)
 
 
-def make_kelvin_mu_cf(mesh, R_K, offset, mu_0=MU_0,
+def MakeKelvinMuCoefficientFunction(mesh, R_K, offset, mu_0=MU_0,
                        kelvin_mats=("kelvin",), mu_r_by_material=None, kelvin_match_exact=False):
     """Return permeability with physical material and Kelvin metric factors.
 
@@ -202,7 +202,7 @@ def make_kelvin_mu_cf(mesh, R_K, offset, mu_0=MU_0,
     return mesh.MaterialCF(mu_dict, default=mu_0)
 
 
-def make_kelvin_aware_A_s_cf(mesh, A_phys_factory, R_K, offset,
+def BuildKelvinMappedVectorPotentialCoefficientFunction(mesh, A_phys_factory, R_K, offset,
                               phys_center=(0.0, 0.0, 0.0),
                               kelvin_mats=("kelvin",)):
     """Build an A_s vector CF using the FULL 1-form pullback (Convention A).
@@ -212,7 +212,7 @@ def make_kelvin_aware_A_s_cf(mesh, A_phys_factory, R_K, offset,
 
     For a source field defined globally (e.g. uniform B_0 z_hat applied
     at infinity, dipole / quadrupole background fields), use
-    ``make_reduced_potential_background_cf`` instead — the full pullback
+    ``MakeReducedPotentialBackgroundCoefficientFunction`` instead — the full pullback
     is singular at offset for unbounded physical fields.
 
     In non-Kelvin materials: A_s_comp(x, y, z) = A_phys_factory(x, y, z).
@@ -286,7 +286,7 @@ def make_kelvin_aware_A_s_cf(mesh, A_phys_factory, R_K, offset,
     return CF((Ax, Ay, Az))
 
 
-def make_kelvin_aware_radia_A_s_cf(mesh, radia_obj, R_K, offset,
+def BuildKelvinMappedRadiaVectorPotentialCoefficientFunction(mesh, radia_obj, R_K, offset,
                                     phys_center=(0.0, 0.0, 0.0),
                                     kelvin_mats=("kelvin",)):
     """Return an exact Kelvin-aware Radia vector-potential source CF.
@@ -319,7 +319,7 @@ def make_kelvin_aware_radia_A_s_cf(mesh, radia_obj, R_K, offset,
     return CF(tuple(select(component) for component in range(3)))
 
 
-def make_kelvin_aware_radia_H_s_cf(mesh, radia_obj, R_K, offset,
+def BuildKelvinMappedRadiaMagneticFieldCoefficientFunction(mesh, radia_obj, R_K, offset,
                                     phys_center=(0.0, 0.0, 0.0),
                                     kelvin_mats=("kelvin",)):
     """Return the exact twisted-1-form Kelvin pullback of a Radia ``H`` source.
@@ -355,7 +355,7 @@ def make_kelvin_aware_radia_H_s_cf(mesh, radia_obj, R_K, offset,
     return CF(tuple(select(component) for component in range(3)))
 
 
-def make_reduced_potential_background_cf(mesh, F_inner_factory, R_K, offset,
+def MakeReducedPotentialBackgroundCoefficientFunction(mesh, F_inner_factory, R_K, offset,
                                           kelvin_mats=("kelvin",),
                                           dim=3):
     """Build a reduced-potential background field CF (Convention B).
@@ -378,7 +378,7 @@ def make_reduced_potential_background_cf(mesh, F_inner_factory, R_K, offset,
     evaluation is essential for position-dependent A_s = (B_0/2)(-y,x,0):
     using global coords would introduce a spurious offset-dependent term.
 
-    This differs from the proper 1-form pullback (make_kelvin_aware_A_s_cf)
+    This differs from the proper 1-form pullback (BuildKelvinMappedVectorPotentialCoefficientFunction)
     in three crucial ways:
 
     1. NO Householder reflection — preserves the source's direction.
@@ -413,14 +413,14 @@ def make_reduced_potential_background_cf(mesh, F_inner_factory, R_K, offset,
     Example::
 
         # Uniform B_0 z_hat applied at infinity, A-formulation:
-        A_s_cf = make_reduced_potential_background_cf(
+        A_s_cf = MakeReducedPotentialBackgroundCoefficientFunction(
             mesh,
             lambda xc, yc, zc: CF((-yc, xc, 0)) * 0.5,   # B_0 = 1
             R_K=R_K, offset=offset, kelvin_mats=("kelvin",))
 
         # Uniform H_0 z_hat applied at infinity, H-formulation:
         # (constant field; local vs global eval gives the same result)
-        H_s_cf = make_reduced_potential_background_cf(
+        H_s_cf = MakeReducedPotentialBackgroundCoefficientFunction(
             mesh,
             lambda xc, yc, zc: CF((0, 0, 1)),
             R_K=R_K, offset=offset, kelvin_mats=("kelvin",))
@@ -468,7 +468,7 @@ def _kelvin_mapped_coords(R_K, offset, phys_center):
 
     ``phys_center`` is the centre of the PHYSICAL inversion sphere.  It is an
     explicit argument because the repository contains both conventions:
-    ``make_kelvin_aware_A_s_cf`` hard-codes ``phys_center = offset`` (the
+    ``BuildKelvinMappedVectorPotentialCoefficientFunction`` hard-codes ``phys_center = offset`` (the
     mapped point stays near the Kelvin ball), whereas the two-sphere geometry
     of docs/kelvin/KELVIN_TRANSFORMATION.md 3 puts the physical domain at the
     ORIGIN and uses the offset purely as a meshing translation.  Passing it
@@ -484,7 +484,7 @@ def _kelvin_mapped_coords(R_K, offset, phys_center):
     return (cx + scale * dxp, cy + scale * dyp, cz + scale * dzp), rho2
 
 
-def make_kelvin_aware_Omega_s_cf(mesh, Omega_phys_factory, R_K, offset,
+def BuildKelvinMappedMagneticScalarPotentialCoefficientFunction(mesh, Omega_phys_factory, R_K, offset,
                                  phys_center=(0.0, 0.0, 0.0),
                                  kelvin_mats=("kelvin",)):
     """Twisted 0-form pullback of a background SCALAR potential (Convention A).
@@ -500,7 +500,7 @@ def make_kelvin_aware_Omega_s_cf(mesh, Omega_phys_factory, R_K, offset,
         Omega_s'(r') = - Omega_s( k(r') ) ,   k(r') = offset + (R/rho')^2 (r'-offset)
 
     This is the 0-form entry of the same Convention A family as
-    :func:`make_kelvin_aware_A_s_cf`, and it is the rule that makes the
+    :func:`BuildKelvinMappedVectorPotentialCoefficientFunction`, and it is the rule that makes the
     potential route WORK, because pullback commutes with the exterior
     derivative (`g*(d w) = d(g* w)`).  Verified to machine zero
     (``tests/test_reduced_potential_background.py``): with the matching
@@ -513,7 +513,7 @@ def make_kelvin_aware_Omega_s_cf(mesh, Omega_phys_factory, R_K, offset,
 
         H_s'  ==  -grad'( Omega_s' ) .
 
-    Contrast :func:`make_reduced_potential_scalar_cf`, which applies the
+    Contrast :func:`MakeReducedPotentialScalarCoefficientFunction`, which applies the
     1-form Convention B factor `-(rho'/R)^2` to a scalar.  That is not a
     0-form pullback and is not gradient-consistent; measured cost on the
     magnetic-sphere golden: a factor 4/3
@@ -526,7 +526,7 @@ def make_kelvin_aware_Omega_s_cf(mesh, Omega_phys_factory, R_K, offset,
     `Omega_s'` diverges like `R^2/rho'^2`, because the uniform-field potential
     is genuinely unbounded at infinity.  That is physics, not a defect of the
     rule: there is no bounded 0-form representative in that case, so use the
-    1-form route (:func:`make_reduced_potential_background_cf`) instead.
+    1-form route (:func:`MakeReducedPotentialBackgroundCoefficientFunction`) instead.
 
     Args:
         mesh: NGSolve Mesh.
@@ -560,12 +560,12 @@ def make_kelvin_aware_Omega_s_cf(mesh, Omega_phys_factory, R_K, offset,
     return mesh.MaterialCF(d, default=Omega_inner)
 
 
-def make_kelvin_aware_H_s_cf(mesh, H_phys_factory, R_K, offset,
+def BuildKelvinMappedMagneticFieldCoefficientFunction(mesh, H_phys_factory, R_K, offset,
                              phys_center=(0.0, 0.0, 0.0),
                              kelvin_mats=("kelvin",)):
     """Twisted 1-form pullback of a background FIELD (Convention A).
 
-    Partner of :func:`make_kelvin_aware_Omega_s_cf`.  `H` is a twisted 1-form,
+    Partner of :func:`BuildKelvinMappedMagneticScalarPotentialCoefficientFunction`.  `H` is a twisted 1-form,
     so on top of the straight 1-form pullback `(R/rho')^2 * Householder` it
     carries `s_k = -1`:
 
@@ -573,15 +573,15 @@ def make_kelvin_aware_H_s_cf(mesh, H_phys_factory, R_K, offset,
 
     i.e. the RADIAL component keeps its sign and the TANGENTIAL components
     flip -- the sign table of the geometry09 note.  Use this instead of
-    :func:`make_kelvin_aware_A_s_cf` whenever the quantity being pulled back
+    :func:`BuildKelvinMappedVectorPotentialCoefficientFunction` whenever the quantity being pulled back
     is twisted (`H`, `J`, `D`); `A` and `B` are straight and do NOT take the
     extra minus.
 
-    Together with `make_kelvin_aware_Omega_s_cf` this satisfies
+    Together with `BuildKelvinMappedMagneticScalarPotentialCoefficientFunction` this satisfies
     `H_s' = -grad'(Omega_s')` exactly, which is the whole point of using a
     genuine pullback rather than the Convention B engineering formula.
 
-    Args / Returns: as :func:`make_kelvin_aware_Omega_s_cf`, but the factory
+    Args / Returns: as :func:`BuildKelvinMappedMagneticScalarPotentialCoefficientFunction`, but the factory
     returns a 3-vector CF and the result is a VectorCF.
     """
     from ngsolve import x, y, z, sqrt, CoefficientFunction as CF
@@ -614,12 +614,12 @@ def make_kelvin_aware_H_s_cf(mesh, H_phys_factory, R_K, offset,
     return CF(tuple(_switch(H_kelvin[i], H_inner[i]) for i in range(3)))
 
 
-def make_reduced_potential_scalar_cf(mesh, Phi_inner_factory, R_K, offset,
+def MakeReducedPotentialScalarCoefficientFunction(mesh, Phi_inner_factory, R_K, offset,
                                      kelvin_mats=("kelvin",),
                                      dim=3):
     """Convention B applied to a scalar -- NOT a 0-form pullback.
 
-    *** PREFER make_kelvin_aware_Omega_s_cf FOR T-OMEGA / Omega-reduced. ***
+    *** PREFER BuildKelvinMappedMagneticScalarPotentialCoefficientFunction FOR T-OMEGA / Omega-reduced. ***
 
     This applies the 1-form Convention B factor `-(rho'/R)^2` to a scalar.
     It is bounded at the offset, but it is NOT the pullback of a 0-form (a
@@ -629,7 +629,7 @@ def make_reduced_potential_scalar_cf(mesh, Phi_inner_factory, R_K, offset,
     (``validation_test/kelvin_source/test_kelvin_exterior_source_routes.py``,
     route B-0).  It is kept because the T-Omega design note proposes it and
     because its behaviour is contract-locked, but it should not be used to
-    drive a weak form.  Use :func:`make_kelvin_aware_Omega_s_cf`.
+    drive a weak form.  Use :func:`BuildKelvinMappedMagneticScalarPotentialCoefficientFunction`.
 
     The formula, for the record:
 
@@ -655,7 +655,7 @@ def make_reduced_potential_scalar_cf(mesh, Phi_inner_factory, R_K, offset,
     Neither of those is a defect of the helpers -- Convention B is an
     engineering formula, not a pullback, so its 0-form and 1-form flavours
     are simply unrelated.  The genuine pullback family
-    (:func:`make_kelvin_aware_Omega_s_cf` / :func:`make_kelvin_aware_H_s_cf`)
+    (:func:`BuildKelvinMappedMagneticScalarPotentialCoefficientFunction` / :func:`BuildKelvinMappedMagneticFieldCoefficientFunction`)
     IS gradient-consistent, to machine zero, because pullback commutes with
     the exterior derivative.
 
@@ -664,9 +664,9 @@ def make_reduced_potential_scalar_cf(mesh, Phi_inner_factory, R_K, offset,
     ==============================  ===================================
     situation                       helper
     ==============================  ===================================
-    background FIELD, non-decaying  make_reduced_potential_background_cf
-    background POTENTIAL, decaying  make_kelvin_aware_Omega_s_cf
-    background FIELD, decaying      make_kelvin_aware_H_s_cf
+    background FIELD, non-decaying  MakeReducedPotentialBackgroundCoefficientFunction
+    background POTENTIAL, decaying  BuildKelvinMappedMagneticScalarPotentialCoefficientFunction
+    background FIELD, decaying      BuildKelvinMappedMagneticFieldCoefficientFunction
     background POTENTIAL, uniform   (none exists -- unbounded at infinity;
                                      use the 1-form route)
     ==============================  ===================================
@@ -693,7 +693,7 @@ def make_reduced_potential_scalar_cf(mesh, Phi_inner_factory, R_K, offset,
     Example::
 
         # Uniform H_0 z_hat applied at infinity, T-Omega background:
-        Omega_s_cf = make_reduced_potential_scalar_cf(
+        Omega_s_cf = MakeReducedPotentialScalarCoefficientFunction(
             mesh,
             lambda xc, yc, zc: -H_0 * zc,
             R_K=R_K, offset=offset, kelvin_mats=("kelvin",))

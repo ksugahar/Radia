@@ -246,12 +246,12 @@ def get_homology_documentation(topic: str = "all") -> str:
 
     Topics:
       "all"
-      "chain_complex"     — chains, ∂, cycles, boundaries, homology
+      "ChainComplex"     — chains, ∂, cycles, boundaries, homology
       "tree_cotree"       — tree-cotree decomposition, belted trees
       "euler_poincare"    — N − E + F − T = χ, Betti numbers, cuts
     """
     topic = topic.lower().strip()
-    if topic in ("chain_complex", "chain", "boundary", "homology"):
+    if topic in ("ChainComplex", "chain", "boundary", "homology"):
         return CHAIN_COMPLEX
     if topic in ("tree_cotree", "tree", "cotree", "gauge", "belted"):
         return TREE_COTREE
@@ -261,5 +261,5 @@ def get_homology_documentation(topic: str = "all") -> str:
         return "\n\n".join([CHAIN_COMPLEX, TREE_COTREE, EULER_POINCARE])
     return (
         f"Unknown topic '{topic}'. Available: "
-        "all, chain_complex, tree_cotree, euler_poincare."
+        "all, ChainComplex, tree_cotree, euler_poincare."
     )

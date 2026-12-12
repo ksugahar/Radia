@@ -419,7 +419,7 @@ class PEECCircuitSolver:
         One hop from a solved PEEC circuit to a viewable .msh: solves the
         branch currents at ``freq`` and hands them, together with the
         per-segment geometry this solver was built from, to
-        ``radia.gmsh_post_export.export_peec_topology_msh``.  Views:
+        ``radia.gmsh_post_export.ExportPEECTopologyGmshMesh``.  Views:
         ``|I| [A]``, ``|J| [A/m^2]``, ``P [W]`` (plus the opt-in arrow
         and complex two-step views).
 
@@ -438,17 +438,17 @@ class PEECCircuitSolver:
                 (length n_ports), as for compute_branch_currents.
             Zs: optional per-segment surface impedance; used BOTH in the
                 solve and in the dissipation (its real part).
-            **kwargs: forwarded to export_peec_topology_msh
+            **kwargs: forwarded to ExportPEECTopologyGmshMesh
                 (current_convention, groups, group_names, label,
                 direction_view, complex_steps).
 
         Returns:
             The export summary dict, with the frequency added.
         """
-        from radia.gmsh_post_export import export_peec_topology_msh
+        from radia.gmsh_post_export import ExportPEECTopologyGmshMesh
 
         I_branch = self.compute_branch_currents(freq, port_currents, Zs=Zs)
-        summary = export_peec_topology_msh(
+        summary = ExportPEECTopologyGmshMesh(
             self._export_geometry, output_msh, currents=I_branch, Zs=Zs,
             **kwargs)
         summary["frequency_Hz"] = float(freq)

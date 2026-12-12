@@ -70,7 +70,7 @@ def main():
     if args.backend=='gpu':
         from radia_simulink.csr import solve_spd
         import radia_simulink
-    from radia.kelvin_material import MU_0,make_kelvin_mu_cf
+    from radia.kelvin_material import MU_0,MakeKelvinMuCoefficientFunction
     candidate=Path(__file__).resolve().parents[2]/'src/radia/kelvin_solver.py'
     spec=importlib.util.spec_from_file_location('radia._mixed_candidate',candidate)
     omega=importlib.util.module_from_spec(spec);spec.loader.exec_module(omega)
@@ -110,7 +110,7 @@ def main():
             fes=ng.Periodic(ng.H1(mesh,order=args.order,dirichlet_bbbnd='GND',
                                **({'wb_withedges':False} if args.cpu_solver=='cg-bddc-h1amg' else {})))
             if mesh.ne>50000 or fes.ndof>200000:raise RuntimeError('Declared mesh/DOF validation envelope exceeded')
-            mu=make_kelvin_mu_cf(mesh,.5,(1.5,0,0),mu_r_by_material={'iron':100.})
+            mu=MakeKelvinMuCoefficientFunction(mesh,.5,(1.5,0,0),mu_r_by_material={'iron':100.})
             u,v=fes.TnT();a=ng.BilinearForm(fes,symmetric=True);a+=mu*ng.grad(u)*ng.grad(v)*ng.dx(bonus_intorder=args.bonus_intorder)
             preconditioner=None
             if args.cpu_solver.startswith('cg-'):

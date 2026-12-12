@@ -534,7 +534,7 @@ Reference: Sugahara, IEEE Trans. Magn. 2022.
 from radia.gmsh_post_export import GmshPostExport
 
 post = GmshPostExport(mesh)
-post.add_field("|B|", CF(B_total.Norm()), ncomp=1)
+post.AddField("|B|", CF(B_total.Norm()), ncomp=1)
 post.write("magnet_field.msh")
 
 # Overlay with coil STEP in GMSH:

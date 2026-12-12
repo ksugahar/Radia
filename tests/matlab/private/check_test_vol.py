@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
-from radia.vol_check import LABEL_CONTRACT_SCHEMA, main
+from radia.vol_check import LABEL_CONTRACT_SCHEMA, Main
 
 
 def check(mesh, boundary, material):
@@ -21,7 +21,7 @@ def check(mesh, boundary, material):
         contract_bytes = (json.dumps(contract, sort_keys=True) + "\n").encode("utf-8")
         contract_path.write_bytes(contract_bytes)
         raw = Path(temporary) / "report.json"
-        status = main([str(mesh), "--strict-labels", "--contract", str(contract_path),
+        status = Main([str(mesh), "--strict-labels", "--contract", str(contract_path),
                        "--report-json", str(raw)])
         report = json.loads(raw.read_text(encoding="utf-8"))
     if status != 0 or report.get("passed") is not True:

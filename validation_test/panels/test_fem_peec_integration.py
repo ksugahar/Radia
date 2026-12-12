@@ -147,7 +147,7 @@ class TestFEMPEECCubitIntegration:
         """The exported .vol carries the complete Kelvin pairs.
 
         Oracle: the same .vol with its identification sections removed, paired
-        after load by add_kelvin_identification (offset detected from the
+        after load by AddKelvinIdentification (offset detected from the
         mesh, assignment by distance). The exporter's pairs must equal that
         set, and the detected offset must equal the offset passed to export.
         """

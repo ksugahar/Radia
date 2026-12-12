@@ -1072,7 +1072,7 @@ polygonal facets while p=4 shows smooth curved surfaces.
 ```python
 from radia.gmsh_post_export import GmshPostExport
 post = GmshPostExport(mesh, boundary=True)  # boundary=True for BND from volume mesh
-post.add_field("|J|", node_J, ncomp=1)
+post.AddField("|J|", node_J, ncomp=1)
 post.write("results.msh")
 ```
 

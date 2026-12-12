@@ -32,12 +32,12 @@ def mesh():
 def _run(mesh, route):
     options = dict(R_K=1., offset=(3., 0., 0.), nu_0=1., gauge_eps=1e-3)
     if route == 'full':
-        return solver.solve_full_A_kelvin(mesh, ng.CF((-ng.y, ng.x, 0)),
+        return solver.SolveFullVectorPotentialKelvin(mesh, ng.CF((-ng.y, ng.x, 0)),
                                           source_material='iron', **options)
-    source = solver.project_kelvin_A_source(mesh, ng.CF((-ng.y, ng.x, 0)), order=1)
+    source = solver.ProjectKelvinVectorPotentialSource(mesh, ng.CF((-ng.y, ng.x, 0)), order=1)
     if route == 'reduced':
         return solver.solve_reduced_A_kelvin(mesh, source, **options)
-    return solver.solve_magnetostatic_reduced_A_kelvin(
+    return solver.SolveMagnetostaticReducedVectorPotentialKelvin(
         mesh, source, mu_r_by_material={'iron': 5.}, **options)
 
 

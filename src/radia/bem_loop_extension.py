@@ -558,9 +558,9 @@ def _prepare_loop_topology(pts, tris, section_anchor, carrier_ring):
     # workpiece (torus, tube, ring), whose section centroid lies inside
     # the material wall.
     import scipy.linalg as sla
-    from radia.cohomology import surface_fundamental_cycles
+    from radia.cohomology import SurfaceFundamentalCycles
 
-    _b1, Pi, expand, _cotree = surface_fundamental_cycles(tris, nv=nv)
+    _b1, Pi, expand, _cotree = SurfaceFundamentalCycles(tris, nv=nv)
     automatic_carrier = section_anchor is None and carrier_ring is None
     carrier_diagnostics = None
     if automatic_carrier:

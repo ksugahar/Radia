@@ -13,9 +13,9 @@ import math
 import numpy as np
 
 import radia.cohomology as cohomology_module
-from radia.cohomology import (surface_chain_complex, surface_cohomology,
-                              surface_fundamental_cycles,
-                              surface_homology_loops)
+from radia.cohomology import (SurfaceChainComplex, SurfaceCohomology,
+                              SurfaceFundamentalCycles,
+                              SurfaceHomologyLoops)
 
 
 def _tetrahedron():
@@ -63,24 +63,24 @@ def _windings(pts, loop, R):
 
 def test_genus0_has_no_loops():
     _, tris = _tetrahedron()
-    b1, harm, ctx, _ = surface_cohomology(tris)
+    b1, harm, ctx, _ = SurfaceCohomology(tris)
     assert b1 == 0 and harm.shape[1] == 0
-    assert surface_homology_loops(tris) == []
+    assert SurfaceHomologyLoops(tris) == []
 
 
 def test_chain_complex_property_and_euler():
     _, tris = _torus()
-    G, Curl, eidx, EI, V, E, F = surface_chain_complex(tris)
+    G, Curl, eidx, EI, V, E, F = SurfaceChainComplex(tris)
     assert abs(Curl @ G).sum() < 1e-12          # d1 . d0 = 0
     assert V - E + F == 0                       # Euler chi of the torus
 
 
 def test_torus_has_two_independent_generators():
     pts, tris = _torus()
-    b1, _, _, _ = surface_cohomology(tris)
+    b1, _, _, _ = SurfaceCohomology(tris)
     assert b1 == 2                              # 2 * genus
 
-    loops = surface_homology_loops(tris, nv=len(pts))
+    loops = SurfaceHomologyLoops(tris, nv=len(pts))
     assert len(loops) == 2
 
     # each loop is a CLOSED edge path on the mesh
@@ -102,8 +102,8 @@ def test_torus_has_two_independent_generators():
 
 def test_fundamental_cycle_api_is_public_and_full_rank():
     pts, tris = _torus()
-    assert "surface_fundamental_cycles" in cohomology_module.__all__
-    b1, periods, expand, cotree = surface_fundamental_cycles(
+    assert "SurfaceFundamentalCycles" in cohomology_module.__all__
+    b1, periods, expand, cotree = SurfaceFundamentalCycles(
         tris, nv=len(pts))
     assert b1 == 2
     assert periods.shape == (len(cotree), b1)
@@ -114,6 +114,6 @@ def test_fundamental_cycle_api_is_public_and_full_rank():
 def test_isolated_vertices_keep_id_space():
     """nv > tris.max()+1 (isolated vertices) must not shift loop ids."""
     pts, tris = _torus(nu=10, nw=6)
-    loops_a = surface_homology_loops(tris, nv=len(pts))
-    loops_b = surface_homology_loops(tris, nv=len(pts) + 5)
+    loops_a = SurfaceHomologyLoops(tris, nv=len(pts))
+    loops_b = SurfaceHomologyLoops(tris, nv=len(pts) + 5)
     assert [list(l) for l in loops_a] == [list(l) for l in loops_b]

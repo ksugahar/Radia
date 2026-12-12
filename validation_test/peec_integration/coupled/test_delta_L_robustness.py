@@ -108,11 +108,11 @@ def solve_reduced_A_kelvin(R_wp, center_wp, mu_r,
     from ngsolve import (HCurl, H1, Periodic, BilinearForm, LinearForm,
                          GridFunction, curl, dx, TaskManager, VOL)
     from ngsolve import x, y, z
-    from kelvin_source import (biot_savart_A_at_points,
-                                kelvin_map_3d, kelvin_pullback_vector,
-                                is_in_kelvin_exterior_domain,
-                                line_integral_A_filaments,
-                                compute_back_reaction)
+    from kelvin_source import (BiotSavartVectorPotentialAtPoints,
+                                KelvinMapThreeDimensional, KelvinPullbackVector,
+                                IsInKelvinExteriorDomain,
+                                LineIntegralVectorPotentialFilaments,
+                                ComputeBackReaction)
 
     fil_paths = [make_coil_polyline()]
     fil_currents = [complex(I_TOTAL)]
@@ -126,17 +126,17 @@ def solve_reduced_A_kelvin(R_wp, center_wp, mu_r,
 
     # A_s projection (for line integral of A_r later)
     all_pts = np.array([mesh.vertices[v].point for v in range(nv)])
-    in_kelv = is_in_kelvin_exterior_domain(all_pts, kc, R_K)
+    in_kelv = IsInKelvinExteriorDomain(all_pts, kc, R_K)
     A_all = np.zeros((nv, 3), dtype=float)
     phys_idx = np.where(~in_kelv)[0]
     if len(phys_idx) > 0:
-        A_all[phys_idx] = biot_savart_A_at_points(
+        A_all[phys_idx] = BiotSavartVectorPotentialAtPoints(
             all_pts[phys_idx], fil_paths, fil_currents).real
     kelv_idx = np.where(in_kelv)[0]
     if len(kelv_idx) > 0:
-        r_phys = kelvin_map_3d(all_pts[kelv_idx], kc, R_K)
-        A_phys = biot_savart_A_at_points(r_phys, fil_paths, fil_currents)
-        A_all[kelv_idx] = kelvin_pullback_vector(
+        r_phys = KelvinMapThreeDimensional(all_pts[kelv_idx], kc, R_K)
+        A_phys = BiotSavartVectorPotentialAtPoints(r_phys, fil_paths, fil_currents)
+        A_all[kelv_idx] = KelvinPullbackVector(
             A_phys, all_pts[kelv_idx], kc, R_K).real
 
     fes_h1 = H1(mesh, order=1, dim=3)
@@ -190,8 +190,8 @@ def solve_reduced_A_kelvin(R_wp, center_wp, mu_r,
         gfu.vec.data = a.mat.Inverse(
             fes.FreeDofs(), inverse="sparsecholesky") * f.vec
 
-    delta_phi = line_integral_A_filaments(gfu, mesh, fil_paths, n_quad=6)
-    back = compute_back_reaction(fil_currents, delta_phi, I_TOTAL)
+    delta_phi = LineIntegralVectorPotentialFilaments(gfu, mesh, fil_paths, n_quad=6)
+    back = ComputeBackReaction(fil_currents, delta_phi, I_TOTAL)
 
     return back['Delta_L'], ne, fes.ndof
 

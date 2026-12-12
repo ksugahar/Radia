@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.join(ROOT, "src", "radia"))
 import radia
 
 # Import mesh utilities
-from netgen_mesh_import import extract_elements
+from netgen_mesh_import import ExtractElements
 
 # Try to import Netgen and NGSolve
 try:
@@ -136,9 +136,9 @@ def create_netgen_tet_mesh(center, size, maxh=0.3):
     with TaskManager():
         netgen_mesh = geo.GenerateMesh(mp)
 
-        # Wrap in NGSolve Mesh and use extract_elements for correct indexing
+        # Wrap in NGSolve Mesh and use ExtractElements for correct indexing
         ngsolve_mesh = NGSolveMesh(netgen_mesh)
-        elements, _ = extract_elements(ngsolve_mesh)
+        elements, _ = ExtractElements(ngsolve_mesh)
 
         # Build nodes list from element vertices (deduplicated)
         nodes_dict = {}

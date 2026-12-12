@@ -147,7 +147,7 @@ def main():
 
     with ng.TaskManager():
         for bonus in sorted(set(args.bonuses)):
-            source = solver.project_source_total_hodge(
+            source = solver.ProjectSourceTotalHodge(
                 mesh, h_s, ('iron',), order=args.source_order, bonus_intorder=bonus)
             source_hodge = {
                 'bonus_intorder': source.get('bonus_intorder'),

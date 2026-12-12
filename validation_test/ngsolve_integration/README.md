@@ -120,14 +120,14 @@ mesh = Mesh("model.vol")
 cube = radia.Compound.FromMesh(mesh, magnetization=[0,0,0])
 
 # Tetrahedral mesh (NGSolve)
-from radia.netgen_mesh_import import extract_elements, compute_element_centroid
+from radia.netgen_mesh_import import ExtractElements, ComputeElementCentroid
 cube = radia.Compound.FromMesh(ngsolve_mesh)
 
-# Custom processing with extract_elements
-elements, _ = extract_elements(mesh, material_filter='magnetic')
+# Custom processing with ExtractElements
+elements, _ = ExtractElements(mesh, material_filter='magnetic')
 for el in elements:
     vertices = el['vertices']  # Correctly extracted coordinates
-    centroid = compute_element_centroid(vertices)
+    centroid = ComputeElementCentroid(vertices)
 ```
 
 **NOTE**: Nastran BDF format is REMOVED. Use Cubit -> Netgen direct export for hex meshes.

@@ -30,8 +30,8 @@ has face and cell terms, so its CHEXA20 volume differs slightly from the .vol
 (about 1e-4 relative on a coarse swept cylinder); tets and triangles are exact.
 
 Usage:
-    from radia.nastran_export import write_nastran_bdf
-    write_nastran_bdf("model.vol", "model.bdf", order=2)
+    from radia.nastran_export import WriteNASTRANBulkDataFile
+    WriteNASTRANBulkDataFile("model.vol", "model.bdf", order=2)
 
     python -m radia.nastran_export model.vol model.bdf --order 2
 """
@@ -47,7 +47,7 @@ import tempfile
 
 import numpy as np
 
-__all__ = ["write_nastran_bdf"]
+__all__ = ["WriteNASTRANBulkDataFile"]
 
 # Mid-edge node order per Nastran card, as vertex pairs in card-local
 # numbering (G1 = 0).
@@ -242,7 +242,7 @@ def _publish(path: Path, data: bytes, overwrite: bool) -> None:
             raise
 
 
-def write_nastran_bdf(mesh, path, *, order: int | None = None,
+def WriteNASTRANBulkDataFile(mesh, path, *, order: int | None = None,
                       boundaries: bool = True, overwrite: bool = False) -> dict:
     """Write ``mesh`` to ``path`` as a Nastran BDF and return a summary.
 
@@ -389,7 +389,7 @@ def write_nastran_bdf(mesh, path, *, order: int | None = None,
             "properties": {"solid": pid_solid, "shell": pid_shell}}
 
 
-def main(argv=None) -> int:
+def Main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m radia.nastran_export",
                                  description=__doc__.split("\n")[0])
     ap.add_argument("mesh", help="input .vol")
@@ -400,7 +400,7 @@ def main(argv=None) -> int:
     ap.add_argument("--overwrite", action="store_true")
     args = ap.parse_args(argv)
     try:
-        info = write_nastran_bdf(args.mesh, args.bdf, order=args.order,
+        info = WriteNASTRANBulkDataFile(args.mesh, args.bdf, order=args.order,
                                  boundaries=not args.no_boundaries,
                                  overwrite=args.overwrite)
     except (ValueError, FileExistsError, FileNotFoundError) as exc:
@@ -411,4 +411,4 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(Main())

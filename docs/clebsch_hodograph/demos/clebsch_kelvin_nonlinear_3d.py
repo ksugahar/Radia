@@ -83,7 +83,7 @@ import numpy as np
 from ngsolve import (Mesh, H1, Periodic, GridFunction, grad, InnerProduct, dx,
                      CF, x, y, z, sqrt, BilinearForm, LinearForm, TaskManager,
                      Integrate)
-from radia.kelvin_material import make_reduced_potential_background_cf
+from radia.kelvin_material import MakeReducedPotentialBackgroundCoefficientFunction
 
 import clebsch_kelvin_3d as ck       # reuse geometry + verification helpers
 
@@ -129,7 +129,7 @@ def solve_nonlinear(mur0=20.0, Hk=0.25, order=3, maxh=0.06, a=0.2, R_K=0.5,
         rho2 = (x - ox) ** 2 + (y - oy) ** 2 + (z - oz) ** 2 + 1e-24
         kmask = mesh.MaterialCF({"kelvin": 1.0}, default=0.0)
         magmask = mesh.MaterialCF({"magnetic": 1.0}, default=0.0)
-        Hs = make_reduced_potential_background_cf(
+        Hs = MakeReducedPotentialBackgroundCoefficientFunction(
             mesh, lambda xc, yc, zc: CF((0.0, 0.0, H0)),
             R_K=R_K, offset=offset, kelvin_mats=("kelvin",), dim=3)
 

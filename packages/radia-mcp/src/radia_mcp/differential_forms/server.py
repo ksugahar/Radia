@@ -216,7 +216,7 @@ def differential_forms_homology(topic: str = "all") -> str:
 
     Topics:
       "all"
-      "chain_complex"   - p-chains, boundary operator ∂, ∂² = 0,
+      "ChainComplex"   - p-chains, boundary operator ∂, ∂² = 0,
                           cycles vs boundaries, homology groups H_p,
                           de Rham duality with cohomology
       "tree_cotree"     - Spanning tree of edges (= maximal acyclic
@@ -497,7 +497,7 @@ def differential_forms_starter(level: str = "intro") -> str:
             "  4. differential_forms_feec('cochain_projection')\n"
             "  5. differential_forms_feec('koszul')\n"
             "  6. differential_forms_feec('hodge_laplacian')\n"
-            "  7. differential_forms_homology('chain_complex')\n"
+            "  7. differential_forms_homology('ChainComplex')\n"
             "  8. differential_forms_homology('euler_poincare')\n"
             "  9. differential_forms_bibliography()\n"
             "  → Then read Arnold-Falk-Winther 2006 in full (155 p).\n"

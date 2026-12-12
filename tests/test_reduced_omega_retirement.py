@@ -9,7 +9,7 @@ def test_plain_reduced_omega_fails_without_numerical_dependencies():
     source = Path(__file__).resolve().parents[1] / "src/radia/kelvin_solver.py"
     tree = ast.parse(source.read_text(encoding="utf-8"))
     function = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
-                    and node.name == "solve_magnetostatic_reduced_omega_kelvin")
+                    and node.name == "SolveMagnetostaticReducedOmegaKelvin")
     # Execute the actual entry point in isolation: no numerical globals may run.
     namespace = {}
     exec(compile(ast.Module(body=[function], type_ignores=[]), str(source), "exec"),

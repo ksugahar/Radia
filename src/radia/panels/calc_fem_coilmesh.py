@@ -311,8 +311,8 @@ def solve_fem_coilmesh(vol, frequency, I_target,
         a_kelvin = float(np.max(dists))
         # The .vol pairs, or a flat mesh paired after load; anything else
         # is refused instead of solving without the Kelvin closure.
-        from radia.kelvin_identify_ngsolve import ensure_kelvin_identification
-        kelvin_pairs = ensure_kelvin_identification(mesh)
+        from radia.kelvin_identify_ngsolve import EnsureKelvinIdentification
+        kelvin_pairs = EnsureKelvinIdentification(mesh)
         if kelvin_pairs["source"] == "post_hoc":
             mesh = Mesh(mesh.ngmesh)  # new point pairs: rebuild the topology
         has_kelvin_periodic = True
@@ -750,7 +750,7 @@ def solve_fem_coilmesh(vol, frequency, I_target,
             radia_src = _os.path.dirname(_os.path.abspath(__file__)) + "/.."
             if _os.path.abspath(radia_src) not in _sys.path:
                 _sys.path.insert(0, _os.path.abspath(radia_src))
-            from gmsh_post_export import save_vol_sol_pair, vol2msh
+            from gmsh_post_export import SaveNetgenVolumeMeshSolutionPair, vol2msh
             base_dir = _os.path.dirname(_os.path.abspath(msh_output))
             name_stem = _os.path.splitext(_os.path.basename(msh_output))[0]
             # Real-component B field (HDiv order=1 with H1(dim=3) fallback).
@@ -765,7 +765,7 @@ def solve_fem_coilmesh(vol, frequency, I_target,
                 gf_B.Set(B_cf)
             vol_B = _os.path.join(base_dir, f"{name_stem}_fem.vol").replace("\\", "/")
             sol_B = _os.path.join(base_dir, f"{name_stem}_B.sol").replace("\\", "/")
-            save_vol_sol_pair(vol_B, sol_B, mesh.ngmesh, gf_B)
+            SaveNetgenVolumeMeshSolutionPair(vol_B, sol_B, mesh.ngmesh, gf_B)
             sol_entries = [
                 {"sol": sol_B, "fes": type(fes_B).__name__,
                  "fes_order": 1,
@@ -962,9 +962,9 @@ def main():
                         f"the Cubit .jou with add_kelvin enabled."}
             # The solver uses the .vol pairs or pairs a flat mesh after
             # load; probe the same rule here (in memory only).
-            from radia.kelvin_identify_ngsolve import ensure_kelvin_identification
+            from radia.kelvin_identify_ngsolve import EnsureKelvinIdentification
             try:
-                ensure_kelvin_identification(probe_mesh)
+                EnsureKelvinIdentification(probe_mesh)
             except ValueError as exc:
                 return {"error":
                         f"--require-kelvin: .vol has 'kelvin' material but "

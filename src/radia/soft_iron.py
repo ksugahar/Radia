@@ -40,11 +40,11 @@ class SoftIron:
 
     def __init__(self, geometry, mu_r=None, bh_table=None, material_filter=None, verbose=False,
                  order=1, *, material=None, leaf=64, **geometry_options):
-        from radia.mesh_curve import load_vol
+        from radia.mesh_curve import LoadNetgenVolumeMesh
 
         is_path = isinstance(geometry, (str, os.PathLike))
         self._geometry = os.fspath(geometry) if is_path else "<ngsolve.Mesh>"
-        mesh = load_vol(geometry) if is_path else geometry
+        mesh = LoadNetgenVolumeMesh(geometry) if is_path else geometry
         self._dimension = mesh.dim
         self._planar_material = None
         if material is not None:

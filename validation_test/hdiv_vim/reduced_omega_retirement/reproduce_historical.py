@@ -49,8 +49,8 @@ import radia
 
 from radia.coil_builder import CoilBuilder
 from radia.kelvin_identify_ngsolve import detect_kelvin_offset
-from radia.kelvin_material import make_kelvin_aware_radia_H_s_cf
-from radia.kelvin_solver import solve_magnetostatic_reduced_omega_kelvin
+from radia.kelvin_material import BuildKelvinMappedRadiaMagneticFieldCoefficientFunction
+from radia.kelvin_solver import SolveMagnetostaticReducedOmegaKelvin
 from radia.static_electromagnet import (
     StaticElectromagnetMixedDomain,
     solve_static_electromagnet_mixed_total_reduced_omega,
@@ -142,7 +142,7 @@ def main() -> int:
     h_source = radia.FieldCoefficient(coil, "h")
     kelvin_h_source = radia.KelvinRadiaFieldStrength(
         coil, kelvin_center, radius, tuple(physical_center.tolist()))
-    h_source_global = make_kelvin_aware_radia_H_s_cf(
+    h_source_global = BuildKelvinMappedRadiaMagneticFieldCoefficientFunction(
         mesh, coil, radius, kelvin_center,
         phys_center=tuple(physical_center.tolist()))
 
@@ -156,7 +156,7 @@ def main() -> int:
 
         started = time.perf_counter()
         with ng.TaskManager():
-            plain = solve_magnetostatic_reduced_omega_kelvin(
+            plain = SolveMagnetostaticReducedOmegaKelvin(
                 mesh, h_source_global, radius, kelvin_center,
                 mu_r_by_material=mu_r_by_material, order=int(order),
                 dirichlet_bbbnd="GND")

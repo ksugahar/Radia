@@ -123,12 +123,12 @@ KELVIN_API = """
 
 ```python
 from radia.kelvin_source import (
-    kelvin_physical_to_computational,   # coordinates, offset aware
-    kelvin_computational_to_physical,
-    kelvin_transform_form,              # the table, either direction
-    kelvin_solution_to_physical,        # Kelvin -> real, guards the domain
-    kelvin_solution_to_computational,   # real -> Kelvin, guards the domain
-    evaluate_kelvin_exterior,           # evaluate a solved field at far points
+    KelvinPhysicalToComputational,   # coordinates, offset aware
+    KelvinComputationalToPhysical,
+    KelvinTransformForm,              # the table, either direction
+    KelvinSolutionToPhysical,        # Kelvin -> real, guards the domain
+    KelvinSolutionToComputational,   # real -> Kelvin, guards the domain
+    EvaluateKelvinExterior,           # evaluate a solved field at far points
     KELVIN_FORMS,                       # name -> (degree, twisted)
 )
 ```
@@ -141,7 +141,7 @@ from radia.kelvin_source import (
 Far-field probe of a Kelvin-transformed solve:
 
 ```python
-B_far = evaluate_kelvin_exterior(
+B_far = EvaluateKelvinExterior(
     result["B_cf"], mesh, points_outside_the_ball,
     kelvin_center=kelvin_center, physical_center=physical_center,
     radius=R, form="flux_density")
@@ -165,7 +165,7 @@ orders of magnitude, with nothing to indicate a problem.  Either supply the
 pulled-back source or make that region NaN; never let it return a number.
 
 ## 2. A single-centre map on a two-sphere geometry
-`kelvin_map_3d(points, center, R)` inverts about ONE centre.  The production
+`KelvinMapThreeDimensional(points, center, R)` inverts about ONE centre.  The production
 mesh has the physical ball and its image at different centres, so the
 single-centre helpers are only valid on concentric research meshes.
 

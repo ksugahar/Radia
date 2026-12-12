@@ -274,11 +274,11 @@ The Python API is organized in 5 layers:
 
 | Function | Description |
 |----------|-------------|
-| `kelvin_map_3d(points, center, R)` | 3D sphere inversion `r' = c + R^2(r-c)/|r-c|^2` |
-| `is_in_kelvin_exterior_domain(points, center, R)` | Boolean test for Kelvin exterior membership |
-| `kelvin_pullback_vector(A, points, center, R)` | 1-form pullback: `(R/rho')^2 H A` |
-| `kelvin_pullback_B_pseudovector(B, points, center, R)` | 2-form pullback: `-(R/rho')^4 H B` |
-| `kelvin_factor_scalar(points, center, R)` | Scalar magnitude `(R/rho')^2` |
+| `KelvinMapThreeDimensional(points, center, R)` | 3D sphere inversion `r' = c + R^2(r-c)/|r-c|^2` |
+| `IsInKelvinExteriorDomain(points, center, R)` | Boolean test for Kelvin exterior membership |
+| `KelvinPullbackVector(A, points, center, R)` | 1-form pullback: `(R/rho')^2 H A` |
+| `KelvinPullbackFluxDensityPseudovector(B, points, center, R)` | 2-form pullback: `-(R/rho')^4 H B` |
+| `KelvinFactorScalar(points, center, R)` | Scalar magnitude `(R/rho')^2` |
 
 #### Material Modulation CoefficientFunctions
 
@@ -291,19 +291,19 @@ The Python API is organized in 5 layers:
 | `KelvinPermeabilityFactor(symmetry="2d_inplane", coefficient=True)` | **1** | 2D in-plane (common case) |
 | `KelvinReluctivityFactor(center=offset, radius=R, symmetry="2d_axial", coefficient=True)` | `(rho'/R)^4` | 2D axial nu_zz (rare) |
 | `KelvinPermeabilityFactor(center=offset, radius=R, symmetry="2d_axial", coefficient=True)` | `(R/rho')^4` | 2D axial mu_zz (rare) |
-| `build_material_cf(mesh, default, kelvin_cf, overrides)` | Material-indexed CF builder | All formulations |
+| `BuildMaterialCoefficientFunction(mesh, default, kelvin_cf, overrides)` | Material-indexed CF builder | All formulations |
 
 #### Source Evaluation Helpers
 
 | Function | Description |
 |----------|-------------|
-| `eval_Omega_physical_from_gf(gf, points, center, R)` | Omega GridFunction at physical points |
-| `eval_A_physical_from_gf(gf, points, center, R)` | A GridFunction with 1-form pullback |
-| `eval_B_physical_from_gf(gf, points, center, R)` | B = curl(A) with 2-form pullback |
-| `eval_H_from_radia_in_kelvin(radia_obj, points, center, R)` | Radia H-field with Kelvin pullback |
-| `eval_B_from_radia_in_kelvin(radia_obj, points, center, R)` | Radia B-field with Kelvin pullback |
-| `biot_savart_A_at_points(filaments, obs, n_gauss)` | Vector potential from filament bundles |
-| `A_s_at_obs_with_kelvin(filaments, obs, center, R, mode)` | Biot-Savart with automatic Kelvin |
+| `EvaluateOmegaPhysicalFromGridFunction(gf, points, center, R)` | Omega GridFunction at physical points |
+| `EvaluateVectorPotentialPhysicalFromGridFunction(gf, points, center, R)` | A GridFunction with 1-form pullback |
+| `EvaluateFluxDensityPhysicalFromGridFunction(gf, points, center, R)` | B = curl(A) with 2-form pullback |
+| `EvaluateMagneticFieldFromRadiaInKelvin(radia_obj, points, center, R)` | Radia H-field with Kelvin pullback |
+| `EvaluateFluxDensityFromRadiaInKelvin(radia_obj, points, center, R)` | Radia B-field with Kelvin pullback |
+| `BiotSavartVectorPotentialAtPoints(filaments, obs, n_gauss)` | Vector potential from filament bundles |
+| `EvaluateKelvinMappedVectorPotentialAtObservations(filaments, obs, center, R, mode)` | Biot-Savart with automatic Kelvin |
 
 ### Layer 1: Geometry Helpers (`radia.kelvin_geometry`)
 
@@ -319,20 +319,20 @@ Returns `(geometry, info)` where info contains `center`, `R_K`,
 | Function | Description |
 |----------|-------------|
 | `make_kelvin_nu_cf(mesh, R_K, offset, nu_0, kelvin_mats)` | NGSolve CF for Kelvin-modulated nu |
-| `make_kelvin_aware_A_s_cf(mesh, A_factory, R_K, offset)` | Wraps external A_s with Kelvin pullback |
+| `BuildKelvinMappedVectorPotentialCoefficientFunction(mesh, A_factory, R_K, offset)` | Wraps external A_s with Kelvin pullback |
 
 ### Layer 3: FEM Drivers (`radia.kelvin_solver`)
 
 | Function | Description |
 |----------|-------------|
-| `solve_full_A_kelvin()` | Full-A HCurl FEM with volume J source |
+| `SolveFullVectorPotentialKelvin()` | Full-A HCurl FEM with volume J source |
 | `solve_reduced_A_kelvin()` | Reduced-A with external A_s (PEEC filaments) |
 
 ### Layer 4: Validation (`radia.kelvin_validate`)
 
 | Function | Description |
 |----------|-------------|
-| `compare_against_radia_self_inductance()` | End-to-end inductance comparison vs Radia |
+| `CompareAgainstRadiaSelfInductance()` | End-to-end inductance comparison vs Radia |
 
 ### Panel Integration (`radia.panels`)
 
@@ -493,13 +493,13 @@ print(f"L = {result['L']*1e9:.2f} nH")
 from ngsolve import *
 from radia.kelvin_source import (
     KelvinReluctivityFactor,
-    build_material_cf,
+    BuildMaterialCoefficientFunction,
 )
 
 mesh = Mesh("model.vol")
 
 nu0 = 1 / (4e-7 * pi)
-nu_cf = build_material_cf(
+nu_cf = BuildMaterialCoefficientFunction(
     mesh, nu0,
     KelvinReluctivityFactor(center=(0, 0, 0.15), radius=0.06, coefficient=True),
     overrides={"iron": nu0 / 1000},   # mu_r = 1000
@@ -516,7 +516,7 @@ a += nu_cf * curl(u) * curl(v) * dx(bonus_intorder=4)
 ```python
 from radia.kelvin_source import KelvinReluctivityFactor
 
-nu_cf = build_material_cf(
+nu_cf = BuildMaterialCoefficientFunction(
     mesh, nu0,
     KelvinReluctivityFactor(center=0.15, radius=0.06, symmetry="axisym", coefficient=True),
 )
@@ -528,13 +528,13 @@ a += nu_cf * grad(u) * grad(v) * x * dx
 ### 6.3 Reduced-A with PEEC Coil Source
 
 ```python
-from radia.kelvin_source import A_s_at_obs_with_kelvin
+from radia.kelvin_source import EvaluateKelvinMappedVectorPotentialAtObservations
 
 # Define filament coil
 filaments = [(path_points, current)]
 
 # Evaluate A_s at observation points (auto Kelvin in exterior)
-A_s = A_s_at_obs_with_kelvin(
+A_s = EvaluateKelvinMappedVectorPotentialAtObservations(
     filaments, obs_points,
     center=(0, 0, 0.15), R=0.06,
     factor_mode='pullback'   # exact 1-form pullback (not scalar approx)
@@ -644,7 +644,7 @@ For position-dependent backgrounds (e.g., `A_s = (B₀/2)(-y, x, 0)`):
   — the Kelvin sphere represents physical infinity centered there.
 - For uniform fields (`H_s = (0,0,1)`), local vs global is identical.
 
-API: `radia.kelvin_material.make_reduced_potential_background_cf`.
+API: `radia.kelvin_material.MakeReducedPotentialBackgroundCoefficientFunction`.
 
 #### Convention B has no valid 0-form flavour — use the twisted pullback
 
@@ -682,9 +682,9 @@ H_s'  ==  -grad'( Omega_s' )      EXACTLY
 `tests/test_reduced_potential_background.py`. **This is the property
 Convention B lacks**, and it is what makes the potential route usable.
 
-API: `radia.kelvin_material.make_kelvin_aware_Omega_s_cf` and
-`make_kelvin_aware_H_s_cf`. (`A` and `B` are *straight* forms and take no
-extra minus — that is the existing `make_kelvin_aware_A_s_cf`.)
+API: `radia.kelvin_material.BuildKelvinMappedMagneticScalarPotentialCoefficientFunction` and
+`BuildKelvinMappedMagneticFieldCoefficientFunction`. (`A` and `B` are *straight* forms and take no
+extra minus — that is the existing `BuildKelvinMappedVectorPotentialCoefficientFunction`.)
 
 **Regularity, and the one real limitation.** For a source that **decays**
 at infinity the pullback is regular at the offset: a dipole
@@ -704,7 +704,7 @@ route.
 Reference: <https://www.ele.kindai.ac.jp/laboratory/sugahara/elemag/geometry09.php>
 (twisted-form sign table).
 
-`make_reduced_potential_scalar_cf` is retained only because the T-Omega
+`MakeReducedPotentialScalarCoefficientFunction` is retained only because the T-Omega
 design note proposes it and its behaviour is contract-locked; it must not
 be used to drive a weak form.
 
@@ -799,8 +799,8 @@ purposes:
 
 | Convention | Formula (3D, uniform H_s = ẑ) | Use case | API |
 |---|---|---|---|
-| **A. Proper 1-form pullback** | `H_comp(r') = (R/ρ')² × H × H_phys(r_phys)` | Evaluate physical field at computational frame point (PEEC source pullback into kext for inductance / energy) | `kelvin_pullback_vector`, `make_kelvin_aware_A_s_cf` |
-| **B. Reduced-potential background** | `H_s'(r') = -(ρ'/R)² × H_phys(r' - offset)` | Define background field for reduced-potential weak form | `make_reduced_potential_background_cf` |
+| **A. Proper 1-form pullback** | `H_comp(r') = (R/ρ')² × H × H_phys(r_phys)` | Evaluate physical field at computational frame point (PEEC source pullback into kext for inductance / energy) | `KelvinPullbackVector`, `BuildKelvinMappedVectorPotentialCoefficientFunction` |
+| **B. Reduced-potential background** | `H_s'(r') = -(ρ'/R)² × H_phys(r' - offset)` | Define background field for reduced-potential weak form | `MakeReducedPotentialBackgroundCoefficientFunction` |
 
 **Convention A** has 1/ρ'^3 singularity at offset for unbounded
 H_phys (e.g., uniform field). Used only for sources that DECAY at
@@ -812,8 +812,8 @@ infinity). It comes in a 1-form and a 0-form flavour:
 
 | Convention B flavour | Formula (3D) | Weak form consumes | API |
 |---|---|---|---|
-| **B-1 (1-form)** | `H_s'(r') = -(rho'/R)^2 H_s(r'-offset)` | a background **field**, `int mu H_s . grad v` | `make_reduced_potential_background_cf` |
-| **B-0 (0-form)** | `Omega_s'(r') = -(rho'/R)^2 Omega_s(r'-offset)` | a background **potential** (T-Omega `Omega_s`) | `make_reduced_potential_scalar_cf` |
+| **B-1 (1-form)** | `H_s'(r') = -(rho'/R)^2 H_s(r'-offset)` | a background **field**, `int mu H_s . grad v` | `MakeReducedPotentialBackgroundCoefficientFunction` |
+| **B-0 (0-form)** | `Omega_s'(r') = -(rho'/R)^2 Omega_s(r'-offset)` | a background **potential** (T-Omega `Omega_s`) | `MakeReducedPotentialScalarCoefficientFunction` |
 
 B-1 and B-0 are **not** two views of one field: B-1 is not curl-free, so
 it has no potential, and differentiating B-0 does not give B-1 (§7.4).

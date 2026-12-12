@@ -278,13 +278,13 @@ def _add_kelvin_point_idents_manual(mesh, kelvin_offset, idnr=1,
     """Compatibility shim -- delegates to `kelvin_identify_ngsolve`.
 
     The full implementation lives in
-    `radia.kelvin_identify_ngsolve.add_kelvin_identification`.  This
+    `radia.kelvin_identify_ngsolve.AddKelvinIdentification`.  This
     function is preserved only because it appears as a private
     helper name in older docstrings / code review threads.  New code
     should use the public API.
     """
-    from radia.kelvin_identify_ngsolve import add_kelvin_identification
-    info = add_kelvin_identification(
+    from radia.kelvin_identify_ngsolve import AddKelvinIdentification
+    info = AddKelvinIdentification(
         mesh, kelvin_offset=kelvin_offset, idnr=idnr,
         point_tolerance=point_tolerance, skip_if_existing=False)
     return info["n_pairs"]
@@ -294,13 +294,13 @@ def add_periodic_kelvin(mesh, kelvin_offset):
     """Ensure Kelvin Periodic identification exists on the mesh.
 
     Thin compatibility shim around the public
-    `radia.kelvin_identify_ngsolve.add_kelvin_identification`.  Kept here
+    `radia.kelvin_identify_ngsolve.AddKelvinIdentification`.  Kept here
     so existing panel code (`calc_fem_kelvin.py`, `calc_accel_magnet.py`,
     ...) continues to work without import changes.  New callers should
     prefer the public API:
 
-        from radia import add_kelvin_identification
-        info = add_kelvin_identification(mesh)   # auto-detects offset
+        from radia import AddKelvinIdentification
+        info = AddKelvinIdentification(mesh)   # auto-detects offset
 
     Behaviour matches the pre-2026-05-13 implementation:
       - returns True iff some identification ended up on the mesh
@@ -310,17 +310,17 @@ def add_periodic_kelvin(mesh, kelvin_offset):
         calls to the public module
     """
     from radia.kelvin_identify_ngsolve import (
-        add_kelvin_identification, has_kelvin_identification,
+        AddKelvinIdentification, HasKelvinIdentification,
     )
 
     boundaries = mesh.GetBoundaries()
     if "kelvin_int" not in boundaries or "kelvin_ext" not in boundaries:
         return False
 
-    if has_kelvin_identification(mesh):
+    if HasKelvinIdentification(mesh):
         return True
 
-    info = add_kelvin_identification(
+    info = AddKelvinIdentification(
         mesh, kelvin_offset=kelvin_offset, skip_if_existing=False)
     if info["n_pairs"] > 0:
         print(f"[add_periodic_kelvin/manual] {info['n_pairs']} point pairs "

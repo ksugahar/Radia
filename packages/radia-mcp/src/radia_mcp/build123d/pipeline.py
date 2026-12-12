@@ -295,7 +295,7 @@ def _stage_post(vol_path: Path, out_dir: Path, label: str) -> dict:
 
     output = Path(out_dir) / f"{label}_post.msh"
     post = _post_exporter(mesh)
-    post.add_scalar_field(f"{label}_dummy_scalar", x + 2.0*y + 3.0*z)
+    post.AddScalarField(f"{label}_dummy_scalar", x + 2.0*y + 3.0*z)
     post.write(str(output))
     summary = _validate_post_output(output)
     companions = _write_gmsh_launch_companion(output)
@@ -321,7 +321,7 @@ def _stage_post_multi(vol_path: Path, region_names, out_dir: Path, label: str) -
         raise ValueError("Checked .vol materials do not match the declared distinct regions")
     output = Path(out_dir) / f"{label}_post.msh"
     post = _post_exporter(mesh)
-    post.add_scalar_field(f"{label}_region_id",
+    post.AddScalarField(f"{label}_region_id",
                           mesh.MaterialCF({name: float(i) for i,name in enumerate(region_names,1)}),
                           cell_data=True)
     post.write(str(output))

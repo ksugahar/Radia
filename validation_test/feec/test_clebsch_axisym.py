@@ -1,4 +1,4 @@
-"""Golden test: ClebschSolver.solve_axisymmetric() vs. Biot-Savart.
+"""Golden test: ClebschSolver.SolveAxisymmetric() vs. Biot-Savart.
 
 Tests that the 3-D Clebsch potential implementation (B = grad psi x grad chi,
 one-shot axisymmetric solve with chi = atan2(y,x)) reproduces the magnetic
@@ -87,7 +87,7 @@ def clebsch_result():
     )
 
     with TaskManager():
-        solver.solve_axisymmetric()
+        solver.SolveAxisymmetric()
 
     return solver, mesh
 
@@ -117,7 +117,7 @@ def test_Bz_vs_biot_savart(clebsch_result, r_p, z_p):
     assert math.isfinite(Bz_ref), "Biot-Savart reference is NaN (point too close to wire)"
 
     with TaskManager():
-        B_cf = solver.B_cf_axisym
+        B_cf = solver.b_cf_axisym
         pnt = mesh(r_p, 0.0, z_p)
         Bz_fem = float(B_cf[2](pnt))
 
@@ -145,7 +145,7 @@ def test_energy_ratio_plausible(clebsch_result):
     W_neumann = 0.5 * L_neumann * I_TOTAL ** 2
 
     with TaskManager():
-        B = solver.B_cf_axisym
+        B = solver.b_cf_axisym
         W_fem = float(Integrate(InnerProduct(B, B) / (2 * MU_0), mesh))
 
     ratio = W_fem / W_neumann
@@ -156,7 +156,7 @@ def test_energy_ratio_plausible(clebsch_result):
 
 
 def test_B_cf_axisym_unavailable_before_solve():
-    """B_cf_axisym should raise RuntimeError if solve_axisymmetric() not called."""
+    """b_cf_axisym should raise RuntimeError if SolveAxisymmetric() not called."""
     from ngsolve import Mesh, CF, TaskManager
     from netgen.csg import CSGeometry, Sphere, Pnt
     from radia.clebsch_potential import ClebschSolver
@@ -167,4 +167,4 @@ def test_B_cf_axisym_unavailable_before_solve():
 
     solver = ClebschSolver(mesh, CF((0.0, 0.0, 0.0)), mu_cf=CF(MU_0))
     with pytest.raises(RuntimeError):
-        _ = solver.B_cf_axisym
+        _ = solver.b_cf_axisym

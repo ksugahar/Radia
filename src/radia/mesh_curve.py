@@ -20,8 +20,8 @@ that file embeds its own CAD in the same units as the mesh:
   earlier geometry-bearing ``.vol``; curving onto it can crash the process.
 
 Because ``GetGeometry()`` cannot tell an embedded CAD from a borrowed one,
-``ensure_curve_order`` and ``load_vol`` take the provenance from the ``.vol``
-file itself.  ``ensure_curve_order`` curves only onto OCC geometry.  The caller
+``EnsureCurveOrder`` and ``LoadNetgenVolumeMesh`` take the provenance from the ``.vol``
+file itself.  ``EnsureCurveOrder`` curves only onto OCC geometry.  The caller
 owns ``TaskManager``.  See ``docs/ngsolve_integration/curve_order.md``.
 """
 from __future__ import annotations
@@ -29,8 +29,8 @@ from __future__ import annotations
 import gzip
 import math
 
-__all__ = ["CurveOrderError", "add_curve_descriptors", "ensure_curve_order", "load_vol", "mesh_measures",
-           "straight_curve_order", "vol_geometry_kind"]
+__all__ = ["CurveOrderError", "AddCurveDescriptors", "EnsureCurveOrder", "LoadNetgenVolumeMesh", "MeshMeasures",
+           "StraightCurveOrder", "NetgenVolumeMeshGeometryKind"]
 
 
 class CurveOrderError(RuntimeError):
@@ -45,7 +45,7 @@ class CurveOrderError(RuntimeError):
         self.mesh_modified = mesh_modified
 
 
-def mesh_measures(mesh):
+def MeshMeasures(mesh):
     """Return ``(boundary_measure, domain_measure)`` on the current geometry map.
 
     For a 3D mesh these are boundary area and volume; for a 2D mesh boundary
@@ -86,14 +86,14 @@ def _read_vol(vol_path, *, with_points=True):
     return points, dim, tail
 
 
-def vol_geometry_kind(vol_path):
+def NetgenVolumeMeshGeometryKind(vol_path):
     """Name the geometry archive stored after ``endmesh`` in a Netgen ``.vol``.
 
     Returns ``"occ"`` for an OCC archive (``TextOutArchive`` header, the
     ``netgen::OCCGeometry`` class tag and a ``CASCADE Topology`` block),
     ``"csg"`` for text that starts like a CSG description (a label only:
     Netgen's fallback for an unrestored tail is indistinguishable from a CSG
-    restore, so ``load_vol`` and ``ensure_curve_order`` never trust it),
+    restore, so ``LoadNetgenVolumeMesh`` and ``EnsureCurveOrder`` never trust it),
     ``"other"`` for unrecognised trailing text and ``None`` when nothing follows
     ``endmesh``.
     """
@@ -109,14 +109,14 @@ def _file_identity(path):
     return status.st_dev, status.st_ino, status.st_size, status.st_mtime_ns
 
 
-def load_vol(vol_path):
+def LoadNetgenVolumeMesh(vol_path):
     """Load a ``.vol`` (or ``.vol.gz``) bound only to the geometry the file stores.
 
     Netgen attaches the process's most recent geometry to a file whose stored
     geometry it does not restore, also to one whose tail only looks like an
     archive (``csgsurfaces...``), and the fallback is an object of the same
     class.  The attached geometry is therefore kept only for an OCC archive
-    (``vol_geometry_kind == "occ"``) restored as ``OCCGeometry``; a malformed OCC
+    (``NetgenVolumeMeshGeometryKind == "occ"``) restored as ``OCCGeometry``; a malformed OCC
     archive does not fall back but fails inside Netgen.  Every other file (no
     archive, unrecognised text, any CSG tail) loads without CAD, so the mesh
     depends only on the file, as in a fresh process.  The stored geometry order
@@ -127,7 +127,7 @@ def load_vol(vol_path):
 
     path = str(vol_path)
     before = _file_identity(path)
-    kind = vol_geometry_kind(path)
+    kind = NetgenVolumeMeshGeometryKind(path)
     mesh = ng.Mesh(path)
     if _file_identity(path) != before:
         raise RuntimeError(f"{path} changed while it was loaded; its geometry provenance is unknown")
@@ -137,7 +137,7 @@ def load_vol(vol_path):
     return mesh
 
 
-def add_curve_descriptors(mesh):
+def AddCurveDescriptors(mesh):
     """Add the edge descriptors NGSolve ``Curve`` needs on a programmatic mesh, once."""
     from netgen.meshing import EdgeDescriptor
 
@@ -171,7 +171,7 @@ def add_curve_descriptors(mesh):
             raise ValueError(f"unsupported mesh dimension for Curve: {ngmesh.dim}")
 
 
-def straight_curve_order(mesh, order):
+def StraightCurveOrder(mesh, order):
     """Give ``mesh`` a straight element map of polynomial ``order``, without CAD.
 
     Any attached geometry, its own or borrowed, is detached first, so ``Curve``
@@ -179,14 +179,14 @@ def straight_curve_order(mesh, order):
     exact for flat geometry (boxes, hand-built or structured meshes, a mesh an
     analytic ``SetDeformation`` will move) and wrong for a curved one: a mesh
     with curved boundaries gets its curvature from its CAD (``Curve`` right after
-    ``GenerateMesh``, ``ensure_curve_order``) or from its export order (Cubit
+    ``GenerateMesh``, ``EnsureCurveOrder``) or from its export order (Cubit
     ``export vol ... order p``).  A stored order of ``order`` or higher is
     kept.  The caller owns ``TaskManager``.
     """
     if int(mesh.GetCurveOrder()) >= int(order):
         return mesh
     mesh.ngmesh.SetGeometry(None)
-    add_curve_descriptors(mesh)
+    AddCurveDescriptors(mesh)
     mesh.Curve(int(order))
     return mesh
 
@@ -215,7 +215,7 @@ def _vertex_box(mesh):
     return lo[:dim], hi[:dim]
 
 
-def ensure_curve_order(mesh, order, *, vol_path, extent_ratio=2.0, measure_ratio=3.0,
+def EnsureCurveOrder(mesh, order, *, vol_path, extent_ratio=2.0, measure_ratio=3.0,
                        what="mesh"):
     """Make the geometry order of a mesh loaded from ``vol_path`` at least ``order``.
 
@@ -303,9 +303,9 @@ def ensure_curve_order(mesh, order, *, vol_path, extent_ratio=2.0, measure_ratio
                 f"rescaled after meshing (ngmesh.Scale); scale the CAD shape before "
                 f"GenerateMesh instead.")
 
-    b0, d0 = mesh_measures(mesh)
+    b0, d0 = MeshMeasures(mesh)
     mesh.Curve(order)
-    b1, d1 = mesh_measures(mesh)
+    b1, d1 = MeshMeasures(mesh)
     rb = b1 / b0 if b0 else math.inf
     rd = d1 / d0 if d0 else math.inf
     ok = all(math.isfinite(r) and 1.0 / measure_ratio <= r <= measure_ratio for r in (rb, rd))

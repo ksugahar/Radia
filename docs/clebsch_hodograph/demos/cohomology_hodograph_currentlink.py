@@ -39,7 +39,7 @@ import math
 from netgen.occ import Cylinder, Pnt, Dir, OCCGeometry
 from ngsolve import (Mesh, H1, GridFunction, grad, InnerProduct, dx, CF,
                      BilinearForm, LinearForm, TaskManager, Integrate, curl)
-from radia.cohomology import cohomology_basis, betti_numbers, circulation
+from radia.cohomology import CohomologyBasis, BettiNumbers, circulation
 
 _AX = Dir(0, 0, 1)
 
@@ -78,10 +78,10 @@ def _grad_fit_residual(F, mesh, order=2):
 def solve(maxh=0.02):
     """Return the verification dict (b1, generator checks, grad-fit residuals)."""
     with TaskManager():
-        b0s, b1s = betti_numbers(_solid(maxh))
+        b0s, b1s = BettiNumbers(_solid(maxh))
 
         mw = _washer(maxh)
-        basis, b1, fes, ctx, loops = cohomology_basis(mw)
+        basis, b1, fes, ctx, loops = CohomologyBasis(mw)
         h = basis[0]
         curl_rel = math.sqrt(Integrate(InnerProduct(curl(h), curl(h)), mw)
                              / Integrate(InnerProduct(h, h), mw))

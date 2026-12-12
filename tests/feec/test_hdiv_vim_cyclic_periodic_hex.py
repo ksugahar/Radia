@@ -17,7 +17,7 @@ from radia.ffag_topopt import (  # noqa: E402
     BuildFFAGCyclicDensityMap,
     IdentifyFFAGCyclicSectorVertices,
 )
-from radia.kelvin_identify_ngsolve import has_kelvin_identification  # noqa: E402
+from radia.kelvin_identify_ngsolve import HasKelvinIdentification  # noqa: E402
 from radia.vim._solve import _hdiv_space_with_image_constraints  # noqa: E402
 from radia.vim._vim import (  # noqa: E402
     _broken_hex_face_charge_basis,
@@ -145,7 +145,7 @@ def test_ffag_cyclic_vertex_identification_and_density_transpose_map():
 
 
 def test_cyclic_rotation_pairs_do_not_claim_kelvin_readiness():
-    assert has_kelvin_identification(_connected_sector_mesh()) is False
+    assert HasKelvinIdentification(_connected_sector_mesh()) is False
 
 
 @pytest.mark.parametrize("roundtrip", [False, True])
@@ -155,8 +155,8 @@ def test_identification_predicate_honors_explicit_boundary_names(tmp_path, round
         path = tmp_path / "cyclic.vol"
         mesh.ngmesh.Save(str(path))
         mesh = ng.Mesh(str(path))
-    assert has_kelvin_identification(mesh) is False
-    assert has_kelvin_identification(
+    assert HasKelvinIdentification(mesh) is False
+    assert HasKelvinIdentification(
         mesh, inner_bnd="periodic_min", outer_bnd="periodic_max") is True
 
 

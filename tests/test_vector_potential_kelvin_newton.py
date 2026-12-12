@@ -17,7 +17,7 @@ import numpy as np
 import ngsolve as ng
 from netgen import occ
 
-from radia.kelvin_source import biot_savart_B_cf
+from radia.kelvin_source import BiotSavartFluxDensityCoefficientFunction
 from radia.vector_potential_solver import MU_0, VectorPotentialSolver
 
 RADIUS = 1.0
@@ -51,7 +51,7 @@ def coil_field():
     angles = np.linspace(0, 2 * np.pi, 9)
     loop = np.column_stack((0.45 * np.cos(angles), 0.45 * np.sin(angles),
                             np.full_like(angles, 0.45)))
-    return biot_savart_B_cf([list(zip(loop[:-1], loop[1:]))], [1e4])
+    return BiotSavartFluxDensityCoefficientFunction([list(zip(loop[:-1], loop[1:]))], [1e4])
 
 
 def make_solver(mesh, source):

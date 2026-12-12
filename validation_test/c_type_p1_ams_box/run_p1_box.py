@@ -56,7 +56,7 @@ import radia  # noqa: E402
 from ngsolve.krylovspace import CGSolver  # noqa: E402
 
 from radia.kelvin_solver import (  # noqa: E402
-    project_source_total_hodge,
+    ProjectSourceTotalHodge,
     solve_magnetostatic_mixed_total_reduced_omega_kelvin,
 )
 from radia.picard_acceleration import ConstrainedAndersonAccelerator  # noqa: E402
@@ -1006,7 +1006,7 @@ def solve_mixed_omega_box(mesh: ng.Mesh, coil: int, material, *, nonlinear: bool
     timing = {}
     t0 = time.perf_counter()
     with ng.TaskManager():
-        hodge = project_source_total_hodge(mesh, source_h, ("iron",), order=order,
+        hodge = ProjectSourceTotalHodge(mesh, source_h, ("iron",), order=order,
                                            bonus_intorder=bonus_intorder)
     timing["source_hodge_projection_s"] = time.perf_counter() - t0
     reduced = tuple(name for name in ("air", "coil") if name in set(mesh.GetMaterials()))

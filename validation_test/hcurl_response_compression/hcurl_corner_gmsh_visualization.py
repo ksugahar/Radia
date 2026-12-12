@@ -152,23 +152,23 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         args.local_rank_rtol,
     )
     post = GmshPostExport(mesh)
-    post.add_vector_field("J_FEM", current_fem, cell_data=True)
-    post.add_scalar_field("J_FEM_magnitude", magnitude_fem, cell_data=True)
-    post.add_vector_field("J_EVRS", current_evrs, cell_data=True)
-    post.add_scalar_field("J_EVRS_magnitude", magnitude_evrs, cell_data=True)
-    post.add_scalar_field("J_error_magnitude", magnitude_error, cell_data=True)
-    post.add_scalar_field(
+    post.AddVectorField("J_FEM", current_fem, cell_data=True)
+    post.AddScalarField("J_FEM_magnitude", magnitude_fem, cell_data=True)
+    post.AddVectorField("J_EVRS", current_evrs, cell_data=True)
+    post.AddScalarField("J_EVRS_magnitude", magnitude_evrs, cell_data=True)
+    post.AddScalarField("J_error_magnitude", magnitude_error, cell_data=True)
+    post.AddScalarField(
         "EVRS_local_effective_rank",
         local["local_effective_rank"],
         cell_data=True,
     )
-    post.add_scalar_field(
+    post.AddScalarField(
         "EVRS_basis_energy_density",
         local["basis_energy_density"],
         cell_data=True,
     )
-    post.add_scalar_field("element_size", local["element_size"], cell_data=True)
-    post.add_scalar_field("corner_distance", local["corner_distance"], cell_data=True)
+    post.AddScalarField("element_size", local["element_size"], cell_data=True)
+    post.AddScalarField("corner_distance", local["corner_distance"], cell_data=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     output = Path(post.write(str(args.output)))
 

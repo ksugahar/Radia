@@ -87,7 +87,7 @@ def solve_kelvin_benchmark(vol_path, mu_r=100.0, H0=1.0,
                          specialcf, x, y, z, grad, sqrt, TaskManager)
 
     # Pull the Kelvin reluctivity helper from radia.kelvin_source.
-    from radia.kelvin_source import (KelvinPermeabilityFactor, build_material_cf)
+    from radia.kelvin_source import (KelvinPermeabilityFactor, BuildMaterialCoefficientFunction)
 
     mu0 = 4.0 * math.pi * 1.0e-7
 
@@ -118,10 +118,10 @@ def solve_kelvin_benchmark(vol_path, mu_r=100.0, H0=1.0,
     if fes_order >= 2:
         # Loading applied the stored curving; Mesh.Curve on a loaded mesh is
         # only safe against its own embedded CAD (see radia.mesh_curve).
-        from radia.mesh_curve import CurveOrderError, ensure_curve_order
+        from radia.mesh_curve import CurveOrderError, EnsureCurveOrder
         try:
             with ngsolve.TaskManager():
-                curve = ensure_curve_order(mesh, fes_order, vol_path=vol_path,
+                curve = EnsureCurveOrder(mesh, fes_order, vol_path=vol_path,
                                            what=str(vol_path))
         except CurveOrderError as exc:
             return {"error": str(exc)}
@@ -164,7 +164,7 @@ def solve_kelvin_benchmark(vol_path, mu_r=100.0, H0=1.0,
 
     # ---- Material reluctivity (Mu) ----
     mu_kelvin_factor = KelvinPermeabilityFactor(center=tuple(offset), radius=R_kelvin, coefficient=True)
-    Mu = build_material_cf(
+    Mu = BuildMaterialCoefficientFunction(
         mesh, mu0, mu_kelvin_factor,
         outer_keyword="kelvin",
         overrides={"magnetic": mu_r * mu0},
@@ -246,9 +246,9 @@ def solve_kelvin_benchmark(vol_path, mu_r=100.0, H0=1.0,
             CoefficientFunction(tuple(Hs)) - grad(gfLift))
         physical = ("magnetic", "air")
         post = GmshPostExport(mesh)
-        post.add_vector_field("B", Mu * H_total, material=physical,
+        post.AddVectorField("B", Mu * H_total, material=physical,
                               element_nodes=True)
-        post.add_vector_field("H", H_total, material=physical,
+        post.AddVectorField("H", H_total, material=physical,
                               element_nodes=True)
         post.write(output_msh)
         msh_file = output_msh

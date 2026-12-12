@@ -374,7 +374,7 @@ def test_total_hodge_projection_retains_a_linked_harmonic_source(bonus):
     """A linked curl-free field is split, not rejected or scalarized away."""
     from netgen.occ import Box, Glue, OCCGeometry, Pnt
     import ngsolve as ng
-    from radia.kelvin_solver import project_source_total_hodge
+    from radia.kelvin_solver import ProjectSourceTotalHodge
 
     bars = [
         Box(Pnt(-0.5, -1.0, 0.4), Pnt(0.5, 1.0, 1.0)),
@@ -389,7 +389,7 @@ def test_total_hodge_projection_retains_a_linked_harmonic_source(bonus):
     linked_h = ng.CoefficientFunction((0.0, -ng.z / radius2, ng.y / radius2))
 
     with ng.TaskManager():
-        source = project_source_total_hodge(
+        source = ProjectSourceTotalHodge(
             mesh, linked_h, ("total",), order=2, bonus_intorder=bonus)
         test = source["fes"].TestFunction()
         measure = ng.dx(definedon=mesh.Materials("total"), bonus_intorder=bonus)
@@ -416,14 +416,14 @@ def test_mixed_omega_accepts_the_total_hodge_source_components():
     """The Hodge scalar and harmonic terms both enter the total region."""
     import ngsolve as ng
     from radia.kelvin_solver import (
-        project_source_total_hodge,
+        ProjectSourceTotalHodge,
         solve_magnetostatic_mixed_total_reduced_omega_kelvin,
     )
 
     mesh = _add_symmetry_point_gauges(_two_region_mesh(maxh=0.55), (0.0,))
     source_h = ng.CoefficientFunction((-1.0, 0.0, 0.0))
     with ng.TaskManager():
-        source = project_source_total_hodge(
+        source = ProjectSourceTotalHodge(
             mesh, source_h, ("total",), order=1)
         result = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
             mesh,
@@ -493,7 +493,7 @@ def test_matching_trace_condensation_matches_multiplier_and_cg(order):
     from netgen.occ import Box, Glue, OCCGeometry, Pnt, X
     import ngsolve as ng
     from radia.kelvin_solver import (
-        solve_magnetostatic_matching_trace_total_reduced_omega,
+        SolveMagnetostaticMatchingTraceTotalReducedOmega,
         solve_magnetostatic_mixed_total_reduced_omega_kelvin,
     )
 
@@ -530,10 +530,10 @@ def test_matching_trace_condensation_matches_multiplier_and_cg(order):
             reduced_dirichlet_boundary="norm_boundary",
             total_dirichlet_boundary="norm_boundary",
             kelvin_mats=(), **common)
-        direct = solve_magnetostatic_matching_trace_total_reduced_omega(
+        direct = SolveMagnetostaticMatchingTraceTotalReducedOmega(
             mesh, source_h, trace, dirichlet_boundary="norm_boundary",
             solver="direct", **common)
-        iterative = solve_magnetostatic_matching_trace_total_reduced_omega(
+        iterative = SolveMagnetostaticMatchingTraceTotalReducedOmega(
             mesh, source_h, trace, dirichlet_boundary="norm_boundary",
             solver="cg", cg_tolerance=1.0e-12, **common)
 
@@ -551,7 +551,7 @@ def test_matching_trace_condensation_matches_multiplier_and_cg(order):
 def test_matching_trace_condensation_maps_preassembled_reduced_load():
     import ngsolve as ng
     from radia.kelvin_solver import (
-        solve_magnetostatic_matching_trace_total_reduced_omega,
+        SolveMagnetostaticMatchingTraceTotalReducedOmega,
     )
 
     mesh = _two_region_mesh(maxh=0.65)
@@ -568,7 +568,7 @@ def test_matching_trace_condensation_maps_preassembled_reduced_load():
     )
     source_h = ng.CoefficientFunction((ng.x * ng.x, ng.y, ng.z))
     with ng.TaskManager():
-        native = solve_magnetostatic_matching_trace_total_reduced_omega(
+        native = SolveMagnetostaticMatchingTraceTotalReducedOmega(
             mesh, source_h, trace, **args)
         source_space = native["fes_reduced_source"]
         test = source_space.TestFunction()
@@ -577,7 +577,7 @@ def test_matching_trace_condensation_maps_preassembled_reduced_load():
                         * ng.dx(definedon=mesh.Materials("reduced"),
                                 bonus_intorder=4))
         source_load.Assemble()
-        supplied = solve_magnetostatic_matching_trace_total_reduced_omega(
+        supplied = SolveMagnetostaticMatchingTraceTotalReducedOmega(
             mesh, source_h, trace,
             source_rhs_reduced=source_load.vec.FV().NumPy().copy(), **args)
 
@@ -588,7 +588,7 @@ def test_matching_trace_condensation_maps_preassembled_reduced_load():
                         * ng.dx(definedon=mesh.Materials("reduced"),
                                 bonus_intorder=4))
         global_load.Assemble()
-        supplied_global = solve_magnetostatic_matching_trace_total_reduced_omega(
+        supplied_global = SolveMagnetostaticMatchingTraceTotalReducedOmega(
             mesh, source_h, trace,
             source_rhs_reduced=global_load.vec.FV().NumPy().copy(), **args)
 
@@ -608,7 +608,7 @@ def test_matching_trace_condensation_maps_preassembled_reduced_load():
 def test_matching_trace_condensation_rejects_unsupported_trace_and_order():
     import ngsolve as ng
     from radia.kelvin_solver import (
-        solve_magnetostatic_matching_trace_total_reduced_omega,
+        SolveMagnetostaticMatchingTraceTotalReducedOmega,
     )
 
     mesh = _two_region_mesh(maxh=0.8)
@@ -618,7 +618,7 @@ def test_matching_trace_condensation_rejects_unsupported_trace_and_order():
         interface_boundary="source_total_interface",
     )
     with pytest.raises(TypeError, match="projected NGSolve GridFunction"):
-        solve_magnetostatic_matching_trace_total_reduced_omega(
+        SolveMagnetostaticMatchingTraceTotalReducedOmega(
             mesh, ng.CoefficientFunction((0.0, 0.0, 0.0)), ng.x,
             order=1, **args)
     trace_space = ng.H1(
@@ -626,7 +626,7 @@ def test_matching_trace_condensation_rejects_unsupported_trace_and_order():
         definedon=mesh.Boundaries("source_total_interface"))
     trace = ng.GridFunction(trace_space)
     with pytest.raises(ValueError, match="only order 1, 2 or 3"):
-        solve_magnetostatic_matching_trace_total_reduced_omega(
+        SolveMagnetostaticMatchingTraceTotalReducedOmega(
             mesh, ng.CoefficientFunction((0.0, 0.0, 0.0)), trace,
             order=4, **args)
 
@@ -720,7 +720,7 @@ def test_ngsolve_bh_coefficient_function_matches_scalar_pchip_and_vacuum_tail():
         {"physical_materials": ("total",)},
         id="project_source_physical_potential-kwargs1",
     ),
-    ("project_source_total_hodge", {"total_source_materials": ("total",)}),
+    ("ProjectSourceTotalHodge", {"total_source_materials": ("total",)}),
 ])
 def test_source_projections_reject_retired_direct_backend_before_mesh_access(name, kwargs):
     import radia.kelvin_solver as kelvin
@@ -740,7 +740,7 @@ def test_source_projection_diagnostics_survive_many_threads():
 import runpy, sys
 import ngsolve as ng
 import numpy as np
-from radia.kelvin_solver import project_source_total_hodge
+from radia.kelvin_solver import ProjectSourceTotalHodge
 ng.SetNumThreads(1)
 # Bound assembly heap reservation in this child (76 * 10 MB). The regression
 # still exercises 76 threads and the same high-order integral; Integrate's
@@ -752,7 +752,7 @@ values = []
 for threads in (1, 76):
     ng.SetNumThreads(threads)
     with ng.TaskManager():
-        result = project_source_total_hodge(mesh, source, ("total",), order=2, bonus_intorder=12)
+        result = ProjectSourceTotalHodge(mesh, source, ("total",), order=2, bonus_intorder=12)
         assert result["inverse"] == "sparsecholesky"
         assert result["linear_true_relative_residual"] < 1e-8
     values.append(result["relative_harmonic_norm"])
@@ -861,9 +861,9 @@ def test_current_free_physical_support_rejects_transformed_total_region():
     ({"Backend": "gpu", "solver": "cg", "cg_preconditioner": "local"}, "needs solver='cg'"),
 ])
 def test_matching_trace_device_backend_raises_instead_of_substituting_a_route(options, message):
-    from radia.kelvin_solver import solve_magnetostatic_matching_trace_total_reduced_omega
+    from radia.kelvin_solver import SolveMagnetostaticMatchingTraceTotalReducedOmega
 
     with pytest.raises(ValueError, match=message):
-        solve_magnetostatic_matching_trace_total_reduced_omega(
+        SolveMagnetostaticMatchingTraceTotalReducedOmega(
             None, None, None, mu_r_by_material={}, reduced_materials=(), total_materials=(),
             interface_boundary="interface", **options)

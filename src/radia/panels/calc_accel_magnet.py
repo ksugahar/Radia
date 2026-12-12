@@ -389,10 +389,10 @@ def solve_accel(coil_script="", vol_file="", formulation="omega",
     # Kelvin shell a lower stored geometry order is kept (FE order and
     # geometry order are independent).
     if fes_order >= 2:
-        from radia.mesh_curve import CurveOrderError, ensure_curve_order
+        from radia.mesh_curve import CurveOrderError, EnsureCurveOrder
         try:
             with ngsolve.TaskManager():
-                curve = ensure_curve_order(mesh, fes_order, vol_path=vol_file,
+                curve = EnsureCurveOrder(mesh, fes_order, vol_path=vol_file,
                                            what=str(vol_file))
             _log(f"MESH:geometry order {curve['curve_order']} ({curve['action']})")
         except CurveOrderError as exc:
@@ -1046,7 +1046,7 @@ def solve_accel(coil_script="", vol_file="", formulation="omega",
     gmsh_file = ""
     if msh_output:
         try:
-            from gmsh_post_export import save_vol_sol_pair, vol2msh
+            from gmsh_post_export import SaveNetgenVolumeMeshSolutionPair, vol2msh
             base_dir = os.path.dirname(os.path.abspath(msh_output))
             name_stem = os.path.splitext(os.path.basename(msh_output))[0]
 
@@ -1057,7 +1057,7 @@ def solve_accel(coil_script="", vol_file="", formulation="omega",
 
             vol_path = os.path.join(base_dir, f"{name_stem}_mesh.vol").replace("\\", "/")
             sol_path = os.path.join(base_dir, f"{name_stem}_Bmag.sol").replace("\\", "/")
-            save_vol_sol_pair(vol_path, sol_path, mesh.ngmesh, gf_B)
+            SaveNetgenVolumeMeshSolutionPair(vol_path, sol_path, mesh.ngmesh, gf_B)
 
             vol2msh(msh_output, vol_path, [
                 {"sol": sol_path, "fes": "H1", "fes_order": 1, "fes_dim": 1,

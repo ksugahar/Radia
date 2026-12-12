@@ -12,10 +12,10 @@ differ ONLY in what the source field H_s is inside the Kelvin exterior:
 
     Z   H_s' = 0                       (source dropped in kext)
     B1  H_s' = -(rho'/R)^2 H0 z_hat    Convention B, 1-form helper
-                                       make_reduced_potential_background_cf
+                                       MakeReducedPotentialBackgroundCoefficientFunction
     B0  H_s' = -grad(Omega_s'),        Convention B, 0-form helper
         Omega_s' = -(rho'/R)^2 Omega_s(local)
-                                       make_reduced_potential_scalar_cf
+                                       MakeReducedPotentialScalarCoefficientFunction
 
 MEASURED (validation runtime, 2026-07-23), showing clean mesh convergence:
 
@@ -63,8 +63,8 @@ from ngsolve import (
 )
 
 from radia.kelvin_material import (
-    make_reduced_potential_background_cf,
-    make_reduced_potential_scalar_cf,
+    MakeReducedPotentialBackgroundCoefficientFunction,
+    MakeReducedPotentialScalarCoefficientFunction,
 )
 
 MU_0 = 4e-7 * math.pi
@@ -127,11 +127,11 @@ def _source_cf(mesh, route):
              for m in mesh.GetMaterials()}, default=1.0)
         return CF((0, 0, H_0 * is_inner))
     if route == "B1":
-        return make_reduced_potential_background_cf(
+        return MakeReducedPotentialBackgroundCoefficientFunction(
             mesh, lambda xc, yc, zc: CF((0, 0, H_0)),
             R_K=R_K, offset=OFFSET, kelvin_mats=("kelvin",), dim=3)
     if route == "B0":
-        omega_s = make_reduced_potential_scalar_cf(
+        omega_s = MakeReducedPotentialScalarCoefficientFunction(
             mesh, lambda xc, yc, zc: -H_0 * zc,
             R_K=R_K, offset=OFFSET, kelvin_mats=("kelvin",), dim=3)
         return -CF((omega_s.Diff(x), omega_s.Diff(y), omega_s.Diff(z)))

@@ -60,7 +60,7 @@ def main():
     sys.modules['radia'] = namespace
     from radia.kelvin_material import MU_0
     from radia.kelvin_solver import solve_magnetostatic_mixed_total_reduced_omega_kelvin as solve
-    from radia.kelvin_star import RoundedDiskBoundary, star_kelvin_mu_cf
+    from radia.kelvin_star import RoundedDiskBoundary, StarKelvinMuCoefficientFunction
     mu_r, applied, inner_radius, outer_radius, half_height = 10.0, 1e5, 0.03, 0.05, 0.004
     half_only = args.reduction in ('half', 'half-sector')
     sector = args.reduction in ('sector', 'half-sector')
@@ -134,7 +134,7 @@ def main():
             source = ng.GridFunction(space)
             source.Set(-applied*ng.z)
             zero = ng.GridFunction(space)
-            mu = star_kelvin_mu_cf(mesh, boundary, (shift, 0.0, 0.0), mu_r_by_material={'iron': mu_r})
+            mu = StarKelvinMuCoefficientFunction(mesh, boundary, (shift, 0.0, 0.0), mu_r_by_material={'iron': mu_r})
             options = dict(reduced_dirichlet_boundary='midplane', total_dirichlet_boundary='midplane') if half_only else {}
             result = solve(mesh, ng.CF((0, 0, applied)), source, args.flat + args.edge, (shift, 0.0, 0.0), mu_cf=mu, reduced_materials=('air',),
                            total_materials=('iron', 'kelvin'), interface_boundary='interface', kelvin_interface_boundary='kelvin_int',

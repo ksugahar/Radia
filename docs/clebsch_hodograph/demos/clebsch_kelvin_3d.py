@@ -22,7 +22,7 @@ exact interior ``H = 3/(mu_r+2) H0``) so there is an exact answer to check:
   - reduced-Omega solve on the two-sphere Kelvin domain (periodic
     kelvin_int <-> kelvin_ext, GND at the Kelvin centre = infinity), the uniform
     background carried into the Kelvin exterior by
-    radia.kelvin_material.make_reduced_potential_background_cf(dim=3);
+    radia.kelvin_material.MakeReducedPotentialBackgroundCoefficientFunction(dim=3);
   - the Clebsch net chi = atan2(y, x) (the EXACT azimuthal coordinate for the
     axisymmetric field) + psi recovered as the Stokes flux, then checked
     B = grad(psi) x grad(chi).
@@ -44,7 +44,7 @@ from ngsolve import (Mesh, H1, Periodic, GridFunction, grad, InnerProduct, dx,
                      Integrate)
 from netgen.occ import Sphere, Pnt, Glue, OCCGeometry
 from radia.kelvin_geometry import add_kelvin_exterior_domain
-from radia.kelvin_material import make_reduced_potential_background_cf
+from radia.kelvin_material import MakeReducedPotentialBackgroundCoefficientFunction
 
 MU0 = 4 * pi * 1e-7
 
@@ -127,7 +127,7 @@ def solve(mu_r=100.0, order=3, maxh=0.05, a=0.2, R_K=0.5, offset=(2.0, 0.0, 0.0)
         kmask = mesh.MaterialCF({"kelvin": 1.0}, default=0.0)
         base = mesh.MaterialCF({"magnetic": mu_r * MU0}, default=MU0)
         Mu = base * (1 - kmask) + MU0 * (R_K * R_K / rho2) * kmask    # mu'=(R/rho')^2 mu0
-        Hs = make_reduced_potential_background_cf(
+        Hs = MakeReducedPotentialBackgroundCoefficientFunction(
             mesh, lambda xc, yc, zc: CF((0.0, 0.0, H0)),
             R_K=R_K, offset=offset, kelvin_mats=("kelvin",), dim=3)
 

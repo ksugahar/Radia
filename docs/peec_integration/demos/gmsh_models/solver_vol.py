@@ -17,9 +17,9 @@ def load_solver_mesh():
     if units != "m" or ("units" in contract and contract["units"] != "m"):
         raise ValueError("PEEC solver .vol contract must declare SI units 'm'")
     from ngsolve import Mesh
-    from radia.vol_check import check_label_contract
+    from radia.vol_check import CheckLabelContract
     mesh = Mesh(str(args.mesh))
-    report = check_label_contract(mesh, contract=contract)
+    report = CheckLabelContract(mesh, contract=contract)
     if not report["passed"]:
         raise ValueError(f".vol label contract failed: {report}")
     return args.mesh, mesh

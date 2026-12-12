@@ -34,12 +34,12 @@ def _validate_centerline_contract(nodes, edges, expected):
 
 def read_centerline(path):
     from netgen.meshing import Mesh
-    from radia.vol_check import check_label_contract
+    from radia.vol_check import CheckLabelContract
     path = Path(path)
     if path.suffix.lower() != ".vol":
         raise ValueError("PEEC solver centerlines require Netgen .vol input")
     contract = json.loads(path.with_suffix(".labels.json").read_text(encoding="utf-8"))
-    report = check_label_contract(path, contract=contract)
+    report = CheckLabelContract(path, contract=contract)
     if not report["passed"]:
         raise ValueError(f"Centerline .vol label contract failed: {report}")
     mesh = Mesh(dim=1)

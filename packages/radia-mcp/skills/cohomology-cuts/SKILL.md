@@ -23,10 +23,10 @@ the field region must exclude current-carrying holes when computing cuts.
 
 ## Existing production route
 
-`radia.cohomology.cohomology_basis` uses the combinatorial Hodge Laplacian
+`radia.cohomology.CohomologyBasis` uses the combinatorial Hodge Laplacian
 `L1 = G G^T + Curl^T Curl` on the NGSolve/Netgen mesh and returns native
 lowest-order HCurl generators. `radia.cohomology_cut.CohomologyCutSolver`
-consumes them through `setup_from_mesh(mesh, loop_circles=...)`.
+consumes them through `SetupFromMesh(mesh, loop_circles=...)`.
 
 After checking the `.vol` label contract:
 
@@ -37,7 +37,7 @@ from radia.cohomology_cut import CohomologyCutSolver
 mesh = Mesh("field.vol")
 solver = CohomologyCutSolver()
 with TaskManager():
-    n_coils = solver.setup_from_mesh(mesh)
+    n_coils = solver.SetupFromMesh(mesh)
     # Check n_coils against the declared physical topology before excitation.
     solver.solve([100.0], {"iron": 1000.0})
     B = solver.get_B()

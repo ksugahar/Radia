@@ -483,9 +483,9 @@ def _assemble_iron_reaction(fes, n, obs_pts, comps, iron_vol, mu_r,
     if "kelvin" not in mats:
         raise ValueError(f"--iron-vol has no 'kelvin' material (open-boundary "
                          f"ball); available: {sorted(mats)}")
-    from radia.kelvin_identify_ngsolve import ensure_kelvin_identification
+    from radia.kelvin_identify_ngsolve import EnsureKelvinIdentification
     try:
-        pairs = ensure_kelvin_identification(mesh)
+        pairs = EnsureKelvinIdentification(mesh)
     except ValueError as exc:
         raise ValueError(f"--iron-vol has 'kelvin' material but no usable Kelvin "
                          f"pairs: {exc}") from None
@@ -2963,7 +2963,7 @@ def run_design(args):
                 # primary psi at vertex nodes
                 psi_v = (psi_p if P.get("is_shielded")
                          else psi)[:P["coil"].nv]
-                post.add_field("psi", psi_v, ncomp=1)
+                post.AddField("psi", psi_v, ncomp=1)
                 post.write(args.msh_output)
                 result["msh"] = args.msh_output
             except Exception as e:                 # noqa: BLE001
@@ -3534,7 +3534,7 @@ def run_manufacture(args):
             try:
                 from radia.gmsh_post_export import GmshPostExport
                 post = GmshPostExport(coil, boundary=True)
-                post.add_field("psi", psi_v, ncomp=1)
+                post.AddField("psi", psi_v, ncomp=1)
                 post.write(args.msh_output)
                 result["msh"] = args.msh_output
             except Exception as e:                 # noqa: BLE001

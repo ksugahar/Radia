@@ -166,7 +166,7 @@ check-vol model.vol --report-json run/vol_check.json
 ```
 
 ```python
-from radia.vol_check import LoadCheckedMesh, check_label_contract
+from radia.vol_check import LoadCheckedMesh, CheckLabelContract
 
 mesh, report = LoadCheckedMesh("model.vol")
 if not report["passed"]:

@@ -106,30 +106,30 @@ def test_detect_kelvin_offset_returns_zero_when_labels_missing():
 
 
 # ----------------------------------------------------------------------
-# has_kelvin_identification
+# HasKelvinIdentification
 # ----------------------------------------------------------------------
 
 def test_has_kelvin_identification_on_occ_identify_mesh():
     """Mesh built WITH OCC Identify must report identifications present."""
-    from radia.kelvin_identify_ngsolve import has_kelvin_identification
+    from radia.kelvin_identify_ngsolve import HasKelvinIdentification
     mesh = _build_occ_kelvin_mesh()
-    assert has_kelvin_identification(mesh) is True
+    assert HasKelvinIdentification(mesh) is True
 
 
 def test_has_kelvin_identification_on_unidentified_mesh():
     """A plain sphere mesh has no identifications."""
-    from radia.kelvin_identify_ngsolve import has_kelvin_identification
+    from radia.kelvin_identify_ngsolve import HasKelvinIdentification
     from ngsolve import Mesh
     from netgen.occ import Sphere, Pnt, OCCGeometry
     geo = OCCGeometry(Sphere(Pnt(0, 0, 0), 1.0))
     mesh = Mesh(geo.GenerateMesh(maxh=0.3))
-    assert has_kelvin_identification(mesh) is False
+    assert HasKelvinIdentification(mesh) is False
 
 
 def test_has_kelvin_identification_rejects_unrelated_periodic_pairs():
     """A rotational/mirror pair is not evidence that Kelvin is identified."""
     from netgen.meshing import IdentificationType
-    from radia.kelvin_identify_ngsolve import has_kelvin_identification
+    from radia.kelvin_identify_ngsolve import HasKelvinIdentification
 
     mesh = _build_occ_kelvin_mesh()
     # The OCC construction already has Kelvin pairs.  A plain sphere has no
@@ -141,18 +141,18 @@ def test_has_kelvin_identification_rejects_unrelated_periodic_pairs():
     mesh.ngmesh.AddPointIdentification(1, 2, identnr=2,
                                        type=IdentificationType.PERIODIC)
     assert len(mesh.ngmesh.GetIdentifications()) == before + 1
-    assert has_kelvin_identification(mesh) is True
+    assert HasKelvinIdentification(mesh) is True
 
 
 # ----------------------------------------------------------------------
-# add_kelvin_identification: API contract
+# AddKelvinIdentification: API contract
 # ----------------------------------------------------------------------
 
 def test_add_kelvin_identification_skip_if_existing_default():
     """When ngmesh already has identifications, the helper must skip."""
-    from radia.kelvin_identify_ngsolve import add_kelvin_identification
+    from radia.kelvin_identify_ngsolve import AddKelvinIdentification
     mesh = _build_occ_kelvin_mesh()
-    info = add_kelvin_identification(mesh)   # skip_if_existing=True default
+    info = AddKelvinIdentification(mesh)   # skip_if_existing=True default
     assert info["was_pre_existing"] is True
     assert info["n_pairs"] == 0
 
@@ -167,9 +167,9 @@ def test_add_kelvin_identification_force_re_add_pairs_vertices():
       - have ZERO unmatched vertices (full 1:1 coverage)
       - have a tiny max_dist (sub-mm; Netgen surface mesh jitter)
     """
-    from radia.kelvin_identify_ngsolve import add_kelvin_identification
+    from radia.kelvin_identify_ngsolve import AddKelvinIdentification
     mesh = _build_occ_kelvin_mesh()
-    info = add_kelvin_identification(mesh, skip_if_existing=False)
+    info = AddKelvinIdentification(mesh, skip_if_existing=False)
     assert info["was_pre_existing"] is False
     assert info["n_pairs"] > 0, f"Expected > 0 pairs, got {info}"
     assert info["n_unmatched"] == 0, (
@@ -185,20 +185,20 @@ def test_add_kelvin_identification_force_re_add_pairs_vertices():
 def test_add_kelvin_identification_raises_on_missing_labels():
     """A mesh without kelvin_int / kelvin_ext must raise ValueError, NOT
     silently no-op (fail-fast policy, CLAUDE.md No Fallbacks)."""
-    from radia.kelvin_identify_ngsolve import add_kelvin_identification
+    from radia.kelvin_identify_ngsolve import AddKelvinIdentification
     from ngsolve import Mesh
     from netgen.occ import Sphere, Pnt, OCCGeometry
     geo = OCCGeometry(Sphere(Pnt(0, 0, 0), 1.0))
     mesh = Mesh(geo.GenerateMesh(maxh=0.3))
     with pytest.raises(ValueError, match="kelvin"):
-        add_kelvin_identification(mesh)
+        AddKelvinIdentification(mesh)
 
 
 def test_add_kelvin_identification_explicit_offset_overrides_auto_detect():
     """When kelvin_offset is provided, auto-detect is bypassed."""
-    from radia.kelvin_identify_ngsolve import add_kelvin_identification
+    from radia.kelvin_identify_ngsolve import AddKelvinIdentification
     mesh = _build_occ_kelvin_mesh()
-    info = add_kelvin_identification(
+    info = AddKelvinIdentification(
         mesh, kelvin_offset=(0.0, 0.0, 3.0), skip_if_existing=False)
     assert info["kelvin_offset"] == (0.0, 0.0, 3.0)
     assert info["n_pairs"] > 0
@@ -207,9 +207,9 @@ def test_add_kelvin_identification_explicit_offset_overrides_auto_detect():
 def test_add_kelvin_identification_wrong_offset_leaves_pairs_unmatched():
     """An obviously-wrong offset should produce all-unmatched vertices,
     not silently mis-pair.  Tests the tolerance gate."""
-    from radia.kelvin_identify_ngsolve import add_kelvin_identification
+    from radia.kelvin_identify_ngsolve import AddKelvinIdentification
     mesh = _build_occ_kelvin_mesh()
-    info = add_kelvin_identification(
+    info = AddKelvinIdentification(
         mesh,
         kelvin_offset=(100.0, 0.0, 0.0),   # nonsense: 100 m away
         point_tolerance=0.01,                # tight tolerance

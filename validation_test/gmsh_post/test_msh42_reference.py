@@ -144,7 +144,7 @@ def test_combined_surface_volume_writer_roundtrips_fields(tmp_path):
     contract = {'schema': checker.LABEL_CONTRACT_SCHEMA,
                 'materials': {'required': list(mesh.GetMaterials())},
                 'boundaries': {'required': list(mesh.GetBoundaries())}}
-    assert checker.check_label_contract(vol, contract=contract)['passed']
+    assert checker.CheckLabelContract(vol, contract=contract)['passed']
     mesh = ng.Mesh(str(vol))
     coordinates = [list(v.point) for v in mesh.vertices]
     elements = [[v.nr for v in e.vertices] for e in mesh.Elements(ng.VOL)]
@@ -170,12 +170,12 @@ def test_checked_vol_mesh_field_export_and_animation(tmp_path):
     contract = {'schema': checker.LABEL_CONTRACT_SCHEMA,
                 'materials': {'required': list(mesh.GetMaterials())},
                 'boundaries': {'required': list(mesh.GetBoundaries())}}
-    assert checker.check_label_contract(vol, contract=contract)['passed']
+    assert checker.CheckLabelContract(vol, contract=contract)['passed']
     mesh = ng.Mesh(str(vol))
     assert mesh.GetMaterials() and mesh.ne == 1
     with ng.TaskManager():
         post = writer.GmshPostExport(mesh)
-        post.add_vector_field('B', ng.CF((ng.x, 2*ng.y, -ng.z)))
+        post.AddVectorField('B', ng.CF((ng.x, 2*ng.y, -ng.z)))
         path = tmp_path / 'volume.msh'
         post.write(str(path))
         actual, target = _views(path)

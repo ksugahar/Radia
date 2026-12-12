@@ -658,7 +658,7 @@ summary = solver.export_gmsh("coil_I.msh", 50e3, [1.0],
 `PEECCircuitSolver.export_gmsh` solves the branch currents at that
 frequency and writes them with the per-segment geometry the solver was
 built from.  The functional form is
-`radia.gmsh_post_export.export_peec_topology_msh(topology, msh,
+`radia.gmsh_post_export.ExportPEECTopologyGmshMesh(topology, msh,
 currents=I)` -- use it when the currents come from somewhere else
 (a bundle reduction, a coupled BEM solve, a measured distribution).
 `currents=None` writes a geometry-only file: a cheap way to inspect

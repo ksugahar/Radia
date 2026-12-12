@@ -318,7 +318,7 @@ def solve_static_electromagnet_mixed_total_reduced_omega(
 
     from radia.kelvin_solver import (
         SurfaceFluxGateFailed,
-        project_source_total_hodge,
+        ProjectSourceTotalHodge,
         _project_source_physical_potential,
         project_source_interface_potential,
         solve_magnetostatic_mixed_total_reduced_omega_kelvin,
@@ -361,7 +361,7 @@ def solve_static_electromagnet_mixed_total_reduced_omega(
             if name not in domain.kelvin_materials
         )
         def hodge(load):
-            return project_source_total_hodge(
+            return ProjectSourceTotalHodge(
                 mesh,
                 total_load_h,
                 total_source_materials,

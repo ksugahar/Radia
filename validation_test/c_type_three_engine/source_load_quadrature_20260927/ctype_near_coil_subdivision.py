@@ -189,7 +189,7 @@ def main():
     with ng.TaskManager():
         kelvin_trace = ks.project_source_interface_potential(
             mesh, h_s, "kelvin_int", order=order, relative_tolerance=0.05)
-        source = ks.project_source_total_hodge(mesh, h_s, ("iron",), order=order,
+        source = ks.ProjectSourceTotalHodge(mesh, h_s, ("iron",), order=order,
                                                bonus_intorder=bonus)
     fes_reduced = ng.Periodic(H1(mesh, order=order, definedon=mesh.Materials("air|kelvin")))
     test = fes_reduced.TestFunction()

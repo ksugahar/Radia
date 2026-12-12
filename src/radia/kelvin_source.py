@@ -41,8 +41,8 @@ This module exposes helpers for two DIFFERENT concepts:
    computational frame:
      A_comp(r') = (R/rho')^2 H A_phys(r_phys)        (1-form pullback)
      B_comp(r') = -(R/rho')^4 H B_phys(r_phys)       (2-form pullback)
-   Functions: kelvin_pullback_vector, kelvin_pullback_B_pseudovector,
-   kelvin_factor_scalar, A_s_at_obs_with_kelvin.
+   Functions: KelvinPullbackVector, KelvinPullbackFluxDensityPseudovector,
+   KelvinFactorScalar, EvaluateKelvinMappedVectorPotentialAtObservations.
 
 2. **Material modulation** (FEM bilinear form coefficient): the nu or
    mu that, applied in the transformed domain Omega', makes the FEM
@@ -54,7 +54,7 @@ This module exposes helpers for two DIFFERENT concepts:
      nu_ext = (rho'/R)^2 * nu_0          [HCurl A-formulation]
      mu_ext = (R/rho')^2 * mu_0          [H1 Omega/H-formulation; reciprocal]
    Helpers: kelvin_nu_factor_{3d,axisym}_cf,
-     kelvin_mu_factor_{3d,axisym}_cf, build_material_cf.
+     kelvin_mu_factor_{3d,axisym}_cf, BuildMaterialCoefficientFunction.
 
    2D cylindrical (non-conformal; Nagamine eq. 12) -- ANISOTROPIC:
      nu' = diag(1, 1, (rho'/R)^4) * nu       (only nu_zz modulated)
@@ -89,7 +89,7 @@ MU_0 = 4e-7 * math.pi
 # ---------- Kelvin coordinate map ----------------------------------------
 
 
-def kelvin_map_3d(points, center, R):
+def KelvinMapThreeDimensional(points, center, R):
     """Apply 3D sphere Kelvin inversion ``r' = c + R^2 (r-c) / |r-c|^2``.
 
     Args:
@@ -114,7 +114,7 @@ def kelvin_map_3d(points, center, R):
     return out[0] if single else out
 
 
-def is_in_kelvin_exterior_domain(points, center, R):
+def IsInKelvinExteriorDomain(points, center, R):
     """True where |p - center| < R (within the Kelvin exterior domain)."""
     p = np.asarray(points, dtype=float)
     c = np.asarray(center, dtype=float)
@@ -124,7 +124,7 @@ def is_in_kelvin_exterior_domain(points, center, R):
 # ---------- Kelvin factor (Phase 1 scalar, Phase 2 pullback) --------------
 
 
-def kelvin_pullback_vector(A_phys, r_prime, center, R):
+def KelvinPullbackVector(A_phys, r_prime, center, R):
     """Exact 1-form pullback of A under 3D sphere Kelvin inversion.
 
     See docs/kelvin/KELVIN_TRANSFORMATION.md §2
@@ -156,7 +156,7 @@ def kelvin_pullback_vector(A_phys, r_prime, center, R):
 
     Internal consistency: applying curl in the computational frame to
     this A_comp recovers the 2-form pullback of B (see
-    kelvin_pullback_B_pseudovector). Verified numerically in
+    KelvinPullbackFluxDensityPseudovector). Verified numerically in
     test_kelvin_source.py and in pullback_derivation_3D.md sec 6.
 
     Args:
@@ -186,7 +186,7 @@ def kelvin_pullback_vector(A_phys, r_prime, center, R):
     return out[0] if single else out
 
 
-def kelvin_pullback_B_pseudovector(B_phys, r_prime, center, R):
+def KelvinPullbackFluxDensityPseudovector(B_phys, r_prime, center, R):
     """3D Kelvin pullback of B as a 2-form pseudovector.
 
         B_comp(r') = -(R/rho')^4 * H * B_phys(r_phys)
@@ -224,11 +224,11 @@ def kelvin_pullback_B_pseudovector(B_phys, r_prime, center, R):
     return out[0] if single else out
 
 
-def kelvin_factor_scalar(r_prime, center, R):
+def KelvinFactorScalar(r_prime, center, R):
     """Scalar magnitude factor for 1-form A pullback: (R/rho')^2.
 
     Drops the Householder reflection from the full 1-form pullback
-    (kelvin_pullback_vector). Exact when A_phys is purely tangential
+    (KelvinPullbackVector). Exact when A_phys is purely tangential
     at the evaluation point (n . A_phys = 0); in particular for the
     azimuthal A_phys of a uniform B_0 z_hat background, Householder
     is the identity and only this factor remains.
@@ -242,7 +242,7 @@ def kelvin_factor_scalar(r_prime, center, R):
     formula appeared to over-count energy in the Kelvin exterior. That
     over-count was real but came from the missing Householder, NOT
     from a wrong scalar factor. The proper resolution is to use the
-    full 1-form pullback (kelvin_pullback_vector); the scalar form is
+    full 1-form pullback (KelvinPullbackVector); the scalar form is
     only correct as the tangential limit.
     """
     p = np.asarray(r_prime, dtype=float)
@@ -321,7 +321,7 @@ def _kelvin_form_degree_and_twist(form):
     return degree, bool(twisted)
 
 
-def kelvin_physical_to_computational(points, kelvin_center, physical_center,
+def KelvinPhysicalToComputational(points, kelvin_center, physical_center,
                                       radius):
     """Map physical exterior coordinates onto the offset Kelvin ball."""
     p = np.asarray(points, dtype=float).reshape(-1, 3)
@@ -333,7 +333,7 @@ def kelvin_physical_to_computational(points, kelvin_center, physical_center,
             + (radius * radius / rho2)[:, None] * delta)
 
 
-def kelvin_computational_to_physical(points, kelvin_center, physical_center,
+def KelvinComputationalToPhysical(points, kelvin_center, physical_center,
                                       radius):
     """Map Kelvin-ball coordinates onto the physical exterior."""
     p = np.asarray(points, dtype=float).reshape(-1, 3)
@@ -345,7 +345,7 @@ def kelvin_computational_to_physical(points, kelvin_center, physical_center,
             + (radius * radius / rho2)[:, None] * delta)
 
 
-def kelvin_transform_form(values, points_target, centre_target, radius, form):
+def KelvinTransformForm(values, points_target, centre_target, radius, form):
     """Transform a form proxy into the frame whose points are given.
 
     ``points_target`` are the coordinates in the frame being mapped INTO and
@@ -369,7 +369,7 @@ def kelvin_transform_form(values, points_target, centre_target, radius, form):
     return scale[:, None] * reflected
 
 
-def kelvin_solution_to_physical(values, points_physical, *, kelvin_center,
+def KelvinSolutionToPhysical(values, points_physical, *, kelvin_center,
                                  physical_center, radius, form):
     """Pull a solved Kelvin-frame quantity back to the physical exterior."""
     p = np.asarray(points_physical, dtype=float).reshape(-1, 3)
@@ -377,13 +377,13 @@ def kelvin_solution_to_physical(values, points_physical, *, kelvin_center,
     rho = np.sqrt(np.sum(delta * delta, axis=1))
     if np.any(rho < radius * (1.0 - 1.0e-12)):
         raise ValueError(
-            "kelvin_solution_to_physical takes points in the physical "
+            "KelvinSolutionToPhysical takes points in the physical "
             "EXTERIOR |r - physical_center| >= radius; the interior is solved "
             "directly and needs no pullback")
-    return kelvin_transform_form(values, p, physical_center, radius, form)
+    return KelvinTransformForm(values, p, physical_center, radius, form)
 
 
-def kelvin_solution_to_computational(values, points_computational, *,
+def KelvinSolutionToComputational(values, points_computational, *,
                                       kelvin_center, physical_center, radius,
                                       form):
     """Push a physical exterior quantity into the Kelvin ball."""
@@ -392,12 +392,12 @@ def kelvin_solution_to_computational(values, points_computational, *,
     rho = np.sqrt(np.sum(delta * delta, axis=1))
     if np.any(rho > radius * (1.0 + 1.0e-12)):
         raise ValueError(
-            "kelvin_solution_to_computational takes points INSIDE the Kelvin "
+            "KelvinSolutionToComputational takes points INSIDE the Kelvin "
             "ball |r' - kelvin_center| <= radius")
-    return kelvin_transform_form(values, p, kelvin_center, radius, form)
+    return KelvinTransformForm(values, p, kelvin_center, radius, form)
 
 
-def evaluate_kelvin_exterior(field, mesh, points_physical, *, kelvin_center,
+def EvaluateKelvinExterior(field, mesh, points_physical, *, kelvin_center,
                               physical_center, radius, form):
     """Evaluate a solved exterior field at PHYSICAL points outside the ball.
 
@@ -407,7 +407,7 @@ def evaluate_kelvin_exterior(field, mesh, points_physical, *, kelvin_center,
     coordinate instead returns the value at a completely different location.
     """
     p = np.asarray(points_physical, dtype=float).reshape(-1, 3)
-    computational = kelvin_physical_to_computational(
+    computational = KelvinPhysicalToComputational(
         p, kelvin_center, physical_center, radius)
     values = []
     for point in computational:
@@ -416,12 +416,12 @@ def evaluate_kelvin_exterior(field, mesh, points_physical, *, kelvin_center,
         values.append(float(value) if np.ndim(value) == 0
                       else np.asarray(value, dtype=float).reshape(-1))
     values = np.asarray(values, dtype=float)
-    return kelvin_solution_to_physical(
+    return KelvinSolutionToPhysical(
         values, p, kelvin_center=kelvin_center,
         physical_center=physical_center, radius=radius, form=form)
 
 
-def eval_Omega_physical_from_gf(gf_Omega_comp, mesh, r_phys, center, R):
+def EvaluateOmegaPhysicalFromGridFunction(gf_Omega_comp, mesh, r_phys, center, R):
     """Physical Omega(r_phys) from a GridFunction storing Omega_comp on
     the Kelvin outer-sphere FEM mesh.
 
@@ -429,7 +429,7 @@ def eval_Omega_physical_from_gf(gf_Omega_comp, mesh, r_phys, center, R):
     0-form pullback is trivial function composition — no Jacobian factor
     and no Householder reflection:
 
-        Omega_phys(r_phys) = Omega_comp(r'),   r' = kelvin_map_3d(r_phys, c, R)
+        Omega_phys(r_phys) = Omega_comp(r'),   r' = KelvinMapThreeDimensional(r_phys, c, R)
 
     Provided as the 0-form member of the eval_{Omega, A, B}_physical_from_gf
     family so that the differential-form hierarchy is complete:
@@ -449,12 +449,12 @@ def eval_Omega_physical_from_gf(gf_Omega_comp, mesh, r_phys, center, R):
         float Omega_phys(r_phys).
     """
     r_phys = np.asarray(r_phys, dtype=float).reshape(3)
-    r_prime = kelvin_map_3d(r_phys, center, R)
+    r_prime = KelvinMapThreeDimensional(r_phys, center, R)
     mip = mesh(float(r_prime[0]), float(r_prime[1]), float(r_prime[2]))
     return float(gf_Omega_comp(mip))
 
 
-def eval_A_physical_from_gf(gf_A_comp, mesh, r_phys, center, R):
+def EvaluateVectorPotentialPhysicalFromGridFunction(gf_A_comp, mesh, r_phys, center, R):
     """Physical A(r_phys) from a GridFunction storing A_comp on the Kelvin
     outer-sphere FEM mesh.
 
@@ -467,9 +467,9 @@ def eval_A_physical_from_gf(gf_A_comp, mesh, r_phys, center, R):
     the query point as the "r_prime" argument:
 
         A_phys(r_phys) = (R / |r_phys - c|)**2 * H(n) * A_comp(r')
-                       = kelvin_pullback_vector(A_comp, r_phys, c, R)
+                       = KelvinPullbackVector(A_comp, r_phys, c, R)
 
-    where r' = kelvin_map_3d(r_phys, c, R) is the computational coordinate
+    where r' = KelvinMapThreeDimensional(r_phys, c, R) is the computational coordinate
     and n = (r_phys - c) / |r_phys - c| = (r' - c) / |r' - c|.
 
     Args:
@@ -485,22 +485,22 @@ def eval_A_physical_from_gf(gf_A_comp, mesh, r_phys, center, R):
         (3,) numpy array A_phys(r_phys).
     """
     r_phys = np.asarray(r_phys, dtype=float).reshape(3)
-    r_prime = kelvin_map_3d(r_phys, center, R)
+    r_prime = KelvinMapThreeDimensional(r_phys, center, R)
     mip = mesh(float(r_prime[0]), float(r_prime[1]), float(r_prime[2]))
     A_comp = np.array([gf_A_comp[0](mip), gf_A_comp[1](mip),
                         gf_A_comp[2](mip)], dtype=float)
-    return kelvin_pullback_vector(A_comp, r_phys, center, R)
+    return KelvinPullbackVector(A_comp, r_phys, center, R)
 
 
-def eval_B_physical_from_gf(gf_B_comp, mesh, r_phys, center, R):
+def EvaluateFluxDensityPhysicalFromGridFunction(gf_B_comp, mesh, r_phys, center, R):
     """Physical B(r_phys) from a GridFunction storing B_comp on the Kelvin
     outer-sphere FEM mesh.
 
-    Counterpart of eval_A_physical_from_gf for B (2-form pseudovector).
+    Counterpart of EvaluateVectorPotentialPhysicalFromGridFunction for B (2-form pseudovector).
     By the same involutivity argument:
 
         B_phys(r_phys) = -(R / |r_phys - c|)**4 * H(n) * B_comp(r')
-                       = kelvin_pullback_B_pseudovector(B_comp, r_phys, c, R)
+                       = KelvinPullbackFluxDensityPseudovector(B_comp, r_phys, c, R)
 
     Args:
         gf_B_comp: NGSolve 3-component GridFunction (or CoefficientFunction)
@@ -515,7 +515,7 @@ def eval_B_physical_from_gf(gf_B_comp, mesh, r_phys, center, R):
         (3,) numpy array B_phys(r_phys).
     """
     r_phys = np.asarray(r_phys, dtype=float).reshape(3)
-    r_prime = kelvin_map_3d(r_phys, center, R)
+    r_prime = KelvinMapThreeDimensional(r_phys, center, R)
     mip = mesh(float(r_prime[0]), float(r_prime[1]), float(r_prime[2]))
     try:
         B_comp = np.array([gf_B_comp[0](mip), gf_B_comp[1](mip),
@@ -524,13 +524,13 @@ def eval_B_physical_from_gf(gf_B_comp, mesh, r_phys, center, R):
         # CoefficientFunction returning a 3-tuple
         val = gf_B_comp(mip)
         B_comp = np.array([val[0], val[1], val[2]], dtype=float)
-    return kelvin_pullback_B_pseudovector(B_comp, r_phys, center, R)
+    return KelvinPullbackFluxDensityPseudovector(B_comp, r_phys, center, R)
 
 
 # ---------- Radia source evaluation with Kelvin pullback -----------------
 
 
-def eval_H_from_radia_at_physical(radia_obj, r_phys):
+def EvaluateMagneticFieldFromRadiaAtPhysical(radia_obj, r_phys):
     """Evaluate H_s from a Radia object at a physical-frame point.
 
     Simply calls ``radia.Field(radia_obj, 'h', r_phys)``.  Provided for
@@ -548,7 +548,7 @@ def eval_H_from_radia_at_physical(radia_obj, r_phys):
                       dtype=float)
 
 
-def eval_B_from_radia_at_physical(radia_obj, r_phys):
+def EvaluateFluxDensityFromRadiaAtPhysical(radia_obj, r_phys):
     """Evaluate B_s from a Radia object at a physical-frame point.
 
     Simply calls ``radia.Field(radia_obj, 'b', r_phys)``.
@@ -565,7 +565,7 @@ def eval_B_from_radia_at_physical(radia_obj, r_phys):
                       dtype=float)
 
 
-def eval_H_from_radia_in_kelvin(radia_obj, r_kelvin, center, R):
+def EvaluateMagneticFieldFromRadiaInKelvin(radia_obj, r_kelvin, center, R):
     """Evaluate physical H_s at a Kelvin-mesh coordinate point.
 
     Given a point ``r_kelvin`` in the Kelvin exterior mesh region,
@@ -573,9 +573,9 @@ def eval_H_from_radia_in_kelvin(radia_obj, r_kelvin, center, R):
     corresponding physical exterior point, with proper 1-form pullback.
 
     Steps:
-        1. r_phys = kelvin_map_3d(r_kelvin, center, R)  # inverse map
+        1. r_phys = KelvinMapThreeDimensional(r_kelvin, center, R)  # inverse map
         2. H_phys = radia.Field(radia_obj, 'h', r_phys)
-        3. H_comp = kelvin_pullback_vector(H_phys, r_kelvin, center, R)
+        3. H_comp = KelvinPullbackVector(H_phys, r_kelvin, center, R)
 
     The returned H_comp is what the Kelvin mesh "sees" — use this when
     injecting an H-source into the Kelvin exterior FE space.
@@ -592,27 +592,27 @@ def eval_H_from_radia_in_kelvin(radia_obj, r_kelvin, center, R):
     Example::
 
         # Evaluate coil H field "seen" inside the Kelvin mesh at (0.4, 0, 0)
-        H_kelvin = eval_H_from_radia_in_kelvin(coil, [0.4, 0, 0],
+        H_kelvin = EvaluateMagneticFieldFromRadiaInKelvin(coil, [0.4, 0, 0],
                                                 center=[0.5, 0, 0], R=0.18)
     """
     import radia
     r_kelvin = np.asarray(r_kelvin, dtype=float)
-    r_phys = kelvin_map_3d(r_kelvin, center, R)
+    r_phys = KelvinMapThreeDimensional(r_kelvin, center, R)
     H_phys = np.asarray(radia.Field(radia_obj, 'h',
                                  r_phys.tolist()), dtype=float)
-    return kelvin_pullback_vector(H_phys, r_kelvin, center, R)
+    return KelvinPullbackVector(H_phys, r_kelvin, center, R)
 
 
-def eval_B_from_radia_in_kelvin(radia_obj, r_kelvin, center, R):
+def EvaluateFluxDensityFromRadiaInKelvin(radia_obj, r_kelvin, center, R):
     """Evaluate physical B_s at a Kelvin-mesh coordinate point.
 
-    Counterpart of ``eval_H_from_radia_in_kelvin`` for B (2-form
-    pseudovector). Uses ``kelvin_pullback_B_pseudovector``.
+    Counterpart of ``EvaluateMagneticFieldFromRadiaInKelvin`` for B (2-form
+    pseudovector). Uses ``KelvinPullbackFluxDensityPseudovector``.
 
     Steps:
-        1. r_phys = kelvin_map_3d(r_kelvin, center, R)
+        1. r_phys = KelvinMapThreeDimensional(r_kelvin, center, R)
         2. B_phys = radia.Field(radia_obj, 'b', r_phys)
-        3. B_comp = kelvin_pullback_B_pseudovector(B_phys, r_kelvin, center, R)
+        3. B_comp = KelvinPullbackFluxDensityPseudovector(B_phys, r_kelvin, center, R)
 
     Args:
         radia_obj: Radia object handle.
@@ -625,13 +625,13 @@ def eval_B_from_radia_in_kelvin(radia_obj, r_kelvin, center, R):
     """
     import radia
     r_kelvin = np.asarray(r_kelvin, dtype=float)
-    r_phys = kelvin_map_3d(r_kelvin, center, R)
+    r_phys = KelvinMapThreeDimensional(r_kelvin, center, R)
     B_phys = np.asarray(radia.Field(radia_obj, 'b',
                                  r_phys.tolist()), dtype=float)
-    return kelvin_pullback_B_pseudovector(B_phys, r_kelvin, center, R)
+    return KelvinPullbackFluxDensityPseudovector(B_phys, r_kelvin, center, R)
 
 
-def eval_field_from_radia_with_kelvin(radia_obj, points, center, R,
+def EvaluateFieldFromRadiaWithKelvin(radia_obj, points, center, R,
                                        field_type='b'):
     """Evaluate Radia source field at arbitrary points, with automatic
     Kelvin handling for points inside the exterior domain.
@@ -658,7 +658,7 @@ def eval_field_from_radia_with_kelvin(radia_obj, points, center, R,
 
         # Evaluate coil B everywhere (auto Kelvin for exterior points)
         pts = np.array([[0, 0, 0], [0.4, 0, 0], [0, 0, 0.5]])
-        B = eval_field_from_radia_with_kelvin(coil, pts, [0.5,0,0], 0.18)
+        B = EvaluateFieldFromRadiaWithKelvin(coil, pts, [0.5,0,0], 0.18)
     """
     import radia
     points = np.asarray(points, dtype=float)
@@ -666,7 +666,7 @@ def eval_field_from_radia_with_kelvin(radia_obj, points, center, R,
     if single:
         points = points.reshape(1, 3)
 
-    in_kelvin = is_in_kelvin_exterior_domain(points, center, R)
+    in_kelvin = IsInKelvinExteriorDomain(points, center, R)
     result = np.zeros_like(points)
 
     # Physical-region points: direct evaluation
@@ -680,15 +680,15 @@ def eval_field_from_radia_with_kelvin(radia_obj, points, center, R,
     # Kelvin-region points: inverse map + evaluate + pullback
     if np.any(in_kelvin):
         pts_kelvin = points[in_kelvin]
-        pts_phys_mapped = kelvin_map_3d(pts_kelvin, center, R)
+        pts_phys_mapped = KelvinMapThreeDimensional(pts_kelvin, center, R)
         field_phys = np.asarray(
             radia.Field(radia_obj, field_type, pts_phys_mapped.tolist()),
             dtype=float).reshape(-1, 3)
         if field_type == 'h':
-            result[in_kelvin] = kelvin_pullback_vector(
+            result[in_kelvin] = KelvinPullbackVector(
                 field_phys, pts_kelvin, center, R)
         elif field_type == 'b':
-            result[in_kelvin] = kelvin_pullback_B_pseudovector(
+            result[in_kelvin] = KelvinPullbackFluxDensityPseudovector(
                 field_phys, pts_kelvin, center, R)
 
     return result[0] if single else result
@@ -697,7 +697,7 @@ def eval_field_from_radia_with_kelvin(radia_obj, points, center, R,
 # ---------- Biot-Savart vector potential from filaments -------------------
 
 
-def biot_savart_A_at_points(obs_points, filament_paths, currents,
+def BiotSavartVectorPotentialAtPoints(obs_points, filament_paths, currents,
                              n_quad=8, chunk_size=2048):
     """Vector potential A(r) at obs points from a filament bundle.
 
@@ -783,7 +783,7 @@ def biot_savart_A_at_points(obs_points, filament_paths, currents,
 # ---------- Convenience: A_s at obs with Kelvin handling ------------------
 
 
-def A_s_at_obs_with_kelvin(obs_points, filament_paths, currents,
+def EvaluateKelvinMappedVectorPotentialAtObservations(obs_points, filament_paths, currents,
                             kelvin_center=None, R_kelvin=None,
                             factor_mode='scalar', n_quad=8):
     """Evaluate A_s at observation points, handling Kelvin exterior domain.
@@ -795,14 +795,14 @@ def A_s_at_obs_with_kelvin(obs_points, filament_paths, currents,
 
     Args:
         obs_points: (N, 3)
-        filament_paths, currents: as in biot_savart_A_at_points.
+        filament_paths, currents: as in BiotSavartVectorPotentialAtPoints.
         kelvin_center, R_kelvin: if None, Kelvin handling is disabled
             (Biot-Savart everywhere). If both given, Kelvin exterior domain quad
             points are remapped.
         factor_mode: 'scalar' (Phase 1 approximation, (R/rho')**2 on
             the vector magnitude -- exact only for tangential A) or
             'pullback' (Phase 2, full 1-form Jacobian with Householder
-            reflection via kelvin_pullback_vector).
+            reflection via KelvinPullbackVector).
         n_quad: quadrature per segment.
 
     Returns:
@@ -813,30 +813,30 @@ def A_s_at_obs_with_kelvin(obs_points, filament_paths, currents,
         obs = obs.reshape(1, 3)
 
     if kelvin_center is None or R_kelvin is None:
-        return biot_savart_A_at_points(obs, filament_paths, currents,
+        return BiotSavartVectorPotentialAtPoints(obs, filament_paths, currents,
                                        n_quad=n_quad)
 
     c = np.asarray(kelvin_center, dtype=float)
-    in_kelvin_ext = is_in_kelvin_exterior_domain(obs, c, R_kelvin)
+    in_kelvin_ext = IsInKelvinExteriorDomain(obs, c, R_kelvin)
 
     A = np.zeros((obs.shape[0], 3), dtype=complex)
     # Inner points: direct evaluation.
     if np.any(~in_kelvin_ext):
-        A_inner = biot_savart_A_at_points(
+        A_inner = BiotSavartVectorPotentialAtPoints(
             obs[~in_kelvin_ext], filament_paths, currents, n_quad=n_quad)
         A[~in_kelvin_ext] = A_inner
 
     # Kelvin exterior domain points: map + evaluate + factor.
     if np.any(in_kelvin_ext):
         r_prime = obs[in_kelvin_ext]
-        r_phys = kelvin_map_3d(r_prime, c, R_kelvin)
-        A_phys = biot_savart_A_at_points(
+        r_phys = KelvinMapThreeDimensional(r_prime, c, R_kelvin)
+        A_phys = BiotSavartVectorPotentialAtPoints(
             r_phys, filament_paths, currents, n_quad=n_quad)
         if factor_mode == 'scalar':
-            f = kelvin_factor_scalar(r_prime, c, R_kelvin)   # (N_ext,)
+            f = KelvinFactorScalar(r_prime, c, R_kelvin)   # (N_ext,)
             A[in_kelvin_ext] = A_phys * f[:, None]
         elif factor_mode == 'pullback':
-            A[in_kelvin_ext] = kelvin_pullback_vector(
+            A[in_kelvin_ext] = KelvinPullbackVector(
                 A_phys, r_prime, c, R_kelvin)
         else:
             raise ValueError(f"Unknown factor_mode: {factor_mode!r}")
@@ -846,7 +846,7 @@ def A_s_at_obs_with_kelvin(obs_points, filament_paths, currents,
     return A
 
 
-def B_s_at_obs_with_kelvin(obs_points, filament_paths, currents,
+def EvaluateKelvinMappedFluxDensityAtObservations(obs_points, filament_paths, currents,
                             kelvin_center=None, R_kelvin=None):
     """Evaluate B_s = mu_0 * H_s at observation points with Kelvin handling.
 
@@ -892,7 +892,7 @@ def B_s_at_obs_with_kelvin(obs_points, filament_paths, currents,
         return _eval_B(obs)
 
     c = np.asarray(kelvin_center, dtype=float)
-    in_kelvin = is_in_kelvin_exterior_domain(obs, c, R_kelvin)
+    in_kelvin = IsInKelvinExteriorDomain(obs, c, R_kelvin)
 
     B = np.zeros((N, 3), dtype=float)
 
@@ -902,9 +902,9 @@ def B_s_at_obs_with_kelvin(obs_points, filament_paths, currents,
 
     kelv_idx = np.where(in_kelvin)[0]
     if len(kelv_idx) > 0:
-        r_phys = kelvin_map_3d(obs[kelv_idx], c, R_kelvin)
+        r_phys = KelvinMapThreeDimensional(obs[kelv_idx], c, R_kelvin)
         B_phys = _eval_B(r_phys)
-        B[kelv_idx] = kelvin_pullback_B_pseudovector(
+        B[kelv_idx] = KelvinPullbackFluxDensityPseudovector(
             B_phys, obs[kelv_idx], c, R_kelvin)
 
     return B
@@ -929,8 +929,8 @@ def B_s_at_obs_with_kelvin(obs_points, filament_paths, currents,
 #
 # These factors are the MATERIAL modulation entering the FEM bilinear
 # form. They are DIFFERENT from the solution pullback factors (R/rho')^2
-# on A and -(R/rho')^4 on B used by kelvin_pullback_vector and
-# kelvin_pullback_B_pseudovector above.
+# on A and -(R/rho')^4 on B used by KelvinPullbackVector and
+# KelvinPullbackFluxDensityPseudovector above.
 
 
 def _safe_kelvin_radius(rho, rho_min=None):
@@ -1045,7 +1045,7 @@ def _kelvin_inplane_factor(coefficient):
     return 1.0
 
 
-def build_material_cf(mesh, base_value, kelvin_factor_cf, *,
+def BuildMaterialCoefficientFunction(mesh, base_value, kelvin_factor_cf, *,
                       overrides=None,
                       outer_keyword="outer"):
     """Build a mesh-material-indexed CoefficientFunction.
@@ -1059,14 +1059,14 @@ def build_material_cf(mesh, base_value, kelvin_factor_cf, *,
     Typical usage:
 
         # A-formulation axisym with Z-offset:
-        nu_cf = build_material_cf(
+        nu_cf = BuildMaterialCoefficientFunction(
             mesh, nu0,
             KelvinReluctivityFactor(center=z_offset, radius=a, symmetry="axisym", coefficient=True),
             overrides={"magnetic": nu0 / mu_r},
         )
 
         # Omega-formulation 3D sphere:
-        mu_cf = build_material_cf(
+        mu_cf = BuildMaterialCoefficientFunction(
             mesh, mu0,
             KelvinPermeabilityFactor(center=center, radius=R, coefficient=True),
             overrides={"magnetic": mu_r * mu0},
@@ -1100,7 +1100,7 @@ def build_material_cf(mesh, base_value, kelvin_factor_cf, *,
 # ---------- HCurl projection of the Biot-Savart source ---------------------
 
 
-def biot_savart_A_cf(filament_paths, fil_currents):
+def BiotSavartVectorPotentialCoefficientFunction(filament_paths, fil_currents):
     """Symbolic NGSolve CoefficientFunction for Biot-Savart A from a filament bundle.
 
     Uses the closed-form A for a straight current segment (avoids any
@@ -1167,11 +1167,11 @@ def biot_savart_A_cf(filament_paths, fil_currents):
     return CF((A_x, A_y, A_z))
 
 
-def biot_savart_B_cf(filament_paths, fil_currents):
+def BiotSavartFluxDensityCoefficientFunction(filament_paths, fil_currents):
     """Symbolic NGSolve CoefficientFunction for Biot-Savart B from a filament bundle.
 
     Closed-form B from a finite straight current segment (the curl of the
-    closed-form A in biot_savart_A_cf):
+    closed-form A in BiotSavartVectorPotentialCoefficientFunction):
 
         B_seg(r) = (mu_0 I / 4 pi) * (dl_hat x R1) / d_perp^2
                                    * (l1/L1 - l2/L2)
@@ -1181,7 +1181,7 @@ def biot_savart_B_cf(filament_paths, fil_currents):
                  L1 = |R1|, L2 = |R2|
                  d_perp^2 = L1^2 - l1^2
 
-    Equivalent to ``curl(biot_savart_A_cf(...))`` but evaluated as a
+    Equivalent to ``curl(BiotSavartVectorPotentialCoefficientFunction(...))`` but evaluated as a
     direct CF (no NGSolve AD on the symbolic A, no L2 projection).
     Used by the scattered FEM-SIBC formulation to supply the surface
     term ``-nu * (n x B_s) . v ds`` on the workpiece SIBC boundary
@@ -1223,7 +1223,7 @@ def biot_savart_B_cf(filament_paths, fil_currents):
             R2x = x - p2[0]; R2y = y - p2[1]; R2z = z - p2[2]
             L1 = sqrt(R1x * R1x + R1y * R1y + R1z * R1z + eps)
             L2 = sqrt(R2x * R2x + R2y * R2y + R2z * R2z + eps)
-            # sA = -l1, sB = -l2 (matching biot_savart_A_cf convention)
+            # sA = -l1, sB = -l2 (matching BiotSavartVectorPotentialCoefficientFunction convention)
             sA = -(dlh[0] * R1x + dlh[1] * R1y + dlh[2] * R1z)
             sB = -(dlh[0] * R2x + dlh[1] * R2y + dlh[2] * R2z)
             # angle factor (l1/L1 - l2/L2) = (-sA/L1) - (-sB/L2) = sB/L2 - sA/L1
@@ -1242,7 +1242,7 @@ def biot_savart_B_cf(filament_paths, fil_currents):
     return CF((Bx, By, Bz))
 
 
-def project_A_s_to_hcurl(mesh, filament_paths, fil_currents,
+def ProjectKelvinMappedVectorPotentialToHCurl(mesh, filament_paths, fil_currents,
                          kelvin_center=None, R_kelvin=None,
                          factor_mode='pullback', is_complex=None,
                          order=1, n_quad=8):
@@ -1270,7 +1270,7 @@ def project_A_s_to_hcurl(mesh, filament_paths, fil_currents,
         is_complex: override for complex HCurl target.  Default: auto-
             detect from ``fil_currents``.
         order: HCurl (and intermediate H1) polynomial order.
-        n_quad: quadrature per segment inside ``A_s_at_obs_with_kelvin``.
+        n_quad: quadrature per segment inside ``EvaluateKelvinMappedVectorPotentialAtObservations``.
 
     Returns:
         ``GridFunction`` on ``HCurl(mesh, order=order, complex=...)``
@@ -1287,12 +1287,12 @@ def project_A_s_to_hcurl(mesh, filament_paths, fil_currents,
     obs = np.array([mesh.vertices[v].point for v in range(nv)])
 
     if kelvin_center is not None and R_kelvin is not None:
-        A_vals = A_s_at_obs_with_kelvin(
+        A_vals = EvaluateKelvinMappedVectorPotentialAtObservations(
             obs, filament_paths, fil_currents,
             kelvin_center=kelvin_center, R_kelvin=R_kelvin,
             factor_mode=factor_mode, n_quad=n_quad)
     else:
-        A_vals = biot_savart_A_at_points(
+        A_vals = BiotSavartVectorPotentialAtPoints(
             obs, filament_paths, fil_currents, n_quad=n_quad)
 
     def _project_real(A_real):
@@ -1329,7 +1329,7 @@ def project_A_s_to_hcurl(mesh, filament_paths, fil_currents,
 # ---------- Back-reaction: line integral of A along filaments ---------------
 
 
-def line_integral_A_filaments(gfu, mesh, filament_paths, n_quad=4):
+def LineIntegralVectorPotentialFilaments(gfu, mesh, filament_paths, n_quad=4):
     """Line integral of vector potential A along each filament path.
 
     Computes  Delta_Phi_k = integral_{path_k} A . dl  for each filament,
@@ -1376,7 +1376,7 @@ def line_integral_A_filaments(gfu, mesh, filament_paths, n_quad=4):
     return delta_phi
 
 
-def compute_back_reaction(fil_currents, delta_phi, I_total):
+def ComputeBackReaction(fil_currents, delta_phi, I_total):
     """Compute Delta_L and Delta_R from PEEC filament flux linkages.
 
     Physics:  The scattered field A_r (from FEM-SIBC on the workpiece)
@@ -1396,7 +1396,7 @@ def compute_back_reaction(fil_currents, delta_phi, I_total):
 
     Args:
         fil_currents: length-K complex array of per-filament currents [A].
-        delta_phi: length-K complex array from line_integral_A_filaments [Wb].
+        delta_phi: length-K complex array from LineIntegralVectorPotentialFilaments [Wb].
         I_total: scalar total port current [A].
 
     Returns:

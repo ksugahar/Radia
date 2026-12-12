@@ -1,6 +1,6 @@
 """Golden: the T-Omega cohomology CUT solve (gmsh-free) reproduces the wire field.
 
-Exercises CohomologyCutSolver.solve() -- not just setup_from_mesh -- the
+Exercises CohomologyCutSolver.solve() -- not just SetupFromMesh -- the
 PRIMARY use of radia.cohomology (the T-Omega total-scalar-potential cut, of
 which the Clebsch current-linking demo is one instance).  A straight wire
 (current I along z) through an annular air region (b1 = 1):
@@ -37,7 +37,7 @@ def _solve_tomega_wire(I=100.0, R_out=0.05, r_w=0.005, L=0.10, maxh=0.008,
     with ng.TaskManager():
         mesh = ng.Mesh(OCCGeometry(air).GenerateMesh(maxh=maxh))
         solver = CohomologyCutSolver()
-        b1 = solver.setup_from_mesh(mesh)
+        b1 = solver.SetupFromMesh(mesh)
         solver.solve([I], dirichlet="outer", order=order)
         H = solver.get_H()
 

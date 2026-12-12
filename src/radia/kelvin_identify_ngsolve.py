@@ -17,7 +17,7 @@ There are three upstream paths that produce a Kelvin-ready `.vol`:
    called AFTER `Glue` and BEFORE `Mesh()`.  Bakes both point pairs
    and segment / surface-element pairs into the mesh.
 
-3. **This module** (`add_kelvin_identification`): works on an
+3. **This module** (`AddKelvinIdentification`): works on an
    ALREADY-LOADED `ngsolve.Mesh` -- no Cubit, no OCC, no re-export.
    Useful when:
      - you check the pairs path 1 wrote (pair a stripped copy, compare)
@@ -55,25 +55,25 @@ This is the public, importable version of the helpers in
 - `_add_kelvin_point_idents_manual` (the matching algorithm)
 - `detect_kelvin_offset` (offset auto-detection)
 
-This module re-exports them as `add_kelvin_identification(...)` and
+This module re-exports them as `AddKelvinIdentification(...)` and
 `detect_kelvin_offset(...)` with cleaner names + a richer return dict.
 The panel internals continue to use the `calc_common` versions for
 backward compatibility (those are now thin shims calling here).
 
 Public API
 ----------
-- ``add_kelvin_identification(mesh, kelvin_offset=None, ...) -> dict``
+- ``AddKelvinIdentification(mesh, kelvin_offset=None, ...) -> dict``
 - ``detect_kelvin_offset(mesh) -> tuple[float, float, float]``
-- ``has_kelvin_identification(mesh) -> bool``
+- ``HasKelvinIdentification(mesh) -> bool``
 
 Example
 -------
 >>> from ngsolve import Mesh
->>> from radia.kelvin_identify_ngsolve import add_kelvin_identification
+>>> from radia.kelvin_identify_ngsolve import AddKelvinIdentification
 >>>
 >>> mesh = Mesh("ih_fem_kelvin_demo.vol")  # has kelvin_int/kelvin_ext but
 >>>                                         # NO Identifications section
->>> info = add_kelvin_identification(mesh)
+>>> info = AddKelvinIdentification(mesh)
 >>> print(f"Added {info['n_pairs']} Kelvin pairs, max_dist={info['max_dist']:.2e}")
 >>> # Now mesh.GetIdentifications() returns the new pairs and you can
 >>> # build a Periodic FES on top.
@@ -87,10 +87,10 @@ import numpy as np
 
 
 __all__ = [
-    "add_kelvin_identification",
+    "AddKelvinIdentification",
     "detect_kelvin_offset",
-    "ensure_kelvin_identification",
-    "has_kelvin_identification",
+    "EnsureKelvinIdentification",
+    "HasKelvinIdentification",
 ]
 
 
@@ -164,7 +164,7 @@ def _identified_point_pairs(pairs) -> list[tuple[int, int]]:
     return out
 
 
-def has_kelvin_identification(
+def HasKelvinIdentification(
         mesh, inner_bnd: str = "kelvin_int", outer_bnd: str = "kelvin_ext") -> bool:
     """Return whether the Kelvin boundaries, rather than any boundary, match.
 
@@ -194,7 +194,7 @@ def has_kelvin_identification(
     return matched_inner == inner and matched_outer == outer
 
 
-def add_kelvin_identification(
+def AddKelvinIdentification(
     mesh,
     kelvin_offset: Optional[Tuple[float, float, float]] = None,
     *,
@@ -287,7 +287,7 @@ def add_kelvin_identification(
             f"inner_bnd / outer_bnd names.")
 
     # --- Skip-if-existing pre-flight ----------------------------------------
-    kelvin_already_identified = has_kelvin_identification(
+    kelvin_already_identified = HasKelvinIdentification(
         mesh, inner_bnd=inner_bnd, outer_bnd=outer_bnd)
     if skip_if_existing and kelvin_already_identified:
         return {
@@ -405,7 +405,7 @@ def add_kelvin_identification(
     }
 
 
-def ensure_kelvin_identification(mesh, *, inner_bnd: str = "kelvin_int",
+def EnsureKelvinIdentification(mesh, *, inner_bnd: str = "kelvin_int",
                                  outer_bnd: str = "kelvin_ext") -> dict:
     """Use the Kelvin pairs of the ``.vol``, or pair a mesh that has none.
 
@@ -417,7 +417,7 @@ def ensure_kelvin_identification(mesh, *, inner_bnd: str = "kelvin_int",
     the export synchronises the curved coefficients of the paired faces),
     and any unmatched vertex.
     """
-    if has_kelvin_identification(mesh, inner_bnd=inner_bnd, outer_bnd=outer_bnd):
+    if HasKelvinIdentification(mesh, inner_bnd=inner_bnd, outer_bnd=outer_bnd):
         return {"source": "vol", **_kelvin_group(mesh, inner_bnd, outer_bnd)}
     if tuple(mesh.ngmesh.GetIdentifications()):
         raise ValueError(
@@ -436,7 +436,7 @@ def ensure_kelvin_identification(mesh, *, inner_bnd: str = "kelvin_int",
     if not (off_len > 0 and math.isfinite(off_len)):
         raise ValueError(f"no Kelvin offset could be detected from {inner_bnd}/"
                          f"{outer_bnd} (got {offset})")
-    info = add_kelvin_identification(
+    info = AddKelvinIdentification(
         mesh, kelvin_offset=offset, inner_bnd=inner_bnd, outer_bnd=outer_bnd,
         point_tolerance=1e-6 * off_len, skip_if_existing=False,
         require_complete=True)

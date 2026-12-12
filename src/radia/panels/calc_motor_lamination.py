@@ -413,8 +413,8 @@ def _solve_global_fe_with_em(vol_file, em_table, H_amplitude, freq,
         )
         with TaskManager():
             post = GmshPostExport(mesh)
-            post.add_scalar_field("A_z_Wb_per_m", A)
-            post.add_vector_field(
+            post.AddScalarField("A_z_Wb_per_m", A)
+            post.AddVectorField(
                 "B_T", magnetic_flux_density, cell_data=True
             )
             post.write(gmsh_file)

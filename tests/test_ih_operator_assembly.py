@@ -67,7 +67,7 @@ def _fake_unit_current(workpiece, coil, backend, options, run_dir):
     qsurf.Save(str(qsurf_path))
     field_path = run_dir / "fake_electromagnetic_fields.msh"
     fields = GmshPostExport(mesh)
-    fields.add_scalar_field("fake_heat_flux", qsurf)
+    fields.AddScalarField("fake_heat_flux", qsurf)
     fields.write(str(field_path))
     power = float(
         Integrate(

@@ -1,6 +1,6 @@
 # Plain reduced-Omega Kelvin retirement
 
-The public `solve_magnetostatic_reduced_omega_kelvin` entry point is retired.
+The public `SolveMagnetostaticReducedOmegaKelvin` entry point is retired.
 It raises before assembly rather than silently selecting another formulation.
 Use `solve_magnetostatic_mixed_total_reduced_omega_kelvin`, supplying its explicit
 material partitions, source-potential traces and Kelvin interface data. This

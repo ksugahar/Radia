@@ -26,7 +26,7 @@ def main():
     root=Path(__file__).resolve().parents[2]/'src'/'radia'
     namespace=types.ModuleType('radia');namespace.__path__=[str(root)]
     sys.modules['radia']=namespace
-    from radia.kelvin_material import make_kelvin_mu_cf, MU_0
+    from radia.kelvin_material import MakeKelvinMuCoefficientFunction, MU_0
     from radia.kelvin_solver import solve_magnetostatic_mixed_total_reduced_omega_kelvin as solve
     ng.SetNumThreads(1)
     start=time.perf_counter()
@@ -50,7 +50,7 @@ def main():
             space=ng.H1(mesh,order=args.order)
             source=ng.GridFunction(space);source.Set(-ng.z)
             zero=ng.GridFunction(space)
-            mu=make_kelvin_mu_cf(mesh,1.,(3,0,0),mu_r_by_material={'iron':100.})
+            mu=MakeKelvinMuCoefficientFunction(mesh,1.,(3,0,0),mu_r_by_material={'iron':100.})
             result=solve(mesh,ng.CF((0,0,1)),source,1.,(3,0,0),mu_cf=mu,
                 reduced_materials=('air',),total_materials=('iron','kelvin'),
                 interface_boundary='interface',kelvin_interface_boundary='kelvin_int',

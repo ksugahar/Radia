@@ -291,7 +291,7 @@ curved nodes from whatever geometry Netgen associates with the mesh: a CAD-less
 export is flattened in a fresh process, is curved onto another mesh's
 process-global geometry once such a mesh was loaded, and a mesh rescaled with
 `ngmesh.Scale` after meshing is projected onto its unscaled CAD.  When a higher
-order is unavoidable, use `radia.mesh_curve.ensure_curve_order`, which checks
+order is unavoidable, use `radia.mesh_curve.EnsureCurveOrder`, which checks
 the embedded CAD before curving.  To change geometry
 order, curve in the originating mesher and re-export the `.vol`.  To change only
 the approximation order, use `H1(mesh, order=p)` or `HCurl(mesh, order=p)` and
@@ -1289,11 +1289,11 @@ from radia.gmsh_post_export import GmshPostExport
 # Basic checked field output
 # ============================================================
 post = GmshPostExport(mesh)
-post.add_vector_field("B_re", B.real)
-post.add_vector_field("B_im", B.imag)
-post.add_vector_field("J_re", J.real)
-post.add_vector_field("J_im", J.imag)
-post.add_scalar_field("Q", Q)
+post.AddVectorField("B_re", B.real)
+post.AddVectorField("B_im", B.imag)
+post.AddVectorField("J_re", J.real)
+post.AddVectorField("J_im", J.imag)
+post.AddScalarField("Q", Q)
 post.write("eddy_current_result.msh")
 
 # ============================================================
@@ -1304,9 +1304,9 @@ mat_id_dict = {mat: i+1 for i, mat in enumerate(mat_names)}
 mat_id = mesh.MaterialCF(mat_id_dict)
 
 post = GmshPostExport(mesh)
-post.add_scalar_field("MaterialID", mat_id)
-post.add_vector_field("B_real", B.real)
-post.add_scalar_field("Q", Q)
+post.AddScalarField("MaterialID", mat_id)
+post.AddVectorField("B_real", B.real)
+post.AddScalarField("Q", Q)
 post.write("result_with_id.msh")
 
 # ============================================================
@@ -1315,7 +1315,7 @@ post.write("result_with_id.msh")
 for step in range(n_steps):
     # ... solve time step ...
     post = GmshPostExport(mesh)
-    post.add_scalar_field("Temperature", gfT)
+    post.AddScalarField("Temperature", gfT)
     post.write(f"thermal_series_{step:04d}.msh", time=t, timestep=step)
 
 # Index generated files from result.json for reproducible playback.
@@ -1600,7 +1600,7 @@ Bz = B[2](mesh(0, 0, 0.03))  # B_z component
 from radia.gmsh_post_export import GmshPostExport
 
 post = GmshPostExport(mesh)
-post.add_scalar_field("Temperature", gfT)
+post.AddScalarField("Temperature", gfT)
 post.write("temperature.msh")
 ```
 """

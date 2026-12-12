@@ -224,7 +224,7 @@ from radia.gmsh_post_export import GmshPostExport
 if args.method == 'cf':
 	print("\nExporting CoefficientFunction to GMSH...")
 	post = GmshPostExport(mesh)
-	post.add_vector_field('B_field_CF', B_cf)
+	post.AddVectorField('B_field_CF', B_cf)
 	post.write('radia_field_cf.msh')
 	print("  [OK] GMSH file created: radia_field_cf.msh")
 	print("       Contains EXACT Radia field values")
@@ -232,7 +232,7 @@ if args.method == 'cf':
 elif args.method == 'gf':
 	print("\nExporting GridFunction to GMSH...")
 	post = GmshPostExport(mesh)
-	post.add_vector_field('B_field_GF', gfB)
+	post.AddVectorField('B_field_GF', gfB)
 	post.write('radia_field_gf.msh')
 	print("  [OK] GMSH file created: radia_field_gf.msh")
 	print("       Contains FEM interpolated values")
@@ -240,8 +240,8 @@ elif args.method == 'gf':
 else:  # both
 	print("\nExporting both methods to GMSH...")
 	post = GmshPostExport(mesh)
-	post.add_vector_field('B_field_CF', B_cf)
-	post.add_vector_field('B_field_GF', gfB)
+	post.AddVectorField('B_field_CF', B_cf)
+	post.AddVectorField('B_field_GF', gfB)
 	post.write('radia_field_compare.msh')
 	print("  [OK] GMSH file created: radia_field_compare.msh")
 	print("       Contains both CF (exact) and GF (interpolated) fields")

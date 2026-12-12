@@ -70,7 +70,7 @@ def test_boundary_export_omits_interior_nodes_and_keeps_nodal_values(tmp_path):
                        for v in mesh.vertices])
 
     boundary = GmshPostExport(mesh, boundary=True)
-    boundary.add_field("coordinate", values)
+    boundary.AddField("coordinate", values)
     path = boundary.write(str(tmp_path / "boundary.msh"))
     gmsh.initialize(readConfigFiles=False)
     try:
@@ -249,7 +249,7 @@ def test_curved_nodal_cf_field_probes_exactly():
     mesh = Mesh(geo.GenerateMesh(maxh=0.4))
     curve_mesh(mesh, 2)
     post = GmshPostExport(mesh)
-    post.add_vector_field("B", CF((y, -x, z)))
+    post.AddVectorField("B", CF((y, -x, z)))
     out = os.path.join(_TMP, "rt_curved_field_exact.msh")
     post.write(out)
 
@@ -274,7 +274,7 @@ def test_vertex_array_field_expands_exactly(kwargs):
     data = np.array([1.0 + 2.0 * v.point[0] - v.point[1]
                      + 0.5 * v.point[2] for v in mesh.vertices])
     post = GmshPostExport(mesh)
-    post.add_scalar_field("phi", data)
+    post.AddScalarField("phi", data)
     tag = "".join(k for k in kwargs)
     out = os.path.join(_TMP, f"rt_vertex_expand_{tag}.msh")
     post.write(out)
@@ -294,7 +294,7 @@ def test_export_passes_radia_mcp_verify_gate():
     mesh = MakeStructured3DMesh(hexes=True, nx=2, ny=2, nz=2)
     curve_mesh(mesh, 2)
     post = GmshPostExport(mesh)
-    post.add_scalar_field("phi", x + y + z)
+    post.AddScalarField("phi", x + y + z)
     out = os.path.join(_TMP, "rt_mcp_verify_gate.msh")
     post.write(out)
 
@@ -311,8 +311,8 @@ def test_highorder_hex_roundtrip():
     mesh = MakeStructured3DMesh(hexes=True, nx=3, ny=3, nz=3)
     curve_mesh(mesh, 2)
     post = GmshPostExport(mesh)
-    post.add_vector_field("B", CF((y, -x, z)))
-    post.add_scalar_field("absr", sqrt(x * x + y * y + z * z))
+    post.AddVectorField("B", CF((y, -x, z)))
+    post.AddScalarField("absr", sqrt(x * x + y * y + z * z))
     out = os.path.join(_TMP, "rt_hex_test.msh")
     post.write(out)
     assert os.path.exists(out)
@@ -335,8 +335,8 @@ def test_per_material_physical_groups():
     mesh = Mesh(geo.GenerateMesh(maxh=0.06))
     curve_mesh(mesh, 2)
     post = GmshPostExport(mesh)
-    post.add_vector_field("B", CF((y, -x, z)), material="sphere")
-    post.add_scalar_field("phi", x + y + z)
+    post.AddVectorField("B", CF((y, -x, z)), material="sphere")
+    post.AddScalarField("phi", x + y + z)
     out = os.path.join(_TMP, "rt_2mat_test.msh")
     post.write(out)
     _assert_launch_companions(out)
@@ -368,8 +368,8 @@ def test_element_node_data_keeps_both_interface_traces():
     mesh = _two_material_curved_mesh()
     scale = mesh.MaterialCF({"sphere": 1.0}, default=3.0)
     post = GmshPostExport(mesh)
-    post.add_vector_field("F", scale * CF((x, y, z)), element_nodes=True)
-    post.add_vector_field("F_air", scale * CF((x, y, z)), material=("air",),
+    post.AddVectorField("F", scale * CF((x, y, z)), element_nodes=True)
+    post.AddVectorField("F_air", scale * CF((x, y, z)), material=("air",),
                           element_nodes=True)
     out = os.path.join(_TMP, "rt_element_node_data.msh")
     post.write(out)
@@ -421,7 +421,7 @@ def test_quadratic_element_node_data_roundtrip(
         mesh = ng.Mesh(_pyramid_netgen_mesh())
     curve_mesh(mesh, 2)
     post = GmshPostExport(mesh)
-    post.add_vector_field("position", CF((x, y, z)), element_nodes=True)
+    post.AddVectorField("position", CF((x, y, z)), element_nodes=True)
     path = str(tmp_path / f"{family}.msh")
     post.write(path)
 
@@ -449,15 +449,15 @@ def test_element_node_data_rejects_bad_requests():
     silently dropping a field."""
     mesh = MakeStructured3DMesh(hexes=False, nx=1, ny=1, nz=1)
     post = GmshPostExport(mesh)
-    post.add_scalar_field("s", x, material=("default", "missing"),
+    post.AddScalarField("s", x, material=("default", "missing"),
                           element_nodes=True)
     with pytest.raises(ValueError, match="missing"):
         post.write(os.path.join(_TMP, "rt_element_node_bad_material.msh"))
     with pytest.raises(TypeError, match="CoefficientFunction"):
-        GmshPostExport(mesh).add_scalar_field(
+        GmshPostExport(mesh).AddScalarField(
             "a", np.zeros(mesh.nv), element_nodes=True)
     with pytest.raises(ValueError, match="exclusive"):
-        GmshPostExport(mesh).add_scalar_field(
+        GmshPostExport(mesh).AddScalarField(
             "c", x, cell_data=True, element_nodes=True)
 
 

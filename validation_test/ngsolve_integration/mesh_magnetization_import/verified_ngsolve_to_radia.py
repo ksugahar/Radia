@@ -263,11 +263,11 @@ with TaskManager():
     print("-" * 70)
 
     import radia
-    from netgen_mesh_import import extract_elements, compute_element_centroid
+    from netgen_mesh_import import ExtractElements, ComputeElementCentroid
 
     # Use centralized mesh extraction from netgen_mesh_import module
     # This ensures correct 0-indexed access to mesh.vertices
-    raw_elements, skipped_by_filter = extract_elements(mesh, material_filter='magnetic')
+    raw_elements, skipped_by_filter = ExtractElements(mesh, material_filter='magnetic')
     print("  Total mesh vertices: %d" % mesh.nv)
     print("  Elements with 'magnetic' material: %d" % len(raw_elements))
 
@@ -278,7 +278,7 @@ with TaskManager():
 
     for el_data in raw_elements:
         vertices = el_data['vertices']
-        centroid = compute_element_centroid(vertices)
+        centroid = ComputeElementCentroid(vertices)
 
         # Skip elements whose centroid is outside the magnetic sphere
         centroid_r = np.sqrt(centroid[0]**2 + centroid[1]**2 + centroid[2]**2)
