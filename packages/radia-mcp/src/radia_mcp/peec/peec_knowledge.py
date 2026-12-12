@@ -336,14 +336,14 @@ PEEC_FASTHENRY = """
 from fasthenry_parser import FastHenryParser
 
 parser = FastHenryParser()
-parser.parse_file('inductor.inp')
+parser.ParseFile('inductor.inp')
 
 # Get Radia PEEC builder
-builder = parser.to_peec_builder()
+builder = parser.ToPEECBuilder()
 topo = builder.build_topology()
 
 # Get frequency sweep points
-freqs = parser.get_frequencies()
+freqs = parser.GetFrequencies()
 
 # Solve conductor / shielded PEEC. .magnetic blocks are rejected by solve().
 result = parser.solve(freqs)

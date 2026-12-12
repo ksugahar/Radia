@@ -52,7 +52,7 @@ _SCALAR_MODEL_WARNING = (
     "The scalar local-reaction Foster model is not a quantitatively validated "
     "3-D plate-force model. It reproduces its own scalar PDE, but an independent "
     "HCurl-VIM comparison shows large force differences. Use "
-    "compute_lorentz_force_via_hcurl_vim for quantitative 3-D work."
+    "ComputeLorentzForceViaHCurlVolumeIntegralMethod for quantitative 3-D work."
 )
 
 
@@ -71,7 +71,7 @@ def _dipole_source_field(m_pm, z_pm_center, x_pm):
     return bx, by, bz
 
 
-def compute_lorentz_force_via_foster(
+def ComputeLorentzForceViaFoster(
     mesh,
     lam,
     vecs_free,
@@ -132,7 +132,7 @@ def compute_lorentz_force_via_foster(
     0.08 % and 0.6 % with 1600: at high frequency the basis must reach
     eigenvalues comparable to ``|s mu sigma|`` to resolve the skin depth.  Grow
     ``lam`` / ``vecs_free`` until the force stops changing.  Prefer
-    :func:`compute_lorentz_force_via_foster_verified`, which checks the
+    :func:`ComputeLorentzForceViaFosterVerified`, which checks the
     truncation against a direct scalar solve and falls back rather than
     silently accepting a high-frequency error.
 
@@ -185,7 +185,7 @@ def compute_lorentz_force_via_foster(
     return float(force_x), float(force_y), float(force_z)
 
 
-def compute_lorentz_force_via_direct_scalar(
+def ComputeLorentzForceViaDirectScalar(
     mesh,
     sigma,
     mu,
@@ -248,7 +248,7 @@ def compute_lorentz_force_via_direct_scalar(
     )
 
 
-def compute_lorentz_force_via_foster_verified(
+def ComputeLorentzForceViaFosterVerified(
     mesh,
     lam,
     vecs_free,
@@ -282,7 +282,7 @@ def compute_lorentz_force_via_foster_verified(
         raise ValueError("atol_N must be finite and >= 0")
     warnings.warn(_SCALAR_MODEL_WARNING, RuntimeWarning, stacklevel=2)
     foster = np.asarray(
-        compute_lorentz_force_via_foster(
+        ComputeLorentzForceViaFoster(
             mesh,
             lam,
             vecs_free,
@@ -299,7 +299,7 @@ def compute_lorentz_force_via_foster_verified(
         dtype=float,
     )
     direct = np.asarray(
-        compute_lorentz_force_via_direct_scalar(
+        ComputeLorentzForceViaDirectScalar(
             mesh,
             sigma,
             mu,
@@ -338,7 +338,7 @@ def compute_lorentz_force_via_foster_verified(
     }
 
 
-def compute_lorentz_force_via_hcurl_vim(
+def ComputeLorentzForceViaHCurlVolumeIntegralMethod(
     model,
     current_basis,
     magnetic_flux_density_phasor_T,
@@ -355,7 +355,7 @@ def compute_lorentz_force_via_hcurl_vim(
     Lorentz convention.
     """
 
-    force, _torque = compute_lorentz_force_torque_via_hcurl_vim(
+    force, _torque = ComputeLorentzForceTorqueViaHCurlVolumeIntegralMethod(
         model,
         current_basis,
         magnetic_flux_density_phasor_T,
@@ -365,7 +365,7 @@ def compute_lorentz_force_via_hcurl_vim(
     return force
 
 
-def compute_lorentz_force_torque_via_hcurl_vim(
+def ComputeLorentzForceTorqueViaHCurlVolumeIntegralMethod(
     model,
     current_basis,
     magnetic_flux_density_phasor_T,
@@ -404,7 +404,7 @@ def compute_lorentz_force_torque_via_hcurl_vim(
     )
 
 
-def compute_lorentz_force_result_via_hcurl_vim(
+def ComputeLorentzForceResultViaHCurlVolumeIntegralMethod(
     model,
     current_basis,
     magnetic_flux_density_phasor_T,
@@ -424,7 +424,7 @@ def compute_lorentz_force_result_via_hcurl_vim(
     from radia.force import force_torque_result
 
     conductor_force_raw, conductor_torque_raw = (
-        compute_lorentz_force_torque_via_hcurl_vim(
+        ComputeLorentzForceTorqueViaHCurlVolumeIntegralMethod(
             model,
             current_basis,
             magnetic_flux_density_phasor_T,
@@ -460,7 +460,7 @@ def compute_lorentz_force_result_via_hcurl_vim(
     }
 
 
-def compute_lorentz_force_result_via_foster(
+def ComputeLorentzForceResultViaFoster(
     mesh,
     lam,
     vecs_free,
@@ -479,13 +479,13 @@ def compute_lorentz_force_result_via_foster(
 
     This compatibility adapter records the peak-phasor convention and both
     sides of Newton's third-law pair.  It emits the scalar-model warning; use
-    :func:`compute_lorentz_force_result_via_hcurl_vim` for quantitative 3-D
+    :func:`ComputeLorentzForceResultViaHCurlVolumeIntegralMethod` for quantitative 3-D
     prediction.
     """
 
     from radia.force import force_torque_result
 
-    conductor_force = list(compute_lorentz_force_via_foster(
+    conductor_force = list(ComputeLorentzForceViaFoster(
         mesh,
         lam,
         vecs_free,

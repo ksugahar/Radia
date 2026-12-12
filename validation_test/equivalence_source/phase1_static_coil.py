@@ -119,7 +119,7 @@ def main():
     # resolve them).
     n_theta = 60
     n_phi = 120
-    centroids, normals, areas = NearFieldSource.spherical_surface_mesh(
+    centroids, normals, areas = NearFieldSource.SphericalSurfaceMesh(
         R_sphere, n_theta=n_theta, n_phi=n_phi, center=(0, 0, 0)
     )
     print(f"Extraction sphere: R = {R_sphere} m, "
@@ -130,7 +130,7 @@ def main():
     H_surf = loop_H(centroids, a, I, z0).astype(np.complex128)
 
     # Build NFS
-    nfs = NearFieldSource.from_surface_mesh(
+    nfs = NearFieldSource.FromSurfaceMesh(
         centroids, normals, areas, H=H_surf, omega=0.0,
         source=f"loop_a={a}_z0={z0}_I={I}",
     )
@@ -156,7 +156,7 @@ def main():
 
     # Reconstruct
     t0 = time.time()
-    H_rec = nfs2.evaluate_static_H(obs).real
+    H_rec = nfs2.EvaluateStaticMagneticField(obs).real
     dt = time.time() - t0
     H_ana = loop_H(obs, a, I, z0)
     print()
@@ -195,7 +195,7 @@ def main():
         "description": "Equivalence-theorem static reconstruction vs "
                        "Biot-Savart for a circular loop",
         "source": {
-            "kind": "circular_loop", "a": a, "z0": z0, "I": I,
+            "kind": "CircularLoop", "a": a, "z0": z0, "I": I,
             "m_z_analytic": math.pi * a ** 2 * I,
         },
         "extraction": {

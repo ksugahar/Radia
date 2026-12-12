@@ -85,7 +85,7 @@ def _orient_outward(normals, face_centers, body_center) -> np.ndarray:
     return np.array(out)
 
 
-def cad_topology_edges(shape) -> list[dict]:
+def ComputerAidedDesignTopologyEdges(shape) -> list[dict]:
     """Return one dict per CAD edge with exact length + interior dihedral.
 
     Each dict: `{'edge_idx', 'length', 'dihedral', 'midpoint', 'adjacent_faces'}`
@@ -179,7 +179,7 @@ def cad_topology_edges(shape) -> list[dict]:
     return info
 
 
-def cad_topology_faces(shape) -> list[dict]:
+def ComputerAidedDesignTopologyFaces(shape) -> list[dict]:
     """Return one dict per CAD face with exact area + outward normal + center.
 
     Each dict: `{'face_idx', 'area', 'normal', 'center'}` (normal oriented
@@ -191,7 +191,7 @@ def cad_topology_faces(shape) -> list[dict]:
         K_geom[p,q] = integral_{dOmega} f_p f_q dS
 
     decomposes as the plain per-face sum sum_F integral_F f_p f_q dS (the
-    `alpha.surface_moment_matrix` boundary integral).  Curved bodies tiled
+    `alpha.SurfaceMomentMatrix` boundary integral).  Curved bodies tiled
     with OVERLAPPING patches need genuine theta_f weights (Paper 1 SIII.B
     partition-of-unity SIBC); that smooth-surface extension is not yet
     verified here -- this function gives the verified flat-face partition.
@@ -214,26 +214,26 @@ def cad_topology_faces(shape) -> list[dict]:
     return out
 
 
-def edge_moment_matrix(shape, drive_fns, mu) -> np.ndarray:
+def EdgeMomentMatrix(shape, drive_fns, mu) -> np.ndarray:
     """Matrix (multi-port) edge coefficient C1[p,q] (CAD-direct, mesh-free).
 
         C1[p,q] = -(1/mu) sum_e W(alpha_e) * integral_e f_p(x) f_q(x) dl
 
-    the matrix generalization of `cad_topology_c1` (the scalar c_1 Mellin
+    the matrix generalization of `ComputeComputerAidedDesignTopologyLeadingCoefficient` (the scalar c_1 Mellin
     edge coefficient).  `drive_fns` is the list of P port functions as
     callables R^3 -> R (numpy 3-vector in); they must be the SAME ports used
-    for the bulk residue (`alpha.bulk_foster_matrix_via_eigen`) and the
-    surface moment (`alpha.surface_moment_matrix`), expressed in the global
+    for the bulk residue (`alpha.BulkFosterMatrixViaEigen`) and the
+    surface moment (`alpha.SurfaceMomentMatrix`), expressed in the global
     frame.
 
     For the single monopole drive f=1 this returns [[c1]] identical to
-    `cad_topology_c1(shape, mu)[0]`.  The straight-edge integral of the
+    `ComputeComputerAidedDesignTopologyLeadingCoefficient(shape, mu)[0]`.  The straight-edge integral of the
     product of two affine port functions is integrated exactly with a 2-point
     Gauss rule.
 
     Returns a symmetric (P, P) ndarray.
     """
-    edges_info = cad_topology_edges(shape)
+    edges_info = ComputerAidedDesignTopologyEdges(shape)
     P = len(drive_fns)
     C1 = np.zeros((P, P))
     g = 1.0 / math.sqrt(3.0)            # 2-point Gauss node offset on [-1, 1]
@@ -258,17 +258,17 @@ def edge_moment_matrix(shape, drive_fns, mu) -> np.ndarray:
     return C1
 
 
-def cad_topology_total_area(shape) -> float:
+def ComputerAidedDesignTopologyTotalArea(shape) -> float:
     """Sum of face areas (CAD-exact)."""
     return float(sum(f.mass for f in shape.faces))
 
 
-def cad_topology_c1(shape, mu) -> tuple[float, float, int]:
+def ComputeComputerAidedDesignTopologyLeadingCoefficient(shape, mu) -> tuple[float, float, int]:
     """Polyhedral c_1 from CAD topology.
 
     Returns (c_1, total_edge_length, n_edges).
     """
-    edges_info = cad_topology_edges(shape)
+    edges_info = ComputerAidedDesignTopologyEdges(shape)
     s = 0.0
     L_total = 0.0
     n = 0

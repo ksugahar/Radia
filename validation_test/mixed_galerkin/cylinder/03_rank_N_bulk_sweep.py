@@ -40,8 +40,8 @@ import sympy as sp
 from scipy.integrate import quad
 
 from radia.maglev.mixed_galerkin.references import (
-    K_SIBC_cylinder,
-    Y_DC_cylinder,
+    ComputeCylinderSIBCCoefficient,
+    ComputeCylinderDirectCurrentConductance,
     Y_exact_cylinder,
 )
 
@@ -49,8 +49,8 @@ SIGMA = 5.8e7
 MU = 4 * math.pi * 1e-7
 A_NUM = 5e-3
 MS = MU * SIGMA
-Y_DC = Y_DC_cylinder(A_NUM, SIGMA)
-K_SIBC = K_SIBC_cylinder(A_NUM, SIGMA, MU)
+Y_DC = ComputeCylinderDirectCurrentConductance(A_NUM, SIGMA)
+K_SIBC = ComputeCylinderSIBCCoefficient(A_NUM, SIGMA, MU)
 
 
 # -----------------------------------------------------------------------

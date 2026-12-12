@@ -1,8 +1,8 @@
 """No-Fallback tests for radia.analysis MultiPortResult S / Y parameters.
 
 A singular Z at one frequency must give NaN at that frequency (clearly invalid)
-plus a warning -- NOT a silent pseudo-inverse (get_Y) or a plausible zero
-(get_S) that the caller would trust.
+plus a warning -- NOT a silent pseudo-inverse (GetAdmittanceMatrix) or a plausible zero
+(GetScatteringMatrix) that the caller would trust.
 """
 import warnings
 
@@ -27,7 +27,7 @@ def test_get_Y_singular_is_nan_not_pinv():
     res = _result([1.0e6, 2.0e6], Z)
     with warnings.catch_warnings(record=True) as w:
         warnings.simplefilter("always")
-        Y = res.get_Y()
+        Y = res.GetAdmittanceMatrix()
     assert np.isfinite(Y[0]).all()
     assert np.isnan(Y[1]).all()                    # singular -> NaN, not min-norm
     assert any("Singular" in str(x.message) for x in w)
@@ -43,7 +43,7 @@ def test_get_S_singular_is_nan_not_zero():
     res = _result([1.0e6, 2.0e6], Z)
     with warnings.catch_warnings(record=True) as w:
         warnings.simplefilter("always")
-        S = res.get_S(Z0=Z0)
+        S = res.GetScatteringMatrix(Z0=Z0)
     assert np.isfinite(S[0]).all()
     assert np.isnan(S[1]).all()                     # singular -> NaN, not zero
     assert any("Singular" in str(x.message) for x in w)

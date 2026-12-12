@@ -44,9 +44,9 @@ import numpy as np
 from scipy.integrate import quad
 
 from radia.maglev.mixed_galerkin.references import (
-    K_SIBC_sphere,
-    Y_DC_sphere,
-    Y_exact_sphere,
+    ComputeSphereSIBCCoefficient,
+    ComputeSphereDirectCurrentAdmittance,
+    ComputeSphereAdmittance,
 )
 
 SIGMA = 5.8e7
@@ -54,8 +54,8 @@ MU = 4 * math.pi * 1e-7
 A = 5e-3
 MS = MU * SIGMA
 V_SPH = (4.0 / 3.0) * math.pi * A**3
-Y_DC = Y_DC_sphere(A, SIGMA)
-K_SIBC = K_SIBC_sphere(A, SIGMA, MU)
+Y_DC = ComputeSphereDirectCurrentAdmittance(A, SIGMA)
+K_SIBC = ComputeSphereSIBCCoefficient(A, SIGMA, MU)
 
 # Bulk constants (analytic, spherical volume weight 4 pi r^2):
 #   phi_0(r) = (a^2 - r^2) / 6,  grad phi_0 = -r/3
@@ -116,7 +116,7 @@ def summary() -> dict:
     errs = []
     for f in SWEEP:
         s = 1j * 2 * math.pi * f
-        Y_e = Y_exact_sphere(s, A, SIGMA, MU)
+        Y_e = ComputeSphereAdmittance(s, A, SIGMA, MU)
         errs.append(abs(Y_e - Y_mixed_galerkin(s)) / abs(Y_e))
     errs = np.array(errs)
     wall = (SWEEP > WALL_BAND_HZ[0]) & (SWEEP < WALL_BAND_HZ[1])
@@ -145,7 +145,7 @@ def main():
     print(f"{'f (Hz)':>10}  {'|Y_exact|':>12}  {'|Y_mixed|':>12}  {'rel err':>10}")
     for f in [1.0, 1e3, 1e4, 5e4, 1e5, 1e6, 1e7, 1e8]:
         s = 1j * 2 * math.pi * f
-        Y_e = Y_exact_sphere(s, A, SIGMA, MU)
+        Y_e = ComputeSphereAdmittance(s, A, SIGMA, MU)
         Y_m = Y_mixed_galerkin(s)
         err = abs(Y_e - Y_m) / abs(Y_e)
         print(f"{f:10.2e}  {abs(Y_e):12.4e}  {abs(Y_m):12.4e}  {err*100:9.4f}%")

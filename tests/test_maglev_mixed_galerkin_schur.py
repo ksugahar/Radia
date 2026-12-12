@@ -35,7 +35,7 @@ def _t(f):
 
 
 def test_axis_rule_matches_closed_forms():
-    nodes, weights = SC.graded_axis_rule(L)
+    nodes, weights = SC.GradedAxisRule(L)
     assert len(nodes) == 108
     assert nodes.min() > 0.0 and nodes.max() < L
     assert weights.sum() == pytest.approx(L, rel=1e-13)
@@ -45,10 +45,10 @@ def test_axis_rule_matches_closed_forms():
 
 
 def test_layer_closed_forms_against_quadrature_at_low_t():
-    """box_layer_1d is exact: cross-check with scipy on a smooth case."""
+    """BoxLayerOneDimensional is exact: cross-check with scipy on a smooth case."""
     from scipy.integrate import quad
     t = _t(10.0)
-    F0, F2, D2 = SC.box_layer_1d(t, L)
+    F0, F2, D2 = SC.BoxLayerOneDimensional(t, L)
 
     def part(fun, which):
         re = quad(lambda u: getattr(fun(np.array([u]))[0], which), 0, L)[0]
@@ -106,7 +106,7 @@ def test_surface_block_matches_closed_forms(cube):
     for f in (1e2, 1e4, 1e6):
         s = 2j * math.pi * f
         t = _t(f)
-        F0, F2, D2 = SC.box_layer_1d(t, L)
+        F0, F2, D2 = SC.BoxLayerOneDimensional(t, L)
         _, K_ss, b_s, _ = mg.blocks(s)
         K_ref = 3 * D2 * F2 ** 2 + t * t * F2 ** 3
         assert K_ss[0, 0] == pytest.approx(K_ref, rel=2e-3)
@@ -141,8 +141,8 @@ def test_projected_beats_additive_in_the_wall_band(cube):
     mesh, mg = cube
     from ngsolve import TaskManager
     with TaskManager():
-        lam, tau, g_n, V = A.bulk_foster_via_eigen(mesh, SIGMA_CU, MU0, n_eigen=12)
-    K = A.K_SIBC_total(6 * L * L, SIGMA_CU, MU0)
+        lam, tau, g_n, V = A.BulkFosterViaEigen(mesh, SIGMA_CU, MU0, n_eigen=12)
+    K = A.ComputeTotalLeadingSIBCCoefficient(6 * L * L, SIGMA_CU, MU0)
     c1 = -48 * L / (math.pi * MU0)
     s = 2j * math.pi * 1e4
     add = abs(A.Y_mixed(s, lam, tau, g_n, K, c1))
@@ -152,7 +152,7 @@ def test_projected_beats_additive_in_the_wall_band(cube):
 
 def test_rejects_left_half_plane():
     with pytest.raises(ValueError):
-        SC.box_layer_1d  # closed forms exist for any t
+        SC.BoxLayerOneDimensional  # closed forms exist for any t
         SC.BoxMixedGalerkin._t(type("S", (), {"mu": MU0, "sigma": SIGMA_CU})(), -1.0)
 
 

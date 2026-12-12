@@ -2,7 +2,7 @@
 as a passive, stable LTI (the "physical Stoll spectrum -> Foster ROM" route).
 
 Frontier "physical-tensor ROM" of the radia-maglev stack.  The mixed-Galerkin
-bulk Foster (bulk_foster_via_eigen / bulk_foster_vector_via_eigen) uses the
+bulk Foster (BulkFosterViaEigen / BulkFosterVectorViaEigen) uses the
 INTERIOR-PEC eigenmodes -- a model, not the physical exterior-matched spectrum.
 The verified PHYSICAL polarizability tensor is the per-frequency 3D HCurl solve
 ellipsoid/ellipsoid_alpha_tensor_3d.py (it carries the air reaction dipole, the
@@ -43,7 +43,7 @@ import os
 import numpy as np
 
 from radia.maglev.mixed_galerkin import (
-    passive_foster_fit, diagonal_tensor_state_space,
+    PassiveFosterFit, DiagonalTensorStateSpace,
 )
 
 from _validation_output import validation_output
@@ -75,7 +75,7 @@ def run_sphere():
     s = 1j * 2 * math.pi * f
     Y = np.array([sphere_alpha_causal(2 * math.pi * fi) for fi in f])
 
-    rom = passive_foster_fit(s, Y, n_filler=20)
+    rom = PassiveFosterFit(s, Y, n_filler=20)
     dom = np.sort(rom.dominant_tau)[::-1]
 
     print("Analytic sphere Stoll alpha(s) -> passive Foster ROM")
@@ -91,7 +91,7 @@ def run_sphere():
         print(f"    {k}   {dom[k]*1e6:9.4f}   {tau_anal[k]*1e6:11.4f}   {err:+6.2f}%")
 
     # isotropic diagonal LTI (sphere: same ROM on all 3 axes)
-    A, B, C, D, ns = diagonal_tensor_state_space([rom, rom, rom])
+    A, B, C, D, ns = DiagonalTensorStateSpace([rom, rom, rom])
     print(f"  diagonal MIMO LTI: {ns} states, D_diag = "
           f"{np.round(np.diag(D)*1e9, 1)} mm^3")
 
@@ -143,10 +143,10 @@ def run_fem():
                       for f in freqs])
         rec["alpha_re_m3"][d] = Y.real.tolist()
         rec["alpha_im_m3"][d] = Y.imag.tolist()
-        # passive_foster_fit wants the CAUSAL/passive convention (Im < 0 on the
+        # PassiveFosterFit wants the CAUSAL/passive convention (Im < 0 on the
         # j omega axis: g_k/(1+s tau_k) with g_k>=0).  The 3D HCurl solve returns
         # the physics convention (Im > 0), so conjugate before fitting.
-        rom = passive_foster_fit(s, np.conj(Y), n_filler=12)
+        rom = PassiveFosterFit(s, np.conj(Y), n_filler=12)
         roms[d] = rom
         rec["rom"][d] = {"tau_n_us": (rom.tau_n * 1e6).tolist(),
                          "g_n_m3": rom.g_n.tolist(),
@@ -157,7 +157,7 @@ def run_fem():
         print(f"  axis {d}: {rom.n_states} states, band fit {rom.band_fit_relerr:.2e}, "
               f"dominant tau (us) {np.round(rom.dominant_tau[:3]*1e6, 2)}")
 
-    A, B, C, D, ns = diagonal_tensor_state_space([roms["x"], roms["y"], roms["z"]])
+    A, B, C, D, ns = DiagonalTensorStateSpace([roms["x"], roms["y"], roms["z"]])
     rec["mimo"] = {"n_states": int(ns), "P": 3,
                    "D_diag_m3": np.diag(D).tolist()}
     print(f"  diagonal MIMO LTI: {ns} states, D_diag (mm^3) "

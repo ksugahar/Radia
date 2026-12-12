@@ -45,16 +45,16 @@ from radia.maglev.mixed_galerkin import alpha
 from ngsolve import Mesh
 
 mesh = Mesh("conductor.vol")
-lam, tau, g_n, V = alpha.bulk_foster_via_eigen(mesh, sigma=5.8e7, mu=4e-7*3.14159, n_eigen=300)
-S, edges = alpha.measure_total_area_and_edges(mesh)
-K_SIBC = alpha.K_SIBC_total(S, 5.8e7, 4e-7*3.14159)
-c1 = alpha.c1_polyhedral(edges, 4e-7*3.14159)
+lam, tau, g_n, V = alpha.BulkFosterViaEigen(mesh, sigma=5.8e7, mu=4e-7*3.14159, n_eigen=300)
+S, edges = alpha.MeasureTotalAreaAndEdges(mesh)
+K_SIBC = alpha.ComputeTotalLeadingSIBCCoefficient(S, 5.8e7, 4e-7*3.14159)
+c1 = alpha.ComputePolyhedralLeadingCoefficient(edges, 4e-7*3.14159)
 
 # alpha(s) at any frequency
 import math
 s = 1j * 2 * math.pi * 1e3   # 1 kHz
 Y = alpha.Y_mixed(s, lam, tau, g_n, K_SIBC, c1)
-a = alpha.alpha_from_Y(Y, V, sigma=5.8e7)
+a = alpha.ComputePolarizabilityFromAdmittance(Y, V, sigma=5.8e7)
 print(f"alpha(1 kHz) / V = {a/V:.4f}")
 ```
 
@@ -81,13 +81,13 @@ experiments are not supported production or comparison routes.
 The quantitative plate route is the sampled volume Lorentz integral
 `F = integral J x B_ext dV`, with `J` supplied by the divergence-free 3-D
 HCurl current basis and the open-boundary VIM interaction.  Use
-`compute_lorentz_force_torque_via_hcurl_vim` for raw force/torque or
-`compute_lorentz_force_result_via_hcurl_vim` for the common
+`ComputeLorentzForceTorqueViaHCurlVolumeIntegralMethod` for raw force/torque or
+`ComputeLorentzForceResultViaHCurlVolumeIntegralMethod` for the common
 `radia.force-result/v1` conductor/source pair.
 
 The older scalar Dirichlet/Foster route is retained as a stated reduced model,
 not as the physical reference.  Its direct scalar solve is useful for measuring
-Foster truncation: `compute_lorentz_force_via_foster_verified` falls back to
+Foster truncation: `ComputeLorentzForceViaFosterVerified` falls back to
 that direct solve when a high-frequency basis is too short.  This does not cure
 the scalar ansatz.  The independent rank- and mesh-converged 3-D lane
 `validation_test/maglev/ecb_foster_lorentz_3d_reference.py` finds 63--89%
@@ -114,7 +114,7 @@ LTI state-space model:
 
 ```python
 from radia.maglev.simulink import export
-A, B, C, D = export.build_state_space(...)
+A, B, C, D = export.BuildStateSpace(...)
 export.save_mat("plant_lti.mat", A=A, B=B, C=C, D=D, ...)
 ```
 

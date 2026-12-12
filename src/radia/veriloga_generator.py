@@ -316,7 +316,7 @@ endmodule
 '''
         return code
 
-    def generate_multi_debye_module(self, params: MultiDebyeParams,
+    def GenerateMultiDebyeModule(self, params: MultiDebyeParams,
                                      module_name: str = None) -> str:
         """
         Generate Verilog-A module for multi-pole Debye model.
@@ -397,7 +397,7 @@ endmodule
 '''
         return code
 
-    def generate_peec_segment_module(self,
+    def GeneratePEECSegmentModule(self,
                                       R_dc: float,
                                       L_self: float,
                                       C_self: float,
@@ -515,7 +515,7 @@ endmodule
 '''
         return code
 
-    def save_module(self, code: str, filename: str) -> None:
+    def SaveModule(self, code: str, filename: str) -> None:
         """
         Save Verilog-A code to file.
 
@@ -528,7 +528,7 @@ endmodule
 
 # Convenience functions for quick code generation
 
-def generate_dowell_veriloga(R_dc: float, L_int_dc: float,
+def GenerateDowellVeriloga(R_dc: float, L_int_dc: float,
                               thickness: float, sigma: float,
                               mu_r: float = 1.0,
                               filename: str = None) -> str:
@@ -562,12 +562,12 @@ def generate_dowell_veriloga(R_dc: float, L_int_dc: float,
     code = gen._generate_dowell_module(params)
 
     if filename:
-        gen.save_module(code, filename)
+        gen.SaveModule(code, filename)
 
     return code
 
 
-def generate_debye_veriloga(C_0: float, eps_s: float, eps_inf: float,
+def GenerateDebyeVeriloga(C_0: float, eps_s: float, eps_inf: float,
                              tau: float, sigma: float = 0.0,
                              filename: str = None) -> str:
     """
@@ -596,12 +596,12 @@ def generate_debye_veriloga(C_0: float, eps_s: float, eps_inf: float,
     code = gen._generate_debye_module(params)
 
     if filename:
-        gen.save_module(code, filename)
+        gen.SaveModule(code, filename)
 
     return code
 
 
-def generate_cole_cole_veriloga(C_0: float, eps_s: float, eps_inf: float,
+def GenerateColeColeVeriloga(C_0: float, eps_s: float, eps_inf: float,
                                   tau: float, alpha: float,
                                   sigma: float = 0.0,
                                   filename: str = None) -> str:
@@ -633,6 +633,6 @@ def generate_cole_cole_veriloga(C_0: float, eps_s: float, eps_inf: float,
     code = gen._generate_cole_cole_module(params)
 
     if filename:
-        gen.save_module(code, filename)
+        gen.SaveModule(code, filename)
 
     return code

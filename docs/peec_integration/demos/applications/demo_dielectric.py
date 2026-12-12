@@ -18,7 +18,7 @@ import matplotlib.pyplot as plt
 
 from radia.dielectric_solver import (
     DielectricSolver, DielectricMesh,
-    create_box_mesh, create_sphere_mesh,
+    CreateBoxMesh, CreateSphereMesh,
     CombinedLoopStarDielectric, EPS_0
 )
 
@@ -102,11 +102,11 @@ def test_parallel_plate_capacitor():
 
     # Build P-matrix for conductor surfaces
     solver = DielectricSolver()
-    solver.add_dielectric(mesh_top, name='top_plate')
-    solver.add_dielectric(mesh_bottom, name='bottom_plate')
+    solver.AddDielectric(mesh_top, name='top_plate')
+    solver.AddDielectric(mesh_bottom, name='bottom_plate')
     solver.build()
 
-    P = solver.get_P_matrix()
+    P = solver.GetPMatrix()
     n = len(P)
 
     print(f"\nP-matrix size: {n} x {n}")
@@ -133,7 +133,7 @@ def test_parallel_plate_capacitor():
     print(f"P_21 (bottom-top) = {P_21:.3e}")
 
     # Alternative: use capacitance matrix
-    C_matrix = solver.get_capacitance_matrix()
+    C_matrix = solver.GetCapacitanceMatrix()
 
     # Sum all elements for equivalent capacitance
     # C_total = sum(C_ij) for two-terminal device
@@ -210,12 +210,12 @@ def test_lc_circuit_with_dielectric():
     # Set Loop matrices (inductor)
     L_LL = np.array([[L]])
     R_LL = np.array([[R]])
-    solver.set_loop_matrices(L_LL, R_LL)
+    solver.SetLoopMatrices(L_LL, R_LL)
 
     # Set dielectric Star (capacitor as P-matrix)
     # For ideal parallel plate: P = d / (ε_0 * ε_r * A)
     P_dd = np.array([[d / (EPS_0 * eps_r * A)]])
-    solver.set_dielectric_star(P_dd)
+    solver.SetDielectricStar(P_dd)
 
     # Frequency sweep
     frequencies = np.logspace(6, 8, 300)  # 1 MHz to 100 MHz
@@ -287,7 +287,7 @@ def test_sphere_mesh():
     # Create sphere mesh
     center = np.array([0.0, 0.0, 0.0])
     radius = 0.05  # 5 cm
-    mesh = create_sphere_mesh(center, radius, n_theta=10, n_phi=20)
+    mesh = CreateSphereMesh(center, radius, n_theta=10, n_phi=20)
 
     print(f"Sphere radius: {radius*100:.1f} cm")
     print(f"Vertices: {len(mesh.vertices)}")
@@ -299,10 +299,10 @@ def test_sphere_mesh():
     mesh.eps_r_inside = 4.0
     mesh.eps_r_outside = 1.0
     solver = DielectricSolver()
-    solver.add_dielectric(mesh, name='sphere')
+    solver.AddDielectric(mesh, name='sphere')
     solver.build()
 
-    P = solver.get_P_matrix()
+    P = solver.GetPMatrix()
     print(f"\nP-matrix size: {P.shape}")
     print(f"P diagonal mean: {np.mean(np.diag(P)):.3e}")
     print(f"P off-diagonal mean: {np.mean(P - np.diag(np.diag(P))):.3e}")
@@ -361,7 +361,7 @@ def test_inductor_with_magnetic_core():
     # Set Loop (conductor) matrices
     L_LL = np.array([[L_air]])
     R_LL = np.array([[R]])
-    solver.set_conductor_loop(L_LL, R_LL)
+    solver.SetConductorLoop(L_LL, R_LL)
 
     # Set magnetic material
     # N-matrix is the demagnetization tensor (scalar for isotropic)
@@ -497,11 +497,11 @@ def test_lc_with_magnetic_core():
     solver = UnifiedSurfaceSolver()
 
     # Loop matrices
-    solver.set_conductor_loop(np.array([[L_air]]), np.array([[R]]))
+    solver.SetConductorLoop(np.array([[L_air]]), np.array([[R]]))
 
     # Dielectric Star (capacitor as P = 1/C)
     P_dd = np.array([[1.0 / C]])
-    solver.set_dielectric_star(P_dd)
+    solver.SetDielectricStar(P_dd)
 
     # Magnetic material
     N_mm = np.array([[N]])

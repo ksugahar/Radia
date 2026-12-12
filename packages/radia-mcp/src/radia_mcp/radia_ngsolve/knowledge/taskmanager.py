@@ -307,7 +307,7 @@ The C++ side accepts `int n_threads`.  Python wrapper passes 0
 (NGSolve default) unless the user overrides:
 
 ```python
-H = nfs.evaluate_static_H(obs, use_cpp=True, n_threads=0)
+H = nfs.EvaluateStaticMagneticField(obs, use_cpp=True, n_threads=0)
 ```
 
 ## Why NOT raw OpenMP

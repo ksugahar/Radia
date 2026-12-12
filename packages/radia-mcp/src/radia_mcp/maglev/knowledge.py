@@ -777,16 +777,16 @@ strongest) -- matching the static `ellipsoid_alpha_tensor.py` HF anchors.
 
 ```python
 from radia.maglev.mixed_galerkin import (
-    passive_foster_fit, FosterROM, diagonal_tensor_state_space)
+    PassiveFosterFit, FosterROM, DiagonalTensorStateSpace)
 
 # sample the verified per-frequency tensor (or any alpha(s) data) on j omega
-rom = passive_foster_fit(s, alpha, n_filler=20)     # -> FosterROM
+rom = PassiveFosterFit(s, alpha, n_filler=20)     # -> FosterROM
 rom.dominant_tau      # AAA-discovered physical Stoll decay times
 rom.tau_n, rom.g_n, rom.alpha_inf, rom.band_fit_relerr
 A, B, C, D = rom.state_space()                      # passive scalar LTI
 
 # diagonal (principal-axis) 3D tensor -> one MIMO LTI
-A, B, C, D, n = diagonal_tensor_state_space([rom_x, rom_y, rom_z])
+A, B, C, D, n = DiagonalTensorStateSpace([rom_x, rom_y, rom_z])
 ```
 Example `docs/maglev/demos/physical_tensor_rom.py` (default = analytic
 sphere, fast; `--fem` = triaxial ellipsoid per-frequency tensor -> diagonal
@@ -801,7 +801,7 @@ MIMO LTI).
 - These are Foster poles tau_n (physical decay times); compare them only
   with other pole or eigenvalue sets.
 - This is the EXTERIOR-MATCHED physical tensor.  The Modal-bulk SIBC bulk
-  Foster (bulk_foster_via_eigen / bulk_foster_vector_via_eigen) uses the
+  Foster (BulkFosterViaEigen / BulkFosterVectorViaEigen) uses the
   INTERIOR-PEC eigenmodes -- a different, interior model; a SIBC tail
   completes it, but it is NOT the same object as this exterior-matched fit.
 - Deferred first-principles alternative: a singular-M free-decay GEP with
@@ -1939,15 +1939,15 @@ EML), the cycle-average body force is
 
 For quantitative 3-D plate force, use a divergence-free HCurl current basis,
 the open-boundary VIM interaction, and
-`radia.maglev.ecb.compute_lorentz_force_via_hcurl_vim`.  The independent lane
+`radia.maglev.ecb.ComputeLorentzForceViaHCurlVolumeIntegralMethod`.  The independent lane
 `validation_test/maglev/ecb_foster_lorentz_3d_reference.py` is converged in
 both reduced rank and mesh size.
 
-Do not treat `compute_lorentz_force_via_foster` as a 3-D reference.  It keeps
+Do not treat `ComputeLorentzForceViaFoster` as a 3-D reference.  It keeps
 only a scalar local reaction field.  Even with lateral-only boundary
 conditions and a mesh-converged direct solve, its lift differs from the 3-D
 HCurl-VIM result by 63--89% on the recorded plate case.  The
-`compute_lorentz_force_via_foster_verified` wrapper solves the same scalar PDE
+`ComputeLorentzForceViaFosterVerified` wrapper solves the same scalar PDE
 directly and falls back when the eigenbasis is too short at high frequency;
 that controls Foster truncation only and does not cure the model discrepancy.
 

@@ -35,7 +35,7 @@ import os
 from netgen.occ import Box, OCCGeometry, Pnt
 from ngsolve import Mesh, TaskManager
 
-from radia.maglev.mixed_galerkin import bulk_foster_vector_via_eigen
+from radia.maglev.mixed_galerkin import BulkFosterVectorViaEigen
 
 from _validation_output import validation_output
 
@@ -64,7 +64,7 @@ def main():
         box.maxh = h
         mesh = Mesh(OCCGeometry(box).GenerateMesh(maxh=h))
         with TaskManager():
-            lam, tau_n, G_n, V, lead = bulk_foster_vector_via_eigen(
+            lam, tau_n, G_n, V, lead = BulkFosterVectorViaEigen(
                 mesh, SIGMA_CU, MU_0, n_per_dir=12, order=2,
                 conductor_bnd="conductor_surface")
         print(f"h = {h*1e3:.2f} mm   ne={mesh.ne}  Nmodes={len(lam)}")

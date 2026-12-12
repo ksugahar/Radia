@@ -25,7 +25,7 @@ def fsi_preflight_gate(*, wavenumber: float, c_longitudinal: float = 2.0,
         "schema": "radia-mcp.radia-acoustic-fsi-preflight/v1",
         "ok": all(checks.values()), "checks": checks,
         "formulation": "NGSolve VectorH1 elasticity + spherical Helmholtz DtN",
-        "next": "call radia.acoustics.fsi.fsi_dtn_solve only when ok is true",
+        "next": "call radia.acoustics.fsi.FluidStructureInteractionDirichletToNeumannSolve only when ok is true",
     }
 
 

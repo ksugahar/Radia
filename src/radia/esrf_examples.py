@@ -66,7 +66,7 @@ class ESRFFixedMagnetizationBlock:
         """Stable Cubit/NGSolve material label for this source body."""
         return f"pm_{self.index:03d}"
 
-    def manifest_entry(self) -> dict[str, Any]:
+    def ManifestEntry(self) -> dict[str, Any]:
         """Serializable source contract excluding the non-serializable CAD solid."""
         return {
             "index": self.index,
@@ -222,7 +222,7 @@ def _formula_bh_table(number: int, sample_count: int,
     return tuple(rows)
 
 
-def get_esrf_bh_table(number: int, *, sample_count: int = 221,
+def GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable(number: int, *, sample_count: int = 221,
                       maximum_mu0_h_t: float = 10.0) -> list[list[float]]:
     """Return the original example iron law as ``[H A/m, total B T]``.
 
@@ -319,7 +319,7 @@ def _rounded_rectangle(
             .AddStraight(straight_x).AddArc(radius, 90))
 
 
-def build_esrf_coils(number: int) -> list[CoilBuilder]:
+def BuildEuropeanSynchrotronRadiationFacilityCoils(number: int) -> list[CoilBuilder]:
     """Build the physical coil sources present in an ESRF example.
 
     Permanent-magnet-only examples return an empty list.  Current values are
@@ -688,7 +688,7 @@ def _esrf_fixed_magnetization_coefficient(mesh, number: int):
     })
 
 
-def build_esrf_fixed_magnetization_source(mesh, number: int, *, order: int = 2,
+def BuildEuropeanSynchrotronRadiationFacilityFixedMagnetizationSource(mesh, number: int, *, order: int = 2,
                                           curve_order: int | None = None,
                                           field_cf_algorithm: str | None = None,
                                           field_tree_options: dict | None = None):
@@ -866,7 +866,7 @@ def _example7_iron() -> Any:
     return _compound(copies, "iron")
 
 
-def build_esrf_occ(number: int, *, include_coils: bool = True) -> dict[str, Any]:
+def BuildEuropeanSynchrotronRadiationFacilityOpenCascade(number: int, *, include_coils: bool = True) -> dict[str, Any]:
     """Create material-separated OCC shapes for one ESRF example."""
 
     from netgen.occ import Pnt, Sphere
@@ -893,13 +893,13 @@ def build_esrf_occ(number: int, *, include_coils: bool = True) -> dict[str, Any]
         raise ValueError("ESRF Radia example number must be in 1..7")
 
     if include_coils:
-        coils = build_esrf_coils(number)
+        coils = BuildEuropeanSynchrotronRadiationFacilityCoils(number)
         if coils:
             shapes["coil"] = _compound([coil.ToOpenCascade() for coil in coils], "coil")
     return shapes
 
 
-def build_esrf_cubit_hdiv_iron(number: int, *, image: str | None = None) -> Any:
+def BuildEuropeanSynchrotronRadiationFacilityCubitHDivIron(number: int, *, image: str | None = None) -> Any:
     """Return partitioned iron CAD for a Cubit HEX BDM2 body mesh.
 
     The constructive regions remain separate so Cubit can imprint them and
@@ -913,7 +913,7 @@ def build_esrf_cubit_hdiv_iron(number: int, *, image: str | None = None) -> Any:
     sources in the BDM2 solve.
     """
 
-    shapes = build_esrf_occ(int(number), include_coils=False)
+    shapes = BuildEuropeanSynchrotronRadiationFacilityOpenCascade(int(number), include_coils=False)
     if "iron" not in shapes:
         raise ValueError(f"ESRF example {int(number)} contains no soft iron")
     source = shapes["iron"]
@@ -971,7 +971,7 @@ def _build_esrf_hdiv_iron(number: int, *, image: str | None = None) -> Any:
     geometry.
     """
 
-    partitioned = build_esrf_cubit_hdiv_iron(int(number), image=image)
+    partitioned = BuildEuropeanSynchrotronRadiationFacilityCubitHDivIron(int(number), image=image)
     solids = list(partitioned.solids)
     iron = solids[0]
     for solid in solids[1:]:
@@ -1117,7 +1117,7 @@ def _get_esrf_cubit_mesh_policy(number: int) -> dict[str, Any]:
     }
 
 
-def export_esrf_cubit_assets(number: int, output_dir: str | Path,
+def ExportEuropeanSynchrotronRadiationFacilityCubitAssets(number: int, output_dir: str | Path,
                              *, mesh_size_m: float | None = None,
                              fixed_magnetization_source_mesh_size_m: float | None = None,
                              order: int = 1) -> dict[str, Any]:
@@ -1136,9 +1136,9 @@ def export_esrf_cubit_assets(number: int, output_dir: str | Path,
     spec = _get_esrf_example_spec(number)
     root = Path(output_dir).resolve() / f"example_{number}_{spec.slug}"
     root.mkdir(parents=True, exist_ok=True)
-    coils = build_esrf_coils(number)
+    coils = BuildEuropeanSynchrotronRadiationFacilityCoils(number)
     fixed_magnetization_blocks = _build_esrf_fixed_magnetization_blocks(number)
-    shapes = build_esrf_occ(number)
+    shapes = BuildEuropeanSynchrotronRadiationFacilityOpenCascade(number)
     files: dict[str, str] = {}
     counts: dict[str, int] = {}
     for category, shape in shapes.items():
@@ -1282,7 +1282,7 @@ def export_esrf_cubit_assets(number: int, output_dir: str | Path,
         "coil_sources": [_coil_source_manifest(coil, index)
                          for index, coil in enumerate(coils)],
         "fixed_magnetization_sources": [
-            block.manifest_entry() for block in fixed_magnetization_blocks
+            block.ManifestEntry() for block in fixed_magnetization_blocks
         ],
         "fixed_magnetization_source_step_files": source_step_files,
         "fixed_magnetization_source_vol": (
@@ -1363,7 +1363,7 @@ def _validate_esrf_radia_reference(number: int, *, n_points: int = 301) -> dict[
 
         native = native_profile()
         builder_objects: list[radia.Object] = []
-        for coil in build_esrf_coils(2):
+        for coil in BuildEuropeanSynchrotronRadiationFacilityCoils(2):
             builder_objects.extend(coil.to_radia())
         builder = np.asarray(
             radia.Field(radia.Compound(builder_objects), "bz", points), dtype=float)

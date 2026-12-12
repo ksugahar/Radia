@@ -76,7 +76,7 @@ def _incident(wavenumber, points):
     return np.exp(1j * wavenumber * points[:, 2])
 
 
-def soft_sphere_scattering(wavenumber, radius, points, terms=None):
+def SoftSphereScattering(wavenumber, radius, points, terms=None):
     """Return the sound-soft sphere partial-wave reference."""
     wavenumber = _positive(wavenumber, "wavenumber")
     radius = _positive(radius, "radius")
@@ -114,7 +114,7 @@ def soft_sphere_scattering(wavenumber, radius, points, terms=None):
     }
 
 
-def rigid_sphere_scattering(wavenumber, radius, points, terms=1):
+def RigidSphereScattering(wavenumber, radius, points, terms=1):
     """Return the sound-hard sphere partial-wave reference."""
     wavenumber = _positive(wavenumber, "wavenumber")
     radius = _positive(radius, "radius")
@@ -156,7 +156,7 @@ def rigid_sphere_scattering(wavenumber, radius, points, terms=1):
     }
 
 
-def fluid_sphere_scattering(
+def FluidSphereScattering(
     wavenumber,
     radius,
     points,
@@ -320,7 +320,7 @@ def _elastic_coefficient(
     return np.linalg.solve(matrix, rhs)[0]
 
 
-def elastic_sphere_scattering(
+def ElasticSphereScattering(
     wavenumber,
     radius,
     points,

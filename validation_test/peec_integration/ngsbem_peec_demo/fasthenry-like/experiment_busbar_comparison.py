@@ -120,8 +120,8 @@ E1 N1 N2 w={bar_width*1e3:.1f} h={bar_thick*1e3:.1f} sigma={sigma:.2e}
 
 t0 = time.perf_counter()
 parser = FastHenryParser()
-parser.parse_string(inp_text)
-builder = parser.to_peec_builder()
+parser.ParseString(inp_text)
+builder = parser.ToPEECBuilder()
 topo = builder.build_topology()
 t_fh_build = time.perf_counter() - t0
 

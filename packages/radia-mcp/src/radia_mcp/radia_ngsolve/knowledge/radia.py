@@ -952,7 +952,7 @@ FastHenry .inp file  -->  FastHenryParser  -->  PEECBuilder (C++)  -->  PEECCirc
 from fasthenry_parser import FastHenryParser
 
 parser = FastHenryParser()
-parser.parse_string(\"\"\"
+parser.ParseString(\"\"\"
 .Units mm
 .default sigma=5.8e7
 
@@ -2836,7 +2836,7 @@ All share the same geometry and coordinate system for cross-validation.
 
 ```python
 from fasthenry_parser import FastHenryParser
-result = FastHenryParser().parse_string(inp).solve()  # L, R, Z(f)
+result = FastHenryParser().ParseString(inp).solve()  # L, R, Z(f)
 ```
 - Sub-second for 100 frequency points
 - Magnetic core via Delta_L from the Radia HDiv-VIM soft-iron route

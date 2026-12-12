@@ -15,7 +15,7 @@ import radia.acoustics as acoustic
 from radia.acoustics.cq import (
     _cq_grid,
     bdf_delta,
-    soft_sphere_scattering_complex_k,
+    ComputeSoftSphereScatteringAtComplexWaveNumber,
 )
 
 
@@ -25,9 +25,9 @@ def build_reference():
         dtype=float,
     )
     mixed_points = np.vstack(([[0.0, 0.0, 0.35]], points))
-    soft = acoustic.soft_sphere_scattering(2.3, 0.9, points, terms=18)
-    rigid = acoustic.rigid_sphere_scattering(2.3, 0.9, points, terms=18)
-    fluid = acoustic.fluid_sphere_scattering(
+    soft = acoustic.SoftSphereScattering(2.3, 0.9, points, terms=18)
+    rigid = acoustic.RigidSphereScattering(2.3, 0.9, points, terms=18)
+    fluid = acoustic.FluidSphereScattering(
         2.3,
         0.9,
         mixed_points,
@@ -35,7 +35,7 @@ def build_reference():
         density_ratio=1.75,
         terms=18,
     )
-    elastic = acoustic.elastic_sphere_scattering(
+    elastic = acoustic.ElasticSphereScattering(
         2.3,
         0.9,
         points,
@@ -45,7 +45,7 @@ def build_reference():
         terms=15,
     )
     complex_wavenumber = 0.75 + 0.45j
-    complex_scattered = soft_sphere_scattering_complex_k(
+    complex_scattered = ComputeSoftSphereScatteringAtComplexWaveNumber(
         complex_wavenumber, 0.9, points, terms=18
     )
     zeta = np.array([[0.1 + 0.2j, -0.4 + 0.3j, 0.25 - 0.15j]])

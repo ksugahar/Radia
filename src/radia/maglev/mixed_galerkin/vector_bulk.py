@@ -1,6 +1,6 @@
 """vector_bulk.py -- vector (HCurl) eddy-current Foster spectrum.
 
-The de-Rham VECTOR partner of the scalar `alpha.bulk_foster_via_eigen`
+The de-Rham VECTOR partner of the scalar `alpha.BulkFosterViaEigen`
 (HDiv = demagnetisation, HCurl = eddy current).  Instead of the scalar
 diffusion Laplacian -Delta phi = lam phi, this solves the curl-curl
 generalized eigenproblem for the conductor's eddy-current decay modes:
@@ -116,7 +116,7 @@ def _to_csr(mat, free_mask):
     return full[keep][:, keep], keep
 
 
-def bulk_foster_vector_via_eigen(mesh, sigma: float, mu: float,
+def BulkFosterVectorViaEigen(mesh, sigma: float, mu: float,
                                  n_per_dir: int = 12, order: int = 2,
                                  conductor_bnd: str = "conductor_surface",
                                  targets=None):

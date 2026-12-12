@@ -1,4 +1,4 @@
-"""Filament current-loop helpers (radia.coils): circular_loop / helmholtz_pair,
+"""Filament current-loop helpers (radia.coils): CircularLoop / helmholtz_pair,
 validated against the single-loop and Helmholtz on-axis closed forms. Run via
 PowerShell (radia C-ext needs the pwsh launch)."""
 
@@ -10,7 +10,7 @@ R, I = 0.05, 10.0          # 50 mm loop, 10 A
 
 def main():
     # 1) single circular loop on-axis vs mu0 I R^2 / (2 (R^2+z^2)^{3/2})
-    loop = coils.circular_loop([0, 0, 0], R, I, axis="z", nseg=96)
+    loop = coils.CircularLoop([0, 0, 0], R, I, axis="z", nseg=96)
     worst = 0.0
     for z in [0.0, 0.03, 0.08]:
         b = radia.Field(loop, 'bz', [0, 0, z])
@@ -21,7 +21,7 @@ def main():
     assert worst < 5e-4, f"loop axial off by {worst:.2e}"
 
     # convergence in nseg (faceting ~ 1/nseg^2)
-    e48 = abs(radia.Field(coils.circular_loop([0, 0, 0], R, I, nseg=48), 'bz', [0, 0, 0])
+    e48 = abs(radia.Field(coils.CircularLoop([0, 0, 0], R, I, nseg=48), 'bz', [0, 0, 0])
               - coils._loop_axial_field(R, I, 0)) / coils._loop_axial_field(R, I, 0)
     e96 = abs(radia.Field(loop, 'bz', [0, 0, 0]) - coils._loop_axial_field(R, I, 0)) \
         / coils._loop_axial_field(R, I, 0)
@@ -37,7 +37,7 @@ def main():
     assert eh < 5e-4, f"helmholtz centre off by {eh:.2e}"
 
     # 3) axis generality: x-axis loop reads on its own axis
-    lx = coils.circular_loop([0, 0, 0], R, I, axis="x", nseg=96)
+    lx = coils.CircularLoop([0, 0, 0], R, I, axis="x", nseg=96)
     bx = radia.Field(lx, 'bx', [0, 0, 0])
     ex = abs(bx - coils._loop_axial_field(R, I, 0)) / coils._loop_axial_field(R, I, 0)
     print(f"  x-axis loop centre Bx={bx:.6e}  err={ex:.2e}")
@@ -55,7 +55,7 @@ def main():
         print(f"  solenoid z={z:.3f}  Bz={b:.6e}  ref={bref:.6e}  err={e:.2e}")
     assert worst_s < 1e-2, f"solenoid axial off by {worst_s:.2e}"
 
-    print("\n[OK] radia.coils circular_loop + helmholtz_pair + solenoid validated vs the "
+    print("\n[OK] radia.coils CircularLoop + helmholtz_pair + solenoid validated vs the "
           "loop / Helmholtz / finite-solenoid closed forms (<0.05% loops, <1% solenoid).")
 
 

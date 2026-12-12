@@ -1,6 +1,6 @@
 # Linear total-A magnetostatics
 
-`radia.p1_linear.solve_p1_linear` solves a linear magnetostatic problem with
+`radia.p1_linear.SolveP1Linear` solves a linear magnetostatic problem with
 lowest-order Nedelec elements and one beta-zero AMS-PCG solve:
 
 \[
@@ -17,10 +17,10 @@ The boundary condition is homogeneous tangential A on `dirichlet`.
 
 ```python
 import ngsolve as ng
-from radia.p1_linear import solve_p1_linear
+from radia.p1_linear import SolveP1Linear
 
 ng.SetNumThreads(8)  # The caller selects the thread count.
-result = solve_p1_linear(
+result = SolveP1Linear(
     mesh,
     current_cf=current,
     current_materials="coil",
@@ -32,7 +32,7 @@ B = result["B_cf"]
 stats = result["stats"]
 ```
 
-Call the function **outside** `ng.TaskManager()`. Like `solve_p1_newton`, it
+Call the function **outside** `ng.TaskManager()`. Like `SolveP1Newton`, it
 constructs AMS outside a parallel region and owns scoped assembly/solve
 regions. Each call constructs a new system and hierarchy. No factorization or
 hierarchy is implicitly reused across calls.
@@ -57,11 +57,11 @@ the call is outside these times and should be measured separately for an
 inclusive application time. Field observations are included in the total
 when requested.
 
-Use `solve_p1_newton` for a tabulated nonlinear B-H law. The linear entry point
+Use `SolveP1Newton` for a tabulated nonlinear B-H law. The linear entry point
 does not infer linearity from a table. The small executable controls are in
 `tests/test_p1_linear.py`, including independent NGSolve matrix assembly and a
 gauged sparse direct field/energy comparison.
 
-MATLAB batch access is `radia.python.p1Linear("solve_p1_linear", {mesh},
+MATLAB batch access is `radia.python.p1Linear("SolveP1Linear", {mesh},
 Keywords=options)`. Mesh, field and grid-function objects stay in Python;
 this is an explicit Python fallback, not native MEX coverage.

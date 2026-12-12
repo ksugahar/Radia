@@ -10,7 +10,7 @@ from radia.electromagnet_validation import (
     EuropeanSynchrotronRadiationFacilityRadiaSevenCaseContract,
     RequireStaticElectromagnetThreeEngineContract,
 )
-from radia.esrf_examples import build_esrf_coils, _list_esrf_example_specs
+from radia.esrf_examples import BuildEuropeanSynchrotronRadiationFacilityCoils, _list_esrf_example_specs
 from radia.static_electromagnet import StaticElectromagnetMixedDomain
 
 
@@ -73,7 +73,7 @@ def test_esrf_source_kinds_match_the_executable_source_builders():
         case["number"]: case
         for case in EuropeanSynchrotronRadiationFacilityRadiaSevenCaseContract()["cases"]
     }
-    assert {number for number in cases if build_esrf_coils(number)} == {2, 5, 6, 7}
+    assert {number for number in cases if BuildEuropeanSynchrotronRadiationFacilityCoils(number)} == {2, 5, 6, 7}
     assert cases[1]["source_kind"] == "fixed_magnetization"
     assert cases[3]["source_kind"] == "hybrid_fixed_magnetization"
     assert cases[4]["source_kind"] == "fixed_magnetization"

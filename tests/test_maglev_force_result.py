@@ -8,7 +8,7 @@ from radia.maglev.ecb import lorentz
 def test_foster_lorentz_result_records_action_reaction_and_phasor_contract(monkeypatch):
     """Plumbing only: the stub replaces the solve, so no physics is checked here.
 
-    The scalar self-consistency of compute_lorentz_force_via_foster is held by
+    The scalar self-consistency of ComputeLorentzForceViaFoster is held by
     validation_test/maglev/test_ecb_foster_lorentz_reference_evidence.py.  Its
     physical-model limitation is held by the independent 3-D HCurl-VIM evidence.
     The action-reaction residual below is zero by construction, so it confirms
@@ -16,11 +16,11 @@ def test_foster_lorentz_result_records_action_reaction_and_phasor_contract(monke
     """
     monkeypatch.setattr(
         lorentz,
-        "compute_lorentz_force_via_foster",
+        "ComputeLorentzForceViaFoster",
         lambda *args, **kwargs: (0.125, -0.5, -3.25),
     )
 
-    result = lorentz.compute_lorentz_force_result_via_foster(
+    result = lorentz.ComputeLorentzForceResultViaFoster(
         None,
         None,
         None,

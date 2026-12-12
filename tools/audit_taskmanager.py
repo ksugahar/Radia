@@ -441,8 +441,8 @@ def _audit_helper(path: Path) -> list[Finding]:
     # functions own alternating regions; other helpers in the modules remain
     # audited.
     owned_regions = {
-        "src/radia/p1_newton.py": "solve_p1_newton",
-        "src/radia/p1_linear.py": "solve_p1_linear",
+        "src/radia/p1_newton.py": "SolveP1Newton",
+        "src/radia/p1_linear.py": "SolveP1Linear",
     }
     allowed = []
     owner = owned_regions.get(path.relative_to(ROOT).as_posix())

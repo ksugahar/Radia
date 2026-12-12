@@ -21,7 +21,7 @@ from esrf_coil_yoke import (average_observation_field, build_radia_coil_source,
 from run_coil_yoke_three_engine import (_comparison_gate, _is_converged_result,
                                       _load_shared_engines, _pairwise, _require_mesh_contract,
                                       _sha256, _validated_field)
-from radia.esrf_examples import get_esrf_bh_table
+from radia.esrf_examples import GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable
 from radia.kelvin_identify_ngsolve import detect_kelvin_offset, HasKelvinIdentification
 
 
@@ -63,7 +63,7 @@ def main():
     if not np.array_equal(points, hdiv['observation_points_m']):
         raise RuntimeError('Observation points changed')
     coil, source = build_radia_coil_source(6)
-    bh = np.asarray(get_esrf_bh_table(6), dtype=float)
+    bh = np.asarray(GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable(6), dtype=float)
     if source != hdiv['source'] or not np.array_equal(bh, hdiv['bh_table']):
         raise RuntimeError('Coil source or BH table differs from HDiv')
     engines = _load_shared_engines()

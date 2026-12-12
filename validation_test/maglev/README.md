@@ -33,7 +33,7 @@ refinement converge below 0.2%.  On the recorded 100 x 60 x 2 mm plate, the
 best lateral-boundary scalar solution still differs from the converged 3-D
 lift by about 63%, 87%, and 89% at 50, 500, and 5000 Hz.  The scalar model is
 therefore rejected for quantitative three-dimensional plate force.  Use
-`compute_lorentz_force_via_hcurl_vim`; retain Foster only as a reduced solution
+`ComputeLorentzForceViaHCurlVolumeIntegralMethod`; retain Foster only as a reduced solution
 of its stated scalar model, preferably through the verified direct-solve
 fallback.
 

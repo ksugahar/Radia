@@ -19,7 +19,7 @@ def test_prima_series_model_is_exact_for_any_order(order):
     inductance, resistance = _peec()
     solver = PEECAnalysisSolver()
     solver.set_peec_matrices(inductance, resistance)
-    solver.set_reduction_order(order)
+    solver.SetReductionOrder(order)
     solver.build()
     reduced = solver._reduced
     q = reduced["Q"]
@@ -40,7 +40,7 @@ def test_transient_converges_to_the_exact_series_rl_step_response():
     errors = []
     for steps in (500, 1000, 2000):
         analysis = UnifiedAnalysis()
-        analysis.set_peec_model(inductance, resistance, reduction_order=4)
+        analysis.SetPEECModel(inductance, resistance, reduction_order=4)
         time = np.linspace(0.0, 5.0 * tau, steps + 1)
         result = analysis.transient(time, lambda _t: 1.0, "voltage")
         exact = (1.0 - np.exp(-time / tau)) / r_total
@@ -65,7 +65,7 @@ def test_build_fails_loudly_on_invalid_matrices():
     with pytest.raises(ValueError, match="positive definite"):
         solver.build()
     with pytest.raises(ValueError, match="positive integer"):
-        solver.set_reduction_order(0)
+        solver.SetReductionOrder(0)
 
 
 def test_loop_star_sweep_requires_its_matrices():
@@ -73,4 +73,4 @@ def test_loop_star_sweep_requires_its_matrices():
     solver = PEECAnalysisSolver()
     solver.set_peec_matrices(inductance, resistance)
     with pytest.raises(ValueError, match="Loop-Star matrices not set"):
-        solver.solve_frequency_loop_star(np.array([1.0e3]))
+        solver.SolveFrequencyLoopStar(np.array([1.0e3]))

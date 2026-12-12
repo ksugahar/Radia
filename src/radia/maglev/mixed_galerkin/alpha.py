@@ -42,8 +42,8 @@ def _dirichlet_eigenmodes(mesh, n_eigen: int, dirichlet_label: str):
     free-dof boolean mask, the H1 space, and the volume V. The full matrix is
     required because driving functions need not vanish on the boundary. Both the
     scalar
-    (`bulk_foster_via_eigen`) and the matrix / multi-port
-    (`bulk_foster_matrix_via_eigen`) drivers share this eigensolve so the two
+    (`BulkFosterViaEigen`) and the matrix / multi-port
+    (`BulkFosterMatrixViaEigen`) drivers share this eigensolve so the two
     return bit-identical spectra.
     """
     from ngsolve import H1, BilinearForm, grad, dx, Integrate
@@ -106,12 +106,12 @@ def _project_drive(fes, M, free, vecs, cf, V):
     return ip / math.sqrt(V)
 
 
-def bulk_foster_matrix_via_eigen(mesh, sigma: float, mu: float, drive_cfs,
+def BulkFosterMatrixViaEigen(mesh, sigma: float, mu: float, drive_cfs,
                                  n_eigen: int = 60,
                                  dirichlet_label: str = "outer"):
     """Matrix (multi-port) bulk Foster spectrum from scalar diffusion eigenmodes.
 
-    Generalizes `bulk_foster_via_eigen` to P driving functions
+    Generalizes `BulkFosterViaEigen` to P driving functions
     {f_0, ..., f_{P-1}} (the "ports"), each projected onto the SAME shared
     Dirichlet-Laplacian eigenbasis.  Returns a per-pole residue MATRIX:
 
@@ -132,11 +132,11 @@ def bulk_foster_matrix_via_eigen(mesh, sigma: float, mu: float, drive_cfs,
     SCALAR diffusion model.  It is NOT the physical 3x3 VECTOR (HCurl) eddy
     polarizability tensor -- the alpha = V - Y/sigma relation is monopole-
     specific (for raw dipole drives the V term dominates, see
-    `alpha_matrix_from_Y`), and the scalar A_z model has a single field
+    `ComputePolarizabilityMatrixFromAdmittance`), and the scalar A_z model has a single field
     component.  The verified physical vector polarizability TENSOR (transverse
     m=1 components + triaxial shape anisotropy) is the full 3D HCurl solve in
     docs/maglev/demos/ellipsoid/ellipsoid_alpha_tensor_3d.py.
-    P=1 with drive_cfs=[1.0] reproduces `bulk_foster_via_eigen` exactly.
+    P=1 with drive_cfs=[1.0] reproduces `BulkFosterViaEigen` exactly.
 
     Parameters
     ----------
@@ -168,7 +168,7 @@ def bulk_foster_matrix_via_eigen(mesh, sigma: float, mu: float, drive_cfs,
     return lam, tau_n, G_n, V
 
 
-def bulk_foster_via_eigen(mesh, sigma: float, mu: float, n_eigen: int = 60,
+def BulkFosterViaEigen(mesh, sigma: float, mu: float, n_eigen: int = 60,
                           dirichlet_label: str = "outer"):
     """Compute bulk Foster spectrum from scalar diffusion eigenmodes.
 
@@ -183,7 +183,7 @@ def bulk_foster_via_eigen(mesh, sigma: float, mu: float, n_eigen: int = 60,
     b_n = <1, phi_n>_M / sqrt(V) (M-normalized eigenvectors).
 
     This is the single-port (monopole) special case of
-    `bulk_foster_matrix_via_eigen` and delegates to it.
+    `BulkFosterMatrixViaEigen` and delegates to it.
 
     Parameters
     ----------
@@ -209,7 +209,7 @@ def bulk_foster_via_eigen(mesh, sigma: float, mu: float, n_eigen: int = 60,
     V : float
         Conductor volume.
     """
-    lam, tau_n, G_n, V = bulk_foster_matrix_via_eigen(
+    lam, tau_n, G_n, V = BulkFosterMatrixViaEigen(
         mesh, sigma, mu, [1.0], n_eigen=n_eigen,
         dirichlet_label=dirichlet_label)
     g_n = G_n[:, 0, 0]
@@ -221,7 +221,7 @@ def bulk_foster_via_eigen(mesh, sigma: float, mu: float, n_eigen: int = 60,
 # ---------------------------------------------------------------------------
 
 
-def wedge_function(alpha: float) -> float:
+def WedgeFunction(alpha: float) -> float:
     """W(alpha) = (4/pi) cot(alpha/2): polyhedral wedge function.
 
     Closed form from Wang-Lavers-Zhou 1992 (eqs 12-13) pinned to the
@@ -247,7 +247,7 @@ def wedge_function(alpha: float) -> float:
     return (4.0 / math.pi) * (1.0 / math.tan(alpha / 2.0))
 
 
-def c1_polyhedral(edges, mu: float) -> float:
+def ComputePolyhedralLeadingCoefficient(edges, mu: float) -> float:
     """c_1 = -(1/mu) sum_e L_e W(alpha_e) for a list of (length, dihedral) pairs.
 
     Parameters
@@ -264,11 +264,11 @@ def c1_polyhedral(edges, mu: float) -> float:
     """
     s = 0.0
     for L_e, alpha_e in edges:
-        s += L_e * wedge_function(alpha_e)
+        s += L_e * WedgeFunction(alpha_e)
     return -s / mu
 
 
-def K_SIBC_total(area_total: float, sigma: float, mu: float) -> float:
+def ComputeTotalLeadingSIBCCoefficient(area_total: float, sigma: float, mu: float) -> float:
     """K_SIBC = S sqrt(sigma/mu): planar SIBC anchor (Mellin c_0 coefficient)."""
     return area_total * math.sqrt(sigma / mu)
 
@@ -293,7 +293,7 @@ def Y_mixed(s, lam, tau, g_n, K_SIBC, c1):
     return Y_bulk + Y_planar + Y_edge
 
 
-def alpha_from_Y(Y, V, sigma):
+def ComputePolarizabilityFromAdmittance(Y, V, sigma):
     """alpha(s) = V - Y(s)/sigma  (polarizability from admittance)."""
     return V - Y / sigma
 
@@ -303,7 +303,7 @@ def alpha_from_Y(Y, V, sigma):
 # ---------------------------------------------------------------------------
 
 
-def surface_moment_matrix(mesh, drive_cfs):
+def SurfaceMomentMatrix(mesh, drive_cfs):
     """Surface moment matrix K_geom[p,q] = integral_{dOmega} f_p f_q dS.
 
     The matrix generalization of the wetted area S that sets the SIBC
@@ -311,7 +311,7 @@ def surface_moment_matrix(mesh, drive_cfs):
     sum to K_SIBC / sqrt(s) with the area as the geometric factor; for a
     multi-drive projection the area becomes the surface second moment of the
     drives).  For the monopole drive f=1 this is the total boundary area S
-    (so K reduces to K_SIBC_total); for centered coordinates {x,y,z} it is
+    (so K reduces to ComputeTotalLeadingSIBCCoefficient); for centered coordinates {x,y,z} it is
     the surface second-moment tensor.
 
     Computed by exact boundary integration over the whole surface; for a
@@ -334,16 +334,16 @@ def surface_moment_matrix(mesh, drive_cfs):
     return K
 
 
-def K_SIBC_matrix(mesh, drive_cfs, sigma, mu):
+def ComputeLeadingSIBCCoefficientMatrix(mesh, drive_cfs, sigma, mu):
     """Matrix (multi-port) SIBC tail coefficient K_mat = sqrt(sigma/mu) K_geom.
 
-    Y_matrix_mixed(s) carries a K_mat / sqrt(s) term.  Reduces to the scalar
-    K_SIBC_total(S, sigma, mu) for the single monopole drive f=1.
+    ComputeMixedAdmittanceMatrix(s) carries a K_mat / sqrt(s) term.  Reduces to the scalar
+    ComputeTotalLeadingSIBCCoefficient(S, sigma, mu) for the single monopole drive f=1.
     """
-    return math.sqrt(sigma / mu) * surface_moment_matrix(mesh, drive_cfs)
+    return math.sqrt(sigma / mu) * SurfaceMomentMatrix(mesh, drive_cfs)
 
 
-def Y_matrix_mixed(s, lam, tau, G_n, K_mat, C1_mat):
+def ComputeMixedAdmittanceMatrix(s, lam, tau, G_n, K_mat, C1_mat):
     """Matrix additive admittance Y(s)_{pq} (P x P complex).
 
         Y(s) = sum_n G_n[n] / (1 + s tau_n) + K_mat / sqrt(s) + C1_mat / s
@@ -352,8 +352,8 @@ def Y_matrix_mixed(s, lam, tau, G_n, K_mat, C1_mat):
     multi-port box form is :class:`schur.BoxMixedGalerkin`.
 
     G_n is the (n_eigen, P, P) residue tensor from
-    bulk_foster_matrix_via_eigen; K_mat from K_SIBC_matrix; C1_mat the
-    per-edge moment matrix (cad_edges.edge_moment_matrix), all P x P.  The
+    BulkFosterMatrixViaEigen; K_mat from ComputeLeadingSIBCCoefficientMatrix; C1_mat the
+    per-edge moment matrix (cad_edges.EdgeMomentMatrix), all P x P.  The
     P=1 case reproduces Y_mixed(s, lam, tau, g_n, K_SIBC, c1).
     """
     s_complex = complex(s) if not isinstance(s, complex) else s
@@ -367,10 +367,10 @@ def Y_matrix_mixed(s, lam, tau, G_n, K_mat, C1_mat):
     return Y
 
 
-def alpha_matrix_from_Y(Y, V, sigma):
+def ComputePolarizabilityMatrixFromAdmittance(Y, V, sigma):
     """alpha(s)_{pq} = V delta_{pq} - Y(s)_{pq} / sigma  (P x P).
 
-    The matrix generalization of `alpha_from_Y`.  It is physically the
+    The matrix generalization of `ComputePolarizabilityFromAdmittance`.  It is physically the
     polarizability ONLY for monopole-normalized ports (||f_p||_{L2(V)} =
     sqrt(V), as the constant 1 is): then Y is O(sigma V) and alpha spans
     [0, V].  For raw DIPOLE / coordinate drives the bulk admittance is
@@ -378,7 +378,7 @@ def alpha_matrix_from_Y(Y, V, sigma):
     for a cube), so the V*I term dominates and alpha ~ V*I at every frequency
     -- in that case work with the admittance matrix Y(s) directly (its eddy
     roll-off is the physical content), not this alpha.  The physical vector
-    polarizability tensor is the HCurl solve (see bulk_foster_matrix_via_eigen
+    polarizability tensor is the HCurl solve (see BulkFosterMatrixViaEigen
     scope note).
     """
     P = Y.shape[0]
@@ -390,39 +390,39 @@ def alpha_matrix_from_Y(Y, V, sigma):
 # ---------------------------------------------------------------------------
 
 
-def measure_total_area(mesh) -> float:
+def MeasureTotalArea(mesh) -> float:
     """Total boundary area S_total of the conductor (mesh-derived, exact)."""
     from ngsolve import Integrate, CoefficientFunction
     return float(Integrate(CoefficientFunction(1), mesh.Boundaries(".*"), order=2))
 
 
-def measure_total_area_and_edges(mesh):
+def MeasureTotalAreaAndEdges(mesh):
     """Return (S_total, edge_list=[(length, dihedral), ...]).
 
     S_total is the boundary area (always mesh-derived, exact).  The edge
     dihedrals come from the OPTIONAL `radia.netgen_mesh_curvature`
     extractor; if the `radia` package is not importable this raises and
     points you at the dependency-free, mesh-independent CAD-direct route
-    `mixed_galerkin.cad_edges.cad_topology_edges(shape)` /
-    `cad_topology_c1(shape, mu)`.
+    `mixed_galerkin.cad_edges.ComputerAidedDesignTopologyEdges(shape)` /
+    `ComputeComputerAidedDesignTopologyLeadingCoefficient(shape, mu)`.
 
     There is deliberately NO silent "assume pi/2" fallback (No-Fallbacks
     policy): a guessed dihedral happens to be right only for an all-right-
     angle body (cube) and silently yields a WRONG c_1 for any chamfered /
     L-shape / oblique-edge geometry.  Fail loud instead.
     """
-    S_total = measure_total_area(mesh)
+    S_total = MeasureTotalArea(mesh)
     try:
         from radia.netgen_mesh_curvature import mesh_edge_dihedrals
     except Exception as exc:  # radia not installed / module absent
         raise ImportError(
-            "measure_total_area_and_edges() needs the optional `radia` "
+            "MeasureTotalAreaAndEdges() needs the optional `radia` "
             "package (radia.netgen_mesh_curvature) for mesh-derived edge "
             "dihedrals; it is not importable.  Use the dependency-free "
             "CAD-direct route instead -- it is mesh-independent and exact "
             "for polyhedra:\n"
             "    from radia.maglev.mixed_galerkin import cad_edges\n"
-            "    c1, L_total, n = cad_edges.cad_topology_c1(shape, mu)\n"
+            "    c1, L_total, n = cad_edges.ComputeComputerAidedDesignTopologyLeadingCoefficient(shape, mu)\n"
             "(pass the OCC primitive / loaded STEP shape, not the mesh)."
         ) from exc
     edge_data = mesh_edge_dihedrals(mesh)

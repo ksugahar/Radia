@@ -42,12 +42,12 @@ def test_peec_requires_an_already_checked_mesh_object(value, monkeypatch):
 def test_fasthenry_mesh_syntax_is_removed_before_native_access(monkeypatch, directive):
     monkeypatch.setitem(sys.modules, 'gmsh', None)
     with pytest.raises(ValueError, match=f'Unknown .{directive} type: mesh'):
-        parser.FastHenryParser().parse_string(f'.{directive}\ntype=mesh\nfile=display.msh\n.end{directive}\n')
+        parser.FastHenryParser().ParseString(f'.{directive}\ntype=mesh\nfile=display.msh\n.end{directive}\n')
 
 
 def test_fasthenry_explicit_panel_geometry_is_unchanged():
     model = parser.FastHenryParser()
-    model.parse_string('.panel\ntype=triangle\nvertices=0,0,0,1,0,0,0,1,0\n.endpanel\n')
+    model.ParseString('.panel\ntype=triangle\nvertices=0,0,0,1,0,0,0,1,0\n.endpanel\n')
     assert model.panel_blocks[0]['vertices'] == [[0.,0.,0.], [1.,0.,0.], [0.,1.,0.]]
 
 

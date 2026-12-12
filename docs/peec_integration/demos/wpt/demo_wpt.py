@@ -62,7 +62,7 @@ def demo_basic_wpt():
 
     # Create analysis object
     analysis = UnifiedAnalysis()
-    analysis.set_multiport_model(L_matrix, R_matrix)
+    analysis.SetMultiportModel(L_matrix, R_matrix)
 
     # Frequency sweep: 10 kHz to 1 MHz
     frequencies = np.logspace(4, 6, 200)
@@ -85,7 +85,7 @@ def demo_basic_wpt():
 
     # Z11 (Tx self-impedance)
     ax = axes[0, 0]
-    Z11 = result.get_Z(0, 0)
+    Z11 = result.GetImpedanceMatrix(0, 0)
     ax.loglog(frequencies / 1e3, np.abs(Z11), label='|Z11|')
     ax.set_xlabel('Frequency [kHz]')
     ax.set_ylabel('|Z11| [Ohm]')
@@ -94,7 +94,7 @@ def demo_basic_wpt():
 
     # Z21 (Transfer impedance)
     ax = axes[0, 1]
-    Z21 = result.get_Z(1, 0)
+    Z21 = result.GetImpedanceMatrix(1, 0)
     ax.loglog(frequencies / 1e3, np.abs(Z21), label='|Z21|', color='orange')
     ax.set_xlabel('Frequency [kHz]')
     ax.set_ylabel('|Z21| [Ohm]')
@@ -161,7 +161,7 @@ def demo_variable_coupling():
         R_matrix = np.array([[R1, 0], [0, R2]])
 
         analysis = UnifiedAnalysis()
-        analysis.set_multiport_model(L_matrix, R_matrix)
+        analysis.SetMultiportModel(L_matrix, R_matrix)
         result = analysis.frequency_sweep_multiport(frequencies)
 
         eta = result.power_transfer_efficiency[0] * 100
@@ -233,14 +233,14 @@ def demo_s_parameters():
     R_matrix = np.array([[R1, 0], [0, R2]])
 
     analysis = UnifiedAnalysis()
-    analysis.set_multiport_model(L_matrix, R_matrix)
+    analysis.SetMultiportModel(L_matrix, R_matrix)
 
     # Frequency sweep around resonance
     frequencies = np.linspace(1e6, 15e6, 200)
     result = analysis.frequency_sweep_multiport(frequencies)
 
     # Get S-parameters (50 Ohm reference)
-    S = result.get_S(Z0=50.0)
+    S = result.GetScatteringMatrix(Z0=50.0)
 
     # S11 = reflection at Tx
     # S21 = transmission to Rx
@@ -370,7 +370,7 @@ def demo_multi_turn_coils():
 
     # Create analysis
     analysis = UnifiedAnalysis()
-    analysis.set_multiport_model(L_matrix, R_matrix, port_indices)
+    analysis.SetMultiportModel(L_matrix, R_matrix, port_indices)
 
     # Frequency sweep
     frequencies = np.logspace(4, 6, 100)
@@ -444,11 +444,11 @@ def demo_skin_effect():
     # Test 1: Dowell model
     print("\n--- Dowell Model ---")
     solver_dowell = UnifiedSurfaceSolver()
-    solver_dowell.set_conductor_loop(
+    solver_dowell.SetConductorLoop(
         L=np.array([[L1]]),
         R=np.array([[R_dc]])
     )
-    solver_dowell.set_skin_effect(
+    solver_dowell.SetSkinEffect(
         sigma=sigma,
         model='dowell',
         conductor_height=conductor_height,
@@ -462,11 +462,11 @@ def demo_skin_effect():
     # Test 2: SIBC model
     print("--- SIBC Model ---")
     solver_sibc = UnifiedSurfaceSolver()
-    solver_sibc.set_conductor_loop(
+    solver_sibc.SetConductorLoop(
         L=np.array([[L1]]),
         R=np.array([[R_dc]])
     )
-    solver_sibc.set_skin_effect(
+    solver_sibc.SetSkinEffect(
         sigma=sigma,
         model='sibc',
         conductor_height=conductor_height
@@ -477,7 +477,7 @@ def demo_skin_effect():
 
     # Test 3: No skin effect (reference)
     solver_noskin = UnifiedSurfaceSolver()
-    solver_noskin.set_conductor_loop(
+    solver_noskin.SetConductorLoop(
         L=np.array([[L1]]),
         R=np.array([[R_dc]])
     )
@@ -555,16 +555,16 @@ def demo_compensation_design():
 
     # Design compensation capacitors
     analysis = UnifiedAnalysis()
-    C1 = analysis.design_compensation_capacitor(L1, f0)
-    C2 = analysis.design_compensation_capacitor(L2, f0)
+    C1 = analysis.DesignCompensationCapacitor(L1, f0)
+    C2 = analysis.DesignCompensationCapacitor(L2, f0)
 
     print(f"Target resonant frequency: {f0/1e3:.0f} kHz")
     print(f"L1 = {L1*1e6:.1f} uH -> C1 = {C1*1e9:.2f} nF")
     print(f"L2 = {L2*1e6:.1f} uH -> C2 = {C2*1e9:.2f} nF")
 
     # Verify resonance
-    f1_res = analysis.find_resonant_frequency(L1, C1)
-    f2_res = analysis.find_resonant_frequency(L2, C2)
+    f1_res = analysis.FindResonantFrequency(L1, C1)
+    f2_res = analysis.FindResonantFrequency(L2, C2)
     print(f"\nVerification:")
     print(f"  Tx resonance: {f1_res/1e3:.2f} kHz")
     print(f"  Rx resonance: {f2_res/1e3:.2f} kHz")

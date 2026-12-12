@@ -84,14 +84,14 @@ def test_kernel_live_centred_symmetry_and_lift():
     import ecb_foster_lorentz_reference as lane
     from ngsolve import TaskManager
 
-    from radia.maglev.ecb.lorentz import compute_lorentz_force_via_foster
+    from radia.maglev.ecb.lorentz import ComputeLorentzForceViaFoster
     from radia.maglev.mixed_galerkin.alpha import _dirichlet_eigenmodes
 
     with TaskManager():
         mesh = lane.plate_mesh(20, 8, 2)
         lam, vecs, _mass, free, _fes, _volume = _dirichlet_eigenmodes(mesh, 60, "outer")
         with pytest.warns(RuntimeWarning, match="not a quantitatively validated"):
-            fx, fy, fz = compute_lorentz_force_via_foster(
+            fx, fy, fz = ComputeLorentzForceViaFoster(
                 mesh, lam, vecs, free, lane.SIGMA, lane.MU0,
                 2j * math.pi * 500.0, lane.M_PM, lane.Z_PM, 0.0)
     assert fz < 0.0, "the conductor must be pushed away from the magnet"

@@ -20,7 +20,7 @@ Demonstrates the full near-field-source production pipeline:
            inside the outer shell (within sphere-discretization band).
        (b) The same NFS artifact also reproduces the analytic field
            at standalone observation points via direct
-           NearFieldSource.evaluate_static_H().
+           NearFieldSource.EvaluateStaticMagneticField().
 
 Acceptance: max relative error <= 5 % at obs points spanning
 R = 0.7 m to R = 2.5 m on the projected GridFunction (the loose
@@ -276,7 +276,7 @@ def step4to6_project_outer():
 
     # Project NFS reconstruction onto the outer mesh
     t0 = time.time()
-    gfu_outer, n_filled = nfs.project_to_h1_vector(
+    gfu_outer, n_filled = nfs.ProjectToH1Vector(
         mesh_outer, order=1, save_path=OUTER_SOL)
     dt = time.time() - t0
     print(f"  Projected NFS -> VectorH1 ({n_filled} vertices, "
@@ -393,7 +393,7 @@ def main():
         print("  direct diagnostic skipped: no usable boundary faces")
         nfs_cli = NearFieldSource.load(NFS_JSON)
         p_test = np.array([[0, 0, 1.0]])
-        H_cli = nfs_cli.evaluate_static_H(p_test).real
+        H_cli = nfs_cli.EvaluateStaticMagneticField(p_test).real
         H_ana_t = dipole_H(p_test)
         rel_cli = float(np.linalg.norm(H_cli[0] - H_ana_t[0]) /
                          np.linalg.norm(H_ana_t[0]))
@@ -408,17 +408,17 @@ def main():
         print(f"  normal orientation: {n_out} outward, {n_in} inward (of {len(cd)})")
         # Direct NFS with analytic H at centroids
         H_analytic = dipole_H(cd).astype(np.complex128)
-        nfs_direct = NearFieldSource.from_surface_mesh(cd, nd, ad,
+        nfs_direct = NearFieldSource.FromSurfaceMesh(cd, nd, ad,
                                                          H=H_analytic, omega=0.0)
         p_test = np.array([[0, 0, 1.0]])
-        H_dir = nfs_direct.evaluate_static_H(p_test).real
+        H_dir = nfs_direct.EvaluateStaticMagneticField(p_test).real
         H_ana_t = dipole_H(p_test)
         rel_dir = float(np.linalg.norm(H_dir[0] - H_ana_t[0]) /
                          np.linalg.norm(H_ana_t[0]))
         print(f"  direct NFS at (0,0,1):  recon={H_dir[0]}  ana={H_ana_t[0]}  rel={rel_dir*100:.2f}%")
         # CLI NFS at same point
         nfs_cli = NearFieldSource.load(NFS_JSON)
-        H_cli = nfs_cli.evaluate_static_H(p_test).real
+        H_cli = nfs_cli.EvaluateStaticMagneticField(p_test).real
         rel_cli = float(np.linalg.norm(H_cli[0] - H_ana_t[0]) /
                          np.linalg.norm(H_ana_t[0]))
         print(f"  CLI    NFS at (0,0,1):  recon={H_cli[0]}  ana={H_ana_t[0]}  rel={rel_cli*100:.2f}%")

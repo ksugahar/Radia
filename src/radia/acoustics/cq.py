@@ -9,7 +9,7 @@ transform is the thin Python wrapper.
 
 Validated (validation_test/acoustics): each CQ node's frequency-domain BEM scattered
 field equals the analytic soft sphere at that COMPLEX wavenumber to ~3e-4
-(soft_sphere_scattering_complex_k) -- the rigorous core check, independent of the
+(ComputeSoftSphereScatteringAtComplexWaveNumber) -- the rigorous core check, independent of the
 time-domain reconstruction; the recovered time signal is real and causal.
 
 Observation points must lie in the x-z plane (y=0): the potential is evaluated on a
@@ -41,7 +41,7 @@ def _spherical_hankel(order, value):
     return np.sqrt(np.pi / (2.0 * value)) * hankel1(order + 0.5, value)
 
 
-def soft_sphere_scattering_complex_k(k, radius, points, terms=28):
+def ComputeSoftSphereScatteringAtComplexWaveNumber(k, radius, points, terms=28):
     """Sound-soft sphere partial-wave scattered field at a (possibly COMPLEX) k.
 
     This readable SciPy series is independent of the numerical BEM solve. It
@@ -133,7 +133,7 @@ def _frequency_scattered(mesh, fes, pre, kappa, ghat_cf, obs):
     return np.array([complex(pot_cf(mesh(px, py, pz))) for px, py, pz in obs])
 
 
-def cq_soft_sphere_scattering(obs, radius=1.0, num_time=24, time_step=0.28,
+def ConvolutionQuadratureSoftSphereScattering(obs, radius=1.0, num_time=24, time_step=0.28,
                               sound_speed=1.0, pulse_center=None, pulse_width=None,
                               method="BDF2", order=3, maxh=0.4, screen_extent=7.0):
     """CQ time-domain sound-soft sphere scattering of an incident plane-wave pulse.

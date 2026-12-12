@@ -30,7 +30,7 @@ with a C++ accelerator at
 
 | Regime | Kernel | Method |
 |---|---|---|
-| **Magnetostatic** (ω = 0): permanent magnets, DC coils, soft iron | `1/R` Laplace | `evaluate_static_H(obs)` — Phase A C++ |
+| **Magnetostatic** (ω = 0): permanent magnets, DC coils, soft iron | `1/R` Laplace | `EvaluateStaticMagneticField(obs)` — Phase A C++ |
 | **MQS / Darwin** (low ω, kHz): induction heating, eddy current | dyadic full-wave | `evaluate(obs, omega)` — Phase B C++ |
 | **Time-harmonic full-wave** (MHz–GHz): WPT, EMC, antennas | dyadic full-wave | same `evaluate(obs, omega)` |
 | **Full radiation** (far field) | classical Stratton-Chu | same `evaluate(obs, omega)` |
@@ -48,7 +48,7 @@ import numpy as np
 from radia.equivalence_source import NearFieldSource
 
 # 1. Build a closed surface (here: sphere triangulation around the origin)
-centroids, normals, areas = NearFieldSource.spherical_surface_mesh(
+centroids, normals, areas = NearFieldSource.SphericalSurfaceMesh(
     R=0.5, n_theta=30, n_phi=60)
 
 # 2. Sample H on that surface (here: analytical dipole, mz = 1 A·m²)
@@ -59,12 +59,12 @@ def H_dipole(p):
 H_surface = np.array([H_dipole(c) for c in centroids])
 
 # 3. Construct NearFieldSource (E=None for pure magnetostatic)
-nfs = NearFieldSource.from_surface_mesh(
+nfs = NearFieldSource.FromSurfaceMesh(
     centroids, normals, areas, E=None, H=H_surface)
 
 # 4. Evaluate H at exterior obs points -- ONE-LINE, C++ accelerated
 obs = np.array([[1.0, 0, 0], [0, 1.0, 0], [0, 0, 2.0]])
-H_reconstructed = nfs.evaluate_static_H(obs)
+H_reconstructed = nfs.EvaluateStaticMagneticField(obs)
 # H_reconstructed.shape == (3, 3): rows = obs, cols = (Hx, Hy, Hz)
 ```
 
@@ -73,7 +73,7 @@ For time-harmonic (e.g. 13.56 MHz WPT):
 ```python
 omega = 2 * np.pi * 13.56e6
 # Need BOTH E and H on the surface for harmonic
-nfs = NearFieldSource.from_surface_mesh(centroids, normals, areas,
+nfs = NearFieldSource.FromSurfaceMesh(centroids, normals, areas,
                                           E=E_surface, H=H_surface,
                                           omega=omega)
 E_rec, H_rec = nfs.evaluate(obs, omega=omega)
@@ -82,10 +82,10 @@ E_rec, H_rec = nfs.evaluate(obs, omega=omega)
 
 ## 4. Constructors — pick the one that fits your source
 
-### 4.1 From analytical or hand-rolled samples — `from_surface_mesh`
+### 4.1 From analytical or hand-rolled samples — `FromSurfaceMesh`
 
 ```python
-nfs = NearFieldSource.from_surface_mesh(
+nfs = NearFieldSource.FromSurfaceMesh(
     centroids,   # (N, 3) face centroids [m]
     normals,     # (N, 3) OUTWARD unit normals
     areas,       # (N,)   face areas [m²]
@@ -111,13 +111,13 @@ The boundary surface must be a CLOSED surface in the mesh, labelled
 in the `.vol` (`SetBCName(...)` or via a Cubit sideset named
 `nfs_surface`).  Sampling is centroid-based per face.
 
-### 4.3 From a Radia container — `extract_radia`
+### 4.3 From a Radia container — `ExtractRadia`
 
 ```python
 container = build_pm_array(...)   # radia.Compound of permanent magnets
-nfs = NearFieldSource.extract_radia(
+nfs = NearFieldSource.ExtractRadia(
     container,
-    surface_skeleton=(centroids, normals, areas),   # e.g. from spherical_surface_mesh
+    surface_skeleton=(centroids, normals, areas),   # e.g. from SphericalSurfaceMesh
 )
 # H is sampled from radia.Field() at each centroid; static only.
 ```
@@ -130,7 +130,7 @@ Round-trip persistence:
 nfs.save("my_source.nfs.json")
 # ... later, or on another machine ...
 nfs = NearFieldSource.load("my_source.nfs.json")
-H_ext = nfs.evaluate_static_H(obs)
+H_ext = nfs.EvaluateStaticMagneticField(obs)
 ```
 
 The JSON format is human-readable, small (panel count × 9 floats
@@ -166,8 +166,8 @@ for a verified end-to-end test.
 ┌──────────────────────────┼──────────────────────────────────────┐
 │  Anywhere -- different machine, different solver                │
 │    nfs = NearFieldSource.load("model.nfs.json")                 │
-│    H_far = nfs.evaluate_static_H(my_obs_grid)                   │
-│  or: rad_objs = nfs.to_radia_objects()                          │
+│    H_far = nfs.EvaluateStaticMagneticField(my_obs_grid)                   │
+│  or: rad_objs = nfs.ToRadiaObjects()                          │
 │       feed into another Radia simulation as a background field  │
 └─────────────────────────────────────────────────────────────────┘
 ```
@@ -176,7 +176,7 @@ for a verified end-to-end test.
 
 | Path | Speed | Use when |
 |---|---|---|
-| Phase A C++ `evaluate_static_H(use_cpp=True)` | typically tens of times faster than Python at N=10³–10⁵ | **Default** |
+| Phase A C++ `EvaluateStaticMagneticField(use_cpp=True)` | typically tens of times faster than Python at N=10³–10⁵ | **Default** |
 | Phase B C++ `evaluate(use_cpp=True)` | similar (40–80× harmonic) | ω > 0 default |
 | Python fallback (`use_cpp=False`) | slow (10⁵-panel × 100-obs ≈ 30 s) | Regression cross-check ONLY |
 
@@ -213,7 +213,7 @@ roughly uniform angular resolution).  Rule of thumb: place at
 
 ### 7.3 Static vs harmonic — when does ω = 0 stop being OK?
 
-`evaluate_static_H` is the Phase A magnetostatic reduction.  It is
+`EvaluateStaticMagneticField` is the Phase A magnetostatic reduction.  It is
 **exact for ω = 0** (DC) — no approximation beyond the discretisation
 error of the surface integral.
 

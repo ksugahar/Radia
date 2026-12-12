@@ -39,9 +39,9 @@ import numpy as np
 from scipy.integrate import quad
 
 from radia.maglev.mixed_galerkin.references import (
-    K_SIBC_sphere,
-    Y_DC_sphere,
-    Y_exact_sphere,
+    ComputeSphereSIBCCoefficient,
+    ComputeSphereDirectCurrentAdmittance,
+    ComputeSphereAdmittance,
 )
 
 SIGMA = 5.8e7
@@ -49,8 +49,8 @@ MU = 4 * math.pi * 1e-7
 A = 5e-3
 MS = MU * SIGMA
 V_SPH = (4.0 / 3.0) * math.pi * A**3
-Y_DC = Y_DC_sphere(A, SIGMA)
-K_SIBC = K_SIBC_sphere(A, SIGMA, MU)
+Y_DC = ComputeSphereDirectCurrentAdmittance(A, SIGMA)
+K_SIBC = ComputeSphereSIBCCoefficient(A, SIGMA, MU)
 
 K0_BB = 4 * math.pi * A**5 / 45
 K1_BB = 8 * math.pi * A**7 / 945
@@ -151,7 +151,7 @@ def summary() -> dict:
     e1, e2 = [], []
     for f in SWEEP:
         s = 1j * 2 * math.pi * f
-        Y_e = Y_exact_sphere(s, A, SIGMA, MU)
+        Y_e = ComputeSphereAdmittance(s, A, SIGMA, MU)
         e1.append(abs(Y_e - Y_mixed_galerkin(s, False)) / abs(Y_e))
         e2.append(abs(Y_e - Y_mixed_galerkin(s, True)) / abs(Y_e))
     e1, e2 = np.array(e1), np.array(e2)
@@ -183,7 +183,7 @@ def main():
     print(f"{'f (Hz)':>10}  {'|Y_exact|':>12}  {'err_1':>10}  {'err_2 (gamma_1)':>16}")
     for f in [1.0, 1e3, 1e4, 5e4, 1e5, 1e6, 1e7, 1e8]:
         s = 1j * 2 * math.pi * f
-        Y_e = Y_exact_sphere(s, A, SIGMA, MU)
+        Y_e = ComputeSphereAdmittance(s, A, SIGMA, MU)
         e1 = abs(Y_e - Y_mixed_galerkin(s, False)) / abs(Y_e)
         e2 = abs(Y_e - Y_mixed_galerkin(s, True)) / abs(Y_e)
         print(f"{f:10.2e}  {abs(Y_e):12.4e}  {e1*100:8.4f}%  {e2*100:13.6f}%")

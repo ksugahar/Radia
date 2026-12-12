@@ -56,14 +56,14 @@ class StreamingMagneticShieldLPStep:
     update: object
 
 
-def build_plate_mesh(design: MagneticShieldDesign):
+def BuildPlateMesh(design: MagneticShieldDesign):
     """Build the initial structured HEX neutral-sheet volume."""
     from ngsolve.meshes import MakeStructured3DMesh
     return MakeStructured3DMesh(hexes=True,nx=design.nx,ny=design.ny,nz=design.nz,
         mapping=lambda X,Y,Z:(design.width*(X-.5),design.height*(Y-.5),design.thickness*(Z-.5)))
 
 
-def solve_shield(design: MagneticShieldDesign, *, order=1, tolerance=1e-9):
+def SolveShield(design: MagneticShieldDesign, *, order=1, tolerance=1e-9):
     """Solve one plate and measure the total field at protected probes.
 
     The caller owns ``ngsolve.TaskManager`` in accordance with the repository
@@ -71,7 +71,7 @@ def solve_shield(design: MagneticShieldDesign, *, order=1, tolerance=1e-9):
     """
     import ngsolve as ng
     import radia.vim as vim
-    mesh=build_plate_mesh(design); applied=np.asarray(design.applied_h,dtype=float)
+    mesh=BuildPlateMesh(design); applied=np.asarray(design.applied_h,dtype=float)
     result=radia.Solve(mesh,mu_r=design.mu_r,H_ext=ng.CF(tuple(applied)),order=order,tol=tolerance)
     scattered=np.asarray(radia.Field(result, "h",np.asarray(design.probes),algorithm="direct"),dtype=float)
     total=scattered+applied
@@ -80,7 +80,7 @@ def solve_shield(design: MagneticShieldDesign, *, order=1, tolerance=1e-9):
     return MagneticShieldResult(mesh,result,total,rms,float(np.linalg.norm(applied)/rms))
 
 
-def rms_response_gradient(response, response_jacobian):
+def RootMeanSquareResponseGradient(response, response_jacobian):
     """Map an analytic VIM probe-field Jacobian to the RMS objective gradient."""
     values=np.asarray(response,dtype=float).reshape(-1)
     jac=np.asarray(response_jacobian,dtype=float)
@@ -90,7 +90,7 @@ def rms_response_gradient(response, response_jacobian):
     return (values@jac)/(values.size*rms)
 
 
-def linearize_shield_response(operator: VIMOperatorLinearization, response_matrix,
+def LinearizeShieldResponse(operator: VIMOperatorLinearization, response_matrix,
                               *, dresponse_matrix=None, incident_response=None):
     """Close the analytic VIM operator tangent into protected-zone responses."""
     C=np.asarray(response_matrix)
@@ -102,18 +102,18 @@ def linearize_shield_response(operator: VIMOperatorLinearization, response_matri
     return type(model)(model.state,model.response+incident,model.state_jacobian,model.response_jacobian)
 
 
-def sheet_lp_step(normal_displacement, thickness, activation, cell_areas, *,
+def SheetLinearProgramStep(normal_displacement, thickness, activation, cell_areas, *,
                   parallel_field, analytic_response_jacobian, volume_max,
                   displacement_move, thickness_move, thickness_bounds,
                   laplacian=None, curvature_limit=None):
     """Perform one no-finite-difference magnetic-shield sheet LP update."""
-    gradient=rms_response_gradient(parallel_field,analytic_response_jacobian)
+    gradient=RootMeanSquareResponseGradient(parallel_field,analytic_response_jacobian)
     return SolveSheetMetalLinearProgram(normal_displacement,thickness,activation,gradient,cell_areas,
         volume_max=volume_max,displacement_move=displacement_move,thickness_move=thickness_move,
         thickness_bounds=thickness_bounds,laplacian=laplacian,curvature_limit=curvature_limit)
 
 
-def linearize_and_step_shield(*, points, weights, displacement_modes,
+def LinearizeAndStepShield(*, points, weights, displacement_modes,
                               relative_weight_derivatives, self_cell_types,
                               self_nodes, self_node_displacements,
                               mass, charge_map, applied_coefficients, inv_chi,
@@ -135,9 +135,9 @@ def linearize_and_step_shield(*, points, weights, displacement_modes,
         self_node_displacements=self_node_displacements)
     operator=LinearizeVolumeIntegralMethodOperator(mass,charge_map,charge.matrix,applied_coefficients,
         inv_chi=inv_chi,dmass=dmass,dcharge_map=dcharge_map,dcharge_gram=charge.jacobian)
-    response=linearize_shield_response(operator,response_matrix,
+    response=LinearizeShieldResponse(operator,response_matrix,
         dresponse_matrix=dresponse_matrix,incident_response=incident_response)
-    gradient=rms_response_gradient(response.response,response.response_jacobian)
+    gradient=RootMeanSquareResponseGradient(response.response,response.response_jacobian)
     update=SolveSheetMetalLinearProgram(normal_displacement,thickness,activation,gradient,cell_areas,
         volume_max=volume_max,displacement_move=displacement_move,
         thickness_move=thickness_move,thickness_bounds=thickness_bounds,
@@ -145,7 +145,7 @@ def linearize_and_step_shield(*, points, weights, displacement_modes,
     return MagneticShieldLPStep(charge,operator,response,gradient,update)
 
 
-def linearize_and_step_shield_from_ngsolve(*, fes, deformation_modes,
+def LinearizeAndStepShieldFromNGSolve(*, fes, deformation_modes,
                                            charge_map, weights,
                                            relative_weight_derivatives, **kwargs):
     """NGSolve-native entry from GetTrafo modes through the sheet LP.
@@ -162,7 +162,7 @@ def linearize_and_step_shield_from_ngsolve(*, fes, deformation_modes,
             "full BDM polynomial cell/face self blocks are not yet wired")
     mass,dmass,dcharge=AssembleNGSolveHDivShapeTangents(
         fes,deformation_modes,charge_map)
-    return linearize_and_step_shield(points=sampled.centroids,weights=weights,
+    return LinearizeAndStepShield(points=sampled.centroids,weights=weights,
         displacement_modes=sampled.centroid_displacements,
         relative_weight_derivatives=relative_weight_derivatives,
         self_cell_types=sampled.cell_types,self_nodes=sampled.nodes,
@@ -170,7 +170,7 @@ def linearize_and_step_shield_from_ngsolve(*, fes, deformation_modes,
         mass=mass,charge_map=charge_map,dmass=dmass,dcharge_map=dcharge,**kwargs)
 
 
-def linearize_and_step_production_shield_from_ngsolve(*, fes, deformation_modes,
+def LinearizeAndStepProductionShieldFromNGSolve(*, fes, deformation_modes,
         charge_basis, charge_gram, charge_map, applied_coefficients, inv_chi,
         response_matrix, normal_displacement, thickness, activation, cell_areas,
         volume_max, displacement_move, thickness_move, thickness_bounds,
@@ -188,9 +188,9 @@ def linearize_and_step_production_shield_from_ngsolve(*, fes, deformation_modes,
         charge_gram=charge_gram,charge_map=charge_map,
         applied_coefficients=applied_coefficients,inv_chi=inv_chi,
         dapplied_coefficients=dapplied_coefficients,family=family)
-    response=linearize_shield_response(production.operator,response_matrix,
+    response=LinearizeShieldResponse(production.operator,response_matrix,
         dresponse_matrix=dresponse_matrix,incident_response=incident_response)
-    gradient=rms_response_gradient(response.response,response.response_jacobian)
+    gradient=RootMeanSquareResponseGradient(response.response,response.response_jacobian)
     update=SolveSheetMetalLinearProgram(normal_displacement,thickness,activation,gradient,
         cell_areas,volume_max=volume_max,displacement_move=displacement_move,
         thickness_move=thickness_move,thickness_bounds=thickness_bounds,
@@ -199,7 +199,7 @@ def linearize_and_step_production_shield_from_ngsolve(*, fes, deformation_modes,
         response,gradient,update)
 
 
-def linearize_and_step_production_shield_streaming(*, fes, deformation_modes,
+def LinearizeAndStepProductionShieldStreaming(*, fes, deformation_modes,
         charge_basis, charge_gram, charge_map, applied_coefficients, inv_chi,
         response_matrix, normal_displacement, thickness, activation, cell_areas,
         volume_max, displacement_move, thickness_move, thickness_bounds,
@@ -227,8 +227,8 @@ def linearize_and_step_production_shield_streaming(*, fes, deformation_modes,
 
 
 __all__=["MagneticShieldDesign","MagneticShieldResult","MagneticShieldLPStep",
-         "StreamingMagneticShieldLPStep","build_plate_mesh","solve_shield",
-         "rms_response_gradient","linearize_shield_response","sheet_lp_step",
-         "linearize_and_step_shield","linearize_and_step_shield_from_ngsolve",
-         "linearize_and_step_production_shield_from_ngsolve",
-         "linearize_and_step_production_shield_streaming"]
+         "StreamingMagneticShieldLPStep","BuildPlateMesh","SolveShield",
+         "RootMeanSquareResponseGradient","LinearizeShieldResponse","SheetLinearProgramStep",
+         "LinearizeAndStepShield","LinearizeAndStepShieldFromNGSolve",
+         "LinearizeAndStepProductionShieldFromNGSolve",
+         "LinearizeAndStepProductionShieldStreaming"]

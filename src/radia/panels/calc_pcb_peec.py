@@ -67,9 +67,9 @@ def solve_peec(inp_file="", inp_text="",
     parser = FastHenryParser()
 
     if inp_file and os.path.exists(inp_file):
-        parser.parse_file(inp_file)
+        parser.ParseFile(inp_file)
     elif inp_text:
-        parser.parse_string(inp_text)
+        parser.ParseString(inp_text)
     else:
         return {"error": "No .inp file or text provided"}
 
@@ -83,7 +83,7 @@ def solve_peec(inp_file="", inp_text="",
         return {"error": "No .external ports defined in .inp file"}
 
     # Use .freq from file if available
-    freq_spec = parser.get_frequencies()
+    freq_spec = parser.GetFrequencies()
     if freq_spec is not None and len(freq_spec) > 0:
         freqs = freq_spec
         _log(f"FREQ:from .inp: {len(freqs)} points, "
@@ -112,7 +112,7 @@ def solve_peec(inp_file="", inp_text="",
 
     else:
         # Standard PEEC (no magnetic coupling)
-        builder = parser.to_peec_builder()
+        builder = parser.ToPEECBuilder()
         topo = builder.build_topology()
         n_loops = topo['n_loop']
         _log(f"BUILD:{n_loops} loops, {topo['n_nodes']} nodes")

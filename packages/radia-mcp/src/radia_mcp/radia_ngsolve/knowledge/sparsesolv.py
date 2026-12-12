@@ -476,7 +476,7 @@ DOFs), ICCG tol 1e-8, one host, median of 3:
 - A symmetric half-storage SpMV (gather, coloured scatter and blocked
   variants) gave no gain over full CSR on these meshes; full CSR is kept.
 - For large lowest-order curl-curl systems prefer **beta-zero AMS-PCG**:
-  `radia.p1_linear.solve_p1_linear` (linear) or `radia.p1_newton.solve_p1_newton`
+  `radia.p1_linear.SolveP1Linear` (linear) or `radia.p1_newton.SolveP1Newton`
   (nonlinear B-H). On the 2.4e6-DOF case AMS setup + PCG took about 7.8 s at
   8 threads versus 29 s for natural ICCG. Keep ICCG for small systems, complex
   ICCG cases and as an independent cross-check.

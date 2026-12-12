@@ -46,7 +46,7 @@ Workflow:
 3. Subprocess: `calc_equivalence_source.py --vol --sol --surface
    nfs_surface --output nfs.json` -> NFS artifact (~240 KB).
 4. Load NFS; build outer mesh (OCC shell R=0.6 to R=3.0);
-   `NearFieldSource.project_to_h1_vector(outer_mesh)` -> projects the
+   `NearFieldSource.ProjectToH1Vector(outer_mesh)` -> projects the
    Stratton-Chu reconstruction onto a VectorH1 GridFunction ->
    `H_outer_reconstructed.sol` (~350 KB).
 5. Verify: load `H_outer_reconstructed.sol`, evaluate at 8 obs

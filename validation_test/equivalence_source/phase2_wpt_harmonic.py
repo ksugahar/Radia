@@ -15,7 +15,7 @@ HISTORY (resolved 2026-05-26):
     the default path for `evaluate(omega>0, use_cpp=True)`.  It uses
     the FULL dyadic Green's function `Ḡ_e = (I + ∇∇/k²) ψ`, which
     correctly reproduces the deep-near-field.  The static-limit test
-    (ω = 1 Hz vs `evaluate_static_H`) agrees to 5.4e-15 relative
+    (ω = 1 Hz vs `EvaluateStaticMagneticField`) agrees to 5.4e-15 relative
     diff -- machine precision -- and the harmonic dipole near-field
     is now reconstructed correctly.
 
@@ -124,7 +124,7 @@ def main():
     R_sphere = 1.0
     n_theta = 40
     n_phi = 80
-    centroids, normals, areas = NearFieldSource.spherical_surface_mesh(
+    centroids, normals, areas = NearFieldSource.SphericalSurfaceMesh(
         R_sphere, n_theta=n_theta, n_phi=n_phi)
     print(f"Extraction sphere: R = {R_sphere} m (R/lambda = {R_sphere/wavelength:.4f}), "
           f"{len(centroids)} faces")
@@ -133,7 +133,7 @@ def main():
     E_surf, H_surf = hertzian_dipole_EH(centroids, Il_phasor, k)
 
     # Build NFS
-    nfs = NearFieldSource.from_surface_mesh(
+    nfs = NearFieldSource.FromSurfaceMesh(
         centroids, normals, areas,
         E=E_surf.astype(np.complex128),
         H=H_surf.astype(np.complex128),

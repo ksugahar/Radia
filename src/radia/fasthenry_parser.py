@@ -22,14 +22,14 @@ Usage:
     from fasthenry_parser import FastHenryParser
 
     parser = FastHenryParser()
-    parser.parse_file('inductor.inp')
+    parser.ParseFile('inductor.inp')
 
     # Get Radia PEEC builder
-    builder = parser.to_peec_builder()
+    builder = parser.ToPEECBuilder()
     topo = builder.build_topology()
 
     # Get frequencies
-    freqs = parser.get_frequencies()
+    freqs = parser.GetFrequencies()
 
     # Solve PEEC / shielded PEEC
     result = parser.solve(freqs)
@@ -111,7 +111,7 @@ class FastHenryParser:
         # Comments / title
         self.title = ''
 
-    def parse_file(self, filename):
+    def ParseFile(self, filename):
         """
         Parse a FastHenry .inp file.
 
@@ -132,7 +132,7 @@ class FastHenryParser:
         self._current_file_dir = os.path.dirname(os.path.abspath(filename))
         self._parse_lines(lines)
 
-    def parse_string(self, text):
+    def ParseString(self, text):
         """
         Parse FastHenry format from a string.
 
@@ -627,7 +627,7 @@ class FastHenryParser:
     def _add_panels_to_builder(self, builder):
         """Add parsed panel blocks to a PEECBuilder instance.
 
-        Called by to_peec_builder() when panel_blocks are present.
+        Called by ToPEECBuilder() when panel_blocks are present.
 
         Args:
             builder: PEECBuilder instance (already has segments/nodes)
@@ -739,7 +739,7 @@ class FastHenryParser:
             params[key.lower()] = val
         return params
 
-    def get_frequencies(self):
+    def GetFrequencies(self):
         """
         Get frequency array from .freq directive.
 
@@ -784,7 +784,7 @@ class FastHenryParser:
             'defaults': {k: v for k, v in self.defaults.items() if v is not None},
         }
 
-    def to_peec_builder(self):
+    def ToPEECBuilder(self):
         """
         Convert parsed FastHenry model to a Radia PEECBuilder.
 
@@ -893,12 +893,12 @@ class FastHenryParser:
         if use_ngsbem:
             return self._solve_ngsbem(freqs, Zs_func, ngsbem_options or {})
 
-        builder = self.to_peec_builder()
+        builder = self.ToPEECBuilder()
         include_star = len(self.panel_blocks) > 0
         topo = builder.build_topology(include_star=include_star)
 
         if freqs is None:
-            freqs = self.get_frequencies()
+            freqs = self.GetFrequencies()
         if freqs is None:
             freqs = np.array([0.0])  # DC only
         freqs = np.asarray(freqs)
@@ -977,7 +977,7 @@ class FastHenryParser:
         from radia.peec_topology import PEECCircuitSolver
 
         if freqs is None:
-            freqs = self.get_frequencies()
+            freqs = self.GetFrequencies()
         if freqs is None:
             freqs = np.array([0.0])
         freqs = np.asarray(freqs)

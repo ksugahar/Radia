@@ -166,7 +166,7 @@ else:
 print("\n--- Test 7: FastHenry .panel block ---")
 
 parser = FastHenryParser()
-parser.parse_string("""
+parser.ParseString("""
 .Units mm
 .default sigma=5.8e7
 
@@ -234,7 +234,7 @@ check(Z8.imag != 0, "Non-zero reactance at 1 MHz",
 print("\n--- Test 9: Multiple .panel blocks ---")
 
 parser9 = FastHenryParser()
-parser9.parse_string("""
+parser9.ParseString("""
 .Units m
 N1 x=0 y=0 z=0
 N2 x=0.1 y=0 z=0

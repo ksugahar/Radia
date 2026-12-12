@@ -50,7 +50,7 @@ class PositionForceCurve:
         values = np.interp(positions, self.positions_m, self.force_N)
         return float(values) if values.ndim == 0 else values
 
-    def force_result_at(
+    def ForceResultAt(
         self,
         position_m: float,
         *,

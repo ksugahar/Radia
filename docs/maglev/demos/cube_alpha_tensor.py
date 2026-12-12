@@ -19,10 +19,10 @@ on a Cu cube with FOUR ports: the monopole f=1 plus the three centered dipole
     The scalar wetted-area tail K_SIBC = S sqrt(sigma/mu) generalizes to the
     surface MOMENT matrix K_mat[p,q] = sqrt(sigma/mu) integral_S f_p f_q dS,
     and the scalar edge coefficient c_1 to the per-edge moment matrix C1_mat
-    (cad_edges.edge_moment_matrix, CAD-direct).  Both reduce to the scalar
+    (cad_edges.EdgeMomentMatrix, CAD-direct).  Both reduce to the scalar
     values for the monopole port.
 
-The 4-port LTI is exported MIMO via simulink.export.build_state_space_mimo.
+The 4-port LTI is exported MIMO via simulink.export.BuildStateSpaceMultipleInputMultipleOutput.
 
 HONEST SCOPE: this is the multipole eddy-ADMITTANCE matrix of the SCALAR
 diffusion model.  The monopole port and the scalar alpha(s) it produces are
@@ -46,15 +46,15 @@ from netgen.occ import Box, OCCGeometry, Pnt
 from ngsolve import Mesh, TaskManager, x, y, z
 
 from radia.maglev.mixed_galerkin import (
-    bulk_foster_matrix_via_eigen,
-    K_SIBC_matrix,
-    K_SIBC_total,
-    Y_matrix_mixed,
-    alpha_matrix_from_Y,
-    cad_topology_total_area,
-    edge_moment_matrix,
+    BulkFosterMatrixViaEigen,
+    ComputeLeadingSIBCCoefficientMatrix,
+    ComputeTotalLeadingSIBCCoefficient,
+    ComputeMixedAdmittanceMatrix,
+    ComputePolarizabilityMatrixFromAdmittance,
+    ComputerAidedDesignTopologyTotalArea,
+    EdgeMomentMatrix,
 )
-from radia.maglev.state_space import build_state_space_mimo
+from radia.maglev.state_space import BuildStateSpaceMultipleInputMultipleOutput
 
 from _validation_output import validation_output
 
@@ -77,17 +77,17 @@ def main():
                                    for i in range(3)]
 
     with TaskManager():
-        lam, tau, G_n, V = bulk_foster_matrix_via_eigen(
+        lam, tau, G_n, V = BulkFosterMatrixViaEigen(
             mesh, SIGMA_CU, MU_0, drives_cf, n_eigen=60)
-        K_mat = K_SIBC_matrix(mesh, drives_cf, SIGMA_CU, MU_0)
+        K_mat = ComputeLeadingSIBCCoefficientMatrix(mesh, drives_cf, SIGMA_CU, MU_0)
 
-    S_cad = cad_topology_total_area(box)
-    C1_mat = edge_moment_matrix(box, drives_fn, MU_0)
+    S_cad = ComputerAidedDesignTopologyTotalArea(box)
+    C1_mat = EdgeMomentMatrix(box, drives_fn, MU_0)
 
     print(f"cube L = {L*1e3:.1f} mm, V = {V*1e9:.3f} mm^3, "
           f"S = {S_cad*1e6:.3f} mm^2,  4 ports (1, x, y, z)")
     print(f"K port-0 (monopole) = {K_mat[0,0]:.4e}  "
-          f"(scalar K_SIBC_total = {K_SIBC_total(S_cad, SIGMA_CU, MU_0):.4e})")
+          f"(scalar ComputeTotalLeadingSIBCCoefficient = {ComputeTotalLeadingSIBCCoefficient(S_cad, SIGMA_CU, MU_0):.4e})")
     print(f"C1 port-0 (monopole) = {C1_mat[0,0]:.4e}")
     # bulk-mode completeness captured by the truncated Foster sum (rest -> tail)
     Yb0 = G_n.sum(axis=0)
@@ -101,8 +101,8 @@ def main():
     sweep = {}
     for f in (1e3, 1e4, 1e5, 1e6, 1e9):
         s = 1j * 2 * math.pi * f
-        Y = Y_matrix_mixed(s, lam, tau, G_n, K_mat, C1_mat)
-        a = alpha_matrix_from_Y(Y, V, SIGMA_CU)
+        Y = ComputeMixedAdmittanceMatrix(s, lam, tau, G_n, K_mat, C1_mat)
+        a = ComputePolarizabilityMatrixFromAdmittance(Y, V, SIGMA_CU)
         a00 = a[0, 0] / V
         dip = np.abs(np.diag(Y)[1:])
         iso = (dip.max() - dip.min()) / dip.mean()
@@ -116,7 +116,7 @@ def main():
         }
 
     # ---- MIMO LTI export + transfer-function cross-check ---------------------
-    A_, B_, C_, D_, n_f, n_w, n_i = build_state_space_mimo(
+    A_, B_, C_, D_, n_f, n_w, n_i = BuildStateSpaceMultipleInputMultipleOutput(
         G_n, tau, V, SIGMA_CU, K_mat, C1_mat, n_warburg_rungs=30)
     n_states = A_.shape[0]
     eye = np.eye(n_states)
@@ -124,11 +124,11 @@ def main():
     for f in (1e3, 1e4, 1e5):
         s = 1j * 2 * math.pi * f
         H = C_ @ np.linalg.solve(s * eye - A_, B_) + D_
-        Ycf = Y_matrix_mixed(s, lam, tau, G_n, K_mat, C1_mat)
+        Ycf = ComputeMixedAdmittanceMatrix(s, lam, tau, G_n, K_mat, C1_mat)
         worst = max(worst, np.linalg.norm(H - Ycf) / np.linalg.norm(Ycf))
     print(f"\nMIMO LTI: {n_states} states ({n_f} Foster + {n_w} Warburg "
           f"+ {n_i} integrator), 4 in / 4 out")
-    print(f"transfer-matrix vs Y_matrix_mixed: worst {worst*100:.3f}% over "
+    print(f"transfer-matrix vs ComputeMixedAdmittanceMatrix: worst {worst*100:.3f}% over "
           f"1e3-1e5 Hz")
 
     out = {

@@ -118,7 +118,7 @@ def main():
 
     from radia.analytical_formulas.conductor_impedance import (
         CylinderAlternatingCurrentImpedance, CylinderDirectCurrentResistance)
-    from radia.eddy_aphi import solve_eddy_aphi
+    from radia.eddy_aphi import SolveEddyVectorPotentialScalarPotential
 
     radius = args.radius_mm * 1e-3
     length = args.length_mm * 1e-3
@@ -138,7 +138,7 @@ def main():
         omega = 2.0 / (delta * delta * MU0 * args.sigma)
         frequency = omega / (2.0 * np.pi)
         t0 = time.perf_counter()
-        result = solve_eddy_aphi(mesh, conductor="conductor", source="source",
+        result = SolveEddyVectorPotentialScalarPotential(mesh, conductor="conductor", source="source",
                                  sink="sink", frequency_hz=frequency,
                                  sigma=args.sigma, order=args.order,
                                  print_dofs=True)

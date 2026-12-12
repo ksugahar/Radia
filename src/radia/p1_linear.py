@@ -30,7 +30,7 @@ def _native():
     return native
 
 
-def solve_p1_linear(mesh, *, current_cf, current_materials, mu_r_dict=None,
+def SolveP1Linear(mesh, *, current_cf, current_materials, mu_r_dict=None,
                     dirichlet="outer", cg_tolerance=1e-8, cg_max_iterations=2000,
                     mixed_precision=True, observation_points=None):
     """Solve ``int nu curl A.curl v = int J.v`` on straight 3D tetrahedra.
@@ -57,7 +57,7 @@ def solve_p1_linear(mesh, *, current_cf, current_materials, mu_r_dict=None,
     """
     native = _native()
     if native.TaskManagerActive():
-        raise RuntimeError("solve_p1_linear must be called outside ngsolve.TaskManager: "
+        raise RuntimeError("SolveP1Linear must be called outside ngsolve.TaskManager: "
                            "AMS setup requires it; the solver owns its parallel regions")
     tolerance = float(cg_tolerance)
     if not math.isfinite(tolerance) or not 0.0 < tolerance < 1.0:
@@ -73,7 +73,7 @@ def solve_p1_linear(mesh, *, current_cf, current_materials, mu_r_dict=None,
     if not isinstance(mixed_precision, (bool, np.bool_)):
         raise ValueError("mixed_precision must be boolean")
     if mesh.dim != 3 or mesh.GetCurveOrder() != 1:
-        raise ValueError("solve_p1_linear requires straight three-dimensional tetrahedra")
+        raise ValueError("SolveP1Linear requires straight three-dimensional tetrahedra")
     if getattr(current_cf, "dim", None) != 3 or getattr(current_cf, "is_complex", False):
         raise ValueError("current_cf must be a real vector CoefficientFunction of dimension 3")
     materials = tuple(mesh.GetMaterials())
@@ -98,7 +98,7 @@ def solve_p1_linear(mesh, *, current_cf, current_materials, mu_r_dict=None,
     elements = mesh.ngmesh.Elements3D().NumPy()
     # Netgen 2608 exposes ElementType, not a point-count field; TET excludes TET10.
     if len(elements) != mesh.ne or np.any((elements["type"] != int(ng.ET.TET)) | elements["curved"]):
-        raise ValueError("solve_p1_linear requires straight tetrahedra")
+        raise ValueError("SolveP1Linear requires straight tetrahedra")
     material_index = np.asarray(elements["index"], dtype=np.int64) - 1
     if np.any(material_index < 0) or np.any(material_index >= len(materials)):
         raise ValueError("unexpected volume material numbering")

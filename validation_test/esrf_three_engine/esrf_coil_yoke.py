@@ -159,10 +159,10 @@ def build_radia_coil_source(number: int) -> tuple[int, dict[str, object]]:
     """
     import radia
 
-    from radia.esrf_examples import build_esrf_coils
+    from radia.esrf_examples import BuildEuropeanSynchrotronRadiationFacilityCoils
 
     case = get_case(number)
-    builders = build_esrf_coils(case.number)
+    builders = BuildEuropeanSynchrotronRadiationFacilityCoils(case.number)
     if not builders:
         raise RuntimeError(f"ESRF example {case.number} has no CoilBuilder source")
     objects = []
