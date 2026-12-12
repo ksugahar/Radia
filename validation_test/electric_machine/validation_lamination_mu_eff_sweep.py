@@ -30,7 +30,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from radia import MU0
-from radia.lamination import laminated_mu_eff# noqa: E402
+from radia.lamination import LaminatedEffectivePermeability# noqa: E402
 
 
 OUT_JSON = HERE / "validation_lamination_mu_eff_sweep_summary.json"
@@ -78,7 +78,7 @@ def _static_mu_rel(case: dict) -> float:
 
 
 def _mu_rel(case: dict, freq_hz: float) -> complex:
-    return laminated_mu_eff(
+    return LaminatedEffectivePermeability(
         case["mu_r"],
         case["sigma"],
         _omega(freq_hz),

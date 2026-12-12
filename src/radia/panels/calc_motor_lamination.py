@@ -75,7 +75,7 @@ if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
 from calc_common import (MU_0, NU_0, SetupPaths, progress, ComputeMain, ApplyFiniteElementInverse)
-from radia.lamination import laminated_mu_eff
+from radia.lamination import LaminatedEffectivePermeability
 
 
 def _log(msg):
@@ -271,7 +271,7 @@ def SolveCellProblem(d_iron=0.35e-3, d_ins=0.05e-3,
         # ECL as independent outputs).  For a future NONLINEAR cell, replace this
         # closed form with mu_eff = <B>/H_s read from the FE on a symmetric cell.
         fill_eff = float(V_iron / V_total)
-        _mu_eff_c = laminated_mu_eff(
+        _mu_eff_c = LaminatedEffectivePermeability(
             mu_r_iron, sigma, omega, d_iron, fill=fill_eff
         )
         mu_eff_real = float(_mu_eff_c.real)

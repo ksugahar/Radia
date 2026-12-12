@@ -63,4 +63,4 @@ def test_vectorized_real_permeability_matches_scalar():
     curve = BHCurveInterpolator([[0., 0.], [10., .1], [100., .4], [1000., .7]])
     amplitude = np.array([0., 1e-14, 9., 10., 30., 1000., 1001., 1e7])
     assert np.array_equal(curve.PermeabilityArray(amplitude),
-                          np.array([curve.mu(h) for h in amplitude]))
+                          np.array([curve.Permeability(h) for h in amplitude]))

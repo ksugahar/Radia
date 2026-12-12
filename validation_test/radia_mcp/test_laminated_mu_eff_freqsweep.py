@@ -1,7 +1,7 @@
-"""Deep-skin frequency-sweep validation of solve.laminated_mu_eff -- the complex
+"""Deep-skin frequency-sweep validation of solve.LaminatedEffectivePermeability -- the complex
 EFFECTIVE PERMEABILITY of an in-plane laminated stack.
 
-test_laminated_steel.py validated laminated_mu_eff at a single moderate skin
+test_laminated_steel.py validated LaminatedEffectivePermeability at a single moderate skin
 depth (|b| ~ 1).  This sweep validates it from the eddy-negligible regime into
 DEEP skin effect (|b| >> 1), using realistic electrical-steel lamination
 parameters (d_iron = 0.35 mm, fill 0.875, sigma 4 MS/m, mu_r 5000) -- the same
@@ -34,7 +34,7 @@ from ngsolve import (H1, BilinearForm, LinearForm, GridFunction, grad, dx,
                      Integrate, CoefficientFunction as CF, IfPos, BND,
                      x as Z, TaskManager)
 from ngsolve.meshes import Make1DMesh
-from radia.lamination import laminated_mu_eff
+from radia.lamination import LaminatedEffectivePermeability
 
 MU0 = 4e-7 * math.pi
 D_IRON, D_INS = 0.35e-3, 0.05e-3
@@ -49,7 +49,7 @@ def mu_eff_fe(freq, n=600):
     mesh = Make1DMesh(n, mapping=lambda t: L * t)
     # iron CENTERED with insulation/2 on each side -- the symmetric unit cell
     # of a periodic lamination (field penetrates from both faces), which is what
-    # laminated_mu_eff's tanh assumes.
+    # LaminatedEffectivePermeability's tanh assumes.
     iron = IfPos((Z - D_INS / 2.0) * (D_INS / 2.0 + D_IRON - Z), 1.0, 0.0)
     ins = 1.0 - iron
     nu = (1.0 / (MU_R * MU0)) * iron + (1.0 / MU0) * ins
@@ -76,7 +76,7 @@ def main():
     with TaskManager():
         for freq in (50.0, 500.0, 5000.0, 20000.0):
             omega = 2 * math.pi * freq
-            mu_an = laminated_mu_eff(MU_R, SIGMA, omega, D_IRON, fill=FILL)
+            mu_an = LaminatedEffectivePermeability(MU_R, SIGMA, omega, D_IRON, fill=FILL)
             mu_fe = mu_eff_fe(freq)
             b = (D_IRON / 2.0) * cmath.sqrt(1j * omega * MU0 * MU_R * SIGMA)
             rel = abs(mu_fe - mu_an) / abs(mu_an)
@@ -88,8 +88,8 @@ def main():
     # insulation faces vs an ideal infinite periodic stack); it plateaus rather
     # than diverging, confirming the deep-skin tanh behaviour. The clean
     # zero-residual point (|b|~1, fill=1, H-driven) is test_laminated_steel.py.
-    assert worst < 0.03, f"laminated_mu_eff vs 1D FE off {100*worst:.2f}% (>3%)"
-    print(f"\n[OK] laminated_mu_eff validated vs 1D-FE <B>/H_s from low-eddy to "
+    assert worst < 0.03, f"LaminatedEffectivePermeability vs 1D FE off {100*worst:.2f}% (>3%)"
+    print(f"\n[OK] LaminatedEffectivePermeability validated vs 1D-FE <B>/H_s from low-eddy to "
           f"deep skin (|b|~9.8), worst {100*worst:.2f}%.")
 
 

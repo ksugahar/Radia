@@ -2521,7 +2521,7 @@ P_loss, Q_react = esi_table.GetPowerLoss(1000) # W/m^2, var/m^2
 
 # Save/load
 esi_table.save('steel_10kHz.esi')
-esi_table = ESITable.load('steel_10kHz.esi')
+esi_table = ESITable.Load('steel_10kHz.esi')
 ```
 
 ## Finite Slab (Thin Conductors)

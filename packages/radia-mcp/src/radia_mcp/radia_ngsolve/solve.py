@@ -168,9 +168,9 @@ def smeared_ring_equivalent_remanence(remanence, n_segments, segment_span_deg):
 
 
 def laminated_mu_eff(mu_r, sigma, omega, d_lam, fill=1.0):
-    """Compatibility adapter for :func:`radia.lamination.laminated_mu_eff`."""
+    """Compatibility adapter for :func:`radia.lamination.LaminatedEffectivePermeability`."""
 
-    from radia.lamination import laminated_mu_eff as _laminated_mu_eff
+    from radia.lamination import LaminatedEffectivePermeability as _laminated_mu_eff
 
     return _laminated_mu_eff(mu_r, sigma, omega, d_lam, fill)
 

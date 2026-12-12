@@ -269,7 +269,7 @@ class EMMaterial:
         )
 
     @classmethod
-    def custom(cls, sigma: float, mu_r: float, *,
+    def Custom(cls, sigma: float, mu_r: float, *,
                bh_file: str = "", hys_file: str = "") -> "EMMaterial":
         """Create a custom material with explicit properties."""
         bh = None
@@ -302,7 +302,7 @@ class EMMaterial:
         if material == "custom":
             sigma = sigma_arg if sigma_arg is not None else 2e6
             mu_r = mu_r_arg if mu_r_arg is not None else 1.0
-            return cls.custom(sigma, mu_r, bh_file=bh_file,
+            return cls.Custom(sigma, mu_r, bh_file=bh_file,
                               hys_file=hys_file)
 
         # Preset: start from canonical values

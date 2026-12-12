@@ -54,7 +54,7 @@ def test_bh_curve_interpolation():
     passed = 0
     for H, B_expected, desc in tests:
         B = bh_interp.B(H)  # Correct method name
-        mu_r = bh_interp.mu_r(H)  # Correct method name
+        mu_r = bh_interp.RelativePermeability(H)  # Correct method name
 
         if B_expected is not None:
             error = abs(B - B_expected)
