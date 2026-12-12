@@ -26,7 +26,7 @@ FIXTURES = REPO / "validation_test" / "panels" / "fixtures"
 sys.path.insert(0, str(PANELS))
 sys.path.insert(0, str(FIXTURES))
 
-from calc_heat_axisym import solve_heat_axisym
+from calc_heat_axisym import SolveHeatAxisymmetric
 from generate_heat_cylinder_axisym import main as generate_fixture
 
 RADIUS_M = 0.025
@@ -67,7 +67,7 @@ def _run_order(order: int, output_dir: Path, reference: dict[str, float]):
     from ngsolve import H1, GridFunction, Mesh, grad
 
     fixture = FIXTURES / "heat_workpiece_cylinder_R25_H25_axisym.vol"
-    result = solve_heat_axisym(
+    result = SolveHeatAxisymmetric(
         str(fixture),
         material="steel",
         h_conv=0.0,

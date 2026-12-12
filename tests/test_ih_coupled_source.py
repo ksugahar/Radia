@@ -105,7 +105,7 @@ def _solve(case, table, **kw):
     if table:
         args.update(em_table=table, ht_sol=case["ht"], allow_frozen_ht=True,
                     em_reference_temperature=20.0)
-    return calc_heat.solve_heat("<plate>", **args)
+    return calc_heat.SolveHeat("<plate>", **args)
 
 
 def test_below_the_curie_band_the_source_equals_the_em_solution(case):
@@ -137,7 +137,7 @@ def test_frozen_ht_needs_an_explicit_acknowledgement(case):
     import calc_heat
     from ngsolve import Mesh
     table = _table(case["dir"] / "t.npz")
-    result = calc_heat.solve_heat(
+    result = calc_heat.SolveHeat(
         "<plate>", material="steel", h_conv=0.0,
         heat_flux_boundaries="heated", qsurf_sol=case["q"],
         em_vol=case["vol"], dt=0.25, t_end=0.25, fes_order=1,
@@ -209,8 +209,8 @@ def test_axisymmetric_solver_uses_ring_samples(tmp_path):
                   qsurf_sol=qs, em_vol=vol, n_phi_samples=32, dt=0.25,
                   t_end=6.0, t_initial=20.0, fes_order=2, _wp_mesh=mesh2d,
                   _write_solution=False)
-    fixed = calc_heat_axisym.solve_heat_axisym("<m>", **common)
-    coupled = calc_heat_axisym.solve_heat_axisym(
+    fixed = calc_heat_axisym.SolveHeatAxisymmetric("<m>", **common)
+    coupled = calc_heat_axisym.SolveHeatAxisymmetric(
         "<m>", em_table=table, ht_sol=hs, allow_frozen_ht=True,
         em_reference_temperature=20.0, **common)
     assert "error" not in coupled, coupled

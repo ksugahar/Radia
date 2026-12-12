@@ -1,6 +1,6 @@
 """Electromagnet block HDiv-VIM route: real solve against the production solve.
 
-``calc_accel_hdiv.solve_hdiv`` is what the Simulink Electromagnet block runs
+``calc_accel_hdiv.SolveHDiv`` is what the Simulink Electromagnet block runs
 for the HDiv-VIM method.  It must report the solver's own convergence data
 (not placeholders) and must not accept FEM iteration options it cannot apply.
 The independent reference is ``radia.Solve`` called directly on the same
@@ -58,7 +58,7 @@ def _coil_script(path, current):
 
 @pytest.mark.parametrize("current", [2000.0, 200000.0])
 def test_hdiv_panel_reports_the_production_solve(tmp_path, current):
-    from calc_accel_hdiv import solve_hdiv
+    from calc_accel_hdiv import SolveHDiv
     from calc_common import EMMaterial
 
     vol = tmp_path / "yoke.vol"
@@ -68,7 +68,7 @@ def test_hdiv_panel_reports_the_production_solve(tmp_path, current):
     material = EMMaterial.FromName("steel", bh_file=str(SAMPLE_BH))
     bh_table, _ = material.GetFluxDensityFieldStrengthCurve()
 
-    result = solve_hdiv(
+    result = SolveHDiv(
         coil_script=str(coil),
         vol_file=str(vol),
         mat=material,
@@ -80,7 +80,7 @@ def test_hdiv_panel_reports_the_production_solve(tmp_path, current):
     assert result["residual"] <= result["residual_tolerance"]
     assert result["convergence_contract"] == "radia.Solve defaults (HDiv-VIM)"
     with pytest.raises(TypeError):
-        solve_hdiv(coil_script=str(coil), vol_file=str(vol), mat=material, tol=1e-3)
+        SolveHDiv(coil_script=str(coil), vol_file=str(vol), mat=material, tol=1e-3)
 
     # Independent reference: the production solve on the same inputs.
     import radia

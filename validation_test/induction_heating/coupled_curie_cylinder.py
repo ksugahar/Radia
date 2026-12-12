@@ -231,7 +231,7 @@ def route_b(workdir, zs, q0, h0, frequency, dt, t_end, P0):
                                               "em_table_azimuths": 8,
                                               "em_reference_temperature": T0,
                                               "allow_frozen_ht": True})):
-        res = calc_heat_axisym.solve_heat_axisym("<meridian>", **common,
+        res = calc_heat_axisym.SolveHeatAxisymmetric("<meridian>", **common,
                                                  **extra)
         if "error" in res:
             raise RuntimeError(f"route B {label}: {res['error']}")

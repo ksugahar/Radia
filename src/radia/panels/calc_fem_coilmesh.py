@@ -877,7 +877,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
     return result
 
 
-def build_argparser():
+def BuildArgumentParser():
     """argparse factory shared by main() and notebook DesignSpec callers."""
     parser = argparse.ArgumentParser(
         description="FEM A-V coil + wp SIBC + Kelvin (gapped torus, "
@@ -943,7 +943,7 @@ def build_argparser():
 
 
 def Main():
-    parser = build_argparser()
+    parser = BuildArgumentParser()
 
     def run(args):
         if args.require_kelvin:

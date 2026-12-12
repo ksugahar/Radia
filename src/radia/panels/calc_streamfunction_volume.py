@@ -13,7 +13,7 @@ against Radia (two-codebase invariant).  See
 ``docs/stream_function/theory.ipynb``.
 
 Pure headless: NGSolve / Radia imports live inside ``run()`` only, so Simulink
-and MCP tooling can inspect ``build_argparser()`` without paying the NGSolve
+and MCP tooling can inspect ``BuildArgumentParser()`` without paying the NGSolve
 import cost.
 """
 import argparse
@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from radia.panels.calc_common import ComputeMain
 
 
-def build_argparser() -> argparse.ArgumentParser:
+def BuildArgumentParser() -> argparse.ArgumentParser:
     """Argparse for the Volume-3D stream-function coil designer.
 
     Importable WITHOUT side effects (no NGSolve / Radia import) so Simulink and
@@ -114,7 +114,7 @@ def run(args) -> dict:
 
 
 def Main():
-    parser = build_argparser()
+    parser = BuildArgumentParser()
     ComputeMain(run, parser)
 
 

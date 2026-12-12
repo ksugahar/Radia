@@ -337,7 +337,7 @@ def _solve_coil_fin_surface(args):
     carrying its own complex current.  Downstream consumers (A / B / phi_inc
     from filaments, msh export, weak BEM-SIBC coupling) integrate paths and
     currents independently, so no lane-level assumption is needed.  Strong
-    coupling is rejected in ``run_inductance`` (the coupled PEEC solver
+    coupling is rejected in ``RunInductance`` (the coupled PEEC solver
     needs the K x K lane bundle).
     """
     from radia.fin_surface_solver import SolveFinSurface
@@ -1296,7 +1296,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
     _resolve_workpiece_backend(args, wp_genus, wp_mesh.nv)
 
     # Resolve the loop-DOF mode (see --wp-loop-dof).  "on" was already
-    # early-guarded in run_inductance and _apply_wp_loop_dof enforces
+    # early-guarded in RunInductance and _apply_wp_loop_dof enforces
     # genus-1; "auto" applies exactly when the supported mathematical and
     # solver prerequisites hold; unsupported handle-current paths fail
     # before assembly instead of emitting uncorrected absolute heating.
@@ -1419,7 +1419,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
     if phi_inc_mode == "poisson":
         # Surface-Poisson reconstruction from the exact vertex H_inc
         # (wall-free; fails loud when H_t,inc is not a surface
-        # gradient).  Early guards in run_inductance restrict this to
+        # gradient).  Early guards in RunInductance restrict this to
         # the weak-coupled P1 nodal path.
         phi_inc, phi_inc_grad_residual = _phi_inc_poisson(
             args, coil_data, wp_mesh, obs, uniform_field=uniform_field)
@@ -2317,7 +2317,7 @@ def _solve_workpiece_strong_coupled(args):
     # Resolve the loop-DOF mode (see --wp-loop-dof): the strong path
     # applies the extension inside every Picard state (the
     # solver's ``loop_dof`` arg).  "on" was early-guarded in
-    # run_inductance (intree-dense required; SolveLoopExtended enforces
+    # RunInductance (intree-dense required; SolveLoopExtended enforces
     # genus-1); "auto" applies exactly when it can and records why not.
     wp_loop_req = getattr(args, "wp_loop_dof", "auto")
     wp_loop_skip = None
@@ -2924,7 +2924,7 @@ def RunFinVolumePassiveReducedOrderInterconnectMacromodelingAlgorithmHeatingSwee
             point["workpiece_s"] = time.perf_counter() - began
     return sweep
 
-def run_inductance(args):
+def RunInductance(args):
     """Top-level orchestrator.  Returns dict; ComputeMain wraps to JSON."""
     backend = getattr(args, "backend", "cpu")
     if backend == "gpu":
@@ -3116,7 +3116,7 @@ def run_inductance(args):
     return out
 
 
-def build_argparser():
+def BuildArgumentParser():
     """argparse factory shared by main() and notebook DesignSpec callers."""
     parser = argparse.ArgumentParser(
         description="Coil inductance (vacuum + weak-coupled BEM-SIBC). "
@@ -3413,8 +3413,8 @@ def build_argparser():
 
 
 def Main():
-    parser = build_argparser()
-    return ComputeMain(run_inductance, parser)
+    parser = BuildArgumentParser()
+    return ComputeMain(RunInductance, parser)
 
 
 if __name__ == "__main__":

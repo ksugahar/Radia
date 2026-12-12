@@ -25,7 +25,7 @@ from radia.bem_sibc_solver import (
 from radia.bem_loop_extension import VectorPotentialFromFilaments, SolveLoopExtended
 from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 from radia.ih_axisym_esim import SolvePEECAxisymmetricESIMHeat
-from radia.panels.calc_heat import solve_heat
+from radia.panels.calc_heat import SolveHeat
 from radia.panels.calc_inductance import _save_weak_heat_fields
 from radia.vol_check import LoadCheckedMesh
 
@@ -122,7 +122,7 @@ def compare(work, maxh, current=1.0, bore=0.0):
     common = dict(material="copper", heat_flux_boundaries="surface", h_conv=0,
                   fes_order=2, dt=0.5, t_end=5, _write_solution=False)
     clock = time.perf_counter()
-    heat3 = solve_heat(source, qsurf_sol=q_path, em_vol=source,
+    heat3 = SolveHeat(source, qsurf_sol=q_path, em_vol=source,
                        probe_point=(.020, 0., .008), **common)
     timing["heat_3d_s"] = time.perf_counter() - clock
     if "error" in heat3:

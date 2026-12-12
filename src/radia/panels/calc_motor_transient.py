@@ -587,7 +587,7 @@ def _solve_motor_transient(
     }
 
 
-def build_argparser():
+def BuildArgumentParser():
     parser = argparse.ArgumentParser(
         description="Transient motor solver -- Lange-Henrotte-Hameyer 2009")
     parser.add_argument("--vol", required=True, help="Netgen .vol mesh")
@@ -653,7 +653,7 @@ def build_argparser():
 
 
 def Main():
-    parser = build_argparser()
+    parser = BuildArgumentParser()
 
     def run(args):
         global _LINEAR_SOLVER

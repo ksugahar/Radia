@@ -205,7 +205,7 @@ class TestIHFEM:
         assert "sibc" in bnds, f"Missing 'sibc' (hole approach), got {bnds}"
 
     # End-to-end FEM test removed 2026-04-18 together with the T0 path:
-    # solve_fem now requires --peec-step, but BuildOpenCascadeIHMeshThreeDimensional does
+    # SolveFiniteElement now requires --peec-step, but BuildOpenCascadeIHMeshThreeDimensional does
     # not emit a companion STEP.  Coverage is retained by the 3-way
     # compare in docs/peec_integration/demos/filament_coil/
     # compare_fem_vs_peec_skin.py (A-V T0 row excluded, PEEC+BR validated

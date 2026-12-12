@@ -172,7 +172,7 @@ def SolvePEEC(inp_file="", inp_text="",
     return result_dict
 
 
-def build_argparser():
+def BuildArgumentParser():
     """argparse factory shared by main() and notebook DesignSpec callers.
 
     Adding/removing/renaming an option here must be reflected by
@@ -197,7 +197,7 @@ def build_argparser():
 
 
 def Main():
-    parser = build_argparser()
+    parser = BuildArgumentParser()
 
     def run(args):
         return SolvePEEC(

@@ -49,7 +49,7 @@ def run_case(directory, *, maxh=.008, current=20., repeats=2, threads=1, before_
                 case.mkdir(exist_ok=True)
                 label = str(case/'case.vol')
                 fixture.ngmesh.Save(label)
-                args = calc.build_argparser().parse_args([
+                args = calc.BuildArgumentParser().parse_args([
                     '--coil-solver', 'peec', '--coil-step', 'unused.step', '--vol', label,
                     '--wp-label', 'sibc', '--frequency', '1000', '--current', str(current),
                     '--sigma', '5.8e7', '--mu-r', '1', '--h1-order', '1',

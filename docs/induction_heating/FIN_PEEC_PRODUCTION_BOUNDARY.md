@@ -8,7 +8,7 @@
 
 ## 1. 接続点は 1 つ
 
-IH アセンブラ `_solve_unit_current` は自前で電磁解を持たず、`calc_inductance.run_inductance`
+IH アセンブラ `_solve_unit_current` は自前で電磁解を持たず、`calc_inductance.RunInductance`
 を `--coil-solver {peec,bem-a}` で呼び、ワーク側 `qsurf.sol`（1 A での SIBC 表面損失、
 H1 P1）だけを受け取る。したがってフィン PEEC は **`calc_inductance` の第 3 のコイル
 ソルバ `fin-surface`** として実装すれば、IH アセンブラは CLI 引数の追加のみで到達する。

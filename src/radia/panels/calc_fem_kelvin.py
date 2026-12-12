@@ -238,7 +238,7 @@ def _element_line_quadrature(mesh, start, direction, nodes, weights, *, max_eval
             yield mesh(*(start+(lo+width*t)*direction), tol=1e-12), width*w
 
 
-def solve_fem(vol_file="", fes_order=1,
+def SolveFiniteElement(vol_file="", fes_order=1,
               frequency=7000, mat=None,
               impedance_model="sibc",
               formulation="total",
@@ -1750,7 +1750,7 @@ def solve_fem(vol_file="", fes_order=1,
     return result
 
 
-def build_argparser():
+def BuildArgumentParser():
     """argparse factory shared by main() and notebook DesignSpec callers."""
     parser = argparse.ArgumentParser(
         description="3D FEM-SIBC with PEEC filament source + optional Kelvin")
@@ -1831,7 +1831,7 @@ def build_argparser():
 
 
 def Main():
-    parser = build_argparser()
+    parser = BuildArgumentParser()
 
     def run(args):
         if not args.peec_step:
@@ -1842,7 +1842,7 @@ def Main():
             # Sniff the .vol's materials list before the solver gets a
             # chance to silently downgrade to reg-only gauge truncation.
             # Cheap O(1) check using Netgen's mesh loader; full mesh
-            # construction happens inside solve_fem anyway.
+            # construction happens inside SolveFiniteElement anyway.
             from ngsolve import Mesh
             try:
                 probe_mesh = Mesh(args.vol)
@@ -1858,7 +1858,7 @@ def Main():
                         f"mesh: re-run the Cubit .jou with "
                         f"add_kelvin enabled, OR switch to a method "
                         f"that doesn't need the open boundary."}
-            # Same rule as solve_fem (in memory only): the .vol pairs, or a
+            # Same rule as SolveFiniteElement (in memory only): the .vol pairs, or a
             # flat mesh without identifications paired after load.
             from radia.kelvin_identify_ngsolve import EnsureKelvinIdentification
             try:
@@ -1870,7 +1870,7 @@ def Main():
                         f"Kelvin pairs (radia_mcp cubit_export_vol with add_kelvin, or "
                         f"radia_mcp.cubit.vol_mesh.mesh_from_cubit(order, kelvin=info) "
                         f"after add_kelvin_cubit)."}
-        return solve_fem(
+        return SolveFiniteElement(
             vol_file=args.vol,
             fes_order=args.fes_order,
             frequency=args.frequency,

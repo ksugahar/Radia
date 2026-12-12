@@ -278,7 +278,7 @@ def SolveKelvinBenchmark(vol_path, mu_r=100.0, H0=1.0,
     }
 
 
-def build_argparser():
+def BuildArgumentParser():
     """argparse factory shared by main() and notebook DesignSpec callers."""
     parser = argparse.ArgumentParser(
         description="Kelvin Benchmark: verify Cubit-Kelvin pipeline "
@@ -312,7 +312,7 @@ def build_argparser():
 
 
 def Main():
-    parser = build_argparser()
+    parser = BuildArgumentParser()
 
     def run(args):
         return SolveKelvinBenchmark(

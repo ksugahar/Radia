@@ -6,7 +6,7 @@ Usage:
 
 Cases: ``mu<mu_r>`` = linear iron of relative permeability mu_r at the 3 A/mm^2 design current,
 ``J<value>`` = the iron law of ``iron_bh_table.json`` at ``value`` A/mm^2.  The runner reuses the
-C-type three-engine ``solve_hdiv`` adapter (the coils are Radia racetracks, no coil mesh),
+C-type three-engine ``SolveHDiv`` adapter (the coils are Radia racetracks, no coil mesh),
 evaluates B at the 31 diagonal points and reports B_perp(15 mm) and the gradient.  The checks
 are internal: finite field, the odd symmetry of B_perp along the diagonal (quadrupole), and a
 converged nonlinear loop.  Mesh convergence is judged across the ``qmag_h*.vol`` series.
@@ -184,7 +184,7 @@ def main(argv=None) -> int:
     engines = _load_engines()
     material = Q.load_bh_table() if case["nonlinear"] else float(case["mu_r"])
     started = time.perf_counter()
-    field, diagnostics = engines.solve_hdiv(
+    field, diagnostics = engines.SolveHDiv(
         mesh, coil, material, nonlinear=case["nonlinear"], order=options.hdiv_order, gram_eps=options.gram_eps,
         nonlinear_tolerance=options.nonlinear_tolerance,
         nonlinear_maximum_iterations=options.nonlinear_maximum_iterations, points=points, image=None,

@@ -113,7 +113,7 @@ def test_weak_genus_one_law_uses_complete_loop_field(setup_cases,tmp_path,monkey
     original_evaluator=evaluation.PanelESIMEvaluator
     monkeypatch.setattr(evaluation,'PanelESIMEvaluator',lambda cell,**k:
         original_evaluator(cell,configuration=lambda:dict(analytic_law=1),**k))
-    args=ci.build_argparser().parse_args(['--coil-solver','peec','--coil-step','prescribed.step',
+    args=ci.BuildArgumentParser().parse_args(['--coil-solver','peec','--coil-step','prescribed.step',
         '--vol',path,'--wp-label','sibc','--frequency','50000','--current','1',
         '--sigma','5.8e7','--mu-r','1','--wp-bem-backend',backend,
         '--wp-gmres-tol','1e-12',

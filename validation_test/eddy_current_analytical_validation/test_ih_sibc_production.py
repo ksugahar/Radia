@@ -32,7 +32,7 @@ def test_production_workpiece_heat_and_reaction(tmp_path, bore, backend):
         label = str(tmp_path/'in_memory.vol')
         # the q_surf sidecar records the digest of the mesh file it belongs to
         fixture.ngmesh.Save(label)
-        args = calc.build_argparser().parse_args([
+        args = calc.BuildArgumentParser().parse_args([
             '--coil-solver','peec','--coil-step','not-used.step','--vol',label,
             '--wp-label','sibc','--frequency','1000','--current','1',
             '--sigma','5.8e7','--mu-r','1','--h1-order','1',

@@ -170,7 +170,7 @@ def _extract_elements_from_mesh(mesh, material_name="yoke"):
     return elements
 
 
-def solve_hdiv(coil_script="", vol_file="",
+def SolveHDiv(coil_script="", vol_file="",
               mat=None, ima="",
               msh_output="", demag_backend="hdiv", hdiv_order=1):
     """HDiv-VIM solver: Netgen .vol mesh -> SoftIron -> radia.Solve.
@@ -466,7 +466,7 @@ def _write_hdiv_vol_sol_msh(msh_path, elements, model, radia):
         return msh_path
 
 
-def build_argparser():
+def BuildArgumentParser():
     """argparse factory shared by main() and notebook DesignSpec callers."""
     parser = argparse.ArgumentParser(
         description="Accelerator magnet HDiv-VIM solver")
@@ -501,10 +501,10 @@ def build_argparser():
 
 
 def Main():
-    parser = build_argparser()
+    parser = BuildArgumentParser()
 
     def run(args):
-        return solve_hdiv(
+        return SolveHDiv(
             coil_script=args.coil_script,
             vol_file=args.vol,
             mat=EMMaterial.FromArguments(args),

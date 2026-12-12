@@ -51,8 +51,8 @@ def run(directory):
                 if mode=='direct': options += ['--esim-panel-evaluator','direct']
                 if route.startswith('strong'): options += ['--coupling-mode','strong','--coupling-max-iter','40',
                     '--coupling-tol','1e-8','--coupling-relax','.8']
-                args=ci.build_argparser().parse_args(options)
-                result=ci.run_inductance(args);assert result['status']=='ok',result
+                args=ci.BuildArgumentParser().parse_args(options)
+                result=ci.RunInductance(args);assert result['status']=='ok',result
                 z=np.array(result['esim_per_panel_Z_s_real'])+1j*np.array(result['esim_per_panel_Z_s_imag'])
                 field=np.array(result['esim_per_panel_H_t'])
                 cell=EMMaterial('self',5.8e7,1,bh_curve=bh.tolist()).CreateESIMSolver(50000,.003,geometry='cylinder')

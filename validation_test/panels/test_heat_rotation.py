@@ -215,7 +215,7 @@ def test_rotor_states_through_the_heat_solver(tmp_path):
                   heat_flux_boundaries="default", dt=0.25, t_end=1.0,
                   fes_order=1, _wp_mesh=_cube(maxh=0.3),
                   _write_solution=False)
-    res = calc_heat.solve_heat("<cube>", rotor_states=man,
+    res = calc_heat.SolveHeat("<cube>", rotor_states=man,
                                rotation_rpm=60.0, **common)
     assert "error" not in res, res
     rot = res["qsurf_projection"]["rotation"]
@@ -225,10 +225,10 @@ def test_rotor_states_through_the_heat_solver(tmp_path):
     # field with the same power as 2 (the x term integrates to zero)
     area = 24.0
     assert res["Q_input_J"] == pytest.approx(2.0 * area * 1.0, rel=2e-2)
-    with_rpm0 = calc_heat.solve_heat("<cube>", rotor_states=man,
+    with_rpm0 = calc_heat.SolveHeat("<cube>", rotor_states=man,
                                      rotation_rpm=0.0, **common)
     assert "--rotation-rpm" in with_rpm0["error"]
-    both = calc_heat.solve_heat("<cube>", rotor_states=man, qsurf_sol="x",
+    both = calc_heat.SolveHeat("<cube>", rotor_states=man, qsurf_sol="x",
                                 em_vol="y", rotation_rpm=60.0, **common)
     assert "does not apply" in both["error"]
 

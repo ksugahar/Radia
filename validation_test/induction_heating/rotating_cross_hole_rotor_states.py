@@ -109,7 +109,7 @@ def em_state(work, tag, angle, frame, maxh, backend):
     if frame == "world" or not os.path.isfile(vol):
         part_surface(part_angle, maxh).ngmesh.Save(vol)
     stem = f"{tag}_{frame}_{angle:.6f}"
-    args = calc.build_argparser().parse_args([
+    args = calc.BuildArgumentParser().parse_args([
         "--coil-solver", "peec", "--coil-step", "not-used.step",
         "--vol", vol, "--wp-label", "sibc", "--frequency", str(FREQ),
         "--current", str(CURRENT), "--sigma", str(SIGMA), "--mu-r", "1",
@@ -180,7 +180,7 @@ def rel(a, b):
 
 def heat_run(man, thermal, rpm, dt, t_end, tolerance):
     import calc_heat
-    res = calc_heat.solve_heat(
+    res = calc_heat.SolveHeat(
         "<cross-hole>", material="custom", rho=8960.0, cp=385.0, k=400.0,
         h_conv=0.0, heat_flux_boundaries="surf", rotor_states=man,
         rotation_rpm=rpm, angle_step_tolerance=tolerance,

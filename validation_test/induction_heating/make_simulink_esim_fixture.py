@@ -5,7 +5,7 @@ import json
 import numpy as np
 import ngsolve as ng
 from netgen.occ import Box, Cylinder, OCCGeometry, Pnt, X, Z
-from radia.panels.calc_inductance import build_argparser, run_inductance
+from radia.panels.calc_inductance import BuildArgumentParser, RunInductance
 
 
 def main():
@@ -35,7 +35,7 @@ def main():
         '--half-thickness','.01','--msh-output',str(root/'reference.msh')]
     ng.SetNumThreads(1)
     with ng.TaskManager():
-        result=run_inductance(build_argparser().parse_args(argv))
+        result=RunInductance(BuildArgumentParser().parse_args(argv))
     if result.get('error'): raise RuntimeError(result['error'])
     assert result['esim_converged'] and result['esim_panel_evaluation']['final_certification']=='direct-all-panels'
     (root/'reference.json').write_text(json.dumps(result,allow_nan=False),encoding='utf-8')

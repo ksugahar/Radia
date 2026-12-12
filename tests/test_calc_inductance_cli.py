@@ -7,7 +7,7 @@ from radia.panels import calc_inductance
 
 
 def test_help_renders_without_argparse_percent_interpolation_failure():
-    help_text = calc_inductance.build_argparser().format_help()
+    help_text = calc_inductance.BuildArgumentParser().format_help()
 
     # argparse rewraps help at the terminal width, so the phrase may be
     # split after the space or after the hyphen.  Matching the literal
@@ -17,25 +17,25 @@ def test_help_renders_without_argparse_percent_interpolation_failure():
 
 
 def test_strong_esim_rejected_before_coil_solve(monkeypatch):
-    args = calc_inductance.build_argparser().parse_args([
+    args = calc_inductance.BuildArgumentParser().parse_args([
         '--coil-solver','peec','--frequency','1000','--sigma','5.8e7',
         '--coil-step','not-read.step','--vol','not-read.vol',
         '--coupling-mode','strong','--impedance-model','esim'])
     monkeypatch.setattr(calc_inductance, '_solve_coil_peec',
                         lambda *_: (_ for _ in ()).throw(AssertionError('coil accessed')))
-    result = calc_inductance.run_inductance(args)
+    result = calc_inductance.RunInductance(args)
     assert result['status'] == 'error'
     assert 'Strong nonlinear ESIM requires --esim-per-panel' in result['error']
 
 
 def test_sibc_esim_per_panel_rejected_before_coil_solve(monkeypatch):
-    args = calc_inductance.build_argparser().parse_args([
+    args = calc_inductance.BuildArgumentParser().parse_args([
         '--coil-solver','peec','--frequency','1000','--sigma','5.8e7',
         '--coil-step','not-read.step','--vol','not-read.vol',
         '--impedance-model','sibc','--esim-per-panel'])
     monkeypatch.setattr(calc_inductance, '_solve_coil_peec',
                         lambda *_: (_ for _ in ()).throw(AssertionError('coil accessed')))
-    result = calc_inductance.run_inductance(args)
+    result = calc_inductance.RunInductance(args)
     assert result['status'] == 'error'
     assert '--esim-per-panel requires --impedance-model esim' in result['error']
 
@@ -43,13 +43,13 @@ def test_sibc_esim_per_panel_rejected_before_coil_solve(monkeypatch):
 @pytest.mark.parametrize('extra', [[], ['--esim-per-panel', '--h1-order', '2'],
                                   ['--esim-per-panel', '--coupling-mode', 'strong']])
 def test_panel_acceleration_rejected_on_unsupported_path_before_coil(monkeypatch, extra):
-    args = calc_inductance.build_argparser().parse_args([
+    args = calc_inductance.BuildArgumentParser().parse_args([
         '--coil-solver', 'peec', '--frequency', '1000', '--sigma', '5.8e7',
         '--coil-step', 'not-read.step', '--vol', 'not-read.vol',
         '--impedance-model', 'esim', '--esim-panel-evaluator', 'table', *extra])
     monkeypatch.setattr(calc_inductance, '_solve_coil_peec',
                         lambda *_: (_ for _ in ()).throw(AssertionError('coil accessed')))
-    result = calc_inductance.run_inductance(args)
+    result = calc_inductance.RunInductance(args)
     assert result['status'] == 'error'
     if not extra:
         expected = '--esim-panel-evaluator requires --esim-per-panel'
@@ -66,7 +66,7 @@ def test_panel_acceleration_rejected_on_unsupported_path_before_coil(monkeypatch
 ])
 def test_prima_order_rejected_before_non_fin_volume_solve(monkeypatch, solver, input_flag, entry):
     """Guards: explicit PRIMA requests are rejected before an incompatible coil solve."""
-    args = calc_inductance.build_argparser().parse_args([
+    args = calc_inductance.BuildArgumentParser().parse_args([
         "--coil-solver", solver, "--frequency", "222000", input_flag, "not-read",
         "--fin-prima-order", "14",
     ])
@@ -75,14 +75,14 @@ def test_prima_order_rejected_before_non_fin_volume_solve(monkeypatch, solver, i
         pytest.fail(f"{solver} solve started with a PRIMA request")
 
     monkeypatch.setattr(calc_inductance, entry, unexpected_solve)
-    result = calc_inductance.run_inductance(args)
+    result = calc_inductance.RunInductance(args)
     assert result["status"] == "error"
     assert "--fin-prima-order requires --coil-solver fin-volume" in result["error"]
 
 
 def test_reused_namespace_keeps_the_evaluator_unset(monkeypatch):
     """Guards: a valid uniform-ESIM call leaves the evaluator unset for a repeated call."""
-    args = calc_inductance.build_argparser().parse_args([
+    args = calc_inductance.BuildArgumentParser().parse_args([
         '--coil-solver', 'peec', '--frequency', '1000', '--sigma', '5.8e7',
         '--coil-step', 'not-read.step', '--vol', 'not-read.vol', '--impedance-model', 'esim'])
 
@@ -94,14 +94,14 @@ def test_reused_namespace_keeps_the_evaluator_unset(monkeypatch):
     monkeypatch.setattr(calc_inductance, '_solve_coil_peec', sentinel)
     for _ in range(2):
         with pytest.raises(Reached):
-            calc_inductance.run_inductance(args)
+            calc_inductance.RunInductance(args)
         assert args.esim_panel_evaluator is None
 
 
 def test_gpu_backend_failure_does_not_invoke_cpu(monkeypatch):
     import importlib.util
 
-    args = calc_inductance.build_argparser().parse_args([
+    args = calc_inductance.BuildArgumentParser().parse_args([
         "--backend", "gpu", "--coil-solver", "peec", "--frequency", "7000",
         "--coil-step", "not-read.step", "--vol", "not-read.vol",
     ])
@@ -120,7 +120,7 @@ def test_gpu_backend_failure_does_not_invoke_cpu(monkeypatch):
         monkeypatch.setattr(peec_bem_gpu, "_solve_weak_peec_gpu", fail_gpu)
         message = "GPU extension unavailable"
     with pytest.raises(RuntimeError, match=message):
-        calc_inductance.run_inductance(args)
+        calc_inductance.RunInductance(args)
 
 
 @pytest.mark.parametrize(("backend", "loop_backend", "message"), [
@@ -130,7 +130,7 @@ def test_gpu_backend_failure_does_not_invoke_cpu(monkeypatch):
 ])
 def test_rejects_incompatible_loop_work_operator_before_loading_geometry(
         backend, loop_backend, message):
-    args = calc_inductance.build_argparser().parse_args([
+    args = calc_inductance.BuildArgumentParser().parse_args([
         "--backend", backend, "--coil-solver", "peec", "--frequency", "7000", "--sigma", "5.8e7",
         "--coil-step", "not-read.step", "--vol", "not-read.vol",
         "--wp-loop-work-backend", loop_backend,
@@ -140,4 +140,4 @@ def test_rejects_incompatible_loop_work_operator_before_loading_geometry(
     missing = backend == "gpu" and importlib.util.find_spec("radia.peec_bem_gpu") is None
     with pytest.raises(RuntimeError if missing else ValueError,
                        match="radia-gpu is not installed" if missing else message):
-        calc_inductance.run_inductance(args)
+        calc_inductance.RunInductance(args)

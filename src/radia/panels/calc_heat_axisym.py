@@ -267,7 +267,7 @@ def _build_axisym_qsurf_gf(wp_mesh, heat_flux_boundary_names, args):
 # Axisymmetric heat solve
 # -----------------------------------------------------------------
 
-def solve_heat_axisym(wp_vol,
+def SolveHeatAxisymmetric(wp_vol,
                       material="steel", rho=None, cp=None, k=None,
                       h_conv=10.0, t_ext=20.0, t_initial=20.0, emissivity=0.0,
                       heat_flux_boundaries="",
@@ -1034,7 +1034,7 @@ def Main():
                     raise ValueError("probe_point must be r,z or r,z,0")
             except Exception as e:
                 return {"error": f"--probe-point parse error: {e}"}
-        return solve_heat_axisym(
+        return SolveHeatAxisymmetric(
             wp_vol=args.wp_vol,
             material=args.material, rho=args.rho, cp=args.cp, k=args.k,
             h_conv=args.h_conv, t_ext=args.t_ext, t_initial=args.t_initial,

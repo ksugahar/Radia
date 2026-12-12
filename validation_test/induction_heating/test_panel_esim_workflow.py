@@ -52,7 +52,7 @@ def test_panel_esim_workflow_preserves_heat_and_panel_identity(tmp_path, monkeyp
         material = em_material
         monkeypatch.setattr(material.EMMaterial, 'CreateESIMSolver',
                             lambda *a, **kw: PrescribedCell())
-        args = calc.build_argparser().parse_args([
+        args = calc.BuildArgumentParser().parse_args([
             '--coil-solver', 'peec', '--coil-step', 'not-used.step', '--vol', label,
             '--wp-label', 'sibc', '--frequency', '1000', '--current', '1',
             '--sigma', '5.8e7', '--mu-r', '1', '--h1-order', '1',

@@ -42,9 +42,9 @@ def test_direct_residual_scaling_and_constant_bh(monkeypatch, frequency, order):
         maxh_wp=.002, maxh_air=.008, mu_r=10., sigma=2e6,
         frequency=frequency, current=100., order=order, output=None,
     )
-    mesh = solver.build_mesh(args.R_wp, args.H_wp, args.R_coil,
+    mesh = solver.BuildMesh(args.R_wp, args.H_wp, args.R_coil,
                              args.R_outer, args.maxh_wp, args.maxh_air)
-    monkeypatch.setattr(solver, "build_mesh", lambda **kwargs: mesh)
+    monkeypatch.setattr(solver, "BuildMesh", lambda **kwargs: mesh)
     linear = solver.RunAxisymmetricLinear(args)
     mu = MU0 * args.mu_r
     nonlinear = solver.RunAxisymmetricNonlinear(
@@ -75,7 +75,7 @@ def test_peak_flux_density_of_a_uniform_axial_phasor_is_its_amplitude():
     """
     from ngsolve import H1, GridFunction, Integrate, x
 
-    mesh = solver.build_mesh(.005, .01, .02, .04, .002, .008)
+    mesh = solver.BuildMesh(.005, .01, .02, .04, .002, .008)
     fes = H1(mesh, order=2, complex=True)
     gfu = GridFunction(fes)
     B0, phase = 0.7, (1 + 1j) / np.sqrt(2)

@@ -73,7 +73,7 @@ def main():
     if report["artifacts"]["iron_vol_sha256"] != sha256(mesh_dir / "iron.vol"):
         raise RuntimeError("iron.vol hash differs from mesh_result.json")
     started = time.perf_counter()
-    field, diag = rte.solve_hdiv(
+    field, diag = rte.SolveHDiv(
         ng.Mesh(str(mesh_dir / "iron.vol")), coil, 1000.0, nonlinear=False, order=2,
         gram_eps=1e-14, nonlinear_tolerance=2e-5, nonlinear_maximum_iterations=80, points=points)
     fields["hdiv_bdm2"] = rte.median_plane_projection(points, field)

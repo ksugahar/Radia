@@ -437,7 +437,7 @@ def _solve_global_fe_with_em(vol_file, em_table, H_amplitude, freq,
     }
 
 
-def build_argparser():
+def BuildArgumentParser():
     parser = argparse.ArgumentParser(
         description="Hollaus Effective Material homogenization for laminated iron")
     parser.add_argument("--mode", choices=["cell", "global", "full"],
@@ -489,7 +489,7 @@ def build_argparser():
 
 
 def Main():
-    parser = build_argparser()
+    parser = BuildArgumentParser()
 
     def run(args):
         global _LINEAR_SOLVER

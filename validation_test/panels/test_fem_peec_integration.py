@@ -5,7 +5,7 @@ Tests the full Cubit pipeline:
   2. Mesh the air; the coil filament lies inside it
   3. add_kelvin_cubit() → Kelvin sphere with copy mesh
   4. radia.cubit_to_netgen (with the Kelvin pairs) → .vol, export step → coil.step
-  5. calc_fem_kelvin.solve_fem(peec_step=...) → L
+  5. calc_fem_kelvin.SolveFiniteElement(peec_step=...) → L
   6. Verify L vs Grover analytical (±15%)
 
 Requires: Cubit license, NGSolve, radia.cubit_to_netgen
@@ -183,9 +183,9 @@ class TestFEMPEECCubitIntegration:
             if "calc_fem_kelvin" in mod_name or "calc_common" in mod_name:
                 del sys.modules[mod_name]
         import calc_fem_kelvin
-        solve_fem = calc_fem_kelvin.solve_fem
+        SolveFiniteElement = calc_fem_kelvin.SolveFiniteElement
 
-        result = solve_fem(
+        result = SolveFiniteElement(
             vol_file=peec_cubit_model["vol_path"],
             fes_order=1,
             frequency=0,

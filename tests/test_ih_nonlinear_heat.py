@@ -178,7 +178,7 @@ def test_calc_heat_material_table_end_to_end(tmp_path):
     table = tmp_path / "steel.csv"
     table.write_text("T_C,k_W_mK,cp_J_kgK\n0,50,450\n700,30,750\n"
                      "760,27,900\n1400,30,650\n", encoding="utf-8")
-    result = calc_heat.solve_heat(
+    result = calc_heat.SolveHeat(
         "<in-memory-plate>", material="steel", h_conv=0.0,
         heat_flux_boundaries="heated", q_uniform=3.0e6, dt=0.25, t_end=2.5,
         t_initial=20.0, fes_order=2, _wp_mesh=_plate(), _write_solution=False,
@@ -206,7 +206,7 @@ def test_axisymmetric_material_table_conserves_revolved_energy(tmp_path):
     table = tmp_path / "steel.csv"
     table.write_text("T_C,k_W_mK,cp_J_kgK\n0,50,450\n700,30,750\n"
                      "760,27,900\n1400,30,650\n", encoding="utf-8")
-    result = calc_heat_axisym.solve_heat_axisym(
+    result = calc_heat_axisym.SolveHeatAxisymmetric(
         "<in-memory-disc>", material="steel", h_conv=20.0, t_ext=20.0,
         heat_flux_boundaries="outer", convection_boundaries="top|bottom",
         q_uniform=4.0e6, dt=0.25, t_end=2.5, t_initial=20.0, fes_order=2,

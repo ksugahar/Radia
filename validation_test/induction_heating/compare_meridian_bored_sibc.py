@@ -16,7 +16,7 @@ from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] /
                        "eddy_current_analytical_validation"))
-from axisym_sibc_reference import solve as solve_fem
+from axisym_sibc_reference import solve as SolveFiniteElement
 
 
 def compare():
@@ -24,7 +24,7 @@ def compare():
     bore, outer, height = .0075, .025, .0125
     frequency, sigma = 1000., 5.8e7
     zs = (1 + 1j)*np.sqrt(2*np.pi*frequency*mu_0/(2*sigma))
-    reference = solve_fem(bore=bore, outer=.3)
+    reference = SolveFiniteElement(bore=bore, outer=.3)
     fem_seconds = time.perf_counter() - stamp
     corners = np.array([[bore, -height], [outer, -height],
                         [outer, height], [bore, height]])

@@ -122,7 +122,7 @@ def _dense(n: int, row_ptr, col, val) -> np.ndarray:
 
 
 def _direct_power(assembled):
-    from radia.panels.calc_inductance import build_argparser, run_inductance
+    from radia.panels.calc_inductance import BuildArgumentParser, RunInductance
 
     tmp = assembled["tmp"]
     argv = [
@@ -160,7 +160,7 @@ def _direct_power(assembled):
         "16",
         "--peec-proximity",
     ]
-    payload = run_inductance(build_argparser().parse_args(argv))
+    payload = RunInductance(BuildArgumentParser().parse_args(argv))
     assert payload.get("status") != "error" and not payload.get("error")
     return float(payload["P_wp_W"])
 

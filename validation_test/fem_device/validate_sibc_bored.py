@@ -1,8 +1,8 @@
 """Device-route complex curl-curl with surface impedance on the bored workpiece air mesh.
 
 The mesh, the coil and the CPU solve are those of validation_test/induction_heating/bored_workpiece.
-The production CPU route ``solve_fem`` with sparse Cholesky supplies the reference field and the
-line-integral right-hand side. ``solve_fem(..., Backend="gpu")`` then builds the form and the
+The production CPU route ``SolveFiniteElement`` with sparse Cholesky supplies the reference field and the
+line-integral right-hand side. ``SolveFiniteElement(..., Backend="gpu")`` then builds the form and the
 preconditioner on the device from mesh arrays: AMS at p=1 and BDDC over AMS at p=2.
 
 The bored_workpiece README gates FEM against its BEM power at 2 %, and its FEM power balance at
@@ -75,13 +75,13 @@ def build_mesh(case, h, work, air_radius=AIR_RADIUS):
 
 
 def capture_solve(case, kelvin, vol, order, **options):
-    """The production ``solve_fem`` with its assembled right-hand side and field captured at return."""
+    """The production ``SolveFiniteElement`` with its assembled right-hand side and field captured at return."""
     from radia.em_material import EMMaterial
 
     captured = {}
 
     def trace(frame, event, arg):
-        if frame.f_code is kelvin.solve_fem.__code__:
+        if frame.f_code is kelvin.SolveFiniteElement.__code__:
             frame.f_trace_lines = False
 
             def inner(inner_frame, inner_event, inner_arg):
@@ -100,7 +100,7 @@ def capture_solve(case, kelvin, vol, order, **options):
     started = time.perf_counter()
     try:
         with ng.TaskManager():
-            result = kelvin.solve_fem(vol_file=str(vol), fes_order=order, frequency=case.FREQ, mat=EMMaterial(name="linear alloy", sigma=case.SIGMA, mu_r=case.MUR),
+            result = kelvin.SolveFiniteElement(vol_file=str(vol), fes_order=order, frequency=case.FREQ, mat=EMMaterial(name="linear alloy", sigma=case.SIGMA, mu_r=case.MUR),
                                       half_thickness=.005, nthreads=0, filaments=(paths, currents), **options)
     finally:
         sys.settrace(previous)

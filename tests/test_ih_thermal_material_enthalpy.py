@@ -61,7 +61,7 @@ def test_axisymmetric_radius_validation_rejects_invalid_weight(radius):
 
 
 def test_axisymmetric_solve_rejects_negative_radius_before_assembly():
-    result = calc_heat_axisym.solve_heat_axisym(
+    result = calc_heat_axisym.SolveHeatAxisymmetric(
         "unused.vol", _wp_mesh=_Mesh([0.0, -1.0e-6]),
         _write_solution=False,
     )

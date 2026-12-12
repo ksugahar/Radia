@@ -30,8 +30,8 @@ def test_ams_matches_direct_sibc_loss_and_inductance(tmp_path, order):
         half_thickness=.025, nthreads=1,
         filaments=([geometry.loop_paths((0, 0, 0), (0, 0, 1), .035,
                                         n_seg=48)], [1.]))
-    direct = solver.solve_fem(**arguments, solver="sparsecholesky")
-    iterative = solver.solve_fem(**arguments, solver="auto")
+    direct = solver.SolveFiniteElement(**arguments, solver="sparsecholesky")
+    iterative = solver.SolveFiniteElement(**arguments, solver="auto")
     record = dict(ngsolve_version=ng.__version__, order=order,
                   direct=direct, iterative=iterative)
     (tmp_path / "result.json").write_text(
@@ -49,7 +49,7 @@ def test_ams_matches_direct_sibc_loss_and_inductance(tmp_path, order):
         assert iterative["bddc_wirebasket_dofs_returned"] >= 0
 
     if order == 1:
-        scattered = solver.solve_fem(**arguments, solver="sparsecholesky", formulation="scattered")
+        scattered = solver.SolveFiniteElement(**arguments, solver="sparsecholesky", formulation="scattered")
         assert "error" not in scattered, scattered
         assert scattered["linear_true_relative_residual"] <= RELATIVE_LIMIT
         assert scattered["P_total"] == pytest.approx(direct["P_total"], rel=1e-6)
@@ -81,7 +81,7 @@ def test_periodic_kelvin_auto_uses_the_supported_direct_route(tmp_path, order):
                 mat=EMMaterial(name='copper', sigma=5.8e7, mu_r=1),
                 half_thickness=.025, nthreads=1,
                 filaments=([geometry.loop_paths((0,0,0), (0,0,1), .035, n_seg=48)], [1.]))
-    result = solver.solve_fem(**args, solver='auto')
+    result = solver.SolveFiniteElement(**args, solver='auto')
     assert 'error' not in result, result
     (tmp_path / 'result.json').write_text(json.dumps(result, default=str, indent=2), encoding='utf-8')
     assert result['kelvin_gradient_gauge_dofs'] > 0
@@ -108,5 +108,5 @@ def test_periodic_kelvin_auto_uses_the_supported_direct_route(tmp_path, order):
                         mesh, start, direction, .5*(nodes+1), .5*weights):
                     work += weight * np.dot(gradient(point), direction)
             assert abs(work) < 1e-8
-    rejected = solver.solve_fem(**args, solver='bddc')
+    rejected = solver.SolveFiniteElement(**args, solver='bddc')
     assert 'not validated' in rejected['error']

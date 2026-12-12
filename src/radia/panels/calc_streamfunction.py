@@ -3555,7 +3555,7 @@ def run(args):
     return dispatch[args.method](args)
 
 
-def build_argparser():
+def BuildArgumentParser():
     ap = argparse.ArgumentParser(
         description="Stream-function coil design (design / pareto / manufacture).")
     # ---- shared inputs ----
@@ -3876,7 +3876,7 @@ def build_argparser():
 
 
 def Main():
-    return ComputeMain(run, build_argparser())
+    return ComputeMain(run, BuildArgumentParser())
 
 
 if __name__ == "__main__":

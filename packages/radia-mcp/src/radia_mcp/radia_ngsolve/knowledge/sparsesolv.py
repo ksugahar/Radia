@@ -1264,7 +1264,7 @@ mismatch and needs source-level debugging in
 `src/ext/sparsesolv/include/sparsesolv/compact_ams.hpp`.
 
 **Affected callers** in Radia repository:
-- `src/radia/panels/calc_fem_kelvin.py::solve_fem` -- `solver=ams`
+- `src/radia/panels/calc_fem_kelvin.py::SolveFiniteElement` -- `solver=ams`
   branch (re-wired 2026-05-08 for PEEC source path).  Falls through to
   the same crash; not a calc_fem_kelvin bug.
 - `src/radia/panels/calc_fem_coilmesh.py` -- declares `solver=ams` but

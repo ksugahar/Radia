@@ -43,9 +43,9 @@ def make_axisym_mesh():
 
 def main():
     make_axisym_mesh()
-    from calc_heat_axisym import solve_heat_axisym
+    from calc_heat_axisym import SolveHeatAxisymmetric
 
-    res = solve_heat_axisym(
+    res = SolveHeatAxisymmetric(
         VOL, material="steel",
         q_uniform=Q, emissivity=EPS, h_conv=0.0, t_ext=T_EXT, t_initial=T_EXT,
         heat_flux_boundaries="outer", radiation_boundaries="outer",
