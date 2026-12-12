@@ -18,9 +18,9 @@ NGSolve owns matrix assembly, orientation, numbering and the caller's normal
 TaskManager policy. Given an assembled real matrix `a` and NGSolve vector `b`:
 
 ```python
-from radia.gpu import solve_spd
+from radia.gpu import SolveSymmetricPositiveDefinite
 
-x, info = solve_spd(a, b, backend="gpu", tolerance=1e-12, max_iterations=1000)
+x, info = SolveSymmetricPositiveDefinite(a, b, backend="gpu", tolerance=1e-12, max_iterations=1000)
 ```
 
 The GPU route uploads the CSR operator and uses the shared FP64 Jacobi-PCG
@@ -43,11 +43,11 @@ a finite-element space, replace a physical formulation or take over TaskManager.
 from radia.gpu import AMG, AMS
 
 with AMG(amg_hierarchy, backend="gpu") as solver:
-    x, info = solver.solve(rhs_array, tolerance=1e-12, max_iterations=1000)
+    x, info = solver.Solve(rhs_array, tolerance=1e-12, max_iterations=1000)
 
 with AMS(ams_hierarchy, backend="gpu") as solver:
-    applied, metadata = solver.apply(rhs_array)
-    x, info = solver.solve(rhs_array, tolerance=1e-12, max_iterations=1000)
+    applied, metadata = solver.Apply(rhs_array)
+    x, info = solver.Solve(rhs_array, tolerance=1e-12, max_iterations=1000)
 ```
 
 `apply` performs one preconditioner cycle and reports
@@ -62,7 +62,7 @@ and coarse action. The AMS adapter supports existing real FP64 cycles 1 and 7,
 including their existing auxiliary AMG hierarchies. Mixed-precision and complex
 AMS are unsupported. Constrained RHS entries must be zero for a solve. Matrix
 and hierarchy snapshots are frozen: passing a different operator to
-`solve_spd(..., preconditioner=solver)` is rejected. An update needs a new owner.
+`SolveSymmetricPositiveDefinite(..., preconditioner=solver)` is rejected. An update needs a new owner.
 
 Both adapters own their uploaded hierarchy until `close` or context exit.
 `close` is idempotent; operations after close fail. Native operations serialize

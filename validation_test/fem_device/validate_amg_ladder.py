@@ -59,12 +59,12 @@ def run_case(text, min_coarse):
     lift = np.array(lift_function.vec.FV().NumPy(), copy=True)
     started = time.perf_counter()
     system = route.DeviceSystem(fes, coefficients)
-    system.setup("amg", min_coarse=min_coarse)
-    device = system.solve(rhs, lift=lift, tolerance=TOLERANCE, max_iterations=1000)
+    system.Setup("amg", min_coarse=min_coarse)
+    device = system.Solve(rhs, lift=lift, tolerance=TOLERANCE, max_iterations=1000)
     device_seconds = time.perf_counter() - started
     with ng.TaskManager():
-        direct = route.cpu_solve(fes, coefficients, rhs, lift=lift, preconditioner="direct")
-    cpu = route.cpu_solve(fes, coefficients, rhs, lift=lift, preconditioner="amg", tolerance=TOLERANCE, max_iterations=1000, min_coarse=min_coarse)
+        direct = route.SolveOnCentralProcessingUnit(fes, coefficients, rhs, lift=lift, preconditioner="direct")
+    cpu = route.SolveOnCentralProcessingUnit(fes, coefficients, rhs, lift=lift, preconditioner="amg", tolerance=TOLERANCE, max_iterations=1000, min_coarse=min_coarse)
     difference = float(np.linalg.norm(device["solution"] - direct["solution"]) / np.linalg.norm(direct["solution"]))
     return {"case": text, "ndof": int(fes.ndof), "elements": int(mesh.ne), "solution_difference_vs_sparsecholesky": difference,
             "device_iterations": device["iterations"], "cpu_iterations": cpu["iterations"], "device_true_residual": device["true_residual"],

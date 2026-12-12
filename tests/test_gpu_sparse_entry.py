@@ -59,7 +59,7 @@ class Matrix:
 
 def test_cpu_does_not_load_cuda(gpu, monkeypatch):
     monkeypatch.setattr(gpu, "_native", lambda _: pytest.fail("CPU loaded CUDA"))
-    x, info = gpu.solve_spd(Matrix(), Vector([1., 2.]), backend="cpu", tolerance=1e-12)
+    x, info = gpu.SolveSymmetricPositiveDefinite(Matrix(), Vector([1., 2.]), backend="cpu", tolerance=1e-12)
     np.testing.assert_allclose(x, [0.4, 0.6], rtol=1e-14)
     assert info["backend"] == "cpu" and info["true_relative_residual"] < 1e-14
 
@@ -75,7 +75,7 @@ def test_gpu_dispatch_owns_contiguous_typed_input(gpu, monkeypatch):
         assert not np.shares_memory(val, matrix.values)
         return np.array([0.4, 0.6]), dict(backend="gpu")
     monkeypatch.setattr(gpu, "_native", lambda name: SimpleNamespace(solve=solve))
-    x, info = gpu.solve_spd(matrix, Vector([1., 2.]), backend="gpu",
+    x, info = gpu.SolveSymmetricPositiveDefinite(matrix, Vector([1., 2.]), backend="gpu",
                             tolerance=1e-12, max_iterations=1000)
     np.testing.assert_allclose(x, [0.4, 0.6])
     assert info["residual_checked"] is True
@@ -90,7 +90,7 @@ def test_bad_native_return_is_not_accepted(gpu, monkeypatch, values, info):
     monkeypatch.setattr(gpu, "_native", lambda _: SimpleNamespace(
         solve=lambda *_: (np.array(values), info)))
     with pytest.raises((RuntimeError, ValueError)):
-        gpu.solve_spd(Matrix(), Vector([1., 2.]), backend="gpu", tolerance=1e-12)
+        gpu.SolveSymmetricPositiveDefinite(Matrix(), Vector([1., 2.]), backend="gpu", tolerance=1e-12)
 
 
 def test_missing_gpu_module_never_calls_cpu_inverse(gpu, monkeypatch):
@@ -100,7 +100,7 @@ def test_missing_gpu_module_never_calls_cpu_inverse(gpu, monkeypatch):
         raise ImportError("unqualified GPU artifact")
     monkeypatch.setattr(gpu, "_native", missing)
     with pytest.raises(ImportError, match="unqualified"):
-        gpu.solve_spd(matrix, Vector([1., 2.]), backend="gpu")
+        gpu.SolveSymmetricPositiveDefinite(matrix, Vector([1., 2.]), backend="gpu")
 
 
 def test_original_operator_detects_incomplete_symmetric_csr(gpu, monkeypatch):
@@ -111,9 +111,9 @@ def test_original_operator_detects_incomplete_symmetric_csr(gpu, monkeypatch):
     monkeypatch.setattr(gpu, "_native", lambda _: SimpleNamespace(solve=lambda *_:
         (np.array([0.25, 0.5625]), dict(backend="gpu", true_relative_residual=0.))))
     with pytest.raises(RuntimeError, match="original-system residual"):
-        gpu.solve_spd(Triangle(), Vector([1., 2.]), backend="gpu")
+        gpu.SolveSymmetricPositiveDefinite(Triangle(), Vector([1., 2.]), backend="gpu")
     # The independent CPU route still respects the actual NGSolve operator.
-    x, _ = gpu.solve_spd(Triangle(), Vector([1., 2.]), backend="cpu")
+    x, _ = gpu.SolveSymmetricPositiveDefinite(Triangle(), Vector([1., 2.]), backend="cpu")
     np.testing.assert_allclose(x, [0.4, 0.6])
 
 
@@ -126,7 +126,7 @@ def test_bad_csr_fails_before_loading_cuda(gpu, monkeypatch, change):
     else: matrix.values = matrix.values.astype(np.float32)
     monkeypatch.setattr(gpu, "_native", lambda _: pytest.fail("invalid input loaded CUDA"))
     with pytest.raises((ValueError, OverflowError)):
-        gpu.solve_spd(matrix, Vector([1., 2.]), backend="gpu")
+        gpu.SolveSymmetricPositiveDefinite(matrix, Vector([1., 2.]), backend="gpu")
 
 
 def test_hierarchy_snapshot_lifetime_apply_and_solve(gpu, monkeypatch):
@@ -145,26 +145,26 @@ def test_hierarchy_snapshot_lifetime_apply_and_solve(gpu, monkeypatch):
     hierarchy = SimpleNamespace(_accelerator_snapshot=lambda: snapshot)
     with gpu.AMG(hierarchy, backend="gpu") as owner:
         system["values"][:] = 99.  # Host snapshot ownership must be independent.
-        applied, info = owner.apply(np.array([1., 2.]))
+        applied, info = owner.Apply(np.array([1., 2.]))
         np.testing.assert_array_equal(applied, [2., 4.])
         assert info["operation"] == "preconditioner_apply" and info["residual_checked"] is False
-        x, info = gpu.solve_spd(Matrix(), Vector([1., 2.]), backend="gpu", preconditioner=owner)
+        x, info = gpu.SolveSymmetricPositiveDefinite(Matrix(), Vector([1., 2.]), backend="gpu", preconditioner=owner)
         np.testing.assert_allclose(x, [0.4, 0.6])
         assert info["true_relative_residual"] < 1e-14
         changed = Matrix();changed.values[0] = 5.
         with pytest.raises(ValueError, match="differs"):
-            gpu.solve_spd(changed, Vector([1., 2.]), backend="gpu", preconditioner=owner)
-    owner.close()
+            gpu.SolveSymmetricPositiveDefinite(changed, Vector([1., 2.]), backend="gpu", preconditioner=owner)
+    owner.Close()
     assert calls == ["apply", "solve", "close"]
     with pytest.raises(RuntimeError, match="closed"):
-        owner.solve(np.ones(2))
+        owner.Solve(np.ones(2))
 
 
 @pytest.mark.parametrize("tolerance,limit", [(True, 1), (np.nan, 1), (1e-12, True), (1e-12, 0)])
 def test_bad_controls_fail_before_runtime(gpu, monkeypatch, tolerance, limit):
     monkeypatch.setattr(gpu, "_native", lambda _: pytest.fail("invalid controls loaded CUDA"))
     with pytest.raises(ValueError):
-        gpu.solve_spd(Matrix(), Vector([1., 2.]), backend="gpu",
+        gpu.SolveSymmetricPositiveDefinite(Matrix(), Vector([1., 2.]), backend="gpu",
                       tolerance=tolerance, max_iterations=limit)
 
 

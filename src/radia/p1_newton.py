@@ -400,7 +400,7 @@ def solve_p1_newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_c
             if device is None:
                 device = fem_gpu.DeviceSystem(fes, coefficients, element_tensors=tensor)
             else:
-                device.update_tangent(element_tensors=tensor, reuse_ams=reuse_hierarchy)
+                device.UpdateTangent(element_tensors=tensor, reuse_ams=reuse_hierarchy)
         else:
             with ng.TaskManager():
                 jacobian.refresh(nu, q, b)
@@ -423,10 +423,10 @@ def solve_p1_newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_c
         t0 = time.perf_counter()
         if device_route:
             if device.preconditioner is None:
-                device.setup("ams", beta_zero=True)
+                device.Setup("ams", beta_zero=True)
             row["preconditioner_s"] = time.perf_counter() - t0
             t0 = time.perf_counter()
-            device_result = device.solve(rhs.FV().NumPy(), tolerance=tolerance,
+            device_result = device.Solve(rhs.FV().NumPy(), tolerance=tolerance,
                                          max_iterations=int(cg_max_iterations),
                                          _relative_residual_limit=tolerance * (1.0 + 1e-9))
             update.FV().NumPy()[:] = device_result["solution"]
@@ -535,7 +535,7 @@ def solve_p1_newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_c
              "iron_elements": int(len(iron_numbers)), "history": history, "setup_s": timing,
              "total_s": time.perf_counter() - started, "backend": Backend}
     if device is not None:
-        stats["transfer_ledger"] = device.ledger()
+        stats["transfer_ledger"] = device.Ledger()
     if not converged:
         raise RuntimeError(f"first-order Newton did not converge in {max_iterations} iterations "
                            f"(relative residual {r_norm / r0:.2e}, B change {change:.2e})")

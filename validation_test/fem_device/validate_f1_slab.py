@@ -90,14 +90,14 @@ def run_case(m, p, cycles, tolerance):
     lift = np.array(g.vec.FV().NumPy(), copy=True)
     zeros = np.zeros(space.ndof, dtype=complex)
     started = time.perf_counter()
-    device = route.solve_hcurl(space, coefficients, zeros, Backend="gpu", lift=lift, bonus=bonus, tolerance=tolerance, max_iterations=2000, cycles=cycles)
+    device = route.SolveHCurl(space, coefficients, zeros, Backend="gpu", lift=lift, bonus=bonus, tolerance=tolerance, max_iterations=2000, cycles=cycles)
     device_seconds = time.perf_counter() - started
     free = np.array(list(space.FreeDofs()), dtype=bool)
     retained = float(np.abs(device["solution"][~free] - lift[~free]).max())
     g.vec.FV().NumPy()[:] = device["solution"]
     errors, power, faces = quantities(g, mesh, p)
     with ng.TaskManager():
-        direct = route.cpu_solve(space, coefficients, zeros, lift=lift, preconditioner="direct", bonus=bonus)
+        direct = route.SolveOnCentralProcessingUnit(space, coefficients, zeros, lift=lift, preconditioner="direct", bonus=bonus)
     h = ng.GridFunction(space)
     h.vec.FV().NumPy()[:] = direct["solution"]
     order = 2 * p + 12

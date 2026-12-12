@@ -273,13 +273,13 @@ def solve_magnetostatic_mixed_total_reduced_omega_newton_kelvin(
                     fes, fem_gpu.Coefficients(stiff=1.0, stiff_aux=1.0),
                     bonus=(max(int(bonus_intorder), int(material_bonus_intorder)), 0, 0), tangent=tangent_tensor)
             else:
-                device.update_tangent()
+                device.UpdateTangent()
         else:
             tangent.AssembleLinearization(solution.vec)
         row["assembly_s"] = time.perf_counter() - t0
         t0 = time.perf_counter()
         if Backend == "gpu":
-            device.setup("amg" if int(order) == 1 else "bddc")
+            device.Setup("amg" if int(order) == 1 else "bddc")
         elif linear_solver == "cg":
             from ngsolve.krylovspace import CGSolver
             preconditioner.Update()
@@ -295,7 +295,7 @@ def solve_magnetostatic_mixed_total_reduced_omega_newton_kelvin(
         linear_rhs.data = residual
         linear_rhs.FV().NumPy()[~free] = 0.0
         if Backend == "gpu":
-            device_report = device.solve(np.array(linear_rhs.FV().NumPy(), copy=True), tolerance=1e-10, max_iterations=3000)
+            device_report = device.Solve(np.array(linear_rhs.FV().NumPy(), copy=True), tolerance=1e-10, max_iterations=3000)
             step.FV().NumPy()[:] = -device_report.pop("solution")
             absolute_linear = float(device_report["true_residual"]) * float(device_report["initial_norm"])
             device_iterations = int(device_report["iterations"])
