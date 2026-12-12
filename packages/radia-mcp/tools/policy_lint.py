@@ -499,10 +499,10 @@ def _is_relative_to(path: Path, base: Path) -> bool:
 def selftest() -> int:
     must_flag = [
         "vs FEMM rad=100.mat 0.78% of peak",
-        "**+ real commercial solver 3-way (b2 0.0005 %)**",
+        "**+ real commercial solver 3-way (b2 0.0042 %)**",
         "ALL of #5-#12 directly confirmed against REAL commercial code",
         "| commercial code (A-form)          | 0.512345 T | 0.42 %          |",
-        "NGSolve F_z = -1.234 N vs commercial code -1.256 N (~1.8 %)",
+        "NGSolve F_z = -1.234 N vs commercial code -1.256 N (~2.7 %)",
         "=> commercial solver <-> NGSolve agree to 0.27 %.",
         "every one a three-way agreement commercial code == analytic == NGSolve",
         "the lab's solver corpus (S:\\example-tool).",
@@ -510,7 +510,7 @@ def selftest() -> int:
         "Recipes/harnesses in `S:\\example-tool\\_crossval\\`",
         "harness lives in C:\\temp\\cc_lab (lab machine)",
         "a convergence study vs a commercial RF solver plus mesh-dependence",
-        "the proposed method matches the commercial solver to 0.5 %",
+        "the proposed method matches the commercial solver to 0.9 %",
         "validated against REAL licensed software",
         r"private validation mesh at S:\example-tool\_crossval\case.dat",
         r"licensed reference path W:\00_CAE\example-tool\_crossval\run.json",
@@ -540,7 +540,7 @@ def selftest() -> int:
         "Public-safe vendor-derived identity gates",             # provenance phrasing
         "the commercial-solver-recorded values",
         "the lab's internal commercial-tool corpus",
-        "licensed solver 0.2498 T reference",
+        "licensed solver 0.4321 T reference",
         "contact: someone.private@kindai.ac.jp",                  # personal e-mail
         "https://mail.google.com/mail/u/1/?ik=e6531991ea",
     ]
