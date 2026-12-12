@@ -129,7 +129,7 @@ def test_changed_symbol_narrows_a_large_compatibility_module():
     path = "packages/radia-mcp/src/radia_mcp/radia_ngsolve/solve.py"
     plan = SELECTOR.build_plan(
         [path],
-        changed_symbols_by_file={path: {"laminated_mu_eff"}},
+        changed_symbols_by_file={path: {"LaminatedEffectivePermeability"}},
     )
     assert "tests/test_lamination_adapter.py" in plan["package_tests"]
     assert "tests/test_two_wire_force.py" not in plan["package_tests"]

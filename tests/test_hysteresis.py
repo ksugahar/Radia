@@ -674,7 +674,7 @@ class TestEnergyBasedPlayModelPython:
             np.linspace(0.0, Bm, N),
             np.linspace(Bm, -Bm, N),
         ])
-        H_seq = np.array([model.forward(B) for B in B_seq])
+        H_seq = np.array([model.Forward(B) for B in B_seq])
 
         # H at the final point (B = -Bm) must be negative
         assert H_seq[-1] < 0, \
@@ -708,9 +708,9 @@ class TestEnergyBasedPlayModelPython:
             np.linspace(Bm, -Bm, N),
         ])
         for B in B_seq:
-            model.forward(B)  # advance Play state through the trajectory
+            model.Forward(B)  # advance Play state through the trajectory
 
-        W_neg = model.energy(-Bm)
+        W_neg = model.Energy(-Bm)
         W_rev = 0.5 * model.nu_rev * Bm**2
         W_irr_neg = W_neg - W_rev
 

@@ -19,10 +19,10 @@ Usage:
     model = EnergyBasedPlayModel(eta, f_k_tables)
 
     # Forward: B -> H (same speed as standard Play)
-    H = model.forward(B)
+    H = model.Forward(B)
 
     # Inverse: H -> B (Picard, 2-3 iter instead of Newton ~100)
-    B = model.inverse(H)
+    B = model.Inverse(H)
 
     # For Hantila solver:
     nu_rev = model.nu_rev          # constant reluctivity (LU once)
@@ -153,7 +153,7 @@ class EnergyBasedPlayModel:
         # else: stuck, p_state unchanged
         return self._p[k]
 
-    def forward(self, B):
+    def Forward(self, B):
         """Evaluate H(B) = nu_rev * B + H_irr(B).
 
         O(K) direct evaluation (same speed as standard Play).
@@ -193,7 +193,7 @@ class EnergyBasedPlayModel:
             H_irr += sign * float(self.g_k_interp[k](mag))
         return H_irr
 
-    def inverse(self, H, B_init=None, max_iter=50, tol=1e-10, method='newton'):
+    def Inverse(self, H, B_init=None, max_iter=50, tol=1e-10, method='newton'):
         """Solve H -> B using Newton or Picard iteration.
 
         Newton: B^{n+1} = B^n - F(B^n) / F'(B^n)
@@ -306,7 +306,7 @@ class EnergyBasedPlayModel:
                 max_slope += float(np.max(np.abs(slopes)))
         return max_slope / self.nu_rev if self.nu_rev > 0 else float('inf')
 
-    def energy(self, B):
+    def Energy(self, B):
         """Compute total free energy W(B) = W_rev + W_irr.
 
         Uses G_k(|p_k|) = integral_0^{|p_k|} g_k(s) ds. Since g_k is

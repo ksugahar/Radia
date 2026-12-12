@@ -474,7 +474,7 @@ def Torque(obj, surface, *, time_average=False, samples=1440):
 
 
 from .force_ngsolve import AirGapTorque  # noqa: E402,F401
-from .lamination import laminated_mu_eff  # noqa: E402,F401
+from .lamination import LaminatedEffectivePermeability  # noqa: E402,F401
 
 # Register the HYPRE-free H1 AMG name in every fresh NGSolve process.
 from . import _preconditioners  # noqa: E402,F401

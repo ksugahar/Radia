@@ -28,11 +28,11 @@ tree.body = [node for node in tree.body if not (
     isinstance(node, ast.ImportFrom) and node.module == "radia"
     and any(alias.name == "MU0" for alias in node.names))]
 exec(compile(tree, str(MODULE_PATH), "exec"), LAMINATION.__dict__)
-laminated_mu_eff = LAMINATION.laminated_mu_eff
+LaminatedEffectivePermeability = LAMINATION.LaminatedEffectivePermeability
 
 
 def test_laminated_mu_eff_static_limit():
-    value = laminated_mu_eff(1000.0, 2.0e6, 0.0, 0.5e-3, fill=0.95)
+    value = LaminatedEffectivePermeability(1000.0, 2.0e6, 0.0, 0.5e-3, fill=0.95)
 
     assert value == pytest.approx(MU0 * (0.95 * 1000.0 + 0.05))
 
@@ -46,7 +46,7 @@ def test_laminated_mu_eff_matches_closed_form():
     b = 0.5 * thickness * cmath.sqrt(1j * omega * MU0 * mu_r * sigma)
     expected = MU0 * (fill * mu_r * cmath.tanh(b) / b + 1.0 - fill)
 
-    assert laminated_mu_eff(mu_r, sigma, omega, thickness, fill) == pytest.approx(
+    assert LaminatedEffectivePermeability(mu_r, sigma, omega, thickness, fill) == pytest.approx(
         expected
     )
     assert expected.imag < 0.0
@@ -60,7 +60,7 @@ def test_mcp_laminated_mu_eff_is_a_thin_adapter():
     from radia_mcp.radia_ngsolve.solve import laminated_mu_eff as mcp_adapter
 
     arguments = (500.0, 1.8e6, 2.0 * math.pi * 400.0, 0.5e-3, 0.94)
-    assert mcp_adapter(*arguments) == laminated_mu_eff(*arguments)
+    assert mcp_adapter(*arguments) == LaminatedEffectivePermeability(*arguments)
 
 
 @pytest.mark.parametrize("mu_r,fill", [(1.0, 0.6), (5000.0, 0.875), (0.4, 0.35)])
@@ -89,7 +89,7 @@ def test_normal_lamination_pure_layers_and_parallel_bound():
     assert LAMINATION._laminated_mu_perpendicular(2000.0, 0.0) == MU0
     assert LAMINATION._laminated_mu_perpendicular(2000.0, 1.0) == MU0 * 2000.0
     normal = LAMINATION._laminated_mu_perpendicular(2000.0, 0.9)
-    parallel = laminated_mu_eff(2000.0, 0.0, 0.0, 0.001, 0.9).real
+    parallel = LaminatedEffectivePermeability(2000.0, 0.0, 0.0, 0.001, 0.9).real
     assert MU0 < normal < parallel < MU0 * 2000.0
 
 
@@ -128,6 +128,6 @@ def test_laminated_response_matches_foster_modes_and_exact_tail(mode_count, skin
     tail = (1j / (math.pi * z)) * (
         digamma(a - 1j*z/math.pi) - digamma(a + 1j*z/math.pi))
     modal_permeability = MU0 * (fill * mu_r * (finite + tail) + 1.0 - fill)
-    actual = laminated_mu_eff(mu_r, sigma, omega, thickness, fill)
+    actual = LaminatedEffectivePermeability(mu_r, sigma, omega, thickness, fill)
     assert actual == pytest.approx(modal_permeability, rel=2e-11, abs=0.0)
     assert actual.imag < 0.0

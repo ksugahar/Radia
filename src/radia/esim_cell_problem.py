@@ -120,7 +120,7 @@ class BHCurveInterpolator:
             return float(mu_0 * (H_value + self._saturation_magnetization))
         return float(self._B_interp(H_value))
 
-    def mu(self, H_abs):
+    def Permeability(self, H_abs):
         """
         Get permeability mu = B/H for given |H|.
 
@@ -146,7 +146,7 @@ class BHCurveInterpolator:
         result[saturated] = mu_0 * (h + self._saturation_magnetization) / h
         return result
 
-    def mu_r(self, H_abs):
+    def RelativePermeability(self, H_abs):
         """
         Get relative permeability mu_r = mu/mu_0.
 
@@ -156,7 +156,7 @@ class BHCurveInterpolator:
         Returns:
             mu_r: Relative permeability (dimensionless)
         """
-        return self.mu(H_abs) / mu_0
+        return self.Permeability(H_abs) / mu_0
 
 class ComplexPermeabilityInterpolator:
     """
@@ -278,7 +278,7 @@ class ComplexPermeabilityInterpolator:
         else:
             self.mu_initial = mu_0 * complex(self.mu_prime_r_f_data[0], -self.mu_double_prime_r_f_data[0])
 
-    def mu(self, H_abs):
+    def Permeability(self, H_abs):
         """
         Get complex permeability mu = mu' - j*mu" for given |H|.
 
@@ -303,7 +303,7 @@ class ComplexPermeabilityInterpolator:
             mu_pp = float(self._mu_double_prime_f_interp(np.log10(self.frequency + 1)))
             return mu_0 * complex(mu_p, -mu_pp)
 
-    def mu_r(self, H_abs):
+    def RelativePermeability(self, H_abs):
         """
         Get complex relative permeability mu_r = mu/mu_0.
 
@@ -313,15 +313,15 @@ class ComplexPermeabilityInterpolator:
         Returns:
             mu_r: Complex relative permeability (dimensionless)
         """
-        return self.mu(H_abs) / mu_0
+        return self.Permeability(H_abs) / mu_0
 
     def RealPermeability(self, H_abs):
         """Get real part of permeability mu' [H/m]."""
-        return self.mu(H_abs).real
+        return self.Permeability(H_abs).real
 
     def ImaginaryPermeabilityMagnitude(self, H_abs):
         """Get imaginary part magnitude |mu"| [H/m] (returned as positive value)."""
-        return abs(self.mu(H_abs).imag)
+        return abs(self.Permeability(H_abs).imag)
 
     def LossTangent(self, H_abs):
         """
@@ -333,7 +333,7 @@ class ComplexPermeabilityInterpolator:
         Returns:
             tan_delta: Magnetic loss tangent (dimensionless)
         """
-        mu_complex = self.mu(H_abs)
+        mu_complex = self.Permeability(H_abs)
         mu_p = mu_complex.real
         mu_pp = abs(mu_complex.imag)
 
@@ -448,11 +448,11 @@ class ESIMFiniteSlabSolver(AdaptiveDepth):
     def _get_mu(self, H_abs):
         """Get permeability for given |H|."""
         if self.use_complex_mu:
-            return self.mu_interp.mu(H_abs)
+            return self.mu_interp.Permeability(H_abs)
         elif self.linear_mu_r is not None:
             return mu_0 * self.linear_mu_r
         else:
-            return self.bh_interp.mu(H_abs)
+            return self.bh_interp.Permeability(H_abs)
 
     def SetRadius(self, R):
         """Reset the solver to use a new local radius / half-thickness.
@@ -803,9 +803,9 @@ class ESIMCellProblemSolver(AdaptiveDepth):
             mu: Permeability [H/m] (real or complex)
         """
         if self.use_complex_mu:
-            return self.mu_interp.mu(H_abs)
+            return self.mu_interp.Permeability(H_abs)
         else:
-            return self.bh_interp.mu(H_abs)
+            return self.bh_interp.Permeability(H_abs)
 
     def _get_mu_initial(self):
         """Get initial permeability (at H=0)."""
@@ -1183,7 +1183,7 @@ class ESITable:
         Q_prime = float(self._Q_interp(log_H0))  # Linear interpolation, not log
         return P_prime, Q_prime
 
-    def save(self, filename):
+    def Save(self, filename):
         """Save ESI table to file."""
         header = "# ESIM ESI Table\n"
         header += f"# Sigma: {getattr(self, 'sigma', 'N/A')} S/m\n"
@@ -1194,7 +1194,7 @@ class ESITable:
                    fmt=['%.6e', '%.6e', '%.6e', '%.6e', '%.6e'])
 
     @classmethod
-    def load(cls, filename):
+    def Load(cls, filename):
         """Load ESI table from file."""
         data = np.loadtxt(filename)
         return cls(table_data=data)

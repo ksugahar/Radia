@@ -1,6 +1,6 @@
 """Validates the FEMM laminated-steel material model (radia_ngsolve.solve):
 
-  AC  : laminated_mu_eff(mu_r, sigma, omega, d, fill) -- the complex effective
+  AC  : LaminatedEffectivePermeability(mu_r, sigma, omega, d, fill) -- the complex effective
         permeability of in-plane laminations.  Checked against a direct 1D
         finite-element solve of the eddy-current diffusion ACROSS one lamination
         (H'' = j w mu sigma H, H = Hs at both faces): the FE volume-average
@@ -29,7 +29,7 @@ def check_ac_complex_mu():
     from ngsolve import (H1, BilinearForm, LinearForm, GridFunction, grad, dx,
                          Integrate)
     from ngsolve.meshes import Make1DMesh
-    from radia.lamination import laminated_mu_eff
+    from radia.lamination import LaminatedEffectivePermeability
 
     mu_r, sigma, freq, d = 1000.0, 2.0e6, 1000.0, 0.5e-3
     omega = 2 * math.pi * freq
@@ -54,14 +54,14 @@ def check_ac_complex_mu():
 
     mean_h = Integrate(gfu, mesh)             # int over [0,1] = average
     mu_eff_fe = mu * (Hs + mean_h) / Hs       # mu * <H>/Hs
-    mu_eff_formula = laminated_mu_eff(mu_r, sigma, omega, d, fill=1.0)
+    mu_eff_formula = LaminatedEffectivePermeability(mu_r, sigma, omega, d, fill=1.0)
 
     rel = abs(mu_eff_fe - mu_eff_formula) / abs(mu_eff_formula)
     fe, fo = mu_eff_fe / MU0, mu_eff_formula / MU0
     print(f"  [AC]  mu_eff/mu0  FE      = {fe.real:.4f} {fe.imag:+.4f}j")
     print(f"        mu_eff/mu0  formula = {fo.real:.4f} {fo.imag:+.4f}j    "
           f"rel diff = {100*rel:.3f}%")
-    assert rel < 1e-2, f"laminated_mu_eff off by {100*rel:.2f}% vs 1D FE (>1%)"
+    assert rel < 1e-2, f"LaminatedEffectivePermeability off by {100*rel:.2f}% vs 1D FE (>1%)"
 
 
 def _energy_uniform_field(nu, lam_resolved, lam_normal, mu_r, fill,

@@ -284,7 +284,7 @@ class TestEMMaterial:
 
     def test_custom(self):
         from em_material import EMMaterial
-        mat = EMMaterial.custom(sigma=1e7, mu_r=50)
+        mat = EMMaterial.Custom(sigma=1e7, mu_r=50)
         assert mat.name == "custom"
         assert mat.sigma == 1e7
         assert mat.mu_r == 50

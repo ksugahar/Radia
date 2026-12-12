@@ -9,7 +9,7 @@ import math
 from radia import MU0 as _MU0
 
 
-def laminated_mu_eff(
+def LaminatedEffectivePermeability(
     mu_r: float,
     sigma: float,
     omega: float,

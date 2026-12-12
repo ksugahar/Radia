@@ -16,7 +16,7 @@ def test_laminated_mu_eff_delegates_to_radia_domain_api(monkeypatch):
     radia_package = types.ModuleType("radia")
     radia_package.__path__ = []
     lamination_module = types.ModuleType("radia.lamination")
-    lamination_module.laminated_mu_eff = domain_api
+    lamination_module.LaminatedEffectivePermeability = domain_api
     monkeypatch.setitem(sys.modules, "radia", radia_package)
     monkeypatch.setitem(sys.modules, "radia.lamination", lamination_module)
 
