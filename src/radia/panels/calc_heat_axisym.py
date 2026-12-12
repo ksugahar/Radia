@@ -192,7 +192,7 @@ def _build_axisym_qsurf_gf(wp_mesh, heat_flux_boundary_names, args):
          f"P_EM={source.power:.6e} W")
 
     gf_wp_q = GridFunction(H1(wp_mesh, order=1))
-    first = source.transfer(wp_mesh, names, gf_wp_q,
+    first = source.Transfer(wp_mesh, names, gf_wp_q,
                             power_tolerance=power_tol, meridian=True,
                             weight=2.0 * math.pi * r_coord)
     vnrs = first.pop("vertex_numbers")
@@ -206,7 +206,7 @@ def _build_axisym_qsurf_gf(wp_mesh, heat_flux_boundary_names, args):
         (rz[:, :1] * np.cos(phis)[None, :]).ravel(),
         (rz[:, :1] * np.sin(phis)[None, :]).ravel(),
         np.repeat(rz[:, 1], n_phi)]
-    tri, lam, d_ring = source.surface.locate(ring)
+    tri, lam, d_ring = source.surface.Locate(ring)
     ring_vals = np.einsum("ij,ij->i", lam,
                           source.surface.values[source.surface.tris[tri]])
     inside = (d_ring <= source.transfer_tolerance).reshape(-1, n_phi)
@@ -217,7 +217,7 @@ def _build_axisym_qsurf_gf(wp_mesh, heat_flux_boundary_names, args):
                                     - values[full])) / scale)
                 if np.any(full) else None)
 
-    audit = source.audit()
+    audit = source.Audit()
     audit.update({
         "power_tolerance": float(power_tol),
         "initial": first,
@@ -474,7 +474,7 @@ def SolveHeatAxisymmetric(wp_vol,
         else:
             if latent_heat:
                 raise ValueError("--latent-heat needs --material-table")
-            thermal_material = ih_thermal_material.ThermalMaterial.constant(
+            thermal_material = ih_thermal_material.ThermalMaterial.Constant(
                 rho_v, cp_v, k_v)
     except (ValueError, OSError) as exc:
         return {"error": f"material table: {exc}"}
@@ -527,9 +527,9 @@ def SolveHeatAxisymmetric(wp_vol,
                 emissivity=float(emissivity)),
             weight=weight, q_source=q_cf,
             reuse_constant_matrix=_meridian_esim is not None,
-            q_update=(_meridian_esim.update if _meridian_esim is not None else
+            q_update=(_meridian_esim.Update if _meridian_esim is not None else
                       None if coupled is None else
-                      (lambda g: coupled.update(g, coupled_T_dofs))),
+                      (lambda g: coupled.Update(g, coupled_T_dofs))),
             q_converged=None if _meridian_esim is None else _meridian_esim.PowerConverged,
             q_damping=None if coupled is None else coupled.gf_damping,
             linear_solver=linear_solver,
@@ -542,11 +542,11 @@ def SolveHeatAxisymmetric(wp_vol,
                 fes_T.GetDofNrs(_NodeId(_VERTEX, int(vn)))[0]
                 for vn in coupled.dofs])
             try:
-                coupled.update(gfT, coupled_T_dofs)
+                coupled.Update(gfT, coupled_T_dofs)
             except ValueError as exc:
                 return {"error": str(exc)}
         if _meridian_esim is not None:
-            _meridian_esim.update(gfT)
+            _meridian_esim.Update(gfT)
         _log(f"SOLVER:{linear_solver} (enthalpy backward-euler + Newton, "
              f"dt={dt}, t_end={t_end})")
 
@@ -595,7 +595,7 @@ def SolveHeatAxisymmetric(wp_vol,
         if nonlinear:
             try:
                 with TaskManager():
-                    stepper.advance(float(dt))
+                    stepper.Advance(float(dt))
             except (ValueError, RuntimeError) as exc:
                 return {"error": f"t={t:.4g} s: {exc}"}
         else:
@@ -637,9 +637,9 @@ def SolveHeatAxisymmetric(wp_vol,
         q_int = stepper.last_heat_input_W
     if coupled is not None:
         qsurf_projection["temperature_dependent_source"].update(
-            coupled.audit())
+            coupled.Audit())
     if _meridian_esim is not None:
-        qsurf_projection["meridian_esim"] = _meridian_esim.audit()
+        qsurf_projection["meridian_esim"] = _meridian_esim.Audit()
 
     # Raw order>=2 H1 coefficients are not temperatures, and vertices
     # alone can miss a higher-order field extremum.
@@ -803,7 +803,7 @@ def SolveHeatAxisymmetric(wp_vol,
         "temperature_limit": limit_record,
         "T_max_history_C": T_max_history,
         "material": material,
-        "thermal_material": thermal_material.audit(),
+        "thermal_material": thermal_material.Audit(),
         "nonlinear_transient": stepper.audit.AsDictionary() if nonlinear else None,
         "rho_kg_m3": float(rho_v),
         "cp_J_kgK": float(cp_v),

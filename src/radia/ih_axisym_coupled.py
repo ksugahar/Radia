@@ -63,7 +63,7 @@ class EMMaterialTable:
     max_excursion_C: float = 0.0
 
     @classmethod
-    def constant(cls, sigma, mu_r):
+    def Constant(cls, sigma, mu_r):
         return cls(T=np.array([-273.15, 1.0e4]), sigma=np.array([sigma] * 2),
                    mu_r=np.array([mu_r] * 2), source="constant")
 
@@ -110,7 +110,7 @@ class EMMaterialTable:
         return (np.interp(Tc, self.T, self.sigma),
                 np.interp(Tc, self.T, self.mu_r))
 
-    def audit(self):
+    def Audit(self):
         return {"source": self.source,
                 "T_range_C": [float(self.T[0]), float(self.T[-1])],
                 "sigma_range_S_m": [float(self.sigma.min()),
@@ -401,7 +401,7 @@ def RunCoupled(mesh, *, frequency, workpiece, coils, dirichlet,
         if step > 1 and (step - 1) % int(em_every) == 0:
             rec = em_update()
             em_history.append({"t_s": (step - 1) * float(dt), **rec})
-        stepper.advance(float(dt))
+        stepper.Advance(float(dt))
         entry = {"t_s": step * float(dt), "P_W": rec["P_joule_W"],
                  "T_max_nodal_C": float(np.max(stepper._nodal()))}
         history.append(entry)
@@ -415,8 +415,8 @@ def RunCoupled(mesh, *, frequency, workpiece, coils, dirichlet,
         "frequency_Hz": float(frequency), "coils_A": dict(coils),
         "em_every": int(em_every), "dt_s": float(dt), "t_end_s": float(t_end),
         "em_order": int(em_order), "thermal_order": int(thermal_order),
-        "em_material": em_material.audit(),
-        "thermal_material": thermal_material.audit(),
+        "em_material": em_material.Audit(),
+        "thermal_material": thermal_material.Audit(),
         "history": history, "em_history": em_history,
         "nonlinear_transient": stepper.audit.AsDictionary(),
     }

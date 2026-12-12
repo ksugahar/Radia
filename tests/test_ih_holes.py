@@ -295,7 +295,7 @@ def test_coupled_transient_on_a_tube():
     result, gfT, em = C.RunCoupled(
         mesh, frequency=7000.0, workpiece="wp", coils={"coil": 2000.0},
         dirichlet="axis", em_material=table,
-        thermal_material=itm.ThermalMaterial.constant(7800.0, 600.0, 35.0),
+        thermal_material=itm.ThermalMaterial.Constant(7800.0, 600.0, 35.0),
         boundaries=iht.HeatBoundaryTerms(), dt=0.1, t_end=0.3)
     nl = result["nonlinear_transient"]
     assert abs(nl["energy_balance_relative_error"]) < 1e-6
@@ -362,12 +362,12 @@ def test_rotating_cross_hole_part_with_rotor_states(tmp_path):
     assert rot.n_fold == 2 and len(rot.angles) == 16
     pts = ih_thermal.MeshVertices(thermal)[rot.vnrs]
     for theta in (angles[3], period + angles[5]):      # knots
-        rot.at(theta)
+        rot.At(theta)
         exact = 1.0 + 20.0 * (pts[:, 0] * math.cos(theta)
                               - pts[:, 1] * math.sin(theta))
         np.testing.assert_allclose(gf.vec.FV().NumPy()[rot.vnrs], exact,
                                    atol=0.01)
-    rot.average(0.0, 2 * math.pi)
+    rot.Average(0.0, 2 * math.pi)
     np.testing.assert_allclose(gf.vec.FV().NumPy()[rot.vnrs], 1.0,
                                atol=0.02)
     # the same part from one turned EM solution: refused

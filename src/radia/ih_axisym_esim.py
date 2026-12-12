@@ -177,7 +177,7 @@ class MeridianESIMSource:
         self.update_seconds = 0.0
         self.setup_seconds = time.perf_counter() - started
 
-    def update(self, temperature_field):
+    def Update(self, temperature_field):
         started = time.perf_counter()
         temperatures = np.asarray(temperature_field(self._panel_points)).reshape(-1)
         if temperatures.shape != self.bem.areas.shape or not np.isfinite(temperatures).all():
@@ -230,7 +230,7 @@ class MeridianESIMSource:
                 and abs(self.power - self.previous_power)
                 <= self.power_tolerance * max(self.power, self.previous_power))
 
-    def audit(self):
+    def Audit(self):
         record = {"model": "axisymmetric-peec-bem-esim", "power_W": self.power,
                   "updates": self.updates, "setup_seconds": self.setup_seconds,
                   "update_seconds": self.update_seconds}

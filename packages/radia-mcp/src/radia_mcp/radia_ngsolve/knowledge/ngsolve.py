@@ -1885,7 +1885,7 @@ triangles instead, with a distance gate, and check the transferred power:
 
 ```python
 src = ih_thermal.EMHeatSource("q.sol", "em.vol")   # boundaries, P_wp_W
-rec = src.transfer(thermal_mesh, ["heated"], gf_thermal_q,
+rec = src.Transfer(thermal_mesh, ["heated"], gf_thermal_q,
                    power_tolerance=0.02)           # raises when off-surface
 ```
 

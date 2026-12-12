@@ -436,7 +436,7 @@ class SurfaceP1Field:
         """Integral of the P1 interpolant of ``|q|`` (normalisation scale)."""
         return _p1_surface_power(self.points, self.tris, np.abs(self.values))
 
-    def locate(self, query: np.ndarray):
+    def Locate(self, query: np.ndarray):
         """Return (triangle index, barycentric, distance) for each query."""
         q = np.asarray(query, float)
         _, cand = self._tree.query(q, k=self._k)
@@ -458,7 +458,7 @@ class SurfaceP1Field:
     def Evaluate(self, query: np.ndarray, *, max_distance: float,
                  what: str = "target points"):
         """Interpolate at ``query``; returns (values, distances)."""
-        t, lam, d = self.locate(query)
+        t, lam, d = self.Locate(query)
         bad = d > max_distance
         if np.any(bad):
             worst = np.argsort(d)[::-1][:5]
@@ -782,7 +782,7 @@ class AxisymmetricSurfaceProfile:
         return chains
 
     # -- evaluation ---------------------------------------------------------
-    def locate(self, rz: np.ndarray):
+    def Locate(self, rz: np.ndarray):
         d, idx = self._tree.query(np.asarray(rz, float))
         return self._dense_chain[idx], self._dense_s[idx], d
 
@@ -791,7 +791,7 @@ class AxisymmetricSurfaceProfile:
         """Profile value at meridian points ``rz``; returns (values, dist)."""
         rz = np.asarray(rz, float)
         tol = self.axisymmetry_tolerance if max_distance is None else max_distance
-        chain, s, d = self.locate(rz)
+        chain, s, d = self.Locate(rz)
         bad = d > tol
         if np.any(bad):
             worst = int(np.argmax(d))
@@ -815,7 +815,7 @@ class AxisymmetricSurfaceProfile:
         return self.Evaluate(_to_meridian(np.asarray(xyz, float), self.axis),
                              **kwargs)
 
-    def audit(self) -> dict:
+    def Audit(self) -> dict:
         return {
             "method": "exact-meridian-bin-integration",
             "axis": self.axis,
@@ -1019,7 +1019,7 @@ class EMHeatSource:
                 axis=axis, bin_width=bin_width,
                 axisymmetry_tolerance=self.transfer_tolerance)
 
-    def transfer(self, target_mesh, heat_names, gf_target, *,
+    def Transfer(self, target_mesh, heat_names, gf_target, *,
                  power_tolerance, theta: float = 0.0, weight=None,
                  meridian: bool = False) -> dict:
         """Write the source onto the thermal heat-flux vertices and gate it.
@@ -1073,7 +1073,7 @@ class EMHeatSource:
         return self.profile.Evaluate(np.asarray(rz, float),
                                      what="axisymmetric heat-flux vertices")
 
-    def audit(self) -> dict:
+    def Audit(self) -> dict:
         out = {
             "mode": self.mode,
             "qsurf_sol": self.qsurf_sol.replace("\\", "/"),
@@ -1089,7 +1089,7 @@ class EMHeatSource:
             "source_h_median_m": self.surface.h_median,
         }
         if self.profile is not None:
-            out["phi_average"] = self.profile.audit()
+            out["phi_average"] = self.profile.Audit()
         return out
 
 
@@ -1234,7 +1234,7 @@ class RotatingSurfaceSource:
         vals, records = [], []
         for ang, src, theta in knots:
             try:
-                rec = src.transfer(target_mesh, heat_names, gf_target,
+                rec = src.Transfer(target_mesh, heat_names, gf_target,
                                    power_tolerance=power_tolerance,
                                    theta=theta)
             except ValueError as exc:
@@ -1273,7 +1273,7 @@ class RotatingSurfaceSource:
                                np.cumsum(self._seg, axis=0)])
         self._v_ext = v_ext
         self.build_s = time.perf_counter() - t0
-        self.at(self.angles[0])
+        self.At(self.angles[0])
 
     # -- evaluation ---------------------------------------------------------
     def _locate(self, theta):
@@ -1302,20 +1302,20 @@ class RotatingSurfaceSource:
         vec[:] = 0.0
         vec[self.vnrs] = values
 
-    def at(self, theta):
+    def At(self, theta):
         self._write(self._value(theta))
 
-    def average(self, theta0, theta1):
+    def Average(self, theta0, theta1):
         """Write the time average over body angles ``theta0 .. theta1``."""
         if theta1 < theta0:
             raise ValueError("theta1 must not precede theta0")
         if theta1 - theta0 <= 1e-15 * self.period:
-            self.at(theta0)
+            self.At(theta0)
             return
         self._write((self._integral(theta1) - self._integral(theta0))
                     / (theta1 - theta0))
 
-    def audit(self) -> dict:
+    def Audit(self) -> dict:
         return {"kind": self.kind, "axis": self.axis,
                 "state_period_rad": self.state_period, "n_fold": self.n_fold,
                 "knots": int(len(self.angles)),
@@ -1508,7 +1508,7 @@ class TemperatureDependentSource:
         self.gf_damping = gf_damping
         self.dT_fd = float(dT_fd)
 
-    def values(self, T_vertices, *, record_temperature=True):
+    def Values(self, T_vertices, *, record_temperature=True):
         T = np.asarray(T_vertices, float)
         if record_temperature:
             self.T_surface_range = [min(self.T_surface_range[0], float(T.min())),
@@ -1517,21 +1517,21 @@ class TemperatureDependentSource:
                            np.broadcast_to(T[:, None], self.H.shape))
         return self.q_ref * num.mean(axis=1) * self.ratio_ref
 
-    def update(self, gfT, temperature_dofs):
+    def Update(self, gfT, temperature_dofs):
         T = np.asarray(gfT.vec.FV().NumPy())[temperature_dofs]
         vec = self.gf.vec.FV().NumPy()
-        q = self.values(T)
+        q = self.Values(T)
         vec[self.dofs] = q
         if self.gf_damping is not None:
             lo, hi = self.table.T[0], self.table.T[-1]
             Tp = np.minimum(T + self.dT_fd, hi)
             Tm = np.maximum(T - self.dT_fd, lo)
             span = np.maximum(Tp - Tm, 1e-12)
-            dq = (self.values(Tp, record_temperature=False)
-                  - self.values(Tm, record_temperature=False)) / span
+            dq = (self.Values(Tp, record_temperature=False)
+                  - self.Values(Tm, record_temperature=False)) / span
             self.gf_damping.vec.FV().NumPy()[self.dofs] = np.maximum(-dq, 0.0)
 
-    def audit(self) -> dict:
+    def Audit(self) -> dict:
         return {"model": "ratio-of-local-surface-impedance",
                 "table": self.table.table["path"].replace("\\", "/"),
                 "table_meta": self.table.table["meta"],

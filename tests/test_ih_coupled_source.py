@@ -38,7 +38,7 @@ def test_derivative_probes_do_not_expand_observed_surface_temperature(case):
     source = ih_thermal.TemperatureDependentSource(
         table, np.ones(fes.ndof), np.full((fes.ndof, 1), 5.), dofs, flux,
         T_ref=20., acknowledge_frozen_ht=True, gf_damping=damping, dT_fd=1.)
-    source.update(temperature, dofs)
+    source.Update(temperature, dofs)
     np.testing.assert_allclose(source.T_surface_range, [20., 20.])
     assert np.all(damping.vec.FV().NumPy() > 0.)
 

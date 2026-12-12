@@ -321,7 +321,7 @@ def _project_to_boundary(query, pts, facets):
         field = _it.SurfaceP1Field(np.c_[pts, np.zeros((len(pts), 3 - pts.shape[1]))]
                                    if pts.shape[1] < 3 else pts,
                                    facets, np.zeros(len(pts)))
-        tri, lam, d = field.locate(q)
+        tri, lam, d = field.Locate(q)
         a, b, c = field._abc
         cp = lam[:, :1] * a[tri] + lam[:, 1:2] * b[tri] + lam[:, 2:] * c[tri]
         return cp, d

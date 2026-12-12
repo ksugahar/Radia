@@ -109,7 +109,7 @@ def _solve_ih_axisym_coupled(mesh_path, *, workpiece, coils, frequency,
             if sigma is None or mu_r is None:
                 raise ValueError("give --em-material-table or both --sigma "
                                  "and --mu-r")
-            em_mat = C.EMMaterialTable.constant(float(sigma), float(mu_r))
+            em_mat = C.EMMaterialTable.Constant(float(sigma), float(mu_r))
         rho_v, cp_v, k_v = _resolve_material(material, rho, cp, k)
         if material_table:
             th_mat = ih_thermal_material.ThermalMaterial.FromCommaSeparatedValues(
@@ -119,7 +119,7 @@ def _solve_ih_axisym_coupled(mesh_path, *, workpiece, coils, frequency,
         else:
             if latent_heat:
                 raise ValueError("--latent-heat needs --material-table")
-            th_mat = ih_thermal_material.ThermalMaterial.constant(
+            th_mat = ih_thermal_material.ThermalMaterial.Constant(
                 rho_v, cp_v, k_v)
         conv_sel, conv_names = _resolve_boundary_role(
             mesh, convection_boundaries, "--convection-boundaries",

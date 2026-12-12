@@ -132,7 +132,7 @@ def route_a(mesh, frequency, current, dt, t_end, em_every):
     from radia import ih_heat_transient as iht
     from radia import ih_thermal_material as itm
     from ngsolve import TaskManager
-    th = itm.ThermalMaterial.constant(RHO, CP, K)
+    th = itm.ThermalMaterial.Constant(RHO, CP, K)
     t0 = time.time()
     with TaskManager():
         result, gfT, em = C.RunCoupled(

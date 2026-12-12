@@ -111,7 +111,7 @@ def test_a_turned_body_of_revolution_follows_the_fixed_coil(tmp_path):
     assert rot.kind == "turned-single-state" and len(rot.angles) >= 8
     pts, vn = _surface(mesh, q_cf, rot)
     for theta in (0.0, 0.3, math.pi / 2, 2.5, math.pi, 5.9):
-        rot.at(theta)
+        rot.At(theta)
         np.testing.assert_allclose(q_cf.vec.FV().NumPy()[vn],
                                    _exact(pts, theta), atol=0.03)
 
@@ -122,16 +122,16 @@ def test_a_step_applies_the_average_over_the_swept_angles(tmp_path):
     mesh = _cylinder()
     q_cf, rot = _single(tmp_path, mesh)
     pts, vn = _surface(mesh, q_cf, rot)
-    rot.average(0.0, 2 * math.pi)
+    rot.Average(0.0, 2 * math.pi)
     np.testing.assert_allclose(q_cf.vec.FV().NumPy()[vn], 2.0, atol=1e-3)
-    rot.average(4 * math.pi, 8 * math.pi)            # two revolutions
+    rot.Average(4 * math.pi, 8 * math.pi)            # two revolutions
     np.testing.assert_allclose(q_cf.vec.FV().NumPy()[vn], 2.0, atol=1e-3)
     for t0, t1 in ((0.2, 1.1), (5.5, 7.3), (1.0, 1.0 + 1e-3)):
-        rot.average(t0, t1)
+        rot.Average(t0, t1)
         np.testing.assert_allclose(q_cf.vec.FV().NumPy()[vn],
                                    _exact_average(pts, t0, t1), atol=0.03)
     with pytest.raises(ValueError, match="precede"):
-        rot.average(1.0, 0.5)
+        rot.Average(1.0, 0.5)
 
 
 def test_a_part_that_is_not_of_revolution_needs_rotor_states(tmp_path):
@@ -185,10 +185,10 @@ def test_rotor_states_of_a_four_fold_part(tmp_path):
     # interpolation of a cosine sampled every pi/8
     for theta, tol in [(a, 0.02) for a in angles] + [
             (math.pi / 2 + math.pi / 8, 0.02), (3.7, 0.08)]:
-        rot.at(theta)
+        rot.At(theta)
         np.testing.assert_allclose(gf.vec.FV().NumPy()[vn],
                                    _exact(pts, theta), atol=tol)
-    rot.average(0.0, 2 * math.pi)
+    rot.Average(0.0, 2 * math.pi)
     np.testing.assert_allclose(gf.vec.FV().NumPy()[vn], 2.0, atol=1e-2)
 
 
@@ -331,6 +331,6 @@ def test_body_frame_states_match_the_world_frame(tmp_path):
         axis="z", period=meta["period_rad"], frame="body")
     pts, vn = _surface(thermal, gf, rot)
     for theta in (angles[2], math.pi + angles[1], 3 * math.pi / 2):
-        rot.at(theta)
+        rot.At(theta)
         np.testing.assert_allclose(gf.vec.FV().NumPy()[vn],
                                    _exact(pts, theta), atol=0.02)
