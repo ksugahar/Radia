@@ -20,23 +20,23 @@ _panels_dir = os.path.abspath(_panels_dir)
 if _panels_dir not in sys.path:
     sys.path.insert(0, _panels_dir)
 
-from calc_common import progress, ComputeMain
+from calc_common import ReportProgress, ComputeMain
 
 
 class TestProgress:
     def test_writes_to_stderr(self, capsys):
-        progress("TEST", "hello world")
+        ReportProgress("TEST", "hello world")
         captured = capsys.readouterr()
         assert captured.out == ""
         assert "TEST:hello world\n" in captured.err
 
     def test_tag_and_message(self, capsys):
-        progress("MESH_READY", "42 elements")
+        ReportProgress("MESH_READY", "42 elements")
         captured = capsys.readouterr()
         assert "MESH_READY:42 elements\n" in captured.err
 
     def test_empty_message(self, capsys):
-        progress("TAG", "")
+        ReportProgress("TAG", "")
         captured = capsys.readouterr()
         assert "TAG:\n" in captured.err
 

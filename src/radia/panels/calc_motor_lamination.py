@@ -74,12 +74,12 @@ _this_dir = os.path.dirname(os.path.abspath(__file__))
 if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
-from calc_common import (MU_0, NU_0, SetupPaths, progress, ComputeMain, ApplyFiniteElementInverse)
+from calc_common import (MU_0, NU_0, SetupPaths, ReportProgress, ComputeMain, ApplyFiniteElementInverse)
 from radia.lamination import LaminatedEffectivePermeability
 
 
 def _log(msg):
-    progress("LAMINATION", msg)
+    ReportProgress("LAMINATION", msg)
 
 
 def SolveCellProblem(d_iron=0.35e-3, d_ins=0.05e-3,

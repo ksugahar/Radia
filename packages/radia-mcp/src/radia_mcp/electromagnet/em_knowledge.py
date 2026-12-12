@@ -364,13 +364,13 @@ not expected to agree inside the conductor.
 
 ## Cubit Panel Integration
 
-For the Accelerator Magnet panel, create a coil script with `build_coil()`:
+For the Accelerator Magnet panel, create a coil script with `BuildCoil()`:
 
 ```python
 # coil_dipole.py - loaded by the panel
 from radia.coil_builder import CoilBuilder
 
-def build_coil():
+def BuildCoil():
     mm = 1e-3
     coil = (CoilBuilder(current=2000)
         .SetStart([47.5*mm, 100*mm, 0])

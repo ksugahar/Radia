@@ -129,7 +129,7 @@ def main():
     if reference["mesh_result_sha256"] != sha256(report_path):
         raise RuntimeError("reference was produced on a different mesh contract")
 
-    coil, coil_manifest = rte.build_coil()
+    coil, coil_manifest = rte.BuildCoil()
     builder = helpers.build_builder()
     mesh = ng.Mesh(str(kelvin_vol))
     offset = np.asarray(DetectKelvinOffset(mesh), dtype=float)

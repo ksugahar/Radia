@@ -6,7 +6,7 @@ Two formulations:
   a      -- A-formulation vector potential (HCurl, eddy-current ready)
 
 User workflow:
-  1. Write coil Python script (defines build_coil() -> CoilBuilder)
+  1. Write coil Python script (defines BuildCoil() -> CoilBuilder)
   2. Write .jou to create iron yoke + air + mesh + named blocks
   3. Cubit's embedded toolbar exports and validates the .vol
   4. The Simulink block or MCP runner invokes this headless solver
@@ -66,14 +66,14 @@ if _this_dir not in sys.path:
 
 from calc_common import (MU_0, NU_0, SetupPaths,
                           AddPeriodicKelvin, DetectKelvinOffset,
-                          GetFluxDensityFieldStrengthCurve, progress, ComputeMain,
+                          GetFluxDensityFieldStrengthCurve, ReportProgress, ComputeMain,
                           EMMaterial, AddMaterialArguments, ApplyFiniteElementInverse)
 from radia.em_design import FEM_SOLVERS
 
 
 def _log(msg):
     """Write progress to stderr (panel reads these)."""
-    progress("ACCEL", msg)
+    ReportProgress("ACCEL", msg)
 
 
 def _select_accel_solver(solver, formulation, order, periodic, ndof):
@@ -132,9 +132,9 @@ def _elem_mat(mesh, materials):
 
 
 def _load_coil_script(script_path):
-    """Load coil script and call build_coil() -> CoilBuilder.
+    """Load coil script and call BuildCoil() -> CoilBuilder.
 
-    The script must define build_coil() returning a CoilBuilder instance.
+    The script must define BuildCoil() returning a CoilBuilder instance.
     """
     if not script_path or not os.path.exists(script_path):
         raise FileNotFoundError(f"Coil script not found: {script_path}")
@@ -142,7 +142,7 @@ def _load_coil_script(script_path):
     SetupPaths()
 
     # EM panel contract (2026-04-25): analytical coils are authored
-    # as a Python module exposing `build_coil() -> CoilBuilder`.
+    # as a Python module exposing `BuildCoil() -> CoilBuilder`.
     # STEP input is intentionally NOT supported here; it belongs to
     # the PEEC side (IH panel -> coil_from_cad.FilamentsFromStandardForTheExchangeOfProductModelData).
     # The separation is explicit: .py for Biot-Savart analytical,
@@ -151,7 +151,7 @@ def _load_coil_script(script_path):
     if ext in ('.step', '.stp'):
         raise ValueError(
             f"EM panel does not accept STEP coil inputs.  Use a Python "
-            f"module that defines `build_coil() -> CoilBuilder`.  "
+            f"module that defines `BuildCoil() -> CoilBuilder`.  "
             f"PEEC workflows (IH panel) accept STEP via peec_step.  "
             f"Got: {script_path}")
 
@@ -162,11 +162,11 @@ def _load_coil_script(script_path):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
 
-    if not hasattr(mod, 'build_coil'):
+    if not hasattr(mod, 'BuildCoil'):
         raise AttributeError(
-            f"Coil script must define build_coil() function: {script_path}")
+            f"Coil script must define BuildCoil() function: {script_path}")
 
-    coil = mod.build_coil()
+    coil = mod.BuildCoil()
     return coil
 
 
@@ -284,7 +284,7 @@ def SolveAcceleratorMagnet(coil_script="", vol_file="", formulation="omega",
     """Accelerator magnet solver (Omega-reduced or A-formulation).
 
     Args:
-        coil_script: Path to Python script with build_coil()
+        coil_script: Path to Python script with BuildCoil()
         vol_file: Netgen .vol file (exported by Cubit `export vol`
             or produced directly by Netgen; the .vol is the sole interface
             between Cubit and NGSolve per the Cubit/NGSolve separation
@@ -1108,7 +1108,7 @@ def BuildArgumentParser():
     parser = argparse.ArgumentParser(
         description="Accelerator magnet solver (Omega-reduced or A-formulation)")
     parser.add_argument("--coil-script", required=True,
-                        help="Python script with build_coil() -> CoilBuilder")
+                        help="Python script with BuildCoil() -> CoilBuilder")
     parser.add_argument("--vol", default="",
                         help="Netgen .vol file (sole interface between "
                              "Cubit and NGSolve per Cubit/NGSolve separation "

@@ -28,8 +28,8 @@ LINEAR_THRESHOLD_PCT = 10.0
 CURVED_THRESHOLD_PCT = 1.0
 
 
-def find_cubit_bin():
-    from radia.cubit_locator import find_cubit_bin as locate
+def FindCubitBinary():
+    from radia.cubit_locator import FindCubitBinary as locate
 
     bin_dir = locate()
     if bin_dir is None:
@@ -86,7 +86,7 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, default=SCRIPT_DIR / "output")
     parser.add_argument("--play", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
-    cubit_bin = (args.cubit_bin or find_cubit_bin()).resolve()
+    cubit_bin = (args.cubit_bin or FindCubitBinary()).resolve()
     if args.play:
         return play_journal(cubit_bin, args.play, args.out)
     args.out.mkdir(parents=True, exist_ok=True)

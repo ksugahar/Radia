@@ -8,7 +8,7 @@ Locks the topology engine that replaced the Gmsh computeHomology dependency:
   * the gmsh-free CohomologyCutSolver.SetupFromMesh path runs and returns b1 (no gmsh import).
 
 NGSolve + Netgen required (importorskip).  b1 is an integer topological invariant (mesh-robust); the
-circulation / determinant checks use bands because meshing is non-deterministic.
+Circulation / determinant checks use bands because meshing is non-deterministic.
 """
 import numpy as np
 import pytest
@@ -19,7 +19,7 @@ pytest.importorskip("netgen.occ")
 import ngsolve as ng  # noqa: E402
 from netgen.occ import Box, Cylinder, Pnt, Dir, OCCGeometry  # noqa: E402
 
-from radia.cohomology import BettiNumbers, CohomologyBasis, circulation  # noqa: E402
+from radia.cohomology import BettiNumbers, CohomologyBasis, Circulation  # noqa: E402
 
 _AX = Dir(0, 0, 1)
 
@@ -55,7 +55,7 @@ def test_betti1_solid_washer_two_hole():
 
 
 def test_washer_cut_basis_curlfree_unit_circulation():
-    """The washer cut function h_0 is curl-free, has UNIT circulation around the hole, ~0 on a contractible
+    """The washer cut function h_0 is curl-free, has UNIT Circulation around the hole, ~0 on a contractible
     loop -- a genuine cohomology generator (one ampere-turn loop field)."""
     mesh = _washer()
     with ng.TaskManager():
@@ -64,21 +64,21 @@ def test_washer_cut_basis_curlfree_unit_circulation():
         h = basis[0]
         curl_rel = (np.sqrt(ng.Integrate(ng.InnerProduct(ng.curl(h), ng.curl(h)), mesh))
                     / np.sqrt(ng.Integrate(ng.InnerProduct(h, h), mesh)))
-        c_hole = circulation(h, mesh, 0.0, 0.0, 0.035)
-        c_contractible = circulation(h, mesh, 0.035, 0.0, 0.006)
+        c_hole = Circulation(h, mesh, 0.0, 0.0, 0.035)
+        c_contractible = Circulation(h, mesh, 0.035, 0.0, 0.006)
     assert curl_rel < 1e-6, f"cut basis not curl-free: ||curl h||/||h|| = {curl_rel:.2e}"
     assert abs(abs(c_hole) - 1.0) < 0.05, f"circulation around the hole not unit: {c_hole:.4f}"
     assert abs(c_contractible) < 1e-2, f"circulation on a contractible loop not ~0: {c_contractible:.2e}"
 
 
 def test_two_hole_period_matrix_nonsingular():
-    """Two holes -> the 2x2 period matrix (circulation of each cut around each hole) is NON-SINGULAR:
+    """Two holes -> the 2x2 period matrix (Circulation of each cut around each hole) is NON-SINGULAR:
     the cohomology basis spans H^1 and distinguishes the two loops."""
     mesh = _two_hole()
     with ng.TaskManager():
         basis, b1, _fes, _ctx, _loops = CohomologyBasis(mesh)
         assert b1 == 2
-        P = np.array([[circulation(basis[k], mesh, cx, 0.0, 0.026) for cx in (-0.04, 0.04)]
+        P = np.array([[Circulation(basis[k], mesh, cx, 0.0, 0.026) for cx in (-0.04, 0.04)]
                       for k in range(2)])
     assert abs(np.linalg.det(P)) > 0.1, f"period matrix singular (holes not separated):\n{P}"
 

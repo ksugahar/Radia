@@ -46,9 +46,9 @@ def _init_cubit():
     load order (radia_mcp.cubit.vol_export): Netgen runtime first, then Cubit."""
     import ngsolve  # noqa: F401
     import netgen
-    from radia.cubit_locator import find_cubit_bin
+    from radia.cubit_locator import FindCubitBinary
 
-    cubit_bin = find_cubit_bin()
+    cubit_bin = FindCubitBinary()
     if cubit_bin is None:
         raise SystemExit("Cubit not found: set CUBIT_BIN_DIR")
     os.add_dll_directory(os.path.dirname(netgen.__file__))

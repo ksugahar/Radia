@@ -75,7 +75,7 @@ def Bz_loop_analytic(z, R, NI_amp):
     return mu0 * NI_amp * R**2 / (2.0 * (R**2 + z**2) ** 1.5)
 
 
-def build_coil():
+def BuildCoil():
     """Thin circular filament loop in the z=0 plane, axis = z, carrying the
     total peak amp-turns NI.  A single multi-turn loop is the exact analogue
     of the on-axis analytic formula (turns are co-located, thin coil)."""
@@ -117,7 +117,7 @@ def main():
     print(f"freq:    f = {F_HZ/1e3:.1f} kHz")
 
     try:
-        coil = build_coil()
+        coil = BuildCoil()
 
         # ============================================================
         # CHECK 1: Radia on-axis field vs analytic single-loop formula

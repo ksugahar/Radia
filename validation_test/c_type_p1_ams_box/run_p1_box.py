@@ -1203,7 +1203,7 @@ def run(options) -> dict:
     mesh = ng.Mesh(str(options.vol.resolve()))
     mesh_load_s = time.perf_counter() - t0
     contract = check_mesh_contract(options.vol.resolve(), mesh)
-    coil, coil_manifest = adapters.build_coil()
+    coil, coil_manifest = adapters.BuildCoil()
     points = adapters.observation_points()
     for point in points:
         if not mesh(*map(float, point)):

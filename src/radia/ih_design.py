@@ -131,7 +131,7 @@ def ComputeScript(name: str, panels_dir: str | Path | None = None) -> str:
     return str(base / name)
 
 
-def msh_output(base_path: str | Path, suffix: str) -> str:
+def GmshMeshOutput(base_path: str | Path, suffix: str) -> str:
     base = Path(base_path) if base_path else Path("output")
     return str(base.with_suffix("")) + suffix + ".msh"
 
@@ -562,7 +562,7 @@ class IHDesignSpec:
             "--frequency", self.frequency,
             "--current", self.current,
             "--coil-sigma", self.coil_sigma,
-            "--msh-output", msh_output(coil_in, "_peec_ind"),
+            "--msh-output", GmshMeshOutput(coil_in, "_peec_ind"),
             "--output", JavaScriptObjectNotationOutput(coil_in, "_peec_ind"),
         ]
         if coil_solver == "peec":
@@ -595,7 +595,7 @@ class IHDesignSpec:
             "--mu-r", self.mu_r,
             "--impedance-model", self._impedance_model_cli(),
             "--h1-order", str(self.fes_order),
-            "--msh-output", msh_output(vol_path, "_peec_bem"),
+            "--msh-output", GmshMeshOutput(vol_path, "_peec_bem"),
             "--output", JavaScriptObjectNotationOutput(vol_path, "_peec_bem"),
         ]
         if coil_solver == "peec":
@@ -643,7 +643,7 @@ class IHDesignSpec:
             "--half-thickness", self.half_thickness,
             "--mu-r", self.mu_r,
             "--coupling-mode", "strong",
-            "--msh-output", msh_output(vol_path, "_bema_bem_strong"),
+            "--msh-output", GmshMeshOutput(vol_path, "_bema_bem_strong"),
             "--output", JavaScriptObjectNotationOutput(vol_path, "_bema_bem_strong"),
         ]
 
@@ -675,7 +675,7 @@ class IHDesignSpec:
             "--peec-nhinc", str(self.peec_nhinc),
             "--peec-n-peri", str(self.peec_n_peri),
             "--require-kelvin",
-            "--msh-output", msh_output(vol_path, "_fem_kelvin"),
+            "--msh-output", GmshMeshOutput(vol_path, "_fem_kelvin"),
             "--output", JavaScriptObjectNotationOutput(vol_path, "_fem_kelvin"),
         ]
         self._append_esim_args(cmd, include_anderson=False, kelvin=True)
@@ -705,7 +705,7 @@ class IHDesignSpec:
             "--coil-mat", "coil",
             "--impedance-model", self._impedance_model_cli(),
             "--require-kelvin",
-            "--msh-output", msh_output(vol_path, "_fem_full"),
+            "--msh-output", GmshMeshOutput(vol_path, "_fem_full"),
             "--output", JavaScriptObjectNotationOutput(vol_path, "_fem_full"),
         ]
         self._append_esim_args(cmd, include_anderson=False, kelvin=False)
@@ -821,7 +821,7 @@ class IHDesignSpec:
             "--linear-solver", self.linear_solver,
             "--fes-order", str(thermal_fes_order),
             "--rotation-rpm", str(rotation_rpm),
-            "--msh-output", msh_output(wp, "_heat"),
+            "--msh-output", GmshMeshOutput(wp, "_heat"),
             "--output", JavaScriptObjectNotationOutput(wp, "_heat"),
         ]
 

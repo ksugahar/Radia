@@ -41,7 +41,7 @@ if SRC_RADIA not in sys.path:
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-from calc_common import ApplyFiniteElementInverse, ComputeMain, progress
+from calc_common import ApplyFiniteElementInverse, ComputeMain, ReportProgress
 from em_material import EMMaterial, MU_0
 
 NU_0 = 1.0 / MU_0
@@ -189,7 +189,7 @@ def _tree_gauged_free_dofs(mesh, fesA, fes, ground_bnds, contract_bnd,
     free = BitArray(fes.FreeDofs())
     for d in tree:  # A is the first component, so its DOF numbers are global
         free[d] = False
-    progress("FEM", f"tree gauge: {len(tree)} edge DOFs fixed")
+    ReportProgress("FEM", f"tree gauge: {len(tree)} edge DOFs fixed")
     return free
 
 def SolveFiniteElementCoilMesh(vol, frequency, I_target,
@@ -253,13 +253,13 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
     # Non-magnetic coil convention (Cu/Al only -- coil_mu_r=1).
     coil_delta = math.sqrt(2.0 / (omega * MU_0 * coil_sigma))
 
-    progress("FEM", f"load {os.path.basename(vol)}")
+    ReportProgress("FEM", f"load {os.path.basename(vol)}")
     t0 = time.perf_counter()
     mesh = Mesh(vol)
     materials = mesh.GetMaterials()
     boundaries = set(mesh.GetBoundaries())
     t_load = time.perf_counter() - t0
-    progress("FEM", f"ne={mesh.ne} mats={set(materials)} ({t_load:.1f}s)")
+    ReportProgress("FEM", f"ne={mesh.ne} mats={set(materials)} ({t_load:.1f}s)")
 
     # Validate required labels
     if coil_mat not in materials:
@@ -290,7 +290,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
             if n_coil >= 200:
                 break
     if coil_h_max > coil_delta:
-        progress("FEM",
+        ReportProgress("FEM",
                  f"WARN coil h_max={coil_h_max*1e3:.2f} mm > "
                  f"delta={coil_delta*1e3:.2f} mm; skin effect under-resolved")
 
@@ -316,7 +316,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
         if kelvin_pairs["source"] == "post_hoc":
             mesh = Mesh(mesh.ngmesh)  # new point pairs: rebuild the topology
         has_kelvin_periodic = True
-        progress("FEM",
+        ReportProgress("FEM",
                  f"Kelvin R={a_kelvin*1e3:.1f}mm periodic={has_kelvin_periodic}")
 
     # nu per material: NU_0 everywhere; Kelvin exterior gets (rho'/a_k)^2.
@@ -353,7 +353,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
     (A, phi), (N, psi) = fes.TnT()
     free_dofs = _tree_gauged_free_dofs(
         mesh, fesA, fes, (source_bnd, sink_bnd), sibc_bnd)
-    progress("FEM", f"ndof={fes.ndof} (A:{fesA.ndof} + phi:{fesPhi.ndof})")
+    ReportProgress("FEM", f"ndof={fes.ndof} (A:{fesA.ndof} + phi:{fesPhi.ndof})")
 
     # Bilinear form pieces (Robin term depends on Z_s_wp and is rebuilt
     # per Karl iteration; everything else is geometry/material-only and
@@ -404,7 +404,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
         mask_gf.Set(CF(1.0), definedon=wp_region)
         bnd_mask = np.asarray(mask_gf.vec.FV().NumPy()) > 0.5
         n_bnd_dofs = int(bnd_mask.sum())
-        progress("FEM",
+        ReportProgress("FEM",
             f"PER_PANEL: wp surface H1 dofs={n_bnd_dofs}")
     else:
         fes_Zs = None
@@ -427,12 +427,12 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
         n_iter_done = iteration + 1
         if gf_Zs is not None:
             robin_wp = s / gf_Zs  # CF
-            progress("FEM",
+            ReportProgress("FEM",
                 f"assemble A-V (iter {iteration}, per-panel, "
                 f"<|Z_s|>={float(np.mean(np.abs(np.asarray(gf_Zs.vec.FV().NumPy())[bnd_mask]))):.3e})")
         else:
             robin_wp = s / Z_s_wp
-            progress("FEM",
+            ReportProgress("FEM",
                 f"assemble A-V (iter {iteration}, Z_s={Z_s_wp:.3e})")
         t0 = time.perf_counter()
         a_bf = _assemble_a_bf(robin_wp)
@@ -443,7 +443,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
         gfu.vec[:] = 0
         gf_phi.Set(CF(1), definedon=mesh.Boundaries(source_bnd))
 
-        progress("FEM", f"solve ({solver}, iter {iteration})")
+        ReportProgress("FEM", f"solve ({solver}, iter {iteration})")
         t0 = time.perf_counter()
         with TaskManager():
             rhs = gfu.vec.CreateVector()
@@ -472,7 +472,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
         gfu.vec.data = complex(scale) * gfu.vec
 
         if esim_solver is None:
-            progress("FEM",
+            ReportProgress("FEM",
                 f"solved ({t_solve_iter:.1f}s, I_out={abs(I_out_pre):.4e})")
             break
 
@@ -540,7 +540,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
                 "dZ_max": dZ,
                 "t_solve": float(t_solve_iter),
             })
-            progress("FEM",
+            ReportProgress("FEM",
                 f"ESIM:ITER {iteration} per-panel "
                 f"<|Z_s|>={np.mean(Zabs):.4e} "
                 f"<H_t>={np.mean(Ht_amp):.2f} "
@@ -561,7 +561,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
                 "dZ": float(dZ),
                 "t_solve": float(t_solve_iter),
             })
-            progress("FEM",
+            ReportProgress("FEM",
                 f"ESIM:ITER {iteration} |Z_s|={abs(Z_s_wp):.4e} "
                 f"H_t={H_t_rms_iter:.2f} dZ={dZ:.4e} "
                 f"t={t_asm_iter+t_solve_iter:.1f}s")
@@ -571,12 +571,12 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
         # dZ we just computed is the only result available.
         if dZ < esim_tol and (iteration > 0 or esim_max_iter <= 1):
             esim_converged = True
-            progress("FEM", f"ESIM:CONVERGED iter={iteration}")
+            ReportProgress("FEM", f"ESIM:CONVERGED iter={iteration}")
             break
     else:
         if esim_solver is not None:
             esim_converged = False
-            progress("FEM",
+            ReportProgress("FEM",
                 f"ESIM:NOT-CONVERGED after {max_iter} iter "
                 f"(dZ={dZ:.4e} > tol={esim_tol:.1e})")
     # After ESIM convergence, re-solve once at the converged Z_s so
@@ -584,10 +584,10 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
     # gfu that produced the final Karl Z_s.
     if esim_solver is not None:
         if gf_Zs is not None:
-            progress("FEM", f"final re-solve at Z_s (per-panel)")
+            ReportProgress("FEM", f"final re-solve at Z_s (per-panel)")
             robin_final = s / gf_Zs
         else:
-            progress("FEM", f"final re-solve at Z_s={Z_s_wp:.3e}")
+            ReportProgress("FEM", f"final re-solve at Z_s={Z_s_wp:.3e}")
             robin_final = s / Z_s_wp
         t0 = time.perf_counter()
         a_bf = _assemble_a_bf(robin_final)
@@ -612,7 +612,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
         scale = complex(I_target) / I_out_pre
         gfu.vec.data = complex(scale) * gfu.vec
 
-    progress("FEM",
+    ReportProgress("FEM",
         f"FEM total (asm {t_asm:.1f}s + solve {t_solve:.1f}s "
         f"over {n_iter_done} iter)")
 
@@ -652,7 +652,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
     P_coil = 0.5 / coil_sigma * float(Integrate(
         J_sq, mesh, definedon=mesh.Materials(coil_mat),
         order=10).real)
-    progress("FEM",
+    ReportProgress("FEM",
              f"P_coil (volumetric |J|^2/sigma) = {P_coil:.3e} W")
 
     P_total = P_coil + P_wp
@@ -704,7 +704,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
             else:
                 q_surf_max = 0.0
                 q_surf_p95 = 0.0
-            progress("FEM",
+            ReportProgress("FEM",
                      f"Q_SURF max={q_surf_max:.3e} mean={q_surf_mean:.3e} "
                      f"p95={q_surf_p95:.3e} W/m^2 "
                      f"(P_check={P_total_check:.4e} vs P_total={P_total:.4e})")
@@ -722,7 +722,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
             gf_J.vec[:] = 0
             gf_J.Set(J_mag_cf, definedon=wp_region)
         except Exception as e:
-            progress("FEM",
+            ReportProgress("FEM",
                      f"J_SURF scalar gen failed: {type(e).__name__}: {e}")
         try:
             n_bnd_v = specialcf.normal(3)
@@ -740,7 +740,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
             gf_J_vec.vec[:] = 0
             gf_J_vec.Set(J_s_re_cf, definedon=wp_region)
         except Exception as e:
-            progress("FEM",
+            ReportProgress("FEM",
                      f"J_SURF vector gen failed: {type(e).__name__}: {e}")
             gf_J_vec = None
         # Save .vol + .sol pairs and build the GMSH .msh via ConvertNetgenVolumeMeshToGmshMesh.
@@ -808,7 +808,7 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
                      "fes_dim": 3, "name": "J_surf_vec", "ncomp": 3})
             ConvertNetgenVolumeMeshToGmshMesh(msh_output, vol_B, sol_entries)
             gmsh_file = msh_output
-            progress("FEM",
+            ReportProgress("FEM",
                      f"GMSH wrote {_os.path.basename(msh_output)} "
                      f"({len(sol_entries)} views: "
                      f"{', '.join(e['name'] for e in sol_entries)})")

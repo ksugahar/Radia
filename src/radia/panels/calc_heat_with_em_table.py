@@ -88,7 +88,7 @@ _panels_dir = os.path.dirname(os.path.abspath(__file__))
 if _panels_dir not in sys.path:
     sys.path.insert(0, _panels_dir)
 
-from calc_common import SetupPaths, progress, ComputeMain  # noqa: E402
+from calc_common import SetupPaths, ReportProgress, ComputeMain  # noqa: E402
 from em_table import LoadElectromagneticTable, InterpolateSurfaceHeatFlux  # noqa: E402
 from calc_heat import (  # noqa: E402
     SIGMA_SB,
@@ -104,7 +104,7 @@ from calc_heat import (  # noqa: E402
 
 
 def _log(msg):
-    progress("HEAT_EMTAB", msg)
+    ReportProgress("HEAT_EMTAB", msg)
 
 
 def _load_current_trajectory(scalar_val, csv_path):

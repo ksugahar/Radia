@@ -5,12 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 
 
-def panels_dir() -> Path:
+def PanelsDirectory() -> Path:
     return Path(__file__).resolve().parent / "panels"
 
 
 def ComputeScript(name: str, panel_dir: str | Path | None = None) -> str:
-    base = Path(panel_dir) if panel_dir is not None else panels_dir()
+    base = Path(panel_dir) if panel_dir is not None else PanelsDirectory()
     return str(base / name)
 
 
@@ -19,7 +19,7 @@ def _with_suffix(base_path: str | Path, suffix: str, ext: str) -> str:
     return str(base.with_suffix("")) + suffix + ext
 
 
-def msh_output(base_path: str | Path, suffix: str) -> str:
+def GmshMeshOutput(base_path: str | Path, suffix: str) -> str:
     return _with_suffix(base_path, suffix, ".msh")
 
 

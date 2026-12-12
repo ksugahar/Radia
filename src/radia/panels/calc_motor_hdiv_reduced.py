@@ -12,7 +12,7 @@ _this_dir = os.path.dirname(os.path.abspath(__file__))
 if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
-from calc_common import ComputeMain, progress, SetupPaths  # noqa: E402
+from calc_common import ComputeMain, ReportProgress, SetupPaths  # noqa: E402
 
 
 def _solve_motor_hdiv_reduced(
@@ -49,12 +49,12 @@ def _solve_motor_hdiv_reduced(
     rotor_angles = np.radians(np.linspace(
         rotor_angle_start_deg, rotor_angle_stop_deg, rotor_angle_steps))
 
-    progress("MOTOR-HDIV", f"mesh={vol_file}, elements={mesh.ne}")
+    ReportProgress("MOTOR-HDIV", f"mesh={vol_file}, elements={mesh.ne}")
     with ng.TaskManager():
         motor = HDivReducedMotor(
             mesh, mu_r, stack_length=stack_length,
             center=(center_x, center_y), eta=eta, order=order)
-        progress(
+        ReportProgress(
             "MOTOR-HDIV",
             f"Gram built once: ndof={motor.body.ndof}, charges={motor.body.n_charge}")
         result = motor.sweep(

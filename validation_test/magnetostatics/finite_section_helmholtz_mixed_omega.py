@@ -29,7 +29,7 @@ def exact_bz(z_m: float, order: int = 96) -> float:
     return float(0.5 * MU0 * CURRENT_DENSITY * 0.25 * (R_OUTER - R_INNER) * (Z_OUTER - Z_INNER) * np.sum(weight * kernel))
 
 
-def build_coil():
+def BuildCoil():
     import radia
     from radia.coil_builder import CoilBuilder
 
@@ -84,7 +84,7 @@ def solve(maxh: float, order: int) -> dict:
     from radia.kelvin_solver import ProjectSourceInterfacePotential, SolveMagnetostaticMixedTotalReducedOmegaKelvin
 
     started = time.perf_counter()
-    coil = build_coil()
+    coil = BuildCoil()
     mesh = build_mesh(maxh)
     source = radia.FieldCoefficient(coil, "h")
     with ng.TaskManager():

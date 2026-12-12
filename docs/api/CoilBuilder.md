@@ -199,13 +199,13 @@ CoilBuilder works with Cubit via the `coil` APREPRO command:
 coil "script.py" [output "path.step"] [noimport]
 ```
 
-The script must define a `build_coil()` function returning a `CoilBuilder` instance:
+The script must define a `BuildCoil()` function returning a `CoilBuilder` instance:
 
 ```python
 # my_coil.py
 from coil_builder import CoilBuilder
 
-def build_coil():
+def BuildCoil():
     mm = 1e-3
     return (CoilBuilder(current=2000)
         .SetStart([0, 0.13, 0])

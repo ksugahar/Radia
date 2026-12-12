@@ -11,7 +11,7 @@ from .panel_design_common import (
     _append_value,
     ComputeScript,
     JavaScriptObjectNotationOutput,
-    msh_output,
+    GmshMeshOutput,
 )
 
 
@@ -136,7 +136,7 @@ class EMDesignSpec:
             "--tol", str(self.tol),
             "--relax", str(self.relax),
             "--solver", self.solver,
-            "--msh-output", msh_output(stem, "_emfem"),
+            "--msh-output", GmshMeshOutput(stem, "_emfem"),
             "--output", JavaScriptObjectNotationOutput(stem, "_emfem"),
         ]
         _append_value(cmd, "--vol", self.vol)
@@ -166,7 +166,7 @@ class EMDesignSpec:
             "--coil-script", self.coil_script,
             "--hdiv-order", str(self.fes_order),
             "--demag-backend", self.demag_backend,
-            "--msh-output", msh_output(stem, "_hdiv"),
+            "--msh-output", GmshMeshOutput(stem, "_hdiv"),
             "--output", JavaScriptObjectNotationOutput(stem, "_hdiv"),
         ]
         _append_value(cmd, "--vol", self.vol)
@@ -186,7 +186,7 @@ class EMDesignSpec:
             "--H0", str(self.h0),
             "--field-axis", self.field_axis,
             "--R-kelvin", str(self.r_kelvin),
-            "--msh-output", msh_output(self.vol, "_kelvin_bench"),
+            "--msh-output", GmshMeshOutput(self.vol, "_kelvin_bench"),
             "--output", JavaScriptObjectNotationOutput(self.vol, "_kelvin_bench"),
         ]
 
@@ -199,6 +199,6 @@ class EMDesignSpec:
             "--mu-r", str(self.clebsch_mu_r),
             "--maxh", str(self.clebsch_maxh),
             "--fes-order", str(self.clebsch_fes_order),
-            "--msh-output", msh_output(stem, "_clebsch"),
+            "--msh-output", GmshMeshOutput(stem, "_clebsch"),
             "--output", JavaScriptObjectNotationOutput(stem, "_clebsch"),
         ]

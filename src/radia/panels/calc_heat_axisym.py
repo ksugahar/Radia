@@ -49,7 +49,7 @@ _this_dir = os.path.dirname(os.path.abspath(__file__))
 if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
-from calc_common import SetupPaths, progress, ComputeMain  # noqa: E402
+from calc_common import SetupPaths, ReportProgress, ComputeMain  # noqa: E402
 
 # Axisym shares its thermal preset table with the 3D solver.
 from calc_heat import (  # noqa: E402
@@ -69,7 +69,7 @@ from calc_heat import (  # noqa: E402
 
 
 def _log(msg):
-    progress("HEAT_AXI", msg)
+    ReportProgress("HEAT_AXI", msg)
 
 
 def _reject_axis_boundary_roles(mesh, role_specs):

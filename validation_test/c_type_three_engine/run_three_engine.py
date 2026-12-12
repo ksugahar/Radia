@@ -112,7 +112,7 @@ def read_checkpoint(path: Path, contract: dict[str, object]):
     )
 
 
-def build_coil() -> tuple[int, dict[str, object]]:
+def BuildCoil() -> tuple[int, dict[str, object]]:
     radius = 0.0225
     straight_x = 0.050
     straight_y = 0.0625
@@ -648,7 +648,7 @@ def main() -> None:
 
     nonlinear = options.mode == "nonlinear"
     material = np.loadtxt(options.bh_table, dtype=float)[:, :2].tolist() if nonlinear else options.mu_r
-    coil, coil_manifest = build_coil()
+    coil, coil_manifest = BuildCoil()
     points = observation_points()
     iron_mesh = ng.Mesh(str(iron_vol))
     kelvin_mesh = ng.Mesh(str(kelvin_vol))

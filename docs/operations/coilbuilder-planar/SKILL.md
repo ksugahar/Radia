@@ -7,7 +7,7 @@ description: Build checked CoilBuilder excitation models for planar and three-di
 
 Three-dimensional coils are part of the intended scope, including fusion toroidal-field, poloidal-field and nonplanar windings. Read [the spatial-coil contract](references/spatial-coils.md) before constructing a 3D model. Distinguish an existing spatial segment API from automatic conversion of an arbitrary 3D CAD winding: the latter is not implemented by the planar helper. Do not flatten a spatial winding into a plane to make the converter accept it.
 
-Use the executable [planar converter](scripts/planar_face_to_coilbuilder.py), not a fresh hand-written centerline approximation, for a constant-width planar ribbon with one hole and a perpendicular rectangular extrusion. It recognizes matched line/circle inner and outer boundaries and writes a portable `build_coil(ampere_turns_A=None)` Python module. Unsupported curves, ambiguous pairs, variable widths and non-tangent corners fail explicitly. Read [the source contract](references/source-contract.md) before using a converted source in a solver.
+Use the executable [planar converter](scripts/planar_face_to_coilbuilder.py), not a fresh hand-written centerline approximation, for a constant-width planar ribbon with one hole and a perpendicular rectangular extrusion. It recognizes matched line/circle inner and outer boundaries and writes a portable `BuildCoil(ampere_turns_A=None)` Python module. Unsupported curves, ambiguous pairs, variable widths and non-tangent corners fail explicitly. Read [the source contract](references/source-contract.md) before using a converted source in a solver.
 
 ## Netgen Python inputs
 
@@ -20,7 +20,7 @@ Call `face_to_coilbuilder(face, current_A=..., turns=..., extrusion_vector_m=...
 ## Gates and artifacts
 
 - Retain the conversion certificate: planarity, paired boundary error, coordinate snapping, reconstructed centerline error, closure, tangent continuity and section dimensions. Select a tolerance from the source's coordinate precision and the engineering acceptance; never increase it simply to hide a mismatch.
-- Export `build_coil()` using `write_builder_module`, reload it, and verify the current and closed path. Where available, use CoilBuilder's identity manifest and segment-overlap check. Confirm reconstructed boundary samples, analytic swept volume and primitive extents against the original; a matching centerline alone is insufficient. Treat inconsistent OCC Boolean masses as unverified, as described in the source contract.
+- Export `BuildCoil()` using `write_builder_module`, reload it, and verify the current and closed path. Where available, use CoilBuilder's identity manifest and segment-overlap check. Confirm reconstructed boundary samples, analytic swept volume and primitive extents against the original; a matching centerline alone is insufficient. Treat inconsistent OCC Boolean masses as unverified, as described in the source contract.
 - Compare the coil-only **vector** field at the solver's declared core and fringe points. Compare source refinement independently. Record the current-density convention and report every observation region; do not pass a core-only gate while claiming the entire field matches.
 - Only then use the same accepted CoilBuilder excitation in reduced-A, mixed total/reduced Omega and HDiv-MMM. Keep an FE-vacuum A split explicitly labeled as discrete equivalence; it is not a CoilBuilder source validation.
 

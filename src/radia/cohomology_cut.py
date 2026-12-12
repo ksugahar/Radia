@@ -5,15 +5,15 @@ Implements the total scalar potential formulation for magnetostatics:
     H = -grad(phi) + sum_k I_k h_k
 
 where phi is the scalar potential (H1), h_k are cohomology basis functions (HCurl, curl-free) with unit
-circulation around the k-th coil loop, and I_k = N_k * I_coil are the ampere-turns for each coil.
+Circulation around the k-th coil loop, and I_k = N_k * I_coil are the ampere-turns for each coil.
 
 The cohomology basis functions h_k are computed by the pure-Python ``radia.cohomology`` engine (no Gmsh, no
 .msh -> .vol transfer): given an NGSolve/Netgen mesh of the multiply-connected domain (air + iron, with each
-coil region left as a through-hole), it returns one curl-free, unit-circulation h_k per independent loop.
+coil region left as a through-hole), it returns one curl-free, unit-Circulation h_k per independent loop.
 Each h_k satisfies:
 
     curl(h_k) = 0                  (irrotational)
-    oint_{loop j} h_k . dl = delta_jk   (unit circulation around loop j)
+    oint_{loop j} h_k . dl = delta_jk   (unit Circulation around loop j)
 
 This eliminates the need for:
     - Biot-Savart source field computation
@@ -91,7 +91,7 @@ class CohomologyCutSolver:
             One test circle threading each coil.  When given (length must equal b1), the basis is recombined so
             that oint_{circle j} h_k = delta_jk -- i.e. h_j is tied to the j-th physical coil and NI_list[j] is
             its ampere-turns.  When None, the b1 cut functions come in the engine's natural (topological) order
-            with unit circulation around an internal homology-generator basis (fine for a single coil).
+            with unit Circulation around an internal homology-generator basis (fine for a single coil).
 
         Returns
         -------
@@ -99,7 +99,7 @@ class CohomologyCutSolver:
             Number of cohomology generators (= number of independent coil loops, b1).
         """
         from ngsolve import GridFunction
-        from radia.cohomology import CohomologyBasis, circulation
+        from radia.cohomology import CohomologyBasis, Circulation
 
         basis, b1, fes, _ctx, loops = CohomologyBasis(mesh)
         self._mesh = mesh
@@ -109,9 +109,9 @@ class CohomologyCutSolver:
             if len(loop_circles) != b1:
                 raise ValueError(
                     f"{len(loop_circles)} loop_circles supplied but b1={b1} cohomology generators were found")
-            # C[k][j] = circulation of basis[k] around test circle j; recombine h_j = sum_k a[k,j] basis[k]
+            # C[k][j] = Circulation of basis[k] around test circle j; recombine h_j = sum_k a[k,j] basis[k]
             # with a = inv(C^T) so that oint_{circle i} h_j = delta_ij (tie each cut to its physical coil).
-            C = np.array([[circulation(basis[k], mesh, *loop_circles[j]) for j in range(b1)]
+            C = np.array([[Circulation(basis[k], mesh, *loop_circles[j]) for j in range(b1)]
                           for k in range(b1)])
             a = np.linalg.inv(C.T)
             tied = []

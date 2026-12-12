@@ -21,7 +21,7 @@ import radia
 MU_0 = 4 * math.pi * 1e-7
 
 
-def build_coil(gap_deg, R=0.08, a=0.008, z=0.10, I=1000.0, nsec=200):
+def BuildCoil(gap_deg, R=0.08, a=0.008, z=0.10, I=1000.0, nsec=200):
     """Build an ArcCurrent coil with given gap angle."""
     radia._test_reset_registry()
     arc_deg = 360.0 - gap_deg
@@ -112,19 +112,19 @@ def main():
     ]
 
     # Test 1: Full circle (gap=0)
-    coil_full = build_coil(gap_deg=0.0)
+    coil_full = BuildCoil(gap_deg=0.0)
     check_grad_phi(coil_full, pts, label="Full circle (gap=0 deg)")
 
     # Test 2: Small gap (5 deg)
-    coil_5 = build_coil(gap_deg=5.0)
+    coil_5 = BuildCoil(gap_deg=5.0)
     check_grad_phi(coil_5, pts, label="Arc coil (gap=5 deg)")
 
     # Test 3: Large gap (30 deg)
-    coil_30 = build_coil(gap_deg=30.0)
+    coil_30 = BuildCoil(gap_deg=30.0)
     check_grad_phi(coil_30, pts, label="Arc coil (gap=30 deg)")
 
     # Test 4: Half ring (180 deg gap)
-    coil_180 = build_coil(gap_deg=180.0)
+    coil_180 = BuildCoil(gap_deg=180.0)
     check_grad_phi(coil_180, pts, label="Half ring (gap=180 deg)")
 
 

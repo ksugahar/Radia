@@ -65,7 +65,7 @@ def BuildArgumentParser() -> argparse.ArgumentParser:
     return p
 
 
-def run(args) -> dict:
+def Run(args) -> dict:
     """Design the volume coil; return the standard result dict.
 
     Heavy imports happen HERE, never at module top.  TaskManager is the FIRST
@@ -115,7 +115,7 @@ def run(args) -> dict:
 
 def Main():
     parser = BuildArgumentParser()
-    ComputeMain(run, parser)
+    ComputeMain(Run, parser)
 
 
 if __name__ == "__main__":

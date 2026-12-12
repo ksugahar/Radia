@@ -32,7 +32,7 @@ sys.path.insert(0, {radia_src!r})
 from coil_builder import CoilBuilder
 
 
-def build_coil():
+def BuildCoil():
     return (CoilBuilder(current={current})
             .SetStart([0.04, 0.0, 0.0])
             .SetCrossSection(0.004, 0.004)
@@ -91,7 +91,7 @@ def test_hdiv_panel_reports_the_production_solve(tmp_path, current):
     spec = importlib.util.spec_from_file_location("acceptance_coil", coil)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    source = radia.Compound(module.build_coil().ToRadia())
+    source = radia.Compound(module.BuildCoil().ToRadia())
     mesh = ngsolve.Mesh(str(vol))
     with ngsolve.TaskManager():
         direct = radia.Solve(mesh, H_ext=radia.FieldCoefficient(source, "h"), bh_table=bh_table)

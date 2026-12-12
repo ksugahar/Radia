@@ -83,7 +83,7 @@ for p in (SRC_RADIA, HERE):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from calc_common import ComputeMain, progress  # noqa: E402
+from calc_common import ComputeMain, ReportProgress  # noqa: E402
 
 
 MU_0 = 4.0e-7 * math.pi
@@ -216,7 +216,7 @@ def _solve_coil_peec(args):
       * I_fil : (K,) complex per-filament current at args.current
       * t_coil_s, n_filaments
     """
-    progress("PEEC", f"STEP -> perimeter filaments (n_peri={args.peec_n_peri})")
+    ReportProgress("PEEC", f"STEP -> perimeter filaments (n_peri={args.peec_n_peri})")
     from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
     from radia.peec_bundle import BuildLoopBundleImpedance, SolveLoopBundle
 
@@ -230,35 +230,35 @@ def _solve_coil_peec(args):
     seg_of_fil = topo["seg_of_filament"]
     solver = topo["solver"]
     t_topo = time.perf_counter() - t0
-    progress("PEEC", f"{len(paths)} filaments ({t_topo:.1f}s)")
+    ReportProgress("PEEC", f"{len(paths)} filaments ({t_topo:.1f}s)")
 
     model = _peec_cross_section_model(
         topo, args.coil_sigma, omega, args.peec_n_peri)
     Zs_fil = _peec_internal_impedance_per_filament(
         paths, model, args.peec_n_peri) if omega > 0.0 else None
     if Zs_fil is None:
-        progress("PEEC", "WARNING: cross-section model unavailable -- "
+        ReportProgress("PEEC", "WARNING: cross-section model unavailable -- "
                           "returning R_DC without skin correction.")
     else:
         from radia.analytical_formulas.conductor_impedance import (
-            skin_depth as _skin_depth,
+            SkinDepth as _skin_depth,
         )
         delta_m = _skin_depth(args.coil_sigma, omega)
         if model["name"] == "rectangular-dowell":
-            progress("PEEC",
+            ReportProgress("PEEC",
                 f"Dowell skin: {model['width_m'] * 1e3:.3f} x "
                 f"{model['thickness_m'] * 1e3:.3f} mm, "
                 f"delta={delta_m * 1e3:.3f} mm, "
                 f"t/(2 delta)={model['thickness_m'] / (2 * delta_m):.2f}")
         else:
-            progress("PEEC",
+            ReportProgress("PEEC",
                 f"Bessel skin: a={model['radius_m'] * 1e3:.3f} mm, "
                 f"delta={delta_m * 1e3:.3f} mm, "
                 f"a/delta={model['radius_m'] / delta_m:.2f}")
 
     use_prox = bool(getattr(args, "peec_proximity", True)) \
         and model is not None and model["perimeter_m"] > 0.0 and omega > 0
-    progress("PEEC",
+    ReportProgress("PEEC",
         f"Loop-bundle solve @ {args.frequency:.0f} Hz "
         f"({'proximity-iterative' if use_prox else 'self-only'}; "
         f"{model['name'] if model is not None else 'dc-only'})")
@@ -297,14 +297,14 @@ def _solve_coil_peec(args):
     L_coil = Z_coil.imag / omega if omega > 0 else 0.0
     R_coil = Z_coil.real
     if use_prox and proximity_info is not None:
-        progress("PEEC",
+        ReportProgress("PEEC",
             f"L_coil={L_coil * 1e9:.3f} nH, "
             f"R_coil={R_coil * 1e3:.4f} mΩ "
             f"(proximity {proximity_info['n_iter']} iter, "
             f"{'conv' if proximity_info['converged'] else 'NO-conv'}, "
             f"{t_peec:.1f}s)")
     else:
-        progress("PEEC", f"L_coil={L_coil * 1e9:.3f} nH, "
+        ReportProgress("PEEC", f"L_coil={L_coil * 1e9:.3f} nH, "
                           f"R_coil={R_coil * 1e3:.4f} mΩ ({t_peec:.1f}s)")
 
     out = {
@@ -342,7 +342,7 @@ def _solve_coil_fin_surface(args):
     """
     from radia.fin_surface_solver import SolveFinSurface
 
-    progress("FIN", f"STEP -> fin-graded surface PEEC "
+    ReportProgress("FIN", f"STEP -> fin-graded surface PEEC "
                     f"(n_lanes={args.fin_n_lanes or 'auto'}, "
                     f"n_stations={args.fin_n_stations or 'auto'}, "
                     f"grading={args.fin_lane_grading or 'auto'}, "
@@ -359,17 +359,17 @@ def _solve_coil_fin_surface(args):
     fin_stations = meta.get("fin_stations", [])
     chosen = sol["resolution"]
     origin = "measured" if sol["auto_resolution"] else "given"
-    progress("FIN", f"discretisation {origin}: n_lanes={chosen['n_lanes']}, "
+    ReportProgress("FIN", f"discretisation {origin}: n_lanes={chosen['n_lanes']}, "
                     f"n_stations={chosen['n_stations']}, "
                     f"n_outline={chosen['n_outline']}, "
                     f"tip_lanes={chosen['tip_lanes']}")
-    progress("FIN", f"L_coil={sol['L_external_H'] * 1e9:.3f} nH, "
+    ReportProgress("FIN", f"L_coil={sol['L_external_H'] * 1e9:.3f} nH, "
                     f"R_coil={sol['R_ohm'] * 1e3:.4f} mΩ, "
                     f"{sol['n_branches']} branches, fin on "
                     f"{len(fin_stations)}/{meta.get('n_stations', '?')} stations "
                     f"({t_fin:.1f}s)")
     if not fin_stations:
-        progress("FIN", "WARNING: no fin detected on any station -- the "
+        ReportProgress("FIN", "WARNING: no fin detected on any station -- the "
                         "fin-surface solver then reduces to a uniform-lane "
                         "surface PEEC; --coil-solver peec is the cheaper "
                         "choice for this geometry.")
@@ -401,7 +401,7 @@ def _solve_coil_fin_volume(args):
     """
     from radia.fin_volume import SolveFinVolume
 
-    progress("FIN", f"STEP -> volume-lattice PEEC (n_lanes={args.fin_n_lanes}, "
+    ReportProgress("FIN", f"STEP -> volume-lattice PEEC (n_lanes={args.fin_n_lanes}, "
                     f"n_layers={args.fin_n_layers}, n_stations={args.fin_n_stations}, "
                     f"route={args.fin_route})")
     t0 = time.perf_counter()
@@ -413,7 +413,7 @@ def _solve_coil_fin_volume(args):
         lane_grading=args.fin_lane_grading, tip_lanes=args.fin_tip_lanes,
         route=str(args.fin_route), prima_order=args.fin_prima_order)
     t_fin = time.perf_counter() - t0
-    progress("FIN", f"L_coil={sol['L_H'] * 1e9:.3f} nH, R_coil={sol['R_ohm'] * 1e3:.4f} mΩ, "
+    ReportProgress("FIN", f"L_coil={sol['L_H'] * 1e9:.3f} nH, R_coil={sol['R_ohm'] * 1e3:.4f} mΩ, "
                     f"{sol['n_branches']} bars, {sol['n_nodes']} nodes ({t_fin:.1f}s)")
     return {
         "source_type": "filament",
@@ -593,7 +593,7 @@ def _solve_coil_bem_a(args):
     # but tests and panels build a Namespace by hand) may predate the option;
     # RT0 is the historical default.
     coil_fes_order = int(getattr(args, "coil_fes_order", 0))
-    progress("BEMA", f"loading pre-meshed coil .vol: "
+    ReportProgress("BEMA", f"loading pre-meshed coil .vol: "
                        f"{os.path.basename(args.coil_vol)}")
     t0 = time.perf_counter()
     coil_mesh = _build_bema_coil_mesh(args)
@@ -604,7 +604,7 @@ def _solve_coil_bem_a(args):
     # (no CAD callback -> silently flat).  Recorded so a BEM-A result states
     # its geometry order the way the workpiece result does.
     coil_vol_curve_order = _detect_vol_curving_order(args.coil_vol)
-    progress("BEMA", f"coil .vol curve_order={coil_vol_curve_order} "
+    ReportProgress("BEMA", f"coil .vol curve_order={coil_vol_curve_order} "
                        f"(from {os.path.basename(args.coil_vol)}.json; "
                        f"1 = flat)")
     # We still extract verts/tris/masks for diagnostics + N_tris reporting.
@@ -616,7 +616,7 @@ def _solve_coil_bem_a(args):
             source_name=args.coil_source_name,
             sink_name=args.coil_sink_name)
     t_mesh = time.perf_counter() - t0
-    progress("BEMA",
+    ReportProgress("BEMA",
         f"coil nv={coil_mesh.nv} n_tris={len(coil_tris)} "
         f"src/snk={int(src_mask.sum())}/{int(snk_mask.sum())} "
         f"({t_mesh:.1f}s)")
@@ -637,7 +637,7 @@ def _solve_coil_bem_a(args):
         source_label=args.coil_source_name,
         sink_label=args.coil_sink_name)
     if path_info:
-        progress("BEMA",
+        ReportProgress("BEMA",
             f"source->sink current path {path_info['geodesic_m'] * 1e3:.1f} mm "
             f"({path_info['ratio']:.1f}x coil extent) -- OK")
 
@@ -679,7 +679,7 @@ def _solve_coil_bem_a(args):
         saddle = "lu" if len(coil_tris) < lu_cutoff else "cocr"
     # cocr / hacapk_cocr are passed straight through: the library solver
     # values are the same two names (dense vs HACApK-compressed SL matvec).
-    progress("BEMA",
+    ReportProgress("BEMA",
         f"ngsolve.bem impedance-EFIE solve (n_tris={len(coil_tris)}, "
         f"fes_order={coil_fes_order}, "
         f"Z_s={Z_s_coil_complex if omega > 0 else 'DC (vacuum L)'}, "
@@ -693,7 +693,7 @@ def _solve_coil_bem_a(args):
         solver=saddle,
         omega=omega,
         Z_s_complex=Z_s_coil_complex,
-        log_fn=progress,
+        log_fn=ReportProgress,
     )
     t_solve = time.perf_counter() - t0
     if "error" in res:
@@ -708,10 +708,10 @@ def _solve_coil_bem_a(args):
     coil_n_J = int(res.get("n_J", 0))
     coil_n_f = int(res.get("n_f", 0))
     coil_saddle_ndof = coil_n_J + coil_n_f - 1 if coil_n_J and coil_n_f else 0
-    progress("BEMA",
+    ReportProgress("BEMA",
         f"L_coil={L_coil * 1e9:.3f} nH, R_coil(SIBC)={R_coil * 1e3:.4f} mΩ "
         f"residual={residual:.2e} ({t_solve:.1f}s)")
-    progress("BEMA",
+    ReportProgress("BEMA",
         f"coil DoF: n_J={coil_n_J} (HDivSurface RT{coil_fes_order}, "
         f"compressed to the boundary), n_f={coil_n_f} "
         f"(SurfaceL2 P{max(0, coil_fes_order - 1)}), "
@@ -841,7 +841,7 @@ def _wp_genus_check(wp_mesh, tag="BEM"):
     chi = _surface_euler_characteristic(wp_mesh)
     genus = (2 - chi) // 2
     if chi != 2:
-        progress(tag, f"workpiece surface genus={genus} (Euler chi={chi}); "
+        ReportProgress(tag, f"workpiece surface genus={genus} (Euler chi={chi}); "
                       "the body solve resolves the circulating-current mode")
     return chi, genus
 
@@ -928,7 +928,7 @@ def _apply_wp_loop_dof(args, bem, phi_inc, Z_s_wp, omega, coil_data,
     screening = float(loop_out["P_total"]
                       / max(float(loop_out["P_frozen"]), 1e-300))
     regime = _loop_regime(alpha_deg)
-    progress("BEM",
+    ReportProgress("BEM",
         f"loop-DOF: alpha={abs(alpha):.4g} A "
         f"(phase {alpha_deg:+.1f} deg, {regime}), "
         f"P_wp {P_plain:.4e} -> {loop_out['P_total']:.4e} W "
@@ -1192,17 +1192,17 @@ def _save_weak_heat_fields(args, vol_mesh, wp_mesh, _wp_new_to_old, q_per_dof,
                                    "component": component, "phasor_pair": pair,
                                    **metadata})
                         incident_sol_paths[prefix + component] = path.replace("\\", "/")
-            progress("BEM",
+            ReportProgress("BEM",
                 f"wrote qsurf.sol on parent vol_mesh: "
                 f"{os.path.basename(sol_Q)} "
                 f"({n_matched}/{wp_mesh.nv} wp vertices mapped, "
                 f"em_vol={os.path.basename(qsurf_vol_path)})")
         except Exception as e:
             import traceback
-            progress("BEM",
+            ReportProgress("BEM",
                 f"qsurf.sol save failed: {type(e).__name__}: {e}")
             for line in traceback.format_exc().splitlines()[-4:]:
-                progress("BEM", f"  {line}")
+                ReportProgress("BEM", f"  {line}")
             raise RuntimeError("Failed to export solved SIBC heating field") from e
 
     return qsurf_sol_path, qsurf_vol_path, ht_sol_path, incident_sol_paths
@@ -1232,7 +1232,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
     omega = 2.0 * math.pi * args.frequency
 
     # 1. Workpiece mesh
-    progress("BEM", f"load wp surface from {os.path.basename(args.vol)}")
+    ReportProgress("BEM", f"load wp surface from {os.path.basename(args.vol)}")
     t0 = time.perf_counter()
     vol_mesh = Mesh(args.vol)
     mats = set(vol_mesh.GetMaterials())
@@ -1257,7 +1257,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
             f"--h1-order must be 1 or 2 (got {basis_order}).  P3+ "
             f"basis is not implemented in the in-tree Lagrange "
             f"assembler.")
-    progress("BEM",
+    ReportProgress("BEM",
         f"vol curve_order={vol_curve_order} "
         f"(from {os.path.basename(args.vol)}.json), "
         f"basis_order={basis_order} (--h1-order)")
@@ -1273,11 +1273,11 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
             f"supported with basis_order=1 (flat-FES path).")
 
     if args.wp_label in mats:
-        progress("BEM", f"wp_label {args.wp_label!r} as material")
+        ReportProgress("BEM", f"wp_label {args.wp_label!r} as material")
         wp_mesh, _wp_new_to_old = _extract_surface_mesh_filtered(
             vol_mesh, keep_label=args.wp_label, return_vertex_map=True)
     elif args.wp_label in bnds:
-        progress("BEM", f"wp_label {args.wp_label!r} as boundary sideset")
+        ReportProgress("BEM", f"wp_label {args.wp_label!r} as boundary sideset")
         wp_mesh = _extract_bnd_only(vol_mesh, args.wp_label)
         _wp_new_to_old = None
     else:
@@ -1285,7 +1285,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
             f"wp_label {args.wp_label!r} not found in materials "
             f"({sorted(mats)}) or boundaries ({sorted(bnds)})")
     t_wp_mesh = time.perf_counter() - t0
-    progress("BEM",
+    ReportProgress("BEM",
         f"wp nv={wp_mesh.nv} ne(BND)={wp_mesh.GetNE(BND)} ({t_wp_mesh:.1f}s)")
     wp_chi, wp_genus = _wp_genus_check(wp_mesh)
     panel_zs_file = getattr(args, 'panel_zs_file', '')
@@ -1336,7 +1336,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
     use_curved_p2 = (basis_order >= 2)
     bem_input_mesh = vol_mesh if use_curved_p2 else wp_mesh
     bem_bnd_label = args.wp_label if use_curved_p2 else None
-    progress("BEM",
+    ReportProgress("BEM",
         f"assembly (basis_order={basis_order}, "
         f"vol_curve_order={vol_curve_order}, "
         f"backend={args.wp_bem_backend}, "
@@ -1347,7 +1347,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
             bem_input_mesh, order=basis_order, assemble_dense=True,
             use_intree_bem=True, intree_geom_order=vol_curve_order,
             intree_singular_n_q=6, intree_regular_quad_degree=7,
-            bnd_label=bem_bnd_label, log_fn=progress,
+            bnd_label=bem_bnd_label, log_fn=ReportProgress,
             loop_work_backend=(getattr(args, "wp_loop_work_backend", None) or "fmm"))
     elif args.wp_bem_backend == "hacapk":
         bem = ScalarBIESIBCSolver(
@@ -1357,7 +1357,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
             use_intree_hacapk=True,
             hacapk_aca_eps=args.wp_aca_eps,
             hacapk_leaf=64, hacapk_eta=2.0,
-            bnd_label=bem_bnd_label, log_fn=progress,
+            bnd_label=bem_bnd_label, log_fn=ReportProgress,
             loop_work_backend=(getattr(args, "wp_loop_work_backend", None) or "fmm"))
     else:
         raise ValueError(
@@ -1371,7 +1371,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
     # ndof makes the basis-vs-mesh density relationship visible in the
     # log (no need to grep both upstream "wp nv=..." and "ndof=...").
     wp_ne_bnd = int(wp_mesh.GetNE(BND))
-    progress("BEM",
+    ReportProgress("BEM",
         f"ndof={bem.ndof} (P{basis_order} on {wp_ne_bnd} BND triangles, "
         f"{wp_mesh.nv} wp_mesh vertices) ({t_asm:.1f}s)")
 
@@ -1391,7 +1391,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
     else:
         coil_dof_str = f"{coil_src}"
         total_dof = int(bem.ndof)
-    progress("BEM",
+    ReportProgress("BEM",
         f"SUMMARY: coil[{coil_dof_str}] + wp[ndof={bem.ndof} "
         f"P{basis_order} {wp_ne_bnd}tri] => total_DoF={total_dof}")
 
@@ -1412,7 +1412,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
     # contracts: a superseded twin with a known wall bias must not stay
     # selectable.
     phi_inc_mode = "poisson" if basis_order == 1 else "path"
-    progress("BEM", f"phi_inc from coil ({coil_data['source_type']}, "
+    ReportProgress("BEM", f"phi_inc from coil ({coil_data['source_type']}, "
                     f"mode={phi_inc_mode})")
     t0 = time.perf_counter()
     phi_inc_grad_residual = None
@@ -1423,7 +1423,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         # the weak-coupled P1 nodal path.
         phi_inc, phi_inc_grad_residual = _phi_inc_poisson(
             args, coil_data, wp_mesh, obs, uniform_field=uniform_field)
-        progress("BEM",
+        ReportProgress("BEM",
             f"surface-Poisson psi: grad-consistency residual "
             f"{phi_inc_grad_residual:.1%} "
             f"(gate {_PHI_INC_POISSON_MAX_RESIDUAL:.0%})")
@@ -1455,7 +1455,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         raise RuntimeError(
             f"unknown coil source_type {coil_data['source_type']!r}")
     t_phi = time.perf_counter() - t0
-    progress("BEM", f"phi_inc ({t_phi:.1f}s)")
+    ReportProgress("BEM", f"phi_inc ({t_phi:.1f}s)")
 
     # 5. Workpiece SIBC: BIE solve (optionally Karl-iterated for ESIM)
     bh_curve = None
@@ -1498,7 +1498,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
                                         alpha=float(args.esim_relax))
     else:
         # Linear SIBC (standard Leontovich): Z_s = (1+j) * rho/delta.
-        # delta_wp = mat_wp.skin_depth ALREADY includes mu_r
+        # delta_wp = mat_wp.SkinDepth ALREADY includes mu_r
         # (= sqrt(2*rho/(omega*mu0*mu_r))), so rho/delta_wp already equals
         # sqrt(omega*mu0*mu_r/(2*sigma)), i.e. the correct Z_s proportional to
         # sqrt(mu_r) -- matching analytical_formulas.PlanarSurfaceImpedance
@@ -1511,12 +1511,12 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         max_iter = 1
 
     if isinstance(Z_s_wp, np.ndarray):
-        progress("BEM",
+        ReportProgress("BEM",
             f"BIE solve Z_s=ndarray[{Z_s_wp.shape[0]}] "
             f"(mean|Z_s|={abs(np.mean(Z_s_wp)):.3e}, "
             f"model={'specified-panel' if panel_zs_file else 'esim per-panel'})")
     else:
-        progress("BEM",
+        ReportProgress("BEM",
             f"BIE solve Z_s={Z_s_wp:.3e} (model={args.impedance_model})")
     from radia.surface_impedance import PanelSurfaceImpedance, PanelTangentialFieldRootMeanSquare
     panel_evaluator = None
@@ -1555,7 +1555,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         H_t_rms_iter = float(res_bem["H_t_rms"])
 
         if esim_solver is None:
-            progress("BEM", f"BIE ({t_iter:.1f}s)")
+            ReportProgress("BEM", f"BIE ({t_iter:.1f}s)")
             break
 
         # Karl update.
@@ -1586,7 +1586,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
                 "dZ_max": dZ,
                 "t_solve": float(t_iter),
             })
-            progress("BEM",
+            ReportProgress("BEM",
                 f"ESIM:ITER {iteration} per-panel "
                 f"<|Z_s|>={Zabs_mean:.4e} "
                 f"<H_t>={Ht_mean:.2f} max(H_t)={Ht_max:.2f} "
@@ -1604,7 +1604,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
                 "dZ": float(dZ),
                 "t_solve": float(t_iter),
             })
-            progress("BEM",
+            ReportProgress("BEM",
                 f"ESIM:ITER {iteration} |Z_s|={abs(Z_s_wp):.4e} "
                 f"H_t={H_t_rms_iter:.2f} dZ={dZ:.4e} t={t_iter:.1f}s")
         # Require iteration > 0 to avoid spurious convergence on the
@@ -1612,14 +1612,14 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         # the user explicitly asked for one iteration so the dZ we
         # just computed is the only result available.
         if dZ < args.esim_tol and (iteration > 0 or max_iter <= 1):
-            progress("BEM", f"ESIM:CONVERGED iter={iteration}")
+            ReportProgress("BEM", f"ESIM:CONVERGED iter={iteration}")
             esim_converged = True
             break
     else:
         # Loop exhausted max_iter without convergence (ESIM only).
         if esim_solver is not None:
             esim_converged = False
-            progress("BEM",
+            ReportProgress("BEM",
                 f"ESIM:NOT-CONVERGED after {max_iter} iter "
                 f"(dZ={dZ:.4e} > tol={args.esim_tol:.1e})")
     if esim_solver is not None and not esim_converged:
@@ -1660,7 +1660,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         if not np.isfinite(esim_fixed_point_error) or esim_fixed_point_error > args.esim_tol:
             raise RuntimeError("BEM final ESIM constitutive mismatch exceeds tolerance")
     info = res_bem.get("gmres_info", 0)
-    progress("BEM",
+    ReportProgress("BEM",
         f"BIE total ({t_bie:.1f}s over {n_iter_done} iter, gmres info={info})")
 
     # Spatial heat is the solved total surface field, never a rescaled
@@ -1673,7 +1673,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
     expected_power = float(res_bem["P_density"]) * float(res_bem["area"])
     if abs(projected_power - expected_power) > 1e-8 * max(expected_power, 1e-30):
         raise RuntimeError("Solved qsurf projection does not conserve BEM surface loss")
-    progress("BEM", f"qsurf: solved-field projection, P={projected_power:.6g} W")
+    ReportProgress("BEM", f"qsurf: solved-field projection, P={projected_power:.6g} W")
 
     # 6. Workpiece scalar outputs
     A_wp = float(Integrate(CF(1), wp_mesh, VOL_or_BND=BND).real)
@@ -1803,7 +1803,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
     power_balance_error = _check_sibc_reaction_power(P_wp, reaction_power)
     delta_L_nH = float(delta_L_complex.real) * 1e9
     delta_R_mOhm = -float(delta_L_complex.imag) * omega * 1e3
-    progress("BEM",
+    ReportProgress("BEM",
         f"P_wp={P_wp:.4e} W ΔL={delta_L_nH:+.3f} nH ΔR={delta_R_mOhm:+.4f} mΩ")
 
     # 9. Optional .msh output
@@ -1815,9 +1815,9 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
             post.AddScalarField("q_surf_W_per_m2", q_per_dof)
             post.Write(args.msh_output)
             msh_file = args.msh_output
-            progress("BEM", f"wp .msh written: {args.msh_output}")
+            ReportProgress("BEM", f"wp .msh written: {args.msh_output}")
         except Exception as exc:
-            progress("BEM", f"msh export failed: {exc}")
+            ReportProgress("BEM", f"msh export failed: {exc}")
             raise RuntimeError("Failed to export solved SIBC GMSH field") from exc
 
     # Z_s_wp may be scalar (default) or ndarray (--esim-per-panel).
@@ -2027,7 +2027,7 @@ def _extract_bnd_only_inline(vol_mesh, bnd_label):
     for t in tri_oriented:
         ngmesh_new.Add(ngm.Element2D(
             1, [old_to_new[order_vtx[int(c)]] for c in t]))
-    progress("BEM",
+    ReportProgress("BEM",
         f"winding: {stats['n_flips']} flips, "
         f"{stats['components_flipped']}/{stats['n_components']} components "
         f"reversed, conflicts {stats['conflicts_before']} -> "
@@ -2258,7 +2258,7 @@ def _solve_workpiece_strong_coupled(args):
     # --- coil surface mesh (CoupledBEMSolver re-assembles the coil EFIE
     #     saddle internally; we only hand it the mesh + source/sink names) ---
     t0 = time.perf_counter()
-    progress("COUPLED", f"load coil surface from {os.path.basename(args.coil_vol)}")
+    ReportProgress("COUPLED", f"load coil surface from {os.path.basename(args.coil_vol)}")
     # Use the SAME loader as the vacuum BEM-A path: it validates the
     # source/sink labels AND converts a volume .vol to the pure surface
     # mesh HDivSurface needs.  Loading Mesh(args.coil_vol) directly here
@@ -2278,7 +2278,7 @@ def _solve_workpiece_strong_coupled(args):
 
     # --- workpiece surface mesh (same extraction convention as the weak
     #     path: --wp-label may name a material or a boundary sideset) ---
-    progress("COUPLED", f"load wp surface from {os.path.basename(args.vol)}")
+    ReportProgress("COUPLED", f"load wp surface from {os.path.basename(args.vol)}")
     vol_mesh = Mesh(args.vol)
     mats = set(vol_mesh.GetMaterials())
     bnds = set(vol_mesh.GetBoundaries())
@@ -2330,11 +2330,11 @@ def _solve_workpiece_strong_coupled(args):
     else:
         wp_loop_apply = True
     if wp_loop_req == "auto" and wp_loop_skip is not None and wp_genus >= 1:
-        progress("COUPLED",
+        ReportProgress("COUPLED",
             f"loop-DOF auto: SKIPPED on a genus-{wp_genus} workpiece -- "
             f"{wp_loop_skip}.  The genus P_wp_caveat applies.")
 
-    progress("COUPLED",
+    ReportProgress("COUPLED",
         f"strong coupling: coil {coil_mesh.nv}v / wp {wp_mesh.nv}v, "
         f"f={args.frequency:g} Hz, Z_s={z_description}, "
         f"coil_backend={'hacapk' if coil_hacapk else 'dense-lu'}, "
@@ -2399,7 +2399,7 @@ def _solve_workpiece_strong_coupled(args):
         sol["wp_loop_H_t_frozen"] = (float(sol["wp_loop_H_t_frozen"])
                                      * abs(I_term))
 
-    progress("COUPLED",
+    ReportProgress("COUPLED",
         f"converged in {int(sol['iterations'])} iter: "
         f"L_total={sol['L_total'] * 1e9:.2f} nH "
         f"dL={sol['Delta_L'] * 1e9:+.2f} nH "
@@ -2407,7 +2407,7 @@ def _solve_workpiece_strong_coupled(args):
         f"@ I={I_term:g} A ({t_solve:.1f}s)")
     if sol.get("wp_loop_alpha") is not None:
         import cmath as _cmath
-        progress("COUPLED",
+        ReportProgress("COUPLED",
             f"loop-DOF (converged state): alpha="
             f"{abs(sol['wp_loop_alpha']):.4g} A (phase "
             f"{math.degrees(_cmath.phase(sol['wp_loop_alpha'])):+.1f} "
@@ -2456,7 +2456,7 @@ def _solve_workpiece_strong_coupled_peec(args, coil_data):
     # --- PEEC coil loop-bundle (same construction as _solve_coil_peec, but
     #     proximity-iterative is OFF for the coupled solve: the workpiece
     #     back-reaction is the coupling of interest here) ---
-    progress("COUPLED", f"PEEC bundle from {os.path.basename(args.coil_step)} "
+    ReportProgress("COUPLED", f"PEEC bundle from {os.path.basename(args.coil_step)} "
                         f"(n_peri={args.peec_n_peri})")
     t0 = time.perf_counter()
     topo = FilamentsFromStandardForTheExchangeOfProductModelData(args.coil_step, sigma=args.coil_sigma,
@@ -2507,11 +2507,11 @@ def _solve_workpiece_strong_coupled_peec(args, coil_data):
     else:
         wp_loop_apply = True
     if wp_loop_req == "auto" and wp_loop_skip is not None and wp_genus >= 1:
-        progress("COUPLED",
+        ReportProgress("COUPLED",
             f"loop-DOF auto: SKIPPED on a genus-{wp_genus} workpiece -- "
             f"{wp_loop_skip}.  The genus P_wp_caveat applies.")
 
-    progress("COUPLED",
+    ReportProgress("COUPLED",
         f"strong PEEC coupling [EXPERIMENTAL]: {len(paths)} filaments / "
         f"wp {wp_mesh.nv}v, f={args.frequency:g} Hz, Z_s={z_description}, "
         f"wp_backend={'hacapk' if wp_hacapk else 'dense'}, "
@@ -2535,7 +2535,7 @@ def _solve_workpiece_strong_coupled_peec(args, coil_data):
     else:
         sol = solve_em(Z_s)
     t_solve = time.perf_counter() - t0
-    progress("COUPLED",
+    ReportProgress("COUPLED",
         f"converged in {int(sol['iterations'])} iter: "
         f"L_total={sol['L_total'] * 1e9:.2f} nH "
         f"dL={sol['Delta_L'] * 1e9:+.2f} nH "
@@ -2543,7 +2543,7 @@ def _solve_workpiece_strong_coupled_peec(args, coil_data):
         f"({t_solve:.1f}s)")
     if sol.get("wp_loop_alpha") is not None:
         import cmath as _cmath
-        progress("COUPLED",
+        ReportProgress("COUPLED",
             f"loop-DOF (converged state): alpha="
             f"{abs(sol['wp_loop_alpha']):.4g} A (phase "
             f"{math.degrees(_cmath.phase(sol['wp_loop_alpha'])):+.1f} "
@@ -2847,11 +2847,11 @@ def _export_coil_msh_viz(args, coil_data):
              "name": "B", "ncomp": 3},
         ])
         coil_field_msh = out_msh
-        progress("VIZ", f"wrote {os.path.basename(out_msh)} "
+        ReportProgress("VIZ", f"wrote {os.path.basename(out_msh)} "
                          f"(B field on {field_n_vertices} verts, "
                          f"{time.perf_counter()-t0:.1f}s)")
     except Exception as e:
-        progress("VIZ", f"BBOX_ERROR:{type(e).__name__}: {e}")
+        ReportProgress("VIZ", f"BBOX_ERROR:{type(e).__name__}: {e}")
 
     # ---- 1D filament polylines + |I| ---------------------------------
     filament_msh = ""
@@ -2862,10 +2862,10 @@ def _export_coil_msh_viz(args, coil_data):
         ExportFilamentsGmshMesh(paths, fil_msh_path, currents=I_fil,
                               label="filament")
         filament_msh = fil_msh_path
-        progress("VIZ", f"wrote {os.path.basename(fil_msh_path)} "
+        ReportProgress("VIZ", f"wrote {os.path.basename(fil_msh_path)} "
                          f"({len(paths)} filaments + |I|)")
     except Exception as e:
-        progress("VIZ", f"FIL_ERROR:{type(e).__name__}: {e}")
+        ReportProgress("VIZ", f"FIL_ERROR:{type(e).__name__}: {e}")
 
     return {
         "coil_field_msh": coil_field_msh,
@@ -2961,7 +2961,7 @@ def RunInductance(args):
             return {"status": "error",
                     "error": "--sigma must be > 0 when --vol is provided"}
     if args.coil_only and args.vol:
-        progress("INDUCT", "--coil-only: skipping workpiece despite --vol")
+        ReportProgress("INDUCT", "--coil-only: skipping workpiece despite --vol")
 
     # Coil-input format must match coil-solver:
     #   peec  -> --coil-step (CAD geometry, filaments derived)

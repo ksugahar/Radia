@@ -72,14 +72,14 @@ _this_dir = os.path.dirname(os.path.abspath(__file__))
 if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
-from calc_common import SetupPaths, progress, ComputeMain  # noqa: E402
+from calc_common import SetupPaths, ReportProgress, ComputeMain  # noqa: E402
 
 
 QSURF_HANDOFF_ORDER = 1
 
 
 def _log(msg):
-    progress("HEAT", msg)
+    ReportProgress("HEAT", msg)
 
 
 def _input_mesh_geometry_audit(mesh, fes_order):

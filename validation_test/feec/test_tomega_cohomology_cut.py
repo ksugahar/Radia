@@ -4,7 +4,7 @@ Exercises CohomologyCutSolver.Solve() -- not just SetupFromMesh -- the
 PRIMARY use of radia.cohomology (the T-Omega total-scalar-potential cut, of
 which the Clebsch current-linking demo is one instance).  A straight wire
 (current I along z) through an annular air region (b1 = 1):
-  * Ampere's law  oint H.dl = NI  (exact, by the unit-circulation cut);
+  * Ampere's law  oint H.dl = NI  (exact, by the unit-Circulation cut);
   * the wire field  H_phi = I / (2 pi r)  to FEM accuracy.
 """
 import math
@@ -21,7 +21,7 @@ def _solve_tomega_wire(I=100.0, R_out=0.05, r_w=0.005, L=0.10, maxh=0.008,
     """Solve the straight-wire T-Omega verification problem."""
     import ngsolve as ng
     from netgen.occ import Cylinder, Dir, OCCGeometry, Pnt
-    from radia.cohomology import circulation
+    from radia.cohomology import Circulation
     from radia.cohomology_cut import CohomologyCutSolver
 
     ax = Dir(0, 0, 1)
@@ -49,7 +49,7 @@ def _solve_tomega_wire(I=100.0, R_out=0.05, r_w=0.005, L=0.10, maxh=0.008,
             errs.append(abs(Hy - ana) / ana)
         wire_field_err = float(np.mean(errs))
 
-        amp = circulation(H, mesh, 0.0, 0.0, 0.5 * (r_w + R_out))
+        amp = Circulation(H, mesh, 0.0, 0.0, 0.5 * (r_w + R_out))
 
     return {
         "b1": int(b1),

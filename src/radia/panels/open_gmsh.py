@@ -47,10 +47,10 @@ def _import_panel_log():
     if here not in sys.path:
         sys.path.insert(0, here)
     try:
-        from panel_log import (_init_panel_log, panel_log,
+        from panel_log import (_init_panel_log, PanelLog,
                                _panel_log_exception)
         _init_panel_log("gmsh-launch", truncate=False, banner=False)
-        return panel_log, _panel_log_exception
+        return PanelLog, _panel_log_exception
     except Exception:
         return (lambda _msg: None), (lambda _prefix="": None)
 
@@ -73,17 +73,17 @@ def _gmsh5_identity(gmsh):
 
 
 def Main(argv):
-    panel_log, _panel_log_exception = _import_panel_log()
+    PanelLog, _panel_log_exception = _import_panel_log()
 
     if len(argv) < 2:
-        panel_log("open_gmsh.py: missing .geo/.msh argument")
+        PanelLog("open_gmsh.py: missing .geo/.msh argument")
         return 2
 
     input_path = argv[1]
-    panel_log(f"open_gmsh.py: input={input_path}")
+    PanelLog(f"open_gmsh.py: input={input_path}")
 
     if not os.path.isfile(input_path):
-        panel_log(f"open_gmsh.py: ERROR file does not exist: {input_path}")
+        PanelLog(f"open_gmsh.py: ERROR file does not exist: {input_path}")
         return 3
 
     open_path = input_path
@@ -93,7 +93,7 @@ def Main(argv):
         geo_path = stem + ".geo"
         if os.path.isfile(geo_path):
             open_path = geo_path
-            panel_log(f"open_gmsh.py: using geo companion={geo_path}")
+            PanelLog(f"open_gmsh.py: using geo companion={geo_path}")
 
     try:
         from radia._gmsh_native_fields import validate_native_msh_fields
@@ -119,12 +119,12 @@ def Main(argv):
     except RuntimeError:
         _panel_log_exception("open_gmsh.py: unsupported Gmsh runtime")
         return 6
-    panel_log(f"open_gmsh.py: runtime {identity}")
+    PanelLog(f"open_gmsh.py: runtime {identity}")
 
     try:
         gmsh.initialize(["-noconfig"])
         gmsh.open(open_path)
-        panel_log("open_gmsh.py: gmsh.open OK")
+        PanelLog("open_gmsh.py: gmsh.open OK")
 
         # Auto-merge sibling overlay files written by calc_*.py:
         #   <stem>_filaments.msh  : PEEC filament 1D lines + |I|
@@ -144,16 +144,16 @@ def Main(argv):
                 if os.path.isfile(sibling):
                     try:
                         gmsh.merge(sibling)
-                        panel_log(f"open_gmsh.py: merged "
+                        PanelLog(f"open_gmsh.py: merged "
                                   f"{os.path.basename(sibling)}")
                     except Exception:
                         _panel_log_exception(
                             f"open_gmsh.py: merge {os.path.basename(sibling)}")
 
-        panel_log("open_gmsh.py: entering fltk.run")
+        PanelLog("open_gmsh.py: entering fltk.run")
         gmsh.fltk.run()
         gmsh.finalize()
-        panel_log("open_gmsh.py: gmsh.finalize OK (window closed)")
+        PanelLog("open_gmsh.py: gmsh.finalize OK (window closed)")
         return 0
     except Exception:
         _panel_log_exception("open_gmsh.py: gmsh raised")

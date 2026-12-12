@@ -28,11 +28,11 @@ _this_dir = os.path.dirname(os.path.abspath(__file__))
 if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
-from calc_common import SetupPaths, progress, ComputeMain
+from calc_common import SetupPaths, ReportProgress, ComputeMain
 
 
 def _log(msg):
-    progress("PEEC", msg)
+    ReportProgress("PEEC", msg)
 
 
 def SolvePEEC(inp_file="", inp_text="",

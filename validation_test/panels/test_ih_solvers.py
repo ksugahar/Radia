@@ -217,8 +217,8 @@ class TestCalcCommonProtocol:
 
     def test_progress_format(self, capsys):
         """progress() writes TAG:msg to stderr."""
-        from calc_common import progress
-        progress("BEM-SIBC", "wp R=10.0mm, sigma=2e6")
+        from calc_common import ReportProgress
+        ReportProgress("BEM-SIBC", "wp R=10.0mm, sigma=2e6")
         captured = capsys.readouterr()
         assert "BEM-SIBC:wp R=10.0mm, sigma=2e6" in captured.err
 

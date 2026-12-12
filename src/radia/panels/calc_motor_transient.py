@@ -80,12 +80,12 @@ _this_dir = os.path.dirname(os.path.abspath(__file__))
 if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
-from calc_common import (MU_0, NU_0, SetupPaths, progress, ComputeMain,
+from calc_common import (MU_0, NU_0, SetupPaths, ReportProgress, ComputeMain,
                           EMMaterial, AddMaterialArguments, ApplyFiniteElementInverse)
 
 
 def _log(msg):
-    progress("MOTOR", msg)
+    ReportProgress("MOTOR", msg)
 
 
 def _build_fe_problem(mesh, fes_order, sigma_phase_assignment,

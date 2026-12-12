@@ -46,7 +46,7 @@ def main():
     physical = np.asarray(report["kelvin_physical_center_m"], dtype=float)
     points = rte.observation_points()
     gap_core = np.abs(points[:, 0]) <= float(reference["gap_core_half_length_m"]) + 1e-14
-    coil, coil_manifest = rte.build_coil()
+    coil, coil_manifest = rte.BuildCoil()
     mesh = ng.Mesh(str(mesh_dir / "kelvin_domain.vol"))
     offset = np.asarray(DetectKelvinOffset(mesh), dtype=float)
     kelvin_center = tuple((physical + offset).tolist())
