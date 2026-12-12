@@ -73,7 +73,7 @@ def _exact_exit(orbit, field, charge, state):
     x, px, y, py, delta = state
     h0, v0, t0 = (value[0] for value in orbit.FrameAt(np.array([0.0])))
     s_end = orbit.arc_length_stations[-1]
-    origin = orbit.position_at(s_end)
+    origin = orbit.PositionAtArcLength(s_end)
     h1, v1, t1 = orbit.FrameAt(s_end)
     momentum = 1.0 + delta
     direction = (
@@ -91,7 +91,7 @@ def _exact_exit(orbit, field, charge, state):
 
     exit_plane.terminal = True
     exit_plane.direction = 1.0
-    start = orbit.position_at(0.0) + x * h0 + y * v0
+    start = orbit.PositionAtArcLength(0.0) + x * h0 + y * v0
     solution = solve_ivp(
         rhs,
         (0.0, 2.0 * s_end),

@@ -106,7 +106,7 @@ def test_curvilinear_beam_mesh_lofts_centered_rmf_sections():
     )
     np.testing.assert_allclose(
         result.frame.positions_m,
-        orbit.position_at(result.longitudinal_stations_m),
+        orbit.PositionAtArcLength(result.longitudinal_stations_m),
         atol=0.0,
     )
     expected_vertices = (

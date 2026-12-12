@@ -571,5 +571,5 @@ def test_rom_fit_diagonal_tensor_mimo():
     Ht = np.array([C_t @ np.linalg.solve(si * eye - A_t.astype(complex), B_t) + D_t
                    for si in sp])
     for p in range(3):
-        assert np.allclose(Ht[:, p, p], roms[p].eval(sp), rtol=1e-9)
+        assert np.allclose(Ht[:, p, p], roms[p].Evaluate(sp), rtol=1e-9)
     assert np.allclose(Ht[:, 0, 1], 0.0)               # no cross coupling

@@ -243,7 +243,7 @@ class _ConstantBendElement:
 
     dimension = 1
 
-    def b_row_columns(self, x, y, zeta):
+    def FluxDensityRowColumns(self, x, y, zeta):
         count = np.asarray(x).size
         return (np.zeros((count, 1)), np.full((count, 1), 2.5),
                 np.zeros((count, 1)))

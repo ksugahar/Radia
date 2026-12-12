@@ -84,7 +84,7 @@ def test_binned_fill_to_height_is_volume_conservative_and_interpolable():
     np.testing.assert_allclose(field.height_change[:, 0], [-0.5, 0.25])
     assert field.element_count[:, 0].tolist() == [1, 1]
     np.testing.assert_allclose(
-        field.sample([0.5, 1.5], [0.5, 0.5]), [-0.5, 0.25])
+        field.Sample([0.5, 1.5], [0.5, 0.5]), [-0.5, 0.25])
     assert -float(np.sum(field.height_change * field.bin_areas)) == \
         pytest.approx(float(np.sum(field.signed_volume)))
 
