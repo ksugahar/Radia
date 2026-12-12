@@ -337,7 +337,7 @@ def test_image_operator_matches_cpu(meshes, request, cuda, name, order, compress
         worst = 0.0
         for _ in range(4):
             x = rng.standard_normal(nd)
-            expected = B.T @ np.asarray(gram.matvec_sym(np.ascontiguousarray(B @ x)))
+            expected = B.T @ np.asarray(gram.ApplySymmetric(np.ascontiguousarray(B @ x)))
             actual = operator.apply(np.ascontiguousarray(x))
             worst = max(worst, float(np.linalg.norm(actual - expected)/np.linalg.norm(expected)))
     finally:
@@ -368,7 +368,7 @@ def _cpu_equation(path, order, terms, rhs):
         mass.Assemble()
     gram.build_exact_dense_normalized_gram(maximum_memory_mb=256)
     B = csr_matrix(B)
-    columns = [B.T @ np.asarray(gram.matvec_sym(np.ascontiguousarray(B[:, k].toarray().ravel()))) for k in range(fes.ndof)]
+    columns = [B.T @ np.asarray(gram.ApplySymmetric(np.ascontiguousarray(B[:, k].toarray().ravel()))) for k in range(fes.ndof)]
     rows, cols, values = mass.mat.COO()
     M = coo_matrix((values, (rows, cols)), shape=(fes.ndof, fes.ndof)).toarray()
     return np.linalg.solve(np.column_stack(columns) + INV_CHI*M, rhs)

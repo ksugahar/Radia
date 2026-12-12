@@ -208,7 +208,7 @@ def test_hex_device_operator_and_mass_match_cpu(meshes, request, cuda, name, ord
         worst = dict(operator=0., mass=0.)
         for _ in range(4):
             x = rng.standard_normal(nd)
-            expected = B.T @ np.asarray(gram.matvec_sym(np.ascontiguousarray(B @ x)))
+            expected = B.T @ np.asarray(gram.ApplySymmetric(np.ascontiguousarray(B @ x)))
             actual = operator.apply(np.ascontiguousarray(x))
             worst["operator"] = max(worst["operator"], np.linalg.norm(actual - expected)/np.linalg.norm(expected))
             y = mass.reference_mass_apply(np.ascontiguousarray(x))["y"]
@@ -227,7 +227,7 @@ def test_hex_device_operator_and_mass_match_cpu(meshes, request, cuda, name, ord
 def test_hex_device_linear_solve_matches_cpu_equation(meshes, request, cuda, name, order, compression):
     setup, B, gram, M = _case(meshes[name], order, cuda, compression)
     nd = setup["dofs"]
-    columns = [B.T @ np.asarray(gram.matvec_sym(np.ascontiguousarray(B[:, k].toarray().ravel()))) for k in range(nd)]
+    columns = [B.T @ np.asarray(gram.ApplySymmetric(np.ascontiguousarray(B[:, k].toarray().ravel()))) for k in range(nd)]
     rhs = setup["rhs_operator"] @ np.array([0., 0., 1e5])
     expected = np.linalg.solve(np.column_stack(columns) + INV_CHI*M.toarray(), rhs)
     operator = cuda._ResidentHDiv.from_flat_charges(**setup["charge_gram"], dofs=nd, backend="gpu")
@@ -252,7 +252,7 @@ def test_hex_device_solve_refuses_the_indefinite_thin_sheared_equation(meshes, c
     """
     setup, B, gram, M = _case(meshes["thin-sheared"], 1, cuda)
     nd = setup["dofs"]
-    columns = [B.T @ np.asarray(gram.matvec_sym(np.ascontiguousarray(B[:, k].toarray().ravel()))) for k in range(nd)]
+    columns = [B.T @ np.asarray(gram.ApplySymmetric(np.ascontiguousarray(B[:, k].toarray().ravel()))) for k in range(nd)]
     system = np.column_stack(columns) + INV_CHI*M.toarray()
     lowest = np.linalg.eigvalsh(.5*(system + system.T))[0]
     assert lowest < 0, f"thin-sheared equation became definite, lowest eigenvalue {lowest:.3e}: move it to the solve test"

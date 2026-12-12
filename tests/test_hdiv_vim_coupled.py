@@ -181,16 +181,16 @@ def test_energy_stop_pm_and_nonlinear_iron_commit_one_physical_step():
 
 
 class _TrackingLinearMaterial:
-    def state0(self):
+    def InitialState(self):
         return np.zeros(1)
 
-    def nu_bound(self):
+    def ReluctivityBound(self):
         return 1.0/(4.0e-7*np.pi*50.0)
 
-    def forward(self, flux_density, states):
+    def Forward(self, flux_density, states):
         return np.asarray(flux_density, dtype=float)/(4.0e-7*np.pi*50.0)
 
-    def commit(self, flux_density, states):
+    def Commit(self, flux_density, states):
         result = np.asarray(states, dtype=float).copy()
         result[:, 0] = np.asarray(flux_density, dtype=float)[:, 2]
         return result

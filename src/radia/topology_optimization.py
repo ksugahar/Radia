@@ -74,16 +74,16 @@ class VIMMatrixFreeLinearization:
         x=np.asarray(x,dtype=float).reshape(-1)
         bx=np.asarray(self.charge_map@x).reshape(-1)
         return (self.inv_chi*np.asarray(self.mass@x).reshape(-1)
-                +np.asarray(self.charge_map.T@self.charge_gram.matvec_sym(bx)).reshape(-1))
+                +np.asarray(self.charge_map.T@self.charge_gram.ApplySymmetric(bx)).reshape(-1))
 
     def DirectionalMatrixVectorProduct(self, mode, x):
         """Apply dA[mode] without materializing dG or dA."""
         x=np.asarray(x,dtype=float).reshape(-1); k=int(mode)
         B=self.charge_map; dB=self.dcharge_map[k]
         bx=np.asarray(B@x).reshape(-1); dbx=np.asarray(dB@x).reshape(-1)
-        left=np.asarray(dB.T@self.charge_gram.matvec_sym(bx)).reshape(-1)
-        middle=np.asarray(B.T@self.dcharge_gram[k].matvec_sym(bx)).reshape(-1)
-        right=np.asarray(B.T@self.charge_gram.matvec_sym(dbx)).reshape(-1)
+        left=np.asarray(dB.T@self.charge_gram.ApplySymmetric(bx)).reshape(-1)
+        middle=np.asarray(B.T@self.dcharge_gram[k].ApplySymmetric(bx)).reshape(-1)
+        right=np.asarray(B.T@self.charge_gram.ApplySymmetric(dbx)).reshape(-1)
         return self.inv_chi*np.asarray(self.dmass[k]@x).reshape(-1)+left+middle+right
 
     def AsSciPyLinearOperator(self, mode=None):
@@ -544,7 +544,7 @@ def ProductionVolumeIntegralMethodRootMeanSquareAdjointGradientStreaming(*, fes,
     gram_terms=np.asarray(charge_gram.directional_derivative_contractions(
         geometry.family,np.ascontiguousarray(cells),np.ascontiguousarray(faces),
         np.ascontiguousarray(badjoint),np.ascontiguousarray(bx)))
-    Gbx=np.asarray(charge_gram.matvec_sym(bx)).reshape(-1)
+    Gbx=np.asarray(charge_gram.ApplySymmetric(bx)).reshape(-1)
     gradient=np.empty(q)
     for k,mode in enumerate(modes):
         _,dmass,dcharge=AssembleNGSolveHDivShapeTangents(
@@ -559,7 +559,7 @@ def ProductionVolumeIntegralMethodRootMeanSquareAdjointGradientStreaming(*, fes,
         dbx=np.asarray(dB@state).reshape(-1);dbadjoint=np.asarray(dB@adjoint).reshape(-1)
         db=np.asarray(dM@h+M@dh[k]).reshape(-1)
         gradient[k]=float(adjoint@db-float(inv_chi)*adjoint@np.asarray(dM@state).reshape(-1)
-            -dbadjoint@Gbx-badjoint@np.asarray(charge_gram.matvec_sym(dbx)).reshape(-1)
+            -dbadjoint@Gbx-badjoint@np.asarray(charge_gram.ApplySymmetric(dbx)).reshape(-1)
             -gram_terms[k]+response_weight@(dC[k]@state))
     return VIMAdjointGradient(state,response,objective,gradient,
                               int(state_info),int(adjoint_info),0)
@@ -646,7 +646,7 @@ def ProductionVolumeIntegralMethodStateShapeJacobianStreaming(*, fes,
     _, dmass, dcharge = AssembleNGSolveHDivShapeTangents(
         fes, modes, B, sparse=True)
     bx = np.asarray(B@state_value).reshape(-1)
-    Gbx = np.asarray(charge_gram.matvec_sym(bx)).reshape(-1)
+    Gbx = np.asarray(charge_gram.ApplySymmetric(bx)).reshape(-1)
     tangent_rhs = np.empty((q, n), dtype=float)
     derivative_stats = []
     for k in range(q):
@@ -664,13 +664,13 @@ def ProductionVolumeIntegralMethodStateShapeJacobianStreaming(*, fes,
             geometry.family, np.ascontiguousarray(cells[k]),
             np.ascontiguousarray(faces[k]), derivative_eps,
             derivative_leaf, derivative_eta)
-        dGbx = np.asarray(derivative.matvec_sym(bx)).reshape(-1)
+        dGbx = np.asarray(derivative.ApplySymmetric(bx)).reshape(-1)
         derivative_stats.append(dict(derivative.stats))
         dA_state = (
             float(inv_chi)*np.asarray(dM@state_value).reshape(-1)
             + np.asarray(dB.T@Gbx).reshape(-1)
             + np.asarray(B.T@(
-                dGbx + np.asarray(charge_gram.matvec_sym(dbx)).reshape(-1)
+                dGbx + np.asarray(charge_gram.ApplySymmetric(dbx)).reshape(-1)
             )).reshape(-1)
         )
         tangent_rhs[k] = db[k]-dA_state
@@ -818,7 +818,7 @@ def ProductionVolumeIntegralMethodFunctionalShapeJacobianStreaming(*, fes,
     response=C@state+incident
 
     bx=np.asarray(B@state).reshape(-1)
-    Gbx=np.asarray(charge_gram.matvec_sym(bx)).reshape(-1)
+    Gbx=np.asarray(charge_gram.ApplySymmetric(bx)).reshape(-1)
     badjoints=[np.asarray(B@value).reshape(-1) for value in adjoints]
     cell_velocities=np.ascontiguousarray(cells)
     face_velocities=np.ascontiguousarray(faces)
@@ -868,7 +868,7 @@ def ProductionVolumeIntegralMethodFunctionalShapeJacobianStreaming(*, fes,
         else:
             dbx=np.zeros_like(bx)
             dbadjoints=np.zeros_like(left_matrix)
-        Gdbx=np.asarray(charge_gram.matvec_sym(dbx)).reshape(-1)
+        Gdbx=np.asarray(charge_gram.ApplySymmetric(dbx)).reshape(-1)
         jacobian[:,k]=(adjoints@db[k]-float(inv_chi)*mass_terms[:,k]
             -dbadjoints@Gbx-left_matrix@Gdbx-gram_terms[:,k]
             +dC[k]@state+dincident[k])

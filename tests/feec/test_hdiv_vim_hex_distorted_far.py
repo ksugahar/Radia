@@ -132,7 +132,7 @@ def test_distorted_spectrum_stays_physical():
             basis = np.zeros(n)
             basis[column] = 1.0
             charge = np.ascontiguousarray(Bs @ basis, dtype=np.float64)
-            N[:, column] = Bs.T @ np.asarray(G.matvec_sym(charge))
+            N[:, column] = Bs.T @ np.asarray(G.ApplySymmetric(charge))
         N = 0.5 * (N + N.T)
         Md = np.asarray(M.todense() if hasattr(M, "todense") else M)
     w = sla.eigvalsh(N, Md)

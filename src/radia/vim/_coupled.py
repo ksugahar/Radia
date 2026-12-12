@@ -98,7 +98,7 @@ class CoupledHistoryBody:
             raise ValueError("vim.CoupledHistoryBody requires a 3D NGSolve mesh")
         if not self.name or not isinstance(self.name, str):
             raise ValueError("vim.CoupledHistoryBody requires a non-empty name")
-        required = ("state0", "forward", "commit", "nu_bound")
+        required = ("InitialState", "Forward", "Commit", "ReluctivityBound")
         missing = [name for name in required if not callable(
             getattr(self.material, name, None))]
         if missing:

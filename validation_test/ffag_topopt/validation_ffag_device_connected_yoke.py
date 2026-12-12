@@ -164,7 +164,7 @@ def _cpu_ring_equation(path, args):
     rows, cols, values = mass.mat.COO()
     mass_matrix = coo_matrix((values, (rows, cols)), shape=(space.ndof, space.ndof)).toarray()
     charge_map = csr_matrix(charge_map)
-    energy = np.column_stack([charge_map.T @ np.asarray(gram.matvec_sym(np.ascontiguousarray(charge_map[:, k].toarray().ravel())))
+    energy = np.column_stack([charge_map.T @ np.asarray(gram.ApplySymmetric(np.ascontiguousarray(charge_map[:, k].toarray().ravel())))
                               for k in range(space.ndof)])
     x = np.linalg.solve(energy + mass_matrix/(args.mu_r - 1.0), np.array(source.vec.FV().NumPy()))
     magnetization = ng.GridFunction(space)

@@ -273,7 +273,7 @@ class EnvelopeStopVector3D:
         self._th = th.copy()
 
     # -- protocol -------------------------------------------------------------
-    def state0(self):
+    def InitialState(self):
         return np.zeros(K * self.dim + self.dim)
 
     @property
@@ -336,11 +336,11 @@ class EnvelopeStopVector3D:
         Bhat[bn] = B[bn] / Bn[bn, None]
         return (g[:, :, None] * shat).sum(1) + (c + h0)[:, None] * Bhat
 
-    def forward(self, B, states):
+    def Forward(self, B, states):
         s2, r = self._advance(B, states)
         return self._H_of(B, s2, r)
 
-    def commit(self, B, states):
+    def Commit(self, B, states):
         B = np.asarray(B, float)
         s2, _ = self._advance(B, states)
         return np.concatenate([s2.reshape(s2.shape[0], -1), B], axis=1)
@@ -374,7 +374,7 @@ class EnvelopeStopVector3D:
             Bm = B.copy()
             Bp[:, column] += fd_eps
             Bm[:, column] -= fd_eps
-            J[:, :, column] = (self.forward(Bp, states) - self.forward(Bm, states)) / (2.0 * fd_eps)
+            J[:, :, column] = (self.Forward(Bp, states) - self.Forward(Bm, states)) / (2.0 * fd_eps)
         return J
 
     def _state_independent_tangent(self, Bn):
@@ -481,7 +481,7 @@ class EnvelopeStopVector3D:
         scale = max(1.0, float(np.max(np.linalg.norm(H_target, axis=1))))
         I3 = np.eye(self.dim)
         lam = np.full(n, 10.0)
-        H0 = self.forward(B, states)
+        H0 = self.Forward(B, states)
         rn = np.linalg.norm(H0 - H_target, axis=1) / scale
         for _it in range(maxit):
             if np.all(rn < tol):
@@ -504,7 +504,7 @@ class EnvelopeStopVector3D:
                 Jl = J + lam[:, None, None] * I3[None, :, :]
                 step = np.linalg.solve(Jl, (H0 - H_target)[..., None])[..., 0]
                 Bn = B - step
-                Hn = self.forward(Bn, states)
+                Hn = self.Forward(Bn, states)
                 rnn = np.linalg.norm(Hn - H_target, axis=1) / scale
                 better = (rnn <= rn) | (rnn < tol)
                 if better.all():
@@ -520,7 +520,7 @@ class EnvelopeStopVector3D:
             % (maxit, float(rn.max())))
 
     # -- Hantila bound ---------------------------------------------------------
-    def nu_bound(self, safety=1.5, seed=3):
+    def ReluctivityBound(self, safety=1.5, seed=3):
         """Scanned sup of directional ``|dH|/|dB|`` times ``safety``.
 
         Empirical scan over validation-style drives and random directions, not a
@@ -530,7 +530,7 @@ class EnvelopeStopVector3D:
         if getattr(self, "_nu_cache", None) is not None:
             return self._nu_cache * safety / self._nu_safety
         if self.dim != 3:
-            raise NotImplementedError("EnvelopeStopVector3D.nu_bound: the scan drives are "
+            raise NotImplementedError("EnvelopeStopVector3D.ReluctivityBound: the scan drives are "
                                       "defined for dim=3 only")
         rng = np.random.default_rng(seed)
         drives = []
@@ -549,17 +549,17 @@ class EnvelopeStopVector3D:
         dirs /= np.linalg.norm(dirs, axis=1)[:, None]
         worst = ALPHA
         for D in drives:
-            st = self.state0()[None, :]
+            st = self.InitialState()[None, :]
             for nstep in range(len(D)):
                 Bc = D[nstep][None, :]
-                H0 = self.forward(Bc, st)
+                H0 = self.Forward(Bc, st)
                 for d in dirs:
-                    H1 = self.forward(Bc + eps * d[None, :], st)
+                    H1 = self.Forward(Bc + eps * d[None, :], st)
                     worst = max(worst, float(np.linalg.norm(H1 - H0) / eps))
-                st = self.commit(Bc, st)
+                st = self.Commit(Bc, st)
         self._nu_cache = worst * safety
         self._nu_safety = safety
         return self._nu_cache
 
-    def b_max(self):
+    def MaximumFluxDensity(self):
         return self._b_max_T

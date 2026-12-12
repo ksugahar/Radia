@@ -56,7 +56,7 @@ cannot represent (that structural failure is exactly the descending-branch
 Picard divergence the retired moment path saw).  Contraction: the update map
 has rate |1 - (dH/dM)/nu0| per mode, so nu0 must be an UPPER BOUND on
 dH/dM (the inverse differential susceptibility).  The default derives from
-material.nu_bound(), the material's own certified sup of dH/dB; override
+material.ReluctivityBound(), the material's own certified sup of dH/dB; override
 `nu0` only when that bound is not trustworthy.
 
 State discipline (the C++ two-buffer contract, rad_material_def.h): a forward
@@ -163,24 +163,24 @@ class EnergyStopMaterial:
     def state_size(self):
         return int(self._core.state_size)
 
-    def state0(self):
-        return np.asarray(self._core.state0(), dtype=float)
+    def InitialState(self):
+        return np.asarray(self._core.InitialState(), dtype=float)
 
-    def forward(self, B, states):
+    def Forward(self, B, states):
         return np.asarray(self._core.forward_batch(_f64(B), _f64(states)), dtype=float)
 
-    def commit(self, B, states):
+    def Commit(self, B, states):
         return np.asarray(self._core.commit_batch(_f64(B), _f64(states)), dtype=float)
 
     def stored_energy(self, B, states):
         """Return trial stored-energy density in J/m^3 for every row."""
         return np.asarray(self._core.stored_energy_batch(_f64(B), _f64(states)), dtype=float)
 
-    def nu_bound(self):
-        return float(self._core.nu_bound)
+    def ReluctivityBound(self):
+        return float(self._core.ReluctivityBound)
 
-    def b_max(self):
-        return float(self._core.b_max)
+    def MaximumFluxDensity(self):
+        return float(self._core.MaximumFluxDensity)
 
 
 def _normalize_h_steps(h_steps):
@@ -231,7 +231,7 @@ def _solve_pointwise_B(material, states, M, B0, tol=1e-12, maxit=200):
     M = np.asarray(M, float)
     floor = _MU0 * (np.linalg.norm(M, axis=1) + 1.0)
     for _ in range(maxit):
-        H = material.forward(B, states)
+        H = material.Forward(B, states)
         Bn = _MU0 * (H + M)
         d = np.linalg.norm(Bn - B, axis=1)
         B = Bn
@@ -344,7 +344,7 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
               see the module docstring) -- exactly one of play / material.
     nu0     : polarization reluctivity (in H = nu0*M terms).  Must upper-bound
               the material's differential dH/dM for guaranteed contraction.
-              Default: derived from material.nu_bound(), the material's own
+              Default: derived from material.ReluctivityBound(), the material's own
               certified upper bound on dH/dB.
     nl_tol  : outer-step tolerance on m, measured against the running maximum
               of ||m|| over the loop (a uniform ABSOLUTE accuracy across the
@@ -398,9 +398,9 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
     # H = [mu0 nu_B / (1 - mu0 nu_B)] M, and nu_B -> dH/dM is monotone increasing,
     # so a sup bound on dH/dB maps to the sup bound on dH/dM that contraction needs.
     if nu0 is None:
-        x = _MU0 * float(material.nu_bound())
+        x = _MU0 * float(material.ReluctivityBound())
         if not (0.0 < x < 1.0):
-            raise ValueError("radia.SolveHysteresis: material.nu_bound() gives "
+            raise ValueError("radia.SolveHysteresis: material.ReluctivityBound() gives "
                              "mu0*sup(dH/dB) = %.3e; the Hantila iteration needs "
                              "0 < mu0*dH/dB < 1 everywhere (differential mu_r > 1)" % x)
         nu0 = x / (1.0 - x)
@@ -413,9 +413,9 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
     # solve can be driven there (M runs away, unphysical B).  If the material exposes b_max(),
     # fail loud when a converged step exceeds it rather than trusting an out-of-domain law.
     b_max = None
-    if hasattr(material, "b_max"):
+    if hasattr(material, "MaximumFluxDensity"):
         try:
-            b_max = float(material.b_max())
+            b_max = float(material.MaximumFluxDensity())
         except Exception:
             b_max = None
         if b_max is not None and not (b_max > 0.0):
@@ -552,9 +552,9 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
     def _polarization_rhs(rhs_src, s_state):
         return rhs_src + _polarization_load(s_state)
 
-    state0 = np.asarray(material.state0(), dtype=float)
+    state0 = np.asarray(material.InitialState(), dtype=float)
     if state0.ndim != 1 or state0.size == 0 or not np.all(np.isfinite(state0)):
-        raise ValueError("radia.SolveHysteresis: material.state0() must be a finite non-empty 1D array")
+        raise ValueError("radia.SolveHysteresis: material.InitialState() must be a finite non-empty 1D array")
     states = np.tile(state0[None, :], (n_state_points, 1))
     B_cache = None                      # previous converged B at each material state point
     s_state = np.zeros((n_state_points, 3))
@@ -568,9 +568,9 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
             raise ValueError("radia.SolveHysteresis: initial_b_path must be a finite (n_init,3) array in T")
         for b_init in b_path:
             B_trial = np.repeat(b_init[None, :], n_state_points, axis=0)
-            states = np.asarray(material.commit(B_trial, states), dtype=float)
+            states = np.asarray(material.Commit(B_trial, states), dtype=float)
         B_cache = np.repeat(b_path[-1][None, :], n_state_points, axis=0)
-        s_state = -np.asarray(material.forward(B_cache, states), dtype=float)
+        s_state = -np.asarray(material.Forward(B_cache, states), dtype=float)
     elif initial_state is not None:
         if not isinstance(initial_state, dict):
             raise ValueError("radia.SolveHysteresis: initial_state must be the returned state dict")
@@ -599,7 +599,7 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
             raise ValueError("radia.SolveHysteresis: initial_state arrays must be finite")
         m_scale = max(float(initial_state.get("m_scale", 0.0)), float(np.linalg.norm(m)))
         M_initial = _M_state(m)
-        H_initial = np.asarray(material.forward(B_cache, states), dtype=float)
+        H_initial = np.asarray(material.Forward(B_cache, states), dtype=float)
         s_state = nu0 * M_initial - H_initial
     t_setup_s = time.perf_counter() - t_total
 
@@ -661,7 +661,7 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
                 "radia.SolveHysteresis: step %d (H_ext=%s) did NOT converge -- rel step %.2e > "
                 "nl_tol %.1e after %d polarization iters.  The Hantila iteration contracts "
                 "only when nu0 upper-bounds the material's dH/dM -- raise nu0 (is "
-                "material.nu_bound() a true upper bound for this drive?), or reduce the "
+                "material.ReluctivityBound() a true upper bound for this drive?), or reduce the "
                 "field-step size." % (istep, h_label, rel, nl_tol, nit))
 
         # ---- out-of-range guard: the converged flux density must stay within the material's
@@ -677,7 +677,7 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
                     % (istep, h_label, b_peak, b_max))
 
         # ---- COMMIT: advance every element's state at the converged flux density ----
-        states = material.commit(B_cache, states)
+        states = material.Commit(B_cache, states)
 
         steps_out.append(dict(
             h_applied=Hext_avg.copy(), h_applied_avg=Hext_avg.copy(),

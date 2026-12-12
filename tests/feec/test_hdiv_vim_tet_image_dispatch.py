@@ -176,7 +176,7 @@ def test_folded_gram_is_symmetric_positive_and_annihilates_plane_charges(geometr
         for j in range(n):
             unit[:] = 0.0
             unit[j] = 1.0
-            dense[:, j] = np.asarray(G.matvec_sym(unit), float)
+            dense[:, j] = np.asarray(G.ApplySymmetric(unit), float)
         normalized = dense / sigma[:, None] / sigma[None, :]
         eigenvalues, vectors = np.linalg.eigh(0.5 * (normalized + normalized.T))
         raw_form = float(G.raw_symmetric_quadratic_form(vectors[:, 0] / sigma))

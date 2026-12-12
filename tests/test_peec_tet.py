@@ -189,15 +189,15 @@ def test_hmatrix_inductance_matches_the_dense_route(fine_ring):
     with ng.TaskManager():
         L = pm.tet_inductance(pts, tets, coef, dof, n)
         H = rp.TetPEECHMatrix(pts, tets, coef, dof, n)
-    stats = H.stats()
+    stats = H.GetStatistics()
     assert stats["n_lowrank"] > 0, stats                      # the ACA path is exercised
     rng = np.random.default_rng(3)
     x = rng.normal(size=n) + 1j*rng.normal(size=n)
-    err = np.linalg.norm(np.asarray(H.matvec(x)) - L @ x)/np.linalg.norm(L @ x)
+    err = np.linalg.norm(np.asarray(H.Apply(x)) - L @ x)/np.linalg.norm(L @ x)
     assert err < 1e-7, (err, stats)
     for i, j in rng.integers(0, n, size=(50, 2)):
-        assert abs(H.entry(int(i), int(j)) - L[i, j]) <= 1e-13*L[i, i], (i, j, H.entry(int(i), int(j)), L[i, j])
-    assert np.allclose(np.asarray(H.diagonal()), np.diag(L), rtol=1e-13, atol=0.0)
+        assert abs(H.GetEntry(int(i), int(j)) - L[i, j]) <= 1e-13*L[i, i], (i, j, H.GetEntry(int(i), int(j)), L[i, j])
+    assert np.allclose(np.asarray(H.GetDiagonal()), np.diag(L), rtol=1e-13, atol=0.0)
 
 
 def test_hmatrix_circuit_matches_the_dense_route(fine_ring):

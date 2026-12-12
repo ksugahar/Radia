@@ -96,7 +96,7 @@ def _cpu_mean(hdiv_gpu, path, order, seam):
     B = csr_matrix(B)
     rows, cols, values = mass.mat.COO()
     M = csr_matrix((values, (rows, cols)), shape=(fes.ndof, fes.ndof)).toarray()
-    G = np.column_stack([B.T @ np.asarray(gram.matvec_sym(np.ascontiguousarray(B[:, k].toarray().ravel()))) for k in range(fes.ndof)])
+    G = np.column_stack([B.T @ np.asarray(gram.ApplySymmetric(np.ascontiguousarray(B[:, k].toarray().ravel()))) for k in range(fes.ndof)])
     field = ng.GridFunction(fes)
     field.vec.FV().NumPy()[:] = np.linalg.solve(G + INV_CHI*M, np.array(source.vec.FV().NumPy()))
     return float(ng.Integrate(field[2], mesh))/float(ng.Integrate(ng.CF(1.0), mesh)), fes.ndof

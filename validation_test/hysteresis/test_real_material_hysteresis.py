@@ -67,12 +67,12 @@ def _drive(H0, n_branch):
 
 
 def _intrinsic_loop(mat, Bmax, nseg=300):
-    st = mat.state0()[None, :].copy()
+    st = mat.InitialState()[None, :].copy()
     Bseq = np.concatenate([np.linspace(0, Bmax, nseg), np.linspace(Bmax, -Bmax, 2 * nseg),
                            np.linspace(-Bmax, Bmax, 2 * nseg)])
     H = []
     for bz in Bseq:
-        B = np.array([[0.0, 0.0, bz]]); H.append(mat.forward(B, st)[0, 2]); st = mat.commit(B, st)
+        B = np.array([[0.0, 0.0, bz]]); H.append(mat.Forward(B, st)[0, 2]); st = mat.Commit(B, st)
     H = np.array(H)
     return _loop_area(H[nseg:], Bseq[nseg:])
 

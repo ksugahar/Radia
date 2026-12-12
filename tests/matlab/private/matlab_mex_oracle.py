@@ -74,7 +74,7 @@ def energy_stop(b, states):
         np.array([0, 2], dtype=np.int32), np.array([0.0]), 5.0, 1.0,
     )
     b, states = map(np.ascontiguousarray, (b, states))
-    return (oracle.state0(), oracle.forward_batch(b, states),
+    return (oracle.InitialState(), oracle.forward_batch(b, states),
             oracle.commit_batch(b, states), oracle.stored_energy_batch(b, states))
 
 
@@ -127,4 +127,4 @@ def beam_uniform_field_state(momentum, interval, track):
 def charge_gram(centroids, measures, self_energy, x):
     matrix = native._ChargeGramHMatrix(centroids, measures, self_energy, 1e-10, 2, 2.0)
     return (matrix.ndof(), matrix.entry(0, 0), matrix.matvec(x),
-            matrix.matvec_transpose(x), matrix.matvec_sym(x))
+            matrix.matvec_transpose(x), matrix.ApplySymmetric(x))

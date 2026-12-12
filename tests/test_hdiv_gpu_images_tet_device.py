@@ -456,7 +456,7 @@ def test_sector_operator_matches_the_explicit_ring(meshes, request, cuda, cells,
     for b in range(n):
         ring_charges = np.zeros(ring_table["charge_host"].size)
         ring_charges[index[:, b]] = 1.0
-        folded[:, b] = np.asarray(gram.matvec_sym(np.ascontiguousarray(ring_charges)))[index[0]]
+        folded[:, b] = np.asarray(gram.ApplySymmetric(np.ascontiguousarray(ring_charges)))[index[0]]
     folded = 0.5*(folded + folded.T)
     operator = cuda._ResidentHDiv.from_flat_charges(**setup["charge_gram"], dofs=nd, backend="gpu")
     try:
@@ -511,7 +511,7 @@ def test_image_operator_matches_cpu(meshes, request, cuda, name, order, curve_or
         worst = 0.0
         for _ in range(4):
             x = rng.standard_normal(nd)
-            expected = B.T @ np.asarray(gram.matvec_sym(np.ascontiguousarray(B @ x)))
+            expected = B.T @ np.asarray(gram.ApplySymmetric(np.ascontiguousarray(B @ x)))
             actual = operator.apply(np.ascontiguousarray(x))
             worst = max(worst, float(np.linalg.norm(actual - expected)/np.linalg.norm(expected)))
     finally:
@@ -567,7 +567,7 @@ def _cpu_equation(path, order, curve_order, terms, rhs):
         mass.Assemble()
     gram.build_exact_dense_normalized_gram(maximum_memory_mb=2048)
     B = csr_matrix(B)
-    columns = [B.T @ np.asarray(gram.matvec_sym(np.ascontiguousarray(B[:, k].toarray().ravel()))) for k in range(fes.ndof)]
+    columns = [B.T @ np.asarray(gram.ApplySymmetric(np.ascontiguousarray(B[:, k].toarray().ravel()))) for k in range(fes.ndof)]
     rows, cols, values = mass.mat.COO()
     M = coo_matrix((values, (rows, cols)), shape=(fes.ndof, fes.ndof)).toarray()
     return np.linalg.solve(np.column_stack(columns) + INV_CHI*M, rhs)

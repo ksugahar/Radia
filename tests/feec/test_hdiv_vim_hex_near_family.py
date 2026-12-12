@@ -54,7 +54,7 @@ def _generalized_spectrum(mesh, **kwargs):
             basis = np.zeros(n)
             basis[column] = 1.0
             charge = np.ascontiguousarray(Bs @ basis, dtype=np.float64)
-            N[:, column] = Bs.T @ np.asarray(G.matvec_sym(charge))
+            N[:, column] = Bs.T @ np.asarray(G.ApplySymmetric(charge))
         N = 0.5 * (N + N.T)
         Md = sp.csr_matrix(M).toarray()
         stats = dict(G.stats())

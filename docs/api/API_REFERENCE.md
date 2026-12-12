@@ -840,12 +840,12 @@ B_rotated = radia.FieldCoefficient(magnet, 'b',
     u=[cos_a, sin_a, 0], v=[-sin_a, cos_a, 0])
 ```
 
-#### VoxelCoefficient (`as_voxel_cf`)
+#### VoxelCoefficient (`AsVoxelCoefficientFunction`)
 
 Creates a trilinearly-interpolated voxel grid for fast repeated evaluation (e.g., particle trajectory tracking).
 
 ```python
-B_voxel = B_cf.as_voxel_cf(mesh, resolution=61)
+B_voxel = B_cf.AsVoxelCoefficientFunction(mesh, resolution=61)
 # B_voxel is a VoxelCoefficient - fast evaluation at any point
 ```
 

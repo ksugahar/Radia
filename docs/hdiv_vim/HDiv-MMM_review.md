@@ -948,7 +948,7 @@ the curved sphere the two meshes are independent.
 | curved sphere BDM1, maxh 0.3 (build only) | 564 | -- | -- | -- | -- | -- | 5.3 s / 164 s |
 
 `lambda_min` is the smallest eigenvalue of the sigma-normalized dense Gram
-assembled from `matvec_sym`; the raw O(n^2) quadratic form on the minimizing
+assembled from `ApplySymmetric`; the raw O(n^2) quadratic form on the minimizing
 vector agrees in sign.  The build ratios grow with the mesh (1.4x for flat
 BDM1, where the analytic host block is off and only the far rule changes;
 11x flat BDM2; 15x and 31x curved BDM1 at 45 and 150 elements; 108x curved

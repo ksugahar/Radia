@@ -53,7 +53,7 @@ def _densify_N(B, H, n):
     N = np.zeros((n, n))
     for j in range(n):
         q = np.asarray(Bc[:, j].todense()).ravel()
-        N[:, j] = B.T @ np.asarray(H.matvec_sym(q.tolist()), float)
+        N[:, j] = B.T @ np.asarray(H.ApplySymmetric(q.tolist()), float)
     return 0.5 * (N + N.T)
 
 

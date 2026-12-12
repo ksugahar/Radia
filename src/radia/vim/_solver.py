@@ -118,10 +118,10 @@ class _SpatialIronSolver:
             material = PlayHysteresisMaterial(*play)
         if nu0 is None:
             mu0 = 4.0e-7*pi
-            scaled = mu0*float(material.nu_bound())
+            scaled = mu0*float(material.ReluctivityBound())
             if not (0.0 < scaled < 1.0):
                 raise ValueError(
-                    "material.nu_bound() must satisfy 0 < mu0*dH/dB < 1")
+                    "material.ReluctivityBound() must satisfy 0 < mu0*dH/dB < 1")
             nu0 = scaled/(1.0-scaled)
         return material, float(nu0)
 

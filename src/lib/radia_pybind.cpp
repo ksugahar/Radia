@@ -2655,7 +2655,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
             py::arg("table_offsets"), py::arg("gamma"),
             py::arg("alpha") = 5.0, py::arg("b_max") = 0.0,
             "C++ isotropic vector B-input energy Stop material.")
-        .def("state0", [](const EnergyStopMaterial& material) {
+        .def("InitialState", [](const EnergyStopMaterial& material) {
             py::array_t<double> output(material.StateSize());
             material.State0(output.mutable_data());
             return output;
@@ -3556,9 +3556,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
     py::class_<RadHACApKChargeGramDerivative>(m, "HACApKChargeGramDerivative")
         .def_property_readonly("ndof", &RadHACApKChargeGramDerivative::GetNDOF)
-        .def("entry", &RadHACApKChargeGramDerivative::GetInteractionMatrixElement,
+        .def("GetEntry", &RadHACApKChargeGramDerivative::GetInteractionMatrixElement,
              py::arg("i"), py::arg("j"))
-        .def("matvec_sym", [](RadHACApKChargeGramDerivative& s,F64Array a){auto x=to_1d_vector<double>(a,"x");std::vector<double>y((size_t)s.GetNDOF());{py::gil_scoped_release release;s.MatVecSym(x,y);}return to_numpy_1d(y);},py::arg("x"))
+        .def("ApplySymmetric", [](RadHACApKChargeGramDerivative& s,F64Array a){auto x=to_1d_vector<double>(a,"x");std::vector<double>y((size_t)s.GetNDOF());{py::gil_scoped_release release;s.MatVecSym(x,y);}return to_numpy_1d(y);},py::arg("x"))
         .def_property_readonly("stats", [](const RadHACApKChargeGramDerivative& s){const auto&v=s.GetStats();py::dict d;d["n_lowrank"]=v.n_lowrank;d["n_dense"]=v.n_dense;d["max_rank"]=v.max_rank;d["n_leaves"]=v.n_leaves;d["n_dof"]=v.n_dof;d["compression"]=v.compression;d["build_time"]=v.build_time;d["memory_mb"]=v.memory_mb;return d;});
 
     py::class_<RadHACApKChargeGram, std::shared_ptr<RadHACApKChargeGram>>(m, "_ChargeGramHMatrix")
@@ -4014,7 +4014,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
              "symmetric rules (sym_* = Keast-15/Dunavant-7) + cheap far inner (far_*); the radial "
              "near/self inner fires only within far_inner_factor*size of a source sub (per outer point).  "
              "The H-matrix build is SYMMETRIC-FILL: strictly-lower leaves are skipped (all applies route "
-             "through matvec_sym; plain matvec/matvec_transpose are routed to it).")
+             "through ApplySymmetric; plain matvec/matvec_transpose are routed to it).")
         .def(py::init([](F64Array wedge_cell_nodes_a, F64Array face_nodes_a,
                          I32Array face_type_a, int n_el, int n_bf,
                          I32Array charge_host_a, I32Array charge_kind_a, I32Array charge_expo_a,
@@ -4163,7 +4163,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                  }
                  return to_numpy_1d(y);
              }, py::arg("x"), "G^T q (transpose H-matvec; for symmetry probes / 0.5*(G+G^T) apply).")
-        .def("matvec_sym", [](RadHACApKChargeGram& s, F64Array x_a) {
+        .def("ApplySymmetric", [](RadHACApKChargeGram& s, F64Array x_a) {
                  auto x = to_1d_vector<double>(x_a, "x");
                  std::vector<double> y((size_t)s.GetNDOF(), 0.0);
                  {
@@ -5542,13 +5542,13 @@ PYBIND11_MODULE(_radia_pybind, m) {
         .def(py::init<int, MaterialArray, const py::list&>(),
              py::arg("K"), py::arg("eta"), py::arg("f_k_tables"))
         .def_property_readonly("nu_rev", &NativePlay::NuBound)
-        .def("nu_bound", &NativePlay::NuBound)
-        .def("state0", &NativePlay::Virgin)
-        .def("b_max", &NativePlay::BMax)
-        .def("forward", [](const NativePlay& material, MaterialBatch B, MaterialBatch states) {
+        .def("ReluctivityBound", &NativePlay::NuBound)
+        .def("InitialState", &NativePlay::Virgin)
+        .def("MaximumFluxDensity", &NativePlay::BMax)
+        .def("Forward", [](const NativePlay& material, MaterialBatch B, MaterialBatch states) {
             return radia_material_ext::EvaluateHysteresisBatch(material.Key(), std::move(B), std::move(states));
         })
-        .def("commit", [](const NativePlay& material, MaterialBatch B, MaterialBatch states) {
+        .def("Commit", [](const NativePlay& material, MaterialBatch B, MaterialBatch states) {
             return radia_material_ext::CommitHysteresisBatch(material.Key(), std::move(B), std::move(states));
         });
     native_play.attr("permanent_magnet_model") = "simplified-play";
@@ -5888,7 +5888,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                      gf.Set(B_cf)
 
                      # VoxelCoefficient for trajectory:
-                     B_voxel = B_cf.as_voxel_cf(mesh, resolution=61)
+                     B_voxel = B_cf.AsVoxelCoefficientFunction(mesh, resolution=61)
              )pbdoc")
         .def_property_readonly("radia_obj", &SharedRadiaField::Object)
         .def_property_readonly("field_type", &SharedRadiaField::FieldType)
@@ -5927,7 +5927,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                  return result;
              },
              "Get cache statistics: enabled, size, hits, misses, hit_rate")
-        .def("as_voxel_cf", [](const SharedRadiaField& field,
+        .def("AsVoxelCoefficientFunction", [](const SharedRadiaField& field,
                                 py::object mesh, int resolution) {
                  py::tuple bbox = mesh.attr("ngmesh").attr("bounding_box")
                      .cast<py::tuple>();
@@ -6500,11 +6500,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
              py::arg("near_factor") = 3.0, py::arg("moderate_factor") = 10.0, py::arg("near_order") = 3,
              py::arg("aca_eps") = 1e-8, py::arg("leaf_size") = 64, py::arg("eta") = 2.0,
              py::arg("max_rank") = 400)
-        .def("matvec", &PyTetPEECHMatrix::MatVec, py::arg("x"), "Complex y = L x [H A].")
-        .def("entry", &PyTetPEECHMatrix::Entry, py::arg("i"), py::arg("j"), "Exact kernel entry L_ij [H].")
-        .def("diagonal", &PyTetPEECHMatrix::Diagonal, "Exact diagonal of L [H].")
+        .def("Apply", &PyTetPEECHMatrix::MatVec, py::arg("x"), "Complex y = L x [H A].")
+        .def("GetEntry", &PyTetPEECHMatrix::Entry, py::arg("i"), py::arg("j"), "Exact kernel entry L_ij [H].")
+        .def("GetDiagonal", &PyTetPEECHMatrix::Diagonal, "Exact diagonal of L [H].")
         .def_property_readonly("n_dof", &PyTetPEECHMatrix::NDOF)
-        .def("stats", &PyTetPEECHMatrix::Stats, "H-matrix statistics (ranks, leaves, memory, build time).");
+        .def("GetStatistics", &PyTetPEECHMatrix::Stats, "H-matrix statistics (ranks, leaves, memory, build time).");
 
     // ========================================================================
     // HACApK scalar BEM adapter (Phase 1.4 of in-tree SIBC HACApK pipeline)

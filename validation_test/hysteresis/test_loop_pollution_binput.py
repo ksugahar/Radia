@@ -89,9 +89,9 @@ def _loop_area(H, B):
 
 def _run_harness(mesh, h_steps, material, eps_loop,
                  nl_tol=1e-3, nl_maxit=200, tol=1e-8, maxit=4000):
-    x = MU0 * float(material.nu_bound())
+    x = MU0 * float(material.ReluctivityBound())
     nu0 = x / (1.0 - x)
-    b_max = float(material.b_max())
+    b_max = float(material.MaximumFluxDensity())
 
     fes = ng.HDiv(mesh, order=1)
     B, H, M_mass = build_charge_gram(fes, eps=1e-10, leafsize=32, eta=2.0,
@@ -135,7 +135,7 @@ def _run_harness(mesh, h_steps, material, eps_loop,
             H, None, int(n_face), float(nu0), rhs, tol, int(maxit), x0=x0)
         return np.asarray(res["m"], float)
 
-    states = np.tile(material.state0()[None, :], (n_el, 1))
+    states = np.tile(material.InitialState()[None, :], (n_el, 1))
     B_cache = None
     s_el = np.zeros((n_el, 3))
     m = np.zeros(n_face)
@@ -176,7 +176,7 @@ def _run_harness(mesh, h_steps, material, eps_loop,
         if b_peak > b_max * (1.0 + 1e-6):
             return dict(status="runaway_out_of_range", fail_step=istep,
                         b_peak=b_peak, b_max=b_max, steps=steps)
-        states = material.commit(B_cache, states)
+        states = material.Commit(B_cache, states)
         steps.append(dict(
             H_avg_z=float((w_el * H_el[:, 2]).sum()),
             B_avg_z=float((w_el * B_cache[:, 2]).sum()),

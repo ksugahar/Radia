@@ -58,7 +58,7 @@ def _case(tmp_path, order, cuda, compression="aca"):
         rows, columns, values = form.mat.COO()
         mass = coo_matrix((values, (rows, columns)), shape=(fes.ndof, fes.ndof)).tocsr()
     nd = fes.ndof
-    columns = [B.T @ np.asarray(gram.matvec_sym(np.ascontiguousarray(B[:, k].toarray().ravel())))
+    columns = [B.T @ np.asarray(gram.ApplySymmetric(np.ascontiguousarray(B[:, k].toarray().ravel())))
                for k in range(nd)]
     system = np.column_stack(columns) + INV_CHI*mass.toarray()
     rhs = setup["rhs_operator"] @ np.array([0., 0., 1e5])

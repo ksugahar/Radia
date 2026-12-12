@@ -30,8 +30,8 @@ def test_concurrent_chargegram_builds_keep_callback_state_isolated():
 
         assert small.ndof() == 23
         assert large.ndof() == 41
-        assert np.isfinite(small.matvec_sym(np.ones(23))).all()
-        assert np.isfinite(large.matvec_sym(np.ones(41))).all()
+        assert np.isfinite(small.ApplySymmetric(np.ones(23))).all()
+        assert np.isfinite(large.ApplySymmetric(np.ones(41))).all()
 
 
 def test_image_folded_negative_diagonal_is_rejected():
@@ -125,7 +125,7 @@ def test_fill_exception_restores_chargegram_and_global_hacapk_state(monkeypatch)
     # The same object must recover through a clean build. A failed rebuild has
     # no leaves, so retaining the previous sigma-active state is invalid.
     gram.build_hmatrix(eps=1.0e-12, leaf=4, eta=2.0)
-    result = gram.matvec_sym(np.ones(len(points)))
+    result = gram.ApplySymmetric(np.ones(len(points)))
     assert np.isfinite(result).all()
 
 
@@ -146,7 +146,7 @@ def test_chargegram_rank_cap_preserves_requested_accuracy():
     # off-diagonal entries that a dominant self-energy could hide in a norm.
     distance2 = np.sum((points[:, None, :] - points[None, :, :]) ** 2, axis=2)
     expected = 1.0 / (4.0 * np.pi * np.sqrt(distance2 + 1.0e-6))
-    actual = np.column_stack([gram.matvec_sym(column) for column in np.eye(64)])
+    actual = np.column_stack([gram.ApplySymmetric(column) for column in np.eye(64)])
     np.testing.assert_allclose(actual, expected, rtol=2.0e-12, atol=1.0e-14)
 
 
@@ -166,7 +166,7 @@ def test_symmetric_chargegram_keeps_coincident_diagonal_leaves_dense():
     report = dict(gram.symmetric_leaf_quadratics(x, 0))
     assert report["diagonal_low_rank_count"] == 0
     assert report["hmatrix_quadratic"] == pytest.approx(
-        float(x @ np.asarray(gram.matvec_sym(x))), rel=2e-12, abs=2e-12)
+        float(x @ np.asarray(gram.ApplySymmetric(x))), rel=2e-12, abs=2e-12)
     raw_quadratic = gram.raw_symmetric_quadratic_form(x)
     assert raw_quadratic > 0.0
     assert report["hmatrix_quadratic"] == pytest.approx(

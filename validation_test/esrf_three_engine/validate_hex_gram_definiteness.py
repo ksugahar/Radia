@@ -374,7 +374,7 @@ def main(argv=None) -> int:
             m_scale = float(p @ (M_geom @ p))
             started = time.perf_counter()
             raw = float(G.raw_symmetric_quadratic_form(q))
-            hm = float(q @ np.asarray(G.matvec_sym(q), float))
+            hm = float(q @ np.asarray(G.ApplySymmetric(q), float))
             gap = abs(raw - hm) / m_scale
             compression = {"raw_form_M_metric": raw / m_scale, "hmatrix_form_M_metric": hm / m_scale,
                            "gap_M_metric": gap, "wall_s": time.perf_counter() - started}

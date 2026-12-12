@@ -2683,7 +2683,7 @@ def test_native_production_wedge_full_gram_derivative_translation_scale_and_loca
     dop=g0.directional_derivative_operator("wedge",cells,faces,
         eps=1e-12,leaf=256,eta=2.0)
     probe=np.linspace(-.4,.7,n)
-    np.testing.assert_allclose(dop.matvec_sym(probe),ds@probe,rtol=2e-12,atol=2e-12)
+    np.testing.assert_allclose(dop.ApplySymmetric(probe),ds@probe,rtol=2e-12,atol=2e-12)
     right=probe[::-1].copy()
     contractions=g0.directional_derivative_contractions("wedge",
         np.ascontiguousarray(np.stack([ones_c,cells])),
@@ -3013,7 +3013,7 @@ def test_native_production_tet_complete_gram_and_piola_product_derivative():
     dop=gram.directional_derivative_operator("tet",cell_v,face_v,
         eps=1e-12,leaf=256,eta=2.0)
     probe=np.linspace(-.6,.8,dG.shape[0])
-    np.testing.assert_allclose(dop.matvec_sym(probe),dG@probe,rtol=2e-12,atol=2e-12)
+    np.testing.assert_allclose(dop.ApplySymmetric(probe),dG@probe,rtol=2e-12,atol=2e-12)
     right=probe[::-1].copy()
     contraction=gram.directional_derivative_contractions("tet",
         np.ascontiguousarray(cell_v[None,...]),np.ascontiguousarray(face_v[None,...]),
@@ -3441,10 +3441,10 @@ def test_native_complete_hex_charge_gram_directional_derivative():
         [[left@scaling@right,left@derivative@right],
          [(2*left-right)@scaling@right,
           (2*left-right)@derivative@right]],rtol=3e-12,atol=3e-13)
-    operator_dense=np.array([[derivative_operator.entry(i,j) for j in range(n)] for i in range(n)])
+    operator_dense=np.array([[derivative_operator.GetEntry(i,j) for j in range(n)] for i in range(n)])
     np.testing.assert_allclose(operator_dense,derivative,rtol=2e-13,atol=2e-15)
     probe=np.linspace(-.7,.9,n)
-    np.testing.assert_allclose(derivative_operator.matvec_sym(probe),derivative@probe,
+    np.testing.assert_allclose(derivative_operator.ApplySymmetric(probe),derivative@probe,
         rtol=2e-12,atol=2e-13)
     right=probe[::-1].copy()
     contractions=gram.directional_derivative_contractions("hex",
@@ -3494,7 +3494,7 @@ def test_matrix_free_vim_directional_action_matches_dense_product_rule():
     from radia.topology_optimization import LinearizeVolumeIntegralMethodOperatorMatrixFree
     class SymOperator:
         def __init__(self,matrix): self.matrix=np.asarray(matrix)
-        def matvec_sym(self,x): return self.matrix@x
+        def ApplySymmetric(self,x): return self.matrix@x
     M=np.array([[2.,.2],[.2,1.3]])
     B=np.array([[1.,.3],[-.2,.8],[.4,-.1]])
     G=np.array([[1.2,.1,.05],[.1,.9,-.03],[.05,-.03,.7]])

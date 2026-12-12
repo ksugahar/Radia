@@ -97,7 +97,7 @@ def test_indefinite_operator_with_positive_jacobi_diagonal_raises_in_batched_pcg
                                np.ascontiguousarray(Bs.indices, np.int32),
                                np.ascontiguousarray(Bs.data, float), int(n_face))
     Bd = Bs.toarray()
-    N = np.column_stack([Bd.T @ np.asarray(G.matvec_sym(Bd[:, j].tolist()), float)
+    N = np.column_stack([Bd.T @ np.asarray(G.ApplySymmetric(Bd[:, j].tolist()), float)
                          for j in range(n_face)])
     mass = sp.csr_matrix(M).toarray()
     lam, vec = np.linalg.eigh(mass + 0.5*(N + N.T))
