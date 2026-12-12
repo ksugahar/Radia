@@ -28,7 +28,7 @@ def test_contacts_do_not_merge_interior_nodes_and_kcl_is_exact():
     assert len(model.nodes_m) == 4
     assert len(model.branches) == 3
     current = np.array([1.,1.,1.])
-    divergence = model.incidence() @ current
+    divergence = model.Incidence() @ current
     expected = np.array([0.,0.,-1.,1.])
     np.testing.assert_array_equal(divergence, expected)
     # Integrated series resistance: length/(sigma*area), independent of split.

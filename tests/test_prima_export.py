@@ -16,11 +16,11 @@ from prima_port_model_reference import (  # noqa: E402
 
 def test_inverse_is_the_exact_other_orientation():
     model = coupled_rl_admittance()
-    inverse = model.inverse()
+    inverse = model.Inverse()
     assert (model.orientation, inverse.orientation) == ("admittance", "impedance")
     s = 2j * math.pi * 300.0
-    assert np.allclose(inverse.response(s) @ model.response(s), np.eye(1), rtol=0, atol=1e-13)
-    assert model.oriented("admittance") is model
+    assert np.allclose(inverse.Response(s) @ model.Response(s), np.eye(1), rtol=0, atol=1e-13)
+    assert model.Oriented("admittance") is model
 
 
 def test_pole_residue_recovers_the_analytic_coupled_rl_impedance():
@@ -72,7 +72,7 @@ def test_lti_exchange_is_row_major_and_self_checking(tmp_path):
     response = (np.array(check["response_real"]["values"])
                 + 1j * np.array(check["response_imag"]["values"])).reshape(
                     check["response_real"]["shape"])
-    assert np.allclose(response[3], model.response(2j * math.pi * frequency), rtol=1e-14)
+    assert np.allclose(response[3], model.Response(2j * math.pi * frequency), rtol=1e-14)
     assert payload["metadata"] == {"case": "rc_two_port", "note": "x"}
 
 
@@ -90,7 +90,7 @@ def test_prima_hacapk_descriptor_model_is_stable_and_exported_exactly():
     assert prima.build_stats["is_descriptor"]
     model = pe.FromPassiveReducedOrderInterconnectMacromodelingAlgorithmHACApK(prima, port_name="helix")
     for frequency in (1e2, 1e4, 1e6):
-        assert model.response(2j * math.pi * frequency)[0, 0] == pytest.approx(
+        assert model.Response(2j * math.pi * frequency)[0, 0] == pytest.approx(
             prima.PortImpedance(frequency), rel=1e-12)
         assert prima.PortImpedance(frequency).real > 0.0
     form = pe.ComputePoleResidue(model)

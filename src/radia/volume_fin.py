@@ -112,7 +112,7 @@ def SolveVolumeFin(topology, *, frequency_hz, drive_current_peak_A,
     load = np.zeros(nodes, dtype=complex)
     load[topology.port_plus] = -drive
     load[topology.port_minus] = drive
-    kcl = float(np.linalg.norm(topology.incidence()@current-load)/np.linalg.norm(load))
+    kcl = float(np.linalg.norm(topology.Incidence()@current-load)/np.linalg.norm(load))
     # Tree recovery avoids a second linear solver or least-squares projection.
     adjacency = [[] for _ in range(nodes)]
     for k, (a, b) in enumerate(topology.branches):

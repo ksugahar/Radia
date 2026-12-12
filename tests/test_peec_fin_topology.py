@@ -81,7 +81,7 @@ def test_selected_mesh_region_only_adds_local_transverse_branches():
     assert graph.branch_kind.count("longitudinal") == 16
     assert graph.branch_kind.count("transverse") == 12
     assert graph.mesh_stations == (1, 2, 3)
-    a = graph.incidence()
+    a = graph.Incidence()
     np.testing.assert_allclose(np.asarray(a.sum(axis=0)), 0.0)
 
 
@@ -99,7 +99,7 @@ def test_experimental_cpp_peec_keeps_physical_geometry_and_kcl():
     rhs = np.zeros(len(graph.nodes), dtype=complex)
     rhs[graph.port_plus] = -1.0
     rhs[graph.port_minus] = 1.0
-    np.testing.assert_allclose(graph.incidence() @ currents, rhs,
+    np.testing.assert_allclose(graph.Incidence() @ currents, rhs,
                                atol=1e-7)
 
 

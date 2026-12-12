@@ -550,7 +550,7 @@ class LCResonantPRIMA:
 
         return Q, H
 
-    def compute_impedance(self, reduced_system: dict, frequencies: np.ndarray) -> np.ndarray:
+    def ComputeImpedance(self, reduced_system: dict, frequencies: np.ndarray) -> np.ndarray:
         """
         Compute port impedance from reduced system over frequency range.
 
@@ -753,7 +753,7 @@ class SecondOrderArnoldi:
             'n_reduced': k
         }
 
-    def compute_impedance(self, reduced: dict, frequencies: np.ndarray) -> np.ndarray:
+    def ComputeImpedance(self, reduced: dict, frequencies: np.ndarray) -> np.ndarray:
         """
         Compute impedance from reduced second-order system.
 
@@ -1252,7 +1252,7 @@ class RationalKrylovLC:
     def __init__(self, tol: float = 1e-10):
         self.tol = tol
 
-    def compute_impedance(self, reduced: dict, frequencies: np.ndarray) -> np.ndarray:
+    def ComputeImpedance(self, reduced: dict, frequencies: np.ndarray) -> np.ndarray:
         """Compute impedance from reduced system."""
         M = reduced['M_red']
         D = reduced['D_red']
@@ -1756,7 +1756,7 @@ class KANInverseLaplace:
 
         return M
 
-    def summary(self):
+    def Summary(self):
         """モデルのサマリーを表示"""
         if not self._fitted:
             print("Model not fitted.")
@@ -2456,7 +2456,7 @@ class PyKANSurfaceImpedance:
         Zs_data = Rs_data + 1j * Xs_data
         return self.TrainFromESIMData(H_data, f_data, Zs_data, **kwargs)
 
-    def predict(self, H: np.ndarray, f: np.ndarray) -> np.ndarray:
+    def Predict(self, H: np.ndarray, f: np.ndarray) -> np.ndarray:
         """
         Predict surface impedance for given (H, f) values.
 
@@ -2524,7 +2524,7 @@ class PyKANSurfaceImpedance:
         """
         import matplotlib.pyplot as plt
 
-        Zs_pred = self.predict(H_test, f_test)
+        Zs_pred = self.Predict(H_test, f_test)
 
         fig, axes = plt.subplots(2, 2, figsize=(12, 10))
 

@@ -770,7 +770,7 @@ class ReducedAP1Box:
             "maximum_iterations": int(max_iterations), "relaxation": float(relax),
             "anderson_depth": int(anderson_depth), "history": history,
             "maximum_linear_relative_residual": max(row["relative_residual"] for row in history),
-            "anderson": accelerator.stats(),
+            "anderson": accelerator.GetStatistics(),
         }
         return field, stats, time.perf_counter() - started
 

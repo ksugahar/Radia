@@ -1319,7 +1319,7 @@ class VectorPotentialSolver:
                  if 'relative_B_change' in row]),
             'nu_elements': nu_current.tolist(),
             'element_numbers': element_numbers,
-            'anderson': accelerator.stats(),
+            'anderson': accelerator.GetStatistics(),
         }
         if observed_field is not None:
             self._last_nonlinear_stats['observation_points_m'] = observation.tolist()

@@ -1099,7 +1099,7 @@ class EddyCurrentBEMSIBC:
         W_m = 0.25 * self.mu * self.delta * quadform
         return W_m
 
-    def compute_impedance(self):
+    def ComputeImpedance(self):
         """Get SIBC surface impedance at current frequency.
 
         Returns:
@@ -1151,7 +1151,7 @@ class EddyCurrentBEMSIBC:
             self.Solve(f, B_ext)
             P_loss[i] = self.ComputeLoss()
             W_stored[i] = self.ComputeStoredEnergy()
-            Z_s_arr[i] = self.compute_impedance()
+            Z_s_arr[i] = self.ComputeImpedance()
             delta_arr[i] = self.delta
 
         return {
@@ -1175,7 +1175,7 @@ class EddyCurrentBEMSIBC:
         if self._solved:
             print(f"  Frequency: {self.freq:.1f} Hz")
             print(f"  Skin depth: {self.delta*1e3:.4f} mm")
-            print(f"  Surface impedance: {self.compute_impedance():.4e} Ohm")
+            print(f"  Surface impedance: {self.ComputeImpedance():.4e} Ohm")
             print(f"  Solve time: {self.t_solve:.3f} s")
             P = self.ComputeLoss()
             print(f"  Eddy current loss: {P:.4e} W")
@@ -1336,7 +1336,7 @@ class LoopBasisBuilder:
             raise RuntimeError(
                 f"Div-free basis verification failed: ||D * T|| = {residual:.2e}")
 
-    def project(self, M_full):
+    def Project(self, M_full):
         """Project a full-DOF matrix into loop subspace.
 
         Args:
@@ -1362,7 +1362,7 @@ class LoopBasisBuilder:
             return self.T_loop.conj().T @ rhs_full
         return self.T_loop.T @ rhs_full
 
-    def expand(self, J_loop):
+    def Expand(self, J_loop):
         """Expand loop coefficients back to full DOF space.
 
         Args:
@@ -1488,8 +1488,8 @@ class ShieldBEMSIBC:
                 M_full[j, i] = y_m[dj]
 
         # Project to loop subspace (V_2 term vanishes here!)
-        self._V_LL = self._loop.project(V_full)
-        self._M_LL = self._loop.project(M_full)
+        self._V_LL = self._loop.Project(V_full)
+        self._M_LL = self._loop.Project(M_full)
 
         # Store for excitation computation
         self._V_full = V_full
@@ -1547,7 +1547,7 @@ class ShieldBEMSIBC:
 
         # Solve
         self._J_loop = np.linalg.solve(A_sys, rhs_loop)
-        self._J_full = self._loop.expand(self._J_loop)
+        self._J_full = self._loop.Expand(self._J_loop)
 
         self._solved = True
         self.t_solve = time.time() - t0

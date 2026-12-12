@@ -82,7 +82,7 @@ def _project_sibc_surface_heat(fes, phi_vec, Z_s, *, element_heat=None):
     if fes.ndof != mesh.nv:
         raise ValueError("Solved SIBC heat projection requires surface P1")
     if isinstance(Z_s, PanelSurfaceImpedance):
-        z_real = Z_s.coefficient(fes)
+        z_real = Z_s.Coefficient(fes)
     else:
         z = complex(Z_s)
         if not np.isfinite(z) or z.real < 0:

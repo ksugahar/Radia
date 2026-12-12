@@ -80,7 +80,7 @@ class DescriptorPortModel:
     def port_count(self) -> int:
         return len(self.port_names)
 
-    def response(self, s: complex) -> np.ndarray:
+    def Response(self, s: complex) -> np.ndarray:
         """Port transfer matrix ``C (sE - A)^-1 B + D`` at complex frequency ``s``."""
         pencil = complex(s) * self.E - self.A
         try:
@@ -91,7 +91,7 @@ class DescriptorPortModel:
             raise ValueError(f"descriptor pencil is singular at s={s}")
         return self.C @ scipy.linalg.lu_solve(factor, self.B.astype(np.complex128)) + self.D
 
-    def inverse(self) -> "DescriptorPortModel":
+    def Inverse(self) -> "DescriptorPortModel":
         """The same ports in the other orientation (exact descriptor inverse).
 
         States ``[x; u]``: ``E x' = A x + B u`` and ``0 = C x + D u - y`` with
@@ -107,10 +107,10 @@ class DescriptorPortModel:
             E, A, B, C, np.zeros((p, p)), self.output_quantity, self.port_names,
             self.metadata)
 
-    def oriented(self, orientation: str) -> "DescriptorPortModel":
+    def Oriented(self, orientation: str) -> "DescriptorPortModel":
         if orientation not in _ORIENTATION_INPUT:
             raise ValueError("orientation must be 'impedance' or 'admittance'")
-        return self if orientation == self.orientation else self.inverse()
+        return self if orientation == self.orientation else self.Inverse()
 
 
 def FromPassiveReducedOrderInterconnectMacromodelingAlgorithmHACApK(model, *, port_name: str = "P1") -> DescriptorPortModel:
@@ -146,7 +146,7 @@ class PoleResidueForm:
     D0: np.ndarray          # (p, p) real
     D1: np.ndarray          # (p, p) real
 
-    def response(self, s: complex) -> np.ndarray:
+    def Response(self, s: complex) -> np.ndarray:
         s = complex(s)
         return (self.D0 + s * self.D1
                 + np.tensordot(1.0 / (s - self.poles), self.residues, axes=1))
@@ -209,7 +209,7 @@ def _polynomial_part(model, proper, radius):
     nonzero = radius[radius > 0.0]
     s_ref = 1e3 * (float(np.exp(np.mean(np.log(nonzero)))) if nonzero.size else 1.0)
     samples = [1j * s_ref * factor for factor in (1.0, 2.0, 3.5)]
-    exact = [model.response(s) for s in samples]
+    exact = [model.Response(s) for s in samples]
     P1, P2, P3 = (h - proper.response(s) for h, s in zip(exact, samples))
     D1 = (P2 - P1) / (samples[1] - samples[0])
     D0 = P1 - samples[0] * D1
@@ -240,8 +240,8 @@ def _check_reconstruction(model, form, radius):
         lo, hi = 1e-3, 1e3
     worst = 0.0
     for omega in np.geomspace(lo, hi, 61):
-        exact = model.response(1j * omega)
-        error = np.linalg.norm(form.response(1j * omega) - exact)
+        exact = model.Response(1j * omega)
+        error = np.linalg.norm(form.Response(1j * omega) - exact)
         worst = max(worst, error / max(np.linalg.norm(exact), np.finfo(float).tiny))
     if worst > RECONSTRUCTION_LIMIT:
         raise ValueError(

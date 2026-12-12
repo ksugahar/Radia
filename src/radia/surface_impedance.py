@@ -78,7 +78,7 @@ class PanelSurfaceImpedance:
         values.flags.writeable = False
         object.__setattr__(self, "values", values)
 
-    def coefficient(self, fes, *, imaginary=False):
+    def Coefficient(self, fes, *, imaginary=False):
         from ngsolve import BND, GridFunction, SurfaceL2
         mesh = fes.mesh
         elements = list(mesh.Elements(BND))
@@ -107,7 +107,7 @@ def _assemble_panel_impedance_stiffness(fes, impedance):
     u, v = fes.TnT()
     matrix = csr_matrix((fes.ndof, fes.ndof), dtype=complex)
     for imaginary, factor in ((False, 1), (True, 1j)):
-        z = impedance.coefficient(fes, imaginary=imaginary)
+        z = impedance.Coefficient(fes, imaginary=imaginary)
         form = BilinearForm(fes)
         form += z * InnerProduct(grad(u).Trace(), grad(v).Trace()) * ds
         form.Assemble()
