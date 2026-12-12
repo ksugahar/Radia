@@ -2205,7 +2205,7 @@ Workarounds for a current-driven coil source:
    `validation_test/` regression; see `docs/kelvin/ARCHIVE_RETIREMENT.md`.
 
 2. **Path-integration helper**:
-   `radia.bem_sibc_solver.compute_phi_inc_from_filaments(obs_points,
+   `radia.bem_sibc_solver.ComputePhiIncidentFromFilaments(obs_points,
    filament_paths, currents)` computes Omega_s for arbitrary filament
    bundles. Supports complex per-filament currents.
 

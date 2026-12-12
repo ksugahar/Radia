@@ -515,7 +515,7 @@ high-order hex's strength stays sweepable bodies.)*
 ### Connection to the exact open boundary
 
 The `−(n+1)/R` DtN eigenvalue spectrum is the `s → 0` limit of the
-per-mode symbol evaluated by `radia.open_boundary.eddy_dtn`. Kelvin closure
+per-mode symbol evaluated by `radia.open_boundary.EddyDirichletToNeumann`. Kelvin closure
 resolves its spatial modes by element order. For time-domain diffusion memory,
 use the Foster pole-residue fit over a declared and validated frequency band.
 
@@ -625,7 +625,7 @@ MCP knowledge tool for the live recipe.
 
 ## Maintained analytic continued-fraction API
 
-`radia.open_boundary.continued_fraction_stages` and `eval_continued_fraction`
+`radia.open_boundary.ContinuedFractionStages` and `EvaluateContinuedFraction`
 represent exact/high-order non-reflecting boundaries. For diffusion multipole n,
 the expansion in q = R0 sqrt(s mu_sigma) terminates after n+1 partial quotients.
 See [the executed notebook](../open_boundary/open_boundary_demo.ipynb) and

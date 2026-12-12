@@ -70,7 +70,7 @@ def round_wire_anchor(sigma, order, maxh_over_delta):
     from scipy.special import jv
 
     from netgen.occ import WorkPlane
-    from radia.sibc_corner_patch import solve_cut_patch
+    from radia.sibc_corner_patch import SolveCutPatch
 
     a = 1.0e-3
     rows = []
@@ -91,11 +91,11 @@ def round_wire_anchor(sigma, order, maxh_over_delta):
                       maxh_conductor=maxh_over_delta * delta,
                       air_pad=20.0 * a, maxh_air=0.5 * a, order=order,
                       exterior_potential=exterior)
-        currents = [solve_cut_patch(face, axial_E_field=drive,
+        currents = [SolveCutPatch(face, axial_E_field=drive,
                                     **common).total_current()
                     for drive in (0.0 + 0j, 1.0 + 0j)]
         drive = (1.0 - currents[0]) / (currents[1] - currents[0])
-        patch = solve_cut_patch(face, axial_E_field=drive, **common)
+        patch = SolveCutPatch(face, axial_E_field=drive, **common)
         current = patch.total_current()
         resistance = 2.0 * patch.total_loss() / abs(current) ** 2
         k = np.sqrt(-1j * omega * MU0 * sigma)
@@ -137,7 +137,7 @@ def main():
     bands = args.band_mm or [(-2.0, 0.0), (-2.5, 0.5), (-1.5, -0.5)]
 
     from make_beak_fin_step import TIP_RADIUS
-    from radia.sibc_corner_patch import solve_cut_patch
+    from radia.sibc_corner_patch import SolveCutPatch
     from sibc2d_beak_reference import solve_beak_sibc_2d
 
     anchor = round_wire_anchor(args.sigma, args.order, args.maxh_over_delta)
@@ -163,7 +163,7 @@ def main():
     controls = []
     for pad_mm in args.control_pad_mm:
         t0 = time.perf_counter()
-        solution = solve_cut_patch(face, x_cut=None, air_pad=pad_mm * 1e-3,
+        solution = SolveCutPatch(face, x_cut=None, air_pad=pad_mm * 1e-3,
                                    **common)
         scale = 1.0 / abs(solution.total_current()) ** 2
         total = solution.total_loss() * scale
@@ -197,7 +197,7 @@ def main():
     for cut_mm in args.single_cut_mm:
         cut = cut_mm * 1e-3
         t0 = time.perf_counter()
-        patch = solve_cut_patch(face, x_cut=cut, side="high",
+        patch = SolveCutPatch(face, x_cut=cut, side="high",
                                 air_pad=args.patch_pad_mm * 1e-3, **common)
         exact_inside = control.loss_beyond(cut) * control_scale
         single.append({
@@ -219,9 +219,9 @@ def main():
     for lo_mm, hi_mm in bands:
         lo, hi = lo_mm * 1e-3, hi_mm * 1e-3
         t0 = time.perf_counter()
-        right = solve_cut_patch(face, x_cut=hi, side="high",
+        right = SolveCutPatch(face, x_cut=hi, side="high",
                                 air_pad=args.patch_pad_mm * 1e-3, **common)
-        left = solve_cut_patch(face, x_cut=lo, side="low",
+        left = SolveCutPatch(face, x_cut=lo, side="low",
                                air_pad=args.patch_pad_mm * 1e-3, **common)
         band = float(np.sum(surface_loss[(xy[:, 0] >= lo) & (xy[:, 0] < hi)]))
         total = right.loss_beyond(hi) + left.total_loss() + band

@@ -18,44 +18,44 @@ Quick start::
 
     import radia.open_boundary as ob
     # exact eddy/diffusion DtN of multipole n=2 at a sphere R0, s = i*omega
-    g = ob.eddy_dtn(2, 1j * 50.0, R0=0.1, mu_sigma=4e-7 * 3.14159 * 1e6)
+    g = ob.EddyDirichletToNeumann(2, 1j * 50.0, R0=0.1, mu_sigma=4e-7 * 3.14159 * 1e6)
     # Reverse-Bessel q-plane roots; not diffusion physical-time ODE rates:
-    poles = ob.companion_poles(2)
+    poles = ob.CompanionPoles(2)
 
 """
 from .dtn_exact import (  # noqa: F401
-    reverse_bessel_theta,
-    reverse_bessel_roots,
-    eddy_dtn,
-    eddy_dtn_rational_q,
-    wave_dtn,
-    companion_poles,
-    sqrt_s_passive_poles,
-    eval_sqrt_poles,
+    ReverseBesselTheta,
+    ReverseBesselRoots,
+    EddyDirichletToNeumann,
+    ComputeEddyDirichletToNeumannRationalCoefficients,
+    WaveDirichletToNeumann,
+    CompanionPoles,
+    FitPassivePolesForSquareRootLaplaceResponse,
+    EvaluateSquareRootPoles,
 )
 from .kelvin_dtn import (  # noqa: F401
-    kelvin_fem_radial_dtn,
-    kelvin_dtn_matrix,
-    steklov_spectrum,
-    band_rational_fit,
+    KelvinFiniteElementRadialDirichletToNeumann,
+    KelvinDirichletToNeumannMatrix,
+    SteklovSpectrum,
+    BandRationalFit,
 )
 
 __all__ = [
     # dtn_exact -- exact closed-form separable DtN
-    "reverse_bessel_theta",
-    "reverse_bessel_roots",
-    "eddy_dtn",
-    "eddy_dtn_rational_q",
-    "wave_dtn",
-    "companion_poles",
-    "sqrt_s_passive_poles",
-    "eval_sqrt_poles",
+    "ReverseBesselTheta",
+    "ReverseBesselRoots",
+    "EddyDirichletToNeumann",
+    "ComputeEddyDirichletToNeumannRationalCoefficients",
+    "WaveDirichletToNeumann",
+    "CompanionPoles",
+    "FitPassivePolesForSquareRootLaplaceResponse",
+    "EvaluateSquareRootPoles",
     # kelvin_dtn -- Kelvin-built material-aware / non-separable DtN
-    "kelvin_fem_radial_dtn",
-    "kelvin_dtn_matrix",
-    "steklov_spectrum",
-    "band_rational_fit",
+    "KelvinFiniteElementRadialDirichletToNeumann",
+    "KelvinDirichletToNeumannMatrix",
+    "SteklovSpectrum",
+    "BandRationalFit",
 ]
 
-from .dtn_continued_fraction import continued_fraction_stages, eval_continued_fraction
-__all__ += ["continued_fraction_stages", "eval_continued_fraction"]
+from .dtn_continued_fraction import ContinuedFractionStages, EvaluateContinuedFraction
+__all__ += ["ContinuedFractionStages", "EvaluateContinuedFraction"]

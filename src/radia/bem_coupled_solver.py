@@ -19,7 +19,7 @@ from scipy.linalg import lu_factor, lu_solve
 MU_0 = 4e-7 * np.pi
 
 
-def extract_element_J(mesh, gf_J):
+def ExtractElementCurrentDensity(mesh, gf_J):
     """Per-element current vectors from an HDivSurface GridFunction.
 
     Returns ``(centroids, areas, J_vecs)`` arrays. Empty / degenerate
@@ -72,7 +72,7 @@ class CoupledBEMSolver:
         t0 = time.perf_counter()
         # Compress: the coil mesh is usually the volume .vol whose boundary is
         # the conductor, and HDivSurface on it carries unused interior-edge
-        # DOFs (same reasoning as compute_inductance_source_sink).
+        # DOFs (same reasoning as ComputeInductanceSourceSink).
         fes_J = Compress(HDivSurface(mesh_coil, order=fes_order))
         fes_L2 = SurfaceL2(mesh_coil, order=max(0, fes_order - 1))
         self.fes_J = fes_J
@@ -196,7 +196,7 @@ class CoupledBEMSolver:
         # phi_inc from the updated coil current every iteration, so the
         # cached stiffness factorization is what makes iterations cheap).
         # The former per-iteration path integration (two
-        # compute_phi_inc_from_surface_J calls, the dominant per-iteration
+        # ComputePhiIncidentFromSurfaceCurrentDensity calls, the dominant per-iteration
         # cost) is no longer part of the production route.
         if int(wp_order) != 1:
             raise ValueError(
@@ -219,8 +219,8 @@ class CoupledBEMSolver:
         from radia.bem_loop_work import _check_strong_loop_size
         _check_strong_loop_size(self.wp_solver, loop_dof)
         from radia.bem_sibc_solver import _H_from_surface_J_complex, _A_from_surface_J
-        from radia.bem_complete_reaction import (solve_complete_body,
-            electric_incident_vertex_load, _surface_source_reaction_load,
+        from radia.bem_complete_reaction import (SolveCompleteBody,
+            ElectricIncidentVertexLoad, _surface_source_reaction_load,
             _surface_current_average_maps, _surface_coil_reaction_rhs, _iterate_complete_current)
         from radia.bem_complete_reaction import _strong_surface_impedance, _strong_impedance_metadata
         from radia.workpiece_surface import _check_sibc_reaction_power
@@ -252,7 +252,7 @@ class CoupledBEMSolver:
         currents = air.astype(complex)
         maps = _surface_current_average_maps(self.fes_J)
         gf = GridFunction(self.fes_J);gf.vec.FV().NumPy()[:] = air
-        coil_centers, coil_areas, _ = extract_element_J(self.mesh_coil, gf)
+        coil_centers, coil_areas, _ = ExtractElementCurrentDensity(self.mesh_coil, gf)
         poisson = self._phi_poisson
         centers = self.wp_nodes[self.wp_tris].mean(axis=1)
         areas = poisson._areas
@@ -262,9 +262,9 @@ class CoupledBEMSolver:
             phi_inc, _ = poisson(incident_h, max_grad_residual=.10)
             def a_inc(points):
                 return _A_from_surface_J(points, coil_centers, coil_areas, coil_j)
-            body = solve_complete_body(self.wp_solver, poisson, phi_inc, z, omega,
+            body = SolveCompleteBody(self.wp_solver, poisson, phi_inc, z, omega,
                 a_inc, loop_dof=loop_dof, hacapk=self.wp_hacapk, gmres=self._wp_gmres)
-            hload = electric_incident_vertex_load(poisson, z, body['field'])
+            hload = ElectricIncidentVertexLoad(poisson, z, body['field'])
             face_load = _surface_source_reaction_load(coil_centers, coil_areas,
                 self.wp_nodes, centers, areas, body['current'], hload, omega)
             emf = sum(m.T @ face_load[:, c] for c, m in enumerate(maps))

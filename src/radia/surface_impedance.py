@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import numpy as np
 
 
-def require_legacy_vertex_layout(record):
+def RequireLegacyVertexLayout(record):
     """Legacy visualization/export must never reinterpret triangle fields as vertices."""
     if record.get('esim_impedance_layout') not in (None, 'legacy-vertex-order'):
         raise ValueError('This legacy vertex consumer cannot read BND-element-order fields; '
@@ -26,7 +26,7 @@ def _panel_mesh_identity(mesh):
     return hashlib.sha256(triangles.tobytes()).hexdigest(), triangles.mean(axis=1)
 
 
-def write_panel_impedance(path, mesh, values, *, frequency_hz):
+def WritePanelImpedance(path, mesh, values, *, frequency_hz):
     """Write mesh-bound JSON in ohms; values use peak-phasor convention."""
     import json
     from pathlib import Path
@@ -116,7 +116,7 @@ def _assemble_panel_impedance_stiffness(fes, impedance):
     return matrix
 
 
-def panel_tangential_field_rms(fes, phi_vec):
+def PanelTangentialFieldRootMeanSquare(fes, phi_vec):
     """Per-panel sqrt(mean |grad_s phi|^2), with peak phasor coefficients."""
     from ngsolve import BND, CF, GridFunction, InnerProduct, Integrate, grad
     phi = np.asarray(phi_vec, dtype=complex)
@@ -133,12 +133,12 @@ def panel_tangential_field_rms(fes, phi_vec):
     return np.sqrt(np.maximum(integral / area, 0))
 
 
-def main(argv=None):
+def Main(argv=None):
     """Export an editable, mesh-bound panel table for the Simulink assembler."""
     import argparse
     from ngsolve import Mesh, BND
     from radia.panels.calc_inductance import _extract_bnd_only_inline
-    parser = argparse.ArgumentParser(description=main.__doc__)
+    parser = argparse.ArgumentParser(description=Main.__doc__)
     parser.add_argument('workpiece')
     parser.add_argument('--label', default='sibc')
     parser.add_argument('--frequency', required=True, type=float)
@@ -151,9 +151,9 @@ def main(argv=None):
         raise ValueError('Template label must name a workpiece boundary')
     surface = _extract_bnd_only_inline(mesh, args.label)
     values = np.full(surface.GetNE(BND), complex(args.real_ohm, args.imag_ohm))
-    write_panel_impedance(args.output, surface, values, frequency_hz=args.frequency)
+    WritePanelImpedance(args.output, surface, values, frequency_hz=args.frequency)
     return 0
 
 
 if __name__ == '__main__':
-    raise SystemExit(main())
+    raise SystemExit(Main())

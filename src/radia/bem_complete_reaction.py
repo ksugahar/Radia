@@ -41,7 +41,7 @@ def _iterate_complete_current(initial, response, map_current, *, max_iter, tol,
                        f'tol={tol:.3e}, max_iter={max_iter}')
 
 
-def electric_incident_vertex_load(poisson, impedance, total_tangential_field):
+def ElectricIncidentVertexLoad(poisson, impedance, total_tangential_field):
     """Transpose of incident surface-Poisson projection, including loop Ht."""
     field = np.asarray(total_tangential_field, dtype=complex)
     tri, g, area = poisson._tri, poisson._g, poisson._areas
@@ -148,7 +148,7 @@ def _strong_impedance_metadata(impedance, areas):
                 Z_s_per_panel=impedance.values.copy())
 
 
-def solve_complete_body(solver, poisson, phi_inc, impedance, omega, a_inc,
+def SolveCompleteBody(solver, poisson, phi_inc, impedance, omega, a_inc,
                         *, loop_dof=False, hacapk=False, gmres=None):
     """Solve the body at this exact coil state and retain its total current."""
     if solver.order != 1 or solver.mesh.GetCurveOrder() > 1 or solver.mesh.deformation is not None:
@@ -173,9 +173,9 @@ def solve_complete_body(solver, poisson, phi_inc, impedance, omega, a_inc,
     prepared_key = (identity, float(omega), value_hash)
     if loop_dof:
         import time
-        from .bem_loop_extension import solve_loop_extended
+        from .bem_loop_extension import SolveLoopExtended
         start = time.perf_counter()
-        out = solve_loop_extended(solver, phi_inc, solve_z, omega, a_inc, _reuse_prepared=True,
+        out = SolveLoopExtended(solver, phi_inc, solve_z, omega, a_inc, _reuse_prepared=True,
                                   hacapk=hacapk, gmres=gmres)
         field, heat = out['H_t_tri'], out['P_total']
         residual = out['linear_residual_rel']

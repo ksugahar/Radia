@@ -7,7 +7,7 @@ import ngsolve as ng
 import pytest
 from radia import _radia_pybind as native
 from radia.bem_sibc_solver import ScalarBIESIBCSolver
-from radia.bem_loop_extension import solve_loop_extended
+from radia.bem_loop_extension import SolveLoopExtended
 from radia.surface_impedance import PanelSurfaceImpedance
 
 
@@ -60,7 +60,7 @@ def test_hacapk_loop_matches_dense_without_dense_system(ring,jump,offset):
     outputs=[]
     with ng.TaskManager():
         for compressed,solver in zip((False,True),solvers):
-            outputs.append(solve_loop_extended(solver,-points[:,2].astype(complex),impedance,omega,
+            outputs.append(SolveLoopExtended(solver,-points[:,2].astype(complex),impedance,omega,
                 a_inc,carrier_ring=carrier,section_anchor=(.03,offset),hacapk=compressed,_reuse_prepared=True))
     dense,compressed=outputs
     for key in ("P_total","alpha","reaction_integral","P_frozen"):
@@ -132,7 +132,7 @@ def test_hacapk_certifies_physical_residual_after_gmres(ring,monkeypatch):
     monkeypatch.setattr(sparse_linalg,'gmres',lambda operator,rhs,**kwargs:(np.zeros_like(rhs),0))
     a_inc=lambda p:.5*mu0*np.c_[-p[:,1],p[:,0],np.zeros(len(p))]
     with ng.TaskManager(),pytest.raises(RuntimeError,match='true residual'):
-        solve_loop_extended(solvers[1],-points[:,2].astype(complex),z,omega,a_inc,hacapk=True)
+        SolveLoopExtended(solvers[1],-points[:,2].astype(complex),z,omega,a_inc,hacapk=True)
 
 
 def test_hacapk_keeps_construction_guard_and_rejects_missing_handles():
@@ -190,7 +190,7 @@ def test_tight_frozen_hacapk_matches_plain_weak_solve():
             intree_geom_order=1,intree_singular_n_q=6,intree_regular_quad_degree=7,
             loop_work_backend='fmm')
         incident=-points[:,2].astype(complex)
-        loop=solve_loop_extended(solver,incident,z,omega,a_inc,
+        loop=SolveLoopExtended(solver,incident,z,omega,a_inc,
             carrier_ring=carrier,section_anchor=(.03,0),hacapk=True,
             gmres=dict(tol=1e-13,maxiter=500,restart=100),_reuse_prepared=True)
         plain=solver.solve_hacapk(incident,z,omega,tol=1e-13,maxiter=500,restart=100)

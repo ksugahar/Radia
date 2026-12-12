@@ -1960,20 +1960,20 @@ coil volume mesh. Defeats the purpose of PEEC (mesh-free coil for rotating
 WP). Noted as a valid static-benchmark alternative to A-V but not
 production-useful.
 
-## 4. PEEC-modulated surface current -> compute_phi_inc_from_surface_J
+## 4. PEEC-modulated surface current -> ComputePhiIncidentFromSurfaceCurrentDensity
 
 **Strategy**: EFIE DC surface J (spatial pattern) multiplied by filament
 `I_k/I_avg` (AC redistribution) at each panel. Feed modulated complex J
-into `compute_phi_inc_from_surface_J`.
+into `ComputePhiIncidentFromSurfaceCurrentDensity`.
 
-**Why it fails**: `compute_phi_inc_from_surface_J` is real-only.  It
+**Why it fails**: `ComputePhiIncidentFromSurfaceCurrentDensity` is real-only.  It
 historically cast complex J_vecs to real silently (discarding phase --
 the modulation was destroyed); since 2026-07-02 it raises TypeError on
 complex input instead.  Callers must bridge Re and Im in two separate
 calls and combine `phi_re + 1j*phi_im` (as calc_inductance does for the
 complex impedance-EFIE coil current).
 
-**Resolution**: Direct filament -> `compute_phi_inc_from_filaments` is
+**Resolution**: Direct filament -> `ComputePhiIncidentFromFilaments` is
 simpler and already handles complex currents correctly. This IS the PEEC+BEM
 production path. No modulation of surface panels needed.
 """

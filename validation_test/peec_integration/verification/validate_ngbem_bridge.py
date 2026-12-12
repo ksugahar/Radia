@@ -85,7 +85,7 @@ def test_ngbem_bridge_topology():
 
     # Create bridge
     bridge = NGBEMBridge(solver, port_spec='auto')
-    topo = bridge.to_topology_dict()
+    topo = bridge.ToTopologyDictionary()
 
     # Check required keys
     required_keys = ['L', 'R', 'segment_nodes', 'n_nodes', 'n_loop', 'ports']
@@ -146,7 +146,7 @@ def test_matrix_symmetry():
     solver.assemble()
 
     bridge = NGBEMBridge(solver)
-    topo = bridge.to_topology_dict()
+    topo = bridge.ToTopologyDictionary()
 
     # Check L symmetry
     L = topo['L']

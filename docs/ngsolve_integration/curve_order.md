@@ -132,7 +132,7 @@ The P1 workpiece BEM routes (`calc_inductance` panels, `bem_coupled_solver`,
 by copying vertices into a new surface mesh (`_extract_bnd_only_inline`,
 `_extract_surface_mesh_filtered`). The curved-element data and the CAD
 association are dropped, so these BEM solves always use flat P1 panels,
-whatever order the `.vol` carries. `extract_surface_curved` accepts
+whatever order the `.vol` carries. `ExtractSurfaceCurved` accepts
 `geom_order` but evaluates only `GetTrafo` at six reference points, so the
 argument is nominal: the P2 panel geometry comes from the parent mesh's own
 element maps, so a flat parent gives flat panels.

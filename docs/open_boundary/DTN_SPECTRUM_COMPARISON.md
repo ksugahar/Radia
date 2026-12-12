@@ -25,16 +25,16 @@ of the *continuous* exterior operator `Λ_ext`, regime by regime:
 | regime | exact `λ_exact(n)` | operator |
 |---|---|---|
 | static (Laplace) | `−(n+1)/a` (3D), `−n/a` (2D) | real ladder |
-| eddy (diffusion) | rational in `q=√s` (reverse-Bessel) | `radia.open_boundary.eddy_dtn` |
-| high-freq (Helmholtz) | `z h_n^(1)′(z)/h_n^(1)(z)`, `z=ka` | `radia.open_boundary.wave_dtn` (complex/radiating) |
+| eddy (diffusion) | rational in `q=√s` (reverse-Bessel) | `radia.open_boundary.EddyDirichletToNeumann` |
+| high-freq (Helmholtz) | `z h_n^(1)′(z)/h_n^(1)(z)`, `z=ka` | `radia.open_boundary.WaveDirichletToNeumann` (complex/radiating) |
 
 ## The measured comparison (a = 1)
 
 | method | accuracy (per-mode `d_n`) | convergent? | parameter-free? | DC conditioning | cost |
 |---|---|---|---|---|---|
 | **Kelvin** | **exact** (static `~2e−6`, eddy converges; **extended/radiating Kelvin** carries high-freq — HOIBC `~3e−2`, exact-Z `~6e−6`) | **YES** | **YES** | **flat** (`~(R/h)²` solve) | sparse |
-| **BEM** (`ngsolve.bem`) | **exact** (all regimes; the real `ngsolve.bem` Helmholtz BEM reproduces `wave_dtn` to `~1e−5`, `act7_23`) | **YES** | **YES** | — | **DENSE** (`N²`) |
-| **PML** (`NGSolve` FEM+PML) | accurate per-mode (`~1e−4` in its home; the real 3-D NGSolve FEM+PML reproduces `wave_dtn` to `~1e−3`, `act7_24`) | no (a tuned **layer**) | no (`σ, L`) | **blows up** (`2.4e4`@DC) | sparse |
+| **BEM** (`ngsolve.bem`) | **exact** (all regimes; the real `ngsolve.bem` Helmholtz BEM reproduces `WaveDirichletToNeumann` to `~1e−5`, `act7_23`) | **YES** | **YES** | — | **DENSE** (`N²`) |
+| **PML** (`NGSolve` FEM+PML) | accurate per-mode (`~1e−4` in its home; the real 3-D NGSolve FEM+PML reproduces `WaveDirichletToNeumann` to `~1e−3`, `act7_24`) | no (a tuned **layer**) | no (`σ, L`) | **blows up** (`2.4e4`@DC) | sparse |
 | **CFS-PML** | accurate per-mode | no (a tuned layer) | no (`σ, α, L`) | **fixed** (`2.3e3`@DC) | sparse |
 | **ballooning** (truncation wall) | **fails the LOW modes** (`~(a/R)^{2n+1}`) | no (finite **reach** `R`) | `R` | — | sparse |
 | **infinite element** (Bettess) | **exact `n ≤ P−1`**, degrades `n ≥ P` (decay-basis; `act7_25`) | **YES** (p in decay order) | `P` | — | sparse |

@@ -6,7 +6,7 @@ import ngsolve as ng
 import numpy as np
 import pytest
 
-from radia.bem_loop_extension import solve_loop_extended
+from radia.bem_loop_extension import SolveLoopExtended
 from radia.bem_sibc_solver import ScalarBIESIBCSolver
 from radia.surface_impedance import PanelSurfaceImpedance
 
@@ -38,7 +38,7 @@ def ring():
 def solve(ring, impedance):
     bem, points, _, _, _, omega, a_inc, carrier = ring
     with ng.TaskManager():
-        return solve_loop_extended(bem, -points[:, 2].astype(complex), impedance,
+        return SolveLoopExtended(bem, -points[:, 2].astype(complex), impedance,
             omega, a_inc, section_anchor=(.03, 0), carrier_ring=carrier)
 
 
@@ -170,13 +170,13 @@ def test_augmented_gradient_quadratic_heat(ring, monkeypatch, law):
 
 def test_forced_fmm_matches_dense_and_refreshes_prepared_system(ring, monkeypatch):
     bem, _, triangles, _, z, omega, _, _ = ring
-    from radia.bem_loop_extension import solve_loop_extended
+    from radia.bem_loop_extension import SolveLoopExtended
     _, points, _, _, _, _, a_inc, carrier = ring
     field = PanelSurfaceImpedance(np.where(np.arange(len(triangles)) % 2, z, 2*z))
 
     def prepared():
         with ng.TaskManager():
-            return solve_loop_extended(bem, -points[:, 2].astype(complex), field,
+            return SolveLoopExtended(bem, -points[:, 2].astype(complex), field,
                 omega, a_inc, section_anchor=(.03, 0), carrier_ring=carrier,
                 _reuse_prepared=True)
 

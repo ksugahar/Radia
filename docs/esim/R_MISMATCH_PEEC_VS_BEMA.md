@@ -66,7 +66,7 @@ physics discrepancy for tightly-packed multi-turn coils.
 > wire.  The panel/CLI uses this path unconditionally for AC BEM-A;
 > the legacy PEC post-hoc comparison path was removed rather than kept
 > as a compatibility mode.
-> (`compute_inductance_source_sink(..., omega, Z_s_complex)`).  Golden:
+> (`ComputeInductanceSourceSink(..., omega, Z_s_complex)`).  Golden:
 > `validation_test/bem/test_coil_bem_a_impedance_efie.py`.  See
 > VOLUME_PEEC_DESIGN.md "2026-07-02 outcome".
 
@@ -132,7 +132,7 @@ To get the self-only Bessel R/L for cross-checks: pass
 | Solver | What R actually is | Where computed |
 |---|---|---|
 | **PEEC** | **Full Bessel `Z_cyl(ω)`** for a round-wire bundle.  Per-filament `Zs_fil_k = n_peri · (Z_cyl(ω) − R_DC_per_m) · L_k` is added to the loop-bundle diagonal so the bundle impedance reaches `Z_cyl(ω) · L_filament` at all frequencies (R_DC at ω=0, SIBC asymptote at high ω). | [`calc_inductance.py:_solve_coil_peec`](../../src/radia/panels/calc_inductance.py#L93) → [`peec_bundle.solve_loop_bundle(..., Zs_fil=Zs_fil)`](../../src/radia/peec_bundle.py#L240) |
-| **BEM-A** | **Impedance-EFIE SIBC** (sole formulation): `Z_s = (1+j)/(σδ)` sits inside the complex saddle `jωμ0·SL + Z_s·M`; `R = Re(Z_s)·(Jᴴ M J)` on the finite-impedance J, `L = μ0·(Jᴴ SL J)` (external).  The legacy PEC post-hoc `R = Re(Z_s)·JᵀMJ` was REMOVED (over-estimated ~3× on tightly-wound coils; see §2). | [`coil_inductance_ngsolve.py`](../../src/radia/bem/coil_inductance_ngsolve.py) `compute_inductance_source_sink` |
+| **BEM-A** | **Impedance-EFIE SIBC** (sole formulation): `Z_s = (1+j)/(σδ)` sits inside the complex saddle `jωμ0·SL + Z_s·M`; `R = Re(Z_s)·(Jᴴ M J)` on the finite-impedance J, `L = μ0·(Jᴴ SL J)` (external).  The legacy PEC post-hoc `R = Re(Z_s)·JᵀMJ` was REMOVED (over-estimated ~3× on tightly-wound coils; see §2). | [`coil_inductance_ngsolve.py`](../../src/radia/bem/coil_inductance_ngsolve.py) `ComputeInductanceSourceSink` |
 
 For a round wire both solvers agree to within a few % across the full
 frequency range, and on tightly-wound multi-turn coils they now agree

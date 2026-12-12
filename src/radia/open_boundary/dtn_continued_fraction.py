@@ -2,7 +2,7 @@
 """Continued-fraction form of the separable eddy DtN.
 
 The exact eddy/diffusion DtN of multipole n is a rational function of
-q = R0*sqrt(s*mu_sigma) (`dtn_exact.eddy_dtn_rational_q`).  Euclid's algorithm
+q = R0*sqrt(s*mu_sigma) (`dtn_exact.ComputeEddyDirichletToNeumannRationalCoefficients`).  Euclid's algorithm
 on its numerator and denominator gives the regular continued fraction
 
     G_n(q) = c_0(q) + 1/(c_1(q) + 1/(c_2(q) + ...)),
@@ -16,18 +16,18 @@ analytic non-reflecting boundary operator.
 import numpy as np
 import numpy.polynomial.polynomial as _P
 
-from .dtn_exact import eddy_dtn_rational_q
+from .dtn_exact import ComputeEddyDirichletToNeumannRationalCoefficients
 
-__all__ = ["continued_fraction_stages", "eval_continued_fraction"]
+__all__ = ["ContinuedFractionStages", "EvaluateContinuedFraction"]
 
 
-def continued_fraction_stages(n):
+def ContinuedFractionStages(n):
     """Partial quotients of the eddy DtN of multipole n in q = R0 sqrt(s*mu_sigma).
 
     Exact after n+1 partial quotients.  Returns a list of polynomials in q
-    (short ascending-power ndarrays); evaluate with eval_continued_fraction.
+    (short ascending-power ndarrays); evaluate with EvaluateContinuedFraction.
     """
-    A, den = eddy_dtn_rational_q(n)
+    A, den = ComputeEddyDirichletToNeumannRationalCoefficients(n)
     num = np.trim_zeros(np.asarray(A, float), 'b')
     den = np.trim_zeros(np.asarray(den, float), 'b')
     stages = []
@@ -40,10 +40,10 @@ def continued_fraction_stages(n):
     return stages
 
 
-def eval_continued_fraction(stages, s, R0=1.0, mu_sigma=1.0):
-    """Evaluate the continued fraction from continued_fraction_stages at s.
+def EvaluateContinuedFraction(stages, s, R0=1.0, mu_sigma=1.0):
+    """Evaluate the continued fraction from ContinuedFractionStages at s.
 
-    Reproduces eddy_dtn to machine precision, because the expansion of the
+    Reproduces EddyDirichletToNeumann to machine precision, because the expansion of the
     rational symbol terminates.
     """
     q = R0 * np.sqrt(complex(s) * mu_sigma)

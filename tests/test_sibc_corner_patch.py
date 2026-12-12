@@ -36,7 +36,7 @@ def test_interior_solve_reproduces_the_exact_round_wire():
     jv = pytest.importorskip("scipy.special").jv
     from netgen.occ import WorkPlane
 
-    from radia.sibc_corner_patch import solve_cut_patch
+    from radia.sibc_corner_patch import SolveCutPatch
 
     a, sigma, frequency = 1.0e-3, 5.8e7, 200_000.0
     omega = 2.0 * math.pi * frequency
@@ -53,11 +53,11 @@ def test_interior_solve_reproduces_the_exact_round_wire():
     face = WorkPlane().Circle(0.0, 0.0, a).Face()
 
     with pytest.warns(RuntimeWarning, match="unverified boundary data"):
-        currents = [solve_cut_patch(face, axial_E_field=drive,
+        currents = [SolveCutPatch(face, axial_E_field=drive,
                                     **common).total_current()
                     for drive in (0.0 + 0j, 1.0 + 0j)]
         drive = (1.0 - currents[0]) / (currents[1] - currents[0])
-        patch = solve_cut_patch(face, axial_E_field=drive, **common)
+        patch = SolveCutPatch(face, axial_E_field=drive, **common)
     assert patch.boundary_data_error is None
 
     assert abs(patch.total_current()) == pytest.approx(1.0, rel=1e-9)
@@ -79,7 +79,7 @@ def test_the_patch_refuses_a_cut_through_the_fin():
     pytest.importorskip("ngsolve")
     from netgen.occ import MoveTo
 
-    from radia.sibc_corner_patch import solve_cut_patch
+    from radia.sibc_corner_patch import SolveCutPatch
 
     # A wedge: full height at x = 0, tapering to a point at x = 4 mm.
     outline = np.array([[0.0, -2.0], [4.0, 0.0], [0.0, 2.0]]) * 1e-3
@@ -90,7 +90,7 @@ def test_the_patch_refuses_a_cut_through_the_fin():
     face = MoveTo(0.0, -2e-3).Rectangle(4e-3, 4e-3).Face()
 
     with pytest.raises(ValueError, match="full-thickness body"):
-        solve_cut_patch(
+        SolveCutPatch(
             face, x_cut=2.0e-3, panel_xy=dense, panel_ds=ds,
             panel_current=np.full(len(dense), 1.0 / len(dense), dtype=complex),
             axial_E_field=1.0 + 0j, surface_impedance=1e-3 + 1e-3j,
@@ -103,7 +103,7 @@ def test_the_patch_refuses_a_body_thinner_than_its_own_skin():
     pytest.importorskip("ngsolve")
     from netgen.occ import MoveTo
 
-    from radia.sibc_corner_patch import solve_cut_patch
+    from radia.sibc_corner_patch import SolveCutPatch
 
     # 0.2 mm thick at 150 kHz: about one skin depth, not the six required.
     half = 0.1e-3
@@ -116,7 +116,7 @@ def test_the_patch_refuses_a_body_thinner_than_its_own_skin():
     face = MoveTo(-2e-3, -half).Rectangle(4e-3, 2 * half).Face()
 
     with pytest.raises(ValueError, match="skin depths thick"):
-        solve_cut_patch(
+        SolveCutPatch(
             face, x_cut=0.0, panel_xy=dense, panel_ds=ds,
             panel_current=np.full(len(dense), 1.0 / len(dense), dtype=complex),
             axial_E_field=1.0 + 0j, surface_impedance=1e-3 + 1e-3j,

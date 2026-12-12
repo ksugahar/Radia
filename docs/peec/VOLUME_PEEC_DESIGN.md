@@ -65,7 +65,7 @@ current and cannot over-concentrate.  The (1,1) block becomes
 reported inductance keeps the existing external-inductance convention
 ``L = μ0 (Jᴴ SL J)`` (the internal surface-reactance term regularizes
 J but is not folded into the panel's L readout).  Wired as
-``compute_inductance_source_sink(..., omega, Z_s_complex)``.  The
+``ComputeInductanceSourceSink(..., omega, Z_s_complex)``.  The
 panel/CLI uses impedance-EFIE unconditionally for AC BEM-A; the legacy
 PEC post-hoc comparison path was removed rather than kept as a
 compatibility mode.  Validated:

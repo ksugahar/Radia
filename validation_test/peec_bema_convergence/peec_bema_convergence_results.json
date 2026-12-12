@@ -252,7 +252,7 @@
           "hacapk_cocr : same COCR, HACApKBEMManager O(N log N) SL matvec"
         ],
         "iterations": "~24 mesh-independent",
-        "note": "div-free loop reduction makes complex-symmetric COCR fit; EXACT vs dense LU (dR/dL < 0.01%). coil_inductance_ngsolve.compute_inductance_source_sink(solver='cocr'|'hacapk_cocr'); auto picks cocr for large N."
+        "note": "div-free loop reduction makes complex-symmetric COCR fit; EXACT vs dense LU (dR/dL < 0.01%). coil_inductance_ngsolve.ComputeInductanceSourceSink(solver='cocr'|'hacapk_cocr'); auto picks cocr for large N."
       }
     }
   },

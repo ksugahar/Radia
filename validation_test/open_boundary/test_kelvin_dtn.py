@@ -5,7 +5,7 @@ and now maintained as the executable public validation surface.
 
 Two tiers:
   * PURE-NUMPY (always run): the radial Kelvin (R/rho')^2-weighted FEM BUILDS the
-    eddy DtN and reproduces the closed-form dtn_exact.eddy_dtn (to act6_01's verified
+    eddy DtN and reproduces the closed-form dtn_exact.EddyDirichletToNeumann (to act6_01's verified
     ~5e-2 over DC->evanescent) with NO DC closure floor; a band rational fit reduces it.
   * NGSOLVE (importorskip): the arbitrary-shape Schur DtN matrix + the generalised
     Steklov ladder of a NON-separable cube is O_h-split (l=2 -> E_g(2)+T_2g(3) = 2+3,
@@ -24,11 +24,11 @@ BAND = 1j * np.logspace(-4, 2, 40)
 def test_kelvin_fem_builds_the_exact_eddy_dtn(n):
     """The radial Kelvin-FEM reproduces the closed-form eddy DtN over DC->evanescent
     (act6_01's verified ~5e-2) and hits the static ladder -(n+1) at DC."""
-    G = np.array([ob.kelvin_fem_radial_dtn(n, s) for s in BAND])
-    Gex = np.array([ob.eddy_dtn(n, s) for s in BAND])
+    G = np.array([ob.KelvinFiniteElementRadialDirichletToNeumann(n, s) for s in BAND])
+    Gex = np.array([ob.EddyDirichletToNeumann(n, s) for s in BAND])
     nrmse = float(np.sqrt(np.mean(np.abs(G - Gex) ** 2)) / np.sqrt(np.mean(np.abs(Gex) ** 2)))
     assert nrmse < 5e-2, f"n={n}: Kelvin-FEM build != analytic ({nrmse:.1e})"
-    dc = abs(ob.kelvin_fem_radial_dtn(n, 1j * 1e-8).real - (-(n + 1)))
+    dc = abs(ob.KelvinFiniteElementRadialDirichletToNeumann(n, 1j * 1e-8).real - (-(n + 1)))
     assert dc < 5e-2, f"n={n}: Kelvin-FEM DC != -(n+1) ({dc:.1e})"
 
 
@@ -36,18 +36,18 @@ def test_kelvin_fem_has_no_dc_closure_floor():
     """The Kelvin compactification has NO DC floor: its DC error is far below the
     (R0/Rfar)^(2n+1) floor a plain truncated (Dirichlet-at-Rfar) FEM would carry."""
     n, Rfar = 1, 3.0
-    dc_err = abs(ob.kelvin_fem_radial_dtn(n, 1j * 1e-8) - ob.eddy_dtn(n, 1j * 1e-8)) \
-        / abs(ob.eddy_dtn(n, 1j * 1e-8))
+    dc_err = abs(ob.KelvinFiniteElementRadialDirichletToNeumann(n, 1j * 1e-8) - ob.EddyDirichletToNeumann(n, 1j * 1e-8)) \
+        / abs(ob.EddyDirichletToNeumann(n, 1j * 1e-8))
     trunc_floor = (1.0 / Rfar) ** (2 * n + 1)            # the floor a truncated FEM cannot beat
     assert dc_err < 1e-3 and dc_err < 0.1 * trunc_floor, \
         f"Kelvin DC err {dc_err:.1e} should be far below the truncated-FEM floor {trunc_floor:.1e}"
 
 
 def test_band_rational_fit_reduces_eddy_dtn():
-    """band_rational_fit reduces a (synthetic) eddy DtN over the band to a low-degree fit in sqrt(s)."""
+    """BandRationalFit reduces a (synthetic) eddy DtN over the band to a low-degree fit in sqrt(s)."""
     s_band = 1j * np.logspace(-2, 2, 12)
-    G = np.array([ob.eddy_dtn(2, s) for s in s_band])
-    _, nrmse = ob.band_rational_fit(s_band, G, 4)
+    G = np.array([ob.EddyDirichletToNeumann(2, s) for s in s_band])
+    _, nrmse = ob.BandRationalFit(s_band, G, 4)
     assert nrmse < 1e-2, f"band rational fit (4 stages) did not reduce the DtN ({nrmse:.1e})"
 
 
@@ -70,8 +70,8 @@ def test_cube_dtn_is_Oh_split():
     from ngsolve import TaskManager
     mesh = _cube_mesh(0.55)
     with TaskManager():
-        S, Mg, g_idx = ob.kelvin_dtn_matrix(mesh, 2, 1j * 1e-6)
-    w, _ = ob.steklov_spectrum(S, Mg)
+        S, Mg, g_idx = ob.KelvinDirichletToNeumannMatrix(mesh, 2, 1j * 1e-6)
+    w, _ = ob.SteklovSpectrum(S, Mg)
     assert np.all(np.diff(w[:9]) >= -1e-6), "Steklov ladder must be real + ordered"
     dip, quad = w[1:4], w[4:9]
     dip_spread = dip.max() - dip.min()
@@ -89,15 +89,15 @@ def test_cube_dipole_dtn_band_rational_fit():
     from ngsolve import TaskManager
     mesh = _cube_mesh(0.55)
     with TaskManager():
-        S0, Mg, _ = ob.kelvin_dtn_matrix(mesh, 2, 1j * 1e-6)
-        w, V = ob.steklov_spectrum(S0, Mg)
+        S0, Mg, _ = ob.KelvinDirichletToNeumannMatrix(mesh, 2, 1j * 1e-6)
+        w, V = ob.SteklovSpectrum(S0, Mg)
         v0 = V[:, 1]                                       # a dipole Steklov mode at DC
         band = 1j * np.logspace(-3, 2, 10)
         Rs = []
         for sv in band:
-            Sv, Mgv, _ = ob.kelvin_dtn_matrix(mesh, 2, sv)
+            Sv, Mgv, _ = ob.KelvinDirichletToNeumannMatrix(mesh, 2, sv)
             Rs.append(complex(v0 @ Sv @ v0) / complex(v0 @ Mgv @ v0))
     Rs = np.array(Rs)
     assert abs(Rs[0].imag) < 5e-2 and abs(Rs[-1].imag) > 0.1, "Im(DtN) must grow DC->evanescent"
-    _, nrmse = ob.band_rational_fit(band, Rs, 6)
+    _, nrmse = ob.BandRationalFit(band, Rs, 6)
     assert nrmse < 2e-2, f"a low-degree rational fit must reduce the cube dipole eddy DtN ({nrmse:.1e})"

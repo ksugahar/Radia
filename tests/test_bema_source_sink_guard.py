@@ -8,7 +8,7 @@ through the 2.6 mm conductor THICKNESS instead of around the 66 mm ring and
 returned **L = 0.28 nH instead of ~90 nH** (PEEC on the same coil: 104.9 nH):
 a 373x error that passed SILENTLY into a method comparison.
 
-``check_source_sink_current_path`` catches it BEFORE the solve.  Note that
+``CheckSourceSinkCurrentPath`` catches it BEFORE the solve.  Note that
 straight-line distance cannot: on that coil the broken (through-thickness)
 source/sink separation is 2.4 mm and the correct (across-the-gap) one is
 2.6 mm.  The discriminator is the geodesic ALONG the conductor surface --
@@ -23,7 +23,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from radia.bem.coil_inductance_ngsolve import check_source_sink_current_path
+from radia.bem.coil_inductance_ngsolve import CheckSourceSinkCurrentPath
 
 
 def _strip(n=20, length=1.0, width=0.05):
@@ -55,7 +55,7 @@ def test_guard_passes_when_current_traverses_the_conductor():
     src[0] = src[1] = True        # first quad (x ~ 0)
     snk[-1] = snk[-2] = True      # last quad  (x ~ length)
 
-    info = check_source_sink_current_path(verts, tris, src, snk)
+    info = CheckSourceSinkCurrentPath(verts, tris, src, snk)
     assert info is not None
     # The path must run the length of the strip, i.e. ~ the bbox extent.
     assert info["ratio"] > 0.5
@@ -75,7 +75,7 @@ def test_guard_raises_on_shortcut_source_sink():
     snk[1] = True
 
     with pytest.raises(ValueError) as exc:
-        check_source_sink_current_path(verts, tris, src, snk)
+        CheckSourceSinkCurrentPath(verts, tris, src, snk)
     msg = str(exc.value)
     assert "degenerate" in msg
     assert "SHORTCUT" in msg
@@ -96,11 +96,11 @@ def test_guard_raises_when_source_sink_disconnected():
     snk[len(t1)] = True                            # on the other component
 
     with pytest.raises(ValueError, match="no surface path connects"):
-        check_source_sink_current_path(verts, tris, src, snk)
+        CheckSourceSinkCurrentPath(verts, tris, src, snk)
 
 
 def test_guard_is_a_noop_without_labels():
     """Empty masks are the caller's own fail-fast check, not this guard's."""
     verts, tris = _strip()
     empty = np.zeros(len(tris), dtype=bool)
-    assert check_source_sink_current_path(verts, tris, empty, empty) is None
+    assert CheckSourceSinkCurrentPath(verts, tris, empty, empty) is None

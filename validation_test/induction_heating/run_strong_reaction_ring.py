@@ -10,8 +10,8 @@ from pathlib import Path
 import numpy as np
 import ngsolve as ng
 from run_loop_work_ring import ring_mesh
-from radia.bem_complete_reaction import electric_incident_vertex_load, solve_complete_body
-from radia.bem_loop_extension import A_from_filaments
+from radia.bem_complete_reaction import ElectricIncidentVertexLoad, SolveCompleteBody
+from radia.bem_loop_extension import VectorPotentialFromFilaments
 from radia.bem_sibc_solver import SurfacePoissonPhiInc
 from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 from radia.peec_coupled_bem_solver import CoupledPEECBEMSolver
@@ -43,13 +43,13 @@ def run(levels=(16, 32)):
             poisson = SurfacePoissonPhiInc(points, tri)
             centers = points[tri].mean(axis=1)
             hs = np.stack([EvaluateSegmentMagneticFieldBatch(path, points) for path in paths])
-            aa = np.stack([A_from_filaments(centers, [path], [1.]) for path in paths])
+            aa = np.stack([VectorPotentialFromFilaments(centers, [path], [1.]) for path in paths])
             reaction = np.empty((2, 2), complex)
             for k in range(2):
                 phi, _ = poisson(hs[k], max_grad_residual=.1)
-                body = solve_complete_body(solver.wp_solver, poisson, phi, z, omega,
-                    lambda x, k=k: A_from_filaments(x, [paths[k]], [1.]), loop_dof=True)
-                load = electric_incident_vertex_load(poisson, z, body['field'])
+                body = SolveCompleteBody(solver.wp_solver, poisson, phi, z, omega,
+                    lambda x, k=k: VectorPotentialFromFilaments(x, [paths[k]], [1.]), loop_dof=True)
+                load = ElectricIncidentVertexLoad(poisson, z, body['field'])
                 reaction[:, k] = (1j*omega*np.einsum('ktd,td,t->k', aa,
                     body['current'], poisson._areas)+np.einsum('kvd,vd->k', hs, load))
             symmetry = float(np.linalg.norm(reaction-reaction.T)/np.linalg.norm(reaction))

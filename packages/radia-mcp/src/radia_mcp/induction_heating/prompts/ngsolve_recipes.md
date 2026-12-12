@@ -19,7 +19,7 @@ The implemented surface equation is
 Lagrange multiplier and uniform `gamma = Z_s / (1j omega mu0)`.
 Use the assembled solver's `solve(phi_inc, Z_s, omega)` for dense solving,
 `solve_hacapk(...)` for its assembled HACApK operator, or
-`solve_iterative(...)` for its matrix-free operator. Iterative paths use GMRES,
+`SolveIterative(...)` for its matrix-free operator. Iterative paths use GMRES,
 not HCurl AMS or COCR. Caller owns NGSolve TaskManager where required.
 
 All three paths recompute the augmented true residual against the fixed load

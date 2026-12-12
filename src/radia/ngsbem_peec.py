@@ -679,7 +679,7 @@ class NGBEMPEECSolver:
 
         return Z_port
 
-    def solve_loop_star(self, freq, mode='full'):
+    def SolveLoopStar(self, freq, mode='full'):
         """Solve full Loop-Star system and return solution vectors.
 
         This method exposes the internal current and charge distributions,
@@ -694,7 +694,7 @@ class NGBEMPEECSolver:
             Q_star: Complex array (n_star,) — cell charge coefficients
         """
         if self.L is None:
-            raise RuntimeError("Call assemble() before solve_loop_star()")
+            raise RuntimeError("Call assemble() before SolveLoopStar()")
 
         omega = 2.0 * np.pi * freq
         e = np.ones(self.n_loop) / self.n_loop
@@ -743,7 +743,7 @@ class NGBEMPEECSolver:
 
         return I_loop, Q_star
 
-    def get_matrices(self):
+    def GetMatrices(self):
         """Return assembled matrices for external use.
 
         Returns:
@@ -828,7 +828,7 @@ class NGBEMPEECSolver:
 # Field evaluation
 # ============================================================
 
-def compute_vector_potential(solver, I_loop, obs_points):
+def ComputeVectorPotential(solver, I_loop, obs_points):
     """Compute vector potential A at observation points from solved current J.
 
     This is the key output of the PEEC solver for coupling to external physics:
@@ -842,7 +842,7 @@ def compute_vector_potential(solver, I_loop, obs_points):
     Args:
         solver: NGBEMPEECSolver instance (must be assembled)
         I_loop: Complex array (n_loop,) of edge current coefficients
-                (from solve_loop_star or solve_frequency)
+                (from SolveLoopStar or solve_frequency)
         obs_points: Array of observation points, shape (N, 3) [m]
 
     Returns:

@@ -92,7 +92,7 @@ def test_carrier_sensitivity(geometry, request, monkeypatch):
                     patch.setattr(loop, '_project_ring_neumann',
                         lambda *a: project(*a, quadrature_n=12))
                 with ng.TaskManager():
-                    out = loop.solve_loop_extended(solver,phi,Z_S,OMEGA,A_inc,
+                    out = loop.SolveLoopExtended(solver,phi,Z_S,OMEGA,A_inc,
                         section_anchor=anchor,carrier_ring=ring)
             row[mode] = compact(out)
         rows.append(row)

@@ -1,4 +1,4 @@
-"""Golden tests: compute_phi_inc_surface_poisson (surface-Poisson phi_inc).
+"""Golden tests: ComputePhiIncidentSurfacePoisson (surface-Poisson phi_inc).
 
 Pure numpy/scipy (no NGSolve): an icosphere in a uniform incident field
 has the closed-form potential psi = -H0 . r (H = -grad psi), which the
@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from radia.bem_sibc_solver import compute_phi_inc_surface_poisson
+from radia.bem_sibc_solver import ComputePhiIncidentSurfacePoisson
 
 
 def _icosphere(n_subdiv=2):
@@ -56,7 +56,7 @@ def test_uniform_field_recovers_linear_potential():
     H0 = 123.0
     H = np.zeros((len(pts), 3))
     H[:, 2] = H0
-    psi, resid = compute_phi_inc_surface_poisson(pts, tris, H)
+    psi, resid = ComputePhiIncidentSurfacePoisson(pts, tris, H)
 
     psi_exact = -H0 * pts[:, 2]
     rel = (np.linalg.norm(psi.real - psi_exact)
@@ -74,10 +74,10 @@ def test_complex_field_scales_linearly():
     fac = 2.0 - 3.0j
     H = np.zeros((len(pts), 3), dtype=complex)
     H[:, 2] = fac
-    psi, _ = compute_phi_inc_surface_poisson(pts, tris, H)
+    psi, _ = ComputePhiIncidentSurfacePoisson(pts, tris, H)
     H1 = np.zeros((len(pts), 3))
     H1[:, 2] = 1.0
-    psi1, _ = compute_phi_inc_surface_poisson(pts, tris, H1)
+    psi1, _ = ComputePhiIncidentSurfacePoisson(pts, tris, H1)
     assert np.allclose(psi, fac * psi1, atol=1e-12)
 
 
@@ -86,10 +86,10 @@ def test_rotational_field_fails_loud():
     pts, tris = _icosphere(2)
     H = np.stack([-pts[:, 1], pts[:, 0], np.zeros(len(pts))], axis=1)
     with pytest.raises(ValueError, match="not a surface gradient"):
-        compute_phi_inc_surface_poisson(pts, tris, H,
+        ComputePhiIncidentSurfacePoisson(pts, tris, H,
                                         max_grad_residual=0.10)
     # without the gate it returns the (near-total) residual for diagnosis
-    psi, resid = compute_phi_inc_surface_poisson(pts, tris, H)
+    psi, resid = ComputePhiIncidentSurfacePoisson(pts, tris, H)
     assert resid > 0.9, f"rotational field residual {resid:.3f} (expect ~1)"
     assert np.linalg.norm(psi) < 0.05 * np.linalg.norm(pts[:, 2])
 
@@ -99,16 +99,16 @@ def test_winding_invariance():
     pts, tris = _icosphere(1)
     H = np.zeros((len(pts), 3))
     H[:, 2] = 1.0
-    psi_a, _ = compute_phi_inc_surface_poisson(pts, tris, H)
+    psi_a, _ = ComputePhiIncidentSurfacePoisson(pts, tris, H)
     tris_flipped = tris[:, [0, 2, 1]].copy()
-    psi_b, _ = compute_phi_inc_surface_poisson(pts, tris_flipped, H)
+    psi_b, _ = ComputePhiIncidentSurfacePoisson(pts, tris_flipped, H)
     assert np.allclose(psi_a, psi_b, atol=1e-12)
 
 
 def test_h_shape_mismatch_raises():
     pts, tris = _icosphere(1)
     with pytest.raises(ValueError, match="every surface vertex"):
-        compute_phi_inc_surface_poisson(pts, tris, np.zeros((5, 3)))
+        ComputePhiIncidentSurfacePoisson(pts, tris, np.zeros((5, 3)))
 
 
 @pytest.mark.parametrize("bad_value", [np.nan, np.inf, -np.inf])
@@ -117,5 +117,5 @@ def test_nonfinite_h_fails_loud(bad_value):
     H = np.zeros((len(pts), 3), dtype=complex)
     H[0, 0] = bad_value
     with pytest.raises(ValueError, match="only finite values"):
-        compute_phi_inc_surface_poisson(pts, tris, H,
+        ComputePhiIncidentSurfacePoisson(pts, tris, H,
                                         max_grad_residual=0.10)

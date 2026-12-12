@@ -128,7 +128,7 @@ class TestIHBEM:
         IH panel restructure, the production IH workflow does NOT use
         BEM inductance -- this test is a research safety net only.
         """
-        from radia.bem_inductance import compute_inductance_source_sink
+        from radia.bem_inductance import ComputeInductanceSourceSink
         from netgen.meshing import Mesh as NetgenMesh
 
         vol_path = occ_surface_mesh["vol_path"]
@@ -141,7 +141,7 @@ class TestIHBEM:
             pytest.skip("OCC mesh missing source/sink labels")
 
         with ngsolve.TaskManager():
-            sol = compute_inductance_source_sink(mesh, "source", "sink", 0)
+            sol = ComputeInductanceSourceSink(mesh, "source", "sink", 0)
 
         assert "error" not in sol, f"Solver error: {sol.get('error')}"
         L = sol["L"]

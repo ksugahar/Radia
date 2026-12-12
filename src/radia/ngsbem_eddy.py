@@ -50,7 +50,7 @@ def _bem_measure_pair(ds, label, intorder, trial_order, test_order):
     return ds(label, bonus_intorder=source_bonus), ds(label)
 
 
-def create_conductor_mesh(width, height, depth, maxh=0.002,
+def CreateConductorMesh(width, height, depth, maxh=0.002,
                           conductor_label="conductor",
                           surface_label="surface"):
     """Create a rectangular conducting block with volume mesh.
@@ -129,7 +129,7 @@ class EddyCurrentFEMBEM:
         self.t_assemble = 0.0
         self.t_solve = 0.0
 
-    def assemble_fem(self, freq):
+    def AssembleFiniteElement(self, freq):
         """Assemble FEM-only system (Dirichlet BC) for given frequency.
 
         Args:
@@ -165,7 +165,7 @@ class EddyCurrentFEMBEM:
         self._assembled = True
         self.t_assemble = time.perf_counter() - t_start
 
-    def assemble_fembem(self, freq, intorder=12):
+    def AssembleFiniteElementBEM(self, freq, intorder=12):
         """Assemble FEM-BEM coupled system for given frequency.
 
         Uses SEPARATE H1 and SurfaceL2 spaces with BlockMatrix,
@@ -251,7 +251,7 @@ class EddyCurrentFEMBEM:
         self._assembled = True
         self.t_assemble = time.perf_counter() - t_start
 
-    def set_source_field(self, Hz_inc_cf):
+    def SetSourceField(self, Hz_inc_cf):
         """Set custom source field for PEEC coupling.
 
         Instead of a uniform Hz_inc, use a CoefficientFunction
@@ -267,7 +267,7 @@ class EddyCurrentFEMBEM:
 
         Args:
             B_ext: External B field [Bx, By, Bz] in Tesla (uniform).
-                   Ignored if set_source_field() was called.
+                   Ignored if SetSourceField() was called.
             mode: 'fem' (Dirichlet BC) or 'fembem' (Costabel coupling)
             printrates: Print solver convergence rates
 
@@ -275,7 +275,7 @@ class EddyCurrentFEMBEM:
             gfu_h1: GridFunction with Hz solution (scat for fembem, total for fem)
         """
         if not self._assembled:
-            raise RuntimeError("Call assemble_fem() or assemble_fembem() first")
+            raise RuntimeError("Call AssembleFiniteElement() or AssembleFiniteElementBEM() first")
 
         if B_ext is None:
             B_ext = [0, 0, 1.0]
@@ -439,7 +439,7 @@ class EddyCurrentFEMBEM:
         self.gfu_l2 = GridFunction(self._fes_l2)
         self.gfu_l2.vec[:] = sol[1]  # lambda = dHz_scat/dn
 
-    def get_total_field(self):
+    def GetTotalField(self):
         """Get total Hz field (scattered + incident).
 
         For FEM mode: gfu_h1 already contains total field.
@@ -458,7 +458,7 @@ class EddyCurrentFEMBEM:
             else:
                 return self.gfu_h1 + CF(self._Hz_inc)
 
-    def get_scattered_field(self):
+    def GetScatteredField(self):
         """Get scattered Hz field only.
 
         For FEM mode: gfu_h1 - Hz_inc.
@@ -477,7 +477,7 @@ class EddyCurrentFEMBEM:
         else:
             return self.gfu_h1
 
-    def get_neumann_data(self):
+    def GetNeumannData(self):
         """Get Neumann data (dHz/dn on boundary).
 
         Only available in FEMBEM mode.
@@ -489,7 +489,7 @@ class EddyCurrentFEMBEM:
             raise RuntimeError("Neumann data only available in FEMBEM mode")
         return self.gfu_l2
 
-    def compute_loss(self):
+    def ComputeLoss(self):
         """Compute eddy current power loss.
 
         For scalar Hz formulation:
@@ -508,7 +508,7 @@ class EddyCurrentFEMBEM:
         from ngsolve import Integrate, Conj, grad, dx
 
         if not self._solved:
-            raise RuntimeError("Call solve() before compute_loss()")
+            raise RuntimeError("Call solve() before ComputeLoss()")
 
         # grad(Hz_inc) = 0 for uniform field, so grad(total) = grad(scat)
         if self._mode == 'fem':
@@ -525,7 +525,7 @@ class EddyCurrentFEMBEM:
 
         return P_loss
 
-    def compute_stored_energy(self):
+    def ComputeStoredEnergy(self):
         """Compute stored magnetic energy.
 
         W_m = (mu/2) * integral(|Hz|^2) dV
@@ -536,14 +536,14 @@ class EddyCurrentFEMBEM:
         from ngsolve import Integrate, Conj
 
         if not self._solved:
-            raise RuntimeError("Call solve() before compute_stored_energy()")
+            raise RuntimeError("Call solve() before ComputeStoredEnergy()")
 
-        Hz_total = self.get_total_field()
+        Hz_total = self.GetTotalField()
         W_m = 0.5 * self.mu * Integrate(Hz_total * Conj(Hz_total),
                                          self.mesh).real
         return W_m
 
-    def get_skin_depth(self):
+    def GetSkinDepth(self):
         """Get skin depth at current frequency.
 
         Returns:
@@ -568,7 +568,7 @@ class EddyCurrentFEMBEM:
         print(f"  Assembly time: {self.t_assemble:.3f} s")
         if self._solved:
             print(f"  Solve time: {self.t_solve:.3f} s")
-            P = self.compute_loss()
+            P = self.ComputeLoss()
             print(f"  Eddy current loss: {P:.4e} W")
 
 
@@ -722,11 +722,11 @@ class EddyCurrentBEMSIBC:
         - Less accurate than FEM-BEM for thick skin depth
 
     Usage:
-        mesh = create_conductor_mesh(0.01, 0.01, 0.005, maxh=0.003)
+        mesh = CreateConductorMesh(0.01, 0.01, 0.005, maxh=0.003)
         solver = EddyCurrentBEMSIBC(mesh, sigma=5.8e7, order=2)
         solver.assemble(intorder=12)
         solver.solve(freq=1e6, B_ext=[0, 0, 1.0])
-        P = solver.compute_loss()
+        P = solver.ComputeLoss()
 
         # Efficient frequency sweep
         freqs = np.logspace(3, 7, 50)
@@ -897,7 +897,7 @@ class EddyCurrentBEMSIBC:
         self.t_assemble = time.perf_counter() - t_start
         print(f"  Assembly done in {self.t_assemble:.3f} s")
 
-    def set_source_field(self, Hz_inc_cf):
+    def SetSourceField(self, Hz_inc_cf):
         """Set custom source field for PEEC coupling.
 
         Args:
@@ -1005,7 +1005,7 @@ class EddyCurrentBEMSIBC:
         self.t_solve = time.perf_counter() - t_start
         return self.gfu_h1
 
-    def get_total_field(self):
+    def GetTotalField(self):
         """Get total Hz field (scattered + incident).
 
         Returns:
@@ -1017,7 +1017,7 @@ class EddyCurrentBEMSIBC:
         else:
             return self.gfu_h1 + CF(self._Hz_inc)
 
-    def get_scattered_field(self):
+    def GetScatteredField(self):
         """Get scattered Hz field.
 
         Returns:
@@ -1025,7 +1025,7 @@ class EddyCurrentBEMSIBC:
         """
         return self.gfu_h1
 
-    def get_neumann_data(self):
+    def GetNeumannData(self):
         """Get Neumann data (dHz/dn on boundary).
 
         Returns:
@@ -1033,7 +1033,7 @@ class EddyCurrentBEMSIBC:
         """
         return self.gfu_l2
 
-    def compute_loss(self):
+    def ComputeLoss(self):
         """Compute eddy current power loss using SIBC formula.
 
         SIBC loss for scalar Hz formulation:
@@ -1048,7 +1048,7 @@ class EddyCurrentBEMSIBC:
             P_loss: Time-averaged power loss [W]
         """
         if not self._solved:
-            raise RuntimeError("Call solve() before compute_loss()")
+            raise RuntimeError("Call solve() before ComputeLoss()")
 
         # Z_s = gamma / sigma
         Z_s = self._gamma / self.sigma
@@ -1072,7 +1072,7 @@ class EddyCurrentBEMSIBC:
             Hz_total_surf.conj() @ self._M_loss_np @ Hz_total_surf)
         return P
 
-    def compute_stored_energy(self):
+    def ComputeStoredEnergy(self):
         """Compute stored magnetic energy (SIBC approximation).
 
         W_m ~ (mu * delta / 4) * integral_S |Hz_total|^2 dS
@@ -1081,7 +1081,7 @@ class EddyCurrentBEMSIBC:
             W_m: Stored magnetic energy [J]
         """
         if not self._solved:
-            raise RuntimeError("Call solve() before compute_stored_energy()")
+            raise RuntimeError("Call solve() before ComputeStoredEnergy()")
 
         if self._Hz_inc_cf is not None:
             from ngsolve import GridFunction
@@ -1109,7 +1109,7 @@ class EddyCurrentBEMSIBC:
             raise RuntimeError("Call solve() first")
         return self._gamma / self.sigma
 
-    def get_skin_depth(self):
+    def GetSkinDepth(self):
         """Get skin depth at current frequency.
 
         Returns:
@@ -1149,8 +1149,8 @@ class EddyCurrentBEMSIBC:
 
         for i, f in enumerate(freqs):
             self.solve(f, B_ext)
-            P_loss[i] = self.compute_loss()
-            W_stored[i] = self.compute_stored_energy()
+            P_loss[i] = self.ComputeLoss()
+            W_stored[i] = self.ComputeStoredEnergy()
             Z_s_arr[i] = self.compute_impedance()
             delta_arr[i] = self.delta
 
@@ -1177,7 +1177,7 @@ class EddyCurrentBEMSIBC:
             print(f"  Skin depth: {self.delta*1e3:.4f} mm")
             print(f"  Surface impedance: {self.compute_impedance():.4e} Ohm")
             print(f"  Solve time: {self.t_solve:.3f} s")
-            P = self.compute_loss()
+            P = self.ComputeLoss()
             print(f"  Eddy current loss: {P:.4e} W")
 
 
@@ -1628,7 +1628,7 @@ class ShieldBEMSIBC:
 
         return rhs_full
 
-    def compute_loss(self):
+    def ComputeLoss(self):
         """Compute eddy current loss in the shield.
 
         P = Re(Zs)/2 * integral |J_t|^2 dS
@@ -1648,7 +1648,7 @@ class ShieldBEMSIBC:
         P = 0.5 * Zs.real * np.real(J.conj() @ MJ)
         return P
 
-    def compute_stored_energy(self):
+    def ComputeStoredEnergy(self):
         """Compute stored magnetic energy from shield currents.
 
         W = mu_0/(2*omega) * Im(J^H * V * J)  (in loop subspace)
@@ -1942,8 +1942,8 @@ class ShieldBEMSIBC:
         t0 = time.time()
         for i, f in enumerate(freqs):
             self.solve(f, A_inc_func)
-            P_loss[i] = self.compute_loss()
-            W_stored[i] = self.compute_stored_energy()
+            P_loss[i] = self.ComputeLoss()
+            W_stored[i] = self.ComputeStoredEnergy()
             delta_arr[i] = self.delta
             Zs_arr[i] = self._Zs
         t_total = time.time() - t0

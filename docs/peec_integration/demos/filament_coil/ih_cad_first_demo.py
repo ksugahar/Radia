@@ -85,7 +85,7 @@ def report(tag, coil, result):
     print(f"    ToFilaments         : {t['to_filaments_ms']:7.1f} ms")
     print(f"    build_bundle_solver  : {t['build_bundle_ms']:7.1f} ms")
     print(f"    compute_branch_currents: {t['branch_currents_ms']:7.1f} ms")
-    print(f"    compute_phi_inc      : {t['phi_inc_ms']:7.1f} ms")
+    print(f"    ComputePhiIncident      : {t['phi_inc_ms']:7.1f} ms")
     print(f"    BEM-SIBC solve       : {t['sibc_solve_ms']:7.1f} ms")
     print(f"    TOTAL                : {t['total_ms']:7.1f} ms")
 

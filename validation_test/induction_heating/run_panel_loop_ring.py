@@ -12,7 +12,7 @@ from pathlib import Path
 import ngsolve as ng
 import numpy as np
 
-from radia.bem_loop_extension import solve_loop_extended
+from radia.bem_loop_extension import SolveLoopExtended
 from radia.bem_sibc_solver import ScalarBIESIBCSolver
 from radia.surface_impedance import PanelSurfaceImpedance
 from run_loop_work_ring import ring_mesh
@@ -64,9 +64,9 @@ def main():
                 angles = np.arange(96)*2*np.pi/96
                 carrier = np.c_[(.03+offset)*np.cos(angles), (.03+offset)*np.sin(angles), np.zeros(96)]
                 controls = dict(section_anchor=(.03, 0), carrier_ring=carrier)
-                nonuniform = solve_loop_extended(bem, -points[:, 2].astype(complex),
+                nonuniform = SolveLoopExtended(bem, -points[:, 2].astype(complex),
                     PanelSurfaceImpedance(values), omega, a_inc, **controls)
-                uniform = solve_loop_extended(bem, -points[:, 2].astype(complex),
+                uniform = SolveLoopExtended(bem, -points[:, 2].astype(complex),
                     np.average(values, weights=area), omega, a_inc, **controls)
                 np.testing.assert_array_equal(nonuniform["Z_s_per_panel"], values)
                 cases.append(dict(carrier_offset_m=offset,

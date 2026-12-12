@@ -23,7 +23,7 @@ import numpy as np
 import scipy
 import radia
 import radia.bem_loop_extension as loop
-from radia.bem_sibc_solver import ScalarBIESIBCSolver, compute_phi_inc_surface_poisson
+from radia.bem_sibc_solver import ScalarBIESIBCSolver, ComputePhiIncidentSurfacePoisson
 from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 
 FREQ, SIGMA, MUR, CURRENT = 100000., 5e6, 10., 100.
@@ -96,9 +96,9 @@ def bem(h,paths,currents,compare):
         use_intree_bem=True,intree_geom_order=1,intree_singular_n_q=6,
         intree_regular_quad_degree=7)
     H=sum(I*EvaluateSegmentMagneticFieldBatch(p,pts) for p,I in zip(paths,currents))
-    phi,graderr=compute_phi_inc_surface_poisson(pts,tris,H,max_grad_residual=.10)
-    A=lambda x: loop.A_from_filaments(x,paths,currents)
-    auto=loop.solve_loop_extended(solver,phi,ZS,OMEGA,A)
+    phi,graderr=ComputePhiIncidentSurfacePoisson(pts,tris,H,max_grad_residual=.10)
+    A=lambda x: loop.VectorPotentialFromFilaments(x,paths,currents)
+    auto=loop.SolveLoopExtended(solver,phi,ZS,OMEGA,A)
     area=float(np.linalg.norm(np.cross(pts[tris[:,1]]-pts[tris[:,0]],pts[tris[:,2]]-pts[tris[:,0]]),axis=1).sum()/2)
     out=dict(nodes=len(pts),triangles=len(tris),geometry_order=1,area_m2=area,
              phi_gradient_residual=graderr,automatic=compact(auto),carriers=[])
@@ -115,9 +115,9 @@ def bem(h,paths,currents,compare):
                 clearance=min(loop._segment_surface_distance(x,y,pts[tris]) for x,y in zip(ring,np.roll(ring,-1,axis=0)))
                 if clearance<=1e-8: raise RuntimeError('manual carrier touches surface')
                 kw=dict(section_anchor=anchor,carrier_ring=ring)
-            new=auto if anchor is None else loop.solve_loop_extended(solver,phi,ZS,OMEGA,A,**kw)
+            new=auto if anchor is None else loop.SolveLoopExtended(solver,phi,ZS,OMEGA,A,**kw)
             with patch.object(loop,'_project_ring_neumann',old_point_trace):
-                old=loop.solve_loop_extended(solver,phi,ZS,OMEGA,A,**kw)
+                old=loop.SolveLoopExtended(solver,phi,ZS,OMEGA,A,**kw)
             out['carriers'].append(dict(anchor=anchor,clearance_m=clearance,l2=compact(new),point=compact(old)))
         out['widths']={}
         for mode in ('l2','point'):

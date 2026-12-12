@@ -16,7 +16,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from radia.bem.electrostatic_p1 import solve_prescribed_potential_p1
+from radia.bem.electrostatic_p1 import SolvePrescribedPotentialP1
 
 
 OUT_JSON = Path(__file__).with_name(
@@ -81,11 +81,11 @@ def solve_level(n: int) -> dict[str, float | int]:
         np.full(len(positive), VOLTAGE_V),
         np.full(len(negative), -VOLTAGE_V),
     ]
-    result = solve_prescribed_potential_p1(vertices, triangles, potential)
+    result = SolvePrescribedPotentialP1(vertices, triangles, potential)
     positive_ids = np.arange(len(positive), dtype=np.int64)
     negative_ids = np.arange(len(positive), len(vertices), dtype=np.int64)
-    positive_charge = result.charge_on_vertices(positive_ids)
-    negative_charge = result.charge_on_vertices(negative_ids)
+    positive_charge = result.ChargeOnVertices(positive_ids)
+    negative_charge = result.ChargeOnVertices(negative_ids)
     return {
         "subdivisions_per_side": n,
         "vertices": len(vertices),

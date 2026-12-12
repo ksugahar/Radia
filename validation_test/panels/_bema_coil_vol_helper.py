@@ -147,12 +147,12 @@ def step_to_coil_vol(step_path, vol_path, maxh=0.012,
     from ngsolve import Mesh
     from calc_inductance import _arrays_from_bema_coil_mesh
     from radia.bem.coil_inductance_ngsolve import (
-        check_source_sink_current_path)
+        CheckSourceSinkCurrentPath)
 
     _m = Mesh(vol_path)
     _v, _t, _sm, _km = _arrays_from_bema_coil_mesh(
         _m, source_name=source_name, sink_name=sink_name)
-    check_source_sink_current_path(
+    CheckSourceSinkCurrentPath(
         _v, _t, _sm, _km, source_label=source_name, sink_label=sink_name)
     return vol_path
 

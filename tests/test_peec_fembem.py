@@ -8,7 +8,7 @@ MU_0 = 4.0 * np.pi * 1e-7
 
 
 def main():
-    from radia.ngsbem_eddy import EddyCurrentFEMBEM, create_conductor_mesh
+    from radia.ngsbem_eddy import EddyCurrentFEMBEM, CreateConductorMesh
     from ngsolve import Integrate, CF
     from ngsolve import TaskManager
 
@@ -21,7 +21,7 @@ def main():
     omega = 2.0 * np.pi * freq
     Hz_inc = 1.0 / MU_0
 
-    mesh = create_conductor_mesh(width, height, depth, maxh=0.004,
+    mesh = CreateConductorMesh(width, height, depth, maxh=0.004,
                                   conductor_label="conductor",
                                   surface_label="surface")
     with TaskManager():
@@ -33,9 +33,9 @@ def main():
         eddy_fem = EddyCurrentFEMBEM(mesh, sigma=sigma, mu_r=mu_r, order=2,
                                        conductor_label="conductor",
                                        surface_label="surface")
-        eddy_fem.assemble_fem(freq)
+        eddy_fem.AssembleFiniteElement(freq)
         eddy_fem.solve(B_ext=[0, 0, 1.0], mode='fem')
-        Hz_avg_fem = Integrate(eddy_fem.get_total_field(), mesh) / volume
+        Hz_avg_fem = Integrate(eddy_fem.GetTotalField(), mesh) / volume
         mu_eff_fem = mu_r * Hz_avg_fem / Hz_inc
         eddy_fem.print_summary()
         print(f"  mu_eff = {mu_eff_fem.real:.6f}{mu_eff_fem.imag:+.6f}j")
@@ -45,9 +45,9 @@ def main():
         eddy_bem = EddyCurrentFEMBEM(mesh, sigma=sigma, mu_r=mu_r, order=2,
                                        conductor_label="conductor",
                                        surface_label="surface")
-        eddy_bem.assemble_fembem(freq)
+        eddy_bem.AssembleFiniteElementBEM(freq)
         eddy_bem.solve(B_ext=[0, 0, 1.0], mode='fembem', printrates=False)
-        Hz_avg_bem = Integrate(eddy_bem.get_total_field(), mesh) / volume
+        Hz_avg_bem = Integrate(eddy_bem.GetTotalField(), mesh) / volume
         mu_eff_bem = mu_r * Hz_avg_bem / Hz_inc
         eddy_bem.print_summary()
         print(f"  mu_eff = {mu_eff_bem.real:.6f}{mu_eff_bem.imag:+.6f}j")

@@ -20,24 +20,24 @@ multipoles does not certify an arbitrary geometry or an unlimited frequency band
 
 ## Exact separable DtN
 
-`radia.open_boundary.eddy_dtn` evaluates the exact multipole symbol for a
-homogeneous spherical diffusion exterior. `wave_dtn` evaluates the separate
+`radia.open_boundary.EddyDirichletToNeumann` evaluates the exact multipole symbol for a
+homogeneous spherical diffusion exterior. `WaveDirichletToNeumann` evaluates the separate
 wave symbol. Diffusion reverse-Bessel roots are roots in `q = sqrt(s)`,
 not physical-time relaxation rates.
 
 ```python
 import radia.open_boundary as ob
-value = ob.eddy_dtn(2, 50j, R0=0.1, mu_sigma=1.0)
+value = ob.EddyDirichletToNeumann(2, 50j, R0=0.1, mu_sigma=1.0)
 ```
 
 ## Time-domain approximations and model reduction
 
-`dtn_exact.sqrt_s_passive_poles` and `eval_sqrt_poles` provide a pole-residue
+`dtn_exact.FitPassivePolesForSquareRootLaplaceResponse` and `EvaluateSquareRootPoles` provide a pole-residue
 approximation over a declared band. Verify approximation error and stability in
 that band. A finite fit of diffusion memory is not an exact all-frequency model.
 
-`kelvin_dtn.kelvin_dtn_matrix` builds a material-aware boundary operator;
-`steklov_spectrum` characterizes it and `band_rational_fit` fits a sampled scalar
+`kelvin_dtn.KelvinDirichletToNeumannMatrix` builds a material-aware boundary operator;
+`SteklovSpectrum` characterizes it and `BandRationalFit` fits a sampled scalar
 response. A sampled rational fit does not by itself establish passivity.
 
 For finite-dimensional electromagnetic systems, Radia uses PRIMA projection or
@@ -56,7 +56,7 @@ validated against the full-order system over the operating band.
 
 The former circuit-named DtN module, helpers, and reduction tool are retired.
 The analytic continued-fraction representation is restored: use
-`continued_fraction_stages` and `eval_continued_fraction` for exact/high-order
+`ContinuedFractionStages` and `EvaluateContinuedFraction` for exact/high-order
 non-reflecting boundaries. It terminates at n+1 partial quotients in sqrt(s). Historical
 experiments remain in Git history; their measurements are not acceptance results
 for a changed implementation. The numerical scope above is not a patent or

@@ -51,7 +51,7 @@ def test_changing_meridian_or_cad_invalidates_the_corresponding_excitation(tmp_p
 
 @pytest.mark.usefixtures("ngsolve_taskmanager")
 def test_complex_meridian_drive_matches_azimuthal_average_of_filament_integrals():
-    from radia.bem_loop_extension import A_from_filaments
+    from radia.bem_loop_extension import VectorPotentialFromFilaments
     from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 
     angle = 2*np.pi*np.arange(33)/32
@@ -82,7 +82,7 @@ def test_complex_meridian_drive_matches_azimuthal_average_of_filament_integrals(
     np.testing.assert_allclose(np.diff(result["potential"]), drop[:-1], rtol=2e-5, atol=2e-9)
 
     p,c,s = azimuthal_points(rz)
-    a = A_from_filaments(p.reshape(-1,3),[segments],[current]).reshape(p.shape)
+    a = VectorPotentialFromFilaments(p.reshape(-1,3),[segments],[current]).reshape(p.shape)
     expected = 2*np.pi*rz[:,0]*(-a[:,:,0]*s+a[:,:,1]*c).mean(axis=1)
     np.testing.assert_allclose(result["flux"], expected, rtol=2e-5, atol=1e-12)
 

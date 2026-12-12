@@ -345,7 +345,7 @@ Workarounds (in order of escalating cost):
 
 ### Current element |H_t| extraction
 
-`panel_tangential_field_rms` integrates |grad_S(phi)|² on each BND triangle.
+`PanelTangentialFieldRootMeanSquare` integrates |grad_S(phi)|² on each BND triangle.
 `esim_impedance_layout="BND-element-order"` identifies the current arrays;
 never map these arrays onto vertices. Historical unmarked files are legacy
 vertex data. Use current solver qsurf/Ht SOL artifacts for nodal visualization.

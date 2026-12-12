@@ -18,7 +18,7 @@ import netgen.meshing as nm
 import ngsolve as ng
 import numpy as np
 
-from radia.bem_loop_extension import solve_loop_extended
+from radia.bem_loop_extension import SolveLoopExtended
 from radia.bem_sibc_solver import ScalarBIESIBCSolver
 
 
@@ -75,7 +75,7 @@ def main():
                 angles = np.arange(96)*2*np.pi/96
                 carrier = np.c_[(radius+offset)*np.cos(angles),
                                 (radius+offset)*np.sin(angles), np.zeros(96)]
-                out = solve_loop_extended(solver, -points[:, 2].astype(complex),
+                out = SolveLoopExtended(solver, -points[:, 2].astype(complex),
                     zs, omega, a_inc, section_anchor=(radius, 0), carrier_ring=carrier)
                 cases.append(dict(carrier_offset_m=offset,
                     alpha=[out["alpha"].real, out["alpha"].imag],

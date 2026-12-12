@@ -20,9 +20,9 @@ from scipy.constants import mu_0
 from radia import ih_thermal
 from radia.bem_sibc_solver import (
     ScalarBIESIBCSolver, _project_sibc_surface_heat,
-    compute_phi_inc_surface_poisson,
+    ComputePhiIncidentSurfacePoisson,
 )
-from radia.bem_loop_extension import A_from_filaments, solve_loop_extended
+from radia.bem_loop_extension import VectorPotentialFromFilaments, SolveLoopExtended
 from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
 from radia.ih_axisym_esim import solve_peec_axisym_esim_heat
 from radia.panels.calc_heat import solve_heat
@@ -82,7 +82,7 @@ def compare(work, maxh, current=1.0, bore=0.0):
         paths.append(np.stack([loop[:-1], loop[1:]], axis=1))
         currents.append(current * weight)
         h_inc += currents[-1] * EvaluateSegmentMagneticFieldBatch(paths[-1], points)
-    psi, gradient_residual = compute_phi_inc_surface_poisson(
+    psi, gradient_residual = ComputePhiIncidentSurfacePoisson(
         points, triangles, h_inc, max_grad_residual=.2)
     timing["coil_and_incident_projection_s"] = time.perf_counter() - clock
     clock = time.perf_counter()
@@ -93,9 +93,9 @@ def compare(work, maxh, current=1.0, bore=0.0):
     clock = time.perf_counter()
     linkage = None
     if bore:
-        a_inc = lambda points: A_from_filaments(points, paths, currents)
+        a_inc = lambda points: VectorPotentialFromFilaments(points, paths, currents)
         anchor = [(bore + radius)/2, 0.]
-        solved = solve_loop_extended(bem, psi, impedance, omega, a_inc,
+        solved = SolveLoopExtended(bem, psi, impedance, omega, a_inc,
                                      section_anchor=anchor)
         heat, power = _project_sibc_surface_heat(
             bem.fes, solved["phi_u"], impedance, element_heat=solved["q_tri"])

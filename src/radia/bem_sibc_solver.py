@@ -162,7 +162,7 @@ class ScalarBIESIBCSolver:
                 with a cached sparsecholesky mass factor. The default dense
                 route extracts all columns and uses a dense solve.
                 If False, KEEP ``DL_bf`` and ``SL_bf`` as NGSolve
-                bilinear forms only and use ``solve_iterative()`` (GMRES
+                bilinear forms only and use ``SolveIterative()`` (GMRES
                 with LinearOperator wrappers).  ~50x faster for typical
                 IH wp meshes -- recommended for new code.
             bnd_label: optional NGSolve boundary label name to filter BND
@@ -258,12 +258,12 @@ class ScalarBIESIBCSolver:
         if use_intree_bem:
             # In-tree Sauter-Schwab Galerkin BEM (no ngsolve.bem dep).
             # Requires the matching native Galerkin assembler.
-            from radia.bem.sibc_hacapk import extract_surface_curved
+            from radia.bem.sibc_hacapk import ExtractSurfaceCurved
             _t_ext = time.perf_counter()
-            verts, tris, v_global, tri_p2 = extract_surface_curved(
+            verts, tris, v_global, tri_p2 = ExtractSurfaceCurved(
                 mesh, geom_order=intree_geom_order)
             _log_phase("BEM",
-                f"extract_surface_curved: {len(tris)} tris, {len(verts)} verts "
+                f"ExtractSurfaceCurved: {len(tris)} tris, {len(verts)} verts "
                 f"(geom_order={intree_geom_order}, "
                 f"{time.perf_counter()-_t_ext:.1f}s)")
             self._intree_v_global = v_global
@@ -485,13 +485,13 @@ class ScalarBIESIBCSolver:
                 f"(got order={order}).  Higher H1 orders need a generalized "
                 f"Lagrange basis assembler.")
         from radia.bem.sibc_hacapk import (
-            extract_surface_p2_lagrange,
+            ExtractSurfaceP2Lagrange,
             _assemble_SL_dense_curved_p2, _assemble_DL_dense_curved_p2,
             _assemble_mass_curved_p2, _assemble_stiffness_curved_p2,
         )
 
         verts, tris, v_global, tri_p2, dofs_per_tri, n_dof, dof_coords = \
-            extract_surface_p2_lagrange(mesh, bnd_label=bnd_label,
+            ExtractSurfaceP2Lagrange(mesh, bnd_label=bnd_label,
                                         geom_order=intree_geom_order)
 
         self.ndof = n_dof
@@ -546,7 +546,7 @@ class ScalarBIESIBCSolver:
                 eta=hacapk_eta,
                 max_rank=-1, print_level=0)
 
-    def impedance_stiffness(self, Z_s):
+    def ImpedanceStiffness(self, Z_s):
         """Return the source-side impedance-weighted surface stiffness."""
         if isinstance(Z_s, PanelSurfaceImpedance):
             if self._intree_lagrange_p2 or self.order != 1:
@@ -590,7 +590,7 @@ class ScalarBIESIBCSolver:
             Z_s = _uniform_surface_impedance(Z_s, ndof)
         prepared = getattr(self, '_prepared_body_operator', None) if _prepared_key is not None else None
         operator_reused = prepared is not None and prepared[0] == _prepared_key
-        K_Z = prepared[1] if operator_reused else self.impedance_stiffness(Z_s)
+        K_Z = prepared[1] if operator_reused else self.ImpedanceStiffness(Z_s)
 
         # RHS: <phi_inc, v>_S
         if isinstance(phi_inc_cf, np.ndarray):
@@ -704,7 +704,7 @@ class ScalarBIESIBCSolver:
         else:
             Z_s = _uniform_surface_impedance(Z_s, ndof)
         is_panel = isinstance(Z_s, PanelSurfaceImpedance)
-        K_Z = self.impedance_stiffness(Z_s) if is_panel else None
+        K_Z = self.ImpedanceStiffness(Z_s) if is_panel else None
 
         # RHS: <phi_inc, v>_S
         if isinstance(phi_inc_cf, np.ndarray):
@@ -817,7 +817,7 @@ class ScalarBIESIBCSolver:
         self._last_linear_residual = _check_bie_solution(A_aug, solution, rhs_aug)
         return solution[:n]
 
-    def solve_iterative(self, phi_inc_cf, Z_s, omega, *,
+    def SolveIterative(self, phi_inc_cf, Z_s, omega, *,
                          tol=1e-8, maxiter=200, restart=50):
         """GMRES-based solve that AVOIDS dense DL/SL extraction.
 
@@ -846,7 +846,7 @@ class ScalarBIESIBCSolver:
                 raise ValueError("Panel Z_s requires positive finite frequency")
         else:
             Z_s = _uniform_surface_impedance(Z_s, ndof)
-        K_Z = self.impedance_stiffness(Z_s)
+        K_Z = self.ImpedanceStiffness(Z_s)
 
         # RHS: <phi_inc, v>_S
         if isinstance(phi_inc_cf, np.ndarray):
@@ -1170,7 +1170,7 @@ class SurfacePoissonPhiInc:
     back-substitutions.  Use this when phi_inc must be rebuilt
     repeatedly on the same mesh (the strong-coupling Picard loop
     re-derives phi_inc from the updated coil current every iteration);
-    ``compute_phi_inc_surface_poisson`` is the one-shot wrapper and
+    ``ComputePhiIncidentSurfacePoisson`` is the one-shot wrapper and
     documents the formulation, validity condition, and the fail-loud
     gate semantics.
     """
@@ -1268,7 +1268,7 @@ class SurfacePoissonPhiInc:
         return psi, residual
 
 
-def compute_phi_inc_surface_poisson(points, tris, H_vertices,
+def ComputePhiIncidentSurfacePoisson(points, tris, H_vertices,
                                     max_grad_residual=None):
     """Reconstruct phi_inc on a closed surface by a surface-Poisson
     (Laplace-Beltrami) projection of the EXACT incident H field.
@@ -1280,7 +1280,7 @@ def compute_phi_inc_surface_poisson(points, tris, H_vertices,
     for all P1 hats v, i.e. ``H_t,inc ~= -grad_S psi`` in the weak
     (area-weighted L2-optimal) sense.  This is the wall-free alternative
     to the path-integration reconstructions
-    (``compute_phi_inc_from_filaments`` / ``_from_surface_J``): a
+    (``ComputePhiIncidentFromFilaments`` / ``_from_surface_J``): a
     spanning-path integral accumulates local H errors into a branch-cut
     wall through the surface, while the Poisson projection distributes
     them L2-optimally -- and it needs ONE batched H evaluation at the
@@ -1324,7 +1324,7 @@ def compute_phi_inc_surface_poisson(points, tris, H_vertices,
         H_vertices, max_grad_residual=max_grad_residual)
 
 
-def compute_phi_inc_from_surface_J(obs_points, src_centroids, src_areas,
+def ComputePhiIncidentFromSurfaceCurrentDensity(obs_points, src_centroids, src_areas,
                                     src_J_vecs, n_quad=20, chunk_size=512):
     """Compute phi_inc from solved surface current via path integration.
 
@@ -1362,7 +1362,7 @@ def compute_phi_inc_from_surface_J(obs_points, src_centroids, src_areas,
         # fast per CLAUDE.md "No Fallbacks" instead of silently
         # truncating the phasor.
         raise TypeError(
-            "compute_phi_inc_from_surface_J is real-only but received a "
+            "ComputePhiIncidentFromSurfaceCurrentDensity is real-only but received a "
             "complex src_J_vecs.  Call it separately on np.real(J) and "
             "np.imag(J) and combine phi_re + 1j*phi_im.")
     J = np.asarray(src_J_vecs, dtype=float)
@@ -1503,12 +1503,12 @@ def _h_segments_complex(segments, obs_points, currents,
 
 
 
-def compute_phi_inc_from_filaments(obs_points, filament_paths, currents,
+def ComputePhiIncidentFromFilaments(obs_points, filament_paths, currents,
                                     n_quad=20, chunk_size=512, z_far=None):
     """Complex phi_inc from a bundle of filaments with per-filament currents.
 
     Path-integration follows the same two-stage pattern as
-    ``compute_phi_inc_from_surface_J`` (axis ray from z_far + horizontal
+    ``ComputePhiIncidentFromSurfaceCurrentDensity`` (axis ray from z_far + horizontal
     sweep) but evaluates H via the exact finite-segment Biot-Savart
     formula and supports COMPLEX per-filament currents, so the output
     is a complex phi_inc suitable for ScalarBIESIBCSolver driven by a
@@ -1623,7 +1623,7 @@ def compute_phi_inc_from_filaments(obs_points, filament_paths, currents,
     return phi
 
 
-def extract_H_t_per_dof_grad(phi_vec_complex, wp_mesh):
+def ExtractTangentialMagneticFieldPerGradientDegreeOfFreedom(phi_vec_complex, wp_mesh):
     """Per-vertex |H_t| via manual triangle-wise P1 gradient of phi.
 
     H_t = -grad_s(phi) on the workpiece surface.  For each surface
@@ -1713,7 +1713,7 @@ def extract_H_t_per_dof_grad(phi_vec_complex, wp_mesh):
     return _np.sqrt(_np.maximum(Hsq_per_vertex, 0.0))
 
 
-def extract_surface_J_from_phi(mesh, phi_vec_complex, order=1):
+def ExtractSurfaceCurrentDensityFromPhi(mesh, phi_vec_complex, order=1):
     """Extract per-element complex surface current density J_s.
 
     SIBC scalar BIE: phi on surface is magnetic scalar potential. The
@@ -1804,7 +1804,7 @@ def _A_from_surface_J(obs_points, src_centroids, src_areas, src_J,
     return A
 
 
-def flux_linkage_in_filaments(filament_paths, src_centroids, src_areas, src_J):
+def FluxLinkageInFilaments(filament_paths, src_centroids, src_areas, src_J):
     """Phi_k = integral of A_src . dl along each filament polyline.
 
     Uses midpoint rule on each polyline segment (A evaluated at midpoint,

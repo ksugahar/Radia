@@ -30,7 +30,7 @@ topic kelvin_transformation(topic="material_exterior")):
 VERIFIED (`validation_test/open_boundary/test_kelvin_dtn.py`, ported from the
 Kelvin DtN research demos and maintained as executable validation):
   * the radial Kelvin (R/rho')^2-weighted ball reproduces the closed-form
-    `dtn_exact.eddy_dtn` per multipole (the "Kelvin BUILDS the exact DtN" check);
+    `dtn_exact.EddyDirichletToNeumann` per multipole (the "Kelvin BUILDS the exact DtN" check);
   * the generalised Steklov ladder of a NON-separable cube is O_h-split (the l=2
     quintet -> E_g doublet + T_2g triplet = 2+3, the l=1 dipole stays a degenerate
     triplet) and mesh-convergent -- an analytic-free correctness proof;
@@ -44,10 +44,10 @@ See docs/open_boundary/OPEN_BOUNDARY_MAP.md.
 import numpy as np
 
 __all__ = [
-    "kelvin_fem_radial_dtn",
-    "kelvin_dtn_matrix",
-    "steklov_spectrum",
-    "band_rational_fit",
+    "KelvinFiniteElementRadialDirichletToNeumann",
+    "KelvinDirichletToNeumannMatrix",
+    "SteklovSpectrum",
+    "BandRationalFit",
 ]
 
 # 3-point Gauss-Legendre on [-1, 1]
@@ -106,11 +106,11 @@ def _assemble_kelvin(nodes, n, R):
     return K
 
 
-def kelvin_fem_radial_dtn(n, s, R0=1.0, Rmid=3.0, h_in=0.01, h_kel=0.02):
+def KelvinFiniteElementRadialDirichletToNeumann(n, s, R0=1.0, Rmid=3.0, h_in=0.01, h_kel=0.02):
     """Eddy DtN eigenvalue at R0 for multipole n, BUILT by a radial Kelvin-FEM:
     inner (K + s M) on [R0, Rmid] + a (R/rho')^2-weighted Kelvin-ball static tail
     on r' in [0, Rmid] (the compactified exterior), GND at the Kelvin centre.
-    Reproduces the closed-form `dtn_exact.eddy_dtn` -- the "Kelvin BUILDS the exact
+    Reproduces the closed-form `dtn_exact.EddyDirichletToNeumann` -- the "Kelvin BUILDS the exact
     DtN" check (separable / homogeneous case)."""
     inner = np.linspace(R0, Rmid, int(round((Rmid - R0) / h_in)) + 1)
     Ki, Mi = _assemble_inner(inner, n)
@@ -141,7 +141,7 @@ def kelvin_fem_radial_dtn(n, s, R0=1.0, Rmid=3.0, h_in=0.01, h_kel=0.02):
 # ---------------------------------------------------------------------------
 # arbitrary-shape, MATERIAL-aware Kelvin/FEM DtN matrix via Schur (needs NGSolve)
 # ---------------------------------------------------------------------------
-def kelvin_dtn_matrix(mesh, order, s, gamma="gamma", dirichlet="outer",
+def KelvinDirichletToNeumannMatrix(mesh, order, s, gamma="gamma", dirichlet="outer",
                       nu=1.0, sigma=1.0):
     """Build the eddy DtN MATRIX on the truncation surface `gamma` by Schur-condensing
     the Kelvin/FEM exterior A(s) = K + s M onto Gamma, with K = int nu grad.grad and
@@ -149,7 +149,7 @@ def kelvin_dtn_matrix(mesh, order, s, gamma="gamma", dirichlet="outer",
     Kelvin (R/rho')^2 weight and/or a MATERIAL exterior).  Returns (S, Mg, g_idx):
     S = Schur complement (the eddy DtN flux functional), Mg = the Gamma boundary mass,
     g_idx = the Gamma DOF indices.  The physical DtN ladder is the GENERALISED
-    eigenproblem (S, Mg) -- see steklov_spectrum (NOT the raw eigenvalues of S).
+    eigenproblem (S, Mg) -- see SteklovSpectrum (NOT the raw eigenvalues of S).
 
     Requires NGSolve (imported lazily) + scipy.  Caller wraps in TaskManager."""
     from ngsolve import H1, BilinearForm, grad, dx, ds
@@ -181,7 +181,7 @@ def kelvin_dtn_matrix(mesh, order, s, gamma="gamma", dirichlet="outer",
     return S, Mg, g_idx
 
 
-def steklov_spectrum(S, Mg):
+def SteklovSpectrum(S, Mg):
     """The physical DtN ladder of a built DtN matrix: the GENERALISED eigenproblem
     (sym(S), Mg) with the Gamma boundary mass.  Returns (eigenvalues ascending,
     eigenvectors).  For a non-separable shape the spectrum splits the sphere's
@@ -191,7 +191,7 @@ def steklov_spectrum(S, Mg):
     return eigh(0.5 * (S + S.T).real, np.asarray(Mg).real)
 
 
-def band_rational_fit(s_band, dtn_values, stages):
+def BandRationalFit(s_band, dtn_values, stages):
     """Fit a built (non-separable) DtN over a band to a rational function in
     q = sqrt(s) with `stages` numerator and denominator coefficients (a linearised
     least-squares rational fit).  Returns (fit_values, nrmse).  Exact closed-form

@@ -342,7 +342,7 @@ For scalar Karl we use the mesh-RMS:
 
 For per-DOF Karl we need a **physically-correct local gradient norm**
 at each vertex.  The current implementation
-([`extract_H_t_per_dof_grad`](../../src/radia/bem_sibc_solver.py)
+([`ExtractTangentialMagneticFieldPerGradientDegreeOfFreedom`](../../src/radia/bem_sibc_solver.py)
 since v4.69.x+) uses the manual triangle-wise P1 gradient:
 
 For each surface triangle with vertices `(p_0, p_1, p_2)`, the

@@ -835,7 +835,7 @@ Maintained summary: `docs/kelvin/DTN_SPECTRUM_COARSE_MESH.md`.
 
 ## Connection to the exact open boundary
 
-The static DtN spectrum is the s->0 limit of `radia.open_boundary.eddy_dtn`.
+The static DtN spectrum is the s->0 limit of `radia.open_boundary.EddyDirichletToNeumann`.
 Kelvin resolves spatial modes. Foster pole-residue fits approximate diffusion
 memory over a declared frequency band; q-plane roots are not time-domain rates.
 
@@ -2860,13 +2860,13 @@ DTN_COARSE_MESH_METHOD_MAP = r"""
 # Maintained open-boundary routes
 
 - Static exterior air: Kelvin FEM or a Laplace DtN boundary operator.
-- Homogeneous separable diffusion exterior: `radia.open_boundary.eddy_dtn`.
-- Time-domain diffusion memory: `sqrt_s_passive_poles` / `eval_sqrt_poles`
+- Homogeneous separable diffusion exterior: `radia.open_boundary.EddyDirichletToNeumann`.
+- Time-domain diffusion memory: `FitPassivePolesForSquareRootLaplaceResponse` / `EvaluateSquareRootPoles`
   provide a Foster pole-residue fit. Report the frequency band, retained order,
   nonnegative residues and held-out error. A finite fit is not exact at every frequency.
-- Nonseparable or material exterior: `kelvin_dtn_matrix`, `steklov_spectrum`
+- Nonseparable or material exterior: `KelvinDirichletToNeumannMatrix`, `SteklovSpectrum`
   and a separately validated band fit. Geometry and spatial errors remain.
-- Separable radiation: the separate `wave_dtn` utility. This does not turn
+- Separable radiation: the separate `WaveDirichletToNeumann` utility. This does not turn
   Radia's core Laplace/MQS/Darwin kernels into a general full-wave solver.
 
 Diffusion reverse-Bessel roots are q-plane roots (q=sqrt(s)); do not interpret
@@ -2889,9 +2889,9 @@ For a homogeneous separable diffusion exterior, the multipole-n DtN symbol
 is rational in q = R0*sqrt(s*mu_sigma). Euclidean polynomial division gives
 n+1 partial quotients; the terminating fraction evaluates that exact symbol.
 
-    from radia.open_boundary import continued_fraction_stages, eval_continued_fraction
-    stages = continued_fraction_stages(2)
-    symbol = eval_continued_fraction(stages, 1j * 50, R0=0.1, mu_sigma=1.0)
+    from radia.open_boundary import ContinuedFractionStages, EvaluateContinuedFraction
+    stages = ContinuedFractionStages(2)
+    symbol = EvaluateContinuedFraction(stages, 1j * 50, R0=0.1, mu_sigma=1.0)
 
 This is a frequency-domain boundary representation. A finite expression in
 sqrt(s) is not an exact finite-dimensional time-domain ODE. Diffusion memory

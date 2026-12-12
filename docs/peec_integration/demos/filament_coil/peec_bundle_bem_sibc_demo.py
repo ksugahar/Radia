@@ -11,10 +11,10 @@ inductance / workpiece-heating comparison:
                      -> port-impedance change Delta_Z, Delta_L, Delta_R
 
 Refactored 2026-04-15 to reuse existing helpers:
-  - compute_phi_inc_from_filaments  (bem_sibc_solver)
+  - ComputePhiIncidentFromFilaments  (bem_sibc_solver)
   - ScalarBIESIBCSolver             (bem_sibc_solver)
-  - extract_surface_J_from_phi      (bem_sibc_solver, new)
-  - flux_linkage_in_filaments       (bem_sibc_solver, new)
+  - ExtractSurfaceCurrentDensityFromPhi      (bem_sibc_solver, new)
+  - FluxLinkageInFilaments       (bem_sibc_solver, new)
   - _extract_surface_mesh_filtered  (radia.panels.surface_mesh_extract,
                                      to strip an OCC volume mesh to
                                      surface-only)
@@ -162,9 +162,9 @@ def main():
     print(f"  wp nv={wp_mesh.nv}  ne(BND)={wp_mesh.GetNE(BND)}  "
           f"({time.perf_counter() - t0:.1f}s)")
     from radia.bem_sibc_solver import (ScalarBIESIBCSolver,
-                                  compute_phi_inc_from_filaments,
-                                  extract_surface_J_from_phi,
-                                  flux_linkage_in_filaments)
+                                  ComputePhiIncidentFromFilaments,
+                                  ExtractSurfaceCurrentDensityFromPhi,
+                                  FluxLinkageInFilaments)
     t0 = time.perf_counter()
     bem = ScalarBIESIBCSolver(wp_mesh, order=1)
     print(f"  BEM assembly: ndof={bem.ndof} ({bem.t_assembly:.1f}s)")
@@ -173,7 +173,7 @@ def main():
     obs = np.array([[wp_mesh.vertices[i].point[j] for j in range(3)]
                     for i in range(wp_mesh.nv)])
     t0 = time.perf_counter()
-    phi_inc = compute_phi_inc_from_filaments(obs, paths, I_fil)
+    phi_inc = ComputePhiIncidentFromFilaments(obs, paths, I_fil)
     print(f"  phi_inc ({time.perf_counter() - t0:.1f}s)")
     rho_wp = 1.0 / sigma_wp
     Z_s = (1.0 + 1j) * rho_wp / delta
@@ -188,8 +188,8 @@ def main():
 
     print("\n[5/5] Back-reaction -> Delta_L, Delta_R")
     t0 = time.perf_counter()
-    wp_c, wp_a, wp_J = extract_surface_J_from_phi(wp_mesh, res['phi_vec'])
-    Phi = flux_linkage_in_filaments(paths, wp_c, wp_a, wp_J)
+    wp_c, wp_a, wp_J = ExtractSurfaceCurrentDensityFromPhi(wp_mesh, res['phi_vec'])
+    Phi = FluxLinkageInFilaments(paths, wp_c, wp_a, wp_J)
     Delta_Z = 1j * omega * np.sum(I_fil * Phi) / (1.0 ** 2)
     Delta_L = Delta_Z.imag / omega
     Delta_R = Delta_Z.real

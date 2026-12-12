@@ -27,7 +27,7 @@ INV_4PI = 1.0 / (4.0 * math.pi)
 # ----------------------------------------------------------------------
 # Mesh extraction
 # ----------------------------------------------------------------------
-def extract_surface_curved(mesh, bnd_label=None, geom_order=2):
+def ExtractSurfaceCurved(mesh, bnd_label=None, geom_order=2):
     """Extract a CURVED P2 (or higher) surface representation from a NGSolve
     mesh with mesh.Curve() already applied.
 
@@ -162,15 +162,15 @@ def extract_surface_curved(mesh, bnd_label=None, geom_order=2):
 
     if seen != n_t:
         raise RuntimeError(
-            f"extract_surface_curved: matched {seen} BND elements but "
+            f"ExtractSurfaceCurved: matched {seen} BND elements but "
             f"expected {n_t}")
     return verts, tris, v_global, tri_p2_nodes
 
 
-def extract_surface_p2_lagrange(mesh, bnd_label=None, geom_order=2):
+def ExtractSurfaceP2Lagrange(mesh, bnd_label=None, geom_order=2):
     """Extract Lagrange-P2 connectivity on a surface mesh.
 
-    Built on top of ``extract_surface_curved``: the corner topology and
+    Built on top of ``ExtractSurfaceCurved``: the corner topology and
     the per-tri 6 P2 geometry nodes are exactly what that returns.  This
     helper additionally enumerates the unique edges and assigns each one
     a global Lagrange DOF index, so the caller can build (n_dof, n_dof)
@@ -183,13 +183,13 @@ def extract_surface_p2_lagrange(mesh, bnd_label=None, geom_order=2):
     Per-tri DOF list ``dofs_per_tri[t]`` is::
         [v0, v1, v2, e01, e12, e20]
 
-    matching the local node ordering used by ``extract_surface_curved`` and
+    matching the local node ordering used by ``ExtractSurfaceCurved`` and
     by ``permute_p2`` (mid-edge k = mid-point of new corners (k, (k+1)%3)).
 
     Args:
         mesh: NGSolve Mesh.
         bnd_label: optional BND label to filter on.
-        geom_order: passed through to extract_surface_curved.
+        geom_order: passed through to ExtractSurfaceCurved.
 
     Returns:
         verts (n_v, 3): corner vertex coords
@@ -202,7 +202,7 @@ def extract_surface_p2_lagrange(mesh, bnd_label=None, geom_order=2):
         n_dof (int): n_v + n_unique_edges
         dof_coords (n_dof, 3): physical position of each Lagrange DOF
     """
-    verts, tris, v_global, tri_p2_nodes = extract_surface_curved(
+    verts, tris, v_global, tri_p2_nodes = ExtractSurfaceCurved(
         mesh, bnd_label=bnd_label, geom_order=geom_order)
     n_v = len(verts)
     n_t = len(tris)
@@ -1004,7 +1004,7 @@ def _dl_pair_singular(verts, tri_a, tri_b, n_q=8):
     raise ValueError(f"_dl_pair_singular: unexpected class {cls}")
 
 
-def assemble_DL_dense(verts, tris, *, regular_quad_degree=11,
+def AssembleDoubleLayerDense(verts, tris, *, regular_quad_degree=11,
                        include_singular=True, singular_n_q=8):
     """Build the dense Galerkin Laplace DL matrix on a flat triangulation.
 
@@ -1015,7 +1015,7 @@ def assemble_DL_dense(verts, tris, *, regular_quad_degree=11,
     For the diagonal (identical) pair on a flat triangle, the kernel
     (r - r') · n_y vanishes identically, so the Cauchy PV is zero.
 
-    Args: as for assemble_SL_dense.
+    Args: as for AssembleSingleLayerDense.
     """
     n_v = len(verts)
     n_t = len(tris)
@@ -1365,7 +1365,7 @@ def _assemble_SL_dense_trafo(mesh, verts, tris, v_global, *,
     return SL
 
 
-def assemble_bem_matrices(mesh, *, bnd_label=None,
+def AssembleBEMMatrices(mesh, *, bnd_label=None,
                             regular_quad_degree=11, singular_n_q=8):
     """Build SL, DL, M (surface mass), K (Laplace-Beltrami) for one BND
     label of an NGSolve mesh, using our in-tree Sauter-Schwab BEM.
@@ -1394,11 +1394,11 @@ def assemble_bem_matrices(mesh, *, bnd_label=None,
     n_v = len(verts)
     n_t = len(tris)
 
-    SL = assemble_SL_dense(verts, tris,
+    SL = AssembleSingleLayerDense(verts, tris,
                             regular_quad_degree=regular_quad_degree,
                             include_singular=True,
                             singular_n_q=singular_n_q)
-    DL = assemble_DL_dense(verts, tris,
+    DL = AssembleDoubleLayerDense(verts, tris,
                             regular_quad_degree=regular_quad_degree,
                             include_singular=True,
                             singular_n_q=singular_n_q)
@@ -1445,7 +1445,7 @@ def assemble_bem_matrices(mesh, *, bnd_label=None,
     }
 
 
-def assemble_SL_dense(verts, tris, *, regular_quad_degree=11,
+def AssembleSingleLayerDense(verts, tris, *, regular_quad_degree=11,
                       include_singular=True, singular_n_q=8):
     """Build the dense Galerkin Laplace SL matrix on a flat triangulation.
 
@@ -1686,7 +1686,7 @@ def _assemble_SL_dense_curved_p2(verts, tris, tri_p2_nodes, dofs_per_tri,
         tri_p2_nodes (n_t, 6, 3): per-tri P2 Lagrange node coords (curved
             geometry).
         dofs_per_tri (n_t, 6) int: global Lagrange DOF index per local
-            P2 node, as built by ``extract_surface_p2_lagrange``.
+            P2 node, as built by ``ExtractSurfaceP2Lagrange``.
         n_dof (int): total DOFs (n_v + n_unique_edges).
         regular_quad_degree, singular_n_q: as for the P1 version.
 

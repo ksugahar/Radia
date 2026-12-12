@@ -188,9 +188,9 @@ The BEM-A side of this comparison is geometrically first order.
 `compare_beak_fin_bema.py` builds its surface through
 `_extract_surface_mesh_filtered`, which returns a flat P1 surface mesh and
 never calls `mesh.Curve`, so the 0.25 mm rounded tip is a polygon at every
-`maxh`. `extract_surface_curved` (geom_order >= 2) exists but returns raw P2
+`maxh`. `ExtractSurfaceCurved` (geom_order >= 2) exists but returns raw P2
 node arrays for the SIBC-HACApK kernel and does not feed
-`compute_inductance_source_sink`, which this comparison uses.
+`ComputeInductanceSourceSink`, which this comparison uses.
 
 The measurement separates a geometric error from a discretisation one. Across
 maxh 0.75, 0.55 and 0.45 mm the PEEC-over-BEM-A tip ratios are constant --
@@ -208,7 +208,7 @@ The BEM-A solve is algebraically sound on the mesh it is given: R partition
 closure -4.3e-15, current continuity about 3.2e-16.
 
 The consequence for the gate is that BEM-A cannot serve as the converged
-reference this comparison assumes until `compute_inductance_source_sink` is
+reference this comparison assumes until `ComputeInductanceSourceSink` is
 given a curved surface, or this comparison is routed through the curved SIBC
 path.
 
@@ -225,7 +225,7 @@ polygon. Curving raises the tip boundary area from 3.14395e-05 to 3.15880e-05
 m2 and converges by order 2, but R moves only from 125.81210 to 125.89625
 micro-ohm: **+0.067%**. That cannot explain an 8.7% tip-loss deficit.
 
-Basis order can. `compute_inductance_source_sink` defaults to `fes_order=0`,
+Basis order can. `ComputeInductanceSourceSink` defaults to `fes_order=0`,
 RT0/RWG, the lowest order, and the comparison never varied it. One order step
 on maxh 1.8 mm moves R from 123.68237 to 125.77627 micro-ohm, **+1.69%**,
 about 25x the geometry-order effect, and `fes_order=1` at maxh 1.8 mm nearly
@@ -236,7 +236,7 @@ So the BEM-A side was never p-converged. The comparison only ever varied
 `maxh`, which saturates because the tip element size is set by its own
 curvature. Converging it needs `fes_order`; `hacapk_cocr` was RT0-only until
 later the same day, when `_dof_cluster_coords` gave its cluster tree one point
-per DOF for any order (and `compute_inductance_source_sink` gained `Compress`,
+per DOF for any order (and `ComputeInductanceSourceSink` gained `Compress`,
 so the coil `.vol` is consumed whole and its curving order reaches the solve --
 the same boundary the workpiece BEM already used).  The next entry records
 what that order-1, curved run showed.

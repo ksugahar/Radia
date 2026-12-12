@@ -33,9 +33,9 @@ concentrates singularly at near-contact gaps/edges where the
 Leontovich integral breaks down (kubota 3-turn: 15.14 mOhm vs the
 physical 4.63).  See docs/peec/VOLUME_PEEC_DESIGN.md.
 
-Per-triangle J sampling: ``compute_centroids_areas_J(...)`` returns
+Per-triangle J sampling: ``ComputeCentroidsAreasCurrentDensity(...)`` returns
 the centroid + area + averaged J vector per BND triangle, ready to
-feed into ``radia.bem_sibc_solver.compute_phi_inc_from_surface_J`` for
+feed into ``radia.bem_sibc_solver.ComputePhiIncidentFromSurfaceCurrentDensity`` for
 the workpiece weak-coupling bridge.
 
 Requires: NGSolve >= 6.2.2603 with ngsolve.bem, scipy.
@@ -426,7 +426,7 @@ def _loop_cocr_solve(SL, M, D_red, g_red, omega, Z_s, matvec_backend,
     return J, info
 
 
-def check_source_sink_current_path(verts, tris, src_mask, snk_mask,
+def CheckSourceSinkCurrentPath(verts, tris, src_mask, snk_mask,
                                    source_label="source", sink_label="sink",
                                    min_ratio=0.5):
     """Fail loud when the source/sink labels let the EFIE current SHORTCUT.
@@ -734,7 +734,7 @@ def _solve_terminal_prima(SL, M, D, g, omega, Z_s, order, s0, *, prepare=None):
     return J, dict(info, **phases, basis_s=basis_s, evaluation_s=time.perf_counter() - start)
 
 
-def compute_inductance_source_sink(
+def ComputeInductanceSourceSink(
         mesh, source_label="source", sink_label="sink",
         fes_order=0, solver="lu", omega=0.0, Z_s_complex=None,
         log_fn=None, *, prima_order=None, prima_s0=None, prima_aca_eps=1e-10):
@@ -1087,20 +1087,20 @@ def compute_inductance_source_sink(
     }
 
 
-def compute_centroids_areas_J(mesh, gf_J):
+def ComputeCentroidsAreasCurrentDensity(mesh, gf_J):
     """Sample the HDivSurface coil current at each BND triangle's centroid.
 
     Returns (centroids, areas, J_per_tri) -- (n_t, *)-shaped float64
     arrays.  ``gf_J`` is a REAL GridFunction; since the impedance-EFIE
     current is complex, callers reconstruct the complex per-triangle
     current by sampling BOTH GridFunctions returned by
-    ``compute_inductance_source_sink``::
+    ``ComputeInductanceSourceSink``::
 
-        cen, ar, J_re = compute_centroids_areas_J(mesh, res["gf_J"])
-        _,   _,  J_im = compute_centroids_areas_J(mesh, res["gf_J_im"])
+        cen, ar, J_re = ComputeCentroidsAreasCurrentDensity(mesh, res["gf_J"])
+        _,   _,  J_im = ComputeCentroidsAreasCurrentDensity(mesh, res["gf_J_im"])
         J_per_tri = J_re + 1j * J_im
 
-    (``radia.bem_sibc_solver.compute_phi_inc_from_surface_J`` is
+    (``radia.bem_sibc_solver.ComputePhiIncidentFromSurfaceCurrentDensity`` is
     real-only, so downstream keeps bridging Re and Im separately.)
 
     Per-element averaging via NGSolve ``Integrate(..., element_wise=True)``

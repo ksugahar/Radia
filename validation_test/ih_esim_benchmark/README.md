@@ -246,7 +246,7 @@ python validation_test/ih_esim_benchmark/plot_digest_figure.py --regen-zs-field
 
 The current production code uses **triangle-wise P1 gradient
 `∇_s φ = Σ_j φ_j ∇N_j` area-weighted to vertices** (see
-`bem_sibc_solver.extract_H_t_per_dof_grad`, used at
+`bem_sibc_solver.ExtractTangentialMagneticFieldPerGradientDegreeOfFreedom`, used at
 `src/radia/panels/calc_inductance.py:849-851`).  The current source of truth is the dense 108-case sweep in
 `sweep_data_dense/`, with the `I=100 A, f=50 kHz` cell giving
 `P_per/P_scalar - 1 = -38.5 %`.
