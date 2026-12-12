@@ -223,10 +223,10 @@ def ExtractSurfaceP2Lagrange(mesh, bnd_label=None, geom_order=2):
             f"found {len(invalid_edges)} edges with incidence != 2"
         )
 
-    from radia.panels.surface_mesh_extract import orient_surface_triangles
+    from radia.panels.surface_mesh_extract import OrientSurfaceTriangles
 
     original_tris = tris.copy()
-    oriented_tris, orientation_stats = orient_surface_triangles(verts, tris)
+    oriented_tris, orientation_stats = OrientSurfaceTriangles(verts, tris)
     if orientation_stats["n_components"] != 1:
         raise ValueError(
             "P2 SIBC surface must contain exactly one closed component; "

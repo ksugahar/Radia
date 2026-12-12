@@ -66,7 +66,7 @@ def test_strong_requires_workpiece_vol():
 
 def test_designspec_strong_build_command_parses():
     p = ci.build_argparser()
-    # calc_main adds the shared --output flag at runtime.
+    # ComputeMain adds the shared --output flag at runtime.
     known = {a.option_strings[0] for a in p._actions if a.option_strings}
     known.add("--output")
 

@@ -49,7 +49,7 @@ The result includes assembly and basis times and one solution per frequency.
 The chosen PRIMA order is specific to this example. To include workpiece
 heating, supply a checked genus-zero workpiece VOL with its boundary label and
 material parameters to the weak scalar P1 SIBC route. The Python entry
-`radia.panels.calc_inductance.run_fin_volume_prima_heating_sweep` takes the
+`radia.panels.calc_inductance.RunFinVolumePassiveReducedOrderInterconnectMacromodelingAlgorithmHeatingSweep` takes the
 usual induction arguments, the frequency sequence, the expansion frequency,
 the real uniform field vector and an output directory. That entry includes the
 uniform field in the direct workpiece excitation as well as the coil solve.

@@ -876,7 +876,7 @@ def urn(topic: str = "all") -> str:
     Use to turn a frequency-domain absorbing-BC / dispersive-layer response into
     a stable broadband time-domain model.  For transient FEM/BEM or Maxwell
     solvers, topic="cq" explains the URN H(s) -> convolution-quadrature bridge.
-    urn_fit runs the existing Z-domain URNConfig/train_urn path, not the optional
+    urn_fit runs the existing Z-domain URNConfig/TrainURN path, not the optional
     34-basis Y-domain research route. Research counts and error budgets are not defaults.
     Ref: Sugahara & Sato, IEEE Access-format draft, 2026 (publication unverified);
     impl src/radia/urn, evidence docs/universal_relaxation_network.

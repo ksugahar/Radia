@@ -1,11 +1,11 @@
-"""Unit tests: orient_surface_triangles (global winding consistency).
+"""Unit tests: OrientSurfaceTriangles (global winding consistency).
 
 The hole extractor's old per-triangle "centroid-outward" flip actively
 created an inconsistent
 winding on a genus-1 tube (the bore-wall outward normal points TOWARD the
 centroid, so the whole inner wall is flipped).  The inconsistent winding
 corrupts the scalar BIE's double-layer operator.
-``orient_surface_triangles`` replaces the
+``OrientSurfaceTriangles`` replaces the
 heuristic with face-BFS flip propagation + per-component signed-volume
 outward normalisation.
 """
@@ -20,7 +20,7 @@ _PANELS = Path(__file__).resolve().parents[1] / "src" / "radia" / "panels"
 if str(_PANELS) not in sys.path:
     sys.path.insert(0, str(_PANELS))
 
-from surface_mesh_extract import orient_surface_triangles
+from surface_mesh_extract import OrientSurfaceTriangles
 
 
 def _torus_grid(nu=12, nv=8, major_radius=3.0, minor_radius=1.0):
@@ -68,7 +68,7 @@ def _signed_volume(pts, tris):
 def test_consistent_outward_mesh_is_a_noop():
     pts, tris = _octahedron()
     assert _signed_volume(pts, tris) > 0
-    out, stats = orient_surface_triangles(pts, tris)
+    out, stats = OrientSurfaceTriangles(pts, tris)
     assert stats["n_flips"] == 0
     assert stats["components_flipped"] == 0
     assert stats["conflicts_after"] == 0
@@ -80,7 +80,7 @@ def test_scrambled_winding_is_repaired():
     bad = tris.copy()
     for ti in (1, 3, 6):                      # flip a few triangles
         bad[ti, 1], bad[ti, 2] = bad[ti, 2], bad[ti, 1]
-    out, stats = orient_surface_triangles(pts, bad)
+    out, stats = OrientSurfaceTriangles(pts, bad)
     assert stats["conflicts_before"] > 0
     assert stats["conflicts_after"] == 0
     assert _signed_volume(pts, out) > 0
@@ -90,7 +90,7 @@ def test_fully_inverted_component_is_flipped_outward():
     pts, tris = _octahedron()
     inward = tris.copy()
     inward[:, [1, 2]] = inward[:, [2, 1]]     # consistent but inward
-    out, stats = orient_surface_triangles(pts, inward)
+    out, stats = OrientSurfaceTriangles(pts, inward)
     assert stats["conflicts_after"] == 0
     assert stats["components_flipped"] == 1
     assert _signed_volume(pts, out) > 0
@@ -103,7 +103,7 @@ def test_two_components_oriented_independently():
     t2[:, [1, 2]] = t2[:, [2, 1]]             # second component inward
     pts = np.vstack([p1, p2])
     tris = np.vstack([t1, t2 + len(p1)])
-    out, stats = orient_surface_triangles(pts, tris)
+    out, stats = OrientSurfaceTriangles(pts, tris)
     assert stats["n_components"] == 2
     assert stats["components_flipped"] == 1
     assert stats["conflicts_after"] == 0
@@ -122,7 +122,7 @@ def test_genus1_torus_grid_consistent():
     bad = tris.copy()
     flip = rng.random(len(bad)) < 0.5
     bad[flip] = bad[flip][:, [0, 2, 1]]
-    out, stats = orient_surface_triangles(pts, bad)
+    out, stats = OrientSurfaceTriangles(pts, bad)
     assert stats["conflicts_after"] == 0
     assert _signed_volume(pts, out) > 0
 

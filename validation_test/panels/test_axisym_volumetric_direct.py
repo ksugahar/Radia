@@ -45,12 +45,12 @@ def test_direct_residual_scaling_and_constant_bh(monkeypatch, frequency, order):
     mesh = solver.build_mesh(args.R_wp, args.H_wp, args.R_coil,
                              args.R_outer, args.maxh_wp, args.maxh_air)
     monkeypatch.setattr(solver, "build_mesh", lambda **kwargs: mesh)
-    linear = solver.run_axisym_linear(args)
+    linear = solver.RunAxisymmetricLinear(args)
     mu = MU0 * args.mu_r
-    nonlinear = solver.run_axisym_nonlinear(
+    nonlinear = solver.RunAxisymmetricNonlinear(
         args, [(0., 0.), (1., mu), (1e8, mu * 1e8)])
     args.current *= 2
-    doubled = solver.run_axisym_linear(args)
+    doubled = solver.RunAxisymmetricLinear(args)
     for result in (linear, nonlinear, doubled):
         assert np.isfinite(result["linear_relative_residual"])
         assert result["linear_relative_residual"] < 1e-8
@@ -81,14 +81,14 @@ def test_peak_flux_density_of_a_uniform_axial_phasor_is_its_amplitude():
     B0, phase = 0.7, (1 + 1j) / np.sqrt(2)
     gfu.Set(phase * B0 * x / 2)
     area = Integrate(1, mesh, definedon=mesh.Materials("workpiece"))
-    mean_B = Integrate(solver.peak_flux_density_cf(gfu), mesh,
+    mean_B = Integrate(solver.PeakFluxDensityCoefficientFunction(gfu), mesh,
                        definedon=mesh.Materials("workpiece")) / area
     assert mean_B == pytest.approx(B0, rel=1e-8)
 
 
 def test_secant_permeability_is_continuous_and_starts_at_the_table_slope():
     bh = [(0., 0.), (10., .012), (100., .12), (1000., .9), (10000., 1.5), (1e6, 2.75)]
-    mu_r = solver.secant_permeability_from_table(bh)
+    mu_r = solver.SecantPermeabilityFromTable(bh)
     initial = .012 / 10. / MU0
     assert mu_r(np.array([0.]))[0] == pytest.approx(initial, rel=1e-6)
     values = mu_r(np.linspace(1e-6, 2.7, 20001))
@@ -112,7 +112,7 @@ def test_picard_converges_saturating_case_without_relaxing_acceptance(current):
     )
     bh = [(0., 0.), (10., .012), (100., .12),
           (1000., .9), (10000., 1.5), (1e6, 2.75)]
-    result = solver.run_axisym_nonlinear(args, bh)
+    result = solver.RunAxisymmetricNonlinear(args, bh)
     assert result["picard_convergence"][-1]["constitutive_relative_residual"] < 1e-2
     assert result["linear_relative_residual"] < 1e-8
     assert result["P_wp_W"] > 0

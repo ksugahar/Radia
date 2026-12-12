@@ -35,8 +35,8 @@ DOCS_DIR = (
 
 from radia.urn import (
     URNConfig,
-    generate_spice_netlist,
-    train_urn,
+    GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist,
+    TrainURN,
 )
 
 
@@ -258,7 +258,7 @@ def validate_tdk_ferrite(material: str = 'PC50', output_dir: str = None):
 
     # Fit URN
     print("Fitting URN model...")
-    urn_model = train_urn(freq, Z_data, config)
+    urn_model = TrainURN(freq, Z_data, config)
 
     # Evaluate
     omega = 2 * np.pi * freq
@@ -284,7 +284,7 @@ def validate_tdk_ferrite(material: str = 'PC50', output_dir: str = None):
 
     # Generate SPICE netlist
     print("\nGenerating SPICE netlist...")
-    netlist = generate_spice_netlist(urn_model, f"TDK_{material}_URN")
+    netlist = GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist(urn_model, f"TDK_{material}_URN")
     netlist_file = os.path.join(output_dir, f'tdk_{material.lower()}_urn.sp')
     with open(netlist_file, 'w') as f:
         f.write(netlist)
@@ -292,7 +292,7 @@ def validate_tdk_ferrite(material: str = 'PC50', output_dir: str = None):
 
     # Get active mechanisms
     print("\nDiscovered relaxation mechanisms:")
-    components = urn_model.get_active_components(threshold=0.01)
+    components = urn_model.GetActiveComponents(threshold=0.01)
     active = sorted(
         (
             (f"{family}[{index}]", float(component['weight_magnitude']))

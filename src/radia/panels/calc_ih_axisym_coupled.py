@@ -48,7 +48,7 @@ _this_dir = os.path.dirname(os.path.abspath(__file__))
 if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
-from calc_common import calc_main, progress, setup_paths  # noqa: E402
+from calc_common import ComputeMain, progress, SetupPaths  # noqa: E402
 from calc_heat import (  # noqa: E402
     THERMAL_PRESETS,
     _resolve_boundary_role,
@@ -88,7 +88,7 @@ def _solve_ih_axisym_coupled(mesh_path, *, workpiece, coils, frequency,
                             depth_threshold=None, depth_boundaries="",
                             depth_span=None, temperature_output="",
                             _mesh=None):
-    setup_paths()
+    SetupPaths()
     t0 = time.perf_counter()
     from ngsolve import Mesh
     from radia import ih_heat_transient, ih_thermal, ih_thermal_material
@@ -193,7 +193,7 @@ def _exposure_on_workpiece(mesh, gfT, thresholds, workpiece, post):
                                  region=workpiece)
 
 
-def main():
+def Main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--mesh", required=True)
@@ -275,8 +275,8 @@ def main():
             depth_boundaries=a.depth_boundaries, depth_span=a.depth_span,
             temperature_output=a.temperature_output)
 
-    calc_main(run, p)
+    ComputeMain(run, p)
 
 
 if __name__ == "__main__":
-    main()
+    Main()

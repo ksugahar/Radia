@@ -74,7 +74,7 @@ _this_dir = os.path.dirname(os.path.abspath(__file__))
 if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
-from calc_common import (MU_0, NU_0, setup_paths, progress, calc_main, apply_fe_inverse)
+from calc_common import (MU_0, NU_0, SetupPaths, progress, ComputeMain, apply_fe_inverse)
 from radia.lamination import laminated_mu_eff
 
 
@@ -82,7 +82,7 @@ def _log(msg):
     progress("LAMINATION", msg)
 
 
-def solve_cell_problem(d_iron=0.35e-3, d_ins=0.05e-3,
+def SolveCellProblem(d_iron=0.35e-3, d_ins=0.05e-3,
                        sigma=4e6, mu_r_iron=5000.0,
                        B_avg=1.0, freq=1000.0,
                        n_elements=100,
@@ -126,7 +126,7 @@ def solve_cell_problem(d_iron=0.35e-3, d_ins=0.05e-3,
 
     derived from J = -jw sigma A.
     """
-    setup_paths()
+    SetupPaths()
     from ngsolve import (Mesh, H1, BilinearForm, LinearForm, GridFunction,
                          CoefficientFunction, grad, x, y, dx, ds, Integrate, Conj, TaskManager)
 
@@ -309,7 +309,7 @@ def _build_em_table(d_iron, d_ins, sigma, mu_r_iron,
     for B in B_list:
         for f in freq_list:
             _log(f"cell problem: B={B}T, f={f}Hz, drive={drive}")
-            res = solve_cell_problem(
+            res = SolveCellProblem(
                 d_iron=d_iron, d_ins=d_ins,
                 sigma=sigma, mu_r_iron=mu_r_iron,
                 B_avg=B, freq=f, n_elements=n_elements,
@@ -329,7 +329,7 @@ def _solve_global_fe_with_em(vol_file, em_table, H_amplitude, freq,
     nu = 1/(mu_eff * mu_0).  Eddy current losses are post-processed
     using sigma_eff * |B|^2 / mu_eff.
     """
-    setup_paths()
+    SetupPaths()
     from ngsolve import (Mesh, H1, BilinearForm, LinearForm, GridFunction,
                          CoefficientFunction, grad, x, y, dx, ds, Integrate,
                          InnerProduct)
@@ -488,7 +488,7 @@ def build_argparser():
     return parser
 
 
-def main():
+def Main():
     parser = build_argparser()
 
     def run(args):
@@ -541,8 +541,8 @@ def main():
             res["em_table"] = table
             return res
 
-    calc_main(run, parser)
+    ComputeMain(run, parser)
 
 
 if __name__ == "__main__":
-    main()
+    Main()

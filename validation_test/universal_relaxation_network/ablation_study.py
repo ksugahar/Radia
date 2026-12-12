@@ -42,7 +42,7 @@ from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
 from radia.urn import (
-    UniversalRelaxationNetwork, URNConfig, train_urn
+    UniversalRelaxationNetwork, URNConfig, TrainURN
 )
 
 DOCS_URN_DIR = (
@@ -184,7 +184,7 @@ def run_ablation_experiment(
             urn_config.n_epochs = 6000
 
         try:
-            model, history = train_urn(freq, Z, urn_config, verbose=False)
+            model, history = TrainURN(freq, Z, urn_config, verbose=False)
 
             # Evaluate
             omega = 2 * np.pi * freq

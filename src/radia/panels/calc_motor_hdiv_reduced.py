@@ -12,7 +12,7 @@ _this_dir = os.path.dirname(os.path.abspath(__file__))
 if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
-from calc_common import calc_main, progress, setup_paths  # noqa: E402
+from calc_common import ComputeMain, progress, SetupPaths  # noqa: E402
 
 
 def _solve_motor_hdiv_reduced(
@@ -33,7 +33,7 @@ def _solve_motor_hdiv_reduced(
     order: int,
     msh_output: str = "",
 ):
-    setup_paths()
+    SetupPaths()
     if not vol_file or not os.path.isfile(vol_file):
         raise FileNotFoundError(f"rotor .vol not found: {vol_file!r}")
     if rotor_angle_steps < 1:
@@ -121,7 +121,7 @@ def build_argparser():
     return parser
 
 
-def main():
+def Main():
     parser = build_argparser()
 
     def run(args):
@@ -133,8 +133,8 @@ def main():
             args.center_x, args.center_y, args.eta, args.order,
             args.msh_output)
 
-    calc_main(run, parser)
+    ComputeMain(run, parser)
 
 
 if __name__ == "__main__":
-    main()
+    Main()

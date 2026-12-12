@@ -64,9 +64,9 @@ _this_dir = os.path.dirname(os.path.abspath(__file__))
 if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
-from calc_common import (MU_0, NU_0, setup_paths,
-                          add_periodic_kelvin, detect_kelvin_offset,
-                          get_bh_curve, progress, calc_main,
+from calc_common import (MU_0, NU_0, SetupPaths,
+                          AddPeriodicKelvin, detect_kelvin_offset,
+                          get_bh_curve, progress, ComputeMain,
                           EMMaterial, AddMaterialArguments, apply_fe_inverse)
 from radia.em_design import FEM_SOLVERS
 
@@ -139,7 +139,7 @@ def _load_coil_script(script_path):
     if not script_path or not os.path.exists(script_path):
         raise FileNotFoundError(f"Coil script not found: {script_path}")
 
-    setup_paths()
+    SetupPaths()
 
     # EM panel contract (2026-04-25): analytical coils are authored
     # as a Python module exposing `build_coil() -> CoilBuilder`.
@@ -276,7 +276,7 @@ def _create_bh_interpolators(bh_data):
     }
 
 
-def solve_accel(coil_script="", vol_file="", formulation="omega",
+def SolveAcceleratorMagnet(coil_script="", vol_file="", formulation="omega",
                 fes_order=1,
                 mat=None, n_steps=1,
                 max_iter=30, tol=1e-3, relax=0.3,
@@ -324,7 +324,7 @@ def solve_accel(coil_script="", vol_file="", formulation="omega",
                          TaskManager, Mesh)
     from ngsolve import x, y, z, sqrt
 
-    setup_paths()
+    SetupPaths()
     import radia
 
     t_total_start = time.perf_counter()
@@ -374,7 +374,7 @@ def solve_accel(coil_script="", vol_file="", formulation="omega",
             a_kelvin = float(np.max(np.linalg.norm(coords, axis=1)))
     except Exception:
         pass
-    kelvin_periodic = add_periodic_kelvin(mesh, kelvin_center)
+    kelvin_periodic = AddPeriodicKelvin(mesh, kelvin_center)
     if kelvin_periodic:
         mesh = ngsolve.Mesh(mesh.ngmesh)
         _log(f"PERIODIC:added (a={a_kelvin:.4f}, offset={kelvin_center})")
@@ -1144,11 +1144,11 @@ def build_argparser():
     return parser
 
 
-def main():
+def Main():
     parser = build_argparser()
 
     def run(args):
-        return solve_accel(
+        return SolveAcceleratorMagnet(
             coil_script=args.coil_script,
             vol_file=args.vol,
             formulation=args.formulation,
@@ -1163,8 +1163,8 @@ def main():
             msh_output=args.msh_output,
         )
 
-    calc_main(run, parser)
+    ComputeMain(run, parser)
 
 
 if __name__ == "__main__":
-    main()
+    Main()

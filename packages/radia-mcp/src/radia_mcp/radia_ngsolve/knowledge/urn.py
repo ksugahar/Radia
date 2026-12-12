@@ -12,7 +12,7 @@ Gerischer, RLC, skin-effect -- in both a series and a parallel (admittance)
 branch, with KAN-style adaptive relaxation-time (tau) refinement.  Because every basis is a passive,
 causal relaxation, the fitted model is GUARANTEED causal/passive and maps
 directly to a stable time-domain realisation: an equivalent SPICE circuit
-(generate_spice_netlist) or, equivalently, a set of first-order auxiliary
+(GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist) or, equivalently, a set of first-order auxiliary
 differential equations (one per relaxation pole).
 
 This is the right tool to turn a frequency-domain absorbing-BC / dispersive
@@ -80,16 +80,16 @@ Private NASA inputs and noise-aware model selection:
   noise model and must not be reported as calibrated maximum-likelihood inference.
 
 Tool contract and optional research route:
-- urn_fit uses URNConfig / train_urn (the existing Z-domain implementation).
+- urn_fit uses URNConfig / TrainURN (the existing Z-domain implementation).
   It does not invoke Y-domain fitting or reduction. Its NRMSE is the complex
   RMS residual divided by RMS measured magnitude, not maximum pointwise error,
   component-wise error, or measurement precision.
 - Research basis counts (34, 10, 8 or 5) and illustrative error budgets such as
   5% are not universal defaults or established physical circuit counts.
   Fitted components are model-assigned, not identified internal physical parts.
-- YAdmittanceURNConfig.research_34_basis() expands the legacy 22-basis factory:
+- YAdmittanceURNConfig.Research34Basis() expands the legacy 22-basis factory:
   six series RLC, four parallel RLC and four coil anti-resonance bases; no
-  frequency-dependent attention. Fit with train_y_admittance_urn.
+  frequency-dependent attention. Fit with TrainAdmittanceURN.
 - reduce_y_admittance_urn(model, frequencies, impedance, uncertainty_ohm=...)
   refits a duplicate-aware ablation path down to ONE basis, not a fixed 10/12
   floor. Supply an independently justified positive ohmic error budget, scalar
@@ -107,15 +107,15 @@ Tool contract and optional research route:
   target. Keep the measured uncertainty separate from that numerical scale.
 
 Pipeline:
-  freq response Z(omega)  --train_urn-->  sparse relaxation model
-       --get_active_components-->  {tau, alpha, beta, weight} per mechanism
-       --generate_spice_netlist-->  equivalent circuit (== auxiliary-ODE set)
+  freq response Z(omega)  --TrainURN-->  sparse relaxation model
+       --GetActiveComponents-->  {tau, alpha, beta, weight} per mechanism
+       --GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist-->  equivalent circuit (== auxiliary-ODE set)
 """
 
 URN_METHOD = r"""
 # URN method
 
-Optional single-layer Y-URN research route: research_34_basis -> train_y_admittance_urn
+Optional single-layer Y-URN research route: Research34Basis -> TrainAdmittanceURN
 -> reduce_y_admittance_urn with caller-owned uncertainty_ohm. Its 34
 candidates and 10/12 comparisons are case settings, not mandatory defaults. Inspect
 redundant_y_bases and both error metrics. See overview for acceptance semantics.
@@ -133,25 +133,25 @@ Relaxation basis library (relaxation_basis_library.py):
   CPE / Warburg:     fractional / diffusion (alpha=1/2) elements
   Gerischer, RLC, skin-effect (Dowell RL ladder)
   + parallel (admittance-space) Debye / Cole-Cole / CPE / Warburg
-Magnetic variants (permeability): magnetic_debye, magnetic_cole_cole,
-  two_relaxation_permeability.
+Magnetic variants (permeability): MagneticDebye, MagneticColeCole,
+  TwoRelaxationPermeability.
 
-Training (train_urn): Adam + cosine LR, multi-restart, relative-error loss
+Training (TrainURN): Adam + cosine LR, multi-restart, relative-error loss
   + sparsity penalty (drives unused bases to ~0 weight so the active set is
   the discovered mechanism count).  KAN-style AdaptiveURN refines tau on a
   coarse->fine grid where local error is high.
 
 log-spaced tau parameters are stored as log_tau (nn.Parameter); active
-components are read out by get_active_components(threshold) (weight above
+components are read out by GetActiveComponents(threshold) (weight above
 threshold), returning tau (in seconds), alpha/beta, weight_magnitude, branch.
 
 SA/RM-2026 paper variant (YAdmittanceURN): the research-meeting draft by
 Sato/Sugahara uses a pure attention-free Y-domain dictionary:
 Debye/magnetic-Debye/Cole-Cole/magnetic-Cole-Cole/inductive-CPE/
 capacitive-CPE/series-RLC = 22 bases, S-domain Huber loss with z0=median(|Z|),
-nonnegative gates, and output-ablation importance I_i.  This is exposed as train_y_admittance_urn,
-refit_y_admittance_active_bases, and s_domain_rmse so the draft can evolve
-without replacing the original NASA/TDK train_urn path.
+nonnegative gates, and output-ablation importance I_i.  This is exposed as TrainAdmittanceURN,
+RefitActiveAdmittanceBases, and s_domain_rmse so the draft can evolve
+without replacing the original NASA/TDK TrainURN path.
 
 """
 
@@ -159,13 +159,13 @@ URN_API = r"""
 # URN API (canonical impl: radia.urn)
 
 from radia.urn import (
-    UniversalRelaxationNetwork, URNConfig, train_urn, generate_spice_netlist)
+    UniversalRelaxationNetwork, URNConfig, TrainURN, GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist)
 
 config = URNConfig(n_debye=3, n_cole_cole=2, n_warburg=1,
                    sparsity_weight=0.01, n_epochs=2000, n_restarts=3)
-model  = train_urn(freqs_Hz, Z_complex, config, verbose=False)
-mech   = model.get_active_components()       # {type: [{tau, alpha, weight_magnitude,...}]}
-spice  = generate_spice_netlist(model, "Z")  # SPICE netlist string (RC/RL ladders)
+model  = TrainURN(freqs_Hz, Z_complex, config, verbose=False)
+mech   = model.GetActiveComponents()       # {type: [{tau, alpha, weight_magnitude,...}]}
+spice  = GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist(model, "Z")  # SPICE netlist string (RC/RL ladders)
 
 URNConfig fields: n_debye/n_cole_cole/n_cole_davidson/n_havriliak_negami/n_cpe/
   n_warburg/n_gerischer/n_rlc/n_skin_effect (series), *_parallel (admittance),
@@ -174,14 +174,14 @@ URNConfig fields: n_debye/n_cole_cole/n_cole_davidson/n_havriliak_negami/n_cpe/
 
 Y-domain SA/RM variant:
 from radia.urn import (
-    YAdmittanceURNConfig, refit_y_admittance_active_bases,
-    s_domain_rmse, train_y_admittance_urn)
-cfg = YAdmittanceURNConfig.paper_22_basis()
-model = train_y_admittance_urn(freqs_Hz, Z_complex, cfg, verbose=False)
+    YAdmittanceURNConfig, RefitActiveAdmittanceBases,
+    s_domain_rmse, TrainAdmittanceURN)
+cfg = YAdmittanceURNConfig.Paper22Basis()
+model = TrainAdmittanceURN(freqs_Hz, Z_complex, cfg, verbose=False)
 active = model.active_bases()   # output-ablation ranking
 Zfit = model.predict(freqs_Hz)
 rmse_s = s_domain_rmse(Zfit, Z_complex)
-realizable = refit_y_admittance_active_bases(freqs_Hz, Z_complex, active, cfg)
+realizable = RefitActiveAdmittanceBases(freqs_Hz, Z_complex, active, cfg)
 
 This MCP module wraps it:
   run_urn_fit(freqs, Z, n_debye=.., n_cole_cole=.., n_warburg=.., n_epochs=..,
@@ -200,7 +200,7 @@ with    tau dphi/dt + phi = w * u ,   contributing phi to the response -- one
 first-order ODE per pole, NO history convolution.  Fractional terms
 (Cole-Cole/CPE) are realised as a short RC/RL ladder (Charef / Valsa / Dowell),
 i.e. a few extra auxiliary ODEs that approximate the fractional pole over the
-band.  generate_spice_netlist emits exactly these ladders; the same ladders are
+band.  GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist emits exactly these ladders; the same ladders are
 the ADE/auxiliary-ODE set for an FETD / Newmark-beta solver.
 
 Because the realisation is passive, the resulting time-stepping is STABLE
@@ -324,25 +324,25 @@ def run_urn_fit(freqs, Z, n_debye=3, n_cole_cole=2, n_warburg=1,
         raise ValueError("sparsity_weight must be finite and nonnegative")
     import torch
 
-    from radia.urn import URNConfig, generate_spice_netlist, train_urn
+    from radia.urn import URNConfig, GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist, TrainURN
 
     cfg = URNConfig(n_debye=int(n_debye), n_cole_cole=int(n_cole_cole),
                     n_warburg=int(n_warburg), n_cole_davidson=int(n_cole_davidson),
                     sparsity_weight=float(sparsity_weight),
                     n_epochs=int(n_epochs), n_restarts=int(n_restarts))
-    model = train_urn(freqs, Z, cfg, verbose=False)
+    model = TrainURN(freqs, Z, cfg, verbose=False)
 
     omega = torch.tensor(2 * np.pi * freqs, dtype=torch.float64)
     Zp = model(omega).detach().numpy()
     denom = np.sqrt(np.mean(np.abs(Z) ** 2))
     nrmse = float(np.sqrt(np.mean(np.abs(Zp - Z) ** 2)) / (denom + 1e-30))
 
-    mech = model.get_active_components()
+    mech = model.GetActiveComponents()
     n_active = sum(len(v) for v in mech.values())
     out = {"nrmse": nrmse, "n_active": int(n_active), "mechanisms": mech}
     if spice:
         try:
-            out["spice_netlist"] = generate_spice_netlist(model, "Z")
+            out["spice_netlist"] = GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist(model, "Z")
         except Exception as e:  # noqa: BLE001
             out["spice_error"] = f"SPICE synthesis failed: {e}"
     return out

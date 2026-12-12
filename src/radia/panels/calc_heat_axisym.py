@@ -49,7 +49,7 @@ _this_dir = os.path.dirname(os.path.abspath(__file__))
 if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
-from calc_common import setup_paths, progress, calc_main  # noqa: E402
+from calc_common import SetupPaths, progress, ComputeMain  # noqa: E402
 
 # Axisym shares its thermal preset table with the 3D solver.
 from calc_heat import (  # noqa: E402
@@ -301,7 +301,7 @@ def solve_heat_axisym(wp_vol,
                       _wp_mesh=None,
                       _write_solution=True, convection_map=None,
                       _meridian_esim=None):
-    setup_paths()
+    SetupPaths()
     t0 = time.perf_counter()
 
     from ngsolve import (Mesh, H1, BilinearForm, LinearForm, GridFunction,
@@ -835,7 +835,7 @@ def solve_heat_axisym(wp_vol,
     }
 
 
-def main():
+def Main():
     parser = argparse.ArgumentParser(
         description="2D axisymmetric transient heat solver "
                     "for IH workpieces (Phase B v1.5).")
@@ -1080,8 +1080,8 @@ def main():
             csv_output=args.csv_output,
         )
 
-    calc_main(run, parser)
+    ComputeMain(run, parser)
 
 
 if __name__ == "__main__":
-    main()
+    Main()

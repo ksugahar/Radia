@@ -37,7 +37,7 @@ from radia.panels.calc_common import apply_fe_inverse
 from radia import MU0 as _MU0
 
 
-def peak_flux_density_cf(gfu):
+def PeakFluxDensityCoefficientFunction(gfu):
     """Peak |B| of the peak-amplitude phasor A_phi: sqrt(|B_z|^2 + |B_r|^2).
 
     B_z = dA/dr + A/r and B_r = -dA/dz.  The phasors are peak amplitudes (the
@@ -50,7 +50,7 @@ def peak_flux_density_cf(gfu):
     return sqrt((B_z * Conj(B_z) + B_r * Conj(B_r)).real)
 
 
-def secant_permeability_from_table(bh_curve, samples=4000):
+def SecantPermeabilityFromTable(bh_curve, samples=4000):
     """Return ``mu_r(B) = B / (mu0 H(B))`` for the production B(H) law.
 
     B(H) is ``radia.bh_law.monotone_bh_pchip`` through the (H, B) table, and it
@@ -123,7 +123,7 @@ def build_mesh(R_wp_m: float, H_wp_m: float,
     return Mesh(OCCGeometry(shape, dim=2).GenerateMesh(maxh=maxh_air_m))
 
 
-def run_axisym_nonlinear(args, bh_curve):
+def RunAxisymmetricNonlinear(args, bh_curve):
     """Phase 2: nonlinear mu(|B|) outer Picard iteration.
 
     Outer loop on per-element mu_r:
@@ -131,7 +131,7 @@ def run_axisym_nonlinear(args, bh_curve):
       2. Build a |B| CoefficientFunction from grad(gfu) (no finite diff).
       3. Project |B| onto L2(order=0) -> per-element constant.
       4. Update mu_r per element via the secant of the production B(H) law,
-         mu_r = B / (mu_0 H(B)) (``secant_permeability_from_table``), floor 1.
+         mu_r = B / (mu_0 H(B)) (``SecantPermeabilityFromTable``), floor 1.
       5. Damped Picard: mu_r_new = alpha mu_BH + (1-alpha) mu_r_old.
       6. Stop when the constitutive defect, max relative change of mu_r
          divided by alpha, drops below tol; otherwise raise.
@@ -155,7 +155,7 @@ def run_axisym_nonlinear(args, bh_curve):
     )
     print(f"mesh: ne={mesh.ne}, nv={mesh.nv}, mats={mesh.GetMaterials()}")
 
-    mu_r_from_B_array = secant_permeability_from_table(bh_curve)
+    mu_r_from_B_array = SecantPermeabilityFromTable(bh_curve)
 
     # Per-element mu_r via L2(order=0) (true piecewise-constant per element).
     fes_mu = L2(mesh, order=0)
@@ -211,7 +211,7 @@ def run_axisym_nonlinear(args, bh_curve):
             linear_residual = apply_fe_inverse(
                 a.mat, inverse, f.vec, gfu.vec, fes.FreeDofs())
 
-            B_peak_cf = peak_flux_density_cf(gfu)
+            B_peak_cf = PeakFluxDensityCoefficientFunction(gfu)
 
             # Project |B| onto L2(order=0) -> per-element constant.
             gf_B = GridFunction(fes_mu)
@@ -303,7 +303,7 @@ def run_axisym_nonlinear(args, bh_curve):
         }
 
 
-def run_axisym_linear(args):
+def RunAxisymmetricLinear(args):
     """Phase 1: linear mu_r in workpiece.  Validates against Bessel
     cylinder when the field is roughly uniform along z (long-cylinder
     limit).
@@ -385,9 +385,9 @@ def run_axisym_linear(args):
 
     # TaskManager-Only policy: wrap the heavy FE work (assembly + SparseCholesky
     # solve + power integral) so it runs PARALLEL on the NGSolve threadpool,
-    # like run_axisym_nonlinear (L178).  Without this the LINEAR solver ran
-    # SERIALLY -- calc_main does not open a TaskManager context, and this
-    # function's wrap was missing (run_axisym_nonlinear had it, the linear
+    # like RunAxisymmetricNonlinear (L178).  Without this the LINEAR solver ran
+    # SERIALLY -- ComputeMain does not open a TaskManager context, and this
+    # function's wrap was missing (RunAxisymmetricNonlinear had it, the linear
     # twin did not).
     with TaskManager():
         t0 = time.perf_counter()
@@ -461,7 +461,7 @@ def run_axisym_linear(args):
     return out
 
 
-def main():
+def Main():
     parser = argparse.ArgumentParser(
         description="2D axisymmetric A_phi volumetric eddy current solver "
                     "(ESIM truth reference).")
@@ -503,14 +503,14 @@ def main():
             bh_curve = list(zip(H_arr.tolist(), B_arr.tolist()))
         else:
             bh_curve = list(bh)
-        result = run_axisym_nonlinear(args, bh_curve)
+        result = RunAxisymmetricNonlinear(args, bh_curve)
         if args.output:
             with open(args.output, "w") as fh:
                 json.dump(result, fh, indent=2)
             print(f"wrote {args.output}")
     else:
-        run_axisym_linear(args)
+        RunAxisymmetricLinear(args)
 
 
 if __name__ == "__main__":
-    main()
+    Main()

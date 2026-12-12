@@ -25,7 +25,7 @@ from typing import Dict, List, Optional, Tuple
 import os
 
 # Import URN
-from radia.urn import URNConfig, UniversalRelaxationNetwork, train_urn
+from radia.urn import URNConfig, UniversalRelaxationNetwork, TrainURN
 
 
 # =============================================================================
@@ -182,7 +182,7 @@ def run_ferrite_benchmarks(verbose: bool = True) -> List[BenchmarkResult]:
 
         # Train
         start_time = time.time()
-        model = train_urn(freqs, mu_true, config, verbose=False)
+        model = TrainURN(freqs, mu_true, config, verbose=False)
         train_time = time.time() - start_time
 
         # Evaluate
@@ -193,7 +193,7 @@ def run_ferrite_benchmarks(verbose: bool = True) -> List[BenchmarkResult]:
         rel_err = np.abs(mu_pred - mu_true) / np.abs(mu_true)
 
         # Get active components
-        active = model.get_active_components()
+        active = model.GetActiveComponents()
         n_active = sum(len(v) for v in active.values())
 
         # Convert active components to serializable format
@@ -379,7 +379,7 @@ def run_skin_effect_benchmarks(verbose: bool = True) -> List[BenchmarkResult]:
 
         # Train
         start_time = time.time()
-        model = train_urn(freqs, Z_true, config, verbose=False)
+        model = TrainURN(freqs, Z_true, config, verbose=False)
         train_time = time.time() - start_time
 
         # Evaluate
@@ -391,7 +391,7 @@ def run_skin_effect_benchmarks(verbose: bool = True) -> List[BenchmarkResult]:
         rel_err = np.abs(Z_pred - Z_true) / np.abs(Z_true)
 
         # Get active components
-        active = model.get_active_components()
+        active = model.GetActiveComponents()
         n_active = sum(len(v) for v in active.values())
 
         # Convert to serializable
@@ -587,7 +587,7 @@ def run_eis_benchmarks(verbose: bool = True) -> List[BenchmarkResult]:
 
         # Train
         start_time = time.time()
-        model = train_urn(freqs, Z_true, config, verbose=False)
+        model = TrainURN(freqs, Z_true, config, verbose=False)
         train_time = time.time() - start_time
 
         # Evaluate
@@ -599,7 +599,7 @@ def run_eis_benchmarks(verbose: bool = True) -> List[BenchmarkResult]:
         rel_err = np.abs(Z_pred - Z_true) / np.abs(Z_true)
 
         # Get active components
-        active = model.get_active_components()
+        active = model.GetActiveComponents()
         n_active = sum(len(v) for v in active.values())
 
         # Convert to serializable
@@ -663,7 +663,7 @@ def generate_dielectric_data():
         'tau': 1e-6,
         'alpha': 0.8,
         'beta': 0.6,
-        'model': 'havriliak_negami',
+        'model': 'HavriliakNegami',
         'description': 'Polymer dielectric (Havriliak-Negami)'
     })
 
@@ -709,7 +709,7 @@ def compute_dielectric_permittivity(tc: Dict, freqs: np.ndarray) -> np.ndarray:
     omega = 2 * np.pi * freqs
     eps_0 = 8.854e-12
 
-    if tc['model'] == 'havriliak_negami':
+    if tc['model'] == 'HavriliakNegami':
         eps = tc['eps_inf'] + (tc['eps_s'] - tc['eps_inf']) / (1 + (1j * omega * tc['tau'])**tc['alpha'])**tc['beta']
 
     elif tc['model'] == 'cole_cole':
@@ -763,7 +763,7 @@ def run_dielectric_benchmarks(verbose: bool = True) -> List[BenchmarkResult]:
 
         # Train
         start_time = time.time()
-        model = train_urn(freqs, eps_true, config, verbose=False)
+        model = TrainURN(freqs, eps_true, config, verbose=False)
         train_time = time.time() - start_time
 
         # Evaluate
@@ -775,7 +775,7 @@ def run_dielectric_benchmarks(verbose: bool = True) -> List[BenchmarkResult]:
         rel_err = np.abs(eps_pred - eps_true) / np.abs(eps_true)
 
         # Get active components
-        active = model.get_active_components()
+        active = model.GetActiveComponents()
         n_active = sum(len(v) for v in active.values())
 
         # Convert to serializable

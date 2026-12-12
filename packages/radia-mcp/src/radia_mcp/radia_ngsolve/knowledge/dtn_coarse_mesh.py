@@ -2609,7 +2609,7 @@ as a SPARSE sum of PASSIVE relaxation basis functions (Debye, Cole-Cole/Davidson
 Negami, CPE, Warburg=1/sqrt(jw), skin-effect~sqrt(jw), damped resonance, viscoelastic), each with a direct
 local-in-time auxiliary-ODE form -> the fit IS a passive, causal, time-domain
 realization. L1-sparse model selection + frequency-attention; benchmarked vs vector fitting; validated
-on NASA-battery EIS and TDK-ferrite mu(omega). API: train_urn(freqs, Z_data, config)->model.
+on NASA-battery EIS and TDK-ferrite mu(omega). API: TrainURN(freqs, Z_data, config)->model.
 ROLE FOR US: the passive, auxiliary-ODE TIME-DOMAIN realization layer for dispersive
 frequency responses -- the answer to "the explicit frequency dependence is fine, can URN handle it?".
 VERIFIED (torch 2.11 in the worktree):

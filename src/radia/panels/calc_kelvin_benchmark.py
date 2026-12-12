@@ -44,8 +44,8 @@ if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
 from calc_common import (
-    setup_paths, progress, calc_main,
-    detect_kelvin_offset, add_periodic_kelvin, apply_fe_inverse,
+    SetupPaths, progress, ComputeMain,
+    detect_kelvin_offset, AddPeriodicKelvin, apply_fe_inverse,
 )
 
 
@@ -56,7 +56,7 @@ def _log(msg):
     progress("KELVIN_BENCH", msg)
 
 
-def solve_kelvin_benchmark(vol_path, mu_r=100.0, H0=1.0,
+def SolveKelvinBenchmark(vol_path, mu_r=100.0, H0=1.0,
                             field_axis="z", fes_order=2,
                             R_kelvin=0.20,
                             probe=(1e-10, 1e-10, 1e-10),
@@ -79,7 +79,7 @@ def solve_kelvin_benchmark(vol_path, mu_r=100.0, H0=1.0,
         raise ValueError(f"--field-axis must be x|y|z, got {field_axis!r}")
     field_idx = _AXIS_INDEX[field_axis]
 
-    setup_paths()
+    SetupPaths()
 
     import ngsolve
     from ngsolve import (Mesh, H1, Periodic, BilinearForm, LinearForm,
@@ -112,7 +112,7 @@ def solve_kelvin_benchmark(vol_path, mu_r=100.0, H0=1.0,
 
     offset = detect_kelvin_offset(mesh)
     _log(f"kelvin_offset = {offset}")
-    if add_periodic_kelvin(mesh, offset):
+    if AddPeriodicKelvin(mesh, offset):
         mesh = ngsolve.Mesh(mesh.ngmesh)
 
     if fes_order >= 2:
@@ -303,7 +303,7 @@ def build_argparser():
     parser.add_argument("--probe-z", type=float, default=1e-10)
     parser.add_argument("--msh-output", default=None,
                         help="Optional GMSH .msh post-export path")
-    # calc_main auto-adds --output at runtime when missing; declare it
+    # ComputeMain auto-adds --output at runtime when missing; declare it
     # here too so the panel generator (which only sees this factory)
     # knows the calc accepts it (kubota 2026-05-30).
     parser.add_argument("--output", default="",
@@ -311,11 +311,11 @@ def build_argparser():
     return parser
 
 
-def main():
+def Main():
     parser = build_argparser()
 
     def run(args):
-        return solve_kelvin_benchmark(
+        return SolveKelvinBenchmark(
             vol_path=args.vol,
             mu_r=args.mu_r,
             H0=args.H0,
@@ -326,8 +326,8 @@ def main():
             output_msh=args.msh_output,
         )
 
-    calc_main(run, parser)
+    ComputeMain(run, parser)
 
 
 if __name__ == "__main__":
-    main()
+    Main()

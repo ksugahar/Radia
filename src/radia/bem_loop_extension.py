@@ -527,7 +527,7 @@ def _prepare_loop_topology(pts, tris, section_anchor, carrier_ring):
         raise ValueError(
             f"loop extension: surface winding is inconsistent "
             f"({conflicts} directed-edge conflicts).  Orient the mesh "
-            f"(surface_mesh_extract.orient_surface_triangles) BEFORE "
+            f"(surface_mesh_extract.OrientSurfaceTriangles) BEFORE "
             f"building the BEM solver.")
 
     # genus / cut

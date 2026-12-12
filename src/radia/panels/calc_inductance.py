@@ -37,7 +37,7 @@ Coupling terminology (corrected 2026-05-02):
   * **strong coupling** = coil source recomputed iteratively in response
     to workpiece reflection.  Use calc_fem_coilmesh.py.
 
-Output: JSON to stdout (calc_main contract).
+Output: JSON to stdout (ComputeMain contract).
 """
 from __future__ import annotations
 
@@ -83,7 +83,7 @@ for p in (SRC_RADIA, HERE):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from calc_common import calc_main, progress  # noqa: E402
+from calc_common import ComputeMain, progress  # noqa: E402
 
 
 MU_0 = 4.0e-7 * math.pi
@@ -2014,7 +2014,7 @@ def _extract_bnd_only_inline(vol_mesh, bnd_label):
     # per-triangle centroid test breaks genus-1 workpieces: the
     # bore-wall outward normal points TOWARD the centroid, so the whole
     # inner wall is flipped and the double-layer operator is corrupted.
-    from surface_mesh_extract import orient_surface_triangles
+    from surface_mesh_extract import OrientSurfaceTriangles
     order_vtx = sorted(used_vtx)
     compact = {v: i for i, v in enumerate(order_vtx)}
     tri_rows = []
@@ -2023,7 +2023,7 @@ def _extract_bnd_only_inline(vol_mesh, bnd_label):
             continue
         tri_rows.append([compact[v.nr] for v in el.vertices])
     pts_used = np.array([vol_mesh.vertices[v].point for v in order_vtx])
-    tri_oriented, stats = orient_surface_triangles(pts_used, tri_rows)
+    tri_oriented, stats = OrientSurfaceTriangles(pts_used, tri_rows)
     for t in tri_oriented:
         ngmesh_new.Add(ngm.Element2D(
             1, [old_to_new[order_vtx[int(c)]] for c in t]))
@@ -2877,7 +2877,7 @@ def _export_coil_msh_viz(args, coil_data):
 # ======================================================================
 # Top-level dispatch
 # ======================================================================
-def run_fin_volume_prima_heating_sweep(args, *, frequencies, expansion_frequency,
+def RunFinVolumePassiveReducedOrderInterconnectMacromodelingAlgorithmHeatingSweep(args, *, frequencies, expansion_frequency,
                                        uniform_field_A_per_m, output_dir):
     """Run a shared-basis four-input sweep with direct weak SIBC excitation.
 
@@ -2925,7 +2925,7 @@ def run_fin_volume_prima_heating_sweep(args, *, frequencies, expansion_frequency
     return sweep
 
 def run_inductance(args):
-    """Top-level orchestrator.  Returns dict; calc_main wraps to JSON."""
+    """Top-level orchestrator.  Returns dict; ComputeMain wraps to JSON."""
     backend = getattr(args, "backend", "cpu")
     if backend == "gpu":
         import sys
@@ -3412,10 +3412,10 @@ def build_argparser():
     return parser
 
 
-def main():
+def Main():
     parser = build_argparser()
-    return calc_main(run_inductance, parser)
+    return ComputeMain(run_inductance, parser)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(Main())

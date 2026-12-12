@@ -57,7 +57,7 @@ sys.path.insert(0, _HERE)                                   # calc_common
 sys.path.insert(0, os.path.join(_HERE, "..", ".."))         # src/radia package root
 sys.path.insert(0, os.path.join(_HERE, ".."))               # src/radia
 
-from calc_common import calc_main  # noqa: E402
+from calc_common import ComputeMain  # noqa: E402
 
 _MU0_4PI = 1.0e-7
 
@@ -1243,7 +1243,7 @@ def _solve_and_metrics(P, alpha, args=None):
 # ==========================================================================
 # Pareto lever bodies (design stage): linf (L-inf minimax) + geometry sweep.
 # (alpha = the Tikhonov L-curve in _solve_and_metrics; sheet-metal is a
-# manufacture-stage WIRE operation -- see run_manufacture --distort.)
+# manufacture-stage WIRE operation -- see RunManufacture --distort.)
 # ==========================================================================
 def _per_vertex_grad_norm(fes, coil, gfu):
     """Per-vertex |grad_s psi| via the documented boundary-H1 nodal Set
@@ -3048,7 +3048,7 @@ def _run_pareto(args):
     return result
 
 
-def run_manufacture(args):
+def RunManufacture(args):
     """psi iso-contours -> single-stroke wire -> (sheet-metal distort) ->
     CAD(STEP, --step-output) -> PEEC inductance (--peec).  Reports the
     manufactured-wire field homogeneity at the eval region (closes the design
@@ -3551,7 +3551,7 @@ def run_manufacture(args):
 
 def run(args):
     dispatch = {"design": run_design, "pareto": _run_pareto,
-                "manufacture": run_manufacture}
+                "manufacture": RunManufacture}
     return dispatch[args.method](args)
 
 
@@ -3875,9 +3875,9 @@ def build_argparser():
     return ap
 
 
-def main():
-    return calc_main(run, build_argparser())
+def Main():
+    return ComputeMain(run, build_argparser())
 
 
 if __name__ == "__main__":
-    main()
+    Main()

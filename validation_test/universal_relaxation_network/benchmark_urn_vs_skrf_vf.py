@@ -34,7 +34,7 @@ import matplotlib.pyplot as plt
 from pathlib import Path
 
 from radia.urn import (
-    UniversalRelaxationNetwork, URNConfig, train_urn, generate_spice_netlist
+    UniversalRelaxationNetwork, URNConfig, TrainURN, GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist
 )
 
 DOCS_URN_DIR = (
@@ -245,7 +245,7 @@ def run_urn_fitting(freq, Z):
         n_restarts=5
     )
 
-    model, history = train_urn(freq, Z, config, verbose=False)
+    model, history = TrainURN(freq, Z, config, verbose=False)
 
     omega = 2 * np.pi * freq
     Z_fit = model.forward_numpy(omega)

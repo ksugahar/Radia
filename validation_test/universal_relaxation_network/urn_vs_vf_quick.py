@@ -15,7 +15,7 @@ import warnings
 warnings.filterwarnings('ignore')
 
 # URN imports
-from radia.urn import URNConfig, train_urn
+from radia.urn import URNConfig, TrainURN
 import torch
 
 # Simple Vector Fitting for comparison
@@ -172,7 +172,7 @@ def run_test(name: str, category: str, freqs: np.ndarray, Z_data: np.ndarray,
 
     # URN
     start = time.time()
-    model = train_urn(freqs, Z_data, urn_config, verbose=False)
+    model = TrainURN(freqs, Z_data, urn_config, verbose=False)
     urn_time = time.time() - start
 
     omega = 2 * np.pi * freqs
@@ -180,7 +180,7 @@ def run_test(name: str, category: str, freqs: np.ndarray, Z_data: np.ndarray,
         Z_urn = model(torch.tensor(omega, dtype=torch.float64)).numpy()
 
     urn_err = float(np.max(np.abs(Z_urn - Z_data) / (np.abs(Z_data) + 1e-10)) * 100)
-    active = model.get_active_components()
+    active = model.GetActiveComponents()
     mechanisms = list(active.keys())
 
     # VF
@@ -271,7 +271,7 @@ def main():
     print("\nCole-Cole (alpha=0.6) with 30dB noise:")
 
     # URN on noisy
-    model_noisy = train_urn(freqs, Z_noisy, urn_config, verbose=False)
+    model_noisy = TrainURN(freqs, Z_noisy, urn_config, verbose=False)
     with torch.no_grad():
         Z_urn_pred = model_noisy(torch.tensor(2*np.pi*freqs, dtype=torch.float64)).numpy()
     urn_noisy_err = np.max(np.abs(Z_urn_pred - Z_clean) / np.abs(Z_clean)) * 100

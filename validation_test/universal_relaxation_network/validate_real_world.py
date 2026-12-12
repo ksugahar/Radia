@@ -42,8 +42,8 @@ script_dir = str(
 from radia.urn import (
     UniversalRelaxationNetwork,
     URNConfig,
-    train_urn,
-    generate_spice_netlist
+    TrainURN,
+    GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist
 )
 
 
@@ -274,7 +274,7 @@ def validate_urn_on_dataset(
 
     # Fit URN
     start_time = time.time()
-    model = train_urn(omega, Z, config)
+    model = TrainURN(omega, Z, config)
     fit_time = time.time() - start_time
 
     # Evaluate fit
@@ -292,7 +292,7 @@ def validate_urn_on_dataset(
     rmse, rel_error = compute_fit_metrics(Z, Z_fit)
 
     # Count active basis functions
-    active_components = model.get_active_components()
+    active_components = model.GetActiveComponents()
     n_active = sum(len(components) for components in active_components.values())
 
     print(f"\nURN Results:")
@@ -307,7 +307,7 @@ def validate_urn_on_dataset(
     spice_file = os.path.join(spice_dir, f"urn_{name.lower().replace(' ', '_')}.lib")
 
     try:
-        spice_netlist = generate_spice_netlist(model, name.replace(' ', '_'))
+        spice_netlist = GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist(model, name.replace(' ', '_'))
         with open(spice_file, 'w') as f:
             f.write(spice_netlist)
         print(f"  SPICE: {spice_file}")

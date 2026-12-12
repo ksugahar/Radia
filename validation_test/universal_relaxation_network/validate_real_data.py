@@ -32,7 +32,7 @@ import matplotlib.pyplot as plt
 from pathlib import Path
 
 from radia.urn import (
-    UniversalRelaxationNetwork, URNConfig, train_urn, generate_spice_netlist
+    UniversalRelaxationNetwork, URNConfig, TrainURN, GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist
 )
 
 DOCS_URN_DIR = (
@@ -174,7 +174,7 @@ def run_urn_validation(freq, Z, metadata, output_dir=None):
 
     # Train URN
     print("Training URN model...")
-    model, history = train_urn(freq, Z, config, verbose=True)
+    model, history = TrainURN(freq, Z, config, verbose=True)
 
     # Evaluate fit
     omega = 2 * np.pi * freq
@@ -214,7 +214,7 @@ def run_urn_validation(freq, Z, metadata, output_dir=None):
         print(f"  {name}: {params}")
 
     # Generate SPICE netlist
-    netlist = generate_spice_netlist(model, "REAL_DATA")
+    netlist = GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist(model, "REAL_DATA")
     results['spice_netlist'] = netlist
     print("\nSPICE Netlist Generated (first 20 lines):")
     for line in netlist.split('\n')[:20]:
@@ -324,7 +324,7 @@ def run_convergence_analysis(freq, Z, output_dir=None):
         errors = []
 
         for trial in range(n_trials):
-            model, _ = train_urn(freq, Z, config, verbose=False)
+            model, _ = TrainURN(freq, Z, config, verbose=False)
             omega = 2 * np.pi * freq
             Z_pred = model.forward(omega)
             if not isinstance(Z_pred, np.ndarray):
@@ -387,7 +387,7 @@ def run_sparsity_sensitivity(freq, Z, output_dir=None):
             n_restarts=5
         )
 
-        model, _ = train_urn(freq, Z, config, verbose=False)
+        model, _ = TrainURN(freq, Z, config, verbose=False)
         omega = 2 * np.pi * freq
         Z_pred = model.forward(omega)
         if not isinstance(Z_pred, np.ndarray):
@@ -460,7 +460,7 @@ def run_noise_robustness_test(freq, Z, output_dir=None):
             noise = np.sqrt(noise_power/2) * (np.random.randn(len(Z)) + 1j*np.random.randn(len(Z)))
             Z_noisy = Z + noise
 
-        model, _ = train_urn(freq, Z_noisy, config, verbose=False)
+        model, _ = TrainURN(freq, Z_noisy, config, verbose=False)
         omega = 2 * np.pi * freq
         Z_pred = model.forward(omega)
         if not isinstance(Z_pred, np.ndarray):

@@ -83,7 +83,7 @@ def _run_calc(coil, evalv, target, extra=None, expect_error=False):
                 or (not r.stderr.strip() and abs(r.returncode) > 1000000)):
             pytest.skip("NGSolve/MKL subprocess env issue (LAB pytest); run "
                         "calc_streamfunction.py directly to verify")
-        # fail-loud calc_main (CLAUDE.md No-Fallback) exits non-zero on an
+        # fail-loud ComputeMain (CLAUDE.md No-Fallback) exits non-zero on an
         # {"error": ...} result but STILL prints the error JSON to stdout; for
         # an EXPECTED user error (bad flags / missing material) parse + return
         # that dict, else re-raise the genuine failure.
@@ -884,7 +884,7 @@ def test_streamfunction_design_target_harmonic(sample_vols):
 
 def test_streamfunction_target_harmonic_xor(sample_vols):
     """Giving both --target-cf and --target-harmonic is a loud error (fail-loud
-    calc_main exits non-zero, the error JSON is still on stdout)."""
+    ComputeMain exits non-zero, the error JSON is still on stdout)."""
     coil, evalv = sample_vols
     r = _run_calc(coil, evalv, "x", extra=["--target-harmonic", "X"],
                   expect_error=True)

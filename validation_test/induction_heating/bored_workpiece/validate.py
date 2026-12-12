@@ -79,14 +79,14 @@ def compact(o):
 def bem(h,paths,currents,compare):
     from netgen.occ import OCCGeometry, Glue
     import netgen.meshing as nm
-    from surface_mesh_extract import orient_surface_triangles
+    from surface_mesh_extract import OrientSurfaceTriangles
     t=time.perf_counter()
     cad=part()
     original=ng.Mesh(OCCGeometry(Glue(list(cad.faces))).GenerateMesh(
         maxh=h,curvaturesafety=1))
     pts=np.array([list(v.point) for v in original.vertices])
     tris=np.array([[v.nr for v in e.vertices] for e in original.Elements(ng.BND)])
-    tris,_=orient_surface_triangles(pts,tris)
+    tris,_=OrientSurfaceTriangles(pts,tris)
     if len(pts)>LIMITS['bem_nodes']: raise RuntimeError('dense node limit exceeded')
     surface=nm.Mesh(dim=3)
     fd=surface.Add(nm.FaceDescriptor(surfnr=1,domin=1,bc=1))

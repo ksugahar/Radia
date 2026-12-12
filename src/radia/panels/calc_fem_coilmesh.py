@@ -41,7 +41,7 @@ if SRC_RADIA not in sys.path:
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-from calc_common import apply_fe_inverse, calc_main, progress
+from calc_common import apply_fe_inverse, ComputeMain, progress
 from em_material import EMMaterial, MU_0
 
 NU_0 = 1.0 / MU_0
@@ -942,7 +942,7 @@ def build_argparser():
     return parser
 
 
-def main():
+def Main():
     parser = build_argparser()
 
     def run(args):
@@ -1002,8 +1002,8 @@ def main():
         )
         return result
 
-    calc_main(run, parser)
+    ComputeMain(run, parser)
 
 
 if __name__ == "__main__":
-    main()
+    Main()

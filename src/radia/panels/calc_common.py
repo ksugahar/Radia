@@ -6,7 +6,7 @@ Provides:
   - OCC fallback mesh generation (no Cubit required)
   - ESIM/SIBC solver creation
   - BH curve constants and loading
-  - Subprocess output protocol (progress / calc_main)
+  - Subprocess output protocol (progress / ComputeMain)
 """
 
 from radia._residual_gate import RELATIVE_LIMIT
@@ -63,7 +63,7 @@ if os.path.abspath(_radia_src) not in sys.path:
 from em_material import STEEL_BH, EMMaterial, AddMaterialArguments  # noqa: E402
 
 
-def setup_paths():
+def SetupPaths():
     """Add radia src to sys.path (for esim_cell_problem, etc.)."""
     radia_src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
     abs_src = os.path.abspath(radia_src)
@@ -71,7 +71,7 @@ def setup_paths():
         sys.path.insert(0, abs_src)
 
 
-def setup_cubit(cub5_path=None, load_plugins=False):
+def SetupCubit(cub5_path=None, load_plugins=False):
     """Initialize Cubit and optionally open a .cub5 file.
 
     Handles path cleanup to avoid scipy/numpy DLL conflicts.
@@ -84,7 +84,7 @@ def setup_cubit(cub5_path=None, load_plugins=False):
     Returns:
         cubit module (or None if Cubit unavailable)
     """
-    setup_paths()
+    SetupPaths()
     from radia.cubit_locator import find_cubit_bin
 
     cubit_path = find_cubit_bin()
@@ -126,7 +126,7 @@ def _clean_cubit_paths():
             sys.path.remove(p)
 
 
-def export_mesh(cubit_mod, order=2, surface_only=False, split_quads=None):
+def ExportMesh(cubit_mod, order=2, surface_only=False, split_quads=None):
     """Convert the Cubit mesh to NGSolve in memory with radia.cubit_to_netgen.
 
     Args:
@@ -138,7 +138,7 @@ def export_mesh(cubit_mod, order=2, surface_only=False, split_quads=None):
     Returns:
         ngsolve.Mesh
     """
-    setup_paths()
+    SetupPaths()
     from ngsolve import Mesh as NGMesh  # load NGSolve before the converter
     from radia import cubit_to_netgen
     return NGMesh(cubit_to_netgen.build(order=int(order), refit=int(order) >= 3))
@@ -148,7 +148,7 @@ def export_mesh(cubit_mod, order=2, surface_only=False, split_quads=None):
 # OCC Fallback Mesh Generation (no Cubit required)
 # ============================================================
 
-def build_occ_ih_mesh_3d(R_coil=0.030, a_coil=0.003, gap_deg=5,
+def BuildOpenCascadeIHMeshThreeDimensional(R_coil=0.030, a_coil=0.003, gap_deg=5,
                          R_wp=0.010, H_wp=0.020,
                          a_kelvin=0.060, kelvin_offset=0.300,
                          maxh_coil=0.005, maxh_air=0.015,
@@ -290,7 +290,7 @@ def _add_kelvin_point_idents_manual(mesh, kelvin_offset, idnr=1,
     return info["n_pairs"]
 
 
-def add_periodic_kelvin(mesh, kelvin_offset):
+def AddPeriodicKelvin(mesh, kelvin_offset):
     """Ensure Kelvin Periodic identification exists on the mesh.
 
     Thin compatibility shim around the public
@@ -323,7 +323,7 @@ def add_periodic_kelvin(mesh, kelvin_offset):
     info = AddKelvinIdentification(
         mesh, kelvin_offset=kelvin_offset, skip_if_existing=False)
     if info["n_pairs"] > 0:
-        print(f"[add_periodic_kelvin/manual] {info['n_pairs']} point pairs "
+        print(f"[AddPeriodicKelvin/manual] {info['n_pairs']} point pairs "
               f"(max_dist={info['max_dist']:.2e}, "
               f"unmatched={info['n_unmatched']}, "
               f"tol={info['point_tolerance']:.2e})")
@@ -372,7 +372,7 @@ def create_esim_solver(material="steel", frequency=7000, sigma=2e6,
     return mat.CreateESIMSolver(frequency, half_thickness, geometry)
 
 
-def sigma_for_material(material):
+def SigmaForMaterial(material):
     """Default conductivity [S/m] for common materials.
 
     Delegates to :class:`EMMaterial`.  Kept for backward compatibility.
@@ -419,10 +419,10 @@ def progress(tag, msg):
 
 # Cached panel_log function -- resolved lazily on first progress() call
 # so we don't pay the import cost on every line, and so calc_*.py
-# modules that import this file BEFORE calc_main() runs still work
-# (panel_log's _init_panel_log is called from calc_main).  When
+# modules that import this file BEFORE ComputeMain() runs still work
+# (panel_log's _init_panel_log is called from ComputeMain).  When
 # panel_log is unavailable (e.g. pytest direct import without going
-# through calc_main), the no-op shim keeps progress() side-effect-free.
+# through ComputeMain), the no-op shim keeps progress() side-effect-free.
 _progress_panel_log_fn = None
 
 
@@ -443,7 +443,7 @@ def _progress_to_panel_log(line):
         pass
 
 
-def calc_main(solve_func, parser):
+def ComputeMain(solve_func, parser):
     """Common main() wrapper for all calc_*.py scripts.
 
     Handles:
@@ -461,7 +461,7 @@ def calc_main(solve_func, parser):
             def run(args):
                 return solve_something(args.cub5, args.order, ...)
 
-            calc_main(run, parser)
+            ComputeMain(run, parser)
 
     Args:
         solve_func: callable(args) -> dict.  Receives parsed argparse
@@ -488,7 +488,7 @@ def calc_main(solve_func, parser):
         _entry = os.path.basename(sys.argv[0])
         _tag = os.path.splitext(_entry)[0].replace("calc_", "")
         _init_panel_log(_tag, truncate=False, banner=False)
-        panel_log(f"calc_main: {_entry} args={vars(args)}")
+        panel_log(f"ComputeMain: {_entry} args={vars(args)}")
     except Exception:
         def panel_log(_msg):
             pass
@@ -507,7 +507,7 @@ def calc_main(solve_func, parser):
         sys.stderr.write(traceback.format_exc())
         sys.stderr.flush()
         try:
-            panel_log(f"calc_main: EXCEPTION {e}")
+            panel_log(f"ComputeMain: EXCEPTION {e}")
             for line in traceback.format_exc().rstrip().splitlines():
                 panel_log(f"  {line}")
         except Exception:
@@ -536,7 +536,7 @@ def calc_main(solve_func, parser):
     try:
         if isinstance(result, dict):
             keys = sorted(result.keys())[:15]
-            panel_log(f"calc_main: done {_elapsed:.2f}s keys={keys}")
+            panel_log(f"ComputeMain: done {_elapsed:.2f}s keys={keys}")
             if "error" in result:
                 panel_log(f"  ERROR: {result['error']}")
     except Exception:

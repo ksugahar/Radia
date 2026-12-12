@@ -52,7 +52,7 @@ def test_csv_routes_to_legacy_model_and_only_writes_real_netlist(tmp_path, monke
         calls.append((freqs.copy(), values.copy(), cfg))
         model = type('Model', (), {
             '__call__': lambda self, omega: SimpleNamespace(detach=lambda: SimpleNamespace(numpy=lambda: values)),
-            'get_active_components': lambda self: {},
+            'GetActiveComponents': lambda self: {},
         })()
         return model
 
@@ -61,8 +61,8 @@ def test_csv_routes_to_legacy_model_and_only_writes_real_netlist(tmp_path, monke
             raise RuntimeError('unsupported realization')
         return '* synthetic test circuit\n.end\n'
 
-    backend.train_urn = train
-    backend.generate_spice_netlist = export
+    backend.TrainURN = train
+    backend.GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist = export
     monkeypatch.setitem(sys.modules, 'radia', ModuleType('radia'))
     monkeypatch.setitem(sys.modules, 'radia.urn', backend)
     monkeypatch.setitem(sys.modules, 'torch', SimpleNamespace(tensor=np.asarray, float64=np.float64))

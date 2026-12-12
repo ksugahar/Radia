@@ -12,7 +12,7 @@ Consumers:
 from __future__ import annotations
 
 
-def orient_surface_triangles(points, tris):
+def OrientSurfaceTriangles(points, tris):
     """Make a triangulated surface's winding globally consistent + outward.
 
     Two passes per connected component:
@@ -197,14 +197,14 @@ def _extract_surface_mesh_filtered(vol_mesh, keep_label="",
     # Pass 2: make the winding globally consistent + outward BEFORE
     # emitting (the BND winding of a .vol is not globally consistent, and
     # an inconsistent winding corrupts the double-layer operator -- see
-    # orient_surface_triangles).
+    # OrientSurfaceTriangles).
     import numpy as np
     tri_old = np.array([verts for _fd, verts in kept], dtype=np.int64)
     used = sorted({int(v) for t in tri_old for v in t})
     old_to_compact = {v: i for i, v in enumerate(used)}
     pts_used = np.array([vol_mesh.vertices[v].point for v in used])
     tri_compact = np.vectorize(old_to_compact.get)(tri_old)
-    tri_oriented, _stats = orient_surface_triangles(pts_used, tri_compact)
+    tri_oriented, _stats = OrientSurfaceTriangles(pts_used, tri_compact)
 
     old_to_new = {}
     compact_to_old = {i: v for v, i in old_to_compact.items()}

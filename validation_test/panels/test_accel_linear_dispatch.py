@@ -48,7 +48,7 @@ def test_accel_backend_matches_direct(form, order, backend):
 def test_accel_application_energy_matches_direct(tmp_path, order):
     from netgen.occ import Box, Pnt, OCCGeometry
     from radia.em_material import EMMaterial
-    from radia.panels.calc_accel_magnet import solve_accel
+    from radia.panels.calc_accel_magnet import SolveAcceleratorMagnet
 
     body = Box(Pnt(-.01, -.01, -.01), Pnt(.01, .01, .01))
     body.mat("yoke")
@@ -66,8 +66,8 @@ def test_accel_application_energy_matches_direct(tmp_path, order):
     )
     kwargs = dict(coil_script=str(coil), vol_file=str(vol), formulation="a",
                   fes_order=order, mat=EMMaterial("linear", 0, 100))
-    direct = solve_accel(**kwargs, solver="sparsecholesky")
-    iterative = solve_accel(**kwargs, solver="auto")
+    direct = SolveAcceleratorMagnet(**kwargs, solver="sparsecholesky")
+    iterative = SolveAcceleratorMagnet(**kwargs, solver="auto")
     assert iterative["linear_solver"] == "bddc_ams"
     assert direct["ndof"] == iterative["ndof"]
     for result in (direct, iterative):
@@ -86,7 +86,7 @@ def test_accel_cadless_flat_mesh_keeps_stored_order(tmp_path):
     """
     from netgen.occ import Box, Pnt, OCCGeometry
     from radia.em_material import EMMaterial
-    from radia.panels.calc_accel_magnet import solve_accel
+    from radia.panels.calc_accel_magnet import SolveAcceleratorMagnet
 
     body = Box(Pnt(-.01, -.01, -.01), Pnt(.01, .01, .01))
     body.mat("yoke")
@@ -106,8 +106,8 @@ def test_accel_cadless_flat_mesh_keeps_stored_order(tmp_path):
     )
     common = dict(coil_script=str(coil), formulation="a", fes_order=2,
                   mat=EMMaterial("linear", 0, 100), solver="sparsecholesky")
-    reference = solve_accel(vol_file=str(with_cad), **common)
-    result = solve_accel(vol_file=str(cadless), **common)
+    reference = SolveAcceleratorMagnet(vol_file=str(with_cad), **common)
+    result = SolveAcceleratorMagnet(vol_file=str(cadless), **common)
     assert "error" not in result, result.get("error")
     assert result["converged"]
     assert result["W_mag"] == pytest.approx(reference["W_mag"], rel=1e-9)

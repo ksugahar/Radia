@@ -76,10 +76,10 @@ def _read_b(path):
 
 
 def test_kelvin_benchmark_exports_total_b_with_interface_traces(tmp_path):
-    from radia.panels.calc_kelvin_benchmark import solve_kelvin_benchmark
+    from radia.panels.calc_kelvin_benchmark import SolveKelvinBenchmark
 
     out = tmp_path / "sphere.msh"
-    result = solve_kelvin_benchmark(str(_sphere_vol(tmp_path)), fes_order=2,
+    result = SolveKelvinBenchmark(str(_sphere_vol(tmp_path)), fes_order=2,
                                     output_msh=str(out))
     assert result["msh_file"] == str(out)
 
@@ -116,12 +116,12 @@ def test_kelvin_benchmark_exports_total_b_with_interface_traces(tmp_path):
 
 def test_kelvin_benchmark_export_failure_propagates(tmp_path, monkeypatch):
     import radia.gmsh_post_export as gpe
-    from radia.panels.calc_kelvin_benchmark import solve_kelvin_benchmark
+    from radia.panels.calc_kelvin_benchmark import SolveKelvinBenchmark
 
     def boom(self, filename, time=0.0, timestep=0):
         raise RuntimeError("export failed")
 
     monkeypatch.setattr(gpe.GmshPostExport, "write", boom)
     with pytest.raises(RuntimeError, match="export failed"):
-        solve_kelvin_benchmark(str(_sphere_vol(tmp_path)), fes_order=2,
+        SolveKelvinBenchmark(str(_sphere_vol(tmp_path)), fes_order=2,
                                output_msh=str(tmp_path / "sphere.msh"))

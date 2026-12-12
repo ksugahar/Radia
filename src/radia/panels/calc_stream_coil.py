@@ -159,11 +159,11 @@ def _design_stream_coil(radius, length, gradient, dsv, n_rings, n_wires,
     }
 
 
-def main():
+def Main():
     _panels_dir = os.path.dirname(os.path.abspath(__file__))
     if _panels_dir not in sys.path:
         sys.path.insert(0, _panels_dir)
-    from calc_common import calc_main
+    from calc_common import ComputeMain
 
     parser = argparse.ArgumentParser(
         description="Stream-function cylindrical Gz gradient-coil designer")
@@ -195,8 +195,8 @@ def main():
             dsv=args.dsv, n_rings=args.n_rings, n_wires=args.n_wires,
             modes=args.modes, aca_eps=args.aca_eps, method=args.method)
 
-    calc_main(run, parser)
+    ComputeMain(run, parser)
 
 
 if __name__ == "__main__":
-    main()
+    Main()

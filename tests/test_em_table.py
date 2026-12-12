@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from radia.panels.em_table import EMTable, interp_Zs, interp_qsurf
+from radia.panels.em_table import EMTable, InterpolateSurfaceImpedance, InterpolateSurfaceHeatFlux
 
 
 @pytest.fixture
@@ -19,16 +19,16 @@ def em_table():
 
 def test_qsurf_zero_and_signed_field_amplitudes(em_table):
     query = np.array([-100.0, -10.0, 0.0, 10.0, 100.0])
-    q = interp_qsurf(em_table, query, 20.0)
+    q = InterpolateSurfaceHeatFlux(em_table, query, 20.0)
 
     np.testing.assert_allclose(q, [31.0, 11.0, 0.0, 11.0, 31.0])
     np.testing.assert_allclose(
-        interp_Zs(em_table, -query, 20.0), interp_Zs(em_table, query, 20.0)
+        InterpolateSurfaceImpedance(em_table, -query, 20.0), InterpolateSurfaceImpedance(em_table, query, 20.0)
     )
 
 
 def test_qsurf_broadcasts_field_and_temperature(em_table):
-    q = interp_qsurf(
+    q = InterpolateSurfaceHeatFlux(
         em_table,
         np.array([[-100.0], [0.0], [100.0]]),
         np.array([[20.0, 120.0]]),
@@ -46,9 +46,9 @@ def test_em_table_interpolation_rejects_non_finite_queries(
     em_table, H_t, T_celsius
 ):
     with pytest.raises(ValueError, match="must be finite"):
-        interp_qsurf(em_table, H_t, T_celsius)
+        InterpolateSurfaceHeatFlux(em_table, H_t, T_celsius)
     with pytest.raises(ValueError, match="must be finite"):
-        interp_Zs(em_table, H_t, T_celsius)
+        InterpolateSurfaceImpedance(em_table, H_t, T_celsius)
 
 
 def test_user_impedance_model_broadcast_and_peak_power():
@@ -80,7 +80,7 @@ def test_user_impedance_rejects_invalid_output(output):
 def test_user_table_impedance_is_strict_and_energy_consistent(em_table):
     from radia.panels.em_table import SurfaceImpedanceModel
     em_table.meta['frequency'] = 1000
-    model = SurfaceImpedanceModel.from_table(em_table, name="synthetic-table")
+    model = SurfaceImpedanceModel.FromTable(em_table, name="synthetic-table")
     H = np.sqrt(1000.0)
     z = model.impedance(H, 70, frequency_hz=1000)
     assert z == pytest.approx(2.5+6.5j)
@@ -90,21 +90,21 @@ def test_user_table_impedance_is_strict_and_energy_consistent(em_table):
     with pytest.raises(ValueError, match="domain"):
         model.impedance(1, 70, frequency_hz=1000)
     with pytest.raises(ValueError, match="passivity"):
-        SurfaceImpedanceModel.from_table(em_table, name="invalid")
+        SurfaceImpedanceModel.FromTable(em_table, name="invalid")
 
 
 @pytest.mark.parametrize("schema", [None, 1, "2", 2])
 def test_saved_table_schema_rejects_old_and_missing_versions(tmp_path, em_table, schema):
     import json
-    from radia.panels.em_table import EM_TABLE_SCHEMA_VERSION, load_em_table
+    from radia.panels.em_table import EM_TABLE_SCHEMA_VERSION, LoadElectromagneticTable
     meta = {} if schema is None else {"schema_version": schema}
     path = tmp_path / "table.npz"
     np.savez(path, H_grid=em_table.H_grid, T_grid=em_table.T_grid,
              Zs_re=em_table.Zs_re, Zs_im=em_table.Zs_im, q_surf=em_table.q_surf,
              meta=np.asarray(json.dumps(meta)))
     if schema == EM_TABLE_SCHEMA_VERSION:
-        loaded = load_em_table(path)
+        loaded = LoadElectromagneticTable(path)
         np.testing.assert_array_equal(loaded.q_surf, em_table.q_surf)
     else:
         with pytest.raises(ValueError, match="Unsupported EM table schema"):
-            load_em_table(path)
+            LoadElectromagneticTable(path)

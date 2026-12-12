@@ -5,7 +5,7 @@ import pytest
 def test_kelvin_sphere_sparsecholesky(tmp_path):
     import ngsolve as ng
     from netgen.occ import Sphere, Pnt, Vertex, Glue, OCCGeometry, IdentificationType
-    from radia.panels.calc_kelvin_benchmark import solve_kelvin_benchmark
+    from radia.panels.calc_kelvin_benchmark import SolveKelvinBenchmark
 
     iron = Sphere(Pnt(0, 0, 0), .05)
     iron.mat("magnetic")
@@ -28,7 +28,7 @@ def test_kelvin_sphere_sparsecholesky(tmp_path):
         mesh = OCCGeometry(shape).GenerateMesh(maxh=.035)
     path = tmp_path / "sphere.vol"
     mesh.Save(str(path))
-    result = solve_kelvin_benchmark(str(path), fes_order=2)
+    result = SolveKelvinBenchmark(str(path), fes_order=2)
     assert result["linear_solver"] == "sparsecholesky"
     assert result["linear_relative_residual"] < 1e-10
     assert result["slaved_dofs"] > 0

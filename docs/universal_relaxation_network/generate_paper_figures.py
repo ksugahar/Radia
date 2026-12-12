@@ -92,7 +92,7 @@ def load_tdk_ferrite_data(material='pc50'):
 def run_urn_fitting(freq, Z_data):
     """Run URN fitting and return fitted impedance."""
     try:
-        from radia.urn import URNConfig, train_urn
+        from radia.urn import URNConfig, TrainURN
         import torch
 
         config = URNConfig(
@@ -105,7 +105,7 @@ def run_urn_fitting(freq, Z_data):
             n_restarts=2
         )
 
-        model = train_urn(freq, Z_data, config)
+        model = TrainURN(freq, Z_data, config)
         omega = 2 * np.pi * freq
         omega_tensor = torch.tensor(omega, dtype=torch.float64)
         Z_fit = model(omega_tensor).detach().numpy()

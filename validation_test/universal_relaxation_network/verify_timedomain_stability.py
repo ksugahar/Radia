@@ -41,7 +41,7 @@ from scipy import signal
 from scipy.linalg import eig
 
 from radia.urn import (
-    UniversalRelaxationNetwork, URNConfig, train_urn, generate_spice_netlist
+    UniversalRelaxationNetwork, URNConfig, TrainURN, GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist
 )
 
 DOCS_URN_DIR = (

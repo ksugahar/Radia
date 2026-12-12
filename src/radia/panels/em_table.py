@@ -7,11 +7,11 @@ contract in one place so the test and the runtime cannot drift apart.
 
 Usage::
 
-    from em_table import load_em_table, interp_qsurf, interp_Zs
+    from em_table import LoadElectromagneticTable, InterpolateSurfaceHeatFlux, InterpolateSurfaceImpedance
 
-    tab = load_em_table("em_table_steel_50kHz.npz")
-    q   = interp_qsurf(tab, H_t=5.0e4, T_celsius=350.0)
-    Z   = interp_Zs(tab,    H_t=5.0e4, T_celsius=350.0)   # complex
+    tab = LoadElectromagneticTable("em_table_steel_50kHz.npz")
+    q   = InterpolateSurfaceHeatFlux(tab, H_t=5.0e4, T_celsius=350.0)
+    Z   = InterpolateSurfaceImpedance(tab,    H_t=5.0e4, T_celsius=350.0)   # complex
 
 Both H_t and T_celsius can be scalars OR NumPy arrays (broadcast-able);
 the return mirrors the input shape.
@@ -52,7 +52,7 @@ class EMTable:
     meta: dict
 
     @property
-    def logH_grid(self) -> np.ndarray:
+    def logh_grid(self) -> np.ndarray:
         return np.log(self.H_grid)
 
     @property
@@ -64,7 +64,7 @@ class EMTable:
         return str(self.meta.get("material", ""))
 
 
-def load_em_table(path: str) -> EMTable:
+def LoadElectromagneticTable(path: str) -> EMTable:
     """Load a .npz produced by calc_em_table.py."""
     if not os.path.exists(path):
         raise FileNotFoundError(f"EM table not found: {path}")
@@ -128,7 +128,7 @@ def _bilinear(tab_field: np.ndarray, logH_grid: np.ndarray,
             + (1 - u) * v * f01 + u * v * f11)
 
 
-def interp_qsurf(tab: EMTable, H_t, T_celsius) -> np.ndarray:
+def InterpolateSurfaceHeatFlux(tab: EMTable, H_t, T_celsius) -> np.ndarray:
     """q_surf [W/m^2] at the given (|H_t|, T) points."""
     H, T = np.broadcast_arrays(
         np.abs(np.asarray(H_t, dtype=float)),
@@ -139,12 +139,12 @@ def interp_qsurf(tab: EMTable, H_t, T_celsius) -> np.ndarray:
     zero_field = H == 0.0
     H_safe = np.where(zero_field, tab.H_grid[0], H)
     q_surf = _bilinear(
-        tab.q_surf, tab.logH_grid, tab.T_grid, np.log(H_safe), T
+        tab.q_surf, tab.logh_grid, tab.T_grid, np.log(H_safe), T
     )
     return np.where(zero_field, 0.0, q_surf)
 
 
-def interp_Zs(tab: EMTable, H_t, T_celsius) -> np.ndarray:
+def InterpolateSurfaceImpedance(tab: EMTable, H_t, T_celsius) -> np.ndarray:
     """Complex Z_s [Ohm] at the given (|H_t|, T) points."""
     H, T = np.broadcast_arrays(
         np.abs(np.asarray(H_t, dtype=float)),
@@ -154,8 +154,8 @@ def interp_Zs(tab: EMTable, H_t, T_celsius) -> np.ndarray:
         raise ValueError("H_t and T_celsius must be finite")
     H_safe = np.where(H > 0.0, H, tab.H_grid[0])
     logH = np.log(H_safe)
-    Zr = _bilinear(tab.Zs_re, tab.logH_grid, tab.T_grid, logH, T)
-    Zi = _bilinear(tab.Zs_im, tab.logH_grid, tab.T_grid, logH, T)
+    Zr = _bilinear(tab.Zs_re, tab.logh_grid, tab.T_grid, logH, T)
+    Zi = _bilinear(tab.Zs_im, tab.logh_grid, tab.T_grid, logH, T)
     return Zr + 1j * Zi
 
 @dataclass(frozen=True)
@@ -221,7 +221,7 @@ class SurfaceImpedanceModel:
         return q
 
     @classmethod
-    def from_table(cls, table: EMTable, *, name: str):
+    def FromTable(cls, table: EMTable, *, name: str):
         """Use existing EMTable Zs interpolation with strict range validation.
 
         q_surf is deliberately not interpolated independently: heat is derived
@@ -243,5 +243,5 @@ class SurfaceImpedanceModel:
             raise ValueError("Invalid impedance table shape, finite values or passivity")
         copied = EMTable("memory", h, t, z.real.copy(), z.imag.copy(),
                          np.zeros_like(z.real), dict(table.meta))
-        return cls(lambda H, T: interp_Zs(copied, H, T), table.frequency,
+        return cls(lambda H, T: InterpolateSurfaceImpedance(copied, H, T), table.frequency,
                    (float(h[0]), float(h[-1])), (float(t[0]), float(t[-1])), name)
