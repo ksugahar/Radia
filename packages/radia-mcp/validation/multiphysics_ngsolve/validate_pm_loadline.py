@@ -22,7 +22,7 @@ W, ww, b = 0.24, 0.12, 0.06
 MU_R, RBOX = 2000.0, 0.60
 BR, MU_REC, LM = 1.2, 1.0, 0.06
 
-# radia self-regression references (tesla) -- an independent 2D FE solver matches to ~0.3%
+# radia self-regression references (tesla)
 _REF = {0.002: 0.9914, 0.004: 0.8700, 0.008: 0.7109}
 
 
@@ -74,7 +74,7 @@ def validate_pm_loadline_fe():
         Bmodel = pm_circuit_loadline_gap_field(BR, LM, g, l_fe, MU_R, MU_REC)
         # tool-independent: FE below the leakage-free load line (upper bound), within a band
         assert 0.5 * Bmodel < Bx < Bmodel, f"g={g}: B_FE={Bx:.4f} vs loadline={Bmodel:.4f}"
-        # self-regression guard (an independent FE solver matches to ~0.3%)
+        # self-regression guard
         assert abs(Bx - _REF[g]) / _REF[g] < 0.02, f"g={g}: {Bx:.4f} vs ref {_REF[g]}"
         Bs.append(Bx); ratios.append(Bx / Bmodel)
     # demag: B_gap falls with the gap; the leakage deficit grows (FE/model falls)

@@ -58,8 +58,8 @@ def lamination_eddy_skin_factor(d, delta):
     the ratio of the ACTUAL eddy loss (imposed surface flux) to the thin-limit classical value.
     F -> 1 as xi -> 0 (thin lamination) and F -> 3/xi as xi -> infinity (skin-limited), so the
     classical formula OVERESTIMATES once d >~ delta (e.g. F(5)=0.61, F(8)=0.37).  This is the
-    standard slab/lamination skin-effect result (Stoll, 1974; Lammeraner & Stafl); validated to
-    < 1.1 % over xi = 1..8 against an independent eddy-current FE solve (stored regression reference)."""
+    standard slab/lamination skin-effect result (Stoll, 1974; Lammeraner & Stafl); regression-pinned
+    over xi = 1..8 in validation_test/radia_mcp/test_core_loss.py."""
     xi = d / delta
     if xi < 1e-4:
         return 1.0
@@ -74,8 +74,8 @@ def classical_eddy_loss_density_skin(Bpk, f, sigma, d, mu):
     where ``Bpk`` is the imposed peak SURFACE flux density [T], ``sigma`` [S/m], ``d`` the lamination
     thickness [m], and ``mu = mu0*mu_r`` [H/m] (the skin depth, hence the correction, depends on mu --
     the thin-limit term does not).  Reduces to :func:`classical_eddy_loss_density` for d << delta and
-    rolls off as ~1/d at high frequency (flux no longer penetrates).  Validated to < 1.1 % over
-    d/delta = 1..8 against an independent eddy-current FE reference (stored regression reference)."""
+    rolls off as ~1/d at high frequency (flux no longer penetrates).  Regression-pinned over
+    d/delta = 1..8 in validation_test/radia_mcp/test_core_loss.py."""
     omega = 2.0 * math.pi * f
     delta = math.sqrt(2.0 / (omega * mu * sigma))
     return classical_eddy_loss_density(Bpk, f, sigma, d) * lamination_eddy_skin_factor(d, delta)

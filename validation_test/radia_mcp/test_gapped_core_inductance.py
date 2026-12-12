@@ -4,8 +4,7 @@ The inductance twin of the reluctance actuator (#27): same window frame, read fo
 coil inductance. Tool-independent validation: the FE inductance must sit ABOVE the
 leakage-free reluctance model L0 = N^2 mu0 A/(g + l_fe/mu_r) (the coil links window
 leakage flux the lumped model misses), with the excess GROWING as the gap opens, and L
-monotonically falling with g. A radia self-regression pins the values (an independent 2D
-FE solver agrees to ~0.4 %; that cross-check is recorded internally, not here)."""
+monotonically falling with g. A radia self-regression pins the values."""
 import math
 import os
 import sys
@@ -23,8 +22,7 @@ MU_R, RBOX, DEPTH = 2000.0, 0.60, 1.0
 N, I = 1000.0, 1.0
 A_CORE = (W - ww) / 2 * DEPTH
 
-# radia self-regression references (henries) -- guard the FE values; an independent
-# 2D FE solver matches these to ~0.4% (recorded in the internal cross-val, unattributed).
+# radia self-regression references (henries) -- guard the FE values.
 _REF = {0.004: 21.98, 0.006: 16.31, 0.009: 12.26}
 
 

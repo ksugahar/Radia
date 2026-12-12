@@ -2803,8 +2803,8 @@ def two_wire_force_per_length(current1, current2, separation):
     this magnitude. The Lorentz body force int J x B over one wire: only the OTHER wire's field
     contributes the net force (the symmetric self-field integrates to zero). The building block of
     the image-wire force (:func:`image_force_wire_iron` is this with the iron's image at separation
-    2h -> mu0 I^2/(4 pi h)). Validated to 0.001 % against an independent 2D magnetostatic Lorentz-
-    force solve (a stored regression reference)."""
+    2h -> mu0 I^2/(4 pi h)). Checked against an FE Lorentz-force solve in
+    validation/multiphysics_ngsolve/validate_two_wire_force.py."""
     return MU0 * current1 * current2 / (2.0 * math.pi * separation)
 
 

@@ -6082,8 +6082,7 @@ WINDOW LEAKAGE FLUX, so the FE L sits WELL ABOVE the reluctance model -- **~1.27
 g=4 mm growing to ~1.52x at g=9 mm** (more flux short-cuts the window as the gap opens).
 That excess IS the physical content the lumped model misses. Tool-independent gate: the FE
 L bounded BELOW by L0 (and < ~1.8 L0), L falling with g, and L/L0 RISING with g; a radia
-self-regression pins the values and an independent 2D FE solver matches them to ~0.4 %
-(capability parity, recorded in the internal cross-val). Validated
+self-regression pins the values. Validated
 validation_test/radia_mcp/test_gapped_core_inductance.py.
 
 PM LOAD LINE / operating point (#42) -- the PERMANENT-MAGNET-driven member, completing the
@@ -6097,8 +6096,7 @@ magnetised ALONG its leg (phi 90 deg = +y), and reads the gap Bx. LEAKAGE (oppos
 the inductance #39): magnet flux short-cuts the window instead of reaching the gap, so the FE
 B_gap is BELOW the leakage-free load line, ~0.86x (g=2 mm) -> ~0.68x (g=8 mm), the deficit
 GROWING with the gap. Tool-independent gate: FE below the load line (upper bound), B_gap and
-B_gap/loadline both FALLING with the gap, + a radia self-regression; an independent 2D FE
-solver matches radia to ~0.3 % (capability parity, internal cross-val). Validated
+B_gap/loadline both FALLING with the gap, + a radia self-regression. Validated
 validation_test/radia_mcp/test_pm_loadline.py.
 
 For hot-magnet demagnetisation screening, keep the compact student-facing summary:
@@ -6296,10 +6294,9 @@ SCALE-INVARIANT, so the mm mesh gives the right B; only the torque needs this ge
 factor.
 
 VALIDATION: a diametric PM rotor (R=10 mm, Br=1 T) in a clean two-teeth salient iron
-stator (mu_r=1000), 1 mm gap; the radia eggshell band (10.2->10.8) over theta=0..180 vs a
-stored regression reference (an independent weighted-stress-tensor solve):
-  * amplitude T0 = 7.6296e-3 (radia) vs 7.5919e-3 N*m (reference) -> **0.50 %**
-  * normalised tau(theta) shape -> **1.3 % RMS**, both clean ``T0 sin(2 theta)``
+stator (mu_r=1000), 1 mm gap; the radia eggshell band (10.2->10.8) over theta=0..180:
+  * amplitude T0 = 7.8215e-3 N*m (radia's recorded value, 1 mm stack)
+  * clean ``T0 sin(2 theta)`` shape
     (reluctance torque: the diametric magnet is pulled to align with the low-reluctance
     iron axis; zeros at 0/90/180, antisymmetric extrema at +-45/135).
 Two FULLY INDEPENDENT torque methods + independent meshes agreeing sub-percent also
@@ -6383,10 +6380,10 @@ UNITS (same mm->SI factor as the torque): meshed in mm, A_z(mm-solve) = 1000*A_p
 scale-invariant so the mm B-field is right, but A_z is a factor 1e3 too big); so
 ``lambda[Wb] = coil_flux_linkage_2d(depth=1) * 1e-6`` (depth 1 mm = 1e-3 m; A_z /1e3).
 
-VALIDATION: 2-pole PM rotor + iron stator + air-gap search coil (N=100), theta=0..360 vs a
-stored regression reference: lambda0 **0.10 %**, normalised lambda(theta) shape **0.00 % RMS**
-(perfect cos(theta) at every angle). Locked in:
-``tests/test_motor_backemf.py::test_flux_linkage_amplitude`` (reference number stored -> CI-portable).
+VALIDATION: 2-pole PM rotor + iron stator + air-gap search coil (N=100), theta=0..360:
+lambda0 = 1.4418e-3 Wb (radia's recorded value, 1 mm stack) and a perfect cos(theta) shape
+at every angle. Locked in:
+``tests/test_motor_backemf.py::test_flux_linkage_amplitude`` (recorded value stored -> CI-portable).
 For a real winding sum the per-phase coil sides (distributed/short-pitch -> winding factor);
 the back-EMF constant ke = omega lambda0.
 
@@ -7059,7 +7056,7 @@ The SAME eigenproblem is the 2D cavity TM resonance and the vibrating-membrane (
 only the reading of k_c changes (cutoff wavenumber / resonance / mode shape). Validated
 tests/test_waveguide_cutoff.py: TE10/TE20/TE01/TM11
 all match the exact spectrum to FE accuracy, and TM11 lies above every TE mode (the BC is the
-physics). Stored regression reference cross-checked against an independent eigenvalue solver.
+physics).
 
 3-D CAVITY (full-wave Maxwell, #59): a closed PEC box a x b x d resonates at
 ``f_mnp = (c/2) sqrt((m/a)^2+(n/b)^2+(p/d)^2)`` -- the genuine VECTOR-EM cavity, ``curl curl E =
@@ -7413,10 +7410,9 @@ monotone in B); ``h_of_b`` is the iron curve, e.g. H = 51 B + 2.5 B^15 (mu_r ~ 1
 hard saturation above ~1.5 T).
 
 Validated: self-consistent (Ampere residual -> 0), the constant-mu limit reproduces the linear
-reluctance NI/(l_fe/mu0/mu_r + gap/mu0) to machine precision, and -- as a CROSS-TOOL anchor -- a live
-nonlinear FE of a closed iron-frame electromagnet with this BH curve drives the iron to B ~ 1.56 T at
-NI = 32 A-turns over a ~15.6 mm mean path (a stored regression reference), exactly the operating point
-the lumped solver returns. The lumped B is the loop average; a 2-D FE adds corner/leakage detail (the
+reluctance NI/(l_fe/mu0/mu_r + gap/mu0) to machine precision, and with this BH curve
+the lumped solver drives the iron to B ~ 1.56 T at NI = 32 A-turns over a ~15.6 mm mean path
+(recorded operating point). The lumped B is the loop average; a 2-D FE adds corner/leakage detail (the
 two legs carry +-B in opposite directions around the frame). The nonlinear-FE companion to the
 constant-mu circuits and to the saturating-inductance knee (#28). tests/test_nonlinear_magnetic_circuit.py.
 """

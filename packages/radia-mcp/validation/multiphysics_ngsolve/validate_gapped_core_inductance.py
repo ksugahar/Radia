@@ -22,8 +22,7 @@ MU_R, RBOX, DEPTH = 2000.0, 0.60, 1.0
 N, I = 1000.0, 1.0
 A_CORE = (W - ww) / 2 * DEPTH
 
-# radia self-regression references (henries) -- guard the FE values; an independent
-# 2D FE solver matches these to ~0.4% (recorded in the internal cross-val, unattributed).
+# radia self-regression references (henries) -- guard the FE values.
 _REF = {0.004: 21.98, 0.006: 16.31, 0.009: 12.26}
 
 
@@ -79,7 +78,7 @@ def validate_gapped_core_inductance_fe():
         L0 = magnetic_circuit_inductance(N, A_CORE, g, l_fe, MU_R)
         # tool-independent: FE L is ABOVE the leakage-free model, by a bounded factor
         assert L0 < L < 1.8 * L0, f"g={g}: L={L:.3f} vs L0={L0:.3f}"
-        # self-regression guard (an independent FE solver matches to ~0.4%)
+        # self-regression guard
         assert abs(L - _REF[g]) / _REF[g] < 0.02, f"g={g}: L={L:.4f} vs ref {_REF[g]}"
         Ls.append(L); ratios.append(L / L0)
     # inductance falls as the gap opens; leakage excess grows with the gap

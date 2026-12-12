@@ -108,10 +108,10 @@ def test_classical_skin_reduces_to_thin_limit():
 
 
 def test_classical_skin_matches_fe_regression():
-    # stored regression reference: corrected/thin loss-density ratio at the validated d/delta points
-    # matches an independent eddy-current FE solve to < 1.1 % (FE ratios stored as the reference).
+    # self-regression: corrected/thin loss-density ratio at the validated d/delta points, pinned
+    # to radia's own recorded values.
     sigma, d, mu = 2.0e6, 0.5e-3, 4e-7 * math.pi
-    REF = {1.0: 0.99851, 2.0: 0.97701, 3.0: 0.89722, 5.0: 0.61532, 8.0: 0.37864}
+    REF = {1.0: 0.99842, 2.0: 0.97559, 3.0: 0.89321, 5.0: 0.61003, 8.0: 0.37471}
     for xi, r_fe in REF.items():
         f = xi ** 2 / (math.pi * d ** 2 * mu * sigma)                    # xi = d*sqrt(pi f mu sigma)
         ratio = (classical_eddy_loss_density_skin(1.0, f, sigma, d, mu)

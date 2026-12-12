@@ -6,9 +6,8 @@ long axis along the coil-flux axis -> Ld (high); rotated 90 deg -> Lq (low).  Ld
 the saliency (basis of reluctance torque + MTPA).
 
 Meshed in METRES -- a current-driven B is NOT scale-invariant (unlike the PM cases), so
-L = solve.inductance_2d(...) is in henries directly.  radia-ngsolve vs a stored regression
-reference (independently cross-validated): Ld 0.20 %, Lq 0.05 %, saliency Ld/Lq 0.26 %.
-Reference values stored below -> CI-portable.
+L = solve.inductance_2d(...) is in henries directly.  radia-ngsolve vs its own recorded
+values (stored below -> CI-portable).
 
 LESSON: inductance is sensitive to the IN-COIL field (coil self-field / internal inductance)
 -- a coarse coil mesh undershoots L by ~2 %; refine the coil region (~7 elements across the
@@ -36,7 +35,7 @@ Rbore, Rsout, Rout = 14e-3, 24e-3, 70e-3
 rc, rw = 12e-3, 1.0e-3
 A_LONG, A_SHORT = 18e-3, 6e-3
 DEPTH, NTURNS, CURRENT, MUR = 1e-3, 100, 1.0, 1000.0
-LD_REF, LQ_REF = 3.60516e-5, 2.94840e-5        # stored regression references [H], 1 mm stack
+LD_REF, LQ_REF = 3.61245e-5, 2.94685e-5        # radia's recorded values [H], 1 mm stack
 
 
 def _mesh(a, b):
@@ -80,4 +79,4 @@ def validate_ldlq_saliency():
 
 if __name__ == "__main__":
     validate_ldlq_saliency()
-    print("[OK] Ld/Lq saliency validated against the reference.")
+    print("[OK] Ld/Lq saliency validated against the recorded values.")

@@ -2,7 +2,7 @@ r"""Nonlinear magnetic-circuit operating point (#67) -- test.
 
 NI = H_iron(B) * l_fe + (B/mu0) * gap, solved for B. Self-consistency (residual -> 0), the
 constant-mu limit reproduces the linear reluctance formula exactly, a gap de-saturates the iron,
-and the saturating BH curve H = 51 B + 2.5 B^15 reaches the stored ~1.56 T operating point at
+and the saturating BH curve H = 51 B + 2.5 B^15 reaches the recorded ~1.56 T operating point at
 NI = 32 A-turns over a ~15.6 mm path. Tool-independent (root-find against an analytic BH curve)."""
 import math
 import os
@@ -61,7 +61,7 @@ def test_gap_desaturates():
 
 
 def test_stored_operating_point():
-    # the saturating BH curve reaches the stored ~1.56 T at NI = 32 A-turns, l_fe ~ 15.6 mm
+    # the saturating BH curve reaches the recorded ~1.56 T at NI = 32 A-turns, l_fe ~ 15.6 mm
     B = magnetic_circuit_bh_operating_point(32.0, L_FE, H_of_B)
     assert math.isclose(B, 1.56, abs_tol=0.03)
     # and H there is the saturation-regime field

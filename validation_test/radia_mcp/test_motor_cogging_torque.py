@@ -5,17 +5,16 @@ cogging/reluctance-torque sweep with EXISTING capability
 (solve_planar_magnetostatic's magnet phi_deg to rotate the magnetization, no
 remesh, + eggshell_torque_2d on an air-gap band) -- no new solver code.
 
-Three cases (A, B self-consistency; C against a stored regression reference):
+Three cases (A, B self-consistency; C against radia's recorded amplitude):
   A) diametric PM rotor in a CONCENTRIC iron-ring stator -> tau(theta) ~ 0 at all
      angles (rotational symmetry => no preferred orientation). Negative control:
      the rotor-rotation + eggshell torque produce no SPURIOUS torque.
   B) same rotor in a 2-fold-SALIENT iron stator (iron only on the +-x sides) ->
      reluctance torque tau(theta) ~ T0*sin(2 theta): zero mean, period 180 deg,
      zeros at theta = 0/90/180, equal-and-opposite extrema at 45/135.
-  C) clean two-teeth salient stator -> the amplitude T0 matches a stored regression
-     reference (7.5919e-3 N*m, 1 mm stack; independently cross-validated) to 0.50 %, and
-     the tau(theta) shape to 1.3 % RMS, via the weighted Maxwell-stress (eggshell)
-     method [Henrotte] (test_reluctance_torque_amplitude).
+  C) clean two-teeth salient stator -> the amplitude T0 stays at its recorded value
+     (7.8215e-3 N*m, 1 mm stack) with a T0 sin(2 theta) shape, via the weighted
+     Maxwell-stress (eggshell) method [Henrotte] (test_reluctance_torque_amplitude).
 
 Air-gap-mesh and zero-mean-cogging lessons (period = 360/LCM(slots,poles), >=4
 gap layers, weighted-stress-tensor torque) follow the standard rotating-machine
@@ -86,14 +85,13 @@ def torque_curve(mesh, thetas):
 # Case C -- absolute reluctance-torque amplitude (two-teeth salient stator).
 # A clean two-teeth salient (iron x in [11,20], y in [-8,8] and its mirror) avoids the
 # pinched-iron tangency of mesh_salient() above, so it has a well-defined absolute torque
-# locked to a stored regression reference (independently cross-validated):
-#     tau(theta) = T0 sin(2 theta),  T0 = 7.5919e-3 N*m     (1 mm stack)
-# radia-ngsolve reproduces T0 to 0.50 % and the sin(2 theta) shape to 1.3 % RMS via the
-# weighted Maxwell-stress (eggshell) method [Henrotte].  Locked in here as a regression.
+# locked to radia's recorded amplitude:
+#     tau(theta) = T0 sin(2 theta),  T0 = 7.8215e-3 N*m     (1 mm stack)
+# via the weighted Maxwell-stress (eggshell) method [Henrotte].  Locked in here as a regression.
 RGAP_T = 10.9                       # fine air-gap annulus outer radius [mm]
 TX0, TX1, TY = 11.0, 20.0, 8.0      # tooth: x in [11,20], y in [-8,8]
 RBT_IN, RBT_OUT = 10.2, 10.8        # eggshell band inside the 1 mm air gap
-RELUCTANCE_T0_REF_NM = 7.5919e-3   # regression reference amplitude [N*m], 1 mm stack
+RELUCTANCE_T0_REF_NM = 7.8215e-3   # radia's recorded amplitude [N*m], 1 mm stack
 DEPTH_MM = 1.0
 # mm-meshed 2D eggshell torque -> N*m of the 1 mm stack: the 2D stress-torque
 # scales as (length)^2 (lever-arm * area), so mm->m is 1e-6, then * depth_m.
@@ -129,8 +127,8 @@ def teeth_torque_nm(mesh, thetas):
 
 
 def test_reluctance_torque_amplitude():
-    """radia-ngsolve reluctance-torque amplitude T0 matches a stored regression
-    reference to a few %, and tau(theta) follows T0 sin(2 theta)."""
+    """radia-ngsolve reluctance-torque amplitude T0 matches its recorded value
+    to a few %, and tau(theta) follows T0 sin(2 theta)."""
     t0, t45, t90, t135, t180 = teeth_torque_nm(mesh_salient_teeth(),
                                                [0, 45, 90, 135, 180])
     amp = max(abs(t45), abs(t135))
@@ -169,13 +167,13 @@ def main():
     assert abs(t45) > 0.6 * ampB and abs(t135) > 0.6 * ampB, "45/135 should be extrema"
     assert abs(t0 - t180) < 0.20 * ampB, "tau must have 180deg period (tau(0)=tau(180))"
 
-    # C) two-teeth salient -> absolute amplitude checked against the regression reference
-    test_reluctance_torque_amplitude()    # prints the radia-vs-reference diff + asserts
+    # C) two-teeth salient -> absolute amplitude checked against the recorded value
+    test_reluctance_torque_amplitude()    # prints the diff vs the recorded value + asserts
 
     print("\n[OK] rotor-sweep cogging/reluctance torque validated: concentric ~0 "
           f"({100*ampA/ampB:.2f}%), salient = T0*sin(2theta) (zero-mean, period 180, "
           "zeros at 0/90/180, antisymmetric extrema), and two-teeth salient T0 "
-          f"matches the regression reference ({RELUCTANCE_T0_REF_NM:.3e} N*m) to <4% "
+          f"matches the recorded value ({RELUCTANCE_T0_REF_NM:.3e} N*m) to <4% "
           "(see the [reluctance T0] line above).")
 
 

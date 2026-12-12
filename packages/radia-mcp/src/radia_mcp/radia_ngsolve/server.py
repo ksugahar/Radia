@@ -1547,14 +1547,14 @@ def force_validation(topic: str = "all") -> str:
     Records how the radia-ngsolve FEM path chooses and computes electromagnetic
     force/torque: weighted Maxwell stress, Maxwell surface stress, Lorentz
     conductor force, air-gap pressure, energy/coenergy checks, dq torque, and
-    the cross-validation results that make the NGSolve magnetostatic path
-    trustworthy. Reference values are kept as stored regression references.
+    the analytic validation cases that make the NGSolve magnetostatic path
+    trustworthy. NGSolve's own recorded values serve as regression anchors.
 
     Validated (linear magnetostatics, A-form, HCurl order 2):
-      * uniformly magnetized sphere: reference == NGSolve to 0.11 %, both <0.5 %
-        of the analytic (2/3)Br interior field.
-      * coil + linear-iron sphere force: reference == NGSolve to ~3 %, both near
-        the dipole-in-gradient analytic.
+      * uniformly magnetized sphere: NGSolve within 0.5 % of the analytic
+        (2/3)Br interior field.
+      * coil + linear-iron sphere force: NGSolve near the dipole-in-gradient
+        analytic.
 
     Read this when: implementing/validating an EM force computation, deciding
     whether to trust an NGSolve magnetostatic result, or reviewing the

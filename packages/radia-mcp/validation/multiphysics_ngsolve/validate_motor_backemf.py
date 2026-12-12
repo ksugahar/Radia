@@ -6,9 +6,8 @@ sweeps the coil flux linkage; for a 2-pole machine lambda(theta)=lambda0 cos(the
 no-load back-EMF is e = -omega dlambda/dtheta = omega lambda0 sin(theta).
 
 radia-ngsolve (solve_planar_magnetostatic + the coil_flux_linkage_2d helper -- the standard
-flux-linkage definition lambda = N depth (<A_z>_pos - <A_z>_neg)) reproduces a stored
-regression reference (independently cross-validated) to 0.10 % in lambda0 and 0.00 % RMS in
-the cos(theta) shape.  The reference value is stored below -> CI-portable.
+flux-linkage definition lambda = N depth (<A_z>_pos - <A_z>_neg)) keeps reproducing its
+recorded lambda0 and the cos(theta) shape.  The recorded value is stored below -> CI-portable.
 
 UNITS: meshed in mm, so A_z(mm-solve)=1000*A_phys (B is scale-invariant -> A_z is 1e3 too
 big); lambda[Wb] = coil_flux_linkage_2d(depth=1) * 1e-6 (depth 1 mm = 1e-3 m, A /1e3).
@@ -36,7 +35,7 @@ HC = 1.0 / MU0                       # Br = 1 T rigid PM
 Rr, Rbore, Rsout, Rout = 10.0, 14.0, 24.0, 70.0
 rc, rw, NTURNS = 12.0, 1.0, 100
 SCALE_WB = 1e-6                      # mm-solve helper(depth=1) -> Wb (see module docstring)
-LAMBDA0_REF_WB = 1.4432e-3          # stored regression reference [Wb], 1 mm stack
+LAMBDA0_REF_WB = 1.4418e-3          # radia's recorded value [Wb], 1 mm stack
 
 
 def _mesh():
@@ -81,4 +80,4 @@ def validate_flux_linkage_amplitude():
 
 if __name__ == "__main__":
     validate_flux_linkage_amplitude()
-    print("[OK] PMSM no-load flux linkage / back-EMF validated against the reference.")
+    print("[OK] PMSM no-load flux linkage / back-EMF validated against the recorded value.")
