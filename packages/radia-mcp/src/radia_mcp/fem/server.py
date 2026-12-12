@@ -733,7 +733,7 @@ def fem_equivalence_source(topic: str = "overview") -> str:
     and "replay" it via the Stratton-Chu surface integral to
         (a) probe the exterior field at any external point, or
         (b) re-radiate as a source in a downstream simulation
-            (ngsolve.bem, Radia rad.Field, external MoM via a bulk-data
+            (ngsolve.bem, Radia rad.Field, external MoM via Nastran
             Near_Field_Area_*.dat).
 
     Production: ``radia.equivalence_source.NearFieldSource`` with C++

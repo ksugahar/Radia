@@ -2669,7 +2669,7 @@ CAE_WORKFLOW_TIPS = """# CAE workflow tips — getting from build123d to clean h
 ```
 build123d (Python) → STEP/BREP → Netgen → checked .vol (analysis); MSH 4.2 is derived post-processing output
                                               → ngsolve / radia_ngsolve
-                                              → other FEA codes
+                                              → Nastran BDF / other FEA codes
 ```
 
 One-call equivalents (radia-mcp ≥ 0.17):
