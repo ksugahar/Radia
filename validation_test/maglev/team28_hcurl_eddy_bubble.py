@@ -108,11 +108,11 @@ def run(maxh_m: float = 0.025, evrs_rank: int = 6) -> dict[str, object]:
     with TEAM28_FAMILY_JSON.open("r", encoding="utf-8") as stream:
         family = json.load(stream)
     curves = _team28_curves(source, family)
-    full_vs_reference = curves["full_fem"].compare(curves["reference"])
-    family_vs_full = curves["foster_family_physical"].compare(curves["full_fem_physical"])
+    full_vs_reference = curves["full_fem"].Compare(curves["reference"])
+    family_vs_full = curves["foster_family_physical"].Compare(curves["full_fem_physical"])
 
     physical_force = curves["full_fem_physical"]
-    equilibrium = physical_force.crossings(float(source["disk_weight_N"]))
+    equilibrium = physical_force.FindCrossings(float(source["disk_weight_N"]))
     equilibrium_dz_m = float(equilibrium[0]) if equilibrium.size else None
     equilibrium_abs_height_m = (
         10.8e-3 + equilibrium_dz_m

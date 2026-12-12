@@ -113,8 +113,8 @@ static kernel with J_s and rho_m terms.
 
     nfs = NearFieldSource.ExtractFromNGSolve(mesh, gf_E, gf_H,
                                            surface_label="nfs_surface")
-    nfs.save("artifact.nfs.json")
-    nfs2 = NearFieldSource.load("artifact.nfs.json")
+    nfs.Save("artifact.nfs.json")
+    nfs2 = NearFieldSource.Load("artifact.nfs.json")
     E, H = nfs2.evaluate(obs_points, omega=2*pi*1e6)
     radia_handle = nfs2.ToRadiaObjects()    # re-radiate via Radia
     nfs2.WriteNASTRANNearFieldSource("Near_Field_Area_1.dat")   # external MoM
@@ -470,7 +470,7 @@ with ngsolve.TaskManager():
     # Build NFS (static, E = 0)
     nfs = NearFieldSource(surface=surf, E_phasors=None,
                            H_phasors=H_values, omega=0.0)
-    nfs.save("magnet.nfs.json")
+    nfs.Save("magnet.nfs.json")
 
 The `SphericalSurfaceMesh` helper computes the centroid, outward
 normal (radial unit vector), and area (4 pi R^2 / N) per triangle in
@@ -488,7 +488,7 @@ is a post-processing output, not a NearFieldSource mesh input.
 You can turn a saved NFS back into an equivalent set of Radia objects
 suitable for `radia.Field()` queries:
 
-    nfs = NearFieldSource.load("magnet.nfs.json")
+    nfs = NearFieldSource.Load("magnet.nfs.json")
     radia_handle = nfs.ToRadiaObjects()
     # Now radia_handle is a Radia compound that radiates the same
     # exterior field as the original FEM solution.  You can use it as

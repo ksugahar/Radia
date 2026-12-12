@@ -539,13 +539,13 @@ def test_rom_fit_sphere_stoll_spectrum():
         assert abs(dt[k] - tau_anal[k]) / tau_anal[k] < 1e-2
 
     # state-space transfer == eval (exact realization)
-    Amat, Bmat, Cmat, Dmat = rom.state_space()
+    Amat, Bmat, Cmat, Dmat = rom.StateSpace()
     Ac = Amat.astype(complex)
     eye = np.eye(rom.n_states)
     sp = 1j * 2 * math.pi * np.array([1e2, 1e3, 1e4, 1e5, 1e6])
     H = np.array([(Cmat @ np.linalg.solve(si * eye - Ac, Bmat))[0, 0] + Dmat[0, 0]
                   for si in sp])
-    assert np.allclose(H, rom.eval(sp), rtol=1e-9)
+    assert np.allclose(H, rom.Evaluate(sp), rtol=1e-9)
     # stable: all poles in the LHP
     assert np.all(np.diag(Amat) < 0)
 

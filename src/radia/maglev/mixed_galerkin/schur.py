@@ -281,7 +281,7 @@ class BoxMixedGalerkin:
                 "limit)" % (s, t))
         return t
 
-    def blocks(self, s):
+    def Blocks(self, s):
         """(K_bs, K_ss, b_s, I) for complex s with Re t > 0.
 
         K_bs : (N, P) coupling, K_ss : (P, P) surface block,
@@ -331,7 +331,7 @@ class BoxMixedGalerkin:
             return Y[0, 0] if self.P == 1 else Y
         t = self._t(s)
         t2 = t * t
-        K_bs, K_ss, b_s, _ = self.blocks(s)
+        K_bs, K_ss, b_s, _ = self.Blocks(s)
         N, P = K_bs.shape
         A = np.zeros((N + P, N + P), dtype=complex)
         A[np.arange(N), np.arange(N)] = self.lam + t2
@@ -357,7 +357,7 @@ class BoxMixedGalerkin:
             Y = self.sigma * (self.M - t2 * (self.B.T @ (self.B / (self.lam[:, None] + t2))))
         return Y[0, 0] if self.P == 1 else Y
 
-    def alpha(self, s):
+    def Polarizability(self, s):
         """Polarizability alpha(s) = V I - Y(s) / sigma."""
         Y = self.Y(s)
         if self.P == 1:

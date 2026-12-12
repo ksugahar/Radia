@@ -47,7 +47,7 @@ def test_lowest_order_gradient_is_create_gradient(box_mesh):
 
 
 def test_iron_jacobian_needs_the_matching_constant_part(box_mesh):
-    from radia.p1_newton import ElementCurl, IronJacobian, _material_numbers, constant_reluctivity
+    from radia.p1_newton import ElementCurl, IronJacobian, _material_numbers, ConstantReluctivity
 
     fes = ng.HCurl(box_mesh, order=1, nograds=True, dirichlet="outer")
     iron = _material_numbers(box_mesh, ["iron"])
@@ -55,11 +55,11 @@ def test_iron_jacobian_needs_the_matching_constant_part(box_mesh):
         plain = ElementCurl(fes)
         with pytest.raises(ValueError, match="constant_reluctivity"):
             IronJacobian(fes, plain, iron, 0.0)
-        curl = ElementCurl(fes, constant_reluctivity=constant_reluctivity(box_mesh.ne, iron))
+        curl = ElementCurl(fes, constant_reluctivity=ConstantReluctivity(box_mesh.ne, iron))
         jacobian = IronJacobian(fes, curl, iron, 1e-6 * 1e7 / (4 * np.pi))
         n = len(iron)
         b = np.random.default_rng(9).normal(size=(n, 3))
-        jacobian.refresh(np.full(n, 300.0), np.full(n, 50.0), b)
+        jacobian.Refresh(np.full(n, 300.0), np.full(n, 50.0), b)
         u, v = fes.TnT()
         nu = ng.GridFunction(ng.L2(box_mesh, order=0))
         q = ng.GridFunction(ng.L2(box_mesh, order=0))

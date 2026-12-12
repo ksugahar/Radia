@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import numpy as np
 
 
-def strictly_increasing(values: np.ndarray, name: str) -> None:
+def IsStrictlyIncreasing(values: np.ndarray, name: str) -> None:
     """Raise unless ``values`` is a finite, strictly increasing 1-D sample."""
 
     if values.ndim != 1 or values.size < 2:
@@ -29,7 +29,7 @@ class PositionForceCurve:
     def __post_init__(self) -> None:
         positions = np.asarray(self.positions_m, dtype=float)
         forces = np.asarray(self.force_N, dtype=float)
-        strictly_increasing(positions, "positions_m")
+        IsStrictlyIncreasing(positions, "positions_m")
         if forces.shape != positions.shape:
             raise ValueError("force_N must match positions_m")
         if not np.all(np.isfinite(forces)):
@@ -39,7 +39,7 @@ class PositionForceCurve:
         object.__setattr__(self, "positions_m", positions)
         object.__setattr__(self, "force_N", forces)
 
-    def at(self, position_m):
+    def AtPosition(self, position_m):
         """Linearly interpolate force without extrapolation."""
 
         positions = np.asarray(position_m, dtype=float)
@@ -67,7 +67,7 @@ class PositionForceCurve:
             raise ValueError("lift_axis must be 0, 1, or 2")
         position = float(position_m)
         force = [0.0, 0.0, 0.0]
-        force[axis] = self.at(position)
+        force[axis] = self.AtPosition(position)
         result = ForceTorqueResult(
             force,
             None,
@@ -83,7 +83,7 @@ class PositionForceCurve:
         )
         return result
 
-    def crossings(self, target_force_N: float) -> np.ndarray:
+    def FindCrossings(self, target_force_N: float) -> np.ndarray:
         """Return all linearly interpolated positions where force reaches target."""
 
         target = float(target_force_N)
@@ -107,12 +107,12 @@ class PositionForceCurve:
             roots.append(float(self.positions_m[-1]))
         return np.asarray(roots, dtype=float)
 
-    def compare(self, reference: PositionForceCurve) -> dict[str, float | int | str]:
+    def Compare(self, reference: PositionForceCurve) -> dict[str, float | int | str]:
         """Compare this curve to a reference on this curve's sample positions."""
 
         if not isinstance(reference, PositionForceCurve):
             raise TypeError("reference must be a PositionForceCurve")
-        reference_force = np.asarray(reference.at(self.positions_m))
+        reference_force = np.asarray(reference.AtPosition(self.positions_m))
         error = self.force_N - reference_force
         scale = max(float(np.max(np.abs(reference_force))), np.finfo(float).tiny)
         return {

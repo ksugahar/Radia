@@ -53,7 +53,7 @@ from scipy.integrate import quad
 from radia.maglev.mixed_galerkin.references import (
     ComputeCylinderSIBCCoefficient,
     ComputeCylinderDirectCurrentConductance,
-    Y_exact_cylinder,
+    ReferenceCylinderAdmittance,
 )
 
 SIGMA = 5.8e7
@@ -159,7 +159,7 @@ def summary() -> dict:
         errs = []
         for f in SWEEP:
             s = 1j * 2 * math.pi * f
-            Y_e = Y_exact_cylinder(s, A, SIGMA, MU)
+            Y_e = ReferenceCylinderAdmittance(s, A, SIGMA, MU)
             errs.append(abs(Y_e - Y_mixed_galerkin(s, N)) / abs(Y_e))
         errs = np.array(errs)
         tower[str(N)] = {
@@ -187,7 +187,7 @@ def main():
     print(f"{'f (Hz)':>10}  {'1-DOF':>10}  {'2-DOF g_1':>10}  {'3-DOF g_2':>10}  {'4-DOF g_3':>10}")
     for f in [1e3, 1e4, 5e4, 1e5, 5e5, 1e6, 1e7, 1e8]:
         s = 1j * 2 * math.pi * f
-        Y_e = Y_exact_cylinder(s, A, SIGMA, MU)
+        Y_e = ReferenceCylinderAdmittance(s, A, SIGMA, MU)
         row = [
             abs(Y_e - Y_mixed_galerkin(s, N)) / abs(Y_e) * 100 for N in (1, 2, 3, 4)
         ]

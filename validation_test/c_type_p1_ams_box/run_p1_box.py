@@ -71,7 +71,7 @@ from radia.p1_newton import (  # noqa: E402
     ElementCurl,
     FluxSideLaw,
     IronJacobian,
-    constant_reluctivity,
+    ConstantReluctivity,
     LowestOrderGradient,
 )
 
@@ -184,7 +184,7 @@ class PiecewiseLinearIronLaw:
         self.nu_initial = float(self._slopes[0])
         self.b_saturation = float(self._b[-1])
 
-    def reluctivity(self, magnitude):
+    def Reluctivity(self, magnitude):
         b = np.asarray(magnitude, dtype=float)
         if not np.isfinite(b).all() or np.any(b < 0):
             raise ValueError("finite nonnegative flux magnitude required")
@@ -550,7 +550,7 @@ class ReducedAP1Box:
         mesh = self.mesh
         with ng.TaskManager():
             element_curl = ElementCurl(  # production operator (radia.p1_newton)
-                self.fes, constant_reluctivity=constant_reluctivity(mesh.ne, self.iron_numbers))
+                self.fes, constant_reluctivity=ConstantReluctivity(mesh.ne, self.iron_numbers))
         weights = element_curl.weight
         algebra = {"element_curl": element_curl, "weight": weights,
                    "scale": self.volumes / weights, "mass": None, "constant": None,
@@ -585,7 +585,7 @@ class ReducedAP1Box:
 
     def _element_curl(self, solution) -> np.ndarray:
         algebra = self._algebra()
-        return algebra["element_curl"].of(solution.vec.FV().NumPy())
+        return algebra["element_curl"].Evaluate(solution.vec.FV().NumPy())
 
     # ------------------------------------------------------------------ material state
     def _element_flux(self, solution) -> tuple[np.ndarray, np.ndarray]:
@@ -640,7 +640,7 @@ class ReducedAP1Box:
             coefficients = solution.vec.FV().NumPy()
             nu = self.nu_gf.vec.FV().NumPy()
             iron = self.iron_numbers
-            loads = (nu * algebra["scale"])[:, None] * algebra["element_curl"].of(coefficients)
+            loads = (nu * algebra["scale"])[:, None] * algebra["element_curl"].Evaluate(coefficients)
             if algebra["source_mean"] is not None:
                 loads[iron] += ((nu[iron] - NU0) * (self.volumes[iron] / algebra["weight"][iron]))[:, None] \
                     * algebra["source_mean"]
@@ -703,7 +703,7 @@ class ReducedAP1Box:
             q = self.q_gf.vec.FV().NumPy()[iron]
             b = np.stack([gf.vec.FV().NumPy()[iron] for gf in self._bvec_gfs], axis=1)
             with ng.TaskManager():  # the native refresh runs in parallel
-                jacobian.refresh(nu, q, b)
+                jacobian.Refresh(nu, q, b)
 
         return SimpleNamespace(mat=jacobian.matrix), refresh
 
@@ -746,7 +746,7 @@ class ReducedAP1Box:
             entry.update(self._solve_linear(a.mat, f.vec, solution.vec, warm_start=iteration > 1))
             t0 = time.perf_counter()
             b_iron, magnitude = self._element_flux(solution)
-            nu_target = law.reluctivity(magnitude)
+            nu_target = law.Reluctivity(magnitude)
             accelerator.lower = min(accelerator.lower, float(np.min(nu_target)))
             accelerator.upper = max(accelerator.upper, float(np.max(nu_target)))
             nu_current = np.asarray(accelerator.Step(nu_current, nu_target), dtype=float)
@@ -794,7 +794,7 @@ class ReducedAP1Box:
         update = solution.vec.CreateVector()
         trial = ng.GridFunction(self.fes)
         b_iron, magnitude = self._element_flux(solution)
-        self._set_material(law.reluctivity(magnitude), law=law, b_iron=b_iron, magnitude=magnitude)
+        self._set_material(law.Reluctivity(magnitude), law=law, b_iron=b_iron, magnitude=magnitude)
         residual_vec, residual_norm = self._residual(solution)
         residual_0 = residual_norm
         history, converged, final_change = [], False, None
@@ -853,7 +853,7 @@ class ReducedAP1Box:
             for halving in range(int(max_halvings) + 1):
                 trial.vec.data = solution.vec + alpha * update
                 b_trial, magnitude_trial = self._element_flux(trial)
-                self._set_material(law.reluctivity(magnitude_trial), law=law,
+                self._set_material(law.Reluctivity(magnitude_trial), law=law,
                                    b_iron=b_trial, magnitude=magnitude_trial)
                 trial_vec, trial_norm = self._residual(trial)
                 if trial_norm <= (1.0 - 1.0e-4 * alpha) * residual_norm:

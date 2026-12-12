@@ -42,7 +42,7 @@ from scipy.integrate import quad
 from radia.maglev.mixed_galerkin.references import (
     ComputeCylinderSIBCCoefficient,
     ComputeCylinderDirectCurrentConductance,
-    Y_exact_cylinder,
+    ReferenceCylinderAdmittance,
 )
 
 SIGMA = 5.8e7
@@ -155,7 +155,7 @@ def summary() -> dict:
         errors = []
         for frequency in SWEEP:
             s = 2j * math.pi * frequency
-            exact = Y_exact_cylinder(s, A_NUM, SIGMA, MU)
+            exact = ReferenceCylinderAdmittance(s, A_NUM, SIGMA, MU)
             mixed = Y_mixed_galerkin(s, rank)
             if not np.isfinite(exact) or not np.isfinite(mixed) or abs(exact) == 0:
                 raise ValueError("Non-finite admittance or zero reference in sweep")

@@ -258,7 +258,7 @@ def step4to6_project_outer():
     from netgen.occ import OCCGeometry, Sphere, Pnt
     from ngsolve import Mesh
 
-    nfs = NearFieldSource.load(NFS_JSON)
+    nfs = NearFieldSource.Load(NFS_JSON)
     print(f"  Loaded NFS: {nfs.n_faces} faces, omega = {nfs.omega}")
 
     # Build outer mesh: shell from R=0.6 to R=3.0
@@ -391,7 +391,7 @@ def main():
     cd = np.asarray(cd); nd = np.asarray(nd); ad = np.asarray(ad)
     if cd.size == 0:
         print("  direct diagnostic skipped: no usable boundary faces")
-        nfs_cli = NearFieldSource.load(NFS_JSON)
+        nfs_cli = NearFieldSource.Load(NFS_JSON)
         p_test = np.array([[0, 0, 1.0]])
         H_cli = nfs_cli.EvaluateStaticMagneticField(p_test).real
         H_ana_t = dipole_H(p_test)
@@ -417,7 +417,7 @@ def main():
                          np.linalg.norm(H_ana_t[0]))
         print(f"  direct NFS at (0,0,1):  recon={H_dir[0]}  ana={H_ana_t[0]}  rel={rel_dir*100:.2f}%")
         # CLI NFS at same point
-        nfs_cli = NearFieldSource.load(NFS_JSON)
+        nfs_cli = NearFieldSource.Load(NFS_JSON)
         H_cli = nfs_cli.EvaluateStaticMagneticField(p_test).real
         rel_cli = float(np.linalg.norm(H_cli[0] - H_ana_t[0]) /
                          np.linalg.norm(H_ana_t[0]))

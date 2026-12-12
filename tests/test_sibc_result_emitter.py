@@ -80,7 +80,7 @@ def _measurement_only():
 
 def test_bulk_summary_preserves_phase_error_rank_and_open_wall_band():
     namespace = _measurement_only()
-    namespace["Y_exact_cylinder"] = lambda *args: 1 + 0j
+    namespace["ReferenceCylinderAdmittance"] = lambda *args: 1 + 0j
     namespace["Y_mixed_galerkin"] = lambda s, rank: (
         1j if 1e4 < s.imag / (2 * math.pi) < 1e6 else 10 + 0j)
     result = namespace["summary"]()
@@ -95,7 +95,7 @@ def test_bulk_summary_preserves_phase_error_rank_and_open_wall_band():
 @pytest.mark.parametrize("reference,computed", [(0, 1), (float("nan"), 1), (1, float("inf"))])
 def test_bulk_summary_rejects_invalid_admittance(reference, computed):
     namespace = _measurement_only()
-    namespace["Y_exact_cylinder"] = lambda *args: reference
+    namespace["ReferenceCylinderAdmittance"] = lambda *args: reference
     namespace["Y_mixed_galerkin"] = lambda *args: computed
     with pytest.raises(ValueError, match="admittance|reference"):
         namespace["summary"]()

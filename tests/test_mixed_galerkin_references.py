@@ -39,5 +39,5 @@ def test_cylinder_continuation_against_independent_scaled_bessel(magnitude, phas
 
     z = cmath.rect(magnitude, phase)
     expected = 2 * math.pi * ive(1, z) / (z * ive(0, z))
-    actual = references.Y_exact_cylinder(z*z, 1.0, 1.0, 1.0)
+    actual = references.ReferenceCylinderAdmittance(z*z, 1.0, 1.0, 1.0)
     assert actual == pytest.approx(expected, rel=3e-13)

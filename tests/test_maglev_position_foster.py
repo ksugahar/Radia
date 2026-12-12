@@ -21,14 +21,14 @@ def test_moving_foster_family_interpolates_ports_with_shared_modes():
     right = _model([3.0, 6.0])
     family = MovingHCurlFosterFamily(positions_m=np.array([0.0, 0.01]), models=(left, right))
 
-    middle = family.at(0.005)
+    middle = family.AtPosition(0.005)
     np.testing.assert_allclose(middle.port_rhs[:, 0], [2.0, 4.0])
     np.testing.assert_allclose(middle.decay_rates, left.decay_rates)
     s = 2j * np.pi * 50.0
     direct = np.linalg.solve(np.diag([2.0, 4.0]) + s * np.diag([3.0, 5.0]),
                              np.array([2.0, 4.0]))
     np.testing.assert_allclose(middle.solve(s, 1.0), direct, rtol=1e-12)
-    assert family.diagnostics() == {
+    assert family.Diagnostics() == {
         "position_samples": 2,
         "position_min_m": 0.0,
         "position_max_m": 0.01,
@@ -39,7 +39,7 @@ def test_moving_foster_family_interpolates_ports_with_shared_modes():
         "all_samples_finite_rl": True,
     }
     with pytest.raises(ValueError, match="outside"):
-        family.at(0.02)
+        family.AtPosition(0.02)
 
 
 def test_moving_foster_family_rejects_position_dependent_operators():

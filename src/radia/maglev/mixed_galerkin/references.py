@@ -14,7 +14,7 @@ from scipy.special import iv
 __all__ = [
     "ComputeCylinderDirectCurrentConductance",
     "ComputeCylinderSIBCCoefficient",
-    "Y_exact_cylinder",
+    "ReferenceCylinderAdmittance",
     "ComputeSphereDirectCurrentAdmittance",
     "ComputeSphereSIBCCoefficient",
     "ComputeSphereAdmittance",
@@ -46,7 +46,7 @@ def ComputeCylinderSIBCCoefficient(a: float, sigma: float, mu: float) -> float:
     return 2.0 * math.pi * a * math.sqrt(sigma / mu)
 
 
-def Y_exact_cylinder(s: complex, a: float, sigma: float, mu: float) -> complex:
+def ReferenceCylinderAdmittance(s: complex, a: float, sigma: float, mu: float) -> complex:
     """Cylinder admittance with a six-term Bessel-ratio asymptotic continuation.
 
     Above the crossover this is an asymptotic approximation, not exact Bessel

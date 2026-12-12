@@ -69,14 +69,14 @@ class FosterROM:
     def n_states(self):
         return len(self.tau_n)
 
-    def eval(self, s):
+    def Evaluate(self, s):
         """Evaluate alpha(s) of the ROM (s complex, array or scalar)."""
         s = np.atleast_1d(np.asarray(s, dtype=complex))
         val = (self.g_n[None, :] / (1.0 + s[:, None] * self.tau_n[None, :])
                ).sum(axis=1) + self.alpha_inf
         return val
 
-    def state_space(self):
+    def StateSpace(self):
         """(A, B, C, D) for this passive, stable scalar Foster ROM.
 
         x_k' = -x_k/tau_k + u,   y = sum_k (g_k/tau_k) x_k + alpha_inf u.
@@ -168,7 +168,7 @@ def PassiveFosterFit(s, alpha, *, n_filler=20, max_aaa_terms=24,
 
     rom = FosterROM(tau_n, g_n, alpha_inf, dominant_tau=dominant_tau,
                     band_fit_relerr=0.0)
-    fit = rom.eval(s)
+    fit = rom.Evaluate(s)
     rom.band_fit_relerr = float(np.max(np.abs(fit - alpha)) / amax)
     return rom
 
@@ -189,7 +189,7 @@ def DiagonalTensorStateSpace(roms):
     n_states : int
     """
     P = len(roms)
-    blocks = [r.state_space() for r in roms]
+    blocks = [r.StateSpace() for r in roms]
     ns = [b[0].shape[0] for b in blocks]
     n_states = int(sum(ns))
     A = np.zeros((n_states, n_states))

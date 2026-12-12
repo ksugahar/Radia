@@ -102,14 +102,14 @@ class FluxSideLaw:
         """dH/dB at :attr:`grid`; :meth:`DifferentialReluctivity` interpolates it linearly."""
         return self._dhdb
 
-    def reluctivity(self, magnitude: np.ndarray) -> np.ndarray:
+    def Reluctivity(self, magnitude: np.ndarray) -> np.ndarray:
         return np.interp(magnitude, self._grid, self._nu)
 
     def DifferentialReluctivity(self, magnitude: np.ndarray) -> np.ndarray:
         return np.interp(magnitude, self._grid, self._dhdb)
 
 
-def constant_reluctivity(ne: int, iron: np.ndarray) -> np.ndarray:
+def ConstantReluctivity(ne: int, iron: np.ndarray) -> np.ndarray:
     """Element reluctivity of the Newton Jacobian's constant part: nu0 off the iron, 0 on it."""
     values = np.full(int(ne), NU0)
     values[np.asarray(iron, dtype=np.int64)] = 0.0
@@ -146,7 +146,7 @@ class ElementCurl:
         self.constant_reluctivity = (None if constant_reluctivity is None
                                      else np.asarray(constant_reluctivity, dtype=float).copy())
 
-    def of(self, coefficients: np.ndarray) -> np.ndarray:
+    def Evaluate(self, coefficients: np.ndarray) -> np.ndarray:
         """Element curl (ne, 3) of the coefficient vector."""
         return np.einsum("nkj,nj->nk", self.coefficients, coefficients[self.dofs])
 
@@ -172,10 +172,10 @@ class IronJacobian:
 
     def __init__(self, fes, curl: ElementCurl, iron: np.ndarray, gauge_coefficient: float):
         iron = np.asarray(iron, dtype=np.int64)
-        expected = constant_reluctivity(len(curl.volume), iron)
+        expected = ConstantReluctivity(len(curl.volume), iron)
         if curl.constant_reluctivity is None or not np.array_equal(curl.constant_reluctivity, expected):
             raise ValueError("IronJacobian needs ElementCurl(fes, constant_reluctivity="
-                             "constant_reluctivity(mesh.ne, iron))")
+                             "ConstantReluctivity(mesh.ne, iron))")
         self.matrix = curl.matrix
         values = self.matrix.AsVector().FV().NumPy()
         if gauge_coefficient > 0.0:
@@ -196,7 +196,7 @@ class IronJacobian:
         self._native = _sparsesolv().LowestOrderCurlJacobian(
             self.matrix, dofs, coefficients, curl.volume[iron], curl.positions[iron])
 
-    def refresh(self, nu: np.ndarray, q: np.ndarray, b: np.ndarray) -> None:
+    def Refresh(self, nu: np.ndarray, q: np.ndarray, b: np.ndarray) -> None:
         """Write the Jacobian for iron reluctivity ``nu``, rank-one ``q`` and flux ``b``."""
         self._native.Refresh(np.ascontiguousarray(nu, dtype=float), np.ascontiguousarray(q, dtype=float),
                              np.ascontiguousarray(b, dtype=float))
@@ -293,7 +293,7 @@ def SolveP1Newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_cf=
     with ng.TaskManager():
         t0 = time.perf_counter()
         curl = ElementCurl(fes, geometry_only=True) if device_route else ElementCurl(
-            fes, constant_reluctivity=constant_reluctivity(mesh.ne, iron_numbers))
+            fes, constant_reluctivity=ConstantReluctivity(mesh.ne, iron_numbers))
         timing["element_system_s"] = time.perf_counter() - t0
         t0 = time.perf_counter()
         gradient = None if device_route else LowestOrderGradient(fes)
@@ -403,7 +403,7 @@ def SolveP1Newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_cf=
                 device.UpdateTangent(element_tensors=tensor, reuse_ams=reuse_hierarchy)
         else:
             with ng.TaskManager():
-                jacobian.refresh(nu, q, b)
+                jacobian.Refresh(nu, q, b)
         row["assembly_s"] = time.perf_counter() - t0
         tolerance = float(cg_tolerance)
         if inexact:

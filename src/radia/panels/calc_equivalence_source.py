@@ -162,7 +162,7 @@ def Main():
             omega=args.omega,
         )
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        nfs.save(args.output)
+        nfs.Save(args.output)
 
         out = {
             "status": "OK",
