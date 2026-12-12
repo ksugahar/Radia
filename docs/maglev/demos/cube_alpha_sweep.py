@@ -16,13 +16,13 @@ from ngsolve import Mesh, TaskManager
 
 from radia.maglev.mixed_galerkin import (
     BoxMixedGalerkin,
-    bulk_foster_via_eigen,
-    K_SIBC_total,
-    measure_total_area,
+    BulkFosterViaEigen,
+    ComputeTotalLeadingSIBCCoefficient,
+    MeasureTotalArea,
     Y_mixed,
-    alpha_from_Y,
-    cad_topology_c1,
-    cad_topology_total_area,
+    ComputePolarizabilityFromAdmittance,
+    ComputeComputerAidedDesignTopologyLeadingCoefficient,
+    ComputerAidedDesignTopologyTotalArea,
 )
 
 
@@ -43,8 +43,8 @@ def main():
 
     # CAD-direct c_1 + area (mesh-independent, IGA-style -- the recommended,
     # dependency-free route; exact for polyhedra).
-    c1_cad, L_total_cad, n_edges_cad = cad_topology_c1(box, MU_0)
-    S_cad = cad_topology_total_area(box)
+    c1_cad, L_total_cad, n_edges_cad = ComputeComputerAidedDesignTopologyLeadingCoefficient(box, MU_0)
+    S_cad = ComputerAidedDesignTopologyTotalArea(box)
     print(f"CAD-direct: {n_edges_cad} edges, total L = {L_total_cad*1e3:.3f} mm, "
           f"S = {S_cad*1e6:.3f} mm^2")
     print(f"            c_1 = {c1_cad:.4e}")
@@ -52,12 +52,12 @@ def main():
 
     # Cross-check: CAD area vs mesh-integrated area (both must agree).
     with TaskManager():
-        lam, tau, g_n, V = bulk_foster_via_eigen(mesh, SIGMA_CU, MU_0, n_eigen=80)
-        S_mesh = measure_total_area(mesh)
+        lam, tau, g_n, V = BulkFosterViaEigen(mesh, SIGMA_CU, MU_0, n_eigen=80)
+        S_mesh = MeasureTotalArea(mesh)
         projected = BoxMixedGalerkin(mesh, SIGMA_CU, MU_0, n_eigen=40)
     print(f"Mesh-integrated area S = {S_mesh*1e6:.3f} mm^2 "
           f"(CAD-direct {S_cad*1e6:.3f} mm^2)")
-    K_SIBC = K_SIBC_total(S_cad, SIGMA_CU, MU_0)
+    K_SIBC = ComputeTotalLeadingSIBCCoefficient(S_cad, SIGMA_CU, MU_0)
     print()
 
     print(f"V = {V*1e9:.3f} mm^3, K_SIBC = {K_SIBC:.4e}")
@@ -70,7 +70,7 @@ def main():
         a_p = projected.alpha(s)
         if f > 0:
             Y = Y_mixed(s, lam, tau, g_n, K_SIBC, c1_cad)   # use CAD-direct c_1
-            a_a = alpha_from_Y(Y, V, SIGMA_CU)
+            a_a = ComputePolarizabilityFromAdmittance(Y, V, SIGMA_CU)
             add = f"{a_a.real/V:+12.4e}  {-a_a.imag/V:+13.4e}"
         else:
             add = f"{'(diverges)':>12}  {'':>13}"

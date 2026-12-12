@@ -260,7 +260,7 @@ side and we never touch it.
 |---|---|---|
 | D1 | Surface mesh extraction: take `NearFieldSource` panels and construct a Netgen surface mesh + `Surface FESpace` from them | `Mesh.nedge`, `mesh.nv` populate; integration `Integrate(CF(1), mesh, BND)` matches `sum(areas)` to 1e-12 |
 | D2 | `evaluate_static_H_ml(obs)`: route Phase A (ω=0) through `BiotSavartRegularMLCF` + `LaplaceSL + Grad`.  ‖result - direct‖∞ / ‖direct‖∞ < 1e-6 | unit test on N=10⁴ panel sphere |
-| D3 | Autoswitch in `NearFieldSource.evaluate_static_H`: ML when `N_face*N_obs > 1e9`, else direct C++ | benchmark: N=10⁵×10⁴ ML ≈ 0.05 s vs direct ≈ 5 s |
+| D3 | Autoswitch in `NearFieldSource.EvaluateStaticMagneticField`: ML when `N_face*N_obs > 1e9`, else direct C++ | benchmark: N=10⁵×10⁴ ML ≈ 0.05 s vs direct ≈ 5 s |
 | D4a | **Low-frequency** branch (`kR_max < 0.01`, IH typical): route Phase B through the **Laplace** ML path (D2) for the real part + direct C++ kernel for the linear-in-ω imaginary correction.  Bypass Helmholtz FMM entirely (LF breakdown). | unit test at ω = 2π × 50 kHz, R = 0.5 m: ‖ML - direct‖∞ / ‖direct‖∞ < 1e-5 |
 | D4b | **Mid / high-frequency** branch (`kR_max ≥ 0.01`, WPT MHz and above): route Phase B through `MaxwellSL + MaxwellSLCurl + HelmholtzSL`.  Machine-precision match vs direct on a small case. | unit test at ω = 2π × 13.56 MHz, R = 1 m: same tolerance |
 | D4c | `evaluate(...)` autoswitch picks D4a / D4b based on `kR_max` computed from `omega * c_inv * max(‖obs‖)`. | unit test sweeping ω: smooth transition through `kR = 0.01` with < 0.5% discontinuity |
@@ -323,7 +323,7 @@ Until then:
   is shipped now.
 
 When the case arrives, do D1-D3 (~few days work), validate, ship as
-an internal optimisation behind the existing `evaluate_static_H` /
+an internal optimisation behind the existing `EvaluateStaticMagneticField` /
 `evaluate` API — no API surface change.
 
 ---

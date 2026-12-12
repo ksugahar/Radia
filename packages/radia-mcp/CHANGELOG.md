@@ -130,7 +130,7 @@ crystallized as its own package.
   restore stdin on exit, and leave other transports and platforms unchanged.
 
 - Guide supported large real lowest-order H(curl) analyses through
-  `solve_p1_linear` or `solve_p1_newton` with AMS-PCG, preserving each API's
+  `SolveP1Linear` or `SolveP1Newton` with AMS-PCG, preserving each API's
   domain and TaskManager restrictions. ICCG remains an option for supported
   smaller or complex systems and cross-checks; ABMC is opt-in.
 - Show solver-capacity guidance once in aggregate documentation. Align

@@ -4,8 +4,8 @@ import pytest
 
 ng = pytest.importorskip("ngsolve")
 from radia import MU0
-from radia.p1_linear import solve_p1_linear
-from radia.p1_newton import solve_p1_newton
+from radia.p1_linear import SolveP1Linear
+from radia.p1_newton import SolveP1Newton
 
 POINTS = np.array([[0.0, 0.0, 0.3], [0.4, 0.0, 0.0], [0.0, 0.4, 0.0]])
 
@@ -36,7 +36,7 @@ def solve(mesh, **kwargs):
                    mu_r_dict={"iron": 500.}, cg_tolerance=1e-10,
                    observation_points=POINTS)
     options.update(kwargs)
-    return solve_p1_linear(mesh, **options)
+    return SolveP1Linear(mesh, **options)
 
 
 def test_one_pcg_call_and_independent_matrix_equation(linear_mesh, monkeypatch):
@@ -82,7 +82,7 @@ def test_one_pcg_call_and_independent_matrix_equation(linear_mesh, monkeypatch):
 def test_matches_tight_newton_and_independent_gauged_direct(linear_mesh):
     fast = solve(linear_mesh)
     table = [[0., 0.], [10., MU0*500*10], [1e5, MU0*500*1e5]]
-    baseline = solve_p1_newton(linear_mesh, table, current_cf=current(), current_materials="coil",
+    baseline = SolveP1Newton(linear_mesh, table, current_cf=current(), current_materials="coil",
                                cg_tolerance=1e-10, newton_tolerance=1e-10,
                                observation_points=POINTS)
     np.testing.assert_allclose(fast["observation_B_T"], baseline["observation_B_T"],
@@ -166,7 +166,7 @@ def test_nondefault_dirichlet_label():
     mesh = make_mesh(boundary="wall")
     fast = solve(mesh, dirichlet="wall")
     table = [[0., 0.], [10., MU0*500*10], [1e5, MU0*500*1e5]]
-    control = solve_p1_newton(mesh, table, current_cf=current(), current_materials="coil",
+    control = SolveP1Newton(mesh, table, current_cf=current(), current_materials="coil",
                               dirichlet="wall", cg_tolerance=1e-10, newton_tolerance=1e-10,
                               observation_points=POINTS)
     np.testing.assert_allclose(fast["observation_B_T"], control["observation_B_T"],

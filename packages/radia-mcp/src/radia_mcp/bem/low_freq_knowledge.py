@@ -316,7 +316,7 @@ loses precision; the right move is:
 Conservative cutoff: `kR_max < 0.01`.
 
 Verified: the C++ Phase B kernel at `ω = 1 Hz` (kR ~ 10⁻⁸) agrees
-with the Phase A static kernel (`evaluate_static_H`) to 5e-15
+with the Phase A static kernel (`EvaluateStaticMagneticField`) to 5e-15
 relative diff -- machine precision -- so the static-limit reduction
 is exact, the imaginary correction is genuinely tiny, and the
 Laplace ML + direct hybrid is sound.

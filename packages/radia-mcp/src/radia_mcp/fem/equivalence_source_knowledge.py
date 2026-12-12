@@ -116,8 +116,8 @@ static kernel with J_s and rho_m terms.
     nfs.save("artifact.nfs.json")
     nfs2 = NearFieldSource.load("artifact.nfs.json")
     E, H = nfs2.evaluate(obs_points, omega=2*pi*1e6)
-    radia_handle = nfs2.to_radia_objects()    # re-radiate via Radia
-    nfs2.write_nastran_nfs("Near_Field_Area_1.dat")   # external MoM
+    radia_handle = nfs2.ToRadiaObjects()    # re-radiate via Radia
+    nfs2.WriteNASTRANNearFieldSource("Near_Field_Area_1.dat")   # external MoM
 
 `packages/radia-mcp/.../fem/equivalence_source_knowledge.py`
 (this file) is the theory + recipe reference.
@@ -177,10 +177,10 @@ label and writes the NFS artifact + an external probe CSV.
   works as designed -- phase1_static_coil.py verifies <1% error
   vs Biot-Savart on a 0.9 m sphere with 14000 faces.
 
-- **to_radia_objects() is NotImplementedError**: re-radiating an NFS
+- **ToRadiaObjects() is NotImplementedError**: re-radiating an NFS
   back into a `radia.Field()`-queryable Radia container is a planned
   capability but not yet implemented.  Use `evaluate()` /
-  `evaluate_static_H()` for direct external probes.
+  `EvaluateStaticMagneticField()` for direct external probes.
 """
 
 
@@ -457,7 +457,7 @@ discretised as a Netgen / GMSH triangle mesh.
 
     # Define extraction sphere
     R_sphere = 0.9       # meters, must be larger than sources
-    surf = NearFieldSource.spherical_surface_mesh(R_sphere, n_theta=40,
+    surf = NearFieldSource.SphericalSurfaceMesh(R_sphere, n_theta=40,
                                                    n_phi=80)
     # surf is a (centroid, n_hat, dS) record array
 
@@ -472,7 +472,7 @@ with ngsolve.TaskManager():
                            H_phasors=H_values, omega=0.0)
     nfs.save("magnet.nfs.json")
 
-The `spherical_surface_mesh` helper computes the centroid, outward
+The `SphericalSurfaceMesh` helper computes the centroid, outward
 normal (radial unit vector), and area (4 pi R^2 / N) per triangle in
 a (theta, phi) lat-long discretisation.  Other helpers:
 
@@ -489,7 +489,7 @@ You can turn a saved NFS back into an equivalent set of Radia objects
 suitable for `radia.Field()` queries:
 
     nfs = NearFieldSource.load("magnet.nfs.json")
-    radia_handle = nfs.to_radia_objects()
+    radia_handle = nfs.ToRadiaObjects()
     # Now radia_handle is a Radia compound that radiates the same
     # exterior field as the original FEM solution.  You can use it as
     # a SUBSTITUTE for the heavy FEM solution in downstream
@@ -529,7 +529,7 @@ provided; pick by problem size.
 ## The handoff file, and why it is shaped the way it is
 
 The established recipe for this handoff is simple and worth stating,
-because `write_nastran_nfs` follows it:
+because `WriteNASTRANNearFieldSource` follows it:
 
     for each face of the closed surface:
         take the face centroid
@@ -542,7 +542,7 @@ derived against.  Getting that ordering wrong flips the sign of
 J_s = n x H and rho_m = n . B on the affected faces, which shows up
 as a reconstruction that is correct in magnitude and wrong in phase.
 
-`NearFieldSource.write_nastran_nfs(path)` emits that file, so a
+`NearFieldSource.WriteNASTRANNearFieldSource(path)` emits that file, so a
 Radia / NGSolve solution can be handed to a method-of-moments code
 without re-running the FEM.
 """

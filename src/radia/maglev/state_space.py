@@ -33,7 +33,7 @@ def _diffusive_quadrature(K_SIBC, n_aux=30, f_lo=1e-3, f_hi=1e10):
     return xi_arr, r_arr
 
 
-def build_state_space(g_n, tau_n, V, sigma, K_SIBC, c1, n_warburg_rungs=30):
+def BuildStateSpace(g_n, tau_n, V, sigma, K_SIBC, c1, n_warburg_rungs=30):
     """Build (A, B, C, D) state-space for the conductor admittance Y(s).
 
     Y(s) = sum_n g_n / (1 + s tau_n) + K_SIBC/sqrt(s) + c_1/s
@@ -105,24 +105,24 @@ def _append_matrix_residue(R, pole, poles, Brows, Ccols, tol_rel=1e-12):
         Ccols.append(w[j] * v)
 
 
-def build_state_space_mimo(G_n, tau_n, V, sigma, K_mat, C1_mat,
+def BuildStateSpaceMultipleInputMultipleOutput(G_n, tau_n, V, sigma, K_mat, C1_mat,
                            n_warburg_rungs=30):
     """MIMO (P-port) state-space (A, B, C, D) for the matrix admittance Y(s).
 
         Y(s)_{pq} = sum_n G_n[n]_{pq} / (1 + s tau_n)
                     + K_mat_{pq} / sqrt(s) + C1_mat_{pq} / s
 
-    with G_n (n_eigen, P, P) from alpha.bulk_foster_matrix_via_eigen, K_mat
-    from alpha.K_SIBC_matrix, and C1_mat from cad_edges.edge_moment_matrix.
+    with G_n (n_eigen, P, P) from alpha.BulkFosterMatrixViaEigen, K_mat
+    from alpha.ComputeLeadingSIBCCoefficientMatrix, and C1_mat from cad_edges.EdgeMomentMatrix.
 
     Realization: each Foster pole contributes ONE state (its residue
     G_n[n]/tau_n is rank 1, an outer product b b^T); the Warburg tail uses
     P x n_warburg_rungs diffusive-quadrature states; the edge term uses up to
     P integrator states.  The resulting (A, B, C, D) is a passive MIMO LTI
     that drops into MATLAB `ss(A,B,C,D)` / Simulink.  Its transfer-function
-    matrix reproduces Y_matrix_mixed(s) exactly (up to the diffusive-
+    matrix reproduces ComputeMixedAdmittanceMatrix(s) exactly (up to the diffusive-
     quadrature approximation of 1/sqrt(s)).  P=1 reduces to the same transfer
-    function as build_state_space.
+    function as BuildStateSpace.
 
     Returns
     -------

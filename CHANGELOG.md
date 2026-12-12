@@ -422,7 +422,7 @@ All notable changes to the `radia` package.  Format: each release lists
   operating band raises. This is not nonlinear time stepping. Material,
   frequency and reference-current changes invalidate geometry-update reuse.
 
-- Add `radia.p1_linear.solve_p1_linear` and the MATLAB `p1Linear` wrapper
+- Add `radia.p1_linear.SolveP1Linear` and the MATLAB `p1Linear` wrapper
   for real lowest-order H(curl) magnetostatics on straight tetrahedra,
   in a finite domain with homogeneous tangential Dirichlet boundaries.
   Call outside TaskManager; the solver owns its parallel regions. The
@@ -886,9 +886,9 @@ Released 2026-09-14.
   the scalar local-reaction model differs from the converged 3-D lift by 63%
   at 50 Hz, 87% at 500 Hz, and 89% at 5 kHz on the recorded plate case.  The
   scalar Foster API now warns that it is not a quantitative 3-D model;
-  `compute_lorentz_force_torque_via_hcurl_vim` is the recommended common
+  `ComputeLorentzForceTorqueViaHCurlVolumeIntegralMethod` is the recommended common
   force/torque route.
-  `compute_lorentz_force_via_foster_verified` separately detects an
+  `ComputeLorentzForceViaFosterVerified` separately detects an
   insufficient Foster basis and falls back to the direct scalar solve, so
   high-frequency truncation error is no longer accepted silently.  Results
   produced by the scalar ECB model, including 4.95.91, should not be used as
@@ -950,7 +950,7 @@ Released 2026-09-11.
   or five content-derived sections, agenda rows contain section names only,
   and explanatory taglines reduce the outline score. Each transition still
   repeats the same list and highlights only the section beginning there.
-- Corrected `radia.maglev.ecb.lorentz.compute_lorentz_force_via_foster`, which
+- Corrected `radia.maglev.ecb.lorentz.ComputeLorentzForceViaFoster`, which
   built the eddy current as `J_y = -omega sigma Im(v)` from a scalar `v` that is
   the reaction-field z component in tesla. That gave a current density in A/m^3
   with the wrong parity: zero lift for a centred magnet and a horizontal force

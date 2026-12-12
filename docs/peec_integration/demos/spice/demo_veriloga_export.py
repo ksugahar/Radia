@@ -27,9 +27,9 @@ import numpy as np
 from radia.veriloga_generator import (
     VerilogAGenerator,
     DowellParams, DebyeParams, ColeColeParams, MultiDebyeParams,
-    generate_dowell_veriloga,
-    generate_debye_veriloga,
-    generate_cole_cole_veriloga
+    GenerateDowellVeriloga,
+    GenerateDebyeVeriloga,
+    GenerateColeColeVeriloga
 )
 
 
@@ -57,7 +57,7 @@ def demo_dowell_skin_effect():
     print(f"L_int_dc = {L_int_dc*1e9:.4f} nH")
 
     # Generate Verilog-A
-    code = generate_dowell_veriloga(
+    code = GenerateDowellVeriloga(
         R_dc=R_dc,
         L_int_dc=L_int_dc,
         thickness=thickness,
@@ -108,7 +108,7 @@ def demo_debye_capacitor():
     print(f"C_0 = {C_0*1e15:.3f} fF")
 
     # Generate Verilog-A
-    code = generate_debye_veriloga(
+    code = GenerateDebyeVeriloga(
         C_0=C_0,
         eps_s=eps_s,
         eps_inf=eps_inf,
@@ -156,7 +156,7 @@ def demo_cole_cole_capacitor():
     print(f"C_0 = {C_0*1e12:.1f} pF")
 
     # Generate Verilog-A
-    code = generate_cole_cole_veriloga(
+    code = GenerateColeColeVeriloga(
         C_0=C_0,
         eps_s=eps_s,
         eps_inf=eps_inf,
@@ -220,8 +220,8 @@ def demo_multi_debye():
     # Create generator
     gen = VerilogAGenerator()
     params = MultiDebyeParams(C_0=C_0, eps_inf=eps_inf, poles=poles)
-    code = gen.generate_multi_debye_module(params, module_name="demo_multi_debye")
-    gen.save_module(code, "demo_multi_debye.va")
+    code = gen.GenerateMultiDebyeModule(params, module_name="demo_multi_debye")
+    gen.SaveModule(code, "demo_multi_debye.va")
 
     print(f"\nGenerated: demo_multi_debye.va")
 
@@ -298,7 +298,7 @@ def demo_peec_segment():
         tau=tau_debye
     )
 
-    code = gen.generate_peec_segment_module(
+    code = gen.GeneratePEECSegmentModule(
         R_dc=R_dc,
         L_self=L_int,
         C_self=C_self,
@@ -307,7 +307,7 @@ def demo_peec_segment():
         L_ext=L_ext,
         module_name="demo_peec_segment"
     )
-    gen.save_module(code, "demo_peec_segment.va")
+    gen.SaveModule(code, "demo_peec_segment.va")
 
     print(f"\nGenerated: demo_peec_segment.va")
 

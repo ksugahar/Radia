@@ -72,8 +72,8 @@ E4 N4 N1 w={h_mm} h={t_mm}
 
     t0 = time.perf_counter()
     parser = FastHenryParser()
-    parser.parse_string(inp_text)
-    builder = parser.to_peec_builder()
+    parser.ParseString(inp_text)
+    builder = parser.ToPEECBuilder()
     topo = builder.build_topology()
     t_build = time.perf_counter() - t0
 

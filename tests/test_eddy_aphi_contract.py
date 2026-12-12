@@ -50,11 +50,11 @@ def _dc_resistance(mesh):
 
 
 def _solve(mesh, a_over_delta, **kwargs):
-    from radia.eddy_aphi import solve_eddy_aphi
+    from radia.eddy_aphi import SolveEddyVectorPotentialScalarPotential
 
     delta = RADIUS_M / a_over_delta
     omega = 2.0 / (delta * delta * MU0 * SIGMA)
-    return solve_eddy_aphi(mesh, conductor="conductor", source="source",
+    return SolveEddyVectorPotentialScalarPotential(mesh, conductor="conductor", source="source",
                            sink="sink", frequency_hz=omega / (2.0 * math.pi),
                            sigma=SIGMA, **kwargs)
 
@@ -91,22 +91,22 @@ def test_terminal_current_is_normalised_to_one_amp(wire):
 
 
 def test_zero_and_negative_frequency_are_refused(wire):
-    from radia.eddy_aphi import solve_eddy_aphi
+    from radia.eddy_aphi import SolveEddyVectorPotentialScalarPotential
 
     for bad in (0.0, -1.0):
         with pytest.raises(ValueError, match="frequency_hz must be positive"):
-            solve_eddy_aphi(wire, conductor="conductor", source="source",
+            SolveEddyVectorPotentialScalarPotential(wire, conductor="conductor", source="source",
                             sink="sink", frequency_hz=bad, sigma=SIGMA)
 
 
 def test_unknown_region_and_boundary_names_are_refused(wire):
-    from radia.eddy_aphi import solve_eddy_aphi
+    from radia.eddy_aphi import SolveEddyVectorPotentialScalarPotential
 
     with pytest.raises(ValueError, match="material name"):
-        solve_eddy_aphi(wire, conductor="not_a_material", source="source",
+        SolveEddyVectorPotentialScalarPotential(wire, conductor="not_a_material", source="source",
                         sink="sink", frequency_hz=1e3, sigma=SIGMA)
     with pytest.raises(ValueError, match="boundary carries the name"):
-        solve_eddy_aphi(wire, conductor="conductor", source="not_a_boundary",
+        SolveEddyVectorPotentialScalarPotential(wire, conductor="conductor", source="not_a_boundary",
                         sink="sink", frequency_hz=1e3, sigma=SIGMA)
 
 

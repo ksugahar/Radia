@@ -93,7 +93,7 @@ def test_reduced_a_picard_warm_start_and_anderson_reach_the_same_field():
 
 
 def test_reduced_a_does_not_clip_rising_permeability_targets(monkeypatch):
-    from radia.esrf_examples import get_esrf_bh_table
+    from radia.esrf_examples import GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable
     from radia.picard_acceleration import ConstrainedAndersonAccelerator
 
     steps = []
@@ -108,7 +108,7 @@ def test_reduced_a_does_not_clip_rising_permeability_targets(monkeypatch):
     mesh = _iron_in_air()
     solver = VectorPotentialSolver(mesh, iron_domains="iron", mu_r=1000.0, order=1)
     solver.SetSourceCoefficientFunction(ng.CoefficientFunction((0.0, 0.0, 0.1)))
-    table = get_esrf_bh_table(7)
+    table = GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable(7)
     with ng.TaskManager():
         solver.solve_nonlinear(table, maxiter=2, tol=1e-12, relax=0.1,
                                anderson_depth=0, dirichlet="outer", solver="direct",

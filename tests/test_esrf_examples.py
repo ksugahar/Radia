@@ -20,17 +20,17 @@ from radia.vim._nonlinear import _bh_table_funcs  # noqa: E402
 from radia import MU0
 from radia.esrf_examples import (  # noqa: E402
     MM,
-    build_esrf_coils,
-    build_esrf_cubit_hdiv_iron,
+    BuildEuropeanSynchrotronRadiationFacilityCoils,
+    BuildEuropeanSynchrotronRadiationFacilityCubitHDivIron,
     _build_esrf_fixed_magnetization_blocks,
-    build_esrf_fixed_magnetization_source,
+    BuildEuropeanSynchrotronRadiationFacilityFixedMagnetizationSource,
     _build_esrf_hdiv_iron,
-    build_esrf_occ,
+    BuildEuropeanSynchrotronRadiationFacilityOpenCascade,
     _esrf_fixed_magnetization_coefficient,
-    export_esrf_cubit_assets,
+    ExportEuropeanSynchrotronRadiationFacilityCubitAssets,
     _get_esrf_fixed_magnetization_by_material,
     _get_esrf_cubit_mesh_policy,
-    get_esrf_bh_table,
+    GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable,
     _get_esrf_example_spec,
     _list_esrf_example_specs,
     _validate_esrf_radia_reference,
@@ -48,7 +48,7 @@ def test_all_seven_specs_are_source_identified_and_si_scaled():
 @pytest.mark.parametrize("number", range(1, 8))
 def test_every_example_builds_nonempty_occ_source(number):
     pytest.importorskip("netgen.occ")
-    shapes = build_esrf_occ(number)
+    shapes = BuildEuropeanSynchrotronRadiationFacilityOpenCascade(number)
     assert shapes
     assert all(len(list(shape.solids)) > 0 for shape in shapes.values())
     assert all(solid.mass > 0.0 for shape in shapes.values() for solid in shape.solids)
@@ -56,7 +56,7 @@ def test_every_example_builds_nonempty_occ_source(number):
 
 @pytest.mark.parametrize("number", (2, 5, 6, 7))
 def test_current_source_paths_are_closed_and_finite(number):
-    coils = build_esrf_coils(number)
+    coils = BuildEuropeanSynchrotronRadiationFacilityCoils(number)
     assert coils
     for coil in coils:
         assert coil.is_closed
@@ -67,10 +67,10 @@ def test_current_source_paths_are_closed_and_finite(number):
 
 
 def test_expected_coil_multiplicity_after_symmetry():
-    assert len(build_esrf_coils(2)) == 10
-    assert len(build_esrf_coils(5)) == 1
-    assert len(build_esrf_coils(6)) == 8
-    assert len(build_esrf_coils(7)) == 8
+    assert len(BuildEuropeanSynchrotronRadiationFacilityCoils(2)) == 10
+    assert len(BuildEuropeanSynchrotronRadiationFacilityCoils(5)) == 1
+    assert len(BuildEuropeanSynchrotronRadiationFacilityCoils(6)) == 8
+    assert len(BuildEuropeanSynchrotronRadiationFacilityCoils(7)) == 8
 
 
 def test_example3_fixed_magnetization_blocks_preserve_legacy_field_symmetry():
@@ -107,7 +107,7 @@ def test_example3_fixed_magnetization_blocks_preserve_legacy_field_symmetry():
 
 
 def test_example3_compound_keeps_every_fixed_source_solid():
-    shapes = build_esrf_occ(3, include_coils=False)
+    shapes = BuildEuropeanSynchrotronRadiationFacilityOpenCascade(3, include_coils=False)
     blocks = _build_esrf_fixed_magnetization_blocks(3)
     assert len(list(shapes["magnet"].solids)) == len(blocks)
     assert sum(block.shape.mass for block in blocks) == pytest.approx(
@@ -144,7 +144,7 @@ def test_example1_source_constructor_is_native_hdiv_path():
     mesh = ng.Mesh(geometry.GenerateMesh(maxh=0.3))
     with ng.TaskManager():
         coefficient = _esrf_fixed_magnetization_coefficient(mesh, 1)
-        source = build_esrf_fixed_magnetization_source(
+        source = BuildEuropeanSynchrotronRadiationFacilityFixedMagnetizationSource(
             mesh, 1, order=1, field_cf_algorithm="direct"
         )
     sampled = np.asarray(coefficient(mesh(0.0, 0.0, 0.0)), dtype=float)
@@ -155,7 +155,7 @@ def test_example1_source_constructor_is_native_hdiv_path():
 
 
 def test_example7_coils_preserve_notebook_minus_45_degree_phase():
-    coils = build_esrf_coils(7)
+    coils = BuildEuropeanSynchrotronRadiationFacilityCoils(7)
     assert [coil.current for coil in coils] == pytest.approx([
         8 * 533.3, -8 * 533.3, 8 * 533.3, -8 * 533.3,
         7 * 533.3, -7 * 533.3, 7 * 533.3, -7 * 533.3,
@@ -190,7 +190,7 @@ def test_example7_coils_preserve_notebook_minus_45_degree_phase():
 
 
 def test_example6_coils_follow_diagonal_alternating_quadrupole_symmetry():
-    coils = build_esrf_coils(6)
+    coils = BuildEuropeanSynchrotronRadiationFacilityCoils(6)
     assert [coil.current for coil in coils] == pytest.approx([
         -1560.0, 1560.0, -1560.0, 1560.0,
         -960.0, 960.0, -960.0, 960.0,
@@ -218,7 +218,7 @@ def test_example6_coils_follow_diagonal_alternating_quadrupole_symmetry():
 
 
 def test_example6_iron_contains_both_halves_of_all_four_poles():
-    iron = build_esrf_occ(6, include_coils=False)["iron"]
+    iron = BuildEuropeanSynchrotronRadiationFacilityOpenCascade(6, include_coils=False)["iron"]
     assert len(list(iron.solids)) == 40
     # The x-z-2 mm ObjCutMag end plane is a physical chamfer.  Radia's
     # transformed surface polygon, rather than the volume property of the mutated parent
@@ -237,7 +237,7 @@ def test_example7_iron_preserves_original_symmetric_end_chamfer():
     spec = _get_esrf_example_spec(7)
     assert spec.parameters_si["end_chamfer_m"] == 7 * MM
     assert "symmetric 7 mm 45-degree pole-end chamfer" in spec.cad_fidelity
-    iron = build_esrf_occ(7, include_coils=False)["iron"]
+    iron = BuildEuropeanSynchrotronRadiationFacilityOpenCascade(7, include_coils=False)["iron"]
     assert len(list(iron.solids)) == 4
     assert iron.mass == pytest.approx(0.044355134334166775, rel=2.0e-12)
     vertices = np.asarray([
@@ -263,7 +263,7 @@ def test_invalid_example_number_is_rejected():
 
 
 def test_hdiv_iron_removes_same_material_internal_interfaces():
-    raw = build_esrf_occ(5, include_coils=False)["iron"]
+    raw = BuildEuropeanSynchrotronRadiationFacilityOpenCascade(5, include_coils=False)["iron"]
     normalized = _build_esrf_hdiv_iron(5)
     assert len(list(raw.solids)) == 12
     assert len(list(normalized.solids)) == 1
@@ -284,7 +284,7 @@ def test_example5_hdiv_image_domain_is_exact_quarter():
 
 
 def test_example5_cubit_hdiv_parts_preserve_exact_quarter_volume():
-    partitioned = build_esrf_cubit_hdiv_iron(5, image="+x-z")
+    partitioned = BuildEuropeanSynchrotronRadiationFacilityCubitHDivIron(5, image="+x-z")
     normalized = _build_esrf_hdiv_iron(5, image="+x-z")
     assert len(list(partitioned.solids)) == 6
     assert len(list(normalized.solids)) == 1
@@ -299,7 +299,7 @@ def test_hdiv_image_contract_rejects_unregistered_reductions():
 @pytest.mark.parametrize("number", [3, 5, 6, 7])
 def test_original_iron_law_is_converted_to_monotone_total_bh(number):
     options = {"sample_count": 31} if number in (5, 6) else {}
-    table = np.asarray(get_esrf_bh_table(number, **options), dtype=float)
+    table = np.asarray(GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable(number, **options), dtype=float)
     assert table.ndim == 2 and table.shape[1] == 2
     assert np.isfinite(table).all()
     assert np.all(np.diff(table[:, 0]) > 0.0)
@@ -308,7 +308,7 @@ def test_original_iron_law_is_converted_to_monotone_total_bh(number):
 
 
 def test_example7_bdm_pchip_reproduces_tabulated_knots():
-    table = np.asarray(get_esrf_bh_table(7), dtype=float)
+    table = np.asarray(GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable(7), dtype=float)
     _, b_interpolator, _, _, _ = _bh_table_funcs(
         table[:, 0], table[:, 1])
 
@@ -337,7 +337,7 @@ def test_example2_coilbuilder_matches_native_racetrack_profile():
 @pytest.mark.parametrize("number", [2, 5, 6, 7])
 def test_manifest_preserves_physical_coil_source_without_meshing(number, tmp_path):
     pytest.importorskip("netgen.occ")
-    manifest = export_esrf_cubit_assets(number, tmp_path)
+    manifest = ExportEuropeanSynchrotronRadiationFacilityCubitAssets(number, tmp_path)
     assert manifest["coil_sources"]
     assert all(source["closed"] for source in manifest["coil_sources"])
     assert all(source["closure_gap_m"] < 1.0e-12
@@ -353,7 +353,7 @@ def test_manifest_preserves_physical_coil_source_without_meshing(number, tmp_pat
 
 def test_example5_coilbuilder_source_metadata(tmp_path):
     pytest.importorskip("netgen.occ")
-    manifest = export_esrf_cubit_assets(5, tmp_path)
+    manifest = ExportEuropeanSynchrotronRadiationFacilityCubitAssets(5, tmp_path)
     assert len(manifest["coil_sources"]) == 1
     source = manifest["coil_sources"][0]
     assert source["current_A"] == -2000.0
@@ -362,7 +362,7 @@ def test_example5_coilbuilder_source_metadata(tmp_path):
 
 def test_example3_cubit_export_separates_response_and_fixed_pm_source_meshes(tmp_path):
     pytest.importorskip("netgen.occ")
-    manifest = export_esrf_cubit_assets(3, tmp_path)
+    manifest = ExportEuropeanSynchrotronRadiationFacilityCubitAssets(3, tmp_path)
     assert set(manifest["solver_step_files"]) == {"iron"}
     assert manifest["solver_vol"].endswith("model.vol")
     assert len(manifest["fixed_magnetization_sources"]) == 24
@@ -389,7 +389,7 @@ def test_example3_cubit_export_separates_response_and_fixed_pm_source_meshes(tmp
 
 def test_example3_fixed_pm_source_mesh_size_is_independent_and_recorded(tmp_path):
     pytest.importorskip("netgen.occ")
-    manifest = export_esrf_cubit_assets(
+    manifest = ExportEuropeanSynchrotronRadiationFacilityCubitAssets(
         3,
         tmp_path,
         mesh_size_m=0.01,
@@ -406,7 +406,7 @@ def test_example3_fixed_pm_source_mesh_size_is_independent_and_recorded(tmp_path
 
 def test_source_only_example2_has_no_solver_volume_mesh(tmp_path):
     pytest.importorskip("netgen.occ")
-    manifest = export_esrf_cubit_assets(2, tmp_path)
+    manifest = ExportEuropeanSynchrotronRadiationFacilityCubitAssets(2, tmp_path)
     journal = Path(manifest["journal"]).read_text(encoding="utf-8")
     assert manifest["solver_step_files"] == {}
     assert manifest["solver_vol"] is None
@@ -447,7 +447,7 @@ def test_cubit_journal_merges_partitioned_solids_before_meshing(number, tmp_path
     # boundary faces with opposite charges) and leave hanging nodes; Example 6
     # measured 512 duplicated face pairs and an indefinite HEX charge Gram.
     pytest.importorskip("netgen.occ")
-    manifest = export_esrf_cubit_assets(number, tmp_path)
+    manifest = ExportEuropeanSynchrotronRadiationFacilityCubitAssets(number, tmp_path)
     journal = Path(manifest["journal"]).read_text(encoding="utf-8")
     assert (journal.index("import step") < journal.index("imprint volume all")
             < journal.index("merge volume all") < journal.index("mesh volume all"))
@@ -459,7 +459,7 @@ def test_cubit_journal_merges_partitioned_solids_before_meshing(number, tmp_path
 
 def test_example6_cubit_journal_sweeps_every_volume_along_the_beam_axis(tmp_path):
     pytest.importorskip("netgen.occ")
-    manifest = export_esrf_cubit_assets(6, tmp_path)
+    manifest = ExportEuropeanSynchrotronRadiationFacilityCubitAssets(6, tmp_path)
     journal = Path(manifest["journal"]).read_text(encoding="utf-8")
     assert "volume all scheme" not in journal
     assert "#{Loop(_n)}" in journal and "#{EndLoop}" in journal
@@ -489,7 +489,7 @@ def test_example7_explicitly_uses_curved_tet_until_cad_partitioning_exists():
 
 def test_cubit_journal_uses_hex_capable_auto_for_c_yoke(tmp_path):
     pytest.importorskip("netgen.occ")
-    manifest = export_esrf_cubit_assets(5, tmp_path)
+    manifest = ExportEuropeanSynchrotronRadiationFacilityCubitAssets(5, tmp_path)
     journal = Path(manifest["journal"]).read_text(encoding="utf-8")
     assert "volume all scheme auto" in journal
     assert "volume all scheme tetmesh" not in journal

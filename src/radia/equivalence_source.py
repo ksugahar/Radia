@@ -30,12 +30,12 @@ Typical workflow:
     >>> # 2. Probe at external points
     >>> import numpy as np
     >>> obs = np.array([[0, 0, 10.0]])  # 10 m on z-axis
-    >>> H_rec = nfs.evaluate_static_H(obs)
+    >>> H_rec = nfs.EvaluateStaticMagneticField(obs)
     >>> print(H_rec)
 
     >>> # 3. Re-load + hand off
     >>> nfs2 = NearFieldSource.load("magnet.nfs.json")
-    >>> nfs2.write_nastran_nfs("Near_Field_Area_1.dat")   # external MoM
+    >>> nfs2.WriteNASTRANNearFieldSource("Near_Field_Area_1.dat")   # external MoM
 """
 
 from __future__ import annotations
@@ -137,7 +137,7 @@ class NearFieldSource:
     # -----------------------------------------------------------------
 
     @classmethod
-    def spherical_surface_mesh(cls, R: float, n_theta: int = 20,
+    def SphericalSurfaceMesh(cls, R: float, n_theta: int = 20,
                                  n_phi: int = 40, center=(0, 0, 0)
                                  ) -> tuple:
         """Generate a (theta, phi) lat-long triangulation of a sphere.
@@ -189,7 +189,7 @@ class NearFieldSource:
                 np.asarray(areas))
 
     @classmethod
-    def from_surface_mesh(cls, centroids, normals, areas,
+    def FromSurfaceMesh(cls, centroids, normals, areas,
                             E=None, H=None, omega=0.0, **metadata):
         """Low-level constructor from raw arrays."""
         return cls(centroids=centroids, normals=normals, areas=areas,
@@ -240,12 +240,12 @@ class NearFieldSource:
             # different (lower-order) computation.  For higher accuracy on
             # curved BND elements, refine the mesh (mesh.Curve / smaller maxh)
             # and extract at quadrature_order=1, or pass externally-sampled
-            # dense points to from_surface_mesh().
+            # dense points to FromSurfaceMesh().
             raise NotImplementedError(
                 f"quadrature_order={quadrature_order} (> 1, Gauss quadrature) "
                 f"is not implemented in extract_ngsolve, which samples by "
                 f"area-average (order 1). Refine the mesh and extract at "
-                f"quadrature_order=1, or use from_surface_mesh() with "
+                f"quadrature_order=1, or use FromSurfaceMesh() with "
                 f"externally-sampled dense points for higher accuracy.")
 
         # Vectorized per-element area-averaged sampling using
@@ -360,7 +360,7 @@ class NearFieldSource:
         )
 
     @classmethod
-    def extract_radia(cls, rad_container, surface_skeleton: tuple,
+    def ExtractRadia(cls, rad_container, surface_skeleton: tuple,
                        omega: float = 0.0):
         """Extract NFS from a Radia container via radia.Field() sampling.
 
@@ -368,7 +368,7 @@ class NearFieldSource:
             rad_container: Radia container handle (return value of
                 radia.Compound or radia.Hexahedron etc.)
             surface_skeleton: (centroids, normals, areas) tuple, e.g.
-                from `spherical_surface_mesh()`.
+                from `SphericalSurfaceMesh()`.
             omega: Static = 0.  (Radia is magnetostatic, so omega is
                    tagged in metadata only; the produced NFS is static.)
 
@@ -379,7 +379,7 @@ class NearFieldSource:
             import radia
         except ImportError as e:
             raise ImportError(
-                "extract_radia requires the radia package") from e
+                "ExtractRadia requires the radia package") from e
 
         centroids, normals, areas = surface_skeleton
         # radia.Field returns B [T] in batch; convert to H [A/m]
@@ -462,7 +462,7 @@ class NearFieldSource:
     # Evaluation (Stratton-Chu)
     # -----------------------------------------------------------------
 
-    def evaluate_static_H(self, obs_points: np.ndarray,
+    def EvaluateStaticMagneticField(self, obs_points: np.ndarray,
                             use_cpp: bool = True,
                             n_threads: int = 0) -> np.ndarray:
         """Magnetostatic reduction: reconstruct H at observation points.
@@ -494,7 +494,7 @@ class NearFieldSource:
             (M, 3) real array of H (A/m).
         """
         if self.H is None:
-            raise ValueError("evaluate_static_H requires H on the surface")
+            raise ValueError("EvaluateStaticMagneticField requires H on the surface")
         obs = np.atleast_2d(np.asarray(obs_points, dtype=np.float64))
         H_surf = self.H.real    # static -> use real part
 
@@ -556,7 +556,7 @@ class NearFieldSource:
 
         Returns:
             (E_rec, H_rec): each (M, 3) complex array.
-            For omega == 0, calls evaluate_static_H and returns
+            For omega == 0, calls EvaluateStaticMagneticField and returns
                 (zeros_like(H_rec) + 0j, H_rec + 0j).
         """
         if omega is None:
@@ -564,7 +564,7 @@ class NearFieldSource:
         obs = np.atleast_2d(np.asarray(obs_points, dtype=np.float64))
 
         if omega == 0.0:
-            H_rec = self.evaluate_static_H(obs, use_cpp=use_cpp,
+            H_rec = self.EvaluateStaticMagneticField(obs, use_cpp=use_cpp,
                                               n_threads=n_threads).astype(np.complex128)
             E_rec = np.zeros_like(H_rec)
             return E_rec, H_rec
@@ -631,7 +631,7 @@ class NearFieldSource:
         rho_m_over_mu  = np.sum(n_arr * H_s, axis=2)            # (1, N)
 
         # Time-harmonic Stratton-Chu, same sign convention as the
-        # static reduction in evaluate_static_H:
+        # static reduction in EvaluateStaticMagneticField:
         #   E = integral { -jw mu_0 J_s psi + grad_psi x M_s
         #                  - (n . E) grad_psi } dS
         #   H = integral {  jw eps_0 M_s psi + grad_psi x J_s
@@ -655,7 +655,7 @@ class NearFieldSource:
     # External format export
     # -----------------------------------------------------------------
 
-    def write_nastran_nfs(self, path, frequency_hz: Optional[float] = None):
+    def WriteNASTRANNearFieldSource(self, path, frequency_hz: Optional[float] = None):
         """Export to a Nastran-style Near_Field_Area_*.dat.
 
         The file carries the recorded surface field as an equivalent
@@ -747,12 +747,12 @@ class NearFieldSource:
     # Projection onto an NGSolve GridFunction (the CF -> .sol path)
     # -----------------------------------------------------------------
 
-    def project_to_h1_vector(self, mesh, order: int = 1, definedon=None,
+    def ProjectToH1Vector(self, mesh, order: int = 1, definedon=None,
                               save_path=None):
         """Project the static-H reconstruction onto a VectorH1 GridFunction.
 
         Builds a `VectorH1(mesh, order=order)` GridFunction and fills it
-        by sampling `evaluate_static_H()` at each free vertex /  DOF
+        by sampling `EvaluateStaticMagneticField()` at each free vertex /  DOF
         coordinate.  Optionally restrict to a sub-region via `definedon`
         (e.g. `mesh.Materials("outer")`).
 
@@ -782,7 +782,7 @@ class NearFieldSource:
             from ngsolve import VectorH1, GridFunction
         except ImportError as e:
             raise ImportError(
-                "project_to_h1_vector requires NGSolve") from e
+                "ProjectToH1Vector requires NGSolve") from e
 
         # NGSolve VectorH1 doesn't accept definedon=None; only pass the
         # kwarg when we actually want a sub-region restriction.
@@ -804,7 +804,7 @@ class NearFieldSource:
         # vertex id i+1 in NGSolve's MeshElement.vertices interface.
 
         # Vectorised evaluation
-        H_at_vertices = self.evaluate_static_H(pts).real  # (Nv, 3)
+        H_at_vertices = self.EvaluateStaticMagneticField(pts).real  # (Nv, 3)
 
         # Assign to the VectorH1 GridFunction.  For each vertex, the
         # vertex-coupled DOFs hold the (Hx, Hy, Hz) value.  VectorH1
@@ -839,7 +839,7 @@ class NearFieldSource:
     # Re-radiation as Radia source (static only, planned)
     # -----------------------------------------------------------------
 
-    def to_radia_objects(self):
+    def ToRadiaObjects(self):
         """Convert NFS into a Radia container suitable for radia.Field().
 
         Planned for the static case.  Current implementation is a
@@ -847,12 +847,12 @@ class NearFieldSource:
         dipole with moment m = (rho_m / mu_0) * dS * n + |J_s| * dS
         (placeholder).
 
-        Use evaluate_static_H() directly for production code at the
+        Use EvaluateStaticMagneticField() directly for production code at the
         moment; full re-radiation via radia.Compound is a roadmap item.
         """
         raise NotImplementedError(
-            "to_radia_objects() is a planned roadmap item.  For now, "
-            "use evaluate_static_H(obs_points) or evaluate(obs_points) "
+            "ToRadiaObjects() is a planned roadmap item.  For now, "
+            "use EvaluateStaticMagneticField(obs_points) or evaluate(obs_points) "
             "to probe the exterior field directly via Stratton-Chu.")
 
 
@@ -860,7 +860,7 @@ class NearFieldSource:
 # Module-level convenience
 # =====================================================================
 
-def reconstruct_static_H(centroids, normals, areas, H_surface, obs_points
+def ReconstructStaticMagneticField(centroids, normals, areas, H_surface, obs_points
                           ) -> np.ndarray:
     """Convenience function:  Stratton-Chu static H reconstruction.
 
@@ -874,12 +874,12 @@ def reconstruct_static_H(centroids, normals, areas, H_surface, obs_points
         H=np.asarray(H_surface, dtype=np.complex128),
         omega=0.0,
     )
-    return nfs.evaluate_static_H(obs_points)
+    return nfs.EvaluateStaticMagneticField(obs_points)
 
 
 __all__ = [
     "NearFieldSource",
-    "reconstruct_static_H",
+    "ReconstructStaticMagneticField",
     "MU_0",
     "EPS_0",
     "C0",

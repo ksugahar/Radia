@@ -137,12 +137,12 @@ def main():
     t0_fh = time.perf_counter()
 
     parser = FastHenryParser()
-    parser.parse_string(inp_text)
+    parser.ParseString(inp_text)
 
     summary = parser.get_summary()
     print("  Model: %s" % str(summary))
 
-    builder = parser.to_peec_builder()
+    builder = parser.ToPEECBuilder()
     topo = builder.build_topology()
 
     n_loop_fh = topo["n_loop"]

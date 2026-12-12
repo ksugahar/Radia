@@ -65,7 +65,7 @@ def _pure_double_layer_vs_analytic(k=2.0, radius=1.0, order=3, maxh=0.3):
     numerical = np.array([
         complex(potential_cf(mesh(x, y, z0))) for x, y, z0 in probes
     ])
-    analytic = ac.soft_sphere_scattering(k, radius, probes)["scattered"]
+    analytic = ac.SoftSphereScattering(k, radius, probes)["scattered"]
     rel_error = float(
         np.max(np.abs(numerical - analytic)) /
         max(np.max(np.abs(analytic)), 1e-30)

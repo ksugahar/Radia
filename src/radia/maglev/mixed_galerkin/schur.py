@@ -32,7 +32,7 @@ field at high frequency through the "-1" of the envelope.
 
 With P driving functions f_p the surface family is {f_p psi} and every
 block gains port indices; Y(s) is then the P x P admittance matrix of
-`alpha.bulk_foster_matrix_via_eigen` / `alpha.Y_matrix_mixed`, but built by
+`alpha.BulkFosterMatrixViaEigen` / `alpha.ComputeMixedAdmittanceMatrix`, but built by
 the projection instead of the additive Y_bulk + K/sqrt(s) + c_1/s.
 
 Scope: a BOX conductor [x0, x0+Lx] x [y0, y0+Ly] x [z0, z0+Lz].  The tensor
@@ -49,7 +49,7 @@ grid graded geometrically towards each face (down to a_min = 1e-5 L, well
 below the smallest skin depth of the intended band), on which the
 eigenmodes are sampled ONCE by vectorised point evaluation; per frequency
 only the separable envelope weights change.  The 1-D rule is checked
-against the closed forms of `box_layer_1d` in the tests.
+against the closed forms of `BoxLayerOneDimensional` in the tests.
 
 Validation: validation_test/mixed_galerkin/cube3d (closed-form K_ss,
 analytic-sine bulk, NGSolve ground truth) and the golden test
@@ -67,7 +67,7 @@ from .alpha import _dirichlet_eigenmodes
 # ---------------------------------------------------------------------------
 # 1-D layer function and its closed-form integrals
 # ---------------------------------------------------------------------------
-def box_layer_1d(t, L):
+def BoxLayerOneDimensional(t, L):
     """Closed-form integrals of the 1-D layer function on [0, L].
 
     f(u) = c(u) - 1,  c(u) = (exp(-t u) + exp(-t (L - u))) / (1 + exp(-t L)).
@@ -99,7 +99,7 @@ def _layer_values(u, t, L):
 # ---------------------------------------------------------------------------
 # graded tensor quadrature
 # ---------------------------------------------------------------------------
-def graded_axis_rule(L, *, a_min_frac=1e-5, ratio=2.0, max_panel_frac=0.125,
+def GradedAxisRule(L, *, a_min_frac=1e-5, ratio=2.0, max_panel_frac=0.125,
                      nodes_per_panel=3):
     """Gauss-Legendre panels on [0, L], graded geometrically towards both ends.
 
@@ -108,7 +108,7 @@ def graded_axis_rule(L, *, a_min_frac=1e-5, ratio=2.0, max_panel_frac=0.125,
     symmetric about L/2.  Returns (nodes, weights); no node lies on a wall.
 
     The defaults give 108 nodes per axis and integrate the layer function
-    f, f^2 and f'^2 of `box_layer_1d` to 3e-6, 5e-6 and 2.5e-4 for every
+    f, f^2 and f'^2 of `BoxLayerOneDimensional` to 3e-6, 5e-6 and 2.5e-4 for every
     |t| L between 0.1 and 3400 (the copper cube from 1 Hz to 1 GHz);
     `a_min_frac` must stay below about 0.1 / (|t| L) at the top of the band.
     (ratio=2.5 gives 84 nodes and 1.4e-3 on f'^2; nodes_per_panel=4 with
@@ -138,7 +138,7 @@ def graded_axis_rule(L, *, a_min_frac=1e-5, ratio=2.0, max_panel_frac=0.125,
 def _check_axis_rule(L, t, nodes, weights):
     """Relative errors of the rule on (int f, int f^2, int f'^2) at this t."""
     f, df = _layer_values(nodes, t, L)
-    F0, F2, D2 = box_layer_1d(t, L)
+    F0, F2, D2 = BoxLayerOneDimensional(t, L)
     got = (weights @ f, weights @ (f * f), weights @ (df * df))
     return tuple(abs(g - e) / abs(e) for g, e in zip(got, (F0, F2, D2)))
 
@@ -195,7 +195,7 @@ class BoxMixedGalerkin:
     dirichlet_label : str
         Boundary label of the conductor surface (default "outer").
     rule : dict, optional
-        Keyword arguments of `graded_axis_rule`.
+        Keyword arguments of `GradedAxisRule`.
 
     Memory: the eigenmodes are stored on the grid, 8 bytes per mode and grid
     point (n_eigen = 40 on the default 108^3 grid is 400 MB); pass a coarser
@@ -241,7 +241,7 @@ class BoxMixedGalerkin:
 
         # graded tensor grid
         rule = dict(rule or {})
-        axes = [graded_axis_rule(float(L), **rule) for L in self.dims]
+        axes = [GradedAxisRule(float(L), **rule) for L in self.dims]
         self.nodes = [a[0] for a in axes]
         self.weights = [a[1] for a in axes]
         X, Y, Z = np.meshgrid(self.nodes[0] + self.origin[0],

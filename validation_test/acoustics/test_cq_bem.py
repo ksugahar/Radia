@@ -2,7 +2,7 @@
 
 Rigorous core check: every CQ Laplace node's frequency-domain BEM scattered field
 equals the analytic sound-soft sphere at that COMPLEX wavenumber kappa = i s / c
-(soft_sphere_scattering_complex_k) -- this validates the per-frequency ngsolve.bem
+(ComputeSoftSphereScatteringAtComplexWaveNumber) -- this validates the per-frequency ngsolve.bem
 solves independent of the time-domain FFT reconstruction.  Plus: the recovered
 time-domain signal is real and causal.  Run as a script to (re)write
 cq_results.json.
@@ -42,7 +42,7 @@ def _worst_frequency_error():
         for l in range(N):
             ghat = -ngexp(-complex(s[l]) / C * Zc)             # unit incident plane wave
             bem = cq._frequency_scattered(mesh, fes, pre, kappa[l], ghat, OBS)
-            ana = cq.soft_sphere_scattering_complex_k(complex(kappa[l]), R, OBS)
+            ana = cq.ComputeSoftSphereScatteringAtComplexWaveNumber(complex(kappa[l]), R, OBS)
             worst = max(worst, float(np.max(np.abs(bem - ana)) / max(np.max(np.abs(ana)), 1e-30)))
     return worst
 
@@ -53,7 +53,7 @@ def test_cq_frequency_bem_matches_complex_k_analytic():
 
 def test_cq_time_signal_real_and_causal():
     with TaskManager():
-        res = cq.cq_soft_sphere_scattering(
+        res = cq.ConvolutionQuadratureSoftSphereScattering(
             OBS, radius=R, num_time=N, time_step=DT, sound_speed=C
         )
     scale = max(float(np.max(np.abs(res["scattered"]))), 1e-30)
@@ -68,7 +68,7 @@ def _write_results():
     import radia
     worst = _worst_frequency_error()
     with TaskManager():
-        res = cq.cq_soft_sphere_scattering(
+        res = cq.ConvolutionQuadratureSoftSphereScattering(
             OBS, radius=R, num_time=N, time_step=DT, sound_speed=C
         )
     out = {

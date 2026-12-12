@@ -17,7 +17,7 @@ Exterior scattered field straight from c: p_s(r,dir) = sum c_col h_n(kr)/h_n(kR)
 Y_n^m(dir) -- no dense layer-potential assembly.
 
 Validated (validation_test/acoustics): converges to the analytic Faran elastic
-sphere (radia.acoustics.elastic_sphere_scattering) under refinement; P2 converges
+sphere (radia.acoustics.ElasticSphereScattering) under refinement; P2 converges
 ~O(h^2) (much faster than P1), e.g. kR=2 vs-Faran 15%->8.6%->3.7% at maxh
 0.4/0.28/0.20 (P1 is ~25% at maxh 0.20). The stiff limit reproduces the rigid
 sphere (formulation gate).
@@ -64,7 +64,7 @@ def _real_spherical_harmonics(dirs, N):
     return Phi, degree_of
 
 
-def spherical_dtn(bnd_vtx, k, Mb, degree=-1, tol=3e-2):
+def SphericalDirichletToNeumann(bnd_vtx, k, Mb, degree=-1, tol=3e-2):
     """Exact spherical Helmholtz DtN on the boundary vertices (fail-loud off-sphere)."""
     nB = len(bnd_vtx)
     Afit = np.hstack([2 * bnd_vtx, np.ones((nB, 1))])
@@ -124,7 +124,7 @@ def sphere_mesh(radius=1.0, maxh=0.4):
     return Mesh(OCCGeometry(solid).GenerateMesh(maxh=maxh))
 
 
-def fsi_dtn_solve(mesh, k, cL=2.0, cT=1.0, rho_s=1.5, rho_f=1.0,
+def FluidStructureInteractionDirichletToNeumannSolve(mesh, k, cL=2.0, cT=1.0, rho_s=1.5, rho_f=1.0,
                   order=1, boundary="gamma", obs=None):
     """FSI coupled solve with the spherical-DtN exterior.
 
@@ -186,7 +186,7 @@ def fsi_dtn_solve(mesh, k, cL=2.0, cT=1.0, rho_s=1.5, rho_f=1.0,
     Minc = Minc_full[bnd]
     pincB = np.exp(1j * k * coords[:, 2])
 
-    dtn = spherical_dtn(coords, k, Mb)
+    dtn = SphericalDirichletToNeumann(coords, k, Mb)
     Phi, lam_col = dtn["Phi"], dtn["lam_col"]
     Gram = dtn["Gram"]
     ndof_u = Kdyn.shape[0]

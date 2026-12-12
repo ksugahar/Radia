@@ -961,7 +961,7 @@ class VectorPotentialSolver:
                                   **options):
         """First-order Newton for the B-H law (lowest-order Nedelec, fast path).
 
-        Wraps :func:`radia.p1_newton.solve_p1_newton` for this solver's mesh
+        Wraps :func:`radia.p1_newton.SolveP1Newton` for this solver's mesh
         and iron domains: reduced A with the source set by ``set_source_*``
         (``B = B_s + curl A``), or total A when ``current_cf`` (A/m^2 on
         ``current_materials``, e.g. from
@@ -978,7 +978,7 @@ class VectorPotentialSolver:
         does not converge. Stores A, B, H and the statistics like the other
         solve methods and returns the A GridFunction.
         """
-        from radia.p1_newton import solve_p1_newton
+        from radia.p1_newton import SolveP1Newton
 
         if int(self.order) != 1:
             raise ValueError("_solve_nonlinear_newton_p1 needs VectorPotentialSolver(order=1)")
@@ -988,7 +988,7 @@ class VectorPotentialSolver:
             raise RuntimeError("Set a source field first, or pass current_cf for total A")
         if current_cf is not None and self._B_source_cf is not None:
             raise ValueError("pass current_cf only without a reduced source field")
-        result = solve_p1_newton(
+        result = SolveP1Newton(
             self.mesh, bh_data, iron=tuple(self.iron_domains),
             source_cf=self._B_source_cf if current_cf is None else None,
             current_cf=current_cf, current_materials=current_materials,

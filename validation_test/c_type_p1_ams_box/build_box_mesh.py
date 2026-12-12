@@ -31,7 +31,7 @@ if (SOURCE_ROOT / "radia" / "__init__.py").is_file():
 import ngsolve as ng  # noqa: E402
 from netgen.occ import Box, Glue, OCCGeometry, Pnt  # noqa: E402
 
-from radia.esrf_examples import build_esrf_coils, build_esrf_occ  # noqa: E402
+from radia.esrf_examples import BuildEuropeanSynchrotronRadiationFacilityCoils, BuildEuropeanSynchrotronRadiationFacilityOpenCascade  # noqa: E402
 
 SCHEMA = "radia.validation.c-type-box-mesh.v1"
 
@@ -54,7 +54,7 @@ def fuse_all(shape):
 
 def build_geometry(*, box_half: float, scale: float, gap_h: float, iron_h: float,
                    coil_h: float, air_h: float, mesh_coil: bool = True):
-    shapes = build_esrf_occ(5, include_coils=True)
+    shapes = BuildEuropeanSynchrotronRadiationFacilityOpenCascade(5, include_coils=True)
     iron = fuse_all(shapes["iron"])
     if len(list(iron.solids)) != 1:
         raise RuntimeError(f"iron fuse left {len(list(iron.solids))} solids")
@@ -68,7 +68,7 @@ def build_geometry(*, box_half: float, scale: float, gap_h: float, iron_h: float
     # volume is then plain air and the mesh is what such a solver would use.
     coil_solids = []
     if mesh_coil:
-        coil_shape = build_esrf_coils(5)[0].ToOpenCascade()
+        coil_shape = BuildEuropeanSynchrotronRadiationFacilityCoils(5)[0].ToOpenCascade()
         coil_solids = list(coil_shape.solids)
         for solid in coil_solids:
             solid.mat("coil")

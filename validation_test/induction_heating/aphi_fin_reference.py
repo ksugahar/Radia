@@ -107,7 +107,7 @@ def main():
 
     import ngsolve as ng
 
-    from radia.eddy_aphi import solve_eddy_aphi
+    from radia.eddy_aphi import SolveEddyVectorPotentialScalarPotential
 
     mesh, (z_lo, z_hi) = build_fin_mesh(
         args.step, box_factor=args.box_factor,
@@ -127,7 +127,7 @@ def main():
     for frequency in args.frequency_hz:
         delta = math.sqrt(2.0 / (2.0 * math.pi * frequency * MU0 * args.sigma))
         t0 = time.perf_counter()
-        result = solve_eddy_aphi(mesh, conductor="conductor", source="source",
+        result = SolveEddyVectorPotentialScalarPotential(mesh, conductor="conductor", source="source",
                                  sink="sink", frequency_hz=frequency,
                                  sigma=args.sigma, order=args.order,
                                  print_dofs=True)

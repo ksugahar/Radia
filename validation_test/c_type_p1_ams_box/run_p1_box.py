@@ -72,7 +72,7 @@ from radia.p1_newton import (  # noqa: E402
     FluxSideLaw,
     IronJacobian,
     constant_reluctivity,
-    lowest_order_gradient,
+    LowestOrderGradient,
 )
 
 MU0 = 4.0e-7 * math.pi
@@ -410,7 +410,7 @@ class ReducedAP1Box:
 
         if self._gradient is None:
             with ng.TaskManager():
-                gradient = lowest_order_gradient(self.fes)  # = CreateGradient()[0], edge table
+                gradient = LowestOrderGradient(self.fes)  # = CreateGradient()[0], edge table
             if int(gradient.width) != int(self.mesh.nv):
                 raise RuntimeError("AMS needs one H1 DOF per vertex")
             xyz = np.asarray(self.mesh.ngmesh.Coordinates(), dtype=float)
@@ -644,7 +644,7 @@ class ReducedAP1Box:
             if algebra["source_mean"] is not None:
                 loads[iron] += ((nu[iron] - NU0) * (self.volumes[iron] / algebra["weight"][iron]))[:, None] \
                     * algebra["source_mean"]
-            values = algebra["element_curl"].pull_back(loads)
+            values = algebra["element_curl"].PullBack(loads)
             if algebra["mass"] is not None:
                 values += algebra["mass"] @ coefficients
             if algebra["constant"] is not None:
@@ -1282,12 +1282,12 @@ def run(options) -> dict:
         # it requires; it owns its parallel regions and its setup timing.
         if not (nonlinear and options.nonlinear_method == "newton"):
             raise ValueError("total_a_production is the nonlinear Newton path")
-        from radia.p1_newton import solve_p1_newton
+        from radia.p1_newton import SolveP1Newton
 
         progress("engine_start", engine="total_a_production", mesh_elements=int(mesh.ne))
         current = coil_current_phi(mesh, coil_manifest, options.coil_cut_radius)
         t0 = time.perf_counter()
-        result = solve_p1_newton(
+        result = SolveP1Newton(
             mesh, material, iron=("iron",), current_cf=current["current"],
             current_materials="coil", dirichlet="outer",
             linear_solver=options.reduced_a_solver, gauge_epsilon=options.gauge_epsilon,

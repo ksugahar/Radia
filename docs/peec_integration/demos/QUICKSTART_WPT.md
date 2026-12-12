@@ -46,7 +46,7 @@ print(f"Phase: {np.angle(Z_total, deg=True):.1f} deg")
 from radia.analysis import UnifiedAnalysis
 
 analysis = UnifiedAnalysis()
-analysis.set_peec_model(L, R, reduction_order=5)   # PRIMA congruence projection
+analysis.SetPEECModel(L, R, reduction_order=5)   # PRIMA congruence projection
 sweep = analysis.frequency_sweep(np.logspace(3, 7, 100))
 step = analysis.transient(np.linspace(0.0, 1e-3, 1001), lambda t: 1.0, "voltage")
 ```

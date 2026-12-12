@@ -170,7 +170,7 @@ check(k_values[-1] < k_values[0], "Far wires have lower k")
 print("\n--- Test 6: FastHenry two-coil model ---")
 
 parser = FastHenryParser()
-parser.parse_string("""
+parser.ParseString("""
 .Units mm
 .default sigma=5.8e7
 
@@ -209,7 +209,7 @@ check(summary['n_segments'] == 6, "6 segments parsed",
 check(len(parser.ports) == 2, "2 ports parsed",
       "got %d" % len(parser.ports))
 
-fh_builder = parser.to_peec_builder()
+fh_builder = parser.ToPEECBuilder()
 fh_topo = fh_builder.build_topology()
 fh_solver = PEECCircuitSolver(fh_topo)
 

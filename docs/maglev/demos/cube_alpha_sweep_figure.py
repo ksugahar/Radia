@@ -54,11 +54,11 @@ def run_sweep():
         f.name = "outer"
     with TaskManager():
         mesh = Mesh(OCCGeometry(box).GenerateMesh(maxh=L / 6))
-        lam, tau, g_n, V = A.bulk_foster_via_eigen(mesh, SIGMA_CU, MU0, n_eigen=N_EIGEN)
+        lam, tau, g_n, V = A.BulkFosterViaEigen(mesh, SIGMA_CU, MU0, n_eigen=N_EIGEN)
         mg = SC.BoxMixedGalerkin(mesh, SIGMA_CU, MU0, n_eigen=N_EIGEN_PROJECTED)
 
-    K_SIBC = A.K_SIBC_total(6 * L * L, SIGMA_CU, MU0)
-    c1, L_total, n_edges = CE.cad_topology_c1(box, MU0)
+    K_SIBC = A.ComputeTotalLeadingSIBCCoefficient(6 * L * L, SIGMA_CU, MU0)
+    c1, L_total, n_edges = CE.ComputeComputerAidedDesignTopologyLeadingCoefficient(box, MU0)
 
     f_arr = np.logspace(math.log10(F_MIN), math.log10(F_MAX), N_PTS)
     re_p, im_p, re_a, im_a, a_over_delta = [], [], [], [], []
@@ -67,7 +67,7 @@ def run_sweep():
         a_proj = mg.alpha(s)
         re_p.append((a_proj / V).real)
         im_p.append((a_proj / V).imag)
-        a_add = A.alpha_from_Y(A.Y_mixed(s, lam, tau, g_n, K_SIBC, c1), V, SIGMA_CU)
+        a_add = A.ComputePolarizabilityFromAdmittance(A.Y_mixed(s, lam, tau, g_n, K_SIBC, c1), V, SIGMA_CU)
         re_a.append((a_add / V).real)
         im_a.append((a_add / V).imag)
         delta = math.sqrt(2.0 / (2 * math.pi * f * MU0 * SIGMA_CU))

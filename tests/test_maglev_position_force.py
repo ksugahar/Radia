@@ -23,7 +23,7 @@ def test_position_force_curve_interpolates_equilibrium_and_compares():
     assert comparison["max_abs_error_N"] == pytest.approx(0.1)
     assert comparison["max_abs_error_normalized"] == pytest.approx(0.1 / 3.0)
 
-    result = candidate.force_result_at(0.5e-3, lift_axis=2)
+    result = candidate.ForceResultAt(0.5e-3, lift_axis=2)
     assert result["schema"] == "radia.force-result/v1"
     assert result["force_N"] == [0.0, 0.0, -2.5]
     assert result["method"] == "interpolated_lorentz_force"

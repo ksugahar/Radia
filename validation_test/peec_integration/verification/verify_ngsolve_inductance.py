@@ -397,10 +397,10 @@ def run_peec(freqs, include_shield=False, shield_center_z_mm=10.0,
 .end
 """
     parser = FastHenryParser()
-    parser.parse_string(inp)
+    parser.ParseString(inp)
 
     # Build topology for Bessel SIBC
-    builder = parser.to_peec_builder()
+    builder = parser.ToPEECBuilder()
     topo = builder.build_topology()
     seg_lengths = np.asarray(topo['segment_lengths'])
     n_fil = topo['n_loop']

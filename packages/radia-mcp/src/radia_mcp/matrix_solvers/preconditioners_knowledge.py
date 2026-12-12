@@ -4,8 +4,8 @@ LOWEST_ORDER_HCURL_ROUTING = """
 # Lowest-order H(curl) solver routing
 
 For large real lowest-order curl-curl magnetostatics prefer **beta-zero AMS-PCG**.
-Use `radia.p1_linear.solve_p1_linear` for linear total-A with constant scalar
-material permeabilities, or `radia.p1_newton.solve_p1_newton` for nonlinear B-H.
+Use `radia.p1_linear.SolveP1Linear` for linear total-A with constant scalar
+material permeabilities, or `radia.p1_newton.SolveP1Newton` for nonlinear B-H.
 These APIs require straight 3D tetrahedra, homogeneous tangential Dirichlet
 conditions and a compatible current load; this route does not add Kelvin,
 periodic, high-order, complex or A-V support. Call outside `ngsolve.TaskManager`:

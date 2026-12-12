@@ -39,7 +39,7 @@ def build_nfs(n_target: int, R: float = 1.0):
     """
     n_theta = max(2, int(math.sqrt(n_target / 4)))
     n_phi = 2 * n_theta
-    centroids, normals, areas = NearFieldSource.spherical_surface_mesh(
+    centroids, normals, areas = NearFieldSource.SphericalSurfaceMesh(
         R, n_theta=n_theta, n_phi=n_phi)
     # Use a magnetic-dipole field as the surface H (analytic + dense)
     m_z = 1.0
@@ -49,7 +49,7 @@ def build_nfs(n_target: int, R: float = 1.0):
     m_dot_r = r_hat[:, 2:3] * m_z
     H_surf = ((3 * m_dot_r * r_hat - np.array([[0, 0, m_z]]))
               / (4 * np.pi * r_safe ** 3))
-    nfs = NearFieldSource.from_surface_mesh(
+    nfs = NearFieldSource.FromSurfaceMesh(
         centroids, normals, areas,
         H=H_surf.astype(np.complex128), omega=0.0)
     return nfs
@@ -74,20 +74,20 @@ def main():
         n_actual = nfs.n_faces
 
         # ---- Python path ---- (warm-up + 3-trial best)
-        nfs.evaluate_static_H(obs[:5], use_cpp=False)
+        nfs.EvaluateStaticMagneticField(obs[:5], use_cpp=False)
         py_times = []
         for _ in range(3):
             t0 = time.perf_counter()
-            H_py = nfs.evaluate_static_H(obs, use_cpp=False)
+            H_py = nfs.EvaluateStaticMagneticField(obs, use_cpp=False)
             py_times.append(time.perf_counter() - t0)
         t_py = min(py_times)
 
         # ---- C++ path ---- (warm-up + 3-trial best)
-        nfs.evaluate_static_H(obs[:5], use_cpp=True)
+        nfs.EvaluateStaticMagneticField(obs[:5], use_cpp=True)
         cpp_times = []
         for _ in range(3):
             t0 = time.perf_counter()
-            H_cpp = nfs.evaluate_static_H(obs, use_cpp=True)
+            H_cpp = nfs.EvaluateStaticMagneticField(obs, use_cpp=True)
             cpp_times.append(time.perf_counter() - t0)
         t_cpp = min(cpp_times)
 

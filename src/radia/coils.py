@@ -15,7 +15,7 @@ Current is in Amperes (Radia ``FilamentCurrent`` convention).  Returned helper f
 (:func:`_loop_axial_field`, :func:`_helmholtz_center_field`) are in Tesla.
 
 Analytical checks (see tests/test_coils.py):
-  * circular_loop on-axis field == single-loop closed form mu0 I R^2 /
+  * CircularLoop on-axis field == single-loop closed form mu0 I R^2 /
     (2 (R^2+z^2)^{3/2}) to <0.05% (nseg=96, convergent in nseg).
   * helmholtz_pair (separation = radius) centre field == (4/5)^{3/2} mu0 I / R
     to <0.05% (nseg=96).
@@ -48,7 +48,7 @@ def _loop_points(center, radius, axis, nseg):
     return pts
 
 
-def circular_loop(center, radius, current, axis="z", nseg=48):
+def CircularLoop(center, radius, current, axis="z", nseg=48):
     """Single circular current loop as a closed ``nseg``-gon filament.
 
     Args:

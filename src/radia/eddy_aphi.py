@@ -76,7 +76,7 @@ class EddyAPhiResult:
         return ng.curl(self.gf_A) * self.scale
 
 
-def solve_eddy_aphi(mesh, *, conductor, source, sink, frequency_hz, sigma,
+def SolveEddyVectorPotentialScalarPotential(mesh, *, conductor, source, sink, frequency_hz, sigma,
                     order=2, mu_r=1.0, outer="outer", condense=True,
                     solver="sparsecholesky", air_sigma_ratio=1e-8,
                     print_dofs=False):
@@ -229,7 +229,7 @@ def terminal_current(mesh, gf_a, gf_v, indicator, *, sigma, omega, region):
                                  mesh, definedon=region))
 
 
-def ohmic_loss(result):
+def OhmicLoss(result):
     """Volume loss ``int |J|^2 / (2 sigma)`` at the rescaled unit current."""
     import ngsolve as ng
 

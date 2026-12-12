@@ -39,15 +39,15 @@ def _python_vs_matlab(d):
     Pall = np.vstack([P, np.array(d["points_in"], float)])
     cases = {
         "rigid": (_cx(d["rigid_total"]),
-                  ac.rigid_sphere_scattering(k, R, P)["total"]),
+                  ac.RigidSphereScattering(k, R, P)["total"]),
         "soft": (_cx(d["soft_total"]),
-                 ac.soft_sphere_scattering(k, R, P)["total"]),
+                 ac.SoftSphereScattering(k, R, P)["total"]),
         "fluid": (_cx(d["fluid_total"]),
-                  ac.fluid_sphere_scattering(k, R, Pall,
+                  ac.FluidSphereScattering(k, R, Pall,
                       interior_wavenumber=d["fluid_k1"],
                       density_ratio=d["fluid_rho"])["total"]),
         "elastic": (_cx(d["elastic_total"])[:len(P)],
-                    ac.elastic_sphere_scattering(k, R, P,
+                    ac.ElasticSphereScattering(k, R, P,
                         longitudinal_speed=d["elastic_cL"],
                         shear_speed=d["elastic_cT"],
                         density_ratio=d["elastic_rho"])["total"]),
@@ -93,7 +93,7 @@ def _analytic_vs_ngsbem(k, R):
     probes = np.array([[r * np.sin(np.deg2rad(t)), 0.0, r * np.cos(np.deg2rad(t))]
                        for r in (1.5, 2.0, 3.0) for t in (30, 60, 90, 120, 150)])
     bem = np.array([complex(pot_cf(mesh(px, py, pz))) for px, py, pz in probes])
-    ana = ac.soft_sphere_scattering(k, R, probes)["scattered"]
+    ana = ac.SoftSphereScattering(k, R, probes)["scattered"]
     den = max(np.max(np.abs(ana)), 1e-30)
     relerr = min(float(np.max(np.abs(bem - ana)) / den),
                  float(np.max(np.abs(-bem - ana)) / den))

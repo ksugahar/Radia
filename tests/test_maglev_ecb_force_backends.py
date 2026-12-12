@@ -40,7 +40,7 @@ def _sampled_case():
 
 def test_hcurl_vim_adapter_uses_the_common_peak_phasor_integrator():
     model, basis, magnetic_flux_density = _sampled_case()
-    force = lorentz.compute_lorentz_force_via_hcurl_vim(
+    force = lorentz.ComputeLorentzForceViaHCurlVolumeIntegralMethod(
         model, basis, magnetic_flux_density, 4.0j, drive=2.5
     )
     current = np.einsum("a,aik->ik", model.coefficients, basis.modes)
@@ -56,7 +56,7 @@ def test_hcurl_vim_adapter_uses_the_common_peak_phasor_integrator():
 
 def test_hcurl_vim_result_records_action_reaction_and_3d_provenance():
     model, basis, magnetic_flux_density = _sampled_case()
-    result = lorentz.compute_lorentz_force_result_via_hcurl_vim(
+    result = lorentz.ComputeLorentzForceResultViaHCurlVolumeIntegralMethod(
         model,
         basis,
         magnetic_flux_density,
@@ -81,7 +81,7 @@ def test_hcurl_vim_result_records_action_reaction_and_3d_provenance():
 
 
 def _verified_call(**kwargs):
-    return lorentz.compute_lorentz_force_via_foster_verified(
+    return lorentz.ComputeLorentzForceViaFosterVerified(
         None,
         np.arange(4.0),
         None,
@@ -98,10 +98,10 @@ def _verified_call(**kwargs):
 
 def test_verified_foster_keeps_a_converged_reduction(monkeypatch):
     monkeypatch.setattr(
-        lorentz, "compute_lorentz_force_via_foster", lambda *a, **k: (0, 0, -1.005)
+        lorentz, "ComputeLorentzForceViaFoster", lambda *a, **k: (0, 0, -1.005)
     )
     monkeypatch.setattr(
-        lorentz, "compute_lorentz_force_via_direct_scalar", lambda *a, **k: (0, 0, -1.0)
+        lorentz, "ComputeLorentzForceViaDirectScalar", lambda *a, **k: (0, 0, -1.0)
     )
     with pytest.warns(RuntimeWarning, match="not a quantitatively validated"):
         result = _verified_call(rtol=0.01)
@@ -116,10 +116,10 @@ def test_verified_foster_falls_back_when_high_frequency_modes_are_insufficient(
     monkeypatch,
 ):
     monkeypatch.setattr(
-        lorentz, "compute_lorentz_force_via_foster", lambda *a, **k: (0, 0, -0.7)
+        lorentz, "ComputeLorentzForceViaFoster", lambda *a, **k: (0, 0, -0.7)
     )
     monkeypatch.setattr(
-        lorentz, "compute_lorentz_force_via_direct_scalar", lambda *a, **k: (0, 0, -1.0)
+        lorentz, "ComputeLorentzForceViaDirectScalar", lambda *a, **k: (0, 0, -1.0)
     )
     with pytest.warns(RuntimeWarning):
         result = _verified_call(rtol=0.01)
@@ -131,10 +131,10 @@ def test_verified_foster_falls_back_when_high_frequency_modes_are_insufficient(
 
 def test_verified_foster_can_fail_loudly_instead_of_falling_back(monkeypatch):
     monkeypatch.setattr(
-        lorentz, "compute_lorentz_force_via_foster", lambda *a, **k: (0, 0, -0.7)
+        lorentz, "ComputeLorentzForceViaFoster", lambda *a, **k: (0, 0, -0.7)
     )
     monkeypatch.setattr(
-        lorentz, "compute_lorentz_force_via_direct_scalar", lambda *a, **k: (0, 0, -1.0)
+        lorentz, "ComputeLorentzForceViaDirectScalar", lambda *a, **k: (0, 0, -1.0)
     )
     with pytest.warns(RuntimeWarning), pytest.raises(RuntimeError, match="did not converge"):
         _verified_call(rtol=0.01, fallback_to_direct=False)
@@ -154,7 +154,7 @@ def test_hcurl_vim_adapter_rejects_incompatible_mode_shape():
         points=np.zeros((2, 3)),
     )
     with pytest.raises(ValueError, match="n_modes"):
-        lorentz.compute_lorentz_force_via_hcurl_vim(
+        lorentz.ComputeLorentzForceViaHCurlVolumeIntegralMethod(
             model, basis, np.zeros((2, 3)), 1.0j
         )
 
@@ -181,7 +181,7 @@ def test_verified_foster_live_high_frequency_falls_back_to_direct_scalar():
             mesh, 20, "outer"
         )
         with pytest.warns(RuntimeWarning):
-            result = lorentz.compute_lorentz_force_via_foster_verified(
+            result = lorentz.ComputeLorentzForceViaFosterVerified(
                 mesh,
                 lam,
                 vecs,

@@ -49,7 +49,7 @@ E2 N2 N3
 .end
 """
     parser = FastHenryParser()
-    parser.parse_string(inp_text)
+    parser.ParseString(inp_text)
 
     summary = parser.get_summary()
 
@@ -83,7 +83,7 @@ E2 N2 N3
     print(f"  Ports: {summary['n_ports']} ({parser.ports[0]})")
 
     # Check frequency
-    freqs = parser.get_frequencies()
+    freqs = parser.GetFrequencies()
     assert freqs is not None
     assert abs(freqs[0] - 1e3) < 1e-6
     assert abs(freqs[-1] - 1e6) < 1e-3
@@ -117,7 +117,7 @@ E2 N3 N4 w=1e-3 h=1e-3 sigma=5.8e7
 .end
 """
     parser = FastHenryParser()
-    parser.parse_string(inp_text)
+    parser.ParseString(inp_text)
 
     # After equiv, E2 should reference N1 instead of N3
     assert parser.segments['E2']['n1'] == 'N1', f"Expected N1, got {parser.segments['E2']['n1']}"
@@ -148,8 +148,8 @@ E1 N1 N2 w=1e-3 h=1e-3 sigma=5.8e7
 
     # Parse and build
     parser = FastHenryParser()
-    parser.parse_string(inp_text)
-    builder_parsed = parser.to_peec_builder()
+    parser.ParseString(inp_text)
+    builder_parsed = parser.ToPEECBuilder()
     topo_parsed = builder_parsed.build_topology()
     solver_parsed = PEECCircuitSolver(topo_parsed)
 
@@ -204,8 +204,8 @@ E2 N1 N2 w=1e-3 h=1e-3 sigma=5.8e7
 """
 
     parser = FastHenryParser()
-    parser.parse_string(inp_text)
-    builder = parser.to_peec_builder()
+    parser.ParseString(inp_text)
+    builder = parser.ToPEECBuilder()
     topo = builder.build_topology()
     solver = PEECCircuitSolver(topo)
 
@@ -258,8 +258,8 @@ E1 N1 N2 w=3e-3 h=3e-3 sigma=5.8e7 nwinc=3 nhinc=3
 
     # Parse and build
     parser = FastHenryParser()
-    parser.parse_string(inp_text)
-    builder_parsed = parser.to_peec_builder()
+    parser.ParseString(inp_text)
+    builder_parsed = parser.ToPEECBuilder()
     topo_parsed = builder_parsed.build_topology()
     solver_parsed = PEECCircuitSolver(topo_parsed)
 
@@ -322,8 +322,8 @@ E4 N4 N5
 """
 
     parser = FastHenryParser()
-    parser.parse_string(inp_text)
-    builder = parser.to_peec_builder()
+    parser.ParseString(inp_text)
+    builder = parser.ToPEECBuilder()
     topo = builder.build_topology()
     solver = PEECCircuitSolver(topo)
 
@@ -364,7 +364,7 @@ E1 N1 N2 w=1e-3 h=1e-3 sigma=5.8e7
 """
 
     parser = FastHenryParser()
-    parser.parse_string(inp_text)
+    parser.ParseString(inp_text)
 
     # Use solve() convenience method
     result = parser.solve()
@@ -414,7 +414,7 @@ E1 N1 N2
 """
 
     parser = FastHenryParser()
-    parser.parse_string(inp_text)
+    parser.ParseString(inp_text)
 
     seg = parser.segments['E1']
     # w=2mm = 0.002m, h=1mm = 0.001m
@@ -452,7 +452,7 @@ h=1e-3 sigma=5.8e7
 """
 
     parser = FastHenryParser()
-    parser.parse_string(inp_text)
+    parser.ParseString(inp_text)
 
     # Check that continuation worked
     assert abs(parser.nodes['N2']['x'] - 0.1) < 1e-10

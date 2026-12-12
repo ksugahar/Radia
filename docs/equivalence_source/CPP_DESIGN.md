@@ -50,7 +50,7 @@ H(r) = (1 / 4π) ∮ [ ∇(1/R) × J_s(r')  -  (n̂(r') · H(r')) ∇(1/R) ] dS(
        where R = |r - r'|,  ∇(1/R)|_r = -(r - r') / R³
 ```
 
-This is exactly what `evaluate_static_H` in the v1 Python module computes, verified to 0.13% error vs analytic dipole on a 6240-panel sphere.
+This is exactly what `EvaluateStaticMagneticField` in the v1 Python module computes, verified to 0.13% error vs analytic dipole on a 6240-panel sphere.
 
 **Cost analysis (direct)**: per observation point r, O(N) operations:
 - N face traversals
@@ -195,7 +195,7 @@ nfs = NearFieldSource.extract_ngsolve(mesh, gf_E=None, gf_H=H_cf,
                                         surface_label="nfs_surface", omega=0)
 
 # Probing — internally delegates to C++ kernels
-H_static = nfs.evaluate_static_H(obs_points)           # → C++ static kernel
+H_static = nfs.EvaluateStaticMagneticField(obs_points)           # → C++ static kernel
 E, H = nfs.evaluate(obs_points, omega=2*pi*1e6)        # → C++ harmonic dyadic kernel
 
 # NGSolve CF wrap (NEW in Phase C):
@@ -204,7 +204,7 @@ gfu.Set(cf_H, definedon=mesh.Materials("outer_air"))   # proper L2 projection
 
 # HACApK acceleration (NEW in Phase D):
 nfs.build_hmatrix(aca_tol=1e-4)
-H_fast = nfs.evaluate_static_H(obs_points)             # automatic, no API change
+H_fast = nfs.EvaluateStaticMagneticField(obs_points)             # automatic, no API change
 ```
 
 ## 5. NGSolve CoefficientFunction wrapper (Phase C)
@@ -325,7 +325,7 @@ These give us a real-world acceptance band per BC, per geometry, per frequency.
 | B | C++ harmonic dyadic kernel | Python harmonic loop kept as fallback. |
 | C | NGSolve CF wrapper, `as_coefficient_function()` exposed | Python paths still callable. |
 | D | HACApK fast path | Direct C++ still callable. |
-| **E** | **Delete Python Stratton-Chu integration code** | **Python `evaluate_static_H` / `evaluate()` become pure facades that always call C++.** |
+| **E** | **Delete Python Stratton-Chu integration code** | **Python `EvaluateStaticMagneticField` / `evaluate()` become pure facades that always call C++.** |
 
 By Phase E the diff is: remove the inner loops in `equivalence_source.py`, keep `NearFieldSource` dataclass + constructors + serialisation as Python (they were always pure-Python convenience anyway). All numerics flow through C++.
 

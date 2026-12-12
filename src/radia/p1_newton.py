@@ -27,7 +27,7 @@ Newton steps), compiled shifted IC(0) CG, or the SPD sparse direct solve.
 Inner tolerances follow the nonlinear residual (inexact Newton) but never go
 below ``0.1 * newton_tolerance * |R_0|``; Armijo backtracking on the residual.
 
-TaskManager: call :func:`solve_p1_newton` **outside** ``ngsolve.TaskManager``.
+TaskManager: call :func:`SolveP1Newton` **outside** ``ngsolve.TaskManager``.
 The native AMS setup refuses to run inside one (it would mutate its hierarchy
 in a parallel region), so this solver owns its parallel regions and raises if
 it is entered inside a TaskManager.
@@ -56,7 +56,7 @@ def _sparsesolv():
     return ssn
 
 
-def lowest_order_gradient(fes):
+def LowestOrderGradient(fes):
     """Discrete gradient H1(order 1) -> lowest-order HCurl, from the edge table.
 
     Equals ``fes.CreateGradient()[0]`` (bit for bit) and is built in parallel
@@ -150,7 +150,7 @@ class ElementCurl:
         """Element curl (ne, 3) of the coefficient vector."""
         return np.einsum("nkj,nj->nk", self.coefficients, coefficients[self.dofs])
 
-    def pull_back(self, loads: np.ndarray) -> np.ndarray:
+    def PullBack(self, loads: np.ndarray) -> np.ndarray:
         """``sum_e w_e C_e^T loads_e`` (loads already carry vol / w factors)."""
         weights = np.einsum("nkj,nk->nj", self.coefficients, loads) * self.weight[:, None]
         return np.bincount(self.dofs.ravel(), weights=weights.ravel(), minlength=self.ndof)
@@ -212,7 +212,7 @@ def _material_numbers(mesh, names) -> np.ndarray:
     return numbers
 
 
-def solve_p1_newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_cf=None,
+def SolveP1Newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_cf=None,
                     current_materials=None, dirichlet="outer", linear_solver="ams",
                     gauge_epsilon=None, beta_zero=None, reuse_hierarchy=True, mixed_precision=None,
                     newton_tolerance=1e-3, field_tolerance=None, max_iterations=40,
@@ -249,7 +249,7 @@ def solve_p1_newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_c
         raise ValueError("Backend must be cpu or gpu")
     device_route = Backend == "gpu"
     if ssn.TaskManagerActive():
-        raise RuntimeError("solve_p1_newton must be called outside ngsolve.TaskManager: the native "
+        raise RuntimeError("SolveP1Newton must be called outside ngsolve.TaskManager: the native "
                            "AMS setup refuses to run inside one; the solver owns its parallel regions")
     if (source_cf is None) == (current_cf is None):
         raise ValueError("give exactly one of source_cf (reduced A) and current_cf (total A)")
@@ -296,7 +296,7 @@ def solve_p1_newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_c
             fes, constant_reluctivity=constant_reluctivity(mesh.ne, iron_numbers))
         timing["element_system_s"] = time.perf_counter() - t0
         t0 = time.perf_counter()
-        gradient = None if device_route else lowest_order_gradient(fes)
+        gradient = None if device_route else LowestOrderGradient(fes)
         timing["gradient_s"] = time.perf_counter() - t0
         t0 = time.perf_counter()
         load = np.zeros(fes.ndof)

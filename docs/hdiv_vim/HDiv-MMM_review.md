@@ -386,7 +386,7 @@ corrected-CAD rerun is the deciding experiment.
 
 ### 2.2 B-H interpolation mismatch
 
-Both routes receive `get_esrf_bh_table(5)` but do not solve the same material
+Both routes receive `GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable(5)` but do not solve the same material
 law between table nodes:
 
 | Route | Interpolant |
@@ -1377,10 +1377,10 @@ at the mesh itself (section 8.12).
 and a node-coincidence survey of the 4768 hosts of the #6 mesh explained the
 remaining negative energy: 512 pairs of geometrically identical boundary faces
 and 832 hanging-node contacts (2:1 transitions).  The reason is the journal
-generator, not Cubit: `export_esrf_cubit_assets` imported the forty
+generator, not Cubit: `ExportEuropeanSynchrotronRadiationFacilityCubitAssets` imported the forty
 partitioned iron solids and meshed them with `scheme auto` plus a `submap`
 retry, but never issued `imprint volume all` / `merge volume all`, although
-the partition was designed (docstring of `build_esrf_cubit_hdiv_iron`) so that
+the partition was designed (docstring of `BuildEuropeanSynchrotronRadiationFacilityCubitHDivIron`) so that
 the exporter drops the shared same-material surfaces -- which it does only for
 merged volumes.  Every constructive interface therefore left the mesh as two
 coincident boundary faces carrying opposite surface charges, and unequal

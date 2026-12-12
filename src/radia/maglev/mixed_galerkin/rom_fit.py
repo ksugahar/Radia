@@ -9,7 +9,7 @@ the EXTERIOR-MATCHED *physical* polarizability-tensor ROM: it fits the verified
 per-frequency 3D HCurl solve (docs/maglev/demos/ellipsoid/
 ellipsoid_alpha_tensor_3d.py, which carries the air reaction dipole, the lift /
 Re[alpha] part), NOT the interior-PEC bulk eigenmodes
-(mixed_galerkin.bulk_foster_via_eigen / bulk_foster_vector_via_eigen).
+(mixed_galerkin.BulkFosterViaEigen / BulkFosterVectorViaEigen).
 
 Why a sample fit: the exterior-matched response of a general 3D isolated
 conductor is not available as a bounded-domain HCurl eigenproblem; only the
@@ -39,7 +39,7 @@ import numpy as np
 from scipy.interpolate import AAA
 from scipy.optimize import nnls
 
-__all__ = ["FosterROM", "passive_foster_fit", "diagonal_tensor_state_space"]
+__all__ = ["FosterROM", "PassiveFosterFit", "DiagonalTensorStateSpace"]
 
 
 class FosterROM:
@@ -90,7 +90,7 @@ class FosterROM:
         return A, B, C, D
 
 
-def passive_foster_fit(s, alpha, *, n_filler=20, max_aaa_terms=24,
+def PassiveFosterFit(s, alpha, *, n_filler=20, max_aaa_terms=24,
                        aaa_rtol=1e-12, prune_rel=1e-4):
     """Fit a passive, stable Foster ROM to samples alpha(s_i).
 
@@ -173,7 +173,7 @@ def passive_foster_fit(s, alpha, *, n_filler=20, max_aaa_terms=24,
     return rom
 
 
-def diagonal_tensor_state_space(roms):
+def DiagonalTensorStateSpace(roms):
     """Block-diagonal MIMO (A, B, C, D) for a diagonal polarizability tensor.
 
     Parameters

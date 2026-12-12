@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 ng = pytest.importorskip("ngsolve")
-from radia.p1_newton import lowest_order_gradient, solve_p1_newton  # noqa: E402
+from radia.p1_newton import LowestOrderGradient, SolveP1Newton  # noqa: E402
 
 MU0 = 4e-7 * np.pi
 TABLE = [[0.0, 0.0], [100.0, 0.6], [400.0, 1.2], [2000.0, 1.6], [20000.0, 1.9]]
@@ -33,17 +33,17 @@ def reduced(mesh, **options):
     settings = dict(source_cf=ng.CF((0.0, 0.0, 0.8)), newton_tolerance=1e-9,
                     field_tolerance=1e-6, observation_points=POINTS)
     settings.update(options)
-    return solve_p1_newton(mesh, TABLE, **settings)
+    return SolveP1Newton(mesh, TABLE, **settings)
 
 
 def test_lowest_order_gradient_is_create_gradient(box_mesh):
     fes = ng.HCurl(box_mesh, order=1, nograds=True, dirichlet="outer")
     reference, _ = fes.CreateGradient()
-    fast = lowest_order_gradient(fes)
+    fast = LowestOrderGradient(fes)
     for a, b in zip(reference.CSR(), fast.CSR()):
         np.testing.assert_array_equal(np.asarray(a), np.asarray(b))
     with pytest.raises(ValueError, match="one HCurl dof per edge"):
-        lowest_order_gradient(ng.HCurl(box_mesh, order=1))
+        LowestOrderGradient(ng.HCurl(box_mesh, order=1))
 
 
 def test_iron_jacobian_needs_the_matching_constant_part(box_mesh):
@@ -85,7 +85,7 @@ def test_linear_law_matches_the_independent_linear_solve(box_mesh):
 
     mu_r = 500.0
     linear_table = [[0.0, 0.0], [10.0, 10.0 * MU0 * mu_r], [1.0e4, 1.0e4 * MU0 * mu_r]]
-    result = solve_p1_newton(box_mesh, linear_table, source_cf=ng.CF((0.0, 0.0, 0.8)),
+    result = SolveP1Newton(box_mesh, linear_table, source_cf=ng.CF((0.0, 0.0, 0.8)),
                              newton_tolerance=1e-10, observation_points=POINTS,
                              linear_solver="direct")
     assert result["stats"]["iterations"] <= 2
@@ -134,15 +134,15 @@ def test_matches_the_validation_lane_on_a_uniform_source(box_mesh):
 def test_total_a_with_a_divergence_free_current(box_mesh):
     options = dict(current_cf=CURRENT, current_materials="coil", newton_tolerance=1e-9,
                    field_tolerance=1e-6, observation_points=POINTS)
-    beta_zero = solve_p1_newton(box_mesh, TABLE, **options)
-    direct = solve_p1_newton(box_mesh, TABLE, linear_solver="direct", **options)
+    beta_zero = SolveP1Newton(box_mesh, TABLE, **options)
+    direct = SolveP1Newton(box_mesh, TABLE, linear_solver="direct", **options)
     assert np.linalg.norm(beta_zero["observation_B_T"]) > 0
     np.testing.assert_allclose(direct["observation_B_T"], beta_zero["observation_B_T"], rtol=1e-4, atol=1e-7)
 
 
 def test_incompatible_current_fails_loudly_when_ungauged(box_mesh):
     with pytest.raises(ValueError, match="orthogonal to the discrete gradients"):
-        solve_p1_newton(box_mesh, TABLE, current_cf=ng.CF((1e6, 0.0, 0.0)), current_materials="coil")
+        SolveP1Newton(box_mesh, TABLE, current_cf=ng.CF((1e6, 0.0, 0.0)), current_materials="coil")
 
 
 def test_refuses_to_run_inside_a_taskmanager(box_mesh):
@@ -154,7 +154,7 @@ def test_non_convergence_and_bad_arguments_raise(box_mesh):
     with pytest.raises(RuntimeError, match="did not converge"):
         reduced(box_mesh, max_iterations=1, newton_tolerance=1e-12)
     with pytest.raises(ValueError, match="exactly one"):
-        solve_p1_newton(box_mesh, TABLE)
+        SolveP1Newton(box_mesh, TABLE)
     with pytest.raises(ValueError, match="gauge_epsilon > 0"):
         reduced(box_mesh, linear_solver="direct", gauge_epsilon=0.0)
 

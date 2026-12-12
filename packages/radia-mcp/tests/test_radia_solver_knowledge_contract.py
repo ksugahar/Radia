@@ -200,8 +200,8 @@ def test_lowest_order_ams_routing_is_discoverable_and_bounded():
     ):
         assert text.count("# Lowest-order H(curl) solver routing") == 1
         assert "beta-zero AMS-PCG" in text
-        assert "radia.p1_linear.solve_p1_linear" in text
-        assert "radia.p1_newton.solve_p1_newton" in text
+        assert "radia.p1_linear.SolveP1Linear" in text
+        assert "radia.p1_newton.SolveP1Newton" in text
         assert "straight 3D tetrahedra" in text
         assert "compatible current load" in text
         assert "outside `ngsolve.TaskManager`" in text
@@ -209,7 +209,7 @@ def test_lowest_order_ams_routing_is_discoverable_and_bounded():
         assert "use_abmc=False" in text and "per iteration" in text
         assert "whole-solve guarantee" in text
     route = pick_a_solver("magnetostatic_hcurl")
-    assert "solve_p1_linear" in route and "solve_p1_newton" in route
+    assert "SolveP1Linear" in route and "SolveP1Newton" in route
     assert "beta-zero AMS-PCG" in route and "outside TaskManager" in route
     assert "gradient kernel" in route and "real SPD" not in route
     assert "No complex/high-order/periodic extension" in route

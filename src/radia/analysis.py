@@ -123,11 +123,11 @@ class MultiPortResult(AnalysisResult):
         self.analysis_type = AnalysisType.FREQUENCY
         self.solver_type = SolverType.PEEC
 
-    def get_Z(self, i: int, j: int) -> np.ndarray:
+    def GetImpedanceMatrix(self, i: int, j: int) -> np.ndarray:
         """Get Z_ij parameter vs frequency."""
         return self.Z_matrix[:, i, j]
 
-    def get_Y(self) -> np.ndarray:
+    def GetAdmittanceMatrix(self) -> np.ndarray:
         """Get Y-parameters (Y = inv(Z)).
 
         A singular Z at some frequency has no defined admittance: that row is
@@ -148,7 +148,7 @@ class MultiPortResult(AnalysisResult):
                 Y[i] = np.nan
         return Y
 
-    def get_S(self, Z0: float = 50.0) -> np.ndarray:
+    def GetScatteringMatrix(self, Z0: float = 50.0) -> np.ndarray:
         """
         Get S-parameters (for RF applications).
 
@@ -210,7 +210,7 @@ class AnalysisSolver(ABC):
         pass
 
     @abstractmethod
-    def solve_static(self) -> StaticResult:
+    def SolveStatic(self) -> StaticResult:
         """Perform static (DC) analysis."""
         pass
 
@@ -220,7 +220,7 @@ class AnalysisSolver(ABC):
         pass
 
     @abstractmethod
-    def solve_transient(self, time: np.ndarray,
+    def SolveTransient(self, time: np.ndarray,
                         excitation: Callable[[float], float]) -> TransientResult:
         """Perform transient analysis."""
         pass
@@ -312,18 +312,18 @@ class PEECAnalysisSolver(AnalysisSolver):
         self._M_LS = np.asarray(M_LS) if M_LS is not None else None
         self._is_built = False
 
-    def set_reduction_order(self, order: int):
+    def SetReductionOrder(self, order: int):
         """Set the PRIMA Krylov dimension used by build()."""
         if int(order) != order or order < 1:
             raise ValueError("reduction order must be a positive integer")
         self._reduction_order = int(order)
         self._is_built = False
 
-    def set_conductivity(self, sigma: float):
+    def SetConductivity(self, sigma: float):
         """Set conductor conductivity [S/m]."""
         self._sigma = sigma
 
-    def set_skin_effect_model(self, use_dowell: bool = True,
+    def SetSkinEffectModel(self, use_dowell: bool = True,
                                width: Optional[float] = None,
                                height: Optional[float] = None):
         """
@@ -338,7 +338,7 @@ class PEECAnalysisSolver(AnalysisSolver):
         self._conductor_width = width
         self._conductor_height = height
 
-    def set_mqs_mode(self, use_mqs: bool = True):
+    def SetMagnetoquasistaticMode(self, use_mqs: bool = True):
         """
         Set MQS (Magneto-Quasi-Static) mode.
 
@@ -351,7 +351,7 @@ class PEECAnalysisSolver(AnalysisSolver):
         """
         self._use_mqs = use_mqs
 
-    def set_loop_star_matrices(self,
+    def SetLoopStarMatrices(self,
                                 L_LL: np.ndarray, R_LL: np.ndarray,
                                 L_LS: Optional[np.ndarray] = None,
                                 L_SS: Optional[np.ndarray] = None,
@@ -448,7 +448,7 @@ class PEECAnalysisSolver(AnalysisSolver):
         self._is_built = True
         return True
 
-    def solve_static(self) -> StaticResult:
+    def SolveStatic(self) -> StaticResult:
         """
         Perform static (DC) analysis.
 
@@ -604,7 +604,7 @@ class PEECAnalysisSolver(AnalysisSolver):
 
         return R_ac + 1j * omega * L_ac
 
-    def solve_frequency_loop_star(self, frequencies: np.ndarray) -> FrequencyResult:
+    def SolveFrequencyLoopStar(self, frequencies: np.ndarray) -> FrequencyResult:
         """
         Perform frequency response analysis using Loop-Star decomposition.
 
@@ -634,7 +634,7 @@ class PEECAnalysisSolver(AnalysisSolver):
         # Check if Loop-Star matrices are set
         if self._L_LL is None or self._R_LL is None:
             raise ValueError(
-                "Loop-Star matrices not set. Call set_loop_star_matrices() first.")
+                "Loop-Star matrices not set. Call SetLoopStarMatrices() first.")
 
         frequencies = np.asarray(frequencies)
         n_freq = len(frequencies)
@@ -870,7 +870,7 @@ class PEECAnalysisSolver(AnalysisSolver):
     # Multi-Port Analysis for WPT (Wireless Power Transfer)
     # =========================================================================
 
-    def set_multiport_matrices(self,
+    def SetMultiportMatrices(self,
                                 L_matrix: np.ndarray,
                                 R_matrix: np.ndarray,
                                 port_indices: Optional[List[List[int]]] = None):
@@ -910,7 +910,7 @@ class PEECAnalysisSolver(AnalysisSolver):
 
         self._is_built = False
 
-    def solve_frequency_multiport(self, frequencies: np.ndarray) -> 'MultiPortResult':
+    def SolveFrequencyMultiport(self, frequencies: np.ndarray) -> 'MultiPortResult':
         """
         Perform multi-port frequency response analysis.
 
@@ -937,7 +937,7 @@ class PEECAnalysisSolver(AnalysisSolver):
         t_start = time_module.time()
 
         if self._L is None or self._R is None:
-            raise ValueError("Matrices not set. Call set_multiport_matrices() first.")
+            raise ValueError("Matrices not set. Call SetMultiportMatrices() first.")
 
         frequencies = np.asarray(frequencies)
         n_freq = len(frequencies)
@@ -1051,7 +1051,7 @@ class PEECAnalysisSolver(AnalysisSolver):
             power_transfer_efficiency=eta
         )
 
-    def solve_transient(self, time: np.ndarray,
+    def SolveTransient(self, time: np.ndarray,
                         excitation: Callable[[float], float],
                         v_or_i: str = 'v') -> TransientResult:
         """
@@ -1133,7 +1133,7 @@ class UnifiedAnalysis:
         >>> analysis = UnifiedAnalysis()
         >>>
         >>> # Set PEEC model
-        >>> analysis.set_peec_model(L, R)
+        >>> analysis.SetPEECModel(L, R)
         >>>
         >>> # Static analysis
         >>> result = analysis.static()
@@ -1153,7 +1153,7 @@ class UnifiedAnalysis:
         self._solver = PEECAnalysisSolver()
         self._is_configured = False
 
-    def set_peec_model(self, L: np.ndarray, R: np.ndarray,
+    def SetPEECModel(self, L: np.ndarray, R: np.ndarray,
                        P: Optional[np.ndarray] = None,
                        M_LS: Optional[np.ndarray] = None,
                        reduction_order: int = 5):
@@ -1168,10 +1168,10 @@ class UnifiedAnalysis:
             reduction_order: PRIMA Krylov dimension (default: 5)
         """
         self._solver.set_peec_matrices(L, R, P, M_LS)
-        self._solver.set_reduction_order(reduction_order)
+        self._solver.SetReductionOrder(reduction_order)
         self._is_configured = True
 
-    def set_skin_effect(self, sigma: float = 5.8e7,
+    def SetSkinEffect(self, sigma: float = 5.8e7,
                         use_dowell: bool = True,
                         conductor_height: Optional[float] = None):
         """
@@ -1182,14 +1182,14 @@ class UnifiedAnalysis:
             use_dowell: Use Dowell formula (default: True)
             conductor_height: Conductor height for Dowell [m]
         """
-        self._solver.set_conductivity(sigma)
-        self._solver.set_skin_effect_model(use_dowell, height=conductor_height)
+        self._solver.SetConductivity(sigma)
+        self._solver.SetSkinEffectModel(use_dowell, height=conductor_height)
 
     def static(self) -> StaticResult:
         """Perform static (DC) analysis."""
         if not self._is_configured:
-            raise RuntimeError("Model not configured. Call set_peec_model() first.")
-        return self._solver.solve_static()
+            raise RuntimeError("Model not configured. Call SetPEECModel() first.")
+        return self._solver.SolveStatic()
 
     def frequency_sweep(self, frequencies: np.ndarray) -> FrequencyResult:
         """
@@ -1202,7 +1202,7 @@ class UnifiedAnalysis:
             FrequencyResult with impedance, resistance, reactance, inductance
         """
         if not self._is_configured:
-            raise RuntimeError("Model not configured. Call set_peec_model() first.")
+            raise RuntimeError("Model not configured. Call SetPEECModel() first.")
         return self._solver.solve_frequency(frequencies)
 
     def transient(self, time: np.ndarray,
@@ -1220,16 +1220,16 @@ class UnifiedAnalysis:
             TransientResult with time, current, voltage, flux, power
         """
         if not self._is_configured:
-            raise RuntimeError("Model not configured. Call set_peec_model() first.")
+            raise RuntimeError("Model not configured. Call SetPEECModel() first.")
 
         v_or_i = 'v' if excitation_type.lower().startswith('v') else 'i'
-        return self._solver.solve_transient(time, excitation, v_or_i)
+        return self._solver.SolveTransient(time, excitation, v_or_i)
 
     # =========================================================================
     # Loop-Star Decomposition Methods
     # =========================================================================
 
-    def set_loop_star_model(self,
+    def SetLoopStarModel(self,
                             L_LL: np.ndarray, R_LL: np.ndarray,
                             L_LS: Optional[np.ndarray] = None,
                             L_SS: Optional[np.ndarray] = None,
@@ -1256,12 +1256,12 @@ class UnifiedAnalysis:
             R_SS: Star-Star resistance [Ohm] (optional)
             P_SS: Star-Star potential coefficient [1/F] (optional)
         """
-        self._solver.set_loop_star_matrices(
+        self._solver.SetLoopStarMatrices(
             L_LL, R_LL, L_LS, L_SS, R_LS, R_SS, P_SS
         )
         self._is_configured = True
 
-    def set_mqs_mode(self, use_mqs: bool = True):
+    def SetMagnetoquasistaticMode(self, use_mqs: bool = True):
         """
         Set MQS (Magneto-Quasi-Static) mode.
 
@@ -1272,9 +1272,9 @@ class UnifiedAnalysis:
         Parameters:
             use_mqs: If True, solve Loop equations only
         """
-        self._solver.set_mqs_mode(use_mqs)
+        self._solver.SetMagnetoquasistaticMode(use_mqs)
 
-    def frequency_sweep_loop_star(self, frequencies: np.ndarray) -> FrequencyResult:
+    def FrequencySweepLoopStar(self, frequencies: np.ndarray) -> FrequencyResult:
         """
         Perform frequency response using Loop-Star decomposition.
 
@@ -1291,14 +1291,14 @@ class UnifiedAnalysis:
             FrequencyResult with impedance Z(f)
         """
         if not self._is_configured:
-            raise RuntimeError("Model not configured. Call set_loop_star_model() first.")
-        return self._solver.solve_frequency_loop_star(frequencies)
+            raise RuntimeError("Model not configured. Call SetLoopStarModel() first.")
+        return self._solver.SolveFrequencyLoopStar(frequencies)
 
     # =========================================================================
     # Multi-Port Analysis for WPT
     # =========================================================================
 
-    def set_multiport_model(self,
+    def SetMultiportModel(self,
                             L_matrix: np.ndarray,
                             R_matrix: np.ndarray,
                             port_indices: Optional[List[List[int]]] = None):
@@ -1319,12 +1319,12 @@ class UnifiedAnalysis:
         Example for simple 2-coil WPT:
             >>> L1, L2, M = 10e-6, 10e-6, 5e-6  # 10 uH each, 5 uH mutual
             >>> R1, R2 = 0.1, 0.1  # 0.1 Ohm each
-            >>> analysis.set_multiport_model(
+            >>> analysis.SetMultiportModel(
             ...     L_matrix=np.array([[L1, M], [M, L2]]),
             ...     R_matrix=np.array([[R1, 0], [0, R2]])
             ... )
         """
-        self._solver.set_multiport_matrices(L_matrix, R_matrix, port_indices)
+        self._solver.SetMultiportMatrices(L_matrix, R_matrix, port_indices)
         self._is_configured = True
 
     def frequency_sweep_multiport(self, frequencies: np.ndarray) -> MultiPortResult:
@@ -1350,10 +1350,10 @@ class UnifiedAnalysis:
             >>> print(f"Max eta = {np.max(result.power_transfer_efficiency)*100:.1f}%")
         """
         if not self._is_configured:
-            raise RuntimeError("Model not configured. Call set_multiport_model() first.")
-        return self._solver.solve_frequency_multiport(frequencies)
+            raise RuntimeError("Model not configured. Call SetMultiportModel() first.")
+        return self._solver.SolveFrequencyMultiport(frequencies)
 
-    def find_resonant_frequency(self, L: float, C: float) -> float:
+    def FindResonantFrequency(self, L: float, C: float) -> float:
         """
         Calculate resonant frequency for LC compensation.
 
@@ -1366,7 +1366,7 @@ class UnifiedAnalysis:
         """
         return 1.0 / (2.0 * np.pi * np.sqrt(L * C))
 
-    def design_compensation_capacitor(self, L: float, f_res: float) -> float:
+    def DesignCompensationCapacitor(self, L: float, f_res: float) -> float:
         """
         Design compensation capacitor for WPT at target frequency.
 

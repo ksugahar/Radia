@@ -42,7 +42,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _references.cube3d_foster import Y_DC_cube3d
 
-from radia.maglev.mixed_galerkin.rom_fit import passive_foster_fit
+from radia.maglev.mixed_galerkin.rom_fit import PassiveFosterFit
 
 SIGMA = 5.8e7
 MU = 4 * math.pi * 1e-7
@@ -105,10 +105,10 @@ def sample_band(f_min=F_MIN_HZ, f_max=F_MAX_HZ, n=N_SAMPLES):
 # --------------------------------------------------------------------------
 def foster_realisation(n_filler=N_FILLER):
     """Passive Foster form Y(s) ~ a_inf + sum_k g_k / (1 + s tau_k) of the
-    sampled band.  The dominant poles come from AAA inside passive_foster_fit,
+    sampled band.  The dominant poles come from AAA inside PassiveFosterFit,
     the diffusive tail from log-spaced filler poles, the residues from NNLS."""
     f, s, Y = sample_band()
-    rom = passive_foster_fit(s, Y, n_filler=n_filler)
+    rom = PassiveFosterFit(s, Y, n_filler=n_filler)
     tau = np.asarray(rom.tau_n, dtype=float)
     g = np.asarray(rom.g_n, dtype=float)
     a_inf = float(rom.alpha_inf)
@@ -266,7 +266,7 @@ def summary() -> dict:
                    "(Talbot) of Y_mixed(s)/s on 1e-8..1e-1 s"),
         "realisation": ("passive Foster: real negative poles (dominant from AAA, "
                         "log-spaced filler), non-negative residues by NNLS; "
-                        "radia.maglev.mixed_galerkin.rom_fit.passive_foster_fit"),
+                        "radia.maglev.mixed_galerkin.rom_fit.PassiveFosterFit"),
         "sample_band_Hz": [F_MIN_HZ, F_MAX_HZ],
         "n_samples": N_SAMPLES,
         "n_filler_requested": N_FILLER,

@@ -998,9 +998,9 @@ from fasthenry_parser import FastHenryParser
 parser = FastHenryParser()
 
 # Parse from file or string
-parser.parse_file('inductor.inp')
+parser.ParseFile('inductor.inp')
 # or:
-parser.parse_string("""
+parser.ParseString("""
 .Units mm
 .default sigma=5.8e7
 
@@ -1016,10 +1016,10 @@ E1 N1 N2 w=1 h=1 nwinc=3 nhinc=3
 
 # Inspect model
 print(parser.get_summary())
-freqs = parser.get_frequencies()
+freqs = parser.GetFrequencies()
 
 # Convert to PEECBuilder
-builder = parser.to_peec_builder()
+builder = parser.ToPEECBuilder()
 topo = builder.build_topology()
 
 # Or one-step solve

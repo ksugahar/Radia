@@ -109,13 +109,13 @@ class DielectricSolver:
         >>>
         >>> # Create solver
         >>> solver = DielectricSolver()
-        >>> solver.add_dielectric(mesh, name='sphere')
+        >>> solver.AddDielectric(mesh, name='sphere')
         >>>
         >>> # Build P-matrix
         >>> solver.build()
         >>>
         >>> # Get P-matrix for Loop-Star integration
-        >>> P_dd = solver.get_P_matrix()
+        >>> P_dd = solver.GetPMatrix()
     """
 
     def __init__(self):
@@ -125,7 +125,7 @@ class DielectricSolver:
         self._is_built = False
         self._n_total = 0  # Total number of DOFs
 
-    def add_dielectric(self, mesh: DielectricMesh, name: str = 'default'):
+    def AddDielectric(self, mesh: DielectricMesh, name: str = 'default'):
         """
         Add a dielectric body to the solver.
 
@@ -261,7 +261,7 @@ class DielectricSolver:
 
         self._is_built = True
 
-    def get_P_matrix(self) -> np.ndarray:
+    def GetPMatrix(self) -> np.ndarray:
         """
         Get the P-matrix for Loop-Star integration.
 
@@ -276,7 +276,7 @@ class DielectricSolver:
             raise RuntimeError("Solver not built. Call build() first.")
         return self._P
 
-    def get_capacitance_matrix(self) -> np.ndarray:
+    def GetCapacitanceMatrix(self) -> np.ndarray:
         """
         Get the capacitance matrix C = inv(P).
 
@@ -290,7 +290,7 @@ class DielectricSolver:
             raise RuntimeError("Solver not built. Call build() first.")
         return np.linalg.inv(self._P)
 
-    def solve_static(self, V_boundary: np.ndarray) -> Tuple[np.ndarray, float]:
+    def SolveStatic(self, V_boundary: np.ndarray) -> Tuple[np.ndarray, float]:
         """
         Solve for surface charge given boundary potentials.
 
@@ -316,7 +316,7 @@ class DielectricSolver:
 
         return sigma, total_charge
 
-def create_sphere_mesh(center: np.ndarray, radius: float,
+def CreateSphereMesh(center: np.ndarray, radius: float,
                        n_theta: int = 10, n_phi: int = 20) -> DielectricMesh:
     """
     Create a triangular mesh for a sphere surface.
@@ -366,7 +366,7 @@ def create_sphere_mesh(center: np.ndarray, radius: float,
     return DielectricMesh(vertices, triangles)
 
 
-def create_box_mesh(center: np.ndarray, size: np.ndarray,
+def CreateBoxMesh(center: np.ndarray, size: np.ndarray,
                     n_div: int = 5) -> DielectricMesh:
     """
     Create a triangular mesh for a box surface.
@@ -508,7 +508,7 @@ class UnifiedSurfaceSolver:
         self._conductor_width = None   # Conductor width for Dowell [m]
         self._mu_conductor = 4.0 * np.pi * 1e-7  # Permeability of conductor
 
-    def set_conductor_loop(self, L: np.ndarray, R: np.ndarray):
+    def SetConductorLoop(self, L: np.ndarray, R: np.ndarray):
         """
         Set conductor Loop matrices.
 
@@ -528,7 +528,7 @@ class UnifiedSurfaceSolver:
         self._R_LL = np.asarray(R)
         self._n_loops = L.shape[0]
 
-    def set_conductor_star(self, P_cc: np.ndarray,
+    def SetConductorStar(self, P_cc: np.ndarray,
                            L_Lc: Optional[np.ndarray] = None):
         """
         Set conductor Star (charge) matrices.
@@ -547,7 +547,7 @@ class UnifiedSurfaceSolver:
         self._n_stars_c = P_cc.shape[0]
         self._L_Lc = np.asarray(L_Lc) if L_Lc is not None else None
 
-    def set_dielectric_star(self, P_dd: np.ndarray,
+    def SetDielectricStar(self, P_dd: np.ndarray,
                             P_cd: Optional[np.ndarray] = None):
         """
         Set dielectric Star matrices.
@@ -581,7 +581,7 @@ class UnifiedSurfaceSolver:
         self._n_magnetic = N.shape[0]
         self._L_Lm = np.asarray(L_Lm) if L_Lm is not None else None
 
-    def set_skin_effect(self, sigma: float = 5.8e7,
+    def SetSkinEffect(self, sigma: float = 5.8e7,
                         model: str = 'dowell',
                         conductor_height: Optional[float] = None,
                         conductor_width: Optional[float] = None,
@@ -1025,7 +1025,7 @@ class CombinedLoopStarDielectric:
         self._L_Ld = None  # Loop-dielectric coupling (usually zero)
         self._n_stars_d = 0
 
-    def set_loop_matrices(self, L_LL: np.ndarray, R_LL: np.ndarray,
+    def SetLoopMatrices(self, L_LL: np.ndarray, R_LL: np.ndarray,
                           L_Lc: Optional[np.ndarray] = None):
         """Set Loop (inductive) matrices from PEEC."""
         self._L_LL = np.asarray(L_LL)
@@ -1033,12 +1033,12 @@ class CombinedLoopStarDielectric:
         self._n_loops = L_LL.shape[0]
         self._L_Lc = np.asarray(L_Lc) if L_Lc is not None else None
 
-    def set_conductor_star(self, P_cc: np.ndarray):
+    def SetConductorStar(self, P_cc: np.ndarray):
         """Set conductor Star (capacitive) P-matrix."""
         self._P_cc = np.asarray(P_cc)
         self._n_stars_c = P_cc.shape[0]
 
-    def set_dielectric_star(self, P_dd: np.ndarray,
+    def SetDielectricStar(self, P_dd: np.ndarray,
                             P_cd: Optional[np.ndarray] = None):
         """
         Set dielectric Star P-matrices.

@@ -152,20 +152,20 @@ def demo_simple_loop_star():
 
     # Create analysis object
     analysis = UnifiedAnalysis()
-    analysis.set_loop_star_model(L_LL, R_LL, L_LS, L_SS, P_SS=P_SS)
+    analysis.SetLoopStarModel(L_LL, R_LL, L_LS, L_SS, P_SS=P_SS)
 
     # Frequency sweep: 1 Hz to 100 MHz
     frequencies = np.logspace(0, 8, 300)
 
     # Compare MQS mode (Loop-only) vs Full Loop-Star
     print("\n--- MQS Mode (Loop-only) ---")
-    analysis.set_mqs_mode(True)
-    result_mqs = analysis.frequency_sweep_loop_star(frequencies)
+    analysis.SetMagnetoquasistaticMode(True)
+    result_mqs = analysis.FrequencySweepLoopStar(frequencies)
     print(f"Computation time: {result_mqs.computation_time*1000:.2f} ms")
 
     print("\n--- Full Loop-Star Mode ---")
-    analysis.set_mqs_mode(False)
-    result_full = analysis.frequency_sweep_loop_star(frequencies)
+    analysis.SetMagnetoquasistaticMode(False)
+    result_full = analysis.FrequencySweepLoopStar(frequencies)
     print(f"Computation time: {result_full.computation_time*1000:.2f} ms")
 
     # Print some key values
@@ -251,18 +251,18 @@ def demo_multi_turn_coil():
 
     # Create analysis object
     analysis = UnifiedAnalysis()
-    analysis.set_loop_star_model(L_LL, R_LL, L_LS, L_SS, P_SS=P_SS)
+    analysis.SetLoopStarModel(L_LL, R_LL, L_LS, L_SS, P_SS=P_SS)
 
     # Frequency sweep
     frequencies = np.logspace(0, 9, 400)
 
     # MQS mode (Loop-only)
-    analysis.set_mqs_mode(True)
-    result_mqs = analysis.frequency_sweep_loop_star(frequencies)
+    analysis.SetMagnetoquasistaticMode(True)
+    result_mqs = analysis.FrequencySweepLoopStar(frequencies)
 
     # Full Loop-Star
-    analysis.set_mqs_mode(False)
-    result_full = analysis.frequency_sweep_loop_star(frequencies)
+    analysis.SetMagnetoquasistaticMode(False)
+    result_full = analysis.FrequencySweepLoopStar(frequencies)
 
     # Find self-resonant frequency (SRF) where phase crosses zero
     phase_full = np.angle(result_full.impedance) * 180 / np.pi

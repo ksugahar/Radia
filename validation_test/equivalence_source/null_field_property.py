@@ -73,10 +73,10 @@ def dipole_H(points: np.ndarray, m_vec: np.ndarray) -> np.ndarray:
 
 def build_nfs(R_surface: float, n_theta: int, n_phi: int,
               m_vec: np.ndarray) -> NearFieldSource:
-    centroids, normals, areas = NearFieldSource.spherical_surface_mesh(
+    centroids, normals, areas = NearFieldSource.SphericalSurfaceMesh(
         R=R_surface, n_theta=n_theta, n_phi=n_phi)
     H_surf = dipole_H(centroids, m_vec)
-    return NearFieldSource.from_surface_mesh(
+    return NearFieldSource.FromSurfaceMesh(
         centroids, normals, areas, E=None, H=H_surf, omega=0.0)
 
 
@@ -122,7 +122,7 @@ def main():
     print(f"  {len(obs_ext)} obs points at |r| = "
           f"{[f'{r:.2f}' for r in np.linalg.norm(obs_ext, axis=1)]}")
     t0 = time.perf_counter()
-    H_ext_rec = nfs.evaluate_static_H(obs_ext)
+    H_ext_rec = nfs.EvaluateStaticMagneticField(obs_ext)
     t_ext = time.perf_counter() - t0
     H_ext_true = dipole_H(obs_ext, m_vec)
     rel_err_ext = np.linalg.norm(H_ext_rec - H_ext_true, axis=1) \
@@ -141,7 +141,7 @@ def main():
     print(f"\n=== INTERIOR null-field check (must reconstruct ~ 0) ===")
     print(f"  {len(obs_int)} obs points at |r| = "
           f"{[f'{r:.2f}' for r in np.linalg.norm(obs_int, axis=1)]}")
-    H_int_rec = nfs.evaluate_static_H(obs_int)
+    H_int_rec = nfs.EvaluateStaticMagneticField(obs_int)
     H_int_true = dipole_H(obs_int, m_vec)
     # Ratio: |H_reconstructed| / |H_true_dipole_at_interior|
     # Should be SMALL because the surface integral is supposed to cancel

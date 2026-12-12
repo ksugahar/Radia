@@ -1,7 +1,7 @@
 """FSI convergence to the analytic Faran elastic sphere (radia.acoustics.fsi).
 
 The DtN-coupled elastic-sphere scattered field converges to the analytic Faran
-series (elastic_sphere_scattering) under mesh refinement; the NGSolve P2 interior
+series (ElasticSphereScattering) under mesh refinement; the NGSolve P2 interior
 converges ~O(h^2), much faster than P1 ~O(h).  Run as a script to (re)write
 fsi_convergence_results.json.
 """
@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 from ngsolve import TaskManager
 
-from radia.acoustics import elastic_sphere_scattering, fsi
+from radia.acoustics import ElasticSphereScattering, fsi
 
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "fsi_convergence_results.json"
@@ -32,14 +32,14 @@ def _rel(a, b):
 
 def _sweep():
     with TaskManager():
-        far = elastic_sphere_scattering(K, R, OBS, longitudinal_speed=MAT["cL"],
+        far = ElasticSphereScattering(K, R, OBS, longitudinal_speed=MAT["cL"],
                                         shear_speed=MAT["cT"], density_ratio=MAT["rho_s"])["scattered"]
         errs = {1: [], 2: []}
         ndof = {1: [], 2: []}
         for h in MAXH:
             mesh = fsi.sphere_mesh(R, maxh=h)
             for p in (1, 2):
-                s = fsi.fsi_dtn_solve(mesh, K, cL=MAT["cL"], cT=MAT["cT"],
+                s = fsi.FluidStructureInteractionDirichletToNeumannSolve(mesh, K, cL=MAT["cL"], cT=MAT["cT"],
                                       rho_s=MAT["rho_s"], order=p, obs=OBS)
                 errs[p].append(_rel(s["scattered"], far))
                 ndof[p].append(s["ndof_u"])
@@ -65,7 +65,7 @@ def _write_results():
     out = {
         "schema": "radia.acoustics.fsi-convergence.v1",
         "generated_at_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "problem": {"radius": R, "wavenumber": K, "exterior": "spherical_dtn", **MAT},
+        "problem": {"radius": R, "wavenumber": K, "exterior": "SphericalDirichletToNeumann", **MAT},
         "maxh": MAXH,
         "rel_error_vs_faran": {"P1": errs[1], "P2": errs[2]},
         "ndof_interior": {"P1": ndof[1], "P2": ndof[2]},

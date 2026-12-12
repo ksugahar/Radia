@@ -40,15 +40,15 @@ SIGMA_CU = 5.8e7
 
 def test_wedge_function_special_values():
     """W(pi/2) = 4/pi (right angle), W(pi) = 0 (flat), W(3pi/2) = -4/pi (re-entrant)."""
-    assert A.wedge_function(math.pi / 2) == pytest.approx(4.0 / math.pi, rel=1e-12)
-    assert A.wedge_function(math.pi * (1 - 1e-9)) == pytest.approx(0.0, abs=1e-5)
-    assert A.wedge_function(3 * math.pi / 2) == pytest.approx(-4.0 / math.pi, rel=1e-12)
+    assert A.WedgeFunction(math.pi / 2) == pytest.approx(4.0 / math.pi, rel=1e-12)
+    assert A.WedgeFunction(math.pi * (1 - 1e-9)) == pytest.approx(0.0, abs=1e-5)
+    assert A.WedgeFunction(3 * math.pi / 2) == pytest.approx(-4.0 / math.pi, rel=1e-12)
 
 
 def test_K_SIBC_total_formula():
     """K_SIBC = S sqrt(sigma/mu)."""
     S = 6.0e-4
-    assert A.K_SIBC_total(S, SIGMA_CU, MU0) == pytest.approx(
+    assert A.ComputeTotalLeadingSIBCCoefficient(S, SIGMA_CU, MU0) == pytest.approx(
         S * math.sqrt(SIGMA_CU / MU0), rel=1e-12
     )
 
@@ -61,7 +61,7 @@ def test_c1_polyhedral_cube_closed_form():
     """
     L = 5e-3
     edges = [(L, math.pi / 2)] * 12
-    c1 = A.c1_polyhedral(edges, MU0)
+    c1 = A.ComputePolyhedralLeadingCoefficient(edges, MU0)
     closed = -16.0 * (3 * L) / (math.pi * MU0)
     assert c1 == pytest.approx(closed, rel=1e-12)
 
@@ -72,9 +72,9 @@ def test_alpha_pec_high_frequency_limit():
     lam = np.array([10.0, 40.0, 90.0])
     tau = MU0 * SIGMA_CU / lam
     g_n = np.array([SIGMA_CU * V * 0.30, SIGMA_CU * V * 0.10, SIGMA_CU * V * 0.05])
-    K = A.K_SIBC_total(6e-4, SIGMA_CU, MU0)
+    K = A.ComputeTotalLeadingSIBCCoefficient(6e-4, SIGMA_CU, MU0)
     c1 = -6.08e4
-    a_hi = A.alpha_from_Y(A.Y_mixed(1j * 2 * math.pi * 1e12, lam, tau, g_n, K, c1),
+    a_hi = A.ComputePolarizabilityFromAdmittance(A.Y_mixed(1j * 2 * math.pi * 1e12, lam, tau, g_n, K, c1),
                           V, SIGMA_CU)
     assert (a_hi / V).real == pytest.approx(1.0, abs=2e-3)
     assert abs((a_hi / V).imag) < 1e-2
@@ -86,10 +86,10 @@ def test_state_space_lti_matches_closed_form_Y():
     lam = np.array([10.0, 40.0, 90.0])
     tau = MU0 * SIGMA_CU / lam
     g_n = np.array([SIGMA_CU * V * 0.30, SIGMA_CU * V * 0.10, SIGMA_CU * V * 0.05])
-    K = A.K_SIBC_total(6e-4, SIGMA_CU, MU0)
+    K = A.ComputeTotalLeadingSIBCCoefficient(6e-4, SIGMA_CU, MU0)
     c1 = -6.08e4
 
-    A_, B_, C_, D_, n_f, n_w, n_i = EX.build_state_space(
+    A_, B_, C_, D_, n_f, n_w, n_i = EX.BuildStateSpace(
         g_n, tau, V, SIGMA_CU, K, c1, n_warburg_rungs=40
     )
     assert n_f == len(g_n)
@@ -123,7 +123,7 @@ def test_cube_cad_topology_c1():
 
     L = 5e-3
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(L, L, L))
-    c1, L_total, n_edges = CE.cad_topology_c1(box, MU0)
+    c1, L_total, n_edges = CE.ComputeComputerAidedDesignTopologyLeadingCoefficient(box, MU0)
 
     assert n_edges == 12
     assert L_total == pytest.approx(12 * L, rel=1e-9)
@@ -155,11 +155,11 @@ def test_cube_alpha_sweep_end_to_end():
     mesh = Mesh(ng)
 
     with TaskManager():
-        lam, tau, g_n, V = A.bulk_foster_via_eigen(mesh, SIGMA_CU, MU0, n_eigen=40)
+        lam, tau, g_n, V = A.BulkFosterViaEigen(mesh, SIGMA_CU, MU0, n_eigen=40)
 
     # Geometry-exact invariants
     assert V == pytest.approx(L**3, rel=2e-2)          # 125 mm^3
-    c1, _, n_edges = CE.cad_topology_c1(box, MU0)
+    c1, _, n_edges = CE.ComputeComputerAidedDesignTopologyLeadingCoefficient(box, MU0)
     assert n_edges == 12
     assert c1 == pytest.approx(-16.0 * (3 * L) / (math.pi * MU0), rel=1e-6)
 
@@ -169,9 +169,9 @@ def test_cube_alpha_sweep_end_to_end():
     assert np.all(g_n >= 0)
 
     # PEC high-frequency limit alpha(1 GHz)/V in [0.95, 1.02]
-    K = A.K_SIBC_total(6 * L * L, SIGMA_CU, MU0)
+    K = A.ComputeTotalLeadingSIBCCoefficient(6 * L * L, SIGMA_CU, MU0)
     s = 1j * 2 * math.pi * 1e9
-    a = A.alpha_from_Y(A.Y_mixed(s, lam, tau, g_n, K, c1), V, SIGMA_CU)
+    a = A.ComputePolarizabilityFromAdmittance(A.Y_mixed(s, lam, tau, g_n, K, c1), V, SIGMA_CU)
     assert 0.95 < (a / V).real < 1.02
 
 
@@ -193,7 +193,7 @@ def _synthetic_matrix_system(P=3):
     ])[:, :P]
     G_n = np.array([SIGMA_CU * V * np.outer(Bproj[k], Bproj[k])
                     for k in range(len(lam))])
-    K = A.K_SIBC_total(6e-4, SIGMA_CU, MU0)
+    K = A.ComputeTotalLeadingSIBCCoefficient(6e-4, SIGMA_CU, MU0)
     Kshape = np.array([[1.0, 0.10, 0.05],
                        [0.10, 0.90, 0.00],
                        [0.05, 0.00, 0.80]])[:P, :P]
@@ -207,21 +207,21 @@ def _synthetic_matrix_system(P=3):
 
 
 def test_matrix_Y_reduces_to_scalar():
-    """P=1 Y_matrix_mixed[0,0] == scalar Y_mixed; alpha likewise (exact)."""
+    """P=1 ComputeMixedAdmittanceMatrix[0,0] == scalar Y_mixed; alpha likewise (exact)."""
     V = 1.25e-7
     lam = np.array([10.0, 40.0, 90.0])
     tau = MU0 * SIGMA_CU / lam
     g_n = np.array([SIGMA_CU * V * 0.30, SIGMA_CU * V * 0.10, SIGMA_CU * V * 0.05])
-    K = A.K_SIBC_total(6e-4, SIGMA_CU, MU0)
+    K = A.ComputeTotalLeadingSIBCCoefficient(6e-4, SIGMA_CU, MU0)
     c1 = -6.08e4
     G_n = g_n.reshape(-1, 1, 1)
     for f in (1.0, 1e3, 1e6):
         s = 1j * 2 * math.pi * f
-        y_mat = A.Y_matrix_mixed(s, lam, tau, G_n, [[K]], [[c1]])
+        y_mat = A.ComputeMixedAdmittanceMatrix(s, lam, tau, G_n, [[K]], [[c1]])
         y_sca = A.Y_mixed(s, lam, tau, g_n, K, c1)
         assert abs(y_mat[0, 0] - y_sca) <= 1e-12 * abs(y_sca)
-        a_mat = A.alpha_matrix_from_Y(y_mat, V, SIGMA_CU)
-        a_sca = A.alpha_from_Y(y_sca, V, SIGMA_CU)
+        a_mat = A.ComputePolarizabilityMatrixFromAdmittance(y_mat, V, SIGMA_CU)
+        a_sca = A.ComputePolarizabilityFromAdmittance(y_sca, V, SIGMA_CU)
         assert abs(a_mat[0, 0] - a_sca) <= 1e-12 * abs(a_sca)
 
 
@@ -237,9 +237,9 @@ def test_matrix_residue_symmetric_psd():
 
 
 def test_mimo_state_space_matches_matrix_Y():
-    """ss(A,B,C,D) transfer MATRIX reproduces Y_matrix_mixed(s) to <1.5%."""
+    """ss(A,B,C,D) transfer MATRIX reproduces ComputeMixedAdmittanceMatrix(s) to <1.5%."""
     V, lam, tau, G_n, K_mat, C1_mat = _synthetic_matrix_system(P=3)
-    A_, B_, C_, D_, n_f, n_w, n_i = EX.build_state_space_mimo(
+    A_, B_, C_, D_, n_f, n_w, n_i = EX.BuildStateSpaceMultipleInputMultipleOutput(
         G_n, tau, V, SIGMA_CU, K_mat, C1_mat, n_warburg_rungs=40)
     assert n_f == G_n.shape[0]    # rank-1 residue -> one state per Foster pole
     assert n_i == 3               # full-rank C1 -> three integrator states
@@ -247,7 +247,7 @@ def test_mimo_state_space_matches_matrix_Y():
     for f in (1.0, 1e2, 1e4):
         s = 1j * 2 * math.pi * f
         H = C_ @ np.linalg.solve(s * eye - A_, B_) + D_
-        Ycf = A.Y_matrix_mixed(s, lam, tau, G_n, K_mat, C1_mat)
+        Ycf = A.ComputeMixedAdmittanceMatrix(s, lam, tau, G_n, K_mat, C1_mat)
         rel = np.linalg.norm(H - Ycf) / np.linalg.norm(Ycf)
         assert rel < 1.5e-2, f"f={f}: MIMO transfer rel err {rel*100:.2f}%"
 
@@ -258,10 +258,10 @@ def test_mimo_reduces_to_scalar_transfer():
     lam = np.array([10.0, 40.0, 90.0])
     tau = MU0 * SIGMA_CU / lam
     g_n = np.array([SIGMA_CU * V * 0.30, SIGMA_CU * V * 0.10, SIGMA_CU * V * 0.05])
-    K = A.K_SIBC_total(6e-4, SIGMA_CU, MU0)
+    K = A.ComputeTotalLeadingSIBCCoefficient(6e-4, SIGMA_CU, MU0)
     c1 = -6.08e4
     G_n = g_n.reshape(-1, 1, 1)
-    Am, Bm, Cm, Dm, *_ = EX.build_state_space_mimo(
+    Am, Bm, Cm, Dm, *_ = EX.BuildStateSpaceMultipleInputMultipleOutput(
         G_n, tau, V, SIGMA_CU, [[K]], [[c1]], n_warburg_rungs=40)
     eye = np.eye(Am.shape[0])
     for f in (1.0, 1e2, 1e4):
@@ -283,7 +283,7 @@ def test_cad_topology_faces_cube():
 
     L = 5e-3
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(L, L, L))
-    faces = CE.cad_topology_faces(box)
+    faces = CE.ComputerAidedDesignTopologyFaces(box)
     assert len(faces) == 6
     for f in faces:
         assert f["area"] == pytest.approx(L * L, rel=1e-9)
@@ -297,15 +297,15 @@ def test_cad_topology_faces_cube():
 
 
 def test_edge_moment_matrix_monopole_reduces_to_c1():
-    """edge_moment_matrix([1]) reproduces the scalar cad_topology_c1 exactly."""
+    """EdgeMomentMatrix([1]) reproduces the scalar ComputeComputerAidedDesignTopologyLeadingCoefficient exactly."""
     pytest.importorskip("netgen.occ")
     import netgen.occ as occ
     from radia.maglev.mixed_galerkin import cad_edges as CE
 
     L = 5e-3
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(L, L, L))
-    C1 = CE.edge_moment_matrix(box, [lambda p: 1.0], MU0)
-    c1_scalar, _, _ = CE.cad_topology_c1(box, MU0)
+    C1 = CE.EdgeMomentMatrix(box, [lambda p: 1.0], MU0)
+    c1_scalar, _, _ = CE.ComputeComputerAidedDesignTopologyLeadingCoefficient(box, MU0)
     assert C1.shape == (1, 1)
     assert C1[0, 0] == pytest.approx(c1_scalar, rel=1e-9)
     assert C1[0, 0] == pytest.approx(-16.0 * (3 * L) / (math.pi * MU0), rel=1e-6)
@@ -321,7 +321,7 @@ def test_edge_moment_matrix_cube_isotropic():
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(L, L, L))
     cen = L / 2.0
     drives = [(lambda i: (lambda p: p[i] - cen))(i) for i in range(3)]
-    C1 = CE.edge_moment_matrix(box, drives, MU0)
+    C1 = CE.EdgeMomentMatrix(box, drives, MU0)
     assert np.allclose(C1, C1.T)
     d = np.diag(C1)
     assert np.allclose(d, d[0], rtol=1e-6)        # three equal diagonal entries
@@ -349,7 +349,7 @@ def test_cube_admittance_matrix_end_to_end():
 
     The scalar-model alpha = V - Y/sigma is NOT a meaningful tensor for the raw
     dipole ports (the V term dominates), so it is exercised only on the
-    monopole port; see alpha.alpha_matrix_from_Y / bulk_foster_matrix_via_eigen
+    monopole port; see alpha.ComputePolarizabilityMatrixFromAdmittance / BulkFosterMatrixViaEigen
     scope notes.
     """
     pytest.importorskip("ngsolve")
@@ -367,11 +367,11 @@ def test_cube_admittance_matrix_end_to_end():
     drives = [1.0, x - cen, y - cen, z - cen]          # monopole + 3 dipoles
 
     with TaskManager():
-        lam, tau, G_n, V = A.bulk_foster_matrix_via_eigen(
+        lam, tau, G_n, V = A.BulkFosterMatrixViaEigen(
             mesh, SIGMA_CU, MU0, drives, n_eigen=40)
-        K_mat = A.K_SIBC_matrix(mesh, drives, SIGMA_CU, MU0)
+        K_mat = A.ComputeLeadingSIBCCoefficientMatrix(mesh, drives, SIGMA_CU, MU0)
         # scalar reference path (monopole only)
-        lam_s, tau_s, g_s, V_s = A.bulk_foster_via_eigen(
+        lam_s, tau_s, g_s, V_s = A.BulkFosterViaEigen(
             mesh, SIGMA_CU, MU0, n_eigen=40)
 
     assert V == pytest.approx(L**3, rel=2e-2)
@@ -382,12 +382,12 @@ def test_cube_admittance_matrix_end_to_end():
         ev = np.linalg.eigvalsh(G_n[k])
         assert ev.min() > -1e-9 * max(abs(ev).max(), 1e-30)
 
-    # K symmetric PSD; monopole port == scalar K_SIBC_total
+    # K symmetric PSD; monopole port == scalar ComputeTotalLeadingSIBCCoefficient
     assert np.allclose(K_mat, K_mat.T)
     ke = np.linalg.eigvalsh(K_mat)
     assert ke.min() > -1e-6 * ke.max()
-    S_cad = CE.cad_topology_total_area(box)
-    assert K_mat[0, 0] == pytest.approx(A.K_SIBC_total(S_cad, SIGMA_CU, MU0),
+    S_cad = CE.ComputerAidedDesignTopologyTotalArea(box)
+    assert K_mat[0, 0] == pytest.approx(A.ComputeTotalLeadingSIBCCoefficient(S_cad, SIGMA_CU, MU0),
                                         rel=2e-2)
 
     # monopole port reproduces the scalar bulk residue exactly
@@ -403,29 +403,29 @@ def test_cube_admittance_matrix_end_to_end():
     # monopole alpha_00(s): scalar identity + analytic PEC limit (non-trivial)
     drive_fns = [lambda p: 1.0] + [(lambda i: (lambda p: p[i] - cen))(i)
                                    for i in range(3)]
-    C1_mat = CE.edge_moment_matrix(box, drive_fns, MU0)
-    c1_s, _, _ = CE.cad_topology_c1(box, MU0)
+    C1_mat = CE.EdgeMomentMatrix(box, drive_fns, MU0)
+    c1_s, _, _ = CE.ComputeComputerAidedDesignTopologyLeadingCoefficient(box, MU0)
     assert C1_mat[0, 0] == pytest.approx(c1_s, rel=1e-6)
 
     s = 1j * 2 * math.pi * 1e9
-    Ymat = A.Y_matrix_mixed(s, lam, tau, G_n, K_mat, C1_mat)
-    a00 = A.alpha_matrix_from_Y(Ymat, V, SIGMA_CU)[0, 0] / V
+    Ymat = A.ComputeMixedAdmittanceMatrix(s, lam, tau, G_n, K_mat, C1_mat)
+    a00 = A.ComputePolarizabilityMatrixFromAdmittance(Ymat, V, SIGMA_CU)[0, 0] / V
     # equals the scalar path at the same frequency
-    K_s = A.K_SIBC_total(S_cad, SIGMA_CU, MU0)
-    a_scalar = A.alpha_from_Y(A.Y_mixed(s, lam_s, tau_s, g_s, K_s, c1_s),
+    K_s = A.ComputeTotalLeadingSIBCCoefficient(S_cad, SIGMA_CU, MU0)
+    a_scalar = A.ComputePolarizabilityFromAdmittance(A.Y_mixed(s, lam_s, tau_s, g_s, K_s, c1_s),
                               V_s, SIGMA_CU) / V_s
     assert abs(a00 - a_scalar) < 1e-9 * abs(a_scalar)
     assert 0.95 < a00.real < 1.02     # analytic perfect-conductor limit
 
     # MIMO LTI transfer matches Y to <1.5%
-    Am, Bm, Cm, Dm, n_f, n_w, n_i = EX.build_state_space_mimo(
+    Am, Bm, Cm, Dm, n_f, n_w, n_i = EX.BuildStateSpaceMultipleInputMultipleOutput(
         G_n, tau, V, SIGMA_CU, K_mat, C1_mat, n_warburg_rungs=30)
     assert n_f == G_n.shape[0]
     eye = np.eye(Am.shape[0])
     for f in (1e3, 1e5):
         sf = 1j * 2 * math.pi * f
         H = Cm @ np.linalg.solve(sf * eye - Am, Bm) + Dm
-        Ycf = A.Y_matrix_mixed(sf, lam, tau, G_n, K_mat, C1_mat)
+        Ycf = A.ComputeMixedAdmittanceMatrix(sf, lam, tau, G_n, K_mat, C1_mat)
         assert np.linalg.norm(H - Ycf) / np.linalg.norm(Ycf) < 1.5e-2
 
 
@@ -450,7 +450,7 @@ def test_vector_bulk_cuboid_eddy_foster():
     pytest.importorskip("netgen.occ")
     import netgen.occ as occ
     from ngsolve import Mesh, TaskManager
-    from radia.maglev.mixed_galerkin import bulk_foster_vector_via_eigen
+    from radia.maglev.mixed_galerkin import BulkFosterVectorViaEigen
 
     ax, ay, az = 5e-3, 2e-3, 1e-3
     h = 0.25e-3
@@ -465,7 +465,7 @@ def test_vector_bulk_cuboid_eddy_foster():
     mesh = Mesh(occ.OCCGeometry(box).GenerateMesh(maxh=h))
 
     with TaskManager():
-        lam, tau_n, G_n, V, lead = bulk_foster_vector_via_eigen(
+        lam, tau_n, G_n, V, lead = BulkFosterVectorViaEigen(
             mesh, SIGMA_CU, MU0, n_per_dir=12, order=2,
             conductor_bnd="conductor_surface")
 
@@ -524,7 +524,7 @@ def test_rom_fit_sphere_stoll_spectrum():
     s = 1j * 2 * math.pi * f
     Y = np.array([_sphere_alpha_causal(2 * math.pi * fi, a) for fi in f])
 
-    rom = RF.passive_foster_fit(s, Y, n_filler=20)
+    rom = RF.PassiveFosterFit(s, Y, n_filler=20)
 
     # passive + stable + accurate
     assert np.all(rom.g_n >= 0)
@@ -560,9 +560,9 @@ def test_rom_fit_diagonal_tensor_mimo():
     f = np.logspace(0, 9, 300)
     s = 1j * 2 * math.pi * f
     Y = np.array([_sphere_alpha_causal(2 * math.pi * fi, a) for fi in f])
-    roms = [RF.passive_foster_fit(s, Y, n_filler=12) for _ in range(3)]
+    roms = [RF.PassiveFosterFit(s, Y, n_filler=12) for _ in range(3)]
 
-    A_t, B_t, C_t, D_t, ns = RF.diagonal_tensor_state_space(roms)
+    A_t, B_t, C_t, D_t, ns = RF.DiagonalTensorStateSpace(roms)
     assert ns == sum(r.n_states for r in roms)
     assert A_t.shape == (ns, ns) and B_t.shape == (ns, 3) and C_t.shape == (3, ns)
 

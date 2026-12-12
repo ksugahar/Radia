@@ -1692,8 +1692,8 @@ movie is produced and validated by radia-acoustic, never by the MATLAB lane.
 
 ## Analytic sphere-scattering references are now in Python (radia.acoustics)
 The partial-wave sphere-scattering series are ported to
-radia.acoustics.scattering (soft_sphere_scattering / rigid_sphere_scattering /
-fluid_sphere_scattering = Anderson 1950 / elastic_sphere_scattering = Faran 1951),
+radia.acoustics.scattering (SoftSphereScattering / RigidSphereScattering /
+FluidSphereScattering = Anderson 1950 / ElasticSphereScattering = Faran 1951),
 e^{+ikr} convention, so the analytic truth lives in the Python lane, not only in
 MATLAB. Validated 3-way (validation_test/acoustics): Python analytic == MATLAB
 analytic to ~1e-14 (a committed golden dumped from matlab-acoustic-fembem), and
@@ -1715,7 +1715,7 @@ harmonics (they stay numpy at the boundary vertices); the only NGSolve coupling 
 the mixed G = int_Gamma q (u.n) ds. The exterior field comes straight from the DtN
 coefficients c: p_s(r,dir) = sum_col c_col h_n(kr)/h_n(kR) Y_n^m(dir) -- no dense
 layer-potential assembly. Validated (validation_test/acoustics): converges to the
-analytic Faran (elastic_sphere_scattering); the P2 interior converges ~O(h^2)
+analytic Faran (ElasticSphereScattering); the P2 interior converges ~O(h^2)
 (kR=2 vs-Faran 15%->8.6%->3.7% at maxh 0.4/0.28/0.20) vs P1 ~O(h) (58%->43%->25%),
 so use order>=2 -- the P1 interior elasticity is the accuracy-limiting factor, and
 delegating it to NGSolve makes any order free (Complement NGSolve). Gotchas: the
@@ -1731,7 +1731,7 @@ HelmholtzSL(integrand, kappa) * v * ds form -- the direct
 HelmholtzSingleLayerPotentialOperator(fes, ...) constructor SEGFAULTS.  Rigorous
 validation (validation_test/acoustics): each CQ node's frequency-domain BEM equals
 the analytic soft sphere at that COMPLEX wavenumber to ~3.6e-4
-(soft_sphere_scattering_complex_k, complex-argument spherical Bessel via scipy jv /
+(ComputeSoftSphereScatteringAtComplexWaveNumber, complex-argument spherical Bessel via scipy jv /
 hankel1) -- this checks the physics independent of the time-domain FFT; the recovered
 signal is real (imag/scale ~5e-8).  The plane-pulse boundary data is one plane-wave CF
 per node (ghat_l = -A_l exp(i k_l z), A = fft(rho^n * f_inc)) -- O(N), not O(N^2).

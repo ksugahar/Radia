@@ -1,6 +1,6 @@
 """Reference solution for the ECB plate force of radia.maglev.ecb.lorentz.
 
-``compute_lorentz_force_via_foster`` solves, in a truncated Dirichlet
+``ComputeLorentzForceViaFoster`` solves, in a truncated Dirichlet
 eigenbasis (the Foster expansion),
 
     (-Delta + s mu sigma) v = -s mu sigma B_z,   v = 0 on "outer",
@@ -60,7 +60,7 @@ from ngsolve import z as zC  # noqa: E402
 from ngsolve.meshes import MakeStructured3DMesh  # noqa: E402
 
 import radia  # noqa: E402
-from radia.maglev.ecb.lorentz import compute_lorentz_force_via_foster  # noqa: E402
+from radia.maglev.ecb.lorentz import ComputeLorentzForceViaFoster  # noqa: E402
 from radia.maglev.mixed_galerkin.alpha import _dirichlet_eigenmodes  # noqa: E402
 
 DEFAULT_OUTPUT = HERE / "ecb_foster_lorentz_reference_summary.json"
@@ -160,7 +160,7 @@ def mode_study():
     rows = []
     for count in MODE_STUDY_COUNTS:
         lam, vecs, _mass, free, _fes, _volume = _dirichlet_eigenmodes(mesh, count, "outer")
-        lift = compute_lorentz_force_via_foster(
+        lift = ComputeLorentzForceViaFoster(
             mesh, lam, vecs, free, SIGMA, MU0, s, M_PM, Z_PM, 0.0)[2]
         rows.append({
             "modes": int(len(lam)),
@@ -191,7 +191,7 @@ def run(output):
                     _bx, _by, bz = dipole_field(x_pm)
                     v = solve_reaction_field(mesh, fes, bz, s)
                     reference = reference_force(mesh, fes, v, x_pm)
-                    kernel = [float(value) for value in compute_lorentz_force_via_foster(
+                    kernel = [float(value) for value in ComputeLorentzForceViaFoster(
                         mesh, lam, vecs, free, SIGMA, MU0, s, M_PM, Z_PM, x_pm)]
                     cases.append({
                         "mesh": [nx, ny, nz],

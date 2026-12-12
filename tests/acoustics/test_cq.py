@@ -6,14 +6,14 @@ The NGSolve BEM comparison lives in
 import numpy as np
 
 from radia.acoustics import cq
-from radia.acoustics import soft_sphere_scattering
+from radia.acoustics import SoftSphereScattering
 
 
 def test_complex_k_series_matches_real_soft_sphere():
     # at a REAL wavenumber the complex-argument series equals the real soft-sphere series
     obs = np.array([[0.0, 0.0, -3.0], [3.0, 0.0, 0.0], [0.0, 0.0, 2.0]])
-    ref = soft_sphere_scattering(2.0, 1.0, obs)["scattered"]
-    chk = cq.soft_sphere_scattering_complex_k(2.0, 1.0, obs)
+    ref = SoftSphereScattering(2.0, 1.0, obs)["scattered"]
+    chk = cq.ComputeSoftSphereScatteringAtComplexWaveNumber(2.0, 1.0, obs)
     np.testing.assert_allclose(chk, ref, atol=1e-12)
 
 
@@ -26,5 +26,5 @@ def test_bdf_delta_values():
 def test_complex_k_series_finite_at_complex_k():
     # the CQ Laplace nodes are complex; the reference series must stay finite there
     obs = np.array([[0.0, 0.0, -3.0], [3.0, 0.0, 0.0]])
-    v = cq.soft_sphere_scattering_complex_k(2.0 + 1.0j, 1.0, obs)
+    v = cq.ComputeSoftSphereScatteringAtComplexWaveNumber(2.0 + 1.0j, 1.0, obs)
     assert np.all(np.isfinite(v)) and np.max(np.abs(v)) > 0
