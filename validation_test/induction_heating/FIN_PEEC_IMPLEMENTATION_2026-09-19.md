@@ -959,7 +959,7 @@ still use the series bundle).
 
 Design in `docs/induction_heating/FIN_PEEC_PRODUCTION_BOUNDARY.md`.  The IH
 assembler has no electromagnetic solve of its own; it calls
-`calc_inductance.run_inductance` and consumes `qsurf.sol`.  Hence the fin
+`calc_inductance.RunInductance` and consumes `qsurf.sol`.  Hence the fin
 PEEC enters production as a third coil solver:
 
 - `radia.fin_surface_solver.SolveFinSurface` is the single implementation

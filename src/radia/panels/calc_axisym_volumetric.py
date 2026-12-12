@@ -88,7 +88,7 @@ def SecantPermeabilityFromTable(bh_curve, samples=4000):
     return mu_r_of_B
 
 
-def build_mesh(R_wp_m: float, H_wp_m: float,
+def BuildMesh(R_wp_m: float, H_wp_m: float,
                R_coil_m: float, R_outer_m: float,
                maxh_wp_m: float, maxh_air_m: float):
     """Axis-aligned 2D mesh: workpiece (cylinder cross-section in r-z) +
@@ -148,7 +148,7 @@ def RunAxisymmetricNonlinear(args, bh_curve):
         x as r_cf, H1, L2, TaskManager,
     )
 
-    mesh = build_mesh(
+    mesh = BuildMesh(
         R_wp_m=args.R_wp, H_wp_m=args.H_wp,
         R_coil_m=args.R_coil, R_outer_m=args.R_outer,
         maxh_wp_m=args.maxh_wp, maxh_air_m=args.maxh_air,
@@ -314,7 +314,7 @@ def RunAxisymmetricLinear(args):
         FESpace, TaskManager,
     )
 
-    mesh = build_mesh(
+    mesh = BuildMesh(
         R_wp_m=args.R_wp, H_wp_m=args.H_wp,
         R_coil_m=args.R_coil, R_outer_m=args.R_outer,
         maxh_wp_m=args.maxh_wp, maxh_air_m=args.maxh_air,

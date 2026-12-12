@@ -465,7 +465,7 @@ def _solve_unit_current(
 ) -> UnitCurrentResult:
     from ngsolve import H1, GridFunction, Mesh
 
-    from radia.panels.calc_inductance import build_argparser, run_inductance
+    from radia.panels.calc_inductance import BuildArgumentParser, RunInductance
 
     if backend == "peec" and options.coupling_mode == "strong" and options.peec_proximity:
         raise ValueError(
@@ -475,8 +475,8 @@ def _solve_unit_current(
 
     field_path = run_dir / "ih_fields.msh"
     argv = _unit_current_argv(workpiece, coil, backend, options, field_path)
-    arguments = build_argparser().parse_args(argv)
-    payload = run_inductance(arguments)
+    arguments = BuildArgumentParser().parse_args(argv)
+    payload = RunInductance(arguments)
     if payload.get("status") == "error" or payload.get("error"):
         raise RuntimeError(str(payload.get("error", "IH electromagnetic solve failed")))
     if options.zs_mode == "per-panel-esim":

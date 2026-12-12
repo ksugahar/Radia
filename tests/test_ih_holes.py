@@ -200,7 +200,7 @@ def test_axisymmetric_heat_through_the_bore_wall(tmp_path):
     geo.AddRectangle((A_IN, 0.0), (A_OUT, H3),
                      bcs=("bottom", "outer", "top", "bore"))
     m2 = Mesh(geo.GenerateMesh(maxh=0.0015))
-    res = calc_heat_axisym.solve_heat_axisym(
+    res = calc_heat_axisym.SolveHeatAxisymmetric(
         "<annulus>", material="custom", rho=7800.0, cp=500.0, k=40.0,
         h_conv=0.0, heat_flux_boundaries="bore", qsurf_sol=sol, em_vol=vol,
         em_heat_boundaries="bore", n_phi_samples=32, dt=0.5, t_end=2.0,
@@ -224,7 +224,7 @@ def test_3d_heat_on_an_independently_meshed_tube(tmp_path):
     q0 = 1.0e5
     sol, vol, P = _write_bore_source(tmp_path, q0)
     thermal = _tube3d(0.0022)
-    res = calc_heat.solve_heat(
+    res = calc_heat.SolveHeat(
         "<tube>", material="custom", rho=7800.0, cp=500.0, k=40.0,
         h_conv=0.0, heat_flux_boundaries="bore", qsurf_sol=sol, em_vol=vol,
         em_heat_boundaries="bore", dt=0.5, t_end=1.0, fes_order=1,

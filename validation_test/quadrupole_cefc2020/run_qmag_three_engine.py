@@ -164,7 +164,7 @@ def main(argv=None) -> int:
         conformity = MeshConformityReport(hdiv_mesh)
         if not conformity["conforming"]:
             raise RuntimeError(f"non-conforming HDiv mesh: {conformity}")
-        field, diag = engines.solve_hdiv(
+        field, diag = engines.SolveHDiv(
             hdiv_mesh, coil, material, nonlinear=case["nonlinear"], order=options.hdiv_order,
             gram_eps=options.gram_eps, nonlinear_tolerance=options.nonlinear_tolerance,
             nonlinear_maximum_iterations=options.nonlinear_maximum_iterations, points=points, image=None)

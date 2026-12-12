@@ -88,7 +88,7 @@ def test_bem_a_inductance_from_volume_vol(gapped_torus_vol):
         pytest.skip("ngsolve.bem not available")
 
     # Layer-4 entry-point shim: build a minimal argparse Namespace
-    # matching what calc_inductance.run_inductance() would pass.
+    # matching what calc_inductance.RunInductance() would pass.
     from argparse import Namespace
     sys.path.insert(0, os.path.join(ROOT, "src", "radia", "panels"))
     from calc_inductance import _solve_coil_bem_a

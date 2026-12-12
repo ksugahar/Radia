@@ -1103,7 +1103,7 @@ def SolveAcceleratorMagnet(coil_script="", vol_file="", formulation="omega",
     return result
 
 
-def build_argparser():
+def BuildArgumentParser():
     """argparse factory shared by main() and notebook DesignSpec callers."""
     parser = argparse.ArgumentParser(
         description="Accelerator magnet solver (Omega-reduced or A-formulation)")
@@ -1145,7 +1145,7 @@ def build_argparser():
 
 
 def Main():
-    parser = build_argparser()
+    parser = BuildArgumentParser()
 
     def run(args):
         return SolveAcceleratorMagnet(

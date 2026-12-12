@@ -71,9 +71,9 @@ def test_unit_current_argv_for_series_peec_and_bema_are_unchanged():
 
 
 def test_calc_inductance_argparser_accepts_fin_surface():
-    from radia.panels.calc_inductance import build_argparser
+    from radia.panels.calc_inductance import BuildArgumentParser
 
-    args = build_argparser().parse_args(_argv("peec", coil_step_solver="fin-surface"))
+    args = BuildArgumentParser().parse_args(_argv("peec", coil_step_solver="fin-surface"))
     assert args.coil_solver == "fin-surface"
     assert args.fin_route == "auto"
     # Nothing pinned by the caller stays None so the solver measures it
@@ -81,11 +81,11 @@ def test_calc_inductance_argparser_accepts_fin_surface():
     assert (args.fin_n_lanes, args.fin_n_stations, args.fin_n_outline,
             args.fin_lane_grading, args.fin_tip_lanes) == (
         None, None, None, None, None)
-    pinned = build_argparser().parse_args(
+    pinned = BuildArgumentParser().parse_args(
         _argv("peec", coil_step_solver="fin-surface", fin_n_lanes=96))
     assert pinned.fin_n_lanes == 96 and pinned.fin_n_stations is None
     with pytest.raises(SystemExit):
-        build_argparser().parse_args(["--coil-solver", "fin", "--coil-step", "x.step"])
+        BuildArgumentParser().parse_args(["--coil-solver", "fin", "--coil-step", "x.step"])
 
 
 def test_boundary_document_exists_and_names_the_contract():

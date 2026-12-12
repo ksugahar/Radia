@@ -280,7 +280,7 @@ def test_coarse_weak_workpiece_power_pairing(tmp_path, monkeypatch, bilinear_gua
     points = np.column_stack((.040*np.cos(theta), .040*np.sin(theta), np.zeros_like(theta)))
     coil = {"source_type": "filament", "paths": [list(zip(points[:-1], points[1:]))],
             "I_fil": np.array([1.+.08j])}
-    args = cli.build_argparser().parse_args([
+    args = cli.BuildArgumentParser().parse_args([
         "--coil-solver", "peec", "--vol", str(vol), "--wp-label", "sibc",
         "--frequency", "7000", "--current", "1", "--sigma", "5.8e7",
         "--half-thickness", ".0125", "--wp-bem-backend", "hacapk",

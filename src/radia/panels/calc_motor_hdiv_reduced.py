@@ -89,7 +89,7 @@ def _solve_motor_hdiv_reduced(
     return result
 
 
-def build_argparser():
+def BuildArgumentParser():
     parser = argparse.ArgumentParser(
         description="Planar BDM1/BDM2 HDiv-VIM reduced reluctance-motor sweep")
     parser.add_argument("--vol", required=True, help="rotor-only 2D Netgen .vol mesh")
@@ -122,7 +122,7 @@ def build_argparser():
 
 
 def Main():
-    parser = build_argparser()
+    parser = BuildArgumentParser()
 
     def run(args):
         return _solve_motor_hdiv_reduced(

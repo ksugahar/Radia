@@ -61,7 +61,7 @@ def test_fem_cell_convergence_gate_keeps_diagnostics():
 
 def test_unknown_backend_fails_before_any_mesh_work():
     with pytest.raises(ValueError, match="Backend must be"):
-        solver.solve_fem(vol_file="not_read.vol", Backend="tpu")
+        solver.SolveFiniteElement(vol_file="not_read.vol", Backend="tpu")
 
 
 def test_periodic_kelvin_dc_peec_checks_all_free_rows(tmp_path, monkeypatch):
@@ -107,7 +107,7 @@ def test_periodic_kelvin_dc_peec_checks_all_free_rows(tmp_path, monkeypatch):
         "solver": circuit,
     })
 
-    result = solver.solve_fem(vol_file=str(vol), fes_order=1, frequency=0,
+    result = solver.SolveFiniteElement(vol_file=str(vol), fes_order=1, frequency=0,
                               peec_step=str(step), reg=1e-6, nthreads=1)
     assert result["kelvin_gradient_gauge_dofs"] > 0
     residual = result["linear_true_relative_residual"]

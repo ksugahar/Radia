@@ -2,12 +2,12 @@
 import pytest
 
 from radia.em_design import EMDesignSpec
-from radia.panels.calc_accel_magnet import _select_accel_solver, build_argparser
+from radia.panels.calc_accel_magnet import _select_accel_solver, BuildArgumentParser
 
 
 @pytest.mark.parametrize("order", [1, 2, 3])
 def test_ams_request_is_not_an_alias_for_bddc(order):
-    parser = build_argparser()
+    parser = BuildArgumentParser()
     with pytest.raises(SystemExit):
         parser.parse_args(["--coil-script", "coil.py",
                            "--solver", "ams", "--formulation", "a",

@@ -225,7 +225,7 @@ def test_coil_yoke_runner_keeps_one_coil_source_and_three_required_engines():
     ).read_text(encoding="utf-8")
     assert "build_radia_coil_source" in text
     assert "source_is_meshed\": False" in source_text
-    assert "solve_hdiv" in text
+    assert "SolveHDiv" in text
     assert "solve_reduced_a" in text
     assert "solve_omega" in text
     assert 'source_potential_contract="total_hodge"' in (

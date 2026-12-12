@@ -48,10 +48,10 @@ def _complex_esim_factory(path):
 
 
 def _coil_arguments(case):
-    from radia.panels.calc_inductance import build_argparser
+    from radia.panels.calc_inductance import BuildArgumentParser
 
     try:
-        args = build_argparser().parse_args(["--coil-solver", "peec", *case["coil_arguments"]])
+        args = BuildArgumentParser().parse_args(["--coil-solver", "peec", *case["coil_arguments"]])
     except SystemExit as exc:
         raise ValueError("invalid coil_arguments in the IH case") from exc
     if not np.isfinite(args.frequency) or args.frequency <= 0:
@@ -140,8 +140,8 @@ def _run_meridian(case, cell_factory):
 
 def _run_3d(case):
     from radia.ih_axisym_esim import _checked_mesh
-    from radia.panels.calc_heat import solve_heat
-    from radia.panels.calc_inductance import run_inductance
+    from radia.panels.calc_heat import SolveHeat
+    from radia.panels.calc_inductance import RunInductance
 
     source = case["source_vol"]
     workpiece = case["workpiece_vol"]
@@ -150,10 +150,10 @@ def _run_3d(case):
     args = _coil_arguments(case)
     if args.impedance_model != "esim":
         raise ValueError("explicit 3D heating requires --impedance-model esim")
-    em = run_inductance(args)
+    em = RunInductance(args)
     if "error" in em or not em.get("qsurf_sol"):
         raise RuntimeError(em.get("error", "3D ESIM produced no heat field"))
-    return solve_heat(workpiece, qsurf_sol=em["qsurf_sol"], em_vol=source,
+    return SolveHeat(workpiece, qsurf_sol=em["qsurf_sol"], em_vol=source,
                       _wp_mesh=mesh, **case["thermal"])
 
 

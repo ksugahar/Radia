@@ -28,7 +28,7 @@ def test_wp_phi_inc_flag_is_gone():
     """The legacy path-integration route on P1 weak was a known
     branch-cut-wall bias -- it must not be selectable, so the flag
     itself is gone (a superseded twin must not stay reachable)."""
-    p = ci.build_argparser()
+    p = ci.BuildArgumentParser()
     with pytest.raises(SystemExit):
         p.parse_args(["--coil-solver", "peec", "--coil-step", "c.step",
                       "--frequency", "7000", "--wp-phi-inc", "path"])
@@ -37,7 +37,7 @@ def test_wp_phi_inc_flag_is_gone():
 def test_loop_dof_off_is_gone():
     """'off' would re-enable the +25-30% genus-1 legacy solve on a
     mesh where the loop DOF is available -- deliberately removed."""
-    p = ci.build_argparser()
+    p = ci.BuildArgumentParser()
     with pytest.raises(SystemExit):
         p.parse_args(["--coil-solver", "peec", "--coil-step", "c.step",
                       "--frequency", "7000", "--wp-loop-dof", "off"])
@@ -51,7 +51,7 @@ def test_ih_designspec_roundtrips_wp_flags():
 
     def _calc_argv(cmd):
         """Drop [python, script] and the calc_common-level '--output PATH'
-        pair (added by ComputeMain, not build_argparser); everything else
+        pair (added by ComputeMain, not BuildArgumentParser); everything else
         must parse STRICTLY."""
         argv, skip = [], False
         for a in cmd[2:]:
@@ -71,7 +71,7 @@ def test_ih_designspec_roundtrips_wp_flags():
                         wp_loop_dof="on")
     cmd = spec.BuildCommand()
     assert cmd[cmd.index("--wp-loop-dof") + 1] == "on"
-    ns = ci.build_argparser().parse_args(_calc_argv(cmd))
+    ns = ci.BuildArgumentParser().parse_args(_calc_argv(cmd))
     assert ns.wp_loop_dof == "on"
     assert ns.wp_bem_backend == "intree-dense"
 
@@ -82,7 +82,7 @@ def test_ih_designspec_roundtrips_wp_flags():
     assert base.wp_loop_dof == "auto"
     cmd0 = base.BuildCommand()
     assert "--wp-loop-dof" not in cmd0 and "--wp-phi-inc" not in cmd0
-    ns0 = ci.build_argparser().parse_args(_calc_argv(cmd0))
+    ns0 = ci.BuildArgumentParser().parse_args(_calc_argv(cmd0))
     assert ns0.wp_loop_dof == "auto"
 
 

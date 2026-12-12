@@ -112,7 +112,7 @@ def test_ambiguous_or_misaligned_panel_values_fail(ring, wrong):
 @pytest.mark.parametrize("backend",["intree-dense","hacapk"])
 def test_prescribed_panels_allow_explicit_loop_before_source_build(monkeypatch,backend):
     from radia.panels import calc_inductance as ci
-    args = ci.build_argparser().parse_args([
+    args = ci.BuildArgumentParser().parse_args([
         "--coil-solver", "peec", "--coil-step", "unused.step",
         "--vol", "unused.vol", "--frequency", "50000", "--sigma", "5.8e7",
         "--panel-zs-file", "unused.json", "--wp-loop-dof", "on",
@@ -123,7 +123,7 @@ def test_prescribed_panels_allow_explicit_loop_before_source_build(monkeypatch,b
 
     monkeypatch.setattr(ci, "_solve_coil_peec", reached_source)
     with pytest.raises(RuntimeError, match="test reached source construction"):
-        ci.run_inductance(args)
+        ci.RunInductance(args)
 
 
 @pytest.mark.parametrize("law", ["smooth", "jump"])

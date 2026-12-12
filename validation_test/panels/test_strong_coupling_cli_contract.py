@@ -10,7 +10,7 @@ from radia import ih_design as ihd
 
 
 def test_argparse_accepts_strong_and_knobs():
-    p = ci.build_argparser()
+    p = ci.BuildArgumentParser()
     ns = p.parse_args([
         "--coil-solver", "bem-a", "--frequency", "7000",
         "--coil-vol", "c.vol", "--vol", "w.vol", "--sigma", "5.8e6",
@@ -35,7 +35,7 @@ def test_strong_accepts_peec_coil():
     dummy inputs the run still errors -- but DOWNSTREAM (STEP read), not at
     the old ``requires --coil-solver bem-a`` guard.
     """
-    p = ci.build_argparser()
+    p = ci.BuildArgumentParser()
     ns = p.parse_args([
         "--coil-solver", "peec", "--frequency", "7000", "--sigma", "5.8e6",
         "--coupling-mode", "strong", "--coil-step", "c.step", "--vol", "w.vol",
@@ -45,7 +45,7 @@ def test_strong_accepts_peec_coil():
     # which raises on the dummy STEP -- proving it got PAST the guard
     # (the old contract returned an error dict rejecting peec here).
     with pytest.raises(Exception) as exc:
-        ci.run_inductance(ns)
+        ci.RunInductance(ns)
     msg = str(exc.value)
     assert "requires --coil-solver bem-a" not in msg
     assert "c.step" in msg or "STEP" in msg
@@ -53,19 +53,19 @@ def test_strong_accepts_peec_coil():
 
 
 def test_strong_requires_workpiece_vol():
-    p = ci.build_argparser()
+    p = ci.BuildArgumentParser()
     ns = p.parse_args([
         "--coil-solver", "bem-a", "--frequency", "7000",
         "--coupling-mode", "strong", "--coil-vol", "c.vol",
     ])
-    r = ci.run_inductance(ns)
+    r = ci.RunInductance(ns)
     assert r.get("status") == "error"
     assert "requires a workpiece" in r["error"]
 
 
 
 def test_designspec_strong_build_command_parses():
-    p = ci.build_argparser()
+    p = ci.BuildArgumentParser()
     # ComputeMain adds the shared --output flag at runtime.
     known = {a.option_strings[0] for a in p._actions if a.option_strings}
     known.add("--output")
@@ -116,7 +116,7 @@ def test_designspec_strong_build_command_parses():
 
 
 def test_argparse_accepts_peec_strong():
-    p = ci.build_argparser()
+    p = ci.BuildArgumentParser()
     ns = p.parse_args([
         "--coil-solver", "peec", "--frequency", "7000",
         "--coil-step", "c.step", "--vol", "w.vol", "--sigma", "5.8e6",
@@ -129,13 +129,13 @@ def test_argparse_accepts_peec_strong():
 
 def test_strong_peec_requires_workpiece_vol():
     """strong needs a workpiece --vol even for the peec coil."""
-    p = ci.build_argparser()
+    p = ci.BuildArgumentParser()
     ns = p.parse_args([
         "--coil-solver", "peec", "--frequency", "7000",
         "--coil-step", "c.step", "--sigma", "5.8e6",
         "--coupling-mode", "strong", "--coil-only",
     ])
-    out = ci.run_inductance(ns)
+    out = ci.RunInductance(ns)
     assert out.get("status") == "error"
     assert "workpiece" in out["error"] and "--vol" in out["error"]
 
@@ -143,13 +143,13 @@ def test_strong_peec_requires_workpiece_vol():
 
 def test_strong_peec_rejects_proximity_model_mismatch():
     """Strong PEEC must not mix proximity and isolated-wire baselines."""
-    p = ci.build_argparser()
+    p = ci.BuildArgumentParser()
     ns = p.parse_args([
         "--coil-solver", "peec", "--frequency", "7000",
         "--coil-step", "c.step", "--vol", "w.vol", "--sigma", "5.8e6",
         "--coupling-mode", "strong",
     ])
-    out = ci.run_inductance(ns)
+    out = ci.RunInductance(ns)
     assert out.get("status") == "error"
     assert "--no-peec-proximity" in out["error"]
 
@@ -159,14 +159,14 @@ def test_panel_evaluator_default_and_reference(mode):
     options=['--coil-solver','peec','--frequency','7000','--coil-step','c.step',
              '--vol','w.vol','--sigma','5.8e6']
     if mode: options += ['--esim-panel-evaluator',mode]
-    ns=ci.build_argparser().parse_args(options)
+    ns=ci.BuildArgumentParser().parse_args(options)
     assert ns.esim_panel_evaluator == mode
 
 
 def test_default_table_does_not_reject_scalar_sibc_before_coil(monkeypatch):
-    ns=ci.build_argparser().parse_args(['--coil-solver','peec','--frequency','7000',
+    ns=ci.BuildArgumentParser().parse_args(['--coil-solver','peec','--frequency','7000',
         '--coil-step','c.step','--vol','w.vol','--sigma','5.8e6'])
     def reached_coil(*args): raise RuntimeError('reached scalar coil solve')
     monkeypatch.setattr(ci,'_solve_coil_peec',reached_coil)
     with pytest.raises(RuntimeError,match='reached scalar coil solve'):
-        ci.run_inductance(ns)
+        ci.RunInductance(ns)

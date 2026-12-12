@@ -191,7 +191,7 @@ class SurfaceImpedanceModel:
         if not isinstance(self.name, str) or not self.name.strip():
             raise ValueError("An identifiable model name is required")
 
-    def impedance(self, H_peak_A_per_m, T_celsius, *, frequency_hz):
+    def Impedance(self, H_peak_A_per_m, T_celsius, *, frequency_hz):
         """Evaluate the model, rejecting invalid inputs and non-passive outputs."""
         if not np.isfinite(frequency_hz) or frequency_hz != self.frequency_hz:
             raise ValueError("Requested frequency does not match the impedance model")
@@ -211,9 +211,9 @@ class SurfaceImpedanceModel:
             raise ValueError("Zs must be finite and passive (real part >= 0)")
         return value.copy()
 
-    def heat_flux(self, H_peak_A_per_m, T_celsius, *, frequency_hz):
+    def HeatFlux(self, H_peak_A_per_m, T_celsius, *, frequency_hz):
         """Cycle-average local heat flux [W/m^2], for peak phasors."""
-        z = self.impedance(H_peak_A_per_m, T_celsius, frequency_hz=frequency_hz)
+        z = self.Impedance(H_peak_A_per_m, T_celsius, frequency_hz=frequency_hz)
         with np.errstate(over="ignore", invalid="ignore"):
             q = 0.5 * z.real * np.square(np.asarray(H_peak_A_per_m, dtype=float))
         if not np.all(np.isfinite(q)):

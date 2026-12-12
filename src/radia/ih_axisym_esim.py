@@ -251,7 +251,7 @@ def SolvePEECAxisymmetricESIMHeat(
     Supply a factory of Radia ESIM cell solvers receiving (temperature in °C,
     frequency in Hz). The complex incident potential is held throughout.
     """
-    from radia.panels.calc_heat_axisym import solve_heat_axisym
+    from radia.panels.calc_heat_axisym import SolveHeatAxisymmetric
 
     mesh = (_checked_mesh(wp_vol, workpiece_contract, 2)
             if _workpiece_mesh is None else _workpiece_mesh)
@@ -269,7 +269,7 @@ def SolvePEECAxisymmetricESIMHeat(
         power_tolerance=power_tolerance, max_iterations=max_esim_iterations,
         bin_width=bin_width, geometry_tolerance=geometry_tolerance,
         flux_paths=flux if all(flux) else None, meridian_drive=_meridian_drive)
-    result = solve_heat_axisym(
+    result = SolveHeatAxisymmetric(
         wp_vol, heat_flux_boundaries=heat_flux_boundaries,
         _wp_mesh=mesh, _meridian_esim=source, **thermal_options)
     if "error" in result:

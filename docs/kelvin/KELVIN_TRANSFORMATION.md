@@ -472,9 +472,9 @@ export step "model_peec.step" volume 3 overwrite
 #### Python Solve
 
 ```python
-from calc_fem_kelvin import solve_fem
+from calc_fem_kelvin import SolveFiniteElement
 
-result = solve_fem(
+result = SolveFiniteElement(
     vol_file="model.vol",
     peec_step="model_peec.step",
     frequency=0,

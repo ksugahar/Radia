@@ -40,7 +40,7 @@ policy it stays on the branch until verified on a real device geometry.
 
 Headless contract (CLAUDE.md): NO `import cubit`, NO PySide6. Heavy imports
 (ngsolve / netgen / radia) live inside run() / the _solve_* helpers, never
-at module top, so application and MCP tooling can inspect build_argparser()
+at module top, so application and MCP tooling can inspect BuildArgumentParser()
 cheaply.
 
 References
@@ -72,7 +72,7 @@ def _log(msg):
 # argparse surface (single source of truth for application settings)
 # ============================================================
 
-def build_argparser() -> argparse.ArgumentParser:
+def BuildArgumentParser() -> argparse.ArgumentParser:
     """Return the argparse.  Importable WITHOUT side effects (no NGSolve /
     Radia / Cubit imports) so application tooling can inspect the contract."""
     p = argparse.ArgumentParser(
@@ -353,7 +353,7 @@ def _emit_msh(mesh, gpsi, Phi_scalar, H_fem, path) -> str:
 
 
 def Main():
-    ComputeMain(run, build_argparser())
+    ComputeMain(run, BuildArgumentParser())
 
 
 if __name__ == "__main__":

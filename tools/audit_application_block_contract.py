@@ -9,11 +9,11 @@ What it checks
 
 For every ``src/radia/panels/calc_*.py``:
 
-  C1. Has a top-level ``build_argparser() -> ArgumentParser`` callable.
+  C1. Has a top-level ``BuildArgumentParser() -> ArgumentParser`` callable.
   C2. Has a ``calc(args) -> dict`` callable.
-  C3. ``__main__`` block calls ``ComputeMain(build_argparser, calc)``.
+  C3. ``__main__`` block calls ``ComputeMain(BuildArgumentParser, calc)``.
   C4. Heavy imports (ngsolve, radia, cubit, netgen) are NOT at module top.
-  C5. ``build_argparser()`` body has NO heavy imports either (must be
+  C5. ``BuildArgumentParser()`` body has NO heavy imports either (must be
       cheap so DesignSpecs can inspect it without paying the NGSolve cost).
   C6. No function uses ``TaskManager`` BEFORE importing it (the late-
       import UnboundLocalError trap -- keiko 100号機 2026-05-30).
@@ -99,7 +99,7 @@ def _toplevel_heavy_imports(tree: ast.Module) -> list[tuple[int, str]]:
 
 
 def _function_has_heavy_imports(fn: ast.FunctionDef) -> list[tuple[int, str]]:
-    """Heavy imports anywhere inside fn (e.g. build_argparser MUST NOT)."""
+    """Heavy imports anywhere inside fn (e.g. BuildArgumentParser MUST NOT)."""
     bad = []
     for node in ast.walk(fn):
         if node is fn:
@@ -213,8 +213,8 @@ def _audit_calc(path: pathlib.Path) -> list[str]:
     rel = path.relative_to(ROOT).as_posix()
 
     # C1
-    if not _has_callable(tree, "build_argparser"):
-        viols.append(f"{rel}: C1 missing `def build_argparser():`")
+    if not _has_callable(tree, "BuildArgumentParser"):
+        viols.append(f"{rel}: C1 missing `def BuildArgumentParser():`")
 
     # C2: a callable named `run` or `calc` (the work function passed to
     # ComputeMain).  Either name is fine; can be at module top OR nested
@@ -236,12 +236,12 @@ def _audit_calc(path: pathlib.Path) -> list[str]:
         viols.append(f"{rel}:{lineno}: C4 top-level heavy import `{mod}` "
                      f"(must be inside calc())")
 
-    # C5: build_argparser() must be cheap
+    # C5: BuildArgumentParser() must be cheap
     for node in tree.body:
-        if isinstance(node, ast.FunctionDef) and node.name == "build_argparser":
+        if isinstance(node, ast.FunctionDef) and node.name == "BuildArgumentParser":
             for ln, mod in _function_has_heavy_imports(node):
                 viols.append(f"{rel}:{ln}: C5 heavy import `{mod}` inside "
-                             f"build_argparser() (workbench introspects it)")
+                             f"BuildArgumentParser() (workbench introspects it)")
 
     # C6
     for node in ast.walk(tree):

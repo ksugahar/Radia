@@ -39,7 +39,7 @@ def run(out, bore):
     original = ng.Mesh
     def load(value,*args,**kw):
         return mesh if isinstance(value,str) and value == label else original(value,*args,**kw)
-    args = calc.build_argparser().parse_args(['--coil-solver','peec','--coil-step','unused.step',
+    args = calc.BuildArgumentParser().parse_args(['--coil-solver','peec','--coil-step','unused.step',
         '--vol',label,'--wp-label','sibc','--frequency','1000','--current','1',
         '--sigma','5.8e7','--mu-r','1','--h1-order','1','--wp-bem-backend','intree-dense',
         '--msh-output',str(out/'heat.msh')])

@@ -56,7 +56,7 @@ def test_weak_loop_supported_and_simply_connected_routes():
 
 
 def _args(extra):
-    p = ci.build_argparser()
+    p = ci.BuildArgumentParser()
     return p.parse_args([
         "--coil-solver", "peec", "--coil-step", "c.step",
         "--vol", "w.vol", "--wp-label", "sibc",
@@ -70,7 +70,7 @@ def test_argparse_accepts_flag():
     ns = _args(["--wp-bem-backend", "intree-dense"])
     assert ns.wp_loop_dof == "on"
     # default is auto (apply when genus-1 + prerequisites hold)
-    p = ci.build_argparser()
+    p = ci.BuildArgumentParser()
     ns0 = p.parse_args(["--coil-solver", "peec", "--coil-step", "c.step",
                         "--frequency", "7000"])
     assert ns0.wp_loop_dof == "auto"
@@ -88,7 +88,7 @@ def test_early_guards_fail_fast(extra, frag):
     """Unsupported combinations return an error dict BEFORE the coil
     solve -- the dummy 'c.step' would raise IOError if the guard were
     placed after it."""
-    out = ci.run_inductance(_args(extra))
+    out = ci.RunInductance(_args(extra))
     assert out.get("status") == "error", out
     assert frag in out["error"], out["error"]
 
@@ -100,7 +100,7 @@ def test_strong_with_validated_backend_passes_early_guards(backend):
     run proceeds to the coil solve, which fails on the dummy c.step --
     proving the guard block was passed)."""
     with pytest.raises(Exception) as exc:
-        ci.run_inductance(_args([
+        ci.RunInductance(_args([
             "--coupling-mode", "strong", "--no-peec-proximity",
             "--wp-bem-backend", backend]))
     assert "wp-loop-dof" not in str(exc.value)
@@ -112,7 +112,7 @@ def test_strong_with_validated_backend_passes_early_guards(backend):
 def test_genus0_workpiece_raises():
     """The demo workpiece is genus 0 (sphere-like): the loop DOF must
     refuse with an actionable message instead of silently no-op'ing."""
-    p = ci.build_argparser()
+    p = ci.BuildArgumentParser()
     ns = p.parse_args([
         "--coil-solver", "peec", "--coil-step", str(_DEMO_COIL_STEP),
         "--vol", str(_DEMO_VOL), "--wp-label", "sibc",
@@ -121,7 +121,7 @@ def test_genus0_workpiece_raises():
         "--wp-bem-backend", "intree-dense", "--wp-loop-dof",
     ])
     with pytest.raises(ValueError, match="genus-1"):
-        ci.run_inductance(ns)
+        ci.RunInductance(ns)
 
 
 @pytest.mark.parametrize("backend", ["hacapk", "intree-dense"])

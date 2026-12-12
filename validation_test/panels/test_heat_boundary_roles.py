@@ -163,7 +163,7 @@ def test_axisym_heat_separates_heating_and_cooling_boundaries():
     conductivity = 1.0
     probe_r = 1.5
 
-    result = calc_heat_axisym.solve_heat_axisym(
+    result = calc_heat_axisym.SolveHeatAxisymmetric(
         "<in-memory-annulus>",
         material="custom",
         rho=1.0,
@@ -236,7 +236,7 @@ def test_axisym_heat_rejects_center_axis_as_heat_inflow_boundary():
         outer_label="surface", axis_label="surface"
     )
 
-    result = calc_heat_axisym.solve_heat_axisym(
+    result = calc_heat_axisym.SolveHeatAxisymmetric(
         "<in-memory-axis-touching-section>",
         material="custom",
         rho=1.0,
@@ -282,7 +282,7 @@ def test_axisym_heat_rejects_center_axis_for_active_exchange_roles(
         **role_args,
     }
 
-    result = calc_heat_axisym.solve_heat_axisym(
+    result = calc_heat_axisym.SolveHeatAxisymmetric(
         "<in-memory-axis-touching-section>",
         material="custom",
         rho=1.0,
@@ -306,7 +306,7 @@ def test_axisym_heat_rejects_center_axis_for_active_exchange_roles(
 def test_axisym_heat_outer_surface_excludes_axis_and_has_expected_power():
     mesh = _axis_touching_section_mesh()
 
-    result = calc_heat_axisym.solve_heat_axisym(
+    result = calc_heat_axisym.SolveHeatAxisymmetric(
         "<in-memory-axis-touching-section>",
         material="custom",
         rho=1.0,
@@ -339,7 +339,7 @@ def test_axisym_qsurf_uses_boundary_projection_and_reports_coverage(tmp_path):
     em_vol, q_sol = _write_uniform_qsurf_cylinder(tmp_path, q_flux)
     mesh = _slightly_offset_axisym_cylinder(radius)
 
-    result = calc_heat_axisym.solve_heat_axisym(
+    result = calc_heat_axisym.SolveHeatAxisymmetric(
         "<in-memory-offset-meridian>",
         material="custom",
         rho=1.0,
@@ -381,7 +381,7 @@ def test_axisym_qsurf_rejects_incompatible_meridian_without_fallback(tmp_path):
     em_vol, q_sol = _write_uniform_qsurf_cylinder(tmp_path)
     mesh = _slightly_offset_axisym_cylinder(radius=1.2)
 
-    result = calc_heat_axisym.solve_heat_axisym(
+    result = calc_heat_axisym.SolveHeatAxisymmetric(
         "<in-memory-incompatible-meridian>",
         material="custom",
         rho=1.0,
@@ -407,7 +407,7 @@ def test_axisym_qsurf_rejects_incompatible_meridian_without_fallback(tmp_path):
 def test_3d_heat_separates_heating_and_cooling_boundaries():
     """The 3D solver reproduces the linear insulated-slab solution."""
     mesh = _slab_mesh()
-    result = calc_heat.solve_heat(
+    result = calc_heat.SolveHeat(
         "<in-memory-slab>",
         material="custom",
         rho=1.0,
@@ -453,7 +453,7 @@ def test_3d_heat_preserves_loaded_vol_geometry_at_p2(tmp_path):
     volume_before = float(Integrate(CF(1), input_mesh))
     area_before = float(Integrate(CF(1), input_mesh, BND))
 
-    result = calc_heat.solve_heat(
+    result = calc_heat.SolveHeat(
         str(vol),
         material="custom",
         rho=1.0,
@@ -484,8 +484,8 @@ def test_3d_heat_preserves_loaded_vol_geometry_at_p2(tmp_path):
 @pytest.mark.parametrize(
     "solver",
     [
-        calc_heat.solve_heat,
-        calc_heat_axisym.solve_heat_axisym,
+        calc_heat.SolveHeat,
+        calc_heat_axisym.SolveHeatAxisymmetric,
         calc_heat_with_em_table.SolveHeatElectromagneticTable,
     ],
 )
@@ -520,7 +520,7 @@ def _caller_taskmanager():
 def test_distinct_convection_labels_match_series_thermal_resistance(axisymmetric):
     """Two ambient reservoirs produce an independent 1D steady solution."""
     mesh = _annulus_section_mesh() if axisymmetric else _slab_mesh()
-    solve = calc_heat_axisym.solve_heat_axisym if axisymmetric else calc_heat.solve_heat
+    solve = calc_heat_axisym.SolveHeatAxisymmetric if axisymmetric else calc_heat.SolveHeat
     probe = (1.5, 0.5) if axisymmetric else (0.5, 0.5, 0.5)
     mapping = {
         "cooled": {"h_W_m2K": 2.0, "ambient_C": 10.0},

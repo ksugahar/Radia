@@ -82,7 +82,7 @@ def _tri_grad_K(verts, psi_v, tris):
 
 def run_target(cs, coil, evalv, name, target_cf, nlevels=20):
     from ngsolve import TaskManager
-    ap = cs.build_argparser()
+    ap = cs.BuildArgumentParser()
     args = ap.parse_args(["--coil-vol", coil, "--eval-vol", evalv, "--order", "1",
                           "--target-cf", target_cf, "--method", "manufacture",
                           "--eval-max", "40", "--confine", "abe",

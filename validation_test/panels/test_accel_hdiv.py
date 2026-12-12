@@ -1,4 +1,4 @@
-"""calc_accel_hdiv.solve_hdiv for the FEEC HDiv-VIM panel path.
+"""calc_accel_hdiv.SolveHDiv for the FEEC HDiv-VIM panel path.
 
 The accelerator-magnet HDiv-VIM panel drives radia.SoftIron + rad.Solve, which
 routes a mesh-backed pure TET/HEX/WEDGE soft iron to HDiv-VIM RT1 or RT2.  The HDiv-VIM is KELVIN-less and iron-only, so the .vol
@@ -86,9 +86,9 @@ def _linear_mat():
 def test_hdiv_panel_magnetizes(tmp_path, coil_script, hdiv_order):
     """The hdiv backend solves the iron-only yoke + coil: converged, HDiv-VIM, and the iron is actually
     magnetised by the coil (M_avg large -- the coil-bug-fix guard)."""
-    from calc_accel_hdiv import solve_hdiv
+    from calc_accel_hdiv import SolveHDiv
     vol = _iron_only_yoke_vol(tmp_path / "yoke.vol")
-    rh = solve_hdiv(coil_script=coil_script, vol_file=vol, mat=_linear_mat(),
+    rh = SolveHDiv(coil_script=coil_script, vol_file=vol, mat=_linear_mat(),
                    demag_backend="hdiv", solver=0, tol=1e-7, max_iter=800,
                    hdiv_order=hdiv_order)
     assert "error" not in rh, rh
@@ -102,9 +102,9 @@ def test_hdiv_panel_magnetizes(tmp_path, coil_script, hdiv_order):
 
 def test_hdiv_rejects_multimaterial(tmp_path, coil_script):
     """demag_backend='hdiv' on a yoke+air .vol -> clean error (the VIM is iron-only / KELVIN-less)."""
-    from calc_accel_hdiv import solve_hdiv
+    from calc_accel_hdiv import SolveHDiv
     vol = _yoke_plus_air_vol(tmp_path / "yoke_air.vol")
-    r = solve_hdiv(coil_script=coil_script, vol_file=vol, mat=_linear_mat(),
+    r = SolveHDiv(coil_script=coil_script, vol_file=vol, mat=_linear_mat(),
                   demag_backend="hdiv", solver=0, tol=1e-6, max_iter=400)
     assert "error" in r, r
     assert "iron-only" in r["error"].lower()
@@ -112,9 +112,9 @@ def test_hdiv_rejects_multimaterial(tmp_path, coil_script):
 
 def test_hdiv_ima_rejected(tmp_path, coil_script):
     """demag_backend='hdiv' with an IMA image string returns a clean error in this TET-only panel."""
-    from calc_accel_hdiv import solve_hdiv
+    from calc_accel_hdiv import SolveHDiv
     p = _iron_only_yoke_vol(tmp_path / "half_yoke.vol")
-    r = solve_hdiv(coil_script=coil_script, vol_file=str(p), mat=_linear_mat(),
+    r = SolveHDiv(coil_script=coil_script, vol_file=str(p), mat=_linear_mat(),
                   demag_backend="hdiv", ima="-z", solver=0, tol=1e-7, max_iter=800)
     assert "error" in r, r
     assert "ima" in r["error"].lower() or "image" in r["error"].lower()

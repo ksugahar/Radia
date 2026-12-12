@@ -548,7 +548,7 @@ def main(argv: list[str] | None = None) -> int:
     diagnostics: dict[str, dict[str, object]] = {}
 
     def run_hdiv(_state):
-        return engines.solve_hdiv(
+        return engines.SolveHDiv(
             iron_mesh,
             coil,
             bh_table,

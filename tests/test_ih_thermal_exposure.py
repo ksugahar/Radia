@@ -137,7 +137,7 @@ def test_heat_solver_reports_exposure_and_limit():
     solid.faces.name = "side"
     solid.faces.Max((0, 0, 1)).name = "heated"
     mesh = Mesh(OCCGeometry(solid).GenerateMesh(maxh=0.005))
-    result = calc_heat.solve_heat(
+    result = calc_heat.SolveHeat(
         "<in-memory-block>", material="steel", h_conv=0.0,
         heat_flux_boundaries="heated", q_uniform=5.0e6, dt=0.1, t_end=0.5,
         t_initial=20.0, fes_order=2, _wp_mesh=mesh, _write_solution=False,

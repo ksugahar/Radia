@@ -155,11 +155,11 @@ def fem(h,paths,currents,work,air_radius=.18):
     # Observe the independent FEM's assembled source work, without changing it.
     # Im(conj(a)^T f)*omega/2 equals the SIBC dissipated power.
     def profile(frame,event,arg):
-        if event=='return' and frame.f_code is K.solve_fem.__code__ and isinstance(arg,dict) and 'P_total' in arg:
+        if event=='return' and frame.f_code is K.SolveFiniteElement.__code__ and isinstance(arg,dict) and 'P_total' in arg:
             v=frame.f_locals
             audit['source_work_W']=float(.5*OMEGA*np.vdot(v['gfu'].vec.FV().NumPy(),v['rhs_vec'].FV().NumPy()).imag)
     def trace(frame,event,arg):
-        if frame.f_code is K.solve_fem.__code__:
+        if frame.f_code is K.SolveFiniteElement.__code__:
             frame.f_trace_lines=False
             profile(frame,event,arg)
             return trace
@@ -167,7 +167,7 @@ def fem(h,paths,currents,work,air_radius=.18):
     previous=sys.gettrace(); sys.settrace(trace)
     try:
         with ng.TaskManager():
-            r=K.solve_fem(vol_file=str(vol),fes_order=2,frequency=FREQ,
+            r=K.SolveFiniteElement(vol_file=str(vol),fes_order=2,frequency=FREQ,
                 mat=EMMaterial(name='linear alloy',sigma=SIGMA,mu_r=MUR),half_thickness=.005,
                 solver='sparsecholesky',nthreads=0,filaments=(paths,currents))
     finally: sys.settrace(previous)

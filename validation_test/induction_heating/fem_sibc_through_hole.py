@@ -59,7 +59,7 @@ def fem_solve(vol, stem, f, paths, current, work):
     import calc_fem_kelvin as K
     from radia.em_material import EMMaterial
     t0 = time.perf_counter()
-    res = K.solve_fem(vol_file=vol, fes_order=2, frequency=f,
+    res = K.SolveFiniteElement(vol_file=vol, fes_order=2, frequency=f,
                       mat=EMMaterial(name="copper", sigma=SIGMA, mu_r=1.0),
                       half_thickness=R, solver="sparsecholesky",
                       msh_output=os.path.join(work, stem + ".msh"),

@@ -57,16 +57,16 @@ def test_user_impedance_model_broadcast_and_peak_power():
                                   150000, (0, 1000), (0, 800), "synthetic-v1")
     H = np.array([[0.0], [100.0]])
     T = np.array([20.0, 100.0])
-    z = model.impedance(H, T, frequency_hz=150000)
+    z = model.Impedance(H, T, frequency_hz=150000)
     assert z.shape == (2, 2)
-    np.testing.assert_allclose(model.heat_flux(H, T, frequency_hz=150000),
+    np.testing.assert_allclose(model.HeatFlux(H, T, frequency_hz=150000),
                                0.5 * z.real * H**2)
     with pytest.raises(ValueError, match="frequency"):
-        model.impedance(100, 20, frequency_hz=50000)
+        model.Impedance(100, 20, frequency_hz=50000)
     with pytest.raises(ValueError, match="domain"):
-        model.impedance(-1, 20, frequency_hz=150000)
+        model.Impedance(-1, 20, frequency_hz=150000)
     with pytest.raises(ValueError, match="domain"):
-        model.impedance(100, 801, frequency_hz=150000)
+        model.Impedance(100, 801, frequency_hz=150000)
 
 
 @pytest.mark.parametrize("output", [-1+1j, complex(float('nan'), 0), [1, 2, 3]])
@@ -74,7 +74,7 @@ def test_user_impedance_rejects_invalid_output(output):
     from radia.panels.em_table import SurfaceImpedanceModel
     model = SurfaceImpedanceModel(lambda H, T: output, 1000, (0, 100), (0, 100), "bad")
     with pytest.raises(ValueError):
-        model.impedance([1, 2], 20, frequency_hz=1000)
+        model.Impedance([1, 2], 20, frequency_hz=1000)
 
 
 def test_user_table_impedance_is_strict_and_energy_consistent(em_table):
@@ -82,13 +82,13 @@ def test_user_table_impedance_is_strict_and_energy_consistent(em_table):
     em_table.meta['frequency'] = 1000
     model = SurfaceImpedanceModel.FromTable(em_table, name="synthetic-table")
     H = np.sqrt(1000.0)
-    z = model.impedance(H, 70, frequency_hz=1000)
+    z = model.Impedance(H, 70, frequency_hz=1000)
     assert z == pytest.approx(2.5+6.5j)
-    assert model.heat_flux(H, 70, frequency_hz=1000) == pytest.approx(1250)
+    assert model.HeatFlux(H, 70, frequency_hz=1000) == pytest.approx(1250)
     em_table.Zs_re[:] = -1
-    assert model.impedance(H, 70, frequency_hz=1000) == pytest.approx(z)
+    assert model.Impedance(H, 70, frequency_hz=1000) == pytest.approx(z)
     with pytest.raises(ValueError, match="domain"):
-        model.impedance(1, 70, frequency_hz=1000)
+        model.Impedance(1, 70, frequency_hz=1000)
     with pytest.raises(ValueError, match="passivity"):
         SurfaceImpedanceModel.FromTable(em_table, name="invalid")
 
