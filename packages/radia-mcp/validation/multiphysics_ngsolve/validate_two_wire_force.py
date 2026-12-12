@@ -38,7 +38,7 @@ def validate_two_wire_force_closed_form():
 
 def validate_two_wire_force_fe_lorentz():
     # FE leg: two parallel like-current wires -> the Lorentz force on wire 2 reproduces mu0 I^2/(2 pi d),
-    # attractive (toward wire 1 at -x), Fy ~ 0 by symmetry. The 3-way's NGSolve member.
+    # attractive (toward wire 1 at -x), Fy ~ 0 by symmetry.
     pytest.importorskip("ngsolve")
     pytest.importorskip("netgen")
     from ngsolve import Mesh, CoefficientFunction, grad, TaskManager

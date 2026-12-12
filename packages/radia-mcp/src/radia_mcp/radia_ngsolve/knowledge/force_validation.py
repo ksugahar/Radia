@@ -502,7 +502,7 @@ careful remeshing.
   equivalent to the absorber/reflector radiation-pressure factor.
 - ``ngsolve_usage("dq_torque")`` / ``ngsolve_usage("mtpa")``: machine torque maps.
 - ``ngsolve_usage("electrostatic_force")``: MEMS electric force.
-- ``force_validation("cross_validation")``: stored regression-reference cases.
+- ``force_validation("cross_validation")``: NGSolve validation cases against analytic values.
 - VALIDATION NOTEBOOK ``validation_test/force_validation/force_validation.ipynb``: the
   coenergy/torque, Maxwell-contour, two-wire Lorentz, torque-waveform, and
   virtual-work force identities, executed and rendered.
