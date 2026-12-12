@@ -598,6 +598,13 @@
     "native-field": {
       "description": "Native API, field and integration tests requiring the compiled Radia or NGSolve runtime.",
       "paths": [
+        "tests/coil_from_cad/test_predicate_boundaries.py",
+        "tests/test_biot_savart.py",
+        "tests/test_coil_topology.py",
+        "tests/test_ffag_taylor_topopt.py",
+        "tests/test_fin_cap_march.py",
+        "tests/test_fin_volume.py",
+        "tests/test_mixed_omega_surface_dirichlet.py",
         "tests/test_a_field.py",
         "tests/test_advanced.py",
         "tests/test_kelvin_mixed_omega_exterior.py",
@@ -684,13 +691,6 @@
     "solver-numerics": {
       "description": "Required NGSolve contracts for mixed Omega, HDiv/topology, eddy currents, SIBC and IH thermal coupling; no partial dependency run.",
       "paths": [
-        "tests/coil_from_cad/test_predicate_boundaries.py",
-        "tests/test_biot_savart.py",
-        "tests/test_coil_topology.py",
-        "tests/test_ffag_taylor_topopt.py",
-        "tests/test_fin_cap_march.py",
-        "tests/test_fin_volume.py",
-        "tests/test_mixed_omega_surface_dirichlet.py",
         "tests/test_flux_seeding.py",
         "tests/test_periodic_step_reuse.py",
         "tests/test_curve_order_contract.py",
