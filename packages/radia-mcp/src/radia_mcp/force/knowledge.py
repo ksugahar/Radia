@@ -108,7 +108,7 @@ stability, periodic eddy-current settling, motion coupling, and TEAM 28
 cycle-averaged dynamics. Its force-method agreement and lift/weight tools are
 application aliases of the common Force gates.
 For quantitative 3-D plate forces, build the divergence-free HCurl-VIM current
-model and use `ComputeLorentzForceResultViaHCurlVolumeIntegralMethod`; it emits the
+model and use `ComputeLorentzForceResultViaHCurlVIM`; it emits the
 conductor/source reaction pair in the common peak-phasor schema.  The older
 `ComputeLorentzForceResultViaFoster` is only a reduced solve of a scalar
 local-reaction approximation.  Independent 3-D evidence rejects that scalar

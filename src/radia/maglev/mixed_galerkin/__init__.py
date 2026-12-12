@@ -21,10 +21,10 @@ from .alpha import (
     MeasureTotalAreaAndEdges,
 )
 from .cad_edges import (
-    ComputerAidedDesignTopologyEdges,
-    ComputerAidedDesignTopologyFaces,
-    ComputerAidedDesignTopologyTotalArea,
-    ComputeComputerAidedDesignTopologyLeadingCoefficient,
+    CADTopologyEdges,
+    CADTopologyFaces,
+    CADTopologyTotalArea,
+    ComputeCADTopologyLeadingCoefficient,
     EdgeMomentMatrix,
 )
 from .vector_bulk import BulkFosterVectorViaEigen
@@ -57,10 +57,10 @@ __all__ = [
     "ComputePolarizabilityMatrixFromAdmittance",
     "MeasureTotalArea",
     "MeasureTotalAreaAndEdges",
-    "ComputerAidedDesignTopologyEdges",
-    "ComputerAidedDesignTopologyFaces",
-    "ComputerAidedDesignTopologyTotalArea",
-    "ComputeComputerAidedDesignTopologyLeadingCoefficient",
+    "CADTopologyEdges",
+    "CADTopologyFaces",
+    "CADTopologyTotalArea",
+    "ComputeCADTopologyLeadingCoefficient",
     "EdgeMomentMatrix",
     "BulkFosterVectorViaEigen",
     "BoxMixedGalerkin",

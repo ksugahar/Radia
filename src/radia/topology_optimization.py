@@ -264,7 +264,7 @@ def LinearizeProductionChargeGramMatrixFree(charge_gram, geometry, *,
     return ChargeGramDirectionalOperators(charge_gram,tuple(operators))
 
 
-def LinearizeVolumeIntegralMethodOperatorMatrixFree(mass, charge_map, charge_gram,
+def LinearizeVIMOperatorMatrixFree(mass, charge_map, charge_gram,
                                        *, inv_chi, dmass, dcharge_map,
                                        dcharge_gram):
     """Create matrix-free ``A``/``dA`` actions using the complete product rule."""
@@ -429,7 +429,7 @@ def AssembleNGSolveHDivMassShapeContractions(fes, displacement_modes,
     return result
 
 
-def LinearizeProductionVolumeIntegralMethodFromNGSolve(*, fes, deformation_modes,
+def LinearizeProductionVIMFromNGSolve(*, fes, deformation_modes,
                                            charge_basis, charge_gram, charge_map,
                                            applied_coefficients, inv_chi,
                                            dapplied_coefficients=None,
@@ -451,14 +451,14 @@ def LinearizeProductionVolumeIntegralMethodFromNGSolve(*, fes, deformation_modes
         charge_gram,geometry,charge_map=charge_map)
     if dcharge_native is not None: dcharge=dcharge_native
     B=charge_map.toarray() if hasattr(charge_map,"toarray") else np.asarray(charge_map)
-    operator=LinearizeVolumeIntegralMethodOperator(mass,B,charge.matrix,applied_coefficients,
+    operator=LinearizeVIMOperator(mass,B,charge.matrix,applied_coefficients,
         inv_chi=inv_chi,dmass=dmass,dcharge_map=dcharge,
         dcharge_gram=charge.jacobian,
         dapplied_coefficients=dapplied_coefficients)
     return ProductionVIMLinearization(geometry,charge,operator)
 
 
-def LinearizeProductionVolumeIntegralMethodMatrixFreeFromNGSolve(*, fes, deformation_modes,
+def LinearizeProductionVIMMatrixFreeFromNGSolve(*, fes, deformation_modes,
             charge_basis, charge_gram, charge_map, inv_chi, family=None,
             eps=1e-10, leaf=64, eta=2.0):
     """Close GetTrafo through matrix-free ``A`` and analytic ``dA`` actions.
@@ -483,13 +483,13 @@ def LinearizeProductionVolumeIntegralMethodMatrixFreeFromNGSolve(*, fes, deforma
             for c,f in zip(cells,faces))
     else:
         dcharge=tuple(sp.csr_matrix(x) for x in dcharge)
-    operator=LinearizeVolumeIntegralMethodOperatorMatrixFree(
+    operator=LinearizeVIMOperatorMatrixFree(
         mass,B,charge_gram,inv_chi=inv_chi,dmass=dmass,
         dcharge_map=dcharge,dcharge_gram=charge.jacobian)
     return geometry,charge,operator
 
 
-def ProductionVolumeIntegralMethodRootMeanSquareAdjointGradientStreaming(*, fes, deformation_modes,
+def ProductionVIMRootMeanSquareAdjointGradientStreaming(*, fes, deformation_modes,
             charge_basis, charge_gram, charge_map, applied_coefficients,
             inv_chi, response_matrix, family=None, incident_response=None,
             dapplied_coefficients=None, dresponse_matrix=None,
@@ -517,7 +517,7 @@ def ProductionVolumeIntegralMethodRootMeanSquareAdjointGradientStreaming(*, fes,
     # orientation/Piola plumbing in NGSolve.
     mass,_,_=AssembleNGSolveHDivShapeTangents(fes,(),B,sparse=True)
     M=sp.csr_matrix(mass)
-    base=LinearizeVolumeIntegralMethodOperatorMatrixFree(M,B,charge_gram,inv_chi=inv_chi,
+    base=LinearizeVIMOperatorMatrixFree(M,B,charge_gram,inv_chi=inv_chi,
         dmass=(),dcharge_map=(),dcharge_gram=())
     A=base.AsSciPyLinearOperator(); rhs=np.asarray(M@h).reshape(-1)
     state,state_info=cg(A,rhs,rtol=solve_tolerance,atol=0.0,maxiter=solve_max_iterations)
@@ -565,7 +565,7 @@ def ProductionVolumeIntegralMethodRootMeanSquareAdjointGradientStreaming(*, fes,
                               int(state_info),int(adjoint_info),0)
 
 
-def ProductionVolumeIntegralMethodStateShapeJacobianStreaming(*, fes,
+def ProductionVIMStateShapeJacobianStreaming(*, fes,
         deformation_modes, charge_basis, charge_gram, charge_map,
         inv_chi, rhs, rhs_jacobian, family=None,
         solve_tolerance=1e-9, solve_max_iterations=5000,
@@ -576,7 +576,7 @@ def ProductionVolumeIntegralMethodStateShapeJacobianStreaming(*, fes,
     """Differentiate the complete HDiv-VIM state without dense ``dA``.
 
     This is the forward counterpart of
-    :func:`ProductionVolumeIntegralMethodFunctionalShapeJacobianStreaming`.  It is used
+    :func:`ProductionVIMFunctionalShapeJacobianStreaming`.  It is used
     when a downstream nonlinear operation, such as closed-orbit tracking,
     needs the field tangent itself rather than a fixed list of adjoint
     contractions.  ``dM``, ``dB``, ``dG`` and ``drhs`` all participate in
@@ -702,7 +702,7 @@ def ProductionVolumeIntegralMethodStateShapeJacobianStreaming(*, fes,
         tangent_iterations, timings)
 
 
-def ProductionVolumeIntegralMethodFunctionalShapeJacobianStreaming(*, fes,
+def ProductionVIMFunctionalShapeJacobianStreaming(*, fes,
         deformation_modes, charge_basis, charge_gram, charge_map,
         inv_chi, rhs, response_matrix, rhs_jacobian=None,
         dresponse_matrix=None, response_observations=None,
@@ -1101,7 +1101,7 @@ def LinearizeLaplaceChargeGram(points, weights, displacement_modes, *,
     return ChargeGramLinearization(gram,jac)
 
 
-def LinearizeVolumeIntegralMethodOperator(mass, charge_map, charge_gram, applied_coefficients, *,
+def LinearizeVIMOperator(mass, charge_map, charge_gram, applied_coefficients, *,
                            inv_chi, dmass, dcharge_map, dcharge_gram,
                            dapplied_coefficients=None) -> VIMOperatorLinearization:
     """Differentiate ``A=inv_chi*M+B.T*G*B`` and ``b=M*h`` analytically."""
@@ -1121,7 +1121,7 @@ def LinearizeVolumeIntegralMethodOperator(mass, charge_map, charge_gram, applied
     return VIMOperatorLinearization(A,rhs,dA,db)
 
 
-def LinearizeVolumeIntegralMethodSystem(A, b, C, dA, db=None, dC=None) -> VIMLinearization:
+def LinearizeVIMSystem(A, b, C, dA, db=None, dC=None) -> VIMLinearization:
     """Analytically linearize ``A(rho)m=b(rho), y=C(rho)m`` by design cell."""
     A=np.asarray(A); b=np.asarray(b); C=np.asarray(C); dA=np.asarray(dA)
     if A.ndim!=2 or A.shape[0]!=A.shape[1]: raise ValueError("A must be square")
@@ -5485,7 +5485,7 @@ def SolveLinearProgramUpdate(density, objective_gradient, cell_volumes, volume_m
     return LPUpdate(result.x,result.x-density,float(gradient@result.x),str(result.message),int(result.nit))
 
 
-def OptimizeVolumeIntegralMethodLinearProgram(initial_density, cell_volumes, volume_fraction, linearize, *,
+def OptimizeVIMLinearProgram(initial_density, cell_volumes, volume_fraction, linearize, *,
                     objective_weights, move_limit=0.2, max_iterations=30,
                     density_tolerance=1e-3):
     """Run sequential VIM linearization and bounded LP material updates."""
@@ -5557,17 +5557,17 @@ __all__=["VIMLinearization","VIMStateShapeJacobian",
          "AssembleNGSolveHDivShapeTangents","LinearizeProductionChargeGram",
          "AssembleNGSolveHDivLinearFormShapeTangents",
          "AssembleNGSolveHDivMassShapeContractions",
-         "LinearizeProductionChargeGramMatrixFree","LinearizeVolumeIntegralMethodOperatorMatrixFree",
-         "LinearizeProductionVolumeIntegralMethodMatrixFreeFromNGSolve",
-         "ProductionVolumeIntegralMethodRootMeanSquareAdjointGradientStreaming",
-         "ProductionVolumeIntegralMethodStateShapeJacobianStreaming",
-         "ProductionVolumeIntegralMethodFunctionalShapeJacobianStreaming",
-         "LinearizeProductionVolumeIntegralMethodFromNGSolve","LinearizeLaplacePairGram",
+         "LinearizeProductionChargeGramMatrixFree","LinearizeVIMOperatorMatrixFree",
+         "LinearizeProductionVIMMatrixFreeFromNGSolve",
+         "ProductionVIMRootMeanSquareAdjointGradientStreaming",
+         "ProductionVIMStateShapeJacobianStreaming",
+         "ProductionVIMFunctionalShapeJacobianStreaming",
+         "LinearizeProductionVIMFromNGSolve","LinearizeLaplacePairGram",
          "AffineCellSelfEnergyShapeDerivative",
          "ProductionHexahedralVolumeSelfBlockDerivatives","ProductionHexahedralFaceSelfBlockDerivatives",
          "ProductionTetrahedralVolumeSelfBlockDerivatives","ProductionTetrahedralFaceSelfBlockDerivatives",
          "ProductionTetrahedralChargeGramDerivatives",
          "ProductionWedgeVolumeSelfBlockDerivatives","ProductionWedgeFaceSelfBlockDerivatives",
          "ProductionWedgeChargeGramDerivatives","LinearizeLaplaceChargeGram",
-         "LinearizeVolumeIntegralMethodOperator","LinearizeVolumeIntegralMethodSystem","SolveLinearProgramUpdate",
-         "OptimizeVolumeIntegralMethodLinearProgram","WriteCubitDensityJournal"]
+         "LinearizeVIMOperator","LinearizeVIMSystem","SolveLinearProgramUpdate",
+         "OptimizeVIMLinearProgram","WriteCubitDensityJournal"]

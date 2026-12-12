@@ -103,11 +103,11 @@ def test_material_quadrature_is_set_apart_from_the_assembly_bonus(case):
 
 
 def test_spline_law_is_the_pchip_law_and_its_coenergy():
-    from radia.esrf_examples import GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable
+    from radia.esrf_examples import GetESRFBHTable
     from radia.scalar_potential_solver import (
         _build_bh_coefficient_function, _build_bh_coenergy_coefficient_function,
         _build_bh_spline_law)
-    table = np.asarray(GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable(6), dtype=float)
+    table = np.asarray(GetESRFBHTable(6), dtype=float)
     b_of, coenergy_of, limit = _build_bh_spline_law(table)
     mesh = ng.Mesh(ng.unit_cube.GenerateMesh(maxh=0.5))
     point = mesh(0.5, 0.5, 0.5)
@@ -127,12 +127,12 @@ def test_spline_law_is_the_pchip_law_and_its_coenergy():
 
 def test_iron_integrals_never_evaluate_the_air_source(case):
     """A compiled MaterialCF evaluates every entry; the coil lives in the air one."""
-    from radia.esrf_examples import GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable
+    from radia.esrf_examples import GetESRFBHTable
     from radia.scalar_potential_solver import _build_bh_coefficient_function
     mesh, source, potential, table = case
     # A costly air-only addition (221-interval nested IfPos) of negligible size.
     costly = 1e-30 * _build_bh_coefficient_function(
-        ng.sqrt(ng.x * ng.x + 1.0), GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable(6))
+        ng.sqrt(ng.x * ng.x + 1.0), GetESRFBHTable(6))
     cheap = run(case, order=2)
     heavy = run((mesh, source + ng.CF((costly, costly, costly)), potential, table), order=2)
     cheap_s = sum(row['field_change_s'] for row in cheap['nonlinear_stats']['history'])

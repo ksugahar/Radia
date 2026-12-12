@@ -103,7 +103,7 @@ from .esim_cell_problem import (
     BHCurveInterpolator,
     ComplexPermeabilityInterpolator,
     ESITable,
-    GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve,
+    GenerateEffectiveSurfaceImpedanceTableFromBHCurve,
 )
 from .esim_workpiece import (
     ESIMWorkpiece,

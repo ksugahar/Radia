@@ -85,7 +85,7 @@ def _orient_outward(normals, face_centers, body_center) -> np.ndarray:
     return np.array(out)
 
 
-def ComputerAidedDesignTopologyEdges(shape) -> list[dict]:
+def CADTopologyEdges(shape) -> list[dict]:
     """Return one dict per CAD edge with exact length + interior dihedral.
 
     Each dict: `{'edge_idx', 'length', 'dihedral', 'midpoint', 'adjacent_faces'}`
@@ -179,7 +179,7 @@ def ComputerAidedDesignTopologyEdges(shape) -> list[dict]:
     return info
 
 
-def ComputerAidedDesignTopologyFaces(shape) -> list[dict]:
+def CADTopologyFaces(shape) -> list[dict]:
     """Return one dict per CAD face with exact area + outward normal + center.
 
     Each dict: `{'face_idx', 'area', 'normal', 'center'}` (normal oriented
@@ -219,7 +219,7 @@ def EdgeMomentMatrix(shape, drive_fns, mu) -> np.ndarray:
 
         C1[p,q] = -(1/mu) sum_e W(alpha_e) * integral_e f_p(x) f_q(x) dl
 
-    the matrix generalization of `ComputeComputerAidedDesignTopologyLeadingCoefficient` (the scalar c_1 Mellin
+    the matrix generalization of `ComputeCADTopologyLeadingCoefficient` (the scalar c_1 Mellin
     edge coefficient).  `drive_fns` is the list of P port functions as
     callables R^3 -> R (numpy 3-vector in); they must be the SAME ports used
     for the bulk residue (`alpha.BulkFosterMatrixViaEigen`) and the
@@ -227,13 +227,13 @@ def EdgeMomentMatrix(shape, drive_fns, mu) -> np.ndarray:
     frame.
 
     For the single monopole drive f=1 this returns [[c1]] identical to
-    `ComputeComputerAidedDesignTopologyLeadingCoefficient(shape, mu)[0]`.  The straight-edge integral of the
+    `ComputeCADTopologyLeadingCoefficient(shape, mu)[0]`.  The straight-edge integral of the
     product of two affine port functions is integrated exactly with a 2-point
     Gauss rule.
 
     Returns a symmetric (P, P) ndarray.
     """
-    edges_info = ComputerAidedDesignTopologyEdges(shape)
+    edges_info = CADTopologyEdges(shape)
     P = len(drive_fns)
     C1 = np.zeros((P, P))
     g = 1.0 / math.sqrt(3.0)            # 2-point Gauss node offset on [-1, 1]
@@ -258,17 +258,17 @@ def EdgeMomentMatrix(shape, drive_fns, mu) -> np.ndarray:
     return C1
 
 
-def ComputerAidedDesignTopologyTotalArea(shape) -> float:
+def CADTopologyTotalArea(shape) -> float:
     """Sum of face areas (CAD-exact)."""
     return float(sum(f.mass for f in shape.faces))
 
 
-def ComputeComputerAidedDesignTopologyLeadingCoefficient(shape, mu) -> tuple[float, float, int]:
+def ComputeCADTopologyLeadingCoefficient(shape, mu) -> tuple[float, float, int]:
     """Polyhedral c_1 from CAD topology.
 
     Returns (c_1, total_edge_length, n_edges).
     """
-    edges_info = ComputerAidedDesignTopologyEdges(shape)
+    edges_info = CADTopologyEdges(shape)
     s = 0.0
     L_total = 0.0
     n = 0

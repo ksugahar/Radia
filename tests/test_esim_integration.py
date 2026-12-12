@@ -20,7 +20,7 @@ from radia.esim_cell_problem import (
     ESIMFiniteSlabSolver,
     BHCurveInterpolator,
     ESITable,
-    GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve,
+    GenerateEffectiveSurfaceImpedanceTableFromBHCurve,
 )
 from radia.esim_workpiece import CreateESIMBlock
 from radia.esim_coupled_solver import InductionHeatingCoil
@@ -152,7 +152,7 @@ def test_esi_table_generation():
     freq = 50000
 
     # Generate table (use actual API without H0_min/H0_max)
-    esi_table = GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve(
+    esi_table = GenerateEffectiveSurfaceImpedanceTableFromBHCurve(
         bh_curve, sigma, freq,
         n_points=20
     )

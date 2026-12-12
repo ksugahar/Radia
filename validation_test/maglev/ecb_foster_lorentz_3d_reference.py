@@ -37,7 +37,7 @@ if str(REPO / "src") not in sys.path:
 
 import radia
 from radia import vim
-from radia.maglev.ecb import ComputeLorentzForceTorqueViaHCurlVolumeIntegralMethod
+from radia.maglev.ecb import ComputeLorentzForceTorqueViaHCurlVIM
 
 DEFAULT_OUTPUT = HERE / "ecb_foster_lorentz_3d_reference_summary.json"
 MU0 = 4.0e-7 * math.pi
@@ -265,7 +265,7 @@ def run_3d_case(*, maxh_m=0.012, order=3, steps=3, outer_quad=5, x_pm=0.0):
     cases = []
     for frequency_hz in FREQUENCIES_HZ:
         s = 2.0j * math.pi * frequency_hz
-        force_raw, torque_raw = ComputeLorentzForceTorqueViaHCurlVolumeIntegralMethod(
+        force_raw, torque_raw = ComputeLorentzForceTorqueViaHCurlVIM(
                 model,
                 basis.current_basis,
                 external_b,

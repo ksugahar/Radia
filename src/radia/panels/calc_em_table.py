@@ -136,7 +136,7 @@ def CurieFactor(T_c, T_curie, exp=0.5):
     return x ** float(exp)
 
 
-def CurieScaledFluxDensityFieldStrength(bh_curve, f):
+def CurieScaledBH(bh_curve, f):
     """Scale the magnetic part of a ``[[H, B], ...]`` BH curve by ``f``:
     ``B_T(H) = mu_0*H + f*(B0(H) - mu_0*H)``.  f = 1 leaves it unchanged;
     f = 0 collapses to the paramagnetic line B = mu_0*H (mu_r = 1).  A
@@ -172,7 +172,7 @@ def _build_table(material, frequency, H_grid, T_grid, sigma_at,
         sigma_T = sigma_at(T_c)
         if use_curie:
             f = CurieFactor(T_c, curie_temp, curie_exp)
-            bh = CurieScaledFluxDensityFieldStrength(bh0, f)
+            bh = CurieScaledBH(bh0, f)
         else:
             f = 1.0
             bh = bh0

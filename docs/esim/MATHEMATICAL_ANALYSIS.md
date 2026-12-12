@@ -772,7 +772,7 @@ and `ESIMCellProblemSolver.__init__`, lines 866-875):
 ### 4.5.1 Real BH curve (saturation only)
 
 A two-column table `H[A/m] → B[T]` is loaded via
-[`em_material.LoadFluxDensityFieldStrengthFile`](../../src/radia/em_material.py#L81).
+[`em_material.LoadBHFile`](../../src/radia/em_material.py#L81).
 The cell solver interpolates `μ(|H|) = B(|H|) / |H|` (cubic spline if
 ≥4 points, linear otherwise — see [`esim_cell_problem.py:75`](../../src/radia/esim_cell_problem.py#L75)).
 This branch models **saturation only**; the loss is purely Joule

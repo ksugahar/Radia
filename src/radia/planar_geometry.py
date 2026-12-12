@@ -97,9 +97,3 @@ def _pm_hard_M(mesh, pm, mats, nElem):
 def PerRegionLaw(mesh, bh_dict):
     """Per-element ``(M_of_h, chi_sec, chi0)`` from a ``{region: B-H table}`` dict."""
     return _per_region_law_mats(_element_materials(mesh), bh_dict)
-
-
-# Private compatibility names for modules that share these helpers internally.
-_M_avg = AverageMagnetization
-_per_region_chi = PerRegionChi
-_per_region_law = PerRegionLaw

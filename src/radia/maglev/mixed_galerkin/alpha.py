@@ -403,8 +403,8 @@ def MeasureTotalAreaAndEdges(mesh):
     dihedrals come from the OPTIONAL `radia.netgen_mesh_curvature`
     extractor; if the `radia` package is not importable this raises and
     points you at the dependency-free, mesh-independent CAD-direct route
-    `mixed_galerkin.cad_edges.ComputerAidedDesignTopologyEdges(shape)` /
-    `ComputeComputerAidedDesignTopologyLeadingCoefficient(shape, mu)`.
+    `mixed_galerkin.cad_edges.CADTopologyEdges(shape)` /
+    `ComputeCADTopologyLeadingCoefficient(shape, mu)`.
 
     There is deliberately NO silent "assume pi/2" fallback (No-Fallbacks
     policy): a guessed dihedral happens to be right only for an all-right-
@@ -422,7 +422,7 @@ def MeasureTotalAreaAndEdges(mesh):
             "CAD-direct route instead -- it is mesh-independent and exact "
             "for polyhedra:\n"
             "    from radia.maglev.mixed_galerkin import cad_edges\n"
-            "    c1, L_total, n = cad_edges.ComputeComputerAidedDesignTopologyLeadingCoefficient(shape, mu)\n"
+            "    c1, L_total, n = cad_edges.ComputeCADTopologyLeadingCoefficient(shape, mu)\n"
             "(pass the OCC primitive / loaded STEP shape, not the mesh)."
         ) from exc
     edge_data = mesh_edge_dihedrals(mesh)

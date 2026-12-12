@@ -63,7 +63,7 @@ def _device_solve(path, checked, probes, args, compression, **images):
 def _device_nonlinear(path, checked, probes, args, **images):
     from radia.hdiv_gpu import PreparedHDivNonlinear
     started = time.perf_counter()
-    with PreparedHDivNonlinear.FromFluxDensityFieldStrengthTable(path, np.array(BH_TABLE), backend="gpu", order=args.hdiv_order, **checked, **images) as device:
+    with PreparedHDivNonlinear.FromBHTable(path, np.array(BH_TABLE), backend="gpu", order=args.hdiv_order, **checked, **images) as device:
         setup_s = time.perf_counter() - started
         started = time.perf_counter()
         solved = device.Solve((0.0, 0.0, args.applied_field_am), tolerance=args.nonlinear_tol, linear_tolerance=args.device_tol)

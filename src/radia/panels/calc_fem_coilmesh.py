@@ -230,8 +230,8 @@ def SolveFiniteElementCoilMesh(vol, frequency, I_target,
 
     bh_curve = None
     if bh_file:
-        from em_material import LoadFluxDensityFieldStrengthFile
-        bh_curve = LoadFluxDensityFieldStrengthFile(bh_file)
+        from em_material import LoadBHFile
+        bh_curve = LoadBHFile(bh_file)
     if impedance_model == "esim" and bh_curve is None:
         raise ValueError(
             "impedance_model='esim' requires bh_file with a 2-column "

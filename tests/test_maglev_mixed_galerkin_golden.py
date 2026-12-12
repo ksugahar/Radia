@@ -123,7 +123,7 @@ def test_cube_cad_topology_c1():
 
     L = 5e-3
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(L, L, L))
-    c1, L_total, n_edges = CE.ComputeComputerAidedDesignTopologyLeadingCoefficient(box, MU0)
+    c1, L_total, n_edges = CE.ComputeCADTopologyLeadingCoefficient(box, MU0)
 
     assert n_edges == 12
     assert L_total == pytest.approx(12 * L, rel=1e-9)
@@ -159,7 +159,7 @@ def test_cube_alpha_sweep_end_to_end():
 
     # Geometry-exact invariants
     assert V == pytest.approx(L**3, rel=2e-2)          # 125 mm^3
-    c1, _, n_edges = CE.ComputeComputerAidedDesignTopologyLeadingCoefficient(box, MU0)
+    c1, _, n_edges = CE.ComputeCADTopologyLeadingCoefficient(box, MU0)
     assert n_edges == 12
     assert c1 == pytest.approx(-16.0 * (3 * L) / (math.pi * MU0), rel=1e-6)
 
@@ -283,7 +283,7 @@ def test_cad_topology_faces_cube():
 
     L = 5e-3
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(L, L, L))
-    faces = CE.ComputerAidedDesignTopologyFaces(box)
+    faces = CE.CADTopologyFaces(box)
     assert len(faces) == 6
     for f in faces:
         assert f["area"] == pytest.approx(L * L, rel=1e-9)
@@ -297,7 +297,7 @@ def test_cad_topology_faces_cube():
 
 
 def test_edge_moment_matrix_monopole_reduces_to_c1():
-    """EdgeMomentMatrix([1]) reproduces the scalar ComputeComputerAidedDesignTopologyLeadingCoefficient exactly."""
+    """EdgeMomentMatrix([1]) reproduces the scalar ComputeCADTopologyLeadingCoefficient exactly."""
     pytest.importorskip("netgen.occ")
     import netgen.occ as occ
     from radia.maglev.mixed_galerkin import cad_edges as CE
@@ -305,7 +305,7 @@ def test_edge_moment_matrix_monopole_reduces_to_c1():
     L = 5e-3
     box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(L, L, L))
     C1 = CE.EdgeMomentMatrix(box, [lambda p: 1.0], MU0)
-    c1_scalar, _, _ = CE.ComputeComputerAidedDesignTopologyLeadingCoefficient(box, MU0)
+    c1_scalar, _, _ = CE.ComputeCADTopologyLeadingCoefficient(box, MU0)
     assert C1.shape == (1, 1)
     assert C1[0, 0] == pytest.approx(c1_scalar, rel=1e-9)
     assert C1[0, 0] == pytest.approx(-16.0 * (3 * L) / (math.pi * MU0), rel=1e-6)
@@ -386,7 +386,7 @@ def test_cube_admittance_matrix_end_to_end():
     assert np.allclose(K_mat, K_mat.T)
     ke = np.linalg.eigvalsh(K_mat)
     assert ke.min() > -1e-6 * ke.max()
-    S_cad = CE.ComputerAidedDesignTopologyTotalArea(box)
+    S_cad = CE.CADTopologyTotalArea(box)
     assert K_mat[0, 0] == pytest.approx(A.ComputeTotalLeadingSIBCCoefficient(S_cad, SIGMA_CU, MU0),
                                         rel=2e-2)
 
@@ -404,7 +404,7 @@ def test_cube_admittance_matrix_end_to_end():
     drive_fns = [lambda p: 1.0] + [(lambda i: (lambda p: p[i] - cen))(i)
                                    for i in range(3)]
     C1_mat = CE.EdgeMomentMatrix(box, drive_fns, MU0)
-    c1_s, _, _ = CE.ComputeComputerAidedDesignTopologyLeadingCoefficient(box, MU0)
+    c1_s, _, _ = CE.ComputeCADTopologyLeadingCoefficient(box, MU0)
     assert C1_mat[0, 0] == pytest.approx(c1_s, rel=1e-6)
 
     s = 1j * 2 * math.pi * 1e9

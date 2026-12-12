@@ -52,7 +52,7 @@ _SCALAR_MODEL_WARNING = (
     "The scalar local-reaction Foster model is not a quantitatively validated "
     "3-D plate-force model. It reproduces its own scalar PDE, but an independent "
     "HCurl-VIM comparison shows large force differences. Use "
-    "ComputeLorentzForceViaHCurlVolumeIntegralMethod for quantitative 3-D work."
+    "ComputeLorentzForceViaHCurlVIM for quantitative 3-D work."
 )
 
 
@@ -338,7 +338,7 @@ def ComputeLorentzForceViaFosterVerified(
     }
 
 
-def ComputeLorentzForceViaHCurlVolumeIntegralMethod(
+def ComputeLorentzForceViaHCurlVIM(
     model,
     current_basis,
     magnetic_flux_density_phasor_T,
@@ -355,7 +355,7 @@ def ComputeLorentzForceViaHCurlVolumeIntegralMethod(
     Lorentz convention.
     """
 
-    force, _torque = ComputeLorentzForceTorqueViaHCurlVolumeIntegralMethod(
+    force, _torque = ComputeLorentzForceTorqueViaHCurlVIM(
         model,
         current_basis,
         magnetic_flux_density_phasor_T,
@@ -365,7 +365,7 @@ def ComputeLorentzForceViaHCurlVolumeIntegralMethod(
     return force
 
 
-def ComputeLorentzForceTorqueViaHCurlVolumeIntegralMethod(
+def ComputeLorentzForceTorqueViaHCurlVIM(
     model,
     current_basis,
     magnetic_flux_density_phasor_T,
@@ -404,7 +404,7 @@ def ComputeLorentzForceTorqueViaHCurlVolumeIntegralMethod(
     )
 
 
-def ComputeLorentzForceResultViaHCurlVolumeIntegralMethod(
+def ComputeLorentzForceResultViaHCurlVIM(
     model,
     current_basis,
     magnetic_flux_density_phasor_T,
@@ -424,7 +424,7 @@ def ComputeLorentzForceResultViaHCurlVolumeIntegralMethod(
     from radia.force import ForceTorqueResult
 
     conductor_force_raw, conductor_torque_raw = (
-        ComputeLorentzForceTorqueViaHCurlVolumeIntegralMethod(
+        ComputeLorentzForceTorqueViaHCurlVIM(
             model,
             current_basis,
             magnetic_flux_density_phasor_T,
@@ -479,7 +479,7 @@ def ComputeLorentzForceResultViaFoster(
 
     This compatibility adapter records the peak-phasor convention and both
     sides of Newton's third-law pair.  It emits the scalar-model warning; use
-    :func:`ComputeLorentzForceResultViaHCurlVolumeIntegralMethod` for quantitative 3-D
+    :func:`ComputeLorentzForceResultViaHCurlVIM` for quantitative 3-D
     prediction.
     """
 

@@ -66,7 +66,7 @@ if _this_dir not in sys.path:
 
 from calc_common import (MU_0, NU_0, SetupPaths,
                           AddPeriodicKelvin, DetectKelvinOffset,
-                          GetFluxDensityFieldStrengthCurve, ReportProgress, ComputeMain,
+                          GetBHCurve, ReportProgress, ComputeMain,
                           EMMaterial, AddMaterialArguments, ApplyFiniteElementInverse)
 from radia.em_design import FEM_SOLVERS
 
@@ -174,7 +174,7 @@ def _create_bh_interpolators(bh_data):
     """Create chord and differential interpolators from BH curve data.
 
     The B(H) law is the production one shared by every Radia route
-    (:func:`radia.bh_law.MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator`) inside the table, continued at
+    (:func:`radia.bh_law.MonotoneBHPiecewiseCubicHermiteInterpolator`) inside the table, continued at
     the vacuum slope ``B_max + mu0 (H - H_max)`` beyond it, as the static
     electromagnet solver does.
 
@@ -191,7 +191,7 @@ def _create_bh_interpolators(bh_data):
             mu_r_init   -> initial mu_r
     """
     from scipy.optimize import brentq
-    from radia.bh_law import MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator
+    from radia.bh_law import MonotoneBHPiecewiseCubicHermiteInterpolator
 
     bh = np.asarray(bh_data, dtype=float)
     if bh.ndim != 2 or bh.shape[1] < 2 or bh.shape[0] < 2:
@@ -207,7 +207,7 @@ def _create_bh_interpolators(bh_data):
     if H_tab[0] != 0.0 or B_tab[0] != 0.0:
         raise ValueError("bh_data must start at [0, 0]")
 
-    law = MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator(H_tab, B_tab, extrapolate=False)
+    law = MonotoneBHPiecewiseCubicHermiteInterpolator(H_tab, B_tab, extrapolate=False)
     slope = law.derivative()
     H_max = float(H_tab[-1])
     B_max = float(B_tab[-1])
@@ -460,7 +460,7 @@ def SolveAcceleratorMagnet(coil_script="", vol_file="", formulation="omega",
         is_nonlinear = True
 
     elif has_yoke and material not in ("linear", "hysteresis"):
-        bh_data, _ = mat.GetFluxDensityFieldStrengthCurve()
+        bh_data, _ = mat.GetBHCurve()
         if bh_data:
             bh_interp = _create_bh_interpolators(bh_data)
             mu_r_init = bh_interp['mu_r_init']

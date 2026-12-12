@@ -42,7 +42,7 @@ import ngsolve as ng
 import numpy as np
 import radia
 from radia import vim
-from radia.esrf_examples import BuildEuropeanSynchrotronRadiationFacilityFixedMagnetizationSource
+from radia.esrf_examples import BuildESRFFixedMagnetizationSource
 
 
 def _source_accuracy_points() -> np.ndarray:
@@ -126,13 +126,13 @@ def main(argv: list[str] | None = None) -> int:
             )
         candidate_mesh = ng.Mesh(str(options.source_mesh.resolve()))
         reference_mesh = ng.Mesh(str(options.reference_source_mesh.resolve()))
-        candidate = BuildEuropeanSynchrotronRadiationFacilityFixedMagnetizationSource(
+        candidate = BuildESRFFixedMagnetizationSource(
             candidate_mesh,
             3,
             order=options.order,
             curve_order=(None if options.curve_order == 0 else options.curve_order),
         )
-        reference = BuildEuropeanSynchrotronRadiationFacilityFixedMagnetizationSource(
+        reference = BuildESRFFixedMagnetizationSource(
             reference_mesh,
             3,
             order=options.order,
@@ -168,7 +168,7 @@ def main(argv: list[str] | None = None) -> int:
         if options.source_mesh is None:
             raise ValueError("--source-mesh is required for --phase source-projection")
         source_mesh = ng.Mesh(str(options.source_mesh.resolve()))
-        source = BuildEuropeanSynchrotronRadiationFacilityFixedMagnetizationSource(
+        source = BuildESRFFixedMagnetizationSource(
             source_mesh,
             3,
             order=options.order,

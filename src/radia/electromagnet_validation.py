@@ -129,7 +129,7 @@ def RequireStaticElectromagnetThreeEngineContract(
     return StaticElectromagnetThreeEngineContract()
 
 
-def EuropeanSynchrotronRadiationFacilityRadiaSevenCaseContract() -> dict[str, object]:
+def ESRFRadiaSevenCaseContract() -> dict[str, object]:
     """Return completion requirements for the seven original Radia examples."""
     return {
         "schema": "radia.hdiv-mmm-esrf-seven-case-suite/v1",
@@ -159,7 +159,7 @@ __all__ = [
     "STATIC_ELECTROMAGNET_FORMULATIONS",
     "STATIC_ELECTROMAGNET_THREE_ENGINES",
     "ESRF_RADIA_SEVEN_CASES",
-    "EuropeanSynchrotronRadiationFacilityRadiaSevenCaseContract",
+    "ESRFRadiaSevenCaseContract",
     "RequireStaticElectromagnetThreeEngineContract",
     "StaticElectromagnetThreeEngineContract",
 ]

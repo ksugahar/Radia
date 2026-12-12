@@ -1435,7 +1435,7 @@ the vacuum slope `H = H_max + (B - B_max)/mu0` (and the matching quadratic
 coenergy tail), as Radia's reduced-A Newton route does
 (`radia.vector_potential_solver._coercive_bh_law`). Radia's soft-iron
 interpolant for tabulated data elsewhere (HDiv-MMM, scalar potential, ESIM) is
-`radia.bh_law.MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator`, a PCHIP through the magnetization M = B/mu0 - H.
+`radia.bh_law.MonotoneBHPiecewiseCubicHermiteInterpolator`, a PCHIP through the magnetization M = B/mu0 - H.
 
 **BSpline vs BSplineCurve1D**: `BSpline` (from ngsolve) has `.Integrate()` for
 exact antiderivative. `BSplineCurve1D` (from netgen.occ) is for geometry only.
@@ -3257,7 +3257,7 @@ H(inf) = 0   (decay into bulk)
 ### ESI Table Generation
 
 ```python
-from radia import GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve, ESITable
+from radia import GenerateEffectiveSurfaceImpedanceTableFromBHCurve, ESITable
 
 # BH curve for steel (H in A/m, B in Tesla)
 bh_curve = [[0, 0], [100, 0.5], [500, 1.2], [2000, 1.5], [50000, 2.0]]
@@ -3265,7 +3265,7 @@ sigma = 5e6        # conductivity [S/m]
 freq = 10000       # frequency [Hz]
 
 # Generate ESI table: Zs(H0) for H0 = 1..100000 A/m (log-spaced)
-esi_table = GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve(bh_curve, sigma, freq, n_points=50)
+esi_table = GenerateEffectiveSurfaceImpedanceTableFromBHCurve(bh_curve, sigma, freq, n_points=50)
 
 # Query impedance at specific surface H
 Zs = esi_table.GetImpedance(H0=1000)  # complex Zs [Ohm]
@@ -3336,11 +3336,11 @@ Robin-type boundary condition on the conductor surface:
 
 ```python
 from ngsolve import *
-from radia import GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve
+from radia import GenerateEffectiveSurfaceImpedanceTableFromBHCurve
 
 # 1. Pre-compute ESI table
 bh_curve = [[0, 0], [100, 0.5], [500, 1.2], [2000, 1.5], [50000, 2.0]]
-esi_table = GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve(bh_curve, sigma=5e6, frequency=10e3)
+esi_table = GenerateEffectiveSurfaceImpedanceTableFromBHCurve(bh_curve, sigma=5e6, frequency=10e3)
 
 # 2. FEM setup (air mesh only; conductor excluded, surface is boundary)
 fesA = HCurl(mesh, order=2, nograds=True, dirichlet="outer", complex=True)
@@ -3452,7 +3452,7 @@ and the material is nonlinear, use ESIM.
 | `esim_cell_problem.py` | `ESIMCellProblemSolver` | Semi-infinite 1D solver |
 | `esim_cell_problem.py` | `ESIMFiniteSlabSolver` | Finite thickness solver |
 | `esim_cell_problem.py` | `ESITable` | Zs(H) lookup with interpolation |
-| `esim_cell_problem.py` | `GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve()` | Main entry point |
+| `esim_cell_problem.py` | `GenerateEffectiveSurfaceImpedanceTableFromBHCurve()` | Main entry point |
 | `esim_coupled_solver.py` | `ESIMCoupledSolver` | PEEC + ESIM coupled solver |
 | `esim_workpiece.py` | `ESIMWorkpiece` | 3D workpiece with ESI tables |
 """

@@ -29,7 +29,7 @@ import numpy as np
 from scipy.interpolate import interp1d
 from scipy.constants import mu_0
 
-from radia.bh_law import MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator
+from radia.bh_law import MonotoneBHPiecewiseCubicHermiteInterpolator
 from radia.esim_depth import AdaptiveDepth, DepthMesh, _linear_cell
 
 
@@ -90,7 +90,7 @@ class BHCurveInterpolator:
         # Use the production monotone-M law on the tabulated interval. Above
         # the last row, hold magnetization constant so B continues with the
         # vacuum slope instead of extrapolating a cubic polynomial.
-        self._B_interp = MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator(
+        self._B_interp = MonotoneBHPiecewiseCubicHermiteInterpolator(
             self.H_data, self.B_data, extrapolate=False
         )
         self._saturation_magnetization = (
@@ -1201,7 +1201,7 @@ class ESITable:
 
 
 # Convenience function for Python API
-def GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve(bh_curve, sigma, frequency, n_points=50):
+def GenerateEffectiveSurfaceImpedanceTableFromBHCurve(bh_curve, sigma, frequency, n_points=50):
     """
     Generate ESI table from BH curve data.
 

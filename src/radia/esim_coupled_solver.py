@@ -10,10 +10,10 @@ from scipy.constants import mu_0
 
 try:
     from .esim_workpiece import ESIMWorkpiece, CreateESIMBlock, CreateESIMCylinder
-    from .esim_cell_problem import ESITable, GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve
+    from .esim_cell_problem import ESITable, GenerateEffectiveSurfaceImpedanceTableFromBHCurve
 except ImportError:
     from esim_workpiece import ESIMWorkpiece, CreateESIMBlock, CreateESIMCylinder
-    from esim_cell_problem import ESITable, GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve
+    from esim_cell_problem import ESITable, GenerateEffectiveSurfaceImpedanceTableFromBHCurve
 
 
 class InductionHeatingCoil:

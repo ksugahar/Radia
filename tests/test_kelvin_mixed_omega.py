@@ -83,11 +83,11 @@ def test_lift_only_drive_is_judged_by_its_effective_load():
 
 
 def test_realized_bh_response_binds_pchip_tangent_energy_and_vacuum_tail():
-    from radia.scalar_potential_solver import MU_0, SampleFluxDensityFieldStrengthConstitutiveResponse
+    from radia.scalar_potential_solver import MU_0, SampleBHConstitutiveResponse
 
     table = [(0.0, 0.0), (100.0, 0.5), (1000.0, 1.4), (10000.0, 1.7)]
     grid = [0.0, 50.0, 100.0, 500.0, 1000.0, 10000.0, 20000.0]
-    response = SampleFluxDensityFieldStrengthConstitutiveResponse(table, grid)
+    response = SampleBHConstitutiveResponse(table, grid)
 
     assert response["identity"]["constitutive_interpolation"] == "monotone_pchip"
     assert response["identity"]["constitutive_extrapolation"] == "vacuum_slope"

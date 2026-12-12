@@ -886,7 +886,7 @@ Released 2026-09-14.
   the scalar local-reaction model differs from the converged 3-D lift by 63%
   at 50 Hz, 87% at 500 Hz, and 89% at 5 kHz on the recorded plate case.  The
   scalar Foster API now warns that it is not a quantitative 3-D model;
-  `ComputeLorentzForceTorqueViaHCurlVolumeIntegralMethod` is the recommended common
+  `ComputeLorentzForceTorqueViaHCurlVIM` is the recommended common
   force/torque route.
   `ComputeLorentzForceViaFosterVerified` separately detects an
   insufficient Foster basis and falls back to the direct scalar solve, so

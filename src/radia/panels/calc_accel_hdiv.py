@@ -50,7 +50,7 @@ if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
 from calc_common import (MU_0, SetupPaths,
-                          GetFluxDensityFieldStrengthCurve, ReportProgress, ComputeMain,
+                          GetBHCurve, ReportProgress, ComputeMain,
                           EMMaterial, AddMaterialArguments)
 
 
@@ -260,7 +260,7 @@ def SolveHDiv(coil_script="", vol_file="",
     is_linear = (material == "linear")
     bh_data = None
     if not is_linear:
-        bh_data, _ = mat.GetFluxDensityFieldStrengthCurve()
+        bh_data, _ = mat.GetBHCurve()
         if bh_data is None:
             return {"error": f"No BH curve for material: {material}"}
 

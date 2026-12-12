@@ -3,7 +3,7 @@
 Provides a single source of truth for material properties (sigma, mu_r,
 BH curves) used across all Radia calc scripts, PEEC topology, and GUI
 panels.  Replaces the scattered ``SigmaForMaterial()``,
-``GetFluxDensityFieldStrengthCurve()``, and per-script argparse defaults that previously
+``GetBHCurve()``, and per-script argparse defaults that previously
 made it easy for ``--material copper`` to silently keep the steel
 default ``sigma=2e6``.
 
@@ -79,7 +79,7 @@ STEEL_BH: List[List[float]] = [
 ]
 
 
-def LoadFluxDensityFieldStrengthFile(path: str) -> List[List[float]]:
+def LoadBHFile(path: str) -> List[List[float]]:
     """Load a 2-column BH file (H [A/m], B [T]).
 
     Public helper used by `calc_inductance` / `calc_fem_coilmesh` to
@@ -220,7 +220,7 @@ class EMMaterial:
     # BH curve access (for callers that need raw data)
     # ------------------------------------------------------------------
 
-    def GetFluxDensityFieldStrengthCurve(self) -> Tuple[Optional[List[List[float]]], Optional[float]]:
+    def GetBHCurve(self) -> Tuple[Optional[List[List[float]]], Optional[float]]:
         """Return (bh_curve, mu_r) in the legacy format.
 
         Returns:
@@ -247,7 +247,7 @@ class EMMaterial:
         if key in ("steel", "legacy_steel"):
             bh = STEEL_BH
             if bh_file and bh_file != "(built-in Steel)" and os.path.exists(bh_file):
-                bh = LoadFluxDensityFieldStrengthFile(bh_file)
+                bh = LoadBHFile(bh_file)
             return cls(name=key, sigma=2e6, mu_r=100.0,
                        bh_curve=bh, hys_file=hys_file)
         if key == "copper":
@@ -274,7 +274,7 @@ class EMMaterial:
         """Create a custom material with explicit properties."""
         bh = None
         if bh_file and os.path.exists(bh_file):
-            bh = LoadFluxDensityFieldStrengthFile(bh_file)
+            bh = LoadBHFile(bh_file)
         return cls(name="custom", sigma=sigma, mu_r=mu_r,
                    bh_curve=bh, hys_file=hys_file)
 

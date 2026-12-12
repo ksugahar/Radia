@@ -1939,7 +1939,7 @@ EML), the cycle-average body force is
 
 For quantitative 3-D plate force, use a divergence-free HCurl current basis,
 the open-boundary VIM interaction, and
-`radia.maglev.ecb.ComputeLorentzForceViaHCurlVolumeIntegralMethod`.  The independent lane
+`radia.maglev.ecb.ComputeLorentzForceViaHCurlVIM`.  The independent lane
 `validation_test/maglev/ecb_foster_lorentz_3d_reference.py` is converged in
 both reduced rank and mesh size.
 

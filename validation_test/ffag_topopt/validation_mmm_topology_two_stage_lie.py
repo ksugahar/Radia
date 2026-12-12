@@ -84,7 +84,7 @@ def run(args):
         AssembleNGSolveHDivLinearFormShapeTangents,
         NGSolveBoundaryGrowthCandidates,
         NGSolveGrowthTopology,
-        ProductionVolumeIntegralMethodFunctionalShapeJacobianStreaming,
+        ProductionVIMFunctionalShapeJacobianStreaming,
         SolveHDivMMMActiveElements,
     )
     from radia.vim._vim import _charge_basis, build_charge_gram
@@ -158,7 +158,7 @@ def run(args):
                 gram.configured_field_functional_rows(
                     observations, response_weights), dtype=float))
             if derivative:
-                linearized = ProductionVolumeIntegralMethodFunctionalShapeJacobianStreaming(
+                linearized = ProductionVIMFunctionalShapeJacobianStreaming(
                     fes=active_fes,
                     deformation_modes=(mode,),
                     charge_basis=basis,

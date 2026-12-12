@@ -83,8 +83,8 @@ from radia.electromagnet_validation import (
     RequireStaticElectromagnetThreeEngineContract,
 )
 from radia.esrf_examples import (
-    BuildEuropeanSynchrotronRadiationFacilityFixedMagnetizationSource,
-    GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable,
+    BuildESRFFixedMagnetizationSource,
+    GetESRFBHTable,
 )
 from radia.kelvin_identify_ngsolve import DetectKelvinOffset, HasKelvinIdentification
 from radia.static_electromagnet import (
@@ -559,7 +559,7 @@ def main(argv: list[str] | None = None) -> int:
     if not HasKelvinIdentification(fem_mesh):
         raise RuntimeError("FEM mesh has no Kelvin periodic identification")
     kelvin_offset = tuple(float(value) for value in DetectKelvinOffset(fem_mesh))
-    source = BuildEuropeanSynchrotronRadiationFacilityFixedMagnetizationSource(
+    source = BuildESRFFixedMagnetizationSource(
         source_mesh,
         3,
         order=options.hdiv_order,
@@ -567,7 +567,7 @@ def main(argv: list[str] | None = None) -> int:
         field_cf_algorithm=options.source_field_algorithm,
         field_tree_options={"theta": options.source_tree_theta},
     )
-    bh_table = GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable(3)
+    bh_table = GetESRFBHTable(3)
     points = observation_points()
     source_points = source_accuracy_points()
     output = options.output.resolve()
@@ -593,7 +593,7 @@ def main(argv: list[str] | None = None) -> int:
     if source_reference_vol is not None:
         if not source_reference_vol.is_file():
             raise FileNotFoundError(source_reference_vol)
-        reference_source = BuildEuropeanSynchrotronRadiationFacilityFixedMagnetizationSource(
+        reference_source = BuildESRFFixedMagnetizationSource(
             ng.Mesh(str(source_reference_vol)),
             3,
             order=options.hdiv_order,

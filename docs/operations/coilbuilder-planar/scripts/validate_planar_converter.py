@@ -15,7 +15,7 @@ def main(output):
     expected_b=4e-7*np.pi*builder.current/(2*.03)*(np.arcsinh(2*.15/.02)-np.arcsinh(2*.12/.02))
     field_error=float(np.linalg.norm(field-[0,0,expected_b])/abs(expected_b))
     assert field_error<1e-6,field_error
-    expected=face.Extrude(Vec(0,0,.02));actual=builder.ToOpenCascade()
+    expected=face.Extrude(Vec(0,0,.02));actual=builder.ToOCC()
     geometry_rms=float(((expected-actual).mass+(actual-expected).mass)/expected.mass)
     assert geometry_rms<1e-8,geometry_rms
     def ring(radius):

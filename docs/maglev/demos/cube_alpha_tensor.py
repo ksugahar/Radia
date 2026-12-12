@@ -51,7 +51,7 @@ from radia.maglev.mixed_galerkin import (
     ComputeTotalLeadingSIBCCoefficient,
     ComputeMixedAdmittanceMatrix,
     ComputePolarizabilityMatrixFromAdmittance,
-    ComputerAidedDesignTopologyTotalArea,
+    CADTopologyTotalArea,
     EdgeMomentMatrix,
 )
 from radia.maglev.state_space import BuildStateSpaceMultipleInputMultipleOutput
@@ -81,7 +81,7 @@ def main():
             mesh, SIGMA_CU, MU_0, drives_cf, n_eigen=60)
         K_mat = ComputeLeadingSIBCCoefficientMatrix(mesh, drives_cf, SIGMA_CU, MU_0)
 
-    S_cad = ComputerAidedDesignTopologyTotalArea(box)
+    S_cad = CADTopologyTotalArea(box)
     C1_mat = EdgeMomentMatrix(box, drives_fn, MU_0)
 
     print(f"cube L = {L*1e3:.1f} mm, V = {V*1e9:.3f} mm^3, "

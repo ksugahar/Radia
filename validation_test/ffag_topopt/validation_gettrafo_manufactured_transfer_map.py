@@ -61,7 +61,7 @@ def run(args):
     from radia.topology_optimization import (
         ShapeLinearization,
         AssembleNGSolveHDivLinearFormShapeTangents,
-        ProductionVolumeIntegralMethodFunctionalShapeJacobianStreaming,
+        ProductionVIMFunctionalShapeJacobianStreaming,
         SampleProductionGetTransformationDisplacements,
         SolveShapeLinearProgram,
     )
@@ -135,7 +135,7 @@ def run(args):
                         response_matrix - batched)))
                 if derivative:
                     linearized = (
-                        ProductionVolumeIntegralMethodFunctionalShapeJacobianStreaming(
+                        ProductionVIMFunctionalShapeJacobianStreaming(
                             fes=fes, deformation_modes=(mode,),
                             charge_basis=basis, charge_gram=gram,
                             charge_map=charge_map, inv_chi=inv_chi,

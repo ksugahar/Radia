@@ -1,7 +1,7 @@
 """SaddleCoil(): the cylinder-wrapped DC end-turn geometry as an API.
 
 Promotes the tilt-search recipe validated on 2026-08-06/07 (the demo
-that also exposed the ToOpenCascadeShape Euler-order bug) into
+that also exposed the ToOCCShape Euler-order bug) into
 radia.coil_builder.SaddleCoil.  The locks:
 
 * the centerline CLOSES exactly and stays on the cylinder except for

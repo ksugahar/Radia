@@ -130,6 +130,6 @@ def test_bad_receipt_cannot_reach_workflow_native_or_fe(tmp_path,monkeypatch,mut
         return original(name,*args,**kwargs)
     monkeypatch.setattr(builtins,'__import__',guarded)
     with pytest.raises(ValueError):module.PreparedHDivNonlinear(mesh,{},backend='gpu',label_contract=contract,**options)
-    with pytest.raises(ValueError):module.PreparedHDivNonlinear.FromFluxDensityFieldStrengthTable(mesh,[],backend='gpu',label_contract=contract,**options)
+    with pytest.raises(ValueError):module.PreparedHDivNonlinear.FromBHTable(mesh,[],backend='gpu',label_contract=contract,**options)
     with pytest.raises(ValueError):module.PrepareHDivDeviceSetup(mesh,backend='gpu',label_contract=contract,**options)
     assert touched==[],touched

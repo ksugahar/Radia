@@ -383,13 +383,13 @@ class TestBHInterpolation:
         """The panel's chord/differential laws are radia.bh_law plus mu0 beyond the table."""
         sys.path.insert(0, os.path.join(_repo, "src", "radia", "panels"))
         from calc_accel_magnet import _create_bh_interpolators
-        from radia.bh_law import MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator
+        from radia.bh_law import MonotoneBHPiecewiseCubicHermiteInterpolator
 
         table = np.loadtxt(os.path.join(_repo, "src", "radia", "panels",
                                         "samples", "em_sample_bh.txt"))
         H_tab, B_tab = table[:, 0], table[:, 1]
         interp = _create_bh_interpolators(table.tolist())
-        law = MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator(H_tab, B_tab)
+        law = MonotoneBHPiecewiseCubicHermiteInterpolator(H_tab, B_tab)
 
         inside = np.concatenate([H_tab[1:], 0.5 * (H_tab[1:] + H_tab[:-1])])
         B_panel = interp['mu_chord'](inside) * inside
@@ -444,13 +444,13 @@ class TestBHInterpolation:
         import ngsolve as ng
         from netgen.geom2d import unit_square
         from scipy.integrate import quad
-        from radia.bh_law import MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator
+        from radia.bh_law import MonotoneBHPiecewiseCubicHermiteInterpolator
         from radia.scalar_potential_solver import _build_bh_spline_law
 
         table = np.loadtxt(os.path.join(_repo, "src", "radia", "panels",
                                         "samples", "em_sample_bh.txt"))
         H_tab, B_tab = table[:, 0], table[:, 1]
-        law = MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator(H_tab, B_tab)
+        law = MonotoneBHPiecewiseCubicHermiteInterpolator(H_tab, B_tab)
         H_max, B_max = float(H_tab[-1]), float(B_tab[-1])
 
         def b_exact(h):
@@ -474,12 +474,12 @@ class TestBHInterpolation:
         """H(B) keeps relative accuracy down to tiny B; no absolute-tolerance zero."""
         sys.path.insert(0, os.path.join(_repo, "src", "radia", "panels"))
         from calc_accel_magnet import _create_bh_interpolators
-        from radia.bh_law import MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator
+        from radia.bh_law import MonotoneBHPiecewiseCubicHermiteInterpolator
 
         table = np.loadtxt(os.path.join(_repo, "src", "radia", "panels",
                                         "samples", "em_sample_bh.txt"))
         interp = _create_bh_interpolators(table.tolist())
-        law = MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator(table[:, 0], table[:, 1])
+        law = MonotoneBHPiecewiseCubicHermiteInterpolator(table[:, 0], table[:, 1])
         mu_initial = interp['mu_r_init'] * MU_0
         for B in (1e-15, 1e-12, 1e-9, 1e-6, 1e-3, 0.5, 2.0):
             H = interp['nu_chord'](B) * B

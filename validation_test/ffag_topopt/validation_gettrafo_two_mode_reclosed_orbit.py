@@ -58,7 +58,7 @@ def run(args):
     from radia.topology_optimization import (
         ShapeLinearization,
         AssembleNGSolveHDivLinearFormShapeTangents,
-        ProductionVolumeIntegralMethodStateShapeJacobianStreaming,
+        ProductionVIMStateShapeJacobianStreaming,
         SampleProductionGetTransformationDisplacements,
         SolveShapeLinearProgram,
     )
@@ -212,7 +212,7 @@ def run(args):
                     AssembleNGSolveHDivLinearFormShapeTangents(
                         fes, applied, modes,
                         bonus_intorder=args.integration_order))
-                state_shape = ProductionVolumeIntegralMethodStateShapeJacobianStreaming(
+                state_shape = ProductionVIMStateShapeJacobianStreaming(
                     fes=fes, deformation_modes=modes, charge_basis=basis,
                     charge_gram=package["gram"],
                     charge_map=package["charge_map"], inv_chi=inv_chi,
