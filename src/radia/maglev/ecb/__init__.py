@@ -2,20 +2,20 @@
 
 from .lorentz import (
     ComputeLorentzForceResultViaFoster,
-    ComputeLorentzForceResultViaHCurlVolumeIntegralMethod,
-    ComputeLorentzForceTorqueViaHCurlVolumeIntegralMethod,
+    ComputeLorentzForceResultViaHCurlVIM,
+    ComputeLorentzForceTorqueViaHCurlVIM,
     ComputeLorentzForceViaDirectScalar,
     ComputeLorentzForceViaFoster,
     ComputeLorentzForceViaFosterVerified,
-    ComputeLorentzForceViaHCurlVolumeIntegralMethod,
+    ComputeLorentzForceViaHCurlVIM,
 )
 
 __all__ = [
     "ComputeLorentzForceResultViaFoster",
-    "ComputeLorentzForceResultViaHCurlVolumeIntegralMethod",
-    "ComputeLorentzForceTorqueViaHCurlVolumeIntegralMethod",
+    "ComputeLorentzForceResultViaHCurlVIM",
+    "ComputeLorentzForceTorqueViaHCurlVIM",
     "ComputeLorentzForceViaDirectScalar",
     "ComputeLorentzForceViaFoster",
     "ComputeLorentzForceViaFosterVerified",
-    "ComputeLorentzForceViaHCurlVolumeIntegralMethod",
+    "ComputeLorentzForceViaHCurlVIM",
 ]

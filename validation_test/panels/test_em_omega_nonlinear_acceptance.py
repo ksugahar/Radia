@@ -149,7 +149,7 @@ def test_omega_newton_panel_equals_the_independent_route(tmp_path, mesh_file, b0
     source = tmp_path / "source.py"
     source.write_text(SOURCE.format(b0=b0), encoding="utf-8")
     material = EMMaterial.FromName("steel", bh_file=str(SAMPLE_BH))
-    table, _ = material.GetFluxDensityFieldStrengthCurve()
+    table, _ = material.GetBHCurve()
     panel = SolveAcceleratorMagnet(
         coil_script=str(source),
         vol_file=str(mesh_file),
@@ -193,7 +193,7 @@ def test_aphi_newton_panel_converges_toward_the_dual_omega_route(
     source = tmp_path / "source.py"
     source.write_text(SOURCE.format(b0=b0), encoding="utf-8")
     material = EMMaterial.FromName("steel", bh_file=str(SAMPLE_BH))
-    table, _ = material.GetFluxDensityFieldStrengthCurve()
+    table, _ = material.GetBHCurve()
     differences = []
     for vol in (mesh_file, fine_mesh_file):
         panel = SolveAcceleratorMagnet(

@@ -42,8 +42,8 @@ def _pchip_magnetization(H, M):
     """(M_of_h, chi_sec) of the production soft-iron law (radia.bh_law, shared with the 3D HDiv-VIM and
     the FEM routes), M = B/mu0 - h, saturated at M[-1] beyond Hmax.  Monotone PCHIP of a rising M keeps
     dM/dH >= 0 without overshoot and gives a C1 curve; chi_sec(0) is its limit."""
-    from radia.bh_law import MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator
-    B = MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator(H, _MU0 * (H + M))
+    from radia.bh_law import MonotoneBHPiecewiseCubicHermiteInterpolator
+    B = MonotoneBHPiecewiseCubicHermiteInterpolator(H, _MU0 * (H + M))
     chi_origin = float(B.derivative()(0.0)) / _MU0 - 1.0
     Hmax, Mmax = float(H[-1]), float(M[-1])
 

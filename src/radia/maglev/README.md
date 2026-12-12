@@ -81,8 +81,8 @@ experiments are not supported production or comparison routes.
 The quantitative plate route is the sampled volume Lorentz integral
 `F = integral J x B_ext dV`, with `J` supplied by the divergence-free 3-D
 HCurl current basis and the open-boundary VIM interaction.  Use
-`ComputeLorentzForceTorqueViaHCurlVolumeIntegralMethod` for raw force/torque or
-`ComputeLorentzForceResultViaHCurlVolumeIntegralMethod` for the common
+`ComputeLorentzForceTorqueViaHCurlVIM` for raw force/torque or
+`ComputeLorentzForceResultViaHCurlVIM` for the common
 `radia.force-result/v1` conductor/source pair.
 
 The older scalar Dirichlet/Foster route is retained as a stated reduced model,

@@ -58,7 +58,7 @@ def run_sweep():
         mg = SC.BoxMixedGalerkin(mesh, SIGMA_CU, MU0, n_eigen=N_EIGEN_PROJECTED)
 
     K_SIBC = A.ComputeTotalLeadingSIBCCoefficient(6 * L * L, SIGMA_CU, MU0)
-    c1, L_total, n_edges = CE.ComputeComputerAidedDesignTopologyLeadingCoefficient(box, MU0)
+    c1, L_total, n_edges = CE.ComputeCADTopologyLeadingCoefficient(box, MU0)
 
     f_arr = np.logspace(math.log10(F_MIN), math.log10(F_MAX), N_PTS)
     re_p, im_p, re_a, im_a, a_over_delta = [], [], [], [], []

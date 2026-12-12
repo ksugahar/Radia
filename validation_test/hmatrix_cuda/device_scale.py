@@ -78,7 +78,7 @@ def run_nonlinear(path, args, checked):
     from validate_device_nonlinear import bh_table
     tolerance = 1e-11
     start = time.perf_counter()
-    with PreparedHDivNonlinear.FromFluxDensityFieldStrengthTable(path, bh_table(), backend="gpu", order=args.order,
+    with PreparedHDivNonlinear.FromBHTable(path, bh_table(), backend="gpu", order=args.order,
                                              curve_order=args.curve_order, **checked) as prepared:
         setup_seconds = time.perf_counter() - start
         start = time.perf_counter()

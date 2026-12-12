@@ -165,11 +165,11 @@ class TestIHFEM:
     def occ_fem_mesh(self):
         """Create 3D IH mesh via OCC (no Cubit).
 
-        Uses BuildOpenCascadeIHMeshThreeDimensional from calc_common.
+        Uses BuildOCCIHMeshThreeDimensional from calc_common.
         """
-        from calc_common import BuildOpenCascadeIHMeshThreeDimensional
+        from calc_common import BuildOCCIHMeshThreeDimensional
 
-        mesh, info = BuildOpenCascadeIHMeshThreeDimensional(
+        mesh, info = BuildOCCIHMeshThreeDimensional(
             R_coil=0.030, a_coil=0.003, gap_deg=10,
             R_wp=0.010, H_wp=0.020,
             a_kelvin=0.060, kelvin_offset=0.300,
@@ -205,7 +205,7 @@ class TestIHFEM:
         assert "sibc" in bnds, f"Missing 'sibc' (hole approach), got {bnds}"
 
     # End-to-end FEM test removed 2026-04-18 together with the T0 path:
-    # SolveFiniteElement now requires --peec-step, but BuildOpenCascadeIHMeshThreeDimensional does
+    # SolveFiniteElement now requires --peec-step, but BuildOCCIHMeshThreeDimensional does
     # not emit a companion STEP.  Coverage is retained by the 3-way
     # compare in docs/peec_integration/demos/filament_coil/
     # compare_fem_vs_peec_skin.py (A-V T0 row excluded, PEEC+BR validated
@@ -232,8 +232,8 @@ class TestCalcCommonProtocol:
 
     def test_get_bh_curve_steel(self):
         """Built-in steel BH curve should be monotonic."""
-        from calc_common import GetFluxDensityFieldStrengthCurve
-        bh, mu_r = GetFluxDensityFieldStrengthCurve("steel")
+        from calc_common import GetBHCurve
+        bh, mu_r = GetBHCurve("steel")
         assert bh is not None
         assert mu_r is None
         # Check monotonicity
@@ -243,8 +243,8 @@ class TestCalcCommonProtocol:
 
     def test_get_bh_curve_copper(self):
         """Copper has no BH curve, just mu_r=1."""
-        from calc_common import GetFluxDensityFieldStrengthCurve
-        bh, mu_r = GetFluxDensityFieldStrengthCurve("copper")
+        from calc_common import GetBHCurve
+        bh, mu_r = GetBHCurve("copper")
         assert bh is None
         assert mu_r == 1.0
 
@@ -322,12 +322,12 @@ class TestEMMaterial:
     def test_get_bh_curve_method(self):
         from em_material import EMMaterial
         mat = EMMaterial.FromName("steel")
-        bh, mu = mat.GetFluxDensityFieldStrengthCurve()
+        bh, mu = mat.GetBHCurve()
         assert bh is not None
         assert mu is None
 
         mat2 = EMMaterial.FromName("copper")
-        bh2, mu2 = mat2.GetFluxDensityFieldStrengthCurve()
+        bh2, mu2 = mat2.GetBHCurve()
         assert bh2 is None
         assert mu2 == 1.0
 

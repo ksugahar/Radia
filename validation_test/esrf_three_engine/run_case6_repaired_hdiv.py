@@ -14,7 +14,7 @@ import ngsolve as ng
 import numpy as np
 import radia
 from radia import vim
-from radia.esrf_examples import GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable
+from radia.esrf_examples import GetESRFBHTable
 
 from esrf_coil_yoke import (
     average_observation_field, build_radia_coil_source,
@@ -69,7 +69,7 @@ def main():
         options['nonlinear_solver'] = 'picard-mass-riesz'
     ng.SetNumThreads(args.threads)
     coil, source = build_radia_coil_source(6)
-    bh = np.asarray(GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable(6), dtype=float)
+    bh = np.asarray(GetESRFBHTable(6), dtype=float)
     points, evaluation_points = observation_volume_quadrature(6, half_width_m=2e-5)
     report = dict(schema='radia.validation.esrf6-repaired-hdiv.v1',
                   source_commit='4d85e72cce70e02417abcd7972b509dfc2bac632',

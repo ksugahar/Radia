@@ -1813,12 +1813,12 @@ variable (H = H_s - grad(phi)). The energy density uses B(H), not H(B).
 
 ```python
 import numpy as np
-from radia.scalar_potential_solver import ScalarPotentialSolver, SampleFluxDensityFieldStrengthConstitutiveResponse
+from radia.scalar_potential_solver import ScalarPotentialSolver, SampleBHConstitutiveResponse
 
 bh_data = np.loadtxt('BH.txt')            # rows [H in A/m, B in T], H strictly increasing
 # The production law: monotone PCHIP B(H) through the magnetization, vacuum
 # slope beyond the last row, and the matching coenergy w(H) = int_0^H B dH'.
-response = SampleFluxDensityFieldStrengthConstitutiveResponse(bh_data, np.linspace(0.0, 2.0e5, 401))
+response = SampleBHConstitutiveResponse(bh_data, np.linspace(0.0, 2.0e5, 401))
 # ... build `solver = ScalarPotentialSolver(...)` for the model, then
 # solver.SolveNonlinearNewton(bh_data) assembles SymbolicEnergy from this law.
 ```
@@ -2505,13 +2505,13 @@ This yields Zs(H0) = E(0)/H0 which depends on the surface field amplitude.
 ## Quick Start
 
 ```python
-from radia import GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve, ESITable
+from radia import GenerateEffectiveSurfaceImpedanceTableFromBHCurve, ESITable
 
 # BH curve: [[H(A/m), B(T)], ...]
 bh_curve = [[0, 0], [100, 0.5], [500, 1.2], [2000, 1.5], [50000, 2.0]]
 
 # Generate ESI table for steel workpiece
-esi_table = GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve(
+esi_table = GenerateEffectiveSurfaceImpedanceTableFromBHCurve(
     bh_curve, sigma=5e6, frequency=10000, n_points=50
 )
 
@@ -2663,7 +2663,7 @@ ESIM verified against NGSolve H1 FEM (p=4) as independent method:
 | `esim_cell_problem.py` | `ESIMCellProblemSolver` | Semi-infinite 1D solver |
 | `esim_cell_problem.py` | `ESIMFiniteSlabSolver` | Finite thickness solver |
 | `esim_cell_problem.py` | `ESITable` | Zs(H) lookup with interpolation |
-| `esim_cell_problem.py` | `GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve()` | Main entry point |
+| `esim_cell_problem.py` | `GenerateEffectiveSurfaceImpedanceTableFromBHCurve()` | Main entry point |
 | `esim_coupled_solver.py` | `ESIMCoupledSolver` | PEEC + ESIM coupled solver |
 | `esim_workpiece.py` | `ESIMWorkpiece` | 3D workpiece with ESI tables |
 | `panels/calc_inductance.py` | `_compute_workpiece_impedance()` | Panel ESIM/Dowell backend |

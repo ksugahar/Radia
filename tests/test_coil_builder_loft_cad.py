@@ -13,7 +13,7 @@ def test_straight_loft_cad_matches_current_tube(angles, tmp_path):
     shift=np.array([3,-7,9])
     coil=CoilBuilder(100).SetStart(shift,rotation.T).SetCrossSection(4,6)
     coil.AddLoftStraight(RectProfile(8,10),20)
-    shape=coil.segments[0].ToOpenCascadeShape()
+    shape=coil.segments[0].ToOCCShape()
     corners=np.array([[x,y,z] for y,w,h in [(0,4,6),(20,8,10)]
                       for x in [-w/2,w/2] for z in [-h/2,h/2]])
     corners=corners@rotation.T+shift
@@ -45,7 +45,7 @@ def test_arc_loft_cad_volume_convergence_and_step(angles, tmp_path):
     errors=[]
     for count in [8,16,32]:
         segment.n_sub=count
-        shape=segment.ToOpenCascadeShape()
+        shape=segment.ToOCCShape()
         assert len(shape.solids)==1
         errors.append(abs(shape.mass/exact-1))
     assert errors[-1]<1e-5
@@ -63,7 +63,7 @@ def test_arc_loft_cad_rejects_unsupported_geometry(radius,angle,count):
     coil=CoilBuilder(100).SetCrossSection(4,6)
     coil.AddLoftArc(RectProfile(8,10),radius,angle,n_sub=count)
     with pytest.raises(ValueError):
-        coil.segments[0].ToOpenCascadeShape()
+        coil.segments[0].ToOCCShape()
 
 
 @pytest.mark.parametrize('curved', [False, True])
@@ -80,15 +80,15 @@ def test_circular_loft_volume_and_step(curved, angles, tmp_path):
         segment=LoftStraightSegment(*args,20)
         length=20
     exact=length*np.pi*(4+8+16)/3
-    shape=segment.ToOpenCascadeShape()
+    shape=segment.ToOCCShape()
     assert len(shape.solids)==1
     assert shape.mass==pytest.approx(exact,rel=1e-5)
     if curved:
         segment.n_sub=4
-        coarse=segment.ToOpenCascadeShape()
+        coarse=segment.ToOCCShape()
         assert abs(shape.mass-exact)<abs(coarse.mass-exact)
         segment.n_sub=64
-        finer=segment.ToOpenCascadeShape()
+        finer=segment.ToOCCShape()
         assert finer.mass==pytest.approx(shape.mass,rel=1e-8)
     path=tmp_path/'circle_loft.step'
     shape.WriteStep(str(path))
@@ -102,7 +102,7 @@ def test_cross_type_cad_is_not_silently_replaced():
     args=(100,np.zeros(3),np.eye(3),RectProfile(4,6),CircleProfile(4))
     for segment in (LoftStraightSegment(*args,20),LoftArcSegment(*args,20,90)):
         with pytest.raises(NotImplementedError):
-            segment.ToOpenCascadeShape()
+            segment.ToOCCShape()
 
 
 @pytest.mark.parametrize('profile',[RectProfile(4,6),CircleProfile(3)])
@@ -111,7 +111,7 @@ def test_full_turn_cad_volume_and_step(profile,tmp_path):
     from radia.coil_builder import LoftArcSegment
     rotation=Rotation.from_euler('xyz',[23,41,-17],degrees=True).as_matrix()
     segment=LoftArcSegment(100,np.array([3,-7,9]),rotation.T,profile,profile,20,360)
-    shape=segment.ToOpenCascadeShape()
+    shape=segment.ToOCCShape()
     expected=2*np.pi*20*profile.TotalArea()
     assert len(shape.solids)==1
     assert shape.mass==pytest.approx(expected,rel=1e-10)

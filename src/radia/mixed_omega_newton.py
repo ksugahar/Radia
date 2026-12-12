@@ -25,10 +25,10 @@ def _memoize_linked_source(function):
 def _point_tangent(mesh, table, nonlinear, linear_mu_cf, iron_h, mu0):
     """Symmetric d2w/dH2 at mapped points: the PCHIP law in iron, the constant mu elsewhere."""
     import ngsolve as ng
-    from .bh_law import MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator
+    from .bh_law import MonotoneBHPiecewiseCubicHermiteInterpolator
 
     H_table, B_table = table[:, 0], table[:, 1]
-    law = MonotoneFluxDensityFieldStrengthPiecewiseCubicHermiteInterpolator(H_table, B_table, extrapolate=False)
+    law = MonotoneBHPiecewiseCubicHermiteInterpolator(H_table, B_table, extrapolate=False)
     slope = law.derivative()
     H_last, B_last = float(H_table[-1]), float(B_table[-1])
     iron_mask = mesh.MaterialCF({name: 1.0 for name in nonlinear}, default=0.0)

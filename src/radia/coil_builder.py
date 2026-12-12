@@ -10,7 +10,7 @@ without manual coordinate tracking.
 
 Outputs:
   - ToRadia(): Radia field source objects (BoxCurrent, ArcCurrent)
-  - ToOpenCascade(): OCC shape for STEP export / GMSH visualization
+  - ToOCC(): OCC shape for STEP export / GMSH visualization
   - WriteSTEP(): Direct STEP file export
 
 Example:
@@ -26,7 +26,7 @@ Example:
 	...	 .AddArc(radius=50*mm, arc_angle=180, tilt=90))
 	>>>
 	>>> radia_objects = coil.ToRadia()      # Radia field sources
-	>>> occ_shape = coil.ToOpenCascade()            # OCC shape for visualization
+	>>> occ_shape = coil.ToOCC()            # OCC shape for visualization
 	>>> coil.WriteSTEP("racetrack.step")    # STEP export
 """
 
@@ -62,7 +62,7 @@ class CoilSegment(ABC):
 			profile (Profile, optional): Explicit cross-section Profile. If
 				given, replaces the implicit RectProfile(width, height) used
 				for filament sampling. width/height are still stored for
-				legacy consumers (ToRadia, ToOpenCascade) and reporting.
+				legacy consumers (ToRadia, ToOCC) and reporting.
 		"""
 		self.current = current
 		self.start_pos = np.array(start_pos)
@@ -88,7 +88,7 @@ class CoilSegment(ABC):
 				"ignore", message="Gimbal lock detected.*", category=UserWarning)
 			self.euler_angles = rot.as_euler('ZXZ', degrees=True) * (-1)
 
-	def ApplyPoseOpenCascade(self, shape, translation):
+	def ApplyPoseOCC(self, shape, translation):
 		"""Place a locally-built OCC shape into this segment's world pose.
 
 		``euler_angles`` holds the NEGATED intrinsic ZXZ angles (a, b, c) of
@@ -136,7 +136,7 @@ class CoilSegment(ABC):
 		return self.current / (self.width * self.height)
 
 	@abstractmethod
-	def ToOpenCascadeShape(self):
+	def ToOCCShape(self):
 		"""Generate OCC shape for this segment."""
 		pass
 
@@ -191,13 +191,13 @@ class StraightSegment(CoilSegment):
 		"""End orientation: same as start (no rotation)."""
 		return self.orientation
 
-	def ToOpenCascadeShape(self, index=0):
+	def ToOCCShape(self, index=0):
 		"""Generate OCC Box for this straight segment."""
 		from netgen.occ import Box, Pnt
 		# Create box at origin aligned with XYZ
 		shape = Box(Pnt(-self.width/2, 0, -self.height/2),
 		            Pnt(self.width/2, self.length, self.height/2))
-		shape = self.ApplyPoseOpenCascade(shape, self.start_pos)
+		shape = self.ApplyPoseOCC(shape, self.start_pos)
 		shape.name = "coil_straight_" + str(index)
 		return shape
 
@@ -260,7 +260,7 @@ class LoftStraightSegment(CoilSegment):
 		"""Interpolated profile at normalized path parameter s in [0, 1]."""
 		return self.profile_start.Interpolate(self.profile_end, s)
 
-	def ToOpenCascadeShape(self, index=0):
+	def ToOCCShape(self, index=0):
 		"""Loft OCC shape from profile_start at s=0 to profile_end at s=1.
 
 		Supports matching rectangular or circular profiles and emits a
@@ -282,7 +282,7 @@ class LoftStraightSegment(CoilSegment):
 		if type(self.profile_start) is CircleProfile:
 			wires = [WorkPlane(Axes(Pnt(0, y, 0), n=Y, h=X)).Circle(p.r).Wire()
 			         for y, p in [(0, self.profile_start), (self.length, self.profile_end)]]
-			shape = self.ApplyPoseOpenCascade(ThruSections(wires, solid=True), self.start_pos)
+			shape = self.ApplyPoseOCC(ThruSections(wires, solid=True), self.start_pos)
 			shape.name = "coil_loft_" + str(index)
 			return shape
 		w0, h0 = self.profile_start.w, self.profile_start.h
@@ -295,7 +295,7 @@ class LoftStraightSegment(CoilSegment):
 		        .MoveTo(-w1 / 2, -h1 / 2) \
 		        .Rectangle(w1, h1).Wire()
 		shape = ThruSections([wire0, wire1], solid=True)
-		shape = self.ApplyPoseOpenCascade(shape, self.start_pos)
+		shape = self.ApplyPoseOCC(shape, self.start_pos)
 		shape.name = "coil_loft_" + str(index)
 		return shape
 
@@ -376,7 +376,7 @@ class LoftArcSegment(CoilSegment):
 	def ProfileAt(self, s):
 		return self.profile_start.Interpolate(self.profile_end, s)
 
-	def ToOpenCascadeShape(self, index=0):
+	def ToOCCShape(self, index=0):
 		"""Interpolated rectangular/circular arc loft; refine n_sub for CAD convergence.
 
 		This section loft approximates the curved side surfaces, not an
@@ -405,7 +405,7 @@ class LoftArcSegment(CoilSegment):
 			else:
 				face = plane.MoveTo(-dims[0] / 2, -dims[1] / 2).Rectangle(dims[0], dims[1]).Face()
 			shape = face.Revolve(Axis(Pnt(-self.radius, 0, 0), Z), 360)
-			shape = self.ApplyPoseOpenCascade(shape, self.start_pos)
+			shape = self.ApplyPoseOCC(shape, self.start_pos)
 			shape.name = "coil_arc_loft_" + str(index)
 			return shape
 		wires = []
@@ -421,7 +421,7 @@ class LoftArcSegment(CoilSegment):
 				wires.append(WorkPlane(axes).MoveTo(-profile.w / 2, -profile.h / 2)
 				             .Rectangle(profile.w, profile.h).Wire())
 		shape = ThruSections(wires, solid=True)
-		shape = self.ApplyPoseOpenCascade(shape, self.start_pos)
+		shape = self.ApplyPoseOCC(shape, self.start_pos)
 		shape.name = "coil_arc_loft_" + str(index)
 		return shape
 
@@ -494,7 +494,7 @@ class ArcSegment(CoilSegment):
 		])
 		return rotation_matrix @ self.orientation
 
-	def ToOpenCascadeShape(self, index=0):
+	def ToOCCShape(self, index=0):
 		"""Generate OCC revolved shape for this arc segment."""
 		from netgen.occ import WorkPlane, Axes, Pnt, Axis, Vec, Z, X, Y
 		# Cross-section rectangle at (radius - width/2, 0) in local frame.
@@ -509,7 +509,7 @@ class ArcSegment(CoilSegment):
 		face = wp.Rectangle(self.width, self.height).Face()
 		# Revolve around Z axis
 		shape = face.Revolve(Axis(Pnt(0, 0, 0), Z), self.arc_angle)
-		shape = self.ApplyPoseOpenCascade(shape, self.arc_center)
+		shape = self.ApplyPoseOCC(shape, self.arc_center)
 		shape.name = "coil_arc_" + str(index)
 		return shape
 
@@ -1204,7 +1204,7 @@ class CoilBuilder:
 			raise ValueError("relative_tolerance must be finite and in [0, 1)")
 		if not self.segments:
 			raise ValueError("No segments added")
-		shapes = [seg.ToOpenCascadeShape(i) for i, seg in enumerate(self.segments)]
+		shapes = [seg.ToOCCShape(i) for i, seg in enumerate(self.segments)]
 		volumes = [shape.mass for shape in shapes]
 		if any(not np.isfinite(v) or v <= 0 for v in volumes):
 			raise ValueError("All segment CAD volumes must be finite and positive")
@@ -1218,14 +1218,14 @@ class CoilBuilder:
 		return {"scope": "pairwise_segment_volume_overlap", "overlaps": overlaps,
 		        "passed": not overlaps, "relative_tolerance": relative_tolerance}
 
-	def ToOpenCascade(self):
+	def ToOCC(self):
 		"""Convert all segments to a combined OCC shape.
 
 		Returns:
 			OCC shape (can be exported to STEP, displayed in GMSH, etc.)
 		"""
 		from netgen.occ import Glue
-		shapes = [seg.ToOpenCascadeShape(i) for i, seg in enumerate(self.segments)]
+		shapes = [seg.ToOCCShape(i) for i, seg in enumerate(self.segments)]
 		if len(shapes) == 0:
 			raise ValueError("No segments added")
 		if len(shapes) == 1:
@@ -1245,7 +1245,7 @@ class CoilBuilder:
 		Returns:
 			filename
 		"""
-		shape = self.ToOpenCascade()
+		shape = self.ToOCC()
 		shape.WriteStep(filename)
 		return filename
 
@@ -2069,7 +2069,7 @@ class CoilBuilder:
 
 		return copies
 
-	def CombinedOpenCascade(self, others=None):
+	def CombinedOCC(self, others=None):
 		"""Combine this coil with others into a single OCC shape.
 
 		Args:
@@ -2079,10 +2079,10 @@ class CoilBuilder:
 			Combined OCC shape
 		"""
 		from netgen.occ import Glue
-		shapes = [self.ToOpenCascade()]
+		shapes = [self.ToOCC()]
 		if others:
 			for other in others:
-				shapes.append(other.ToOpenCascade())
+				shapes.append(other.ToOCC())
 		return Glue(shapes)
 
 
@@ -2321,7 +2321,7 @@ def AuditCoilYokeClearance(coils, yoke, *, minimum_clearance=0.0,
 		yoke_shape=OCCGeometry(str(yoke)).shape
 	else:
 		yoke_shape=yoke
-	coil_shape=builders[0].CombinedOpenCascade(list(builders[1:]))
+	coil_shape=builders[0].CombinedOCC(list(builders[1:]))
 	intersection=coil_shape*yoke_shape
 	intersection_volume=float(intersection.mass)
 	clearance=float(coil_shape.Distance(yoke_shape))

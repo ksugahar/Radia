@@ -14,17 +14,17 @@ from radia.topology_optimization import (
     ProductionWedgeChargeGramDerivatives,
     ProductionTetrahedralVolumeSelfBlockDerivatives,
     ProductionTetrahedralFaceSelfBlockDerivatives,
-    LinearizeLaplacePairGram, LinearizeVolumeIntegralMethodOperator,
+    LinearizeLaplacePairGram, LinearizeVIMOperator,
     VIMLinearization,
-    LinearizeVolumeIntegralMethodSystem,
-    OptimizeVolumeIntegralMethodLinearProgram,
+    LinearizeVIMSystem,
+    OptimizeVIMLinearProgram,
     SolveLinearProgramUpdate,
     WriteCubitDensityJournal,
-    LinearizeProductionVolumeIntegralMethodFromNGSolve,
-    LinearizeProductionVolumeIntegralMethodMatrixFreeFromNGSolve,
+    LinearizeProductionVIMFromNGSolve,
+    LinearizeProductionVIMMatrixFreeFromNGSolve,
     SampleProductionGetTransformationDisplacements,
-    ProductionVolumeIntegralMethodStateShapeJacobianStreaming,
-    ProductionVolumeIntegralMethodFunctionalShapeJacobianStreaming,
+    ProductionVIMStateShapeJacobianStreaming,
+    ProductionVIMFunctionalShapeJacobianStreaming,
     ElementInsertionResponse,
     ShapeLinearization,
     FiniteElementInsertionResponse,
@@ -336,7 +336,7 @@ def test_multi_functional_streaming_shape_jacobian_matches_rebuilt_geometry():
             fes,applied,[mode],bonus_intorder=4)
         _,drow=AssembleNGSolveHDivLinearFormShapeTangents(
             fes,observed,[mode],bonus_intorder=4)
-        analytic=ProductionVolumeIntegralMethodFunctionalShapeJacobianStreaming(
+        analytic=ProductionVIMFunctionalShapeJacobianStreaming(
             fes=fes,deformation_modes=[mode],charge_basis=basis,
             charge_gram=gram,charge_map=B,inv_chi=inv_chi,rhs=rhs,
             response_matrix=row[None,:],rhs_jacobian=drhs,
@@ -2467,11 +2467,11 @@ def test_ngsolve_gettrafo_production_hex_closes_full_vim_scaling_tangent():
         B,gram,_=build_charge_gram(fes,eps=1e-10,leafsize=256,eta=2.0)
         mode=ng.GridFunction(ng.VectorH1(mesh,order=1))
         mode.Set(ng.CF((ng.x,ng.y,ng.z)))
-        result=LinearizeProductionVolumeIntegralMethodFromNGSolve(fes=fes,
+        result=LinearizeProductionVIMFromNGSolve(fes=fes,
             deformation_modes=[mode],charge_basis=cb,charge_gram=gram,
             charge_map=B,applied_coefficients=np.ones(fes.ndof),inv_chi=.2,
             family="hex")
-        _,mf_charge,mf=LinearizeProductionVolumeIntegralMethodMatrixFreeFromNGSolve(
+        _,mf_charge,mf=LinearizeProductionVIMMatrixFreeFromNGSolve(
             fes=fes,deformation_modes=[mode],charge_basis=cb,charge_gram=gram,
             charge_map=B,inv_chi=.2,family="hex",eps=1e-12,leaf=256,eta=2.0)
     np.testing.assert_allclose(result.charge_gram.jacobian[0],
@@ -3222,7 +3222,7 @@ def test_tet_streaming_shape_jacobian_uses_exact_configured_field_derivative():
     with ng.TaskManager():
         _,drhs=AssembleNGSolveHDivLinearFormShapeTangents(
             fes,applied,[mode],bonus_intorder=4)
-        analytic=ProductionVolumeIntegralMethodFunctionalShapeJacobianStreaming(
+        analytic=ProductionVIMFunctionalShapeJacobianStreaming(
             fes=fes,deformation_modes=[mode],charge_basis=basis,
             charge_gram=gram,charge_map=B,inv_chi=inv_chi,rhs=rhs,
             response_matrix=C,rhs_jacobian=drhs,
@@ -3231,7 +3231,7 @@ def test_tet_streaming_shape_jacobian_uses_exact_configured_field_derivative():
             mass_riesz=False,
             cluster_coarse_size=8,cluster_deflation_size=2,
             recycle_size=2)
-        reused=ProductionVolumeIntegralMethodFunctionalShapeJacobianStreaming(
+        reused=ProductionVIMFunctionalShapeJacobianStreaming(
             fes=fes,deformation_modes=[mode],charge_basis=basis,
             charge_gram=gram,charge_map=B,inv_chi=inv_chi,rhs=rhs,
             response_matrix=C,rhs_jacobian=drhs,
@@ -3240,7 +3240,7 @@ def test_tet_streaming_shape_jacobian_uses_exact_configured_field_derivative():
             mass_riesz=False,
             cluster_coarse_size=8,cluster_deflation_size=2,
             recycle_size=2,state=state,state_iterations=123)
-        state_shape=ProductionVolumeIntegralMethodStateShapeJacobianStreaming(
+        state_shape=ProductionVIMStateShapeJacobianStreaming(
             fes=fes,deformation_modes=[mode],charge_basis=basis,
             charge_gram=gram,charge_map=B,inv_chi=inv_chi,rhs=rhs,
             rhs_jacobian=drhs,family="tet",solve_tolerance=1e-12,
@@ -3461,7 +3461,7 @@ def test_vim_linearization_matches_analytic_two_cell_system():
     A=np.array([[3.0,-1.0],[-1.0,2.0]])
     b=np.array([1.0,0.5]); C=np.array([[1.0,2.0]])
     dA=np.array([[[0.4,0.0],[0.0,0.0]],[[0.0,0.0],[0.0,0.3]]])
-    result=LinearizeVolumeIntegralMethodSystem(A,b,C,dA)
+    result=LinearizeVIMSystem(A,b,C,dA)
     epsilon=1e-7
     for cell in range(2):
         shifted=np.linalg.solve(A+epsilon*dA[cell],b)
@@ -3483,15 +3483,15 @@ def test_vim_operator_product_rule_matches_validation_difference():
     M=np.array([[2.,.2],[.2,1.5]]); B=np.array([[1.,-1.],[.5,.25]])
     G=np.array([[.8,.1],[.1,.6]]); h=np.array([2.,-1.]); inv_chi=.1
     dM=np.array([[[.1,.02],[.02,-.03]]]); dB=np.array([[[.03,0],[-.01,.02]]]); dG=np.array([[[.04,.01],[.01,-.02]]])
-    lin=LinearizeVolumeIntegralMethodOperator(M,B,G,h,inv_chi=inv_chi,dmass=dM,dcharge_map=dB,dcharge_gram=dG)
-    eps=1e-7; shifted=LinearizeVolumeIntegralMethodOperator(M+eps*dM[0],B+eps*dB[0],G+eps*dG[0],h,
+    lin=LinearizeVIMOperator(M,B,G,h,inv_chi=inv_chi,dmass=dM,dcharge_map=dB,dcharge_gram=dG)
+    eps=1e-7; shifted=LinearizeVIMOperator(M+eps*dM[0],B+eps*dB[0],G+eps*dG[0],h,
         inv_chi=inv_chi,dmass=np.zeros_like(dM),dcharge_map=np.zeros_like(dB),dcharge_gram=np.zeros_like(dG))
     np.testing.assert_allclose((shifted.matrix-lin.matrix)/eps,lin.matrix_jacobian[0],rtol=2e-6,atol=2e-9)
     np.testing.assert_allclose((shifted.rhs-lin.rhs)/eps,lin.rhs_jacobian[0],rtol=2e-6,atol=2e-9)
 
 
 def test_matrix_free_vim_directional_action_matches_dense_product_rule():
-    from radia.topology_optimization import LinearizeVolumeIntegralMethodOperatorMatrixFree
+    from radia.topology_optimization import LinearizeVIMOperatorMatrixFree
     class SymOperator:
         def __init__(self,matrix): self.matrix=np.asarray(matrix)
         def ApplySymmetric(self,x): return self.matrix@x
@@ -3501,7 +3501,7 @@ def test_matrix_free_vim_directional_action_matches_dense_product_rule():
     dM=np.array([[[.1,.02],[.02,-.03]]])
     dB=np.array([[[.03,0],[-.01,.02],[.04,-.02]]])
     dG=np.array([[[.04,.01,0],[.01,-.02,.03],[0,.03,.01]]])
-    op=LinearizeVolumeIntegralMethodOperatorMatrixFree(M,B,SymOperator(G),inv_chi=2.5,
+    op=LinearizeVIMOperatorMatrixFree(M,B,SymOperator(G),inv_chi=2.5,
         dmass=dM,dcharge_map=dB,dcharge_gram=(SymOperator(dG[0]),))
     x=np.array([.7,-.4])
     A=2.5*M+B.T@G@B
@@ -3530,13 +3530,13 @@ def test_cubit_density_journal_has_deterministic_blocks(tmp_path):
 def test_sequential_vim_lp_reaches_volume_constrained_material_layout():
     def linearize(density):
         A=np.eye(2); b=np.array([1.0,1.0]); C=np.eye(2)
-        result=LinearizeVolumeIntegralMethodSystem(A,b,C,np.zeros((3,2,2)))
+        result=LinearizeVIMSystem(A,b,C,np.zeros((3,2,2)))
         return VIMLinearization(
             result.state,
             np.array([density[0]-density[2],density[1]]),
             result.state_jacobian,
             np.array([[-1.0,0.0,1.0],[0.0,1.0,0.0]]),
         )
-    result=OptimizeVolumeIntegralMethodLinearProgram([0.5]*3,[1.0]*3,0.5,linearize,objective_weights=[1.0,0.0],move_limit=0.25,max_iterations=5)
+    result=OptimizeVIMLinearProgram([0.5]*3,[1.0]*3,0.5,linearize,objective_weights=[1.0,0.0],move_limit=0.25,max_iterations=5)
     assert np.sum(result.density)<=1.5+1e-12
     assert result.density[0]>=result.density[2]

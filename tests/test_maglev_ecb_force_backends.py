@@ -40,7 +40,7 @@ def _sampled_case():
 
 def test_hcurl_vim_adapter_uses_the_common_peak_phasor_integrator():
     model, basis, magnetic_flux_density = _sampled_case()
-    force = lorentz.ComputeLorentzForceViaHCurlVolumeIntegralMethod(
+    force = lorentz.ComputeLorentzForceViaHCurlVIM(
         model, basis, magnetic_flux_density, 4.0j, drive=2.5
     )
     current = np.einsum("a,aik->ik", model.coefficients, basis.modes)
@@ -56,7 +56,7 @@ def test_hcurl_vim_adapter_uses_the_common_peak_phasor_integrator():
 
 def test_hcurl_vim_result_records_action_reaction_and_3d_provenance():
     model, basis, magnetic_flux_density = _sampled_case()
-    result = lorentz.ComputeLorentzForceResultViaHCurlVolumeIntegralMethod(
+    result = lorentz.ComputeLorentzForceResultViaHCurlVIM(
         model,
         basis,
         magnetic_flux_density,
@@ -154,7 +154,7 @@ def test_hcurl_vim_adapter_rejects_incompatible_mode_shape():
         points=np.zeros((2, 3)),
     )
     with pytest.raises(ValueError, match="n_modes"):
-        lorentz.ComputeLorentzForceViaHCurlVolumeIntegralMethod(
+        lorentz.ComputeLorentzForceViaHCurlVIM(
             model, basis, np.zeros((2, 3)), 1.0j
         )
 

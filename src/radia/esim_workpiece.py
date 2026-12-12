@@ -22,9 +22,9 @@ import numpy as np
 from scipy.constants import mu_0
 
 try:
-    from .esim_cell_problem import ESITable, GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve
+    from .esim_cell_problem import ESITable, GenerateEffectiveSurfaceImpedanceTableFromBHCurve
 except ImportError:
-    from esim_cell_problem import ESITable, GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve
+    from esim_cell_problem import ESITable, GenerateEffectiveSurfaceImpedanceTableFromBHCurve
 
 
 class SurfacePanel:
@@ -490,7 +490,7 @@ def CreateESIMBlock(center, dimensions, bh_curve, sigma, frequency,
         workpiece: ESIMWorkpiece object
     """
     # Generate ESI table
-    esi_table = GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve(
+    esi_table = GenerateEffectiveSurfaceImpedanceTableFromBHCurve(
         bh_curve, sigma, frequency, n_points=esi_n_points
     )
 
@@ -526,7 +526,7 @@ def CreateESIMCylinder(center, radius, height, bh_curve, sigma, frequency,
         workpiece: ESIMWorkpiece object
     """
     # Generate ESI table
-    esi_table = GenerateEffectiveSurfaceImpedanceTableFromFluxDensityFieldStrengthCurve(
+    esi_table = GenerateEffectiveSurfaceImpedanceTableFromBHCurve(
         bh_curve, sigma, frequency, n_points=esi_n_points
     )
 

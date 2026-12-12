@@ -27,7 +27,7 @@ def test_mcp_reuse_failure_evidence_and_release(tmp_path, monkeypatch, fail, tab
             events.append("prepare")
             assert kwargs["curve_order"] == 2 and kwargs["mesh_check_receipt"] == "receipt.json", kwargs
         @classmethod
-        def FromFluxDensityFieldStrengthTable(cls, *args, **kwargs):
+        def FromBHTable(cls, *args, **kwargs):
             events.append("table")
             return cls(*args, **kwargs)
         def __enter__(self): return self

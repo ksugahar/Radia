@@ -51,7 +51,7 @@ def build_bowtie():
 def step_out_step(coil, path):
     """Export CAD solid via OCC loft. Returns path on success."""
     try:
-        shape = coil.ToOpenCascade()
+        shape = coil.ToOCC()
         shape.WriteStep(path)
         print(f"  STEP saved: {path}")
         return True

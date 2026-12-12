@@ -94,7 +94,7 @@ def _solve(path, checked, args, *, compression, nonlinear, **images):
     geometry = dict(curve_order=2, q2_deformation=lambda mesh: apply_cyclic_q2_geometry(mesh, args))
     started = time.perf_counter()
     if nonlinear:
-        device = PreparedHDivNonlinear.FromFluxDensityFieldStrengthTable(path, np.array(BH_TABLE), backend="gpu", order=args.hdiv_order, **geometry, **checked, **images)
+        device = PreparedHDivNonlinear.FromBHTable(path, np.array(BH_TABLE), backend="gpu", order=args.hdiv_order, **geometry, **checked, **images)
     else:
         device = PreparedHDivLinear(path, backend="gpu", order=args.hdiv_order, gram_compression=compression, **geometry, **checked, **images)
     with device:

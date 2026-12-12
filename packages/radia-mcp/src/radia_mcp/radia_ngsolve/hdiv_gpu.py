@@ -78,7 +78,7 @@ def hdiv_nonlinear_gpu_run(vol_path: str, label_contract: str, law_path: str,
             factory = PreparedHDivNonlinear
             material = law
             if law.get("schema") == "radia.bh-table.v1":
-                factory = PreparedHDivNonlinear.FromFluxDensityFieldStrengthTable
+                factory = PreparedHDivNonlinear.FromBHTable
                 material = law["table"]
             elif "schema" in law:
                 raise ValueError("Unsupported explicit BH material schema")

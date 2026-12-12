@@ -90,9 +90,9 @@ def _solve_weak_peec_gpu(args, cli):
     coil_material = cli._peec_cross_section_model(cad,args.coil_sigma,omega,args.peec_n_peri)
     if coil_material is None:
         raise ValueError("GPU PEEC proximity requires a cross-section impedance model")
-    from em_material import EMMaterial, LoadFluxDensityFieldStrengthFile
+    from em_material import EMMaterial, LoadBHFile
     body_material = EMMaterial(name="wp",sigma=args.sigma,mu_r=args.mu_r,
-                               bh_curve=LoadFluxDensityFieldStrengthFile(args.bh_file) if args.bh_file else None)
+                               bh_curve=LoadBHFile(args.bh_file) if args.bh_file else None)
     delta = body_material.ComputeSkinDepth(args.frequency)
     z = (1.+1.j)/(args.sigma*delta)
     panel_z = np.empty(0,dtype=np.complex128)

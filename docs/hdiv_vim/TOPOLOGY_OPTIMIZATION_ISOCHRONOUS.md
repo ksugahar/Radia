@@ -107,7 +107,7 @@ penalized quadratic) alongside an iron volume/mass budget.
 Forward and adjoint share `A` -> solve as one block of right-hand sides.
 
 **Update.** Candidate drivers already in the repository:
-`radia.topology_optimization.OptimizeVolumeIntegralMethodLinearProgram` / `SolveLinearProgramUpdate` (LP with
+`radia.topology_optimization.OptimizeVIMLinearProgram` / `SolveLinearProgramUpdate` (LP with
 move limits) or a standard OC/MMA step on the filtered variable. The choice is
 a Stage-0 reconnaissance decision, not new research.
 
@@ -121,11 +121,11 @@ consumers (`tests/test_topology_optimization.py`,
 
 | Asset | What it is | Role here |
 |---|---|---|
-| Shape route, complete | GetTrafo mode sampling -> analytic `dG/dM/dB` (C++ kernels, tet/hex/wedge, dense or streaming directional H-matrices) -> `dA` -> `ProductionVolumeIntegralMethodRootMeanSquareAdjointGradientStreaming` (state CG + adjoint CG on the same operator + per-mode contraction) | Sec.-6 SHAPE polish stage; also the PROOF PATTERN for adjoint solves in this codebase |
+| Shape route, complete | GetTrafo mode sampling -> analytic `dG/dM/dB` (C++ kernels, tet/hex/wedge, dense or streaming directional H-matrices) -> `dA` -> `ProductionVIMRootMeanSquareAdjointGradientStreaming` (state CG + adjoint CG on the same operator + per-mode contraction) | Sec.-6 SHAPE polish stage; also the PROOF PATTERN for adjoint solves in this codebase |
 | `SolveLinearProgramUpdate` | bounded LP (HiGHS), move limits, volume budget, **extra `A_ub`/`b_ub` rows** | update step; the isochronism constraints go into the existing `A_ub` slot (equalities as +/- row pairs) |
-| `OptimizeVolumeIntegralMethodLinearProgram` | sequential linearize -> LP loop with history/convergence | reusable AS-IS by an adjoint-backed callback: with a scalar objective, `weights=[1.0]` and `response_jacobian` = the 1 x n_el gradient row satisfy its interface |
+| `OptimizeVIMLinearProgram` | sequential linearize -> LP loop with history/convergence | reusable AS-IS by an adjoint-backed callback: with a scalar objective, `weights=[1.0]` and `response_jacobian` = the 1 x n_el gradient row satisfy its interface |
 | `WriteCubitDensityJournal` | thresholded density -> Cubit block journal | converged-design export toward the Stage-3 iron-only remesh |
-| `LinearizeVolumeIntegralMethodSystem` | dense FORWARD sensitivities (one solve per design cell) | small/sheet problems only; NOT the m-scale route (kept, not extended) |
+| `LinearizeVIMSystem` | dense FORWARD sensitivities (one solve per design cell) | small/sheet problems only; NOT the m-scale route (kept, not extended) |
 | `radia.magnetic_shield_optimization` | an application module composing the above | the COMPOSITION PRECEDENT this project mirrors |
 | `radia.vim.build_charge_gram` / `DemagOperator` | build-once `N`, weighted mass, mass-Riesz solves | forward engine |
 | `docs/clebsch_hodograph/edge_focusing_tracking.*` + golden | verified orbit/tracking chain | orbit points/weights; Stage-3 verification objective |

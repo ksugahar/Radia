@@ -50,7 +50,7 @@ import scipy.sparse.linalg as spla  # noqa: E402
 
 import radia  # noqa: E402
 from radia import vim  # noqa: E402
-from radia.esrf_examples import GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable  # noqa: E402
+from radia.esrf_examples import GetESRFBHTable  # noqa: E402
 from radia.vim import _vim as V  # noqa: E402
 from radia.vim._nonlinear import _bh_inverse_funcs  # noqa: E402
 
@@ -275,7 +275,7 @@ def main(argv=None) -> int:
     sha = _sha256(mesh_path)
     if options.expect_iron_sha256 and sha != options.expect_iron_sha256:
         raise RuntimeError(f"iron mesh sha256 {sha} does not match the expected {options.expect_iron_sha256}")
-    bh = np.asarray(GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable(CASE), float)
+    bh = np.asarray(GetESRFBHTable(CASE), float)
     fields, _, _ = _bh_inverse_funcs(bh[:, 0], bh[:, 1])
     _, nd0 = fields(np.array([1.0e-12]))
     chi0 = 1.0 / max(float(nd0[0]), 1.0e-30)
@@ -293,7 +293,7 @@ def main(argv=None) -> int:
           f"duplicated boundary face pairs {conformity['duplicated_boundary_face_pairs']}", flush=True)
     if not conformity["conforming"] and not options.allow_nonconforming:
         raise RuntimeError("the iron mesh is non-conforming (%d hanging facets, %d duplicated boundary face "
-                           "pairs): regenerate it with imprint/merge (ExportEuropeanSynchrotronRadiationFacilityCubitAssets) or pass "
+                           "pairs): regenerate it with imprint/merge (ExportESRFCubitAssets) or pass "
                            "--allow-nonconforming to diagnose it" % (conformity["hanging_facets"],
                                                                      conformity["duplicated_boundary_face_pairs"]))
     with ng.TaskManager():

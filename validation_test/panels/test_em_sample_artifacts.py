@@ -42,9 +42,9 @@ def test_bh_sample_ships():
 def test_bh_sample_loads():
     """The file parses via numpy.loadtxt with default whitespace delim."""
     sys.path.insert(0, str(REPO / "src" / "radia"))
-    from em_material import LoadFluxDensityFieldStrengthFile
+    from em_material import LoadBHFile
 
-    rows = LoadFluxDensityFieldStrengthFile(str(SAMPLE_BH))
+    rows = LoadBHFile(str(SAMPLE_BH))
     assert isinstance(rows, list)
     assert len(rows) >= 50, f"too few BH points: {len(rows)}"
     Hs = [row[0] for row in rows]
@@ -59,9 +59,9 @@ def test_bh_sample_loads():
 def test_bh_sample_matches_builtin():
     """Shipped file ~ built-in STEEL_BH (file is full-precision source)."""
     sys.path.insert(0, str(REPO / "src" / "radia"))
-    from em_material import STEEL_BH, LoadFluxDensityFieldStrengthFile
+    from em_material import STEEL_BH, LoadBHFile
 
-    loaded = LoadFluxDensityFieldStrengthFile(str(SAMPLE_BH))
+    loaded = LoadBHFile(str(SAMPLE_BH))
     assert len(loaded) == len(STEEL_BH), (
         f"point count mismatch: file={len(loaded)} builtin={len(STEEL_BH)}")
     max_rel = 0.0

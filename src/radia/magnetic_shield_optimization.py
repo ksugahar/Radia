@@ -11,8 +11,8 @@ import numpy as np
 from .sheet_metal_optimization import SolveSheetMetalLinearProgram
 from .topology_optimization import (VIMOperatorLinearization,
     AssembleNGSolveHDivShapeTangents, LinearizeLaplaceChargeGram,
-    LinearizeProductionVolumeIntegralMethodFromNGSolve, LinearizeVolumeIntegralMethodOperator,
-    LinearizeVolumeIntegralMethodSystem, ProductionVolumeIntegralMethodRootMeanSquareAdjointGradientStreaming)
+    LinearizeProductionVIMFromNGSolve, LinearizeVIMOperator,
+    LinearizeVIMSystem, ProductionVIMRootMeanSquareAdjointGradientStreaming)
 
 
 @dataclass(frozen=True)
@@ -94,7 +94,7 @@ def LinearizeShieldResponse(operator: VIMOperatorLinearization, response_matrix,
                               *, dresponse_matrix=None, incident_response=None):
     """Close the analytic VIM operator tangent into protected-zone responses."""
     C=np.asarray(response_matrix)
-    model=LinearizeVolumeIntegralMethodSystem(operator.matrix,operator.rhs,C,operator.matrix_jacobian,
+    model=LinearizeVIMSystem(operator.matrix,operator.rhs,C,operator.matrix_jacobian,
         db=operator.rhs_jacobian,dC=dresponse_matrix)
     if incident_response is None: return model
     incident=np.asarray(incident_response).reshape(-1)
@@ -133,7 +133,7 @@ def LinearizeAndStepShield(*, points, weights, displacement_modes,
         relative_weight_derivatives=relative_weight_derivatives,
         self_cell_types=self_cell_types,self_nodes=self_nodes,
         self_node_displacements=self_node_displacements)
-    operator=LinearizeVolumeIntegralMethodOperator(mass,charge_map,charge.matrix,applied_coefficients,
+    operator=LinearizeVIMOperator(mass,charge_map,charge.matrix,applied_coefficients,
         inv_chi=inv_chi,dmass=dmass,dcharge_map=dcharge_map,dcharge_gram=charge.jacobian)
     response=LinearizeShieldResponse(operator,response_matrix,
         dresponse_matrix=dresponse_matrix,incident_response=incident_response)
@@ -183,7 +183,7 @@ def LinearizeAndStepProductionShieldFromNGSolve(*, fes, deformation_modes,
     every polynomial volume/face ChargeGram block, including non-self pairs.
     All geometry derivatives are analytic; the caller owns TaskManager.
     """
-    production=LinearizeProductionVolumeIntegralMethodFromNGSolve(fes=fes,
+    production=LinearizeProductionVIMFromNGSolve(fes=fes,
         deformation_modes=deformation_modes,charge_basis=charge_basis,
         charge_gram=charge_gram,charge_map=charge_map,
         applied_coefficients=applied_coefficients,inv_chi=inv_chi,
@@ -208,7 +208,7 @@ def LinearizeAndStepProductionShieldStreaming(*, fes, deformation_modes,
         family=None, eps=1e-10, leaf=64, eta=2.0,
         solve_tolerance=1e-10, solve_max_iterations=None):
     """Large-design-variable shield LP step using streaming adjoints."""
-    adjoint=ProductionVolumeIntegralMethodRootMeanSquareAdjointGradientStreaming(
+    adjoint=ProductionVIMRootMeanSquareAdjointGradientStreaming(
         fes=fes,deformation_modes=deformation_modes,charge_basis=charge_basis,
         charge_gram=charge_gram,charge_map=charge_map,
         applied_coefficients=applied_coefficients,inv_chi=inv_chi,

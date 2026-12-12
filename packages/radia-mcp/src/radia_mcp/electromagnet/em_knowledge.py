@@ -202,10 +202,10 @@ coil = (CoilBuilder(current=2000)
 | Method | Returns | Use Case |
 |--------|---------|----------|
 | `ToRadia()` | List of Radia objects | Audited solid-current comparison source |
-| `ToOpenCascade()` | OCC shape | STEP export, visualization |
+| `ToOCC()` | OCC shape | STEP export, visualization |
 | `write_step(path)` | None (writes file) | GMSH overlay |
 | `ToWireSegments()` | (segments, current) | Wire model for panels |
-| `CombinedOpenCascade([other_coils])` | Fused OCC shape | Multi-coil STEP |
+| `CombinedOCC([other_coils])` | Fused OCC shape | Multi-coil STEP |
 
 ## Neutral pole/coil exchange
 
@@ -248,7 +248,7 @@ of self-intersections in arbitrary multi-segment coils.
 
 Rectangular and circular loft CAD export is separate from field routing: straight lofts
 use centered endpoint sections; arc lofts interpolate circularly placed
-sections through `ToOpenCascadeShape()`. Arc CAD requires `0 < angle < 360`,
+sections through `ToOCCShape()`. Arc CAD requires `0 < angle < 360`,
 `n_sub >= 4`, positive dimensions and a clear inner radius. Refine `n_sub`
 for CAD geometry convergence and verify analytic volume and STEP round trips.
 CAD export does not make `ToRadia()` support native solid loft fields.
@@ -323,7 +323,7 @@ for winding in (upper, lower):
 Hs = source_fields[0] + source_fields[1]
 
 # STEP export for GMSH overlay
-upper.CombinedOpenCascade([lower]).WriteStep("dipole_coils.step")
+upper.CombinedOCC([lower]).WriteStep("dipole_coils.step")
 ```
 
 ## Mandatory pre-solve audits

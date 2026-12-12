@@ -148,7 +148,7 @@ def ExportMesh(cubit_mod, order=2, surface_only=False, split_quads=None):
 # OCC Fallback Mesh Generation (no Cubit required)
 # ============================================================
 
-def BuildOpenCascadeIHMeshThreeDimensional(R_coil=0.030, a_coil=0.003, gap_deg=5,
+def BuildOCCIHMeshThreeDimensional(R_coil=0.030, a_coil=0.003, gap_deg=5,
                          R_wp=0.010, H_wp=0.020,
                          a_kelvin=0.060, kelvin_offset=0.300,
                          maxh_coil=0.005, maxh_air=0.015,
@@ -348,13 +348,13 @@ def DetectKelvinOffset(mesh):
 # ESIM / SIBC Solver
 # ============================================================
 
-def GetFluxDensityFieldStrengthCurve(material="steel", bh_file=None):
+def GetBHCurve(material="steel", bh_file=None):
     """Get BH curve data for material.
 
     Delegates to :class:`EMMaterial`.  Kept for backward compatibility.
     """
     mat = EMMaterial.FromName(material, bh_file=bh_file or "")
-    return mat.GetFluxDensityFieldStrengthCurve()
+    return mat.GetBHCurve()
 
 
 def CreateESIMSolver(material="steel", frequency=7000, sigma=2e6,

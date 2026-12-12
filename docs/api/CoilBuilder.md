@@ -99,7 +99,7 @@ Export coil geometry to STEP file. Requires `netgen.occ`.
 coil.write_step("my_coil.step")
 ```
 
-### ToOpenCascade()
+### ToOCC()
 
 Convert to `netgen.occ` shape for programmatic OCC operations.
 
@@ -175,12 +175,12 @@ print(coil.gap)        # distance between end and start
 print(coil.is_closed)  # True if gap < 1e-10
 ```
 
-### CombinedOpenCascade(others=None)
+### CombinedOCC(others=None)
 
 Combine multiple coils into a single OCC shape for STEP export.
 
 ```python
-shape = upper.CombinedOpenCascade([lower])
+shape = upper.CombinedOCC([lower])
 shape.WriteStep("both_coils.step")
 ```
 

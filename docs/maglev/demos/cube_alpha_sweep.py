@@ -21,8 +21,8 @@ from radia.maglev.mixed_galerkin import (
     MeasureTotalArea,
     ComputeMixedAdmittance,
     ComputePolarizabilityFromAdmittance,
-    ComputeComputerAidedDesignTopologyLeadingCoefficient,
-    ComputerAidedDesignTopologyTotalArea,
+    ComputeCADTopologyLeadingCoefficient,
+    CADTopologyTotalArea,
 )
 
 
@@ -43,8 +43,8 @@ def main():
 
     # CAD-direct c_1 + area (mesh-independent, IGA-style -- the recommended,
     # dependency-free route; exact for polyhedra).
-    c1_cad, L_total_cad, n_edges_cad = ComputeComputerAidedDesignTopologyLeadingCoefficient(box, MU_0)
-    S_cad = ComputerAidedDesignTopologyTotalArea(box)
+    c1_cad, L_total_cad, n_edges_cad = ComputeCADTopologyLeadingCoefficient(box, MU_0)
+    S_cad = CADTopologyTotalArea(box)
     print(f"CAD-direct: {n_edges_cad} edges, total L = {L_total_cad*1e3:.3f} mm, "
           f"S = {S_cad*1e6:.3f} mm^2")
     print(f"            c_1 = {c1_cad:.4e}")

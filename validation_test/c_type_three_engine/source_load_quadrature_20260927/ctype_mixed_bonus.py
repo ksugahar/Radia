@@ -106,7 +106,7 @@ def coil_distance_model(builder, maxh):
     """Signed distance to the conductor from a fine surface sample (negative inside)."""
     from netgen.occ import OCCGeometry
     from scipy.spatial import cKDTree
-    shape = builder.ToOpenCascade()
+    shape = builder.ToOCC()
     coil_mesh = ng.Mesh(OCCGeometry(shape).GenerateMesh(maxh=maxh))
     points = np.array([v.point for v in coil_mesh.vertices])
     boundary, centroids = set(), []

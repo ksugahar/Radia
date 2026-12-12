@@ -7,10 +7,10 @@ import pytest
 from radia.electromagnet_validation import (
     ESRF_RADIA_SEVEN_CASES,
     STATIC_ELECTROMAGNET_FORMULATIONS,
-    EuropeanSynchrotronRadiationFacilityRadiaSevenCaseContract,
+    ESRFRadiaSevenCaseContract,
     RequireStaticElectromagnetThreeEngineContract,
 )
-from radia.esrf_examples import BuildEuropeanSynchrotronRadiationFacilityCoils, _list_esrf_example_specs
+from radia.esrf_examples import BuildESRFCoils, _list_esrf_example_specs
 from radia.static_electromagnet import StaticElectromagnetMixedDomain
 
 
@@ -31,7 +31,7 @@ def test_static_electromagnets_require_all_three_formulations():
 
 
 def test_esrf_seven_case_corpus_is_source_traceable_and_physical():
-    contract = EuropeanSynchrotronRadiationFacilityRadiaSevenCaseContract()
+    contract = ESRFRadiaSevenCaseContract()
     cases = contract["cases"]
     assert cases == list(ESRF_RADIA_SEVEN_CASES)
     assert [case["number"] for case in cases] == list(range(1, 8))
@@ -59,7 +59,7 @@ def test_esrf_seven_case_corpus_is_source_traceable_and_physical():
 
 
 def test_esrf_validation_registry_cannot_drift_from_source_definitions():
-    registry = EuropeanSynchrotronRadiationFacilityRadiaSevenCaseContract()["cases"]
+    registry = ESRFRadiaSevenCaseContract()["cases"]
     sources = _list_esrf_example_specs()
     assert [(case["number"], case["slug"], case["source_notebook"])
             for case in registry] == [
@@ -71,9 +71,9 @@ def test_esrf_validation_registry_cannot_drift_from_source_definitions():
 def test_esrf_source_kinds_match_the_executable_source_builders():
     cases = {
         case["number"]: case
-        for case in EuropeanSynchrotronRadiationFacilityRadiaSevenCaseContract()["cases"]
+        for case in ESRFRadiaSevenCaseContract()["cases"]
     }
-    assert {number for number in cases if BuildEuropeanSynchrotronRadiationFacilityCoils(number)} == {2, 5, 6, 7}
+    assert {number for number in cases if BuildESRFCoils(number)} == {2, 5, 6, 7}
     assert cases[1]["source_kind"] == "fixed_magnetization"
     assert cases[3]["source_kind"] == "hybrid_fixed_magnetization"
     assert cases[4]["source_kind"] == "fixed_magnetization"

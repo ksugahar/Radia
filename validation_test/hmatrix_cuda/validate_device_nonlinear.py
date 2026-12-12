@@ -119,7 +119,7 @@ def main():
             answer = Solve(mesh, bh_table=table, H_ext=ng.CoefficientFunction((0, 0, args.field)), order=args.order,
                            nl_tol=1e-10, nl_maxit=50, newton_inner_tol="fixed", newton_warmstart="linear",
                            preconditioner="mass-riesz", curve_gauss=8)
-        with PreparedHDivNonlinear.FromFluxDensityFieldStrengthTable(args.mesh, table, backend="gpu", order=args.order,
+        with PreparedHDivNonlinear.FromBHTable(args.mesh, table, backend="gpu", order=args.order,
                                                  curve_order=args.curve_order, **receipt) as prepared:
             material = prepared._material
             device = material.evaluate(np.ascontiguousarray(state), np.ascontiguousarray(direction))

@@ -6,7 +6,7 @@ Locks the 2026-08-07 fix.  ``CoilSegment.euler_angles`` holds the NEGATED
 intrinsic ZXZ angles (a, b, c) of ``orientation``, so the local->world
 rotation is ``Rz(ea[2]) Rx(ea[1]) Rz(ea[0])`` -- which is exactly what
 ``ToRadia`` composes (transformations compose on the right).  The three
-``ToOpenCascadeShape`` implementations applied the same three angles in the
+``ToOCCShape`` implementations applied the same three angles in the
 OPPOSITE order, i.e. ``Rz(ea[0]) Rx(ea[1]) Rz(ea[2])``.  Swapping the two
 Z angles is NOT the inverse rotation; it coincides with the correct one
 only for special poses (identity, 180-degree), which is why the bug
@@ -70,7 +70,7 @@ def _path_bbox(coil, n_arc=400):
 def _assert_solid_hugs_path(coil, tag):
     """The solid must cover the centerline and not stray beyond the
     cross-section half-diagonal."""
-    shape = coil.ToOpenCascade()
+    shape = coil.ToOCC()
     ob = _shape_bbox(shape)
     pb, _ = _path_bbox(coil)
     outward = float(np.maximum(pb[:, 0] - ob[:, 0], ob[:, 1] - pb[:, 1]).max())
@@ -147,7 +147,7 @@ def test_saddle_coil_step_is_on_the_cylinder():
     assert r.min() == pytest.approx(R, abs=1e-9)
     assert r.max() - R < 1.0 * MM
 
-    shape = coil.ToOpenCascade()
+    shape = coil.ToOCC()
     solids = list(shape.solids)
     assert len(solids) == len(coil.segments) == 8
 

@@ -41,7 +41,7 @@ SRC = HERE.parent.parent / "src" / "radia"
 sys.path.insert(0, str(SRC))
 
 from esim_cell_problem import ESIMFiniteSlabSolver
-from em_material import LoadFluxDensityFieldStrengthFile
+from em_material import LoadBHFile
 
 # Default benchmark configuration matches the IH headline in the
 # IGTE 2026 paper (steel cylinder at 50 kHz, sigma typical of
@@ -65,7 +65,7 @@ def low_H_bessel_Zs(omega, sigma, R, mu_r_linear):
 
 
 def main():
-    bh = LoadFluxDensityFieldStrengthFile(str(BH_PATH))
+    bh = LoadBHFile(str(BH_PATH))
     if isinstance(bh, tuple):
         H_arr, B_arr = bh
         bh_curve = list(zip(H_arr.tolist(), B_arr.tolist()))
