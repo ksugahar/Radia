@@ -728,7 +728,7 @@ The only input format is Netgen `.vol`.
 
 | Rule | Description |
 |------|-------------|
-| **ALWAYS** | Use `radia.Compound.FromMesh()` or `extract_elements()` |
+| **ALWAYS** | Use `radia.Compound.FromMesh()` or `ExtractElements()` |
 | **NEVER** | Directly access `mesh.ngmesh.Points()`, `mesh.vertices[]`, or `el.vertices[].nr` |
 
 **Why?** NGSolve has TWO different indexing schemes:
@@ -753,15 +753,15 @@ mag_obj = radia.Compound.FromMesh(mesh,
                                 material_filter='magnetic')
 ```
 
-### extract_elements - Custom Processing
+### ExtractElements - Custom Processing
 
 ```python
-from radia.netgen_mesh_import import extract_elements, compute_element_centroid
+from radia.netgen_mesh_import import ExtractElements, ComputeElementCentroid
 
-elements, _ = extract_elements(mesh, material_filter='magnetic')
+elements, _ = ExtractElements(mesh, material_filter='magnetic')
 for el in elements:
     vertices = el['vertices']
-    centroid = compute_element_centroid(vertices)
+    centroid = ComputeElementCentroid(vertices)
 ```
 
 ### Available Functions in netgen_mesh_import.py
@@ -769,8 +769,8 @@ for el in elements:
 | Function | Description |
 |----------|-------------|
 | `radia.Compound.FromMesh()` | Convert entire mesh to Radia geometry (recommended) |
-| `extract_elements()` | Extract element data for custom processing |
-| `compute_element_centroid()` | Compute centroid from vertex list |
+| `ExtractElements()` | Extract element data for custom processing |
+| `ComputeElementCentroid()` | Compute centroid from vertex list |
 | `radia.Tetrahedron(...)` | Create single Radia tetrahedron |
 | `radia.Hexahedron(...)` | Create single Radia hexahedron |
 

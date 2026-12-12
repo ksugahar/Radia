@@ -133,10 +133,10 @@ def solve(N=100, I_coil=1.0, core_radius=0.008, core_height=0.030,
 
     with ng.TaskManager():
         solver = CohomologyCutSolver()
-        b1 = solver.setup_from_mesh(mesh)            # cohomology cut via radia.cohomology
+        b1 = solver.SetupFromMesh(mesh)            # cohomology cut via radia.cohomology
 
         # cut basis: curl-free + UNIT circulation around the coil (meridian loop)
-        h0 = solver.get_cohomology_basis()[0]
+        h0 = solver.GetCohomologyBasis()[0]
         curl_norm = Integrate(InnerProduct(curl(h0), curl(h0)) * dx, mesh)
         h_circ = abs(_ampere_meridian(h0, mesh, ax0, ax1, -az, az))
 

@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from radia.kelvin_star import (
-    RoundedDiskBoundary, SphereBoundary, _star_kelvin_jacobian, star_kelvin_map, _star_kelvin_mu, _star_kelvin_nu, star_kelvin_physical_h,
+    RoundedDiskBoundary, SphereBoundary, _star_kelvin_jacobian, StarKelvinMap, _star_kelvin_mu, _star_kelvin_nu, EvaluateStarKelvinPhysicalMagneticField,
 )
 
 CENTER = np.array([0.8, 0.1, -0.2])
@@ -24,7 +24,7 @@ def _points(boundary, count=60, seed=3):
     if isinstance(boundary, RoundedDiskBoundary):
         rim = boundary.flat_radius*np.abs(directions[:, 2]) - boundary.edge_radius*np.hypot(directions[:, 0], directions[:, 1])
         directions = directions[np.abs(rim) > 0.02][:count]
-    rho, _ = boundary.radius_and_normal(directions)
+    rho, _ = boundary.RadiusAndNormal(directions)
     return CENTER + directions*(rho*rng.uniform(0.3, 0.95, len(directions)))[:, None]
 
 
@@ -32,11 +32,11 @@ def _points(boundary, count=60, seed=3):
 def test_the_map_is_an_involution_fixing_the_boundary(name):
     boundary = BOUNDARIES[name]
     points = _points(boundary)
-    back = star_kelvin_map(star_kelvin_map(points, boundary, CENTER), boundary, CENTER)
+    back = StarKelvinMap(StarKelvinMap(points, boundary, CENTER), boundary, CENTER)
     assert np.max(np.abs(back - points)) <= 1e-12, np.max(np.abs(back - points))
     directions = (points - CENTER)/np.linalg.norm(points - CENTER, axis=1, keepdims=True)
-    on_boundary = CENTER + directions*boundary.radius_and_normal(directions)[0][:, None]
-    assert np.max(np.abs(star_kelvin_map(on_boundary, boundary, CENTER) - on_boundary)) <= 1e-12
+    on_boundary = CENTER + directions*boundary.RadiusAndNormal(directions)[0][:, None]
+    assert np.max(np.abs(StarKelvinMap(on_boundary, boundary, CENTER) - on_boundary)) <= 1e-12
 
 
 @pytest.mark.parametrize("name", BOUNDARIES)
@@ -44,7 +44,7 @@ def test_the_jacobian_matches_finite_differences_of_the_map(name):
     boundary = BOUNDARIES[name]
     points = _points(boundary)
     h = 1e-6
-    numeric = np.stack([(star_kelvin_map(points + h*e, boundary, CENTER) - star_kelvin_map(points - h*e, boundary, CENTER))/(2*h) for e in np.eye(3)], axis=-1)
+    numeric = np.stack([(StarKelvinMap(points + h*e, boundary, CENTER) - StarKelvinMap(points - h*e, boundary, CENTER))/(2*h) for e in np.eye(3)], axis=-1)
     closed = _star_kelvin_jacobian(points, boundary, CENTER)
     relative = np.max(np.linalg.norm(numeric - closed, axis=(1, 2))/np.linalg.norm(closed, axis=(1, 2)))
     assert relative <= 1e-5, f"{name}: Jacobian relative error {relative:.3e}"
@@ -72,7 +72,7 @@ def test_the_boundary_conditions_hold_for_the_pulled_back_field(name):
     rng = np.random.default_rng(5)
     directions = (_points(boundary) - CENTER)
     directions /= np.linalg.norm(directions, axis=1, keepdims=True)
-    rho, normal = boundary.radius_and_normal(directions)
+    rho, normal = boundary.RadiusAndNormal(directions)
     points = CENTER + directions*rho[:, None]
     H = rng.standard_normal(points.shape)
     H_prime = -np.einsum("nji,nj->ni", _star_kelvin_jacobian(points, boundary, CENTER), H)
@@ -81,7 +81,7 @@ def test_the_boundary_conditions_hold_for_the_pulled_back_field(name):
     flux = np.einsum("ni,nij,nj->n", normal, _star_kelvin_mu(points, boundary, CENTER, mu_0=1.0), H_prime) - np.sum(normal*H, axis=1)
     assert tangential <= 1e-10, f"{name}: tangential jump {tangential:.3e}"
     assert np.max(np.abs(flux)) <= 1e-10, f"{name}: normal flux jump {np.max(np.abs(flux)):.3e}"
-    round_trip = star_kelvin_physical_h(H_prime, points, boundary, CENTER)
+    round_trip = EvaluateStarKelvinPhysicalMagneticField(H_prime, points, boundary, CENTER)
     assert np.max(np.abs(round_trip - H)) <= 1e-12, np.max(np.abs(round_trip - H))
 
 
@@ -95,13 +95,13 @@ def test_the_sphere_is_the_isotropic_factor():
 def test_the_coefficient_function_is_the_checked_tensor(tmp_path):
     ng = pytest.importorskip("ngsolve")
     from netgen.occ import Box, OCCGeometry, Pnt
-    from radia.kelvin_star import star_kelvin_mu_cf, _star_kelvin_source_h_cf
+    from radia.kelvin_star import StarKelvinMuCoefficientFunction, _star_kelvin_source_h_cf
     block = Box(Pnt(0.65, -0.05, -0.3), Pnt(0.95, 0.25, -0.1))
     block.mat("kelvin")
     with ng.TaskManager():
         mesh = ng.Mesh(OCCGeometry(block).GenerateMesh(maxh=0.2))
     boundary = BOUNDARIES["disk"]
-    assembled = star_kelvin_mu_cf(mesh, boundary, CENTER)
+    assembled = StarKelvinMuCoefficientFunction(mesh, boundary, CENTER)
     probes = np.array([[0.70, 0.02, -0.15], [0.90, 0.20, -0.25], [0.81, 0.12, -0.28], [0.72, 0.21, -0.18]])
     uniform = ng.CF((0.0, 0.0, 1.0))
     source = _star_kelvin_source_h_cf(lambda X, Y, Z: ng.CF((X*0.0 + 0.0, Y*0.0 + 0.0, Z*0.0 + 1.0)), boundary, CENTER)
@@ -118,14 +118,14 @@ def test_the_coefficient_function_is_the_checked_tensor(tmp_path):
 def test_a_relative_permeability_on_the_exterior_refuses(tmp_path):
     ng = pytest.importorskip("ngsolve")
     from netgen.occ import Box, OCCGeometry, Pnt
-    from radia.kelvin_star import star_kelvin_mu_cf
+    from radia.kelvin_star import StarKelvinMuCoefficientFunction
     block = Box(Pnt(0.65, -0.05, -0.3), Pnt(0.95, 0.25, -0.1))
     block.mat("kelvin")
     with ng.TaskManager():
         mesh = ng.Mesh(OCCGeometry(block).GenerateMesh(maxh=0.2))
     with pytest.raises(ValueError, match="override Kelvin"):
-        star_kelvin_mu_cf(mesh, BOUNDARIES["disk"], CENTER, mu_r_by_material={"kelvin": 2.0})
+        StarKelvinMuCoefficientFunction(mesh, BOUNDARIES["disk"], CENTER, mu_r_by_material={"kelvin": 2.0})
     with pytest.raises(ValueError, match="not mesh materials"):
-        star_kelvin_mu_cf(mesh, BOUNDARIES["disk"], CENTER, mu_r_by_material={"iron": 2.0})
+        StarKelvinMuCoefficientFunction(mesh, BOUNDARIES["disk"], CENTER, mu_r_by_material={"iron": 2.0})
     with pytest.raises(ValueError, match="positive"):
         RoundedDiskBoundary(-1.0, 0.1)

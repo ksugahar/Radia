@@ -69,7 +69,7 @@ PYRAMID_FACES = [
 ]
 
 
-def compute_element_centroid(vertices):
+def ComputeElementCentroid(vertices):
     """
     Compute the centroid of an element from its vertices.
 
@@ -90,7 +90,7 @@ def compute_element_centroid(vertices):
     return [cx, cy, cz]
 
 
-def extract_elements(mesh, material_filter=None, allow_hex=False, allow_wedge=False):
+def ExtractElements(mesh, material_filter=None, allow_hex=False, allow_wedge=False):
     """
     Extract volume elements (tetrahedra and optionally hexahedra) from NGSolve mesh.
 
@@ -227,7 +227,7 @@ def extract_elements(mesh, material_filter=None, allow_hex=False, allow_wedge=Fa
 
 def _compound_from_mesh(mesh, material, magnetization, material_filter):
     """Create owning polyhedra in Netgen element order."""
-    elements, _ = extract_elements(
+    elements, _ = ExtractElements(
         mesh, material_filter=material_filter, allow_hex=True, allow_wedge=True,
     )
     constructors = {
@@ -252,8 +252,8 @@ def _compound_from_mesh(mesh, material, magnetization, material_filter):
 # Module-level constants for external use
 __version__ = '0.3.0'
 __all__ = [
-    'extract_elements',
-    'compute_element_centroid',
+    'ExtractElements',
+    'ComputeElementCentroid',
     'TETRA_FACES',
     'HEX_FACES',
     'WEDGE_FACES',

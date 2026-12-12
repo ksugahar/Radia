@@ -1119,7 +1119,7 @@ def check_curve_after_vol_import(filepath: str, lines: List[str]) -> List[Dict]:
     * Netgen/OCC .vol saved with its CAD in the same units: Curve(k) is correct.
 
     Only the last case is safe, and it cannot be told apart from the others by
-    reading the call site. Use ``radia.mesh_curve.ensure_curve_order(mesh, k)``,
+    reading the call site. Use ``radia.mesh_curve.EnsureCurveOrder(mesh, k)``,
     which keeps a sufficient stored order, checks the embedded CAD extent and
     verifies area/volume after curving, or bake the order into the export.
     """
@@ -1130,8 +1130,8 @@ def check_curve_after_vol_import(filepath: str, lines: List[str]) -> List[Dict]:
         "associates with the mesh: a CAD-less export (Cubit) is flattened while "
         "GetCurveOrder() reports success, or curved onto another mesh's process-global "
         "geometry; a mesh rescaled after meshing (ngmesh.Scale) explodes. Remove the "
-        ".Curve(); load with radia.mesh_curve.load_vol(path) and use "
-        "radia.mesh_curve.ensure_curve_order(mesh, k) if a higher order is required "
+        ".Curve(); load with radia.mesh_curve.LoadNetgenVolumeMesh(path) and use "
+        "radia.mesh_curve.EnsureCurveOrder(mesh, k) if a higher order is required "
         "(only a Netgen/OCC .vol with embedded CAD can be curved later), or bake the "
         "order into the export (Cubit: cubit_export_vol(..., order=N)). "
         "See docs/ngsolve_integration/curve_order.md."
@@ -1141,7 +1141,7 @@ def check_curve_after_vol_import(filepath: str, lines: List[str]) -> List[Dict]:
         "curving; Curve() rebuilds it from the geometry Netgen associates with the "
         "mesh (flat for CAD-less exports, another mesh's geometry, or an exploded "
         "surface after ngmesh.Scale). Drop the .Curve(); use "
-        "radia.mesh_curve.ensure_curve_order(mesh, k) or bake the order into the export."
+        "radia.mesh_curve.EnsureCurveOrder(mesh, k) or bake the order into the export."
     )
     pathvar_pat = re.compile(r'(\w+)\s*=\s*[rfb]*["\'][^"\']*\.vol\b', re.IGNORECASE)
     chained_pat = re.compile(r'Mesh\s*\(\s*[^)]*\.vol\b[^)]*\)\s*\.\s*Curve\s*\(', re.IGNORECASE)
@@ -1207,7 +1207,7 @@ def check_vol_mesh_into_curved_route(filepath: str, lines: List[str]) -> List[Di
     geometry-bearing file; curving it then projects onto that foreign shape or
     crashes inside ``Curve``. A Cubit export cannot gain curvature after export
     at all; only a Netgen/OCC ``.vol`` that embeds its CAD can be curved later.
-    Load with ``radia.mesh_curve.load_vol(path)``, which keeps only the geometry
+    Load with ``radia.mesh_curve.LoadNetgenVolumeMesh(path)``, which keeps only the geometry
     the file stores, so a curved Radia route can tell the two apart and refuse a
     CAD-free mesh whose stored order is too low.
     """
@@ -1215,7 +1215,7 @@ def check_vol_mesh_into_curved_route(filepath: str, lines: List[str]) -> List[Di
         "'{var}' comes from a plain Mesh/Load of a .vol and is passed to a call with "
         "curve_order. A CAD-free .vol (Cubit export) borrows the process's last "
         "geometry, so curving it uses another shape or crashes; and a Cubit export "
-        "cannot be curved after export. Load it with radia.mesh_curve.load_vol(path); "
+        "cannot be curved after export. Load it with radia.mesh_curve.LoadNetgenVolumeMesh(path); "
         "for a Cubit mesh export the order you need (cubit_export_vol(..., order=N)). "
         "See docs/ngsolve_integration/curve_order.md."
     )

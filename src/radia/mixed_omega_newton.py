@@ -97,7 +97,7 @@ def solve_magnetostatic_mixed_total_reduced_omega_newton_kelvin(
     import ngsolve as ng
     from .kelvin_solver import (
         solve_magnetostatic_mixed_total_reduced_omega_kelvin,
-        solve_magnetostatic_matching_trace_total_reduced_omega,
+        SolveMagnetostaticMatchingTraceTotalReducedOmega,
         _audit_mixed_omega_constitutive_field, _matching_trace_direct_inverse)
     from .bh_law import _bh_interpolation_kind
     from .scalar_potential_solver import _build_bh_spline_law
@@ -155,7 +155,7 @@ def solve_magnetostatic_mixed_total_reduced_omega_newton_kelvin(
         active_options = {key for key, value in linear_options.items() if value is not None}
         if linear_options.get("kelvin_mats", ()) or active_options - allowed:
             raise ValueError("matching-trace Newton supports finite domains with a point gauge only")
-        result = solve_magnetostatic_matching_trace_total_reduced_omega(
+        result = SolveMagnetostaticMatchingTraceTotalReducedOmega(
             mesh, H_s, source_potential, reduced_materials=reduced, total_materials=total,
             interface_boundary=interface_boundary, order=order, mu_r_by_material=initial_mu,
             bonus_intorder=bonus_intorder, inverse=inverse, return_system=True,

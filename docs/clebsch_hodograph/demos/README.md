@@ -77,7 +77,7 @@ picture with an exact open boundary.
 
 A magnetisable cylinder (`μ_r`) in a uniform field, reduced-Ω, the uniform
 background carried into the Kelvin exterior by the **2-D** reduced-potential rule
-(`-F_s`, `radia.kelvin_material.make_reduced_potential_background_cf(dim=2)`).
+(`-F_s`, `radia.kelvin_material.MakeReducedPotentialBackgroundCoefficientFunction(dim=2)`).
 Verified (μ_r = 100, a = 0.3, Kelvin R = 1.0, order 3, maxh 0.04): interior
 `B = 2μ_r/(μ_r+1)·B₀`, **field_error ~2e-8** (machine precision) vs **~2.8e-2**
 for a truncated air box at `r/a = 6` — **~10⁶× more accurate**; `Bx ~ 1e-17`
@@ -153,7 +153,7 @@ gets `μ′ = (R/ρ′)²·μ₀` (the standard 3-D Kelvin weight, *not* weight-
 Verified on the canonical 3-D test (a magnetisable sphere in a uniform field,
 exact interior `H = 3/(μ_r+2)·H₀`): reduced-Ω on the two-sphere domain (periodic
 `kelvin_int ↔ kelvin_ext`, GND at the Kelvin centre = ∞, background via
-`make_reduced_potential_background_cf(dim=3)`); the Clebsch net `χ = atan2(y,x)`
+`MakeReducedPotentialBackgroundCoefficientFunction(dim=3)`); the Clebsch net `χ = atan2(y,x)`
 (the exact azimuthal coordinate) + `ψ` recovered as the Stokes flux, checked
 `B = ∇ψ × ∇χ`. Result (μ_r=100, a=0.2, R_K=0.5, order 3, maxh 0.05): interior
 **field_error ~1.5e-5** vs **~8e-3** for a truncated air box at `r/a=5`

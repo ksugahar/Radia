@@ -8,7 +8,7 @@ import ngsolve as ng
 from netgen.occ import Sphere, Pnt, Glue, OCCGeometry
 from netgen.meshing import IdentificationType
 from radia.kelvin_solver import (
-    solve_magnetostatic_matching_trace_total_reduced_omega as matching,
+    SolveMagnetostaticMatchingTraceTotalReducedOmega as matching,
     solve_magnetostatic_mixed_total_reduced_omega_kelvin as mixed,
 )
 

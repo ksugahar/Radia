@@ -23,7 +23,7 @@ R_K) glued to an offset Kelvin exterior disk (radius R_K), the two boundary
 circles identified periodically (kelvin_int <-> kelvin_ext), GND at the Kelvin
 centre = the image of infinity.  Excitation: a uniform applied field H0 y-hat
 (reduced scalar potential; the Kelvin exterior carries the 2-D reduced-potential
-background -F_s, via radia.kelvin_material.make_reduced_potential_background_cf
+background -F_s, via radia.kelvin_material.MakeReducedPotentialBackgroundCoefficientFunction
 with dim=2).
 
 Verified (mu_r = 100, cylinder a = 0.3, Kelvin R = 1.0, order 3, maxh 0.04):
@@ -43,7 +43,7 @@ from ngsolve import (Mesh, H1, Periodic, GridFunction, grad, InnerProduct, dx,
                      Integrate)
 from netgen.occ import (Circle, Vertex, Pnt, Glue, OCCGeometry,
                         IdentificationType)
-from radia.kelvin_material import make_reduced_potential_background_cf
+from radia.kelvin_material import MakeReducedPotentialBackgroundCoefficientFunction
 
 MU0 = 4 * pi * 1e-7
 
@@ -103,7 +103,7 @@ def solve(mu_r=100.0, order=3, maxh=0.04, a=0.3, R_K=1.0, offset=3.0, H0=1.0,
         Mu = mesh.MaterialCF({"magnetic": mu_r * MU0}, default=MU0)
         # uniform applied H0 y-hat; the Kelvin exterior carries the 2-D
         # reduced-potential background -F_s (sign flip for periodic matching).
-        Hs3 = make_reduced_potential_background_cf(
+        Hs3 = MakeReducedPotentialBackgroundCoefficientFunction(
             mesh, lambda xc, yc, zc: CF((0.0, H0, 0.0)),
             R_K=R_K, offset=(offset, 0.0, 0.0), kelvin_mats=("air_outer",), dim=2)
         Hs = CF((Hs3[0], Hs3[1]))

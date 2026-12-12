@@ -80,7 +80,7 @@ def build_mesh(maxh: float):
 def solve(maxh: float, order: int) -> dict:
     import ngsolve as ng
     import radia
-    from radia.kelvin_material import MU_0, make_kelvin_mu_cf
+    from radia.kelvin_material import MU_0, MakeKelvinMuCoefficientFunction
     from radia.kelvin_solver import project_source_interface_potential, solve_magnetostatic_mixed_total_reduced_omega_kelvin
 
     started = time.perf_counter()
@@ -90,7 +90,7 @@ def solve(maxh: float, order: int) -> dict:
     with ng.TaskManager():
         core = project_source_interface_potential(mesh, source, "core_air_interface", order=order, relative_tolerance=0.01)
         outer = project_source_interface_potential(mesh, source, "kelvin_int", order=order, relative_tolerance=0.01)
-        kelvin_mu = make_kelvin_mu_cf(mesh, KELVIN_RADIUS, KELVIN_OFFSET, kelvin_mats=("kelvin",), mu_r_by_material={})
+        kelvin_mu = MakeKelvinMuCoefficientFunction(mesh, KELVIN_RADIUS, KELVIN_OFFSET, kelvin_mats=("kelvin",), mu_r_by_material={})
         mu = mesh.MaterialCF({"core": MU_0, "air": MU_0, "kelvin": kelvin_mu}, default=MU_0)
         result = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
             mesh, source, core["potential"], KELVIN_RADIUS, KELVIN_OFFSET,

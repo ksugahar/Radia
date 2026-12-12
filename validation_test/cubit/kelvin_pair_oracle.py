@@ -1,7 +1,7 @@
 """Independent oracle for the Kelvin pairs the Cubit export writes into a .vol.
 
 Strips the identification sections from a copy of the .vol, pairs that copy
-after load with ``radia.kelvin_identify_ngsolve.add_kelvin_identification``
+after load with ``radia.kelvin_identify_ngsolve.AddKelvinIdentification``
 (offset detected from the mesh, assignment by distance), and compares the
 result with the pairs stored in the original file.
 """
@@ -37,19 +37,19 @@ def compare(vol: str, work_dir: str) -> dict:
     """Exported pairs of ``vol`` against the post-hoc pairing of its bare copy."""
     from ngsolve import Mesh
     from radia.kelvin_identify_ngsolve import (
-        add_kelvin_identification, has_kelvin_identification)
+        AddKelvinIdentification, HasKelvinIdentification)
 
     mesh = Mesh(vol)
     bare_path = without_identifications(
         vol, os.path.join(work_dir, os.path.basename(vol) + ".bare.vol"))
     bare = Mesh(bare_path)
     bare_groups = bare.ngmesh.GetNrIdentifications()
-    info = add_kelvin_identification(bare, skip_if_existing=False)
+    info = AddKelvinIdentification(bare, skip_if_existing=False)
     exported, oracle = pair_set(mesh), pair_set(bare)
     return {
         "groups": mesh.ngmesh.GetNrIdentifications(),
         "bare_groups_before_pairing": bare_groups,
-        "covers_kelvin": has_kelvin_identification(mesh),
+        "covers_kelvin": HasKelvinIdentification(mesh),
         "exported_pairs": len(exported),
         "posthoc_pairs": len(oracle),
         "posthoc_unmatched": info["n_unmatched"],

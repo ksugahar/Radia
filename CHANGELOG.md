@@ -508,7 +508,7 @@ All notable changes to the `radia` package.  Format: each release lists
   evaluation remains the default; call counts and separated timings are reported.
 
 - Behavior change: the accelerator and Kelvin benchmark panels no longer
-  call `Mesh.Curve` on a loaded `.vol`; `radia.mesh_curve.ensure_curve_order`
+  call `Mesh.Curve` on a loaded `.vol`; `radia.mesh_curve.EnsureCurveOrder`
   keeps the geometry order stored in the file and curves only through its
   guarded checks. `calc_kelvin_benchmark` and Kelvin-enabled
   `calc_accel_magnet` now return an error dict when a CAD-less `.vol` has a
@@ -1028,7 +1028,7 @@ Released 2026-09-11.
 - Upgraded virtual-work and coenergy endpoint derivatives to second order for
   nonuniform and periodic samples in both Python and MATLAB.
 
-- Retired `solve_magnetostatic_reduced_omega_kelvin`: calls now fail explicitly
+- Retired `SolveMagnetostaticReducedOmegaKelvin`: calls now fail explicitly
   because its Kelvin exterior/interface convention is not validated. Migrate
   to the total/reduced Omega API with explicit interface/source data. Preserve
   the nonmatching historical comparison in `validation_test`, not as proof of

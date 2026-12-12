@@ -63,12 +63,12 @@ The converter writes only `.vol`. Other formats are converted from the checked
 | Target | Call | Orders |
 |--------|------|--------|
 | Gmsh MSH 4.2 (post-processing) | `GmshPostExport(mesh).write_mesh("f.msh")` (`radia.gmsh_post_export`) | the mesh curve order, 1-5 (prism up to 2) |
-| Nastran BDF | `write_nastran_bdf(mesh, "f.bdf", order=2)` (`radia.nastran_export`), or `python -m radia.nastran_export f.vol f.bdf` | 1-2 |
+| Nastran BDF | `WriteNASTRANBulkDataFile(mesh, "f.bdf", order=2)` (`radia.nastran_export`), or `python -m radia.nastran_export f.vol f.bdf` | 1-2 |
 
 - `GmshPostExport` writes the volume elements per material; pass
   `boundary=True` for a boundary-face file instead. It needs the `gmsh`
   module for curved output and raises without it.
-- `write_nastran_bdf` writes GRID*, CTETRA/CHEXA/CPENTA/CPYRAM, boundary faces
+- `WriteNASTRANBulkDataFile` writes GRID*, CTETRA/CHEXA/CPENTA/CPYRAM, boundary faces
   as CTRIA/CQUAD with one PSHELL per boundary name, and PSOLID per material.
   Order 2 refuses a straight mesh (curve order 1) instead of writing straight
   mid-edge nodes, and refuses element maps that disagree on a shared edge.
@@ -431,7 +431,7 @@ the face scaling, so it does not vanish on the vertical edge opposite the
 face, and the face coefficient leaks onto that edge. The same gap appears in
 Netgen's own boundary-layer prisms after `Curve(2)`, without Cubit. The
 face coefficients themselves are correct. Until the Netgen runtime carries
-the fix, `write_nastran_bdf` refuses such a mesh; order 1 is unaffected.
+the fix, `WriteNASTRANBulkDataFile` refuses such a mesh; order 1 is unaffected.
 
 ## BND Integrate Area Mismatch
 

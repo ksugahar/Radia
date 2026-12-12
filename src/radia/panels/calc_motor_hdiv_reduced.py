@@ -77,7 +77,7 @@ def _solve_motor_hdiv_reduced(
             gmsh_file = os.path.abspath(msh_output)
             os.makedirs(os.path.dirname(gmsh_file), exist_ok=True)
             post = GmshPostExport(mesh)
-            post.add_vector_field(
+            post.AddVectorField(
                 "M_local_A_per_m", magnetization_3d, cell_data=True
             )
             post.write(gmsh_file)

@@ -109,7 +109,7 @@ class AxisymStreamFunctionSolver:
         self.gf_psi = GridFunction(self.fes, name="Psi")
         self._solved = False
 
-    def assemble_and_solve(self, inverse="sparsecholesky"):
+    def AssembleAndSolve(self, inverse="sparsecholesky"):
         """Assemble and solve in one call.
 
         Call this inside a ``with TaskManager():`` block in the calling script.
@@ -139,34 +139,34 @@ class AxisymStreamFunctionSolver:
         self._solved = True
 
     @property
-    def B_r_cf(self):
+    def b_r_cf(self):
         """B_r = -(1/r) dPsi/dz as a CoefficientFunction."""
         if not self._solved:
-            raise RuntimeError("Call assemble_and_solve() first.")
+            raise RuntimeError("Call AssembleAndSolve() first.")
         from ngsolve import grad
         r = self._r
         return -(1 / r) * grad(self.gf_psi)[1]  # [1] = d/dz component
 
     @property
-    def B_z_cf(self):
+    def b_z_cf(self):
         """B_z = (1/r) dPsi/dr as a CoefficientFunction."""
         if not self._solved:
-            raise RuntimeError("Call assemble_and_solve() first.")
+            raise RuntimeError("Call AssembleAndSolve() first.")
         from ngsolve import grad
         r = self._r
         return (1 / r) * grad(self.gf_psi)[0]   # [0] = d/dr component
 
     @property
-    def B_cf(self):
+    def b_cf(self):
         """(B_r, B_z) as a 2-component CoefficientFunction."""
         from ngsolve import CF
-        return CF((self.B_r_cf, self.B_z_cf))
+        return CF((self.b_r_cf, self.b_z_cf))
 
     @property
-    def A_phi_cf(self):
+    def a_phi_cf(self):
         """A_phi = Psi / r as a CoefficientFunction."""
         if not self._solved:
-            raise RuntimeError("Call assemble_and_solve() first.")
+            raise RuntimeError("Call AssembleAndSolve() first.")
         return self.gf_psi / self._r
 
 
@@ -323,7 +323,7 @@ class ClebschSolver:
         denom = np.linalg.norm(psi_new)
         return float(np.linalg.norm(psi_new - psi_old) / (denom + 1e-14))
 
-    def solve_axisymmetric(self, inverse="sparsecholesky"):
+    def SolveAxisymmetric(self, inverse="sparsecholesky"):
         """One-shot Clebsch solve for z-axis-symmetric sources.
 
         For an axisymmetric source J = J_phi(r,z) * e_phi, the azimuthal
@@ -360,16 +360,16 @@ class ClebschSolver:
         self._chi_grad_exact = CF((-y / r2, x / r2, 0.0))
 
     @property
-    def B_cf_axisym(self):
+    def b_cf_axisym(self):
         """B = grad(psi) x grad(chi_exact) using the analytic chi gradient.
 
-        Preferred over ``B_cf`` after ``solve_axisymmetric()``: avoids
+        Preferred over ``B_cf`` after ``SolveAxisymmetric()``: avoids
         branch-cut errors in the numerically-projected gf_chi near x < 0.
         """
         from ngsolve import grad
         if not hasattr(self, "_chi_grad_exact"):
             raise RuntimeError(
-                "B_cf_axisym is only available after solve_axisymmetric().")
+                "b_cf_axisym is only available after SolveAxisymmetric().")
         return _cross_cf(grad(self.gf_psi), self._chi_grad_exact)
 
     def solve(self, niter=30, tol=1e-8, inverse="sparsecholesky", verbose=True):
@@ -406,13 +406,13 @@ class ClebschSolver:
         return False
 
     @property
-    def B_cf(self):
+    def b_cf(self):
         """B = grad(psi) x grad(chi) as a 3-component CoefficientFunction."""
         from ngsolve import grad
         return _cross_cf(grad(self.gf_psi), grad(self.gf_chi))
 
     @property
-    def A_cf(self):
+    def a_cf(self):
         """Vector potential A = psi * grad(chi)  (Clebsch gauge).
 
         Satisfies  curl(A) = B  exactly.
@@ -428,7 +428,7 @@ class ClebschSolver:
         Only meaningful after at least one :meth:`solve` call.
         """
         from ngsolve import Integrate, curl, CF, sqrt, dx
-        B = self.B_cf
+        B = self.b_cf
         mu = self.mu_cf
         H = B / mu
         # curl H - J  (3-component)

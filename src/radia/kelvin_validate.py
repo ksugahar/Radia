@@ -26,7 +26,7 @@ from ngsolve import (CoefficientFunction as CF, GridFunction,
 from netgen.occ import OCCGeometry
 
 from radia.kelvin_geometry import add_kelvin_exterior_domain
-from radia.kelvin_solver import (solve_full_A_kelvin, _inductance_from_energy,
+from radia.kelvin_solver import (SolveFullVectorPotentialKelvin, _inductance_from_energy,
                                  NU_0)
 
 
@@ -59,7 +59,7 @@ def _L_radia_reference_energy(mesh, radia_handle, J_source_cf,
     unless edge/face dof are also populated. Use this leg as a
     cross-check of magnitude and sign, not as a sub-percent truth.
     For a tighter reference leg, supply ``L_analytical`` to
-    ``compare_against_radia_self_inductance``.
+    ``CompareAgainstRadiaSelfInductance``.
     """
     A_per_vert = _per_vertex_A_from_radia(mesh, radia_handle)
     fes_vec = VectorH1(mesh, order=vh1_order)
@@ -76,7 +76,7 @@ def _L_radia_reference_energy(mesh, radia_handle, J_source_cf,
     return 2.0 * W / (I_total ** 2), W
 
 
-def compare_against_radia_self_inductance(
+def CompareAgainstRadiaSelfInductance(
         inner_shapes, radia_handle, J_source_cf,
         kelvin_offset=(0.15, 0.0, 0.0), R_K=0.06,
         maxh=12e-3, source_material="coil",
@@ -123,7 +123,7 @@ def compare_against_radia_self_inductance(
               f"mats={mesh.GetMaterials()} ({t_mesh:.1f}s)")
 
     t_fem_0 = time.perf_counter()
-    res = solve_full_A_kelvin(mesh, J_source_cf,
+    res = SolveFullVectorPotentialKelvin(mesh, J_source_cf,
                                 R_K=R_K, offset=kelvin_offset,
                                 source_material=source_material,
                                 order=order)

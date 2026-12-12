@@ -372,9 +372,9 @@ def solve_fem(vol_file="", fes_order=1,
 
         # The Cubit export writes the Kelvin pairs (kelvin_int -> kelvin_ext);
         # a flat mesh without any identification is paired after load.
-        from radia.kelvin_identify_ngsolve import ensure_kelvin_identification
+        from radia.kelvin_identify_ngsolve import EnsureKelvinIdentification
         try:
-            kelvin_pairs = ensure_kelvin_identification(mesh)
+            kelvin_pairs = EnsureKelvinIdentification(mesh)
         except ValueError as exc:
             return {"error":
                     f"Mesh has 'kelvin' material but no usable Kelvin pairs: "
@@ -1540,7 +1540,7 @@ def solve_fem(vol_file="", fes_order=1,
     if msh_output:
         _log("SAVE:start .vol + .sol")
         try:
-            from gmsh_post_export import save_vol_sol_pair, vol2msh
+            from gmsh_post_export import SaveNetgenVolumeMeshSolutionPair, vol2msh
             base_dir = os.path.dirname(os.path.abspath(msh_output))
             name_stem = os.path.splitext(os.path.basename(msh_output))[0]
 
@@ -1559,7 +1559,7 @@ def solve_fem(vol_file="", fes_order=1,
             gf_B.Set(B_cf)
             vol_B = os.path.join(base_dir, f"{name_stem}_fem.vol").replace("\\", "/")
             sol_B = os.path.join(base_dir, f"{name_stem}_B.sol").replace("\\", "/")
-            save_vol_sol_pair(vol_B, sol_B, mesh.ngmesh, gf_B)
+            SaveNetgenVolumeMeshSolutionPair(vol_B, sol_B, mesh.ngmesh, gf_B)
             vol_path = vol_B
             sol_paths["B"] = sol_B
 
@@ -1860,9 +1860,9 @@ def main():
                         f"that doesn't need the open boundary."}
             # Same rule as solve_fem (in memory only): the .vol pairs, or a
             # flat mesh without identifications paired after load.
-            from radia.kelvin_identify_ngsolve import ensure_kelvin_identification
+            from radia.kelvin_identify_ngsolve import EnsureKelvinIdentification
             try:
-                ensure_kelvin_identification(probe_mesh)
+                EnsureKelvinIdentification(probe_mesh)
             except ValueError as exc:
                 return {"error":
                         f"--require-kelvin: .vol has 'kelvin' material but "

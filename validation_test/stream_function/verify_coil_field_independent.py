@@ -9,7 +9,7 @@ field engines:
   1. ``_segment_field_B``               numpy straight-segment Biot-Savart -- the
                                         DESIGN routine (validated vs the
                                         circular-loop analytic to 6 digits).
-  2. ``kelvin_source.biot_savart_B_cf`` an independent closed-form Biot-Savart
+  2. ``kelvin_source.BiotSavartFluxDensityCoefficientFunction`` an independent closed-form Biot-Savart
                                         CoefficientFunction (NGSolve, written
                                         for the FEM-SIBC scattered formulation
                                         -- a DIFFERENT implementation).
@@ -114,15 +114,15 @@ def _field_segment(loops, signs, I, obs):
 
 
 def _field_ngsolve(loops, signs, I, eval_vol, obs):
-    """Engine 2: kelvin_source.biot_savart_B_cf (independent NGSolve impl);
+    """Engine 2: kelvin_source.BiotSavartFluxDensityCoefficientFunction (independent NGSolve impl);
     evaluated per loop (small CFs) and summed in numpy."""
     from ngsolve import Mesh
-    from radia.kelvin_source import biot_savart_B_cf
+    from radia.kelvin_source import BiotSavartFluxDensityCoefficientFunction
     m = Mesh(eval_vol)
     B = np.zeros((len(obs), 3))
     for p, s in zip(loops, signs):
         segs = [(p[k], p[k + 1]) for k in range(len(p) - 1)]
-        cf = biot_savart_B_cf([segs], [I * s])
+        cf = BiotSavartFluxDensityCoefficientFunction([segs], [I * s])
         for i, o in enumerate(obs):
             B[i] += np.array(cf(m(o[0], o[1], o[2])), dtype=float)
     return B
@@ -216,7 +216,7 @@ def main():
     ap.add_argument("--outdir", default=os.path.join(_HERE, "_verify_vols"))
     ap.add_argument("--cases", default="uniform,gradient,gradient_confined")
     ap.add_argument("--with-ngsolve", action="store_true",
-                    help="also run the NGSolve biot_savart_B_cf engine "
+                    help="also run the NGSolve BiotSavartFluxDensityCoefficientFunction engine "
                          "(per-point CF eval; can fail point-location)")
     ap.add_argument("--json", default=os.path.join(
         _HERE, "verify_coil_field_independent.json"),

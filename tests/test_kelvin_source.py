@@ -1,4 +1,4 @@
-"""Sanity tests for kelvin_source.biot_savart_A_at_points + Kelvin map.
+"""Sanity tests for kelvin_source.BiotSavartVectorPotentialAtPoints + Kelvin map.
 
 Compares Biot-Savart A_z at the axis of a single circular loop
 with the analytical formula (on axis only, since this is where the
@@ -39,7 +39,7 @@ def test_on_axis_B_circular_loop():
     fragile. Instead: just check that A_phi scales ~ R^2/(R^2+z^2)^{1/2}
     magnitude.
     """
-    from radia.kelvin_source import biot_savart_A_at_points
+    from radia.kelvin_source import BiotSavartVectorPotentialAtPoints
 
     R = 0.010
     I = 1.0
@@ -47,7 +47,7 @@ def test_on_axis_B_circular_loop():
     # Evaluate A on axis at several z
     for z in [0.0, 0.005, 0.010, 0.020]:
         obs = np.array([[1e-6, 0.0, z]])
-        A = biot_savart_A_at_points(obs, paths, currents, n_quad=6)
+        A = BiotSavartVectorPotentialAtPoints(obs, paths, currents, n_quad=6)
         # On axis, dipole expansion for small rho:
         #   A_phi(rho, z) ~ mu_0 m * rho / (4 pi (R^2 + z^2)^{3/2})
         # where m = I * pi * R^2 (magnetic moment), so
@@ -63,15 +63,15 @@ def test_on_axis_B_circular_loop():
 
 
 def test_kelvin_map_involution():
-    from radia.kelvin_source import kelvin_map_3d
+    from radia.kelvin_source import KelvinMapThreeDimensional
 
     center = np.array([0.0, 0.0, 0.0])
     R = 1.0
     rng = np.random.default_rng(42)
     pts = rng.normal(size=(10, 3))
     pts[:, :] *= 2 + np.linalg.norm(pts, axis=1)[:, None]
-    mapped = kelvin_map_3d(pts, center, R)
-    double = kelvin_map_3d(mapped, center, R)
+    mapped = KelvinMapThreeDimensional(pts, center, R)
+    double = KelvinMapThreeDimensional(mapped, center, R)
     err = np.max(np.abs(double - pts))
     print(f"  max involution error: {err:.2e}")
     assert err < 1e-10
@@ -79,7 +79,7 @@ def test_kelvin_map_involution():
 
 def test_kelvin_map_on_sphere():
     """Points on the Kelvin sphere map to themselves."""
-    from radia.kelvin_source import kelvin_map_3d
+    from radia.kelvin_source import KelvinMapThreeDimensional
 
     center = np.array([0.1, -0.2, 0.3])
     R = 0.5
@@ -87,7 +87,7 @@ def test_kelvin_map_on_sphere():
     pts = center + R * np.column_stack([np.cos(thetas),
                                          np.sin(thetas),
                                          np.zeros_like(thetas)])
-    mapped = kelvin_map_3d(pts, center, R)
+    mapped = KelvinMapThreeDimensional(pts, center, R)
     err = np.max(np.abs(mapped - pts))
     print(f"  on-sphere invariance error: {err:.2e}")
     assert err < 1e-12
@@ -95,19 +95,19 @@ def test_kelvin_map_on_sphere():
 
 def test_scalar_factor_at_sphere_boundary():
     """Kelvin factor (R/rho')^2 = 1 at rho' = R."""
-    from radia.kelvin_source import kelvin_factor_scalar
+    from radia.kelvin_source import KelvinFactorScalar
 
     center = np.array([0.0, 0.0, 0.0])
     R = 0.5
     pts = np.array([[R, 0, 0], [0, R, 0], [0, 0, R], [-R, 0, 0]])
-    f = kelvin_factor_scalar(pts, center, R)
+    f = KelvinFactorScalar(pts, center, R)
     print(f"  factors at rho'=R: {f}")
     assert np.allclose(f, 1.0)
 
 
 def test_A_s_kelvin_pathway():
-    """A_s_at_obs_with_kelvin: inner points unchanged, kelvin_ext points mapped."""
-    from radia.kelvin_source import A_s_at_obs_with_kelvin, biot_savart_A_at_points
+    """EvaluateKelvinMappedVectorPotentialAtObservations: inner points unchanged, kelvin_ext points mapped."""
+    from radia.kelvin_source import EvaluateKelvinMappedVectorPotentialAtObservations, BiotSavartVectorPotentialAtPoints
 
     R_loop = 0.030
     R_kelvin = 0.060
@@ -119,24 +119,24 @@ def test_A_s_kelvin_pathway():
     # Kelvin exterior domain point (computational frame): offset +/- dx within radius
     p_out_kelvin_ext = offset + np.array([0.020, 0.005, 0.010])
     # Its Kelvin-inverse physical position:
-    from radia.kelvin_source import kelvin_map_3d
-    p_out_phys = kelvin_map_3d(p_out_kelvin_ext, offset, R_kelvin)
+    from radia.kelvin_source import KelvinMapThreeDimensional
+    p_out_phys = KelvinMapThreeDimensional(p_out_kelvin_ext, offset, R_kelvin)
 
     obs = np.vstack([p_in, p_out_kelvin_ext])
-    A_full = A_s_at_obs_with_kelvin(
+    A_full = EvaluateKelvinMappedVectorPotentialAtObservations(
         obs, paths, currents,
         kelvin_center=offset.tolist(), R_kelvin=R_kelvin,
         factor_mode='scalar')
 
     # Inner vs direct
-    A_in_direct = biot_savart_A_at_points(p_in.reshape(1, 3),
+    A_in_direct = BiotSavartVectorPotentialAtPoints(p_in.reshape(1, 3),
                                            paths, currents, n_quad=8)[0]
     err_in = np.max(np.abs(A_full[0] - A_in_direct))
     print(f"  inner A match: err = {err_in:.2e}")
     assert err_in < 1e-12
 
     # Kelvin exterior domain: expected = A(physical_equivalent) * (R/rho')^2
-    A_at_phys = biot_savart_A_at_points(p_out_phys.reshape(1, 3),
+    A_at_phys = BiotSavartVectorPotentialAtPoints(p_out_phys.reshape(1, 3),
                                          paths, currents, n_quad=8)[0]
     rho_prime = np.linalg.norm(p_out_kelvin_ext - offset)
     factor = (R_kelvin / rho_prime) ** 2
@@ -150,7 +150,7 @@ def test_A_s_kelvin_pathway():
 
 def test_pullback_equals_scalar_for_uniform_A():
     """For A with no radial component, pullback == scalar * A (uniform case)."""
-    from radia.kelvin_source import kelvin_factor_scalar, kelvin_pullback_vector
+    from radia.kelvin_source import KelvinFactorScalar, KelvinPullbackVector
 
     center = np.array([0.15, 0.0, 0.0])
     R = 0.060
@@ -168,8 +168,8 @@ def test_pullback_equals_scalar_for_uniform_A():
     v = rng.standard_normal((20, 3))
     A_tan = v - (np.sum(v * n, axis=1, keepdims=True)) * n   # remove radial
     # Pullback vs scalar * A_tan
-    A_pull = kelvin_pullback_vector(A_tan, r_prime, center, R)
-    f = kelvin_factor_scalar(r_prime, center, R)
+    A_pull = KelvinPullbackVector(A_tan, r_prime, center, R)
+    f = KelvinFactorScalar(r_prime, center, R)
     A_scalar = f[:, None] * A_tan
     err = np.max(np.abs(A_pull - A_scalar)) / np.max(np.abs(A_scalar))
     print(f"  tangential-A: pullback == scalar factor, rel err = {err:.2e}")
@@ -178,7 +178,7 @@ def test_pullback_equals_scalar_for_uniform_A():
 
 def test_pullback_flips_radial_sign():
     """Pure radial A: pullback flips sign and applies (R/rho')^2."""
-    from radia.kelvin_source import kelvin_factor_scalar, kelvin_pullback_vector
+    from radia.kelvin_source import KelvinFactorScalar, KelvinPullbackVector
 
     center = np.array([0.15, 0.0, 0.0])
     R = 0.060
@@ -190,8 +190,8 @@ def test_pullback_flips_radial_sign():
     # Purely radial A
     mag = rng.standard_normal((15, 1))
     A_rad = mag * n
-    A_pull = kelvin_pullback_vector(A_rad, r_prime, center, R)
-    f = kelvin_factor_scalar(r_prime, center, R)
+    A_pull = KelvinPullbackVector(A_rad, r_prime, center, R)
+    f = KelvinFactorScalar(r_prime, center, R)
     # Expected: -f * A_rad (Householder flips sign of radial component)
     expected = -f[:, None] * A_rad
     err = np.max(np.abs(A_pull - expected)) / np.max(np.abs(expected))
@@ -204,7 +204,7 @@ def test_pullback_involution():
 
     Since the Kelvin map is involutive, A''(r) = A(r). Verify numerically.
     """
-    from radia.kelvin_source import kelvin_map_3d, kelvin_pullback_vector
+    from radia.kelvin_source import KelvinMapThreeDimensional, KelvinPullbackVector
 
     center = np.array([0.0, 0.0, 0.0])
     R = 1.0
@@ -214,16 +214,16 @@ def test_pullback_involution():
     r_phys *= 2 + np.linalg.norm(r_phys, axis=1, keepdims=True)
     A_phys = rng.standard_normal((10, 3))
     # First pullback: A_phys at r_phys -> A' at r' = Kelvin_inv(r_phys)
-    r_prime = kelvin_map_3d(r_phys, center, R)
-    A_kelvin_ext = kelvin_pullback_vector(A_phys, r_prime, center, R)
+    r_prime = KelvinMapThreeDimensional(r_phys, center, R)
+    A_kelvin_ext = KelvinPullbackVector(A_phys, r_prime, center, R)
     # Second pullback: A_kelvin_ext at r_prime (treated as 'physical') -> back at r
     # For involution to hold, we need to interpret the second pullback as
     # going from the kelvin_ext back to physical. The Jacobian is the same
     # form because phi is self-inverse:
-    r_back = kelvin_map_3d(r_prime, center, R)
+    r_back = KelvinMapThreeDimensional(r_prime, center, R)
     err_rback = np.max(np.abs(r_back - r_phys))
     assert err_rback < 1e-10
-    A_back = kelvin_pullback_vector(A_kelvin_ext, r_back, center, R)
+    A_back = KelvinPullbackVector(A_kelvin_ext, r_back, center, R)
     err = np.max(np.abs(A_back - A_phys)) / np.max(np.abs(A_phys))
     print(f"  double pullback involution, rel err = {err:.2e}")
     assert err < 1e-12
@@ -236,7 +236,7 @@ def test_B_pullback_uniform_field():
     At points on a coordinate axis, H acts simply (radial flip only),
     so we can check both magnitude and direction in closed form.
     """
-    from radia.kelvin_source import kelvin_pullback_B_pseudovector
+    from radia.kelvin_source import KelvinPullbackFluxDensityPseudovector
 
     center = np.array([0.0, 0.0, 0.0])
     R = 1.0
@@ -247,7 +247,7 @@ def test_B_pullback_uniform_field():
     # B_phys is in z so H leaves it unchanged.
     for rho in [0.1, 0.3, 0.5, 0.9]:
         rp = np.array([rho, 0.0, 0.0])
-        B_comp = kelvin_pullback_B_pseudovector(B_phys, rp, center, R)
+        B_comp = KelvinPullbackFluxDensityPseudovector(B_phys, rp, center, R)
         expected = -((R / rho) ** 4) * B_phys
         err = np.max(np.abs(B_comp - expected))
         print(f"  rho={rho}: B_comp={B_comp}, expected={expected}, "
@@ -263,7 +263,7 @@ def test_B_pullback_radial_flip():
                                        = +B_0 (R/rho)^4 z_hat
     (the -1 sign from -det(H) and the radial flip cancel).
     """
-    from radia.kelvin_source import kelvin_pullback_B_pseudovector
+    from radia.kelvin_source import KelvinPullbackFluxDensityPseudovector
 
     center = np.array([0.0, 0.0, 0.0])
     R = 1.0
@@ -272,7 +272,7 @@ def test_B_pullback_radial_flip():
 
     for rho in [0.2, 0.4, 0.6, 0.8]:
         rp = np.array([0.0, 0.0, rho])  # on z-axis
-        B_comp = kelvin_pullback_B_pseudovector(B_phys, rp, center, R)
+        B_comp = KelvinPullbackFluxDensityPseudovector(B_phys, rp, center, R)
         # n = (0,0,1), B_phys.n = B0, refl = B_phys - 2*B0*z_hat = -B_phys
         # B_comp = -(R/rho)^4 * (-B_phys) = +(R/rho)^4 * B_phys
         expected = ((R / rho) ** 4) * B_phys
@@ -293,8 +293,8 @@ def test_curl_A_comp_matches_B_pullback():
     B_comp = -(R/rho')^4 * H * B_phys (Householder identity here).
     """
     from radia.kelvin_source import (
-        kelvin_pullback_B_pseudovector,
-        kelvin_pullback_vector,
+        KelvinPullbackFluxDensityPseudovector,
+        KelvinPullbackVector,
     )
 
     center = np.array([0.0, 0.0, 0.0])
@@ -313,7 +313,7 @@ def test_curl_A_comp_matches_B_pullback():
     def A_comp(rp):
         rphys = kelvin_inv(rp)
         a = A_phys(rphys)
-        return kelvin_pullback_vector(a, rp, center, R)
+        return KelvinPullbackVector(a, rp, center, R)
 
     # Probe on x-axis at rho' = 0.5
     rp = np.array([0.5, 0.0, 0.0])
@@ -325,7 +325,7 @@ def test_curl_A_comp_matches_B_pullback():
               - A_comp(rp - np.array([0, h, 0]))[0]) / (2 * h)
     curl_z_numeric = dAy_dx - dAx_dy
 
-    B_comp = kelvin_pullback_B_pseudovector(
+    B_comp = KelvinPullbackFluxDensityPseudovector(
         np.array([0.0, 0.0, B0]), rp, center, R)
     print(f"  numerical curl_z(A_comp) = {curl_z_numeric:.6e}")
     print(f"  formula  B_comp_z         = {B_comp[2]:.6e}")
@@ -346,7 +346,7 @@ def _build_sphere_mesh_centered(center, R, maxh=0.25):
 
 
 def test_eval_Omega_physical_from_gf():
-    """0-form helper: the eval just composes with kelvin_map_3d and reads
+    """0-form helper: the eval just composes with KelvinMapThreeDimensional and reads
     the GridFunction. To exercise only that pipeline (and not FEM
     interpolation error), store a LINEAR CF in computational coords r';
     the helper must return that linear CF evaluated at r' = Kelvin(r_phys).
@@ -356,7 +356,7 @@ def test_eval_Omega_physical_from_gf():
     except Exception as e:
         print(f"  skipping (no NGSolve): {e}")
         return
-    from radia.kelvin_source import eval_Omega_physical_from_gf, kelvin_map_3d
+    from radia.kelvin_source import EvaluateOmegaPhysicalFromGridFunction, KelvinMapThreeDimensional
 
     center = np.array([0.3, -0.2, 0.1])
     R = 1.0
@@ -372,9 +372,9 @@ def test_eval_Omega_physical_from_gf():
         for r_phys_off in [(1.5, 0, 0), (0, 2.0, 0.5), (-1.0, 1.2, -0.8)]:
             r_phys = np.array(r_phys_off) + center
             assert np.linalg.norm(r_phys - center) > R
-            r_prime = kelvin_map_3d(r_phys, center, R)
+            r_prime = KelvinMapThreeDimensional(r_phys, center, R)
             expected = r_prime[0] + 2.0 * r_prime[1] + 3.0 * r_prime[2]
-            got = eval_Omega_physical_from_gf(gf, mesh, r_phys, center, R)
+            got = EvaluateOmegaPhysicalFromGridFunction(gf, mesh, r_phys, center, R)
             rel = abs(got - expected) / max(1.0, abs(expected))
             rel_errs.append(rel)
             print(f"  r_phys={r_phys}, r_prime={r_prime}, got={got:.6f}, "
@@ -393,9 +393,9 @@ def test_eval_A_physical_from_gf():
         print(f"  skipping (no NGSolve): {e}")
         return
     from radia.kelvin_source import (
-        eval_A_physical_from_gf,
-        kelvin_map_3d,
-        kelvin_pullback_vector,
+        EvaluateVectorPotentialPhysicalFromGridFunction,
+        KelvinMapThreeDimensional,
+        KelvinPullbackVector,
     )
 
     center = np.array([0.2, 0.0, -0.1])
@@ -412,13 +412,13 @@ def test_eval_A_physical_from_gf():
     for r_phys_off in [(1.8, 0.0, 0.0), (0.0, -2.1, 0.4), (-1.2, 0.7, -1.0)]:
         r_phys = np.array(r_phys_off) + center
         assert np.linalg.norm(r_phys - center) > R
-        r_prime = kelvin_map_3d(r_phys, center, R)
+        r_prime = KelvinMapThreeDimensional(r_phys, center, R)
         A_comp_at_rprime = np.array([r_prime[1] - center[1],
                                       -(r_prime[0] - center[0]),
                                       r_prime[2] - center[2]])
         # helper should return the 1-form pullback of A_comp_at_rprime at r_phys
-        expected = kelvin_pullback_vector(A_comp_at_rprime, r_phys, center, R)
-        got = eval_A_physical_from_gf(gf, mesh, r_phys, center, R)
+        expected = KelvinPullbackVector(A_comp_at_rprime, r_phys, center, R)
+        got = EvaluateVectorPotentialPhysicalFromGridFunction(gf, mesh, r_phys, center, R)
         rel = np.linalg.norm(got - expected) / max(1.0, np.linalg.norm(expected))
         rel_errs.append(rel)
         print(f"  r_phys={r_phys}, got={got}, expected={expected}, rel={rel:.2e}")
@@ -442,9 +442,9 @@ def test_eval_B_physical_from_gf():
         print(f"  skipping (no NGSolve): {e}")
         return
     from radia.kelvin_source import (
-        eval_B_physical_from_gf,
-        kelvin_map_3d,
-        kelvin_pullback_B_pseudovector,
+        EvaluateFluxDensityPhysicalFromGridFunction,
+        KelvinMapThreeDimensional,
+        KelvinPullbackFluxDensityPseudovector,
     )
 
     center = np.array([0.0, 0.0, 0.5])
@@ -462,13 +462,13 @@ def test_eval_B_physical_from_gf():
     for r_phys_off in [(1.5, 0.0, 0.0), (0.0, 2.2, 0.3), (-0.8, 0.9, -1.4)]:
         r_phys = np.array(r_phys_off) + center
         assert np.linalg.norm(r_phys - center) > R
-        r_prime = kelvin_map_3d(r_phys, center, R)
+        r_prime = KelvinMapThreeDimensional(r_phys, center, R)
         B_comp_at_rprime = np.array([2.0 * (r_prime[0] - center[0]),
                                       r_prime[1] - center[1] + 0.3,
                                       0.7])
-        expected = kelvin_pullback_B_pseudovector(B_comp_at_rprime, r_phys,
+        expected = KelvinPullbackFluxDensityPseudovector(B_comp_at_rprime, r_phys,
                                                     center, R)
-        got = eval_B_physical_from_gf(gfB, mesh, r_phys, center, R)
+        got = EvaluateFluxDensityPhysicalFromGridFunction(gfB, mesh, r_phys, center, R)
         rel = np.linalg.norm(got - expected) / max(1.0, np.linalg.norm(expected))
         rel_errs.append(rel)
         print(f"  r_phys={r_phys}, got={got}, expected={expected}, rel={rel:.2e}")

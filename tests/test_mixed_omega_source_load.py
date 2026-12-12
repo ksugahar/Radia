@@ -61,7 +61,7 @@ def _divergence_free_source():
 def test_mixed_point_gauge_does_not_absorb_source_flux():
     from netgen.meshing import Element0D, PointId
     from radia.kelvin_solver import (
-        project_source_total_hodge, solve_magnetostatic_mixed_total_reduced_omega_kelvin)
+        ProjectSourceTotalHodge, solve_magnetostatic_mixed_total_reduced_omega_kelvin)
     mesh = _mesh(0.7)
     # The finite mixed route puts its point gauge in the total-potential space.
     candidates = [v.nr for v in mesh.vertices if v.point[0] > 0.99]
@@ -73,7 +73,7 @@ def test_mixed_point_gauge_does_not_absorb_source_flux():
     source = ng.CF((ng.exp(.5*ng.x)*ng.cos(.5*ng.y),
                     -ng.exp(.5*ng.x)*ng.sin(.5*ng.y), 0.0))
     with ng.TaskManager():
-        hodge = project_source_total_hodge(
+        hodge = ProjectSourceTotalHodge(
             mesh, source, ('total',), order=2, bonus_intorder=0,
             source_load='surface_flux', tangential_tolerance=.2)
         results = [solve_magnetostatic_mixed_total_reduced_omega_kelvin(
@@ -123,7 +123,7 @@ def test_shared_label_cannot_carry_one_orientation():
 @pytest.mark.parametrize("order", [1, 2])
 def test_surface_flux_load_matches_the_volume_load(order):
     from radia.kelvin_solver import (
-        project_source_total_hodge, solve_magnetostatic_mixed_total_reduced_omega_kelvin)
+        ProjectSourceTotalHodge, solve_magnetostatic_mixed_total_reduced_omega_kelvin)
 
     mesh = _mesh(0.4, point_gauge=True)
     source = _divergence_free_source()
@@ -134,9 +134,9 @@ def test_surface_flux_load_matches_the_volume_load(order):
                   dirichlet_bbbnd="GND", return_system=True,
                   total_source_materials=("total",))
     with ng.TaskManager():
-        volume_hodge = project_source_total_hodge(
+        volume_hodge = ProjectSourceTotalHodge(
             mesh, source, ("total",), order=order, bonus_intorder=SOURCE_BONUS_INTORDER)
-        surface_hodge = project_source_total_hodge(
+        surface_hodge = ProjectSourceTotalHodge(
             mesh, source, ("total",), order=order, source_load="surface_flux",
             tangential_tolerance=0.2, bonus_intorder=SOURCE_BONUS_INTORDER)
         volume = solve_magnetostatic_mixed_total_reduced_omega_kelvin(
@@ -289,7 +289,7 @@ def test_auto_source_load_prefers_the_gated_surface_route_for_bh_iron(monkeypatc
     def stop(*args, **kwargs):
         raise Stop
 
-    monkeypatch.setattr(kelvin, "project_source_total_hodge", hodge)
+    monkeypatch.setattr(kelvin, "ProjectSourceTotalHodge", hodge)
     monkeypatch.setattr(kelvin, "project_source_interface_potential", stop)
     monkeypatch.setattr(StaticElectromagnetMixedDomain, "_validate_mesh_labels",
                         lambda self, *args: None)
@@ -330,7 +330,7 @@ def test_source_load_fallback_is_limited_to_the_auto_gate(monkeypatch, explicit,
             raise kelvin.SurfaceFluxGateFailed(0.2, tangential_tolerance)
         raise RuntimeError("surface_flux Hodge projection: boundary tangential residual 0.2")
 
-    monkeypatch.setattr(kelvin, "project_source_total_hodge", hodge)
+    monkeypatch.setattr(kelvin, "ProjectSourceTotalHodge", hodge)
     monkeypatch.setattr(StaticElectromagnetMixedDomain, "_validate_mesh_labels",
                         lambda self, *args: None)
     domain = StaticElectromagnetMixedDomain(
@@ -346,7 +346,7 @@ def test_source_load_fallback_is_limited_to_the_auto_gate(monkeypatch, explicit,
 
 def test_surface_flux_hodge_refuses_a_linked_source():
     from netgen.occ import Box, OCCGeometry, Pnt
-    from radia.kelvin_solver import project_source_total_hodge
+    from radia.kelvin_solver import ProjectSourceTotalHodge
 
     # One ring-shaped iron body around the x axis, linked by the line current.
     ring = Box(Pnt(-0.5, -1.0, -1.0), Pnt(0.5, 1.0, 1.0)) - Box(
@@ -358,20 +358,20 @@ def test_surface_flux_hodge_refuses_a_linked_source():
     linked = ng.CF((0.0, -ng.z / radius2, ng.y / radius2))
     with ng.TaskManager():
         with pytest.raises(RuntimeError, match="tangential residual"):
-            project_source_total_hodge(mesh, linked, ("total",), order=2,
+            ProjectSourceTotalHodge(mesh, linked, ("total",), order=2,
                                        source_load="surface_flux", tangential_tolerance=0.05)
 
 
 def test_surface_flux_needs_its_gate_and_its_permeability():
     from radia.kelvin_solver import (
-        MU_0, project_source_total_hodge, solve_magnetostatic_mixed_total_reduced_omega_kelvin)
+        MU_0, ProjectSourceTotalHodge, solve_magnetostatic_mixed_total_reduced_omega_kelvin)
 
     mesh = _mesh(0.6, point_gauge=True)
     source = _divergence_free_source()
     with pytest.raises(ValueError, match="tangential_tolerance"):
-        project_source_total_hodge(mesh, source, ("total",), source_load="surface_flux")
+        ProjectSourceTotalHodge(mesh, source, ("total",), source_load="surface_flux")
     with pytest.raises(ValueError, match="source_load"):
-        project_source_total_hodge(mesh, source, ("total",), source_load="nodal")
+        ProjectSourceTotalHodge(mesh, source, ("total",), source_load="nodal")
     common = dict(reduced_materials=("reduced",), total_materials=("total",),
                   interface_boundary="source_total_interface", order=1, dirichlet_bbbnd="GND")
     with ng.TaskManager(), pytest.raises(ValueError, match="assembled permeability"):

@@ -1,4 +1,4 @@
-"""Test make_reduced_potential_background_cf against hand-written formulae.
+"""Test MakeReducedPotentialBackgroundCoefficientFunction against hand-written formulae.
 
 Validates that the new mcp-server helper for reduced-potential background
 field reproduces:
@@ -13,7 +13,7 @@ field reproduces:
        inner:  A_s = (B0/2)(-y, x, 0)
        kelvin: A_s' = -(r'/R)^2 (B0/2)(-(y-oy), (x-ox), 0)
 
-and, for the 0-form helper make_reduced_potential_scalar_cf (the T-Omega
+and, for the 0-form helper MakeReducedPotentialScalarCoefficientFunction (the T-Omega
 background potential):
 
 3. inner:  Omega_s = -H0 z
@@ -40,10 +40,10 @@ from ngsolve import (
 )
 from ngsolve import TaskManager
 from radia.kelvin_material import (
-    make_kelvin_aware_H_s_cf,
-    make_kelvin_aware_Omega_s_cf,
-    make_reduced_potential_background_cf,
-    make_reduced_potential_scalar_cf,
+    BuildKelvinMappedMagneticFieldCoefficientFunction,
+    BuildKelvinMappedMagneticScalarPotentialCoefficientFunction,
+    MakeReducedPotentialBackgroundCoefficientFunction,
+    MakeReducedPotentialScalarCoefficientFunction,
 )
 
 
@@ -108,7 +108,7 @@ def test_uniform_H():
     ))
 
     # New helper
-    Hs_helper = make_reduced_potential_background_cf(
+    Hs_helper = MakeReducedPotentialBackgroundCoefficientFunction(
         mesh,
         lambda xc, yc, zc: CoefficientFunction((0, 0, 1)),
         R_K=R_K, offset=offset,
@@ -169,7 +169,7 @@ def test_uniform_A_for_uniform_Bz():
                                            As_z_handwritten))
 
     # New helper
-    As_helper = make_reduced_potential_background_cf(
+    As_helper = MakeReducedPotentialBackgroundCoefficientFunction(
         mesh,
         lambda xc, yc, zc: CoefficientFunction((-yc, xc, 0)) * (B_0 / 2),
         R_K=R_K, offset=offset,
@@ -207,7 +207,7 @@ def test_kelvin_boundary_continuity():
     ox, oy, oz = offset
     B_0 = 1.0
 
-    As_helper = make_reduced_potential_background_cf(
+    As_helper = MakeReducedPotentialBackgroundCoefficientFunction(
         mesh,
         lambda xc, yc, zc: CoefficientFunction((-yc, xc, 0)) * (B_0 / 2),
         R_K=R_K, offset=offset,
@@ -252,7 +252,7 @@ H_0 = 1.0
 
 def _omega_s_helper(mesh, R_K, offset):
     """Convention B 0-form background potential for uniform H_0 z_hat."""
-    return make_reduced_potential_scalar_cf(
+    return MakeReducedPotentialScalarCoefficientFunction(
         mesh,
         lambda xc, yc, zc: -H_0 * zc,
         R_K=R_K, offset=offset,
@@ -262,7 +262,7 @@ def _omega_s_helper(mesh, R_K, offset):
 
 def _hs_helper(mesh, R_K, offset):
     """Convention B 1-form background field for uniform H_0 z_hat."""
-    return make_reduced_potential_background_cf(
+    return MakeReducedPotentialBackgroundCoefficientFunction(
         mesh,
         lambda xc, yc, zc: CoefficientFunction((0, 0, H_0)),
         R_K=R_K, offset=offset,
@@ -489,7 +489,7 @@ def test_twisted_0form_pullback_formula():
     mesh, R_K, offset = build_test_geo()
     ox, oy, oz = offset
 
-    om = make_kelvin_aware_Omega_s_cf(
+    om = BuildKelvinMappedMagneticScalarPotentialCoefficientFunction(
         mesh, _omega_dipole, R_K=R_K, offset=offset,
         phys_center=(0.0, 0.0, 0.0), kelvin_mats=("kelvin",))
 
@@ -522,10 +522,10 @@ def test_twisted_pullback_family_is_gradient_consistent():
     print("=== Test 10: twisted pullback is gradient-consistent ===")
     mesh, R_K, offset = build_test_geo()
 
-    om = make_kelvin_aware_Omega_s_cf(
+    om = BuildKelvinMappedMagneticScalarPotentialCoefficientFunction(
         mesh, _omega_dipole, R_K=R_K, offset=offset,
         phys_center=(0.0, 0.0, 0.0), kelvin_mats=("kelvin",))
-    hs = make_kelvin_aware_H_s_cf(
+    hs = BuildKelvinMappedMagneticFieldCoefficientFunction(
         mesh, _h_dipole, R_K=R_K, offset=offset,
         phys_center=(0.0, 0.0, 0.0), kelvin_mats=("kelvin",))
 
@@ -562,7 +562,7 @@ def test_twisted_0form_regular_at_offset_for_decaying_source():
     mesh, R_K, offset = build_test_geo()
     ox, oy, oz = offset
 
-    om = make_kelvin_aware_Omega_s_cf(
+    om = BuildKelvinMappedMagneticScalarPotentialCoefficientFunction(
         mesh, _omega_dipole, R_K=R_K, offset=offset,
         phys_center=(0.0, 0.0, 0.0), kelvin_mats=("kelvin",))
 
@@ -589,7 +589,7 @@ def test_twisted_0form_diverges_for_a_uniform_background():
     mesh, R_K, offset = build_test_geo()
     ox, oy, oz = offset
 
-    om = make_kelvin_aware_Omega_s_cf(
+    om = BuildKelvinMappedMagneticScalarPotentialCoefficientFunction(
         mesh, lambda xc, yc, zc: -H_0 * zc, R_K=R_K, offset=offset,
         phys_center=(0.0, 0.0, 0.0), kelvin_mats=("kelvin",))
 
@@ -619,7 +619,7 @@ if __name__ == "__main__":
     test_twisted_0form_regular_at_offset_for_decaying_source()
     test_twisted_0form_diverges_for_a_uniform_background()
     print("=" * 60)
-    print("ALL TESTS PASS - make_reduced_potential_background_cf is")
+    print("ALL TESTS PASS - MakeReducedPotentialBackgroundCoefficientFunction is")
     print("consistent with hand-written H-formulation and A-formulation")
     print("(offset-local, Convention B, CEFC 2026).")
     print("=" * 60)

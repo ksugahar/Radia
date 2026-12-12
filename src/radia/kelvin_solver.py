@@ -6,7 +6,7 @@ Two drivers are provided for the 3D HCurl A-formulation on a Sugahara
 two-sphere Kelvin geometry built via
 ``kelvin_geometry.add_kelvin_exterior_domain``:
 
-* ``solve_full_A_kelvin`` -- meshed, volume-J source (the source
+* ``SolveFullVectorPotentialKelvin`` -- meshed, volume-J source (the source
   region is part of the mesh as a separate material, e.g. ``coil``).
   Solves ``curl(nu_kelvin curl A) = J_src`` on the whole domain.
 
@@ -17,7 +17,7 @@ two-sphere Kelvin geometry built via
   and the RHS picks up ``-(nu_kelvin - nu_0) curl(A_s_cf) . curl(v)``
   on the Kelvin exterior material (where nu != nu_0). A_s_cf must
   already be Kelvin-aware (e.g. built via
-  ``kelvin_material.make_kelvin_aware_A_s_cf``) so that inside the
+  ``kelvin_material.BuildKelvinMappedVectorPotentialCoefficientFunction``) so that inside the
   Kelvin domain it is the pulled-back field in computational coords.
 """
 
@@ -37,7 +37,7 @@ from ngsolve import (H1, HCurl, BilinearForm, LinearForm, GridFunction,
                       curl, dx, ds, grad, InnerProduct, Conj, Integrate,
                       NumberSpace)
 
-from radia.kelvin_material import make_kelvin_mu_cf, make_kelvin_nu_cf, MU_0, NU_0, _is_kelvin_material
+from radia.kelvin_material import MakeKelvinMuCoefficientFunction, make_kelvin_nu_cf, MU_0, NU_0, _is_kelvin_material
 
 
 def _scalar_lift_operator_action(space, potential, mu_cf, region, *, bonus_intorder):
@@ -787,7 +787,7 @@ def _balance_surface_source_load(mesh, fes, load, test, signs, component_dofs,
     return diagnostics
 
 
-def project_source_total_hodge(
+def ProjectSourceTotalHodge(
         mesh, H_s, total_source_materials, *, order=2, inverse="sparsecholesky",
         gauge_vertices=None, bonus_intorder=4, source_load="volume",
         tangential_tolerance=None):
@@ -954,7 +954,7 @@ def project_source_total_hodge(
     }
 
 
-def project_kelvin_A_source(mesh, A_s_cf, *, order=2):
+def ProjectKelvinVectorPotentialSource(mesh, A_s_cf, *, order=2):
     """Project a Kelvin-aware source potential into a periodic HCurl space.
 
     A Radia-backed coefficient provides exact values but deliberately has no
@@ -971,7 +971,7 @@ def project_kelvin_A_source(mesh, A_s_cf, *, order=2):
     return source
 
 
-def solve_full_A_kelvin(mesh, J_source_cf, R_K, offset,
+def SolveFullVectorPotentialKelvin(mesh, J_source_cf, R_K, offset,
                          source_material="coil",
                          nu_0=NU_0,
                          order=1,
@@ -1034,7 +1034,7 @@ def solve_reduced_A_kelvin(mesh, A_s_cf, R_K, offset,
     """Reduced-A 3D HCurl FEM: A = A_r + A_s with external A_s.
 
     The source A_s is supplied as a CF that is ALREADY Kelvin-aware
-    (built via ``make_kelvin_aware_A_s_cf``): it returns the physical
+    (built via ``BuildKelvinMappedVectorPotentialCoefficientFunction``): it returns the physical
     A in non-Kelvin materials and the pulled-back A' in Kelvin
     materials. The reduced unknown A_r satisfies (CORRECTED 2026-05-04)
 
@@ -1054,7 +1054,7 @@ def solve_reduced_A_kelvin(mesh, A_s_cf, R_K, offset,
     Args:
         mesh, R_K, offset, nu_0, order, dirichlet_bbnd, gauge_eps,
         bonus_intorder, kelvin_mats, inverse: same as
-        ``solve_full_A_kelvin``.
+        ``SolveFullVectorPotentialKelvin``.
         A_s_cf: Kelvin-aware A_s CoefficientFunction.
 
     Returns:
@@ -1082,7 +1082,7 @@ def solve_reduced_A_kelvin(mesh, A_s_cf, R_K, offset,
     return {"gfu_r": gfu_r, "fes": fes, "nu_cf": nu_cf, "A_s_cf": A_s_cf}
 
 
-def solve_magnetostatic_reduced_A_kelvin(
+def SolveMagnetostaticReducedVectorPotentialKelvin(
         mesh, A_s, R_K, offset, *, mu_r_by_material,
         nu_0=NU_0, order=1, dirichlet_bbnd="GND", gauge_eps=1e-6,
         bonus_intorder=4, kelvin_mats=("kelvin",), inverse="sparsecholesky"):
@@ -1090,9 +1090,9 @@ def solve_magnetostatic_reduced_A_kelvin(
 
     This is the production three-dimensional route for a compact external
     current source and linear magnetic materials. ``A_s`` must be the
-    :class:`ngsolve.GridFunction` returned by :func:`project_kelvin_A_source`.
+    :class:`ngsolve.GridFunction` returned by :func:`ProjectKelvinVectorPotentialSource`.
     Construct its input coefficient with
-    :func:`radia.kelvin_material.make_kelvin_aware_radia_A_s_cf` for a Radia
+    :func:`radia.kelvin_material.BuildKelvinMappedRadiaVectorPotentialCoefficientFunction` for a Radia
     source object.
 
     Let ``nu_source`` be vacuum reluctivity in the physical model and the
@@ -1144,7 +1144,7 @@ def solve_magnetostatic_reduced_A_kelvin(
     }
 
 
-def solve_magnetostatic_reduced_omega_kelvin(
+def SolveMagnetostaticReducedOmegaKelvin(
         mesh, H_s, R_K, offset, *, mu_r_by_material,
         order=1, dirichlet_bbbnd="GND", bonus_intorder=4,
         kelvin_mats=("kelvin",), inverse="sparsecholesky"):
@@ -1159,7 +1159,7 @@ def solve_magnetostatic_reduced_omega_kelvin(
     ``validation_test/hdiv_vim/reduced_omega_retirement``.
     """
     raise NotImplementedError(
-        "solve_magnetostatic_reduced_omega_kelvin is retired: the legacy "
+        "SolveMagnetostaticReducedOmegaKelvin is retired: the legacy "
         "Kelvin exterior/interface convention is not validated. Migrate to "
         "solve_magnetostatic_mixed_total_reduced_omega_kelvin with explicit "
         "material partitions, source-potential traces and Kelvin interface "
@@ -1680,7 +1680,7 @@ def solve_magnetostatic_mixed_total_reduced_omega_kelvin(
         raise ValueError(
             f"Kelvin selectors must not match reduced materials: {reduced_kelvin}")
     if mu_cf is None:
-        mu_cf = make_kelvin_mu_cf(
+        mu_cf = MakeKelvinMuCoefficientFunction(
             mesh, R_K, offset, kelvin_mats=kelvin_mats,
             mu_r_by_material=mu_r_by_material, kelvin_match_exact=kelvin_match_exact)
     kelvin_total_materials = tuple(
@@ -2317,7 +2317,7 @@ def _boundaries_touching_materials(mesh, names, materials):
     return touching
 
 
-def solve_magnetostatic_matching_trace_total_reduced_omega(
+def SolveMagnetostaticMatchingTraceTotalReducedOmega(
         mesh, H_s, source_trace, *, mu_r_by_material,
         reduced_materials, total_materials, interface_boundary,
         order=1, dirichlet_boundary=None, bonus_intorder=4,

@@ -2,7 +2,7 @@
 """Guards: the 'radia-vol-mesh-into-curved-route' lint rule.
 
 Assumes: a plain Mesh(".vol") of a CAD-free file borrows the process geometry, and
-a Cubit export cannot be curved after export; radia.mesh_curve.load_vol is the
+a Cubit export cannot be curved after export; radia.mesh_curve.LoadNetgenVolumeMesh is the
 supported load (docs/ngsolve_integration/curve_order.md).
 """
 from radia_mcp.radia_ngsolve.rules import ALL_RULES, check_vol_mesh_into_curved_route
@@ -30,7 +30,7 @@ def test_netgen_load_into_curved_call_is_flagged():
 
 
 def test_load_vol_and_generated_meshes_are_not_flagged():
-    assert _hits(["mesh = load_vol('iron.vol')", "radia.Solve(mesh, order=2, curve_order=2)"]) == []
+    assert _hits(["mesh = LoadNetgenVolumeMesh('iron.vol')", "radia.Solve(mesh, order=2, curve_order=2)"]) == []
     assert _hits(["mesh = ng.Mesh(geo.GenerateMesh(maxh=0.2))", "radia.Solve(mesh, curve_order=2)"]) == []
 
 
@@ -40,7 +40,7 @@ def test_straight_requests_and_comments_are_not_flagged():
 
 
 def test_rebinding_or_detaching_clears_the_mark():
-    assert _hits(['mesh = ng.Mesh("a.vol")', "mesh = load_vol('a.vol')",
+    assert _hits(['mesh = ng.Mesh("a.vol")', "mesh = LoadNetgenVolumeMesh('a.vol')",
                   "radia.Solve(mesh, curve_order=2)"]) == []
     assert _hits(['mesh = ng.Mesh("a.vol")', "mesh.ngmesh.SetGeometry(None)",
                   "radia.Solve(mesh, curve_order=2)"]) == []

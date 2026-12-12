@@ -138,8 +138,8 @@ magnetostatic/electromagnetic problems without artificial truncation.
 
    | Convention | Rule (3D) | Evaluated at | Use for | API |
    |---|---|---|---|---|
-   | **A. Proper 1-form pullback** | `F_comp(r') = (R/rho')^2 * Householder * F_phys(r_phys)` | the Kelvin-**MAPPED** point `r_phys = T(r')` | a source **localized** in the physical region (PEEC filament coil) | `kelvin_pullback_vector`, `make_kelvin_aware_A_s_cf` |
-   | **B. Reduced-potential background** | `F_s'(r') = -(rho'/R)^2 * F_s(r' - offset)` | **LOCAL** (offset-relative) coords | a background defined **globally** (uniform / dipole / quadrupole at infinity) | `make_reduced_potential_background_cf` (1-form), `make_reduced_potential_scalar_cf` (0-form) |
+   | **A. Proper 1-form pullback** | `F_comp(r') = (R/rho')^2 * Householder * F_phys(r_phys)` | the Kelvin-**MAPPED** point `r_phys = T(r')` | a source **localized** in the physical region (PEEC filament coil) | `KelvinPullbackVector`, `BuildKelvinMappedVectorPotentialCoefficientFunction` |
+   | **B. Reduced-potential background** | `F_s'(r') = -(rho'/R)^2 * F_s(r' - offset)` | **LOCAL** (offset-relative) coords | a background defined **globally** (uniform / dipole / quadrupole at infinity) | `MakeReducedPotentialBackgroundCoefficientFunction` (1-form), `MakeReducedPotentialScalarCoefficientFunction` (0-form) |
 
    Convention A is SINGULAR at the offset when `F_phys` is unbounded
    (uniform field); Convention B is bounded (vanishes at the offset).
@@ -182,7 +182,7 @@ magnetostatic/electromagnetic problems without artificial truncation.
    where the minus sign in `H'_s = -(rho'/R)^2 H_s` comes from -- it is
    not a fitting constant.  `B` (straight 2-form) instead carries the
    `-(R/rho')^4` sign through its Hodge-dual pseudovector representation
-   (`kelvin_pullback_B_pseudovector`).
+   (`KelvinPullbackFluxDensityPseudovector`).
 
    The energy is orientation-blind: the two sign flips cancel in
    `int (1/2) nu |B|^2`, which is why the material modulation
@@ -336,9 +336,9 @@ nu_cf = mesh.MaterialCF(nu_dict, default=NU_0)
 
 Alternatively use the centralized helper (radia 4.5.16+):
 ```python
-from radia.kelvin_source import KelvinReluctivityFactor, build_material_cf
+from radia.kelvin_source import KelvinReluctivityFactor, BuildMaterialCoefficientFunction
 nu_factor = KelvinReluctivityFactor(center=(kx, ky, kz), radius=R, coefficient=True)
-nu_cf = build_material_cf(mesh, NU_0, nu_factor, outer_keyword="kelvin")
+nu_cf = BuildMaterialCoefficientFunction(mesh, NU_0, nu_factor, outer_keyword="kelvin")
 ```
 
 The periodic BC at r'=R ensures continuity of the field across the
@@ -1598,8 +1598,8 @@ identification at all is paired after load (see `kelvin_identify_post_hoc`).
 
 **Detection in calc_fem_kelvin.py / calc_fem_coilmesh.py**:
 ```python
-from radia.kelvin_identify_ngsolve import ensure_kelvin_identification
-pairs = ensure_kelvin_identification(mesh)   # ValueError -> {"error": ...}
+from radia.kelvin_identify_ngsolve import EnsureKelvinIdentification
+pairs = EnsureKelvinIdentification(mesh)   # ValueError -> {"error": ...}
 # pairs["source"]: "vol" (exported pairs) or "post_hoc" (flat mesh paired
 # after load, every vertex within 1e-6*|offset|; then Mesh(mesh.ngmesh)).
 # Refused: other or incomplete identifications, curve order > 1.
@@ -1799,7 +1799,7 @@ z-component (e.g. 2D A-form with in-plane A gives B_z z_hat).
 
 ## Material builder
 
-`build_material_cf(mesh, base_value, kelvin_factor_cf, overrides=..., outer_keyword=...)`
+`BuildMaterialCoefficientFunction(mesh, base_value, kelvin_factor_cf, overrides=..., outer_keyword=...)`
 
 Builds a `CoefficientFunction` indexed by `mesh.GetMaterials()`:
 - Material name containing `outer_keyword` (case-insensitive) gets
@@ -1827,10 +1827,10 @@ Mu = CoefficientFunction([mu_dict[m] for m in mesh.GetMaterials()])
 ### After (centralized helpers):
 
 ```python
-from radia.kelvin_source import KelvinPermeabilityFactor, build_material_cf
+from radia.kelvin_source import KelvinPermeabilityFactor, BuildMaterialCoefficientFunction
 
 mu_kelvin_factor = KelvinPermeabilityFactor(center=(0.0, 0.0, offset_z), radius=kelvin_radius, coefficient=True)
-Mu = build_material_cf(
+Mu = BuildMaterialCoefficientFunction(
     mesh, mu0, mu_kelvin_factor,
     outer_keyword="air_outer",
     overrides={"magnetic": mu_r * mu0},
@@ -1842,10 +1842,10 @@ mu_kelvin = mu0 * mu_kelvin_factor
 ### A-formulation axisym (Z-offset Kelvin):
 
 ```python
-from radia.kelvin_source import KelvinReluctivityFactor, build_material_cf
+from radia.kelvin_source import KelvinReluctivityFactor, BuildMaterialCoefficientFunction
 
 nu_kelvin_factor = KelvinReluctivityFactor(center=z_offset, radius=a, symmetry="axisym", coefficient=True)
-nu_cf = build_material_cf(
+nu_cf = BuildMaterialCoefficientFunction(
     mesh, nu0, nu_kelvin_factor,
     overrides={m: nu0 / mu_r for m in mesh.GetMaterials() if "magnetic" in m.lower()},
 )
@@ -1902,23 +1902,23 @@ measure compensates).
 
 ## Practical eval helpers (radia.kelvin_source)
 
-`eval_Omega_physical_from_gf(gf_Omega_comp, mesh, r_phys, c, R)`
+`EvaluateOmegaPhysicalFromGridFunction(gf_Omega_comp, mesh, r_phys, c, R)`
     0-form. Evaluates the FEM scalar potential at a physical point
     r_phys outside the inner domain. Internally looks up the mesh at
     r' and returns the scalar value unchanged.
 
-`eval_A_physical_from_gf(gf_A_comp, mesh, r_phys, c, R)`
+`EvaluateVectorPotentialPhysicalFromGridFunction(gf_A_comp, mesh, r_phys, c, R)`
     1-form. Does the (R/rho')^2 H pullback from computational A_comp
     back to physical A_phys. For use when the Kelvin exterior FEM
     result must be compared against a Biot-Savart / Radia reference
     at physical observation points.
 
-`eval_B_physical_from_gf(gf_B_comp, mesh, r_phys, c, R)`
+`EvaluateFluxDensityPhysicalFromGridFunction(gf_B_comp, mesh, r_phys, c, R)`
     2-form. -(R/rho')^4 H pullback. Same use case as above, at the
     B-field level; also useful for sanity-checking flux and energy.
 
 Because the Kelvin map is involutive (phi(phi(r)) = r), the same
-`kelvin_pullback_vector` / `kelvin_pullback_B_pseudovector` function
+`KelvinPullbackVector` / `KelvinPullbackFluxDensityPseudovector` function
 works for both directions: passing r_phys as the "r_prime" argument
 yields the inverse pullback, which is exactly what these helpers do.
 
@@ -2038,7 +2038,7 @@ regime above), but it is NOT a general rule: for a background that does not
 decay before the Kelvin radius, dropping the exterior source costs exactly a
 factor 2/3.  See kelvin_transformation(topic="exterior_source") for the
 measured 3-route golden and for `set_source_cf` +
-`make_reduced_potential_background_cf`, which is the correct route in that
+`MakeReducedPotentialBackgroundCoefficientFunction`, which is the correct route in that
 case.
 
 ## Mesh Requirements
@@ -2482,18 +2482,18 @@ points inside the Kelvin exterior mesh region.
 
 ```python
 from radia.kelvin_source import (
-    eval_H_from_radia_at_physical,     # H at physical point (no Kelvin)
-    eval_B_from_radia_at_physical,     # B at physical point (no Kelvin)
-    eval_H_from_radia_in_kelvin,       # H at Kelvin mesh point (with pullback)
-    eval_B_from_radia_in_kelvin,       # B at Kelvin mesh point (with pullback)
-    eval_field_from_radia_with_kelvin, # auto-dispatch (physical or Kelvin)
+    EvaluateMagneticFieldFromRadiaAtPhysical,     # H at physical point (no Kelvin)
+    EvaluateFluxDensityFromRadiaAtPhysical,     # B at physical point (no Kelvin)
+    EvaluateMagneticFieldFromRadiaInKelvin,       # H at Kelvin mesh point (with pullback)
+    EvaluateFluxDensityFromRadiaInKelvin,       # B at Kelvin mesh point (with pullback)
+    EvaluateFieldFromRadiaWithKelvin, # auto-dispatch (physical or Kelvin)
 )
 
 # Auto-dispatch: "just give me the field" (B or H)
-B = eval_field_from_radia_with_kelvin(coil, points, center, R, field_type='b')
+B = EvaluateFieldFromRadiaWithKelvin(coil, points, center, R, field_type='b')
 
 # Explicit Kelvin-region evaluation (e.g. for source injection)
-H_kelvin = eval_H_from_radia_in_kelvin(coil, [0.4, 0, 0],
+H_kelvin = EvaluateMagneticFieldFromRadiaInKelvin(coil, [0.4, 0, 0],
                                         center=[0.5, 0, 0], R=0.18)
 ```
 
@@ -2511,13 +2511,13 @@ where H is the Householder reflection about the radial direction.
 
 ```python
 from radia.kelvin_source import (
-    eval_Omega_physical_from_gf,  # 0-form: no Jacobian
-    eval_A_physical_from_gf,      # 1-form: (R/rho')^2 H pullback
-    eval_B_physical_from_gf,      # 2-form: -(R/rho')^4 H pullback
+    EvaluateOmegaPhysicalFromGridFunction,  # 0-form: no Jacobian
+    EvaluateVectorPotentialPhysicalFromGridFunction,      # 1-form: (R/rho')^2 H pullback
+    EvaluateFluxDensityPhysicalFromGridFunction,      # 2-form: -(R/rho')^4 H pullback
 )
 
 # After FEM solve, evaluate B at a physical point outside the inner sphere
-B_phys = eval_B_physical_from_gf(gf_B, mesh, r_phys=[0, 0, 1.0],
+B_phys = EvaluateFluxDensityPhysicalFromGridFunction(gf_B, mesh, r_phys=[0, 0, 1.0],
                                   center=[0, 0, 4], R=1.5)
 ```
 """
@@ -3421,14 +3421,14 @@ Golden: `validation_test/kelvin_source/test_kelvin_exterior_source_routes.py`.
 
 | the weak form consumes | source behaviour | helper | rule |
 |---|---|---|---|
-| a background **FIELD** `int mu H_s . grad v` | any, incl. uniform at infinity | `make_reduced_potential_background_cf` | `H_s'(r') = -(rho'/R)^2 H_s(r'-offset)` (Convention B) |
-| a background **POTENTIAL** (T-Omega `Omega_s`) | **decaying** (real coil, dipole) | `make_kelvin_aware_Omega_s_cf` | `Omega_s'(r') = -Omega_s(k(r'))` (twisted 0-form pullback) |
-| a background **FIELD**, matched to the above | decaying | `make_kelvin_aware_H_s_cf` | `H_s'(r') = -(R/rho')^2 (I-2nn^T) H_s(k(r'))` |
+| a background **FIELD** `int mu H_s . grad v` | any, incl. uniform at infinity | `MakeReducedPotentialBackgroundCoefficientFunction` | `H_s'(r') = -(rho'/R)^2 H_s(r'-offset)` (Convention B) |
+| a background **POTENTIAL** (T-Omega `Omega_s`) | **decaying** (real coil, dipole) | `BuildKelvinMappedMagneticScalarPotentialCoefficientFunction` | `Omega_s'(r') = -Omega_s(k(r'))` (twisted 0-form pullback) |
+| a background **FIELD**, matched to the above | decaying | `BuildKelvinMappedMagneticFieldCoefficientFunction` | `H_s'(r') = -(R/rho')^2 (I-2nn^T) H_s(k(r'))` |
 
 **Convention B has NO valid 0-form flavour.**  Applying its `-(rho'/R)^2`
 factor to a scalar is not a 0-form pullback (a 0-form pullback carries NO
 metric factor -- exponent 0) and costs a factor 4/3, which is route B0 above.
-`make_reduced_potential_scalar_cf` implements it and is kept only because the
+`MakeReducedPotentialScalarCoefficientFunction` implements it and is kept only because the
 T-Omega design note proposes it; do not drive a weak form with it.
 
 **The genuine pullback family IS gradient-consistent.**  Because pullback
@@ -3473,7 +3473,7 @@ inside the Kelvin radius the resulting error tracks H_s at rho'=R and stays
 small when the source has decayed sufficiently at that surface. For a background
 applied at infinity the
 same choice costs the full 1/3.  If your source is not small at the Kelvin
-radius, build H_s with `make_reduced_potential_background_cf` and pass it via
+radius, build H_s with `MakeReducedPotentialBackgroundCoefficientFunction` and pass it via
 `set_source_cf` instead.
 
 ## Rendered explanation (docs notebook)
@@ -3487,8 +3487,8 @@ numerical evidence and this topic is the operational summary.
 ## T-Omega
 
 T-Omega (`H = T - grad(Omega)`) needs `Omega_s` itself, so use
-`make_kelvin_aware_Omega_s_cf` (twisted 0-form pullback), NOT
-`make_reduced_potential_scalar_cf`.  With a real (decaying) coil source the
+`BuildKelvinMappedMagneticScalarPotentialCoefficientFunction` (twisted 0-form pullback), NOT
+`MakeReducedPotentialScalarCoefficientFunction`.  With a real (decaying) coil source the
 potential route is regular at the Kelvin centre and is exactly consistent with
 the matching field rule, so T-Omega + Kelvin works.
 
@@ -3506,8 +3506,8 @@ are INDEPENDENT axes, and the magnetic scalar potential is a **twisted
                                   rho, U_m (3-forms)
     straight (no extra sign):     V (0-form), a, e (1-forms), b (2-form)
 
-So `A` and `B` use `make_kelvin_aware_A_s_cf` (no extra minus) while `H` uses
-`make_kelvin_aware_H_s_cf` (extra minus -> radial keeps its sign, tangential
+So `A` and `B` use `BuildKelvinMappedVectorPotentialCoefficientFunction` (no extra minus) while `H` uses
+`BuildKelvinMappedMagneticFieldCoefficientFunction` (extra minus -> radial keeps its sign, tangential
 flips).  Reference:
 https://www.ele.kindai.ac.jp/laboratory/sugahara/elemag/geometry09.php
 See also differential_forms_maxwell('twisted').

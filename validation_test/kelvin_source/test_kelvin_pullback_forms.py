@@ -15,12 +15,12 @@ import numpy as np
 import radia
 
 from radia.kelvin_source import (
-    A_s_at_obs_with_kelvin,
-    biot_savart_A_at_points,
-    kelvin_factor_scalar,
-    kelvin_map_3d,
-    kelvin_pullback_B_pseudovector,
-    kelvin_pullback_vector,
+    EvaluateKelvinMappedVectorPotentialAtObservations,
+    BiotSavartVectorPotentialAtPoints,
+    KelvinFactorScalar,
+    KelvinMapThreeDimensional,
+    KelvinPullbackFluxDensityPseudovector,
+    KelvinPullbackVector,
 )
 
 
@@ -53,16 +53,16 @@ def test_1form_pullback_splits_tangential_and_radial_parts():
     v = rng.normal(size=pts.shape)
     tangent = v - np.sum(v * n, axis=1, keepdims=True) * n
     radial = rng.normal(size=(pts.shape[0], 1)) * n
-    scale = kelvin_factor_scalar(pts, center, radius)[:, None]
+    scale = KelvinFactorScalar(pts, center, radius)[:, None]
 
     np.testing.assert_allclose(
-        kelvin_pullback_vector(tangent, pts, center, radius),
+        KelvinPullbackVector(tangent, pts, center, radius),
         scale * tangent,
         rtol=1e-12,
         atol=1e-12,
     )
     np.testing.assert_allclose(
-        kelvin_pullback_vector(radial, pts, center, radius),
+        KelvinPullbackVector(radial, pts, center, radius),
         -scale * radial,
         rtol=1e-12,
         atol=1e-12,
@@ -78,11 +78,11 @@ def test_1form_pullback_is_involutive_with_kelvin_map():
         r_phys - center, axis=1, keepdims=True)
     a_phys = rng.normal(size=(12, 3))
 
-    r_prime = kelvin_map_3d(r_phys, center, radius)
-    a_comp = kelvin_pullback_vector(a_phys, r_prime, center, radius)
-    a_back = kelvin_pullback_vector(a_comp, r_phys, center, radius)
+    r_prime = KelvinMapThreeDimensional(r_phys, center, radius)
+    a_comp = KelvinPullbackVector(a_phys, r_prime, center, radius)
+    a_back = KelvinPullbackVector(a_comp, r_phys, center, radius)
 
-    np.testing.assert_allclose(kelvin_map_3d(r_prime, center, radius), r_phys)
+    np.testing.assert_allclose(KelvinMapThreeDimensional(r_prime, center, radius), r_phys)
     np.testing.assert_allclose(a_back, a_phys, rtol=1e-12, atol=1e-12)
 
 
@@ -95,7 +95,7 @@ def test_2form_pullback_axis_signs_and_magnitudes():
         rp_x = np.array([rho, 0.0, 0.0])
         expected_x = -((radius / rho) ** 4) * b_phys
         np.testing.assert_allclose(
-            kelvin_pullback_B_pseudovector(b_phys, rp_x, center, radius),
+            KelvinPullbackFluxDensityPseudovector(b_phys, rp_x, center, radius),
             expected_x,
             rtol=1e-12,
             atol=1e-12,
@@ -104,7 +104,7 @@ def test_2form_pullback_axis_signs_and_magnitudes():
         rp_z = np.array([0.0, 0.0, rho])
         expected_z = ((radius / rho) ** 4) * b_phys
         np.testing.assert_allclose(
-            kelvin_pullback_B_pseudovector(b_phys, rp_z, center, radius),
+            KelvinPullbackFluxDensityPseudovector(b_phys, rp_z, center, radius),
             expected_z,
             rtol=1e-12,
             atol=1e-12,
@@ -122,7 +122,7 @@ def test_kelvin_energy_density_identity_is_local():
 
     rho_prime = np.linalg.norm(pts - center, axis=1)
     jac_abs = (radius / rho_prime) ** 6
-    b_comp = kelvin_pullback_B_pseudovector(b_phys, pts, center, radius)
+    b_comp = KelvinPullbackFluxDensityPseudovector(b_phys, pts, center, radius)
     nu_comp = nu0 * radia.KelvinReluctivityFactor(pts, center, radius)
 
     physical_density_times_jac = 0.5 * nu0 * np.sum(b_phys * b_phys, axis=1) * jac_abs
@@ -144,7 +144,7 @@ def test_kelvin_aware_biot_savart_uses_direct_inner_and_pullback_outer():
     outer_comp = center + np.array([0.020, 0.005, 0.010])
     obs = np.vstack([inner, outer_comp])
 
-    got = A_s_at_obs_with_kelvin(
+    got = EvaluateKelvinMappedVectorPotentialAtObservations(
         obs,
         paths,
         currents,
@@ -154,12 +154,12 @@ def test_kelvin_aware_biot_savart_uses_direct_inner_and_pullback_outer():
         n_quad=6,
     )
 
-    expected_inner = biot_savart_A_at_points(inner.reshape(1, 3), paths, currents,
+    expected_inner = BiotSavartVectorPotentialAtPoints(inner.reshape(1, 3), paths, currents,
                                              n_quad=6)[0]
-    outer_phys = kelvin_map_3d(outer_comp, center, radius)
-    outer_a = biot_savart_A_at_points(outer_phys.reshape(1, 3), paths, currents,
+    outer_phys = KelvinMapThreeDimensional(outer_comp, center, radius)
+    outer_a = BiotSavartVectorPotentialAtPoints(outer_phys.reshape(1, 3), paths, currents,
                                       n_quad=6)[0]
-    expected_outer = kelvin_pullback_vector(outer_a, outer_comp, center, radius)
+    expected_outer = KelvinPullbackVector(outer_a, outer_comp, center, radius)
 
     np.testing.assert_allclose(got[0], expected_inner, rtol=1e-12, atol=1e-14)
     np.testing.assert_allclose(got[1], expected_outer, rtol=1e-12, atol=1e-14)

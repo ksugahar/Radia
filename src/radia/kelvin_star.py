@@ -21,7 +21,7 @@ copies, the conditions of the periodic scalar-potential space, whose exterior un
 ``(tan a + sqrt(1 + tan^2 a))^4``, about ``16 tan^4 a``, where ``a`` is the angle between ``n`` and ``v``: the boundary
 shape sets the conditioning of the exterior block.
 
-Each boundary class gives ``radius_and_normal`` for coefficient functions and for NumPy arrays of unit directions, so
+Each boundary class gives ``RadiusAndNormal`` for coefficient functions and for NumPy arrays of unit directions, so
 one expression serves the assembly and the checks. The boundary must be star-shaped about the centre and C1.
 """
 from __future__ import annotations
@@ -46,7 +46,7 @@ class SphereBoundary:
     def __init__(self, radius):
         self.radius = _checked_positive(radius, "radius")
 
-    def radius_and_normal(self, direction, module=None):
+    def RadiusAndNormal(self, direction, module=None):
         if module is None:
             return self.radius*np.ones(np.shape(direction)[:-1]), np.asarray(direction, dtype=float)
         return module.CF(self.radius), direction
@@ -64,7 +64,7 @@ class RoundedDiskBoundary:
         """Largest ``|t|``, at the rim where the flat face meets the edge."""
         return self.flat_radius/self.edge_radius
 
-    def radius_and_normal(self, direction, module=None):
+    def RadiusAndNormal(self, direction, module=None):
         flat, edge = self.flat_radius, self.edge_radius
         if module is None:
             n = np.asarray(direction, dtype=float)
@@ -91,14 +91,14 @@ class RoundedDiskBoundary:
         return ng.IfPos(on_face, edge/safe_c, edge_rho), ng.IfPos(on_face, face_normal, edge_normal)
 
 
-def star_kelvin_map(points, boundary, center):
+def StarKelvinMap(points, boundary, center):
     """``T`` and its own inverse: an exterior physical point to its computational point and back."""
     center = np.asarray(center, dtype=float)
     relative = np.asarray(points, dtype=float) - center
     r = np.linalg.norm(relative, axis=-1, keepdims=True)
     if np.any(r <= 0.0):
         raise ValueError("The Kelvin map is singular at its centre")
-    rho, _ = boundary.radius_and_normal(relative/r)
+    rho, _ = boundary.RadiusAndNormal(relative/r)
     return center + (np.asarray(rho)[..., None]/r)**2*relative
 
 
@@ -107,7 +107,7 @@ def _frame(relative, boundary):
     if np.any(r <= 0.0):
         raise ValueError("The Kelvin frame is singular at its centre")
     n = relative/r
-    rho, normal = boundary.radius_and_normal(n)
+    rho, normal = boundary.RadiusAndNormal(n)
     tangent = n - normal/np.sum(normal*n, axis=-1, keepdims=True)
     return np.asarray(rho)[..., None]/r, n, tangent
 
@@ -133,24 +133,24 @@ def _star_kelvin_mu(points, boundary, center, mu_0=MU_0):
     return mu_0*(ratio**2)[..., None]*(np.eye(3) + 2.0*(cross + np.swapaxes(cross, -1, -2)) + 4.0*outer)
 
 
-def star_kelvin_physical_h(h_computational, points, boundary, center):
+def EvaluateStarKelvinPhysicalMagneticField(h_computational, points, boundary, center):
     """The physical ``H(T x)`` from the computational ``H'(x) = s J^T H(T x)`` at the computational ``points``."""
     jacobian = _star_kelvin_jacobian(points, boundary, center)
     return -np.linalg.solve(np.swapaxes(jacobian, -1, -2), np.asarray(h_computational, dtype=float)[..., None])[..., 0]
 
 
-def star_kelvin_mu_cf(mesh, boundary, center, mu_0=MU_0, kelvin_mats=("kelvin",), mu_r_by_material=None, kelvin_match_exact=False):
+def StarKelvinMuCoefficientFunction(mesh, boundary, center, mu_0=MU_0, kelvin_mats=("kelvin",), mu_r_by_material=None, kelvin_match_exact=False):
     """Fully Kelvin-aware permeability tensor for the ``mu_cf`` argument of the mixed Omega solvers.
 
     Kelvin materials take ``mu'`` about ``center``; the others take ``mu_0 mu_r I``. Unknown material names and a
-    relative permeability on a Kelvin material refuse, as in ``make_kelvin_mu_cf``.
+    relative permeability on a Kelvin material refuse, as in ``MakeKelvinMuCoefficientFunction``.
     """
     import ngsolve as ng
     ox, oy, oz = (float(value) for value in center)
     relative = ng.CF((ng.x - ox, ng.y - oy, ng.z - oz))
     r_squared = relative*relative + 1e-24
     n = relative/ng.sqrt(r_squared)
-    rho, normal = boundary.radius_and_normal(n, ng)
+    rho, normal = boundary.RadiusAndNormal(n, ng)
     t = n - normal/(normal*n)
     cross = ng.OuterProduct(n, t)
     exterior = mu_0*(rho*rho/r_squared)*(ng.Id(3) + 2.0*(cross + cross.trans) + 4.0*(t*t)*ng.OuterProduct(n, n))
@@ -181,7 +181,7 @@ def _star_kelvin_source_h_cf(field, boundary, center):
     relative = ng.CF((ng.x - ox, ng.y - oy, ng.z - oz))
     r_squared = relative*relative + 1e-24
     n = relative/ng.sqrt(r_squared)
-    rho, normal = boundary.radius_and_normal(n, ng)
+    rho, normal = boundary.RadiusAndNormal(n, ng)
     w = normal/(normal*n)
     ratio = rho*rho/r_squared
     image = field(ox + ratio*relative[0], oy + ratio*relative[1], oz + ratio*relative[2])

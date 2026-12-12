@@ -1172,15 +1172,15 @@ def kelvin_identify_post_hoc(topic: str = "all", vol_path: str = "") -> str:
     do not full-Netgen Load/Save a Cubit archive as an unqualified repair.
 
     Public Python API (call this from user code, NOT from the AI):
-        from radia import add_kelvin_identification
-        info = add_kelvin_identification(mesh)
+        from radia import AddKelvinIdentification
+        info = AddKelvinIdentification(mesh)
         # -> dict(n_pairs, n_unmatched, kelvin_offset, max_dist, ...)
 
     Args:
         topic: Documentation topic. Options:
             "all"           - Full documentation (overview + API + workflow + caveats)
             "overview"      - Why this exists, when to use, the 3-line solution
-            "api"           - add_kelvin_identification() signature + return dict
+            "api"           - AddKelvinIdentification() signature + return dict
             "workflow"      - 3-step usage: detect_offset -> add -> verify
             "snippet"       - Copy-paste minimal example code
             "caveats"       - 1:1 mesh requirement, tolerance, idnr handling
@@ -1205,9 +1205,9 @@ def kelvin_identify_post_hoc(topic: str = "all", vol_path: str = "") -> str:
             return f"vol_path not found: {vol_path}"
         try:
             from ngsolve import Mesh
-            from radia import (add_kelvin_identification,
+            from radia import (AddKelvinIdentification,
                                 detect_kelvin_offset,
-                                has_kelvin_identification)
+                                HasKelvinIdentification)
         except ImportError as e:
             return (f"Cannot import ngsolve / radia in this process: {e}.  "
                     f"This tool needs radia + ngsolve installed in the MCP "
@@ -1217,11 +1217,11 @@ def kelvin_identify_post_hoc(topic: str = "all", vol_path: str = "") -> str:
             "vol_path": vol_path,
             "materials": list(mesh.GetMaterials()),
             "boundaries": list(mesh.GetBoundaries()),
-            "has_existing_identifications": has_kelvin_identification(mesh),
+            "has_existing_identifications": HasKelvinIdentification(mesh),
             "detected_offset": detect_kelvin_offset(mesh),
         }
         try:
-            info = add_kelvin_identification(mesh)
+            info = AddKelvinIdentification(mesh)
             report["add_kelvin_identification"] = info
             report["status"] = "ok"
         except ValueError as e:

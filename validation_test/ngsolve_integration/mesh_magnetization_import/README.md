@@ -127,7 +127,7 @@ for v in el.vertices:
 **Correct Usage:**
 ```python
 import radia
-from radia.netgen_mesh_import import extract_elements, compute_element_centroid
+from radia.netgen_mesh_import import ExtractElements, ComputeElementCentroid
 
 # Radia always uses meters (compatible with NGSolve SI units)
 
@@ -138,17 +138,17 @@ mag_obj = radia.Compound.FromMesh(
     material_filter='magnetic'
 )
 
-# Option 2: Custom processing with extract_elements
-elements, _ = extract_elements(mesh, material_filter='magnetic')
+# Option 2: Custom processing with ExtractElements
+elements, _ = ExtractElements(mesh, material_filter='magnetic')
 for el in elements:
     vertices = el['vertices']  # Correctly extracted
-    centroid = compute_element_centroid(vertices)
+    centroid = ComputeElementCentroid(vertices)
 ```
 
 **Mesh conversion and element access**
 - `radia.Compound.FromMesh()`: Convert entire mesh to Radia geometry (recommended)
-- `extract_elements()`: Extract element data for custom processing
-- `compute_element_centroid()`: Compute centroid from vertex list
+- `ExtractElements()`: Extract element data for custom processing
+- `ComputeElementCentroid()`: Compute centroid from vertex list
 - `radia.Tetrahedron(...)`: Create single Radia tetrahedron
 - `radia.Hexahedron(...)`: Create single Radia hexahedron
 - `TETRA_FACES`, `HEX_FACES`, `WEDGE_FACES`, `PYRAMID_FACES`: Face topology constants

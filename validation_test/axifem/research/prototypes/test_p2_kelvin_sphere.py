@@ -48,7 +48,7 @@ from radia.axifem import (
     H1Henrotte, AxiHenrotteStiffnessBFI, AxiHenrotteSigmaMassBFI,
 )
 from radia_mcp.cubit.kelvin import add_kelvin_2d_axisym
-from radia.kelvin_source import KelvinPermeabilityFactor, build_material_cf
+from radia.kelvin_source import KelvinPermeabilityFactor, BuildMaterialCoefficientFunction
 
 R_SPHERE = 10.0e-3
 R_K = 50.0e-3
@@ -145,7 +145,7 @@ def run_one(maxh, maxh_kelvin):
     fes = Periodic(fes_pre)
 
     mu_factor = KelvinPermeabilityFactor(center=5 * R_K, radius=R_K, symmetry="axisym", coefficient=True)
-    mu_cf = build_material_cf(
+    mu_cf = BuildMaterialCoefficientFunction(
         mesh, MU0, mu_factor, outer_keyword="kelvin")
     sigma_cf = mesh.MaterialCF({"conductor": SIGMA_CU}, default=0.0)
 

@@ -916,12 +916,12 @@ def solve_heat(wp_vol,
     heat_vol_file = ""
     if msh_output:
         try:
-            from gmsh_post_export import save_vol_sol_pair, vol2msh
+            from gmsh_post_export import SaveNetgenVolumeMeshSolutionPair, vol2msh
             base_dir = os.path.dirname(os.path.abspath(msh_output))
             stem = os.path.splitext(os.path.basename(msh_output))[0]
             sol_T = os.path.join(base_dir, f"{stem}_T.sol").replace("\\", "/")
             vol_T = os.path.join(base_dir, f"{stem}_heat.vol").replace("\\", "/")
-            save_vol_sol_pair(vol_T, sol_T, wp_mesh.ngmesh, gfT)
+            SaveNetgenVolumeMeshSolutionPair(vol_T, sol_T, wp_mesh.ngmesh, gfT)
             T_sol_file = sol_T
             ih_thermal.write_field_sidecar(
                 sol_T, mesh_path=vol_T, mesh=wp_mesh,

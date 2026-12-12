@@ -295,10 +295,10 @@ with TaskManager():
         gf_error.Set(error_cf)
 
         post = GmshPostExport(mesh)
-        post.add_vector_field('A_HCurl', gf_A)
-        post.add_vector_field('curl_A', curl_A_cf)
-        post.add_vector_field('B_HDiv', gf_B)
-        post.add_scalar_field('curl_A_minus_B_error', gf_error)
+        post.AddVectorField('A_HCurl', gf_A)
+        post.AddVectorField('curl_A', curl_A_cf)
+        post.AddVectorField('B_HDiv', gf_B)
+        post.AddScalarField('curl_A_minus_B_error', gf_error)
         post.write('verify_curl_A_B.msh')
         print('  [OK] verify_curl_A_B.msh exported')
 

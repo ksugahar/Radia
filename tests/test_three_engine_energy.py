@@ -77,7 +77,7 @@ def test_scalar_ordering_requires_the_same_domain_contract():
 
 def test_kelvin_exterior_dipole_energy_and_field_pullback():
     from netgen.occ import OCCGeometry, Sphere, Pnt
-    from radia.kelvin_source import kelvin_solution_to_computational
+    from radia.kelvin_source import KelvinSolutionToComputational
     shape = Sphere(Pnt(0, 0, 0), 1).mat("kelvin")
     mesh = ng.Mesh(OCCGeometry(shape).GenerateMesh(maxh=.3))
     mesh.Curve(2)
@@ -92,7 +92,7 @@ def test_kelvin_exterior_dipole_energy_and_field_pullback():
     # Integral of the dipole's vacuum energy outside radius R=1, m=1.
     assert direct["energy_J"] == pytest.approx(energy.MU0/(12*np.pi), rel=.005)
     def computational(values, form):
-        value = kelvin_solution_to_computational(
+        value = KelvinSolutionToComputational(
             values, observer.computational_points, kelvin_center=(0., 0., 0.),
             physical_center=(0., 0., 0.), radius=1., form=form)
         return lambda mapped: value

@@ -1,6 +1,6 @@
 """Device-route matching-trace mixed Omega against the CPU route on identical inputs.
 
-The CPU route ``solve_magnetostatic_matching_trace_total_reduced_omega`` assembles the source load,
+The CPU route ``SolveMagnetostaticMatchingTraceTotalReducedOmega`` assembles the source load,
 the interface lift and the boundary values; its sparse Cholesky solution is the field reference and
 its BDDC with AMG coarse grid gives the CPU iteration count. The same load and boundary values then
 cross to the device, where the form and the preconditioner are built from mesh arrays: AMG at p=1
@@ -23,7 +23,7 @@ import ngsolve as ng
 
 import radia.fem_gpu as route
 from radia.kelvin_material import MU_0
-from radia.kelvin_solver import solve_magnetostatic_matching_trace_total_reduced_omega as solve_cpu
+from radia.kelvin_solver import SolveMagnetostaticMatchingTraceTotalReducedOmega as solve_cpu
 
 ROOT = Path(__file__).resolve().parents[2]
 SOLUTION_REL = 1e-6

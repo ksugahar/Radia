@@ -1,4 +1,4 @@
-"""Tests for export_filaments_msh (PEEC filament -> GMSH view export).
+"""Tests for ExportFilamentsGmshMesh (PEEC filament -> GMSH view export).
 
 Locks the base |I| ElementData contract and the opt-in extensions:
 "I direction" (unit tangent x |I| arrows) and "I_complex" (re/im two
@@ -16,7 +16,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from radia.gmsh_post_export import export_filaments_msh  # noqa: E402
+from radia.gmsh_post_export import ExportFilamentsGmshMesh  # noqa: E402
 
 _GMSH_AVAILABLE = importlib.util.find_spec("gmsh") is not None
 
@@ -73,13 +73,13 @@ def test_invalid_input_fails_before_writing(
         tmp_path, paths, currents, kwargs, message):
     out = tmp_path / "invalid.msh"
     with pytest.raises(ValueError, match=message):
-        export_filaments_msh(paths, str(out), currents=currents, **kwargs)
+        ExportFilamentsGmshMesh(paths, str(out), currents=currents, **kwargs)
     assert not out.exists()
 
 
 def test_base_current_magnitude_elementdata(tmp_path):
     out = tmp_path / "fil.msh"
-    export_filaments_msh(_PATHS, str(out), currents=_CURRENTS)
+    ExportFilamentsGmshMesh(_PATHS, str(out), currents=_CURRENTS)
     secs = _sections(out)
     assert [s["name"] for s in secs] == ["|I| [A]"]
     sec = secs[0]
@@ -91,7 +91,7 @@ def test_base_current_magnitude_elementdata(tmp_path):
 
 def test_direction_view_unit_tangent_times_signed_current(tmp_path):
     out = tmp_path / "fil_dir.msh"
-    export_filaments_msh(_PATHS, str(out), currents=_CURRENTS,
+    ExportFilamentsGmshMesh(_PATHS, str(out), currents=_CURRENTS,
                          direction_view=True)
     secs = _sections(out)
     assert [s["name"] for s in secs] == ["|I| [A]", "I direction [A]"]
@@ -110,7 +110,7 @@ def test_direction_view_reverses_for_negative_current(tmp_path):
     # A reverse-carrying filament must point BACKWARDS; |I| cannot
     # show the reversal, which is why the arrows are signed.
     out = tmp_path / "fil_rev.msh"
-    export_filaments_msh(_PATHS, str(out),
+    ExportFilamentsGmshMesh(_PATHS, str(out),
                          currents=np.array([2.0 + 0j, -2.0 + 0j]),
                          direction_view=True)
     secs = _sections(out)
@@ -123,7 +123,7 @@ def test_direction_view_reverses_for_negative_current(tmp_path):
 
 def test_complex_steps_write_re_im_pair(tmp_path):
     out = tmp_path / "fil_cplx.msh"
-    export_filaments_msh(_PATHS, str(out), currents=_CURRENTS,
+    ExportFilamentsGmshMesh(_PATHS, str(out), currents=_CURRENTS,
                          complex_steps=True)
     secs = _sections(out)
     names = [s["name"] for s in secs]
@@ -140,7 +140,7 @@ def test_complex_steps_write_re_im_pair(tmp_path):
 
 def test_complex_steps_accept_real_currents_with_zero_imaginary_step(tmp_path):
     out = tmp_path / "fil_real.msh"
-    export_filaments_msh(_PATHS, str(out), currents=[2.0, 3.0],
+    ExportFilamentsGmshMesh(_PATHS, str(out), currents=[2.0, 3.0],
                          complex_steps=True)
     secs = [s for s in _sections(out) if s["name"] == "I_complex [A]"]
     assert [s["step"] for s in secs] == [0, 1]
@@ -155,13 +155,13 @@ def test_step_merge_with_shaded_faces_does_not_crash(tmp_path):
     # Regression: discrete-curve entity tags 1..N collide with merged
     # OCC curve tags; gmsh binds the filament mesh to the CAD curve
     # and hard-crashes (0xC000041D) once shaded geometry faces are on.
-    # The entity-tag offset in export_filaments_msh prevents this.
+    # The entity-tag offset in ExportFilamentsGmshMesh prevents this.
     from netgen.occ import Box, Pnt
 
     step = tmp_path / "box.step"
     Box(Pnt(0, 0, -0.05), Pnt(0.2, 0.02, 0.05)).WriteStep(str(step))
     fil = tmp_path / "fil.msh"
-    export_filaments_msh(_PATHS, str(fil), currents=_CURRENTS)
+    ExportFilamentsGmshMesh(_PATHS, str(fil), currents=_CURRENTS)
 
     import subprocess
     code = (
@@ -193,7 +193,7 @@ def test_step_merge_with_shaded_faces_does_not_crash(tmp_path):
 
 
 # --------------------------------------------------------------------
-# export_peec_topology_msh: solved PEEC topology -> GMSH views
+# ExportPEECTopologyGmshMesh: solved PEEC topology -> GMSH views
 # --------------------------------------------------------------------
 
 def _bar_topology(*, nwinc=1, nhinc=1, w=1e-3, h=1e-3, sigma=5.8e7):
@@ -213,13 +213,13 @@ def _bar_topology(*, nwinc=1, nhinc=1, w=1e-3, h=1e-3, sigma=5.8e7):
 
 
 def test_topology_export_analytic_bar(tmp_path):
-    from radia.gmsh_post_export import export_peec_topology_msh
+    from radia.gmsh_post_export import ExportPEECTopologyGmshMesh
 
     topo = _bar_topology()
     R = np.asarray(topo["R"], dtype=float)
     I = np.array([1.0 + 0j, 1.0 + 0j])
     out = tmp_path / "bar.msh"
-    summary = export_peec_topology_msh(topo, str(out), currents=I)
+    summary = ExportPEECTopologyGmshMesh(topo, str(out), currents=I)
 
     assert summary["n_segments"] == 2
     assert summary["n_elements"] == 2
@@ -239,28 +239,28 @@ def test_topology_export_analytic_bar(tmp_path):
 
 
 def test_topology_export_rms_convention_doubles_power(tmp_path):
-    from radia.gmsh_post_export import export_peec_topology_msh
+    from radia.gmsh_post_export import ExportPEECTopologyGmshMesh
 
     topo = _bar_topology()
     I = np.array([1.0 + 0j, 1.0 + 0j])
-    amp = export_peec_topology_msh(topo, str(tmp_path / "a.msh"),
+    amp = ExportPEECTopologyGmshMesh(topo, str(tmp_path / "a.msh"),
                                    currents=I)
-    rms = export_peec_topology_msh(topo, str(tmp_path / "r.msh"),
+    rms = ExportPEECTopologyGmshMesh(topo, str(tmp_path / "r.msh"),
                                    currents=I, current_convention="rms")
     assert rms["P_total_W"] == pytest.approx(2.0 * amp["P_total_W"])
     assert rms["current_convention"] == "rms"
     with pytest.raises(ValueError, match="current_convention"):
-        export_peec_topology_msh(topo, str(tmp_path / "x.msh"), currents=I,
+        ExportPEECTopologyGmshMesh(topo, str(tmp_path / "x.msh"), currents=I,
                                  current_convention="peak")
 
 
 def test_topology_export_segment_endpoints_match_geometry(tmp_path):
-    from radia.gmsh_post_export import export_peec_topology_msh
+    from radia.gmsh_post_export import ExportPEECTopologyGmshMesh
 
     topo = _bar_topology()
     out = tmp_path / "geom.msh"
     # geometry-only export (no currents) is allowed
-    summary = export_peec_topology_msh(topo, str(out))
+    summary = ExportPEECTopologyGmshMesh(topo, str(out))
     assert summary["views"] == []
     text = out.read_text(encoding="utf-8")
     body = text.split("$Nodes\n")[1].split("$EndNodes")[0].splitlines()
@@ -271,12 +271,12 @@ def test_topology_export_segment_endpoints_match_geometry(tmp_path):
 
 
 def test_topology_export_requires_geometry(tmp_path):
-    from radia.gmsh_post_export import export_peec_topology_msh
+    from radia.gmsh_post_export import ExportPEECTopologyGmshMesh
 
     topo = _bar_topology()
     del topo["segment_lengths"]
     with pytest.raises(KeyError, match="segment_lengths"):
-        export_peec_topology_msh(topo, str(tmp_path / "x.msh"))
+        ExportPEECTopologyGmshMesh(topo, str(tmp_path / "x.msh"))
 
 
 def test_solver_export_gmsh_bundle_kirchhoff(tmp_path):
@@ -354,7 +354,7 @@ def test_topology_export_gmsh_roundtrip(tmp_path):
 @pytest.mark.skipif(not _GMSH_AVAILABLE, reason="gmsh not installed")
 def test_gmsh_roundtrip_views(tmp_path):
     out = tmp_path / "fil_all.msh"
-    export_filaments_msh(_PATHS, str(out), currents=_CURRENTS,
+    ExportFilamentsGmshMesh(_PATHS, str(out), currents=_CURRENTS,
                          direction_view=True, complex_steps=True)
     import subprocess
     code = (

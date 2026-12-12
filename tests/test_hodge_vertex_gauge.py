@@ -4,7 +4,7 @@ import pytest
 
 import ngsolve as ng
 from netgen.occ import Box, Glue, OCCGeometry, Pnt
-from radia.kelvin_solver import project_source_total_hodge
+from radia.kelvin_solver import ProjectSourceTotalHodge
 
 
 @pytest.fixture
@@ -28,7 +28,7 @@ def test_vertex_gauge_is_exact_and_field_independent(disconnected_mesh, order, l
     results = []
     with ng.TaskManager():
         for chosen in choices:
-            result = project_source_total_hodge(
+            result = ProjectSourceTotalHodge(
                 mesh, source, ('iron',), order=order, source_load=load,
                 tangential_tolerance=1e-8 if load == 'surface_flux' else None,
                 gauge_vertices=chosen)
@@ -53,11 +53,11 @@ def test_vertex_gauge_requires_one_owned_vertex_per_component(disconnected_mesh)
     mesh = disconnected_mesh
     source = ng.CF((1., 0., 0.))
     with ng.TaskManager():
-        default = project_source_total_hodge(mesh, source, ('iron',))
+        default = ProjectSourceTotalHodge(mesh, source, ('iron',))
         assert len(default['gauge']['vertices']) == 2
         for chosen in ([], [0], [0, 0], [-1, 0], [True, 1]):
             with pytest.raises(ValueError, match='gauge_vertices'):
-                project_source_total_hodge(mesh, source, ('iron',), gauge_vertices=chosen)
+                ProjectSourceTotalHodge(mesh, source, ('iron',), gauge_vertices=chosen)
 
 
 @pytest.mark.parametrize('order', [2, 3])
@@ -73,7 +73,7 @@ def test_nonpolynomial_flux_is_balanced_per_component(disconnected_mesh, order):
                   for first in (True, False)]
     with ng.TaskManager():
         # This deliberately coarse test isolates compatibility, not source accuracy.
-        results = [project_source_total_hodge(
+        results = [ProjectSourceTotalHodge(
             mesh, source, ('iron',), order=order, bonus_intorder=0,
             source_load='surface_flux', tangential_tolerance=1.0,
             gauge_vertices=tuple(choose(v) for v in components))
@@ -116,7 +116,7 @@ def test_incompatible_components_are_rejected(disconnected_mesh, second_net):
 def test_non_solenoidal_source_is_not_hidden_by_mean_removal(disconnected_mesh):
     with ng.TaskManager():
         with pytest.raises(RuntimeError, match='component compatibility failed'):
-            project_source_total_hodge(
+            ProjectSourceTotalHodge(
                 disconnected_mesh, ng.CF((ng.x, ng.y, ng.z)), ('iron',),
                 order=2, source_load='surface_flux', bonus_intorder=16,
                 tangential_tolerance=1.0)

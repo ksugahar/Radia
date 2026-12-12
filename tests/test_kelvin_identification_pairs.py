@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from radia.kelvin_identify_ngsolve import _identified_point_pairs, has_kelvin_identification
+from radia.kelvin_identify_ngsolve import _identified_point_pairs, HasKelvinIdentification
 
 
 def _pid(nr):
@@ -35,7 +35,7 @@ def test_mesh_errors_propagate_instead_of_reading_as_unidentified():
             raise RuntimeError("mesh access failed")
 
     with pytest.raises(RuntimeError, match="mesh access failed"):
-        has_kelvin_identification(BrokenMesh())
+        HasKelvinIdentification(BrokenMesh())
 
 
 def _kelvin_box_mesh(tmp_path, strip):
@@ -72,18 +72,18 @@ def _pairs(mesh):
 
 @pytest.mark.usefixtures("ngsolve_taskmanager")  # caller-owned TaskManager
 def test_ensure_uses_vol_pairs_or_pairs_a_flat_mesh_after_load(tmp_path):
-    from radia.kelvin_identify_ngsolve import ensure_kelvin_identification
+    from radia.kelvin_identify_ngsolve import EnsureKelvinIdentification
     (tmp_path / "a").mkdir()
     paired = _kelvin_box_mesh(tmp_path / "a", strip=False)
     expected = _pairs(paired)
-    assert has_kelvin_identification(paired) and expected
-    assert ensure_kelvin_identification(paired)["source"] == "vol"
+    assert HasKelvinIdentification(paired) and expected
+    assert EnsureKelvinIdentification(paired)["source"] == "vol"
     assert _pairs(paired) == expected
 
     (tmp_path / "b").mkdir()
     bare = _kelvin_box_mesh(tmp_path / "b", strip=True)
     assert not tuple(bare.ngmesh.GetIdentifications())
-    info = ensure_kelvin_identification(bare)
+    info = EnsureKelvinIdentification(bare)
     assert info["source"] == "post_hoc" and info["n_unmatched"] == 0, info
     assert max(abs(c - e) for c, e in zip(info["kelvin_offset"], (3, 0, 0))) < 1e-12
     assert _pairs(bare) == expected
@@ -91,17 +91,17 @@ def test_ensure_uses_vol_pairs_or_pairs_a_flat_mesh_after_load(tmp_path):
 
 @pytest.mark.usefixtures("ngsolve_taskmanager")  # caller-owned TaskManager
 def test_ensure_refuses_partial_and_curved_meshes(tmp_path):
-    from radia.kelvin_identify_ngsolve import ensure_kelvin_identification
+    from radia.kelvin_identify_ngsolve import EnsureKelvinIdentification
     (tmp_path / "p").mkdir()
     partial = _kelvin_box_mesh(tmp_path / "p", strip=True)
     partial.ngmesh.AddPointIdentification(1, 2, identnr=1, type=2)
     with pytest.raises(ValueError, match="do not pair every"):
-        ensure_kelvin_identification(partial)
+        EnsureKelvinIdentification(partial)
     (tmp_path / "c").mkdir()
     curved = _kelvin_box_mesh(tmp_path / "c", strip=True)
     curved.Curve(2)
     with pytest.raises(ValueError, match="curve order 2"):
-        ensure_kelvin_identification(curved)
+        EnsureKelvinIdentification(curved)
     assert not tuple(curved.ngmesh.GetIdentifications())
 
 
@@ -116,7 +116,7 @@ def _true_pairs(tmp_path, name, inner):
 @pytest.mark.usefixtures("ngsolve_taskmanager")  # caller-owned TaskManager
 @pytest.mark.parametrize("split_groups", [True, False])
 def test_ensure_refuses_a_covering_but_wrong_kelvin_mapping(tmp_path, split_groups):
-    from radia.kelvin_identify_ngsolve import ensure_kelvin_identification
+    from radia.kelvin_identify_ngsolve import EnsureKelvinIdentification
     from radia.kelvin_identify_ngsolve import _boundary_vertex_ids
     (tmp_path / "w").mkdir()
     wrong = _kelvin_box_mesh(tmp_path / "w", strip=True)
@@ -138,9 +138,9 @@ def test_ensure_refuses_a_covering_but_wrong_kelvin_mapping(tmp_path, split_grou
         moved = tmp_path / "t" / "moved.vol"
         moved.write_text("\n".join(lines))
         wrong = ngsolve.Mesh(str(moved))
-    assert has_kelvin_identification(wrong)  # coverage alone would accept it
+    assert HasKelvinIdentification(wrong)  # coverage alone would accept it
     with pytest.raises(ValueError, match="periodic groups" if split_groups else "one translation"):
-        ensure_kelvin_identification(wrong)
+        EnsureKelvinIdentification(wrong)
 
 
 def _reloaded(mesh, path):
@@ -155,7 +155,7 @@ def test_ensure_refuses_pairs_the_solver_does_not_see(tmp_path):
     """The right pairs stored with a non-periodic identification type: the
     raw entries cover everything, the solver's periodic pairs are empty."""
     import ngsolve
-    from radia.kelvin_identify_ngsolve import ensure_kelvin_identification
+    from radia.kelvin_identify_ngsolve import EnsureKelvinIdentification
     (tmp_path / "g").mkdir()
     good = _kelvin_box_mesh(tmp_path / "g", strip=False)
     assert len(good.GetPeriodicNodePairs(ngsolve.VERTEX)) == len(_pairs(good))
@@ -167,18 +167,18 @@ def test_ensure_refuses_pairs_the_solver_does_not_see(tmp_path):
     bad_path = tmp_path / "g" / "undefined_type.vol"
     bad_path.write_text(head + sep + count + "\n 1\n" + rest)
     bad = ngsolve.Mesh(str(bad_path))
-    assert has_kelvin_identification(bad)  # the raw entries still cover it
+    assert HasKelvinIdentification(bad)  # the raw entries still cover it
     assert len(bad.GetPeriodicNodePairs(ngsolve.VERTEX)) == 0
     with pytest.raises(ValueError, match="solver sees 0 periodic groups"):
-        ensure_kelvin_identification(bad)
+        EnsureKelvinIdentification(bad)
 
 
 @pytest.mark.usefixtures("ngsolve_taskmanager")  # caller-owned TaskManager
 def test_incomplete_pairing_registers_nothing(tmp_path):
-    from radia.kelvin_identify_ngsolve import add_kelvin_identification
+    from radia.kelvin_identify_ngsolve import AddKelvinIdentification
     (tmp_path / "s").mkdir()
     bare = _kelvin_box_mesh(tmp_path / "s", strip=True)
     with pytest.raises(ValueError, match="no pair was registered"):
-        add_kelvin_identification(bare, kelvin_offset=(3.0, 0.0, 0.4), point_tolerance=1e-3,
+        AddKelvinIdentification(bare, kelvin_offset=(3.0, 0.0, 0.4), point_tolerance=1e-3,
                                   skip_if_existing=False, require_complete=True)
     assert not tuple(bare.ngmesh.GetIdentifications())

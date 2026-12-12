@@ -35,7 +35,7 @@ def test_vacuum_hodge_split_requires_response_representable_lift():
     import ngsolve as ng
     from radia.kelvin_solver import (
         solve_magnetostatic_mixed_total_reduced_omega_kelvin as solve,
-        project_source_total_hodge,
+        ProjectSourceTotalHodge,
     )
     mesh, _, options = _case()
     # Keep a nonzero P1 load: the pure quadratic potential has identical nodal
@@ -47,7 +47,7 @@ def test_vacuum_hodge_split_requires_response_representable_lift():
     errors = {}
     with ng.TaskManager():
         for response_order, projection_order in ((1,1), (1,2), (2,2)):
-            split = project_source_total_hodge(mesh, source, ('iron',), order=projection_order)
+            split = ProjectSourceTotalHodge(mesh, source, ('iron',), order=projection_order)
             result = solve(mesh, source, split['potential'], 1., (0,0,0),
                 mu_r_by_material={'air':1., 'iron':1.}, order=response_order,
                 total_source_h=split['harmonic_field'], total_source_materials=('iron',),

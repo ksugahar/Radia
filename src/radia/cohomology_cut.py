@@ -32,7 +32,7 @@ Usage:
 
     mesh = ng.Mesh(...)               # air + iron, each coil region a through-hole (multiply-connected)
     solver = CohomologyCutSolver()
-    n = solver.setup_from_mesh(mesh)  # n = number of independent coil loops (= b1)
+    n = solver.SetupFromMesh(mesh)  # n = number of independent coil loops (= b1)
     solver.solve([100.0], {'iron': 1000.0})  # NI=100, mu_r=1000
     B_cf = solver.get_B()
 
@@ -66,7 +66,7 @@ class CohomologyCutSolver:
     Workflow:
         1. Build an NGSolve mesh of the domain (air + iron) with each coil region left as a through-hole
            (so the domain is multiply-connected; b1 = number of coils).
-        2. Call setup_from_mesh() to compute the cohomology cut basis (via radia.cohomology, no gmsh).
+        2. Call SetupFromMesh() to compute the cohomology cut basis (via radia.cohomology, no gmsh).
         3. Call solve() with ampere-turns and material properties.
         4. Access results via get_H(), get_B(), get_phi().
     """
@@ -80,7 +80,7 @@ class CohomologyCutSolver:
         self._mu_cf = None
         self._loops = None
 
-    def setup_from_mesh(self, mesh, loop_circles=None):
+    def SetupFromMesh(self, mesh, loop_circles=None):
         """Compute the cohomology cut basis on an NGSolve mesh -- pure Python, no gmsh.
 
         Parameters
@@ -99,9 +99,9 @@ class CohomologyCutSolver:
             Number of cohomology generators (= number of independent coil loops, b1).
         """
         from ngsolve import GridFunction
-        from radia.cohomology import cohomology_basis, circulation
+        from radia.cohomology import CohomologyBasis, circulation
 
-        basis, b1, fes, _ctx, loops = cohomology_basis(mesh)
+        basis, b1, fes, _ctx, loops = CohomologyBasis(mesh)
         self._mesh = mesh
         self._loops = loops
 
@@ -156,7 +156,7 @@ class CohomologyCutSolver:
                              grad, dx, x, y, z, sqrt)
 
         if self._mesh is None:
-            raise RuntimeError("Call setup_from_mesh() first")
+            raise RuntimeError("Call SetupFromMesh() first")
 
         if len(NI_list) != len(self._h_basis):
             raise ValueError(
@@ -270,7 +270,7 @@ class CohomologyCutSolver:
                              grad, dx, Integrate, InnerProduct, CF)
 
         if self._mesh is None:
-            raise RuntimeError("Call setup_from_mesh() first")
+            raise RuntimeError("Call SetupFromMesh() first")
 
         bh = np.array(bh_data)
         H_data, B_data = bh[:, 0], bh[:, 1]
@@ -356,7 +356,7 @@ class CohomologyCutSolver:
             raise RuntimeError("Call solve() first")
         return self._phi_gf
 
-    def get_cohomology_basis(self):
+    def GetCohomologyBasis(self):
         """Get list of HCurl GridFunctions (cohomology basis)."""
         return self._h_basis
 

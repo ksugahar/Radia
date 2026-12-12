@@ -436,7 +436,7 @@ def _contract_has_label_set(payload, category, mode):
     return nested or f"{mode}_{category}" in payload
 
 
-def check_label_contract(
+def CheckLabelContract(
     mesh_or_path,
     *,
     contract=None,
@@ -1200,7 +1200,7 @@ def LoadCheckedMesh(
         else _check_vol_boundary_domain_ownership(vol_file)
     )
     pyramid_runtime = _check_pyramid_runtime(mesh)
-    labels = check_label_contract(
+    labels = CheckLabelContract(
         mesh,
         contract=label_contract or None,
         strict=strict_labels,
@@ -1543,7 +1543,7 @@ def _write_report_json(path, payload):
     )
 
 
-def main(argv=None):
+def Main(argv=None):
     parser = argparse.ArgumentParser(
         description=(
             "Check a Netgen .vol mesh, its labels and curved mapping, and "
@@ -1662,4 +1662,4 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(Main())

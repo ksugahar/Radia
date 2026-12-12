@@ -262,8 +262,8 @@ def main():
                              'demo_coil_scalar_potential.msh')
     try:
         post = GmshPostExport(mesh)
-        post.add_vector_field('B', B_cf)
-        post.add_vector_field('H', H_cf)
+        post.AddVectorField('B', B_cf)
+        post.AddVectorField('H', H_cf)
         post.write(gmsh_file)
         print(f"   Written: {gmsh_file}")
     except Exception as e:

@@ -166,12 +166,12 @@ def _hex_rule_rows(fes):
 def _gram_case(path, order, terms, *, seam=(), deform=None):
     """CPU Gram and the device arguments of the same charge basis and lattices."""
     import ngsolve as ng
-    from radia.mesh_curve import load_vol, straight_curve_order
+    from radia.mesh_curve import LoadNetgenVolumeMesh, StraightCurveOrder
     from radia.vim._vim import _build_charge_gram_hex, _charge_basis_hex
-    mesh = load_vol(path)
+    mesh = LoadNetgenVolumeMesh(path)
     deformation = None
     if deform is not None:
-        straight_curve_order(mesh, 2)
+        StraightCurveOrder(mesh, 2)
         deformation = deform(mesh)
     fes = ng.HDiv(mesh, order=order)
     with ng.TaskManager():

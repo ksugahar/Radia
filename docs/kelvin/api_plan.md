@@ -27,15 +27,15 @@ foundation is solid enough to design a general-purpose API on top.
 ```
 +---------------------------------------------------------------+
 |  L4  validation harness                                       |
-|       compare_against_radia_self_inductance(...)              |
+|       CompareAgainstRadiaSelfInductance(...)              |
 +---------------------------------------------------------------+
 |  L3  FEM drivers                                              |
-|       solve_full_A_kelvin(geo, J_source_cf, ...)              |
+|       SolveFullVectorPotentialKelvin(geo, J_source_cf, ...)              |
 |       solve_reduced_A_kelvin(geo, A_s_factory, ...)           |
 +---------------------------------------------------------------+
 |  L2  field / material CFs (mesh-aware)                        |
 |       make_kelvin_nu_cf(mesh, R_K, offset, ...)               |
-|       make_kelvin_aware_A_s_cf(mesh, A_phys_factory, ...)     |
+|       BuildKelvinMappedVectorPotentialCoefficientFunction(mesh, A_phys_factory, ...)     |
 |       make_kelvin_aware_J_source_cf(...) -- if needed         |
 +---------------------------------------------------------------+
 |  L1  geometry helpers (OCC + periodic BC)                     |
@@ -43,9 +43,9 @@ foundation is solid enough to design a general-purpose API on top.
 |       split_into_air_kelvin_materials(...)                    |
 +---------------------------------------------------------------+
 |  L0  math primitives  (DONE 2026-04-15)                       |
-|       kelvin_map_3d, kelvin_pullback_vector,                  |
-|       kelvin_pullback_B_pseudovector,                         |
-|       biot_savart_A_at_points, ...                            |
+|       KelvinMapThreeDimensional, KelvinPullbackVector,                  |
+|       KelvinPullbackFluxDensityPseudovector,                         |
+|       BiotSavartVectorPotentialAtPoints, ...                            |
 +---------------------------------------------------------------+
 ```
 
@@ -88,7 +88,7 @@ def make_kelvin_nu_cf(mesh, R_K, offset, nu_0, kelvin_mats=("kelvin",)):
     See docs/kelvin/CONVENTION.md.
     """
 
-def make_kelvin_aware_A_s_cf(
+def BuildKelvinMappedVectorPotentialCoefficientFunction(
         mesh, A_phys_factory, R_K, offset,
         kelvin_mats=("kelvin",)):
     """A_phys_factory(x_cf, y_cf, z_cf) -> vector CF for A in PHYSICAL
@@ -100,7 +100,7 @@ def make_kelvin_aware_A_s_cf(
                                    A_comp = (R/rho')^2 * H * A_phys
 
     The pullback is the formula derived and unit-tested 2026-04-15
-    (kelvin_pullback_vector). The Householder reflection is included.
+    (KelvinPullbackVector). The Householder reflection is included.
 
     Per-component MaterialCF switching is built-in.
     """
@@ -109,7 +109,7 @@ def make_kelvin_aware_A_s_cf(
 ### L3 -- FEM drivers (`src/radia/kelvin_solver.py`, new)
 
 ```python
-def solve_full_A_kelvin(
+def SolveFullVectorPotentialKelvin(
         mesh, J_source_cf,
         R_K, offset, nu_0=NU_0,
         order=1, dirichlet_bbnd="GND",
@@ -137,7 +137,7 @@ def solve_reduced_A_kelvin(
 ### L4 -- validation harness (`src/radia/kelvin_validate.py`, new)
 
 ```python
-def compare_against_radia_self_inductance(
+def CompareAgainstRadiaSelfInductance(
         radia_obj_handle,                 # radia.ArcCurrent / BoxCurrent / ...
         coil_label="coil",                # mesh material containing coil
         kelvin_offset=(0.15, 0, 0),
@@ -200,7 +200,7 @@ into <50 lines each, using the layered API.
 - `src/radia/kelvin_geometry.py` with `add_kelvin_exterior_domain`
 - `src/radia/kelvin_material.py` with `make_kelvin_nu_cf`
 - Extend `src/radia/kelvin_source.py` with
-  `make_kelvin_aware_A_s_cf`
+  `BuildKelvinMappedVectorPotentialCoefficientFunction`
 - Smoke test: rebuild the archived `Coil_3D_A_HCurl_with_Kelvin.py` baseline
   geometry via the helpers, verify mesh statistics match.
 
@@ -213,7 +213,7 @@ into <50 lines each, using the layered API.
 
 ### M3 -- L4 validation harness (~ 1 day)
 - `src/radia/kelvin_validate.py` with
-  `compare_against_radia_self_inductance`
+  `CompareAgainstRadiaSelfInductance`
 - Standalone smoke script that runs the comparison on
   `radia.ArcCurrent` (square section), `radia.RacetrackCoil`, and
   `radia.BoxCurrent`. Each must achieve a documented FEM/Radia

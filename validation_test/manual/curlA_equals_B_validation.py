@@ -255,10 +255,10 @@ try:
 	gmsh_file = gmsh_dir / "verify_curl_A_equals_B_improved.msh"
 	from radia.gmsh_post_export import GmshPostExport
 	post = GmshPostExport(mesh)
-	post.add_vector_field("A_vector_potential", A_gf)
-	post.add_vector_field("curl_A", curl_A_gf)
-	post.add_vector_field("B_field", B_gf)
-	post.add_scalar_field("error_magnitude", error_magnitude)
+	post.AddVectorField("A_vector_potential", A_gf)
+	post.AddVectorField("curl_A", curl_A_gf)
+	post.AddVectorField("B_field", B_gf)
+	post.AddScalarField("error_magnitude", error_magnitude)
 	post.write(str(gmsh_file))
 	print(f"  [OK] GMSH file exported: {gmsh_file}")
 except Exception as e:

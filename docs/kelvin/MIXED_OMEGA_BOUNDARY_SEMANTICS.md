@@ -57,7 +57,7 @@ actual mesh vertex DOF to zero in each connected projection component. It
 does not add a mass penalty. `gauge_vertices` can select those zero-based
 mesh vertex numbers explicitly; otherwise the smallest vertex number in
 each component is used. The retired `gauge_epsilon` argument is no longer
-accepted by `project_source_total_hodge`. A different gauge must preserve
+accepted by `ProjectSourceTotalHodge`. A different gauge must preserve
 the projected gradient and the final physical field. The strict true-residual
 gate applies to the free rows. Returned gauge diagnostics also retain fixed-row
 reactions and the full residual, so a flux compatibility defect cannot be

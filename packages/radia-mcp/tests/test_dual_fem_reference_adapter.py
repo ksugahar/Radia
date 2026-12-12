@@ -1,5 +1,5 @@
 """Guards: the dual_fem_reference_estimate MCP tool is a thin adapter that
-passes its inputs to radia.dual_fem_delta.dual_bracket_reference unchanged and
+passes its inputs to radia.dual_fem_delta.DualBracketReference unchanged and
 propagates its ValueError instead of returning a verdict.
 Assumes: the radia numerical entry owns all input validation."""
 import sys
@@ -14,7 +14,7 @@ def _fake_radia(monkeypatch, entry):
     package = types.ModuleType("radia")
     package.__path__ = []
     module = types.ModuleType("radia.dual_fem_delta")
-    module.dual_bracket_reference = entry
+    module.DualBracketReference = entry
     monkeypatch.setitem(sys.modules, "radia", package)
     monkeypatch.setitem(sys.modules, "radia.dual_fem_delta", module)
 

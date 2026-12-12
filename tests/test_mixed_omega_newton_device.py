@@ -65,7 +65,7 @@ def _run(case, order, **options):
 def test_matching_trace_device_matches_the_direct_solve(order):
     """The linear entry of ``test_matching_trace_condensation_matches_multiplier_and_cg``, device against direct."""
     from netgen.occ import Box, Glue, OCCGeometry, Pnt, X
-    from radia.kelvin_solver import solve_magnetostatic_matching_trace_total_reduced_omega
+    from radia.kelvin_solver import SolveMagnetostaticMatchingTraceTotalReducedOmega
 
     reduced = Box(Pnt(-1, -1, -1), Pnt(0, 1, 1))
     reduced.mat("reduced")
@@ -85,8 +85,8 @@ def test_matching_trace_device_matches_the_direct_solve(order):
     common = dict(mu_r_by_material={"reduced": 1.0, "total": 2.0}, reduced_materials=("reduced",), total_materials=("total",),
                   interface_boundary="source_total_interface", order=order, dirichlet_boundary="norm_boundary")
     with ng.TaskManager():
-        direct = solve_magnetostatic_matching_trace_total_reduced_omega(mesh, source_h, trace, solver="direct", **common)
-        device = solve_magnetostatic_matching_trace_total_reduced_omega(mesh, source_h, trace, solver="cg", cg_preconditioner="bddc_h1amg",
+        direct = SolveMagnetostaticMatchingTraceTotalReducedOmega(mesh, source_h, trace, solver="direct", **common)
+        device = SolveMagnetostaticMatchingTraceTotalReducedOmega(mesh, source_h, trace, solver="cg", cg_preconditioner="bddc_h1amg",
                                                                         cg_tolerance=1.0e-12, Backend="gpu", **common)
     assert device["backend"] == "gpu", f"backend {device['backend']}, expected gpu"
     assert device["linear_residual_relative"] < 1.0e-9, f"true residual {device['linear_residual_relative']}"

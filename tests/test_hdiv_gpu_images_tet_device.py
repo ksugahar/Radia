@@ -161,10 +161,10 @@ def _tet_connected_ring(path, cells, fold, inner=0.03, outer=0.05, half=0.004):
 _STORED_P2 = """
 import sys
 import ngsolve as ng
-from radia.mesh_curve import load_vol, straight_curve_order
+from radia.mesh_curve import LoadNetgenVolumeMesh, StraightCurveOrder
 for source, target in zip(sys.argv[1::2], sys.argv[2::2]):
-    mesh = load_vol(source)
-    straight_curve_order(mesh, 2)
+    mesh = LoadNetgenVolumeMesh(source)
+    StraightCurveOrder(mesh, 2)
     mesh.ngmesh.Save(target)
 """
 
@@ -227,10 +227,10 @@ def _case(path, order, curve_order, terms, cuda):
     """CPU charge map and Gram, and the device arguments of the same mesh; the images are added to the geometry."""
     import ngsolve as ng
     from radia import hdiv_gpu
-    from radia.mesh_curve import load_vol
+    from radia.mesh_curve import LoadNetgenVolumeMesh
     with ng.TaskManager():
         setup = hdiv_gpu._prepare_device_components(path, order, cuda, aca=None, compression="dense", curve_order=curve_order)
-        mesh = load_vol(path)
+        mesh = LoadNetgenVolumeMesh(path)
         fes = ng.HDiv(mesh, order=order)
         B, gram, _ = _cpu_gram(fes, terms, 2 if curve_order == 2 else None)
     keys = _KEYS + (_CURVED_KEYS if curve_order == 2 else ())
@@ -286,11 +286,11 @@ def _plain(path, order, curve_order, cuda):
     """Device tables, CPU charge map and direct CPU Gram of a mesh, no image."""
     import ngsolve as ng
     from radia import hdiv_gpu
-    from radia.mesh_curve import load_vol
+    from radia.mesh_curve import LoadNetgenVolumeMesh
     from radia.vim._vim import build_charge_gram
     with ng.TaskManager():
         setup = hdiv_gpu._prepare_device_components(path, order, cuda, aca=None, compression="dense", curve_order=curve_order)
-        mesh = load_vol(path)
+        mesh = LoadNetgenVolumeMesh(path)
         B, gram, _ = build_charge_gram(ng.HDiv(mesh, order=order), eps=1e-10, curve_order=2 if curve_order == 2 else None,
                                        _materialize_mass=False, _build_hmatrix=False)
     return setup["charge_gram"], B, gram
@@ -556,9 +556,9 @@ def _cpu_equation(path, order, curve_order, terms, rhs):
     """The dense CPU equation of one image list on the device's mass rule E^T W E, IntegrationRule(TET, 2*max(6, 2p+2))."""
     import ngsolve as ng
     from scipy.sparse import coo_matrix, csr_matrix
-    from radia.mesh_curve import load_vol
+    from radia.mesh_curve import LoadNetgenVolumeMesh
     with ng.TaskManager():
-        mesh = load_vol(path)
+        mesh = LoadNetgenVolumeMesh(path)
         fes = ng.HDiv(mesh, order=order)
         B, gram, _ = _cpu_gram(fes, terms, 2 if curve_order == 2 else None)
         u, v = fes.TnT()
@@ -578,9 +578,9 @@ def _cpu_solve(path, order, curve_order, **kw):
     import radia
     from radia import vim
     radia._test_reset_registry()
-    from radia.mesh_curve import load_vol
+    from radia.mesh_curve import LoadNetgenVolumeMesh
     with ng.TaskManager():
-        mesh = load_vol(path)
+        mesh = LoadNetgenVolumeMesh(path)
         extra = dict(curve_order=2) if curve_order == 2 else {}
         result = radia.Solve(mesh, H_ext=ng.CF((0.0, 0.0, 1e5)), order=order, gram_eps=1e-10, tol=1e-11, **extra, **kw)
     return np.asarray(result["_m_coefficients"], dtype=np.float64), result

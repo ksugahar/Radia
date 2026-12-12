@@ -75,7 +75,7 @@ _DATA_SECTIONS = ("NodeData", "ElementData", "ElementNodeData")
 _MAX_DETAIL = 20  # cap per-issue detail strings so huge files stay readable
 
 # Beam-animation views are minted by this package (radia.gmsh_post_export
-# .export_particle_tracks_msh and gmsh particle_trace) with exactly this
+# .ExportParticleTracksGmshMesh and gmsh particle_trace) with exactly this
 # name prefix, so detecting them is deterministic -- no heuristic on the
 # data.  Every step of such a view carries an out-of-range SENTINEL on
 # the segments the beam has not reached yet; the raw max of the view is
@@ -1496,7 +1496,7 @@ def field_stats(msh_path: str | Path,
     min/max.  NaN/Inf values are counted (and excluded from the stats).
 
     Beam-animation views (``beam (<quantity>)``, minted by
-    ``export_particle_tracks_msh`` / ``particle_trace``) hide the
+    ``ExportParticleTracksGmshMesh`` / ``particle_trace``) hide the
     not-yet-flown segments behind an out-of-range sentinel, so their raw
     max is a rendering artefact and NOT physics.  Such a view is
     reported with ``beam_animation: true``, the detected ``sentinel``,

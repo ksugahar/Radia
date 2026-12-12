@@ -181,7 +181,7 @@ def _fake_device_staging(monkeypatch, calls, validate):
     fes = types.SimpleNamespace(ndof=10)
     ng = types.ModuleType("ngsolve")
     mesh_curve = types.ModuleType("radia.mesh_curve")
-    mesh_curve.load_vol = lambda path: calls.append("mesh") or "mesh"
+    mesh_curve.LoadNetgenVolumeMesh = lambda path: calls.append("mesh") or "mesh"
     ng.HDiv = lambda mesh, order: fes
     vim = types.ModuleType("radia.vim._vim")
     vim._prepare_gpu_charge_inputs = lambda *a, **k: calls.append("charge-staging")

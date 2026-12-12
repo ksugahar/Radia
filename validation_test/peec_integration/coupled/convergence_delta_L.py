@@ -125,12 +125,12 @@ def run_kelvin(maxh_wp, maxh_air, R_kelvin, fes_order=1):
     from ngsolve import (HCurl, H1, Periodic, BilinearForm, LinearForm,
                          GridFunction, curl, dx, TaskManager, VOL)
     from ngsolve import x, y, z
-    from kelvin_source import (biot_savart_A_at_points,
-                                B_s_at_obs_with_kelvin,
-                                kelvin_map_3d, kelvin_pullback_vector,
-                                is_in_kelvin_exterior_domain,
-                                line_integral_A_filaments,
-                                compute_back_reaction)
+    from kelvin_source import (BiotSavartVectorPotentialAtPoints,
+                                EvaluateKelvinMappedFluxDensityAtObservations,
+                                KelvinMapThreeDimensional, KelvinPullbackVector,
+                                IsInKelvinExteriorDomain,
+                                LineIntegralVectorPotentialFilaments,
+                                ComputeBackReaction)
 
     fil_paths = [make_coil_polyline()]
     fil_currents = [complex(I_TOTAL)]
@@ -143,17 +143,17 @@ def run_kelvin(maxh_wp, maxh_air, R_kelvin, fes_order=1):
 
     # --- A_s for line integral (HCurl, needed later) ---
     all_pts = np.array([mesh.vertices[v].point for v in range(nv)])
-    in_kelv = is_in_kelvin_exterior_domain(all_pts, kc, R_K)
+    in_kelv = IsInKelvinExteriorDomain(all_pts, kc, R_K)
     A_all = np.zeros((nv, 3), dtype=float)
     phys_idx = np.where(~in_kelv)[0]
     if len(phys_idx) > 0:
-        A_all[phys_idx] = biot_savart_A_at_points(
+        A_all[phys_idx] = BiotSavartVectorPotentialAtPoints(
             all_pts[phys_idx], fil_paths, fil_currents).real
     kelv_idx = np.where(in_kelv)[0]
     if len(kelv_idx) > 0:
-        r_phys = kelvin_map_3d(all_pts[kelv_idx], kc, R_K)
-        A_phys = biot_savart_A_at_points(r_phys, fil_paths, fil_currents)
-        A_all[kelv_idx] = kelvin_pullback_vector(
+        r_phys = KelvinMapThreeDimensional(all_pts[kelv_idx], kc, R_K)
+        A_phys = BiotSavartVectorPotentialAtPoints(r_phys, fil_paths, fil_currents)
+        A_all[kelv_idx] = KelvinPullbackVector(
             A_phys, all_pts[kelv_idx], kc, R_K).real
     fes_h1 = H1(mesh, order=1, dim=3)
     gf_h1_A = GridFunction(fes_h1)
@@ -169,7 +169,7 @@ def run_kelvin(maxh_wp, maxh_air, R_kelvin, fes_order=1):
     # This avoids the piecewise-constant curl error that corrupts the
     # Kelvin domain RHS.  B_s is evaluated analytically at vertices
     # (Biot-Savart + 2-form pullback) and projected into H1(dim=3).
-    B_all = B_s_at_obs_with_kelvin(
+    B_all = EvaluateKelvinMappedFluxDensityAtObservations(
         all_pts, fil_paths, fil_currents,
         kelvin_center=kc, R_kelvin=R_K)
     gf_h1_B = GridFunction(fes_h1)
@@ -219,8 +219,8 @@ def run_kelvin(maxh_wp, maxh_air, R_kelvin, fes_order=1):
             fes.FreeDofs(), inverse="sparsecholesky") * f.vec
 
     # Line integral (filaments are in the physical inner domain)
-    delta_phi = line_integral_A_filaments(gfu, mesh, fil_paths, n_quad=6)
-    back = compute_back_reaction(fil_currents, delta_phi, I_TOTAL)
+    delta_phi = LineIntegralVectorPotentialFilaments(gfu, mesh, fil_paths, n_quad=6)
+    back = ComputeBackReaction(fil_currents, delta_phi, I_TOTAL)
 
     return {
         'Delta_L': back['Delta_L'],

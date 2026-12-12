@@ -1812,7 +1812,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         try:
             from radia.gmsh_post_export import GmshPostExport
             post = GmshPostExport(wp_mesh, boundary=True)
-            post.add_scalar_field("q_surf_W_per_m2", q_per_dof)
+            post.AddScalarField("q_surf_W_per_m2", q_per_dof)
             post.write(args.msh_output)
             msh_file = args.msh_output
             progress("BEM", f"wp .msh written: {args.msh_output}")
@@ -2829,7 +2829,7 @@ def _export_coil_msh_viz(args, coil_data):
     try:
         from ngsolve import H1, GridFunction
         from ngsolve import TaskManager
-        from gmsh_post_export import save_vol_sol_pair, vol2msh
+        from gmsh_post_export import SaveNetgenVolumeMeshSolutionPair, vol2msh
 
         t0 = time.perf_counter()
         field_mesh = _build_coil_bbox_mesh(paths)
@@ -2841,7 +2841,7 @@ def _export_coil_msh_viz(args, coil_data):
 
         sol_B = os.path.join(base_dir, f"{stem}_B.sol").replace("\\", "/")
         vol_B = os.path.join(base_dir, f"{stem}_field.vol").replace("\\", "/")
-        save_vol_sol_pair(vol_B, sol_B, field_mesh.ngmesh, gf_B)
+        SaveNetgenVolumeMeshSolutionPair(vol_B, sol_B, field_mesh.ngmesh, gf_B)
         vol2msh(out_msh, vol_B, [
             {"sol": sol_B, "fes": "H1", "fes_order": 1, "fes_dim": 3,
              "name": "B", "ncomp": 3},
@@ -2856,10 +2856,10 @@ def _export_coil_msh_viz(args, coil_data):
     # ---- 1D filament polylines + |I| ---------------------------------
     filament_msh = ""
     try:
-        from radia.gmsh_post_export import export_filaments_msh
+        from radia.gmsh_post_export import ExportFilamentsGmshMesh
         fil_msh_path = os.path.join(base_dir,
                                      f"{stem}_filaments.msh").replace("\\", "/")
-        export_filaments_msh(paths, fil_msh_path, currents=I_fil,
+        ExportFilamentsGmshMesh(paths, fil_msh_path, currents=I_fil,
                               label="filament")
         filament_msh = fil_msh_path
         progress("VIZ", f"wrote {os.path.basename(fil_msh_path)} "

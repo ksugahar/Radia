@@ -753,8 +753,8 @@ from radia.gmsh_post_export import GmshPostExport
 
 # BEM/FEM surface visualization
 post = GmshPostExport(mesh, boundary=True)  # BND from volume mesh
-post.add_field("|J|", node_J, ncomp=1)      # per-vertex scalar
-post.add_vector_field("J", gf_J)            # vector field
+post.AddField("|J|", node_J, ncomp=1)      # per-vertex scalar
+post.AddVectorField("J", gf_J)            # vector field
 post.write("results.msh")                   # v4.2 lab standard
 ```
 
@@ -1518,7 +1518,7 @@ decreasing exactness -- always prefer the highest one that applies:
    the orbit scale against the mesh by hand.  For tracks computed on
    the radia side (rad.Field exact open-boundary fields via
    radia.particle_tracking.TrackLorentzInitialValueProblem), write them with
-   radia.gmsh_post_export.export_particle_tracks_msh and render the
+   radia.gmsh_post_export.ExportParticleTracksGmshMesh and render the
    .msh together with the coil STEP (merge_files) -- same views
    (time / speed / kinetic energy / v arrows), solver-grade fields.
 
@@ -1667,7 +1667,7 @@ field.msh) is one headless call:
   the overlay bbox before trusting a composite figure.
 
 PEEC filaments are first-class data via
-``radia.gmsh_post_export.export_filaments_msh`` (per-filament
+``radia.gmsh_post_export.ExportFilamentsGmshMesh`` (per-filament
 physical groups, element tags offset so sibling merges never drop
 lines):
 
@@ -1682,7 +1682,7 @@ lines):
   gmsh_modulus_phase for amplitude/phase maps.
 
 A SOLVED PEEC circuit goes straight to a picture -- no hand-assembled
-polylines -- through ``export_peec_topology_msh`` (the
+polylines -- through ``ExportPEECTopologyGmshMesh`` (the
 ``build_topology()`` dict + branch currents) or its one-hop wrapper
 ``PEECCircuitSolver.export_gmsh(msh, freq, port_currents)``:
 

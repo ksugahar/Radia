@@ -307,10 +307,10 @@ def export_coil_to_gmsh(coil, filename_base, num_segments=60):
         (coil_points[index].tolist(), coil_points[index + 1].tolist())
         for index in range(num_segments)
     ]
-    from radia.gmsh_post_export import export_filaments_msh
+    from radia.gmsh_post_export import ExportFilamentsGmshMesh
 
     coil_msh = f"{filename_base}_coil.msh"
-    export_filaments_msh([segments], coil_msh, label="coil_centerline")
+    ExportFilamentsGmshMesh([segments], coil_msh, label="coil_centerline")
     print("\nGMSH export complete:")
     print(f"  Coil centerline: {coil_msh}")
     print("\nOpen this file in GMSH for visualization.")

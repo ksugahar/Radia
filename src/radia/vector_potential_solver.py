@@ -1701,8 +1701,8 @@ class VectorPotentialSolver:
             return HCurl(
                 self.mesh, order=self.order, dirichlet=boundary, nograds=True)
 
-        from radia.kelvin_identify_ngsolve import has_kelvin_identification
-        if not has_kelvin_identification(self.mesh):
+        from radia.kelvin_identify_ngsolve import HasKelvinIdentification
+        if not HasKelvinIdentification(self.mesh):
             raise RuntimeError(
                 "Kelvin HCurl requires kelvin_int/kelvin_ext point "
                 "identifications in the .vol mesh"

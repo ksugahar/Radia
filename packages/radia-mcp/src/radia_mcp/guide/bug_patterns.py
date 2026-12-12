@@ -274,7 +274,7 @@ PATTERNS: list[dict] = [
                       "iface->id_from_handle() on that default handle "
                       "MATERIALISES the group as a real database entry "
                       "with id ~ K+1.  Source: MeshData.cpp::"
-                      "extract_elements / _sidesets / _nodesets.",
+                      "ExtractElements / _sidesets / _nodesets.",
         "detection": "tests/cubit/test_export_no_phantom_block.py "
                      "(state-snapshot diff before/after export). "
                      "cubit-smoke-test also exercises the round-trip.",

@@ -4,7 +4,7 @@ import pytest
 import ngsolve as ng
 from netgen.occ import Box, Glue, OCCGeometry, Pnt, Z
 from radia.kelvin_solver import (
-    solve_magnetostatic_matching_trace_total_reduced_omega as condensed,
+    SolveMagnetostaticMatchingTraceTotalReducedOmega as condensed,
     solve_magnetostatic_mixed_total_reduced_omega_kelvin as multiplier,
 )
 

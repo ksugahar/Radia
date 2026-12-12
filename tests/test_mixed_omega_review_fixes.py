@@ -51,13 +51,13 @@ def test_a_cg_solve_that_ran_out_of_iterations_raises():
     """Finding 3: hitting maxiter is a failure, not a result."""
     from radia.kelvin_solver import (
         LinearSolveNotConverged,
-        solve_magnetostatic_matching_trace_total_reduced_omega,
+        SolveMagnetostaticMatchingTraceTotalReducedOmega,
     )
 
     mesh, source_h, trace, args = _matching_trace_case()
     with ng.TaskManager():
         with pytest.raises(LinearSolveNotConverged, match="did not converge") as info:
-            solve_magnetostatic_matching_trace_total_reduced_omega(
+            SolveMagnetostaticMatchingTraceTotalReducedOmega(
                 mesh, source_h, trace, cg_max_iterations=1, **args)
     residual = info.value.residual
     assert residual["free_dofs"]["relative"] > residual["accepted_below"]
@@ -66,11 +66,11 @@ def test_a_cg_solve_that_ran_out_of_iterations_raises():
 
 def test_a_converged_cg_solve_records_the_bar_it_cleared():
     """Finding 3, the other direction: a real solve still passes, and says how."""
-    from radia.kelvin_solver import solve_magnetostatic_matching_trace_total_reduced_omega
+    from radia.kelvin_solver import SolveMagnetostaticMatchingTraceTotalReducedOmega
 
     mesh, source_h, trace, args = _matching_trace_case()
     with ng.TaskManager():
-        result = solve_magnetostatic_matching_trace_total_reduced_omega(
+        result = SolveMagnetostaticMatchingTraceTotalReducedOmega(
             mesh, source_h, trace, **args)
     residual = result["linear_residual"]
     assert math.isfinite(result["linear_residual_relative"])

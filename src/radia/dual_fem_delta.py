@@ -6,7 +6,7 @@ from math import isfinite, pi, prod, sqrt
 from time import perf_counter
 
 
-def evaluate_delta(mesh, h_a, h_omega, permeability, applied_h, susceptibility,
+def EvaluateDelta(mesh, h_a, h_omega, permeability, applied_h, susceptibility,
                    *, iron, air, kelvin, integration_order):
     """Evaluate the complementary moment gap and field-energy defect in joules.
 
@@ -112,7 +112,7 @@ def ellipsoid_delta_series(*, orders=(2, 3, 4), curve_order=2,
     mesh_digest = None
     if vol_path:
         from pathlib import Path
-        from radia.kelvin_identify_ngsolve import add_kelvin_identification, has_kelvin_identification
+        from radia.kelvin_identify_ngsolve import AddKelvinIdentification, HasKelvinIdentification
 
         path = Path(vol_path)
         if path.suffix.lower() != ".vol" or not path.is_file():
@@ -125,8 +125,8 @@ def ellipsoid_delta_series(*, orders=(2, 3, 4), curve_order=2,
             raise ValueError("Expected an affine iron/air/kelvin mesh with at most 16000 elements")
         if set(mesh.GetBoundaries()) != {"iron_air", "kelvin_int", "kelvin_ext"}:
             raise ValueError("Expected only iron_air, kelvin_int and kelvin_ext boundaries")
-        if not has_kelvin_identification(mesh):
-            pairs = add_kelvin_identification(mesh, offset, point_tolerance=1e-9)
+        if not HasKelvinIdentification(mesh):
+            pairs = AddKelvinIdentification(mesh, offset, point_tolerance=1e-9)
             if pairs["n_unmatched"]:
                 raise ValueError("Unmatched Kelvin vertices in affine mesh")
             mesh = ng.Mesh(mesh.ngmesh)
@@ -209,7 +209,7 @@ def _solve_ellipsoid(mesh, axes, direction, radius, offset, order, mu_r,
 
     started = perf_counter()
     iron_region = mesh.Materials("iron")
-    result = evaluate_delta(
+    result = EvaluateDelta(
         mesh, vector.get_H(), omega["H_cf"], omega["mu_cf"], source, mu_r - 1,
         iron=iron_region, air=mesh.Materials("air"), kelvin=mesh.Materials("kelvin"),
         integration_order=integration_order)
@@ -282,7 +282,7 @@ def _exact_value(raw):
         raise ValueError(f"cannot check the exact value of {type(raw).__name__} bound") from None
 
 
-def dual_bracket_reference(levels, coarse=None, convergence_fraction=0.1):
+def DualBracketReference(levels, coarse=None, convergence_fraction=0.1):
     """Freeze a reference value from converged lower/upper dual bounds.
 
     ``levels`` lists refinement levels from coarse to fine, each a mapping with

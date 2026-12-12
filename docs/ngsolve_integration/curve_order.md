@@ -46,13 +46,13 @@ The borrowed geometry need not come from a loaded file: a CSG or OCC
 `GenerateMesh` earlier in the process is borrowed the same way, and curving a
 CAD-free mesh onto a borrowed CSG geometry can crash the process (access
 violation inside `Curve`). Radia's own path loads (the HDiv device prepare and
-`soft_iron_from_vol`) therefore use `radia.mesh_curve.load_vol(path)`, which
+`soft_iron_from_vol`) therefore use `radia.mesh_curve.LoadNetgenVolumeMesh(path)`, which
 keeps an attached geometry only for an OCC archive restored as `OCCGeometry`, so
 the mesh depends only on the file. A CSG geometry is never kept: Netgen's
 fallback for a tail it does not restore (even one that only starts like
 `csgsurfaces`) is an object of the same class, indistinguishable from a real
 CSG restore. A caller that loads a `.vol` itself uses
-`load_vol` as well (lint rule `radia-vol-mesh-into-curved-route`).
+`LoadNetgenVolumeMesh` as well (lint rule `radia-vol-mesh-into-curved-route`).
 
 ## Where curvature can come from
 
@@ -61,11 +61,11 @@ Curvature is a property of how the mesh was made, not something added later:
 | Mesh source | Higher geometry order later |
 | --- | --- |
 | Netgen/OCC `GenerateMesh` in this process | yes: `Curve(p)` onto its own CAD |
-| Netgen/OCC `.vol` that embeds its CAD | yes, explicitly: `ensure_curve_order` (OCC only, with vertex, box and measure checks) |
+| Netgen/OCC `.vol` that embeds its CAD | yes, explicitly: `EnsureCurveOrder` (OCC only, with vertex, box and measure checks) |
 | Netgen CSG `.vol` | no: save it after `Curve(p)` in the producing process |
 | Cubit model, in the Cubit session that meshed it | yes: `radia_mcp.cubit.vol_mesh.mesh_from_cubit` builds the mesh in memory and `vol_mesh.curve(mesh, p)` curves it again at any order 1-5 (model check, geometric refit, periodic copy); never `mesh.Curve(p)` |
 | Cubit `.vol` saved at order `p` (`cubit_to_netgen.build(order=p).Save(...)`, no CAD in the file) | no: the loaded file keeps order `p`; curve the in-memory mesh or export again at the order needed |
-| structured or hand-built mesh (no CAD) | only a straight map, explicitly: `straight_curve_order(mesh, p)` |
+| structured or hand-built mesh (no CAD) | only a straight map, explicitly: `StraightCurveOrder(mesh, p)` |
 
 No Radia route curves a mesh. The routes that take a mesh object
 (`radia.Solve`, `radia.MagnetizationSource`, `radia.SolveHysteresis on SoftIron`) and the
@@ -75,13 +75,13 @@ staging, which reopens the `.vol` itself, likewise refuses a stored order other
 than the requested one (`ValueError`) and never curves. A mesh carries no
 reliable provenance (`GetGeometry()` returns the same object for an embedded
 CAD and for one borrowed from another mesh of the process), so curving happens
-where the CAD lives: `Curve(p)` right after `GenerateMesh`, `ensure_curve_order`
+where the CAD lives: `Curve(p)` right after `GenerateMesh`, `EnsureCurveOrder`
 for a Netgen/OCC `.vol`, and for Cubit the export order or `vol_mesh.curve` in the Cubit session. A stored order that is
-high enough is used as it is. `load_vol` also refuses a file that changed
+high enough is used as it is. `LoadNetgenVolumeMesh` also refuses a file that changed
 between its provenance read and the load.
 
 A flat model that needs a P2 map, for example to use the curved kernel or to
-carry an analytic `SetDeformation`, calls `straight_curve_order(mesh, 2)`: it
+carry an analytic `SetDeformation`, calls `StraightCurveOrder(mesh, 2)`: it
 detaches any attached geometry, own or borrowed, and raises the order of the
 current straight map, which is exact only for flat geometry.
 
@@ -89,7 +89,7 @@ current straight map, which is exact only for flat geometry.
 
 1. **Never call `Mesh.Curve` on a loaded `.vol`.** The stored order is already
    used. If a higher order is required, call
-   `radia.mesh_curve.ensure_curve_order(mesh, order, vol_path=path)` inside the
+   `radia.mesh_curve.EnsureCurveOrder(mesh, order, vol_path=path)` inside the
    caller's `TaskManager`. It keeps a sufficient stored order (`"kept"` does not
    re-examine the geometry), takes the CAD provenance from the file because
    `GetGeometry()` cannot tell embedded from borrowed geometry (an OCC archive
@@ -115,7 +115,7 @@ current straight map, which is exact only for flat geometry.
    geometry order next to the field (e.g. `geometry_curve_order` in the result
    JSON) and check `GetCurveOrder()` against it when reading.
 5. **`GetCurveOrder()` is not evidence.** After any change of geometry order,
-   compare boundary area and volume before and after (`mesh_measures`).
+   compare boundary area and volume before and after (`MeshMeasures`).
 6. **Use the geometry order the method needs.** FE order and geometry order
    are independent. Curved boundaries that the method relies on need a curved
    geometry (the Kelvin shell agreed with a 2D axisymmetric reference to about
@@ -155,12 +155,12 @@ mesh's element maps; this is not implemented for the P1 loop extension.
 | `curve-without-export-vol` (cubit lint) | MODERATE | `.Curve(p>=2)` without a curved Cubit export or an in-memory Cubit mesh |
 
 The `.vol` rule cannot see `Mesh(vol_file)` with a variable whose value comes
-from a function argument; route such code through `ensure_curve_order`.
+from a function argument; route such code through `EnsureCurveOrder`.
 
 ## Known places still to review
 
 These call `Curve` on meshes that may have been loaded; they were not changed
-together with this page and should move to `ensure_curve_order`:
+together with this page and should move to `EnsureCurveOrder`:
 
 - `packages/radia-mcp/.../vol2d_scalar.py`, `vol2d_thermal.py`,
   `vol2d_circuit.py` (`mesh.Curve(order)` after loading a `.vol`),

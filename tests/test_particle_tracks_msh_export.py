@@ -1,4 +1,4 @@
-"""export_particle_tracks_msh: Lorentz tracks -> GMSH line elements.
+"""ExportParticleTracksGmshMesh: Lorentz tracks -> GMSH line elements.
 
 The fixture track is the CLOSED-FORM uniform-B orbit from
 radia.particle_tracking._uniform_magnetic_trajectory (numpy only, no
@@ -18,7 +18,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from radia.gmsh_post_export import export_particle_tracks_msh  # noqa: E402
+from radia.gmsh_post_export import ExportParticleTracksGmshMesh  # noqa: E402
 from radia.particle_tracking import (  # noqa: E402
     ParticleSpecies,
     _uniform_magnetic_trajectory,
@@ -49,7 +49,7 @@ def _circle_track(n=65, voltage=100.0, bz=1.0e-3):
 def test_exports_circle_track_with_all_views(tmp_path):
     track = _circle_track()
     out = tmp_path / "orbit.msh"
-    summary = export_particle_tracks_msh(track, out)
+    summary = ExportParticleTracksGmshMesh(track, out)
     assert out.is_file()
     assert summary["n_tracks"] == 1
     assert summary["per_track_segments"] == [64]
@@ -69,7 +69,7 @@ def test_two_tracks_become_two_groups_and_stride_decimates(tmp_path):
     t0 = _circle_track(n=101)
     t1 = _circle_track(n=11, bz=2.0e-3)
     out = tmp_path / "pair.msh"
-    summary = export_particle_tracks_msh([t0, t1], out, stride=10)
+    summary = ExportParticleTracksGmshMesh([t0, t1], out, stride=10)
     # 101 samples / stride 10 -> keep 0,10,...,100 = 11 points = 10 segs
     assert summary["per_track_segments"] == [10, 1]
     assert summary["n_tracks"] == 2
@@ -85,7 +85,7 @@ def test_gmsh_round_trip_geometry_and_views(tmp_path):
     voltage, bz = 100.0, 1.0e-3
     track = _circle_track(voltage=voltage, bz=bz)
     out = tmp_path / "orbit.msh"
-    export_particle_tracks_msh(track, out)
+    ExportParticleTracksGmshMesh(track, out)
 
     gmsh.initialize(["-noconfig"])
     try:
@@ -152,7 +152,7 @@ def _beam_steps(msh_path):
 def test_trail_animation_grows_monotonically(tmp_path):
     track = _circle_track(n=41)
     out = tmp_path / "beam.msh"
-    summary = export_particle_tracks_msh(track, out, animation_frames=8,
+    summary = ExportParticleTracksGmshMesh(track, out, animation_frames=8,
                                          animation_color="energy")
     anim = summary["animation"]
     assert anim["n_steps"] == 8
@@ -192,7 +192,7 @@ def test_time_coloured_beam_sentinel_scales_with_the_data(tmp_path):
     """
     track = _circle_track(n=41)
     out = tmp_path / "beam_time.msh"
-    summary = export_particle_tracks_msh(track, out, animation_frames=6,
+    summary = ExportParticleTracksGmshMesh(track, out, animation_frames=6,
                                          animation_color="time")
     anim = summary["animation"]
     lo, hi = anim["color_range"]
@@ -216,7 +216,7 @@ def test_time_coloured_beam_sentinel_scales_with_the_data(tmp_path):
 def test_comet_animation_keeps_a_moving_window(tmp_path):
     track = _circle_track(n=101)
     out = tmp_path / "comet.msh"
-    summary = export_particle_tracks_msh(
+    summary = ExportParticleTracksGmshMesh(
         track, out, animation_frames=10, animation_mode="comet",
         comet_window=0.2, animation_color="time")
     steps = _beam_steps(out)
@@ -232,15 +232,15 @@ def test_animation_rejects_invalid_controls(tmp_path):
     track = _circle_track(n=11)
     out = tmp_path / "bad.msh"
     with pytest.raises(ValueError, match="animation_frames"):
-        export_particle_tracks_msh(track, out, animation_frames=-1)
+        ExportParticleTracksGmshMesh(track, out, animation_frames=-1)
     with pytest.raises(ValueError, match="animation_mode"):
-        export_particle_tracks_msh(track, out, animation_frames=4,
+        ExportParticleTracksGmshMesh(track, out, animation_frames=4,
                                    animation_mode="warp")
     with pytest.raises(ValueError, match="animation_color"):
-        export_particle_tracks_msh(track, out, animation_frames=4,
+        ExportParticleTracksGmshMesh(track, out, animation_frames=4,
                                    animation_color="charge")
     with pytest.raises(ValueError, match="comet_window"):
-        export_particle_tracks_msh(track, out, animation_frames=4,
+        ExportParticleTracksGmshMesh(track, out, animation_frames=4,
                                    animation_mode="comet",
                                    comet_window=1.5)
 
@@ -248,15 +248,15 @@ def test_animation_rejects_invalid_controls(tmp_path):
 def test_rejects_non_track_inputs(tmp_path):
     out = tmp_path / "bad.msh"
     with pytest.raises(ValueError, match="track dict"):
-        export_particle_tracks_msh(42, out)
+        ExportParticleTracksGmshMesh(42, out)
     with pytest.raises(ValueError, match="at least one track"):
-        export_particle_tracks_msh([], out)
+        ExportParticleTracksGmshMesh([], out)
     with pytest.raises(ValueError, match="schema"):
-        export_particle_tracks_msh({"schema": "something-else/v1"}, out)
+        ExportParticleTracksGmshMesh({"schema": "something-else/v1"}, out)
     track = _circle_track()
     del track["velocity_m_s"]
     with pytest.raises(ValueError, match="missing keys"):
-        export_particle_tracks_msh(track, out)
+        ExportParticleTracksGmshMesh(track, out)
 
 
 def test_rejects_inconsistent_and_degenerate_tracks(tmp_path):
@@ -264,13 +264,13 @@ def test_rejects_inconsistent_and_degenerate_tracks(tmp_path):
     track = _circle_track()
     track["kinetic_energy_j"] = track["kinetic_energy_j"][:-1]
     with pytest.raises(ValueError, match="inconsistent sample counts"):
-        export_particle_tracks_msh(track, out)
+        ExportParticleTracksGmshMesh(track, out)
 
     frozen = _circle_track(n=5)
     frozen["position_m"] = [[0.0, 0.0, 0.0]] * 5
     with pytest.raises(ValueError, match="never moved"):
-        export_particle_tracks_msh(frozen, out)
+        ExportParticleTracksGmshMesh(frozen, out)
 
     short = _circle_track(n=3)
     with pytest.raises(ValueError, match="stride"):
-        export_particle_tracks_msh(short, out, stride=0)
+        ExportParticleTracksGmshMesh(short, out, stride=0)

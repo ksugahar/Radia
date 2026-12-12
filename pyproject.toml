@@ -116,7 +116,7 @@ Issues = "https://github.com/ksugahar/Radia/issues"
 # headless calc_*.py and DesignSpec contracts.
 # check-vol: the standalone .vol checker (radia.vol_check, no Cubit needed).
 # Cubit MCP, plugin and GUI install: radia-mcp package (pip install "radia-mcp[cubit]")
-check-vol = "radia.vol_check:main"
+check-vol = "radia.vol_check:Main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

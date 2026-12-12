@@ -511,7 +511,7 @@ intended canonical use:
                                 dirichlet="axis|axis_ext",
                                 dirichlet_bbnd="GND"))
       mu_factor = KelvinPermeabilityFactor(center=z_off, radius=R_K, symmetry="axisym", coefficient=True)
-      mu_cf     = build_material_cf(mesh, MU0, mu_factor,
+      mu_cf     = BuildMaterialCoefficientFunction(mesh, MU0, mu_factor,
                                     outer_keyword="kelvin")
 
   Verified on Cu sphere R=10 mm (Stoll Bessel ground truth):
@@ -634,7 +634,7 @@ from radia.axifem import (
 )
 from radia_mcp.cubit.kelvin import add_kelvin_2d_axisym
 from radia.kelvin_source import (
-    KelvinPermeabilityFactor, build_material_cf,
+    KelvinPermeabilityFactor, BuildMaterialCoefficientFunction,
 )
 
 # 1. Build interior half-disc on x >= 0:
@@ -668,7 +668,7 @@ fes = Periodic(H1Henrotte(
 #    "kelvin" region (NOTE the helper returns mu_factor, not nu_factor;
 #    AxiHenrotteStiffnessBFI multiplies by mu, not nu).
 mu_factor = KelvinPermeabilityFactor(center=5 * R_K, radius=R_K, symmetry="axisym", coefficient=True)
-mu_cf = build_material_cf(mesh, MU0, mu_factor, outer_keyword="kelvin")
+mu_cf = BuildMaterialCoefficientFunction(mesh, MU0, mu_factor, outer_keyword="kelvin")
 sigma_cf = mesh.MaterialCF({"conductor": SIGMA_CU}, default=0.0)
 
 # 5. Assemble K and M.  check_unused=False is required because the

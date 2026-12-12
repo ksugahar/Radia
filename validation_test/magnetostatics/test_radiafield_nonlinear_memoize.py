@@ -30,7 +30,7 @@ def _nonlinear_case_data():
         "source_load_tests", Path(__file__).resolve().parents[2] / "tests" / "test_mixed_omega_source_load.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    from radia.kelvin_solver import project_source_total_hodge, project_source_interface_potential
+    from radia.kelvin_solver import ProjectSourceTotalHodge, project_source_interface_potential
 
     mesh = module._mesh(0.5)
     from netgen.meshing import Element0D
@@ -46,7 +46,7 @@ def _nonlinear_case_data():
     mu0 = 4.0e-7 * np.pi
     table = ((0.0, 0.0), (500.0, 500.0 * mu0 * 2000.0), (2.0e3, 1.4), (8.0e3, 2.0), (4.0e4, 2.4))
     with ng.TaskManager():
-        hodge = project_source_total_hodge(mesh, source, ("total",), order=2)
+        hodge = ProjectSourceTotalHodge(mesh, source, ("total",), order=2)
         potential = hodge["potential"]
     return mesh, source, potential, hodge["harmonic_field"], table
 

@@ -12,7 +12,7 @@ import ngsolve as ng
 import pytest
 from netgen.occ import Box, OCCGeometry, Pnt
 
-from radia.nastran_export import main, write_nastran_bdf
+from radia.nastran_export import Main, WriteNASTRANBulkDataFile
 
 pytestmark = pytest.mark.usefixtures("ngsolve_taskmanager")
 
@@ -40,7 +40,7 @@ def _cards(text):
 
 def test_second_order_cards_reference_written_grids(tmp_path):
     out = tmp_path / "box.bdf"
-    info = write_nastran_bdf(_box(), out, order=2)
+    info = WriteNASTRANBulkDataFile(_box(), out, order=2)
     text = out.read_text()
     grids = {int(m) for m in re.findall(r"^GRID\*\s+(\d+)", text, re.M)}
     assert len(grids) == info["n_grid"] == info["n_vertices"] + info["n_mid_edge"]
@@ -56,20 +56,20 @@ def test_second_order_cards_reference_written_grids(tmp_path):
 
 def test_order_two_needs_a_curved_mesh(tmp_path):
     with pytest.raises(ValueError, match="curve order 1"):
-        write_nastran_bdf(_box(curve=1), tmp_path / "x.bdf", order=2)
+        WriteNASTRANBulkDataFile(_box(curve=1), tmp_path / "x.bdf", order=2)
     assert not (tmp_path / "x.bdf").exists()
 
 
 def test_unsupported_order_and_existing_output(tmp_path):
     mesh = _box()
     with pytest.raises(ValueError, match="order must be 1 or 2"):
-        write_nastran_bdf(mesh, tmp_path / "x.bdf", order=3)
+        WriteNASTRANBulkDataFile(mesh, tmp_path / "x.bdf", order=3)
     out = tmp_path / "y.bdf"
     out.write_text("keep")
     with pytest.raises(FileExistsError):
-        write_nastran_bdf(mesh, out, order=2)
+        WriteNASTRANBulkDataFile(mesh, out, order=2)
     assert out.read_text() == "keep"
-    write_nastran_bdf(mesh, out, order=2, overwrite=True)
+    WriteNASTRANBulkDataFile(mesh, out, order=2, overwrite=True)
     assert out.read_text().startswith("$ Nastran BDF")
 
 
@@ -81,7 +81,7 @@ def test_deformed_mesh_is_refused(tmp_path):
     mesh.SetDeformation(gf)
     try:
         with pytest.raises(ValueError, match="does not pass through its vertex"):
-            write_nastran_bdf(mesh, tmp_path / "deformed.bdf", order=2)
+            WriteNASTRANBulkDataFile(mesh, tmp_path / "deformed.bdf", order=2)
     finally:
         mesh.UnsetDeformation()
     assert not (tmp_path / "deformed.bdf").exists()
@@ -106,16 +106,16 @@ def test_torn_mesh_is_refused(tmp_path, monkeypatch):
         return nodes, 1e-3
     monkeypatch.setattr(ne, "_merge_mid_edges", torn)
     with pytest.raises(ValueError, match="shared mid-edge nodes disagree"):
-        write_nastran_bdf(_box(), tmp_path / "torn.bdf", order=2)
+        WriteNASTRANBulkDataFile(_box(), tmp_path / "torn.bdf", order=2)
     assert not (tmp_path / "torn.bdf").exists()
 
 
 def test_cli_reports_refusals_with_exit_2(tmp_path, capsys):
     vol = tmp_path / "straight.vol"
     _box(curve=1).ngmesh.Save(str(vol))
-    assert main([str(vol), str(tmp_path / "o.bdf"), "--order", "2"]) == 2
+    assert Main([str(vol), str(tmp_path / "o.bdf"), "--order", "2"]) == 2
     assert "curve order 1" in capsys.readouterr().err
-    assert main([str(vol), str(tmp_path / "o.bdf")]) == 0
+    assert Main([str(vol), str(tmp_path / "o.bdf")]) == 0
 
 
 def test_a_file_that_appears_late_is_not_replaced(tmp_path, monkeypatch):
@@ -134,7 +134,7 @@ def test_a_file_that_appears_late_is_not_replaced(tmp_path, monkeypatch):
 
     monkeypatch.setattr(ne.os, "link", publish_after_competitor)
     with pytest.raises(FileExistsError):
-        write_nastran_bdf(_box(), out, order=2)
+        WriteNASTRANBulkDataFile(_box(), out, order=2)
     assert out.read_text() == "someone else"
     assert sorted(p.name for p in tmp_path.iterdir()) == ["late.bdf"]
 
@@ -145,7 +145,7 @@ def test_labels_are_written_as_ascii_comments(tmp_path):
     box.mat("鉄心\nPSOLID")
     mesh = ng.Mesh(OCCGeometry(box).GenerateMesh(maxh=0.6))
     out = tmp_path / "u.bdf"
-    write_nastran_bdf(mesh, out, order=1)
+    WriteNASTRANBulkDataFile(mesh, out, order=1)
     text = out.read_bytes().decode("ascii")
     assert r"$ material \u9244\u5fc3\u000aPSOLID" in text, text[-300:]
     assert sum(line.startswith("PSOLID") for line in text.splitlines()) == 1
@@ -162,7 +162,7 @@ def test_failed_overwrite_keeps_the_old_file_and_no_stage(tmp_path, monkeypatch)
         raise OSError("replace failed")
     monkeypatch.setattr(ne.os, "replace", fail)
     with pytest.raises(OSError, match="replace failed"):
-        write_nastran_bdf(_box(), out, order=2, overwrite=True)
+        WriteNASTRANBulkDataFile(_box(), out, order=2, overwrite=True)
     assert out.read_text() == "old"
     assert sorted(p.name for p in tmp_path.iterdir()) == ["keep.bdf"]
 

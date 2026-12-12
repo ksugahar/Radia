@@ -149,7 +149,7 @@ def test_total_hodge_default_matches_response_and_overorder_is_diagnostic(monkey
     def project(*args, **kwargs):
         orders.append(kwargs['order'])
         return dict(potential=0, harmonic_field=0, relative_harmonic_norm=0., bonus_intorder=3)
-    monkeypatch.setattr(ks, 'project_source_total_hodge', project)
+    monkeypatch.setattr(ks, 'ProjectSourceTotalHodge', project)
     monkeypatch.setattr(ks, 'solve_magnetostatic_mixed_total_reduced_omega_kelvin', lambda *args, **kwargs: {})
     result = solve_static_electromagnet_mixed_total_reduced_omega(
         mesh, 0, domain=domain, kelvin_radius=1, kelvin_offset=(0,0,0), order=1,

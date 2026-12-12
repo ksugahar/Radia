@@ -258,14 +258,14 @@ def _gmsh_export(
     msh = root / f"{basename}.msh"
     post = GmshPostExport(mesh)
     if complex_field:
-        post.add_scalar_field("primary_real", gfu.real)
-        post.add_scalar_field("primary_magnitude", sqrt((gfu * Conj(gfu)).real))
+        post.AddScalarField("primary_real", gfu.real)
+        post.AddScalarField("primary_magnitude", sqrt((gfu * Conj(gfu)).real))
         field_real = field.real
     else:
-        post.add_scalar_field("primary", gfu)
+        post.AddScalarField("primary", gfu)
         field_real = field
-    post.add_scalar_field("field_magnitude", sqrt(InnerProduct(field_real, field_real)))
-    post.add_vector_field(
+    post.AddScalarField("field_magnitude", sqrt(InnerProduct(field_real, field_real)))
+    post.AddVectorField(
         "field_vector",
         CoefficientFunction((field_real[0], field_real[1], 0.0)),
     )

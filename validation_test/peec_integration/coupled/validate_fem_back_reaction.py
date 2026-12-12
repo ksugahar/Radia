@@ -153,8 +153,8 @@ def make_volume_mesh(maxh_wp=0.004, maxh_air=0.025):
 
 def project_A_s(mesh, fil_paths, fil_currents):
     """Biot-Savart A_s -> HCurl GridFunction (real-only thin wrapper)."""
-    from kelvin_source import project_A_s_to_hcurl
-    return project_A_s_to_hcurl(mesh, fil_paths, fil_currents,
+    from kelvin_source import ProjectKelvinMappedVectorPotentialToHCurl
+    return ProjectKelvinMappedVectorPotentialToHCurl(mesh, fil_paths, fil_currents,
                                 is_complex=False)
 
 
@@ -263,8 +263,8 @@ def solve_reduced_A_ferrite(mu_r_wp):
 
 def run_ferrite(mu_r_wp=100.0):
     from ngsolve import curl, CF
-    from kelvin_source import (line_integral_A_filaments,
-                                compute_back_reaction)
+    from kelvin_source import (LineIntegralVectorPotentialFilaments,
+                                ComputeBackReaction)
 
     print(f"\n{'='*60}")
     print(f"  FERRITE: mu_r={mu_r_wp}, sigma=0")
@@ -307,8 +307,8 @@ def run_ferrite(mu_r_wp=100.0):
           f"L_air={L_air_B*1e9:.4f}, Delta_L={Delta_L_B*1e9:.4f} nH")
 
     # Method C: line integral
-    delta_phi = line_integral_A_filaments(gfu, mesh, fil_paths, n_quad=4)
-    back = compute_back_reaction(fil_currents, delta_phi, I_TOTAL)
+    delta_phi = LineIntegralVectorPotentialFilaments(gfu, mesh, fil_paths, n_quad=4)
+    back = ComputeBackReaction(fil_currents, delta_phi, I_TOTAL)
     Delta_L_C = back['Delta_L']
     print(f"  [C] Line:    Delta_L={Delta_L_C*1e9:.4f} nH")
 
@@ -344,8 +344,8 @@ def run_copper(frequency=50000, sigma_wp=5.8e7):
     from ngsolve import (HCurl, BilinearForm, LinearForm,
                          GridFunction, curl, dx, ds, CF,
                          TaskManager, VOL)
-    from kelvin_source import (line_integral_A_filaments,
-                                compute_back_reaction)
+    from kelvin_source import (LineIntegralVectorPotentialFilaments,
+                                ComputeBackReaction)
 
     print(f"\n{'='*60}")
     print(f"  CU SIBC: sigma={sigma_wp:.2e}, f={frequency} Hz")
@@ -382,8 +382,8 @@ def run_copper(frequency=50000, sigma_wp=5.8e7):
     with TaskManager():
         gfu.vec.data = a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky") * f.vec
 
-    delta_phi = line_integral_A_filaments(gfu, mesh, fil_paths, n_quad=4)
-    back = compute_back_reaction(fil_currents, delta_phi, I_TOTAL)
+    delta_phi = LineIntegralVectorPotentialFilaments(gfu, mesh, fil_paths, n_quad=4)
+    back = ComputeBackReaction(fil_currents, delta_phi, I_TOTAL)
     Delta_L = back['Delta_L']
     Delta_R_ow = back['Delta_R_over_omega']
 

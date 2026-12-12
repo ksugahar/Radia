@@ -345,9 +345,9 @@ def _emit_msh(mesh, gpsi, Phi_scalar, H_fem, path) -> str:
     from ngsolve import Norm
     from radia.gmsh_post_export import GmshPostExport
     post = GmshPostExport(mesh)
-    post.add_scalar_field("psi_flux", gpsi)
-    post.add_scalar_field("Phi_scalar", Phi_scalar)
-    post.add_scalar_field("absB", Norm(H_fem))
+    post.AddScalarField("psi_flux", gpsi)
+    post.AddScalarField("Phi_scalar", Phi_scalar)
+    post.AddScalarField("absB", Norm(H_fem))
     post.write(path)
     return os.path.abspath(path)
 

@@ -93,7 +93,7 @@ def _solve(mesh, coil, mu_r_iron=1.0, kelvin_scale=1.0,
            return_system=False):
     import ngsolve as ng
     import radia
-    from radia.kelvin_material import make_kelvin_mu_cf, MU_0
+    from radia.kelvin_material import MakeKelvinMuCoefficientFunction, MU_0
     from radia.kelvin_solver import (
         project_source_interface_potential,
         solve_magnetostatic_mixed_total_reduced_omega_kelvin,
@@ -105,7 +105,7 @@ def _solve(mesh, coil, mu_r_iron=1.0, kelvin_scale=1.0,
             mesh, h_s, "iron_air_interface", order=2, relative_tolerance=0.08)
         kelvin_source = project_source_interface_potential(
             mesh, h_s, "kelvin_int", order=2, relative_tolerance=0.08)
-        kelvin_mu = make_kelvin_mu_cf(mesh, RADIUS, OFFSET,
+        kelvin_mu = MakeKelvinMuCoefficientFunction(mesh, RADIUS, OFFSET,
                                       kelvin_mats=("kelvin",),
                                       mu_r_by_material={})
         mu_cf = mesh.MaterialCF({
@@ -175,7 +175,7 @@ def test_kelvin_exterior_reproduces_the_pulled_back_source_field():
     the negated field rather than a slightly inaccurate one.
     """
     import radia
-    from radia.kelvin_source import evaluate_kelvin_exterior
+    from radia.kelvin_source import EvaluateKelvinExterior
 
     mesh = _kelvin_mesh(maxh=0.20)
     coil = _coil()
@@ -184,7 +184,7 @@ def test_kelvin_exterior_reproduces_the_pulled_back_source_field():
                              (0.6, -0.6, 0.52)], dtype=float)
     directions = directions / np.linalg.norm(directions, axis=1)[:, None]
     physical_points = (RADIUS / 0.62) * directions
-    recovered = evaluate_kelvin_exterior(
+    recovered = EvaluateKelvinExterior(
         result["H_cf"], mesh, physical_points, kelvin_center=OFFSET,
         physical_center=(0.0, 0.0, 0.0), radius=RADIUS, form="field_strength")
     expected = np.asarray(
@@ -278,7 +278,7 @@ def test_exact_pulled_back_exterior_source_matches_the_lift():
     reproduce the source field in the exterior.
     """
     import radia
-    from radia.kelvin_source import kelvin_pullback_vector
+    from radia.kelvin_source import KelvinPullbackVector
 
     mesh = _kelvin_mesh(maxh=0.20)
     coil = _coil()
@@ -299,7 +299,7 @@ def test_exact_pulled_back_exterior_source_matches_the_lift():
         for result in (lifted, exact):
             h_comp = np.asarray(
                 result["H_cf"](mesh(*map(float, computational))), dtype=float)
-            h_physical = -kelvin_pullback_vector(
+            h_physical = -KelvinPullbackVector(
                 h_comp, physical, np.zeros(3), RADIUS)
             errors.append(float(np.linalg.norm(h_physical - expected)
                                 / np.linalg.norm(expected)))
@@ -319,9 +319,9 @@ def test_solution_pullback_inverts_the_native_kelvin_source_exactly():
     """
     import radia
     from radia.kelvin_source import (
-        evaluate_kelvin_exterior,
-        kelvin_computational_to_physical,
-        kelvin_physical_to_computational,
+        EvaluateKelvinExterior,
+        KelvinComputationalToPhysical,
+        KelvinPhysicalToComputational,
     )
 
     mesh = _kelvin_mesh(maxh=0.34)
@@ -332,9 +332,9 @@ def test_solution_pullback_inverts_the_native_kelvin_source_exactly():
     directions = directions / np.linalg.norm(directions, axis=1)[:, None]
     points = (RADIUS / 0.55) * directions
 
-    computational = kelvin_physical_to_computational(
+    computational = KelvinPhysicalToComputational(
         points, OFFSET, physical_center, RADIUS)
-    back = kelvin_computational_to_physical(
+    back = KelvinComputationalToPhysical(
         computational, OFFSET, physical_center, RADIUS)
     assert np.allclose(back, points, rtol=1e-12, atol=1e-14)
 
@@ -342,7 +342,7 @@ def test_solution_pullback_inverts_the_native_kelvin_source_exactly():
             ("field_strength", radia.KelvinRadiaFieldStrength, "h"),
             ("flux_density", radia.KelvinRadiaFluxDensity, "b")):
         forward = factory(coil, OFFSET, RADIUS, physical_center)
-        recovered = evaluate_kelvin_exterior(
+        recovered = EvaluateKelvinExterior(
             forward, mesh, points, kelvin_center=OFFSET,
             physical_center=physical_center, radius=RADIUS, form=form)
         expected = np.asarray(
@@ -356,16 +356,16 @@ def test_solution_pullback_inverts_the_native_kelvin_source_exactly():
 
 def test_solution_pullback_rejects_interior_points_and_unknown_forms():
     """Fail loud rather than transform something the formula does not cover."""
-    from radia.kelvin_source import evaluate_kelvin_exterior, kelvin_solution_to_physical
+    from radia.kelvin_source import EvaluateKelvinExterior, KelvinSolutionToPhysical
 
     mesh = _kelvin_mesh(maxh=0.34)
     with pytest.raises(ValueError, match="EXTERIOR"):
-        kelvin_solution_to_physical(
+        KelvinSolutionToPhysical(
             np.zeros((1, 3)), [[0.1, 0.0, 0.0]], kelvin_center=OFFSET,
             physical_center=(0.0, 0.0, 0.0), radius=RADIUS,
             form="field_strength")
     with pytest.raises(ValueError, match="form must be one of"):
-        kelvin_solution_to_physical(
+        KelvinSolutionToPhysical(
             np.zeros((1, 3)), [[2.0, 0.0, 0.0]], kelvin_center=OFFSET,
             physical_center=(0.0, 0.0, 0.0), radius=RADIUS, form="B")
 
@@ -377,10 +377,10 @@ def test_every_form_degree_and_orientation_round_trips():
     under the involution for 0, 1, 2 and 3 forms, straight and twisted alike.
     """
     from radia.kelvin_source import (
-        kelvin_computational_to_physical,
-        kelvin_physical_to_computational,
-        kelvin_solution_to_computational,
-        kelvin_solution_to_physical,
+        KelvinComputationalToPhysical,
+        KelvinPhysicalToComputational,
+        KelvinSolutionToComputational,
+        KelvinSolutionToPhysical,
     )
 
     rng = np.random.default_rng(20260908)
@@ -389,10 +389,10 @@ def test_every_form_degree_and_orientation_round_trips():
     directions = rng.normal(size=(6, 3))
     directions /= np.linalg.norm(directions, axis=1)[:, None]
     physical = (RADIUS / rng.uniform(0.2, 0.9, size=(6, 1))) * directions
-    computational = kelvin_physical_to_computational(
+    computational = KelvinPhysicalToComputational(
         physical, kelvin_center, physical_center, RADIUS)
     assert np.allclose(
-        kelvin_computational_to_physical(
+        KelvinComputationalToPhysical(
             computational, kelvin_center, physical_center, RADIUS),
         physical, rtol=1e-12, atol=1e-14)
 
@@ -401,10 +401,10 @@ def test_every_form_degree_and_orientation_round_trips():
             form = (degree, twisted)
             shape = (6,) if degree in (0, 3) else (6, 3)
             values = rng.normal(size=shape)
-            pushed = kelvin_solution_to_computational(
+            pushed = KelvinSolutionToComputational(
                 values, computational, kelvin_center=kelvin_center,
                 physical_center=physical_center, radius=RADIUS, form=form)
-            pulled = kelvin_solution_to_physical(
+            pulled = KelvinSolutionToPhysical(
                 pushed, physical, kelvin_center=kelvin_center,
                 physical_center=physical_center, radius=RADIUS, form=form)
             assert np.allclose(pulled.reshape(shape), values,

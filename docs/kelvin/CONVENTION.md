@@ -140,18 +140,18 @@ below cover the primary use case. Axisymmetric and 2D are reductions.
 from radia.kelvin_source import (
     KelvinPermeabilityFactor,
     KelvinReluctivityFactor,
-    build_material_cf,
+    BuildMaterialCoefficientFunction,
 )
 
 # 3D A-formulation:
-nu_cf = build_material_cf(
+nu_cf = BuildMaterialCoefficientFunction(
     mesh, nu0,
     KelvinReluctivityFactor(center=(0, 0, 0), radius=0.1, coefficient=True),
     overrides={"magnetic": nu0 / mu_r},
 )
 
 # 3D Omega-formulation (reciprocal):
-mu_cf = build_material_cf(
+mu_cf = BuildMaterialCoefficientFunction(
     mesh, mu0,
     KelvinPermeabilityFactor(center=(0, 0, 0), radius=0.1, coefficient=True),
     overrides={"magnetic": mu_r * mu0},
@@ -159,7 +159,7 @@ mu_cf = build_material_cf(
 
 # Axisymmetric A-formulation -- remember the r-weight!
 from ngsolve import x as r_coord
-nu_cf = build_material_cf(
+nu_cf = BuildMaterialCoefficientFunction(
     mesh, nu0,
     KelvinReluctivityFactor(center=0.15, radius=0.06, symmetry="axisym", coefficient=True),
     overrides={"magnetic": nu0 / mu_r},
@@ -171,9 +171,9 @@ a += nu_cf * grad(u) * grad(v) * r_coord * dx   # * r_coord is mandatory
 
 ```python
 from radia.kelvin_source import (
-    kelvin_map_3d,
-    is_in_kelvin_exterior_domain,
-    A_s_at_obs_with_kelvin,
+    KelvinMapThreeDimensional,
+    IsInKelvinExteriorDomain,
+    EvaluateKelvinMappedVectorPotentialAtObservations,
 )
 ```
 

@@ -605,7 +605,7 @@ cases.
 
 See `differential_forms_de_rham('weak')` for the Sobolev-space
 framework underlying the Kelvin variational formulation, and
-`differential_forms_homology('chain_complex')` for the chain-level
+`differential_forms_homology('ChainComplex')` for the chain-level
 view of the inversion's effect on the de Rham complex.
 
 ## Committed, self-tested realization (lab .wls)

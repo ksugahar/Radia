@@ -54,7 +54,7 @@ convergence must be established per path (BDM1/mass-Riesz now passed below);
 actual ESRF6 three-method numerical acceptance HOLD.
 
 Finding B is distinct: in the measured `4d85e72cc` wheel,
-`project_source_total_hodge` assembles with default `dx`, while the mixed load
+`ProjectSourceTotalHodge` assembles with default `dx`, while the mixed load
 has an explicit `bonus_intorder`. A matching
 quadrature contract needs a focused implementation and test. Small action-scaled
 algebraic residuals do not prove physical source/load quadrature convergence.

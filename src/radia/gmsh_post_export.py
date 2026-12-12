@@ -16,9 +16,9 @@ Usage:
 
     # Multi-material mesh with per-material fields
     post = GmshPostExport(mesh)
-    post.add_field("J", gf_J, material="coil")           # coil only
-    post.add_field("B", gf_B, material="core")            # core only
-    post.add_scalar_field("|H|", Norm(gf_H))              # all materials
+    post.AddField("J", gf_J, material="coil")           # coil only
+    post.AddField("B", gf_B, material="core")            # core only
+    post.AddScalarField("|H|", Norm(gf_H))              # all materials
     post.write("results.msh")
 
     # Mesh only (no field data):
@@ -483,14 +483,14 @@ class GmshPostExport:
 
     Example:
         post = GmshPostExport(mesh)
-        post.add_field("J", gf_J, material="coil")   # coil elements only
-        post.add_field("B", gf_B, material="core")    # core elements only
-        post.add_scalar_field("T", temp_cf)            # all elements
+        post.AddField("J", gf_J, material="coil")   # coil elements only
+        post.AddField("B", gf_B, material="core")    # core elements only
+        post.AddScalarField("T", temp_cf)            # all elements
         post.write("results.msh")
 
         # BEM surface export with high-order elements:
         post = GmshPostExport(mesh, boundary=True)
-        post.add_field("|J|", node_J, ncomp=1)
+        post.AddField("|J|", node_J, ncomp=1)
         post.write("bem_results.msh")
     """
 
@@ -501,7 +501,7 @@ class GmshPostExport:
         # assoc in {"node", "cell", "element_node"}
         self._fields = []
 
-    def add_field(self, name, data, ncomp=None, material=None, cell_data=False,
+    def AddField(self, name, data, ncomp=None, material=None, cell_data=False,
                   element_nodes=False):
         """Add a field for export, optionally restricted to materials.
 
@@ -528,14 +528,14 @@ class GmshPostExport:
         self._append_field(name, ncomp, data, material, cell_data,
                            element_nodes)
 
-    def add_scalar_field(self, name, data, cell_data=False, material=None,
+    def AddScalarField(self, name, data, cell_data=False, material=None,
                          element_nodes=False):
-        """Add a scalar field. See add_field() for args."""
+        """Add a scalar field. See AddField() for args."""
         self._append_field(name, 1, data, material, cell_data, element_nodes)
 
-    def add_vector_field(self, name, data, cell_data=False, material=None,
+    def AddVectorField(self, name, data, cell_data=False, material=None,
                          element_nodes=False):
-        """Add a 3-component vector field. See add_field() for args."""
+        """Add a 3-component vector field. See AddField() for args."""
         self._append_field(name, 3, data, material, cell_data, element_nodes)
 
     def _append_field(self, name, ncomp, data, material, cell_data,
@@ -593,7 +593,7 @@ class GmshPostExport:
         #   case.geo      -- user-facing Gmsh launch recipe
         #   case.geo.opt  -- exact sidecar auto-loaded when case.geo opens
         #   case.msh.opt  -- raw mesh/data inspection sidecar
-        # Per-view ncomp follows the order GmshPostExport.add_field() was
+        # Per-view ncomp follows the order GmshPostExport.AddField() was
         # called, avoiding the old "vectors come first" assumption.
         view_ncomps = [nc for _, nc, _, _, _ in self._fields]
         _write_companion_opt(filename, view_ncomps=view_ncomps)
@@ -1446,7 +1446,7 @@ def vol2msh(output_msh, vol_path, fields, *, mesh_curve_order=1,
         material = f.get("material")
         cell_data = f.get("cell_data", False)
         if "array" in f:
-            post.add_field(name, f["array"], ncomp=ncomp,
+            post.AddField(name, f["array"], ncomp=ncomp,
                            material=material, cell_data=cell_data)
         elif "sol" in f:
             from ngsolve import GridFunction
@@ -1469,7 +1469,7 @@ def vol2msh(output_msh, vol_path, fields, *, mesh_curve_order=1,
                 raise ValueError(f"vol2msh: unsupported fes kind {fes_kind!r}")
             gf = GridFunction(fes)
             gf.Load(f["sol"])
-            post.add_field(name, gf, ncomp=ncomp,
+            post.AddField(name, gf, ncomp=ncomp,
                            material=material, cell_data=cell_data)
         else:
             raise ValueError(
@@ -1493,7 +1493,7 @@ def vol2msh(output_msh, vol_path, fields, *, mesh_curve_order=1,
     return output_msh
 
 
-def save_vol_sol_pair(vol_path, sol_path, mesh_ngmesh, gf):
+def SaveNetgenVolumeMeshSolutionPair(vol_path, sol_path, mesh_ngmesh, gf):
     """Save a NGSolve mesh + GridFunction as the canonical .vol+.sol pair.
 
     Thin wrapper so every calc_*.py uses identical call sites.
@@ -2322,8 +2322,8 @@ def _write_line_element_msh(output_msh, segments, groups, group_names,
                             element_views=()):
     """Write 2-node line elements as a GMSH .msh v4.2 post file.
 
-    Shared low-level writer behind ``export_filaments_msh`` (per-filament
-    polylines) and ``export_peec_topology_msh`` (per-segment PEEC
+    Shared low-level writer behind ``ExportFilamentsGmshMesh`` (per-filament
+    polylines) and ``ExportPEECTopologyGmshMesh`` (per-segment PEEC
     branches).  Coincident endpoints are merged into one node so a
     filament chain renders as a continuous polyline.
 
@@ -2441,7 +2441,7 @@ def _write_line_element_msh(output_msh, segments, groups, group_names,
             "element_tags": [e[0] for e in elements]}
 
 
-def export_filaments_msh(filament_paths, output_msh, *,
+def ExportFilamentsGmshMesh(filament_paths, output_msh, *,
                          currents=None, label="filament",
                          direction_view=False,
                          complex_steps=False,
@@ -2456,10 +2456,10 @@ def export_filaments_msh(filament_paths, output_msh, *,
     for current magnitude visualization.
 
     Usage:
-        from radia.gmsh_post_export import export_filaments_msh
+        from radia.gmsh_post_export import ExportFilamentsGmshMesh
 
         result = FilamentsFromStandardForTheExchangeOfProductModelData("coil.step", nwinc=3, nhinc=3)
-        export_filaments_msh(result["filament_paths"], "filaments.msh")
+        ExportFilamentsGmshMesh(result["filament_paths"], "filaments.msh")
 
         # In GMSH GUI:
         #   Merge "coil.step"       <- solid coil overlay
@@ -2633,7 +2633,7 @@ def export_filaments_msh(filament_paths, output_msh, *,
         if direction_view:
             # unit tangent x Re(I): SIGNED arrows, so a filament that
             # carries reverse current points backwards (|I| cannot show
-            # that -- see the export_peec_topology_msh note).
+            # that -- see the ExportPEECTopologyGmshMesh note).
             I_signed_el = np.real(I_arr)[g_idx]
             tang = np.zeros((n_elems, 3), dtype=np.float64)
             for i, (p1, p2) in enumerate(segments):
@@ -2656,7 +2656,7 @@ def export_filaments_msh(filament_paths, output_msh, *,
     info = _write_line_element_msh(output_msh, segments, groups,
                                    group_names, views)
 
-    print(f"export_filaments_msh: {output_msh}")
+    print(f"ExportFilamentsGmshMesh: {output_msh}")
     print(f"  {n_fil} filaments, {info['n_elements']} line elements, "
           f"{info['n_nodes']} nodes")
     if currents is not None:
@@ -2664,7 +2664,7 @@ def export_filaments_msh(filament_paths, output_msh, *,
               f"{float(np.max(np.abs(currents))):.3e}] A")
 
 
-def export_peec_topology_msh(topology, output_msh, *,
+def ExportPEECTopologyGmshMesh(topology, output_msh, *,
                              currents=None, Zs=None,
                              current_convention="amplitude",
                              groups=None, group_names=None,
@@ -2672,7 +2672,7 @@ def export_peec_topology_msh(topology, output_msh, *,
                              direction_view=False, complex_steps=False):
     """Export a solved PEEC topology as a GMSH .msh v4.2 post file.
 
-    This is the PEEC-solution counterpart of ``export_filaments_msh``:
+    This is the PEEC-solution counterpart of ``ExportFilamentsGmshMesh``:
     it takes the ``PEECBuilder.build_topology()`` dict directly (so the
     per-segment geometry is the one the solver actually used) plus the
     branch currents from
@@ -2863,7 +2863,7 @@ def export_peec_topology_msh(topology, output_msh, *,
     summary["n_elements"] = info["n_elements"]
     summary["views"] = list(dict.fromkeys(v["name"] for v in views))
 
-    print(f"export_peec_topology_msh: {output_msh}")
+    print(f"ExportPEECTopologyGmshMesh: {output_msh}")
     print(f"  {n_seg} segments, {info['n_nodes']} nodes, "
           f"views: {summary['views']}")
     if "P_total_W" in summary:
@@ -2926,7 +2926,7 @@ def _beam_animation_views(values, t_mid, *, n_frames, mode, comet_window,
     return views, lo, hi, sentinel
 
 
-def export_particle_tracks_msh(tracks, output_msh, *, label="track",
+def ExportParticleTracksGmshMesh(tracks, output_msh, *, label="track",
                                stride=1, animation_frames=0,
                                animation_color="energy",
                                animation_mode="trail",
@@ -3129,7 +3129,7 @@ def export_particle_tracks_msh(tracks, output_msh, *, label="track",
     if animation is not None:
         summary["animation"] = animation
         summary["render_hint"] = animation["render_hint"]
-    print(f"export_particle_tracks_msh: {output_msh}")
+    print(f"ExportParticleTracksGmshMesh: {output_msh}")
     print(f"  {len(tracks)} tracks, {info['n_elements']} segments, "
           f"{info['n_nodes']} nodes, views: {summary['views']}")
     if animation is not None:

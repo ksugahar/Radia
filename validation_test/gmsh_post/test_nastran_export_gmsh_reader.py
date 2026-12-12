@@ -23,7 +23,7 @@ import pytest
 from netgen.occ import Box, Cylinder, Glue, OCCGeometry, Pnt, WorkPlane, Z
 
 from radia.gmsh_post_export import GmshPostExport
-from radia.nastran_export import write_nastran_bdf
+from radia.nastran_export import WriteNASTRANBulkDataFile
 
 pytestmark = pytest.mark.usefixtures("ngsolve_taskmanager")
 
@@ -75,7 +75,7 @@ def _netgen_two_materials():
 def test_curved_tets_keep_volume_and_boundary_area(tmp_path):
     mesh = _netgen_two_materials()
     out = tmp_path / "cyl_box.bdf"
-    info = write_nastran_bdf(mesh, out, order=2)
+    info = WriteNASTRANBulkDataFile(mesh, out, order=2)
     n_bnd = len(list(mesh.Elements(ng.BND)))
     assert info["elements"] == {"CTETRA": mesh.ne, "CTRIA6": n_bnd}, info
     # Netgen lists tet corners negatively: every element must be flipped.
@@ -89,7 +89,7 @@ def test_curved_tets_keep_volume_and_boundary_area(tmp_path):
     assert abs(vol["measure"] / ref_vol - 1) < TOL, (vol["measure"], ref_vol)
     assert abs(area["measure"] / ref_area - 1) < TOL, (area["measure"], ref_area)
     # The straight order-1 file is measurably different: the check can fail.
-    write_nastran_bdf(mesh, tmp_path / "linear.bdf", order=1)
+    WriteNASTRANBulkDataFile(mesh, tmp_path / "linear.bdf", order=1)
     lin = _gmsh_measure(tmp_path / "linear.bdf", 3)["measure"]
     assert abs(lin / ref_vol - 1) > 1e-3, (lin, ref_vol)
 
@@ -102,7 +102,7 @@ def test_mixed_cubit_mesh_matches_the_gmsh_writer_nodes(tmp_path):
     mesh = ng.Mesh(str(vol))
     assert mesh.GetCurveOrder() == 2
     bdf = tmp_path / "mixed.bdf"
-    info = write_nastran_bdf(mesh, bdf, order=2, boundaries=False)
+    info = WriteNASTRANBulkDataFile(mesh, bdf, order=2, boundaries=False)
     assert set(info["elements"]) == {"CHEXA", "CTETRA", "CPYRAM"}, info
 
     msh = tmp_path / "mixed.msh"
@@ -141,7 +141,7 @@ def test_curved_2d_mesh_keeps_area(tmp_path):
     mesh = ng.Mesh(OCCGeometry(face, dim=2).GenerateMesh(maxh=0.2, quad_dominated=True))
     mesh.Curve(2)
     out = tmp_path / "disk.bdf"
-    info = write_nastran_bdf(mesh, out, order=2)
+    info = WriteNASTRANBulkDataFile(mesh, out, order=2)
     assert set(info["elements"]) <= {"CQUAD8", "CTRIA6"} and "CQUAD8" in info["elements"], info
     got = _gmsh_measure(out, 2)
     ref = ng.Integrate(1, mesh, order=8)

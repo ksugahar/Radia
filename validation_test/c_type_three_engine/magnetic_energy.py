@@ -125,14 +125,14 @@ class PhysicalVolumeEnergy:
         self.kelvin_radius = kelvin_radius
         self.physical_center = physical_center
         if include_exterior:
-            from radia.kelvin_source import kelvin_computational_to_physical
+            from radia.kelvin_source import KelvinComputationalToPhysical
             if not np.isfinite(kelvin_radius) or kelvin_radius <= 0:
                 raise ValueError("positive Kelvin radius required")
             delta = self.points[self.exterior] - np.asarray(kelvin_center)
             rho = np.linalg.norm(delta, axis=1)
             if np.any(rho <= 0) or np.any(rho > kelvin_radius*(1+1e-10)):
                 raise ValueError(f"Kelvin quadrature radii [{rho.min()}, {rho.max()}] outside (0, {kelvin_radius}]")
-            self.points[self.exterior] = kelvin_computational_to_physical(
+            self.points[self.exterior] = KelvinComputationalToPhysical(
                 self.points[self.exterior], kelvin_center, physical_center, kelvin_radius)
             self.weights[self.exterior] *= (kelvin_radius / rho)**6
         self.iron = iron
@@ -167,8 +167,8 @@ class PhysicalVolumeEnergy:
         return self._record(np.asarray(B(mapped)), np.asarray(H(mapped)))
 
     def _exterior_form(self, values, form):
-        from radia.kelvin_source import kelvin_solution_to_physical
-        return kelvin_solution_to_physical(
+        from radia.kelvin_source import KelvinSolutionToPhysical
+        return KelvinSolutionToPhysical(
             values, self.points[self.exterior], kelvin_center=self.kelvin_center,
             physical_center=self.physical_center, radius=self.kelvin_radius, form=form)
 

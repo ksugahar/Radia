@@ -73,9 +73,9 @@ def dual_fem_reference_estimate(
     Bounds certify the mapped mesh domain. Planar-faced bodies on affine
     meshes have no geometry error; curved CAD bodies do.
     """
-    from radia.dual_fem_delta import dual_bracket_reference
+    from radia.dual_fem_delta import DualBracketReference
 
-    return dual_bracket_reference(levels, coarse=coarse,
+    return DualBracketReference(levels, coarse=coarse,
                                   convergence_fraction=convergence_fraction)
 
 
