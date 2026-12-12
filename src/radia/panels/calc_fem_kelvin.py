@@ -634,7 +634,7 @@ def SolveFiniteElement(vol_file="", fes_order=1,
         #
         # No Biot-Savart vertex sampling, no HCurl projection, no
         # reduced-A cancellation error.
-        from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
+        from radia.coil_from_cad import FilamentsFromSTEP
         from ngsolve import ElementId
 
         if filaments is not None:
@@ -658,11 +658,11 @@ def SolveFiniteElement(vol_file="", fes_order=1,
             # Perimeter-only placement (thin-skin, dispatch path 2b
             # with circle-edge centers).  Use this for 3turn helix
             # / racetrack STEPs where the walker fails on seed plane.
-            topo = FilamentsFromStandardForTheExchangeOfProductModelData(peec_step, sigma=peec_sigma,
+            topo = FilamentsFromSTEP(peec_step, sigma=peec_sigma,
                                         n_peri=peec_n_peri,
                                         use_coil_builder=True)
         else:
-            topo = FilamentsFromStandardForTheExchangeOfProductModelData(peec_step, sigma=peec_sigma,
+            topo = FilamentsFromSTEP(peec_step, sigma=peec_sigma,
                                         nwinc=peec_nwinc, nhinc=peec_nhinc)
 
         if filaments is not None:
@@ -691,7 +691,7 @@ def SolveFiniteElement(vol_file="", fes_order=1,
             fil_currents = [I_total]
             _log(f"PEEC:legacy centerline {len(fp)-1} segments")
         else:
-            return {"error": "FilamentsFromStandardForTheExchangeOfProductModelData returned unknown format: "
+            return {"error": "FilamentsFromSTEP returned unknown format: "
                              + str(list(topo.keys()))}
 
         # Assemble line-integral RHS:

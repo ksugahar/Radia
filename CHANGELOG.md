@@ -2993,7 +2993,7 @@ Bundled performance fixes (Option B prerequisites):
 - `_b3d_shim.Solid`: lazy caches for bounding_box / faces / edges /
   solids.  `BRepBndLib.AddOptimal_s` is ~0.5 s on the 3turncoil
   sample and was being re-computed 6× by independent validation
-  predicates in `coil_from_cad.FilamentsFromStandardForTheExchangeOfProductModelData`.
+  predicates in `coil_from_cad.FilamentsFromSTEP`.
 - `coil_from_cad._filaments_from_circle_edges_per_station`:
   vectorise the O(N·K) centre-proximity dedup with
   `numpy.norm(axis=1).min()`.  Drops Python any()/norm() count
@@ -3322,7 +3322,7 @@ remaining review smells.
 
 ### Doc lies removed (cascade-era residue)
 
-- `FilamentsFromStandardForTheExchangeOfProductModelData` docstring no longer claims "Falls back to
+- `FilamentsFromSTEP` docstring no longer claims "Falls back to
   legacy path if CoilBuilder reconstruction fails" -- the two paths
   are SEPARATE caller-chosen entries per CLAUDE.md "No Fallbacks";
   failures propagate.
@@ -3390,10 +3390,10 @@ checks must pass -- they catch disjoint failure modes:
   centerline from `filament_paths` (per-station mean of n_peri
   filaments) for the Path 1/2/2b/2c entry points that build
   filaments without an explicit centerline.
-- **Universal wiring** in `ExtractCenterlineFromStandardForTheExchangeOfProductModelData`: a small
+- **Universal wiring** in `ExtractCenterlineFromSTEP`: a small
   `_dispatch_and_verify` wrapper runs the inside-bbox check after
   every Predicate 1-5 extractor.
-- **Universal wiring** in `FilamentsFromStandardForTheExchangeOfProductModelData`: a small
+- **Universal wiring** in `FilamentsFromSTEP`: a small
   `_verify_topo` helper runs BOTH checks (bbox-cover + inside-bbox)
   after every Path 1/2/2b/2c.
 
@@ -3488,7 +3488,7 @@ a hard error with a HINT.
 
 ### Tier D: entry guards
 
-- **Multi-solid STEP raise** in `ExtractCenterlineFromStandardForTheExchangeOfProductModelData`: a
+- **Multi-solid STEP raise** in `ExtractCenterlineFromSTEP`: a
   STEP containing more than one solid raises ValueError with bbox
   summary (single-coil PEEC handles one solid).
 - **`cad_to_m` silent 1.0/0 bug fix** at
@@ -3585,7 +3585,7 @@ conductor solid bbox").
 The STEP file is a BSPLINE-lofted "arc + 2 lead-bars" coil: 4 faces
 (2 BSPLINE lateral halves + 2 PLANE caps), bbox y=[-33, +50] mm with
 the leads extending out to y=+50 mm.  The pre-v4.48.1 dispatcher in
-`ExtractCenterlineFromStandardForTheExchangeOfProductModelData` was a try/except cascade
+`ExtractCenterlineFromSTEP` was a try/except cascade
 `revolution_sweep -> topology_spine -> open_spine`.  The middle path
 `_centerline_from_topology_spine` "succeeded" with a planar arc at
 R = 0.85 * bbox_max = 42.5 mm that overshot the conductor in x
@@ -3599,7 +3599,7 @@ upstream branch that was wrong.
 
 ### What shipped
 
-1. **Classification-based dispatch** in `ExtractCenterlineFromStandardForTheExchangeOfProductModelData`
+1. **Classification-based dispatch** in `ExtractCenterlineFromSTEP`
    (No-Fallback policy, CLAUDE.md "No Fallbacks - Fail Fast, Fail
    Loud").  Five positive-match predicates instead of a try/except
    cascade: multi-station loft -> `_cross_sections`; united multi-
@@ -3608,7 +3608,7 @@ upstream branch that was wrong.
 2. **`_centerline_from_topology_spine` is now CLOSED-only** and raises
    if called on an OPEN coil (programming-error indicator, not a
    soft-fallback signal).
-3. **`path_points_m` parameter removed** from `FilamentsFromStandardForTheExchangeOfProductModelData`.
+3. **`path_points_m` parameter removed** from `FilamentsFromSTEP`.
    STEP files are now the single source of truth for the centerline.
    If auto-detection cannot recover a covering spine the user fixes
    the CAD rather than papering over breakage with a hand-crafted

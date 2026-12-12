@@ -16,7 +16,7 @@ from prima_port_model_reference import (  # noqa: E402
 
 def test_inverse_is_the_exact_other_orientation():
     model = coupled_rl_admittance()
-    inverse = model.Inverse()
+    inverse = model.InvertPortOrientation()
     assert (model.orientation, inverse.orientation) == ("admittance", "impedance")
     s = 2j * math.pi * 300.0
     assert np.allclose(inverse.Response(s) @ model.Response(s), np.eye(1), rtol=0, atol=1e-13)
@@ -25,7 +25,7 @@ def test_inverse_is_the_exact_other_orientation():
 
 def test_pole_residue_recovers_the_analytic_coupled_rl_impedance():
     # Z = R1 + sL1 - (sM)^2 / (R2 + sL2) = 0.58 + 9.2e-4 s - 80 / (s + 1000).
-    form = pe.ComputePoleResidue(coupled_rl_admittance().inverse())
+    form = pe.ComputePoleResidue(coupled_rl_admittance().InvertPortOrientation())
     assert np.allclose(form.poles, [-1000.0], rtol=1e-12)
     assert np.allclose(form.residues.real, [[[-80.0]]], rtol=1e-9)
     assert np.allclose(form.D0, [[0.58]], rtol=1e-12)

@@ -75,7 +75,7 @@ def test_cpp_prima_matches_python_reference_on_identical_inputs(small_fin):
     for f in (0.0, 1e3, F_OP, 1e6):
         s = 2j * math.pi * f
         z_py = complex(B_py @ np.linalg.solve(G_py + s * E_py, B_py.astype(complex)))
-        z_cpp = complex(model.response(s)[0, 0])
+        z_cpp = complex(model.Response(s)[0, 0])
         assert abs(z_cpp - z_py) <= 1e-8 * abs(z_py), (f, z_cpp, z_py)
 
 

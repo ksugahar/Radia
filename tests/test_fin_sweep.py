@@ -17,7 +17,7 @@ from radia.fin_sweep import (
     BuildFinGraph,
     _parallel_transport_frames,
     _probe_points_3d,
-    StationOutlinesFromStandardForTheExchangeOfProductModelData,
+    StationOutlinesFromSTEP,
 )
 
 
@@ -145,7 +145,7 @@ def test_build_requires_three_stations_and_known_grading():
 def test_straight_step_adapter_preserves_wire_order_and_scale():
     fixture = (Path(__file__).parent / "coil_from_cad" / "fixtures"
                / "beak_fin_short.step")
-    stations, tag = StationOutlinesFromStandardForTheExchangeOfProductModelData(
+    stations, tag = StationOutlinesFromSTEP(
         fixture, n_stations=3, n_outline=256, cad_units_per_meter=1000)
     assert tag == "step_straight_prism_sections"
     assert len(stations) == 3
@@ -295,22 +295,22 @@ def test_branch_budget_is_judged_on_the_pinned_discretisation():
 
 
 def test_branch_budget_holds_when_every_value_is_pinned():
-    """Guards: FinGraphFromStandardForTheExchangeOfProductModelData refuses an all-explicit discretisation
+    """Guards: FinGraphFromSTEP refuses an all-explicit discretisation
     over the branch budget before building the graph (no auto pass runs).
     Assumes: 160 lanes x 40 stations = 12320 branches > the 12000 default."""
-    from radia.fin_sweep import DEFAULT_MAX_BRANCHES, FinGraphFromStandardForTheExchangeOfProductModelData
+    from radia.fin_sweep import DEFAULT_MAX_BRANCHES, FinGraphFromSTEP
 
     assert (2 * 40 - 3) * 160 == 12320 > DEFAULT_MAX_BRANCHES
     with pytest.raises(ValueError, match="12320 branches"):
-        FinGraphFromStandardForTheExchangeOfProductModelData(FIXTURES / "beak_fin_short.step", n_lanes=160,
+        FinGraphFromSTEP(FIXTURES / "beak_fin_short.step", n_lanes=160,
                             n_stations=40, n_outline=64, lane_grading="uniform",
                             tip_lanes=2)
 
 
 def test_fin_graph_from_step_needs_only_the_file_and_records_its_choice():
-    from radia.fin_sweep import FinGraphFromStandardForTheExchangeOfProductModelData
+    from radia.fin_sweep import FinGraphFromSTEP
 
-    sweep = FinGraphFromStandardForTheExchangeOfProductModelData(FIXTURES / "beak_fin_short.step")
+    sweep = FinGraphFromSTEP(FIXTURES / "beak_fin_short.step")
     resolution = sweep.meta["resolution"]
 
     assert sweep.meta["auto_resolution"] is not None

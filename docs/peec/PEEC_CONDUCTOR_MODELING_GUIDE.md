@@ -9,13 +9,13 @@
 >
 > This guide's architectural overview is correct, but the implementation
 > underwent an 8-release fail-fast hardening campaign that significantly
-> changed the internal behaviour of `FilamentsFromStandardForTheExchangeOfProductModelData`.  Summary of
+> changed the internal behaviour of `FilamentsFromSTEP`.  Summary of
 > the new layered defense (all enforced in current code):
 >
 > 1. **Multi-solid entry guard** -- raise on STEP containing > 1 solid
 >    (v4.49.0 Tier D).
 > 2. **Classification-based single dispatch** in
->    `ExtractCenterlineFromStandardForTheExchangeOfProductModelData`: 5 positive-match predicates
+>    `ExtractCenterlineFromSTEP`: 5 positive-match predicates
 >    (Loft cross-sections / Circle-edge stations /
 >    Revolution-sweep / OPEN longest-edge / CLOSED topology-spine) --
 >    NO `try/except` cascade, NO `path_points_m` JSON override
@@ -59,7 +59,7 @@
 >     since the v4.49.0 corner detect catches the same condition
 >     pre-assembly).
 >
-> The `FilamentsFromStandardForTheExchangeOfProductModelData(step_path, sigma=..., n_peri=...)` API is
+> The `FilamentsFromSTEP(step_path, sigma=..., n_peri=...)` API is
 > unchanged from v4.48.1; `path_points_m` kwarg was REMOVED in v4.48.0.
 >
 > **For the runnable how-to layer** (Cubit + build123d recipes that
@@ -85,7 +85,7 @@ This guide consolidates the design and workflow for conductor modeling in the Ra
 ```
 CAD Model (STEP)
     |
-coil_from_cad.FilamentsFromStandardForTheExchangeOfProductModelData()    -- auto-extract centerline + cross-sections
+coil_from_cad.FilamentsFromSTEP()    -- auto-extract centerline + cross-sections
     |
 PEECBuilder topology -> PEECCircuitSolver
     |
@@ -231,7 +231,7 @@ builder.connect_parallel([coil1, coil2])
 
 Use checked Cubit/Netgen `.vol` meshes and their versioned label contracts
 for mesh-based analysis. Gmsh MSH 4.2 is derived post-processing output and
-is never read back into PEEC. The existing `FilamentsFromStandardForTheExchangeOfProductModelData()` route
+is never read back into PEEC. The existing `FilamentsFromSTEP()` route
 extracts explicit conductor topology from CAD; it is not a mesh import.
 
 ### 3.2 Known Problems and Solutions
@@ -313,7 +313,7 @@ STEP solid by perpendicular cross-sectioning along the coil centerline.
 #### Pipeline
 
 ```
-STEP solid -> ExtractCenterlineFromStandardForTheExchangeOfProductModelData() -> path + per-segment (w, h)
+STEP solid -> ExtractCenterlineFromSTEP() -> path + per-segment (w, h)
            -> BuildPEECFromPath()          -> PEECBuilder topology
            -> PEECCircuitSolver               -> Z, L, R
 ```
@@ -324,18 +324,18 @@ STEP solid -> ExtractCenterlineFromStandardForTheExchangeOfProductModelData() ->
 |----------|-------------|
 | `HelixPath(radius, pitch, n_turns, n_points)` | Generate discrete helix centerline |
 | `BuildPEECFromPath(path, widths, heights, sigma)` | Build PEECBuilder topology from path + cross-sections |
-| `ExtractCenterlineFromStandardForTheExchangeOfProductModelData(step_path, n_segments)` | Auto-extract centerline (marching engine + CAD-feature fast paths) |
-| `FilamentsFromStandardForTheExchangeOfProductModelData(step_path, ...)` | End-to-end: STEP solid -> PEEC topology |
+| `ExtractCenterlineFromSTEP(step_path, n_segments)` | Auto-extract centerline (marching engine + CAD-feature fast paths) |
+| `FilamentsFromSTEP(step_path, ...)` | End-to-end: STEP solid -> PEEC topology |
 
 ### 3.4 Example End-to-End Workflow
 
 #### Automatic (no explicit path needed)
 
 ```python
-from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
+from radia.coil_from_cad import FilamentsFromSTEP
 
 # Auto-extract centerline + cross-sections from STEP solid
-topo = FilamentsFromStandardForTheExchangeOfProductModelData(
+topo = FilamentsFromSTEP(
     "induction_coil.step",
     sigma=5.8e7,
     nwinc=3, nhinc=3,          # sub-filament subdivision
@@ -375,7 +375,7 @@ topo = BuildPEECFromPath(path, widths, heights, sigma=5.8e7)
 | Per-segment cross-section from STEP solid | Done |
 | Sub-filament subdivision (nwinc, nhinc) | Done |
 | PEECCircuitSolver + HACApK | Done |
-| ~~`create_peec_from_mesh()` helper~~ | Not needed (FilamentsFromStandardForTheExchangeOfProductModelData replaces) |
+| ~~`create_peec_from_mesh()` helper~~ | Not needed (FilamentsFromSTEP replaces) |
 
 ---
 
@@ -435,9 +435,9 @@ topo = BuildPEECFromPath(path, widths, heights, sigma=5.8e7)
 
 | Function | Description |
 |----------|-------------|
-| `FilamentsFromStandardForTheExchangeOfProductModelData(step_path, ...)` | End-to-end: STEP solid -> PEEC topology |
+| `FilamentsFromSTEP(step_path, ...)` | End-to-end: STEP solid -> PEEC topology |
 | `BuildPEECFromPath(path, widths, heights, sigma)` | Path + cross-sections -> topology |
-| `ExtractCenterlineFromStandardForTheExchangeOfProductModelData(step_path, n_segments)` | Auto-extract centerline from STEP |
+| `ExtractCenterlineFromSTEP(step_path, n_segments)` | Auto-extract centerline from STEP |
 | `HelixPath(radius, pitch, n_turns, n_points)` | Generate helix centerline |
 
 ### Build Output

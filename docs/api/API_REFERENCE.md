@@ -8,7 +8,7 @@ Complete reference for Radia Python API.
 
 > Refer to [CHANGELOG.md](../../CHANGELOG.md) for per-release additions / removals
 > since v4.6.0.  The PEEC STEP-loading subsystem
-> (`coil_from_cad.FilamentsFromStandardForTheExchangeOfProductModelData`, classification dispatch, RMF,
+> (`coil_from_cad.FilamentsFromSTEP`, classification dispatch, RMF,
 > adaptive resampling, cap-centroid anchoring) was overhauled in
 > v4.48.2 -> v4.55.0; see
 > [docs/peec/PEEC_CONDUCTOR_MODELING_GUIDE.md](../peec/PEEC_CONDUCTOR_MODELING_GUIDE.md)

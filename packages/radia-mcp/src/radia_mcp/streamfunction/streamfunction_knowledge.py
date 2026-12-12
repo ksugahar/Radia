@@ -1,7 +1,7 @@
 """Stream-function (SF) coil-design knowledge for the streamfunction MCP domain.
 
 The detailed, self-contained knowledge lives in THIS server's own
-``radia_mcp.streamfunction.knowledge.ACATruncatedSingularValueDecomposition`` (overview / method / api /
+``radia_mcp.streamfunction.knowledge.aca_tsvd`` (overview / method / api /
 kernel_agnostic / performance / cmaes / validation / literature / workflow /
 single_stroke / regularized -- the last carries the folded-Tikhonov + Pareto
 front + sheet-metal lever section).  It was MOVED here from
@@ -11,7 +11,7 @@ dedicated SF OVERVIEW + topic map and dispatches every other topic to
 ``get_aca_tsvd_knowledge`` (which has ~80 aliases).
 """
 
-from .knowledge.ACATruncatedSingularValueDecomposition import get_aca_tsvd_knowledge
+from .knowledge.aca_tsvd import get_aca_tsvd_knowledge
 
 
 SF_OVERVIEW = r"""
@@ -144,7 +144,7 @@ DOCS + DEMOS
     demo_pareto_cylinder / demo_pareto_deform / demo_pareto_cylinder_deform
 
 The detailed knowledge lives in this server's own knowledge module
-(``radia_mcp.streamfunction.knowledge.ACATruncatedSingularValueDecomposition``, moved from radia-ngsolve
+(``radia_mcp.streamfunction.knowledge.aca_tsvd``, moved from radia-ngsolve
 in 2026-06) -- this server is the SF-focused front door over it.
 """
 
@@ -1049,7 +1049,7 @@ def get_streamfunction_documentation(topic: str = "overview") -> str:
     """Return SF coil-design knowledge for ``topic``.
 
     ``overview`` returns this server's dedicated front-door page; every other
-    topic dispatches to the local ``knowledge.ACATruncatedSingularValueDecomposition`` module (~80 aliases).
+    topic dispatches to the local ``knowledge.aca_tsvd`` module (~80 aliases).
     """
     t = (topic or "overview").strip().lower()
     if t in ("overview", "index", "", "sf", "streamfunction", "stream_function",

@@ -1,6 +1,6 @@
 """Volume-lattice PEEC of a swept fin conductor (experimental).
 
-Each spine station of :func:`radia.fin_sweep.FinGraphFromStandardForTheExchangeOfProductModelData` is filled
+Each spine station of :func:`radia.fin_sweep.FinGraphFromSTEP` is filled
 with a lattice of ``n_layers`` concentric rings (the surface lanes scaled
 toward the section centroid by ``rho_j = 1 - (j / n_layers)**exponent``,
 graded to the surface) plus one centre node.  Every station shares the
@@ -318,7 +318,7 @@ def _fin_volume_lattice(step_path, *, n_layers, n_lanes, n_stations, n_outline=N
                        lane_grading=None, tip_lanes=None, exponent=2.0, route="auto",
                        cad_units_per_meter="auto", max_branches=None):
     """STEP -> (sweep, volume lattice) within the dense-kernel branch budget."""
-    from radia.fin_sweep import DEFAULT_MAX_BRANCHES, FinGraphFromStandardForTheExchangeOfProductModelData
+    from radia.fin_sweep import DEFAULT_MAX_BRANCHES, FinGraphFromSTEP
 
     if n_lanes is None or n_stations is None:
         raise ValueError("fin-volume needs explicit n_lanes and n_stations")
@@ -328,7 +328,7 @@ def _fin_volume_lattice(step_path, *, n_layers, n_lanes, n_stations, n_outline=N
         raise ValueError(f"the volume lattice needs {m} branches ({n_lanes} lanes x "
                          f"{n_layers} layers x {n_stations} stations), over the "
                          f"{budget} the dense partial-element kernel is budgeted for")
-    sweep = FinGraphFromStandardForTheExchangeOfProductModelData(
+    sweep = FinGraphFromSTEP(
         step_path, n_lanes=n_lanes, n_stations=n_stations, n_outline=n_outline,
         lane_grading=lane_grading, tip_lanes=tip_lanes,
         cad_units_per_meter=cad_units_per_meter, route=route, max_branches=budget)

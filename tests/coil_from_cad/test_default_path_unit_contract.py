@@ -1,7 +1,7 @@
 """Unit-contract + partial-walk locks for the DEFAULT filament path.
 
 Background (2026-07-29): ``_filaments_via_coil_builder`` (the default
-``FilamentsFromStandardForTheExchangeOfProductModelData`` path, ``n_peri=None``) never scaled the walked
+``FilamentsFromSTEP`` path, ``n_peri=None``) never scaled the walked
 centerline by ``1 / cad_units_per_meter`` -- a mm-authored STEP flowed
 into PEEC as if metres and returned a silently ~1000x-too-large L
 (measured: 90.8 nH vs 90809 nH on an identical 30 mm torus authored in
@@ -105,10 +105,10 @@ def test_peec_cache_key_includes_format_and_slice_count(tmp_path):
 @pytest.mark.parametrize("scale", [0.0, -1.0, np.inf, np.nan, "bad"])
 def test_filaments_from_step_rejects_invalid_scale_before_file_access(scale):
     """Invalid units fail before cache formatting or STEP file access."""
-    from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
+    from radia.coil_from_cad import FilamentsFromSTEP
 
     with pytest.raises(ValueError, match="must be finite and > 0"):
-        FilamentsFromStandardForTheExchangeOfProductModelData("does-not-exist.step", cad_units_per_meter=scale)
+        FilamentsFromSTEP("does-not-exist.step", cad_units_per_meter=scale)
 
 
 @pytest.mark.parametrize("scale", [0.0, -1.0, np.inf, np.nan, "bad"])
@@ -138,7 +138,7 @@ def test_filaments_from_shape_rejects_invalid_scale_before_conversion(
 def test_mm_and_m_twin_torus_identical(tmp_path, monkeypatch):
     """A mm-authored STEP with cad_units_per_meter=1000 must give the
     same metre-level filaments and L as its metre-authored twin."""
-    from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
+    from radia.coil_from_cad import FilamentsFromSTEP
 
     monkeypatch.setenv("RADIA_PEEC_CACHE_DISABLE", "1")
     f_m = tmp_path / "torus_m.step"
@@ -146,8 +146,8 @@ def test_mm_and_m_twin_torus_identical(tmp_path, monkeypatch):
     _make_torus_step(f_m, 1.0)
     _make_torus_step(f_mm, 1000.0)
 
-    topo_m = FilamentsFromStandardForTheExchangeOfProductModelData(str(f_m), cad_units_per_meter=1.0)
-    topo_mm = FilamentsFromStandardForTheExchangeOfProductModelData(str(f_mm), cad_units_per_meter=1000.0)
+    topo_m = FilamentsFromSTEP(str(f_m), cad_units_per_meter=1.0)
+    topo_mm = FilamentsFromSTEP(str(f_mm), cad_units_per_meter=1000.0)
 
     pts_m = _flat_points(topo_m)
     pts_mm = _flat_points(topo_mm)
@@ -169,7 +169,7 @@ def test_partial_walk_fails_loud(tmp_path, monkeypatch):
     """A walker halt mid-solid (partial centerline) must raise, not
     silently feed a partial coil to PEEC."""
     import radia.coil_from_step as cfs
-    from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
+    from radia.coil_from_cad import FilamentsFromSTEP
 
     monkeypatch.setenv("RADIA_PEEC_CACHE_DISABLE", "1")
     f_m = tmp_path / "torus_partial.step"
@@ -191,7 +191,7 @@ def test_partial_walk_fails_loud(tmp_path, monkeypatch):
 
     monkeypatch.setattr(cfs, "ExtractCenterline", truncated)
     with pytest.raises(ValueError, match="coil_builder"):
-        FilamentsFromStandardForTheExchangeOfProductModelData(str(f_m), cad_units_per_meter=1.0)
+        FilamentsFromSTEP(str(f_m), cad_units_per_meter=1.0)
 
 
 def test_filaments_from_shape_oblique_mm(monkeypatch):

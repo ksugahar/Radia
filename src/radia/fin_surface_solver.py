@@ -76,7 +76,7 @@ def SolveFinSurface(step_path, *, frequency, sigma, n_lanes=None,
     two-point polyline per branch).
     """
     from radia.fin_section import FeaturePanelWeights
-    from radia.fin_sweep import FinGraphFromStandardForTheExchangeOfProductModelData, _probe_points_3d
+    from radia.fin_sweep import FinGraphFromSTEP, _probe_points_3d
     from radia.peec_fin_topology import AssembleExperimentalFinPEEC
     from radia.peec_proximity import _biot_savart_H
 
@@ -88,11 +88,11 @@ def SolveFinSurface(step_path, *, frequency, sigma, n_lanes=None,
     delta = math.sqrt(2 / (omega * mu0 * sigma))
     rs = 1.0 / (sigma * delta)
 
-    sweep = FinGraphFromStandardForTheExchangeOfProductModelData(
+    sweep = FinGraphFromSTEP(
         step_path, n_lanes=n_lanes, n_stations=n_stations,
         n_outline=n_outline, lane_grading=lane_grading, tip_lanes=tip_lanes,
         cad_units_per_meter=cad_units_per_meter, route=route)
-    # FinGraphFromStandardForTheExchangeOfProductModelData measured whatever was left as None.
+    # FinGraphFromSTEP measured whatever was left as None.
     tip_lanes = int(sweep.meta["resolution"]["tip_lanes"])
     graph = sweep.graph
     peec, widths = AssembleExperimentalFinPEEC(

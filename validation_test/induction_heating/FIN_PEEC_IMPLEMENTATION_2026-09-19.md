@@ -901,7 +901,7 @@ the thin walk, not at a corner).
 
 `radia.fin_sweep` generalises the straight-prism fixture route:
 
-- `StationOutlinesFromStandardForTheExchangeOfProductModelData` returns dense per-station outlines in the
+- `StationOutlinesFromSTEP` returns dense per-station outlines in the
   station frame using the existing CAD extractors.  `route="auto"` takes
   a single z-extruded prism through direct z-sectioning and everything
   else through the spine sectioner; the sectioner's front half was

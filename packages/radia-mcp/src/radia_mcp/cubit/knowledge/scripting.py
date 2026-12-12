@@ -2128,10 +2128,10 @@ overwrite`), it feeds two production paths in this codebase:
 ### A. Radia PEEC (filament-based circuit extraction)
 
 ```python
-from radia.coil_from_cad import ExtractCenterlineFromStandardForTheExchangeOfProductModelData
+from radia.coil_from_cad import ExtractCenterlineFromSTEP
 from radia.peec_topology import PEECBuilder, PEECCircuitSolver
 
-path_m, w_m, h_m = ExtractCenterlineFromStandardForTheExchangeOfProductModelData("coil.step")  # CAD mm -> m
+path_m, w_m, h_m = ExtractCenterlineFromSTEP("coil.step")  # CAD mm -> m
 b = PEECBuilder()
 prev = b.add_node_at(*path_m[0])
 for p, w, h in zip(path_m[1:], w_m[1:], h_m[1:]):
@@ -2144,7 +2144,7 @@ solver = PEECCircuitSolver(b.build_topology())
 Z = solver.ComputePortImpedance(freq=1e6)        # R + jωL
 ```
 
-`ExtractCenterlineFromStandardForTheExchangeOfProductModelData` 5-Path dispatch picks the right spine
+`ExtractCenterlineFromSTEP` 5-Path dispatch picks the right spine
 recovery for closed-torus / multi-loft / per-station-faces / lofted
 section solids — including the topology produced by this algorithm.
 

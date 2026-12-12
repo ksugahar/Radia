@@ -2,7 +2,7 @@
 
 Public entry points:
 
-* ``FilamentsFromStandardForTheExchangeOfProductModelData(step_path, ...)`` -- end-to-end STEP -> PEEC
+* ``FilamentsFromSTEP(step_path, ...)`` -- end-to-end STEP -> PEEC
   filament topology.  Caller-selected modes (No-Fallbacks: no
   automatic switchover): the default coil_builder walker path
   (volume-grid nwinc x nhinc), the ``n_peri`` perimeter-only UV tiers
@@ -10,7 +10,7 @@ Public entry points:
   (``use_coil_builder=False``).
 * ``FilamentsFromShape(shape, ...)`` -- the same walker path for an
   in-memory build123d shape.
-* ``ExtractCenterlineFromStandardForTheExchangeOfProductModelData(step_path, ...)`` -- centerline +
+* ``ExtractCenterlineFromSTEP(step_path, ...)`` -- centerline +
   per-segment cross-sections.  ONE geometric marching engine (the
   walking-plane march) plus exact CAD-feature fast paths; see its
   docstring for the predicate architecture.
@@ -214,7 +214,7 @@ def _find_lateral_surface(solid):
     instead.  This predicate must be PRECISE -- once it returns a
     face, the downstream UV sampling must succeed.  Per CLAUDE.md
     "No Fallbacks -- Fail Fast, Fail Loud", we do NOT try-and-recover
-    inside ``FilamentsFromStandardForTheExchangeOfProductModelData``.
+    inside ``FilamentsFromSTEP``.
     """
     from radia._b3d_shim import GeomType
     candidates = []
@@ -823,7 +823,7 @@ def _filaments_from_circle_edges_per_station(solid,
     # cross-section share the same arc_center).
     # Vectorised O(N*K) greedy dedup -- on the 3turncoil sample this drops
     # the Python-level any()/norm() count from ~199k to ~5k, recovering
-    # ~0.9 s of the 9.4 s FilamentsFromStandardForTheExchangeOfProductModelData cold run (2026-05-19 profile).
+    # ~0.9 s of the 9.4 s FilamentsFromSTEP cold run (2026-05-19 profile).
     dedup_tol = 0.1 * median_r
     centers_arr = np.asarray([d["center"] for d in consistent], dtype=float)
     kept_idx = []
@@ -1007,7 +1007,7 @@ def _collect_circle_edge_centers(solid):
     coil with a clear consistent-radius circle population.  This is
     a predicate-style negative ("the cap-circle pattern does not
     match"); the classification dispatch in
-    ``ExtractCenterlineFromStandardForTheExchangeOfProductModelData`` then tries the next predicate.
+    ``ExtractCenterlineFromSTEP`` then tries the next predicate.
     Returning None is NOT a fallback -- predicates are positive
     matches by design.
 
@@ -1244,31 +1244,31 @@ def _walked_stations_to_path_cad(res, ng_solid, predicate_name: str):
     pts = np.asarray(res.polyline, dtype=float).copy()
     if pts.ndim != 2 or pts.shape[1] != 3:
         raise ValueError(
-            f"ExtractCenterlineFromStandardForTheExchangeOfProductModelData({predicate_name}): walker "
+            f"ExtractCenterlineFromSTEP({predicate_name}): walker "
             f"polyline must have shape (N, 3), got {pts.shape}.")
     if not np.all(np.isfinite(pts)):
         raise ValueError(
-            f"ExtractCenterlineFromStandardForTheExchangeOfProductModelData({predicate_name}): walker "
+            f"ExtractCenterlineFromSTEP({predicate_name}): walker "
             "polyline contains non-finite coordinates.")
     if pts.shape[0] < 4:
         raise ValueError(
-            f"ExtractCenterlineFromStandardForTheExchangeOfProductModelData({predicate_name}): the walk "
+            f"ExtractCenterlineFromSTEP({predicate_name}): the walk "
             f"produced only {pts.shape[0]} stations -- too coarse for "
             "a spine.")
     if res.areas is None:
         raise ValueError(
-            f"ExtractCenterlineFromStandardForTheExchangeOfProductModelData({predicate_name}): walker "
+            f"ExtractCenterlineFromSTEP({predicate_name}): walker "
             "result carries no per-station areas.")
     areas = np.asarray(res.areas, dtype=float).copy()
     if areas.shape != (pts.shape[0],):
         raise ValueError(
-            f"ExtractCenterlineFromStandardForTheExchangeOfProductModelData({predicate_name}): walker "
+            f"ExtractCenterlineFromSTEP({predicate_name}): walker "
             "must provide one cross-section area per station; got "
             f"{areas.shape} for {pts.shape[0]} stations.")
     good = np.isfinite(areas) & (areas > 0.0)
     if not np.any(good):
         raise ValueError(
-            f"ExtractCenterlineFromStandardForTheExchangeOfProductModelData({predicate_name}): the walk "
+            f"ExtractCenterlineFromSTEP({predicate_name}): the walk "
             "recovered no positive cross-section areas; cannot derive "
             "the conductor cross-section.")
     med = float(np.median(areas[good]))
@@ -1276,7 +1276,7 @@ def _walked_stations_to_path_cad(res, ng_solid, predicate_name: str):
     seg_len = np.linalg.norm(np.diff(pts, axis=0), axis=1)
     if not np.all(np.isfinite(seg_len)) or np.any(seg_len <= 0.0):
         raise ValueError(
-            f"ExtractCenterlineFromStandardForTheExchangeOfProductModelData({predicate_name}): walker "
+            f"ExtractCenterlineFromSTEP({predicate_name}): walker "
             "polyline contains a non-finite or zero-length segment.")
 
     # A closed PEEC path deliberately leaves the final wrap edge out of
@@ -1298,11 +1298,11 @@ def _walked_stations_to_path_cad(res, ng_solid, predicate_name: str):
             close_len = float(np.linalg.norm(pts[0] - pts[-1]))
         if close_len <= 0.0 or not math.isfinite(close_len):
             raise ValueError(
-                f"ExtractCenterlineFromStandardForTheExchangeOfProductModelData({predicate_name}): "
+                f"ExtractCenterlineFromSTEP({predicate_name}): "
                 "closed walker path has a zero or non-finite port gap.")
         if close_len < 0.5 * step_ref:
             raise ValueError(
-                f"ExtractCenterlineFromStandardForTheExchangeOfProductModelData({predicate_name}): "
+                f"ExtractCenterlineFromSTEP({predicate_name}): "
                 "closed walker path has too few distinct stations to "
                 "form a stable PEEC port gap.")
         if close_len > 1.5 * step_ref:
@@ -1327,23 +1327,23 @@ def _walked_stations_to_path_cad(res, ng_solid, predicate_name: str):
     length = float(np.sum(full_len))
     if length <= 0.0:
         raise ValueError(
-            f"ExtractCenterlineFromStandardForTheExchangeOfProductModelData({predicate_name}): walked "
+            f"ExtractCenterlineFromSTEP({predicate_name}): walked "
             "centerline has zero length.")
     mass = float(ng_solid.mass)
     if not math.isfinite(mass) or mass <= 0.0:
         raise ValueError(
-            f"ExtractCenterlineFromStandardForTheExchangeOfProductModelData({predicate_name}): conductor "
+            f"ExtractCenterlineFromSTEP({predicate_name}): conductor "
             f"solid has non-positive or non-finite volume {mass!r}.")
     mean_area_true = mass / length
     walker_mean = float(np.sum(full_areas * full_len) / length)
     if not math.isfinite(walker_mean) or walker_mean <= 0.0:
         raise ValueError(
-            f"ExtractCenterlineFromStandardForTheExchangeOfProductModelData({predicate_name}): walker "
+            f"ExtractCenterlineFromSTEP({predicate_name}): walker "
             "mean section area is non-positive.")
     k = mean_area_true / walker_mean
     if not (0.4 <= k <= 2.5):
         raise ValueError(
-            f"ExtractCenterlineFromStandardForTheExchangeOfProductModelData({predicate_name}): slab-"
+            f"ExtractCenterlineFromSTEP({predicate_name}): slab-"
             f"area absolute-scale correction k = {k:.3g} outside "
             "[0.4, 2.5] -- the walked length and the solid volume are "
             "inconsistent, i.e. the walk did NOT cover the whole "
@@ -1370,7 +1370,7 @@ def _centerline_from_open_spine(solid, n_segments: int,
     Raises ValueError if no open spine edge exists (e.g. loft of
     circles: all edges are closed cross-section circles).  This is
     a hard error -- the classification dispatch in
-    ``ExtractCenterlineFromStandardForTheExchangeOfProductModelData`` chooses this extractor based on
+    ``ExtractCenterlineFromSTEP`` chooses this extractor based on
     a positive predicate (``topo.is_open``); a failure here means
     the dispatcher's predicate was wrong, not that "the next path
     should be tried" (CLAUDE.md "No Fallbacks").
@@ -1776,7 +1776,7 @@ def _centerline_from_topology_spine(solid, n_segments: int,
     marches cross-sections of the true solid, so ANY orientation and
     ANY closed spine shape is traced.
 
-    Restricted to CLOSED coils by the ``ExtractCenterlineFromStandardForTheExchangeOfProductModelData``
+    Restricted to CLOSED coils by the ``ExtractCenterlineFromSTEP``
     dispatch.  If the walk does not close on itself this raises:
     either the coil is actually OPEN and cap-face detection missed the
     caps (regenerate the STEP with clean planar end caps so
@@ -1798,7 +1798,7 @@ def _centerline_from_topology_spine(solid, n_segments: int,
         span = ((pts_arr.max(axis=0) - pts_arr.min(axis=0))
                 if pts_arr.size else None)
         raise ValueError(
-            "ExtractCenterlineFromStandardForTheExchangeOfProductModelData(topology_spine): the coil was "
+            "ExtractCenterlineFromSTEP(topology_spine): the coil was "
             "classified CLOSED (no cap faces detected) but the "
             f"centerline walk did not close on itself ({pts_arr.shape[0]} "
             f"stations, walked span {span} CAD units).  Either the coil "
@@ -1886,7 +1886,7 @@ def _check_solid_extent_plausible(solid, cad_units_per_meter, source_tag):
          if suggest else "  Verify the STEP's export units."))
 
 
-def ExtractCenterlineFromStandardForTheExchangeOfProductModelData(step_path: str,
+def ExtractCenterlineFromSTEP(step_path: str,
                                  n_segments: int = 100,
                                  cad_units_per_meter: float = 1.0):
     """Auto-extract coil centerline + cross-sections from a STEP file.
@@ -1896,7 +1896,7 @@ def ExtractCenterlineFromStandardForTheExchangeOfProductModelData(step_path: str
     (``coil_from_step.ExtractCenterline``: axis-agnostic seed,
     bidirectional, corner-turning) is the geometry-marching engine --
     Predicate 5 (CLOSED) delegates to it, as does the default
-    ``FilamentsFromStandardForTheExchangeOfProductModelData`` path.  Predicates 1-4 are NOT alternative
+    ``FilamentsFromSTEP`` path.  Predicates 1-4 are NOT alternative
     engines: they are positive matches on exact CAD features that
     specific authoring workflows leave in the STEP, read without
     marching:
@@ -1964,7 +1964,7 @@ def ExtractCenterlineFromStandardForTheExchangeOfProductModelData(step_path: str
                 f"y=[{m.Y * 1e3:+.1f},{x.Y * 1e3:+.1f}] mm"
                 for i, (m, x) in enumerate(bb[:5]))
             raise ValueError(
-                f"ExtractCenterlineFromStandardForTheExchangeOfProductModelData: STEP contains "
+                f"ExtractCenterlineFromSTEP: STEP contains "
                 f"{len(sub_solids)} solids, expected exactly 1.  "
                 f"Bbox summary: {summary}"
                 f"{'; ...' if len(bb) > 5 else ''}.  "
@@ -1981,7 +1981,7 @@ def ExtractCenterlineFromStandardForTheExchangeOfProductModelData(step_path: str
     # Units sanity: fail-loud on a mm-as-metres mismatch (silent
     # ~1000x-wrong L otherwise; No-Fallbacks / Fail-Loud).
     cad_units_per_meter = _check_solid_extent_plausible(
-        solid, cad_units_per_meter, "ExtractCenterlineFromStandardForTheExchangeOfProductModelData")
+        solid, cad_units_per_meter, "ExtractCenterlineFromSTEP")
 
     # Classification-based dispatch (No-Fallback policy, CLAUDE.md
     # "No Fallbacks - Fail Fast, Fail Loud"): inspect the solid's
@@ -2001,7 +2001,7 @@ def ExtractCenterlineFromStandardForTheExchangeOfProductModelData(step_path: str
     #      per-point distance-to-solid check, catches spines that
     #      exit the wire tube envelope (Predicate 4 surface-rim,
     #      Predicate 5 wrong-radius); subsamples for performance.
-    #   3. (bbox-cover check runs later in FilamentsFromStandardForTheExchangeOfProductModelData on the
+    #   3. (bbox-cover check runs later in FilamentsFromSTEP on the
     #      filament paths, since filaments may extend slightly beyond
     #      the bare centerline)
     def _dispatch_and_verify(extractor, predicate_name, *args, **kwargs):
@@ -2009,7 +2009,7 @@ def ExtractCenterlineFromStandardForTheExchangeOfProductModelData(step_path: str
         path_m, widths_m, heights_m = result
         _check_centerline_inside_solid(
             solid, path_m,
-            f"ExtractCenterlineFromStandardForTheExchangeOfProductModelData({predicate_name})",
+            f"ExtractCenterlineFromSTEP({predicate_name})",
             cad_units_per_meter=cad_units_per_meter)
         # Strong distance check (v4.51.0): wire radius from mean
         # cross-section area (equivalent-circle assumption).
@@ -2019,7 +2019,7 @@ def ExtractCenterlineFromStandardForTheExchangeOfProductModelData(step_path: str
             wire_r_m = float(np.sqrt(mean_area_m2 / np.pi))
             _check_centerline_near_solid_surface(
                 solid, path_m, wire_r_m,
-                f"ExtractCenterlineFromStandardForTheExchangeOfProductModelData({predicate_name})",
+                f"ExtractCenterlineFromSTEP({predicate_name})",
                 cad_units_per_meter=cad_units_per_meter)
         # Coverage check (v4.95.x): the STEP holds ONE solid = the
         # coil, so the centerline must SPAN the solid bbox to within a
@@ -2049,7 +2049,7 @@ def ExtractCenterlineFromStandardForTheExchangeOfProductModelData(step_path: str
                         f"(slack {slack * 1e3:.1f} mm)")
         if msgs:
             raise ValueError(
-                f"ExtractCenterlineFromStandardForTheExchangeOfProductModelData({predicate_name}): the "
+                f"ExtractCenterlineFromSTEP({predicate_name}): the "
                 "extracted centerline does not span the conductor "
                 "solid -- only part of the coil was traced.\n  "
                 + "\n  ".join(msgs)
@@ -2499,7 +2499,7 @@ _PEEC_CACHE_FORMAT_VERSION = 4
 
 def _peec_cache_path(step_path: str, n_peri, sigma, nwinc, nhinc,
                      n_slices, cad_units_per_meter, use_coil_builder):
-    """Disk-cache filename for FilamentsFromStandardForTheExchangeOfProductModelData output.
+    """Disk-cache filename for FilamentsFromSTEP output.
 
     One cache file per (step_path, params) combination so different
     parameter sets (different n_peri / sigma / units) don't trample
@@ -2638,7 +2638,7 @@ def _peec_cache_save(cache_path: str, topo: dict, step_sha: str,
         pass
 
 
-def FilamentsFromStandardForTheExchangeOfProductModelData(step_path: str,
+def FilamentsFromSTEP(step_path: str,
                         sigma: float = 5.8e7,
                         nwinc: int = 1,
                         nhinc: int = 1,
@@ -2670,7 +2670,7 @@ def FilamentsFromStandardForTheExchangeOfProductModelData(step_path: str,
     # checked on cache creation in _filaments_from_step_compute; a current-
     # format hit is tied to the exact STEP SHA and normalized unit scale.
     cad_units_per_meter = _normalize_cad_units_per_meter(
-        cad_units_per_meter, "FilamentsFromStandardForTheExchangeOfProductModelData")
+        cad_units_per_meter, "FilamentsFromSTEP")
     cache_disabled = os.environ.get("RADIA_PEEC_CACHE_DISABLE", "0") != "0"
     cache_path = None
     step_sha = None
@@ -2720,7 +2720,7 @@ def _filaments_from_step_compute(step_path: str,
     """End-to-end: STEP solid -> PEEC topology (no cache).
 
     The centerline is ALWAYS auto-detected from the STEP solid via
-    ``ExtractCenterlineFromStandardForTheExchangeOfProductModelData`` (dispatches across multiple
+    ``ExtractCenterlineFromSTEP`` (dispatches across multiple
     topology-aware paths: loft cross-sections, circle-edge stations,
     torus sweep, topology spine, open-spine longest-edge).  There is
     no caller-provided ``path_points_m`` override -- if the auto-
@@ -2739,7 +2739,7 @@ def _filaments_from_step_compute(step_path: str,
         loft).  Correct for any cross-section geometry.
 
     **Longest-edge path** (n_peri given, perimeter-only placement):
-        STEP -> ExtractCenterlineFromStandardForTheExchangeOfProductModelData (spine = longest edge,
+        STEP -> ExtractCenterlineFromSTEP (spine = longest edge,
         global sampling) -> FilamentsFromPolyline (parallel-transport
         frame, equivalent-circle profile from mean area).
         This is the PRIMARY path for ``n_peri``.  Chosen over the walker
@@ -2784,7 +2784,7 @@ def _filaments_from_step_compute(step_path: str,
     from radia._b3d_shim import import_step as _import_step_units_chk
     cad_units_per_meter = _check_solid_extent_plausible(
         _import_step_units_chk(step_path), cad_units_per_meter,
-        "FilamentsFromStandardForTheExchangeOfProductModelData")
+        "FilamentsFromSTEP")
 
     if use_coil_builder and n_peri is None:
         # Volume-grid placement (nwinc/nhinc) needs the profile-aware
@@ -2856,7 +2856,7 @@ def _filaments_from_step_compute(step_path: str,
                 topo_dict.get("filament_paths", []))
             _check_centerline_inside_solid(
                 solid, path_eff,
-                f"FilamentsFromStandardForTheExchangeOfProductModelData({tier_name})",
+                f"FilamentsFromSTEP({tier_name})",
                 cad_units_per_meter=cad_units_per_meter)
             # Strong distance check (v4.51.0): wire radius from topo
             # dict (cross_section_radius_m) or derived from cell_wh.
@@ -2873,7 +2873,7 @@ def _filaments_from_step_compute(step_path: str,
             if wire_r_m > 0:
                 _check_centerline_near_solid_surface(
                     solid, path_eff, wire_r_m,
-                    f"FilamentsFromStandardForTheExchangeOfProductModelData({tier_name})",
+                    f"FilamentsFromSTEP({tier_name})",
                     cad_units_per_meter=cad_units_per_meter)
 
         # Path 1: BSPLINE / TORUS / CYLINDER lateral surface UV grid.
@@ -2949,14 +2949,14 @@ def _filaments_from_step_compute(step_path: str,
                 return topo_section
 
         # Path 3: constant equivalent-circle via existing dispatch.
-        # ExtractCenterlineFromStandardForTheExchangeOfProductModelData ALREADY runs
+        # ExtractCenterlineFromSTEP ALREADY runs
         # _check_centerline_inside_solid on its dispatched extractor's
         # output, so the centerline is verified before we get here.
         # We still run the bbox-cover check on the filament_paths
         # (orthogonal: catches "filaments extend beyond solid", which
         # the centerline check misses since the centerline itself is
         # at the conductor centroid, not its surface).
-        path_m, w_m, h_m = ExtractCenterlineFromStandardForTheExchangeOfProductModelData(
+        path_m, w_m, h_m = ExtractCenterlineFromSTEP(
             step_path, n_segments=n_slices,
             cad_units_per_meter=cad_units_per_meter)
         mean_area = float(np.mean(w_m * h_m))
@@ -2979,7 +2979,7 @@ def _filaments_from_step_compute(step_path: str,
     # Legacy path: rectangular grid via C++ ExpandFilaments.
     # Centerline always comes from STEP auto-detection (no caller-
     # provided override -- see module docstring "Fail Fast Loud").
-    path_m, widths_m, heights_m = ExtractCenterlineFromStandardForTheExchangeOfProductModelData(
+    path_m, widths_m, heights_m = ExtractCenterlineFromSTEP(
         step_path, n_segments=n_slices,
         cad_units_per_meter=cad_units_per_meter,
     )
@@ -3069,7 +3069,7 @@ def FilamentsFromShape(shape,
         tangent by minimum cross-section area (any coil orientation,
         open or closed loops).
 
-    STEP-file workflows should use `FilamentsFromStandardForTheExchangeOfProductModelData(step_path)`
+    STEP-file workflows should use `FilamentsFromSTEP(step_path)`
     instead, which picks up XCAF labels written by external CAD tools
     (e.g. FreeCAD's Import.export).
 
@@ -3080,7 +3080,7 @@ def FilamentsFromShape(shape,
             to the underlying walking-plane / CoilBuilder pipeline.
 
     Returns:
-        dict compatible with `FilamentsFromStandardForTheExchangeOfProductModelData` CoilBuilder result.
+        dict compatible with `FilamentsFromSTEP` CoilBuilder result.
     """
     from radia.coil_from_step import _axis_agnostic_seed
 
@@ -3682,7 +3682,7 @@ def FilamentsFromPolyline(pts_m: np.ndarray,
                              geometry_only=False):
     """Build a PEEC topology from an explicit 3D polyline + circular profile.
 
-    Internal helper.  Used by ``FilamentsFromStandardForTheExchangeOfProductModelData`` longest-edge path
+    Internal helper.  Used by ``FilamentsFromSTEP`` longest-edge path
     after sampling the spine of a clean swept-loop STEP solid.  The
     n_peri filaments are placed at equal arc-length around the
     cross-section circle perimeter (thin-skin perimeter PEEC).
@@ -3698,7 +3698,7 @@ def FilamentsFromPolyline(pts_m: np.ndarray,
             an otherwise unknown profile by area.
 
     Returns:
-        topology_dict, same shape as ``FilamentsFromStandardForTheExchangeOfProductModelData``.
+        topology_dict, same shape as ``FilamentsFromSTEP``.
     """
     pts = np.asarray(pts_m, dtype=float)
     n_pts = len(pts)
@@ -3902,7 +3902,7 @@ def _filaments_from_per_station_faces(centroids_m: np.ndarray,
         source_tag: free-form string for the result dict's "source".
 
     Returns:
-        topology_dict, same shape as FilamentsFromStandardForTheExchangeOfProductModelData.
+        topology_dict, same shape as FilamentsFromSTEP.
     """
     n_path = len(centroids_m)
     if n_path < 2:
@@ -4173,7 +4173,7 @@ def _section_faces_from_solid(solid, cad_units_per_meter: float,
     # ``GenerateSpine`` is OPEN/CLOSED-aware (cap detection +
     # cap-aware arc endpoints); the open-no-clean-cap-pair branch
     # routes through ``_centerline_from_solid_geometry``, which
-    # MIRRORS the ExtractCenterlineFromStandardForTheExchangeOfProductModelData classification
+    # MIRRORS the ExtractCenterlineFromSTEP classification
     # dispatch on the in-memory solid (it is not an alternative
     # engine).  NOTE: ``GenerateSpine`` assumes the z rotation axis
     # and only SEEDS the cutting planes -- the filament anchors come
@@ -4194,7 +4194,7 @@ def _section_faces_from_solid(solid, cad_units_per_meter: float,
     # because those samplers visited centroids in a non-spine order.
     # No-Fallback policy: route OPEN coils through the topology spine
     # (which has cap-aware long-arc handling) and CLOSED coils through
-    # the same classification path used by ``ExtractCenterlineFromStandardForTheExchangeOfProductModelData``.
+    # the same classification path used by ``ExtractCenterlineFromSTEP``.
     # Errors propagate; we do NOT try-and-catch from one spine method
     # into another.
     from radia.coil_topology import (
@@ -4435,7 +4435,7 @@ def _filaments_from_section_planes(solid,
 
     Algorithm:
       1. Extract spine polyline + per-station tangents (existing
-         ``ExtractCenterlineFromStandardForTheExchangeOfProductModelData`` falls back to longest-edge
+         ``ExtractCenterlineFromSTEP`` falls back to longest-edge
          spine; we reuse its result and recompute tangents here).
       2. At each station, build a cutting plane perpendicular to the
          local tangent, section the solid, recover the cross-section
@@ -4511,7 +4511,7 @@ def _centerline_from_solid_geometry(solid,
     """Spine polyline from a build123d Solid (no step_path dependency).
 
     Mirrors the classification dispatch in
-    ``ExtractCenterlineFromStandardForTheExchangeOfProductModelData`` (No-Fallback policy, CLAUDE.md
+    ``ExtractCenterlineFromSTEP`` (No-Fallback policy, CLAUDE.md
     "No Fallbacks - Fail Fast, Fail Loud"): inspect the solid's
     features and route to ONE extractor.  No try/except cascade -- if
     the chosen extractor fails, the failure propagates.  Returns the
@@ -4564,7 +4564,7 @@ def _try_extract_loft_with_profile(solid,
     ``(path_m, faces_ordered)`` where faces[i] aligns with path[i].
 
     Returns None if the solid does not look like a loft of profiles
-    (caller falls back to the regular ``ExtractCenterlineFromStandardForTheExchangeOfProductModelData``).
+    (caller falls back to the regular ``ExtractCenterlineFromSTEP``).
     """
     cross = _collect_loft_cross_sections(solid)
     if not cross:

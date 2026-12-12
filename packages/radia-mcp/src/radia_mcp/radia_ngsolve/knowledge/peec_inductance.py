@@ -115,7 +115,7 @@ and the recipe for keeping coil STEPs in the most general form
 PEEC_IND_CENTERLINE = """
 # PEEC inductance — STEP centerline extraction
 
-**v4.48.1 (2026-05-15)**: ``ExtractCenterlineFromStandardForTheExchangeOfProductModelData`` in
+**v4.48.1 (2026-05-15)**: ``ExtractCenterlineFromSTEP`` in
 ``src/radia/coil_from_cad.py`` uses **classification-based single
 dispatch** (CLAUDE.md "STEP-Only Centerline: Auto-Detect or Fail" +
 "No Fallbacks - Fail Fast, Fail Loud").  Five positive-match
@@ -225,7 +225,7 @@ cross-section centroids and areas.
 **Why this path is critical** (2026-05-15 incident):
 BSPLINE-lofted coils whose lateral is split into 2 equal halves at
 the z-equator fail Predicate 1 (dominance ~0.5 < 0.8), have no
-multi-station planar faces (Predicate 1 of FilamentsFromStandardForTheExchangeOfProductModelData has
+multi-station planar faces (Predicate 1 of FilamentsFromSTEP has
 2 BSPLINE half-faces total), have no CIRCLE-edge stations
 (Predicate 2 here -- the only CIRCLE edges sit at the caps, not
 along the spine), and have no revolution-type lateral
@@ -272,7 +272,7 @@ declaration entirely.  The contract is simple:
   * .jou ``move Surface`` x/y/z must be metres
   * .jou ``create surface circle radius`` must be metres
 
-``FilamentsFromStandardForTheExchangeOfProductModelData(...)`` and ``parse_jou_centerline(...)``
+``FilamentsFromSTEP(...)`` and ``parse_jou_centerline(...)``
 default to ``cad_units_per_meter=1.0``.  Override only if you
 KNOW your input is in another unit (e.g. legacy mm-mode Cubit
 journals).
@@ -285,7 +285,7 @@ Cubit set-up to produce metre-unit output:
 PEEC_IND_FILAMENT_DISPATCH = """
 # PEEC inductance — filament placement dispatch (n_peri perimeter mode)
 
-Since **v4.48.1** (2026-05-15), ``FilamentsFromStandardForTheExchangeOfProductModelData`` dispatches
+Since **v4.48.1** (2026-05-15), ``FilamentsFromSTEP`` dispatches
 filament placement through **classification-based single dispatch**
 (CLAUDE.md "STEP-Only Centerline: Auto-Detect or Fail" + "No
 Fallbacks - Fail Fast, Fail Loud").  Each predicate is a positive
@@ -355,13 +355,13 @@ rect-torus and similar united-rect-cross-section coils.
 ## Path 3 — Constant equivalent-circle (legacy catch-all)
 
 **Trigger**: none of the above predicates matched.  The centerline
-comes from ``ExtractCenterlineFromStandardForTheExchangeOfProductModelData``'s classification
+comes from ``ExtractCenterlineFromSTEP``'s classification
 dispatch (see "centerline" topic for the 5-predicate breakdown),
 then ``FilamentsFromPolyline`` places ``n_peri`` filaments on the
 equivalent-circle perimeter at the mean cross-section area.
 
 After v4.48.1 the centerline coming back from
-``ExtractCenterlineFromStandardForTheExchangeOfProductModelData`` either (a) covers the conductor
+``ExtractCenterlineFromSTEP`` either (a) covers the conductor
 bbox -- success, or (b) fails the
 ``_check_filaments_cover_solid_bbox`` sanity check -- raises with a
 diagnostic and a HINT pointing at CAD regeneration or BEM-A switch.
@@ -561,7 +561,7 @@ A 10-line build123d probe (also exposed by MCP tool
 
 ```python
 import build123d as bd
-from radia.coil_from_cad import ExtractCenterlineFromStandardForTheExchangeOfProductModelData
+from radia.coil_from_cad import ExtractCenterlineFromSTEP
 from radia.coil_topology import ExtractCoilTopology
 
 step = "my_coil.step"
@@ -582,7 +582,7 @@ topo = ExtractCoilTopology(solid)
 print(f"is_open={topo.is_open}  sweep_deg={topo.sweep_deg:.1f}")
 
 # Final answer: which predicate will hit?
-path_m, w, h = ExtractCenterlineFromStandardForTheExchangeOfProductModelData(step, 100, 1.0)
+path_m, w, h = ExtractCenterlineFromSTEP(step, 100, 1.0)
 print(f"centerline ok: {len(path_m)} pts, equiv R = "
       f"{(w*h).mean()**0.5*1e3/3.14**0.5:.2f} mm")
 print(f"bbox match:  filament y in "

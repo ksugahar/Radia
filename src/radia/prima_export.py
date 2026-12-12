@@ -91,7 +91,7 @@ class DescriptorPortModel:
             raise ValueError(f"descriptor pencil is singular at s={s}")
         return self.C @ scipy.linalg.lu_solve(factor, self.B.astype(np.complex128)) + self.D
 
-    def Inverse(self) -> "DescriptorPortModel":
+    def InvertPortOrientation(self) -> "DescriptorPortModel":
         """The same ports in the other orientation (exact descriptor inverse).
 
         States ``[x; u]``: ``E x' = A x + B u`` and ``0 = C x + D u - y`` with
@@ -110,7 +110,7 @@ class DescriptorPortModel:
     def Oriented(self, orientation: str) -> "DescriptorPortModel":
         if orientation not in _ORIENTATION_INPUT:
             raise ValueError("orientation must be 'impedance' or 'admittance'")
-        return self if orientation == self.orientation else self.Inverse()
+        return self if orientation == self.orientation else self.InvertPortOrientation()
 
 
 def FromPassiveReducedOrderInterconnectMacromodelingAlgorithmHACApK(model, *, port_name: str = "P1") -> DescriptorPortModel:
@@ -210,7 +210,7 @@ def _polynomial_part(model, proper, radius):
     s_ref = 1e3 * (float(np.exp(np.mean(np.log(nonzero)))) if nonzero.size else 1.0)
     samples = [1j * s_ref * factor for factor in (1.0, 2.0, 3.5)]
     exact = [model.Response(s) for s in samples]
-    P1, P2, P3 = (h - proper.response(s) for h, s in zip(exact, samples))
+    P1, P2, P3 = (h - proper.Response(s) for h, s in zip(exact, samples))
     D1 = (P2 - P1) / (samples[1] - samples[0])
     D0 = P1 - samples[0] * D1
     size = max(np.max(np.abs(h)) for h in exact)

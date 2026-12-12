@@ -69,10 +69,10 @@ def test_volume_lattice_rejects_points_outside_the_section():
     outer lattice ring."""
     import dataclasses
 
-    from radia.fin_sweep import FinGraphFromStandardForTheExchangeOfProductModelData
+    from radia.fin_sweep import FinGraphFromSTEP
     from radia.fin_volume import _build_volume_lattice
 
-    sweep = FinGraphFromStandardForTheExchangeOfProductModelData(FIXTURES / "beak_fin_short.step", n_lanes=16,
+    sweep = FinGraphFromSTEP(FIXTURES / "beak_fin_short.step", n_lanes=16,
                                 n_stations=7, lane_grading="uniform")
     stations = list(sweep.stations)
     stations[3] = dataclasses.replace(stations[3], uv=0.5 * stations[3].uv)
@@ -95,7 +95,7 @@ def test_branch_budget_refuses_actual_stations_before_the_lattice(monkeypatch):
     def lattice(*a, **k):
         raise AssertionError("lattice built")
 
-    monkeypatch.setattr(fsw, "FinGraphFromStandardForTheExchangeOfProductModelData", graph)
+    monkeypatch.setattr(fsw, "FinGraphFromSTEP", graph)
     monkeypatch.setattr(fv, "_build_volume_lattice", lattice)
     kw = dict(sigma=5.8e7, n_layers=6, n_lanes=24, n_stations=29)
     graph.actual = 31

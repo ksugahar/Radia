@@ -131,7 +131,7 @@ all four test frequencies
 topology extraction is frequency-independent (no warm/cold cache
 variance).
 
-Inside [`coil_from_cad.py:FilamentsFromStandardForTheExchangeOfProductModelData`](../../src/radia/coil_from_cad.py),
+Inside [`coil_from_cad.py:FilamentsFromSTEP`](../../src/radia/coil_from_cad.py),
 the work breaks down approximately as:
 
 | Sub-step | Time | Implementation |
@@ -204,7 +204,7 @@ class CoilTopologyCache:
     @property
     def topology(self):
         if self._cached_topo is None:
-            self._cached_topo = FilamentsFromStandardForTheExchangeOfProductModelData(
+            self._cached_topo = FilamentsFromSTEP(
                 self.step_path, n_peri=self.n_peri, ...)
         return self._cached_topo
 

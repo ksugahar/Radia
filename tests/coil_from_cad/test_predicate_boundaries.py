@@ -1,7 +1,7 @@
 """Boundary tests pinning the magic numbers in the 5-predicate dispatch.
 
 Per the v4.49.0 review (CLAUDE.md "No Fallbacks - Fail Fast, Fail
-Loud"), the dispatch logic in `ExtractCenterlineFromStandardForTheExchangeOfProductModelData` and its
+Loud"), the dispatch logic in `ExtractCenterlineFromSTEP` and its
 helpers depends on several magic numbers (dominance thresholds,
 minimum cross-section counts, slack factors).  Without explicit
 boundary tests, a future edit can silently shift the boundary and
@@ -710,7 +710,7 @@ def test_extract_centerline_rejects_multi_solid_step():
     """v4.49.0 entry guard: STEP with > 1 solid must RAISE."""
     import tempfile
     import build123d as bd
-    from radia.coil_from_cad import ExtractCenterlineFromStandardForTheExchangeOfProductModelData
+    from radia.coil_from_cad import ExtractCenterlineFromSTEP
 
     # Build a 2-solid Compound: two cylinders 50 mm apart in y.
     cyl_a = bd.Cylinder(radius=0.005, height=0.020)
@@ -724,7 +724,7 @@ def test_extract_centerline_rejects_multi_solid_step():
     try:
         bd.export_step(compound, step_path)
         with pytest.raises(ValueError, match="STEP contains 2 solids"):
-            ExtractCenterlineFromStandardForTheExchangeOfProductModelData(step_path, n_segments=10,
+            ExtractCenterlineFromSTEP(step_path, n_segments=10,
                                            cad_units_per_meter=1.0)
     finally:
         try:
@@ -834,7 +834,7 @@ def test_axis_agnostic_seed_walks_oblique_closed_coil():
 def test_default_filament_path_handles_oblique_step(tmp_path, monkeypatch):
     """The public default path must carry the oblique seed into PEEC."""
     from netgen.occ import Axis, Axes, Dir, Pnt, WorkPlane
-    from radia.coil_from_cad import FilamentsFromStandardForTheExchangeOfProductModelData
+    from radia.coil_from_cad import FilamentsFromSTEP
 
     radius = 0.030
     wire_radius = 0.003
@@ -848,7 +848,7 @@ def test_default_filament_path_handles_oblique_step(tmp_path, monkeypatch):
     coil.WriteStep(step_path)
 
     monkeypatch.setenv("RADIA_PEEC_CACHE_DISABLE", "1")
-    topology = FilamentsFromStandardForTheExchangeOfProductModelData(
+    topology = FilamentsFromSTEP(
         step_path,
         nwinc=1,
         nhinc=1,
@@ -883,7 +883,7 @@ def test_topology_spine_walks_true_closed_spine(tmp_path):
     P3: revolution face but no plane face; P4: not open).
     """
     from netgen.occ import Axis, Axes, Dir, Pnt, WorkPlane
-    from radia.coil_from_cad import ExtractCenterlineFromStandardForTheExchangeOfProductModelData
+    from radia.coil_from_cad import ExtractCenterlineFromSTEP
 
     R, r = 30.0, 3.0                      # mm-authored
     profile = WorkPlane(Axes(
@@ -893,7 +893,7 @@ def test_topology_spine_walks_true_closed_spine(tmp_path):
     step_path = str(tmp_path / "closed_torus_mm.step")
     coil.WriteStep(step_path)
 
-    path_m, w_m, h_m = ExtractCenterlineFromStandardForTheExchangeOfProductModelData(
+    path_m, w_m, h_m = ExtractCenterlineFromSTEP(
         step_path, n_segments=60, cad_units_per_meter=1000.0)
 
     # Walked stations retain their adaptive density (n_segments is
