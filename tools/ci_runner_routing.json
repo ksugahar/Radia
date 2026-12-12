@@ -155,7 +155,7 @@
         "tools/check_ninja_msvc_deps.py",
         "tools/check_native_module_abi.py"
       ],
-      "audit_sha256": "d6a266065fe4ba790366e0c75caf482ad8b62e92b410b0d8e0c1287c0414cf8e",
+      "audit_sha256": "cd394ddbd46f9ae5d00800b1e82076324e9b19c7a017c95ca932c9ae364beabe",
       "deferred_or_mocked_imports": {
         "tools/verify_cpu_wheel.py": ["radia", "radia.fin_volume"],
         "tools/verify_adopted_cpu_wheel.py": ["radia", "radia.esim_cell_problem"],
