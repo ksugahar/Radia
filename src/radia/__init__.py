@@ -150,7 +150,7 @@ from .kelvin_source import KelvinPermeabilityFactor, KelvinReluctivityFactor
 # OCC needed).  See `radia.kelvin_identify_ngsolve` for full docs.
 from .kelvin_identify_ngsolve import (
     AddKelvinIdentification,
-    detect_kelvin_offset,
+    DetectKelvinOffset,
     HasKelvinIdentification,
 )
 

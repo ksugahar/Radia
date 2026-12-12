@@ -99,10 +99,10 @@ def test_surface_field_rejects_points_off_the_source(cylinder):
     field = ih_thermal.SurfaceP1Field.FromGridFunction(
         cylinder["mesh"], cylinder["gf"], ["side"])
     on = np.array([[1.0, 0.0, 0.3], [0.0, -1.0, -0.5]])
-    vals, dist = field.evaluate(on, max_distance=0.05)
+    vals, dist = field.Evaluate(on, max_distance=0.05)
     np.testing.assert_allclose(vals, 1.0 + on[:, 2] ** 2, atol=0.02)
     with pytest.raises(ValueError, match="no zero-flux fallback"):
-        field.evaluate(np.array([[1.5, 0.0, 0.0]]), max_distance=0.05)
+        field.Evaluate(np.array([[1.5, 0.0, 0.0]]), max_distance=0.05)
 
 
 def test_profile_conserves_power_and_is_azimuth_free(cylinder):

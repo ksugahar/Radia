@@ -178,7 +178,7 @@ def main():
     rho_wp = 1.0 / sigma_wp
     Z_s = (1.0 + 1j) * rho_wp / delta
     t0 = time.perf_counter()
-    res = bem.solve(phi_inc, Z_s=Z_s, omega=omega)
+    res = bem.Solve(phi_inc, Z_s=Z_s, omega=omega)
     print(f"  BIE solve ({time.perf_counter() - t0:.1f}s)")
 
     A_wp = 2 * math.pi * R_wp * H_wp + 2 * math.pi * R_wp ** 2

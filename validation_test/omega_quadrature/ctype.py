@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import ngsolve as ng
 import radia
-from radia.kelvin_identify_ngsolve import detect_kelvin_offset
+from radia.kelvin_identify_ngsolve import DetectKelvinOffset
 
 def create_case(mesh_path):
     from radia.coil_builder import CoilBuilder
@@ -13,7 +13,7 @@ def create_case(mesh_path):
     report = json.loads((level / "mesh_result.json").read_text(encoding="utf-8"))
     mesh_path = Path(mesh_path)
     mesh = ng.Mesh(str(mesh_path))
-    offset = np.asarray(detect_kelvin_offset(mesh), dtype=float)
+    offset = np.asarray(DetectKelvinOffset(mesh), dtype=float)
     physical = np.asarray(report["kelvin_physical_center_m"], dtype=float)
     radius, straight_x, straight_y = 0.0225, 0.050, 0.0625
     centre = np.array([0.0, 0.13125, 0.0])

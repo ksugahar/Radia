@@ -1206,7 +1206,7 @@ def kelvin_identify_post_hoc(topic: str = "all", vol_path: str = "") -> str:
         try:
             from ngsolve import Mesh
             from radia import (AddKelvinIdentification,
-                                detect_kelvin_offset,
+                                DetectKelvinOffset,
                                 HasKelvinIdentification)
         except ImportError as e:
             return (f"Cannot import ngsolve / radia in this process: {e}.  "
@@ -1218,7 +1218,7 @@ def kelvin_identify_post_hoc(topic: str = "all", vol_path: str = "") -> str:
             "materials": list(mesh.GetMaterials()),
             "boundaries": list(mesh.GetBoundaries()),
             "has_existing_identifications": HasKelvinIdentification(mesh),
-            "detected_offset": detect_kelvin_offset(mesh),
+            "detected_offset": DetectKelvinOffset(mesh),
         }
         try:
             info = AddKelvinIdentification(mesh)

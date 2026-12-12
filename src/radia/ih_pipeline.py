@@ -17,7 +17,7 @@ Usage:
         wp_mesh, frequency=7e3, sigma=2e6, mu_r=100.0)
 
     for coil in candidate_coils:
-        r = ctx.evaluate(coil, nw=5, nh=8)
+        r = ctx.Evaluate(coil, nw=5, nh=8)
         print(r['H_t_rms'], r['P_total'])
 """
 
@@ -87,7 +87,7 @@ class IHWorkpieceContext:
         self.solver = ScalarBIESIBCSolver(mesh, order=order)
         self.t_build = time.perf_counter() - t0
 
-    def evaluate(self, coil, nw, nh, sigma_coil=DEFAULT_CU_SIGMA,
+    def Evaluate(self, coil, nw, nh, sigma_coil=DEFAULT_CU_SIGMA,
                  I_total=None, n_quad=20):
         """Evaluate one coil design against the cached workpiece.
 
@@ -134,7 +134,7 @@ class IHWorkpieceContext:
         timings['phi_inc_ms'] = (time.perf_counter() - t0) * 1e3
 
         t0 = time.perf_counter()
-        result = self.solver.solve(phi, Z_s=self.Z_s, omega=self.omega)
+        result = self.solver.Solve(phi, Z_s=self.Z_s, omega=self.omega)
         timings['sibc_solve_ms'] = (time.perf_counter() - t0) * 1e3
 
         area = result['area']

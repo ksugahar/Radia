@@ -86,7 +86,7 @@ from radia.esrf_examples import (
     BuildEuropeanSynchrotronRadiationFacilityFixedMagnetizationSource,
     GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable,
 )
-from radia.kelvin_identify_ngsolve import detect_kelvin_offset, HasKelvinIdentification
+from radia.kelvin_identify_ngsolve import DetectKelvinOffset, HasKelvinIdentification
 from radia.static_electromagnet import (
     StaticElectromagnetMixedDomain,
     SolveStaticElectromagnetMixedTotalReducedOmega,
@@ -558,7 +558,7 @@ def main(argv: list[str] | None = None) -> int:
     fem_mesh = ng.Mesh(str(fem_mesh_path))
     if not HasKelvinIdentification(fem_mesh):
         raise RuntimeError("FEM mesh has no Kelvin periodic identification")
-    kelvin_offset = tuple(float(value) for value in detect_kelvin_offset(fem_mesh))
+    kelvin_offset = tuple(float(value) for value in DetectKelvinOffset(fem_mesh))
     source = BuildEuropeanSynchrotronRadiationFacilityFixedMagnetizationSource(
         source_mesh,
         3,

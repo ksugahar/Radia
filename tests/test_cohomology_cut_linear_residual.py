@@ -36,4 +36,4 @@ def test_iterative_cohomology_solve_rejects_bad_true_residual(monkeypatch):
     with ng.TaskManager(), pytest.raises(
         RuntimeError, match=r"cohomology total-potential solve true relative residual"
     ):
-        solver.solve([1.0], order=1, dirichlet="ground")
+        solver.Solve([1.0], order=1, dirichlet="ground")

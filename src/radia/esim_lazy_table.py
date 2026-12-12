@@ -121,7 +121,7 @@ class LazyESIMTable:
         self._direct += len(values)
         self._fill_seconds += time.perf_counter() - started
 
-    def evaluate_impedance(self, temperatures, fields, frequency):
+    def EvaluateImpedance(self, temperatures, fields, frequency):
         """Return one impedance per matching temperature and field sample."""
         started = time.perf_counter()
         if not np.isclose(frequency, self._frequency, rtol=1e-8, atol=0):

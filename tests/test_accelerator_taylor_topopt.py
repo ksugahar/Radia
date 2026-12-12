@@ -128,7 +128,7 @@ def test_kan_parameterization_covers_random_symplectic_blocks_and_target_gate():
             [4.0 * np.pi, 1.5, 3.0],
         )
         original = Symplectic2x2KAN(*parameters)
-        recovered = Symplectic2x2KAN.from_matrix(original.matrix)
+        recovered = Symplectic2x2KAN.FromMatrix(original.matrix)
         assert np.linalg.det(original.matrix) == pytest.approx(1.0, abs=2.0e-14)
         np.testing.assert_allclose(recovered.matrix, original.matrix, atol=3.0e-14)
 
@@ -137,21 +137,21 @@ def test_kan_parameterization_covers_random_symplectic_blocks_and_target_gate():
         Symplectic2x2KAN(-0.3, 0.1, -0.5),
         0.08,
     )
-    recovered = DecoupledFirstOrderTarget.from_matrix(target.matrix)
+    recovered = DecoupledFirstOrderTarget.FromMatrix(target.matrix)
     np.testing.assert_allclose(recovered.matrix, target.matrix, atol=3.0e-15)
 
     nonsymplectic = target.matrix.copy()
     nonsymplectic[0, 0] *= 1.1
     with pytest.raises(ValueError, match="determinant one"):
-        DecoupledFirstOrderTarget.from_matrix(nonsymplectic)
+        DecoupledFirstOrderTarget.FromMatrix(nonsymplectic)
     coupled = target.matrix.copy()
     coupled[0, 2] = 0.01
     with pytest.raises(ValueError, match="must decouple"):
-        DecoupledFirstOrderTarget.from_matrix(coupled)
+        DecoupledFirstOrderTarget.FromMatrix(coupled)
     rf_block = target.matrix.copy()
     rf_block[5, 4] = 0.02
     with pytest.raises(ValueError, match="magnetostatic longitudinal"):
-        DecoupledFirstOrderTarget.from_matrix(rf_block)
+        DecoupledFirstOrderTarget.FromMatrix(rf_block)
 
 
 def test_decoupled_first_order_rank_certificate_rejects_drift_and_accepts_seed():
@@ -204,7 +204,7 @@ def test_decoupled_first_order_rank_certificate_rejects_drift_and_accepts_seed()
             atol=3.0e-9,
         )
 
-    drift_target = DecoupledFirstOrderTarget.from_matrix(
+    drift_target = DecoupledFirstOrderTarget.FromMatrix(
         drift_certificate.transfer_matrix
     )
     rejected = SolveDecoupledFirstOrderContinuation(

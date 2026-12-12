@@ -114,20 +114,20 @@ def test_dense_and_hacapk_source_weighting_and_constant_reduction():
         aug = np.block([[a, solver._c_gauge[:, None]],
                         [solver._c_gauge[None, :], np.zeros((1, 1))]])
         expected = np.linalg.solve(aug, np.r_[solver.M @ source, 0])[:solver.ndof]
-        dense = solver.solve(source, z, omega)
+        dense = solver.Solve(source, z, omega)
         hacapk = solver.SolveHACApK(source, z, omega, tol=1e-11)
         np.testing.assert_allclose(dense['phi_vec'], expected, rtol=1e-12, atol=1e-12)
         np.testing.assert_allclose(hacapk['phi_vec'], dense['phi_vec'], rtol=1e-9, atol=1e-9)
         assert hacapk['P_density'] == pytest.approx(dense['P_density'], rel=1e-9)
-        scalar = solver.solve(source, .002+.003j, omega)
+        scalar = solver.Solve(source, .002+.003j, omega)
         hacapk_scalar = solver.SolveHACApK(source, .002+.003j, omega, tol=1e-11)
         np.testing.assert_allclose(hacapk_scalar['phi_vec'], scalar['phi_vec'], rtol=1e-9, atol=1e-9)
         mass_inverse = solver.M_inv
         changed = solver.SolveHACApK(source, .003+.001j, omega*2, tol=1e-11)
-        changed_dense = solver.solve(source, .003+.001j, omega*2)
+        changed_dense = solver.Solve(source, .003+.001j, omega*2)
         assert solver.M_inv is mass_inverse
         np.testing.assert_allclose(changed['phi_vec'], changed_dense['phi_vec'],
                                    rtol=1e-9, atol=1e-9)
-        constant = solver.solve(source, PanelSurfaceImpedance(np.full(4, .002+.003j)), omega)
+        constant = solver.Solve(source, PanelSurfaceImpedance(np.full(4, .002+.003j)), omega)
         np.testing.assert_allclose(scalar['phi_vec'], constant['phi_vec'], rtol=1e-12, atol=1e-12)
         assert scalar['P_density'] == pytest.approx(constant['P_density'], rel=1e-12)

@@ -104,7 +104,7 @@ def _device_solve(path, checked, probes, args, compression, reference_state=None
                             q2_deformation=lambda mesh: apply_cyclic_q2_geometry(mesh, args), **checked, **images) as device:
         setup_s = time.perf_counter() - started
         started = time.perf_counter()
-        solved = device.solve(_applied(args), 1.0/(args.mu_r - 1.0), tolerance=args.device_tol, max_iterations=args.max_iterations)
+        solved = device.Solve(_applied(args), 1.0/(args.mu_r - 1.0), tolerance=args.device_tol, max_iterations=args.max_iterations)
         solve_s = time.perf_counter() - started
         field = device.field(solved["x"], probes)
         reference_field = None if reference_state is None else np.asarray(device.field(reference_state, probes)["field"])
@@ -129,7 +129,7 @@ def _device_nonlinear(path, checked, probes, args, **images):
                                              q2_deformation=lambda mesh: apply_cyclic_q2_geometry(mesh, args), **checked, **images) as device:
         setup_s = time.perf_counter() - started
         started = time.perf_counter()
-        solved = device.solve(_applied(args), tolerance=args.nonlinear_tol, linear_tolerance=args.device_tol)
+        solved = device.Solve(_applied(args), tolerance=args.nonlinear_tol, linear_tolerance=args.device_tol)
         solve_s = time.perf_counter() - started
         field = device.field(solved["x"], probes)
         stats = device.stats()

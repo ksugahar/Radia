@@ -126,7 +126,7 @@ class AndersonAccelerator:
         self._X.clear()
         self._F.clear()
 
-    def step(self, x_k, g_k):
+    def Step(self, x_k, g_k):
         """Return the next iterate ``x_{k+1}`` given ``x_k`` and ``G(x_k)``.
 
         Parameters

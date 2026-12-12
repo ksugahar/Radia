@@ -10,7 +10,7 @@ def _iterate(accelerator, mapping, x0, tol=1.0e-10, maxit=500):
     x = np.asarray(x0, dtype=float)
     for iteration in range(1, maxit + 1):
         g = mapping(x)
-        x_next = accelerator.step(x, g)
+        x_next = accelerator.Step(x, g)
         if np.max(np.abs(x_next - x)) < tol:
             return x_next, iteration
         x = x_next
@@ -35,7 +35,7 @@ def test_depth_zero_is_the_damped_picard_update():
     x = np.array([1.0, 2.0, 3.0])
     g = np.array([2.0, 0.0, 3.0])
     expected = 0.3 * g + (1.0 - 0.3) * x
-    assert np.array_equal(accelerator.step(x, g), expected)
+    assert np.array_equal(accelerator.Step(x, g), expected)
     assert accelerator.accelerated_steps == 0
     assert accelerator.residual_history == [pytest.approx(2.0)]
 
@@ -58,7 +58,7 @@ def test_iterates_are_projected_onto_the_admissible_interval():
     accelerator = ConstrainedAndersonAccelerator(depth=2, relaxation=1.0, lower=1.0, upper=50.0)
     x = np.array([10.0, 20.0, 30.0])
     for target in ([0.5, 100.0, 30.0], [0.2, 200.0, 31.0], [0.1, 300.0, 32.0]):
-        x = accelerator.step(x, np.asarray(target, dtype=float))
+        x = accelerator.Step(x, np.asarray(target, dtype=float))
         assert np.all(x >= 1.0)
         assert np.all(x <= 50.0)
         assert np.all(np.isreal(x))
@@ -68,10 +68,10 @@ def test_iterates_are_projected_onto_the_admissible_interval():
 def test_residual_growth_restarts_the_history():
     accelerator = ConstrainedAndersonAccelerator(depth=3, relaxation=0.5, restart_growth=2.0)
     x = np.zeros(2)
-    accelerator.step(x, np.array([1.0, 1.0]))
-    accelerator.step(x, np.array([1.0, 1.0]))
+    accelerator.Step(x, np.array([1.0, 1.0]))
+    accelerator.Step(x, np.array([1.0, 1.0]))
     assert accelerator.restarts == 0
-    accelerator.step(x, np.array([10.0, 10.0]))
+    accelerator.Step(x, np.array([10.0, 10.0]))
     assert accelerator.restarts == 1
     assert accelerator.stats()["restarts"] == 1
 
@@ -79,9 +79,9 @@ def test_residual_growth_restarts_the_history():
 def test_non_finite_input_fails_loud():
     accelerator = ConstrainedAndersonAccelerator(depth=1)
     with pytest.raises(ValueError, match="non-finite"):
-        accelerator.step(np.array([1.0, np.nan]), np.array([1.0, 1.0]))
+        accelerator.Step(np.array([1.0, np.nan]), np.array([1.0, 1.0]))
     with pytest.raises(ValueError, match="shape"):
-        accelerator.step(np.array([1.0, 1.0]), np.array([1.0]))
+        accelerator.Step(np.array([1.0, 1.0]), np.array([1.0]))
 
 
 def test_constructor_rejects_bad_parameters():

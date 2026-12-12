@@ -114,11 +114,11 @@ class ESIMMultiportSolver:
         freq=10e3, sigma=2e6,
         bh_rolling=BH_ROLLING, bh_transverse=BH_TRANSVERSE
     )
-    Z_s, Y_s = solver.solve([H0_x, H0_y])  # H0 in A/m
+    Z_s, Y_s = solver.Solve([H0_x, H0_y])  # H0 in A/m
 
     # Isotropic workpiece (soft iron)
     solver = ESIMMultiportSolver.isotropic(freq=10e3, sigma=1e7, bh_curve=BH)
-    Z_s, Y_s = solver.solve([H0, H0])
+    Z_s, Y_s = solver.Solve([H0, H0])
     """
 
     def __init__(self, freq, ports):
@@ -141,7 +141,7 @@ class ESIMMultiportSolver:
     # Main interface
     # ------------------------------------------------------------------
 
-    def solve(self, H0_list, **solver_kwargs):
+    def Solve(self, H0_list, **solver_kwargs):
         """
         Compute Z_s tensor for given surface field operating points.
 

@@ -65,7 +65,7 @@ if _this_dir not in sys.path:
     sys.path.insert(0, _this_dir)
 
 from calc_common import (MU_0, NU_0, SetupPaths,
-                          AddPeriodicKelvin, detect_kelvin_offset,
+                          AddPeriodicKelvin, DetectKelvinOffset,
                           GetFluxDensityFieldStrengthCurve, progress, ComputeMain,
                           EMMaterial, AddMaterialArguments, apply_fe_inverse)
 from radia.em_design import FEM_SOLVERS
@@ -361,7 +361,7 @@ def SolveAcceleratorMagnet(coil_script="", vol_file="", formulation="omega",
 
     # Kelvin: detect offset, estimate radius, add periodic identification
     a_kelvin = 0.060
-    kelvin_center = detect_kelvin_offset(mesh)
+    kelvin_center = DetectKelvinOffset(mesh)
     try:
         air_verts = set()
         mats = mesh.GetMaterials()

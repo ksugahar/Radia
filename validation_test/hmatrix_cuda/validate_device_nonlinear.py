@@ -127,7 +127,7 @@ def main():
             result["material"] = compare_material(device, cpu)
             result["near_root_diagnostic"] = compare_material(device_near, cpu_near)
             result["finite_difference"] = finite_differences(material, state, direction, device)
-            solution = prepared.solve((0., 0., args.field))
+            solution = prepared.Solve((0., 0., args.field))
         coefficients = np.asarray(answer["_m_coefficients"])
         result["solve"] = dict(
             coefficients=relative(solution["x"], coefficients),

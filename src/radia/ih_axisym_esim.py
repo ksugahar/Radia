@@ -58,7 +58,7 @@ def _incident_on_meridian(real_sol, imag_sol, source_vol, source_contract,
         profile = ih_thermal.AxisymmetricSurfaceProfile(
             points, triangles, coefficients[:mesh.nv], bin_width=bin_width,
             axisymmetry_tolerance=geometry_tolerance)
-        values.append(profile.evaluate(rz, what="BEM meridian vertices")[0])
+        values.append(profile.Evaluate(rz, what="BEM meridian vertices")[0])
     flux, anchor = None, None
     if flux_paths is not None:
         flux_values = []
@@ -84,7 +84,7 @@ def _incident_on_meridian(real_sol, imag_sol, source_vol, source_contract,
             profile = ih_thermal.AxisymmetricSurfaceProfile(
                 points, triangles, coefficients[:mesh.nv], bin_width=bin_width,
                 axisymmetry_tolerance=geometry_tolerance)
-            flux_values.append(profile.evaluate(rz, what="BEM meridian vertices")[0])
+            flux_values.append(profile.Evaluate(rz, what="BEM meridian vertices")[0])
         flux = flux_values[0] + 1j*flux_values[1]
     return values[0] + 1j * values[1], frequency, flux, anchor
 
@@ -159,7 +159,7 @@ class MeridianESIMSource:
         self.midpoints = rz[self.bem.edges].mean(axis=1)
         self.mesh = mesh
         self.cell_factory = cell_factory
-        self._evaluate_impedance = getattr(cell_factory, "evaluate_impedance", None)
+        self._evaluate_impedance = getattr(cell_factory, "EvaluateImpedance", None)
         self._panel_points = mesh(self.midpoints[:, 0], self.midpoints[:, 1])
         self.esim_tolerance = ih_thermal._check_tolerance(esim_tolerance, "esim_tolerance")
         self.power_tolerance = ih_thermal._check_tolerance(power_tolerance, "power_tolerance")
@@ -207,7 +207,7 @@ class MeridianESIMSource:
                                                   axis=1)[:, 0]) / self.bem.lengths)
         previous_power = None
         for _ in range(self.max_iterations):
-            state = self.bem.solve(self.incident, values, self.frequency,
+            state = self.bem.Solve(self.incident, values, self.frequency,
                                    incident_flux=self.flux)
             target = impedance_at(np.abs(state["ht"]))
             error = np.max(np.abs(target - values) / np.maximum(np.abs(values), 1e-30))

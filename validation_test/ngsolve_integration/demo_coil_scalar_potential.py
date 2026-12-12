@@ -211,7 +211,7 @@ def main():
     solver = ScalarPotentialSolver(mesh, iron_domains='iron',
                                   mu_r=mu_r, order=2)
     solver.SetSourceFromRadia(coil, resolution=31)
-    phi_gf = solver.solve(method='single')
+    phi_gf = solver.Solve(method='single')
 
     # Step 4: Compare fields
     print()

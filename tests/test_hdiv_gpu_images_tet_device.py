@@ -593,7 +593,7 @@ def test_linear_solve_matches_cpu(meshes, request, prepared, cuda, name, order, 
     import ngsolve as ng
     with prepared.PreparedHDivLinear(meshes[name], backend="gpu", order=order, gram_compression=compression, curve_order=curve_order,
                                      **_RECEIPT, **images) as device:
-        solved = device.solve((0.0, 0.0, 1e5), INV_CHI, tolerance=1e-10, max_iterations=4000)
+        solved = device.Solve((0.0, 0.0, 1e5), INV_CHI, tolerance=1e-10, max_iterations=4000)
     if curve_order == 2:
         # On a curved host the two routes integrate the mass on different rules: the CPU equation of the device's.
         with ng.TaskManager():
@@ -645,7 +645,7 @@ def _ring_means(path, count, order, **kw):
 def test_sector_linear_solve_matches_the_explicit_ring(meshes, request, prepared, cuda, cells, order, compression):
     sector, ring = meshes["sector2" if cells == 2 else "sector"], meshes["ring2" if cells == 2 else "ring"]
     with prepared.PreparedHDivLinear(sector, backend="gpu", order=order, gram_compression=compression, **_RECEIPT, image_cyclic=FOLD) as device:
-        solved = device.solve((0.0, 0.0, 1e5), INV_CHI, tolerance=1e-10, max_iterations=4000)
+        solved = device.Solve((0.0, 0.0, 1e5), INV_CHI, tolerance=1e-10, max_iterations=4000)
         means = _device_means(device, solved["x"])
     reference, spread = _ring_means(ring, len(means), order, mu_r=500.0)
     relative = np.linalg.norm(means - reference)/np.linalg.norm(reference)
@@ -656,7 +656,7 @@ def test_sector_linear_solve_matches_the_explicit_ring(meshes, request, prepared
 
 def test_sector_nonlinear_solve_matches_the_explicit_ring(meshes, request, prepared, cuda):
     with prepared.PreparedHDivNonlinear.FromFluxDensityFieldStrengthTable(meshes["sector2"], _BH, backend="gpu", order=1, **_RECEIPT, image_cyclic=FOLD) as device:
-        solved = device.solve((0.0, 0.0, 1e5), tolerance=1e-9, linear_tolerance=1e-10)
+        solved = device.Solve((0.0, 0.0, 1e5), tolerance=1e-9, linear_tolerance=1e-10)
         means = _device_means(device, solved["x"])
     reference, spread = _ring_means(meshes["ring2"], len(means), 1, bh_table=_BH, nl_tol=REFERENCE_NL_TOL)
     relative = np.linalg.norm(means - reference)/np.linalg.norm(reference)
@@ -668,7 +668,7 @@ def test_sector_nonlinear_solve_matches_the_explicit_ring(meshes, request, prepa
 def test_nonlinear_solve_matches_cpu(meshes, request, prepared, cuda, name, order, images):
     x_cpu, _ = _cpu_solve(meshes[name], order, 1, bh_table=_BH, nl_tol=REFERENCE_NL_TOL, **images)
     with prepared.PreparedHDivNonlinear.FromFluxDensityFieldStrengthTable(meshes[name], _BH, backend="gpu", order=order, **_RECEIPT, **images) as device:
-        solved = device.solve((0.0, 0.0, 1e5), tolerance=1e-9, linear_tolerance=1e-10)
+        solved = device.Solve((0.0, 0.0, 1e5), tolerance=1e-9, linear_tolerance=1e-10)
     relative = np.linalg.norm(solved["x"] - x_cpu)/np.linalg.norm(x_cpu)
     request.node.user_properties += [("solve_relative", float(relative)), ("newton", int(solved["newton_iterations"]))]
     assert relative <= SOLVE_REL, f"{name} order={order} {images} relative={relative:.3e} limit={SOLVE_REL:.0e}"

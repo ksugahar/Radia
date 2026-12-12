@@ -142,7 +142,7 @@ is a known function of the coordinate — Chaplygin). Golden `test_weakform_pull
 
 **rung 2 of "Kelvin in the hodograph."** The genuine 3-D case: the **Clebsch
 potentials** (`B = ∇ψ × ∇χ`) on the **3-D Cartesian Kelvin two-sphere domain**
-(Sugahara 2022; `radia.kelvin_geometry.add_kelvin_exterior_domain`), the air box
+(Sugahara 2022; `radia.kelvin_geometry.AddKelvinExteriorDomain`), the air box
 abolished. The 3-D Kelvin pullback (de Rham / Nagamine CEFC 2026): the inversion
 `T: x′ = R²x/|x|²` maps the physical exterior to the offset Kelvin sphere; the
 Clebsch potentials `ψ, χ` are **0-forms** so they pull back trivially

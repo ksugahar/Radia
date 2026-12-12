@@ -24,7 +24,7 @@ class ModelAphi:
         self.Qh = H1(m, order=order + 1, definedon='steel', dirichlet='sym_y' if sym_y else '')
         self.fes = fes = self.Vh * self.Qh
         (u, p), (v, q) = fes.TnT(); w, _ = energy_density()
-        nu = make_kelvin_nu_cf(m, R_K, OFFSET); steel = m.Materials('steel'); rest = ~steel
+        nu = MakeKelvinReluctivityCoefficientFunction(m, R_K, OFFSET); steel = m.Materials('steel'); rest = ~steel
         s = SIGMA_PLACEHOLDER; reg = 1e-12 * s / dt
         self.gn = GridFunction(fes); An = self.gn.components[0]
         self.a = BilinearForm(fes, symmetric=True)

@@ -176,7 +176,7 @@ class PreparedHDivNonlinear:
             source = _applied_source(self.fespace, self._rhs, applied_field)
             return _PreparedExcitation(self._excitation_owner, source.tobytes())
 
-    def solve(self, applied_field, *, excitation_scale=1.0, initial=None, tolerance=1e-11,
+    def Solve(self, applied_field, *, excitation_scale=1.0, initial=None, tolerance=1e-11,
               linear_tolerance=1e-4, max_iterations=40, max_linear_iterations=30000,
               preconditioner="reference-diagonal", degree=32, lower_fraction=.01):
         """Solve an applied H (A/m) and return coefficients, history and mean magnetization.
@@ -334,7 +334,7 @@ class PreparedHDivLinear:
                 self.close()
                 raise
 
-    def solve(self, applied_field, inv_chi, *, tolerance=1e-10, max_iterations=1000,
+    def Solve(self, applied_field, inv_chi, *, tolerance=1e-10, max_iterations=1000,
               preconditioner="mass-diagonal", degree=None, lower_fraction=None):
         """Solve an applied H (A/m), uniform or a CoefficientFunction; return owned coefficients and the mean magnetization.
 

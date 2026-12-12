@@ -67,18 +67,18 @@ def test_solve_reuses_native_owner_and_close_releases_after_error():
 
     owner._operator, owner._material = Native(), Material()
     for field in ([1., 2., 3.], [3., 2., 1.]):
-        result = owner.solve(field)
+        result = owner.Solve(field)
         np.testing.assert_array_equal(result["x"], field)
         np.testing.assert_array_equal(result["mean_magnetization"], 2*np.asarray(field))
         assert result["backend"] == "gpu"
     assert calls[0][0] is calls[1][0]
     with pytest.raises(ValueError, match="three finite"):
-        owner.solve([float("nan"), 0, 0])
+        owner.Solve([float("nan"), 0, 0])
     with pytest.raises(RuntimeError, match="material close failure"):
         owner.close()
     assert calls[-2:] == ["material_closed", "operator_closed"]
     with pytest.raises(RuntimeError, match="closed"):
-        owner.solve([0, 0, 0])
+        owner.Solve([0, 0, 0])
 
 
 @pytest.mark.parametrize("options", [dict(preconditioner="mass-cholesky"), dict(tolerance=True),
@@ -88,7 +88,7 @@ def test_invalid_solve_options_before_native_work(options):
     module = load(API)
     owner = module.PreparedHDivNonlinear.__new__(module.PreparedHDivNonlinear)
     with pytest.raises(ValueError):
-        owner.solve([0., 0., 0.], **options)
+        owner.Solve([0., 0., 0.], **options)
 
 
 def test_snapshot_uses_exact_checked_bytes_after_caller_mutation(tmp_path, monkeypatch):

@@ -95,7 +95,7 @@ def test_released_hacapk_maps_support_strong_panel_esim_reuse(setup_cases,model,
         handles=(solver.wp_solver._SL_hacapk,solver.wp_solver._DL_hacapk)
         mass=solver.wp_solver._mass_inverse
         def solve_em(values):
-            return solver.solve(values,omega,max_iter=40,tol=1e-8,relax=.8,loop_dof=bool(genus))
+            return solver.Solve(values,omega,max_iter=40,tol=1e-8,relax=.8,loop_dof=bool(genus))
         impedance,state,record=SolvePanelESIM(evaluate(Law(z,True)),solve_em,
             np.full(len(solver.wp_tris),z),tolerance=1e-5,max_iter=30,
             relaxation=.8,inner_tolerance=1e-8)

@@ -136,7 +136,7 @@ def _build_racetrack_step(path, length=0.040, radius=0.020, w=0.006, h=0.006):
           .AddArc(radius=radius, arc_angle=180, tilt=0)
           .AddStraight(length)
           .AddArc(radius=radius, arc_angle=180, tilt=0))
-    cb.write_step(path)
+    cb.WriteSTEP(path)
 
 
 def test_racetrack():

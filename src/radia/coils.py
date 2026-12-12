@@ -17,7 +17,7 @@ Current is in Amperes (Radia ``FilamentCurrent`` convention).  Returned helper f
 Analytical checks (see tests/test_coils.py):
   * CircularLoop on-axis field == single-loop closed form mu0 I R^2 /
     (2 (R^2+z^2)^{3/2}) to <0.05% (nseg=96, convergent in nseg).
-  * helmholtz_pair (separation = radius) centre field == (4/5)^{3/2} mu0 I / R
+  * HelmholtzPair (separation = radius) centre field == (4/5)^{3/2} mu0 I / R
     to <0.05% (nseg=96).
 """
 
@@ -70,7 +70,7 @@ def CircularLoop(center, radius, current, axis="z", nseg=48):
     return radia.FilamentCurrent(_loop_points(center, radius, axis, nseg), current)
 
 
-def helmholtz_pair(center, radius, current, axis="z", nseg=48):
+def HelmholtzPair(center, radius, current, axis="z", nseg=48):
     """Helmholtz coil pair: two coaxial loops separated by ``radius`` (the
     Helmholtz condition), same circulation, centred on ``center``.
 

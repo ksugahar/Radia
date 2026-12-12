@@ -1541,7 +1541,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         n_iter_done = iteration + 1
         t0 = time.perf_counter()
         if args.wp_bem_backend == "intree-dense":
-            res_bem = bem.solve(phi_inc, Z_s=surface_z(), omega=omega)
+            res_bem = bem.Solve(phi_inc, Z_s=surface_z(), omega=omega)
         else:
             res_bem = bem.SolveHACApK(
                 phi_inc, Z_s=surface_z(), omega=omega,
@@ -1562,8 +1562,8 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         Z_s_old = Z_s_wp
         if args.esim_per_panel:
             H_t_per = _solved_panel_tangential_field(bem, res_bem)
-            Z_s_new = panel_evaluator.evaluate(H_t_per)
-            Z_s_wp = anderson.step(Z_s_old, Z_s_new)
+            Z_s_new = panel_evaluator.Evaluate(H_t_per)
+            Z_s_wp = anderson.Step(Z_s_old, Z_s_new)
             dZ_per_dof = (np.abs(Z_s_new - Z_s_old)
                           / np.maximum(np.abs(Z_s_old), 1e-30))
             dZ = float(np.max(dZ_per_dof))
@@ -1595,7 +1595,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
             sol_new = esim_solver.solve(max(H_t_rms_iter, 1e-3))
             RequireESIMConverged(sol_new, "BEM scalar ESIM cell solve")
             Z_s_new = complex(sol_new['Z'])
-            Z_s_wp = anderson.step(Z_s_old, Z_s_new)
+            Z_s_wp = anderson.Step(Z_s_old, Z_s_new)
             dZ = abs(Z_s_new - Z_s_old) / max(abs(Z_s_old), 1e-30)
             esim_history.append({
                 "iteration": iteration,
@@ -1630,7 +1630,7 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         # PREVIOUS Z_s, not the updated one).
         t0 = time.perf_counter()
         if args.wp_bem_backend == "intree-dense":
-            res_bem = bem.solve(phi_inc, Z_s=surface_z(), omega=omega)
+            res_bem = bem.Solve(phi_inc, Z_s=surface_z(), omega=omega)
         else:
             res_bem = bem.SolveHACApK(
                 phi_inc, Z_s=surface_z(), omega=omega,
@@ -2353,7 +2353,7 @@ def _solve_workpiece_strong_coupled(args):
         coil_hacapk=coil_hacapk, coil_aca_eps=args.coil_aca_eps,
         wp_loop_work_backend=(getattr(args, "wp_loop_work_backend", None) or "fmm"))
     def solve_em(z):
-        return solver.solve(Z_s=z, omega=omega,
+        return solver.Solve(Z_s=z, omega=omega,
             max_iter=int(args.coupling_max_iter),
             tol=min(float(args.coupling_tol), float(args.esim_tol)/10)
                 if args.impedance_model == 'esim' else float(args.coupling_tol),
@@ -2525,7 +2525,7 @@ def _solve_workpiece_strong_coupled_peec(args, coil_data):
         wp_gmres_tol=args.wp_gmres_tol,
         wp_loop_work_backend=(getattr(args, "wp_loop_work_backend", None) or "fmm"))
     def solve_em(z):
-        return solver.solve(Z_s=z, omega=omega, I_port=float(args.current),
+        return solver.Solve(Z_s=z, omega=omega, I_port=float(args.current),
             max_iter=int(args.coupling_max_iter),
             tol=min(float(args.coupling_tol), float(args.esim_tol)/10)
                 if args.impedance_model == 'esim' else float(args.coupling_tol),

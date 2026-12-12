@@ -194,7 +194,7 @@ def SolveCompleteBody(solver, poisson, phi_inc, impedance, omega, a_inc,
             body_geometry_reused=out['loop_geometry_reused'])
     else:
         out = (solver.SolveHACApK(phi_inc, solve_z, omega, **(gmres or {})) if hacapk
-               else solver.solve(phi_inc, solve_z, omega, _prepared_key=prepared_key))
+               else solver.Solve(phi_inc, solve_z, omega, _prepared_key=prepared_key))
         field = -np.einsum('tkd,tk->td', poisson._g, out['phi_vec'][poisson._tri])
         heat = out['P_density']*out['area']
         residual = out['linear_residual_rel']

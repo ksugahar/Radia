@@ -90,7 +90,7 @@ def _march_against_dense_reference(solver, K, M, dt, perm, sign, steps, seed):
     errors = []
     for step in range(steps):
         rhs = rng.standard_normal(n)
-        x_reuse = solver.step(rhs, x_prev=x_reuse)
+        x_reuse = solver.Step(rhs, x_prev=x_reuse)
         x_ref = np.linalg.solve(A_dense, rhs + M.toarray() @ (P @ x_ref) / dt)
         errors.append(np.linalg.norm(x_reuse - x_ref) / np.linalg.norm(x_ref))
         assert solver.last_relative_residual <= RELATIVE_LIMIT, (
@@ -133,7 +133,7 @@ def test_ams_matches_dense_reference_with_single_preconditioner(monkeypatch):
                                       gradient=gradient, coordinates=coordinates,
                                       max_iterations=1)
     with pytest.raises(RuntimeError, match="did not converge"):
-        starved.step(rng.standard_normal(n))
+        starved.Step(rng.standard_normal(n))
     assert starved.steps_solved == 0, f"actual={starved.steps_solved}, expected=0"
 
 
@@ -242,9 +242,9 @@ def test_rejects_bad_step_inputs_without_counting():
         (good, np.ones(5), ValueError),
     ):
         with pytest.raises(error):
-            solver.step(rhs, x_prev=x_prev)
+            solver.Step(rhs, x_prev=x_prev)
     assert solver.steps_solved == 0, f"actual={solver.steps_solved}, expected=0"
-    solver.step(good)
+    solver.Step(good)
     assert solver.steps_solved == 1, f"actual={solver.steps_solved}, expected=1"
 
 
@@ -254,14 +254,14 @@ def test_raises_on_true_residual_without_counting():
     accurate = solver._solve
     solver._solve = lambda b: accurate(b) * (1.0 + 1e-3)
     with pytest.raises(RuntimeError, match="true relative residual"):
-        solver.step(np.ones(6))
+        solver.Step(np.ones(6))
     assert solver.steps_solved == 0, f"actual={solver.steps_solved}, expected=0"
 
 
 def test_zero_load_returns_exact_zero():
     K, M = _periodic_ring_matrices(6)
     solver = PeriodicStepReuseSolver(K, M, dt=0.01, perm=np.arange(6), method="amg")
-    x = solver.step(np.zeros(6))
+    x = solver.Step(np.zeros(6))
     assert np.array_equal(x, np.zeros(6)), f"actual={x}, expected exact zeros"
     assert solver.last_relative_residual == 0.0, (
         f"actual={solver.last_relative_residual}, expected=0.0")
@@ -329,7 +329,7 @@ def test_lanczos_route_rejects_large_indefinite_and_accepts_spd():
     K, M = _periodic_ring_matrices(n)
     solver = PeriodicStepReuseSolver(K, M, dt=0.01, perm=np.roll(np.arange(n), -1), method="amg")
     assert solver.definiteness["route"] == "lanczos", f"actual={solver.definiteness}"
-    x = solver.step(np.ones(n))
+    x = solver.Step(np.ones(n))
     assert solver.last_relative_residual <= RELATIVE_LIMIT, f"actual={solver.last_relative_residual}"
     assert np.all(np.isfinite(x))
     # Ring with unit diagonal and -1 neighbours: spectrum [-1, 3], indefinite.

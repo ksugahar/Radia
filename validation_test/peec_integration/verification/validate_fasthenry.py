@@ -367,7 +367,7 @@ E1 N1 N2 w=1e-3 h=1e-3 sigma=5.8e7
     parser.ParseString(inp_text)
 
     # Use solve() convenience method
-    result = parser.solve()
+    result = parser.Solve()
 
     freqs = result['freqs']
     Z_port = result['Z_port']

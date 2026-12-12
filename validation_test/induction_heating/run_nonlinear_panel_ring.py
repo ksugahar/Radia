@@ -36,7 +36,7 @@ def run():
             seed=complex(RequireESIMConverged(cell.solve(5.))['Z'])
             ev=PanelESIMEvaluator(cell,mode=mode,interpolation_tol=1e-4)
             def solve_em(z):
-                return solver.solve(z,omega,I_port=current,max_iter=40,
+                return solver.Solve(z,omega,I_port=current,max_iter=40,
                     tol=1e-8,relax=.8,loop_dof=True)
             z,state,record=SolvePanelESIM(ev,solve_em,
                 np.full(len(tri),seed_factor*seed),tolerance=1e-3,max_iter=30,

@@ -31,7 +31,7 @@ def run():
     checks = {}
     insulated = lumped()
     old = np.array([300.])
-    new, info = insulated.step(old, np.array([1000.]), 290., .5)
+    new, info = insulated.Step(old, np.array([1000.]), 290., .5)
     exact = np.sqrt(300.**2 + 2*1000*.5)
     assert abs(new[0]-exact) < 1e-8
     # Independent analytical primitive of cp(T)=T; not production enthalpy().
@@ -63,7 +63,7 @@ def run():
         fd[:, j] = (model.residual(target+direction, before, load, 290., dt)[0]
             - model.residual(target-direction, before, load, 290., dt)[0])/(2*delta)
     assert np.linalg.norm(fd-jacobian)/np.linalg.norm(jacobian) < 1e-7
-    computed, solved = model.step(before, load, 290., dt)
+    computed, solved = model.Step(before, load, 290., dt)
     assert np.max(np.abs(computed-target)) < 1e-7
     independent_storage = float(np.sum(np.array([.5, .5])*2*(100*(e@computed-oq)+.1*((e@computed)**2-oq**2))/dt))
     assert abs(float(load.sum())-independent_storage)/abs(float(load.sum())) < 1e-6
@@ -83,7 +83,7 @@ def run():
     for step in [1., .5, .25]:
         value = np.array([300.]); worst=0.
         for _ in range(round(10/step)):
-            prior = value.copy(); value, step_info = cooled.step(value, np.array([1000.]), 290., step)
+            prior = value.copy(); value, step_info = cooled.Step(value, np.array([1000.]), 290., step)
             temp=float(value[0]); storage=.5*(temp*temp-float(prior[0])**2)/step
             boundary=.5*(5*(temp-290.)+(.1+.0002*temp)*5.670374419e-8*(temp**4-290.**4))
             defect=abs(1000.-storage-boundary)/max(1000.,abs(storage)+abs(boundary))
@@ -104,7 +104,7 @@ def run():
     checks['independent_port_sign_and_peak_factor'] = dict(status='PASS', accepted=observed, wrong_sign_rejected=True)
 
     for label, invoke in [
-        ('range', lambda: insulated.step(np.array([900.]), np.array([1000.]), 290., .5)),
+        ('range', lambda: insulated.Step(np.array([900.]), np.array([1000.]), 290., .5)),
         ('nonfinite', lambda: module.ThermalLaw(axis, np.array([[np.nan, 800.]]), np.ones((1, 2)), np.zeros((1, 2))))]:
         rejected=False
         try: invoke()
@@ -115,7 +115,7 @@ def run():
     cooling_rows = []
     for power in (0., 1e-3):
         prior = np.array([400.]); dt = .5
-        value, info = cooled.step(prior, np.array([power]), 290., dt)
+        value, info = cooled.Step(prior, np.array([power]), 290., dt)
         temp = float(value[0])
         storage = .5*(temp*temp-400.**2)/dt
         boundary = .5*(5*(temp-290.)+(.1+.0002*temp)*5.670374419e-8*(temp**4-290.**4))
@@ -129,7 +129,7 @@ def run():
     # A valid starting state and material law reach a real Newton increment,
     # then the deliberately insufficient iteration budget fails to converge.
     prior = np.array([400.]); saved = prior.copy(); rejected = False
-    try: cooled.step(prior, np.zeros(1), 290., .5, max_iterations=1)
+    try: cooled.Step(prior, np.zeros(1), 290., .5, max_iterations=1)
     except ValueError as error:
         assert 'Thermal Newton failed' in str(error)
         rejected = True

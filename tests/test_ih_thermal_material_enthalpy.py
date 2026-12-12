@@ -19,7 +19,7 @@ def test_default_table_enthalpy_integrates_internal_cp_knot():
 
     # Independent piecewise-linear integral:
     # 100*(1+10)/2 + 100*(10+1)/2 = 1100 J/kg.
-    assert float(material.enthalpy(200.0)) == pytest.approx(1100.0)
+    assert float(material.Enthalpy(200.0)) == pytest.approx(1100.0)
 
 
 def test_constant_source_shortcut_requires_a_truly_constant_table():
@@ -30,7 +30,7 @@ def test_constant_source_shortcut_requires_a_truly_constant_table():
         cp=np.array([1.0, 10.0, 1.0]),
         source="constant",
     )
-    assert float(material.enthalpy(200.0)) == pytest.approx(1100.0)
+    assert float(material.Enthalpy(200.0)) == pytest.approx(1100.0)
 
 
 PANELS = Path(__file__).resolve().parents[1] / "src" / "radia" / "panels"

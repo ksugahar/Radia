@@ -225,13 +225,13 @@ def _place(path, spec, *, view, time_step, length_unit, timeout_s):
         nodes = np.linspace(0.0, 1.0, int(table_nodes))
         if balanced:
             seeds = balanced_equal_flux_seeds(g, xi_nodes=nodes, eta_nodes=nodes,
-                                              n_lines=spec["n_lines"], chart=chart.chart,
-                                              metric=chart.metric,
+                                              n_lines=spec["n_lines"], chart=chart.Chart,
+                                              metric=chart.Metric,
                                               sign=spec.get("sign", "auto"))
             check_fn = BalancedCellFluxQuadrature
         else:
             seeds = equal_flux_seeds(g, xi_nodes=nodes, eta_nodes=nodes, n_u=spec["n_u"],
-                                     n_v=spec["n_v"], chart=chart.chart, metric=chart.metric)
+                                     n_v=spec["n_v"], chart=chart.Chart, metric=chart.Metric)
             check_fn = CellFluxQuadrature
         check = None
         if order > 0:

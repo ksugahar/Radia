@@ -146,9 +146,9 @@ def test_uniform_heating_follows_the_enthalpy_curve():
     for _ in range(20):
         st.advance(0.25)
         t += 0.25
-        H_expected = float(fast.enthalpy(20.0)) + q * area * t / vol
+        H_expected = float(fast.Enthalpy(20.0)) + q * area * t / vol
         grid = np.linspace(0.0, 1400.0, 140001)
-        T_expected = float(np.interp(H_expected, fast.enthalpy(grid), grid))
+        T_expected = float(np.interp(H_expected, fast.Enthalpy(grid), grid))
         T = gf.vec.FV().NumPy()
         assert np.ptp(T) < 0.5
         assert T.mean() == pytest.approx(T_expected, abs=0.5)

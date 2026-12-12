@@ -102,7 +102,7 @@ def compare(work, maxh, current=1.0, bore=0.0):
         a = a_inc(points)
         linkage = 2*np.pi*(points[:, 0]*a[:, 1] - points[:, 1]*a[:, 0]), anchor
     else:
-        solved = bem.solve(psi.astype(complex), impedance, omega)
+        solved = bem.Solve(psi.astype(complex), impedance, omega)
         heat, power = _project_sibc_surface_heat(bem.fes, solved["phi_vec"], impedance)
     timing["bem_3d_solve_and_projection_s"] = time.perf_counter() - clock
     clock = time.perf_counter()

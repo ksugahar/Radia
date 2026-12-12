@@ -3,7 +3,7 @@ import pytest
 
 from radia.harmonic_balance import (
     ComputeHysteresisCycleMetrics,
-    periodic_phase,
+    PeriodicPhase,
     ProjectOddSineHarmonics,
     SolveOddHarmonicBalance,
     SynthesizeOddSineSeries,
@@ -14,7 +14,7 @@ import radia
 def test_odd_sine_projection_is_exact_on_an_integer_period_window():
     harmonics = (1, 3, 5, 7)
     expected = np.array([1.2, -0.35, 0.08, 0.015])
-    phase = periodic_phase(2048, period_count=3)
+    phase = PeriodicPhase(2048, period_count=3)
     waveform = SynthesizeOddSineSeries(expected, harmonics, phase)
 
     actual = ProjectOddSineHarmonics(
@@ -61,9 +61,9 @@ def test_nonlinear_material_requires_odd_harmonics_beyond_the_fundamental():
     assert abs(result.b_coefficients[2]) > 1.0e-3
     assert abs(result.b_coefficients[3]) > 1.0e-4
     fundamental_only = SynthesizeOddSineSeries(
-        np.array([result.b_coefficients[0]]), (1,), periodic_phase(4096)
+        np.array([result.b_coefficients[0]]), (1,), PeriodicPhase(4096)
     )
-    full_waveform = 2.0 * np.tanh(h_fundamental * np.sin(periodic_phase(4096)) / 1.0e-3)
+    full_waveform = 2.0 * np.tanh(h_fundamental * np.sin(PeriodicPhase(4096)) / 1.0e-3)
     assert np.linalg.norm(full_waveform - fundamental_only) / np.linalg.norm(full_waveform) > 0.03
 
 

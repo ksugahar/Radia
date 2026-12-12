@@ -6,7 +6,7 @@ from radia.esim_coupled_solver import InductionHeatingCoil, ESIMCoupledSolver
 def test_incident_only_iteration_is_not_a_coupled_solver():
     solver = ESIMCoupledSolver(InductionHeatingCoil(coil_type='loop'), None, 1000)
     with pytest.raises(NotImplementedError, match='reaction-field'):
-        solver.solve()
+        solver.Solve()
     assert not solver.converged
 
 

@@ -175,7 +175,7 @@ class PatchSolution:
             ng.CF(self.axial_E_field_V_per_m)
             - 1j * self.omega_rad_per_s * self.gf_A)
 
-    def loss_density(self):
+    def LossDensity(self):
         """``|J|^2 / (2 sigma)``: time-average watts per cubic metre."""
         import ngsolve as ng
 
@@ -187,7 +187,7 @@ class PatchSolution:
         import ngsolve as ng
 
         return float(ng.Integrate(
-            self.loss_density() * ng.IfPos(ng.x - float(x_m), 1.0, 0.0),
+            self.LossDensity() * ng.IfPos(ng.x - float(x_m), 1.0, 0.0),
             self.mesh, definedon=self.mesh.Materials(self.conductor),
             order=10).real)
 
@@ -196,7 +196,7 @@ class PatchSolution:
         import ngsolve as ng
 
         return float(ng.Integrate(
-            self.loss_density(), self.mesh,
+            self.LossDensity(), self.mesh,
             definedon=self.mesh.Materials(self.conductor), order=10).real)
 
     def total_current(self):

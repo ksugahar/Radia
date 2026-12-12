@@ -64,9 +64,9 @@ def compare():
         flux = 2*np.pi*points[:, 0]*VectorPotentialFromFilaments(xyz(points), paths, currents)[:, 1]
         coil_seconds = time.perf_counter() - stamp
         stamp = time.perf_counter()
-        actual = bem.solve(incident, zs, frequency, incident_flux=flux)
+        actual = bem.Solve(incident, zs, frequency, incident_flux=flux)
         solve_seconds = time.perf_counter() - stamp
-        dropped = bem.solve(incident, zs, frequency, incident_flux=np.zeros_like(flux))
+        dropped = bem.Solve(incident, zs, frequency, incident_flux=np.zeros_like(flux))
         rows.append({"panels": len(points), "power_W": actual["power"],
                      "signed_power_error": actual["power"]/reference["P_surface"] - 1,
                      "drop_flux_power_W": dropped["power"],

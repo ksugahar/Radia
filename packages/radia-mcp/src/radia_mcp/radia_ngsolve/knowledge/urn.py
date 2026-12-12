@@ -90,11 +90,11 @@ Tool contract and optional research route:
 - YAdmittanceURNConfig.Research34Basis() expands the legacy 22-basis factory:
   six series RLC, four parallel RLC and four coil anti-resonance bases; no
   frequency-dependent attention. Fit with TrainAdmittanceURN.
-- reduce_y_admittance_urn(model, frequencies, impedance, uncertainty_ohm=...)
+- ReduceAdmittanceURN(model, frequencies, impedance, uncertainty_ohm=...)
   refits a duplicate-aware ablation path down to ONE basis, not a fixed 10/12
   floor. Supply an independently justified positive ohmic error budget, scalar
   or per sample. No default 1e-3 measurement accuracy is assumed.
-- redundant_y_bases compares same-family complex response shapes over the band;
+- RedundantAdmittanceBases compares same-family complex response shapes over the band;
   close time constants alone do not prove redundancy. Ten fitted bases may
   still duplicate mechanisms. Removal is followed by refitting, not blind merging.
   Within the candidate pool, rank removal by error against the measurements in
@@ -116,9 +116,9 @@ URN_METHOD = r"""
 # URN method
 
 Optional single-layer Y-URN research route: Research34Basis -> TrainAdmittanceURN
--> reduce_y_admittance_urn with caller-owned uncertainty_ohm. Its 34
+-> ReduceAdmittanceURN with caller-owned uncertainty_ohm. Its 34
 candidates and 10/12 comparisons are case settings, not mandatory defaults. Inspect
-redundant_y_bases and both error metrics. See overview for acceptance semantics.
+RedundantAdmittanceBases and both error metrics. See overview for acceptance semantics.
 The 22-basis description below is a historical or alternative
 implementation, not the adopted SA/RM reduction recommendation.
 

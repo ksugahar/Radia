@@ -82,7 +82,7 @@ def test_face_jump_weights_field_heat_and_reaction(ring, reactive_half):
     np.testing.assert_allclose(out["q_tri"], expected_heat, rtol=1e-13)
     assert out["P_total"] == pytest.approx(areas @ expected_heat, rel=1e-12)
     with ng.TaskManager():
-        plain = bem.solve(-points[:, 2].astype(complex), field, omega)
+        plain = bem.Solve(-points[:, 2].astype(complex), field, omega)
     assert out["P_frozen"] == pytest.approx(plain["P_density"]*plain["area"], rel=1e-10)
     averaged = solve(ring, np.average(values, weights=areas))
     difference = np.linalg.norm(out["H_t_tri"]-averaged["H_t_tri"])/np.linalg.norm(out["H_t_tri"])

@@ -193,7 +193,7 @@ check(summary['n_panel_blocks'] == 1, "1 panel block parsed")
 check(summary['n_nodes'] == 2, "2 nodes parsed")
 check(summary['n_segments'] == 1, "1 segment parsed")
 
-result = parser.solve()
+result = parser.Solve()
 check(len(result['freqs']) > 0, "Frequency sweep computed")
 check(result['Z_port'].shape == result['freqs'].shape, "Z_port shape matches freqs")
 
@@ -256,7 +256,7 @@ E1 N1 N2 w=1e-3 h=1e-3 sigma=5.8e7
 """)
 
 check(parser9.GetSummary()['n_panel_blocks'] == 2, "2 panel blocks parsed")
-result9 = parser9.solve()
+result9 = parser9.Solve()
 check(len(result9['Z_port']) == 1, "Single frequency solved")
 
 # =========================================================================

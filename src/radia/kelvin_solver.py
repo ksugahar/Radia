@@ -4,7 +4,7 @@ Layer 3 of the Kelvin helper API (api_plan.md): FEM drivers.
 
 Two drivers are provided for the 3D HCurl A-formulation on a Sugahara
 two-sphere Kelvin geometry built via
-``kelvin_geometry.add_kelvin_exterior_domain``:
+``kelvin_geometry.AddKelvinExteriorDomain``:
 
 * ``SolveFullVectorPotentialKelvin`` -- meshed, volume-J source (the source
   region is part of the mesh as a separate material, e.g. ``coil``).
@@ -37,7 +37,7 @@ from ngsolve import (H1, HCurl, BilinearForm, LinearForm, GridFunction,
                       curl, dx, ds, grad, InnerProduct, Conj, Integrate,
                       NumberSpace)
 
-from radia.kelvin_material import MakeKelvinMuCoefficientFunction, make_kelvin_nu_cf, MU_0, NU_0, _is_kelvin_material
+from radia.kelvin_material import MakeKelvinMuCoefficientFunction, MakeKelvinReluctivityCoefficientFunction, MU_0, NU_0, _is_kelvin_material
 
 
 def _scalar_lift_operator_action(space, potential, mu_cf, region, *, bonus_intorder):
@@ -988,10 +988,10 @@ def SolveFullVectorPotentialKelvin(mesh, J_source_cf, R_K, offset,
 
     Args:
         mesh: NGSolve ``Mesh`` built from
-            ``add_kelvin_exterior_domain`` output.
+            ``AddKelvinExteriorDomain`` output.
         J_source_cf: vector CF for J_src (A/m^2).
         R_K, offset: Kelvin sphere parameters (matching those used in
-            ``add_kelvin_exterior_domain``).
+            ``AddKelvinExteriorDomain``).
         source_material: mesh material name carrying the volume current
             (default ``"coil"``).
         nu_0: vacuum reluctivity (default 1/mu_0).
@@ -1002,14 +1002,14 @@ def SolveFullVectorPotentialKelvin(mesh, J_source_cf, R_K, offset,
             gauge (factor of nu_0 scaled).
         bonus_intorder: extra quadrature order for the Kelvin domain.
         kelvin_mats: substrings identifying Kelvin exterior materials
-            (forwarded to ``make_kelvin_nu_cf``).
+            (forwarded to ``MakeKelvinReluctivityCoefficientFunction``).
         inverse: NGSolve sparse solver name.
 
     Returns:
         dict with keys ``gfu`` (GridFunction, total A), ``fes``
         (Periodic HCurl space), ``nu_cf`` (Kelvin-modulated nu CF).
     """
-    nu_cf = make_kelvin_nu_cf(mesh, R_K, offset, nu_0=nu_0,
+    nu_cf = MakeKelvinReluctivityCoefficientFunction(mesh, R_K, offset, nu_0=nu_0,
                                 kelvin_mats=kelvin_mats)
     fes = Periodic(HCurl(mesh, order=order, dirichlet_bbnd=dirichlet_bbnd))
     u, v = fes.TnT()
@@ -1061,7 +1061,7 @@ def SolveReducedVectorPotentialKelvin(mesh, A_s_cf, R_K, offset,
         dict with keys ``gfu_r`` (reduced A_r GridFunction),
         ``fes``, ``nu_cf``, ``A_s_cf`` (passthrough for convenience).
     """
-    nu_cf = make_kelvin_nu_cf(mesh, R_K, offset, nu_0=nu_0,
+    nu_cf = MakeKelvinReluctivityCoefficientFunction(mesh, R_K, offset, nu_0=nu_0,
                                 kelvin_mats=kelvin_mats)
     fes = Periodic(HCurl(mesh, order=order, dirichlet_bbnd=dirichlet_bbnd))
     u, v = fes.TnT()
@@ -1113,11 +1113,11 @@ def SolveMagnetostaticReducedVectorPotentialKelvin(
         R_K, offset: radius and translated centre of the Kelvin sphere.
         mu_r_by_material: mapping from physical mesh material name to positive
             scalar relative permeability. Kelvin materials are rejected by
-            :func:`make_kelvin_nu_cf` because their metric is prescribed.
+            :func:`MakeKelvinReluctivityCoefficientFunction` because their metric is prescribed.
     """
-    nu_source_cf = make_kelvin_nu_cf(
+    nu_source_cf = MakeKelvinReluctivityCoefficientFunction(
         mesh, R_K, offset, nu_0=nu_0, kelvin_mats=kelvin_mats)
-    nu_cf = make_kelvin_nu_cf(
+    nu_cf = MakeKelvinReluctivityCoefficientFunction(
         mesh, R_K, offset, nu_0=nu_0, kelvin_mats=kelvin_mats,
         mu_r_by_material=mu_r_by_material)
     fes = Periodic(HCurl(mesh, order=order, dirichlet_bbnd=dirichlet_bbnd))

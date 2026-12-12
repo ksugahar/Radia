@@ -43,7 +43,7 @@ from ngsolve import (Mesh, H1, Periodic, GridFunction, grad, InnerProduct, dx,
                      CF, x, y, z, IfPos, BilinearForm, LinearForm, TaskManager,
                      Integrate)
 from netgen.occ import Sphere, Pnt, Glue, OCCGeometry
-from radia.kelvin_geometry import add_kelvin_exterior_domain
+from radia.kelvin_geometry import AddKelvinExteriorDomain
 from radia.kelvin_material import MakeReducedPotentialBackgroundCoefficientFunction
 
 MU0 = 4 * pi * 1e-7
@@ -64,7 +64,7 @@ def _kelvin_geometry(a, R_K, offset):
         f.name = "kelvin_int"                    # sphere face's centroid is the origin)
     inner_air = innerball - mag
     inner_air.mat("air_inner")
-    geometry, _ = add_kelvin_exterior_domain([inner_air, mag], offset, R_K)
+    geometry, _ = AddKelvinExteriorDomain([inner_air, mag], offset, R_K)
     return OCCGeometry(geometry)
 
 

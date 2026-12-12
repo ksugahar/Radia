@@ -845,7 +845,7 @@ solver = PEECHACApKSolver(
 )
 
 # Reuse it for each frequency-domain right-hand side.
-result = solver.solve(freq_hz, voltage, tol=1e-8)
+result = solver.Solve(freq_hz, voltage, tol=1e-8)
 print(solver.hacapk_stats)
 ```
 

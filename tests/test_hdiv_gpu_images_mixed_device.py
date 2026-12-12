@@ -239,7 +239,7 @@ _SOLVE_CASES = [("disjoint", 1, "dense", dict(image_cyclic=6), (0.0, 0.0, 1e5)),
 @pytest.mark.parametrize("name,order,compression,images,applied", _SOLVE_CASES)
 def test_linear_solve_matches_the_explicit_copies(meshes, request, prepared, cuda, name, order, compression, images, applied):
     with prepared.PreparedHDivLinear(meshes[name], backend="gpu", order=order, gram_compression=compression, **_RECEIPT, **images) as device:
-        solved = device.solve(applied, INV_CHI, tolerance=1e-10, max_iterations=4000)
+        solved = device.Solve(applied, INV_CHI, tolerance=1e-10, max_iterations=4000)
         means = _device_means(device, solved["x"])
         rows = {(row["payload"], row["direction"]): row["bytes"] for row in device.stats()["assembly"]["transfer_ledger"]}
     reference, spread = _cpu_means(meshes[name + "_copies"], len(means), order, applied, images, mu_r=500.0)
@@ -301,7 +301,7 @@ def test_operator_and_solve_equal_the_folded_cpu_equation(meshes, request, prepa
     reference = np.linalg.solve((B.T @ (folded @ B.toarray())) + INV_CHI*csr_matrix(M).toarray(), base["rhs_operator"] @ np.array(applied))
     with prepared.PreparedHDivLinear(meshes["sector"], backend="gpu", order=order, gram_compression="dense", image_cyclic=fold,
                                      image_cyclic_alternating=alternating, **_RECEIPT) as device:
-        solved = device.solve(applied, INV_CHI, tolerance=1e-10, max_iterations=4000)
+        solved = device.Solve(applied, INV_CHI, tolerance=1e-10, max_iterations=4000)
     relative = float(np.linalg.norm(solved["x"] - reference)/np.linalg.norm(reference))
     request.node.user_properties += [("dofs", nd), ("operator_relative", worst), ("solve_relative", relative), ("iterations", int(solved["iterations"]))]
     assert worst <= OPERATOR_REL, f"order={order} alternating={alternating} operator relative={worst:.3e} limit={OPERATOR_REL:.0e}"
@@ -311,7 +311,7 @@ def test_operator_and_solve_equal_the_folded_cpu_equation(meshes, request, prepa
 @pytest.mark.parametrize("name,order,images,applied", [("sector", 1, dict(image_cyclic=8), (0.0, 0.0, 1e5)), ("cut", 2, dict(image="-x"), (1e5, 0.0, 0.0))])
 def test_nonlinear_solve_matches_the_explicit_copies(meshes, request, prepared, cuda, name, order, images, applied):
     with prepared.PreparedHDivNonlinear.FromFluxDensityFieldStrengthTable(meshes[name], _BH, backend="gpu", order=order, **_RECEIPT, **images) as device:
-        solved = device.solve(applied, tolerance=1e-9, linear_tolerance=1e-10)
+        solved = device.Solve(applied, tolerance=1e-9, linear_tolerance=1e-10)
         means = _device_means(device, solved["x"])
     reference, spread = _cpu_means(meshes[name + "_copies"], len(means), order, applied, images, bh_table=_BH, nl_tol=1e-11)
     relative = np.linalg.norm(means - reference)/np.linalg.norm(reference)

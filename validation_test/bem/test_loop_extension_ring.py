@@ -108,7 +108,7 @@ def ring_case(ring_setup):
             section_anchor=(R_T, 0), carrier_ring=carrier)
         out['explicit_carrier'] = explicit
 
-        res = solver.solve(phi_inc, Z_s=Z_S, omega=OMEGA)
+        res = solver.Solve(phi_inc, Z_s=Z_S, omega=OMEGA)
         P_prod = res["P_density"] * res["area"]
     return out, P_prod
 

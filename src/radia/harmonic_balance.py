@@ -94,7 +94,7 @@ def ComputeHysteresisCycleMetrics(
     )
 
 
-def periodic_phase(samples_per_period: int, period_count: int = 1) -> Array:
+def PeriodicPhase(samples_per_period: int, period_count: int = 1) -> Array:
     """Return endpoint-exclusive phase samples over an integer period count."""
 
     samples = int(samples_per_period)
@@ -137,7 +137,7 @@ def ProjectOddSineHarmonics(
     """Project endpoint-exclusive integer-period samples onto odd sine modes."""
 
     modes = _validated_harmonics(harmonics)
-    phase = periodic_phase(samples_per_period, period_count)
+    phase = PeriodicPhase(samples_per_period, period_count)
     values = np.asarray(waveform, dtype=float)
     if values.shape != phase.shape:
         raise ValueError(
@@ -184,7 +184,7 @@ def SolveOddHarmonicBalance(
     if int(max_iterations) < 1:
         raise ValueError("max_iterations must be positive")
 
-    phase = periodic_phase(samples_per_period, period_count)
+    phase = PeriodicPhase(samples_per_period, period_count)
     residuals: list[float] = []
     converged = False
 
@@ -248,7 +248,7 @@ __all__ = [
     "HysteresisCycleMetrics",
     "OddHarmonicBalanceResult",
     "ComputeHysteresisCycleMetrics",
-    "periodic_phase",
+    "PeriodicPhase",
     "ProjectOddSineHarmonics",
     "SolveOddHarmonicBalance",
     "SynthesizeOddSineSeries",

@@ -103,7 +103,7 @@ class VolumePEECTopology:
         return result
 
 
-def build_volume_peec(grid_edges_m, metal_cells, conductivity_S_per_m, *,
+def BuildVolumePEEC(grid_edges_m, metal_cells, conductivity_S_per_m, *,
                       source_faces, sink_faces):
     """Build one connected metal volume, with ONLY physical contact faces tied.
 

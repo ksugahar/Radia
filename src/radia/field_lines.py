@@ -89,7 +89,7 @@ from typing import Callable
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from .flux_seeding import surface_crossings as _surface_crossings
+from .flux_seeding import SurfaceCrossings as _surface_crossings
 
 LINE_ENDS = ("closed", "open", "truncated", "stagnation", "reversal", "unresolved")
 REASONS = ("left_data", "left_extent", "closed", "stagnation", "reversal", "unresolved_turn",
@@ -851,10 +851,10 @@ def trace_field_lines(
     return lines, record
 
 
-def surface_crossings(line: FieldLine, chart) -> list[int]:
+def SurfaceCrossings(line: FieldLine, chart) -> list[int]:
     """Signs (+1 along the chart's area normal) of a line's crossings of a seed surface.
 
-    See radia.flux_seeding.surface_crossings; the crossing at the seed
+    See radia.flux_seeding.SurfaceCrossings; the crossing at the seed
     itself is not counted.
     """
     return _surface_crossings(line.points_m, chart, seed_vertex=line.seed_vertex,
@@ -875,7 +875,7 @@ def FluxAccount(lines: list[FieldLine], chart, *, n_seeds: int, flux_per_line_Wb
     per_line, repeats, opposite, one_sided = [], 0, 0, 0
     for line in lines:
         ends[line.end] += 1
-        signs = surface_crossings(line, chart)
+        signs = SurfaceCrossings(line, chart)
         same = sum(1 for c in signs if c == orientation)
         repeats += same
         opposite += len(signs) - same

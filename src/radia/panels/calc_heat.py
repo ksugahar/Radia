@@ -319,7 +319,7 @@ def _validate_qsurf_transfer_order(order):
 # -----------------------------------------------------------------
 
 
-def qsurf_args(**given):
+def SurfaceHeatFluxArguments(**given):
     """The complete argument record of :func:`_build_qsurf_source`.
 
     Every field has the command-line default; unknown names are errors, so a
@@ -635,7 +635,7 @@ def solve_heat(wp_vol,
 
     # q_surf source -- needs a Namespace-like object to thread the
     # CLI args through helper.
-    a_local = qsurf_args(
+    a_local = SurfaceHeatFluxArguments(
         q_uniform=q_uniform, qsurf_sol=qsurf_sol, em_vol=em_vol,
         qsurf_order=qsurf_order, heat_flux_boundary_names=heat_flux_names,
         rotation_axis=rotation_axis, q_phi_average=q_phi_average,

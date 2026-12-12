@@ -211,7 +211,7 @@ def _summary_row(record: dict) -> dict:
         "post_region_names": validation.get("post_region_names"),
         "post_region_element_counts": validation.get("post_region_element_counts"),
         "mesh_elements": validation.get("mesh_elements"),
-        "mesh_vertices": validation.get("MeshVertices"),
+        "mesh_vertices": validation.get("mesh_vertices"),
         "expected_volumes": validation.get("expected_volumes"),
     }
 

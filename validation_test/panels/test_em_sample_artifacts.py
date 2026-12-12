@@ -118,7 +118,7 @@ def test_coil_sample_build_coil():
     coil = mod.build_coil()
     assert len(coil.segments) >= 4, (
         f"too few coil segments: {len(coil.segments)}")
-    assert hasattr(coil, "write_step")
+    assert hasattr(coil, "WriteSTEP")
 
 
 # -----------------------------------------------------------------

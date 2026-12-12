@@ -52,9 +52,9 @@ def solve_at_order(vol_path, order, mu_r=100.0, H0=1.0, R_kelvin=0.20):
     print(f"  boundaries={mesh.GetBoundaries()}")
 
     # The exported .vol carries the Kelvin pairs; nothing is paired here.
-    from radia.kelvin_identify_ngsolve import detect_kelvin_offset, HasKelvinIdentification
-    offset = detect_kelvin_offset(mesh)
-    print(f"  detect_kelvin_offset = {offset}")
+    from radia.kelvin_identify_ngsolve import DetectKelvinOffset, HasKelvinIdentification
+    offset = DetectKelvinOffset(mesh)
+    print(f"  DetectKelvinOffset = {offset}")
     if not HasKelvinIdentification(mesh):
         raise RuntimeError(f"{vol_path}: the .vol does not pair kelvin_int with kelvin_ext; "
                            "export it with the Kelvin pairs")

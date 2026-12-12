@@ -49,7 +49,7 @@ def _device_solve(path, checked, probes, args, compression, **images):
                             **checked, **images) as device:
         setup_s = time.perf_counter() - started
         started = time.perf_counter()
-        solved = device.solve((0.0, 0.0, args.applied_field_am), 1.0/(args.mu_r - 1.0), tolerance=args.device_tol,
+        solved = device.Solve((0.0, 0.0, args.applied_field_am), 1.0/(args.mu_r - 1.0), tolerance=args.device_tol,
                               max_iterations=args.max_iterations)
         solve_s = time.perf_counter() - started
         field = device.field(solved["x"], probes)
@@ -66,7 +66,7 @@ def _device_nonlinear(path, checked, probes, args, **images):
     with PreparedHDivNonlinear.FromFluxDensityFieldStrengthTable(path, np.array(BH_TABLE), backend="gpu", order=args.hdiv_order, **checked, **images) as device:
         setup_s = time.perf_counter() - started
         started = time.perf_counter()
-        solved = device.solve((0.0, 0.0, args.applied_field_am), tolerance=args.nonlinear_tol, linear_tolerance=args.device_tol)
+        solved = device.Solve((0.0, 0.0, args.applied_field_am), tolerance=args.nonlinear_tol, linear_tolerance=args.device_tol)
         solve_s = time.perf_counter() - started
         field = device.field(solved["x"], probes)
         stats = device.stats()

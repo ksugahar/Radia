@@ -3142,7 +3142,7 @@ kelvin_offset = (offset_x * scale, 0.0, 0.0)
 AddPeriodicKelvin(mesh, kelvin_offset)
 ```
 
-detect_kelvin_offset() returns the centroid of kelvin region (= ext center),
+DetectKelvinOffset() returns the centroid of kelvin region (= ext center),
 which is WRONG for asymmetric placement. Compute offset directly.
 
 ### Symmetry BC for Omega-Reduced (Quarter C-type Dipole)

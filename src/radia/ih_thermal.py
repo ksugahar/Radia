@@ -455,7 +455,7 @@ class SurfaceP1Field:
             best_l[better] = lam[better]
         return best_t, best_l, best_d
 
-    def evaluate(self, query: np.ndarray, *, max_distance: float,
+    def Evaluate(self, query: np.ndarray, *, max_distance: float,
                  what: str = "target points"):
         """Interpolate at ``query``; returns (values, distances)."""
         t, lam, d = self.locate(query)
@@ -786,7 +786,7 @@ class AxisymmetricSurfaceProfile:
         d, idx = self._tree.query(np.asarray(rz, float))
         return self._dense_chain[idx], self._dense_s[idx], d
 
-    def evaluate(self, rz: np.ndarray, *, max_distance: float | None = None,
+    def Evaluate(self, rz: np.ndarray, *, max_distance: float | None = None,
                  what: str = "target points"):
         """Profile value at meridian points ``rz``; returns (values, dist)."""
         rz = np.asarray(rz, float)
@@ -812,7 +812,7 @@ class AxisymmetricSurfaceProfile:
         return out, d
 
     def EvaluateCartesianCoordinates(self, xyz: np.ndarray, **kwargs):
-        return self.evaluate(_to_meridian(np.asarray(xyz, float), self.axis),
+        return self.Evaluate(_to_meridian(np.asarray(xyz, float), self.axis),
                              **kwargs)
 
     def audit(self) -> dict:
@@ -1062,7 +1062,7 @@ class EMHeatSource:
             return self.profile.EvaluateCartesianCoordinates(xyz, what="thermal heat-flux "
                                              "vertices")
         world = _rotate_about_axis(xyz, theta, self.axis) if theta else xyz
-        return self.surface.evaluate(world,
+        return self.surface.Evaluate(world,
                                      max_distance=self.transfer_tolerance,
                                      what="thermal heat-flux vertices")
 
@@ -1070,7 +1070,7 @@ class EMHeatSource:
         """Circumferential average at meridian points (2D thermal mesh)."""
         if self.profile is None:
             raise ValueError("_values_at_meridian needs mode='phi-average'")
-        return self.profile.evaluate(np.asarray(rz, float),
+        return self.profile.Evaluate(np.asarray(rz, float),
                                      what="axisymmetric heat-flux vertices")
 
     def audit(self) -> dict:
@@ -1622,12 +1622,12 @@ def _build_temperature_dependent_source(source: "EMHeatSource", *, table_path,
         for k in range(int(azimuths)):
             pts = _rotate_about_axis(xyz, 2.0 * math.pi * k / azimuths,
                                     source.axis)
-            vals, _ = h_field.evaluate(pts, max_distance=source.transfer_tolerance,
+            vals, _ = h_field.Evaluate(pts, max_distance=source.transfer_tolerance,
                                        what="ring samples of |H_t|")
             cols.append(vals)
         H_samples = np.stack(cols, axis=1)
     else:
-        H_samples, _ = h_field.evaluate(xyz, max_distance=source.transfer_tolerance,
+        H_samples, _ = h_field.Evaluate(xyz, max_distance=source.transfer_tolerance,
                                         what="thermal heat-flux vertices")
         H_samples = H_samples[:, None]
     gf_damp = GridFunction(gf_target.space)

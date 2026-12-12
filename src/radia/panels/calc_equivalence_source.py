@@ -197,7 +197,7 @@ def Main():
                                   "error": "obs-csv has no numeric rows"}))
                 return 1
 
-            E_rec, H_rec = nfs.evaluate(obs)
+            E_rec, H_rec = nfs.Evaluate(obs)
 
             out["probe_points"] = int(obs.shape[0])
             if args.probe_out is not None:

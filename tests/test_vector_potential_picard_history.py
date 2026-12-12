@@ -97,14 +97,14 @@ def test_reduced_a_does_not_clip_rising_permeability_targets(monkeypatch):
     from radia.picard_acceleration import ConstrainedAndersonAccelerator
 
     steps = []
-    original = ConstrainedAndersonAccelerator.step
+    original = ConstrainedAndersonAccelerator.Step
 
     def record_step(self, current, target):
         result = original(self, current, target)
         steps.append((current.copy(), target.copy(), result.copy()))
         return result
 
-    monkeypatch.setattr(ConstrainedAndersonAccelerator, "step", record_step)
+    monkeypatch.setattr(ConstrainedAndersonAccelerator, "Step", record_step)
     mesh = _iron_in_air()
     solver = VectorPotentialSolver(mesh, iron_domains="iron", mu_r=1000.0, order=1)
     solver.SetSourceCoefficientFunction(ng.CoefficientFunction((0.0, 0.0, 0.1)))

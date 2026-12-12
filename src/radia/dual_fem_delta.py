@@ -102,7 +102,7 @@ def ellipsoid_delta_series(*, orders=(2, 3, 4), curve_order=2,
     from netgen import occ
     from radia.dual_fem_geometry import (_audit_curved_kelvin_mesh, _curve_analytic_ellipsoid,
                                          _ellipsoid_boundary_residuals)
-    from radia.kelvin_geometry import add_kelvin_exterior_domain, ground_kelvin_scalar_mesh
+    from radia.kelvin_geometry import AddKelvinExteriorDomain, ground_kelvin_scalar_mesh
 
     started = perf_counter()
     axes = (1.0, 0.8, 0.6) if shape == "triaxial" else (1.0, 0.7, 0.7)
@@ -142,7 +142,7 @@ def ellipsoid_delta_series(*, orders=(2, 3, 4), curve_order=2,
         air.mat("air")
         air_maxh = radius / air_divisions
         air.maxh = air_maxh
-        geometry, _ = add_kelvin_exterior_domain([air, iron], offset, radius,
+        geometry, _ = AddKelvinExteriorDomain([air, iron], offset, radius,
                                                  inner_maxh=air_maxh, outer_maxh_factor=1.0)
         mesh = ng.Mesh(occ.OCCGeometry(geometry).GenerateMesh(maxh=air_maxh))
 

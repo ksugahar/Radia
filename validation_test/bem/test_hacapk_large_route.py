@@ -65,4 +65,4 @@ def test_public_strong_api_refuses_large_loop_before_iterate_allocation(module,c
     solver=object.__new__(cls)
     solver.wp_solver=SimpleNamespace(ndof=7001)
     with pytest.raises(ValueError,match='7000-nodal'):
-        solver.solve(1+1j,2.,loop_dof=True)
+        solver.Solve(1+1j,2.,loop_dof=True)

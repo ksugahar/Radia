@@ -80,14 +80,14 @@ def _build_occ_kelvin_mesh(maxh_air: float = 0.08):
 
 
 # ----------------------------------------------------------------------
-# detect_kelvin_offset
+# DetectKelvinOffset
 # ----------------------------------------------------------------------
 
 def test_detect_kelvin_offset_returns_translation():
     """Auto-detected offset = mean(kelvin_ext) - mean(kelvin_int)."""
-    from radia.kelvin_identify_ngsolve import detect_kelvin_offset
+    from radia.kelvin_identify_ngsolve import DetectKelvinOffset
     mesh = _build_occ_kelvin_mesh()
-    offset = detect_kelvin_offset(mesh)
+    offset = DetectKelvinOffset(mesh)
     # Synthetic offset = (0, 0, 3); sub-mm jitter from Netgen surface mesh
     # vertex distribution is tolerated.
     assert abs(offset[0]) < 1e-3, f"x != 0: {offset[0]}"
@@ -97,12 +97,12 @@ def test_detect_kelvin_offset_returns_translation():
 
 def test_detect_kelvin_offset_returns_zero_when_labels_missing():
     """Missing kelvin_int / kelvin_ext -> (0, 0, 0) (NOT an exception)."""
-    from radia.kelvin_identify_ngsolve import detect_kelvin_offset
+    from radia.kelvin_identify_ngsolve import DetectKelvinOffset
     from ngsolve import Mesh
     from netgen.occ import Sphere, Pnt, OCCGeometry
     geo = OCCGeometry(Sphere(Pnt(0, 0, 0), 1.0))
     mesh = Mesh(geo.GenerateMesh(maxh=0.3))
-    assert detect_kelvin_offset(mesh) == (0.0, 0.0, 0.0)
+    assert DetectKelvinOffset(mesh) == (0.0, 0.0, 0.0)
 
 
 # ----------------------------------------------------------------------

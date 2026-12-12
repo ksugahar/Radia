@@ -62,7 +62,7 @@ from calc_heat import (  # noqa: E402
     _locate_probe,
     _probe_value,
     _reject_options_with_uniform,
-    qsurf_args,
+    SurfaceHeatFluxArguments,
     _temperature_extrema,
     _validate_qsurf_transfer_order,
 )
@@ -430,7 +430,7 @@ def solve_heat_axisym(wp_vol,
              "--fes-order 2 (the default) unless you are "
              "deliberately reproducing an order-1 result.")
 
-    a_local = qsurf_args(
+    a_local = SurfaceHeatFluxArguments(
         q_uniform=q_uniform, qsurf_sol=qsurf_sol, em_vol=em_vol,
         qsurf_order=qsurf_order, q_phi_bin=q_phi_bin,
         em_heat_boundaries=em_heat_boundaries, q_scale=q_scale,

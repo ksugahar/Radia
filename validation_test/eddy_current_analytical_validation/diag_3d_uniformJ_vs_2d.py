@@ -37,7 +37,7 @@ def solve_3d_uniformJ(vol_file, mat, frequency=7000, I_total=1.0,
     from ngsolve import (Mesh, HCurl, Periodic, BilinearForm, LinearForm,
                          GridFunction, Integrate, Conj, curl, dx, ds, CF,
                          BND, VOL, TaskManager, sqrt, IfPos, x, y, z)
-    from calc_fem_kelvin import detect_kelvin_offset
+    from calc_fem_kelvin import DetectKelvinOffset
 
     mesh = Mesh(vol_file)
     materials = mesh.GetMaterials()
@@ -45,7 +45,7 @@ def solve_3d_uniformJ(vol_file, mat, frequency=7000, I_total=1.0,
 
     has_kelvin = 'kelvin' in materials
     if has_kelvin:
-        kelvin_center = np.array(detect_kelvin_offset(mesh))
+        kelvin_center = np.array(DetectKelvinOffset(mesh))
         kelvin_verts = set()
         for el in mesh.Elements(VOL):
             if el.mat == 'kelvin':

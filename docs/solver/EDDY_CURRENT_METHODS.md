@@ -52,7 +52,7 @@ mesh = CreateConductorMesh(0.02, 0.02, 0.01, maxh=0.003)
 
 solver = EddyCurrentFEMBEM(mesh, sigma=3.7e7, mu_r=1.0, order=2)
 solver.AssembleFiniteElementBEM(freq=100e3, intorder=12)
-solver.solve(B_ext=[0, 0, 1.0], mode='fembem')
+solver.Solve(B_ext=[0, 0, 1.0], mode='fembem')
 P = solver.ComputeLoss()
 ```
 
@@ -130,14 +130,14 @@ def A_inc(points):
     return 1.0 * _biot_savart_A(points, wire_center, wire_dir, 0.2)
 
 # Solve (fast -- operators already cached)
-solver.solve(freq=100e3, A_inc_func=A_inc)
+solver.Solve(freq=100e3, A_inc_func=A_inc)
 P = solver.ComputeLoss()
 print(f"Loss: {P:.4e} W")
 
 # Fast frequency sweep
 import numpy as np
 for f in [1e3, 10e3, 100e3, 1e6]:
-    solver.solve(f, A_inc_func=A_inc)
+    solver.Solve(f, A_inc_func=A_inc)
     print(f"f={f/1e3:.0f} kHz: P={solver.ComputeLoss():.4e} W")
 ```
 
@@ -1298,7 +1298,7 @@ from radia.scalar_bie_sibc import ScalarBoundaryIntegralEquationSIBC
 solver = ScalarBoundaryIntegralEquationSIBC(mesh, order=1)
 
 # 2. Solve for given H_inc, Z_s, omega
-result = solver.solve(H_inc_cf, Zs=0.01+0.01j, omega=2*pi*1e3)
+result = solver.Solve(H_inc_cf, Zs=0.01+0.01j, omega=2*pi*1e3)
 print(f"H_rms = {result['H_rms']:.2f} A/m")
 print(f"P_loss = {result['P_loss']:.4f} W")
 

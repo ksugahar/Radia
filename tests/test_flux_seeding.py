@@ -33,7 +33,7 @@ def test_nonseparable_density_matches_closed_form_inverse():
     """Guards: marginal-then-conditional order, quadratic inversion and seed IDs."""
     nodes = np.linspace(0, 1, 3)
     seeds = equal_flux_seeds(bilinear, xi_nodes=nodes, eta_nodes=nodes, n_u=4, n_v=5,
-                             chart=UNIT.chart)
+                             chart=UNIT.Chart)
     u, v = seeds.flux_coords.T
     xi, eta = analytic_inverse(u, v)
     np.testing.assert_allclose(seeds.chart_coords, np.column_stack((xi, eta)), atol=1e-14)
@@ -53,7 +53,7 @@ def test_conditional_is_solved_at_the_exact_seed_eta():
     """
     g = lambda xi, eta: 1 + 3 * xi * eta**2
     seeds = equal_flux_seeds(g, xi_nodes=[0, 1], eta_nodes=[0, 0.5, 1], n_u=3, n_v=4,
-                             chart=UNIT.chart)
+                             chart=UNIT.Chart)
     xi, eta = seeds.chart_coords.T
     u = seeds.flux_coords[:, 0]
     exact_u = (xi + 1.5 * eta**2 * xi**2) / (1 + 1.5 * eta**2)
@@ -66,7 +66,7 @@ def test_negative_uniform_field_keeps_its_orientation():
     patch = planar_patch([0.1, -0.2, 0.3], [0.02, 0, 0], [0, 0.04, 0])
     field = lambda p: np.broadcast_to([0.0, 0.0, -0.5], np.shape(p))
     seeds = equal_flux_seeds(patch.flux_density(field), xi_nodes=[0, 1], eta_nodes=[0, 1],
-                             n_u=2, n_v=2, chart=patch.chart)
+                             n_u=2, n_v=2, chart=patch.Chart)
     assert seeds.orientation == -1
     assert seeds.total_flux_Wb == pytest.approx(-0.5 * 0.02 * 0.04)
     assert seeds.target_cell_flux_Wb == pytest.approx(-0.5 * 0.02 * 0.04 / 4)
@@ -77,7 +77,7 @@ def test_negative_uniform_field_keeps_its_orientation():
 def test_endpoint_singularity_is_accepted():
     """Guards: a density vanishing on a chart edge is a coordinate singularity."""
     seeds = equal_flux_seeds(lambda xi, eta: xi * eta, xi_nodes=np.linspace(0, 1, 5),
-                             eta_nodes=np.linspace(0, 1, 5), n_u=2, n_v=2, chart=UNIT.chart)
+                             eta_nodes=np.linspace(0, 1, 5), n_u=2, n_v=2, chart=UNIT.Chart)
     # g = xi eta is bilinear: V = eta**2 and U = xi**2.
     np.testing.assert_allclose(seeds.chart_coords, np.sqrt(seeds.flux_coords), atol=1e-14)
 
@@ -93,7 +93,7 @@ def test_invalid_densities_fail_loudly(density, message):
     nodes = np.linspace(0, 1, 5)
     with pytest.raises(ValueError, match=message):
         equal_flux_seeds(density, xi_nodes=nodes, eta_nodes=nodes, n_u=2, n_v=2,
-                         chart=UNIT.chart)
+                         chart=UNIT.Chart)
 
 
 def test_noninvertible_planar_chart_is_rejected():
@@ -113,7 +113,7 @@ def test_curved_cell_quadrature_separates_table_and_quadrature_error():
     for n in (9, 17, 33):
         nodes = np.linspace(0, 1, n)
         seeds = equal_flux_seeds(wavy, xi_nodes=nodes, eta_nodes=nodes, n_u=6, n_v=6,
-                                 chart=UNIT.chart)
+                                 chart=UNIT.Chart)
         check = CellFluxQuadrature(wavy, seeds, xi_nodes=nodes, eta_nodes=nodes, order=8)
         deviations.append(check["max_relative_cell_deviation"])
         assert check["coverage"] == pytest.approx(1, abs=1e-12)
@@ -122,7 +122,7 @@ def test_curved_cell_quadrature_separates_table_and_quadrature_error():
 
     nodes = np.linspace(0, 1, 17)
     seeds = equal_flux_seeds(wavy, xi_nodes=nodes, eta_nodes=nodes, n_u=6, n_v=6,
-                             chart=UNIT.chart)
+                             chart=UNIT.Chart)
     by_order = [CellFluxQuadrature(wavy, seeds, xi_nodes=nodes, eta_nodes=nodes,
                                      order=k)["max_relative_cell_deviation"] for k in (6, 10)]
     assert by_order[0] == pytest.approx(by_order[1], rel=1e-6), by_order

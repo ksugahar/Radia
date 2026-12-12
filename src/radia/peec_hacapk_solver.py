@@ -40,7 +40,7 @@ from radia._radia_pybind import HACApKPEECManager
 
 @dataclass
 class PEECHACApKSolveResult:
-    """Return value of :meth:`PEECHACApKSolver.solve`."""
+    """Return value of :meth:`PEECHACApKSolver.Solve`."""
 
     x: np.ndarray                   # complex [N]
     info: int                       # scipy bicgstab info (0 = converged)
@@ -203,7 +203,7 @@ class PEECHACApKSolver:
             dtype=np.complex128,
         )
 
-    def build_operator(self,
+    def BuildOperator(self,
                        freq_hz: float,
                        Zs: Optional[np.ndarray] = None,
                        R: Optional[np.ndarray] = None
@@ -259,7 +259,7 @@ class PEECHACApKSolver:
         A = LinearOperator(shape=(N, N), matvec=_matvec, dtype=np.complex128)
         return A, diag_complex, counter
 
-    def solve(self,
+    def Solve(self,
               freq_hz: float,
               rhs: np.ndarray,
               *,
@@ -307,7 +307,7 @@ class PEECHACApKSolver:
                 converged=True, residual_history=[residual] if track_residual else [],
                 transfer_ledger=ledger)
 
-        A, _diag, counter = self.build_operator(freq_hz, Zs=Zs, R=R)
+        A, _diag, counter = self.BuildOperator(freq_hz, Zs=Zs, R=R)
 
         residuals: list[float] = []
         n_cb = [0]
@@ -428,7 +428,7 @@ if __name__ == "__main__":
                        dtype=np.complex128)
 
     t0 = time.perf_counter()
-    res = solver.solve(FREQ, rhs, rtol=1e-10, maxiter=2000, M=M,
+    res = solver.Solve(FREQ, rhs, rtol=1e-10, maxiter=2000, M=M,
                        track_residual=False)
     t_bicg = time.perf_counter() - t0
 

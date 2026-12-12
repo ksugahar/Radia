@@ -6,7 +6,7 @@ both OCC `Identify(IdentificationType.PERIODIC)` and Cubit
 H1 FES correctly slaves high-order DOFs at order=2.
 
 Catches regression of either:
-  * `detect_kelvin_offset` (must return mean(kelvin_ext) -
+  * `DetectKelvinOffset` (must return mean(kelvin_ext) -
     mean(kelvin_int), NOT the kelvin region centroid).
   * The Periodic FES coupling itself (slaved DOFs and
     Set(1)|kelvin_int -> kelvin_ext boundary integral ratio).
@@ -148,7 +148,7 @@ def test_occ_kelvin_set_then_integrate_ratio():
 
 
 def test_detect_kelvin_offset_returns_translation_not_centroid():
-    """detect_kelvin_offset must return mean(kelvin_ext) - mean(kelvin_int).
+    """DetectKelvinOffset must return mean(kelvin_ext) - mean(kelvin_int).
 
     Regression guard: pre-2026-04-25 implementation returned the kelvin
     REGION centroid (i.e., the average of all kelvin-material vertex
@@ -157,10 +157,10 @@ def test_detect_kelvin_offset_returns_translation_not_centroid():
     """
     if "calc_common" in sys.modules:
         del sys.modules["calc_common"]
-    from calc_common import detect_kelvin_offset
+    from calc_common import DetectKelvinOffset
 
     mesh = _build_occ_kelvin_mesh()
-    offset = detect_kelvin_offset(mesh)
+    offset = DetectKelvinOffset(mesh)
     # Expected exact translation: (0, 0, 3.0)
     assert abs(offset[0]) < 1e-6, f"x-component nonzero: {offset[0]}"
     assert abs(offset[1]) < 1e-6, f"y-component nonzero: {offset[1]}"

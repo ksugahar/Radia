@@ -32,7 +32,7 @@ def test_uniform_axial_field_on_impedance_sphere():
         points = radius * np.column_stack([np.cos(angle), np.sin(angle)])
         points[[0, -1], 0] = 0
         bem = AxisymmetricSIBC(points)
-        result = bem.solve(-applied * points[:, 1], impedance, frequency)
+        result = bem.Solve(-applied * points[:, 1], impedance, frequency)
         errors.append(abs(result["power"] / expected_power - 1))
     assert errors[2] < errors[1] < errors[0]
     assert errors[-1] < 0.01
@@ -46,11 +46,11 @@ def test_bored_meridian_requires_and_responds_to_linked_flux():
     potential = np.zeros(len(rz))
     flux = np.full(len(rz), 1e-6*(1+0.2j))
     with pytest.raises(ValueError, match="coil-linked flux"):
-        bem.solve(potential, .001*(1+1j), 1000)
-    reaction = bem.solve(potential, .001*(1+1j), 1000, incident_flux=flux)
+        bem.Solve(potential, .001*(1+1j), 1000)
+    reaction = bem.Solve(potential, .001*(1+1j), 1000, incident_flux=flux)
     assert reaction["power"] > 0
     assert abs(reaction["loop_current"]) > 0
-    dropped = bem.solve(potential, .001*(1+1j), 1000, incident_flux=flux*0)
+    dropped = bem.Solve(potential, .001*(1+1j), 1000, incident_flux=flux*0)
     assert dropped["power"] == 0
 
 

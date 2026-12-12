@@ -32,7 +32,7 @@ Usage:
     freqs = parser.GetFrequencies()
 
     # Solve PEEC / shielded PEEC
-    result = parser.solve(freqs)
+    result = parser.Solve(freqs)
 
 Part of Radia project
 """
@@ -856,7 +856,7 @@ class FastHenryParser:
 
         return builder
 
-    def solve(self, freqs=None, Zs_func=None, solver_method=0,
+    def Solve(self, freqs=None, Zs_func=None, solver_method=0,
               solver_prec=0.0001, solver_maxiter=1000,
               use_ngsbem=False, ngsbem_options=None):
         """

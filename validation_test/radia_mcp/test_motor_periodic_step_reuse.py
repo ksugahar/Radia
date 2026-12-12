@@ -105,7 +105,7 @@ def test_zero_rhs_is_explicit(tmp_path):
 
 
 def test_worker_gate_rejects_a_perturbed_solution(tmp_path, monkeypatch):
-    original = solver_module.PeriodicStepReuseSolver.step
+    original = solver_module.PeriodicStepReuseSolver.Step
 
     def perturbed(self, rhs, x_prev=None):
         return original(self, rhs, x_prev=x_prev) + 1e-3

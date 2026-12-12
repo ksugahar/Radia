@@ -394,7 +394,7 @@ def test_linear_solve_and_field_match_cpu(meshes, request, prepared, cuda, name,
     field_cpu = np.asarray(radia.Field(cpu, "h", _PROBES, algorithm="direct"), float)
     with prepared.PreparedHDivLinear(meshes[name], backend="gpu", order=order, gram_compression=compression,
                                      **_RECEIPT, **images) as device:
-        solved = device.solve((0.0, 0.0, 1e5), INV_CHI, tolerance=1e-10, max_iterations=4000)
+        solved = device.Solve((0.0, 0.0, 1e5), INV_CHI, tolerance=1e-10, max_iterations=4000)
         same_state = device.field(x_cpu, _PROBES, algorithm="direct")
         rows = {(row["payload"], row["direction"]): row["bytes"] for row in device.stats()["assembly"]["transfer_ledger"]}
     terms = prepared._device_image_terms(images.get("image"), images.get("image_cyclic"))
@@ -422,7 +422,7 @@ def test_linear_solve_and_field_match_cpu(meshes, request, prepared, cuda, name,
 def test_nonlinear_solve_matches_cpu(meshes, request, prepared, cuda, name, order, images):
     _, x_cpu = _cpu_solve(meshes[name], order, bh_table=_BH, nl_tol=REFERENCE_NL_TOL, **images)
     with prepared.PreparedHDivNonlinear.FromFluxDensityFieldStrengthTable(meshes[name], _BH, backend="gpu", order=order, **_RECEIPT, **images) as device:
-        solved = device.solve((0.0, 0.0, 1e5), tolerance=1e-9, linear_tolerance=1e-10)
+        solved = device.Solve((0.0, 0.0, 1e5), tolerance=1e-9, linear_tolerance=1e-10)
     relative = np.linalg.norm(solved["x"] - x_cpu)/np.linalg.norm(x_cpu)
     request.node.user_properties += [("solve_relative", float(relative)), ("newton", int(solved["newton_iterations"]))]
     assert relative <= SOLVE_REL, f"{name} order={order} {images} relative={relative:.3e} limit={SOLVE_REL:.0e}"

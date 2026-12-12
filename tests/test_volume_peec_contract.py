@@ -14,7 +14,7 @@ _spec = importlib.util.spec_from_file_location(
 _module = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = _module
 _spec.loader.exec_module(_module)
-build = _module.build_volume_peec
+build = _module.BuildVolumePEEC
 
 
 def bar(sigma=2.):

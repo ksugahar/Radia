@@ -7,7 +7,7 @@ already loaded, WITHOUT going through the Cubit panel launcher or
 re-running OCC `Identify(IdentificationType.PERIODIC)`.
 
 Public API: `radia.kelvin_identify_ngsolve` (also re-exported at
-`radia.AddKelvinIdentification`, `radia.detect_kelvin_offset`,
+`radia.AddKelvinIdentification`, `radia.DetectKelvinOffset`,
 `radia.HasKelvinIdentification`).
 """
 
@@ -113,11 +113,11 @@ A diagnostic dict with keys:
 
 ## Auto-detection
 
-When `kelvin_offset=None`, the helper calls `detect_kelvin_offset(mesh)`
+When `kelvin_offset=None`, the helper calls `DetectKelvinOffset(mesh)`
 which returns `mean(kelvin_ext_vertices) - mean(kelvin_int_vertices)`.
 This is EXACT for any 1:1 copy-mesh (point-mean is translation-equivariant).
 
-Pre-2026-04-25 bug: `detect_kelvin_offset` once returned the kelvin
+Pre-2026-04-25 bug: `DetectKelvinOffset` once returned the kelvin
 *region centroid* (mean of all vertices in the kelvin block), which
 gave a translation off by ~14 cm on 1/4-octant geometries.  The
 current implementation uses `kelvin_ext` / `kelvin_int` BND vertices
@@ -137,12 +137,12 @@ WORKFLOW = """
 ## Step 0: Pre-flight check (optional but recommended)
 
 ```python
-from radia import HasKelvinIdentification, detect_kelvin_offset
+from radia import HasKelvinIdentification, DetectKelvinOffset
 
 if HasKelvinIdentification(mesh):
     print("Mesh already has identifications -- nothing to do.")
 else:
-    offset = detect_kelvin_offset(mesh)
+    offset = DetectKelvinOffset(mesh)
     print(f"Will pair across offset = {offset}")
 ```
 

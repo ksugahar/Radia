@@ -255,7 +255,7 @@ def build_regularized_cache(A, fes, regularize, alpha=0.0, aca_eps=1.0e-10,
 
 def solve_cached(reg, free_idx, n_full, B):
     """Pad the free-DOF cached solve back to full DOF (Dirichlet zero)."""
-    psi_free = reg.solve(B)
+    psi_free = reg.Solve(B)
     psi = np.zeros(n_full)
     psi[free_idx] = psi_free
     return psi

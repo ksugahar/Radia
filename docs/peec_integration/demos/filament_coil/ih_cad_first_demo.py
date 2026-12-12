@@ -117,11 +117,11 @@ def main():
           f"Z_s = {ctx.Z_s:.3e} ohm")
 
     coil_A = build_coil_A()
-    resA = ctx.evaluate(coil_A, nw=5, nh=8)
+    resA = ctx.Evaluate(coil_A, nw=5, nh=8)
     report("A: round wire torus (r=3mm)", coil_A, resA)
 
     coil_B = build_coil_B()
-    resB = ctx.evaluate(coil_B, nw=5, nh=5)
+    resB = ctx.Evaluate(coil_B, nw=5, nh=5)
     report("B: rect->round loft arc (5x5 mm -> r=3 mm)", coil_B, resB)
 
     print("\n" + "=" * 70)

@@ -28,10 +28,10 @@ if os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1" and "radia" not in sys.m
     _BARE["radia"].__path__ = [str(Path(__file__).resolve().parents[1] / "src" / "radia")]
     sys.modules.update(_BARE)
 
-from radia.field_lines import (_off_interfaces, FluxAccount, surface_crossings, trace_field_lines,
+from radia.field_lines import (_off_interfaces, FluxAccount, SurfaceCrossings, trace_field_lines,
                                WriteFieldLinesHierarchicalDataFormat5, _write_field_lines_msh)
 from radia.flux_seeding import balanced_equal_flux_seeds, planar_patch
-from radia.flux_seeding import surface_crossings as _seeding_crossings
+from radia.flux_seeding import SurfaceCrossings as _seeding_crossings
 
 if _BARE:  # other test files must not see the bare package
     _BARE.update({k: v for k, v in sys.modules.items() if k.startswith("radia.")})
@@ -92,7 +92,7 @@ def test_equal_flux_wire_lines_are_closed_circles_traced_in_batches():
     g = patch.flux_density(wire(current))
     nodes = np.linspace(0, 1, 33)
     seeds = balanced_equal_flux_seeds(g, xi_nodes=nodes, eta_nodes=nodes, n_lines=6,
-                                      chart=patch.chart, metric=patch.metric)
+                                      chart=patch.Chart, metric=patch.Metric)
     assert seeds.total_flux_Wb == pytest.approx(-MU0 * current * h * np.log(r2 / r1) / (2 * np.pi),
                                                 rel=2e-3)
     lines, record = trace_field_lines(counted, seeds.points_m, step_m=0.002, max_steps=1000)
@@ -114,7 +114,7 @@ def test_rotation_field_returns_once_with_the_opposite_sign():
     g = patch.flux_density(rotation)
     nodes = np.linspace(0, 1, 5)
     seeds = balanced_equal_flux_seeds(g, xi_nodes=nodes, eta_nodes=nodes, n_lines=4,
-                                      chart=patch.chart, metric=patch.metric, sign="positive")
+                                      chart=patch.Chart, metric=patch.Metric, sign="positive")
     lines, _ = trace_field_lines(rotation, seeds.points_m, step_m=0.02, max_steps=400)
     account, warnings = FluxAccount(lines, patch, n_seeds=4,
                                      flux_per_line_Wb=seeds.target_cell_flux_Wb,
@@ -125,7 +125,7 @@ def test_rotation_field_returns_once_with_the_opposite_sign():
     assert account["opposite_crossing_flux_ratio"] == pytest.approx(1.0, abs=1e-12)
     assert warnings == []
     for line in lines:
-        assert surface_crossings(line, patch) == [-1]
+        assert SurfaceCrossings(line, patch) == [-1]
 
 
 def test_lines_end_within_the_minimum_step_of_the_data_and_the_extent():

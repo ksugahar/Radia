@@ -532,7 +532,7 @@ class NearFieldSource:
         H_rec = (1.0 / (4.0 * math.pi)) * np.sum(per_face, axis=1)
         return H_rec
 
-    def evaluate(self, obs_points: np.ndarray, omega: Optional[float] = None,
+    def Evaluate(self, obs_points: np.ndarray, omega: Optional[float] = None,
                   use_cpp: bool = True, n_threads: int = 0):
         """Full time-harmonic Stratton-Chu reconstruction.
 

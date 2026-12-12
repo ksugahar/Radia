@@ -80,7 +80,7 @@ def test_p_convergence_sphere_intree():
         phi_inc1 = np.zeros(solver1.ndof, dtype=complex)
         for i in range(mesh.nv):
             phi_inc1[i] = -H0 * mesh.vertices[i].point[2]
-        sol1 = solver1.solve(phi_inc1, Z_s=Z_s, omega=omega)
+        sol1 = solver1.Solve(phi_inc1, Z_s=Z_s, omega=omega)
         errs[1] = abs(sol1["H_t_rms"] - H_t_rms_ana) / H_t_rms_ana
 
         # order = 2 : in-tree Lagrange-P2 path.  Caller samples phi at each
@@ -88,7 +88,7 @@ def test_p_convergence_sphere_intree():
         solver2 = ScalarBIESIBCSolver(mesh, order=2, use_intree_bem=True,
                                         assemble_dense=True)
         phi_inc2 = (-H0 * solver2.dof_coords[:, 2]).astype(complex)
-        sol2 = solver2.solve(phi_inc2, Z_s=Z_s, omega=omega)
+        sol2 = solver2.Solve(phi_inc2, Z_s=Z_s, omega=omega)
         errs[2] = abs(sol2["H_t_rms"] - H_t_rms_ana) / H_t_rms_ana
 
         print(f"\np=1 rel.err = {errs[1]:.3e}  (ndof={solver1.ndof})")
@@ -144,7 +144,7 @@ def test_p_convergence_sphere_bnd_label_filter():
     solver = ScalarBIESIBCSolver(mesh, order=2, use_intree_bem=True,
                                   assemble_dense=True, bnd_label="sibc")
     phi_inc = (-H0 * solver.dof_coords[:, 2]).astype(complex)
-    sol = solver.solve(phi_inc, Z_s=Z_s, omega=omega)
+    sol = solver.Solve(phi_inc, Z_s=Z_s, omega=omega)
     err = abs(sol["H_t_rms"] - H_t_rms_ana) / H_t_rms_ana
 
     print(f"\nBnd-label filter test: ndof={solver.ndof}, err={err:.3e}")

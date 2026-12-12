@@ -22,7 +22,7 @@ from run_coil_yoke_three_engine import (_comparison_gate, _is_converged_result,
                                       _load_shared_engines, _pairwise, _require_mesh_contract,
                                       _sha256, _validated_field)
 from radia.esrf_examples import GetEuropeanSynchrotronRadiationFacilityFluxDensityFieldStrengthTable
-from radia.kelvin_identify_ngsolve import detect_kelvin_offset, HasKelvinIdentification
+from radia.kelvin_identify_ngsolve import DetectKelvinOffset, HasKelvinIdentification
 
 
 def main():
@@ -57,7 +57,7 @@ def main():
         mesh = ng.Mesh(str(args.fem_mesh))
     if not HasKelvinIdentification(mesh):
         raise RuntimeError('Missing Kelvin identification')
-    centre = tuple(map(float, detect_kelvin_offset(mesh)))
+    centre = tuple(map(float, DetectKelvinOffset(mesh)))
     case = get_case(6)
     points, field_points = observation_volume_quadrature(6, half_width_m=hdiv['observation_half_width_m'])
     if not np.array_equal(points, hdiv['observation_points_m']):

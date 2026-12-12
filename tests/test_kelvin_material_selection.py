@@ -5,7 +5,7 @@ import pytest
 pytestmark = pytest.mark.usefixtures("ngsolve_taskmanager")
 import ngsolve as ng
 from netgen.occ import Box, Pnt, OCCGeometry
-from radia.kelvin_material import MakeKelvinMuCoefficientFunction, make_kelvin_nu_cf, MU_0
+from radia.kelvin_material import MakeKelvinMuCoefficientFunction, MakeKelvinReluctivityCoefficientFunction, MU_0
 
 
 def _mesh(name):
@@ -18,7 +18,7 @@ def _mesh(name):
 def test_case_insensitive_metric_and_reciprocal(key):
     mesh = _mesh('Kelvin_Exterior')
     mu = MakeKelvinMuCoefficientFunction(mesh, 2, (0, 0, 0), kelvin_mats=(key,))
-    nu = make_kelvin_nu_cf(mesh, 2, (0, 0, 0), kelvin_mats=(key,))
+    nu = MakeKelvinReluctivityCoefficientFunction(mesh, 2, (0, 0, 0), kelvin_mats=(key,))
     point = mesh(1.5, 1.5, 1.5)
     assert mu(point) / MU_0 == pytest.approx(4 / 6.75)
     assert mu(point) * nu(point) == pytest.approx(1)
@@ -30,7 +30,7 @@ def test_exact_match_does_not_transform_similarly_named_physical_material():
                    mu_r_by_material={'Kelvin_air': 5})
     point = mesh(1.5, 1.5, 1.5)
     mu = MakeKelvinMuCoefficientFunction(mesh, 2, (0, 0, 0), **options)
-    nu = make_kelvin_nu_cf(mesh, 2, (0, 0, 0), **options)
+    nu = MakeKelvinReluctivityCoefficientFunction(mesh, 2, (0, 0, 0), **options)
     assert mu(point) / MU_0 == pytest.approx(5)
     assert mu(point) * nu(point) == pytest.approx(1)
 

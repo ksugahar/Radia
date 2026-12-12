@@ -304,7 +304,7 @@ class ClebschSolver:
         self.gf_chi.vec.data = a.mat.Inverse(fes.FreeDofs(),
                                               inverse=inverse) * f.vec
 
-    def step(self, inverse="sparsecholesky"):
+    def Step(self, inverse="sparsecholesky"):
         """Perform one psi-then-chi alternating step.
 
         Call this inside a ``with TaskManager():`` block.
@@ -372,7 +372,7 @@ class ClebschSolver:
                 "b_cf_axisym is only available after SolveAxisymmetric().")
         return _cross_cf(grad(self.gf_psi), self._chi_grad_exact)
 
-    def solve(self, niter=30, tol=1e-8, inverse="sparsecholesky", verbose=True):
+    def Solve(self, niter=30, tol=1e-8, inverse="sparsecholesky", verbose=True):
         """Alternating Clebsch iteration until convergence or *niter* steps.
 
         Call this inside a ``with TaskManager():`` block.
@@ -393,7 +393,7 @@ class ClebschSolver:
         converged : bool
         """
         for it in range(niter):
-            delta = self.step(inverse=inverse)
+            delta = self.Step(inverse=inverse)
             if verbose:
                 print(f"  Clebsch iter {it+1:3d}: |dpsi|/|psi| = {delta:.2e}")
             if delta < tol:

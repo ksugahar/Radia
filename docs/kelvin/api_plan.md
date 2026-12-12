@@ -34,12 +34,12 @@ foundation is solid enough to design a general-purpose API on top.
 |       SolveReducedVectorPotentialKelvin(geo, A_s_factory, ...)           |
 +---------------------------------------------------------------+
 |  L2  field / material CFs (mesh-aware)                        |
-|       make_kelvin_nu_cf(mesh, R_K, offset, ...)               |
+|       MakeKelvinReluctivityCoefficientFunction(mesh, R_K, offset, ...)               |
 |       BuildKelvinMappedVectorPotentialCoefficientFunction(mesh, A_phys_factory, ...)     |
 |       make_kelvin_aware_J_source_cf(...) -- if needed         |
 +---------------------------------------------------------------+
 |  L1  geometry helpers (OCC + periodic BC)                     |
-|       add_kelvin_exterior_domain(inner_shape, offset, R, ...) |
+|       AddKelvinExteriorDomain(inner_shape, offset, R, ...) |
 |       split_into_air_kelvin_materials(...)                    |
 +---------------------------------------------------------------+
 |  L0  math primitives  (DONE 2026-04-15)                       |
@@ -54,7 +54,7 @@ foundation is solid enough to design a general-purpose API on top.
 ### L1 -- geometry helpers (`src/radia/kelvin_geometry.py`, new)
 
 ```python
-def add_kelvin_exterior_domain(
+def AddKelvinExteriorDomain(
         inner_shape,            # OCC TopoDS_Shape: physical inner part
         offset,                 # (3,) Kelvin exterior sphere center
         R_K,                    # Kelvin sphere radius
@@ -79,7 +79,7 @@ Encapsulates the former classic-demo boilerplate from
               `src/radia/kelvin_source.py` extended)
 
 ```python
-def make_kelvin_nu_cf(mesh, R_K, offset, nu_0, kelvin_mats=("kelvin",)):
+def MakeKelvinReluctivityCoefficientFunction(mesh, R_K, offset, nu_0, kelvin_mats=("kelvin",)):
     """Return an NGSolve CF nu(r) modulated in Kelvin material.
 
     Canonical Nagamine CEFC 2026 / Sugahara 2022 convention:
@@ -197,8 +197,8 @@ into <50 lines each, using the layered API.
 ## 4. Milestones
 
 ### M1 -- L1 + L2 helpers (~ 1 day)
-- `src/radia/kelvin_geometry.py` with `add_kelvin_exterior_domain`
-- `src/radia/kelvin_material.py` with `make_kelvin_nu_cf`
+- `src/radia/kelvin_geometry.py` with `AddKelvinExteriorDomain`
+- `src/radia/kelvin_material.py` with `MakeKelvinReluctivityCoefficientFunction`
 - Extend `src/radia/kelvin_source.py` with
   `BuildKelvinMappedVectorPotentialCoefficientFunction`
 - Smoke test: rebuild the archived `Coil_3D_A_HCurl_with_Kelvin.py` baseline

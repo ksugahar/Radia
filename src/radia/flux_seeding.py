@@ -141,8 +141,8 @@ class _Chart:
 
         def g(xi, eta):
             xi, eta = _grid(xi, eta)
-            b = np.asarray(field_T(self.chart(xi, eta)), dtype=float)
-            return np.einsum("...k,...k->...", b, self.area_vector(xi, eta))
+            b = np.asarray(field_T(self.Chart(xi, eta)), dtype=float)
+            return np.einsum("...k,...k->...", b, self.AreaVector(xi, eta))
 
         return g
 
@@ -159,21 +159,21 @@ class PlanarPatch(_Chart):
     def area_vector_m2(self) -> NDArray[np.float64]:
         return np.cross(self.e_xi_m, self.e_eta_m)
 
-    def chart(self, xi, eta):
+    def Chart(self, xi, eta):
         xi, eta = _grid(xi, eta)
         return (self.origin_m + xi[..., None] * self.e_xi_m
                 + eta[..., None] * self.e_eta_m)
 
-    def area_vector(self, xi, eta):
+    def AreaVector(self, xi, eta):
         xi, _ = _grid(xi, eta)
         return np.broadcast_to(self.area_vector_m2, xi.shape + (3,))
 
-    def metric(self, xi, eta):
+    def Metric(self, xi, eta):
         xi, _ = _grid(xi, eta)
         return (np.full(xi.shape, np.linalg.norm(self.e_xi_m)),
                 np.full(xi.shape, np.linalg.norm(self.e_eta_m)))
 
-    def locate(self, points_m):
+    def Locate(self, points_m):
         """Signed offset along the area normal and chart coordinates of points."""
         d = np.asarray(points_m, dtype=float) - self.origin_m
         normal = self.area_vector_m2 / np.linalg.norm(self.area_vector_m2)
@@ -233,20 +233,20 @@ class AnnularPatch(_Chart):
         return (self.r_inner_m + xi * (self.r_outer_m - self.r_inner_m),
                 self.theta0 + eta * self.dtheta)
 
-    def chart(self, xi, eta):
+    def Chart(self, xi, eta):
         r, th = self._polar(xi, eta)
         return (self.center_m + (r * np.cos(th))[..., None] * self.e1
                 + (r * np.sin(th))[..., None] * self.e2)
 
-    def area_vector(self, xi, eta):
+    def AreaVector(self, xi, eta):
         r, _ = self._polar(xi, eta)
         return ((self.r_outer_m - self.r_inner_m) * self.dtheta * r)[..., None] * self.normal
 
-    def metric(self, xi, eta):
+    def Metric(self, xi, eta):
         r, _ = self._polar(xi, eta)
         return np.full(r.shape, self.r_outer_m - self.r_inner_m), r * self.dtheta
 
-    def locate(self, points_m):
+    def Locate(self, points_m):
         d = np.asarray(points_m, dtype=float) - self.center_m
         x, y = d @ self.e1, d @ self.e2
         xi = (np.hypot(x, y) - self.r_inner_m) / (self.r_outer_m - self.r_inner_m)
@@ -270,25 +270,25 @@ class CylindricalPatch(_Chart):
     theta0: float
     dtheta: float
 
-    def chart(self, xi, eta):
+    def Chart(self, xi, eta):
         xi, eta = _grid(xi, eta)
         th = self.theta0 + xi * self.dtheta
         return (self.axis_origin_m + (self.radius_m * np.cos(th))[..., None] * self.e1
                 + (self.radius_m * np.sin(th))[..., None] * self.e2
                 + (eta * self.height_m)[..., None] * self.axis_unit)
 
-    def area_vector(self, xi, eta):
+    def AreaVector(self, xi, eta):
         xi, _ = _grid(xi, eta)
         th = self.theta0 + xi * self.dtheta
         radial = np.cos(th)[..., None] * self.e1 + np.sin(th)[..., None] * self.e2
         return self.radius_m * self.dtheta * self.height_m * radial
 
-    def metric(self, xi, eta):
+    def Metric(self, xi, eta):
         xi, _ = _grid(xi, eta)
         return (np.full(xi.shape, self.radius_m * self.dtheta),
                 np.full(xi.shape, self.height_m))
 
-    def locate(self, points_m):
+    def Locate(self, points_m):
         d = np.asarray(points_m, dtype=float) - self.axis_origin_m
         x, y = d @ self.e1, d @ self.e2
         xi = np.mod(np.arctan2(y, x) - self.theta0, 2 * np.pi) / self.dtheta
@@ -324,20 +324,20 @@ class SphericalCapPatch(_Chart):
                                          + np.sin(ph)[..., None] * self.e2)
                 + np.cos(th)[..., None] * self.axis_unit), th
 
-    def chart(self, xi, eta):
+    def Chart(self, xi, eta):
         u, _ = self._unit(xi, eta)
         return self.center_m + self.radius_m * u
 
-    def area_vector(self, xi, eta):
+    def AreaVector(self, xi, eta):
         u, th = self._unit(xi, eta)
         return (self.radius_m ** 2 * np.sin(th) * self.theta_max * self.dtheta)[..., None] * u
 
-    def metric(self, xi, eta):
+    def Metric(self, xi, eta):
         xi, _ = _grid(xi, eta)
         return (np.full(xi.shape, self.radius_m * self.theta_max),
                 self.radius_m * np.sin(xi * self.theta_max) * self.dtheta)
 
-    def locate(self, points_m):
+    def Locate(self, points_m):
         d = np.asarray(points_m, dtype=float) - self.center_m
         r = np.linalg.norm(d, axis=-1)
         z, x, y = d @ self.axis_unit, d @ self.e1, d @ self.e2
@@ -357,7 +357,7 @@ def _offset_root(chart, a: NDArray, b: NDArray, side_a: int) -> NDArray:
     lo, hi = 0.0, 1.0
     for _ in range(64):
         mid = 0.5 * (lo + hi)
-        s_mid = float(chart.locate(a + mid * (b - a))[0])
+        s_mid = float(chart.Locate(a + mid * (b - a))[0])
         if s_mid == 0:
             return a + mid * (b - a)
         if np.sign(s_mid) == side_a:
@@ -367,7 +367,7 @@ def _offset_root(chart, a: NDArray, b: NDArray, side_a: int) -> NDArray:
     return a + 0.5 * (lo + hi) * (b - a)
 
 
-def surface_crossings(points_m: ArrayLike, chart, *, seed_vertex: int,
+def SurfaceCrossings(points_m: ArrayLike, chart, *, seed_vertex: int,
                       closed: bool) -> list[int]:
     """Signs (+1 along the area normal) of a polyline's crossings of a seed surface.
 
@@ -388,9 +388,9 @@ def surface_crossings(points_m: ArrayLike, chart, *, seed_vertex: int,
     if len(original) < 2:
         return []
     pts, index = chart.MonotonePoints(original)
-    s, _, _ = chart.locate(pts)
-    centre = np.asarray(chart.chart(0.5, 0.5), dtype=float)
-    corners = np.asarray(chart.chart(np.array([0.0, 1.0, 0.0, 1.0]),
+    s, _, _ = chart.Locate(pts)
+    centre = np.asarray(chart.Chart(0.5, 0.5), dtype=float)
+    corners = np.asarray(chart.Chart(np.array([0.0, 1.0, 0.0, 1.0]),
                                      np.array([0.0, 0.0, 1.0, 1.0])), dtype=float)
     size = float(np.max(np.linalg.norm(corners - centre, axis=1)))
     tol = 16 * np.finfo(float).eps * (np.linalg.norm(pts - centre, axis=1) + size)
@@ -407,7 +407,7 @@ def surface_crossings(points_m: ArrayLike, chart, *, seed_vertex: int,
             at = _offset_root(chart, pts[i], pts[j], side[i])
         else:
             at = pts[i + 1]  # the first vertex on the surface
-        _, xi, eta = chart.locate(at)
+        _, xi, eta = chart.Locate(at)
         if -1e-9 <= xi <= 1 + 1e-9 and -1e-9 <= eta <= 1 + 1e-9:
             signs.append(int(side[j]))
     return signs

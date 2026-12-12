@@ -233,7 +233,7 @@ def run_case(nwinc: int) -> dict:
 
     # ---- Solve: complex BiCGSTAB via HACApK matvec ----------------
     t0 = time.perf_counter()
-    res = solver.solve(
+    res = solver.Solve(
         FREQ_HZ, rhs,
         rtol=BICG_RTOL, maxiter=BICG_MAXITER, M=M,
         track_residual=False,

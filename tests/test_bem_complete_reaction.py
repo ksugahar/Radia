@@ -217,7 +217,7 @@ def test_frozen_coil_complete_body_matches_identical_weak_work(surfaces, loop_do
             assert body['loop_metadata']['wp_loop_alpha'] == pytest.approx(weak['alpha'], rel=1e-12)
             weak_work = 1j*omega*weak['reaction_integral']
         else:
-            weak = solver.solve(incident_phi, impedance, omega)
+            weak = solver.Solve(incident_phi, impedance, omega)
             weak_ht = -np.einsum('tkd,tk->td', poisson._g, weak['phi_vec'][tri])
             np.testing.assert_allclose(body['field'], weak_ht, rtol=1e-12, atol=1e-12)
             inc_ht = -np.einsum('tkd,tk->td', poisson._g, incident_phi[tri])
@@ -254,7 +254,7 @@ def test_peec_first_coil_iterate_matches_fixed_coil_loop_reaction(surfaces, monk
         solver = CoupledPEECBEMSolver([path], np.array([[.002]]),
                                     np.array([[3e-7]]), mesh)
         with pytest.raises(FirstStateCaptured):
-            solver.solve(z, omega, loop_dof=True)
+            solver.Solve(z, omega, loop_dof=True)
         current = captured['current'][0]
         poisson = solver._phi_poisson
         phi, _ = poisson(current*EvaluateSegmentMagneticFieldBatch(path, points), max_grad_residual=.1)

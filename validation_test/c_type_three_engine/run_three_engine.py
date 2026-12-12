@@ -46,7 +46,7 @@ from radia import vim
 from radia import _radia_pybind as radia_native
 from radia.coil_builder import CoilBuilder
 from radia.kelvin_identify_ngsolve import (
-    detect_kelvin_offset,
+    DetectKelvinOffset,
     HasKelvinIdentification,
 )
 from radia.electromagnet_validation import (
@@ -654,7 +654,7 @@ def main() -> None:
     kelvin_mesh = ng.Mesh(str(kelvin_vol))
     if not HasKelvinIdentification(kelvin_mesh):
         raise RuntimeError("kelvin_domain.vol has no periodic point identification")
-    offset = np.asarray(detect_kelvin_offset(kelvin_mesh), dtype=float)
+    offset = np.asarray(DetectKelvinOffset(kelvin_mesh), dtype=float)
     physical_center = np.asarray(
         mesh_report["kelvin_physical_center_m"], dtype=float)
     kelvin_center = tuple((physical_center + offset).tolist())

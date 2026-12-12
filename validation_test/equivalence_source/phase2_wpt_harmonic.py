@@ -22,7 +22,7 @@ HISTORY (resolved 2026-05-26):
     The Python scalar-form fallback is preserved behind `use_cpp=False`
     for regression cross-checking; it still has the historical
     undershoot in deep near-field and is documented as such in
-    `NearFieldSource.evaluate()`.
+    `NearFieldSource.Evaluate()`.
 
 Run:
     python phase2_wpt_harmonic.py
@@ -150,7 +150,7 @@ def main():
     ])
 
     t0 = time.time()
-    E_rec, H_rec = nfs.evaluate(obs, omega=omega)
+    E_rec, H_rec = nfs.Evaluate(obs, omega=omega)
     dt = time.time() - t0
     E_ana, H_ana = hertzian_dipole_EH(obs, Il_phasor, k)
 

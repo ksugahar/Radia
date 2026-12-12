@@ -58,7 +58,7 @@ def make_solver(cases, model, genus):
 
 
 def solve(solver,z,genus):
-    return solver.solve(z,2*np.pi*50000,max_iter=40,tol=1e-9,relax=.8,loop_dof=bool(genus))
+    return solver.Solve(z,2*np.pi*50000,max_iter=40,tol=1e-9,relax=.8,loop_dof=bool(genus))
 
 
 def assert_surface_field_close(actual, expected, areas, *, label):
@@ -184,10 +184,10 @@ def test_frequency_refreshes_factor_but_reuses_geometric_work(setup_cases):
         geometry=solver.wp_solver._prepared_loop_geometry
         magnetic=solver.wp_solver._prepared_loop_magnetic_work
         factor=solver.wp_solver._prepared_loop_system
-        result=solver.solve(z,2*np.pi*55000,max_iter=40,tol=1e-9,relax=.8,loop_dof=True)
+        result=solver.Solve(z,2*np.pi*55000,max_iter=40,tol=1e-9,relax=.8,loop_dof=True)
         assert solver.wp_solver._prepared_loop_geometry is geometry
         assert solver.wp_solver._prepared_loop_magnetic_work is magnetic
         assert solver.wp_solver._prepared_loop_system is not factor
-        fresh=make_solver(setup_cases,'filament',1).solve(z,2*np.pi*55000,
+        fresh=make_solver(setup_cases,'filament',1).Solve(z,2*np.pi*55000,
             max_iter=40,tol=1e-9,relax=.8,loop_dof=True)
         compare(result,fresh)

@@ -42,7 +42,7 @@ class CoilSpec:
     def ToJavaScriptObjectNotation(self, indent: Optional[int] = None) -> str:
         return json.dumps(self.ToDictionary(), indent=indent)
 
-    def validate(self):
+    def Validate(self):
         if self.profile_type == 'circle':
             if self.r_wire is None or self.r_wire <= 0:
                 raise ValueError("circle profile needs r_wire > 0")

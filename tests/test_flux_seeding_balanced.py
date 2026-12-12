@@ -17,7 +17,7 @@ import pytest
 
 from radia.flux_seeding import (SampleBudget, annular_patch, BalancedCellFluxQuadrature,
                                 balanced_equal_flux_seeds, BuildCylindricalPatch,
-                                equal_flux_seeds, planar_patch, surface_crossings)
+                                equal_flux_seeds, planar_patch, SurfaceCrossings)
 
 UNIT = planar_patch([0, 0, 0], [1, 0, 0], [0, 1, 0])
 
@@ -25,7 +25,7 @@ UNIT = planar_patch([0, 0, 0], [1, 0, 0], [0, 1, 0])
 def _seed(density, n, nodes=5, chart=UNIT, **kwargs):
     grid = np.linspace(0, 1, nodes)
     return balanced_equal_flux_seeds(density, xi_nodes=grid, eta_nodes=grid, n_lines=n,
-                                     chart=chart.chart, metric=chart.metric, **kwargs)
+                                     chart=chart.Chart, metric=chart.Metric, **kwargs)
 
 
 @pytest.mark.parametrize("n", [1, 7, 12])
@@ -134,9 +134,9 @@ def test_cells_stay_near_square_where_the_grid_gives_strips():
     spot = lambda xi, eta: 1 + 50 * np.exp(-((xi - 0.3) ** 2 + (eta - 0.6) ** 2) / 0.01)
     nodes = np.linspace(0, 1, 65)
     balanced = balanced_equal_flux_seeds(spot, xi_nodes=nodes, eta_nodes=nodes, n_lines=36,
-                                         chart=UNIT.chart, metric=UNIT.metric)
+                                         chart=UNIT.Chart, metric=UNIT.Metric)
     grid = equal_flux_seeds(spot, xi_nodes=nodes, eta_nodes=nodes, n_u=6, n_v=6,
-                            chart=UNIT.chart, metric=UNIT.metric)
+                            chart=UNIT.Chart, metric=UNIT.Metric)
     b, g = balanced.diagnostics, grid.diagnostics
     assert b["max_cell_aspect"] < 6 < 2 * 6 < g["max_cell_aspect"], (b, g)
     assert b["median_cell_aspect"] < g["median_cell_aspect"], (b, g)
@@ -155,7 +155,7 @@ def test_annulus_cells_carry_equal_flux_and_locate_inverts_the_chart():
     r0, r1 = a + x0 * (b - a), a + x1 * (b - a)
     np.testing.assert_allclose((r1**2 - r0**2) * (y1 - y0) * 2 * np.pi / 2,
                                np.full(12, seeds.target_cell_flux_Wb), rtol=1e-12)
-    s, xi, eta = patch.locate(seeds.points_m)
+    s, xi, eta = patch.Locate(seeds.points_m)
     np.testing.assert_allclose(s, 0, atol=1e-15)
     np.testing.assert_allclose(np.column_stack((xi, eta)), seeds.chart_coords, atol=1e-12)
     np.testing.assert_allclose(seeds.points_m[:, 2], 0.3, atol=1e-15)
@@ -172,7 +172,7 @@ def test_cylinder_flux_points_outward_and_cells_are_equal():
     x0, x1, y0, y1 = seeds.cells.T
     flux = radius**2 * 2 * np.pi * (x1 - x0) * height * ((y1 - y0) + (y1**2 - y0**2) / 2)
     np.testing.assert_allclose(flux, np.full(10, total / 10), rtol=1e-12)
-    s, xi, eta = patch.locate(seeds.points_m)
+    s, xi, eta = patch.Locate(seeds.points_m)
     np.testing.assert_allclose(s, 0, atol=1e-15)
     np.testing.assert_allclose(np.column_stack((xi, eta)), seeds.chart_coords, atol=1e-12)
 
@@ -201,18 +201,18 @@ def test_the_seed_crossing_itself_is_not_counted(offset):
     chart = planar_patch([-0.4, 0, -0.2], [0.8, 0, 0], [0, 0, 0.4])  # area normal -y
     path = np.array([[-0.2, -0.05, 0], [-0.2, offset, 0], [-0.2, 0.05, 0], [0.0, 0.2, 0],
                      [0.2, 0.05, 0], [0.2, -0.05, 0], [0.0, -0.2, 0]])
-    assert surface_crossings(path, chart, seed_vertex=1, closed=False) == [1]
+    assert SurfaceCrossings(path, chart, seed_vertex=1, closed=False) == [1]
     loop = np.vstack((path[1:], [[-0.2, -0.05, 0], path[1]]))
-    assert surface_crossings(loop, chart, seed_vertex=0, closed=True) == [1]
-    assert surface_crossings(loop, chart, seed_vertex=len(loop) - 1, closed=True) == [1]
+    assert SurfaceCrossings(loop, chart, seed_vertex=0, closed=True) == [1]
+    assert SurfaceCrossings(loop, chart, seed_vertex=len(loop) - 1, closed=True) == [1]
 
 
 def test_vertices_on_the_surface_count_a_passage_but_not_a_touch():
     """Guards: offsets that vanish at vertices (sides 0, +, 0, - and +, 0, +)."""
     through = np.array([[0.3, 0.5, 0.0], [0.4, 0.5, 0.1], [0.5, 0.5, 0.0], [0.6, 0.5, -0.1]])
-    assert surface_crossings(through, UNIT, seed_vertex=0, closed=False) == [-1]
+    assert SurfaceCrossings(through, UNIT, seed_vertex=0, closed=False) == [-1]
     touch = np.array([[0.3, 0.5, 0.1], [0.5, 0.5, 0.0], [0.7, 0.5, 0.1]])
-    assert surface_crossings(touch, UNIT, seed_vertex=0, closed=False) == []
+    assert SurfaceCrossings(touch, UNIT, seed_vertex=0, closed=False) == []
 
 
 def test_a_chord_through_a_cylinder_crosses_it_twice():
@@ -223,11 +223,11 @@ def test_a_chord_through_a_cylinder_crosses_it_twice():
     """
     chord = np.array([[3.0, 0, 0.5], [2.0, 0, 0.5], [-2.0, 0, 0.5]])
     full = BuildCylindricalPatch([0, 0, 0], [0, 0, 1], 1.0)
-    assert surface_crossings(chord, full, seed_vertex=0, closed=False) == [-1, 1]
+    assert SurfaceCrossings(chord, full, seed_vertex=0, closed=False) == [-1, 1]
     quarter = BuildCylindricalPatch([0, 0, 0], [0, 0, 1], 1.0, theta_range=(-0.5, 0.5))
-    assert surface_crossings(chord, quarter, seed_vertex=0, closed=False) == [-1]
+    assert SurfaceCrossings(chord, quarter, seed_vertex=0, closed=False) == [-1]
     grazing = np.array([[3.0, 1.0, 0.5], [2.0, 1.0, 0.5], [-2.0, 1.0, 0.5]])
-    assert surface_crossings(grazing, full, seed_vertex=0, closed=False) == []
+    assert SurfaceCrossings(grazing, full, seed_vertex=0, closed=False) == []
 
 
 def test_a_crossing_at_the_annulus_seam_is_inside():
@@ -235,10 +235,10 @@ def test_a_crossing_at_the_annulus_seam_is_inside():
     ring = annular_patch([0, 0, 0], [0, 0, 1], 1.0, r_inner_m=0.2)
     for y in (1e-13, 0.0, -1e-13):
         segment = np.array([[0.5, 0, -0.2], [0.5, y, -0.1], [0.5, y, 0.1]])
-        assert surface_crossings(segment, ring, seed_vertex=0, closed=False) == [1], y
+        assert SurfaceCrossings(segment, ring, seed_vertex=0, closed=False) == [1], y
     sector = annular_patch([0, 0, 0], [0, 0, 1], 1.0, theta_range=(0.0, np.pi / 2))
     segment = np.array([[0.5, -0.01, -0.2], [0.5, -0.01, -0.1], [0.5, -0.01, 0.1]])
-    assert surface_crossings(segment, sector, seed_vertex=0, closed=False) == []
+    assert SurfaceCrossings(segment, sector, seed_vertex=0, closed=False) == []
 
 
 
@@ -250,7 +250,7 @@ def test_an_exit_through_a_cylinder_sector_is_located_on_the_surface():
     """
     sector = BuildCylindricalPatch([0, 0, 0], [0, 0, 1], 1.0, theta_range=(0.60, 0.70))
     chord = np.array([[-0.1, 0.6, 0.5], [0.0, 0.6, 0.5], [2.0, 0.6, 0.5]])  # seed at vertex 0
-    assert surface_crossings(chord, sector, seed_vertex=0, closed=False) == [1]
+    assert SurfaceCrossings(chord, sector, seed_vertex=0, closed=False) == [1]
 
 
 @pytest.mark.parametrize("shift", [0.0, 1e6, 1e12])
@@ -259,9 +259,9 @@ def test_crossing_counts_do_not_change_under_translation(shift):
     d = np.array([shift, -0.5 * shift, 0.0])
     patch = planar_patch(d, [1, 0, 0], [0, 1, 0])
     through = d + np.array([[0.3, 0.5, 0.0], [0.4, 0.5, 0.1], [0.5, 0.5, 0.0], [0.6, 0.5, -0.1]])
-    assert surface_crossings(through, patch, seed_vertex=0, closed=False) == [-1]
+    assert SurfaceCrossings(through, patch, seed_vertex=0, closed=False) == [-1]
     touch = d + np.array([[0.3, 0.5, 0.1], [0.5, 0.5, 0.0], [0.7, 0.5, 0.1]])
-    assert surface_crossings(touch, patch, seed_vertex=0, closed=False) == []
+    assert SurfaceCrossings(touch, patch, seed_vertex=0, closed=False) == []
 
 
 def test_field_sample_budget_is_checked_before_evaluating():

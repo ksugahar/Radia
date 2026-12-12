@@ -278,8 +278,8 @@ def main():
     em = C.AxisymEddyCurrent(mesh, frequency=a.frequency, workpiece="wp",
                              coils={"coil": a.current},
                              dirichlet="axis|outer|top|bot")
-    s0, m0 = em_material().evaluate(np.full(len(em.workpiece_elements), T0))
-    rec0 = em.solve(s0, m0)
+    s0, m0 = em_material().Evaluate(np.full(len(em.workpiece_elements), T0))
+    rec0 = em.Solve(s0, m0)
     zs = np.linspace(-H_WP / 2 * 0.95, H_WP / 2 * 0.95, 41)
     q0, h0 = wall_source(em, zs)
     rb = route_b(a.work, zs, q0, h0, a.frequency, ladder[0][0], a.t_end,

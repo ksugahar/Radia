@@ -58,7 +58,7 @@ def cyl_front(L, a, Gx, dsv, nphi, dz_target, ndsv, lams):
 
     pts = []
     for lam in lams:
-        psi = reg.solve(B, alpha=lam * md)
+        psi = reg.Solve(B, alpha=lam * md)
         misfit = float(np.linalg.norm(A @ psi - B)
                        / (np.linalg.norm(B) + 1e-30))
         pts.append(dict(lam=float(lam), misfit=misfit, peak=peak(psi)))
