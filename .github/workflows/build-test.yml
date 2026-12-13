@@ -398,12 +398,12 @@ jobs:
       # ----------------------------------------------------------------
       # Upload native binaries as an artifact for the CD workflow to consume
       # ----------------------------------------------------------------
-      - name: Remove CUDA components from the CPU release wheel
+      - name: Verify CPU release wheel excludes CUDA
         shell: pwsh
         run: |
           $wheels = @(Get-ChildItem dist -Filter radia-*.whl)
           if ($wheels.Count -ne 1) { throw 'Expected one exact CPU wheel' }
-          python tools/verify_cpu_wheel.py $wheels[0].FullName --strip-cuda
+          python tools/verify_cpu_wheel.py $wheels[0].FullName --cuda-free
           exit $LASTEXITCODE
 
       - name: Verify exact wheel through clean public pip resolution

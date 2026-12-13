@@ -1,6 +1,6 @@
 // Device-resident fin PEEC solve; see peec_fin_host.hpp.
 #include "peec_fin_host.hpp"
-#include "../peec_oriented_box.hpp"
+#include "peec_oriented_box.hpp"
 #include <cublas_v2.h>
 #include <cuComplex.h>
 #include <cuda_runtime.h>

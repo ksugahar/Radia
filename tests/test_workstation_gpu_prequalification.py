@@ -56,10 +56,10 @@ def test_workflow_accepts_only_main_pushes_or_manual_dispatch():
     ("M\0docs/gpu.md\0", False),
     ("M\0kernel.cu\0", True),
     ("M\0nested/kernel.cuh\0", True),
-    ("M\0src/core/gpu/hdiv/CMakeLists.txt\0", True),
-    ("M\0src/radia/_cuda_runtime_windows.py\0", True),
+    ("M\0packages/radia-gpu/native/hdiv/CMakeLists.txt\0", True),
+    ("M\0packages/radia-gpu/src/radia_gpu/_cuda_runtime_windows.py\0", True),
     ("M\0tests/test_hdiv_gpu_linear_material.py\0", True),
-    ("R100\0src/core/gpu/binding.cpp\0archive/binding.cpp\0", True),
+    ("R100\0packages/radia-gpu/native/binding.cpp\0archive/binding.cpp\0", True),
 ])
 def test_gpu_agreement_push_selection(change, required):
     event = {"before": "base", "ref": "refs/heads/main"}

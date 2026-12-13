@@ -50,7 +50,7 @@ def _libraries(pins):
         try:
             dist = metadata.distribution(package)
         except metadata.PackageNotFoundError as error:
-            raise ImportError("Install radia[gpu] for the exact CUDA runtime") from error
+            raise ImportError("Install radia-gpu for the exact CUDA runtime") from error
         names = tuple(Path(str(f)).name for f in dist.files or () if str(f).casefold().endswith(".dll"))
         if not names:
             raise ImportError(f"Pip CUDA DLL payload missing: {package}")

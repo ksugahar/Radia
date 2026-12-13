@@ -43,7 +43,7 @@ def _mean_mz(result, mesh):
 
 
 def _device_solve(path, checked, probes, args, compression, **images):
-    from radia.hdiv_gpu import PreparedHDivLinear
+    from radia_gpu.hdiv_gpu import PreparedHDivLinear
     started = time.perf_counter()
     with PreparedHDivLinear(path, backend="gpu", order=args.hdiv_order, gram_compression=compression,
                             **checked, **images) as device:
@@ -61,7 +61,7 @@ def _device_solve(path, checked, probes, args, compression, **images):
 
 
 def _device_nonlinear(path, checked, probes, args, **images):
-    from radia.hdiv_gpu import PreparedHDivNonlinear
+    from radia_gpu.hdiv_gpu import PreparedHDivNonlinear
     started = time.perf_counter()
     with PreparedHDivNonlinear.FromBHTable(path, np.array(BH_TABLE), backend="gpu", order=args.hdiv_order, **checked, **images) as device:
         setup_s = time.perf_counter() - started

@@ -112,7 +112,7 @@ def _solve_weak_peec_gpu(args, cli):
                                      max_table_cells=args.esim_table_max_cells)
         esim = {"prepare_table":evaluator._interpolation_table,"max_iterations":args.esim_max_iter,
                 "relaxation":args.esim_relax,"tolerance":args.esim_tol}
-    from radia.gpu import _native
+    from .gpu import _native
     _peec_bem_cuda = _native("_peec_bem_cuda")
     excitation = _peec_bem_cuda.Excitation()
     excitation.windings = len(paths)

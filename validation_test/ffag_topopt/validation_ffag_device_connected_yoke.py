@@ -96,7 +96,7 @@ def _applied(args):
 
 def _device_solve(path, checked, probes, args, compression, reference_state=None, **images):
     import ngsolve as ng
-    from radia.hdiv_gpu import PreparedHDivLinear
+    from radia_gpu.hdiv_gpu import PreparedHDivLinear
     from validation_ffag_connected_cyclic_yoke import _mean_tangential_magnetization, apply_cyclic_q2_geometry
 
     started = time.perf_counter()
@@ -121,7 +121,7 @@ def _device_solve(path, checked, probes, args, compression, reference_state=None
 
 def _device_nonlinear(path, checked, probes, args, **images):
     import ngsolve as ng
-    from radia.hdiv_gpu import PreparedHDivNonlinear
+    from radia_gpu.hdiv_gpu import PreparedHDivNonlinear
     from validation_ffag_connected_cyclic_yoke import _mean_tangential_magnetization, apply_cyclic_q2_geometry
 
     started = time.perf_counter()

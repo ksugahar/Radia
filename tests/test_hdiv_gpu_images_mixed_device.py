@@ -45,7 +45,7 @@ _FOLD = dict(disjoint=6, sector=8)
 def cuda():
     if not os.environ.get("RADIA_HDIV_NATIVE_TEST_DIR"):
         pytest.skip("Optional GPU lane requires RADIA_HDIV_NATIVE_TEST_DIR")
-    from radia.gpu import _native
+    from radia_gpu.gpu import _native
     return _native("_hdiv_cuda")
 
 
@@ -120,7 +120,7 @@ _RECEIPT = dict(label_contract="unused.json", mesh_check_receipt="unused.receipt
 
 @pytest.fixture
 def prepared(monkeypatch):
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     monkeypatch.setattr(hdiv_gpu, "_checked_mesh_snapshot", _unchecked_snapshot)
     return hdiv_gpu
 
@@ -142,7 +142,7 @@ def _entries(cuda, arguments, rows, cols):
                                                     ("sector", 2, False), ("sector", 1, True), ("sector", 2, True)])
 def test_image_entries_equal_the_sum_over_the_explicit_copies(meshes, request, cuda, name, order, alternating):
     import ngsolve as ng
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     from radia.vim._vim import _build_charge_gram_mixed
     fold = _FOLD[name]
     with ng.TaskManager():
@@ -325,7 +325,7 @@ def test_the_kernel_expansion_refuses_images(meshes, cuda):
 
     Assumes: the route's own parameters reach the refusal; its accuracy is not read here.
     """
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     aca = dict(hdiv_gpu.GRAM_ACA_PRESET, expansion_order=6)
     with pytest.raises(NotImplementedError, match="no image route"):
         hdiv_gpu._prepare_device_components(meshes["sector"], 1, cuda, aca=aca, compression="hca",

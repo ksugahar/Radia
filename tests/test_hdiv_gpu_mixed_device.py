@@ -50,7 +50,7 @@ _CASES = [(name, order) for name in _NAMES for order in (1, 2) if (name, order) 
 def cuda():
     if not os.environ.get("RADIA_HDIV_NATIVE_TEST_DIR"):
         pytest.skip("Optional GPU lane requires RADIA_HDIV_NATIVE_TEST_DIR")
-    from radia.gpu import _native
+    from radia_gpu.gpu import _native
     return _native("_hdiv_cuda")
 
 
@@ -69,7 +69,7 @@ def meshes(tmp_path_factory):
 
 def _case(path, order, cuda, compression="dense"):
     import ngsolve as ng
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     from radia.vim._vim import _build_charge_gram_mixed
     aca = None if compression == "dense" else ACA
     with ng.TaskManager():
@@ -118,7 +118,7 @@ def test_mixed_device_entries_match_cpu_charge_gram(meshes, request, cuda, name,
 
 @pytest.mark.parametrize("name,order", _CASES)
 def test_mixed_device_operator_and_mass_match_cpu(meshes, request, cuda, name, order):
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     setup, B, gram = _case(meshes[name], order, cuda)
     nd = setup["dofs"]
     M = _material_mass(meshes[name], order, cuda)
@@ -148,7 +148,7 @@ def test_mixed_device_operator_and_mass_match_cpu(meshes, request, cuda, name, o
 
 @pytest.mark.parametrize("name,order", [("ball", 1), ("ball", 2), ("transition", 2), ("grid", 1)])
 def test_mixed_frozen_tangent_matches_the_matrix_free_action(meshes, cuda, name, order):
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     from radia.vim._nonlinear import _bh_inverse_payload
     with_tables = hdiv_gpu._prepare_device_components(meshes[name], order, cuda, aca=ACA, compression="aca")
     law = _bh_inverse_payload(BH_TABLE[:, 0], BH_TABLE[:, 1])
@@ -233,7 +233,7 @@ def test_mixed_device_nonlinear_solve_matches_the_cpu_solver(meshes, request, cu
 
 
 def _solved(path, order, cuda, aca, compression):
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     setup = hdiv_gpu._prepare_device_components(path, order, cuda, aca=aca, compression=compression)
     nd = setup["dofs"]
     rhs = np.ascontiguousarray(setup["rhs_operator"] @ np.array([0., 0., 1e5]))
@@ -286,7 +286,7 @@ def test_aca_stop_verifies_rows_before_a_leaf_stops(tmp_path, request, cuda):
 
 def test_tangent_rule_is_refused_outside_mixed_meshes(tmp_path, cuda):
     """Guards: a pure hex mesh keeps its own near rules and never takes the tangent rule of the mixed family."""
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     from ngsolve.meshes import MakeStructured3DMesh
     path = tmp_path / "hex.vol"
     MakeStructured3DMesh(hexes=True, nx=1, ny=1, nz=1).ngmesh.Save(str(path))
@@ -299,7 +299,7 @@ def test_tangent_rule_is_refused_outside_mixed_meshes(tmp_path, cuda):
 
 def test_kernel_expansion_is_refused_outside_mixed_meshes(tmp_path, cuda):
     """Guards: the route is not silently replaced by another compression on a family it does not cover."""
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     from validation_test.hmatrix_cuda.hdiv_mixed_meshes import tet_cube
     path = tmp_path / "tets.vol"
     tet_cube().ngmesh.Save(str(path))
@@ -310,7 +310,7 @@ def test_kernel_expansion_is_refused_outside_mixed_meshes(tmp_path, cuda):
 
 
 def test_mixed_device_refuses_unsupported_requests(meshes, cuda):
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     with pytest.raises(NotImplementedError, match="order 1 or 2 on straight geometry"):
         hdiv_gpu._prepare_device_components(meshes["transition"], 3, cuda, aca=ACA, compression="aca")
     with pytest.raises(NotImplementedError, match="order 1 or 2 on straight geometry"):

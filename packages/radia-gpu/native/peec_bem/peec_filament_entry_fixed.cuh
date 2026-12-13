@@ -1,7 +1,7 @@
 #pragma once
 
 #include <cmath>
-#include "src/core/rad_constants.h"
+#include "rad_constants.h"
 
 #if defined(__CUDACC__)
 #define RADIA_PEEC_HD __host__ __device__

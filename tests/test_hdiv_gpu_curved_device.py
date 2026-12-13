@@ -37,7 +37,7 @@ _GEOMETRY = ("cell_vertices", "face_vertices", "charge_host", "charge_kind", "ch
 def cuda():
     if not os.environ.get("RADIA_HDIV_NATIVE_TEST_DIR"):
         pytest.skip("Optional GPU lane requires RADIA_HDIV_NATIVE_TEST_DIR")
-    from radia.gpu import _native
+    from radia_gpu.gpu import _native
     return _native("_hdiv_cuda")
 
 
@@ -66,7 +66,7 @@ def saved_ball(ball, tmp_path_factory):
 
 def _case(path, order, cuda, compression="dense"):
     import ngsolve as ng
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     from radia.mesh_curve import LoadNetgenVolumeMesh
     from radia.vim._vim import _curved_tet_charge_inputs
     with ng.TaskManager():
@@ -135,7 +135,7 @@ def test_curved_device_operator_and_mass_match_cpu(source, request, cuda, order)
     operator = cuda._ResidentHDiv.from_flat_charges(**setup["charge_gram"], dofs=nd, backend="gpu")
     mass = cuda._ResidentMass.from_flat_tables(**setup["evaluation_tables"], dofs=nd, backend="gpu")
     try:
-        from radia import hdiv_gpu
+        from radia_gpu import hdiv_gpu
         assert hdiv_gpu._checked_device_assembly(operator.assembly(), setup["charge_gram"])["route"] == "device-curved-tet"
         assert hdiv_gpu._checked_material_assembly(mass.assembly(), setup["evaluation_tables"],
                                                    mass=True)["route"] == "device-curved-tet-mass"
@@ -158,7 +158,7 @@ def test_curved_device_operator_and_mass_match_cpu(source, request, cuda, order)
 
 def test_saved_curved_mesh_declared_linear_is_refused(saved_ball, cuda):
     import ngsolve as ng
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     with ng.TaskManager(), pytest.raises(ValueError, match="affine or P2-curved"):
         hdiv_gpu._prepare_device_components(saved_ball, 1, cuda, aca=None, compression="dense", curve_order=1)
 

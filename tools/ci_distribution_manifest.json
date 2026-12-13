@@ -3,7 +3,8 @@
   "distributions": [
     "radia",
     "radia-simulink",
-    "radia-mcp"
+    "radia-mcp",
+    "radia-gpu"
   ],
   "infrastructure_owner": "repo",
   "rule_semantics": "ordered_last_match_replaces",
@@ -62,9 +63,6 @@
             "radia"
           ],
           "dev": [
-            "radia"
-          ],
-          "gpu": [
             "radia"
           ]
         },
@@ -199,6 +197,12 @@
     }
   },
   "rules": [
+    {
+      "pattern": "packages/radia-gpu/**",
+      "owners": [
+        "radia-gpu"
+      ]
+    },
     {
       "pattern": "memory/**",
       "owners": [
@@ -932,7 +936,8 @@
       "owners": [
         "radia",
         "radia-simulink",
-        "radia-mcp"
+        "radia-mcp",
+        "radia-gpu"
       ],
       "reason": {
         "kind": "shared_build",
@@ -945,7 +950,8 @@
       "owners": [
         "radia",
         "radia-simulink",
-        "radia-mcp"
+        "radia-mcp",
+        "radia-gpu"
       ],
       "reason": {
         "kind": "shared_build",
@@ -958,7 +964,8 @@
       "owners": [
         "radia",
         "radia-simulink",
-        "radia-mcp"
+        "radia-mcp",
+        "radia-gpu"
       ],
       "reason": {
         "kind": "shared_build",
@@ -971,7 +978,8 @@
       "owners": [
         "radia",
         "radia-simulink",
-        "radia-mcp"
+        "radia-mcp",
+        "radia-gpu"
       ],
       "reason": {
         "kind": "shared_build",
@@ -984,7 +992,8 @@
       "owners": [
         "radia",
         "radia-simulink",
-        "radia-mcp"
+        "radia-mcp",
+        "radia-gpu"
       ],
       "reason": {
         "kind": "shared_build",
@@ -2179,10 +2188,16 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "tools/build_python_gpu.py",
+      "pattern": "packages/radia-gpu/build_python_gpu.py",
       "owners": [
-        "radia"
-      ]
+        "radia",
+        "radia-gpu"
+      ],
+      "reason": {
+        "kind": "shared_build",
+        "detail": "Radia source contracts check the companion against the installed CPU SDK."
+      },
+      "selection": "all_owners"
     },
     {
       "pattern": "tools/check_python_gpu_coexistence.py",
@@ -2191,9 +2206,9 @@
       ]
     },
     {
-      "pattern": "src/core/gpu/ams_amg_kernels.cuh",
+      "pattern": "packages/radia-gpu/native/ams_amg_kernels.cuh",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2203,9 +2218,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/csr_pcg_cuda.cuh",
+      "pattern": "packages/radia-gpu/native/csr_pcg_cuda.cuh",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2215,9 +2230,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/csr_pcg_host.hpp",
+      "pattern": "packages/radia-gpu/native/csr_pcg_host.hpp",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2227,9 +2242,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/csr_pcg_python.cpp",
+      "pattern": "packages/radia-gpu/native/csr_pcg_python.cpp",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2239,9 +2254,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/csr_pcg_python_cuda.cu",
+      "pattern": "packages/radia-gpu/native/csr_pcg_python_cuda.cu",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2251,9 +2266,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/resident_amg_cuda.cu",
+      "pattern": "packages/radia-gpu/native/resident_amg_cuda.cu",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2263,9 +2278,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/resident_amg_host.hpp",
+      "pattern": "packages/radia-gpu/native/resident_amg_host.hpp",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2275,9 +2290,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/resident_amg_python.cpp",
+      "pattern": "packages/radia-gpu/native/resident_amg_python.cpp",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2287,9 +2302,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/ams_core.cuh",
+      "pattern": "packages/radia-gpu/native/ams_core.cuh",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2299,9 +2314,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/fem/fem_amg.cuh",
+      "pattern": "packages/radia-gpu/native/fem/fem_amg.cuh",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2311,9 +2326,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/fem/fem_ams.cuh",
+      "pattern": "packages/radia-gpu/native/fem/fem_ams.cuh",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2323,9 +2338,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/fem/fem_api.hpp",
+      "pattern": "packages/radia-gpu/native/fem/fem_api.hpp",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2335,9 +2350,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/fem/fem_device.cuh",
+      "pattern": "packages/radia-gpu/native/fem/fem_device.cuh",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2347,9 +2362,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/fem/fem_krylov.cuh",
+      "pattern": "packages/radia-gpu/native/fem/fem_krylov.cuh",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2359,9 +2374,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/snapshot.hpp",
+      "pattern": "packages/radia-gpu/native/snapshot.hpp",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2383,9 +2398,9 @@
       ]
     },
     {
-      "pattern": "src/core/gpu/hdiv/analytic_matrix_build.cuh",
+      "pattern": "packages/radia-gpu/native/hdiv/analytic_matrix_build.cuh",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2395,9 +2410,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/hdiv/hdiv_assembly_profile.cuh",
+      "pattern": "packages/radia-gpu/native/hdiv/hdiv_assembly_profile.cuh",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2407,9 +2422,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/hdiv/hdiv_curved_gram.cuh",
+      "pattern": "packages/radia-gpu/native/hdiv/hdiv_curved_gram.cuh",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2419,9 +2434,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/hdiv/hdiv_curved_moments.cuh",
+      "pattern": "packages/radia-gpu/native/hdiv/hdiv_curved_moments.cuh",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2431,9 +2446,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/hdiv/hdiv_flat_evaluation.cuh",
+      "pattern": "packages/radia-gpu/native/hdiv/hdiv_flat_evaluation.cuh",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2443,9 +2458,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/hdiv/hdiv_fmm_plan.hpp",
+      "pattern": "packages/radia-gpu/native/hdiv/hdiv_fmm_plan.hpp",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2455,9 +2470,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/hdiv/hdiv_inverse_bh.hpp",
+      "pattern": "packages/radia-gpu/native/hdiv/hdiv_inverse_bh.hpp",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2467,15 +2482,15 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/hdiv/hdiv_material_staging.hpp",
+      "pattern": "packages/radia-gpu/native/hdiv/hdiv_material_staging.hpp",
       "owners": [
-        "radia"
+        "radia-gpu"
       ]
     },
     {
-      "pattern": "src/core/gpu/hdiv/hdiv_resident_python_api.hpp",
+      "pattern": "packages/radia-gpu/native/hdiv/hdiv_resident_python_api.hpp",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2485,9 +2500,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/hdiv/hmatrix_bh_material.cuh",
+      "pattern": "packages/radia-gpu/native/hdiv/hmatrix_bh_material.cuh",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2497,9 +2512,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/hdiv/hmatrix_host_fault.hpp",
+      "pattern": "packages/radia-gpu/native/hdiv/hmatrix_host_fault.hpp",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2509,9 +2524,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/hdiv/hdiv_device_reserve.hpp",
+      "pattern": "packages/radia-gpu/native/hdiv/hdiv_device_reserve.hpp",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2521,9 +2536,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/hdiv/hmatrix_inverse_bh.cuh",
+      "pattern": "packages/radia-gpu/native/hdiv/hmatrix_inverse_bh.cuh",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2533,9 +2548,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/hdiv/hmatrix_material_solver.cuh",
+      "pattern": "packages/radia-gpu/native/hdiv/hmatrix_material_solver.cuh",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2545,9 +2560,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/hdiv/hmatrix_nonlinear_material.cuh",
+      "pattern": "packages/radia-gpu/native/hdiv/hmatrix_nonlinear_material.cuh",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2557,9 +2572,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/hdiv/hmatrix_resident.cuh",
+      "pattern": "packages/radia-gpu/native/hdiv/hmatrix_resident.cuh",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2569,9 +2584,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/hdiv/radia_field_exact.cuh",
+      "pattern": "packages/radia-gpu/native/hdiv/radia_field_exact.cuh",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2581,25 +2596,133 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/hdiv/*.cpp",
+      "pattern": "packages/radia-gpu/native/hdiv/*.cpp",
       "owners": [
-        "radia"
+        "radia-gpu"
       ]
     },
     {
-      "pattern": "src/core/gpu/hdiv/*.cu",
+      "pattern": "packages/radia-gpu/native/hdiv/*.cu",
       "owners": [
-        "radia"
+        "radia-gpu"
       ]
     },
     {
-      "pattern": "src/core/gpu/hdiv/CMakeLists.txt",
+      "pattern": "packages/radia-gpu/native/hdiv/CMakeLists.txt",
       "owners": [
-        "radia"
+        "radia-gpu"
       ]
     },
     {
-      "pattern": "src/core/gpu/hdiv/hdiv_aca_diagnostic.cuh",
+      "pattern": "packages/radia-gpu/native/hdiv/hdiv_aca_diagnostic.cuh",
+      "owners": [
+        "radia-gpu",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "packages/radia-gpu/native/hdiv/hdiv_flat_aca.cuh",
+      "owners": [
+        "radia-gpu",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "packages/radia-gpu/native/hdiv/hdiv_flat_charge_map.cuh",
+      "owners": [
+        "radia-gpu",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "packages/radia-gpu/native/hdiv/hdiv_flat_diagnostic.cuh",
+      "owners": [
+        "radia-gpu",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "packages/radia-gpu/native/hdiv/hdiv_flat_expansion.cuh",
+      "owners": [
+        "radia-gpu",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "packages/radia-gpu/native/hdiv/hdiv_flat_gram.cuh",
+      "owners": [
+        "radia-gpu",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "packages/radia-gpu/native/hdiv/hdiv_hex_field.cuh",
+      "owners": [
+        "radia-gpu",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "packages/radia-gpu/native/hdiv/hdiv_flat_field.cuh",
+      "owners": [
+        "radia-gpu",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "packages/radia-gpu/native/hdiv/hdiv_hex_gram.cuh",
+      "owners": [
+        "radia-gpu",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/hdiv_p1_diagonal_input.hpp",
       "owners": [
         "radia",
         "radia-simulink"
@@ -2611,7 +2734,7 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/hdiv/hdiv_flat_aca.cuh",
+      "pattern": "src/core/hdiv_p1_diagonal_math.inc",
       "owners": [
         "radia",
         "radia-simulink"
@@ -2623,7 +2746,19 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/hdiv/hdiv_flat_charge_map.cuh",
+      "pattern": "packages/radia-gpu/native/hdiv/hdiv_resident_python_cuda.cu",
+      "owners": [
+        "radia-gpu",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/hdiv_typed_host_math.inc",
       "owners": [
         "radia",
         "radia-simulink"
@@ -2635,9 +2770,9 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/hdiv/hdiv_flat_diagnostic.cuh",
+      "pattern": "packages/radia-gpu/native/hdiv/cmake/HDivKernels.cmake",
       "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink"
       ],
       "reason": {
@@ -2647,129 +2782,10 @@
       "selection": "all_owners"
     },
     {
-      "pattern": "src/core/gpu/hdiv/hdiv_flat_expansion.cuh",
+      "pattern": "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py",
       "owners": [
         "radia",
-        "radia-simulink"
-      ],
-      "reason": {
-        "kind": "shared_abi",
-        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
-      },
-      "selection": "all_owners"
-    },
-    {
-      "pattern": "src/core/gpu/hdiv/hdiv_flat_gram.cuh",
-      "owners": [
-        "radia",
-        "radia-simulink"
-      ],
-      "reason": {
-        "kind": "shared_abi",
-        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
-      },
-      "selection": "all_owners"
-    },
-    {
-      "pattern": "src/core/gpu/hdiv/hdiv_hex_field.cuh",
-      "owners": [
-        "radia",
-        "radia-simulink"
-      ],
-      "reason": {
-        "kind": "shared_abi",
-        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
-      },
-      "selection": "all_owners"
-    },
-    {
-      "pattern": "src/core/gpu/hdiv/hdiv_flat_field.cuh",
-      "owners": [
-        "radia",
-        "radia-simulink"
-      ],
-      "reason": {
-        "kind": "shared_abi",
-        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
-      },
-      "selection": "all_owners"
-    },
-    {
-      "pattern": "src/core/gpu/hdiv/hdiv_hex_gram.cuh",
-      "owners": [
-        "radia",
-        "radia-simulink"
-      ],
-      "reason": {
-        "kind": "shared_abi",
-        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
-      },
-      "selection": "all_owners"
-    },
-    {
-      "pattern": "src/core/gpu/hdiv/hdiv_p1_diagonal_input.hpp",
-      "owners": [
-        "radia",
-        "radia-simulink"
-      ],
-      "reason": {
-        "kind": "shared_abi",
-        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
-      },
-      "selection": "all_owners"
-    },
-    {
-      "pattern": "src/core/gpu/hdiv/hdiv_p1_diagonal_math.inc",
-      "owners": [
-        "radia",
-        "radia-simulink"
-      ],
-      "reason": {
-        "kind": "shared_abi",
-        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
-      },
-      "selection": "all_owners"
-    },
-    {
-      "pattern": "src/core/gpu/hdiv/hdiv_resident_python_cuda.cu",
-      "owners": [
-        "radia",
-        "radia-simulink"
-      ],
-      "reason": {
-        "kind": "shared_abi",
-        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
-      },
-      "selection": "all_owners"
-    },
-    {
-      "pattern": "src/core/gpu/hdiv/hdiv_typed_host_math.inc",
-      "owners": [
-        "radia",
-        "radia-simulink"
-      ],
-      "reason": {
-        "kind": "shared_abi",
-        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
-      },
-      "selection": "all_owners"
-    },
-    {
-      "pattern": "src/core/gpu/hdiv/cmake/HDivKernels.cmake",
-      "owners": [
-        "radia",
-        "radia-simulink"
-      ],
-      "reason": {
-        "kind": "shared_abi",
-        "detail": "Single Radia-owned HDiv numerical/material implementation consumed by Python and MEX."
-      },
-      "selection": "all_owners"
-    },
-    {
-      "pattern": "src/radia/hdiv_gpu.py",
-      "owners": [
-        "radia",
+        "radia-gpu",
         "radia-simulink",
         "radia-mcp"
       ],
@@ -2793,7 +2809,9 @@
     },
     {
       "pattern": ".github/workflows/gpu-agreement.yml",
-      "owners": ["radia"]
+      "owners": [
+        "radia-gpu"
+      ]
     }
   ],
   "shared_include_closures": [],
@@ -2839,17 +2857,20 @@
     },
     "gpu-agreement": {
       "workflow": ".github/workflows/gpu-agreement.yml",
-      "owners": ["radia"],
+      "owners": [
+        "radia-gpu"
+      ],
       "scope": "repository_contract",
       "native": false,
       "events": {
         "push": {
-          "branches": ["main"],
+          "branches": [
+            "main"
+          ],
           "paths": [
             ".github/workflows/gpu-agreement.yml",
             "Build.ps1",
             "CMakeLists.txt",
-            "src/core/gpu/**",
             "**/*.cu",
             "**/*.cuh",
             "src/core/peec_oriented_box.hpp",
@@ -2864,27 +2885,31 @@
             "src/core/rad_hdiv_field_math.inc",
             "src/core/rad_hdiv_vim.h",
             "src/core/rad_host_parallel.h",
-            "src/radia/_cuda_runtime*.py",
             "src/radia/_fe_sdk_identity.py",
-            "src/radia/gpu.py",
-            "src/radia/hdiv_gpu.py",
             "tests/test_fin_volume_gpu.py",
             "tests/test_gpu_sparse_entry.py",
             "tests/test_hdiv_gpu_linear_material.py",
             "tests/test_workstation_gpu_prequalification.py",
-            "tools/build_python_gpu.py",
             "tools/ci_fork_wheels.json",
             "tools/ci_fork_wheels.py",
             "tools/prequalify_workstation_gpu.py",
-            "tools/python_gpu_payload.py"
+            "tools/python_gpu_payload.py",
+            "packages/radia-gpu/**",
+            "src/radia/backends.py",
+            "!**/*.md"
           ]
         },
         "workflow_dispatch": {}
       },
-      "selector_refs": ["tools/sparsesolv_ci_impact.py:gpu_required_for_event"],
+      "selector_refs": [
+        "tools/sparsesolv_ci_impact.py:gpu_required_for_event"
+      ],
       "markdown_inputs": [],
       "content_diff_active": [],
-      "required_paths": [".github/workflows/gpu-agreement.yml", "tools/prequalify_workstation_gpu.py"]
+      "required_paths": [
+        ".github/workflows/gpu-agreement.yml",
+        "tools/prequalify_workstation_gpu.py"
+      ]
     },
     "build-test": {
       "workflow": ".github/workflows/build-test.yml",
@@ -2988,7 +3013,7 @@
           ],
           "paths": [
             "src/radia/**",
-            "tools/build_python_gpu.py",
+            "packages/radia-gpu/build_python_gpu.py",
             "tools/check_python_gpu_coexistence.py",
             "tests/test_radia_gpu_contract.py",
             "tests/test_gpu_sparse_entry.py",
@@ -3103,7 +3128,7 @@
           ],
           "paths": [
             "src/radia/**",
-            "tools/build_python_gpu.py",
+            "packages/radia-gpu/build_python_gpu.py",
             "tools/check_python_gpu_coexistence.py",
             "tests/test_radia_gpu_contract.py",
             "tests/test_gpu_sparse_entry.py",
@@ -3312,7 +3337,10 @@
         "Build.ps1",
         "pyproject.toml",
         "MANIFEST.in",
-        "tests/test_tier_manifest.json"
+        "tests/test_tier_manifest.json",
+        "src/core/hdiv_p1_diagonal_input.hpp",
+        "src/core/hdiv_p1_diagonal_math.inc",
+        "src/core/hdiv_typed_host_math.inc"
       ]
     },
     "radia-mcp-matrix": {
@@ -3378,7 +3406,7 @@
             "tools/sparsesolv_ci_impact.py",
             "tools/ci_distribution_contract.py",
             "tools/ci_distribution_manifest.json",
-            "src/radia/hdiv_gpu.py"
+            "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py"
           ]
         },
         "pull_request": {
@@ -3413,7 +3441,7 @@
             "tools/sparsesolv_ci_impact.py",
             "tools/ci_distribution_contract.py",
             "tools/ci_distribution_manifest.json",
-            "src/radia/hdiv_gpu.py"
+            "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py"
           ]
         }
       }
@@ -3841,7 +3869,7 @@
             "tests/analytical_formulas/__init__.py",
             "validation_test/panels/__init__.py",
             "tools/regression_lock.py",
-            "src/radia/hdiv_gpu.py",
+            "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py",
             "tests/test_hdiv_gpu_mesh_integration.py",
             "tools/ci_fork_wheels.py",
             "tools/ci_fork_wheels.json",
@@ -4171,7 +4199,7 @@
             "tests/analytical_formulas/__init__.py",
             "validation_test/panels/__init__.py",
             "tools/regression_lock.py",
-            "src/radia/hdiv_gpu.py",
+            "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py",
             "tests/test_hdiv_gpu_mesh_integration.py",
             "tools/ci_fork_wheels.py",
             "tools/ci_fork_wheels.json",

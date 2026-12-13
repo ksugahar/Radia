@@ -60,7 +60,7 @@ def test_provider_header_selects_core_and_shared_mex():
     for lane in owners:
         for event, projection in manifest["lanes"][lane]["events"].items():
             assert ownership.selected(path, projection), (lane, event, path)
-    included = sorted(str(f.relative_to(ROOT)) for base in ("src/core/gpu", "packages/radia-simulink/native")
+    included = sorted(str(f.relative_to(ROOT)) for base in ("packages/radia-gpu/native", "packages/radia-simulink/native")
                       for f in (ROOT / base).rglob("*") if f.is_file()
                       and "rad_blas.h" in f.read_text(encoding="utf-8", errors="ignore"))
     assert not included, included

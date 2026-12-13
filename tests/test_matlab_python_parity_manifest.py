@@ -60,7 +60,7 @@ def test_shared_radia_gpu_source_is_allowed_but_arbitrary_sources_are_rejected(t
         target = tmp_path / feature[field]
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text("independent path fixture")
-    for source, allowed in (("src/core/gpu/hdiv/shared.cuh", True),
+    for source, allowed in (("packages/radia-gpu/native/hdiv/shared.cuh", True),
                             ("src/radia/not_gpu.cpp", False),
                             ("packages/radia-simulink/not_native.cpp", False)):
         target = tmp_path / source
@@ -70,7 +70,7 @@ def test_shared_radia_gpu_source_is_allowed_but_arbitrary_sources_are_rejected(t
         manifest_path.write_text(json.dumps(manifest))
         result = MODULE.audit(tmp_path)
         assert result["ok"] is allowed, (source, result["errors"])
-    feature["source"] = "src/core/gpu/hdiv/shared.cuh"
+    feature["source"] = "packages/radia-gpu/native/hdiv/shared.cuh"
     feature["matlab"] = "src/radia/not_gpu.cpp"
     manifest_path.write_text(json.dumps(manifest))
     assert any("matlab is not GPU-owned" in error for error in MODULE.audit(tmp_path)["errors"])

@@ -1,7 +1,7 @@
 # Experimental Python HDiv-MMM CUDA build preparation
 
-`radia.hdiv_gpu.PreparedHDivNonlinear` owns the Python GPU workflow. The shared
-numerical sources live once in `src/core/gpu/hdiv`. The plain
+`radia_gpu.hdiv_gpu.PreparedHDivNonlinear` owns the Python GPU workflow. The shared
+numerical sources live once in `packages/radia-gpu/native/hdiv`. The plain
 `radia_hdiv_device` MEX links the nvcc object compiled for `_hdiv_cuda` at the
 same commit, without mexcuda; `packages/radia-simulink/tools/build_hdiv_mex.py`
 builds it and the radia-simulink wheel stages it. Python never imports
@@ -28,7 +28,7 @@ admission JSON names the exact `source_sha`, nonempty `owner`, and
 `gpu_build_approved: true`; supply its independently recorded SHA256.
 
 ```sh
-python tools/build_python_gpu.py --components _hdiv_cuda \
+python packages/radia-gpu/build_python_gpu.py --components _hdiv_cuda \
   --cuda-root "$CUDA_ROOT" --host-compiler "$HOST_CXX" --architectures 100 \
   --output "$JOB_ROOT/hdiv-gpu" --admission "$ADMISSION" \
   --admission-sha256 "$ADMISSION_SHA256"

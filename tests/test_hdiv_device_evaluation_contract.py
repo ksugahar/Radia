@@ -11,8 +11,8 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-HDIV = ROOT / "src/core/gpu/hdiv"
-_spec = importlib.util.spec_from_file_location("hdiv_device_evaluation_contract", ROOT / "src/radia/hdiv_gpu.py")
+HDIV = ROOT / "packages/radia-gpu/native/hdiv"
+_spec = importlib.util.spec_from_file_location("hdiv_device_evaluation_contract", ROOT / "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py")
 hdiv_gpu = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(hdiv_gpu)
 
@@ -58,7 +58,7 @@ def test_material_ledger_accepts_only_the_exact_table_rows():
 
 def test_device_route_reports_evaluation_and_mass_as_device_built():
     assert not hasattr(hdiv_gpu, "PENDING_HOST_OPERATORS"), "no host-built operator remains on this route"
-    source = (ROOT / "src/radia/hdiv_gpu.py").read_text(encoding="utf-8")
+    source = (ROOT / "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py").read_text(encoding="utf-8")
     prepare = source[source.index("def _prepare_device_components"):source.index("def _fe_sources")]
     assert "_device_evaluation_tables" in prepare and "_fe_components" not in prepare, prepare
     assert "_fe_sources(" in prepare and "_fe_forms(" not in prepare, prepare
@@ -264,7 +264,7 @@ def test_explicit_evaluation_oracle_is_retired_everywhere():
     retired = ("_explicit_evaluation_oracle", "createFlatMaterialOracle", "explicitOracle",
                "flatMassEntriesExplicit", "device-flat-tet-explicit-oracle")
     sources = [*HDIV.glob("*.cuh"), *HDIV.glob("*.hpp"), *HDIV.glob("*.cu"), *HDIV.glob("*.cpp"),
-               ROOT / "src/radia/hdiv_gpu.py"]
+               ROOT / "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py"]
     found = [(path.name, name) for path in sources for name in retired
              if name in path.read_text(encoding="utf-8")]
     assert len(sources) > 5 and not found, found

@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def builder():
-    spec = importlib.util.spec_from_file_location("hdiv_builder_contract", ROOT / "tools/build_python_gpu.py")
+    spec = importlib.util.spec_from_file_location("hdiv_builder_contract", ROOT / "packages/radia-gpu/build_python_gpu.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -77,7 +77,7 @@ def test_missing_or_ambiguous_sdk_is_rejected(tmp_path, monkeypatch):
 
 
 def test_python_entry_is_lazy_and_not_a_simulink_dependency():
-    spec = importlib.util.spec_from_file_location("hdiv_cold_entry", ROOT / "src/radia/hdiv_gpu.py")
+    spec = importlib.util.spec_from_file_location("hdiv_cold_entry", ROOT / "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py")
     module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
     assert callable(module.PreparedHDivNonlinear)
     assert callable(module.PrepareHDivDeviceSetup)
@@ -89,7 +89,7 @@ def test_python_entry_is_lazy_and_not_a_simulink_dependency():
 
 def test_cuda_translation_unit_does_not_pull_fe_or_mex_headers():
     import re
-    directory = ROOT / "src/core/gpu/hdiv"
+    directory = ROOT / "packages/radia-gpu/native/hdiv"
     pending = [directory / "hdiv_resident_python_cuda.cu"]; seen = set()
     while pending:
         p = pending.pop()
@@ -116,7 +116,7 @@ def test_headers_follow_wheel_metadata_layout(tmp_path, monkeypatch):
 
 def test_nested_cmake_fragment_is_in_native_source_identity(tmp_path, monkeypatch):
     b = builder()
-    hdiv = tmp_path / "src/core/gpu/hdiv"
+    hdiv = tmp_path / "packages/radia-gpu/native/hdiv"
     nested = hdiv / "cmake/HDivKernels.cmake"
     nested.parent.mkdir(parents=True)
     nested.write_text("first numerical archive recipe")
@@ -125,12 +125,12 @@ def test_nested_cmake_fragment_is_in_native_source_identity(tmp_path, monkeypatc
     monkeypatch.setattr(b, "ROOT", tmp_path)
     monkeypatch.setattr(b, "HDIV", hdiv)
     first = b.hdiv_source_hashes()
-    key = "src/core/gpu/hdiv/cmake/HDivKernels.cmake"
-    assert key in first and "src/core/gpu/hdiv/CMakeLists.txt" in first
+    key = "packages/radia-gpu/native/hdiv/cmake/HDivKernels.cmake"
+    assert key in first and "packages/radia-gpu/native/hdiv/CMakeLists.txt" in first
     nested.write_text("different numerical archive recipe")
     second = b.hdiv_source_hashes()
     assert first[key] != second[key]
-    assert first["src/core/gpu/hdiv/CMakeLists.txt"] == second["src/core/gpu/hdiv/CMakeLists.txt"]
+    assert first["packages/radia-gpu/native/hdiv/CMakeLists.txt"] == second["packages/radia-gpu/native/hdiv/CMakeLists.txt"]
 
 
 def sdk_fixture(tmp_path):

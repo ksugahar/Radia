@@ -87,7 +87,7 @@ def _mean_z(field, mesh):
 
 def _solve(path, checked, args, *, compression, nonlinear, **images):
     import ngsolve as ng
-    from radia.hdiv_gpu import PreparedHDivLinear, PreparedHDivNonlinear
+    from radia_gpu.hdiv_gpu import PreparedHDivLinear, PreparedHDivNonlinear
     from validation_ffag_connected_cyclic_yoke import apply_cyclic_q2_geometry
 
     source = ng.CF((0.0, 0.0, args.applied_field_am))

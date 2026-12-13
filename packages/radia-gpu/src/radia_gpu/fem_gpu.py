@@ -20,7 +20,7 @@ import time
 
 import numpy as np
 
-from ._residual_gate import RELATIVE_LIMIT
+from radia._residual_gate import RELATIVE_LIMIT
 
 PERMITTED_PAYLOADS = ("mesh.", "table.", "coef.", "rhs.", "lift.", "result.", "scalar.", "probe.")
 AMS_MIN_COARSE = 500
@@ -100,7 +100,7 @@ def _element_rows(fes, mesh, coefficients):
                   _region_value(coefficients.mass_im, m), _region_value(coefficients.mass_aux, m)) for m in set(materials)}
     surface = {b: (0.0, 0.0, 0.0, _region_value(coefficients.trace, b), _region_value(coefficients.trace_im, b),
                    _region_value(coefficients.trace_aux, b)) for b in set(boundaries)}
-    from .sparsesolv_ngsolve import _fem_device_element_regions
+    from radia.sparsesolv_ngsolve import _fem_device_element_regions
 
     groups = {}
     for vb, names, table in ((ng.VOL, materials, volume), (ng.BND, boundaries, surface)):
@@ -246,7 +246,7 @@ def _point_tensor(tangent, points):
 
 def _group_inputs(fes, mesh, coefficients, kind, bonus, native, tangent=None, element_tensors=None):
     import ngsolve as ng
-    from .sparsesolv_ngsolve import _fem_device_element_dofs
+    from radia.sparsesolv_ngsolve import _fem_device_element_dofs
 
     if mesh.dim != 3:
         raise ValueError(f"the FEM device route needs a three-dimensional mesh, got dimension {mesh.dim}")
@@ -296,7 +296,7 @@ def _group_inputs(fes, mesh, coefficients, kind, bonus, native, tangent=None, el
 
 def _edge_arrays(fes, mesh):
     """Mesh edges with their low-order DOF numbering checked against the space."""
-    from .sparsesolv_ngsolve import _fem_device_edge_vertices
+    from radia.sparsesolv_ngsolve import _fem_device_edge_vertices
 
     return _fem_device_edge_vertices(fes)
 

@@ -16,7 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def load(name):
-    spec = importlib.util.spec_from_file_location(name, ROOT / "tools" / (name + ".py"))
+    directory = "packages/radia-gpu" if name == "build_python_gpu" else "tools"
+    spec = importlib.util.spec_from_file_location(name, ROOT / directory / (name + ".py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -27,7 +28,7 @@ def record(name, data, source="a" * 40):
                 source_dirty=False, binary_name=name, binary_sha256=hashlib.sha256(data).hexdigest(),
                 architectures=["80"], ptx_architectures=["80"],
                 fault_injection=False, device_fault_injection=False, lifecycle_diagnostic=False,
-                source_hashes={"src/core/gpu/kernel.cu": "b" * 64},
+                source_hashes={"packages/radia-gpu/native/kernel.cu": "b" * 64},
                 pybind_header_hashes={"pybind11/header.h": "c" * 64})
 
 
@@ -77,6 +78,7 @@ def test_builder_compiles_sm80_with_recorded_compute80_ptx(tmp_path, monkeypatch
     (sdk / "pybind11/header.h").write_text("fixture")
     monkeypatch.setattr(builder, "verify_windows_fork", lambda: {})
     monkeypatch.setattr(builder, "headers", lambda: sdk)
+    monkeypatch.setattr(builder, "cpu_sdk", lambda *_: (ROOT / "src/core", {}))
     commands = []
     def execute(cmd, out, label, saved):
         commands.append(list(map(str, cmd)))
@@ -255,3 +257,22 @@ def test_linux_stages_verified_peec_extensions_with_existing_payload(tmp_path, m
         assert len(staged) == 2 * len(modules)
         for name in staged:
             assert (package / name).read_bytes() == (out / name).read_bytes()
+
+
+def test_gpu_dispatch_rejects_missing_and_mixed_versions_before_loading(monkeypatch):
+    path = ROOT / "src/radia/backends.py"
+    spec = importlib.util.spec_from_file_location("backend_contract", path)
+    backend = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(backend)
+
+    def missing(name):
+        raise backend.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(backend.metadata, "distribution", missing)
+    with pytest.raises(RuntimeError, match="radia-gpu is not installed"):
+        backend.LoadGPUBackend("fem_gpu")
+
+    monkeypatch.setattr(backend.metadata, "distribution", lambda _: SimpleNamespace(version="5.5.2"))
+    monkeypatch.setattr(backend.metadata, "version", lambda _: "5.5.3")
+    with pytest.raises(ImportError, match=r"requires radia 5\.5\.2; found 5\.5\.3"):
+        backend.LoadGPUBackend("fem_gpu")

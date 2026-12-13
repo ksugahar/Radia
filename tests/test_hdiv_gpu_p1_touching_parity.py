@@ -29,14 +29,14 @@ _GEOMETRY = ("cell_vertices", "face_vertices", "charge_host", "charge_kind", "ch
 def cuda():
     if not os.environ.get("RADIA_HDIV_NATIVE_TEST_DIR"):
         pytest.skip("Optional GPU lane requires RADIA_HDIV_NATIVE_TEST_DIR")
-    from radia.gpu import _native
+    from radia_gpu.gpu import _native
     return _native("_hdiv_cuda")
 
 
 def _staged(tmp_path, order, cuda):
     import ngsolve as ng
     from ngsolve.meshes import MakeStructured3DMesh
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     from radia.vim._vim import _prepare_gpu_charge_inputs
     mesh = MakeStructured3DMesh(hexes=False, nx=1, ny=1, nz=1)
     path = tmp_path / f"cube-{order}.vol"

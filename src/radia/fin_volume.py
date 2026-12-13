@@ -618,12 +618,8 @@ def SolveFinVolumeGraphicsProcessingUnit(lattice, *, frequency, sigma, current_A
     currents, node voltages and scalars come back. Raises when CUDA, the
     module or the solve fails; there is no CPU fallback.
     """
-    try:
-        from radia.gpu import _native
-    except ModuleNotFoundError as error:
-        if error.name != "radia.gpu":
-            raise
-        raise RuntimeError("radia-gpu is not installed") from error
+    from radia.backends import LoadGPUBackend
+    _native = LoadGPUBackend("gpu")._native
 
     if frequency <= 0 or sigma <= 0:
         raise ValueError("fin-volume needs frequency > 0 and sigma > 0")

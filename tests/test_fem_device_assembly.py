@@ -26,7 +26,7 @@ COEFFICIENTS = dict(stiff=2.0, mass=3.0, mass_im=5.0, trace={"back": 7.0, "top":
 def route():
     if not os.environ.get("RADIA_FEM_NATIVE_TEST_DIR"):
         pytest.skip("Optional GPU lane requires RADIA_FEM_NATIVE_TEST_DIR")
-    import radia.fem_gpu as module
+    import radia_gpu.fem_gpu as module
     return module
 
 

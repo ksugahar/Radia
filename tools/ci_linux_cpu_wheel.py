@@ -64,7 +64,7 @@ def repair():
         binary.with_name(binary.name + ".build.json").unlink(missing_ok=True)
     python("-m", "build", "--wheel", "--no-isolation", "--outdir", JOB / "unrepaired")
     unrepaired = only_wheel(JOB / "unrepaired")
-    python("tools/verify_cpu_wheel.py", unrepaired, "--strip-cuda")
+    python("tools/verify_cpu_wheel.py", unrepaired, "--cuda-free")
     python("-m", "auditwheel", "repair", "--plat", POLICY, *exclusions,
            "-w", JOB / "wheelhouse", unrepaired)
     wheel = only_wheel(JOB / "wheelhouse")

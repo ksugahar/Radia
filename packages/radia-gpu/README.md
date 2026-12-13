@@ -1,0 +1,13 @@
+# radia-gpu
+
+Install the Radia CPU wheel and its matching CUDA companion wheel in the same
+environment. The companion requires exactly the same Radia version. Select
+`Backend="gpu"` on Radia operations that support it.
+
+Linux aarch64 on GB200 is the release target. Windows builds are used for
+local agreement checks. The CUDA driver is provided by the host and the
+CUDA 12.8 runtime libraries are provided by pinned Python dependencies.
+
+The versioned `radia.backends` entry point `gpu.v1` resolves backend
+components on demand. The companion validates its native build receipts
+against the installed Radia extension before loading CUDA.

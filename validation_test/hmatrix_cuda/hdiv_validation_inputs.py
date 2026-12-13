@@ -9,7 +9,7 @@ import os
 def checked_mesh(mesh, contract, mesh_sha256, contract_sha256, receipt, receipt_sha256,
                  provenance, report, tet_only=True):
     """Verify the producer's strict receipt without installing Cubit on this host."""
-    from radia.hdiv_gpu import _verify_mesh_receipt
+    from radia_gpu.hdiv_gpu import _verify_mesh_receipt
 
     mesh_bytes = Path(mesh).read_bytes()
     contract_bytes = Path(contract).read_bytes()

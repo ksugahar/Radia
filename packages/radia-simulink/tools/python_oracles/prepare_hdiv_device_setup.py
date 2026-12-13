@@ -27,7 +27,7 @@ def prepare_hdiv_device_setup(mesh_path, *, backend, label_contract, mesh_check_
     cross; the device builds every operator. Caller-owned NGSolve TaskManager.
     """
     import numpy as np
-    from radia.hdiv_gpu import PrepareHDivDeviceSetup as prepare
+    from radia_gpu.hdiv_gpu import PrepareHDivDeviceSetup as prepare
     data = prepare(mesh_path, backend=backend, label_contract=label_contract, mesh_check_receipt=mesh_check_receipt,
                    mesh_check_receipt_sha256=mesh_check_receipt_sha256, mesh_check_provenance=mesh_check_provenance,
                    order=order, gram_aca=gram_aca, gram_compression=gram_compression, curve_order=curve_order)

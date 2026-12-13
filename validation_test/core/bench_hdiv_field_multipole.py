@@ -11,7 +11,7 @@ import ngsolve as ng
 import numpy as np
 
 from radia import _radia_pybind, hdiv_gpu, vim
-from radia.gpu import _native
+from radia_gpu.gpu import _native
 from radia.vim._field_batch import _materialize_field_evaluator
 
 

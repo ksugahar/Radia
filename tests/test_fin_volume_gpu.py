@@ -74,7 +74,7 @@ def test_backend_is_explicit():
 def _gate():
     if os.environ.get("RADIA_PEEC_FIN_GPU_TEST") != "1":
         pytest.skip("Optional GPU lane requires RADIA_PEEC_FIN_GPU_TEST=1")
-    from radia.gpu import _native
+    from radia_gpu.gpu import _native
 
     return _native("_peec_fin_cuda").energy_gate
 

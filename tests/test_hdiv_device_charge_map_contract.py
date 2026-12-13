@@ -11,8 +11,8 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-HDIV = ROOT / "src/core/gpu/hdiv"
-_spec = importlib.util.spec_from_file_location("hdiv_device_charge_map_contract", ROOT / "src/radia/hdiv_gpu.py")
+HDIV = ROOT / "packages/radia-gpu/native/hdiv"
+_spec = importlib.util.spec_from_file_location("hdiv_device_charge_map_contract", ROOT / "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py")
 hdiv_gpu = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(hdiv_gpu)
 
@@ -61,7 +61,7 @@ def test_staged_tables_must_reproduce_the_gram_geometry_and_order(damage, match)
 
 
 def test_device_route_reports_charge_map_as_device_built():
-    source = (ROOT / "src/radia/hdiv_gpu.py").read_text(encoding="utf-8")
+    source = (ROOT / "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py").read_text(encoding="utf-8")
     prepare = source[source.index("def _prepare_device_components"):source.index("def _fe_sources")]
     assert "_device_charge_tables" in prepare and "charge_map=" not in prepare, prepare
     initialize = source[source.index("    def _initialize"):source.index("    def Solve(")]
@@ -100,7 +100,7 @@ def test_device_only_charge_headers_stay_out_of_shared_native_closures():
                        if p.suffix in {".cu", ".cuh", ".cpp", ".hpp", ".h"} and f'#include "{header}"' in p.read_text(encoding="utf-8", errors="replace"))
         users += sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "packages").rglob("*")
                         if p.suffix in {".cu", ".cuh", ".cpp", ".hpp", ".h"} and header in p.read_text(encoding="utf-8", errors="replace"))
-        assert users == ["src/core/gpu/hdiv/" + owner], (header, users)
+        assert users == ["packages/radia-gpu/native/hdiv/" + owner], (header, users)
 
 
 def test_staging_checks_every_cell_and_face_against_its_class():

@@ -44,13 +44,13 @@ def _unchecked_snapshot(path, *_):
 def cuda():
     if not os.environ.get("RADIA_HDIV_NATIVE_TEST_DIR"):
         pytest.skip("Optional GPU lane requires RADIA_HDIV_NATIVE_TEST_DIR")
-    from radia.gpu import _native
+    from radia_gpu.gpu import _native
     return _native("_hdiv_cuda")
 
 
 @pytest.fixture
 def prepared(monkeypatch):
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     monkeypatch.setattr(hdiv_gpu, "_checked_mesh_snapshot", _unchecked_snapshot)
     return hdiv_gpu
 

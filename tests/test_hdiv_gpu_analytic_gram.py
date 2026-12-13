@@ -29,7 +29,7 @@ FACES = np.concatenate([TETRA[[0, 1, 2]].ravel(), TETRA2[[0, 2, 3]].ravel()])
 def cuda():
     if not os.environ.get("RADIA_HDIV_NATIVE_TEST_DIR"):
         pytest.skip("Optional GPU lane requires RADIA_HDIV_NATIVE_TEST_DIR")
-    from radia.gpu import _native
+    from radia_gpu.gpu import _native
     return _native("_hdiv_cuda")
 
 
@@ -77,7 +77,7 @@ def test_analytic_gram_uploads_no_matrix(cuda):
 
 def test_analytic_gram_has_no_material_solve(tmp_path, cuda):
     from netgen.csg import unit_cube
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     path = tmp_path/"cube.vol"
     unit_cube.GenerateMesh(maxh=1.).Save(str(path))
     setup = hdiv_gpu._prepare_device_components(path, 0, cuda, aca=None, compression="dense")

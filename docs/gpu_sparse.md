@@ -18,7 +18,7 @@ NGSolve owns matrix assembly, orientation, numbering and the caller's normal
 TaskManager policy. Given an assembled real matrix `a` and NGSolve vector `b`:
 
 ```python
-from radia.gpu import SolveSymmetricPositiveDefinite
+from radia_gpu.gpu import SolveSymmetricPositiveDefinite
 
 x, info = SolveSymmetricPositiveDefinite(a, b, backend="gpu", tolerance=1e-12, max_iterations=1000)
 ```
@@ -40,7 +40,7 @@ first. The GPU adapter consumes an owned algebraic snapshot; it does not create
 a finite-element space, replace a physical formulation or take over TaskManager.
 
 ```python
-from radia.gpu import AMG, AMS
+from radia_gpu.gpu import AMG, AMS
 
 with AMG(amg_hierarchy, backend="gpu") as solver:
     x, info = solver.Solve(rhs_array, tolerance=1e-12, max_iterations=1000)
@@ -76,13 +76,13 @@ between those two hierarchy constructions is not assumed.
 
 ## Shared source and build boundary
 
-`src/core/gpu` is the single owner of shared CUDA numerical bodies. Radia's
+`packages/radia-gpu/native` is the single owner of shared CUDA numerical bodies. Radia's
 Python modules and the Windows Simulink MEX gateways consume that source;
 normal Radia code does not import `radia_simulink` or MATLAB. MEX-specific array
 parsing and handles remain in the Simulink package. HDiv-MMM is outside this
 sparse GPU implementation.
 
-`tools/build_python_gpu.py` builds `_gpu_csr`, `_gpu_resident_amg` and `_gpu_ams`
+`packages/radia-gpu/build_python_gpu.py` builds `_gpu_csr`, `_gpu_resident_amg` and `_gpu_ams`
 from a clean exact-source checkout into a job-owned directory outside source.
 It requires an exact-source build admission and does not install packages,
 stage binaries into a running runtime, execute GPU kernels or dispatch CI.

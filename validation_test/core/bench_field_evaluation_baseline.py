@@ -184,8 +184,8 @@ def mixed_omega_cases(save, counts, source_root):
 def hdiv_case(save, family, count, output, profile, hex_side, cpu_only, mesh_input):
     from netgen.csg import CSGeometry, OrthoBrick, Pnt
     from ngsolve.meshes import MakeStructured3DMesh
-    from radia import hdiv_gpu, vim
-    from radia.gpu import _native
+    from radia_gpu import hdiv_gpu, vim
+    from radia_gpu.gpu import _native
 
     if mesh_input is not None:
         mesh = ng.Mesh(str(mesh_input))

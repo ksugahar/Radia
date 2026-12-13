@@ -34,14 +34,14 @@ TABLE = np.column_stack([[0., 100., 1000., 10000., 100000.], 4e-7*np.pi*np.array
 def cuda():
     if not os.environ.get("RADIA_HDIV_NATIVE_TEST_DIR"):
         pytest.skip("Optional GPU lane requires RADIA_HDIV_NATIVE_TEST_DIR")
-    from radia.gpu import _native
+    from radia_gpu.gpu import _native
     return _native("_hdiv_cuda")
 
 
 def _case(tmp_path, topology, order, cuda):
     import ngsolve as ng
     from netgen.csg import unit_cube
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     from radia.vim._vim import build_charge_gram
     if topology == "tet":
         path = tmp_path/f"cube-{order}.vol"

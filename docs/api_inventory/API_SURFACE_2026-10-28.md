@@ -20,7 +20,7 @@ plumbing-delete 1, deprecated-drop 0.
   request instead of selecting a CPU substitute.
 - Add `AMG`/`AMS` owners around the existing CPU hierarchy snapshots and shared
   CUDA cycles, with explicit apply-versus-solve and lifetime contracts.
-- Preserve one canonical numerical source under `src/core/gpu` for Python and
+- Preserve one canonical numerical source under `packages/radia-gpu/native` for Python and
   the Windows Simulink MEX consumers. Keep gateway parsing in its owner.
 - Recompute solve residuals through the actual original NGSolve operator, so
   triangular CSR storage cannot falsely certify a full-system solution.

@@ -13,8 +13,8 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-HDIV = ROOT / "src/core/gpu/hdiv"
-_spec = importlib.util.spec_from_file_location("hdiv_device_gram_contract", ROOT / "src/radia/hdiv_gpu.py")
+HDIV = ROOT / "packages/radia-gpu/native/hdiv"
+_spec = importlib.util.spec_from_file_location("hdiv_device_gram_contract", ROOT / "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py")
 hdiv_gpu = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(hdiv_gpu)
 

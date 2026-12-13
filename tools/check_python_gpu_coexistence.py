@@ -86,8 +86,8 @@ def check_order(order, source_commit):
     if (Path(dist.locate_file('radia/__init__.py')).resolve() != package / '__init__.py'
             or dist.version != radia.__version__):
         raise RuntimeError('Generate matching source metadata with setup.py egg_info')
-    from radia.gpu import _native
-    from radia._cuda_runtime import prepare_cuda_runtime
+    from radia_gpu.gpu import _native
+    from radia_gpu._cuda_runtime import prepare_cuda_runtime
     loaded = {}
     binaries = {}
     for name in order:

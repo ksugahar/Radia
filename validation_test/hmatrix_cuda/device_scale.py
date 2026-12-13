@@ -49,7 +49,7 @@ def carried_inputs(path, contract):
 
 def run_case(path, args, checked):
     from hdiv_process_memory import ProcessMemory
-    from radia.hdiv_gpu import PreparedHDivLinear
+    from radia_gpu.hdiv_gpu import PreparedHDivLinear
     with ProcessMemory(os.getpid()) as memory:
         start = time.perf_counter()
         with PreparedHDivLinear(path, backend="gpu", order=args.order, gram_compression="aca",
@@ -74,7 +74,7 @@ def run_case(path, args, checked):
 
 
 def run_nonlinear(path, args, checked):
-    from radia.hdiv_gpu import PreparedHDivNonlinear
+    from radia_gpu.hdiv_gpu import PreparedHDivNonlinear
     from validate_device_nonlinear import bh_table
     tolerance = 1e-11
     start = time.perf_counter()

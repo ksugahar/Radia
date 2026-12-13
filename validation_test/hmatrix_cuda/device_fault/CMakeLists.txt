@@ -10,7 +10,7 @@ foreach(required RADIA_CUDA_OBJECT RADIA_OUTPUT RADIA_CUDART RADIA_CUBLAS RADIA_
   endif()
 endforeach()
 set(RADIA_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
-set(RADIA_HDIV "${RADIA_ROOT}/src/core/gpu/hdiv")
+set(RADIA_HDIV "${RADIA_ROOT}/packages/radia-gpu/native/hdiv")
 set(RADIA_NATIVE "${RADIA_ROOT}/packages/radia-simulink/native")
 include("${RADIA_HDIV}/cmake/HDivKernels.cmake")
 find_package(Matlab REQUIRED COMPONENTS MX_LIBRARY)

@@ -7,7 +7,7 @@
 #include "surface_heat.cuh"
 #include "resident_cohomology.cuh"
 #include "panel_esim.cuh"
-#include "src/core/rad_bem_galerkin.cpp"
+#include "rad_bem_galerkin.cpp"
 #include <chrono>
 #include <complex>
 #include <functional>

@@ -18,10 +18,11 @@ import subprocess
 import sys
 import sysconfig
 import time
+import tomllib
 import zipfile
 
-ROOT = Path(__file__).resolve().parents[1]
-CORE = ROOT / "src/core/gpu"
+ROOT = Path(__file__).resolve().parents[2]
+CORE = ROOT / "packages/radia-gpu/native"
 HDIV = CORE / "hdiv"
 SHARED_SOURCES = ("csr_pcg_host.hpp", "csr_pcg_cuda.cuh", "csr_pcg_python.cpp",
            "csr_pcg_python_cuda.cu", "ams_amg_kernels.cuh", "resident_amg_host.hpp",
@@ -29,8 +30,8 @@ SHARED_SOURCES = ("csr_pcg_host.hpp", "csr_pcg_cuda.cuh", "csr_pcg_python.cpp",
            "ams_core.cuh")
 # Radia-only GPU inputs: not shared with the radia-simulink MEX builds.
 SOURCES = SHARED_SOURCES + ("ams_python.cpp", "ams_python_cuda.cu", "peec_fin_host.hpp",
-                            "peec_fin_python.cpp", "peec_fin_cuda.cu", "../peec_oriented_box.hpp")
-spec = importlib.util.spec_from_file_location("radia_gpu_build_payload", Path(__file__).with_name("python_gpu_payload.py"))
+                            "peec_fin_python.cpp", "peec_fin_cuda.cu")
+spec = importlib.util.spec_from_file_location("radia_gpu_build_payload", ROOT / "tools/python_gpu_payload.py")
 payload = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(payload)
 COMPONENTS = payload.COMPONENTS
@@ -237,15 +238,19 @@ def installed_config(package, filename):
     return matches.pop()
 
 
+def companion_dependencies():
+    return tomllib.loads((CORE.parent / "pyproject.toml").read_text(encoding="utf-8"))["project"]["dependencies"]
+
+
 def cuda_libraries(cuda, windows):
     if windows:
         return {name: str(cuda / "lib/x64" / (name + ".lib"))
                 for name in ("cudart", "cublas", "cusolver")}
     import importlib.util
-    spec = importlib.util.spec_from_file_location("radia_build_runtime", ROOT / "src/radia/_cuda_runtime.py")
+    spec = importlib.util.spec_from_file_location("radia_build_runtime", ROOT / "packages/radia-gpu/src/radia_gpu/_cuda_runtime.py")
     runtime = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(runtime)
-    libraries = runtime._library_paths(runtime._pins())
+    libraries = runtime._library_paths(runtime._pins(companion_dependencies()))
     return {key: libraries[name]["path"] for key, name in
             [("cudart", "libcudart.so.12"), ("cublas", "libcublas.so.12"), ("cusolver", "libcusolver.so.11")]}
 
@@ -296,6 +301,34 @@ def build_hdiv_host(args, binary, cuda_object, include, cuda, out, commands):
 
 
 
+def cpu_sdk(commit, windows):
+    cpu = metadata.distribution("radia")
+    companion = tomllib.loads((CORE.parent / "pyproject.toml").read_text(encoding="utf-8"))
+    expected = companion["project"]["version"]
+    if cpu.version != expected:
+        raise RuntimeError(f"GPU SDK requires radia {expected}; found {cpu.version}")
+    extension = Path(cpu.locate_file("radia/_radia_pybind" + (".pyd" if windows else sysconfig.get_config_var("EXT_SUFFIX"))))
+    if not extension.is_file():
+        matches = [Path(cpu.locate_file(file)) for file in cpu.files or ()
+                   if Path(file).name.startswith("_radia_pybind.") and Path(file).suffix in {".pyd", ".so"}]
+        if len(matches) != 1:
+            raise RuntimeError("Installed Radia wheel has no unique CPU extension")
+        extension, = matches
+    cpu_receipt = json.loads(Path(str(extension) + ".build.json").read_text(encoding="utf-8"))
+    if (cpu_receipt.get("schema") != "radia.native-build-provenance.v1"
+            or cpu_receipt.get("source_commit") != commit
+            or cpu_receipt.get("source_dirty") is not False
+            or cpu_receipt.get("binary_name") != extension.name
+            or cpu_receipt.get("binary_sha256") != sha(extension)):
+        raise RuntimeError("Installed Radia CPU extension provenance differs from the GPU build source")
+    sdk_files = {Path(file).name: Path(cpu.locate_file(file)).resolve()
+                 for file in cpu.files or () if Path(file).parts[-3:-1] == ("radia-sdk", "core")}
+    if not sdk_files or any(not path.is_file() for path in sdk_files.values()):
+        raise RuntimeError("Installed Radia wheel has no complete native SDK")
+    sdk = next(iter(sdk_files.values())).parent
+    return sdk, sdk_files
+
+
 def main():
     windows = platform.system() == "Windows"
     components = COMPONENTS if windows else COMPONENTS + payload.LINUX_PEEC_COMPONENTS
@@ -337,6 +370,7 @@ def main():
     lock = verify_windows_fork() if args.windows_dev_fork else (
         verify_linux_fork(args.linux_fork_lock) if args.linux_fork_lock else None
     )
+    sdk, sdk_files = cpu_sdk(commit, windows)
     include = headers()
     out = args.output.resolve()
     if out == ROOT or ROOT in out.parents:
@@ -346,9 +380,10 @@ def main():
     # HDiv sources have one owner and are also consumed by the MEX gateways.
     source_hashes.update(hdiv_source_hashes())
     source_hashes.update({p.relative_to(ROOT).as_posix(): sha(p) for p in (CORE / "fem").rglob("*") if p.is_file()})
-    source_hashes["src/core/gpu/ams_amg_kernels.cuh"] = sha(CORE / "ams_amg_kernels.cuh")
-    source_hashes["tools/build_python_gpu.py"] = sha(__file__)
+    source_hashes["packages/radia-gpu/native/ams_amg_kernels.cuh"] = sha(CORE / "ams_amg_kernels.cuh")
+    source_hashes["packages/radia-gpu/build_python_gpu.py"] = sha(__file__)
     source_hashes["tools/python_gpu_payload.py"] = sha(payload.__file__)
+    sdk_hashes = {"radia-sdk/core/" + name: sha(path) for name, path in sdk_files.items()}
     linux_peec_names = {row[0] for row in payload.LINUX_PEEC_COMPONENTS}
     if linux_peec_names.intersection(args.components):
         source_hashes.update({
@@ -356,9 +391,6 @@ def main():
             for path in (CORE / "peec_bem").iterdir()
             if path.is_file() and path.suffix in (".cu", ".cuh")
         })
-        for name in ("rad_bem_galerkin.cpp", "rad_bem_galerkin.h", "rad_host_parallel.h", "rad_constants.h"):
-            path = CORE.parent / name
-            source_hashes[path.relative_to(ROOT).as_posix()] = sha(path)
     header_hashes = {p.relative_to(include).as_posix(): sha(p) for p in (include / "pybind11").rglob("*") if p.is_file()}
     commands = []
     objects = {}
@@ -369,9 +401,9 @@ def main():
         binary = out / (module + sysconfig.get_config_var("EXT_SUFFIX"))
         obj = out / (module + (".obj" if windows else ".o"))
         cuda_command = [nvcc, "-c", "-std=c++17", "-O2", "-ccbin", args.host_compiler,
-                        "-I" + str(CORE), "-o", obj, CORE / cu]
+                        "-I" + str(CORE), "-I" + str(sdk), "-o", obj, CORE / cu]
         if cpp is None:
-            cuda_command += ["-DRAD_MATLAB_HOST", "-I" + str(ROOT), "-I" + str(include),
+            cuda_command += ["-DRAD_MATLAB_HOST", "-I" + str(include),
                              "-I" + sysconfig.get_path("include")]
         cuda_command += cuda_sdk_flags
         cuda_command += ["-gencode=arch=compute_" + arch + ",code=sm_" + arch for arch in args.architectures]
@@ -380,7 +412,7 @@ def main():
         if windows:
             cuda_command += ["-Xcompiler", "/MD"]
         if module == "_hdiv_cuda":
-            cuda_command += ["--fmad=false", "-I" + str(ROOT / "src/core")]
+            cuda_command += ["--fmad=false"]
         if module == "_fem_cuda":
             cuda_command += ["--fmad=false"]
         if not windows:
@@ -393,7 +425,7 @@ def main():
             hdiv_artifacts = build_hdiv_host(args, binary, obj, include, cuda, out, commands)
         elif windows:
             command = [args.host_compiler, "/nologo", "/LD", "/EHsc", "/MD", "/O2", "/fp:precise", "/std:c++20", "/utf-8",
-                       "/I" + str(include), "/I" + sysconfig.get_path("include"),
+                       "/I" + str(sdk), "/I" + str(include), "/I" + sysconfig.get_path("include"),
                        "/Fo" + str(out / (module + "-host.obj")), CORE / cpp, obj,
                        "/link", "/OUT:" + str(binary), "/IMPLIB:" + str(out / (module + ".lib")),
                        Path(sys.base_prefix) / "libs" / f"python{sys.version_info.major}{sys.version_info.minor}.lib",
@@ -407,11 +439,11 @@ def main():
         else:
             # Link against exact pip runtime files; never embed a site-toolkit rpath.
             spec = __import__("importlib.util", fromlist=["util"])
-            runtime_spec = spec.spec_from_file_location("radia_build_runtime", ROOT / "src/radia/_cuda_runtime.py")
+            runtime_spec = spec.spec_from_file_location("radia_build_runtime", ROOT / "packages/radia-gpu/src/radia_gpu/_cuda_runtime.py")
             runtime = spec.module_from_spec(runtime_spec)
             runtime_spec.loader.exec_module(runtime)
-            libraries = runtime._library_paths(runtime._pins())
-            command = [args.host_compiler, "-shared", "-fPIC", "-O2", "-std=c++20", "-I" + str(include),
+            libraries = runtime._library_paths(runtime._pins(companion_dependencies()))
+            command = [args.host_compiler, "-shared", "-fPIC", "-O2", "-std=c++20", "-I" + str(sdk), "-I" + str(include),
                        "-I" + sysconfig.get_path("include")]
             if cpp is not None:
                 command.append(CORE / cpp)
@@ -437,7 +469,7 @@ def main():
             hdiv_kernel_artifacts=hdiv_artifacts if module == "_hdiv_cuda" else None,
             cuda_sdk_identity=cuda_sdk_identity), indent=2) + "\n", encoding="utf-8")
         receipt = dict(schema="radia.native-build-provenance.v1", source_commit=commit, source_dirty=False,
-                       binary_name=binary.name, binary_sha256=sha(binary), source_hashes=source_hashes,
+                       binary_name=binary.name, binary_sha256=sha(binary), source_hashes=source_hashes | sdk_hashes,
                        pybind_header_hashes=header_hashes, python=sys.version, platform=platform.platform(),
                        nvcc=nvcc_version, host_compiler=host_version, architectures=args.architectures, ptx_architectures=["80"] if windows_ptx else [],
                        fault_injection=False, device_fault_injection=False, lifecycle_diagnostic=False,

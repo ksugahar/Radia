@@ -102,7 +102,7 @@ def _renumbered_mesh(options):
 def cuda():
     if not os.environ.get("RADIA_HDIV_NATIVE_TEST_DIR"):
         pytest.skip("Optional GPU lane requires RADIA_HDIV_NATIVE_TEST_DIR")
-    from radia.gpu import _native
+    from radia_gpu.gpu import _native
     return _native("_hdiv_cuda")
 
 
@@ -145,7 +145,7 @@ def _cpu(path, order):
 
 def _case(path, order, cuda, compression="dense"):
     import ngsolve as ng
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     with ng.TaskManager():
         setup = hdiv_gpu._prepare_device_components(path, order, cuda, aca=None, compression=compression)
     B, gram, M = _cpu(path, order)
@@ -200,7 +200,7 @@ def test_hex_device_operator_and_mass_match_cpu(meshes, request, cuda, name, ord
     operator = cuda._ResidentHDiv.from_flat_charges(**setup["charge_gram"], dofs=nd, backend="gpu")
     mass = cuda._ResidentMass.from_flat_tables(**setup["evaluation_tables"], dofs=nd, backend="gpu")
     try:
-        from radia import hdiv_gpu
+        from radia_gpu import hdiv_gpu
         assert hdiv_gpu._checked_device_assembly(operator.assembly(), setup["charge_gram"])["route"] == "device-hex"
         assert hdiv_gpu._checked_material_assembly(mass.assembly(), setup["evaluation_tables"],
                                                    mass=True)["route"] == "device-hex-mass"
@@ -270,7 +270,7 @@ def test_hex_device_solve_refuses_the_indefinite_thin_sheared_equation(meshes, c
 def test_shared_aca_hex_permutation_preserves_dense_action(meshes, cuda):
     """Exercise the host-pair fill with reordered modes and no ACA far leaves."""
     import ngsolve as ng
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
 
     path = meshes["cube"]
     controls = dict(hdiv_gpu.GRAM_ACA_PRESET, eps=1e-4, leaf_size=8)

@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def load(name):
-    spec = importlib.util.spec_from_file_location(name, ROOT / "src/radia" / (name + ".py"))
+    spec = importlib.util.spec_from_file_location(name, ROOT / "packages/radia-gpu/src/radia_gpu" / (name + ".py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -27,7 +27,7 @@ def load(name):
 
 def test_exact_gpu_pins_are_read_from_installed_metadata(monkeypatch):
     runtime = load("_cuda_runtime")
-    requirements = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["optional-dependencies"]["gpu"]
+    requirements = tomllib.loads((ROOT / "packages/radia-gpu/pyproject.toml").read_text(encoding="utf-8"))["project"]["dependencies"]
     monkeypatch.setattr(runtime.metadata, "requires", lambda _: requirements)
     pins = runtime._pins()
     assert set(pins) == {name for name, _ in runtime._LIBRARIES}
@@ -107,7 +107,7 @@ def test_resident_handle_closes_once_and_never_falls_back(monkeypatch):
 
 
 def test_build_entry_rejects_unreviewed_toolchain_and_admission(tmp_path, monkeypatch):
-    spec = importlib.util.spec_from_file_location("gpu_builder", ROOT / "tools/build_python_gpu.py")
+    spec = importlib.util.spec_from_file_location("gpu_builder", ROOT / "packages/radia-gpu/build_python_gpu.py")
     builder = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(builder)
     monkeypatch.setattr(builder, "capture", lambda _: "Cuda compilation tools, release 13.3, V13.3.0")
@@ -121,16 +121,16 @@ def test_build_entry_rejects_unreviewed_toolchain_and_admission(tmp_path, monkey
 
 def test_shared_source_closure_resolves_without_legacy_search():
     import re
-    core = ROOT / "src/core/gpu"
+    core = ROOT / "packages/radia-gpu/native"
     for source in core.iterdir():
         if source.is_file():
             for include in re.findall(r'^#include "([^"\n]+)"', source.read_text(), re.M):
-                assert (source.parent / include).is_file(), (source, include)
+                assert any((root / include).is_file() for root in (source.parent, ROOT / "src/core")), (source, include)
     native = ROOT / "packages/radia-simulink/native"
     for name in ("radia_cuda_ams.cu", "radia_cuda_csr_pcg.cu"):
         source = native / name
         includes = re.findall(r'^#include "([^"\n]+)"', source.read_text(), re.M)
-        moved = [name for name in includes if "src/core/gpu/" in name]
+        moved = [name for name in includes if "packages/radia-gpu/native/" in name]
         assert moved and all((source.parent / name).is_file() for name in moved), source
     assert not (native / "ams_amg_kernels.cuh").exists()
     assert (core / "ams_amg_kernels.cuh").is_file()
@@ -253,7 +253,7 @@ def test_native_import_prepares_once_and_checks_what_the_import_mapped(tmp_path,
 def test_public_build_receipt_excludes_private_admission_and_commands(tmp_path, monkeypatch):
     import json
     import sys
-    spec = importlib.util.spec_from_file_location("gpu_receipt_builder", ROOT / "tools/build_python_gpu.py")
+    spec = importlib.util.spec_from_file_location("gpu_receipt_builder", ROOT / "packages/radia-gpu/build_python_gpu.py")
     builder = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(builder)
     out, matlab = tmp_path / "output", tmp_path / "private-matlab-location"
@@ -275,6 +275,7 @@ def test_public_build_receipt_excludes_private_admission_and_commands(tmp_path, 
     (sdk / "pybind11/header.h").write_text("synthetic header")
     monkeypatch.setattr(builder, "verify_windows_fork", lambda: {})
     monkeypatch.setattr(builder, "headers", lambda: sdk)
+    monkeypatch.setattr(builder, "cpu_sdk", lambda *_: (ROOT / "src/core", {}))
     def compile_fixture(command, output, label, commands):
         commands.append(list(map(str, command)))
         for item in command:

@@ -15,7 +15,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=False)
-    from radia.gpu import _native
+    from radia_gpu.gpu import _native
     tetra = np.array([[0., 0., 0.], [.4, 0., 0.], [0., .4, 0.], [0., 0., .4]])
     second = .5*tetra + np.array([.6, .1, .1])
     cells = np.concatenate([tetra.ravel(), second.ravel()])

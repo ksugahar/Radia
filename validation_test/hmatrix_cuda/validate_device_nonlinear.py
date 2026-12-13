@@ -93,7 +93,7 @@ def main():
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=False)
     import ngsolve as ng
-    from radia.hdiv_gpu import PreparedHDivNonlinear
+    from radia_gpu.hdiv_gpu import PreparedHDivNonlinear
     from radia import Solve
     ng.SetNumThreads(args.threads)
     table = bh_table()

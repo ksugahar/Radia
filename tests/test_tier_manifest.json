@@ -294,52 +294,52 @@
     "tests/test_blas_provider_contract.py": [
       "tests/test_blas_provider_contract.py"
     ],
-    "src/radia/gpu.py": [
+    "packages/radia-gpu/src/radia_gpu/gpu.py": [
       "tests/test_radia_gpu_contract.py",
       "tests/test_gpu_sparse_entry.py"
     ],
-    "src/radia/_cuda_runtime.py": [
+    "packages/radia-gpu/src/radia_gpu/_cuda_runtime.py": [
       "tests/test_radia_gpu_contract.py",
       "tests/test_gpu_sparse_entry.py"
     ],
-    "src/radia/_cuda_runtime_windows.py": [
+    "packages/radia-gpu/src/radia_gpu/_cuda_runtime_windows.py": [
       "tests/test_radia_gpu_contract.py",
       "tests/test_gpu_sparse_entry.py"
     ],
-    "tools/build_python_gpu.py": [
+    "packages/radia-gpu/build_python_gpu.py": [
       "tests/test_radia_gpu_contract.py",
       "tests/test_hdiv_gpu_build_contract.py",
       "tests/test_python_gpu_distribution.py"
     ],
-    "src/core/gpu/ams_amg_kernels.cuh": [
+    "packages/radia-gpu/native/ams_amg_kernels.cuh": [
       "tests/test_radia_gpu_contract.py",
       "tests/test_gpu_sparse_entry.py"
     ],
-    "src/core/gpu/csr_pcg_cuda.cuh": [
+    "packages/radia-gpu/native/csr_pcg_cuda.cuh": [
       "tests/test_radia_gpu_contract.py",
       "tests/test_gpu_sparse_entry.py"
     ],
-    "src/core/gpu/csr_pcg_host.hpp": [
+    "packages/radia-gpu/native/csr_pcg_host.hpp": [
       "tests/test_radia_gpu_contract.py",
       "tests/test_gpu_sparse_entry.py"
     ],
-    "src/core/gpu/csr_pcg_python.cpp": [
+    "packages/radia-gpu/native/csr_pcg_python.cpp": [
       "tests/test_radia_gpu_contract.py",
       "tests/test_gpu_sparse_entry.py"
     ],
-    "src/core/gpu/csr_pcg_python_cuda.cu": [
+    "packages/radia-gpu/native/csr_pcg_python_cuda.cu": [
       "tests/test_radia_gpu_contract.py",
       "tests/test_gpu_sparse_entry.py"
     ],
-    "src/core/gpu/resident_amg_cuda.cu": [
+    "packages/radia-gpu/native/resident_amg_cuda.cu": [
       "tests/test_radia_gpu_contract.py",
       "tests/test_gpu_sparse_entry.py"
     ],
-    "src/core/gpu/resident_amg_host.hpp": [
+    "packages/radia-gpu/native/resident_amg_host.hpp": [
       "tests/test_radia_gpu_contract.py",
       "tests/test_gpu_sparse_entry.py"
     ],
-    "src/core/gpu/resident_amg_python.cpp": [
+    "packages/radia-gpu/native/resident_amg_python.cpp": [
       "tests/test_radia_gpu_contract.py",
       "tests/test_gpu_sparse_entry.py"
     ],
@@ -347,23 +347,23 @@
       "tests/test_radia_gpu_contract.py",
       "tests/test_gpu_sparse_entry.py"
     ],
-    "src/core/gpu/ams_core.cuh": [
+    "packages/radia-gpu/native/ams_core.cuh": [
       "tests/test_radia_gpu_contract.py",
       "tests/test_gpu_sparse_entry.py"
     ],
-    "src/core/gpu/ams_python.cpp": [
+    "packages/radia-gpu/native/ams_python.cpp": [
       "tests/test_radia_gpu_contract.py",
       "tests/test_gpu_sparse_entry.py"
     ],
-    "src/core/gpu/ams_python_cuda.cu": [
+    "packages/radia-gpu/native/ams_python_cuda.cu": [
       "tests/test_radia_gpu_contract.py",
       "tests/test_gpu_sparse_entry.py"
     ],
-    "src/core/gpu/snapshot.hpp": [
+    "packages/radia-gpu/native/snapshot.hpp": [
       "tests/test_radia_gpu_contract.py",
       "tests/test_gpu_sparse_entry.py"
     ],
-    "src/radia/hdiv_gpu.py": [
+    "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py": [
       "tests/test_hdiv_gpu_workflow.py",
       "tests/test_hdiv_gpu_build_contract.py",
       "tests/test_hdiv_gpu_mesh_integration.py",
@@ -371,7 +371,7 @@
       "tests/test_hdiv_device_evaluation_contract.py",
       "tests/test_hdiv_device_charge_map_contract.py"
     ],
-    "src/core/gpu/hdiv/": [
+    "packages/radia-gpu/native/hdiv/": [
       "tests/test_hdiv_gpu_build_contract.py",
       "tests/test_hdiv_device_gram_contract.py",
       "tests/test_hdiv_device_evaluation_contract.py",

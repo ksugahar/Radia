@@ -9,12 +9,13 @@ import re
 import sys
 import threading
 
-# Versions live only in project.optional-dependencies.gpu / installed METADATA.
+# Versions live only in project.dependencies / installed METADATA.
 _LIBRARIES = (
     ("nvidia-nvjitlink-cu12", ("libnvJitLink.so.12",)),
     ("nvidia-cuda-runtime-cu12", ("libcudart.so.12",)),
     ("nvidia-cublas-cu12", ("libcublasLt.so.12", "libcublas.so.12")),
     ("nvidia-cusparse-cu12", ("libcusparse.so.12",)),
+    ("nvidia-cufft-cu12", ("libcufft.so.11",)),
     ("nvidia-cusolver-cu12", ("libcusolver.so.11",)),
 )
 _lock = threading.Lock()
@@ -22,8 +23,9 @@ _handles = []
 _identity = None
 
 
-def _pins():
-    requirements = metadata.requires("radia") or ()
+def _pins(requirements=None):
+    if requirements is None:
+        requirements = metadata.requires("radia-gpu") or ()
     result = {}
     for package, _ in _LIBRARIES:
         matches = [re.match(re.escape(package) + r"==([0-9.]+)(?:\s*;|$)", line)
