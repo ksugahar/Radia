@@ -287,6 +287,7 @@ def build_plan(
             "server_selftests": sorted(_launchable(catalog)),
             "run_mcp_response_tests": True,
             "integration_tests": ["tests/mcp_integration"],
+            "repository_tests": _repository_tests(changed, full=True),
         }
 
     sources = _test_sources()
@@ -400,6 +401,7 @@ def build_plan(
             path.startswith("tests/mcp_server/") for path in changed
         ),
         "integration_tests": _integration_tests(changed),
+        "repository_tests": _repository_tests(changed),
     }
 
 
@@ -475,6 +477,74 @@ def _integration_tests(changed: list[str]) -> list[str]:
         selected.add(INVERSE_CONTRACT)
     if any(path.endswith(".msh") for path in changed):
         selected.add("tests/mcp_integration/test_repo_msh_assets.py")
+    return sorted(selected)
+
+
+TIER_MANIFEST = "tests/test_tier_manifest.json"
+REPOSITORY_TEST_TRIGGERS = {
+    TIER_MANIFEST,
+    "tests/conftest.py",
+    "tools/ci_precheck.py",
+    "packages/radia-mcp/tools/select_ci_tests.py",
+}
+
+
+def _mcp_profile_repository_tests() -> list[str]:
+    """Tier-manifest ``mcp`` tests that live outside the MCP test folders.
+
+    The manifest is the single list: these files need radia-mcp, so the
+    standalone CPU wheel lanes never run them and this lane must.
+    """
+    manifest = REPO_ROOT / TIER_MANIFEST
+    if not manifest.is_file():
+        return []
+    paths = json.loads(manifest.read_text(encoding="utf-8"))["profiles"]["mcp"]["paths"]
+    return sorted(
+        path for path in paths
+        if not path.startswith(("tests/mcp_server/", "tests/mcp_integration/"))
+    )
+
+
+def _radia_package(path: str) -> str | None:
+    """``src/radia/axifem/x.py`` -> ``radia.axifem``; ``src/radia/maglev.py`` -> ``radia.maglev``."""
+    if not (path.startswith("src/radia/") and path.endswith(".py")):
+        return None
+    head = path.removeprefix("src/radia/").split("/", 1)[0].removesuffix(".py")
+    return None if head == "__init__" else f"radia.{head}"
+
+
+def _repository_tests(changed: list[str], *, full: bool = False) -> list[str]:
+    """Select the mcp-profile tests kept in the repository ``tests/`` tree.
+
+    A test runs when it changed, when it imports a changed radia_mcp family or
+    radia subpackage, or when the shared selection inputs changed.
+    """
+    tests = _mcp_profile_repository_tests()
+    if full or any(path in REPOSITORY_TEST_TRIGGERS or path.startswith(".github/workflows/radia-mcp")
+                   for path in changed):
+        return tests
+    families = {
+        path.removeprefix(SOURCE_PREFIX).split("/", 1)[0]
+        for path in changed if path.startswith(SOURCE_PREFIX)
+    }
+    if "common" in families:
+        return tests
+    markers = {f"radia_mcp.{family}" for family in families}
+    markers |= {name for path in changed if (name := _radia_package(path))}
+    selected = set()
+    for test in tests:
+        directory_conftest = str(Path(test).parent.as_posix()) + "/conftest.py"
+        if test in changed or directory_conftest in changed:
+            selected.add(test)
+            continue
+        source = REPO_ROOT / test
+        if not source.is_file():
+            # The manifest names it; a missing file must fail in pytest, not vanish here.
+            selected.add(test)
+            continue
+        text = source.read_text(encoding="utf-8")
+        if any(re.search(r"\b" + re.escape(marker) + r"\b", text) for marker in markers):
+            selected.add(test)
     return sorted(selected)
 
 

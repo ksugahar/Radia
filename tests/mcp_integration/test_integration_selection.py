@@ -56,3 +56,31 @@ def test_domain_changes_keep_moved_contracts():
 
 def test_full_audit_includes_integration():
     assert SELECTOR.build_plan([], full=True)["integration_tests"] == ["tests/mcp_integration"]
+
+
+def _manifest_repository_tests():
+    import json
+    paths = json.loads((ROOT / "tests/test_tier_manifest.json").read_text(encoding="utf-8"))
+    return sorted(path for path in paths["profiles"]["mcp"]["paths"]
+                  if not path.startswith(("tests/mcp_server/", "tests/mcp_integration/")))
+
+
+def test_full_audit_runs_every_mcp_profile_test_outside_the_mcp_folders():
+    expected = _manifest_repository_tests()
+    assert expected, "tier manifest mcp profile lists no repository tests"
+    assert SELECTOR.build_plan([], full=True)["repository_tests"] == expected
+
+
+@pytest.mark.parametrize("changed, selected, unselected", [
+    ("packages/radia-mcp/src/radia_mcp/force/gates.py",
+     "tests/test_maglev_force_result.py", "tests/axifem/test_p2_curved_magsta.py"),
+    ("src/radia/axifem/__init__.py",
+     "tests/axifem/test_axisymmetric_boundary_operators.py", "tests/test_maglev_force_result.py"),
+])
+def test_repository_tests_follow_their_imports(changed, selected, unselected):
+    plan = SELECTOR.build_plan([changed])["repository_tests"]
+    assert selected in plan and unselected not in plan, plan
+
+
+def test_unrelated_changes_select_no_repository_tests():
+    assert SELECTOR.build_plan(["docs/README.md"])["repository_tests"] == []

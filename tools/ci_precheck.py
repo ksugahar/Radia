@@ -234,10 +234,12 @@ def _mcp_checks(plan, steps, output):
             or not isinstance(selection.get("package_tests"), list)
             or not selection["package_tests"]
             or not isinstance(selection.get("integration_tests"), list)
+            or not isinstance(selection.setdefault("repository_tests", []), list)
             or type(selection.get("run_mcp_response_tests")) is not bool
             or not isinstance(selection.get("server_selftests"), list)):
         raise ValueError("invalid MCP selection: refusing an empty or malformed test plan")
-    for field, prefix in (("package_tests", "tests"), ("integration_tests", "tests/mcp_integration")):
+    for field, prefix in (("package_tests", "tests"), ("integration_tests", "tests/mcp_integration"),
+                          ("repository_tests", "tests")):
         for value in selection[field]:
             if (not isinstance(value, str) or "\\" in value or ":" in value.split("::", 1)[0]
                     or value.startswith("/") or ".." in value.split("/")
@@ -296,6 +298,13 @@ def _mcp_checks(plan, steps, output):
         _run("MCP package test boundary",
              [sys.executable, "packages/radia-mcp/tools/check_package_test_boundary.py",
               "--scratch-root", str(artifacts / "boundary-scratch")], env, steps)
+    if selection["repository_tests"]:
+        # Tier-manifest mcp tests outside the MCP folders: they need radia-mcp,
+        # so the standalone CPU wheel lanes skip them. Root conftest applies.
+        _run("MCP selected repository tests",
+             [sys.executable, "-m", "pytest", "-v", "-ra", *selection["repository_tests"]],
+             dict(integration_source.source_environment(ROOT, env), RADIA_TEST_INSTALLED_WHEEL="1"),
+             steps)
     return selection
 
 
