@@ -224,7 +224,12 @@ struct FlatEvaluationBuilder {
         using namespace radia_hmatrix_cuda;
         const auto nq=in.at(0).points,nd=in[0].dofs;
         Buffer<int> invalid;
-        auto upload=[&](auto& buffer,const auto& values,const char* payload,bool resident){buffer.upload(values);const auto bytes=checkedProduct(values.size(),sizeof(values[0]));
+        auto upload=[&](auto& buffer,const auto& values,const char* payload,bool resident){
+            constexpr std::size_t chunkSize=(std::size_t(1)<<20)/sizeof(values[0]);
+            buffer.allocate(values.size());
+            for(std::size_t offset=0;offset<values.size();offset+=chunkSize)
+                buffer.uploadChunk(values.data()+offset,offset,std::min(chunkSize,values.size()-offset));
+            const auto bytes=checkedProduct(values.size(),sizeof(values[0]));
             transfer(payload,"H2D",bytes);if(!resident)transientBytes+=bytes;};
         auto scratch=[&](auto& buffer,std::size_t count){buffer.allocate(count);transientBytes+=checkedProduct(count,sizeof(*buffer.data));};
         upload(invalid,HostVector<int>{0},"evaluation_invalid_flag",false);
@@ -334,7 +339,7 @@ inline void validateFlatEvaluation(const FlatEvaluationGroups& groups){
     }
     if(covered!=points)throw std::invalid_argument("Evaluation points must cover each material point once");
     if(triples>count)throw std::invalid_argument("Flat mass triples exceed the checked int CUB item count");
-    std::vector<unsigned char> seen(points,0);
+    std::vector<bool> seen(points,false);
     for(const auto& in:groups)for(int q:in.elementPoints){if(q<0||std::size_t(q)>=points||seen[q])throw std::invalid_argument("Evaluation points must cover each material point once");seen[q]=1;}
 }
 // CUB scratch of FlatEvaluationBuilder, queried with null storage (no allocation).
