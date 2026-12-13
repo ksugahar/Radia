@@ -295,8 +295,12 @@ def project_root():
 # Auto-markers
 # Enable device cases only in the explicit device lane.
 def pytest_addoption(parser):
-    parser.addoption("--radia-gpu-device", action="store_true",
-                     help="include Radia GPU device cases")
+    # The validation conftest also exposes this hook. A combined tier shares
+    # one parser, so it must register the switch only once.
+    if not getattr(parser, "_radia_gpu_device_registered", False):
+        parser.addoption("--radia-gpu-device", action="store_true",
+                         help="include Radia GPU device cases")
+        parser._radia_gpu_device_registered = True
 # ---------------------------------------------------------------
 def pytest_collection_modifyitems(config, items):
     """Add markers based on test location."""
