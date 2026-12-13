@@ -98,7 +98,7 @@ CPP_SDK_PREREQUISITES = """
 The SDK directory ships inside the Cubit install:
 
 ```
-Windows:  C:\\Program Files\\Coreform Cubit 2026.8private-runtime-path
+Windows:  C:\\Program Files\\Coreform Cubit 2026.12private-runtime-path
 Linux:    /opt/Coreform-Cubit-2026.8/SDK/
 ```
 
@@ -112,7 +112,7 @@ The SDK's top-level `CMakeLists.txt` needs to find Cubit and Qt6.
 The canonical pattern (taken from the components example) is:
 
 ```cmake
-set(Cubit_DIR "C:/Program Files/Coreform Cubit 2026.8/cmake"
+set(Cubit_DIR "C:/Program Files/Coreform Cubit 2026.12/cmake"
     CACHE PATH "Cubit cmake config dir")
 set(Qt6_DIR   "<compatible-Qt6-install>/lib/cmake/Qt6"
     CACHE PATH "Qt6 cmake config dir")

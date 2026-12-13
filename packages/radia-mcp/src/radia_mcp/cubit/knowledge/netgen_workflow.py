@@ -338,7 +338,7 @@ the mixed mesh is promoted.  This prevents a good mixed topology package from
 being accidentally paired with a GUI run, stale batch script, or undocumented
 nonzero exit.
 
-Record the Cubit 2026.8 console binary (`cubitx.exe` on Windows) and use
+Record the Cubit 2026.12 console binary (`cubitx.exe` on Windows) and use
 that same binary for the installed-version probe and batch export.
 
 Slot346 adds the downstream solver-route manifest.  A mixed Cubit
@@ -396,9 +396,9 @@ consume the package.  A stale legacy sidecar schema or a missing schema id
 should fail even when the sidecar filename and counts still match the parsed
 `.vol`.
 
-### Coreform Cubit 2026.8 feature routing
+### Coreform Cubit 2026.12 feature routing
 
-Use the Cubit 2026.8 headless runtime for the active route. Record the
+Use the Cubit 2026.12 headless runtime for the active route. Record the
 runtime version, exact command and output evidence before qualifying
 anisotropic tetrahedral meshing, cohesive element generation, Tetra10/Tri6 Jacobian
 metrics, or 64-bit Exodus IDs. The supported Python 3.12 runtime is part
@@ -605,7 +605,7 @@ multi-material blocks share an internal face.  Use Cubit's
 `get_relatives("surface", sid, "volume")` or equivalent inventory to separate
 external boundary surfaces from material interfaces before FEM/BEM coupling.
 
-Use Coreform Cubit 2026.8 for the live headless route. Record the actual
+Use Coreform Cubit 2026.12 for the live headless route. Record the actual
 version and the console binary used for the export. Archive the measured
 element quality before promoting the mesh downstream.
 
@@ -858,7 +858,7 @@ mesh = Mesh(vol_path)
 
 ## Requirements
 
-- Coreform Cubit 2026.8, a worker Python with the fork NGSolve and a Radia wheel that ships `radia.cubit_to_netgen`
+- Coreform Cubit 2026.8 or newer, a worker Python with the fork NGSolve and a Radia wheel that ships `radia.cubit_to_netgen`
 - NGSolve 6.2.2608 to load the `.vol` (the snapshot is 6.2.2608); curved
   pyramids need its runtime with the apex clamp and the base-edge blend
   (see "Curved pyramids")
@@ -1274,7 +1274,7 @@ Fix: Use system Python with CUBIT_PATH environment variable.
      System Python with CUBIT_PATH can access BOTH Cubit API and NGSolve.
 
      # Step 1: Set CUBIT_PATH
-     set CUBIT_PATH="C:/Program Files/Coreform Cubit 2026.8/bin"
+     set CUBIT_PATH="C:/Program Files/Coreform Cubit 2026.12/bin"
 
      # Step 2: Run with system Python (which has NGSolve installed)
      python my_script.py
@@ -1322,7 +1322,7 @@ cubit.init(['cubit', '-nojournal', '-batch'])
 **Wrong import order** (causes DLL conflict):
 ```python
 import sys
-sys.path.append("C:/Program Files/Coreform Cubit 2026.8/bin")
+sys.path.append("C:/Program Files/Coreform Cubit 2026.12/bin")
 import cubit                      # Loads Cubit's bundled VTK DLLs
 import ngsolve                    # FAILS - Netgen can't initialize
 ```
