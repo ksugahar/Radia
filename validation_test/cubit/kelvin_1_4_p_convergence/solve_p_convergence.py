@@ -26,18 +26,13 @@ import argparse
 import json
 import math
 import os
-import sys
 import time
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(THIS_DIR, "..", "..", "..", "src", "radia",
-                                 "panels"))
 
 
 def solve_at_order(vol_path, order, mu_r=100.0, H0=1.0, R_kelvin=0.20):
     """Solve Omega-reduced + Kelvin and return Hz at origin."""
-    if "calc_common" in sys.modules:
-        del sys.modules["calc_common"]
     from ngsolve import (Mesh, H1, Periodic, BilinearForm, LinearForm,
                          GridFunction, CoefficientFunction, BND,
                          x, y, z,
@@ -59,9 +54,6 @@ def solve_at_order(vol_path, order, mu_r=100.0, H0=1.0, R_kelvin=0.20):
         raise RuntimeError(f"{vol_path}: the .vol does not pair kelvin_int with kelvin_ext; "
                            "export it with the Kelvin pairs")
     print(f"  Kelvin pairs in .vol: {len(mesh.ngmesh.GetIdentifications())}")
-
-    # Curve the mesh for high-order geometry
-    mesh.Curve(order)
 
     # Build Periodic FES with combined Dirichlet:
     #   GND       -- always (Kelvin centre = "infinity")
@@ -85,9 +77,7 @@ def solve_at_order(vol_path, order, mu_r=100.0, H0=1.0, R_kelvin=0.20):
     # Material coefficient functions -- use the canonical helpers from
     # radia.kelvin_source so we exactly match the reference
     # 3D_sphere_with_Kelvin.py setup.
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__),
-                                     "..", "..", "..", "src", "radia"))
-    from kelvin_source import (KelvinPermeabilityFactor, BuildMaterialCoefficientFunction)
+    from radia.kelvin_source import (KelvinPermeabilityFactor, BuildMaterialCoefficientFunction)
     mu_kelvin_factor = KelvinPermeabilityFactor(center=tuple(offset), radius=R_kelvin, coefficient=True)
     mu_cf = BuildMaterialCoefficientFunction(
         mesh, mu0, mu_kelvin_factor,

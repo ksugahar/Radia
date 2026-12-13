@@ -1,4 +1,4 @@
-"""Mixed element Netgen export through Cubit 2025.12."""
+"""Mixed element Netgen export through Cubit 2026.12."""
 
 from cubit_helpers import (
     export_vol,
@@ -22,14 +22,17 @@ def test_mixed_tet_hex_blocks_export_and_load():
     cubit.cmd("volume 2 size 0.5")
     cubit.cmd("mesh volume 2")
 
-    cubit.cmd("block 1 add hex all in volume 1")
+    cubit.cmd("block 1 add volume 1")
     cubit.cmd('block 1 name "hex_region"')
-    cubit.cmd("block 2 add tet all in volume 2")
+    cubit.cmd("block 2 add volume 2")
     cubit.cmd('block 2 name "tet_region"')
     cubit.cmd("block 3 add face all in surface all")  # mixed tri/quad boundary
     cubit.cmd('block 3 name "boundary"')
 
-    expected = len(cubit.get_block_hexes(1)) + len(cubit.get_block_tets(2))
+    n_hex = cubit.get_hex_count()
+    n_tet = cubit.get_tet_count()
+    assert n_hex > 0 and n_tet > 0
+    expected = n_hex + n_tet
     mesh = load_ngsolve_mesh(export_vol(cubit, "mixed", order=2))
     assert mesh.ne == expected
     assert set(mesh.GetMaterials()) == {"hex_region", "tet_region"}

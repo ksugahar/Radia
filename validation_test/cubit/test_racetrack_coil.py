@@ -59,10 +59,6 @@ racetrack_methods = [
         "mesh volume 1",
         "block 1 add volume 1",
         'block 1 name "coil"',
-        'sideset 1 add surface 2',
-        'sideset 1 name "source"',
-        'sideset 2 add surface 3',
-        'sideset 2 name "sink"',
     ]),
     ("native_torus_racetrack", [
         # Simpler approximation: just use native torus + webcut to make C-shape
@@ -78,10 +74,6 @@ racetrack_methods = [
         "mesh volume 1",
         "block 1 add volume 1",
         'block 1 name "coil"',
-        'sideset 1 add surface 2',
-        'sideset 1 name "source"',
-        'sideset 2 add surface 3',
-        'sideset 2 name "sink"',
     ]),
 ]
 

@@ -2,18 +2,23 @@
 
 `mixed_cylinder_o2.jou` produces `tests/fixtures/cubit/mixed_cylinder_o2.vol.gz`; `tet_sphere_o2.jou` is a
 second order-2 case with no committed fixture.
-Run each journal in a separate empty directory through the radia-mcp export worker. The worker
-plays the journal in headless Coreform Cubit 2026.8 and converts the mesh with Radia's
-`radia.cubit_to_netgen`; its Python must hold the Radia wheel and the matching NGSolve fork
-(`RADIA_CUBIT_WORKER_PYTHON`, else the calling interpreter; `RADIA_CUBIT_BIN` names Cubit's bin folder):
+Run each journal in a separate empty directory with external CPython
+3.12, the Radia wheel, and matching Netgen/NGSolve. Add the
+`validation_test/cubit` directory to the Python module search path for the
+validation helper. Playback writes `model.cub5` in the working directory.
 
-```powershell
-python -c "from radia_mcp.cubit import export_runner; print(export_runner.run_export('mixed_cylinder_o2.jou', 'order2.vol', 2)['status'])"
+```python
+from cubit_helpers import init_cubit
+from radia import cubit_to_netgen
+
+cubit = init_cubit()
+if not cubit.cmd('playback "/path/to/mixed_cylinder_o2.jou"'):
+    raise RuntimeError("Cubit journal playback failed")
+cubit_to_netgen.Save("model.cub5", "order2.vol", order=2)
 ```
 
-For the sphere, substitute `tet_sphere_o2.jou`. The worker runs in the folder of `order2.vol`, so
-each journal saves the input as `model.cub5` there, and the worker writes `order2.vol` with geometry
-order 2 and its companion `order2.vol.json`. Keep the companion with the validation record.
+For the sphere, substitute `tet_sphere_o2.jou`. Keep the companion
+`order2.vol.json` with the validation record.
 Compress the .vol bytes directly for consumers that expect .vol.gz. The committed fixture was made
 with the earlier `export vol` command plugin, which has been removed.
 
@@ -22,5 +27,5 @@ with the earlier `export vol` command plugin, which has been removed.
 | Mixed cylinder | Radius 1 m, height 2 m | 111 hex, 729 tet, 37 pyramid |
 | Tet sphere | Radius 1 m | 231 tet |
 
-Read the exported geometry at its stored order. Compare the cylinder with volume 2π and area 6π,
-and the sphere with volume 4π/3 and area 4π.
+Read the exported geometry at its stored order. Compare the cylinder with volume 2ﾏ and area 6ﾏ,
+and the sphere with volume 4ﾏ/3 and area 4ﾏ.
