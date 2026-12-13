@@ -3,7 +3,7 @@ Test Netgen mesh construction patterns with NGSolve integration.
 
 This test requires NGSolve to be installed in the system Python.
 It covers the NGSolve-side mesh behavior used after radia.cubit_to_netgen
-writes a .vol file from Cubit 2025.12.
+writes a .vol file from Cubit 2026.12.
 
 Run with system Python (not Cubit Python):
   python tests/test_netgen_with_ngsolve.py

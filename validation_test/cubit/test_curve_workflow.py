@@ -1,4 +1,4 @@
-"""Cubit 2025.12 -> radia.cubit_to_netgen -> NGSolve high-order workflow."""
+"""Cubit 2026.12 -> radia.cubit_to_netgen -> NGSolve high-order workflow."""
 
 import math
 
@@ -23,7 +23,7 @@ def test_cylinder_export_vol_orders_have_reasonable_geometry():
     cubit.cmd("volume all scheme tetmesh")
     cubit.cmd("volume all size 0.2")
     cubit.cmd("mesh volume all")
-    cubit.cmd("block 1 add tet all")
+    cubit.cmd("block 1 add volume 1")
     cubit.cmd('block 1 name "domain"')
     cubit.cmd("block 2 add tri all")
     cubit.cmd('block 2 name "boundary"')

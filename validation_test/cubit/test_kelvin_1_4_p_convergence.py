@@ -19,10 +19,7 @@ examples -> validation_test promotion target.  Runs:
        - Hz at p=2 within +/-1.5% of analytical 3 / (mu_r + 2) * H0
        - Hz at p=3 within +/-1.0% of analytical
 
-This test is the regression guard for the ANCHOR-DETERMINISTIC fix in
-`_add_kelvin_cubit_reduction` (`radia_mcp.cubit.kelvin`,
-2026-04-25) and the `subtract WITHOUT keep + recreate` workaround for
-Cubit 2025.3's `subtract ... keep` bug.
+The fixture uses deterministic copy-mesh anchors and subtracts without keep.
 """
 
 import json

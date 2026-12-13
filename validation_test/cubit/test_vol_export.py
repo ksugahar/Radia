@@ -1,4 +1,4 @@
-"""Netgen export tests for the Coreform Cubit 2025.12 command path."""
+"""Netgen export tests for the Coreform Cubit 2026.12 command path."""
 
 import pytest
 from ngsolve import H1, TaskManager
@@ -23,13 +23,13 @@ def test_basic_tet_export_loads_in_ngsolve():
     cubit.cmd("volume 1 scheme tetmesh")
     cubit.cmd("volume 1 size 0.5")
     cubit.cmd("mesh volume 1")
-    cubit.cmd("block 1 add tet all")
+    cubit.cmd("block 1 add volume 1")
     cubit.cmd('block 1 name "solid"')
-    cubit.cmd("block 2 add tri all in surface all")
-    cubit.cmd('block 2 name "boundary"')
+    cubit.cmd("sideset 1 add surface all")
+    cubit.cmd('sideset 1 name "boundary"')
 
     mesh = load_ngsolve_mesh(export_vol(cubit, "brick", order=1))
-    assert mesh.ne == len(cubit.get_block_tets(1))
+    assert mesh.ne == cubit.get_tet_count()
     assert tuple(mesh.GetMaterials()) == ("solid",)
     assert "boundary" in tuple(mesh.GetBoundaries())
     assert H1(mesh, order=1).ndof > 0
@@ -45,12 +45,12 @@ def test_multiple_material_blocks_survive_export():
     cubit.cmd("volume all scheme tetmesh")
     cubit.cmd("volume all size 0.5")
     cubit.cmd("mesh volume all")
-    cubit.cmd("block 1 add tet all in volume 1")
+    cubit.cmd("block 1 add volume 1")
     cubit.cmd('block 1 name "region1"')
-    cubit.cmd("block 2 add tet all in volume 2")
+    cubit.cmd("block 2 add volume 2")
     cubit.cmd('block 2 name "region2"')
-    cubit.cmd("block 3 add tri all in surface all")
-    cubit.cmd('block 3 name "boundary"')
+    cubit.cmd("sideset 1 add surface all")
+    cubit.cmd('sideset 1 name "boundary"')
 
     mesh = load_ngsolve_mesh(export_vol(cubit, "two_regions", order=1))
     assert set(mesh.GetMaterials()) == {"region1", "region2"}

@@ -48,7 +48,7 @@ def test_mesh_element_blocks_do_not_cross_contaminate():
     cubit = init_cubit()
     _mesh_brick(cubit)
 
-    cubit.cmd("block 1 add volume 1")
+    cubit.cmd("block 1 add tet all")
     cubit.cmd('block 1 name "solid"')
     cubit.cmd("block 2 add tri all")
     cubit.cmd('block 2 name "boundary"')
@@ -58,6 +58,7 @@ def test_mesh_element_blocks_do_not_cross_contaminate():
     assert len(cubit.get_block_tets(2)) == 0
     assert len(cubit.get_block_tris(2)) > 0
 
+    cubit.cmd("block 1 add volume 1")
     mesh = load_ngsolve_mesh(export_vol(cubit, "element_blocks", order=1))
     assert mesh.ne == cubit.get_tet_count()
 
