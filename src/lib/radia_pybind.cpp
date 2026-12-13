@@ -32,6 +32,7 @@
 #include <pybind11/stl.h>
 #include <pybind11/functional.h>
 #include <pybind11/complex.h>
+#include "rad_hdiv_lattice_fft.h"
 
 #include <algorithm>
 #include <vector>
@@ -3564,6 +3565,42 @@ PYBIND11_MODULE(_radia_pybind, m) {
         .def("ApplySymmetric", [](RadHACApKChargeGramDerivative& s,F64Array a){auto x=to_1d_vector<double>(a,"x");std::vector<double>y((size_t)s.GetNDOF());{py::gil_scoped_release release;s.MatVecSym(x,y);}return to_numpy_1d(y);},py::arg("x"))
         .def_property_readonly("stats", [](const RadHACApKChargeGramDerivative& s){const auto&v=s.GetStats();py::dict d;d["n_lowrank"]=v.n_lowrank;d["n_dense"]=v.n_dense;d["max_rank"]=v.max_rank;d["n_leaves"]=v.n_leaves;d["n_dof"]=v.n_dof;d["compression"]=v.compression;d["build_time"]=v.build_time;d["memory_mb"]=v.memory_mb;return d;});
 
+#ifdef RADIA_BLAS_MKL
+    using LatticeFft = radia_hdiv::LatticeFft;
+    py::class_<LatticeFft>(m, "_LatticeChargeGram")
+        .def(py::init([](std::array<std::size_t, 3> logical, std::size_t charges,
+                         const std::vector<std::array<std::size_t, 5>>& indices,
+                         F64Array values, std::size_t byteLimit, py::function generator) {
+            const auto coefficients = to_1d_vector<double>(values, "scatter coefficients");
+            if (indices.size() != coefficients.size())
+                throw std::invalid_argument("Scatter index and coefficient counts differ");
+            std::vector<LatticeFft::ChargeWeight> weights;
+            weights.reserve(indices.size());
+            for (std::size_t i = 0; i < indices.size(); ++i) {
+                const auto& index = indices[i];
+                weights.push_back({index[0], index[1], {index[2], index[3], index[4]}, coefficients[i]});
+            }
+            return std::make_unique<LatticeFft>(logical, charges, weights, byteLimit,
+                [&](std::size_t a, std::size_t b, const auto& shape, auto& kernel) {
+                    auto values = to_1d_vector<double>(
+                        generator(a, b, shape).template cast<F64Array>(), "lattice generator");
+                    if (values.size() != kernel.size())
+                        throw std::invalid_argument("Lattice generator size differs from padded grid");
+                    std::copy(values.begin(), values.end(), kernel.begin());
+                });
+        }))
+        .def("matvec_sym", [](LatticeFft& self, F64Array input) {
+            const auto charge = to_1d_vector<double>(input, "charge");
+            std::vector<double> result(charge.size());
+            {
+                py::gil_scoped_release release;
+                self.Apply(charge, result);
+            }
+            py::array_t<double> output(result.size());
+            std::copy(result.begin(), result.end(), output.mutable_data());
+            return output;
+        });
+#endif
     py::class_<RadHACApKChargeGram, std::shared_ptr<RadHACApKChargeGram>>(m, "_ChargeGramHMatrix")
         .def("set_image_rotations",
              [](RadHACApKChargeGram& self, F64Array angles_a) {
@@ -4177,6 +4214,21 @@ PYBIND11_MODULE(_radia_pybind, m) {
              }, py::arg("x"),
              "G_sym q -- machine-symmetric H-matvec (upper-triangular leaves define both triangles). "
              "Symmetry removes ACA transpose mismatch; positive-semidefinite certification remains a separate contract.")
+#ifdef RADIA_BLAS_MKL
+        .def("_FillLatticeKernel", [](const RadHACApKChargeGram& self, int target,
+                                      int source, int stride, F64Array output) {
+            if (output.ndim() != 1 || stride <= 0 || source < 0 ||
+                output.size() > (std::numeric_limits<int>::max() - source) / stride)
+                throw std::invalid_argument("Invalid lattice generator range");
+            auto* values = output.mutable_data();
+            py::gil_scoped_release release;
+            for (py::ssize_t i = 0; i < output.size(); ++i) {
+                const int column = source + static_cast<int>(i) * stride;
+                values[i] = self.GetInteractionMatrixElement(std::min(target, column),
+                                                              std::max(target, column));
+            }
+        })
+#endif
         .def("entry", &RadHACApKChargeGram::GetInteractionMatrixElement, py::arg("i"), py::arg("j"),
              "Charge-Gram entry G[i,j] from the analytic / polytope / high-order kernel.")
         .def("raw_symmetric_quadratic_form", [](const RadHACApKChargeGram& s, F64Array x_a) {

@@ -1,0 +1,195 @@
+#ifndef RAD_HDIV_LATTICE_FFT_H
+#define RAD_HDIV_LATTICE_FFT_H
+
+#ifdef RADIA_BLAS_MKL
+#include <mkl_dfti.h>
+
+#include <algorithm>
+#include <array>
+#include <complex>
+#include <cstddef>
+#include <limits>
+#include <mutex>
+#include <stdexcept>
+#include <vector>
+
+namespace radia_hdiv {
+
+class LatticeFft {
+    using Complex = std::complex<double>;
+
+    struct Plans {
+        DFTI_DESCRIPTOR_HANDLE forward = nullptr;
+        DFTI_DESCRIPTOR_HANDLE backward = nullptr;
+        ~Plans()
+        {
+            if (forward) DftiFreeDescriptor(&forward);
+            if (backward) DftiFreeDescriptor(&backward);
+        }
+    };
+
+public:
+    static constexpr std::size_t channels = 20;
+
+    struct ChargeWeight {
+        std::size_t channel;
+        std::size_t charge;
+        std::array<std::size_t, 3> anchor;
+        double weight;
+    };
+
+    // Generator fills a zeroed, row-major padded kernel for target minus source offsets.
+    template<class Generator>
+    LatticeFft(std::array<std::size_t, 3> logical, std::size_t charges,
+               const std::vector<ChargeWeight>& scatter, std::size_t byteLimit,
+               Generator generate)
+        : charges_(charges)
+    {
+        for (std::size_t axis = 0; axis < 3; ++axis) {
+            if (!logical[axis] || logical[axis] > std::size_t(std::numeric_limits<MKL_LONG>::max()) / 2)
+                throw std::invalid_argument("Lattice FFT axis exceeds the DFTI integer range");
+            padded_[axis] = 2 * logical[axis] - 1;
+        }
+        const auto planes = Multiply(padded_[0], padded_[1]);
+        realSize_ = Multiply(planes, padded_[2]);
+        frequencySize_ = Multiply(planes, padded_[2] / 2 + 1);
+        if (realSize_ > std::size_t(std::numeric_limits<MKL_LONG>::max()))
+            throw std::invalid_argument("Lattice FFT strides exceed the DFTI integer range");
+
+        const auto symbolCount = Multiply(channels * (channels + 1) / 2, frequencySize_);
+        const auto workCount = Multiply(channels, frequencySize_);
+        const auto complexBytes = Multiply(Add(symbolCount, Multiply(2, workCount)), sizeof(Complex));
+        const auto realBytes = Multiply(realSize_, sizeof(double));
+        const auto scatterBytes = Multiply(scatter.size(), sizeof(IndexedWeight));
+        if (Add(Add(complexBytes, realBytes), scatterBytes) > byteLimit)
+            throw std::runtime_error("Lattice FFT allocation exceeds its byte budget");
+        for (const auto& item : scatter) {
+            if (item.channel >= channels || item.charge >= charges || !std::isfinite(item.weight))
+                throw std::invalid_argument("Invalid lattice charge weight");
+            for (std::size_t axis = 0; axis < 3; ++axis) {
+                if (item.anchor[axis] >= logical[axis])
+                    throw std::invalid_argument("Lattice charge anchor is outside the logical grid");
+            }
+        }
+
+        Configure(plans_.forward, false);
+        Configure(plans_.backward, true);
+        real_.resize(realSize_);
+        symbol_.resize(symbolCount);
+        input_.resize(workCount);
+        output_.resize(workCount);
+        weights_.reserve(scatter.size());
+        for (const auto& item : scatter) {
+            const auto& a = item.anchor;
+            weights_.push_back({item.channel, item.charge,
+                (a[0] * padded_[1] + a[1]) * padded_[2] + a[2], item.weight});
+        }
+        std::sort(weights_.begin(), weights_.end(), [](const auto& a, const auto& b) {
+            return a.channel < b.channel;
+        });
+        for (std::size_t a = 0, pair = 0; a < channels; ++a) {
+            for (std::size_t b = a; b < channels; ++b, ++pair) {
+                std::fill(real_.begin(), real_.end(), 0.0);
+                generate(a, b, padded_, real_);
+                Check(DftiComputeForward(plans_.forward, real_.data(),
+                                         symbol_.data() + pair * frequencySize_));
+            }
+        }
+    }
+
+    void Apply(const std::vector<double>& charge, std::vector<double>& result)
+    {
+        if (charge.size() != charges_ || result.size() != charges_)
+            throw std::invalid_argument("Lattice FFT charge vector has the wrong length");
+        std::lock_guard lock(mutex_);
+        for (std::size_t a = 0, k = 0; a < channels; ++a) {
+            std::fill(real_.begin(), real_.end(), 0.0);
+            for (; k < weights_.size() && weights_[k].channel == a; ++k) {
+                const auto& term = weights_[k];
+                real_[term.index] += term.weight * charge[term.charge];
+            }
+            Check(DftiComputeForward(plans_.forward, real_.data(),
+                                     input_.data() + a * frequencySize_));
+        }
+        std::fill(output_.begin(), output_.end(), Complex{});
+        for (std::size_t a = 0, pair = 0; a < channels; ++a) {
+            auto* y = output_.data() + a * frequencySize_;
+            for (std::size_t b = a; b < channels; ++b, ++pair) {
+                const auto* kernel = symbol_.data() + pair * frequencySize_;
+                const auto* x = input_.data() + b * frequencySize_;
+                for (std::size_t f = 0; f < frequencySize_; ++f)
+                    y[f] += kernel[f] * x[f];
+                if (a != b) {
+                    auto* transpose = output_.data() + b * frequencySize_;
+                    const auto* source = input_.data() + a * frequencySize_;
+                    for (std::size_t f = 0; f < frequencySize_; ++f)
+                        transpose[f] += std::conj(kernel[f]) * source[f];
+                }
+            }
+        }
+        std::fill(result.begin(), result.end(), 0.0);
+        for (std::size_t a = 0, k = 0; a < channels; ++a) {
+            Check(DftiComputeBackward(plans_.backward,
+                                      output_.data() + a * frequencySize_, real_.data()));
+            for (; k < weights_.size() && weights_[k].channel == a; ++k) {
+                const auto& term = weights_[k];
+                result[term.charge] += term.weight * real_[term.index];
+            }
+        }
+    }
+
+private:
+    struct IndexedWeight {
+        std::size_t channel, charge, index;
+        double weight;
+    };
+
+    static std::size_t Add(std::size_t a, std::size_t b)
+    {
+        if (b > std::numeric_limits<std::size_t>::max() - a)
+            throw std::overflow_error("Lattice FFT allocation size overflow");
+        return a + b;
+    }
+
+    static std::size_t Multiply(std::size_t a, std::size_t b)
+    {
+        if (a && b > std::numeric_limits<std::size_t>::max() / a)
+            throw std::overflow_error("Lattice FFT allocation size overflow");
+        return a * b;
+    }
+
+    static void Check(MKL_LONG status)
+    {
+        if (status != DFTI_NO_ERROR)
+            throw std::runtime_error(DftiErrorMessage(status));
+    }
+
+    void Configure(DFTI_DESCRIPTOR_HANDLE& descriptor, bool backward) const
+    {
+        const MKL_LONG dimensions[] = {MKL_LONG(padded_[0]), MKL_LONG(padded_[1]), MKL_LONG(padded_[2])};
+        const auto complexLast = dimensions[2] / 2 + 1;
+        const MKL_LONG realStrides[] = {0, dimensions[1] * dimensions[2], dimensions[2], 1};
+        const MKL_LONG complexStrides[] = {0, dimensions[1] * complexLast, complexLast, 1};
+        Check(DftiCreateDescriptor(&descriptor, DFTI_DOUBLE, DFTI_REAL, 3, dimensions));
+        Check(DftiSetValue(descriptor, DFTI_PLACEMENT, DFTI_NOT_INPLACE));
+        Check(DftiSetValue(descriptor, DFTI_CONJUGATE_EVEN_STORAGE, DFTI_COMPLEX_COMPLEX));
+        Check(DftiSetValue(descriptor, DFTI_INPUT_STRIDES, backward ? complexStrides : realStrides));
+        Check(DftiSetValue(descriptor, DFTI_OUTPUT_STRIDES, backward ? realStrides : complexStrides));
+        if (backward)
+            Check(DftiSetValue(descriptor, DFTI_BACKWARD_SCALE, 1.0 / double(realSize_)));
+        Check(DftiCommitDescriptor(descriptor));
+    }
+
+    std::size_t charges_;
+    std::array<std::size_t, 3> padded_{};
+    std::size_t realSize_ = 0, frequencySize_ = 0;
+    Plans plans_;
+    std::vector<IndexedWeight> weights_;
+    std::vector<double> real_;
+    std::vector<Complex> symbol_, input_, output_;
+    std::mutex mutex_;
+};
+
+} // namespace radia_hdiv
+#endif
+#endif
