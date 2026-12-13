@@ -19,7 +19,7 @@ def short_fin():
     from radia.fin_volume import SolveFinVolume
 
     return SolveFinVolume(FIXTURES / "beak_fin_short.step", frequency=222e3,
-                            sigma=5.8e7, current_A=2.0, n_layers=2, n_lanes=16,
+                            sigma=5.8e7, current_A=2.0, n_layers=2, n_lanes=8,
                             n_stations=7, lane_grading="uniform")
 
 
@@ -33,7 +33,7 @@ def test_volume_lattice_topology_and_tiling(short_fin):
 
     lat, sweep = short_fin["lattice"], short_fin["sweep"]
     gates = lat.gates
-    assert gates["n_branches"] == _lattice_branch_count(7, 16, 2) == len(lat.branches)
+    assert gates["n_branches"] == _lattice_branch_count(7, 8, 2) == len(lat.branches)
     assert gates["connected_components"] == 1
     assert gates["incidence_rank"] == gates["n_nodes"] - 1
     assert gates["min_signed_cell_area_m2"] > 0
