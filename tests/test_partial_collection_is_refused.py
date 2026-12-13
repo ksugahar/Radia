@@ -73,8 +73,11 @@ def test_a_partial_directory_run_is_available_but_has_to_be_named():
     use it, and those stay loud -- the opt-out only says the missing files
     are expected, never that the run is sound.
     """
-    out = _pytest(["tests", "--collect-only", "-q"], broken="ngsolve",
-                  allow_partial=True)
+    # Keep the directory request and the real pinned-import failure. One
+    # collectable file suffices to exercise the opt-in and its warning.
+    out = _pytest(["tests", "--collect-only", "-q", "-o",
+                   f"python_files={pathlib.Path(NAMED_FILE).name}"],
+                  broken="ngsolve", allow_partial=True)
     assert "PARTIAL RUN" in out.stdout, (out.stdout + out.stderr)[-2000:]
     assert "ngsolve" in out.stdout
     assert "would be skipped" not in out.stdout + out.stderr
