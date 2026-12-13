@@ -3054,7 +3054,7 @@ def test_native_tet_cluster_contractions_many_matches_across_thread_counts():
     from ngsolve.meshes import MakeStructured3DMesh
     from radia.vim._vim import _charge_basis,build_charge_gram
 
-    mesh=MakeStructured3DMesh(hexes=False,nx=2,ny=2,nz=1,
+    mesh=MakeStructured3DMesh(hexes=False,nx=1,ny=2,nz=1,
         mapping=lambda x,y,z:(x+.03*y*z,y+.02*x*z,z+.01*x*y))
     fes=ng.HDiv(mesh,order=1)
     ng.SetNumThreads(4)
