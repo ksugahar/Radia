@@ -3567,7 +3567,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
 #ifdef RADIA_BLAS_MKL
     using LatticeFft = radia_hdiv::LatticeFft;
-    py::class_<LatticeFft>(m, "_LatticeChargeGram")
+    py::class_<LatticeFft, std::shared_ptr<LatticeFft>>(m, "_LatticeChargeGram")
         .def(py::init([](std::array<std::size_t, 3> logical, std::size_t charges,
                          const std::vector<std::array<std::size_t, 5>>& indices,
                          F64Array values, std::size_t byteLimit, py::function generator) {
@@ -3580,7 +3580,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                 const auto& index = indices[i];
                 weights.push_back({index[0], index[1], {index[2], index[3], index[4]}, coefficients[i]});
             }
-            return std::make_unique<LatticeFft>(logical, charges, weights, byteLimit,
+            return std::make_shared<LatticeFft>(logical, charges, weights, byteLimit,
                 [&](std::size_t a, std::size_t b, const auto& shape, auto& kernel) {
                     auto values = to_1d_vector<double>(
                         generator(a, b, shape).template cast<F64Array>(), "lattice generator");
@@ -3594,7 +3594,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
             std::vector<double> result(charge.size());
             {
                 py::gil_scoped_release release;
-                self.Apply(charge, result);
+                self.Apply(charge, result.data(), result.size());
             }
             py::array_t<double> output(result.size());
             std::copy(result.begin(), result.end(), output.mutable_data());
@@ -3602,6 +3602,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
         });
 #endif
     py::class_<RadHACApKChargeGram, std::shared_ptr<RadHACApKChargeGram>>(m, "_ChargeGramHMatrix")
+#ifdef RADIA_BLAS_MKL
+        .def("_configure_lattice_fft", &RadHACApKChargeGram::ConfigureLatticeFft)
+#endif
         .def("set_image_rotations",
              [](RadHACApKChargeGram& self, F64Array angles_a) {
                  self.SetImageRotations(to_1d_vector<double>(angles_a, "image_rot_angle"));
@@ -4575,6 +4578,27 @@ PYBIND11_MODULE(_radia_pybind, m) {
              },
               py::arg("x"), py::arg("symmetric") = true,
               "Apply the configured B^T G B operator in C++ without resending sparse topology.")
+        .def("apply_configured_demag_block",
+             [](RadHACApKChargeGram& s, F64Array x) {
+                 if (x.ndim() != 2 || x.shape(0) != s.ConfiguredNFace())
+                     throw std::invalid_argument("Expected a (state DOF, column) array");
+                 py::array_t<double> result({x.shape(0), x.shape(1)});
+                 const auto* input = x.data();
+                 auto* output = result.mutable_data();
+                 const auto dofs = x.shape(0), columns = x.shape(1);
+                 std::vector<double> source(dofs), target(dofs);
+                 {
+                     py::gil_scoped_release release;
+                     for (py::ssize_t column = 0; column < columns; ++column) {
+                         for (py::ssize_t row = 0; row < dofs; ++row)
+                             source[row] = input[row * columns + column];
+                         s.ApplyConfiguredDemag(source.data(), target.data(), true);
+                         for (py::ssize_t row = 0; row < dofs; ++row)
+                             output[row * columns + column] = target[row];
+                     }
+                 }
+                 return result;
+             }, py::arg("x"), "Apply B^T G B to a block of state columns.")
         .def("apply_configured_geometry_mass",
              [](RadHACApKChargeGram& s, F64Array x_a) {
                  auto input = x_a.request();

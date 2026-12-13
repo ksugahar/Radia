@@ -465,7 +465,7 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
                      newton_continuation=1, newton_reuse_tangent_steps=1,
                      newton_cg_x0=False, newton_compensated_memory_mb=0, gram_backend="hmat",
                      exact_dense_memory_mb=None, _operator_cache=None,
-                     hex_glpair_n=None, hex_glpair_affine_n=None):
+                     hex_glpair_n=None, hex_glpair_affine_n=None, _lattice_byte_limit=None):
     """HDiv-type VIM soft-iron demag solve (the +N physical material system).
 
     ``leaf=64`` is the production ChargeGram H-matrix default. It is
@@ -764,7 +764,8 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
                               image_cyclic=image_cyclic,
                               image_cyclic_alternating=image_cyclic_alternating,
                               cyclic_periodic_boundaries=cyclic_periodic_boundaries,
-                              hex_glpair_n=hex_glpair_n, hex_glpair_affine_n=hex_glpair_affine_n)
+                              hex_glpair_n=hex_glpair_n, hex_glpair_affine_n=hex_glpair_affine_n,
+                              lattice_byte_limit=_lattice_byte_limit)
     # {region: [H_low, H_high]} where the table's M = B/mu0 - H falls, else None.
     result["bh_table_falling_magnetization"] = bh_falling_magnetization
     if linear_recoil_pm:
@@ -787,7 +788,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
                       image_cyclic=None, image_cyclic_alternating=False,
                       cyclic_periodic_boundaries=None,
                       hex_glpair_n=None, hex_glpair_affine_n=None,
-                      newton_compensated_memory_mb=0):
+                      newton_compensated_memory_mb=0, lattice_byte_limit=None):
     """BDM1/BDM2 HDiv soft-iron demag solve.  The order-p charge-Gram demag operator N = B^T G B is
     a VALID demag operator since the per-element change-of-basis fix (2026-06-28,
     [[hdiv-highorder-material-solve-wrong]]): eig(M_mass^-1 N) in [0,1] and the material solve p-converges
@@ -930,20 +931,28 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
          periodic_slave_dofs) = _hdiv_space_with_image_constraints(
             mesh, order, image_planes, cyclic_periodic_boundaries)
         t_before_charge_gram = time.perf_counter()
-        B, H, M_mass = build_charge_gram(
-            fes, eps=eff_eps, leafsize=leaf, eta=eta,
-            far_quad=eff_far, ho_far_factor=eff_hofar,
-            curve_order=(int(curve_order) if curve_order is not None else None),
-            curve_gauss=int(curve_gauss), nonlinear=bh_table is not None,
-            image_masks=image_masks, image_signs=image_signs,
-            image_rot_angle=image_rot_angle,
-            excluded_boundaries=cyclic_periodic_boundaries,
-            gram_backend=gram_backend,
-            exact_dense_memory_mb=exact_dense_memory_mb,
-            hex_glpair_n=hex_glpair_n, hex_glpair_affine_n=hex_glpair_affine_n,
-            _materialize_mass=False)
+        if lattice_byte_limit is not None:
+            from ._lattice import _build_lattice_charge_gram
+
+            B, H, M_mass = _build_lattice_charge_gram(
+                fes, lattice_byte_limit, configured=True,
+            )
+            charge_build_timings = {}
+        else:
+            B, H, M_mass = build_charge_gram(
+                fes, eps=eff_eps, leafsize=leaf, eta=eta,
+                far_quad=eff_far, ho_far_factor=eff_hofar,
+                curve_order=(int(curve_order) if curve_order is not None else None),
+                curve_gauss=int(curve_gauss), nonlinear=bh_table is not None,
+                image_masks=image_masks, image_signs=image_signs,
+                image_rot_angle=image_rot_angle,
+                excluded_boundaries=cyclic_periodic_boundaries,
+                gram_backend=gram_backend,
+                exact_dense_memory_mb=exact_dense_memory_mb,
+                hex_glpair_n=hex_glpair_n, hex_glpair_affine_n=hex_glpair_affine_n,
+                _materialize_mass=False)
+            charge_build_timings = dict(getattr(build_charge_gram, "last_timings", {}) or {})
         t_after_charge_gram = time.perf_counter()
-        charge_build_timings = dict(getattr(build_charge_gram, "last_timings", {}) or {})
         n_face = fes.ndof
         n_el = mesh.GetNE(ng.VOL)
         n_charge = B.shape[0]

@@ -3,6 +3,7 @@
  * this file supplies only the HDiv kernel hooks (coordinates = face centroids, entry = the
  * charge-cluster Coulomb sum N[i][j] = sum_a sum_b B[a][i] G[a][b] B[b][j]). */
 #include "rad_hacapk_hdiv.h"
+#include "rad_hdiv_lattice_fft.h"
 #include "rad_parallel.h"
 extern "C" {
 #include "../ext/HACApK/cHACApK_cpp.h"
@@ -8706,6 +8707,8 @@ void RadHACApKChargeGram::ExtractCoordinates()
 
 bool RadHACApKChargeGram::BuildHMatrix(const RadHACApKParams& params)
 {
+    if (m_latticeFft)
+        throw std::logic_error("Cannot replace a configured lattice FFT with HACApK");
     return RadHACApKBase::BuildHMatrix(params);
 }
 
@@ -8805,9 +8808,21 @@ void RadHACApKChargeGram::ComputeChargeSigma()
     m_sigmaActive = true;
 }
 
+#ifdef RADIA_BLAS_MKL
+void RadHACApKChargeGram::ConfigureLatticeFft(std::shared_ptr<radia_hdiv::LatticeFft> lattice)
+{
+    if (m_latticeFft || m_sigmaActive || !lattice || !m_operatorChargeConfigured ||
+        lattice->Charges() != static_cast<std::size_t>(m_n))
+        throw std::invalid_argument("Lattice FFT requires compatible unbuilt charge geometry");
+    m_latticeFft = std::move(lattice);
+}
+#endif
+
 void RadHACApKChargeGram::MatVecSym(const std::vector<double>& x,
                                     std::vector<double>& y)
 {
+    if (m_latticeFft)
+        y.resize(static_cast<std::size_t>(m_n));
     if (!m_exactDenseNormalizedGram.empty()) {
         if (x.size() != static_cast<std::size_t>(m_n) || !m_sigmaActive)
             throw std::runtime_error("MatVecSym: invalid exact dense Gram state");
@@ -8819,6 +8834,12 @@ void RadHACApKChargeGram::MatVecSym(const std::vector<double>& x,
 void RadHACApKChargeGram::MatVecSym(const std::vector<double>& x, double* y,
                                     std::size_t output_size)
 {
+#ifdef RADIA_BLAS_MKL
+    if (m_latticeFft) {
+        m_latticeFft->Apply(x, y, output_size);
+        return;
+    }
+#endif
     if (m_sigmaActive &&
         (x.size() < static_cast<std::size_t>(m_n) ||
          output_size < static_cast<std::size_t>(m_n) || !y))
@@ -8853,9 +8874,9 @@ void RadHACApKChargeGram::MatVecSym(const std::vector<double>& x, double* y,
 void RadHACApKChargeGram::MatVecSymMany(const std::vector<double>& x,
                                         int nrhs, std::vector<double>& y)
 {
-    if (!m_exactDenseNormalizedGram.empty()) {
+    if (m_latticeFft || !m_exactDenseNormalizedGram.empty()) {
         if (nrhs < 1 || x.size() != (size_t)nrhs*m_n)
-            throw std::invalid_argument("MatVecSymMany: exact dense batch shape mismatch");
+            throw std::invalid_argument("MatVecSymMany: Gram batch shape mismatch");
         y.assign(x.size(), 0.0);
         std::vector<double> one_x((size_t)m_n), one_y;
         for (int rhs = 0; rhs < nrhs; ++rhs) {
@@ -9133,6 +9154,8 @@ RadHACApKChargeGram::DiagnoseSymmetricLeafQuadratics(
 double RadHACApKChargeGram::BuildExactDenseNormalizedGram(
     std::size_t maximum_bytes)
 {
+    if (m_latticeFft)
+        throw std::logic_error("Cannot replace a configured lattice FFT with a dense Gram");
     if (!m_sigmaActive || (int)m_chargeSigmaInv.size() != m_n) {
         // An explicit exact-dense request deliberately bypasses HACApK.  Set
         // up the same immutable charge geometry and diagonal normalization as
@@ -9173,9 +9196,9 @@ void RadHACApKChargeGram::MatVecSymManyConfigured(
 {
     if (component < 0 || component >= m_operatorChargeComponents)
         throw std::out_of_range("MatVecSymManyConfigured: component out of range");
-    if (!m_exactDenseNormalizedGram.empty()) {
+    if (m_latticeFft || !m_exactDenseNormalizedGram.empty()) {
         if (nrhs < 1 || x.size() != (size_t)nrhs*m_n)
-            throw std::invalid_argument("MatVecSymManyConfigured: exact dense batch shape mismatch");
+            throw std::invalid_argument("MatVecSymManyConfigured: Gram batch shape mismatch");
         const bool masked = respect_constraints &&
             m_operatorConstrained.size() == (size_t)m_operatorNFace &&
             m_operatorChargeConfigured;
@@ -10970,6 +10993,8 @@ bool RadHACApKChargeGram::RestoreGeometryMassMatrix()
 std::function<void(const std::vector<double>&,std::vector<double>&)>
 RadHACApKChargeGram::MakeCompensatedDemag(std::size_t maximum_bytes) const
 {
+    if (m_latticeFft)
+        throw std::logic_error("Compensated HACApK arithmetic is unavailable for lattice FFT");
     if (!m_operatorChargeConfigured || !maximum_bytes || maximum_bytes>(std::size_t(512)<<20))
         throw std::invalid_argument("Compensated demag needs configured geometry and budget in (0,512 MiB]");
     const auto n=static_cast<std::size_t>(m_n),faces=static_cast<std::size_t>(m_operatorNFace);

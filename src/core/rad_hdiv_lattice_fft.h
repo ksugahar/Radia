@@ -97,9 +97,11 @@ public:
         }
     }
 
-    void Apply(const std::vector<double>& charge, std::vector<double>& result)
+    std::size_t Charges() const { return charges_; }
+
+    void Apply(const std::vector<double>& charge, double* result, std::size_t size)
     {
-        if (charge.size() != charges_ || result.size() != charges_)
+        if (charge.size() != charges_ || size != charges_ || !result)
             throw std::invalid_argument("Lattice FFT charge vector has the wrong length");
         std::lock_guard lock(mutex_);
         for (std::size_t a = 0, k = 0; a < channels; ++a) {
@@ -127,7 +129,7 @@ public:
                 }
             }
         }
-        std::fill(result.begin(), result.end(), 0.0);
+        std::fill_n(result, size, 0.0);
         for (std::size_t a = 0, k = 0; a < channels; ++a) {
             Check(DftiComputeBackward(plans_.backward,
                                       output_.data() + a * frequencySize_, real_.data()));
