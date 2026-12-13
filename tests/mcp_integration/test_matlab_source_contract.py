@@ -59,12 +59,12 @@ def test_root_readme_publishes_separate_cpu_and_gpu_ownership():
     import tomllib
 
     metadata = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
-    gpu_requirements = [Requirement(value) for value in metadata["project"]["optional-dependencies"]["gpu"]]
-    assert gpu_requirements
-    for requirement in gpu_requirements:
-        assert requirement.marker is not None, requirement
-        assert requirement.marker.evaluate({"sys_platform": "linux"}), requirement
-        assert not requirement.marker.evaluate({"sys_platform": "win32"}), requirement
+    assert "gpu" not in metadata["project"]["optional-dependencies"]
+    companion = tomllib.loads((root / "packages/radia-gpu/pyproject.toml").read_text(encoding="utf-8"))
+    requirements = {requirement.name: requirement for requirement in
+                    map(Requirement, companion["project"]["dependencies"])}
+    assert str(requirements["radia"].specifier) == "==" + metadata["project"]["version"]
+    assert str(requirements["nvidia-cufft-cu12"].specifier) == "==11.3.3.41"
     distribution_ci = json.loads((root / "tools/ci_distribution_manifest.json").read_text(encoding="utf-8"))
     assert distribution_ci["lanes"]["radia-simulink-release"]["status"] == "paused"
     assert "Build.ps1 -MatlabMexOnly" not in readme

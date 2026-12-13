@@ -11,7 +11,7 @@ import re
 import yaml
 
 FORBIDDEN = re.compile(r'(?i)(?:matlab(?:engine)?|mexcuda|nvcc|simulink|cuda|cmake|msbuild|cl\.exe|build\.ps1)')
-OWNERS = {'radia', 'radia-simulink', 'radia-mcp', 'shared'}
+OWNERS = {'radia', 'radia-simulink', 'radia-mcp', 'radia-gpu', 'shared'}
 DENIED_IMPORTS = {'matlab', 'cupy', 'torch', 'ngsolve', 'netgen', 'cubit', '_radia_pybind'}
 
 

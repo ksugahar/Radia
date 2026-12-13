@@ -175,9 +175,11 @@ def ci():
         project = tomllib.loads((ROOT / "packages/radia-gpu/pyproject.toml").read_text(encoding="utf-8"))["project"]
         cuda_pins = [line.split(";", 1)[0].strip() for line in project["dependencies"] if line.startswith("nvidia-")]
         checked(python, "tools/ci_fork_wheels.py", "install")
+        mkl = checked(python, "-I", "-c", "from importlib.metadata import version; print(version('mkl'))",
+                      capture_output=True, text=True).stdout.strip()
         checked(python, "-m", "pip", "install", "pytest", "wheel", "setuptools>=77", "cmake",
-                "ninja", "mkl-devel>=2026,<2027", "pybind11", "build", "twine", *cuda_pins,
-                "h5py>=3.10", "numpy", "scipy", "threadpoolctl", "mkl>=2026,<2027", "intel-cmplr-lib-rt>=2026,<2027")
+                "ninja", f"mkl-devel=={mkl}", "pybind11", "build", "twine", *cuda_pins,
+                "h5py>=3.10", "numpy", "scipy", "threadpoolctl", "intel-cmplr-lib-rt>=2026,<2027")
         checked(python, "-m", "pip", "check")
         admission = scratch / "admission.json"
         admission.write_text(json.dumps({"source_sha": source, "owner": "GPU agreement CI",
