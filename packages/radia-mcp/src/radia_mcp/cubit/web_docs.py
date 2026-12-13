@@ -57,7 +57,7 @@ def github_token() -> str | None:
 			return tok.strip()
 	try:
 		r = subprocess.run(
-			["gh", "auth", "token"],
+			["gh", "auth", "token"], stdin=subprocess.DEVNULL,
 			capture_output=True, text=True, timeout=5, check=False,
 		)
 	except (FileNotFoundError, subprocess.TimeoutExpired, OSError):

@@ -46,3 +46,22 @@ def test_check_vol_and_doctor_do_not_import_ngsolve_in_process(tmp_path):
         "print(sorted(m for m in ('radia', 'ngsolve', 'netgen') if m in sys.modules and m not in before))\n"
     )
     assert _run(code) == "[]"
+
+
+def test_cubitc_never_inherits_the_protocol_stdin(monkeypatch, tmp_path):
+    """cubitc without input must get DEVNULL, not the stdio server's stdin pipe."""
+    from radia_mcp.cubit import session
+
+    seen = []
+
+    def fake_run(cmd, **kwargs):
+        seen.append(kwargs)
+        return subprocess.CompletedProcess(cmd, 0, '{"jsonrpc": "2.0", "id": 1, "result": "2026.12"}\n', "")
+
+    monkeypatch.setattr(session.subprocess, "run", fake_run)
+    s = session.CubitSession.__new__(session.CubitSession)
+    s._client, s._port, s._key = tmp_path / "cubitc", 1, "k"
+    assert s.rpc("cubit.get_version") == "2026.12"
+    s.python("print(1)")
+    assert seen[0].get("stdin") is subprocess.DEVNULL and "input" not in seen[0]
+    assert seen[1].get("input") == "print(1)" and "stdin" not in seen[1]

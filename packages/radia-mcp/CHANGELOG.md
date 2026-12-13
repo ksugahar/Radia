@@ -12,6 +12,8 @@ crystallized as its own package.
   `cubit_exec`.  The Cubit locator file is loaded on its own,
   `cubit_check_vol` runs `python -m radia.vol_check` in a child process, and
   `cubit_doctor` only checks that the modules are installed.
+  `cubitc` children get a closed stdin instead of the protocol pipe, which
+  hung the readiness probe under MCP (direct calls never showed it).
 
 - Add `radia_mcp.radia_ngsolve.hdiv_energy_pod`, the reduced-order workflow on
   Radia's prepared nonlinear HDiv operator: kH secant snapshots, the
