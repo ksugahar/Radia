@@ -47,7 +47,7 @@ ChargeBudget chargeBudget(const radia_hmatrix_cuda::FlatBlock& block,const FlatI
          <<ChargeBudget::names[k]<<" = "<<b.bytes[k]<<" bytes";throw std::runtime_error(m.str());}
     return b;
 }
-radia_hmatrix_cuda::FlatBlock flatBlock(const FlatInput& input);
+radia_hmatrix_cuda::FlatBlock flatBlock(const FlatInput& input,bool canonical=false);
 __device__ inline void pointHostAddresses(std::size_t index,std::size_t cellEnd,std::size_t cellStride,
     std::size_t faceStride,std::size_t& host,std::size_t& local,bool& surface) {
     surface=index>=cellEnd;
@@ -289,7 +289,7 @@ public:
 };
 }
 namespace {
-radia_hmatrix_cuda::FlatBlock flatBlock(const FlatInput& input){
+radia_hmatrix_cuda::FlatBlock flatBlock(const FlatInput& input,bool canonical){
     radia_hmatrix_cuda::FlatBlock block;
     block.cells.assign(input.cells.begin(),input.cells.end());block.faces.assign(input.faces.begin(),input.faces.end());
     block.host.assign(input.host.begin(),input.host.end());block.kind.assign(input.kind.begin(),input.kind.end());
@@ -317,7 +317,7 @@ radia_hmatrix_cuda::FlatBlock flatBlock(const FlatInput& input){
         for(std::size_t i=0;i<rows.size();i+=4)out.push_back({{rows[i],rows[i+1],rows[i+2]},rows[i+3]});};
     rule(input.tet,block.tet);rule(input.tri,block.tri);rule(input.tetLow,block.tetLow);rule(input.triLow,block.triLow);
     block.images=radia_hmatrix_cuda::flatImageRows(input.imageMasks,input.imageSigns,input.imageAngles);
-    block.validate();return block;
+    if(canonical)block.validateHex();else block.validate();return block;
 }
 }
 void acaDiagnosticLeaf(const radia_hmatrix_cuda::HostVector<double>& diagonal,const radia_hmatrix_cuda::HostVector<double>& outer,double eps,int maxRank,int& rank,int& status,int& steps){
@@ -368,6 +368,36 @@ struct LatticePlan {
         return bytes;
     }
 };
+
+// Canonical hosts follow the Cartesian decoder and reference monomial order.
+__global__ void latticeHosts(double* cells,double* faces,int* first,int* count,
+                             int* hosts,int* expo,int width,int nx,int ny,int nz,double pitch)
+{
+    const int i=int(blockIdx.x*blockDim.x+threadIdx.x);
+    if(i>=4*width)return;
+    const int family=i/width,offset=i%width;
+    const int d[3]={offset/(ny*nz),(offset/nz)%ny,offset%nz};
+    const int dimensions[3]={nx,ny,nz};
+    const int monomials=family==0?8:4,nodes=family==0?27:9;
+    const int start=family==0?8*offset:8*width+4*(i-width);
+    first[i]=start;count[i]=monomials;
+    for(int a=0;a<monomials;++a){
+        hosts[start+a]=i;
+        expo[3*(start+a)]=a%2;
+        expo[3*(start+a)+1]=(a/2)%2;
+        expo[3*(start+a)+2]=family==0?a/4:0;
+    }
+    double* row=family==0?cells+81*std::size_t(offset):faces+27*std::size_t(i-width);
+    for(int node=0;node<nodes;++node){
+        int reference=node;
+        for(int axis=0;axis<3;++axis){
+            const int displacement=d[axis]<=dimensions[axis]/2?d[axis]:d[axis]-dimensions[axis];
+            double local=0.;
+            if(family==0||axis!=family-1){local=0.5*(reference%3);reference/=3;}
+            row[3*node+axis]=-pitch*displacement+pitch*local;
+        }
+    }
+}
 
 __global__ void latticeWork(HexWork* work, std::size_t width,
                             int first, int second, int blockSize)
@@ -451,8 +481,8 @@ class CudaLatticeCharge final : public LatticeChargeOperator, public ResidentCha
 
 public:
     CudaLatticeCharge(const FlatBlock& block, const std::array<int, 3>& dimensions,
-                      std::size_t count, const HostVector<LatticeWeight>& weights,
-                      std::size_t budget)
+                      double pitch, std::size_t count, const int* scatterIndices,
+                      const double* scatterValues, std::size_t scatterSize, std::size_t budget)
         : number(count)
     {
         check(cudaGetDevice(&device));
@@ -460,20 +490,14 @@ public:
             if (n <= 0 || n % 2 == 0) throw std::invalid_argument("Invalid padded lattice dimensions");
             width = checkedProduct(width, std::size_t(n));
         }
-        if (width > std::size_t(INT_MAX) / 20 || !number || weights.empty() ||
-            block.cellCount() != width || block.faceCount() != 3 * width ||
-            block.charges() != latticeChannels * width)
+        if (width > std::size_t(INT_MAX) / 20 || !number || !scatterSize ||
+            !std::isfinite(pitch) || pitch <= 0)
             throw std::invalid_argument("Invalid canonical lattice HEX payload");
-        for (const auto& w : weights) {
-            if (w.channel >= latticeChannels || w.charge >= number || w.index >= width ||
-                !std::isfinite(w.value))
-                throw std::invalid_argument("Invalid lattice scatter term");
-        }
         frequencies = (width / dimensions[2]) * (dimensions[2] / 2 + 1);
         const auto complexBytes = checkedProduct((latticePairs + 2 * latticeChannels) * frequencies,
                                                  sizeof(cufftDoubleComplex));
         auto base = flatSum(complexBytes, checkedProduct(flatSum(width, checkedProduct(2, number)), sizeof(double)));
-        base = flatSum(base, checkedProduct(weights.size(), sizeof(LatticeWeight)));
+        base = flatSum(base, checkedProduct(scatterSize, sizeof(LatticeWeight)));
         // The canonical HEX host tables include the native outer far quadrature.
         const auto nOut = block.ruleOut.size();
         const auto outPoints = checkedProduct(checkedProduct(nOut, nOut), nOut);
@@ -502,8 +526,23 @@ public:
             checkFft(cufftSetStream(handle, stream.value), "bind lattice FFT stream");
             checkFft(cufftSetWorkArea(handle, workspace.data), "bind lattice FFT workspace");
         }
-        scatter.upload(weights);
-        ledger.push_back({"lattice_scatter", "H2D", weights.size() * sizeof(LatticeWeight)});
+        scatter.allocate(scatterSize);
+        constexpr std::size_t chunkSize = (std::size_t(1) << 20) / sizeof(LatticeWeight);
+        HostVector<LatticeWeight> chunk(std::min(chunkSize,scatterSize));
+        for(std::size_t offset=0;offset<scatterSize;offset+=chunk.size()){
+            const auto length=std::min(chunk.size(),scatterSize-offset);
+            for(std::size_t i=0;i<length;++i){
+                const auto* indices=scatterIndices+3*(offset+i);
+                const double weight=scatterValues[offset+i];
+                if(indices[0]<0||indices[0]>=latticeChannels||indices[1]<0||
+                   std::size_t(indices[1])>=number||indices[2]<0||
+                   std::size_t(indices[2])>=width||!std::isfinite(weight))
+                    throw std::invalid_argument("Invalid lattice scatter term");
+                chunk[i]={std::size_t(indices[0]),std::size_t(indices[1]),std::size_t(indices[2]),weight};
+            }
+            scatter.uploadChunk(chunk.data(),offset,length);
+        }
+        ledger.push_back({"lattice_scatter", "H2D", scatterSize * sizeof(LatticeWeight)});
         real.allocate(width);
         charges.allocate(number);
         result.allocate(number);
@@ -517,7 +556,16 @@ public:
         auto record = [this](const char* payload, const char* direction, std::size_t bytes) {
             ledger.push_back({payload, direction, bytes});
         };
-        prepared.prepareHosts(block, stream.value, record, launches, invalid);
+        prepared.cells.allocate(81*width);prepared.faces.allocate(81*width);
+        prepared.first.allocate(4*width);prepared.count.allocate(4*width);
+        prepared.chargeHost.allocate(20*width);prepared.exponents.allocate(60*width);
+        prepared.invalid.upload(HostVector<int>{0});record("hex_invalid_flag","H2D",sizeof(int));
+        latticeHosts<<<blocks(4*width),latticeThreads,0,stream.value>>>(
+            prepared.cells.data,prepared.faces.data,prepared.first.data,prepared.count.data,
+            prepared.chargeHost.data,prepared.exponents.data,int(width),
+            dimensions[0],dimensions[1],dimensions[2],pitch);
+        check(cudaGetLastError());++launches;
+        prepared.finishHosts(block,width,3*width,stream.value,record,launches,invalid);
         Buffer<HexWork> work;
         Buffer<double> directed, scratch;
         work.allocate(2 * width);
@@ -613,10 +661,12 @@ public:
 }
 
 std::shared_ptr<LatticeChargeOperator> createLatticeCharge(
-    const FlatInput& input, const std::array<int, 3>& dimensions, std::size_t count,
-    const radia_hmatrix_cuda::HostVector<LatticeWeight>& weights, std::size_t budget)
+    const FlatInput& input, const std::array<int, 3>& dimensions, double pitch,
+    std::size_t count, const int* scatterIndices, const double* scatterValues,
+    std::size_t scatterSize, std::size_t budget)
 {
-    return std::make_shared<CudaLatticeCharge>(flatBlock(input), dimensions, count, weights, budget);
+    return std::make_shared<CudaLatticeCharge>(flatBlock(input,true),dimensions,pitch,count,
+                                                scatterIndices,scatterValues,scatterSize,budget);
 }
 #endif
 

@@ -922,12 +922,20 @@ struct HexPrepared {
         prepareHosts(b,stream,record,launches,invalidCode);prepareTable(b,dense,stream,record,launches,invalidCode);}
     // Lattices, host data and far rules: everything a field evaluation reads, without the pair table.
     template<class Block,class Record>void prepareHosts(const Block& b,cudaStream_t stream,Record record,std::size_t& launches,int& invalidCode){
-        const std::size_t cellsN=b.cellCount(),facesN=b.faceCount(),hosts=cellsN+facesN;
+        const std::size_t cellsN=b.cellCount(),facesN=b.faceCount();
         HostVector<int> firstH{HostFaultAllocator<int>("hex.first")},countH{HostFaultAllocator<int>("hex.count")},globalH{HostFaultAllocator<int>("hex.global")};
         layout(b,firstH,countH,globalH,order);
         auto upload=[&](auto& buffer,const auto& v,const char* payload){if(v.empty())return;buffer.upload(v);record(payload,"H2D",checkedProduct(v.size(),sizeof(v[0])));};
         upload(cells,b.cells,"cell_q2_nodes_m");upload(faces,b.faces,"face_q2_nodes_m");upload(first,firstH,"hex_host_first");upload(count,countH,"hex_host_count");
         upload(chargeHost,globalH,"charge_host");upload(exponents,b.expo,"charge_exponents");upload(invalid,HostVector<int>{0},"hex_invalid_flag");
+        finishHosts(b,cellsN,facesN,stream,record,launches,invalidCode);
+    }
+    // Canonical lattice setup can populate the same device tables directly.
+    template<class Block,class Record>void finishHosts(const Block& b,std::size_t cellsN,std::size_t facesN,
+            cudaStream_t stream,Record record,std::size_t& launches,int& invalidCode){
+        const auto hosts=cellsN+facesN;
+        auto upload=[&](auto& buffer,const auto& values,const char* payload){
+            buffer.upload(values);record(payload,"H2D",checkedProduct(values.size(),sizeof(values[0])));};
         d.cellNodes=cells.data;d.faceNodes=faces.data;d.cells=int(cellsN);d.hosts=int(hosts);d.first=first.data;d.count=count.data;
         d.chargeHost=chargeHost.data;d.exponents=exponents.data;d.order=order;d.nearGrade=b.nearGrade;d.farInner=b.farInner;d.innerSwitch=b.innerSwitch;
         d.out=rule(b.ruleOut,b.ruleOutW);d.in=rule(b.ruleIn,b.ruleInW);d.pair=rule(b.rulePair,b.rulePairW);d.pairAffine=rule(b.rulePairAffine,b.rulePairAffineW);

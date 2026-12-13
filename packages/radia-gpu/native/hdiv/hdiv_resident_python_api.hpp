@@ -90,8 +90,9 @@ public:
     virtual std::vector<Transfer> transfers() const = 0;
 };
 std::shared_ptr<LatticeChargeOperator> createLatticeCharge(
-    const FlatInput&, const std::array<int, 3>&, std::size_t,
-    const radia_hmatrix_cuda::HostVector<LatticeWeight>&, std::size_t);
+    const FlatInput&, const std::array<int, 3>&, double pitch, std::size_t count,
+    const int* scatterIndices, const double* scatterValues, std::size_t scatterSize,
+    std::size_t budget);
 // Device field of a resident HEX solution, H in A/m per the CPU field_from_solution; probes and values cross.
 struct FieldResult {radia_hmatrix_cuda::HostVector<double> field;radia_hmatrix_cuda::HostVector<Transfer> transfers;std::size_t launches=0,ownedBytes=0,farPairs=0,exactPairs=0;std::string route,fieldRule;};
 struct Assembly {std::string route;std::size_t charges,setupBytes,launches;radia_hmatrix_cuda::HostVector<Transfer> transfers;

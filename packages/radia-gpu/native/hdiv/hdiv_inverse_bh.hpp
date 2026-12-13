@@ -29,10 +29,27 @@ struct MaterialInput {
 // P2 nodes of a curved element (corners first, NGSolve reference frame), or
 // the 27-node Q2 lattice of a HEX (node ix + 3 iy + 9 iz at xi = (ix,iy,iz)/2),
 // or the 5 vertices of a straight pyramid in NGSolve order.
+// MATLAB owns converted tables; the Python caller borrows exact, contiguous
+// arrays for the synchronous constructor, with the GIL held until it returns.
+template<class T> class EvaluationTable {
+    BoundaryVector<T> owned;
+    const T* borrowed=nullptr;
+    std::size_t count=0;
+public:
+    template<class Iterator> void assign(Iterator first,Iterator last){
+        owned.assign(first,last);borrowed=nullptr;count=0;
+    }
+    void borrow(const T* data,std::size_t size){borrowed=data;count=size;}
+    const T* data()const{return borrowed?borrowed:owned.data();}
+    std::size_t size()const{return borrowed?count:owned.size();}
+    const T* begin()const{return data();}
+    const T* end()const{return size()?data()+size():data();}
+    const T& operator[](std::size_t i)const{return data()[i];}
+};
 struct FlatEvaluationInput {
     std::size_t elements=0,local=0,rulePoints=0,classes=0,points=0,dofs=0,nodes=4;
-    BoundaryVector<double> rule,shapes,vertices;
-    BoundaryVector<int> elementClass,elementDofs,elementPoints;
+    EvaluationTable<double> rule,shapes,vertices;
+    EvaluationTable<int> elementClass,elementDofs,elementPoints;
     // Compressed periodic numbering: one element may hold both traces of an identified pair, so a DOF may repeat locally.
     bool periodicTrace=false;
 };

@@ -73,7 +73,8 @@ class PreparedHDivNonlinear:
       reserve; the error names the limiting term. ACA factor storage is
       known only after compression and is checked live where it is
       allocated. ACA leaf_size <= 4096 and max_rank <= 1024;
-    - binding host snapshot of the tables: at most 512 MiB.
+    - Python material tables are read through borrowed contiguous arrays and uploaded in
+      bounded chunks. The charge-map binding retains its snapshot checks.
     """
 
     @classmethod
@@ -1575,16 +1576,13 @@ def _lattice_charge_gram(fes, byte_limit):
 
 def _build_cuda_lattice(pitch, padded, charge_count, byte_limit, quadrature, indices, weights):
     import numpy as np
-    from radia.vim._lattice import _canonical_geometry
     from .gpu import _native
 
-    staged = _canonical_geometry(pitch, padded)
     terms = np.asarray(indices, dtype=np.int32)
     anchors = np.ravel_multi_index(terms[:, 2:].T, padded)
     scatter = np.column_stack((terms[:, :2], anchors)).astype(np.int32)
     return _native("_hdiv_cuda")._LatticeChargeGram(
-        padded, charge_count, byte_limit, staged["cell_nodes"], staged["face_nodes"],
-        staged["host"], staged["kind"], staged["expo"], quadrature, scatter,
+        padded, charge_count, byte_limit, pitch, quadrature, scatter,
         np.asarray(weights, dtype=np.float64),
     )
 

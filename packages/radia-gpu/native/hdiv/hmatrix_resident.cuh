@@ -199,6 +199,14 @@ template<class T> struct Buffer {
         const auto bytes=checkedProduct(n,sizeof(T));check(cudaGetDevice(&device));
         if(n)check(cudaMalloc(reinterpret_cast<void**>(&data),bytes));size=n;
     }
+    // Complete each pageable copy before releasing or rewriting its source chunk.
+    void uploadChunk(const T* source,std::size_t offset,std::size_t count){
+        if(offset>size||count>size-offset)
+            throw std::invalid_argument("Host staging chunk exceeds device buffer");
+        if(!count)return;
+        check(cudaMemcpy(data+offset,source,count*sizeof(T),cudaMemcpyHostToDevice));
+        check(cudaStreamSynchronize(nullptr));
+    }
     template<class Allocator>void upload(const std::vector<T,Allocator>& v){allocate(v.size());if(size){
         check(cudaMemcpy(data,v.data(),size*sizeof(T),cudaMemcpyHostToDevice));
         // Pageable H2D may return after staging but before DMA completion.

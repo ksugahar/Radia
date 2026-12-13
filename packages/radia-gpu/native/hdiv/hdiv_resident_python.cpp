@@ -37,7 +37,7 @@ template<class T>radia_hmatrix_cuda::HostVector<T> rows(Array<T> a,std::size_t w
     bytes+=count*sizeof(T);return radia_hmatrix_cuda::HostVector<T>(a.data(),a.data()+count);
 }
 radia_hdiv_bh::FlatEvaluationInput flatEvaluationInput(Array<double> rule,Array<double> shapes,Array<double> vertices,
-    Array<std::int32_t> elementClass,Array<std::int32_t> elementDofs,Array<std::int32_t> elementPoints,std::size_t dofs,std::size_t& bytes){
+    Array<std::int32_t> elementClass,Array<std::int32_t> elementDofs,Array<std::int32_t> elementPoints,std::size_t dofs){
     if(shapes.ndim()!=4||shapes.shape(3)!=3||elementDofs.ndim()!=2||elementPoints.ndim()!=2||elementClass.ndim()!=1)
         throw py::value_error("Flat evaluation tables require (classes,points,local,3) shapes and (elements,n) topology");
     radia_hdiv_bh::FlatEvaluationInput input;
@@ -49,17 +49,21 @@ radia_hdiv_bh::FlatEvaluationInput flatEvaluationInput(Array<double> rule,Array<
     if(vertices.ndim()!=2||(vertices.shape(1)!=12&&vertices.shape(1)!=15&&vertices.shape(1)!=30&&vertices.shape(1)!=81))
         throw py::value_error("Evaluation geometry requires (elements,12) affine vertices, (elements,15) pyramid vertices, (elements,30) P2 nodes or (elements,81) HEX Q2 nodes");
     input.nodes=std::size_t(vertices.shape(1))/3;
-    input.rule=rows(rule,4,bytes,"rule");input.shapes=rows(shapes,0,bytes,"shapes");input.vertices=rows(vertices,0,bytes,"vertices");
-    input.elementClass=rows(elementClass,0,bytes,"class");input.elementDofs=rows(elementDofs,0,bytes,"dofs");input.elementPoints=rows(elementPoints,0,bytes,"points");
+    if(rule.ndim()!=2||rule.shape(1)!=4)throw py::value_error("Flat evaluation rule requires four columns");
+    input.rule.borrow(rule.data(),rule.size());input.shapes.borrow(shapes.data(),shapes.size());
+    input.vertices.borrow(vertices.data(),vertices.size());
+    input.elementClass.borrow(elementClass.data(),elementClass.size());
+    input.elementDofs.borrow(elementDofs.data(),elementDofs.size());
+    input.elementPoints.borrow(elementPoints.data(),elementPoints.size());
     return input;
 }
 // Groups of one mesh: every entry takes the from_flat_tables arrays, and every group's points is the mesh total.
-radia_hdiv_bh::FlatEvaluationGroups flatEvaluationGroups(py::list tables,std::size_t dofs,std::size_t& bytes){
+radia_hdiv_bh::FlatEvaluationGroups flatEvaluationGroups(py::list tables,std::size_t dofs){
     radia_hdiv_bh::FlatEvaluationGroups groups;std::size_t points=0;
     for(py::handle item:tables){const auto d=py::reinterpret_borrow<py::dict>(item);
         auto field=[&](const char* name,auto tag){using T=decltype(tag);if(!d.contains(name)||!py::isinstance<Array<T>>(d[name]))throw py::value_error(std::string("Evaluation group requires a contiguous array ")+name);return py::cast<Array<T>>(d[name]);};
         groups.push_back(flatEvaluationInput(field("rule",double{}),field("reference_shapes",double{}),field("vertices",double{}),
-            field("element_class",std::int32_t{}),field("element_dofs",std::int32_t{}),field("element_points",std::int32_t{}),dofs,bytes));
+            field("element_class",std::int32_t{}),field("element_dofs",std::int32_t{}),field("element_points",std::int32_t{}),dofs));
         groups.back().periodicTrace=d.contains("periodic_trace")&&py::cast<bool>(d["periodic_trace"]);
         points+=groups.back().points;}
     for(auto& group:groups)group.points=points;
@@ -68,18 +72,16 @@ radia_hdiv_bh::FlatEvaluationGroups flatEvaluationGroups(py::list tables,std::si
 std::shared_ptr<radia_hdiv_bh::MaterialOperator> constructFlatMaterial(py::list tables,std::size_t dofs,py::dict lawData,const std::string& backend){
     if(backend!="gpu")throw py::value_error("Material context requires explicit backend='gpu'");
     std::size_t bytes=0;auto law=lawFromDict(lawData,bytes);
-    auto input=flatEvaluationGroups(tables,dofs,bytes);
-    py::gil_scoped_release release;
+    auto input=flatEvaluationGroups(tables,dofs);
     auto owner=radia_hdiv_bh::createFlatMaterial(input,law);return owner;
 }
 std::shared_ptr<radia_hdiv_bh::MassOperator> constructFlatMass(py::list tables,std::size_t dofs,const std::string& backend){
     if(backend!="gpu")throw py::value_error("Mass context requires explicit backend='gpu'");
-    std::size_t bytes=0;auto input=flatEvaluationGroups(tables,dofs,bytes);
-    py::gil_scoped_release release;
+    auto input=flatEvaluationGroups(tables,dofs);
     auto owner=radia_hdiv_bh::createFlatMass(input);return owner;
 }
 py::dict validateFlatTables(py::list tables,std::size_t dofs){
-    std::size_t bytes=0;const auto budget=radia_hdiv_bh::validateFlatEvaluationScope(flatEvaluationGroups(tables,dofs,bytes));
+    const auto budget=radia_hdiv_bh::validateFlatEvaluationScope(flatEvaluationGroups(tables,dofs));
     py::dict terms;for(std::size_t i=0;i<budget.count;++i)terms[radia_hdiv_bh::FlatEvaluationBudget::names[i]]=budget.bytes[i];
     py::dict out;out["schema"]="radia.hdiv-flat-material-budget.v1";out["terms"]=terms;out["total_bytes"]=budget.total();
     out["limiting_term"]=radia_hdiv_bh::FlatEvaluationBudget::names[budget.limiting()];
@@ -223,39 +225,24 @@ static py::dict publishNewton(const NewtonResult& result){
 }
 PYBIND11_MODULE(_hdiv_cuda,m) {
     py::class_<LatticeChargeOperator, std::shared_ptr<LatticeChargeOperator>>(m, "_LatticeChargeGram")
-        .def(py::init([](py::tuple padded, std::size_t count, std::size_t budget,
-                         Array<double> cells, Array<double> faces, Array<int> host,
-                         Array<int> kind, Array<int> expo, Array<double> rules,
-                         Array<int> indices, Array<double> values) {
+        .def(py::init([](py::tuple padded, std::size_t count, std::size_t budget, double pitch,
+                         Array<double> rules, Array<int> indices, Array<double> values) {
             if (padded.size() != 3 || indices.ndim() != 2 || indices.shape(1) != 3 ||
-                values.ndim() != 1 || values.size() != indices.shape(0))
+                values.ndim() != 1 || values.size() != indices.shape(0) ||
+                rules.ndim() != 1 || rules.size() > 6 * 16 * 3)
                 throw py::value_error("Invalid lattice dimensions or scatter shape");
             std::array<int, 3> dimensions{
                 padded[0].cast<int>(), padded[1].cast<int>(), padded[2].cast<int>()};
             std::size_t bytes = 0;
             FlatInput input;
             input.family = "hex";
-            input.cells = snapshot(cells, bytes);
-            input.faces = snapshot(faces, bytes);
-            input.host = snapshot(host, bytes);
-            input.kind = snapshot(kind, bytes);
-            input.expo = snapshot(expo, bytes);
             input.hexRules = snapshot(rules, bytes);
             input.hexBands = {1., 1., 0., 0., 0., 0.};
-            radia_hmatrix_cuda::HostVector<LatticeWeight> weights;
-            if (std::size_t(values.size()) > (hostSnapshotBudget - bytes) / sizeof(LatticeWeight))
-                throw py::value_error("Resident lattice scatter budget exceeded");
-            weights.reserve(values.size());
-            for (py::ssize_t i = 0; i < values.size(); ++i) {
-                const auto* entry = indices.data(i, 0);
-                if (entry[0] < 0 || entry[1] < 0 || entry[2] < 0)
-                    throw py::value_error("Negative lattice scatter index");
-                weights.push_back({std::size_t(entry[0]), std::size_t(entry[1]),
-                                   std::size_t(entry[2]), values.data()[i]});
-            }
-            py::gil_scoped_release release;
-            return createLatticeCharge(input, dimensions, count, weights, budget);
-        }))
+            // Keep the arrays alive and the GIL held while the constructor reads them.
+            return createLatticeCharge(input, dimensions, pitch, count, indices.data(),
+                                       values.data(), std::size_t(values.size()), budget);
+        }), py::arg("padded"), py::arg("count"), py::arg("budget"), py::arg("pitch"),
+            py::arg("rules").noconvert(), py::arg("indices").noconvert(), py::arg("values").noconvert())
         .def("matvec_sym", [](LatticeChargeOperator& self, Array<double> x) {
             std::size_t bytes = 0;
             const auto values = snapshot(x, bytes);
