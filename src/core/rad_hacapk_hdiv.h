@@ -22,6 +22,7 @@
 #include <cmath>
 
 enum class ChargeDerivativeFamily { Hex, Tet, Wedge };
+namespace radia_hdiv { class LatticeFft; }
 class RadHACApKChargeGramDerivative;
 #include <memory>
 #include <functional>
@@ -490,6 +491,9 @@ public:
     void MatVecSym(const std::vector<double>& x, double* y, std::size_t output_size);
     void MatVecSymMany(const std::vector<double>& x, int nrhs,
                        std::vector<double>& y) override;
+#ifdef RADIA_BLAS_MKL
+    void ConfigureLatticeFft(std::shared_ptr<radia_hdiv::LatticeFft> lattice);
+#endif
     // Diagnostic access: sigma_p = sqrt(raw G_pp) (empty before BuildHMatrix).
     const std::vector<double>& ChargeSigma() const { return m_chargeSigma; }
     // Diagnostic oracle only: evaluate x^T G_raw x directly from the analytic
@@ -798,6 +802,7 @@ private:
     bool m_sigmaActive = false;            // leaves hold Ghat; applies wrap S
     mutable bool m_fillNormalized = false; // fill-time oracle serves Ghat
     std::vector<double> m_exactDenseNormalizedGram; // row-major Ghat; explicit medium-mesh fallback
+    std::shared_ptr<radia_hdiv::LatticeFft> m_latticeFft;
     // Regression-only fault injection.  BuildHMatrix reads
     // RADIA_HDIV_TEST_FAIL_FILL_AFTER once; no test hook is exposed in pybind.
     int m_testFillFailureAfter = -1;

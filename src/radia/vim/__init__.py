@@ -233,12 +233,42 @@ def LatticeChargeGram(fes, *, Backend, ByteLimit):
 
     from ._lattice import _build_lattice_charge_gram
 
-    if Backend != "cpu":
-        raise ValueError("LatticeChargeGram currently requires Backend='cpu'")
+    if Backend not in ("cpu", "gpu"):
+        raise ValueError("LatticeChargeGram Backend must be 'cpu' or 'gpu'")
     bytes_available = operator.index(ByteLimit)
     if bytes_available <= 0:
         raise ValueError("LatticeChargeGram ByteLimit must be positive")
+    if Backend == "gpu":
+        from radia.backends import LoadGPUBackend
+
+        return LoadGPUBackend("hdiv_gpu").LatticeChargeGram(fes, ByteLimit=bytes_available)
     return _build_lattice_charge_gram(fes, bytes_available)
+
+
+def LatticeSolve(mesh, *, Backend, ByteLimit, **kwargs):
+    """Solve the order-one Cartesian HDiv material problem using the lattice Gram."""
+    import operator
+
+    from ._solve import hdiv_demag_solve
+
+    if Backend != "cpu":
+        raise ValueError("LatticeSolve currently supports Backend='cpu'")
+    byte_limit = operator.index(ByteLimit)
+    if byte_limit <= 0:
+        raise ValueError("LatticeSolve ByteLimit must be positive")
+    if mesh.dim != 3 or kwargs.get("order", 1) != 1:
+        raise ValueError("LatticeSolve requires a 3D order-one Cartesian HDiv space")
+    unsupported = {
+        "image", "image_cyclic", "image_cyclic_alternating", "cyclic_periodic_boundaries",
+        "curve_order", "far_quad", "hex_glpair_n", "hex_glpair_affine_n",
+        "newton_compensated_memory_mb", "exact_dense_memory_mb", "gram_backend",
+        "_operator_cache", "_lattice_byte_limit",
+    } & kwargs.keys()
+    if unsupported:
+        raise ValueError(f"LatticeSolve does not accept {', '.join(sorted(unsupported))}")
+    return hdiv_demag_solve(
+        mesh, gram_backend="lattice-fft", _lattice_byte_limit=byte_limit, **kwargs,
+    )
 
 
 def SolveCoupled(*args, **kwargs):
@@ -267,7 +297,7 @@ from ._hdiv_material_operator import PrepareHDivMaterialOperator
 __all__ = [
     "PrepareHDivMaterialOperator",
     "MeshConformityReport",
-    "DemagOperator", "H1HodgeDemagOperator", "ChargeGram", "LatticeChargeGram",
+    "DemagOperator", "H1HodgeDemagOperator", "ChargeGram", "LatticeChargeGram", "LatticeSolve",
     "EnergyStopMaterial",
     "EnvelopeStopVector3D",
     "CoupledBody", "SolveCoupled",
