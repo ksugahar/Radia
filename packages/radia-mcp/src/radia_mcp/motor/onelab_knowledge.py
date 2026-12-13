@@ -603,11 +603,8 @@ Kishi-Wakao-Murata 2025 IEEJ (autoencoder + LS method, see
 
 ### Lesson learned
 
-ONELAB's machine_magstadyn_a.pro uses **A-formulation + moving band**.  This validates the path: GetDP
-semantics are correct, the moving-band sliding interface is numerically
-clean (no spurious tangential force on the air-gap mid-circle).  Any port
-to NGSolve should be benchmarked against the **same** ONELAB run, which is
-open and reproducible.
+ONELAB's `machine_magstadyn_a.pro` uses a magnetic vector potential
+(A-formulation) and a moving band to model rotor motion across the air gap.
 
 ### Implications for radia_mcp.motor
 
