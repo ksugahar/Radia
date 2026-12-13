@@ -170,9 +170,7 @@ class PreparedHDivNonlinear:
                     **self._gram_arguments, dofs=self.dofs, backend="gpu")
                 self.assembly = _checked_device_assembly(self._operator.assembly(), self._gram_arguments)
             else:
-                _, lattice, _ = _lattice_charge_gram(
-                    self.fespace, lattice_byte_limit, self._gram_arguments,
-                )
+                lattice = _resident_lattice_charge_gram(self._gram_arguments, lattice_byte_limit)
                 self._operator = _hdiv_cuda._ResidentHDiv.from_flat_charges(
                     **self._gram_arguments, dofs=self.dofs, backend="gpu", lattice=lattice)
                 self.assembly = _checked_lattice_assembly(
@@ -1534,19 +1532,35 @@ def _checked_lattice_assembly(assembly, arguments, lattice_transfers):
     return assembly
 
 
-def _lattice_charge_gram(fes, byte_limit, arguments=None):
+def _resident_lattice_charge_gram(arguments, byte_limit):
+    from math import prod
+    from radia.vim._lattice import ClassifyLatticeGeometry, _scatter
+
+    if arguments["family"] != _HEX:
+        raise ValueError("Resident lattice FFT requires pure HEX charge geometry")
+    lattice = ClassifyLatticeGeometry(
+        arguments["cell_vertices"], arguments["face_vertices"], order=1, curved=False,
+    )
+    padded = tuple(2 * side + 1 for side in lattice.shape)
+    width = prod(padded)
+    if width * 20 >= 2**31:
+        raise ValueError("Lattice generator exceeds the native charge index range")
+    frequencies = padded[0] * padded[1] * (padded[2] // 2 + 1)
+    if 250 * 16 * frequencies + 4096 * width > byte_limit:
+        raise MemoryError("Lattice charge Gram exceeds its setup byte budget")
+    basis = dict(host=arguments["charge_host"], kind=arguments["charge_kind"],
+                 expo=arguments["charge_exponents"])
+    indices, weights = _scatter(basis, lattice)
+    return _build_cuda_lattice(lattice.pitch, padded, len(basis["host"]), byte_limit,
+                               arguments["hex_rules"].ravel(), indices, weights)
+
+
+def _lattice_charge_gram(fes, byte_limit):
     import numpy as np
-    from radia.vim._lattice import _canonical_geometry, _prepare_lattice
+    from radia.vim._lattice import _prepare_lattice
     from radia.vim._vim import _g01
-    from .gpu import _native
 
     basis, lattice, _, padded, indices, weights, rule = _prepare_lattice(fes, byte_limit)
-    if arguments is not None:
-        for basis_key, device_key in (("host", "charge_host"), ("kind", "charge_kind"),
-                                      ("expo", "charge_exponents")):
-            if not np.array_equal(basis[basis_key], arguments[device_key]):
-                raise ValueError("Lattice descriptors differ from the resident charge ordering")
-    staged = _canonical_geometry(lattice.pitch, padded)
     quadrature = np.ascontiguousarray(np.concatenate([
         np.column_stack((np.full(count, index), *_g01(count)))
         for index, count in enumerate((
@@ -1554,15 +1568,25 @@ def _lattice_charge_gram(fes, byte_limit, arguments=None):
             rule["glnear_n"], rule["glin_self_n"],
         ))
     ])).ravel()
+    operator = _build_cuda_lattice(lattice.pitch, padded, basis["B"].shape[0], byte_limit,
+                                   quadrature, indices, weights)
+    return basis["B"], operator, basis["M_mass"]
+
+
+def _build_cuda_lattice(pitch, padded, charge_count, byte_limit, quadrature, indices, weights):
+    import numpy as np
+    from radia.vim._lattice import _canonical_geometry
+    from .gpu import _native
+
+    staged = _canonical_geometry(pitch, padded)
     terms = np.asarray(indices, dtype=np.int32)
     anchors = np.ravel_multi_index(terms[:, 2:].T, padded)
     scatter = np.column_stack((terms[:, :2], anchors)).astype(np.int32)
-    operator = _native("_hdiv_cuda")._LatticeChargeGram(
-        padded, basis["B"].shape[0], byte_limit, staged["cell_nodes"], staged["face_nodes"],
+    return _native("_hdiv_cuda")._LatticeChargeGram(
+        padded, charge_count, byte_limit, staged["cell_nodes"], staged["face_nodes"],
         staged["host"], staged["kind"], staged["expo"], quadrature, scatter,
         np.asarray(weights, dtype=np.float64),
     )
-    return basis["B"], operator, basis["M_mass"]
 
 
 def LatticeChargeGram(fes, *, ByteLimit):
