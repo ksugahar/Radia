@@ -47,12 +47,14 @@ def verify():
 
 def smoke(wheel, gpu):
     # Do not preinstall FE packages here. This exercises ordinary pip resolution.
-    requirement = str(wheel.resolve()) + ("[gpu]" if gpu else "")
+    requirements = [str(wheel.resolve())]
+    if gpu:
+        requirements.append(str(gpu.resolve()))
     python = [sys.executable, "-I"]
-    subprocess.run([*python, "-m", "pip", "install", "--only-binary=:all:", requirement], check=True)
+    subprocess.run([*python, "-m", "pip", "install", "--only-binary=:all:", *requirements], check=True)
     subprocess.run([*python, "-m", "pip", "check"], check=True)
     subprocess.run([*python, str(Path(__file__).resolve()), "import", "--wheel", str(wheel.resolve()),
-                    *(["--gpu"] if gpu else [])], check=True)
+                    *(["--gpu-wheel", str(gpu.resolve())] if gpu else [])], check=True)
 
 
 def import_wheel(wheel, gpu):
@@ -69,7 +71,10 @@ def import_wheel(wheel, gpu):
         spec = importlib.util.spec_from_file_location("radia_gpu_wheel_payload", Path(__file__).with_name("python_gpu_payload.py"))
         payload = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(payload)
-        for name in payload.MODULES:
+        modules = payload.MODULES
+        if sys.platform == "linux":
+            modules += tuple(name for name, _, _ in payload.LINUX_PEEC_COMPONENTS)
+        for name in modules:
             origin = Path(_native(name).__file__).resolve()
             if not origin.is_relative_to(prefix):
                 raise RuntimeError(f"Unexpected native module origin for {name}: {origin}")
@@ -81,6 +86,9 @@ def import_wheel(wheel, gpu):
         raise RuntimeError(f"Native field smoke calculation failed: {field}")
     with wheel.open("rb") as stream:
         result["wheel_sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
+    if gpu:
+        with gpu.open("rb") as stream:
+            result["gpu_wheel_sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
     result["smoke_bz"] = field
     print(json.dumps(result))
 
@@ -89,12 +97,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("install", "verify", "smoke", "import"))
     parser.add_argument("--wheel", type=Path)
-    parser.add_argument("--gpu", action="store_true")
+    parser.add_argument("--gpu-wheel", type=Path)
     args = parser.parse_args()
     if args.action in {"smoke", "import"}:
         if args.wheel is None:
             parser.error("--wheel is required for wheel acceptance")
-        (smoke if args.action == "smoke" else import_wheel)(args.wheel, args.gpu)
+        (smoke if args.action == "smoke" else import_wheel)(args.wheel, args.gpu_wheel)
         return
     if args.action == "install":
         if sys.prefix == sys.base_prefix:
