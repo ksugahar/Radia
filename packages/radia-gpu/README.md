@@ -11,3 +11,6 @@ CUDA 12.8 runtime libraries are provided by pinned Python dependencies.
 The versioned `radia.backends` entry point `gpu.v1` resolves backend
 components on demand. The companion validates its native build receipts
 against the installed Radia extension before loading CUDA.
+
+The native build reads the shared numerical headers and fork ABI identity
+from the installed CPU wheel.

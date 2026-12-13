@@ -184,12 +184,11 @@ def verify_linux_fork(lock_path):
 
 
 def verify_sdk():
-    """Apply the runtime's platform-scoped exact SDK identity check.
-
-    Load the metadata-only helper by path: radia's native extensions do not
-    exist before this build, so importing the package is not possible.
-    """
-    path = ROOT / "src" / "radia" / "_fe_sdk_identity.py"
+    """Check the fork pair through the installed CPU wheel without importing Radia."""
+    cpu = metadata.distribution("radia")
+    path = Path(cpu.locate_file("radia/_fe_sdk_identity.py")).resolve()
+    if not path.is_relative_to(Path(sys.prefix).resolve()) or not path.is_file():
+        raise RuntimeError("Installed Radia wheel has no importable SDK identity")
     spec = importlib.util.spec_from_file_location("_radia_gpu_build_sdk_identity", path)
     identity = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(identity)
