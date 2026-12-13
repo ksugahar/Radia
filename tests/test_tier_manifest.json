@@ -734,7 +734,6 @@
         "tests/feec/test_hex_gram_definiteness_gates.py",
         "tests/feec/test_qmag_source.py",
         "tests/gmsh_post/test_native_field_handoff.py",
-        "tests/gmsh_post/test_panel_output_verifier.py",
         "tests/gmsh_post/test_solver_mesh_boundary.py",
         "tests/showcase/test_result_readers.py",
         "tests/test_accelerator_abe_topopt.py",
@@ -1166,6 +1165,7 @@
       "paths": [
         "tests/axifem/test_axisymmetric_boundary_operators.py",
         "tests/axifem/test_p2_curved_magsta.py",
+        "tests/gmsh_post/test_panel_output_verifier.py",
         "tests/mcp_integration/test_annular_motor_dual_lane_artifact.py",
         "tests/mcp_integration/test_circuit_field_simulink_contract.py",
         "tests/mcp_integration/test_field_study_production_artifacts.py",

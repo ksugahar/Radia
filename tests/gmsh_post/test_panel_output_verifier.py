@@ -1,6 +1,7 @@
 """Guards: the panel helper delegates strict format acceptance and rejection.
 
-Assumes: the committed analytic post-only fixture is independently verified.
+Assumes: the committed analytic post-only fixture is independently verified,
+and radia_mcp.gmsh.msh_inspect provides the canonical structural validator.
 """
 from pathlib import Path
 

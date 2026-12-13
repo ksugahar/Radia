@@ -2860,6 +2860,12 @@
         "detail": "Radia native contract tests cover companion dispatch and runtime admission with test doubles."
       },
       "selection": "all_owners"
+    },
+    {
+      "pattern": "tests/gmsh_post/test_panel_output_verifier.py",
+      "owners": [
+        "radia-mcp"
+      ]
     }
   ],
   "shared_include_closures": [],
@@ -3430,6 +3436,7 @@
             "packages/radia-mcp/**",
             "tests/mcp_server/**",
             "tests/mcp_integration/**",
+            "tests/gmsh_post/test_panel_output_verifier.py",
             "packages/radia-simulink/matlab/+radia/+simulink/makeCircuitFieldStateSpace.m",
             "packages/radia-simulink/matlab/+radia/+simulink/buildCircuitFieldStateSpaceModel.m",
             "packages/radia-simulink/matlab/+radia/+acoustic/**",
@@ -3465,6 +3472,7 @@
             "packages/radia-mcp/**",
             "tests/mcp_server/**",
             "tests/mcp_integration/**",
+            "tests/gmsh_post/test_panel_output_verifier.py",
             "packages/radia-simulink/matlab/+radia/+simulink/makeCircuitFieldStateSpace.m",
             "packages/radia-simulink/matlab/+radia/+simulink/buildCircuitFieldStateSpaceModel.m",
             "packages/radia-simulink/matlab/+radia/+acoustic/**",
