@@ -518,7 +518,7 @@ explicit configuration.
 | Lightweight radia-mcp | Python 3.10 or later |
 | NGSolve / Netgen | 6.2.2608 |
 | radia-simulink MATLAB | R2026a (yearly a release only), Windows x64; separate package requirements apply |
-| Coreform Cubit | 2026.8, optional |
+| Coreform Cubit | 2026.12, optional |
 | radia-mcp Cubit export worker | Python 3.12 |
 | Native build | Visual Studio Build Tools 2022 / MSVC 14.44, CMake/Ninja, pip `mkl-devel` oneMKL |
 

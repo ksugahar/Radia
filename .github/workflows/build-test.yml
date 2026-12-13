@@ -373,8 +373,8 @@ jobs:
       - name: Cache the public Cubit installer
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/cubit-evaluator/Coreform-Cubit-2026.8-Win64.exe
-          key: cubit-windows-4bd3ef8e6940c0aa63e462c56633fc9c2fc812361c316bf9c51e824a3bc82093
+          path: ${{ runner.temp }}/cubit-evaluator/Coreform-Cubit-2026.12-Win64.exe
+          key: cubit-windows-a312f492e4584fa059d73b5acd1becc637bf2d2df262c6ffb0458c6afb1772e9
 
       - name: Build the Cubit CAD evaluator
         shell: pwsh
