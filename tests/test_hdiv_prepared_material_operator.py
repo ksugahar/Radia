@@ -78,6 +78,9 @@ def test_prepared_hdiv_reduced_weak_forms():
         linear = owner.SolveWithReluctivity(load, 1.)
         linear_residual = gram @ linear + _mass_action(fes, linear) - load
         assert np.linalg.norm(linear_residual) <= 1e-6 * np.linalg.norm(load)
+        nonlinear = owner.Solve(load)
+        nonlinear_residual = reduced.Evaluate(nonlinear, Tangent=False, ReducedLoad=load)[1]
+        assert np.linalg.norm(nonlinear_residual) <= 1e-6 * np.linalg.norm(load)
         with pytest.raises(ValueError, match="distinct"):
             owner.PrepareReducedAssembly(identity, Elements=[elements[0]] * 2, Weights=np.ones(2))
 
