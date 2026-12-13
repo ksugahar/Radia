@@ -40,7 +40,6 @@ the JSON); values are unchanged.
 | radia | netgen-mesher | runtime |
 | radia | optuna | optuna |
 | radia | scikit-image | topopt-cad |
-| radia | trimesh | topopt-cad |
 | radia | netCDF4 | topopt-cad |
 | radia | fast-simplification | topopt-cad |
 | radia | build123d | build123d |
