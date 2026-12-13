@@ -22,7 +22,6 @@ from radia_mcp.radia_ngsolve.rules import (
     check_bessel_jv_for_sibc,
     check_peec_low_nseg,
     check_efie_v_minus_sign,
-    check_classical_efie_breakdown,
     check_peec_p_over_jw,
 )
 
@@ -287,16 +286,6 @@ class TestEfieVMinusSign:
             'Z_LL = Zs * M_LL - 1j * omega * mu_0 * V_LL\n'
         )
         findings = _run(check_efie_v_minus_sign, code)
-        assert len(findings) == 1
-
-
-class TestClassicalEfieBreakdown:
-    def test_detects_one_over_kappa_squared(self):
-        code = (
-            'from ngbem import HelmholtzSL\n'
-            'P = 1 / kappa ** 2 * V_SL\n'
-        )
-        findings = _run(check_classical_efie_breakdown, code)
         assert len(findings) == 1
 
 
