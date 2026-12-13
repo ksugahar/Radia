@@ -37,8 +37,10 @@ Use an exact-source admission record and its independently recorded digest.
 The optional GPU agreement workflow creates its own venv and uses the private
 shared lock binding. Set `--workstation-arch` to match the installed device.
 The current workstation GPU's slow FP64 makes its timings unsuitable for GB200
-speed claims. A future fast-FP64 workstation GPU can support a separate timing
-profile when authorized.
+speed claims and for any comparison with CPU. Use it for GPU-only tuning timings:
+variants of the same GPU route against each other (launch configuration, memory
+layout, transfers, occupancy, fusion). Confirm FP64-bound conclusions on GB200,
+which stays the only place for claim timings against the Grace 16-core bar.
 
 ```powershell
 python tools/prequalify_workstation_gpu.py --matlab-root <MATLAB> --host-compiler <CL> --admission <JSON> --admission-sha256 <HASH> --output <NEW_DIRECTORY> --gpu-lock <SHARED_LOCK> --component _hdiv_cuda --cpu-test tests/test_gpu_sparse_entry.py
