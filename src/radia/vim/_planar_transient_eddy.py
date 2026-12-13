@@ -3,7 +3,6 @@
 import ngsolve as ng
 import numpy as np
 from scipy.linalg import cho_factor, cho_solve, null_space
-from scipy.sparse.linalg import LinearOperator, cg
 
 from radia import MU0
 from ._planar_energy import _PlanarEnergy
@@ -85,32 +84,8 @@ class _TransientDemagBody(_PlanarDemagBody):
     def apply_demag(self, m):
         return super().apply_demag(m) + self.schur @ m
 
-    def _solve_mass_system(self, mass, inv_chi, rhs, x0=None):
-        if mass is not None:
-            self._newton_mass = mass
-            self._newton_factor = mass.Inverse(self.fes.FreeDofs(), inverse="sparsecholesky")
-        mass = self._newton_mass
-        inverse = self._newton_factor
-        vector = mass.CreateRowVector()
-        image = mass.CreateColVector()
-
-        def tangent(state):
-            vector.FV().NumPy()[:] = state
-            mass.Mult(vector, image)
-            return self.apply_demag(state) + image.FV().NumPy()
-
-        def precondition(state):
-            vector.FV().NumPy()[:] = state
-            image.data = inverse * vector
-            return image.FV().NumPy().copy()
-
-        shape = (self.ndof, self.ndof)
-        result, status = cg(LinearOperator(shape, matvec=tangent, dtype=float), rhs,
-                            M=LinearOperator(shape, matvec=precondition, dtype=float),
-                            rtol=self.cg_tol, maxiter=self.cg_maxit)
-        if status != 0:
-            raise RuntimeError(f"Planar transient tangent CG failed with status {status}")
-        return result
+    def _solve_cone_tangent(self, mass, rhs, *, nonuniform):
+        return self._solve_mass_preconditioned_tangent(mass, rhs)
 
 
 class _PlanarTransientEddy:

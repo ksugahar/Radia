@@ -28,6 +28,7 @@ import radia
 import numpy as np
 import ngsolve as ng
 import scipy.sparse as sp
+from scipy.sparse.linalg import LinearOperator, cg
 
 from ._vim import build_charge_gram
 from ._capabilities import validate_hdiv_configuration
@@ -155,6 +156,38 @@ class _PlanarDemagBody:
                 "Planar HDiv: C++ mass-Riesz CG did not converge in %d iterations"
                 % self.cg_maxit)
         return np.asarray(result["m"], dtype=float)
+
+    def _solve_cone_tangent(self, mass, rhs, *, nonuniform):
+        if nonuniform:
+            return self._solve_mass_preconditioned_tangent(mass, rhs)
+        return self._solve_mass_system(mass, 1., rhs)
+
+    def _solve_mass_preconditioned_tangent(self, mass, rhs):
+        if mass is not None:
+            self._newton_mass = mass
+            self._newton_factor = mass.Inverse(self.fes.FreeDofs(), inverse="sparsecholesky")
+        mass = self._newton_mass
+        inverse = self._newton_factor
+        vector = mass.CreateRowVector()
+        image = mass.CreateColVector()
+
+        def tangent(state):
+            vector.FV().NumPy()[:] = state
+            mass.Mult(vector, image)
+            return self.apply_demag(state) + image.FV().NumPy()
+
+        def precondition(state):
+            vector.FV().NumPy()[:] = state
+            image.data = inverse * vector
+            return image.FV().NumPy().copy()
+
+        shape = (self.ndof, self.ndof)
+        result, status = cg(LinearOperator(shape, matvec=tangent, dtype=float), rhs,
+                            M=LinearOperator(shape, matvec=precondition, dtype=float),
+                            rtol=self.cg_tol, maxiter=self.cg_maxit)
+        if status != 0:
+            raise RuntimeError(f"Planar energy tangent CG failed with status {status}")
+        return result
 
     def project(self, H_cf):
         """Galerkin (L2) projection of a 2-component CoefficientFunction.
