@@ -91,6 +91,15 @@ def test_every_module_has_one_execution_tier():
     wheel = {"fast-contracts", "native-smoke", "solver-numerics", "native-field", "solver-heavy"}
     other = {"repo-contracts", "native-build-contracts", "policy", "gpu", "mcp"}
     assert set(profiles) == wheel | other | {"sparsesolv"}
+    distribution = json.loads((ROOT / "tools/ci_distribution_manifest.json").read_text(
+        encoding="utf-8"))
+    owners = distribution["root_content_diff"]["attribution"]["tests/test_tier_manifest.json"]
+    assert set(owners) == set(profiles)
+    for name in profiles:
+        owner = {"mcp": "radia-mcp", "policy": "repo", "repo-contracts": "repo"}.get(name, "radia")
+        assert owners[name] == [owner], (name, owners[name])
+    gate = (ROOT / "tools/validation_source_gate.py").read_text(encoding="utf-8")
+    assert re.search(r"""^PROFILE\s*=\s*['"]solver-heavy['"]""", gate, re.MULTILINE)
     assert set(profiles["sparsesolv"]["paths"]) <= set(profiles["native-smoke"]["paths"])
     assignments = {}
     for name in wheel | other:
