@@ -182,7 +182,8 @@ def Save(cub5, output, order=2, periodic=None, kelvin_translation=None, kelvin_m
     if not cubit.cmd(f'open "{source.as_posix()}"'):
         raise RuntimeError(f"Cubit could not open {source}")
     journal = cubit.get_cubfile_journal()
-    journal_hash = sha256("\n".join(journal).encode("utf-8")).hexdigest() if journal else None
+    # Cubit exposes undecodable journal bytes through surrogateescape.
+    journal_hash = sha256("\n".join(journal).encode("utf-8", "surrogateescape")).hexdigest() if journal else None
     mesh, record = BuildWithMetadata(order, periodic, kelvin_translation, kelvin_match, refit=refit)
     order = record["order"]
     with TemporaryDirectory(prefix=".cubit-vol-", dir=output.parent) as folder:
