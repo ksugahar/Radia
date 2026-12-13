@@ -7,6 +7,12 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- cubit-mcp no longer imports `radia` (and with it NGSolve's DLLs) inside a
+  tool call, which deadlocked the Windows stdio server on the first
+  `cubit_exec`.  The Cubit locator file is loaded on its own,
+  `cubit_check_vol` runs `python -m radia.vol_check` in a child process, and
+  `cubit_doctor` only checks that the modules are installed.
+
 - Add `radia_mcp.radia_ngsolve.hdiv_energy_pod`, the reduced-order workflow on
   Radia's prepared nonlinear HDiv operator: kH secant snapshots, the
   energy-orthonormal POD basis, reduced energy Newton with Armijo backtracking,

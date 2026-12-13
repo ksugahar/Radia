@@ -152,10 +152,31 @@ def find_cubit_install() -> Path | None:
     """Cubit ``bin`` directory: ``CUBIT_BIN_DIR``/``CUBIT_INSTALL_DIR``, else the newest install.
 
     Radia's locator owns the search, so the converter and this server agree.
+    The locator file is loaded on its own: importing the ``radia`` package
+    loads NGSolve's native DLLs, which deadlocks a Windows stdio server when it
+    happens during a tool call.
     """
-    from radia.cubit_locator import FindCubitBinary
-    found = FindCubitBinary()
+    found = _radia_cubit_locator().FindCubitBinary()
     return Path(found) if found else None
+
+
+def _radia_cubit_locator():
+    """``radia/cubit_locator.py`` loaded by path, without running ``radia/__init__``."""
+    import importlib.util
+
+    cached = sys.modules.get("radia.cubit_locator")
+    if cached is not None:
+        return cached
+    spec = importlib.util.find_spec("radia")
+    locations = list(spec.submodule_search_locations or []) if spec else []
+    for folder in locations:
+        path = Path(folder) / "cubit_locator.py"
+        if path.is_file():
+            loader_spec = importlib.util.spec_from_file_location("_radia_cubit_locator", path)
+            module = importlib.util.module_from_spec(loader_spec)
+            loader_spec.loader.exec_module(module)
+            return module
+    raise CubitSessionError("radia.cubit_locator not found: install radia>5.5.0 in this interpreter")
 
 
 def official_client(bin_dir: Path) -> tuple[Path, Path]:
