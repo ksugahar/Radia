@@ -28,6 +28,7 @@ from radia_mcp.common.tool_group import CoarseToolRegistry
 from .shape_optimization_knowledge import get_shape_optimization_documentation
 from .topology_derivative_knowledge import get_topology_derivative_documentation
 from .applications_knowledge import get_applications_documentation
+from .lattice_worker import call_lattice_worker
 from .cae_ai_contract import cae_ai_artifact_gate as build_cae_ai_artifact_gate
 from radia_mcp.common.lazy_call import lazy_callable
 build_simplex_stationarity_audit_gate = lazy_callable(".simplex_stationarity_gate", "simplex_stationarity_audit_gate", __package__)
@@ -146,12 +147,8 @@ def topology_opt_lattice_design(request_json: str) -> str:
     Supply the keyword arguments of radia.vim.OptimizeLatticeShape as JSON.
     """
     import json
-    from ngsolve import TaskManager
-    from radia.vim import OptimizeLatticeShape
 
-    with TaskManager():
-        result = OptimizeLatticeShape(**json.loads(request_json))
-    return json.dumps(result, allow_nan=False)
+    return call_lattice_worker("design", json.loads(request_json))
 
 
 @mcp.tool()
@@ -159,13 +156,11 @@ def topology_opt_verify_lattice_shape(design_json: str, body_fitted_vol: str,
                                      label_contract: str, shape_sha256: str) -> str:
     """Solve the checked body-fitted mesh and report informational field differences."""
     import json
-    from ngsolve import TaskManager
-    from radia.vim import VerifyLatticeShape
 
-    with TaskManager():
-        result = VerifyLatticeShape(json.loads(design_json), body_fitted_vol,
-                                    LabelContract=label_contract, ShapeSHA256=shape_sha256)
-    return json.dumps(result, allow_nan=False)
+    return call_lattice_worker("verify", dict(
+        Design=json.loads(design_json), BodyFittedVol=body_fitted_vol,
+        LabelContract=label_contract, ShapeSHA256=shape_sha256,
+    ))
 
 _validation.install()
 
