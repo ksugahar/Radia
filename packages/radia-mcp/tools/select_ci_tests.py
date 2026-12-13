@@ -493,7 +493,10 @@ def _mcp_profile_repository_tests() -> list[str]:
     """Tier-manifest ``mcp`` tests that live outside the MCP test folders.
 
     The manifest is the single list: these files need radia-mcp, so the
-    standalone CPU wheel lanes never run them and this lane must.
+    standalone CPU wheel lanes never run them and this lane must. The push
+    checks run them on the host's installed radia wheel (rebuilt from main
+    every 30 min), so a push that changes src/radia tests them against the
+    radia of main before that push, not against the pushed source.
     """
     manifest = REPO_ROOT / TIER_MANIFEST
     if not manifest.is_file():
