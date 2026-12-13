@@ -65,6 +65,10 @@ extern void *cHACApK_index_set_context;
 extern void cHACApK_set_index_set_entries(cHACApK_index_set_callback, void *);
 #endif
 
+#ifndef RAD_HACAPK_BATCH_ENTRIES
+extern void cHACApK_trace_entry_vector(int count, const int *mask);
+#endif
+
 static inline void cHACApK_active_entry_vector(
     int ndp, int ip, int nstrtl, int nstrtt, const int *lod,
     int i_bemv, const int *mask, int direction, double *vec)
@@ -73,6 +77,7 @@ static inline void cHACApK_active_entry_vector(
     int rows[RAD_HACAPK_BATCH_SIZE], columns[RAD_HACAPK_BATCH_SIZE], positions[RAD_HACAPK_BATCH_SIZE], count=0;
     double values[RAD_HACAPK_BATCH_SIZE];
 #else
+    cHACApK_trace_entry_vector(ndp, mask);
     if(cHACApK_index_set_entries){
         int indices[RAD_HACAPK_BATCH_SIZE], positions[RAD_HACAPK_BATCH_SIZE];
         double values[RAD_HACAPK_BATCH_SIZE];
