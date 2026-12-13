@@ -1,14 +1,8 @@
 """Build Cubit 1/4 sector mesh (x>=0, y>=0, full z) of magnetic sphere
 + air + Kelvin and export Netgen .vol at orders 1, 2, 3.
 
-Reuses `add_kelvin_cubit(reduction={"x":"bn=0","y":"bn=0"}, offset_dir="z")`
-which is the verified 1/4 path (matches em_1-4_quarter_xz pattern).
-
-Why 1/4 not 1/8: Cubit's copy mesh on a 3-cut octant cap produces
-~5% of vertex pairs with O(2 cm) translation error and creates a
-hash-table inconsistency that NGSolve cannot rewrap (NgException:
-"Ask for unused hash-value").  The blocker is in Cubit's copy-mesh
-projection, not in NGSolve.  Documented in docs/kelvin/CONVENTION.md.
+The exterior quarter sphere copies the air boundary mesh so the translated
+nodes can be identified by the converter.
 
 Geometry (units: meters):
   Magnetic sphere (radius a)                a    = 0.05
@@ -29,7 +23,7 @@ import argparse
 import os
 import sys
 
-from radia_mcp.cubit.kelvin import add_kelvin_cubit
+from radia import cubit_to_netgen
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 cubit = None
@@ -38,8 +32,7 @@ cubit = None
 def init_cubit(cubit_bin=None):
     """Start headless Cubit for radia.cubit_to_netgen.
 
-    Same load order as the production export worker
-    (radia_mcp.cubit.vol_export): the Netgen runtime first, so the converter
+    Load the Netgen runtime first, so the converter
     binds to the already loaded nglib, then Cubit.
     """
     global cubit
@@ -70,6 +63,67 @@ def probe_volumes(label=""):
         print(f"  vol {vid}: c=({c[0]:.3f},{c[1]:.3f},{c[2]:.3f}), "
               f"extent=({bb[3]:.3f},{bb[4]:.3f},{bb[5]:.3f}), "
               f"vol_meas={v.volume():.3e}")
+
+
+def add_exterior(air_volume, radius, mesh_size):
+    """Build the translated quarter sphere and copy the air boundary mesh."""
+    offset = 3.0 * radius
+    cubit.cmd(f"create sphere radius {radius}")
+    exterior = cubit.get_last_id("volume")
+    cubit.cmd(f"move volume {exterior} z {offset}")
+    for axis, direction in enumerate("xy"):
+        existing = set(cubit.get_entities("volume"))
+        cubit.cmd(f"webcut volume {exterior} with plane {direction}plane")
+        new_volume, = set(cubit.get_entities("volume")) - existing
+        exterior, discard = sorted(
+            (exterior, new_volume), key=lambda v: -cubit.volume(v).centroid()[axis]
+        )
+        cubit.cmd(f"delete volume {discard}")
+
+    def surfaces(volume):
+        return cubit.get_relatives("volume", volume, "surface")
+
+    def on_plane(surface, axis):
+        box = cubit.surface(surface).bounding_box()
+        return max(abs(box[axis]), abs(box[axis + 3])) < 1e-6
+
+    def curved_face(volume):
+        candidates = [s for s in surfaces(volume) if not any(on_plane(s, i) for i in (0, 1))]
+        return max(candidates, key=lambda s: cubit.surface(s).area())
+
+    def anchor(surface):
+        curve = min(cubit.get_relatives("surface", surface, "curve"),
+                    key=lambda c: tuple(reversed(cubit.curve(c).center_point())))
+        vertex = min(cubit.get_relatives("curve", curve, "vertex"),
+                     key=lambda v: tuple(reversed(cubit.vertex(v).coordinates())))
+        return curve, vertex
+
+    inside, outside = curved_face(air_volume), curved_face(exterior)
+    src_curve, src_vertex = anchor(inside)
+    dst_curve, dst_vertex = anchor(outside)
+    if not cubit.cmd(f"copy mesh surface {inside} onto surface {outside} "
+                     f"source curve {src_curve} source vertex {src_vertex} "
+                     f"target curve {dst_curve} target vertex {dst_vertex}"):
+        raise RuntimeError("Cubit could not copy the air boundary mesh to the Kelvin sphere")
+    cubit.cmd(f"volume {exterior} scheme tetmesh")
+    cubit.cmd(f"volume {exterior} size {mesh_size}")
+    cubit.cmd(f"mesh volume {exterior}")
+    cubit.cmd(f"block 3 add volume {exterior}")
+    cubit.cmd('block 3 name "kelvin"')
+
+    def sideset(group, label, faces):
+        cubit.cmd(f"sideset {group} add surface {' '.join(map(str, faces))}")
+        cubit.cmd(f'sideset {group} name "{label}"')
+
+    sideset(101, "kelvin_int", [inside])
+    sideset(102, "kelvin_ext", [outside])
+    for axis, direction in enumerate("xy"):
+        faces = [s for v in (air_volume, exterior) for s in surfaces(v) if on_plane(s, axis)]
+        sideset(103 + axis, f"sym_bn=0_{direction}", faces)
+    cubit.cmd(f"create vertex 0 0 {offset}")
+    cubit.cmd(f'nodeset 100 add vertex {cubit.get_last_id("vertex")}')
+    cubit.cmd('nodeset 100 name "GND"')
+    return (0.0, 0.0, offset)
 
 
 def build_and_export(out_dir, orders=(1, 2, 3),
@@ -162,14 +216,7 @@ def build_and_export(out_dir, orders=(1, 2, 3),
     cubit.cmd(f"block 2 add volume {air_vol}")
     cubit.cmd('block 2 name "air"')
 
-    # === Step 7: Kelvin sphere via add_kelvin_cubit (1/4 reduction) ===
-    kelvin_info = add_kelvin_cubit(
-        R=R_air, air_block="air",
-        reduction={"x": "bn=0", "y": "bn=0"},
-        offset_dir="z", offset_dist=3.0 * R_air,
-        mesh_size=mesh_size, kelvin_block="kelvin",
-        gnd_nodeset=100,
-    )
+    kelvin_translation = add_exterior(air_vol, R_air, mesh_size)
 
     # === Step 8: export .vol at each order ===
     saved = []
@@ -177,8 +224,8 @@ def build_and_export(out_dir, orders=(1, 2, 3),
         out_path = os.path.join(out_dir, f"sphere_1_4_p{order}.vol").replace(
             "\\", "/")
         # The converter writes the Kelvin pairs.
-        from radia_mcp.cubit import vol_mesh
-        vol_mesh.mesh_from_cubit(order, kelvin=kelvin_info, refit=order >= 3).Save(out_path)
+        cubit_to_netgen.Build(order, kelvin_translation=kelvin_translation,
+                              kelvin_match=1e-6 * R_air, refit=order >= 3).Save(out_path)
         if not os.path.isfile(out_path):
             raise RuntimeError(f"cubit_to_netgen wrote no file: {out_path}")
         saved.append(out_path)
