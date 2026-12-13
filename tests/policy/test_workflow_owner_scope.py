@@ -6,6 +6,7 @@ explicit integration readers justify shared ownership instead of migration debt.
 from fnmatch import fnmatchcase
 import copy
 import importlib.util
+import json
 from pathlib import Path
 import re
 
@@ -281,8 +282,10 @@ def test_solver_triggers_only_cpu_inputs_and_declared_consumers():
 def test_policy_contracts_run_in_policy_lane():
     workflow = (ROOT / ".github/workflows/policy-lint.yml").read_text(encoding="utf-8")
     assert "python -m pytest tests/policy/ tests/test_sparsesolv_ci_contract.py -q" in workflow
-    manifest = (ROOT / "tests/test_tier_manifest.json").read_text(encoding="utf-8")
-    assert "test_release_workflow_ref_gate.py" not in manifest
+    profiles = json.loads((ROOT / "tests/test_tier_manifest.json").read_text(
+        encoding="utf-8"))["profiles"]
+    gate = "tests/policy/test_release_workflow_ref_gate.py"
+    assert [name for name, tier in profiles.items() if gate in tier["paths"]] == ["policy"]
 
 
 def test_policy_lane_runs_for_every_distribution():
@@ -418,7 +421,6 @@ def test_radia_shared_inputs_have_readers_and_start_both_events():
 
 
 def test_removed_cpu_contracts_keep_an_executable_repository_home():
-    import json
     tiers = json.loads((ROOT / "tests/test_tier_manifest.json").read_text(encoding="utf-8"))
     transferred = tiers["profiles"]["repo-contracts"]["paths"]
     expected = {
