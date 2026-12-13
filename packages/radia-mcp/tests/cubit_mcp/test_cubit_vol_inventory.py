@@ -2762,7 +2762,7 @@ def test_netgen_workflow_records_mapped_hex_quality_replay_gate():
 def test_netgen_workflow_records_supported_cubit_feature_routing():
     doc = get_netgen_documentation("overview")
 
-    assert "Coreform Cubit 2026.8 feature routing" in doc
+    assert "Coreform Cubit 2026.12 feature routing" in doc
     assert "anisotropic tetrahedral meshing" in doc
     assert "cohesive element generation" in doc
     assert "Tetra10/Tri6 Jacobian" in doc
@@ -2781,7 +2781,7 @@ def test_netgen_workflow_records_supported_cubit_feature_routing():
     assert "projection_quality.max_distance <= projection_quality.tolerance" in doc
     assert "negative_jacobian_count = 0" in doc
     assert "hex-led or mixed curvilinear\nhandoff lane" in doc
-    assert "Use Coreform Cubit 2026.8 for the live headless route" in doc
+    assert "Use Coreform Cubit 2026.12 for the live headless route" in doc
     assert "console binary (`cubitx.exe` on Windows)" in doc
     assert "installed 2025.12 headless executable" not in doc
 

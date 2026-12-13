@@ -2084,7 +2084,7 @@ def get_lint_rules() -> str:
 		{
 			'rule': 'pyqt5-import-forbidden',
 			'severity': 'HIGH',
-			'description': 'PyQt5 import in Cubit UI code. the radia-mcp Cubit export route targets Coreform Cubit 2026.8 and is PySide6-only.',
+			'description': 'PyQt5 import in Cubit UI code. the radia-mcp Cubit export route targets Coreform Cubit 2026.8 or newer and is PySide6-only.',
 			'trigger': 'from PyQt5.QtWidgets import ...',
 			'fix': 'Use PySide6 only; do not keep a PyQt5 fallback.',
 		},

@@ -6,7 +6,7 @@ PANEL_CONVENTIONS = r"""
 ## Process architecture
 
 ```text
-Cubit 2026.8 embedded Python/PySide6
+Cubit 2026.12 embedded Python/PySide6
   -> radia.cubit_to_netgen (cubit_export_vol worker)
   -> self-contained .vol/.sol files
   -> Radia Simulink application block (separate MATLAB process)

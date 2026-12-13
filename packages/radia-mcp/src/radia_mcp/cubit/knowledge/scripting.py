@@ -365,7 +365,7 @@ with `ImportError: initialization failed` on `from netgen import libngpy`.
 
 ```bash
 # Set CUBIT_PATH once (e.g., in your environment or before running)
-set CUBIT_PATH="C:/Program Files/Coreform Cubit 2026.8/bin"
+set CUBIT_PATH="C:/Program Files/Coreform Cubit 2026.12/bin"
 python my_script.py
 ```
 
@@ -413,7 +413,7 @@ Set `CUBIT_PATH` to avoid hardcoding the Cubit installation path in scripts:
 
 ```bash
 # Windows
-set CUBIT_PATH="C:/Program Files/Coreform Cubit 2026.8/bin"
+set CUBIT_PATH="C:/Program Files/Coreform Cubit 2026.12/bin"
 
 # Linux/Mac
 export CUBIT_PATH="/opt/Coreform-Cubit-2026.8/bin"
@@ -904,7 +904,7 @@ if cubit_path:
 
 Or set the environment variable before running:
 ```bash
-set CUBIT_PATH="C:/Program Files/Coreform Cubit 2026.8/bin"
+set CUBIT_PATH="C:/Program Files/Coreform Cubit 2026.12/bin"
 python my_script.py
 ```
 
@@ -941,7 +941,7 @@ cubit.init(['cubit', '-nojournal', '-batch'])
 
 ```python
 # WRONG: Cubit first causes DLL conflict
-sys.path.append("C:/Program Files/Coreform Cubit 2026.8/bin")
+sys.path.append("C:/Program Files/Coreform Cubit 2026.12/bin")
 import cubit                      # Loads Cubit's VTK DLLs
 import ngsolve                    # FAILS — Netgen can't initialize
 ```
@@ -1154,7 +1154,7 @@ play "export_mesh.py"
 # Execute from command line (use CUBIT_PATH or full path)
 "%CUBIT_PATH%\\coreform_cubit.com" -batch -nographics -nojournal workflow.jou
 # Or with full path:
-"C:\\Program Files\\Coreform Cubit 2026.8private-runtime-path" -batch -nographics -nojournal workflow.jou
+"C:\\Program Files\\Coreform Cubit 2026.12private-runtime-path" -batch -nographics -nojournal workflow.jou
 ```
 
 ## Batch Mode vs GUI Mode
@@ -3447,7 +3447,7 @@ FIRST, then size.
 
 ## 6. Cubit version drift
 
-Licensed validation and usage hosts run Coreform Cubit 2026.8; timing hosts
+Licensed validation and usage hosts run Coreform Cubit 2026.12; timing hosts
 do not install Cubit. ACIS
 version upgrades subtly change:
 - Default `merge tolerance`
