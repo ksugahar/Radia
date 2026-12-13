@@ -34,14 +34,18 @@ def converter(monkeypatch):
 
 
 @pytest.mark.parametrize(("order", "refit"), [(2, None), (3, False), (3, True)])
-def test_converter_writes_versioned_provenance(tmp_path, monkeypatch, converter, order, refit):
+@pytest.mark.parametrize("journal_bytes", [
+    pytest.param(b"reset\nmesh volume 1", id="ascii"),
+    pytest.param(b"## Running 12/13/2026 05:26:35 \x8c\xdf\x8c\xe3\nreset", id="localized-header"),
+])
+def test_converter_writes_versioned_provenance(tmp_path, monkeypatch, converter, order, refit, journal_bytes):
     source = tmp_path / "source.cub5"
     source.write_bytes(b"synthetic model")
     out = tmp_path / "mesh.vol"
     opened = []
     monkeypatch.setattr(converter, "_current_cubit", lambda: SimpleNamespace(
         cmd=lambda command: opened.append(command) or True,
-        get_cubfile_journal=lambda: ("reset", "mesh volume 1"),
+        get_cubfile_journal=lambda: journal_bytes.decode("utf-8", "surrogateescape").split("\n"),
         get_version=lambda: "2026.8",
     ))
     fake_mesh = SimpleNamespace(
@@ -68,7 +72,7 @@ def test_converter_writes_versioned_provenance(tmp_path, monkeypatch, converter,
     assert provenance == {
         "schema": "radia.cubit-vol.v1",
         "cub5_sha256": sha256(b"synthetic model").hexdigest(),
-        "journal_commands_sha256": sha256(b"reset\nmesh volume 1").hexdigest(),
+        "journal_commands_sha256": sha256(journal_bytes).hexdigest(),
         "cubit_version": "2026.8",
         "platform": {"os": converter.platform.system(), "machine": converter.platform.machine()},
         "python_version": converter.platform.python_version(),
