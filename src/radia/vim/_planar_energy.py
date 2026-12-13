@@ -7,6 +7,7 @@ from scipy.interpolate import PPoly
 
 from radia import MU0
 from radia._radia_pybind import _planar_cone, _planar_inverse_material
+from radia.ngsolve_sparse import RealSparseMatrixType
 from radia.planar_materials import FieldStrengthMagnetizationArrays
 
 from ._nonlinear import _bh_table_funcs, _material_rule_space, _rule_integrator
@@ -77,7 +78,7 @@ class _AffinePlanarAssembly:
                              shape=(self.ndof, self.ndof))
         row_ids = np.repeat(np.arange(self.ndof, dtype=np.int32), np.diff(pattern.indptr))
         values = np.zeros(pattern.nnz)
-        self.mat = ng.la.SparseMatrixdouble.CreateFromCOO(
+        self.mat = RealSparseMatrixType().CreateFromCOO(
             row_ids, pattern.indices, values, self.ndof, self.ndof)
         pattern.data[:] = np.arange(pattern.nnz, dtype=np.int32)
         self.slots = np.asarray(pattern[rows, cols]).ravel()
