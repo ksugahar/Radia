@@ -30,7 +30,8 @@ def test_compact_no_native_execution():
     manifest = tier.read_tier_data(tier.MANIFEST)
     root_tests, _, _ = _select(paths)
 
-    assert set(paths) <= set(tier.profile_paths(manifest, 'native-field'))
+    assert set(paths[:2]) <= set(tier.profile_paths(manifest, 'native-field'))
+    assert paths[2] in tier.profile_paths(manifest, 'gpu')
     assert set(paths).isdisjoint(root_tests)
 
 
