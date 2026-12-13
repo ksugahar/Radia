@@ -1212,7 +1212,7 @@ cubit.cmd("rotate Surface {0} angle {1} about origin 0 0 0 direction {2} {3} {4}
   robust against editor auto-wrap.
 
 This affects every Cubit MCP execution path that funnels through `play`,
-including `cubit_stage(path=*.py)`, which dispatches `.py → play "<abs_path>"`.
+including `cubit_exec(['play "<abs_path>.py"'])`.
 
 For multi-line ergonomic Python, use **standalone mode** instead:
 `python script.py` with `cubit.init([...])` at the top — no `play`,
@@ -3267,19 +3267,17 @@ CUBIT_TRIAL_ERROR_POLICY = """
 batch mode. The persistent MCP session is headless too. Human GUI use
 is independent and outside MCP.
 
-Human cooperation uses saved artifacts: `cubit_import_journal(path)` reads
-a human-saved journal without execution, while `cubit_session_journal`
-exports the AI session's Cubit-native `record "file"` journal. APREPRO
-definitions are retained, and comparison uses that recorded artifact rather
-than reconstructed RPC history. Preserve both sources and the checkpoint and
-review differences before explicit headless replay.
+Human cooperation uses saved artifacts: read a human-saved journal as a
+file before replaying any of it, and keep the AI side's own journal with
+Cubit's `record "file"` command. Preserve both sources and a saved `.cub5`,
+and review differences before explicit headless replay.
 
 ## The two channels
 
 | Channel           | How                                        | When to use                               |
 |-------------------|--------------------------------------------|-------------------------------------------|
 | **Trial (batch)** | `coreform_cubit.com -batch -nographics -nojournal wrapper.jou`, or the MCP tool `cubit_batch_try` | Exploring recipes, probing errors, mesh ladder search |
-| **Commit (headless)** | `cubit_exec` / `cubit_stage` against the persistent headless daemon | Apply a recipe whose success was already verified in batch |
+| **Commit (headless)** | `cubit_exec` against this process's headless Cubit RPC server | Apply a recipe whose success was already verified in batch |
 
 ## Why
 
@@ -3324,7 +3322,7 @@ Always: `-batch -nographics -nojournal`.
 - Calling `cubit_exec` with a speculative command sequence: if one
   line fails, the persistent session enters a half-state and subsequent
   `cubit_exec` calls inherit the mess.
-- Running `cubit_stage <new_step>` in the persistent session just to test if
+- Running `import step <new_step>` in the persistent session just to test if
   it loads: use `cubit_batch_try(step_path=new_step, commands=[])`
   instead -- zero impact on the persistent state.
 - Leaving a 1.5 M-tet mesh in the persistent session from an exploratory
@@ -3502,13 +3500,15 @@ Do NOT coarsen meshes to get under 50k.  See CLAUDE.md
 CUBIT_DAEMON_PERSISTENCE = """
 # Headless session lifetime
 
-The MCP process owns one persistent batch daemon, reused across its calls.
-It never launches or attaches to a GUI. Closing/restarting the MCP client
-ends this session; geometry is not recovered by PID or from a shared daemon.
-Use cubit_checkpoint and saved .cub5/.jou artifacts for explicit restoration.
-Transport failures discard the child and report an unknown command outcome;
+The MCP process starts one headless Cubit RPC server of its own
+(`clarox -nographics -rpcport`, Coreform's official route, Cubit 2026.8 or
+newer) with a fresh auth key, and reuses it across its calls through
+Coreform's `cubitc`. It never opens a window or attaches to a user's Cubit.
+Closing/restarting the MCP client ends this server; geometry is not
+recovered. Save `.cub5`/`.jou` artifacts (`save as ... overwrite`, `open`)
+for explicit restoration. A lost reply reports an unknown command outcome;
 commands are never replayed automatically on a fresh, empty model.
-cubit_session_status and cubit_doctor report the owned process and stderr.
+cubit_session_status and cubit_doctor report the server and its log.
 Human GUI work is separate and exchanges saved artifacts with headless work.
 """
 
@@ -3800,7 +3800,6 @@ def get_cubit_documentation(topic: str = "all") -> str:
 		"skin_mesh": CUBIT_BOUNDARY_LAYER_MESH,  # alias
 		# Operational topics
 		"daemon_persistence": CUBIT_DAEMON_PERSISTENCE,
-		"daemon": CUBIT_DAEMON_PERSISTENCE,  # alias
 		"utf8_path": CUBIT_UTF8_PATH,
 		"japanese_path": CUBIT_UTF8_PATH,  # alias
 		"unicode_path": CUBIT_UTF8_PATH,  # alias

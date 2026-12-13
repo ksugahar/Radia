@@ -8,16 +8,13 @@ import pytest
 
 
 def _is_cubit_runner(argv):
-    """Match script/module arguments, not arbitrary text mentioning a runner."""
+    """Match the headless official RPC server this package starts
+    (``clarox -nographics ... -rpcport N``), not other Cubit processes."""
     args = [str(arg).replace("\\", "/") for arg in argv or []]
-    modules = {"radia_mcp.cubit.daemon", "radia_mcp.cubit.bootstrap"}
-    if any(arg == "-m" and index + 1 < len(args) and args[index + 1] in modules
-           for index, arg in enumerate(args)):
-        return True
-    return any(PurePosixPath(arg).parts[-3:] in {
-        ("radia_mcp", "cubit", "daemon.py"),
-        ("radia_mcp", "cubit", "bootstrap.py"),
-    } for arg in args[1:])
+    if not args:
+        return False
+    exe = PurePosixPath(args[0]).name.lower()
+    return exe in {"clarox", "clarox.exe"} and "-rpcport" in args and "-nographics" in args
 
 
 def _process_snapshot(psutil):
@@ -51,7 +48,7 @@ def _new_owned_runners(before, after, owners):
             if parent in after:
                 current = after[parent]
             elif parent in owners and owners[parent] <= current["create_time"]:
-                # A test-spawned MCP parent exited, leaving its daemon alive.
+                # A test-spawned MCP parent exited, leaving its server alive.
                 leaked[pid] = row
                 break
             else:

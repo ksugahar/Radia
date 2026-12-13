@@ -1,182 +1,131 @@
-"""Owned headless transport, fail-closed startup and no ambiguous replay."""
+"""Owned headless official-RPC server: discovery, fail-closed startup, no silent restart.
+
+Guards: radia_mcp.cubit.session without a Cubit install (fake server and client).
+"""
 import concurrent.futures
-import json
-import os
-from pathlib import Path
 import subprocess
 import sys
 import time
+from types import SimpleNamespace
 
 import pytest
 
 from radia_mcp.cubit import session
 
 
-def test_constructor_honors_explicit_install_override(tmp_path, monkeypatch):
-    monkeypatch.setattr(session, '_OVERRIDE_BIN_DIR', tmp_path)
-    assert session.CubitSession()._bin_dir == tmp_path
-
-
 def test_install_directory_environment_is_honored(tmp_path, monkeypatch):
     bin_dir = tmp_path / 'bin'
     bin_dir.mkdir()
     (bin_dir / 'cubit.py').touch()
-    (tmp_path / 'BUILD_INFO').write_text('short=2026.8\n', encoding='utf-8')
     monkeypatch.delenv('CUBIT_BIN_DIR', raising=False)
     monkeypatch.setenv('CUBIT_INSTALL_DIR', str(tmp_path))
     assert session.find_cubit_install() == bin_dir.resolve()
 
 
-def test_real_constructor_initializes_native_journal_identity(tmp_path, monkeypatch):
-    monkeypatch.setenv('CUBIT_MCP_TEMP', str(tmp_path))
-    sess = session.CubitSession(tmp_path)
-    def accept(req, **kw):
-        return {'id': req['id'], 'ok': True, 'result': [{'ok': True}]}
-    monkeypatch.setattr(sess, '_call_via_stdio', accept)
-    sess._start_native_journal_locked(1)
-    assert sess._client_id in sess._native_journal_path.name
-    assert 'radia-mcp-cubit' in sess._native_journal_path.parts
-
-
-@pytest.mark.parametrize('mode', ['gui', 'auto', 'existing', 'new'])
-def test_constructor_rejects_retired_modes_before_discovery(mode, monkeypatch):
-    monkeypatch.setattr(session, 'find_cubit_install', lambda: pytest.fail('must not discover'))
-    with pytest.raises(ValueError, match='Only headless'):
+@pytest.mark.parametrize('mode', ['gui', 'auto', 'existing'])
+def test_constructor_rejects_non_headless_modes(mode):
+    with pytest.raises(session.CubitSessionError, match='headless'):
         session.CubitSession(mode=mode)
 
 
-def test_failed_command_is_not_replayed(tmp_path, monkeypatch):
-    sess = session.CubitSession(tmp_path)
-    calls = []
-    monkeypatch.setattr(sess, 'ensure_started', lambda: {})
-    monkeypatch.setattr(sess, '_start_native_journal_locked', lambda **kw: None)
-    def fail(req, **kw):
-        calls.append(req)
-        raise session.CubitSessionError('response lost after execution')
-    monkeypatch.setattr(sess, '_call_via_stdio', fail)
-    with pytest.raises(session.CubitSessionError, match='No automatic replay'):
-        sess.call('cmd', ['create brick x 1'])
-    assert len(calls) == 1
-    assert sess._proc is None
-    assert not sess._owned
-    assert sess._retired
-    with pytest.raises(session.CubitSessionError, match='Session was retired'):
-        sess.call('cmd', ['create brick x 1'])
-    assert len(calls) == 1
+def test_install_without_official_rpc_fails_loudly(tmp_path):
+    with pytest.raises(session.CubitSessionError, match='2026.8 or newer'):
+        session.official_client(tmp_path)
 
 
-def test_shutdown_retires_stale_reference_without_starting_an_orphan(tmp_path, monkeypatch):
-    monkeypatch.setattr(session, 'get_cubit_bin_dir', lambda: tmp_path)
-    monkeypatch.setattr(session, '_SINGLETON', None)
-    stale = session.CubitSession.get()
-    assert session.CubitSession.reset()['stopped'] == 'none'
-    monkeypatch.setattr(stale, '_start_stdio_daemon',
-                        lambda: pytest.fail('stale reference launched a daemon'))
-    with pytest.raises(session.CubitSessionError, match='Session was retired'):
-        stale.call('cmd', ['create brick x 1'])
-    assert session.CubitSession.get() is not stale
-
-
-def test_command_timeout_default_allows_real_mesh_operations(tmp_path, monkeypatch):
-    sess = session.CubitSession(tmp_path)
-    monkeypatch.setattr(sess, 'ensure_started', lambda: {})
-    monkeypatch.setattr(sess, '_start_native_journal_locked', lambda **kw: None)
-    seen = []
-    def reply(req, *, timeout_s):
-        seen.append(timeout_s)
-        return {'id': req['id'], 'ok': True, 'result': []}
-    monkeypatch.setattr(sess, '_call_via_stdio', reply)
-    sess.call('cmd', ['mesh volume all'])
-    assert seen == [900.0]
-
-
-def test_dead_child_reports_state_loss_before_new_commands(tmp_path, monkeypatch):
-    from types import SimpleNamespace
-    sess = session.CubitSession(tmp_path)
-    sess._proc = SimpleNamespace(poll=lambda: 1, wait=lambda **kw: 1,
-                                 stdin=None, stdout=None, stderr=None)
-    monkeypatch.setattr(sess, '_start_stdio_daemon', lambda: pytest.fail('silent restart'))
+def test_dead_server_reports_state_loss_instead_of_restarting(monkeypatch):
+    sess = session.CubitSession()
+    sess._proc = SimpleNamespace(poll=lambda: 1, pid=1)
+    sess._ready_info = {'pid': 1}
+    monkeypatch.setattr(sess, '_start_locked', lambda: pytest.fail('silent restart'))
     with pytest.raises(session.CubitSessionError, match='geometry state was lost'):
         sess.ensure_started()
     assert sess._proc is None
 
 
-def test_concurrent_startup_creates_one_child(tmp_path, monkeypatch):
-    from types import SimpleNamespace
-    sess = session.CubitSession(tmp_path)
+def test_concurrent_startup_creates_one_server(monkeypatch):
+    sess = session.CubitSession()
     starts = []
+
     def start():
         starts.append(1)
         time.sleep(0.01)
         sess._proc = SimpleNamespace(poll=lambda: None)
         sess._ready_info = {'ready': True}
         return sess._ready_info
-    monkeypatch.setattr(sess, '_start_stdio_daemon', start)
+    monkeypatch.setattr(sess, '_start_locked', start)
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         assert all(pool.map(lambda _: sess.ensure_started()['ready'], range(16)))
     assert len(starts) == 1
 
 
-def test_concurrent_calls_are_serialized(tmp_path, monkeypatch):
-    sess = session.CubitSession(tmp_path)
+def _fake_cubitc(stdout, stderr='', rc=0):
+    return lambda args, **kw: subprocess.CompletedProcess(args, rc, stdout, stderr)
+
+
+def test_failed_command_carries_cubit_error_not_client_summary(monkeypatch):
+    sess = session.CubitSession()
     monkeypatch.setattr(sess, 'ensure_started', lambda: {})
-    active = []
-    def reply(req, **kw):
-        assert not active
-        active.append(req['id'])
-        time.sleep(0.005)
-        active.pop()
-        return {'id': req['id'], 'ok': True, 'result': req['args']}
-    monkeypatch.setattr(sess, '_call_via_stdio', reply)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-        results = list(pool.map(lambda i: sess.call('probe', [i]), range(24)))
-    assert len({r['id'] for r in results}) == 24
-    assert [r['result'] for r in results] == [[i] for i in range(24)]
+    out = session._RESULT_MARK + '[{"line": "mesh volume 99", "ok": false, "error": "Parse Error"}]'
+    err = ('ERROR: No volume with ID 99 was found\n'
+           'ERROR: Cubit reported 1 error(s) while running the command\n')
+    monkeypatch.setattr(sess, '_cubitc', _fake_cubitc(out, err, 1))
+    reply = sess.call('cmd', ['mesh volume 99'])
+    assert reply['ok'] is False
+    assert reply['result'][-1]['error'] == 'No volume with ID 99 was found'
+    assert sess._command_history == reply['result']
 
 
-@pytest.mark.parametrize('response', [b'not json', b'[]', b'{"ok":true}', b'{"id":99}'])
-def test_invalid_response_fails_closed(tmp_path, monkeypatch, response):
-    sess = session.CubitSession(tmp_path)
-    monkeypatch.setattr(sess, '_send_stdio', lambda req: None)
-    monkeypatch.setattr(sess, '_read_stdio_line', lambda **kw: response)
+def test_command_stops_at_first_failure_and_counts_lines(monkeypatch):
+    sess = session.CubitSession()
+    monkeypatch.setattr(sess, 'ensure_started', lambda: {})
+    out = session._RESULT_MARK + '[{"line": "brick x 1", "ok": true, "rc": 1}]'
+    monkeypatch.setattr(sess, '_cubitc', _fake_cubitc(out))
+    # One reported step for two requested lines is not success.
+    assert sess.call('cmd', ['brick x 1', 'mesh volume 1'])['ok'] is False
+
+
+@pytest.mark.parametrize('stdout', ['', 'not json', '{"jsonrpc":"2.0","id":1,"error":{"code":-32601}}'])
+def test_rpc_without_result_fails_closed(monkeypatch, stdout):
+    sess = session.CubitSession()
+    monkeypatch.setattr(sess, '_cubitc', _fake_cubitc(stdout, rc=1))
     with pytest.raises(session.CubitSessionError):
-        sess._call_via_stdio({'id': 1}, 1)
+        sess.rpc('cubit.get_version')
 
 
-@pytest.mark.parametrize('startup', ['silent', 'malformed', 'wrong_protocol'])
-def test_failed_startup_reaps_child(tmp_path, monkeypatch, startup):
-    sess = session.CubitSession(tmp_path)
+def test_missing_result_marker_fails_closed(monkeypatch):
+    sess = session.CubitSession()
+    monkeypatch.setattr(sess, 'ensure_started', lambda: {})
+    monkeypatch.setattr(sess, '_cubitc', _fake_cubitc('Traceback ...', rc=1))
+    with pytest.raises(session.CubitSessionError, match='no result'):
+        sess.call('probe', ['summary'])
+
+
+def test_server_that_never_answers_is_reaped(tmp_path, monkeypatch):
+    server = tmp_path / 'clarox.exe'
+    monkeypatch.setattr(session, 'find_cubit_install', lambda: tmp_path)
+    monkeypatch.setattr(session, 'official_client', lambda b: (server, tmp_path / 'cubitc'))
+    monkeypatch.setattr(session, '_cubit_temp_root', lambda: tmp_path)
+    monkeypatch.setattr(session, 'CUBIT_READY_TIMEOUT_S', 0.5)
     real_popen = subprocess.Popen
     children = []
-    code = 'import time; time.sleep(60)'
-    if startup != 'silent':
-        line = 'not json' if startup == 'malformed' else json.dumps({'ready': True, 'protocol_version': 2})
-        code = f'print({line!r}, flush=True); ' + code
-    def fake_daemon(argv, **kwargs):
-        proc = real_popen([sys.executable, '-c', code], **kwargs)
+
+    def fake_server(argv, **kwargs):
+        assert argv[1:3] == ['-nographics', '-nojournal'] and '-rpcport' in argv
+        proc = real_popen([sys.executable, '-c', 'import time; time.sleep(60)'], **kwargs)
         children.append(proc)
         return proc
-    monkeypatch.setenv('RADIA_CUBIT_WORKER_PYTHON', sys.executable)
-    monkeypatch.setattr(session.subprocess, 'Popen', fake_daemon)
-    monkeypatch.setattr(session, 'CUBIT_READY_TIMEOUT_S', 0.2)
+    monkeypatch.setattr(session.subprocess, 'Popen', fake_server)
+    sess = session.CubitSession()
+    monkeypatch.setattr(sess, 'rpc', lambda *a, **k: (_ for _ in ()).throw(
+        session.CubitSessionError('connection refused')))
     try:
-        with pytest.raises(session.CubitSessionError):
+        with pytest.raises(session.CubitSessionError, match='did not answer'):
             sess.ensure_started()
         assert sess._proc is None
         assert children[0].poll() is not None
-        assert all(p.closed for p in (children[0].stdin, children[0].stdout, children[0].stderr))
     finally:
         for child in children:
             if child.poll() is None:
                 child.kill()
                 child.wait(timeout=5)
-
-
-def test_daemon_rejects_gui_before_importing_cubit():
-    daemon = Path(session.__file__).with_name('daemon.py')
-    result = subprocess.run([sys.executable, str(daemon)], capture_output=True,
-                            env={**os.environ, 'CUBIT_DAEMON_MODE': 'gui'}, timeout=10)
-    assert result.returncode == 2
-    reply = json.loads(result.stdout)
-    assert reply['ready'] is False
-    assert 'Only headless' in reply['error']

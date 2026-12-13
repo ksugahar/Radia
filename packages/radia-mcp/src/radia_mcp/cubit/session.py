@@ -1,29 +1,38 @@
-"""Process-owned headless Cubit session using daemon.py stdio protocol v1.
+"""Headless Cubit session on Coreform's official GUI RPC.
 
-Calls reuse one child within this MCP process. GUI attachment and persistent
-file-drop sessions are not supported; human GUI work exchanges saved artifacts.
+The MCP process starts its own ``clarox -nographics -rpcport PORT`` with a
+fresh auth key and drives it with Coreform's ``bin/cubitc`` client.  No
+window opens and no other Cubit session is attached.  This module only
+launches, addresses and stops that server; Cubit's own RPC, command
+language and Python API do the work.
 """
 
 from __future__ import annotations
 
-import glob
 import json
 import os
+import secrets
+import socket
 import subprocess
 import sys
 import tempfile
 import threading
 import time
-import uuid
 from pathlib import Path
 from typing import Any
 
-from radia_mcp.cubit.export_runner import ISOLATED_FLAGS, WorkerRuntimeError, resolve_python
-from radia_mcp.cubit.layout import (
-    has_python_binding, is_supported_cubit_root, runtime_environment,
-)
+# License checkout may take tens of seconds on a cold start.
+CUBIT_READY_TIMEOUT_S = 90.0
+DEFAULT_COMMAND_TIMEOUT_S = 900.0
+# cubitc reads the key from here when --auth is absent; the server reads it too.
+AUTH_KEY_ENV = "CUBIT_GUI_SERVER_AUTH_KEY"
+_RESULT_MARK = "@@radia_mcp_result@@"
+# cubitc's own closing lines, not Cubit's reason for the failure.
+_CLIENT_SUMMARY = ("Cubit reported", "unexpected cubit.cmd result", "Traceback", "SyntaxError")
+_HERE = Path(__file__).resolve().parent
 
-PROTOCOL_VERSION = 1
+_SESSION_LOCK = threading.Lock()
+_SINGLETON: "CubitSession | None" = None
 
 
 def _cubit_temp_root() -> Path:
@@ -32,25 +41,6 @@ def _cubit_temp_root() -> Path:
     if configured is not None:
         return Path(configured)
     return Path("C:/temp" if sys.platform == "win32" else tempfile.gettempdir())
-
-# License checkout may take tens of seconds on a cold start.
-CUBIT_READY_TIMEOUT_S = 90.0
-DEFAULT_COMMAND_TIMEOUT_S = 900.0
-
-_SESSION_LOCK = threading.Lock()
-_SINGLETON: "CubitSession | None" = None
-
-
-def _close_proc_streams(proc) -> None:
-    """Close a reaped child's pipe handles (batch mode uses three PIPEs;
-    leaving them to GC raises unclosed-FileIO ResourceWarnings, which
-    pytest promotes to errors)."""
-    for stream in (proc.stdin, proc.stdout, proc.stderr):
-        try:
-            if stream is not None:
-                stream.close()
-        except Exception:
-            pass
 
 
 def _assign_kill_on_close_job(pid: int):
@@ -158,512 +148,300 @@ def _close_windows_handle(handle) -> None:
         raise ctypes.WinError(ctypes.get_last_error())
 
 
-# Module-level overrides (OCP-inspired: cf. set_port / get_port).
-_OVERRIDE_BIN_DIR: Path | None = None
+def find_cubit_install() -> Path | None:
+    """Cubit ``bin`` directory: ``CUBIT_BIN_DIR``/``CUBIT_INSTALL_DIR``, else the newest install.
+
+    Radia's locator owns the search, so the converter and this server agree.
+    """
+    from radia.cubit_locator import FindCubitBinary
+    found = FindCubitBinary()
+    return Path(found) if found else None
 
 
-def set_cubit_bin_dir(path: str | Path | None) -> None:
-    """Override the Cubit `bin/` directory lookup for subsequent sessions."""
-    global _OVERRIDE_BIN_DIR
-    _OVERRIDE_BIN_DIR = Path(path) if path is not None else None
+def official_client(bin_dir: Path) -> tuple[Path, Path]:
+    """The official RPC server executable and ``cubitc`` client under ``bin_dir``."""
+    server = bin_dir / ("clarox.exe" if sys.platform == "win32" else "clarox")
+    client = bin_dir / "cubitc"
+    missing = [str(p) for p in (server, client) if not p.is_file()]
+    if missing:
+        raise CubitSessionError(
+            "This Cubit install has no official RPC server/client (Cubit 2026.8 or newer "
+            f"needed): missing {missing}")
+    return server, client
 
 
-def get_cubit_bin_dir() -> Path | None:
-    """Return the currently-resolved Cubit `bin/` directory, or None."""
-    if _OVERRIDE_BIN_DIR is not None:
-        return _OVERRIDE_BIN_DIR
-    return find_cubit_install()
+def _free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
 
 
-# ---------------------------------------------------------------------------
-# Cubit install auto-discovery
-# ---------------------------------------------------------------------------
+_CMD_SCRIPT = """
+import json, traceback
+lines = json.loads({payload!r})
+def _last_error(default):
+    getter = getattr(cubit, "get_last_error", None)
+    try:
+        return str(getter() or "") if getter else default
+    except Exception:
+        return default
+def _errors():
+    try:
+        return int(cubit.get_error_count())
+    except Exception:
+        return 0
+results = []
+for line in lines:
+    before = _errors()
+    try:
+        rc = cubit.cmd(line)
+    except Exception:
+        message = _last_error("") or traceback.format_exc(limit=1).strip().splitlines()[-1]
+        results.append({{"line": line, "ok": False, "error": message, "error_count_delta": _errors() - before}})
+        break
+    delta = _errors() - before
+    step = {{"line": line, "ok": bool(rc) and delta == 0, "rc": int(rc), "error_count_delta": int(delta)}}
+    if delta > 0:
+        step["error"] = _last_error("") or f"Cubit emitted {{delta}} ERROR line(s)"
+    results.append(step)
+    if not step["ok"]:
+        break
+print({mark!r} + json.dumps(results))
+"""
 
-def find_cubit_install(explicit: str | None = None) -> Path | None:
-    """Locate a Coreform Cubit install's `bin/` directory."""
-    candidates: list[Path] = []
-    if explicit:
-        candidates.append(Path(explicit))
-    env_bin = os.environ.get("CUBIT_BIN_DIR")
-    if env_bin:
-        candidates.append(Path(env_bin))
-    env_install = os.environ.get("CUBIT_INSTALL_DIR")
-    if env_install:
-        candidates.append(Path(env_install) / "bin")
+_PROBE_SCRIPT = """
+import json, types
+_m = types.ModuleType("radia_mcp_probe_ops")
+_m.__file__ = {path!r}
+exec(compile(open({path!r}, encoding="utf-8").read(), {path!r}, "exec"), _m.__dict__)
+print({mark!r} + json.dumps(_m.op_probe(cubit, json.loads({args!r})), default=str))
+"""
 
-    if sys.platform == "win32":
-        try:
-            import winreg
-
-            with winreg.OpenKey(
-                winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Coreform"
-            ) as hk:
-                i = 0
-                while True:
-                    try:
-                        subkey = winreg.EnumKey(hk, i)
-                    except OSError:
-                        break
-                    try:
-                        with winreg.OpenKey(hk, subkey) as sk:
-                            install_dir, _ = winreg.QueryValueEx(
-                                sk, "InstallDir")
-                            candidates.append(Path(install_dir) / "bin")
-                    except OSError:
-                        pass
-                    i += 1
-        except OSError:
-            pass
-
-    for pattern in (
-        r"C:/Program Files/Coreform Cubit */bin",
-        r"C:/Program Files (x86)/Coreform Cubit */bin",
-        "/opt/Coreform-Cubit-*/bin",
-        "/opt/Coreform/Cubit*/bin",
-    ):
-        for path in sorted(glob.glob(pattern), reverse=True):
-            candidates.append(Path(path))
-
-    for c in candidates:
-        if has_python_binding(c) and is_supported_cubit_root(c.parent):
-            return c.resolve()
-    return None
-
-
-# ---------------------------------------------------------------------------
-# Session (singleton per mcp-server process)
-# ---------------------------------------------------------------------------
 
 class CubitSessionError(Exception):
-    """Raised when the Cubit daemon cannot be launched or has died."""
+    """The official RPC server could not be started, reached or used."""
 
 
 class CubitSession:
-    """Manages one process-owned headless Cubit session.
+    """One MCP-owned headless Cubit RPC server, addressed through ``cubitc``."""
 
-    Thread-safe via an internal lock around each call.
-
-    Usage:
-        session = CubitSession.get()   # mode="batch" by default
-        r = session.call("cmd", ["create brick x 10"])
-        if r["ok"]:
-            ...
-    """
-
-    def __init__(self,
-                 cubit_bin_dir: Path | None = None,
-                 mode: str = "batch"):
+    def __init__(self, mode: str = "batch"):
         if mode != "batch":
-            raise ValueError(f"Only headless mode='batch' is supported, got {mode!r}")
-        self._bin_dir = cubit_bin_dir or get_cubit_bin_dir()
-        if self._bin_dir is None:
-            raise CubitSessionError(
-                "Could not locate Coreform Cubit install. Set CUBIT_BIN_DIR "
-                "or install to a standard location."
-            )
+            raise CubitSessionError("Only the headless (-nographics) RPC server is supported")
         self._mode = mode
-        self._proc: subprocess.Popen | None = None
-        self._next_id = 1
-        self._client_id = f"{os.getpid():08x}-{uuid.uuid4().hex[:12]}"
+        self._owned = True
         self._lock = threading.RLock()
+        self._proc: subprocess.Popen | None = None
+        self._job = None
+        self._port: int | None = None
+        self._key: str | None = None
+        self._bin: Path | None = None
+        self._client: Path | None = None
+        self._log_path: Path | None = None
         self._ready_info: dict | None = None
-        # Shutdown and an ambiguous transport failure retire this object.
-        # A stale tool reference must never launch an untracked daemon.
-        self._retired = False
-
-        self._owned = False
-        self._job_handle = None
-
-        # Per-MCP-process command history for `cubit_session_journal`.
-        # A live session can be captured explicitly as a portable recipe;
-        # export itself never requires or creates that journal. Bounded;
-        # records {ts, line, ok} for every op=="cmd" line sent.
         self._command_history: list[dict] = []
-        self._command_history_max = 20000
-
-        # Cubit's own command record is the provenance source of truth.  The
-        # in-memory response history above is retained only for diagnostics
-        # (not for reconstructing a journal).  A new file is started after
-        # each daemon generation so recovery never splices unlike sessions.
-        self._native_journal_path: Path | None = None
-        self._native_journal_paths: list[Path] = []
-        self._native_journal_error: str | None = None
-
-        # batch-mode (stdio) stderr retention
-        self._stderr_tail: list[bytes] = []
-        self._stderr_tail_max = 200
-
-    def _close_private_job(self) -> None:
-        """Release the Job Object that contains this client's child."""
-        handle, self._job_handle = getattr(self, "_job_handle", None), None
-        if handle is None or sys.platform != "win32":
-            return
-        try:
-            _close_windows_handle(handle)
-        except OSError:
-            pass
-
-    def __del__(self):
-        # The headless child is private to this object. Losing the object
-        # must not lose the only handle that enforces kill-on-close.
-        try:
-            self._close_private_job()
-        except Exception:
-            pass
 
     # ---- lifecycle ----
 
     def ensure_started(self) -> dict:
-        """Start or reuse this client's headless child; never attach by PID."""
         with self._lock:
-            return self._ensure_started_locked()
+            if self.is_alive() and self._ready_info is not None:
+                return self._ready_info
+            if self._proc is not None:
+                # Never start a fresh, empty model under commands meant for the old one.
+                tail = self.log_tail()
+                self._stop_locked()
+                raise CubitSessionError(
+                    "Cubit RPC server exited; its geometry state was lost. The next call "
+                    f"starts a new, empty server. Log tail: {tail[-600:]}")
+            return self._start_locked()
 
-    def _ensure_started_locked(self) -> dict:
-        if self._retired:
-            raise CubitSessionError(
-                "Session was retired; call cubit_session_shutdown before "
-                "requesting a new session.")
-        if self._proc is not None and self._proc.poll() is None:
-            return self._ready_info or {}
-        if self._proc is not None:
-            self._force_reset()
-            raise CubitSessionError(
-                "Previous daemon exited; geometry state was lost. "
-                "Restore a checkpoint explicitly before continuing.")
-        try:
-            return self._start_stdio_daemon()
-        except (OSError, ValueError, WorkerRuntimeError) as exc:
-            self._force_reset()
-            raise CubitSessionError(f"Daemon startup failed: {exc}") from exc
-        except Exception:
-            self._force_reset()
-            raise
-
-    def shutdown(self, timeout_s: float = 3.0) -> dict:
-        """Stop only the child spawned by this client."""
-        with self._lock:
-            self._retired = True
-            proc = self._proc
-            report = {"stopped": "owned-child" if proc else "none",
-                      "pid": proc.pid if proc else None, "owned": self._owned}
-            if proc is not None:
-                self._lock_free_shutdown_op(timeout_s)
-                try:
-                    proc.wait(timeout=timeout_s)
-                except subprocess.TimeoutExpired:
-                    pass
-            self._force_reset()
-            return report
+    def _start_locked(self) -> dict:
+        self._stop_locked()
+        bin_dir = find_cubit_install()
+        if bin_dir is None:
+            raise CubitSessionError("Could not locate Coreform Cubit; set CUBIT_BIN_DIR or CUBIT_INSTALL_DIR")
+        server, client = official_client(bin_dir)
+        self._bin, self._client = bin_dir, client
+        self._port, self._key = _free_port(), secrets.token_hex(16)
+        root = _cubit_temp_root() / "radia-mcp-cubit"
+        root.mkdir(parents=True, exist_ok=True)
+        self._log_path = root / f"server-{os.getpid()}-{self._port}.log"
+        acis = bin_dir.parent / "acis" / "code" / "bin"
+        env = dict(os.environ, **{AUTH_KEY_ENV: self._key})
+        if acis.is_dir():
+            env["PATH"] = str(acis) + os.pathsep + env.get("PATH", "")
+        flags = 0
+        if sys.platform == "win32":
+            flags = subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS
+        with self._log_path.open("wb") as log:
+            self._proc = subprocess.Popen(
+                [str(server), "-nographics", "-nojournal", "-noinitfile", "-rpcport", str(self._port)],
+                cwd=str(root), env=env, stdin=subprocess.DEVNULL, stdout=log,
+                stderr=subprocess.STDOUT, creationflags=flags)
+        if sys.platform == "win32":
+            self._job = _assign_kill_on_close_job(self._proc.pid)
+        deadline = time.monotonic() + CUBIT_READY_TIMEOUT_S
+        last = ""
+        while time.monotonic() < deadline:
+            if self._proc.poll() is not None:
+                tail = self.log_tail()
+                self._stop_locked()
+                raise CubitSessionError(f"Cubit RPC server exited during startup: {tail[-800:]}")
+            try:
+                version = self.rpc("cubit.get_version", timeout_s=10)
+                self._ready_info = {"cubit_version": version, "port": self._port,
+                                    "pid": self._proc.pid, "bin_dir": str(bin_dir),
+                                    "server": "official clarox -nographics -rpcport"}
+                return self._ready_info
+            except CubitSessionError as exc:
+                last = str(exc)
+                time.sleep(1.0)
+        self._stop_locked()
+        raise CubitSessionError(f"Cubit RPC server did not answer within {CUBIT_READY_TIMEOUT_S:.0f} s: {last}")
 
     def is_alive(self) -> bool:
         return self._proc is not None and self._proc.poll() is None
 
-    def ping(self, timeout_s: float = 5.0) -> bool:
-        """Heartbeat probe — returns True if Cubit responds."""
+    def log_tail(self, n: int = 2000) -> str:
         try:
-            r = self.call("ping", timeout_s=timeout_s)
-            return bool(r.get("ok") and r.get("result") == "pong")
-        except Exception:
-            return False
+            return self._log_path.read_bytes()[-n:].decode("utf-8", errors="replace") if self._log_path else ""
+        except OSError:
+            return ""
 
-    # ---- public RPC entrypoint ----
+    def _stop_locked(self, timeout_s: float = 10.0) -> dict:
+        report = {"stopped": False, "pid": self._proc.pid if self._proc else None}
+        if self._proc is not None:
+            if self._proc.poll() is None:
+                self._proc.terminate()
+                try:
+                    self._proc.wait(timeout_s)
+                except subprocess.TimeoutExpired:
+                    self._proc.kill()
+                    self._proc.wait(timeout_s)
+            report["stopped"] = True
+        if self._job is not None:
+            _close_windows_handle(self._job)
+        self._proc = self._job = None
+        self._ready_info = None
+        return report
+
+    def shutdown(self, timeout_s: float = 10.0) -> dict:
+        with self._lock:
+            return self._stop_locked(timeout_s)
+
+    def __del__(self):
+        try:
+            self._stop_locked(2.0)
+        except Exception:
+            pass
+
+    # ---- official client ----
+
+    def _cubitc(self, args: list[str], *, stdin: str | None = None,
+                timeout_s: float = DEFAULT_COMMAND_TIMEOUT_S) -> subprocess.CompletedProcess:
+        if self._client is None or self._port is None:
+            raise CubitSessionError("Cubit RPC server is not started")
+        env = dict(os.environ, **{AUTH_KEY_ENV: self._key})
+        cmd = [sys.executable, "-I", str(self._client), "--port", str(self._port),
+               "--command-timeout", str(timeout_s), *args]
+        try:
+            return subprocess.run(cmd, input=stdin, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", env=env,
+                                  timeout=timeout_s + 30)
+        except subprocess.TimeoutExpired as exc:
+            raise CubitSessionError(f"cubitc response timed out after {timeout_s:.0f} s; "
+                                    "command outcome unknown") from exc
+
+    def rpc(self, method: str, params: dict | None = None, *,
+            timeout_s: float = DEFAULT_COMMAND_TIMEOUT_S) -> Any:
+        """One official JSON-RPC call; returns its ``result`` or raises."""
+        request = {"jsonrpc": "2.0", "id": 1, "method": method}
+        if params:
+            request["params"] = params
+        run = self._cubitc(["-j", json.dumps(request)], timeout_s=timeout_s)
+        reply = None
+        for line in run.stdout.splitlines():
+            line = line.strip()
+            if line.startswith("{"):
+                try:
+                    reply = json.loads(line)
+                except ValueError:
+                    continue
+        if not isinstance(reply, dict):
+            raise CubitSessionError(f"{method}: no JSON-RPC reply (rc {run.returncode}): "
+                                    f"{(run.stdout + run.stderr).strip()[-600:]}")
+        if "error" in reply:
+            raise CubitSessionError(f"{method}: {reply['error']}")
+        return reply.get("result")
+
+    def python(self, code: str, *, timeout_s: float = DEFAULT_COMMAND_TIMEOUT_S) -> dict:
+        """Run Python inside Cubit (``cubitc -P``); returns rc and printed output."""
+        run = self._cubitc(["-P", "-c", "-"], stdin=code, timeout_s=timeout_s)
+        return {"ok": run.returncode == 0, "rc": run.returncode,
+                "stdout": run.stdout, "stderr": run.stderr}
+
+    def _marked(self, code: str, timeout_s: float):
+        out = self.python(code, timeout_s=timeout_s)
+        for line in reversed(out["stdout"].splitlines()):
+            if line.startswith(_RESULT_MARK):
+                return json.loads(line[len(_RESULT_MARK):]), out["stdout"] + "\n" + out["stderr"]
+        raise CubitSessionError("Cubit returned no result: "
+                                f"{(out['stdout'] + out['stderr']).strip()[-800:]}")
+
+    # ---- operations used by the MCP tools ----
 
     def call(self, op: str, args: list | None = None,
              timeout_s: float = DEFAULT_COMMAND_TIMEOUT_S) -> dict:
-        """Serialize an RPC. A failed transport is never replayed automatically.
-
-        A command may have run before its response was lost. Resetting and
-        retrying would hide both the unknown outcome and the lost geometry.
-        """
+        """``cmd`` (per-line ok flags), ``probe`` (probe_ops query) or ``ping``."""
         with self._lock:
-            if self._retired:
-                raise CubitSessionError(
-                    "Session was retired; call cubit_session_shutdown before "
-                    "requesting a new session.")
-            try:
-                self.ensure_started()
-                if op == "cmd":
-                    self._start_native_journal_locked(timeout_s=timeout_s)
-                req_id = self._next_id
-                self._next_id += 1
-                resp = self._call_via_stdio({
-                    "id": req_id, "op": op, "args": args or [],
-                    "protocol_version": PROTOCOL_VERSION,
-                }, timeout_s=timeout_s)
-                resp["execution_mode"] = "batch"
-                resp["gui_started"] = False
-                if op == "cmd":
-                    self._record_cmd_history(resp)
-                return resp
-            except CubitSessionError as exc:
-                self._retired = True
-                self._force_reset()
-                raise CubitSessionError(
-                    f"{exc}. Session discarded; command outcome may be unknown. "
-                    "No automatic replay or restart. Call cubit_session_shutdown "
-                    "before a new session, then restore a checkpoint explicitly."
-                ) from exc
+            self.ensure_started()
+            if op == "ping":
+                return {"ok": True, "result": self.rpc("cubit.get_version", timeout_s=timeout_s)}
+            if op == "cmd":
+                lines = [str(line) for line in (args or [])]
+                result, printed = self._marked(
+                    _CMD_SCRIPT.format(payload=json.dumps(lines), mark=_RESULT_MARK), timeout_s)
+                if result and not result[-1].get("ok"):
+                    # Cubit prints the reason; the Python API returns only a parse error.
+                    messages = [line[6:].strip() for line in printed.splitlines()
+                                if line.startswith("ERROR:") and line[6:].strip()
+                                and not line[6:].strip().startswith(_CLIENT_SUMMARY)]
+                    if messages:
+                        result[-1]["error"] = "; ".join(messages[-3:])
+                        result[-1]["cubit_errors"] = messages[-5:]
+                self._command_history.extend(result)
+                return {"ok": all(step.get("ok") for step in result) and len(result) == len(lines),
+                        "result": result, "execution_mode": "batch", "gui_started": False}
+            if op == "probe":
+                result, _ = self._marked(_PROBE_SCRIPT.format(path=str(_HERE / "probe_ops.py"),
+                                                           args=json.dumps(args or []), mark=_RESULT_MARK),
+                                      timeout_s)
+                return {"ok": not (isinstance(result, dict) and "error" in result),
+                        "result": result, "execution_mode": "batch", "gui_started": False}
+            raise CubitSessionError(f"unknown op: {op!r}")
 
-    def _start_native_journal_locked(self, timeout_s: float) -> None:
-        """Start Cubit's native ``record \"file\"`` stream once per daemon.
-
-        Caller holds ``self._lock``.  Cubit 2025.12 does not accept the older
-        ``record journal ... overwrite`` spelling; the destination must be a
-        fresh path.  Failing closed prevents an apparently reproducible AI
-        session whose journal was actually reconstructed from RPC responses.
-        """
-        if getattr(self, "_native_journal_path", None) is not None:
-            return
-        paths = getattr(self, "_native_journal_paths", None)
-        if paths is None:
-            paths = self._native_journal_paths = []
-        temp_root = _cubit_temp_root()
-        journal_dir = temp_root / "radia-mcp-cubit" / "journals"
-        journal_dir.mkdir(parents=True, exist_ok=True)
-        generation = len(paths) + 1
-        path = journal_dir / (
-            f"ai-{self._client_id}-generation-{generation:03d}.jou")
-        if path.exists():
-            raise CubitSessionError(
-                f"refusing to overwrite native Cubit journal: {path}")
-        command = f'record "{str(path).replace(chr(92), "/")}"'
-        req_id = self._next_id
-        self._next_id += 1
-        request = {
-            "id": req_id,
-            "op": "cmd",
-            "args": [command],
-            "protocol_version": 1,
-        }
-        response = self._call_via_stdio(request, timeout_s=timeout_s)
-        per_line = response.get("result") if isinstance(response, dict) else None
-        ok = bool(response.get("ok")) if isinstance(response, dict) else False
-        ok = ok and isinstance(per_line, list) and bool(per_line)
-        ok = ok and bool(per_line[0].get("ok"))
-        if not ok:
-            self._native_journal_error = (
-                f"Cubit rejected {command!r}: {response!r}")
-            raise CubitSessionError(self._native_journal_error)
-        self._native_journal_path = path
-        paths.append(path)
-        self._native_journal_error = None
-
-    def native_journal_snapshot(self) -> dict:
-        """Return Cubit-recorded journal generations without starting Cubit."""
-        paths = list(getattr(self, "_native_journal_paths", []))
-        chunks: list[str] = []
-        readable: list[str] = []
-        errors: list[str] = []
-        for path in paths:
-            try:
-                chunks.append(path.read_text(encoding="utf-8-sig"))
-                readable.append(str(path))
-            except OSError as exc:
-                errors.append(f"{path}: {exc}")
-        return {
-            "journal": "\n".join(chunk.rstrip("\n") for chunk in chunks)
-                       + ("\n" if chunks else ""),
-            "paths": readable,
-            "generation_count": len(paths),
-            "errors": errors,
-            "recording_error": getattr(self, "_native_journal_error", None),
-        }
-
-    def _record_cmd_history(self, resp) -> None:
-        """Append per-line results of an op=="cmd" response to the
-        session journal history (bounded)."""
-        if not isinstance(resp, dict):
-            return
-        per_line = resp.get("result")
-        if not isinstance(per_line, list):
-            return
-        now = time.time()
-        for step in per_line:
-            if not isinstance(step, dict) or "line" not in step:
-                continue
-            self._command_history.append({
-                "ts": now,
-                "line": str(step.get("line")),
-                "ok": bool(step.get("ok")),
-            })
-        if len(self._command_history) > self._command_history_max:
-            del self._command_history[:len(self._command_history)
-                                      - self._command_history_max]
-
-    def _force_reset(self) -> None:
-        """Reap our child and close its pipes; caller owns the session lock."""
-        self._native_journal_path = None
-        proc = self._proc
-        if proc is not None:
-            if proc.poll() is None:
-                proc.kill()
-            proc.wait(timeout=10.0)
-            _close_proc_streams(proc)
-        self._close_private_job()
-        self._proc = None
-        self._ready_info = None
-        self._owned = False
-
-
-    # ---- mode: batch (stdio JSON-RPC) ----
-
-    def _start_stdio_daemon(self) -> dict:
-        python_exe = resolve_python()
-        daemon_path = Path(__file__).with_name("daemon.py")
-        if not daemon_path.exists():
-            raise CubitSessionError(
-                f"Daemon script missing: {daemon_path}. Expected sibling "
-                "of session.py in the cubit-mcp package.")
-
-        env = runtime_environment(self._bin_dir)
-        env["CUBIT_DAEMON_MODE"] = self._mode
-        env["CUBIT_BIN_DIR"] = str(self._bin_dir)
-
-        self._proc = subprocess.Popen(
-            [str(python_exe), *ISOLATED_FLAGS, str(daemon_path)],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            env=env,
-            bufsize=0,
-            creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0),
-        )
-        self._owned = True
-        if sys.platform == "win32":
-            self._job_handle = _assign_kill_on_close_job(self._proc.pid)
-        self._start_stderr_drain()
-
-        line = self._read_stdio_line(timeout_s=CUBIT_READY_TIMEOUT_S)
+    def ping(self, timeout_s: float = 5.0) -> bool:
         try:
-            ready = json.loads(line.decode("utf-8"))
-        except (ValueError, UnicodeError) as e:
-            raise CubitSessionError(
-                f"Daemon emitted non-JSON ready line: {line!r} ({e})")
-        if not isinstance(ready, dict) or not ready.get("ready") or ready.get("protocol_version") != PROTOCOL_VERSION:
-            raise CubitSessionError(
-                f"Daemon reported startup failure: {ready}")
-        self._ready_info = ready
-        return ready
-
-    def _call_via_stdio(self, req: dict, timeout_s: float) -> dict:
-        self._send_stdio(req)
-        line = self._read_stdio_line(timeout_s=timeout_s)
-        try:
-            resp = json.loads(line.decode("utf-8"))
-        except (ValueError, UnicodeError) as exc:
-            raise CubitSessionError(f"Invalid daemon response: {exc}") from exc
-        if not isinstance(resp, dict) or resp.get("id") != req["id"]:
-            raise CubitSessionError(
-                f"Invalid response for request {req['id']}: {resp!r}")
-        return resp
-
-    def _send_stdio(self, obj: dict) -> None:
-        assert self._proc is not None and self._proc.stdin is not None
-        line = (json.dumps(obj) + "\n").encode("utf-8")
-        try:
-            self._proc.stdin.write(line)
-            self._proc.stdin.flush()
-        except (BrokenPipeError, OSError) as e:
-            raise CubitSessionError(f"Daemon pipe broken: {e}")
-
-    def _read_stdio_line(self, timeout_s: float) -> bytes:
-        assert self._proc is not None and self._proc.stdout is not None
-        result: list[bytes | Exception] = []
-
-        pipe = self._proc.stdout
-
-        def _reader():
-            try:
-                line = pipe.readline()
-                result.append(line)
-            except Exception as e:
-                result.append(e)
-
-        t = threading.Thread(target=_reader, daemon=True)
-        t.start()
-        t.join(timeout=timeout_s)
-        if t.is_alive():
-            raise CubitSessionError(
-                f"Daemon response timed out after {timeout_s}s")
-        if not result:
-            raise CubitSessionError("Daemon returned no data (pipe closed?)")
-        out = result[0]
-        if isinstance(out, Exception):
-            raise CubitSessionError(f"Read error: {out}")
-        if not out:
-            stderr_tail = b"".join(self._stderr_tail)
-            raise CubitSessionError(
-                f"Daemon exited unexpectedly (exit={self._proc.poll()}). "
-                f"stderr tail:\n"
-                f"{stderr_tail.decode('utf-8', errors='replace')[-1500:]}")
-        return out
-
-    # ---- common: stderr drain, shutdown op ----
-
-    def _start_stderr_drain(self) -> None:
-        """Drain the subprocess' stderr into a bounded ring buffer.
-
-        If nobody reads stderr, Cubit's heavy progress output fills the
-        pipe buffer (~64 KB) and subsequent writes block, freezing
-        the whole session. Retained for post-mortem only.
-        """
-        assert self._proc is not None and self._proc.stderr is not None
-        self._stderr_tail = []
-
-        def _drain(pipe, buf, buf_max):
-            try:
-                for line in iter(pipe.readline, b""):
-                    buf.append(line)
-                    if len(buf) > buf_max:
-                        del buf[0]
-            except Exception:
-                pass
-
-        t = threading.Thread(
-            target=_drain,
-            args=(self._proc.stderr, self._stderr_tail, self._stderr_tail_max),
-            daemon=True,
-        )
-        t.start()
-
-    def _lock_free_shutdown_op(self, timeout_s: float) -> None:
-        """Send shutdown without waiting for a response; tolerate a closed pipe."""
-        try:
-            req_id = self._next_id
-            self._next_id += 1
-            self._send_stdio({"id": req_id, "op": "shutdown", "args": [],
-                              "protocol_version": PROTOCOL_VERSION})
-        except (CubitSessionError, AssertionError):
-            pass
-
-    # ---- singleton access ----
+            return bool(self.call("ping", timeout_s=timeout_s).get("ok"))
+        except Exception:
+            return False
 
     @classmethod
     def get(cls, mode: str = "batch") -> "CubitSession":
-        """Return a mode-consistent process-wide singleton.
-
-        A caller requesting headless execution must never inherit a GUI
-        singleton created elsewhere in the process.
-        """
+        """Process-wide singleton (one headless server per MCP process)."""
         global _SINGLETON
+        if mode != "batch":
+            raise CubitSessionError(f"refusing requested mode={mode!r}: only the headless "
+                                    "(-nographics) RPC server is supported")
         with _SESSION_LOCK:
             if _SINGLETON is None:
                 _SINGLETON = cls(mode=mode)
-            elif _SINGLETON._mode != mode:
-                raise CubitSessionError(
-                    f"Cubit singleton already uses mode={_SINGLETON._mode!r}; "
-                    f"refusing requested mode={mode!r}. Use "
-                    "cubit_session_shutdown to reset the MCP-owned session "
-                    "before another headless session."
-                )
             return _SINGLETON
 
     @classmethod
     def reset(cls) -> dict:
-        """Shutdown and drop the singleton. Next `get()` will relaunch.
-
-        Returns the shutdown report ({"stopped": ..., "pid": ...}); an
-        empty dict when no singleton existed."""
+        """Stop and drop the singleton; the next ``get()`` starts a new server."""
         global _SINGLETON
         report: dict = {}
         with _SESSION_LOCK:
@@ -671,13 +449,3 @@ class CubitSession:
                 report = _SINGLETON.shutdown()
                 _SINGLETON = None
         return report
-
-
-def find_cubit_bin() -> str | None:
-    """Coreform Cubit 2026.8 ``bin/`` directory as a string, or None.
-
-    Thin wrapper of :func:`find_cubit_install` for scripts that put the
-    directory on ``sys.path``.
-    """
-    found = find_cubit_install()
-    return str(found) if found is not None else None

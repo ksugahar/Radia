@@ -13,13 +13,16 @@ gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
 
 
+SERVER = ["C:/Cubit/bin/clarox.exe", "-nographics", "-nojournal", "-rpcport", "50123"]
+
+
 @pytest.mark.parametrize("argv, expected", [
-    (["python", "C:/pkg/radia_mcp/cubit/daemon.py"], True),
-    (["python", r"C:\pkg\radia_mcp\cubit\bootstrap.py"], True),
-    (["python", "-m", "radia_mcp.cubit.daemon"], True),
+    (SERVER, True),
+    ([r"C:\Cubit\bin\clarox.exe", "-nographics", "-rpcport", "1"], True),
+    (["C:/Cubit/bin/clarox.exe", "-rpcport", "1"], False),  # a user's GUI server
+    (["C:/Cubit/bin/clarox.exe"], False),
     (["coreform_cubit.exe", "-nojournal"], False),
-    (["python", "C:/unrelated/daemon.py"], False),
-    (["python", "-c", "print('radia_mcp.cubit.daemon')"], False),
+    (["python", "-c", "print('clarox.exe -nographics -rpcport')"], False),
 ])
 def test_runner_signature(argv, expected):
     assert gate._is_cubit_runner(argv) is expected
@@ -27,8 +30,7 @@ def test_runner_signature(argv, expected):
 
 def row(pid, parent, created=10, runner=True):
     return dict(pid=pid, ppid=parent, create_time=created,
-                cmdline=["python", "-m", "radia_mcp.cubit.daemon"]
-                if runner else ["python", "-m", "pytest"])
+                cmdline=SERVER if runner else ["python", "-m", "pytest"])
 
 
 def test_only_new_test_owned_runners_fail():
@@ -48,20 +50,3 @@ def test_reused_parent_pid_and_unrelated_process_are_not_owned():
 
 def test_exited_runners_do_not_fail():
     assert gate._new_owned_runners({(2, 10)}, {}, {1: 1}) == {}
-
-
-def test_real_python_child_is_detected_and_reaped_without_cubit(tmp_path):
-    import psutil
-
-    script = tmp_path / "radia_mcp" / "cubit" / "daemon.py"
-    script.parent.mkdir(parents=True)
-    script.write_text("import sys\nsys.stdin.read()\n", encoding="utf-8")
-    owners = {os.getpid(): psutil.Process().create_time()}
-    with subprocess.Popen([sys.executable, str(script)], stdin=subprocess.PIPE) as proc:
-        try:
-            assert proc.pid in gate._new_owned_runners(
-                set(), gate._process_snapshot(psutil), owners)
-        finally:
-            proc.communicate(timeout=5)  # EOF, not process termination.
-    assert proc.pid not in gate._new_owned_runners(
-        set(), gate._process_snapshot(psutil), owners)

@@ -52,11 +52,9 @@ TWO_DOMAIN_INTERFACE_VOL = TWO_DOMAIN_VOL.replace(
 
 def test_cubit_server_instructions_forbid_llm_gui_driving():
     from radia_mcp.cubit import server
-    server_source = Path(server.__file__).read_text(encoding="utf-8")
-
-    assert "Every LLM/MCP Cubit operation is" in server_source
-    assert "Never launch or attach to the Cubit GUI" in server_source
-    assert "APREPRO commands + Python" in server_source
+    instructions = " ".join(server._SERVER_INSTRUCTIONS.split())
+    assert "clarox -nographics -rpcport" in instructions
+    assert "never opens a window or attaches to a user's Cubit" in instructions
     assert "Python namespace radia_mcp.cubit" in server._SERVER_INSTRUCTIONS
     assert "Distribution owner: radia-mcp" in server._SERVER_INSTRUCTIONS
     assert "The server\ndoes not import radia" in server._SERVER_INSTRUCTIONS

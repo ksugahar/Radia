@@ -39,11 +39,11 @@ CATALOG: dict[str, dict[str, Any]] = {
     },
     "cubit-mcp": {
         "subpackage": "radia_mcp.cubit",
-        "description": "Headless Coreform Cubit session, journals, mesh races, "
+        "description": "Headless Coreform Cubit through its official RPC, mesh races, "
                        "curved Netgen .vol export through the external-Python "
                        "worker, and the check-vol gate",
-        "primary_tools": ["cubit_exec", "cubit_probe", "cubit_export_vol",
-                          "cubit_check_vol", "cubit_doctor", "cubit_docs"],
+        "primary_tools": ["cubit_exec", "cubit_python", "cubit_export_vol",
+                          "cubit_check_vol", "cubit_doctor", "cubit_api_help"],
         "related": ["build123d-mcp", "radia-mcp.gmsh", "radia-mcp.ngsolve"],
         "audit_command": "radia-mcp serve cubit-mcp --selftest --audit-repo",
         "tags": ["cad", "mesh"],
