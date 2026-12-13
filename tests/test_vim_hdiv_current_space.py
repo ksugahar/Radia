@@ -4,6 +4,7 @@ from itertools import combinations, permutations, product
 
 import ngsolve as ng
 import numpy as np
+import pytest
 from netgen.meshing import Element3D, Mesh, MeshPoint, Pnt
 from scipy.linalg import null_space
 
@@ -13,6 +14,9 @@ from radia.vim._eddy_hybrid import (
     MagnetizationCurrentCoupling,
     VolumeCurrentBasis,
 )
+
+
+pytestmark = pytest.mark.usefixtures("ngsolve_taskmanager")
 
 
 def _mesh(size=3, copies=1, levels=1, hole=True):
