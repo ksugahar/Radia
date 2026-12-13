@@ -211,18 +211,18 @@ __device__ inline int hexClassify(const HexDevice& d,int t,int s,HexAdjacency& a
     const int sourceDimension = hexCell(d,s) ? 3 : 2;
     const bool exactNear = touching || radia_hdiv::InHexNearBand(
         sep, hexAffineExactNear*sz, target, targetDimension, source, sourceDimension);
-    const bool near = touching || radia_hdiv::InHexNearBand(
+    const bool inNearBand = touching || radia_hdiv::InHexNearBand(
         sep, d.nearGrade*sz, target, targetDimension, source, sourceDimension);
     if(d.order==1){
-        bool ok=true;if(near)ok=hexExponential(d,t,s,touching,img);
+        bool ok=true;if(inNearBand)ok=hexExponential(d,t,s,touching,img);
         if(touching&&ok){adj=hexAdjacency(d,t,s,img);if(adj.dim>=0)return hexDuffyClass;}
-        if(ok&&!touching&&near)return hexProductClass;
+        if(ok&&!touching&&inNearBand)return hexProductClass;
     }
     if(d.affine[t]&&d.affine[s]&&(d.order==2||!exactNear))return exactNear?hexAffineClass:hexFarClass;
     if(!touching&&sep>hexDistortedFar*sz)return hexFarClass;
     if(d.order==2)return hexCompositeClass;
     // The CPU sub-simplex pair rule lies between the near band and the distorted far switch; the staged bands leave it empty.
-    return (img==0&&t==s)||near?hexGradedClass:hexSubPairClass;
+    return (img==0&&t==s)||inNearBand?hexGradedClass:hexSubPairClass;
 }
 // Far tensor rule of source host s (CPU GetHexFarRule / PhiInnerHexTensorVec).
 __device__ inline void hexFarInner(const HexDevice& d,int s,const double* p,int nS,double* inner){
