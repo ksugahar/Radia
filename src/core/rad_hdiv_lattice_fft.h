@@ -166,7 +166,9 @@ private:
 
     void Configure(DFTI_DESCRIPTOR_HANDLE& descriptor, bool backward) const
     {
-        const MKL_LONG dimensions[] = {MKL_LONG(padded_[0]), MKL_LONG(padded_[1]), MKL_LONG(padded_[2])};
+        const MKL_LONG dimensions[] = {
+            static_cast<MKL_LONG>(padded_[0]), static_cast<MKL_LONG>(padded_[1]),
+            static_cast<MKL_LONG>(padded_[2])};
         const auto complexLast = dimensions[2] / 2 + 1;
         const MKL_LONG realStrides[] = {0, dimensions[1] * dimensions[2], dimensions[2], 1};
         const MKL_LONG complexStrides[] = {0, dimensions[1] * complexLast, complexLast, 1};
