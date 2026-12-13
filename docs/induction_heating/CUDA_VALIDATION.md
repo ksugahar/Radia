@@ -81,7 +81,7 @@ containment, and record resource observations. Idle cores, CPU-load thresholds
 and fixed owner pools are not additional admission gates. Do not stop, repin or
 overwrite another owner's jobs or runtime.
 
-Run GPU scale, timing and validation jobs on lab GB200. The build host runs only small CPU/GPU result-agreement tests on its workstation GPU (isolated venv, pinned pip NVIDIA CUDA 12.8 runtime), never scale or timing runs. Record the job's actual
+Run GPU scale, claim timing and validation jobs on lab GB200. The build host runs small CPU/GPU result-agreement tests on its workstation GPU (isolated venv, pinned pip NVIDIA CUDA 12.8 runtime) and GPU-only tuning timings there (variants of the same GPU route against each other, never against CPU and never a speed claim; its FP64 rate is low, so FP64-bound conclusions are confirmed on GB200), never scale runs. Record the job's actual
 host-control CPU threads/resources and avoid oversubscription. Retain the declared
 artifact, architecture, compiler/ABI, runtime, ownership and feature scope.
 Record the actual execution role, concurrent jobs and timings. This routing

@@ -318,7 +318,8 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
     assert ("runs CUDA compile checks (MATLAB-bundled nvcc 12.8: sm_80, sm_75 for its workstation GPU, "
             "and sm_100 compile-only before any GB200 run)") in normalized
     assert "small CPU/GPU result-agreement tests on that GPU" in normalized
-    assert "no scale or timing runs, never a release gate" in normalized
+    assert "no scale runs, never a release gate" in normalized
+    assert "GPU-only tuning timings there (variants of the same GPU route against each other, never against CPU" in normalized
     assert "it hosts one self-hosted runner, used only for the GPU agreement lane (user 2026-12-10)." in normalized
     assert "The supercomputer (Flow2, PBS, outside CI)" in normalized
     assert "GPU acceptance never gates a push" in normalized
@@ -372,7 +373,8 @@ def test_policy_twins_define_the_same_compute_host_routing():
     assert "build-host CPU <=8 physical cores/job and <=6 host-wide is unconditional" in normalized
     assert "no admission, owner-pool, idle-core or load gates" in normalized
     assert "Count all CI/build/validation/research trees, not compiler children; <=6 TOTAL" in normalized
-    assert "GPU scale, timing and validation jobs run only on Flow2 GB200 (one timing job at a time); the build host runs only small CPU/GPU agreement tests" in normalized
+    assert "GPU scale, claim timing and validation jobs run only on Flow2 GB200 (one timing job at a time)" in normalized
+    assert "measure on GB200 for claims" in normalized
     assert "record host CPU use, avoid oversubscription" in normalized
     assert "overflow to a free build GPU slot" not in normalized
     assert "Keep artifact/architecture/ABI/runtime/owner scope" in normalized
