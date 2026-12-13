@@ -180,8 +180,8 @@ def test_unmapped_sources_fall_back_in_their_own_lanes():
 def test_removing_core_mapping_runs_compact_fallback():
     path = 'packages/radia-gpu/native/csr_pcg_python.cpp'
     assert _select([path], removed_rule=path) == (
-        sorted(set(m.COMPACT_TESTS) | set(m.SIMULINK_COMPACT)), [],
-        {'radia': [path], 'radia-simulink': [path]},
+        sorted(set(m.GPU_COMPACT) | set(m.SIMULINK_COMPACT)), [],
+        {'radia-gpu': [path], 'radia-simulink': [path]},
     )
 
 

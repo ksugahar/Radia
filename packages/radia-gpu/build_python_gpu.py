@@ -414,7 +414,8 @@ def main():
             cuda_command += ["-Xcompiler", "/MD"]
         if module == "_hdiv_cuda":
             cuda_command += ["--fmad=false"]
-        if module == "_fem_cuda":
+        if module in ("_fem_cuda", "_peec_fin_cuda"):
+            # Preserve the arithmetic grouping of the CPU reference kernels.
             cuda_command += ["--fmad=false"]
         if not windows:
             cuda_command += ["-Xcompiler", "-fPIC"]

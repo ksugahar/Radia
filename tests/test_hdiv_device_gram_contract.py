@@ -426,7 +426,8 @@ def test_diagnostic_entries_stay_off_the_construction_path():
     owner = (HDIV / "hdiv_resident_python_cuda.cu").read_text(encoding="utf-8")
     create = owner[owner.index("std::shared_ptr<DeviceOperator> createFlat("):]
     assert "flatDiagnosticEntries" not in create, "construction must not evaluate diagnostic entries"
-    users = sorted(p.name for p in (ROOT / "src").rglob("*") if p.is_file() and p.suffix in {".cu", ".cuh", ".cpp", ".hpp", ".h"}
+    users = sorted(p.name for root in (ROOT / "src", HDIV.parent)
+                   for p in root.rglob("*") if p.is_file() and p.suffix in {".cu", ".cuh", ".cpp", ".hpp", ".h"}
                    and '"hdiv_flat_diagnostic.cuh"' in p.read_text(encoding="utf-8", errors="replace"))
     assert users == ["hdiv_resident_python_cuda.cu"], users
 

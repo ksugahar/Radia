@@ -18,6 +18,7 @@ COMMAND_BUDGETS_S = {'policy_lint': 600, 'compact_tests': 1500}
 COMPACT_TESTS = ['tests/policy', 'tests/test_ci_execution_policy.py', 'tests/test_sparsesolv_ci_contract.py']
 SIMULINK_COMPACT = ('tests/test_simulink_release_package.py',
                     'tests/test_matlab_python_parity_manifest.py')
+GPU_COMPACT = ('tests/test_python_gpu_distribution.py', 'tests/test_radia_gpu_contract.py')
 MCP_PREFIX = 'packages/radia-mcp/'
 HEAVY_PROFILES = ('solver-numerics', 'solver-heavy', 'native-smoke', 'native-field', 'sparsesolv')
 POLICY_INPUTS = {'tools/policy_lint.py', 'tools/check_public_names.py'}
@@ -188,6 +189,8 @@ def select_tests(root, paths, tier, data, ownership, mcp, symbols, previous=None
         selected.update(COMPACT_TESTS)
     if 'radia-simulink' in unmapped:
         selected.update(SIMULINK_COMPACT)
+    if 'radia-gpu' in unmapped:
+        selected.update(GPU_COMPACT)
     if 'radia-mcp' in unmapped:
         package_tests.update(mcp.ALWAYS_TESTS)
 
