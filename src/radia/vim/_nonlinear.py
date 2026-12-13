@@ -224,26 +224,17 @@ def _bh_inverse_funcs(Harr, Barr):
     is undefined, so H(M) is extended continuously with a steep linear barrier (slope Kbar = 1/_CHI_DIFF_FLOOR).
     Its energy is C1; the tangent can jump at the barrier -> the energy form is repelled from the unphysical |M| > Mmax region (without
     it, the M-iterates overshoot Msat and the Newton wanders / limit-cycles)."""
-    Hof,Wco,Hder,Mmax,Kbar,Mcap,Hlast,Wzero = _bh_inverse_data(Harr,Barr)
+    law, Mmax = _native_material_law(Harr, Barr)
 
     def fields(Mmag):
-        Mmag = np.asarray(Mmag, float)
-        Mm = np.minimum(Mmag, Mcap)
-        h = Hof(Mm)
-        nu_diff = Hder(Mm)
-        nu_sec = np.divide(h, Mmag, out=np.full_like(Mmag, float(Hder(0.0))),
-                           where=Mmag > 0)
-        over = Mmag > Mcap
-        if np.any(over):
-            nu_sec[over] = (Hlast + Kbar * (Mmag[over] - Mcap)) / Mmag[over]
-            nu_diff[over] = Kbar
-        return nu_sec, nu_diff
+        shape = np.shape(Mmag)
+        values = law.evaluate(np.ascontiguousarray(np.ravel(Mmag), dtype=np.float64))
+        return values[:, 1].reshape(shape), values[:, 2].reshape(shape)
 
     def wco(Mmag):
-        Mmag = np.asarray(Mmag, float)
-        Mm = np.minimum(Mmag, Mcap)
-        d = np.maximum(Mmag - Mcap, 0.0)
-        return Wco(Mm) - Wzero + Hlast * d + 0.5 * Kbar * d * d
+        shape = np.shape(Mmag)
+        values = law.evaluate(np.ascontiguousarray(np.ravel(Mmag), dtype=np.float64))
+        return values[:, 3].reshape(shape)
 
     return fields, wco, Mmax
 
@@ -280,13 +271,24 @@ def _bh_inverse_data(Harr, Barr):
 def _bh_inverse_payload(Harr, Barr):
     # Per-interval coefficients are highest-degree first (PCHIP c.T order).
     """Owned numeric payload for shared native BH evaluation; no new fit."""
-    Hof,Wco,Hder,_,Kbar,Mcap,Hlast,Wzero = _bh_inverse_data(Harr,Barr)
+    return _inverse_payload(_bh_inverse_data(Harr, Barr))
+
+
+def _inverse_payload(data):
+    Hof,Wco,Hder,_,Kbar,Mcap,Hlast,Wzero = data
     return dict(knots=np.ascontiguousarray(Hof.x),
                 coefficients=np.ascontiguousarray(Hof.c.T.ravel()),
                 integral_base=np.ascontiguousarray(Wco(Hof.x)-Wzero),
                 cap=Mcap,barrier_slope=Kbar,last_field=Hlast,
                 initial_reluctivity=float(Hder(0.0)))
 
+
+
+def _native_material_law(Harr, Barr):
+    from radia._radia_pybind import _HDivInverseMaterialLaw
+
+    data = _bh_inverse_data(Harr, Barr)
+    return _HDivInverseMaterialLaw(_inverse_payload(data)), data[3]
 
 def _material_rule_space(fes):
     """IntegrationRuleSpace of the material quadrature rule of an HDiv space."""
@@ -332,17 +334,17 @@ class _EnergyMaterialQuadrature:
         if missing:
             raise ValueError("radia.Solve: bh_table missing regions %s" % sorted(missing))
         names = list(tables)
-        self.curves = []
+        self.laws = []
         for name in names:
             arr = np.asarray(tables[name], dtype=float)
             if arr.ndim != 2 or arr.shape[1] != 2:
                 raise ValueError("radia.Solve: bh_table must contain [[H,B], ...]")
-            self.curves.append(_bh_inverse_funcs(arr[:, 0], arr[:, 1]))
+            self.laws.append(_native_material_law(arr[:, 0], arr[:, 1])[0])
         region = ng.GridFunction(self.space)
         region.Interpolate(self.mesh.MaterialCF({name: i for i, name in enumerate(names)}))
         self.regions = np.rint(region.vec.FV().NumPy()).astype(int)
-        initial_slopes = {name: float(curve[0](np.array([0.0]))[1][0])
-                          for name, curve in zip(names, self.curves)}
+        initial_slopes = {name: float(law.evaluate(np.zeros(1))[0, 2])
+                          for name, law in zip(names, self.laws)}
         if any(not np.isfinite(value) or value <= 0 for value in initial_slopes.values()):
             raise ValueError("radia.Solve: inverse BH needs a positive finite zero-field tangent")
         self.initial_reluctivity = self.mesh.MaterialCF(initial_slopes)
@@ -370,12 +372,14 @@ class _EnergyMaterialQuadrature:
             local_secant = secant[start:stop]
             local_differential = differential[start:stop]
             regions = self.regions[start:stop]
-            for i, (fields, wco, _) in enumerate(self.curves):
+            for i, law in enumerate(self.laws):
                 selected = regions == i
                 if not np.any(selected):
                     continue
-                local_secant[selected], local_differential[selected] = fields(magnitude[selected])
-                energy[selected] = wco(magnitude[selected])
+                evaluated = law.evaluate(magnitude[selected])
+                local_secant[selected] = evaluated[:, 1]
+                local_differential[selected] = evaluated[:, 2]
+                energy[selected] = evaluated[:, 3]
             if not (np.isfinite(energy).all() and np.isfinite(local_secant).all()
                     and np.isfinite(local_differential).all()):
                 raise RuntimeError("radia.Solve: non-finite material quadrature state")
