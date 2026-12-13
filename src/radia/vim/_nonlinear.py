@@ -224,17 +224,26 @@ def _bh_inverse_funcs(Harr, Barr):
     is undefined, so H(M) is extended continuously with a steep linear barrier (slope Kbar = 1/_CHI_DIFF_FLOOR).
     Its energy is C1; the tangent can jump at the barrier -> the energy form is repelled from the unphysical |M| > Mmax region (without
     it, the M-iterates overshoot Msat and the Newton wanders / limit-cycles)."""
-    law, Mmax = _native_material_law(Harr, Barr)
+    Hof,Wco,Hder,Mmax,Kbar,Mcap,Hlast,Wzero = _bh_inverse_data(Harr,Barr)
 
     def fields(Mmag):
-        shape = np.shape(Mmag)
-        values = law.evaluate(np.ascontiguousarray(np.ravel(Mmag), dtype=np.float64))
-        return values[:, 1].reshape(shape), values[:, 2].reshape(shape)
+        Mmag = np.asarray(Mmag, float)
+        Mm = np.minimum(Mmag, Mcap)
+        h = Hof(Mm)
+        nu_diff = Hder(Mm)
+        nu_sec = np.divide(h, Mmag, out=np.full_like(Mmag, float(Hder(0.0))),
+                           where=Mmag > 0)
+        over = Mmag > Mcap
+        if np.any(over):
+            nu_sec[over] = (Hlast + Kbar * (Mmag[over] - Mcap)) / Mmag[over]
+            nu_diff[over] = Kbar
+        return nu_sec, nu_diff
 
     def wco(Mmag):
-        shape = np.shape(Mmag)
-        values = law.evaluate(np.ascontiguousarray(np.ravel(Mmag), dtype=np.float64))
-        return values[:, 3].reshape(shape)
+        Mmag = np.asarray(Mmag, float)
+        Mm = np.minimum(Mmag, Mcap)
+        d = np.maximum(Mmag - Mcap, 0.0)
+        return Wco(Mm) - Wzero + Hlast * d + 0.5 * Kbar * d * d
 
     return fields, wco, Mmax
 
@@ -271,11 +280,7 @@ def _bh_inverse_data(Harr, Barr):
 def _bh_inverse_payload(Harr, Barr):
     # Per-interval coefficients are highest-degree first (PCHIP c.T order).
     """Owned numeric payload for shared native BH evaluation; no new fit."""
-    return _inverse_payload(_bh_inverse_data(Harr, Barr))
-
-
-def _inverse_payload(data):
-    Hof,Wco,Hder,_,Kbar,Mcap,Hlast,Wzero = data
+    Hof,Wco,Hder,_,Kbar,Mcap,Hlast,Wzero = _bh_inverse_data(Harr,Barr)
     return dict(knots=np.ascontiguousarray(Hof.x),
                 coefficients=np.ascontiguousarray(Hof.c.T.ravel()),
                 integral_base=np.ascontiguousarray(Wco(Hof.x)-Wzero),
@@ -283,12 +288,11 @@ def _inverse_payload(data):
                 initial_reluctivity=float(Hder(0.0)))
 
 
-
 def _native_material_law(Harr, Barr):
     from radia._radia_pybind import _HDivInverseMaterialLaw
 
-    data = _bh_inverse_data(Harr, Barr)
-    return _HDivInverseMaterialLaw(_inverse_payload(data)), data[3]
+    return _HDivInverseMaterialLaw(_bh_inverse_payload(Harr, Barr))
+
 
 def _material_rule_space(fes):
     """IntegrationRuleSpace of the material quadrature rule of an HDiv space."""
@@ -339,7 +343,7 @@ class _EnergyMaterialQuadrature:
             arr = np.asarray(tables[name], dtype=float)
             if arr.ndim != 2 or arr.shape[1] != 2:
                 raise ValueError("radia.Solve: bh_table must contain [[H,B], ...]")
-            self.laws.append(_native_material_law(arr[:, 0], arr[:, 1])[0])
+            self.laws.append(_native_material_law(arr[:, 0], arr[:, 1]))
         region = ng.GridFunction(self.space)
         region.Interpolate(self.mesh.MaterialCF({name: i for i, name in enumerate(names)}))
         self.regions = np.rint(region.vec.FV().NumPy()).astype(int)
