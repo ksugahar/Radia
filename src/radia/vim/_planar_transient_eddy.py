@@ -84,10 +84,6 @@ class _TransientDemagBody(_PlanarDemagBody):
     def apply_demag(self, m):
         return super().apply_demag(m) + self.schur @ m
 
-    def _solve_cone_tangent(self, mass, rhs, *, nonuniform):
-        return self._solve_mass_preconditioned_tangent(mass, rhs)
-
-
 class _PlanarTransientEddy:
     """Fixed-geometry BDF1 solve with exact dense current elimination."""
 

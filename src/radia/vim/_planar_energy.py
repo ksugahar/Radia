@@ -216,11 +216,7 @@ class _PlanarEnergy:
             interior = 0.98 if input_jump else 0.999
             state *= min(1., interior / self.site_ratio)
         measure = self.weights.sum()
-        projected_field = body._mass_riesz(rhs)
-        representative_field = np.sqrt(max(float(rhs @ projected_field), 0.) / measure)
-        field_samples = self.sample(projected_field)
-        mean_field = (self.weights @ field_samples) / measure
-        nonuniform = np.max(np.linalg.norm(field_samples - mean_field, axis=1)) > 0.05 * representative_field
+        representative_field = np.sqrt(max(float(rhs @ body._mass_riesz(rhs)), 0.) / measure)
         energy_density = float(self.weights @ self.caps) * representative_field / measure
         if not np.isfinite(energy_density) or energy_density <= 0.:
             raise RuntimeError("Planar cone Newton needs a finite positive energy scale")
@@ -228,11 +224,6 @@ class _PlanarEnergy:
         barrier = max(target, 0.01 * energy_density)
         if not input_jump:
             barrier = max(target, barrier * 0.1) if near_bound else target
-        elif (not near_bound and not nonuniform
-              and representative_field < 0.05 * min(law.hmax for _, law in self.materials)):
-            # Start on the final path when the field is far below the plateau.
-            # The line search and final cone tests still bound every iterate.
-            barrier = target
         iteration = assemblies = 0
         for _ in range(maxit):
             previous = None
@@ -252,8 +243,8 @@ class _PlanarEnergy:
                 if rebuild:
                     self.mass.Assemble()
                     assemblies += 1
-                direction = body._solve_cone_tangent(self.mass.mat if rebuild else None, residual,
-                                                      nonuniform=nonuniform)
+                direction = body._solve_mass_preconditioned_tangent(
+                    self.mass.mat if rebuild else None, residual)
                 change_demag = body.apply_demag(direction)
                 vector = self.mass.mat.CreateRowVector()
                 vector.FV().NumPy()[:] = direction

@@ -157,11 +157,6 @@ class _PlanarDemagBody:
                 % self.cg_maxit)
         return np.asarray(result["m"], dtype=float)
 
-    def _solve_cone_tangent(self, mass, rhs, *, nonuniform):
-        if nonuniform:
-            return self._solve_mass_preconditioned_tangent(mass, rhs)
-        return self._solve_mass_system(mass, 1., rhs)
-
     def _solve_mass_preconditioned_tangent(self, mass, rhs):
         if mass is not None:
             self._newton_mass = mass
