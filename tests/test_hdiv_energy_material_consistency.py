@@ -112,6 +112,11 @@ def test_distinct_materials_and_zero_field_tangent(monkeypatch):
             tensor = law.tensor_samples.vec.FV().NumPy().reshape(9, law.npoints).T
             np.testing.assert_allclose(tensor[law.regions == i],
                                        np.tile((slope*np.eye(3)).ravel(), ((law.regions == i).sum(), 1)))
+        mixed = material_module._EnergyMaterialQuadrature(fes, {"first": table, "second": 4.})
+        np.testing.assert_allclose(mixed.laws[1].evaluate(np.array([0., 1., 4.])),
+                                   [[0., 1/3, 1/3, 0.], [1/3, 1/3, 1/3, 1/6],
+                                    [4/3, 1/3, 1/3, 16/6]])
+        assert np.isinf(mixed.capacity[1])
         g = ng.GridFunction(fes, novisual=True)
         g.Set(ng.CF((2e5, 1e5*ng.x, 0.)))
         m = g.vec.FV().NumPy().copy()
@@ -346,3 +351,40 @@ def _prepared_test_mass_action(fes, state):
     result = field.vec.CreateVector()
     mass.mat.Mult(field.vec, result)
     return result.FV().NumPy().copy()
+
+def test_affine_hdiv_cone_vertex_values_and_saturation():
+    """Guards: the exact closed ball applies at vertices on affine BDM1 tetrahedra."""
+    import ngsolve as ng
+    from netgen.occ import OCCGeometry, Pnt, Sphere
+
+    import radia
+    from radia.vim._hdiv_material_operator import _HDivConeEnergy
+
+    mesh = ng.Mesh(OCCGeometry(Sphere(Pnt(0, 0, 0), 1)).GenerateMesh(maxh=1.6, curvaturesafety=1.7))
+    h = np.array([0., .5, 1., 2., 3., 10., 40.])
+    table = np.column_stack((h, radia.MU0 * (h + np.minimum(1.5 * h, 3.))))
+    with ng.TaskManager():
+        space = ng.HDiv(mesh, order=1)
+        energy = _HDivConeEnergy(space, table)
+        field = ng.GridFunction(space)
+        field.Set(ng.CF((0., 0., 1.)))
+        unit = field.vec.FV().NumPy().copy()
+        energy.sample(unit)
+        np.testing.assert_allclose(energy.sites, np.broadcast_to((0., 0., 1.), energy.sites.shape), atol=1e-11)
+        base = unit * 2.75
+        _, gradient = energy.evaluate(base, barrier=1e-2)
+        energy.Assemble()
+        direction = energy.mat.CreateRowVector()
+        response = energy.mat.CreateColVector()
+        direction.FV().NumPy()[:] = unit
+        energy.mat.Mult(direction, response)
+        delta = 1e-5
+        ep, fp = energy.evaluate(base + delta * unit, barrier=1e-2)
+        em, fm = energy.evaluate(base - delta * unit, barrier=1e-2)
+        np.testing.assert_allclose((ep - em)/(2 * delta), gradient @ unit, rtol=2e-6)
+        np.testing.assert_allclose((fp - fm)/(2 * delta), response.FV().NumPy(), rtol=5e-6, atol=1e-9)
+        result = radia.Solve(mesh, order=1, bh_table=table, H_ext=ng.CF((0., 0., 33.)))
+        energy.sample(result["gfM"].vec.FV().NumPy())
+        actual = np.linalg.norm(energy.sites, axis=1).max()
+        assert actual <= 3. + 4 * np.finfo(float).eps, (actual, 3.)
+        assert 2.999 < result["M_avg"][2] <= 3., (result["M_avg"][2], 3.)

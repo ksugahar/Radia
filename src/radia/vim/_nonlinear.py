@@ -338,12 +338,29 @@ class _EnergyMaterialQuadrature:
         if missing:
             raise ValueError("radia.Solve: bh_table missing regions %s" % sorted(missing))
         names = list(tables)
+        from radia._radia_pybind import _HDivInverseMaterialLaw
+
         self.laws = []
+        self.capacity = []
         for name in names:
             arr = np.asarray(tables[name], dtype=float)
+            if arr.ndim == 0:
+                chi = float(arr) - 1.
+                if not np.isfinite(chi) or chi <= 0.:
+                    raise ValueError("Linear magnetic regions require finite relative permeability above one")
+                reluctivity = 1. / chi
+                # The native continuation has the same slope as the polynomial.
+                self.laws.append(_HDivInverseMaterialLaw(dict(
+                    knots=np.array([0., 1.]), coefficients=np.array([0., 0., reluctivity, 0.]),
+                    integral_base=np.array([0., .5 * reluctivity]), cap=1.,
+                    barrier_slope=reluctivity, last_field=reluctivity,
+                    initial_reluctivity=reluctivity)))
+                self.capacity.append(np.inf)
+                continue
             if arr.ndim != 2 or arr.shape[1] != 2:
-                raise ValueError("radia.Solve: bh_table must contain [[H,B], ...]")
+                raise ValueError("Material regions require relative permeability or a [[H,B], ...] table")
             self.laws.append(_native_material_law(arr[:, 0], arr[:, 1]))
+            self.capacity.append(_bh_table_funcs(arr[:, 0], arr[:, 1])[-1])
         region = ng.GridFunction(self.space)
         region.Interpolate(self.mesh.MaterialCF({name: i for i, name in enumerate(names)}))
         self.regions = np.rint(region.vec.FV().NumPy()).astype(int)
