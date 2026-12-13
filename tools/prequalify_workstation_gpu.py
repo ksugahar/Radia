@@ -429,7 +429,7 @@ def main():
         previous = build_log.stat().st_mtime_ns if build_log.is_file() else None
         try:
             output = run("pwsh", "-NoProfile", "-File", ROOT / "Build.ps1",
-                         "-RadiaOnly", "-BuildJobs", "4", "-RequireNativeProvenance")
+                         "-Rebuild", "-BuildJobs", "4", "-RequireNativeProvenance")
             run("pwsh", "-NoProfile", "-File", ROOT / "Build_Wheel.ps1")
             wheel, = (ROOT / "dist").glob("radia-*.whl")
             run(sys.executable, "-m", "pip", "install", "--no-deps", wheel)
