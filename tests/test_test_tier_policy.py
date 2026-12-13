@@ -77,7 +77,6 @@ def test_every_module_has_one_execution_tier():
     assert "--profile repo-contracts" in policy
     assert "tests/policy/ tests/test_sparsesolv_ci_contract.py" in policy
     assert "--profile native-build-contracts" in ams
-    assert profiles["repo-contracts"]["extends"] == "repo-tools"
     assert profiles["native-smoke"]["extends"] == "fast-contracts"
     for name in ("native-smoke", "solver-numerics", "native-field"):
         assert f"tools/run_test_tier.py --profile {name}" in windows, name
@@ -90,7 +89,7 @@ def test_every_module_has_one_execution_tier():
     assert not [p for p in exclusions if p.startswith("tests/")]
 
     wheel = {"fast-contracts", "native-smoke", "solver-numerics", "native-field", "solver-heavy"}
-    other = {"repo-contracts", "repo-tools", "native-build-contracts", "policy", "gpu", "mcp"}
+    other = {"repo-contracts", "native-build-contracts", "policy", "gpu", "mcp"}
     assert set(profiles) == wheel | other | {"sparsesolv"}
     assert set(profiles["sparsesolv"]["paths"]) <= set(profiles["native-smoke"]["paths"])
     assignments = {}

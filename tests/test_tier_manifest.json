@@ -935,7 +935,9 @@
         "tests/test_wp_genus_detection.py",
         "tests/test_wp_loop_dof_contract.py",
         "tests/test_wp_phi_inc_contract.py",
-        "tests/test_xsuite_bridge.py"
+        "tests/test_xsuite_bridge.py",
+        "tests/test_ih_fin_physical_verdict.py",
+        "tests/test_surface_rom_linear_gate_contract.py"
       ]
     },
     "solver-numerics": {
@@ -1098,9 +1100,39 @@
         "tests/test_ci_precheck.py",
         "tests/test_ci_numerical_plan.py",
         "tests/test_policy_lint_execution_failure.py",
-        "tests/test_policy_notebook_payloads.py"
-      ],
-      "extends": "repo-tools"
+        "tests/test_policy_notebook_payloads.py",
+        "tests/ci_routing/test_runner_routing.py",
+        "tests/ci_routing/test_sparse_matrix_portability.py",
+        "tests/matlab/test_mex_command_dispatch.py",
+        "tests/test_build_failure_propagation.py",
+        "tests/test_ci_cpu_natives.py",
+        "tests/test_ci_fork_wheels.py",
+        "tests/test_element_line_quadrature_contract.py",
+        "tests/test_esrf6_mesh_identity.py",
+        "tests/test_esrf_mixed_quadrature_wiring.py",
+        "tests/test_esrf_three_engine_finite_gate.py",
+        "tests/test_hdiv_device_charge_map_contract.py",
+        "tests/test_hdiv_device_evaluation_contract.py",
+        "tests/test_hdiv_device_gram_contract.py",
+        "tests/test_hdiv_gpu_build_contract.py",
+        "tests/test_hdiv_gpu_workflow.py",
+        "tests/test_hdiv_newton_failure_contract.py",
+        "tests/test_ih_heat_boundaries.py",
+        "tests/test_linux_build.py",
+        "tests/test_local_push_checks.py",
+        "tests/test_matlab_runtime_contract.py",
+        "tests/test_native_ci_dependency_isolation.py",
+        "tests/test_native_module_abi.py",
+        "tests/test_ninja_msvc_deps.py",
+        "tests/test_omega_block_action_diagnostics.py",
+        "tests/test_pre_push_check.py",
+        "tests/test_public_runtime_privacy.py",
+        "tests/test_python_gpu_distribution.py",
+        "tests/test_repository_root_hygiene.py",
+        "tests/test_wedge_charge_pullback_contract.py",
+        "tests/test_workstation_gpu_prequalification.py",
+        "tests/validation_gate/test_source_gate.py"
+      ]
     },
     "gpu": {
       "description": "Device-only tests for radia-gpu with the configured native test directory.",
@@ -1178,44 +1210,6 @@
         "tests/policy/test_workflow_native_exit.py",
         "tests/policy/test_workflow_owner_scope.py",
         "tests/test_sparsesolv_ci_contract.py"
-      ]
-    },
-    "repo-tools": {
-      "description": "Repository tooling checks run with the repository contracts and their dependencies.",
-      "paths": [
-        "tests/ci_routing/test_runner_routing.py",
-        "tests/ci_routing/test_sparse_matrix_portability.py",
-        "tests/matlab/test_mex_command_dispatch.py",
-        "tests/test_build_failure_propagation.py",
-        "tests/test_ci_cpu_natives.py",
-        "tests/test_ci_fork_wheels.py",
-        "tests/test_element_line_quadrature_contract.py",
-        "tests/test_esrf6_mesh_identity.py",
-        "tests/test_esrf_mixed_quadrature_wiring.py",
-        "tests/test_esrf_three_engine_finite_gate.py",
-        "tests/test_hdiv_device_charge_map_contract.py",
-        "tests/test_hdiv_device_evaluation_contract.py",
-        "tests/test_hdiv_device_gram_contract.py",
-        "tests/test_hdiv_gpu_build_contract.py",
-        "tests/test_hdiv_gpu_workflow.py",
-        "tests/test_hdiv_newton_failure_contract.py",
-        "tests/test_ih_fin_physical_verdict.py",
-        "tests/test_ih_heat_boundaries.py",
-        "tests/test_linux_build.py",
-        "tests/test_local_push_checks.py",
-        "tests/test_matlab_runtime_contract.py",
-        "tests/test_native_ci_dependency_isolation.py",
-        "tests/test_native_module_abi.py",
-        "tests/test_ninja_msvc_deps.py",
-        "tests/test_omega_block_action_diagnostics.py",
-        "tests/test_pre_push_check.py",
-        "tests/test_public_runtime_privacy.py",
-        "tests/test_python_gpu_distribution.py",
-        "tests/test_repository_root_hygiene.py",
-        "tests/test_surface_rom_linear_gate_contract.py",
-        "tests/test_wedge_charge_pullback_contract.py",
-        "tests/test_workstation_gpu_prequalification.py",
-        "tests/validation_gate/test_source_gate.py"
       ]
     }
   }
