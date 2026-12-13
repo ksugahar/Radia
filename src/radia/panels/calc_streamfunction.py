@@ -2392,30 +2392,108 @@ def _write_former_step(chain, wire_diam, clearance, margin, wall, decimate,
     }
 
 
-def _write_former_stl(chain, wire_diam, clearance, margin, wall, decimate,
-                      filename, sections=10, max_segments=1200):
-    """Printable FORMER via a ROBUST MESH boolean (trimesh + manifold3d),
-    exported as STL -- the native 3D-print / slicer format.
+def _run_former_cubit_worker(bin_dir, job_file):
+    """Build and export the cut former in a fresh headless process."""
+    from pathlib import Path
 
-    The channel = a mesh UNION of per-segment cylinder meshes + joint sphere
-    meshes, subtracted from a box-mesh plate.  manifold3d resolves the tube's
-    SELF-OVERLAP (from the single-stroke connectors crossing other turns) in
-    ~1 s and stays WATERTIGHT -- exactly where the OCCT BRep route
-    (netgen.occ ``Pipe`` / ``Fuse`` AND build123d ``sweep``, all one kernel)
-    segfaults or emits a degenerate near-EMPTY channel.  VERIFIED on the 3D
-    self-crossing distorted MRI-scale wire (386 pts, 8 m): union 0.7 s, cut
-    0.1 s, channel ratio 0.93, watertight (see
-    docs/stream_function.md).  Optional feature: needs
-    ``trimesh`` + ``manifold3d`` (``pip install trimesh manifold3d``); raises a
-    clear message if absent.  Raises (No-Fallback) if the result is not
-    watertight or the channel is near-empty."""
+    with np.load(job_file, allow_pickle=False) as job:
+        chain = job["chain"] * 1000.0
+        radius = float(job["radius"]) * 1000.0
+        minimum = job["minimum"] * 1000.0
+        maximum = job["maximum"] * 1000.0
+    output = Path(job_file).with_suffix(".stl")
+    sys.path.append(bin_dir)
+    dll_directory = os.add_dll_directory(bin_dir) if os.name == "nt" else None
     try:
-        import trimesh
-        import manifold3d  # noqa: F401  (the union/difference boolean engine)
-    except ImportError as e:
+        import cubit
+
+        cubit.init(["cubit", "-nographics", "-nojournal", "-batch", "-noinitfile"])
+        if cubit.graphics_enabled():
+            raise RuntimeError("former worker requires headless CAD execution")
+
+        def command(text):
+            errors = cubit.get_error_count()
+            if not cubit.silent_cmd(text) or cubit.get_error_count() != errors:
+                raise RuntimeError(f"former CAD command failed: {text}")
+
+        def move(body, point):
+            x, y, z = point
+            command(f"move body {body} x {x:.16g} y {y:.16g} z {z:.16g}")
+
+        for start, end in zip(chain[:-1], chain[1:]):
+            delta = end - start
+            length = np.linalg.norm(delta)
+            if length < 1e-9:
+                continue
+            command(f"create cylinder radius {radius:.16g} height {length:.16g}")
+            body = cubit.get_last_id("body")
+            axis = np.cross([0.0, 0.0, 1.0], delta)
+            transverse = np.linalg.norm(axis)
+            if transverse > 0.0:
+                x, y, z = axis / transverse
+                angle = np.degrees(np.arctan2(transverse, delta[2]))
+                command(f"rotate body {body} angle {angle:.16g} about origin "
+                        f"0 0 0 direction {x:.16g} {y:.16g} {z:.16g}")
+            move(body, 0.5 * (start + end))
+        for point in chain:
+            command(f"create sphere radius {radius:.16g}")
+            move(cubit.get_last_id("body"), point)
+
+        cylinders_and_joints = " ".join(map(str, cubit.get_entities("body")))
+        command(f"unite body {cylinders_and_joints}")
+        tube = " ".join(map(str, cubit.get_entities("body")))
+        x, y, z = maximum - minimum
+        command(f"create brick x {x:.16g} y {y:.16g} z {z:.16g}")
+        plate = cubit.get_last_id("body")
+        move(plate, 0.5 * (minimum + maximum))
+        command(f"subtract body {tube} from body {plate}")
+        command(f'export stl "{output.as_posix()}" overwrite')
+    finally:
+        if dll_directory is not None:
+            dll_directory.close()
+
+
+def _former_cubit_surface(chain, radius, minimum, maximum):
+    """Return the CAD worker's STL triangle vertices in metres."""
+    from pathlib import Path
+    import subprocess
+    from tempfile import TemporaryDirectory
+
+    from radia.cubit_locator import FindCubitBinary
+
+    bin_dir = FindCubitBinary()
+    if bin_dir is None:
         raise ImportError(
-            "--former-stl needs trimesh + manifold3d: "
-            "pip install trimesh manifold3d") from e
+            "--former-stl requires a headless Cubit installation; set CUBIT_BIN_DIR "
+            "to its bin directory")
+    with TemporaryDirectory(prefix="radia-former-") as directory:
+        job = Path(directory) / "former.npz"
+        np.savez(job, chain=chain, radius=radius, minimum=minimum, maximum=maximum)
+        result = subprocess.run(
+            [sys.executable, "-I", "-B", str(Path(__file__).resolve()),
+             "--_former-cubit-worker", bin_dir, str(job)],
+            cwd=directory, capture_output=True, encoding="utf-8", errors="replace")
+        output = job.with_suffix(".stl")
+        if result.returncode or not output.is_file():
+            detail = result.stderr.strip().splitlines()
+            raise RuntimeError(
+                f"former CAD worker failed (exit {result.returncode})"
+                + (f": {detail[-1]}" if detail else ""))
+        with output.open("rb") as stream:
+            points = np.array([tuple(map(float, line.split()[1:]))
+                               for line in stream if line.lstrip().startswith(b"vertex ")])
+    if not len(points) or len(points) % 3:
+        raise RuntimeError("former CAD worker returned an invalid STL surface")
+    return points * 1e-3
+
+
+def _write_former_stl(chain, wire_diam, clearance, margin, wall, decimate,
+                      filename, max_segments=1200):
+    """Subtract the union of the channel cylinders and joints, then write STL."""
+    from radia._triangle_surface import (
+        _closed_surface, _signed_volume, _write_binary_stl,
+    )
+
     chain0 = np.asarray(chain, float)
     chain = _decimate_polyline(chain0, decimate)
     decimate_used = float(decimate)
@@ -2428,34 +2506,23 @@ def _write_former_stl(chain, wire_diam, clearance, margin, wall, decimate,
     r = 0.5 * float(wire_diam) + float(clearance)
     seglen = np.linalg.norm(np.diff(chain, axis=0), axis=1)
     exp_channel = float(np.pi * r * r * float(seglen.sum()))
-    caps = []
-    for k in range(len(chain) - 1):
-        p, q = chain[k], chain[k + 1]
-        if float(np.linalg.norm(q - p)) < 1e-12:
-            continue
-        caps.append(trimesh.creation.cylinder(
-            radius=r, segment=(p, q), sections=int(sections)))
-    sph = trimesh.creation.icosphere(subdivisions=1, radius=r)
-    for k in range(len(chain)):                         # joint fill (bends)
-        s = sph.copy(); s.apply_translation(chain[k]); caps.append(s)
-    tube = trimesh.boolean.union(caps, engine="manifold")
     mn = chain.min(axis=0) - np.array([margin, margin, r + wall])
     mx = chain.max(axis=0) + np.array([margin, margin, r + wall])
-    plate = trimesh.creation.box(
-        extents=(mx - mn),
-        transform=trimesh.transformations.translation_matrix(0.5 * (mn + mx)))
-    plate_vol = float(plate.volume)
-    former = trimesh.boolean.difference([plate, tube], engine="manifold")
-    vol = float(former.volume)
+    plate_vol = float(np.prod(mx - mn))
+    points = _former_cubit_surface(chain, r, mn, mx)
+    try:
+        vertices, faces = _closed_surface(
+            points, np.arange(len(points)).reshape(-1, 3), height=0.0)
+    except RuntimeError as error:
+        raise ValueError("former STL is not watertight (CAD boolean failed)") from error
+    vol = _signed_volume(vertices, faces)
     channel = plate_vol - vol
     ratio = channel / (exp_channel + 1e-30)
-    if not bool(former.is_watertight):
-        raise ValueError("former STL is not watertight (mesh boolean failed)")
     if ratio < 0.5:
         raise ValueError(
             f"former channel ratio {ratio:.2f} < 0.5 -- the channel did not cut "
             "(check --wire-diam / --former-wall / --former-margin)")
-    former.export(filename)
+    _write_binary_stl(filename, vertices, faces)
     return {
         "former_stl": filename,
         "channel_segments": int(len(chain) - 1),
@@ -2464,7 +2531,7 @@ def _write_former_stl(chain, wire_diam, clearance, margin, wall, decimate,
         "channel_volume_m3": channel,
         "channel_volume_expected_m3": exp_channel,
         "channel_ratio": ratio,
-        "watertight": bool(former.is_watertight),
+        "watertight": True,
         "former_size_m": [float(mx[i] - mn[i]) for i in range(3)],
         "former_volume_m3": vol,
         "plate_volume_m3": plate_vol,
@@ -3449,11 +3516,7 @@ def RunManufacture(args):
             result["t_former_s"] = round(time.perf_counter() - t_f0, 3)
 
         if getattr(args, "former_stl", ""):
-            # ROBUST printable FORMER via a MESH boolean (trimesh + manifold3d),
-            # STL out -- handles the 3D self-crossing single-stroke wire that the
-            # OCCT --former-output route segfaults / silently under-cuts on, and
-            # STL is the native 3D-print format.  Uses the DELIVERED wire
-            # (distorted if --distort).  No-Fallback: negative knobs fail loud.
+            # Cut the channel for the delivered wire, including any distortion.
             for _nm in ("former_clearance", "former_margin", "former_wall",
                         "former_decimate"):
                 if float(getattr(args, _nm)) < 0.0:
@@ -3770,14 +3833,8 @@ def BuildArgumentParser():
                          "wire polyline to bound the CAD primitive count / build "
                          "time; 0 = no decimation; default 2.5 mm)")
     ap.add_argument("--former-stl", default="",
-                    help="printable FORMER as STL via a ROBUST MESH boolean "
-                         "(trimesh + manifold3d) -- the recommended path: it "
-                         "handles the 3D self-crossing single-stroke wire that "
-                         "the OCCT STEP route (--former-output) segfaults / "
-                         "under-cuts on, in ~1 s and watertight, and STL is the "
-                         "native 3D-print format. Same --former-clearance/-margin/"
-                         "-wall/-decimate knobs. Needs: pip install trimesh "
-                         "manifold3d. STL coords in metres; scale in the slicer.")
+                    help="printable former with the wire channel cut by headless "
+                         "Cubit. STL coordinates are in metres.")
     ap.add_argument("--peec", action="store_true",
                     help="compute PEEC coil inductance L, R (manufacture)")
     ap.add_argument("--wire-diam", type=float, default=1e-3,
@@ -3880,4 +3937,7 @@ def Main():
 
 
 if __name__ == "__main__":
-    Main()
+    if len(sys.argv) == 4 and sys.argv[1] == "--_former-cubit-worker":
+        _run_former_cubit_worker(*sys.argv[2:])
+    else:
+        Main()

@@ -57,7 +57,6 @@ def test_fast_and_native_ci_use_hosted_windows():
     assert "mkl-devel" in native
     assert "pybind11==3.0.2" in native
     assert "ninja" in native
-    assert '"trimesh>=4.0"' in native
     assert "twine==6.2.0" in native
     assert "pytest-rerunfailures" not in native
     assert "--reruns" not in native

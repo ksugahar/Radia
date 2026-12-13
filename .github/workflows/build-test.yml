@@ -205,7 +205,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $ciPython -m pip install "$hdf5Requirement"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $ciPython -m pip install "setuptools>=77" build wheel pytest "trimesh>=4.0" twine==6.2.0 --quiet
+          & $ciPython -m pip install "setuptools>=77" build wheel pytest twine==6.2.0 --quiet
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # The full release numerical contracts include STEP coil tests, so the
           # declared STEP CAD extra is installed into this same isolated venv.
@@ -219,12 +219,12 @@ jobs:
           # step that needs it -- which is how 4.95.86..4.95.89 spent four
           # release tags discovering `pytest`, then `build`, then `wheel` one
           # at a time. Fail here instead, before the tag is worth anything.
-          & $ciPython -c "import build, wheel, pytest, trimesh, twine, h5py, OCP; print('isolated env imports OK')"
+          & $ciPython -c "import build, wheel, pytest, twine, h5py, OCP; print('isolated env imports OK')"
           if ($LASTEXITCODE -ne 0) {
             Write-Host "::error::Isolated CI environment is missing a dependency listed above."
             exit $LASTEXITCODE
           }
-          Write-Host "build + wheel + pytest + trimesh + twine + h5py + STEP CAD installed and importable"
+          Write-Host "build + wheel + pytest + twine + h5py + STEP CAD installed and importable"
 
       # ----------------------------------------------------------------
       - name: Verify NGSolve

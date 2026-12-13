@@ -19,7 +19,7 @@ time on identical inputs. Choose the CPU route first; GPU work follows.
 | 3. Integral and thermal coupling: BEM/PEEC matrix chain and IH resident CUDA | MEX required | No for dense Radia Galerkin assembly alone; yes for current coupled FE/IH route; verify any SDK-free consuming solver |
 | 3. Integral and thermal coupling: configuration, post-processing and thermal material inputs | Measure | Depends on the selected material and field operations |
 | 4. Engineering composition: PRIMA/ports, motor ROM DLL, Modal-bulk SIBC, maglev/ports | Measure for offline ROM construction and online evaluator; MEX required for matrix assembly and consuming solves | No for motor C ABI and fixed linear replay itself; yes for listed NGSolve full-order producers; confirm resident MATLAB gateway support |
-| 5. Optimisation and beam: objectives and orchestration | Measure; explicit bridge for xtrack, build123d, torch, scikit-image, trimesh or netCDF4 where needed | No for those Python dependencies themselves; solver dependencies follow the matrix chain |
+| 5. Optimisation and beam: objectives and orchestration | Measure; explicit bridge for xtrack, build123d, torch, scikit-image or netCDF4 where needed | No for those Python dependencies themselves; solver dependencies follow the matrix chain |
 
 ## ROM inventory
 

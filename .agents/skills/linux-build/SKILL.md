@@ -71,8 +71,7 @@ yours.
   same per-tier `PYTHONPATH` as `.github/workflows/build-test.yml`. Subprocess
   tests start a fresh interpreter, which needs `src` on `PYTHONPATH`. Do not add
   `packages/radia-simulink/src`: radia-simulink is a later, Windows-only step,
-  and a radia test that needs it is a defect. Include `OCP`, `mcp` and
-  `trimesh` in the test closure. When the scheduler's debug queue is short,
+  and a radia test that needs it is a defect. Include `OCP` and `mcp` in the test closure. When the scheduler's debug queue is short,
   chain separate build and test jobs.
 
 ## Verify and report

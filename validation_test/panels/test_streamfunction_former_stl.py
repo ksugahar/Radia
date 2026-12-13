@@ -1,18 +1,4 @@
-"""Golden for the ROBUST mesh-boolean printable-former STL output.
-
-``_write_former_stl`` (trimesh + manifold3d) handles the 3D SELF-CROSSING
-single-stroke wire that the OCCT STEP route (``_write_former_step``, netgen.occ
-Pipe/Fuse AND build123d sweep -- one kernel) segfaults / silently under-cuts on
-(channel ratio ~0.5% or a degenerate shell).  See
-``docs/stream_function.md``.
-
-This golden encodes exactly that OCCT-breaker geometry (a multi-turn wire whose
-inter-turn connectors cross other turns -> a self-overlapping tube) and asserts
-the mesh route (a) stays WATERTIGHT and (b) actually cuts the channel to ~the
-swept-tube volume -- the two things OCCT fails.  It calls the helper directly
-(no NGSolve), so it is a fast in-process unit golden; it SKIPS if trimesh /
-manifold3d are not installed (they are an optional dep of --former-stl).
-"""
+"""Licensed headless CAD golden for a printable former with overlapping channel turns."""
 from __future__ import annotations
 
 import sys
@@ -20,6 +6,8 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+
+from radia.cubit_locator import FindCubitBinary
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -50,8 +38,8 @@ def _self_crossing_wire():
 
 
 def test_write_former_stl_3d_self_crossing(tmp_path):
-    pytest.importorskip("trimesh")
-    pytest.importorskip("manifold3d")
+    if FindCubitBinary() is None:
+        pytest.skip("requires a licensed headless Cubit installation")
     chain = _self_crossing_wire()
     out = tmp_path / "former.stl"
 
@@ -73,8 +61,8 @@ def test_write_former_stl_3d_self_crossing(tmp_path):
 def test_write_former_stl_decimate_caps_segments(tmp_path):
     """The max_segments cap coarsens the resample step (reported, not silent)
     so a very long wire cannot explode the mesh-boolean cost."""
-    pytest.importorskip("trimesh")
-    pytest.importorskip("manifold3d")
+    if FindCubitBinary() is None:
+        pytest.skip("requires a licensed headless Cubit installation")
     chain = _self_crossing_wire()
     out = tmp_path / "former.stl"
 
@@ -88,19 +76,9 @@ def test_write_former_stl_decimate_caps_segments(tmp_path):
 
 
 def test_write_former_stl_missing_deps_message(monkeypatch, tmp_path):
-    """No-Fallback: without trimesh/manifold3d the helper raises a CLEAR,
-    actionable ImportError (not a cryptic downstream failure)."""
-    import builtins
-
-    real_import = builtins.__import__
-
-    def fake_import(name, *args, **kwargs):
-        if name in ("trimesh", "manifold3d"):
-            raise ImportError(f"no module named {name}")
-        return real_import(name, *args, **kwargs)
-
-    monkeypatch.setattr(builtins, "__import__", fake_import)
-    with pytest.raises(ImportError, match="pip install trimesh manifold3d"):
+    """A missing headless CAD installation produces an actionable error."""
+    monkeypatch.setattr("radia.cubit_locator.FindCubitBinary", lambda: None)
+    with pytest.raises(ImportError, match="set CUBIT_BIN_DIR"):
         csf._write_former_stl(
             np.array([[0.0, 0.0, 0.0], [0.02, 0.0, 0.001], [0.03, 0.01, 0.0]]),
             wire_diam=1.0e-3, clearance=3.0e-4, margin=5.0e-3, wall=3.0e-3,

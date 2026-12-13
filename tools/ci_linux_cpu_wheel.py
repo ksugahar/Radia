@@ -116,7 +116,7 @@ def test():
                "from netgen.occ import OCCGeometry, Box, Pnt; "
                "OCCGeometry(Box(Pnt(0,0,0), Pnt(1,1,1))).GenerateMesh(maxh=1)")
         python("-I", "-m", "pip", "install", "--only-binary=:all:", "pytest", "wheel==0.48.0",
-               "setuptools>=77", "trimesh>=4.0", *project["optional-dependencies"]["build123d"])
+               "setuptools>=77", *project["optional-dependencies"]["build123d"])
         python("-I", "-m", "pip", "check")
         env = dict(os.environ, RADIA_TEST_INSTALLED_WHEEL="1", RADIA_STANDALONE_TESTS="1",
                    RADIA_VALIDATION_HOST_ROLE="cpu_validation")

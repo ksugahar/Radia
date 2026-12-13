@@ -5,14 +5,20 @@ level-set writer round-trip, and the grid iso-surface route on a known
 body.  Meshing the resulting STL or volume fractions with Cubit is
 outside this module.
 """
+from collections import Counter
+import struct
+
 import numpy as np
 import pytest
 
-ng = pytest.importorskip("ngsolve")
+import ngsolve as ng
 
 from netgen.occ import OCCGeometry, Pnt, Sphere
+from netgen.stl import STLGeometry
 from ngsolve import Integrate, Mesh, TaskManager
 
+from radia import topopt_cad
+from radia._triangle_surface import _closed_surface
 from radia.topopt_cad import (
     ExactSurfaceStereolithographyFromMesh,
     IsosurfaceStereolithographyFromGrid,
@@ -54,8 +60,49 @@ def test_nodal_average_rejects_bad_input(ball):
         NodalFromElementDensity(ball, bad)
 
 
+def test_surface_rejects_an_open_shell():
+    vertices = np.eye(3)
+    with pytest.raises(RuntimeError, match="not watertight"):
+        _closed_surface(vertices, [[0, 1, 2]])
+
+
+def test_surface_orients_inconsistent_triangles():
+    vertices = np.vstack((np.zeros(3), np.eye(3)))
+    vertices, faces = _closed_surface(
+        vertices, [[0, 1, 2], [0, 1, 3], [2, 0, 3], [1, 2, 3]])
+    triangles = vertices[faces]
+    normals = np.cross(triangles[:, 1] - triangles[:, 0],
+                       triangles[:, 2] - triangles[:, 0])
+    outward = triangles.mean(axis=1) - vertices.mean(axis=0)
+    assert np.all(np.sum(normals * outward, axis=1) > 0)
+
+
+def _netgen_stl_volume(path, maxh):
+    with TaskManager():
+        mesh = Mesh(STLGeometry(str(path)).GenerateMesh(maxh=maxh))
+    assert mesh.ne > 0
+    return float(Integrate(1.0, mesh))
+
+
+def _stl_boundary_volume(path):
+    with path.open("rb") as stream:
+        header = stream.read(84)
+        (count,) = struct.unpack_from("<I", header, 80)
+        triangles = np.array([values[3:12] for values in
+                              struct.iter_unpack("<12fH", stream.read())])
+    assert len(triangles) == count
+    points = triangles.reshape(-1, 3)
+    vertices, index = np.unique(points, axis=0, return_inverse=True)
+    faces = index.reshape(-1, 3)
+    directed = Counter((int(a), int(b)) for face in faces
+                       for a, b in zip(face, np.roll(face, -1)))
+    assert directed
+    assert all(count == directed[b, a] == 1 for (a, b), count in directed.items())
+    a, b, c = vertices[faces].transpose(1, 0, 2)
+    return float(np.sum(a * np.cross(b, c)) / 6)
+
+
 def test_exact_deformed_hex_surface_and_anisotropic_sculpt_scaling(tmp_path):
-    pytest.importorskip("trimesh")
     from ngsolve.meshes import MakeStructured3DMesh
 
     mesh = MakeStructured3DMesh(hexes=True, nx=2, ny=3, nz=2)
@@ -69,6 +116,7 @@ def test_exact_deformed_hex_surface_and_anisotropic_sculpt_scaling(tmp_path):
     assert report["n_boundary_faces"] == 32
     assert report["physical_volume"] == pytest.approx(1.1, rel=2e-7)
     assert report["scaled_volume"] == pytest.approx(0.22, rel=2e-7)
+    assert _netgen_stl_volume(report["path"], 0.25) == pytest.approx(0.22, rel=2e-7)
 
 
 def test_relabel_and_rescale_sculpt_vol_roundtrip(tmp_path):
@@ -143,35 +191,40 @@ def test_levelset_exodus_rejects_nonfinite_and_invalid_name(ball, tmp_path):
 def test_grid_iso_stl_recovers_a_known_sphere(tmp_path, monkeypatch,
                                              smooth_iterations):
     pytest.importorskip("skimage")
-    trimesh = pytest.importorskip("trimesh")
-    pytest.importorskip("scipy")
-    original_filter = trimesh.smoothing.filter_taubin
+    original_filter = topopt_cad._taubin
     observed = []
 
-    def check_filter(surface, **kwargs):
-        # Independent alternating Laplacian updates: dilation subtracts a
-        # POSITIVE coefficient. Do not copy the production keyword into this
-        # oracle; doing so would reproduce the historical double-shrink bug.
-        laplacian = trimesh.smoothing.laplacian_calculation(surface)
-        expected = np.array(surface.vertices, copy=True)
-        for step in range(smooth_iterations):
-            delta = laplacian.dot(expected) - expected
-            expected += (0.5 if step % 2 == 0 else -0.53) * delta
-        before = surface.volume
-        contracting = surface.copy()
-        original_filter(contracting, lamb=0.5, nu=-0.53,
-                        iterations=smooth_iterations)
-        result = original_filter(surface, **kwargs)
-        assert np.isfinite(surface.vertices).all()
-        np.testing.assert_allclose(surface.vertices, expected, rtol=1e-12,
-                                   atol=1e-12)
-        assert surface.is_watertight
-        assert surface.volume > 0
-        assert abs(surface.volume - before) < abs(contracting.volume - before)
-        observed.append((surface.volume - before) / before)
+    def check_filter(vertices, faces, iterations):
+        neighbors = [set() for _ in vertices]
+        for a, b, c in faces:
+            neighbors[a].update((b, c))
+            neighbors[b].update((a, c))
+            neighbors[c].update((a, b))
+
+        def evolve(expansion):
+            expected = vertices.copy()
+            for step in range(smooth_iterations):
+                mean = np.array([expected[sorted(row)].mean(axis=0)
+                                 for row in neighbors])
+                expected += (0.5 if step % 2 == 0 else expansion) * (mean - expected)
+            return expected
+
+        def volume(points):
+            a, b, c = points[faces].transpose(1, 0, 2)
+            return np.sum(a * np.cross(b, c)) / 6
+
+        before = volume(vertices)
+        result = original_filter(vertices, faces, iterations)
+        assert np.isfinite(result).all()
+        np.testing.assert_allclose(result, evolve(-0.53), rtol=1e-12, atol=1e-12)
+        _closed_surface(result, faces)
+        after = volume(result)
+        assert after > 0
+        assert abs(after - before) < abs(volume(evolve(0.53)) - before)
+        observed.append((after - before) / before)
         return result
 
-    monkeypatch.setattr(trimesh.smoothing, "filter_taubin", check_filter)
+    monkeypatch.setattr(topopt_cad, "_taubin", check_filter)
     # The coarse module fixture cannot represent an r=0.6 body in its nodal
     # field.  A finer mesh is required; this is a property of P0->P1
     # averaging, not a bug.
@@ -201,12 +254,13 @@ def test_grid_iso_stl_recovers_a_known_sphere(tmp_path, monkeypatch,
     v_exact = 4.0 / 3.0 * np.pi * 0.6 ** 3
     # Allow the expected one-layer inward bias of averaging a P0 step to P1.
     assert abs(info["volume"] - v_exact) / v_exact < 0.25, info["volume"]
+    if smooth_iterations == 0:
+        stl_volume = _stl_boundary_volume(out)
+        assert abs(stl_volume - v_exact) / v_exact < 0.25, stl_volume
 
 
 def test_grid_iso_stl_rejects_flat_field(ball, tmp_path):
     pytest.importorskip("skimage")
-    pytest.importorskip("trimesh")
-    pytest.importorskip("scipy")
     nodal = NodalFromElementDensity(ball, np.full(ball.ne, 0.9))
     # everything iron at level 0.99 -> nothing to extract must RAISE,
     # not return an empty surface... level above the range:
@@ -216,8 +270,6 @@ def test_grid_iso_stl_rejects_flat_field(ball, tmp_path):
 
 def test_smoothing_iteration_cap(ball, tmp_path):
     pytest.importorskip("skimage")
-    pytest.importorskip("trimesh")
-    pytest.importorskip("scipy")
     nodal = NodalFromElementDensity(ball, np.ones(ball.ne))
     with pytest.raises(ValueError, match="smooth_iterations"):
         IsosurfaceStereolithographyFromGrid(ball, nodal, tmp_path / "x.stl",
@@ -251,7 +303,6 @@ def test_grid_iso_stl_rejects_nonfinite_nodal_field(ball, tmp_path):
 
 def test_vfrac_exodus_contract_and_sphere_volume(tmp_path):
     pytest.importorskip("netCDF4")
-    pytest.importorskip("scipy")
     from netCDF4 import Dataset, chartostring
     import ngsolve as ngs
 
@@ -310,7 +361,6 @@ def test_vfrac_exodus_contract_and_sphere_volume(tmp_path):
 
 def test_vfrac_exodus_rejects_bad_input(ball, tmp_path):
     pytest.importorskip("netCDF4")
-    pytest.importorskip("scipy")
     with pytest.raises(ValueError, match="entries"):
         WriteVolumeFractionExodus(ball, np.ones(3), tmp_path / "bad")
     with pytest.raises(ValueError, match="zero volume"):
@@ -344,7 +394,6 @@ def fine_ball():
 
 def test_vfrac_exodus_multi_material_partition(fine_ball, tmp_path):
     pytest.importorskip("netCDF4")
-    pytest.importorskip("scipy")
     from netCDF4 import Dataset, chartostring
 
     core, shell = _two_material_ball_fields(fine_ball)
@@ -390,7 +439,6 @@ def test_vfrac_exodus_multi_material_partition(fine_ball, tmp_path):
 
 def test_vfrac_exodus_multi_material_rejects_bad_requests(fine_ball, tmp_path):
     pytest.importorskip("netCDF4")
-    pytest.importorskip("scipy")
     core, shell = _two_material_ball_fields(fine_ball)
     with pytest.raises(ValueError, match="duplicate material names"):
         WriteVolumeFractionExodus(fine_ball, [("core", core), ("core", shell)],
@@ -407,7 +455,6 @@ def test_vfrac_exodus_multi_material_rejects_bad_requests(fine_ball, tmp_path):
 
 def test_vfrac_single_material_name_reaches_the_report(fine_ball, tmp_path):
     pytest.importorskip("netCDF4")
-    pytest.importorskip("scipy")
     core, _ = _two_material_ball_fields(fine_ball)
     info = WriteVolumeFractionExodus(fine_ball, core, tmp_path / "one",
                               cells=20, supersample=2, material_name="yoke")

@@ -24,7 +24,7 @@ checks closure, inversion, and exported boundary faces before solver use.
 
 Optional dependencies (each raises with install guidance when missing, per
 the fail-fast policy): ``netCDF4`` (Exodus), ``scikit-image`` (marching
-cubes), ``trimesh`` (STL hygiene), ``fast-simplification`` (quadric
+cubes), ``fast-simplification`` (quadric
 decimation via ``target_faces``).
 """
 from __future__ import annotations
@@ -33,6 +33,10 @@ import radia
 from pathlib import Path
 
 import numpy as np
+
+from ._triangle_surface import (
+    _closed_surface, _signed_volume, _taubin, _write_binary_stl,
+)
 
 __all__ = [
     "ExactSurfaceStereolithographyFromMesh",
@@ -157,35 +161,25 @@ def ExactSurfaceStereolithographyFromMesh(mesh, out_stl, *, deformation=None,
             triangles.extend((vertices[:3],
                               [vertices[0], vertices[2], vertices[3]]))
 
-    _require("trimesh", "trimesh")
-    import trimesh
-
-    physical = trimesh.Trimesh(
-        vertices=physical_points,
-        faces=np.asarray(triangles, dtype=np.int64), process=True)
-    physical.merge_vertices()
-    physical.update_faces(physical.nondegenerate_faces())
-    physical.remove_unreferenced_vertices()
-    physical.fix_normals()
-    if not physical.is_watertight or not physical.is_winding_consistent:
-        raise RuntimeError("exact mesh exterior is not a closed oriented surface")
-    physical_volume = float(abs(physical.volume))
-    surface = physical.copy()
-    surface.vertices = np.asarray(surface.vertices) * scale[None, :]
-    surface.fix_normals()
-    scaled_volume = float(abs(surface.volume))
+    try:
+        vertices, faces = _closed_surface(physical_points, triangles)
+    except RuntimeError as error:
+        raise RuntimeError("exact mesh exterior is not a closed oriented surface") from error
+    physical_volume = _signed_volume(vertices, faces)
+    vertices = vertices * scale[None, :]
+    scaled_volume = _signed_volume(vertices, faces)
     if (not np.isfinite(physical_volume) or physical_volume <= 0.0
             or not np.isfinite(scaled_volume) or scaled_volume <= 0.0):
         raise RuntimeError("exact mesh exterior has invalid volume")
     path = Path(out_stl)
     path.parent.mkdir(parents=True, exist_ok=True)
-    surface.export(str(path))
+    _write_binary_stl(path, vertices, faces)
     return {
         "path": str(path),
         "route": "exact-mesh-exterior",
         "n_boundary_faces": int(len(boundary)),
-        "n_triangles": int(len(surface.faces)),
-        "n_vertices": int(len(surface.vertices)),
+        "n_triangles": int(len(faces)),
+        "n_vertices": int(len(vertices)),
         "physical_volume": physical_volume,
         "scaled_volume": scaled_volume,
         "coordinate_scale": scale.tolist(),
@@ -625,11 +619,9 @@ def IsosurfaceStereolithographyFromGrid(mesh, nodal, out_stl, *, level=0.5, reso
                          "entries")
 
     _require("skimage", "scikit-image")
-    trimesh = _require("trimesh", "trimesh")
     import ngsolve as ng
     from scipy.spatial import cKDTree
     from skimage import measure
-    from trimesh import smoothing as tri_smoothing
 
     pts = np.array([list(v.point) for v in mesh.vertices], dtype=float)
     if pts.shape != (mesh.nv, 3) or not np.isfinite(pts).all():
@@ -694,47 +686,41 @@ def IsosurfaceStereolithographyFromGrid(mesh, nodal, out_stl, *, level=0.5, reso
                                                 spacing=spacing)
     verts += np.array([axes[0][0], axes[1][0], axes[2][0]])
 
-    m = trimesh.Trimesh(vertices=verts, faces=faces, process=True)
-    m.merge_vertices()
-    m.update_faces(m.nondegenerate_faces(height=1e-9 * span.max()))
-    m.remove_unreferenced_vertices()
-    m.fix_normals()
-    vol_raw = float(abs(m.volume))
+    height = 1e-9 * span.max()
+    try:
+        vertices, faces = _closed_surface(verts, faces, height)
+    except RuntimeError as error:
+        raise RuntimeError("IsosurfaceStereolithographyFromGrid: extracted surface "
+                           "is not watertight; raise resolution or inspect the density") from error
+    vol_raw = _signed_volume(vertices, faces)
     if not np.isfinite(vol_raw) or vol_raw <= 0.0:
         raise RuntimeError("IsosurfaceStereolithographyFromGrid: extracted surface has zero or "
                            "non-finite volume")
     if smooth_iterations:
-        # Trimesh subtracts nu during dilation: unlike signed lambda/mu
-        # notation, its dilation coefficient must be positive.
-        tri_smoothing.filter_taubin(m, lamb=0.5, nu=0.53,
-                                    iterations=smooth_iterations)
-        m.update_faces(m.nondegenerate_faces(height=1e-9 * span.max()))
-        m.remove_unreferenced_vertices()
-        m.fix_normals()
-    vol_smooth = float(abs(m.volume))
+        vertices = _taubin(vertices, faces, smooth_iterations)
+        vertices, faces = _closed_surface(vertices, faces, height)
+    vol_smooth = _signed_volume(vertices, faces)
     if not np.isfinite(vol_smooth) or vol_smooth <= 0.0:
         raise RuntimeError("IsosurfaceStereolithographyFromGrid: smoothing produced zero or "
                            "non-finite volume")
-    if target_faces and target_faces < len(m.faces):
-        _require("fast_simplification", "fast-simplification")
-        m = m.simplify_quadric_decimation(face_count=target_faces)
-        m.merge_vertices()
-        m.remove_unreferenced_vertices()
-        m.fix_normals()
-    if not m.is_watertight:
-        raise RuntimeError(
-            "IsosurfaceStereolithographyFromGrid: extracted surface is not watertight "
-            f"({len(m.faces)} faces); raise `resolution`, lower "
-            "`target_faces` less aggressively, or inspect the density")
-    vol = float(abs(m.volume))
+    if target_faces and target_faces < len(faces):
+        simplify = _require("fast_simplification", "fast-simplification").simplify
+        vertices, faces = simplify(vertices, faces, target_count=target_faces)
+        try:
+            vertices, faces = _closed_surface(vertices, faces, height)
+        except RuntimeError as error:
+            raise RuntimeError(
+                "IsosurfaceStereolithographyFromGrid: decimated surface is not "
+                "watertight; use a larger target_faces") from error
+    vol = _signed_volume(vertices, faces)
     if not np.isfinite(vol) or vol <= 0.0:
         raise RuntimeError("IsosurfaceStereolithographyFromGrid: final surface has zero or "
                            "non-finite volume")
     out_stl = Path(out_stl)
     out_stl.parent.mkdir(parents=True, exist_ok=True)
-    m.export(str(out_stl))
-    return {"path": str(out_stl), "n_faces": len(m.faces),
-            "n_vertices": len(m.vertices),
+    _write_binary_stl(out_stl, vertices, faces)
+    return {"path": str(out_stl), "n_faces": len(faces),
+            "n_vertices": len(vertices),
             "volume": vol, "volume_before_smoothing": vol_raw,
             "smoothing_volume_drift": (vol_smooth - vol_raw) / vol_raw
                                       if vol_raw else 0.0,
