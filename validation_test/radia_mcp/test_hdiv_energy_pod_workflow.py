@@ -3,7 +3,8 @@
 Guards: radia_mcp.radia_ngsolve.hdiv_energy_pod (basis, reduced Newton, kH
 increments, ECSW, opt-in continuation) against Radia's full-order solves.
 Assumes: radia >= the prepared-operator hooks; ngsolve; exact-dense Gram.
-These are code guards, not accuracy validation.
+Solver-backed, so it lives in the validation lane; these are code guards,
+not accuracy validation.
 """
 import numpy as np
 import pytest
