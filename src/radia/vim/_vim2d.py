@@ -187,15 +187,22 @@ class _PlanarDemagBody:
         retry_limit = min(32, self.cg_maxit)
         result, status = cg(operator, rhs, M=preconditioner, rtol=self.cg_tol,
                             maxiter=retry_limit if reuse_factor else self.cg_maxit)
-        def converged():
-            return status == 0 and np.linalg.norm(tangent(result) - rhs) <= 1e-6 * np.linalg.norm(rhs)
 
-        if reuse_factor and not converged():
+        rhs_norm = np.linalg.norm(rhs)
+
+        def true_error():
+            if not np.isfinite(result).all():
+                return np.inf
+            return np.linalg.norm(tangent(result) - rhs)
+
+        error = true_error() if reuse_factor else 0.
+        if reuse_factor and (status != 0 or error > 1e-6 * rhs_norm):
+            guess = result if error < rhs_norm else None
             inverse.Update()
             self.last_solve_timings["tangent_factorizations"] += 1
-            result, status = cg(operator, rhs, M=preconditioner, rtol=self.cg_tol,
+            result, status = cg(operator, rhs, x0=guess, M=preconditioner, rtol=self.cg_tol,
                                 maxiter=self.cg_maxit)
-            if not converged():
+            if status != 0 or true_error() > 1e-6 * rhs_norm:
                 inverse = self._newton_factor = mass.Inverse(
                     self.fes.FreeDofs(), inverse="sparsecholesky")
                 self.last_solve_timings["tangent_factorizations"] += 1
