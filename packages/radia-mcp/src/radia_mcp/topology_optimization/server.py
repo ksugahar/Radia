@@ -138,6 +138,35 @@ def topology_opt_nonlinear_lsq_multistart_gate(summary_json: str) -> str:
 
 
 
+
+@mcp.tool()
+def topology_opt_lattice_design(request_json: str) -> str:
+    """Return the experimental Cartesian shape handoff and exterior probe fields.
+
+    Supply the keyword arguments of radia.vim.OptimizeLatticeShape as JSON.
+    """
+    import json
+    from ngsolve import TaskManager
+    from radia.vim import OptimizeLatticeShape
+
+    with TaskManager():
+        result = OptimizeLatticeShape(**json.loads(request_json))
+    return json.dumps(result, allow_nan=False)
+
+
+@mcp.tool()
+def topology_opt_verify_lattice_shape(design_json: str, body_fitted_vol: str,
+                                     label_contract: str, shape_sha256: str) -> str:
+    """Solve the checked body-fitted mesh and report informational field differences."""
+    import json
+    from ngsolve import TaskManager
+    from radia.vim import VerifyLatticeShape
+
+    with TaskManager():
+        result = VerifyLatticeShape(json.loads(design_json), body_fitted_vol,
+                                    LabelContract=label_contract, ShapeSHA256=shape_sha256)
+    return json.dumps(result, allow_nan=False)
+
 _validation.install()
 
 register_status_tool(

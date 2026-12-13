@@ -548,3 +548,20 @@ QuadBlockHex/QuadBlockWedge remain production routes for general cells. Box clos
 ## Topology optimization solver contract
 
 Use native Jacobi-PCG with checked true residuals. Do not restore the slower Python MultiVector path. Keep raw Schur responses and geometry regularization in the discrete master; graph cuts require a submodular backend, without a BESO substitute.
+
+### Lattice topology handoff
+
+Run `radia.vim.OptimizeLatticeShape` inside the caller's NGSolve
+`TaskManager`. For a small Cartesian design, it removes one occupied cell per
+iteration using nonlinear lattice solves and the bounded material-distribution
+LP. It reports the induced and total flux density at exterior probes in tesla.
+The returned shape contains its grid occupancy, origin, pitch and shape
+SHA-256. Save the returned data as JSON for the mesh producer.
+
+Mesh the final shape independently, write a Netgen `.vol`, and pass the
+shape SHA-256 from the handoff and the body-fitted mesh label contract to
+`radia.vim.VerifyLatticeShape`. This step runs check-vol and the production
+HDiv-MMM ACA solve. The shape SHA-256 records the mesh producer's association.
+The per-probe vector differences are informational. The topology-optimization
+MCP server exposes both steps as `topology_opt_lattice_design` and
+`topology_opt_verify_lattice_shape`.

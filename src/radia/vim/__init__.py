@@ -293,9 +293,10 @@ for _new, _old in [
     ])
 
 from ._hdiv_material_operator import PrepareHDivMaterialOperator
+from .lattice_topology import OptimizeLatticeShape, VerifyLatticeShape
 
 __all__ = [
-    "PrepareHDivMaterialOperator",
+    "PrepareHDivMaterialOperator", "OptimizeLatticeShape", "VerifyLatticeShape",
     "MeshConformityReport",
     "DemagOperator", "H1HodgeDemagOperator", "ChargeGram", "LatticeChargeGram", "LatticeSolve",
     "EnergyStopMaterial",

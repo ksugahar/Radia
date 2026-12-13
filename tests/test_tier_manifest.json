@@ -733,6 +733,7 @@
         "tests/feec/test_hdiv_vim_hex_near_family.py",
         "tests/feec/test_hdiv_vim_hex_pair_rule.py",
         "tests/feec/test_hdiv_lattice_geometry.py",
+        "tests/feec/test_lattice_topology.py",
         "tests/feec/test_hex_gram_definiteness_gates.py",
         "tests/feec/test_qmag_source.py",
         "tests/gmsh_post/test_native_field_handoff.py",
