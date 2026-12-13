@@ -281,7 +281,7 @@ TSVDResult ACATSVD(int M, int N, const EntryFn& entry,
 
 //-------------------------------------------------------------------------
 TSVDResult MetricTSVD(int M, int N, int rank, const double* C, const double* D,
-                      const StiffnessSolve& solve_stiffness) {
+                      const MetricSolve& solve_metric) {
     if (rank <= 0 || rank > std::min(M, N))
         throw std::invalid_argument("factor rank must be in [1, min(M, N)]");
 
@@ -291,7 +291,7 @@ TSVDResult MetricTSVD(int M, int N, int rank, const double* C, const double* D,
     QrEcon(M, k, C, Qc, Rc);
     QrEcon(N, k, D, Qd, Rd);
     auto X = Qd;
-    solve_stiffness(X.data(), N, k);
+    solve_metric(X.data(), N, k);
 
     // G = Qd^T S^-1 Qd = L L^T.
     std::vector<double> G(core_size), L(core_size);

@@ -112,7 +112,7 @@ class MetricPareto:
     def fold(self, S):
         # RegularizedTSVD is THE library routine: it does
         # the stiffness solve and caches the generalized modes.
-        return RegularizedTSVD(self.base, S)
+        return RegularizedTSVD.FromMetric(self.base, S)
 
     # ---- apply cached generalized modes at each alpha ----
     def solve(self, lam, reg):

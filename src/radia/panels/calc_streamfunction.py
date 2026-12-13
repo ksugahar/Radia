@@ -585,7 +585,7 @@ def _assemble_iron_reaction(fes, n, obs_pts, comps, iron_vol, mu_r,
     return np.einsum('ikv,vkj->ij', E_iron, B_iron)
 
 
-def _seminorm(fes, regularize):
+def _seminorm(fes, regularize, *, constant_null=False):
     """SPD seminorm S over ALL DOFs as a SPARSE (scipy CSR) matrix: l2 =
     identity, h1 = surface H1 stiffness.  The caller reduces it to the
     independent-DOF space via the R matrix (``S_ind = R^T S R``).
@@ -601,7 +601,8 @@ def _seminorm(fes, regularize):
     u, v = fes.TnT()
     a = BilinearForm(fes, symmetric=True)
     a += grad(u).Trace() * grad(v).Trace() * ds
-    a += 1.0e-10 * u * v * ds
+    if not constant_null:
+        a += 1.0e-10 * u * v * ds
     with TaskManager():
         a.Assemble()
     r, c, val = a.mat.COO()
@@ -617,7 +618,7 @@ def _inductance_seminorm(coil, fes, order_J=0, ridge=1e-9):
     ``min 1/2 psi^T L_psi psi  s.t.  A psi = B`` is the canonical MINIMUM-
     STORED-ENERGY gradient-coil objective (Turner / Forbes target-field
     method): low stored energy = fast slew rate.  Used as the regularisation
-    seminorm S, so the design is ``RegularizedTSVD(base,
+    seminorm S, so the design is ``RegularizedTSVD.FromMetric(base,
     L_psi)`` -- the SAME stiffness-metric TSVD machinery as l2/h1, with a physically
     meaningful S instead of a smoothness proxy.
 
@@ -758,6 +759,15 @@ def _dof_reduction_R(args, coil, fes):
     return R
 
 
+def _constant_potential(fes, coil, R):
+    """Return the constant surface potential in unconfined coordinates."""
+    from ngsolve import GridFunction
+
+    constant = GridFunction(fes)
+    constant.Set(1, definedon=coil.Boundaries(".*"))
+    return np.asarray(R.T @ constant.vec.FV().NumPy())
+
+
 def _element_centroids(mesh):
     """Interior (non-vertex) measure points: element centroids of the eval mesh."""
     vpts = np.array([list(p.point) for p in mesh.vertices])
@@ -857,6 +867,9 @@ def _build_problem(args, eval_scale=1.0):
         nrc = len(cpts) * len(comps)
         Ac = Ac + A_react[:nrc]
         Am = Am + A_react[nrc:]
+    null_space = None
+    if confine == "off" and args.regularize == "h1":
+        null_space = _constant_potential(fes, coil, R)[:, None]
     if args.regularize == "inductance":
         # DENSE BEM (SL ~ (3N)^2, plus an N-iteration Set loop): O(N^2) memory.
         # No-Fallback: cap with a clear message instead of OOM/hanging on a big
@@ -875,7 +888,7 @@ def _build_problem(args, eval_scale=1.0):
         # sparse; final sparse@dense -> dense (n_free x n_free) SPD core.
         S = np.asarray(R.T @ (R.T @ Lf).T)      # = R^T Lf R (Lf symmetric)
     else:
-        Sf = _seminorm(fes, args.regularize)    # full-DOF SPARSE seminorm
+        Sf = _seminorm(fes, args.regularize, constant_null=null_space is not None)    # full-DOF SPARSE seminorm
         S = (R.T @ Sf @ R).tocsr()              # reduce to independent (sparse)
     n_free = R.shape[1]
     if stored:
@@ -891,13 +904,13 @@ def _build_problem(args, eval_scale=1.0):
     base = ACATruncatedSingularValueDecomposition(M, n_free, entry, modes=M, kmax=min(M, n_free),
                     aca_eps=_aca_tolerance(args))
     evaluated = 1.0 if stored else Af.release()
-    reg = RegularizedTSVD(base, S)
+    reg = RegularizedTSVD.FromMetric(base, S, NullSpace=null_space)
     # mean diag(Af^T Af) = ||Af||_F^2 / n_free = sum(sigma^2) / n_free
     md = float(np.sum(base.S ** 2) / n_free)
     return dict(coil=coil, fes=fes, R=R, n_free=n_free, n=n, vector_b=vector_b,
                 comps=comps, Af=Af, Am=Am_R, entries_evaluated=evaluated, Bc=Bc, Bm=Bm, reg=reg,
                 base=base, target_cf=target_cf, evalm=evalm, cpts=cpts,
-                mpts=mpts, eval_scale=eval_scale, confine=confine, S=S,
+                mpts=mpts, eval_scale=eval_scale, confine=confine, S=S, null_space=null_space,
                 md=md, n_constraint=len(cpts), n_measure=len(mpts),
                 node_points=np.array([list(v.point) for v in coil.vertices]),
                 abe_field_points=cpts)
@@ -1055,8 +1068,13 @@ def _build_shielded_problem(args, eval_scale=1.0):
     B_stack = np.concatenate([Bc, np.zeros(Ae_f.shape[0])])
 
     # Block-diagonal seminorm: each coil regularized independently
-    Sf_p = _seminorm(fes_p, args.regularize)
-    Sf_s = _seminorm(fes_s, args.regularize)
+    null_space = None
+    if confine == "off" and args.regularize == "h1":
+        null_space = np.zeros((n_free, 2))
+        null_space[:n_fp, 0] = _constant_potential(fes_p, coil_p, R_p)
+        null_space[n_fp:, 1] = _constant_potential(fes_s, coil_s, R_s)
+    Sf_p = _seminorm(fes_p, args.regularize, constant_null=null_space is not None)
+    Sf_s = _seminorm(fes_s, args.regularize, constant_null=null_space is not None)
     S_p_ind = (R_p.T @ Sf_p @ R_p).tocsr()
     S_s_ind = (R_s.T @ Sf_s @ R_s).tocsr()
     S_block = sp.block_diag([S_p_ind, S_s_ind], format="csr")
@@ -1067,7 +1085,7 @@ def _build_shielded_problem(args, eval_scale=1.0):
                     modes=A_stack.shape[0],
                     kmax=min(A_stack.shape[0], n_free),
                     aca_eps=_aca_tolerance(args))
-    reg = RegularizedTSVD(base, S_block)
+    reg = RegularizedTSVD.FromMetric(base, S_block, NullSpace=null_space)
 
     return dict(
         # _solve_and_metrics-compatible:
@@ -1255,7 +1273,7 @@ def _per_vertex_grad_norm(fes, coil, gfu):
     return np.abs(gK.vec.FV().NumPy()[:coil.nv].copy())
 
 
-def _weighted_surface_stiffness(fes, coil, w_vertex):
+def _weighted_surface_stiffness(fes, coil, w_vertex, *, constant_null=False):
     """``int w(x) grad_s u . grad_s v ds`` over ALL DOFs; w from vertex values.
     Caller reduces to the independent space via R.  Caller holds the
     TaskManager context (this is a panel calc, not a helper module)."""
@@ -1267,7 +1285,8 @@ def _weighted_surface_stiffness(fes, coil, w_vertex):
     u, v = fes.TnT()
     a = BilinearForm(fes, symmetric=True)
     a += gw * grad(u).Trace() * grad(v).Trace() * ds
-    a += 1.0e-12 * u * v * ds
+    if not constant_null:
+        a += 1.0e-12 * u * v * ds
     a.Assemble()
     r, c, val = a.mat.COO()
     return sp.csr_matrix((np.asarray(val), (np.asarray(r), np.asarray(c))),
@@ -1291,8 +1310,10 @@ def _linf_irls_front(P, alpha, n_iter, weight_ratio_max=20.0, damping=0.5,
     w = np.ones(nv)
     front = []
     for k in range(n_iter):
-        Sw = R.T @ _weighted_surface_stiffness(fes, coil, w) @ R
-        reg = RegularizedTSVD(base, Sw)
+        null_space = P.get("null_space")
+        Sw = R.T @ _weighted_surface_stiffness(
+            fes, coil, w, constant_null=null_space is not None) @ R
+        reg = RegularizedTSVD.FromMetric(base, Sw, NullSpace=null_space)
         psi_f = reg.Solve(Bc, alpha=alpha * md) if alpha > 0 else reg.Solve(Bc)
         psi = R @ psi_f
         gfu = GridFunction(fes); gfu.vec.FV().NumPy()[:] = psi

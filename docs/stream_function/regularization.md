@@ -188,7 +188,7 @@ replaces the slow scipy SLSQP path:
   - ACA+TSVD of `A` runs ONCE.
   - Each IRLS iter rebuilds `S^(k)` (weighted H¹ stiffness with
     per-vertex penalty depending on the previous iterate's gradient
-    distribution) and a fresh `RegularizedTSVD(res,
+    distribution) and a fresh `RegularizedTSVD.FromMetric(res,
     S^(k))` cache.  The vertex weights are **bounded-ratio**
     (`weight_ratio_max`, default 20) and **damped** (default 0.5)
     to prevent the classical pure-Lawson IRLS oscillation.

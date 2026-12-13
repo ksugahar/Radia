@@ -213,7 +213,7 @@ def main():
             psi, info = solve_linf_irls(A, B_target, fes, jmax=args.jmax,
                                          n_iter=12, verbose=False)
         else:
-            reg = RegularizedTSVD(res, S_free)
+            reg = RegularizedTSVD.FromMetric(res, S_free)
         t1 = time.time()
         t_fold_ms = (t1 - t0) * 1000.0
 

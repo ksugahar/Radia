@@ -7481,7 +7481,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
     m.def("_stream_metric_tsvd",
         [](py::array_t<double, py::array::f_style | py::array::forcecast> C,
            py::array_t<double, py::array::f_style | py::array::forcecast> D,
-           const py::function& solve_stiffness)
+           const py::function& solve_metric)
         {
             if (C.ndim() != 2 || D.ndim() != 2 || C.shape(1) != D.shape(1))
                 throw std::invalid_argument("C and D must be matrices with the same column count");
@@ -7492,9 +7492,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
                     py::array_t<double> input({cols, rows});
                     std::copy_n(rhs, input.size(), input.mutable_data());
                     auto solved = py::array_t<double, py::array::c_style | py::array::forcecast>(
-                        solve_stiffness(input));
+                        solve_metric(input));
                     if (solved.ndim() != 2 || solved.shape(0) != cols || solved.shape(1) != rows)
-                        throw std::invalid_argument("invalid stiffness solve result shape");
+                        throw std::invalid_argument("invalid metric solve result shape");
                     std::copy_n(solved.data(), solved.size(), rhs);
                 });
             py::array_t<double> U({r.M, r.modes});
@@ -7504,7 +7504,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
             std::copy(r.S.begin(), r.S.end(), sigma.mutable_data());
             std::copy(r.V.begin(), r.V.end(), V.mutable_data());
             return py::make_tuple(U, sigma, V);
-        }, py::arg("C"), py::arg("D"), py::arg("solve_stiffness"));
+        }, py::arg("C"), py::arg("D"), py::arg("solve_metric"));
 
     m.def("_stream_aca_tsvd",
         [](int M, int N, std::function<double(int, int)> entry,
