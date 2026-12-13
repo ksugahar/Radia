@@ -87,6 +87,8 @@ extern "C" {
 #include "rad_ngsolve_operators.h" // Shared native matrices for pybind11 and MATLAB MEX
 #include "rad_ngsolve_radia_field.h" // Shared Radia-backed CoefficientFunction
 #include "rad_planar_charges.h"  // Shared 2D planar exterior field + Maxwell torque
+#include "rad_planar_energy.h"
+#include "rad_planar_current_quadrature.h"
 #include "rad_parallel.h"        // NGSolve TaskManager thread policy
 #include "rad_beam_transfer_pybind.h" // Distributed R/T/U transfer attribution
 #include "rad_beam_dynamics_pybind.h" // Native fields, Lorentz RHS, RK4/Boris tracking
@@ -2361,6 +2363,94 @@ void SetLengthRandomization(bool on) {
 // (method-agnostic: planar solvers feed a charge cloud)
 // ============================================================================
 namespace radia_planar_charges {
+
+using PlanarArray = py::array_t<double, py::array::c_style | py::array::forcecast>;
+
+py::array_t<double> PlanarCurrentQuadrature(
+    PlanarArray targets, PlanarArray points, PlanarArray weights, PlanarArray shapes,
+    PlanarArray vertices, PlanarArray inverse,
+    py::array_t<int, py::array::c_style | py::array::forcecast> degrees,
+    PlanarArray transform, PlanarArray duffy, double diameter, double jacobian)
+{
+    if (targets.ndim() != 2 || targets.shape(1) != 2 || points.ndim() != 2 ||
+        points.shape(1) != 2 || weights.size() != points.shape(0) ||
+        shapes.ndim() != 2 || shapes.shape(0) != points.shape(0) ||
+        vertices.size() != 6 || inverse.size() != 4 ||
+        degrees.size() != 2 * shapes.shape(1) ||
+        transform.size() != shapes.shape(1) * shapes.shape(1) ||
+        duffy.ndim() != 2 || duffy.shape(1) != 3 || !(diameter > 0. && jacobian > 0.))
+        throw py::value_error("Invalid planar current quadrature arrays");
+    py::array_t<double> out({targets.shape(0), py::ssize_t(3), shapes.shape(1)});
+    double* result = out.mutable_data();
+    std::fill_n(result, out.size(), 0.);
+    {
+        py::gil_scoped_release release;
+        radia_planar_current::Integrate(
+            targets.data(), targets.shape(0), points.data(), weights.data(), shapes.data(),
+            points.shape(0), vertices.data(), inverse.data(), degrees.data(), transform.data(),
+            shapes.shape(1), duffy.data(), duffy.shape(0), diameter, jacobian, result);
+    }
+    return out;
+}
+
+py::tuple PlanarInverseMaterial(PlanarArray values, PlanarArray knots, PlanarArray magnetization_knots,
+                                PlanarArray polynomial, PlanarArray integral, double cap)
+{
+    const auto count = values.shape(0);
+    const auto intervals = knots.shape(0) - 1;
+    if (values.ndim() != 2 || values.shape(1) != 2 || knots.ndim() != 1 ||
+        intervals < 1 || (magnetization_knots.size() != 0 && magnetization_knots.size() != knots.size()) ||
+        polynomial.size() != 4 * intervals ||
+        integral.size() != 5 * intervals || !(cap > 0.))
+        throw py::value_error("Invalid planar inverse material arrays");
+    py::array_t<double> force({count, py::ssize_t(2)});
+    py::array_t<double> tangent({count, py::ssize_t(2), py::ssize_t(2)});
+    py::array_t<double> density(count);
+    {
+        const double* field = values.data();
+        double* gradient = force.mutable_data();
+        double* tensor = tangent.mutable_data();
+        double* energy = density.mutable_data();
+        const double* magnetic = magnetization_knots.size() ? magnetization_knots.data() : nullptr;
+        py::gil_scoped_release release;
+        for (py::ssize_t i = 0; i < count; ++i)
+            radia_planar_energy::InverseMaterial(
+                knots.data(), magnetic, static_cast<int>(intervals), polynomial.data(), integral.data(),
+                cap, field[2*i], field[2*i+1], gradient + 2*i, tensor + 4*i, energy[i]);
+    }
+    return py::make_tuple(force, tangent, density);
+}
+
+py::object PlanarCone(PlanarArray values, PlanarArray caps, double barrier)
+{
+    const auto count = values.shape(0);
+    if (values.ndim() != 2 || values.shape(1) != 2 || caps.ndim() != 1 || caps.size() != count)
+        throw py::value_error("Invalid planar cone site arrays");
+    py::array_t<double> force({count, py::ssize_t(2)});
+    py::array_t<double> tangent({count, py::ssize_t(2), py::ssize_t(2)});
+    py::array_t<double> density(count);
+    bool feasible = true;
+    {
+        const double* field = values.data();
+        const double* cap = caps.data();
+        double* gradient = force.mutable_data();
+        double* tensor = tangent.mutable_data();
+        double* energy = density.mutable_data();
+        py::gil_scoped_release release;
+        for (py::ssize_t i = 0; i < count; ++i) {
+            const double x = field[2*i], y = field[2*i+1];
+            const double slack = radia_planar_energy::ConeSlack(x, y, cap[i]);
+            if (!(slack > 0.)) {
+                feasible = false;
+                break;
+            }
+            radia_planar_energy::Cone(x, y, cap[i], slack, barrier,
+                                     gradient + 2*i, tensor + 4*i, energy[i]);
+        }
+    }
+    if (!feasible) return py::none();
+    return py::make_tuple(force, tangent, density);
+}
 // H at observation points from a 2D point-charge cloud.  Xq (nq,2), Q (nq,), P (nP,2) -> H (nP,2)
 py::array_t<double> PlanarChargeField(
         py::array_t<double, py::array::c_style | py::array::forcecast> Xq,
@@ -5418,6 +5508,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
               HDiv-VIM solver, which owns its separate symmetric CG policy.
           )pbdoc");
 
+    m.def("_planar_inverse_material", &radia_planar_charges::PlanarInverseMaterial);
+    m.def("_planar_cone", &radia_planar_charges::PlanarCone);
+    m.def("_planar_current_quadrature", &radia_planar_charges::PlanarCurrentQuadrature);
     m.def("_planar_charge_field", &radia_planar_charges::PlanarChargeField,
           py::arg("Xq"), py::arg("Q"), py::arg("P"),
           R"pbdoc(

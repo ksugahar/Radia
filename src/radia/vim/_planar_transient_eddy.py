@@ -5,6 +5,7 @@ import numpy as np
 from scipy.linalg import cho_factor, cho_solve, null_space
 
 from radia import MU0
+from radia._radia_pybind import _planar_current_quadrature
 from ._planar_energy import _PlanarEnergy
 from ._vim import _change_of_basis_ref, _ngsolve_affine
 from ._vim2d import _PlanarDemagBody
@@ -22,7 +23,7 @@ class _CurrentTriangle:
         self.points = self.origin + np.asarray(rule.points) @ self.matrix.T
         self.weights = np.asarray(rule.weights) * self.jacobian
         monomials = [(i, j) for i in range(order + 1) for j in range(order + 1 - i)]
-        self.degrees = np.asarray(monomials)
+        self.degrees = np.asarray(monomials, dtype=np.int32)
         self.transform = _change_of_basis_ref(fe, monomials, np.asarray(rule.points),
                                               np.asarray(rule.weights), dim=2)
         self.shapes = self.shape(rule.points)
@@ -34,41 +35,10 @@ class _CurrentTriangle:
         monomials = np.prod(coordinates[:, None, :] ** self.degrees[None, :, :], axis=2)
         return monomials @ self.transform
 
-    def kernels(self, target, duffy):
-        difference = target - self.points
-        if np.min(np.linalg.norm(difference, axis=1)) > 2 * self.diameter:
-            return _integrate_kernel(difference, self.weights, self.shapes)
-
-        # Fan around the target if it lies in the source triangle, or around
-        # the nearest boundary point for near-disjoint element interactions.
-        ref = self.inverse @ (target - self.origin)
-        if np.min(ref) >= 0. and ref.sum() <= 1.:
-            anchor = target
-        else:
-            edges = np.roll(self.vertices, -1, axis=0) - self.vertices
-            t = np.einsum("ij,ij->i", target - self.vertices, edges) / np.sum(edges**2, axis=1)
-            closest = self.vertices + np.clip(t, 0., 1.)[:, None] * edges
-            anchor = closest[np.argmin(np.sum((closest - target)**2, axis=1))]
-        r, t, w = duffy
-        value = np.zeros((3, len(self.dofs)))
-        for left, right in zip(self.vertices - anchor, np.roll(self.vertices, -1, axis=0) - anchor):
-            area = abs(left[0] * right[1] - left[1] * right[0])
-            if area <= 16 * np.finfo(float).eps * self.jacobian:
-                continue
-            vectors = r[:, None] * ((1. - t[:, None]) * left + t[:, None] * right)
-            refs = (vectors + (anchor - self.origin)) @ self.inverse.T
-            value += _integrate_kernel(target - anchor - vectors, area * w, self.shape(refs))
-        return value
-
-
-def _integrate_kernel(displacement, weights, shapes):
-    distance2 = np.sum(displacement**2, axis=1)
-    if np.any(distance2 == 0):
-        raise RuntimeError("Transient current quadrature hit the log-kernel singularity")
-    # A_z / mu0 and the two components of curl(A_z e_z) / mu0.
-    kernels = np.vstack((-0.5 * np.log(distance2),
-                         -displacement[:, 1] / distance2, displacement[:, 0] / distance2))
-    return (kernels * (weights / (2 * np.pi))) @ shapes
+    def kernels(self, targets, duffy):
+        return _planar_current_quadrature(
+            targets, self.points, self.weights, self.shapes, self.vertices, self.inverse,
+            self.degrees, self.transform, duffy, self.diameter, self.jacobian)
 
 
 def _duffy_rule(order):
@@ -77,7 +47,7 @@ def _duffy_rule(order):
     weights *= 0.5
     u, t = np.meshgrid(points, points, indexing="ij")
     # Cubic radial map resolves the weak logarithmic endpoint.
-    return u.ravel()**3, t.ravel(), (3 * u**5 * np.outer(weights, weights)).ravel()
+    return np.column_stack((u.ravel()**3, t.ravel(), (3 * u**5 * np.outer(weights, weights)).ravel()))
 
 
 class _TransientDemagBody(_PlanarDemagBody):
@@ -121,7 +91,6 @@ class _PlanarTransientEddy:
         components = {component: i for i, component in enumerate(sorted(component_ids))}
         constraints = np.zeros((len(components), space.ndof))
         resistance = np.zeros((space.ndof, space.ndof))
-        test = space.TestFunction()
         induction = np.zeros_like(resistance)
         current_field = ng.GridFunction(energy.samples.space)
         load = ng.LinearForm(body.fes)
@@ -137,10 +106,12 @@ class _PlanarTransientEddy:
             weak = target.shapes.T * target.weights
             resistance[np.ix_(rows, rows)] = weak @ target.shapes / conductivity
             constraints[components[find(cell.nr)], rows] = weak.sum(axis=1)
+        targets = np.concatenate([target.points for target in triangles])
+        target_count = len(rule.points)
         for source in sources:
             samples = np.zeros((2, energy.rule.ndof, len(source.dofs)))
-            for cell, target in zip(cells, triangles):
-                values = np.array([source.kernels(point, duffy) for point in target.points])
+            interactions = source.kernels(targets, duffy).reshape(len(cells), target_count, 3, -1)
+            for cell, target, values in zip(cells, triangles, interactions):
                 weak = target.shapes.T * target.weights
                 induction[np.ix_(target.dofs, source.dofs)] = MU0 * weak @ values[:, 0]
                 samples[:, np.asarray(energy.rule.GetDofNrs(cell)), :] = values[:, 1:].transpose(1, 0, 2)
@@ -161,7 +132,7 @@ class _PlanarTransientEddy:
         eliminated = cho_solve(self.factor, self.coupling.T)
         schur = (MU0 / self.step) * self.coupling @ eliminated
         body.schur = 0.5 * (schur + schur.T)
-        self._current_test = test
+        self._current_test = space.TestFunction()
         self._previous_current = np.zeros(self.null_basis.shape[1])
         self._previous_m = np.zeros(body.ndof)
         self._previous_load = np.zeros(self.null_basis.shape[1])

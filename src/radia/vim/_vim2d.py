@@ -158,9 +158,14 @@ class _PlanarDemagBody:
         return np.asarray(result["m"], dtype=float)
 
     def _solve_mass_preconditioned_tangent(self, mass, rhs):
+        # Assemble keeps the sparse pattern. The factor retains its old values
+        # until Update, so it can precondition the newly assembled tangent.
+        reuse_factor = mass is None or mass is getattr(self, "_newton_mass", None)
         if mass is not None:
             self._newton_mass = mass
+        if not reuse_factor:
             self._newton_factor = mass.Inverse(self.fes.FreeDofs(), inverse="sparsecholesky")
+            self.last_solve_timings["tangent_factorizations"] += 1
         mass = self._newton_mass
         inverse = self._newton_factor
         vector = mass.CreateRowVector()
@@ -177,9 +182,25 @@ class _PlanarDemagBody:
             return image.FV().NumPy().copy()
 
         shape = (self.ndof, self.ndof)
-        result, status = cg(LinearOperator(shape, matvec=tangent, dtype=float), rhs,
-                            M=LinearOperator(shape, matvec=precondition, dtype=float),
-                            rtol=self.cg_tol, maxiter=self.cg_maxit)
+        operator = LinearOperator(shape, matvec=tangent, dtype=float)
+        preconditioner = LinearOperator(shape, matvec=precondition, dtype=float)
+        retry_limit = min(32, self.cg_maxit)
+        result, status = cg(operator, rhs, M=preconditioner, rtol=self.cg_tol,
+                            maxiter=retry_limit if reuse_factor else self.cg_maxit)
+        def converged():
+            return status == 0 and np.linalg.norm(tangent(result) - rhs) <= 1e-6 * np.linalg.norm(rhs)
+
+        if reuse_factor and not converged():
+            inverse.Update()
+            self.last_solve_timings["tangent_factorizations"] += 1
+            result, status = cg(operator, rhs, M=preconditioner, rtol=self.cg_tol,
+                                maxiter=self.cg_maxit)
+            if not converged():
+                inverse = self._newton_factor = mass.Inverse(
+                    self.fes.FreeDofs(), inverse="sparsecholesky")
+                self.last_solve_timings["tangent_factorizations"] += 1
+                result, status = cg(operator, rhs, M=preconditioner, rtol=self.cg_tol,
+                                    maxiter=self.cg_maxit)
         if status != 0:
             raise RuntimeError(f"Planar energy tangent CG failed with status {status}")
         return result
