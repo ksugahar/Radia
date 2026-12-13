@@ -1307,6 +1307,8 @@ private:
     mutable std::atomic<long long> m_hexGeneralSharedLookups{0};
     mutable std::atomic<long long> m_hexGeneralSharedHits{0};
     mutable std::atomic<long long> m_hexGeneralSharedMisses{0};
+    bool HexNearBand(int kindT, int hT, int kindS, int hS, int img,
+                     double separation, double limit) const;
     bool HexPairTakesGeneralPath(int kindT, int hT, int kindS, int hS, int img) const;
     // TOUCHING hex hosts (a shared Q2 lattice node after the image transform): always the graded near
     // family, never the far tensor product, whatever the centroid-separation ratio says.
