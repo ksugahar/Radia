@@ -346,6 +346,7 @@ def BuildWithMetadata(order, periodic=None, kelvin_translation=None, kelvin_matc
             mesh.Add(ng.Element2D(index,[point[n] for n in face],uvs))
     face_owner = {index: sid for sid, index in by_id.items()}
     edges, edge_contract = {}, {}
+    edge_periods = {}
     segment_index = 0
     for cid,curve,parents,segments in curves:
         parents = [sid for sid in parents if sid in by_id]
@@ -362,6 +363,11 @@ def BuildWithMetadata(order, periodic=None, kelvin_translation=None, kelvin_matc
             mesh.SetCD2Name(index,curve_labels[cid])
         edges[index] = curve
         edge_contract[index] = (cid, face1, face2)
+        if order == 2 and curve.is_periodic():
+            # A trimmed arc can lie on a periodic CAD curve. Only a closed
+            # edge spans a full period in Cubit's start/end parameter range.
+            closed = len(set(cubit.get_relatives("curve", cid, "vertex"))) <= 1
+            edge_periods[index] = curve.end_param() - curve.start_param() if closed else 0.0
         for segment in segments:
             mesh.Add(ng.Element1D([point[n] for n in segment],index=index))
             length = curve.length()
@@ -411,7 +417,7 @@ def BuildWithMetadata(order, periodic=None, kelvin_translation=None, kelvin_matc
         a,b = (x1,y1,z1),(x2,y2,z2)
         mid = tuple(x + fraction*(y-x) for x,y in zip(a,b))
         p = tuple(curve.closest_point_trimmed(mid))
-        period = curve.end_param()-curve.start_param() if curve.is_periodic() else 0.
+        period = edge_periods.get(index, 0.0)
         u1 = curve.u_from_position(a)
         u2 = Unwrap(curve.u_from_position(b),u1,period)
         expected = u1 + fraction*(u2-u1)
@@ -421,7 +427,7 @@ def BuildWithMetadata(order, periodic=None, kelvin_translation=None, kelvin_matc
         if min(u1,u2)-0.01*abs(u2-u1) <= candidate <= max(u1,u2)+0.01*abs(u2-u1):
             if not (1e-8 < fraction < 1-1e-8 and min(dist(a,p),dist(b,p)) <= endpoint_tol):
                 return p
-        p = curve.position_from_u(expected) if period else curve.point_from_arc_length(
+        p = curve.position_from_u(expected) if index in edge_periods else curve.point_from_arc_length(
             u1,fraction*curve.length_from_u(u1,u2))
         if not all(map(isfinite,p)) or dist(p,mid)>chord:
             raise RuntimeError(f"Curve interpolation exceeds native chord limit on {index}")
