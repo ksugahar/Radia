@@ -44,7 +44,7 @@ superset**:
 |------|----------|---------------------------|
 | **Design** (`B.n` / current potential) | yes -- `B.n` ~2e-9 on producible targets | yes (the reference) |
 | **Scale / method** | dense Biot-Savart **ACA**-compressed (H-matrix) + **ridge-TSVD** pseudo-inverse on **any meshed** surface | dense Fourier least-squares on a parameterised torus |
-| **Optimise** | fast (~50 us) folded-TSVD re-solve -> **multi-objective Pareto** over `alpha` **and** winding-surface **shape** (+ sheet-metal deform) | single-`alpha` L-curve |
+| **Optimise** | fast (~50 us) stiffness-metric TSVD re-solve -> **multi-objective Pareto** over `alpha` **and** winding-surface **shape** (+ sheet-metal deform) | single-`alpha` L-curve |
 | **Deliverable** | `psi` -> single-stroke wire -> sheet-metal distort -> **STEP CAD** -> **PEEC** circuit model | stop at `psi` |
 | **Physics** | **iron** yoke/shield/core (Kelvin-FEM `M = M_free + M_react`, `--iron-vol`) | free-space (vacuum) only |
 
@@ -62,7 +62,7 @@ and A-D below demonstrate; the four extra axes are:
   regularised least-squares on an **arbitrary meshed** winding surface, not a
   dense Fourier least-squares on a parameterised torus.
 - **Optimise -- fast TSVD -> Pareto + surface deformation.** The TSVD core is
-  folded once, so each regularised re-solve is a ~50 us `k x k` core solve
+  factored once, so each regularised re-solve applies cached mode weights
   (`RegularizedTSVD`, `demo_pareto_tikhonov_aca.py`). That cheap re-solve makes a
   whole front affordable, so radia sweeps a multi-objective Pareto over **both**
   the regularisation `alpha` (misfit-vs-energy, plus an L-inf IRLS

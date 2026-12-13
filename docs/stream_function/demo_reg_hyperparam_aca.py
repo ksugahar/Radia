@@ -4,10 +4,10 @@ the ACA+TSVD factorisation reused across every trial.
 This is the complement to ``demo_planar_uniform_fem_psi_advanced.py --deform``:
 
   - deform loop:  the SURFACE moves  ->  A changes every trial  ->  the
-    whole RegularizedTSVD (ACA+TSVD base + S^-1 V + W) is rebuilt per trial.
+    whole RegularizedTSVD (ACA+TSVD base + generalized modes) is rebuilt per trial.
   - THIS demo:    the surface is FIXED, only sigma(x, y) varies  ->  A is
     constant  ->  the ACA+TSVD base (U, Sigma, V) is computed ONCE and
-    REUSED; each trial only rebuilds the cheap fold S^-1 V + W = V^T S^-1 V.
+    REUSED; each trial only rebuilds the generalized modes.
 
 That is exactly the amortisation ``RegularizedTSVD`` was designed for.  At
 the FE-direct scale (cheap matrix entries) the ACA+ base is only ~30 ms, so
@@ -174,7 +174,7 @@ def main():
         S_free = build_sigma_stiffness(fes, free_idx, amp, cx, cy, width)
         # *** ACA+ base `res` REUSED here -- only the fold is per-trial ***
         t1 = time.time()
-        reg = RegularizedTSVD.FromStiffness(res, S_free)
+        reg = RegularizedTSVD(res, S_free)
         psi_free = reg.Solve(B_target)
         timing["fold_ms"].append((time.time() - t1) * 1000.0)
 
@@ -209,7 +209,7 @@ def main():
 
     # ------- baseline: uniform sigma (= plain h1) for comparison --------
     S_base = build_sigma_stiffness(fes, free_idx, 0.0, 0.0, 0.0, 0.01)
-    reg_base = RegularizedTSVD.FromStiffness(res, S_base)
+    reg_base = RegularizedTSVD(res, S_base)
     psi_base = np.zeros(A.shape[1])
     psi_base[free_idx] = reg_base.Solve(B_target)
     m_base = evaluate_psi(psi_base, A, fes, mesh, B_target, args.plane_half,
@@ -231,7 +231,7 @@ def main():
     fold = np.array(timing["fold_ms"])
     ev = np.array(timing["eval_ms"])
     print(f"\n  Per-trial cost breakdown ({len(fold)} trials):")
-    print(f"    S build + fold (S^-1 V + W + solve): mean {fold.mean():.1f} ms")
+    print(f"    S build + generalized modes + solve: mean {fold.mean():.1f} ms")
     print(f"    chain extract + field eval:          mean {ev.mean():.1f} ms")
     print(f"  ACA+TSVD base: {t_aca*1000:.1f} ms ONCE"
           f" (would be {t_aca*1000*args.trials/1000:.1f} s if rebuilt per trial)")
@@ -284,7 +284,7 @@ def main():
                               bp["sigma_cy"], bp["sigma_width"])
         # best psi
         S_best = build_sigma_stiffness(fes, free_idx, amp, cx, cy, width)
-        reg_best = RegularizedTSVD.FromStiffness(res, S_best)
+        reg_best = RegularizedTSVD(res, S_best)
         psi_best = np.zeros(A.shape[1])
         psi_best[free_idx] = reg_best.Solve(B_target)
         psi_grid, g = sample_psi_grid(psi_best, fes, mesh, args.plane_half,

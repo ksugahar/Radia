@@ -359,7 +359,7 @@ def solve_linf_irls(A, B, fes, jmax=None, n_iter=12, weight_ratio_max=20.0,
     Iteratively reweighted least squares on top of the cached
     ``RegularizedTSVD``.  Each iter solves the min-weighted-H1 problem
     subject to ``A psi = B`` exactly via the closed-form
-    ``psi = (S^(k))^-1 V . W^-1 . Sigma^-1 . U^T B`` (the K x K matrix
+    ``psi = V diag(1/sigma) U^T B`` in the current stiffness metric (the small matrix
     W = V^T (S^(k))^-1 V is rebuilt each iter; ACA+ runs ONCE).
 
     The reweighting is **bounded** to keep the linear system
@@ -471,7 +471,7 @@ def solve_linf_irls(A, B, fes, jmax=None, n_iter=12, weight_ratio_max=20.0,
 
     for k in range(n_iter):
         S_free = assemble_weighted_stiffness(w)
-        reg = RegularizedTSVD.FromStiffness(res, S_free)
+        reg = RegularizedTSVD(res, S_free)
         psi_free = reg.Solve(B)
         grad_norm = peak_gradient(psi_free)
         peak = float(np.max(grad_norm))

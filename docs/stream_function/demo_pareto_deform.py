@@ -3,7 +3,7 @@ Pareto front.
 
 The conductor SURFACE is formed z = f(x,y) (entering the Biot-Savart kernel via
 build_fem_matrix_deformed) and the shape is optimised, per homogeneity level, to
-minimise the peak surface current density max|grad psi| -- with the folded
+minimise the peak surface current density max|grad psi| -- with the stiffness-metric
 Tikhonov + ACA+TSVD routine (RegularizedTSVD) doing the inner psi solve.
 
 HONEST decomposition.  A deformation lowers the peak two ways:
@@ -99,7 +99,7 @@ class DeformPareto:
         base = ACATruncatedSingularValueDecomposition(len(self.targets), len(fi),
                         lambda i, j: float(Af[i, j]), modes=len(self.targets),
                         kmax=min(len(self.targets), len(fi)), aca_eps=1e-10)
-        reg = RegularizedTSVD.FromStiffness(base, S)
+        reg = RegularizedTSVD(base, S)
         vpts = np.array([list(v.point) for v in mesh.vertices])
         gf = GridFunction(fes)
 

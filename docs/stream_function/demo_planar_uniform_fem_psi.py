@@ -214,8 +214,7 @@ def build_regularized_cache(A, fes, regularize, alpha=0.0, aca_eps=1.0e-10,
         pseudo-inverse but ROUTED THROUGH the cache (same code path as
         h1, useful for Path-A timing comparisons).
       - ``"h1"``: S = int grad u . grad v dA (H1 seminorm + tiny mass).
-      - ``"tikhonov"``: not folded into RegularizedTSVD (the AtA + alpha S
-        normal-equations form has no clean (S^-1 V) factor) -- caller
+      - ``"tikhonov"``: separate dense reference solve -- caller
         must drop back to ``solve_tikhonov`` for that mode.
     """
     from radia.stream_function import ACATruncatedSingularValueDecomposition, RegularizedTSVD
@@ -242,13 +241,13 @@ def build_regularized_cache(A, fes, regularize, alpha=0.0, aca_eps=1.0e-10,
             f"cache; use solve_tikhonov directly")
 
     t0 = time.time()
-    reg = RegularizedTSVD.FromStiffness(res, S_free)
+    reg = RegularizedTSVD(res, S_free)
     t_fold = time.time() - t0
 
     if verbose:
         print(f"     [cache] ACA+TSVD: rank={res.k_aca}/{res.modes}, "
               f"{t_aca*1000:.1f} ms")
-        print(f"     [cache] S^-1 V + W_inv folded: {t_fold*1000:.1f} ms")
+        print(f"     [cache] generalized modes cached: {t_fold*1000:.1f} ms")
 
     return reg, free_idx, A.shape[1]
 
@@ -543,8 +542,7 @@ def main():
         args.plane_half, args.maxh, args.order, "boundary", targets)
 
     # Path-A iteration RE-USES the inner solve k times; for {l2, h1} we
-    # build a RegularizedTSVD cache (ACA+TSVD factorisation + S^-1 V +
-    # W_inv all precomputed) so each iter costs only O(k * (M + N)).
+    # build a RegularizedTSVD cache (generalized singular modes precomputed) so each iter costs only O(k * (M + N)).
     use_cached = (args.compensated_iter > 0
                   and args.regularize in ("l2", "h1"))
     if use_cached:
@@ -552,7 +550,7 @@ def main():
         reg, free_idx, n_full = build_regularized_cache(
             A, fes, args.regularize, aca_eps=1.0e-10, verbose=True)
         psi_vec = solve_cached(reg, free_idx, n_full, B_target)
-        rank = reg.base.modes
+        rank = reg.modes
     else:
         psi_vec, rank = solve_tikhonov(A, B_target, fes, alpha=args.alpha,
                                         regularize=args.regularize)

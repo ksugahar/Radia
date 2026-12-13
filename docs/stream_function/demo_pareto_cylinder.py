@@ -1,7 +1,7 @@
-"""Cylinder Gx fingerprint: (homogeneity, peak-J) Pareto front via folded
+"""Cylinder Gx fingerprint: (homogeneity, peak-J) Pareto front via stiffness-metric
 Tikhonov + ACA+TSVD, with the cylinder LENGTH as the geometry lever.
 
-The same folded Tikhonov + ACA routine (RegularizedTSVD) as the planar demo,
+The same stiffness-metric Tikhonov + ACA routine (RegularizedTSVD) as the planar demo,
 but on the cylindrical SF basis-loop kernel (the standard MRI / shim geometry).
 Reuses the committed cylinder primitives from demo_sf_to_peec_gx.py:
 loop_corners / _loop_Hz / make_dsv / _cyl_laplacian.
@@ -30,7 +30,7 @@ from radia.stream_function import ACATruncatedSingularValueDecomposition, Regula
 
 
 def cyl_front(L, a, Gx, dsv, nphi, dz_target, ndsv, lams):
-    """Folded-Tikhonov (homogeneity, peak) front for one cylinder length."""
+    """Stiffness-metric Tikhonov (homogeneity, peak) front for one cylinder length."""
     nz = max(10, int(round(L / dz_target)))
     phi_grid = np.linspace(0.0, 2 * np.pi, nphi, endpoint=False)
     z_grid = np.linspace(-L / 2, L / 2, nz)
@@ -48,7 +48,7 @@ def cyl_front(L, a, Gx, dsv, nphi, dz_target, ndsv, lams):
     md = float(np.mean(np.diag(A.T @ A)))
     base = ACATruncatedSingularValueDecomposition(M, N, lambda i, j: float(A[i, j]),
                     modes=M, kmax=min(M, N), aca_eps=1.0e-10)
-    reg = RegularizedTSVD.FromStiffness(base, S)
+    reg = RegularizedTSVD(base, S)
 
     def peak(psi):
         P = psi.reshape(nz, nphi)

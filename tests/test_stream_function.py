@@ -25,7 +25,7 @@ import pytest
 
 from radia.stream_function import (
     ACATruncatedSingularValueDecomposition, PseudoInverseSolve, RadiaFieldKernel,
-    RegularizedTSVD, StreamTSVD, PseudoInverseSolveRegularized,
+    RegularizedTSVD, StreamTSVD,
     AbeNearestFieldDistanceScales, AbeReduceNodePotentialScales,
     SolveAbeCurrentPotential,
     SolveAbeBoundedCurrentPotential,
@@ -183,7 +183,7 @@ def test_qr_and_dense_methods_agree_with_svd():
     assert rq.method == "aca_qr_tsvd"
     nq = rq.modes
     assert np.linalg.norm(rq.S[:nq] - s_dense[:nq]) / np.linalg.norm(s_dense) < 1.0e-8
-    # orthonormal factors -- required by RegularizedTSVD.FromStiffness (W = V^T V = I)
+    # Orthogonal singular vectors of the response.
     assert np.linalg.norm(rq.U.T @ rq.U - np.eye(nq)) < 1.0e-10, "U not orthonormal"
     assert np.linalg.norm(rq.V.T @ rq.V - np.eye(nq)) < 1.0e-10, "V not orthonormal"
 
@@ -417,8 +417,7 @@ def test_abe_bounded_iteration_rejects_post_clip_constraint_violation():
 
 
 # --------------------------------------------------------------------------
-# RegularizedTSVD -- regularisation-folded pseudo-inverse
-#   phi = (S^-1 V) . W^-1 . diag(1/Sigma) . U^T B,  W = V^T S^-1 V (k x k)
+# Stiffness-metric generalized singular modes
 # Solves  min phi^T S phi  s.t.  A phi = B  with the factorisation cached.
 # --------------------------------------------------------------------------
 def _random_dense_problem(M=12, N=90, seed=0):
@@ -444,7 +443,7 @@ def test_regularized_identity_matches_standard_pseudo_inverse():
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     phi_std = PseudoInverseSolve(res, B)
-    phi_reg = PseudoInverseSolveRegularized(res, B, np.eye(N))
+    phi_reg = RegularizedTSVD(res, np.eye(N)).Solve(B)
     rel = np.linalg.norm(phi_reg - phi_std) / np.linalg.norm(phi_std)
     assert rel < 1.0e-10
 
@@ -455,7 +454,7 @@ def test_regularized_matches_direct_lagrangian_spd():
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     S = _spd(N, seed=1)
-    phi_reg = PseudoInverseSolveRegularized(res, B, S)
+    phi_reg = RegularizedTSVD(res, S).Solve(B)
     # Direct reference
     Sinv_AT = np.linalg.solve(S, A.T)
     small = A @ Sinv_AT
@@ -470,7 +469,7 @@ def test_regularized_satisfies_constraint():
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     S = _spd(N, seed=2)
-    phi = PseudoInverseSolveRegularized(res, B, S)
+    phi = RegularizedTSVD(res, S).Solve(B)
     assert np.linalg.norm(A @ phi - B) / np.linalg.norm(B) < 1.0e-7
 
 
@@ -483,7 +482,7 @@ def test_regularized_minimises_S_seminorm():
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     S = _spd(N, seed=3)
-    phi_reg = PseudoInverseSolveRegularized(res, B, S)
+    phi_reg = RegularizedTSVD(res, S).Solve(B)
     phi_l2 = PseudoInverseSolve(res, B)
     sn_reg = float(phi_reg @ S @ phi_reg)
     sn_l2 = float(phi_l2 @ S @ phi_l2)
@@ -503,84 +502,81 @@ def test_regularized_minimises_S_seminorm():
 
 
 def test_regularized_cache_reuse_across_B():
-    """RegularizedTSVD.FromStiffness factorises ONCE; .solve(B) reused
+    """RegularizedTSVD factorises ONCE; .solve(B) reused
     across many right-hand sides gives the same answer as the one-shot
     helper (this is the Path-A iteration pattern)."""
     A, _, res = _random_dense_problem()
     N, M = A.shape[1], A.shape[0]
     S = _spd(N, seed=4)
-    reg = RegularizedTSVD.FromStiffness(res, S)
+    reg = RegularizedTSVD(res, S)
     rng = np.random.default_rng(5)
     for _ in range(5):
         B = rng.standard_normal(M)
         phi_cached = reg.Solve(B)
-        phi_oneshot = PseudoInverseSolveRegularized(res, B, S)
+        phi_oneshot = RegularizedTSVD(res, S).Solve(B)
         assert np.linalg.norm(phi_cached - phi_oneshot) < 1.0e-12
 
 
 def test_regularized_k_mode_truncation():
-    """Truncating to k_mode < modes re-inverts the k_mode x k_mode block
-    of W (W_inv depends on k).  The truncated solve must still satisfy
-    the projected constraint and reduce to the right rank."""
-    A, B, res = _random_dense_problem()
-    N = A.shape[1]
-    S = _spd(N, seed=6)
-    reg = RegularizedTSVD.FromStiffness(res, S)
-    k = max(1, res.modes // 2)
-    phi_k = reg.Solve(B, k_mode=k)
-    assert phi_k.shape == (N,)
-    # The truncated solve uses only the top-k singular directions; the
-    # residual on the retained directions (U[:, :k]^T (A phi - B)) ~ 0.
-    Uk = res.U[:, :k]
-    proj_res = Uk.T @ (A @ phi_k - B)
-    assert np.linalg.norm(proj_res) / (np.linalg.norm(B) + 1e-30) < 1.0e-6
+    """Guards: one retained mode is ordered by response per stiffness energy.
+
+    Assumes: the two independent field components have unequal stiffness.
+    """
+    U = np.eye(2)
+    base = StreamTSVD(U=U, S=np.array([2., 1.]), V=U, k_aca=2, method="dense")
+    S = np.diag([100., 1.])
+    reg = RegularizedTSVD(base, S)
+    B = np.array([0., 1.])
+    phi = reg.Solve(B, k_mode=1)
+    expected = np.array([0., 1.])
+    np.testing.assert_allclose(phi, expected, atol=1e-6, rtol=0)
+    # The retained mode has sigma = 1, hence relative field error is
+    # alpha / (1 + alpha). At tolerance 0.2 the crossing is alpha = 0.25.
+    alpha = reg.BisectAlpha(B, 0.2, k_mode=1)
+    assert abs(alpha - 0.25) < 1e-6, f"{alpha=} expected 0.25"
 
 
 def test_regularized_sparse_S_matches_dense():
-    """The scipy-sparse S path (splu factor-once) matches the dense path
-    (np.linalg.solve) to ~1e-9 on a well-conditioned S (same S, two
-    representations).  The PRODUCTION folded seminorm is well-conditioned
-    (cond(W) ~ 1e2..1e7); the dangerous-ill-conditioning case is locked
-    separately in test_regularized_rejects_singular_and_illconditioned_S."""
+    """The sparse Cholesky path matches the dense path
+    Cholesky path to the existing tolerance for the same SPD stiffness."""
     sparse = pytest.importorskip("scipy.sparse")
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     S = _spd(N, seed=7)
-    phi_dense = PseudoInverseSolveRegularized(res, B, S)
-    phi_sparse = PseudoInverseSolveRegularized(res, B, sparse.csr_matrix(S))
+    phi_dense = RegularizedTSVD(res, S).Solve(B)
+    phi_sparse = RegularizedTSVD(res, sparse.csr_matrix(S)).Solve(B)
     assert np.linalg.norm(phi_dense - phi_sparse) / np.linalg.norm(phi_dense) < 1.0e-9
 
 
 def test_regularized_validates_B_length():
     A, _, res = _random_dense_problem()
     N = A.shape[1]
-    reg = RegularizedTSVD.FromStiffness(res, np.eye(N))
+    reg = RegularizedTSVD(res, np.eye(N))
     with pytest.raises(ValueError):
         reg.Solve(np.zeros(res.M + 1))
 
 
 def test_regularized_validates_S_shape():
-    """FromStiffness rejects an S whose size does not match V's rows."""
+    """The constructor rejects an S whose size does not match V's rows."""
     A, _, res = _random_dense_problem()
     N = A.shape[1]
     with pytest.raises(ValueError):
-        RegularizedTSVD.FromStiffness(res, np.eye(N + 3))
+        RegularizedTSVD(res, np.eye(N + 3))
 
 
 def test_regularized_rejects_singular_and_illconditioned_S():
-    """No-Fallback: FromStiffness must RAISE (not silently degrade) on an S
+    """The constructor must raise (not silently degrade) on an S
     it cannot use, and the happy path must not regress.
 
     (1) Singular S -- the dense path raises numpy LinAlgError and the sparse
-        splu path raises RuntimeError; BOTH are normalised to ONE ValueError
+        sparse Cholesky path rejects singular data; BOTH are normalised to ONE ValueError
         mentioning 'singular'.
     (2) A catastrophically ill-conditioned core W = V^T S^-1 V (cond > 1e12,
         where the exact-fit solve would silently lose most digits) raises a
         ValueError mentioning 'ill-conditioned'.  (Production seminorms sit at
         cond(W) ~ 1e2..1e7 and pass.)
     (3) A well-conditioned S past the guards still gives an EXACT data fit to
-        machine precision via the factored W-solve (the explicit inverse is
-        gone)."""
+        machine precision using all generalized modes."""
     sparse = pytest.importorskip("scipy.sparse")
     A, B, res = _random_dense_problem()
     N = A.shape[1]
@@ -589,9 +585,9 @@ def test_regularized_rejects_singular_and_illconditioned_S():
     # (1) singular S: dense LinAlgError + sparse RuntimeError -> one ValueError
     S_sing = np.zeros((N, N))
     with pytest.raises(ValueError, match="singular"):
-        RegularizedTSVD.FromStiffness(res, S_sing)
+        RegularizedTSVD(res, S_sing)
     with pytest.raises(ValueError, match="singular"):
-        RegularizedTSVD.FromStiffness(res, sparse.csr_matrix(S_sing))
+        RegularizedTSVD(res, sparse.csr_matrix(S_sing))
 
     # (2) SPD S acting as diag(d), d in [1, 1e-13], on span(V) (so
     #     W = V^T S^-1 V has cond ~ 1e13 > 1e12) and identity off V.
@@ -600,32 +596,28 @@ def test_regularized_rejects_singular_and_illconditioned_S():
     S_ill = V @ np.diag(d) @ V.T + (np.eye(N) - P)
     S_ill = 0.5 * (S_ill + S_ill.T)
     with pytest.raises(ValueError, match="ill-conditioned"):
-        RegularizedTSVD.FromStiffness(res, S_ill)
+        RegularizedTSVD(res, S_ill)
 
     # (3) well-conditioned S: exact data fit (alpha=0) to machine precision.
-    reg = RegularizedTSVD.FromStiffness(res, _spd(N, seed=11))
+    reg = RegularizedTSVD(res, _spd(N, seed=11))
     phi = reg.Solve(B)
     assert np.linalg.norm(A @ phi - B) / np.linalg.norm(B) < 1.0e-9
 
 
 # --------------------------------------------------------------------------
-# RegularizedTSVD -- folded Tikhonov (alpha > 0, soft data fit)
-#   phi(alpha) = (S^-1 V) . (alpha I + Sigma^2 W)^-1 . Sigma . U^T B
-#              == (A^T A + alpha S)^-1 A^T B
-# Same cached factorisation as alpha=0; only an alpha I added to the core.
-# --------------------------------------------------------------------------
+# Generalized Tikhonov filters
 def test_tikhonov_matches_dense_spd():
     """solve(B, alpha>0) == dense (A^T A + alpha S)^-1 A^T B for SPD S,
     across a range of alpha -- to ACA+ tolerance."""
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     S = _spd(N, seed=11)
-    reg = RegularizedTSVD.FromStiffness(res, S)
+    reg = RegularizedTSVD(res, S)
     AtA, AtB = A.T @ A, A.T @ B
     for alpha in (1.0e-3, 1.0e-1, 1.0, 1.0e1):
-        phi_fold = reg.Solve(B, alpha=alpha)
+        phi_metric = reg.Solve(B, alpha=alpha)
         phi_dense = np.linalg.solve(AtA + alpha * S, AtB)
-        rel = np.linalg.norm(phi_fold - phi_dense) / np.linalg.norm(phi_dense)
+        rel = np.linalg.norm(phi_metric - phi_dense) / np.linalg.norm(phi_dense)
         assert rel < 1.0e-6, f"alpha={alpha}: rel={rel:.2e}"
 
 
@@ -635,13 +627,13 @@ def test_tikhonov_identity_reduces_to_filter_factors():
     W = V^T V = I and S^-1 V = V -- no S-solve, machine precision)."""
     A, B, res = _random_dense_problem()
     N = A.shape[1]
-    reg = RegularizedTSVD.FromStiffness(res, np.eye(N))
+    reg = RegularizedTSVD(res, np.eye(N))
     U, Sig, V = res.U, res.S, res.V
     UtB = U.T @ B
     for alpha in (1.0e-3, 1.0e-1, 1.0, 1.0e1):
-        phi_fold = reg.Solve(B, alpha=alpha)
+        phi_metric = reg.Solve(B, alpha=alpha)
         phi_filter = V @ ((Sig / (Sig ** 2 + alpha)) * UtB)
-        rel = np.linalg.norm(phi_fold - phi_filter) / np.linalg.norm(phi_filter)
+        rel = np.linalg.norm(phi_metric - phi_filter) / np.linalg.norm(phi_filter)
         assert rel < 1.0e-10, f"alpha={alpha}: rel={rel:.2e}"
 
 
@@ -651,7 +643,7 @@ def test_tikhonov_alpha_zero_recovers_exact_fit():
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     S = _spd(N, seed=12)
-    reg = RegularizedTSVD.FromStiffness(res, S)
+    reg = RegularizedTSVD(res, S)
     phi0 = reg.Solve(B)
     assert np.linalg.norm(reg.Solve(B, alpha=0.0) - phi0) < 1.0e-12
     alpha_tiny = (float(res.S.min()) ** 2) * 1.0e-6
@@ -666,7 +658,7 @@ def test_tikhonov_lcurve_monotone():
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     S = _spd(N, seed=13)
-    reg = RegularizedTSVD.FromStiffness(res, S)
+    reg = RegularizedTSVD(res, S)
     alphas = [1.0e-3, 1.0e-2, 1.0e-1, 1.0, 1.0e1]
     misfit = [float(np.linalg.norm(A @ reg.Solve(B, alpha=a) - B))
               for a in alphas]

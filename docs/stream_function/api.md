@@ -143,58 +143,30 @@ shielded systems via Radia container — because
 Returned by `ACATruncatedSingularValueDecomposition`.  Has attributes `U`, `S`, `V`, `k_aca`,
 `method`, plus properties `M`, `N`, `modes`.
 
-## `RegularizedTSVD` dataclass
+## `RegularizedTSVD(base, S)`
 
-Folds an SPD stiffness `S` into the ACA+TSVD pseudo-inverse to give a
-**cached** closed-form regularised solver:
+Builds and caches the generalized singular modes for the response represented
+by `base` and an SPD stiffness `S` on its source DOFs. Pass dense arrays or
+SciPy sparse matrices for `S`. Use `RegularizedTSVD.FromFactors(C, D, S)` when
+the response is already available as `C @ D.T`.
 
-> `ψ = (S⁻¹ V) · W⁻¹ · diag(1/Σ) · Uᵀ B,    W = Vᵀ S⁻¹ V (k × k)`
+`Solve(B, k_mode=None, alpha=0.0)` keeps the leading `k_mode` **generalized**
+modes, ranked by `Sigma` in the stiffness metric. The default keeps every
+cached mode. Zero alpha gives the minimum stiffness-energy solution for the
+retained field projection. Positive alpha damps each retained mode by the
+solution multiplier returned by `FilterFactors(alpha, k_mode)`.
 
-| Attribute  | Type        | Description                              |
-|-----------|-------------|------------------------------------------|
-| `base`     | StreamTSVD  | The underlying ACA+TSVD of `A`           |
-| `Sinv_V`   | ndarray     | Precomputed `S⁻¹ V`  shape `(N, k)`      |
-| `W_inv`    | ndarray     | Precomputed `(Vᵀ Sinv_V)⁻¹`  shape `(k, k)` |
-
-**Classmethod** `FromStiffness(base, S)` — precomputes `Sinv_V` (one
-dense or sparse solve with `k` RHS) and `W_inv` (one `k × k` inverse).
-`S` may be a dense `ndarray` or a `scipy.sparse` matrix.
-
-**Method** `solve(B, k_mode=None)` — apply the cached factorisation:
-`O(k · (M + N))` matvec.  If `k_mode < base.modes`, re-inverts the
-top-left `k × k` block of `W` (because `W_inv` depends on `k`).
-
-**Special case `S = I`**: `W = I_k` (because TSVD `V` columns are
-orthonormal), so the formula reduces exactly to `PseudoInverseSolve`.
-Verified to machine precision (relative diff `≈ 1e-15`).
-
-**Path-A pattern** (the canonical use):
+`BisectAlpha(B, tolerance, k_mode=None)` searches a bracketed crossing of
+`max(abs(A @ psi - B)) / max(abs(B))` on `[1e-20, 1e5]` using the cached
+response approximation. It returns the feasible side, or the upper endpoint
+when feasible. The method raises if the lower endpoint is infeasible or the
+target is zero. A max-norm error curve can have several crossings.
 
 ```python
-from radia.stream_function import ACATruncatedSingularValueDecomposition, RegularizedTSVD
-
-res = ACATruncatedSingularValueDecomposition(M, N, entry, modes=M, aca_eps=1e-10)   # ONCE
-reg = RegularizedTSVD.FromStiffness(res, S_free)     # ONCE
-psi = reg.solve(B_target)
-
-for it in range(n_iter):
-    residual = B_target - I_w * Bz_chain(psi)
-    delta = reg.solve(residual)                       # 0.04 ms each
-    psi   = psi + step * delta
+reg = RegularizedTSVD(base, S_free)
+alpha = reg.BisectAlpha(B, tolerance=0.01)
+psi = reg.Solve(B, alpha=alpha)
 ```
-
-See [`demo_regularized_aca.py`](demo_regularized_aca.py)
-for a 5-mode sweep on the planar uniform-Bz benchmark, and
-[regularization.md](regularization.md) for the derivation.
-
-## `PseudoInverseSolveRegularized(result, B, S, k_mode=None)`
-
-One-shot helper: builds `RegularizedTSVD.FromStiffness(result, S)`
-and applies it once.  Use `RegularizedTSVD` directly when the same
-`S` is reused across multiple `B` (= Path-A or regularisation sweep).
-
-**Returns** `ndarray (N,)` — the regularised `ψ` satisfying
-`A ψ = B` with minimum `ψᵀ S ψ`.
 
 ## Higher-level pipeline functions
 
@@ -209,11 +181,9 @@ are the entry points users typically want:
 
   - `solve_tikhonov(A, B, fes, alpha=0.0, regularize="h1")`
     Three regularisation modes (L2, H1, Tikhonov) via a dense
-    `(AᵀA + α S)⁻¹ AᵀB` solve.  Mathematically identical to folding the
-    same `α` into the ACA+TSVD core — `ψ(α) = S⁻¹V·(αI + Σ²W)⁻¹·Σ·UᵀB` —
-    which reuses one factorisation across an α-sweep; see
-    [regularization.md](regularization.md) § "Tikhonov is the SAME core
-    with `+ α I`".
+    `(AᵀA + α S)⁻¹ AᵀB` solve. With the same response and stiffness,
+    this gives the same result as retaining all generalized modes for
+    positive α. See [regularization.md](regularization.md).
 
   - `sample_psi_grid(psi_vec, fes, mesh, plane_half, n_sample)`
     Sample a GridFunction ψ on a regular grid for marching-squares.

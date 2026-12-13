@@ -68,8 +68,7 @@ kernels `A` is numerically **low rank**, so we instead:
 
    QR (backward-stable, cheaper than an SVD of the same factor) orthogonalises
    the factors and the only SVD is the tiny `k_aca x k_aca` core, so `U` and `V`
-   come out **orthonormal** -- exactly what the folded regularisation
-   (`RegularizedTSVD`) requires.
+   come out **orthonormal**.
 
    Exactly **two** methods are kept (the manuscript Method 2/3 were removed): `method="aca_qr_tsvd"` (this fast
    ACA + QR + TSVD path, the default) and `method="dense"` -- the plain/direct

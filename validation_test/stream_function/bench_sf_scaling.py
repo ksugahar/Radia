@@ -2,7 +2,7 @@
 """SF design scaling benchmark: build time + peak memory vs surface-mesh DOF.
 
 Measures ``calc_streamfunction._build_problem`` (mesh load + Biot-Savart design
-matrix assembly + sparse seminorm fold + ACA+TSVD factorisation) on a cylinder
+matrix assembly + sparse stiffness decomposition + ACA+TSVD factorisation) on a cylinder
 lateral-surface Gx coil at a density sweep, plus the dominant sub-cost
 (``_assemble_biot_savart``).  One case at a time (Benchmark Policy); records
 peak RSS via psutil.
@@ -10,8 +10,7 @@ peak RSS via psutil.
 Motivation (2026-06-03): the regularisation seminorm and the DOF-reduction
 matrix R were dense N x N, making ``_build_problem`` an O(N^2) time + memory
 wall (13.3 s and 3.75 GB at N = 15 260 DOF).  Sparsifying both (the FE
-stiffness is ~2 % dense) + factor-once ``splu`` in
-``RegularizedTSVD.FromStiffness`` removed it; the ACA fold is now ~0.3 s and
+stiffness is ~2 % dense) + a sparse stiffness factorization removed that allocation; the generalized ACA decomposition is now ~0.3 s and
 peak memory ~0.2 GB at the same DOF count (44x / 19x).  This script locks the
 post-fix curve; results JSON is committed next to it (Data Persistence Policy).
 
@@ -128,7 +127,7 @@ def main():
             "note": "post-sparse-seminorm fix (2026-06-03); t_build is "
                     "mesh-load + Biot-Savart assemble + sparse R^T S R fold + "
                     "ACA+TSVD factorise; the dense seminorm wall (13.3s/3.75GB "
-                    "at ndof=15260) is gone -> ACA fold ~0.3s, peak ~0.2GB.",
+                    "at ndof=15260) is gone -> generalized ACA decomposition ~0.3s, peak ~0.2GB.",
             "results": rows}
     jpath = os.path.join(args.out_dir, "bench_sf_scaling.json")
     with open(jpath, "w", encoding="utf-8") as f:

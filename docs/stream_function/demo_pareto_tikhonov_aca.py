@@ -1,4 +1,4 @@
-"""Pareto optimisation via folded Tikhonov + ACA+TSVD.
+"""Pareto optimisation via stiffness-metric Tikhonov + ACA+TSVD.
 
 ONE ACA+TSVD factorisation of the Biot-Savart matrix A, then the WHOLE
 Pareto front of
@@ -6,10 +6,7 @@ Pareto front of
     f1 = field inhomogeneity   ||A psi - B|| / ||B||      (data misfit)
     f2 = peak current density   max_v |grad psi|           (= ||K||_inf)
 
-is swept through the folded Tikhonov core
-
-    psi(alpha) = S^-1 V . (alpha I + Sigma^2 W)^-1 . Sigma . U^T B,
-                 W = V^T S^-1 V   (k x k),     alpha = lam * mean(diag(A^T A)).
+is swept by applying the cached generalized singular-mode filters.
 
 WHY THIS IS PARETO-OPTIMAL.  Tikhonov
     min ||A psi - B||^2 + alpha psi^T S psi
@@ -19,7 +16,7 @@ Pareto front of (misfit, seminorm).  With S = H1 stiffness the seminorm
 is the L2 surface-current energy; the peak (L-inf) follows along.
 
 WHY FOLD IT INTO ACA+TSVD.  The expensive parts -- the ACA+ factorisation
-A = U Sigma V^T and the fold S^-1 V, W -- are computed ONCE.  Each alpha
+A = U Sigma V^T and the generalized singular modes -- are computed once per stiffness.  Each alpha
 point is then a single k x k core solve (~50 us), so the whole L-curve is
 sub-millisecond of linear algebra.  When each A(i, j) is a material-kernel
 evaluation (Radia HDiv-VIM solve + rad.Field), the ACA+ factorisation
@@ -32,11 +29,11 @@ TWO FRONTS:
   * --front peak   : Tikhonov alpha-sweep with an L-inf IRLS-reweighted
     seminorm S^(w) -> minimises peak instead of energy -> DOMINATES the H1
     front in peak (median ~ -18 % peak at matched misfit).  Re-uses the
-    SAME cached ACA (U, Sigma, V); only the fold S^-1 V is rebuilt.
+    SAME cached ACA (U, Sigma, V); only the generalized modes are rebuilt.
   * --front both   : overlay (default).
 
 See docs/stream_function/regularization.md  "Tikhonov is the SAME core
-with + alpha I"  for the derivation, and the verification that the folded
+in the stiffness metric"  for the derivation, and the verification that the generalized
 form equals the dense (A^T A + alpha S)^-1 A^T B (machine precision for
 S = I, ACA tolerance for general S).
 
@@ -65,10 +62,10 @@ from ngsolve import (BilinearForm, GridFunction, grad, dx, TaskManager,
 
 
 # ----------------------------------------------------------------------
-# Engine: ACA+TSVD once, folded Tikhonov core re-used across alpha / S
+# Engine: ACA+TSVD once, stiffness-metric Tikhonov decomposition reused across alpha for each S
 # ----------------------------------------------------------------------
-class FoldedPareto:
-    """Folded Tikhonov + ACA+TSVD Pareto engine (one factorisation)."""
+class MetricPareto:
+    """Stiffness-metric Tikhonov + ACA+TSVD Pareto engine (one factorisation)."""
 
     def __init__(self, plane_half=0.25, maxh=0.025, order=3, target="gradient",
                  G=1.0, th=0.05, tz=0.10, n_dsv=5, aca_eps=1.0e-10):
@@ -111,15 +108,15 @@ class FoldedPareto:
         self.gf_w = GridFunction(self.fes_w)
         self.gf = GridFunction(self.fes)
 
-    # ---- fold a seminorm S into the library routine (one S^-1 V + W) ----
+    # ---- build the generalized modes for seminorm S ----
     def fold(self, S):
-        # RegularizedTSVD.FromStiffness is THE library routine: it does
-        # the S^-1 V solve and caches W = V^T S^-1 V on the shared base.
-        return RegularizedTSVD.FromStiffness(self.base, S)
+        # RegularizedTSVD is THE library routine: it does
+        # the stiffness solve and caches the generalized modes.
+        return RegularizedTSVD(self.base, S)
 
-    # ---- folded Tikhonov core via the library: ~50 us per alpha ----
+    # ---- apply cached generalized modes at each alpha ----
     def solve(self, lam, reg):
-        # reg.Solve(B, alpha) = Sinv_V . (alpha I + Sigma^2 W)^-1 . Sigma . U^T B
+        # reg.Solve(B, alpha) = V diag(sigma / (sigma**2 + alpha)) U^T B
         return reg.Solve(self.B, alpha=lam * self.md)   # psi_free
 
     # ---- objectives ----
@@ -158,7 +155,7 @@ class FoldedPareto:
             pts.append(dict(lam=float(lam), misfit=mf, peak=pk, energy=en))
         return pts, reg
 
-    # ---- micro-bench: folded SOLVE only (the actual Tikhonov+ACA cost) ----
+    # ---- micro-bench: cached solve only (the actual Tikhonov+ACA cost) ----
     def bench_solve(self, reg, reps=2000):
         import time
         self.solve(1.0, reg)                            # warm
@@ -224,7 +221,7 @@ def main():
                     help="output basename (.json + .png)")
     args = ap.parse_args()
 
-    P = FoldedPareto(plane_half=args.plane_half, maxh=args.maxh,
+    P = MetricPareto(plane_half=args.plane_half, maxh=args.maxh,
                      order=args.order, target=args.target)
     print(f"target={args.target}  M={P.M}  N={P.N}  ACA k={P.k}  "
           f"sigma in [{P.Sig.min():.2e},{P.Sig.max():.2e}]", flush=True)
@@ -248,7 +245,7 @@ def main():
                   f"{p['peak']:>11.3e} {p['energy']:>11.3e}", flush=True)
         t_solve = P.bench_solve(fold0)
         result["t_solve_us"] = t_solve * 1e6
-        print(f"   [folded Tikhonov SOLVE = {t_solve*1e6:.1f} us/alpha-point "
+        print(f"   [stiffness-metric Tikhonov SOLVE = {t_solve*1e6:.1f} us/alpha-point "
               f"after ONE ACA factorisation + ONE fold; whole "
               f"{len(lams)}-point L-curve = {t_solve*len(lams)*1e6:.0f} us]",
               flush=True)
