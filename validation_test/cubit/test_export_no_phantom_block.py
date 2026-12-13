@@ -33,61 +33,23 @@ Skipped automatically when Cubit is not on the LAB / 100号機 / development/bui
 """
 
 import os
-import sys
+
 import pytest
 
-# --- Setup Cubit (bypassing conftest.py's auto-detect because that
-#     scanning has missed the cubit path on LAB before).
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
-    os.path.dirname(os.path.abspath(__file__)))), 'src'))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
-    os.path.dirname(os.path.abspath(__file__)))), 'src', 'radia'))
-
-_cubit_path = None
-try:
-    from radia_mcp.cubit.session import find_cubit_bin
-    _cubit_path = find_cubit_bin()
-except Exception:
-    _cubit_path = None
-
-if _cubit_path and _cubit_path not in sys.path:
-    sys.path.append(_cubit_path)
-
-_cubit_import_err = None
-try:
-    import ngsolve  # noqa: F401  -- the fork nglib radia.cubit_to_netgen links, loaded before Cubit
-    import cubit
-    _cubit_available = True
-except ImportError as e:
-    _cubit_available = False
-    _cubit_import_err = repr(e)
-
-pytestmark = pytest.mark.skipif(
-    not _cubit_available,
-    reason=(f"Cubit not importable: {_cubit_import_err} "
-            f"(cubit_path={_cubit_path})")
-)
-
-
-# Initialise Cubit once for the module.  Each test resets state explicitly.
-def _ensure_cubit_inited():
-    if not getattr(_ensure_cubit_inited, "_done", False):
-        cubit.init(['cubit', '-nojournal', '-batch', '-nographics',
-                    '-noinitfile'])
-        _ensure_cubit_inited._done = True
+from cubit_helpers import init_cubit
 
 
 @pytest.fixture
 def fresh_cubit():
     """A clean Cubit session: reset model + verify no leftover blocks."""
-    _ensure_cubit_inited()
+    cubit = init_cubit()
     cubit.cmd("reset")
     assert not cubit.parse_cubit_list("block", "all"), \
         "fresh_cubit fixture: model not clean after reset"
-    yield
+    return cubit
 
 
-def _snapshot_cubit_state():
+def _snapshot_cubit_state(cubit):
     """Capture every entity collection that export should NOT modify."""
     return {
         "blocks":   tuple(cubit.parse_cubit_list("block",   "all")),
@@ -108,12 +70,13 @@ def test_radia_export_vol_does_not_create_phantom_block(fresh_cubit, tmp_path):
     # Build a sphere with EXACTLY one user-defined block.  The phantom
     # block in the bug took id 2 because the user had explicitly created
     # block 1 -- the reproducer needs the same setup.
+    cubit = fresh_cubit
     cubit.cmd("create sphere radius 0.01")
     cubit.cmd("mesh volume 1")
     cubit.cmd("block 1 add volume 1")
     cubit.cmd("block 1 name 'workpiece'")
 
-    snapshot_before = _snapshot_cubit_state()
+    snapshot_before = _snapshot_cubit_state(cubit)
     assert snapshot_before["blocks"] == (1,), \
         f"setup: expected exactly block 1, got {snapshot_before['blocks']}"
 
@@ -122,7 +85,7 @@ def test_radia_export_vol_does_not_create_phantom_block(fresh_cubit, tmp_path):
     from radia import cubit_to_netgen
     cubit_to_netgen.Build(order=1).Save(vol_path)
 
-    snapshot_after = _snapshot_cubit_state()
+    snapshot_after = _snapshot_cubit_state(cubit)
 
     # PRIMARY ASSERTION: no Cubit state drift.
     drifted = {k: (snapshot_before[k], snapshot_after[k])
@@ -147,6 +110,7 @@ def test_radia_export_vol_is_state_idempotent(fresh_cubit, tmp_path):
     way that leaves another residue (e.g. a leftover transient
     nodeset).  Idempotence is the contract.
     """
+    cubit = fresh_cubit
     cubit.cmd("create sphere radius 0.01")
     cubit.cmd("mesh volume 1")
     cubit.cmd("block 1 add volume 1")
@@ -155,12 +119,12 @@ def test_radia_export_vol_is_state_idempotent(fresh_cubit, tmp_path):
     # First export -- treat its post-state as the reference.
     from radia import cubit_to_netgen
     cubit_to_netgen.Build(order=1).Save(str(tmp_path / "out_0.vol"))
-    s0 = _snapshot_cubit_state()
+    s0 = _snapshot_cubit_state(cubit)
 
     # Subsequent exports must not drift.
     for i in range(1, 3):
         cubit_to_netgen.Build(order=1).Save(str(tmp_path / f"out_{i}.vol"))
-        si = _snapshot_cubit_state()
+        si = _snapshot_cubit_state(cubit)
         drifted = {k: (s0[k], si[k]) for k in s0 if s0[k] != si[k]}
         assert not drifted, (
             f"export iteration {i} drifted from iteration 0: {drifted}"

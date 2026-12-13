@@ -20,24 +20,20 @@ Python curving module.
 
 ## Running Tests
 
-Set `RADIA_RUN_CUBIT_TESTS=1` explicitly. The helper auto-detects Coreform
-Cubit 2025.12+ through the same `radia_mcp.cubit.session.find_cubit_bin()` path used by
-the installer. `CUBIT_PATH` can override discovery when needed.
+Set `RADIA_RUN_CUBIT_TESTS=1` in an external CPython 3.12 environment
+with the Radia wheel and the matching Netgen/NGSolve pair installed. The
+wheel needs the Cubit evaluator for orders 3 and higher. The helper discovers
+Cubit through `radia.cubit_locator.FindCubitBinary`. Set `CUBIT_BIN_DIR`
+or `CUBIT_INSTALL_DIR` to override discovery.
 
 ```powershell
 $env:RADIA_RUN_CUBIT_TESTS = "1"
-$env:CUBIT_PATH = "C:/Program Files/Coreform Cubit 2025.12/bin"
 python -m pytest validation_test/cubit -q
 ```
 
-Coreform Cubit 2025.12 embeds Python 3.10. Real `import cubit` tests skip when
-run under an incompatible system Python (for example Python 3.12). To execute
-those tests instead of skipping them, run pytest from Cubit's bundled Python
-environment:
-
-```powershell
-& "C:/Program Files/Coreform Cubit 2025.12/bin/python3/python.exe" -m pytest validation_test/cubit -q
-```
+Run the standalone convergence scripts with the same interpreter. Set
+`RADIA_CUBIT_OUTPUT_DIR` to a scratch directory to keep regenerated results
+separate from recorded evidence.
 
 Most CI and normal repository test runs intentionally skip this directory.
 
@@ -74,5 +70,5 @@ interactive Cubit.
 - Cubit is initialized in batch/no-graphics mode; the `.vol` files come from
   `radia.cubit_to_netgen`, so no command-plugin directory is needed.
 - Temporary `.vol` and `.msh` files are written under the system temp directory.
-- Tests should prefer `validation_test/cubit/cubit_202512_helpers.py` over hand-written
+- Tests should prefer `validation_test/cubit/cubit_helpers.py` over hand-written
   Cubit path setup.

@@ -20,18 +20,10 @@ import tempfile
 
 # --- Setup paths ---
 _test_dir = os.path.dirname(os.path.abspath(__file__))
-_repo_root = os.path.dirname(os.path.dirname(_test_dir))
-sys.path.insert(0, os.path.join(_repo_root, 'src', 'radia'))
-from radia_mcp.cubit.session import find_cubit_bin
-
-_cubit_path = find_cubit_bin()
-if _cubit_path and _cubit_path not in sys.path:
-    sys.path.append(_cubit_path)
+from cubit_helpers import init_cubit
 
 import ngsolve  # noqa: F401  -- the fork nglib radia.cubit_to_netgen links, loaded before Cubit
-import cubit
-cubit.init(['cubit', '-nojournal', '-batch',
-            '-noinitfile'])
+cubit = init_cubit()
 from radia import cubit_to_netgen
 
 # Check if NGSolve is available
@@ -44,7 +36,7 @@ except ImportError:
     NGSOLVE_AVAILABLE = False
     print("NGSolve not available - file-only tests")
 
-OUT_DIR = os.path.join(_test_dir, 'export_vol_test')
+OUT_DIR = os.path.join(os.environ.get("RADIA_CUBIT_OUTPUT_DIR", _test_dir), 'export_vol_test')
 os.makedirs(OUT_DIR, exist_ok=True)
 
 RADIUS = 0.05

@@ -1,6 +1,6 @@
 """Mixed element Netgen export through Cubit 2025.12."""
 
-from validation_test.cubit.cubit_202512_helpers import (
+from cubit_helpers import (
     export_vol,
     init_cubit,
     load_ngsolve_mesh,

@@ -3,7 +3,7 @@
 import pytest
 from ngsolve import H1, TaskManager
 
-from validation_test.cubit.cubit_202512_helpers import (
+from cubit_helpers import (
     export_vol,
     init_cubit,
     load_ngsolve_mesh,
