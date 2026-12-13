@@ -363,6 +363,20 @@ def run(root, base, candidate):
         mcp_env = dict(env, RADIA_MCP_FORCE_MINIMAL='1')
         mcp_env['PYTHONPATH'] = str(root / MCP_PREFIX / 'src')
         commands.extend(mcp_commands(root, base, paths, mcp_env))
+        # Tier-manifest mcp tests outside the MCP folders need native radia and
+        # NGSolve: run them on the host's installed radia wheel, not source-only.
+        native_env = {key: value for key, value in env.items()
+                      if key != 'RADIA_SOURCE_ONLY_CONTRACTS'}
+        native_env.update(PYTHONPATH=str(root / MCP_PREFIX / 'src'), RADIA_TEST_INSTALLED_WHEEL='1')
+        repository_check = (
+            "import json, subprocess, sys; "
+            "tests = json.load(open('radia-mcp-ci-selection.json', encoding='utf-8'))['repository_tests']; "
+            "print('MCP repository tests:', tests or 'none selected', flush=True); "
+            "raise SystemExit(subprocess.run([sys.executable, '-m', 'pytest', '-q', '-ra', "
+            "'-o', 'addopts=', '-p', 'no:cacheprovider', *tests]).returncode if tests else 0)"
+        )
+        commands.append(('MCP repository tests', [sys.executable, '-c', repository_check],
+                         root, native_env, None))
         wheel_check = 'from local_push_checks import verify_mcp_wheel; from pathlib import Path; verify_mcp_wheel(Path.cwd())'
         commands.append(('MCP installed-wheel checks', [sys.executable, '-c', wheel_check], root, env, None))
     deadline = time.monotonic() + COMMAND_BUDGETS_S['compact_tests']

@@ -127,7 +127,10 @@ def test_hdiv_reduced_cli_round_trip(tmp_path):
     ngmesh.Save(str(vol))
 
     env = os.environ.copy()
-    env["PYTHONPATH"] = str(root / "src") + os.pathsep + env.get("PYTHONPATH", "")
+    # Same binding as tests/conftest.py: an installed-wheel run must not load the
+    # checkout's in-tree native modules.
+    if env.get("RADIA_TEST_INSTALLED_WHEEL") != "1":
+        env["PYTHONPATH"] = str(root / "src") + os.pathsep + env.get("PYTHONPATH", "")
     completed = subprocess.run(
         [
             sys.executable,
