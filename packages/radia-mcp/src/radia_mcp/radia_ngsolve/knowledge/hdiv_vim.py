@@ -805,6 +805,63 @@ Open work:
   curved motor Maxwell/volume/coenergy torque agreement green.
 """
 
+_ENERGY_POD = r"""
+## Energy-POD reduced order (nonlinear HDiv-MMM, CPU)
+
+Split of ownership:
+
+- Radia: `radia.vim.PrepareHDivMaterialOperator(space, bh_table, *, Backend="cpu",
+  GramBackend="hmat", ExactDenseMemoryMB=None)` prepares one unconstrained order-1
+  HDiv space on a checked, affine 3D tetrahedral mesh.  The owner provides
+  `AssembleLoad`, `Solve(load, Initial=None)`, `SolveWithReluctivity`,
+  `SampleMagnetization`, `EvaluateMaterial`, `EvaluateMagnetization`, `Field`,
+  `ProjectDemagnetization`, `ProjectEnergyMetric` (G = D + M_nu0) and
+  `PrepareReducedAssembly(basis, Elements=None, Weights=None)`, whose
+  `Evaluate(coords, Tangent=True, ReducedLoad=None)` returns energy, residual and
+  tangent and whose `EvaluateMaterialByElement(coords, elements)` returns the
+  unweighted per-element material contributions.
+- radia-mcp: `radia_mcp.radia_ngsolve.hdiv_energy_pod` (importable Python):
+  - `LinearState(owner, load)`: frozen initial-reluctivity solution and nu0.
+  - `SecantIncrements(owner, load, linear, nu0, drive, steps=6)`: kH snapshots,
+    i.e. the state increments of secant fixed-point steps started from
+    `drive * linear` (single-law tables).
+  - `EnergyBasis(owner, snapshots, anchor=linear)`: energy-orthonormal POD basis;
+    the anchor spans the first column; reports `V.T G V - I`.
+  - `SolveReduced(reduced, V.T @ load)`: energy Newton with Armijo backtracking,
+    converged at reduced residual <= 1e-6 of the reduced load; raises otherwise.
+  - `TrainECSW(full_reduced, training_coordinates, elements)`: NNLS weights on
+    complete elements, contributions gathered in batches.
+  - `ContinuationSolve(owner, load, drives)`: opt-in drive sweep that reuses the
+    last converged state through `Initial` and bisects failed increments, keeping
+    every failed attempt in its record.  Not a default.
+  - `RelativeFieldError(owner, reference, state, points, applied_h)`.
+
+Workflow (inside the caller's `ngsolve.TaskManager()`, one owner per case):
+
+1. Load the checked mesh, `space = HDiv(mesh, order=1)`, prepare the owner with
+   `Backend="cpu"`, `load = owner.AssembleLoad(applied_H_cf)` (a drive scales it).
+2. Snapshots: full-order `Solve` states at training drives ("c" family), or
+   `SecantIncrements` per training drive ("kH" family).  Freeze the training and
+   held-out drive lists before comparing anything.
+3. `basis, info = EnergyBasis(owner, snapshots, anchor=linear)`.
+4. `reduced = owner.PrepareReducedAssembly(basis)`; solve held-out drives with
+   `SolveReduced` and compare fields and energies with full-order solves there.
+5. ECSW: run `TrainECSW` on converged training coordinates, then
+   `PrepareReducedAssembly(basis, Elements=..., Weights=...)`.  Keep the
+   all-element, unit-weight control and report held-out errors against both the
+   full-rule ROM and the full-order solve, with sample size and fit residual:
+   a sample can reproduce a poor ROM well.  ECSW changes only the material term;
+   the projected demagnetization and the reduced load keep their full values.
+
+Limits: projection applies the demagnetization one basis column at a time on
+the CPU; quadrature samples of the basis are held in memory (budget them and
+train ECSW in element batches).  No GPU route and no large-scale performance
+is established.  A strict zero start can reach the inner CG limit on some
+meshes; drive continuation is offered only as the opt-in helper above.
+Accuracy is not certified by these tools: acceptance criteria stay with the
+user.
+"""
+
 _SECTIONS = {
     "family": _FAMILY,
     "overview": _OVERVIEW,
@@ -817,6 +874,7 @@ _SECTIONS = {
     "symmetry": _SYMMETRY,
     "cross_method": _CROSS_METHOD,
     "reference_audit": _REFERENCE_AUDIT,
+    "energy_pod": _ENERGY_POD,
     "status": _STATUS,
 }
 
