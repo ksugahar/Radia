@@ -113,7 +113,8 @@ public:
     virtual void close()=0;
 };
 // The charge Gram, B and B^T are generated on the device; no Gram or B value crosses.
-std::shared_ptr<DeviceOperator> createFlat(const FlatInput&,const ChargeMapInput&,const PointFmmActionInput* fmm=nullptr);
+std::shared_ptr<DeviceOperator> createFlat(const FlatInput&,const ChargeMapInput&,
+    const PointFmmActionInput* fmm=nullptr, std::shared_ptr<LatticeChargeOperator> lattice=nullptr);
 // Gram-only constant-density block filled on the device from flat row-major linear
 // tetrahedra (12 coordinates) and triangles (9); no charge map, no material solve.
 std::shared_ptr<DeviceOperator> createAnalyticGram(const radia_hmatrix_cuda::HostVector<double>& cells,const radia_hmatrix_cuda::HostVector<double>& faces);

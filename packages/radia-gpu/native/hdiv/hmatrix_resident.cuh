@@ -256,6 +256,7 @@ class Resident {
     DeviceMap chargeMap,chargeTranspose;Buffer<double> dofState;std::size_t dofs=0;
     Buffer<double> compositeChargeOutput;
     std::shared_ptr<ResidentChargeAction> addedChargeAction;
+    bool replacementOnly=false;
     cudaStream_t stream=nullptr;std::size_t n,count;bool initialized=false,materialized=true;int device=0;
     void valid(bool incomplete=false){if(!materialized&&!incomplete)throw std::runtime_error("Deferred matrix is not materialized");int current;check(cudaGetDevice(&current));if(current!=device)throw std::runtime_error("H-matrix context belongs to another GPU");auto status=cudaStreamQuery(stream);if(status!=cudaSuccess&&status!=cudaErrorNotReady)check(status);}
 public:
@@ -267,6 +268,20 @@ public:
     std::size_t storedCoefficientCount=0,sameLeafDenseCoefficientCount=0,lowrankFactorCoefficientCount=0;
     std::size_t leafRankSum=0,maxLeafRank=0,storageSavingLowrankLeafCount=0;
     std::size_t deferredDenseLeaves=0,deferredDenseCoefficients=0,coefficientUploadBytes=0;
+    explicit Resident(std::size_t charges):replacementOnly(true),n(charges),count(0) {
+        if(!n||n>2147483647u)throw std::invalid_argument("Resident charge count exceeds the device range");
+        check(cudaGetDevice(&device));
+        ownedBytes=checkedProduct(n,sizeof(double));
+        std::size_t free,total;
+        check(cudaMemGetInfo(&free,&total));
+        if(!fitsAboveReserve(free,total,ownedBytes))
+            throw std::runtime_error("Resident charge vector would exceed the GPU memory reserve");
+        state.allocate(n);
+        resourceFaultPoint("stream.create");
+        check(cudaStreamCreateWithFlags(&stream,cudaStreamNonBlocking));resourceAcquired();
+        try{resourceFaultPoint("stream.after-create");}
+        catch(...){resourceReleased(cudaStreamDestroy(stream)==cudaSuccess);stream=nullptr;throw;}
+    }
     explicit Resident(const Plan& p,const SparseMap* map=nullptr,std::size_t concurrentWorkspace=0):n(p.n),count(p.directions.size()) {
         check(cudaGetDevice(&device));
         materialized=p.deferredDense.empty()&&p.deferredLowrank.empty();storedCoefficientCount=p.coefficientCount;coefficientUploadBytes=checkedProduct(p.coefficients.size(),sizeof(double));
@@ -466,6 +481,15 @@ public:
     }
     void applyDevice(const double* x,double* y){
         valid();
+        if(replacementOnly){
+            if(!dofs||!addedChargeAction)throw std::logic_error("Resident has no charge action");
+            chargeMap.apply(x,state.data,stream);
+            check(cudaMemsetAsync(compositeChargeOutput.data,0,n*sizeof(double),stream));
+            addedChargeAction->add(state.data,compositeChargeOutput.data,stream);
+            chargeTranspose.apply(compositeChargeOutput.data,y,stream);
+            check(cudaGetLastError());
+            return;
+        }
         if(dofs)chargeMap.apply(x,state.data,stream);
         const double* source=dofs?state.data:x;
         gatherInput<<<unsigned((n+255)/256),256,0,stream>>>(n,permutation.data,scale.data,source,input.data);check(cudaGetLastError());
