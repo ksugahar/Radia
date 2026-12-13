@@ -16,9 +16,12 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 def _subprocess_env() -> dict[str, str]:
     env = os.environ.copy()
-    env["PYTHONPATH"] = os.pathsep.join(
-        [str(REPO_ROOT / "src"), env.get("PYTHONPATH", "")]
-    )
+    if env.get("RADIA_TEST_INSTALLED_WHEEL") == "1":
+        env.pop("PYTHONPATH", None)
+    else:
+        env["PYTHONPATH"] = os.pathsep.join(
+            [str(REPO_ROOT / "src"), env.get("PYTHONPATH", "")]
+        )
     env.pop("KMP_DUPLICATE_LIB_OK", None)
     return env
 
