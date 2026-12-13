@@ -657,7 +657,6 @@
         "tests/test_radhmat.py",
         "tests/test_radia_ngsolve_fields.py",
         "tests/test_radiafield_transformed_container.py",
-        "tests/test_round_bodies.py",
         "tests/test_serialization.py",
         "tests/test_stream_function.py",
         "tests/test_tetrahedron_hexahedron.py",
@@ -816,7 +815,10 @@
         "tests/test_volume_peec_native_contract.py",
         "tests/test_volume_fin_contract.py",
         "tests/test_peec_axisym.py",
-        "tests/test_peec_tet.py"
+        "tests/test_peec_tet.py",
+        "tests/test_native_result_buffers.py",
+        "tests/test_round_bodies.py",
+        "tests/test_solve_cache_structure.py"
       ]
     },
     "sparsesolv": {
