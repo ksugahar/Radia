@@ -182,8 +182,9 @@ def test_continuous_loop_slot46_hbrm_hbcn_loadline_contract():
 def test_pm_loadline_knowledge_records_run_result_handoff_contract():
     doc = get_ngsolve_documentation("pm_loadline")
 
-    assert "Continuous-loop slot 142" in doc
     assert "RunResult handoff rule" in doc
+    assert "gap_m" in doc
+    assert "B_gap_T" in doc
     assert "case_id" in doc
     assert "temperature_C" in doc
     assert "H_pm_A_per_m" in doc
