@@ -221,6 +221,7 @@ def test_evidence_changes_do_not_build_gpu_but_executable_helpers_do():
     ('packages/radia-simulink/matlab/change.m', False),
     ('validation_test/maglev/test_demo_evidence.py', True),
 ])
+@pytest.mark.usefixtures("checkout_inputs")
 def test_full_pr_dependency_closure(path, expected):
     def git(*args):
         if args[0] == 'merge-base': return 'base'
@@ -268,6 +269,7 @@ def test_full_profile_changes_cannot_be_exempted_as_unrelated():
     'requirements-ci.txt', '.github/workflows/radia.yml',
     'tests/fixtures/input.h5',
 ])
+@pytest.mark.usefixtures("checkout_inputs")
 def test_full_numerics_pr_admission(path):
     def git(*args):
         if args[0] == 'merge-base': return 'base'

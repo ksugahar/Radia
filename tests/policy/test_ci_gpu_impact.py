@@ -189,6 +189,7 @@ def test_main_push_cannot_reuse_cpu_only_pr_and_receipt_records_gpu(tmp_path, mo
 
 @pytest.mark.parametrize("event", ["pull_request", "push"])
 @pytest.mark.parametrize("extra", [None, "src/radia/ih_thermal.py", "src/core/rad_hdiv_vim.h", "CMakeLists.txt"])
+@pytest.mark.usefixtures("checkout_inputs")
 def test_ams_version_exemption_cannot_hide_numerical_or_build_changes(extra, event):
     path = "packages/radia-simulink/pyproject.toml"
     before = '[project]\nversion="0.1.5rc1"\ndependencies=["numpy"]\n'
@@ -208,6 +209,7 @@ def test_ams_version_exemption_cannot_hide_numerical_or_build_changes(extra, eve
     '[project]\nversion="2"\ndependencies=["numpy"]\n[build-system]\nrequires=["setuptools>=90"]\n',
     '[project]\ndependencies=["numpy"]\n', 'not valid toml',
 ])
+@pytest.mark.usefixtures("checkout_inputs")
 def test_ams_dependency_build_or_invalid_metadata_still_selects_full_gate(after):
     path = "packages/radia-simulink/pyproject.toml"
     def git(*args):
