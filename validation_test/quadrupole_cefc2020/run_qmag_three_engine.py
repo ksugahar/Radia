@@ -27,15 +27,15 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = next(p for p in HERE.parents if (p / "src" / "radia").exists())
-sys.path.insert(0, str(REPO / "src"))
 sys.path.insert(0, str(HERE))
+
+from run_qmag_hdiv import _load_engines, parse_case  # noqa: E402
 
 import ngsolve as ng  # noqa: E402
 import numpy as np  # noqa: E402
 import radia  # noqa: E402
 
 import qmag_case as Q  # noqa: E402
-from run_qmag_hdiv import _load_engines, parse_case  # noqa: E402
 from radia.kelvin_identify_ngsolve import DetectKelvinOffset, HasKelvinIdentification  # noqa: E402
 from radia.vim import MeshConformityReport  # noqa: E402
 
