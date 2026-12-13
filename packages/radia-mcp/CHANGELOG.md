@@ -7,6 +7,13 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Add the experimental lattice shape tools to the topology-optimization
+  server: `topology_opt_lattice_design` (radia.vim `OptimizeLatticeShape`)
+  and `topology_opt_verify_lattice_shape` (`VerifyLatticeShape` on a checked
+  body-fitted `.vol`, reporting field differences for information only).
+  Both run in a single-threaded child process (`lattice_worker`), because
+  importing the native solver inside the stdio request handler hung.
+
 - Add `radia_mcp.streamfunction.coil_design`, the manufacturable-winding
   workflow on Radia's `RegularizedTSVD` in a general metric: the p-norm
   reweighting rule and loop (`PNormWeightUpdate`, `ReweightedDesign`), the
