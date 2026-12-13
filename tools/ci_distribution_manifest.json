@@ -185,6 +185,18 @@
         ],
         "repo-contracts": [
           "repo"
+        ],
+        "gpu": [
+          "radia"
+        ],
+        "mcp": [
+          "radia-mcp"
+        ],
+        "policy": [
+          "repo"
+        ],
+        "repo-tools": [
+          "repo"
         ]
       }
     }

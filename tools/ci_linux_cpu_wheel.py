@@ -24,10 +24,6 @@ CPU_EXCLUSIONS = (
     "validation_test/radia_mcp/test_eddy_driven_region.py",
     "validation_test/radia_mcp/test_hoibc_weingarten_curvature.py",
     "validation_test/radia_mcp/test_motor_periodic_step_reuse.py",
-    "tests/test_ih_panel_esim_assembly.py",
-    "tests/test_ih_operator_assembly.py",
-    "tests/test_ih_operator_axisym.py",
-    "tests/test_ih_fin_surface_boundary.py",
 )
 
 
@@ -143,6 +139,10 @@ def test():
         report["suites"]["solver-numerics"] = suite_counts(numerics)
         if report["suites"]["solver-numerics"]["skipped"]:
             raise RuntimeError("The release numerical contracts had skipped tests")
+
+        field = EVIDENCE / "native-field.xml"
+        python("tools/run_test_tier.py", "--profile", "native-field", "--junitxml", field, env=env)
+        report["suites"]["native-field"] = suite_counts(field)
 
         python("tools/validation_source_gate.py", "--force", "--output",
                EVIDENCE / "solver-heavy-validation", "--exclude-path",

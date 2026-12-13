@@ -484,14 +484,18 @@ jobs:
             --exclude-path validation_test/radia_mcp/test_axi_eddy_current_drive.py `
             --exclude-path validation_test/radia_mcp/test_eddy_driven_region.py `
             --exclude-path validation_test/radia_mcp/test_hoibc_weingarten_curvature.py `
-            --exclude-path validation_test/radia_mcp/test_motor_periodic_step_reuse.py `
-            --exclude-path tests/test_ih_panel_esim_assembly.py `
-            --exclude-path tests/test_ih_operator_assembly.py `
-            --exclude-path tests/test_ih_operator_axisym.py `
-            --exclude-path tests/test_ih_fin_surface_boundary.py
+            --exclude-path validation_test/radia_mcp/test_motor_periodic_step_reuse.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -c "import os,pathlib,xml.etree.ElementTree as E; cases=list(E.parse(pathlib.Path(os.environ['RADIA_CI_OUTPUT_DIR'])/'solver-numerics.xml').iter('testcase')); assert cases and all(c.find('skipped') is None for c in cases)"
           exit $LASTEXITCODE
+
+      - name: Run additional installed CPU wheel tests
+        shell: pwsh
+        env:
+          RADIA_TEST_NGSOLVE_THREADS: '1'
+        run: |
+          python tools/run_test_tier.py --profile native-field --junitxml "$env:RADIA_CI_OUTPUT_DIR/native-field.xml"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Execute full release solver-heavy contracts
         shell: pwsh

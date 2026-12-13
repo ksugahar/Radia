@@ -58,3 +58,55 @@ def test_fast_ci_profiles_have_explicit_paths_and_runtime_budgets():
     )
     assert "tools/run_test_tier.py" in fast
     assert "tools/run_test_tier.py --profile native-smoke" in native
+
+
+def test_every_module_has_one_execution_tier():
+    """Guards: new files cannot silently miss their distribution's suite.
+    Assumes: SparseSolv also selects a focused subset of the smoke tests.
+    """
+    import ast
+    import re
+
+    profiles = json.loads((ROOT / "tests/test_tier_manifest.json").read_text(
+        encoding="utf-8"))["profiles"]
+    workflows = ROOT / ".github/workflows"
+    windows = (workflows / "build-test.yml").read_text(encoding="utf-8")
+    linux = (ROOT / "tools/ci_linux_cpu_wheel.py").read_text(encoding="utf-8")
+    policy = (workflows / "policy-lint.yml").read_text(encoding="utf-8")
+    ams = (workflows / "sparsesolv.yml").read_text(encoding="utf-8")
+    assert "--profile repo-contracts" in policy
+    assert "tests/policy/ tests/test_sparsesolv_ci_contract.py" in policy
+    assert "--profile native-build-contracts" in ams
+    assert profiles["repo-contracts"]["extends"] == "repo-tools"
+    assert profiles["native-smoke"]["extends"] == "fast-contracts"
+    for name in ("native-smoke", "solver-numerics", "native-field"):
+        assert f"tools/run_test_tier.py --profile {name}" in windows, name
+        assert f'"tools/run_test_tier.py", "--profile", "{name}"' in linux, name
+    assert "tools/validation_source_gate.py --force" in windows
+    assert '"tools/validation_source_gate.py", "--force"' in linux
+    assert not re.findall(r"--exclude-path (tests/\S+)", windows)
+    exclusions = next(ast.literal_eval(n.value) for n in ast.parse(linux).body
+                      if isinstance(n, ast.Assign) and n.targets[0].id == "CPU_EXCLUSIONS")
+    assert not [p for p in exclusions if p.startswith("tests/")]
+
+    wheel = {"fast-contracts", "native-smoke", "solver-numerics", "native-field", "solver-heavy"}
+    other = {"repo-contracts", "repo-tools", "native-build-contracts", "policy", "gpu", "mcp"}
+    assert set(profiles) == wheel | other | {"sparsesolv"}
+    assert set(profiles["sparsesolv"]["paths"]) <= set(profiles["native-smoke"]["paths"])
+    assignments = {}
+    for name in wheel | other:
+        for path in profiles[name]["paths"]:
+            assignments.setdefault(path, []).append(name)
+    for module in (ROOT / "tests").rglob("test_*.py"):
+        if "fixtures" in module.relative_to(ROOT).parts:
+            continue
+        path = module.relative_to(ROOT).as_posix()
+        tiers = assignments.get(path, [])
+        assert len(tiers) == 1, (path, tiers)
+        if tiers == ["policy"]:
+            assert path.startswith("tests/policy/") or path == "tests/test_sparsesolv_ci_contract.py", path
+        source = module.read_text(encoding="utf-8")
+        if re.search(r"^(?:from|import) radia_mcp\b", source, re.MULTILINE):
+            assert tiers == ["mcp"], (path, tiers)
+        if re.search(r"RADIA_(?:HDIV_NATIVE_TEST_DIR|FEM_NATIVE_TEST_DIR|PEEC_FIN_GPU_TEST)", source):
+            assert tiers == ["gpu"], (path, tiers)
