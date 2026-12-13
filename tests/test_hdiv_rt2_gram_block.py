@@ -125,9 +125,12 @@ def _cyclic_image_matrix(*, disable_image_block):
     for name in tuple(env):
         if name.startswith("RADIA_HDIV_") or name == "RADIA_HACAPK_MATVEC_MKL_THREADS":
             env.pop(name)
-    env["PYTHONPATH"] = os.pathsep.join(
-        [str(ROOT / "src"), env.get("PYTHONPATH", "")]
-    ).rstrip(os.pathsep)
+    if env.get("RADIA_TEST_INSTALLED_WHEEL") == "1":
+        env.pop("PYTHONPATH", None)
+    else:
+        env["PYTHONPATH"] = os.pathsep.join(
+            [str(ROOT / "src"), env.get("PYTHONPATH", "")]
+        ).rstrip(os.pathsep)
     if disable_image_block:
         env["RADIA_HDIV_DISABLE_HO_IMAGE_BLOCK"] = "1"
     else:
