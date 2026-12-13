@@ -223,6 +223,24 @@ def ChargeGram(*args, **kwargs):
     return _charge_gram_impl(*args, **kwargs)
 
 
+def LatticeChargeGram(fes, *, Backend, ByteLimit):
+    """Prepare the symmetric order-one Cartesian HEX charge Gram.
+
+    The caller owns the NGSolve TaskManager. The result is (B, G, M_mass).
+    G applies the physical charge operator through matvec_sym.
+    """
+    import operator
+
+    from ._lattice import _build_lattice_charge_gram
+
+    if Backend != "cpu":
+        raise ValueError("LatticeChargeGram currently requires Backend='cpu'")
+    bytes_available = operator.index(ByteLimit)
+    if bytes_available <= 0:
+        raise ValueError("LatticeChargeGram ByteLimit must be positive")
+    return _build_lattice_charge_gram(fes, bytes_available)
+
+
 def SolveCoupled(*args, **kwargs):
     """Mutually coupled independent HDiv bodies with cached ChargeGrams."""
     return _solve_coupled_impl(*args, **kwargs)
@@ -249,7 +267,7 @@ from ._hdiv_material_operator import PrepareHDivMaterialOperator
 __all__ = [
     "PrepareHDivMaterialOperator",
     "MeshConformityReport",
-    "DemagOperator", "H1HodgeDemagOperator", "ChargeGram",
+    "DemagOperator", "H1HodgeDemagOperator", "ChargeGram", "LatticeChargeGram",
     "EnergyStopMaterial",
     "EnvelopeStopVector3D",
     "CoupledBody", "SolveCoupled",

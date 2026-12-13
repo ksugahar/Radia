@@ -1634,6 +1634,42 @@ def _hex_gram_rule_counts(fes, glout_n=None, glin_n=None):
             default_inner if glin_n is None else int(glin_n))
 
 
+def _new_hex_gram(cb, *, glout_n, glin_n, glnear_n, glin_self_n, glpair_n,
+                  glpair_affine_n, near_grade=1.0, far_inner=1.0,
+                  image_masks=None, image_signs=None, image_rot_angle=(),
+                  eps=1e-12, leafsize=64, eta=2.0, build_hmatrix=False,
+                  near_inner="exact"):
+    glo, gwo = _g01(glout_n)
+    gli, gwi = _g01(glin_n)
+    gln, gwn = _g01(glnear_n)
+    gls, gws = _g01(glin_self_n)
+    glp, gwp = _g01(glpair_n)
+    glpa, gwpa = _g01(glpair_affine_n)
+    ftp = np.asarray(_SYM5_TET[0]); ftw = np.asarray(_SYM5_TET[1])
+    G = _rp._ChargeGramHMatrix(
+        hex_cell_nodes=cb["cell_nodes"], quad_face_nodes=cb["face_nodes"],
+        n_el=int(cb["n_el"]), n_bf=int(cb["n_bf"]),
+        charge_host=_i32_buffer(cb["host"]), charge_kind=_i32_buffer(cb["kind"]),
+        charge_expo=_i32_buffer(cb["expo"]),
+        sym_tet_pts=_f64_buffer(_SYM5_TET[0]), sym_tet_w=_f64_buffer(_SYM5_TET[1]),
+        sym_tri_pts=_f64_buffer(_SYM5_TRI[0]), sym_tri_w=_f64_buffer(_SYM5_TRI[1]),
+        gl_out=_f64_buffer(glo), gw_out=_f64_buffer(gwo),
+        gl_in=_f64_buffer(gli), gw_in=_f64_buffer(gwi),
+        far_tet_pts=_f64_buffer(ftp), far_tet_w=_f64_buffer(ftw),
+        far_tri_pts=_f64_buffer(_SYM5_TRI[0]), far_tri_w=_f64_buffer(_SYM5_TRI[1]),
+        near_grade=near_grade, far_inner_factor=far_inner,
+        image_masks=(_EMPTY_I32 if image_masks is None else _i32_buffer(image_masks)),
+        image_signs=(_EMPTY_F64 if image_signs is None else _f64_buffer(image_signs)),
+        eps=eps, leaf=leafsize, eta=eta,
+        build=bool(build_hmatrix) and not len(image_rot_angle),
+        gl_near=_f64_buffer(gln), gw_near=_f64_buffer(gwn),
+        near_inner_exact=(near_inner == "exact"),
+        gl_in_self=_f64_buffer(gls), gw_in_self=_f64_buffer(gws),
+        gl_pair=_f64_buffer(glp), gw_pair=_f64_buffer(gwp),
+        gl_pair_affine=_f64_buffer(glpa), gw_pair_affine=_f64_buffer(gwpa))
+    return G
+
+
 def _build_charge_gram_hex(fes, glout_n=None, glin_n=None, near_grade=1.0, far_inner=1.0,
                            eps=1e-12, leafsize=64, eta=2.0, image_masks=None, image_signs=None,
                            image_rot_angle=(),
@@ -1736,34 +1772,12 @@ def _build_charge_gram_hex(fes, glout_n=None, glin_n=None, near_grade=1.0, far_i
         cyclic_periodic_boundaries=cyclic_periodic_boundaries,
         image_rot_angle=image_rot_angle)
     t1 = time.perf_counter()
-    glo, gwo = _g01(glout_n)
-    gli, gwi = _g01(glin_n)
-    gln, gwn = _g01(glnear_n)
-    gls, gws = _g01(glin_self_n)
-    glp, gwp = _g01(glpair_n)
-    glpa, gwpa = _g01(glpair_affine_n)
-    ftp = np.asarray(_SYM5_TET[0]); ftw = np.asarray(_SYM5_TET[1])
-    G = _rp._ChargeGramHMatrix(
-        hex_cell_nodes=cb["cell_nodes"], quad_face_nodes=cb["face_nodes"],
-        n_el=int(cb["n_el"]), n_bf=int(cb["n_bf"]),
-        charge_host=_i32_buffer(cb["host"]), charge_kind=_i32_buffer(cb["kind"]),
-        charge_expo=_i32_buffer(cb["expo"]),
-        sym_tet_pts=_f64_buffer(_SYM5_TET[0]), sym_tet_w=_f64_buffer(_SYM5_TET[1]),
-        sym_tri_pts=_f64_buffer(_SYM5_TRI[0]), sym_tri_w=_f64_buffer(_SYM5_TRI[1]),
-        gl_out=_f64_buffer(glo), gw_out=_f64_buffer(gwo),
-        gl_in=_f64_buffer(gli), gw_in=_f64_buffer(gwi),
-        far_tet_pts=_f64_buffer(ftp), far_tet_w=_f64_buffer(ftw),
-        far_tri_pts=_f64_buffer(_SYM5_TRI[0]), far_tri_w=_f64_buffer(_SYM5_TRI[1]),
-        near_grade=near_grade, far_inner_factor=far_inner,
-        image_masks=(_EMPTY_I32 if image_masks is None else _i32_buffer(image_masks)),
-        image_signs=(_EMPTY_F64 if image_signs is None else _f64_buffer(image_signs)),
-        eps=eps, leaf=leafsize, eta=eta,
-        build=bool(build_hmatrix) and not len(image_rot_angle),
-        gl_near=_f64_buffer(gln), gw_near=_f64_buffer(gwn),
-        near_inner_exact=(near_inner == "exact"),
-        gl_in_self=_f64_buffer(gls), gw_in_self=_f64_buffer(gws),
-        gl_pair=_f64_buffer(glp), gw_pair=_f64_buffer(gwp),
-        gl_pair_affine=_f64_buffer(glpa), gw_pair_affine=_f64_buffer(gwpa))
+    G = _new_hex_gram(
+        cb, glout_n=glout_n, glin_n=glin_n, glnear_n=glnear_n,
+        glin_self_n=glin_self_n, glpair_n=glpair_n, glpair_affine_n=glpair_affine_n,
+        near_grade=near_grade, far_inner=far_inner, image_masks=image_masks,
+        image_signs=image_signs, image_rot_angle=image_rot_angle, eps=eps,
+        leafsize=leafsize, eta=eta, build_hmatrix=build_hmatrix, near_inner=near_inner)
     _finish_image_rotations(G, image_rot_angle, eps=eps, leafsize=leafsize, eta=eta,
                             build_hmatrix=bool(build_hmatrix))
     t2 = time.perf_counter()
