@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The CPU wheel tests now cover native result buffers, solve cache structure and round magnet builders.
+
 - Closed STEP coil spines use Radia's checked BRep bridge to Netgen.
 - Direct HDiv fields from prism meshes use more accurate triangular quadrature.
 
