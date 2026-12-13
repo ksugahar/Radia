@@ -7,7 +7,7 @@
       "target": "github-hosted"
     },
     "gpu-agreement.yml:agreement": {
-      "owner": "radia",
+      "owner": "radia-gpu",
       "target": "gpu-agreement"
     },
     "build-test.yml:build-test": {
@@ -153,12 +153,20 @@
         "tools/check_python_gpu_coexistence.py",
         "validation_test/induction_heating/fin_return_principle.py",
         "tools/check_ninja_msvc_deps.py",
-        "tools/check_native_module_abi.py"
+        "tools/check_native_module_abi.py",
+        "src/radia/backends.py",
+        "tools/prequalify_workstation_gpu.py"
       ],
-      "audit_sha256": "1bd6a22d38b45f83c89e52d8146b5b054f9028d1b1d7d1706de0cbfcdcc7b9cb",
+      "audit_sha256": "d219b8be601003f4beb242ac86ed1fc214ae263901d235496b084e1a9a4e9cf8",
       "deferred_or_mocked_imports": {
-        "tools/verify_cpu_wheel.py": ["radia", "radia.fin_volume"],
-        "tools/verify_adopted_cpu_wheel.py": ["radia", "radia.esim_cell_problem"],
+        "tools/verify_cpu_wheel.py": [
+          "radia",
+          "radia.fin_volume"
+        ],
+        "tools/verify_adopted_cpu_wheel.py": [
+          "radia",
+          "radia.esim_cell_problem"
+        ],
         "validation_test/surface_rom_team10/transient.py": [
           "ngsolve"
         ],
