@@ -266,21 +266,24 @@ PRINTABLE FORMER (3D-print the out-of-surface groove the wire threads through)
 The DELIVERED wire (distorted if --distort) is realised as a base plate with the
 wire CHANNEL cut out (plate - swept tube), water-soluble-support printed.  Two
 outputs, shared --former-clearance/-margin/-wall/-decimate knobs:
-  --former-stl f.stl   RECOMMENDED.  A ROBUST MESH boolean (trimesh + manifold3d)
-                    -> STL (the native 3D-print / slicer format).  Handles the 3D
-                    SELF-CROSSING single-stroke wire WATERTIGHT in ~1 s (channel
-                    ratio ~0.93).  Needs `pip install trimesh manifold3d` (lazy
-                    import, fails loud if absent).
+  --former-stl f.stl   RECOMMENDED.  The channel is cut by HEADLESS CUBIT (CAD
+                    boolean in an external Python run with -I -B) -> STL (the
+                    native 3D-print / slicer format).  Handles the 3D
+                    SELF-CROSSING single-stroke wire WATERTIGHT (channel ratio
+                    ~1.0, ~12 s).  Needs a licensed Cubit; fails loud if Cubit
+                    is absent or the STL is not closed.
   --former-output f.step   OCCT (netgen.occ cylinder-Fuse) -> STEP.  OK for the
                     PLANAR demonstrator (channel ~0.96) but SILENTLY under-cuts /
                     segfaults on a 3D self-crossing wire.
 CAD-KERNEL LESSON: an arbitrary-path SWEEP of a thin-profile / large-path /
 self-crossing wire is fragile in the OCCT kernel ITSELF -- netgen.occ `Pipe`
 segfaults, `Glue` silently no-ops, `Fuse` degenerates, and build123d's dedicated
-`swept()` ALSO degenerates / raises `StdFail_NotDone` (same kernel).  So for a
-robust boolean of that geometry use the MESH boolean (--former-stl); and author
-CAD generally with build123d or Cubit (ACIS -- a different, robust kernel), NOT
-ad-hoc netgen.occ (which is a STEP->mesh I/O library).  The full former-CAD
+`swept()` ALSO degenerates / raises `StdFail_NotDone` (same kernel).  On the
+239-segment self-crossing golden wire, netgen.csg timed out and netgen.occ left
+an open or unmeshable surface; only headless Cubit (ACIS -- a different, robust
+kernel) gave a closed STL.  So --former-stl cuts the channel in Cubit; author CAD
+generally with build123d or Cubit, NOT ad-hoc netgen.occ (which is a STEP->mesh
+I/O library).  The full former-CAD
 research note remains a private lab artifact; public radia-mcp keeps only this
 general CAD-kernel lesson.
 

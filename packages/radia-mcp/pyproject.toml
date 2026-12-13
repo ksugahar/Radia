@@ -67,9 +67,8 @@ numeric = [
 ]
 # Topology-optimization shape regeneration: Radia density/level-set output
 # -> watertight STL -> headless Cubit -> gated `.vol` / `.msh` artifacts.
-# `trimesh` is also the independent STL closure/volume referee used before
-# Cubit consumes the surface.
-# The STL/marching-cubes stack belongs to radia's own `topopt-cad` extra.
+# The STL/marching-cubes stack belongs to radia's own `topopt-cad` extra;
+# Netgen checks STL closure before Cubit consumes the surface.
 shape-regeneration = [
     "numpy>=1.24",
     "radia[topopt-cad]>5.5.0",
