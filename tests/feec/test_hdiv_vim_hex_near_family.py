@@ -21,6 +21,8 @@ reference from -11 %..+18 % to -1 %..+9 % (M-metric); the physical upper bound i
 lives in ``validation_test/esrf_three_engine/validate_hex_gram_definiteness.py``.
 """
 
+from types import MappingProxyType
+
 import numpy as np
 import pytest
 
@@ -61,10 +63,17 @@ def _generalized_spectrum(mesh, **kwargs):
     return sla.eigvalsh(N, Md), stats
 
 
-def test_sector_spectrum_is_psd_and_dispatch_is_the_near_family():
+@pytest.fixture(scope="module")
+def sector_spectrum():
+    eigenvalues, stats = _generalized_spectrum(_sector_mesh())
+    eigenvalues.flags.writeable = False
+    return eigenvalues, MappingProxyType(stats)
+
+
+def test_sector_spectrum_is_psd_and_dispatch_is_the_near_family(sector_spectrum):
     """Elongated distorted cells: the generalized demag spectrum stays PSD, the dispatch reports the
     production near family, and every distorted host pair inside the near band is graded."""
-    w, stats = _generalized_spectrum(_sector_mesh())
+    w, stats = sector_spectrum
     assert w[0] > -1e-8, f"demag spectrum lost PSD: min eig {w[0]:.3e}"
     assert stats["hex_near_inner_exact"] == 1.0
     assert stats["hex_near_inner_host_cone"] == 1.0
@@ -77,10 +86,10 @@ def test_sector_spectrum_is_psd_and_dispatch_is_the_near_family():
     assert stats["hex_blk_general_near"] > 0 and stats["hex_blk_general_far"] == 0
 
 
-def test_sector_spectrum_stays_in_physical_band():
+def test_sector_spectrum_stays_in_physical_band(sector_spectrum):
     """The cone/fan/sinh inner keeps the elongated distorted lattice inside the physical band; the
     previous sub-tet radial (1.03) and the legacy family (1.084) both exceeded it."""
-    w, _ = _generalized_spectrum(_sector_mesh())
+    w, _ = sector_spectrum
     assert w[-1] < 1.0 + 1e-3, f"demag spectrum exceeds the physical band: {w[-1]:.6f}"
 
 

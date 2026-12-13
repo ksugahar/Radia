@@ -11,6 +11,7 @@ formulation actually needs.
 import math
 import sys
 from pathlib import Path
+from types import MappingProxyType
 
 import numpy as np
 import pytest
@@ -128,12 +129,35 @@ def _solve(mesh, coil, mu_r_iron=1.0, kelvin_scale=1.0,
     return result
 
 
-def test_kelvin_exterior_carries_the_field():
+def _readonly(value):
+    """Protect shared diagnostics, including nested block residuals."""
+    if isinstance(value, dict):
+        return MappingProxyType({key: _readonly(v) for key, v in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(_readonly(v) for v in value)
+    if isinstance(value, np.ndarray):
+        value.flags.writeable = False
+    return value
+
+
+@pytest.fixture(scope="module")
+def default_solution():
+    mesh = _kelvin_mesh()
+    return mesh, _readonly(_solve(mesh, _coil()))
+
+
+@pytest.fixture(scope="module")
+def fine_solution():
+    mesh = _kelvin_mesh(maxh=0.20)
+    coil = _coil()
+    return mesh, coil, _readonly(_solve(mesh, coil, mu_r_iron=1.0))
+
+
+def test_kelvin_exterior_carries_the_field(default_solution):
     """A dead exterior integrates to exactly zero; a coupled one does not."""
     import ngsolve as ng
 
-    mesh = _kelvin_mesh()
-    result = _solve(mesh, _coil())
+    mesh, result = default_solution
     with ng.TaskManager():
         exterior = float(ng.Integrate(
             result["mu_cf"] * ng.InnerProduct(result["H_cf"], result["H_cf"]),
@@ -167,7 +191,7 @@ def test_kelvin_exterior_influences_the_physical_solution():
         f"the exterior transmits nothing: relative change {relative:.3e}")
 
 
-def test_kelvin_exterior_reproduces_the_pulled_back_source_field():
+def test_kelvin_exterior_reproduces_the_pulled_back_source_field(fine_solution):
     """With no iron contrast the exterior must hold the source field itself.
 
     This is the sign-sensitive check.  The magnetic scalar potential is a
@@ -177,9 +201,7 @@ def test_kelvin_exterior_reproduces_the_pulled_back_source_field():
     import radia
     from radia.kelvin_source import EvaluateKelvinExterior
 
-    mesh = _kelvin_mesh(maxh=0.20)
-    coil = _coil()
-    result = _solve(mesh, coil, mu_r_iron=1.0)
+    mesh, coil, result = fine_solution
     directions = np.asarray([(1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0),
                              (0.6, -0.6, 0.52)], dtype=float)
     directions = directions / np.linalg.norm(directions, axis=1)[:, None]
@@ -199,12 +221,11 @@ def test_kelvin_exterior_reproduces_the_pulled_back_source_field():
         f"relative errors {['%.3f' % value for value in errors]}")
 
 
-def test_kelvin_source_lift_is_shared_across_the_identification():
+def test_kelvin_source_lift_is_shared_across_the_identification(default_solution):
     """The lift must reach the Kelvin sphere through the periodic pairing."""
     import ngsolve as ng
 
-    mesh = _kelvin_mesh()
-    result = _solve(mesh, _coil())
+    mesh, result = default_solution
     lift = result["kelvin_source_lift"]
     assert lift is not None
     with ng.TaskManager():
@@ -218,7 +239,7 @@ def test_kelvin_source_lift_is_shared_across_the_identification():
     assert abs(outer / inner - 1.0) < 1.0e-10
 
 
-def test_direct_solve_reports_its_own_residual():
+def test_direct_solve_reports_its_own_residual(default_solution):
     """A factorisation has no iteration history, but it still has r = b - A x.
 
     Reporting nothing because there is no iteration count is the same gap as
@@ -228,8 +249,7 @@ def test_direct_solve_reports_its_own_residual():
     two are reported apart: a constraint defect must not be able to hide
     inside a healthy PDE residual.
     """
-    mesh = _kelvin_mesh()
-    result = _solve(mesh, _coil())
+    mesh, result = default_solution
     residual = result["linear_residual"]
 
     assert residual["free_dofs"]["relative"] < 1.0e-8
@@ -241,7 +261,7 @@ def test_direct_solve_reports_its_own_residual():
     assert constraint["relative"] < 1.0e-8
 
 
-def test_assembled_system_is_not_retained_by_default():
+def test_assembled_system_is_not_retained_by_default(default_solution):
     """The assembled matrix must be freed after a production solve.
 
     The system is exposed for diagnostics that embed another order's solution,
@@ -249,8 +269,7 @@ def test_assembled_system_is_not_retained_by_default():
     carrying the matrix in it by default would pin it in memory for every
     solve.  The scalar diagnostics stay: they cost nothing to keep.
     """
-    mesh = _kelvin_mesh()
-    result = _solve(mesh, _coil())
+    mesh, result = default_solution
     assert result["system"] is None
     assert set(result["assembled_energy"]) >= {"energy", "half_xAx", "b_dot_x"}
     assert result["linear_residual"]["free_dofs"]["relative"] < 1.0e-8
@@ -269,7 +288,7 @@ def test_kelvin_material_without_its_interface_is_rejected():
         _solve(mesh, _coil(), kelvin_interface=None)
 
 
-def test_exact_pulled_back_exterior_source_matches_the_lift():
+def test_exact_pulled_back_exterior_source_matches_the_lift(fine_solution):
     """The two exterior source representations must agree, exactness aside.
 
     The lift only reproduces the projected interface trace; the exact field is
@@ -280,9 +299,7 @@ def test_exact_pulled_back_exterior_source_matches_the_lift():
     import radia
     from radia.kelvin_source import KelvinPullbackVector
 
-    mesh = _kelvin_mesh(maxh=0.20)
-    coil = _coil()
-    lifted = _solve(mesh, coil, mu_r_iron=1.0)
+    mesh, coil, lifted = fine_solution
     exact = _solve(mesh, coil, mu_r_iron=1.0, exact_exterior_source=True)
     assert exact["kelvin_source_lift"] is None
     assert lifted["kelvin_source_lift"] is not None
