@@ -194,9 +194,6 @@
         ],
         "policy": [
           "repo"
-        ],
-        "repo-tools": [
-          "repo"
         ]
       }
     }
