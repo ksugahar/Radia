@@ -161,9 +161,13 @@ def two_region_frequency_diagnostic(steps_per_period):
     material.Assemble()
     a=np.column_stack([_apply(material.mat,column)+_apply(owner._demag.mat,column) for column in np.eye(space.ndof)])
     c=np.column_stack([owner._coupling.Apply(column) for column in z.T])
+    lift=owner._coordinates.lift
+    a=lift.T@a@lift
+    c=lift.T@c
+    multiplicity=np.asarray(lift.sum(axis=0)).ravel()
     field_h=ng.CF((0.,0.,1.))
     field_a=ng.CF((-.5*MU0*ng.y,.5*MU0*ng.x,0.))
-    drive_m=_load(space,field_h)
+    drive_m=lift.T@_load(space,field_h)
     drive_j=z.T@_load(current.Space,field_a)[current.ActiveDofs]
 
     def exact(symbol):
@@ -178,8 +182,8 @@ def two_region_frequency_diagnostic(steps_per_period):
         load=math.cos(phase)
         result=owner.Advance(load*field_h,load*field_a,Tolerance=1e-8)
         if i>2*steps_per_period:
-            actual+=2/steps_per_period*np.exp(-1j*phase)*np.r_[result["m"],z.T@result["j"]]
-    n=space.ndof
+            actual+=2/steps_per_period*np.exp(-1j*phase)*np.r_[(lift.T@result["m"])/multiplicity,z.T@result["j"]]
+    n=lift.shape[1]
 
     def comparison(other):
         return dict(magnetization=float(np.linalg.norm(actual[:n]-other[:n])/np.linalg.norm(other[:n])),
