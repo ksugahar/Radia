@@ -29,7 +29,6 @@
 #include <cub/device/device_radix_sort.cuh>
 #include <cub/device/device_scan.cuh>
 #include "hmatrix_resident.cuh"
-#include "../../rad_hdiv_cartesian_cutoff.h"
 #define RADIA_TYPED_KERNEL __device__
 #define RADIA_TYPED_FIELD rad_hdiv_cuda
 #include "hdiv_typed_host_math.inc"
@@ -209,9 +208,9 @@ __device__ inline int hexClassify(const HexDevice& d,int t,int s,HexAdjacency& a
     const double* source = cartesianCandidate ? hexNodes(d,s) : nullptr;
     const int targetDimension = hexCell(d,t) ? 3 : 2;
     const int sourceDimension = hexCell(d,s) ? 3 : 2;
-    const bool exactNear = touching || radia_hdiv::InHexNearBand(
+    const bool exactNear = touching || radia_hdiv_typed::InHexNearBand(
         sep, hexAffineExactNear*sz, target, targetDimension, source, sourceDimension);
-    const bool inNearBand = touching || radia_hdiv::InHexNearBand(
+    const bool inNearBand = touching || radia_hdiv_typed::InHexNearBand(
         sep, d.nearGrade*sz, target, targetDimension, source, sourceDimension);
     if(d.order==1){
         bool ok=true;if(inNearBand)ok=hexExponential(d,t,s,touching,img);

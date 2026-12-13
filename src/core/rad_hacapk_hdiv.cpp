@@ -3,7 +3,6 @@
  * this file supplies only the HDiv kernel hooks (coordinates = face centroids, entry = the
  * charge-cluster Coulomb sum N[i][j] = sum_a sum_b B[a][i] G[a][b] B[b][j]). */
 #include "rad_hacapk_hdiv.h"
-#include "rad_hdiv_cartesian_cutoff.h"
 #include "rad_parallel.h"
 extern "C" {
 #include "../ext/HACApK/cHACApK_cpp.h"
@@ -7469,7 +7468,7 @@ bool RadHACApKChargeGram::HexNearBand(int kindT, int hT, int kindS, int hS, int 
         !(cellS ? m_hexAffineCell[hS] : m_quadAffineFace[hS])) return false;
     const double* target = cellT ? &m_hexNodes[size_t(hT)*81] : &m_quadNodes[size_t(hT)*27];
     const double* source = cellS ? &m_hexNodes[size_t(hS)*81] : &m_quadNodes[size_t(hS)*27];
-    return radia_hdiv::InHexNearBand(separation, limit, target, cellT ? 3 : 2,
+    return radia_hdiv_typed::InHexNearBand(separation, limit, target, cellT ? 3 : 2,
                                    source, cellS ? 3 : 2);
 }
 
