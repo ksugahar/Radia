@@ -176,7 +176,13 @@ def _radia_cubit_locator():
             module = importlib.util.module_from_spec(loader_spec)
             loader_spec.loader.exec_module(module)
             return module
-    raise CubitSessionError("radia.cubit_locator not found: install radia>5.5.0 in this interpreter")
+    # No file on disk (e.g. radia provided by a custom finder): plain import.
+    try:
+        from radia import cubit_locator
+    except ImportError as exc:
+        raise CubitSessionError(
+            f"radia.cubit_locator not found ({exc}): install radia>5.5.0 in this interpreter") from exc
+    return cubit_locator
 
 
 def official_client(bin_dir: Path) -> tuple[Path, Path]:
@@ -366,10 +372,14 @@ class CubitSession:
         env = dict(os.environ, **{AUTH_KEY_ENV: self._key})
         cmd = [sys.executable, "-I", str(self._client), "--port", str(self._port),
                "--command-timeout", str(timeout_s), *args]
+        # Never let cubitc inherit this process's stdin: in a stdio MCP server
+        # that is the protocol pipe, and a child Python touching it while the
+        # server reads it hangs on Windows.
+        feed = {"input": stdin} if stdin is not None else {"stdin": subprocess.DEVNULL}
         try:
-            return subprocess.run(cmd, input=stdin, capture_output=True, text=True,
+            return subprocess.run(cmd, capture_output=True, text=True,
                                   encoding="utf-8", errors="replace", env=env,
-                                  timeout=timeout_s + 30)
+                                  timeout=timeout_s + 30, **feed)
         except subprocess.TimeoutExpired as exc:
             raise CubitSessionError(f"cubitc response timed out after {timeout_s:.0f} s; "
                                     "command outcome unknown") from exc
