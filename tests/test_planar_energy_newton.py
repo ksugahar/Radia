@@ -62,3 +62,31 @@ def test_energy_tangent_refresh_tracks_contraction():
     assert [_refresh_energy_tangent(True, p, r) for p, r in zip(previous, residuals)] == [
         True, True, False, True, False]
     assert all(_refresh_energy_tangent(False, p, r) for p, r in zip(previous, residuals))
+
+
+def test_planar_static_material_setup_tracks_table_content():
+    """Guards: a body reuses equal material data and rebuilds after an in-place edit."""
+    import ngsolve as ng
+    import radia
+    from netgen.geom2d import SplineGeometry
+
+    geometry = SplineGeometry()
+    geometry.AddCircle((0, 0), 1.)
+    mesh = ng.Mesh(geometry.GenerateMesh(maxh=0.4))
+    applied = ng.CoefficientFunction((1., 0.))
+    table = [[0., 0.], [1., 3. * MU0], [2., 6. * MU0]]
+    with ng.TaskManager():
+        first = radia.Solve(mesh, H_ext=applied, bh_table=table)
+        body = first["body"]
+        load = body.project(applied)
+        prepared = body._material_energy[1]
+        repeated, _, _ = body.SolveNonlinear([row[:] for row in table], load)
+        assert body._material_energy[1] is prepared
+        assert np.linalg.norm(repeated - first["m"]) <= 1e-6 * np.linalg.norm(first["m"])
+
+        table[1][1] = 4. * MU0
+        table[2][1] = 8. * MU0
+        changed, _, _ = body.SolveNonlinear(table, load)
+        assert body._material_energy[1] is not prepared
+        fresh = radia.Solve(mesh, H_ext=applied, bh_table=table)
+        assert np.linalg.norm(changed - fresh["m"]) <= 1e-6 * np.linalg.norm(fresh["m"])

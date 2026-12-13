@@ -71,6 +71,7 @@ class _PlanarDemagBody:
         self.cg_maxit = int(cg_maxit)
         self.last_linear_iterations = 0
         self.last_solve_timings = {}
+        self._material_energy = None
         # ---- sparse per-element averaging operator E [2*nel, ndof] + areas ----
         fesL = ng.VectorL2(mesh, order=0)
         u = self.fes.TrialFunction()
@@ -170,16 +171,20 @@ class _PlanarDemagBody:
         inverse = self._newton_factor
         vector = mass.CreateRowVector()
         image = mass.CreateColVector()
+        vector_values = vector.FV().NumPy()
+        image_values = image.FV().NumPy()
 
         def tangent(state):
-            vector.FV().NumPy()[:] = state
+            vector_values[:] = state
             mass.Mult(vector, image)
-            return self.apply_demag(state) + image.FV().NumPy()
+            demag = self.apply_demag(state)
+            demag += image_values
+            return demag
 
         def precondition(state):
-            vector.FV().NumPy()[:] = state
-            image.data = inverse * vector
-            return image.FV().NumPy().copy()
+            vector_values[:] = state
+            inverse.Mult(vector, image)
+            return image_values.copy()
 
         shape = (self.ndof, self.ndof)
         operator = LinearOperator(shape, matvec=tangent, dtype=float)
@@ -187,30 +192,37 @@ class _PlanarDemagBody:
         retry_limit = min(32, self.cg_maxit)
         result, status = cg(operator, rhs, M=preconditioner, rtol=self.cg_tol,
                             maxiter=retry_limit if reuse_factor else self.cg_maxit)
-
         rhs_norm = np.linalg.norm(rhs)
+        true_limit = 1e-6 * rhs_norm
 
-        def true_error():
+        def certify():
             if not np.isfinite(result).all():
-                return np.inf
-            return np.linalg.norm(tangent(result) - rhs)
+                return np.inf, None
+            vector_values[:] = result
+            mass.Mult(vector, image)
+            demag = self.apply_demag(result)
+            return np.linalg.norm(demag + image_values - rhs), demag
 
-        error = true_error() if reuse_factor else 0.
-        if reuse_factor and (status != 0 or error > 1e-6 * rhs_norm):
+        error, change_demag = certify()
+        if reuse_factor and (status != 0 or not error <= true_limit):
             guess = result if error < rhs_norm else None
             inverse.Update()
             self.last_solve_timings["tangent_factorizations"] += 1
             result, status = cg(operator, rhs, x0=guess, M=preconditioner, rtol=self.cg_tol,
                                 maxiter=self.cg_maxit)
-            if status != 0 or true_error() > 1e-6 * rhs_norm:
+            error, change_demag = certify()
+            if status != 0 or not error <= true_limit:
                 inverse = self._newton_factor = mass.Inverse(
                     self.fes.FreeDofs(), inverse="sparsecholesky")
                 self.last_solve_timings["tangent_factorizations"] += 1
                 result, status = cg(operator, rhs, M=preconditioner, rtol=self.cg_tol,
                                     maxiter=self.cg_maxit)
+                error, change_demag = certify()
         if status != 0:
             raise RuntimeError(f"Planar energy tangent CG failed with status {status}")
-        return result
+        if not error <= true_limit:
+            raise RuntimeError("Planar cone tangent solve exceeded the true residual limit")
+        return result, change_demag
 
     def project(self, H_cf):
         """Galerkin (L2) projection of a 2-component CoefficientFunction.
@@ -257,8 +269,18 @@ class _PlanarDemagBody:
 
     def SolveNonlinear(self, bh_table, mu_ext, tol=1e-6, maxit=300, *, Initial=None, TangentReuse=True):
         """Solve the pointwise constrained inverse material energy."""
-        energy = _PlanarEnergy(self.fes, bh_table, vertex_constraints=not self.rt)
-        return energy.solve(self, self.Mm @ mu_ext, tol, maxit, Initial, tangent_reuse=TangentReuse)
+        regional = isinstance(bh_table, dict)
+        tables = bh_table.items() if regional else ((None, bh_table),)
+        samples = [(region, np.asarray(values, dtype=float)) for region, values in tables]
+        key = regional, tuple((region, values.shape, values.tobytes()) for region, values in samples)
+        # The body owns a fixed mesh and HDiv space. Copy the table's content
+        # into the key so an in-place edit invalidates the assembled material.
+        if self._material_energy is None or key != self._material_energy[0]:
+            table = dict(samples) if regional else samples[0][1]
+            energy = _PlanarEnergy(self.fes, table, vertex_constraints=not self.rt)
+            self._material_energy = key, energy
+        return self._material_energy[1].solve(
+            self, self.Mm @ mu_ext, tol, maxit, Initial, tangent_reuse=TangentReuse)
 
     # ---------------- postprocessing ----------------
     def M_elem(self, m):
