@@ -573,8 +573,10 @@ Use `radia.vim.PrepareHDivTransientEddy` with an affine tetrahedral mesh and
 one material entry per mesh label. Each label sets `magnetic` to a relative
 permeability or an isotropic B–H table in SI and sets `conductivity` in S/m.
 Relative permeability one excludes the label from the magnetic space, and
-zero conductivity excludes it from the current space. A magnet–air interface
-uses discontinuous HDiv traces and their charge jumps. The current space
+zero conductivity excludes it from the current space. Materials with distinct
+magnetic laws have independent normal traces and contribute interface charges.
+The magnetic normal trace is continuous within a material and across
+same-law facets. The current space
 enforces zero wall flux and includes independent currents around handles.
 
 Pass `TimeStep` in seconds and set `Backend="cpu"`. Set `InitialH` and
