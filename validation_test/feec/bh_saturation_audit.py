@@ -22,8 +22,8 @@ SOURCE = ROOT / 'src/radia/vim/_nonlinear.py'
 def load_curve_helpers(source=SOURCE):
     """Execute selected production scalar helpers, not a second implementation."""
     tree = ast.parse(Path(source).read_text(encoding='utf-8'))
-    functions = {'_validate_bh_table', '_bh_table_funcs', '_bh_inverse_funcs',
-                 '_bh_inverse_data', '_bh_inverse_payload'}
+    functions = {'_validate_bh_table', '_bh_table_funcs',
+                 '_bh_inverse_data', '_bh_inverse_payload', '_inverse_payload'}
     constants = {'_CHI_DIFF_FLOOR'}
     nodes = [node for node in tree.body if
              (isinstance(node, ast.FunctionDef) and node.name in functions)
@@ -39,7 +39,44 @@ def load_curve_helpers(source=SOURCE):
     for name in functions | constants:
         if name not in namespace:
             raise RuntimeError('Missing production helper: ' + name)
+    from functools import partial
+    namespace["_bh_inverse_funcs"] = partial(_reference_inverse_funcs, namespace["_bh_inverse_data"])
     return namespace
+
+
+def _reference_inverse_funcs(build_data, Harr, Barr):
+    """Inverse of `_bh_table_funcs`: from the forward monotone M(|H|) table build the vectorized per-element
+    reluctivity fields + co-energy of |M|.  Returns (fields, wco, Mmax):
+      fields(Mmag) -> (nu_sec, nu_diff):  nu_sec = |H|/|M| (secant reluctivity, H(M) = nu_sec M);
+                      nu_diff = 1/chi_diff (differential reluctivity along M, chi_diff = B'(|H|)/mu0 - 1).
+      wco(Mmag)   -> the co-energy density INT_0^|M| H(s) ds  (the line-search merit -- E is convex, R is
+                      its gradient, so an Armijo line search on E is robust where ||R|| stalls in saturation).
+    HARD-SATURATION BARRIER: the table saturates M at Mmax (M cannot exceed Msat); for |M| > Mmax the inverse
+    is undefined, so H(M) is extended continuously with a steep linear barrier (slope Kbar = 1/_CHI_DIFF_FLOOR).
+    Its energy is C1; the tangent can jump at the barrier -> the energy form is repelled from the unphysical |M| > Mmax region (without
+    it, the M-iterates overshoot Msat and the Newton wanders / limit-cycles)."""
+    Hof,Wco,Hder,Mmax,Kbar,Mcap,Hlast,Wzero = build_data(Harr, Barr)
+
+    def fields(Mmag):
+        Mmag = np.asarray(Mmag, float)
+        Mm = np.minimum(Mmag, Mcap)
+        h = Hof(Mm)
+        nu_diff = Hder(Mm)
+        nu_sec = np.divide(h, Mmag, out=np.full_like(Mmag, float(Hder(0.0))),
+                           where=Mmag > 0)
+        over = Mmag > Mcap
+        if np.any(over):
+            nu_sec[over] = (Hlast + Kbar * (Mmag[over] - Mcap)) / Mmag[over]
+            nu_diff[over] = Kbar
+        return nu_sec, nu_diff
+
+    def wco(Mmag):
+        Mmag = np.asarray(Mmag, float)
+        Mm = np.minimum(Mmag, Mcap)
+        d = np.maximum(Mmag - Mcap, 0.0)
+        return Wco(Mm) - Wzero + Hlast * d + 0.5 * Kbar * d * d
+
+    return fields, wco, Mmax
 
 
 def regression_table():

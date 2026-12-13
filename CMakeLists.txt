@@ -744,6 +744,8 @@ message(STATUS "peec_matrices module configured")
 set(RADIA_PYBIND_SOURCES
 	${CORE_DIR}/rad_coefficient_field.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/src/lib/radia_pybind.cpp
+	${CMAKE_CURRENT_SOURCE_DIR}/src/lib/rad_hdiv_reduced_material_pybind.cpp
+	${CORE_DIR}/rad_hdiv_reduced_material.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/src/lib/rad_beam_transfer_pybind.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/src/lib/rad_beam_dynamics_pybind.cpp
 	${CMAKE_CURRENT_SOURCE_DIR}/src/lib/rad_beam_ngsolve.cpp

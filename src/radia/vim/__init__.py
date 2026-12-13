@@ -244,7 +244,10 @@ for _new, _old in [
         if not parameter.name.startswith("_")
     ])
 
+from ._hdiv_material_operator import PrepareHDivMaterialOperator
+
 __all__ = [
+    "PrepareHDivMaterialOperator",
     "MeshConformityReport",
     "DemagOperator", "H1HodgeDemagOperator", "ChargeGram",
     "EnergyStopMaterial",

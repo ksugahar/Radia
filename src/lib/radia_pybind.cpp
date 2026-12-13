@@ -2440,7 +2440,10 @@ std::size_t RadiaRegistrySizeForTests();
 void RadiaRecoverApplicationForTests();
 bool RadiaRegistryReadExcludesWriterForTests(int key);
 
+void BindHDivReducedMaterial(py::module_& module);
+
 PYBIND11_MODULE(_radia_pybind, m) {
+    BindHDivReducedMaterial(m);
     m.def("_cubit_mesh_identity", [](const std::shared_ptr<netgen::Mesh>& mesh) {
         const auto address = reinterpret_cast<std::size_t>(mesh.get());
         auto alive = [owner = std::weak_ptr<netgen::Mesh>(mesh)] { return !owner.expired(); };
