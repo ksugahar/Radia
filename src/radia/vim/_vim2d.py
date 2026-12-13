@@ -5,7 +5,7 @@ charges = -div M on tri/quad cells + M.n on boundary edges, kernel -ln(r)/(2 pi)
 matrix-free demag operator N = B^T G B.
 
 * ``_PlanarDemagBody`` -- C++ matrix-free N, a sparse per-element averaging operator, the
-  per-element secant-chi weighted mass, linear and nonlinear (scalar-chi Picard + safeguarded Anderson(1))
+  linear weighted mass and pointwise constrained nonlinear energy
   solves, analytic exterior field evaluation
   from the charge quadrature clouds, and volume-average magnetization.
 * ``radia.Torque`` -- Maxwell-stress torque on a circle in air (real fields, or complex
@@ -32,8 +32,8 @@ import scipy.sparse as sp
 from ._vim import build_charge_gram
 from ._capabilities import validate_hdiv_configuration
 import radia._radia_pybind as _rp
-from radia.planar_materials import LawFromTable as _law_from_table
-from radia.planar_materials import PerRegionChi, PerRegionLaw
+from radia.planar_materials import PerRegionChi
+from ._planar_energy import _PlanarEnergy
 
 from radia import MU0 as _MU0
 
@@ -199,48 +199,10 @@ class _PlanarDemagBody:
         return self._solve_mass_system(
             self.weighted_mass(invchi_e), 1.0, self.Mm @ mu_ext, x0=x0)
 
-    def elem_H(self, m, mu_ext):
-        """Per-element average of the PROJECTED local field H = H_ext + H_dem  [nel, 2]."""
-        hdem = -self._mass_riesz(self.apply_demag(m))
-        return self._element_average(mu_ext + hdem)
-
-    def SolveNonlinear(self, M_of_h, chi_sec, mu_ext, tol=1e-6, maxit=300, damp=0.6,
-                        chi_floor=1e-12):
-        """Scalar-chi Picard with damping + safeguarded Anderson(1) on the chi vector.
-
-        ``M_of_h(h)`` and ``chi_sec(h)`` take |H| >= 0 (vectorized).  RAISES on non-convergence
-        (fail-loud; no silent partial result).  The engineering default tol is 1e-6 to match the
-        tet path; ~1e-3 is the lab's engineering standard when speed matters.
-        Returns (m, chi_e, iters, res)."""
-        He0 = self._element_average(mu_ext)
-        chi_e = np.maximum(chi_sec(np.linalg.norm(He0, axis=1)), chi_floor)
-        prev = None
-        res = np.inf
-        m = None
-        for it in range(maxit):
-            m = self.solve_weighted(1.0 / chi_e, mu_ext, x0=m)
-            He = self.elem_H(m, mu_ext)
-            nH = np.maximum(np.linalg.norm(He, axis=1), 1e-300)
-            chi_star = np.maximum(M_of_h(nH) / nH, chi_floor)
-            r = chi_star - chi_e
-            res = np.linalg.norm(r) / max(np.linalg.norm(chi_star), 1e-300)
-            if res < tol:
-                return m, chi_e, it + 1, res
-            chi_next = chi_e + damp * r
-            if prev is not None:
-                chi_p, r_p = prev
-                dr = r - r_p
-                den = float(dr @ dr)
-                if den > 1e-300:
-                    th = float(r @ dr) / den
-                    cand = (1 - th) * (chi_e + r) + th * (chi_p + r_p)
-                    if np.all(cand > 0):
-                        chi_next = np.maximum(cand, chi_floor)
-            prev = (chi_e.copy(), r.copy())
-            chi_e = np.maximum(chi_next, chi_floor)
-        raise RuntimeError(
-            "Planar HDiv: Picard NOT converged (res=%.2e after %d iters). "
-            "Refine the mesh, soften the drive, or lower damp." % (res, maxit))
+    def SolveNonlinear(self, bh_table, mu_ext, tol=1e-6, maxit=300, *, Initial=None):
+        """Solve the pointwise constrained inverse material energy."""
+        energy = _PlanarEnergy(self.fes, bh_table)
+        return energy.solve(self, self.Mm @ mu_ext, tol, maxit, Initial)
 
     # ---------------- postprocessing ----------------
     def M_elem(self, m):
@@ -373,13 +335,7 @@ def solve_planar_demag(mesh, mu_r=None, H_ext=None, bh_table=None, *, magnets=No
         m = body.SolveLinear(mu_r - 1.0, mu_ext)
         iters, res, nonlinear = 1, 0.0, False
     else:
-        if isinstance(bh_table, dict):
-            regions = [element.mat for element in mesh.Elements(ng.VOL)]
-            M_of_h, chi_sec, _ = PerRegionLaw(regions, bh_table)
-        else:
-            M_of_h, chi_sec, _ = _law_from_table(bh_table)
-        m, _, iters, res = body.SolveNonlinear(M_of_h, chi_sec, mu_ext,
-                                                tol=nl_tol, maxit=nl_maxit)
+        m, iters, res = body.SolveNonlinear(bh_table, mu_ext, tol=nl_tol, maxit=nl_maxit)
         nonlinear = True
     Mx, My = body.M_avg(m)
     field_evaluator = body.field_evaluator(m)
