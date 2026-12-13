@@ -94,7 +94,7 @@ def test_device_material_builder_downloads_only_scalar_flags_and_counts():
     downloads = re.findall(r"cudaMemcpy\w*\(([^;]*)DeviceToHost", source)
     assert len(downloads) == 4, downloads
     assert all("sizeof(int)" in d or "sizeof(double)" in d for d in downloads), downloads
-    assert "cudaMemcpyHostToDevice" not in source and ".upload(" in source
+    assert "cudaMemcpyHostToDevice" not in source and ".uploadChunk(" in source
     for name in ("mass_nonzeros", "mass_flag", "mass_spectral_bound"):
         assert '"%s","D2H"' % name in source, name
 
