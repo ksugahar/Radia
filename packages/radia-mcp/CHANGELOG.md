@@ -7,6 +7,16 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Add `radia_mcp.streamfunction.coil_design`, the manufacturable-winding
+  workflow on Radia's `RegularizedTSVD` in a general metric: the p-norm
+  reweighting rule and loop (`PNormWeightUpdate`, `ReweightedDesign`), the
+  target-field correction by the wound coil's field and its turn sweep
+  (`TargetCorrection`, `CorrectionSweep`), strength bounds and their alpha,
+  mode-count and reweighting sweeps (`StrengthBound`, `BoundSweep`,
+  `ResponseError`), and gap, bend-radius and local bend-smoothing checks.
+  The stream-function knowledge now uses `RegularizedTSVD.FromMetric` and
+  counts K in generalized modes of the metric.
+
 - cubit-mcp no longer imports `radia` (and with it NGSolve's DLLs) inside a
   tool call, which deadlocked the Windows stdio server on the first
   `cubit_exec`.  The Cubit locator file is loaded on its own,

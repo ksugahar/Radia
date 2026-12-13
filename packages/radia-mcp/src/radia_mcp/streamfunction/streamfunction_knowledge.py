@@ -52,7 +52,9 @@ WHAT THIS FRAMEWORK PROVIDES
     L = mu0 C^T SL C from ngsolve.bem LaplaceSL, K = n x grad psi; validated
     torus -0.6 %, Nagaoka solenoid 0.78; dense, moderate N) + L-inf peak cap
     (pareto lever).  All fold onto ONE ACA factorisation via
-    RegularizedTSVD.FromStiffness(base, S).  [topic: regularized]
+    RegularizedTSVD.FromMetric(base, S): S is any SPD metric (or SPSD with
+    an explicit NullSpace), and K = k_mode counts generalized modes in the
+    metric S, not singular modes of A.  [topic: regularized]
   * INDUCTANCE: MINIMISE (gradient coil, fast slew) OR TARGET A VALUE (IH
     resonance).  --target-inductance L_H (or --resonance-cap C with --peec-freq
     f -> L_target = 1/((2 pi f)^2 C)) SEARCHES nlevels (turns, L_coil ~ N^2; the

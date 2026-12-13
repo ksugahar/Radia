@@ -7,9 +7,16 @@ SF-focused front door for the Radia stream-function coil-design framework:
   magnets via the Radia field-kernel / HDiv-VIM material route -- the matrix entry is a callback)
 - FE-direct psi (continuous H1 GridFunction) on ANY surface: plane / cylinder
   / sphere / conformal / 3D-printed former
-- Regularisation menu (L2 / H1 / sigma-weighted / inductance / L-inf) folded
-  onto ONE ACA factorisation via RegularizedTSVD; folded TIKHONOV ("+ alpha I"
-  core) -> the (field homogeneity, PEAK current density) PARETO FRONT
+- Regularisation in a general metric S (L2 / H1 / sigma-weighted / inductance
+  / loss / weighted identity / block combinations; SPD, or SPSD with an
+  explicit null space) folded onto ONE ACA factorisation via
+  RegularizedTSVD.FromMetric (K counts generalized modes in S); folded
+  TIKHONOV ("+ alpha I" core) -> the (field homogeneity, PEAK current
+  density) PARETO FRONT
+- Manufacturable-winding workflow (``coil_design``): p-norm reweighting loop,
+  target-field correction by the wound coil's field with a turn sweep,
+  strength bounds G* = mu0 slope / (Jmax gap) and their alpha / K / reweighting
+  sweeps, gap and bend-radius checks and local bend smoothing
 - Four stackable levers to push the front: Tikhonov alpha (L-curve), L-inf
   minimax, geometry (former size / cylinder length), sheet-metal forming
 - Single-stroke chain + sheet-metal wire distortion (one feed)

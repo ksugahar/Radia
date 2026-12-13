@@ -151,8 +151,10 @@ CATALOG: dict[str, dict[str, Any]] = {
     "streamfunction": {
         "subpackage": "radia_mcp.streamfunction",
         "description": "Stream-function coil design: (ACA+)+TSVD least-norm, "
-                       "FE-direct psi, regularisation / folded-Tikhonov Pareto "
-                       "front, single-stroke chain, sheet-metal levers; also "
+                       "FE-direct psi, regularisation in a general metric / "
+                       "folded-Tikhonov Pareto front, single-stroke chain, "
+                       "winding reweighting, target correction and strength "
+                       "bounds, sheet-metal levers; also "
                        "NMR/MRI gradient and shim coil design",
         "primary_tools": ["streamfunction"],
         "related": [

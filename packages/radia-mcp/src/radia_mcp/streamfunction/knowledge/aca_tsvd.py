@@ -1524,23 +1524,32 @@ columns from method 3 recompression):
 
     psi = (S^-1 V) . W^-1 . Sigma^-1 . U^T B,    W = V^T S^-1 V (k x k).
 
-Shipped as ``radia.stream_function.RegularizedTSVD`` (radia 4.83.0+):
+Shipped as ``radia.stream_function.RegularizedTSVD``.  S is a general
+metric on the source DOFs: symmetric positive definite, or positive
+semidefinite with its null space given explicitly.  Current-density
+energy (L2/H1 stiffness) is one choice; dissipated power, gradient or
+curvature seminorms, weighted identities and block-diagonal
+combinations are others.  The cache holds the GENERALIZED singular modes
+of the retained response in the metric S:
 
-    @dataclass
-    class RegularizedTSVD:
-        base: StreamTSVD            # ACA+TSVD of A (kernel-agnostic)
-        Sinv_V: ndarray             # (N, k) precomputed S^-1 V
-        W_inv: ndarray              # (k, k) precomputed (V^T S^-1 V)^-1
+    reg = RegularizedTSVD.FromMetric(base, S, NullSpace=None)
+    reg = RegularizedTSVD.FromFactors(C, D, S, NullSpace=None)  # A = C D^T
+    reg.U, reg.Sigma, reg.V        # A V = U Sigma,  V^T S V = I
+    reg.FilterFactors(alpha, k_mode)   # sigma / (sigma^2 + alpha)
+    reg.Solve(B, k_mode=None, alpha=0.0)
+    reg.BisectAlpha(B, tolerance, k_mode=None)
 
-        @classmethod
-        def FromStiffness(cls, base, S) -> RegularizedTSVD: ...
+``k_mode = K`` keeps the leading K generalized modes in the metric S
+(ranked by Sigma), not K singular modes of A: changing S changes which
+modes K counts.  For a semidefinite S, pass a full column basis of its
+null space as ``NullSpace``; the metric and the response must both
+annihilate it (checked, raises otherwise), and Solve returns the
+representative orthogonal to it.  The small Gram factorisation is
+``Qd^T S^-1 Qd`` on the reduced coordinates; the metric is factored once
+(sparse Cholesky for a sparse S) and every solve's true residual is
+checked.
 
-        def solve(self, B, k_mode=None) -> ndarray:
-            return self.Sinv_V @ (self.W_inv @ ((self.base.U.T @ B)
-                                                 / self.base.S))
-
-Plus a one-shot helper ``PseudoInverseSolveRegularized(result, B,
-S)`` for non-iterated use.
+The closed form below is the alpha -> 0, all-modes limit.
 
 ## Derivation
 
@@ -1683,13 +1692,13 @@ from radia.stream_function import ACATruncatedSingularValueDecomposition, Regula
 
 # Once per design problem
 res = ACATruncatedSingularValueDecomposition(M, N, entry, modes=M, aca_eps=1e-10)
-reg = RegularizedTSVD.FromStiffness(res, S_free)
-psi_initial = reg.solve(B_target)
+reg = RegularizedTSVD.FromMetric(res, S_free)     # generalized modes in metric S_free
+psi_initial = reg.Solve(B_target)
 
 # In the Path-A outer loop:
 for it in range(n_iter):
     # ... compute residual from current chain ...
-    delta_psi = reg.solve(residual)             # 0.04 ms each
+    delta_psi = reg.Solve(residual)             # 0.04 ms each
     psi = psi + step * delta_psi
     # ... recompute chain from psi ...
 ```
@@ -1707,8 +1716,8 @@ rebuilds S^(k) each IRLS iter (vertex weights that depend on
     for k in range(n_iter_irls):
         w_v = bounded_active_set_weight(|grad psi^(k-1)|_v)
         S_k = assemble_weighted_h1_stiffness(w_v)
-        reg_k = RegularizedTSVD.FromStiffness(res, S_k)
-        psi_k = reg_k.solve(B)
+        reg_k = RegularizedTSVD.FromMetric(res, S_k)   # K counts modes in metric S_k
+        psi_k = reg_k.Solve(B)
 
 Bounded-ratio (``weight_ratio_max=20``) + damped (``damping=0.5``) +
 active-set boost (``hot_quantile=0.85, hot_boost=3``) keeps the system
@@ -1896,8 +1905,8 @@ PARETO FRONT (field homogeneity vs peak current density) + the
 SHEET-METAL (板金) lever   [2026-06, radia 4.89.1+]
 ================================================================
 
-1. FOLDED TIKHONOV (the "+ alpha I" core).  RegularizedTSVD.solve(B,
-   alpha=0.0) was extended: for alpha > 0 the SAME cached ACA+TSVD
+1. FOLDED TIKHONOV (the "+ alpha I" core).  RegularizedTSVD.Solve(B,
+   k_mode, alpha) (generalized modes in the metric S): for alpha > 0 the SAME cached ACA+TSVD
    factorisation gains a single alpha*I inside the k x k core,
 
        psi(alpha) = S^-1 V . (alpha I + Sigma^2 W)^-1 . Sigma . U^T B
