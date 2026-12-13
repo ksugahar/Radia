@@ -24,7 +24,7 @@ def run(output, threads):
     points = np.array([(x, y) for x in grid for y in grid if x*x + y*y <= 0.8**2])
     params = {
         "radius": 1., "conductivity": 1e6, "time_step": 0.5,
-        "maxh_levels": [0.85, 0.4], "threads": threads, "stencil": points.tolist(),
+        "maxh_levels": [0.85, 0.4, 0.28], "threads": threads, "stencil": points.tolist(),
         "fields": {"linear": 1., "nonlinear": 3.},
         "magnetization_tables": {
             "linear": [[0., 0.], [50., 100.], [100., 200.]],
@@ -78,6 +78,9 @@ def run(output, threads):
                     "net_current": step["net_current"].tolist(), "residual": step["residual"],
                     "joule_power_per_length": step["joule_power_per_length"],
                 })
+            for coarse, fine in zip(rows, rows[1:]):
+                fine["observed_rate"] = float(np.log(coarse["relative_current_rms"] / fine["relative_current_rms"])
+                                              / np.log(coarse["maxh"] / fine["maxh"]))
             record["cases"][name] = {"reference": reference_info, "levels": rows}
     output.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8", newline="\n")
 

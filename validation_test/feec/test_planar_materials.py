@@ -91,7 +91,16 @@ def test_chi_tensor_uniaxial():
         _chi_from_axis(-1.0, 200.0)                            # chi_par <= 0 -> fail loud
 
 
-def test_hdiv_imports_the_canonical_law():
-    """_vim2d imports the SAME law object from planar_materials (no per-method copy)."""
-    from radia.vim import _vim2d
-    assert _vim2d._law_from_table is pm.LawFromTable
+def test_planar_newton_reproduces_the_canonical_law():
+    """Guards: the planar energy uses the canonical curve and finite-field plateau."""
+    from radia.vim._planar_energy import _PlanarMaterial
+
+    forward, _, _ = pm.LawFromTable(BH)
+    field = np.array([100., 500., 1_000., 10_000.])
+    material = _PlanarMaterial(BH)
+    magnetization = np.column_stack((forward(field), np.zeros_like(field)))
+    gradient, _, _ = material.evaluate(magnetization)
+    np.testing.assert_allclose(gradient[:, 0], field, rtol=1e-12, atol=1e-6)
+    assert np.isclose(material.cap, forward(np.array([1e9]))[0])
+    gradient, _, _ = material.evaluate(np.array([[material.cap, 0.]]))
+    np.testing.assert_allclose(gradient[0], [BH[-1][0], 0.], rtol=1e-12, atol=1e-6)

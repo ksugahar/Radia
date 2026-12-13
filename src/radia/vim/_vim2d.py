@@ -201,7 +201,7 @@ class _PlanarDemagBody:
 
     def SolveNonlinear(self, bh_table, mu_ext, tol=1e-6, maxit=300, *, Initial=None, TangentReuse=True):
         """Solve the pointwise constrained inverse material energy."""
-        energy = _PlanarEnergy(self.fes, bh_table)
+        energy = _PlanarEnergy(self.fes, bh_table, vertex_constraints=not self.rt)
         return energy.solve(self, self.Mm @ mu_ext, tol, maxit, Initial, tangent_reuse=TangentReuse)
 
     # ---------------- postprocessing ----------------
