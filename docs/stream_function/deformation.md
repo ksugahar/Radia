@@ -178,7 +178,7 @@ per trial (~50 ms), then a single matvec gives `ψᵀSψ`.
 
 For a fixed surface + reg-aware loop over the regularisation
 hyperparameters (e.g. `--sigma-cf` parameters), `A` would not
-change and the ACA+TSVD base + `Sinv_V` cache survive across trials
+change and the ACA+TSVD base + generalized-mode cache survive across trials
 — a clean extension worth ~1 day.
 
 ## Multi-objective Pareto front — `--pareto` (NSGA-II)
@@ -251,7 +251,7 @@ NSGA-II actively explores the full curve.
 
 The `--pareto` front above is **(RMS, ψᵀSψ)** — field accuracy vs the L²
 surface-current energy.  A SEPARATE Pareto study optimises **(field
-homogeneity, PEAK current density `max|∇ψ|`)** via the folded-Tikhonov
+homogeneity, PEAK current density `max|∇ψ|`)** via the stiffness-metric Tikhonov
 α-sweep, and uses surface deformation as one of its levers — there it is the
 **sheet-metal (板金) surface-forming** lever (genuine bending at FIXED average
 standoff, with the honest standoff-vs-bending decomposition): planar

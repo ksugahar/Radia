@@ -22,7 +22,7 @@ Done correctly: loop axial extent = local spacing dZ; peak K_phi = -dpsi/dz via
 the NON-UNIFORM axial derivative and K_z = (1/a) dpsi/dPhi via the PERIODIC
 non-uniform azimuthal derivative; seminorm S = spacing-WEIGHTED graph Laplacian
 (z-edge a*dphi/dZ, phi-edge dZ/(a*dPhi)).  Monotone reparametrisation enforced.
-Inner psi solve = the library RegularizedTSVD folded Tikhonov routine.
+Inner psi solve = the library RegularizedTSVD stiffness-metric Tikhonov routine.
 
 Outputs JSON + PNG next to this script.
 """
@@ -112,7 +112,7 @@ class CylinderDeformPareto:
         base = ACATruncatedSingularValueDecomposition(self.M, len(corners), lambda i, j: float(A[i, j]),
                         modes=self.M, kmax=min(self.M, len(corners)),
                         aca_eps=1e-10)
-        reg = RegularizedTSVD.FromStiffness(base, S)
+        reg = RegularizedTSVD(base, S)
         den_phi = (np.roll(Phi, -1) - np.roll(Phi, 1)) % TWO_PI
 
         def sp(lam):

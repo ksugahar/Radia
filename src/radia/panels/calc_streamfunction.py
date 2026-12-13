@@ -26,7 +26,7 @@ the PURITY (target-harmonic field fraction) and the largest CONTAMINANT.
 These are the canonical gradient-coil quality metrics.
 
 THREE MODES (--method):
-  design       target -> A psi = B (folded-Tikhonov RegularizedTSVD) -> psi,
+  design       target -> A psi = B (stiffness-metric Tikhonov RegularizedTSVD) -> psi,
                field homogeneity over the eval region, peak surface current.
   pareto       (homogeneity, peak current density) Pareto front via a chosen
                --pareto-lever:
@@ -593,7 +593,7 @@ def _seminorm(fes, regularize):
     Sparse end-to-end on purpose: the FE stiffness is ~2 % dense, so the old
     ``np.array(a.mat.ToDense())`` was an O(N^2) memory/time wall (1.9 GB and
     ~13 s of dense folding at N=15k DOF -- see bench_sf_scaling).  CSR keeps it
-    O(N); RegularizedTSVD.FromStiffness already has a scipy-sparse path."""
+    O(N); RegularizedTSVD already has a scipy-sparse path."""
     import scipy.sparse as sp
     if regularize == "l2":
         return sp.identity(fes.ndof, format="csr")
@@ -617,8 +617,8 @@ def _inductance_seminorm(coil, fes, order_J=0, ridge=1e-9):
     ``min 1/2 psi^T L_psi psi  s.t.  A psi = B`` is the canonical MINIMUM-
     STORED-ENERGY gradient-coil objective (Turner / Forbes target-field
     method): low stored energy = fast slew rate.  Used as the regularisation
-    seminorm S, so the design is ``RegularizedTSVD.FromStiffness(base,
-    L_psi)`` -- the SAME folded-TSVD machinery as l2/h1, with a physically
+    seminorm S, so the design is ``RegularizedTSVD(base,
+    L_psi)`` -- the SAME stiffness-metric TSVD machinery as l2/h1, with a physically
     meaningful S instead of a smoothness proxy.
 
     Construction: K = n x grad psi maps H1 -> HDivSurface via the commuting
@@ -891,7 +891,7 @@ def _build_problem(args, eval_scale=1.0):
     base = ACATruncatedSingularValueDecomposition(M, n_free, entry, modes=M, kmax=min(M, n_free),
                     aca_eps=_aca_tolerance(args))
     evaluated = 1.0 if stored else Af.release()
-    reg = RegularizedTSVD.FromStiffness(base, S)
+    reg = RegularizedTSVD(base, S)
     # mean diag(Af^T Af) = ||Af||_F^2 / n_free = sum(sigma^2) / n_free
     md = float(np.sum(base.S ** 2) / n_free)
     return dict(coil=coil, fes=fes, R=R, n_free=n_free, n=n, vector_b=vector_b,
@@ -1067,7 +1067,7 @@ def _build_shielded_problem(args, eval_scale=1.0):
                     modes=A_stack.shape[0],
                     kmax=min(A_stack.shape[0], n_free),
                     aca_eps=_aca_tolerance(args))
-    reg = RegularizedTSVD.FromStiffness(base, S_block)
+    reg = RegularizedTSVD(base, S_block)
 
     return dict(
         # _solve_and_metrics-compatible:
@@ -1292,7 +1292,7 @@ def _linf_irls_front(P, alpha, n_iter, weight_ratio_max=20.0, damping=0.5,
     front = []
     for k in range(n_iter):
         Sw = R.T @ _weighted_surface_stiffness(fes, coil, w) @ R
-        reg = RegularizedTSVD.FromStiffness(base, Sw)
+        reg = RegularizedTSVD(base, Sw)
         psi_f = reg.Solve(Bc, alpha=alpha * md) if alpha > 0 else reg.Solve(Bc)
         psi = R @ psi_f
         gfu = GridFunction(fes); gfu.vec.FV().NumPy()[:] = psi

@@ -14,7 +14,7 @@ iteration, Optuna CMA-ES surface-deformation outer loop, **single-current
 "sheet-metal" wire distortion** (one bent conductor instead of separate shim
 feeds), **FE-direct ψ on arbitrary curved formers** (sphere / conformal /
 3D-printed — the case the basis-loop representation cannot do), and
-**folded-Tikhonov + ACA-TSVD Pareto optimisation of the (field homogeneity,
+**stiffness-metric Tikhonov + ACA-TSVD Pareto optimisation of the (field homogeneity,
 peak current density) front** with four stackable levers — Tikhonov α
 (L-curve), L∞ minimax, geometry (former size / cylinder length), and
 **sheet-metal surface forming** (genuine bending: planar out-of-surface −17 %,
@@ -166,7 +166,7 @@ What may be **new** (subject to literature search before publication):
 
   - MCP knowledge: ``streamfunction(topic=session_2026_05_30)``,
     ``streamfunction(topic=single_stroke)`` for the full session-log narrative,
-    and ``streamfunction(topic=regularized)`` for the regularisation-folded
+    and ``streamfunction(topic=regularized)`` for the stiffness-metric
     closed form `ψ = S⁻¹V · W⁻¹ · Σ⁻¹ · UᵀB`.
   - Memory entries (validation host-private):
     - ``feedback_single_stroke_chain_orientation_traps``

@@ -280,6 +280,62 @@ TSVDResult ACATSVD(int M, int N, const EntryFn& entry,
 }
 
 //-------------------------------------------------------------------------
+TSVDResult MetricTSVD(int M, int N, int rank, const double* C, const double* D,
+                      const StiffnessSolve& solve_stiffness) {
+    if (rank <= 0 || rank > std::min(M, N))
+        throw std::invalid_argument("factor rank must be in [1, min(M, N)]");
+
+    const int k = rank;
+    const size_t core_size = static_cast<size_t>(k) * k;
+    std::vector<double> Qc, Rc, Qd, Rd;
+    QrEcon(M, k, C, Qc, Rc);
+    QrEcon(N, k, D, Qd, Rd);
+    auto X = Qd;
+    solve_stiffness(X.data(), N, k);
+
+    // G = Qd^T S^-1 Qd = L L^T.
+    std::vector<double> G(core_size), L(core_size);
+    cblas_dgemm(CblasColMajor, CblasTrans, CblasNoTrans, k, k, N,
+                1.0, Qd.data(), N, X.data(), N, 0.0, G.data(), k);
+    for (int j = 0; j < k; ++j)
+        for (int i = j; i < k; ++i)
+            L[j * k + i] = 0.5 * (G[j * k + i] + G[i * k + j]);
+    auto spectrum = L;
+    std::vector<double> eigenvalues(k);
+    if (LAPACKE_dsyev(LAPACK_COL_MAJOR, 'N', 'L', k, spectrum.data(), k,
+                      eigenvalues.data()) != 0 || !(eigenvalues.front() > 0.0))
+        throw std::invalid_argument("regularized core is not SPD");
+    if (eigenvalues.back() / eigenvalues.front() > 1e12)
+        throw std::invalid_argument("regularized core is too ill-conditioned");
+    if (LAPACKE_dpotrf(LAPACK_COL_MAJOR, 'L', k, L.data(), k) != 0)
+        throw std::invalid_argument("regularized core is not SPD");
+
+    // The small whitened operator is Rc Rd^T L.
+    std::vector<double> product(core_size), core(core_size), Ub(core_size), Vbt(core_size);
+    cblas_dgemm(CblasColMajor, CblasNoTrans, CblasTrans, k, k, k,
+                1.0, Rc.data(), k, Rd.data(), k, 0.0, product.data(), k);
+    cblas_dgemm(CblasColMajor, CblasNoTrans, CblasNoTrans, k, k, k,
+                1.0, product.data(), k, L.data(), k, 0.0, core.data(), k);
+
+    TSVDResult result;
+    result.M = M;
+    result.N = N;
+    result.modes = result.k_aca = k;
+    result.S.resize(k);
+    SvdEcon(k, k, core.data(), Ub.data(), result.S.data(), Vbt.data());
+
+    // Compute U = Qc Ub and V = X L^-T Vb using row-major output.
+    cblas_dtrsm(CblasColMajor, CblasRight, CblasLower, CblasNoTrans, CblasNonUnit,
+                k, k, 1.0, L.data(), k, Vbt.data(), k);
+    result.U.resize(static_cast<size_t>(M) * k);
+    result.V.resize(static_cast<size_t>(N) * k);
+    cblas_dgemm(CblasRowMajor, CblasTrans, CblasTrans, M, k, k,
+                1.0, Qc.data(), M, Ub.data(), k, 0.0, result.U.data(), k);
+    cblas_dgemm(CblasRowMajor, CblasTrans, CblasNoTrans, N, k, k,
+                1.0, X.data(), N, Vbt.data(), k, 0.0, result.V.data(), k);
+    return result;
+}
+
 std::vector<double> PseudoInverseSolve(const TSVDResult& t,
                                        const std::vector<double>& B, int k_mode) {
     if (static_cast<int>(B.size()) != t.M)

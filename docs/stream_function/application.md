@@ -35,7 +35,7 @@ holds the coil/conductor `.vol` path and mode-specific inputs such as
 
 This file documents the application/calc workflow and the boundary-condition /
 contour / flux features.  The math core (the `(ACA+)+TSVD` least-norm solver,
-`RegularizedTSVD`, the folded-Tikhonov Pareto front) is in
+`RegularizedTSVD`, the stiffness-metric Tikhonov Pareto front) is in
 [`regularization.md`](regularization.md) and [`api.md`](api.md); the
 single-stroke chaining theory is in [`single_stroke.md`](single_stroke.md).
 
@@ -43,7 +43,7 @@ single-stroke chaining theory is in [`single_stroke.md`](single_stroke.md).
 
 | mode | does | key output |
 |------|------|-----------|
-| `design` | `target -> A psi = B` (folded-Tikhonov `RegularizedTSVD`) | `homogeneity_rms`, `peak_J` |
+| `design` | `target -> A psi = B` (stiffness-metric Tikhonov `RegularizedTSVD`) | `homogeneity_rms`, `peak_J` |
 | `pareto` | `(homogeneity, peak current density)` front via `--pareto-lever {alpha, linf, geometry}` | `front[]` |
 | `manufacture` | iso-contours -> orientation-consistent turns -> field-aware single-stroke wire -> STEP (`--step-output`) / PEEC (`--peec`) | wire + `loops_homogeneity_rms` + `peec` |
 
@@ -173,7 +173,7 @@ whose energy matches the Nagaoka coefficient (0.78 at `2R/ℓ=0.6`).  On the
 canonical Gx case it gives the lowest stored energy **and** the lowest peak
 current density of the three regularizers; the design reports `stored_energy_J`.
 All three fold onto the **same** ACA+TSVD machinery (`RegularizedTSVD.
-FromStiffness(base, S)`).
+RegularizedTSVD(base, S)`).
 
 `inductance` is **dense** by nature — the inductance is a fully-coupled `1/r`
 integral operator, so `L` is dense `N×N` (unlike the sparse `l2`/`h1`).  Use it
@@ -315,7 +315,7 @@ cross-validated.  See the [demo ledger](demos.md).
 The design solve is `min ‖Aψ−B‖² + α·ψᵀSψ`.  The regularisation seminorm `S`
 (the surface-H1 stiffness) and the DOF-reduction matrix `R` (`Sᵢₙd = RᵀSR`) are
 **naturally sparse** (the FE stiffness is ~2 % dense) and are kept sparse
-end-to-end; `RegularizedTSVD.FromStiffness` factors `S` once (`splu`) and
+end-to-end; `RegularizedTSVD` factors `S` once and
 back-solves the `k` ACA modes.  Densifying them (the historical `ToDense()`)
 was an O(N²) time + memory wall — **13.3 s and 3.75 GB at N = 15 260 DOF**.
 After the sparse fix the ACA fold is ~0.3 s and peak memory ~0.2 GB at the same

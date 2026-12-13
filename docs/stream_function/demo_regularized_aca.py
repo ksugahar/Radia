@@ -1,11 +1,11 @@
 """All 5 SF regularisations routed through the cached ``RegularizedTSVD``.
 
-Demonstrates the regularisation-folded ACA+TSVD factorisation
+Demonstrates the stiffness-metric ACA+TSVD factorisation
 
-    psi = (S^-1 V) . W^-1 . diag(1/Sigma) . U^T B,    W = V^T S^-1 V (k x k),
+    psi = V diag(1 / sigma) U^T B in the generalized modes,
 
 implemented in ``radia.stream_function.RegularizedTSVD``.  The factor
-``S^-1 V`` is precomputed once; the (k x k) ``W`` is precomputed once;
+The generalized modes are precomputed for each stiffness;
 each subsequent ``solve(B)`` is then ``O(k * (M + N))`` -- no further
 sparse / dense solves.
 
@@ -141,7 +141,7 @@ def main():
                          "regularised solve)")
     args = ap.parse_args()
 
-    print("=== Regularization-folded ACA+TSVD: 5-mode sweep ===")
+    print("=== Stiffness-metric ACA+TSVD: 5-mode sweep ===")
     print(f"  geometry: square plane half = {args.plane_half} m,"
           f" target half = {args.target_half} m at z = {args.target_z} m")
     print(f"  FE: H1 order = {args.order}, max edge = {args.maxh} m")
@@ -209,11 +209,11 @@ def main():
         # ---- fold into cached ACA+TSVD form ----
         t0 = time.time()
         if name == "linf_irls":
-            # IRLS does its own re-folding each iter; we report the FIRST iter cost
+            # IRLS rebuilds the generalized modes each iteration; we report the FIRST iter cost
             psi, info = solve_linf_irls(A, B_target, fes, jmax=args.jmax,
                                          n_iter=12, verbose=False)
         else:
-            reg = RegularizedTSVD.FromStiffness(res, S_free)
+            reg = RegularizedTSVD(res, S_free)
         t1 = time.time()
         t_fold_ms = (t1 - t0) * 1000.0
 
@@ -245,8 +245,7 @@ def main():
     print()
     print(f"NOTE: ACA+TSVD factorisation (rank {res.k_aca}) ran ONCE in"
           f" {t_aca*1000:.1f} ms; all modes above re-use it.")
-    print(f"      Per-mode 'fold' cost is the one-time S^-1 V + W = V^T(S^-1 V)"
-          f" + W_inv precomputation.")
+    print("      Each stiffness has a one-time generalized-mode build.")
     print(f"      Subsequent solve(B) calls (e.g. in Path-A iteration)"
           f" cost only O(k * N) at ~{results[1]['t_solve_ms']:.2f} ms.")
 

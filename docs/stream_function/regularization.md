@@ -159,246 +159,25 @@ baseline is several percent, deformation helps a lot.
   **RULE**: turn deformation OFF when single-shot accuracy is already
   better than what your CMA-ES budget can credibly improve on.
 
-## Regularisation folded into the ACA+TSVD factorisation
+## Generalized singular modes in the stiffness metric
 
-All five regularisations above (and any other SPD `S`) admit a
-**single closed form** built on top of an ACA+TSVD of `A`:
+For `A ≈ C Dᵀ`, compute economy QR factorizations `C = Qc Rc` and
+`D = Qd Rd`. Solve `S X = Qd` on the free DOFs and factor the small
+Gram matrix `Qdᵀ X = L Lᵀ` by Cholesky. The SVD of `Rc Rdᵀ L`
+gives singular values `σ` and vectors `Ub, Vb`. The field modes
+`U = Qc Ub` are orthonormal in field space. The physical modes
+`V = X L⁻ᵀ Vb` satisfy `Vᵀ S V = I` and `A V = U diag(σ)`.
 
-> **`ψ = S⁻¹ V · W⁻¹ · Σ⁻¹ · Uᵀ B,    W = Vᵀ S⁻¹ V (k × k)`**
+For the retained modes, the regularized solution is
+`ψ = V diag(σ / (σ² + α)) Uᵀ B`. At full retained rank and positive
+`α`, it minimizes `||A ψ − B||² + α ψᵀ S ψ` for the approximated
+response. For `S = I`, the formula reduces to the standard TSVD with
+Tikhonov damping. A stiffness assembled with a constant-potential null
+space requires a gauge restriction or a positive mass term before use.
 
-This is the formula implemented by
-[`radia.stream_function.RegularizedTSVD`](../../src/radia/stream_function.py)
-and exercised by
-[`demo_regularized_aca.py`](demo_regularized_aca.py).
-
-### Derivation
-
-The constrained min-norm problem
-
-    min   ψᵀ S ψ      s.t.    A ψ = B
-
-has the Lagrangian solution `ψ = S⁻¹ Aᵀ (A S⁻¹ Aᵀ)⁻¹ B`.  Substitute
-the truncated SVD `A = U Σ Vᵀ` (with `V` having `k` orthonormal columns
-from ACA+TSVD):
-
-    Aᵀ           = V Σ Uᵀ                        (N × M)
-    S⁻¹ Aᵀ       = (S⁻¹ V) Σ Uᵀ                  (N × M)
-    A S⁻¹ Aᵀ     = U Σ (Vᵀ S⁻¹ V) Σ Uᵀ           (M × M, rank k)
-                 = U Σ W Σ Uᵀ
-    (A S⁻¹ Aᵀ)†  = U Σ⁻¹ W⁻¹ Σ⁻¹ Uᵀ              (Moore-Penrose; rank k)
-    ψ            = (S⁻¹ V) Σ Uᵀ · U Σ⁻¹ W⁻¹ Σ⁻¹ Uᵀ B
-                 = (S⁻¹ V) · W⁻¹ · Σ⁻¹ · Uᵀ B    (because Uᵀ U = I_k)
-
-So everything reduces to two precomputations:
-
-  1. `Sinv_V = S⁻¹ V` — one sparse / dense solve with `S` and `k` RHS.
-  2. `W_inv = (Vᵀ Sinv_V)⁻¹` — one `k × k` inverse.
-
-After that, **each solve costs `O(k · (M + N))`** — a few matvecs and
-one `k × k` matvec-with-W⁻¹, no further sparse / dense system solve.
-
-### Sanity check: `S = I` reduces to the standard pseudo-inverse
-
-For `S = I`, since the TSVD has orthonormal `V` columns,
-`W = Vᵀ V = I_k`, so `W⁻¹ = I_k` and the formula collapses to
-
-    ψ = V · Σ⁻¹ · Uᵀ B
-
-which is exactly `PseudoInverseSolve(result, B)`.  This is verified
-to machine precision (relative diff `≈ 1e-15`) in
-`demo_regularized_aca.py` and the unit-test sanity script in the
-implementation history.
-
-### Tikhonov (soft data fit) is the SAME core with `+ α I`
-
-The closed form above hits `A ψ = B` **exactly** — it is the `α = 0`,
-equality-constrained limit.  Generalised **Tikhonov** instead trades
-data misfit against the seminorm,
-
-    min_ψ   ‖A ψ − B‖²  +  α · ψᵀ S ψ          (α > 0)
-
-with normal equation `(AᵀA + α S) ψ = Aᵀ B`.  In the demo
-([`demo_sf_to_peec_gx.py`](demo_sf_to_peec_gx.py))
-`--regularize tikhonov` currently solves this as a **separate dense**
-`(AᵀA + α I)⁻¹ AᵀB`, disjoint from the `tsvd` ACA+ path.  **It does not
-need to be a separate path.**  Substitute the same ACA+TSVD
-`A = U Σ Vᵀ` (so `AᵀA = V Σ² Vᵀ`) and look for the solution in the
-`S⁻¹V` subspace, `ψ = S⁻¹V y`.  Because `Aᵀ B = V Σ UᵀB ∈ range(V)` and
-`V` has orthonormal columns, the `N × N` system collapses to a `k × k`
-one (left-multiply by `Vᵀ`, use `VᵀV = I`):
-
-    (α I + Σ² W) y = Σ Uᵀ B,        W = Vᵀ S⁻¹ V      (k × k)
-
-> **`ψ(α) = (S⁻¹V) · (α I + Σ² W)⁻¹ · Σ · Uᵀ B`**
-
-— this is the `α = 0` exact-fit formula with a single `α I` added inside
-the small core.  Everything expensive (`U, Σ, V` from ACA+, and the fold
-`S⁻¹V`, `W`) is **computed once**; sweeping `α` for an L-curve re-solves
-only the `k × k` core (sub-millisecond), reusing the one ACA+
-factorisation that `tsvd` already built.  `α I + Σ² W` is invertible for
-every `α > 0` (it is similar to `α I + Σ W Σ`, SPD), so no extra care is
-needed.
-
-#### One filter, four special cases
-
-The core `(α I + Σ² W)⁻¹ Σ` is just a **spectral filter** on the shared
-ACA basis:
-
-| Case                | Reduces to                                       | Filter on mode `i`              |
-|---------------------|--------------------------------------------------|---------------------------------|
-| `α = 0`             | `S⁻¹V · W⁻¹ · Σ⁻¹ · UᵀB` (exact-fit seminorm)     | `1/σᵢ` (invert every mode)      |
-| `S = I`, `α > 0`    | `V · diag(σ/(σ²+α)) · UᵀB` (standard Tikhonov)    | `σᵢ/(σᵢ²+α)` (smooth roll-off)  |
-| `S = I`, `α = 0`    | `V · Σ⁻¹ · UᵀB` (plain TSVD pseudo-inverse)       | `1/σᵢ`                          |
-| `+ k_mode = r`      | hard-truncate to the top `r` modes               | step `1` (kept) / `0` (dropped) |
-
-So the three "different" regularisers are one object: **TSVD** is the
-**hard** spectral cut (drop `σ < tol`), **Tikhonov** is the **smooth**
-version of the same idea (`σ/(σ²+α)` rolls each mode off gradually), and
-the **seminorm** `S` rotates the filter into the `S`-metric via `W`.  Two
-knobs (`α` smooth, `k_mode` hard) and one metric (`S`) — not three
-solvers.
-
-#### Why fold it (vs the separate dense Tikhonov solve)
-
-  - **One factorisation for the whole L-curve.**  The α-sweep that locates
-    the L-curve corner re-solves only the `k × k` core per α; the dense
-    path re-factorises an `N × N` matrix per α.
-  - **Stability is explicit and free.**  `A` here is badly conditioned —
-    on the planar gradient case σ runs `[1.5e-10, 2.3e-6]`.  Exact-fit
-    (`α = 0`) inverts the `1.5e-10` mode (≈ 7e9 amplification of any
-    target noise); Tikhonov with `α ≫ σ_min²` **damps** it.  The fold
-    makes that a one-line knob: raise `α`, the tiny-σ modes roll off, no
-    re-factorise.
-  - **Composes with everything.**  Hard-truncate to `k_mode` modes AND
-    soft-damp the survivors with `α` AND measure the norm in the H¹ (or
-    `1/σ`, or inductance) metric — all on the one cached
-    `(U, Σ, V, S⁻¹V, W)`.
-
-Verified numerically: machine precision against the explicit filter
-`σ/(σ²+α)` for `S = I` (`≈ 1e-16`), the ACA tolerance against the dense
-`(AᵀA + α S)⁻¹ AᵀB` for general `S` (`≈ 2e-5`, = the ACA+ compression
-residual of `A`, **constant in α**), and the `α → 0` limit recovers
-`RegularizedTSVD.solve` once `α ≪ σ_min²` (`≈ 1e-12` at `α = 1e-30`).
-
-#### Code
-
-`RegularizedTSVD.solve(B)` implements the `α = 0` core
-(`Sinv_V @ (W_inv @ (UᵀB / Σ))`).  The Tikhonov core is the **same cached
-pieces** plus one `α`:
-
-```python
-# folded Tikhonov on the SAME cached ACA+TSVD factorisation (alpha > 0)
-U, Sigma, V = base.U, base.S, base.V          # from the ACA+TSVD of A
-W    = V.T @ reg.Sinv_V                        # k x k  (= inv(reg.W_inv))
-core = alpha * np.eye(k) + (Sigma**2)[:, None] * W
-y    = np.linalg.solve(core, Sigma * (U.T @ B))
-psi  = reg.Sinv_V @ y                          # == (A^T A + alpha S)^-1 A^T B
-```
-
-i.e. a ~6-line `solve(B, alpha=0.0)` extension of `RegularizedTSVD` —
-`alpha = 0` keeps the present exact-fit branch; `alpha > 0` swaps the
-`W⁻¹·Σ⁻¹` core for the `(αI + Σ²W)⁻¹·Σ` core.  No new factorisation.
-
-#### Three dials, not two — the `aca_eps` pitfall
-
-The "two knobs + one metric" framing above quietly assumes a **third**
-dial is pinned: the ACA+ tolerance `aca_eps`, which sets the **rank
-`k_aca`** at which `A ≈ U Σ Vᵀ` is built.  That rank is an
-**approximation** of `A`, *not* a regulariser — but a **loose** `aca_eps`
-drops small-σ directions before `α` / `k_mode` ever see them, so the ACA+
-truncation silently regularises out of your control:
-
-| dial      | sets        | role                          | guidance                     |
-|-----------|-------------|-------------------------------|------------------------------|
-| `aca_eps` | `k_aca`     | **approximation** of `A`      | keep **TIGHT** (1e-10…1e-13) |
-| `k_mode`  | hard filter | TSVD regularisation rank      | the auditable hard knob      |
-| `α`       | soft filter | Tikhonov ridge `σ/(σ²+α)`     | the auditable soft knob      |
-
-Rule: make `aca_eps` **tighter** than the regularisation you intend, then
-steer with `k_mode` / `α` / `S`.  The verification above is the evidence —
-at `aca_eps = 1e-10` the cached ψ already carries ~1.5e-3 null-space
-noise, even though the optimisation *target* (seminorm + constraint)
-stays near machine precision; the specific least-norm **representative**
-has drifted because ACA+ pre-truncated it.
-
-(General-`S` Tikhonov `min ‖Aψ − B‖² + α‖Lψ‖²`, `S = LᵀL`, is classically
-the **GSVD of the pair `(A, L)`**; the folded core is an ACA-friendly
-*implicit* GSVD — it forms only `S⁻¹V` and the `k × k` `W`, never the
-dense GSVD.)
-
-#### Choosing α / k_mode — L-curve, Morozov, and what "noise" means in SF
-
-  - **L-curve**: plot `(‖Aψ − B‖, ‖ψ‖ or peak J)` over an `α` (or
-    `k_mode`) sweep; the **corner** (maximum curvature) is the design
-    point.  The fold makes the whole sweep cheap (one factorisation,
-    `k × k` re-solves).
-  - **Morozov discrepancy** (stop at `‖Aψ − B‖ = noise`): SF has **no
-    measurement noise** — the floor is the **field unreachability** on
-    this winding surface (the residual *plateau*).  So "Morozov" here
-    means **stop at the achievable-on-this-surface floor**; chasing a
-    lower residual past the plateau only inflates `‖ψ‖` / peak J.
-  - **GCV** (parameter-free): not wired in; use the L-curve corner.
-
-  **Honest caveat — the α-L-curve is NON-MONOTONIC.**  The iso-contour
-  **topology** jumps with `α` (a saddle merges / splits a current
-  region), so a smooth L-curve is not guaranteed.  Report **both**
-  residual **and** peak J and pick on the corner, never residual alone.
-  Measured (Gx single-stroke): plain **TSVD mode-truncation beat the best
-  ridge `α`** (8.45 % vs 8.97 %) — the best regulariser is
-  target-dependent, which is why the menu (`tsvd` / `tikhonov` / `h1` /
-  `inductance`) is kept rather than collapsed to one.
-
-#### Conditioning — the constant-ψ null space
-
-Both `A` **and** a gradient seminorm `S = LᵀL` annihilate an additive
-**constant** in ψ: `grad(const) = 0`, and a uniform current potential
-carries no current (`K = n̂ × grad ψ = 0`).  So `S` is SPD only on the
-quotient and `W = Vᵀ S⁻¹ V` can blow up.  Two fixes, both already in the
-code (distinct from the small-σ damping above, which is *data*-side
-conditioning):
-
-  - a tiny **ridge** `S += (1e-9 · mean_diag) · I` (the `ridge = 1e-9` in
-    [`_inductance_seminorm`](../../src/radia/panels/calc_streamfunction.py))
-    lifts the harmless null space;
-  - `--confine abe / on` **grounds** it via the reduction matrix `R` (one
-    free constant per physical boundary component).
-
-Without either, `W⁻¹` amplifies the constant mode — a DC offset in ψ that
-the equal-increment contouring happens to ignore, but which wrecks any
-`‖ψ‖`-based L-curve selection.  This is the regularisation-side reason to
-run the Verify-First FES checks (slaved DOFs, constant-mode grounding)
-**before** trusting an L-curve.
-
-### Why this matters
-
-The Path-A compensated iteration re-uses the same `A` and the same
-regularisation `S` across `k = 50 – 200` outer iterations, with only
-the right-hand side `B = B_target − Iₖ · Bz_chain^(k)` changing each
-time.  In the direct `solve_h1` formulation, each iteration costs a
-fresh `(A S⁻¹ Aᵀ)` solve at the `O(N² + N · ndof²)` scale.  With the
-folded form, each iteration is **a few microseconds** of dense linear
-algebra on the cached `(Sinv_V, W_inv)` pair.
-
-| Form                                | Path-A inner-solve cost (per iter) |
-|-------------------------------------|------------------------------------|
-| Direct `solve_h1`                   | `O(N³)` — N = 1773 free DOFs       |
-| `RegularizedTSVD.solve(B)` (cached) | `O(k · N) ≈ 0.04 ms` at k = 25     |
-
-Measured on the planar benchmark: 100-iter Path-A with direct H1 is
-~50 s (most spent in 100 dense LU solves); with the cached form,
-total iteration wall time drops to ~1 s.
-
-Same value across:
-
-  - **Regularisation sweep**: scan multiple `S` choices on the same
-    `A`.  Each new `S` costs one `Sinv_V` + one `k × k` inverse, then
-    instant `solve(B)`.
-  - **Path-A iteration**: factorise once, fire `solve(B)` per outer
-    iter at zero marginal cost.
-  - **Material kernels** (Radia HDiv-VIM, shielded coil):  each `A(i, j)`
-    is a `rad.Solve()` + `radia.Field()` call, so the **ACA+ amortisation
-    matters most** — and once it has run, all regularisation choices
-    plug into the same cache.
+The stiffness factorization and small SVD are reused across targets and
+alpha values. See the [API reference](api.md#regularizedtsvdbase-s) for
+mode selection and alpha bisection.
 
 ### IRLS for L∞ on top of the cache
 
@@ -409,7 +188,7 @@ replaces the slow scipy SLSQP path:
   - ACA+TSVD of `A` runs ONCE.
   - Each IRLS iter rebuilds `S^(k)` (weighted H¹ stiffness with
     per-vertex penalty depending on the previous iterate's gradient
-    distribution) and a fresh `RegularizedTSVD.FromStiffness(res,
+    distribution) and a fresh `RegularizedTSVD(res,
     S^(k))` cache.  The vertex weights are **bounded-ratio**
     (`weight_ratio_max`, default 20) and **damped** (default 0.5)
     to prevent the classical pure-Lawson IRLS oscillation.
@@ -431,7 +210,7 @@ the *surface* — so `A` changes every Optuna trial and the whole
 fixed and optimise *where the current is allowed to flow* by varying
 the conductivity field `σ(x, y)` in the `1/σ`-weighted H¹ seminorm.
 Now `A` is **constant**, so the ACA+TSVD base `(U, Σ, V)` is computed
-ONCE and reused across every trial — only the cheap fold
+ONCE and reused across every trial — only the generalized-mode decomposition
 `S⁻¹V + W = Vᵀ S⁻¹ V` is rebuilt per trial.
 
 [`demo_reg_hyperparam_aca.py`](demo_reg_hyperparam_aca.py)
@@ -440,7 +219,7 @@ runs CMA-ES over a Gaussian conductivity feature
     σ(x, y) = 1 + amp · exp(−((x−cx)² + (y−cy)²) / width)
 
 (parameters `amp, cx, cy, width`), with the inner solve
-`min ∫(1/σ)|∇ψ|² s.t. A ψ = B` folded through the cached base.
+`min ∫(1/σ)|∇ψ|² s.t. A ψ = B` using the cached response.
 
 ### Result (planar uniform Bz, 30 trials, 15 s)
 
@@ -462,8 +241,8 @@ cheaper degree of freedom.
 
 ```
 ACA+TSVD base (U, Sigma, V):   computed ONCE  (~33 ms)
-per trial:  build S(sigma)  ->  S^-1 V  ->  W = V^T S^-1 V  ->  solve
-            (~43 ms fold; ACA+ base NOT recomputed)
+per trial:  build S(sigma)  ->  build generalized modes  ->  solve
+            (reuses the ACA+ response)
 ```
 
 At FE-direct scale (cheap `A(i, j)`) the ~33 ms ACA+ base is small, so
@@ -471,11 +250,11 @@ the wall-clock win is modest.  The pattern is what matters: when each
 `A(i, j)` is a **material-kernel** evaluation (Radia `rad.Solve()` +
 `radia.Field()`, ~100× slower per entry), the ACA+ base dominates and
 reusing it across a 30-trial Optuna sweep is the entire performance
-argument for the folded form.
+argument for reusing the response factors.
 
 ## Pushing the (homogeneity, peak-J) Pareto front
 
-The folded Tikhonov α-sweep traces the front for a **fixed** design.  Three
+The stiffness-metric Tikhonov α-sweep traces the front for a **fixed** design.  Three
 **stackable levers** push the whole front toward the origin (lower peak at
 the same homogeneity):
 
@@ -536,7 +315,7 @@ azimuthal by target symmetry) — the same plane-vs-cylinder reversal seen for
 the single-stroke distortion lever in [single_stroke.md](single_stroke.md).
 
 Levers 1–2 reuse one ACA factorisation (the `+ α I` core + the cheap
-re-fold `S⁻¹V`); lever 3 rebuilds `A` + ACA per geometry — the EXPENSIVE
+recompute generalized modes); lever 3 rebuilds `A` + ACA per geometry — the EXPENSIVE
 outer loop wrapping the cheap inner front.  This is the natural nesting for
 a **multi-objective optimiser**: NSGA-II over (geometry, α) traces the
 3-objective (homogeneity, peak, **former size**) surface, autonomously
@@ -564,7 +343,7 @@ in [single_stroke.md](single_stroke.md)).  See
     (5-mode sweep), [`demo_reg_hyperparam_aca.py`](demo_reg_hyperparam_aca.py)
     (σ-shape optimisation, ACA+ reused),
     [`demo_pareto_tikhonov_aca.py`](demo_pareto_tikhonov_aca.py)
-    (**(homogeneity, peak-J) Pareto front** via the folded Tikhonov α-sweep —
+    (**(homogeneity, peak-J) Pareto front** via the stiffness-metric Tikhonov α-sweep —
     the direct application of the `+ α I` core: one ACA factorisation, the
     whole front swept at ≈ 50 µs/point),
     [`demo_pareto_geometry_nsga.py`](demo_pareto_geometry_nsga.py)

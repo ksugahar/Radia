@@ -21,10 +21,10 @@ public docs tree.
 | `demo_planar_uniform_fem_psi_advanced.py` | Plane, 6 regs + deformation + Optuna (RMS / constrained / Pareto) | 0.58 % NSGA-II Pareto accuracy end | `--regularize {...}`, `--deform`, `--minimize-reg --eps-rms ε`, `--pareto` |
 | `demo_regularized_aca.py` | Plane, 5-mode sweep through cached `RegularizedTSVD` | 1.12 % (linf IRLS) | Single ACA+ factorisation reused across all 5 regularisations |
 | `demo_reg_hyperparam_aca.py` | Plane, Optuna over σ(x,y) shape; ACA+ base reused across trials | **0.73 %** (vs 2.09 % uniform σ) | Fixed surface → A constant → ACA+TSVD computed ONCE, only fold rebuilt per trial |
-| `demo_pareto_tikhonov_aca.py` | Plane, **(homogeneity, peak-J) Pareto front** via folded Tikhonov + ACA+TSVD | front, not a single RMS | `--front {energy, peak, both}`; ONE ACA factorisation, α-sweep ≈ **50 µs/Pareto-point**; L∞-IRLS seminorm pushes the peak front **−18 %** (median) vs the H¹ L-curve at matched homogeneity |
+| `demo_pareto_tikhonov_aca.py` | Plane, **(homogeneity, peak-J) Pareto front** via stiffness-metric Tikhonov + ACA+TSVD | front, not a single RMS | `--front {energy, peak, both}`; ONE ACA factorisation, α-sweep ≈ **50 µs/Pareto-point**; L∞-IRLS seminorm pushes the peak front **−18 %** (median) vs the H¹ L-curve at matched homogeneity |
 | `demo_pareto_geometry_nsga.py` | Plane, **push the front with the GEOMETRY lever + NSGA-II** | front | `--mode {geometry, nsga, both}`; former-size envelope (bigger former → **−34 %** exact-homog peak, diminishing returns); NSGA-II over (former, α) traces the 3-objective (homogeneity, peak, **former size**) surface — low peak ⟺ large former |
-| `demo_pareto_cylinder.py` | **Cylinder Gx fingerprint** (MRI/shim), folded Tikhonov + ACA front | front | geometry lever = cylinder **length**; reuses the cylinder basis-loop kernel from `demo_sf_to_peec_gx.py`; length has an **OPTIMUM** (≈ 50 cm, **−37 %**) — longer stops helping once it covers the DSV (unlike the monotone planar former) |
-| `demo_pareto_deform.py` | **Planar sheet-metal (板金) deformation** pushes the front | front | FORM the surface `z=f(x,y)` (folded-Tikhonov inner solve), CMA-ES optimise the shape per homogeneity level; `--zero-mean` (default) = genuine bending at FIXED standoff (**−17 %** exact-homog, whole front −5…−18 %); `--allow-standoff` ≈ −53 % but standoff-dominated |
+| `demo_pareto_cylinder.py` | **Cylinder Gx fingerprint** (MRI/shim), stiffness-metric Tikhonov + ACA front | front | geometry lever = cylinder **length**; reuses the cylinder basis-loop kernel from `demo_sf_to_peec_gx.py`; length has an **OPTIMUM** (≈ 50 cm, **−37 %**) — longer stops helping once it covers the DSV (unlike the monotone planar former) |
+| `demo_pareto_deform.py` | **Planar sheet-metal (板金) deformation** pushes the front | front | FORM the surface `z=f(x,y)` (stiffness-metric Tikhonov inner solve), CMA-ES optimise the shape per homogeneity level; `--zero-mean` (default) = genuine bending at FIXED standoff (**−17 %** exact-homog, whole front −5…−18 %); `--allow-standoff` ≈ −53 % but standoff-dominated |
 | `demo_pareto_cylinder_deform.py` | **Cylinder in-surface sheet-metal (板金)** — the dominant cylinder lever | front | length-preserving axial reparametrisation (radius FIXED → 100 % genuine, no standoff); spacing-weighted seminorm + non-uniform-spacing peak; whole Gx-fingerprint front **−10…−25 %**. Radial forming is WEAK (~−3 %): the lever **flips** vs the plane |
 | `demo_cmaes_magnet_design.py` | 16 magnetisation angles | — | SA-25-020 CMA-ES outer loop |
 | `demo_magnet_array.py` | fixed-magnet array | — | Validates kernel-agnostic for magnetic materials |
@@ -68,7 +68,7 @@ See [benchmarks.md](benchmarks.md) for the validation strategy.
 6. **`demo_regularized_aca.py`** — see all 5 regularisations (L², H¹,
    σ-weighted H¹, inductance-diagonal, IRLS L∞) routed through the
    same cached `RegularizedTSVD` factorisation.  Per-mode `solve(B)`
-   cost is sub-ms after the one-shot ~40 ms `S⁻¹V` + `W_inv` fold.
+   cost is linear in the number of retained generalized modes.
    See [regularization.md](regularization.md) for the closed-form
    derivation `ψ = S⁻¹V · W⁻¹ · Σ⁻¹ · UᵀB`.
 7. **`demo_sf_to_peec_gx.py --chain-method kuijpers`** — hard tier:

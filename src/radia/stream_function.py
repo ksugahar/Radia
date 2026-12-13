@@ -40,6 +40,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from radia._radia_pybind import _stream_aca_tsvd as _cpp_aca_tsvd
+from radia._radia_pybind import _stream_metric_tsvd
 
 __all__ = [
     "AbeBoundedCurrentPotentialSolution",
@@ -51,7 +52,6 @@ __all__ = [
     "AbeReduceNodePotentialScales",
     "ACATruncatedSingularValueDecomposition",
     "PseudoInverseSolve",
-    "PseudoInverseSolveRegularized",
     "RadiaFieldKernel",
     "solve",
     "SolveAbeBoundedCurrentPotential",
@@ -856,244 +856,155 @@ def PseudoInverseSolve(result: StreamTSVD, B, k_mode=None) -> np.ndarray:
     return V @ c
 
 
-# --------------------------------------------------------------------------
-# Regularisation-folded ACA+TSVD pseudo-inverse
-# --------------------------------------------------------------------------
-@dataclass
+def _stiffness_solver(S, n):
+    """Factor the stiffness once and check every RHS against the original S."""
+    from radia._residual_gate import RELATIVE_LIMIT
+    from scipy import sparse
+    from scipy.linalg import cho_factor, cho_solve
+
+    try:
+        if sparse.issparse(S):
+            from radia.ngsolve_sparse import RealSparseMatrixType
+
+            S = S.astype(float).tocsr()
+            if S.shape != (n, n):
+                raise ValueError(f"S shape {S.shape} must be ({n}, {n})")
+            if not np.all(np.isfinite(S.data)) or np.any(S.diagonal() <= 0):
+                raise ValueError("stiffness matrix S is singular or not SPD")
+            difference = (S - S.T).data
+            if difference.size and np.max(np.abs(difference)) > (
+                np.finfo(float).eps * n * np.max(np.abs(S.data))
+            ):
+                raise ValueError("stiffness matrix S must be symmetric")
+            coo = S.tocoo()
+            matrix = RealSparseMatrixType().CreateFromCOO(
+                coo.row.tolist(), coo.col.tolist(), coo.data.tolist(), n, n)
+            inverse = matrix.Inverse(inverse="sparsecholesky")
+
+            def apply(rhs):
+                source = matrix.CreateRowVector()
+                answer = matrix.CreateColVector()
+                result = np.empty_like(rhs)
+                for column, row in zip(rhs, result):
+                    source.FV().NumPy()[:] = column
+                    answer.data = inverse * source
+                    row[:] = answer.FV().NumPy()
+                return result
+
+        else:
+            S = np.asarray(S, dtype=float)
+            if S.shape != (n, n):
+                raise ValueError(f"S shape {S.shape} must be ({n}, {n})")
+            if np.max(np.abs(S - S.T)) > np.finfo(float).eps * n * np.max(np.abs(S)):
+                raise ValueError("stiffness matrix S must be symmetric")
+            factor = cho_factor(S, lower=True)
+
+            def apply(rhs):
+                return cho_solve(factor, rhs.T).T
+
+    except (np.linalg.LinAlgError, RuntimeError) as exc:
+        raise ValueError("stiffness matrix S is singular or not SPD") from exc
+
+    def solve(rhs):
+        result = apply(rhs)
+        relative = np.linalg.norm(S @ result.T - rhs.T, axis=0) / np.linalg.norm(rhs, axis=1)
+        if not np.all(relative <= RELATIVE_LIMIT):
+            raise ValueError(
+                f"stiffness solve true relative residual {np.max(relative):.3e} "
+                f"exceeds {RELATIVE_LIMIT:g}; S may be singular or not SPD")
+        return result
+
+    return solve
+
+
 class RegularizedTSVD:
-    """Folds an SPD stiffness ``S`` into the ACA+TSVD pseudo-inverse.
+    """Cache the generalized singular modes of a response in an SPD metric.
 
-    Solves the constrained min-norm problem
-
-        min  phi^T S phi    s.t.    A phi = B
-
-    with the closed-form Lagrangian solution
-
-        phi = S^-1 A^T (A S^-1 A^T)^-1 B.
-
-    Substituting the truncated SVD ``A = U Sigma V^T`` (orthonormal V
-    columns from ACA+TSVD) gives the FACTORED form
-
-        phi = (S^-1 V) . W^-1 . Sigma^-1 . U^T B,    W = V^T S^-1 V (k x k).
-
-    The factorisation ``(S^-1 V, W^-1)`` is precomputed once; subsequent
-    ``solve(B)`` calls cost only ``O(k * (M + N))`` floating-point ops
-    (no further sparse / dense solves).  This makes the Path-A
-    compensated iteration's inner solve cheap regardless of the FE
-    DOF count.
-
-    ``solve(B, alpha)`` with ``alpha > 0`` is the **generalised Tikhonov**
-    (soft data fit) ``min ||A phi - B||^2 + alpha . phi^T S phi`` via the
-    SAME cached factorisation -- only an ``alpha I`` is added inside the
-    ``k x k`` core ``(alpha I + Sigma^2 W)``.  So an entire L-curve /
-    Pareto alpha-sweep re-uses one factorisation (the ``+ alpha I`` is the
-    whole cost of moving along the front); ``alpha = 0`` recovers the
-    exact-fit form above.
-
-    Special case ``S = I``: ``W = V^T V = I_k`` since ACA+TSVD V columns
-    are orthonormal, so ``phi = V Sigma^-1 U^T B`` -- reduces exactly to
-    the standard L2 pseudo-inverse (see ``PseudoInverseSolve``).
-
-    Parameters
-    ----------
-    base : StreamTSVD
-        ACA+TSVD factorisation of A (M x N, M <= k).
-    Sinv_V : ndarray, shape (N, k)
-        Precomputed ``S^-1 V`` (one k-RHS solve with S).
-    W_inv : ndarray, shape (k, k)
-        Inverse of ``W = V^T Sinv_V``.
-
-    Notes
-    -----
-    For an N x N stiffness ``S`` restricted to free DOFs, the caller
-    must pass ``S_free`` and the matching ``V`` (= base.V on free
-    DOFs).  Padding back to full DOF (e.g. Dirichlet zero on boundary)
-    is the caller's responsibility.
-
-    See ``docs/stream_function/theory.ipynb`` and the docs-local
-    ``demo_planar_uniform_fem_psi.py`` helper for the canonical Path-A usage
-    pattern.
+    Construct with a retained StreamTSVD and dense or SciPy sparse stiffness
+    on the same source DOFs. FromFactors accepts the response as C D^T.
     """
 
-    base: StreamTSVD
-    Sinv_V: np.ndarray         # (N, k)
-    W_inv: np.ndarray          # (k, k)
-    W: np.ndarray = None       # (k, k) = V^T S^-1 V; needed for alpha > 0
+    def __init__(self, base: StreamTSVD, S):
+        self._decompose(base.U * base.S, base.V, S)
 
     @classmethod
-    def FromStiffness(cls, base: "StreamTSVD", S) -> "RegularizedTSVD":
-        """Precompute ``Sinv_V`` and ``W_inv`` from an SPD stiffness ``S``.
+    def FromFactors(cls, C, D, S):
+        """Construct directly from low-rank response factors A = C D^T."""
+        result = cls.__new__(cls)
+        result._decompose(C, D, S)
+        return result
 
-        Parameters
-        ----------
-        base : StreamTSVD
-            ACA+TSVD factorisation of the system matrix A.
-        S : ndarray or scipy.sparse matrix, shape (N, N)
-            SPD regularisation matrix (e.g. H1 stiffness on free DOFs).
-            Dense numpy arrays go through ``np.linalg.solve``; scipy sparse
-            matrices are factored ONCE with ``scipy.sparse.linalg.splu`` and
-            all columns of ``V`` are back-solved together.
+    def _decompose(self, C, D, S):
+        C = np.asarray(C, dtype=float)
+        D = np.asarray(D, dtype=float)
+        if (C.ndim != 2 or D.ndim != 2 or C.shape[1] != D.shape[1]
+                or not 0 < C.shape[1] <= min(C.shape[0], D.shape[0])):
+            raise ValueError("C and D must have a common positive rank <= min(M, N)")
+        if not np.all(np.isfinite(C)) or not np.all(np.isfinite(D)):
+            raise ValueError("response factors must be finite")
+        self.U, self.Sigma, self.V = _stream_metric_tsvd(
+            C, D, _stiffness_solver(S, D.shape[0]))
 
-        Raises
-        ------
-        ValueError
-            If ``S`` is singular / not SPD (No-Fallback: the dense
-            ``LinAlgError`` and the sparse ``RuntimeError`` are normalised into
-            one clear error), or if the inverted core ``W = V^T S^-1 V`` is
-            catastrophically ill-conditioned (``cond > 1e12``, where the
-            exact-fit solve would silently lose most of its digits).  Add a
-            ridge / mass term to ``S`` or use a better-conditioned seminorm.
+    @property
+    def modes(self):
+        return self.Sigma.size
 
-        Returns
-        -------
-        RegularizedTSVD
-            Cached factorisation; pass ``B`` to ``.solve(B)``.
-        """
-        V = base.V                                 # (N, k)
-        try:
-            if hasattr(S, "tocsc"):
-                # scipy sparse path -- factor S ONCE (sparse LU) then back-solve
-                # all k columns of V together.  (Was k separate spsolve calls,
-                # each re-factorising S; this is O(1) factorisation + k solves --
-                # the win that lets N=15k-DOF designs build in ~1 s, not ~13 s.)
-                from scipy.sparse.linalg import splu
-                Sinv_V = splu(S.tocsc()).solve(np.asarray(V, dtype=float))
-            else:
-                S_dense = np.asarray(S, dtype=float)
-                if S_dense.shape != (V.shape[0], V.shape[0]):
-                    raise ValueError(
-                        f"S shape {S_dense.shape} must be ({V.shape[0]}, "
-                        f"{V.shape[0]}) to match base.V")
-                Sinv_V = np.linalg.solve(S_dense, V)
-        except (np.linalg.LinAlgError, RuntimeError) as e:
-            # No-Fallback: the dense path raises numpy.linalg.LinAlgError and the
-            # sparse splu raises RuntimeError on a singular S -- normalise BOTH
-            # into ONE clear, actionable error rather than leaking two types.
-            raise ValueError(
-                f"regularisation matrix S is singular / not SPD "
-                f"({type(e).__name__}: {e}). Add a ridge / mass term to S (the "
-                f"_seminorm helper adds +1e-10 mass for exactly this), or use "
-                f"--confine abe/on to remove the constant-psi null space.") from e
-        W = V.T @ Sinv_V                            # (k, k) -- the inverted core
-        # No-Fallback: a catastrophically ill-conditioned core makes the exact-
-        # fit solve SILENTLY lose most of its digits.  Production paths sit at
-        # cond(W) ~ 1e2 (l2/abe) .. 1e7 (h1/off); only a genuinely broken S
-        # exceeds 1e12 (< ~4 good digits) -- raise rather than return garbage.
-        cond_W = float(np.linalg.cond(W))
-        if not np.isfinite(cond_W) or cond_W > 1e12:
-            raise ValueError(
-                f"regularised core W = V^T S^-1 V is too ill-conditioned "
-                f"(cond ~ {cond_W:.1e}); the exact-fit solve would lose most "
-                f"digits. Add a ridge / mass term to S, use --confine abe, or a "
-                f"better-conditioned --regularize.")
-        W_inv = np.linalg.inv(W)               # back-compat; W is sound past here
-        return cls(base=base, Sinv_V=Sinv_V, W_inv=W_inv, W=W)
+    def _mode_count(self, k_mode):
+        return self.modes if k_mode is None else max(1, int(min(k_mode, self.modes)))
 
-    def Solve(self, B, k_mode=None, alpha=0.0) -> np.ndarray:
-        """Apply the cached regularised pseudo-inverse to ``B``.
-
-        ``alpha = 0`` (default) -- exact data fit, minimum ``S`` seminorm::
-
-            phi = Sinv_V . W_inv . diag(1/Sigma) . U^T B
-
-        ``alpha > 0`` -- generalised **Tikhonov** (soft data fit), trading
-        misfit against the seminorm,
-        ``min ||A phi - B||^2 + alpha . phi^T S phi``::
-
-            phi(alpha) = Sinv_V . (alpha I + Sigma^2 W)^-1 . Sigma . U^T B
-                       == (A^T A + alpha S)^-1 A^T B
-
-        This is the SAME cached factorisation with a single ``alpha I``
-        added inside the ``k x k`` core, so an L-curve / Pareto alpha-sweep
-        re-solves only the small core (no re-factorisation).  Special case
-        ``S = I``: the core reduces to the classic Tikhonov filter factors
-        ``sigma / (sigma^2 + alpha)``.  See
-        ``docs/stream_function/regularization.md`` and its docs-local
-        ``demo_pareto_tikhonov_aca.py`` helper.
-
-        Parameters
-        ----------
-        B : array_like, shape (M,)
-            Target field values.
-        k_mode : int, optional
-            Truncate to first ``k_mode`` SVD modes (re-inverts the k_mode
-            x k_mode top-left block of W since W_inv depends on k).
-            Default = base.modes (use full cached factorisation).
-        alpha : float, optional
-            Tikhonov weight.  ``0`` (default) = exact-fit min-seminorm;
-            ``> 0`` = soft-fit Tikhonov in the ``S`` metric.  Composes
-            with ``k_mode`` (hard spectral truncation + smooth damping).
-
-        Returns
-        -------
-        ndarray, shape (N,)
-            ``alpha = 0``: ``phi`` satisfying ``A phi = B`` with minimum
-            ``phi^T S phi``.  ``alpha > 0``: the Tikhonov solution
-            ``(A^T A + alpha S)^-1 A^T B``.
-        """
+    def _target(self, B):
         B = np.asarray(B, dtype=float).ravel()
-        if B.shape[0] != self.base.M:
-            raise ValueError(f"B length {B.shape[0]} != M {self.base.M}")
-        k_full = self.base.modes
-        k = k_full if k_mode is None else int(min(k_mode, k_full))
-        k = max(1, k)
+        if B.size != self.U.shape[0] or not np.all(np.isfinite(B)):
+            raise ValueError(f"B must have {self.U.shape[0]} finite field values")
+        return B
 
-        U = self.base.U[:, :k]                      # (M, k)
-        Sigma = self.base.S[:k]                     # (k,)
+    def FilterFactors(self, alpha=0.0, k_mode=None):
+        """Return the solution multipliers sigma / (sigma**2 + alpha)."""
+        alpha = float(alpha)
+        if not np.isfinite(alpha) or alpha < 0:
+            raise ValueError("alpha must be finite and nonnegative")
+        sigma = self.Sigma[:self._mode_count(k_mode)]
+        # Divide through by sigma to avoid squaring very large singular values.
+        with np.errstate(over="ignore", divide="ignore"):
+            return np.divide(1.0, sigma + alpha / np.where(sigma > 0, sigma, 1),
+                             out=np.zeros_like(sigma), where=sigma > 0)
 
-        if k == k_full:
-            Sinv_V = self.Sinv_V                    # (N, k_full)
-            W_inv = self.W_inv                      # (k_full, k_full)
-            W = self.W if self.W is not None else np.linalg.inv(W_inv)
-        else:
-            Sinv_V = self.Sinv_V[:, :k]             # (N, k)
-            V_k = self.base.V[:, :k]                # (N, k)
-            W = V_k.T @ Sinv_V                      # (k, k)
+    def Solve(self, B, k_mode=None, alpha=0.0):
+        """Solve using the leading generalized modes and Tikhonov damping."""
+        B = self._target(B)
+        weights = self.FilterFactors(alpha, k_mode)
+        k = weights.size
+        return self.V[:, :k] @ (weights * (self.U[:, :k].T @ B))
 
-        UtB = U.T @ B                               # (k,)
+    def BisectAlpha(self, B, tolerance, k_mode=None):
+        """Bisect a crossing of the relative max field error on [1e-20, 1e5]."""
+        B = self._target(B)
+        scale = np.max(np.abs(B))
+        if not np.isfinite(tolerance) or tolerance < 0 or scale == 0:
+            raise ValueError("bisection requires a nonzero target and finite nonnegative tolerance")
+        k = self._mode_count(k_mode)
+        U = self.U[:, :k]
+        projected = U.T @ B
+        sigma = self.Sigma[:k]
 
-        if alpha <= 0.0:
-            # exact-fit min-seminorm: phi = Sinv_V . W^-1 . Sigma^-1 . U^T B.
-            # Solve W y = c (factored) instead of caching/applying inv(W): a
-            # factored solve is strictly more stable on an ill-conditioned W
-            # (No-Fallback: do not silently lose digits to an explicit inverse).
-            with np.errstate(divide="ignore", invalid="ignore"):
-                c = UtB / Sigma                     # (k,)
-            c = np.where(Sigma > 0.0, c, 0.0)
-            return Sinv_V @ np.linalg.solve(W, c)
+        def error(alpha):
+            with np.errstate(over="ignore", divide="ignore"):
+                damping = 1.0 / (1.0 + (alpha / sigma) / sigma)
+            fitted = U @ (damping * projected)
+            return np.max(np.abs(fitted - B)) / scale
 
-        # generalised Tikhonov: (alpha I + Sigma^2 W) y = Sigma U^T B
-        #   phi = Sinv_V . y == (A^T A + alpha S)^-1 A^T B
-        core = alpha * np.eye(k) + (Sigma ** 2)[:, None] * W
-        y = np.linalg.solve(core, Sigma * UtB)
-        return Sinv_V @ y
-
-
-def PseudoInverseSolveRegularized(result: StreamTSVD, B, S, k_mode=None):
-    """One-shot regularised pseudo-inverse solve.
-
-    Builds ``RegularizedTSVD.FromStiffness(result, S)`` and applies
-    it once.  Use ``RegularizedTSVD`` directly when the same ``S`` is
-    reused across multiple ``B`` (= Path-A compensated iteration).
-
-    Parameters
-    ----------
-    result : StreamTSVD
-        ACA+TSVD factorisation of A.
-    B : array_like, shape (M,)
-        Target field values.
-    S : ndarray or scipy.sparse matrix, shape (N, N)
-        SPD regularisation matrix (e.g. H1 stiffness on free DOFs).
-    k_mode : int, optional
-        Truncate to first ``k_mode`` SVD modes (default = result.modes).
-
-    Returns
-    -------
-    ndarray, shape (N,)
-        ``phi`` satisfying ``A phi = B`` with minimum ``phi^T S phi``.
-    """
-    reg = RegularizedTSVD.FromStiffness(result, S)
-    return reg.Solve(B, k_mode=k_mode)
+        lo, hi = -20.0, 5.0
+        if error(10.0 ** lo) > tolerance:
+            raise ValueError("field error exceeds the tolerance at alpha=1e-20")
+        if error(10.0 ** hi) <= tolerance:
+            return 10.0 ** hi
+        for _ in range(60):
+            mid = (lo + hi) / 2
+            if error(10.0 ** mid) <= tolerance:
+                lo = mid
+            else:
+                hi = mid
+        return 10.0 ** lo
 
 
 def Solve(M, N, entry, B, modes=None, k_mode=None,

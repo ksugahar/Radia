@@ -1,7 +1,7 @@
 """Push the (homogeneity, peak-J) Pareto front with the GEOMETRY lever, and
 trace the joint front with NSGA-II.
 
-Builds on demo_pareto_tikhonov_aca.py (the folded Tikhonov + ACA+TSVD routine).
+Builds on demo_pareto_tikhonov_aca.py (the stiffness-metric Tikhonov + ACA+TSVD routine).
 The Tikhonov alpha-sweep moves ALONG the front for a FIXED geometry; here the
 conductor geometry (planar former half-extent) becomes an extra design dof that
 pushes the whole front DOWN -- a Pareto improvement A itself, not a
@@ -32,7 +32,7 @@ from _validation_output import validation_json_for_basename
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
-from demo_pareto_tikhonov_aca import FoldedPareto, pareto_nondominated
+from demo_pareto_tikhonov_aca import MetricPareto, pareto_nondominated
 
 
 # ----------------------------------------------------------------------
@@ -41,7 +41,7 @@ from demo_pareto_tikhonov_aca import FoldedPareto, pareto_nondominated
 def geometry_envelope(formers, lams, target="gradient", maxh=0.03, order=3):
     per_former, allpts = {}, []
     for ph in formers:
-        P = FoldedPareto(plane_half=ph, maxh=maxh, order=order, target=target)
+        P = MetricPareto(plane_half=ph, maxh=maxh, order=order, target=target)
         fE, _ = P.front_energy(lams)                 # H1 Tikhonov front (fast)
         per_former[ph] = fE
         allpts += fE
@@ -63,7 +63,7 @@ def nsga_joint(former_lo, former_hi, n_trials, pop, target="gradient",
 
     def engine(fr):
         if fr not in cache:
-            P = FoldedPareto(plane_half=fr, maxh=maxh, order=order,
+            P = MetricPareto(plane_half=fr, maxh=maxh, order=order,
                              target=target)
             cache[fr] = (P, P.fold(P.S0))            # H1 fold once per former
         return cache[fr]

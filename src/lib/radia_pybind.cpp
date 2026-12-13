@@ -7478,6 +7478,34 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // so the same machinery serves any Radia source family (coil Biot-Savart,
     // fixed-magnetization field kernels, ...).  ACA+ is HACApK's cHACApK_acaplus.
     // ========================================================================
+    m.def("_stream_metric_tsvd",
+        [](py::array_t<double, py::array::f_style | py::array::forcecast> C,
+           py::array_t<double, py::array::f_style | py::array::forcecast> D,
+           const py::function& solve_stiffness)
+        {
+            if (C.ndim() != 2 || D.ndim() != 2 || C.shape(1) != D.shape(1))
+                throw std::invalid_argument("C and D must be matrices with the same column count");
+            auto r = radia::stream_function::MetricTSVD(
+                static_cast<int>(C.shape(0)), static_cast<int>(D.shape(0)),
+                static_cast<int>(C.shape(1)), C.data(), D.data(),
+                [&](double* rhs, int rows, int cols) {
+                    py::array_t<double> input({cols, rows});
+                    std::copy_n(rhs, input.size(), input.mutable_data());
+                    auto solved = py::array_t<double, py::array::c_style | py::array::forcecast>(
+                        solve_stiffness(input));
+                    if (solved.ndim() != 2 || solved.shape(0) != cols || solved.shape(1) != rows)
+                        throw std::invalid_argument("invalid stiffness solve result shape");
+                    std::copy_n(solved.data(), solved.size(), rhs);
+                });
+            py::array_t<double> U({r.M, r.modes});
+            py::array_t<double> sigma(r.modes);
+            py::array_t<double> V({r.N, r.modes});
+            std::copy(r.U.begin(), r.U.end(), U.mutable_data());
+            std::copy(r.S.begin(), r.S.end(), sigma.mutable_data());
+            std::copy(r.V.begin(), r.V.end(), V.mutable_data());
+            return py::make_tuple(U, sigma, V);
+        }, py::arg("C"), py::arg("D"), py::arg("solve_stiffness"));
+
     m.def("_stream_aca_tsvd",
         [](int M, int N, std::function<double(int, int)> entry,
            int modes, int kmax, double aca_eps)
