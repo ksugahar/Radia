@@ -17,6 +17,11 @@ exact source revision being tested.
   upstream changes, use GCC on Type I (`--profile t1-gcc-test` with GCC 14)
   or Clang on Type II for compatibility builds only. These builds are excluded
   from distribution.
+- On hosts with multiple Python development SDKs, bind the matching headers
+  and embedding library through job-local CMake toolchain settings
+  (`Python3_INCLUDE_DIR`, `Python3_LIBRARY`) as well as the venv interpreter.
+  Check all three resolved paths in CMakeCache.txt. An interpreter-only pin
+  can let nested SDK discovery build against a newer Python minor release.
 - Resolve compiler, library and module locations on the target host. Site
   module names, library paths and scheduler allocations depend on the site.
   Use a fresh job environment and a separate build directory. Set the job

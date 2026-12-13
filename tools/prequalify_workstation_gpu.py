@@ -404,8 +404,12 @@ def main():
             project = work / "gpu-wheel-project"
             original = ROOT / "packages/radia-gpu"
             project.mkdir()
-            for name in ("pyproject.toml", "setup.py", "README.md"):
-                shutil.copy2(original / name, project / name)
+            project_metadata = tomllib.loads((original / "pyproject.toml").read_text(encoding="utf-8"))
+            license_files = project_metadata["project"]["license-files"]
+            for name in ("pyproject.toml", "setup.py", "README.md", *license_files):
+                destination = project / name
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(original / name, destination)
             package = project / "src/radia_gpu"
             shutil.copytree(original / "src/radia_gpu", package, ignore=shutil.ignore_patterns("__pycache__"))
             for source in files:

@@ -244,6 +244,8 @@ def test_shared_ams_closure_and_native_consumers_are_real():
                    for event in ('push', 'pull_request'))
     expected |= initializers
     expected.update({"tools/regression_lock.py", "packages/radia-gpu/build_python_gpu.py"})
+    expected |= {"packages/radia-gpu/src/radia_gpu/" + name for name in
+                 ("__init__.py", "_cuda_runtime.py", "_cuda_runtime_windows.py", "gpu.py")}
     assert shared == expected | set(RADIA_LANE_READS)
     # The shared IH contracts execute the GPU package adapter against CPU Radia solvers.
     for path in ("tests/test_ih_operator_assembly.py", "tests/test_ih_operator_axisym.py",
