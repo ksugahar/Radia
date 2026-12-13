@@ -368,8 +368,8 @@ def test_production_vol_entries_load_through_load_vol():
     Assumes: a direct Mesh(path) in these modules would reattach a borrowed geometry.
     """
     import ast
-    root = pathlib.Path(__file__).resolve().parents[1] / "src" / "radia"
-    for relative in ("hdiv_gpu.py", "vim/_radsolve.py"):
+    root = pathlib.Path(__file__).resolve().parents[1]
+    for relative in ("packages/radia-gpu/src/radia_gpu/hdiv_gpu.py", "src/radia/vim/_radsolve.py"):
         tree = ast.parse((root / relative).read_text(encoding="utf-8"))
         direct = [node.lineno for node in ast.walk(tree)
                   if isinstance(node, ast.Call) and getattr(node.func, "attr", getattr(node.func, "id", None)) == "Mesh"
@@ -417,15 +417,16 @@ def test_production_curved_entries_require_the_stored_order():
     Assumes: a mesh object or a loaded .vol cannot prove where its geometry came from.
     """
     import ast
-    root = pathlib.Path(__file__).resolve().parents[1] / "src" / "radia"
-    for relative in ("hdiv_gpu.py", "vim/_solve.py", "vim/_solver.py", "vim/_magnetization_source.py"):
+    root = pathlib.Path(__file__).resolve().parents[1]
+    for relative in ("packages/radia-gpu/src/radia_gpu/hdiv_gpu.py", "src/radia/vim/_solve.py",
+                     "src/radia/vim/_solver.py", "src/radia/vim/_magnetization_source.py"):
         tree = ast.parse((root / relative).read_text(encoding="utf-8"))
         calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)]
         names = [getattr(node.func, "attr", getattr(node.func, "id", None)) for node in calls]
         curving = [node.lineno for node, name in zip(calls, names) if name in ("Curve", "_curve_mesh")]
         assert curving == [] and "_require_curve_order" in names, (relative, curving)
     import re
-    native = root.parents[0] / "core" / "gpu" / "hdiv"
+    native = root / "packages/radia-gpu/native/hdiv"
     calls = [(path.name, match.group(0)) for path in sorted(native.iterdir())
              if path.suffix in (".hpp", ".cpp", ".cu", ".cuh")
              for match in re.finditer(r"(?:->|\.)\s*Curve\s*\(", path.read_text(encoding="utf-8"))]

@@ -173,12 +173,14 @@ def ci():
         checked(sys.executable, "-m", "venv", str(venv))
         python = str(venv / "Scripts/python.exe")
         project = tomllib.loads((ROOT / "packages/radia-gpu/pyproject.toml").read_text(encoding="utf-8"))["project"]
-        cuda_pins = [line.split(";", 1)[0].strip() for line in project["dependencies"] if line.startswith("nvidia-")]
+        cuda_pins = [requirement for requirement in project["dependencies"] if requirement.startswith("nvidia-")]
+        cpu_project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+        cad_requirements = cpu_project["optional-dependencies"]["build123d"]
         checked(python, "tools/ci_fork_wheels.py", "install")
         mkl = checked(python, "-I", "-c", "from importlib.metadata import version; print(version('mkl'))",
                       capture_output=True, text=True).stdout.strip()
         checked(python, "-m", "pip", "install", "pytest", "wheel", "setuptools>=77", "cmake",
-                "ninja", f"mkl-devel=={mkl}", "pybind11", "build", "twine", *cuda_pins,
+                "ninja", f"mkl-devel=={mkl}", "pybind11", "build", "twine", *cuda_pins, *cad_requirements,
                 "h5py>=3.10", "numpy", "scipy", "threadpoolctl", "intel-cmplr-lib-rt>=2026,<2027")
         checked(python, "-m", "pip", "check")
         admission = scratch / "admission.json"
