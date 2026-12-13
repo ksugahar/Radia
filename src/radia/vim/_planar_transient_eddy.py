@@ -194,7 +194,6 @@ class _PlanarTransientEddy:
         self._previous_current = np.zeros(self.null_basis.shape[1])
         self._previous_m = np.zeros(body.ndof)
         self._previous_load = np.zeros(self.null_basis.shape[1])
-        self._previous_dual = None
 
     def Advance(self, AppliedH, AppliedAz, *, Tolerance=1e-6, MaxIterations=1000, InputJump=False):
         """Advance from the last accepted state and return magnetization and J_z."""
@@ -211,18 +210,16 @@ class _PlanarTransientEddy:
         starts_from_rest = not (np.any(self._previous_m) or np.any(self._previous_current))
         m, iters, residual = self.energy.solve(
             self.body, rhs, Tolerance, MaxIterations, self._previous_m,
-            dual_state=self._previous_dual, input_jump=InputJump or starts_from_rest)
+            input_jump=InputJump or starts_from_rest)
         coupled_rhs = current_rhs - (MU0 / self.step) * (self.coupling.T @ m)
         j = cho_solve(self.factor, coupled_rhs)
         error = np.linalg.norm(self.matrix @ j - coupled_rhs)
         if error > 1e-6 * np.linalg.norm(coupled_rhs):
-            self.energy.tangent_is_cached = False
             raise RuntimeError("Planar eddy current lost its true linear residual")
-        _, material = self.energy.evaluate(m)
+        _, material = self.energy.evaluate(m, self.energy.barrier)
         demag = _PlanarDemagBody.apply_demag(self.body, m)
         magnetic_error = np.linalg.norm(demag + material - magnetic_load - self.coupling @ j)
         if magnetic_error > Tolerance * np.linalg.norm(rhs):
-            self.energy.tangent_is_cached = False
             raise RuntimeError("Planar transient magnetization lost its coupled residual")
         coefficients = self.null_basis @ j
         result = ng.GridFunction(self.current_space)
@@ -230,7 +227,6 @@ class _PlanarTransientEddy:
         self._previous_current = j
         self._previous_m = m.copy()
         self._previous_load = applied.copy()
-        self._previous_dual = self.energy.shift.copy(), self.energy.penalty_scale
         return {"m": m, "M": self.body.M_elem(m), "Jz": result, "net_current": self.constraints @ coefficients,
                 "iterations": iters, "residual": residual,
                 "joule_power_per_length": float(j @ self.resistance @ j)}
