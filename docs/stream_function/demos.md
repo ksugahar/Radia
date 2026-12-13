@@ -70,7 +70,7 @@ See [benchmarks.md](benchmarks.md) for the validation strategy.
    same cached `RegularizedTSVD` factorisation.  Per-mode `solve(B)`
    cost is linear in the number of retained generalized modes.
    See [regularization.md](regularization.md) for the closed-form
-   derivation `ψ = S⁻¹V · W⁻¹ · Σ⁻¹ · UᵀB`.
+   derivation `ψ = V diag(σ / (σ² + α)) UᵀB`.
 7. **`demo_sf_to_peec_gx.py --chain-method kuijpers`** — hard tier:
    cylindrical fingerprint coil + 3 chain methods.  See why Path-A
    doesn't help here (tier-bounded).

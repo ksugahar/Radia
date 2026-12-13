@@ -167,7 +167,7 @@ What may be **new** (subject to literature search before publication):
   - MCP knowledge: ``streamfunction(topic=session_2026_05_30)``,
     ``streamfunction(topic=single_stroke)`` for the full session-log narrative,
     and ``streamfunction(topic=regularized)`` for the stiffness-metric
-    closed form `ψ = S⁻¹V · W⁻¹ · Σ⁻¹ · UᵀB`.
+    closed form `ψ = V diag(σ / (σ² + α)) UᵀB`.
   - Memory entries (validation host-private):
     - ``feedback_single_stroke_chain_orientation_traps``
     - ``feedback_path_a_naive_picard_negative``
