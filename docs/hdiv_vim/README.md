@@ -565,3 +565,29 @@ HDiv-MMM ACA solve. The shape SHA-256 records the mesh producer's association.
 The per-probe vector differences are informational. The topology-optimization
 MCP server exposes both steps as `topology_opt_lattice_design` and
 `topology_opt_verify_lattice_shape`.
+
+
+### Fixed-step transient eddy currents in 3D
+
+Use `radia.vim.PrepareHDivTransientEddy` with an affine tetrahedral mesh and
+one material entry per mesh label. Each label sets `magnetic` to a relative
+permeability or an isotropic B–H table in SI and sets `conductivity` in S/m.
+Relative permeability one excludes the label from the magnetic space, and
+zero conductivity excludes it from the current space. A magnet–air interface
+uses discontinuous HDiv traces and their charge jumps. The current space
+enforces zero wall flux and includes independent currents around handles.
+
+Pass `TimeStep` in seconds and set `Backend="cpu"`. Set `InitialH` and
+`InitialA` for the initial zero-current magnetic equilibrium. Within the
+caller's `ngsolve.TaskManager()` region, call
+`Advance(AppliedH, AppliedA)` for each step. Both arguments are real vector
+fields. `AppliedH` has units A/m and `AppliedA` has units T·m. Supply
+consistent fields for the same excitation. The current load uses the
+difference of the applied vector potential between consecutive steps.
+
+The fixed-geometry BDF1 solver reuses the inductance, demagnetizing operator
+and reciprocal coupling. A step returns the NGSolve magnetization and current
+fields, weak residual diagnostics and a discrete energy audit. Set
+`MagneticFluxDensity=True` to recover B in the magnetic regions. The reported
+dissipation includes the Joule loss and the backward-Euler energy defect.
+Use `SaveTransientArtifact` to save the numerical receipt.

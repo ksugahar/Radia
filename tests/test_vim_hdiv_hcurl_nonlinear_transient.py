@@ -1,184 +1,48 @@
-from __future__ import annotations
+"""Guards: nonlinear DC equivalence, plateau saturation and tangent reuse."""
 
+import ngsolve as ng
 import numpy as np
 import pytest
 
-from radia import MU0
-from radia.vim import (
-    AssembleHybridVIM,
-    CoupleHybridVIMWithHDivMMM,
-    MagnetizationBasis,
-    SampledCurrentBasis,
-    SolveHDivHCurlNonlinearTransient,
-    SolveHDivHCurlTransient,
-)
+import radia
+from radia.vim import PrepareHDivTransientEddy
+from tests.test_vim_hdiv_hcurl_transient import _mesh
 
 
-def _system():
-    current = SampledCurrentBasis(
-        points=np.asarray([[0.1, 0.0, 0.0], [0.2, 0.0, 0.0]]),
-        weights=np.asarray([1.0e-3, 1.0e-3]),
-        modes=np.asarray([[[1.0, 0.0, 0.0], [1.0, 0.0, 0.0]]]),
-        kind="volume",
-        names=("volume",),
-    )
-    magnetization = MagnetizationBasis(
-        points=np.asarray([[0.0, 0.0, 0.0]]),
-        weights=np.asarray([1.0e-3]),
-        magnetization_modes=np.asarray([[[0.0, 0.0, 1.0]]]),
-        names=("magnet",),
-    )
-    eddy = AssembleHybridVIM(current, sigma=1.0e6, kernel_epsilon=1.0e-3)
-    return CoupleHybridVIMWithHDivMMM(
-        magnetization,
-        eddy,
-        (current,),
-        magnetic_operator=np.asarray([[2.0]]),
-        mu=1.0,
-        kernel_epsilon=1.0e-3,
-    )
+pytestmark = pytest.mark.usefixtures("ngsolve_taskmanager")
 
 
-def _linear_bh(mu_r: float = 2.0):
-    return np.asarray(
-        [
-            [0.0, 0.0],
-            [1.0, MU0 * mu_r],
-            [10.0, 10.0 * MU0 * mu_r],
-        ]
-    )
+def test_held_mixed_material_drive_matches_dc():
+    mesh = _mesh()
+    h = np.array([0., .5, 1., 2., 5., 40.])
+    table = np.column_stack((h, radia.MU0 * (h + np.minimum(1.5*h, 3.))))
+    laws = {"inner": table, "outer": 2.}
+    materials = {name: {"magnetic": law, "conductivity": 2e6 if name == "inner" else 0.}
+                 for name, law in laws.items()}
+    applied = ng.CF((0., 0., 1.))
+    owner = PrepareHDivTransientEddy(mesh, materials, TimeStep=.1, Backend="cpu", InitialH=applied)
+    result = owner.Advance(applied, (0., 0., 0.), Tolerance=1e-8)
+    reference = radia.Solve(mesh, bh_table=laws, H_ext=applied, order=1, nl_tol=1e-8)
+    np.testing.assert_allclose(result["m"], reference["gfM"].vec.FV().NumPy(), atol=1e-7, rtol=1e-5)
+    assert np.linalg.norm(result["j"]) < 1e-7
+    assert abs(ng.Integrate(ng.InnerProduct(result["J"], result["J"]), mesh,
+                            definedon=mesh.Materials("outer"))) < 1e-14
 
 
-def _rectangular_coupling_system():
-    current = SampledCurrentBasis(
-        points=np.asarray([[0.1, 0.0, 0.0], [0.2, 0.0, 0.0]]),
-        weights=np.asarray([1.0e-3, 1.0e-3]),
-        modes=np.asarray([[[1.0, 0.0, 0.0], [1.0, 0.0, 0.0]]]),
-        kind="volume",
-        names=("volume",),
-    )
-    magnetization = MagnetizationBasis(
-        points=np.asarray([[0.0, 0.0, 0.0]]),
-        weights=np.asarray([1.0e-3]),
-        magnetization_modes=np.asarray(
-            [[[0.0, 0.0, 1.0]], [[1.0, 0.0, 0.0]]]
-        ),
-        names=("magnet_z", "magnet_x"),
-    )
-    eddy = AssembleHybridVIM(current, sigma=1.0e6, kernel_epsilon=1.0e-3)
-    return CoupleHybridVIMWithHDivMMM(
-        magnetization,
-        eddy,
-        (current,),
-        magnetic_operator=np.eye(2),
-        mu=1.0,
-        kernel_epsilon=1.0e-3,
-    )
-
-
-def test_nonlinear_driver_accepts_rectangular_magnetic_eddy_coupling():
-    result = SolveHDivHCurlNonlinearTransient(
-        _rectangular_coupling_system(),
-        [0.0, 1.0e-3],
-        bh_curve=_linear_bh(),
-        demag_operator=np.eye(2),
-        magnetic_rhs=np.asarray([1.0, 0.0]),
-        mu=1.0,
-        residual_tolerance=1.0e-10,
-    )
-
-    assert result["all_steps_converged"]
-    assert result["final_magnetization"].shape == (2,)
-    assert result["final_eddy"].shape == (1,)
-
-
-def test_linear_bh_matches_existing_transient_driver():
-    system = _system()
-    times = [0.0, 1.0e-3, 2.0e-3]
-    demag = np.asarray([[1.999]])
-    linear = SolveHDivHCurlTransient(
-        system,
-        times,
-        magnetic_operator=np.asarray([[2.0]]),
-        magnetic_rhs=np.asarray([1.0]),
-        mu=1.0,
-    )
-    nonlinear = SolveHDivHCurlNonlinearTransient(
-        system,
-        times,
-        bh_curve=_linear_bh(),
-        demag_operator=demag,
-        magnetic_rhs=np.asarray([1.0]),
-        mu=1.0,
-        residual_tolerance=1.0e-10,
-    )
-
-    assert nonlinear["all_steps_converged"]
-    assert nonlinear["all_energy_steps_balanced"]
-    assert nonlinear["final_magnetization"] == pytest.approx(
-        linear["final_magnetization"], rel=1.0e-8, abs=1.0e-12
-    )
-    assert nonlinear["final_eddy"] == pytest.approx(
-        linear["final_eddy"], rel=1.0e-8, abs=1.0e-12
-    )
-
-
-def test_saturating_bh_runs_coupled_newton_and_changes_response():
-    system = _system()
-    times = [0.0, 1.0e-3, 2.0e-3, 3.0e-3]
-    linear = SolveHDivHCurlNonlinearTransient(
-        system,
-        times,
-        bh_curve=_linear_bh(mu_r=20.0),
-        demag_operator=np.asarray([[1.0]]),
-        magnetic_rhs=lambda _step, time_s, _previous: np.asarray([200.0 * time_s]),
-        mu=1.0,
-        residual_tolerance=1.0e-9,
-    )
-    saturating = SolveHDivHCurlNonlinearTransient(
-        system,
-        times,
-        bh_curve=np.asarray(
-            [
-                [0.0, 0.0],
-                [0.1, MU0 * 2.0],
-                [1.0, MU0 * 2.5],
-                [10.0, MU0 * 3.0],
-            ]
-        ),
-        demag_operator=np.asarray([[1.0]]),
-        magnetic_rhs=lambda _step, time_s, _previous: np.asarray([200.0 * time_s]),
-        mu=1.0,
-        residual_tolerance=1.0e-9,
-    )
-
-    assert saturating["all_steps_converged"]
-    assert saturating["all_energy_steps_balanced"]
-    assert saturating["max_nonlinear_iterations"] >= 2
-    assert not np.allclose(
-        saturating["final_magnetization"], linear["final_magnetization"]
-    )
-    assert all(state["joule_loss_w"] >= -1.0e-12 for state in saturating["states"])
-
-
-def test_nonlinear_driver_requires_demag_contract():
-    with pytest.raises(ValueError, match="demag_operator"):
-        SolveHDivHCurlNonlinearTransient(
-            _system(),
-            [0.0, 1.0e-3],
-            bh_curve=_linear_bh(),
-            magnetic_rhs=np.asarray([1.0]),
-            mu=1.0,
-        )
-
-
-def test_nonlinear_driver_rejects_nonmonotone_bh():
-    with pytest.raises(ValueError, match="strictly increasing"):
-        SolveHDivHCurlNonlinearTransient(
-            _system(),
-            [0.0, 1.0e-3],
-            bh_curve=np.asarray([[0.0, 0.0], [1.0, 2.0], [2.0, 1.0]]),
-            demag_operator=np.asarray([[1.0]]),
-            magnetic_rhs=np.asarray([1.0]),
-            mu=1.0,
-        )
+def test_chord_and_fresh_tangents_agree_through_reversal():
+    mesh = _mesh()
+    h = np.array([0., .5, 1., 2., 5., 40.])
+    table = np.column_stack((h, radia.MU0 * (h + np.minimum(1.5*h, 3.))))
+    materials = {"inner": {"magnetic": table, "conductivity": 2e6},
+                 "outer": {"magnetic": 2., "conductivity": 0.}}
+    owners = [PrepareHDivTransientEddy(mesh, materials, TimeStep=.2, Backend="cpu") for _ in range(2)]
+    for amplitude in (1., 5., 5.001, -5.):
+        field_a = (-radia.MU0 * amplitude * ng.y, radia.MU0 * amplitude * ng.x, 0.)
+        left, right = [owner.Advance((0., 0., amplitude), field_a, TangentReuse=reuse,
+                                     InputJump=amplitude < 0)
+                       for owner, reuse in zip(owners, (True, False))]
+        np.testing.assert_allclose(left["m"], right["m"], atol=2e-6, rtol=5e-6)
+        np.testing.assert_allclose(left["j"], right["j"], atol=2e-6, rtol=5e-6)
+        assert left["magnetic_relative_residual"] < 1e-6
+        assert right["magnetic_relative_residual"] < 1e-6
+        assert left["magnetic_solver"]["tangent_assemblies"] <= right["magnetic_solver"]["tangent_assemblies"]
