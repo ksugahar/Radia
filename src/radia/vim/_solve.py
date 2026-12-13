@@ -330,6 +330,11 @@ def _configure_cpp_mass(H, mass, n_face):
         H.configure_mass_matrix_ngsolve(mass)
 
 
+def _uses_hdiv_cone_solver(solver, preconditioner, compensated_memory_mb, continuation, cg_x0, warmstart):
+    return (solver == "energy-newton" and preconditioner in ("auto", "mass-riesz")
+            and not compensated_memory_mb and continuation == 1
+            and not cg_x0 and warmstart in ("none", "picard"))
+
 def _geometry_mass_apply(H, vector):
     """Apply the immutable NGSolve HDiv mass through the persistent C++ operator."""
     return np.asarray(H.apply_configured_geometry_mass(_f64(vector)), dtype=float)
@@ -721,10 +726,18 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
     if (mu_r is None) == (bh_table is None):
         raise ValueError("radia.Solve: provide EXACTLY ONE of mu_r (linear) or bh_table (nonlinear)")
     bh_falling_magnetization = None
+    cone_route = _uses_hdiv_cone_solver(nonlinear_solver, preconditioner, newton_compensated_memory_mb,
+                                        newton_continuation, newton_cg_x0, newton_warmstart)
     if bh_table is not None:
-        _validate_bh_table(bh_table)
-        bh_falling_magnetization = _bh_table_falling_magnetization(
-            bh_table, inverse=nonlinear_solver != "forward-newton")
+        nonlinear_tables = bh_table
+        if isinstance(bh_table, dict) and any(np.ndim(value) == 0 for value in bh_table.values()):
+            if not cone_route or newton_warmstart == "picard":
+                raise ValueError("Mixed linear and B-H regions require the constrained energy solver without a Picard warm start")
+            nonlinear_tables = {name: value for name, value in bh_table.items() if np.ndim(value) != 0}
+        if not isinstance(nonlinear_tables, dict) or nonlinear_tables:
+            _validate_bh_table(nonlinear_tables)
+            bh_falling_magnetization = _bh_table_falling_magnetization(
+                nonlinear_tables, inverse=nonlinear_solver != "forward-newton")
 
     # AUTO-MATCH: a CURVED mesh (mesh.GetCurveOrder()>=2) needs a Gram built on the SAME curved geometry as
     # B/M_mass, else N=B^T G B (straight Gram) is geometry-inconsistent and the demag DRIFTS with geometry order
@@ -1013,6 +1026,12 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
             build_timings=dict(charge_build_timings))
     t_after_demag_probe = time.perf_counter()
 
+    cone_route = _uses_hdiv_cone_solver(nonlinear_solver, preconditioner_requested, newton_compensated_memory_mb,
+                                        newton_continuation, newton_cg_x0, newton_warmstart)
+    if bh_table is not None and cone_route:
+        preconditioner = "mass-riesz"
+        if preconditioner_requested == "auto":
+            preconditioner_policy = "auto:constrained-energy-mass-riesz"
     t_solve = time.perf_counter()
     _clear_cpp_solve_timings()
     _clear_nonlinear_solve_stats()
@@ -1075,15 +1094,23 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
                 m0, warm_iters = _solve_nonlinear_picard_mass_riesz_cpp(
                     mesh, fes, bh_table, H, n_face, h_ext, tol, maxit,
                     min(nl_maxit, 8), max(nl_tol, 5e-3), require_convergence=False)
-            m, iters = _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext,
-                                                   tol, maxit, nl_maxit, nl_tol, m0=m0,
-                                                   inner_tol=newton_inner_tol,
-                                                   warmstart=newton_warmstart,
-                                                   continuation_steps=newton_continuation,
-                                                   tangent_reuse=newton_tangent_reuse,
-                                                   cg_x0=bool(newton_cg_x0),
-                                                   inner_preconditioner=preconditioner,
-                                                   compensated_memory_mb=newton_compensated_memory_mb)
+            if cone_route:
+                from ._hdiv_material_operator import _solve_hdiv_cone
+
+                m, iters, cone_stats = _solve_hdiv_cone(
+                    fes, bh_table, H, _geometry_mass_apply(H, h_ext), tol, maxit, nl_tol, nl_maxit,
+                    initial=m0, tangent_reuse=newton_tangent_reuse)
+                _capture_nonlinear_solve_stats(cone_stats)
+            else:
+                m, iters = _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext,
+                                                       tol, maxit, nl_maxit, nl_tol, m0=m0,
+                                                       inner_tol=newton_inner_tol,
+                                                       warmstart=newton_warmstart,
+                                                       continuation_steps=newton_continuation,
+                                                       tangent_reuse=newton_tangent_reuse,
+                                                       cg_x0=bool(newton_cg_x0),
+                                                       inner_preconditioner=preconditioner,
+                                                       compensated_memory_mb=newton_compensated_memory_mb)
             iters = int(warm_iters) + int(iters)
             solver_used = "energy-newton-cpp"
             if _LAST_NONLINEAR_SOLVE_STATS.get("nonlinear_tangent_diagonal_used"):
