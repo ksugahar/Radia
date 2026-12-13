@@ -273,16 +273,8 @@ class _PlanarEnergy:
                 if rebuild:
                     self.mass.Assemble()
                     assemblies += 1
-                direction = body._solve_mass_preconditioned_tangent(
+                direction, change_demag = body._solve_mass_preconditioned_tangent(
                     self.mass.mat if rebuild else None, residual)
-                change_demag = body.apply_demag(direction)
-                vector = self.mass.mat.CreateRowVector()
-                vector.FV().NumPy()[:] = direction
-                image = self.mass.mat.CreateColVector()
-                self.mass.mat.Mult(vector, image)
-                error = np.linalg.norm(change_demag + image.FV().NumPy() - residual)
-                if not np.isfinite(error) or error > 1e-6 * np.linalg.norm(residual):
-                    raise RuntimeError("Planar cone tangent solve exceeded the true residual limit")
 
                 def trial_energy(trial):
                     nonlocal trial_force
