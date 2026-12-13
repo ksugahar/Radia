@@ -28,7 +28,7 @@ def test_hdiv_host_build_uses_installed_ngsolve_and_exact_pip_cuda(tmp_path, mon
         configs[package] = p
     monkeypatch.setattr(b, "installed_config", lambda package, name: configs[package])
     monkeypatch.setattr(b.platform, "system", lambda: "Linux")
-    monkeypatch.setattr(b, "cuda_libraries", lambda *a: {n: str(tmp_path / "pip" / (n + ".so")) for n in ("cudart", "cublas", "cusolver")})
+    monkeypatch.setattr(b, "cuda_libraries", lambda *a: {n: str(tmp_path / "pip" / (n + ".so")) for n in ("cudart", "cublas", "cusolver", "cufft")})
     import shutil
     monkeypatch.setattr(shutil, "which", lambda name: "/fixture/cmake")
     out = tmp_path / "out"; out.mkdir(); binary = out / "_hdiv_cuda.so"
@@ -57,7 +57,7 @@ def test_hdiv_host_build_uses_installed_ngsolve_and_exact_pip_cuda(tmp_path, mon
     assert "-DPython3_EXECUTABLE=" + Path(sys.executable).as_posix() in configure
     assert "-DNGSolve_DIR=" + configs["ngsolve-radia"].parent.as_posix() in configure
     assert "-DNetgen_DIR=" + configs["netgen-mesher-radia"].parent.as_posix() in configure
-    assert all("-DRADIA_" + name.upper() + "=" + (tmp_path / "pip" / (name + ".so")).as_posix() in configure for name in ("cudart", "cublas", "cusolver"))
+    assert all("-DRADIA_" + name.upper() + "=" + (tmp_path / "pip" / (name + ".so")).as_posix() in configure for name in ("cudart", "cublas", "cusolver", "cufft"))
     assert compile_host[-2:] == ["--parallel", "2"]
     assert not any("matlab" in word.lower() or "radia-simulink" in word for command in commands for word in command)
     assert set(json.loads((out / "hdiv-sdk-private.json").read_text())) == {str(p) for p in configs.values()}

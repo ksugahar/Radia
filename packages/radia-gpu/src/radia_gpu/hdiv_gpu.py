@@ -9,7 +9,7 @@ operator is uploaded.
 """
 from __future__ import annotations
 
-__all__ = ["PreparedHDivLinear", "PreparedHDivNonlinear", "PrepareHDivDeviceSetup"]
+__all__ = ["PreparedHDivLinear", "PreparedHDivNonlinear", "PrepareHDivDeviceSetup", "LatticeChargeGram"]
 
 import base64
 from importlib import metadata
@@ -1460,3 +1460,30 @@ def PrepareHDivDeviceSetup(mesh_path, *, backend, label_contract, mesh_check_rec
                 evaluation_tables=setup["evaluation_tables"], charge_gram=setup["charge_gram"],
                 material_budget=setup["material_budget"], rhs_operator=setup["rhs_operator"],
                 mean_operator=setup["mean_operator"])
+
+
+def LatticeChargeGram(fes, *, ByteLimit):
+    """Prepare the CUDA Cartesian HEX Gram from Radia charge coordinates."""
+    import numpy as np
+    from radia.vim._lattice import _canonical_geometry, _prepare_lattice
+    from radia.vim._vim import _g01
+    from .gpu import _native
+
+    basis, lattice, _, padded, indices, weights, rule = _prepare_lattice(fes, ByteLimit)
+    staged = _canonical_geometry(lattice.pitch, padded)
+    quadrature = np.ascontiguousarray(np.concatenate([
+        np.column_stack((np.full(count, index), *_g01(count)))
+        for index, count in enumerate((
+            rule["glout_n"], rule["glin_n"], rule["glpair_n"], rule["glpair_affine_n"],
+            rule["glnear_n"], rule["glin_self_n"],
+        ))
+    ])).ravel()
+    terms = np.asarray(indices, dtype=np.int32)
+    anchors = np.ravel_multi_index(terms[:, 2:].T, padded)
+    scatter = np.column_stack((terms[:, :2], anchors)).astype(np.int32)
+    operator = _native("_hdiv_cuda")._LatticeChargeGram(
+        padded, basis["B"].shape[0], ByteLimit, staged["cell_nodes"], staged["face_nodes"],
+        staged["host"], staged["kind"], staged["expo"], quadrature, scatter,
+        np.asarray(weights, dtype=np.float64),
+    )
+    return basis["B"], operator, basis["M_mass"]

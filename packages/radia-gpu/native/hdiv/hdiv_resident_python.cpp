@@ -221,6 +221,60 @@ static py::dict publishNewton(const NewtonResult& result){
     py::list history;for(const auto& s:result.history){py::dict row;row["relative_residual"]=s.residual;row["energy"]=s.energy;row["alpha"]=s.alpha;row["linear_relative_residual"]=s.linearResidual;row["linear_iterations"]=s.linearIterations;row["backtracks"]=s.backtracks;row["original_residual_certified"]=s.residualCertified;history.append(row);}out["history"]=history;return out;
 }
 PYBIND11_MODULE(_hdiv_cuda,m) {
+    py::class_<LatticeChargeOperator, std::shared_ptr<LatticeChargeOperator>>(m, "_LatticeChargeGram")
+        .def(py::init([](py::tuple padded, std::size_t count, std::size_t budget,
+                         Array<double> cells, Array<double> faces, Array<int> host,
+                         Array<int> kind, Array<int> expo, Array<double> rules,
+                         Array<int> indices, Array<double> values) {
+            if (padded.size() != 3 || indices.ndim() != 2 || indices.shape(1) != 3 ||
+                values.ndim() != 1 || values.size() != indices.shape(0))
+                throw py::value_error("Invalid lattice dimensions or scatter shape");
+            std::array<int, 3> dimensions{
+                padded[0].cast<int>(), padded[1].cast<int>(), padded[2].cast<int>()};
+            std::size_t bytes = 0;
+            FlatInput input;
+            input.family = "hex";
+            input.cells = snapshot(cells, bytes);
+            input.faces = snapshot(faces, bytes);
+            input.host = snapshot(host, bytes);
+            input.kind = snapshot(kind, bytes);
+            input.expo = snapshot(expo, bytes);
+            input.hexRules = snapshot(rules, bytes);
+            input.hexBands = {1., 1., 0., 0., 0., 0.};
+            radia_hmatrix_cuda::HostVector<LatticeWeight> weights;
+            if (std::size_t(values.size()) > (hostSnapshotBudget - bytes) / sizeof(LatticeWeight))
+                throw py::value_error("Resident lattice scatter budget exceeded");
+            weights.reserve(values.size());
+            for (py::ssize_t i = 0; i < values.size(); ++i) {
+                const auto* entry = indices.data(i, 0);
+                if (entry[0] < 0 || entry[1] < 0 || entry[2] < 0)
+                    throw py::value_error("Negative lattice scatter index");
+                weights.push_back({std::size_t(entry[0]), std::size_t(entry[1]),
+                                   std::size_t(entry[2]), values.data()[i]});
+            }
+            py::gil_scoped_release release;
+            return createLatticeCharge(input, dimensions, count, weights, budget);
+        }))
+        .def("matvec_sym", [](LatticeChargeOperator& self, Array<double> x) {
+            std::size_t bytes = 0;
+            const auto values = snapshot(x, bytes);
+            radia_hmatrix_cuda::HostVector<double> result;
+            { py::gil_scoped_release release; result = self.apply(values); }
+            py::array_t<double> y(result.size());
+            std::copy(result.begin(), result.end(), y.mutable_data());
+            return y;
+        }, py::arg("x").noconvert())
+        .def("setup_transfers", [](const LatticeChargeOperator& self) {
+            py::list result;
+            for (const auto& transfer : self.transfers()) {
+                py::dict item;
+                item["payload"] = transfer.payload;
+                item["direction"] = transfer.direction;
+                item["bytes"] = transfer.bytes;
+                result.append(item);
+            }
+            return result;
+        });
     registerMaterialStaging(m);
     py::class_<radia_hdiv_bh::MaterialOperator,std::shared_ptr<radia_hdiv_bh::MaterialOperator>>(m,"_ResidentBHMaterial")
       .def_static("from_flat_tables",&constructFlatMaterial,py::arg("tables"),py::arg("dofs"),py::arg("law"),py::arg("backend"),

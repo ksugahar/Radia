@@ -176,7 +176,7 @@ def test_hdiv_host_cmake_values_do_not_reinterpret_windows_path_escapes(tmp_path
     expected = {"CMAKE_CXX_COMPILER": compiler, "NGSolve_DIR": sdk, "Netgen_DIR": sdk,
                 "Python3_EXECUTABLE": Path(sys.executable), "RADIA_PYBIND_INCLUDE": sdk,
                 "RADIA_CUDA_OBJECT": out / "hdiv.obj", "RADIA_OUTPUT": out,
-                **{"RADIA_"+name.upper():cuda / "lib/x64" / (name+".lib") for name in ("cudart","cublas","cusolver")}}
+                **{"RADIA_"+name.upper():cuda / "lib/x64" / (name+".lib") for name in ("cudart","cublas","cusolver","cufft")}}
     values = dict(arg[2:].split("=",1) for arg in commands[0] if isinstance(arg,str) and arg.startswith("-D"))
     for key,path in expected.items():
         assert values[key] == path.as_posix() and "\\" not in values[key], (key,values[key],path)

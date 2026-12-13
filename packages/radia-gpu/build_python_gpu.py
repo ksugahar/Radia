@@ -245,14 +245,14 @@ def companion_dependencies():
 def cuda_libraries(cuda, windows):
     if windows:
         return {name: str(cuda / "lib/x64" / (name + ".lib"))
-                for name in ("cudart", "cublas", "cusolver")}
+                for name in ("cudart", "cublas", "cusolver", "cufft")}
     import importlib.util
     spec = importlib.util.spec_from_file_location("radia_build_runtime", ROOT / "packages/radia-gpu/src/radia_gpu/_cuda_runtime.py")
     runtime = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(runtime)
     libraries = runtime._library_paths(runtime._pins(companion_dependencies()))
     return {key: libraries[name]["path"] for key, name in
-            [("cudart", "libcudart.so.12"), ("cublas", "libcublas.so.12"), ("cusolver", "libcusolver.so.11")]}
+            [("cudart", "libcudart.so.12"), ("cublas", "libcublas.so.12"), ("cusolver", "libcusolver.so.11"), ("cufft", "libcufft.so.11")]}
 
 
 def hdiv_source_hashes():
@@ -412,7 +412,7 @@ def main():
         if windows:
             cuda_command += ["-Xcompiler", "/MD"]
         if module == "_hdiv_cuda":
-            cuda_command += ["--fmad=false"]
+            cuda_command += ["--fmad=false", "-DRADIA_PYTHON_LATTICE_FFT"]
         if module in ("_fem_cuda", "_peec_fin_cuda"):
             # Preserve the arithmetic grouping of the CPU reference kernels.
             cuda_command += ["--fmad=false"]

@@ -11,6 +11,9 @@
 #include <mutex>
 #include <sstream>
 #include <atomic>
+#ifdef RADIA_PYTHON_LATTICE_FFT
+#include <cufft.h>
+#endif
 namespace radia_hdiv_python {
 NewtonResult nonlinearBridge(radia_hmatrix_cuda::Resident&,radia_hdiv_bh::MaterialOperator&,const radia_hmatrix_cuda::HostVector<double>&,const radia_hmatrix_cuda::HostVector<double>&,const NewtonOptions&);
 LinearResult linearBridge(radia_hmatrix_cuda::Resident&,radia_hdiv_bh::MassOperator&,const radia_hmatrix_cuda::HostVector<double>&,const LinearOptions&);
@@ -313,6 +316,265 @@ radia_hmatrix_cuda::HostVector<double> flatDiagnosticEntries(const FlatInput& in
     if(input.host.empty())throw std::invalid_argument("Flat diagnostic entries require charges");
     return radia_hmatrix_cuda::flatDiagnosticEntries(flatBlock(input),rows,cols);
 }
+#ifdef RADIA_PYTHON_LATTICE_FFT
+namespace {
+using namespace radia_hmatrix_cuda;
+constexpr int latticeChannels = 20;
+constexpr int latticePairs = latticeChannels * (latticeChannels + 1) / 2;
+constexpr int latticeThreads = 128;
+
+void checkFft(cufftResult status, const char* operation)
+{
+    if (status != CUFFT_SUCCESS)
+        throw std::runtime_error(std::string(operation) + ": cuFFT status " + std::to_string(status));
+}
+
+struct LatticeStream {
+    cudaStream_t value = nullptr;
+    ~LatticeStream() { if (value) cudaStreamDestroy(value); }
+};
+
+struct LatticePlan {
+    cufftHandle value = 0;
+    ~LatticePlan() { if (value) cufftDestroy(value); }
+
+    std::size_t create(const std::array<int, 3>& dimensions, cufftType type)
+    {
+        checkFft(cufftCreate(&value), "create lattice plan");
+        checkFft(cufftSetAutoAllocation(value, 0), "disable cuFFT allocation");
+        std::size_t bytes = 0;
+        checkFft(cufftMakePlan3d(value, dimensions[0], dimensions[1], dimensions[2], type, &bytes),
+                 "plan lattice transform");
+        return bytes;
+    }
+};
+
+__global__ void latticeWork(HexWork* work, std::size_t width,
+                            int first, int second, int blockSize)
+{
+    const auto i = std::size_t(blockIdx.x) * blockDim.x + threadIdx.x;
+    if (i >= width) return;
+    const auto offset = std::size_t(2) * blockSize * i;
+    work[2 * i] = {first, second + int(i), 0, offset};
+    work[2 * i + 1] = {second + int(i), first, 0, offset + blockSize};
+}
+
+__global__ void latticeCoefficient(const double* directed, double* result, std::size_t width,
+                                   int a, int b, int aCount, int bCount, const int* invalid)
+{
+    const auto i = std::size_t(blockIdx.x) * blockDim.x + threadIdx.x;
+    if (i >= width) return;
+    const auto stride = aCount * bCount;
+    const double* block = directed + 2 * stride * i;
+    const double value = 0.5 * (block[a * bCount + b] + block[stride + b * aCount + a]);
+    result[i] = *invalid == 0 ? value : 0.;
+}
+
+__host__ __device__ int latticePair(int a, int b)
+{
+    return a * latticeChannels - a * (a + 1) / 2 + b;
+}
+
+__global__ void latticeScatter(const LatticeWeight* weight, std::size_t size, std::size_t width,
+                               int channel, const double* charges, double* real)
+{
+    const auto i = std::size_t(blockIdx.x) * blockDim.x + threadIdx.x;
+    if (i < size && weight[i].channel == std::size_t(channel))
+        atomicAdd(real + weight[i].index, weight[i].value * charges[weight[i].charge]);
+}
+
+__global__ void latticeGather(const LatticeWeight* weight, std::size_t size, std::size_t width,
+                              int channel, const double* real, double* output)
+{
+    const auto i = std::size_t(blockIdx.x) * blockDim.x + threadIdx.x;
+    if (i < size && weight[i].channel == std::size_t(channel))
+        atomicAdd(output + weight[i].charge, weight[i].value * (real[weight[i].index] / double(width)));
+}
+
+__global__ void latticeMultiply(std::size_t frequencies, const cufftDoubleComplex* symbol,
+                                const cufftDoubleComplex* input, cufftDoubleComplex* output)
+{
+    const auto i = std::size_t(blockIdx.x) * blockDim.x + threadIdx.x;
+    if (i >= frequencies * latticeChannels) return;
+    const int a = int(i / frequencies);
+    const auto k = i % frequencies;
+    cufftDoubleComplex sum{};
+    for (int b = 0; b < latticeChannels; ++b) {
+        const int pair = a <= b ? latticePair(a, b) : latticePair(b, a);
+        auto kernel = symbol[pair * frequencies + k];
+        if (b < a) kernel.y = -kernel.y;
+        const auto x = input[b * frequencies + k];
+        sum.x += kernel.x * x.x - kernel.y * x.y;
+        sum.y += kernel.x * x.y + kernel.y * x.x;
+    }
+    output[i] = sum;
+}
+
+class CudaLatticeCharge final : public LatticeChargeOperator {
+    LatticeStream stream;
+    Buffer<unsigned char> workspace;
+    LatticePlan forward, backward;
+    Buffer<LatticeWeight> scatter;
+    Buffer<double> real, charges, result;
+    Buffer<cufftDoubleComplex> symbol, input, output;
+    std::vector<Transfer> ledger;
+    std::mutex mutex;
+    std::size_t width = 1, frequencies = 0, number;
+    int device = 0;
+
+    static unsigned blocks(std::size_t n)
+    {
+        return unsigned((n + latticeThreads - 1) / latticeThreads);
+    }
+
+public:
+    CudaLatticeCharge(const FlatBlock& block, const std::array<int, 3>& dimensions,
+                      std::size_t count, const HostVector<LatticeWeight>& weights,
+                      std::size_t budget)
+        : number(count)
+    {
+        check(cudaGetDevice(&device));
+        for (int n : dimensions) {
+            if (n <= 0 || n % 2 == 0) throw std::invalid_argument("Invalid padded lattice dimensions");
+            width = checkedProduct(width, std::size_t(n));
+        }
+        if (width > std::size_t(INT_MAX) / 20 || !number || weights.empty() ||
+            block.cellCount() != width || block.faceCount() != 3 * width ||
+            block.charges() != latticeChannels * width)
+            throw std::invalid_argument("Invalid canonical lattice HEX payload");
+        for (const auto& w : weights) {
+            if (w.channel >= latticeChannels || w.charge >= number || w.index >= width ||
+                !std::isfinite(w.value))
+                throw std::invalid_argument("Invalid lattice scatter term");
+        }
+        frequencies = (width / dimensions[2]) * (dimensions[2] / 2 + 1);
+        const auto complexBytes = checkedProduct((latticePairs + 2 * latticeChannels) * frequencies,
+                                                 sizeof(cufftDoubleComplex));
+        auto base = flatSum(complexBytes, checkedProduct(flatSum(width, checkedProduct(2, number)), sizeof(double)));
+        base = flatSum(base, checkedProduct(weights.size(), sizeof(LatticeWeight)));
+        // The canonical HEX host tables include the native outer far quadrature.
+        const auto nOut = block.ruleOut.size();
+        const auto outPoints = checkedProduct(checkedProduct(nOut, nOut), nOut);
+        auto staging = checkedProduct(width, flatSum(4096, checkedProduct(128, outPoints)));
+        const auto nPair = std::max(block.rulePair.size(), block.rulePairAffine.size());
+        const auto nNear = block.ruleNear.size();
+        const auto stride = std::max({outPoints * 24, nPair * nPair * nPair * 28,
+                                      std::size_t(hexGradedCoeff(1)) + nNear * nNear * nNear * 16});
+        constexpr unsigned workers = 128;
+        staging = flatSum(staging, checkedProduct(stride * workers, sizeof(double)));
+        staging = flatSum(staging, checkedProduct(width, 128 * sizeof(double) + 2 * sizeof(HexWork)));
+
+        const auto planned = flatSum(base, staging);
+        if (planned > budget) throw std::runtime_error("Lattice FFT exceeds its setup byte budget");
+        flatReserve(planned, "Lattice FFT exceeds the GPU reserve");
+        check(cudaStreamCreateWithFlags(&stream.value, cudaStreamNonBlocking));
+        const auto forwardBytes = forward.create(dimensions, CUFFT_D2Z);
+        const auto backwardBytes = backward.create(dimensions, CUFFT_Z2D);
+        const auto temporary = std::max(forwardBytes, backwardBytes);
+        if (flatSum(planned, temporary) > budget)
+            throw std::runtime_error("Lattice FFT plan workspace exceeds its setup byte budget");
+        flatReserve(flatSum(planned, temporary), "Lattice FFT workspace exceeds the GPU reserve");
+        workspace.allocate(temporary);
+        for (auto handle : {forward.value, backward.value}) {
+            checkFft(cufftSetStream(handle, stream.value), "bind lattice FFT stream");
+            checkFft(cufftSetWorkArea(handle, workspace.data), "bind lattice FFT workspace");
+        }
+        scatter.upload(weights);
+        ledger.push_back({"lattice_scatter", "H2D", weights.size() * sizeof(LatticeWeight)});
+        real.allocate(width);
+        charges.allocate(number);
+        result.allocate(number);
+        symbol.allocate(latticePairs * frequencies);
+        input.allocate(latticeChannels * frequencies);
+        output.allocate(latticeChannels * frequencies);
+
+        HexPrepared prepared;
+        std::size_t launches = 0;
+        int invalid = 0;
+        auto record = [this](const char* payload, const char* direction, std::size_t bytes) {
+            ledger.push_back({payload, direction, bytes});
+        };
+        prepared.prepareHosts(block, stream.value, record, launches, invalid);
+        Buffer<HexWork> work;
+        Buffer<double> directed, scratch;
+        work.allocate(2 * width);
+        directed.allocate(128 * width);
+        scratch.allocate(workers * stride);
+        const int starts[] = {0, 8, 12, 16, 20};
+        for (int familyA = 0; familyA < 4; ++familyA) {
+            const int aCount = starts[familyA + 1] - starts[familyA];
+            for (int familyB = familyA; familyB < 4; ++familyB) {
+                const int bCount = starts[familyB + 1] - starts[familyB];
+                latticeWork<<<blocks(width), latticeThreads, 0, stream.value>>>(
+                    work.data, width, int(familyA * width), int(familyB * width), aCount * bCount);
+                check(cudaGetLastError());
+                hexBlocks<<<workers, hexThreads, 0, stream.value>>>(
+                    prepared.d, work.data, 0, 2 * width, scratch.data, stride,
+                    directed.data, prepared.invalid.data, nullptr);
+                check(cudaGetLastError());
+                for (int a = 0; a < aCount; ++a) {
+                    for (int b = familyA == familyB ? a : 0; b < bCount; ++b) {
+                        latticeCoefficient<<<blocks(width), latticeThreads, 0, stream.value>>>(
+                            directed.data, real.data, width, a, b, aCount, bCount, prepared.invalid.data);
+                        check(cudaGetLastError());
+                        const auto pair = latticePair(starts[familyA] + a, starts[familyB] + b);
+                        checkFft(cufftExecD2Z(forward.value, real.data, symbol.data + pair * frequencies),
+                                 "transform lattice coefficient");
+                    }
+                }
+                if (prepared.flag(stream.value, record, "lattice_generator_status"))
+                    throw std::runtime_error("CUDA HEX quadrature failed while generating the lattice symbol");
+            }
+        }
+    }
+
+    HostVector<double> apply(const HostVector<double>& x) override
+    {
+        std::lock_guard lock(mutex);
+        int current = -1;
+        check(cudaGetDevice(&current));
+        if (current != device) throw std::runtime_error("Lattice FFT belongs to another CUDA device");
+        if (x.size() != number || !std::all_of(x.begin(), x.end(), [](double v) { return std::isfinite(v); }))
+            throw std::invalid_argument("Invalid lattice charge vector");
+        HostVector<double> y(number);
+        const auto bytes = number * sizeof(double);
+        check(cudaMemcpyAsync(charges.data, x.data(), bytes, cudaMemcpyHostToDevice, stream.value));
+        for (int a = 0; a < latticeChannels; ++a) {
+            check(cudaMemsetAsync(real.data, 0, width * sizeof(double), stream.value));
+            latticeScatter<<<blocks(scatter.size), latticeThreads, 0, stream.value>>>(
+                scatter.data, scatter.size, width, a, charges.data, real.data);
+            check(cudaGetLastError());
+            checkFft(cufftExecD2Z(forward.value, real.data, input.data + a * frequencies),
+                     "transform lattice charges");
+        }
+        latticeMultiply<<<blocks(latticeChannels * frequencies), latticeThreads, 0, stream.value>>>(
+            frequencies, symbol.data, input.data, output.data);
+        check(cudaGetLastError());
+        check(cudaMemsetAsync(result.data, 0, bytes, stream.value));
+        for (int a = 0; a < latticeChannels; ++a) {
+            checkFft(cufftExecZ2D(backward.value, output.data + a * frequencies, real.data),
+                     "inverse lattice transform");
+            latticeGather<<<blocks(scatter.size), latticeThreads, 0, stream.value>>>(
+                scatter.data, scatter.size, width, a, real.data, result.data);
+            check(cudaGetLastError());
+        }
+        check(cudaMemcpyAsync(y.data(), result.data, bytes, cudaMemcpyDeviceToHost, stream.value));
+        check(cudaStreamSynchronize(stream.value));
+        return y;
+    }
+
+    std::vector<Transfer> transfers() const override { return ledger; }
+};
+}
+
+std::shared_ptr<LatticeChargeOperator> createLatticeCharge(
+    const FlatInput& input, const std::array<int, 3>& dimensions, std::size_t count,
+    const radia_hmatrix_cuda::HostVector<LatticeWeight>& weights, std::size_t budget)
+{
+    return std::make_shared<CudaLatticeCharge>(flatBlock(input), dimensions, count, weights, budget);
+}
+#endif
+
 std::shared_ptr<DeviceOperator> createFlat(const FlatInput& input,const ChargeMapInput& charges,const PointFmmActionInput* fmm) {
     const auto n=input.host.size();
     if(!n||!charges.dofs)throw std::invalid_argument("Unsupported bounded flat HDiv resident dimensions");
