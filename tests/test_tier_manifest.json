@@ -607,6 +607,7 @@
         "tests/test_kelvin_source.py",
         "tests/test_mkl_torch_coexistence.py",
         "tests/test_peec_oriented_box.py",
+        "tests/test_vim_hdiv_current_space.py",
         "tests/test_prima_export.py",
         "tests/coil_from_cad/test_predicate_boundaries.py",
         "tests/test_biot_savart.py",
@@ -947,7 +948,6 @@
       "paths": [
         "tests/test_flux_seeding.py",
         "tests/test_periodic_step_reuse.py",
-        "tests/test_vim_hdiv_current_space.py",
         "tests/test_curve_order_contract.py",
         "tests/test_cubit_mesh_quality.py",
         "tests/test_planar_eddy_direct_inverse.py",
