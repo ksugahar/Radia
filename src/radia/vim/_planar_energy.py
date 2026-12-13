@@ -68,8 +68,11 @@ class _PlanarMaterial:
 class _PlanarEnergy:
     """NGSolve quadrature assembly of the weak gradient and tangent."""
 
-    def __init__(self, fes, table):
+    def __init__(self, fes, table, *, quadrature_order=None):
         self.rule = _material_rule_space(fes)
+        if quadrature_order is not None and quadrature_order > self.rule.globalorder:
+            self.rule = ng.comp.IntegrationRuleSpace(fes.mesh, order=quadrature_order)
+        self.tangent_is_cached = False
         self.measure = ng.dx(intrules=self.rule.GetIntegrationRules())
         self.magnetization = ng.GridFunction(fes)
         self.samples = ng.GridFunction(ng.VectorValued(self.rule, dim=2))
@@ -120,7 +123,7 @@ class _PlanarEnergy:
         self.load.Assemble()
         return energy, self.load.vec.FV().NumPy().copy()
 
-    def solve(self, body, rhs, tol, maxit, initial=None, *, tangent_reuse=True):
+    def solve(self, body, rhs, tol, maxit, initial=None, *, tangent_reuse=True, dual_state=None, input_jump=True):
         """Solve the projected KKT equations by augmented Lagrangian Newton."""
         from ._solve import _energy_armijo_line_search, _refresh_energy_tangent
 
@@ -129,8 +132,14 @@ class _PlanarEnergy:
         state = np.zeros(body.ndof) if initial is None else np.array(initial, dtype=float, copy=True)
         if state.shape != (body.ndof,) or not np.isfinite(state).all():
             raise ValueError("Planar initial magnetization must match the HDiv space and be finite")
-        self.shift.fill(0.)
-        self.penalty_scale = 1.
+        if dual_state is None:
+            self.shift.fill(0.)
+            self.penalty_scale = 1.
+        else:
+            self.shift[:], self.penalty_scale = dual_state
+        carry_tangent = self.tangent_is_cached and tangent_reuse and not input_jump
+        tangent_ready = carry_tangent
+        self.tangent_is_cached = False
         scale = max(np.linalg.norm(rhs), np.finfo(float).tiny)
         iteration = 0
         assemblies = 0
@@ -147,11 +156,13 @@ class _PlanarEnergy:
                     break
                 if iteration >= maxit:
                     raise RuntimeError(f"Planar energy Newton exhausted {maxit} steps (residual {relative:.3g})")
-                rebuild = force_refresh or _refresh_energy_tangent(
-                    tangent_reuse, previous_residual, relative)
+                initial_chord = update == 0 and previous_residual is None and carry_tangent
+                rebuild = force_refresh or (not initial_chord and _refresh_energy_tangent(
+                    tangent_reuse, previous_residual, relative))
                 if rebuild:
                     self.mass.Assemble()
                     assemblies += 1
+                    tangent_ready = True
                 configured = self.mass.mat if rebuild else None
                 direction = body._solve_mass_system(configured, 1., residual)
                 change_demag = body.apply_demag(direction)
@@ -205,9 +216,12 @@ class _PlanarEnergy:
                         projected = self.samples.vec.FV().NumPy().reshape(2, -1).T
                         if np.max(np.linalg.norm(projected, axis=1) / self.caps) <= 1.:
                             body.last_solve_timings["tangent_assemblies"] = assemblies
+                            self.shift -= correction
+                            self.tangent_is_cached = tangent_ready
                             return candidate, iteration, max(corrected_residual, corrected_mismatch)
                 else:
                     body.last_solve_timings["tangent_assemblies"] = assemblies
+                    self.tangent_is_cached = tangent_ready
                     return state, iteration, max(relative, mismatch)
             self.shift[:] = new_shift
             if update % 4 == 3:
