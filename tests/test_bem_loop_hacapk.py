@@ -198,3 +198,41 @@ def test_tight_frozen_hacapk_matches_plain_weak_solve():
     assert plain['linear_residual_rel']<=1e-6
     assert loop['loop_frozen_gmres_iterations']>0
     assert abs(loop['P_frozen']-plain['P_density']*plain['area'])<=1e-10*abs(loop['P_frozen'])
+
+
+def test_terminal_laplace_hmatrix_mirrors_off_diagonal_leaves(monkeypatch):
+    """Guards: both directions of the symmetric Galerkin apply and PRIMA residual.
+
+    Assumes: a curved RT0 terminal mesh with several HACApK cluster leaves.
+    """
+    from netgen.occ import Box, OCCGeometry, Pnt, X
+    from radia.bem import coil_inductance_ngsolve as bema
+    from radia._residual_gate import RELATIVE_LIMIT
+
+    conductor = Box(Pnt(0, 0, 0), Pnt(.01, .002, .002))
+    conductor.faces.Min(X).name = "source"
+    conductor.faces.Max(X).name = "sink"
+    mesh = ng.Mesh(OCCGeometry(conductor).GenerateMesh(maxh=.001))
+    mesh.Curve(2)
+    omega = 2 * np.pi * 150e3
+    impedance = (1 + 1j) * np.sqrt(omega * bema.MU_0 / (2 * 5.8e7))
+    build = bema._build_hdiv_hmatrix
+
+    def check_apply(operator, coords, eps):
+        model, stats = build(operator, coords, eps)
+        assert stats["n_leaves"] > 1
+        indices = np.linspace(0, len(coords) - 1, 12, dtype=np.int32)
+        reference = operator.CalcSubMatrix(indices, indices).NumPy().copy()
+        probes = np.zeros((len(coords), len(indices)))
+        probes[indices, np.arange(len(indices))] = 1.
+        actual = (model @ probes)[indices]
+        relative_error = np.linalg.norm(actual - reference) / np.linalg.norm(reference)
+        assert relative_error <= eps, f"sampled Galerkin error {relative_error:g} exceeds {eps:g}"
+        return model, stats
+
+    monkeypatch.setattr(bema, "_build_hdiv_hmatrix", check_apply)
+    with ng.TaskManager():
+        result = bema.ComputeInductanceSourceSink(
+            mesh, omega=omega, Z_s_complex=impedance, solver="hacapk_prima", prima_order=24)
+    residual = result["solver"]["residual"]
+    assert residual <= RELATIVE_LIMIT, f"residual {residual:g} exceeds {RELATIVE_LIMIT:g}"

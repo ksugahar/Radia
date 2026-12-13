@@ -12,6 +12,7 @@
 
 #include "rad_hacapk_bem.h"
 #include "../ext/HACApK/cHACApK_calc_entry_ij.h"
+#include "../ext/HACApK/cHACApK_cpp.h"
 
 #include <algorithm>
 #include <limits>
@@ -31,9 +32,19 @@ RadHACApKBEMManager::RadHACApKBEMManager(std::shared_ptr<radia::bem::P1EntryProv
       m_provider(std::move(provider)), m_double_layer(double_layer) {}
 
 RadHACApKBEMManager::RadHACApKBEMManager(const double* coordinates, int n_v,
-                                       EntryBlock entry_block)
+                                       EntryBlock entry_block, bool symmetric)
     : m_coords_ext(coordinates), m_entries_ext(nullptr), m_n_v(n_v),
-      m_entry_block(std::move(entry_block)) {}
+      m_entry_block(std::move(entry_block)), m_symmetric(symmetric) {}
+
+void RadHACApKBEMManager::MatVec(const std::vector<double>& x, std::vector<double>& y) {
+    if (m_symmetric) MatVecSym(x, y);
+    else RadHACApKBase::MatVec(x, y);
+}
+
+void RadHACApKBEMManager::MatVecTranspose(const std::vector<double>& x, std::vector<double>& y) {
+    if (m_symmetric) MatVecSym(x, y);
+    else RadHACApKBase::MatVecTranspose(x, y);
+}
 
 void RadHACApKBEMManager::ExtractCoordinates() {
     m_n_elem = m_n_v;
@@ -68,8 +79,34 @@ void RadHACApKBEMManager::OnBeforeBuild() {
         }, this);
 }
 
-void RadHACApKBEMManager::OnBuildFinished(bool) noexcept {
+void RadHACApKBEMManager::OnBuildFinished(bool succeeded) noexcept {
     if (m_entry_block) cHACApK_set_index_set_entries(nullptr, nullptr);
+    if (!succeeded || !m_symmetric) return;
+
+    // The shared tree retains lower-leaf descriptors for the mirrored
+    // apply. Only upper and diagonal leaves carry matrix coefficients.
+    const auto* matrix = static_cast<const HACApK_leafmtxp*>(m_leafmtxp);
+    int dense = 0;
+    int lowrank = 0;
+    std::size_t coefficients = 0;
+    for (int i = 1; i <= matrix->nlf; ++i) {
+        const auto* leaf = matrix->st_lf[i];
+        if (!leaf || leaf->nstrtl > leaf->nstrtt) continue;
+        const auto rows = static_cast<std::size_t>(leaf->ndl);
+        const auto cols = static_cast<std::size_t>(leaf->ndt);
+        if (leaf->ltmtx == 1) {
+            ++lowrank;
+            coefficients += (rows + cols) * leaf->kt;
+        } else {
+            ++dense;
+            coefficients += rows * cols;
+        }
+    }
+    m_stats.n_leaves = dense + lowrank;
+    m_stats.n_dense = dense;
+    m_stats.n_lowrank = lowrank;
+    m_stats.memory_mb = static_cast<double>(coefficients) * sizeof(double) / (1024 * 1024);
+    m_stats.compression = m_stats.memory_mb / m_stats.dense_memory_mb;
 }
 
 void RadHACApKBEMManager::InitializeInvChi() {
