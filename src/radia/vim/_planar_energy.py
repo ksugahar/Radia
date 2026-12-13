@@ -40,47 +40,6 @@ class _PlanarMaterial:
                                         self.integral_coefficients, self.cap)
 
 
-class _VertexCones:
-    """Element-local affine triangular BDM1 values and weak forms."""
-
-    def __init__(self, fes, caps):
-        mesh = fes.mesh
-        self.scalar = ng.L2(mesh, order=1)
-        space = ng.VectorValued(self.scalar, dim=2)
-        self.force = ng.GridFunction(space)
-        self.tensor = ng.GridFunction(ng.VectorValued(self.scalar, dim=4))
-        points = [(0., 0.), (1., 0.), (0., 1.)]
-        rule = ng.IntegrationRule(points, [1. / 6.] * 3)
-        self.measure = ng.dx(intrules={ng.ET.TRIG: rule})
-        self.rule = rule
-        cells = list(mesh.Elements(ng.VOL))
-        self.dofs = np.array([self.scalar.GetDofNrs(cell) for cell in cells])
-        self.shapes = np.array([[self.scalar.GetFE(cell).CalcShape(*point) for point in points]
-                                for cell in cells])
-        self.shape_inverse = np.linalg.inv(self.shapes)
-        self.caps = np.repeat(caps, 3)
-        self.weights = np.repeat(np.asarray(list(ng.Integrate(
-            ng.CoefficientFunction(1.), mesh, element_wise=True))) / 3., 3)
-
-        self.moments = ng.BilinearForm(trialspace=fes, testspace=space)
-        self.moments += (fes.TrialFunction() * space.TestFunction()) * self.measure
-        self.moments.Assemble()
-        self.moment_values = self.moments.mat.CreateColVector()
-
-    def sample(self, magnetization):
-        self.moments.mat.Mult(magnetization.vec, self.moment_values)
-        coefficients = self.moment_values.FV().NumPy().reshape(2, -1)
-        local = coefficients[:, self.dofs].transpose(1, 2, 0)
-        values = self.shape_inverse.transpose(0, 2, 1) @ local
-        return values.reshape(-1, 2) / self.weights[:, None]
-
-    def set_values(self, force, tensor):
-        for field, values, dim in ((self.force, force, 2), (self.tensor, tensor, 4)):
-            coefficients = field.vec.FV().NumPy().reshape(dim, -1)
-            local = self.shape_inverse @ values.reshape(-1, 3, dim)
-            coefficients[:, self.dofs] = local.transpose(2, 0, 1)
-
-
 class _AffinePlanarAssembly:
     """Cache BDM1 basis values at the fixed material and cone rules."""
 
@@ -96,14 +55,19 @@ class _AffinePlanarAssembly:
         weights = energy.weights[self.rule_dofs]
         self.quadrature = weak / weights[None, :, :, None]
 
-        vertex = energy.vertices
-        vertex_ndof = vertex.scalar.ndof
-        weak = self._local_basis(vertex.moments.mat, vertex.dofs, vertex_ndof)
-        vertex_weights = vertex.weights.reshape(len(cells), 3)
-        self.vertices = (vertex.shape_inverse.transpose(0, 2, 1) @ weak
-                         / vertex_weights[None, :, :, None])
-        self.basis = np.concatenate((self.quadrature, self.vertices), axis=2)
-        self.weights = np.concatenate((weights, vertex_weights), axis=1)
+        # The mapped BDM1 basis is affine on each of these triangles.
+        # Reconstruct its vertex values from the same reference quadrature.
+        points = np.asarray(energy.rule.GetIntegrationRules()[ng.ET.TRIG].points)
+        barycentric = np.column_stack((1. - points.sum(axis=1), points))
+        at_vertices = np.linalg.pinv(barycentric) @ self.quadrature
+        vertex_weights = np.repeat(weights.sum(axis=1, keepdims=True) / 3., 3, axis=1)
+        self.caps = np.repeat(energy.caps[self.rule_dofs[:, 0]], 3)
+        self.weights = vertex_weights.ravel()
+        self.basis = np.concatenate((self.quadrature, at_vertices), axis=2)
+        quadrature_count = self.rule_dofs.shape[1]
+        self.quadrature = self.basis[:, :, :quadrature_count]
+        self.vertex_basis = self.basis[:, :, quadrature_count:]
+        self.integration_weights = np.concatenate((weights, vertex_weights), axis=1)
 
         shape = len(cells), self.dofs.shape[1], self.dofs.shape[1]
         rows = np.broadcast_to(self.dofs[:, :, None], shape).ravel()
@@ -128,22 +92,26 @@ class _AffinePlanarAssembly:
         return np.array([np.asarray(weights[row_ids + component*component_size, col_ids]).reshape(shape)
                          for component in range(2)])
 
-    def sample(self, coefficients, field):
+    def interpolate(self, coefficients, field):
         local = coefficients[self.dofs, None]
         values = (self.quadrature @ local)[..., 0]
         field[:, self.rule_dofs] = values
-        return (self.vertices @ local)[..., 0].reshape(2, -1).T
+        return (self.vertex_basis @ local)[..., 0].reshape(2, -1).T
+
+    def sample(self, magnetization):
+        local = magnetization.vec.FV().NumPy()[self.dofs, None]
+        return (self.vertex_basis @ local)[..., 0].reshape(2, -1).T
 
     def force(self, material, cone, material_tensor, cone_tensor):
         values = np.concatenate((material[self.rule_dofs], cone.reshape(len(self.dofs), 3, 2)), axis=1)
         self.tensor = np.concatenate((material_tensor[self.rule_dofs],
                                       cone_tensor.reshape(len(self.dofs), 3, 2, 2)), axis=1)
-        material_load = self.weights[..., None] * values
+        material_load = self.integration_weights[..., None] * values
         local = (self.basis.transpose(0, 1, 3, 2) @ material_load.transpose(2, 0, 1)[..., None])
         return np.bincount(self.dofs.ravel(), weights=local.sum(axis=0).ravel(), minlength=self.ndof)
 
     def Assemble(self):
-        tensor = self.weights[..., None, None] * self.tensor
+        tensor = self.integration_weights[..., None, None] * self.tensor
         x, y = self.basis
         x_force = tensor[..., 0, 0, None] * x + tensor[..., 0, 1, None] * y
         y_force = tensor[..., 1, 0, None] * x + tensor[..., 1, 1, None] * y
@@ -192,21 +160,18 @@ class _PlanarEnergy:
         self.mass += _rule_integrator(test * (self.tensor.Reshape((2, 2)) * trial), self.rule)
 
         self.vertices = None
-        self.affine = None
         if (vertex_constraints and fes.globalorder == 1 and fes.mesh.GetCurveOrder() == 1
                 and all(len(cell.vertices) == 3 for cell in fes.mesh.Elements(ng.VOL))):
             cells = list(fes.mesh.Elements(ng.VOL))
-            vertex_caps = [self.caps[self.rule.GetDofNrs(cell)[0]] for cell in cells]
-            self.vertices = _VertexCones(fes, vertex_caps)
-            self.affine = self.mass = _AffinePlanarAssembly(self, fes, cells)
+            self.vertices = self.mass = _AffinePlanarAssembly(self, fes, cells)
 
     def sample(self, coefficients):
         self.magnetization.vec.FV().NumPy()[:] = coefficients
         field = self.samples.vec.FV().NumPy().reshape(2, -1)
-        if self.affine is None:
+        if self.vertices is None:
             self.samples.Interpolate(self.magnetization)
         else:
-            self.vertex_samples = self.affine.sample(coefficients, field)
+            self.vertex_samples = self.vertices.interpolate(coefficients, field)
         return field.T
 
     def _cone_sites(self):
@@ -233,7 +198,7 @@ class _PlanarEnergy:
             force += cone_force
             tensor += cone_tensor.reshape(-1, 4)
         else:
-            return energy, self.affine.force(force, cone_force, tensor.reshape(-1, 2, 2), cone_tensor)
+            return energy, self.vertices.force(force, cone_force, tensor.reshape(-1, 2, 2), cone_tensor)
         self.load.Assemble()
         return energy, self.load.vec.FV().NumPy().copy()
 
