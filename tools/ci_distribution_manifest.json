@@ -2812,6 +2812,54 @@
       "owners": [
         "radia-gpu"
       ]
+    },
+    {
+      "pattern": "packages/radia-gpu/src/radia_gpu/__init__.py",
+      "owners": [
+        "radia",
+        "radia-gpu"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Radia native contract tests cover companion dispatch and runtime admission with test doubles."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "packages/radia-gpu/src/radia_gpu/_cuda_runtime.py",
+      "owners": [
+        "radia",
+        "radia-gpu"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Radia native contract tests cover companion dispatch and runtime admission with test doubles."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "packages/radia-gpu/src/radia_gpu/_cuda_runtime_windows.py",
+      "owners": [
+        "radia",
+        "radia-gpu"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Radia native contract tests cover companion dispatch and runtime admission with test doubles."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "packages/radia-gpu/src/radia_gpu/gpu.py",
+      "owners": [
+        "radia",
+        "radia-gpu"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Radia native contract tests cover companion dispatch and runtime admission with test doubles."
+      },
+      "selection": "all_owners"
     }
   ],
   "shared_include_closures": [],
@@ -3877,7 +3925,11 @@
             "tests/test_cubit_mesh_quality.py",
             "tests/fixtures/cubit/**",
             "validation_test/hdiv_cuda/run_installed.py",
-            "!**/*.md"
+            "!**/*.md",
+            "packages/radia-gpu/src/radia_gpu/__init__.py",
+            "packages/radia-gpu/src/radia_gpu/_cuda_runtime.py",
+            "packages/radia-gpu/src/radia_gpu/_cuda_runtime_windows.py",
+            "packages/radia-gpu/src/radia_gpu/gpu.py"
           ]
         },
         "push": {
@@ -4207,7 +4259,11 @@
             "tests/test_cubit_mesh_quality.py",
             "tests/fixtures/cubit/**",
             "validation_test/hdiv_cuda/run_installed.py",
-            "!**/*.md"
+            "!**/*.md",
+            "packages/radia-gpu/src/radia_gpu/__init__.py",
+            "packages/radia-gpu/src/radia_gpu/_cuda_runtime.py",
+            "packages/radia-gpu/src/radia_gpu/_cuda_runtime_windows.py",
+            "packages/radia-gpu/src/radia_gpu/gpu.py"
           ]
         }
       }
