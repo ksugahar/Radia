@@ -48,7 +48,7 @@ def cyl_front(L, a, Gx, dsv, nphi, dz_target, ndsv, lams):
     md = float(np.mean(np.diag(A.T @ A)))
     base = ACATruncatedSingularValueDecomposition(M, N, lambda i, j: float(A[i, j]),
                     modes=M, kmax=min(M, N), aca_eps=1.0e-10)
-    reg = RegularizedTSVD(base, S)
+    reg = RegularizedTSVD.FromMetric(base, S)
 
     def peak(psi):
         P = psi.reshape(nz, nphi)

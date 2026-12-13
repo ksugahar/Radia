@@ -99,7 +99,7 @@ class DeformPareto:
         base = ACATruncatedSingularValueDecomposition(len(self.targets), len(fi),
                         lambda i, j: float(Af[i, j]), modes=len(self.targets),
                         kmax=min(len(self.targets), len(fi)), aca_eps=1e-10)
-        reg = RegularizedTSVD(base, S)
+        reg = RegularizedTSVD.FromMetric(base, S)
         vpts = np.array([list(v.point) for v in mesh.vertices])
         gf = GridFunction(fes)
 

@@ -856,26 +856,46 @@ def PseudoInverseSolve(result: StreamTSVD, B, k_mode=None) -> np.ndarray:
     return V @ c
 
 
-def _stiffness_solver(S, n):
-    """Factor the stiffness once and check every RHS against the original S."""
+def _checked_metric(S, n):
+    from scipy import sparse
+
+    if sparse.issparse(S):
+        S = S.astype(float).tocsr()
+        data = S.data
+        difference = (S - S.T).data if S.shape == (n, n) else data
+    else:
+        S = np.asarray(S, dtype=float)
+        data = S.ravel()
+        difference = (S - S.T).ravel() if S.shape == (n, n) else data
+    if S.shape != (n, n):
+        raise ValueError(f"S shape {S.shape} must be ({n}, {n})")
+    if not np.all(np.isfinite(data)):
+        raise ValueError("metric S must be finite")
+    if np.max(np.abs(difference), initial=0) > (
+        np.finfo(float).eps * n * np.max(np.abs(data), initial=0)
+    ):
+        raise ValueError("metric S must be symmetric")
+    return S
+
+
+def _metric_solver(S, n, null=None, keep=None):
+    """Factor the metric once and check every RHS against the original S."""
     from radia._residual_gate import RELATIVE_LIMIT
     from scipy import sparse
     from scipy.linalg import cho_factor, cho_solve
+
+    full = S
+    if null is not None:
+        S = S[keep, :][:, keep]
+        n = len(keep)
+        pivots = np.flatnonzero(~np.isin(np.arange(full.shape[0]), keep))
 
     try:
         if sparse.issparse(S):
             from radia.ngsolve_sparse import RealSparseMatrixType
 
-            S = S.astype(float).tocsr()
-            if S.shape != (n, n):
-                raise ValueError(f"S shape {S.shape} must be ({n}, {n})")
-            if not np.all(np.isfinite(S.data)) or np.any(S.diagonal() <= 0):
-                raise ValueError("stiffness matrix S is singular or not SPD")
-            difference = (S - S.T).data
-            if difference.size and np.max(np.abs(difference)) > (
-                np.finfo(float).eps * n * np.max(np.abs(S.data))
-            ):
-                raise ValueError("stiffness matrix S must be symmetric")
+            if np.any(S.diagonal() <= 0):
+                raise ValueError("metric matrix S is singular or not SPD")
             coo = S.tocoo()
             matrix = RealSparseMatrixType().CreateFromCOO(
                 coo.row.tolist(), coo.col.tolist(), coo.data.tolist(), n, n)
@@ -892,49 +912,84 @@ def _stiffness_solver(S, n):
                 return result
 
         else:
-            S = np.asarray(S, dtype=float)
-            if S.shape != (n, n):
-                raise ValueError(f"S shape {S.shape} must be ({n}, {n})")
-            if np.max(np.abs(S - S.T)) > np.finfo(float).eps * n * np.max(np.abs(S)):
-                raise ValueError("stiffness matrix S must be symmetric")
             factor = cho_factor(S, lower=True)
 
             def apply(rhs):
                 return cho_solve(factor, rhs.T).T
 
     except (np.linalg.LinAlgError, RuntimeError) as exc:
-        raise ValueError("stiffness matrix S is singular or not SPD") from exc
+        raise ValueError("metric matrix S is singular or not SPD") from exc
 
     def solve(rhs):
         result = apply(rhs)
-        relative = np.linalg.norm(S @ result.T - rhs.T, axis=0) / np.linalg.norm(rhs, axis=1)
+        if null is None:
+            residual = S @ result.T - rhs.T
+            rhs_norm = np.linalg.norm(rhs, axis=1)
+        else:
+            # Reconstruct the compatible full RHS and check the original
+            # equations, including the rows omitted from the factorization.
+            full_rhs = np.zeros((full.shape[0], len(rhs)))
+            full_rhs[keep] = rhs.T
+            full_rhs[pivots] = np.linalg.solve(null[pivots].T, -null[keep].T @ rhs.T)
+            lifted = np.zeros_like(full_rhs)
+            lifted[keep] = result.T
+            lifted -= null @ (null.T @ lifted)
+            residual = full @ lifted - full_rhs
+            rhs_norm = np.linalg.norm(full_rhs, axis=0)
+        relative = np.linalg.norm(residual, axis=0) / rhs_norm
         if not np.all(relative <= RELATIVE_LIMIT):
             raise ValueError(
-                f"stiffness solve true relative residual {np.max(relative):.3e} "
+                f"metric solve true relative residual {np.max(relative):.3e} "
                 f"exceeds {RELATIVE_LIMIT:g}; S may be singular or ill-conditioned")
         return result
 
     return solve
 
 
+def _metric_complement(C, D, S, NullSpace):
+    """Check the supplied null space and choose independent quotient coordinates."""
+    from scipy import sparse
+    from scipy.linalg import qr
+    from radia._residual_gate import RELATIVE_LIMIT
+
+    n = D.shape[0]
+    basis = np.asarray(NullSpace, dtype=float)
+    if (basis.ndim != 2 or basis.shape[0] != n or not 0 < basis.shape[1] < n
+            or not np.all(np.isfinite(basis))):
+        raise ValueError("NullSpace must have finite, independent columns on the source DOFs")
+    null, sigma, _ = np.linalg.svd(basis, full_matrices=False)
+    if sigma[-1] <= np.finfo(float).eps * max(basis.shape) * sigma[0]:
+        raise ValueError("NullSpace columns must be linearly independent")
+    metric_norm = sparse.linalg.norm(S) if sparse.issparse(S) else np.linalg.norm(S)
+    # ||C D^T||_F from the small factor, without materializing the response.
+    _, Rc = np.linalg.qr(C, mode="reduced")
+    response_norm = np.linalg.norm(D @ Rc.T)
+    for name, defect, scale in (
+        ("metric", S @ null, metric_norm),
+        ("response", C @ (D.T @ null), response_norm),
+    ):
+        error = np.linalg.norm(defect, axis=0).max()
+        if not error <= RELATIVE_LIMIT * scale:
+            raise ValueError(
+                f"NullSpace is visible to the {name}: defect {error:.3e} "
+                f"exceeds {RELATIVE_LIMIT:g} times norm {scale:.3e}")
+    # The pivot rows define a sparse coordinate chart on the quotient. Lift
+    # solutions back to the orthogonal complement after the reduced solve.
+    _, _, pivots = qr(null.T, pivoting=True, mode="economic")
+    return null, np.sort(pivots[null.shape[1]:])
+
+
 class RegularizedTSVD:
-    """Cache the generalized singular modes of a response in an SPD metric.
-
-    Construct with a retained StreamTSVD and dense or SciPy sparse stiffness
-    on the same source DOFs. FromFactors accepts the response as C D^T.
-    """
-
-    def __init__(self, base: StreamTSVD, S):
-        self._decompose(base.U * base.S, base.V, S)
+    """Cache generalized singular modes in a symmetric positive metric."""
 
     @classmethod
-    def FromFactors(cls, C, D, S):
-        """Construct directly from low-rank response factors A = C D^T."""
-        result = cls.__new__(cls)
-        result._decompose(C, D, S)
-        return result
+    def FromMetric(cls, base: StreamTSVD, S, *, NullSpace=None):
+        """Use the retained response and its dense or sparse metric S."""
+        return cls.FromFactors(base.U * base.S, base.V, S, NullSpace=NullSpace)
 
-    def _decompose(self, C, D, S):
+    @classmethod
+    def FromFactors(cls, C, D, S, *, NullSpace=None):
+        """Use A = C D^T and a positive metric, with an optional null basis."""
         C = np.asarray(C, dtype=float)
         D = np.asarray(D, dtype=float)
         if (C.ndim != 2 or D.ndim != 2 or C.shape[1] != D.shape[1]
@@ -942,8 +997,23 @@ class RegularizedTSVD:
             raise ValueError("C and D must have a common positive rank <= min(M, N)")
         if not np.all(np.isfinite(C)) or not np.all(np.isfinite(D)):
             raise ValueError("response factors must be finite")
-        self.U, self.Sigma, self.V = _stream_metric_tsvd(
-            C, D, _stiffness_solver(S, D.shape[0]))
+        S = _checked_metric(S, D.shape[0])
+        result = cls()
+        if NullSpace is None:
+            result.U, result.Sigma, result.V = _stream_metric_tsvd(
+                C, D, _metric_solver(S, D.shape[0]))
+        else:
+            null, keep = _metric_complement(C, D, S, NullSpace)
+            reduced = D[keep]
+            if reduced.shape[0] < reduced.shape[1]:
+                Q, R = np.linalg.qr(reduced.T, mode="reduced")
+                C, reduced = C @ Q, R.T
+            result.U, result.Sigma, vectors = _stream_metric_tsvd(
+                C, reduced, _metric_solver(S, D.shape[0], null, keep))
+            result.V = np.zeros((D.shape[0], vectors.shape[1]))
+            result.V[keep] = vectors
+            result.V -= null @ (null.T @ result.V)
+        return result
 
     @property
     def modes(self):

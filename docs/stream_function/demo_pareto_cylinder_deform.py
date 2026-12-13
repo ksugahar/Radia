@@ -112,7 +112,7 @@ class CylinderDeformPareto:
         base = ACATruncatedSingularValueDecomposition(self.M, len(corners), lambda i, j: float(A[i, j]),
                         modes=self.M, kmax=min(self.M, len(corners)),
                         aca_eps=1e-10)
-        reg = RegularizedTSVD(base, S)
+        reg = RegularizedTSVD.FromMetric(base, S)
         den_phi = (np.roll(Phi, -1) - np.roll(Phi, 1)) % TWO_PI
 
         def sp(lam):

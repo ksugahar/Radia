@@ -143,12 +143,22 @@ shielded systems via Radia container — because
 Returned by `ACATruncatedSingularValueDecomposition`.  Has attributes `U`, `S`, `V`, `k_aca`,
 `method`, plus properties `M`, `N`, `modes`.
 
-## `RegularizedTSVD(base, S)`
+## `RegularizedTSVD.FromMetric(base, S, *, NullSpace=None)`
 
-Builds and caches the generalized singular modes for the response represented
-by `base` and an SPD stiffness `S` on its source DOFs. Pass dense arrays or
-SciPy sparse matrices for `S`. Use `RegularizedTSVD.FromFactors(C, D, S)` when
-the response is already available as `C @ D.T`.
+Builds generalized singular modes of the retained response in a symmetric
+positive definite metric `S` on its source DOFs. Supported metrics include
+current-density energy, dissipated power, gradient or curvature seminorms,
+weighted identities, and block-diagonal combinations. Supply a dense array
+or SciPy sparse matrix. Use `RegularizedTSVD.FromFactors(C, D, S)` for a
+response already represented as `C @ D.T`.
+
+For a positive semidefinite metric, supply a full column basis of its null
+space as `NullSpace`. Both the metric and the response must annihilate
+that basis. Each orthonormalized column's defect is checked against the
+operator's Frobenius norm using the solver's relative residual limit.
+The solve uses the quotient metric and returns the representative
+orthogonal to the null space. The small Gram factorization uses
+`Qd.T @ S⁻¹ @ Qd` on the reduced coordinates.
 
 `Solve(B, k_mode=None, alpha=0.0)` keeps the leading `k_mode` **generalized**
 modes, ranked by `Sigma` in the stiffness metric. The default keeps every
@@ -163,7 +173,7 @@ when feasible. The method raises if the lower endpoint is infeasible or the
 target is zero. A max-norm error curve can have several crossings.
 
 ```python
-reg = RegularizedTSVD(base, S_free)
+reg = RegularizedTSVD.FromMetric(base, S_free)
 alpha = reg.BisectAlpha(B, tolerance=0.01)
 psi = reg.Solve(B, alpha=alpha)
 ```

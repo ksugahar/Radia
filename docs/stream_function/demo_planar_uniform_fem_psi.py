@@ -241,7 +241,7 @@ def build_regularized_cache(A, fes, regularize, alpha=0.0, aca_eps=1.0e-10,
             f"cache; use solve_tikhonov directly")
 
     t0 = time.time()
-    reg = RegularizedTSVD(res, S_free)
+    reg = RegularizedTSVD.FromMetric(res, S_free)
     t_fold = time.time() - t0
 
     if verbose:

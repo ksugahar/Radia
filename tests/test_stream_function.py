@@ -443,7 +443,7 @@ def test_regularized_identity_matches_standard_pseudo_inverse():
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     phi_std = PseudoInverseSolve(res, B)
-    phi_reg = RegularizedTSVD(res, np.eye(N)).Solve(B)
+    phi_reg = RegularizedTSVD.FromMetric(res, np.eye(N)).Solve(B)
     rel = np.linalg.norm(phi_reg - phi_std) / np.linalg.norm(phi_std)
     assert rel < 1.0e-10
 
@@ -454,7 +454,7 @@ def test_regularized_matches_direct_lagrangian_spd():
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     S = _spd(N, seed=1)
-    phi_reg = RegularizedTSVD(res, S).Solve(B)
+    phi_reg = RegularizedTSVD.FromMetric(res, S).Solve(B)
     # Direct reference
     Sinv_AT = np.linalg.solve(S, A.T)
     small = A @ Sinv_AT
@@ -469,7 +469,7 @@ def test_regularized_satisfies_constraint():
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     S = _spd(N, seed=2)
-    phi = RegularizedTSVD(res, S).Solve(B)
+    phi = RegularizedTSVD.FromMetric(res, S).Solve(B)
     assert np.linalg.norm(A @ phi - B) / np.linalg.norm(B) < 1.0e-7
 
 
@@ -482,7 +482,7 @@ def test_regularized_minimises_S_seminorm():
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     S = _spd(N, seed=3)
-    phi_reg = RegularizedTSVD(res, S).Solve(B)
+    phi_reg = RegularizedTSVD.FromMetric(res, S).Solve(B)
     phi_l2 = PseudoInverseSolve(res, B)
     sn_reg = float(phi_reg @ S @ phi_reg)
     sn_l2 = float(phi_l2 @ S @ phi_l2)
@@ -508,12 +508,12 @@ def test_regularized_cache_reuse_across_B():
     A, _, res = _random_dense_problem()
     N, M = A.shape[1], A.shape[0]
     S = _spd(N, seed=4)
-    reg = RegularizedTSVD(res, S)
+    reg = RegularizedTSVD.FromMetric(res, S)
     rng = np.random.default_rng(5)
     for _ in range(5):
         B = rng.standard_normal(M)
         phi_cached = reg.Solve(B)
-        phi_oneshot = RegularizedTSVD(res, S).Solve(B)
+        phi_oneshot = RegularizedTSVD.FromMetric(res, S).Solve(B)
         assert np.linalg.norm(phi_cached - phi_oneshot) < 1.0e-12
 
 
@@ -525,7 +525,7 @@ def test_regularized_k_mode_truncation():
     U = np.eye(2)
     base = StreamTSVD(U=U, S=np.array([2., 1.]), V=U, k_aca=2, method="dense")
     S = np.diag([100., 1.])
-    reg = RegularizedTSVD(base, S)
+    reg = RegularizedTSVD.FromMetric(base, S)
     B = np.array([0., 1.])
     phi = reg.Solve(B, k_mode=1)
     expected = np.array([0., 1.])
@@ -536,6 +536,27 @@ def test_regularized_k_mode_truncation():
     assert abs(alpha - 0.25) < 1e-6, f"{alpha=} expected 0.25"
 
 
+@pytest.mark.parametrize("sparse_metric", [False, True])
+def test_regularized_semidefinite_metric(sparse_metric):
+    """Guards: null modes are removed and the solution uses the orthogonal gauge.
+
+    Assumes: the response is the difference across a two-node metric.
+    """
+    from scipy.sparse import csr_matrix
+
+    metric = np.array([[1., -1.], [-1., 1.]])
+    S = csr_matrix(metric) if sparse_metric else metric
+    null = np.ones((2, 1))
+    C = np.ones((1, 1))
+    D = np.array([[1.], [-1.]])
+    reg = RegularizedTSVD.FromFactors(C, D, S, NullSpace=null)
+    np.testing.assert_allclose(reg.Solve([3.], alpha=2.), [0.5, -0.5])
+    with pytest.raises(ValueError, match="visible to the response"):
+        RegularizedTSVD.FromFactors(C, np.ones_like(D), S, NullSpace=null)
+    with pytest.raises(ValueError, match="visible to the metric"):
+        RegularizedTSVD.FromFactors(C, D, np.eye(2), NullSpace=null)
+
+
 def test_regularized_sparse_S_matches_dense():
     """The sparse Cholesky path matches the dense path
     Cholesky path to the existing tolerance for the same SPD stiffness."""
@@ -543,15 +564,15 @@ def test_regularized_sparse_S_matches_dense():
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     S = _spd(N, seed=7)
-    phi_dense = RegularizedTSVD(res, S).Solve(B)
-    phi_sparse = RegularizedTSVD(res, sparse.csr_matrix(S)).Solve(B)
+    phi_dense = RegularizedTSVD.FromMetric(res, S).Solve(B)
+    phi_sparse = RegularizedTSVD.FromMetric(res, sparse.csr_matrix(S)).Solve(B)
     assert np.linalg.norm(phi_dense - phi_sparse) / np.linalg.norm(phi_dense) < 1.0e-9
 
 
 def test_regularized_validates_B_length():
     A, _, res = _random_dense_problem()
     N = A.shape[1]
-    reg = RegularizedTSVD(res, np.eye(N))
+    reg = RegularizedTSVD.FromMetric(res, np.eye(N))
     with pytest.raises(ValueError):
         reg.Solve(np.zeros(res.M + 1))
 
@@ -561,7 +582,7 @@ def test_regularized_validates_S_shape():
     A, _, res = _random_dense_problem()
     N = A.shape[1]
     with pytest.raises(ValueError):
-        RegularizedTSVD(res, np.eye(N + 3))
+        RegularizedTSVD.FromMetric(res, np.eye(N + 3))
 
 
 def test_regularized_rejects_singular_and_illconditioned_S():
@@ -585,9 +606,9 @@ def test_regularized_rejects_singular_and_illconditioned_S():
     # (1) singular S: dense LinAlgError + sparse RuntimeError -> one ValueError
     S_sing = np.zeros((N, N))
     with pytest.raises(ValueError, match="singular"):
-        RegularizedTSVD(res, S_sing)
+        RegularizedTSVD.FromMetric(res, S_sing)
     with pytest.raises(ValueError, match="singular"):
-        RegularizedTSVD(res, sparse.csr_matrix(S_sing))
+        RegularizedTSVD.FromMetric(res, sparse.csr_matrix(S_sing))
 
     # (2) SPD S acting as diag(d), d in [1, 1e-13], on span(V) (so
     #     W = V^T S^-1 V has cond ~ 1e13 > 1e12) and identity off V.
@@ -596,10 +617,10 @@ def test_regularized_rejects_singular_and_illconditioned_S():
     S_ill = V @ np.diag(d) @ V.T + (np.eye(N) - P)
     S_ill = 0.5 * (S_ill + S_ill.T)
     with pytest.raises(ValueError, match="ill-conditioned"):
-        RegularizedTSVD(res, S_ill)
+        RegularizedTSVD.FromMetric(res, S_ill)
 
     # (3) well-conditioned S: exact data fit (alpha=0) to machine precision.
-    reg = RegularizedTSVD(res, _spd(N, seed=11))
+    reg = RegularizedTSVD.FromMetric(res, _spd(N, seed=11))
     phi = reg.Solve(B)
     assert np.linalg.norm(A @ phi - B) / np.linalg.norm(B) < 1.0e-9
 
@@ -612,7 +633,7 @@ def test_tikhonov_matches_dense_spd():
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     S = _spd(N, seed=11)
-    reg = RegularizedTSVD(res, S)
+    reg = RegularizedTSVD.FromMetric(res, S)
     AtA, AtB = A.T @ A, A.T @ B
     for alpha in (1.0e-3, 1.0e-1, 1.0, 1.0e1):
         phi_metric = reg.Solve(B, alpha=alpha)
@@ -627,7 +648,7 @@ def test_tikhonov_identity_reduces_to_filter_factors():
     W = V^T V = I and S^-1 V = V -- no S-solve, machine precision)."""
     A, B, res = _random_dense_problem()
     N = A.shape[1]
-    reg = RegularizedTSVD(res, np.eye(N))
+    reg = RegularizedTSVD.FromMetric(res, np.eye(N))
     U, Sig, V = res.U, res.S, res.V
     UtB = U.T @ B
     for alpha in (1.0e-3, 1.0e-1, 1.0, 1.0e1):
@@ -643,7 +664,7 @@ def test_tikhonov_alpha_zero_recovers_exact_fit():
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     S = _spd(N, seed=12)
-    reg = RegularizedTSVD(res, S)
+    reg = RegularizedTSVD.FromMetric(res, S)
     phi0 = reg.Solve(B)
     assert np.linalg.norm(reg.Solve(B, alpha=0.0) - phi0) < 1.0e-12
     alpha_tiny = (float(res.S.min()) ** 2) * 1.0e-6
@@ -658,7 +679,7 @@ def test_tikhonov_lcurve_monotone():
     A, B, res = _random_dense_problem()
     N = A.shape[1]
     S = _spd(N, seed=13)
-    reg = RegularizedTSVD(res, S)
+    reg = RegularizedTSVD.FromMetric(res, S)
     alphas = [1.0e-3, 1.0e-2, 1.0e-1, 1.0, 1.0e1]
     misfit = [float(np.linalg.norm(A @ reg.Solve(B, alpha=a) - B))
               for a in alphas]

@@ -172,7 +172,7 @@ thin-torus inductance to −0.6 %, and `ψ=z` on the cylinder reproduces a solen
 whose energy matches the Nagaoka coefficient (0.78 at `2R/ℓ=0.6`).  On the
 canonical Gx case it gives the lowest stored energy **and** the lowest peak
 current density of the three regularizers; the design reports `stored_energy_J`.
-All three use the same generalized modes interface, `RegularizedTSVD(base, S)`.
+All three use the same generalized modes interface, `RegularizedTSVD.FromMetric(base, S)`.
 
 `inductance` is **dense** by nature — the inductance is a fully-coupled `1/r`
 integral operator, so `L` is dense `N×N` (unlike the sparse `l2`/`h1`).  Use it

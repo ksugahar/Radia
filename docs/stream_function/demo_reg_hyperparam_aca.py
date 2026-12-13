@@ -174,7 +174,7 @@ def main():
         S_free = build_sigma_stiffness(fes, free_idx, amp, cx, cy, width)
         # *** ACA+ base `res` REUSED here -- only the fold is per-trial ***
         t1 = time.time()
-        reg = RegularizedTSVD(res, S_free)
+        reg = RegularizedTSVD.FromMetric(res, S_free)
         psi_free = reg.Solve(B_target)
         timing["fold_ms"].append((time.time() - t1) * 1000.0)
 
@@ -209,7 +209,7 @@ def main():
 
     # ------- baseline: uniform sigma (= plain h1) for comparison --------
     S_base = build_sigma_stiffness(fes, free_idx, 0.0, 0.0, 0.0, 0.01)
-    reg_base = RegularizedTSVD(res, S_base)
+    reg_base = RegularizedTSVD.FromMetric(res, S_base)
     psi_base = np.zeros(A.shape[1])
     psi_base[free_idx] = reg_base.Solve(B_target)
     m_base = evaluate_psi(psi_base, A, fes, mesh, B_target, args.plane_half,
@@ -284,7 +284,7 @@ def main():
                               bp["sigma_cy"], bp["sigma_width"])
         # best psi
         S_best = build_sigma_stiffness(fes, free_idx, amp, cx, cy, width)
-        reg_best = RegularizedTSVD(res, S_best)
+        reg_best = RegularizedTSVD.FromMetric(res, S_best)
         psi_best = np.zeros(A.shape[1])
         psi_best[free_idx] = reg_best.Solve(B_target)
         psi_grid, g = sample_psi_grid(psi_best, fes, mesh, args.plane_half,

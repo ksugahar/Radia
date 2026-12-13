@@ -66,12 +66,12 @@ int ACAPlus(int M, int N, const EntryFn& entry,
 TSVDResult ACATSVD(int M, int N, const EntryFn& entry,
                    int modes, int kmax, double aca_eps);
 
-// Generalized SVD of A = C D^T in an SPD stiffness metric. Inputs are
-// column-major factors. solve_stiffness overwrites an N x rank RHS with
-// its stiffness solve. The returned row-major V contains physical modes.
-using StiffnessSolve = std::function<void(double* rhs, int rows, int cols)>;
+// Generalized SVD of A = C D^T in an SPD metric. Inputs are
+// column-major factors. solve_metric overwrites an N x rank RHS with
+// its metric solve. The returned row-major V contains physical modes.
+using MetricSolve = std::function<void(double* rhs, int rows, int cols)>;
 TSVDResult MetricTSVD(int M, int N, int rank, const double* C, const double* D,
-                      const StiffnessSolve& solve_stiffness);
+                      const MetricSolve& solve_metric);
 
 // Least-norm pseudo-inverse solve:  phi = V diag(1/S) U^T B, using the first
 // k_mode (<= result.modes) singular triplets (TSVD regularization).
