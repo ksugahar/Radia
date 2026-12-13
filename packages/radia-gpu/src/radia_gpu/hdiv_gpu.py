@@ -80,7 +80,7 @@ class PreparedHDivNonlinear:
     def FromBHTable(cls, mesh_path, bh_table, *, backend, label_contract, mesh_check_receipt,
                       mesh_check_receipt_sha256, mesh_check_provenance, order=1, gram_aca=None, curve_order=1,
                       image=None, image_cyclic=None, image_cyclic_alternating=False, cyclic_periodic_boundaries=(),
-                      q2_deformation=None):
+                      q2_deformation=None, lattice_byte_limit=None):
         """Use the existing Radia CPU polynomial construction, without a CPU solve.
 
         Rows are [H in A/m, B in tesla]; one uniform soft-iron law is supported.
@@ -90,7 +90,7 @@ class PreparedHDivNonlinear:
         if isinstance(order, bool) or order not in (1, 2):
             raise ValueError("HDiv order must be 1 or 2")
         curve_order = _checked_curve_order(curve_order, order)
-        aca = _checked_gram_aca(gram_aca)
+        aca = _nonlinear_gram_parameters(gram_aca, lattice_byte_limit)
         with _checked_mesh_snapshot(mesh_path, label_contract, mesh_check_receipt,
                                     mesh_check_receipt_sha256, mesh_check_provenance) as (snapshot, mesh_hash, contract_hash):
             import numpy as np
@@ -105,30 +105,35 @@ class PreparedHDivNonlinear:
             prepared.label_contract_sha256 = contract_hash
             prepared._initialize(snapshot, law, order, aca, curve_order,
                                  _DeviceImages(image, image_cyclic, image_cyclic_alternating, cyclic_periodic_boundaries),
-                                 q2_deformation)
+                                 q2_deformation, lattice_byte_limit)
             return prepared
 
     def __init__(self, mesh_path, law, *, backend, label_contract, mesh_check_receipt,
                  mesh_check_receipt_sha256, mesh_check_provenance, order=1, gram_aca=None, curve_order=1,
                  image=None, image_cyclic=None, image_cyclic_alternating=False, cyclic_periodic_boundaries=(),
-                 q2_deformation=None):
+                 q2_deformation=None, lattice_byte_limit=None):
         if backend != "gpu":
             raise ValueError("This workflow requires explicit backend='gpu'; CPU uses radia.vim")
         if isinstance(order, bool) or order not in (1, 2):
             raise ValueError("HDiv order must be 1 or 2")
         curve_order = _checked_curve_order(curve_order, order)
-        aca = _checked_gram_aca(gram_aca)
+        aca = _nonlinear_gram_parameters(gram_aca, lattice_byte_limit)
         with _checked_mesh_snapshot(mesh_path, label_contract, mesh_check_receipt,
                                     mesh_check_receipt_sha256, mesh_check_provenance) as (snapshot, mesh_hash, contract_hash):
             self.mesh_sha256 = mesh_hash
             self.label_contract_sha256 = contract_hash
             self._initialize(snapshot, law, order, aca, curve_order,
                              _DeviceImages(image, image_cyclic, image_cyclic_alternating, cyclic_periodic_boundaries),
-                             q2_deformation)
+                             q2_deformation, lattice_byte_limit)
 
-    def _initialize(self, path, law, order, aca, curve_order, images=None, q2_deformation=None):
+    def _initialize(self, path, law, order, aca, curve_order, images=None, q2_deformation=None,
+                    lattice_byte_limit=None):
         import numpy as np
         from .gpu import _native
+        if lattice_byte_limit is not None and (
+                order != 1 or curve_order != 1 or q2_deformation is not None
+                or (images is not None and (images.terms is not None or images.periodic))):
+            raise ValueError("Resident lattice FFT requires direct, straight order-one HEX geometry")
         _hdiv_cuda = _native("_hdiv_cuda")
         self._excitation_owner = object()
         self._lock = threading.RLock()
@@ -136,10 +141,14 @@ class PreparedHDivNonlinear:
         self._closed = False
         self.order = order
         self.family = None
-        self.gram_aca = dict(aca)
+        self.gram_aca = None if aca is None else dict(aca)
+        self.gram_compression = "lattice-fft" if lattice_byte_limit is not None else _GRAM_COMPRESSION
         try:
-            setup = _prepare_device_components(path, order, _hdiv_cuda, aca=aca, curve_order=curve_order, images=images,
-                                               q2_deformation=q2_deformation)
+            setup = _prepare_device_components(
+                path, order, _hdiv_cuda, aca=aca,
+                compression="dense" if lattice_byte_limit is not None else _GRAM_COMPRESSION,
+                curve_order=curve_order, images=images, q2_deformation=q2_deformation,
+            )
             self._gram_arguments = setup["charge_gram"]
             self.family = setup["family"]
             self.dofs = setup["dofs"]
@@ -156,9 +165,19 @@ class PreparedHDivNonlinear:
             self.material_assembly = _checked_material_assembly(self._material.assembly(),
                                                                 setup["evaluation_tables"])
             _require_budget_cover(self.material_assembly, self._material.stats())
-            self._operator = _hdiv_cuda._ResidentHDiv.from_flat_charges(
-                **setup["charge_gram"], dofs=self.dofs, backend="gpu")
-            self.assembly = _checked_device_assembly(self._operator.assembly(), setup["charge_gram"])
+            if lattice_byte_limit is None:
+                self._operator = _hdiv_cuda._ResidentHDiv.from_flat_charges(
+                    **self._gram_arguments, dofs=self.dofs, backend="gpu")
+                self.assembly = _checked_device_assembly(self._operator.assembly(), self._gram_arguments)
+            else:
+                _, lattice, _ = _lattice_charge_gram(
+                    self.fespace, lattice_byte_limit, self._gram_arguments,
+                )
+                self._operator = _hdiv_cuda._ResidentHDiv.from_flat_charges(
+                    **self._gram_arguments, dofs=self.dofs, backend="gpu", lattice=lattice)
+                self.assembly = _checked_lattice_assembly(
+                    self._operator.assembly(), self._gram_arguments, lattice.setup_transfers(),
+                )
         except BaseException:
             self.Close()
             raise
@@ -245,12 +264,36 @@ class PreparedHDivNonlinear:
                                  % (state.shape, probes.shape))
             return _checked_device_field(self._operator.field(state, probes, algorithm), self._gram_arguments, state, probes)
 
+    def SolveAdjoint(self, state, rhs, *, tolerance=1e-10, max_iterations=30000):
+        """Solve the resident symmetric material tangent at a supplied state."""
+        import numpy as np
+        from radia._residual_gate import RELATIVE_LIMIT
+
+        if not 0 < tolerance <= RELATIVE_LIMIT or isinstance(max_iterations, bool) or (
+                not isinstance(max_iterations, numbers.Integral) or max_iterations < 1):
+            raise ValueError("Invalid adjoint tolerance or iteration limit")
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("Prepared HDiv workflow has been closed")
+            vectors = [np.asarray(x) for x in (state, rhs)]
+            if any(x.dtype != np.float64 or x.shape != (self.dofs,)
+                   or not np.isfinite(x).all() for x in vectors):
+                raise ValueError("Adjoint inputs must be finite FP64 in the prepared FE numbering")
+            result = self._operator.solve_adjoint(
+                self._material, *(np.ascontiguousarray(x) for x in vectors),
+                tolerance, max_iterations, "reference-diagonal",
+            )
+            residual = result["relative_residual"]
+            if not math.isfinite(residual) or residual > RELATIVE_LIMIT:
+                raise RuntimeError(f"Resident adjoint true relative residual {residual:g} exceeds {RELATIVE_LIMIT:g}")
+            return result
+
     def GetStatistics(self):
         with self._lock:
             return dict(closed=self._closed, backend="gpu", dofs=getattr(self, "dofs", None),
                 family=getattr(self, "family", None), gram_route=_gram_route(getattr(self, "family", None)),
-                gram_compression=_GRAM_COMPRESSION,
-                gram_aca=dict(self.gram_aca) if hasattr(self, "gram_aca") else None,
+                gram_compression=getattr(self, "gram_compression", _GRAM_COMPRESSION),
+                gram_aca=None if getattr(self, "gram_aca", None) is None else dict(self.gram_aca),
                 assembly=getattr(self, "assembly", None),
                 material_assembly=getattr(self, "material_assembly", None),
                 material_budget=getattr(self, "material_budget", None),
@@ -1462,14 +1505,47 @@ def PrepareHDivDeviceSetup(mesh_path, *, backend, label_contract, mesh_check_rec
                 mean_operator=setup["mean_operator"])
 
 
-def LatticeChargeGram(fes, *, ByteLimit):
-    """Prepare the CUDA Cartesian HEX Gram from Radia charge coordinates."""
+def _nonlinear_gram_parameters(aca, lattice_byte_limit):
+    if lattice_byte_limit is None:
+        return _checked_gram_aca(aca)
+    if (aca is not None or isinstance(lattice_byte_limit, bool)
+            or not isinstance(lattice_byte_limit, numbers.Integral) or lattice_byte_limit <= 0):
+        raise ValueError("Resident lattice FFT takes a positive integer byte limit and no ACA parameters")
+    return None
+
+
+def _checked_lattice_assembly(assembly, arguments, lattice_transfers):
+    from collections import Counter
+
+    if (assembly["route"] != "device-hex" or assembly["compression"] != "lattice-fft"
+            or assembly["charges"] != arguments["charge_host"].size):
+        raise RuntimeError("Unexpected resident lattice FFT assembly")
+    expected = Counter({
+        ("charge_" + name, "H2D", arguments[name].nbytes): 1
+        for name in _CHARGE_TABLE_KEYS if not name.endswith("exponents")
+    })
+    expected.update([("charge_map_invalid_flag", "H2D", 4), ("charge_map_flag", "D2H", 4)])
+    for row in lattice_transfers:
+        expected[(row["payload"], row["direction"], row["bytes"])] += 1
+    observed = Counter((row["payload"], row["direction"], row["bytes"])
+                       for row in assembly["transfer_ledger"])
+    if observed != expected:
+        raise RuntimeError("Resident lattice FFT reported unexpected device transfers")
+    return assembly
+
+
+def _lattice_charge_gram(fes, byte_limit, arguments=None):
     import numpy as np
     from radia.vim._lattice import _canonical_geometry, _prepare_lattice
     from radia.vim._vim import _g01
     from .gpu import _native
 
-    basis, lattice, _, padded, indices, weights, rule = _prepare_lattice(fes, ByteLimit)
+    basis, lattice, _, padded, indices, weights, rule = _prepare_lattice(fes, byte_limit)
+    if arguments is not None:
+        for basis_key, device_key in (("host", "charge_host"), ("kind", "charge_kind"),
+                                      ("expo", "charge_exponents")):
+            if not np.array_equal(basis[basis_key], arguments[device_key]):
+                raise ValueError("Lattice descriptors differ from the resident charge ordering")
     staged = _canonical_geometry(lattice.pitch, padded)
     quadrature = np.ascontiguousarray(np.concatenate([
         np.column_stack((np.full(count, index), *_g01(count)))
@@ -1482,8 +1558,13 @@ def LatticeChargeGram(fes, *, ByteLimit):
     anchors = np.ravel_multi_index(terms[:, 2:].T, padded)
     scatter = np.column_stack((terms[:, :2], anchors)).astype(np.int32)
     operator = _native("_hdiv_cuda")._LatticeChargeGram(
-        padded, basis["B"].shape[0], ByteLimit, staged["cell_nodes"], staged["face_nodes"],
+        padded, basis["B"].shape[0], byte_limit, staged["cell_nodes"], staged["face_nodes"],
         staged["host"], staged["kind"], staged["expo"], quadrature, scatter,
         np.asarray(weights, dtype=np.float64),
     )
     return basis["B"], operator, basis["M_mass"]
+
+
+def LatticeChargeGram(fes, *, ByteLimit):
+    """Prepare the CUDA Cartesian HEX Gram from Radia charge coordinates."""
+    return _lattice_charge_gram(fes, ByteLimit)

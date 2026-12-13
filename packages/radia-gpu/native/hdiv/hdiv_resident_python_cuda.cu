@@ -224,6 +224,26 @@ public:
         record.transfers.push_back({"fmm_scatter_gather_geometry","H2D",uploads});
         record.setupBytes=std::max(record.setupBytes,resident->setupPeakOwnedBytes);
     }
+    template<class Action>
+    Operator(const FlatInput& flat, const ChargeMapInput& charges, std::shared_ptr<Action> action)
+        : dimension(charges.dofs)
+    {
+        using namespace radia_hmatrix_cuda;
+        radia_hdiv_bh::FlatChargeMapBuilder builder;
+        const auto count = flat.host.size();
+        resident = makeHostUnique<Resident>("python.resident-object", count);
+        resident->buildChargeMap(charges.dofs, builder.nonzeros(charges), builder.scratchBound(flat, charges),
+            [&](DeviceMap& B, DeviceMap& BT) { builder.build(flat, charges, B, BT); });
+        fieldBlock = makeHostUnique<FlatBlock>("python.field-block", flatBlock(flat));
+        resident->setChargeAction(action);
+        action->bind(resident->executionStream());
+        record = {"device-hex", count, resident->setupPeakOwnedBytes, builder.launches, {}};
+        record.compression = "lattice-fft";
+        for (const auto& t : builder.transfers)
+            record.transfers.push_back({t.payload, t.direction, t.bytes});
+        for (const auto& t : action->transfers())
+            record.transfers.push_back({t.payload, t.direction, t.bytes});
+    }
     // Resident construction uploads O(n) plan indices and any host-held coefficients; device-built plans hold none.
     void planTransfer(const radia_hmatrix_cuda::Plan& plan){
         const auto index=sizeof(std::size_t);
@@ -410,7 +430,7 @@ __global__ void latticeMultiply(std::size_t frequencies, const cufftDoubleComple
     output[i] = sum;
 }
 
-class CudaLatticeCharge final : public LatticeChargeOperator {
+class CudaLatticeCharge final : public LatticeChargeOperator, public ResidentChargeAction {
     LatticeStream stream;
     Buffer<unsigned char> workspace;
     LatticePlan forward, backward;
@@ -421,6 +441,8 @@ class CudaLatticeCharge final : public LatticeChargeOperator {
     std::mutex mutex;
     std::size_t width = 1, frequencies = 0, number;
     int device = 0;
+    cudaStream_t attachedStream = nullptr;
+    std::size_t persistentBytes = 0;
 
     static unsigned blocks(std::size_t n)
     {
@@ -475,6 +497,7 @@ public:
             throw std::runtime_error("Lattice FFT plan workspace exceeds its setup byte budget");
         flatReserve(flatSum(planned, temporary), "Lattice FFT workspace exceeds the GPU reserve");
         workspace.allocate(temporary);
+        persistentBytes = flatSum(base, temporary);
         for (auto handle : {forward.value, backward.value}) {
             checkFft(cufftSetStream(handle, stream.value), "bind lattice FFT stream");
             checkFft(cufftSetWorkArea(handle, workspace.data), "bind lattice FFT workspace");
@@ -531,6 +554,7 @@ public:
     HostVector<double> apply(const HostVector<double>& x) override
     {
         std::lock_guard lock(mutex);
+        if (attachedStream) throw std::logic_error("Lattice FFT belongs to a resident solve");
         int current = -1;
         check(cudaGetDevice(&current));
         if (current != device) throw std::runtime_error("Lattice FFT belongs to another CUDA device");
@@ -539,30 +563,51 @@ public:
         HostVector<double> y(number);
         const auto bytes = number * sizeof(double);
         check(cudaMemcpyAsync(charges.data, x.data(), bytes, cudaMemcpyHostToDevice, stream.value));
-        for (int a = 0; a < latticeChannels; ++a) {
-            check(cudaMemsetAsync(real.data, 0, width * sizeof(double), stream.value));
-            latticeScatter<<<blocks(scatter.size), latticeThreads, 0, stream.value>>>(
-                scatter.data, scatter.size, width, a, charges.data, real.data);
-            check(cudaGetLastError());
-            checkFft(cufftExecD2Z(forward.value, real.data, input.data + a * frequencies),
-                     "transform lattice charges");
-        }
-        latticeMultiply<<<blocks(latticeChannels * frequencies), latticeThreads, 0, stream.value>>>(
-            frequencies, symbol.data, input.data, output.data);
-        check(cudaGetLastError());
         check(cudaMemsetAsync(result.data, 0, bytes, stream.value));
-        for (int a = 0; a < latticeChannels; ++a) {
-            checkFft(cufftExecZ2D(backward.value, output.data + a * frequencies, real.data),
-                     "inverse lattice transform");
-            latticeGather<<<blocks(scatter.size), latticeThreads, 0, stream.value>>>(
-                scatter.data, scatter.size, width, a, real.data, result.data);
-            check(cudaGetLastError());
-        }
+        add(charges.data, result.data, stream.value);
         check(cudaMemcpyAsync(y.data(), result.data, bytes, cudaMemcpyDeviceToHost, stream.value));
         check(cudaStreamSynchronize(stream.value));
         return y;
     }
 
+    void bind(cudaStream_t target)
+    {
+        std::lock_guard lock(mutex);
+        if (!target || attachedStream) throw std::logic_error("Lattice FFT already attached");
+        int current = -1;
+        check(cudaGetDevice(&current));
+        if (current != device) throw std::runtime_error("Lattice FFT belongs to another CUDA device");
+        attachedStream = target;
+        for (auto handle : {forward.value, backward.value})
+            checkFft(cufftSetStream(handle, target), "bind resident lattice FFT stream");
+    }
+
+    void add(const double* x, double* y, cudaStream_t execution) override
+    {
+        if (execution != (attachedStream ? attachedStream : stream.value))
+            throw std::logic_error("Lattice FFT stream mismatch");
+        for (int a = 0; a < latticeChannels; ++a) {
+            check(cudaMemsetAsync(real.data, 0, width * sizeof(double), execution));
+            latticeScatter<<<blocks(scatter.size), latticeThreads, 0, execution>>>(
+                scatter.data, scatter.size, width, a, x, real.data);
+            check(cudaGetLastError());
+            checkFft(cufftExecD2Z(forward.value, real.data, input.data + a * frequencies),
+                     "transform lattice charges");
+        }
+        latticeMultiply<<<blocks(latticeChannels * frequencies), latticeThreads, 0, execution>>>(
+            frequencies, symbol.data, input.data, output.data);
+        check(cudaGetLastError());
+        for (int a = 0; a < latticeChannels; ++a) {
+            checkFft(cufftExecZ2D(backward.value, output.data + a * frequencies, real.data),
+                     "inverse lattice transform");
+            latticeGather<<<blocks(scatter.size), latticeThreads, 0, execution>>>(
+                scatter.data, scatter.size, width, a, real.data, y);
+            check(cudaGetLastError());
+        }
+    }
+
+    std::size_t deviceBytes() const override { return persistentBytes; }
+    std::size_t size() const { return number; }
     std::vector<Transfer> transfers() const override { return ledger; }
 };
 }
@@ -575,10 +620,23 @@ std::shared_ptr<LatticeChargeOperator> createLatticeCharge(
 }
 #endif
 
-std::shared_ptr<DeviceOperator> createFlat(const FlatInput& input,const ChargeMapInput& charges,const PointFmmActionInput* fmm) {
+std::shared_ptr<DeviceOperator> createFlat(const FlatInput& input,const ChargeMapInput& charges,
+    const PointFmmActionInput* fmm,std::shared_ptr<LatticeChargeOperator> lattice) {
     const auto n=input.host.size();
     if(!n||!charges.dofs)throw std::invalid_argument("Unsupported bounded flat HDiv resident dimensions");
     const auto block=flatBlock(input);radia_hdiv_bh::validateFlatChargeMap(input,charges);
+    if(lattice){
+#ifdef RADIA_PYTHON_LATTICE_FFT
+        auto action=std::dynamic_pointer_cast<CudaLatticeCharge>(lattice);
+        if(!action||action->size()!=n||input.compression!="dense"||input.family!="hex"||
+           !block.images.empty()||charges.periodicTrace||fmm)
+            throw std::invalid_argument("Resident lattice FFT requires a matching direct HEX charge map");
+        return std::allocate_shared<Operator>(
+            radia_hmatrix_cuda::HostFaultAllocator<Operator>("python.operator-owner"),input,charges,std::move(action));
+#else
+        throw std::invalid_argument("Resident lattice FFT is unavailable in this build");
+#endif
+    }
     const bool useFmm=input.compression=="fmm";
     if(useFmm!=(fmm&&fmm->plan)|| (useFmm&&(!block.hex||!block.hostTypes.empty()||!block.images.empty()||charges.periodicTrace)))
         throw std::invalid_argument("The experimental point FMM requires an explicit prepared direct HEX plan");

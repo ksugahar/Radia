@@ -97,7 +97,8 @@ std::shared_ptr<DeviceOperator> constructFlat(Array<double> cells,Array<double> 
     Array<double> faceTables,Array<std::int32_t> faceExponents,const std::string& compression,py::object aca,const std::string& backend,
     const std::string& family,py::object cellNumbers,py::object faceNumbers,py::object curveGl,py::object curveGw,
     py::object cellMassRule,py::object faceMassRule,py::object hexRules,py::object hexBands,py::object hostTypes,py::object mixedCharges,
-    py::object imageMasks,py::object imageSigns,py::object imageRotations,bool periodicTrace,py::object pointFmm,py::object acaPartition) {
+    py::object imageMasks,py::object imageSigns,py::object imageRotations,bool periodicTrace,py::object pointFmm,py::object acaPartition,
+    std::shared_ptr<LatticeChargeOperator> lattice) {
     if(backend!="gpu")throw py::value_error("The device charge Gram requires explicit backend='gpu'");
     if(compression!="dense"&&compression!="aca"&&compression!="hca"&&compression!="fmm")
         throw py::value_error("compression must be explicit dense, aca, hca or experimental fmm");
@@ -202,7 +203,7 @@ std::shared_ptr<DeviceOperator> constructFlat(Array<double> cells,Array<double> 
         spec.faceWeights=flat(typed(d["face_weights"],"point_fmm face_weights",double{}));
     }
     py::gil_scoped_release release;
-    return createFlat(input,charges,spec.plan?&spec:nullptr);
+    return createFlat(input,charges,spec.plan?&spec:nullptr,std::move(lattice));
 }
 }
 void registerMaterialStaging(py::module_&);
@@ -435,7 +436,7 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
            py::arg("curve_gl")=py::none(),py::arg("curve_gw")=py::none(),py::arg("cell_mass_rule")=py::none(),
            py::arg("face_mass_rule")=py::none(),py::arg("hex_rules")=py::none(),py::arg("hex_bands")=py::none(),
            py::arg("host_types")=py::none(),py::arg("mixed_charges")=py::none(),
-           py::arg("image_masks")=py::none(),py::arg("image_signs")=py::none(),py::arg("image_rotations")=py::none(),py::arg("periodic_trace")=false,py::arg("point_fmm")=py::none(),py::arg("aca_partition")=py::none(),
+           py::arg("image_masks")=py::none(),py::arg("image_signs")=py::none(),py::arg("image_rotations")=py::none(),py::arg("periodic_trace")=false,py::arg("point_fmm")=py::none(),py::arg("aca_partition")=py::none(),py::arg("lattice")=nullptr,
            "Generate the flat-TET BDM1/BDM2 charge Gram (explicit 'dense' block or device 'aca' leaves), B and B^T on the device; only geometry, monomials, rules, NGSolve tables and the geometric partition cross.")
       .def("assembly",[](DeviceOperator& self){Assembly a;{py::gil_scoped_release release;a=self.assembly();}
           py::dict d;d["route"]=a.route;d["charges"]=a.charges;d["setup_peak_device_bytes"]=a.setupBytes;
