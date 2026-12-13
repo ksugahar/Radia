@@ -172,8 +172,7 @@ thin-torus inductance to −0.6 %, and `ψ=z` on the cylinder reproduces a solen
 whose energy matches the Nagaoka coefficient (0.78 at `2R/ℓ=0.6`).  On the
 canonical Gx case it gives the lowest stored energy **and** the lowest peak
 current density of the three regularizers; the design reports `stored_energy_J`.
-All three fold onto the **same** ACA+TSVD machinery (`RegularizedTSVD.
-RegularizedTSVD(base, S)`).
+All three use the same generalized modes interface, `RegularizedTSVD(base, S)`.
 
 `inductance` is **dense** by nature — the inductance is a fully-coupled `1/r`
 integral operator, so `L` is dense `N×N` (unlike the sparse `l2`/`h1`).  Use it
@@ -318,7 +317,7 @@ The design solve is `min ‖Aψ−B‖² + α·ψᵀSψ`.  The regularisation se
 end-to-end; `RegularizedTSVD` factors `S` once and
 back-solves the `k` ACA modes.  Densifying them (the historical `ToDense()`)
 was an O(N²) time + memory wall — **13.3 s and 3.75 GB at N = 15 260 DOF**.
-After the sparse fix the ACA fold is ~0.3 s and peak memory ~0.2 GB at the same
+The sparse stiffness path keeps the allocation proportional to the sparse matrix and the response rank, including at the same
 N; the design now scales **linearly** past 27 000 surface DOF (the remaining
 cost is the Biot-Savart design-matrix assembly, itself linear in N).  Locked by
 [`bench_sf_scaling.py`](../../validation_test/stream_function/bench_sf_scaling.py)
