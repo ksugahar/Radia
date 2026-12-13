@@ -52,7 +52,7 @@ def _distribution_metrics(k_surface, ds, xy, sheet_resistance, analysis,
     # from fixture constants.
     beak_weight = FeaturePanelWeights(analysis, fin, xy)
     tip_weight = FeaturePanelWeights(analysis, fin, xy, tip=True)
-    probe_xy = fin.probe_points(offset=_probe_offset(fin, delta), n=41)
+    probe_xy = fin.ProbePoints(offset=_probe_offset(fin, delta), n=41)
     probe_axis = (probe_xy - probe_xy[len(probe_xy) // 2]) @ fin.normal
     offset = probe_xy[:, None, :] - xy[None, :, :]
     radius2 = np.sum(offset**2, axis=2)
@@ -69,11 +69,11 @@ def _distribution_metrics(k_surface, ds, xy, sheet_resistance, analysis,
         "tip_loss_fraction": float(np.sum(loss * tip_weight) / np.sum(loss)),
         # centroid measured along the fin axis from the root chord
         "beak_current_centroid_x_m": float(
-            np.sum(np.abs(panel_current) * beak_weight * fin.project(xy)) /
+            np.sum(np.abs(panel_current) * beak_weight * fin.Project(xy)) /
             np.sum(np.abs(panel_current) * beak_weight)
             + fin.root_mid @ fin.axis),
         "beak_current_centroid_axial_m": float(
-            np.sum(np.abs(panel_current) * beak_weight * fin.project(xy)) /
+            np.sum(np.abs(panel_current) * beak_weight * fin.Project(xy)) /
             np.sum(np.abs(panel_current) * beak_weight)),
         "probe_center_H_abs_A_per_m": float(h_abs[len(h_abs) // 2]),
         "probe_center_xy_m": probe_xy[len(probe_xy) // 2].tolist(),

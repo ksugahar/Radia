@@ -555,11 +555,12 @@ def _build_hdiv_hmatrix(operator, coords, aca_eps):
 
     from radia import _radia_pybind
 
-    # LaplaceSL uses the same Galerkin space on both sides and a symmetric
-    # kernel. Fill one triangle of off-diagonal leaves and mirror on apply.
     manager = _radia_pybind.HACApKBEMManager._from_real_galerkin(
-        np.ascontiguousarray(coords), operator.CalcSubMatrixCapsule(), symmetric=True)
-    if not manager.BuildHMatrix(aca_eps=aca_eps):
+        np.ascontiguousarray(coords), operator.CalcSubMatrixCapsule())
+    # An ACA pivot requests another Galerkin row and column. Promote
+    # blocks that exhaust the rank budget to exact batched dense assembly,
+    # leaving the ACA tolerance unchanged for blocks that converge.
+    if not manager.BuildHMatrix(aca_eps=aca_eps, max_rank=64):
         raise RuntimeError("HACApK could not assemble the Galerkin operator")
 
     def matvec(vector):

@@ -200,8 +200,8 @@ def test_tight_frozen_hacapk_matches_plain_weak_solve():
     assert abs(loop['P_frozen']-plain['P_density']*plain['area'])<=1e-10*abs(loop['P_frozen'])
 
 
-def test_terminal_laplace_hmatrix_mirrors_off_diagonal_leaves(monkeypatch):
-    """Guards: both directions of the symmetric Galerkin apply and PRIMA residual.
+def test_terminal_laplace_hmatrix_dense_promotion_preserves_entries(monkeypatch):
+    """Guards: directional Galerkin entries and PRIMA residual after dense promotion.
 
     Assumes: a curved RT0 terminal mesh with several HACApK cluster leaves.
     """

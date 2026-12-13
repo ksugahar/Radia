@@ -60,12 +60,9 @@ public:
     RadHACApKBEMManager(std::shared_ptr<radia::bem::P1EntryProvider> provider, bool double_layer);
 
     using EntryBlock = std::function<void(int, int, const int*, const int*, double*)>;
-    RadHACApKBEMManager(const double* coordinates, int n_v, EntryBlock entry_block, bool symmetric);
+    RadHACApKBEMManager(const double* coordinates, int n_v, EntryBlock entry_block);
 
     ~RadHACApKBEMManager() override = default;
-
-    void MatVec(const std::vector<double>& x, std::vector<double>& y) override;
-    void MatVecTranspose(const std::vector<double>& x, std::vector<double>& y) override;
 
     // Return one Galerkin entry from the selected source.
     double GetInteractionMatrixElement(int dof_i, int dof_j) const override;
@@ -78,7 +75,6 @@ protected:
     void OnBeforeBuild() override;
     void OnBuildFinished(bool) noexcept override;
     void InitializeInvChi() override;
-    bool UseSymmetricFill() const override { return m_symmetric; }
     bool IsVariableDOF() const override { return false; }
     int GetUniformNFFC() const override { return 1; }
 
@@ -89,7 +85,6 @@ private:
     std::shared_ptr<radia::bem::P1EntryProvider> m_provider;
     bool m_double_layer = false;
     EntryBlock m_entry_block;
-    bool m_symmetric = false;
 };
 
 #endif // __RAD_HACAPK_BEM_H

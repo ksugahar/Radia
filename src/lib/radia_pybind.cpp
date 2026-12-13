@@ -6600,9 +6600,9 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
         static std::unique_ptr<PyHACApKBEMManager> FromRealGalerkin(
                 py::array_t<double, py::array::c_style | py::array::forcecast> coords,
-                py::capsule capsule, bool symmetric) {
+                py::capsule capsule) {
             return std::unique_ptr<PyHACApKBEMManager>(
-                new PyHACApKBEMManager(std::move(coords), std::move(capsule), symmetric));
+                new PyHACApKBEMManager(std::move(coords), std::move(capsule)));
         }
 
         bool BuildHMatrix(double aca_eps, int leaf_size, double eta,
@@ -6684,7 +6684,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
         };
 
         PyHACApKBEMManager(py::array_t<double, py::array::c_style | py::array::forcecast> coords,
-                           py::capsule capsule, bool symmetric)
+                           py::capsule capsule)
             : coords_(std::move(coords)), galerkin_(std::move(capsule)) {
             auto c = coords_.unchecked<2>();
             if (c.shape(1) != 3 || c.shape(0) <= 0
@@ -6719,7 +6719,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
             double first_entry;
             entry_block(1, 1, &first, &first, &first_entry);
             manager_ = std::make_unique<RadHACApKBEMManager>(
-                coords_.data(), static_cast<int>(c.shape(0)), std::move(entry_block), symmetric);
+                coords_.data(), static_cast<int>(c.shape(0)), std::move(entry_block));
         }
 
         py::array_t<double, py::array::c_style | py::array::forcecast> coords_;
@@ -6751,7 +6751,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                        py::array_t<double, py::array::c_style | py::array::forcecast>>(),
              py::arg("coords"), py::arg("entries"))
         .def_static("_from_real_galerkin", &PyHACApKBEMManager::FromRealGalerkin,
-                    py::arg("coords"), py::arg("capsule"), py::arg("symmetric") = false)
+                    py::arg("coords"), py::arg("capsule"))
         .def("BuildHMatrix", &PyHACApKBEMManager::BuildHMatrix,
              py::arg("aca_eps") = -1.0, py::arg("leaf_size") = -1,
              py::arg("eta") = -1.0, py::arg("max_rank") = -1,
