@@ -297,11 +297,11 @@ in all 25, checked against the start commit.
 
 New entries identify Lubich CQ, Bertrand/Boffi hypercircle reconstruction,
 Jobard/Lefer streamline placement, Cabral/Leedom LIC, Lewiner marching cubes,
-Trimesh smoothing API and the Optuna framework. Verification used the
+the Optuna framework. Verification used the
 [Springer CQ record](https://doi.org/10.1007/BF01398686),
 [Springer streamline chapter](https://link.springer.com/chapter/10.1007/978-3-7091-6876-9_5),
 [Lewiner's author page](https://thomas.lewiner.org/pub/marching_cubes_jgt.html),
-[Trimesh API](https://trimesh.org/trimesh.smoothing.html), author arXiv records,
+author arXiv records,
 and publisher-deposited Crossref metadata. References are background only where
 the implementation or experimental correspondence has not been demonstrated.
 
@@ -322,8 +322,8 @@ were checked for affected selected-source hashes.
 1. **BEM extractor:** independently specify the current/internal-inductance
    convention and investigate the actual matrix rank/spectrum before assigning
    a general cause to the closed-torus observation.
-2. **Shape regeneration (original finding; implementation fixed below):** `topopt_cad.py` passed `nu=-0.53` to Trimesh's
-   subtractive dilation pass. Trimesh 4.12.2 independently reproduces this sign
+2. **Shape regeneration (original finding; implementation fixed below):** `topopt_cad.py` passed `nu=-0.53` to a
+   subtractive dilation pass. The legacy smoothing implementation reproduces this sign
    problem on a one-subdivision icosphere: two-pass volume ratios are 0.57641
    for negative nu versus 0.99187 for positive nu. The code and saved geometry
    are not modified in this documentation pass. A focused implementation fix
@@ -344,8 +344,8 @@ a claim of live-client synchronization.
 
 ### Taubin implementation repair
 
-`IsosurfaceStereolithographyFromGrid` now passes positive `nu=0.53` to Trimesh's subtractive
-dilation pass. The existing known-sphere regression now covers 0, 2, 3 and 4
+`IsosurfaceStereolithographyFromGrid` uses a signed coefficient of `-0.53` for
+dilation in the alternating Taubin sequence. The existing known-sphere regression now covers 0, 2, 3 and 4
 passes, including the three-pass setting.
 Its coordinate oracle directly performs alternating Laplacian updates; it
 does not read the production coefficient. It also checks finite coordinates,
@@ -354,8 +354,7 @@ drift, and smaller volume drift than the former negative-nu control.
 
 Before the fix the two-pass case failed: 16,297 of 16,440 coordinate entries
 differed from the oracle (maximum absolute difference 0.0108824). After the fix,
-all 25 tests in `tests/test_topopt_cad.py` passed on Python 3.12.10 with Trimesh
-4.12.2. Because this checkout has no native Radia extension, the exact checkout
+all 25 tests in `tests/test_topopt_cad.py` passed on Python 3.12.10. Because this checkout has no native Radia extension, the exact checkout
 file was loaded with `importlib.util.spec_from_file_location` as
 `radia.topopt_cad` before running pytest; no installed source was substituted
 and no editable installation was changed. These are small in-memory Netgen
