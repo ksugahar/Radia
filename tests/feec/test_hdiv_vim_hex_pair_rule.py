@@ -73,3 +73,34 @@ def test_distorted_pairs_keep_the_eight_point_rule():
     Gb, stats, _ = _dense(mesh(), glpair_affine_n=3)
     assert stats["hex_glpair_affine_n"] == 3.0
     assert np.array_equal(Ga, Gb)
+
+
+def test_cartesian_cutoff_is_invariant_under_translation():
+    """Guards: a common translation cannot change a cutoff face pair's rule."""
+    from radia.vim import _vim
+
+    pitch = 0.2
+    faces = np.zeros((2, 9, 3))
+    faces[:, :, (0, 2)] = pitch * np.asarray(_vim._Q2_LATTICE_2D)
+    faces[1] += (0, pitch, -pitch)
+    cell = pitch * np.asarray(_vim._Q2_LATTICE_3D) + 5
+    volume_modes = _vim._mons_hex(1)
+    surface_modes = [(*mode, 0) for mode in _vim._mons_quad(1)]
+    exponents = np.array(volume_modes + 2 * surface_modes).ravel()
+
+    def entry(translation):
+        oracle = _vim._new_hex_gram(
+            dict(
+                cell_nodes=cell.ravel(), face_nodes=(faces + translation).ravel(),
+                n_el=1, n_bf=2, host=[0] * 12 + [1] * 4,
+                kind=[0] * 8 + [1] * 8, expo=exponents,
+            ),
+            glout_n=4, glin_n=6, glnear_n=_vim._HEX_GLNEAR_P1_N,
+            glin_self_n=_vim._HEX_GLIN_SELF_P1_N, glpair_n=_vim._HEX_GLPAIR_N,
+            glpair_affine_n=_vim._HEX_GLPAIR_N,
+        )
+        return oracle.entry(8, 12)
+
+    expected = entry((0, 0, 0))
+    actual = entry((0, 0.6, 0.8))
+    np.testing.assert_allclose(actual, expected, rtol=64 * np.finfo(float).eps, atol=0)

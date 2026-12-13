@@ -3,6 +3,7 @@
  * this file supplies only the HDiv kernel hooks (coordinates = face centroids, entry = the
  * charge-cluster Coulomb sum N[i][j] = sum_a sum_b B[a][i] G[a][b] B[b][j]). */
 #include "rad_hacapk_hdiv.h"
+#include "rad_hdiv_cartesian_cutoff.h"
 #include "rad_parallel.h"
 extern "C" {
 #include "../ext/HACApK/cHACApK_cpp.h"
@@ -5489,7 +5490,7 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexDirectionalDerivative(
         const bool touching=HexHostsTouch(kindT,hT,kindS,hS,0);
         const int rT=tg[0],rS=sg[0];
         const double dc[3]={m_cent[3*rT]-m_cent[3*rS],m_cent[3*rT+1]-m_cent[3*rS+1],m_cent[3*rT+2]-m_cent[3*rS+2]};
-        const bool near_band=touching||std::sqrt(dc[0]*dc[0]+dc[1]*dc[1]+dc[2]*dc[2])<=m_near_grade*(m_size[rT]+m_size[rS]);
+        const bool near_band=touching || HexNearBand(kindT, hT, kindS, hS, 0, std::sqrt(dc[0]*dc[0]+dc[1]*dc[1]+dc[2]*dc[2]), m_near_grade*(m_size[rT]+m_size[rS]));
         double ratio=1.0;
         if(near_band&&!HexPairExponentialRulesResolve(kindT,hT,kindS,hS,0,touching,&ratio))
             throw std::logic_error(
@@ -5527,8 +5528,7 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexDirectionalDerivative(
         const double d[3]={m_cent[3*rt]-m_cent[3*rs],m_cent[3*rt+1]-m_cent[3*rs+1],
                            m_cent[3*rt+2]-m_cent[3*rs+2]};
         if(!HexHostsTouch(kindT,hT,kindS,hS,0)
-                &&std::sqrt(d[0]*d[0]+d[1]*d[1]+d[2]*d[2])
-                <=m_near_grade*(m_size[rt]+m_size[rs]))
+                && HexNearBand(kindT, hT, kindS, hS, 0, std::sqrt(d[0]*d[0]+d[1]*d[1]+d[2]*d[2]), m_near_grade*(m_size[rt]+m_size[rs])))
             return QuadBlockHexProductN(kindT,hT,kindS,hS,0,velocityT,velocityS);
     }
     if(kindT==1&&kindS==1&&m_quadAffineFace[hT]&&m_quadAffineFace[hS]){
@@ -5950,7 +5950,7 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHex(int kindT, int hT, int kin
     // edge-sharing face-face blocks 7e-3 low at glout 4, a cancellation error of the size of the negative
     // energy).  BDM2 keeps the affine product for every near pair (its own contracts).
     const bool affine_exact_near = touching_hosts
-        || sep <= HEX_AFFINE_EXACT_NEAR_FACTOR*(m_size[repA] + m_size[repB]);
+        || HexNearBand(kindT, hT, kindS, hS, img, sep, HEX_AFFINE_EXACT_NEAR_FACTOR*(m_size[repA] + m_size[repB]));
     // BDM1: the WHOLE affine near band (self, touching, and the non-touching pairs inside the
     // HEX_AFFINE_EXACT_NEAR_FACTOR band) takes the graded near tensor path, so every near source of a
     // target host is integrated on the same outer cloud (leaving the non-touching band on the plain
@@ -5961,7 +5961,7 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHex(int kindT, int hT, int kin
     // Both exponentially convergent rules below are trusted only while the pair's length scales stay
     // within HEX_EXPONENTIAL_RULE_MAX_ANISOTROPY of each other (see the table at that constant); a
     // flatter pair takes the graded near tensor rule, whose accuracy does not depend on the aspect ratio.
-    const bool in_near_band = touching_hosts || sep <= m_near_grade*(m_size[repA] + m_size[repB]);
+    const bool in_near_band = touching_hosts || HexNearBand(kindT, hT, kindS, hS, img, sep, m_near_grade*(m_size[repA] + m_size[repB]));
     bool exponential_ok = true;
     if (m_hexAffineOrder == 1 && HexPairDuffyEnabled() && in_near_band) {
         exponential_ok = HexPairExponentialRulesResolve(kindT, hT, kindS, hS, img, touching_hosts, nullptr);
@@ -5980,7 +5980,7 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHex(int kindT, int hT, int kin
     // A touching pair without a conforming shared entity (hanging node) has a singular integrand on
     // the contact, so it continues to the graded near family instead of the plain product.
     if (m_hexAffineOrder == 1 && HexPairDuffyEnabled() && exponential_ok && !touching_hosts
-            && sep <= m_near_grade*(m_size[repA] + m_size[repB]))
+            && in_near_band)
         return timed(m_hexBlkGeneralNear, m_hexNsGeneralNear,
                      [&]{ return QuadBlockHexProductN(kindT, hT, kindS, hS, img); });
     if (affineT && affineS && (m_hexAffineOrder == 2 || !affine_exact_near)) {
@@ -6018,12 +6018,11 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHex(int kindT, int hT, int kin
     // map the source-side geometry driving the near/far grading, map the outer eval point before the
     // source-potential eval, and never treat the pair as SELF.  img==0 => reflpt identity => byte-identical.
     auto reflpt = [this, img](const double* v, double* o){ ImageEvalPoint(img, v, o); };
-    const int rt = tgtG[0], rs = srcG[0];      // representative charges (host-level cent/size)
     // NEAR hosts: self, touching (shared lattice node -- face/edge/vertex neighbours sit at centroid
     // ratio 0.56..1.0 on the ESRF #6 mesh and were classified far at near_grade 0.5), or within the
     // near_grade distance band.
-    const bool near_hosts = (img == 0 && kindT == kindS && hT == hS) || touching_hosts
-                            || sep <= m_near_grade*(m_size[rt] + m_size[rs]);   // sep == reflected r_h above
+    const int rt = tgtG[0];
+    const bool near_hosts = (img == 0 && kindT == kindS && hT == hS) || in_near_band;
     // SELF host pair: the inner takes the RADIAL decomposition with the EXACT anchor xiT (the outer
     // point's own ref coords -- no Newton).  The OUTER grading below is UNCHANGED -- it is required by the
     // Q1 charge degree regardless of how the inner is computed (exact inner + regular outer -> eig 1.088).
@@ -7460,6 +7459,20 @@ void RadHACApKChargeGram::BuildHexCongruenceTemplates(int n_el, int n_bf)
     m_hexCongruentReady = true;
 }
 
+bool RadHACApKChargeGram::HexNearBand(int kindT, int hT, int kindS, int hS, int img,
+                                     double separation, double limit) const
+{
+    if (separation <= limit) return true;
+    if (img != 0 || m_d2 || m_wedgemode || !m_hostType.empty()) return false;
+    const bool cellT = kindT == 0, cellS = kindS == 0;
+    if (!(cellT ? m_hexAffineCell[hT] : m_quadAffineFace[hT]) ||
+        !(cellS ? m_hexAffineCell[hS] : m_quadAffineFace[hS])) return false;
+    const double* target = cellT ? &m_hexNodes[size_t(hT)*81] : &m_quadNodes[size_t(hT)*27];
+    const double* source = cellS ? &m_hexNodes[size_t(hS)*81] : &m_quadNodes[size_t(hS)*27];
+    return radia_hdiv::InHexNearBand(separation, limit, target, cellT ? 3 : 2,
+                                   source, cellS ? 3 : 2);
+}
+
 bool RadHACApKChargeGram::HexPairTakesGeneralPath(int kindT, int hT, int kindS, int hS, int img) const
 {
     // Which cache serves the block; a far typed block is as cheap as a far hex one.
@@ -7485,7 +7498,7 @@ bool RadHACApKChargeGram::HexPairTakesGeneralPath(int kindT, int hT, int kindS, 
             (m_cent[(size_t)3*repA]     - repBc[0])*(m_cent[(size_t)3*repA]     - repBc[0])
           + (m_cent[(size_t)3*repA + 1] - repBc[1])*(m_cent[(size_t)3*repA + 1] - repBc[1])
           + (m_cent[(size_t)3*repA + 2] - repBc[2])*(m_cent[(size_t)3*repA + 2] - repBc[2]));
-        if (sep <= m_near_grade*(m_size[repA] + m_size[repB])) return true;
+        if (HexNearBand(kindT, hT, kindS, hS, img, sep, m_near_grade*(m_size[repA] + m_size[repB]))) return true;
     }
     const bool affT = (kindT == 0)
         ? (hT >= 0 && hT < (int)m_hexAffineCell.size() && m_hexAffineCell[hT])

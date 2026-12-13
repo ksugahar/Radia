@@ -29,6 +29,7 @@
 #include <cub/device/device_radix_sort.cuh>
 #include <cub/device/device_scan.cuh>
 #include "hmatrix_resident.cuh"
+#include "../../rad_hdiv_cartesian_cutoff.h"
 #define RADIA_TYPED_KERNEL __device__
 #define RADIA_TYPED_FIELD rad_hdiv_cuda
 #include "hdiv_typed_host_math.inc"
@@ -203,17 +204,25 @@ __device__ inline int hexClassify(const HexDevice& d,int t,int s,HexAdjacency& a
     adj.dim=-1;
     if(d.type)return hexTouch(d,t,s,img)||hexSep(d,t,s,img)<=d.nearGrade*(d.size[t]+d.size[s])?hexGradedClass:hexFarClass;
     const bool touching=hexTouch(d,t,s,img);const double sep=hexSep(d,t,s,img),sz=d.size[t]+d.size[s];
-    const bool exactNear=touching||sep<=hexAffineExactNear*sz;
+    const bool cartesianCandidate = img == 0 && d.affine[t] && d.affine[s];
+    const double* target = cartesianCandidate ? hexNodes(d,t) : nullptr;
+    const double* source = cartesianCandidate ? hexNodes(d,s) : nullptr;
+    const int targetDimension = hexCell(d,t) ? 3 : 2;
+    const int sourceDimension = hexCell(d,s) ? 3 : 2;
+    const bool exactNear = touching || radia_hdiv::InHexNearBand(
+        sep, hexAffineExactNear*sz, target, targetDimension, source, sourceDimension);
+    const bool near = touching || radia_hdiv::InHexNearBand(
+        sep, d.nearGrade*sz, target, targetDimension, source, sourceDimension);
     if(d.order==1){
-        bool ok=true;if(touching||sep<=d.nearGrade*sz)ok=hexExponential(d,t,s,touching,img);
+        bool ok=true;if(near)ok=hexExponential(d,t,s,touching,img);
         if(touching&&ok){adj=hexAdjacency(d,t,s,img);if(adj.dim>=0)return hexDuffyClass;}
-        if(ok&&!touching&&sep<=d.nearGrade*sz)return hexProductClass;
+        if(ok&&!touching&&near)return hexProductClass;
     }
     if(d.affine[t]&&d.affine[s]&&(d.order==2||!exactNear))return exactNear?hexAffineClass:hexFarClass;
     if(!touching&&sep>hexDistortedFar*sz)return hexFarClass;
     if(d.order==2)return hexCompositeClass;
     // The CPU sub-simplex pair rule lies between the near band and the distorted far switch; the staged bands leave it empty.
-    return (img==0&&t==s)||touching||sep<=d.nearGrade*sz?hexGradedClass:hexSubPairClass;
+    return (img==0&&t==s)||near?hexGradedClass:hexSubPairClass;
 }
 // Far tensor rule of source host s (CPU GetHexFarRule / PhiInnerHexTensorVec).
 __device__ inline void hexFarInner(const HexDevice& d,int s,const double* p,int nS,double* inner){
