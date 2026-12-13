@@ -290,12 +290,20 @@ def BuildWithMetadata(order, periodic=None, kelvin_translation=None, kelvin_matc
     if not cells or any(len(ids) != getattr(cubit, f"get_{kind}_count")()
                         for kind, ids in element_ids.items()):
         raise ValueError("All supported volume elements need a block assignment")
-    surfaces = [(sid, cubit.surface(sid), cubit.get_entity_name("surface",sid),
-                 [volumes[v] for v in cubit.get_relatives("surface",sid,"volume")],
-                 [cubit.get_connectivity(kind, elem) for kind in ("tri", "face")
-                  for elem in Query(cubit, kind, f"in surface {sid}")
-                  if len(cubit.get_connectivity(kind, elem)) == (3 if kind == "tri" else 4)])
-                for sid in cubit.get_entities("surface")]
+    surfaces = []
+    for sid in cubit.get_entities("surface"):
+        domains = []
+        for volume in cubit.get_relatives("surface", sid, "volume"):
+            if volume not in volumes:
+                raise ValueError(
+                    f"Surface {sid} bounds Cubit volume {volume}, which is in no block. "
+                    "Assign the CAD volume with `block N add volume V`."
+                )
+            domains.append(volumes[volume])
+        faces = [cubit.get_connectivity(kind, elem) for kind in ("tri", "face")
+                 for elem in Query(cubit, kind, f"in surface {sid}")
+                 if len(cubit.get_connectivity(kind, elem)) == (3 if kind == "tri" else 4)]
+        surfaces.append((sid, cubit.surface(sid), cubit.get_entity_name("surface", sid), domains, faces))
     sides = {sid: cubit.get_exodus_entity_name("sideset", group)
              for group in Query(cubit, "sideset","all") for sid in cubit.get_sideset_surfaces(group)}
     nodesets = [(cubit.get_exodus_entity_name("nodeset", group), cubit.get_nodeset_nodes_inclusive(group))

@@ -106,3 +106,28 @@ def test_trimmed_sphere_uses_parameter_seam(converter, monkeypatch):
     )
     periods, _ = converter._measure_periods(10, surface)
     assert periods == (0, 2 * pi)
+
+
+def test_element_only_block_reports_the_missing_cad_volume(converter, monkeypatch):
+    """Guards: volume elements cannot stand in for a CAD volume block assignment."""
+    cubit = SimpleNamespace(
+        get_entities={"volume": (7,), "surface": (11,)}.__getitem__,
+        get_nodal_coordinates=lambda node: (0.0, 0.0, 0.0),
+        get_block_name=lambda block: "body",
+        get_block_volumes=lambda block: (),
+        get_connectivity=lambda kind, element: (1, 2, 3, 4),
+        get_tet_count=lambda: 1,
+        get_hex_count=lambda: 0,
+        get_wedge_count=lambda: 0,
+        get_pyramid_count=lambda: 0,
+        surface=lambda sid: object(),
+        get_entity_name=lambda kind, ident: "",
+        get_relatives=lambda kind, ident, relative: (7,),
+    )
+    entities = {("node", "all"): (1, 2, 3, 4), ("block", "all"): (1,),
+                ("tet", "in block 1"): (1,)}
+    monkeypatch.setattr(converter, "_current_cubit", lambda: cubit)
+    monkeypatch.setattr(converter, "Query", lambda cubit, kind, expression: entities.get((kind, expression), ()))
+
+    with pytest.raises(ValueError, match=r"Surface 11.*Cubit volume 7.*block N add volume V"):
+        converter.BuildWithMetadata(order=2)
