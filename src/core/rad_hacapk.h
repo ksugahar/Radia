@@ -29,6 +29,17 @@ std::mutex& OperationMutex();
 void ClearCallbackException();
 void CaptureCallbackException() noexcept;
 void RethrowCallbackException();
+class DiagnosticClusterStrategy {
+public:
+    DiagnosticClusterStrategy();
+    ~DiagnosticClusterStrategy();
+    DiagnosticClusterStrategy(const DiagnosticClusterStrategy&) = delete;
+    DiagnosticClusterStrategy& operator=(const DiagnosticClusterStrategy&) = delete;
+private:
+    int previous_ = -1;
+};
+bool PartitionOnly();
+void TraceGeometry(const void* matrix, const void* rows, const void* columns, int column_offset);
 }
 
 // HACApK uses opaque void* pointers to avoid C/C++ struct compatibility issues

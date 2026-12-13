@@ -57,6 +57,7 @@
 #include "rad_constants.h"
 #include "rad_highorder_nodes.h"
 #include "rad_hacapk_peec.h"  // HACApK PEEC adapter (manager + sanity check)
+#include "rad_hdiv_current_coupling.h"
 #include "rad_hacapk_peec_tet.h"  // HACApK tetrahedral volume PEEC inductance
 
 // HACApK PCA cluster strategy setter/getter (C symbols).
@@ -6557,6 +6558,52 @@ PYBIND11_MODULE(_radia_pybind, m) {
         .def("GetStats", &PyHACApKPEECManager::GetStats,
              "Return dict with n_dof, n_leaves, n_lowrank, n_dense, "
              "max_rank, compression, build_time [s], memory_mb, dense_memory_mb.");
+
+    // ========================================================================
+    // HACApK magnetization-current coupling for tetrahedral volume currents
+    // ========================================================================
+    py::class_<RadHDivCurrentCoupling>(m, "_HDivCurrentCoupling")
+        .def(py::init<const std::vector<int>&, const std::vector<double>&,
+                      const std::vector<double>&, const std::vector<double>&,
+                      const std::vector<int>&, const std::vector<double>&,
+                      const std::vector<int>&, int>(),
+             py::arg("offsets"), py::arg("targets"), py::arg("weighted_shapes"),
+             py::arg("vertices"), py::arg("tets"), py::arg("face_coefficients"),
+             py::arg("face_dofs"), py::arg("current_count"))
+        .def("GetEntry", &RadHDivCurrentCoupling::Entry)
+        .def("Build", [](RadHDivCurrentCoupling& coupling, double tolerance,
+                         int leaf_size, double eta) {
+            if (!(tolerance > 0 && tolerance < 1) || leaf_size < 2 ||
+                !(std::isfinite(eta) && eta > 0))
+                throw std::invalid_argument("invalid coupling compression parameters");
+            RadHACApKParams parameters = RadHACApKTetPEECDefaultParams();
+            parameters.aca_eps = tolerance;
+            parameters.eta = eta;
+            parameters.leaf_size = leaf_size;
+            coupling.BuildCoupling(parameters);
+        }, py::arg("tolerance") = 1e-8, py::arg("leaf_size") = 64,
+           py::arg("eta") = 2.0, py::call_guard<py::gil_scoped_release>())
+        .def("Apply", [](RadHDivCurrentCoupling& coupling,
+                         const std::vector<double>& x, bool transpose) {
+            std::vector<double> result;
+            {
+                py::gil_scoped_release release;
+                result = coupling.Apply(x, transpose);
+            }
+            py::array_t<double> out(result.size());
+            std::copy(result.begin(), result.end(), out.mutable_data());
+            return out;
+        }, py::arg("x"), py::arg("transpose") = false)
+        .def("GetStatistics", [](const RadHDivCurrentCoupling& coupling) {
+            const auto& st = coupling.GetStats();
+            py::dict d;
+            d["memory_mb"] = st.memory_mb;
+            d["build_time"] = st.build_time;
+            d["n_lowrank"] = st.n_lowrank;
+            d["n_dense"] = st.n_dense;
+            d["max_rank"] = st.max_rank;
+            return d;
+        });
 
     // ========================================================================
     // HACApK tetrahedral volume PEEC inductance (rad_hacapk_peec_tet)
