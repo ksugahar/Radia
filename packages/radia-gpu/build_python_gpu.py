@@ -120,10 +120,11 @@ def windows_cuda_layout(cuda_root, matlab_root, nvcc_version):
 
 
 def verify_windows_fork():
-    from ci_fork_wheels import LOCK, verify_installed
-
-    lock = json.loads(LOCK.read_text(encoding="utf-8"))
-    verify_installed(lock)
+    fork_spec = importlib.util.spec_from_file_location("radia_gpu_fork_wheels", ROOT / "tools/ci_fork_wheels.py")
+    fork = importlib.util.module_from_spec(fork_spec)
+    fork_spec.loader.exec_module(fork)
+    lock = json.loads(fork.LOCK.read_text(encoding="utf-8"))
+    fork.verify_installed(lock)
     return lock
 
 

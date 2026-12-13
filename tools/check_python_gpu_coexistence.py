@@ -1,8 +1,7 @@
 """Check same-source Python CUDA module coexistence before native wheel packaging.
 
 This imports real payloads in two fresh processes, one per complete module order.
-It never constructs a resident object or requests a solve. Exact-wheel numerical
-acceptance remains separate. Generate source metadata with setup.py egg_info.
+It never constructs a resident object or requests a solve. Run with the CPU and GPU wheels installed in one isolated environment.
 """
 from __future__ import annotations
 import argparse
@@ -65,29 +64,34 @@ def payload_receipt(module, package, source_commit):
 
 def check_order(order, source_commit):
     source_identity(source_commit)
-    package = (ROOT / 'src/radia').resolve()
-    if 'radia' in sys.modules:
-        raise RuntimeError('Coexistence must own the initial Radia import')
-    for name in payload.MODULES:
-        binary = package / (name + sysconfig.get_config_var('EXT_SUFFIX'))
-        record = json.loads(Path(str(binary) + '.build.json').read_text(encoding='utf-8'))
-        payload.verify_payload(binary.name, binary.read_bytes(), record, source_commit,
-                               architectures=('80',) if sys.platform == 'win32' else ('100',),
-                               ptx_architectures=('80',) if sys.platform == 'win32' else ())
-        for relative, digest in record['source_hashes'].items():
-            if sha(ROOT / relative) != digest:
-                raise RuntimeError('Compiled GPU source closure mismatch: ' + relative)
-    # Explicit source-payload contract, not an installed-wheel acceptance route.
-    sys.path.insert(0, str(ROOT / 'src'))
+    if sys.prefix == sys.base_prefix or "radia" in sys.modules:
+        raise RuntimeError("Coexistence requires a fresh isolated wheel environment")
     import radia
-    if Path(radia.__file__).resolve() != package / '__init__.py':
-        raise RuntimeError('Unexpected Radia source import')
-    dist = metadata.distribution('radia')
-    if (Path(dist.locate_file('radia/__init__.py')).resolve() != package / '__init__.py'
-            or dist.version != radia.__version__):
-        raise RuntimeError('Generate matching source metadata with setup.py egg_info')
+    import radia_gpu
     from radia_gpu.gpu import _native
     from radia_gpu._cuda_runtime import prepare_cuda_runtime
+
+    cpu_package = Path(radia.__file__).resolve().parent
+    package = Path(radia_gpu.__file__).resolve().parent
+    prefix = Path(sys.prefix).resolve()
+    if not all(path.is_relative_to(prefix) for path in (cpu_package, package)):
+        raise RuntimeError("Radia and radia-gpu must resolve from the wheel environment")
+    sdk = metadata.distribution("radia")
+    sdk_files = {Path(file).name: Path(sdk.locate_file(file)).resolve()
+                 for file in sdk.files or () if Path(file).parts[-3:-1] == ("radia-sdk", "core")}
+    for name in order:
+        binary = package / (name + sysconfig.get_config_var("EXT_SUFFIX"))
+        record = json.loads(Path(str(binary) + ".build.json").read_text(encoding="utf-8"))
+        architectures = tuple(record["architectures"])
+        ptx = tuple(record["ptx_architectures"])
+        allowed = {(("75",), ()), (("80",), ("80",))} if sys.platform == "win32" else {(("100",), ())}
+        if (architectures, ptx) not in allowed:
+            raise RuntimeError("Unexpected companion wheel architectures")
+        payload.verify_payload(binary.name, binary.read_bytes(), record, source_commit, architectures, ptx)
+        for relative, digest in record["source_hashes"].items():
+            path = sdk_files.get(Path(relative).name) if relative.startswith("radia-sdk/core/") else ROOT / relative
+            if path is None or sha(path) != digest:
+                raise RuntimeError("Compiled GPU source closure mismatch: " + relative)
     loaded = {}
     binaries = {}
     for name in order:
@@ -98,7 +102,7 @@ def check_order(order, source_commit):
         binaries[name] = payload_receipt(module, package, source_commit)
     types = resident_types(loaded)
     import radia._radia_pybind as core
-    binaries['_radia_pybind'] = payload_receipt(core, package, source_commit)
+    binaries['_radia_pybind'] = payload_receipt(core, cpu_package, source_commit)
     runtime = prepare_cuda_runtime()
     libraries = {name: {key: value for key, value in item.items() if key != 'path'}
                  for name, item in runtime['libraries'].items()}
@@ -122,7 +126,10 @@ def main(argv=None):
                   resident_construction_requested=False, device_context_checked=False)
     try:
         if args.order:
-            order = payload.MODULES if args.order == 'forward' else payload.MODULES[::-1]
+            modules = payload.MODULES
+            if sys.platform == 'linux':
+                modules += tuple(name for name, _, _ in payload.LINUX_PEEC_COMPONENTS)
+            order = modules if args.order == 'forward' else modules[::-1]
             result.update(check_order(order, args.source_commit))
         else:
             source_identity(args.source_commit)
