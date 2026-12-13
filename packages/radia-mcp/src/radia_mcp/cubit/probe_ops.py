@@ -1,6 +1,6 @@
-"""Cubit-side queries used by the headless stdio daemon.
+"""Cubit-side queries run inside the headless Cubit through the official RPC.
 
-Loaded by path in the external Cubit daemon; stdlib only. The daemon passes
+Executed by path inside Cubit's Python (``cubitc -P``); stdlib only. The caller passes
 the Cubit module explicitly, so importing these helpers never starts Cubit.
 """
 
@@ -13,7 +13,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _ENTITY_DUMP_CAP = 300
 
 
-def trimmed_traceback(exclude_basenames=("daemon.py",
+def trimmed_traceback(exclude_basenames=("session.py",
                                          "probe_ops.py")) -> str:
     """Format the ACTIVE exception with runner-harness frames removed.
 

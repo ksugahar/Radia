@@ -1322,8 +1322,8 @@ def preview_shape_in_cubit(script: str, label: str = "preview") -> str:
       6. Temp STEP is deleted by default (Cubit now owns the geometry).
 
     Performance:
-      - First call: ~0.7-1.0 s (Cubit daemon cold-start) + STEP roundtrip
-      - Subsequent calls: <1 s (daemon warm + STEP import ~0.5 s)
+      - First call: ~10 s (headless Cubit RPC server start) + STEP roundtrip
+      - Subsequent calls: about a second (STEP import through the running server)
 
     Args:
         script: self-contained build123d Python code.
@@ -1352,7 +1352,7 @@ def preview_shape_in_cubit(script: str, label: str = "preview") -> str:
                 "build123d": exec_info,
             }, indent=2)
 
-        # Hand to the persistent headless Cubit session (lazy-start daemon).
+        # Hand to the headless Cubit RPC server (started on first use).
         try:
             from radia_mcp.cubit import session as _cs
         except ImportError as e:
@@ -1370,8 +1370,8 @@ def preview_shape_in_cubit(script: str, label: str = "preview") -> str:
                 "status": "error",
                 "stage": "cubit_session",
                 "error": str(e),
-                "hint": ("Is Coreform Cubit installed? Override path via "
-                         "`CUBIT_BIN_DIR` env var or `set_cubit_bin_dir()`."),
+                "hint": ("Needs Coreform Cubit 2026.8 or newer (official RPC). "
+                         "Override the install with the `CUBIT_BIN_DIR` env var."),
             }, indent=2)
 
         step_fwd = exec_info["exported"].replace("\\", "/")

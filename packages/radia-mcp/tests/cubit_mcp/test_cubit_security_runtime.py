@@ -68,7 +68,7 @@ def test_long_cubit_calls_do_not_exhaust_status_workers():
         release.wait(timeout=3)
         return "done"
 
-    for name in ("cubit_exec", "cubit_stage", "cubit_batch_try",
+    for name in ("cubit_exec", "cubit_python", "cubit_batch_try",
                  "cubit_mesh_auto"):
         probe.tool(name=name)(long_work)
 
@@ -80,7 +80,7 @@ def test_long_cubit_calls_do_not_exhaust_status_workers():
 
     async def exercise():
         tasks = [asyncio.create_task(probe._tool_manager._tools[name].run({}))
-                 for name in ("cubit_exec", "cubit_stage", "cubit_batch_try",
+                 for name in ("cubit_exec", "cubit_python", "cubit_batch_try",
                               "cubit_mesh_auto")]
         try:
             for _ in range(200):

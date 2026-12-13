@@ -38,7 +38,6 @@ from radia_mcp.cubit.knowledge.export import get_export_documentation
 from radia_mcp.cubit.knowledge.netgen_workflow import get_netgen_documentation
 from radia_mcp.cubit.knowledge.scripting import get_cubit_documentation
 from radia_mcp.cubit.forum_tips import get_forum_tips
-from radia_mcp.cubit.api_reference import get_api_reference
 from radia_mcp.cubit.knowledge.panel_conventions import PANEL_CONVENTIONS, LABEL_GUIDE
 from radia_mcp.cubit.knowledge.custom_toolbar import get_toolbar_documentation, generate_toolbar_skeleton, generate_dialog_skeleton
 from radia_mcp.cubit.knowledge.cpp_sdk import get_cpp_sdk_documentation
@@ -80,23 +79,24 @@ a curated Cubit knowledge corpus.
 Distribution owner: radia-mcp, Python namespace radia_mcp.cubit. The server
 does not import radia.
 
-Every LLM/MCP Cubit operation is batch/nographics: APREPRO commands + Python
-through `cubit_batch_try`, `cubit_mesh_auto` and `.jou` playback.
-Never launch or attach to the Cubit GUI. Curved `.vol` export runs only through
+Cubit runs headless through Coreform's official RPC: this server starts its
+own `clarox -nographics -rpcport` with a fresh auth key and talks to it with
+Coreform's `bin/cubitc` (Cubit 2026.8 or newer). It never opens a window or
+attaches to a user's Cubit. Curved `.vol` export runs only through
 `cubit_export_vol` (an isolated worker running `radia.cubit_to_netgen`).
 
-Session: `cubit_stage`/`cubit_exec` reuse ONE headless daemon owned by this
-server (first call 30+ s, later calls sub-second); inspect it with
-`cubit_session_status`. A human-saved `.jou` is read by `cubit_import_journal`
-without running it; `cubit_session_journal` exports this session's record.
-Imported differences are candidate commands: review before replaying.
+Session: `cubit_exec` (commands), `cubit_python` (Python inside Cubit) and
+`cubit_rpc` (any official `cubit.*` JSON-RPC method) share ONE server owned by
+this process (first call ~10 s); `cubit_session_status` shows it. The API
+reference is Coreform's: `cubit_api_help`; command syntax: `help <command>`.
+Load files with Cubit's own commands (`playback`, `import step`, `open`).
 
 Rules:
-1. Probe, don't guess: derive entity predicates from
-   `cubit_probe(query="entities")`; never hardcode entity IDs.
-2. After every block/sideset command run `cubit_probe(query="labels")`:
-   Cubit silently ignores a wrong-kind add.
-3. Checkpoint before risky operations (`cubit_checkpoint`/`cubit_restore`).
+1. Probe, don't guess: read entity ids and bounding boxes with Cubit's own
+   getters (`cubit_python`) before writing predicates; never hardcode ids.
+2. After every block/sideset command check the membership with Cubit's
+   getters: Cubit silently ignores a wrong-kind add.
+3. Save before risky operations (`save as "<file>.cub5" overwrite`; `open` restores).
 4. Errors are JSON {"status":"error","kind":...}: "input" means fix the
    commands and retry; "environment" (license/install) means report to the
    user; "internal" is a server bug, do not retry with new inputs. On repeated
@@ -555,9 +555,11 @@ def cubit_docs(topic: str = "all") -> str:
 	if topic.startswith("scripting_"):
 		return get_cubit_documentation(topic[10:])  # remove "scripting_"
 
-	# API topics: strip prefix
-	if topic.startswith("api_"):
-		return get_api_reference(topic[4:])  # remove "api_"
+	# The Cubit API reference is Coreform's own: `cubit_api_help`.
+	if topic.startswith("api"):
+		return ("The Cubit RPC/Python API reference comes from Coreform: call "
+		        "`cubit_api_help(query=...)` (official `cubitc --help-api`), or "
+		        "`cubit_exec([\"help <command>\"])` for command syntax.")
 
 	# Panel topics
 	if topic == "panel_conventions":
@@ -603,14 +605,11 @@ def cubit_docs(topic: str = "all") -> str:
 	result = get_cubit_documentation(topic)
 	if not result.startswith("Unknown"):
 		return result
-	result = get_api_reference(topic)
-	if not result.startswith("Unknown"):
-		return result
 
 	return (
-		f"Unknown topic: '{topic}'. Use prefixes: export_*, scripting_*, api_*, "
+		f"Unknown topic: '{topic}'. Use prefixes: export_*, scripting_*, "
 		f"panel_*, cpp_sdk_*. "
-		f"Examples: export_overview, scripting_blocks, api_core, cpp_sdk_overview"
+		f"Examples: export_overview, scripting_blocks, cpp_sdk_overview"
 	)
 
 
@@ -2100,16 +2099,11 @@ def get_lint_rules() -> str:
 # Persistent headless Cubit session tools
 # ============================================================
 #
-# These tools drive a long-lived batch/nographics Cubit process via a
-# JSON-RPC daemon running under external Python.
-# Launch cost is paid once (~0.7s init); subsequent commands are
-# <1 ms. The daemon is auto-discovered via `find_cubit_install()`
-# (env > registry > glob), so there is no hardcoded version path.
-#
-# The design follows OCP CAD Viewer's architecture (stateless client
-# calls + persistent viewer) transposed to Cubit: Cubit itself plays
-# the role of OCP's WebView, and this mcp-server plays the role of
-# OCP's Python client.
+# These tools drive one headless Cubit owned by this process through
+# Coreform's official RPC (`clarox -nographics -rpcport`, client
+# `bin/cubitc`).  `session.py` only starts, addresses and stops it; the
+# install is found by radia.cubit_locator (newest install unless
+# CUBIT_BIN_DIR/CUBIT_INSTALL_DIR say otherwise).
 
 from radia_mcp.cubit import session as _cs
 
@@ -2132,7 +2126,7 @@ def _command_timeout(value: float) -> float:
 #   "internal"    -- server/daemon bug; do not retry.
 _ENVIRONMENT_ERROR_NEEDLES = (
     "license", "rlm", "could not locate coreform cubit", "did not signal",
-    "exited during", "response timed out", "daemon died",
+    "exited during", "response timed out", "did not answer", "no official rpc",
 )
 
 
@@ -2147,7 +2141,7 @@ def _error_payload(stage: str, message: str, *, kind: str | None = None,
     payload["gui_started"] = False
     sess = _cs._SINGLETON
     if sess is not None:
-        payload["stderr_tail"] = b"".join(getattr(sess, "_stderr_tail", [])).decode("utf-8", errors="replace")[-2000:]
+        payload["server_log_tail"] = sess.log_tail()
     return payload
 
 
@@ -2161,92 +2155,12 @@ def _cubit_session_or_error():
         err = _error_payload(
             "session_init", str(e),
             kind="environment",
-            hint=("Ensure Coreform Cubit is installed. "
-                  "Override path with `set_cubit_bin_dir(path)` or "
-                  "`CUBIT_BIN_DIR` environment variable."),
+            hint=("Ensure Coreform Cubit 2026.8 or newer is installed and licensed. "
+                  "Override the install with the `CUBIT_BIN_DIR` environment variable."),
         )
         return None, json.dumps(err, indent=2)
 
 
-def _cubit_path_dispatch(path: Path) -> str:
-    """Map a file extension to the matching Cubit import command."""
-    suffix = path.suffix.lower()
-    abs_path = str(path.resolve()).replace("\\", "/")
-    if suffix == ".jou":
-        return f'playback "{abs_path}"'
-    if suffix == ".py":
-        # Cubit の `play` は .jou と .py の両方を受け付ける.
-        # See: cubit_scripting_knowledge topic="aprepro_journal".
-        return f'play "{abs_path}"'
-    if suffix in (".step", ".stp"):
-        return f'import step "{abs_path}"'
-    if suffix in (".brep", ".brp"):
-        return f'import acis "{abs_path}"'
-    if suffix == ".msh" or path.name.lower().endswith(".msh.gz"):
-        raise ValueError("Gmsh MSH is not a supported input; solver meshes must be checked .vol files")
-    if suffix in (".vol", ".g", ".e", ".exo"):
-        return f'import mesh "{abs_path}"'
-    raise ValueError(f"Unsupported extension for Cubit viewer: {suffix}")
-
-
-@mcp.tool()
-def cubit_stage(path: str = "", extra_commands: list = None,
-                timeout_s: float = _cs.DEFAULT_COMMAND_TIMEOUT_S) -> str:
-	"""
-	Load a file into the persistent headless Cubit session and optionally
-	run follow-up commands. No Cubit GUI window is opened.
-
-	Supported inputs: .jou (playback), .py (play — Cubit-side Python),
-	.step/.stp (import step), .brep (import acis),
-	.vol/.g/.e/.exo (import mesh). Gmsh .msh is rejected: solver meshes
-	are checked .vol files.
-
-	Args:
-	    path: file to load. Leave empty to run only `extra_commands`.
-	    extra_commands: extra Cubit commands to run after loading.
-	    timeout_s: deadline for the command batch in seconds (default 900).
-
-	Returns JSON with the per-command results (line + ok + rc).
-	"""
-	from pathlib import Path as _P
-	try:
-		deadline = _command_timeout(timeout_s)
-	except ValueError as exc:
-		return json.dumps(_error_payload("input", str(exc), kind="input"))
-	cmds = []
-	if path:
-		p = _P(path)
-		if not p.is_absolute():
-			p = PROJECT_ROOT / p
-		if not p.exists():
-			return json.dumps({"status": "error", "stage": "input", "kind": "input",
-			                   "error": f"File not found: {p}"})
-		try:
-			cmds.append(_cubit_path_dispatch(p))
-		except ValueError as e:
-			return json.dumps({"status": "error", "stage": "input", "kind": "input",
-			                   "error": str(e)})
-	if extra_commands:
-		cmds.extend(str(c).rstrip() for c in extra_commands)
-	if not cmds:
-		return json.dumps({"status": "error", "stage": "input", "kind": "input",
-		                   "error": "Either `path` or `extra_commands` is required."})
-
-	if any(re.search(r"(?i)\bimport\s+(?:mesh|gmsh)\b.*\.msh\b", command) for command in cmds):
-		return json.dumps(_error_payload("input", "Gmsh .msh is not a supported input; solver meshes are checked .vol", kind="input"))
-	sess, err = _cubit_session_or_error()
-	if err is not None:
-		return err
-
-	try:
-		r = sess.call("cmd", cmds, timeout_s=deadline)
-	except _cs.CubitSessionError as e:
-		return json.dumps(_error_payload("rpc", str(e)))
-	return json.dumps({
-		"status": "ok", "mode": "headless_persistent",
-		"gui_started": False, "result": r,
-		"summary": _probe_summary_safe(sess),
-	}, indent=2)
 
 
 def _probe_summary_safe(sess) -> dict:
@@ -2272,6 +2186,16 @@ def _state_delta(before: dict, after: dict) -> dict:
 		except (TypeError, ValueError):
 			continue
 	return delta
+
+
+def _gmsh_input_error(cmd_list: list[str]) -> str | None:
+	"""Gmsh .msh is a post-processing target, never Cubit or solver input."""
+	for line in cmd_list:
+		if re.search(r"\.msh\b", line, re.IGNORECASE) and re.match(r"\s*(import|open|play)\b", line, re.IGNORECASE):
+			return json.dumps(_error_payload(
+				"input", f"Gmsh .msh is not a supported input: {line!r}. Build the mesh in "
+				"Cubit (or build123d + Netgen) and export a checked .vol.", kind="input"))
+	return None
 
 
 @mcp.tool()
@@ -2304,6 +2228,10 @@ def cubit_exec(commands: list,
 	if not commands:
 		return json.dumps({"status": "error",
 		                   "error": "commands list cannot be empty"})
+	cmd_list = [str(c).rstrip() for c in commands]
+	bad = _gmsh_input_error(cmd_list)
+	if bad is not None:
+		return bad
 	try:
 		deadline = _command_timeout(timeout_s)
 	except ValueError as exc:
@@ -2311,8 +2239,6 @@ def cubit_exec(commands: list,
 	sess, err = _cubit_session_or_error()
 	if err is not None:
 		return err
-
-	cmd_list = [str(c).rstrip() for c in commands]
 
 	# Pre-flight: scan recent failure log for a similar input
 	preflight = _cubit_preflight_warn(cmd_list)
@@ -2381,13 +2307,94 @@ def cubit_exec(commands: list,
 	return json.dumps(payload, indent=2)
 
 
+@mcp.tool()
+def cubit_python(code: str, timeout_s: float = _cs.DEFAULT_COMMAND_TIMEOUT_S) -> str:
+	"""Run Python inside the headless Cubit (official ``cubitc -P``).
+
+	``cubit`` is Cubit's own CubitInterface module; print what you need back.
+	Use it for Cubit's getters (``cubit.get_entities("volume")``,
+	``cubit.get_bounding_box("volume", 1)``, block and sideset membership)
+	instead of guessing ids.  Returns rc and what Cubit printed.
+	"""
+	if not str(code).strip():
+		return json.dumps(_error_payload("input", "code must not be empty", kind="input"))
+	try:
+		deadline = _command_timeout(timeout_s)
+	except ValueError as exc:
+		return json.dumps(_error_payload("input", str(exc), kind="input"))
+	sess, err = _cubit_session_or_error()
+	if err is not None:
+		return err
+	try:
+		out = sess.python(str(code), timeout_s=deadline)
+	except _cs.CubitSessionError as e:
+		return json.dumps(_error_payload("rpc", str(e)))
+	return json.dumps({"status": "ok" if out["ok"] else "error", "gui_started": False,
+	                   "rc": out["rc"], "stdout": out["stdout"][-20000:],
+	                   "stderr": out["stderr"][-5000:]}, indent=2)
+
+
+@mcp.tool()
+def cubit_rpc(method: str, params: dict = None,
+              timeout_s: float = _cs.DEFAULT_COMMAND_TIMEOUT_S) -> str:
+	"""Call one official Cubit JSON-RPC method on the headless server.
+
+	``method`` is a ``cubit.*`` name from `cubit_api_help`, e.g.
+	``cubit.get_quality_stats`` or ``cubit.get_mesh_scheme``; ``params`` its
+	named parameters.  Returns the method's result.
+	"""
+	if not re.fullmatch(r"cubit\.[A-Za-z0-9_]+", str(method or "")):
+		return json.dumps(_error_payload("input", "method must be a cubit.* name", kind="input"))
+	try:
+		deadline = _command_timeout(timeout_s)
+	except ValueError as exc:
+		return json.dumps(_error_payload("input", str(exc), kind="input"))
+	sess, err = _cubit_session_or_error()
+	if err is not None:
+		return err
+	try:
+		result = sess.rpc(method, params or None, timeout_s=deadline)
+	except _cs.CubitSessionError as e:
+		return json.dumps(_error_payload("rpc", str(e)))
+	return json.dumps({"status": "ok", "method": method, "result": result,
+	                   "gui_started": False}, indent=2, default=str)
+
+
+@mcp.tool()
+def cubit_api_help(query: str = "", limit: int = 20) -> str:
+	"""Search Coreform's official Cubit RPC API reference (``cubitc --help-api``).
+
+	Starts no Cubit and uses no licence.  Returns the matching method entries
+	(name, help, params, example).  Command-language syntax comes from Cubit
+	itself: ``cubit_exec(["help <command>"])``.
+	"""
+	bin_dir = _cs.find_cubit_install()
+	if bin_dir is None:
+		return json.dumps(_error_payload("install", "Coreform Cubit not found", kind="environment"))
+	try:
+		_, client = _cs.official_client(Path(bin_dir))
+	except _cs.CubitSessionError as exc:
+		return json.dumps(_error_payload("install", str(exc), kind="environment"))
+	import subprocess as _sp
+	run = _sp.run([sys.executable, "-I", str(client), "--help-api"], capture_output=True,
+	              text=True, encoding="utf-8", errors="replace", timeout=60)
+	entries = [block.strip() for block in re.split(r"\n\s*\n", run.stdout)
+	           if block.strip().startswith("cubit.")]
+	words = [w.lower() for w in str(query).split()]
+	hits = [e for e in entries if all(w in e.lower() for w in words)] if words else entries
+	cap = max(1, min(int(limit), 200))
+	return json.dumps({"status": "ok", "source": str(client), "total_methods": len(entries),
+	                   "matches": len(hits), "entries": hits[:cap]}, indent=2)
+
+
 _CUBIT_ERROR_HEURISTICS: list[tuple[str, str]] = [
 	("unknown command",  "Check Cubit reference via `cubit_docs(topic='syntax')` "
 	                     "or `cubit_web_docs(source='cubit', query='<keyword>')`."),
 	("parse",            "Command syntax issue. Try `cubit_lookup(query='<verb>')` for examples."),
-	("no such",          "Entity (volume/surface/vertex) does not exist. Run `cubit_probe('summary')` first."),
-	("cannot mesh",      "Try `cubit_mesh_diagnose()` to propose scheme alternatives per volume."),
-	("scheme",           "Meshing scheme problem. `cubit_mesh_diagnose()` or set `volume all scheme tetmesh`."),
+	("no such",          "Entity does not exist. List entities first (`cubit_python` with cubit.get_entities)."),
+	("no volume",        "Entity does not exist. List entities first (`cubit_python` with cubit.get_entities)."),
+	("cannot mesh",      "Try `cubit_suggest_next(goal='mesh')` for scheme alternatives per volume."),
+	("scheme",           "Meshing scheme problem. `cubit_suggest_next(goal='mesh')` or set `volume all scheme tetmesh`."),
 	("sweep",            "Sweep failed. Geometry is likely non-prismatic. Fall back to `scheme tetmesh`."),
 	("import",           "Import failed. Verify the path exists and format matches "
 	                     "(`import step`, `import acis`, `import mesh`)."),
@@ -2457,46 +2464,6 @@ def _cubit_failure_hint(cmd: str, err: str) -> str:
 
 
 @mcp.tool()
-def cubit_probe(query: str = "summary") -> str:
-	"""
-	Query the Cubit session for geometry/mesh statistics.
-
-	Valid queries:
-	  "summary"    — {volumes, surfaces, curves, vertices, nodes, hexes, tets}
-	  "quality"    — scaled-Jacobian stats over all hexes+tets
-	  "per_volume" — one row per volume: {id, scheme, hex, tet, meshed}
-	  "entities"   — Probe-Don't-Guess dump: every volume {id, centroid,
-	               bbox_min/max, extent, volume} and surface {id, center,
-	               bbox_min/max, extent, area}. ALWAYS run this before
-	               writing entity-classification predicates
-	               (webcut/subtract/imprint renumber entities).
-	  "labels"     — blocks/sidesets with names, ACTUAL element membership,
-	               and a convention audit (mixed blocks, unnamed blocks,
-	               casefold collisions, non-snake-case names). Run after
-	               every block/sideset command and before `cubit_export_vol`:
-	               Cubit 2025.12 silently no-ops wrong-kind adds (e.g.
-	               `add tri` on a hex mesh), so intended-but-absent
-	               membership only shows up here.
-	  "volume_count", "surface_count", "curve_count", "vertex_count"
-	  "node_count", "hex_count", "tet_count"
-
-	The process-owned headless session dispatches these queries through
-	`probe_ops.py`.
-
-	Args:
-	    query: probe name, see list above.
-	"""
-	sess, err = _cubit_session_or_error()
-	if err is not None:
-		return err
-	try:
-		r = sess.call("probe", [query])
-	except _cs.CubitSessionError as e:
-		return json.dumps(_error_payload("rpc", str(e)))
-	return json.dumps(r, indent=2)
-
-
-@mcp.tool()
 def cubit_doctor() -> str:
 	"""
 	One-shot environment diagnosis for the whole Cubit MCP stack.
@@ -2506,9 +2473,9 @@ def cubit_doctor() -> str:
 	no license seat; it runs one short isolated Python probe of the worker.
 
 	Checks: Cubit install discovery -> export worker (ngsolve/netgen
-	importable under -I, radia.cubit_to_netgen in the Radia wheel) -> live
-	owned daemon state -> current stderr diagnostics -> check-vol dependency
-	availability.
+	importable under -I, radia.cubit_to_netgen in the Radia wheel) -> the
+	official RPC server/client in the install -> this process's server state
+	and log tail -> check-vol dependency availability.
 
 	Returns JSON: per-check {status: ok|warn|error|skipped, ...detail}
 	plus an overall summary listing the problems found.
@@ -2548,23 +2515,23 @@ def cubit_doctor() -> str:
 		}
 		problems.append("export worker: not usable")
 
-	# --- 4. Daemon state --------------------------------------------------
-	daemon = {"alive": False, "mode": None, "pid": None,
-	          "gui_started": False}
-	if _cs._SINGLETON is not None:
-		daemon["alive"] = _cs._SINGLETON.is_alive()
-		daemon["owned"] = _cs._SINGLETON._owned
-		if _cs._SINGLETON._proc is not None:
-			daemon["pid"] = _cs._SINGLETON._proc.pid
-	daemon["status"] = "ok"
-	checks["daemon"] = daemon
+	# --- 4. Official RPC server and client ----------------------------
+	if bin_dir is not None:
+		try:
+			server_exe, client = _cs.official_client(Path(bin_dir))
+			checks["official_rpc"] = {"status": "ok", "server": str(server_exe), "client": str(client)}
+		except _cs.CubitSessionError as exc:
+			checks["official_rpc"] = {"status": "error", "detail": str(exc),
+			                          "fix": "Install Coreform Cubit 2026.8 or newer"}
+			problems.append("official RPC: missing from this Cubit install")
 
-	# Diagnostics belong to the current owned process, not old GUI log files.
+	# --- 5. This process's server -------------------------------------
 	sess = _cs._SINGLETON
-	checks["session_diagnostics"] = {
-		"status": "ok", "execution_mode": "batch",
-		"stderr_tail": b"".join(getattr(sess, "_stderr_tail", [])).decode(
-			"utf-8", errors="replace")[-2000:],
+	checks["server"] = {
+		"status": "ok", "execution_mode": "batch", "gui_started": False,
+		"alive": bool(sess and sess.is_alive()),
+		"ready_info": sess._ready_info if sess else None,
+		"log_tail": sess.log_tail() if sess else "",
 	}
 
 	# --- 6. check-vol dependency -----------------------------------------
@@ -2587,182 +2554,28 @@ def cubit_doctor() -> str:
 
 
 @mcp.tool()
-def cubit_session_journal(out_path: str = "") -> str:
-	"""
-	Export Cubit's native command record for this MCP-server process.
-
-	The journal comes from Cubit's ``record \"file\"`` command, not from a
-	reconstruction of RPC responses. This preserves APREPRO definitions and
-	the exact command spelling accepted by Cubit. Native Cubit owns the stream;
-	this tool never filters or reconstructs it from response history.
-
-	Scope: commands from THIS server process only.
-
-	Args:
-	    out_path: optional path to also write the journal file
-	        (absolute, or relative to the repo root).
-
-	Returns JSON with the native journal, digest, generation paths, and an
-	in-memory failure count retained only as secondary diagnostics.
-	"""
-	sess = _cs._SINGLETON
-	if sess is None:
-		return json.dumps({
-			"status": "ok", "n_commands": 0, "n_failed": 0,
-			"journal": "", "gui_started": False,
-			"provenance": "cubit_native_record",
-			"note": "no Cubit session exists in this server process",
-		})
-	with sess._lock:
-		snapshot = sess.native_journal_snapshot()
-		history = list(sess._command_history)
-	journal = snapshot["journal"]
-	if history and not journal:
-		return json.dumps({
-			"status": "error", "kind": "provenance",
-			"gui_started": False, "journal": "",
-			"n_commands": 0,
-			"n_failed": sum(not row.get("ok") for row in history),
-			"provenance": "cubit_native_record_unavailable",
-			"native_journal": snapshot,
-			"error": "Cubit commands exist but no native journal was recorded",
-		}, ensure_ascii=False, indent=2)
-	commands = _normalized_cubit_journal_commands(journal)
-	n_failed = sum(not row.get("ok") for row in history)
-	result = {
-		"status": "ok",
-		"gui_started": False,
-		"provenance": "cubit_native_record",
-		"n_commands": len(commands),
-		"n_failed": n_failed,
-		"journal": journal,
-		"sha256": hashlib.sha256(journal.encode("utf-8")).hexdigest(),
-		"native_paths": snapshot["paths"],
-		"generation_count": snapshot["generation_count"],
-		"native_errors": snapshot["errors"],
-	}
-	if out_path:
-		p = Path(out_path)
-		if not p.is_absolute():
-			p = PROJECT_ROOT / p
-		if p.suffix.lower() != ".jou":
-			result.update(status="error", kind="input",
-			              write_error="Journal output must end in .jou")
-			return json.dumps(result, ensure_ascii=False, indent=2)
-		try:
-			# Exclusive creation preserves an existing user journal. The path
-			# is an explicit artifact destination, not an overwrite command.
-			with p.open("x", encoding="utf-8") as destination:
-				destination.write(journal)
-			result["path"] = str(p)
-		except OSError as exc:
-			result.update(status="error", kind="input")
-			result["write_error"] = str(exc)
-	return json.dumps(result, ensure_ascii=False, indent=2)
-
-
-@mcp.tool()
-def cubit_import_journal(path: str) -> str:
-	"""Read a human-saved .jou without starting Cubit or executing its contents.
-
-	Return candidate human command lines after subtracting this MCP process's
-	Cubit-recorded native journal. The original journals, APREPRO definitions,
-	digests, and line-numbered exclusions remain available for review.
-	"""
-	from collections import Counter
-	import hashlib
-
-	p = Path(path)
-	if not p.is_absolute():
-		p = PROJECT_ROOT / p
-	try:
-		if p.suffix.lower() != ".jou":
-			raise ValueError("Expected a saved .jou journal")
-		raw = p.read_bytes()
-		journal = raw.decode("utf-8-sig")
-	except (OSError, ValueError) as exc:
-		return json.dumps(_error_payload("input", str(exc), kind="input"))
-	sess = _cs._SINGLETON
-	if sess is None:
-		ai_snapshot = {"journal": "", "paths": [], "generation_count": 0,
-		               "errors": [], "recording_error": None}
-	else:
-		with sess._lock:
-			ai_snapshot = sess.native_journal_snapshot()
-	ai_journal = ai_snapshot["journal"]
-	known = Counter(_normalized_cubit_journal_commands(ai_journal))
-	prefixes = ("record ", "record stop", "set journal ")
-	candidates, excluded = [], []
-	for number, original in enumerate(journal.splitlines(), 1):
-		line = original.strip()
-		reason = None
-		normalized = " ".join(line.split())
-		if not line or (line.startswith("#") and not line.startswith("#{")):
-			reason = "comment_or_blank"
-		elif line.lower().startswith(prefixes):
-			reason = "internal_command"
-		elif known[normalized]:
-			known[normalized] -= 1
-			reason = "matches_cubit_recorded_ai_journal"
-		entry = {"line_number": number, "line": original}
-		if reason:
-			excluded.append({**entry, "reason": reason})
-		else:
-			candidates.append(entry)
-	return json.dumps({
-		"status": "ok", "execution_mode": "artifact_read",
-		"gui_started": False, "executed": False,
-		"path": str(p.resolve()), "sha256": hashlib.sha256(raw).hexdigest(),
-		"journal": journal, "candidate_commands": candidates,
-		"excluded": excluded,
-		"ai_journal": ai_journal,
-		"ai_journal_sha256": (
-			hashlib.sha256(ai_journal.encode("utf-8")).hexdigest()
-			if ai_journal else None),
-		"ai_journal_paths": ai_snapshot["paths"],
-		"history_entries": len(_normalized_cubit_journal_commands(ai_journal)),
-		"attribution": ("cubit_native_record_exact_match"
-		                if ai_journal else "no_ai_native_journal_available"),
-		"note": "Review original journal and checkpoint before explicit headless replay.",
-	}, ensure_ascii=False, indent=2)
-
-
-@mcp.tool()
 def cubit_session_status() -> str:
-	"""Return diagnostic info about the Cubit session: alive/pid/mode,
-	ownership, current stderr, and
-	how many commands this process has recorded for
-	`cubit_session_journal`."""
+	"""This process's headless Cubit RPC server: alive, pid, port, Cubit
+	version, the commands it ran and the tail of its log."""
+	bin_dir = _cs.find_cubit_install()
 	status = {
-		"bin_dir": str(_cs.get_cubit_bin_dir() or "<not found>"),
-		"alive": False,
-		"pid": None,
-		"ready_info": None,
+		"bin_dir": str(bin_dir or "<not found>"),
+		"alive": False, "ready_info": None,
 		"execution_mode": "batch", "gui_started": False, "ownership": "none",
 	}
-	if _cs._SINGLETON is not None:
-		sess = _cs._SINGLETON
-		status["execution_mode"] = sess._mode
-		status["gui_started"] = False
-		status["owned"] = sess._owned
-		status["stderr_tail"] = b"".join(getattr(sess, "_stderr_tail", [])).decode("utf-8", errors="replace")[-2000:]
-		status["n_journal_commands"] = len(sess._command_history)
-		native = sess.native_journal_snapshot()
-		status["journal_provenance"] = "cubit_native_record"
-		status["native_journal_paths"] = native["paths"]
-		status["native_journal_generations"] = native["generation_count"]
-		status["native_journal_errors"] = native["errors"]
-		status["alive"] = _cs._SINGLETON.is_alive()
-		if _cs._SINGLETON._proc is not None:
-			status["pid"] = _cs._SINGLETON._proc.pid
-			status["ownership"] = "owned"
-		status["ready_info"] = _cs._SINGLETON._ready_info
+	sess = _cs._SINGLETON
+	if sess is not None:
+		status.update(alive=sess.is_alive(), ready_info=sess._ready_info,
+		              ownership="owned" if sess.is_alive() else "none",
+		              n_commands=len(sess._command_history),
+		              n_failed=sum(not row.get("ok") for row in sess._command_history),
+		              log_tail=sess.log_tail())
 	return json.dumps(status, indent=2)
 
 
 @mcp.tool()
 def cubit_session_shutdown() -> str:
-	"""Stop the persistent headless Cubit daemon. Next call relaunches it.
+	"""Stop this process's headless Cubit RPC server. The next call starts a new one.
 
 	Only this MCP process's child is stopped. Other Cubit sessions are untouched.
 	"""
@@ -2794,183 +2607,9 @@ def _sanitize_label(label: str) -> str:
 	return s
 
 
-@mcp.tool()
-def cubit_checkpoint(label: str) -> str:
-	"""Save the current Cubit session state as a named checkpoint.
-
-	Creates `~/.cubit_viewer/checkpoints/<label>.cub5`. Overwrites if the
-	label already exists. Use `cubit_restore(label)` to rewind.
-
-	Lightweight undo pattern: save a checkpoint before risky operations
-	(mesh, boolean, large imports), then restore if the result is bad.
-
-	Args:
-	    label: checkpoint name (alphanumeric, dot, dash, underscore only).
-	"""
-	sess, err = _cubit_session_or_error()
-	if err is not None:
-		return err
-	try:
-		safe = _sanitize_label(label)
-	except ValueError as e:
-		return json.dumps({"status": "error", "error": str(e)})
-	path = _checkpoints_dir() / f"{safe}.cub5"
-	fwd = str(path).replace("\\", "/")
-	try:
-		r = sess.call("cmd", [f'save as "{fwd}" overwrite'], timeout_s=120)
-	except _cs.CubitSessionError as e:
-		return json.dumps(_error_payload("rpc", str(e)))
-	if not r.get("ok"):
-		return json.dumps({"status": "error", "stage": "save", "kind": "input", "detail": r})
-	return json.dumps({
-		"status": "ok",
-		"label": safe,
-		"path": str(path),
-		"size_bytes": path.stat().st_size if path.exists() else 0,
-	}, indent=2)
-
-
-@mcp.tool()
-def cubit_restore(label: str) -> str:
-	"""Restore a previously-saved Cubit checkpoint by label.
-
-	Loads `~/.cubit_viewer/checkpoints/<label>.cub5` via Cubit's `open`
-	command. The current session state is replaced.
-
-	Args:
-	    label: name passed to a prior `cubit_checkpoint` call.
-	"""
-	sess, err = _cubit_session_or_error()
-	if err is not None:
-		return err
-	try:
-		safe = _sanitize_label(label)
-	except ValueError as e:
-		return json.dumps({"status": "error", "error": str(e)})
-	path = _checkpoints_dir() / f"{safe}.cub5"
-	if not path.exists():
-		return json.dumps({
-			"status": "error",
-			"error": f"checkpoint not found: {safe}",
-			"looked_in": str(_checkpoints_dir()),
-		})
-	fwd = str(path).replace("\\", "/")
-	try:
-		r = sess.call("cmd", [f'open "{fwd}"'], timeout_s=120)
-	except _cs.CubitSessionError as e:
-		return json.dumps(_error_payload("rpc", str(e)))
-	if not r.get("ok"):
-		return json.dumps({"status": "error", "stage": "open", "kind": "input", "detail": r})
-	return json.dumps({"status": "ok", "label": safe, "path": str(path)}, indent=2)
-
-
-@mcp.tool()
-def cubit_list_checkpoints() -> str:
-	"""List all saved Cubit checkpoints with size + mtime."""
-	import datetime
-	d = _checkpoints_dir()
-	entries = []
-	for p in sorted(d.glob("*.cub5")):
-		try:
-			st = p.stat()
-			entries.append({
-				"label": p.stem,
-				"path": str(p),
-				"size_bytes": st.st_size,
-				"mtime": datetime.datetime.fromtimestamp(st.st_mtime).isoformat(timespec="seconds"),
-			})
-		except OSError:
-			continue
-	return json.dumps({"dir": str(d), "count": len(entries), "checkpoints": entries}, indent=2)
-
-
 # ============================================================
 # Meshing diagnostics
 # ============================================================
-
-# Suggested schemes by "why it failed" heuristics. Hex schemes first, tet
-# fallback last.  Keyed on Cubit's get_volume_meshing_scheme returns that
-# commonly indicate an unsuitable choice.
-_SCHEME_ALTERNATIVES: dict = {
-	"sweep": [
-		"submap  # tight topology / brick-like volumes",
-		"pave   # for 2D / degenerate sweep sources",
-		"polyhedron  # robust hex for non-sweepable",
-		"tetmesh  # fall back to tet",
-	],
-	"auto": [
-		"sweep  # force sweep if prismatic",
-		"polyhedron  # robust hex",
-		"tetmesh  # fall back to tet",
-	],
-	"map": [
-		"submap",
-		"pave",
-		"tetmesh",
-	],
-	"polyhedron": [
-		"sweep  # if geometry is prismatic",
-		"tetmesh",
-	],
-	None: [
-		"Assign a scheme first: 'volume <id> scheme sweep' (or auto / tetmesh)",
-	],
-}
-
-
-@mcp.tool()
-def cubit_mesh_diagnose() -> str:
-	"""Per-volume meshing diagnostic.
-
-	Returns a table of every volume with: current meshing scheme, hex
-	count, tet count, meshed / unmeshed flag. For unmeshed volumes,
-	heuristic scheme alternatives are suggested (hex schemes first,
-	tet fallback last).
-
-	Use this after a `cubit_exec(["mesh volume all"])` that left some
-	volumes unmeshed, to decide what to try next.
-	"""
-	sess, err = _cubit_session_or_error()
-	if err is not None:
-		return err
-	try:
-		r = sess.call("probe", ["per_volume"], timeout_s=30)
-	except _cs.CubitSessionError as e:
-		return json.dumps(_error_payload("rpc", str(e)))
-	if not r.get("ok"):
-		return json.dumps({"status": "error", "stage": "probe", "kind": "internal", "detail": r})
-	rows = r.get("result", [])
-	if not isinstance(rows, list):
-		return json.dumps({"status": "error", "stage": "parse", "kind": "internal",
-		                   "error": "per_volume did not return list",
-		                   "raw": rows})
-
-	meshed = [row for row in rows if row.get("meshed")]
-	unmeshed = [row for row in rows if not row.get("meshed")]
-	# Attach suggestions to unmeshed.
-	for row in unmeshed:
-		scheme = row.get("scheme")
-		row["suggested_alternatives"] = _SCHEME_ALTERNATIVES.get(
-			scheme, _SCHEME_ALTERNATIVES[None])
-
-	hex_total = sum(row.get("hex", 0) for row in rows)
-	tet_total = sum(row.get("tet", 0) for row in rows)
-
-	return json.dumps({
-		"status": "ok",
-		"total_volumes": len(rows),
-		"meshed_count": len(meshed),
-		"unmeshed_count": len(unmeshed),
-		"hex_total": hex_total,
-		"tet_total": tet_total,
-		"per_volume": rows,
-		"hint": (
-			"For each unmeshed volume, try the suggested scheme alternatives "
-			"via `cubit_exec([\"volume <id> scheme <name>\", \"mesh volume <id>\"])`. "
-			"Prefer hex schemes; fall back to tetmesh if all else fails."
-		) if unmeshed else "All volumes meshed.",
-	}, indent=2)
-
 
 # ============================================================
 # Tutorial / next-step suggestions
@@ -3078,7 +2717,6 @@ def cubit_suggest_next(goal: str = "mesh") -> str:
 # The accessor is called with no args; returns the full knowledge body.
 _KNOWLEDGE_SOURCES: list = [
 	("export", lambda: get_export_documentation()),
-	("cubit_api", lambda: get_api_reference()),
 	("scripting", lambda: get_cubit_documentation()),
 	("netgen_workflow", lambda: get_netgen_documentation()),
 	("forum_tips", lambda: get_forum_tips()),
@@ -3544,6 +3182,9 @@ def cubit_batch_try(commands: list, step_path: str = "",
 		return json.dumps({"status": "error",
 		                   "error": "commands list cannot be empty"})
 	cmd_list = [str(c).rstrip() for c in commands]
+	bad = _gmsh_input_error(cmd_list + ([f'import "{step_path}"'] if step_path else []))
+	if bad is not None:
+		return bad
 	result = _run_batch(step_path or None, cmd_list, timeout_s=timeout_s)
 	if result.get("status") == "error":
 		_fl.record_failure("cubit", {
@@ -4718,7 +4359,7 @@ def cubit_mesh_apply_choice(race_id: str, variant_name: str,
 		                   "error": str(e),
 		                   "gui_started": False,
 		                   "checkpoint_label": history.get("checkpoint_label"),
-		                   "note": "rollback via cubit_restore(label=...)"})
+		                   "note": "rollback: cubit_exec(['open \"<checkpoint .cub5>\"'])"})
 	per_line = r.get("result", [])
 	smy = _probe_summary_safe(sess)
 	all_ok = all(s.get("ok") for s in per_line) if per_line else False
@@ -4729,7 +4370,7 @@ def cubit_mesh_apply_choice(race_id: str, variant_name: str,
 		"session_summary": smy,
 		"gui_started": False,
 		"checkpoint_label": history.get("checkpoint_label"),
-		"note": ("Rollback via cubit_restore(label=...) if you change "
+		"note": ("Rollback: cubit_exec(['open \"<checkpoint .cub5>\"']) if you change "
 		         "your mind."),
 	}, indent=2)
 
@@ -5021,8 +4662,7 @@ def _auto_checkpoint_live(sess) -> tuple[str, str] | tuple[None, str]:
 	"""Create an `autosafe_<timestamp>` .cub5 snapshot of the persistent
 	session. Returns (label, cub5_path) on success, or (None, error_msg).
 
-	Uses the same directory layout as `cubit_checkpoint` so the user can
-	list / restore it with the existing tool.
+	Restore it with Cubit's own `open "<path>"` (`cubit_exec`).
 	"""
 	import time as _t
 	# No leading underscore — _sanitize_label strips them.
@@ -5059,8 +4699,8 @@ def cubit_exec_safely(commands: list, timeout_s: float = 600.0) -> str:
 	  4. If batch fails, leave the persistent session untouched and return
 	     the error
 	     and the checkpoint label so the user stays in control.
-	  5. Label is returned regardless, so the user can later
-	     `cubit_restore(label)` to roll back (e.g., if they don't like
+	  5. Label is returned regardless, so the user can later roll back with
+	     `cubit_exec(['open "<checkpoint .cub5>"'])` (e.g., if they don't like
 	     how the mesh looks even after a successful apply).
 
 	Use this for any risky / destructive operation on a persistent model the
@@ -5083,6 +4723,9 @@ def cubit_exec_safely(commands: list, timeout_s: float = 600.0) -> str:
 		return json.dumps({"status": "error",
 		                   "error": "commands list cannot be empty"})
 	cmd_list = [str(c).rstrip() for c in commands]
+	bad = _gmsh_input_error(cmd_list)
+	if bad is not None:
+		return bad
 
 	sess, err = _cubit_session_or_error()
 	if err is not None:
@@ -5115,7 +4758,7 @@ def cubit_exec_safely(commands: list, timeout_s: float = 600.0) -> str:
 		payload["note"] = ("Batch dry-run failed; persistent session untouched. "
 		                   "Inspect `batch` for the failing command, fix, "
 		                   "and retry. Rollback with "
-		                   f"`cubit_restore(label='{label}')` if needed.")
+		                   f"`cubit_exec(['open \"{_checkpoints_dir() / (label + '.cub5')}\"'])` if needed.")
 		return json.dumps(payload, indent=2)
 
 	# 3. Batch passed: apply to the persistent headless session.
@@ -5126,7 +4769,7 @@ def cubit_exec_safely(commands: list, timeout_s: float = 600.0) -> str:
 		payload["stage"] = "headless_rpc"
 		payload["session_error"] = str(e)
 		payload["note"] = ("Batch passed but persistent-session RPC failed. "
-		                   f"Rollback: `cubit_restore(label='{label}')`.")
+		                   f"Rollback: `cubit_exec(['open \"{_checkpoints_dir() / (label + '.cub5')}\"'])`.")
 		return json.dumps(payload, indent=2)
 
 	per_line = r.get("result", [])
@@ -5146,7 +4789,7 @@ def cubit_exec_safely(commands: list, timeout_s: float = 600.0) -> str:
 		payload["stage"] = "headless_mid"
 		payload["note"] = ("Persistent-session exec partially failed. "
 		                   "Cubit state is now mixed; consider rollback via "
-		                   f"`cubit_restore(label='{label}')`.")
+		                   f"`cubit_exec(['open \"{_checkpoints_dir() / (label + '.cub5')}\"'])`.")
 	return json.dumps(payload, indent=2)
 
 
@@ -5623,30 +5266,28 @@ from radia_mcp.common.server_hardening import ANN_DESTRUCTIVE as _ANN_DESTRUCTIV
 
 # Tools that execute commands in (or overwrite / stop) the headless session.
 _DESTRUCTIVE_TOOLS = {
-	"cubit_exec", "cubit_exec_safely", "cubit_stage",
-	"cubit_restore", "cubit_session_shutdown", "cubit_mesh_apply_choice",
+	"cubit_exec", "cubit_exec_safely", "cubit_python", "cubit_rpc",
+	"cubit_session_shutdown", "cubit_mesh_apply_choice",
 }
 # Tools that create/refresh files on disk but leave the session alone.
 _WRITING_TOOLS = {
-	"cubit_checkpoint", "cubit_batch_try",
+	"cubit_batch_try",
 	"cubit_mesh_auto", "cubit_mesh_race", "cubit_mesh_race_smart",
 	"cubit_mesh_race_smart_async", "cubit_mesh_race_review",
 	"cubit_mesh_race_review_async", "cubit_curate_learned_recipes",
 	"cubit_examples_refresh", "cubit_check_vol", "cubit_export_vol", "cubit_export_vtu",
 	"cubit_scaffold_toolbar", "cubit_scaffold_command_plugin",
-	"cubit_session_journal", "cubit_validation_run",
-	"cubit_probe", "cubit_mesh_diagnose", "cubit_suggest_next",
+	"cubit_validation_run", "cubit_suggest_next",
 }
 # Read-only tools that may reach the network.
 _WEB_TOOLS = {"cubit_web_docs", "cubit_examples"}
 
 
 _CUBIT_READONLY_HINTS = (
-	"cubit_import_journal",
 	"_gate", "_docs", "_guide", "_tips", "_reference", "_inventory",
 	"_status", "_lookup", "_ask", "_examples", "lint_", "get_",
 	"generate_", "netgen_",
-	"_failures", "_checkpoints", "_audit", "_doctor", "_catalog",
+	"_failures", "_audit", "_doctor", "_catalog", "_help",
 )
 
 
@@ -5672,7 +5313,7 @@ _hide_gate_tools(mcp, "CUBIT_MCP_CUBIT_GATES")
 _LONG_TOOL_EXECUTOR = ThreadPoolExecutor(max_workers=4,
 									 thread_name_prefix="cubit-long")
 _LONG_TOOL_NAMES = {
-	"cubit_exec", "cubit_stage", "cubit_exec_safely",
+	"cubit_exec", "cubit_python", "cubit_rpc", "cubit_exec_safely",
 	"cubit_batch_try", "cubit_mesh_auto", "cubit_mesh_race",
 	"cubit_mesh_race_smart", "cubit_mesh_race_smart_async",
 	"cubit_mesh_race_review", "cubit_mesh_race_review_async",

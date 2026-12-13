@@ -7,6 +7,18 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- cubit-mcp now runs on Coreform's official headless RPC (Cubit 2026.8 or
+  newer): it starts its own `clarox -nographics -rpcport` with a fresh auth key
+  and talks to it through Coreform's `cubitc`.  The lab stdio daemon, the
+  GUI-layout helper and the bundled Python API reference are deleted, with the
+  tools the official route covers: `cubit_stage`, `cubit_probe`,
+  `cubit_checkpoint`, `cubit_restore`, `cubit_list_checkpoints`,
+  `cubit_session_journal`, `cubit_import_journal` (use `cubit_exec` with
+  `import`/`save as`/`open`/`record`, and `cubit_python` for getters).  New thin
+  tools: `cubit_python`, `cubit_rpc`, `cubit_api_help`.  The install comes from
+  `radia.cubit_locator`.  `.msh` input is rejected by `cubit_exec`,
+  `cubit_exec_safely` and `cubit_batch_try`.
+
 - Rename the catalog server `gmsh-mcp` to `radia-mcp.gmsh`, like `radia-mcp.guide`:
   the Gmsh tools were always part of radia-mcp (module `radia_mcp.gmsh`; tool
   names unchanged).  No alias is kept; `radia-mcp serve gmsh-mcp` now fails as

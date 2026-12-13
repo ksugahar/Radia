@@ -92,12 +92,12 @@ to an immutable file using the tool's own native save mechanism.
 
 | Tool | Native snapshot | radia-mcp helper |
 |---|---|---|
-| Coreform Cubit | `save as "<path>.cub5" overwrite` | `cubit_checkpoint(label)` |
+| Coreform Cubit | `save as "<path>.cub5" overwrite` | `cubit_exec_safely` (auto `.cub5` checkpoint) |
 | FreeCAD | `Document.saveAs(path).FCStd` | `freecad_exec_safely`'s internal copy |
 | build123d | git commit (script is the state) | not needed; stateless |
 
 The snapshot label is returned to the caller so a manual revert is
-always available (`cubit_restore(label)` in the reference impl).
+always available (`cubit_exec(['open "<checkpoint>.cub5"'])` in the reference impl).
 
 ### 2.2 Stage 2 — Batch (parallel race)
 
@@ -111,9 +111,8 @@ in isolation. Subprocess isolation matters for two reasons:
   snapshot, so per-recipe outcomes are independently comparable.
 
 In the reference implementation, batch Cubit instances are launched
-with `coreform_cubit.exe -batch -nographics -nojournal` running a
-small Python daemon (`cubit_daemon.py`) that exchanges JSON-RPC
-messages over stdio. Concurrency is a `ThreadPoolExecutor` whose
+as Coreform's official headless RPC server
+(`clarox -nographics -nojournal -rpcport N`) driven through `cubitc`. Concurrency is a `ThreadPoolExecutor` whose
 size defaults to `max(1, ncpu // 2)` — the same machine usually
 hosts both the live GUI and the batch race, so saturating the CPU
 hurts the human's responsiveness.

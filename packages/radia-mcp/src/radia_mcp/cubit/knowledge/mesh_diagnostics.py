@@ -454,8 +454,8 @@ cubit.cmd('import stl "model.stl" feature_angle 135.0 merge stitch')
    detect -> remove small features -> re-detect -> imprint+merge ->
    find gaps / overlaps -> repair interface pairs -> final check
    diagnostics.
-3. Snapshot (`cubit_checkpoint`) before each destructive repair so you
-   can roll back.
+3. Save a `.cub5` (`save as "<file>" overwrite`) before each destructive
+   repair so you can roll back with `open`.
 
 ## validation runtime-specific guidance
 

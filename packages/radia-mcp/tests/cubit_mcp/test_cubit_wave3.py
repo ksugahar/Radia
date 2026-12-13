@@ -33,19 +33,6 @@ def test_kill_on_close_job_terminates_private_process():
             proc.wait(timeout=5)
 
 
-def test_close_process_streams_closes_batch_pipes():
-    proc = subprocess.Popen(
-        [sys.executable, "-c", "pass"], stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    proc.wait(timeout=10.0)
-
-    cubit_session._close_proc_streams(proc)
-
-    assert proc.stdin.closed
-    assert proc.stdout.closed
-    assert proc.stderr.closed
-
-
 # ---------------------------------------------------------------------------
 # Setup CLI and status
 # ---------------------------------------------------------------------------

@@ -57,7 +57,9 @@ def test_critical_tools_keep_their_preset():
     cub = cubit_server.mcp._tool_manager
     assert cub.get_tool("cubit_exec").annotations == ANN_DESTRUCTIVE
     assert cub.get_tool("cubit_session_shutdown").annotations == ANN_DESTRUCTIVE
-    assert cub.get_tool("cubit_probe").annotations == ANN_WRITES
+    assert cub.get_tool("cubit_python").annotations == ANN_DESTRUCTIVE
+    assert cub.get_tool("cubit_rpc").annotations == ANN_DESTRUCTIVE
+    assert cub.get_tool("cubit_api_help").annotations == ANN_READONLY
     assert cub.get_tool("cubit_doctor").annotations == ANN_READONLY
 
 
@@ -67,7 +69,7 @@ def test_critical_tools_keep_their_preset():
 
 def test_server_instructions_declared():
     cub = cubit_server.mcp.instructions or ""
-    assert "cubit_probe" in cub and "check_vol" in cub.replace("-", "_")
+    assert "cubit_python" in cub and "check_vol" in cub.replace("-", "_")
     assert '"kind"' in cub or "kind=" in cub
 
 
