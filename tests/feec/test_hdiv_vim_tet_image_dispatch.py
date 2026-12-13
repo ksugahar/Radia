@@ -141,7 +141,8 @@ def _plane_charge_rows(mesh, fes, B, axes=(0, 1), plane_tol=1.0e-12):
 
 @pytest.mark.parametrize("order", (1, 2))
 def test_flat_box_quarter_with_image_reproduces_mirrored_full_model(order):
-    quarter = _quarter_box(0.55)
+    # Keep the finer BDM2 mesh for low-rank blocks in the full model.
+    quarter = _quarter_box(0.8 if order == 1 else 0.55)
     full = _mirrored_union(quarter)
     assert full.ne == 4 * quarter.ne
     reduced_field = _field(quarter, order, False, IMAGE)
