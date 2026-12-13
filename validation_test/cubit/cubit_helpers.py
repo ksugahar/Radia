@@ -1,4 +1,4 @@
-"""Helpers for Coreform Cubit 2025.12 export tests.
+"""Helpers for Coreform Cubit export tests.
 
 These tests exercise the current public Cubit path:
 
@@ -17,30 +17,20 @@ import tempfile
 from pathlib import Path
 
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-RADIA_SRC = REPO_ROOT / "src" / "radia"
 _CUBIT_MODULE = None
 _DLL_HANDLES = []
 
 
-def find_cubit_bin() -> Path:
-    """Return the supported Coreform Cubit 2025.12+ bin directory."""
-    if str(RADIA_SRC) not in sys.path:
-        sys.path.insert(0, str(RADIA_SRC))
-    from radia_mcp.cubit.session import find_cubit_bin as _find_cubit_bin
-
-    cubit_bin = _find_cubit_bin()
-    if not cubit_bin:
-        raise RuntimeError("Coreform Cubit 2025.12+ not found; set CUBIT_PATH")
-    return Path(cubit_bin)
-
-
 def add_cubit_to_path() -> Path:
     """Make Cubit's Python module and DLL directory visible."""
-    cubit_bin = find_cubit_bin()
+    from radia.cubit_locator import FindCubitBinary
+
+    found = FindCubitBinary()
+    if found is None:
+        raise FileNotFoundError("Coreform Cubit not found; set CUBIT_BIN_DIR")
+    cubit_bin = Path(found)
     if str(cubit_bin) not in sys.path:
         sys.path.insert(0, str(cubit_bin))
-    os.environ["PATH"] = str(cubit_bin) + os.pathsep + os.environ.get("PATH", "")
     if hasattr(os, "add_dll_directory"):
         for dll_dir in (cubit_bin, cubit_bin / "python3"):
             if dll_dir.is_dir():
@@ -70,9 +60,9 @@ def init_cubit():
         import pytest
 
         pytest.skip(
-            "Coreform Cubit 2025.12 embeds Python "
+            "Coreform Cubit requires Python "
             f"{required[0]}.{required[1]}; real Cubit import tests must run "
-            "with Cubit's bundled python3/python.exe"
+            "in an external Python environment of that version"
         )
 
     # radia.cubit_to_netgen links the fork nglib, loaded before Cubit.

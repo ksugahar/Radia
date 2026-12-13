@@ -9,24 +9,15 @@ is tracked in Git.
 from __future__ import annotations
 
 import argparse
-import sys
 from pathlib import Path
 
-from radia_mcp.cubit.session import find_cubit_bin
+from cubit_helpers import init_cubit
 
 DEFAULT_OUTPUT = Path(r"C:\temp\radia_hex_bdm2\curved_cylinder_hex_q2.vol")
 
 
 def build(output: Path) -> Path:
-    cubit_bin = find_cubit_bin()
-    if not cubit_bin:
-        raise RuntimeError("Coreform Cubit is required")
-    sys.path.append(str(cubit_bin))
-
-    import ngsolve  # noqa: F401  -- the fork nglib radia.cubit_to_netgen links, loaded before Cubit
-    import cubit
-
-    cubit.init(["cubit", "-nojournal", "-batch", "-noinitfile"])
+    cubit = init_cubit()
     output = output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     for command in (
@@ -34,7 +25,7 @@ def build(output: Path) -> Path:
         "cylinder height 0.04 radius 0.02",
         "volume 1 size 0.02",
         "mesh volume 1",
-        "block 1 add hex all",
+        "block 1 add volume 1",
         'block 1 name "iron"',
     ):
         cubit.cmd(command)

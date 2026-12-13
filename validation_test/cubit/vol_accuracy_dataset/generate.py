@@ -66,12 +66,14 @@ def _load_cases(path: Path = CASES_PATH) -> dict:
 
 
 def _find_cubit_exe() -> Path:
-    """Cubit's console executable, found as radia_mcp's session finds Cubit."""
-    from radia_mcp.cubit.layout import console_executable
-    from radia_mcp.cubit.session import find_cubit_bin
-    bin_dir = find_cubit_bin()
-    exe = console_executable(Path(bin_dir)) if bin_dir else None
-    if exe is None:
+    """Locate the console executable for the discovered Cubit installation."""
+    from radia.cubit_locator import FindCubitBinary
+
+    bin_dir = FindCubitBinary()
+    if bin_dir is None:
+        raise FileNotFoundError("Coreform Cubit Python package not found")
+    exe = Path(bin_dir) / ("cubitx.exe" if os.name == "nt" else "cubit")
+    if not exe.is_file():
         raise FileNotFoundError("Coreform Cubit executable not found")
     return exe
 
@@ -143,7 +145,7 @@ for case in plan:
     if not cubit.cmd('playback "' + case["journal"] + '"'):
         sys.exit(1)
     for order, target in case["exports"]:
-        mesh, companion = cubit_to_netgen.build_with_metadata(int(order), None, None, None, refit=int(order) >= 3)
+        mesh, companion = cubit_to_netgen.BuildWithMetadata(int(order), None, None, None, refit=int(order) >= 3)
         if mesh.ne <= 0:
             sys.exit(1)
         mesh.Save(target)
@@ -391,7 +393,6 @@ def _write_dataset(
             "platform": platform.platform(),
             "python": platform.python_version(),
             "ngsolve": _package_version("ngsolve-radia"),
-            "radia_mcp": _package_version("radia-mcp"),
             "cubit_executable": run["executable"],
             "source_sha": subprocess.run(
                 ["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"],

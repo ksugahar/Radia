@@ -11,22 +11,15 @@ import os
 import math
 
 _test_dir = os.path.dirname(os.path.abspath(__file__))
-_repo_root = os.path.dirname(os.path.dirname(_test_dir))
-sys.path.insert(0, os.path.join(_repo_root, 'src', 'radia'))
-from radia_mcp.cubit.session import find_cubit_bin
-_cubit_path = find_cubit_bin()
-if _cubit_path: sys.path.append(_cubit_path)
+from cubit_helpers import init_cubit
 
 import netgen.meshing
 from ngsolve import Mesh, Integrate, CF
 from ngsolve import TaskManager
 
-import cubit
-cubit.init(['cubit', '-nojournal', '-batch',
-            '-noinitfile'])
 from radia import cubit_to_netgen
 
-OUT_DIR = os.path.join(_test_dir, 'racetrack_test')
+OUT_DIR = os.path.join(os.environ.get("RADIA_CUBIT_OUTPUT_DIR", _test_dir), 'racetrack_test')
 os.makedirs(OUT_DIR, exist_ok=True)
 
 # Racetrack parameters
@@ -92,52 +85,58 @@ racetrack_methods = [
     ]),
 ]
 
-print("Racetrack Coil p-Convergence Test")
-print(f"R_arc={R_arc}, L_straight={L_straight}, R_wire={R_wire}")
-print()
-
-all_passed = True
-
-for method_name, commands in racetrack_methods:
-    print(f"=== {method_name} ===")
-
-    for cmd in commands:
-        cubit.cmd(cmd)
-
-    # Get CAD volume for reference
-    vol_ids = list(cubit.get_entities("volume"))
-    cad_vol = sum(cubit.volume(vid).volume() for vid in vol_ids)
-
-    print(f"CAD volume: {cad_vol:.6e} m^3")
-    print(f"{'Order':>5} {'V_ngsolve':>14} {'Error%':>12}")
-    print("-" * 35)
-
-    prev_err = None
-    for order in orders:
-        vol_path = os.path.join(OUT_DIR, f"{method_name}_order{order}.vol")
-
-        try:
-            cubit_to_netgen.Build(order=order, refit=order >= 3).Save(vol_path)
-            mesh = Mesh(vol_path)
-            with TaskManager():
-                V_ng = Integrate(CF(1), mesh)
-                err_pct = (V_ng - cad_vol) / cad_vol * 100.0
-        except Exception as e:
-            print(f"  {order:>3}  FAILED: {e}")
-            all_passed = False
-            continue
-
-        print(f"  {order:>3} {V_ng:>14.6e} {err_pct:>+12.4e}%")
-
-        if prev_err is not None and abs(err_pct) > abs(prev_err) and abs(err_pct) > 1e-4:
-            print(f"       ** WARN: not monotonic (prev={prev_err:+.4e}%)")
-
-        prev_err = err_pct
-
+def main():
+    cubit = init_cubit()
+    print("Racetrack Coil p-Convergence Test")
+    print(f"R_arc={R_arc}, L_straight={L_straight}, R_wire={R_wire}")
     print()
 
-if all_passed:
-    print("ALL PASSED")
-else:
-    print("SOME FAILURES")
-    sys.exit(1)
+    all_passed = True
+
+    for method_name, commands in racetrack_methods:
+        print(f"=== {method_name} ===")
+
+        for cmd in commands:
+            cubit.cmd(cmd)
+
+        # Get CAD volume for reference
+        vol_ids = list(cubit.get_entities("volume"))
+        cad_vol = sum(cubit.volume(vid).volume() for vid in vol_ids)
+
+        print(f"CAD volume: {cad_vol:.6e} m^3")
+        print(f"{'Order':>5} {'V_ngsolve':>14} {'Error%':>12}")
+        print("-" * 35)
+
+        prev_err = None
+        for order in orders:
+            vol_path = os.path.join(OUT_DIR, f"{method_name}_order{order}.vol")
+
+            try:
+                cubit_to_netgen.Build(order=order, refit=order >= 3).Save(vol_path)
+                mesh = Mesh(vol_path)
+                with TaskManager():
+                    V_ng = Integrate(CF(1), mesh)
+                    err_pct = (V_ng - cad_vol) / cad_vol * 100.0
+            except Exception as e:
+                print(f"  {order:>3}  FAILED: {e}")
+                all_passed = False
+                continue
+
+            print(f"  {order:>3} {V_ng:>14.6e} {err_pct:>+12.4e}%")
+
+            if prev_err is not None and abs(err_pct) > abs(prev_err) and abs(err_pct) > 1e-4:
+                print(f"       ** WARN: not monotonic (prev={prev_err:+.4e}%)")
+
+            prev_err = err_pct
+
+        print()
+
+    if all_passed:
+        print("ALL PASSED")
+    else:
+        print("SOME FAILURES")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

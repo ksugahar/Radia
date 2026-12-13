@@ -18,6 +18,7 @@ Usage:
   python validation_test/cubit/test_ho_volume_convergence.py
 """
 import sys
+from pathlib import Path
 import os
 import math
 import json
@@ -27,20 +28,13 @@ import numpy as np
 
 # --- Setup paths ---
 _test_dir = os.path.dirname(os.path.abspath(__file__))
-_repo_root = os.path.dirname(os.path.dirname(_test_dir))
-sys.path.insert(0, os.path.join(_repo_root, 'src', 'radia'))
-from radia_mcp.cubit.session import find_cubit_bin
-
-_cubit_path = find_cubit_bin()
-if _cubit_path and _cubit_path not in sys.path:
-    sys.path.append(_cubit_path)
+from cubit_helpers import init_cubit
 
 import ngsolve  # noqa: F401  -- the fork nglib radia.cubit_to_netgen links, loaded before Cubit
-import cubit
-cubit.init(['cubit', '-nojournal', '-batch',
-            '-noinitfile'])
-OUT_DIR = os.path.join(_test_dir, 'ho_convergence_test')
-os.makedirs(OUT_DIR, exist_ok=True)
+from radia import cubit_to_netgen
+
+_repo_root = Path(__file__).resolve().parents[2]
+OUT_DIR = os.path.join(os.environ.get('RADIA_CUBIT_OUTPUT_DIR', _test_dir), 'ho_convergence_test')
 _solver_versions = {}
 
 
@@ -56,16 +50,15 @@ test_cases = [
         "webcut volume 1 with plane xplane imprint merge",
         "volume 1 scheme map", "volume 1 size 1", "mesh volume 1",
         "volume 2 scheme tetmesh", "volume 2 size 5", "mesh volume 2",
-        "block 1 add hex all", 'block 1 name "map"',
-        "block 2 add tet all", 'block 2 name "tet"',
-        "block 3 add pyramid all", 'block 3 name "pyram"',
+        "block 1 add volume 1", 'block 1 name "map"',
+        "block 2 add volume 2", 'block 2 name "tet_transition"',
         "Volume all scale 0.001",
     ], True, False),
     ("case02_cylinder_map", [
         "reset",
         "cylinder height 1 radius 1",
         "volume 1 size 0.5", "mesh volume 1",
-        "block 1 add hex all", 'block 1 name "cylinder_hex"',
+        "block 1 add volume all", 'block 1 name "cylinder_hex"',
         "Volume all scale 0.001",
     ], False, False),
     ("case03_cylinder_webcut", [
@@ -75,7 +68,7 @@ test_cases = [
         "webcut volume all with plane yplane offset 0 imprint merge",
         "imprint all", "merge all",
         "volume all size 1", "mesh volume all",
-        "block 1 add hex all", 'block 1 name "cylinder_hex"',
+        "block 1 add volume all", 'block 1 name "cylinder_hex"',
         "Volume all scale 0.001",
     ], False, False),
     ("case04_cylinder_BL", [
@@ -86,7 +79,7 @@ test_cases = [
         "modify boundary_layer 1 add surface 1 volume 1",
         "modify boundary_layer 1 continuity on",
         "volume 1 size 0.6", "mesh volume 1",
-        "block 1 add hex all", 'block 1 name "cylinder_hex"',
+        "block 1 add volume all", 'block 1 name "cylinder_hex"',
         "Volume all scale 0.001",
     ], False, False),
     ("case05_loft", [
@@ -97,7 +90,7 @@ test_cases = [
         "create volume loft surface 2 1",
         "delete body 1 2", "compress",
         "volume 1 size auto factor 9", "mesh volume 1",
-        "block 1 add hex all", 'block 1 name "map"',
+        "block 1 add volume all", 'block 1 name "map"',
         "Volume all scale 0.001",
     ], False, True),   # area_warn: ACIS loft surface 5-curve trimming
     ("case06_cyl_sphere_BL", [
@@ -112,8 +105,7 @@ test_cases = [
         "modify boundary_layer 1 continuity on",
         "volume 1 scheme tetmesh", "volume 1 size 0.2",
         "mesh volume 1",
-        "block 1 add tet all", 'block 1 name "tet"',
-        "block 2 add wedge all", 'block 2 name "wedge"',
+        "block 1 add volume all", 'block 1 name "tet_wedge"',
         "Volume all scale 0.001",
     ], False, False),
     ("case07_sweep_torus", [
@@ -454,7 +446,7 @@ def _same_block_seam(sid):
     return len(a) == 1 and a == b
 
 
-def test_p_convergence(case_name, cad_volume, cad_area, is_flat, area_warn=False):
+def _evaluate_p_convergence(case_name, cad_volume, cad_area, is_flat, area_warn=False):
     """Export .vol at orders 1-5, check volume and area convergence."""
     print(f"\n  p-convergence (CAD vol={cad_volume:.6e}, area={cad_area:.6e}):")
     print(f"  {'Order':>5} {'Volume':>14} {'V_err':>14} {'Area':>14} {'A_err':>14} "
@@ -570,6 +562,9 @@ def _converter_record():
 
 
 def main():
+    global cubit
+    cubit = init_cubit()
+    os.makedirs(OUT_DIR, exist_ok=True)
     print("=" * 70)
     print("High-Order Volume Convergence Test")
     print("  p-convergence (netgen .vol, order 1-5)")
@@ -631,7 +626,7 @@ def main():
         print(f"  Elements: hex={n_hex} tet={n_tet} pyramid={n_pyr}")
         print(f"  CAD volume: {cad_volume:.6e}, area: {cad_area:.6e}")
 
-        case_pass, order_records = test_p_convergence(
+        case_pass, order_records = _evaluate_p_convergence(
             case_name, cad_volume, cad_area, is_flat, area_warn)
         print(f"\n  Result: [{'PASS' if case_pass else 'FAIL'}]")
         dataset["cases"].append({

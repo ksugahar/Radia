@@ -16,24 +16,16 @@ import os
 import math
 
 _test_dir = os.path.dirname(os.path.abspath(__file__))
-_repo_root = os.path.dirname(os.path.dirname(_test_dir))
-sys.path.insert(0, os.path.join(_repo_root, 'src', 'radia'))
-sys.path.insert(0, os.path.join(_repo_root, 'ngsolve_developers'))
-from radia_mcp.cubit.session import find_cubit_bin
-_cubit_path = find_cubit_bin()
-if _cubit_path: sys.path.append(_cubit_path)
+from cubit_helpers import init_cubit
 
 import netgen.meshing
 from ngsolve import Mesh, Integrate, CF
 from ngsolve import TaskManager
 
-import cubit
-cubit.init(['cubit', '-nojournal', '-batch',
-            '-noinitfile'])
 from radia import cubit_to_netgen
 from radia.vol_check import CheckMeshQuality
 
-OUT_DIR = os.path.join(_test_dir, 'sweep_torus_test')
+OUT_DIR = os.path.join(os.environ.get("RADIA_CUBIT_OUTPUT_DIR", _test_dir), 'sweep_torus_test')
 os.makedirs(OUT_DIR, exist_ok=True)
 
 # Torus parameters
@@ -68,10 +60,6 @@ torus_methods = [
 
 orders = [1, 2, 3]
 
-print(f"Torus: R_major={R_major}, R_minor={R_minor}")
-print(f"V_exact = {V_exact:.6e} m^3")
-print()
-
 
 def check_jacobians(vol_path):
     """Count folded curved-map samples of the exported .vol (sign flips or invalid)."""
@@ -90,41 +78,50 @@ def volume_from_vol(vol_path, order):
 # ============================================================
 # Test: Path A (radia.cubit_to_netgen) p-convergence
 # ============================================================
-print("=" * 75)
-print("Path A (radia.cubit_to_netgen) p-convergence")
-print(f"{'Method':<16} {'Order':>5} {'V_ngsolve':>14} {'Error%':>12} {'folded':>8}")
-print("-" * 60)
-
-all_passed = True
-
-for method_name, commands in torus_methods:
-    for cmd in commands:
-        cubit.cmd(cmd)
-
-    prev_err = None
-    for order in orders:
-        vol_path = os.path.join(OUT_DIR, f"{method_name}_A_order{order}.vol")
-
-        cubit_to_netgen.Build(order=order, refit=order >= 3).Save(vol_path)
-
-        V_ng = volume_from_vol(vol_path, order)
-        err_pct = (V_ng - V_exact) / V_exact * 100.0
-        neg = check_jacobians(vol_path)
-
-        print(f"{method_name:<16} {order:>5} {V_ng:>14.6e} {err_pct:>+12.2e}% {neg:>8}")
-
-        if neg > 0:
-            print(f"  ** FAIL: folded curved elements detected!")
-            all_passed = False
-        if prev_err is not None and abs(err_pct) > abs(prev_err) and not math.isclose(err_pct, 0, abs_tol=1e-6):
-            print(f"  ** WARN: p-convergence not monotonic")
-
-        prev_err = err_pct
+def main():
+    cubit = init_cubit()
+    print(f"Torus: R_major={R_major}, R_minor={R_minor}")
+    print(f"V_exact = {V_exact:.6e} m^3")
     print()
+    print("=" * 75)
+    print("Path A (radia.cubit_to_netgen) p-convergence")
+    print(f"{'Method':<16} {'Order':>5} {'V_ngsolve':>14} {'Error%':>12} {'folded':>8}")
+    print("-" * 60)
 
-print("=" * 75)
-if all_passed:
-    print("ALL PASSED: no folded curved elements, p-convergence OK")
-else:
-    print("FAILED: see details above")
-    sys.exit(1)
+    all_passed = True
+
+    for method_name, commands in torus_methods:
+        for cmd in commands:
+            cubit.cmd(cmd)
+
+        prev_err = None
+        for order in orders:
+            vol_path = os.path.join(OUT_DIR, f"{method_name}_A_order{order}.vol")
+
+            cubit_to_netgen.Build(order=order, refit=order >= 3).Save(vol_path)
+
+            V_ng = volume_from_vol(vol_path, order)
+            err_pct = (V_ng - V_exact) / V_exact * 100.0
+            neg = check_jacobians(vol_path)
+
+            print(f"{method_name:<16} {order:>5} {V_ng:>14.6e} {err_pct:>+12.2e}% {neg:>8}")
+
+            if neg > 0:
+                print(f"  ** FAIL: folded curved elements detected!")
+                all_passed = False
+            if prev_err is not None and abs(err_pct) > abs(prev_err) and not math.isclose(err_pct, 0, abs_tol=1e-6):
+                print(f"  ** WARN: p-convergence not monotonic")
+
+            prev_err = err_pct
+        print()
+
+    print("=" * 75)
+    if all_passed:
+        print("ALL PASSED: no folded curved elements, p-convergence OK")
+    else:
+        print("FAILED: see details above")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

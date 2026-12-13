@@ -1,6 +1,6 @@
 """Skip the Cubit validation suite unless explicitly opted in.
 
-The validation_test/cubit/* modules exercise Coreform Cubit 2025.12 with the
+The validation_test/cubit/* modules exercise Coreform Cubit 2026.12 with the
 radia.cubit_to_netgen converter and may import `cubit` / call `cubit.init([...])`. Outside a
 Cubit-enabled interpreter that import either fails (ModuleNotFound) or --
 worse -- `cubit.init()` blocks on the Coreform engine/license, hanging pytest
@@ -10,7 +10,7 @@ gated by an explicit env var.
 This conftest makes a bare `pytest validation_test/` skip the Cubit subtree
 cleanly -- without importing cubit -- instead of erroring or hanging.
 
-To RUN the Cubit tests (inside a Cubit-enabled Python), set:  RADIA_RUN_CUBIT_TESTS=1
+To RUN the Cubit tests (in an external CPython 3.12 environment), set:  RADIA_RUN_CUBIT_TESTS=1
 """
 import os
 

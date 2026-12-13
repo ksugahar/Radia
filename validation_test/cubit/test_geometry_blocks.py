@@ -1,4 +1,4 @@
-"""Geometry-block export tests for Coreform Cubit 2025.12 and radia.cubit_to_netgen.
+"""Geometry-block export tests for Coreform Cubit 2026.12 and radia.cubit_to_netgen.
 
 The public contract is the Radia wheel's converter:
 
@@ -8,7 +8,7 @@ The public contract is the Radia wheel's converter:
 
 from __future__ import annotations
 
-from validation_test.cubit.cubit_202512_helpers import (
+from cubit_helpers import (
     export_vol,
     init_cubit,
     load_ngsolve_mesh,
@@ -24,7 +24,7 @@ def _mesh_brick(cubit) -> None:
 
 
 def test_geometry_volume_and_surface_blocks_export_to_netgen():
-    """Volume/surface geometry blocks survive the 2025.12 Netgen export."""
+    """Volume/surface geometry blocks survive the 2026.12 Netgen export."""
     cubit = init_cubit()
     _mesh_brick(cubit)
 
@@ -33,6 +33,8 @@ def test_geometry_volume_and_surface_blocks_export_to_netgen():
     cubit.cmd('block 1 name "solid"')
     cubit.cmd("block 2 add surface all")
     cubit.cmd('block 2 name "boundary"')
+    cubit.cmd('sideset 1 add surface all')
+    cubit.cmd('sideset 1 name "boundary"')
 
     mesh = load_ngsolve_mesh(export_vol(cubit, "geometry_blocks", order=1))
 
@@ -46,7 +48,7 @@ def test_mesh_element_blocks_do_not_cross_contaminate():
     cubit = init_cubit()
     _mesh_brick(cubit)
 
-    cubit.cmd("block 1 add tet all")
+    cubit.cmd("block 1 add volume 1")
     cubit.cmd('block 1 name "solid"')
     cubit.cmd("block 2 add tri all")
     cubit.cmd('block 2 name "boundary"')

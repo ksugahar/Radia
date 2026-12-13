@@ -21,21 +21,11 @@ from ngsolve import CF, Integrate, TaskManager
 from ngsolve import Mesh as NGMesh
 
 _test_dir = os.path.dirname(os.path.abspath(__file__))
-_repo_root = os.path.dirname(os.path.dirname(_test_dir))
-sys.path.insert(0, os.path.join(_repo_root, 'src', 'radia'))
-from radia_mcp.cubit.session import find_cubit_bin
+from cubit_helpers import init_cubit
 
-_cubit_path = find_cubit_bin()
-if _cubit_path and _cubit_path not in sys.path:
-    sys.path.append(_cubit_path)
-
-import cubit
-
-cubit.init(['cubit', '-nojournal', '-batch', '-nographics',
-            '-noinitfile'])
 from radia import cubit_to_netgen
 
-OUT_DIR = os.path.join(_test_dir, "ngsolve_hex_sphere_test")
+OUT_DIR = os.path.join(os.environ.get("RADIA_CUBIT_OUTPUT_DIR", _test_dir), "ngsolve_hex_sphere_test")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 RADIUS = 0.05
@@ -80,7 +70,7 @@ def _evaluate_volume(mesh_type, build_func, mesh_size, orders):
     print(f"  {mesh_type} mesh (size={mesh_size})")
     print(f"{'=' * 60}")
 
-    n_hex, _n_tet, _n_nodes = build_func(mesh_size)
+    build_func(mesh_size)
 
     # CAD volume from Cubit
     v = cubit.volume(1)
@@ -92,9 +82,7 @@ def _evaluate_volume(mesh_type, build_func, mesh_size, orders):
     # high-order Netgen .vol per order and load it AS-IS.  A high-order .vol already
     # carries its curved mid-side nodes -- do NOT call mesh.Curve() on a loaded .vol
     # (that re-curves from absent CAD and resets every element to straight-sided).
-    elem = "hex" if n_hex else "tet"
-    cubit.cmd("delete block all")
-    cubit.cmd(f"block 1 add {elem} all")
+    cubit.cmd("block 1 add volume 1")
 
     results = []
     for order in orders:
@@ -119,6 +107,8 @@ def _evaluate_volume(mesh_type, build_func, mesh_size, orders):
 
 
 def main():
+    global cubit
+    cubit = init_cubit()
     print("=" * 60)
     print("Radia-NGSolve Volume Panel: Hex Sphere Test")
     print(f"Sphere r={RADIUS} m, V_exact={V_EXACT:.6e} m^3")
