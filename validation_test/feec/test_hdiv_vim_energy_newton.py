@@ -145,13 +145,13 @@ def test_energy_newton_fast_knobs_preserve_solution_and_report_stats():
     with ng.TaskManager():
         ref = Solve(mesh, bh_table=_BH, H_ext=Hext, order=1)
         tuned = Solve(mesh, bh_table=_BH, H_ext=Hext, order=1,
-                      newton_continuation=2, newton_reuse_tangent_steps=2,
+                      newton_continuation=2, newton_tangent_reuse=True,
                       newton_inner_tol="auto")
     rel = np.linalg.norm(tuned["M_avg"] - ref["M_avg"]) / max(np.linalg.norm(ref["M_avg"]), 1.0)
     assert rel < 1e-5, (tuned["M_avg"], ref["M_avg"], rel)
     stats = tuned["nonlinear_solve_stats"]
     assert stats["nonlinear_continuation_steps"] == 2
-    assert stats["nonlinear_reuse_tangent_steps"] == 2
+    assert stats["nonlinear_tangent_reuse"] is True
     assert stats["nonlinear_tangent_reuses"] >= 1
     assert "nonlinear_linear_inner_iters" in tuned
 
@@ -168,7 +168,7 @@ def test_energy_newton_jacobi_inner_preconditioner_preserves_solution():
         ref = Solve(mesh, bh_table=_BH, H_ext=Hext, order=1)
         tuned = Solve(mesh, bh_table=_BH, H_ext=Hext, order=1,
                       preconditioner="jacobi",
-                      newton_continuation=2, newton_reuse_tangent_steps=3,
+                      newton_continuation=2, newton_tangent_reuse=True,
                       newton_inner_tol="auto", newton_cg_x0=True)
     rel = np.linalg.norm(tuned["M_avg"] - ref["M_avg"]) / max(np.linalg.norm(ref["M_avg"]), 1.0)
     assert rel < 1e-5, (tuned["M_avg"], ref["M_avg"], rel)
@@ -186,7 +186,7 @@ def test_energy_newton_jacobi_inner_preconditioner_deep_saturation():
         ref = Solve(mesh, bh_table=_BH, H_ext=Hext, order=1)
         tuned = Solve(mesh, bh_table=_BH, H_ext=Hext, order=1,
                       preconditioner="jacobi",
-                      newton_continuation=2, newton_reuse_tangent_steps=3,
+                      newton_continuation=2, newton_tangent_reuse=True,
                       newton_inner_tol="auto")
     rel = abs(tuned["M_avg"][2] - ref["M_avg"][2]) / max(abs(ref["M_avg"][2]), 1.0)
     assert rel < 5e-4, (tuned["M_avg"], ref["M_avg"], rel)
@@ -215,7 +215,7 @@ def test_energy_newton_jacobi_inner_preconditioner_multiregion_bh_dict():
         ref = Solve(mesh, bh_table=bh, H_ext=Hext, order=1)
         tuned = Solve(mesh, bh_table=bh, H_ext=Hext, order=1,
                       preconditioner="jacobi",
-                      newton_continuation=2, newton_reuse_tangent_steps=3,
+                      newton_continuation=2, newton_tangent_reuse=True,
                       newton_inner_tol="auto")
     rel = np.linalg.norm(tuned["M_avg"] - ref["M_avg"]) / max(np.linalg.norm(ref["M_avg"]), 1.0)
     assert rel < 5e-4, (tuned["M_avg"], ref["M_avg"], rel)

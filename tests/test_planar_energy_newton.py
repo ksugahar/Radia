@@ -37,6 +37,8 @@ def test_planar_energy_uniform_cylinder_saturation():
     mesh.Curve(2)
     table = [[0., 0.], [1., 3. * MU0], [2., 5. * MU0]]
     with ng.TaskManager():
+        full = radia.Solve(mesh, H_ext=ng.CoefficientFunction((6., 0.)),
+                           bh_table=table, newton_tangent_reuse=False)
         result = radia.Solve(mesh, H_ext=ng.CoefficientFunction((6., 0.)), bh_table=table)
         energy = _PlanarEnergy(result["body"].fes, table)
         energy.evaluate(result["m"])
@@ -45,3 +47,16 @@ def test_planar_energy_uniform_cylinder_saturation():
     # At M=3, H_int=4.5 is beyond the last table row (H=2).
     np.testing.assert_allclose(result["M_avg"], [3., 0.], atol=3e-5)
     assert np.all(np.linalg.norm(samples, axis=1) <= energy.caps)
+    assert result["solve_timings"]["tangent_assemblies"] < result["iters"]
+    assert full["solve_timings"]["tangent_assemblies"] == full["iters"]
+    assert np.linalg.norm(result["m"] - full["m"]) <= 1e-6 * np.linalg.norm(full["m"])
+
+def test_energy_tangent_refresh_tracks_contraction():
+    """Guards: tangent refresh follows accepted residual contraction."""
+    from radia.vim._solve import _refresh_energy_tangent
+
+    residuals = [10., 5., 0.4, 0.05, 0.001]
+    previous = [None, *residuals[:-1]]
+    assert [_refresh_energy_tangent(True, p, r) for p, r in zip(previous, residuals)] == [
+        True, True, False, True, False]
+    assert all(_refresh_energy_tangent(False, p, r) for p, r in zip(previous, residuals))

@@ -120,9 +120,9 @@ class _PlanarEnergy:
         self.load.Assemble()
         return energy, self.load.vec.FV().NumPy().copy()
 
-    def solve(self, body, rhs, tol, maxit, initial=None):
+    def solve(self, body, rhs, tol, maxit, initial=None, *, tangent_reuse=True):
         """Solve the projected KKT equations by augmented Lagrangian Newton."""
-        from ._solve import _energy_armijo_line_search
+        from ._solve import _energy_armijo_line_search, _refresh_energy_tangent
 
         if not (np.isfinite(tol) and tol > 0 and maxit > 0):
             raise ValueError("Planar energy requires positive tolerance and iteration limit")
@@ -133,8 +133,11 @@ class _PlanarEnergy:
         self.penalty_scale = 1.
         scale = max(np.linalg.norm(rhs), np.finfo(float).tiny)
         iteration = 0
+        assemblies = 0
         previous_mismatch = np.inf
         for update in range(maxit):
+            previous_residual = None
+            force_refresh = False
             while True:
                 energy, material = self.evaluate(state)
                 demag = body.apply_demag(state)
@@ -144,8 +147,13 @@ class _PlanarEnergy:
                     break
                 if iteration >= maxit:
                     raise RuntimeError(f"Planar energy Newton exhausted {maxit} steps (residual {relative:.3g})")
-                self.mass.Assemble()
-                direction = body._solve_mass_system(self.mass.mat, 1., residual)
+                rebuild = force_refresh or _refresh_energy_tangent(
+                    tangent_reuse, previous_residual, relative)
+                if rebuild:
+                    self.mass.Assemble()
+                    assemblies += 1
+                configured = self.mass.mat if rebuild else None
+                direction = body._solve_mass_system(configured, 1., residual)
                 change_demag = body.apply_demag(direction)
                 weak_tangent = self.mass.mat.CreateColVector()
                 direction_vector = self.mass.mat.CreateRowVector()
@@ -166,8 +174,13 @@ class _PlanarEnergy:
                     state, direction, float(direction @ residual), energy,
                     float(direction @ (demag - rhs)), float(direction @ change_demag),
                     trial_energy)
+                if step is None and not rebuild:
+                    force_refresh = True
+                    continue
                 if step is None:
                     raise RuntimeError(f"Planar energy Newton line search failed (residual {relative:.3g})")
+                previous_residual = relative
+                force_refresh = False
                 state += step * direction
                 iteration += 1
 
@@ -191,8 +204,10 @@ class _PlanarEnergy:
                         self.samples.Interpolate(self.magnetization)
                         projected = self.samples.vec.FV().NumPy().reshape(2, -1).T
                         if np.max(np.linalg.norm(projected, axis=1) / self.caps) <= 1.:
+                            body.last_solve_timings["tangent_assemblies"] = assemblies
                             return candidate, iteration, max(corrected_residual, corrected_mismatch)
                 else:
+                    body.last_solve_timings["tangent_assemblies"] = assemblies
                     return state, iteration, max(relative, mismatch)
             self.shift[:] = new_shift
             if update % 4 == 3:

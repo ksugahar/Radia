@@ -84,7 +84,7 @@ class _SpatialIronSolver:
               nonlinear_solver="energy-newton", preconditioner="auto",
               linear_solver="auto", newton_inner_tol=1e-4,
               newton_warmstart="none", newton_continuation=1,
-              newton_reuse_tangent_steps=1, newton_cg_x0=False):
+              newton_tangent_reuse=True, newton_cg_x0=False):
         """Solve one material/load case while reusing this geometry."""
         cache_key = "nonlinear" if bh_table is not None else "linear"
         cache = self._material_caches.get(cache_key)
@@ -98,7 +98,7 @@ class _SpatialIronSolver:
             newton_inner_tol=newton_inner_tol,
             newton_warmstart=newton_warmstart,
             newton_continuation=newton_continuation,
-            newton_reuse_tangent_steps=newton_reuse_tangent_steps,
+            newton_tangent_reuse=newton_tangent_reuse,
             newton_cg_x0=newton_cg_x0, _operator_cache=cache,
         )
         result = hdiv_demag_solve(
