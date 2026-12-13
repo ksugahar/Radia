@@ -7,6 +7,12 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Add `radia_mcp.radia_ngsolve.hdiv_energy_pod`, the reduced-order workflow on
+  Radia's prepared nonlinear HDiv operator: kH secant snapshots, the
+  energy-orthonormal POD basis, reduced energy Newton with Armijo backtracking,
+  ECSW element weights by NNLS, and an opt-in drive continuation.  Routed
+  through `hdiv_vim(topic="energy_pod")`.  CPU only; no accuracy is certified.
+
 - cubit-mcp now runs on Coreform's official headless RPC (Cubit 2026.8 or
   newer): it starts its own `clarox -nographics -rpcport` with a fresh auth key
   and talks to it through Coreform's `cubitc`.  The lab stdio daemon, the

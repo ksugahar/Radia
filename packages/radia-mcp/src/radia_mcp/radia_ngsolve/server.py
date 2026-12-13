@@ -973,6 +973,8 @@ def hdiv_vim(topic: str = "overview") -> str:
                                drive-equivalence probe -> split tests -> closed-form arbiter) +
                                the reference-side trap catalog (coil-polygon current deficit,
                                frozen-edge truncation, conjugate-potential sign/branch cuts, ...)
+            "energy_pod"     - energy-POD / kH / ECSW reduced order on Radia's prepared
+                               HDiv operator (radia_mcp.radia_ngsolve.hdiv_energy_pod)
             "status"         - done / open summary
             "all"            - everything
     """

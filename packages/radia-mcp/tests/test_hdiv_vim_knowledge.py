@@ -158,3 +158,14 @@ def test_hdiv_vim_knowledge_bounds_magnetic_conductor_claims():
     assert "2.19%" in coupled
     assert "frozen reject" in coupled
     assert "universal solver-superiority claim" in coupled
+
+
+def test_hdiv_vim_knowledge_routes_energy_pod_to_the_workflow_module():
+    from radia_mcp.radia_ngsolve import hdiv_energy_pod
+
+    text = " ".join(get_hdiv_vim_documentation("energy_pod").split())
+    for name in ("LinearState", "SecantIncrements", "EnergyBasis", "SolveReduced",
+                 "TrainECSW", "ContinuationSolve", "RelativeFieldError"):
+        assert f"`{name}(" in text, name
+        assert callable(getattr(hdiv_energy_pod, name)), name
+    assert "PrepareHDivMaterialOperator" in text and "opt-in" in text
