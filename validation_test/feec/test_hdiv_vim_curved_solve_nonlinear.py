@@ -86,7 +86,7 @@ def test_curved_tet_nonlinear_jacobi_inner_matches_mass_riesz():
                     order=1, curve_order=2)
         tuned = Solve(mesh, bh_table=_BH, H_ext=ng.CoefficientFunction((0, 0, H0)),
                       order=1, curve_order=2, preconditioner="jacobi",
-                      newton_continuation=2, newton_reuse_tangent_steps=3,
+                      newton_continuation=2, newton_tangent_reuse=True,
                       newton_inner_tol="auto")
     rel = np.linalg.norm(tuned["M_avg"] - ref["M_avg"]) / max(np.linalg.norm(ref["M_avg"]), 1.0)
     assert rel < 5e-4, (tuned["M_avg"], ref["M_avg"], rel)

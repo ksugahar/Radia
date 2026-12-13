@@ -454,7 +454,7 @@ wins by `maxh=0.15` (`8193` DOF: `8.82 s` vs `13.21 s`).  The supporting JSON
 and CSV are stored under the manuscript `results/` directory as
 `hdiv_energy_newton_preconditioner_mdx_20260709_*`.  The cube benchmark
 drivers expose these timing defaults as `--nonlinear-profile study-scaling`
-(`nl_tol=3e-4`, `newton_continuation=2`, `newton_reuse_tangent_steps=3`,
+(`nl_tol=3e-4`, `newton_continuation=2`, `newton_tangent_reuse=True` (refresh when the accepted residual shrinks by less than a factor of ten),
 `preconditioner=auto`); the default `strict` profile keeps solver-regression
 settings.
 

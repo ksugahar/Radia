@@ -177,10 +177,11 @@ def _outer_solver(mass, *, reject_steps=False):
 
     def solve_native(operator, matrix, n, factor, rhs, tolerance, limit, **kwargs):
         import scipy.sparse as sparse
-        rows, cols, values = matrix.COO()
-        w = sparse.coo_matrix((values, (rows, cols)), shape=mass.shape).toarray()
+        if matrix is not None:
+            rows, cols, values = matrix.COO()
+            operator.tangent = sparse.coo_matrix((values, (rows, cols)), shape=mass.shape).toarray()
         calls.append(np.linalg.norm(rhs))
-        answer = np.linalg.solve(w+.005*mass, rhs)
+        answer = np.linalg.solve(operator.tangent+.005*mass, rhs)
         if reject_steps:
             answer *= -1
         return {"m": answer, "iters": 1}
@@ -195,7 +196,9 @@ def _outer_solver(mass, *, reject_steps=False):
                           and n.name == "_checked_compensated_memory_mb")
     line_search = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
                        and n.name == "_energy_armijo_line_search")
-    exec(compile(ast.Module(body=[checked_budget, line_search, outer], type_ignores=[]), str(source), "exec"),
+    refresh = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
+                   and n.name == "_refresh_energy_tangent")
+    exec(compile(ast.Module(body=[checked_budget, line_search, refresh, outer], type_ignores=[]), str(source), "exec"),
          namespace)
     return namespace[outer.name], Demag(), captured, calls
 
@@ -220,7 +223,7 @@ def test_production_newton_requires_a_residual_root(mode):
         table = _table()
         if mode == "linear":
             table = np.array([[0., 0.], [1e5, 4e-7*np.pi*101.*1e5]])
-        options = dict(reuse_tangent_steps=2, inner_preconditioner="mass-riesz")
+        options = dict(tangent_reuse=True, inner_preconditioner="mass-riesz")
         if mode in ("m0", "reject"):
             options["m0"] = np.zeros(fes.ndof)
         if mode == "continuation":

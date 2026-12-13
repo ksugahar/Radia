@@ -173,7 +173,7 @@ def run_case(args: argparse.Namespace, n: int, material: str, bh_table: list[lis
         "newton_inner_tol": args.newton_inner_tol,
         "newton_warmstart": args.newton_warmstart,
         "newton_continuation": args.newton_continuation,
-        "newton_reuse_tangent_steps": args.newton_reuse_tangent_steps,
+        "newton_tangent_reuse": args.newton_tangent_reuse,
         "newton_cg_x0": args.newton_cg_x0,
     }
     if material == "linear":
@@ -329,8 +329,6 @@ def _apply_nonlinear_profile(args: argparse.Namespace) -> None:
         args.newton_warmstart = "linear"
     if args.newton_continuation is None:
         args.newton_continuation = 2 if args.nonlinear_profile == "study-scaling" else 1
-    if args.newton_reuse_tangent_steps is None:
-        args.newton_reuse_tangent_steps = 3 if args.nonlinear_profile == "study-scaling" else 1
 
 
 def main() -> int:
@@ -368,7 +366,7 @@ def main() -> int:
                     help="'auto', 'fixed', or a numeric inner CG tolerance floor for energy-newton.")
     ap.add_argument("--newton-warmstart", choices=["linear", "picard", "none"], default=None)
     ap.add_argument("--newton-continuation", type=int, default=None)
-    ap.add_argument("--newton-reuse-tangent-steps", type=int, default=None)
+    ap.add_argument("--newton-tangent-reuse", action=argparse.BooleanOptionalAction, default=True)
     ap.add_argument("--newton-cg-x0", action="store_true",
                     help="Use previous Newton direction as the inner CG initial guess.")
     ap.add_argument("--retries", type=int, default=5)
@@ -413,7 +411,7 @@ def main() -> int:
             "newton_inner_tol": args.newton_inner_tol,
             "newton_warmstart": args.newton_warmstart,
             "newton_continuation": args.newton_continuation,
-            "newton_reuse_tangent_steps": args.newton_reuse_tangent_steps,
+            "newton_tangent_reuse": args.newton_tangent_reuse,
             "newton_cg_x0": args.newton_cg_x0,
         },
         "runtime": {

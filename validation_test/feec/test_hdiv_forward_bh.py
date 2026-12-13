@@ -48,6 +48,6 @@ def test_forward_newton_rejects_unchecked_controls():
                 order=1, nonlinear_solver="forward-newton", nl_maxit=30)
     for extra in ({"nl_tol": float("inf")}, {"nl_tol": 0.0},
                   {"newton_warmstart": "picard"}, {"newton_continuation": 3},
-                  {"newton_reuse_tangent_steps": 2}, {"newton_cg_x0": True}):
+                  {"newton_tangent_reuse": False}, {"newton_cg_x0": True}):
         with pytest.raises(ValueError):
             Solve(mesh, **base, **extra)

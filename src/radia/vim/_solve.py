@@ -462,7 +462,7 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
                      linear_solver="auto", order=1,
                      curve_order=None, curve_gauss=8, ho_far_factor=None,
                      newton_inner_tol=1e-4, newton_warmstart="none",
-                     newton_continuation=1, newton_reuse_tangent_steps=1,
+                     newton_continuation=1, newton_tangent_reuse=True,
                      newton_cg_x0=False, newton_compensated_memory_mb=0, gram_backend="hmat",
                      exact_dense_memory_mb=None, _operator_cache=None,
                      hex_glpair_n=None, hex_glpair_affine_n=None, _lattice_byte_limit=None):
@@ -650,10 +650,7 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
         if gram_backend != "hmat":
             raise ValueError("radia.Solve (2D): gram_backend must be 'hmat' (got %r)"
                              % (gram_backend,))
-        # The planar layer has no cyclic images, periodic seams, energy-Newton
-        # controls or HEX pair rules.  Dropping them would solve one sector as
-        # an isolated body, or with a different nonlinear method, and report
-        # success.
+        # Reject controls for spatial images, periodic seams and 3D-only Newton options.
         for _nm, _val, _default in (
                 ("image_cyclic", image_cyclic, None),
                 ("image_cyclic_alternating", image_cyclic_alternating, False),
@@ -662,7 +659,6 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
                 ("newton_inner_tol", newton_inner_tol, 1e-4),
                 ("newton_warmstart", newton_warmstart, "none"),
                 ("newton_continuation", newton_continuation, 1),
-                ("newton_reuse_tangent_steps", newton_reuse_tangent_steps, 1),
                 ("newton_cg_x0", newton_cg_x0, False),
                 ("newton_compensated_memory_mb", newton_compensated_memory_mb, 0),
                 ("leaf", leaf, 64),
@@ -692,7 +688,7 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
         result = solve_planar_demag(
             mesh, mu_r=mu_r, H_ext=H_ext, bh_table=bh_table, magnets=magnets,
             order=order, eta=eta, cg_tol=tol, cg_maxit=maxit,
-            nl_tol=nl_tol, nl_maxit=nl_maxit,
+            nl_tol=nl_tol, nl_maxit=nl_maxit, tangent_reuse=newton_tangent_reuse,
             image_masks=image_masks, image_signs=image_signs)
         result["image"] = image
         result["bh_table_falling_magnetization"] = planar_falling
@@ -755,7 +751,7 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
                               gram_eps, leaf, eta, far_quad, tol, maxit,
                               curve_order, curve_gauss, ho_far_factor, nl_maxit, nl_tol,
                               nonlinear_solver, preconditioner, newton_inner_tol, newton_warmstart,
-                              newton_continuation, newton_reuse_tangent_steps, newton_cg_x0,
+                              newton_continuation, newton_tangent_reuse, newton_cg_x0,
                               vertex_counts=_vtx, magnetization_sources=sources,
                               newton_compensated_memory_mb=newton_compensated_memory_mb,
                               gram_backend=gram_backend,
@@ -782,7 +778,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
                      curve_order=None, curve_gauss=8, ho_far_factor=None, nl_maxit=300, nl_tol=1e-6,
                       nonlinear_solver="energy-newton", preconditioner="auto",
                       newton_inner_tol=1e-4, newton_warmstart="none", newton_continuation=1,
-                      newton_reuse_tangent_steps=1, newton_cg_x0=False, vertex_counts=None,
+                      newton_tangent_reuse=True, newton_cg_x0=False, vertex_counts=None,
                       magnetization_sources=(), gram_backend="hmat",
                       exact_dense_memory_mb=None, operator_cache=None,
                       image_cyclic=None, image_cyclic_alternating=False,
@@ -1038,7 +1034,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
             for _nm, _val, _default in (
                     ("newton_warmstart", newton_warmstart, "none"),
                     ("newton_continuation", newton_continuation, 1),
-                    ("newton_reuse_tangent_steps", newton_reuse_tangent_steps, 1),
+                    ("newton_tangent_reuse", newton_tangent_reuse, True),
                     ("newton_cg_x0", newton_cg_x0, False)):
                 if _val != _default:
                     raise ValueError("radia.Solve: %s is not supported by forward-newton "
@@ -1063,7 +1059,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
                                                  inner_tol=newton_inner_tol,
                                                  warmstart="linear",
                                                  continuation_steps=newton_continuation,
-                                                 reuse_tangent_steps=newton_reuse_tangent_steps,
+                                                 tangent_reuse=newton_tangent_reuse,
                                                  cg_x0=bool(newton_cg_x0),
                                                  inner_preconditioner=preconditioner,
                                                  compensated_memory_mb=newton_compensated_memory_mb)
@@ -1084,7 +1080,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
                                                    inner_tol=newton_inner_tol,
                                                    warmstart=newton_warmstart,
                                                    continuation_steps=newton_continuation,
-                                                   reuse_tangent_steps=newton_reuse_tangent_steps,
+                                                   tangent_reuse=newton_tangent_reuse,
                                                    cg_x0=bool(newton_cg_x0),
                                                    inner_preconditioner=preconditioner,
                                                    compensated_memory_mb=newton_compensated_memory_mb)
@@ -1363,6 +1359,10 @@ def _solve_nonlinear_picard_mass_riesz_cpp(mesh, fes, bh_table, H, n_face, h_ext
                        % (rel_step, relative_residual, nl_tol, nit))
 
 
+def _refresh_energy_tangent(reuse, previous_residual, residual):
+    return not reuse or previous_residual is None or residual > 0.1 * previous_residual
+
+
 def _energy_armijo_line_search(m, dm, decrement, material_energy, linear_slope, curvature, evaluate_trial,
                                *, armijo=1e-4, minimum_step=1e-10):
     """Backtracking Armijo search on the energy change computed as a difference, not of two totals.
@@ -1393,7 +1393,7 @@ def _energy_armijo_line_search(m, dm, decrement, material_energy, linear_slope, 
 
 def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, cg_maxit,
                                 nl_maxit, nl_tol, m0=None, *, inner_tol="auto", warmstart="linear",
-                                continuation_steps=1, reuse_tangent_steps=1, cg_x0=False,
+                                continuation_steps=1, tangent_reuse=True, cg_x0=False,
                                 inner_preconditioner="mass-riesz", compensated_memory_mb=0):
     """SYMMETRIC ENERGY-NEWTON with an all-C++ inner solve -- the production nonlinear soft-iron path (brings
     the nonlinear solve to C++ parity with the linear mass-Riesz CG; the default for iron-only nonlinear,
@@ -1464,7 +1464,7 @@ def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, c
                          "(got %r)" % (inner_preconditioner,))
 
     def _solve_W(W_matrix, rhs, *, tol_override=None, x0=None,
-                 context="unspecified", compensated_memory_mb=0):
+                 context="unspecified", compensated_memory_mb=0, configure_mass=True):
         solve_tol = float(cg_tol if tol_override is None else max(float(cg_tol), float(tol_override)))
         if inner_preconditioner == "reference-diagonal":
             tangent_diagonal = _matrix_diagonal(W_matrix)
@@ -1514,12 +1514,13 @@ def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, c
                 direction += z
                 rz = rz_next
             raise RuntimeError("Reference-diagonal PCG failed true residual convergence")
+        configured_mass = W_matrix if configure_mass else None
         if inner_preconditioner == "jacobi":
             res = _h_solve_auto_prec(
-                H, W_matrix, int(n_face), 1.0, rhs, solve_tol, int(cg_maxit), x0=x0)
+                H, configured_mass, int(n_face), 1.0, rhs, solve_tol, int(cg_maxit), x0=x0)
         else:
             res = _h_solve_mass_riesz(
-                H, W_matrix, int(n_face), 1.0, rhs, solve_tol, int(cg_maxit), x0=x0,
+                H, configured_mass, int(n_face), 1.0, rhs, solve_tol, int(cg_maxit), x0=x0,
                 compensated_memory_mb=int(compensated_memory_mb))
         _capture_cpp_solve_timings(res)
         it = int(res["iters"])
@@ -1571,14 +1572,13 @@ def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, c
         return max(float(cg_tol), float(inner_tol))
 
     nstage = max(1, int(continuation_steps))
-    reuse_steps = max(1, int(reuse_tangent_steps))
     if warmstart not in ("linear", "picard", "none"):
         raise ValueError("radia.Solve: warmstart must be 'linear', 'picard', or 'none' (got %r)" % (warmstart,))
     stats = {
         "nonlinear_inner_preconditioner": inner_preconditioner,
         "nonlinear_inner_tol": inner_tol,
         "nonlinear_continuation_steps": int(nstage),
-        "nonlinear_reuse_tangent_steps": int(reuse_steps),
+        "nonlinear_tangent_reuse": bool(tangent_reuse),
         "nonlinear_cg_x0": bool(cg_x0),
         "nonlinear_newton_iters": 0,
         "nonlinear_warmstart_solves": 0,
@@ -1625,7 +1625,7 @@ def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, c
         Ebest = E
         mbest = m.copy()
         cached_W = None
-        cached_it = -10**9
+        previous_residual = None
         residual_scale = None
         for it in range(int(nl_maxit)):
             total_nit += 1
@@ -1645,10 +1645,10 @@ def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, c
                 converged = True
                 rel_step = 0.0 if not np.isfinite(rel_step) else rel_step
                 break
-            rebuild = cached_W is None or (it - cached_it) >= reuse_steps
+            rebuild = _refresh_energy_tangent(tangent_reuse, previous_residual, relative_residual)
+            previous_residual = relative_residual
             if rebuild:
                 cached_W = _W_matrix(nud, tensor=True)
-                cached_it = it
                 stats["nonlinear_tangent_assemblies"] += 1
             else:
                 stats["nonlinear_tangent_reuses"] += 1
@@ -1656,6 +1656,7 @@ def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, c
             dm, itlin = _solve_W(cached_W, -R, tol_override=solve_tol,
                                  x0=dm_prev if (cg_x0 and dm_prev is not None) else None,
                                  context="newton_stage_%d_iteration_%d" % (istage + 1, it + 1),
+                                 configure_mass=rebuild,
                                  compensated_memory_mb=compensated_memory_mb)
             stats["nonlinear_linear_inner_iters"] += int(itlin)
             dec = float(-dm @ R)                             # dm.(-R) = dm^T J dm >= 0
@@ -1666,7 +1667,6 @@ def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, c
                 # reporting failure; rejected trial evaluations changed the quadrature state.
                 material.update(m)
                 cached_W = _W_matrix(nud, tensor=True)
-                cached_it = it
                 stats["nonlinear_tangent_assemblies"] += 1
                 stats["nonlinear_fresh_tangent_retries"] += 1
                 dm, itlin = _solve_W(cached_W, -R, tol_override=max(cg_tol, min(1e-4, solve_tol)),

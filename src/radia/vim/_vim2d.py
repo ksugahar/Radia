@@ -141,7 +141,7 @@ class _PlanarDemagBody:
         if sp.issparse(mass):
             mI, mJ, mV = self._coo_arrays(mass)
             self.G.configure_mass_matrix(mI, mJ, mV, self.ndof)
-        else:
+        elif mass is not None:
             self.G.configure_mass_matrix_ngsolve(mass)
         result = self.G.solve_configured_linear_material_mass_riesz(
             float(inv_chi),
@@ -199,10 +199,10 @@ class _PlanarDemagBody:
         return self._solve_mass_system(
             self.weighted_mass(invchi_e), 1.0, self.Mm @ mu_ext, x0=x0)
 
-    def SolveNonlinear(self, bh_table, mu_ext, tol=1e-6, maxit=300, *, Initial=None):
+    def SolveNonlinear(self, bh_table, mu_ext, tol=1e-6, maxit=300, *, Initial=None, TangentReuse=True):
         """Solve the pointwise constrained inverse material energy."""
         energy = _PlanarEnergy(self.fes, bh_table)
-        return energy.solve(self, self.Mm @ mu_ext, tol, maxit, Initial)
+        return energy.solve(self, self.Mm @ mu_ext, tol, maxit, Initial, tangent_reuse=TangentReuse)
 
     # ---------------- postprocessing ----------------
     def M_elem(self, m):
@@ -294,7 +294,7 @@ def _integrate_circle_torque(H_total_at, Rc, n, center, *, time_average):
 
 
 def solve_planar_demag(mesh, mu_r=None, H_ext=None, bh_table=None, *, magnets=None, order=1, eta=2.0,
-                       cg_tol=1e-10, cg_maxit=5000, nl_tol=1e-6, nl_maxit=300,
+                       cg_tol=1e-10, cg_maxit=5000, nl_tol=1e-6, nl_maxit=300, tangent_reuse=True,
                        image_masks=None, image_signs=None):
     """The ``radia.Solve`` 2D dispatch target: single-region planar soft-iron demag solve.
 
@@ -335,7 +335,8 @@ def solve_planar_demag(mesh, mu_r=None, H_ext=None, bh_table=None, *, magnets=No
         m = body.SolveLinear(mu_r - 1.0, mu_ext)
         iters, res, nonlinear = 1, 0.0, False
     else:
-        m, iters, res = body.SolveNonlinear(bh_table, mu_ext, tol=nl_tol, maxit=nl_maxit)
+        m, iters, res = body.SolveNonlinear(bh_table, mu_ext, tol=nl_tol, maxit=nl_maxit,
+                                      TangentReuse=tangent_reuse)
         nonlinear = True
     Mx, My = body.M_avg(m)
     field_evaluator = body.field_evaluator(m)
