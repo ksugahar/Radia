@@ -673,13 +673,13 @@ def cubit_check_vol(vol_path: str,
 
 	Lab policy requires every solver-bound `.vol` to pass this gate after
 	mesh export and BEFORE solver or Simulink initialization.  This tool
-	delegates to `radia.vol_check.LoadCheckedMesh` (the same
-	engine as the `check-vol` CLI): raw DomainIn/DomainOut ownership,
+	runs `python -m radia.vol_check` (the `check-vol` CLI) in a child
+	process: raw DomainIn/DomainOut ownership,
 	NGSolve structural load, label inventory/contract, curved-map quality,
 	and CAD-sidecar consistency
 	(`<vol>.json` auto-discovered when present).
 
-	Runs in the MCP server's Python 3.12 -- no Cubit session or license
+	Runs with the MCP server's Python -- no Cubit session or license
 	is needed, so it also validates `.vol` files produced by Netgen/OCC.
 
 	Args:
@@ -700,50 +700,56 @@ def cubit_check_vol(vol_path: str,
 	    raises unless the Netgen runtime carries the pyramid apex clamp and
 	    base-edge blend (quality.curved_pyramid_map).
 	"""
-	try:
-		from radia.vol_check import LoadCheckedMesh
-	except ImportError as exc:
-		return json.dumps({
-			"status": "error", "stage": "import", "kind": "environment",
-			"error": f"check-vol needs ngsolve and numpy: {exc}",
-			"hint": "install radia-mcp with NGSolve in this interpreter",
-		})
-	p = Path(vol_path)
-	if not p.is_absolute():
-		p = PROJECT_ROOT / p
-	kwargs = {}
-	if json_path:
-		jp = Path(json_path)
-		kwargs["json_path"] = str(jp if jp.is_absolute() else PROJECT_ROOT / jp)
-	if contract:
-		cp = Path(contract)
-		kwargs["contract"] = str(cp if cp.is_absolute() else PROJECT_ROOT / cp)
-	try:
-		result = LoadCheckedMesh(
-			str(p),
-			threshold=float(threshold_pct),
-			quality=bool(quality),
-			strict_labels=bool(strict_labels),
-			**kwargs,
-		)[1]
-	except FileNotFoundError as exc:
+	# A child process: loading NGSolve's DLLs inside this stdio server during a
+	# tool call deadlocks on Windows.
+	def _abs(value):
+		path = Path(value)
+		return str(path if path.is_absolute() else PROJECT_ROOT / path)
+	p = Path(_abs(vol_path))
+	if not p.is_file():
 		return json.dumps({"status": "error", "stage": "input", "kind": "input",
-		                   "kind": "input", "error": str(exc)})
-	except Exception as exc:
-		return json.dumps({
-			"status": "error", "stage": "check", "kind": "input",
-			"error": f"{type(exc).__name__}: {exc}",
-		})
+		                   "error": f"No such .vol file: {p}"})
+	argv = [sys.executable, "-B", "-m", "radia.vol_check", str(p), "--format", "json",
+	        "--threshold", str(float(threshold_pct))]
+	if json_path:
+		argv += ["--json", _abs(json_path)]
+	if contract:
+		argv += ["--contract", _abs(contract)]
+	if strict_labels:
+		argv.append("--strict-labels")
+	if not quality:
+		argv.append("--no-quality")
 	if report_json:
-		from radia.vol_check import _write_report_json
-		rp = Path(report_json)
-		if not rp.is_absolute():
-			rp = PROJECT_ROOT / rp
-		try:
-			_write_report_json(str(rp), result)
-			result["report_json"] = str(rp)
-		except OSError as exc:
-			result["report_json_error"] = str(exc)
+		argv += ["--report-json", _abs(report_json)]
+	import subprocess
+	env = dict(os.environ)
+	for var in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+		env.setdefault(var, "8")
+	try:
+		proc = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True,
+		                      text=True, encoding="utf-8", errors="replace",
+		                      timeout=1800, cwd=str(PROJECT_ROOT), env=env)
+	except subprocess.TimeoutExpired:
+		return json.dumps({"status": "error", "stage": "check", "kind": "timeout",
+		                   "error": "check-vol did not finish within 1800 s"})
+	try:
+		result = json.loads(proc.stdout)
+	except ValueError:
+		tail = (proc.stderr or proc.stdout).strip()[-1500:]
+		if "ModuleNotFoundError" in tail or "ImportError" in tail:
+			return json.dumps({
+				"status": "error", "stage": "import", "kind": "environment",
+				"error": f"check-vol needs radia, ngsolve and numpy: {tail}",
+				"hint": "install radia with NGSolve in this interpreter",
+			})
+		return json.dumps({"status": "error", "stage": "check", "kind": "input",
+		                   "error": f"check-vol exited {proc.returncode}: {tail}"})
+	if proc.returncode == 2:
+		return json.dumps({"status": "error", "stage": "check", "kind": "input",
+		                   "error": str(result.get("error", "")),
+		                   **({"report_json": _abs(report_json)} if report_json else {})})
+	if report_json:
+		result["report_json"] = _abs(report_json)
 	return json.dumps({"status": "ok", **result}, ensure_ascii=False,
 	                  indent=2, default=str)
 
@@ -2536,8 +2542,16 @@ def cubit_doctor() -> str:
 
 	# --- 6. check-vol dependency -----------------------------------------
 	try:
-		import ngsolve  # noqa: F401
-		import radia.vol_check  # noqa: F401
+		# find_spec only: importing them here would load native DLLs inside a
+		# stdio tool call, which deadlocks on Windows.
+		import importlib.util
+		missing = [name for name in ("ngsolve", "numpy", "radia")
+		           if importlib.util.find_spec(name) is None]
+		if missing:
+			raise ImportError(f"missing {missing}")
+		radia_dirs = importlib.util.find_spec("radia").submodule_search_locations or []
+		if not any((Path(d) / "vol_check.py").is_file() for d in radia_dirs):
+			raise ImportError("radia.vol_check not found")
 		checks["check_vol_deps"] = {"status": "ok"}
 	except ImportError as exc:
 		checks["check_vol_deps"] = {
