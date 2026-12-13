@@ -446,15 +446,25 @@ def cage_coupled_slip(body, omega, max_stag=25, tol=1e-3, relax=0.7):
     bar currents, so a fixed stagger count stops converging -- iterate, mildly under-relaxed).
     Returns (T_avg, history)."""
     ib = (-1.05 * R_CORE, -1.05 * R_CORE, 1.05 * R_CORE, 1.05 * R_CORE)
-    m_re, chi_e, _, _ = body.SolveNonlinear(M_of_h, chi_sec, body.project(H_ROT_RE))
+    h_table = np.r_[0., np.geomspace(1., 10**7.5, 400)]
+    bh_table = np.column_stack((h_table, MU0 * (h_table + M_of_h(h_table))))
+
+    def frozen_susceptibility(m, applied):
+        local_field = body._element_average(applied - body._mass_riesz(body.apply_demag(m)))
+        return chi_sec(np.linalg.norm(local_field, axis=1))
+
+    applied = body.project(H_ROT_RE)
+    m_re, _, _ = body.SolveNonlinear(bh_table, applied)
+    chi_e = frozen_susceptibility(m_re, applied)
     m_im = body.solve_weighted(1.0 / chi_e, body.project(H_ROT_IM))
     hist = []
     Pk = Ik = None
     for it in range(max_stag):
         loss, Pk, Ik = reduced_bars_step(body, m_re, m_im, omega)
         Hre_cf, Him_cf = _H_voxels_complex(Pk, Ik, ib)
-        m_re_new, chi_e, itn, _ = body.SolveNonlinear(
-            M_of_h, chi_sec, body.project(H_ROT_RE + Hre_cf))
+        applied = body.project(H_ROT_RE + Hre_cf)
+        m_re_new, itn, _ = body.SolveNonlinear(bh_table, applied)
+        chi_e = frozen_susceptibility(m_re_new, applied)
         m_im_new = body.solve_weighted(
             1.0 / chi_e, body.project(H_ROT_IM + Him_cf), x0=m_im)
         dM = (np.linalg.norm(m_re_new - m_re) + np.linalg.norm(m_im_new - m_im)) \
