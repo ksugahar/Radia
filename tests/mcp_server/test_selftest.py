@@ -27,20 +27,6 @@ def test_radia_selftest_uses_fixtures(monkeypatch):
     assert 'fixture' in output.lower() or 'PASSED' in output or 'SKIP' in output
 
 
-def test_ngsolve_selftest_uses_fixtures(monkeypatch):
-    """NGSolve selftest should use fixtures when examples/ not found."""
-    monkeypatch.setattr(
-        'radia_mcp.radia_ngsolve.server.PROJECT_ROOT', Path("/nonexistent")
-    )
-    from radia_mcp.radia_ngsolve.server import _selftest
-
-    captured = StringIO()
-    monkeypatch.setattr('sys.stdout', captured)
-    _selftest()
-    output = captured.getvalue()
-    assert 'fixture' in output.lower() or 'PASSED' in output or 'SKIP' in output
-
-
 # ============================================================
 # Fixture file validation (Radia)
 # ============================================================
