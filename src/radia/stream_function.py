@@ -911,7 +911,7 @@ def _stiffness_solver(S, n):
         if not np.all(relative <= RELATIVE_LIMIT):
             raise ValueError(
                 f"stiffness solve true relative residual {np.max(relative):.3e} "
-                f"exceeds {RELATIVE_LIMIT:g}; S may be singular or not SPD")
+                f"exceeds {RELATIVE_LIMIT:g}; S may be singular or ill-conditioned")
         return result
 
     return solve
