@@ -55,3 +55,12 @@ def test_slab_boundary_and_diffusion_equation():
     ht = (_slab_series(x,t+dt,a,mu,sigma,h0)[0] -
           _slab_series(x,t-dt,a,mu,sigma,h0)[0])/(2*dt)
     np.testing.assert_allclose(mu*sigma*ht, -(ji-jl)/(2*dx), rtol=1e-6)
+
+
+def test_slab_diagnostic_samples_central_fields():
+    """Exercise the finite-domain comparison and its loss receipt."""
+    with ng.TaskManager():
+        result = slab_diagnostic(2., .035, .04, 12)
+    assert np.isfinite(result["current_rms"])
+    assert np.isfinite(result["field_rms"])
+    assert result["joule_w"] > 0.

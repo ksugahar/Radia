@@ -52,7 +52,7 @@ def sphere_diagnostic(mu_r, skin_ratio, maxh, steps_per_period):
     fields = [ng.GridFunction(space), ng.GridFunction(space)]
     fields[0].vec.FV().NumPy()[:] = phasor.real
     fields[1].vec.FV().NumPy()[:] = phasor.imag
-    sample_space = ng.IntegrationRuleSpace(mesh, order=4)
+    sample_space = ng.comp.IntegrationRuleSpace(mesh, order=4)
     rule = ng.dx(intrules=sample_space.GetIntegrationRules())
     weights_form = ng.LinearForm(sample_space)
     weights_form += sample_space.TestFunction() * rule
@@ -124,3 +124,13 @@ def test_bulk_reference_low_frequency_limit():
     expected = -1j*omega*sigma*(3*mu_r/(mu_r+2))*b0/2*np.cross([0.,0.,1.],points)
     np.testing.assert_allclose(_reference(points, mu_r, sigma, omega, radius, b0)[0], expected,
                                atol=1e-19, rtol=1e-9)
+
+
+def test_sphere_diagnostic_recovers_sampled_fields():
+    """Exercise the sampled solution and independent bulk comparison."""
+    with ng.TaskManager():
+        result = sphere_diagnostic(1., .5, .13, 8)
+    assert np.isfinite(result["current_rms"])
+    assert np.isfinite(result["field_rms"])
+    assert result["exact_reference_loss_w"] > 0.
+    assert result["joule_loss_w"] > 0.
