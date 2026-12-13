@@ -555,8 +555,10 @@ def _build_hdiv_hmatrix(operator, coords, aca_eps):
 
     from radia import _radia_pybind
 
+    # LaplaceSL uses the same Galerkin space on both sides and a symmetric
+    # kernel. Fill one triangle of off-diagonal leaves and mirror on apply.
     manager = _radia_pybind.HACApKBEMManager._from_real_galerkin(
-        np.ascontiguousarray(coords), operator.CalcSubMatrixCapsule())
+        np.ascontiguousarray(coords), operator.CalcSubMatrixCapsule(), symmetric=True)
     if not manager.BuildHMatrix(aca_eps=aca_eps):
         raise RuntimeError("HACApK could not assemble the Galerkin operator")
 
