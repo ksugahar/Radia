@@ -172,11 +172,12 @@ def ci():
         venv = scratch / "venv"
         checked(sys.executable, "-m", "venv", str(venv))
         python = str(venv / "Scripts/python.exe")
-        project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-        cuda_pins = [line.split(";", 1)[0].strip() for line in project["optional-dependencies"]["gpu"]]
+        project = tomllib.loads((ROOT / "packages/radia-gpu/pyproject.toml").read_text(encoding="utf-8"))["project"]
+        cuda_pins = [line.split(";", 1)[0].strip() for line in project["dependencies"] if line.startswith("nvidia-")]
         checked(python, "tools/ci_fork_wheels.py", "install")
         checked(python, "-m", "pip", "install", "pytest", "wheel", "setuptools>=77", "cmake",
-                "ninja", "mkl-devel>=2026,<2027", "pybind11", *cuda_pins, "-e", ".")
+                "ninja", "mkl-devel>=2026,<2027", "pybind11", "build", "twine", *cuda_pins,
+                "h5py>=3.10", "numpy", "scipy", "threadpoolctl", "mkl>=2026,<2027", "intel-cmplr-lib-rt>=2026,<2027")
         checked(python, "-m", "pip", "check")
         admission = scratch / "admission.json"
         admission.write_text(json.dumps({"source_sha": source, "owner": "GPU agreement CI",
@@ -185,7 +186,7 @@ def ci():
             python, __file__, "--matlab-root", str(matlab), "--host-compiler", compiler,
             "--admission", str(admission), "--admission-sha256", hashlib.sha256(admission.read_bytes()).hexdigest(),
             "--output", str(output), "--gpu-lock", str(lock), "--workstation-arch", architecture,
-            "--component", "_hdiv_cuda", "--cpu-test", "tests/test_gpu_sparse_entry.py",
+            "--component", "_hdiv_cuda", "--component", "_peec_fin_cuda", "--cpu-test", "tests/test_gpu_sparse_entry.py",
         ], cwd=ROOT, env=environment).returncode
     except (KeyError, OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         output.mkdir(exist_ok=True)
@@ -296,6 +297,7 @@ def main():
     env.update(PYTHONDONTWRITEBYTECODE="1", PYTEST_DISABLE_PLUGIN_AUTOLOAD="1",
                OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", NGS_NUM_THREADS="1",
                OPENBLAS_NUM_THREADS="1", CMAKE_BUILD_PARALLEL_LEVEL="4")
+    env["RADIA_TEST_INSTALLED_WHEEL"] = "1"
     env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env["PATH"]
     result = {"source_sha": None, "passed": False, "architectures": architectures,
               "steps": {}, "matlab_mex": "owned by the MATLAB package",
@@ -341,7 +343,6 @@ def main():
     cuda = matlab / "sys/cuda/win64/cuda"
     compiler = args.host_compiler.resolve()
     build = work / ("cuda-" + workstation_arch)
-    staged = []
 
     def inputs():
         if sys.platform != "win32" or sys.prefix == sys.base_prefix:
@@ -365,12 +366,12 @@ def main():
 
     def compile_cuda(target):
         flags = [] if target == workstation_arch else ["--compile-only"]
-        output = run(sys.executable, "tools/build_python_gpu.py", "--matlab-root", matlab,
+        output = run(sys.executable, "packages/radia-gpu/build_python_gpu.py", "--matlab-root", matlab,
                    "--cuda-root", cuda, "--host-compiler", compiler,
                    "--workstation-validation", *flags, "--architectures", target,
                    "--admission", args.admission.resolve(),
                    "--admission-sha256", args.admission_sha256, "--windows-dev-fork",
-                   "--components", *args.component, "--output", work / ("cuda-" + target), timeout=2700)
+                   "--components", *MODULES, "--output", work / ("cuda-" + target), timeout=2700)
         location = work / ("cuda-" + target)
         receipts = location.glob("*.build.json") if target == workstation_arch else [location / "compile-check.json"]
         return {"output": output, "receipts": {path.name: json.loads(path.read_text(encoding="utf-8"))
@@ -398,23 +399,34 @@ def main():
             selections.append(node)
         with gpu_slot(args.gpu_lock.resolve(), json.loads(args.admission.read_text(encoding="utf-8-sig"))["owner"],
                       time.monotonic() + args.timeout):
-            try:
-                for source in files:
-                    destination = ROOT / "src/radia" / source.name
-                    with destination.open("xb") as target, source.open("rb") as incoming:
-                        staged.append(destination)
-                        shutil.copyfileobj(incoming, target)
-                return tests("gpu_agreement", selections)
-            finally:
-                for destination in staged:
-                    destination.unlink()
+            project = work / "gpu-wheel-project"
+            original = ROOT / "packages/radia-gpu"
+            project.mkdir()
+            for name in ("pyproject.toml", "setup.py", "README.md"):
+                shutil.copy2(original / name, project / name)
+            package = project / "src/radia_gpu"
+            shutil.copytree(original / "src/radia_gpu", package, ignore=shutil.ignore_patterns("__pycache__"))
+            for source in files:
+                shutil.copy2(source, package / source.name)
+            dist = work / "gpu-wheel"
+            run(sys.executable, "-m", "build", "--wheel", "--no-isolation", "--outdir", dist, project)
+            wheel, = dist.glob("*.whl")
+            run(sys.executable, "-m", "pip", "install", "--no-deps", wheel)
+            run(sys.executable, "-m", "pip", "check")
+            result["gpu_wheel_sha256"] = hashlib.sha256(wheel.read_bytes()).hexdigest()
+            return tests("gpu_agreement", selections)
 
     def build_cpu():
         build_log = ROOT / "build-msvc/build.log"
         previous = build_log.stat().st_mtime_ns if build_log.is_file() else None
         try:
-            return run("pwsh", "-NoProfile", "-File", ROOT / "Build.ps1",
-                       "-RadiaOnly", "-BuildJobs", "4", "-RequireNativeProvenance")
+            output = run("pwsh", "-NoProfile", "-File", ROOT / "Build.ps1",
+                         "-RadiaOnly", "-BuildJobs", "4", "-RequireNativeProvenance")
+            run("pwsh", "-NoProfile", "-File", ROOT / "Build_Wheel.ps1")
+            wheel, = (ROOT / "dist").glob("radia-*.whl")
+            run(sys.executable, "-m", "pip", "install", "--no-deps", wheel)
+            result["cpu_wheel_sha256"] = hashlib.sha256(wheel.read_bytes()).hexdigest()
+            return output
         finally:
             if build_log.is_file() and build_log.stat().st_mtime_ns != previous:
                 shutil.copyfile(build_log, work / "cpu_build-full.log")

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "radia"
-version = "5.5.2"
+version = "5.5.3"
 description = "Radia 3D Magnetostatics with NGSolve Integration and TaskManager Parallelization"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -46,13 +46,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-gpu = [
-    "nvidia-cuda-runtime-cu12==12.8.57; sys_platform == 'linux'",
-    "nvidia-cublas-cu12==12.8.3.14; sys_platform == 'linux'",
-    "nvidia-cusolver-cu12==11.7.2.55; sys_platform == 'linux'",
-    "nvidia-cusparse-cu12==12.5.7.53; sys_platform == 'linux'",
-    "nvidia-nvjitlink-cu12==12.8.61; sys_platform == 'linux'",
-]
 optuna = ["optuna==5.0.0"]
 topopt-cad = [
     # Density/level-set -> watertight STL -> Cubit mesh regeneration.
@@ -161,6 +154,25 @@ radia = [
     "panels/samples/test_*.py",
     "panels/samples/compare_*.py",
     "panels/_pconv_*.json",
+]
+
+[tool.setuptools.data-files]
+"radia-sdk/core" = [
+    "src/core/hdiv_p1_diagonal_input.hpp",
+    "src/core/hdiv_p1_diagonal_math.inc",
+    "src/core/hdiv_typed_host_math.inc",
+    "src/core/peec_oriented_box.hpp",
+    "src/core/rad_bem_galerkin.cpp",
+    "src/core/rad_bem_galerkin.h",
+    "src/core/rad_charge_quadrature.h",
+    "src/core/rad_constants.h",
+    "src/core/rad_field_cloud_kernel.h",
+    "src/core/rad_field_source_kernel.inc",
+    "src/core/rad_field_sources.h",
+    "src/core/rad_hdiv_field_kernel_api.inc",
+    "src/core/rad_hdiv_field_math.inc",
+    "src/core/rad_hdiv_vim.h",
+    "src/core/rad_host_parallel.h",
 ]
 
 [tool.pytest.ini_options]

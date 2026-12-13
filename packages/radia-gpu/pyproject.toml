@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "radia-gpu"
+version = "5.5.3"
+description = "CUDA backend for Radia"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "radia==5.5.3",
+    "nvidia-cuda-runtime-cu12==12.8.57",
+    "nvidia-cublas-cu12==12.8.3.14",
+    "nvidia-cusolver-cu12==11.7.2.55",
+    "nvidia-cusparse-cu12==12.5.7.53",
+    "nvidia-nvjitlink-cu12==12.8.61",
+    "nvidia-cufft-cu12==11.3.3.41",
+]
+
+[project.entry-points."radia.backends"]
+"gpu.v1" = "radia_gpu:_load_component"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+radia_gpu = ["*.pyd", "*.so", "*.pyd.build.json", "*.so.build.json"]

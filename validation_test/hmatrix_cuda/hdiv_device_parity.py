@@ -57,8 +57,8 @@ def make_input(out: Path, order: int, maxh: float = MAXH, leaf_size: int = ACA["
     import ngsolve as ng
     import numpy as np
     from netgen.csg import CSGeometry, OrthoBrick, Pnt
-    from radia import hdiv_gpu
-    from radia.gpu import _native
+    from radia_gpu import hdiv_gpu
+    from radia_gpu.gpu import _native
     from radia.vim._nonlinear import _bh_inverse_payload, _validate_bh_table
     mesh_path = out.with_suffix(".vol")
     if case == "device-mixed":
@@ -121,7 +121,7 @@ def text(value) -> str:
 def run_pybind(input_path: Path, out: Path, receipt: dict) -> None:
     import h5py
     import numpy as np
-    from radia.gpu import _native
+    from radia_gpu.gpu import _native
     cuda = _native("_hdiv_cuda")
     digest = sha256(input_path)
     with h5py.File(input_path, "r") as f:

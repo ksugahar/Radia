@@ -90,7 +90,7 @@ there can be disturbed by the host.
 ## Connected tet, pyramid and hex meshes
 
 - Charge Gram: every pair takes the typed route on the trilinear image of the unit cube, on CPU and device, from one
-  source (`src/core/rad_hdiv_field_*.inc`, `src/core/gpu/hdiv/hdiv_typed_host_math.inc`). Its 1D rules come from
+  source (`src/core/rad_hdiv_field_*.inc`, `src/core/hdiv_typed_host_math.inc`). Its 1D rules come from
   `_mixed_gram_rules` in `src/radia/vim/_vim.py` as kernel arguments; the near band, the near and pyramid counts and the
   inner switch are proposed values, not an adopted criterion. Cell targets of near pairs take a plain rule and face
   targets the graded one, and a near target point beyond the switch radius of the source reads the far rule. A far

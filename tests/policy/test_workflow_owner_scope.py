@@ -108,7 +108,7 @@ def test_ordered_matching_preserves_actions_markdown_reinclusion():
 # Foreign files the radia-mcp-matrix lane really reads, with the reader that
 # proves it (pattern -> (reader, text the reader contains)).
 MCP_LANE_READS = {
-    "src/radia/hdiv_gpu.py": ("packages/radia-mcp/src/radia_mcp/radia_ngsolve/hdiv_gpu.py", "from radia.hdiv_gpu import PreparedHDivNonlinear"),
+    "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py": ("packages/radia-mcp/src/radia_mcp/radia_ngsolve/hdiv_gpu.py", "from radia_gpu.hdiv_gpu import PreparedHDivNonlinear"),
     "README.md": ("tests/mcp_integration/test_matlab_source_contract.py", "README.md"),
     "packages/radia-simulink/matlab/+radia/+simulink/makeCircuitFieldStateSpace.m": ("tests/mcp_integration/test_circuit_field_simulink_contract.py", "makeCircuitFieldStateSpace"),
     "packages/radia-simulink/matlab/+radia/+simulink/buildCircuitFieldStateSpaceModel.m": ("tests/mcp_integration/test_circuit_field_simulink_contract.py", "buildCircuitFieldStateSpaceModel"),
@@ -155,7 +155,7 @@ def test_shared_ams_closure_and_native_consumers_are_real():
             target = (source.parent / include).resolve()
             if not target.is_file():
                 target = (ROOT / "src/core" / include).resolve()
-            if target.is_file() and target.is_relative_to((ROOT / "src/core").resolve()):
+            if target.is_file() and target.is_relative_to(ROOT.resolve()) and target.relative_to(ROOT).as_posix().startswith(("src/core/", "packages/radia-gpu/native/")):
                 seeds.add(target.relative_to(ROOT).as_posix())
     # Every GPU build script that names or compiles a src/core file seeds the closure.
     for script in sorted((ROOT / "packages/radia-simulink/tools").glob("build_*_cuda.py")):
@@ -166,27 +166,27 @@ def test_shared_ams_closure_and_native_consumers_are_real():
         # Serial C objects are real inputs too: their relative quote includes
         # can enter src/core even when the CUDA TU does not name that header.
         seeds.update(re.findall(r"src/ext/HACApK/[A-Za-z0-9_.]+\.c", text))
-    gpu_spec = importlib.util.spec_from_file_location("gpu_build_inputs", ROOT / "tools/build_python_gpu.py")
+    gpu_spec = importlib.util.spec_from_file_location("gpu_build_inputs", ROOT / "packages/radia-gpu/build_python_gpu.py")
     gpu_builder = importlib.util.module_from_spec(gpu_spec)
     gpu_spec.loader.exec_module(gpu_builder)
-    gpu_sources = {"src/core/gpu/" + name for name in gpu_builder.SHARED_SOURCES}
+    gpu_sources = {"packages/radia-gpu/native/" + name for name in gpu_builder.SHARED_SOURCES}
     seeds.update(gpu_sources)
     # The plain HDiv MEX links the nvcc object of this exact kernel translation unit.
-    hdiv_kernels = {"src/core/gpu/" + kernel for name, _, kernel in gpu_builder.COMPONENTS if name == "_hdiv_cuda"}
-    assert hdiv_kernels == {"src/core/gpu/hdiv/hdiv_resident_python_cuda.cu"}, hdiv_kernels
+    hdiv_kernels = {"packages/radia-gpu/native/" + kernel for name, _, kernel in gpu_builder.COMPONENTS if name == "_hdiv_cuda"}
+    assert hdiv_kernels == {"packages/radia-gpu/native/hdiv/hdiv_resident_python_cuda.cu"}, hdiv_kernels
     seeds.update(hdiv_kernels)
-    core = {path for path in CONTRACT.include_closure(ROOT, sorted(seeds), "src/core")
-            if path.startswith("src/core/")}
-    assert {p for p in shared if p.startswith("src/core/")} == core | {
-        "src/core/radia_mex_sparse_symmetry.h", "src/core/gpu/hdiv/cmake/HDivKernels.cmake"}
+    core = {path for path in CONTRACT.include_closure(ROOT, sorted(seeds), "src/core", "packages/radia-gpu/native")
+            if path.startswith(("src/core/", "packages/radia-gpu/native/"))}
+    assert {p for p in shared if p.startswith(("src/core/", "packages/radia-gpu/native/"))} == core | {
+        "src/core/radia_mex_sparse_symmetry.h", "packages/radia-gpu/native/hdiv/cmake/HDivKernels.cmake"}
     lane = MANIFEST["lanes"]["radia-simulink"]
     assert set(lane["events"]) == {"workflow_dispatch"}
     assert core - gpu_sources <= set(lane["required_paths"]) | {
-        path for path in core if path.startswith("src/core/gpu/")
+        path for path in core if path.startswith("packages/radia-gpu/native/")
     } | {"src/core/rad_bem_galerkin.cpp", "src/core/rad_biot_savart_filaments.cpp",
          "src/core/rad_host_parallel.h"}
     expected = set(CONTRACT.ROOT_CONFIGS) | core | {
-        "src/core/gpu/hdiv/cmake/HDivKernels.cmake",
+        "packages/radia-gpu/native/hdiv/cmake/HDivKernels.cmake",
         helper, "tests/test_native_build_provenance.py",
         "tools/sparsesolv_ci_impact.py",
         "tools/ci_distribution_contract.py", "tools/ci_distribution_manifest.json",
@@ -243,7 +243,7 @@ def test_shared_ams_closure_and_native_consumers_are_real():
         assert all(CONTRACT.selected(path, MANIFEST['lanes']['sparsesolv']['local_events'][event])
                    for event in ('push', 'pull_request'))
     expected |= initializers
-    expected.add("tools/regression_lock.py")
+    expected.update({"tools/regression_lock.py", "packages/radia-gpu/build_python_gpu.py"})
     assert shared == expected | set(RADIA_LANE_READS)
     # The shared IH contracts execute the GPU package adapter against CPU Radia solvers.
     for path in ("tests/test_ih_operator_assembly.py", "tests/test_ih_operator_axisym.py",

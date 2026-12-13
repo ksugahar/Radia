@@ -31,7 +31,7 @@ PRECONDITIONERS = ("mass-diagonal", "mass-cholesky", "mass-polynomial", "mass-po
 def cuda():
     if not os.environ.get("RADIA_HDIV_NATIVE_TEST_DIR"):
         pytest.skip("Optional GPU lane requires RADIA_HDIV_NATIVE_TEST_DIR")
-    from radia.gpu import _native
+    from radia_gpu.gpu import _native
     return _native("_hdiv_cuda")
 
 
@@ -40,7 +40,7 @@ def _case(tmp_path, order, cuda, compression="aca"):
     from scipy.sparse import coo_matrix
     from netgen.csg import unit_cube
     import radia._radia_pybind as rp
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     from radia.vim._vim import _prepare_gpu_charge_inputs
     path = tmp_path / f"cube-{order}.vol"
     unit_cube.GenerateMesh(maxh=.5).Save(str(path))

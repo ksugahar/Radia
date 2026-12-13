@@ -29,10 +29,10 @@ def test_oracle_columns_and_shape_mismatch(inputs):
 
 def _stub_receipt_verifier(monkeypatch,verify):
     package=types.ModuleType('radia');package.__path__=[]
-    module=types.ModuleType('radia.hdiv_gpu');module._verify_mesh_receipt=verify
+    module=types.ModuleType('radia_gpu.hdiv_gpu');module._verify_mesh_receipt=verify
     package.hdiv_gpu=module
     monkeypatch.setitem(sys.modules,'radia',package)
-    monkeypatch.setitem(sys.modules,'radia.hdiv_gpu',module)
+    monkeypatch.setitem(sys.modules,'radia_gpu.hdiv_gpu',module)
 
 
 def _checked_inputs(tmp_path):

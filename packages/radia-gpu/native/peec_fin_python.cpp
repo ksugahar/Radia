@@ -1,6 +1,6 @@
 // pybind11 entry for the device-resident fin PEEC solve (peec_fin_host.hpp).
 #include "peec_fin_host.hpp"
-#include "../peec_oriented_box.hpp"
+#include "peec_oriented_box.hpp"
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <cmath>

@@ -20,7 +20,7 @@ def stage_binding_sources(package, out, include):
     if any(value['original_sha256'] != hashes[name]
            for name, value in logical_headers.items()):
         raise RuntimeError('Resident AMG dependency header snapshot changed')
-    native = package.parents[1] / 'src/core/gpu'
+    native = package.parents[1] / 'packages/radia-gpu/native'
     logical_native = out / 'logical-native'
     native_paths = stage_logical_sources(
         [native/'resident_amg_python.cpp', native/'resident_amg_host.hpp'],
@@ -41,7 +41,7 @@ def build(package,out,admission):
     from matlab_cuda_toolchain import configure_engine
     from vs2022_toolchain import discover_vs,compiler_bin
     out.mkdir(parents=True,exist_ok=True)
-    native=package.parents[1]/'src/core/gpu'
+    native=package.parents[1]/'packages/radia-gpu/native'
     repo=package.parents[1]
     commit=subprocess.check_output(['git','-C',str(repo),'rev-parse','HEAD'],text=True).strip()
     def require_clean():

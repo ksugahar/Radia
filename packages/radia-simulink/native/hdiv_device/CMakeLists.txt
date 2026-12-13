@@ -9,7 +9,7 @@ foreach(required RADIA_CUDA_OBJECT RADIA_OUTPUT RADIA_CUDART RADIA_CUBLAS RADIA_
     message(FATAL_ERROR "Missing explicit ${required}")
   endif()
 endforeach()
-set(RADIA_HDIV "${CMAKE_CURRENT_SOURCE_DIR}/../../../../src/core/gpu/hdiv")
+set(RADIA_HDIV "${CMAKE_CURRENT_SOURCE_DIR}/../../../../packages/radia-gpu/native/hdiv")
 include("${RADIA_HDIV}/cmake/HDivKernels.cmake")
 find_package(Matlab REQUIRED COMPONENTS MX_LIBRARY)
 matlab_add_mex(NAME radia_hdiv_device SRC radia_hdiv_device_mex.cpp LINK_TO radia_hdiv_kernels R2018a)

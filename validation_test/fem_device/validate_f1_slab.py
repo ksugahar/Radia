@@ -24,7 +24,7 @@ import numpy as np
 import ngsolve as ng
 from ngsolve.meshes import MakeStructured3DMesh
 
-import radia.fem_gpu as route
+import radia_gpu.fem_gpu as route
 
 ROOT = Path(__file__).resolve().parents[2]
 RECORD = ROOT / "validation_records/induction_heating/20261024_ams_linear_slab"

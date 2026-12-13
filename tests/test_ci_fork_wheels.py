@@ -138,7 +138,7 @@ def test_lock_urls_name_the_published_wheel_files():
 
 
 def test_linux_fork_requires_the_locked_wheel_and_installed_payload(tmp_path, monkeypatch):
-    spec = importlib.util.spec_from_file_location("gpu_builder", ROOT / "tools/build_python_gpu.py")
+    spec = importlib.util.spec_from_file_location("gpu_builder", ROOT / "packages/radia-gpu/build_python_gpu.py")
     builder = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(builder)
     site = tmp_path / "venv" / "site"
@@ -182,7 +182,7 @@ def test_linux_fork_requires_the_locked_wheel_and_installed_payload(tmp_path, mo
 
 
 def test_hdiv_host_configure_uses_the_verified_cuda_toolkit(tmp_path, monkeypatch):
-    spec = importlib.util.spec_from_file_location("gpu_builder", ROOT / "tools/build_python_gpu.py")
+    spec = importlib.util.spec_from_file_location("gpu_builder", ROOT / "packages/radia-gpu/build_python_gpu.py")
     builder = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(builder)
     import shutil

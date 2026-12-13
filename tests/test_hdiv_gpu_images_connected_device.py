@@ -95,7 +95,7 @@ def _radial_q2(mesh):
 def cuda():
     if not os.environ.get("RADIA_HDIV_NATIVE_TEST_DIR"):
         pytest.skip("Optional GPU lane requires RADIA_HDIV_NATIVE_TEST_DIR")
-    from radia.gpu import _native
+    from radia_gpu.gpu import _native
     return _native("_hdiv_cuda")
 
 
@@ -127,7 +127,7 @@ def _applied():
 def _cpu_operators(path, order, fold, deform):
     """B, Gram, material-rule mass and source of the CPU reduced space with its seam faces out of the skin."""
     import ngsolve as ng
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     from radia.vim._solve import _hdiv_space_with_image_constraints
     from radia.mesh_curve import LoadNetgenVolumeMesh
     from radia.vim._vim import _build_charge_gram_hex
@@ -154,7 +154,7 @@ def _cpu_operators(path, order, fold, deform):
 
 def _setup(path, order, cuda, compression, fold, deform):
     import ngsolve as ng
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     with ng.TaskManager():
         return hdiv_gpu._prepare_device_components(path, order, cuda, aca=None, compression=compression, curve_order=2 if deform else 1,
                                                    q2_deformation=deform, images=hdiv_gpu._DeviceImages(None, fold, False, SEAM))
@@ -167,7 +167,7 @@ _CASES = [("sector", 1, None, "dense"), ("sector", 2, None, "dense"), ("sector",
 
 @pytest.mark.parametrize("name,order,deform,compression", _CASES)
 def test_operator_mass_and_solve_match_the_cpu_reduced_space(meshes, request, cuda, name, order, deform, compression):
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     fold = 12
     setup = _setup(meshes[name], order, cuda, compression, fold, deform)
     B, gram, M, rhs, _keep = _cpu_operators(meshes[name], order, fold, deform)
@@ -221,7 +221,7 @@ _RECEIPT = dict(label_contract="unused.json", mesh_check_receipt="unused.receipt
 
 @pytest.fixture
 def prepared(monkeypatch):
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     monkeypatch.setattr(hdiv_gpu, "_checked_mesh_snapshot", _unchecked_snapshot)
     return hdiv_gpu
 

@@ -19,7 +19,7 @@ import pytest
 ROOT=Path(__file__).resolve().parents[1]
 
 def api():
-    spec=importlib.util.spec_from_file_location("hdiv_receipt_contract",ROOT/"src/radia/hdiv_gpu.py")
+    spec=importlib.util.spec_from_file_location("hdiv_receipt_contract",ROOT/"packages/radia-gpu/src/radia_gpu/hdiv_gpu.py")
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
 
 

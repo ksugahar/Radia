@@ -44,8 +44,8 @@ pwsh -NoProfile -File ./Build.ps1 -AxiFemOnly
 # CUDA MEX: release build paused; build-host sm_75 build only for small agreement tests
 ```
 
-Radia CPU execution uses Python/pybind11; the Python GPU route is built and run
-on Linux GB200 only.
+Radia CPU execution uses Python/pybind11. Python GPU release qualification
+runs on GB200; the build host runs compile checks and small agreement tests.
 These switches are mutually exclusive. Use the one needed by the change.
 Omitting them invokes the full build. Read current implementation before using
 `-Rebuild` or `-Test`; neither is the default for a focused maintenance fix.

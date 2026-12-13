@@ -184,7 +184,7 @@ def _stored_p2(paths):
 def cuda():
     if not os.environ.get("RADIA_HDIV_NATIVE_TEST_DIR"):
         pytest.skip("Optional GPU lane requires RADIA_HDIV_NATIVE_TEST_DIR")
-    from radia.gpu import _native
+    from radia_gpu.gpu import _native
     return _native("_hdiv_cuda")
 
 
@@ -211,7 +211,7 @@ def meshes(tmp_path_factory):
 
 
 def _terms(image=None, cyclic=None):
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     return hdiv_gpu._device_image_terms(image, cyclic)
 
 
@@ -226,7 +226,7 @@ def _cpu_gram(fes, terms, curve_order):
 def _case(path, order, curve_order, terms, cuda):
     """CPU charge map and Gram, and the device arguments of the same mesh; the images are added to the geometry."""
     import ngsolve as ng
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     from radia.mesh_curve import LoadNetgenVolumeMesh
     with ng.TaskManager():
         setup = hdiv_gpu._prepare_device_components(path, order, cuda, aca=None, compression="dense", curve_order=curve_order)
@@ -285,7 +285,7 @@ def test_image_entries_match_cpu_charge_gram(meshes, request, cuda, name, order,
 def _plain(path, order, curve_order, cuda):
     """Device tables, CPU charge map and direct CPU Gram of a mesh, no image."""
     import ngsolve as ng
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     from radia.mesh_curve import LoadNetgenVolumeMesh
     from radia.vim._vim import build_charge_gram
     with ng.TaskManager():
@@ -441,7 +441,7 @@ def test_curved_seam_faces_equal_the_direct_device_ring(meshes, request, cuda):
 @pytest.mark.parametrize("cells,order,compression", [(1, 2, "dense"), (2, 2, "dense"), (2, 1, "aca")])
 def test_sector_operator_matches_the_explicit_ring(meshes, request, cuda, cells, order, compression):
     import ngsolve as ng
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     sector, ring = meshes["sector2" if cells == 2 else "sector"], meshes["ring2" if cells == 2 else "ring"]
     with ng.TaskManager():
         setup = hdiv_gpu._prepare_device_components(sector, order, cuda, aca=None, compression=compression, images=hdiv_gpu._DeviceImages(None, FOLD))
@@ -485,7 +485,7 @@ _RECEIPT = dict(label_contract="unused.json", mesh_check_receipt="unused.receipt
 
 @pytest.fixture
 def prepared(monkeypatch):
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     monkeypatch.setattr(hdiv_gpu, "_checked_mesh_snapshot", _unchecked_snapshot)
     return hdiv_gpu
 
@@ -494,7 +494,7 @@ def prepared(monkeypatch):
     ("cut", 2, 1, "dense", dict(image="-x")), ("cut", 1, 1, "aca", dict(image="-x")), ("corner", 2, 1, "dense", dict(image="-x-y")),
     ("gap", 2, 1, "aca", dict(image="-x")), ("half_ball", 2, 2, "dense", dict(image="-x")), ("half_ball", 1, 2, "aca", dict(image="-x"))])
 def test_image_operator_matches_cpu(meshes, request, cuda, name, order, curve_order, compression, images):
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     terms = _terms(images.get("image"), images.get("image_cyclic"))
     import ngsolve as ng
     with ng.TaskManager():
@@ -529,7 +529,7 @@ def test_compressed_thin_sector_keeps_its_eps_where_an_image_is_near(meshes, req
     Assumes: the dense device operator is the reference, held by the entry and operator tests. On a thin sector the two ends are
     apart and touch under one rotation; compressing that block moves the operator past the requested eps. The limit is PROPOSED.
     """
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     import ngsolve as ng
     aca = dict(eps=1e-3, eta=2.0, leaf_size=8, max_rank=200, rank_cap="dense")
     images = hdiv_gpu._DeviceImages(None, FOLD)

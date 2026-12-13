@@ -37,7 +37,7 @@ Removal steps:
 - **MATLAB without Python.** The removed solves ran NGSolve in the MEX. Their
   replacement has one Python step at the initialization boundary, which may run
   beforehand: `python -m radia_simulink.hdiv request.json setup.h5`. That Python
-  needs `radia[gpu]`, `radia-simulink` and `h5py`. It loads the pip CUDA runtime
+  needs `radia-gpu`, `radia-simulink` and `h5py`. It loads the pip CUDA runtime
   because staging imports `_hdiv_cuda`; running it without a GPU has not been
   tested. MATLAB then needs only `radia.gpu.loadHDivDeviceSetup('setup.h5')`.
   Staging builds no matrix.
@@ -155,7 +155,7 @@ they remain in git history.
 
 Each belonged to the host route; none has a replacement unless stated.
 
-- Python: `radia.hdiv_gpu.prepare_hdiv_host_setup`,
+- Python: `radia_gpu.hdiv_gpu.prepare_hdiv_host_setup`,
   `radia_simulink.hdiv.prepare_hdiv_host_setup`, schema `radia.hdiv-host-setup.v1`,
   `validate_deterministic_flags` and its test.
 - MATLAB options: `Assembly`, `HostSetup`, `MaterialBudgetBytes`, `CacheBytes`,

@@ -47,7 +47,7 @@ def audit(repo_root: Path) -> dict:
             resolved = (repo_root / relative).resolve()
             if not relative or not resolved.is_relative_to(repo_root) or not resolved.is_file():
                 errors.append(f"{feature['id']}: missing or escaping {field}: {relative}")
-            elif field == "source" and not relative.startswith(("packages/radia-simulink/native/", "src/core/gpu/")):
+            elif field == "source" and not relative.startswith(("packages/radia-simulink/native/", "packages/radia-gpu/native/")):
                 errors.append(f"{feature['id']}: {field} is not GPU-owned")
             elif field == "matlab" and not relative.startswith("packages/radia-simulink/matlab/"):
                 errors.append(f"{feature['id']}: {field} is not GPU-owned")

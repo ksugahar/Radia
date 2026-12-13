@@ -21,7 +21,7 @@ import time
 import numpy as np
 import ngsolve as ng
 
-import radia.fem_gpu as route
+import radia_gpu.fem_gpu as route
 from radia.kelvin_material import MU_0
 from radia.kelvin_solver import SolveMagnetostaticMatchingTraceTotalReducedOmega as solve_cpu
 

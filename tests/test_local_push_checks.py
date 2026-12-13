@@ -153,7 +153,7 @@ def test_mcp_module_push_selects_symbol_contract_without_compact_suite():
 
 
 def test_core_push_selects_only_static_contracts():
-    path = 'src/core/gpu/csr_pcg_python.cpp'
+    path = 'packages/radia-gpu/native/csr_pcg_python.cpp'
     assert _select([path]) == (
         ['tests/test_gpu_sparse_entry.py', 'tests/test_radia_gpu_contract.py'], [], {},
     )
@@ -178,7 +178,7 @@ def test_unmapped_sources_fall_back_in_their_own_lanes():
 
 
 def test_removing_core_mapping_runs_compact_fallback():
-    path = 'src/core/gpu/csr_pcg_python.cpp'
+    path = 'packages/radia-gpu/native/csr_pcg_python.cpp'
     assert _select([path], removed_rule=path) == (
         sorted(set(m.COMPACT_TESTS) | set(m.SIMULINK_COMPACT)), [],
         {'radia': [path], 'radia-simulink': [path]},

@@ -1,6 +1,6 @@
 """Plain MEX for the HDiv device kernels, linked from the reviewed nvcc object.
 
-The CUDA object is the one ``tools/build_python_gpu.py`` compiled for the
+The CUDA object is the one ``packages/radia-gpu/build_python_gpu.py`` compiled for the
 ``_hdiv_cuda`` pybind11 module at the same clean commit; it is hash-checked
 against that build's private receipt and never recompiled here. CMake and
 ``matlab_add_mex`` link it with MSVC: no mexcuda, NGSolve or Python link.
@@ -24,7 +24,7 @@ def sha(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--gpu-build", type=Path, required=True, help="tools/build_python_gpu.py output with _hdiv_cuda")
+    parser.add_argument("--gpu-build", type=Path, required=True, help="packages/radia-gpu/build_python_gpu.py output with _hdiv_cuda")
     parser.add_argument("--matlab-root", type=Path, required=True)
     parser.add_argument("--host-compiler", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)

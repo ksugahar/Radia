@@ -14,7 +14,7 @@ import ngsolve as ng
 from ngsolve.meshes import MakeStructured3DMesh
 import numpy as np
 
-from radia import fem_gpu as fem
+from radia_gpu import fem_gpu as fem
 
 SIZES = {"hex": (32, 69, 100), "tet": (24, 52, 74), "slab": (10, 21, 30)}
 MU = 4 * np.pi * 1e-7

@@ -1,7 +1,7 @@
 """Guards: the MATLAB device-setup publisher hands the MEX owned flat C-order
 float64/int32 columns, keeps charge and evaluation numbering, sends empty ACA
 for dense compression and passes the explicit backend through.
-Assumes: Radia owns FE setup (``radia.hdiv_gpu.PrepareHDivDeviceSetup``).
+Assumes: Radia owns FE setup (``radia_gpu.hdiv_gpu.PrepareHDivDeviceSetup``).
 """
 import importlib.util
 from pathlib import Path
@@ -50,7 +50,7 @@ def test_device_publisher_owns_flat_columns_and_numbering(tmp_path, monkeypatch,
             raise ValueError("explicit backend")
         calls.append(order)
         return data
-    monkeypatch.setitem(sys.modules, "radia.hdiv_gpu", types.SimpleNamespace(PrepareHDivDeviceSetup=prepare))
+    monkeypatch.setitem(sys.modules, "radia_gpu.hdiv_gpu", types.SimpleNamespace(PrepareHDivDeviceSetup=prepare))
     result = module.prepare_hdiv_device_setup(tmp_path/"mesh.vol", backend="gpu", label_contract="labels.json",
                                               mesh_check_receipt="receipt.json", mesh_check_receipt_sha256="a"*64,
                                               mesh_check_provenance={}, order=2)
@@ -93,7 +93,7 @@ def test_setup_file_keeps_tables_and_rejects_unknown_requests(tmp_path, monkeypa
     def prepare(path, **checked):
         seen.update(checked, path=path)
         return data
-    monkeypatch.setitem(sys.modules, "radia.hdiv_gpu", types.SimpleNamespace(PrepareHDivDeviceSetup=prepare))
+    monkeypatch.setitem(sys.modules, "radia_gpu.hdiv_gpu", types.SimpleNamespace(PrepareHDivDeviceSetup=prepare))
     request = dict(mesh_path="mesh.vol", backend="gpu", label_contract="labels.json", mesh_check_receipt="receipt.json",
                    mesh_check_receipt_sha256="a"*64, mesh_check_provenance={}, order=2, curve_order=1,
                    gram_compression=compression)

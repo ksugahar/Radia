@@ -32,7 +32,7 @@ def build_python_binding(engine, package, out, config, targets, toolchain):
     import netgen
     from vs2022_toolchain import discover_vs, compiler_bin
     root=Path(engine.matlabroot()).resolve()
-    native=package.parents[1]/'src/core/gpu'
+    native=package.parents[1]/'packages/radia-gpu/native'
     component='csr'
     stem='csr_pcg_python'
     module='_csr_cuda'

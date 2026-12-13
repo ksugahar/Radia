@@ -20,7 +20,7 @@ def sha(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--gpu-build", type=Path, required=True, help="tools/build_python_gpu.py output with _hdiv_cuda")
+    parser.add_argument("--gpu-build", type=Path, required=True, help="packages/radia-gpu/build_python_gpu.py output with _hdiv_cuda")
     parser.add_argument("--matlab-root", type=Path, required=True)
     parser.add_argument("--host-compiler", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)

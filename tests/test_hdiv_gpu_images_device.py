@@ -119,7 +119,7 @@ def _trapezoid(x, y, z):
 
 @pytest.fixture(scope="module")
 def cuda():
-    from radia.gpu import _native
+    from radia_gpu.gpu import _native
     return _native("_hdiv_cuda")
 
 
@@ -142,7 +142,7 @@ def meshes(tmp_path_factory):
 
 
 def _terms(image=None, cyclic=None, alternating=False):
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     return hdiv_gpu._device_image_terms(image, cyclic, alternating)
 
 
@@ -306,7 +306,7 @@ _RECEIPT = dict(label_contract="unused.json", mesh_check_receipt="unused.receipt
 
 @pytest.fixture
 def prepared(monkeypatch):
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     monkeypatch.setattr(hdiv_gpu, "_checked_mesh_snapshot", _unchecked_snapshot)
     return hdiv_gpu
 
@@ -318,7 +318,7 @@ def prepared(monkeypatch):
 @pytest.mark.gpu_device
 def test_image_operator_matches_cpu(meshes, request, cuda, name, order, compression, images):
     import ngsolve as ng
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     from radia.vim._vim import _build_charge_gram_hex
     with ng.TaskManager():
         setup = hdiv_gpu._prepare_device_components(meshes[name], order, cuda, aca=None, compression=compression,
@@ -464,7 +464,7 @@ def test_a_plus_plane_solve_and_a_labeled_seam_refuse(meshes, prepared):
 
 
 def test_mirror_and_cyclic_together_refuse():
-    from radia import hdiv_gpu
+    from radia_gpu import hdiv_gpu
     with pytest.raises(NotImplementedError, match="combines only with the '-z' midplane"):
         hdiv_gpu._device_image_terms("-x", 4)
     with pytest.raises(ValueError, match="even pole count"):

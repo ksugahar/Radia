@@ -23,7 +23,7 @@ from validation_test.hmatrix_cuda.hdiv_hdf5 import write_hdiv_h5
 def test_ng_pyramid_mapped_material_mass(tmp_path, request, family, order):
     if not os.environ.get("RADIA_HDIV_NATIVE_TEST_DIR"):
         pytest.skip("Optional GPU lane requires RADIA_HDIV_NATIVE_TEST_DIR")
-    from radia.gpu import _native
+    from radia_gpu.gpu import _native
     gpu = _native("_hdiv_cuda")
     mesh = connected_mesh(family)
     path = tmp_path / "material.vol"

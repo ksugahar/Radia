@@ -45,7 +45,7 @@ def core_error(mesh, order, coefficients, expected):
 
 
 def device_level(path, order, args, checked, table, linear_expected, nonlinear_expected, mesh):
-    from radia.hdiv_gpu import PreparedHDivLinear, PreparedHDivNonlinear
+    from radia_gpu.hdiv_gpu import PreparedHDivLinear, PreparedHDivNonlinear
     start = time.perf_counter()
     with PreparedHDivLinear(path, backend="gpu", order=order, gram_compression="aca", **checked) as prepared:
         setup = time.perf_counter() - start

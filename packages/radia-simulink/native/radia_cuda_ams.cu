@@ -19,11 +19,11 @@
 #include <chrono>
 #include <cstdint>
 #include "ams_fem_host.hpp"
-#include "../../../src/core/gpu/snapshot.hpp"
-#include "../../../src/core/gpu/fem/fem_ams.cuh"
-#include "../../../src/core/gpu/fem/fem_krylov.cuh"
+#include "../../../packages/radia-gpu/native/snapshot.hpp"
+#include "../../../packages/radia-gpu/native/fem/fem_ams.cuh"
+#include "../../../packages/radia-gpu/native/fem/fem_krylov.cuh"
 namespace {
-#include "../../../src/core/gpu/ams_core.cuh"
+#include "../../../packages/radia-gpu/native/ams_core.cuh"
 const mxArray* field(const mxArray* a,const char* name) {
     if(!mxIsStruct(a)||mxGetNumberOfElements(a)!=1) throw std::runtime_error("scalar struct required");
     auto v=mxGetField(a,0,name); if(!v) throw std::runtime_error(std::string("missing field: ")+name); return v;

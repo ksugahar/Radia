@@ -6,7 +6,7 @@ description: Prepare and verify the Radia _hdiv_cuda extension from source on Li
 # Build the Radia HDiv CUDA extension on Linux
 
 Read the [Linux/aarch64 CUDA procedure](../../../docs/compilation/python-hdiv-gpu.md#isolated-linuxaarch64-build)
-and the [GPU builder](../../../tools/build_python_gpu.py) at the selected
+and the [GPU builder](../../../packages/radia-gpu/build_python_gpu.py) at the selected
 revision. Use an isolated clean checkout and job environment. Build the CPU
 modules at the same commit using the [Linux CPU build guide](../../../docs/compilation/linux-hpc.md).
 

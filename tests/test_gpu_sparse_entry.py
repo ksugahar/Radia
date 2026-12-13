@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture
 def gpu():
-    spec = importlib.util.spec_from_file_location("gpu_entry", ROOT / "src/radia/gpu.py")
+    spec = importlib.util.spec_from_file_location("gpu_entry", ROOT / "packages/radia-gpu/src/radia_gpu/gpu.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

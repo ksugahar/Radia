@@ -104,14 +104,14 @@
     {
       "id": "device-hdiv-bh",
       "scope": "Experimental device-built Gram, charge map, evaluation map and reference mass with the shared GPU BH frozen-tangent Newton, for affine tet, curved P2 tet and hex HDiv orders 1/2 over a radia.hdiv-device-setup.v1. No matrix crosses from the host. No mixed/pyramid claim.",
-      "source": "src/core/gpu/hdiv/hmatrix_nonlinear_material.cuh",
+      "source": "packages/radia-gpu/native/hdiv/hmatrix_nonlinear_material.cuh",
       "matlab": "packages/radia-simulink/matlab/+radia/+gpu/PreparedHDivNonlinear.m",
       "validation": "validation_test/hmatrix_cuda/validate_device_nonlinear.py",
       "cpu_reference": "radia.vim.Solve and the CPU material on identical checked meshes; Gram, operator, mass and linear solve of the assembled CPU equation in the curved and hex device lanes",
       "cpu_fallback": false,
       "same_kernel_bitwise_parity": {
         "status": "PASS",
-        "python_entry": "radia.hdiv_gpu.PreparedHDivNonlinear",
+        "python_entry": "radia_gpu.hdiv_gpu.PreparedHDivNonlinear",
         "mex_entry": "radia_hdiv_device",
         "test_reference": "validation_test/hmatrix_cuda/check_pybind_mex_bitwise.py",
         "protocol": "validation_test/hmatrix_cuda/PYBIND_MEX_BITWISE.md",
@@ -144,7 +144,7 @@
     {
       "id": "device-analytic-gram",
       "scope": "Device-filled Gram of constant-density linear tetrahedra and triangles from flat coordinates; at most 128 charges, no images, no charge map or material solve.",
-      "source": "src/core/gpu/hdiv/analytic_matrix_build.cuh",
+      "source": "packages/radia-gpu/native/hdiv/analytic_matrix_build.cuh",
       "matlab": "packages/radia-simulink/matlab/+radia/+gpu/AnalyticChargeGram.m",
       "validation": "validation_test/hmatrix_cuda/check_analytic_gram_bitwise.py",
       "cpu_reference": "_ChargeGramHMatrix analytic constructor and matvec_sym, in tests/test_hdiv_gpu_analytic_gram.py",

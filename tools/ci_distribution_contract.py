@@ -14,7 +14,7 @@ import re
 import subprocess
 
 SCHEMA = "radia.ci-distributions.v1"
-DISTRIBUTIONS = ("radia", "radia-simulink", "radia-mcp")
+DISTRIBUTIONS = ("radia", "radia-simulink", "radia-mcp", "radia-gpu")
 ROOT_CONFIGS = ("CMakeLists.txt", "Build.ps1", "pyproject.toml", "MANIFEST.in",
                 "tests/test_tier_manifest.json")
 KINDS = {"shared_abi", "shared_build", "integration"}
@@ -223,8 +223,9 @@ def check_shrink_only(current, ceiling):
             raise ValueError(f"new or expanded exception: {exception['id']}")
 
 
-def include_closure(root, seeds, prefix):
+def include_closure(root, seeds, prefix, *extra_prefixes):
     """Resolve local quote includes (relative or include-root), not external SDKs."""
+    prefixes = (prefix, *extra_prefixes)
     pending = list(seeds); seen = set()
     while pending:
         path = pending.pop()
@@ -235,11 +236,11 @@ def include_closure(root, seeds, prefix):
             raise ValueError(f"include seed missing: {path}")
         seen.add(path)
         for include in re.findall(r'^\s*#\s*include\s*"([^"]+)"', source.read_text(encoding="utf-8"), re.M):
-            choices = [source.parent / include, root / prefix / include]
+            choices = [source.parent / include, *(root / parent / include for parent in prefixes)]
             candidates = [p for p in choices if p.is_file()]
             if candidates:
                 target = candidates[0].resolve().relative_to(root.resolve()).as_posix()
-                if target.startswith(prefix + "/"):
+                if target.startswith(tuple(parent + "/" for parent in prefixes)):
                     pending.append(target)
     return sorted(seen)
 

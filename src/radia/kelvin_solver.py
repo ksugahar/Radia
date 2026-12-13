@@ -2547,12 +2547,8 @@ def SolveMagnetostaticMatchingTraceTotalReducedOmega(
     iterations = None
     device_report = None
     if Backend == "gpu":
-        try:
-            import radia.fem_gpu as fem_gpu
-        except ModuleNotFoundError as error:
-            if error.name != "radia.fem_gpu":
-                raise
-            raise RuntimeError("radia-gpu is not installed") from error
+        from radia.backends import LoadGPUBackend
+        fem_gpu = LoadGPUBackend("fem_gpu")
         boundary_values = np.array(solution.vec.FV().NumPy(), copy=True)
         boundary_values[free_mask] = 0.0
         device_report = fem_gpu.SolveH1(

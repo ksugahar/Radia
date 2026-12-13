@@ -65,7 +65,7 @@ def import_wheel(wheel, gpu):
             raise RuntimeError(f"Unexpected native module origin for {name}: {origin}")
         result[name] = str(origin)
     if gpu:
-        from radia.gpu import _native
+        from radia_gpu.gpu import _native
         spec = importlib.util.spec_from_file_location("radia_gpu_wheel_payload", Path(__file__).with_name("python_gpu_payload.py"))
         payload = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(payload)

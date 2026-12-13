@@ -6,7 +6,7 @@ route with the CPU-assembled equation) and not a performance measurement.
 
 ## Build
 
-`tools/build_python_gpu.py` compiles the device HDiv kernels once with nvcc
+`packages/radia-gpu/build_python_gpu.py` compiles the device HDiv kernels once with nvcc
 (`--fmad=false`, no fast math) into one object. The pybind11 module and
 `packages/radia-simulink/tools/build_hdiv_mex.py` (CMake `matlab_add_mex`, no
 mexcuda) both link that object; the MEX build receipt

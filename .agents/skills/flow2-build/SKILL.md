@@ -137,20 +137,19 @@ CPU tiers below.
   the released fork SHAs. These wheels are for internal lab use only.
   Set the OpenCascade prefix on `CMAKE_PREFIX_PATH` and `LD_LIBRARY_PATH`,
   and install the pinned `nvidia-*-cu12` runtime wheels. Pass the wheel lock
-  for the matched pair to `build_python_gpu.py --linux-fork-lock`.
+  for the matched pair to `packages/radia-gpu/build_python_gpu.py --linux-fork-lock`.
 - Request a full node on `t2-debug` with `-l node=1`; it rejects `gpu=4`.
 - Two host compilers in one GPU build: nvcc keeps its approved GCC 11.5 host
   compiler, but the NGSolve-linked host wrapper must use the SDK's GCC 14,
   because the SDK exports GCC 14-only flags (for example `-mearly-ra=none`)
   that GCC 11.5 rejects. Select GCC 14 for that wrapper only, in a job-local
   CMake toolchain file, and record both compiler versions.
-- `build_python_gpu.py` reads the pinned CUDA runtime from
-  `importlib.metadata.requires("radia")`. Install Radia's package metadata in
-  the job venv (an editable install of the unchanged checkout, after the CPU
-  build) before the GPU build; an importable source tree alone has none.
-- Build: `build_linux.py --profile t2-gb200
-  --jobs 2`, then `build_python_gpu.py --architectures 100`, verify the GPU
-  payload with `tools/python_gpu_payload.py`, then `python -m build --wheel`.
+- Build the CPU wheel with `build_linux.py --profile t2-gb200 --jobs 2`
+  and install the exact resulting wheel before compiling the companion.
+  Install the CUDA dependencies pinned in `packages/radia-gpu/pyproject.toml`.
+- Use `packages/radia-gpu/build_python_gpu.py --architectures 100`, then verify
+  and stage the GPU payload with `tools/python_gpu_payload.py` into the
+  companion build directory before building its wheel.
 - Before installing the wheel anywhere else, rewrite each module's RPATH from
   the build venv's absolute paths to `$ORIGIN/../...`, repack, and check `ldd`
   for `not found` or build-venv paths.

@@ -67,7 +67,7 @@ def test_shared_hdiv_resident_native_gpu(tmp_path):
         pytest.skip("Optional GPU lane requires RADIA_HDIV_NATIVE_TEST_DIR")
     import ngsolve as ng
     build = Path(configured)
-    from radia.gpu import _native
+    from radia_gpu.gpu import _native
     module = _native("_hdiv_cuda")
     try:
         assert "matlab.engine" not in sys.modules

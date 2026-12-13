@@ -29,7 +29,7 @@ TOLERANCE = 1e-10
 def route():
     if not os.environ.get("RADIA_FEM_NATIVE_TEST_DIR"):
         pytest.skip("Optional GPU lane requires RADIA_FEM_NATIVE_TEST_DIR")
-    import radia.fem_gpu as module
+    import radia_gpu.fem_gpu as module
     return module
 
 

@@ -21,7 +21,7 @@ def load(relative):
     return module
 
 
-API = "src/radia/hdiv_gpu.py"
+API = "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py"
 
 
 def test_explicit_backend_before_native_import():

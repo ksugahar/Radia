@@ -393,15 +393,15 @@ static void rad_inv2x2(const double A[4], double Ai[4])    // inverse of a row-m
 // charge-Gram matches the independent analytic reference).  Shared by the tet analytic ctor (outer quad on the
 // tet itself) and the polytope ctor (outer quad on each centroid-fan sub-tet).
 #include "rad_charge_quadrature.h"
-#include "gpu/hdiv/hdiv_p1_diagonal_input.hpp"
+#include "hdiv_p1_diagonal_input.hpp"
 #define RADIA_P1_KERNEL
 #define RADIA_P1_FIELD rad_hdiv
-#include "gpu/hdiv/hdiv_p1_diagonal_math.inc"
+#include "hdiv_p1_diagonal_math.inc"
 #undef RADIA_P1_FIELD
 #undef RADIA_P1_KERNEL
 #define RADIA_TYPED_KERNEL
 #define RADIA_TYPED_FIELD rad_hdiv
-#include "gpu/hdiv/hdiv_typed_host_math.inc"
+#include "hdiv_typed_host_math.inc"
 #undef RADIA_TYPED_FIELD
 #undef RADIA_TYPED_KERNEL
 
