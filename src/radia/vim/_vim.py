@@ -471,6 +471,18 @@ def MeshConformityReport(mesh) -> dict:
             "conforming": bool(hanging == 0 and duplicated == 0)}
 
 
+def _material_interface(mesh, laws):
+    """Return adjacent labels with different laws, if there is such a facet."""
+    faces = {}
+    for cell in mesh.Elements(ng.VOL):
+        for facet in cell.facets:
+            previous = faces.setdefault(facet.nr, cell.mat)
+            if (previous != cell.mat and previous in laws and cell.mat in laws
+                    and not np.array_equal(laws[previous], laws[cell.mat])):
+                return previous, cell.mat
+    return None
+
+
 def _assert_broken_hdiv(fes):
     """Require element-local HDiv unknowns for explicit interface charges.
 

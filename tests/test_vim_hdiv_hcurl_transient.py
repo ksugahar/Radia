@@ -28,7 +28,7 @@ def _mesh():
 def test_bdf1_matches_original_dense_joint_block(tmp_path):
     mesh = _mesh()
     materials = {"inner": {"magnetic": 2., "conductivity": 1.e6},
-                 "outer": {"magnetic": 4., "conductivity": 2.e6}}
+                 "outer": {"magnetic": 2., "conductivity": 2.e6}}
     h = .1
     owner = PrepareHDivTransientEddy(mesh, materials, TimeStep=h, Backend="cpu")
     space = owner.MagneticSpace
@@ -37,7 +37,7 @@ def test_bdf1_matches_original_dense_joint_block(tmp_path):
     columns = np.eye(space.ndof)
     trial, test = space.TnT()
     mass = ng.BilinearForm(space)
-    mass += mesh.MaterialCF({"inner": 1., "outer": 1/3}) * (trial * test) * ng.dx
+    mass += (trial * test) * ng.dx
     mass.Assemble()
     a = np.column_stack([_apply(mass.mat, v) + _apply(owner._demag.mat, v) for v in columns])
     inductance = current.Inductance(Backend="cpu", Compression="dense")
@@ -101,3 +101,32 @@ def test_air_has_no_magnetization_and_keeps_eddy_current():
     assert step["regional_material_energy_j"]["outer"] == 0.
     assert step["regional_joule_loss_w"]["outer"] > 0.
     assert step["magnetic_relative_residual"] < 1e-6
+
+
+def test_linear_shell_recovers_interface_normal_jump():
+    """Guard the static normal jump between unequal permeabilities."""
+    from netgen.occ import Sphere
+
+    inner = Sphere(Pnt(0., 0., 0.), .1)
+    inner.mat("inner")
+    shell = Sphere(Pnt(0., 0., 0.), .13) - inner
+    shell.mat("shell")
+    mesh = ng.Mesh(OCCGeometry(Glue([inner, shell])).GenerateMesh(maxh=.13))
+    materials = {"inner": {"magnetic": 4., "conductivity": 1.e6},
+                 "shell": {"magnetic": 2., "conductivity": 0.}}
+    applied = (0., 0., 1.)
+    owner = PrepareHDivTransientEddy(mesh, materials, TimeStep=.1, Backend="cpu", InitialH=applied)
+    step = owner.Advance(applied, (0., 0., 0.))
+    xyz = ng.CF((ng.x, ng.y, ng.z))
+    radius = ng.sqrt(xyz * xyz)
+    axial = ng.CF(applied)
+    dipole = (axial - 3 * ng.z * xyz / radius**2) / radius**3
+    expected = mesh.MaterialCF({
+        "inner": (4 * 2197/4128) * axial,
+        "shell": 2 * (2197/3096 * axial - 2197/12384000 * dipole),
+    })
+    actual = mesh.MaterialCF({"inner": 4/3, "shell": 2.}) * step["M"]
+    error = actual - expected
+    relative = np.sqrt(ng.Integrate(error*error, mesh, order=8)
+                       / ng.Integrate(expected*expected, mesh, order=8))
+    assert relative < .04, (relative, .04)

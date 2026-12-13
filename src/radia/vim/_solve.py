@@ -112,6 +112,7 @@ import ngsolve as ng
 import radia._radia_pybind as _rp
 from . import _image
 from ._vim import (
+    _material_interface,
     _require_curve_order,
     build_charge_gram,
     _volume_vertex_counts,
@@ -725,6 +726,13 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
                          % (sorted(_PRECONDITIONERS), preconditioner))
     if (mu_r is None) == (bh_table is None):
         raise ValueError("radia.Solve: provide EXACTLY ONE of mu_r (linear) or bh_table (nonlinear)")
+    region_laws = bh_table if bh_table is not None else mu_r
+    if isinstance(region_laws, dict):
+        interface = _material_interface(mesh, region_laws)
+        if interface:
+            raise ValueError(
+                f"radia.Solve: materials {interface[0]!r} and {interface[1]!r} share a facet "
+                "and require region-wise HDiv with independent normal traces and interface charges")
     bh_falling_magnetization = None
     cone_route = _uses_hdiv_cone_solver(nonlinear_solver, preconditioner, newton_compensated_memory_mb,
                                         newton_continuation, newton_cg_x0, newton_warmstart)

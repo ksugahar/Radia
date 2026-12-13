@@ -34,7 +34,8 @@ def _apply(matrix, values):
 class _HDivConeEnergy(_PlanarEnergy):
     """Use the shared cone solver with tetrahedral vertex or 3D rule sites."""
 
-    def __init__(self, space, table, quadrature=None):
+    def __init__(self, space, table, quadrature=None, *, coordinates=None):
+        self.coordinates = coordinates
         self.q = q = quadrature if quadrature is not None else _EnergyMaterialQuadrature(space, table)
         self.barrier = self.previous_rhs = None
         capacity = np.asarray(q.capacity, dtype=float)
@@ -50,7 +51,7 @@ class _HDivConeEnergy(_PlanarEnergy):
         self.volume_mass = ng.BilinearForm(space, symmetric=True)
         self.volume_mass += q.bilinear_integrator(ng.InnerProduct(q.tangent * trial, test))
         self.mass = self
-        self.mat = None
+        self.mat = self.full_mat = None
         self.vertex_maps = None
         mesh = space.mesh
         cells = list(mesh.Elements(ng.VOL))
@@ -89,6 +90,7 @@ class _HDivConeEnergy(_PlanarEnergy):
 
     def sample(self, state):
         q = self.q
+        state = state if self.coordinates is None else self.coordinates.lift @ state
         q.m_field.vec.FV().NumPy()[:] = state
         q.samples.Interpolate(q.m_field)
         self._set_sites(state)
@@ -101,6 +103,7 @@ class _HDivConeEnergy(_PlanarEnergy):
 
     def evaluate(self, state, barrier=0.):
         q = self.q
+        state = state if self.coordinates is None else self.coordinates.lift @ state
         energy = q.update(state)
         self._set_sites(state)
         sites, caps, weights = self._cone_sites()
@@ -122,6 +125,8 @@ class _HDivConeEnergy(_PlanarEnergy):
             weighted_force = weights[:, None] * factor[:, None] * sites
             for axis, matrix in enumerate(self.vertex_maps):
                 force += matrix.T @ weighted_force[:, axis]
+        if self.coordinates is not None:
+            force = self.coordinates.restrict @ force
         return energy, force
 
     def solve(self, body, rhs, tol, maxit, initial=None, **options):
@@ -151,9 +156,16 @@ class _HDivConeEnergy(_PlanarEnergy):
         return state, 1, residual
 
     def Assemble(self):
+        self._assemble_full()
+        if self.coordinates is not None:
+            self.mat = self.coordinates.project_matrix(self.full_mat)
+        else:
+            self.mat = self.full_mat
+
+    def _assemble_full(self):
         self.volume_mass.Assemble()
         if self.vertex_maps is None:
-            self.mat = self.volume_mass.mat
+            self.full_mat = self.volume_mass.mat
             return
 
         # The volume discretization already contains the complete element
@@ -161,12 +173,12 @@ class _HDivConeEnergy(_PlanarEnergy):
         values, columns, rows = self.volume_mass.mat.CSR()
         rows = np.asarray(rows, dtype=np.intp)
         columns = np.asarray(columns, dtype=np.intp)
-        if self.mat is None:
+        if self.full_mat is None:
             indices = np.repeat(np.arange(len(rows) - 1), np.diff(rows))
-            self.mat = RealSparseMatrixType().CreateFromCOO(
+            self.full_mat = RealSparseMatrixType().CreateFromCOO(
                 indices, columns, np.zeros_like(values), len(rows) - 1, len(rows) - 1)
             self.slots = csr_matrix((np.arange(len(values), dtype=np.intp) + 1, columns, rows))
-        target = self.mat.AsVector().FV().NumPy()
+        target = self.full_mat.AsVector().FV().NumPy()
         target[:] = values
         tangent = self.cone_tensor * self.vertex_weights[:, None, None]
         for i, left in enumerate(self.vertex_maps):

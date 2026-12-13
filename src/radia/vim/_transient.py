@@ -8,12 +8,15 @@ from pathlib import Path
 
 import ngsolve as ng
 import numpy as np
+from scipy.sparse import csr_matrix
+
+from radia.ngsolve_sparse import RealSparseMatrixType
 
 from radia import MU0
 from radia._residual_gate import RELATIVE_LIMIT
 from ._eddy_current import CurrentStepOperator, TetrahedralCurrentSpace
 from ._hdiv_material_operator import _HDivConeBody, _HDivConeEnergy, _apply
-from ._vim import DemagOperator
+from ._vim import DemagOperator, _material_interface
 
 
 def _load(space, field):
@@ -32,6 +35,40 @@ def _field(value):
     if value.dim != 3 or value.is_complex:
         raise ValueError("Expected a real three-component applied field")
     return value
+
+
+class _RegionalCoordinates:
+    """Identify broken BDM1 trace coefficients inside each constitutive region."""
+
+    def __init__(self, conforming, broken, region):
+        cells = broken.mesh.Elements(ng.VOL)
+        indices = np.full(broken.ndof, -1, dtype=np.intp)
+        columns = {}
+        for cell in cells:
+            if cell.mat not in region:
+                continue
+            # NGSolve supplies the same oriented cell basis in both spaces.
+            for local, shared in zip(broken.GetDofNrs(cell), conforming.GetDofNrs(cell), strict=True):
+                key = (region[cell.mat], shared)
+                indices[local] = columns.setdefault(key, len(columns))
+        if np.any(indices < 0):
+            raise RuntimeError("Incomplete regional HDiv trace ownership")
+        self.ndof = len(columns)
+        self.lift = csr_matrix((np.ones(broken.ndof), (np.arange(broken.ndof), indices)),
+                               shape=(broken.ndof, self.ndof))
+        self.restrict = self.lift.T.tocsr()
+
+    def FreeDofs(self):
+        free = ng.BitArray(self.ndof)
+        free.Set()
+        return free
+
+    def project_matrix(self, matrix):
+        from ._eddy_current import _csr
+
+        projected = (self.restrict @ _csr(matrix) @ self.lift).tocoo()
+        return RealSparseMatrixType().CreateFromCOO(
+            projected.row.tolist(), projected.col.tolist(), projected.data.tolist(), self.ndof, self.ndof)
 
 
 class _HDivTransientEddy:
@@ -101,9 +138,11 @@ class _HDivTransientEddy:
         return result
 
     def _prepare_magnetization(self, mesh, laws, labels, backend, initial_h):
-        if len(labels) == len(laws):
-            space = ng.HDiv(mesh, order=1)
-        else:
+        conforming = ng.HDiv(mesh, order=1)
+        interfaces = len(labels) != len(laws) or _material_interface(mesh, laws) is not None
+        self._coordinates = None
+        space = conforming
+        if interfaces:
             broken = ng.HDiv(mesh, order=1, discontinuous=True)
             active = ng.BitArray(broken.ndof)
             active.Clear()
@@ -112,34 +151,52 @@ class _HDivTransientEddy:
                     for dof in broken.GetDofNrs(cell):
                         active[dof] = True
             space = ng.Compress(broken, active_dofs=active)
+            representatives = []
+            region = {}
+            for label in labels:
+                group = next((i for i, law in enumerate(representatives)
+                              if np.array_equal(law, laws[label])), len(representatives))
+                if group == len(representatives):
+                    representatives.append(laws[label])
+                region[label] = group
+            self._coordinates = _RegionalCoordinates(conforming, space, region)
         self.MagneticSpace = space
-        self._energy = _HDivConeEnergy(space, laws)
+        self._energy = _HDivConeEnergy(space, laws, coordinates=self._coordinates)
         self._demag = DemagOperator(space, intorder=7, eps=1e-10,
-                                    internal_interfaces=len(labels) != len(laws))
+                                    internal_interfaces=interfaces)
         self._coupling = self.CurrentSpace.MagnetizationCoupling(
             space, Backend=backend, quadrature_order=3)
         trial, test = space.TnT()
         self._mass = ng.BilinearForm(space, symmetric=True)
         self._mass += (trial * test) * ng.dx
         self._mass.Assemble()
+        coordinates = self._coordinates
+        solve_space = coordinates if coordinates is not None else space
+        solve_mass = coordinates.project_matrix(self._mass.mat) if coordinates is not None else self._mass.mat
         self._field_inverse = None
-        body = _HDivConeBody(space, self._mass.mat, self._bare_demag, 1e-10, 4000)
-        self._m, _, _ = self._energy.solve(body, _load(space, initial_h), 1e-8, 300)
+        body = _HDivConeBody(solve_space, solve_mass, self._bare_demag, 1e-10, 4000)
+        self._m, _, _ = self._energy.solve(body, self._restrict(_load(space, initial_h)), 1e-8, 300)
         energy, _ = self._energy.evaluate(self._m)
         self._stored = MU0 * (energy + .5 * self._m @ self._bare_demag(self._m))
-        self._body = _HDivConeBody(space, self._mass.mat, self._schur, 1e-10, 4000)
+        self._body = _HDivConeBody(solve_space, solve_mass, self._schur, 1e-10, 4000)
 
     def _induce(self, current):
         return np.asarray(self._inductance.Apply(current)).real
 
+    def _lift(self, state):
+        return state if self._coordinates is None else self._coordinates.lift @ state
+
+    def _restrict(self, weak):
+        return weak if self._coordinates is None else self._coordinates.restrict @ weak
+
     def _bare_demag(self, state):
-        return _apply(self._demag.mat, state)
+        return self._restrict(_apply(self._demag.mat, self._lift(state)))
 
     def _c(self, current):
-        return np.asarray(self._coupling.Apply(current))
+        return self._restrict(np.asarray(self._coupling.Apply(current)))
 
     def _ct(self, state):
-        return np.asarray(self._coupling.Apply(state, transpose=True))
+        return np.asarray(self._coupling.Apply(self._lift(state), transpose=True))
 
     def _schur(self, state):
         response, stats = self._step_operator.Solve(self._ct(state), tolerance=self._inner_tolerance)
@@ -211,19 +268,21 @@ class _HDivTransientEddy:
         field_m = ng.CF((0., 0., 0.))
         if self.MagneticSpace is not None:
             field_m = ng.GridFunction(self.MagneticSpace)
-            field_m.vec.FV().NumPy()[:] = magnetic
+            field_m.vec.FV().NumPy()[:] = self._lift(magnetic)
+        physical_m = magnetic if self.MagneticSpace is None else self._lift(magnetic)
         field_b = None
         if MagneticFluxDensity:
             if self._field_inverse is None:
                 self._field_inverse = self._mass.mat.Inverse(self.MagneticSpace.FreeDofs(), inverse="sparsecholesky")
             field_b = ng.GridFunction(self.MagneticSpace)
-            weak = _load(self.MagneticSpace, applied_h) + self._c(current) - self._bare_demag(magnetic)
-            field_b.vec.FV().NumPy()[:] = MU0 * (magnetic + _apply(self._field_inverse, weak))
+            weak = (_load(self.MagneticSpace, applied_h) + np.asarray(self._coupling.Apply(current))
+                    - _apply(self._demag.mat, physical_m))
+            field_b.vec.FV().NumPy()[:] = MU0 * (physical_m + _apply(self._field_inverse, weak))
         self._m, self._j, self._a, self._stored = magnetic, current, new_a, stored_m
         self._steps += 1
 
         return {
-            "time_s": self._steps * h, "m": magnetic.copy(), "j": current.copy(), "M": field_m, "J": field_j, "B": field_b,
+            "time_s": self._steps * h, "m": physical_m.copy(), "j": current.copy(), "M": field_m, "J": field_j, "B": field_b,
             "current": current_stats, "magnetic_relative_residual": original,
             "magnetic_iterations": iterations, "magnetic_solver": solver_stats,
             "schur_current_iterations": self._inner_iterations, "schur_current_actions": self._inner_actions,
@@ -237,7 +296,7 @@ class _HDivTransientEddy:
         h = self.TimeStep
         rhs = rhs + MU0 * self._ct(self._m) / h
         free, _ = self._step_operator.Solve(rhs, tolerance=self._inner_tolerance)
-        load = _load(self.MagneticSpace, applied_h)
+        load = self._restrict(_load(self.MagneticSpace, applied_h))
         drive = load + self._c(free)
         m, iterations, _ = self._energy.solve(
             self._body, drive, tolerance * .5, maxit, self._m, input_jump=jump,
