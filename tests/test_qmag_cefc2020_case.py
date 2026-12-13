@@ -73,7 +73,9 @@ def test_iron_law_is_a_monotone_h_b_table(qmag):
 
 
 @native
-def test_three_engine_cube_average_is_exact_for_a_linear_field():
+def test_three_engine_cube_average_is_exact_for_a_linear_field(monkeypatch):
+    if os.environ.get("RADIA_TEST_INSTALLED_WHEEL") == "1":
+        monkeypatch.setattr(sys, "argv", [sys.argv[0], "--radia-source=installed"])
     spec = importlib.util.spec_from_file_location("run_qmag_three_engine", LANE / "run_qmag_three_engine.py")
     module = importlib.util.module_from_spec(spec)
     sys.modules["run_qmag_three_engine"] = module
