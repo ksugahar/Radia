@@ -113,6 +113,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--junitxml", type=Path)
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("--collect-only", action="store_true")
+    parser.add_argument("--workers", type=int, choices=range(1, 9), default=1,
+                        help="Number of pytest workers (1 runs in process)")
+    parser.add_argument("--distribution", choices=("loadfile", "loadscope"),
+                        default="loadfile", help="Scheduling for parallel tests")
     parser.add_argument("--since", help="Add affected lightweight contracts since this commit; empty means all registered impacts")
     parser.add_argument("--numerical-plan", type=Path, help="Recompute and verify exact-source per-case selection")
     parser.add_argument("--exclude-path", action="append", default=[])
@@ -172,6 +176,13 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Radia test tier {args.profile}: {len(paths)} files", flush=True)
     started = time.monotonic()
     environment = dict(os.environ)
+    if args.workers > 1 and not args.collect_only:
+        command.extend(("-n", str(args.workers), "--dist", args.distribution))
+        # Set these before pytest imports any numerical libraries. Workers and
+        # their subprocesses inherit the limits, including during collection.
+        environment.update(OMP_NUM_THREADS="1", MKL_NUM_THREADS="1",
+                           OPENBLAS_NUM_THREADS="1", NGS_NUM_THREADS="1",
+                           RADIA_TEST_NGSOLVE_THREADS="1")
     if prune_solver_pr:
         command.extend(("-p", "solver_pr_selection"))
     if prune_solver_pr or args.profile == "repo-contracts":
