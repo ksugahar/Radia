@@ -1334,6 +1334,11 @@ def newton_solve(gfu, a, fes, tol=1e-10, maxiter=20, damping=1.0):
 8. **Iterative tangent solves**: where the preconditioner supports `Update`, keep the
    AMS hierarchy across Newton steps and refresh only the matrix values (`sparsesolv`
    topic `compact_ams`). This does not apply with `auto_line_smoothing`.
+   Refreshed values age as the tangent drifts, so rebuild the hierarchy when the
+   previous step's CG count exceeds twice the count measured right after the last
+   full build. `radia.VectorPotentialSolver.SolveNonlinearNewton` and
+   `SolveNonlinear` follow this rule and record `ams_build_kind`
+   (`full`/`update`/`rebuild`) per step.
 
 ## Nonlinear Material Example (B-H Curve)
 
