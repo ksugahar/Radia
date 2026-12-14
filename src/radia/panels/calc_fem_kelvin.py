@@ -26,6 +26,7 @@ import os
 import sys
 import time
 
+from radia._bddc_ams import BDDC_AMS_COARSE_CYCLES, BDDCWithAMSCoarse
 from radia.esim_depth import _add_depth_arguments, _depth_controls
 
 import numpy as np
@@ -52,15 +53,6 @@ MAX_RESIDUAL_CORRECTIONS = 3
 # surface loss (the thermal power gate then compares against the solved loss)
 QSURF_P1_TOLERANCE = 0.02
 
-# V-cycles of the AMS wirebasket solve per BDDC application (the native
-# default is 1).  Measured on the IH FEM-SIBC system at 150 kHz, p=2/3, two
-# shapes and two meshes (validation_test/induction_heating/results/
-# bddc_ams_coarse_ih_2607.json): with the edge-only wirebasket below the
-# iterations stop falling at 3; wall time is the fastest of all 10 settings
-# or within 3.4 % of it, except 6.5 % on the smallest (15 s) case.
-BDDC_AMS_COARSE_CYCLES = 3
-
-
 def _log(msg):
     """Write progress to stderr (panel reads these)."""
     ReportProgress("FEM", msg)
@@ -68,7 +60,7 @@ def _log(msg):
 
 def _validate_mode_contracts(*, solver, formulation, max_iter,
                              esim_per_panel, periodic_kelvin=None):
-    if solver not in {"auto", "sparsecholesky", "ams", "iccg", "bddc"}:
+    if solver not in {"auto", "sparsecholesky", "ams", "iccg", "bddc_ams"}:
         raise ValueError(f"unsupported FEM solver: {solver!r}")
     if formulation not in {"total", "scattered"}:
         raise ValueError(f"unsupported FEM formulation: {formulation!r}")
@@ -95,25 +87,6 @@ def _accepted_karl_impedance(iteration, max_iter, relative_change,
     converged = (relative_change < tolerance and
                  (iteration > 0 or max_iter <= 1))
     return converged, (complex(impedance_used_for_solve) if converged else None)
-
-
-def _edge_only_wirebasket(fes, mesh):
-    """Keep only lowest-order edge DOFs in the BDDC wirebasket.
-
-    The AMS coarse solver is built for the lowest-order edge space, but
-    HCurl puts the face DOFs of badly shaped faces into the wirebasket (on
-    the IH tube mesh: all four faces of one air tetrahedron at the coil ring
-    surface, 8 of 164222 DOFs), where AMS only smooths them.  They raised the
-    COCR iterations by up to 4x; they are returned to INTERFACE, as
-    src/ext/sparsesolv/README.md recommends.  Returns how many DOFs changed.
-    """
-    from ngsolve import COUPLING_TYPE
-    changed = 0
-    for dof in range(mesh.nedge, fes.ndof):
-        if fes.CouplingType(dof) == COUPLING_TYPE.WIREBASKET_DOF:
-            fes.SetCouplingType(dof, COUPLING_TYPE.INTERFACE_DOF)
-            changed += 1
-    return changed
 
 
 def _kelvin_gradient_gauge(fes, mesh):
@@ -188,7 +161,10 @@ def _solve_device(fes, mesh, nu_dict, reg, shift_eps, omega, robin, sibc_bnd, rh
         trace={name: value.real for name, value in trace.items()}, trace_im={name: value.imag for name, value in trace.items()},
         trace_aux={name: abs(value) for name, value in trace.items()})
     system = fem_gpu.DeviceSystem(fes, coefficients, bonus=(4, 0, 0))
-    system.Setup(solver, cycles=BDDC_AMS_COARSE_CYCLES if solver == "bddc" else None)
+    if solver == "bddc_ams":
+        system.Setup("bddc", cycles=BDDC_AMS_COARSE_CYCLES)
+    else:
+        system.Setup(solver)
     return system.Solve(np.array(rhs_vec.FV().NumPy(), copy=True), tolerance=tolerance, max_iterations=max_iterations)
 
 
@@ -268,7 +244,7 @@ def SolveFiniteElement(vol_file="", fes_order=1,
         max_iter: Max Karl iterations
         tol: Z_s convergence tolerance
         relax: Under-relaxation (0-1)
-        solver: "sparsecholesky" (direct), "bddc" (iterative), "iccg" (shifted IC+CG),
+        solver: "sparsecholesky" (direct), "bddc_ams" (iterative), "iccg" (shifted IC+CG),
                 "ams" (Compact AMS+COCR)
         reg: Gauge regularization parameter (add reg*nu0*u*v*dx to system)
         shift_eps: Shifted preconditioner eps (AMS, add eps*nu*u*v*dx to prec)
@@ -295,7 +271,7 @@ def SolveFiniteElement(vol_file="", fes_order=1,
     import ngsolve  # noqa: F401
     from ngsolve import (H1, HCurl, HDiv, Periodic, BilinearForm, LinearForm,
                          GridFunction, Integrate, Conj, curl, grad, dx, ds, CF,
-                         BND, VOL, TaskManager, Preconditioner, InnerProduct)
+                         BND, VOL, TaskManager, InnerProduct)
     from ngsolve import x, y, z, sqrt, IfPos
 
     SetupPaths()
@@ -397,10 +373,10 @@ def SolveFiniteElement(vol_file="", fes_order=1,
         if "kelvin" in mats_pre and has_kelvin_periodic:
             solver = "sparsecholesky"
         else:
-            solver = "ams" if fes_order == 1 else "bddc"
+            solver = "ams" if fes_order == 1 else "bddc_ams"
         _log(f"SOLVER:auto -> {solver} (fes_order={fes_order}, periodic "
              f"Kelvin={bool(has_kelvin_periodic)})")
-    if Backend == "gpu" and (solver not in ("ams", "bddc") or formulation != "total"):
+    if Backend == "gpu" and (solver not in ("ams", "bddc_ams") or formulation != "total"):
         raise ValueError(f"Backend='gpu' builds AMS or BDDC on the device for the total formulation; got solver={solver!r}, formulation={formulation!r}")
     _validate_mode_contracts(
         solver=solver, formulation=formulation, max_iter=max_iter,
@@ -889,10 +865,10 @@ def SolveFiniteElement(vol_file="", fes_order=1,
             #   - No Periodic Kelvin (DOF dimensions don't match)
             if fes_order > 1:
                 return {"error": f"solver=ams requires fes_order=1 "
-                                 f"(got {fes_order}); use solver=bddc for p>=2"}
+                                 f"(got {fes_order}); use solver=bddc_ams for p>=2"}
             if not (omega > 0):
                 return {"error": "solver=ams requires AC (frequency>0). "
-                                 "For DC use solver=bddc or sparsecholesky."}
+                                 "For DC use solver=bddc_ams or sparsecholesky."}
             if has_kelvin and has_kelvin_periodic:
                 return {"error": "AMS and BDDC+AMS are not validated on the periodic Kelvin "
                     "space; use --solver sparsecholesky (or auto, which "
@@ -987,7 +963,7 @@ def SolveFiniteElement(vol_file="", fes_order=1,
                         f"well-conditioned for SIBC-only problems "
                         f"(workpiece is a hole, no volumetric "
                         f"conductor mass).  Re-run with "
-                        f"--solver bddc (iterative, supports any "
+                        f"--solver bddc_ams (iterative, supports any "
                         f"order) or --solver sparsecholesky (direct, "
                         f"memory-heavy).  Tracked: AMS works for "
                         f"problems with a volumetric conductor "
@@ -1014,15 +990,13 @@ def SolveFiniteElement(vol_file="", fes_order=1,
                     f"solver=iccg did not converge in {iccg_result.iterations} "
                     f"iterations (final residual "
                     f"{iccg_result.final_residual:.3e}); use --solver auto")}
-        elif solver == "bddc":
+        elif solver == "bddc_ams":
             if has_kelvin and has_kelvin_periodic:
                 return {"error": "AMS and BDDC+AMS are not validated on the periodic Kelvin "
                     "space; use --solver sparsecholesky (or auto, which "
                     "selects it there)"}
             import radia.sparsesolv_ngsolve as ssn
-            wirebasket_dofs_returned = _edge_only_wirebasket(fes, mesh)
-            pre = Preconditioner(a_bf, "bddc", coarsetype="sparsesolv_ams",
-                                 coarseflags={"cycles": BDDC_AMS_COARSE_CYCLES})
+            pre, wirebasket_dofs_returned = BDDCWithAMSCoarse(a_bf, fes, mesh)
             a_bf.Assemble()
             # BVP reads f_lf.vec; for PEEC, rhs_vec includes the Robin
             # surface term from A_s. Copy into f_lf.vec if they differ.
@@ -1094,7 +1068,7 @@ def SolveFiniteElement(vol_file="", fes_order=1,
             # iterative refinement (the same preconditioned solve applied to the
             # true residual) is allowed for a bounded number of steps, each of
             # which must converge, and all steps are recorded.
-            solver_label = {"ams": "AMS", "bddc": "BDDC+AMS", "iccg": "ICCG"}.get(
+            solver_label = {"ams": "AMS", "bddc_ams": "BDDC+AMS", "iccg": "ICCG"}.get(
                 solver, "SparseCholesky")
             residual = rhs_vec.CreateVector()
             residual.data = rhs_vec - a_bf.mat * gfu.vec
@@ -1103,7 +1077,7 @@ def SolveFiniteElement(vol_file="", fes_order=1,
                                 1e-300)
             relative_residual = float(
                 np.linalg.norm(residual.FV().NumPy()[free]) / rhs_free_norm)
-            if solver in {"ams", "bddc"}:
+            if solver in {"ams", "bddc_ams"}:
                 if (krylov_iterations[-1] >= krylov_maxiter
                         and not (np.isfinite(relative_residual)
                                  and relative_residual <= LINEAR_TRUE_RESIDUAL_LIMIT)):
@@ -1690,7 +1664,7 @@ def SolveFiniteElement(vol_file="", fes_order=1,
         "device_report": device_report,
         "linear_residual_corrections": len(residual_history),
         "linear_residual_before_corrections": residual_history,
-        "bddc_ams_coarse_cycles": (BDDC_AMS_COARSE_CYCLES if solver == "bddc" else None),
+        "bddc_ams_coarse_cycles": (BDDC_AMS_COARSE_CYCLES if solver == "bddc_ams" else None),
         "bddc_wirebasket_dofs_returned": wirebasket_dofs_returned,
         "P_total": float(P_total),
         "Q_total": float(Q_total),
@@ -1783,9 +1757,9 @@ def BuildArgumentParser():
                              "saturation pattern; ~N_bnd_dofs x cell-solve "
                              "cost per Karl iter.")
     parser.add_argument("--solver", default="auto",
-                        choices=["auto", "sparsecholesky", "bddc", "iccg", "ams"],
-                        help="auto: ams for fes-order=1, bddc otherwise. "
-                             "sparsecholesky (direct), bddc (iterative), "
+                        choices=["auto", "sparsecholesky", "bddc_ams", "iccg", "ams"],
+                        help="auto: ams for fes-order=1, bddc_ams otherwise. "
+                             "sparsecholesky (direct), bddc_ams (iterative), "
                              "iccg (shifted IC+CG), ams (Compact AMS+COCR)")
     parser.add_argument("--backend", default="cpu", choices=["cpu", "gpu"],
                         help="gpu builds the form and AMS or BDDC on the device; no fallback")

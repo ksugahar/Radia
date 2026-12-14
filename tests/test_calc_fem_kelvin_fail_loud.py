@@ -21,8 +21,9 @@ def _validate(**overrides):
 @pytest.mark.parametrize("overrides, message", [
     ({"max_iter": 0}, "positive"),
     ({"esim_per_panel": True}, "local-Z surface loss"),
+    ({"solver": "bddc"}, "unsupported FEM solver"),
     ({"solver": "iccg", "periodic_kelvin": True}, "periodic Kelvin"),
-    ({"solver": "bddc", "formulation": "scattered"}, "only for.*sparsecholesky"),
+    ({"solver": "bddc_ams", "formulation": "scattered"}, "only for.*sparsecholesky"),
 ])
 def test_unsupported_modes_fail_before_solving(overrides, message):
     with pytest.raises(ValueError, match=message):
@@ -30,7 +31,7 @@ def test_unsupported_modes_fail_before_solving(overrides, message):
 
 
 def test_supported_total_and_direct_scattered_modes_remain_available():
-    _validate(solver="bddc", formulation="total")
+    _validate(solver="bddc_ams", formulation="total")
     _validate(solver="sparsecholesky", formulation="scattered",
               periodic_kelvin=True)
 

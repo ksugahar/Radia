@@ -105,11 +105,12 @@ def _accel_inverse(a, fes, solver):
                                 save_best_result=True, printrates=False)
     if solver not in ("bddc", "bddc_ams"):
         raise ValueError(f"Unsupported resolved FE solver: {solver}")
-    flags = {"inverse": "sparsecholesky"}
     if solver == "bddc_ams":
-        import radia.sparsesolv_ngsolve  # registers the coarse solver
-        flags["coarsetype"] = "sparsesolv_ams"
-    pre = Preconditioner(a, "bddc", **flags)
+        from radia._bddc_ams import BDDCWithAMSCoarse
+        pre, _ = BDDCWithAMSCoarse(a, fes, fes.mesh, edge_only=False, cycles=1,
+                                   inverse="sparsecholesky")
+    else:
+        pre = Preconditioner(a, "bddc", inverse="sparsecholesky")
     with TaskManager():
         a.Assemble()
     from ngsolve.krylovspace import CGSolver

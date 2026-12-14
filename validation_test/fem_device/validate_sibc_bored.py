@@ -163,7 +163,7 @@ def run_case(case, kelvin, text, work):
     h, order = parse_case(text)
     reference_file = np.load(reference_path(work, text))
     vol = work / f"air_{h:g}_{AIR_RADIUS:g}.vol"
-    solver = "ams" if order == 1 else "bddc"
+    solver = "ams" if order == 1 else "bddc_ams"
     entry, data, device_seconds = capture_solve(case, kelvin, vol, order, solver=solver, Backend="gpu")
     if entry["backend"] != "gpu" or not entry["device_report"]:
         raise RuntimeError(f"the production entry did not report the device route: {entry['backend']}")

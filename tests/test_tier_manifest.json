@@ -961,6 +961,7 @@
         "tests/test_curve_order_contract.py",
         "tests/test_cubit_mesh_quality.py",
         "tests/test_planar_eddy_direct_inverse.py",
+        "tests/test_vector_potential_bddc_ams.py",
         "tests/test_vector_potential_direct_inverse.py",
         "tests/test_bem_complete_reaction.py",
         "validation_test/induction_heating/test_esim_panel_evaluator.py",

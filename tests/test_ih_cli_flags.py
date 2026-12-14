@@ -85,7 +85,7 @@ def test_rotor_states_alone_is_an_accepted_heat_source(tmp_path):
     ("calc_fem_kelvin.py", "SolveFiniteElement", {"solver": "pardiso"}),
     ("calc_fem_kelvin.py", "SolveFiniteElement", {"solver": "misspelled"}),
     ("calc_fem_coilmesh.py", "SolveFiniteElementCoilMesh", dict(vol="missing.vol", frequency=1.,
-     I_target=1., coil_sigma=1., wp_sigma=1., wp_mu_r=1., half_thickness=1., solver="bddc")),
+     I_target=1., coil_sigma=1., wp_sigma=1., wp_mu_r=1., half_thickness=1., solver="bddc_ams")),
 ])
 def test_unsupported_solver_fails_before_loading_a_mesh(script, function, kwargs):
     from importlib import import_module

@@ -38,7 +38,7 @@ def test_ams_matches_direct_sibc_loss_and_inductance(tmp_path, order):
         json.dumps(record, default=str, indent=2), encoding="utf-8")
     assert "error" not in direct, direct
     assert "error" not in iterative, iterative
-    assert iterative["linear_solver"] == ("ams" if order == 1 else "bddc")
+    assert iterative["linear_solver"] == ("ams" if order == 1 else "bddc_ams")
     for result in (direct, iterative):
         assert result["linear_true_residual_limit"] == RELATIVE_LIMIT
         assert result["linear_true_relative_residual"] <= RELATIVE_LIMIT
@@ -108,5 +108,5 @@ def test_periodic_kelvin_auto_uses_the_supported_direct_route(tmp_path, order):
                         mesh, start, direction, .5*(nodes+1), .5*weights):
                     work += weight * np.dot(gradient(point), direction)
             assert abs(work) < 1e-8
-    rejected = solver.SolveFiniteElement(**args, solver='bddc')
+    rejected = solver.SolveFiniteElement(**args, solver='bddc_ams')
     assert 'not validated' in rejected['error']
