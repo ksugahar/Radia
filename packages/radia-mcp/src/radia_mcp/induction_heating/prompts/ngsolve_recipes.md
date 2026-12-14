@@ -43,11 +43,11 @@ source integration and residual checks; do not reconstruct them from the
 removed schematic snippet with undefined `nu_kelvin_cf`/`A`/`prec` objects.
 
 For supported nonperiodic HCurl spaces, `--solver auto` uses AMS at p=1 and
-BDDC+AMS at p=2/3. The latter explicitly selects an edge-only wirebasket and
+BDDC+AMS (`bddc_ams`) at p=2/3. The latter explicitly selects an edge-only wirebasket and
 three AMS coarse cycles. Periodic Kelvin and compound-space restrictions
 remain distinct; inspect the current dispatch errors rather than assume a
 preconditioner applies to every space. `sparsecholesky` is the direct option.
-Periodic Kelvin `auto` selects SparseCholesky; explicit AMS/BDDC requests fail.
+Periodic Kelvin `auto` selects SparseCholesky; explicit `ams`/`bddc_ams` requests fail.
 Compound A-V and scalar thermal H1 do not inherit HCurl AMS support.
 
 Before scaling, retrieve `induction_heating("memory")` or

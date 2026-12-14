@@ -32,9 +32,10 @@ Use explicit headless entry points rather than removed analysis-panel choices:
   prescribed filament source and optional Kelvin exterior.
 - `python -m radia.panels.calc_fem_coilmesh --help`: volume coil A-V formulation.
 
-For nonperiodic HCurl FEM-SIBC, `auto` selects AMS at p=1 and BDDC+AMS at
-p=2/3. BDDC uses an edge-only wirebasket and three AMS coarse cycles per
-application (`BDDC_AMS_COARSE_CYCLES = 3`); this is a measured IH recipe,
+For nonperiodic HCurl FEM-SIBC, `auto` selects AMS at p=1 and BDDC+AMS
+(`--solver bddc_ams`) at p=2/3. BDDC uses an edge-only wirebasket and three
+AMS coarse cycles per application (`radia._bddc_ams`,
+`BDDC_AMS_COARSE_CYCLES = 3`); this is a measured IH recipe,
 not a guarantee for arbitrary problems. Compound A-V and unsupported periodic
 contracts do not inherit this qualification. Explicit direct solves use
 SparseCholesky. Consult the current CLI for restrictions and required labels.

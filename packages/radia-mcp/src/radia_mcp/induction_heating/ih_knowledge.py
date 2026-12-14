@@ -1985,7 +1985,7 @@ INDUCTION_HEATING_SOLVER_CAPACITY = """
 For nonperiodic HCurl FEM-SIBC, calc_fem_kelvin --solver auto selects AMS at p=1
 and BDDC+AMS at p=2/3, both with COCR; the BDDC route uses an edge-only wirebasket
 and three AMS coarse cycles. Periodic Kelvin auto selects sparsecholesky;
-explicit `ams` or `bddc` requests fail. Compound A-V requires explicit
+explicit `ams` or `bddc_ams` requests fail. Compound A-V requires explicit
 sparsecholesky. Scalar thermal H1 does not inherit HCurl AMS support.
 The optional IH iccg branch uses the complex-symmetric setting, not the native
 Hermitian ICCG contract: it must converge and pass the original true residual.

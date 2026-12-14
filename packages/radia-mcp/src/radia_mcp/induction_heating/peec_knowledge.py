@@ -448,8 +448,8 @@ Non-obvious features:
 
 3. **Linear solver** per-method:
    - PEEC+BEM: Dense LU (small) / HACApK (large, O(N log N))
-   - HCurl FEM-SIBC: prefer AMS for p=1, BDDC with AMS coarse solve for
-     p=2 or p=3 (`calc_fem_kelvin --solver auto`). The edge-only wirebasket
+   - HCurl FEM-SIBC: prefer AMS for p=1, BDDC with AMS coarse solve
+     (`bddc_ams`) for p=2 or p=3 (`calc_fem_kelvin --solver auto`). The edge-only wirebasket
      uses three AMS coarse cycles per BDDC application. Both use COCR. Every
      route, direct included, has a true relative residual gate of 1e-6 on
      the original assembled free rows, with at most three residual corrections
@@ -461,7 +461,7 @@ Non-obvious features:
    Direct FE solves use `sparsecholesky`, with no alternative direct fallback.
    The small P1-P3 SIBC parity lane validates accuracy, not a speed advantage.
    AMS and BDDC+AMS are not validated on periodic Kelvin: `auto` selects
-   `sparsecholesky` there; explicit `ams` or `bddc` requests fail. Kelvin-interior
+   `sparsecholesky` there; explicit `ams` or `bddc_ams` requests fail. Kelvin-interior
    nodal gradient modes are fixed by a boundary-rooted edge forest without
    changing curls or interface values. The residual gate includes the original
    rows removed from the factorization by that gauge.
