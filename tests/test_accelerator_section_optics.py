@@ -83,7 +83,7 @@ def test_analytic_jacobian_agrees_with_central_differences():
     long slab.  The full comparison over a production chain is a validation run.
     """
     short = 2
-    lengths = np.full(short, LENGTH / short)
+    lengths = np.full(short, LENGTH / (2 * short))
     curvature = np.zeros(short)
     response = np.zeros((COMPONENT_COUNT, short))
     response[1, :] = GRADIENT
