@@ -1469,6 +1469,32 @@ RadHACApKChargeGram::RadHACApKChargeGram(
 // the REFERENCE point, no affine inverse) and the curved Duffy for the INNER potential (PhiInner -> PhiAtHO_
 // Curved).  No analytic moments / inner-subtraction table.  Well-separated pairs may use a lower curved
 // double-Gauss rule, matching the flat high-order near/far contract without crossing back into Python.
+static double QuadraticSimplexSupportRadius(
+    const double (*nodes)[3], int vertices, const rad_hdiv::Vec3& center)
+{
+    // The map lies in the convex hull of the Bernstein control points.
+    // The edge order is shared by the P2 triangle and tetrahedron maps.
+    constexpr int edges[][2] = {{0, 1}, {1, 2}, {2, 0}, {0, 3}, {1, 3}, {2, 3}};
+    double radius = 0.0;
+    const int count = vertices * (vertices + 1) / 2;
+    for (int i = 0; i < count; ++i) {
+        double offset[3];
+        for (int k = 0; k < 3; ++k) {
+            offset[k] = nodes[i][k] - center[k];
+            if (i >= vertices) {
+                const auto& edge = edges[i - vertices];
+                offset[k] += offset[k] -
+                    0.5 * ((nodes[edge[0]][k] - center[k]) + (nodes[edge[1]][k] - center[k]));
+            }
+        }
+        const double distance = std::hypot(offset[0], offset[1], offset[2]);
+        if (!std::isfinite(distance))
+            throw std::invalid_argument("curved high-order ChargeGram: non-finite support radius");
+        radius = std::max(radius, distance);
+    }
+    return radius;
+}
+
 RadHACApKChargeGram::RadHACApKChargeGram(
     std::vector<double> cell_nodes, std::vector<double> face_nodes,
     std::vector<int> cell_vertices, std::vector<int> face_vertices,
@@ -1494,6 +1520,9 @@ RadHACApKChargeGram::RadHACApKChargeGram(
     ValidateImageVectors(m_image_masks, m_image_signs);
     const int n_cell = n_el;
     const int n_bf   = (int)(m_faceNodes.size() / 18);
+    if (curve_order != 2 || n_cell < 0 || m_cellNodes.size() != (size_t)n_cell * 30 ||
+        m_faceNodes.size() % 18 != 0)
+        throw std::invalid_argument("curved high-order ChargeGram: expected P2 simplex geometry");
     if ((int)m_cellVertices.size() != 4*n_cell || (int)m_faceVertices.size() != 3*n_bf)
         throw std::invalid_argument("curved high-order ChargeGram: cell_vertices/face_vertices size mismatch");
     m_hexCacheStatsEnabled = HexCacheStatsEnabledByEnv();
@@ -1518,7 +1547,7 @@ RadHACApKChargeGram::RadHACApKChargeGram(
     const int nqr = (int)ref_tri_w.size();
 
     // per-HOST curved outer quad: physical points X(xi_q) + curved measure (ref_w * dV/dA, monomial folded
-    // per-charge below); centroid + bounding radius from the P2 nodes (cluster-tree point / near-size).
+    // per-charge below); corner centroid and Bernstein support radius for near sizing and cluster boxes.
     std::vector<std::vector<rad_hdiv::Vec3>> cellQP(n_cell), faceQP(n_bf);
     std::vector<std::vector<double>>          cellM(n_cell),  faceM(n_bf);
     std::vector<rad_hdiv::Vec3> cellCent(n_cell), faceCent(n_bf);
@@ -1535,13 +1564,7 @@ RadHACApKChargeGram::RadHACApKChargeGram(
         rad_hdiv::Vec3 cen = {0, 0, 0};
         for (int i = 0; i < 4; ++i) for (int k = 0; k < 3; ++k) cen[k] += nd[i][k] / 4.0;
         cellCent[c] = cen;
-        double rmax = 0.0;
-        for (int i = 0; i < 10; ++i) {
-            const double dx = nd[i][0]-cen[0], dy = nd[i][1]-cen[1], dz = nd[i][2]-cen[2];
-            const double rr = std::sqrt(dx*dx + dy*dy + dz*dz);
-            if (rr > rmax) rmax = rr;
-        }
-        cellSize[c] = rmax;
+        cellSize[c] = QuadraticSimplexSupportRadius(nd, 4, cen);
     }
     for (int f = 0; f < n_bf; ++f) {
         const double (*nd)[3] = (const double(*)[3])&m_faceNodes[(size_t)f*18];
@@ -1555,13 +1578,7 @@ RadHACApKChargeGram::RadHACApKChargeGram(
         rad_hdiv::Vec3 cen = {0, 0, 0};
         for (int i = 0; i < 3; ++i) for (int k = 0; k < 3; ++k) cen[k] += nd[i][k] / 3.0;
         faceCent[f] = cen;
-        double rmax = 0.0;
-        for (int i = 0; i < 6; ++i) {
-            const double dx = nd[i][0]-cen[0], dy = nd[i][1]-cen[1], dz = nd[i][2]-cen[2];
-            const double rr = std::sqrt(dx*dx + dy*dy + dz*dz);
-            if (rr > rmax) rmax = rr;
-        }
-        faceSize[f] = rmax;
+        faceSize[f] = QuadraticSimplexSupportRadius(nd, 3, cen);
     }
 
     // per-CHARGE: outer points = host's curved quad points; weight = host measure * monomial(xi_q) at the
@@ -8698,7 +8715,7 @@ void RadHACApKChargeGram::ExtractCoordinates()
     m_ndof   = m_n;
     m_coordinates = m_cent;   // [n*3] charge centroids (the cluster-tree points)
     m_pointRadius.clear();
-    if (m_hexmode && !m_d2 && !m_wedgemode && HexClusterRadiusEnabled()) {
+    if (m_curved || (m_hexmode && !m_d2 && !m_wedgemode && HexClusterRadiusEnabled())) {
         // HEX cluster-tree boxes of SUPPORTS (2026-09-05, ESRF #6): the co-located charge centroids hide
         // the extent of a host's charge, so HACApK's box-gap admissibility (width <= eta * gap) declared
         // blocks between TOUCHING hosts admissible and ACA+ stopped at rank 5 on an 80x80 block whose raw
