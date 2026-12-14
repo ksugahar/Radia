@@ -170,3 +170,43 @@ def test_vector_potential_solver_entry(box_mesh):
     assert vps._last_nonlinear_stats["converged"]
     with pytest.raises(ValueError, match="order=1"):
         VectorPotentialSolver(box_mesh, mu_r_dict={"iron": 1000.0}, order=2)._solve_nonlinear_newton_p1(TABLE)
+
+
+
+def test_p1_ams_rebuilds_after_iteration_growth(box_mesh, monkeypatch):
+    """Guards: CG growth triggers a full rebuild on the following Newton step."""
+    import radia.sparsesolv_ngsolve as ssn
+    import radia.vector_potential_solver as vector_potential
+
+    with monkeypatch.context() as baseline:
+        baseline.setattr(vector_potential, "_AMS_REBUILD_FACTOR", float("inf"))
+        expected = reduced(box_mesh)
+
+    factory, native_pcg = ssn.HypreBasedAMSPreconditioner, ssn.NativePCG
+    builds = []
+    iterations = []
+
+    def record_setup(**kwargs):
+        ams = factory(**kwargs)
+        builds.append(ams)
+        return ams
+
+    class RecordGrowth:
+        def __init__(self, *args):
+            self.pcg = native_pcg(*args)
+
+        def Solve(self, *args):
+            count, residual, converged = self.pcg.Solve(*args)
+            reported = 2 * iterations[0] + 1 if len(iterations) == 1 else count
+            iterations.append(reported)
+            return reported, residual, converged
+
+    monkeypatch.setattr(ssn, "HypreBasedAMSPreconditioner", record_setup)
+    monkeypatch.setattr(ssn, "NativePCG", RecordGrowth)
+    actual = reduced(box_mesh)
+    history = actual["stats"]["history"]
+    kinds = [row["ams_build_kind"] for row in history]
+    assert kinds[:3] == ["full", "update", "rebuild"], kinds
+    assert len(builds) == len(history) - kinds.count("update"), kinds
+    assert sum(ams.in_place_updates for ams in builds) == kinds.count("update"), kinds
+    np.testing.assert_allclose(actual["observation_B_T"], expected["observation_B_T"], rtol=1e-6, atol=1e-9)

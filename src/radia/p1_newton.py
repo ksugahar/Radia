@@ -235,6 +235,9 @@ def SolveP1Newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_cf=
     ``gauge_epsilon nu0 int A.v``. ``mixed_precision`` (ams; default: on for beta-zero) lets
     the AMS cycle's residual products read float32 copies of the matrix and
     transfer values; CG, its stopping test and the Newton residual stay double.
+    With ``reuse_hierarchy`` enabled, AMS refreshes its values on subsequent steps.
+    If CG takes more than twice the count at the last full setup, AMS rebuilds
+    its hierarchy before the next solve.
 
     Convergence: relative residual <= ``newton_tolerance`` and, when
     ``field_tolerance`` is given, max change of |B| per iron element divided by
@@ -375,8 +378,11 @@ def SolveP1Newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_cf=
     r0 = r_norm
     rhs = solution.vec.CreateVector()
     update = solution.vec.CreateVector()
+    from radia.vector_potential_solver import _AMS_REBUILD_FACTOR
+
     ams = None
     device = None
+    full_build_iterations = None
     if device_route:
         from radia.backends import LoadGPUBackend
         fem_gpu = LoadGPUBackend("fem_gpu")
@@ -388,6 +394,10 @@ def SolveP1Newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_cf=
         if converged:
             break
         row = {"iteration": iteration, "residual_relative": r_norm / r0}
+        rebuild_ams = (
+            linear_solver == "ams" and reuse_hierarchy and full_build_iterations is not None
+            and history[-1]["cg_iterations"] > _AMS_REBUILD_FACTOR * full_build_iterations
+        )
         t0 = time.perf_counter()
         if device_route:
             for column, (i, j) in enumerate(((0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2))):
@@ -396,7 +406,10 @@ def SolveP1Newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_cf=
             if device is None:
                 device = fem_gpu.DeviceSystem(fes, coefficients, element_tensors=tensor)
             else:
-                device.UpdateTangent(element_tensors=tensor, reuse_ams=reuse_hierarchy)
+                device.UpdateTangent(
+                    element_tensors=tensor, reuse_ams=reuse_hierarchy and not rebuild_ams)
+                if device.preconditioner is not None:
+                    row["ams_refresh_in_assembly"] = True
         else:
             with ng.TaskManager():
                 jacobian.Refresh(nu, q, b)
@@ -419,7 +432,11 @@ def SolveP1Newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_cf=
         t0 = time.perf_counter()
         if device_route:
             if device.preconditioner is None:
+                kind = "full" if full_build_iterations is None else "rebuild"
                 device.Setup("ams", beta_zero=True)
+            else:
+                kind = "update"
+            row["ams_build_kind"] = kind
             row["preconditioner_s"] = time.perf_counter() - t0
             t0 = time.perf_counter()
             device_result = device.Solve(rhs.FV().NumPy(), tolerance=tolerance,
@@ -427,8 +444,11 @@ def SolveP1Newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_cf=
                                          _relative_residual_limit=tolerance * (1.0 + 1e-9))
             update.FV().NumPy()[:] = device_result["solution"]
             row["cg_iterations"] = int(device_result["iterations"])
+            if kind != "update":
+                full_build_iterations = row["cg_iterations"]
         elif linear_solver == "ams":
-            if ams is None:
+            if ams is None or rebuild_ams:
+                kind = "full" if ams is None else "rebuild"
                 ams = ssn.HypreBasedAMSPreconditioner(
                     mat=jacobian.matrix, grad_mat=gradient, freedofs=fes.FreeDofs(),
                     coord_x=coordinates[:, 0].tolist(), coord_y=coordinates[:, 1].tolist(),
@@ -437,7 +457,9 @@ def SolveP1Newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_cf=
                     mixed_precision=bool(mixed_precision))
                 pcg = ssn.NativePCG(jacobian.matrix, ams, fes.FreeDofs())
             else:
+                kind = "update" if reuse_hierarchy else "rebuild"
                 ams.Update(jacobian.matrix)
+            row["ams_build_kind"] = kind
             row["preconditioner_s"] = time.perf_counter() - t0
             t0 = time.perf_counter()
             # Native PCG: one product and one AMS application per iteration,
@@ -445,6 +467,8 @@ def SolveP1Newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_cf=
             with ng.TaskManager():
                 iterations, _, pcg_converged = pcg.Solve(rhs, update, tolerance, int(cg_max_iterations))
             row["cg_iterations"] = int(iterations)
+            if kind != "update":
+                full_build_iterations = row["cg_iterations"]
             if not pcg_converged:
                 raise RuntimeError(f"Newton linear solve (ams) did not reach {tolerance:.2e} "
                                    f"in {cg_max_iterations} CG iterations")
