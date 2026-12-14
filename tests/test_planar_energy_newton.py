@@ -90,3 +90,46 @@ def test_planar_static_material_setup_tracks_table_content():
         assert body._material_energy[1] is not prepared
         fresh = radia.Solve(mesh, H_ext=applied, bh_table=table)
         assert np.linalg.norm(changed - fresh["m"]) <= 1e-6 * np.linalg.norm(fresh["m"])
+
+@pytest.mark.parametrize("nonlinear", [False, True])
+def test_planar_two_material_cylinder_normal_trace(nonlinear):
+    """Guards: recover the exact coated cylinder field with distinct material laws."""
+    import ngsolve as ng
+    from netgen.geom2d import SplineGeometry
+
+    import radia
+
+    radius = .1
+    geometry = SplineGeometry()
+    geometry.AddCircle((0., 0.), radius / 2, leftdomain=1, rightdomain=2)
+    geometry.AddCircle((0., 0.), radius, leftdomain=2, rightdomain=0)
+    geometry.SetMaterial(1, "inner")
+    geometry.SetMaterial(2, "shell")
+    mesh = ng.Mesh(geometry.GenerateMesh(maxh=.05))
+    laws = {"inner": 4., "shell": 2.}
+    if nonlinear:
+        h = np.array([0., 10., 20.])
+        options = {"bh_table": {label: np.column_stack((h, MU0 * mu * h))
+                                for label, mu in laws.items()}}
+    else:
+        options = {"mu_r": laws}
+    x = ng.CF((ng.x, ng.y))
+    radius2 = x * x
+    direction = ng.CF((1., 0.))
+    dipole = (direction - 2 * ng.x * x / radius2) / radius2
+    # Match tangential H and normal B at r=R/2 and r=R with unit applied H.
+    exact = mesh.MaterialCF({
+        "inner": (64 / 37) * direction,
+        "shell": 2 * ((24 / 37) * direction - (2 * radius**2 / 37) * dipole),
+    })
+    with ng.TaskManager():
+        result = radia.Solve(mesh, H_ext=direction, order=1, **options)
+        body = result["body"]
+        magnetization = ng.GridFunction(body.fes)
+        coordinates = body._coordinates
+        magnetization.vec.FV().NumPy()[:] = (result["m"] if coordinates is None
+                                            else coordinates.lift @ result["m"])
+        difference = mesh.MaterialCF({"inner": 4 / 3, "shell": 2.}) * magnetization - exact
+        error = np.sqrt(ng.Integrate(difference * difference, mesh, order=8)
+                        / ng.Integrate(exact * exact, mesh, order=8))
+    assert error < .03, error

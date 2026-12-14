@@ -30,7 +30,8 @@ import ngsolve as ng
 import scipy.sparse as sp
 from scipy.sparse.linalg import LinearOperator, cg
 
-from ._vim import build_charge_gram
+from ._regional import _law_groups, _regional_hdiv
+from ._vim import _build_charge_gram_2d, _configure_cpp_operator, _material_interface, build_charge_gram
 from ._capabilities import validate_hdiv_configuration
 import radia._radia_pybind as _rp
 from radia.planar_materials import PerRegionChi
@@ -46,7 +47,7 @@ class _PlanarDemagBody:
     """
 
     def __init__(self, mesh, order=1, eta=2.0, cg_tol=1e-10, cg_maxit=5000,
-                 image_masks=None, image_signs=None, rt=False):
+                 image_masks=None, image_signs=None, rt=False, laws=None):
         if mesh.dim != 2:
             raise ValueError("Planar HDiv: mesh.dim must be 2 (got %d)" % mesh.dim)
         self.mesh = mesh
@@ -57,9 +58,24 @@ class _PlanarDemagBody:
             2, {len(el.vertices) for el in mesh.Elements(ng.VOL)},
             self.order, self.geometry_order)
         self.fes = ng.HDiv(mesh, order=self.order, RT=self.rt)
+        self._solve_space = self.fes
+        self._coordinates = None
         self._bonus_intorder = 2*self.geometry_order
-        self.B, self.G, self.Mm = build_charge_gram(
-            self.fes, eta=eta, image_masks=image_masks, image_signs=image_signs)
+        if isinstance(laws, dict) and _material_interface(mesh, laws):
+            if self.geometry_order != 1:
+                raise NotImplementedError("Regional planar HDiv traces require straight mesh geometry")
+            labels = tuple(dict.fromkeys(mesh.GetMaterials()))
+            missing = sorted(set(labels) - set(laws))
+            if missing:
+                raise ValueError(f"Missing planar HDiv laws for regions {missing}")
+            self.fes, self._coordinates = _regional_hdiv(self.fes, laws, labels, rt=self.rt)
+            self._solve_space = self._coordinates
+            self.B, self.G, self.Mm = _configure_cpp_operator(*_build_charge_gram_2d(
+                self.fes, eta=eta, image_masks=image_masks, image_signs=image_signs,
+                coordinates=self._coordinates))
+        else:
+            self.B, self.G, self.Mm = build_charge_gram(
+                self.fes, eta=eta, image_masks=image_masks, image_signs=image_signs)
         chk = self.G.hex_state_check()
         if chk["ctor"] != chk["now"]:
             raise RuntimeError("Planar HDiv: 2D Gram state canary mismatch %r" % (chk,))
@@ -98,12 +114,19 @@ class _PlanarDemagBody:
         mixed_vals = np.asarray(vals, dtype=float) / self.areas[mixed_rows // 2]
         self._E = sp.coo_matrix(
             (mixed_vals, (mixed_rows, np.asarray(cols, dtype=np.int64))),
-            shape=(2 * self.nel, self.ndof),
+            shape=(2 * self.nel, self.fes.ndof),
         ).tocsr()
+        if self._coordinates is not None:
+            self._E = self._E @ self._coordinates.lift
         # averaging-operator gate: the constant (1,0) must average to (1,0) on every element
-        gf = ng.GridFunction(self.fes)
-        gf.Set(ng.CoefficientFunction((1.0, 0.0)))
-        chk1 = self._element_average(gf.vec.FV().NumPy().copy())
+        direction = ng.CoefficientFunction((1.0, 0.0))
+        if self._coordinates is None:
+            gf = ng.GridFunction(self.fes)
+            gf.Set(direction)
+            coefficients = gf.vec.FV().NumPy().copy()
+        else:
+            coefficients = self.project(direction)
+        chk1 = self._element_average(coefficients)
         if not (np.allclose(chk1[:, 0], 1.0, atol=1e-8) and np.allclose(chk1[:, 1], 0.0, atol=1e-8)):
             raise RuntimeError("Planar HDiv: per-element averaging operator failed the "
                                "constant gate")
@@ -159,7 +182,7 @@ class _PlanarDemagBody:
         return np.asarray(result["m"], dtype=float)
 
     def _factor_tangent(self, mass):
-        return mass.Inverse(self.fes.FreeDofs(), inverse="sparsecholesky")
+        return mass.Inverse(self._solve_space.FreeDofs(), inverse="sparsecholesky")
 
     def _solve_mass_preconditioned_tangent(self, mass, rhs):
         # Assemble keeps the sparse pattern. The factor retains its old values
@@ -237,6 +260,11 @@ class _PlanarDemagBody:
         consistent where a magnet field is discontinuous at touching iron.
         """
         u, v = self.fes.TnT()
+        load = ng.LinearForm(self.fes)
+        load += H_cf * v * ng.dx
+        load.Assemble()
+        if self._coordinates is not None:
+            return self._mass_riesz(self._coordinates.restrict @ load.vec.FV().NumPy())
         if getattr(self, "_projection_inverse", None) is None:
             # The geometry mass is fixed for the body; factor it once.
             mass = ng.BilinearForm(self.fes)
@@ -245,9 +273,6 @@ class _PlanarDemagBody:
             self._projection_mass = mass
             self._projection_inverse = mass.mat.Inverse(
                 self.fes.FreeDofs(), inverse="sparsecholesky")
-        load = ng.LinearForm(self.fes)
-        load += H_cf * v * ng.dx
-        load.Assemble()
         gf = ng.GridFunction(self.fes)
         gf.vec.data = self._projection_inverse * load.vec
         return gf.vec.FV().NumPy().copy()
@@ -261,10 +286,12 @@ class _PlanarDemagBody:
         W += self._gfchi * ng.InnerProduct(u, v) * ng.dx(
             bonus_intorder=self._bonus_intorder)
         W.Assemble()
-        return W.mat
+        return W.mat if self._coordinates is None else self._coordinates.project_matrix(W.mat)
 
     def SolveLinear(self, chi, mu_ext):
         """(M/chi + B^T G B) m = M mu_ext via C++ mass-Riesz CG."""
+        if self._coordinates is not None:
+            raise ValueError("A uniform law requires rebuilding the planar HDiv body")
         return self._solve_mass_system(self.Mm, 1.0 / chi, self.Mm @ mu_ext)
 
     def solve_weighted(self, invchi_e, mu_ext, x0=None):
@@ -275,6 +302,13 @@ class _PlanarDemagBody:
     def SolveNonlinear(self, bh_table, mu_ext, tol=1e-6, maxit=300, *, Initial=None, TangentReuse=True):
         """Solve the pointwise constrained inverse material energy."""
         regional = isinstance(bh_table, dict)
+        interface = _material_interface(self.mesh, bh_table) if regional else None
+        if (self._coordinates is None) != (interface is None):
+            raise ValueError("Changed material interfaces require rebuilding the planar HDiv body")
+        if interface is not None:
+            groups = _law_groups(bh_table, self._coordinates.groups)
+            if groups != self._coordinates.groups:
+                raise ValueError("Changed material interfaces require rebuilding the planar HDiv body")
         tables = bh_table.items() if regional else ((None, bh_table),)
         samples = [(region, np.asarray(values, dtype=float)) for region, values in tables]
         key = regional, tuple((region, values.shape, values.tobytes()) for region, values in samples)
@@ -282,7 +316,8 @@ class _PlanarDemagBody:
         # into the key so an in-place edit invalidates the assembled material.
         if self._material_energy is None or key != self._material_energy[0]:
             table = dict(samples) if regional else samples[0][1]
-            energy = _PlanarEnergy(self.fes, table, vertex_constraints=not self.rt)
+            energy = _PlanarEnergy(self.fes, table, vertex_constraints=not self.rt,
+                                   coordinates=self._coordinates)
             self._material_energy = key, energy
         return self._material_energy[1].solve(
             self, self.Mm @ mu_ext, tol, maxit, Initial, tangent_reuse=TangentReuse)
@@ -302,9 +337,13 @@ class _PlanarDemagBody:
         """Rayleigh-quotient demag factors (Dx, Dy) of the uniform modes."""
         out = []
         for comp in ((1.0, 0.0), (0.0, 1.0)):
-            gf = ng.GridFunction(self.fes)
-            gf.Set(ng.CoefficientFunction(comp))
-            mu = gf.vec.FV().NumPy().copy()
+            direction = ng.CoefficientFunction(comp)
+            if self._coordinates is None:
+                gf = ng.GridFunction(self.fes)
+                gf.Set(direction)
+                mu = gf.vec.FV().NumPy().copy()
+            else:
+                mu = self.project(direction)
             out.append(float(mu @ self.apply_demag(mu)) / float(mu @ (self.Mm @ mu)))
         return tuple(out)
 
@@ -379,7 +418,7 @@ def _integrate_circle_torque(H_total_at, Rc, n, center, *, time_average):
 def solve_planar_demag(mesh, mu_r=None, H_ext=None, bh_table=None, *, magnets=None, order=1, eta=2.0,
                        cg_tol=1e-10, cg_maxit=5000, nl_tol=1e-6, nl_maxit=300, tangent_reuse=True,
                        image_masks=None, image_signs=None):
-    """The ``radia.Solve`` 2D dispatch target: single-region planar soft-iron demag solve.
+    """The ``radia.Solve`` 2D dispatch target: planar soft-iron demag solve.
 
     ``magnets`` is an optional list of SEPARATE-body PERMANENT MAGNETS [(pm_mesh, M_fixed), ...]
     whose RIGID field (the shared planar_charges._magnet_field_coefficient) is added to the applied field before
@@ -402,7 +441,7 @@ def solve_planar_demag(mesh, mu_r=None, H_ext=None, bh_table=None, *, magnets=No
         H_ext = H_ext + _magnet_field_coefficient(magnets)             # rigid PM source (design A), shared CF
     body = _PlanarDemagBody(
         mesh, order=order, eta=eta, cg_tol=cg_tol, cg_maxit=cg_maxit,
-        image_masks=image_masks, image_signs=image_signs)
+        image_masks=image_masks, image_signs=image_signs, laws=bh_table if bh_table is not None else mu_r)
     mu_ext = body.project(H_ext)
     if isinstance(mu_r, dict):
         regions = [element.mat for element in mesh.Elements(ng.VOL)]

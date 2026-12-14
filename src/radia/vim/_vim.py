@@ -846,7 +846,6 @@ def _charge_basis_curved(fes, quad, *, materialize_mass=True):
     M_mass = _csr(mh) if materialize_mass else None
 
     vels = [ng.ElementId(ng.VOL, i) for i in range(mesh.GetNE(ng.VOL))]
-    bels = _exterior_bnd_elements(mesh)          # internal material-interface faces carry no charge
     vdof = [list(L2v.GetDofNrs(e)) for e in vels]
     bdof = [list(L2b.GetDofNrs(e)) for e in bels]
     mons_v, mons_s = _monos_vol(pv), _monos_surf(p)
@@ -1849,7 +1848,58 @@ def _fit_geometry_map_2d(mesh, element, cell_type, degree):
     return np.linalg.solve(vandermonde, physical)
 
 
-def _charge_basis_2d(fes, cob_quad=3, *, materialize_mass=True):
+def _broken_planar_edge_charge_basis(fes, order, region):
+    """Assemble outward normal traces and combine both sides of material edges."""
+    _assert_broken_hdiv(fes)
+    mesh = fes.mesh
+    owners = {}
+    for cell in mesh.Elements(ng.VOL):
+        for edge in cell.facets:
+            owners.setdefault(edge.nr, []).append(region[cell.mat])
+    edges = [edge for edge in mesh.facets
+             if len(owners[edge.nr]) == 1 or len(set(owners[edge.nr])) == 2]
+    trace = ng.FacetFESpace(mesh, order=order)
+    constant = ng.FacetFESpace(mesh, order=0)
+    origin = ng.GridFunction(ng.VectorValued(constant, dim=2))
+    scaled_tangent = ng.GridFunction(origin.space)
+    offsets = origin.vec.FV().NumPy().reshape(2, constant.ndof)
+    slopes = scaled_tangent.vec.FV().NumPy().reshape(2, constant.ndof)
+    geometry, lengths = [], []
+    for edge in edges:
+        start, end = [np.asarray(mesh[v].point)[:2] for v in edge.vertices]
+        tangent = end - start
+        length = np.linalg.norm(tangent)
+        if not length > 0.:
+            raise ValueError(f"Degenerate planar HDiv edge {edge.nr}")
+        dof, = constant.GetDofNrs(edge)
+        offsets[:, dof] = start
+        slopes[:, dof] = tangent / length**2
+        geometry.append(np.stack((start, tangent)))
+        lengths.append(length)
+    coordinate = (ng.CF((ng.x, ng.y)) - origin) * scaled_tangent
+    q = trace.TestFunction()
+    measure = ng.dx(element_boundary=True, bonus_intorder=2 * order + 4)
+    form = ng.BilinearForm(trialspace=fes, testspace=trace)
+    form += (fes.TrialFunction() * ng.specialcf.normal(2)) * q * measure
+    form.Assemble()
+    jump = _csr(form)
+    moments = []
+    for degree in range(order + 1):
+        form = ng.LinearForm(trace)
+        form += coordinate**degree * q * measure
+        form.Assemble()
+        moments.append(form.vec.FV().NumPy().copy())
+    rows = []
+    for edge, length in zip(edges, lengths, strict=True):
+        dofs = list(trace.GetDofNrs(edge))
+        # The C++ edge density includes the line Jacobian, so transform
+        # through moments on [0, 1] and count each geometric edge once.
+        change = np.column_stack([values[dofs] for values in moments]) / (len(owners[edge.nr]) * length)
+        rows.append(sp.csr_matrix(np.linalg.solve(change, jump[dofs].toarray())))
+    return geometry, rows
+
+
+def _charge_basis_2d(fes, cob_quad=3, *, materialize_mass=True, coordinates=None):
     """2D analogue of `_charge_basis_hex` (motor cross-sections; memory hdiv-vim-tri-quad-motor): charge
     map B + Q1..Q3 polynomial geometry for tri/quad cells and boundary edges, all in the NGSolve REF frame with
     the Piola-exact extraction (the dimension-independent J-cancellation identity).  Kernel side is the
@@ -1865,18 +1915,20 @@ def _charge_basis_2d(fes, cob_quad=3, *, materialize_mass=True):
     bonus_intorder = 2*geometry_order
     nn2 = ng.specialcf.normal(2)
     L2v = ng.L2(mesh, order=p)
-    Sb2 = ng.SurfaceL2(mesh, order=p)
     u = fes.TrialFunction()
     bv = ng.BilinearForm(trialspace=fes, testspace=L2v)
     bv += (-ng.div(u)) * L2v.TestFunction() * ng.dx(bonus_intorder=bonus_intorder)
     bv.Assemble()
-    bb = ng.BilinearForm(trialspace=fes, testspace=Sb2)
-    bb += (u.Trace() * nn2) * Sb2.TestFunction() * ng.ds(bonus_intorder=bonus_intorder)
-    bb.Assemble()
+    if coordinates is None:
+        Sb2 = ng.SurfaceL2(mesh, order=p)
+        bb = ng.BilinearForm(trialspace=fes, testspace=Sb2)
+        bb += (u.Trace() * nn2) * Sb2.TestFunction() * ng.ds(bonus_intorder=bonus_intorder)
+        bb.Assemble()
+        Bb = _csr(bb)
     mh = ng.BilinearForm(fes)
     mh += u * fes.TestFunction() * ng.dx(bonus_intorder=bonus_intorder)
     mh.Assemble()
-    Bv = _csr(bv); Bb = _csr(bb)
+    Bv = _csr(bv)
     M_mass = _csr(mh) if materialize_mass else None
     if M_mass is not None and M_mass.nnz:
         mass_zero_floor = 4096*np.finfo(float).eps*np.max(np.abs(M_mass.data))
@@ -1911,24 +1963,40 @@ def _charge_basis_2d(fes, cob_quad=3, *, materialize_mass=True):
         blk = Sv @ rows
         for a, (mi, mj) in enumerate(mons):
             Brows.append(sp.csr_matrix(blk[a])); host.append(c); kind.append(0); expo += [mi, mj, 0]
-    for f, e in enumerate(bels):
-        edge_map.append(_fit_geometry_map_2d(mesh, e, 2, geometry_order))
-        fe = Sb2.GetFE(e)
-        Phi = np.array([fe.CalcShape(t[0], 0.0, 0.0) for t in ep])
-        Mref = (Phi * ew[:, None]).T @ Phi
-        rows = np.linalg.solve(Mref, Bb[list(Sb2.GetDofNrs(e)), :].toarray())
-        # dim=1 change of basis (S = M_mono^-1 C), mirroring _change_of_basis_ref
-        Mm = np.array([[np.sum(ew * ep[:, 0]**(mi + mj)) for (mj,) in edge_mons] for (mi,) in edge_mons])
-        Cm = np.array([[np.sum(ew * (ep[:, 0]**mi) * Phi[:, k]) for k in range(Phi.shape[1])]
-                       for (mi,) in edge_mons])
-        Se = np.linalg.solve(Mm, Cm)
-        blk = Se @ rows
-        for a, (mi,) in enumerate(edge_mons):
-            Brows.append(sp.csr_matrix(blk[a])); host.append(f); kind.append(1); expo += [mi, 0, 0]
+    if coordinates is None:
+        bels = _exterior_bnd_elements(mesh)
+        for f, e in enumerate(bels):
+            edge_map.append(_fit_geometry_map_2d(mesh, e, 2, geometry_order))
+            fe = Sb2.GetFE(e)
+            Phi = np.array([fe.CalcShape(t[0], 0.0, 0.0) for t in ep])
+            Mref = (Phi * ew[:, None]).T @ Phi
+            rows = np.linalg.solve(Mref, Bb[list(Sb2.GetDofNrs(e)), :].toarray())
+            # dim=1 change of basis (S = M_mono^-1 C), mirroring _change_of_basis_ref
+            Mm = np.array([[np.sum(ew * ep[:, 0]**(mi + mj)) for (mj,) in edge_mons] for (mi,) in edge_mons])
+            Cm = np.array([[np.sum(ew * (ep[:, 0]**mi) * Phi[:, k]) for k in range(Phi.shape[1])]
+                           for (mi,) in edge_mons])
+            Se = np.linalg.solve(Mm, Cm)
+            blk = Se @ rows
+            for a, (mi,) in enumerate(edge_mons):
+                Brows.append(sp.csr_matrix(blk[a])); host.append(f); kind.append(1); expo += [mi, 0, 0]
+    else:
+        edge_map, edge_rows = _broken_planar_edge_charge_basis(fes, p, coordinates.groups)
+        for f, rows in enumerate(edge_rows):
+            for row, (degree,) in zip(rows, edge_mons, strict=True):
+                Brows.append(row)
+                host.append(f)
+                kind.append(1)
+                expo.extend((degree, 0, 0))
     B = sp.vstack(Brows).tocsr()
-    return dict(B=B, M_mass=M_mass, M_mass_ngsolve=mh.mat,
+    mass = mh.mat
+    if coordinates is not None:
+        B = (B @ coordinates.lift).tocsr()
+        if M_mass is not None:
+            M_mass = (coordinates.restrict @ M_mass @ coordinates.lift).tocsr()
+        mass = coordinates.project_matrix(mass)
+    return dict(B=B, M_mass=M_mass, M_mass_ngsolve=mass,
                 host=host, kind=kind, expo=expo,
-                n_el=len(vels), n_be=len(bels),
+                n_el=len(vels), n_be=len(edge_map),
                 geometry_order=geometry_order,
                 cell_map=_f64_buffer(np.concatenate([n.ravel() for n in cell_map])),
                 cell_type=_i32_buffer(cell_type),
@@ -1949,7 +2017,7 @@ def _build_charge_gram_2d(fes, outer_n=None, glin_n=None, gledge_n=None, near_gr
                           eps=1e-12, leafsize=64, eta=2.0,
                           image_masks=None, image_signs=None, image_rot_angle=(),
                           materialize_mass=True,
-                          build_hmatrix=True):
+                          build_hmatrix=True, coordinates=None):
     """2D planar charge Gram via the C++ dim2 _ChargeGramHMatrix (kernel -ln(r)/(2pi)).  Regular
     (ungraded) outer everywhere -- but it MUST be the PRODUCT-GAUSS rule (outer_n^2/sub-tri), NOT a
     sparse symmetric rule: the outer integrand m_a(xi)*Phi_b(X(xi)) has C1 kinks where the source charge
@@ -1964,7 +2032,8 @@ def _build_charge_gram_2d(fes, outer_n=None, glin_n=None, gledge_n=None, near_gr
     outer_n = (4 if p == 1 else 6) if outer_n is None else int(outer_n)
     glin_n = (8 if p == 1 else 10) if glin_n is None else int(glin_n)
     gledge_n = (12 if p == 1 else 16) if gledge_n is None else int(gledge_n)
-    cb = _charge_basis_2d(fes, cob_quad=max(3, p+1), materialize_mass=materialize_mass)
+    cb = _charge_basis_2d(fes, cob_quad=max(3, p+1), materialize_mass=materialize_mass,
+                          coordinates=coordinates)
     otp, otw = _prod_tri01(outer_n)
     glq, gwq = _g01(outer_n)
     gli, gwi = _g01(glin_n)

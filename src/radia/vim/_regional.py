@@ -10,6 +10,7 @@ class _RegionalCoordinates:
     """Identify broken BDM1 trace coefficients inside each constitutive region."""
 
     def __init__(self, conforming, broken, region):
+        self.groups = region
         cells = broken.mesh.Elements(ng.VOL)
         indices = np.full(broken.ndof, -1, dtype=np.intp)
         columns = {}

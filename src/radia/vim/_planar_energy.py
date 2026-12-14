@@ -120,10 +120,21 @@ class _AffinePlanarAssembly:
         self.entries[:] = np.bincount(self.slots, weights=local.ravel(), minlength=self.entries.size)
 
 
+class _RegionalPlanarTangent:
+    def __init__(self, tangent, coordinates):
+        self.tangent = tangent
+        self.coordinates = coordinates
+
+    def Assemble(self):
+        self.tangent.Assemble()
+        self.mat = self.coordinates.project_matrix(self.tangent.mat)
+
+
 class _PlanarEnergy:
     """NGSolve quadrature assembly of the weak gradient and tangent."""
 
-    def __init__(self, fes, table, *, quadrature_order=None, vertex_constraints=True):
+    def __init__(self, fes, table, *, quadrature_order=None, vertex_constraints=True, coordinates=None):
+        self.coordinates = coordinates
         self.rule = _material_rule_space(fes)
         if quadrature_order is not None and quadrature_order > self.rule.globalorder:
             self.rule = ng.comp.IntegrationRuleSpace(fes.mesh, order=quadrature_order)
@@ -165,8 +176,12 @@ class _PlanarEnergy:
                 and all(len(cell.vertices) == 3 for cell in fes.mesh.Elements(ng.VOL))):
             cells = list(fes.mesh.Elements(ng.VOL))
             self.vertices = self.mass = _AffinePlanarAssembly(self, fes, cells)
+        if coordinates is not None:
+            self.mass = _RegionalPlanarTangent(self.mass, coordinates)
 
     def sample(self, coefficients):
+        if self.coordinates is not None:
+            coefficients = self.coordinates.lift @ coefficients
         self.magnetization.vec.FV().NumPy()[:] = coefficients
         field = self.samples.vec.FV().NumPy().reshape(2, -1)
         if self.vertices is None:
@@ -198,10 +213,13 @@ class _PlanarEnergy:
         if self.vertices is None:
             force += cone_force
             tensor += cone_tensor.reshape(-1, 4)
+            self.load.Assemble()
+            weak = self.load.vec.FV().NumPy().copy()
         else:
-            return energy, self.vertices.force(force, cone_force, tensor.reshape(-1, 2, 2), cone_tensor)
-        self.load.Assemble()
-        return energy, self.load.vec.FV().NumPy().copy()
+            weak = self.vertices.force(force, cone_force, tensor.reshape(-1, 2, 2), cone_tensor)
+        if self.coordinates is not None:
+            weak = self.coordinates.restrict @ weak
+        return energy, weak
 
     def solve(self, body, rhs, tol, maxit, initial=None, *, tangent_reuse=True, input_jump=True):
         """Follow the cone central path and certify stationarity and complementarity."""
