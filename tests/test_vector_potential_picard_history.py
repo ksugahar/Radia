@@ -118,3 +118,49 @@ def test_reduced_a_does_not_clip_rising_permeability_targets(monkeypatch):
     assert np.min(target) < np.min(current)
     for current, target, result in steps:
         np.testing.assert_array_equal(result, 0.1 * target + 0.9 * current)
+
+
+@pytest.mark.parametrize("method", ["SolveNonlinearNewton", "SolveNonlinear"])
+def test_nonlinear_vector_ams_refresh_preserves_the_fresh_field(monkeypatch, method):
+    """Guards: one initial hierarchy and numeric refreshes on changing operators."""
+    mesh = _iron_in_air()
+    points = [(0.0, 0.0, 0.9), (0.5, 0.2, 0.0)]
+    setup = VectorPotentialSolver._setup_ams_preconditioner
+    step = VectorPotentialSolver._solve_nonlinear_ams_step
+    builds = []
+
+    def solve():
+        solver = VectorPotentialSolver(mesh, iron_domains="iron", mu_r=1000.0, order=1)
+        solver.SetSourceCoefficientFunction(ng.CF((0.0, 0.0, 1.3)))
+        options = {"relax": 0.3} if method == "SolveNonlinear" else {}
+        getattr(solver, method)(
+            _bh_table(), dirichlet="outer", solver="ams", tol=1e-6,
+            maxiter=80, verbose=False, ams_solve_context=ng.TaskManager, **options)
+        stats = solver._last_nonlinear_stats
+        assert stats["converged"], stats
+        return np.asarray([solver.GetFluxDensity()(mesh(*point)) for point in points]), stats
+
+    def fresh_step(self, matrix, fes, mass, ams, full_count, history, *args):
+        return step(self, matrix, fes, mass, None, None, history, *args)
+
+    with monkeypatch.context() as baseline:
+        def setup_fresh(self, matrix, fes, mass, *, reuse_hierarchy=False):
+            return setup(self, matrix, fes, mass)
+
+        baseline.setattr(VectorPotentialSolver, "_setup_ams_preconditioner", setup_fresh)
+        baseline.setattr(VectorPotentialSolver, "_solve_nonlinear_ams_step", fresh_step)
+        expected, _ = solve()
+
+    def record_setup(self, *args, **kwargs):
+        ams = setup(self, *args, **kwargs)
+        builds.append(ams)
+        return ams
+
+    monkeypatch.setattr(VectorPotentialSolver, "_setup_ams_preconditioner", record_setup)
+    actual, stats = solve()
+    kinds = [row["ams_build_kind"] for row in stats["history"]]
+    assert kinds[0] == "full" and "update" in kinds, kinds
+    assert len(builds) == len(kinds) - kinds.count("update"), kinds
+    assert sum(ams.in_place_updates for ams in builds) == kinds.count("update"), kinds
+    assert all(np.isfinite(row["linear_relative_residual"]) for row in stats["history"])
+    np.testing.assert_allclose(actual, expected, rtol=stats["tolerance"], atol=1e-9)
