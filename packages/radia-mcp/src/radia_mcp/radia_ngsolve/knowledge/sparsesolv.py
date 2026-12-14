@@ -564,6 +564,53 @@ Using the wrong setting causes divergence or extremely slow convergence
    - HDiv projection: Mixed FEM to enforce div=0
 4. **Eddy current**: The `sigma * u * v * dx` term naturally regularizes
 
+## BDDC With an AMS Coarse Solver (HCurl, p >= 2)
+
+BDDC with its default direct wirebasket inverse is limited by memory: with
+sparse Cholesky as the coarse solver, one measured p=2 run with 2.61M DOFs
+peaked at 14.6 GB, so finer meshes are not expected to fit. Replace the
+coarse inverse by Compact AMS on the lowest-order edge block:
+
+```python
+import radia.sparsesolv_ngsolve  # registers coarsetype "sparsesolv_ams"
+import numpy as np
+from ngsolve import COUPLING_TYPE, InnerProduct, Preconditioner
+
+fes = HCurl(mesh, order=2, nograds=True, dirichlet=...)
+# Keep only lowest-order edge DOFs in the wirebasket: higher-order DOFs
+# flagged WIREBASKET (faces of badly shaped elements) are only smoothed by
+# AMS and raised COCR iterations by up to 4x.
+for dof in range(mesh.nedge, fes.ndof):
+    if fes.CouplingType(dof) == COUPLING_TYPE.WIREBASKET_DOF:
+        fes.SetCouplingType(dof, COUPLING_TYPE.INTERFACE_DOF)
+
+a = BilinearForm(fes, symmetric=True)
+a += nu * curl(u) * curl(v) * dx
+pre = Preconditioner(a, "bddc", coarsetype="sparsesolv_ams",
+                     coarseflags={"cycles": 3})
+a.Assemble()
+
+# Apply the preconditioner once before the Krylov solve.
+r = a.mat.CreateColVector(); r.SetRandom()
+z = r.CreateVector(); z.data = pre.mat * r
+assert np.all(np.isfinite(z.FV().NumPy())) and InnerProduct(r, z) > 0
+```
+
+- The wirebasket edit assumes DOFs `0..mesh.nedge-1` are the lowest-order
+  edge DOFs, as in a plain `HCurl` space; it is not checked for compound or
+  periodic spaces. Change coupling types before creating the preconditioner.
+- `symmetric=True` is required: BDDC and the AMS surrogate assume a symmetric
+  form. Use CG for real systems and COCR for complex-symmetric ones.
+- The positivity check applies to real systems. For complex systems check
+  finiteness only.
+- TaskManager: the standalone `CompactAMSPreconditioner` refuses setup inside
+  TaskManager. The BDDC coarse AMS is built inside `Assemble`; the verified
+  routes call `Assemble` outside TaskManager and run only the Krylov solve
+  inside it. Follow that.
+- `radia.sparsesolv_ngsolve.AMSCoarseStats()` reports the last coarse build
+  (edges, extra wirebasket DOFs, setup and apply times).
+- Not validated on the periodic Kelvin space; use sparse Cholesky there.
+
 ## Shift Parameter for IC
 
 - Solver defaults: `shift=1.0`, `auto_shift=True`, `diagonal_scaling=True`

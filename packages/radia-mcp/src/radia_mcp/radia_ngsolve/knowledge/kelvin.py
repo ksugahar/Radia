@@ -2823,6 +2823,12 @@ certainly missing one of the five elements below.
      dimensions don't match the auxiliary H1 space).
    - At p=1 without Periodic: prefer CompactAMS (cheaper).
    - At p>=2 OR with Periodic Kelvin: BDDC.
+   - At p>=2 on a large mesh, the default direct wirebasket inverse runs out
+     of memory (one p=2 run with 2.61M DOFs peaked at 14.6 GB). Use
+     `Preconditioner(a, "bddc", coarsetype="sparsesolv_ams",
+     coarseflags={"cycles": 3})` with an edge-only wirebasket and
+     `symmetric=True`: see the `sparsesolv` tool, "BDDC With an AMS
+     Coarse Solver". Not validated with Periodic Kelvin.
 
 ## Copy-paste skeleton
 
