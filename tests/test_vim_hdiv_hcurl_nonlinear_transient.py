@@ -23,8 +23,9 @@ def test_held_mixed_material_drive_matches_dc():
     owner = PrepareHDivTransientEddy(mesh, materials, TimeStep=.1, Backend="cpu", InitialH=applied)
     initial = owner._lift(owner._m).copy()
     result = owner.Advance(applied, (0., 0., 0.), Tolerance=1e-8)
-    with pytest.raises(ValueError, match="independent normal traces"):
-        radia.Solve(mesh, bh_table=laws, H_ext=applied, order=1, nl_tol=1e-8)
+    dc = radia.Solve(mesh, bh_table=laws, H_ext=applied, order=1, nl_tol=1e-8,
+                     gram_eps=1e-10, ho_far_factor=float("inf"))
+    np.testing.assert_allclose(result["m"], dc["gfM"].vec.FV().NumPy(), atol=1e-7, rtol=1e-5)
     np.testing.assert_allclose(result["m"], initial, atol=1e-7, rtol=1e-5)
     assert np.linalg.norm(result["j"]) < 1e-7
     assert abs(ng.Integrate(ng.InnerProduct(result["J"], result["J"]), mesh,
