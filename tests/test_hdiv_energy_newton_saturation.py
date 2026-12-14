@@ -20,7 +20,7 @@ def test_hdiv_energy_newton_deep_saturation(request):
     saturation = flux[-1] / (4e-7 * np.pi) - fields[-1]
     start = perf_counter()
     geometry = occ.OCCGeometry(occ.Sphere(occ.Pnt(0, 0, 0), 1))
-    mesh = ng.Mesh(geometry.GenerateMesh(maxh=1.6, curvaturesafety=1.7))
+    mesh = ng.Mesh(geometry.GenerateMesh(maxh=1.6, curvaturesafety=1.0))
     with pytest.warns(RuntimeWarning, match="magnetization M=B/mu0-H falls"), ng.TaskManager():
         result = Solve(mesh, bh_table=list(zip(fields, flux)), order=1,
                        H_ext=ng.CoefficientFunction((0, 0, 3e6)))

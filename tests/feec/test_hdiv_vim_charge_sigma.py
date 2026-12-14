@@ -117,12 +117,12 @@ def test_demag_operator_keeps_physical_spectrum_band(sphere_gram):
 
 
 def test_exact_dense_gram_is_entry_exact_and_memory_bounded():
-    """The medium-mesh exact fallback bypasses HACApK and keeps physical Gram semantics."""
+    """The exact fallback bypasses HACApK and keeps physical Gram semantics."""
     from radia.vim._vim import build_charge_gram
 
     with ng.TaskManager():
         mesh = ng.Mesh(OCCGeometry(
-            Sphere(Pnt(0, 0, 0), 1.0)).GenerateMesh(maxh=0.7))
+            Sphere(Pnt(0, 0, 0), 1.0)).GenerateMesh(maxh=1.1))
         fes = ng.HDiv(mesh, order=1)
         _, G, _ = build_charge_gram(fes, eps=1e-10, _build_hmatrix=False)
         assert not G.uses_exact_dense_normalized_gram

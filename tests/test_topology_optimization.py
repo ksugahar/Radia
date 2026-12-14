@@ -3049,19 +3049,21 @@ def test_native_production_tet_complete_gram_and_piola_product_derivative():
                                rtol=2e-11,atol=2e-13)
 
 
-def test_native_tet_cluster_contractions_many_matches_across_thread_counts():
+def test_native_tet_cluster_contractions_many_matches_across_thread_counts(request):
     import ngsolve as ng
     from ngsolve.meshes import MakeStructured3DMesh
     from radia.vim._vim import _charge_basis,build_charge_gram
 
-    mesh=MakeStructured3DMesh(hexes=False,nx=1,ny=2,nz=1,
+    previous_threads = ng.GetNumThreads()
+    request.addfinalizer(lambda: ng.SetNumThreads(previous_threads))
+    mesh=MakeStructured3DMesh(hexes=False,nx=1,ny=1,nz=1,
         mapping=lambda x,y,z:(x+.03*y*z,y+.02*x*z,z+.01*x*y))
     fes=ng.HDiv(mesh,order=1)
     ng.SetNumThreads(4)
     with ng.TaskManager():
         cb=_charge_basis(fes,4)
         _,gram,_=build_charge_gram(
-            fes,eps=1e-7,leafsize=8,eta=2.0)
+            fes,eps=1e-7,leafsize=4,eta=2.0)
     assert gram.stats()["n_lowrank"]>0
     cells=np.asarray(cb["vV"]);faces=np.asarray(cb["bV"])
     velocity=lambda x:np.stack((

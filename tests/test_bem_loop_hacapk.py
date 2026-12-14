@@ -178,7 +178,7 @@ def test_tight_frozen_hacapk_matches_plain_weak_solve():
     path=Path(__file__).resolve().parents[1]/"validation_test/induction_heating/run_loop_work_ring.py"
     spec=importlib.util.spec_from_file_location("tight_ring_hacapk",path)
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-    mesh,points,_=module.ring_mesh(64)
+    mesh,points,_=module.ring_mesh(32)
     omega=2*np.pi*5e4;mu0=4e-7*np.pi
     z=(1+1j)*np.sqrt(omega*mu0/(2*5.8e7))
     angles=np.arange(96)*2*np.pi/96

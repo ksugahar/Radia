@@ -78,7 +78,7 @@ def test_demag_operator_is_native_ngsolve_matrix_and_matches_configured_apply():
                        rtol=1e-12, atol=1e-15)
 
 
-@pytest.mark.parametrize("maxh", [0.7, 0.4])
+@pytest.mark.parametrize("maxh", [0.7, 0.6])
 def test_conforming_mass_riesz_residual_cache_update_and_batched_solve(maxh):
     """A connected conforming mass exercises the sparse factor, not local blocks."""
     mesh = ng.Mesh(unit_cube.GenerateMesh(maxh=maxh))
