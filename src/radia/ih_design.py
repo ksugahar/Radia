@@ -96,8 +96,7 @@ FEM_SOLVERS = {
     "Automatic (AMS / BDDC+AMS)": "auto",
     "sparsecholesky (direct)": "sparsecholesky",
     "AMS (iterative, p=1)": "ams",
-    "BDDC (iterative, p>=2)": "bddc",
-    "BDDC+AMS (iterative, p>=2)": "bddc",
+    "BDDC+AMS (iterative, p>=2)": "bddc_ams",
     "iccg (fallback)": "iccg",
 }
 

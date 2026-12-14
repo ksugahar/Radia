@@ -34,9 +34,11 @@ import numpy as np
 from math import sqrt as msqrt
 from time import perf_counter
 
+from radia._bddc_ams import BDDCWithAMSCoarse, CheckBDDCAMSApplication
+from radia._residual_gate import RELATIVE_LIMIT as LINEAR_RELATIVE_RESIDUAL_LIMIT
+
 MU_0 = 4 * np.pi * 1e-7
 DEFAULT_GAUGE_EPSILON = 1.0e-6
-LINEAR_RELATIVE_RESIDUAL_LIMIT = 1.0e-6
 _AMS_REBUILD_FACTOR = 2
 
 # Direct FE solves use NGSolve's native factorization, without a fallback.
@@ -59,24 +61,28 @@ def _relative_residual_on_free_dofs(residual_values, rhs_values, free_dof_mask):
         raise ValueError("residual, RHS, and free-DOF mask shapes must match")
     residual_norm = float(np.linalg.norm(residual[free]))
     rhs_norm = float(np.linalg.norm(rhs[free]))
+    if not np.isfinite(rhs_norm):
+        return float('inf')
     if rhs_norm > 0.0:
         return residual_norm / rhs_norm
     return 0.0 if residual_norm == 0.0 else float("inf")
 
 
-def _check_direct_solve(matrix, fes, rhs, solution, what):
-    """Raise unless ``matrix * solution = rhs`` holds on the free rows.
+def _check_linear_residual(relative, what):
+    if not np.isfinite(relative) or relative > LINEAR_RELATIVE_RESIDUAL_LIMIT:
+        raise RuntimeError(
+            f"{what} true relative residual {relative:.6e} exceeds "
+            f"{LINEAR_RELATIVE_RESIDUAL_LIMIT:.1e}"
+        )
+    return relative
 
-    SparseCholesky returns a wrong answer without an error for a
-    nonsymmetric or singular matrix, so every direct solve is checked
-    (``radia._residual_gate``: true relative residual at most 1e-6).
-    """
-    from radia._residual_gate import check_true_residual
+
+def _linear_relative_residual(matrix, rhs, solution, free, what):
     residual = rhs.CreateVector()
     residual.data = rhs - matrix * solution
-    free = np.fromiter((bool(bit) for bit in fes.FreeDofs()), dtype=bool, count=fes.ndof)
-    return check_true_residual(matrix, residual.FV().NumPy(), solution.FV().NumPy(),
-                               rhs.FV().NumPy(), free, what)
+    relative = _relative_residual_on_free_dofs(
+        residual.FV().NumPy(), rhs.FV().NumPy(), free)
+    return _check_linear_residual(relative, what)
 
 
 def _build_nu_of_b_interpolator(bh_data):
@@ -527,7 +533,7 @@ class VectorPotentialSolver:
             Dimensionless gauge regularization strength in physical regions.
         solver : str
             'auto' (AMS if available, else BDDC for large, direct for small),
-            'ams' (l1-Jacobi AMS), 'bddc', 'sparsecholesky',
+            'ams' (l1-Jacobi AMS), 'bddc', 'bddc_ams', 'sparsecholesky',
             or 'direct'. Kelvin
             systems use direct below 200,001 DOFs and BDDC above that limit;
             their Periodic high-order space does not support the current AMS
@@ -584,6 +590,8 @@ class VectorPotentialSolver:
         pre_bddc = None
         if solver == 'bddc':
             pre_bddc = Preconditioner(a, 'bddc')
+        elif solver == 'bddc_ams':
+            pre_bddc, _ = BDDCWithAMSCoarse(a, fes, self.mesh)
         a.Assemble()
 
         # RHS: (nu_0 - nu) * B_s . curl(v)
@@ -605,9 +613,11 @@ class VectorPotentialSolver:
                                tol=1e-10, printrates=False)
                 self._A_gf.vec.data = inv * f.vec
             iterations = getattr(inv, 'iterations', None)
-        elif solver == 'bddc':
+        elif solver in ('bddc', 'bddc_ams'):
+            if solver == 'bddc_ams':
+                CheckBDDCAMSApplication(pre_bddc.mat, f.vec, free_dof_mask)
             inv = CGSolver(mat=a.mat, pre=pre_bddc.mat, maxiter=2000,
-                           tol=1e-10, printrates=False)
+                           tol=1e-12 if solver == 'bddc_ams' else 1e-10, printrates=False)
             self._A_gf.vec.data = inv * f.vec
             iterations = getattr(inv, 'iterations', None)
         else:
@@ -620,27 +630,22 @@ class VectorPotentialSolver:
         linear_residual.data = f.vec - a.mat * self._A_gf.vec
         relative_residual = _relative_residual_on_free_dofs(
             linear_residual.FV().NumPy(), f.vec.FV().NumPy(), free_dof_mask)
-        if (not np.all(np.isfinite(solution_values))
-                or not np.isfinite(relative_residual)):
+        if not np.all(np.isfinite(solution_values)):
             raise RuntimeError(
                 "reduced-A linear solve produced a non-finite solution or "
                 "residual; increase eps in both physical and Kelvin regions"
             )
-        if relative_residual > LINEAR_RELATIVE_RESIDUAL_LIMIT:
-            raise RuntimeError(
-                "reduced-A linear solve failed its relative-residual contract: "
-                f"{relative_residual:.6e} > "
-                f"{LINEAR_RELATIVE_RESIDUAL_LIMIT:.1e}"
-            )
+        _check_linear_residual(relative_residual, "reduced-A linear solve")
         self._last_linear_stats = {
             'solver': solver,
             'direct_inverse': (DirectInverseType(solver)
-                               if solver not in ('ams', 'bddc') else None),
+                               if solver not in ('ams', 'bddc', 'bddc_ams') else None),
             'ndof': int(fes.ndof),
             'iterations': (int(iterations) if iterations is not None else None),
             'physical_gauge_epsilon': physical_eps,
             'kelvin_gauge_epsilon': resolved_kelvin_eps,
             'relative_residual': relative_residual,
+            'linear_relative_residual': relative_residual,
             'relative_residual_limit': LINEAR_RELATIVE_RESIDUAL_LIMIT,
         }
 
@@ -684,7 +689,7 @@ class VectorPotentialSolver:
         verbose : bool
             Print iteration progress.
         solver : str
-            'auto', 'ams', 'bddc', 'sparsecholesky', or 'direct'.
+            'auto', 'ams', 'bddc', 'bddc_ams', 'sparsecholesky', or 'direct'.
         eps : float
             Dimensionless gauge regularization strength.
         bonus_intorder : int
@@ -798,45 +803,46 @@ class VectorPotentialSolver:
         if solver == 'bddc':
             pre_bddc = Preconditioner(a, type='bddc',
                                       inverse='sparsecholesky')
+        elif solver == 'bddc_ams':
+            pre_bddc, _ = BDDCWithAMSCoarse(a, fes, self.mesh)
 
         converged = False
         ams = None
         full_build_iterations = None
         history = []
-        if solver == 'ams':
-            free_dof_mask = np.fromiter(
-                fes.FreeDofs(), dtype=np.bool_, count=int(fes.ndof))
-            linear_residual = r.CreateVector()
+        free_dof_mask = np.array(fes.FreeDofs(), dtype=bool)
         for it in range(maxiter):
             E0 = a.Energy(sol.vec)
 
             a.AssembleLinearization(sol.vec)
             a.Apply(sol.vec, au)
             r.data = -au
+            row = {}
 
             if solver == 'ams':
                 ams, full_build_iterations, row = self._solve_nonlinear_ams_step(
                     a.mat, fes, gauge_coeff, ams, full_build_iterations, history,
                     r, w, 1e-10, ams_solve_context)
-                linear_residual.data = r - a.mat * w
-                row['linear_relative_residual'] = _relative_residual_on_free_dofs(
-                    linear_residual.FV().NumPy(), r.FV().NumPy(), free_dof_mask)
-                row['iteration'] = it + 1
-                history.append(row)
-            elif solver == 'bddc':
+            elif solver in ('bddc', 'bddc_ams'):
+                if solver == 'bddc_ams':
+                    CheckBDDCAMSApplication(pre_bddc.mat, r, free_dof_mask)
                 inv = CGSolver(mat=a.mat, pre=pre_bddc.mat,
-                               maxiter=2000, tol=1e-10,
+                               maxiter=2000, tol=1e-12 if solver == 'bddc_ams' else 1e-10,
                                printrates=False)
                 w.data = inv * r
             else:
                 inv = a.mat.Inverse(fes.FreeDofs(),
                                     inverse=DirectInverseType(solver))
                 w.data = inv * r
-                _check_direct_solve(a.mat, fes, r, w, "vector-potential Newton step")
 
             err = InnerProduct(w, r)
-            if solver == 'ams':
-                row['newton_decrement'] = float(err)
+            row.update(
+                iteration=it + 1,
+                linear_relative_residual=_linear_relative_residual(
+                    a.mat, r, w, free_dof_mask, f"vector-potential Newton step {it + 1}"),
+                newton_decrement=float(err),
+            )
+            history.append(row)
             if verbose:
                 print(f"   Newton {it}: err = {err:.2e}, "
                       f"E = {E0:.6e}")
@@ -879,11 +885,10 @@ class VectorPotentialSolver:
                 {self._kelvin_region: self._build_nu_cf()}, default=nu_total)
         self._H_cf = nu_total * B_cf
 
-        if solver == 'ams':
-            self._last_nonlinear_stats = {
-                'solver': solver, 'converged': converged, 'iterations': len(history),
-                'tolerance': float(tol), 'history': history,
-            }
+        self._last_nonlinear_stats = {
+            'solver': solver, 'converged': converged, 'iterations': len(history),
+            'tolerance': float(tol), 'history': history,
+        }
         return sol
 
     def _solve_nonlinear_newton_p1(self, bh_data, *, dirichlet='default', current_cf=None,
@@ -967,7 +972,7 @@ class VectorPotentialSolver:
         verbose : bool
             Print iteration progress.
         solver : str
-            'auto', 'ams', 'bddc', 'sparsecholesky', or 'direct'.
+            'auto', 'ams', 'bddc', 'bddc_ams', 'sparsecholesky', or 'direct'.
         eps : float
             Dimensionless gauge regularization strength in physical regions.
         kelvin_eps : float, optional
@@ -1091,7 +1096,7 @@ class VectorPotentialSolver:
         solver = self._select_solver(fes.ndof, solver)
 
         if verbose:
-            solver_names = {'ams': 'AMS+CG', 'bddc': 'BDDC+CG',
+            solver_names = {'ams': 'AMS+CG', 'bddc': 'BDDC+CG', 'bddc_ams': 'BDDC+AMS+CG',
                             'direct': 'SparseCholesky', 'sparsecholesky': 'SparseCholesky'}
             print(f"  Picard iteration (solver: {solver_names.get(solver, solver)}):")
 
@@ -1120,6 +1125,8 @@ class VectorPotentialSolver:
 
             if solver == 'bddc':
                 pre_bddc = Preconditioner(a, 'bddc')
+            elif solver == 'bddc_ams':
+                pre_bddc, _ = BDDCWithAMSCoarse(a, fes, self.mesh)
 
             a.Assemble()
             f.Assemble()
@@ -1128,34 +1135,22 @@ class VectorPotentialSolver:
                 ams, full_build_iterations, ams_row = self._solve_nonlinear_ams_step(
                     a.mat, fes, physical_gauge_coeff, ams, full_build_iterations,
                     history, f.vec, A_gf.vec, 1e-8, ams_solve_context)
-            elif solver == 'bddc':
+            elif solver in ('bddc', 'bddc_ams'):
                 from ngsolve.krylovspace import CGSolver
+                if solver == 'bddc_ams':
+                    CheckBDDCAMSApplication(pre_bddc.mat, f.vec, free_dof_mask)
                 inv = CGSolver(a.mat, pre_bddc.mat, maxiter=2000,
-                               tol=1e-8, printrates=False)
+                               tol=1e-12 if solver == 'bddc_ams' else 1e-8, printrates=False)
                 A_gf.vec.data = inv * f.vec
             else:
                 A_gf.vec.data = a.mat.Inverse(
                     fes.FreeDofs(), inverse=DirectInverseType(solver)) * f.vec
 
-            linear_residual = f.vec.CreateVector()
-            linear_residual.data = f.vec - a.mat * A_gf.vec
-            linear_relative_residual = _relative_residual_on_free_dofs(
-                linear_residual.FV().NumPy(), f.vec.FV().NumPy(),
-                free_dof_mask)
+            linear_relative_residual = _linear_relative_residual(
+                a.mat, f.vec, A_gf.vec, free_dof_mask, f"reduced-A Picard step {it + 1}")
             maximum_linear_relative_residual = max(
                 maximum_linear_relative_residual, linear_relative_residual
             )
-            if not np.isfinite(linear_relative_residual):
-                raise RuntimeError(
-                    "reduced-A linear solve produced a non-finite residual "
-                    f"at Picard iteration {it}"
-                )
-            if linear_relative_residual > 1.0e-4:
-                raise RuntimeError(
-                    "reduced-A linear solve failed its relative-residual "
-                    f"contract at Picard iteration {it}: "
-                    f"{linear_relative_residual:.6e}"
-                )
 
             # B_total = B_s + curl(A_r)
             B_total_cf = self._B_source_cf + curl(A_gf)
@@ -1180,9 +1175,10 @@ class VectorPotentialSolver:
             if nu_target.size:
                 accelerator.lower = min(accelerator.lower, float(np.min(nu_target)))
                 accelerator.upper = max(accelerator.upper, float(np.max(nu_target)))
-            entry = {"iteration": int(it + 1)}
+            entry = {"iteration": it + 1,
+                     "linear_relative_residual": linear_relative_residual}
             if solver == 'ams':
-                entry.update(ams_row, linear_relative_residual=linear_relative_residual)
+                entry.update(ams_row)
             if observation is not None:
                 observed_field = np.asarray(
                     [[float(value) for value in B_total_cf(self.mesh(*point))]
@@ -1305,7 +1301,7 @@ class VectorPotentialSolver:
         verbose : bool
             Print iteration progress.
         solver : str
-            'auto', 'ams', 'bddc', 'sparsecholesky', or 'direct'.
+            'auto', 'ams', 'bddc', 'bddc_ams', 'sparsecholesky', or 'direct'.
         relax : float
             Under-relaxation for R update (0.0 = full step, 0.5 = half).
         """
@@ -1366,7 +1362,8 @@ class VectorPotentialSolver:
 
         # Bilinear form: CONSTANT LHS (assembled once)
         eps = 1e-10
-        a = BilinearForm(fes)
+        # The fixed scalar-reluctivity curl-curl and mass terms are symmetric.
+        a = BilinearForm(fes, symmetric=solver == 'bddc_ams')
         for mat in iron_mats:
             a += nu_alpha * InnerProduct(curl(A_trial), curl(v)) * dx(mat)
         for mat in air_mats:
@@ -1377,6 +1374,12 @@ class VectorPotentialSolver:
         pre_bddc = None
         if solver_type == 'bddc':
             pre_bddc = Preconditioner(a, 'bddc')
+        elif solver_type == 'bddc_ams':
+            # The fixed hysteresis gauge can be smaller than roundoff in
+            # the wirebasket curl-curl block. Stabilize only the AMS
+            # surrogate; the assembled operator and residual stay exact.
+            pre_bddc, _ = BDDCWithAMSCoarse(
+                a, fes, self.mesh, coarse_shift=DEFAULT_GAUGE_EPSILON)
         a.Assemble()
 
         nel = len(list(self.mesh.Elements(VOL)))
@@ -1389,6 +1392,8 @@ class VectorPotentialSolver:
         B_old = np.zeros(len(iron_els))
 
         converged = False
+        history = []
+        free_dof_mask = np.array(fes.FreeDofs(), dtype=bool)
         for iteration in range(maxiter):
             # RHS: contrast + polarization residual
             f = LinearForm(fes)
@@ -1407,15 +1412,22 @@ class VectorPotentialSolver:
                     inv = CGSolver(a.mat, pre, maxiter=2000, tol=1e-10,
                                    printrates=False)
                     A_gf.vec.data = inv * f.vec
-            elif solver_type == 'bddc':
+            elif solver_type in ('bddc', 'bddc_ams'):
                 from ngsolve.krylovspace import CGSolver
+                if solver_type == 'bddc_ams':
+                    CheckBDDCAMSApplication(pre_bddc.mat, f.vec, free_dof_mask)
                 inv = CGSolver(a.mat, pre_bddc.mat, maxiter=2000,
-                               tol=1e-10, printrates=False)
+                               tol=1e-12 if solver_type == 'bddc_ams' else 1e-10, printrates=False)
                 A_gf.vec.data = inv * f.vec
             else:
                 A_gf.vec.data = a.mat.Inverse(
                     fes.FreeDofs(), inverse=DirectInverseType(solver_type)) * f.vec
-                _check_direct_solve(a.mat, fes, f.vec, A_gf.vec, "hysteresis Picard solve")
+            history.append({
+                "iteration": iteration + 1,
+                "linear_relative_residual": _linear_relative_residual(
+                    a.mat, f.vec, A_gf.vec, free_dof_mask,
+                    f"hysteresis Picard step {iteration + 1}"),
+            })
 
             # B = B_s + curl(A_r) at centroids
             B_total_cf = self._B_source_cf + curl(A_gf)
@@ -1479,6 +1491,10 @@ class VectorPotentialSolver:
             for h in handles:
                 h.CommitState()
 
+        self._last_nonlinear_stats = {
+            'solver': solver_type, 'converged': converged, 'iterations': len(history),
+            'tolerance': float(tol), 'history': history,
+        }
         # Store results
         self._A_gf = A_gf
         B_cf = self._B_source_cf + curl(A_gf)
