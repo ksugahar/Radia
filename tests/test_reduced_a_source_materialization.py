@@ -99,7 +99,10 @@ def test_newton_source_cache_matches_uncached(kelvin, monkeypatch, capsys):
         expected = uncached[label]
         relative_error = np.linalg.norm(actual - expected) / np.linalg.norm(expected)
         print(f"{label} relative error={relative_error:.3e}")
-        assert relative_error <= 1e-10, (label, relative_error, 1e-10)
+        # The raw A vector keeps the regularized gauge component, which moves
+        # by about 1e-10 between runs; the probed B fields stay near 1e-15.
+        limit = 1e-9 if label == "A" else 1e-10
+        assert relative_error <= limit, (label, relative_error, limit)
 
 
 @pytest.mark.parametrize("kelvin", [False, True])
