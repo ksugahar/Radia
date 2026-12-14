@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fin BEM PRIMA limits Galerkin pivot requests before switching poorly compressing blocks to exact dense assembly.
+
 - Reduced-A Newton samples the source once at the iron quadrature points on physical and Kelvin meshes.
 
 - The CPU wheel tests now cover native result buffers, solve cache structure and round magnet builders.
