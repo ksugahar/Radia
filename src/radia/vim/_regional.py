@@ -6,6 +6,12 @@ from scipy.sparse import csr_matrix
 
 from radia.ngsolve_sparse import RealSparseMatrixType
 
+
+def _csr(matrix):
+    rows, columns, values = matrix.COO()
+    return csr_matrix((values, (rows, columns)), shape=(matrix.height, matrix.width))
+
+
 class _RegionalCoordinates:
     """Identify broken BDM1 trace coefficients inside each constitutive region."""
 
@@ -34,8 +40,6 @@ class _RegionalCoordinates:
         return free
 
     def project_matrix(self, matrix):
-        from ._eddy_current import _csr
-
         projected = (self.restrict @ _csr(matrix) @ self.lift).tocoo()
         return RealSparseMatrixType().CreateFromCOO(
             projected.row.tolist(), projected.col.tolist(), projected.data.tolist(), self.ndof, self.ndof)

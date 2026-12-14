@@ -208,10 +208,6 @@ from ._slab_eddy import (  # noqa: F401  (exact 1-D HDiv-MMM/HCurl-eddy validati
     SlabSurfaceModel,
     SolveParallelSlabReduced,
 )
-from ._transient import (  # noqa: F401  (fixed-step HDiv transient driver)
-    SaveTransientArtifact,
-    PrepareHDivTransientEddy,
-)
 
 
 def ChargeGram(*args, **kwargs):
@@ -360,7 +356,5 @@ __all__ = [
     "ConductiveSlab", "ParallelSlabExactResponse",
     "SlabSurfaceModel", "SolveParallelSlabReduced",
     "RefineParallelSlabReduced",
-    "PrepareHDivTransientEddy",
-    "SaveTransientArtifact",
     "_nonlinear", "_vim", "_solve", "_radsolve", "_hysteresis",
 ]
