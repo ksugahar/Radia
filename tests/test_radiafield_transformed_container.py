@@ -33,8 +33,6 @@ import sys
 import numpy as np
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../src"))
-
 import radia
 
 REPO_SRC = os.path.abspath(os.path.join(os.path.dirname(__file__), "../src"))
@@ -89,7 +87,9 @@ def _run_subprocess(script):
 	env = dict(os.environ)
 	env["MKL_NUM_THREADS"] = "1"
 	env["OMP_NUM_THREADS"] = "1"
-	return subprocess.run([sys.executable, "-c", script],
+	if env.get("RADIA_TEST_INSTALLED_WHEEL") != "1":
+		script = f"import sys\nsys.path.insert(0, {REPO_SRC!r})\n" + script
+	return subprocess.run([sys.executable, "-I", "-c", script],
 	                      capture_output=True, text=True, timeout=600, env=env)
 
 
@@ -102,8 +102,6 @@ class TestBatchFldTransformedContainer:
 
 	def _validate_batch_fld_no_crash_and_matches_reference(self):
 		script = f"""
-import os, sys
-sys.path.insert(0, {REPO_SRC!r})
 import numpy as np
 import radia
 
@@ -178,8 +176,6 @@ class TestRadiaFieldCFTransformedContainer:
 	def test_linearform_assembly_and_pointwise_match(self):
 		pytest.importorskip("ngsolve")
 		script = f"""
-import os, sys
-sys.path.insert(0, {REPO_SRC!r})
 import numpy as np
 import radia
 from ngsolve import H1, LinearForm, Mesh, TaskManager, dx, grad

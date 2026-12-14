@@ -82,14 +82,14 @@ def test_the_duffy_family_is_what_loses_definiteness(monkeypatch):
     so that comparison runs on one binary.
     """
     monkeypatch.setenv("RADIA_HDIV_HEX_MAX_ANISOTROPY", "1e9")
+    import os
     import subprocess
     import sys
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[2]
     script = (
-        "import sys, numpy as np, ngsolve as ng\n"
-        f"sys.path.insert(0, r'{root / 'src'}')\n"
+        "import numpy as np, ngsolve as ng\n"
         "from ngsolve.meshes import MakeStructured3DMesh\n"
         "from radia.vim._vim import _charge_basis_hex, build_charge_gram\n"
         "m = MakeStructured3DMesh(hexes=True, nx=1, ny=1, nz=1,"
@@ -101,7 +101,9 @@ def test_the_duffy_family_is_what_loses_definiteness(monkeypatch):
         "n = int(g.stats()['n_dof'])\n"
         "G = np.array([[g.entry(i, j) for j in range(n)] for i in range(n)])\n"
         "print(np.linalg.eigvalsh(0.5*(G+G.T))[0])\n")
-    out = subprocess.run([sys.executable, "-c", script], capture_output=True,
+    if os.environ.get("RADIA_TEST_INSTALLED_WHEEL") != "1":
+        script = f"import sys\nsys.path.insert(0, {str(root / 'src')!r})\n" + script
+    out = subprocess.run([sys.executable, "-I", "-c", script], capture_output=True,
                          text=True, encoding="utf-8", errors="replace",
                          cwd=str(root), check=False)
     assert out.returncode == 0, out.stderr
