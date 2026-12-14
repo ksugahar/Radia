@@ -117,10 +117,9 @@ def hdiv_sphere(radius, maxh, sigma, chi, cap, step, drives):
             basis = np.array([[cosine,sine,0.],[-sine,cosine,0.],[0.,0.,1.]])
             samples.append((position,basis))
     answer = []
-    for i, drive in enumerate(drives):
+    for drive in drives:
         field_a = (-.5*MU0*drive*ng.y, .5*MU0*drive*ng.x,0.)
-        result = owner.Advance((0.,0.,drive),field_a,MagneticFluxDensity=True,
-                               InputJump=i>0 and drive*drives[i-1]<0)
+        result = owner.Advance((0.,0.,drive),field_a,MagneticFluxDensity=True)
         answer.append(dict(steps=result["magnetic_iterations"],
                            relative_residual=result["magnetic_relative_residual"],
                            joule_w=result["joule_loss_w"],

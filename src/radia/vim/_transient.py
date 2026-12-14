@@ -215,7 +215,11 @@ class _HDivTransientEddy:
 
     def Advance(self, AppliedH, AppliedA, *, Tolerance=1e-6, MaxIterations=300,
                 InputJump=False, TangentReuse=True, MagneticFluxDensity=False):
-        """Advance by one fixed step from the accepted magnetization and flux."""
+        """Advance by one fixed step from the accepted magnetization and flux.
+
+        Strong changes in the eliminated magnetic load recenter the cone
+        path. InputJump can force recentring for a declared discontinuity.
+        """
 
         if not 0 < Tolerance <= RELATIVE_LIMIT or int(MaxIterations) != MaxIterations or MaxIterations < 1:
             raise ValueError("Invalid transient nonlinear tolerance or iteration limit")
@@ -298,6 +302,12 @@ class _HDivTransientEddy:
         free, _ = self._step_operator.Solve(rhs, tolerance=self._inner_tolerance)
         load = self._restrict(_load(self.MagneticSpace, applied_h))
         drive = load + self._c(free)
+        previous = self._energy.previous_rhs
+        # A large change can shift the active cones even if the old iterate
+        # is already at the cap. Recenter before solving that step.
+        if previous is not None and not jump:
+            scale = max(np.linalg.norm(previous), np.linalg.norm(drive))
+            jump = np.linalg.norm(drive - previous) > .25 * scale
         m, iterations, _ = self._energy.solve(
             self._body, drive, tolerance * .5, maxit, self._m, input_jump=jump,
             tangent_reuse=reuse)
