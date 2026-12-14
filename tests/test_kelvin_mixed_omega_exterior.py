@@ -25,7 +25,7 @@ COIL_RADIUS = 0.60
 COIL_CURRENT = 1000.0
 
 
-def _kelvin_mesh(maxh=0.26):
+def _kelvin_mesh(maxh=0.35):
     """Iron ball, reduced air shell, and the offset Kelvin exterior sphere."""
     from netgen.occ import Sphere, Pnt, OCCGeometry, Glue
     from netgen.meshing import IdentificationType
@@ -33,7 +33,7 @@ def _kelvin_mesh(maxh=0.26):
 
     iron = Sphere(Pnt(0, 0, 0), IRON_RADIUS)
     iron.mat("iron")
-    iron.maxh = 0.10
+    iron.maxh = 0.16
     for face in iron.faces:
         face.name = "iron_air_interface"
     shell = Sphere(Pnt(0, 0, 0), RADIUS)
@@ -148,7 +148,7 @@ def default_solution():
 
 @pytest.fixture(scope="module")
 def fine_solution():
-    mesh = _kelvin_mesh(maxh=0.20)
+    mesh = _kelvin_mesh(maxh=0.28)
     coil = _coil()
     return mesh, coil, _readonly(_solve(mesh, coil, mu_r_iron=1.0))
 
