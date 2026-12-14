@@ -60,6 +60,7 @@ def test_source_error_grows_with_rm(res):
     assert errs[-1] > 20 * errs[0]
 
 
+@pytest.mark.serial_cores
 def test_pod_krylov_accurate_across_all_rm(res):
     for r in res["rows"]:
         assert r["pod_krylov_F_err"] < 1e-2, (r["Rm"], r["pod_krylov_F_err"])

@@ -2,7 +2,10 @@
 import subprocess
 import sys
 
+import pytest
 
+
+@pytest.mark.serial_cores
 def test_internal_setup_workers_and_update():
     import radia.sparsesolv_ngsolve as native
     script = r'''

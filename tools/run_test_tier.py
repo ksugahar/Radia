@@ -10,7 +10,10 @@ import os
 import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ET
+from contextlib import nullcontext
 from pathlib import Path, PurePosixPath
+from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "tests" / "test_tier_manifest.json"
@@ -28,9 +31,16 @@ CPU_RELEASE_DESELECTION = (
 )
 
 
+def pytest_addoption(parser):
+    parser.addoption("--radia-core-phase", choices=("xdist", "serial"))
+
+
 def pytest_configure(config):
     """Bind the exact manifest paths for one-pass directory collection."""
-    paths = json.loads(os.environ[TIER_FILES_ENV])
+    paths = os.environ.get(TIER_FILES_ENV)
+    if paths is None:
+        return
+    paths = json.loads(paths)
     config._radia_tier_order = {ROOT / path: index for index, path in enumerate(paths)}
     config._radia_tier_directories = {
         directory for path in config._radia_tier_order for directory in path.parents
@@ -38,6 +48,8 @@ def pytest_configure(config):
 
 
 def pytest_ignore_collect(collection_path, config):
+    if not hasattr(config, "_radia_tier_order"):
+        return None
     if collection_path in config._radia_tier_order:
         # Preserve explicit file arguments' precedence over directory ignores.
         return False
@@ -47,8 +59,18 @@ def pytest_ignore_collect(collection_path, config):
 
 
 def pytest_collection_modifyitems(config, items):
-    """Start the selected files in manifest order and preserve order within each."""
-    items.sort(key=lambda item: config._radia_tier_order[item.path])
+    """Partition selected tests and preserve manifest file order."""
+    phase = config.getoption("--radia-core-phase")
+    if phase:
+        keep, deselected = [], []
+        for item in items:
+            marked = item.get_closest_marker("serial_cores") is not None
+            (keep if marked == (phase == "serial") else deselected).append(item)
+        if deselected:
+            items[:] = keep
+            config.hook.pytest_deselected(items=deselected)
+    if hasattr(config, "_radia_tier_order"):
+        items.sort(key=lambda item: config._radia_tier_order[item.path])
 
 
 def read_tier_data(path):
@@ -142,6 +164,60 @@ def check_light_selection(paths):
         raise ValueError(f"selected light tests outside audited alternatives: {sorted(set(paths) - permitted)}")
 
 
+def merge_junit(reports, output):
+    root = ET.parse(reports[0]).getroot()
+    suite = root.find("testsuite")
+    # Import-time skips are reported during both collections, before pytest
+    # can apply the marker filter. Count each skipped module once.
+    skip_xpath = "./testcase/skipped[@message='collection skipped']/.."
+    collected_skips = {case.attrib["name"] for case in suite.findall(skip_xpath)}
+    for report in reports[1:]:
+        other = ET.parse(report).getroot().find("testsuite")
+        duplicates = [case for case in other.findall(skip_xpath)
+                      if case.attrib["name"] in collected_skips]
+        for case in duplicates:
+            other.remove(case)
+        suite.extend(other)
+        for key in ("tests", "failures", "errors", "skipped"):
+            total = int(suite.attrib[key]) + int(other.attrib[key])
+            if key in ("tests", "skipped"):
+                total -= len(duplicates)
+            suite.set(key, str(total))
+        suite.set("time", f"{float(suite.attrib['time']) + float(other.attrib['time']):.3f}")
+    ET.ElementTree(root).write(output, encoding="utf-8", xml_declaration=True)
+
+
+def run_parallel(command, environment, workers, distribution, junitxml):
+    # Use the same manifest, exclusions and thread settings for both phases.
+    # Only the pool may run unmarked tests, even if the serial phase is empty.
+    phases = (
+        ("xdist", ["-n", str(workers),
+                   "--dist", distribution, "--no-loadscope-reorder"]),
+        ("serial", ["-n", "0"]),
+    )
+    report_dir = TemporaryDirectory(dir=junitxml.parent) if junitxml else nullcontext()
+    with report_dir as directory:
+        codes = []
+        reports = []
+        for name, options in phases:
+            phase_command = command + [f"--radia-core-phase={name}", *options]
+            if directory:
+                report = Path(directory) / f"{name}.xml"
+                phase_command.append(f"--junitxml={report}")
+            print(f"Radia test phase: {name}", flush=True)
+            code = subprocess.run(phase_command, cwd=ROOT, env=environment).returncode
+            codes.append(code)
+            if directory and (report.is_file() or code in (0, 5)):
+                reports.append(report)
+            if code not in (0, 1, 5):
+                break
+        if reports:
+            merge_junit(reports, junitxml)
+    # Pytest returns 5 when a phase selects no tests. The whole tier still
+    # fails if both phases were empty.
+    return next((code for code in codes if code not in (0, 5)), min(codes))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", default="fast-contracts")
@@ -222,6 +298,8 @@ def main(argv: list[str] | None = None) -> int:
         command = [sys.executable, "-m", "pytest", *roots, "-p", "run_test_tier"]
     else:
         command = [sys.executable, "-m", "pytest", *paths]
+        if parallel:
+            command.extend(("-p", "run_test_tier"))
     command.extend(f"--ignore={path}" for path in ignore_paths)
     if args.profile == "cpu-release":
         command.append(CPU_RELEASE_DESELECTION)
@@ -233,18 +311,18 @@ def main(argv: list[str] | None = None) -> int:
         command.append("-q")
     if args.junitxml:
         args.junitxml.parent.mkdir(parents=True, exist_ok=True)
-        command.append(f"--junitxml={args.junitxml}")
+        if not parallel:
+            command.append(f"--junitxml={args.junitxml}")
     if not args.collect_only:
         command.extend(("--durations=10", "--durations-min=0.25"))
 
     print(f"Radia test tier {args.profile}: {len(paths)} files", flush=True)
     started = time.monotonic()
     environment = dict(os.environ)
+    environment.pop(TIER_FILES_ENV, None)
     if parallel:
         # The manifest can start expensive files first, even when they have
         # few test cases. Keep xdist's file-level fixture grouping.
-        command.extend(("-n", str(args.workers), "--dist", args.distribution,
-                        "--no-loadscope-reorder"))
         # Set these before pytest imports any numerical libraries. Workers and
         # their subprocesses inherit the limits, including during collection.
         environment.update(OMP_NUM_THREADS="1", MKL_NUM_THREADS="1",
@@ -254,12 +332,15 @@ def main(argv: list[str] | None = None) -> int:
         command.extend(("-p", "solver_pr_selection"))
     if discover:
         environment[TIER_FILES_ENV] = json.dumps(paths, separators=(",", ":"))
-    if discover or prune_solver_pr or args.profile == "repo-contracts":
+    if parallel or prune_solver_pr or args.profile == "repo-contracts":
         environment["PYTHONPATH"] = str(ROOT / "tools") + os.pathsep + environment.get("PYTHONPATH", "")
-    result = subprocess.run(command, cwd=ROOT, env=environment)
+    if parallel:
+        returncode = run_parallel(command, environment, args.workers, args.distribution, args.junitxml)
+    else:
+        returncode = subprocess.run(command, cwd=ROOT, env=environment).returncode
     elapsed = time.monotonic() - started
     print(f"Radia test tier {args.profile}: elapsed={elapsed:.2f}s", flush=True)
-    if result.returncode == 0 and not args.collect_only and budget is not None:
+    if returncode == 0 and not args.collect_only and budget is not None:
         if elapsed > budget:
             print(
                 f"test-tier budget exceeded: {args.profile} took {elapsed:.2f}s "
@@ -267,7 +348,7 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
             return 1
-    return result.returncode
+    return returncode
 
 
 def read_previous_manifest(ref: str) -> dict | None:

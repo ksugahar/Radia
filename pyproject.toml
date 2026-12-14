@@ -200,6 +200,7 @@ markers = [
     "comprehensive: Comprehensive test suite",
     "advanced: Advanced features and edge cases",
     "performance: Performance and scaling tests",
+    "serial_cores: Requires exclusive scheduling within its pytest tier",
     "slow: Tests that take more than 10 seconds",
     "golden: Golden/reference tests separated from the ordinary CI gate",
     "benchmark: Performance benchmarks (not run by default)",
