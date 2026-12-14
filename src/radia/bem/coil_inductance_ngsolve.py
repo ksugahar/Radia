@@ -557,10 +557,10 @@ def _build_hdiv_hmatrix(operator, coords, aca_eps):
 
     manager = _radia_pybind.HACApKBEMManager._from_real_galerkin(
         np.ascontiguousarray(coords), operator.CalcSubMatrixCapsule())
-    # An ACA pivot requests another Galerkin row and column. Promote
+    # Limit Galerkin row and column requests on blocks that compress poorly. Promote
     # blocks that exhaust the rank budget to exact batched dense assembly,
     # leaving the ACA tolerance unchanged for blocks that converge.
-    if not manager.BuildHMatrix(aca_eps=aca_eps, max_rank=64):
+    if not manager.BuildHMatrix(aca_eps=aca_eps, max_rank=16):
         raise RuntimeError("HACApK could not assemble the Galerkin operator")
 
     def matvec(vector):
