@@ -55,6 +55,17 @@ def require_radia_source(source: str, module_path, checkout_src) -> dict:
         dist = metadata.distribution("radia")
     except metadata.PackageNotFoundError as exc:
         raise RuntimeError("No installed Radia distribution metadata was found") from exc
+    if not dist.read_text("WHEEL"):
+        # A wheel build leaves checkout egg-info that can win the metadata
+        # lookup even when Python loaded the package from site-packages.
+        wheels = [
+            candidate
+            for candidate in metadata.distributions(name="radia", path=[str(module.parent.parent)])
+            if candidate.read_text("WHEEL")
+        ]
+        if len(wheels) != 1:
+            raise RuntimeError("The Radia distribution has no unambiguous WHEEL metadata")
+        dist = wheels[0]
     direct_url_text = dist.read_text("direct_url.json")
     if direct_url_text:
         direct_url = json.loads(direct_url_text)
@@ -62,9 +73,6 @@ def require_radia_source(source: str, module_path, checkout_src) -> dict:
             raise RuntimeError(
                 "--radia-source installed requires a non-editable Radia wheel; "
                 f"the installed distribution is editable ({module})")
-    if not dist.read_text("WHEEL"):
-        raise RuntimeError("The Radia distribution has no WHEEL metadata")
-
     # A different editable tree or PYTHONPATH entry can shadow a genuine wheel.
     # Match the imported module to the distribution's recorded file, not merely
     # to a directory outside this runner's checkout.
