@@ -21,6 +21,7 @@ leaves retain P2 geometry and integrate the BDM1/BDM2 charge polynomial directly
 import radia
 import hashlib
 import time
+from itertools import combinations
 
 import numpy as np
 
@@ -274,18 +275,51 @@ def _mapped_vector_values(value, mapped_rule, count, label):
 def _target_adaptive_integration_order(
     mesh,
     element,
+    transformation,
     target_points,
     minimum_order,
     maximum_order,
 ):
     """Choose a conservative even-order increment from source/target clearance."""
-    vertices = np.asarray(
-        [mesh[vertex].point for vertex in element.vertices], dtype=float
-    )
+    if mesh.deformation is not None:
+        raise NotImplementedError(
+            "Target-adaptive vector potential requires an undeformed source mesh"
+        )
+    if transformation.curved:
+        import ngsolve as ng
+
+        if element.type != ng.ET.TET or mesh.GetCurveOrder() != 2:
+            raise NotImplementedError(
+                "Target-adaptive vector potential supports curved geometry only "
+                "for quadratic tetrahedra"
+            )
+        reference_vertices = np.asarray(_TET_REFERENCE_SAMPLES[:4])
+        edges = np.asarray(list(combinations(range(4), 2)))
+        midpoints = reference_vertices[edges].mean(axis=1)
+        rule = ng.IntegrationRule(
+            list(map(tuple, np.vstack((reference_vertices, midpoints)))),
+            [1.0] * 10,
+        )
+        nodes = _mapped_vector_values(
+            ng.CF((ng.x, ng.y, ng.z)), transformation(rule), len(rule),
+            "mapped quadratic tetrahedron nodes",
+        )
+        vertices = nodes[:4]
+        # A quadratic simplex lies in the convex hull of its Bernstein
+        # coefficients. Its Lagrange edge midpoints need not bound the image.
+        edge_controls = 2.0 * nodes[4:] - vertices[edges].mean(axis=1)
+        support = np.vstack((vertices, edge_controls))
+    else:
+        vertices = np.asarray(
+            [mesh[vertex].point for vertex in element.vertices], dtype=float
+        )
+        support = vertices
     center = np.mean(vertices, axis=0)
     radius = float(
-        np.max(np.linalg.norm(vertices - center, axis=1), initial=0.0)
+        np.max(np.linalg.norm(support - center, axis=1), initial=0.0)
     )
+    if not np.isfinite(radius):
+        raise RuntimeError("Target-adaptive vector potential has a non-finite source radius")
     if radius <= 0.0:
         return int(maximum_order)
     clearance = max(
@@ -543,8 +577,10 @@ def vector_potential_coefficient_from_solution(
 
     Passing ``target_points_m`` together with ``maximum_integration_order``
     activates conservative target-adaptive quadrature.  Each source element
-    is assigned an even order increment from the clearance between its vertex
-    bounding sphere and the supplied beam-volume points.  Elements within the
+    is assigned an even order increment from the clearance between its
+    bounding sphere and the supplied beam-volume points. The sphere encloses
+    the vertices for straight elements and the quadratic Bernstein control
+    points for curved tetrahedra. Targets within the
     conservative sphere receive the maximum order; the order drops by two for
     every factor-of-two increase in clearance and never falls below
     ``integration_order``.  Supply the full loft-chain vertex cloud, not only
@@ -678,12 +714,14 @@ def vector_potential_coefficient_from_solution(
     integrated_volume = 0.0
     order_histogram = {}
     for element in mesh.Elements(ng.VOL):
+        transformation = mesh.GetTrafo(element)
         element_order = (
             order
             if targets is None
             else _target_adaptive_integration_order(
                 mesh,
                 element,
+                transformation,
                 targets,
                 order,
                 maximum_order,
@@ -695,7 +733,6 @@ def vector_potential_coefficient_from_solution(
         if rule is None:
             rule = ng.IntegrationRule(element.type, element_order)
             rules[rule_key] = rule
-        transformation = mesh.GetTrafo(element)
         mapped = transformation(rule)
         count = len(rule)
         points = _mapped_vector_values(
