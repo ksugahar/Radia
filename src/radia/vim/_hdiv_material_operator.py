@@ -200,6 +200,7 @@ class _HDivConeBody:
 
     def __init__(self, space, matrix, demag, cg_tol, cg_maxit, *, projected_load=None):
         self.fes = space
+        self._solve_space = space
         self.ndof = space.ndof
         self.apply_demag = demag
         self.geometry_mass = matrix

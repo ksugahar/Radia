@@ -395,7 +395,8 @@ are available for energy Newton.
 
 Adjacent materials with different laws have independent magnetization normal
 traces on affine order-one tetrahedra. The demagnetization operator includes
-their interface charge. Adjacent materials with the same law share their normal
+their interface charge. Planar solves include the corresponding edge charges
+on straight meshes. Adjacent materials with the same law share their normal
 traces.
 
 For flat pure-hex `.vol` meshes, the BDM1/BDM2 charge-basis path follows the
