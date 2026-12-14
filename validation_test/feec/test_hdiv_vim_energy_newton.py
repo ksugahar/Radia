@@ -188,10 +188,14 @@ def test_energy_newton_jacobi_inner_preconditioner_deep_saturation():
                       preconditioner="jacobi",
                       newton_continuation=2, newton_tangent_reuse=True,
                       newton_inner_tol="auto")
-    rel = abs(tuned["M_avg"][2] - ref["M_avg"][2]) / max(abs(ref["M_avg"][2]), 1.0)
-    assert rel < 5e-4, (tuned["M_avg"], ref["M_avg"], rel)
+    stats = tuned["nonlinear_solve_stats"]
+    tolerance = stats["nonlinear_residual_tolerance"]
+    rel = np.linalg.norm(tuned["M_avg"] - ref["M_avg"]) / np.linalg.norm(ref["M_avg"])
+    assert rel <= tolerance, (tuned["M_avg"], ref["M_avg"], rel, tolerance)
     assert 0.95 * _MSAT < tuned["M_avg"][2] < 1.03 * _MSAT
-    assert tuned["nonlinear_solve_stats"]["nonlinear_inner_preconditioner"] == "jacobi"
+    assert stats["nonlinear_constraint_max_ratio"] <= 1.
+    assert stats["nonlinear_final_relative_residual"] <= tolerance
+    assert stats["nonlinear_inner_preconditioner"] == "jacobi"
 
 
 def test_energy_newton_jacobi_inner_preconditioner_multiregion_bh_dict():
