@@ -40,8 +40,7 @@ def test_chord_and_fresh_tangents_agree_through_reversal():
     owners = [PrepareHDivTransientEddy(mesh, materials, TimeStep=.2, Backend="cpu") for _ in range(2)]
     for amplitude in (1., 5., 5.001, -5.):
         field_a = (-radia.MU0 * amplitude * ng.y, radia.MU0 * amplitude * ng.x, 0.)
-        left, right = [owner.Advance((0., 0., amplitude), field_a, TangentReuse=reuse,
-                                     InputJump=amplitude < 0)
+        left, right = [owner.Advance((0., 0., amplitude), field_a, TangentReuse=reuse)
                        for owner, reuse in zip(owners, (True, False))]
         np.testing.assert_allclose(left["m"], right["m"], atol=2e-6, rtol=5e-6)
         np.testing.assert_allclose(left["j"], right["j"], atol=2e-6, rtol=5e-6)
