@@ -256,6 +256,7 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "comprehensive: Comprehensive test suite")
     config.addinivalue_line("markers", "advanced: Advanced features and edge cases")
     config.addinivalue_line("markers", "performance: Performance and scaling tests")
+    config.addinivalue_line("markers", "serial_cores: Requires exclusive scheduling within its pytest tier")
     config.addinivalue_line("markers", "slow: Tests that take more than 10 seconds")
     config.addinivalue_line("markers", "golden: Golden/reference tests separated from the simple CI gate")
     config.addinivalue_line("markers", "benchmark: Performance benchmarks")
