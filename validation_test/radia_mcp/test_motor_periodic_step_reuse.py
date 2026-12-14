@@ -110,7 +110,7 @@ def test_worker_gate_rejects_a_perturbed_solution(tmp_path, monkeypatch):
     def perturbed(self, rhs, x_prev=None):
         return original(self, rhs, x_prev=x_prev) + 1e-3
 
-    monkeypatch.setattr(solver_module.PeriodicStepReuseSolver, "step", perturbed)
+    monkeypatch.setattr(solver_module.PeriodicStepReuseSolver, "Step", perturbed)
     with pytest.raises(RuntimeError, match="independent true relative residual"):
         worker.run(_request(tmp_path))
     assert list(tmp_path.iterdir()) == [], "no artifact may be written"
