@@ -32,10 +32,12 @@ Comparison with ScalarPotentialSolver (Simkin):
 from contextlib import nullcontext
 import numpy as np
 from math import sqrt as msqrt
+from time import perf_counter
 
 MU_0 = 4 * np.pi * 1e-7
 DEFAULT_GAUGE_EPSILON = 1.0e-6
 LINEAR_RELATIVE_RESIDUAL_LIMIT = 1.0e-6
+_AMS_REBUILD_FACTOR = 2
 
 # Direct FE solves use NGSolve's native factorization, without a fallback.
 DIRECT_INVERSE_TYPE = "sparsecholesky"
@@ -885,6 +887,13 @@ class VectorPotentialSolver:
                                       inverse='sparsecholesky')
 
         converged = False
+        ams = None
+        full_build_iterations = None
+        history = []
+        if solver == 'ams':
+            free_dof_mask = np.fromiter(
+                fes.FreeDofs(), dtype=np.bool_, count=int(fes.ndof))
+            linear_residual = r.CreateVector()
         for it in range(maxiter):
             E0 = a.Energy(sol.vec)
 
@@ -893,13 +902,14 @@ class VectorPotentialSolver:
             r.data = -au
 
             if solver == 'ams':
-                pre = self._setup_ams_preconditioner(
-                    a.mat, fes, gauge_coeff)
-                with ams_solve_context():
-                    inv = CGSolver(mat=a.mat, pre=pre,
-                                   maxiter=2000, tol=1e-10,
-                                   printrates=False)
-                    w.data = inv * r
+                ams, full_build_iterations, row = self._solve_nonlinear_ams_step(
+                    a.mat, fes, gauge_coeff, ams, full_build_iterations, history,
+                    r, w, 1e-10, ams_solve_context)
+                linear_residual.data = r - a.mat * w
+                row['linear_relative_residual'] = _relative_residual_on_free_dofs(
+                    linear_residual.FV().NumPy(), r.FV().NumPy(), free_dof_mask)
+                row['iteration'] = it + 1
+                history.append(row)
             elif solver == 'bddc':
                 inv = CGSolver(mat=a.mat, pre=pre_bddc.mat,
                                maxiter=2000, tol=1e-10,
@@ -912,6 +922,8 @@ class VectorPotentialSolver:
                 _check_direct_solve(a.mat, fes, r, w, "vector-potential Newton step")
 
             err = InnerProduct(w, r)
+            if solver == 'ams':
+                row['newton_decrement'] = float(err)
             if verbose:
                 print(f"   Newton {it}: err = {err:.2e}, "
                       f"E = {E0:.6e}")
@@ -954,6 +966,11 @@ class VectorPotentialSolver:
                 {self._kelvin_region: self._build_nu_cf()}, default=nu_total)
         self._H_cf = nu_total * B_cf
 
+        if solver == 'ams':
+            self._last_nonlinear_stats = {
+                'solver': solver, 'converged': converged, 'iterations': len(history),
+                'tolerance': float(tol), 'history': history,
+            }
         return sol
 
     def _solve_nonlinear_newton_p1(self, bh_data, *, dirichlet='default', current_cf=None,
@@ -1165,6 +1182,8 @@ class VectorPotentialSolver:
                             'direct': 'SparseCholesky', 'sparsecholesky': 'SparseCholesky'}
             print(f"  Picard iteration (solver: {solver_names.get(solver, solver)}):")
 
+        ams = None
+        full_build_iterations = None
         for it in range(maxiter):
             iterations = it + 1
             # Assemble: nu * curl(A) . curl(v) + eps * A . v
@@ -1193,13 +1212,9 @@ class VectorPotentialSolver:
             f.Assemble()
 
             if solver == 'ams':
-                from ngsolve.krylovspace import CGSolver
-                pre = self._setup_ams_preconditioner(
-                    a.mat, fes, physical_gauge_coeff)
-                with ams_solve_context():
-                    inv = CGSolver(a.mat, pre, maxiter=2000, tol=1e-8,
-                                   printrates=False)
-                    A_gf.vec.data = inv * f.vec
+                ams, full_build_iterations, ams_row = self._solve_nonlinear_ams_step(
+                    a.mat, fes, physical_gauge_coeff, ams, full_build_iterations,
+                    history, f.vec, A_gf.vec, 1e-8, ams_solve_context)
             elif solver == 'bddc':
                 from ngsolve.krylovspace import CGSolver
                 inv = CGSolver(a.mat, pre_bddc.mat, maxiter=2000,
@@ -1253,6 +1268,8 @@ class VectorPotentialSolver:
                 accelerator.lower = min(accelerator.lower, float(np.min(nu_target)))
                 accelerator.upper = max(accelerator.upper, float(np.max(nu_target)))
             entry = {"iteration": int(it + 1)}
+            if solver == 'ams':
+                entry.update(ams_row, linear_relative_residual=linear_relative_residual)
             if observation is not None:
                 observed_field = np.asarray(
                     [[float(value) for value in B_total_cf(self.mesh(*point))]
@@ -1778,7 +1795,37 @@ class VectorPotentialSolver:
             rows.tolist(), cols.tolist(), vals.tolist(), fes.ndof, h1.ndof)
         return matrix, int(h1.ndof)
 
-    def _setup_ams_preconditioner(self, a_mat, fes, h1_mass_coeff):
+    def _solve_nonlinear_ams_step(
+            self, matrix, fes, mass_coeff, ams, full_build_iterations, history,
+            rhs, solution, tolerance, solve_context):
+        from ngsolve.krylovspace import CGSolver
+
+        start = perf_counter()
+        if ams is None:
+            kind = 'full'
+        elif history[-1]['cg_iterations'] > _AMS_REBUILD_FACTOR * full_build_iterations:
+            kind = 'rebuild'
+        else:
+            kind = 'update'
+
+        if kind == 'update':
+            ams.Update(matrix)
+        else:
+            ams = self._setup_ams_preconditioner(
+                matrix, fes, mass_coeff, reuse_hierarchy=True)
+        setup_s = perf_counter() - start
+        with solve_context():
+            inverse = CGSolver(matrix, ams, maxiter=2000, tol=tolerance, printrates=False)
+            solution.data = inverse * rhs
+        iterations = int(inverse.iterations)
+        if kind != 'update':
+            full_build_iterations = iterations
+        return ams, full_build_iterations, {
+            'ams_build_kind': kind, 'preconditioner_s': setup_s,
+            'cg_iterations': iterations,
+        }
+
+    def _setup_ams_preconditioner(self, a_mat, fes, h1_mass_coeff, *, reuse_hierarchy=False):
         """Set up the l1-Jacobi AMS preconditioner outside TaskManager.
 
         Parameters
@@ -1834,6 +1881,7 @@ class VectorPotentialSolver:
             num_smooth=opts['num_smooth'],
             cycle_type=1,
             print_level=0,
+            reuse_hierarchy=reuse_hierarchy,
         )
 
     def _select_solver(self, fes_ndof, solver):
