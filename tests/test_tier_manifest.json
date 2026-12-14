@@ -601,6 +601,8 @@
         "tests/feec/test_hdiv_vim_tet_image_dispatch.py",
         "tests/test_hdiv_cyclic_midplane.py",
         "tests/test_kelvin_mixed_omega_exterior.py",
+        "tests/test_vim_curved_gram_support.py",
+        "tests/test_vim_curved_target_clearance.py",
         "tests/test_vim_field_from_solution.py",
         "tests/test_hdiv_vim_multiregion_interface.py",
         "tests/feec/test_hdiv_vim_charge_sigma.py",
