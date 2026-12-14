@@ -2,6 +2,12 @@
  * See rad_hacapk_hdiv.h.  The build/matvec/stats lifecycle is inherited from RadHACApKBase;
  * this file supplies only the HDiv kernel hooks (coordinates = face centroids, entry = the
  * charge-cluster Coulomb sum N[i][j] = sum_a sum_b B[a][i] G[a][b] B[b][j]). */
+#if defined(__INTEL_LLVM_COMPILER) && !defined(_WIN32)
+// Intel fast math can discard rounding errors needed by the compensated sums.
+#pragma float_control(precise, on)
+#pragma clang fp contract(off)
+#endif
+
 #include "rad_hacapk_hdiv.h"
 #include "rad_hdiv_lattice_fft.h"
 #include "rad_parallel.h"

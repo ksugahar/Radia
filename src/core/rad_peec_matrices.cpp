@@ -6,6 +6,12 @@
  * Part of Radia project
  */
 
+#if defined(__INTEL_LLVM_COMPILER) && !defined(_WIN32)
+// Reciprocal box integrals need the same evaluation order for either input order.
+#pragma float_control(precise, on)
+#pragma clang fp contract(off)
+#endif
+
 #include "rad_peec_matrices.h"
 #include "rad_bicgstab.h"
 #include "peec_oriented_box.hpp"

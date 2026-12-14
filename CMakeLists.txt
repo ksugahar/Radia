@@ -888,16 +888,6 @@ foreach(target IN ITEMS radia_core _radia_pybind)
 
 endforeach()
 
-if(CMAKE_CXX_COMPILER_ID STREQUAL "IntelLLVM" AND NOT WIN32)
-	# Preserve rounded intermediates in compensated sums and the evaluation
-	# order in reciprocal box integrals. The PEEC source is shared by two targets.
-	set_property(SOURCE
-		"${CORE_DIR}/rad_hacapk_hdiv.cpp"
-		"${CORE_DIR}/rad_peec_matrices.cpp"
-		APPEND PROPERTY
-		COMPILE_OPTIONS -fp-model=precise -ffp-contract=off)
-endif()
-
 # Post-build: Copy to src/radia
 add_custom_command(TARGET _radia_pybind POST_BUILD
 	COMMAND ${CMAKE_COMMAND} -E copy_if_different
