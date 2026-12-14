@@ -14,6 +14,39 @@ def _stencil(radius):
     return [(radius*r,radius*z,r) for r in (.15,.3,.45,.6,.75)
             for z in (-.6,-.3,0.,.3,.6) if r*r+z*z < .8**2]
 
+def _core_bh_table(chi, cap):
+    h = (cap / chi) * np.array([0., .5, 1., 2., 20.])
+    return np.column_stack((h, MU0 * (h + np.minimum(chi * h, cap))))
+
+
+def _core_field_energy(norm2, chi, cap):
+    if cap is None:
+        return .5 * norm2 / (MU0 * (1. + chi))
+
+    # Share the constitutive data with HDiv. The reference still assembles and
+    # solves the independent A_phi weak form in B variables.
+    from radia.vim._nonlinear import _native_material_law
+
+    table = _core_bh_table(chi, cap)
+    cap = table[-1, 1] / MU0 - table[-1, 0]
+    law = _native_material_law(*table.T)
+    fractions = np.r_[np.linspace(0., 1., 1025), 1. - np.geomspace(1e-13, .1, 512)]
+    magnetization = cap * np.unique(fractions)
+    field = law.evaluate(magnetization)[:, 0]
+    flux = field + magnetization
+    if np.any(np.diff(flux) <= 0.):
+        raise ValueError("The reference requires monotone B along the HDiv inverse curve")
+    # Interpolate H as a function of B/mu0, then integrate the interpolant.
+    # Beyond the cap H increases with slope 1 in these scaled coordinates.
+    knots = np.r_[flux[0], flux, flux[-1]]
+    coefficients = np.r_[field, field[-1]]
+    energy = ng.BSpline(2, knots.tolist(), coefficients.tolist()).Integrate()
+    scaled_b = ng.sqrt(norm2 + (1e-16 * MU0)**2) / MU0
+    excess = scaled_b - float(flux[-1])
+    saturated = float(energy(float(flux[-1]))) + float(field[-1]) * excess + .5 * excess**2
+    return MU0 * ng.IfPos(excess, saturated, energy(scaled_b))
+
+
 def axisymmetric_sphere(radius, outer_radius, maxh, order, sigma, chi, cap, step, drives):
     """Solve A_phi=r*u on a meridian with a distant uniform-field boundary."""
     geo = SplineGeometry()
@@ -39,17 +72,14 @@ def axisymmetric_sphere(radius, outer_radius, maxh, order, sigma, chi, cap, step
     current, previous = ng.GridFunction(space), ng.GridFunction(space)
     b = ng.CF((-ng.x*ng.grad(u)[1], 2*u+ng.x*ng.grad(u)[0]))
     norm2 = ng.InnerProduct(b,b)
-    threshold = MU0 * cap * (1 + 1/chi)
-    babs = ng.sqrt(norm2 + (1e-16*threshold)**2)
-    excess = ng.IfPos(babs-threshold, babs-threshold, 0)
+    magnetic_energy = _core_field_energy(norm2, chi, cap)
     iron = ng.dx(definedon=mesh.Materials("sphere"))
     shell = ng.dx(definedon=mesh.Materials("shell"))
     air = ng.dx(definedon=mesh.Materials("vacuum"))
     measure = 2*math.pi*ng.x
     potential = ng.BilinearForm(space, symmetric=True)
     potential += ng.Variation(
-        (.5*norm2/(MU0*(1+chi)) + .5*chi/(MU0*(1+chi))*excess**2
-         + .5*sigma/step*ng.x**2*(u-previous)**2)*measure*iron)
+        (magnetic_energy + .5*sigma/step*ng.x**2*(u-previous)**2)*measure*iron)
     potential += ng.Variation(.25/MU0*norm2*measure*shell)
     potential += ng.Variation(.5/MU0*norm2*measure*air)
     free = space.FreeDofs()
@@ -104,8 +134,7 @@ def hdiv_sphere(radius, maxh, sigma, chi, cap, step, drives):
     shell = Sphere(Pnt(0,0,0),1.3*radius) - solid
     shell.mat("shell")
     mesh = ng.Mesh(OCCGeometry(Glue([solid,shell])).GenerateMesh(maxh=maxh))
-    h = np.array([0., cap/(2*chi), cap/chi, 2*cap/chi, 20*cap/chi])
-    table = np.column_stack((h,MU0*(h+np.minimum(chi*h,cap))))
+    table = 1. + chi if cap is None else _core_bh_table(chi, cap)
     owner = PrepareHDivTransientEddy(
         mesh, {"sphere":{"magnetic":table,"conductivity":sigma},
                "shell":{"magnetic":2.,"conductivity":0.}}, TimeStep=step, Backend="cpu")
