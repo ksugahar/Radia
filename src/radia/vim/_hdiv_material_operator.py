@@ -11,7 +11,7 @@ from ._field_batch import _create_field_evaluator
 from ._hdiv_projection import _assemble_initial_material_mass, _project
 from ._nonlinear import _EnergyMaterialQuadrature
 from ._planar_energy import _PlanarEnergy
-from ._solve import _h_solve_mass_riesz
+from ._solve import _h_solve_auto_prec, _h_solve_mass_riesz
 from ._vim import DemagOperator
 from ._vim2d import _PlanarDemagBody
 
@@ -196,8 +196,9 @@ class _HDivConeBody:
     """Adapt the shared certified sparsecholesky-PCG action to 3D."""
 
     _solve_mass_preconditioned_tangent = _PlanarDemagBody._solve_mass_preconditioned_tangent
+    _factor_tangent = _PlanarDemagBody._factor_tangent
 
-    def __init__(self, space, matrix, demag, cg_tol, cg_maxit):
+    def __init__(self, space, matrix, demag, cg_tol, cg_maxit, *, projected_load=None):
         self.fes = space
         self.ndof = space.ndof
         self.apply_demag = demag
@@ -206,26 +207,104 @@ class _HDivConeBody:
         self.cg_maxit = cg_maxit
         self.last_solve_timings = {}
         self.load_inverse = None
+        self.projected_load = projected_load
 
     def _mass_riesz(self, values):
+        if self.projected_load is not None:
+            return self.projected_load
         if self.load_inverse is None:
             self.load_inverse = self.geometry_mass.Inverse(self.fes.FreeDofs(), inverse="sparsecholesky")
         return _apply(self.load_inverse, values)
 
 
-def _solve_hdiv_cone(space, table, operator, load, cg_tol, cg_maxit, nl_tol, nl_maxit,
-                     *, initial=None, tangent_reuse=True):
-    """Solve the 3D material cone with a supplied weak linear action."""
-    material = _HDivConeEnergy(space, table)
-    mass = ng.BilinearForm(space, symmetric=True)
+class _DiagonalConeBody(_HDivConeBody):
+    """Keep Krylov operator and preconditioner actions inside the native kernel."""
+
+    def __init__(self, space, demag, operator, cg_tol, cg_maxit, projected_load):
+        super().__init__(space, None, demag, cg_tol, cg_maxit, projected_load=projected_load)
+        self.operator = operator
+
+    def _solve_mass_preconditioned_tangent(self, mass, rhs):
+        if mass is not None:
+            self._newton_mass = mass
+        native = _h_solve_auto_prec(
+            self.operator, mass, self.ndof, 1., rhs, max(self.cg_tol, 1e-7), self.cg_maxit)
+        result = np.asarray(native["m"])
+        demag = self.apply_demag(result)
+        error = np.linalg.norm(demag + _apply(self._newton_mass, result) - rhs)
+        if not error <= RELATIVE_LIMIT * np.linalg.norm(rhs):
+            raise RuntimeError(f"Static cone tangent failed the true residual bound ({error:.3e})")
+        counts = self.last_solve_timings
+        counts["tangent_krylov_iterations"] = counts.get("tangent_krylov_iterations", 0) + native["iters"]
+        return result, demag
+
+
+class _JacobiTangent:
+    def __init__(self, mass):
+        values, columns, indptr = mass.CSR()
+        diagonal = csr_matrix((values, columns, indptr), shape=mass.shape).diagonal()
+        if np.any(~np.isfinite(diagonal) | (diagonal <= 0.)):
+            raise RuntimeError("Jacobi cone tangent requires a positive finite diagonal")
+        self.inverse = 1. / diagonal
+
+    def Mult(self, source, target):
+        target.FV().NumPy()[:] = self.inverse * source.FV().NumPy()
+
+
+class _RegionalJacobiBody(_HDivConeBody):
+    _jacobi_tangent = True
+
+    def _factor_tangent(self, mass):
+        return _JacobiTangent(mass)
+
+
+def _solve_regional_hdiv(space, coordinates, laws, demag, load, cg_tol, cg_maxit, nl_tol,
+                         nl_maxit, tangent_reuse, diagonal):
+    material = _HDivConeEnergy(space, laws, coordinates=coordinates)
     trial, test = space.TnT()
+    mass = ng.BilinearForm(space, symmetric=True)
     mass += (trial * test) * ng.dx
     mass.Assemble()
-    body = _HDivConeBody(
-        space, mass.mat, lambda state: np.asarray(operator.apply_configured_demag(state, True)),
-        cg_tol, cg_maxit)
+
+    def regional_demag(state):
+        return coordinates.restrict @ demag(coordinates.lift @ state)
+
+    body_type = _RegionalJacobiBody if diagonal else _HDivConeBody
+    body = body_type(coordinates, coordinates.project_matrix(mass.mat), regional_demag,
+                     cg_tol, cg_maxit)
+    if not diagonal:
+        body._factor_retry_steps = 8
+    state, iterations, residual = material.solve(
+        body, coordinates.restrict @ load, nl_tol, nl_maxit, tangent_reuse=tangent_reuse)
+    return coordinates.lift @ state, iterations, _cone_stats(
+        material, body, iterations, residual, nl_tol, diagonal)
+
+
+def _solve_hdiv_cone(material, operator, load, geometry_solution, cg_tol, cg_maxit, nl_tol, nl_maxit,
+                     *, initial=None, tangent_reuse=True, diagonal=False):
+    """Solve the static cone using the existing load projection and demagnetization matrix."""
+    space = material.q.m_field.space
+    matrix = operator.demag_matrix()
+    source = matrix.CreateRowVector()
+    target = matrix.CreateColVector()
+
+    def demag(state):
+        source.FV().NumPy()[:] = state
+        matrix.Mult(source, target)
+        return target.FV().NumPy().copy()
+
+    if diagonal:
+        body = _DiagonalConeBody(space, demag, operator, cg_tol, cg_maxit, geometry_solution)
+    else:
+        body = _HDivConeBody(space, None, demag, max(cg_tol, 5e-7), cg_maxit,
+                             projected_load=geometry_solution)
+        body._factor_retry_steps = 8
     state, iterations, residual = material.solve(
         body, load, nl_tol, nl_maxit, initial, tangent_reuse=tangent_reuse)
+    return state, iterations, _cone_stats(material, body, iterations, residual, nl_tol, diagonal)
+
+
+def _cone_stats(material, body, iterations, residual, nl_tol, diagonal):
     sites, caps, _ = material._cone_sites()
     assemblies = body.last_solve_timings["tangent_assemblies"]
     stats = {
@@ -238,10 +317,13 @@ def _solve_hdiv_cone(space, table, operator, load, cg_tol, cg_maxit, nl_tol, nl_
         "nonlinear_tangent_assemblies": assemblies,
         "nonlinear_tangent_reuses": max(0, iterations - assemblies),
         "nonlinear_tangent_factorizations": body.last_solve_timings["tangent_factorizations"],
+        "nonlinear_inner_preconditioner": "jacobi" if diagonal else "mass-riesz",
         "nonlinear_stationarity": float(body.last_solve_timings["stationarity"]),
         "nonlinear_complementarity": float(body.last_solve_timings["complementarity"]),
     }
-    return state, iterations, stats
+    if "tangent_krylov_iterations" in body.last_solve_timings:
+        stats["nonlinear_linear_inner_iters"] = body.last_solve_timings["tangent_krylov_iterations"]
+    return stats
 
 
 class _PreparedHDivMaterialOperator:

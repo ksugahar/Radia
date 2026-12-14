@@ -1,14 +1,5 @@
-"""Per-region LINEAR soft-iron materials for radia.Solve (mu_r as a dict
-{material_name: mu_r}).  N = B^T G B is geometry-only (material-independent), so per-region soft iron
-enters ONLY through the chi-weighted HDiv mass M_chi = INT chi(x) u.v dx of the form-1 projected system
-A = M_mass + M_chi M_mass^-1 N (the same projected M = chi H statement the nonlinear path uses, so a
-linear region agrees with its nonlinear-table equivalent).  per-region productionization increment
-(docs/hdiv_vim/PRODUCTIONIZATION.md "per-region / mixed").
+"""Check per-region HDiv material solves against the concentric shell solution."""
 
-Locks: (1) a dict with EQUAL mu in every region reproduces the scalar-mu result bit-for-bit (the
-weighted mass reduces to chi M_mass); (2) DIFFERENT mu per region is physical -- the global M_avg
-lies between the two single-mu runs and the high-mu region magnetizes more than the low-mu region;
-(3) fail-loud on a missing region or mu_r <= 1 (No-Fallbacks)."""
 import radia
 import numpy as np
 import pytest
@@ -16,7 +7,7 @@ import pytest
 pytest.importorskip("ngsolve")
 pytest.importorskip("netgen.occ")
 import ngsolve as ng  # noqa: E402
-from netgen.occ import Box, OCCGeometry, Pnt, Glue  # noqa: E402
+from netgen.occ import Box, OCCGeometry, Pnt, Glue, Sphere  # noqa: E402
 
 from radia import Solve
 
@@ -32,12 +23,34 @@ def _two_region_mesh(maxh=0.25):
         return ng.Mesh(OCCGeometry(Glue([lo, hi])).GenerateMesh(maxh=maxh))
 
 
-def _region_mean_absMz(mesh, M_el):
-    """Mean |M_z| over the 'lo' and 'hi' element sets (M_el is per-element, mesh element order)."""
-    mats = [mesh[ng.ElementId(ng.VOL, i)].mat for i in range(mesh.ne)]
-    lo = np.array([abs(M_el[i, 2]) for i in range(mesh.ne) if mats[i] == "lo"])
-    hi = np.array([abs(M_el[i, 2]) for i in range(mesh.ne) if mats[i] == "hi"])
-    return float(lo.mean()), float(hi.mean())
+def _concentric_shell():
+    inner = Sphere(Pnt(0, 0, 0), 0.10).mat("inner")
+    shell = (Sphere(Pnt(0, 0, 0), 0.13) - inner).mat("shell")
+    return ng.Mesh(OCCGeometry(Glue([inner, shell])).GenerateMesh(maxh=0.13))
+
+
+def _shell_relative_b_error(mesh, magnetization):
+    # The scalar potential factors multiplying -cos(theta) are u*r inside
+    # and v*r + w/r**2 in the shell. Match potential and normal B at the
+    # two radii, with unit applied H and relative permeabilities 4 and 2.
+    direction = ng.CF((0, 0, 1))
+    xyz = ng.CF((ng.x, ng.y, ng.z))
+    radius = ng.sqrt(xyz * xyz)
+    dipole = (direction - 3 * ng.z * xyz / radius**2) / radius**3
+    exact = mesh.MaterialCF({
+        "inner": (4 * 2197 / 4128) * direction,
+        "shell": 2 * ((2197 / 3096) * direction - (2197 / 12384000) * dipole),
+    })
+    computed = mesh.MaterialCF({"inner": 4 / 3, "shell": 2}) * magnetization
+    difference = computed - exact
+    return float(np.sqrt(ng.Integrate(difference * difference, mesh, order=6)
+                         / ng.Integrate(exact * exact, mesh, order=6)))
+
+
+def _linear_range_table(mu_r):
+    # The exact shell field lies within the first, linear interval.
+    h = np.array([0., 10., 20.])
+    return np.column_stack((h, radia.MU0 * mu_r * h))
 
 
 def test_per_region_equal_mu_matches_scalar():
@@ -80,23 +93,13 @@ def test_per_region_default_is_cpp_symmetric_cg():
 
 
 def test_per_region_different_mu_physics():
-    """Different mu per region: the global M_avg_z lies strictly between the all-low and all-high scalar
-    runs (monotone response to per-region mu), the mixed run is genuinely distinct from both, and the
-    high-mu region develops a larger |M| than the low-mu region.  (The low region's NET M_z can reverse
-    sign -- the strong high-mu region's return flux opposes the applied field there -- so we compare
-    |M|, not signed M_z, per region.)"""
-    mesh = _two_region_mesh()
+    """The exact shell has independent magnetization traces at its interface."""
+    mesh = _concentric_shell()
     with ng.TaskManager():
-        r = Solve(mesh, mu_r={"lo": 50.0, "hi": 500.0}, H_ext=HEXT)
-        r_lo = Solve(mesh, mu_r=50.0, H_ext=HEXT)
-        r_hi = Solve(mesh, mu_r=500.0, H_ext=HEXT)
-    az_lo, az_hi = r_lo["M_avg"][2], r_hi["M_avg"][2]
-    az = r["M_avg"][2]
-    assert az_lo < az < az_hi                               # monotone: bounded by the two scalar runs
-    assert abs(az - az_lo) > 0.01 * abs(az_lo)              # genuinely per-region, not == all-low
-    assert abs(az - az_hi) > 0.01 * abs(az_hi)              # ... and not == all-high
-    m_lo, m_hi = _region_mean_absMz(mesh, r["M"])
-    assert m_hi > m_lo                                      # the mu=500 region magnetizes more strongly
+        result = Solve(mesh, mu_r={"inner": 4., "shell": 2.}, H_ext=ng.CF((0, 0, 1)),
+                       order=1, tol=1e-9, gram_eps=1e-10)
+        error = _shell_relative_b_error(mesh, result["gfM"])
+    assert error < .03, error
 
 
 def test_per_region_fail_loud():
@@ -157,25 +160,13 @@ def test_per_region_nl_equal_table_matches_single():
 
 @pytest.mark.slow
 def test_per_region_nl_different_tables_physics():
-    """Different BH grades must remain both globally and locally distinguishable.
-
-    The global M_avg_z is bounded by all-soft and all-hard reference runs, but it is an equal-volume average:
-    a stronger low-side response and a weaker high-side response can partially cancel.  The acceptance lock
-    therefore requires a modest nonzero global separation AND a large region-resolved |M_z| contrast; the
-    latter directly catches an accidental collapse of the per-region BH dictionary to one curve.  Saturation
-    is checked separately at a drive that actually enters the nonlinear portion of the supplied BH table.
-    """
-    mesh = _two_region_mesh()
+    """Different B-H tables recover the same shell solution in their linear intervals."""
+    mesh = _concentric_shell()
     with ng.TaskManager():
-        r  = Solve(mesh, bh_table={"lo": BH_SOFT, "hi": BH_HARD}, H_ext=HEXT_NL, nl_tol=1e-6)
-        rs = Solve(mesh, bh_table=BH_SOFT, H_ext=HEXT_NL, nl_tol=1e-6)
-        rh = Solve(mesh, bh_table=BH_HARD, H_ext=HEXT_NL, nl_tol=1e-6)
-    z, zs, zh = r["M_avg"][2], rs["M_avg"][2], rh["M_avg"][2]
-    assert zh < z < zs                                    # bounded: harder grade -> less, softer -> more
-    assert abs(z - zs) > 0.005 * abs(zs)                  # global mixed response, even after averaging
-    assert abs(z - zh) > 0.005 * abs(zh)                  # distinct from all-hard (RT1 measured ~0.85%)
-    mz_lo, mz_hi = _region_mean_absMz(mesh, r["M"])
-    assert mz_lo > 2.0 * mz_hi                             # direct per-region BH response, not a collapsed table
+        result = Solve(mesh, bh_table={"inner": _linear_range_table(4.), "shell": _linear_range_table(2.)},
+                       H_ext=ng.CF((0, 0, 1)), order=1, gram_eps=1e-10)
+        error = _shell_relative_b_error(mesh, result["gfM"])
+    assert error < .03, error
 
 
 @pytest.mark.slow

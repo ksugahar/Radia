@@ -80,7 +80,8 @@ def test_default_nonlinear_is_energy_newton_cpp():
         assert re["linear_solver"] == "energy-newton-cpp", re["linear_solver"]
         assert re["preconditioner_requested"] == "auto"
         assert re["preconditioner"] == "reference-diagonal"
-        assert re["preconditioner_policy"] == "auto:energy-newton-reference-diagonal"
+        assert re["preconditioner_policy"] == "auto:constrained-energy"
+        assert re["nonlinear_solve_stats"]["nonlinear_constraint"] == "closed-ball"
         assert re["nonlinear"] is True
         assert re["iters"] < 100
         assert re["M_avg"][2] > 0, f"H0={H0}: M_avg {re['M_avg']} not +z"
@@ -88,15 +89,14 @@ def test_default_nonlinear_is_energy_newton_cpp():
 
 
 def test_energy_newton_deep_saturation():
-    """Deep saturation reaches the true residual target with the extended BH law."""
+    """Deep saturation reaches the true residual target with the exact plateau."""
     mesh = _sphere()
     with ng.TaskManager():
         r = Solve(mesh, bh_table=_BH, H_ext=ng.CoefficientFunction((0, 0, 3e6)), order=1)
     assert r["linear_solver"] == "energy-newton-cpp"
-    # Compare the volume average with the table-end magnetization. The extended
-    # constitutive law and FE discretization do not impose a pointwise hard cap.
     assert 0.95 * _MSAT < r["M_avg"][2] < 1.03 * _MSAT, (r["M_avg"][2], _MSAT)
     stats = r["nonlinear_solve_stats"]
+    assert stats["nonlinear_constraint_max_ratio"] <= 1.
     assert stats["nonlinear_final_relative_residual"] <= 1e-6
     assert stats["nonlinear_converged_final_stage"]
     # A generous bound catches runaway iterations without prescribing a step-size criterion.
@@ -195,30 +195,15 @@ def test_energy_newton_jacobi_inner_preconditioner_deep_saturation():
 
 
 def test_energy_newton_jacobi_inner_preconditioner_multiregion_bh_dict():
-    """Per-region BH tables use the same geometry Gram; Jacobi changes only the Krylov preconditioner."""
-    from netgen.csg import CSGeometry, OrthoBrick, Pnt
+    """Jacobi recovers the shell field with distinct regional B-H tables."""
+    from validation_test.feec.test_hdiv_vim_per_region import (
+        _concentric_shell, _linear_range_table, _shell_relative_b_error,
+    )
 
-    geo = CSGeometry()
-    geo.Add(OrthoBrick(Pnt(-1.0, -0.5, -0.5), Pnt(0.0, 0.5, 0.5)).mat("left"))
-    geo.Add(OrthoBrick(Pnt(0.0, -0.5, -0.5), Pnt(1.0, 0.5, 0.5)).mat("right"))
-    mesh = ng.Mesh(geo.GenerateMesh(maxh=0.9))
-    assert set(mesh.GetMaterials()) == {"left", "right"}
-
-    # Same shape, different grade: this exercises the material-region dispatch without turning the test into
-    # a material-law benchmark.
-    bh = {
-        "left": _BH,
-        "right": np.column_stack([_H, 0.92 * _B]).tolist(),
-    }
-    Hext = ng.CoefficientFunction((0, 0, 5000.0))
+    mesh = _concentric_shell()
     with ng.TaskManager():
-        ref = Solve(mesh, bh_table=bh, H_ext=Hext, order=1)
-        tuned = Solve(mesh, bh_table=bh, H_ext=Hext, order=1,
-                      preconditioner="jacobi",
-                      newton_continuation=2, newton_tangent_reuse=True,
-                      newton_inner_tol="auto")
-    rel = np.linalg.norm(tuned["M_avg"] - ref["M_avg"]) / max(np.linalg.norm(ref["M_avg"]), 1.0)
-    assert rel < 5e-4, (tuned["M_avg"], ref["M_avg"], rel)
-    assert tuned["preconditioner"] == "jacobi"
-    assert tuned["preconditioner_policy"] == "explicit:jacobi"
-    assert tuned["nonlinear_solve_stats"]["nonlinear_inner_preconditioner"] == "jacobi"
+        result = Solve(mesh, bh_table={"inner": _linear_range_table(4.), "shell": _linear_range_table(2.)},
+                       H_ext=ng.CF((0, 0, 1)), order=1, gram_eps=1e-10, preconditioner="jacobi")
+        error = _shell_relative_b_error(mesh, result["gfM"])
+    assert error < .03, error
+    assert result["nonlinear_solve_stats"]["nonlinear_inner_preconditioner"] == "jacobi"

@@ -726,13 +726,6 @@ def hdiv_demag_solve(mesh, mu_r=None, H_ext=None, *, B_r=None, bh_table=None,
                          % (sorted(_PRECONDITIONERS), preconditioner))
     if (mu_r is None) == (bh_table is None):
         raise ValueError("radia.Solve: provide EXACTLY ONE of mu_r (linear) or bh_table (nonlinear)")
-    region_laws = bh_table if bh_table is not None else mu_r
-    if isinstance(region_laws, dict):
-        interface = _material_interface(mesh, region_laws)
-        if interface:
-            raise ValueError(
-                f"radia.Solve: materials {interface[0]!r} and {interface[1]!r} share a facet "
-                "and require region-wise HDiv with independent normal traces and interface charges")
     bh_falling_magnetization = None
     cone_route = _uses_hdiv_cone_solver(nonlinear_solver, preconditioner, newton_compensated_memory_mb,
                                         newton_continuation, newton_cg_x0, newton_warmstart)
@@ -905,6 +898,24 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
             "radia.Solve: order>2 material solve is not yet production-clean -- order in {1,2} is exact "
             "(analytic moments); the order>=3 Duffy quadrature is only ~1e-3 and the ill-conditioned "
             "high-degree basis makes the demag spectrum leave [0,1]. Use order in {1,2}.")
+    laws = bh_table if bh_table is not None else mu_r
+    regional = isinstance(laws, dict) and _material_interface(mesh, laws) is not None
+    coordinates = None
+    region_signature = None
+    if regional:
+        if order != 1 or vertex_counts != {4} or curve_order is not None or mesh.GetCurveOrder() != 1:
+            raise NotImplementedError("Regional HDiv traces require order-1 affine tetrahedra")
+        if image is not None or image_cyclic is not None or lattice_byte_limit is not None:
+            raise NotImplementedError("Regional HDiv traces require an unreduced mesh")
+        if nonlinear_solver not in ("energy-newton", "picard-energy") and bh_table is not None:
+            raise NotImplementedError("Regional nonlinear HDiv requires energy Newton")
+        from ._regional import _law_groups, _regional_hdiv
+
+        labels = tuple(dict.fromkeys(mesh.GetMaterials()))
+        missing = sorted(set(labels) - set(laws))
+        if missing:
+            raise ValueError(f"Missing HDiv laws for regions {missing}")
+        region_signature = tuple(_law_groups(laws, labels).items())
     _gp = _resolve_gram_params(gram_eps=gram_eps, far_quad=far_quad, ho_far_factor=ho_far_factor)
     eff_eps = _gp["eps"]; eff_far = _gp["far_quad"]; eff_hofar = _gp["ho_far_factor"]
     t_before_fes = time.perf_counter()
@@ -918,7 +929,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
                         cyclic_periodic_boundaries=cyclic_periodic_boundaries,
                         vertex_counts=frozenset(vertex_counts), gram_backend=gram_backend,
                         exact_dense_memory_mb=exact_dense_memory_mb,
-                        nonlinear=bool(bh_table is not None))
+                        nonlinear=bool(bh_table is not None), region_signature=region_signature)
         for key, value in expected.items():
             cached = operator_cache.get(key)
             matches = (cached is value) if key == "mesh" else (cached == value)
@@ -927,6 +938,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
                     "radia.Solve: prepared operator mismatch for %s (cached=%r, requested=%r)"
                     % (key, cached, value))
         fes = operator_cache["fes"]
+        coordinates = operator_cache.get("coordinates")
         H = operator_cache["charge_gram"]
         n_face = int(operator_cache["n_face"])
         n_el = int(operator_cache["n_el"])
@@ -947,6 +959,8 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
         (fes, symmetry_constrained_dofs,
          periodic_slave_dofs) = _hdiv_space_with_image_constraints(
             mesh, order, image_planes, cyclic_periodic_boundaries)
+        if regional:
+            fes, coordinates = _regional_hdiv(fes, laws, labels)
         t_before_charge_gram = time.perf_counter()
         if lattice_byte_limit is not None:
             from ._lattice import _build_lattice_charge_gram
@@ -967,7 +981,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
                 gram_backend=gram_backend,
                 exact_dense_memory_mb=exact_dense_memory_mb,
                 hex_glpair_n=hex_glpair_n, hex_glpair_affine_n=hex_glpair_affine_n,
-                _materialize_mass=False)
+                _materialize_mass=False, internal_interfaces=regional)
             charge_build_timings = dict(getattr(build_charge_gram, "last_timings", {}) or {})
         t_after_charge_gram = time.perf_counter()
         n_face = fes.ndof
@@ -1025,7 +1039,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
             cyclic_periodic_boundaries=cyclic_periodic_boundaries,
             vertex_counts=frozenset(vertex_counts), gram_backend=gram_backend,
             exact_dense_memory_mb=exact_dense_memory_mb,
-            nonlinear=bool(bh_table is not None),
+            nonlinear=bool(bh_table is not None), region_signature=region_signature, coordinates=coordinates,
             fes=fes, charge_gram=H, n_face=int(n_face), n_el=int(n_el),
             n_charge=int(n_charge), demag=float(D),
             hmat_stats=(None if hmat_stats is None else dict(hmat_stats)),
@@ -1039,7 +1053,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
     if bh_table is not None and cone_route:
         preconditioner = "mass-riesz"
         if preconditioner_requested == "auto":
-            preconditioner_policy = "auto:constrained-energy-mass-riesz"
+            preconditioner_policy = "auto:constrained-energy"
     t_solve = time.perf_counter()
     _clear_cpp_solve_timings()
     _clear_nonlinear_solve_stats()
@@ -1051,7 +1065,16 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
         # geometry mass is already active, preserving factor reuse for normal
         # uniform load sweeps.
         H.restore_geometry_mass_matrix()
-    if bh_table is not None:
+    if coordinates is not None:
+        from ._hdiv_material_operator import _solve_regional_hdiv
+
+        m, iters, stats = _solve_regional_hdiv(
+            fes, coordinates, laws, N_apply, source_rhs.vec.FV().NumPy().copy(),
+            tol, maxit, nl_tol, nl_maxit, newton_tangent_reuse, preconditioner == "jacobi")
+        if bh_table is not None:
+            _capture_nonlinear_solve_stats(stats)
+        solver_used = "regional-energy-newton" if bh_table is not None else "regional-cg"
+    elif bh_table is not None:
         if preconditioner != "mass-riesz" and nonlinear_solver != "energy-newton":
             raise NotImplementedError("radia.Solve: nonlinear_solver=%r is wired only with "
                                       "preconditioner='mass-riesz' for now" % (nonlinear_solver,))
@@ -1081,7 +1104,7 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
                                                              tol, maxit, min(nl_maxit, 12),
                                                              max(nl_tol, 1e-2),
                                                              require_convergence=False)
-            m, it1 = _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext,
+            m, it1 = _solve_static_material(mesh, fes, bh_table, H, n_face, h_ext,
                                                  tol, maxit, nl_maxit, nl_tol, m0=m0,
                                                  inner_tol=newton_inner_tol,
                                                  warmstart="linear",
@@ -1102,25 +1125,17 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
                 m0, warm_iters = _solve_nonlinear_picard_mass_riesz_cpp(
                     mesh, fes, bh_table, H, n_face, h_ext, tol, maxit,
                     min(nl_maxit, 8), max(nl_tol, 5e-3), require_convergence=False)
-            if cone_route:
-                from ._hdiv_material_operator import _solve_hdiv_cone
-
-                m, iters, cone_stats = _solve_hdiv_cone(
-                    fes, bh_table, H, _geometry_mass_apply(H, h_ext), tol, maxit, nl_tol, nl_maxit,
-                    initial=m0, tangent_reuse=newton_tangent_reuse)
-                _capture_nonlinear_solve_stats(cone_stats)
-            else:
-                m, iters = _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext,
-                                                       tol, maxit, nl_maxit, nl_tol, m0=m0,
-                                                       inner_tol=newton_inner_tol,
-                                                       warmstart=newton_warmstart,
-                                                       continuation_steps=newton_continuation,
-                                                       tangent_reuse=newton_tangent_reuse,
-                                                       cg_x0=bool(newton_cg_x0),
-                                                       inner_preconditioner=preconditioner,
-                                                       compensated_memory_mb=newton_compensated_memory_mb)
+            m, iters = _solve_static_material(
+                mesh, fes, bh_table, H, n_face, h_ext, tol, maxit, nl_maxit, nl_tol, m0=m0,
+                inner_tol=newton_inner_tol, warmstart=newton_warmstart,
+                continuation_steps=newton_continuation, tangent_reuse=newton_tangent_reuse,
+                cg_x0=bool(newton_cg_x0), inner_preconditioner=(
+                    "reference-diagonal" if cone_route and preconditioner_requested == "auto" else preconditioner),
+                compensated_memory_mb=newton_compensated_memory_mb)
             iters = int(warm_iters) + int(iters)
             solver_used = "energy-newton-cpp"
+            if cone_route and preconditioner_requested == "auto":
+                preconditioner = _LAST_NONLINEAR_SOLVE_STATS["nonlinear_inner_preconditioner"]
             if _LAST_NONLINEAR_SOLVE_STATS.get("nonlinear_tangent_diagonal_used"):
                 preconditioner_policy += ":tangent-scaled"
     elif isinstance(mu_r, dict):                                # per-region linear: W = 1/chi-weighted HDiv mass
@@ -1426,6 +1441,37 @@ def _energy_armijo_line_search(m, dm, decrement, material_energy, linear_slope, 
     return None, None, backtracks
 
 
+class _StaticConeActivation(Exception):
+    """An interior Newton trial reached an active material constraint."""
+
+    def __init__(self, cone, feasible):
+        self.cone = cone
+        self.feasible = feasible
+
+
+def _solve_static_material(mesh, fes, table, operator, ndof, h_ext, cg_tol, cg_maxit, nl_maxit,
+                           nl_tol, *, m0, **options):
+    from ._hdiv_material_operator import _HDivConeEnergy, _solve_hdiv_cone
+
+    mixed = isinstance(table, dict) and any(np.ndim(value) == 0 for value in table.values())
+    if mixed:
+        material = _HDivConeEnergy(fes, table)
+        initial = m0
+    else:
+        try:
+            return _solve_nonlinear_energy_cpp(
+                mesh, fes, table, operator, ndof, h_ext, cg_tol, cg_maxit, nl_maxit, nl_tol,
+                m0=m0, **options)
+        except _StaticConeActivation as activated:
+            material, initial = activated.cone, activated.feasible
+    state, iterations, stats = _solve_hdiv_cone(
+        material, operator, _geometry_mass_apply(operator, h_ext), h_ext,
+        cg_tol, cg_maxit, nl_tol, nl_maxit, initial=initial,
+        tangent_reuse=options["tangent_reuse"], diagonal=options["inner_preconditioner"] == "jacobi")
+    _capture_nonlinear_solve_stats(stats)
+    return state, iterations
+
+
 def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, cg_maxit,
                                 nl_maxit, nl_tol, m0=None, *, inner_tol="auto", warmstart="linear",
                                 continuation_steps=1, tangent_reuse=True, cg_x0=False,
@@ -1465,6 +1511,14 @@ def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, c
     Id = ng.Id(3); uf, vf = fes.TnT()
     l2 = ng.L2(mesh, order=0)
     material = _EnergyMaterialQuadrature(fes, bh_table)
+    from ._hdiv_material_operator import _HDivConeEnergy
+
+    cone = _HDivConeEnergy(fes, bh_table, material)
+
+    def _feasible(trial):
+        cone.sample(trial)
+        sites, caps, _ = cone._cone_sites()
+        return bool(np.all(np.einsum("ij,ij->i", sites, sites) < caps * caps))
 
     def _N_apply(v):
         if compensated_memory_mb:
@@ -1577,6 +1631,8 @@ def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, c
 
     def _line_search(m, dm, rhs, decrement, material_energy, N_m):
         def evaluate(trial):
+            if not _feasible(trial):
+                raise _StaticConeActivation(cone, m)
             trial_material = material.update(trial)
             N_trial = _N_apply(trial)
             trial_energy = trial_material + 0.5 * float(trial @ N_trial) - float(rhs @ trial)
@@ -1653,6 +1709,8 @@ def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, c
             stats["nonlinear_warmstart_solves"] += 1
             stats["nonlinear_linear_inner_iters"] += int(it0)
 
+        if not _feasible(m):
+            raise _StaticConeActivation(cone, np.zeros_like(m))
         converged = False
         settled = 0
         rel_step = float("inf")
@@ -1765,5 +1823,10 @@ def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, c
     stats["nonlinear_final_settled_iters"] = int(final_settled)
     stats["nonlinear_converged_final_stage"] = bool(converged_final)
     stats["nonlinear_convergence_mode"] = "tolerance"
+    cone.sample(m)
+    sites, caps, _ = cone._cone_sites()
+    stats.update(nonlinear_constraint="closed-ball",
+                 nonlinear_constraint_max_ratio=float(np.max(np.linalg.norm(sites, axis=1) / caps, initial=0.)),
+                 nonlinear_stationarity=float(relative_residual), nonlinear_complementarity=0.)
     _capture_nonlinear_solve_stats(stats)
     return m, total_nit
