@@ -1,110 +1,133 @@
-"""Weak source projection and failure contracts for reduced-A Newton."""
+"""Exact iron source samples for reduced-A Newton.
+
+Guards: Cached Newton matches direct source assembly, samples the physical iron
+once per solve, and rejects incompatible rules before assembling.
+Assumes: The coil is outside the iron and the mesh uses tetrahedra.
+"""
 
 import numpy as np
 import pytest
 
-def _unit_mesh():
-    ng = pytest.importorskip("ngsolve")
-    occ = pytest.importorskip("netgen.occ")
-    box = occ.Box(occ.Pnt(0, 0, 0), occ.Pnt(1, 1, 1))
-    box.mat("iron")
+ng = pytest.importorskip("ngsolve")
+occ = pytest.importorskip("netgen.occ")
+
+import radia
+from radia import vector_potential_solver as vp
+from radia.kelvin_geometry import AddKelvinExteriorDomain
+
+
+CENTER = (3.0, 0.0, 0.0)
+IRON_POINT = (0.013, 0.026, -0.144)
+AIR_POINT = (0.38, 0.019, 0.29)
+GAP_CENTER = (0.0, 0.0, 0.0)
+KELVIN_POINT = (3.25, 0.10, 0.09)
+BH = [(b / (5 * vp.MU_0), b) for b in (0.0, 0.05, 0.1, 0.2)]
+
+
+def _mesh(kelvin, maxh=0.32):
+    outer = occ.Sphere(occ.Pnt(0, 0, 0), 1.0)
+    lower = occ.Box(occ.Pnt(-0.2, -0.18, -0.24), occ.Pnt(0.2, 0.18, -0.05))
+    upper = occ.Box(occ.Pnt(-0.2, -0.18, 0.05), occ.Pnt(0.2, 0.18, 0.24))
+    for block in (lower, upper):
+        block.mat("iron")
+    air = outer - lower - upper
+    air.mat("air")
+    max(air.faces, key=lambda face: face.mass).name = "kelvin_int"
+    shapes = [air, lower, upper]
+    if kelvin:
+        geometry, _ = AddKelvinExteriorDomain(shapes, CENTER, 1.0, inner_maxh=maxh)
+    else:
+        geometry = occ.Glue(shapes)
+    return ng.Mesh(occ.OCCGeometry(geometry).GenerateMesh(maxh=maxh, grading=0.5))
+
+
+def _coil():
+    vertices = [[-0.15, -0.11, 0.40], [0.13, -0.11, 0.40],
+                [-0.15, 0.16, 0.40], [-0.15, -0.11, 0.57]]
+    return radia.TetrahedronCurrent(vertices, [0, 2e6, 0])
+
+
+def _solver(mesh, kelvin, source, kelvin_source=None):
+    options = dict(kelvin_region="kelvin", kelvin_radius=1.0,
+                   kelvin_center=CENTER) if kelvin else {}
+    solver = vp.VectorPotentialSolver(mesh, order=2, iron_domains="iron", **options)
+    solver.SetSourceCoefficientFunction(source, kelvin_source_cf=kelvin_source)
+    return solver
+
+
+def _uncached_source(source, fes, region, bonus_intorder):
+    # The pre-cache Newton route passed the original CF to SymbolicEnergy.
+    # Its tetrahedron rule restored the two orders dropped for curl proxies.
+    el = next(iter(fes.mesh.Elements(ng.VOL)))
+    order = fes.GetFE(ng.ElementId(el)).order
+    return source, {ng.ET.TET: ng.IntegrationRule(ng.ET.TET, 2 * order + bonus_intorder)}
+
+
+def _solve(solver, maxiter=50, verbose=False):
+    dirichlet = "default" if solver._kelvin_region else "kelvin_int"
+    solver.SolveNonlinearNewton(BH, tol=1e-12, eps=1e-4, solver="direct",
+                                dirichlet=dirichlet,
+                                bonus_intorder=4, maxiter=maxiter, verbose=verbose)
+
+
+@pytest.mark.parametrize("kelvin", [False, True])
+def test_newton_source_cache_matches_uncached(kelvin, monkeypatch, capsys):
+    mesh = _mesh(kelvin)
+    coil = _coil()
+    source = radia.FieldCoefficient(coil, "b")
+    kelvin_source = radia.KelvinRadiaFluxDensity(coil, CENTER, 1.0) if kelvin else None
+    probes = [("iron B", IRON_POINT), ("air B", AIR_POINT), ("gap B", GAP_CENTER)]
+    if kelvin:
+        probes.append(("Kelvin B", KELVIN_POINT))
+
+    def solve():
+        solver = _solver(mesh, kelvin, source, kelvin_source)
+        _solve(solver, verbose=True)
+        iterations = capsys.readouterr().out
+        assert "Converged at Newton iteration" in iterations, iterations
+        field = solver.GetFluxDensity()
+        results = {"A": solver._A_gf.vec.FV().NumPy().copy()}
+        results.update((label, np.asarray(field(mesh(*point)))) for label, point in probes)
+        return results
+
     with ng.TaskManager():
-        return ng.Mesh(occ.OCCGeometry(box).GenerateMesh(maxh=0.8))
+        cached = solve()
+        monkeypatch.setattr(vp, "_newton_source_at_quadrature", _uncached_source)
+        uncached = solve()
+
+    for label, actual in cached.items():
+        expected = uncached[label]
+        relative_error = np.linalg.norm(actual - expected) / np.linalg.norm(expected)
+        print(f"{label} relative error={relative_error:.3e}")
+        assert relative_error <= 1e-10, (label, relative_error, 1e-10)
 
 
-def test_hdiv_source_projection_is_autodiffdiff_compatible():
-    ng = pytest.importorskip("ngsolve")
-    from radia.vector_potential_solver import VectorPotentialSolver
+@pytest.mark.parametrize("kelvin", [False, True])
+def test_newton_samples_iron_source_once_per_solve(kelvin, monkeypatch, tmp_path):
+    mesh = _mesh(kelvin)
+    source = radia.FieldCoefficient(_coil(), "b")
+    iron_count = sum(el.mat == "iron" for el in mesh.Elements(ng.VOL))
 
-    mesh = _unit_mesh()
-    solver = VectorPotentialSolver(mesh, iron_domains="iron", order=1)
-    solver.SetSourceCoefficientFunction(ng.CF((ng.x, 2 * ng.y, 3 * ng.z)))
-    with ng.TaskManager():
-        source = solver._materialize_source_hdiv(order=1)
+    def count(path, maxiter):
+        # Serial so NGSolve records each element batch intact.
+        solver = _solver(mesh, kelvin, ng.fem.LoggingCF(source, str(path)))
+        _solve(solver, maxiter)
+        del solver  # Close the evaluation log before reading its last batch.
+        return path.read_text(encoding="utf-8").count("======== Evaluate(")
 
-    assert source.space.ndof > 0
-    assert solver._B_source_cf is source
-    assert solver._B_source_gridfunction is source
-    assert solver._source_projection_diagnostics["kind"] == "weak-l2"
-    assert solver._source_projection_diagnostics["converged"]
-    assert solver._source_projection_diagnostics["iterations"] >= 0
-    assert solver._source_projection_diagnostics["initial_guess"] == \
-        "ngsolve-hdiv-interpolation"
-    assert solver._source_projection_diagnostics[
-        "initial_algebraic_relative_residual"] >= 0.0
-    assert solver._source_projection_diagnostics[
-        "algebraic_relative_residual"] < 2.0e-11
-    sampled = np.asarray(source(mesh(0.25, 0.25, 0.25)), dtype=float)
-    assert sampled == pytest.approx([0.25, 0.5, 0.75], abs=2.0e-12)
+    one_step = count(tmp_path / "one-step.log", 1)
+    cached = count(tmp_path / "cached.log", 50)
+    monkeypatch.setattr(vp, "_newton_source_at_quadrature", _uncached_source)
+    uncached = count(tmp_path / "uncached.log", 50)
 
-    fes = ng.HCurl(mesh, order=1, nograds=True)
-    trial = fes.TrialFunction()
-    total_b = source + ng.curl(trial)
-    energy = ng.BilinearForm(fes, symmetric=True)
-    energy += ng.SymbolicEnergy(ng.InnerProduct(total_b, total_b))
-    state = ng.GridFunction(fes)
-    with ng.TaskManager():
-        energy.AssembleLinearization(state.vec)
+    print(f"iron elements={iron_count}, cached evaluations={cached} "
+          f"(one-step solve: {one_step}), uncached evaluations={uncached}")
+    assert one_step == cached == iron_count, (one_step, cached, iron_count)
+    assert uncached > cached, (uncached, cached)
 
 
-def test_hdiv_source_projection_satisfies_weak_l2_equations():
-    ng = pytest.importorskip("ngsolve")
-    from radia.vector_potential_solver import VectorPotentialSolver
-
-    mesh = _unit_mesh()
-    source_cf = ng.CF((ng.exp(ng.x), ng.sin(ng.y), ng.cos(ng.z)))
-    solver = VectorPotentialSolver(mesh, iron_domains="iron", order=1)
-    solver.SetSourceCoefficientFunction(source_cf)
-    with ng.TaskManager():
-        source = solver._materialize_source_hdiv(order=1)
-        trial = source.space.TrialFunction()
-        test = source.space.TestFunction()
-        mass = ng.BilinearForm(source.space, symmetric=True)
-        mass += ng.InnerProduct(trial, test) * ng.dx
-        rhs = ng.LinearForm(source.space)
-        rhs += ng.InnerProduct(source_cf, test) * ng.dx(bonus_intorder=3)
-        mass.Assemble()
-        rhs.Assemble()
-
-    residual = rhs.vec.CreateVector()
-    residual.data = mass.mat * source.vec - rhs.vec
-    relative_residual = np.linalg.norm(residual.FV().NumPy()) / max(
-        np.linalg.norm(rhs.vec.FV().NumPy()), 1.0e-30)
-    assert relative_residual < 2.0e-11
-
-
-def test_hdiv_source_projection_requires_a_source_and_positive_order():
-    from radia.vector_potential_solver import VectorPotentialSolver
-
-    solver = VectorPotentialSolver(_unit_mesh(), iron_domains="iron", order=1)
-    with pytest.raises(RuntimeError, match="Set source field first"):
-        solver._materialize_source_hdiv()
-    import ngsolve as ng
-
-    solver.SetSourceCoefficientFunction(ng.CF((0.0, 0.0, 0.0)))
-    with pytest.raises(ValueError, match="at least one"):
-        solver._materialize_source_hdiv(order=0)
-    with pytest.raises(ValueError, match="tolerance"):
-        solver._materialize_source_hdiv(tol=0.0)
-    with pytest.raises(ValueError, match="maxiter"):
-        solver._materialize_source_hdiv(maxiter=0)
-    with pytest.raises(ValueError, match="bonus_intorder"):
-        solver._materialize_source_hdiv(bonus_intorder=-1)
-    solver._kelvin_region = "kelvin"
-    with pytest.raises(ValueError, match="physical-only mesh"):
-        solver._materialize_source_hdiv()
-
-
-def test_hdiv_source_projection_persists_failed_cg_diagnostics():
-    import ngsolve as ng
-    from radia.vector_potential_solver import VectorPotentialSolver
-
-    solver = VectorPotentialSolver(_unit_mesh(), iron_domains="iron", order=1)
-    solver.SetSourceCoefficientFunction(ng.CF((ng.exp(ng.x), ng.sin(ng.y), ng.cos(ng.z))))
-    with ng.TaskManager(), pytest.raises(RuntimeError) as captured:
-        solver._materialize_source_hdiv(order=1, tol=1.0e-30, maxiter=1)
-    diagnostics = solver._source_projection_diagnostics
-    assert diagnostics["converged"] is False
-    assert diagnostics["iterations"] >= 1
-    assert diagnostics["algebraic_relative_residual"] > 0.0
-    assert captured.value.source_projection_diagnostics == diagnostics
+def test_newton_rejects_incompatible_source_quadrature():
+    mesh = _mesh(False)
+    solver = _solver(mesh, False, radia.FieldCoefficient(_coil(), "b"))
+    with pytest.raises(ValueError, match="cannot represent the iron quadrature points"):
+        solver.SolveNonlinearNewton(BH, bonus_intorder=3, verbose=False)

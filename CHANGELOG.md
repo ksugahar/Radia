@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reduced-A Newton samples the source once at the iron quadrature points on physical and Kelvin meshes.
+
 - The CPU wheel tests now cover native result buffers, solve cache structure and round magnet builders.
 
 - Closed STEP coil spines use Radia's checked BRep bridge to Netgen.
