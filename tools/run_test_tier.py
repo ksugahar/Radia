@@ -123,8 +123,16 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     prune_solver_pr = False
+    ignore_paths = []
     try:
-        paths, budget = load_profile(args.profile)
+        if args.profile == "full-cpu":
+            if args.numerical_plan or args.since is not None or args.exclude_path:
+                raise ValueError("full-cpu selects the tests directory without impact filters")
+            paths, budget = ["tests"], None
+            data = validate_tier_data(ROOT, read_tier_data(MANIFEST))
+            ignore_paths = sorted(set(profile_paths(data, "gpu") + profile_paths(data, "mcp")))
+        else:
+            paths, budget = load_profile(args.profile)
         if args.numerical_plan:
             if args.since is not None:
                 raise ValueError('numerical plan cannot be mixed with legacy --since selection')
@@ -161,6 +169,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     command = [sys.executable, "-m", "pytest", *paths]
+    command.extend(f"--ignore={path}" for path in ignore_paths)
     if args.profile == "repo-contracts":
         command.extend(("-p", "repository_contract_scratch"))
     if args.collect_only:

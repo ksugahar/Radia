@@ -86,6 +86,24 @@ def test_worker_option_preserves_serial_and_collection_modes(monkeypatch, option
         assert env["OMP_NUM_THREADS"] == "8"
 
 
+def test_full_cpu_profile_uses_pytest_discovery_and_manifest_exclusions(monkeypatch):
+    """Guards: full-suite discovery excludes the GPU and MCP profiles."""
+    runner = runner_module()
+    commands = []
+
+    def run(command, **kwargs):
+        commands.append(command)
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(runner.subprocess, "run", run)
+    assert runner.main(["--profile", "full-cpu", "--collect-only"]) == 0
+    command, = commands
+    assert command[3] == "tests"
+    expected = set(runner.load_profile("gpu")[0] + runner.load_profile("mcp")[0])
+    actual = {arg.removeprefix("--ignore=") for arg in command if arg.startswith("--ignore=")}
+    assert actual == expected, (actual - expected, expected - actual)
+
+
 def test_changed_release_tool_selects_its_regressions():
     runner = runner_module()
     paths, _ = runner.load_profile('fast-contracts')
