@@ -15,8 +15,14 @@ def _line_search(env):
     outer=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=="_solve_nonlinear_energy_cpp")
     search=next(n for n in outer.body if isinstance(n,ast.FunctionDef) and n.name=="_line_search")
     helper=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=="_energy_armijo_line_search")
-    env.update(np=np)
-    exec(compile(ast.Module(body=[helper,search],type_ignores=[]),str(SOURCE),"exec"),env)
+    feasible=next(n for n in outer.body if isinstance(n,ast.FunctionDef) and n.name=="_feasible")
+    activation=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=="_StaticConeActivation")
+    # These synthetic line searches have no active saturation bound.
+    cone=SimpleNamespace()
+    cone.sample=lambda trial: setattr(cone,"sites",np.atleast_2d(trial))
+    cone._cone_sites=lambda: (cone.sites,np.full(cone.sites.shape[:1],np.inf),None)
+    env.update(np=np,cone=cone)
+    exec(compile(ast.Module(body=[helper,activation,feasible,search],type_ignores=[]),str(SOURCE),"exec"),env)
     return env["_line_search"]
 
 
