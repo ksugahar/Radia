@@ -541,6 +541,24 @@ The source enters the iron energy only. If you need total B in the
 compactified exterior, supply its pulled-back source in
 `SetSourceCoefficientFunction(..., kelvin_source_cf=...)`.
 
+Source cost: in Radia 5.5.3 Newton evaluates the source CoefficientFunction
+at every iron quadrature point in every assembly. A costly source (a
+Biot-Savart or Radia-field CF over many coil elements) can then dominate
+the run: one Newton step on a 1.08M-DOF C-yoke Kelvin mesh with a 240-tet
+coil did not finish in an hour. Time one assembly on the real mesh before
+a long run.
+
+Which route each piece of evidence covers:
+
+| Evidence | Route | Range |
+|---|---|---|
+| `validation_test/c_type_three_engine` (C-yoke certificate) | Picard (`SolveNonlinear`) | nonlinear |
+| `validation_test/c_type_p1_ams_box` | P1 Newton, finite box | nonlinear |
+| `tests/test_vector_potential_kelvin_newton.py` | Kelvin reduced-A Newton vs Picard | straight B-H segment only |
+| `fem_kelvin_open_boundary_validation` (`reduced_a_newton`) | Kelvin reduced-A Newton vs analytic sphere | linear B-H range only |
+
+Kelvin reduced-A Newton has no certificate in the saturated range yet.
+
 The historical accelerator magnet driver used `--formulation a --newton`
 with a periodic HCurl space and an element-sampled tangent (commit
 `3dfb6a2e2`). The maintained API assembles the reduced coenergy at
