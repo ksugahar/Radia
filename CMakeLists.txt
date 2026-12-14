@@ -379,7 +379,6 @@ set(RADIA_CORE_SOURCES
 	${CORE_DIR}/rad_peec_tet.cpp               # Tetrahedral volume PEEC kernel (face currents)
 	${CORE_DIR}/rad_peec_prima.cpp             # PRIMA reduction of dense branch port models
 	${CORE_DIR}/rad_hacapk_peec_tet.cpp       # HACApK tetrahedral volume PEEC inductance
-	${CORE_DIR}/rad_hdiv_current_coupling.cpp
 	${CORE_DIR}/rad_hacapk_bem.cpp            # HACApK scalar BEM adapter (Laplace SL/DL Galerkin)
 	${CORE_DIR}/rad_hdiv_vim.cpp              # Symmetric HDiv-type VIM demag operator (N = B^T G B)
 	${CORE_DIR}/rad_hdiv_hysteresis.cpp       # Energy-based B-input vector Stop material

@@ -52,7 +52,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
-#include <time.h>
 #include "mpi_stub.h"
 
 #include "rad_hacapk_parallel.h"
@@ -768,28 +767,6 @@ static int fill_dense_leaf_exact(
   return 1;
 }
 
-/* Opt-in trace. Each worker owns its counters until it publishes its leaf. */
-typedef struct {
-  unsigned long long entries;
-  int vectors;
-  int proposed_kind;
-  int aca_steps;
-  double seconds;
-} leaf_trace_t;
-
-#ifdef _MSC_VER
-__declspec(thread) static leaf_trace_t *active_leaf_trace;
-#else
-static _Thread_local leaf_trace_t *active_leaf_trace;
-#endif
-
-void cHACApK_trace_entry_vector(int count, const int *mask) {
-  if (!active_leaf_trace) return;
-  ++active_leaf_trace->vectors;
-  for (int i=0; i<count; ++i)
-    if (mask[i]==0) ++active_leaf_trace->entries;
-}
-
 static void fill_one_leaf_block(int idx, void *data) {
   fill_leaf_ctx *ctx = (fill_leaf_ctx*)data;
   int ip = idx + 1;  /* 0-based idx to 1-based ip */
@@ -840,8 +817,6 @@ static void fill_one_leaf_block(int idx, void *data) {
       return;
     }
 
-    if (active_leaf_trace) active_leaf_trace->aca_steps = kt;
-
     /* Reaching kparam while both block dimensions are larger means ACA
      * exhausted the rank budget; it does NOT mean the eps criterion passed.
      * Dense promotion is the correctness-preserving fallback. */
@@ -867,27 +842,6 @@ static void fill_one_leaf_block(int idx, void *data) {
   } else if(ltmtx==2) {
     fill_dense_leaf_exact(st_lf[ip],lodl,lodt,i_bemv);
   }
-}
-
-typedef struct {
-  fill_leaf_ctx *fill;
-  leaf_trace_t *trace;
-} trace_fill_ctx;
-
-static void fill_traced_leaf(int idx, void *data) {
-  trace_fill_ctx *ctx = (trace_fill_ctx *)data;
-  st_cHACApK_leafmtx leaf = ctx->fill->st_lf[idx+1];
-  struct timespec start, end;
-  timespec_get(&start, TIME_UTC);
-  leaf_trace_t *record = &ctx->trace[idx];
-  record->proposed_kind = leaf->ltmtx;
-  active_leaf_trace = record;
-  fill_one_leaf_block(idx, ctx->fill);
-  active_leaf_trace = NULL;
-  if (leaf->ltmtx==2 && leaf->a1)
-    record->entries += (unsigned long long)leaf->ndl * leaf->ndt;
-  timespec_get(&end, TIME_UTC);
-  record->seconds = (double)(end.tv_sec-start.tv_sec) + 1e-9*(end.tv_nsec-start.tv_nsec);
 }
 
 //***cHACApK_fill_leafmtx_hyp
@@ -928,29 +882,7 @@ void cHACApK_fill_leafmtx_hyp(
     fctx.lodt = lodt;
     fctx.i_bemv = i_bemv;
 
-    const char *trace_path = getenv("RADIA_HACAPK_LEAF_TRACE");
-    FILE *trace_file = trace_path && *trace_path ? fopen(trace_path, "a") : NULL;
-    leaf_trace_t *trace = trace_file ? calloc((size_t)nlf, sizeof(*trace)) : NULL;
-    if (trace) {
-      fprintf(stderr, "HACApK diagnostic: %d leaves, eta %.6g, leaf size %.0f, tolerance %.6g\n",
-              nlf, param[51], param[21], param[71]);
-      trace_fill_ctx ctx = {&fctx, trace};
-      hacapk_parallel_for(nlf, fill_traced_leaf, &ctx);
-      fprintf(trace_file, "row,col,rows,cols,proposed,stored,rank,aca_steps,vectors,entries,seconds,filled\n");
-      for (int i=0; i<nlf; ++i) {
-        st_cHACApK_leafmtx leaf = st_lf[i+1];
-        const leaf_trace_t *r = &trace[i];
-        fprintf(trace_file, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%llu,%.6f,%d\n",
-                leaf->nstrtl, leaf->nstrtt, leaf->ndl, leaf->ndt,
-                r->proposed_kind, leaf->ltmtx, leaf->kt, r->aca_steps, r->vectors,
-                r->entries, r->seconds, leaf->a1!=NULL);
-      }
-      fprintf(stderr, "HACApK diagnostic: completed %d leaves\n", nlf);
-      free(trace);
-    } else {
-      hacapk_parallel_for(nlf, fill_one_leaf_block, &fctx);
-    }
-    if (trace_file) fclose(trace_file);
+    hacapk_parallel_for(nlf, fill_one_leaf_block, &fctx);
   }
 
   /* Update lnps/lnpe (sequential post-processing) */

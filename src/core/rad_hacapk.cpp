@@ -24,16 +24,11 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
-#include <cstdlib>
-#include <fstream>
-#include <map>
-#include <cstring>
 #include "rad_parallel.h"
 
 // Include C++ compatible HACApK wrapper header
 extern "C" {
 #include "../ext/HACApK/cHACApK_cpp.h"
-#include "../ext/HACApK/cHACApK_pca_cluster.h"
 }
 
 //=========================================================================
@@ -74,56 +69,6 @@ namespace RadHACApKCallback {
 
 std::mutex& OperationMutex() {
     return g_hacapkBuildMutex;
-}
-
-DiagnosticClusterStrategy::DiagnosticClusterStrategy() {
-    const char* trace = std::getenv("RADIA_HACAPK_LEAF_TRACE");
-    const char* strategy = std::getenv("RADIA_HACAPK_DIAGNOSTIC_CLUSTER");
-    if (trace && *trace && strategy && std::strcmp(strategy, "pca") == 0) {
-        previous_ = cHACApK_get_cluster_strategy();
-        cHACApK_set_cluster_strategy(CHACAPK_CLUSTER_PCA);
-    }
-}
-
-DiagnosticClusterStrategy::~DiagnosticClusterStrategy() {
-    if (previous_ >= 0) cHACApK_set_cluster_strategy(previous_);
-}
-
-bool PartitionOnly() {
-    const char* trace = std::getenv("RADIA_HACAPK_LEAF_TRACE");
-    const char* stop = std::getenv("RADIA_HACAPK_DIAGNOSTIC_PARTITION");
-    return trace && *trace && stop && std::strcmp(stop, "1") == 0;
-}
-
-void TraceGeometry(const void* matrix, const void* rows, const void* columns, int column_offset) {
-    const char* path = std::getenv("RADIA_HACAPK_LEAF_TRACE");
-    if (!path || !*path || !matrix || !rows || !columns) return;
-    const auto* leaves = static_cast<const st_cHACApK_leafmtxp_t*>(matrix);
-    using Cluster = const st_cHACApK_cluster_t*;
-    using Key = std::pair<int, int>;
-    auto index = [](Cluster root) {
-        std::map<Key, Cluster> clusters;
-        auto visit = [&](auto&& recurse, Cluster node) -> void {
-            clusters.emplace(Key{node->nstrt, node->nsize}, node);
-            for (int i=1; i<=node->nnson; ++i) recurse(recurse, node->pc_sons[i]);
-        };
-        visit(visit, root);
-        return clusters;
-    };
-    const auto r = index(static_cast<Cluster>(rows)), c = index(static_cast<Cluster>(columns));
-    std::ofstream out(std::string(path)+".geometry", std::ios::app);
-    out << "row,col,rows,cols,kind,row_depth,col_depth,row_dx,row_dy,row_dz,col_dx,col_dy,col_dz\n";
-    for (int i=1; i<=leaves->nlf; ++i) {
-        const auto* leaf = leaves->st_lf[i];
-        const auto a = r.find({leaf->nstrtl, leaf->ndl});
-        const auto b = c.find({leaf->nstrtt-column_offset, leaf->ndt});
-        if (a==r.end() || b==c.end()) continue;
-        out << leaf->nstrtl << ',' << leaf->nstrtt << ',' << leaf->ndl << ',' << leaf->ndt
-            << ',' << leaf->ltmtx << ',' << a->second->ndpth << ',' << b->second->ndpth;
-        for (auto node : {a->second, b->second})
-            for (int axis=1; axis<=3; ++axis) out << ',' << node->bmax[axis]-node->bmin[axis];
-        out << '\n';
-    }
 }
 
 void SetCurrentManager(RadHACApKBase* manager) {
@@ -295,7 +240,6 @@ bool RadHACApKBase::BuildHMatrix(const RadHACApKParams& params) {
     // diagonal extraction; the fill itself remains TaskManager-parallel.
     std::lock_guard<std::mutex> build_lock(RadHACApKCallback::OperationMutex());
 
-    RadHACApKCallback::DiagnosticClusterStrategy diagnostic_strategy;
     bool build_succeeded = false;
     cHACApK_set_sym_fill(UseSymmetricFill() ? 1 : 0);
     ScopeExit build_state_scope([this, &build_succeeded]() noexcept {
@@ -352,16 +296,6 @@ bool RadHACApKBase::BuildHMatrix(const RadHACApKParams& params) {
     if (!m_leafmtxp || !m_control) {
         std::cerr << "[HACApK] Error: Failed to allocate structures" << std::endl;
         return false;
-    }
-
-    if (!IsVariableDOF() && GetUniformNFFC() == 1 && RadHACApKCallback::PartitionOnly()) {
-        ScopeExit cleanup([this]() noexcept { FreeResources(); });
-        if (HACApK_build_geometry_wrapper(m_leafmtxp, m_control, m_coordinates.data(),
-                                          m_n_elem, params.leaf_size, params.eta) != 0)
-            throw std::runtime_error("HACApK partition diagnostic failed");
-        const auto* matrix = static_cast<const st_cHACApK_leafmtxp_t*>(m_leafmtxp);
-        RadHACApKCallback::TraceGeometry(matrix, matrix->st_clt_root, matrix->st_clt_root, 0);
-        throw std::runtime_error("HACApK partition diagnostic completed without fill");
     }
 
     // Build H-matrix via HACApK wrapper. Variable-DOF mode routes through the
@@ -446,10 +380,6 @@ bool RadHACApKBase::BuildHMatrix(const RadHACApKParams& params) {
         (double)hmat_bytes / (double)dense_bytes : 1.0;
     m_stats.t_cluster = HACApK_lcontrol_get_time(m_control, 90);
     m_stats.t_leafgen = HACApK_lcontrol_get_time(m_control, 91);
-    if (!IsVariableDOF() && GetUniformNFFC() == 1 && m_leafmtxp) {
-        const auto* matrix = static_cast<const st_cHACApK_leafmtxp_t*>(m_leafmtxp);
-        RadHACApKCallback::TraceGeometry(matrix, matrix->st_clt_root, matrix->st_clt_root, 0);
-    }
     m_stats.t_fill = HACApK_lcontrol_get_time(m_control, 92);
 
     auto end_time = std::chrono::high_resolution_clock::now();
