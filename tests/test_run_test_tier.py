@@ -77,7 +77,8 @@ def test_worker_option_preserves_serial_and_collection_modes(monkeypatch, option
     assert runner.main(["--profile", "native-field", *options]) == 0
     (command, env), = invocations
     if parallel:
-        assert command[command.index("-n"):][:4] == ["-n", "4", "--dist", "loadfile"]
+        assert command[command.index("-n"):][:5] == [
+            "-n", "4", "--dist", "loadfile", "--no-loadscope-reorder"]
         for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
                      "NGS_NUM_THREADS", "RADIA_TEST_NGSOLVE_THREADS"):
             assert env[name] == "1", (name, env[name])

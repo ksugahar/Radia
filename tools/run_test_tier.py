@@ -186,7 +186,10 @@ def main(argv: list[str] | None = None) -> int:
     started = time.monotonic()
     environment = dict(os.environ)
     if args.workers > 1 and not args.collect_only:
-        command.extend(("-n", str(args.workers), "--dist", args.distribution))
+        # The manifest can start expensive files first, even when they have
+        # few test cases. Keep xdist's file-level fixture grouping.
+        command.extend(("-n", str(args.workers), "--dist", args.distribution,
+                        "--no-loadscope-reorder"))
         # Set these before pytest imports any numerical libraries. Workers and
         # their subprocesses inherit the limits, including during collection.
         environment.update(OMP_NUM_THREADS="1", MKL_NUM_THREADS="1",
