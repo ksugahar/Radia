@@ -79,12 +79,31 @@ def test_worker_option_preserves_serial_and_collection_modes(monkeypatch, option
     if parallel:
         assert command[command.index("-n"):][:5] == [
             "-n", "4", "--dist", "loadfile", "--no-loadscope-reorder"]
+        assert command[3:6] == ["tests", "-p", "run_test_tier"]
+        assert json.loads(env[runner.TIER_FILES_ENV]) == runner.load_profile("native-field")[0]
         for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
                      "NGS_NUM_THREADS", "RADIA_TEST_NGSOLVE_THREADS"):
             assert env[name] == "1", (name, env[name])
     else:
         assert "-n" not in command
         assert env["OMP_NUM_THREADS"] == "8"
+
+
+def test_tier_discovery_only_collects_manifest_files_in_declared_order(monkeypatch):
+    """Guards: directory discovery preserves exact tier membership and ordering."""
+    runner = runner_module()
+    selected = ["tests/second.py", "tests/first.py"]
+    monkeypatch.setenv(runner.TIER_FILES_ENV, json.dumps(selected))
+    config = SimpleNamespace()
+    runner.pytest_configure(config)
+
+    tests = ROOT / "tests"
+    assert runner.pytest_ignore_collect(tests, config) is None
+    assert runner.pytest_ignore_collect(tests / "first.py", config) is None
+    assert runner.pytest_ignore_collect(tests / "unselected.py", config) is True
+    items = [SimpleNamespace(path=ROOT / name) for name in reversed(selected)]
+    runner.pytest_collection_modifyitems(config, items)
+    assert [item.path for item in items] == [ROOT / name for name in selected]
 
 
 def test_full_cpu_profile_uses_pytest_discovery_and_manifest_exclusions(monkeypatch):
@@ -103,6 +122,24 @@ def test_full_cpu_profile_uses_pytest_discovery_and_manifest_exclusions(monkeypa
     expected = set(runner.load_profile("gpu")[0] + runner.load_profile("mcp")[0])
     actual = {arg.removeprefix("--ignore=") for arg in command if arg.startswith("--ignore=")}
     assert actual == expected, (actual - expected, expected - actual)
+
+
+def test_cpu_release_profile_preserves_hosted_tier_membership(monkeypatch):
+    """Guards: the combined timing run selects the hosted CPU test files."""
+    runner = runner_module()
+    invocations = []
+
+    def run(command, **kwargs):
+        invocations.append((command, kwargs["env"]))
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(runner.subprocess, "run", run)
+    assert runner.main(["--profile", "cpu-release", "--workers", "4"]) == 0
+    (command, env), = invocations
+    expected = {path for name in ("native-smoke", "solver-numerics", "native-field")
+                for path in runner.load_profile(name)[0]}
+    assert set(json.loads(env[runner.TIER_FILES_ENV])) == expected - set(runner.CPU_RELEASE_EXCLUSIONS)
+    assert runner.CPU_RELEASE_DESELECTION in command
 
 
 def test_changed_release_tool_selects_its_regressions():

@@ -157,7 +157,7 @@
         "src/radia/backends.py",
         "tools/prequalify_workstation_gpu.py"
       ],
-      "audit_sha256": "273f5305d8e25005030e6598dd6d7ece0fed7d53ec31a40f2034fe07fe89e4a2",
+      "audit_sha256": "413a27a1a61e01dc897394d85aa97a3f1457dd3bfaa3e60038d2d57c4fc8406c",
       "deferred_or_mocked_imports": {
         "tools/verify_cpu_wheel.py": [
           "radia",

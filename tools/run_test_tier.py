@@ -14,6 +14,39 @@ from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "tests" / "test_tier_manifest.json"
+TIER_FILES_ENV = "RADIA_PYTEST_TIER_FILES"
+CPU_RELEASE_TIERS = ("native-smoke", "solver-numerics", "native-field")
+CPU_RELEASE_EXCLUSIONS = (
+    "validation_test/radia_mcp/test_aphi_gauge_point.py",
+    "validation_test/radia_mcp/test_axi_eddy_current_drive.py",
+    "validation_test/radia_mcp/test_eddy_driven_region.py",
+    "validation_test/radia_mcp/test_hoibc_weingarten_curvature.py",
+    "validation_test/radia_mcp/test_motor_periodic_step_reuse.py",
+)
+CPU_RELEASE_DESELECTION = (
+    "--deselect=tests/test_lamination_api.py::test_mcp_laminated_mu_eff_is_a_thin_adapter"
+)
+
+
+def pytest_configure(config):
+    """Bind the exact manifest paths for one-pass directory collection."""
+    paths = json.loads(os.environ[TIER_FILES_ENV])
+    config._radia_tier_order = {ROOT / path: index for index, path in enumerate(paths)}
+    config._radia_tier_directories = {
+        directory for path in config._radia_tier_order for directory in path.parents
+    }
+
+
+def pytest_ignore_collect(collection_path, config):
+    if (collection_path not in config._radia_tier_order
+            and collection_path not in config._radia_tier_directories):
+        return True
+    return None
+
+
+def pytest_collection_modifyitems(config, items):
+    """Start the selected files in manifest order and preserve order within each."""
+    items.sort(key=lambda item: config._radia_tier_order[item.path])
 
 
 def read_tier_data(path):
@@ -131,6 +164,15 @@ def main(argv: list[str] | None = None) -> int:
             paths, budget = ["tests"], None
             data = validate_tier_data(ROOT, read_tier_data(MANIFEST))
             ignore_paths = sorted(set(profile_paths(data, "gpu") + profile_paths(data, "mcp")))
+        elif args.profile == "cpu-release":
+            if args.numerical_plan or args.since is not None or args.exclude_path:
+                raise ValueError("cpu-release selects all three release tiers")
+            data = validate_tier_data(ROOT, read_tier_data(MANIFEST))
+            paths = list(dict.fromkeys(
+                path for name in CPU_RELEASE_TIERS for path in profile_paths(data, name)
+                if path not in CPU_RELEASE_EXCLUSIONS
+            ))
+            budget = None
         else:
             paths, budget = load_profile(args.profile)
         if args.numerical_plan:
@@ -168,8 +210,19 @@ def main(argv: list[str] | None = None) -> int:
         print(f"test-tier configuration error: {exc}", file=sys.stderr)
         return 2
 
-    command = [sys.executable, "-m", "pytest", *paths]
+    parallel = args.workers > 1 and not args.collect_only
+    discover = (parallel and args.profile in (*CPU_RELEASE_TIERS, "cpu-release")
+                and all(PurePosixPath(path).match("test_*.py") for path in paths))
+    if discover:
+        # On Windows, pytest checks each explicit path against every sibling.
+        # Traverse once and collect only the files named by the manifest.
+        roots = sorted({PurePosixPath(path).parts[0] for path in paths})
+        command = [sys.executable, "-m", "pytest", *roots, "-p", "run_test_tier"]
+    else:
+        command = [sys.executable, "-m", "pytest", *paths]
     command.extend(f"--ignore={path}" for path in ignore_paths)
+    if args.profile == "cpu-release":
+        command.append(CPU_RELEASE_DESELECTION)
     if args.profile == "repo-contracts":
         command.extend(("-p", "repository_contract_scratch"))
     if args.collect_only:
@@ -185,7 +238,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Radia test tier {args.profile}: {len(paths)} files", flush=True)
     started = time.monotonic()
     environment = dict(os.environ)
-    if args.workers > 1 and not args.collect_only:
+    if parallel:
         # The manifest can start expensive files first, even when they have
         # few test cases. Keep xdist's file-level fixture grouping.
         command.extend(("-n", str(args.workers), "--dist", args.distribution,
@@ -197,7 +250,9 @@ def main(argv: list[str] | None = None) -> int:
                            RADIA_TEST_NGSOLVE_THREADS="1")
     if prune_solver_pr:
         command.extend(("-p", "solver_pr_selection"))
-    if prune_solver_pr or args.profile == "repo-contracts":
+    if discover:
+        environment[TIER_FILES_ENV] = json.dumps(paths, separators=(",", ":"))
+    if discover or prune_solver_pr or args.profile == "repo-contracts":
         environment["PYTHONPATH"] = str(ROOT / "tools") + os.pathsep + environment.get("PYTHONPATH", "")
     result = subprocess.run(command, cwd=ROOT, env=environment)
     elapsed = time.monotonic() - started
