@@ -158,6 +158,9 @@ class _PlanarDemagBody:
                 % self.cg_maxit)
         return np.asarray(result["m"], dtype=float)
 
+    def _factor_tangent(self, mass):
+        return mass.Inverse(self.fes.FreeDofs(), inverse="sparsecholesky")
+
     def _solve_mass_preconditioned_tangent(self, mass, rhs):
         # Assemble keeps the sparse pattern. The factor retains its old values
         # until Update, so it can precondition the newly assembled tangent.
@@ -165,7 +168,7 @@ class _PlanarDemagBody:
         if mass is not None:
             self._newton_mass = mass
         if not reuse_factor:
-            self._newton_factor = mass.Inverse(self.fes.FreeDofs(), inverse="sparsecholesky")
+            self._newton_factor = self._factor_tangent(mass)
             self.last_solve_timings["tangent_factorizations"] += 1
         mass = self._newton_mass
         inverse = self._newton_factor
@@ -189,7 +192,7 @@ class _PlanarDemagBody:
         shape = (self.ndof, self.ndof)
         operator = LinearOperator(shape, matvec=tangent, dtype=float)
         preconditioner = LinearOperator(shape, matvec=precondition, dtype=float)
-        retry_limit = min(32, self.cg_maxit)
+        retry_limit = min(getattr(self, "_factor_retry_steps", 32), self.cg_maxit)
         result, status = cg(operator, rhs, M=preconditioner, rtol=self.cg_tol,
                             maxiter=retry_limit if reuse_factor else self.cg_maxit)
         rhs_norm = np.linalg.norm(rhs)
@@ -206,14 +209,16 @@ class _PlanarDemagBody:
         error, change_demag = certify()
         if reuse_factor and (status != 0 or not error <= true_limit):
             guess = result if error < rhs_norm else None
-            inverse.Update()
+            if getattr(self, "_jacobi_tangent", False):
+                inverse = self._newton_factor = self._factor_tangent(mass)
+            else:
+                inverse.Update()
             self.last_solve_timings["tangent_factorizations"] += 1
             result, status = cg(operator, rhs, x0=guess, M=preconditioner, rtol=self.cg_tol,
                                 maxiter=self.cg_maxit)
             error, change_demag = certify()
             if status != 0 or not error <= true_limit:
-                inverse = self._newton_factor = mass.Inverse(
-                    self.fes.FreeDofs(), inverse="sparsecholesky")
+                inverse = self._newton_factor = self._factor_tangent(mass)
                 self.last_solve_timings["tangent_factorizations"] += 1
                 result, status = cg(operator, rhs, M=preconditioner, rtol=self.cg_tol,
                                     maxiter=self.cg_maxit)

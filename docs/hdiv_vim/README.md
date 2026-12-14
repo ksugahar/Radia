@@ -379,23 +379,24 @@ Python declares `HDiv`, `L2`, `SurfaceL2`, coefficient functions, and bilinear
 forms and prepares the one-time sparse charge topology.  NGSolve assembles the
 forms in C++; pybind extracts their native sparse matrices directly.  The
 persistent C++ operator then owns B/BT, geometric and material mass matrices,
-the NGSolve `BaseMatrix`, Krylov iterations, and the immutable field source.
-Only vectors and target arrays cross the NumPy boundary; Python and SciPy are
-not in the per-iteration solve or repeated-field path.
-High-order material states use NGSolve mapped interpolation and
-`IntegrationRuleSpace`; Python does not reconstruct HDiv/HCurl orientation,
-Piola maps, or hidden local DOF transforms from `CalcShape` and `GetDofNrs`.
+the NGSolve `BaseMatrix`, native Krylov actions, and the immutable field
+source. Material states use NGSolve mapped interpolation and
+`IntegrationRuleSpace`.
 
-The production 3D solve uses symmetric preconditioned CG on the
-`W + B^T G B` system. With `preconditioner="auto"`, energy-Newton
-uses the componentwise maximum of the reference-mass and current tangent
-diagonals. The reference mass provides a floor when demagnetization dominates,
-and the tangent supplies the scale in deeply saturated regions. Linear solves
-and other nonlinear routes default to mass-Riesz. Results include
-`preconditioner_requested`, `preconditioner`, and `preconditioner_policy`.
-The energy-Newton policy gains the suffix `:tangent-scaled` when the tangent
-exceeds the reference diagonal. Explicit `mass-riesz` and `jacobi`
-overrides remain available.
+The 3D energy-Newton solve keeps magnetization inside the material's saturation
+ball. With `preconditioner="auto"`, the interior Newton solve uses the larger of
+the reference mass and tangent diagonals. At an active bound it uses
+sparse-Cholesky-preconditioned CG on the constrained tangent and reuses the
+previous factor while it remains effective. Linear solves default to mass-Riesz.
+The result records the requested and effective preconditioners and the selected
+policy. The interior policy gains the suffix `:tangent-scaled` when the tangent
+exceeds the reference diagonal. Explicit `mass-riesz` and `jacobi` overrides
+are available for energy Newton.
+
+Adjacent materials with different laws have independent magnetization normal
+traces on affine order-one tetrahedra. The demagnetization operator includes
+their interface charge. Adjacent materials with the same law share their normal
+traces.
 
 For flat pure-hex `.vol` meshes, the BDM1/BDM2 charge-basis path follows the
 NGSolve reference ordering directly: the Q2 geometry lattice is built from the

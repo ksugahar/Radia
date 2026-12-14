@@ -100,7 +100,8 @@ def test_vim_solve_hex_nonlinear():
     assert res["nonlinear"] is True
     assert res["preconditioner_requested"] == "auto"
     assert res["preconditioner"] == "reference-diagonal"
-    assert res["preconditioner_policy"] == "auto:energy-newton-reference-diagonal"
+    assert res["preconditioner_policy"] == "auto:constrained-energy"
+    assert res["nonlinear_solve_stats"]["nonlinear_constraint"] == "closed-ball"
     assert res["iters"] < 100, f"hex energy-Newton not bounded: {res['iters']}"
     mz = res["M_avg"][2]
     assert 1.0e3 < mz < 1.0e4, f"hex nonlinear HDiv Mz {mz:.1f} outside expected band"
