@@ -38,8 +38,10 @@ def pytest_configure(config):
 
 
 def pytest_ignore_collect(collection_path, config):
-    if (collection_path not in config._radia_tier_order
-            and collection_path not in config._radia_tier_directories):
+    if collection_path in config._radia_tier_order:
+        # Preserve explicit file arguments' precedence over directory ignores.
+        return False
+    if collection_path not in config._radia_tier_directories:
         return True
     return None
 
