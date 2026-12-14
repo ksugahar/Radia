@@ -115,7 +115,7 @@ def test():
                "assert pathlib.Path(radia.__file__).resolve().is_relative_to(sys.prefix); "
                "from netgen.occ import OCCGeometry, Box, Pnt; "
                "OCCGeometry(Box(Pnt(0,0,0), Pnt(1,1,1))).GenerateMesh(maxh=1)")
-        python("-I", "-m", "pip", "install", "--only-binary=:all:", "pytest", "wheel==0.48.0",
+        python("-I", "-m", "pip", "install", "--only-binary=:all:", "pytest", "pytest-xdist==3.8.0", "wheel==0.48.0",
                "setuptools>=77", *project["optional-dependencies"]["build123d"])
         python("-I", "-m", "pip", "check")
         env = dict(os.environ, RADIA_TEST_INSTALLED_WHEEL="1", RADIA_STANDALONE_TESTS="1",
@@ -126,14 +126,14 @@ def test():
             report["diagnostic"] = diagnose(EVIDENCE / "hmatrix-diagnostic", env)
             return
         native = EVIDENCE / "native-smoke.xml"
-        python("tools/run_test_tier.py", "--profile", "native-smoke", "--verbose",
+        python("tools/run_test_tier.py", "--profile", "native-smoke", "--workers", "4", "--verbose",
                "--junitxml", native, env=env)
         report["suites"]["native-smoke"] = suite_counts(native)
 
         env.update(RADIA_TESTS_ALLOW_PARTIAL="0", RADIA_TEST_NGSOLVE_THREADS="1")
         numerics = EVIDENCE / "solver-numerics.xml"
         exclusions = [arg for path in CPU_EXCLUSIONS for arg in ("--exclude-path", path)]
-        python("tools/run_test_tier.py", "--profile", "solver-numerics",
+        python("tools/run_test_tier.py", "--profile", "solver-numerics", "--workers", "4",
                "--junitxml", numerics, *exclusions,
                env=dict(env, PYTEST_ADDOPTS="--deselect=tests/test_lamination_api.py::test_mcp_laminated_mu_eff_is_a_thin_adapter"))
         report["suites"]["solver-numerics"] = suite_counts(numerics)
@@ -141,7 +141,8 @@ def test():
             raise RuntimeError("The release numerical contracts had skipped tests")
 
         field = EVIDENCE / "native-field.xml"
-        python("tools/run_test_tier.py", "--profile", "native-field", "--junitxml", field, env=env)
+        python("tools/run_test_tier.py", "--profile", "native-field", "--workers", "4",
+               "--junitxml", field, env=env)
         report["suites"]["native-field"] = suite_counts(field)
 
         python("tools/validation_source_gate.py", "--force", "--output",

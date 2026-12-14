@@ -83,12 +83,14 @@ urn = [
 ]
 test = [
     "pytest>=7.0",
+    "pytest-xdist==3.8.0",
     "pytest-cov>=4.0",
     # Execute MANIFEST.in with the build backend's file-selection implementation.
     "setuptools>=77",
 ]
 dev = [
     "pytest>=7.0",
+    "pytest-xdist==3.8.0",
     "pytest-cov>=4.0",
     "setuptools>=77",
     "matplotlib>=3.5",

@@ -58,6 +58,34 @@ def test_unknown_test_tier_fails_before_pytest_is_started():
         runner.load_profile("does-not-exist")
 
 
+@pytest.mark.parametrize("options, parallel", [
+    ([], False),
+    (["--workers", "4"], True),
+    (["--workers", "4", "--collect-only"], False),
+])
+def test_worker_option_preserves_serial_and_collection_modes(monkeypatch, options, parallel):
+    """Guards: parallel scheduling and worker environment through the tier CLI."""
+    runner = runner_module()
+    monkeypatch.setenv("OMP_NUM_THREADS", "8")
+    invocations = []
+
+    def run(command, **kwargs):
+        invocations.append((command, kwargs["env"]))
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(runner.subprocess, "run", run)
+    assert runner.main(["--profile", "native-field", *options]) == 0
+    (command, env), = invocations
+    if parallel:
+        assert command[command.index("-n"):][:4] == ["-n", "4", "--dist", "loadfile"]
+        for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+                     "NGS_NUM_THREADS", "RADIA_TEST_NGSOLVE_THREADS"):
+            assert env[name] == "1", (name, env[name])
+    else:
+        assert "-n" not in command
+        assert env["OMP_NUM_THREADS"] == "8"
+
+
 def test_changed_release_tool_selects_its_regressions():
     runner = runner_module()
     paths, _ = runner.load_profile('fast-contracts')
