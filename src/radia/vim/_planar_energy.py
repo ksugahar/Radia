@@ -133,11 +133,9 @@ class _RegionalPlanarTangent:
 class _PlanarEnergy:
     """NGSolve quadrature assembly of the weak gradient and tangent."""
 
-    def __init__(self, fes, table, *, quadrature_order=None, vertex_constraints=True, coordinates=None):
+    def __init__(self, fes, table, *, vertex_constraints=True, coordinates=None):
         self.coordinates = coordinates
         self.rule = _material_rule_space(fes)
-        if quadrature_order is not None and quadrature_order > self.rule.globalorder:
-            self.rule = ng.comp.IntegrationRuleSpace(fes.mesh, order=quadrature_order)
         self.barrier = None
         self.previous_rhs = None
         self.measure = ng.dx(intrules=self.rule.GetIntegrationRules())
