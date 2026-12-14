@@ -697,8 +697,8 @@ elseif(CMAKE_CXX_COMPILER_ID MATCHES "IntelLLVM")
 	if(WIN32)
 		target_compile_options(peec_matrices PRIVATE /O3 /fp:fast /W0)
 	else()
-		# Preserve the canonical evaluation order for reciprocal box integrals.
-		target_compile_options(peec_matrices PRIVATE -O3 -fp-model=precise -ffp-contract=off -w)
+		# Linux icx/icpx spelling of /O3 /fp:fast /W0
+		target_compile_options(peec_matrices PRIVATE -O3 -fp-model=fast -w)
 	endif()
 elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU")
 	target_compile_options(peec_matrices PRIVATE
@@ -889,8 +889,12 @@ foreach(target IN ITEMS radia_core _radia_pybind)
 endforeach()
 
 if(CMAKE_CXX_COMPILER_ID STREQUAL "IntelLLVM" AND NOT WIN32)
-	# Compensated sums and explicit FMA residuals require rounded intermediates.
-	set_property(SOURCE "${CORE_DIR}/rad_hacapk_hdiv.cpp" APPEND PROPERTY
+	# Preserve rounded intermediates in compensated sums and the evaluation
+	# order in reciprocal box integrals. The PEEC source is shared by two targets.
+	set_property(SOURCE
+		"${CORE_DIR}/rad_hacapk_hdiv.cpp"
+		"${CORE_DIR}/rad_peec_matrices.cpp"
+		APPEND PROPERTY
 		COMPILE_OPTIONS -fp-model=precise -ffp-contract=off)
 endif()
 
