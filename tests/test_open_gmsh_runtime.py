@@ -74,7 +74,7 @@ def _viewer(monkeypatch, exe_file, returncode, stdout):
 
 def test_viewer_resolves_and_reports_the_executable_path(monkeypatch, tmp_path):
     """Guards: the viewer reports the resolved absolute executable it probed."""
-    exe = tmp_path / "gmsh.exe"
+    exe = tmp_path / ("gmsh.exe" if sys.platform == "win32" else "gmsh")
     exe.write_bytes(b"")
     exe.chmod(0o755)
     viewer, seen = _viewer(monkeypatch, exe, 0, "5.0.0-git-798153893\n")
