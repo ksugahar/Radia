@@ -846,6 +846,7 @@ def _charge_basis_curved(fes, quad, *, materialize_mass=True):
     M_mass = _csr(mh) if materialize_mass else None
 
     vels = [ng.ElementId(ng.VOL, i) for i in range(mesh.GetNE(ng.VOL))]
+    bels = _exterior_bnd_elements(mesh)
     vdof = [list(L2v.GetDofNrs(e)) for e in vels]
     bdof = [list(L2b.GetDofNrs(e)) for e in bels]
     mons_v, mons_s = _monos_vol(pv), _monos_surf(p)
