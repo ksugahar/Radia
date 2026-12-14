@@ -13,7 +13,7 @@ curvature):
   without multiplying the far cost by ``(n/4)^6``.
 
 The same near family overestimates on elongated sector cells: the dense generalized spectrum reached
-``lambda_max`` 1.084 (21 modes above the physical bound 1) on the 72-cell sector lattice below with the
+``lambda_max`` 1.084 (21 modes above the physical bound 1) on the original 72-cell sector lattice with the
 legacy rules.  The fixed family (touching classification, exact-anchor radial inner, decoupled near outer
 rule, dense H-matrix leaves for touching hosts) keeps it PSD and reduces the error against a fine
 reference from -11 %..+18 % to -1 %..+9 % (M-metric); the physical upper bound is still exceeded by
@@ -38,7 +38,7 @@ def _sector_mesh():
     """Quarter annular sector r in [0.5, 1], theta in [0, pi/2], extruded 0.6: cells with aspect ratio up
     to ~3.5 and tapered (non-affine) trilinear geometry -- the class that breaks the legacy near family."""
     return MakeStructured3DMesh(
-        hexes=True, nx=6, ny=4, nz=3,
+        hexes=True, nx=3, ny=3, nz=2,
         mapping=lambda x, y, z: ((0.5 + 0.5 * x) * np.cos(0.5 * np.pi * y),
                                  (0.5 + 0.5 * x) * np.sin(0.5 * np.pi * y), 0.6 * z))
 

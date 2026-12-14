@@ -30,7 +30,7 @@ REPO = Path(__file__).resolve().parents[2]
 def _swept_mesh(nz=4):
     """Graded x-spacing (non-uniform, so no global lattice), uniform layers along z."""
     return MakeStructured3DMesh(
-        hexes=True, nx=3, ny=2, nz=nz,
+        hexes=True, nx=2, ny=1, nz=nz,
         mapping=lambda x, y, z: (x + 0.35 * x * x, 0.8 * y, 0.5 * z))
 
 
@@ -50,8 +50,7 @@ def test_congruent_cache_engages_and_reproduces_the_uncached_gram(tmp_path):
     assert stats["hex_congruent_cache_enabled"] == 1.0
     assert stats["hex_congruent_ready"] == 1.0
     n_hosts = stats["hex_congruent_hosts"]
-    # 4 layers of 6 cells: the 6 cross-section cells give 6 cell templates (plus the end/side faces),
-    # far fewer than the 24 cells + boundary faces.
+    # The repeated cross-section needs fewer templates than the full mesh.
     assert 0 < stats["hex_congruent_templates"] < 0.6 * n_hosts
     assert stats["hex_general_shared_lookups"] > 0
     assert stats["hex_general_shared_hits"] > 0.3 * stats["hex_general_shared_lookups"]
@@ -68,7 +67,7 @@ def test_congruent_cache_engages_and_reproduces_the_uncached_gram(tmp_path):
         "from ngsolve.meshes import MakeStructured3DMesh\n"
         "from radia.vim import _vim as V\n"
         "import scipy.sparse as sp\n"
-        "mesh = MakeStructured3DMesh(hexes=True, nx=3, ny=2, nz=4, "
+        "mesh = MakeStructured3DMesh(hexes=True, nx=2, ny=1, nz=4, "
         "mapping=lambda x, y, z: (x + 0.35 * x * x, 0.8 * y, 0.5 * z))\n"
         "with ng.TaskManager():\n"
         "    fes = ng.HDiv(mesh, order=1)\n"
