@@ -201,6 +201,7 @@ def test_cpp_matches_python_reference(src_min, src_max, tgt_min, tgt_max):
 
 
 @pytest.mark.skipif(not _HAVE_CPP, reason="radia._radia_pybind not available")
+@pytest.mark.serial_cores
 def test_cpp_kernel_speedup_smoke():
     """Smoke test: C++ kernel finishes < 0.1s for 1000 calls.
 

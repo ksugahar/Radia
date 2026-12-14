@@ -6,6 +6,7 @@ import copy
 import importlib.util
 import json
 import subprocess
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -75,8 +76,14 @@ def test_worker_option_preserves_serial_and_collection_modes(monkeypatch, option
 
     monkeypatch.setattr(runner.subprocess, "run", run)
     assert runner.main(["--profile", "native-field", *options]) == 0
-    (command, env), = invocations
+    command, env = invocations[0]
     if parallel:
+        assert len(invocations) == 2
+        serial, serial_env = invocations[1]
+        assert "--radia-core-phase=xdist" in command
+        assert "--radia-core-phase=serial" in serial
+        assert serial[serial.index("-n") + 1] == "0"
+        assert serial_env == env
         assert command[command.index("-n"):][:5] == [
             "-n", "4", "--dist", "loadfile", "--no-loadscope-reorder"]
         assert command[3:6] == ["tests", "-p", "run_test_tier"]
@@ -85,7 +92,9 @@ def test_worker_option_preserves_serial_and_collection_modes(monkeypatch, option
                      "NGS_NUM_THREADS", "RADIA_TEST_NGSOLVE_THREADS"):
             assert env[name] == "1", (name, env[name])
     else:
+        assert len(invocations) == 1
         assert "-n" not in command
+        assert not any(arg.startswith("--radia-core-phase=") for arg in command)
         assert env["OMP_NUM_THREADS"] == "8"
 
 
@@ -94,7 +103,7 @@ def test_tier_discovery_only_collects_manifest_files_in_declared_order(monkeypat
     runner = runner_module()
     selected = ["tests/second.py", "tests/first.py"]
     monkeypatch.setenv(runner.TIER_FILES_ENV, json.dumps(selected))
-    config = SimpleNamespace()
+    config = SimpleNamespace(getoption=lambda name: None)
     runner.pytest_configure(config)
 
     tests = ROOT / "tests"
@@ -104,6 +113,17 @@ def test_tier_discovery_only_collects_manifest_files_in_declared_order(monkeypat
     items = [SimpleNamespace(path=ROOT / name) for name in reversed(selected)]
     runner.pytest_collection_modifyitems(config, items)
     assert [item.path for item in items] == [ROOT / name for name in selected]
+
+    ordinary, marked = items
+    ordinary.get_closest_marker = lambda name: None
+    marked.get_closest_marker = {"serial_cores": object()}.get
+    for phase, keep, remove in (("xdist", ordinary, marked), ("serial", marked, ordinary)):
+        config.getoption = lambda name: phase
+        deselected = []
+        config.hook = SimpleNamespace(pytest_deselected=lambda *, items: deselected.extend(items))
+        items = [ordinary, marked]
+        runner.pytest_collection_modifyitems(config, items)
+        assert items == [keep] and deselected == [remove]
 
 
 def test_full_cpu_profile_uses_pytest_discovery_and_manifest_exclusions(monkeypatch):
@@ -124,22 +144,41 @@ def test_full_cpu_profile_uses_pytest_discovery_and_manifest_exclusions(monkeypa
     assert actual == expected, (actual - expected, expected - actual)
 
 
-def test_cpu_release_profile_preserves_hosted_tier_membership(monkeypatch):
-    """Guards: the combined timing run selects the hosted CPU test files."""
+def test_cpu_release_profile_preserves_hosted_tier_membership(monkeypatch, tmp_path):
+    """Guards: combined CPU selection, serial isolation and a single JUnit suite."""
     runner = runner_module()
     invocations = []
 
     def run(command, **kwargs):
         invocations.append((command, kwargs["env"]))
-        return SimpleNamespace(returncode=0)
+        report = next(arg for arg in command if arg.startswith("--junitxml="))
+        pool = "--radia-core-phase=xdist" in command
+        root = ET.Element("testsuites")
+        suite = ET.SubElement(root, "testsuite", tests="2", failures=str(int(pool)),
+                              errors="0", skipped="1", time="0.125")
+        collection = ET.SubElement(suite, "testcase", classname="", name="tests.optional")
+        ET.SubElement(collection, "skipped", message="collection skipped")
+        case = ET.SubElement(suite, "testcase", name="pool" if pool else "serial")
+        if pool:
+            ET.SubElement(case, "failure")
+        ET.ElementTree(root).write(report.split("=", 1)[1])
+        return SimpleNamespace(returncode=int(pool))
 
     monkeypatch.setattr(runner.subprocess, "run", run)
-    assert runner.main(["--profile", "cpu-release", "--workers", "4"]) == 0
-    (command, env), = invocations
+    report = tmp_path / "combined.xml"
+    assert runner.main(["--profile", "cpu-release", "--workers", "4",
+                        "--junitxml", str(report)]) == 1
+    assert len(invocations) == 2
     expected = {path for name in ("native-smoke", "solver-numerics", "native-field")
                 for path in runner.load_profile(name)[0]}
-    assert set(json.loads(env[runner.TIER_FILES_ENV])) == expected - set(runner.CPU_RELEASE_EXCLUSIONS)
-    assert runner.CPU_RELEASE_DESELECTION in command
+    for command, env in invocations:
+        assert set(json.loads(env[runner.TIER_FILES_ENV])) == expected - set(runner.CPU_RELEASE_EXCLUSIONS)
+        assert runner.CPU_RELEASE_DESELECTION in command
+    suite = ET.parse(report).getroot().find("testsuite")
+    assert suite.attrib["tests"] == "3"
+    assert suite.attrib["failures"] == "1"
+    assert suite.attrib["skipped"] == "1"
+    assert [case.attrib["name"] for case in suite] == ["tests.optional", "pool", "serial"]
 
 
 def test_changed_release_tool_selects_its_regressions():
