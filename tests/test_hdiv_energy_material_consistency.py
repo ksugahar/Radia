@@ -143,7 +143,8 @@ def _line_search(material_energy):
     # Keep a non-root residual so these tests isolate Armijo. Root-certificate
     # acceptance is covered separately by the Newton residual regression.
     namespace = dict(np=np, material=SimpleNamespace(field=None, update=material_energy),
-                     _bH=lambda field: np.ones(2), _N_apply=lambda trial: np.zeros(2),
+                     _feasible=lambda trial: True, _bH=lambda field: np.ones(2),
+                     _N_apply=lambda trial: np.zeros(2),
                      nl_tol=1e-8, residual_scale=1., stats={})
     exec(compile(ast.Module(body=[helper, inner], type_ignores=[]), str(source), "exec"), namespace)
     return namespace["_line_search"]
@@ -174,6 +175,8 @@ def _outer_solver(mass, *, reject_steps=False):
     outer = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
                  and n.name == "_solve_nonlinear_energy_cpp")
     outer.body = [n for n in outer.body if not isinstance(n, ast.ImportFrom)]
+    from radia.vim._hdiv_material_operator import _HDivConeEnergy
+
     captured, calls = [], []
 
     class Demag:
@@ -192,6 +195,7 @@ def _outer_solver(mass, *, reject_steps=False):
         return {"m": answer, "iters": 1}
 
     namespace = dict(np=np, ng=ng, _EnergyMaterialQuadrature=material_module._EnergyMaterialQuadrature,
+                     _HDivConeEnergy=_HDivConeEnergy,
                      _geometry_mass_apply=lambda op, h: mass@h,
                      _h_solve_mass_riesz=solve_native, _h_solve_auto_prec=solve_native,
                      _capture_cpp_solve_timings=lambda result: None,
