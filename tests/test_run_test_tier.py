@@ -99,7 +99,7 @@ def test_tier_discovery_only_collects_manifest_files_in_declared_order(monkeypat
 
     tests = ROOT / "tests"
     assert runner.pytest_ignore_collect(tests, config) is None
-    assert runner.pytest_ignore_collect(tests / "first.py", config) is None
+    assert runner.pytest_ignore_collect(tests / "first.py", config) is False
     assert runner.pytest_ignore_collect(tests / "unselected.py", config) is True
     items = [SimpleNamespace(path=ROOT / name) for name in reversed(selected)]
     runner.pytest_collection_modifyitems(config, items)
