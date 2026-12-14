@@ -13,18 +13,12 @@ from zipfile import ZipFile
 
 from ci_fork_wheels import digest
 from ci_linux_hmatrix_diagnostic import NODE, diagnose
+from run_test_tier import CPU_RELEASE_DESELECTION, CPU_RELEASE_EXCLUSIONS
 
 ROOT = Path(__file__).resolve().parents[1]
 JOB = Path("/job")
 EVIDENCE = JOB / "evidence"
 POLICY = "manylinux_2_28_x86_64"
-CPU_EXCLUSIONS = (
-    "validation_test/radia_mcp/test_aphi_gauge_point.py",
-    "validation_test/radia_mcp/test_axi_eddy_current_drive.py",
-    "validation_test/radia_mcp/test_eddy_driven_region.py",
-    "validation_test/radia_mcp/test_hoibc_weingarten_curvature.py",
-    "validation_test/radia_mcp/test_motor_periodic_step_reuse.py",
-)
 
 
 def run(*args, **kwargs):
@@ -132,10 +126,10 @@ def test():
 
         env.update(RADIA_TESTS_ALLOW_PARTIAL="0", RADIA_TEST_NGSOLVE_THREADS="1")
         numerics = EVIDENCE / "solver-numerics.xml"
-        exclusions = [arg for path in CPU_EXCLUSIONS for arg in ("--exclude-path", path)]
+        exclusions = [arg for path in CPU_RELEASE_EXCLUSIONS for arg in ("--exclude-path", path)]
         python("tools/run_test_tier.py", "--profile", "solver-numerics", "--workers", "4",
                "--junitxml", numerics, *exclusions,
-               env=dict(env, PYTEST_ADDOPTS="--deselect=tests/test_lamination_api.py::test_mcp_laminated_mu_eff_is_a_thin_adapter"))
+               env=dict(env, PYTEST_ADDOPTS=CPU_RELEASE_DESELECTION))
         report["suites"]["solver-numerics"] = suite_counts(numerics)
         if report["suites"]["solver-numerics"]["skipped"]:
             raise RuntimeError("The release numerical contracts had skipped tests")

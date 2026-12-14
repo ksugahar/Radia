@@ -84,9 +84,11 @@ def test_every_module_has_one_execution_tier():
     assert "tools/validation_source_gate.py --force" in windows
     assert '"tools/validation_source_gate.py", "--force"' in linux
     assert not re.findall(r"--exclude-path (tests/\S+)", windows)
-    exclusions = next(ast.literal_eval(n.value) for n in ast.parse(linux).body
-                      if isinstance(n, ast.Assign) and n.targets[0].id == "CPU_EXCLUSIONS")
+    runner = (ROOT / "tools/run_test_tier.py").read_text(encoding="utf-8")
+    exclusions = next(ast.literal_eval(n.value) for n in ast.parse(runner).body
+                      if isinstance(n, ast.Assign) and n.targets[0].id == "CPU_RELEASE_EXCLUSIONS")
     assert not [p for p in exclusions if p.startswith("tests/")]
+    assert set(exclusions) == set(re.findall(r"--exclude-path (validation_test/radia_mcp/\S+)", windows))
 
     wheel = {"fast-contracts", "native-smoke", "solver-numerics", "native-field", "solver-heavy"}
     other = {"repo-contracts", "native-build-contracts", "policy", "gpu", "mcp"}
