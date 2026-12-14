@@ -541,12 +541,15 @@ The source enters the iron energy only. If you need total B in the
 compactified exterior, supply its pulled-back source in
 `SetSourceCoefficientFunction(..., kelvin_source_cf=...)`.
 
-Source cost: in Radia 5.5.3 Newton evaluates the source CoefficientFunction
-at every iron quadrature point in every assembly. A costly source (a
-Biot-Savart or Radia-field CF over many coil elements) can then dominate
-the run: one Newton step on a 1.08M-DOF C-yoke Kelvin mesh with a 240-tet
-coil did not finish in an hour. Time one assembly on the real mesh before
-a long run.
+Source cost: reduced-A Newton samples the source CoefficientFunction at
+the iron quadrature points once per solve and reuses those values in every
+assembly, so a costly source (a Biot-Savart or Radia-field CF over many
+coil elements) is paid once, not per Newton step. If the cached values do
+not match the integration rule of an assembly, the solver raises
+ValueError before assembling. `GetFluxDensity` still evaluates the original
+CF (the pulled-back source in the Kelvin region). Only this solver caches:
+the scalar-potential solver still evaluates its H source in every energy
+assembly, so time one assembly there before a long run.
 
 Which route each piece of evidence covers:
 
