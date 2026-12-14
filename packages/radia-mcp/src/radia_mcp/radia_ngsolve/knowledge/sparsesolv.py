@@ -569,19 +569,30 @@ Using the wrong setting causes divergence or extremely slow convergence
 BDDC with its default direct wirebasket inverse is limited by memory: with
 sparse Cholesky as the coarse solver, one measured p=2 run with 2.61M DOFs
 peaked at 14.6 GB, so finer meshes are not expected to fit. Replace the
-coarse inverse by Compact AMS on the lowest-order edge block:
+coarse inverse by Compact AMS on the lowest-order edge block.
+
+In Radia, pass `solver='bddc_ams'` to `VectorPotentialSolver.SolveLinear`,
+`SolveNonlinearNewton`, `SolveNonlinear` or `SolveHysteresis`. It keeps an
+edge-only wirebasket, runs three AMS coarse cycles, checks one
+preconditioner application, and works on plain and periodic HCurl spaces
+(p=2 periodic Kelvin Newton converged in 3 steps). `solver='bddc'` keeps the
+sparse Cholesky coarse solver. Both raise when the true relative residual
+exceeds 1e-6.
+
+The same recipe written directly in NGSolve, for a plain `HCurl` space:
 
 ```python
-import radia.sparsesolv_ngsolve  # registers coarsetype "sparsesolv_ams"
 import numpy as np
+import radia.sparsesolv_ngsolve  # registers coarsetype "sparsesolv_ams"
 from ngsolve import COUPLING_TYPE, InnerProduct, Preconditioner
 
 fes = HCurl(mesh, order=2, nograds=True, dirichlet=...)
 # Keep only lowest-order edge DOFs in the wirebasket: higher-order DOFs
 # flagged WIREBASKET (faces of badly shaped elements) are only smoothed by
 # AMS and raised COCR iterations by up to 4x.
-for dof in range(mesh.nedge, fes.ndof):
-    if fes.CouplingType(dof) == COUPLING_TYPE.WIREBASKET_DOF:
+lowest = {fes.GetDofNrs(e)[0] for e in mesh.edges}
+for dof in range(fes.ndof):
+    if dof not in lowest and fes.CouplingType(dof) == COUPLING_TYPE.WIREBASKET_DOF:
         fes.SetCouplingType(dof, COUPLING_TYPE.INTERFACE_DOF)
 
 a = BilinearForm(fes, symmetric=True)
@@ -596,20 +607,22 @@ z = r.CreateVector(); z.data = pre.mat * r
 assert np.all(np.isfinite(z.FV().NumPy())) and InnerProduct(r, z) > 0
 ```
 
-- The wirebasket edit assumes DOFs `0..mesh.nedge-1` are the lowest-order
-  edge DOFs, as in a plain `HCurl` space; it is not checked for compound or
-  periodic spaces. Change coupling types before creating the preconditioner.
+- Change coupling types before creating the preconditioner. In a periodic
+  space, `GetDofNrs` returns the representative DOF of an identified edge;
+  Radia's helper also raises on spaces whose edge numbering it cannot
+  identify, so prefer `solver='bddc_ams'` over a hand-written loop.
 - `symmetric=True` is required: BDDC and the AMS surrogate assume a symmetric
   form. Use CG for real systems and COCR for complex-symmetric ones.
 - The positivity check applies to real systems. For complex systems check
   finiteness only.
-- TaskManager: the standalone `CompactAMSPreconditioner` refuses setup inside
-  TaskManager. The BDDC coarse AMS is built inside `Assemble`; the verified
-  routes call `Assemble` outside TaskManager and run only the Krylov solve
-  inside it. Follow that.
+- The coarse AMS is built inside `Assemble`, which may run in TaskManager
+  (inside and outside gave the same field on plain and periodic p=2 HCurl).
+  The standalone `CompactAMSPreconditioner` is different: it refuses setup
+  inside TaskManager.
 - `radia.sparsesolv_ngsolve.AMSCoarseStats()` reports the last coarse build
   (edges, extra wirebasket DOFs, setup and apply times).
-- Not validated on the periodic Kelvin space; use sparse Cholesky there.
+- The IH FEM-SIBC panel (`calc_fem_kelvin`) still refuses AMS and `bddc_ams`
+  on periodic Kelvin and selects sparse Cholesky there.
 
 ## Shift Parameter for IC
 
@@ -1299,10 +1312,9 @@ crashes at apply time when it walks the C++ vtable layouts.
    the canonical fix.  Build via `python -m pip install -e
    repo:/src/ext/sparsesolv` or follow `src/ext/sparsesolv/
    docs/development.md`.
-2. **Use BDDC** (`solver=bddc`) as a substitute for AMS in the
-   FEM-Kelvin panel.  It's a different preconditioner family but
-   handles the same problem class (HCurl complex AC).  Does NOT need
-   sparsesolv.
+2. **Use the direct solver** (`--solver sparsecholesky`) in the
+   FEM-Kelvin panel.  Its BDDC route (`bddc_ams`) uses the sparsesolv AMS
+   coarse solver and needs the same module.
 
 **Verification after rebuild**: re-run `bench_compact_ams.py` -- it
 should print `Iters: NN  Solve: NNs ... Residual: 1e-NN  Memory: NN MB`

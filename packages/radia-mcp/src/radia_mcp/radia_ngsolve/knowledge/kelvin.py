@@ -2825,10 +2825,12 @@ certainly missing one of the five elements below.
    - At p>=2 OR with Periodic Kelvin: BDDC.
    - At p>=2 on a large mesh, the default direct wirebasket inverse runs out
      of memory (one p=2 run with 2.61M DOFs peaked at 14.6 GB). Use
-     `Preconditioner(a, "bddc", coarsetype="sparsesolv_ams",
-     coarseflags={"cycles": 3})` with an edge-only wirebasket and
-     `symmetric=True`: see the `sparsesolv` tool, "BDDC With an AMS
-     Coarse Solver". Not validated with Periodic Kelvin.
+     `VectorPotentialSolver(...).SolveNonlinearNewton(..., solver='bddc_ams')`
+     (also `SolveLinear`, `SolveNonlinear`, `SolveHysteresis`): BDDC with
+     the AMS coarse solver on an edge-only wirebasket. It works with
+     Periodic Kelvin (p=2 Newton converged in 3 steps). Details and the
+     plain NGSolve form: the `sparsesolv` tool, "BDDC With an AMS Coarse
+     Solver".
 
 ## Copy-paste skeleton
 

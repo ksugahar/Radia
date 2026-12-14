@@ -52,7 +52,7 @@ def test_3d_kelvin_reluctivity_factor_is_squared():
 def test_ih_capacity_report_does_not_invent_factor_telemetry_or_expand_ams():
     text = get_induction_heating_documentation("memory")
     flat = " ".join(text.split())
-    assert "explicit `ams` or `bddc` requests fail" in flat
+    assert "explicit `ams` or `bddc_ams` requests fail" in flat
     assert "Scalar thermal H1" in text and "Compound A-V" in text
     assert "t_solve_s and t_total_s are aggregates, not isolated factor timings" in flat
     assert "ndof is total DOFs" in flat

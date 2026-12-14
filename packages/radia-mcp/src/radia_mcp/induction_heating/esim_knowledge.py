@@ -238,7 +238,7 @@ calc_fem_kelvin.py analogue.
 | auto           | Default; select the supported iterative route |
 | sparsecholesky | Explicit direct FE reference; no fallback |
 | ams            | Pure HCurl p=1; validate complex true residual |
-| bddc           | Pure HCurl higher order with AMS coarse solve; complex outer solver follows the formulation |
+| bddc_ams       | Pure HCurl higher order with AMS coarse solve; complex outer solver follows the formulation |
 | iccg           | Explicit supported choice, never an automatic fallback |
 """
 
