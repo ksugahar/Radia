@@ -98,11 +98,15 @@ def _full_sphere(maxh):
     return mesh
 
 
-def _field(mesh, order, curved, image):
+def _field(mesh, order, curved, image, *, require_compression=False):
     with ng.TaskManager():
         result = radia.Solve(
             mesh, mu_r=MU_R, H_ext=_quadrupole(), order=order,
-            curve_order=2 if curved else None, gram_eps=1e-12, tol=1e-12, image=image)
+            curve_order=2 if curved else None, gram_eps=1e-12, tol=1e-12,
+            leaf=16 if require_compression else 64, image=image)
+        if require_compression:
+            stats = result["hmat_stats"]
+            assert stats["n_lowrank"] > 0, stats
         return np.asarray(radia.Field(result, "h", OBSERVATION_POINTS, algorithm="direct"))
 
 
@@ -141,12 +145,12 @@ def _plane_charge_rows(mesh, fes, B, axes=(0, 1), plane_tol=1.0e-12):
 
 @pytest.mark.parametrize("order", (1, 2))
 def test_flat_box_quarter_with_image_reproduces_mirrored_full_model(order):
-    # Keep the finer BDM2 mesh for low-rank blocks in the full model.
-    quarter = _quarter_box(0.8 if order == 1 else 0.55)
+    # Smaller leaves retain low-rank blocks for both BDM2 solves on this mesh.
+    quarter = _quarter_box(0.8)
     full = _mirrored_union(quarter)
     assert full.ne == 4 * quarter.ne
-    reduced_field = _field(quarter, order, False, IMAGE)
-    full_field = _field(full, order, False, None)
+    reduced_field = _field(quarter, order, False, IMAGE, require_compression=order == 2)
+    full_field = _field(full, order, False, None, require_compression=order == 2)
     assert _relative_error(full_field, reduced_field) < 1.0e-8
 
 

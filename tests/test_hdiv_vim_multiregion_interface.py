@@ -30,7 +30,7 @@ from radia.vim._vim import _exterior_bnd_elements  # noqa: E402
 CHI = 100.0
 EXACT_SPHERE = CHI / (1.0 + CHI / 3.0)      # uniform-sphere demag chi_eff
 ONE = CoefficientFunction(1.0)
-MAXH = 0.35
+MAXH = 0.60
 
 
 def _ball():
