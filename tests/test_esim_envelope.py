@@ -70,7 +70,7 @@ def cell_solver():
         bh_curve = list(bh)
     return ESIMFiniteSlabSolver(
         geometry="cylinder", half_thickness=HALF_THICK, sigma=SIGMA,
-        bh_curve=bh_curve, frequency=FREQ, n_nodes=2000,
+        bh_curve=bh_curve, frequency=FREQ, n_nodes=1000,
     ), bh_curve
 
 

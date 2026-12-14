@@ -364,7 +364,7 @@ def test_affine_hdiv_cone_vertex_values_and_saturation():
     import radia
     from radia.vim._hdiv_material_operator import _HDivConeEnergy
 
-    mesh = ng.Mesh(OCCGeometry(Sphere(Pnt(0, 0, 0), 1)).GenerateMesh(maxh=1.6, curvaturesafety=1.7))
+    mesh = ng.Mesh(OCCGeometry(Sphere(Pnt(0, 0, 0), 1)).GenerateMesh(maxh=1.6, curvaturesafety=1.0))
     h = np.array([0., .5, 1., 2., 3., 10., 40.])
     table = np.column_stack((h, radia.MU0 * (h + np.minimum(1.5 * h, 3.))))
     with ng.TaskManager():
