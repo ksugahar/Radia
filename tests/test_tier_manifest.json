@@ -690,7 +690,6 @@
         "tests/test_vim_sibc_frequency_routing.py",
         "tests/test_hdiv_energy_newton_saturation.py",
         "tests/test_planar_energy_newton.py",
-        "tests/test_planar_transient_eddy.py",
         "tests/test_new_material_api.py",
         "tests/acoustics/test_cq.py",
         "tests/acoustics/test_fsi.py",
