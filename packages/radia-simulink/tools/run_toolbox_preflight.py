@@ -166,7 +166,8 @@ def main():
                   python_oracle_sha256=digest(wheel), manifest_sha256=digest(stage / MANIFEST),
                   fld_oracle_sha256=digest(work / "fld-oracle.json"),
                   filament_oracle_sha256=digest(work / "filament-oracle.json"),
-                  shared_core_sha256=digest(core), fld_inputs_sha256=digest(fld_inputs))
+                  shared_core_sha256=digest(core), fld_inputs_sha256=digest(fld_inputs),
+                  runtime_modules_sha256=digest(work / "runtime-modules.json"))
     write_json(work / "toolbox-acceptance.json", result)
     qualify(work, work / "release-assets", head, expected)
 

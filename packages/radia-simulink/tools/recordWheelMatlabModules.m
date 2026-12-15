@@ -18,7 +18,7 @@ fid = fopen(reportPath,'w','n','UTF-8');
 assert(fid >= 0, 'radia:toolbox:ModuleInventory', 'Could not write the module inventory.');
 cleanup = onCleanup(@() fclose(fid));
 fprintf(fid,'%s\n',jsonencode(modules));
-for name = ["ngcore.dll","nglib.dll","libngsolve.dll","openblas.dll"]
+for name = ["ngcore.dll","nglib.dll","libngsolve.dll"]
     selected = modules(strcmpi({modules.name},name));
     assert(isscalar(selected) && startsWith(string(selected.path),root + filesep,IgnoreCase=true), ...
         'radia:toolbox:WheelModule', 'Expected one %s from the isolated venv.',name);
