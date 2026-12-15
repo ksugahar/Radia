@@ -1,107 +1,22 @@
-name: Release radia-simulink toolbox
+name: Radia Simulink toolbox release
 
 on:
   workflow_dispatch:
-    inputs:
-      acceptance_run_id:
-        description: Successful CPU toolbox acceptance run
-        required: true
-        type: string
-      version:
-        description: Approved toolbox version
-        required: true
-        type: string
-      toolbox_sha256:
-        description: SHA-256 of the accepted .mltbx
-        required: true
-        type: string
 
 permissions:
   contents: read
-  actions: read
-
-concurrency:
-  group: radia-simulink-publication
-  cancel-in-progress: false
 
 jobs:
   qualify:
-    # Publication is paused. This gate requires the retired GPU host and will
-    # be redefined in the Simulink phase using CPU MEX on the build host.
+    # The CPU toolbox is qualified through the local scripted MATLAB lane.
     if: ${{ false }}
     runs-on: ubuntu-latest
-    outputs:
-      artifact: ${{ steps.upload.outputs.artifact-id }}
-      sha: ${{ steps.verify.outputs.sha }}
-      version: ${{ steps.verify.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Fetch trusted acceptance identity
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ACCEPTANCE_ID: ${{ inputs.acceptance_run_id }}
-        run: |
-          [[ "$ACCEPTANCE_ID" =~ ^[0-9]+$ ]] || exit 1
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ACCEPTANCE_ID" > run.json
-      - uses: actions/download-artifact@v4
-        with:
-          name: radia-simulink-toolbox-acceptance
-          path: evidence
-          run-id: ${{ inputs.acceptance_run_id }}
-          github-token: ${{ github.token }}
-      - name: Verify exact accepted artifact
-        id: verify
-        env:
-          RADIA_PRIVATE_BUILD_ACCOUNTS: ${{ secrets.RADIA_PRIVATE_BUILD_ACCOUNTS }}
-          ACCEPTANCE_ID: ${{ inputs.acceptance_run_id }}
-          TOOLBOX_HASH: ${{ inputs.toolbox_sha256 }}
-          VERSION: ${{ inputs.version }}
-        run: |
-          set -euo pipefail
-          [[ "$VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
-          python packages/radia-simulink/tools/qualify_toolbox.py --run run.json \
-            --repository "$GITHUB_REPOSITORY" --run-id "$ACCEPTANCE_ID" \
-            --evidence evidence --sha256 "$TOOLBOX_HASH" --output dist \
-            --approved-record "validation_test/radia_simulink/releases/$VERSION.json" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
-        id: upload
-        with:
-          name: qualified-radia-simulink-toolbox
-          path: dist/
-          if-no-files-found: error
-      - name: Verify publication approval is enforced
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/environments/radia-simulink-release" \
-            --jq '.protection_rules | any(.type == "required_reviewers" and (.reviewers | length > 0))' \
-            | grep -qx true
-
+      - run: exit 1
   publish:
+    # Publication requires separate approval and uses the sealed local assets.
+    if: ${{ false }}
     needs: qualify
     runs-on: ubuntu-latest
-    environment: radia-simulink-release
-    permissions:
-      contents: write
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          artifact-ids: ${{ needs.qualify.outputs.artifact }}
-          path: dist
-          merge-multiple: true
-      - name: Publish exact accepted toolbox
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REVISION: ${{ needs.qualify.outputs.sha }}
-          VERSION: ${{ needs.qualify.outputs.version }}
-        run: |
-          set -euo pipefail
-          (cd dist && sha256sum -c SHA256SUMS)
-          tag="radia-simulink-v$VERSION"
-          actual="$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)"
-          test "$actual" = "$REVISION"
-          gh release create "$tag" --verify-tag dist/*.mltbx dist/SHA256SUMS --repo "$GITHUB_REPOSITORY" \
-            --title "$tag" --notes "Accepted Radia Simulink toolbox."
-          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern '*.mltbx' --dir readback
-          cp dist/SHA256SUMS readback/
-          (cd readback && sha256sum -c SHA256SUMS)
+      - run: exit 1

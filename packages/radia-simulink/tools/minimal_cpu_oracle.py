@@ -10,13 +10,8 @@ import radia
 from toolbox_field_oracle import main as filament_oracle
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("fld_inputs", type=Path)
-    parser.add_argument("output", type=Path)
-    args = parser.parse_args()
-
-    cases = json.loads(args.fld_inputs.read_text(encoding="utf-8"))["cases"]
+def generate(fld_inputs, output):
+    cases = json.loads(fld_inputs.read_text(encoding="utf-8"))["cases"]
     ngsolve.SetNumThreads(1)
     results = {}
     for name in ("cuboid", "opposed_cuboid_pair"):
@@ -34,10 +29,18 @@ def main():
             "bits": [f"{value:016x}" for value in field.ravel(order="F").view(np.uint64)],
         }
 
-    with (args.output / "fld-oracle.json").open("x", encoding="utf-8", newline="\n") as file:
+    with (output / "fld-oracle.json").open("x", encoding="utf-8", newline="\n") as file:
         json.dump(results, file)
         file.write("\n")
-    filament_oracle(args.output / "filament-oracle.json")
+    filament_oracle(output / "filament-oracle.json")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("fld_inputs", type=Path)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    generate(args.fld_inputs, args.output)
 
 
 if __name__ == "__main__":
