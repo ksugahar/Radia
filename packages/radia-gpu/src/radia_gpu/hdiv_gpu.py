@@ -131,7 +131,7 @@ class PreparedHDivNonlinear:
                     lattice_byte_limit=None):
         import numpy as np
         from .gpu import _native
-        if image is not None:
+        if images is not None and images.image is not None:
             from . import _require_release_route
             _require_release_route("hdiv-nonlinear-mirror")
         if lattice_byte_limit is not None and (
