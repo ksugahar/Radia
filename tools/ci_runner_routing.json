@@ -158,7 +158,7 @@
         "tools/prequalify_workstation_gpu.py",
         "packages/radia-gpu/agreement_routes.json"
       ],
-      "audit_sha256": "04b8102b5d989d791bd9d1f63d11b9cec3b527400bf1b243e6ff7582f3c5c7ff",
+      "audit_sha256": "98c39db23dfef2e15a5bf5a8d824028adbb51e0bfe3a28ad56c27dd44949f934",
       "deferred_or_mocked_imports": {
         "tools/verify_cpu_wheel.py": [
           "radia",
