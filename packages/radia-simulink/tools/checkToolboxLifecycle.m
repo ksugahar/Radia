@@ -18,7 +18,7 @@ assert(~isfolder(installRoot));
 mkdir(installRoot);
 % The runner gives this MATLAB process its own preferences and AppData.
 matlab.internal.addons.install_location.set(installRoot);
-before = matlab.addons.toolbox.installedToolboxes();
+before = matlab.addons.installedAddons();
 assert(isempty(before),'radia:toolbox:ExistingInstall','Expected an isolated add-on registry.');
 cleanup = onCleanup(@() uninstallOwned(uuid));
 info = matlab.addons.toolbox.installToolbox(archive);
@@ -30,17 +30,25 @@ assert(startsWith(resolved,installRoot+filesep,IgnoreCase=true) && ...
     endsWith(resolved,filesep+"+radia"+filesep+"setup.m"));
 root = fileparts(fileparts(resolved));
 staged = relativeFiles(stage);
-assert(isequal(staged,relativeFiles(root)),'radia:toolbox:Inventory', ...
-    'Installed file inventory differs from the sealed stage.');
+packagingResources = ["resources/addons_core.xml","resources/matlab_path_entries.xml", ...
+    "resources/screenshot.png"];
+installed = replace(relativeFiles(root),filesep,"/");
+assert(isequal(sort([replace(staged,filesep,"/"),packagingResources]),installed), ...
+    'radia:toolbox:Inventory','Installed file inventory differs from the sealed stage.');
 for relative = staged
     assert(strcmp(hashFile(fullfile(stage,relative)),hashFile(fullfile(root,relative))), ...
         'radia:toolbox:Digest','Installed payload differs for %s.',relative);
 end
+tools = fileparts(mfilename("fullpath"));
+rmpath(tools);
+restoreTools = onCleanup(@() addpath(tools));
+assert(startsWith(string(which("startWheelMatlabRuntime")),root+filesep,IgnoreCase=true));
 startWheelMatlabRuntime(python);
+clear restoreTools
 checkMinimalCpuPayload(root,work);
 clear radia_mex
 clear cleanup
-after = matlab.addons.toolbox.installedToolboxes();
+after = matlab.addons.installedAddons();
 assert(isequaln(before,after) && isempty(which("radia.setup")) && isempty(which("radia_mex")), ...
     'radia:toolbox:Uninstall','Toolbox registration or resolver remains after uninstall.');
 assert(~isfolder(root),'radia:toolbox:Uninstall','Installed payload remains after uninstall.');
@@ -69,10 +77,11 @@ end
 
 function uninstallOwned(uuid)
 clear radia_mex
-entries = matlab.addons.toolbox.installedToolboxes();
-if isempty(entries), return; end
-owned = entries(strcmpi({entries.Guid},uuid));
-if isscalar(owned), matlab.addons.toolbox.uninstallToolbox(owned); end
+entries = matlab.addons.installedAddons();
+owned = entries(strcmpi(entries.Identifier,uuid),:);
+if height(owned) == 1
+    matlab.addons.uninstall(owned.Identifier,owned.Version);
+end
 end
 
 function value = hashFile(file)
