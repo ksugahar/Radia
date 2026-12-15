@@ -47,7 +47,7 @@ assert(startsWith(string(which("startWheelMatlabRuntime")),root+filesep,IgnoreCa
 startWheelMatlabRuntime(python);
 clear restoreTools
 checkMinimalCpuPayload(root,work);
-modules = recordWheelMatlabModules(python,fullfile(work,"runtime-modules.json"));
+modules = recordWheelMatlabModules(python,fullfile(work,"runtime-modules.json"),@hashFile);
 cuda = "^(nvcuda|cudart|cublas|cusolver|cusparse|cudss|cufft|curand)";
 assert(~any(cellfun(@(name) ~isempty(regexpi(name,cuda,'once')),{modules.name})), ...
     'radia:toolbox:CudaRuntime','A CUDA runtime was loaded during CPU acceptance.');
