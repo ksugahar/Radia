@@ -8,7 +8,7 @@ testDir = fileparts(mfilename("fullpath"));
 repoRoot = fileparts(fileparts(testDir));
 addpath(fullfile(repoRoot, "packages","radia-simulink","matlab"));
 testCase.TestData.FileGenConfig = Simulink.fileGenControl("getConfig");
-testCase.TestData.FileGenRoot = string(tempname("C:\temp"));
+testCase.TestData.FileGenRoot = string(tempname);
 Simulink.fileGenControl("set", ...
     CacheFolder=fullfile(testCase.TestData.FileGenRoot, "cache"), ...
     CodeGenFolder=fullfile(testCase.TestData.FileGenRoot, "codegen"), ...
@@ -68,7 +68,7 @@ verifyEqual(testCase, mean(lift(end - 2 * period + 1:end)), harmonic(3), "RelTol
 end
 
 function testBuilderCreatesRunnableModel(testCase)
-outputDirectory = string(tempname("C:\temp"));
+outputDirectory = string(tempname);
 mkdir(outputDirectory);
 modelName = "radia_maglev_model_" + ...
     erase(string(java.util.UUID.randomUUID), "-");
@@ -119,7 +119,7 @@ end
 function testParameterMaskResamplesEmbeddedFamily(testCase)
 modelName = "radia_maglev_callback_" + ...
     erase(string(java.util.UUID.randomUUID), "-");
-outputDirectory = string(tempname("C:\temp"));
+outputDirectory = string(tempname);
 mkdir(outputDirectory);
 cleanup = onCleanup(@() closeIfLoaded(modelName));
 radia.simulink.buildMagLevModel( ...

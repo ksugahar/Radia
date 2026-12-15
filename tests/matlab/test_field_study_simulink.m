@@ -44,7 +44,7 @@ classdef test_field_study_simulink < matlab.unittest.TestCase
             testCase.verifyEqual( ...
                 contract.request.materials.domain.conductivity_s_per_m,5.8e7);
 
-            output=string(tempname("C:\temp"))+".json";
+            output=string(tempname)+".json";
             cleanupOutput=onCleanup(@()deleteIfPresent(output));
             radia.simulink.writeFieldStudyRequest(contract,output);
             text=fileread(output);
@@ -114,7 +114,7 @@ classdef test_field_study_simulink < matlab.unittest.TestCase
             study=radia.simulink.makeFieldStudySpec(Physics="current_flow", ...
                 Frequency_Hz=50,DirichletValues=struct("left",1+2i,"right",0));
             contract=radia.simulink.compileFieldStudy(study,materialContract);
-            output=string(tempname("C:\temp"))+".json";
+            output=string(tempname)+".json";
             cleanupOutput=onCleanup(@()deleteIfPresent(output));
             radia.simulink.writeFieldStudyRequest(contract,output);
             decoded=jsondecode(fileread(output));
@@ -128,7 +128,7 @@ classdef test_field_study_simulink < matlab.unittest.TestCase
         end
 
         function rejectsOutOfRangeBoundaryIdsAndNonportableRegions(testCase)
-            path=string(tempname("C:\temp"))+".vol";
+            path=string(tempname)+".vol";
             cleanup=onCleanup(@()deleteIfPresent(path)); %#ok<NASGU>
             text="mesh3d"+newline+"dimension"+newline+"2"+newline+ ...
                 "materials"+newline+"1"+newline+"1 air-gap"+newline+ ...
@@ -150,7 +150,7 @@ classdef test_field_study_simulink < matlab.unittest.TestCase
         end
 
         function collapsesRepeatedNetgenBoundaryIdsByExactName(testCase)
-            path=string(tempname("C:\temp"))+".vol";
+            path=string(tempname)+".vol";
             cleanup=onCleanup(@()deleteIfPresent(path));
             text="mesh3d"+newline+"dimension"+newline+"2"+newline+ ...
                 "materials"+newline+"1"+newline+"1 domain"+newline+ ...
@@ -184,7 +184,7 @@ classdef test_field_study_simulink < matlab.unittest.TestCase
 end
 
 function [path,cleanup]=makeMesh()
-path=string(tempname("C:\temp"))+".vol";
+path=string(tempname)+".vol";
 text="mesh3d"+newline+"dimension"+newline+"2"+newline+ ...
     "materials"+newline+"1"+newline+"1 domain"+newline+ ...
     "bcnames"+newline+"3"+newline+"1 left"+newline+ ...

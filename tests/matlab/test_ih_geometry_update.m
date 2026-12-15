@@ -9,7 +9,7 @@ end
 
 
 function testPanelZsProvenanceChecksSnapshotAndClearedInput(testCase)
-work = string(tempname("C:\temp")); mkdir(work);
+work = string(tempname); mkdir(work);
 cleanup = onCleanup(@() rmdir(work, "s")); %#ok<NASGU>
 file = fullfile(work, "config.json");
 source = fullfile(work, "zs.json");
@@ -27,7 +27,7 @@ radia.simulink.verifyIHPanelImpedanceProvenance(file,"","");
 end
 
 function testPanelZsPathSpellingsShareTheResolvedProvenance(testCase)
-work = string(tempname("C:\temp")); mkdir(work); mkdir(fullfile(work, "sub"));
+work = string(tempname); mkdir(work); mkdir(fullfile(work, "sub"));
 cleanup = onCleanup(@() rmdir(work, "s")); %#ok<NASGU>
 source = fullfile(work, "zs.json");
 writelines("{}", source);

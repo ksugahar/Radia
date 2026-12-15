@@ -9,7 +9,7 @@ if bdIsLoaded("radia_simulink_library")
 end
 clear radia_ih_eddy_sfun radia_ih_thermal_sfun
 testCase.TestData.FileGenConfig = Simulink.fileGenControl("getConfig");
-testCase.TestData.FileGenRoot = string(tempname("C:\temp"));
+testCase.TestData.FileGenRoot = string(tempname);
 Simulink.fileGenControl("set", ...
     CacheFolder=fullfile(testCase.TestData.FileGenRoot,"cache"), ...
     CodeGenFolder=fullfile(testCase.TestData.FileGenRoot,"codegen"), ...
@@ -224,8 +224,8 @@ end
 
 function testMatAndJsonConfigLoaders(testCase)
 cfg = contractConfig(1,2,3);
-matFile = string(tempname("C:\temp")) + ".mat";
-jsonFile = string(tempname("C:\temp")) + ".json";
+matFile = string(tempname) + ".mat";
+jsonFile = string(tempname) + ".json";
 cleanup = onCleanup(@() deleteFiles(matFile,jsonFile));
 config = cfg;
 save(matFile,"config");

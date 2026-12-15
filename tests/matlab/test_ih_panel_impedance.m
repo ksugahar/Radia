@@ -3,7 +3,7 @@ tests = functiontests(localfunctions);
 end
 
 function testWritesComplexValuesWithoutAveraging(testCase)
-folder = fullfile("C:\temp", "radia-zs-" + string(java.util.UUID.randomUUID));
+folder = fullfile(tempdir, "radia-zs-" + string(java.util.UUID.randomUUID));
 mkdir(folder);
 cleanup = onCleanup(@() rmdir(folder,"s"));
 template = fullfile(folder,"template.json");

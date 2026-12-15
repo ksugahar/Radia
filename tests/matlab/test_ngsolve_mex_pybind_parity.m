@@ -212,7 +212,7 @@ clear matrixCleanup formCleanup spaceCleanup meshCleanup
 end
 
 function [path, reference] = loadPythonReference(repoRoot, meshPath)
-path = string(tempname("C:\temp")) + ".mat";
+path = string(tempname) + ".mat";
 pythonExecutable = string(getenv("RADIA_PYTHON_EXECUTABLE"));
 if strlength(pythonExecutable) == 0
     pythonExecutable = "python";
@@ -235,7 +235,7 @@ value = '"' + replace(string(value), '"', '""') + '"';
 end
 
 function path = writeUnitTetra()
-path = string(tempname("C:\temp")) + ".vol";
+path = string(tempname) + ".vol";
 lines = [ ...
     "mesh3d"; "dimension"; "3"; "geomtype"; "0"; ...
     "facedescriptors"; "1"; "1 1 0 -1 1"; ...

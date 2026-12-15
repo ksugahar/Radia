@@ -6,7 +6,7 @@ function setupOnce(t)
 root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 addpath(fullfile(root,'packages','radia-simulink','matlab'));
 radia.setup();
-folder = tempname('C:\temp');
+folder = tempname;
 mkdir(folder);
 t.TestData.folder = folder;
 helper = fullfile(root,'tests','matlab','sparsesolv_python_reference.py');

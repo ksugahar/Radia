@@ -8,8 +8,8 @@ testDir = fileparts(mfilename("fullpath"));
 repoRoot = fileparts(fileparts(testDir));
 addpath(fullfile(repoRoot, "packages","radia-simulink","matlab"), "-begin");
 testCase.TestData.OriginalConfig = Simulink.fileGenControl("getConfig");
-testCase.TestData.RootA = string(tempname("C:\temp"));
-testCase.TestData.RootB = string(tempname("C:\temp"));
+testCase.TestData.RootA = string(tempname);
+testCase.TestData.RootB = string(tempname);
 testCase.TestData.PackageRoot = fullfile(repoRoot,"packages","radia-simulink");
 end
 

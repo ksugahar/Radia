@@ -33,8 +33,14 @@ end
 end
 
 function start(block)
-[field,info] = radia.gpu.cuboidField(block.DialogPrm(1).Data,"b",block.DialogPrm(2).Data, ...
-    Backend=string(block.DialogPrm(3).Data));
+boxes = block.DialogPrm(1).Data;
+points = block.DialogPrm(2).Data;
+backend = string(block.DialogPrm(3).Data);
+if backend == "cpu"
+    [field,info] = radia.cuboidField(boxes,points);
+else
+    [field,info] = radia.gpu.cuboidField(boxes,"b",points,Backend=backend);
+end
 block.Dwork(1).Data = field(:);
 block.Dwork(2).Data = info.far_pairs;
 end

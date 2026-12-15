@@ -14,7 +14,7 @@ end
 if strlength(modelFile) == 0
     outputDirectory = options.OutputDirectory;
     if strlength(outputDirectory) == 0
-        outputDirectory = fullfile("C:\temp", "radia_maglev");
+        outputDirectory = fullfile(tempdir, "radia_maglev");
     end
     modelFile = radia.simulink.buildMagLevModel( ...
         ModelName=options.ModelName, OutputDirectory=outputDirectory, ...

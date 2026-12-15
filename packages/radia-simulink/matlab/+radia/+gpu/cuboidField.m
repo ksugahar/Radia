@@ -14,23 +14,22 @@ for i = 1:size(boxes,1)
     assert(~any(inside), 'radia:fld:Exterior', 'Observation points must be strictly exterior to every cuboid.');
 end
 if options.Backend == "cpu"
-    field = radia_mex('radia.gpu.cuboidField','cpu',boxes,points);
-    info = struct('backend',"cpu",'threads',1,'far_pairs',0);
-else
-    [sources, charges] = surfaceSamples(boxes);
-    assert(~isempty(charges), 'radia:fld:EmptySources', 'CUDA Fld requires a nonzero magnetization.');
-    order = 8;
-    separation = 3;
-    leafCapacity = 64;
-    context = radia.gpu.LaplaceFMM(sources,points,Order=order,Separation=separation,LeafCapacity=leafCapacity);
-    cleanup = onCleanup(@()delete(context));
-    [field, info] = radia.gpu.fieldCloudFMM(context,gpuArray(charges));
-    field = gather(field)*1e-7; % mu0/(4*pi); exterior B=mu0 H.
-    info.backend = "gpu";
-    info.order = order;
-    info.separation = separation;
-    info.leaf_capacity = leafCapacity;
+    [field, info] = radia.cuboidField(boxes, points);
+    return
 end
+[sources, charges] = surfaceSamples(boxes);
+assert(~isempty(charges), 'radia:fld:EmptySources', 'CUDA Fld requires a nonzero magnetization.');
+order = 8;
+separation = 3;
+leafCapacity = 64;
+context = radia.gpu.LaplaceFMM(sources,points,Order=order,Separation=separation,LeafCapacity=leafCapacity);
+cleanup = onCleanup(@()delete(context));
+[field, info] = radia.gpu.fieldCloudFMM(context,gpuArray(charges));
+field = gather(field)*1e-7; % mu0/(4*pi); exterior B=mu0 H.
+info.backend = "gpu";
+info.order = order;
+info.separation = separation;
+info.leaf_capacity = leafCapacity;
 end
 
 function [sources, charges] = surfaceSamples(boxes)
