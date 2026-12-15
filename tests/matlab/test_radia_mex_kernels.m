@@ -233,15 +233,19 @@ ref = py.importlib.import_module("radia._radia_pybind");
 xq = py.numpy.asarray(Xq);
 q = py.numpy.asarray(Q.');
 p = py.numpy.asarray(P);
-verifyEqual(testCase, H, double(ref._planar_charge_field(xq, q, p)));
-verifyEqual(testCase, Az, reshape(double(ref._planar_charge_az(xq, q, p)), [], 1));
+fieldOracle = py.getattr(ref, "_planar_charge_field");
+azOracle = py.getattr(ref, "_planar_charge_az");
+torqueOracle = py.getattr(ref, "_planar_maxwell_torque");
+forceOracle = py.getattr(ref, "_planar_maxwell_force");
+verifyEqual(testCase, H, double(fieldOracle(xq, q, p)));
+verifyEqual(testCase, Az, reshape(double(azOracle(xq, q, p)), [], 1));
 persistentEvaluator = radia.PlanarFieldEvaluator.create(Xq, Q);
 cleanup = onCleanup(@() delete(persistentEvaluator));
-verifyEqual(testCase, persistentEvaluator.field(P), double(ref._planar_charge_field(xq, q, p)));
-verifyEqual(testCase, persistentEvaluator.az(P), reshape(double(ref._planar_charge_az(xq, q, p)), [], 1));
-verifyEqual(testCase, torque, double(ref._planar_maxwell_torque( ...
+verifyEqual(testCase, persistentEvaluator.field(P), double(fieldOracle(xq, q, p)));
+verifyEqual(testCase, persistentEvaluator.az(P), reshape(double(azOracle(xq, q, p)), [], 1));
+verifyEqual(testCase, torque, double(torqueOracle( ...
     xq, q, 3.0, 0.1, 0.2, int32(64), 0.0, 0.0)));
-verifyEqual(testCase, force, reshape(double(ref._planar_maxwell_force( ...
+verifyEqual(testCase, force, reshape(double(forceOracle( ...
     xq, q, 3.0, 0.1, 0.2, int32(64), 0.0, 0.0)), 1, []));
 end
 
