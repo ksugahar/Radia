@@ -215,7 +215,15 @@ def test_post_import_check_needs_a_prepared_runtime_and_reports_conflicts(tmp_pa
         runtime.check_loaded_cuda_runtime()
 
 
-def test_native_import_prepares_once_and_checks_what_the_import_mapped(tmp_path, monkeypatch):
+@pytest.mark.parametrize("gpu_source, sdk_source, valid", [
+    ("a" * 40, None, True),
+    ("b" * 40, "a" * 40, True),
+    ("b" * 40, "c" * 40, False),
+    ("b" * 40, None, False),
+])
+def test_native_import_prepares_once_and_checks_what_the_import_mapped(
+    tmp_path, monkeypatch, gpu_source, sdk_source, valid,
+):
     """Guards: gpu._native verifies the library bytes before the import and the loaded closure after it."""
     import json
     import sys
@@ -230,6 +238,12 @@ def test_native_import_prepares_once_and_checks_what_the_import_mapped(tmp_path,
         Path(str(path) + ".build.json").write_text(json.dumps({
             "schema": "radia.native-build-provenance.v1", "source_commit": "a" * 40, "source_dirty": False,
             "binary_name": path.name, "binary_sha256": hashlib.sha256(path.read_bytes()).hexdigest()}))
+    gpu_receipt = Path(str(binary) + ".build.json")
+    record = json.loads(gpu_receipt.read_text())
+    record["source_commit"] = gpu_source
+    if sdk_source is not None:
+        record["cpu_sdk_source_commit"] = sdk_source
+    gpu_receipt.write_text(json.dumps(record))
     core = SimpleNamespace(__file__=str(core_binary))
     monkeypatch.setitem(sys.modules, "radia", SimpleNamespace(_radia_pybind=core))
     monkeypatch.setitem(sys.modules, "radia._radia_pybind", core)
@@ -246,8 +260,14 @@ def test_native_import_prepares_once_and_checks_what_the_import_mapped(tmp_path,
     monkeypatch.setitem(sys.modules, "gpu_runtime_fixture", SimpleNamespace(__path__=[]))
     monkeypatch.setitem(sys.modules, "gpu_runtime_fixture._cuda_runtime",
                         SimpleNamespace(prepare_cuda_runtime=prepare, check_loaded_cuda_runtime=check))
-    assert gpu._native("_gpu_csr") is native
-    assert calls == ["prepare", "check"], calls
+    if valid:
+        assert gpu._native("_gpu_csr") is native
+        assert calls == ["prepare", "check"], calls
+    else:
+        with pytest.raises(ImportError, match="source revisions differ"):
+            gpu._native("_gpu_csr")
+        assert calls == []
+
 
 
 def test_public_build_receipt_excludes_private_admission_and_commands(tmp_path, monkeypatch):
@@ -338,3 +358,70 @@ def test_native_core_receipt_missing_raises_import_error(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "radia._radia_pybind", core)
     with pytest.raises(ImportError, match="CPU artifact build provenance"):
         gpu._native("_gpu_csr")
+
+
+PACKAGE = ROOT / "packages/radia-gpu"
+MANIFEST = PACKAGE / "agreement_routes.json"
+
+
+def test_every_shipped_module_has_an_agreement_or_explicit_exclusion(monkeypatch):
+    import ast
+    import json
+
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    from python_gpu_payload import COMPONENTS, LINUX_PEEC_COMPONENTS
+
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    assert manifest["schema"] == 1
+    routes = manifest["routes"]
+    assert len({route["route"] for route in routes}) == len(routes)
+    assert {route["module"] for route in routes} == {
+        name for name, *_ in (*COMPONENTS, *LINUX_PEEC_COMPONENTS)
+    }
+    for route in routes:
+        assert route["entry"] and route["cpu_oracle"]
+        if "excluded" in route:
+            assert route["excluded"] and "pytest_node" not in route
+            continue
+        filename, node = route["pytest_node"].split("::")
+        assert (ROOT / filename).resolve().is_relative_to(ROOT / "tests")
+        assert route["criterion"] and route["enable_env"].startswith("RADIA_")
+        tree = ast.parse((ROOT / filename).read_text(encoding="utf-8"))
+        assert node.split("[")[0] in {
+            item.name for item in tree.body if isinstance(item, ast.FunctionDef)
+        }
+
+
+def test_every_exported_solver_or_setup_has_a_route():
+    import ast
+    import json
+    import re
+
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    entries = " ".join(route["entry"] for route in manifest["routes"])
+    for name in ("gpu", "hdiv_gpu"):
+        tree = ast.parse((PACKAGE / f"src/radia_gpu/{name}.py").read_text(encoding="utf-8"))
+        exports = next(ast.literal_eval(item.value) for item in tree.body
+                       if isinstance(item, ast.Assign) and
+                       any(isinstance(target, ast.Name) and target.id == "__all__" for target in item.targets))
+        assert all(re.search(rf"\b{name}\.{symbol}\b", entries) for symbol in exports)
+
+
+def test_prepared_solver_numeric_methods_have_coverage_records():
+    import ast
+    import json
+
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    entries = " ".join(route["entry"] for route in manifest["routes"])
+    non_numeric = {"Close", "GetStatistics", "Ledger"}
+    classes = {
+        "hdiv_gpu": ("PreparedHDivLinear", "PreparedHDivNonlinear"),
+        "fem_gpu": ("DeviceSystem",),
+        "gpu": ("ResidentAMG",),
+    }
+    for module, names in classes.items():
+        tree = ast.parse((PACKAGE / f"src/radia_gpu/{module}.py").read_text(encoding="utf-8"))
+        for cls in (item for item in tree.body if isinstance(item, ast.ClassDef) and item.name in names):
+            for item in cls.body:
+                if isinstance(item, ast.FunctionDef) and item.name[0].isupper() and item.name not in non_numeric:
+                    assert f"{module}.{cls.name}.{item.name}" in entries

@@ -420,12 +420,18 @@ def test_linear_solve_and_field_match_cpu(meshes, request, prepared, cuda, name,
 @pytest.mark.parametrize("name,order,images", [("cut", 2, dict(image="-x")), ("poles", 2, dict(image_cyclic=6))])
 @pytest.mark.gpu_device
 def test_nonlinear_solve_matches_cpu(meshes, request, prepared, cuda, name, order, images):
-    _, x_cpu = _cpu_solve(meshes[name], order, bh_table=_BH, nl_tol=REFERENCE_NL_TOL, **images)
+    cpu, x_cpu = _cpu_solve(meshes[name], order, bh_table=_BH, nl_tol=REFERENCE_NL_TOL, **images)
+    field_cpu = np.asarray(radia.Field(cpu, "h", _PROBES, algorithm="direct"), dtype=float)
     with prepared.PreparedHDivNonlinear.FromBHTable(meshes[name], _BH, backend="gpu", order=order, **_RECEIPT, **images) as device:
         solved = device.Solve((0.0, 0.0, 1e5), tolerance=1e-9, linear_tolerance=1e-10)
+        field_gpu = device.Field(x_cpu, _PROBES, algorithm="direct")["field"]
     relative = np.linalg.norm(solved["x"] - x_cpu)/np.linalg.norm(x_cpu)
     request.node.user_properties += [("solve_relative", float(relative)), ("newton", int(solved["newton_iterations"]))]
     assert relative <= SOLVE_REL, f"{name} order={order} {images} relative={relative:.3e} limit={SOLVE_REL:.0e}"
+
+    field_relative = np.linalg.norm(field_gpu - field_cpu) / np.linalg.norm(field_cpu)
+    request.node.user_properties.append(("field_relative", float(field_relative)))
+    assert field_relative <= FIELD_REL, (field_relative, FIELD_REL)
 
 
 @pytest.mark.parametrize("masks,signs,angles,text", [

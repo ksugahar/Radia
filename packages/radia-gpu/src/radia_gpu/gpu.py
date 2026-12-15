@@ -120,7 +120,8 @@ def _native(name):
                 or record.get("binary_name") != path.name
                 or record.get("binary_sha256") != hashlib.sha256(path.read_bytes()).hexdigest()):
             raise ImportError("Radia native build provenance mismatch")
-    if receipt.get("source_commit") != core_receipt.get("source_commit"):
+    cpu_sdk_commit = receipt.get("cpu_sdk_source_commit", receipt["source_commit"])
+    if cpu_sdk_commit != core_receipt.get("source_commit"):
         raise ImportError("Radia CPU/GPU source revisions differ")
     from ._cuda_runtime import check_loaded_cuda_runtime, prepare_cuda_runtime
     prepare_cuda_runtime()

@@ -265,6 +265,8 @@ class PreparedHDivNonlinear:
 
     def SolveAdjoint(self, state, rhs, *, tolerance=1e-10, max_iterations=30000):
         """Solve the resident symmetric material tangent at a supplied state."""
+        from . import _require_release_route
+        _require_release_route('hdiv-adjoint')
         import numpy as np
         from radia._residual_gate import RELATIVE_LIMIT
 
@@ -1485,6 +1487,8 @@ def PrepareHDivDeviceSetup(mesh_path, *, backend, label_contract, mesh_check_rec
     ``Curve(2)``); its payload adds the 1D Gram rules and bands. The caller
     owns TaskManager.
     """
+    from . import _require_release_route
+    _require_release_route("hdiv-prepared-setup")
     if backend != "gpu":
         raise ValueError("Device setup requires explicit backend='gpu'")
     if isinstance(order, bool) or order not in (0, 1, 2):

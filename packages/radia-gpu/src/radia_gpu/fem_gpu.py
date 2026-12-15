@@ -440,6 +440,8 @@ class DeviceSystem:
         return self.native.probe_action(index, np.ascontiguousarray(x, dtype=np.float64))
 
     def ApplyPreconditioner(self, x):
+        from . import _require_release_route
+        _require_release_route('fem-preconditioner-probe')
         parts = _complex_parts(x, self.fes.ndof, "probe", self.complex_values)
         y_re, y_im = self.native.probe_preconditioner(parts[0], parts[1])
         return y_re + 1j * y_im if self.complex_values else y_re

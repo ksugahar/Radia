@@ -155,9 +155,10 @@
         "tools/check_ninja_msvc_deps.py",
         "tools/check_native_module_abi.py",
         "src/radia/backends.py",
-        "tools/prequalify_workstation_gpu.py"
+        "tools/prequalify_workstation_gpu.py",
+        "packages/radia-gpu/agreement_routes.json"
       ],
-      "audit_sha256": "0064ebc1dfc7c099d9cd84e5299aaba7981f652df27eb99cbbdf181ab0b3d6ff",
+      "audit_sha256": "8f4f4f41d8a7ddf12bbfa0c612848dc29327c1ea7c91173412422c8280e80292",
       "deferred_or_mocked_imports": {
         "tools/verify_cpu_wheel.py": [
           "radia",

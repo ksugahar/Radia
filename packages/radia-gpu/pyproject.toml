@@ -27,4 +27,4 @@ dependencies = [
 where = ["src"]
 
 [tool.setuptools.package-data]
-radia_gpu = ["*.pyd", "*.so", "*.pyd.build.json", "*.so.build.json"]
+radia_gpu = ["*.pyd", "*.so", "*.pyd.build.json", "*.so.build.json", "_release_exclusions.json"]
