@@ -3301,25 +3301,7 @@
       "scope": "distribution",
       "native": false,
       "events": {
-        "workflow_dispatch": {
-          "inputs": {
-            "acceptance_run_id": {
-              "description": "Successful CPU toolbox acceptance run",
-              "required": "true",
-              "type": "string"
-            },
-            "version": {
-              "description": "Approved toolbox version",
-              "required": "true",
-              "type": "string"
-            },
-            "toolbox_sha256": {
-              "description": "SHA-256 of the accepted .mltbx",
-              "required": "true",
-              "type": "string"
-            }
-          }
-        }
+        "workflow_dispatch": {}
       },
       "selector_refs": [],
       "markdown_inputs": [],
