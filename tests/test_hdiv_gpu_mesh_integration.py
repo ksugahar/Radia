@@ -18,8 +18,17 @@ import pytest
 
 ROOT=Path(__file__).resolve().parents[1]
 
-def api():
-    spec=importlib.util.spec_from_file_location("hdiv_receipt_contract",ROOT/"packages/radia-gpu/src/radia_gpu/hdiv_gpu.py")
+def api(monkeypatch):
+    package = types.ModuleType("_hdiv_receipt_test")
+    package.__path__ = []
+
+    def require_release_route(route):
+        # Open only the excluded setup route to exercise its receipt checks.
+        assert route == "hdiv-prepared-setup"
+
+    package._require_release_route = require_release_route
+    monkeypatch.setitem(sys.modules, package.__name__, package)
+    spec=importlib.util.spec_from_file_location(f"{package.__name__}.hdiv_gpu",ROOT/"packages/radia-gpu/src/radia_gpu/hdiv_gpu.py")
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
 
 
@@ -35,7 +44,7 @@ def test_committed_receipt_still_binds_the_fixture(name, monkeypatch):
         hashlib.sha256(receipt).hexdigest(),
         provenance,
     )
-    module = api()
+    module = api(monkeypatch)
     producer = json.loads(receipt)["ngsolve_version"]
     runtime = module.metadata.version("ngsolve-radia")
     if runtime != producer:
@@ -77,7 +86,7 @@ def pins(receipt,value,report):
 
 @pytest.mark.parametrize('compressed',[False,True])
 def test_valid_receipt_relocates_and_preserves_compressed_snapshot(tmp_path,monkeypatch,compressed):
-    module=api();mesh,contract,receipt,value,report=fixture(tmp_path,compressed);options=pins(receipt,value,report)
+    module=api(monkeypatch);mesh,contract,receipt,value,report=fixture(tmp_path,compressed);options=pins(receipt,value,report)
     monkeypatch.setattr(module.metadata,'version',lambda name:'6.2.2608')
     expected=mesh.read_bytes()
     def initialize(self,snapshot,law,order,aca,curve_order,images,q2_deformation,lattice_byte_limit):
@@ -87,9 +96,24 @@ def test_valid_receipt_relocates_and_preserves_compressed_snapshot(tmp_path,monk
     module.PreparedHDivNonlinear(mesh,{},backend='gpu',label_contract=contract,**options)
 
 
-@pytest.mark.parametrize('mutation',['mesh','contract','report','options','checker','quality','strict','warnings','digest','cad','abi','provenance','duplicate','nonfinite'])
-def test_bad_receipt_cannot_reach_workflow_native_or_fe(tmp_path,monkeypatch,mutation):
-    module=api();mesh,contract,receipt,value,report=fixture(tmp_path)
+@pytest.mark.parametrize("mutation, rejection", [
+    pytest.param("mesh", "content mismatch: mesh_sha256", id="mesh"),
+    pytest.param("contract", "content mismatch: contract_sha256", id="contract"),
+    pytest.param("report", "raw report SHA256 mismatch", id="report"),
+    pytest.param("options", "canonical argv/default options mismatch", id="options"),
+    pytest.param("checker", "approved provenance mismatch: checker", id="checker"),
+    pytest.param("quality", "authoritative component failed: quality", id="quality"),
+    pytest.param("strict", "strict label contract was not executed", id="strict"),
+    pytest.param("warnings", "authoritative report did not pass", id="warnings"),
+    pytest.param("digest", "external receipt SHA256 mismatch", id="digest"),
+    pytest.param("cad", "must not use unbound sibling CAD", id="cad"),
+    pytest.param("abi", "checker/runtime ABI mismatch", id="abi"),
+    pytest.param("provenance", "Externally approved checker provenance is required", id="provenance"),
+    pytest.param("duplicate", "Duplicate checked-mesh JSON key", id="duplicate"),
+    pytest.param("nonfinite", "Nonfinite checked-mesh JSON", id="nonfinite"),
+])
+def test_bad_receipt_cannot_reach_workflow_native_or_fe(tmp_path,monkeypatch,mutation,rejection):
+    module=api(monkeypatch);mesh,contract,receipt,value,report=fixture(tmp_path)
     if mutation=='quality':report['quality']['passed']=False
     if mutation=='strict':report['labels']['strict_labels']=False
     if mutation=='warnings':report['warnings']=['finding']
@@ -118,8 +142,9 @@ def test_bad_receipt_cannot_reach_workflow_native_or_fe(tmp_path,monkeypatch,mut
     def native_import(name):
         touched.append(name)
         raise AssertionError('Native import before receipt')
-    gpu = types.ModuleType('radia.gpu')
+    gpu = types.ModuleType(f'{module.__package__}.gpu')
     gpu._native = native_import
+    monkeypatch.setitem(sys.modules, gpu.__name__, gpu)
     monkeypatch.setitem(sys.modules, 'radia.gpu', gpu)
     monkeypatch.setitem(sys.modules, '_hdiv_cuda', native)
     import builtins
@@ -129,7 +154,10 @@ def test_bad_receipt_cannot_reach_workflow_native_or_fe(tmp_path,monkeypatch,mut
             touched.append(name);raise AssertionError('Workflow import before receipt')
         return original(name,*args,**kwargs)
     monkeypatch.setattr(builtins,'__import__',guarded)
-    with pytest.raises(ValueError):module.PreparedHDivNonlinear(mesh,{},backend='gpu',label_contract=contract,**options)
-    with pytest.raises(ValueError):module.PreparedHDivNonlinear.FromBHTable(mesh,[],backend='gpu',label_contract=contract,**options)
-    with pytest.raises(ValueError):module.PrepareHDivDeviceSetup(mesh,backend='gpu',label_contract=contract,**options)
+    with pytest.raises(ValueError, match=rejection):
+        module.PreparedHDivNonlinear(mesh,{},backend='gpu',label_contract=contract,**options)
+    with pytest.raises(ValueError, match=rejection):
+        module.PreparedHDivNonlinear.FromBHTable(mesh,[],backend='gpu',label_contract=contract,**options)
+    with pytest.raises(ValueError, match=rejection):
+        module.PrepareHDivDeviceSetup(mesh,backend='gpu',label_contract=contract,**options)
     assert touched==[],touched
