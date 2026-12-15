@@ -137,11 +137,11 @@
       "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     },
     {
-      "route": "hdiv-nonlinear-images",
+      "route": "hdiv-nonlinear-cyclic",
       "module": "_hdiv_cuda",
       "entry": "hdiv_gpu.PreparedHDivNonlinear.FromBHTable and hdiv_gpu.PreparedHDivNonlinear.Solve and hdiv_gpu.PreparedHDivNonlinear.PrepareExcitation and hdiv_gpu.PreparedHDivNonlinear.Field",
       "cpu_oracle": "radia.Solve and radia.Field",
-      "pytest_node": "tests/test_hdiv_gpu_images_device.py::test_nonlinear_solve_matches_cpu[cut-2-images0]",
+      "pytest_node": "tests/test_hdiv_gpu_images_device.py::test_nonlinear_solve_matches_cpu[poles-2-images1]",
       "criterion": "SOLVE_REL and FIELD_REL",
       "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     },
@@ -253,6 +253,22 @@
       "cpu_oracle": "radia.Solve on explicit copies",
       "pytest_node": "tests/test_hdiv_gpu_images_mixed_device.py::test_operator_and_solve_equal_the_folded_cpu_equation[1-False]",
       "criterion": "existing folded-operator and solution limits",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-nonlinear-mirror",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivNonlinear.Solve with reflection",
+      "cpu_oracle": "radia.Solve",
+      "excluded": "The released CPU Newton oracle could not complete the existing reflection case."
+    },
+    {
+      "route": "hdiv-lattice-newton",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivNonlinear.Solve with lattice_byte_limit",
+      "cpu_oracle": "radia.vim CPU ACA demagnetization and material quadrature",
+      "pytest_node": "tests/test_hdiv_gpu_linear_material.py::test_resident_lattice_newton_satisfies_cpu_aca_equation",
+      "criterion": "existing resident Newton true relative residual 2e-8",
       "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     }
   ]

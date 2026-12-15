@@ -67,7 +67,7 @@ def _device_mean(prepared, path, order, **images):
     import ngsolve as ng
     source = ng.CF((0.0, 0.0, 1e5))
     with prepared.PreparedHDivLinear(path, backend="gpu", order=order, gram_compression="dense", **_RECEIPT, **images) as device:
-        result = device.solve(source, INV_CHI, tolerance=1e-10, max_iterations=4000)
+        result = device.Solve(source, INV_CHI, tolerance=1e-10, max_iterations=4000)
         return _mean_z(device, result["x"]), device.dofs
 
 
