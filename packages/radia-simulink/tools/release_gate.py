@@ -15,6 +15,8 @@ def _require_bits(actual, reference):
 def validate_lifecycle(result, fld, filament):
     if result.get("installed") is not True or result.get("uninstalled") is not True:
         raise ValueError("An install and uninstall readback is required")
+    if result.get("cuda_runtime_loaded") is not False:
+        raise ValueError("CPU acceptance must have a clean CUDA module inventory")
     routes = result.get("routes", {})
     if set(routes) != CASES or set(fld) != CASES:
         raise ValueError("Expected both fixed exterior Fld cases")

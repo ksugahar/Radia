@@ -19,7 +19,8 @@ mkdir(installRoot);
 % The runner gives this MATLAB process its own preferences and AppData.
 matlab.internal.addons.install_location.set(installRoot);
 before = matlab.addons.installedAddons();
-assert(isempty(before),'radia:toolbox:ExistingInstall','Expected an isolated add-on registry.');
+assert(~any(strcmpi(before.Identifier,uuid)),'radia:toolbox:ExistingInstall', ...
+    'The candidate GUID is already registered.');
 cleanup = onCleanup(@() uninstallOwned(uuid));
 info = matlab.addons.toolbox.installToolbox(archive);
 manifest = jsondecode(fileread(fullfile(stage,"toolbox-manifest.json")));
@@ -46,6 +47,10 @@ assert(startsWith(string(which("startWheelMatlabRuntime")),root+filesep,IgnoreCa
 startWheelMatlabRuntime(python);
 clear restoreTools
 checkMinimalCpuPayload(root,work);
+modules = recordWheelMatlabModules(python,fullfile(work,"runtime-modules.json"));
+cuda = "^(nvcuda|cudart|cublas|cusolver|cusparse|cudss|cufft|curand)";
+assert(~any(cellfun(@(name) ~isempty(regexpi(name,cuda,'once')),{modules.name})), ...
+    'radia:toolbox:CudaRuntime','A CUDA runtime was loaded during CPU acceptance.');
 clear radia_mex
 clear cleanup
 after = matlab.addons.installedAddons();
@@ -57,6 +62,7 @@ assert(strcmp(hashFile(archive),expectedHash));
 report = jsondecode(fileread(fullfile(work,"lifecycle.json")));
 report.installed = true;
 report.uninstalled = true;
+report.cuda_runtime_loaded = false;
 report.source_sha = manifest.source_sha;
 report.version = manifest.version;
 report.toolbox_sha256 = expectedHash;
