@@ -17,6 +17,7 @@
 
 #include "rad_serialization.h"
 #include "rad_polyhedron.h"
+#include "rad_classic_hexahedron_kernel.h"
 #include <array>
 #include <cstdlib>    // std::getenv
 #include <string>     // std::string
@@ -1282,57 +1283,18 @@ void radTPolyhedron::B_comp_hexahedron_FaceCharge(radTField* FieldPtr)
 		// For permanent magnets (no material, fixed M): compute sigma = M · n
 		// For soft materials (after Solve): use solved Sigma[i] values
 		// =====================================================================
-		TVector3d H_total(0., 0., 0.);
-
-		// Check if Sigma values have been set (by Solve or directly)
-		// If all Sigma = 0 and Magn != 0, this is a permanent magnet - compute sigma from M
 		bool sigmaIsZero = true;
-		for(int i = 0; i < nFaces && sigmaIsZero; i++) {
-			if(Sigma[i] != 0.0) sigmaIsZero = false;
-		}
-		bool magnIsNotZero = (Magn.x != 0.0 || Magn.y != 0.0 || Magn.z != 0.0);
+		for(int i = 0; i < nFaces && sigmaIsZero; i++)
+			if(Sigma[i] != 0.) sigmaIsZero = false;
+		const bool magnIsNotZero = Magn.x != 0. || Magn.y != 0. || Magn.z != 0.;
 
-		if(sigmaIsZero && magnIsNotZero)
-		{
-			// Permanent magnet: compute sigma = M · n for each face
-			// Use triangle-based field computation (like tetrahedron)
-			for(int i = 0; i < nFaces; i++)
-			{
-				const TVector3d& V0 = faceVertices[i][0];
-				const TVector3d& V1 = faceVertices[i][1];
-				const TVector3d& V2 = faceVertices[i][2];
-				const TVector3d& V3 = faceVertices[i][3];
-
-				// Split quad into 2 triangles and use triangle field formula
-				// Triangle 1: V0, V1, V2
-				H_total += RadFieldFromTriangleFaceGlobal(V0, V1, V2, Magn, obsPoint, CentrPoint);
-				// Triangle 2: V0, V2, V3
-				H_total += RadFieldFromTriangleFaceGlobal(V0, V2, V3, Magn, obsPoint, CentrPoint);
-			}
-		}
-		else
-		{
-			// Soft material (solved): use Sigma values directly
-			// The solver uses A = -K/(4pi) - 1/chi * I, giving sigma with correct sign
-			// Field formula: H = 2 * (sigma / 4pi) * solid_angle_integral
-			//
-			// Factor of 2 explanation: sigma represents the sum of charges on
-			// both sides of each face.
-			// in the matrix computation.
-			// When computing field, we need 2x to account for both charge sheets.
-			for(int i = 0; i < nFaces; i++)
-			{
-				TVector3d H_face = FieldFromQuadFace(obsPoint, i, Sigma[i]);
-				H_total.x += H_face.x;
-				H_total.y += H_face.y;
-				H_total.z += H_face.z;
-			}
-
-			// Apply 1/(4*pi) factor - consistent with matrix construction
-			H_total.x *= RadConst::INV_FOUR_PI;
-			H_total.y *= RadConst::INV_FOUR_PI;
-			H_total.z *= RadConst::INV_FOUR_PI;
-		}
+		const auto H_total = rad_classic_field::HexahedronH(
+			faceVertices, CentrPoint, Magn, Sigma, nFaces, obsPoint,
+			[](const TVector3d& v0, const TVector3d& v1, const TVector3d& v2,
+			   const TVector3d& m, const TVector3d& p, const TVector3d& center) {
+				return RadFieldFromTriangleFaceGlobal(v0, v1, v2, m, p, center);
+			},
+			[&](int face, double sigma) { return FieldFromQuadFace(obsPoint, face, sigma); });
 
 		if(FldKey.H_) FieldPtr->H += H_total;
 
@@ -1342,30 +1304,8 @@ void radTPolyhedron::B_comp_hexahedron_FaceCharge(radTField* FieldPtr)
 		{
 			FieldPtr->B += H_total;
 
-			// Check if observation point is inside the hexahedron using solid angle
-			// Sum solid angles from all face triangles (each quad split into 2 triangles)
-			// Inside: |total_solid_angle| = 4*pi
-			// Outside: |total_solid_angle| = 0
-			const double PI = 3.14159265358979323846;
-			const double FOUR_PI = 4.0 * PI;
-			const double tolerance = 0.1;
-
-			double total_solid_angle = 0.0;
-			for(int i = 0; i < nFaces; i++)
-			{
-				const TVector3d& V0 = faceVertices[i][0];
-				const TVector3d& V1 = faceVertices[i][1];
-				const TVector3d& V2 = faceVertices[i][2];
-				const TVector3d& V3 = faceVertices[i][3];
-
-				// Triangle 1: V0, V1, V2
-				total_solid_angle += RadPointClassify::ComputeTriangleSolidAngle(obsPoint, V0, V1, V2);
-				// Triangle 2: V0, V2, V3
-				total_solid_angle += RadPointClassify::ComputeTriangleSolidAngle(obsPoint, V0, V2, V3);
-			}
-
-			// Check for both winding conventions (inward or outward normals)
-			bool pointInside = std::fabs(std::fabs(total_solid_angle) - FOUR_PI) < FOUR_PI * tolerance;
+			const bool pointInside = rad_classic_field::HexahedronContains(
+				faceVertices, nFaces, obsPoint, RadPointClassify::ComputeTriangleSolidAngle);
 			if(pointInside)
 			{
 				// B = mu_0 * (H + M), H_total is H, so add M to B
@@ -2141,150 +2081,9 @@ TVector3d radTPolyhedron::FieldFromChargedTriangle(const TVector3d& obs,
                                                     const TVector3d& v2,
                                                     double sigma) const
 {
-	// Analytic field from uniformly charged triangle
-	// Implements BOTH tangential (log terms) AND normal (atan terms) components
-	// Returns field WITHOUT 4pi divisor (4pi is applied in matrix assembly)
-
-
-	const double EPS = 1.0e-20;
-
-	// Build the local coordinate system
-	// basis_a = edge (v1-v0) normalized (local X)
-	// basis_c = face normal (local Z)
-	// basis_b = basis_c x basis_a (local Y)
-
-	TVector3d e1, e2;
-	e1.x = v1.x - v0.x; e1.y = v1.y - v0.y; e1.z = v1.z - v0.z;
-	e2.x = v2.x - v0.x; e2.y = v2.y - v0.y; e2.z = v2.z - v0.z;
-
-	// Face normal = e1 x e2 (basis_c)
-	TVector3d basis_c;
-	basis_c.x = e1.y * e2.z - e1.z * e2.y;
-	basis_c.y = e1.z * e2.x - e1.x * e2.z;
-	basis_c.z = e1.x * e2.y - e1.y * e2.x;
-
-	double cLen = sqrt(basis_c.x*basis_c.x + basis_c.y*basis_c.y + basis_c.z*basis_c.z);
-	if(cLen < EPS) return TVector3d(0.0, 0.0, 0.0);
-	basis_c.x /= cLen; basis_c.y /= cLen; basis_c.z /= cLen;
-
-	// basis_a = e1 normalized (e1 = v1 - v0)
-	TVector3d basis_a = e1;
-	double aLen = sqrt(basis_a.x*basis_a.x + basis_a.y*basis_a.y + basis_a.z*basis_a.z);
-	if(aLen < EPS) return TVector3d(0.0, 0.0, 0.0);
-	basis_a.x /= aLen; basis_a.y /= aLen; basis_a.z /= aLen;
-
-	// basis_b = basis_c x basis_a
-	TVector3d basis_b;
-	basis_b.x = basis_c.y * basis_a.z - basis_c.z * basis_a.y;
-	basis_b.y = basis_c.z * basis_a.x - basis_c.x * basis_a.z;
-	basis_b.z = basis_c.x * basis_a.y - basis_c.y * basis_a.x;
-	double bLen = sqrt(basis_b.x*basis_b.x + basis_b.y*basis_b.y + basis_b.z*basis_b.z);
-	if(bLen < EPS) return TVector3d(0.0, 0.0, 0.0);
-	basis_b.x /= bLen; basis_b.y /= bLen; basis_b.z /= bLen;
-
-	TVector3d AA = basis_a;  // Local X
-	TVector3d BB = basis_b;  // Local Y
-
-	// Convert vertices to local 2D coordinates (v0 = origin)
-	double xy0_x = 0.0, xy0_y = 0.0;
-
-	double xy1_x = e1.x*AA.x + e1.y*AA.y + e1.z*AA.z;
-	double xy1_y = e1.x*BB.x + e1.y*BB.y + e1.z*BB.z;
-
-	double xy2_x = e2.x*AA.x + e2.y*AA.y + e2.z*AA.z;
-	double xy2_y = e2.x*BB.x + e2.y*BB.y + e2.z*BB.z;
-
-	// Edge parameters (3 edges for triangle)
-	double XY[3][2] = {{xy0_x, xy0_y}, {xy1_x, xy1_y}, {xy2_x, xy2_y}};
-	double DS[3], AM[3], SM[3], XD[3], YD[3];
-	double EPSG = 0.0;
-
-	for(int j = 0; j < 3; j++)
-	{
-		int l = (j + 1) % 3;
-		double dx = XY[l][0] - XY[j][0];
-		double dy = XY[l][1] - XY[j][1];
-		if(fabs(dx) < EPS) dx = (dx >= 0) ? EPS : -EPS;
-
-		DS[j] = sqrt(dx*dx + dy*dy);
-		AM[j] = dy / dx;
-		SM[j] = sqrt(AM[j]*AM[j] + 1.0);
-		XD[j] = -dx / DS[j];
-		YD[j] =  dy / DS[j];
-
-		if(DS[j] > EPSG) EPSG = DS[j];
-	}
-	EPSG *= 1.0e-12;
-
-	// Transform observation point to local coordinates
-	TVector3d d;
-	d.x = obs.x - v0.x;
-	d.y = obs.y - v0.y;
-	d.z = obs.z - v0.z;
-
-	double EE1 = d.x*AA.x + d.y*AA.y + d.z*AA.z;  // local X
-	double EE2 = d.x*BB.x + d.y*BB.y + d.z*BB.z;  // local Y
-	double EE3 = d.x*basis_c.x + d.y*basis_c.y + d.z*basis_c.z;  // local Z (height)
-
-	// Distances from observation point to vertices
-	double X[3], Y[3], H[3], E[3], R[3];
-	for(int j = 0; j < 3; j++)
-	{
-		X[j] = EE1 - XY[j][0];
-		Y[j] = EE2 - XY[j][1];
-		H[j] = Y[j] * X[j];
-		E[j] = EE3*EE3 + X[j]*X[j];
-		R[j] = sqrt(X[j]*X[j] + Y[j]*Y[j] + EE3*EE3);
-	}
-
-	double Z = EE3;
-
-	// Edge contributions
-	double RM[3], RP[3], RR[3], AL[3];
-	for(int j = 0; j < 3; j++)
-	{
-		int jp1 = (j + 1) % 3;
-		RM[j] = R[j] + R[jp1] - DS[j];
-		RP[j] = R[j] + R[jp1] + DS[j];
-		RR[j] = (RM[j] / RP[j] > EPS) ? (RM[j] / RP[j]) : EPS;
-		AL[j] = log(RR[j]);
-	}
-
-	// Field components in local frame WITHOUT 4pi divisor
-	// (4pi is applied in matrix assembly)
-	// Tangential components (log terms): H_tan = sigma * sum of log terms
-	double HH1 = sigma * (-YD[0]*AL[0] - YD[1]*AL[1] - YD[2]*AL[2]);
-	double HH2 = sigma * (-XD[0]*AL[0] - XD[1]*AL[1] - XD[2]*AL[2]);
-	double HH3 = 0.0;
-
-	// Normal component (atan terms) - only if not on surface
-	if(fabs(Z) > EPSG)
-	{
-		double ZR[3];
-		for(int j = 0; j < 3; j++)
-		{
-			ZR[j] = Z * R[j];
-		}
-
-		double AT[3], BT[3];
-		for(int j = 0; j < 3; j++)
-		{
-			int jp1 = (j + 1) % 3;
-			AT[j] = (AM[j]*E[j] - H[j]) / ZR[j];
-			BT[j] = (AM[j]*E[jp1] - H[jp1]) / ZR[jp1];
-		}
-
-		HH3 = sigma * (-atan(AT[0]) - atan(AT[1]) - atan(AT[2])
-		               +atan(BT[0]) + atan(BT[1]) + atan(BT[2]));
-	}
-
-	// Transform back to global coordinates
-	TVector3d Hfield;
-	Hfield.x = HH1*AA.x + HH2*BB.x + HH3*basis_c.x;
-	Hfield.y = HH1*AA.y + HH2*BB.y + HH3*basis_c.y;
-	Hfield.z = HH1*AA.z + HH2*BB.z + HH3*basis_c.z;
-
-	return Hfield;
+#define RAD_CLASSIC_VEC TVector3d
+#include "rad_classic_face_charge.inc"
+#undef RAD_CLASSIC_VEC
 }
 
 //-------------------------------------------------------------------------
@@ -2489,65 +2288,12 @@ TVector3d radTPolyhedron::FieldFromQuadFace(const TVector3d& obs, int faceIdx, d
 		V3 = tr->TrPoint(TVector3d(verts2d[3].x, verts2d[3].y, pgn->CoordZ));
 	}
 
-	TVector3d H_total(0.0, 0.0, 0.0);
-
-	// Standard triangle split for quadrilateral
-	// Triangle 1: V0, V1, V2 (indices 0, 1, 2)
-	// Triangle 2: V0, V2, V3 (indices 0, 2, 3)
-	TVector3d tri_verts[2][3] = {
-		{V0, V1, V2},
-		{V0, V2, V3}
-	};
-
-	for(int iTri = 0; iTri < 2; iTri++)
-	{
-		const TVector3d& T0 = tri_verts[iTri][0];
-		const TVector3d& T1 = tri_verts[iTri][1];
-		const TVector3d& T2 = tri_verts[iTri][2];
-
-		// Compute triangle normal
-		TVector3d edge1, edge2, tri_normal;
-		edge1.x = T1.x - T0.x; edge1.y = T1.y - T0.y; edge1.z = T1.z - T0.z;
-		edge2.x = T2.x - T0.x; edge2.y = T2.y - T0.y; edge2.z = T2.z - T0.z;
-
-		tri_normal.x = edge1.y * edge2.z - edge1.z * edge2.y;
-		tri_normal.y = edge1.z * edge2.x - edge1.x * edge2.z;
-		tri_normal.z = edge1.x * edge2.y - edge1.y * edge2.x;
-
-		double norm_len = sqrt(tri_normal.x*tri_normal.x + tri_normal.y*tri_normal.y + tri_normal.z*tri_normal.z);
-		if(norm_len < 1e-20) continue;
-
-		// Normalize
-		tri_normal.x /= norm_len;
-		tri_normal.y /= norm_len;
-		tri_normal.z /= norm_len;
-
-		// Compute triangle center
-		TVector3d tri_center;
-		tri_center.x = (T0.x + T1.x + T2.x) / 3.0;
-		tri_center.y = (T0.y + T1.y + T2.y) / 3.0;
-		tri_center.z = (T0.z + T1.z + T2.z) / 3.0;
-
-		// Check if normal points outward (away from element center)
-		TVector3d to_center;
-		to_center.x = tri_center.x - CentrPoint.x;
-		to_center.y = tri_center.y - CentrPoint.y;
-		to_center.z = tri_center.z - CentrPoint.z;
-
-		double dot_prod = tri_normal.x * to_center.x + tri_normal.y * to_center.y + tri_normal.z * to_center.z;
-
-		// Sign factor: +1 if normal points outward, -1 if inward
-		double sign_factor = (dot_prod >= 0.0) ? 1.0 : -1.0;
-
-		// Compute field from this triangle with sign-corrected sigma
-		TVector3d H_tri = FieldFromChargedTriangle(obs, T0, T1, T2, sigma * sign_factor);
-
-		H_total.x += H_tri.x;
-		H_total.y += H_tri.y;
-		H_total.z += H_tri.z;
-	}
-
-	return H_total;
+	return rad_classic_field::QuadChargeField(
+		obs, V0, V1, V2, V3, CentrPoint, sigma,
+		[this](const TVector3d& p, const TVector3d& a, const TVector3d& b,
+		       const TVector3d& c, double charge) {
+			return FieldFromChargedTriangle(p, a, b, c, charge);
+		});
 }
 
 //-------------------------------------------------------------------------

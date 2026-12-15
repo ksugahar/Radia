@@ -37,6 +37,9 @@ public:
 
 	int Type_g3d() { return 4;}
 
+	const radTrans& FieldFrame() const { return NativeRotation; }
+	double FieldLength() const { return Length; }
+
 	void SetNativeRotation(const TVector3d&, double);
 
 	void B_comp(radTField*);

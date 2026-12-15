@@ -130,7 +130,7 @@ radia = [
     "panels/samples/em_sample_bh.txt",
     "panels/samples/em/c_type_dipole/*.md",
     "panels/samples/em/c_type_dipole/*.step",
-    "CONVENTIONS.md",
+    "CONVENTIONS.md", "FIELD_SOURCE_SCHEMA.md",
 ]
 
 [tool.setuptools.exclude-package-data]
@@ -167,6 +167,14 @@ radia = [
     "src/core/rad_bem_galerkin.cpp",
     "src/core/rad_bem_galerkin.h",
     "src/core/rad_charge_quadrature.h",
+    "src/core/rad_arc_section.h",
+    "src/core/rad_classic_current_block_kernel.h",
+    "src/core/rad_classic_face_basis.inc",
+    "src/core/rad_classic_face_charge.inc",
+    "src/core/rad_classic_face_magnetization.inc",
+    "src/core/rad_classic_field_kernel.h",
+    "src/core/rad_classic_hexahedron_kernel.h",
+    "src/core/rad_classic_solid_angle.inc",
     "src/core/rad_constants.h",
     "src/core/rad_field_cloud_kernel.h",
     "src/core/rad_field_source_kernel.inc",

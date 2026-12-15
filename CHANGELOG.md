@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added immutable snapshots and exact CPU replay for classic B/H field sources, including magnetized hexahedra and volume and filament coils.
+
 ## 5.5.3
 
 ### Experimental features and numerical changes

@@ -598,6 +598,7 @@
     "native-field": {
       "description": "Additional installed CPU wheel tests including optional integrations and native field regressions.",
       "paths": [
+        "tests/test_classic_field_source_snapshot.py",
         "tests/feec/test_hdiv_vim_tet_image_dispatch.py",
         "tests/test_hdiv_cyclic_midplane.py",
         "tests/test_kelvin_mixed_omega_exterior.py",

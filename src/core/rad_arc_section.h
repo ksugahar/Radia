@@ -2,31 +2,64 @@
 #define RAD_ARC_SECTION_H
 
 #include <array>
-#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
-namespace RadArcSection {
-using Vec = std::array<double, 3>;
-template<class F> Vec Gauss4(const F& f, double lo, double hi);
+#ifdef __CUDACC__
+#define RAD_ARC_HD __host__ __device__
+#else
+#define RAD_ARC_HD
+#endif
 
-inline Vec MomentSection(double phi, double r, double z, double ri, double ro, double h)
+namespace RadArcSection {
+#ifdef __CUDACC__
+template<class T, int size> struct FixedArray {
+    T data[size];
+    RAD_ARC_HD T& operator[](int index) { return data[index]; }
+    RAD_ARC_HD const T& operator[](int index) const { return data[index]; }
+    RAD_ARC_HD T* begin() { return data; }
+    RAD_ARC_HD T* end() { return data+size; }
+};
+#else
+template<class T, int size> using FixedArray = std::array<T, size>;
+#endif
+using Vec = FixedArray<double, 3>;
+
+template<class T> RAD_ARC_HD T Minimum(T a, T b) { return b<a ? b : a; }
+template<class T> RAD_ARC_HD T Maximum(T a, T b) { return a<b ? b : a; }
+RAD_ARC_HD inline double Clamp(double a, double lo, double hi)
+{
+    return a<lo ? lo : (hi<a ? hi : a);
+}
+
+RAD_ARC_HD inline Vec IntegrationFailure(const char* message)
+{
+#ifdef __CUDA_ARCH__
+    (void)message;
+    return {NAN,NAN,NAN};
+#else
+    throw std::runtime_error(message);
+#endif
+}
+template<class F> RAD_ARC_HD Vec Gauss4(const F& f, double lo, double hi);
+
+RAD_ARC_HD inline Vec MomentSection(double phi, double r, double z, double ri, double ro, double h)
 {
     const double c=std::cos(phi), s=std::sin(phi);
     const double rc=(ri+ro)/2, a=(ro-ri)/2, b=h/2;
     const double dx=r-rc*c, dy=-rc*s, dd=dx*dx+dy*dy+z*z;
     const double A=2*(rc-r*c)*a/dd, B=-2*z*b/dd, C=a*a/dd, D=b*b/dd;
     const double q=std::abs(A)+std::abs(B)+C+D;
-    if(!(q<.125)) throw std::runtime_error("Arc moment expansion outside convergence region");
+    if(!(q<.125)) return IntegrationFailure("Arc moment expansion outside convergence region");
     // Expand (1+A*x+B*y+C*x*x+D*y*y)^(-3/2). All rectangular
     // moments are exact: mean(x^i*y^j) is zero for odd powers.
     constexpr int order=12, size=2*order+3;
-    using Poly=std::array<std::array<double,size>,size>;
+    using Poly=FixedArray<FixedArray<double,size>,size>;
     Poly power{};
     power[0][0]=1.;
     auto moment=[](int i,int j) { return (i%2 || j%2) ? 0. : 1./((i+1.)*(j+1.)); };
     double coefficient=1., qpower=q, transverse=0., axial=0.;
-    const double bound=(rc+a)*std::max(std::abs(z)+b,rc+a+std::abs(r*c));
+    const double bound=(rc+a)*Maximum(std::abs(z)+b,rc+a+std::abs(r*c));
     for(int n=0;n<=order;++n) {
         double t=0., v=0.;
         for(int i=0;i<=2*n;++i) for(int j=0;j<=2*n-i;++j) {
@@ -41,7 +74,7 @@ inline Vec MomentSection(double phi, double r, double z, double ri, double ro, d
         axial+=coefficient*v;
         const double next_coefficient=-coefficient*(n+1.5)/(n+1.);
         const double tail=bound*std::abs(next_coefficient)*qpower/(1-q*(n+2.5)/(n+2.));
-        if(tail<=1.e-12*std::max(std::abs(transverse),std::abs(axial))) {
+        if(tail<=1.e-12*Maximum(std::abs(transverse),std::abs(axial))) {
             const double factor=4*a*b/(dd*std::sqrt(dd));
             return {factor*c*transverse,factor*s*transverse,factor*axial};
         }
@@ -56,7 +89,7 @@ inline Vec MomentSection(double phi, double r, double z, double ri, double ro, d
         coefficient=next_coefficient;
         qpower*=q;
     }
-    throw std::runtime_error("Arc moment expansion did not converge");
+    return IntegrationFailure("Arc moment expansion did not converge");
 }
 
 // Per unit azimuth, with u=r'-r*cos(phi), v=z'-z, q=|r*sin(phi)|,
@@ -72,35 +105,36 @@ constexpr double ThinSectionRatio = 1./64.;
 
 namespace Detail {
 // 1/d(p2)-1/d(p1), d(p)^2=p^2+rest, without subtracting nearly equal terms.
-inline double DiffInv(double p1, double p2, double rest)
+RAD_ARC_HD inline double DiffInv(double p1, double p2, double rest)
 {
     const double d1=std::sqrt(p1*p1+rest), d2=std::sqrt(p2*p2+rest);
     return (p1-p2)*(p1+p2)/(d1*d2*(d1+d2));
 }
 // [p/d(p)] from p1 to p2, divided by rest.
-inline double DiffRatioOver(double p1, double p2, double rest)
+RAD_ARC_HD inline double DiffRatioOver(double p1, double p2, double rest)
 {
     const double d1=std::sqrt(p1*p1+rest), d2=std::sqrt(p2*p2+rest);
     if(p1*p2>0) return (p2-p1)*(p2+p1)/((p2*d1+p1*d2)*d1*d2);
     return (p2/d2-p1/d1)/rest;
 }
 // asinh(p2/rho)-asinh(p1/rho).
-inline double DiffAsinh(double p1, double p2, double rho)
+RAD_ARC_HD inline double DiffAsinh(double p1, double p2, double rho)
 {
     const double d1=std::hypot(p1,rho), d2=std::hypot(p2,rho);
     if(p1>=0 && p2>=0) return std::log1p((p2-p1+d2-d1)/(p1+d1));
     if(p1<=0 && p2<=0) return std::log1p((p2-p1+d1-d2)/(d2-p2));
     return std::asinh(p2/rho)-std::asinh(p1/rho);
 }
-constexpr double GaussX[4]={-.8611363115940526,-.3399810435848563,
-                            .3399810435848563,.8611363115940526};
-constexpr double GaussW[4]={.3478548451374538,.6521451548625461,
-                            .6521451548625461,.3478548451374538};
+
 }
 
-inline Vec Section(double phi, double r, double z, double ri, double ro, double h)
+RAD_ARC_HD inline Vec Section(double phi, double r, double z, double ri, double ro, double h)
 {
     using namespace Detail;
+    constexpr double GaussX[4]={-.8611363115940526,-.3399810435848563,
+    .3399810435848563,.8611363115940526};
+    constexpr double GaussW[4]={.3478548451374538,.6521451548625461,
+    .6521451548625461,.3478548451374538};
     const double c = std::cos(phi), s = std::sin(phi);
     const double a = r*c, q = std::abs(r*s);
     const double u1 = ri-a, u2 = ro-a, v1 = -h/2-z, v2 = h/2-z;
@@ -152,11 +186,11 @@ inline Vec Section(double phi, double r, double z, double ri, double ro, double 
     return {c*transverse, s*transverse, axial};
 }
 
-template<class F> Vec Gauss4(const F& f, double lo, double hi)
+template<class F> RAD_ARC_HD Vec Gauss4(const F& f, double lo, double hi)
 {
-    static const double x[] = {-.8611363115940526,-.3399810435848563,
+    const double x[] = {-.8611363115940526,-.3399810435848563,
                               .3399810435848563,.8611363115940526};
-    static const double w[] = {.3478548451374538,.6521451548625461,
+    const double w[] = {.3478548451374538,.6521451548625461,
                               .6521451548625461,.3478548451374538};
     Vec result{};
     const double mid=(lo+hi)/2, half=(hi-lo)/2;
@@ -173,7 +207,7 @@ template<class F> Vec Gauss4(const F& f, double lo, double hi)
 constexpr double RelTol = 1.e-9;
 constexpr double AbsTolScale = 1.e-12;
 
-template<class F> Vec Refine(const F& f, double lo, double hi,
+template<class F> RAD_ARC_HD Vec Refine(const F& f, double lo, double hi,
                             const Vec& coarse, double atol, int depth)
 {
     const double mid=(lo+hi)/2;
@@ -183,12 +217,12 @@ template<class F> Vec Refine(const F& f, double lo, double hi,
     for(int k=0;k<3;++k) {
         fine[k]=left[k]+right[k];
         if (!std::isfinite(fine[k]))
-            throw std::runtime_error("Arc section integral is non-finite");
-        error=std::max(error,std::abs(fine[k]-coarse[k]));
-        magnitude=std::max(magnitude,std::abs(fine[k]));
+            return IntegrationFailure("Arc section integral is non-finite");
+        error=Maximum(error,std::abs(fine[k]-coarse[k]));
+        magnitude=Maximum(magnitude,std::abs(fine[k]));
     }
     if(error<=atol+RelTol*magnitude) return fine;
-    if(depth==0) throw std::runtime_error("Arc section integral did not converge");
+    if(depth==0) return IntegrationFailure("Arc section integral did not converge");
     const Vec a=Refine(f,lo,mid,left,atol/2,depth-1);
     const Vec b=Refine(f,mid,hi,right,atol/2,depth-1);
     for(int k=0;k<3;++k) fine[k]=a[k]+b[k];
@@ -197,35 +231,44 @@ template<class F> Vec Refine(const F& f, double lo, double hi,
 
 // Gauss-Legendre nodes and weights on [-1, 1] for 1..20 points, computed
 // once by Newton iteration (thread-safe static initialisation).
-struct LegendreRule { int n = 0; std::array<double, 20> x{}, w{}; };
-inline const LegendreRule& Legendre(int n)
+struct LegendreRule { int n = 0; FixedArray<double, 20> x{}, w{}; };
+RAD_ARC_HD inline LegendreRule BuildLegendreRule(int m)
 {
-    static const std::array<LegendreRule, 21> rules = [] {
-        std::array<LegendreRule, 21> table{};
-        const double pi = 3.14159265358979323846;
-        for (int m = 1; m <= 20; ++m) {
-            table[m].n = m;
-            for (int i = 0; i < m; ++i) {
-                double t = std::cos(pi * (i + 0.75) / (m + 0.5)), derivative = 0.;
-                for (int iteration = 0; iteration < 100; ++iteration) {
-                    double p0 = 1., p1 = t;
-                    for (int k = 2; k <= m; ++k) {
-                        const double p2 = ((2 * k - 1) * t * p1 - (k - 1) * p0) / k;
-                        p0 = p1; p1 = p2;
-                    }
-                    if (m == 1) { p1 = t; p0 = 1.; }
-                    derivative = m * (t * p1 - p0) / (t * t - 1.);
-                    const double step = p1 / derivative;
-                    t -= step;
-                    if (std::abs(step) < 1.e-16) break;
-                }
-                table[m].x[i] = t;
-                table[m].w[i] = 2. / ((1. - t * t) * derivative * derivative);
+    const double pi = 3.14159265358979323846;
+    LegendreRule rule{};
+    rule.n = m;
+    for (int i = 0; i < m; ++i) {
+        double t = std::cos(pi * (i + 0.75) / (m + 0.5)), derivative = 0.;
+        for (int iteration = 0; iteration < 100; ++iteration) {
+            double p0 = 1., p1 = t;
+            for (int k = 2; k <= m; ++k) {
+                const double p2 = ((2 * k - 1) * t * p1 - (k - 1) * p0) / k;
+                p0 = p1; p1 = p2;
             }
+            if (m == 1) { p1 = t; p0 = 1.; }
+            derivative = m * (t * p1 - p0) / (t * t - 1.);
+            const double step = p1 / derivative;
+            t -= step;
+            if (std::abs(step) < 1.e-16) break;
         }
+        rule.x[i] = t;
+        rule.w[i] = 2. / ((1. - t * t) * derivative * derivative);
+    }
+    return rule;
+}
+
+RAD_ARC_HD inline LegendreRule Legendre(int n)
+{
+#ifdef __CUDA_ARCH__
+    return BuildLegendreRule(n);
+#else
+    static const FixedArray<LegendreRule, 21> rules = [] {
+        FixedArray<LegendreRule, 21> table{};
+        for (int order=1; order<=20; ++order) table[order] = BuildLegendreRule(order);
         return table;
     }();
     return rules[n];
+#endif
 }
 
 // Fixed-rule order for one azimuthal piece [lo, hi] of the section integral,
@@ -239,16 +282,16 @@ inline const LegendreRule& Legendre(int n)
 // bound is relative to the integrand, not to an integral that cancels, so
 // the caller also compares with n + 4 points and accepts only under the
 // adaptive rule's own criterion (FarPiece).
-inline int FarPieceOrder(double r, double z, double ri, double ro, double h,
+RAD_ARC_HD inline int FarPieceOrder(double r, double z, double ri, double ro, double h,
                          double lo, double hi)
 {
     const double pi = 3.14159265358979323846;
     const auto contains = [&](double angle) { return lo <= angle && angle <= hi; };
     const double c = (contains(0.) || contains(2 * pi) || contains(-2 * pi))
-        ? 1. : std::max(std::cos(lo), std::cos(hi));
+        ? 1. : Maximum(std::cos(lo), std::cos(hi));
     // Closest point of the solid: nearest azimuth, then radius, then height.
-    const double radius = c > 0. ? std::clamp(r * c, ri, ro) : ri;
-    const double height = std::clamp(z, -h / 2, h / 2);
+    const double radius = c > 0. ? Clamp(r * c, ri, ro) : ri;
+    const double height = Clamp(z, -h / 2, h / 2);
     const double d2 = r * r + radius * radius - 2 * r * radius * c
                       + (z - height) * (z - height);
     const double half = ro * (hi - lo) / 2;
@@ -256,12 +299,12 @@ inline int FarPieceOrder(double r, double z, double ri, double ro, double h,
     const double t = std::sqrt(d2) / half;
     const double rho = t + std::sqrt(1. + t * t);
     const int n = int(std::ceil(std::log(64. / 1.e-10) / (2. * std::log(rho))));
-    return (n <= 16) ? std::max(n, 2) : 0;
+    return (n <= 16) ? Maximum(n, 2) : 0;
 }
 
-template<class F> Vec GaussFixed(const F& f, double lo, double hi, int n)
+template<class F> RAD_ARC_HD Vec GaussFixed(const F& f, double lo, double hi, int n)
 {
-    const LegendreRule& rule = Legendre(n);
+    const LegendreRule rule = Legendre(n);
     Vec result{};
     const double mid = (lo + hi) / 2, half = (hi - lo) / 2;
     for (int i = 0; i < n; ++i) {
@@ -271,7 +314,7 @@ template<class F> Vec GaussFixed(const F& f, double lo, double hi, int n)
     return result;
 }
 
-inline Vec AxisPrimitive(double v, double ri, double ro)
+RAD_ARC_HD inline Vec AxisPrimitive(double v, double ri, double ro)
 {
     // Radial antiderivative of the axial field and its first two z
     // derivatives. log1p and rationalized differences preserve thin widths.
@@ -284,9 +327,9 @@ inline Vec AxisPrimitive(double v, double ri, double ro)
             derivative_ratio*(x*x+x*y+y*y)};
 }
 
-inline Vec FullCircleAxis(double r, double z, double ri, double ro, double h)
+RAD_ARC_HD inline Vec FullCircleAxis(double r, double z, double ri, double ro, double h)
 {
-    if(std::abs(z)<=32*std::max(ro,h)) {
+    if(std::abs(z)<=32*Maximum(ro,h)) {
         const Vec lower=AxisPrimitive(z-h/2,ri,ro);
         const Vec upper=AxisPrimitive(z+h/2,ri,ro);
         const double two_pi=6.28318530717958647692;
@@ -296,7 +339,7 @@ inline Vec FullCircleAxis(double r, double z, double ri, double ro, double h)
     // Axial source integration is exact. Radial integration gives B0 and
     // its z derivatives; the regular axis expansion avoids subtracting
     // nearly equal angular contributions to recover a tiny radial field.
-    const double scale=std::max(ro,h);
+    const double scale=Maximum(ro,h);
     const double rho=r/scale, lower=(z-h/2)/scale, upper=(z+h/2)/scale;
     auto f=[=](double radius) {
         Vec value{};
@@ -329,7 +372,7 @@ inline Vec FullCircleAxis(double r, double z, double ri, double ro, double h)
     return {-factor*rho*axis[1]/2,0.,factor*(axis[0]-rho*rho*axis[2]/4)};
 }
 
-inline Vec Field(double r, double z, double ri, double ro, double h,
+RAD_ARC_HD inline Vec Field(double r, double z, double ri, double ro, double h,
                  double lo, double hi)
 {
     const double pi=3.14159265358979323846;
@@ -338,7 +381,7 @@ inline Vec Field(double r, double z, double ri, double ro, double h,
     hi=lo+span;
     if(r==0.) {
         double transverse, axial;
-        if(std::abs(z)>32*std::max(ro,h)) {
+        if(std::abs(z)>32*Maximum(ro,h)) {
             const Vec section=MomentSection(0.,0.,z,ri,ro,h);
             transverse=section[0]; axial=section[2];
         } else {
@@ -355,8 +398,8 @@ inline Vec Field(double r, double z, double ri, double ro, double h,
     // Split at the closest azimuth and opposite azimuth; never sample endpoints.
     while(lo<hi) {
         const double next=(std::floor(lo/pi)+1)*pi;
-        const double end=std::min(hi,std::min(lo+pi/2,next));
-        if(end<=lo) throw std::runtime_error("Arc integration interval collapsed");
+        const double end=Minimum(hi,Minimum(lo+pi/2,next));
+        if(end<=lo) return IntegrationFailure("Arc integration interval collapsed");
         if(const int fixed = FarPieceOrder(r,z,ri,ro,h,lo,end)) {
             // Accept the fixed rule only under the adaptive rule's criterion,
             // estimated from the n and n + 4 point results; else refine below.
@@ -367,10 +410,10 @@ inline Vec Field(double r, double z, double ri, double ro, double h,
             bool finite=true;
             for(int k=0;k<3;++k) {
                 finite=finite && std::isfinite(fine[k]) && std::isfinite(coarse[k]);
-                error=std::max(error,std::abs(fine[k]-coarse[k]));
-                magnitude=std::max(magnitude,std::abs(fine[k]));
+                error=Maximum(error,std::abs(fine[k]-coarse[k]));
+                magnitude=Maximum(magnitude,std::abs(fine[k]));
             }
-            if(finite && error<=AbsTolScale*std::max(ro,h)*(end-lo)+RelTol*magnitude) {
+            if(finite && error<=AbsTolScale*Maximum(ro,h)*(end-lo)+RelTol*magnitude) {
                 for(int k=0;k<3;++k) result[k]+=fine[k];
                 lo=end;
                 continue;
@@ -380,11 +423,11 @@ inline Vec Field(double r, double z, double ri, double ro, double h,
         // Integrable logarithms and nearby exterior peaks occur at endpoints.
         // Map each half interval from its endpoint with phi = endpoint +/- L*t^4.
         const double half=(end-lo)/2;
-        if(std::hypot(r,z)>32*std::max(ro,h)) {
+        if(std::hypot(r,z)>32*Maximum(ro,h)) {
             // The far moment kernel has no endpoint peak; retain its smooth rule.
             auto smooth=[=](double phi){return Section(phi,r,z,ri,ro,h);};
             value=Refine(smooth,lo,end,Gauss4(smooth,lo,end),
-                         AbsTolScale*std::max(ro,h)*(end-lo),20);
+                         AbsTolScale*Maximum(ro,h)*(end-lo),20);
         } else for(int side=0;side<2;++side) {
             const double endpoint=std::remainder(side==0 ? lo : end,2*pi);
             auto regular=[=](double t) {
@@ -394,7 +437,7 @@ inline Vec Field(double r, double z, double ri, double ro, double h,
                 return v;
             };
             const Vec part=Refine(regular,0.,1.,Gauss4(regular,0.,1.),
-                                  AbsTolScale*std::max(ro,h)*half,20);
+                                  AbsTolScale*Maximum(ro,h)*half,20);
             for(int k=0;k<3;++k) value[k]+=part[k];
         }
         for(int k=0;k<3;++k) result[k]+=value[k];
@@ -402,5 +445,33 @@ inline Vec Field(double r, double z, double ri, double ro, double h,
     }
     return result;
 }
+
+RAD_ARC_HD inline bool IsFullCircle(double lo, double hi)
+{
+    constexpr double two_pi = 2.0 * 3.141592653589793238;
+    // Absorb endpoint subtraction roundoff while retaining a missing sector.
+    return std::fabs((hi-lo)-two_pi) <= 8.0*2.2204460492503131e-16*two_pi;
 }
+
+// Return the arc B contribution in tesla, before the classic accumulator scales it.
+RAD_ARC_HD inline Vec FluxDensity(double r, double z, double phi, double ri, double ro,
+                                 double height, double lo, double hi, double current_density)
+{
+    constexpr double two_pi = 2.0 * 3.141592653589793238;
+    constexpr double scale = 1.0e-7;
+    if(IsFullCircle(lo,hi)) {
+        const auto b = r < 1.e-5*ri ? FullCircleAxis(r,z,ri,ro,height)
+                                   : Field(r,z,ri,ro,height,0.,two_pi);
+        return {scale*current_density*b[0]*std::cos(phi),
+                scale*current_density*b[0]*std::sin(phi), scale*current_density*b[2]};
+    }
+    const auto b = Field(r,z,ri,ro,height,lo-phi,hi-phi);
+    const double c = std::cos(phi), s = std::sin(phi);
+    return {scale*current_density*(c*b[0]-s*b[1]),
+            scale*current_density*(s*b[0]+c*b[1]), scale*current_density*b[2]};
+}
+} // namespace RadArcSection
+
+#undef RAD_ARC_HD
+
 #endif
