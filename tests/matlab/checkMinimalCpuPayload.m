@@ -17,7 +17,7 @@ assert(isempty(which("radia.gpu.cuboidField")));
 assertRejected(@() callMex("biot_savart.h_segments_complex","gpu"),"unavailable");
 assertRejected(@() callMex("radia.cuboidField","gpu"),"unavailable");
 assertRejected(@() callMex("api.commands","cpu"),"unavailable");
-assertRejected(@() callMex("sparsesolv.solve","cpu"),"unavailable");
+assertRejected(@() callMex("csr.pcg","cpu"),"unavailable");
 
 filament = jsondecode(fileread(fullfile(work,"filament-oracle.json")));
 [hRe,hIm] = radia.hFromSegmentsComplex(reshape(filament.segments,[2,2,3]), ...
