@@ -1,7 +1,15 @@
 name: Policy Lint
 
 on:
+  # Every push to main (user 2026-12-15): the repository contract and policy
+  # tiers run hosted after the local pre-push check; failures are fixed forward.
+  push:
+    branches: [main]
   workflow_dispatch:
+
+concurrency:
+  group: policy-lint-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   policy-checks:
