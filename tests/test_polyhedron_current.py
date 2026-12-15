@@ -91,6 +91,34 @@ def test_tetrahedron_current_radiafield_matches_direct_field():
     np.testing.assert_allclose(from_coefficient, direct, rtol=1.0e-11, atol=1.0e-9)
 
 
+def test_tetrahedron_current_at_face_vertex_projection():
+    """Guards: the field stays continuous at projections onto face vertices.
+
+    Assumes: the probe lies outside the unit tetrahedron and its prescribed
+    uniform current is described by the volume Biot–Savart integral.
+    """
+    vertices = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0],
+                [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+    current = [0.0, 100.0, 0.0]
+    point = np.array([1.0, 0.0, 2.0])
+    source = radia.TetrahedronCurrent(vertices, current)
+    actual = np.asarray(radia.Field(source, "h", point.tolist()))
+
+    # Map the unit cube to the tetrahedron and integrate J × r / (4π |r|³).
+    nodes, weights = np.polynomial.legendre.leggauss(16)
+    nodes, weights = (nodes + 1.0) / 2.0, weights / 2.0
+    u, v, w = np.meshgrid(nodes, nodes, nodes, indexing="ij")
+    wu, wv, ww = np.meshgrid(weights, weights, weights, indexing="ij")
+    source_points = np.stack((u, (1-u)*v, (1-u)*(1-v)*w), axis=-1)
+    jacobian = (1-u)**2 * (1-v)
+    displacement = point - source_points
+    integrand = np.cross(current, displacement) / np.linalg.norm(
+        displacement, axis=-1
+    )[..., None]**3
+    expected = np.einsum("ijk,ijkc->c", wu*wv*ww*jacobian, integrand) / (4*np.pi)
+    np.testing.assert_allclose(actual, expected, rtol=1e-10, atol=1e-11)
+
+
 @pytest.mark.parametrize("current_density", ([1.0, 2.0], [1.0, 2.0, 3.0, 4.0]))
 def test_tetrahedron_current_requires_three_components(current_density):
     with pytest.raises(RuntimeError, match="current_density must have 3 elements"):

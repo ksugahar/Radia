@@ -18,8 +18,10 @@
 #include "rad_serialization.h"
 #include "rad_polyhedron.h"
 #include "rad_classic_hexahedron_kernel.h"
+#include "rad_classic_current_face_kernel.h"
 #include <array>
 #include <cstdlib>    // std::getenv
+#include <limits>
 #include <string>     // std::string
 #include <stdexcept>  // std::runtime_error
 // #include "rad_subdivided_polyhedron.h" REMOVED (Phase C, 2026-04-16)
@@ -2752,23 +2754,13 @@ void radTPolyhedron::B_comp_frJ(radTField* pField)
 
 		radTVect2dVect &vPgnVertices = pPgn->EdgePointsVector;
 
-		TVector2d &pgnFirstP = vPgnVertices[0];
-		double AbsRandX = radCR.AbsRandMagnitude(pgnFirstP.x - pPgn->CentrPoint.x);
-		double AbsRandY = radCR.AbsRandMagnitude(pgnFirstP.y - pPgn->CentrPoint.y);
-		double AbsRandXY = AbsRandX;
-		if(AbsRandXY < AbsRandY) AbsRandXY = AbsRandY;
-		double AbsRandZ = radCR.AbsRandMagnitude(pPgn->CoordZ);
-		if(AbsRandZ < AbsRandXY) AbsRandZ = AbsRandXY;
-
 		TVector3d Pobs = pTrans->TrPoint_inv(PobsLab);
-		double hi = pPgn->CoordZ - Pobs.z; //to check
-
-		// Artificial shift of an observation point
-		// if the point is exactly on the border (to avoid "divide by zero" error):
-		if(hi == 0.) 
-		{
-			hi = AbsRandZ;
-		}
+		const double height = pPgn->CoordZ - Pobs.z;
+		constexpr double roundoff = 16. * std::numeric_limits<double>::epsilon();
+		const double coordinateScale = fabs(Pobs.x) + fabs(Pobs.y) + fabs(Pobs.z)
+									 + fabs(pPgn->CoordZ);
+		bool useStableFace = fabs(height) <= roundoff*coordinateScale;
+		const double hi = height;
 
 		if(hi < 0.) PointIsInside = false; //to check
 
@@ -2787,7 +2779,7 @@ void radTPolyhedron::B_comp_frJ(radTField* pField)
 		vI2.x = vI2.y = 0.;
 		double sum_hij = 0.;
 
-		for(int j=0; j<pgnAmOfVertices; j++)
+		for(int j=0; j<pgnAmOfVertices && !useStableFace; j++)
 		{
 			if(j == pgnAmOfVertices_mi_1) j2 = 0;
 
@@ -2801,12 +2793,9 @@ void radTPolyhedron::B_comp_frJ(radTField* pField)
 			vPobsProjToVertex = vPgnVertex1 - PobsProj;
 			//vPobsProjToVertex = (vPgnVertex1 - vShiftCenPointVertex) - PobsProj;
 			double hij = vPobsProjToVertex*vSegmExtNorm;
-			// Artificial shift of an observation point
-			// if the point is exactly on the border (to avoid "divide by zero" error):
-			if(hij == 0.)
-			{
-				hij = AbsRandXY;
-				//slight displacement of the observation point is also required...?
+			if(fabs(hij) <= roundoff*(coordinateScale + fabs(vSegm.x) + fabs(vSegm.y))) {
+				useStableFace = true;
+				break;
 			}
 			double abs_hij = ::fabs(hij);
 			double sign_hij = Sign(hij);
@@ -2891,10 +2880,16 @@ void radTPolyhedron::B_comp_frJ(radTField* pField)
 			partI3 += hij*multI2;
 		}
 
-		double I1_0 = I1;
-		if(PobsProjIsInside)
-		{
-			I1 -= 2*Pi*abs_hi; //!!!
+		if(useStableFace) {
+			const auto integral = rad_classic_field::CurrentFaceAtProjection(
+				vPgnVertices.data(), pgnAmOfVertices, Pobs.x, Pobs.y, height);
+			I1 = integral.potential;
+			vI2.x = integral.moment_x;
+			vI2.y = integral.moment_y;
+			partI3 = integral.second_moment;
+		}
+		else if(PobsProjIsInside) {
+			I1 -= 2*Pi*abs_hi;
 		}
 
 		TVector3d vFaceN = pTrans->TrBiPoint(vEz); //face normal in laboratory frame?
