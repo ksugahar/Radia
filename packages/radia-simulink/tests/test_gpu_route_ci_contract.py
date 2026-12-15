@@ -19,4 +19,5 @@ def test_toolbox_publication_remains_paused():
     workflow = yaml.safe_load((WORKFLOWS / "radia-simulink-release.yml").read_text(encoding="utf-8"))
     jobs = workflow["jobs"]
     assert jobs["qualify"]["if"] == "${{ false }}"
-    assert jobs["publish"]["needs"] == "qualify"
+    assert jobs["publish"]["if"] == "${{ false }}"
+    assert workflow["permissions"] == {"contents": "read"}

@@ -1,102 +1,78 @@
-function checkToolboxLifecycle(archive, stage, reportPath, expectedHash, oraclePath, backend)
-%CHECKTOOLBOXLIFECYCLE Verify the owned install and exact payload, then uninstall.
+function checkToolboxLifecycle(archive, stage, work, expectedHash, python)
+%CHECKTOOLBOXLIFECYCLE Install the sealed archive in the owned MATLAB session.
 arguments
     archive (1,1) string
     stage (1,1) string
-    reportPath (1,1) string
+    work (1,1) string
     expectedHash (1,1) string
-    oraclePath (1,1) string
-    backend (1,1) string {mustBeMember(backend,["cpu","gpu"])}
+    python (1,1) string
 end
+
 uuid = "9ac2cc0b-8310-44e0-88d8-1587c9f78391";
-before = matlab.addons.toolbox.installedToolboxes();
-assert(isempty(before) || ~any(strcmpi({before.Guid},uuid)), 'radia:toolbox:ExistingInstall', ...
-    'The qualification account already owns this toolbox UUID.');
-assert(isempty(which('radia.setup')), 'radia:toolbox:Shadowed', ...
-    'A Radia checkout or an existing installation is already on the MATLAB path.');
-assert(strcmp(hashFile(archive), expectedHash), 'radia:toolbox:ArchiveDigest', ...
+assert(strcmp(hashFile(archive),expectedHash),'radia:toolbox:ArchiveDigest', ...
     'Archive differs from the producer seal.');
-info = matlab.addons.toolbox.installToolbox(archive);
+assert(isempty(which("radia.setup")) && isempty(which("radia_mex")), ...
+    'radia:toolbox:Shadowed','A Radia toolbox or checkout is already on the path.');
+installRoot = fullfile(work,"addons");
+assert(~isfolder(installRoot));
+mkdir(installRoot);
+% The runner gives this MATLAB process its own preferences and AppData.
+matlab.internal.addons.install_location.set(installRoot);
+before = matlab.addons.toolbox.installedToolboxes();
+assert(isempty(before),'radia:toolbox:ExistingInstall','Expected an isolated add-on registry.');
 cleanup = onCleanup(@() uninstallOwned(uuid));
-assert(strcmpi(info.Guid,uuid), 'radia:toolbox:Guid', 'Unexpected toolbox UUID.');
-expected = jsondecode(fileread(fullfile(stage,"toolbox-manifest.json")));
-assert(string(info.Version) == string(expected.version), 'radia:toolbox:Version', ...
-    'Installed toolbox version differs from the verified stage.');
-resolved = string(which('radia.setup'));
-assert(endsWith(resolved,filesep + "+radia" + filesep + "setup.m"), ...
-    'radia:toolbox:Path', 'Installed entry does not resolve.');
+info = matlab.addons.toolbox.installToolbox(archive);
+manifest = jsondecode(fileread(fullfile(stage,"toolbox-manifest.json")));
+assert(strcmpi(info.Guid,uuid) && string(info.Version) == string(manifest.version));
+
+resolved = string(which("radia.setup"));
+assert(startsWith(resolved,installRoot+filesep,IgnoreCase=true) && ...
+    endsWith(resolved,filesep+"+radia"+filesep+"setup.m"));
 root = fileparts(fileparts(resolved));
-stagedFiles = dir(fullfile(stage,"**","*"));
-stagedFiles = stagedFiles(~[stagedFiles.isdir]);
-for entry = stagedFiles'
-    staged = fullfile(entry.folder,entry.name);
-    relative = extractAfter(string(staged),strlength(stage));
-    installed = root + relative;
-    assert(isfile(installed) && strcmp(hashFile(staged),hashFile(installed)), ...
-        'radia:toolbox:Digest', 'Installed payload differs for %s.',relative);
+staged = relativeFiles(stage);
+assert(isequal(staged,relativeFiles(root)),'radia:toolbox:Inventory', ...
+    'Installed file inventory differs from the sealed stage.');
+for relative = staged
+    assert(strcmp(hashFile(fullfile(stage,relative)),hashFile(fullfile(root,relative))), ...
+        'radia:toolbox:Digest','Installed payload differs for %s.',relative);
 end
-pid = feature('getpid');
-beforeContext = observeContext(pid);
-assert(~beforeContext, 'Fresh MATLAB already has a CUDA compute context.');
-wheelPython = string(getenv('RADIA_TOOLBOX_WHEEL_PYTHON'));
-startWheelMatlabRuntime(wheelPython);
-report = struct("schema","radia.simulink-toolbox-lifecycle.v2","installed",true, ...
-    "backend",backend,"toolbox_sha256",expectedHash,"version",info.Version);
-output = fileparts(reportPath);
-recordWheelMatlabModules(wheelPython,fullfile(output,"modules-before-" + backend + ".json"));
-validateInstalledFldBlock(getenv('RADIA_TOOLBOX_FLD_ORACLE'),root, ...
-    fullfile(output,"fld-" + backend + ".json"),backend);
-if backend == "cpu"
-    assert(startsWith(string(which('radia.hFromSegmentsComplex')), root + filesep), ...
-        'radia:toolbox:CPUShadowed', 'CPU field wrapper did not resolve to the installed toolbox.');
-    assert(startsWith(string(which('radia_mex')), root + filesep), ...
-        'radia:toolbox:MexShadowed', 'CPU MEX did not resolve to the installed toolbox.');
-    fixture = jsondecode(fileread(oraclePath));
-    assert(fixture.threads == 1);
-    [realField, imagField] = radia.hFromSegmentsComplex( ...
-        reshape(fixture.segments,[2,2,3]),reshape(fixture.points,[3,3]), ...
-        fixture.real,fixture.imag,fixture.threads);
-    cpu = check_installed(root,fullfile(fileparts(reportPath),'cpu-csr'),"cpu");
-    bits = [string(cellstr(num2hex(realField(:)))), string(cellstr(num2hex(imagField(:))))];
-    assert(isequal(bits,[string(fixture.real_bits(:)), string(fixture.imag_bits(:))]), 'radia:toolbox:BitwiseMismatch', ...
-        'CPU MEX field differs from the Radia Python oracle.');
-    report.cpu_csr = cpu;
-    report.cpu_field_bitwise = true;
-else
-    csr = check_installed(root,fullfile(fileparts(reportPath),'cuda-csr'),"gpu");
-    icReport = fullfile(fileparts(reportPath),'cuda-ic.json');
-    validate_ic(getenv('RADIA_TOOLBOX_IC_ORACLE'),"",root,icReport);
-    measureInstalledFldScale(root,getenv('RADIA_TOOLBOX_FLD_INPUTS'), ...
-        fullfile(output,'fld-scale-raw.json'));
-    report.cuda_csr = csr;
-end
-afterContext = observeContext(pid);
-recordWheelMatlabModules(wheelPython,fullfile(output,"modules-after-" + backend + ".json"));
-assert(afterContext == (backend == "gpu"), ...
-    'Unexpected CUDA compute context state for %s, PID %d.',backend,pid);
-report.cuda_context = struct('pid',pid,'before',beforeContext,'after',afterContext, ...
-    'method','nvidia-smi compute process snapshots');
-clear mex
+startWheelMatlabRuntime(python);
+checkMinimalCpuPayload(root,work);
+clear radia_mex
 clear cleanup
 after = matlab.addons.toolbox.installedToolboxes();
-assert(isequaln(before,after) && isempty(which('radia.setup')), ...
-    'radia:toolbox:Uninstall', 'Toolbox registration or resolver path changed.');
+assert(isequaln(before,after) && isempty(which("radia.setup")) && isempty(which("radia_mex")), ...
+    'radia:toolbox:Uninstall','Toolbox registration or resolver remains after uninstall.');
+assert(~isfolder(root),'radia:toolbox:Uninstall','Installed payload remains after uninstall.');
+assert(strcmp(hashFile(archive),expectedHash));
+
+report = jsondecode(fileread(fullfile(work,"lifecycle.json")));
+report.installed = true;
 report.uninstalled = true;
-assert(strcmp(hashFile(archive), expectedHash), 'radia:toolbox:ArchiveDigest', ...
-    'Toolbox archive changed during validation.');
-fid = fopen(reportPath,'w','n','UTF-8');
-assert(fid >= 0, 'radia:toolbox:Report', 'Could not write lifecycle result.');
+report.source_sha = manifest.source_sha;
+report.version = manifest.version;
+report.toolbox_sha256 = expectedHash;
+report.mex_sha256 = hashFile(fullfile(stage,"radia_mex.mexw64"));
+report.matlab_release = "R"+string(version("-release"));
+fid = fopen(fullfile(work,"installed.json"),"w","n","UTF-8");
+assert(fid >= 0);
 closeReport = onCleanup(@() fclose(fid));
 fprintf(fid,'%s\n',jsonencode(report));
 end
 
+function relative = relativeFiles(root)
+entries = dir(fullfile(root,"**","*"));
+entries = entries(~[entries.isdir]);
+paths = fullfile(string({entries.folder}),string({entries.name}));
+relative = sort(extractAfter(paths,strlength(root)+1));
+end
+
 function uninstallOwned(uuid)
+clear radia_mex
 entries = matlab.addons.toolbox.installedToolboxes();
 if isempty(entries), return; end
 owned = entries(strcmpi({entries.Guid},uuid));
-if isscalar(owned)
-    matlab.addons.toolbox.uninstallToolbox(owned);
-end
+if isscalar(owned), matlab.addons.toolbox.uninstallToolbox(owned); end
 end
 
 function value = hashFile(file)
@@ -108,14 +84,4 @@ while ~feof(fid)
     digest.update(typecast(fread(fid,1048576,'*uint8'),'int8'));
 end
 value = lower(reshape(dec2hex(typecast(digest.digest(),'uint8'),2).',1,[]));
-end
-
-function active = observeContext(pid)
-[status, output] = system('nvidia-smi --query-compute-apps=pid --format=csv,noheader,nounits');
-assert(status == 0,'Could not query GPU compute processes.');
-rows = splitlines(strtrim(string(output)));
-rows(rows == "") = [];
-pids = str2double(rows);
-assert(all(isfinite(pids)), 'Unexpected NVIDIA compute process output.');
-active = any(pids == pid);
 end

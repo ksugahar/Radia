@@ -12,6 +12,7 @@ manifest = jsondecode(fileread(fullfile(stage,"toolbox-manifest.json")));
 opts = matlab.addons.toolbox.ToolboxOptions(stage, "9ac2cc0b-8310-44e0-88d8-1587c9f78391");
 opts.ToolboxName = "Radia Simulink";
 opts.ToolboxVersion = string(manifest.version);
+opts.Description = "CPU exterior cuboid Fld and complex filament H. Requires "+string(manifest.radia_requirement)+" in a MATLAB-compatible Python environment.";
 opts.ToolboxMatlabPath = {char(stage)};
 opts.MinimumMatlabRelease = "R2026a";
 opts.MaximumMatlabRelease = "R2026a";

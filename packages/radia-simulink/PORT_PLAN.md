@@ -2,8 +2,7 @@
 
 This document records stable port contracts. Keep milestone progress and run evidence in the owning execution plan.
 
-The table describes candidate ports beyond the four approved 0.1.5
-commands. MEX-required routes keep matrices, factors and preconditioners
+The table describes candidate ports beyond the 5.5.3 CPU toolbox routes. MEX-required routes keep matrices, factors and preconditioners
 on their selected backend. Use checked handles and verify parity against
 the published Radia 5.5.x Python route, recording the exact wheel hash.
 For measured routes, compare setup, warm median, transfer and total
@@ -134,7 +133,7 @@ NGSolve SDK; the shared MEX target still requires the approved SDK.
 CUDA replay is a later stage and has no verified matching kernel.
 Setup and post-processing use the measured route-selection rule;
 angle-periodic replay keeps resident state and matrix solves in MEX.
-0.1.5 scope and criteria are unchanged.
+Historical acceptance criteria remain with their recorded payloads.
 
 ## Motor-control environment
 

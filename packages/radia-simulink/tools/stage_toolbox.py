@@ -1,95 +1,70 @@
-"""Stage the hash-bound payload from the paused CUDA MEX qualification protocol.
-
-Qualification is paused until an affordable GPU host exists.
-No GPU host is assigned.
-"""
-import argparse
+"""Seal the staged minimal CPU toolbox payload."""
 import hashlib
 import json
-from pathlib import Path, PurePosixPath
 import re
-import shutil
+from pathlib import Path
 
-REQUIRED = {
+VERSION = "5.5.3"
+RADIA_REQUIREMENT = f"radia=={VERSION}"
+MANIFEST = "toolbox-manifest.json"
+MEMBERS = {
     "+radia/setup.m",
+    "+radia/cuboidField.m",
+    "+radia/hFromSegmentsComplex.m",
+    "+radia/+simulink/configureFileGeneration.m",
+    "radia_fld_sfun.m",
+    "radia_mex.mexw64",
     "radia_simulink_library.slx",
+    "LICENSE",
+    "NOTICE",
+    "THIRD_PARTY_NOTICES.md",
+    "LICENSE-APACHE-2.0",
+    "LICENSE-SPARSESOLV",
+    "startWheelMatlabRuntime.m",
 }
-KINDS = {".m", ".mlx", ".slx", ".mexw64", ".dll", ".txt", ".md", ".json", ".pdf", ".png"}
 
 
 def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def stage(receipt_path, output, source_sha):
-    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
-    if (
-        receipt.get("schema") != "radia.simulink-toolbox-native.v1"
-        or receipt.get("source_sha") != source_sha
-        or not re.fullmatch(r"[0-9a-f]{40}", receipt.get("radia_sha", ""))
-        or receipt.get("matlab_release") != "R2026a"
-        or receipt.get("cuda") != "12.8"
-        or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", receipt.get("version", ""))
-    ):
-        raise ValueError("Expected an exact-source R2026a/CUDA 12.8 native receipt")
-    files = receipt["files"]
-    if not REQUIRED <= files.keys():
-        raise ValueError("MATLAB entry points or library missing")
-    mex = [name for name in files if name.lower().endswith(".mexw64")]
-    if len(mex) != 1:
-        raise ValueError("Expected the shared CPU/CUDA MEX")
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
 
-    payload = (receipt_path.parent / "payload").resolve(strict=True)
-    validated = []
-    seen = set()
-    for name, expected in files.items():
-        rel = PurePosixPath(name)
-        if (
-            rel.as_posix() != name or rel.is_absolute() or ".." in rel.parts
-            or any(re.fullmatch(r"[A-Za-z0-9_+.-]+", part) is None for part in rel.parts)
-            or rel.suffix.lower() not in KINDS or name.casefold() in seen
-            or rel.name.casefold().startswith(("cudart", "cublas", "cusolver", "cusparse"))
-            or rel.name.casefold() in {"ngcore.dll", "nglib.dll", "libngsolve.dll"}
-            or rel.name.casefold() in {"toolbox-manifest.json", "python_api_parity_manifest.json"}
-        ):
-            raise ValueError(f"Unexpected toolbox member: {name}")
-        seen.add(name.casefold())
-        path = payload.joinpath(*rel.parts)
-        if not path.resolve(strict=True).is_relative_to(payload) or digest(path) != expected:
-            raise ValueError(f"Native payload digest or path mismatch: {name}")
-        validated.append((path, rel, expected))
 
-    output.mkdir(parents=True, exist_ok=False)
-    for source, rel, expected in validated:
-        target = output.joinpath(*rel.parts)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, target)
-        if digest(target) != expected:
-            raise ValueError(f"Staged payload digest mismatch: {rel}")
-    manifest = {
-        "schema": "radia.simulink-toolbox-manifest.v1",
+def write_json(path, data):
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+        json.dump(data, stream, indent=2, sort_keys=True)
+        stream.write("\n")
+
+
+def inventory(stage):
+    members = set()
+    for path in stage.rglob("*"):
+        if path.is_symlink() or path.is_junction():
+            raise ValueError("Toolbox stage must contain ordinary files and directories")
+        if path.is_file():
+            members.add(path.relative_to(stage).as_posix())
+    return members
+
+
+def manifest_for(stage, source_sha):
+    if not re.fullmatch(r"[0-9a-f]{40}", source_sha):
+        raise ValueError("Expected a full source SHA")
+    if inventory(stage) - {MANIFEST} != MEMBERS:
+        raise ValueError("Stage does not match the minimal CPU toolbox inventory")
+    return {
+        "schema": "radia.simulink-toolbox-manifest.v2",
+        "version": VERSION,
+        "radia_requirement": RADIA_REQUIREMENT,
+        "matlab_release": "R2026a",
         "source_sha": source_sha,
-        "radia_sha": receipt["radia_sha"],
-        "matlab_release": receipt["matlab_release"],
-        "cuda": receipt["cuda"],
-        "version": receipt["version"],
-        "native_receipt_sha256": digest(receipt_path),
-        "files": files,
+        "files": {member: digest(stage / member) for member in sorted(MEMBERS)},
     }
-    (output / "toolbox-manifest.json").write_text(
-        json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n"
-    )
-    print(receipt["version"])
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--native-receipt", type=Path, required=True)
-    parser.add_argument("--stage", type=Path, required=True)
-    parser.add_argument("--source-sha", required=True)
-    args = parser.parse_args()
-    stage(args.native_receipt, args.stage, args.source_sha)
-
-
-if __name__ == "__main__":
-    main()
+def seal(stage, source_sha):
+    manifest = manifest_for(stage, source_sha)
+    write_json(stage / MANIFEST, manifest)
+    return manifest
