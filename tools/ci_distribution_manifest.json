@@ -3009,6 +3009,11 @@
       "scope": "repository_contract",
       "native": false,
       "events": {
+        "push": {
+          "branches": [
+            "main"
+          ]
+        },
         "workflow_dispatch": {}
       },
       "selector_refs": [],

@@ -29,8 +29,12 @@ def test_every_workflow_has_an_explicit_owner():
     for name, lane in MANIFEST["lanes"].items():
         document = yaml.load((ROOT / lane["workflow"]).read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
         assert CONTRACT.workflow_events(document) == lane["events"], name
-        if name in {"build-test", "policy-lint", "radia-mcp-matrix", "radia", "sparsesolv"}:
+        if name in {"build-test", "radia-mcp-matrix", "radia", "sparsesolv"}:
             assert set(CONTRACT.workflow_events(document)) == {"workflow_dispatch"}, name
+        if name == "policy-lint":
+            # The hosted policy job runs on every push to main (user 2026-12-15).
+            assert CONTRACT.workflow_events(document) == {
+                "push": {"branches": ["main"]}, "workflow_dispatch": {}}, name
         assert lane["scope"] == ("repository_contract" if name in {"policy-lint", "gpu-agreement"} else "distribution")
         assert CONTRACT.owner_rule(MANIFEST, lane["workflow"])["owners"] == lane["owners"]
         for reference in lane["selector_refs"]:
