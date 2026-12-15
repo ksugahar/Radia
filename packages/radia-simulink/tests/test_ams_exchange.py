@@ -26,7 +26,7 @@ def test_nested_hdf5_preserves_indices_layout_and_empty_arrays(tmp_path):
     np.testing.assert_array_equal(indices, [0, 2])
     np.testing.assert_array_equal(actual["probes"], payload["probes"])
     assert actual["empty"].shape == (0,)
-    assert len(exchange.file_sha256(path)) == 64
+    assert len(exchange.FileSHA256(path)) == 64
     with pytest.raises(FileExistsError):
         exchange.write_exchange(path, payload)
 

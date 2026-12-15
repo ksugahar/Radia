@@ -51,9 +51,9 @@ assert(isequal(bits(radia.cuboidField(fixture.boxes,fixture.points)),expected));
 model = "minimal_cpu_"+name;
 new_system(model);
 cleanup = onCleanup(@() closeOwned(model));
+assignInputs(model,fixture.boxes,fixture.points);
 add_block(block,model+"/Fld","LinkStatus","none", ...
     "Parameters","fldBoxes,fldPoints,'cpu',0.001");
-assignInputs(model,fixture.boxes,fixture.points);
 add_block("simulink/Sinks/To Workspace",model+"/B", ...
     "VariableName","field","SaveFormat","Structure With Time");
 add_block("simulink/Sinks/To Workspace",model+"/Pairs", ...
