@@ -344,6 +344,8 @@ def main():
     parser.add_argument("--matlab-root", type=Path)
     parser.add_argument("--windows-dev-fork", action="store_true", help="Use the locked Windows development SDK")
     parser.add_argument("--linux-fork-lock", type=Path, help="Hash-pinned Linux fork wheel manifest")
+    parser.add_argument("--published-cpu-sdk", action="store_true",
+                        help="Use the installed CPU extension from the companion version's release tag")
     parser.add_argument("--components", nargs="+", choices=[row[0] for row in components],
                         default=[row[0] for row in components], help="Explicit subset to rebuild from this exact commit")
     args = parser.parse_args()
@@ -370,7 +372,11 @@ def main():
     lock = verify_windows_fork() if args.windows_dev_fork else (
         verify_linux_fork(args.linux_fork_lock) if args.linux_fork_lock else None
     )
-    sdk, sdk_files = cpu_sdk(commit, windows)
+    cpu_commit = commit
+    if args.published_cpu_sdk:
+        version = tomllib.loads((CORE.parent / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+        cpu_commit = capture(["git", "-C", ROOT, "rev-parse", "--verify", f"refs/tags/v{version}^{{commit}}"])
+    sdk, sdk_files = cpu_sdk(cpu_commit, windows)
     include = headers()
     out = args.output.resolve()
     if out == ROOT or ROOT in out.parents:
@@ -470,6 +476,7 @@ def main():
             hdiv_kernel_artifacts=hdiv_artifacts if module == "_hdiv_cuda" else None,
             cuda_sdk_identity=cuda_sdk_identity), indent=2) + "\n", encoding="utf-8")
         receipt = dict(schema="radia.native-build-provenance.v1", source_commit=commit, source_dirty=False,
+                       cpu_sdk_source_commit=cpu_commit,
                        binary_name=binary.name, binary_sha256=sha(binary), source_hashes=source_hashes | sdk_hashes,
                        pybind_header_hashes=header_hashes, python=sys.version, platform=platform.platform(),
                        nvcc=nvcc_version, host_compiler=host_version, architectures=args.architectures, ptx_architectures=["80"] if windows_ptx else [],
