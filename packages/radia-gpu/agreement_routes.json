@@ -1,0 +1,259 @@
+{
+  "schema": 1,
+  "routes": [
+    {
+      "route": "fem-h1-assembly",
+      "module": "_fem_cuda",
+      "entry": "fem_gpu.DeviceSystem.Action",
+      "cpu_oracle": "fem_gpu.AssembleCentralProcessingUnitForm",
+      "pytest_node": "tests/test_fem_device_assembly.py::test_h1_action_matches_ngsolve[tets-1]",
+      "criterion": "ACTION_REL",
+      "enable_env": "RADIA_FEM_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "fem-hcurl-assembly",
+      "module": "_fem_cuda",
+      "entry": "fem_gpu.DeviceSystem.Action",
+      "cpu_oracle": "fem_gpu.AssembleCentralProcessingUnitForm",
+      "pytest_node": "tests/test_fem_device_assembly.py::test_hcurl_action_matches_ngsolve[tets-1]",
+      "criterion": "ACTION_REL",
+      "enable_env": "RADIA_FEM_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "fem-tensor-update",
+      "module": "_fem_cuda",
+      "entry": "fem_gpu.DeviceSystem.UpdateTangent",
+      "cpu_oracle": "fem_gpu.AssembleCentralProcessingUnitForm",
+      "pytest_node": "tests/test_fem_device_assembly.py::test_point_tensor_matches_ngsolve_and_updates[1-tets]",
+      "criterion": "ACTION_REL",
+      "enable_env": "RADIA_FEM_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "fem-amg",
+      "module": "_fem_cuda",
+      "entry": "fem_gpu.SolveH1 and fem_gpu.DeviceSystem.Setup and fem_gpu.DeviceSystem.Solve",
+      "cpu_oracle": "fem_gpu.AssembleCentralProcessingUnitForm and numpy.linalg.solve (pinned Neumann system)",
+      "pytest_node": "tests/test_fem_device_solvers.py::test_h1_amg_pure_neumann_block_pins_the_kernel[50]",
+      "criterion": "SOLUTION_REL",
+      "enable_env": "RADIA_FEM_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "fem-ams",
+      "module": "_fem_cuda",
+      "entry": "fem_gpu.SolveHCurl",
+      "cpu_oracle": "fem_gpu.SolveOnCentralProcessingUnit",
+      "pytest_node": "tests/test_fem_device_solvers.py::test_real_curl_curl_ams",
+      "criterion": "SOLUTION_REL",
+      "enable_env": "RADIA_FEM_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "fem-ams-transfer",
+      "module": "_fem_cuda",
+      "entry": "fem_gpu.DeviceSystem.ApplyAMSTransfer",
+      "cpu_oracle": "radia.sparsesolv CPU AMS transfers",
+      "pytest_node": "tests/test_fem_device_solvers.py::test_ams_transfers_equal_the_cpu_tables_on_identical_inputs",
+      "criterion": "TRANSFER_REL",
+      "enable_env": "RADIA_FEM_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "fem-h1-bddc",
+      "module": "_fem_cuda",
+      "entry": "fem_gpu.SolveH1",
+      "cpu_oracle": "fem_gpu.SolveOnCentralProcessingUnit",
+      "pytest_node": "tests/test_fem_device_solvers.py::test_h1_bddc[2]",
+      "criterion": "SOLUTION_REL",
+      "enable_env": "RADIA_FEM_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "fem-hcurl-bddc",
+      "module": "_fem_cuda",
+      "entry": "fem_gpu.SolveHCurl",
+      "cpu_oracle": "fem_gpu.SolveOnCentralProcessingUnit",
+      "pytest_node": "tests/test_fem_device_solvers.py::test_complex_hcurl_bddc[2]",
+      "criterion": "SOLUTION_REL",
+      "enable_env": "RADIA_FEM_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "fem-hcurl-sibc",
+      "module": "_fem_cuda",
+      "entry": "fem_gpu.SolveHCurl",
+      "cpu_oracle": "fem_gpu.SolveOnCentralProcessingUnit",
+      "pytest_node": "tests/test_fem_device_solvers.py::test_complex_curl_curl_with_sibc_term",
+      "criterion": "SOLUTION_REL",
+      "enable_env": "RADIA_FEM_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-flat-dense",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
+      "cpu_oracle": "radia._radia_pybind._ChargeGramHMatrix + NGSolve mass",
+      "pytest_node": "tests/test_hdiv_gpu_linear_material.py::test_device_linear_solve_matches_cpu_assembled_equation[0-dense]",
+      "criterion": "LINEAR_REL",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-flat-aca",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
+      "cpu_oracle": "radia._radia_pybind._ChargeGramHMatrix + NGSolve mass",
+      "pytest_node": "tests/test_hdiv_gpu_linear_material.py::test_device_linear_solve_matches_cpu_assembled_equation[0-aca]",
+      "criterion": "LINEAR_REL",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-curved",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
+      "cpu_oracle": "radia.vim.ChargeGram and NGSolve mass",
+      "pytest_node": "tests/test_hdiv_gpu_curved_device.py::test_curved_device_linear_solve_matches_cpu_equation[1-aca]",
+      "criterion": "LINEAR_REL",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-hex",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
+      "cpu_oracle": "radia.vim.ChargeGram and NGSolve mass",
+      "pytest_node": "tests/test_hdiv_gpu_hex_device.py::test_hex_device_linear_solve_matches_cpu_equation[cube-1-aca]",
+      "criterion": "LINEAR_REL",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-mixed",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
+      "cpu_oracle": "radia.vim.ChargeGram and NGSolve mass",
+      "pytest_node": "tests/test_hdiv_gpu_mixed_device.py::test_mixed_device_linear_solve_matches_cpu_equation[transition-1-aca-mass-cholesky]",
+      "criterion": "LINEAR_REL",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-image-field",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Field",
+      "cpu_oracle": "radia.Solve and radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_images_device.py::test_linear_solve_and_field_match_cpu[gap-1-dense-images0]",
+      "criterion": "SOLVE_REL and FIELD_REL",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-nonlinear-images",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivNonlinear.FromBHTable and hdiv_gpu.PreparedHDivNonlinear.Solve and hdiv_gpu.PreparedHDivNonlinear.PrepareExcitation and hdiv_gpu.PreparedHDivNonlinear.Field",
+      "cpu_oracle": "radia.Solve and radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_images_device.py::test_nonlinear_solve_matches_cpu[cut-2-images0]",
+      "criterion": "SOLVE_REL and FIELD_REL",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-nonlinear-mixed",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivNonlinear.Solve",
+      "cpu_oracle": "radia.Solve",
+      "pytest_node": "tests/test_hdiv_gpu_mixed_device.py::test_mixed_device_nonlinear_solve_matches_the_cpu_solver[transition-1]",
+      "criterion": "MEAN_REL",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-cyclic-midplane",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
+      "cpu_oracle": "radia.Solve on the same reduced sector",
+      "pytest_node": "tests/test_hdiv_gpu_cyclic_midplane_device.py::test_the_half_sector_reproduces_the_ring_and_the_cpu_route[1]",
+      "criterion": "RING_REL and CPU_REL",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "peec-fin",
+      "module": "_peec_fin_cuda",
+      "entry": "radia.fin_volume.SolveFinVolume",
+      "cpu_oracle": "radia.fin_volume CPU fin-volume route",
+      "pytest_node": "tests/test_fin_volume_gpu.py::test_gpu_matches_cpu_on_identical_bars",
+      "criterion": "existing resistance, inductance and branch-current limits",
+      "enable_env": "RADIA_PEEC_FIN_GPU_TEST"
+    },
+    {
+      "route": "lattice-fft",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.LatticeChargeGram",
+      "cpu_oracle": "radia.vim.ChargeGram native entry rows",
+      "pytest_node": "tests/test_hdiv_gpu_linear_material.py::test_cuda_lattice_matches_native_cpu_entries",
+      "criterion": "approved 1e-12 relative L2 on complete native-entry reference rows",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "csr-pcg",
+      "module": "_gpu_csr",
+      "entry": "gpu.SolveSymmetricPositiveDefinite",
+      "cpu_oracle": "gpu.SolveSymmetricPositiveDefinite(backend='cpu')",
+      "excluded": "Existing entry tests mock the native module; no existing same-input agreement criterion."
+    },
+    {
+      "route": "ams-hierarchy",
+      "module": "_gpu_ams",
+      "entry": "gpu.AMG.Solve and gpu.AMG.Apply",
+      "cpu_oracle": "CPU CompactAMG solve and cycle",
+      "excluded": "Existing entry tests mock the CUDA owner; no existing same-input agreement criterion."
+    },
+    {
+      "route": "resident-amg",
+      "module": "_gpu_resident_amg",
+      "entry": "gpu.ResidentAMG.Solve",
+      "cpu_oracle": "CPU CompactAMG solve",
+      "excluded": "Existing cache and residual tests do not compare the resident CUDA solver to the same-input CPU solve."
+    },
+    {
+      "route": "hdiv-prepared-setup",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PrepareHDivDeviceSetup",
+      "cpu_oracle": "CPU check-vol and NGSolve staging",
+      "excluded": "Setup publisher emits inputs; no existing route-level CPU/GPU output comparison."
+    },
+    {
+      "route": "hdiv-adjoint",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivNonlinear.SolveAdjoint",
+      "cpu_oracle": "radia.vim CPU nonlinear adjoint",
+      "excluded": "No existing same-input RTX agreement criterion was found."
+    },
+    {
+      "route": "fem-preconditioner-probe",
+      "module": "_fem_cuda",
+      "entry": "fem_gpu.DeviceSystem.ApplyPreconditioner",
+      "cpu_oracle": "CPU action of the same preconditioner",
+      "excluded": "The production solve test checks convergence; no existing exact preconditioner action comparison was found."
+    },
+    {
+      "route": "peec-resident-gmres",
+      "module": "_peec_hacapk_cuda",
+      "entry": "radia.peec_hacapk_solver.ResidentPEEC",
+      "cpu_oracle": "radia.peec_hacapk_solver CPU HACApK",
+      "excluded": "Linux-only CUDA module; no RTX release evidence."
+    },
+    {
+      "route": "peec-weak-workpiece",
+      "module": "_peec_bem_cuda",
+      "entry": "peec_bem_gpu._solve_weak_peec_gpu",
+      "cpu_oracle": "radia.panels.calc_inductance CPU weak PEEC/BEM",
+      "excluded": "Linux-only CUDA module (SIBC, loop, proximity, surface heat and weak workpiece); no RTX release evidence."
+    },
+    {
+      "route": "hdiv-tet-image-field",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Field",
+      "cpu_oracle": "radia.Solve and radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_images_tet_device.py::test_field_of_the_cpu_state_matches_cpu[gap-1-1-images0]",
+      "criterion": "FIELD_REL",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-mixed-images",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
+      "cpu_oracle": "radia.Solve on explicit copies",
+      "pytest_node": "tests/test_hdiv_gpu_images_mixed_device.py::test_operator_and_solve_equal_the_folded_cpu_equation[1-False]",
+      "criterion": "existing folded-operator and solution limits",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    }
+  ]
+}

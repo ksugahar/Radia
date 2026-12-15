@@ -24,17 +24,14 @@ from python_gpu_payload import MODULES, verify_payload
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPILE_TARGETS = ("80", "100")
-AGREEMENT = {
-    "_hdiv_cuda": (
-        "tests/test_hdiv_gpu_linear_material.py"
-        "::test_device_linear_solve_matches_cpu_assembled_equation[0-dense]",
-        "RADIA_HDIV_NATIVE_TEST_DIR",
-    ),
-    "_peec_fin_cuda": (
-        "tests/test_fin_volume_gpu.py::test_gpu_matches_cpu_on_identical_bars",
-        "RADIA_PEEC_FIN_GPU_TEST",
-    ),
-}
+AGREEMENT_MANIFEST = ROOT / "packages/radia-gpu/agreement_routes.json"
+
+
+def agreement_routes():
+    manifest = json.loads(AGREEMENT_MANIFEST.read_text(encoding="utf-8"))
+    if manifest["schema"] != 1:
+        raise RuntimeError("Unsupported GPU agreement manifest")
+    return tuple(route for route in manifest["routes"] if "pytest_node" in route)
 
 
 @contextmanager
@@ -190,7 +187,9 @@ def ci():
             python, __file__, "--matlab-root", str(matlab), "--host-compiler", compiler,
             "--admission", str(admission), "--admission-sha256", hashlib.sha256(admission.read_bytes()).hexdigest(),
             "--output", str(output), "--gpu-lock", str(lock), "--workstation-arch", architecture,
-            "--component", "_hdiv_cuda", "--component", "_peec_fin_cuda", "--cpu-test", "tests/test_gpu_sparse_entry.py",
+            *(argument for module in sorted({route["module"] for route in agreement_routes()})
+              for argument in ("--component", module)),
+            "--cpu-test", "tests/test_gpu_sparse_entry.py",
         ], cwd=ROOT, env=environment).returncode
     except (KeyError, OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         output.mkdir(exist_ok=True)
@@ -337,9 +336,12 @@ def main():
 
     def tests(name, nodes):
         report = work / (name + ".xml")
-        log = run(sys.executable, "-m", "pytest", "-q", "--junitxml", report, *nodes)
+        options = ("--radia-gpu-device",) if name == "gpu_agreement" else ()
+        log = run(sys.executable, "-m", "pytest", "-q", *options, "--junitxml", report, *nodes)
         details = {"count": require_test_passes(report), "output": log}
         if name == "gpu_agreement":
+            if details["count"] != len(nodes):
+                raise RuntimeError("Each selected GPU agreement node must execute exactly once")
             details.update(agreement_comparisons(report))
         return details
 
@@ -387,7 +389,8 @@ def main():
             return compile_cuda(workstation_arch)
 
     def agree():
-        unknown = set(args.component) - AGREEMENT.keys()
+        routes = agreement_routes()
+        unknown = set(args.component) - {route["module"] for route in routes}
         if unknown:
             raise RuntimeError(f"No registered small workstation agreement test for {sorted(unknown)}")
         selections = []
@@ -398,9 +401,13 @@ def main():
             verify_payload(binary.name, binary.read_bytes(), json.loads(receipt.read_text(encoding="utf-8")),
                            result["source_sha"], architectures=(workstation_arch,), ptx_architectures=())
             files.extend((binary, receipt))
-            node, switch = AGREEMENT[component]
-            env[switch] = str(build) if component == "_hdiv_cuda" else "1"
-            selections.append(node)
+        for route in routes:
+            if route["module"] not in args.component:
+                continue
+            switch = route["enable_env"]
+            env[switch] = str(build) if switch.endswith("_DIR") else "1"
+            selections.append(route["pytest_node"])
+        selections = list(dict.fromkeys(selections))
         with gpu_slot(args.gpu_lock.resolve(), json.loads(args.admission.read_text(encoding="utf-8-sig"))["owner"],
                       time.monotonic() + args.timeout):
             project = work / "gpu-wheel-project"

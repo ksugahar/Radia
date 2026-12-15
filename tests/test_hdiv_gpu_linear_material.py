@@ -141,3 +141,38 @@ def test_device_entries_refuse_a_missing_or_unknown_family(tmp_path, cuda):
         cuda._diagnostic_flat_charge_entries(**entries, rows=rows, cols=rows, backend="gpu")
     with pytest.raises(ValueError, match="family must be explicit"):
         cuda._diagnostic_flat_charge_entries(**entries, rows=rows, cols=rows, backend="gpu", family="unknown")
+
+@pytest.mark.gpu_device
+def test_cuda_lattice_matches_native_cpu_entries(request):
+    """Compare the CUDA FFT action with native CPU HEX entries on the same mesh."""
+    import json
+    import os
+
+    if not os.environ.get("RADIA_HDIV_NATIVE_TEST_DIR"):
+        pytest.skip("Select the installed CUDA HDiv lane")
+    import ngsolve as ng
+    import numpy as np
+    import radia.vim
+    from radia_gpu.hdiv_gpu import LatticeChargeGram
+    from validation_test.feec.validate_lattice_charge_gram import _mesh
+
+    limit = 1e-12  # Existing lattice M6 operator parity criterion.
+    fes = ng.HDiv(_mesh(2, masked=False), order=1)
+    with ng.TaskManager():
+        device_mapping, device_action, _ = LatticeChargeGram(fes, ByteLimit=1024**3)
+        cpu_mapping, cpu_gram, _ = radia.vim.ChargeGram(
+            fes, _build_hmatrix=False, _materialize_mass=False
+        )
+    assert (device_mapping - cpu_mapping).nnz == 0
+    vector = np.ascontiguousarray(cpu_mapping @ np.random.default_rng(0).normal(size=fes.ndof))
+    result = device_action.matvec_sym(vector)
+    row = np.empty(len(vector), dtype=np.float64)
+    reference = np.empty_like(row)
+    for index in range(len(row)):
+        cpu_gram._FillLatticeKernel(index, 0, 1, row)
+        reference[index] = row @ vector
+    relative = float(np.linalg.norm(result - reference) / np.linalg.norm(reference))
+    assert relative <= limit, (relative, limit)
+    request.node.user_properties.append(("agreement_comparisons", json.dumps([
+        {"quantity": "lattice_gram_action", "relative": relative, "limit": limit}
+    ])))
