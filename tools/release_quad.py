@@ -234,6 +234,7 @@ def cmd_deployment_plan(args):
     plan = dict(
         lanes=[dict(lane=name, build_role=build, validation_role=validation)
                for name, (build, validation) in _release_acceptance.RELEASE_LANES.items()],
+        required_cpu_lanes=sorted(_release_acceptance.REQUIRED_CPU_LANES),
         optional_gpu_lane=_release_acceptance.OPTIONAL_GPU_LANE,
         published_wheel_lane=_release_acceptance.PUBLISHED_WHEEL_LANE,
         solver_runtime_roles=list(SOLVER_TARGETS),

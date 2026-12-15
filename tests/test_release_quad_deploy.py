@@ -441,7 +441,8 @@ def test_deployment_plan_excludes_matlab_and_preserves_validation_runtime(monkey
     plan=json.loads(capsys.readouterr().out)
     lanes={row['lane']:(row['build_role'],row['validation_role']) for row in plan['lanes']}
     assert lanes==release_quad.RELEASE_LANES
-    assert set(lanes)=={'cpu','linux-python-gpu'}
+    assert set(lanes)=={'cpu','linux-python-cpu','linux-python-gpu'}
+    assert plan['required_cpu_lanes']==['cpu','linux-python-cpu']
     assert all(lanes[name][0]!='cpu-build' for name in lanes if name!='cpu'),lanes
     assert plan['solver_runtime_roles']==['validation'] and plan['acceptance_roles']==['validation']
     assert plan['published_wheel_lane']=='cpu'

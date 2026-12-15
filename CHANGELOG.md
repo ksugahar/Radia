@@ -1,8 +1,15 @@
 # Changelog
 
-## Unreleased
+## 5.5.3
 
-- Reduced vector potential solves support `bddc_ams`, using Compact AMS on the BDDC wirebasket. Linear solves check the true residual on free degrees of freedom, and nonlinear solvers report it for every step.
+### Experimental features and numerical changes
+
+- Reduced vector potential solves now accept `solver='bddc_ams'`, which uses
+  Compact AMS for the BDDC wirebasket coarse solve.
+- `VectorPotentialSolver` now raises `RuntimeError` when a linear solve's true
+  relative residual on free degrees of freedom exceeds `1e-6`. Callers that
+  previously received an unconverged result now receive an exception.
+  Nonlinear solvers report the linear residual for each solve.
 
 - Compact AMS preserves symmetry in its gradient projection when curl terms cancel, so the sparse coarse solve uses the same matrix as its range check.
 
@@ -10,13 +17,15 @@
 
 - Reduced-A Newton samples the source once at the iron quadrature points on physical and Kelvin meshes.
 
-- The CPU wheel tests now cover native result buffers, solve cache structure and round magnet builders.
-
 - Closed STEP coil spines use Radia's checked BRep bridge to Netgen.
 - Direct HDiv fields from prism meshes use more accurate triangular quadrature.
 
 - Cubit meshes can be curved again after NGSolve takes ownership, and trimmed Kelvin faces use the periodicity of each surface parameter.
 - Cubit-to-Netgen conversion requires an explicit `refit` choice for geometric orders 3–5 and records that choice in VOL provenance.
+
+### Test coverage
+
+- The CPU wheel tests now cover native result buffers, solve cache structure and round magnet builders.
 
 ### Python API migration
 

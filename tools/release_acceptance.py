@@ -15,12 +15,16 @@ RELEASE_ACCEPTANCE_HOSTNAMES = {
 # Each release lane is built and validated by a fixed role on the same source.
 RELEASE_LANES = {
     "cpu": ("github-hosted-windows", "windows-validation"),
+    "linux-python-cpu": ("github-hosted-linux", "linux-validation"),
     "linux-python-gpu": ("linux-gpu", "linux-gpu"),
 }
 REQUIRED_VALIDATION_CHECKS = {
     "cpu": ("adopted_validation",),
+    "linux-python-cpu": ("adopted_validation",),
     "linux-python-gpu": ("cpu_gpu_parity",),
 }
+REQUIRED_CPU_LANES = frozenset(("cpu", "linux-python-cpu"))
+# The deployment and promotion verifiers consume the Windows wheel.
 PUBLISHED_WHEEL_LANE = "cpu"
 OPTIONAL_GPU_LANE = "linux-python-gpu"
 RELEASE_LANES_SUMMARY = "release-lanes.json"
@@ -41,8 +45,11 @@ def evidence_lanes(record, source_sha):
     if scope and (source_sha != PROMOTE_55_SOURCE or scope != PROMOTE_55_SCOPE):
         raise ValueError("Invalid publication gate scope")
     names = set(record["lanes"])
-    if PUBLISHED_WHEEL_LANE not in names or names - RELEASE_LANES.keys():
-        raise ValueError("Hosted Windows CPU evidence is required; only Linux GPU evidence is optional")
+    required = {PUBLISHED_WHEEL_LANE} if scope else REQUIRED_CPU_LANES
+    missing = required - names
+    if missing or names - RELEASE_LANES.keys():
+        raise ValueError(f"Invalid release lanes: missing {sorted(missing)}, "
+                         f"unknown {sorted(names - RELEASE_LANES.keys())}")
     if scope and names.intersection(scope["outside_gate"]):
         raise ValueError("Excluded lane present in publication evidence")
     return {name: roles for name, roles in RELEASE_LANES.items() if name in names}

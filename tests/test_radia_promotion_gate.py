@@ -604,8 +604,9 @@ def _lane_summary(source, wheel_hash):
             "native_ci_passed": True, "lanes": lanes}
 
 
-@pytest.mark.parametrize("defect", [None, "missing", "other-source", "missing-lane", "role",
-                                    "failed", "missing-check", "ci", "other-wheel", "bad-hash"])
+@pytest.mark.parametrize("defect", [None, "missing", "other-source", "missing-lane", "missing-linux-cpu", "role",
+                                    "failed", "missing-check", "missing-linux-adoption", "ci",
+                                    "other-wheel", "linux-wheel", "bad-hash"])
 def test_publication_requires_the_release_lane_summary_for_the_published_wheel(defect):
     """Guards: publishing needs the committed release-lane summary binding this wheel."""
     source, commit = "a" * 40, "b" * 40
@@ -614,9 +615,11 @@ def test_publication_requires_the_release_lane_summary_for_the_published_wheel(d
     lanes = summary["lanes"]
     if defect == "other-source": summary["source_sha"] = "c" * 40
     if defect == "missing-lane": del lanes["cpu"]
+    if defect == "missing-linux-cpu": del lanes["linux-python-cpu"]
     if defect == "role": lanes["cpu"]["build_role"] = "cpu-build"
     if defect == "failed": lanes["cpu"]["passed"] = False
     if defect == "missing-check": lanes["linux-python-gpu"]["checks"] = []
+    if defect == "missing-linux-adoption": lanes["linux-python-cpu"]["checks"] = []
     if defect == "ci": summary["native_ci_passed"] = False
     if defect == "bad-hash": lanes["cpu"]["artifact_sha256"] = {"cpu.whl": "x"}
 
@@ -627,7 +630,11 @@ def test_publication_requires_the_release_lane_summary_for_the_published_wheel(d
                 raise ValueError("Acceptance must be a tracked non-executable regular file")
             return json.dumps(summary).encode()
 
-    expected = "d" * 64 if defect == "other-wheel" else wheel_hash
+    expected = wheel_hash
+    if defect == "other-wheel":
+        expected = "d" * 64
+    elif defect == "linux-wheel":
+        expected = lanes["linux-python-cpu"]["artifact_sha256"]["linux-python-cpu.whl"]
     run = {"head_sha": source, "id": 9}
     if defect is None:
         assert set(gate.verify_release_lanes(API(), run, commit, expected)) == set(gate_acceptance().RELEASE_LANES)
