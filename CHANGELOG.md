@@ -4,6 +4,8 @@
 
 - Reduced vector potential solves support `bddc_ams`, using Compact AMS on the BDDC wirebasket. Linear solves check the true residual on free degrees of freedom, and nonlinear solvers report it for every step.
 
+- Compact AMS preserves symmetry in its gradient projection when curl terms cancel, so the sparse coarse solve uses the same matrix as its range check.
+
 - Fin BEM PRIMA limits Galerkin pivot requests before switching poorly compressing blocks to exact dense assembly.
 
 - Reduced-A Newton samples the source once at the iron quadrature points on physical and Kelvin meshes.
