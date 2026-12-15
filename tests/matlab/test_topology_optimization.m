@@ -28,7 +28,7 @@ end
 function testLPAndCubitJournal(testCase)
 r=radia.topopt.solveLPUpdate([0.5;0.5;0.5],[-3;-1;2],[1;1;1],1.5,MoveLimit=0.2);
 verifyLessThanOrEqual(testCase,sum(r.density),1.5+1e-12); verifyLessThanOrEqual(testCase,max(abs(r.delta)),0.2+1e-12);
-path="C:\temp\radia_topopt_density.jou"; info=radia.topopt.writeCubitJournal(path,[11;12;13;14],[0.9;0.1;0.7;0.2]);
+path=string(tempname)+".jou"; info=radia.topopt.writeCubitJournal(path,[11;12;13;14],[0.9;0.1;0.7;0.2]);
 verifyEqual(testCase,info.solid_count,2); verifyTrue(testCase,contains(string(fileread(path)),"add hex 11 13"));
 end
 function testSequentialVIMLP(testCase)
@@ -152,7 +152,7 @@ result=radia.topopt.optimizeHexSheetTopology(initial, ...
  @localActivationObjective,@localRebuildModel, ...
  @(request)radia.ngsolve.Mesh.create(testCase.TestData.MeshPath),1, ...
  InnerIterations=5,MinimumInnerIterations=5,MaxOuterIterations=1, ...
- WorkDirectory="C:\temp\radia_hex_topopt_matlab_test");
+ WorkDirectory=string(tempname));
 verifyEqual(testCase,result.inner_iteration_count,1);
 verifyEqual(testCase,result.cubit_rebuild_count,1);
 verifyEqual(testCase,result.hmatrix_rebuild_count,1);
@@ -175,7 +175,7 @@ result=radia.topopt.optimizeHexSheetTopology(initial, ...
  @(request)radia.ngsolve.Mesh.create(testCase.TestData.MultiMeshPath),ones(n,1), ...
  InnerIterations=5,MinimumInnerIterations=5,MaxOuterIterations=1, ...
  CubitBatchInterval=3,CubitBatchFraction=0.5, ...
- WorkDirectory="C:\temp\radia_hex_topopt_matlab_test");
+ WorkDirectory=string(tempname));
 verifyEqual(testCase,result.history.Route, ...
     ["ngsolve_deform";"ngsolve_deform";"cubit_rebuild"]);
 verifyEqual(testCase,result.history.PendingTopologyChanges,[1;1;1]);
@@ -192,7 +192,7 @@ result=radia.topopt.optimizeHexSheetTopology(initial, ...
  @localActivationObjective,@localRebuildModel, ...
  @(request)radia.ngsolve.Mesh.create(testCase.TestData.MeshPath),1, ...
  InnerIterations=5,MinimumInnerIterations=5,MaxOuterIterations=1, ...
- WorkDirectory="C:\temp\radia_hex_topopt_matlab_test");
+ WorkDirectory=string(tempname));
 verifyEqual(testCase,result.inner_iteration_count,5);
 verifyEqual(testCase,result.cubit_rebuild_count,0);
 verifyEqual(testCase,result.hmatrix_rebuild_count,0);
@@ -296,7 +296,7 @@ path=writeTetraMesh(1);
 end
 
 function path=writeTetraMesh(count)
-path=string(tempname("C:\temp"))+".vol";
+path=string(tempname)+".vol";
 file=fopen(path,"w");
 if file<0, error("radia:test:MeshWrite","Could not create %s",path); end
 cleanup=onCleanup(@()fclose(file));

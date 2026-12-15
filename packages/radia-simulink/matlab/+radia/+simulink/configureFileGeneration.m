@@ -17,11 +17,7 @@ end
 if strlength(root) == 0
     base = string(getenv("RADIA_TEMP_ROOT"));
     if strlength(base) == 0
-        if ispc
-            base = "C:\temp";
-        else
-            base = string(tempdir);
-        end
+        base = string(tempdir);
     end
     root = fullfile(base, "radia", "simulink", ...
         "R" + string(version("-release")));

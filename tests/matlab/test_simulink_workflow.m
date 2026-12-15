@@ -9,7 +9,7 @@ addpath(fullfile(repoRoot, "packages", "radia-simulink", "matlab"));
 testCase.TestData.RepoRoot = string(repoRoot);
 scratch = string(getenv("RADIA_TEMP_ROOT"));
 if strlength(scratch) == 0
-    if ispc, scratch = "C:\temp"; else, scratch = string(tempdir); end
+    scratch = string(tempdir);
 end
 if ~isfolder(scratch), mkdir(scratch); end
 root = string(tempname(scratch));

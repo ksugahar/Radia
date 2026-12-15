@@ -10,7 +10,7 @@ arguments
     options.StopTime_s (1,1) double {mustBePositive,mustBeFinite} = 0.02
     options.ModelFile (1,1) string = fullfile( ...
         radia.simulink.exampleDirectory(), "radia_rlc_resonance_plant.slx")
-    options.OutputDirectory (1,1) string = "C:\temp\radia_rlc_resonance_demo"
+    options.OutputDirectory (1,1) string = fullfile(tempdir,"radia_rlc_resonance_demo")
     options.StoragePath (1,1) string = ""
     options.ResultPath (1,1) string = ""
     options.PlotPath (1,1) string = ""

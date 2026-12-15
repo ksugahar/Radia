@@ -33,7 +33,7 @@ arguments
     options.RefineThreshold (1,1) double {mustBePositive}=0.25
     options.RebuildThreshold (1,1) double {mustBePositive}=0.5
     options.IntegrationOrder (1,1) double {mustBeInteger,mustBePositive}=2
-    options.WorkDirectory (1,1) string="C:\temp\radia_hex_topopt"
+    options.WorkDirectory (1,1) string=fullfile(tempdir,"radia_hex_topopt")
     options.FinalizeTopology (1,1) logical=true
     options.ProgressFcn=[]
 end

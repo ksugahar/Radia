@@ -1,5 +1,7 @@
 #include "../mex_error_boundary.hpp"
+#ifndef RADIA_MEX_MINIMAL_CPU
 #include <core/taskmanager.hpp>
+#endif
 
 #include <charconv>
 #include <cstdlib>
@@ -28,6 +30,7 @@ void dispatchCudaIh(int outputs, mxArray** out, int inputs, const mxArray** in);
 void dispatchCudaProjection(int outputs, mxArray** out, int inputs, const mxArray** in);
 #endif
 
+#ifndef RADIA_MEX_MINIMAL_CPU
 int shared_cpu_threads()
 {
     const char* configured = std::getenv("RADIA_NUM_THREADS");
@@ -44,6 +47,8 @@ int shared_cpu_threads()
     return threads;
 }
 
+#endif
+
 namespace {
 
 std::string read_token(const mxArray* value)
@@ -56,6 +61,7 @@ std::string read_token(const mxArray* value)
     return token;
 }
 
+#ifndef RADIA_MEX_MINIMAL_CPU
 class SharedCpuThreadScope {
 public:
     explicit SharedCpuThreadScope(int threads)
@@ -76,6 +82,8 @@ private:
     int previous_;
 };
 
+#endif
+
 void dispatch(int outputs, mxArray** out, int inputs, const mxArray** in)
 {
     if (inputs < 2) {
@@ -86,6 +94,15 @@ void dispatch(int outputs, mxArray** out, int inputs, const mxArray** in)
     if (backend != "cpu" && backend != "gpu") {
         throw std::invalid_argument("Backend must be cpu or gpu.");
     }
+    if (command == "radia.cuboidField" && backend == "cpu") {
+        dispatch_cuboid_field(outputs, out, inputs - 2, in + 2);
+        return;
+    }
+    if (command == "biot_savart.h_segments_complex" && backend == "cpu") {
+        dispatch_field(outputs, out, inputs - 2, in + 2);
+        return;
+    }
+#ifndef RADIA_MEX_MINIMAL_CPU
     if (backend == "cpu" && inputs == 2 && outputs == 1) {
         if (command == "api.commands") {
             out[0] = ngsolve_gateway_commands();
@@ -115,8 +132,7 @@ void dispatch(int outputs, mxArray** out, int inputs, const mxArray** in)
                             || command.compare(0, 12, "energy_stop.") == 0
                             || command.compare(0, 5, "beam.") == 0
                             || command.compare(0, 5, "hdiv.") == 0
-                            || (command.compare(0, 6, "radia.") == 0
-                                && command != "radia.gpu.cuboidField" && command != "radia.UtiVer"))) {
+                            || (command.compare(0, 6, "radia.") == 0 && command != "radia.UtiVer"))) {
         const SharedCpuThreadScope threads(shared_cpu_threads());
         std::vector<const mxArray*> arguments{in[0]};
         arguments.insert(arguments.end(), in + 2, in + inputs);
@@ -133,14 +149,6 @@ void dispatch(int outputs, mxArray** out, int inputs, const mxArray** in)
                             || command == "radia.FldLenRndSw"
                             || command == "radia.FldLenTol")) {
         dispatch_field_control(command, outputs, inputs - 2, in + 2);
-        return;
-    }
-    if (command == "radia.gpu.cuboidField" && backend == "cpu") {
-        dispatch_cuboid_field(outputs, out, inputs - 2, in + 2);
-        return;
-    }
-    if (command == "biot_savart.h_segments_complex" && backend == "cpu") {
-        dispatch_field(outputs, out, inputs - 2, in + 2);
         return;
     }
 #ifdef RADIA_MEX_SHARED_GATEWAY
@@ -177,6 +185,7 @@ void dispatch(int outputs, mxArray** out, int inputs, const mxArray** in)
         }
         return;
     }
+#endif
 #endif
     throw std::invalid_argument("Command is unavailable for the selected backend or arity.");
 }

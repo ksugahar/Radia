@@ -6,7 +6,7 @@ import h5py
 import numpy as np
 import pytest
 
-spec = importlib.util.spec_from_file_location("ams_exchange", Path(__file__).resolve().parents[1] / "src/radia_simulink/ams_exchange.py")
+spec = importlib.util.spec_from_file_location("ams_exchange", Path(__file__).resolve().parents[1] / "tools/python_oracles/ams_exchange.py")
 exchange = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(exchange)
 

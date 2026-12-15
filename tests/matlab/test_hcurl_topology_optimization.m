@@ -211,7 +211,7 @@ objectiveFcn=@(state)activationObjective( ...
 driverOptions=struct("InnerIterations",5,"MinimumInnerIterations",5, ...
     "MaxOuterIterations",1,"FinalizeTopology",false, ...
     "ActivationRemoveThreshold",0.1,"ActivationRestoreThreshold",0.9, ...
-    "WorkDirectory","C:\temp\radia_hcurl_topopt_driver_test");
+    "WorkDirectory",string(tempname));
 result=radia.topopt.optimizeHCurlEddyBubbleActivationHexSheet( ...
     initial,builder,@zeroDeformation,objectiveFcn, ...
     @(varargin)struct("generation",1), ...
@@ -310,7 +310,7 @@ end
 end
 
 function [path,reference]=loadPythonReference(root)
-path=string(tempname("C:\temp"))+".mat";
+path=string(tempname)+".mat";
 pythonExecutable=string(getenv("RADIA_PYTHON_EXECUTABLE"));
 if strlength(pythonExecutable)==0, pythonExecutable="python"; end
 helper=fullfile(root,"tests","matlab", ...
@@ -365,7 +365,7 @@ vertices=[0,0,0;1,0,0;0,1,0;0,0,1];
 end
 
 function path=writeUnitTetra()
-path=string(tempname("C:\temp"))+".vol";
+path=string(tempname)+".vol";
 file=fopen(path,"w");
 if file<0, error("radia:test:MeshWrite","Could not create %s",path); end
 cleanup=onCleanup(@()fclose(file));

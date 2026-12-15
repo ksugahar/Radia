@@ -40,7 +40,7 @@ end
 function testMissingMexIsCheckedAfterSuccessfulCall(t)
 commands = radia.internal.callMex("api.commands");
 verifyNotEmpty(t, commands);
-folder = tempname("C:\temp");
+folder = tempname;
 mkdir(folder);
 cleanup = onCleanup(@() removeShadow(folder)); %#ok<NASGU>
 fid = fopen(fullfile(folder, "radia_mex.m"), "w");

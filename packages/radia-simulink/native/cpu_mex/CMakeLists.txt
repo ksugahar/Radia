@@ -11,17 +11,27 @@ endif()
 if(NOT RADIA_MATLAB_CUDA)
   find_package(Matlab REQUIRED)
 endif()
+option(RADIA_MATLAB_MINIMAL_CPU "Build only the CPU Fld and complex filament routes" OFF)
+if(RADIA_MATLAB_MINIMAL_CPU AND RADIA_MATLAB_CUDA)
+  message(FATAL_ERROR "The minimal MATLAB payload is CPU only")
+endif()
+
 set(mex_libraries radia_core version.lib)
 if(RADIA_MATLAB_CUDA)
   list(APPEND mex_libraries CUDA::cudart CUDA::cublas CUDA::cusparse CUDA::cusolver
     "${Matlab_ROOT_DIR}/extern/lib/win64/microsoft/gpumexbinder.lib")
 endif()
-matlab_add_mex(NAME radia_mex SRC gateway.cpp field_mex.cpp ngsolve_adapter.cpp beam_adapter.cpp ../state_space.cpp motion_adapter.cpp LINK_TO ${mex_libraries} R2018a)
+matlab_add_mex(NAME radia_mex SRC gateway.cpp field_mex.cpp LINK_TO ${mex_libraries} R2018a)
+if(RADIA_MATLAB_MINIMAL_CPU)
+  target_compile_definitions(radia_mex PRIVATE RADIA_MEX_MINIMAL_CPU)
+else()
+  target_sources(radia_mex PRIVATE ngsolve_adapter.cpp beam_adapter.cpp ../state_space.cpp motion_adapter.cpp)
+endif()
 target_include_directories(radia_mex BEFORE PRIVATE "${NGSOLVE_BUNDLED_INC}" "${NGSOLVE_COMPAT_INC}")
 target_include_directories(radia_mex PRIVATE "${PROJECT_SOURCE_DIR}/src/core" "${PROJECT_SOURCE_DIR}/src/lib"
   "${PROJECT_SOURCE_DIR}/src/ext/genmath"
   "${PROJECT_SOURCE_DIR}/src/ext/sparsesolv/include"
-  "${NETGEN_INCLUDE_DIR}" "${NETGEN_INCLUDE_DIR}/include")
+  "${NETGEN_INCLUDE_DIR}" "${NETGEN_INCLUDE_DIR}/include" "${BLAS_INCLUDE_DIR}")
 target_compile_options(radia_mex PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/EHsc;/utf-8>")
 target_link_options(radia_mex PRIVATE /NODEFAULTLIB:LIBCMT /STACK:16777216)
 

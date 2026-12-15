@@ -117,7 +117,7 @@ verifyTrue(testCase,evalin("base","isstruct(radia_material_bus)"));
 end
 
 function root = freshRoot()
-root = string(tempname("C:\temp"));
+root = string(tempname);
 mkdir(root);
 end
 

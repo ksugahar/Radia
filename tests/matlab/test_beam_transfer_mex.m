@@ -11,7 +11,7 @@ classdef test_beam_transfer_mex < matlab.unittest.TestCase
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(repoRoot,'packages','radia-simulink','matlab')));
             radia.setup();
-            referencePath = string(tempname("C:\temp")) + ".mat";
+            referencePath = string(tempname) + ".mat";
             testCase.addTeardown(@() deleteReference(referencePath));
             testCase.PythonReference = loadPythonReference(repoRoot, referencePath);
         end

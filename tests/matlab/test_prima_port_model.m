@@ -9,7 +9,7 @@ testCase.assumeTrue(license("test", "Control_Toolbox") && ~isempty(ver("control"
 testDir = fileparts(mfilename("fullpath"));
 repoRoot = fileparts(fileparts(testDir));
 addpath(fullfile(repoRoot, "packages", "radia-simulink", "matlab"));
-folder = string(tempname("C:\temp"));
+folder = string(tempname);
 pythonExecutable = string(getenv("RADIA_PYTHON_EXECUTABLE"));
 if strlength(pythonExecutable) == 0
     pythonExecutable = "python";
