@@ -1,19 +1,24 @@
-function modules = recordWheelMatlabModules(python, reportPath)
+function modules = recordWheelMatlabModules(python, reportPath, hashFile)
 %RECORDWHEELMATLABMODULES Inventory the native providers loaded in this process.
 arguments
     python (1,1) string
     reportPath (1,1) string
+    hashFile (1,1) function_handle
 end
 root = fileparts(fileparts(python));
 command = sprintf(['powershell.exe -NoProfile -Command "$ErrorActionPreference=''Stop''; ' ...
     'Get-Process -Id %d | Select-Object -ExpandProperty Modules | ForEach-Object {' ...
-    '[pscustomobject]@{name=$_.ModuleName;path=$_.FileName;' ...
-    'sha256=if($_.ModuleName -match ''blas|lapack|mkl|iomp|vcomp|libomp|libgomp|^ng(core|lib)|libngsolve|^python|^cu|^nv'')' ...
-    '{(Get-FileHash -LiteralPath $_.FileName).Hash.ToLowerInvariant()}}} | ConvertTo-Json -Compress"'], ...
+    '[pscustomobject]@{name=$_.ModuleName;path=$_.FileName}} | ConvertTo-Json -Compress"'], ...
     feature('getpid'));
 [status, output] = system(command);
 assert(status == 0, 'radia:toolbox:ModuleInventory', '%s', output);
 modules = jsondecode(output);
+providers = "blas|lapack|mkl|iomp|vcomp|libomp|libgomp|^ng(core|lib)|libngsolve|^python|^cu|^nv";
+for index = 1:numel(modules)
+    if ~isempty(regexpi(modules(index).name,providers,'once'))
+        modules(index).sha256 = hashFile(modules(index).path);
+    end
+end
 fid = fopen(reportPath,'w','n','UTF-8');
 assert(fid >= 0, 'radia:toolbox:ModuleInventory', 'Could not write the module inventory.');
 cleanup = onCleanup(@() fclose(fid));
