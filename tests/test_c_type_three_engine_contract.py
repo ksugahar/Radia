@@ -167,8 +167,9 @@ def test_reduced_a_nonlinear_direct_path_is_symmetric_and_residual_checked():
     assert "inverse=DirectInverseType(solver)" in nonlinear
     assert "inverse='pardisospd'" not in nonlinear
     assert "maximum_linear_relative_residual" in nonlinear
-    assert "reduced-A linear solve failed its relative-residual" in nonlinear
-    assert "reduced-A linear solve produced a non-finite residual" in nonlinear
+    # Every Picard linear solve goes through the shared true-residual gate;
+    # its raise paths are exercised in test_vector_potential_bddc_ams.py.
+    assert "_linear_relative_residual(" in nonlinear
     assert "_build_nu_of_b_interpolator(bh_data)" in nonlinear
     assert "interp1d" not in nonlinear
 
