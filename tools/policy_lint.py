@@ -461,8 +461,11 @@ def check_public_product_names():
     if _PUSH_PATHS is not None:
         command.append("--paths-stdin")
         paths = json.dumps(_git_ls_files())
+    # The child must write UTF-8 to match this decoder: on Windows its piped
+    # stdout otherwise uses the ANSI code page and the masked rules fail to print.
     names = subprocess.run(command, input=paths, cwd=REPO, capture_output=True,
-                           text=True, encoding="utf-8")
+                           text=True, encoding="utf-8",
+                           env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     detail = "\n".join(line for line in (names.stdout + names.stderr).splitlines()
                        if not line.startswith("::add-mask::")).strip()
     if not detail:
