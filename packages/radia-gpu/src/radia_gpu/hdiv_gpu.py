@@ -1490,10 +1490,10 @@ def PrepareHDivDeviceSetup(mesh_path, *, backend, label_contract, mesh_check_rec
     ``Curve(2)``); its payload adds the 1D Gram rules and bands. The caller
     owns TaskManager.
     """
-    from . import _require_release_route
-    _require_release_route("hdiv-prepared-setup")
     if backend != "gpu":
         raise ValueError("Device setup requires explicit backend='gpu'")
+    from . import _require_release_route
+    _require_release_route("hdiv-prepared-setup")
     if isinstance(order, bool) or order not in (0, 1, 2):
         raise ValueError("HDiv device setup order must be 0 (RT0), 1 or 2")
     curve_order = _checked_curve_order(curve_order, order)
