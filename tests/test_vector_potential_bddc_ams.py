@@ -97,6 +97,9 @@ def test_high_order_wirebasket_dof_is_returned_to_interface():
 def test_bad_linear_residual_reports_actual_and_limit():
     with pytest.raises(RuntimeError, match=r"2\.000000e-06 exceeds 1\.0e-06"):
         _check_linear_residual(2 * RELATIVE_LIMIT, "test solve")
+    with pytest.raises(RuntimeError, match=r"nan exceeds 1\.0e-06"):
+        _check_linear_residual(float("nan"), "test solve")
+    assert _check_linear_residual(RELATIVE_LIMIT, "test solve") == RELATIVE_LIMIT
 
 
 def test_linear_picard_and_hysteresis_bddc_ams_residuals():
