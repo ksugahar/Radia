@@ -25,6 +25,7 @@
 //-------------------------------------------------------------------------
 
 #include "rad_rectangular_block.h"
+#include "rad_classic_current_block_kernel.h"
 #include "rad_group.h"
 #include "rad_application.h"
 #include "rad_geometry_3d_aux.h"
@@ -48,260 +49,103 @@ extern radTYield radYield;
 
 void radTRecCur::B_comp(radTField* FieldPtr)
 {
-	const double ZeroToler = 1.E-20;
+    if(radYield.Check()==0) return;
+    const auto& p = FieldPtr->P;
+    const auto& center = CentrPoint;
+    const auto& dimensions = Dimensions;
+    const rad_classic_field::LengthRepair repair{
+        radCR.AbsRand, radCR.RelRand, radCR.ZeroRand, radCR.ActOnDoubles != 0};
+    const auto corners = rad_classic_field::CurrentBlockCorners(
+        {p.x,p.y,p.z}, {center.x,center.y,center.z},
+        {dimensions.x,dimensions.y,dimensions.z}, repair);
+    const auto [x0,x1,y0,y1,z0,z1] = corners;
+    const bool has_current = J.x!=0. || J.y!=0. || J.z!=0.;
+    const auto& key = FieldPtr->FieldKey;
+    if(key.J_ && has_current && x0*x1<0 && y0*y1<0 && z0*z1<0) FieldPtr->J += J;
+    if(!key.B_ && !key.H_ && !key.A_ && !key.Phi_ && !key.PreRelax_) return;
+    if(!key.A_ && !key.Phi_ && !has_current) return;
 
-	short J_is_Zero = 1;
-	if(J.x!=0. || J.y!=0. || J.z!=0.) J_is_Zero = 0;
-	TVector3d P_min_CenPo = FieldPtr->P - CentrPoint;
-
-// [far-field magnetization multipole shortcut + its precompute REMOVED 2026-06-28: radTRecCur is current-only]
-
-	if(radYield.Check()==0) return; // To allow multitasking on Mac: consider better places for this
-
-	TVector3d T0(0,0,0), T1(0,0,0), T(0,0,0), S(1.,1.,1.);
-	const double dConst1 = 0.5;
-	TVector3d HalfDim = dConst1*Dimensions;
-
-	struct { double x[2],y[2],z[2];} BfSt;
-	for(int ii=0; ii<=1; ii++)
+    const auto [integral,D000,D100,D010,D110,D001,D101,D011,D111] =
+        rad_classic_field::CurrentBlockMoments(corners, repair);
+    constexpr double ConstForJ = 1.e-7;
+	if(FieldPtr->FieldKey.A_)
 	{
-		int Eps=ii*2-1;
-		BfSt.x[ii] = -P_min_CenPo.x+Eps*HalfDim.x;
-		BfSt.y[ii] = -P_min_CenPo.y+Eps*HalfDim.y;
-		BfSt.z[ii] = -P_min_CenPo.z+Eps*HalfDim.z;
+		// Vector potential A from uniform current density J:
+		// A = (mu_0 / 4*pi) * J * integral(1/|r-r'|) dV'
+		//
+		// For a rectangular parallelepiped, the integral has the form (Durand):
+		// I = -sum over 8 corners of (+/-) * f(X,Y,Z)
+		// where f(X,Y,Z) = X*Y*asinh(Z/sqrt(X^2+Y^2)) + Y*Z*asinh(X/sqrt(Y^2+Z^2)) + Z*X*asinh(Y/sqrt(Z^2+X^2))
+		//                  - X^2/2*atan(YZ/XR) - Y^2/2*atan(ZX/YR) - Z^2/2*atan(XY/ZR)
+		// with R = sqrt(X^2 + Y^2 + Z^2)
+		//
+		// Note: asinh(z/sqrt(x^2+y^2)) = ln((z+R)/sqrt(x^2+y^2)), which differs from ln(|z|+R)
+		//
+		// Corners are at (x0,y0,z0), (x1,y0,z0), (x0,y1,z0), (x1,y1,z0),
+		//                (x0,y0,z1), (x1,y0,z1), (x0,y1,z1), (x1,y1,z1)
+		// with signs: +, -, -, +, -, +, +, -
 
-// Artificial shift of an observation point a bit right of the block's border
-// if the point is exactly on the boarder (to avoid "divide by zero" error):
-		if(BfSt.x[ii]==0.) BfSt.x[ii] = radCR.AbsRandMagnitude(HalfDim.x);
-		if(BfSt.y[ii]==0.) BfSt.y[ii] = radCR.AbsRandMagnitude(HalfDim.y);
-		if(BfSt.z[ii]==0.) BfSt.z[ii] = radCR.AbsRandMagnitude(HalfDim.z);
+		// Small epsilon to avoid division by zero
+		const double eps = 1e-30;
+
+		// Helper function macro for asinh terms
+		// asinh(z/sqrt(x^2+y^2)) where we need to handle the sqrt carefully
+		#define ASINH_TERM(x,y,z) ((x)*(y)*asinh((z)/(sqrt((x)*(x)+(y)*(y)+eps))))
+		#define ATAN_TERM(x,y,z,R) ((x)*(x)/2.*atan((y)*(z)/((x)*(R)+eps)))
+
+		// Compute f(X,Y,Z) for each corner using asinh form
+		// f = X*Y*asinh(Z/sqrt(X^2+Y^2)) + Y*Z*asinh(X/sqrt(Y^2+Z^2)) + Z*X*asinh(Y/sqrt(Z^2+X^2))
+		//     - X^2/2*atan(YZ/XR) - Y^2/2*atan(ZX/YR) - Z^2/2*atan(XY/ZR)
+
+		// Corner 000: (x0, y0, z0), sign = +1
+		double f000 = ASINH_TERM(x0,y0,z0) + ASINH_TERM(y0,z0,x0) + ASINH_TERM(z0,x0,y0)
+		            - ATAN_TERM(x0,y0,z0,D000) - ATAN_TERM(y0,z0,x0,D000) - ATAN_TERM(z0,x0,y0,D000);
+
+		// Corner 100: (x1, y0, z0), sign = -1
+		double f100 = ASINH_TERM(x1,y0,z0) + ASINH_TERM(y0,z0,x1) + ASINH_TERM(z0,x1,y0)
+		            - ATAN_TERM(x1,y0,z0,D100) - ATAN_TERM(y0,z0,x1,D100) - ATAN_TERM(z0,x1,y0,D100);
+
+		// Corner 010: (x0, y1, z0), sign = -1
+		double f010 = ASINH_TERM(x0,y1,z0) + ASINH_TERM(y1,z0,x0) + ASINH_TERM(z0,x0,y1)
+		            - ATAN_TERM(x0,y1,z0,D010) - ATAN_TERM(y1,z0,x0,D010) - ATAN_TERM(z0,x0,y1,D010);
+
+		// Corner 110: (x1, y1, z0), sign = +1
+		double f110 = ASINH_TERM(x1,y1,z0) + ASINH_TERM(y1,z0,x1) + ASINH_TERM(z0,x1,y1)
+		            - ATAN_TERM(x1,y1,z0,D110) - ATAN_TERM(y1,z0,x1,D110) - ATAN_TERM(z0,x1,y1,D110);
+
+		// Corner 001: (x0, y0, z1), sign = -1
+		double f001 = ASINH_TERM(x0,y0,z1) + ASINH_TERM(y0,z1,x0) + ASINH_TERM(z1,x0,y0)
+		            - ATAN_TERM(x0,y0,z1,D001) - ATAN_TERM(y0,z1,x0,D001) - ATAN_TERM(z1,x0,y0,D001);
+
+		// Corner 101: (x1, y0, z1), sign = +1
+		double f101 = ASINH_TERM(x1,y0,z1) + ASINH_TERM(y0,z1,x1) + ASINH_TERM(z1,x1,y0)
+		            - ATAN_TERM(x1,y0,z1,D101) - ATAN_TERM(y0,z1,x1,D101) - ATAN_TERM(z1,x1,y0,D101);
+
+		// Corner 011: (x0, y1, z1), sign = +1
+		double f011 = ASINH_TERM(x0,y1,z1) + ASINH_TERM(y1,z1,x0) + ASINH_TERM(z1,x0,y1)
+		            - ATAN_TERM(x0,y1,z1,D011) - ATAN_TERM(y1,z1,x0,D011) - ATAN_TERM(z1,x0,y1,D011);
+
+		// Corner 111: (x1, y1, z1), sign = -1
+		double f111 = ASINH_TERM(x1,y1,z1) + ASINH_TERM(y1,z1,x1) + ASINH_TERM(z1,x1,y1)
+		            - ATAN_TERM(x1,y1,z1,D111) - ATAN_TERM(y1,z1,x1,D111) - ATAN_TERM(z1,x1,y1,D111);
+
+		#undef ASINH_TERM
+		#undef ATAN_TERM
+
+		// Sum with alternating signs, then negate (from derivation matching scipy)
+		// I = -(f000 - f100 - f010 + f110 - f001 + f101 + f011 - f111)
+		double scalarIntegral = -(f000 - f100 - f010 + f110 - f001 + f101 + f011 - f111);
+
+		// A = (mu_0 / 4*pi) * J * scalarIntegral
+		FieldPtr->A += ConstForJ * scalarIntegral * J;
 	}
-
-	double x0 = BfSt.x[0], x1 = BfSt.x[1];
-	double y0 = BfSt.y[0], y1 = BfSt.y[1];
-	double z0 = BfSt.z[0], z1 = BfSt.z[1];
-
-// [FieldKey.M_ query REMOVED 2026-06-28: a current block has no magnetization]
-	if(FieldPtr->FieldKey.J_) //OC061008
-	{
-		if(!J_is_Zero) //to drop this test?
-		{
-			if((x0*x1<0) && (y0*y1<0) && (z0*z1<0)) FieldPtr->J += J;
-		}
-	}
-	if((!FieldPtr->FieldKey.B_) && (!FieldPtr->FieldKey.H_) && (!FieldPtr->FieldKey.A_) && (!FieldPtr->FieldKey.Phi_) && (!FieldPtr->FieldKey.PreRelax_)) return;
-
-	double x0e2 = x0*x0, x1e2 = x1*x1;
-	double y0e2 = y0*y0, y1e2 = y1*y1;
-	double z0e2 = z0*z0, z1e2 = z1*z1;
-
-	double D000 = sqrt(x0e2+y0e2+z0e2);	
-	double D100 = sqrt(x1e2+y0e2+z0e2);	
-	double D010 = sqrt(x0e2+y1e2+z0e2);	
-	double D110 = sqrt(x1e2+y1e2+z0e2);	
-	double D001 = sqrt(x0e2+y0e2+z1e2);	
-	double D101 = sqrt(x1e2+y0e2+z1e2);	
-	double D011 = sqrt(x0e2+y1e2+z1e2);	
-	double D111 = sqrt(x1e2+y1e2+z1e2);	
-
-	const double Pi = 3.141592653589793238;
-	double PiMult1, PiMult2, PiMult3;
-	PiMult1 = PiMult2 = PiMult3 = 0.;
-
-	T0.x = atan(TransAtans(TransAtans(y0*z0/(x0*D000), -y0*z1/(x0*D001), PiMult1), 
-						   TransAtans(-y1*z0/(x0*D010), y1*z1/(x0*D011), PiMult2), PiMult3))+Pi*(PiMult1+PiMult2+PiMult3);
-	T1.x = atan(TransAtans(TransAtans(-y0*z0/(x1*D100), y0*z1/(x1*D101), PiMult1), 
-						   TransAtans(y1*z0/(x1*D110), -y1*z1/(x1*D111), PiMult2), PiMult3))+Pi*(PiMult1+PiMult2+PiMult3);
-	T0.y = atan(TransAtans(TransAtans(x0*z0/(y0*D000), -x0*z1/(y0*D001), PiMult1), 
-						   TransAtans(-x1*z0/(y0*D100), x1*z1/(y0*D101), PiMult2), PiMult3))+Pi*(PiMult1+PiMult2+PiMult3);
-	T1.y = atan(TransAtans(TransAtans(-x0*z0/(y1*D010), x0*z1/(y1*D011), PiMult1), 
-						   TransAtans(x1*z0/(y1*D110), -x1*z1/(y1*D111), PiMult2), PiMult3))+Pi*(PiMult1+PiMult2+PiMult3);
-	T0.z = atan(TransAtans(TransAtans(x0*y0/(z0*D000), -x1*y0/(z0*D100), PiMult1), 
-						   TransAtans(-x0*y1/(z0*D010), x1*y1/(z0*D110), PiMult2), PiMult3))+Pi*(PiMult1+PiMult2+PiMult3);
-	T1.z = atan(TransAtans(TransAtans(-x0*y0/(z1*D001), x1*y0/(z1*D101), PiMult1), 
-						   TransAtans(x0*y1/(z1*D011), -x1*y1/(z1*D111), PiMult2), PiMult3))+Pi*(PiMult1+PiMult2+PiMult3);
-
-	double AbsRandD000 = 10.*radCR.AbsRandMagnitude(D000);
-	double AbsRandD010 = 10.*radCR.AbsRandMagnitude(D010);
-	double AbsRandD001 = 10.*radCR.AbsRandMagnitude(D001);
-	double AbsRandD011 = 10.*radCR.AbsRandMagnitude(D011);
-	double AbsRandD100 = 10.*radCR.AbsRandMagnitude(D100);
-	double AbsRandD110 = 10.*radCR.AbsRandMagnitude(D110);
-	double AbsRandD101 = 10.*radCR.AbsRandMagnitude(D101);
-	double AbsRandD111 = 10.*radCR.AbsRandMagnitude(D111);
-
-	double z0plD100 = z0+D100; if(z0plD100 < AbsRandD100) z0plD100 = 0.5*(x1e2 + y0e2)/Abs(z0);
-	double z1plD101 = z1+D101; if(z1plD101 < AbsRandD101) z1plD101 = 0.5*(x1e2 + y0e2)/Abs(z1);
-	double z1plD001 = z1+D001; if(z1plD001 < AbsRandD001) z1plD001 = 0.5*(x0e2 + y0e2)/Abs(z1);
-	double z0plD000 = z0+D000; if(z0plD000 < AbsRandD000) z0plD000 = 0.5*(x0e2 + y0e2)/Abs(z0);
-	double z0plD010 = z0+D010; if(z0plD010 < AbsRandD010) z0plD010 = 0.5*(x0e2 + y1e2)/Abs(z0);
-	double z1plD011 = z1+D011; if(z1plD011 < AbsRandD011) z1plD011 = 0.5*(x0e2 + y1e2)/Abs(z1);
-	double z1plD111 = z1+D111; if(z1plD111 < AbsRandD111) z1plD111 = 0.5*(x1e2 + y1e2)/Abs(z1);
-	double z0plD110 = z0+D110; if(z0plD110 < AbsRandD110) z0plD110 = 0.5*(x1e2 + y1e2)/Abs(z0);
-
-	double y0plD100 = y0+D100; if(y0plD100 < AbsRandD100) y0plD100 = 0.5*(x1e2 + z0e2)/Abs(y0);
-	double y1plD110 = y1+D110; if(y1plD110 < AbsRandD110) y1plD110 = 0.5*(x1e2 + z0e2)/Abs(y1);
-	double y1plD010 = y1+D010; if(y1plD010 < AbsRandD010) y1plD010 = 0.5*(x0e2 + z0e2)/Abs(y1);
-	double y0plD000 = y0+D000; if(y0plD000 < AbsRandD000) y0plD000 = 0.5*(x0e2 + z0e2)/Abs(y0);
-	double y0plD001 = y0+D001; if(y0plD001 < AbsRandD001) y0plD001 = 0.5*(x0e2 + z1e2)/Abs(y0);
-	double y1plD011 = y1+D011; if(y1plD011 < AbsRandD011) y1plD011 = 0.5*(x0e2 + z1e2)/Abs(y1);
-	double y1plD111 = y1+D111; if(y1plD111 < AbsRandD111) y1plD111 = 0.5*(x1e2 + z1e2)/Abs(y1);
-	double y0plD101 = y0+D101; if(y0plD101 < AbsRandD101) y0plD101 = 0.5*(x1e2 + z1e2)/Abs(y0);
-
-	double x0plD010 = x0+D010; if(x0plD010 < AbsRandD010) x0plD010 = 0.5*(y1e2 + z0e2)/Abs(x0);
-	double x1plD110 = x1+D110; if(x1plD110 < AbsRandD110) x1plD110 = 0.5*(y1e2 + z0e2)/Abs(x1);
-	double x1plD100 = x1+D100; if(x1plD100 < AbsRandD100) x1plD100 = 0.5*(y0e2 + z0e2)/Abs(x1);
-	double x0plD000 = x0+D000; if(x0plD000 < AbsRandD000) x0plD000 = 0.5*(y0e2 + z0e2)/Abs(x0);
-	double x0plD001 = x0+D001; if(x0plD001 < AbsRandD001) x0plD001 = 0.5*(y0e2 + z1e2)/Abs(x0);
-	double x1plD101 = x1+D101; if(x1plD101 < AbsRandD101) x1plD101 = 0.5*(y0e2 + z1e2)/Abs(x1);
-	double x1plD111 = x1+D111; if(x1plD111 < AbsRandD111) x1plD111 = 0.5*(y1e2 + z1e2)/Abs(x1);
-	double x0plD011 = x0+D011; if(x0plD011 < AbsRandD011) x0plD011 = 0.5*(y1e2 + z1e2)/Abs(x0);
-
-	double z0plD100_di_z1plD101 = z0plD100/z1plD101;
-	double z1plD001_di_z0plD000 = z1plD001/z0plD000;
-	double z0plD010_di_z1plD011 = z0plD010/z1plD011;
-	double z1plD111_di_z0plD110 = z1plD111/z0plD110;
-	double y0plD100_di_y1plD110 = y0plD100/y1plD110;
-	double y1plD010_di_y0plD000 = y1plD010/y0plD000;
-	double y0plD001_di_y1plD011 = y0plD001/y1plD011;
-	double y1plD111_di_y0plD101 = y1plD111/y0plD101;
-	double x0plD010_di_x1plD110 = x0plD010/x1plD110;
-	double x1plD100_di_x0plD000 = x1plD100/x0plD000;
-	double x0plD001_di_x1plD101 = x0plD001/x1plD101;
-	double x1plD111_di_x0plD011 = x1plD111/x0plD011;
-
-	const double dConst2 = 1./4./Pi;  // For Phi: H = -grad(Phi), so Phi uses 1/(4*pi)
-	// For A: B = curl(A), so A uses mu_0/(4*pi) = 1e-7 H/m
-	// Radia uses SI units (B in Tesla, H in A/m), so A should be in T*m
-	const double dConstA = 1.0e-7;  // mu_0/(4*pi)
-	// ConstForJ: Biot-Savart constant for current density
-	// B = (mu_0/4*pi) * integral(J x r / r^3) dV
-	// For SI units (J in A/m^2, B in T): ConstForJ = mu_0/(4*pi) = 1e-7
-	const double ConstForJ = 1.0e-7;
-
-	double ln_z0plD100_di_z1plD101, ln_z1plD001_di_z0plD000, ln_z0plD010_di_z1plD011, ln_z1plD111_di_z0plD110,
-		   ln_y0plD100_di_y1plD110, ln_y1plD010_di_y0plD000, ln_y0plD001_di_y1plD011, ln_y1plD111_di_y0plD101,
-		   ln_x0plD010_di_x1plD110, ln_x1plD100_di_x0plD000, ln_x0plD001_di_x1plD101, ln_x1plD111_di_x0plD011;
-
-	if(FieldPtr->FieldKey.A_ || FieldPtr->FieldKey.Phi_ || !J_is_Zero)
-	{
-		ln_z0plD100_di_z1plD101 = log(z0plD100_di_z1plD101);
-		ln_z1plD001_di_z0plD000 = log(z1plD001_di_z0plD000);
-		ln_z0plD010_di_z1plD011 = log(z0plD010_di_z1plD011);
-		ln_z1plD111_di_z0plD110 = log(z1plD111_di_z0plD110);
-		ln_y0plD100_di_y1plD110 = log(y0plD100_di_y1plD110);
-		ln_y1plD010_di_y0plD000 = log(y1plD010_di_y0plD000);
-		ln_y0plD001_di_y1plD011 = log(y0plD001_di_y1plD011);
-		ln_y1plD111_di_y0plD101 = log(y1plD111_di_y0plD101);
-		ln_x0plD010_di_x1plD110 = log(x0plD010_di_x1plD110);
-		ln_x1plD100_di_x0plD000 = log(x1plD100_di_x0plD000);
-		ln_x0plD001_di_x1plD101 = log(x0plD001_di_x1plD101);
-		ln_x1plD111_di_x0plD011 = log(x1plD111_di_x0plD011);
-
-		TVector3d BufVect(x0*T0.x + x1*T1.x
-						 +y0*(ln_z0plD100_di_z1plD101+ln_z1plD001_di_z0plD000)
-						 +y1*(ln_z0plD010_di_z1plD011+ln_z1plD111_di_z0plD110)
-						 +z0*(ln_y0plD100_di_y1plD110+ln_y1plD010_di_y0plD000)
-						 +z1*(ln_y0plD001_di_y1plD011+ln_y1plD111_di_y0plD101),
-						  y0*T0.y + y1*T1.y
-						 +x0*(ln_z0plD010_di_z1plD011+ln_z1plD001_di_z0plD000)
-						 +x1*(ln_z0plD100_di_z1plD101+ln_z1plD111_di_z0plD110)
-						 +z0*(ln_x0plD010_di_x1plD110+ln_x1plD100_di_x0plD000)
-						 +z1*(ln_x0plD001_di_x1plD101+ln_x1plD111_di_x0plD011),
-						  z0*T0.z + z1*T1.z
-						 +y0*(ln_x0plD001_di_x1plD101+ln_x1plD100_di_x0plD000)
-						 +y1*(ln_x0plD010_di_x1plD110+ln_x1plD111_di_x0plD011)
-						 +x0*(ln_y0plD001_di_y1plD011+ln_y1plD010_di_y0plD000)
-						 +x1*(ln_y0plD100_di_y1plD110+ln_y1plD111_di_y0plD101));
-		{
-			if(FieldPtr->FieldKey.A_)
-			{
-				// Vector potential A from uniform current density J:
-				// A = (mu_0 / 4*pi) * J * integral(1/|r-r'|) dV'
-				//
-				// For a rectangular parallelepiped, the integral has the form (Durand):
-				// I = -sum over 8 corners of (+/-) * f(X,Y,Z)
-				// where f(X,Y,Z) = X*Y*asinh(Z/sqrt(X^2+Y^2)) + Y*Z*asinh(X/sqrt(Y^2+Z^2)) + Z*X*asinh(Y/sqrt(Z^2+X^2))
-				//                  - X^2/2*atan(YZ/XR) - Y^2/2*atan(ZX/YR) - Z^2/2*atan(XY/ZR)
-				// with R = sqrt(X^2 + Y^2 + Z^2)
-				//
-				// Note: asinh(z/sqrt(x^2+y^2)) = ln((z+R)/sqrt(x^2+y^2)), which differs from ln(|z|+R)
-				//
-				// Corners are at (x0,y0,z0), (x1,y0,z0), (x0,y1,z0), (x1,y1,z0),
-				//                (x0,y0,z1), (x1,y0,z1), (x0,y1,z1), (x1,y1,z1)
-				// with signs: +, -, -, +, -, +, +, -
-
-				// Small epsilon to avoid division by zero
-				const double eps = 1e-30;
-
-				// Helper function macro for asinh terms
-				// asinh(z/sqrt(x^2+y^2)) where we need to handle the sqrt carefully
-				#define ASINH_TERM(x,y,z) ((x)*(y)*asinh((z)/(sqrt((x)*(x)+(y)*(y)+eps))))
-				#define ATAN_TERM(x,y,z,R) ((x)*(x)/2.*atan((y)*(z)/((x)*(R)+eps)))
-
-				// Compute f(X,Y,Z) for each corner using asinh form
-				// f = X*Y*asinh(Z/sqrt(X^2+Y^2)) + Y*Z*asinh(X/sqrt(Y^2+Z^2)) + Z*X*asinh(Y/sqrt(Z^2+X^2))
-				//     - X^2/2*atan(YZ/XR) - Y^2/2*atan(ZX/YR) - Z^2/2*atan(XY/ZR)
-
-				// Corner 000: (x0, y0, z0), sign = +1
-				double f000 = ASINH_TERM(x0,y0,z0) + ASINH_TERM(y0,z0,x0) + ASINH_TERM(z0,x0,y0)
-				            - ATAN_TERM(x0,y0,z0,D000) - ATAN_TERM(y0,z0,x0,D000) - ATAN_TERM(z0,x0,y0,D000);
-
-				// Corner 100: (x1, y0, z0), sign = -1
-				double f100 = ASINH_TERM(x1,y0,z0) + ASINH_TERM(y0,z0,x1) + ASINH_TERM(z0,x1,y0)
-				            - ATAN_TERM(x1,y0,z0,D100) - ATAN_TERM(y0,z0,x1,D100) - ATAN_TERM(z0,x1,y0,D100);
-
-				// Corner 010: (x0, y1, z0), sign = -1
-				double f010 = ASINH_TERM(x0,y1,z0) + ASINH_TERM(y1,z0,x0) + ASINH_TERM(z0,x0,y1)
-				            - ATAN_TERM(x0,y1,z0,D010) - ATAN_TERM(y1,z0,x0,D010) - ATAN_TERM(z0,x0,y1,D010);
-
-				// Corner 110: (x1, y1, z0), sign = +1
-				double f110 = ASINH_TERM(x1,y1,z0) + ASINH_TERM(y1,z0,x1) + ASINH_TERM(z0,x1,y1)
-				            - ATAN_TERM(x1,y1,z0,D110) - ATAN_TERM(y1,z0,x1,D110) - ATAN_TERM(z0,x1,y1,D110);
-
-				// Corner 001: (x0, y0, z1), sign = -1
-				double f001 = ASINH_TERM(x0,y0,z1) + ASINH_TERM(y0,z1,x0) + ASINH_TERM(z1,x0,y0)
-				            - ATAN_TERM(x0,y0,z1,D001) - ATAN_TERM(y0,z1,x0,D001) - ATAN_TERM(z1,x0,y0,D001);
-
-				// Corner 101: (x1, y0, z1), sign = +1
-				double f101 = ASINH_TERM(x1,y0,z1) + ASINH_TERM(y0,z1,x1) + ASINH_TERM(z1,x1,y0)
-				            - ATAN_TERM(x1,y0,z1,D101) - ATAN_TERM(y0,z1,x1,D101) - ATAN_TERM(z1,x1,y0,D101);
-
-				// Corner 011: (x0, y1, z1), sign = +1
-				double f011 = ASINH_TERM(x0,y1,z1) + ASINH_TERM(y1,z1,x0) + ASINH_TERM(z1,x0,y1)
-				            - ATAN_TERM(x0,y1,z1,D011) - ATAN_TERM(y1,z1,x0,D011) - ATAN_TERM(z1,x0,y1,D011);
-
-				// Corner 111: (x1, y1, z1), sign = -1
-				double f111 = ASINH_TERM(x1,y1,z1) + ASINH_TERM(y1,z1,x1) + ASINH_TERM(z1,x1,y1)
-				            - ATAN_TERM(x1,y1,z1,D111) - ATAN_TERM(y1,z1,x1,D111) - ATAN_TERM(z1,x1,y1,D111);
-
-				#undef ASINH_TERM
-				#undef ATAN_TERM
-
-				// Sum with alternating signs, then negate (from derivation matching scipy)
-				// I = -(f000 - f100 - f010 + f110 - f001 + f101 + f011 - f111)
-				double scalarIntegral = -(f000 - f100 - f010 + f110 - f001 + f101 + f011 - f111);
-
-				// A = (mu_0 / 4*pi) * J * scalarIntegral
-				FieldPtr->A += ConstForJ * scalarIntegral * J;
-			}
-			if(FieldPtr->FieldKey.B_ || FieldPtr->FieldKey.H_)
-			{
-				// B = (mu_0/4*pi) * (J x BufVect) in Tesla
-				// But Radia stores B internally as B/mu_0 (in A/m), and OutFieldCompRes
-				// multiplies by mu_0 on output. So we need to divide by mu_0 here.
-				// ConstForJ = mu_0/(4*pi) = 1e-7, and 1/mu_0 = 1/(4*pi*1e-7) = 1/(ConstForJ * 4)
-				// So: B_internal = (1/mu_0) * ConstForJ * (J x BufVect) = (J x BufVect) / (4*pi)
-				const double dConst2 = 1./4./Pi;  // 1/(4*pi)
-				TVector3d BufForB(J.y*BufVect.z-J.z*BufVect.y,
-								  J.z*BufVect.x-J.x*BufVect.z,
-								  J.x*BufVect.y-J.y*BufVect.x);
-				FieldPtr->B += dConst2*BufForB;
-				FieldPtr->H += dConst2*BufForB;
-			}
-		}
-	}
-	
+    if(key.B_ || key.H_)
+    {
+        const auto field = rad_classic_field::CurrentBlockField({J.x,J.y,J.z}, integral);
+        const TVector3d contribution(field.x,field.y,field.z);
+        FieldPtr->B += contribution;
+        FieldPtr->H += contribution;
+    }
 // [magnetization demag-tensor B/H + PreRelax block REMOVED 2026-06-28: current-only]
 }
 

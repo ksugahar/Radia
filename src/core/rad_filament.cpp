@@ -16,6 +16,7 @@
 
 #include "rad_application.h"
 #include "rad_filament.h"
+#include "rad_classic_field_kernel.h"
 
 #include <math.h>
 #include <sstream>
@@ -116,56 +117,21 @@ void radTFlmLinCur::B_comp(radTField* FieldPtr)
 	TVector3d V0 = StartPoint - BufP;
 	double x1 = V0.x + Length;
 
-	const double SmallPositive = 1.E-23;
-	double y0y0_p_z0z0 = V0.y*V0.y + V0.z*V0.z;
-	if(y0y0_p_z0z0 == 0.) y0y0_p_z0z0 = SmallPositive;
-
-	double SqRt0 = sqrt(V0.x*V0.x + y0y0_p_z0z0);
-	double SqRt1 = sqrt(x1*x1 + y0y0_p_z0z0);
-
-	// SI-correct factors (commit 2026-04-30, replaces legacy 1.E-04
-	// which produced B ~ 1/795x analytical SI value).
-	//
-	// Radia internal storage convention (see OutFieldCompRes in
-	// rad_material_impl.cpp:1764 and the radTArcCur comment at
-	// rad_arc_current.cpp:440-443):
-	//   - Field.B is stored as B/mu_0 (in A/m, same as H in free space)
-	//     and OutFieldCompRes multiplies by mu_0 to produce Tesla output.
-	//   - Field.H is stored in A/m (output as-is).
-	//   - Field.A is stored in T*m (output as-is, no scaling).
-	// SI Biot-Savart for a finite straight segment, distance d from wire,
-	// signed angles a1, a2 to endpoints:
-	//   H [A/m] = (1/(4*pi)) * I/d * (cos a1 - cos a2)
-	//   B [T]   = mu_0 * H
-	// So both B-internal and H-internal are filled with the SAME H value,
-	// using INV_FOUR_PI (= 1/(4*pi)).  A is stored directly in T*m using
-	// MU_0_OVER_FOUR_PI (= mu_0/(4*pi) = 1e-7).
-	const double INV_FOUR_PI       = 1.0 / (4.0 * 3.141592653589793238);
-	const double MU_0_OVER_FOUR_PI = 1.0e-7;
-	double ComMult;
-
+	const auto geometry = rad_classic_field::FilamentGeometry(V0.x, V0.y, V0.z, x1);
 	if(FieldPtr->FieldKey.B_ || FieldPtr->FieldKey.H_)
 	{
-		// Geometric factor: g = (cos a1 - cos a2) / d^2  with d = sqrt(y0y0_p_z0z0)
-		// BufB direction = cross(e_l, V0), magnitude factor = d (so BufB = g * d * e_perp)
-		// => H = INV_FOUR_PI * I * g * d * e_perp = INV_FOUR_PI * I * (cos a1 - cos a2) / d * e_perp
-		double geom = (V0.x/SqRt0 - x1/SqRt1) / y0y0_p_z0z0;
-		double k = INV_FOUR_PI * I * geom;
-		TVector3d BufHB(0., -k*V0.z, k*V0.y);
-		BufHB = NativeRotation.TrVectField(BufHB);
-		// Both B (output * mu_0) and H slots get the same A/m value.
-		if(FieldPtr->FieldKey.B_) FieldPtr->B += BufHB;
-		if(FieldPtr->FieldKey.H_) FieldPtr->H += BufHB;
+		const auto local = rad_classic_field::FilamentField(geometry, I);
+		const TVector3d field = NativeRotation.TrVectField(TVector3d(local.x, local.y, local.z));
+		if(FieldPtr->FieldKey.B_) FieldPtr->B += field;
+		if(FieldPtr->FieldKey.H_) FieldPtr->H += field;
 	}
 	if(FieldPtr->FieldKey.A_)
 	{
-		// A = (mu_0/(4*pi)) * I * log((x1+SqRt1)/(V0.x+SqRt0)) along wire direction
-		// A is output as-is (no mu_0 scaling in OutFieldCompRes), so store T*m directly.
-		double V0x_p_SqRt0 = V0.x+SqRt0;
-		if(V0x_p_SqRt0==0.) V0x_p_SqRt0 = SmallPositive;
-		ComMult = MU_0_OVER_FOUR_PI * I * log((x1+SqRt1)/V0x_p_SqRt0);
-		TVector3d BufA(ComMult, 0., 0.);
-		FieldPtr->A += NativeRotation.TrVectPoten(BufA);
+		// A is stored in T*m after applying mu_0/(4*pi).
+		double denominator = V0.x + geometry.start_distance;
+		if(denominator == 0.) denominator = rad_classic_field::FilamentAxisOffset;
+		const double potential = 1.0e-7 * I * log((x1 + geometry.end_distance)/denominator);
+		FieldPtr->A += NativeRotation.TrVectPoten(TVector3d(potential, 0., 0.));
 	}
 	if(FieldPtr->FieldKey.Phi_)
 	{
@@ -191,9 +157,9 @@ void radTFlmLinCur::B_comp(radTField* FieldPtr)
 		// x1 = -(V0.x + Length) = -x1_local
 
 		const double Pi = 3.141592653589793238;
-		double rho2 = y0y0_p_z0z0;  // y^2 + z^2
+		double rho2 = geometry.transverse_squared;  // y^2 + z^2
 
-		if(rho2 > SmallPositive) {
+		if(rho2 > rad_classic_field::FilamentAxisOffset) {
 			// General case: point is not on the wire axis
 			// Use the solid angle formula for a line segment
 			//
@@ -211,8 +177,8 @@ void radTFlmLinCur::B_comp(radTField* FieldPtr)
 
 			// Angles: atan2(y, x) gives angle from x-axis
 			// For solid angle, we need the angle in the perpendicular plane
-			double angle0 = atan2(V0.y * x0, rho * SqRt0);
-			double angle1 = atan2(V0.y * x1_loc, rho * SqRt1);
+			double angle0 = atan2(V0.y * x0, rho * geometry.start_distance);
+			double angle1 = atan2(V0.y * x1_loc, rho * geometry.end_distance);
 
 			double Omega = angle0 - angle1;
 			double Phi = I * Omega / (4.0 * Pi);

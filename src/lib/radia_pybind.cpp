@@ -56,6 +56,7 @@
 #include "radentry.h"
 #include "rad_constants.h"
 #include "rad_highorder_nodes.h"
+#include "rad_classic_field_snapshot.h"
 #include "rad_hacapk_peec.h"  // HACApK PEEC adapter (manager + sanity check)
 #include "rad_hacapk_peec_tet.h"  // HACApK tetrahedral volume PEEC inductance
 
@@ -94,6 +95,7 @@ extern "C" {
 #include "rad_beam_dynamics_pybind.h" // Native fields, Lorentz RHS, RK4/Boris tracking
 #include <core/taskmanager.hpp>  // ngcore::ParallelFor / TaskManager (HDiv-VIM batched field, obs-parallel)
 
+extern radTApplication rad;
 void RadiaReleasePythonElement(int key) noexcept;
 extern "C" int RadObjCntCanAdd(int key, const int* members, int count);
 
@@ -5404,6 +5406,83 @@ PYBIND11_MODULE(_radia_pybind, m) {
     // Field Computation
     // ========================================================================
 
+
+    // Exercise legacy reflection and multiplicity records without restoring the public legacy API.
+    m.def("_test_field_source_reflection", [](py::handle object, int multiplicity, int sign) {
+        if(multiplicity<1 || (sign!=1 && sign!=-1))
+            throw py::value_error("Invalid reflection multiplicity or field sign");
+        double point[] = {0.,0.,0.};
+        double normal[] = {1.,0.,0.};
+        radia_transform::Transformation transform(rad.SetPlaneSym(point,3,normal,3,sign));
+        if(transform.Key()<=0 || !rad.ApplySymmetry(SourceKey(object),transform.Key(),multiplicity))
+            throw std::runtime_error("Could not apply test reflection");
+    });
+
+    using rad_classic_field::FieldSourceSnapshot;
+    py::class_<FieldSourceSnapshot>(m, "FieldSourceSnapshot")
+        .def_property_readonly("SchemaVersion", [](const FieldSourceSnapshot&) {
+            return FieldSourceSnapshot::SchemaVersion;
+        })
+        .def_property_readonly("Buffers", [](const FieldSourceSnapshot& snapshot) {
+            const auto frombuffer = py::module_::import("numpy").attr("frombuffer");
+            py::dict result;
+            snapshot.Buffers([&](const char* name, const auto& rows) {
+                using Row = typename std::decay_t<decltype(rows)>::value_type;
+                using Value = typename Row::value_type;
+                constexpr auto width = std::tuple_size_v<Row>;
+                const auto bytes = py::bytes(rows.empty() ? "" : reinterpret_cast<const char*>(rows.data()),
+                                             rows.size()*sizeof(Row));
+                result[py::str(name)] = frombuffer(bytes, py::dtype::of<Value>())
+                    .attr("reshape")(py::make_tuple(rows.size(),width));
+            });
+            return result;
+        })
+        .def("Evaluate", [](const FieldSourceSnapshot& snapshot, std::string selector,
+                            py::array_t<double, py::array::c_style | py::array::forcecast> points) {
+            if(selector.empty()) throw py::value_error("Select B or H");
+            bool b = false, h = false;
+            std::vector<int> components;
+            for(std::size_t index=0; index<selector.size(); ++index) {
+                const char field = char(std::tolower(static_cast<unsigned char>(selector[index])));
+                if(field!='b' && field!='h') throw py::value_error("Select B or H");
+                b |= field=='b';
+                h |= field=='h';
+                const int base = field=='b' ? 0 : 3;
+                if(index+1<selector.size()) {
+                    const char axis = char(std::tolower(static_cast<unsigned char>(selector[index+1])));
+                    if(axis>='x' && axis<='z') {
+                        components.push_back(base+axis-'x');
+                        ++index;
+                        continue;
+                    }
+                }
+                for(int axis=0;axis<3;++axis) components.push_back(base+axis);
+            }
+            const bool single = points.ndim()==1 && points.shape(0)==3;
+            if(!single && (points.ndim()!=2 || points.shape(1)!=3))
+                throw py::value_error("Points must have shape (3,) or (N, 3)");
+            const py::ssize_t count = single ? 1 : points.shape(0);
+            const auto width = py::ssize_t(components.size());
+            if(single && width==1)
+                return py::object(py::float_(snapshot.Evaluate(points.data(),b,h)[components[0]]));
+            std::vector<py::ssize_t> shape;
+            if(single) shape.push_back(width);
+            else {
+                shape.push_back(count);
+                if(width!=1) shape.push_back(width);
+            }
+            py::array_t<double> output(shape);
+            auto* target = output.mutable_data();
+            for(py::ssize_t i=0;i<count;++i) {
+                const auto field = snapshot.Evaluate(points.data()+3*i,b,h);
+                for(int component : components) *target++ = field[component];
+            }
+            return py::object(std::move(output));
+        }, py::arg("selector"), py::arg("points"),
+           "Evaluate B in tesla and H in A/m at points in metres using the captured source tree.");
+    m.def("ExportFieldSources", [](py::handle object) {
+        return std::make_unique<FieldSourceSnapshot>(rad, SourceKey(object));
+    }, py::arg("obj"), "Capture an immutable classic B/H source snapshot.");
 
     m.def("Field", [](py::handle obj, std::string field_type,
                        py::array_t<double, py::array::c_style | py::array::forcecast> points) {
