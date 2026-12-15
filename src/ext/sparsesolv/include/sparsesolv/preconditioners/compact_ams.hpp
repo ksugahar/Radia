@@ -585,6 +585,39 @@ private:
                       << "s" << std::flush;
     }
 
+    /// G^T A G is symmetric, but independently accumulated triangles can
+    /// disagree when curl energy cancels in the gradient space.
+    void SymmetrizeGradientGalerkin(const std::vector<char>* changed_rows) {
+        auto& matrix = *A_G_;
+        auto entries = matrix.AsVector().FVDouble();
+        CompactParallelFor(matrix.Height(), [&](size_t i) {
+            const auto cols = matrix.GetRowIndices(i);
+            auto values = matrix.GetRowValues(i);
+            for (int k = 0; k < cols.Size(); ++k) {
+                const size_t j = cols[k];
+                const size_t opposite = matrix.GetPositionTest(j, i);
+                if (opposite == std::numeric_limits<size_t>::max()) {
+                    if (values[k] != 0.0)
+                        throw std::runtime_error("AMS gradient Galerkin pattern is not symmetric");
+                    continue;
+                }
+                if (j < i) continue;
+                const double upper = values[k], lower = entries[opposite];
+                if (!std::isfinite(upper) || !std::isfinite(lower))
+                    throw std::runtime_error("AMS gradient Galerkin matrix is nonfinite");
+                if (j == i || upper == lower) continue;
+                // A symmetric input update can change a projected coefficient
+                // only if both rows were affected. For a partially refreshed
+                // pair, retain the already-symmetrized value of the unchanged row.
+                const bool changed_i = !changed_rows || (*changed_rows)[i];
+                const bool changed_j = !changed_rows || (*changed_rows)[j];
+                const double value = !changed_i ? upper :
+                    !changed_j ? lower : 0.5 * upper + 0.5 * lower;
+                values[k] = entries[opposite] = value;
+            }
+        });
+    }
+
     // =====================================================================
     // RebuildMatrix: A_bc, Galerkin projections, AMG, l1 norms
     // Called on every Update() — geometry is preserved.
@@ -698,7 +731,10 @@ private:
 #ifndef SPARSESOLV_SERIAL_AMS_SETUP
         ngcore::RegionTaskManager tasks;
 #endif
-            if (!beta_zero_) FixZeroRows(*A_G_);
+            if (!beta_zero_) {
+                SymmetrizeGradientGalerkin(in_place ? &changed_gradient_nodes_ : nullptr);
+                FixZeroRows(*A_G_);
+            }
             FixZeroRows(*A_Pix_);
             FixZeroRows(*A_Piy_);
             FixZeroRows(*A_Piz_);
