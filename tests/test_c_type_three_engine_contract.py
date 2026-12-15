@@ -152,7 +152,7 @@ def test_omega_and_hdiv_share_the_nonlinear_bh_interpolation_contract():
     np.testing.assert_array_equal(omega_values, hdiv_values)
 
 
-def test_reduced_a_nonlinear_direct_path_is_symmetric_and_residual_checked():
+def test_reduced_a_nonlinear_direct_path_is_symmetric():
     source = (
         ROOT / "src" / "radia" / "vector_potential_solver.py"
     ).read_text(encoding="utf-8")
@@ -166,10 +166,6 @@ def test_reduced_a_nonlinear_direct_path_is_symmetric_and_residual_checked():
     # Direct FE solves resolve through the native SparseCholesky selector.
     assert "inverse=DirectInverseType(solver)" in nonlinear
     assert "inverse='pardisospd'" not in nonlinear
-    assert "maximum_linear_relative_residual" in nonlinear
-    # Every Picard linear solve goes through the shared true-residual gate;
-    # its raise paths are exercised in test_vector_potential_bddc_ams.py.
-    assert "_linear_relative_residual(" in nonlinear
     assert "_build_nu_of_b_interpolator(bh_data)" in nonlinear
     assert "interp1d" not in nonlinear
 

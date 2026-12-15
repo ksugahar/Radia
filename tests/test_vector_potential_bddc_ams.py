@@ -2,10 +2,9 @@
 
 from contextlib import nullcontext
 
+import ngsolve as ng
 import numpy as np
 import pytest
-
-ng = pytest.importorskip("ngsolve")
 
 from radia import sparsesolv_ngsolve as ssn
 from radia._bddc_ams import _edge_only_wirebasket
@@ -92,6 +91,28 @@ def test_high_order_wirebasket_dof_is_returned_to_interface():
     fes.SetCouplingType(high_order, ng.COUPLING_TYPE.WIREBASKET_DOF)
     assert _edge_only_wirebasket(fes, solver.mesh) >= 1
     assert fes.CouplingType(high_order) == ng.COUPLING_TYPE.INTERFACE_DOF
+
+
+def test_picard_rejects_a_bad_linear_solution(monkeypatch):
+    """Guards: Picard raises with the true free-DoF residual and its limit."""
+    import ngsolve.krylovspace
+
+    def zero_solver(*args, **kwargs):
+        class ZeroInverse:
+            def __mul__(self, rhs):
+                solution = rhs.CreateVector()
+                solution[:] = 0
+                return solution
+
+        return ZeroInverse()
+
+    monkeypatch.setattr(ngsolve.krylovspace, "CGSolver", zero_solver)
+    solver = _solver(False)
+    with pytest.raises(
+        RuntimeError,
+        match=r"reduced-A Picard step 1 true relative residual 1\.000000e\+00 exceeds 1\.0e-06",
+    ):
+        solver.SolveNonlinear(_BH, solver="bddc", dirichlet="", maxiter=1, verbose=False)
 
 
 def test_bad_linear_residual_reports_actual_and_limit():

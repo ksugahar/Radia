@@ -700,6 +700,10 @@ class VectorPotentialSolver:
             with a small nu, so per-element iron B is sensitive to it in
             proportion to mu_r while the iron mean is not. Raise it when
             per-element iron B matters and B_s varies within an element.
+
+        In ``_last_nonlinear_stats``, ``iterations`` counts Newton loop checks.
+        A converged solve reports the number of Newton steps plus one for
+        the final convergence check.
         """
         bonus_intorder = int(bonus_intorder)
         if bonus_intorder < 0:
@@ -996,7 +1000,9 @@ class VectorPotentialSolver:
         The loop returns even when it does not converge (``converged`` is False
         in ``_last_nonlinear_stats``); the stats always carry the per-iteration
         ``history``, a contraction-rate estimate, and the per-element
-        ``nu_elements`` state for a warm restart.
+        ``nu_elements`` state for a warm restart. The ``iterations`` value
+        counts Picard passes, including the pass that meets the stopping
+        criterion.
         """
         from ngsolve import (HCurl, L2, GridFunction, BilinearForm, LinearForm,
                              curl, InnerProduct, dx, VOL, Preconditioner,

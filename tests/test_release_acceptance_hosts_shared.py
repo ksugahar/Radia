@@ -79,7 +79,8 @@ def test_release_all_is_read_only_candidate_verification(monkeypatch):
 
 
 @pytest.mark.parametrize("defect", [None, "source", "role", "artifact", "acceptance", "ci",
-                                    "extra-matlab", "linux-parity", "cpu-only"])
+                                    "extra-matlab", "linux-parity", "cpu-only",
+                                    "missing-linux-cpu", "missing-linux-adoption"])
 def test_candidate_handoff_binds_required_receipts_to_exact_artifacts(tmp_path, monkeypatch, defect):
     from argparse import Namespace
     import hashlib
@@ -117,6 +118,8 @@ def test_candidate_handoff_binds_required_receipts_to_exact_artifacts(tmp_path, 
         (tmp_path / "linux-python-gpu.whl").write_bytes(b"changed")
     elif defect == "acceptance":
         del receipts["cpu"]
+    elif defect == "missing-linux-cpu":
+        del receipts["linux-python-cpu"]
     elif defect == "cpu-only":
         del receipts["linux-python-gpu"]
     elif defect == "ci":
@@ -124,6 +127,7 @@ def test_candidate_handoff_binds_required_receipts_to_exact_artifacts(tmp_path, 
 
     required = {
         "linux-parity": ("linux-python-gpu", "cpu_gpu_parity"),
+        "missing-linux-adoption": ("linux-python-cpu", "adopted_validation"),
     }
     if defect in required:
         lane, check = required[defect]
