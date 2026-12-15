@@ -25,6 +25,8 @@ def qualify(evidence, output, source_sha, expected_sha):
         "mex_sha256": manifest["files"]["radia_mex.mexw64"],
         "python_oracle_sha256": digest(oracle),
         "manifest_sha256": digest(stage / MANIFEST),
+        "shared_core_sha256": digest(evidence / "shared-core.sha256"),
+        "fld_inputs_sha256": digest(evidence / "fld-inputs.json"),
         "fld_oracle_sha256": digest(evidence / "fld-oracle.json"),
         "filament_oracle_sha256": digest(evidence / "filament-oracle.json"),
     }

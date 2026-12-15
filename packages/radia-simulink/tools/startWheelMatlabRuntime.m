@@ -14,6 +14,13 @@ assert(environment.ExecutionMode == "InProcess" && strcmpi(environment.Executabl
 py.importlib.import_module('ngsolve');
 assert(strcmpi(string(py.sys.prefix),fileparts(fileparts(python))), ...
     'radia:toolbox:WheelPython', 'The embedded interpreter did not enter the selected venv.');
+manifestPath = fullfile(fileparts(mfilename("fullpath")),"toolbox-manifest.json");
+if isfile(manifestPath)
+    manifest = jsondecode(fileread(manifestPath));
+    metadata = py.importlib.import_module("importlib.metadata");
+    assert("radia=="+string(metadata.version("radia")) == string(manifest.radia_requirement), ...
+        'radia:toolbox:RadiaVersion','The toolbox requires %s.',manifest.radia_requirement);
+end
 % Absolute load preserves the LP64 library's own PE identity in MATLAB.
 py.ctypes.WinDLL(char(fullfile(string(py.sys.prefix),"Library","bin","mkl_rt.3.dll")));
 end
