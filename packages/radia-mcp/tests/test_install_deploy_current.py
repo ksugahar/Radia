@@ -133,7 +133,7 @@ def test_release_workflow_does_not_restore_coupled_mcp_policy():
     assert "workstation GPU" in solver
     for text in (solver, RELEASE_WORKFLOW):
         assert "passing GB200 run" not in text
-        assert "sm_75 to sm_120 plus PTX" in RELEASE_WORKFLOW
+        assert "compute capability 7.5 to 12.0 plus PTX" in RELEASE_WORKFLOW
     assert "Release radia-simulink (CPU) after radia" in solver
     assert "after radia-gpu" not in solver
     assert "after radia-gpu" not in RELEASE_WORKFLOW
