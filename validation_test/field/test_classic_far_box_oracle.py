@@ -51,7 +51,7 @@ def test_fixed_far_box_rule(half, magnetic, exact_geometry):
         obj = radia.Hexahedron((VERTICES*half).tolist(), source)
     else:
         obj = radia.BoxCurrent([0.,0.,0.], (2*half).tolist(), source)
-    rays = np.array([[.72,.51,.47],[-.89,.29,.35],[.03,.01,-1.]])
+    rays = np.array([[.72,.51,.47],[-.89,.29,.35],[.03,.01,-1.],[-.44,-.82,.29]])
     rays /= np.linalg.norm(rays, axis=1)[:, None]
     radius = np.linalg.norm(half)
     if magnetic:
@@ -60,7 +60,7 @@ def test_fixed_far_box_rule(half, magnetic, exact_geometry):
         # The cube reaches the fixed 36-node budget when its orders become 3.
         switch_ratio = 1. + np.sinh(np.log(3*BERNSTEIN_CONSTANT/TAU)/6.)*max(half)/radius
     else:
-        switch_ratio = 24.
+        switch_ratio = 20.
     radii = radius*np.array([switch_ratio-.01, switch_ratio+.01, 100., 1000.])
     points = (radii[:, None, None]*rays).reshape(-1, 3)
     exact = radia.ExportFieldSources(obj)
