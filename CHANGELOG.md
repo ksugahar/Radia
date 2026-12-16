@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- CPU B/H evaluation uses fixed Gauss equivalent sources for distant rectangular magnets and current blocks where faster. The truncation target is relative to each source's leading-order field scale, so relative error measured against the local field magnitude can exceed the target near a source field null.
+- Fixed far-field cancellation for uniformly magnetized polyhedra, including prisms and tetrahedra, by using Gauss equivalent sources. Distant rectangular current blocks also use Gauss equivalent sources where faster. The truncation target is relative to each source's leading-order field scale, so relative error measured against the local field magnitude can exceed the target near a source field null.
 
 - Fixed cancellation in the CPU analytic fields of magnetized polyhedra and rectangular current blocks, improving accuracy near edges and corners and at distant observation points.
 
