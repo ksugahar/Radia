@@ -117,3 +117,20 @@ def test_out_of_scope_leaf_reports_ordinal_path():
     root = radia.Compound([_filament(), radia.Compound([background])])
     with pytest.raises(ValueError, match=r"Unsupported field source at root/1/0$"):
         radia.ExportFieldSources(root)
+
+def test_classic_fields_near_edges_and_corners():
+    """Guards: stable analytic fields close to a magnet edge and a current corner.
+    Assumes: the 40-digit rectangle-potential oracle in validation_test/field.
+    """
+    magnet = radia.Hexahedron((VERTICES * .4).tolist(), [2e5, -4e5, 8.5e5])
+    current = radia.BoxCurrent([0, 0, 0], [.01, .01, .01], [3e6, -2e6, 5e6])
+    cases = (
+        (magnet, [-.0050005, .0050005, .00155],
+         [547894.4926558088, -279645.54774736735, -150811.13204623322]),
+        (current, [.0050005, .005001, .0050015],
+         [-5390.674564291211, 1537.542675025899, 3849.421808585086]),
+    )
+    for source, point, expected in cases:
+        actual = radia.Field(source, "H", point)
+        np.testing.assert_allclose(actual, expected, rtol=2e-12, atol=0.)
+        _bits_equal(radia.ExportFieldSources(source).Evaluate("H", point), actual)

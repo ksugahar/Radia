@@ -126,7 +126,7 @@ struct FaceBasis {
     Vec3 basis_a, basis_b, basis_c, face_origin;
     Vec2 local_v[3];
     double charge_sign, EPSG;
-    double DS[4], AM[4], XD[4], YD[4];
+    double DS[3], XD[3], YD[3];
     bool valid;
 };
 

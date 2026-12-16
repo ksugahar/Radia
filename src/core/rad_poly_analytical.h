@@ -190,10 +190,9 @@ struct RadTriangleFaceBasis {
 	bool valid;               // True if face is non-degenerate
 
 	// Pre-computed edge parameters
-	double DS[4];             // Edge lengths
-	double AM[4];             // Edge slopes (dy/dx)
-	double XD[4];             // Edge direction X
-	double YD[4];             // Edge direction Y
+	double DS[3];             // Edge lengths
+	double XD[3];             // Edge direction X
+	double YD[3];             // Edge direction Y
 	double EPSG;              // Tolerance for z=0 check
 };
 

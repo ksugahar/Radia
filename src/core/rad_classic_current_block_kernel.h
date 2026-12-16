@@ -56,17 +56,13 @@ struct BlockMoments {
     double D000,D100,D010,D110,D001,D101,D011,D111;
 };
 
-RAD_CLASSIC_BLOCK_HD inline double Absolute(double x) { return x < 0. ? -x : x; }
-
-RAD_CLASSIC_BLOCK_HD inline double AddArcTangents(double x, double y, double& turns)
+RAD_CLASSIC_BLOCK_HD inline double PositiveCornerSum(double t, double distance, double transverse_squared)
 {
-    double denominator = 1.-x*y;
-    if(denominator == 0.) denominator = 1.e-50;
-    turns = (denominator > 0. ? 0. : 1.) * (x < 0. ? -1. : 1.);
-    return (x+y)/denominator;
+    // Rationalize distance+t on the side where the two terms nearly cancel.
+    return t < 0. ? transverse_squared/(distance-t) : t+distance;
 }
 
-RAD_CLASSIC_BLOCK_HD inline BlockMoments CurrentBlockMoments(BlockCorners corners, LengthRepair repair)
+RAD_CLASSIC_BLOCK_HD inline BlockMoments CurrentBlockMoments(BlockCorners corners)
 {
     const auto [x0,x1,y0,y1,z0,z1] = corners;
     double x0e2 = x0*x0, x1e2 = x1*x1;
@@ -82,59 +78,51 @@ RAD_CLASSIC_BLOCK_HD inline BlockMoments CurrentBlockMoments(BlockCorners corner
     double D011 = sqrt(x0e2+y1e2+z1e2);
     double D111 = sqrt(x1e2+y1e2+z1e2);
 
-    const double Pi = 3.141592653589793238;
-    double PiMult1, PiMult2, PiMult3;
-    PiMult1 = PiMult2 = PiMult3 = 0.;
+    // Sum the signed principal angles explicitly. Accumulating branch turns
+    // through side effects in an addition expression depended on evaluation order.
+    const Vec3 T0{
+        atan(y0*z0/(x0*D000)) - atan(y0*z1/(x0*D001))
+        - atan(y1*z0/(x0*D010)) + atan(y1*z1/(x0*D011)),
+        atan(x0*z0/(y0*D000)) - atan(x0*z1/(y0*D001))
+        - atan(x1*z0/(y0*D100)) + atan(x1*z1/(y0*D101)),
+        atan(x0*y0/(z0*D000)) - atan(x1*y0/(z0*D100))
+        - atan(x0*y1/(z0*D010)) + atan(x1*y1/(z0*D110))
+    };
+    const Vec3 T1{
+        -atan(y0*z0/(x1*D100)) + atan(y0*z1/(x1*D101))
+        + atan(y1*z0/(x1*D110)) - atan(y1*z1/(x1*D111)),
+        -atan(x0*z0/(y1*D010)) + atan(x0*z1/(y1*D011))
+        + atan(x1*z0/(y1*D110)) - atan(x1*z1/(y1*D111)),
+        -atan(x0*y0/(z1*D001)) + atan(x1*y0/(z1*D101))
+        + atan(x0*y1/(z1*D011)) - atan(x1*y1/(z1*D111))
+    };
 
-    Vec3 T0{}, T1{};
-    T0.x = atan(AddArcTangents(AddArcTangents(y0*z0/(x0*D000), -y0*z1/(x0*D001), PiMult1),
-                           AddArcTangents(-y1*z0/(x0*D010), y1*z1/(x0*D011), PiMult2), PiMult3))+Pi*(PiMult1+PiMult2+PiMult3);
-    T1.x = atan(AddArcTangents(AddArcTangents(-y0*z0/(x1*D100), y0*z1/(x1*D101), PiMult1),
-                           AddArcTangents(y1*z0/(x1*D110), -y1*z1/(x1*D111), PiMult2), PiMult3))+Pi*(PiMult1+PiMult2+PiMult3);
-    T0.y = atan(AddArcTangents(AddArcTangents(x0*z0/(y0*D000), -x0*z1/(y0*D001), PiMult1),
-                           AddArcTangents(-x1*z0/(y0*D100), x1*z1/(y0*D101), PiMult2), PiMult3))+Pi*(PiMult1+PiMult2+PiMult3);
-    T1.y = atan(AddArcTangents(AddArcTangents(-x0*z0/(y1*D010), x0*z1/(y1*D011), PiMult1),
-                           AddArcTangents(x1*z0/(y1*D110), -x1*z1/(y1*D111), PiMult2), PiMult3))+Pi*(PiMult1+PiMult2+PiMult3);
-    T0.z = atan(AddArcTangents(AddArcTangents(x0*y0/(z0*D000), -x1*y0/(z0*D100), PiMult1),
-                           AddArcTangents(-x0*y1/(z0*D010), x1*y1/(z0*D110), PiMult2), PiMult3))+Pi*(PiMult1+PiMult2+PiMult3);
-    T1.z = atan(AddArcTangents(AddArcTangents(-x0*y0/(z1*D001), x1*y0/(z1*D101), PiMult1),
-                           AddArcTangents(x0*y1/(z1*D011), -x1*y1/(z1*D111), PiMult2), PiMult3))+Pi*(PiMult1+PiMult2+PiMult3);
+    const double z0plD100 = PositiveCornerSum(z0, D100, x1e2 + y0e2);
+    const double z1plD101 = PositiveCornerSum(z1, D101, x1e2 + y0e2);
+    const double z1plD001 = PositiveCornerSum(z1, D001, x0e2 + y0e2);
+    const double z0plD000 = PositiveCornerSum(z0, D000, x0e2 + y0e2);
+    const double z0plD010 = PositiveCornerSum(z0, D010, x0e2 + y1e2);
+    const double z1plD011 = PositiveCornerSum(z1, D011, x0e2 + y1e2);
+    const double z1plD111 = PositiveCornerSum(z1, D111, x1e2 + y1e2);
+    const double z0plD110 = PositiveCornerSum(z0, D110, x1e2 + y1e2);
 
-    double AbsRandD000 = 10.*repair.Magnitude(D000);
-    double AbsRandD010 = 10.*repair.Magnitude(D010);
-    double AbsRandD001 = 10.*repair.Magnitude(D001);
-    double AbsRandD011 = 10.*repair.Magnitude(D011);
-    double AbsRandD100 = 10.*repair.Magnitude(D100);
-    double AbsRandD110 = 10.*repair.Magnitude(D110);
-    double AbsRandD101 = 10.*repair.Magnitude(D101);
-    double AbsRandD111 = 10.*repair.Magnitude(D111);
+    const double y0plD100 = PositiveCornerSum(y0, D100, x1e2 + z0e2);
+    const double y1plD110 = PositiveCornerSum(y1, D110, x1e2 + z0e2);
+    const double y1plD010 = PositiveCornerSum(y1, D010, x0e2 + z0e2);
+    const double y0plD000 = PositiveCornerSum(y0, D000, x0e2 + z0e2);
+    const double y0plD001 = PositiveCornerSum(y0, D001, x0e2 + z1e2);
+    const double y1plD011 = PositiveCornerSum(y1, D011, x0e2 + z1e2);
+    const double y1plD111 = PositiveCornerSum(y1, D111, x1e2 + z1e2);
+    const double y0plD101 = PositiveCornerSum(y0, D101, x1e2 + z1e2);
 
-    double z0plD100 = z0+D100; if(z0plD100 < AbsRandD100) z0plD100 = 0.5*(x1e2 + y0e2)/Absolute(z0);
-    double z1plD101 = z1+D101; if(z1plD101 < AbsRandD101) z1plD101 = 0.5*(x1e2 + y0e2)/Absolute(z1);
-    double z1plD001 = z1+D001; if(z1plD001 < AbsRandD001) z1plD001 = 0.5*(x0e2 + y0e2)/Absolute(z1);
-    double z0plD000 = z0+D000; if(z0plD000 < AbsRandD000) z0plD000 = 0.5*(x0e2 + y0e2)/Absolute(z0);
-    double z0plD010 = z0+D010; if(z0plD010 < AbsRandD010) z0plD010 = 0.5*(x0e2 + y1e2)/Absolute(z0);
-    double z1plD011 = z1+D011; if(z1plD011 < AbsRandD011) z1plD011 = 0.5*(x0e2 + y1e2)/Absolute(z1);
-    double z1plD111 = z1+D111; if(z1plD111 < AbsRandD111) z1plD111 = 0.5*(x1e2 + y1e2)/Absolute(z1);
-    double z0plD110 = z0+D110; if(z0plD110 < AbsRandD110) z0plD110 = 0.5*(x1e2 + y1e2)/Absolute(z0);
-
-    double y0plD100 = y0+D100; if(y0plD100 < AbsRandD100) y0plD100 = 0.5*(x1e2 + z0e2)/Absolute(y0);
-    double y1plD110 = y1+D110; if(y1plD110 < AbsRandD110) y1plD110 = 0.5*(x1e2 + z0e2)/Absolute(y1);
-    double y1plD010 = y1+D010; if(y1plD010 < AbsRandD010) y1plD010 = 0.5*(x0e2 + z0e2)/Absolute(y1);
-    double y0plD000 = y0+D000; if(y0plD000 < AbsRandD000) y0plD000 = 0.5*(x0e2 + z0e2)/Absolute(y0);
-    double y0plD001 = y0+D001; if(y0plD001 < AbsRandD001) y0plD001 = 0.5*(x0e2 + z1e2)/Absolute(y0);
-    double y1plD011 = y1+D011; if(y1plD011 < AbsRandD011) y1plD011 = 0.5*(x0e2 + z1e2)/Absolute(y1);
-    double y1plD111 = y1+D111; if(y1plD111 < AbsRandD111) y1plD111 = 0.5*(x1e2 + z1e2)/Absolute(y1);
-    double y0plD101 = y0+D101; if(y0plD101 < AbsRandD101) y0plD101 = 0.5*(x1e2 + z1e2)/Absolute(y0);
-
-    double x0plD010 = x0+D010; if(x0plD010 < AbsRandD010) x0plD010 = 0.5*(y1e2 + z0e2)/Absolute(x0);
-    double x1plD110 = x1+D110; if(x1plD110 < AbsRandD110) x1plD110 = 0.5*(y1e2 + z0e2)/Absolute(x1);
-    double x1plD100 = x1+D100; if(x1plD100 < AbsRandD100) x1plD100 = 0.5*(y0e2 + z0e2)/Absolute(x1);
-    double x0plD000 = x0+D000; if(x0plD000 < AbsRandD000) x0plD000 = 0.5*(y0e2 + z0e2)/Absolute(x0);
-    double x0plD001 = x0+D001; if(x0plD001 < AbsRandD001) x0plD001 = 0.5*(y0e2 + z1e2)/Absolute(x0);
-    double x1plD101 = x1+D101; if(x1plD101 < AbsRandD101) x1plD101 = 0.5*(y0e2 + z1e2)/Absolute(x1);
-    double x1plD111 = x1+D111; if(x1plD111 < AbsRandD111) x1plD111 = 0.5*(y1e2 + z1e2)/Absolute(x1);
-    double x0plD011 = x0+D011; if(x0plD011 < AbsRandD011) x0plD011 = 0.5*(y1e2 + z1e2)/Absolute(x0);
+    const double x0plD010 = PositiveCornerSum(x0, D010, y1e2 + z0e2);
+    const double x1plD110 = PositiveCornerSum(x1, D110, y1e2 + z0e2);
+    const double x1plD100 = PositiveCornerSum(x1, D100, y0e2 + z0e2);
+    const double x0plD000 = PositiveCornerSum(x0, D000, y0e2 + z0e2);
+    const double x0plD001 = PositiveCornerSum(x0, D001, y0e2 + z1e2);
+    const double x1plD101 = PositiveCornerSum(x1, D101, y0e2 + z1e2);
+    const double x1plD111 = PositiveCornerSum(x1, D111, y1e2 + z1e2);
+    const double x0plD011 = PositiveCornerSum(x0, D011, y1e2 + z1e2);
 
     double z0plD100_di_z1plD101 = z0plD100/z1plD101;
     double z1plD001_di_z0plD000 = z1plD001/z0plD000;

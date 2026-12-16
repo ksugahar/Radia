@@ -97,10 +97,6 @@ basis.local_v[2].x = d2.x*basis.basis_a.x + d2.y*basis.basis_a.y + d2.z*basis.ba
 basis.local_v[2].y = d2.x*basis.basis_b.x + d2.y*basis.basis_b.y + d2.z*basis.basis_b.z;
 
 // Precompute edge parameters (saves recomputation for each M direction)
-const double ONE = 1.0;
-const double ZER = 0.0;
-const double EDGE_EPS = 1.0e-20;
-
 basis.EPSG = 0.0;
 
 for(int J = 0; J < 3; J++) {
@@ -108,10 +104,7 @@ for(int J = 0; J < 3; J++) {
     double XS1 = basis.local_v[L].x - basis.local_v[J].x;
     double XS2 = basis.local_v[L].y - basis.local_v[J].y;
 
-    if(std::abs(XS1) < EDGE_EPS) XS1 = EDGE_EPS;
-
     basis.DS[J] = std::sqrt(XS2*XS2 + XS1*XS1);
-    basis.AM[J] = XS2 / XS1;
     basis.XD[J] = -XS1 / basis.DS[J];
     basis.YD[J] = XS2 / basis.DS[J];
 
@@ -119,11 +112,5 @@ for(int J = 0; J < 3; J++) {
 }
 
 basis.EPSG = basis.EPSG * 1.0e-12;
-
-// Triangle: set 4th edge to dummy values
-basis.DS[3] = ONE;
-basis.AM[3] = ZER;
-basis.XD[3] = ZER;
-basis.YD[3] = ZER;
 
 basis.valid = true;
