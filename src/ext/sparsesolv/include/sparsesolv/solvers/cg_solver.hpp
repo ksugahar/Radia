@@ -132,6 +132,11 @@ protected:
             // Avoids a separate kernel launch for the dot product
             Scalar rz_new = this->apply_preconditioner_fused_dot();
             require_positive(rz_new, "Hermitian CG: preconditioner is not positive definite");
+            if (step == Step::Restart) {
+                rz_old = rz_new;
+                std::copy(z.begin(), z.end(), p.begin());
+                continue;
+            }
             Scalar beta = rz_new / rz_old;
             rz_old = rz_new;
 

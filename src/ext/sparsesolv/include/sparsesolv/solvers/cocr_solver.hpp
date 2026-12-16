@@ -74,17 +74,13 @@ protected:
         auto& q = this->Ap_;      // A*p (reuse Ap_)
         Scalar* x = this->x_;
 
-        // rt = M^{-1} * r  (initial preconditioned residual)
-        this->apply_preconditioner();
-
-        // p = rt
-        std::copy(rt.begin(), rt.end(), p.begin());
-
-        // q = A * p
-        this->A_->multiply(p.data(), q.data());
-
-        // rho = rt^T * q  (unconjugated inner product)
-        Scalar rho = unconjugated_dot(rt.data(), q.data(), n);
+        auto start_recurrence = [&] {
+            this->apply_preconditioner();
+            std::copy(rt.begin(), rt.end(), p.begin());
+            this->A_->multiply(p.data(), q.data());
+            return unconjugated_dot(rt.data(), q.data(), n);
+        };
+        Scalar rho = start_recurrence();
 
         // Cache CSR pointers for fused SpMV+dot
         const auto* A_rowptr = this->A_->row_ptr();
@@ -127,6 +123,10 @@ protected:
             const Step step = this->check_convergence(norm_r, iter);
             if (step == Step::Converged) return this->build_result(true, iter);
             if (step == Step::Stop) return this->build_result(false, iter);
+            if (step == Step::Restart) {
+                rho = start_recurrence();
+                continue;
+            }
 
             // Fused: t = A * rt AND rho_new = rt^T * t
             Scalar rho_new = parallel_reduce_sum<Scalar>(n, [&](index_t i) -> Scalar {
