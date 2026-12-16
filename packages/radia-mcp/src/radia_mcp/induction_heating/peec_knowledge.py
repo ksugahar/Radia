@@ -445,6 +445,15 @@ Non-obvious features:
    unconverged outer Karl loop raises in `calc_fem_kelvin`, while
    `calc_inductance` and `calc_fem_coilmesh` report it as
    `"esim_converged": false` in their JSON — check that field.
+   PEEC proximity (`calc_inductance`) must converge by default (relative
+   fixed-point defect 1e-3): an unconverged run raises.
+   `--accept-unconverged-peec-proximity` keeps it as a diagnostic with a
+   warning. The JSON records `peec_proximity_converged`,
+   `peec_proximity_iterations` and `peec_proximity_final_residual`.
+   `--current` and the JSON key `current_0_peak_A` are the 0-peak
+   terminal current.  Result JSON from `calc_inductance`, `calc_em_table`
+   and `calc_heat` records the radia runtime (path, version, wheel or
+   extension SHA-256, source commit when recorded).
 
 3. **Linear solver** per-method:
    - PEEC+BEM: Dense LU (small) / HACApK (large, O(N log N))
