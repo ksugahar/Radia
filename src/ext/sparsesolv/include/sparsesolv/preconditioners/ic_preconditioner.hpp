@@ -661,8 +661,8 @@ private:
                 forward_substitution_persistent(work_temp_.data(), work_temp2_.data());
                 backward_substitution_persistent(work_temp2_.data(), work_temp_.data());
             } else {
-                forward_substitution(work_temp_.data(), work_temp2_.data());
-                backward_substitution(work_temp2_.data(), work_temp_.data());
+                forward_substitution_serial(work_temp_.data(), work_temp2_.data());
+                backward_substitution_serial(work_temp2_.data(), work_temp_.data());
             }
             for (index_t i = 0; i < size; ++i) {
                 y[i] = work_temp_[i] * static_cast<Scalar>(scaling_[i]);
@@ -672,8 +672,8 @@ private:
                 forward_substitution_persistent(x, work_temp_.data());
                 backward_substitution_persistent(work_temp_.data(), y);
             } else {
-                forward_substitution(x, work_temp_.data());
-                backward_substitution(work_temp_.data(), y);
+                forward_substitution_serial(x, work_temp_.data());
+                backward_substitution_serial(work_temp_.data(), y);
             }
         }
     }
@@ -1496,71 +1496,24 @@ private:
             for (auto& v : Lt_.values) v = adjoint<true>(v);
     }
 
-    /**
-     * @brief Forward substitution: solve L * y = x
-     *
-     * Uses level scheduling for parallelism: rows at the same dependency
-     * level are independent and processed via parallel_for.
-     */
-    void forward_substitution(const Scalar* x, Scalar* y) const {
-        if (get_num_threads() == 1 && size_ >= 49152) {
-            for (index_t i = 0; i < size_; ++i) {
-                Scalar s = x[i];
-                const index_t end = L_.row_ptr[i + 1] - 1;
-                for (index_t k = L_.row_ptr[i]; k < end; ++k)
-                    s -= L_.values[k] * y[L_.col_idx[k]];
-                y[i] = s / L_.values[end];
-            }
-            return;
-        }
-        for (const auto& level : fwd_schedule_.levels) {
-            const index_t level_size = static_cast<index_t>(level.size());
-            parallel_for(level_size, [&](index_t idx) {
-                const index_t i = level[idx];
-                Scalar s = x[i];
-                const index_t row_start = L_.row_ptr[i];
-                const index_t row_end = L_.row_ptr[i + 1] - 1; // Exclude diagonal
-
-                for (index_t k = row_start; k < row_end; ++k) {
-                    s -= L_.values[k] * y[L_.col_idx[k]];
-                }
-
-                // Divide by diagonal element
-                y[i] = s / L_.values[row_end];
-            });
+    /// Sequential row order is a dependency order for the lower triangle.
+    void forward_substitution_serial(const Scalar* x, Scalar* y) const {
+        for (index_t i = 0; i < size_; ++i) {
+            Scalar s = x[i];
+            const index_t end = L_.row_ptr[i + 1] - 1;
+            for (index_t k = L_.row_ptr[i]; k < end; ++k)
+                s -= L_.values[k] * y[L_.col_idx[k]];
+            y[i] = s / L_.values[end];
         }
     }
 
-    /**
-     * @brief Backward substitution: solve L^T * y = D^{-1} * x
-     *
-     * Uses level scheduling for parallelism.
-     */
-    void backward_substitution(const Scalar* x, Scalar* y) const {
-        if (get_num_threads() == 1 && size_ >= 49152) {
-            for (index_t i = size_; i-- > 0;) {
-                Scalar s = Scalar(0);
-                for (index_t k = Lt_.row_ptr[i] + 1; k < Lt_.row_ptr[i + 1]; ++k)
-                    s -= Lt_.values[k] * y[Lt_.col_idx[k]];
-                y[i] = s * inv_diag_[i] + x[i];
-            }
-            return;
-        }
-        for (const auto& level : bwd_schedule_.levels) {
-            const index_t level_size = static_cast<index_t>(level.size());
-            parallel_for(level_size, [&](index_t idx) {
-                const index_t i = level[idx];
-                Scalar s = Scalar(0);
-                const index_t row_start = Lt_.row_ptr[i] + 1; // Skip diagonal
-                const index_t row_end = Lt_.row_ptr[i + 1];
-
-                for (index_t k = row_start; k < row_end; ++k) {
-                    s -= Lt_.values[k] * y[Lt_.col_idx[k]];
-                }
-
-                // Apply D^{-1} and add contribution from x
-                y[i] = s * inv_diag_[i] + x[i];
-            });
+    /// Reverse row order is a dependency order for the upper triangle.
+    void backward_substitution_serial(const Scalar* x, Scalar* y) const {
+        for (index_t i = size_; i-- > 0;) {
+            Scalar s = Scalar(0);
+            for (index_t k = Lt_.row_ptr[i] + 1; k < Lt_.row_ptr[i + 1]; ++k)
+                s -= Lt_.values[k] * y[Lt_.col_idx[k]];
+            y[i] = s * inv_diag_[i] + x[i];
         }
     }
 
