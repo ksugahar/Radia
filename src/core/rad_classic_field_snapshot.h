@@ -34,21 +34,16 @@ struct SnapshotTransform : radTrans {
     }
 };
 
-struct SnapshotCurrentBlock : radTg3d {
-    Vec3 center, dimensions, density;
-    LengthRepair repair;
+struct SnapshotCurrentBlock : radTRecCur {
+    SnapshotCurrentBlock(const radTRecCur& block, LengthRepair repair)
+        : radTRecCur(block.CentrPoint, block.Dimensions, block.Magn, block.J, block.J_IsNotZero),
+          repair(repair)
+    {}
 
-    void B_comp(radTField* field) override
-    {
-        if(density.x==0. && density.y==0. && density.z==0.) return;
-        const auto& p = field->P;
-        const auto corners = CurrentBlockCorners({p.x,p.y,p.z},center,dimensions,repair);
-        const auto integral = CurrentBlockMoments(corners,repair).integral;
-        const auto result = CurrentBlockField(density,integral);
-        const TVector3d value(result.x,result.y,result.z);
-        field->B += value;
-        field->H += value;
-    }
+    void B_comp(radTField* field) override { B_comp_with_repair(field, repair); }
+
+private:
+    LengthRepair repair;
 };
 
 class FieldSourceSnapshot {
@@ -76,8 +71,6 @@ class FieldSourceSnapshot {
     {
         throw std::invalid_argument("Unsupported field source at " + path);
     }
-
-    static Vec3 Vector(const TVector3d& v) { return {v.x,v.y,v.z}; }
 
     template<std::size_t width>
     static void Store(std::array<double,width>& row, std::size_t offset, const TVector3d& v)
@@ -135,12 +128,7 @@ class FieldSourceSnapshot {
             nodes[node][0] = CurrentBlock;
             nodes[node][1] = Index(blocks.size());
             blocks.push_back(row);
-            auto copy = std::make_unique<SnapshotCurrentBlock>();
-            copy->center = Vector(block.CentrPoint);
-            copy->dimensions = Vector(block.Dimensions);
-            copy->density = Vector(block.J);
-            copy->repair = repair;
-            captured = std::move(copy);
+            captured = std::make_unique<SnapshotCurrentBlock>(block, repair);
         } else if(typeid(source)==typeid(radTArcCur)) {
             const auto& arc = static_cast<const radTArcCur&>(source);
             std::array<double,9> row{arc.CircleCentrPoint.x,arc.CircleCentrPoint.y,arc.CircleCentrPoint.z,

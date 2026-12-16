@@ -50,11 +50,23 @@ extern radTYield radYield;
 void radTRecCur::B_comp(radTField* FieldPtr)
 {
     if(radYield.Check()==0) return;
+    const rad_classic_field::LengthRepair repair{
+        radCR.AbsRand, radCR.RelRand, radCR.ZeroRand, radCR.ActOnDoubles != 0};
+    B_comp_with_repair(FieldPtr, repair);
+}
+
+// Keep one compiled CPU implementation for live and captured current blocks.
+#if defined(_MSC_VER)
+__declspec(noinline)
+#elif defined(__GNUC__)
+__attribute__((noinline))
+#endif
+void radTRecCur::B_comp_with_repair(
+    radTField* FieldPtr, const rad_classic_field::LengthRepair& repair)
+{
     const auto& p = FieldPtr->P;
     const auto& center = CentrPoint;
     const auto& dimensions = Dimensions;
-    const rad_classic_field::LengthRepair repair{
-        radCR.AbsRand, radCR.RelRand, radCR.ZeroRand, radCR.ActOnDoubles != 0};
     const auto corners = rad_classic_field::CurrentBlockCorners(
         {p.x,p.y,p.z}, {center.x,center.y,center.z},
         {dimensions.x,dimensions.y,dimensions.z}, repair);
