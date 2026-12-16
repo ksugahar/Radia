@@ -78,7 +78,7 @@ void radTRecCur::B_comp_with_repair(
     if(!key.A_ && !key.Phi_ && !has_current) return;
 
     const auto [integral,D000,D100,D010,D110,D001,D101,D011,D111] =
-        rad_classic_field::CurrentBlockMoments(corners, repair);
+        rad_classic_field::CurrentBlockMoments(corners);
     constexpr double ConstForJ = 1.e-7;
 	if(FieldPtr->FieldKey.A_)
 	{

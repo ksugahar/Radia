@@ -13,6 +13,7 @@
 *-------------------------------------------------------------------------*/
 
 #include "rad_poly_analytical.h"
+#include "rad_classic_field_kernel.h"
 #include <cmath>
 #include <algorithm>
 #include <iostream>

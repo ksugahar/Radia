@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed cancellation in the CPU analytic fields of magnetized polyhedra and rectangular current blocks, improving accuracy near edges and corners and at distant observation points.
+
 - The CPU HDiv evaluator reports undefined quadratic face gradients and non-cancelling charged edges and vertices with the source index and target.
 
 - Induction-heating panels record Radia runtime provenance and report excitation as 0-peak. The inductance panel requires PEEC proximity convergence by default and omits the linear skin-depth diagnostic for ESIM.
