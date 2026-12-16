@@ -60,7 +60,8 @@ def _uncached_source(source, fes, region, bonus_intorder):
     # Its tetrahedron rule restored the two orders dropped for curl proxies.
     el = next(iter(fes.mesh.Elements(ng.VOL)))
     order = fes.GetFE(ng.ElementId(el)).order
-    return source, {ng.ET.TET: ng.IntegrationRule(ng.ET.TET, 2 * order + bonus_intorder)}
+    rule_order = 2 * order + bonus_intorder
+    return source, {ng.ET.TET: ng.IntegrationRule(ng.ET.TET, rule_order)}, {ng.ET.TET: rule_order}
 
 
 def _solve(solver, maxiter=50, verbose=False):

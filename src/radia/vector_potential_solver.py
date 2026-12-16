@@ -152,7 +152,8 @@ def _match_linear_form_quadrature(energy, fes, bonus_intorder):
     return energy
 
 
-def _newton_source_at_quadrature(source, fes, region, bonus_intorder):
+def _newton_source_at_quadrature(source, fes, region, bonus_intorder, *,
+                                 simplex_difforder=0, allow_uncached=False):
     """Sample the source once on the exact iron points used by Newton."""
     from ngsolve import (
         CF, ET, VOL, ElementId, GridFunction, IntegrationRule, VectorValued,
@@ -177,7 +178,11 @@ def _newton_source_at_quadrature(source, fes, region, bonus_intorder):
         if order is None:
             order = fes.GetFE(ElementId(el)).order
         quadrature_order = 2 * order + bonus_intorder
+        if el.type in simplex_orders:
+            quadrature_order -= 2 * simplex_difforder
         if rule_orders.setdefault(el.type, quadrature_order) != quadrature_order:
+            if allow_uncached:
+                return None, {}, {}
             raise ValueError("Newton source cache requires one quadrature rule per iron element type")
 
     iron = fes.mesh.Materials("|".join(region))
@@ -192,6 +197,8 @@ def _newton_source_at_quadrature(source, fes, region, bonus_intorder):
                for et, rule in rules.items()):
             break
     else:
+        if allow_uncached:
+            return None, {}, rule_orders
         raise ValueError(
             "Newton source cache cannot represent the iron quadrature points "
             f"for rule orders {rule_orders}; choose a compatible bonus_intorder or mesh")
@@ -201,7 +208,7 @@ def _newton_source_at_quadrature(source, fes, region, bonus_intorder):
     cache.Interpolate(source, definedon=iron)
     if not np.isfinite(cache.vec.FV().NumPy()).all():
         raise ValueError("Newton source is nonfinite at iron quadrature points")
-    return cache, rules
+    return cache, rules, rule_orders
 
 
 def _coercive_bh_law(B_values, H_values):
@@ -773,7 +780,7 @@ class VectorPotentialSolver:
 
         # In iron the source work makes the residual curl(H - H_s).
         if iron_mats:
-            source, rules = _newton_source_at_quadrature(
+            source, rules, _ = _newton_source_at_quadrature(
                 self._B_source_cf, fes, iron_mats, bonus_intorder)
             total = source + reaction
             magnitude = sqrt(InnerProduct(total, total) + 1e-12)
