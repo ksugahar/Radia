@@ -46,7 +46,7 @@ The Radia publication workflow verifies both hosted receipts and wheel hashes fo
 |---|---|---|---|
 | Windows CPU | github-hosted-windows | hosted Windows | Required. The `windows-2022` wheel must pass its suite and every adopted case. |
 | Linux CPU | github-hosted-linux | hosted Linux | Required. The manylinux x86_64 wheel must pass its suite and every adopted case. |
-| radia-gpu | lab GB200 | lab GB200 | Separate from CPU. Release after radia, with a passing GB200 run and a same-job Grace 16-core speed reference. |
+| radia-gpu | lab GB200 | lab GB200 | Paused (user 2026-12-16). When resumed: separate from CPU, release after radia, with a passing GB200 run and a same-job Grace 16-core speed reference. |
 
 The build host handles CPU development, pre-push checks and optional GPU
 agreement CI. MATLAB-bundled nvcc 12.8 compiles for compute capabilities 7.5,
@@ -55,8 +55,9 @@ runs the 10.0 target. Linux x86 CPU checks use the x86 partition. A GB200 speed
 claim compares the GPU with 16 Grace CPU cores on the same node, inputs and job.
 
 Publication uses both accepted CPU wheels unchanged. Changed bytes require new
-receipts. Publish radia-gpu through GitHub Releases and the lab folder.
-Release radia-simulink after radia-gpu. GPU builds use the published CPU
+receipts. Release radia-simulink (CPU) after radia; it does not wait for
+radia-gpu. radia-gpu is paused; when resumed, publish it through GitHub Releases
+and the lab folder. GPU builds use the published CPU
 extension interface. Release prerequisite CPU changes through radia first.
 Use the CPU route as the GPU agreement oracle. After a runtime failure,
 diagnose the verified wheel and fix forward. For a later deployment, never restore an older tree.

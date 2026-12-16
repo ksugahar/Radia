@@ -129,8 +129,10 @@ def test_release_workflow_does_not_restore_coupled_mcp_policy():
     assert documented_lanes == EXPECTED_RELEASE_LANES
     solver = get_install_deploy_documentation("release")
     assert "Hosted Windows and manylinux x86_64 CPU wheels" in solver
-    assert "Release radia-gpu separately after radia" in solver
-    assert "Release radia-simulink after radia-gpu" in solver
+    assert "release radia-gpu separately after radia" in solver
+    assert "Release radia-simulink (CPU) after radia" in solver
+    assert "after radia-gpu" not in solver
+    assert "after radia-gpu" not in RELEASE_WORKFLOW
     for retired in (r"\bLAB\b", "md" + "x", "(?i)hi" + "bino", "QUAD", "four-machine", "simulink-candidate --"):
         assert not re.search(retired, RELEASE_WORKFLOW), retired
     assert "## version_pairs" in get_release_workflow_documentation("version_pairs")
