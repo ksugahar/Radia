@@ -2433,11 +2433,20 @@ void radTPolyhedron::B_comp_frM(radTField* FieldPtr)
             return face.TransHndl.rep->TrPoint(TVector3d(p.x,p.y,polygon.CoordZ));
         };
         const Vec3 offset = local(FieldPtr->P);
-        TVector3d first[4];
-        int first_count = 0;
-        const Vec3 corner = local(GetRealFaceVerts(0,first,first_count)
-            ? first[0] : face_vertex(VectHandlePgnAndTrans[0],0));
-        if(FarDot(offset,offset) >= FarMagnetDistanceRatio*FarMagnetDistanceRatio*FarDot(corner,corner) &&
+        // Half an edge length bounds the enclosing radius from below.
+        // Rigid face transforms preserve this bound, so near points need no
+        // vertex reconstruction. Prefer the stored corner when available.
+        double lower_radius2;
+        if(!mRealFaceNV.empty() && mRealFaceNV.front() > 0 && !mRealFaceVerts.empty()) {
+            const Vec3 corner = local(mRealFaceVerts.front());
+            lower_radius2 = FarDot(corner,corner);
+        } else {
+            const auto& edges = VectHandlePgnAndTrans[0].PgnHndl.rep->EdgePointsVector;
+            const double dx = edges[1].x-edges[0].x;
+            const double dy = edges[1].y-edges[0].y;
+            lower_radius2 = .25*(dx*dx+dy*dy);
+        }
+        if(FarDot(offset,offset) >= FarMagnetDistanceRatio*FarMagnetDistanceRatio*lower_radius2 &&
            std::all_of(std::begin(Sigma),std::end(Sigma),[](double sigma) { return sigma == 0.; }))
         {
             const auto face_vertices = [&](int i, auto visit) {
