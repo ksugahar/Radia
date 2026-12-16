@@ -53,8 +53,9 @@ and clean job scratch.
 For the Radia solver, use `release.yml` and the `release-quad` skill.
 Hosted Windows and manylinux x86_64 CPU wheels must share the candidate SHA.
 Both wheels must pass their suites and every adopted validation case.
-The CPU wheels exclude CUDA. Release radia-gpu separately after radia,
-with a passing GB200 run at its own SHA. Release radia-simulink after radia-gpu.
+The CPU wheels exclude CUDA. Release radia-simulink (CPU) after radia; it does not
+wait for radia-gpu. radia-gpu is paused (no CUDA work, no GB200 runs; user 2026-12-16);
+when resumed, release radia-gpu separately after radia, with a passing GB200 run at its own SHA.
 The release workflow publishes both accepted CPU wheels unchanged.
 
 This is not the radia-mcp release lane; use topic `mcp_release` for that package.
