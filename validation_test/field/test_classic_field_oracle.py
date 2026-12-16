@@ -82,6 +82,15 @@ def observations(half):
     return np.array(near), far
 
 
+@pytest.fixture
+def exact_geometry():
+    radia.SetLengthRandomization(False)
+    try:
+        yield
+    finally:
+        radia.SetLengthRandomization(True)
+
+
 @pytest.mark.parametrize("case, dims, magnetic, limits", [
     ("cube magnet", [.01, .01, .01], True, (2e-12, 2e-8)),
     ("thin magnet", [.02, .02, .002], True, (2e-12, 2e-8)),
@@ -90,7 +99,7 @@ def observations(half):
     ("current cube", [.01, .01, .01], False, (2e-12, 2e-6)),
     ("current bar", [.02, .002, .002], False, (2e-12, 1e-5)),
 ])
-def test_classic_field_oracle(case, dims, magnetic, limits):
+def test_classic_field_oracle(case, dims, magnetic, limits, exact_geometry):
     mp = pytest.importorskip("mpmath")
     half = .5*np.array(dims)
     source = MAGNET if magnetic else CURRENT

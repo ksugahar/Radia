@@ -118,7 +118,16 @@ def test_out_of_scope_leaf_reports_ordinal_path():
     with pytest.raises(ValueError, match=r"Unsupported field source at root/1/0$"):
         radia.ExportFieldSources(root)
 
-def test_classic_fields_near_edges_and_corners():
+@pytest.fixture
+def exact_geometry():
+    radia.SetLengthRandomization(False)
+    try:
+        yield
+    finally:
+        radia.SetLengthRandomization(True)
+
+
+def test_classic_fields_near_edges_and_corners(exact_geometry):
     """Guards: stable analytic fields close to a magnet edge and a current corner.
     Assumes: the 40-digit rectangle-potential oracle in validation_test/field.
     """
