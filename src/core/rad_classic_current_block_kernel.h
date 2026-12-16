@@ -62,6 +62,20 @@ RAD_CLASSIC_BLOCK_HD inline double PositiveCornerSum(double t, double distance, 
     return t < 0. ? transverse_squared/(distance-t) : t+distance;
 }
 
+// The argument of (1+i*a)(1+i*b) is the sum of the two principal
+// arctangents. If both pair angles lie strictly within +/- pi/2, their
+// sum also lies on the principal branch and takes just one atan2.
+RAD_CLASSIC_BLOCK_HD inline double FourCornerAngles(double a, double b, double c, double d)
+{
+    const double real_ab = 1.-a*b, imag_ab = a+b;
+    const double real_cd = 1.-c*d, imag_cd = c+d;
+    if(real_ab > 0. && real_cd > 0.) {
+        return std::atan2(imag_ab*real_cd+real_ab*imag_cd,
+                          real_ab*real_cd-imag_ab*imag_cd);
+    }
+    return std::atan2(imag_ab,real_ab)+std::atan2(imag_cd,real_cd);
+}
+
 RAD_CLASSIC_BLOCK_HD inline BlockMoments CurrentBlockMoments(BlockCorners corners)
 {
     const auto [x0,x1,y0,y1,z0,z1] = corners;
@@ -78,23 +92,16 @@ RAD_CLASSIC_BLOCK_HD inline BlockMoments CurrentBlockMoments(BlockCorners corner
     double D011 = sqrt(x0e2+y1e2+z1e2);
     double D111 = sqrt(x1e2+y1e2+z1e2);
 
-    // Sum the signed principal angles explicitly. Accumulating branch turns
-    // through side effects in an addition expression depended on evaluation order.
+    // Use the same signed principal angles on both sides of the block.
     const Vec3 T0{
-        atan(y0*z0/(x0*D000)) - atan(y0*z1/(x0*D001))
-        - atan(y1*z0/(x0*D010)) + atan(y1*z1/(x0*D011)),
-        atan(x0*z0/(y0*D000)) - atan(x0*z1/(y0*D001))
-        - atan(x1*z0/(y0*D100)) + atan(x1*z1/(y0*D101)),
-        atan(x0*y0/(z0*D000)) - atan(x1*y0/(z0*D100))
-        - atan(x0*y1/(z0*D010)) + atan(x1*y1/(z0*D110))
+        FourCornerAngles(y0*z0/(x0*D000), -y0*z1/(x0*D001), -y1*z0/(x0*D010), +y1*z1/(x0*D011)),
+        FourCornerAngles(x0*z0/(y0*D000), -x0*z1/(y0*D001), -x1*z0/(y0*D100), +x1*z1/(y0*D101)),
+        FourCornerAngles(x0*y0/(z0*D000), -x1*y0/(z0*D100), -x0*y1/(z0*D010), +x1*y1/(z0*D110))
     };
     const Vec3 T1{
-        -atan(y0*z0/(x1*D100)) + atan(y0*z1/(x1*D101))
-        + atan(y1*z0/(x1*D110)) - atan(y1*z1/(x1*D111)),
-        -atan(x0*z0/(y1*D010)) + atan(x0*z1/(y1*D011))
-        + atan(x1*z0/(y1*D110)) - atan(x1*z1/(y1*D111)),
-        -atan(x0*y0/(z1*D001)) + atan(x1*y0/(z1*D101))
-        + atan(x0*y1/(z1*D011)) - atan(x1*y1/(z1*D111))
+        FourCornerAngles(-y0*z0/(x1*D100), +y0*z1/(x1*D101), +y1*z0/(x1*D110), -y1*z1/(x1*D111)),
+        FourCornerAngles(-x0*z0/(y1*D010), +x0*z1/(y1*D011), +x1*z0/(y1*D110), -x1*z1/(y1*D111)),
+        FourCornerAngles(-x0*y0/(z1*D001), +x1*y0/(z1*D101), +x0*y1/(z1*D011), -x1*y1/(z1*D111))
     };
 
     const double z0plD100 = PositiveCornerSum(z0, D100, x1e2 + y0e2);
