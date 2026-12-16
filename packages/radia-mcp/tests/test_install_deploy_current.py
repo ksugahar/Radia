@@ -15,7 +15,7 @@ from radia_mcp.radia_ngsolve.knowledge.release_workflow import (
 EXPECTED_RELEASE_LANES = {
     "Windows CPU": ("github-hosted-windows", "hosted Windows"),
     "Linux CPU": ("github-hosted-linux", "hosted Linux"),
-    "radia-gpu": ("lab GB200", "lab GB200"),
+    "radia-gpu": ("build host", "build-host workstation GPU"),
 }
 
 
@@ -61,7 +61,7 @@ def test_build_release_manual_matches_current_pipeline():
     assert "`linux-cpu-wheel.yml`" in text
     release = text.split("## Release Checklist", 1)[1].split("## Wheel Build Details", 1)[0]
     assert "run_adopted_validation=true" in release
-    assert "Windows" in release and "manylinux x86_64" in release and "GB200" in release
+    assert "Windows" in release and "manylinux x86_64" in release and "workstation-GPU CPU/GPU agreement" in release and "no GB200 gate" in release
     assert "exclude CUDA" in release
     assert "CUDA MEX build is paused" in text
     assert "mkl>=2026,<2027" in text
@@ -129,7 +129,11 @@ def test_release_workflow_does_not_restore_coupled_mcp_policy():
     assert documented_lanes == EXPECTED_RELEASE_LANES
     solver = get_install_deploy_documentation("release")
     assert "Hosted Windows and manylinux x86_64 CPU wheels" in solver
-    assert "release radia-gpu separately after radia" in solver
+    assert "Release radia-gpu separately after radia" in solver
+    assert "workstation GPU" in solver
+    for text in (solver, RELEASE_WORKFLOW):
+        assert "passing GB200 run" not in text
+        assert "sm_75 to sm_120 plus PTX" in RELEASE_WORKFLOW
     assert "Release radia-simulink (CPU) after radia" in solver
     assert "after radia-gpu" not in solver
     assert "after radia-gpu" not in RELEASE_WORKFLOW
