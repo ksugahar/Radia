@@ -15,6 +15,14 @@
 
 - Added immutable snapshots and exact CPU replay for classic B/H field sources, including magnetized hexahedra and volume and filament coils.
 
+### Fixed
+
+- SparseSolv CG, ICCG, and COCR verify the true residual on the original system before reporting convergence. If that check fails, the solver restarts its recurrence within the existing iteration budget.
+
+### Changed
+
+- Single-thread incomplete Cholesky applies traverse the triangular factors directly in row order, reducing scheduling overhead on smaller systems.
+
 ## 5.5.3
 
 ### Experimental features and numerical changes
