@@ -49,7 +49,7 @@ def test_root_readme_publishes_separate_cpu_and_gpu_ownership():
     assert any(all(term in paragraph for term in (
         "Windows", "manylinux x86_64", "Radia wheels", "CPU execution", "pybind11",
         "NGSolve", "separate radia-gpu distribution", "published extension interface",
-        "validation on GB200", "CPU route remains the GPU agreement reference",
+        "CPU/GPU agreement on a workstation GPU", "CPU route remains the GPU agreement reference",
     )) for paragraph in paragraphs)
     assert any(all(term in paragraph for term in (
         "packages/radia-simulink/README.md", "MATLAB and Simulink", "CUDA MEX", "paused",
