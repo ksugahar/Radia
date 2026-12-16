@@ -46,11 +46,11 @@ The Radia publication workflow verifies both hosted receipts and wheel hashes fo
 |---|---|---|---|
 | Windows CPU | github-hosted-windows | hosted Windows | Required. The `windows-2022` wheel must pass its suite and every adopted case. |
 | Linux CPU | github-hosted-linux | hosted Linux | Required. The manylinux x86_64 wheel must pass its suite and every adopted case. |
-| radia-gpu | build host | build-host workstation GPU | Separate from CPU, released after radia with passing CPU/GPU agreement at its SHA (user 2026-12-16; no GB200 gate). Windows x86_64 wheels target sm_75 to sm_120 plus PTX; only sm_75 is tested, and the release notes say so. |
+| radia-gpu | build host | build-host workstation GPU | Separate from CPU, released after radia with passing CPU/GPU agreement at its SHA (user 2026-12-16; no GB200 gate). Windows x86_64 wheels target compute capability 7.5 to 12.0 plus PTX; only 7.5 is tested, and the release notes say so. |
 
 The build host handles CPU development, pre-push checks, GPU agreement CI and
-the radia-gpu release check on its workstation GPU (sm_75). MATLAB-bundled
-nvcc 12.8 builds the GPU wheels for sm_75 to sm_120 plus PTX. Release notes may
+the radia-gpu release check on its workstation GPU (compute capability 7.5). MATLAB-bundled
+nvcc 12.8 builds the GPU wheels for compute capability 7.5 to 12.0 plus PTX. Release notes may
 compare GPU variants against each other on the workstation GPU, never against
 the CPU. New CUDA work is only the radia.Field route with opt-in FP32
 (|H_gpu - H_ref| <= 1e-5 sum_s |H_s| against the CPU FP64 oracle). Linux x86
