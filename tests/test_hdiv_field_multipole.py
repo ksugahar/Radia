@@ -4,6 +4,7 @@ import os
 
 import numpy as np
 import pytest
+import pytest
 
 
 native = pytest.mark.skipif(os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1",
@@ -49,15 +50,17 @@ _SLOPE = np.array([.4, -.3, 0.])
 _QUADRATIC = np.diag([.2, -.1, 0.])
 
 
-def _triangle_field(points):
+def _triangle_source(vertices, constant, slope, quadratic):
+    return np.r_[vertices.ravel(), constant, slope, quadratic.ravel()]
+
+
+def _triangle_evaluator(sources):
     from radia._radia_pybind import _HDivFieldEvaluator
 
-    surface = np.array([np.r_[_TRIANGLE.ravel(), 1., _SLOPE, _QUADRATIC.ravel()]])
-    evaluator = _HDivFieldEvaluator.from_tet(np.empty((0, 16)), surface)
-    return evaluator.field(points, "direct")
+    return _HDivFieldEvaluator.from_tet(np.empty((0, 16)), np.array(sources))
 
 
-def _triangle_principal_value():
+def _triangle_principal_value(triangle, target, slope, quadratic):
     # Split the triangle into three fans around the target. Integrate the
     # polynomial along each ray outside a common circular exclusion. The
     # radius-dependent logarithm cancels over the full circle. Integrate
@@ -65,13 +68,13 @@ def _triangle_principal_value():
     nodes, weights = np.polynomial.legendre.leggauss(48)
     t = (nodes + 1.) / 2.
     result = np.zeros(3)
-    sigma = 1. + _SLOPE @ _TARGET + _TARGET @ _QUADRATIC @ _TARGET
-    gradient = _SLOPE + 2. * _QUADRATIC @ _TARGET
-    for a, b in zip(_TRIANGLE - _TARGET, np.roll(_TRIANGLE, -1, axis=0) - _TARGET):
+    sigma = 1. + slope @ target + target @ quadratic @ target
+    gradient = slope + 2. * quadratic @ target
+    for a, b in zip(triangle - target, np.roll(triangle, -1, axis=0) - target):
         ray = a + t[:, None] * (b - a)
         length = np.linalg.norm(ray, axis=1)
         radial = (sigma * np.log(length) + ray @ gradient
-                  + .5 * np.einsum("ni,ij,nj->n", ray, _QUADRATIC, ray))
+                  + .5 * np.einsum("ni,ij,nj->n", ray, quadratic, ray))
         jacobian = np.linalg.norm(np.cross(a, b))
         result -= jacobian * ((weights * radial / (2. * length**3)) @ ray)
     return result
@@ -108,22 +111,96 @@ def _face_probes():
     return np.array([_TARGET, _TARGET + offset, _TARGET - offset])
 
 
-def test_quadratic_triangle_charge_on_face_matches_principal_value():
+@pytest.mark.parametrize("offset_plane", [False, True])
+def test_quadratic_triangle_charge_on_face_matches_principal_value(offset_plane):
     """Guards: the coplanar field matches quadrature and the two-sided average.
 
     Assumes: a strictly interior target on an affine quadratic charge panel.
     """
-    near_offset = np.array([0., 0., .5e-6])
-    probes = np.vstack((_face_probes(), _TARGET + near_offset, _TARGET - near_offset))
-    on_face, above, below, near_above, near_below = _triangle_field(probes)
-    expected = _triangle_principal_value()
+    if offset_plane:
+        triangle = _TRIANGLE[:, [0, 2, 1]] + [0., .3, 0.]
+        target = np.array([.25, .3, .25])
+        slope = np.array([.4, -.3, .6])
+        quadratic = np.array([[.2, .13, -.07], [.13, -.1, .21], [-.07, .21, .31]])
+        normal = np.array([0., 1., 0.])
+    else:
+        triangle, target, slope, quadratic = _TRIANGLE, _TARGET, _SLOPE, _QUADRATIC
+        normal = np.array([0., 0., 1.])
+    evaluator = _triangle_evaluator([_triangle_source(triangle, 1., slope, quadratic)])
+    offset = normal * 1.e-6
+    probes = np.array([target, target + offset, target - offset,
+                       target + offset / 2., target - offset / 2.])
+    on_face, above, below, near_above, near_below = evaluator.field(probes, "direct")
+    expected = _triangle_principal_value(triangle, target, slope, quadratic)
     np.testing.assert_allclose(on_face, expected, rtol=0, atol=5.e-12)
     # Remove the leading O(|h|) term in the two-sided average.
     averaged_limit = near_above + near_below - (above + below) / 2.
     np.testing.assert_allclose(on_face, averaged_limit, rtol=0, atol=1.e-10)
-    sigma = 1. + _SLOPE @ _TARGET + _TARGET @ _QUADRATIC @ _TARGET
-    np.testing.assert_allclose(above[2] - below[2], 4. * np.pi * sigma,
+    sigma = 1. + slope @ target + target @ quadratic @ target
+    np.testing.assert_allclose((above - below) @ normal, 4. * np.pi * sigma,
                                rtol=1.e-5, atol=0)
+
+
+def test_coplanar_charged_face_gradient_raises():
+    """Guards: an undefined on-face gradient identifies its source and target.
+
+    Assumes: nonzero charge at a strictly interior coplanar target.
+    """
+    evaluator = _triangle_evaluator([_triangle_source(_TRIANGLE, 1., _SLOPE, _QUADRATIC)])
+    diagnostic = r"field_gradient: .*TRI source 0 at target \(0.25, 0.25, 0\)"
+    with pytest.raises(RuntimeError, match=diagnostic):
+        evaluator.field_gradient(_TARGET[None, :])
+
+
+def _shared_edge_evaluator(neighbor_tip, neighbor_constant):
+    neighbor = np.array([_TRIANGLE[1], _TRIANGLE[0], neighbor_tip])
+    return _triangle_evaluator([
+        _triangle_source(_TRIANGLE, 1., _SLOPE, _QUADRATIC),
+        _triangle_source(neighbor, neighbor_constant, _SLOPE + [0., .7, 0.], _QUADRATIC),
+    ])
+
+
+def test_coplanar_continuous_charge_cancels_shared_edge():
+    """Guards: an interior planar seam has the same field as its two-sided limit.
+
+    Assumes: both quadratic charge traces agree along the shared edge.
+    """
+    evaluator = _shared_edge_evaluator([0., -1., 0.], 1.)
+    target = np.array([.25, 0., 0.])
+    on_edge = evaluator.field(target[None], "direct")[0]
+    neighbor = np.array([_TRIANGLE[1], _TRIANGLE[0], [0., -1., 0.]])
+    # In the two-fan sum the radial logarithms cancel over the full circle.
+    quadrature = (
+        _triangle_principal_value(_TRIANGLE, target, _SLOPE, _QUADRATIC)
+        + _triangle_principal_value(neighbor, target, _SLOPE + [0., .7, 0.], _QUADRATIC)
+    )
+    np.testing.assert_allclose(on_edge, quadrature, rtol=0, atol=5.e-12)
+
+    # Extrapolate from resolvable heights. At tiny offsets cancellation
+    # between the two logarithmically growing panel terms loses precision.
+    offsets = 2.**(-np.arange(5))[:, None] * [0., 0., .01]
+    above, below = np.split(evaluator.field(
+        np.vstack((target + offsets, target - offsets)), "direct"), 2)
+    average = (above + below) / 2.
+    for power in range(1, len(offsets)):
+        ratio = 2**power
+        average = (ratio*average[1:] - average[:-1]) / (ratio - 1.)
+    np.testing.assert_allclose(on_edge, average[0], rtol=0, atol=1.e-10)
+
+
+@pytest.mark.parametrize(("tip", "charge", "target"), [
+    ([0., -1., 1.], 1., [.25, 0., 0.]),
+    ([0., -1., 0.], 1.5, [.25, 0., 0.]),
+    ([0., -1., 0.], 1., [0., 0., 0.]),
+], ids=["fold", "charge-jump", "vertex"])
+def test_non_cancelling_charged_boundary_raises(tip, charge, target):
+    """Guards: folded seams, charge jumps and exposed vertices fail loudly.
+
+    Assumes: nonzero charge on the target boundary.
+    """
+    evaluator = _shared_edge_evaluator(tip, charge)
+    with pytest.raises(RuntimeError, match=r"undefined charged edge or vertex field for TRI source 0 at target"):
+        evaluator.field(np.array([target]), "direct")
 
 
 def test_two_tet_field_is_continuous_at_uncharged_shared_face():

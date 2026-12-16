@@ -222,6 +222,13 @@ def field_from_solution(res, points, algorithm="multipole", *, tree_options=None
         B outside the iron = _MU0 * (H_ext + H_demag)
         B inside  the iron = _MU0 * (H_ext + H_demag + M)
 
+    At an exactly coplanar target on a charged affine quadratic face, the CPU
+    field is the mean of the two one-sided H limits wherever the tangential
+    field is finite. Combining that H with a one-sided M gives a B that differs
+    from the corresponding one-sided B by half the H jump times _MU0. Even a
+    round-off-sized nonzero height can select a one-sided value. Non-cancelling
+    charged edges and vertices raise an error.
+
     ``algorithm="direct"`` is the exact discrete source sum.  The default ``"multipole"`` expands admissible affine hosts and uses exact
     evaluation for the remaining pairs. The explicit ``"auto"`` route uses direct evaluation for ordinary batches and considers the
     quadrupole tree only above the large-work threshold; representative points

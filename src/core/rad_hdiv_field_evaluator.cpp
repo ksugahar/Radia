@@ -13,8 +13,10 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <iomanip>
 #include <limits>
 #include <numeric>
+#include <sstream>
 #include <stdexcept>
 
 #define RAD_FIELD_NAMESPACE rad_hdiv
@@ -68,6 +70,48 @@ struct PointSource {
 };
 
 using SourceKind = FieldSourceKind;
+
+constexpr double FaceTolerance = 32.0 * std::numeric_limits<double>::epsilon();
+
+Vec Difference(const double a[3], const double b[3]) {
+    return {a[0]-b[0], a[1]-b[1], a[2]-b[2]};
+}
+
+bool SameVertex(const double a[3], const double b[3]) {
+    return std::equal(a, a+3, b);
+}
+
+double TriangleCharge(const TriSource& source, const Vec& point) {
+    const Vec x = Difference(point.data(), source.origin);
+    double charge = source.sigma0;
+    for (int i = 0; i < 3; ++i) {
+        charge += source.slope[i]*x[i];
+        for (int j = 0; j < 3; ++j)
+            charge += source.hessian[i][j]*x[i]*x[j];
+    }
+    return charge;
+}
+
+bool CoplanarTriangle(const TriSource& source, const double r[3],
+                      double (&v)[3][3], double local_r[3], Vec& normal) {
+    Translate(source.v, source.origin, r, v, local_r);
+    normal = Cross(Difference(v[1], v[0]), Difference(v[2], v[0]));
+    const double length = Norm(normal);
+    if (length < 1e-300) return false;
+    for (double& component : normal) component /= length;
+    // Match the exact-height branch of QuadTriFieldBasis.
+    return Dot(Difference(local_r, v[0]), normal) == 0.0;
+}
+
+std::runtime_error UndefinedTriangleField(const char* operation, std::size_t index,
+                                          const double r[3], const char* reason) {
+    std::ostringstream message;
+    message << std::setprecision(std::numeric_limits<double>::max_digits10)
+            << "HDivFieldEvaluator." << operation << ": " << reason
+            << " for TRI source " << index << " at target ("
+            << r[0] << ", " << r[1] << ", " << r[2] << ')';
+    return std::runtime_error(message.str());
+}
 
 struct SourceAtom {
     SourceKind kind = SourceKind::Point;
@@ -530,12 +574,84 @@ struct HDivFieldEvaluator::Impl {
 
 
 
+    bool EdgeChargeCancels(std::size_t index, int edge, const double r[3],
+                           const Vec& normal, const Vec& inward) const {
+        const TriSource& source = triangles[index];
+        const double* a = source.v[edge];
+        const double* b = source.v[(edge+1)%3];
+        const Vec midpoint = {a[0]+0.5*(b[0]-a[0]), a[1]+0.5*(b[1]-a[1]),
+                              a[2]+0.5*(b[2]-a[2])};
+        const Vec samples[] = {{a[0], a[1], a[2]}, midpoint, {b[0], b[1], b[2]}};
+        double trace[3];
+        for (int i = 0; i < 3; ++i)
+            trace[i] = TriangleCharge(source, samples[i]);
+        if (trace[0] == 0.0 && trace[1] == 0.0 && trace[2] == 0.0)
+            return true;
+
+        // An exact shared segment ensures both panels omit the same singular
+        // edge moment. Three samples determine the entire quadratic trace.
+        bool matched = false;
+        for (const TriSource& neighbor : triangles) {
+            if (&neighbor == &source) continue;
+            for (int other = 0; other < 3; ++other) {
+                const double* c = neighbor.v[other];
+                const double* d = neighbor.v[(other+1)%3];
+                if (!(SameVertex(a, c) && SameVertex(b, d))
+                    && !(SameVertex(a, d) && SameVertex(b, c))) continue;
+                const Vec opposite = Difference(neighbor.v[(other+2)%3], a);
+                double v[3][3], local_r[3];
+                Vec neighbor_normal;
+                if (!CoplanarTriangle(neighbor, r, v, local_r, neighbor_normal)
+                    || Norm(Cross(normal, neighbor_normal)) > FaceTolerance
+                    || Dot(opposite, inward) >= 0.0)
+                    continue;
+                // Ambiguous incidence can yield an asymmetric pairing.
+                if (matched) return false;
+                for (int i = 0; i < 3; ++i) {
+                    const double value = TriangleCharge(neighbor, samples[i]);
+                    if (!(std::abs(trace[i]-value) <= FaceTolerance
+                          * std::max(std::abs(trace[i]), std::abs(value))))
+                        return false;
+                }
+                matched = true;
+            }
+        }
+        return matched;
+    }
+
+    void CheckTriangleBoundary(std::size_t index, const double r[3]) const {
+        const TriSource& source = triangles[index];
+        double v[3][3], local_r[3];
+        Vec normal;
+        if (!CoplanarTriangle(source, r, v, local_r, normal)) return;
+        Vec sides[3];
+        double lengths[3];
+        for (int edge = 0; edge < 3; ++edge) {
+            sides[edge] = Difference(v[(edge+1)%3], v[edge]);
+            lengths[edge] = Norm(sides[edge]);
+        }
+        const double tolerance = FaceTolerance * std::max({lengths[0], lengths[1], lengths[2]});
+        for (int edge = 0; edge < 3; ++edge) {
+            const Vec offset = Difference(local_r, v[edge]);
+            const Vec& side = sides[edge];
+            const double fraction = std::clamp(
+                Dot(offset, side) / (lengths[edge]*lengths[edge]), 0.0, 1.0);
+            const Vec separation = {offset[0]-fraction*side[0], offset[1]-fraction*side[1],
+                                    offset[2]-fraction*side[2]};
+            if (Norm(separation) <= tolerance
+                && !EdgeChargeCancels(index, edge, r, normal, Cross(normal, side)))
+                throw UndefinedTriangleField(
+                    "field", index, r, "undefined charged edge or vertex field");
+        }
+    }
+
     void AddExact(const SourceAtom& atom, const double r[3], double out[3]) const {
         if (atom.kind == SourceKind::Point) {
             const auto& source=points[atom.index];
             AddCloudPoint(source.position.data(),source.strength,r,out);
             return;
         }
+        if (atom.kind == SourceKind::Triangle) CheckTriangleBoundary(atom.index, r);
         FieldSourceView view{tets.data(),triangles.data(),cubic_triangles.data(),
             curved_tets.data(),curved_triangles.data(),nullptr,
             gauss_points.data(),gauss_weights.data(),static_cast<int>(gauss_points.size())};
@@ -587,6 +703,11 @@ struct HDivFieldEvaluator::Impl {
                 v, zero_v3, local_r, direction,
                 source.sigma0, 0.0, source.slope, zero_slope,
                 source.hessian, zero_hessian, field, term);
+            for (int axis = 0; axis < 3; ++axis) {
+                if (!std::isfinite(term[axis]))
+                    throw UndefinedTriangleField(
+                        "field_gradient", atom.index, r, "non-finite directional field");
+            }
             for (int axis = 0; axis < 3; ++axis)
                 derivative[axis] += term[axis];
         } else if (atom.kind == SourceKind::CubicTriangle) {
