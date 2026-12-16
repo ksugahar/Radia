@@ -1424,7 +1424,9 @@ def Main():
             csv_output=args.csv_output,
         )
 
-    ComputeMain(run, parser)
+    from radia.runtime_provenance import WithRuntimeProvenance
+
+    ComputeMain(WithRuntimeProvenance(run), parser)
 
 
 if __name__ == "__main__":

@@ -265,7 +265,7 @@ def _solve_coil_peec(args):
     t0 = time.perf_counter()
     R_f, L_f = BuildLoopBundleImpedance(solver, seg_of_fil)
 
-    proximity_info = None
+    proximity_info = {}
     if use_prox:
         from radia.peec_proximity import SolveProximityIterative
         prox = SolveProximityIterative(
@@ -283,10 +283,22 @@ def _solve_coil_peec(args):
             perimeter_m=model["perimeter_m"],
             internal_impedance_model=model["name"],
         )
-        I_fil = prox["I_fil"]; V_port = prox["V_port"]
+        iterations = int(prox["n_iter"])
+        converged = bool(prox["converged"])
+        residual = prox["history"][-1][2]
+        if not converged:
+            message = (f"PEEC proximity did not converge after {iterations} iterations "
+                       f"(relative residual {residual:.6g}, "
+                       f"tolerance {args.peec_proximity_tol:.6g}).")
+            if not getattr(args, "accept_unconverged_peec_proximity", False):
+                raise RuntimeError(message + " Pass --accept-unconverged-peec-proximity "
+                                   "to retain the unconverged result.")
+            ReportProgress("PEEC", "WARNING: " + message)
+        I_fil, V_port = prox["I_fil"], prox["V_port"]
         proximity_info = {
-            "n_iter": int(prox["n_iter"]),
-            "converged": bool(prox["converged"]),
+            "peec_proximity_converged": converged,
+            "peec_proximity_iterations": iterations,
+            "peec_proximity_final_residual": residual,
         }
     else:
         I_fil, V_port = SolveLoopBundle(R_f, L_f, args.frequency,
@@ -296,16 +308,8 @@ def _solve_coil_peec(args):
     Z_coil = V_port / args.current
     L_coil = Z_coil.imag / omega if omega > 0 else 0.0
     R_coil = Z_coil.real
-    if use_prox and proximity_info is not None:
-        ReportProgress("PEEC",
-            f"L_coil={L_coil * 1e9:.3f} nH, "
-            f"R_coil={R_coil * 1e3:.4f} mΩ "
-            f"(proximity {proximity_info['n_iter']} iter, "
-            f"{'conv' if proximity_info['converged'] else 'NO-conv'}, "
-            f"{t_peec:.1f}s)")
-    else:
-        ReportProgress("PEEC", f"L_coil={L_coil * 1e9:.3f} nH, "
-                          f"R_coil={R_coil * 1e3:.4f} mΩ ({t_peec:.1f}s)")
+    ReportProgress("PEEC", f"L_coil={L_coil * 1e9:.3f} nH, "
+                   f"R_coil={R_coil * 1e3:.4f} mΩ ({t_peec:.1f}s)")
 
     out = {
         "source_type": "filament",
@@ -319,8 +323,7 @@ def _solve_coil_peec(args):
         "internal_impedance_model": (
             model["name"] if model is not None else "dc-only"),
     }
-    if proximity_info is not None:
-        out["proximity"] = proximity_info
+    out.update(proximity_info)
     return out
 
 
@@ -1128,7 +1131,7 @@ def _save_weak_heat_fields(args, vol_mesh, wp_mesh, _wp_new_to_old, q_per_dof,
                 el.mat for el in vol_mesh.Elements(_BND_q)
                 if all(v.nr in wp_vertices for v in el.vertices)})
             common = {"frequency_Hz": float(args.frequency),
-                      "current_A": float(getattr(args, "current", 0.0)
+                      "current_0_peak_A": float(getattr(args, "current", 0.0)
                                          or 0.0),
                       "impedance_model": str(args.impedance_model),
                       "producer": "calc_inductance"}
@@ -1154,7 +1157,7 @@ def _save_weak_heat_fields(args, vol_mesh, wp_mesh, _wp_new_to_old, q_per_dof,
                 sol_H, mesh_path=args.vol, mesh=vol_mesh, fes_order=1,
                 quantity=ih_thermal.HT_QUANTITY, unit=ih_thermal.HT_UNIT,
                 boundaries=heated,
-                extra={**common, "convention": "peak phasor amplitude, "
+                extra={**common, "convention": "0-peak phasor amplitude, "
                        "q = Re(Z_s) |H_t|^2 / 2",
                        "Z_s_per_dof": False,
                        "surface_impedance_layout": "BND-element-order" if panel_impedance else "uniform"})
@@ -1170,7 +1173,7 @@ def _save_weak_heat_fields(args, vol_mesh, wp_mesh, _wp_new_to_old, q_per_dof,
                 pair = digest.hexdigest()
                 fields = [("phi_inc", "", incident_potential,
                            ih_thermal.INCIDENT_POTENTIAL_QUANTITY, "A",
-                           {"convention": "coil-only peak phasor; "
+                           {"convention": "coil-only 0-peak phasor; "
                                           "Ht = -grad_surface(phi_inc)"})]
                 if incident_linkage is not None:
                     flux, anchor = incident_linkage
@@ -1938,7 +1941,8 @@ def _solve_workpiece_weak_coupled(args, coil_data, *, uniform_field=None):
         "wp_linear_residual_limit": res_bem.get("linear_residual_limit"),
         "Z_s_wp_real": Z_s_real_out,
         "Z_s_wp_imag": Z_s_imag_out,
-        "skin_depth_wp_mm": None if panel_zs_file else float(delta_wp * 1e3),
+        **({"skin_depth_wp_mm": None if panel_zs_file else float(delta_wp * 1e3)}
+           if args.impedance_model == "sibc" else {}),
         "impedance_model": "specified-panel" if panel_zs_file else args.impedance_model,
         "esim_seed_Z_real": float(Z_s_seed.real) if esim_solver is not None else None,
         "esim_seed_Z_imag": float(Z_s_seed.imag) if esim_solver is not None else None,
@@ -2045,11 +2049,14 @@ def _assemble_vacuum_output(args, coil_data):
         "method": f"{args.coil_solver}-vacuum",
         "coil_solver_used": args.coil_solver,
         "frequency_hz": float(args.frequency),
-        "current_A": float(args.current),
+        "current_0_peak_A": float(args.current),
         "L_coil_nH": float(coil_data["L_coil"] * 1e9),
         "R_coil_mOhm": float(coil_data["R_coil"] * 1e3),
         "t_coil_topology_s": float(coil_data["t_coil_topology_s"]),
         "t_coil_solve_s": float(coil_data["t_coil_solve_s"]),
+        **{key: coil_data[key] for key in (
+            "peec_proximity_converged", "peec_proximity_iterations",
+            "peec_proximity_final_residual") if key in coil_data},
     }
     if args.coil_solver == "peec":
         out["n_filaments"] = int(coil_data["n_filaments"])
@@ -2158,7 +2165,8 @@ def _assemble_full_output(args, coil_data, wp_data):
     out["wp_linear_residual_limit"] = wp_data["wp_linear_residual_limit"]
     out["Z_s_wp_real"] = wp_data["Z_s_wp_real"]
     out["Z_s_wp_imag"] = wp_data["Z_s_wp_imag"]
-    out["skin_depth_wp_mm"] = wp_data["skin_depth_wp_mm"]
+    if "skin_depth_wp_mm" in wp_data:
+        out["skin_depth_wp_mm"] = wp_data["skin_depth_wp_mm"]
     out["impedance_model"] = wp_data["impedance_model"]
     out["esim_iterations"] = wp_data["esim_iterations"]
     out["esim_converged"] = wp_data["esim_converged"]
@@ -2619,7 +2627,9 @@ def _assemble_strong_output(args, coil_data, strong):
     out["wp_mesh_n_tris"] = int(strong["wp_mesh_n_tris"])
     out["Z_s_wp_real"] = float(strong["Z_s"].real)
     out["Z_s_wp_imag"] = float(strong["Z_s"].imag)
-    out["skin_depth_wp_mm"] = float(strong["delta_wp_mm"])
+    if getattr(args, "impedance_model", "sibc") == "sibc":
+        out["skin_depth_wp_mm"] = (None if "Z_s_per_panel" in strong
+                                   else float(strong["delta_wp_mm"]))
     out["impedance_model"] = "sibc"
     if 'Z_s_per_panel' in strong:
         values = np.asarray(strong['Z_s_per_panel'], dtype=complex)
@@ -2631,8 +2641,7 @@ def _assemble_strong_output(args, coil_data, strong):
             esim_per_panel_H_t=np.linalg.norm(field, axis=1).tolist(),
             esim_per_panel_centroids=np.asarray(strong['wp_c']).tolist(),
             panel_zs_file=str(getattr(args, 'panel_zs_file', '')),
-            Z_s_mean_weighting='area', material_metadata_role='report-only',
-            skin_depth_wp_mm=None)
+            Z_s_mean_weighting='area', material_metadata_role='report-only')
     if getattr(args, 'impedance_model', 'sibc') == 'esim':
         out['impedance_model'] = 'esim'
         for key in ('esim_iterations', 'esim_converged', 'esim_fixed_point_relative_error',
@@ -2750,9 +2759,9 @@ def _build_coil_bbox_mesh(filament_paths, expand=2.5, n_cells=18):
 def _biot_savart_B_on_vertices(mesh, filament_paths, fil_currents):
     """Vectorised Biot-Savart B at every vertex of ``mesh``.
 
-    Returns (n_verts, 3) numpy array of B [T] using |I| (peak amplitude
+    Returns (n_verts, 3) numpy array of B [T] using |I| (0-peak amplitude
     of the complex phasor) so the magnitude pattern matches the physical
-    AC peak field.
+    AC 0-peak field.
     """
     from biot_savart import EvaluateSegmentMagneticFieldBatch, MU0
     verts = np.asarray([list(v.point) for v in mesh.vertices], dtype=float)
@@ -2882,7 +2891,7 @@ def RunFinVolumePassiveReducedOrderInterconnectMacromodelingAlgorithmHeatingSwee
     """Run a shared-basis four-input sweep with direct weak SIBC excitation.
 
     Uses the normal induction arguments and writes separate field artifacts
-    per input frequency. The uniform field is a real peak vector in A/m
+    per input frequency. The uniform field is a real 0-peak vector in A/m
     phased with the electrical drive.
     """
     from argparse import Namespace
@@ -3185,12 +3194,10 @@ def BuildArgumentParser():
                              "filament's wire-surface position).  Pass "
                              "--no-peec-proximity to fall back to the "
                              "isolated-wire Bessel self-skin only.")
+    parser.add_argument("--accept-unconverged-peec-proximity", action="store_true",
+                        help="Warn and retain PEEC output if proximity fails to converge.")
     parser.add_argument("--peec-proximity-max-iter", type=int, default=60,
-                        help="Maximum proximity outer iterations.  On the "
-                             "3-turn pancake at 150 kHz the iteration "
-                             "exhibits a transient hump near iter 30 then "
-                             "settles by iter 50 (relax=0.3).  Default 60 "
-                             "gives ~10 iter margin.")
+                        help="Maximum proximity outer iterations (default 60).")
     parser.add_argument("--peec-proximity-tol", type=float, default=1.0e-3,
                         help="Proximity outer-iteration convergence tolerance "
                              "on ||dZ|| / ||Z||.")
@@ -3294,7 +3301,7 @@ def BuildArgumentParser():
     parser.add_argument("--esim-per-panel", action="store_true",
                         help="P1 per-BND-triangle ESIM iteration with source-weighted "
                              "surface stiffness and local heat integration. Uses "
-                             "the solved per-panel peak H_t; supports intree-dense "
+                             "the solved per-panel 0-peak H_t; supports intree-dense "
                              "and HACApK on genus-0 workpieces. Adaptive table evaluation "
                              "is the default. Genus-1 and strong coupling require a supported P1 body path.")
     parser.add_argument('--esim-panel-evaluator', choices=['direct', 'table'], default=None,
@@ -3362,7 +3369,7 @@ def BuildArgumentParser():
     parser.add_argument("--frequency", type=float, required=True,
                         help="Frequency [Hz]")
     parser.add_argument("--current", type=float, default=1.0,
-                        help="Port current [A]")
+                        help="Port current 0-peak amplitude [A]")
 
     # ----- Coupling -----
     parser.add_argument("--coupling-mode", default="weak",
@@ -3410,7 +3417,9 @@ def BuildArgumentParser():
 
 def Main():
     parser = BuildArgumentParser()
-    return ComputeMain(RunInductance, parser)
+    from radia.runtime_provenance import WithRuntimeProvenance
+
+    return ComputeMain(WithRuntimeProvenance(RunInductance), parser)
 
 
 if __name__ == "__main__":

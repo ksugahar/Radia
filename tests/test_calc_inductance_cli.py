@@ -139,3 +139,42 @@ def test_rejects_incompatible_loop_work_operator_before_loading_geometry(
     with pytest.raises(RuntimeError if missing else ValueError,
                        match="radia-gpu is not installed" if missing else message):
         calc_inductance.RunInductance(args)
+
+
+def test_peec_requires_explicit_acceptance_of_unconverged_result(monkeypatch, capsys):
+    """Guards: exhausted proximity fails by default and reports the accepted residual."""
+    import numpy as np
+    from radia import coil_from_cad, peec_bundle
+
+    paths = [[((0., y, 0.), (.1, y, 0.))] for y in (-.001, .001)]
+    monkeypatch.setattr(coil_from_cad, "FilamentsFromSTEP", lambda *a, **kw: {
+        "filament_paths": paths, "seg_of_filament": [[0], [1]], "solver": None,
+        "cross_section_kind": "circle", "cross_section_radius_m": .002,
+    })
+    monkeypatch.setattr(peec_bundle, "BuildLoopBundleImpedance",
+                        lambda *_: (np.eye(2) * .001, np.eye(2) * 1e-7))
+    parser = calc_inductance.BuildArgumentParser()
+    argv = ["--coil-solver", "peec", "--coil-step", "synthetic.step", "--coil-only", "--frequency", "100000",
+            "--peec-n-peri", "2", "--peec-proximity-max-iter", "1",
+            "--current", "2"]
+    with pytest.raises(RuntimeError, match="did not converge after 1 iterations"):
+        calc_inductance.RunInductance(parser.parse_args(argv))
+
+    args = parser.parse_args([*argv, "--accept-unconverged-peec-proximity"])
+    result = calc_inductance.RunInductance(args)
+    assert "WARNING: PEEC proximity did not converge" in capsys.readouterr().err
+    assert result["peec_proximity_converged"] is False
+    assert result["peec_proximity_iterations"] == 1
+    assert result["peec_proximity_final_residual"] >= args.peec_proximity_tol
+
+
+def test_current_help_and_result_identify_zero_to_peak_amplitude():
+    """Guards: the phasor input and result disclose the same current convention."""
+    parser = calc_inductance.BuildArgumentParser()
+    args = parser.parse_args(["--coil-solver", "peec", "--frequency", "10000", "--current", "12"])
+    assert "0-peak amplitude [A]" in parser.format_help()
+    result = calc_inductance._assemble_vacuum_output(args, {
+        "L_coil": 1e-6, "R_coil": .3, "t_coil_topology_s": 0.,
+        "t_coil_solve_s": 0., "n_filaments": 2,
+    })
+    assert result["current_0_peak_A"] == 12

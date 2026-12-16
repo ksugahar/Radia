@@ -86,3 +86,15 @@ def test_complex_meridian_drive_matches_azimuthal_average_of_filament_integrals(
     expected = 2*np.pi*rz[:,0]*(-a[:,:,0]*s+a[:,:,1]*c).mean(axis=1)
     np.testing.assert_allclose(result["flux"], expected, rtol=2e-5, atol=1e-12)
 
+
+
+def test_peec_acceptance_changes_meridian_coil_cache_identity():
+    """Guards: a permissive proximity result cannot satisfy strict excitation."""
+    args = SimpleNamespace(
+        current=1., frequency=7000., coil_sigma=5.8e7, peec_n_peri=16,
+        peec_proximity=True, peec_proximity_max_iter=60, peec_proximity_tol=1e-3,
+        peec_proximity_relax=.3,
+    )
+    strict = coil._coil_identity(args, b"synthetic coil")
+    args.accept_unconverged_peec_proximity = True
+    assert coil._coil_identity(args, b"synthetic coil") != strict
