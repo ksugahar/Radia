@@ -1089,6 +1089,22 @@ def _dense_system(entries, rhs, x0=None):
     return m, b, x
 
 
+@pytest.mark.parametrize("maxiter,converged", [(1, False), (8, True)])
+def test_cg_checks_the_unscaled_residual_before_stopping(maxiter, converged):
+    entries = [[1.0, 1e4], [1e4, 1e16]]
+    values = [1.0, 1.0]
+    matrix, rhs, x = _dense_system(entries, values)
+    result = SparseSolvSolver(
+        matrix, method="CG", tol=1e-3, maxiter=maxiter, diagonal_scaling=True
+    ).Solve(rhs, x)
+    relative_residual = (
+        np.linalg.norm(values - np.asarray(entries) @ x.FV().NumPy())
+        / np.linalg.norm(values)
+    )
+    assert result.converged == converged
+    assert (relative_residual <= 1e-3) == converged
+
+
 @pytest.mark.parametrize("a,b,scaling", [(1e64, 1.0, True), (1.0, 1e-31, False),
                                          (1.0, 1e-300, False), (1e-200, 1e100, True)])
 def test_iccg_contract_tiny_and_huge_scales_are_solved(a, b, scaling):

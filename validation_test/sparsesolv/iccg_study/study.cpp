@@ -63,11 +63,13 @@ template<class T> py::dict run(Array<index_t> rp, Array<index_t> ci, Array<T> av
     // Intentionally bypass only the public conjugate rejection in this isolated
     // experiment. Scaling, stopping, best iterate and true residual stay native.
     auto result = detail::solve_scaled(a, rhs.data(), x.data(), n, config,
-        [&](const SparseMatrixView<T>& m, const T* b, T* y, const SolverConfig& cfg) {
+        [&](const SparseMatrixView<T>& m, const T* b, T* y, const SolverConfig& cfg, const auto&... residual_check) {
             TimedIC<T> pre(profile);
             pre.set_config(cfg);
             auto t = Clock::now(); pre.setup(m); setup += elapsed(t);
             CGSolver<T> solver; solver.set_config(cfg);
+            if constexpr (sizeof...(residual_check) != 0)
+                solver.set_residual_check(residual_check...);
             t = Clock::now(); auto r = solver.solve(m, b, y, m.rows(), &pre); solve += elapsed(t);
             apply += pre.seconds; calls += pre.calls;
             r.actual_shift = pre.actual_shift();

@@ -18,6 +18,7 @@
 #include "../core/preconditioner.hpp"
 #include "../core/parallel.hpp"
 #include <cmath>
+#include <functional>
 #include <complex>
 #include <algorithm>
 #include <stdexcept>
@@ -46,6 +47,10 @@ template<typename Scalar = double>
 class IterativeSolver {
 public:
     virtual ~IterativeSolver() = default;
+
+    using ResidualCheck = std::function<double(const Scalar*)>;
+
+    void set_residual_check(ResidualCheck check) { residual_check_ = std::move(check); }
 
     /**
      * @brief Solve the linear system Ax = b
@@ -174,7 +179,8 @@ protected:
         best_residual_ = rel0;
         last_residual_ = rel0;
         if (config_.save_best_result) best_x_.assign(x_, x_ + size_);
-        return rel0 < config_.tolerance;
+        return rel0 <= config_.tolerance
+            && (!residual_check_ || residual_check_(x_) <= config_.tolerance);
     }
 
     /**
@@ -207,7 +213,7 @@ protected:
     }
 
     /// Outcome of the per-iteration test
-    enum class Step { Continue, Converged, Stop };
+    enum class Step { Continue, Restart, Converged, Stop };
 
     /**
      * @brief Record iteration `iter` (1-based) and decide whether to stop
@@ -215,11 +221,19 @@ protected:
      * rel = ||r|| / ||b|| with the recursive residual.  A new minimum
      * becomes the best iterate and resets the stagnation counter; a residual
      * below best * divergence_threshold also resets it; any other residual
-     * increments it.  The solve converges when rel < tolerance and stops
-     * when the counter exceeds divergence_count or rel is not finite.
+     * increments it. A recursive residual within tolerance triggers a fresh
+     * residual computation. If the fresh residual misses tolerance, restart
+     * the recurrence from it within the existing iteration budget.
      */
     Step check_convergence(double norm_r, int iter) {
-        const double rel = norm_r / normalizer_;
+        double rel = norm_r / normalizer_;
+        const bool checked = rel <= config_.tolerance || iter == iteration_limit_;
+        if (checked) {
+            A_->multiply(x_, r_.data());
+            parallel_for(size_, [&](index_t i) { r_[i] = b_[i] - r_[i]; });
+            rel = residual_check_ ? residual_check_(x_)
+                                  : robust_norm(r_.data(), size_) / normalizer_;
+        }
         last_residual_ = rel;
         if (config_.save_residual_history) residual_history_.push_back(rel);
         if (!std::isfinite(rel)) return Step::Stop;
@@ -235,7 +249,12 @@ protected:
             ++bad_count_;
         }
 
-        if (rel < config_.tolerance) return Step::Converged;
+        if (checked) {
+            if (rel <= config_.tolerance) return Step::Converged;
+            if (iter == iteration_limit_) return Step::Stop;
+            bad_count_ = 0;
+            return Step::Restart;
+        }
         if (config_.divergence_check == DivergenceCheck::StagnationCount
             && bad_count_ > config_.divergence_count) {
             return Step::Stop;
@@ -250,7 +269,7 @@ protected:
         SolverResult result;
         result.converged = converged;
         result.iterations = iterations;
-        if (config_.save_best_result) {
+        if (config_.save_best_result && !converged) {
             std::copy(best_x_.begin(), best_x_.end(), x_);
             result.best_iteration = best_iteration_;
             result.final_residual = best_residual_;
@@ -298,6 +317,7 @@ protected:
 
     // Configuration
     SolverConfig config_;
+    ResidualCheck residual_check_;
 
     // Problem data (set during solve)
     index_t size_ = 0;

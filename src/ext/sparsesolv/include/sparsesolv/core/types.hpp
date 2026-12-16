@@ -32,7 +32,7 @@ struct SolverResult {
     bool converged = false;           ///< Whether the solver converged
     int iterations = 0;               ///< Number of iterations performed
     int best_iteration = 0;           ///< Iteration of the returned iterate (0 = initial guess)
-    double final_residual = 0.0;      ///< Relative recursive residual of the returned iterate
+    double final_residual = 0.0;      ///< Relative residual recorded for the returned iterate
                                       ///< (scaled system when diagonal scaling is on)
     double true_residual = 0.0;       ///< ||b - A x|| / ||b|| of the returned x, original system
     double actual_shift = 0.0;        ///< IC shift used (0 when no IC factor was applied)

@@ -39,20 +39,20 @@ inline void ExportSparseSolvResult_impl(py::module& m) {
   py::class_<SparseSolvResult>(m, "SparseSolvResult",
     "Result of a SparseSolv iterative solve.")
     .def_readonly("converged", &SparseSolvResult::converged,
-        "Whether the recursive relative residual fell below tol")
+        "Whether the original-system relative residual met tol")
     .def_readonly("iterations", &SparseSolvResult::iterations,
         "Number of iterations performed")
     .def_readonly("best_iteration", &SparseSolvResult::best_iteration,
         "Iteration of the returned iterate (0 = initial guess)")
     .def_readonly("final_residual", &SparseSolvResult::final_residual,
-        "Recursive relative residual of the returned iterate (scaled system "
-        "when diagonal_scaling is on)")
+        "Recorded relative residual of the returned iterate. A convergence "
+        "check records the original-system residual.")
     .def_readonly("true_residual", &SparseSolvResult::true_residual,
         "||b - A x|| / ||b|| of the returned x on the original (free-DOF) system")
     .def_readonly("actual_shift", &SparseSolvResult::actual_shift,
         "IC shift used (0 when no IC factor was applied)")
     .def_readonly("residual_history", &SparseSolvResult::residual_history,
-        "[initial, iteration 1, ...] recursive relative residuals "
+        "[initial, iteration 1, ...] recorded relative residuals "
         "(if save_residual_history enabled)")
     .def("__repr__", [](const SparseSolvResult& r) {
       return string("SparseSolvResult(converged=") +
@@ -480,7 +480,7 @@ inline py::dict ClosedCoilCurrentPhiImpl(shared_ptr<ngcomp::MeshAccess> ma,
   lap("assembly_s");
   if (inverse == "iccg") {
     // IC(0)-preconditioned CG on the diagonally scaled, gauged SPD system to
-    // a recursive relative residual of 1e-12; non-convergence fails loudly.
+    // an original-system relative residual of 1e-12; non-convergence fails loudly.
     SparseSolvSolver<double> solver(laplace, "ICCG", free, 1e-12, 20000, 1.0);
     phi.FV() = 0.0;
     const auto result = solver.Solve(rhs, phi);
@@ -971,7 +971,7 @@ method : str
 freedofs : BitArray, optional
   Free DOFs.
 tol : float
-  Stop when the recursive relative residual ||r||/||b|| < tol (default 1e-8).
+  Verify ||b - A x|| / ||b|| on the original system before reporting convergence (default tol 1e-8).
   With diagonal_scaling the test uses the scaled system.
 maxiter : int
   Iteration limit; 0 means 2*n (default 0).

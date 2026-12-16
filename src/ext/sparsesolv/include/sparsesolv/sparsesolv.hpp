@@ -75,9 +75,9 @@ double relative_true_residual(const SparseMatrixView<Scalar>& A, const Scalar* b
  * returns x = 0, and an initial guess with ||b - A x0|| / ||b|| < tol returns
  * without iterating; neither builds the IC factor.
  */
-template<typename Scalar, typename Inner>
+template<typename Scalar, typename Inner, typename Check>
 SolverResult solve_system(const SparseMatrixView<Scalar>& A, const Scalar* b, Scalar* x,
-                          index_t n, const SolverConfig& config, Inner&& inner) {
+                          index_t n, const SolverConfig& config, Inner&& inner, Check&& check) {
     const double bmax = max_component(b, n);
     if (!std::isfinite(bmax)) {
         throw std::invalid_argument("SparseSolv: right-hand side is not finite");
@@ -107,13 +107,17 @@ SolverResult solve_system(const SparseMatrixView<Scalar>& A, const Scalar* b, Sc
     if (!std::isfinite(rel0)) {
         throw std::invalid_argument("SparseSolv: initial residual is not finite");
     }
-    if (rel0 < config.tolerance) {
+    const auto check_candidate = [&](const Scalar* candidate) {
+        parallel_for(n, [&](index_t i) { r[i] = scale_by_pow2(candidate[i], k); });
+        return check(r.data());
+    };
+    if (rel0 <= config.tolerance && check(x) <= config.tolerance) {
         result.converged = true;
         result.final_residual = rel0;
         if (config.save_residual_history) result.residual_history.push_back(rel0);
         return result;  // x is the initial guess
     }
-    result = inner(A, bw.data(), xw.data(), config);
+    result = inner(A, bw.data(), xw.data(), config, check_candidate);
     parallel_for(n, [&](index_t i) { x[i] = scale_by_pow2(xw[i], k); });
     return result;
 }
@@ -122,8 +126,8 @@ SolverResult solve_system(const SparseMatrixView<Scalar>& A, const Scalar* b, Sc
  * @brief Validate, scale when configured, and solve through solve_system
  *
  * With diagonal_scaling, S = diag(1/sqrt|a_ii|) and the inner solver works on
- * (S A S) y = S b from y0 = S^{-1} x0; the result is x = S y.  Its stopping
- * test therefore uses the scaled system.  The inner configuration has
+ * (S A S) y = S b from y0 = S^{-1} x0; the result is x = S y. The recursive
+ * residual in that system triggers verification on the original system.  The inner configuration has
  * diagonal_scaling off.  Option and matrix validation (including the scale
  * factors) precede the zero right-hand side and initial-guess returns.
  * true_residual is always measured on A x = b.
@@ -143,9 +147,12 @@ SolverResult solve_scaled(const SparseMatrixView<Scalar>& A, const Scalar* b, Sc
     }
     SolverConfig inner_config = config;
     inner_config.diagonal_scaling = false;
+    const auto original_check = [&](const Scalar* candidate) {
+        return relative_true_residual(A, b, candidate, n);
+    };
     SolverResult result;
     if (!config.diagonal_scaling) {
-        result = solve_system(A, b, x, n, inner_config, inner);
+        result = solve_system(A, b, x, n, inner_config, inner, original_check);
     } else {
         const index_t* rp = A.row_ptr();
         const index_t* ci = A.col_idx();
@@ -192,7 +199,12 @@ SolverResult solve_scaled(const SparseMatrixView<Scalar>& A, const Scalar* b, Sc
             ys[i] = x[i] / static_cast<Scalar>(s[i]);
         });
         SparseMatrixView<Scalar> scaled(n, n, rp, ci, values.data());
-        result = solve_system(scaled, bs.data(), ys.data(), n, inner_config, inner);
+        std::vector<Scalar> original_candidate(n);
+        const auto check_scaled = [&](const Scalar* candidate) {
+            parallel_for(n, [&](index_t i) { original_candidate[i] = candidate[i] * s[i]; });
+            return original_check(original_candidate.data());
+        };
+        result = solve_system(scaled, bs.data(), ys.data(), n, inner_config, inner, check_scaled);
         parallel_for(n, [&](index_t i) {
             x[i] = ys[i] * static_cast<Scalar>(s[i]);
         });
@@ -204,13 +216,15 @@ SolverResult solve_scaled(const SparseMatrixView<Scalar>& A, const Scalar* b, Sc
 /// ICCG on the (already scaled) system with the configured IC ordering
 template<typename Scalar>
 SolverResult iccg_unscaled(const SparseMatrixView<Scalar>& A, const Scalar* b, Scalar* x,
-                           index_t size, const SolverConfig& config) {
+                           index_t size, const SolverConfig& config,
+                           const typename IterativeSolver<Scalar>::ResidualCheck& check) {
     ICPreconditioner<Scalar> precond(config.shift_parameter);
     precond.set_config(config);
     precond.setup(A);
 
     CGSolver<Scalar> solver;
     solver.set_config(config);
+    solver.set_residual_check(check);
 
     SolverResult result;
     if (precond.has_reordered_matrix()) {
@@ -226,6 +240,10 @@ SolverResult iccg_unscaled(const SparseMatrixView<Scalar>& A, const Scalar* b, S
 
         auto A_reord = precond.reordered_matrix_view();
         ICPrecondReorderedAdapter<Scalar> adapter(precond);
+        solver.set_residual_check([&](const Scalar* candidate) {
+            parallel_for(size, [&](index_t i) { x[i] = candidate[ord[i]]; });
+            return check(x);
+        });
         result = solver.solve(A_reord, b_reord.data(), x_reord.data(),
                               size, &adapter);
 
@@ -244,6 +262,10 @@ SolverResult iccg_unscaled(const SparseMatrixView<Scalar>& A, const Scalar* b, S
 
         auto A_rcm = precond.rcm_matrix_view();
         ICPrecondRCMABMCAdapter<Scalar> rcm_adapter(precond);
+        solver.set_residual_check([&](const Scalar* candidate) {
+            parallel_for(size, [&](index_t i) { x[i] = candidate[rcm_ord[i]]; });
+            return check(x);
+        });
         result = solver.solve(A_rcm, b_rcm.data(), x_rcm.data(),
                               size, &rcm_adapter);
 
@@ -261,21 +283,25 @@ SolverResult iccg_unscaled(const SparseMatrixView<Scalar>& A, const Scalar* b, S
 /// Unpreconditioned CG or COCR on the (already scaled) system
 template<typename Solver, typename Scalar>
 SolverResult krylov_unscaled(const SparseMatrixView<Scalar>& A, const Scalar* b, Scalar* x,
-                             index_t size, const SolverConfig& config) {
+                             index_t size, const SolverConfig& config,
+                           const typename IterativeSolver<Scalar>::ResidualCheck& check) {
     Solver solver;
     solver.set_config(config);
+    solver.set_residual_check(check);
     return solver.solve(A, b, x, size, nullptr);
 }
 
 /// IC preconditioned COCR on the (already scaled) system
 template<typename Scalar>
 SolverResult iccocr_unscaled(const SparseMatrixView<Scalar>& A, const Scalar* b, Scalar* x,
-                             index_t size, const SolverConfig& config) {
+                             index_t size, const SolverConfig& config,
+                           const typename IterativeSolver<Scalar>::ResidualCheck& check) {
     ICPreconditioner<Scalar> precond(config.shift_parameter);
     precond.set_config(config);
     precond.setup(A);
     COCRSolver<Scalar> solver;
     solver.set_config(config);
+    solver.set_residual_check(check);
     SolverResult result = solver.solve(A, b, x, size, &precond);
     result.actual_shift = precond.actual_shift();
     return result;
@@ -287,8 +313,8 @@ SolverResult iccocr_unscaled(const SparseMatrixView<Scalar>& A, const Scalar* b,
  * @brief Solve A x = b with IC preconditioned CG
  *
  * Defaults: diagonal scaling S A S, auto IC shift from 1.0 in steps of 0.01
- * (pivot test Re(d) < 1e-6 |a_ii|, limit 5), stop when the recursive relative
- * residual of the scaled system is below tolerance, stagnation stop after
+ * (pivot test Re(d) < 1e-6 |a_ii|, limit 5), verify the original-system residual
+ * when the recursive relative residual reaches tolerance, stagnation stop after
  * more than divergence_count iterations without progress, and the best
  * iterate (initial guess included) is returned.  x holds the initial guess.
  */
@@ -303,8 +329,8 @@ template<typename Scalar = double>
     if (config.conjugate) validate_hermitian(A);
     return detail::solve_scaled(A, b, x, size, config,
         [](const SparseMatrixView<Scalar>& M, const Scalar* rhs, Scalar* sol,
-           const SolverConfig& cfg) {
-            return detail::iccg_unscaled(M, rhs, sol, M.rows(), cfg);
+           const SolverConfig& cfg, const auto& check) {
+            return detail::iccg_unscaled(M, rhs, sol, M.rows(), cfg, check);
         });
 }
 
@@ -316,8 +342,8 @@ template<typename Scalar = double>
 ) {
     return detail::solve_scaled(A, b, x, size, config,
         [](const SparseMatrixView<Scalar>& M, const Scalar* rhs, Scalar* sol,
-           const SolverConfig& cfg) {
-            return detail::krylov_unscaled<CGSolver<Scalar>>(M, rhs, sol, M.rows(), cfg);
+           const SolverConfig& cfg, const auto& check) {
+            return detail::krylov_unscaled<CGSolver<Scalar>>(M, rhs, sol, M.rows(), cfg, check);
         });
 }
 
@@ -348,8 +374,8 @@ template<typename Scalar = double>
     detail::reject_conjugate(config, "COCR uses unconjugated products");
     return detail::solve_scaled(A, b, x, size, config,
         [](const SparseMatrixView<Scalar>& M, const Scalar* rhs, Scalar* sol,
-           const SolverConfig& cfg) {
-            return detail::iccocr_unscaled(M, rhs, sol, M.rows(), cfg);
+           const SolverConfig& cfg, const auto& check) {
+            return detail::iccocr_unscaled(M, rhs, sol, M.rows(), cfg, check);
         });
 }
 
@@ -362,8 +388,8 @@ template<typename Scalar = double>
     detail::reject_conjugate(config, "COCR uses unconjugated products");
     return detail::solve_scaled(A, b, x, size, config,
         [](const SparseMatrixView<Scalar>& M, const Scalar* rhs, Scalar* sol,
-           const SolverConfig& cfg) {
-            return detail::krylov_unscaled<COCRSolver<Scalar>>(M, rhs, sol, M.rows(), cfg);
+           const SolverConfig& cfg, const auto& check) {
+            return detail::krylov_unscaled<COCRSolver<Scalar>>(M, rhs, sol, M.rows(), cfg, check);
         });
 }
 
