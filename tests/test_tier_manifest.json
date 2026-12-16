@@ -46,6 +46,12 @@
       "tests/test_bem_loop_panel_impedance.py",
       "validation_test/bem/test_loop_extension_ring.py"
     ],
+    "src/radia/panels/calc_em_table.py": [
+      "tests/test_ih_em_table_inputs.py"
+    ],
+    "src/radia/runtime_provenance.py": [
+      "tests/test_ih_em_table_inputs.py"
+    ],
     "src/radia/panels/calc_inductance.py": [
       "tests/test_panel_esim_complete_state.py",
       "tests/test_bem_strong_panel_impedance.py",
@@ -834,6 +840,7 @@
         "tests/test_hysteresis_hdf5.py",
         "tests/test_ih_axisym_ht_transfer.py",
         "tests/test_ih_axisym_sibc.py",
+        "tests/test_ih_em_table_inputs.py",
         "tests/test_ih_fin_adaptive_admission.py",
         "tests/test_ih_fin_adoption_entry.py",
         "tests/test_ih_fin_peec_axisym_surrogate.py",
