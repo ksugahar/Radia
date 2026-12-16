@@ -12,11 +12,11 @@ description: Build Radia Python or standalone MATLAB MEX artifacts from the sele
   there (MATLAB-bundled nvcc 12.8: sm_80, sm_75 for its workstation GPU, and sm_100 compile-only before any GB200 run);
   small CPU/GPU result-agreement tests may run on that GPU in an isolated venv
   with the pinned pip NVIDIA CUDA 12.8 runtime, plus GPU-only tuning timings (variants of the same GPU route
-  against each other, never against CPU, never a speed claim or gate; FP64-bound conclusions are confirmed on
-  GB200). No scale runs there. Hosted CI builds and tests the Windows
-  (`windows-2022`) and manylinux x86_64 CPU wheels. GPU development and validation run
-  on the supercomputer's GB200 nodes outside CI (see `linux-gpu-build`,
-  `flow2-build`). There is no Windows GPU distribution and the CUDA MEX
+  against each other, never against CPU; radia-gpu release notes may show them). No scale runs there.
+  Hosted CI builds and tests the Windows (`windows-2022`) and manylinux x86_64 CPU wheels. Since
+  2026-12-16 radia-gpu ships Windows x86_64 GPU wheels (sm_75-sm_120 + PTX) qualified by CPU/GPU
+  agreement on the build host's workstation GPU; GB200 runs (`linux-gpu-build`, `flow2-build`) are
+  suspended and no longer gate radia-gpu. The CUDA MEX
   release build is paused; the build host builds the CUDA MEX for its
   workstation GPU only for small CPU/GPU agreement tests (never released). Transfer reviewed source to an isolated checkout; recover
   artifacts/provenance to durable storage; never replace user runtimes.

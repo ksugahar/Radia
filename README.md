@@ -455,7 +455,8 @@ are released independently.
 
 The Windows and manylinux x86_64 Radia wheels provide CPU execution through
 pybind11 and NGSolve. The separate radia-gpu distribution uses Radia's
-published extension interface and follows Radia after validation on GB200.
+published extension interface and follows Radia after CPU/GPU agreement on a
+workstation GPU.
 CPU changes release through Radia first. The CPU route remains the GPU
 agreement reference.
 See [CPU CI and GPU validation](docs/operations/ci-gpu-topology.md).
