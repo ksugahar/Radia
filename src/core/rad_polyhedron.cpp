@@ -18,6 +18,7 @@
 #include "rad_serialization.h"
 #include "rad_polyhedron.h"
 #include "rad_classic_hexahedron_kernel.h"
+#include "rad_classic_far_box.h"
 #include "rad_classic_current_face_kernel.h"
 #include <array>
 #include <cstdlib>    // std::getenv
@@ -1204,6 +1205,7 @@ void radTPolyhedron::B_comp_hexahedron_FaceCharge(radTField* FieldPtr)
 	// Use fixed-size array to avoid heap allocation (better for OpenMP)
 	std::array<std::array<TVector3d, 4>, 8> faceVertices;  // Max 8 faces
 	int nFaces = (AmOfFaces <= 8) ? AmOfFaces : 8;
+    bool all_quadrilateral = true;
 	for(int i = 0; i < nFaces; i++)
 	{
 		// Use const reference to avoid radTHandle copy (which modifies reference count)
@@ -1225,6 +1227,7 @@ void radTPolyhedron::B_comp_hexahedron_FaceCharge(radTField* FieldPtr)
 
 		// Get 2D vertices from polygon and transform to global 3D
 		const radTVect2dVect& verts2d = pgn->EdgePointsVector;
+		if(verts2d.size() != 4) all_quadrilateral = false;
 		if(verts2d.size() < 4) continue;  // Need 4 vertices for quad face
 
 		// Transform each vertex: local 2D (x, y, CoordZ) -> global 3D
@@ -1289,6 +1292,18 @@ void radTPolyhedron::B_comp_hexahedron_FaceCharge(radTField* FieldPtr)
 		for(int i = 0; i < nFaces && sigmaIsZero; i++)
 			if(Sigma[i] != 0.) sigmaIsZero = false;
 		const bool magnIsNotZero = Magn.x != 0. || Magn.y != 0. || Magn.z != 0.;
+
+        TVector3d far_field;
+        if(sigmaIsZero && magnIsNotZero && nFaces == 6 && all_quadrilateral &&
+           !RadIMAFieldContext::IsActive() && (FldKey.H_ || FldKey.B_) &&
+           !FldKey.M_ && !FldKey.A_ && !FldKey.Phi_ &&
+           rad_classic_field::EvaluateFarMagnet(
+               faceVertices, CentrPoint, obsPoint, Magn, far_field))
+        {
+            if(FldKey.H_) FieldPtr->H += far_field;
+            if(FldKey.B_) FieldPtr->B += far_field;
+            return;
+        }
 
 		const auto H_total = rad_classic_field::HexahedronH(
 			faceVertices, CentrPoint, Magn, Sigma, nFaces, obsPoint,

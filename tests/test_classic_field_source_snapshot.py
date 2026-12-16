@@ -143,3 +143,15 @@ def test_classic_fields_near_edges_and_corners(exact_geometry):
         actual = radia.Field(source, "H", point)
         np.testing.assert_allclose(actual, expected, rtol=2e-12, atol=0.)
         _bits_equal(radia.ExportFieldSources(source).Evaluate("H", point), actual)
+
+
+def test_far_current_bar_extended_corner_line(exact_geometry):
+    """Guards: far B/H selection and bitwise replay at an extended corner line.
+    Assumes: the 40-digit rectangle-potential oracle in validation_test/field.
+    """
+    source = radia.BoxCurrent([0., 0., 0.], [.02, .002, .002], [3e6, -2e6, 5e6])
+    point = [3.01, .0010001, .0010002]
+    oracle = [-1.6343454480148714e-06, .003512652116830177, .0014060414540008797]
+    field = radia.Field(source, "H", point)
+    assert np.linalg.norm(field-oracle) <= 4.3e-13, (field, oracle)
+    _bits_equal(radia.ExportFieldSources(source).Evaluate("H", point), field)

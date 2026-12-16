@@ -5496,6 +5496,13 @@ PYBIND11_MODULE(_radia_pybind, m) {
               - Shape (3,): single point evaluation
               - Shape (N, 3): batch evaluation (TaskManager-parallelized)
 
+              Distant B/H pairs for rectangular magnets and current blocks use
+              fixed Gauss equivalent sources where the point count is economical.
+              The per-source truncation target is 1e-10 times the leading-order
+              field scale without its angular factor, |M| V/(4*pi*r^3) for a
+              magnet and |J| V/(4*pi*r^2) for a current block. Near a source's field null,
+              error relative to the local field magnitude can exceed 1e-10.
+
               Args:
                   obj: Object handle
                   field_type: "b", "h", "a", "phi", "m", "bx", "by", "bz", etc.

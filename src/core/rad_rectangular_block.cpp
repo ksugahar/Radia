@@ -26,6 +26,7 @@
 
 #include "rad_rectangular_block.h"
 #include "rad_classic_current_block_kernel.h"
+#include "rad_classic_far_box.h"
 #include "rad_group.h"
 #include "rad_application.h"
 #include "rad_geometry_3d_aux.h"
@@ -67,12 +68,25 @@ void radTRecCur::B_comp_with_repair(
     const auto& p = FieldPtr->P;
     const auto& center = CentrPoint;
     const auto& dimensions = Dimensions;
+    const auto& key = FieldPtr->FieldKey;
+    const bool has_current = J.x!=0. || J.y!=0. || J.z!=0.;
+    if((key.B_ || key.H_) && !key.A_ && !key.Phi_ && !key.PreRelax_ && has_current) {
+        using rad_classic_field::Vec3;
+        constexpr std::array<Vec3,3> axes{{{1.,0.,0.},{0.,1.,0.},{0.,0.,1.}}};
+        Vec3 far_field{};
+        if(rad_classic_field::EvaluateFarBox<false>(
+               {p.x-center.x,p.y-center.y,p.z-center.z}, axes,
+               {.5*dimensions.x,.5*dimensions.y,.5*dimensions.z}, {J.x,J.y,J.z}, far_field)) {
+            const TVector3d contribution(far_field.x,far_field.y,far_field.z);
+            if(key.B_) FieldPtr->B += contribution;
+            if(key.H_) FieldPtr->H += contribution;
+            return;
+        }
+    }
     const auto corners = rad_classic_field::CurrentBlockCorners(
         {p.x,p.y,p.z}, {center.x,center.y,center.z},
         {dimensions.x,dimensions.y,dimensions.z}, repair);
     const auto [x0,x1,y0,y1,z0,z1] = corners;
-    const bool has_current = J.x!=0. || J.y!=0. || J.z!=0.;
-    const auto& key = FieldPtr->FieldKey;
     if(key.J_ && has_current && x0*x1<0 && y0*y1<0 && z0*z1<0) FieldPtr->J += J;
     if(!key.B_ && !key.H_ && !key.A_ && !key.Phi_ && !key.PreRelax_) return;
     if(!key.A_ && !key.Phi_ && !has_current) return;

@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <stdexcept>
+#include "rad_classic_bernstein.h"
 
 #ifdef __CUDACC__
 #define RAD_ARC_HD __host__ __device__
@@ -297,9 +298,9 @@ RAD_ARC_HD inline int FarPieceOrder(double r, double z, double ri, double ro, do
     const double half = ro * (hi - lo) / 2;
     if (!(half > 0.) || !(d2 > 0.)) return 0;
     const double t = std::sqrt(d2) / half;
-    const double rho = t + std::sqrt(1. + t * t);
-    const int n = int(std::ceil(std::log(64. / 1.e-10) / (2. * std::log(rho))));
-    return (n <= 16) ? Maximum(n, 2) : 0;
+    const int n = rad_classic_field::BernsteinOrder(
+        t, rad_classic_field::BernsteinLogTarget(64.,1.e-10),16);
+    return n ? Maximum(n, 2) : 0;
 }
 
 template<class F> RAD_ARC_HD Vec GaussFixed(const F& f, double lo, double hi, int n)
