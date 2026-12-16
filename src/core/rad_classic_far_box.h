@@ -9,7 +9,7 @@
 namespace rad_classic_field {
 
 inline constexpr double FarMagnetDistanceRatio = 32.;
-inline constexpr double FarCurrentDistanceRatio = 24.;
+inline constexpr double FarCurrentDistanceRatio = 20.;
 inline constexpr double FarBoxTolerance = 1.e-10;
 // Fitted in units of the leading-order source amplitude. The original fit
 // used a different error normalization and underestimated some magnet cases.
