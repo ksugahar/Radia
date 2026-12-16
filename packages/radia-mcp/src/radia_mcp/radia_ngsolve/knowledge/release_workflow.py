@@ -46,17 +46,19 @@ The Radia publication workflow verifies both hosted receipts and wheel hashes fo
 |---|---|---|---|
 | Windows CPU | github-hosted-windows | hosted Windows | Required. The `windows-2022` wheel must pass its suite and every adopted case. |
 | Linux CPU | github-hosted-linux | hosted Linux | Required. The manylinux x86_64 wheel must pass its suite and every adopted case. |
-| radia-gpu | lab GB200 | lab GB200 | Paused (user 2026-12-16). When resumed: separate from CPU, release after radia, with a passing GB200 run and a same-job Grace 16-core speed reference. |
+| radia-gpu | build host | build-host workstation GPU | Separate from CPU, released after radia with passing CPU/GPU agreement at its SHA (user 2026-12-16; no GB200 gate). Windows x86_64 wheels target sm_75 to sm_120 plus PTX; only sm_75 is tested, and the release notes say so. |
 
-The build host handles CPU development, pre-push checks and optional GPU
-agreement CI. MATLAB-bundled nvcc 12.8 compiles for compute capabilities 7.5,
-8.0 and 10.0. The workstation runs small isolated agreement tests and GB200
-runs the 10.0 target. Linux x86 CPU checks use the x86 partition. A GB200 speed
-claim compares the GPU with 16 Grace CPU cores on the same node, inputs and job.
+The build host handles CPU development, pre-push checks, GPU agreement CI and
+the radia-gpu release check on its workstation GPU (sm_75). MATLAB-bundled
+nvcc 12.8 builds the GPU wheels for sm_75 to sm_120 plus PTX. Release notes may
+compare GPU variants against each other on the workstation GPU, never against
+the CPU. New CUDA work is only the radia.Field route with opt-in FP32
+(|H_gpu - H_ref| <= 1e-5 sum_s |H_s| against the CPU FP64 oracle). Linux x86
+CPU checks use the x86 partition. GB200 runs are suspended.
 
 Publication uses both accepted CPU wheels unchanged. Changed bytes require new
 receipts. Release radia-simulink (CPU) after radia; it does not wait for
-radia-gpu. radia-gpu is paused; when resumed, publish it through GitHub Releases
+radia-gpu. Publish radia-gpu through GitHub Releases
 and the lab folder. GPU builds use the published CPU
 extension interface. Release prerequisite CPU changes through radia first.
 Use the CPU route as the GPU agreement oracle. After a runtime failure,

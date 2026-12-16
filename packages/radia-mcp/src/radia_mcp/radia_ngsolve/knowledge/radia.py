@@ -2726,9 +2726,10 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File Build.ps1 -AxiFemOnly
 
 On the Windows build host, use MATLAB-bundled nvcc 12.8 for CUDA compile checks
 and run small Python CPU/GPU agreement on the workstation GPU in an isolated
-environment. The optional GPU agreement CI lane runs on that host. Validate
-Python GPU on GB200 outside CI. Compare end-to-end speed with 16 Grace CPU
-cores on the same GB200 node, with identical inputs in the same job. Run Linux
+environment. The optional GPU agreement CI lane runs on that host, and the
+same CPU/GPU agreement at the package SHA qualifies a radia-gpu release. New
+CUDA work is only the radia.Field route: opt-in FP32 with
+|H_gpu - H_ref| <= 1e-5 sum_s |H_s| against the CPU FP64 oracle. Run Linux
 x86 CPU checks on the x86 partition. Simulink CPU MEX work follows in its own
 phase on the build host. The CUDA MEX build is paused for releases.
 
@@ -2767,8 +2768,9 @@ CPU wheel lanes at the same main SHA with `run_adopted_validation=true`.
 Freeze the candidate SHA and dependencies. Both hosted CPU wheels, Windows
 and manylinux x86_64, must pass their suites and every adopted case.
 Use `release.yml` to verify both run IDs and SHA-256 digests. The CPU wheels exclude CUDA.
-Release radia-gpu after radia once GB200 passes at the GPU package SHA, then
-release radia-simulink. The manifest binds submitted
+Release radia-gpu after radia once workstation-GPU CPU/GPU agreement passes at
+the GPU package SHA (no GB200 gate). radia-simulink (CPU) follows radia and does
+not wait for radia-gpu. The manifest binds submitted
 receipts to that SHA and the verified artifacts. The independent release owner
 checks the evidence before publication. Simulink follows its own package gate.
 
