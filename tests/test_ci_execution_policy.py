@@ -306,8 +306,11 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
     assert ("a distribution is released when its exact Windows and manylinux x86_64 CPU wheels, "
             "built by hosted CI at the candidate SHA, pass their suites and every adopted validation case "
             "passes on them; release when changes accumulate") in normalized
-    assert "`radia-gpu` is released after `radia` only with a passing GB200 run at its SHA" in normalized
-    assert "There is no Windows GPU distribution" in normalized
+    assert ("`radia-gpu` is released after `radia` with passing CPU/GPU agreement on the build host's "
+            "workstation GPU at its SHA") in normalized
+    assert "the GB200 gate is dropped" in normalized
+    assert "There is no Windows GPU distribution" not in normalized
+    assert "`radia-gpu` ships Windows x86_64 GPU wheels" in normalized
     # Hosts appear by role only; the role-to-host map is private configuration.
     assert ("Deployment follows release: radia is never an editable install; the build host runs a "
             "non-editable wheel rebuilt automatically from `main`") in normalized
@@ -364,7 +367,7 @@ def test_policy_twins_define_the_same_compute_host_routing():
             "(PBS, outside CI") in normalized
     assert "Build owns CI/formal artifacts" not in normalized
     assert "validation host" not in normalized
-    assert "GPU speed bar (user 2026-12-10): the Grace CPU of the same GB200 node, 16 cores, on the same inputs and in the same job." in normalized
+    assert "GPU speed bar (user 2026-12-10): the Grace CPU of the same GB200 node, 16 cores, on the same inputs and in the same job (no release condition since 2026-12-16)." in normalized
     assert "including matrix build and transfers" in normalized
     assert "Timings are diagnostic" in normalized
     assert "one heavy job at a time" in normalized.lower()

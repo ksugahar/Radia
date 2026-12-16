@@ -7,8 +7,9 @@ description: Prepare, verify, and hand off CPU and Python GPU release artifacts 
 
 Qualify the Windows and manylinux x86_64 CPU wheels from one main SHA.
 Release when changes accumulate. The CPU wheels exclude CUDA. Release
-radia-gpu after radia, with a passing lab GB200 run at its own SHA, then
-release radia-simulink. GPU builds use the published CPU extension interface.
+radia-simulink (CPU) after radia; it does not wait for radia-gpu. Release
+radia-gpu after radia with passing CPU/GPU agreement on the build host's
+workstation GPU at its own SHA (the GB200 gate is dropped). GPU builds use the published CPU extension interface.
 Release any prerequisite CPU changes through Radia first and use the CPU
 implementation as the GPU agreement reference.
 
@@ -20,11 +21,12 @@ implementation as the GPU agreement reference.
 | 3 | Release owner's check | Verify that every receipt and both wheels to publish belong to the frozen SHA (recomputed hashes). |
 | 4 | Assigned release owner | Verify the evidence against the publication scope. Publish and distribute the accepted artifacts under each package's release workflow. |
 
-Resolve the machine mapping privately. The build host stops at CPU candidate
-preparation and runs CUDA compile checks and small agreement tests only; release
-GPU execution happens only on GB200 (lab, outside CI). Deployment runtimes take verified wheels only.
+Resolve the machine mapping privately. The build host prepares CPU candidates,
+runs CUDA compile checks and the CPU/GPU agreement that qualifies radia-gpu on
+its workstation GPU. Deployment runtimes take verified wheels only.
 The release requires both hosted CPU receipts for the frozen SHA.
-For the separate GPU release, use Grace 16 cores on the same GB200 node and job as the speed reference.
+radia-gpu release notes may show workstation-GPU timings of GPU variants against
+each other, with hardware and conditions recorded; never against the CPU.
 
 ## Acceptance and handoff
 

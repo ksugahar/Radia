@@ -8,16 +8,17 @@ compiler version in the Actions job summary.
 | --- | --- |
 | Python CPU development and focused checks | Windows build host |
 | Windows CPU wheel, native tests and release suite | GitHub-hosted Windows |
-| CUDA compile checks and small CPU/GPU agreement | Windows build host, including the optional GPU agreement CI lane |
-| Linux x86 CPU checks | Supercomputer x86 CPU partition, outside CI |
-| Linux GPU development, validation and timing | Supercomputer GB200 partition, outside CI |
+| CUDA compile checks, CPU/GPU agreement and radia-gpu qualification | Windows build host workstation GPU, including the GPU agreement CI lane |
+| Linux x86 CPU checks | GitHub-hosted manylinux CI |
+| Linux GPU development, validation and timing | Supercomputer GB200 partition, outside CI (suspended) |
 
 The Windows job links the workstation target and runs small agreement cases. It starts on main pushes that touch CUDA agreement inputs or by manual dispatch.
-The data-center and GB200 targets are compile-only. Windows wheels carry the CPU payload.
-The GPU speed comparison uses 16 Grace CPU cores on the same GB200 node,
-with identical inputs and both routes measured in one job.
+The data-center and GB200 targets are compile-only. radia-gpu release notes may
+show workstation-GPU timings of GPU variants against each other; GPU speed is
+never compared with the CPU there.
 Cubit-dependent converter checks run before converter pushes on the licensed
 build host.
 
-Simulink hosted CI runs Python contracts. CPU MEX qualification and toolbox
-publication wait for the Simulink phase. The CUDA MEX release route is paused; the build host runs only small CUDA MEX agreement tests.
+Simulink hosted CI runs Python contracts. The CPU MEX toolbox is qualified in
+the build host's MATLAB against the published radia wheel and released as a
+GitHub Release. The CUDA MEX release route is paused; the build host runs only small CUDA MEX agreement tests.
