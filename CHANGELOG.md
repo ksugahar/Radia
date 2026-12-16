@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The CPU HDiv evaluator reports undefined quadratic face gradients and non-cancelling charged edges and vertices with the source index and target.
+
 - Induction-heating panels record Radia runtime provenance and report excitation as 0-peak. The inductance panel requires PEEC proximity convergence by default and omits the linear skin-depth diagnostic for ESIM.
 - EM tables support cylindrical cells, explicit temperature grids and tabulated B-H temperature factors.
 
