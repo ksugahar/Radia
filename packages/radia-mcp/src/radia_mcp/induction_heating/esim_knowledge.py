@@ -472,7 +472,6 @@ emit JSON to stdout.  ESIM-specific fields:
   "esim_history": [...],         # per-iter snapshots (see below)
   "Z_s_wp_real": float,          # final Re(Z_s), scalar or mean (per-element)
   "Z_s_wp_imag": float,          # final Im(Z_s)
-  "skin_depth_wp_mm": float,     # delta for the linear-mu limit (diagnostic)
 
 ## Scalar Karl history entry
 
@@ -534,8 +533,8 @@ Before suspecting ESIM:
 1. Run with `--impedance-model sibc` (linear) first.  Same workflow,
    no BH file.  If linear works and ESIM doesn't, the BH file or
    --half-thickness is wrong.
-2. Check `skin_depth_wp_mm` in the output.  Should be << workpiece
-   thickness for SIBC to apply.
+2. Check the linear SIBC run's `skin_depth_wp_mm` (from --mu-r; ESIM
+   results omit it).  Should be << workpiece thickness for SIBC to apply.
 3. Check `H_t_rms_A_per_m`.  If much smaller than the BH knee
    (e.g. 100 A/m for steel), linear SIBC is enough -- ESIM is
    over-engineered.
@@ -776,7 +775,7 @@ global variable or a per-step Simulink input.
 ## Step 1: build the table -- calc_em_table.py
 
 Solves the 1-D ESIM cell problem at each node of a log-spaced |H_t|
-grid x linear T grid, writes a .npz:
+grid x T grid, writes a .npz:
 
     python calc_em_table.py \\
         --material steel --frequency 50e3 \\
@@ -795,12 +794,24 @@ T-dependence flags (both OPT-IN; honest-uncertainty stance):
                         clamped [0,1], so mu_r -> 1 at/above Tc.
                         Default 0 = BH T-invariant.
   --curie-exp beta      collapse exponent (default 0.5).
+  --f-T-curve FILE      tabulated [T_celsius, f] pairs (headerless CSV or
+                        JSON) scaling the MAGNETIC part of B-H; linear
+                        interpolation, grid outside its range is an
+                        error.  Exclusive with --curie-temp.  f = 1 must
+                        sit at the B-H measurement temperature.
+  --T-grid T1 T2 ... /  explicit, strictly increasing T grid (>= 2 nodes)
+  --T-grid-file FILE    replacing --T-grid-min/max/--n-T; put material
+                        curve breakpoints on it.
+  --cell-radius-m R     solid cylinder in an axial field (linear: Bessel;
+                        nonlinear: radial B-H cell).  Default is planar.
+
+Every cell solve must converge; a nonconverged cell raises.
 
 These are USER-CHOSEN functional forms (CSV curve, (Tc, beta)) --
 T-dependent data is inherently uncertain, so it is supplied + clamped +
 recorded in the table meta, never hardcoded false certainty (CLAUDE.md
 "T-dependence: functionalize ...").  T-dependent BH SHAPE beyond the
-Curie mu-collapse is a known gap.
+Curie mu-collapse (or the --f-T-curve factor) is a known gap.
 
 .npz schema: H_grid, T_grid, Zs_re, Zs_im, q_surf (= 0.5 Re(Z_s) |H_t|^2),
 meta (material, frequency, sigma_T_curve, curie_temp, curie_exp, ...).
