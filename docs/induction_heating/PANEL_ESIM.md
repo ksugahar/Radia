@@ -1,5 +1,42 @@
 # ESIM induction heating
 
+## Panel inputs and result diagnostics
+
+`calc_inductance.py --current` takes the 0-peak terminal current amplitude in
+amperes. The result records it as `current_0_peak_A`. PEEC proximity must
+converge by default. Use `--accept-unconverged-peec-proximity` to retain a
+diagnostic result after a warning. When proximity runs, the JSON records
+`peec_proximity_converged`, `peec_proximity_iterations` and
+`peec_proximity_final_residual`. The residual is the relative fixed-point
+defect in filament impedance at the reported iterate.
+
+`skin_depth_wp_mm` describes the linear workpiece SIBC, where it comes from
+`--mu-r`. ESIM results omit it because the B-H law changes the effective
+permeability with field amplitude. The specified-panel SIBC route reports null.
+
+The result JSON from `calc_inductance.py`, `calc_em_table.py` and
+`calc_heat.py` includes the imported Radia path and version, the SHA-256
+of the wheel recorded at installation or of the loaded Radia extension,
+and the source commit when recorded by the runtime.
+
+## EM table geometry and temperature inputs
+
+Pass `--cell-radius-m` to model a solid cylinder in an axial surface field.
+The linear cylinder uses the Bessel solution. The nonlinear cylinder uses
+the radial B-H cell solver. The default geometry is planar.
+
+Pass `--T-grid 20 26 40 65` or use `--T-grid-file` with a one-column CSV
+or JSON number array. This grid replaces the uniform grid and must have
+at least two strictly increasing temperatures in degrees Celsius. Include
+breakpoints from material curves when they should be explicit table nodes.
+
+Use `--f-T-curve` with a headerless CSV or a JSON array of
+`[T_celsius, f]` pairs to scale the magnetic part of B-H. The temperatures
+must increase and each factor must be nonnegative. Interpolation is linear
+and a grid outside the curve's temperature range is an error. The B-H
+measurement temperature and the temperature where f(T) is normalized to
+1 must match. Use either the factor table or `--curie-temp`.
+
 ## Rotating workpieces of revolution
 
 Use `python -m radia.panels.calc_ih case.json` for the regular PEEC窶摘SIM
@@ -75,7 +112,7 @@ uses the undamped constitutive mismatch; small relaxation alone cannot make
 it pass. Unconverged cells or outer iterations fail before exporting heat.
 Negative resistance and nonfinite impedances are rejected.
 
-Local heat is `q = Re(Zs) |Ht|^2 / 2` for peak phasors. It is projected to a
+Local heat is `q = Re(Zs) |Ht|^2 / 2` for 0-peak phasors. It is projected to a
 positive lumped P1 field for the existing thermal handoff, preserving its
 integrated power. Reaction includes the bilinear electric term
 `phi_inc.T K_Z phi / (i omega I^2)` without conjugation. The independent

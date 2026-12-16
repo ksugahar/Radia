@@ -9,7 +9,7 @@ remains selectable. Both require final direct certification on every panel.
 This is a **frozen constitutive response at the assembly reference current**.
 The outer nonlinear solve runs at explicit geometry update or initialization;
 it never runs at each simulation step. The native input `current_A` is the
-peak phasor amplitude/envelope, not instantaneous samples of a carrier sine.
+0-peak phasor amplitude/envelope, not instantaneous samples of a carrier sine.
 The reference phase is zero radians; frequency is the Geometry Update frequency.
 The converged panel impedance stays fixed while native fields scale with the
 current amplitude and heat scales with its square. This does not reproduce

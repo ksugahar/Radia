@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Induction-heating panels record Radia runtime provenance and report excitation as 0-peak. The inductance panel requires PEEC proximity convergence by default and omits the linear skin-depth diagnostic for ESIM.
+- EM tables support cylindrical cells, explicit temperature grids and tabulated B-H temperature factors.
+
 - Fixed NaN fields from quadratic HDiv face charges at exactly coplanar interior targets by using the average of the two one-sided limits.
 
 - Added immutable snapshots and exact CPU replay for classic B/H field sources, including magnetized hexahedra and volume and filament coils.

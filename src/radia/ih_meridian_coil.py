@@ -38,6 +38,7 @@ def _coil_identity(args, cad):
                peec_proximity, calc_inductance)
     return _cache_key(
         cad=hashlib.sha256(cad).hexdigest(), controls={name: getattr(args, name) for name in controls},
+        accept_unconverged_peec_proximity=getattr(args, "accept_unconverged_peec_proximity", False),
         software=[np.__version__, scipy.__version__, netgen.__version__, ngsolve.__version__],
         implementation=_digest(__file__),
         sources=[_digest(module.__file__) for module in modules])

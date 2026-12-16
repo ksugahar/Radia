@@ -111,6 +111,20 @@ def test_strong_output_uses_port_reaction_and_coil_loss_change(monkeypatch):
     assert out["delta_R_mOhm"] != pytest.approx(2*out["P_wp_W"]*1000)
     assert out["port_power_W"] == pytest.approx(out["body_reaction_power_W"]+out["coil_loss_W"])
 
+    assert out["skin_depth_wp_mm"] == 1.
+    strong.update(dict.fromkeys((
+        "esim_iterations", "esim_converged", "esim_fixed_point_relative_error",
+        "esim_history", "esim_inner_history", "esim_inner_iterations_total",
+        "esim_inner_tolerance", "esim_tolerance", "esim_seed_Z_real",
+        "esim_seed_Z_imag", "esim_field_scale", "esim_anderson_m",
+        "esim_panel_evaluation", "port_quantity_kind",
+    )))
+    es = ci._assemble_strong_output(
+        SimpleNamespace(current=1., coil_solver="peec", impedance_model="esim"),
+        {"source_type": "filament"}, strong,
+    )
+    assert "skin_depth_wp_mm" not in es
+
 
 @pytest.mark.parametrize("coil_model", ["ideal-surface", "resistive-filaments"])
 def test_coupled_iteration_matches_independent_three_loop_circuit(coil_model):

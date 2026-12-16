@@ -222,6 +222,13 @@ def SolveProximityIterative(
     self_delta = n_peri * dZ_per_m * L_fil
     Zs_fil = self_delta.astype(complex)
 
+    if max_iter < 1:
+        raise ValueError("PEEC proximity max_iter must be positive")
+    if not np.isfinite(tol) or tol <= 0.0:
+        raise ValueError("PEEC proximity tolerance must be finite and positive")
+    if not 0.0 < relax <= 1.0:
+        raise ValueError("PEEC proximity relaxation must be in (0, 1]")
+
     history = []
     converged = False
     I_floor = abs(I_port) / (10.0 * K)   # protect against |I_k| → 0
@@ -279,15 +286,13 @@ def SolveProximityIterative(
             print(f"  iter {it:2d}: R={R_now*1e3:.4f} mΩ, "
                   f"||ΔZ||/||Z||={diff_norm:.4f}, "
                   f"max|H_prox|={H_mag2_prox.max()**0.5:.2f} A/m")
-        if diff_norm < tol:
-            Zs_fil = Zs_new
-            converged = True
+        converged = bool(diff_norm < tol)
+        if converged or it + 1 == max_iter:
             break
         Zs_fil = (1.0 - relax) * Zs_fil + relax * Zs_new
 
-    # Final consistent solve
-    I_fil, V_port = SolveLoopBundle(
-        R_f, L_f, frequency, I_port=I_port, Zs_fil=Zs_fil)
+    # Return the last evaluated iterate. Its currents and residual refer to
+    # the same Zs, including when the requested iteration budget is exhausted.
     Z_coil = V_port / I_port
     L_coil = float(Z_coil.imag / omega)
     R_coil = float(Z_coil.real)
