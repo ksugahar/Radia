@@ -2039,9 +2039,8 @@ RAD_FIELD_KERNEL static void edge_Jmoments(const double A[3], const double B[3],
 // quotient is 0/0 when an observation lies in the panel plane but outside the
 // triangle, even though the physical field is smooth there.  In two
 // dimensions, div_{r'}((r'-p)/|r'-p|^3)=-1/|r'-p|^3, so the finite limit is a
-// sum of elementary edge integrals.  Points on/in the triangle deliberately
-// stay on the ordinary one-sided path because their surface field is singular
-// or discontinuous.
+// sum of elementary edge integrals.  The unscaled moment diverges on the
+// triangle, so this helper supplies only the exterior limit.
 RAD_FIELD_KERNEL static bool coplanar_outside_inverse_cube_moment(
     const double V[3][3], const double r[3], double& moment)
 {
@@ -2198,13 +2197,8 @@ RAD_FIELD_KERNEL void QuadTriFieldBasis(const double V[3][3], const double r[3],
     double h=0; { double d[3]; for(int k=0;k<3;k++) d[k]=r[k]-V[0][k]; h=v3dot(d,n); }
     double r_p[3]; for (int k=0;k<3;k++) r_p[k]=r[k]-h*n[k];
     double cen[3]={0,0,0}; for (int j=0;j<3;j++) for(int k=0;k<3;k++) cen[k]+=V[j][k]/3.0;
-    double Fc[3]; TriField(V,r,Fc);
     double I0=TriPotential(V,r);
     double M1[3]; TriMoment1(V,r,M1);
-    double J3_0=0.0;
-    const bool coplanar_outside=
-        coplanar_outside_inverse_cube_moment(V,r,J3_0);
-    if(!coplanar_outside)J3_0=v3dot(n,Fc)/h;                    // INT_T 1/R^3
     double intxi1[3]={0,0,0};                                  // INT_T xi/R^3
     double xixi[3][3];                                         // INT_T xi(x)xi/R^3 = P I0 - SUM (Gxi)(x)m
     for (int a=0;a<3;a++) for (int b=0;b<3;b++) xixi[a][b]=((a==b?1.0:0.0)-n[a]*n[b])*I0;
@@ -2236,18 +2230,12 @@ RAD_FIELD_KERNEL void QuadTriFieldBasis(const double V[3][3], const double r[3],
         for(int index=0;index<10;++index)
             for(int k=0;k<3;++k)out[index][k]+=m[k]*edge_basis[index];
     }
-    double J3_1[3]; for (int k=0;k<3;k++) J3_1[k]=intxi1[k]+r_p[k]*J3_0;          // INT_T r'/R^3
-    double J3_2[3][3];                                                            // INT_T r'(x)r'/R^3
-    for (int a=0;a<3;a++) for (int b=0;b<3;b++)
-        J3_2[a][b]=xixi[a][b] + r_p[a]*intxi1[b] + intxi1[a]*r_p[b] + r_p[a]*r_p[b]*J3_0;
-    // Interior derivative and normal terms, again one column per physical
-    // monomial coefficient.
+    // Tangential contribution from the derivative of the charge polynomial.
     for(int axis=0;axis<3;++axis){
         const int index=PotentialMomentIndex(axis==0,axis==1,axis==2);
         for(int k=0;k<3;++k){
             const double projected=(k==axis?1.0:0.0)-n[k]*n[axis];
             out[index][k]-=projected*I0;
-            out[index][k]+=n[k]*h*J3_1[axis];
         }
     }
     for(int a=0;a<3;++a)for(int b=a;b<3;++b){
@@ -2261,10 +2249,32 @@ RAD_FIELD_KERNEL void QuadTriFieldBasis(const double V[3][3], const double r[3],
                 derivative=((k==a?1.0:0.0)-n[k]*n[a])*M1[b]
                           +((k==b?1.0:0.0)-n[k]*n[b])*M1[a];
             out[index][k]-=derivative;
-            const double j2=a==b?J3_2[a][a]
-                :0.5*(J3_2[a][b]+J3_2[b][a]);
-            out[index][k]+=n[k]*h*j2;
         }
+    }
+    // Each inverse-cube moment enters the field multiplied by h. At
+    // h == 0 on the triangle, the two one-sided normal terms have opposite
+    // limits, so their average contributes zero. Keep the tangential field
+    // and avoid forming the undefined unscaled moment at that target.
+    double J3_0=0.0;
+    if(!coplanar_outside_inverse_cube_moment(V,r,J3_0)){
+        if(h==0.0)return;
+        double Fc[3]; TriField(V,r,Fc);
+        J3_0=v3dot(n,Fc)/h;
+    }
+    double J3_1[3]; for (int k=0;k<3;k++) J3_1[k]=intxi1[k]+r_p[k]*J3_0;          // INT_T r'/R^3
+    double J3_2[3][3];                                                            // INT_T r'(x)r'/R^3
+    for (int a=0;a<3;a++) for (int b=0;b<3;b++)
+        J3_2[a][b]=xixi[a][b] + r_p[a]*intxi1[b] + intxi1[a]*r_p[b] + r_p[a]*r_p[b]*J3_0;
+    for(int axis=0;axis<3;++axis){
+        const int index=PotentialMomentIndex(axis==0,axis==1,axis==2);
+        for(int k=0;k<3;++k)out[index][k]+=n[k]*h*J3_1[axis];
+    }
+    for(int a=0;a<3;++a)for(int b=a;b<3;++b){
+        int exponent[3]={0,0,0};++exponent[a];++exponent[b];
+        const int index=PotentialMomentIndex(exponent[0],exponent[1],exponent[2]);
+        const double j2=a==b?J3_2[a][a]
+            :0.5*(J3_2[a][b]+J3_2[b][a]);
+        for(int k=0;k<3;++k)out[index][k]+=n[k]*h*j2;
     }
     for(int k=0;k<3;++k)out[0][k]+=n[k]*h*J3_0;
 }
