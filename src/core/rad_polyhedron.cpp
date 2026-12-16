@@ -2440,6 +2440,16 @@ void radTPolyhedron::B_comp_frM(radTField* FieldPtr)
         if(!mRealFaceNV.empty() && mRealFaceNV.front() > 0 && !mRealFaceVerts.empty()) {
             const Vec3 corner = local(mRealFaceVerts.front());
             lower_radius2 = FarDot(corner,corner);
+            // The first face of a prism or pyramid can contain a nearer
+            // corner. Check its remaining corners only for a far candidate.
+            if(AmOfFaces == 5 &&
+               FarDot(offset,offset) >= FarMagnetDistanceRatio*FarMagnetDistanceRatio*lower_radius2) {
+                const auto count = std::min(mRealFaceVerts.size(),static_cast<std::size_t>(mRealFaceNV.front()));
+                for(std::size_t j=1; j<count; ++j) {
+                    const Vec3 vertex = local(mRealFaceVerts[j]);
+                    lower_radius2 = std::max(lower_radius2,FarDot(vertex,vertex));
+                }
+            }
         } else {
             const auto& edges = VectHandlePgnAndTrans[0].PgnHndl.rep->EdgePointsVector;
             const double dx = edges[1].x-edges[0].x;

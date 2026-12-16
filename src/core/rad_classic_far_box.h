@@ -8,6 +8,14 @@
 #include <array>
 #include <stdexcept>
 
+#if !defined(__CUDACC__) && (defined(__AVX__) || (defined(_MSC_VER) && defined(_M_X64)))
+#define RAD_CLASSIC_FAR_PACKED
+#include <immintrin.h>
+#if defined(_MSC_VER) && defined(_M_X64)
+#include <intrin.h>
+#endif
+#endif
+
 namespace rad_classic_field {
 
 inline constexpr double FarMagnetDistanceRatio = 32.;
@@ -140,19 +148,17 @@ template<class FaceVertices>
 inline bool TryFarRectangularMagnet(FaceVertices vertices, Vec3 offset,
                                    Vec3 density, Vec3& field)
 {
-    std::array<std::array<Vec3,4>,6> faces{};
-    for(int f=0; f<6; ++f) {
-        int count = 0;
-        vertices(f,[&](Vec3 v) {
-            if(count < 4) faces[f][count] = v;
-            ++count;
-        });
-        if(count != 4) return false;
-    }
-    const Vec3 corner = faces[0][0];
+    std::array<Vec3,4> first;
+    int first_count = 0;
+    vertices(0,[&](Vec3 v) {
+        if(first_count < 4) first[first_count] = v;
+        ++first_count;
+    });
+    if(first_count != 4) return false;
+    const Vec3 corner = first[0];
     if(!OutsideFarBox(offset,FarDot(corner,corner),FarMagnetDistanceRatio)) return false;
-    const Vec3 a = FarScale(faces[0][1]-corner,.5);
-    const Vec3 b = FarScale(faces[0][3]-corner,.5);
+    const Vec3 a = FarScale(first[1]-corner,.5);
+    const Vec3 b = FarScale(first[3]-corner,.5);
     const Vec3 h = FarScale(corner,-1.)-a-b;
     const Vec3 half{std::sqrt(FarDot(a,a)),std::sqrt(FarDot(b,b)),std::sqrt(FarDot(h,h))};
     if(!(half.x > 0. && half.y > 0. && half.z > 0.)) return false;
@@ -164,92 +170,252 @@ inline bool TryFarRectangularMagnet(FaceVertices vertices, Vec3 offset,
 
     // A general hexahedron can have warped faces or varying cross section.
     // Qualify the actual vertices before treating its volume as a rectangular box.
-    constexpr std::array<unsigned,6> side_masks{0x55,0xaa,0x33,0xcc,0x0f,0xf0};
+    const auto axis_aligned = [](Vec3 edge) {
+        return int(edge.x != 0.) + int(edge.y != 0.) + int(edge.z != 0.) == 1;
+    };
+    const bool world_aligned = axis_aligned(a) && axis_aligned(b) && axis_aligned(h);
+    const Vec3 extent = world_aligned
+        ? Vec3{std::abs(a.x)+std::abs(b.x)+std::abs(h.x),
+               std::abs(a.y)+std::abs(b.y)+std::abs(h.y),
+               std::abs(a.z)+std::abs(b.z)+std::abs(h.z)}
+        : half;
+    const Vec3 limit = FarScale(extent,tolerance);
     unsigned sides = 0;
     for(int f=0; f<6; ++f) {
+        int count = 0;
+        bool fits = true;
         unsigned mask = 0;
-        for(int j=0; j<4; ++j) {
-            const Vec3 v = faces[f][j];
-            const double x = FarDot(v,axis[0]), y = FarDot(v,axis[1]), z = FarDot(v,axis[2]);
-            if(std::abs(std::abs(x)-half.x) > tolerance*half.x ||
-               std::abs(std::abs(y)-half.y) > tolerance*half.y ||
-               std::abs(std::abs(z)-half.z) > tolerance*half.z) return false;
-            mask |= 1u << ((x>0.) + 2*(y>0.) + 4*(z>0.));
+        const auto qualify = [&](Vec3 v) {
+            const Vec3 coordinates = world_aligned
+                ? v : Vec3{FarDot(v,axis[0]),FarDot(v,axis[1]),FarDot(v,axis[2])};
+            fits &= std::abs(std::abs(coordinates.x)-extent.x) <= limit.x &&
+                    std::abs(std::abs(coordinates.y)-extent.y) <= limit.y &&
+                    std::abs(std::abs(coordinates.z)-extent.z) <= limit.z;
+            mask |= 1u << ((coordinates.x>0.) + 2*(coordinates.y>0.) + 4*(coordinates.z>0.));
+            ++count;
+        };
+        if(f == 0) {
+            for(Vec3 v : first) qualify(v);
+        } else vertices(f,qualify);
+        if(count != 4 || !fits) return false;
+        switch(mask) {
+        case 0x55: sides |= 1u; break;
+        case 0xaa: sides |= 2u; break;
+        case 0x33: sides |= 4u; break;
+        case 0xcc: sides |= 8u; break;
+        case 0x0f: sides |= 16u; break;
+        case 0xf0: sides |= 32u; break;
+        default: return false;
         }
-        for(unsigned side=0; side<side_masks.size(); ++side)
-            if(mask == side_masks[side]) sides |= 1u << side;
     }
     if(sides != 0x3f) return false;
 
     return EvaluateFarBox<true>(offset,axis,half,density,field);
 }
 
+inline int FarPolyhedronOrder(double ratio)
+{
+    // Find each order's crossover once using the same source-scale
+    // Bernstein bound. The clearance term grows faster than the target
+    // beyond the switch, so the accepted ratios form a single interval.
+    static const auto thresholds = [] {
+        std::array<double,4> result{};
+        const auto order_at = [](double ratio) {
+            return BernsteinOrder(ratio-1.,
+                BernsteinLogTarget(3.*FarBoxBernsteinConstant*ratio,FarBoxTolerance),4);
+        };
+        for(int n=1; n<=4; ++n) {
+            const auto accepts = [&](double ratio) {
+                const int order = order_at(ratio);
+                return order > 0 && order <= n;
+            };
+            double low = FarMagnetDistanceRatio, high = low;
+            while(!accepts(high)) high *= 2.;
+            while(true) {
+                const double mid = low+.5*(high-low);
+                if(mid == low || mid == high) break;
+                if(accepts(mid)) high = mid;
+                else low = mid;
+            }
+            result[n-1] = high;
+        }
+        return result;
+    }();
+    for(int n=1; n<=4; ++n)
+        if(ratio >= thresholds[n-1]) return n;
+    return 0;
+}
+
 // Integrate the zero-net-charge surface source with the constant kernel
 // removed. Form the kernel difference without subtracting close radii.
-template<class FaceVertices>
-inline bool EvaluateFarPolyhedron(int faces, FaceVertices vertices, Vec3 offset,
+template<bool Packed, class FaceVertices>
+#if defined(_MSC_VER) && defined(_M_X64)
+__declspec(noinline)
+#endif
+inline bool EvaluateFarPolyhedronImpl(int faces, FaceVertices vertices, Vec3 offset,
                                   Vec3 magnetization, Vec3& field)
 {
-    if(faces == 6 && TryFarRectangularMagnet(vertices,offset,magnetization,field)) return true;
+    // Small elements fit in a stack buffer. Reuse their transformed
+    // vertices between the radius check and face quadrature.
+    std::array<Vec3,24> stored_vertices;
+    std::array<int,7> face_start{};
+    int stored_count = 0;
+    bool stored = faces <= 6;
     double radius2 = 0.;
-    for(int f=0; f<faces; ++f)
-        vertices(f,[&](Vec3 v) { radius2 = std::max(radius2,FarDot(v,v)); });
+    for(int f=0; f<faces; ++f) {
+        vertices(f,[&](Vec3 v) {
+            radius2 = std::max(radius2,FarDot(v,v));
+            if(stored) {
+                if(stored_count < static_cast<int>(stored_vertices.size()))
+                    stored_vertices[stored_count++] = v;
+                else stored = false;
+            }
+        });
+        if(stored) face_start[f+1] = stored_count;
+    }
     if(!OutsideFarBox(offset,radius2,FarMagnetDistanceRatio)) return false;
 
     const double distance = std::sqrt(FarDot(offset,offset));
     const double radius = std::sqrt(radius2);
-    // A single-face field scales as area/distance^2. Convert the bound
-    // to the volume-source scale, which decays as 1/distance^3.
-    const double ratio = distance/radius;
-    const int order = BernsteinOrder(ratio-1.,
-        BernsteinLogTarget(3.*FarBoxBernsteinConstant*ratio,FarBoxTolerance),4);
+    // A single-face field scales as area/distance^2. FarPolyhedronOrder
+    // converts the bound to the volume-source scale, which decays as 1/distance^3.
+    const int order = FarPolyhedronOrder(distance/radius);
     if(order == 0) throw std::runtime_error("Far polyhedron quadrature order exceeds available rules");
     const auto& u_rule = FarBoxRules[order];
     const auto& v_rule = FarBoxRules[order-1];
-    const Vec3 direction = FarScale(offset,1./distance);
+    const double inverse_distance = 1./distance;
+    const double plane_tolerance = 1.e-13*radius*inverse_distance;
+    const Vec3 direction = FarScale(offset,inverse_distance);
     Vec3 integral{};
+#ifdef RAD_CLASSIC_FAR_PACKED
+    __m256d one, twice, dx, dy, dz, v, v_weight, hx, hy, hz;
+    if constexpr(Packed) {
+        one = _mm256_set1_pd(1.);
+        const __m256d half = _mm256_set1_pd(.5);
+        twice = _mm256_set1_pd(2.);
+        dx = _mm256_set1_pd(direction.x);
+        dy = _mm256_set1_pd(direction.y);
+        dz = _mm256_set1_pd(direction.z);
+        v = _mm256_mul_pd(half,_mm256_add_pd(one,_mm256_loadu_pd(v_rule.node)));
+        v_weight = _mm256_loadu_pd(v_rule.weight);
+        hx = hy = hz = _mm256_setzero_pd();
+    }
+#endif
     for(int f=0; f<faces; ++f) {
         Vec3 anchor{}, previous{}, normal{};
         int count = 0;
-        bool have_normal = false;
-        vertices(f,[&](Vec3 vertex) {
-            const Vec3 p = FarScale(vertex,1./distance);
+        double normal2 = 0., orientation = 1.;
+        const auto visit = [&](Vec3 vertex) {
+            const Vec3 p = FarScale(vertex,inverse_distance);
             if(count == 0) anchor = p;
             if(count++ >= 2) {
                 const Vec3 a = previous-anchor, b = p-anchor;
                 const Vec3 cross = FarCross(a,b);
-                const double area = std::sqrt(FarDot(cross,cross));
-                if(have_normal && std::abs(FarDot(normal,b)) > 1.e-13*radius/distance)
+                const double height = FarDot(normal,b);
+                if(normal2 > 0. && height*height > plane_tolerance*plane_tolerance*normal2)
                     throw std::runtime_error("Non-planar face in far polyhedron field");
-                if(area > 0.) {
-                    if(!have_normal) {
-                        normal = FarScale(cross,1./area);
-                        have_normal = true;
+                const double area2 = FarDot(cross,cross);
+                if(area2 > 0.) {
+                    if(normal2 == 0.) {
+                        normal = cross;
+                        normal2 = area2;
+                        orientation = FarDot(normal,anchor) >= 0. ? 1. : -1.;
                     }
-                    const double orientation = FarDot(normal,anchor) >= 0. ? 1. : -1.;
                     const double charge = orientation*FarDot(magnetization,cross);
                     // Duffy map. The extra u node integrates the Jacobian u.
                     for(int i=0; i<=order; ++i) {
                         const double u = .5*(1.+u_rule.node[i]);
                         const double weight = charge*u*u_rule.weight[i];
-                        for(int j=0; j<order; ++j) {
-                            const double v = .5*(1.+v_rule.node[j]);
-                            const Vec3 source = anchor-FarScale(a,-u*(1.-v))-FarScale(b,-u*v);
-                            const double delta = FarDot(source,source)-2.*FarDot(direction,source);
-                            const double q = std::sqrt(1.+delta);
-                            const double inverse_cube = 1./(q*q*q);
-                            const double difference = -delta*(1.+q+q*q)/(1.+q)*inverse_cube;
-                            integral += FarScale(FarScale(direction,difference)-FarScale(source,inverse_cube),
-                                                 weight*v_rule.weight[j]);
+#ifdef RAD_CLASSIC_FAR_PACKED
+                        if constexpr(Packed) {
+                            // Each lane corresponds to one v node. Unused lanes
+                            // have zero weight in the short Gauss rules.
+                            const auto component = [&](double origin, double edge_a, double edge_b) {
+                                return _mm256_add_pd(_mm256_set1_pd(origin+u*edge_a),
+                                                     _mm256_mul_pd(v,_mm256_set1_pd(u*(edge_b-edge_a))));
+                            };
+                            const __m256d x = component(anchor.x,a.x,b.x);
+                            const __m256d y = component(anchor.y,a.y,b.y);
+                            const __m256d z = component(anchor.z,a.z,b.z);
+                            const auto dot = [](__m256d x1, __m256d y1, __m256d z1,
+                                                __m256d x2, __m256d y2, __m256d z2) {
+                                return _mm256_add_pd(_mm256_add_pd(_mm256_mul_pd(x1,x2),
+                                                                   _mm256_mul_pd(y1,y2)),
+                                                     _mm256_mul_pd(z1,z2));
+                            };
+                            const __m256d delta = _mm256_sub_pd(dot(x,y,z,x,y,z),
+                                                                _mm256_mul_pd(twice,dot(dx,dy,dz,x,y,z)));
+                            const __m256d q2 = _mm256_add_pd(one,delta);
+                            const __m256d q = _mm256_sqrt_pd(q2);
+                            const __m256d plus = _mm256_add_pd(one,q);
+                            const __m256d scale = _mm256_div_pd(_mm256_mul_pd(_mm256_set1_pd(weight),v_weight),
+                                                               _mm256_mul_pd(_mm256_mul_pd(q2,q),plus));
+                            const __m256d source_scale = _mm256_mul_pd(scale,plus);
+                            const __m256d direction_scale = _mm256_mul_pd(
+                                _mm256_sub_pd(_mm256_setzero_pd(),delta),
+                                _mm256_mul_pd(scale,_mm256_add_pd(plus,q2)));
+                            const auto accumulate = [&](__m256d sum, __m256d d, __m256d p) {
+                                return _mm256_add_pd(sum,_mm256_sub_pd(_mm256_mul_pd(d,direction_scale),
+                                                                      _mm256_mul_pd(p,source_scale)));
+                            };
+                            hx = accumulate(hx,dx,x);
+                            hy = accumulate(hy,dy,y);
+                            hz = accumulate(hz,dz,z);
+                        } else
+#endif
+                        {
+                            for(int j=0; j<order; ++j) {
+                                const double v = .5*(1.+v_rule.node[j]);
+                                const Vec3 source = anchor-FarScale(a,-u*(1.-v))-FarScale(b,-u*v);
+                                const double delta = FarDot(source,source)-2.*FarDot(direction,source);
+                                const double q = std::sqrt(1.+delta);
+                                const double inverse_cube = 1./(q*q*q);
+                                const double difference = -delta*(1.+q+q*q)/(1.+q)*inverse_cube;
+                                integral += FarScale(FarScale(direction,difference)-FarScale(source,inverse_cube),
+                                                     weight*v_rule.weight[j]);
+                            }
                         }
                     }
                 }
             }
             previous = p;
-        });
+        };
+        if(stored) {
+            for(int i=face_start[f]; i<face_start[f+1]; ++i) visit(stored_vertices[i]);
+        } else vertices(f,visit);
     }
+#ifdef RAD_CLASSIC_FAR_PACKED
+    if constexpr(Packed) {
+        const auto sum = [](__m256d value) {
+            const __m128d pair = _mm_add_pd(_mm256_castpd256_pd128(value),_mm256_extractf128_pd(value,1));
+            return _mm_cvtsd_f64(_mm_add_sd(pair,_mm_unpackhi_pd(pair,pair)));
+        };
+        integral = {sum(hx),sum(hy),sum(hz)};
+    }
+#endif
     field = FarScale(integral,RadConst::INV_FOUR_PI);
     return true;
 }
 
+template<class FaceVertices>
+inline bool EvaluateFarPolyhedron(int faces, FaceVertices vertices, Vec3 offset,
+                                  Vec3 magnetization, Vec3& field)
+{
+    if(faces == 6 && TryFarRectangularMagnet(vertices,offset,magnetization,field)) return true;
+#if defined(RAD_CLASSIC_FAR_PACKED) && defined(_MSC_VER) && defined(_M_X64)
+    static const bool has_avx = [] {
+        int info[4];
+        __cpuid(info,1);
+        constexpr int avx_and_osxsave = (1 << 28) | (1 << 27);
+        return (info[2] & avx_and_osxsave) == avx_and_osxsave && (_xgetbv(0) & 6) == 6;
+    }();
+    if(has_avx) return EvaluateFarPolyhedronImpl<true>(faces,vertices,offset,magnetization,field);
+#elif defined(RAD_CLASSIC_FAR_PACKED)
+    return EvaluateFarPolyhedronImpl<true>(faces,vertices,offset,magnetization,field);
+#endif
+    return EvaluateFarPolyhedronImpl<false>(faces,vertices,offset,magnetization,field);
+}
+
 } // namespace rad_classic_field
+
+#undef RAD_CLASSIC_FAR_PACKED
