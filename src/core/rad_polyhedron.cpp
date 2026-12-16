@@ -1205,7 +1205,6 @@ void radTPolyhedron::B_comp_hexahedron_FaceCharge(radTField* FieldPtr)
 	// Use fixed-size array to avoid heap allocation (better for OpenMP)
 	std::array<std::array<TVector3d, 4>, 8> faceVertices;  // Max 8 faces
 	int nFaces = (AmOfFaces <= 8) ? AmOfFaces : 8;
-    bool all_quadrilateral = true;
 	for(int i = 0; i < nFaces; i++)
 	{
 		// Use const reference to avoid radTHandle copy (which modifies reference count)
@@ -1227,7 +1226,6 @@ void radTPolyhedron::B_comp_hexahedron_FaceCharge(radTField* FieldPtr)
 
 		// Get 2D vertices from polygon and transform to global 3D
 		const radTVect2dVect& verts2d = pgn->EdgePointsVector;
-		if(verts2d.size() != 4) all_quadrilateral = false;
 		if(verts2d.size() < 4) continue;  // Need 4 vertices for quad face
 
 		// Transform each vertex: local 2D (x, y, CoordZ) -> global 3D
@@ -1288,23 +1286,9 @@ void radTPolyhedron::B_comp_hexahedron_FaceCharge(radTField* FieldPtr)
 		// For permanent magnets (no material, fixed M): compute sigma = M · n
 		// For soft materials (after Solve): use solved Sigma[i] values
 		// =====================================================================
-		bool sigmaIsZero = true;
-		for(int i = 0; i < nFaces && sigmaIsZero; i++)
-			if(Sigma[i] != 0.) sigmaIsZero = false;
-		const bool magnIsNotZero = Magn.x != 0. || Magn.y != 0. || Magn.z != 0.;
-
-        TVector3d far_field;
-        if(sigmaIsZero && magnIsNotZero && nFaces == 6 && all_quadrilateral &&
-           !RadIMAFieldContext::IsActive() && (FldKey.H_ || FldKey.B_) &&
-           !FldKey.M_ && !FldKey.A_ && !FldKey.Phi_ &&
-           rad_classic_field::EvaluateFarMagnet(
-               faceVertices, CentrPoint, obsPoint, Magn, far_field))
-        {
-            if(FldKey.H_) FieldPtr->H += far_field;
-            if(FldKey.B_) FieldPtr->B += far_field;
-            return;
-        }
-
+        const bool sigmaIsZero = std::all_of(std::begin(Sigma),std::end(Sigma),
+            [](double sigma) { return sigma == 0.; });
+        const bool magnIsNotZero = Magn.x != 0. || Magn.y != 0. || Magn.z != 0.;
 		const auto H_total = rad_classic_field::HexahedronH(
 			faceVertices, CentrPoint, Magn, Sigma, nFaces, obsPoint,
 			[](const TVector3d& v0, const TVector3d& v1, const TVector3d& v2,
@@ -2434,6 +2418,50 @@ TVector3d radTPolyhedron::FieldFromPointCharge(const TVector3d& obs, double char
 void radTPolyhedron::B_comp_frM(radTField* FieldPtr)
 //void radTPolyhedron::B_comp(radTField* FieldPtr)
 {
+    const auto& key = FieldPtr->FieldKey;
+    if(!key.PreRelax_ && (key.H_ || key.B_) && !key.M_ && !key.A_ && !key.Phi_ &&
+       (Magn.x != 0. || Magn.y != 0. || Magn.z != 0.) && AmOfFaces > 0 &&
+       !RadIMAFieldContext::IsActive())
+    {
+        using namespace rad_classic_field;
+        const auto local = [&](const TVector3d& p) {
+            return Vec3{p.x-CentrPoint.x,p.y-CentrPoint.y,p.z-CentrPoint.z};
+        };
+        const auto face_vertex = [](const radTHandlePgnAndTrans& face, int j) {
+            const auto& polygon = *face.PgnHndl.rep;
+            const auto& p = polygon.EdgePointsVector[j];
+            return face.TransHndl.rep->TrPoint(TVector3d(p.x,p.y,polygon.CoordZ));
+        };
+        const Vec3 offset = local(FieldPtr->P);
+        TVector3d first[4];
+        int first_count = 0;
+        const Vec3 corner = local(GetRealFaceVerts(0,first,first_count)
+            ? first[0] : face_vertex(VectHandlePgnAndTrans[0],0));
+        if(FarDot(offset,offset) >= FarMagnetDistanceRatio*FarMagnetDistanceRatio*FarDot(corner,corner) &&
+           std::all_of(std::begin(Sigma),std::end(Sigma),[](double sigma) { return sigma == 0.; }))
+        {
+            const auto face_vertices = [&](int i, auto visit) {
+                TVector3d real[4];
+                int count = 0;
+                if(GetRealFaceVerts(i,real,count)) {
+                    for(int j=0; j<count; ++j) visit(local(real[j]));
+                } else {
+                    const auto& face = VectHandlePgnAndTrans[i];
+                    const int size = static_cast<int>(face.PgnHndl.rep->EdgePointsVector.size());
+                    for(int j=0; j<size; ++j) visit(local(face_vertex(face,j)));
+                }
+            };
+            Vec3 field{};
+            if(EvaluateFarPolyhedron(AmOfFaces,face_vertices,offset,{Magn.x,Magn.y,Magn.z},field))
+            {
+                const TVector3d value(field.x,field.y,field.z);
+                if(key.H_) FieldPtr->H += value;
+                if(key.B_) FieldPtr->B += value;
+                return;
+            }
+        }
+    }
+
 	// =========================================================================
 	// Dispatch to specialized surface-charge face-charge methods based on element type
 	// =========================================================================
