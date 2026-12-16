@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed NaN fields from quadratic HDiv face charges at exactly coplanar interior targets by using the average of the two one-sided limits.
+
 - Added immutable snapshots and exact CPU replay for classic B/H field sources, including magnetized hexahedra and volume and filament coils.
 
 ## 5.5.3

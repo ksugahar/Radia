@@ -41,3 +41,99 @@ def test_cloud_uses_exact_pairs_under_multipole_rule():
     assert cloud.field_pair_counts(_PROBES) == {
         "field_rule": "multipole", "far_pairs": 0, "exact_pairs": 12,
     }
+
+
+_TRIANGLE = np.array([[0., 0., 0.], [1., 0., 0.], [0., 1., 0.]])
+_TARGET = np.array([.25, .25, 0.])
+_SLOPE = np.array([.4, -.3, 0.])
+_QUADRATIC = np.diag([.2, -.1, 0.])
+
+
+def _triangle_field(points):
+    from radia._radia_pybind import _HDivFieldEvaluator
+
+    surface = np.array([np.r_[_TRIANGLE.ravel(), 1., _SLOPE, _QUADRATIC.ravel()]])
+    evaluator = _HDivFieldEvaluator.from_tet(np.empty((0, 16)), surface)
+    return evaluator.field(points, "direct")
+
+
+def _triangle_principal_value():
+    # Split the triangle into three fans around the target. Integrate the
+    # polynomial along each ray outside a common circular exclusion. The
+    # radius-dependent logarithm cancels over the full circle. Integrate
+    # the remaining fan coordinate numerically.
+    nodes, weights = np.polynomial.legendre.leggauss(48)
+    t = (nodes + 1.) / 2.
+    result = np.zeros(3)
+    sigma = 1. + _SLOPE @ _TARGET + _TARGET @ _QUADRATIC @ _TARGET
+    gradient = _SLOPE + 2. * _QUADRATIC @ _TARGET
+    for a, b in zip(_TRIANGLE - _TARGET, np.roll(_TRIANGLE, -1, axis=0) - _TARGET):
+        ray = a + t[:, None] * (b - a)
+        length = np.linalg.norm(ray, axis=1)
+        radial = (sigma * np.log(length) + ray @ gradient
+                  + .5 * np.einsum("ni,ij,nj->n", ray, _QUADRATIC, ray))
+        jacobian = np.linalg.norm(np.cross(a, b))
+        result -= jacobian * ((weights * radial / (2. * length**3)) @ ray)
+    return result
+
+
+def _two_tet_field(points):
+    import ngsolve as ng
+    from netgen.meshing import Element2D, Element3D, FaceDescriptor, Mesh, MeshPoint, Pnt
+    from radia.vim._field_batch import field_from_solution
+    from radia.vim._vim import build_charge_gram
+
+    mesh = Mesh(dim=3)
+    mesh.SetMaterial(1, "body")
+    boundary = mesh.Add(FaceDescriptor(surfnr=1, domin=1, bc=1))
+    vertices = [mesh.Add(MeshPoint(Pnt(*point))) for point in
+                [*_TRIANGLE, (0., 0., 1.), (0., 0., -1.)]]
+    for tet in [(0, 1, 2, 3), (0, 2, 1, 4)]:
+        mesh.Add(Element3D(1, [vertices[i] for i in tet]))
+    for face in [(0, 1, 3), (1, 2, 3), (2, 0, 3),
+                 (0, 2, 4), (2, 1, 4), (1, 0, 4)]:
+        mesh.Add(Element2D(boundary, [vertices[i] for i in face]))
+    with ng.TaskManager():
+        space = ng.HDiv(ng.Mesh(mesh), order=1, discontinuous=True)
+        magnetization = ng.GridFunction(space)
+        magnetization.Set(ng.CoefficientFunction((.3, -.7, 1.)))
+        _, gram, _ = build_charge_gram(space, internal_interfaces=True)
+        result = {"gfM": magnetization, "order": 1, "_charge_gram": gram,
+                  "_m_coefficients": magnetization.vec.FV().NumPy()}
+        return field_from_solution(result, points, algorithm="direct")
+
+
+def _face_probes():
+    offset = np.array([0., 0., 1.e-6])
+    return np.array([_TARGET, _TARGET + offset, _TARGET - offset])
+
+
+def test_quadratic_triangle_charge_on_face_matches_principal_value():
+    """Guards: the coplanar field matches quadrature and the two-sided average.
+
+    Assumes: a strictly interior target on an affine quadratic charge panel.
+    """
+    near_offset = np.array([0., 0., .5e-6])
+    probes = np.vstack((_face_probes(), _TARGET + near_offset, _TARGET - near_offset))
+    on_face, above, below, near_above, near_below = _triangle_field(probes)
+    expected = _triangle_principal_value()
+    np.testing.assert_allclose(on_face, expected, rtol=0, atol=5.e-12)
+    # Remove the leading O(|h|) term in the two-sided average.
+    averaged_limit = near_above + near_below - (above + below) / 2.
+    np.testing.assert_allclose(on_face, averaged_limit, rtol=0, atol=1.e-10)
+    sigma = 1. + _SLOPE @ _TARGET + _TARGET @ _QUADRATIC @ _TARGET
+    np.testing.assert_allclose(above[2] - below[2], 4. * np.pi * sigma,
+                               rtol=1.e-5, atol=0)
+
+
+def test_two_tet_field_is_continuous_at_uncharged_shared_face():
+    """Guards: a zero interior charge cannot poison the direct field sum.
+
+    Assumes: two affine tetrahedra with matching normal magnetization.
+    """
+    on_face, above, below = _two_tet_field(_face_probes())
+    # The same constant M on both sides means B/mu0 = H + M has the same
+    # continuity as H. At a finite offset the smooth field changes by O(h).
+    np.testing.assert_allclose(on_face, (above + below) / 2., rtol=0, atol=1.e-10)
+    np.testing.assert_allclose(on_face, above, rtol=0, atol=3.e-6)
+    np.testing.assert_allclose(on_face, below, rtol=0, atol=3.e-6)
