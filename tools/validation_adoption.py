@@ -113,6 +113,24 @@ def _artifact(folder, ref, local_path, sha256):
     return data
 
 
+def threshold_verdict(criterion, rows):
+    """Recompute the fixed-stencil verdict from complete, finite measurements."""
+    groups = _unique(criterion["stencil"], "criterion stencil")
+    _require(groups.keys() == rows.keys(), "stencil coverage",
+             sorted(rows), sorted(groups))
+    limit = criterion["finest_threshold"]
+    _require(limit["operator"] == "le", "threshold operator", limit["operator"], "le")
+    for row in rows.values():
+        for key in ("error", "reference_delta"):
+            value = row[key]
+            _require(type(value) in (int, float) and math.isfinite(value) and value >= 0,
+                     key, value, "finite nonnegative number")
+    passed = all(row["error"] <= limit["value"] and
+                 row["reference_delta"] <= criterion["residual_threshold"]
+                 for row in rows.values())
+    return "PASS" if passed else "FAIL"
+
+
 def validate_adoption(root, folder, record, payload, *, local_path, sha256):
     adoption = record.get("adoption")
     if adoption is None:
@@ -186,7 +204,7 @@ def validate_adoption(root, folder, record, payload, *, local_path, sha256):
                         _require(target.id not in constants, "duplicate constant", target.id, "one assignment")
                         constants[target.id] = node.value.value
         for binding in verification["bindings"]:
-            _require(re.fullmatch(r"/(?:residual_threshold|series/[0-9]+/(?:minimum_rate|finest_threshold/(?:value|operator)))",
+            _require(re.fullmatch(r"/(?:residual_threshold|finest_threshold/(?:value|operator)|series/[0-9]+/(?:minimum_rate|finest_threshold/(?:value|operator)))",
                                   binding["criterion_pointer"]) is not None,
                      "binding scope", binding["criterion_pointer"], "threshold/operator/rate pointer")
             _require(assignments.get(binding["constant"]) == 1, "literal assignment count",
@@ -198,66 +216,81 @@ def validate_adoption(root, folder, record, payload, *, local_path, sha256):
     else:
         _require("script" not in verification and "bindings" not in verification,
                  "reviewer verification", sorted(verification), "mode and public review_ref only")
-    variables = criterion["variables"]
-    _require(bool(variables), "variables", variables, "nonempty variable definitions")
-    levels = _unique(criterion["levels"], "criterion levels")
-    observed = _unique(result["levels"], "observed levels")
-    _require(levels.keys() == observed.keys(), "level coverage", sorted(observed), sorted(levels))
-    for key, level in levels.items():
-        row = observed[key]
-        _require(set(level["parameters"]) == set(variables), "level variables", level["parameters"], sorted(variables))
-        _require(row["parameters"] == level["parameters"], "recorded parameters", row["parameters"], level["parameters"])
-        _require(row["source_sha"] == result["source_sha"], "level source", row["source_sha"], result["source_sha"])
-        if row["runtime_s"] is None:
-            _require(bool(row.get("runtime_note", "").strip()), "unmeasured runtime",
-                     row.get("runtime_note"), "explicit reason; never substitute zero")
-    series_ids = set()
-    used = set()
-    failed = any(row["relative_residual"] > criterion["residual_threshold"] for row in observed.values())
-    unresolved = False
-    rates = {}
-    for series in criterion["series"]:
-        _require(series["id"] not in series_ids, "series id", series["id"], "unique")
-        series_ids.add(series["id"])
-        ids = series["level_ids"]
-        _require(len(set(ids)) == len(ids) and set(ids) <= levels.keys(), "series levels", ids, "distinct declared levels")
-        axis = series["axis"]
-        _require(axis in variables, "series axis", axis, sorted(variables))
-        used.update(ids)
-        rates[series["id"]] = []
-        for a, b in zip(ids, ids[1:]):
-            pa, pb = levels[a]["parameters"], levels[b]["parameters"]
-            _require(all(pa[k] == pb[k] for k in variables if k != axis), "held-fixed variables", (pa, pb), "only axis changes")
-            x, y = pa[axis], pb[axis]
-            direction = series["direction"]
-            _require(y > x if direction == "increasing" else x > y, "axis direction", (x, y), direction)
-            ea, eb = observed[a]["error"], observed[b]["error"]
-            failed |= eb >= ea
-            if ea == 0 or eb == 0:
-                unresolved = True
-                rates[series["id"]].append(None)
-                continue
-            if series["rate_model"] == "log-ratio":
-                _require(x > 0 and y > 0, "log-rate coordinates", (x, y), "positive")
-                denominator = abs(math.log(x) - math.log(y))
+    if criterion.get("kind") == "threshold":
+        rows = _unique(result["levels"], "observed stencil")
+        for row in rows.values():
+            _require(row["parameters"] == {}, "stencil parameters", row["parameters"], {})
+            _require(row["source_sha"] == result["source_sha"], "stencil source",
+                     row["source_sha"], result["source_sha"])
+            if row["runtime_s"] is None:
+                _require(bool(row.get("runtime_note", "").strip()), "unmeasured runtime",
+                         row.get("runtime_note"), "explicit reason")
+        verdict = threshold_verdict(criterion, {
+            key: {"error": row["error"], "reference_delta": row["relative_residual"]}
+            for key, row in rows.items()
+        })
+        rates = {}
+    else:
+        variables = criterion["variables"]
+        _require(bool(variables), "variables", variables, "nonempty variable definitions")
+        levels = _unique(criterion["levels"], "criterion levels")
+        observed = _unique(result["levels"], "observed levels")
+        _require(levels.keys() == observed.keys(), "level coverage", sorted(observed), sorted(levels))
+        for key, level in levels.items():
+            row = observed[key]
+            _require(set(level["parameters"]) == set(variables), "level variables", level["parameters"], sorted(variables))
+            _require(row["parameters"] == level["parameters"], "recorded parameters", row["parameters"], level["parameters"])
+            _require(row["source_sha"] == result["source_sha"], "level source", row["source_sha"], result["source_sha"])
+            if row["runtime_s"] is None:
+                _require(bool(row.get("runtime_note", "").strip()), "unmeasured runtime",
+                         row.get("runtime_note"), "explicit reason; never substitute zero")
+        series_ids = set()
+        used = set()
+        failed = any(row["relative_residual"] > criterion["residual_threshold"] for row in observed.values())
+        unresolved = False
+        rates = {}
+        for series in criterion["series"]:
+            _require(series["id"] not in series_ids, "series id", series["id"], "unique")
+            series_ids.add(series["id"])
+            ids = series["level_ids"]
+            _require(len(set(ids)) == len(ids) and set(ids) <= levels.keys(), "series levels", ids, "distinct declared levels")
+            axis = series["axis"]
+            _require(axis in variables, "series axis", axis, sorted(variables))
+            used.update(ids)
+            rates[series["id"]] = []
+            for a, b in zip(ids, ids[1:]):
+                pa, pb = levels[a]["parameters"], levels[b]["parameters"]
+                _require(all(pa[k] == pb[k] for k in variables if k != axis), "held-fixed variables", (pa, pb), "only axis changes")
+                x, y = pa[axis], pb[axis]
+                direction = series["direction"]
+                _require(y > x if direction == "increasing" else x > y, "axis direction", (x, y), direction)
+                ea, eb = observed[a]["error"], observed[b]["error"]
+                failed |= eb >= ea
+                if ea == 0 or eb == 0:
+                    unresolved = True
+                    rates[series["id"]].append(None)
+                    continue
+                if series["rate_model"] == "log-ratio":
+                    _require(x > 0 and y > 0, "log-rate coordinates", (x, y), "positive")
+                    denominator = abs(math.log(x) - math.log(y))
+                else:
+                    denominator = abs(y - x)
+                _require(denominator > 0 and math.isfinite(denominator), "rate denominator", denominator, "positive finite")
+                rate = (math.log(ea) - math.log(eb)) / denominator
+                _require(math.isfinite(rate), "observed rate", rate, "finite")
+                rates[series["id"]].append(rate)
+                failed |= rate < series["minimum_rate"]
+            final = observed[ids[-1]]["error"]
+            gate = series["finest_threshold"]
+            if gate["operator"] == "recorded-only":
+                _require(set(gate) == {"operator", "reason"} and bool(gate["reason"].strip()),
+                         "recorded-only finest threshold", gate, "reason without a numeric threshold")
             else:
-                denominator = abs(y - x)
-            _require(denominator > 0 and math.isfinite(denominator), "rate denominator", denominator, "positive finite")
-            rate = (math.log(ea) - math.log(eb)) / denominator
-            _require(math.isfinite(rate), "observed rate", rate, "finite")
-            rates[series["id"]].append(rate)
-            failed |= rate < series["minimum_rate"]
-        final = observed[ids[-1]]["error"]
-        gate = series["finest_threshold"]
-        if gate["operator"] == "recorded-only":
-            _require(set(gate) == {"operator", "reason"} and bool(gate["reason"].strip()),
-                     "recorded-only finest threshold", gate, "reason without a numeric threshold")
-        else:
-            _require(set(gate) == {"operator", "value"}, "numeric finest threshold", gate,
-                     "operator and numeric value")
-            failed |= not (final < gate["value"] if gate["operator"] == "lt" else final <= gate["value"])
-    _require(used == levels.keys(), "unexamined levels", sorted(levels.keys() - used), "all levels in a declared series")
-    verdict = "FAIL" if failed else "UNRESOLVED" if unresolved else "PASS"
+                _require(set(gate) == {"operator", "value"}, "numeric finest threshold", gate,
+                         "operator and numeric value")
+                failed |= not (final < gate["value"] if gate["operator"] == "lt" else final <= gate["value"])
+        _require(used == levels.keys(), "unexamined levels", sorted(levels.keys() - used), "all levels in a declared series")
+        verdict = "FAIL" if failed else "UNRESOLVED" if unresolved else "PASS"
     _require(result["verdict"] == verdict, "series verdict", result["verdict"], verdict)
     expected_outcome = {"PASS": "pass", "FAIL": "fail", "UNRESOLVED": "observed"}[verdict]
     _require(record["outcome"] == expected_outcome, "record outcome", record["outcome"], expected_outcome)
@@ -269,7 +302,10 @@ def validate_adoption(root, folder, record, payload, *, local_path, sha256):
             doc = ast.get_docstring(ast.parse(local_path(root, path).read_text(encoding="utf-8-sig"))) or ""
         except SyntaxError as exc:
             raise ValueError(f"adoption lock module syntax: actual={path!r}; expected=valid Python") from exc
-        required = f"surrogate test of adoption record {record['id']} (convergence level 1)"
+        if criterion.get("kind") == "threshold":
+            required = f"threshold protection of adoption record {record['id']}"
+        else:
+            required = f"surrogate test of adoption record {record['id']} (convergence level 1)"
         _require(required in doc.partition("Assumes:")[2], "lock Assumes citation", path, required)
 
     return {"adoption_claim": verdict == "PASS" and record["status"] == "current",
@@ -310,6 +346,7 @@ def validate_champion(root, base, folder, record, payload, *, local_path, sha256
              (original["status"], record["status"]), "stale champion when origin is stale")
     _require(record["outcome"] == "pass", "champion outcome", record["outcome"], "pass")
     criterion = original["adoption"]["criterion"]
+    _require(criterion.get("kind") != "threshold", "champion origin", criterion.get("kind"), "convergence criterion")
     expected_quantity = {key: criterion["quantity"][key] for key in ("name", "unit")}
     _require(champion["quantity"] == expected_quantity, "champion quantity", champion["quantity"], expected_quantity)
     for level in champion["levels"]:

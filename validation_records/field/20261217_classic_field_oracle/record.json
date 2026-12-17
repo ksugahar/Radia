@@ -1,0 +1,594 @@
+{
+  "schema": "radia.validation-record.v3",
+  "id": "field/20261217_classic_field_oracle",
+  "kind": "acceptance",
+  "question": "Does classic CPU H meet the source-scale error threshold?",
+  "outcome": "pass",
+  "source": {
+    "repo_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+    "dirty": false,
+    "provenance": "exact",
+    "source_only": false,
+    "native_sha256": {},
+    "wheel_sha256": "7afb13ff6478d1569b6954231487537d5082584c1a754f6fdc56069d10b76484"
+  },
+  "covered_paths": [
+    "src/core/rad_classic*",
+    "src/core/rad_polyhedron.cpp",
+    "src/core/rad_rectangular_block.cpp",
+    "src/lib/radia_pybind.cpp",
+    "pyproject.toml"
+  ],
+  "covered_sha256": {
+    "pyproject.toml": "b6d278fbce13ff15406d57aecc2b4c79c1e6d8b7a4af8335cd2af4690a3a3b17",
+    "src/core/rad_classic_bernstein.h": "e48b3e9a75bfa1cc0cb78b058b3ea439e845952a32d69f2145bd99f3d20cbc52",
+    "src/core/rad_classic_current_block_kernel.h": "d97ee2d2e323ce597159f089b76b27dc3478a5ec584957c2980c76dd9c53c054",
+    "src/core/rad_classic_current_face_kernel.h": "9fbcbf520ccf9caa0e3a72be00dd52545672ba1588801757ee61bae650725195",
+    "src/core/rad_classic_face_basis.inc": "1741b556a6de599c289d69b350f1f033ff665d633cb7d6a0f5441a81b36b41c2",
+    "src/core/rad_classic_face_charge.inc": "acc4cbd1ba030488e8f03fc6d03dd933340f5eb50e6797cf96354145b03f4651",
+    "src/core/rad_classic_face_magnetization.inc": "1a9f2e6afbec3f355c29a9913676569f672ce4b3ddfcf9478cd6ecab1237f7b7",
+    "src/core/rad_classic_far_box.h": "c26d423be1c90888d86fc54b48cbf77284b1a2300b19243417be5e9ac61803bb",
+    "src/core/rad_classic_field_kernel.h": "4bfe63790d85d74bbfa00f98191eaa42e2ba1eca2de6b4a18508fb477f6942d0",
+    "src/core/rad_classic_field_snapshot.h": "25fa60f9344a85831da39f3bc8880c3365cf48383544f8ca355f3a46afd2c05b",
+    "src/core/rad_classic_hexahedron_kernel.h": "f05cde16e909f23e3e2d7e6eb947cde7f491eb735a9bdd9851cf4a50a0e81019",
+    "src/core/rad_classic_solid_angle.inc": "bddcd4e494502a59a300dcc8e89030bda3b0160be2c32f2ac8d80149208fc003",
+    "src/core/rad_polyhedron.cpp": "7be53a48831328228ea179a3a58714d5b8461397749f218035b5280ce622fad3",
+    "src/core/rad_rectangular_block.cpp": "c0e1db5c0be7c927e5b89367fbbb2f0da2c9120ce79b8328548cb23b7965c83a",
+    "src/lib/radia_pybind.cpp": "a59c09efa9d7d1927c6ddf2d2c022329399d4f8f0482a48484df4bf5f0e8731d"
+  },
+  "entry": {
+    "script": "entry.py",
+    "script_sha256": "b54f15fe7e98098a4b96c8f39ca0c1097f3a952afd516baf3e746aeb662f5f92",
+    "command": [
+      "python",
+      "tools/verify_adopted_cpu_wheel.py",
+      "--wheel",
+      "<wheel>",
+      "--output",
+      "<report>"
+    ]
+  },
+  "environment": {
+    "host_role": "neutral-cpu",
+    "os": "Windows",
+    "python": "3.12.10",
+    "threads": 1
+  },
+  "result": {
+    "path": "result.json",
+    "sha256": "ff4ef9eafe6e77904a372d05c50d791121d57913d193f4709e456440bb8e25f9"
+  },
+  "key_values": {
+    "maximum_error": {
+      "value": 1.0909599849860673e-11,
+      "unit": "1"
+    },
+    "maximum_reference_delta": {
+      "value": 1.466744536378164e-16,
+      "unit": "1"
+    }
+  },
+  "limits": {
+    "maximum_error": 1e-10,
+    "maximum_reference_delta": 1e-12
+  },
+  "timing_s": {
+    "replay": 0.011913399997865781
+  },
+  "status": "current",
+  "stale_reason": null,
+  "superseded_by": null,
+  "private": false,
+  "milestone": "Classic CPU field oracle threshold",
+  "claim": "Exact-wheel synthetic classic field stencil measurement",
+  "date": "2026-12-17",
+  "radia_version": "5.5.3",
+  "conditions": {
+    "problem": "Uniform magnetization and current in synthetic exterior-field cases",
+    "mesh": "Analytic geometries and fixed observation groups",
+    "hardware": "CPU double precision"
+  },
+  "comparison": {
+    "reference": "Engel-Herbert and Hesjedal (2005), doi:10.1063/1.1883308, for the rectangular magnetic closed form. The reference evaluates magnetic surface charge and Biot-Savart reduced to a surface integral by the divergence theorem.",
+    "independence": "40-digit mpmath Gauss-Legendre face quadrature, using orders 64 and 80 near and 20 and 32 far. The prism pair has cancelling interior charges; tetrahedron and pyramid faces are integrated by triangle quadrature."
+  },
+  "category": "adoption",
+  "supersedes": [],
+  "adoption": {
+    "feature": "classic CPU exterior H",
+    "criterion": {
+      "kind": "threshold",
+      "reference": {
+        "kind": "analytic",
+        "bib_key": "engelherbert2005stray",
+        "citation": "Engel-Herbert and Hesjedal (2005), doi:10.1063/1.1883308, for the rectangular magnetic closed form. The reference evaluates magnetic surface charge and Biot-Savart reduced to a surface integral by the divergence theorem.",
+        "independence": "40-digit mpmath Gauss-Legendre face quadrature, using orders 64 and 80 near and 20 and 32 far. The prism pair has cancelling interior charges; tetrahedron and pyramid faces are integrated by triangle quadrature.",
+        "shared_components": [
+          "synthetic geometry, densities, observation coordinates, SI units and normalization"
+        ],
+        "symbolic_verification": {
+          "path": "symbolic_verification.py",
+          "sha256": "8010a30b74e596e614afd9a800933ce9b540da23eaf5fc8167ced605719630b8"
+        }
+      },
+      "quantity": {
+        "name": "maximum source-scale H error",
+        "definition": "Maximum Euclidean norm of H_Radia minus H_reference over each stencil group, divided pointwise by |M|V/(4*pi*r^3) for magnets and |J|V/(4*pi*r^2) for current. V is source volume and r is distance from the source center, defined for the tetrahedron and pyramid as the vertex mean. entry.py SHA-256 b54f15fe7e98098a4b96c8f39ca0c1097f3a952afd516baf3e746aeb662f5f92. reference.json SHA-256 9b20325839a02a908ca78b94ace0b57989d64df1737e6e515bf284ff5d72b3b9.",
+        "unit": "1"
+      },
+      "stencil": [
+        {
+          "id": "magnet-near"
+        },
+        {
+          "id": "magnet-32.01"
+        },
+        {
+          "id": "magnet-64.0"
+        },
+        {
+          "id": "magnet-1000.0"
+        },
+        {
+          "id": "thin-near"
+        },
+        {
+          "id": "thin-32.01"
+        },
+        {
+          "id": "thin-64.0"
+        },
+        {
+          "id": "thin-1000.0"
+        },
+        {
+          "id": "rotated-near"
+        },
+        {
+          "id": "rotated-32.01"
+        },
+        {
+          "id": "rotated-64.0"
+        },
+        {
+          "id": "rotated-1000.0"
+        },
+        {
+          "id": "prisms-near"
+        },
+        {
+          "id": "prisms-32.01"
+        },
+        {
+          "id": "prisms-64.0"
+        },
+        {
+          "id": "prisms-1000.0"
+        },
+        {
+          "id": "current-near"
+        },
+        {
+          "id": "current-32.01"
+        },
+        {
+          "id": "current-64.0"
+        },
+        {
+          "id": "current-1000.0"
+        },
+        {
+          "id": "bar-near"
+        },
+        {
+          "id": "bar-32.01"
+        },
+        {
+          "id": "bar-64.0"
+        },
+        {
+          "id": "bar-1000.0"
+        },
+        {
+          "id": "tetrahedron-near"
+        },
+        {
+          "id": "tetrahedron-32.01"
+        },
+        {
+          "id": "tetrahedron-64.0"
+        },
+        {
+          "id": "tetrahedron-1000.0"
+        },
+        {
+          "id": "pyramid-near"
+        },
+        {
+          "id": "pyramid-32.01"
+        },
+        {
+          "id": "pyramid-64.0"
+        },
+        {
+          "id": "pyramid-1000.0"
+        }
+      ],
+      "finest_threshold": {
+        "operator": "le",
+        "value": 1e-10
+      },
+      "failure_definition": "FAIL if any group is missing or unexpected, or if a source-scale field error or quadrature-order difference is nonfinite, negative, or above its respective inclusive threshold. The quadrature-order difference measures reference consistency.",
+      "residual_threshold": 1e-12,
+      "threshold_verification": {
+        "mode": "reviewer",
+        "review_ref": "CLASSIC-FIELD-ORACLE-EXACT-WHEEL"
+      }
+    },
+    "result": {
+      "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+      "verdict": "PASS",
+      "levels": [
+        {
+          "id": "magnet-near",
+          "parameters": {},
+          "error": 6.044256760087769e-16,
+          "relative_residual": 2.6977549443623833e-17,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "528eaf65e7b42ec614ff8f74af6f535c0448229fd1a88b007deb37b0f710b988",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "magnet-32.01",
+          "parameters": {},
+          "error": 7.918933347465403e-15,
+          "relative_residual": 3.050348480650226e-39,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "80022432846620ed8c56f5cb7450f665f4dbdf6a638b3521e5e39c796ad34ae6",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "magnet-64.0",
+          "parameters": {},
+          "error": 2.488410131963612e-13,
+          "relative_residual": 1.0890636913331135e-38,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "4642df2dc014832f096b30e4219df5b24fc964f9d195e611c5326436ece1c09f",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "magnet-1000.0",
+          "parameters": {},
+          "error": 4.70362587098288e-13,
+          "relative_residual": 1.580209274930495e-37,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "8e1f7458bb303d1ff60c464b4affd700da14656160b20f3179bed34776208faf",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "thin-near",
+          "parameters": {},
+          "error": 6.1854321038315736e-15,
+          "relative_residual": 1.466744536378164e-16,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "e335c1c0feb7e25e3b943b4c510d5c73efb4288df78b340f30ac513cd1394b53",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "thin-32.01",
+          "parameters": {},
+          "error": 1.4006491775104757e-14,
+          "relative_residual": 6.685601300892777e-38,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "06c8dc51bc8822bfd77cf0e1ef1723bd862aab0d8f3384d26847e04af44171e3",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "thin-64.0",
+          "parameters": {},
+          "error": 2.272572010227547e-12,
+          "relative_residual": 1.1324107576572138e-37,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "1850e5226ae869035779477e9f23c5eaa00ea29a90c592aa4fcc71c4ca1d9e8a",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "thin-1000.0",
+          "parameters": {},
+          "error": 4.488669955053096e-13,
+          "relative_residual": 1.44666366088906e-36,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "9666efbdb7d2eb33b10ae47a4965bbeffcf3a95ec85c5c3ec3253b92d1daeffd",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "rotated-near",
+          "parameters": {},
+          "error": 1.5087550151282233e-14,
+          "relative_residual": 1.466744536378164e-16,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "e335c1c0feb7e25e3b943b4c510d5c73efb4288df78b340f30ac513cd1394b53",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "rotated-32.01",
+          "parameters": {},
+          "error": 1.3980186186075889e-14,
+          "relative_residual": 6.685601300892777e-38,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "06c8dc51bc8822bfd77cf0e1ef1723bd862aab0d8f3384d26847e04af44171e3",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "rotated-64.0",
+          "parameters": {},
+          "error": 2.2725635545941593e-12,
+          "relative_residual": 1.1324107576572138e-37,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "1850e5226ae869035779477e9f23c5eaa00ea29a90c592aa4fcc71c4ca1d9e8a",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "rotated-1000.0",
+          "parameters": {},
+          "error": 4.4885848797886957e-13,
+          "relative_residual": 1.44666366088906e-36,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "9666efbdb7d2eb33b10ae47a4965bbeffcf3a95ec85c5c3ec3253b92d1daeffd",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "prisms-near",
+          "parameters": {},
+          "error": 1.1214965021926886e-15,
+          "relative_residual": 2.6977549443623833e-17,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "528eaf65e7b42ec614ff8f74af6f535c0448229fd1a88b007deb37b0f710b988",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "prisms-32.01",
+          "parameters": {},
+          "error": 6.183838608381073e-13,
+          "relative_residual": 3.050348480650226e-39,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "80022432846620ed8c56f5cb7450f665f4dbdf6a638b3521e5e39c796ad34ae6",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "prisms-64.0",
+          "parameters": {},
+          "error": 3.6185870117790187e-16,
+          "relative_residual": 1.0890636913331135e-38,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "4642df2dc014832f096b30e4219df5b24fc964f9d195e611c5326436ece1c09f",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "prisms-1000.0",
+          "parameters": {},
+          "error": 6.228762806206562e-16,
+          "relative_residual": 1.580209274930495e-37,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "8e1f7458bb303d1ff60c464b4affd700da14656160b20f3179bed34776208faf",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "current-near",
+          "parameters": {},
+          "error": 2.058136989128875e-16,
+          "relative_residual": 6.730019139287691e-19,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "528eaf65e7b42ec614ff8f74af6f535c0448229fd1a88b007deb37b0f710b988",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "current-32.01",
+          "parameters": {},
+          "error": 1.0909599849860673e-11,
+          "relative_residual": 7.753621692503713e-39,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "80022432846620ed8c56f5cb7450f665f4dbdf6a638b3521e5e39c796ad34ae6",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "current-64.0",
+          "parameters": {},
+          "error": 4.098223741300607e-14,
+          "relative_residual": 1.343506471782659e-38,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "4642df2dc014832f096b30e4219df5b24fc964f9d195e611c5326436ece1c09f",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "current-1000.0",
+          "parameters": {},
+          "error": 5.459434711304861e-14,
+          "relative_residual": 3.2411406314356615e-37,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "8e1f7458bb303d1ff60c464b4affd700da14656160b20f3179bed34776208faf",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "bar-near",
+          "parameters": {},
+          "error": 7.197170644056742e-15,
+          "relative_residual": 8.070163799710288e-39,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "1b8afc1a15e31ce66a029ae151708dbe68afbd5f9c815e958326d888d5f86503",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "bar-32.01",
+          "parameters": {},
+          "error": 3.003812390677124e-14,
+          "relative_residual": 4.6534910451846694e-38,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "3a1cf4b2b8760e93850da081b21845c9a21fb1a0a63084188dccbe405426f698",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "bar-64.0",
+          "parameters": {},
+          "error": 1.8505437722142743e-12,
+          "relative_residual": 8.093133886852862e-38,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "ed9d33cd2171b4ef92756800557b5ded3126a50a65d8b16ed09c6b31ebc278f2",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "bar-1000.0",
+          "parameters": {},
+          "error": 3.732183875440787e-13,
+          "relative_residual": 5.759389478455474e-37,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "4c285950cae80497ab025307c4630f5af91e5d74c9028c19bec32f7bedf5b2d2",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "tetrahedron-near",
+          "parameters": {},
+          "error": 9.207738032711021e-15,
+          "relative_residual": 2.9020579840075925e-39,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "528eaf65e7b42ec614ff8f74af6f535c0448229fd1a88b007deb37b0f710b988",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "tetrahedron-32.01",
+          "parameters": {},
+          "error": 9.288173088457712e-14,
+          "relative_residual": 3.7877786184507e-38,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "32ea59f23f5fb3921f44f83bbd0843d6c7577fced7130cd836083c841ac3064f",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "tetrahedron-64.0",
+          "parameters": {},
+          "error": 3.3014148541740848e-15,
+          "relative_residual": 2.3158314289409277e-38,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "092030fd5c477366478afd445092158f7a36be8d6f41e27dff4d7f5c9bc96948",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "tetrahedron-1000.0",
+          "parameters": {},
+          "error": 2.137810071803395e-15,
+          "relative_residual": 8.393207071603069e-37,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "898ce08dea5a7d8d964d1811450a1d853766c330deb6c242a8663462726ab065",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "pyramid-near",
+          "parameters": {},
+          "error": 4.136139876720306e-15,
+          "relative_residual": 1.7297952179225953e-33,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "528eaf65e7b42ec614ff8f74af6f535c0448229fd1a88b007deb37b0f710b988",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "pyramid-32.01",
+          "parameters": {},
+          "error": 7.364162645100888e-14,
+          "relative_residual": 2.998608980389831e-38,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "babfa9f04826a88f83d2610adc30d0d1111e94dff57ec11876dafbab4cfa98c3",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "pyramid-64.0",
+          "parameters": {},
+          "error": 1.025092156451649e-15,
+          "relative_residual": 5.796639178937864e-38,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "a1a93ae1efbe189d46065aadb95bde94175620286eb85b4cfd980e43472c40d6",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        },
+        {
+          "id": "pyramid-1000.0",
+          "parameters": {},
+          "error": 1.004604069416147e-15,
+          "relative_residual": 6.374874557155501e-37,
+          "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+          "mesh_sha256": "000afc59c1de449a1fd5f3f02e4dd6fa4b5763a8681c1235ae2d6dbadb512938",
+          "runtime_s": null,
+          "runtime_note": "Aggregate replay time recorded"
+        }
+      ],
+      "artifact_sha256": "ff4ef9eafe6e77904a372d05c50d791121d57913d193f4709e456440bb8e25f9"
+    },
+    "protected_by": [
+      "tests/test_classic_field_source_snapshot.py"
+    ],
+    "rationale": {
+      "inference": "The fixed stencil tests the exterior CPU H accuracy for the listed sources",
+      "scope": "The declared synthetic exterior stencil",
+      "assumptions": [
+        {
+          "id": "reference.checked",
+          "kind": "reference-verification",
+          "statement": "Independent quadrature is consistent at the two declared orders",
+          "evidence_refs": [
+            "artifact:result"
+          ],
+          "invalidated_by": [
+            "reference.invalid"
+          ],
+          "recheck": "Regenerate the quadrature reference and rerun the exact wheel"
+        }
+      ],
+      "depends_on": [
+        "reference.checked"
+      ],
+      "break_conditions": [
+        {
+          "id": "reference.invalid",
+          "condition": "Reference integrals or geometry are incorrect"
+        }
+      ]
+    },
+    "approval": {
+      "approved_by": "user",
+      "approved_on": "2026-12-17",
+      "approval_ref": "user-2026-12-17-radia-session-field-oracle-32",
+      "criterion_sha256": "2cf5e58e5c91d08a9aad9eaa6d1cc5d75fada4384383fe66734c795caa516b3b",
+      "scope_sha256": "b9c547b067116f8535f233f56268cdb3ea28630ed4fe25ed9300fbee96c53ca0",
+      "rationale_sha256": "e7edca85a9ecfb8db0235b7ae170f075f71c5161a3651e50f1c85d9d02ca7ef5"
+    }
+  }
+}

@@ -1077,3 +1077,41 @@ def test_missing_level_timing_is_explicit_not_zero(adoption_sample):
     seal_adoption(path, record)
     with pytest.raises(ValueError, match="runtime_note"):
         validate_record(root, path)
+
+
+@pytest.mark.parametrize("change", [None, "missing threshold", "nonfinite", "field error", "reference delta"])
+def test_analytic_threshold_record(analytic_sample, change):
+    root, path, record, _ = analytic_sample
+    adoption = record["adoption"]
+    criterion = adoption["criterion"]
+    for key in ("variables", "levels", "series", "saturation_policy"):
+        del criterion[key]
+    criterion.update(kind="threshold", stencil=[{"id": "L1"}],
+                     finest_threshold={"operator": "le", "value": 1e-10},
+                     residual_threshold=1e-12)
+    criterion["reference"].update(independence="Independent synthetic fixture", shared_components=[])
+    row = adoption["result"]["levels"][0]
+    adoption["result"]["levels"] = [row]
+    row.update(parameters={}, error=1e-10, relative_residual=1e-12)
+    lock = root / adoption["protected_by"][0]
+    lock.write_text(f'"""Assumes: threshold protection of adoption record {record["id"]}."""\n',
+                    encoding="utf-8", newline="\n")
+    if change == "missing threshold":
+        del criterion["finest_threshold"]
+    elif change == "nonfinite":
+        row["error"] = float("nan")
+    elif change == "field error":
+        row["error"] *= 2
+    elif change == "reference delta":
+        row["relative_residual"] *= 2
+    seal_adoption(path, record)
+    if change is None:
+        result = validate_record(root, path)
+        assert result["adoption_claim"] is True
+        assert result["observed_rates"] == {}
+    else:
+        with pytest.raises(ValueError, match={
+            "missing threshold": "oneOf mismatch", "nonfinite": "non-finite",
+            "field error": "verdict", "reference delta": "verdict",
+        }[change]):
+            validate_record(root, path)

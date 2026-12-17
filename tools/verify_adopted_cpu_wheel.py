@@ -12,6 +12,7 @@ import sys
 import zipfile
 
 from ci_fork_wheels import digest
+from check_validation_records import check_adoption_criterion
 
 ROOT = Path(__file__).resolve().parents[1]
 def adopted_records(root=ROOT):
@@ -96,6 +97,11 @@ def esim_gate(criterion, rows, metric):
 
 
 
+def run_threshold_case(entry, criterion):
+    check_adoption_criterion(criterion)
+    return runpy.run_path(str(entry))["run"](criterion)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--wheel", type=Path, required=True)
@@ -134,6 +140,11 @@ def main():
                 elif short_name == "20261116_fin_peec_axisym_p2":
                     entry = ROOT / "validation_records" / case / "release" / "entry.py"
                     record = runpy.run_path(str(entry))["run"](adoption["criterion"])
+                    if outcomes[paths]:
+                        record["status"] = "failed"
+                elif adoption["criterion"].get("kind") == "threshold":
+                    entry = ROOT / "validation_records" / case / "entry.py"
+                    record = run_threshold_case(entry, adoption["criterion"])
                     if outcomes[paths]:
                         record["status"] = "failed"
                 else:

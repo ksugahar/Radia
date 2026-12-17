@@ -186,6 +186,13 @@ def check_shape(value, schema, path="$"):
             fail("number outside bounds")
 
 
+def check_adoption_criterion(criterion):
+    """Check a proposed criterion independently of its approval and result."""
+    schema = read_json(SCHEMA.read_text(encoding="utf-8"))
+    check_schema_definition(schema)
+    check_shape(criterion, schema["properties"]["adoption"]["properties"]["criterion"])
+
+
 def _validate_record(root, record_path, *, head="HEAD"):
     """Validate source identity, hashes and staleness without importing its entry."""
     root = root.resolve()
