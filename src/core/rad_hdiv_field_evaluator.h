@@ -8,12 +8,21 @@
 #define RAD_HDIV_FIELD_EVALUATOR_H
 
 #include <cstddef>
+#include <stdexcept>
 #include <memory>
 #include <string>
 #include <vector>
 #include "rad_field_cloud_kernel.h"
 
 namespace rad_hdiv {
+
+// CPU affine triangle boundary classification and finite-part evaluation.
+unsigned TriangleBoundaryEdges(const double v[3][3], const double r[3], double normal[3]);
+void QuadTriFieldOnBoundary(const double v[3][3], const double r[3], double constant,
+                            const double slope[3], const double hessian[3][3],
+                            unsigned boundary_edges, double out[3]);
+std::runtime_error UndefinedTriangleField(const char* operation, std::size_t index,
+                                          const double r[3], const char* reason);
 
 struct FieldEvaluatorOptions {
     int leaf_size = 32;

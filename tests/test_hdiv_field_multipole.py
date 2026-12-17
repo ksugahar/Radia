@@ -4,7 +4,6 @@ import os
 
 import numpy as np
 import pytest
-import pytest
 
 
 native = pytest.mark.skipif(os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1",
@@ -214,3 +213,103 @@ def test_two_tet_field_is_continuous_at_uncharged_shared_face():
     np.testing.assert_allclose(on_face, (above + below) / 2., rtol=0, atol=1.e-10)
     np.testing.assert_allclose(on_face, above, rtol=0, atol=3.e-6)
     np.testing.assert_allclose(on_face, below, rtol=0, atol=3.e-6)
+
+
+@native
+def test_tilted_continuous_charge_cancels_shared_edge():
+    """Guards: both panels take the finite-part limit on a tilted planar seam."""
+    rotation = np.array([
+        [-.4498221235674422, -.47504182116177873, -.7563037255604242],
+        [-.35028446073556324, -.6851271993139016, .6386716819520689],
+        [-.8215600122428505, .5522100948983002, .14178560355669997],
+    ])
+    neighbor = np.array([[1., 0., 0.], [0., 0., 0.], [0., -1., 0.]])
+    neighbor_slope = _SLOPE + [0., .7, 0.]
+    target = np.array([.25, 0., 0.])
+    quadratic = rotation.T @ _QUADRATIC @ rotation
+    evaluator = _triangle_evaluator([
+        _triangle_source(_TRIANGLE @ rotation, 1., _SLOPE @ rotation, quadratic),
+        _triangle_source(neighbor @ rotation, 1., neighbor_slope @ rotation, quadratic),
+    ])
+    expected = (
+        _triangle_principal_value(_TRIANGLE, target, _SLOPE, _QUADRATIC)
+        + _triangle_principal_value(neighbor, target, neighbor_slope, _QUADRATIC)
+    ) @ rotation
+    actual = evaluator.field((target @ rotation)[None], "direct")[0]
+    np.testing.assert_allclose(actual, expected, rtol=0, atol=5.e-12)
+
+
+@native
+def test_tilted_charged_face_touching_at_vertex_raises():
+    """Guards: a rounded plane height cannot bypass the charged vertex check."""
+    target = np.array([-.3964192512878424, .9129207611868112, -.09709511317507093])
+    triangle = np.array([[4., 5., 4.], [5., 4., 4.], target])
+    evaluator = _triangle_evaluator([_triangle_source(
+        triangle, 1., np.zeros(3), np.zeros((3, 3)))])
+    with pytest.raises(RuntimeError, match=r"undefined charged edge or vertex field for TRI source 0 at target"):
+        evaluator.field(target[None], "direct")
+
+
+@native
+@pytest.mark.parametrize("target", [[0., 0., 0.], [.25, 0., 0.]], ids=["vertex", "edge"])
+def test_broken_hdiv_roundoff_charge_at_interior_boundary(target):
+    """Guards: roundoff in matching broken HDiv traces preserves a regular field."""
+    from itertools import product
+    import ngsolve as ng
+    from netgen.meshing import Element2D, Element3D, FaceDescriptor, Mesh, MeshPoint, Pnt
+    from radia.vim._field_batch import field_from_solution
+    from radia.vim._vim import build_charge_gram
+    mesh = Mesh(dim=3)
+    mesh.SetMaterial(1, "body")
+    boundary = mesh.Add(FaceDescriptor(surfnr=1, domin=1, bc=1))
+    xyz = np.vstack((np.zeros(3), np.eye(3), -np.eye(3)))
+    vertices = [mesh.Add(MeshPoint(Pnt(*point))) for point in xyz]
+    for signs in product((0, 3), repeat=3):
+        i, j, k = [axis + sign for axis, sign in zip((1, 2, 3), signs)]
+        if sum(signs) % 2:
+            j, k = k, j
+        mesh.Add(Element3D(1, [vertices[n] for n in (0, i, j, k)]))
+        mesh.Add(Element2D(boundary, [vertices[n] for n in (i, j, k)]))
+    with ng.TaskManager():
+        space = ng.HDiv(ng.Mesh(mesh), order=1, discontinuous=True)
+        magnetization = ng.GridFunction(space)
+        magnetization.Set(ng.CF((.3, -.7, 1.)))
+        _, gram, _ = build_charge_gram(
+            space, internal_interfaces=True, _build_hmatrix=False)
+        result = {"gfM": magnetization, "order": 1, "_charge_gram": gram,
+                  "_m_coefficients": magnetization.vec.FV().NumPy()}
+        targets = np.array([target])
+        offset = np.array([1., 2., 3.]) * 1.e-6
+        above = field_from_solution(result, targets + offset, algorithm="direct")
+        below = field_from_solution(result, targets - offset, algorithm="direct")
+        actual = field_from_solution(result, targets, algorithm="direct")
+    np.testing.assert_allclose(actual, (above + below) / 2., rtol=0, atol=1.e-10)
+
+
+@native
+@pytest.mark.parametrize("entry", ["rows", "values"])
+def test_tet_shape_field_derivative_raises_at_charged_face(entry):
+    """Guards: both shape derivative entry points identify undefined TRI terms."""
+    import ngsolve as ng
+    from ngsolve.meshes import MakeStructured3DMesh
+    from radia.vim._vim import _charge_basis, build_charge_gram
+
+    space = ng.HDiv(MakeStructured3DMesh(hexes=False, nx=1, ny=1, nz=1), order=1)
+    magnetization = ng.GridFunction(space)
+    with ng.TaskManager():
+        magnetization.Set(ng.CF((0., 0., 1.)))
+        basis = _charge_basis(space, 4)
+        _, gram, _ = build_charge_gram(space, _build_hmatrix=False)
+        target = np.array([[.2, .3, 0.]])
+        translation = [0., 0., 1.]
+        cells = np.broadcast_to(translation, (1, *np.shape(basis["vV"]))).copy()
+        faces = np.broadcast_to(translation, (1, *np.shape(basis["bV"]))).copy()
+        state = magnetization.vec.FV().NumPy()
+        diagnostic = r"non-finite directional field for TRI source [0-9]+ at target"
+        with pytest.raises(RuntimeError, match=diagnostic):
+            if entry == "rows":
+                gram.configured_field_functional_rows_directional_derivative(
+                    target, np.ones((1, 1, 3)), cells, faces)
+            else:
+                gram.configured_field_values_shape_derivative(
+                    target, state, np.zeros_like(state)[None], cells, faces)
