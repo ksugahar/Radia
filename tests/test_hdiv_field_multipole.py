@@ -219,9 +219,9 @@ def test_two_tet_field_is_continuous_at_uncharged_shared_face():
 def test_tilted_continuous_charge_cancels_shared_edge():
     """Guards: both panels take the finite-part limit on a tilted planar seam."""
     rotation = np.array([
-        [-.4498221235674422, -.47504182116177873, -.7563037255604242],
-        [-.35028446073556324, -.6851271993139016, .6386716819520689],
-        [-.8215600122428505, .5522100948983002, .14178560355669997],
+        [-.6304697859807122, .75522373287209, -.17929016222922312],
+        [.15265814816096263, -.10582764179459093, -.9825965601569453],
+        [-.7610540971346916, -.646867547136925, -.04856992583438357],
     ])
     neighbor = np.array([[1., 0., 0.], [0., 0., 0.], [0., -1., 0.]])
     neighbor_slope = _SLOPE + [0., .7, 0.]
