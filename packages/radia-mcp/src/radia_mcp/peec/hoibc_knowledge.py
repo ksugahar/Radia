@@ -529,9 +529,12 @@ Two approaches:
    problem `d/dz[(1/μ(z)) dH/dz] = jωσH` per surface point with
    spatially-varying μ(z) reflecting saturation.
    → Already in Radia via `esim_cell_problem.py` (radia_mcp.induction_heating.esim).
-2. **Nonlinear effective Z_s in scalar potential** (lab paper:
-   `Nonlinear Effective Surface Impedance in Magnetic Scalar Potential
-   formulation`) — extends Dong-Di Rienzo HOIBC to nonlinear μ.
+2. **Nonlinear effective Z_s in scalar potential**: K. Hollaus,
+   V. Hanser, M. Schoebinger, "A Nonlinear Effective Surface Impedance
+   in a Magnetic Scalar Potential Formulation," IEEE Trans. Magn.,
+   62(7), 2026, doi:10.1109/TMAG.2025.3613932 — the ESIM origin
+   (see radia_mcp.induction_heating.esim); compare with the
+   Dong-Di Rienzo HOIBC for nonlinear μ.
 
 USE WHEN: induction heating workpiece (heavy saturation), motor
 laminations under DC bias.
