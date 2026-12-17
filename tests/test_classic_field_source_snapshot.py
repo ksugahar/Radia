@@ -1,4 +1,7 @@
-"""Contracts for native classic field source snapshots."""
+"""Contracts for native classic field source snapshots.
+
+Assumes: threshold protection of adoption record field/20261217_classic_field_oracle.
+"""
 
 import ctypes as ct
 import json

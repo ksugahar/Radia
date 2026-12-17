@@ -713,18 +713,128 @@
                 "mode",
                 "review_ref"
               ]
+            },
+            "kind": {
+              "const": "threshold"
+            },
+            "stencil": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "[A-Za-z0-9][A-Za-z0-9_.-]*"
+                  }
+                }
+              }
+            },
+            "finest_threshold": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "operator",
+                "value"
+              ],
+              "properties": {
+                "operator": {
+                  "const": "le"
+                },
+                "value": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
             }
           },
           "required": [
             "reference",
             "quantity",
-            "variables",
-            "levels",
-            "series",
             "failure_definition",
-            "saturation_policy",
             "residual_threshold",
             "threshold_verification"
+          ],
+          "oneOf": [
+            {
+              "required": [
+                "variables",
+                "levels",
+                "series",
+                "saturation_policy"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "kind"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "stencil"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "finest_threshold"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "required": [
+                "kind",
+                "stencil",
+                "finest_threshold"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "variables"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "levels"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "series"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "saturation_policy"
+                    ]
+                  }
+                ]
+              },
+              "properties": {
+                "reference": {
+                  "required": [
+                    "kind",
+                    "independence",
+                    "shared_components",
+                    "bib_key",
+                    "symbolic_verification"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "analytic"
+                    }
+                  }
+                }
+              }
+            }
           ]
         },
         "approval": {
@@ -853,7 +963,7 @@
                   ]
                 }
               },
-              "minItems": 2
+              "minItems": 1
             }
           },
           "required": [

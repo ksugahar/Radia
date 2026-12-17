@@ -1,0 +1,664 @@
+{
+  "source": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+  "wheel_sha256": "7afb13ff6478d1569b6954231487537d5082584c1a754f6fdc56069d10b76484",
+  "baseline": {
+    "status": "passed",
+    "rows": {
+      "magnet-near": {
+        "errors": [
+          3.080914300053109e-16,
+          1.8959410411633543e-16,
+          6.044256760087769e-16
+        ],
+        "error": 6.044256760087769e-16,
+        "reference_delta": 2.6977549443623833e-17
+      },
+      "magnet-32.01": {
+        "errors": [
+          1.0719547349832047e-15,
+          2.0507701604767074e-15,
+          7.918933347465403e-15,
+          2.7705416170376245e-15
+        ],
+        "error": 7.918933347465403e-15,
+        "reference_delta": 3.050348480650226e-39
+      },
+      "magnet-64.0": {
+        "errors": [
+          2.488410131963612e-13,
+          1.4677317346933222e-13,
+          2.321624853809752e-13,
+          2.142936615199311e-13
+        ],
+        "error": 2.488410131963612e-13,
+        "reference_delta": 1.0890636913331135e-38
+      },
+      "magnet-1000.0": {
+        "errors": [
+          1.379884104571791e-13,
+          1.4011702759411548e-13,
+          4.70362587098288e-13,
+          1.1561459855680243e-13
+        ],
+        "error": 4.70362587098288e-13,
+        "reference_delta": 1.580209274930495e-37
+      },
+      "thin-near": {
+        "errors": [
+          2.5665896626543097e-15,
+          4.151129034565393e-15,
+          6.1854321038315736e-15
+        ],
+        "error": 6.1854321038315736e-15,
+        "reference_delta": 1.466744536378164e-16
+      },
+      "thin-32.01": {
+        "errors": [
+          9.162962938997158e-15,
+          6.1546333133025565e-15,
+          1.4006491775104757e-14,
+          1.0773678743050817e-14
+        ],
+        "error": 1.4006491775104757e-14,
+        "reference_delta": 6.685601300892777e-38
+      },
+      "thin-64.0": {
+        "errors": [
+          9.245448904735305e-13,
+          1.938086725226294e-12,
+          2.272572010227547e-12,
+          1.2504044047167017e-12
+        ],
+        "error": 2.272572010227547e-12,
+        "reference_delta": 1.1324107576572138e-37
+      },
+      "thin-1000.0": {
+        "errors": [
+          2.8979761656503753e-13,
+          1.5179948844875375e-13,
+          4.488669955053096e-13,
+          3.0388000594535425e-13
+        ],
+        "error": 4.488669955053096e-13,
+        "reference_delta": 1.44666366088906e-36
+      },
+      "rotated-near": {
+        "errors": [
+          9.187436874432008e-16,
+          5.806305191312665e-15,
+          1.5087550151282233e-14
+        ],
+        "error": 1.5087550151282233e-14,
+        "reference_delta": 1.466744536378164e-16
+      },
+      "rotated-32.01": {
+        "errors": [
+          9.481178121215422e-15,
+          6.253856517137108e-15,
+          1.3980186186075889e-14,
+          1.0793709149677978e-14
+        ],
+        "error": 1.3980186186075889e-14,
+        "reference_delta": 6.685601300892777e-38
+      },
+      "rotated-64.0": {
+        "errors": [
+          9.245224687136963e-13,
+          1.938049156485329e-12,
+          2.2725635545941593e-12,
+          1.250162838292443e-12
+        ],
+        "error": 2.2725635545941593e-12,
+        "reference_delta": 1.1324107576572138e-37
+      },
+      "rotated-1000.0": {
+        "errors": [
+          2.8979761656503753e-13,
+          1.5195993988029052e-13,
+          4.4885848797886957e-13,
+          3.036454465162315e-13
+        ],
+        "error": 4.4885848797886957e-13,
+        "reference_delta": 1.44666366088906e-36
+      },
+      "prisms-near": {
+        "errors": [
+          4.531212046707402e-16,
+          9.45122330306794e-16,
+          1.1214965021926886e-15
+        ],
+        "error": 1.1214965021926886e-15,
+        "reference_delta": 2.6977549443623833e-17
+      },
+      "prisms-32.01": {
+        "errors": [
+          3.9916297348518904e-13,
+          6.183838608381073e-13,
+          4.370523123726373e-13,
+          4.4166873632616246e-13
+        ],
+        "error": 6.183838608381073e-13,
+        "reference_delta": 3.050348480650226e-39
+      },
+      "prisms-64.0": {
+        "errors": [
+          1.3825910279724966e-16,
+          3.6185870117790187e-16,
+          8.744273441813322e-17,
+          1.236627009451126e-16
+        ],
+        "error": 3.6185870117790187e-16,
+        "reference_delta": 1.0890636913331135e-38
+      },
+      "prisms-1000.0": {
+        "errors": [
+          4.1922463666910956e-16,
+          3.101043519958944e-16,
+          2.9362669457808056e-16,
+          6.228762806206562e-16
+        ],
+        "error": 6.228762806206562e-16,
+        "reference_delta": 1.580209274930495e-37
+      },
+      "current-near": {
+        "errors": [
+          9.122935449670976e-17,
+          8.581638892635776e-17,
+          2.058136989128875e-16
+        ],
+        "error": 2.058136989128875e-16,
+        "reference_delta": 6.730019139287691e-19
+      },
+      "current-32.01": {
+        "errors": [
+          1.0909599849860673e-11,
+          1.3323333317738036e-12,
+          4.224086275672746e-12,
+          5.627331287654139e-12
+        ],
+        "error": 1.0909599849860673e-11,
+        "reference_delta": 7.753621692503713e-39
+      },
+      "current-64.0": {
+        "errors": [
+          4.098223741300607e-14,
+          7.38766674718463e-15,
+          2.06673344044282e-14,
+          1.5001269317550348e-14
+        ],
+        "error": 4.098223741300607e-14,
+        "reference_delta": 1.343506471782659e-38
+      },
+      "current-1000.0": {
+        "errors": [
+          4.469502630411364e-14,
+          4.258773086874603e-14,
+          5.459434711304861e-14,
+          4.377333631641502e-14
+        ],
+        "error": 5.459434711304861e-14,
+        "reference_delta": 3.2411406314356615e-37
+      },
+      "bar-near": {
+        "errors": [
+          7.197170644056742e-15,
+          2.7423062075033886e-15,
+          3.528646046281939e-15
+        ],
+        "error": 7.197170644056742e-15,
+        "reference_delta": 8.070163799710288e-39
+      },
+      "bar-32.01": {
+        "errors": [
+          1.1591925789230138e-14,
+          1.7602715137388166e-14,
+          9.281510960452363e-15,
+          1.1524799645301729e-14,
+          3.003812390677124e-14
+        ],
+        "error": 3.003812390677124e-14,
+        "reference_delta": 4.6534910451846694e-38
+      },
+      "bar-64.0": {
+        "errors": [
+          7.925410315249565e-13,
+          7.323569175700469e-13,
+          4.91575805437343e-13,
+          6.747352691732818e-13,
+          1.8505437722142743e-12
+        ],
+        "error": 1.8505437722142743e-12,
+        "reference_delta": 8.093133886852862e-38
+      },
+      "bar-1000.0": {
+        "errors": [
+          1.4896365956624568e-13,
+          1.994408341138888e-13,
+          1.0885455544567005e-13,
+          1.0838482660391123e-13,
+          3.732183875440787e-13
+        ],
+        "error": 3.732183875440787e-13,
+        "reference_delta": 5.759389478455474e-37
+      },
+      "tetrahedron-near": {
+        "errors": [
+          3.3978215889555645e-15,
+          8.430747208483874e-15,
+          9.207738032711021e-15
+        ],
+        "error": 9.207738032711021e-15,
+        "reference_delta": 2.9020579840075925e-39
+      },
+      "tetrahedron-32.01": {
+        "errors": [
+          5.5898543035531706e-14,
+          9.288173088457712e-14,
+          2.068778617475979e-14,
+          4.045501224799994e-14
+        ],
+        "error": 9.288173088457712e-14,
+        "reference_delta": 3.7877786184507e-38
+      },
+      "tetrahedron-64.0": {
+        "errors": [
+          7.142701689017038e-16,
+          7.325877617636501e-16,
+          3.3014148541740848e-15,
+          2.1226168437829406e-15
+        ],
+        "error": 3.3014148541740848e-15,
+        "reference_delta": 2.3158314289409277e-38
+      },
+      "tetrahedron-1000.0": {
+        "errors": [
+          1.116727335058053e-15,
+          4.794543636213464e-16,
+          2.137810071803395e-15,
+          3.1256600405051863e-16
+        ],
+        "error": 2.137810071803395e-15,
+        "reference_delta": 8.393207071603069e-37
+      },
+      "pyramid-near": {
+        "errors": [
+          1.7386488749050466e-15,
+          4.136139876720306e-15,
+          3.0588258560286837e-15
+        ],
+        "error": 4.136139876720306e-15,
+        "reference_delta": 1.7297952179225953e-33
+      },
+      "pyramid-32.01": {
+        "errors": [
+          4.952293280385493e-14,
+          4.843039043176632e-14,
+          5.2947464692860414e-14,
+          7.364162645100888e-14
+        ],
+        "error": 7.364162645100888e-14,
+        "reference_delta": 2.998608980389831e-38
+      },
+      "pyramid-64.0": {
+        "errors": [
+          1.025092156451649e-15,
+          5.455780858516205e-16,
+          4.748647716292327e-16,
+          2.686240801325055e-16
+        ],
+        "error": 1.025092156451649e-15,
+        "reference_delta": 5.796639178937864e-38
+      },
+      "pyramid-1000.0": {
+        "errors": [
+          2.578751780024502e-16,
+          2.27663296073621e-16,
+          1.004604069416147e-15,
+          3.752635048690793e-16
+        ],
+        "error": 1.004604069416147e-15,
+        "reference_delta": 6.374874557155501e-37
+      }
+    }
+  },
+  "runtime_s": 0.011913399997865781,
+  "mutation_bar_32.01": {
+    "errors": [
+      1.1591925789230138e-14,
+      1.7602715137388166e-14,
+      9.281510960452363e-15,
+      1.1524799645301729e-14,
+      0.0007869963154234242
+    ],
+    "error": 0.0007869963154234242,
+    "reference_delta": 4.6534910451846694e-38
+  },
+  "mutation_gate_status": "failed",
+  "mutation_rejected": true,
+  "adoption_result": {
+    "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+    "verdict": "PASS",
+    "levels": [
+      {
+        "id": "magnet-near",
+        "parameters": {},
+        "error": 6.044256760087769e-16,
+        "relative_residual": 2.6977549443623833e-17,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "528eaf65e7b42ec614ff8f74af6f535c0448229fd1a88b007deb37b0f710b988",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "magnet-32.01",
+        "parameters": {},
+        "error": 7.918933347465403e-15,
+        "relative_residual": 3.050348480650226e-39,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "80022432846620ed8c56f5cb7450f665f4dbdf6a638b3521e5e39c796ad34ae6",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "magnet-64.0",
+        "parameters": {},
+        "error": 2.488410131963612e-13,
+        "relative_residual": 1.0890636913331135e-38,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "4642df2dc014832f096b30e4219df5b24fc964f9d195e611c5326436ece1c09f",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "magnet-1000.0",
+        "parameters": {},
+        "error": 4.70362587098288e-13,
+        "relative_residual": 1.580209274930495e-37,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "8e1f7458bb303d1ff60c464b4affd700da14656160b20f3179bed34776208faf",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "thin-near",
+        "parameters": {},
+        "error": 6.1854321038315736e-15,
+        "relative_residual": 1.466744536378164e-16,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "e335c1c0feb7e25e3b943b4c510d5c73efb4288df78b340f30ac513cd1394b53",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "thin-32.01",
+        "parameters": {},
+        "error": 1.4006491775104757e-14,
+        "relative_residual": 6.685601300892777e-38,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "06c8dc51bc8822bfd77cf0e1ef1723bd862aab0d8f3384d26847e04af44171e3",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "thin-64.0",
+        "parameters": {},
+        "error": 2.272572010227547e-12,
+        "relative_residual": 1.1324107576572138e-37,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "1850e5226ae869035779477e9f23c5eaa00ea29a90c592aa4fcc71c4ca1d9e8a",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "thin-1000.0",
+        "parameters": {},
+        "error": 4.488669955053096e-13,
+        "relative_residual": 1.44666366088906e-36,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "9666efbdb7d2eb33b10ae47a4965bbeffcf3a95ec85c5c3ec3253b92d1daeffd",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "rotated-near",
+        "parameters": {},
+        "error": 1.5087550151282233e-14,
+        "relative_residual": 1.466744536378164e-16,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "e335c1c0feb7e25e3b943b4c510d5c73efb4288df78b340f30ac513cd1394b53",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "rotated-32.01",
+        "parameters": {},
+        "error": 1.3980186186075889e-14,
+        "relative_residual": 6.685601300892777e-38,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "06c8dc51bc8822bfd77cf0e1ef1723bd862aab0d8f3384d26847e04af44171e3",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "rotated-64.0",
+        "parameters": {},
+        "error": 2.2725635545941593e-12,
+        "relative_residual": 1.1324107576572138e-37,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "1850e5226ae869035779477e9f23c5eaa00ea29a90c592aa4fcc71c4ca1d9e8a",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "rotated-1000.0",
+        "parameters": {},
+        "error": 4.4885848797886957e-13,
+        "relative_residual": 1.44666366088906e-36,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "9666efbdb7d2eb33b10ae47a4965bbeffcf3a95ec85c5c3ec3253b92d1daeffd",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "prisms-near",
+        "parameters": {},
+        "error": 1.1214965021926886e-15,
+        "relative_residual": 2.6977549443623833e-17,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "528eaf65e7b42ec614ff8f74af6f535c0448229fd1a88b007deb37b0f710b988",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "prisms-32.01",
+        "parameters": {},
+        "error": 6.183838608381073e-13,
+        "relative_residual": 3.050348480650226e-39,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "80022432846620ed8c56f5cb7450f665f4dbdf6a638b3521e5e39c796ad34ae6",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "prisms-64.0",
+        "parameters": {},
+        "error": 3.6185870117790187e-16,
+        "relative_residual": 1.0890636913331135e-38,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "4642df2dc014832f096b30e4219df5b24fc964f9d195e611c5326436ece1c09f",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "prisms-1000.0",
+        "parameters": {},
+        "error": 6.228762806206562e-16,
+        "relative_residual": 1.580209274930495e-37,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "8e1f7458bb303d1ff60c464b4affd700da14656160b20f3179bed34776208faf",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "current-near",
+        "parameters": {},
+        "error": 2.058136989128875e-16,
+        "relative_residual": 6.730019139287691e-19,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "528eaf65e7b42ec614ff8f74af6f535c0448229fd1a88b007deb37b0f710b988",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "current-32.01",
+        "parameters": {},
+        "error": 1.0909599849860673e-11,
+        "relative_residual": 7.753621692503713e-39,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "80022432846620ed8c56f5cb7450f665f4dbdf6a638b3521e5e39c796ad34ae6",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "current-64.0",
+        "parameters": {},
+        "error": 4.098223741300607e-14,
+        "relative_residual": 1.343506471782659e-38,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "4642df2dc014832f096b30e4219df5b24fc964f9d195e611c5326436ece1c09f",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "current-1000.0",
+        "parameters": {},
+        "error": 5.459434711304861e-14,
+        "relative_residual": 3.2411406314356615e-37,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "8e1f7458bb303d1ff60c464b4affd700da14656160b20f3179bed34776208faf",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "bar-near",
+        "parameters": {},
+        "error": 7.197170644056742e-15,
+        "relative_residual": 8.070163799710288e-39,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "1b8afc1a15e31ce66a029ae151708dbe68afbd5f9c815e958326d888d5f86503",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "bar-32.01",
+        "parameters": {},
+        "error": 3.003812390677124e-14,
+        "relative_residual": 4.6534910451846694e-38,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "3a1cf4b2b8760e93850da081b21845c9a21fb1a0a63084188dccbe405426f698",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "bar-64.0",
+        "parameters": {},
+        "error": 1.8505437722142743e-12,
+        "relative_residual": 8.093133886852862e-38,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "ed9d33cd2171b4ef92756800557b5ded3126a50a65d8b16ed09c6b31ebc278f2",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "bar-1000.0",
+        "parameters": {},
+        "error": 3.732183875440787e-13,
+        "relative_residual": 5.759389478455474e-37,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "4c285950cae80497ab025307c4630f5af91e5d74c9028c19bec32f7bedf5b2d2",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "tetrahedron-near",
+        "parameters": {},
+        "error": 9.207738032711021e-15,
+        "relative_residual": 2.9020579840075925e-39,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "528eaf65e7b42ec614ff8f74af6f535c0448229fd1a88b007deb37b0f710b988",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "tetrahedron-32.01",
+        "parameters": {},
+        "error": 9.288173088457712e-14,
+        "relative_residual": 3.7877786184507e-38,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "32ea59f23f5fb3921f44f83bbd0843d6c7577fced7130cd836083c841ac3064f",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "tetrahedron-64.0",
+        "parameters": {},
+        "error": 3.3014148541740848e-15,
+        "relative_residual": 2.3158314289409277e-38,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "092030fd5c477366478afd445092158f7a36be8d6f41e27dff4d7f5c9bc96948",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "tetrahedron-1000.0",
+        "parameters": {},
+        "error": 2.137810071803395e-15,
+        "relative_residual": 8.393207071603069e-37,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "898ce08dea5a7d8d964d1811450a1d853766c330deb6c242a8663462726ab065",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "pyramid-near",
+        "parameters": {},
+        "error": 4.136139876720306e-15,
+        "relative_residual": 1.7297952179225953e-33,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "528eaf65e7b42ec614ff8f74af6f535c0448229fd1a88b007deb37b0f710b988",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "pyramid-32.01",
+        "parameters": {},
+        "error": 7.364162645100888e-14,
+        "relative_residual": 2.998608980389831e-38,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "babfa9f04826a88f83d2610adc30d0d1111e94dff57ec11876dafbab4cfa98c3",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "pyramid-64.0",
+        "parameters": {},
+        "error": 1.025092156451649e-15,
+        "relative_residual": 5.796639178937864e-38,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "a1a93ae1efbe189d46065aadb95bde94175620286eb85b4cfd980e43472c40d6",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      },
+      {
+        "id": "pyramid-1000.0",
+        "parameters": {},
+        "error": 1.004604069416147e-15,
+        "relative_residual": 6.374874557155501e-37,
+        "source_sha": "aa6b063e7295a54ddb92a8a1c3dba440f25b6953",
+        "mesh_sha256": "000afc59c1de449a1fd5f3f02e4dd6fa4b5763a8681c1235ae2d6dbadb512938",
+        "runtime_s": null,
+        "runtime_note": "Aggregate replay time recorded"
+      }
+    ]
+  }
+}
