@@ -92,26 +92,19 @@ double TriangleCharge(const TriSource& source, const Vec& point) {
     return charge;
 }
 
-bool CoplanarTriangle(const TriSource& source, const double r[3],
-                      double (&v)[3][3], double local_r[3], Vec& normal) {
-    Translate(source.v, source.origin, r, v, local_r);
-    normal = Cross(Difference(v[1], v[0]), Difference(v[2], v[0]));
-    const double length = Norm(normal);
-    if (length < 1e-300) return false;
-    for (double& component : normal) component /= length;
-    // Match the exact-height branch of QuadTriFieldBasis.
-    return Dot(Difference(local_r, v[0]), normal) == 0.0;
-}
+} // namespace
 
 std::runtime_error UndefinedTriangleField(const char* operation, std::size_t index,
                                           const double r[3], const char* reason) {
     std::ostringstream message;
     message << std::setprecision(std::numeric_limits<double>::max_digits10)
-            << "HDivFieldEvaluator." << operation << ": " << reason
+            << operation << ": " << reason
             << " for TRI source " << index << " at target ("
             << r[0] << ", " << r[1] << ", " << r[2] << ')';
     return std::runtime_error(message.str());
 }
+
+namespace {
 
 struct SourceAtom {
     SourceKind kind = SourceKind::Point;
@@ -359,6 +352,7 @@ struct HDivFieldEvaluator::Impl {
     FieldEvaluatorOptions options;
     std::vector<TetSource> tets;
     std::vector<TriSource> triangles;
+    double triangle_charge_floor = 0.0;
     std::vector<CubicTriSource> cubic_triangles;
     std::vector<CurvedTetSource> curved_tets;
     std::vector<CurvedTriSource> curved_triangles;
@@ -561,6 +555,21 @@ struct HDivFieldEvaluator::Impl {
     }
 
     void BuildTree() {
+        // The six quadratic Bernstein coefficients bound the charge on a panel.
+        double charge_scale = 0.0;
+        for (const TriSource& source : triangles) {
+            for (int edge = 0; edge < 3; ++edge) {
+                const double* a = source.v[edge];
+                const double* b = source.v[(edge+1)%3];
+                const Vec midpoint = {a[0]+0.5*(b[0]-a[0]), a[1]+0.5*(b[1]-a[1]),
+                                      a[2]+0.5*(b[2]-a[2])};
+                const double left = TriangleCharge(source, {a[0], a[1], a[2]});
+                const double right = TriangleCharge(source, {b[0], b[1], b[2]});
+                const double control = 2.0*TriangleCharge(source, midpoint)-0.5*(left+right);
+                charge_scale = std::max({charge_scale, std::abs(left), std::abs(control)});
+            }
+        }
+        triangle_charge_floor = FaceTolerance*charge_scale;
         if (atoms.empty()) throw std::invalid_argument("HDivFieldEvaluator: at least one source is required");
         order.resize(atoms.size());
         std::iota(order.begin(), order.end(), std::size_t(0));
@@ -585,7 +594,9 @@ struct HDivFieldEvaluator::Impl {
         double trace[3];
         for (int i = 0; i < 3; ++i)
             trace[i] = TriangleCharge(source, samples[i]);
-        if (trace[0] == 0.0 && trace[1] == 0.0 && trace[2] == 0.0)
+        if (std::abs(trace[0]) <= triangle_charge_floor
+            && std::abs(trace[1]) <= triangle_charge_floor
+            && std::abs(trace[2]) <= triangle_charge_floor)
             return true;
 
         // An exact shared segment ensures both panels omit the same singular
@@ -601,7 +612,8 @@ struct HDivFieldEvaluator::Impl {
                 const Vec opposite = Difference(neighbor.v[(other+2)%3], a);
                 double v[3][3], local_r[3];
                 Vec neighbor_normal;
-                if (!CoplanarTriangle(neighbor, r, v, local_r, neighbor_normal)
+                Translate(neighbor.v, neighbor.origin, r, v, local_r);
+                if (!(TriangleBoundaryEdges(v, local_r, neighbor_normal.data()) & (1u<<other))
                     || Norm(Cross(normal, neighbor_normal)) > FaceTolerance
                     || Dot(opposite, inward) >= 0.0)
                     continue;
@@ -609,8 +621,7 @@ struct HDivFieldEvaluator::Impl {
                 if (matched) return false;
                 for (int i = 0; i < 3; ++i) {
                     const double value = TriangleCharge(neighbor, samples[i]);
-                    if (!(std::abs(trace[i]-value) <= FaceTolerance
-                          * std::max(std::abs(trace[i]), std::abs(value))))
+                    if (!(std::abs(trace[i]-value) <= triangle_charge_floor))
                         return false;
                 }
                 matched = true;
@@ -619,29 +630,15 @@ struct HDivFieldEvaluator::Impl {
         return matched;
     }
 
-    void CheckTriangleBoundary(std::size_t index, const double r[3]) const {
-        const TriSource& source = triangles[index];
-        double v[3][3], local_r[3];
-        Vec normal;
-        if (!CoplanarTriangle(source, r, v, local_r, normal)) return;
-        Vec sides[3];
-        double lengths[3];
+    void CheckTriangleBoundary(std::size_t index, const double r[3], unsigned edges,
+                               const Vec& normal) const {
+        const auto& v = triangles[index].v;
         for (int edge = 0; edge < 3; ++edge) {
-            sides[edge] = Difference(v[(edge+1)%3], v[edge]);
-            lengths[edge] = Norm(sides[edge]);
-        }
-        const double tolerance = FaceTolerance * std::max({lengths[0], lengths[1], lengths[2]});
-        for (int edge = 0; edge < 3; ++edge) {
-            const Vec offset = Difference(local_r, v[edge]);
-            const Vec& side = sides[edge];
-            const double fraction = std::clamp(
-                Dot(offset, side) / (lengths[edge]*lengths[edge]), 0.0, 1.0);
-            const Vec separation = {offset[0]-fraction*side[0], offset[1]-fraction*side[1],
-                                    offset[2]-fraction*side[2]};
-            if (Norm(separation) <= tolerance
-                && !EdgeChargeCancels(index, edge, r, normal, Cross(normal, side)))
+            if ((edges & (1u<<edge))
+                && !EdgeChargeCancels(index, edge, r, normal,
+                                      Cross(normal, Difference(v[(edge+1)%3], v[edge]))))
                 throw UndefinedTriangleField(
-                    "field", index, r, "undefined charged edge or vertex field");
+                    "HDivFieldEvaluator.field", index, r, "undefined charged edge or vertex field");
         }
     }
 
@@ -651,7 +648,22 @@ struct HDivFieldEvaluator::Impl {
             AddCloudPoint(source.position.data(),source.strength,r,out);
             return;
         }
-        if (atom.kind == SourceKind::Triangle) CheckTriangleBoundary(atom.index, r);
+        if (atom.kind == SourceKind::Triangle) {
+            const auto& source = triangles[atom.index];
+            double v[3][3], local_r[3], value[3];
+            Vec normal;
+            Translate(source.v, source.origin, r, v, local_r);
+            const unsigned edges = TriangleBoundaryEdges(v, local_r, normal.data());
+            if (edges) {
+                CheckTriangleBoundary(atom.index, r, edges, normal);
+                QuadTriFieldOnBoundary(v, local_r, source.sigma0, source.slope,
+                                       source.hessian, edges, value);
+            } else {
+                QuadTriField(v, local_r, source.sigma0, source.slope, source.hessian, value);
+            }
+            for (int k = 0; k < 3; ++k) out[k] += value[k];
+            return;
+        }
         FieldSourceView view{tets.data(),triangles.data(),cubic_triangles.data(),
             curved_tets.data(),curved_triangles.data(),nullptr,
             gauss_points.data(),gauss_weights.data(),static_cast<int>(gauss_points.size())};
@@ -706,7 +718,7 @@ struct HDivFieldEvaluator::Impl {
             for (int axis = 0; axis < 3; ++axis) {
                 if (!std::isfinite(term[axis]))
                     throw UndefinedTriangleField(
-                        "field_gradient", atom.index, r, "non-finite directional field");
+                        "HDivFieldEvaluator.field_gradient", atom.index, r, "non-finite directional field");
             }
             for (int axis = 0; axis < 3; ++axis)
                 derivative[axis] += term[axis];

@@ -2014,12 +2014,13 @@ RAD_FIELD_KERNEL void LinTriField(const double V[3][3], const double r[3], doubl
 // edge 1D monomial moments Jl[0..2] = INT_edge l^n/R dl, plus in-plane edge geometry (for QuadTriField).
 RAD_FIELD_KERNEL static void edge_Jmoments(const double A[3], const double B[3], const double r[3],
                           double Jl[3], double& L, double xiA[2], double t2[2],
-                          const double e1[3], const double e2[3], const double r_p[3])
+                          const double e1[3], const double e2[3], const double r_p[3],
+                          bool finite_part)
 {
     double t[3]; for (int k=0;k<3;k++) t[k]=B[k]-A[k];
     L=v3nrm(t); double th[3]; for (int k=0;k<3;k++) th[k]=t[k]/L;
     double w[3]; for (int k=0;k<3;k++) w[k]=r[k]-A[k];
-    double l0=v3dot(w,th); double d2=v3dot(w,w)-l0*l0; if (d2<0) d2=0; double d=std::sqrt(d2);
+    double l0=v3dot(w,th); double d2=finite_part ? 0.0 : v3dot(w,w)-l0*l0; if (d2<0) d2=0; double d=std::sqrt(d2);
     double u1=-l0, u2=L-l0;
     double as1,as2;
     if (d<1e-300){ as1=(std::fabs(u1)>0)?(u1>0?1:-1)*std::log(2*std::fabs(u1)):0.0;
@@ -2033,6 +2034,46 @@ RAD_FIELD_KERNEL static void edge_Jmoments(const double A[3], const double B[3],
     xiA[0]=v3dot(Av,e1); xiA[1]=v3dot(Av,e2);
     t2[0]=v3dot(th,e1);  t2[1]=v3dot(th,e2);
 }
+
+RAD_FIELD_KERNEL static double TrianglePlaneHeight(
+    const double V[3][3], const double r[3], const double normal[3])
+{
+    double offset[3];
+    for (int k=0;k<3;++k) offset[k]=r[k]-V[0][k];
+    return v3dot(offset,normal);
+}
+
+#ifndef RAD_FIELD_DEVICE_KERNELS
+unsigned TriangleBoundaryEdges(const double V[3][3], const double r[3], double normal[3])
+{
+    double side[3][3];
+    for (int edge=0;edge<3;++edge)
+        for (int k=0;k<3;++k) side[edge][k]=V[(edge+1)%3][k]-V[edge][k];
+    double edge02[3];
+    for (int k=0;k<3;++k) edge02[k]=V[2][k]-V[0][k];
+    v3cross(side[0],edge02,normal);
+    const double normal_length=v3nrm(normal);
+    if (normal_length<1e-300) return 0;
+    double scale=0.0;
+    for (const auto& edge:side) scale=FieldMax(scale,v3nrm(edge));
+    constexpr double relative_tolerance=32.0*std::numeric_limits<double>::epsilon();
+    const double tolerance=relative_tolerance*scale;
+    for (int k=0;k<3;++k) normal[k]/=normal_length;
+    if (std::fabs(TrianglePlaneHeight(V,r,normal))>tolerance) return 0;
+
+    unsigned boundary_edges=0;
+    for (int edge=0;edge<3;++edge) {
+        const double length_squared=v3dot(side[edge],side[edge]);
+        if (length_squared==0.0) continue;
+        double offset[3];
+        for (int k=0;k<3;++k) offset[k]=r[k]-V[edge][k];
+        const double fraction=std::clamp(v3dot(offset,side[edge])/length_squared,0.0,1.0);
+        for (int k=0;k<3;++k) offset[k]-=fraction*side[edge][k];
+        if (v3nrm(offset)<=tolerance) boundary_edges|=1u<<edge;
+    }
+    return boundary_edges;
+}
+#endif
 
 // Exact coplanar exterior limit of INT_T 1/|r-r'|^3 dS'.  The quadratic
 // surface-charge field normally obtains this moment as (n.TriField)/h.  That
@@ -2050,8 +2091,7 @@ RAD_FIELD_KERNEL static bool coplanar_outside_inverse_cube_moment(
     const double normal_length=v3nrm(normal);
     if(normal_length<1e-300)return false;
     for(double& value:normal)value/=normal_length;
-    double offset[3];for(int k=0;k<3;++k)offset[k]=r[k]-V[0][k];
-    const double height=v3dot(offset,normal);
+    const double height=TrianglePlaneHeight(V,r,normal);
     double scale=0.0;
     for(int vertex=0;vertex<3;++vertex)
         for(int k=0;k<3;++k)
@@ -2102,11 +2142,14 @@ RAD_FIELD_KERNEL static bool coplanar_outside_inverse_cube_moment(
 }
 
 // INT_T (sigma0 + s.r' + r'^T S r')(r-r')/R^3 dS' (S symmetric) via the in-plane/normal split.
-RAD_FIELD_KERNEL void QuadTriField(const double V[3][3], const double r[3], double sigma0,
-                  const double s[3], const double S[3][3], double out[3])
+RAD_FIELD_KERNEL static void QuadTriFieldBasisImpl(
+    const double V[3][3], const double r[3], unsigned boundary_edges, double out[10][3]);
+
+RAD_FIELD_KERNEL static void QuadTriFieldImpl(const double V[3][3], const double r[3], double sigma0,
+                  const double s[3], const double S[3][3], unsigned boundary_edges, double out[3])
 {
     double basis[10][3];
-    QuadTriFieldBasis(V,r,basis);
+    QuadTriFieldBasisImpl(V,r,boundary_edges,basis);
     double coefficient[10]={};
     coefficient[0]=sigma0;
     for(int axis=0;axis<3;++axis)
@@ -2121,6 +2164,22 @@ RAD_FIELD_KERNEL void QuadTriField(const double V[3][3], const double r[3], doub
         for(int index=0;index<10;++index)out[k]+=coefficient[index]*basis[index][k];
     }
 }
+
+RAD_FIELD_KERNEL void QuadTriField(
+    const double V[3][3], const double r[3], double sigma0,
+    const double s[3], const double S[3][3], double out[3])
+{
+    QuadTriFieldImpl(V,r,sigma0,s,S,0,out);
+}
+
+#ifndef RAD_FIELD_DEVICE_KERNELS
+void QuadTriFieldOnBoundary(
+    const double V[3][3], const double r[3], double sigma0,
+    const double s[3], const double S[3][3], unsigned boundary_edges, double out[3])
+{
+    QuadTriFieldImpl(V,r,sigma0,s,S,boundary_edges,out);
+}
+#endif
 
 // Exact field of a total-degree <= 3 physical surface polynomial. If
 // U(r)=int_T sigma(r')/|r-r'| dS', then the magnetic-charge field is
@@ -2174,8 +2233,8 @@ RAD_FIELD_KERNEL void TriFieldBasisUpTo4(const double V[3][3], const double r[3]
     }
 }
 
-RAD_FIELD_KERNEL void QuadTriFieldBasis(const double V[3][3], const double r[3],
-                       double out[10][3])
+RAD_FIELD_KERNEL static void QuadTriFieldBasisImpl(
+    const double V[3][3], const double r[3], unsigned boundary_edges, double out[10][3])
 {
     for(int index=0;index<10;++index)
         for(int k=0;k<3;++k)out[index][k]=0.0;
@@ -2194,7 +2253,7 @@ RAD_FIELD_KERNEL void QuadTriFieldBasis(const double V[3][3], const double r[3],
     for (int k=0;k<3;k++) n[k]/=nl;
     double e1[3]; for (int k=0;k<3;k++) e1[k]=e1u[k]/e1l;
     double e2[3]; v3cross(n,e1,e2);
-    double h=0; { double d[3]; for(int k=0;k<3;k++) d[k]=r[k]-V[0][k]; h=v3dot(d,n); }
+    const double h=boundary_edges ? 0.0 : TrianglePlaneHeight(V,r,n);
     double r_p[3]; for (int k=0;k<3;k++) r_p[k]=r[k]-h*n[k];
     double cen[3]={0,0,0}; for (int j=0;j<3;j++) for(int k=0;k<3;k++) cen[k]+=V[j][k]/3.0;
     double I0=TriPotential(V,r);
@@ -2206,7 +2265,7 @@ RAD_FIELD_KERNEL void QuadTriFieldBasis(const double V[3][3], const double r[3],
         const double* A=V[i]; const double* B=V[(i+1)%3];
         double m[3]; edge_outnormal(A,B,n,cen,m);
         double Jl[3], L, xiA[2], t2[2];
-        edge_Jmoments(A,B,r,Jl,L,xiA,t2,e1,e2,r_p);
+        edge_Jmoments(A,B,r,Jl,L,xiA,t2,e1,e2,r_p,(boundary_edges & (1u<<i))!=0);
         double m1=v3dot(m,e1), m2=v3dot(m,e2);
         // INT_edge xi/R dl = (A-r_p) J0 + th J1 ; in (e1,e2): Gxi = xiA*J0 + t2*J1
         double Gxi[2]={ xiA[0]*Jl[0]+t2[0]*Jl[1], xiA[1]*Jl[0]+t2[1]*Jl[1] };
@@ -2277,6 +2336,12 @@ RAD_FIELD_KERNEL void QuadTriFieldBasis(const double V[3][3], const double r[3],
         for(int k=0;k<3;++k)out[index][k]+=n[k]*h*j2;
     }
     for(int k=0;k<3;++k)out[0][k]+=n[k]*h*J3_0;
+}
+
+RAD_FIELD_KERNEL void QuadTriFieldBasis(const double V[3][3], const double r[3],
+                                        double out[10][3])
+{
+    QuadTriFieldBasisImpl(V,r,0,out);
 }
 
 // Receivers closer to the source plane than this fraction of the longest edge

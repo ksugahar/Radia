@@ -8,6 +8,7 @@
 #pragma clang fp contract(off)
 #endif
 
+#include "rad_hdiv_field_evaluator.h"
 #include "rad_hacapk_hdiv.h"
 #include "rad_hdiv_lattice_fft.h"
 #include "rad_parallel.h"
@@ -14097,9 +14098,16 @@ RadHACApKChargeGram::ConfiguredFieldFunctionalRowsDirectionalDerivative(
             double field[3];
             if(volume)rad_hdiv::TetVolFieldLinearDirectional(
                 V4,dV4,target,zero_direction,rho0,drho0,g,dg,field,derivative);
-            else rad_hdiv::QuadTriFieldDirectional(
-                V3,dV3,target,zero_direction,sigma0,dsigma0,slope,dslope,
-                hessian,dhessian,field,derivative);
+            else {
+                rad_hdiv::QuadTriFieldDirectional(
+                    V3,dV3,target,zero_direction,sigma0,dsigma0,slope,dslope,
+                    hessian,dhessian,field,derivative);
+                for (int k=0;k<3;++k)
+                    if (!std::isfinite(derivative[k]))
+                        throw rad_hdiv::UndefinedTriangleField(
+                            "ConfiguredFieldFunctionalRowsDirectionalDerivative", a,
+                            target, "non-finite directional field");
+            }
         };
         for(int observation=0;observation<n_observations;++observation){
             const double* target=&observations[static_cast<size_t>(observation)*3];
@@ -14455,6 +14463,11 @@ RadHACApKChargeGram::ConfiguredFieldValuesShapeDerivative(
                             source.slope, source.dslope,
                             source.hessian, source.dhessian,
                             base_value, value);
+                        for (int k=0;k<3;++k)
+                            if (!std::isfinite(value[k]))
+                                throw rad_hdiv::UndefinedTriangleField(
+                                    "ConfiguredFieldValuesShapeDerivative", a,
+                                    point, "non-finite directional field");
                     }
                 };
                 double value[3];
