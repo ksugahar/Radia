@@ -7,13 +7,13 @@ import pytest
 
 @pytest.mark.serial_cores
 def test_internal_setup_workers_and_update():
-    import radia.sparsesolv_ngsolve as native
+    import radia.ams as native
     script = r'''
 import importlib.util, sys
 import numpy as np
 from ngsolve import Mesh, HCurl, BilinearForm, curl, dx, TaskManager, SetNumThreads
 from netgen.csg import unit_cube
-spec = importlib.util.spec_from_file_location('sparsesolv_ngsolve', sys.argv[1])
+spec = importlib.util.spec_from_file_location('ams', sys.argv[1])
 native = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(native)
 # Bound the initial assembly too: a fresh process otherwise inherits the host's
@@ -30,7 +30,7 @@ xyz = np.asarray(mesh.ngmesh.Coordinates())
 outputs = []
 for threads in (1,4):
     SetNumThreads(threads)
-    pre = native.HypreBasedAMSPreconditioner(a.mat,grad,
+    pre = native.AMSPreconditioner(a.mat,grad,
         coord_x=xyz[:,0].tolist(),coord_y=xyz[:,1].tolist(),coord_z=xyz[:,2].tolist())
     assert (pre.setup_workers == 1 if threads == 1 else pre.setup_workers > 1)
     rhs, out = pre.CreateColVector(), pre.CreateRowVector()

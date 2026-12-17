@@ -28,9 +28,9 @@ validated commit, required checks, source artifact ID and contributing run IDs.
 `tools/ci_distribution_manifest.json` owns workflow projections and distribution
 boundaries. Root build/configuration changes remain conservative; unknown
 content selects every owner. CPU native sources/headers and CMake toolchains
-remain inputs because the AMS job builds Radia, SparseSolv, axifem and PEEC.
+remain inputs because the AMS job builds Radia, Radia AMS, axifem and PEEC.
 For PRs, `tools/ci_ams_inputs.py` follows Python imports from the full AMS,
-sparsesolv, `solver-numerics` and solver-heavy profiles (including inherited
+ams, `solver-numerics` and solver-heavy profiles (including inherited
 profiles), resolves subprocess CLI/file loaders and package adapters, and adds a
 floor of every `src/radia/*.py` module and the declared fixture directories.
 Any `src/radia/` change selects the lane. Changes to package metadata,
@@ -49,7 +49,7 @@ patterns are unnecessary underneath the package wildcard.
 
 ## Numerical audits and publication
 
-The SparseSolv AMS workflow is also the nightly and manually dispatched full
+The Radia AMS workflow is also the nightly and manually dispatched full
 audit. Nightly runs execute the unchanged 91-file `solver-numerics` profile,
 the AMS profile and forced solver-heavy validation. Failures fail the workflow;
 they are never converted into successful receipts. PRs that select the lane

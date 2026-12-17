@@ -1,7 +1,7 @@
 """Surrogate tests for PeriodicStepReuseSolver.
 
 Guards: one setup reused across steps for each explicit method: Radia
-SparseSolv Compact AMG or Compact AMS with native PCG (main routes) and the
+Radia AMS Compact AMG or Compact AMS with native PCG (main routes) and the
 NGSolve sparsecholesky factorization; exact pitch-step eddy-current state
 permutation against an independent dense per-step solve; signed permutations;
 per-step true residual; loud PCG non-convergence; rejection of an indefinite or
@@ -40,7 +40,7 @@ def _hcurl_cube_system():
     ng = pytest.importorskip("ngsolve")
     from netgen.occ import Box, OCCGeometry
 
-    from radia.sparsesolv_ngsolve import LowestOrderGradient
+    from radia.ams import LowestOrderGradient
 
     # The caller owns the TaskManager region for meshing and assembly; the
     # solver (AMS setup refuses an active TaskManager) is built outside it.
@@ -62,18 +62,18 @@ def _hcurl_cube_system():
 
 
 def _counting_builder(monkeypatch):
-    # Count the native SparseSolv constructor calls themselves.
-    import radia.sparsesolv_ngsolve as sparsesolv
+    # Count the native Radia AMS constructor calls themselves.
+    import radia.ams as ams
 
     constructions = []
-    for kind, name in (("amg", "CompactAMGPreconditioner"), ("ams", "CompactAMSPreconditioner")):
-        native_constructor = getattr(sparsesolv, name)
+    for kind, name in (("amg", "AMGPreconditioner"), ("ams", "AMSPreconditioner")):
+        native_constructor = getattr(ams, name)
 
         def counting(*args, _kind=kind, _native=native_constructor, **kwargs):
             constructions.append(_kind)
             return _native(*args, **kwargs)
 
-        monkeypatch.setattr(sparsesolv, name, counting)
+        monkeypatch.setattr(ams, name, counting)
     return constructions
 
 

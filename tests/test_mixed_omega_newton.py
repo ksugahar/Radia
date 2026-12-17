@@ -389,7 +389,7 @@ def test_reduced_a_newton_ad_parity(monkeypatch):
 @pytest.mark.parametrize("condensed", [False, True])
 def test_cpu_amg_rebuilds_for_each_newton_step(case, monkeypatch, condensed):
     """Guards: each nonlinear SPD tangent gets a fresh AMG setup and matches direct."""
-    import radia.sparsesolv_ngsolve as native
+    import radia.ams as native
 
     matrices = []
     if condensed:
@@ -401,13 +401,13 @@ def test_cpu_amg_rebuilds_for_each_newton_step(case, monkeypatch, condensed):
 
         monkeypatch.setattr(ng, "Preconditioner", track)
     else:
-        make_preconditioner = native.CompactAMGPreconditioner
+        make_preconditioner = native.AMGPreconditioner
 
         def track(matrix):
             matrices.append(np.array(matrix.AsVector().FV().NumPy(), copy=True))
             return make_preconditioner(matrix)
 
-        monkeypatch.setattr(native, "CompactAMGPreconditioner", track)
+        monkeypatch.setattr(native, "AMGPreconditioner", track)
 
     options = dict(order=2, condense_matching_trace=condensed, mu_r_initial=5000.)
     direct = run(case, **options)

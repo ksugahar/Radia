@@ -652,11 +652,11 @@ team and community for the numerical foundation that makes these workflows
 possible. [NGSolve](https://ngsolve.org/) provides the finite-element spaces,
 geometric mappings, quadrature, assembly, and field evaluation on which Radia
 builds its electromagnetic applications. Radia also integrates the
-HACApK H-matrix library, sparseSolv, Netgen, Gmsh, build123d, Coreform Cubit,
+HACApK H-matrix library, Radia AMS, Netgen, Gmsh, build123d, Coreform Cubit,
 and the broader Python/MATLAB scientific ecosystems.
 
 The repository contains components under different compatible terms,
-including the BSD-style Radia core, MIT-licensed HACApK, MPL-2.0 sparseSolv
+including the BSD-style Radia core, MIT-licensed HACApK, MPL-2.0 Radia AMS
 integration, and external runtime dependency notices. See [LICENSE](LICENSE) for
 the complete terms.
 

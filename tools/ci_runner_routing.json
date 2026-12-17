@@ -79,7 +79,7 @@
       "owner": "radia",
       "target": "github-hosted"
     },
-    "sparsesolv.yml:ci-impact": {
+    "ams.yml:ci-impact": {
       "owner": "radia",
       "target": "github-hosted"
     },
@@ -87,11 +87,11 @@
       "owner": "radia-simulink",
       "target": "github-hosted"
     },
-    "sparsesolv.yml:ams-regression": {
+    "ams.yml:ams-regression": {
       "owner": "radia",
       "target": "github-hosted"
     },
-    "sparsesolv.yml:nightly-failure": {
+    "ams.yml:nightly-failure": {
       "target": "github-hosted",
       "owner": "radia"
     }
@@ -130,7 +130,7 @@
         "validation_test/feec/check_wedge_charge_pullback.py",
         "tools/verify_cpu_wheel.py",
         "src/radia/ih_heat_transient.py",
-        "tools/sparsesolv_ci_impact.py",
+        "tools/ams_ci_impact.py",
         "tools/ci_distribution_contract.py",
         "tools/ci_distribution_manifest.json",
         "tools/pre_push_check.py",
@@ -158,7 +158,7 @@
         "tools/prequalify_workstation_gpu.py",
         "packages/radia-gpu/agreement_routes.json"
       ],
-      "audit_sha256": "7eea296b1b70324fcf5da2c23bf68312d999d711f81cae13d43694049ab09966",
+      "audit_sha256": "748fc7e6bf6aed4ade980e20d1d2f1b5be77a60468df865ecb620499e70fc412",
       "deferred_or_mocked_imports": {
         "tools/verify_cpu_wheel.py": [
           "radia",

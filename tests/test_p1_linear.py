@@ -40,7 +40,7 @@ def solve(mesh, **kwargs):
 
 
 def test_one_pcg_call_and_independent_matrix_equation(linear_mesh, monkeypatch):
-    import radia.sparsesolv_ngsolve as native
+    import radia.ams as native
 
     real = native.NativePCG
     calls = []

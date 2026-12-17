@@ -18,7 +18,7 @@ def solve(m, p, settings):
     import numpy as np
     import ngsolve as ng
     from ngsolve.meshes import MakeStructured3DMesh
-    from radia import sparsesolv_ngsolve as ssn
+    from radia import ams as ams
 
     mesh = MakeStructured3DMesh(hexes=False, nx=16*m, ny=m, nz=m, secondorder=False,
                                mapping=lambda x, y, z: (4*DELTA*x-HALF, WIDTH*(y-.5), WIDTH*(z-.5)))
@@ -28,7 +28,7 @@ def solve(m, p, settings):
     form += (ng.InnerProduct(ng.curl(u), ng.curl(v))/MU
              + 1j*OMEGA*SIGMA*ng.InnerProduct(u, v))*ng.dx(bonus_intorder=2*p+2)
     if p > 1:
-        pre = ng.Preconditioner(form, "bddc", coarsetype="sparsesolv_ams", coarseflags={"cycles": 4})
+        pre = ng.Preconditioner(form, "bddc", coarsetype="radia_ams", coarseflags={"cycles": 4})
     with ng.TaskManager():
         form.Assemble()
     if p == 1:
@@ -41,7 +41,7 @@ def solve(m, p, settings):
             auxiliary.Assemble()
         grad, _ = auxiliary_space.CreateGradient()
         x, y, z = zip(*(tuple(vertex.point) for vertex in mesh.vertices))
-        pre = ssn.ComplexHypreBasedAMSPreconditioner(
+        pre = ams.ComplexAMSPreconditioner(
             auxiliary.mat, grad, freedofs=auxiliary_space.FreeDofs(),
             coord_x=list(x), coord_y=list(y), coord_z=list(z), ndof_complex=space.ndof,
             cycle_type=1, print_level=0)
@@ -54,7 +54,7 @@ def solve(m, p, settings):
     lift.data = field.vec
     rhs = field.vec.CreateVector()
     rhs.data = -form.mat*lift
-    solver = ssn.GMRESSolver(form.mat, pre, freedofs=space.FreeDofs(),
+    solver = ams.GMRESSolver(form.mat, pre, freedofs=space.FreeDofs(),
                              tol=settings["GMRES_tol"], maxiter=settings["maxiter"], restart=settings["restart"])
     direct = ng.GridFunction(space)
     with ng.TaskManager():

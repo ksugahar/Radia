@@ -30,7 +30,7 @@ endif()
 target_include_directories(radia_mex BEFORE PRIVATE "${NGSOLVE_BUNDLED_INC}" "${NGSOLVE_COMPAT_INC}")
 target_include_directories(radia_mex PRIVATE "${PROJECT_SOURCE_DIR}/src/core" "${PROJECT_SOURCE_DIR}/src/lib"
   "${PROJECT_SOURCE_DIR}/src/ext/genmath"
-  "${PROJECT_SOURCE_DIR}/src/ext/sparsesolv/include"
+  "${PROJECT_SOURCE_DIR}/src/ext/ams/include"
   "${NETGEN_INCLUDE_DIR}" "${NETGEN_INCLUDE_DIR}/include" "${BLAS_INCLUDE_DIR}")
 target_compile_options(radia_mex PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/EHsc;/utf-8>")
 target_link_options(radia_mex PRIVATE /NODEFAULTLIB:LIBCMT /STACK:16777216)
@@ -54,7 +54,6 @@ if(RADIA_MATLAB_CUDA)
     ../radia_cuda_ams.cu
     ../radia_cuda_field.cu
     ../radia_cuda_fmm.cu
-    ../radia_cuda_ic.cu
     ../radia_cuda_ih.cu
     ../radia_cuda_projection.cu
     ../ams_fem_host.cpp

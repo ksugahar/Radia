@@ -45,15 +45,15 @@ from radia import MU0 as _MU0
 NU0 = 1.0 / _MU0
 
 
-def _sparsesolv():
-    import radia.sparsesolv_ngsolve as ssn
+def _ams():
+    import radia.ams as ams
 
     for name in ("LowestOrderGradient", "LowestOrderCurlSystem", "LowestOrderCurlJacobian",
-                 "LowestOrderCurlResidual", "NativePCG", "HypreBasedAMSPreconditioner",
+                 "LowestOrderCurlResidual", "NativePCG", "AMSPreconditioner",
                  "TaskManagerActive"):
-        if not hasattr(ssn, name):
-            raise RuntimeError(f"radia.sparsesolv_ngsolve lacks {name}; rebuild the native module")
-    return ssn
+        if not hasattr(ams, name):
+            raise RuntimeError(f"radia.ams lacks {name}; rebuild the native module")
+    return ams
 
 
 def LowestOrderGradient(fes):
@@ -62,7 +62,7 @@ def LowestOrderGradient(fes):
     Equals ``fes.CreateGradient()[0]`` (bit for bit) and is built in parallel
     in C++; raises for a space that is not one dof per edge in edge order.
     """
-    return _sparsesolv().LowestOrderGradient(fes)
+    return _ams().LowestOrderGradient(fes)
 
 
 class FluxSideLaw:
@@ -133,7 +133,7 @@ class ElementCurl:
 
     def __init__(self, fes, *, constant_reluctivity=None, geometry_only=False):
         options = {"geometry_only": True} if geometry_only else {}
-        system = _sparsesolv().LowestOrderCurlSystem(fes, coefficient=constant_reluctivity, **options)
+        system = _ams().LowestOrderCurlSystem(fes, coefficient=constant_reluctivity, **options)
         self.ndof = int(fes.ndof)
         self.dofs = system["dofs"]
         self.coefficients = system["curl"]
@@ -193,7 +193,7 @@ class IronJacobian:
         # touches and rewrites those rows per Newton step, gathered row by row
         # (exactly symmetric, as the SPD direct factorisation requires).
         dofs, coefficients = curl._element_coefficients(iron)
-        self._native = _sparsesolv().LowestOrderCurlJacobian(
+        self._native = _ams().LowestOrderCurlJacobian(
             self.matrix, dofs, coefficients, curl.volume[iron], curl.positions[iron])
 
     def Refresh(self, nu: np.ndarray, q: np.ndarray, b: np.ndarray) -> None:
@@ -217,7 +217,7 @@ def SolveP1Newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_cf=
                     gauge_epsilon=None, beta_zero=None, reuse_hierarchy=True, mixed_precision=None,
                     newton_tolerance=1e-3, field_tolerance=None, max_iterations=40,
                     max_halvings=6, cg_tolerance=1e-8, cg_max_iterations=2000, inexact=True,
-                    linear_floor=True, ic_shift=1.05, source_projection_order=2,
+                    linear_floor=True, source_projection_order=2,
                     observation_points=None, progress=None, Backend="cpu"):
     """Nonlinear magnetostatics with lowest-order Nedelec A and Newton.
 
@@ -229,9 +229,8 @@ def SolveP1Newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_cf=
     ``linear_solver``: ``"ams"`` (default; with ``gauge_epsilon`` 0 it uses
     beta-zero AMS on the ungauged system, which needs a right-hand side
     orthogonal to the discrete gradients -- automatic for reduced A, checked
-    and enforced for a current density), ``"iccg"`` (shifted IC(0) CG on the
-    ungauged system) or ``"direct"`` (SPD sparse direct, gauged; a cross-check).
-    ``gauge_epsilon`` (default 0 for ams/iccg, 1e-6 for direct) adds
+    and enforced for a current density) or ``"direct"`` (SPD sparse direct, gauged).
+    ``gauge_epsilon`` (default 0 for AMS, 1e-6 for direct) adds
     ``gauge_epsilon nu0 int A.v``. ``mixed_precision`` (ams; default: on for beta-zero) lets
     the AMS cycle's residual products read float32 copies of the matrix and
     transfer values; CG, its stopping test and the Newton residual stay double.
@@ -247,17 +246,17 @@ def SolveP1Newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_cf=
     Returns ``A`` (GridFunction), ``B_cf``, ``stats`` (per-step history and
     phase timings) and, with ``observation_points``, ``observation_B_T``.
     """
-    ssn = _sparsesolv()
+    ams = _ams()
     if Backend not in ("cpu", "gpu"):
         raise ValueError("Backend must be cpu or gpu")
     device_route = Backend == "gpu"
-    if ssn.TaskManagerActive():
+    if ams.TaskManagerActive():
         raise RuntimeError("SolveP1Newton must be called outside ngsolve.TaskManager: the native "
                            "AMS setup refuses to run inside one; the solver owns its parallel regions")
     if (source_cf is None) == (current_cf is None):
         raise ValueError("give exactly one of source_cf (reduced A) and current_cf (total A)")
-    if linear_solver not in ("ams", "iccg", "direct"):
-        raise ValueError("linear_solver must be 'ams', 'iccg' or 'direct'")
+    if linear_solver not in ("ams", "direct"):
+        raise ValueError("linear_solver must be \"ams\" or \"direct\"")
     if not 0.0 < float(newton_tolerance) < 1.0:
         raise ValueError("newton_tolerance must lie in (0, 1)")
     if field_tolerance is not None and not float(field_tolerance) > 0.0:
@@ -358,7 +357,7 @@ def SolveP1Newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_cf=
                               shape=(fes.ndof, fes.ndof))
     coordinates = np.asarray(mesh.ngmesh.Coordinates(), dtype=float)
     # Element flux, material state and residual in one native pass per trial.
-    evaluator = ssn.LowestOrderCurlResidual(curl.dofs, curl.coefficients, curl.volume, fes.ndof,
+    evaluator = ams.LowestOrderCurlResidual(curl.dofs, curl.coefficients, curl.volume, fes.ndof,
                                             iron_numbers, NU0)
     law_tables = (law.grid, law.nu_table, law.dhdb_table)
 
@@ -380,7 +379,7 @@ def SolveP1Newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_cf=
     update = solution.vec.CreateVector()
     from radia.vector_potential_solver import _AMS_REBUILD_FACTOR
 
-    ams = None
+    preconditioner = None
     device = None
     full_build_iterations = None
     if device_route:
@@ -447,18 +446,18 @@ def SolveP1Newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_cf=
             if kind != "update":
                 full_build_iterations = row["cg_iterations"]
         elif linear_solver == "ams":
-            if ams is None or rebuild_ams:
-                kind = "full" if ams is None else "rebuild"
-                ams = ssn.HypreBasedAMSPreconditioner(
+            if preconditioner is None or rebuild_ams:
+                kind = "full" if preconditioner is None else "rebuild"
+                preconditioner = ams.AMSPreconditioner(
                     mat=jacobian.matrix, grad_mat=gradient, freedofs=fes.FreeDofs(),
                     coord_x=coordinates[:, 0].tolist(), coord_y=coordinates[:, 1].tolist(),
                     coord_z=coordinates[:, 2].tolist(), cycle_type=1, print_level=0,
                     beta_zero=bool(beta_zero), reuse_hierarchy=bool(reuse_hierarchy),
                     mixed_precision=bool(mixed_precision))
-                pcg = ssn.NativePCG(jacobian.matrix, ams, fes.FreeDofs())
+                pcg = ams.NativePCG(jacobian.matrix, preconditioner, fes.FreeDofs())
             else:
                 kind = "update" if reuse_hierarchy else "rebuild"
-                ams.Update(jacobian.matrix)
+                preconditioner.Update(jacobian.matrix)
             row["ams_build_kind"] = kind
             row["preconditioner_s"] = time.perf_counter() - t0
             t0 = time.perf_counter()
@@ -472,26 +471,6 @@ def SolveP1Newton(mesh, bh_table, *, iron=("iron",), source_cf=None, current_cf=
             if not pcg_converged:
                 raise RuntimeError(f"Newton linear solve (ams) did not reach {tolerance:.2e} "
                                    f"in {cg_max_iterations} CG iterations")
-        elif linear_solver == "iccg":
-            solver = ssn.SparseSolvSolver(jacobian.matrix, method="ICCG", freedofs=fes.FreeDofs(),
-                                          tol=tolerance, maxiter=int(cg_max_iterations),
-                                          shift=float(ic_shift), save_best_result=True, use_abmc=True)
-            row["preconditioner_s"] = time.perf_counter() - t0
-            t0 = time.perf_counter()
-            # The IC solver stops on its own residual measure; continue (warm)
-            # with a tighter internal target until the true residual meets
-            # the Newton inner tolerance.
-            iterations, probe = 0, rhs.CreateVector()
-            rhs_norm = max(float(np.linalg.norm(rhs.FV().NumPy()[free])), 1e-300)
-            for _ in range(6):
-                with ng.TaskManager():
-                    result = solver.Solve(rhs, update)
-                    probe.data = rhs - jacobian.matrix * update
-                iterations += int(result.iterations)
-                if float(np.linalg.norm(probe.FV().NumPy()[free])) / rhs_norm <= tolerance:
-                    break
-                solver.tol = solver.tol * 0.1
-            row["cg_iterations"] = iterations
         else:
             copy = jacobian.matrix.CreateMatrix()
             copy.AsVector().data = jacobian.matrix.AsVector()

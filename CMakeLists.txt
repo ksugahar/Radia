@@ -476,7 +476,7 @@ if(BUILD_TESTING)
 	add_executable(test_hdiv_device_reserve
 		${CMAKE_CURRENT_SOURCE_DIR}/tests/cpp/test_hdiv_device_reserve.cpp
 	)
-	target_include_directories(test_hdiv_device_reserve PRIVATE ${CORE_DIR})
+	target_include_directories(test_hdiv_device_reserve PRIVATE "${PROJECT_SOURCE_DIR}/packages/radia-gpu/native/hdiv")
 	target_compile_features(test_hdiv_device_reserve PRIVATE cxx_std_17)
 	if(MSVC)
 		target_compile_options(test_hdiv_device_reserve PRIVATE /W4 /permissive-)
@@ -899,42 +899,42 @@ add_custom_command(TARGET _radia_pybind POST_BUILD
 message(STATUS "_radia_pybind module configured (pybind11 bindings)")
 
 # ========================================
-# sparsesolv_ngsolve module (NGSolve preconditioners + Krylov solvers)
+# ams module (NGSolve preconditioners + Krylov solvers)
 # ========================================
-# Compact AMS + COCR / ICCG / SGS for HCurl eddy-current systems.
-# Source: src/ext/sparsesolv/ (formerly the standalone ngsolve-sparsesolv
+# Compact AMS and COCR for HCurl eddy-current systems.
+# Source: src/ext/ams/ (formerly the standalone ngsolve-sparsesolv
 # PyPI package; absorbed into the Radia wheel 2026-05-08 to fix the
 # 100号機 ImportError that was blocking calc_fem_kelvin and
 # vector_potential_solver).
 #
-# Imported as `radia.sparsesolv_ngsolve` (the .pyd lives at
-# src/radia/sparsesolv_ngsolve.pyd alongside _radia_pybind.pyd).
+# Imported as `radia.ams` (the .pyd lives at
+# src/radia/ams.pyd alongside _radia_pybind.pyd).
 
 if(NOT RADIA_BUILD_MATLAB_MEX OR NGSOLVE_USE_PYTHON)
-set(SPARSESOLV_DIR "${EXT_DIR}/sparsesolv")
+set(RADIA_AMS_DIR "${EXT_DIR}/ams")
 
-add_ngsolve_python_module(sparsesolv_ngsolve
-	${SPARSESOLV_DIR}/ngsolve/python_module.cpp
+add_ngsolve_python_module(ams
+	${RADIA_AMS_DIR}/ngsolve/python_module.cpp
 )
 
-target_include_directories(sparsesolv_ngsolve PRIVATE
-	${SPARSESOLV_DIR}/include
+target_include_directories(ams PRIVATE
+	${RADIA_AMS_DIR}/include
 )
 
 # pybind11 ABI fix (same rationale as _radia_pybind line ~575): force
 # ngsolve's bundled pybind11 headers ahead of system pybind11.
-target_include_directories(sparsesolv_ngsolve BEFORE PRIVATE ${NGSOLVE_BUNDLED_INC} ${NGSOLVE_COMPAT_INC})
+target_include_directories(ams BEFORE PRIVATE ${NGSOLVE_BUNDLED_INC} ${NGSOLVE_COMPAT_INC})
 
-target_compile_definitions(sparsesolv_ngsolve PRIVATE
-	SPARSESOLV_USE_NGSOLVE_TASKMANAGER
-	SPARSESOLV_USE_BLAS
+target_compile_definitions(ams PRIVATE
+	RADIA_AMS_USE_NGSOLVE_TASKMANAGER
+	RADIA_AMS_USE_BLAS
 	_CRT_SECURE_NO_WARNINGS
 	$<$<CONFIG:Debug>:_DEBUG>
 	$<$<CONFIG:Release>:NDEBUG>
 )
 
 if(MSVC)
-	target_compile_options(sparsesolv_ngsolve PRIVATE
+	target_compile_options(ams PRIVATE
 		/arch:AVX2
 		/O2
 		/fp:fast
@@ -943,24 +943,24 @@ if(MSVC)
 		/wd4267
 	)
 elseif(_RADIA_ARCH MATCHES "^(amd64|x86_64)$")
-	target_compile_options(sparsesolv_ngsolve PRIVATE -mavx2 -mfma)
+	target_compile_options(ams PRIVATE -mavx2 -mfma)
 endif()
 
-# Intel MKL for BLAS/LAPACK (sparsesolv uses dense ops in AMG coarse solve)
+# Intel MKL for BLAS/LAPACK (ams uses dense ops in AMG coarse solve)
 if(RADIA_BLAS_FOUND)
-	target_link_libraries(sparsesolv_ngsolve PRIVATE ${BLAS_LIB})
-	target_include_directories(sparsesolv_ngsolve PRIVATE ${BLAS_INCLUDE_DIR})
+	target_link_libraries(ams PRIVATE ${BLAS_LIB})
+	target_include_directories(ams PRIVATE ${BLAS_INCLUDE_DIR})
 endif()
 
 # Post-build: Copy to src/radia
-add_custom_command(TARGET sparsesolv_ngsolve POST_BUILD
+add_custom_command(TARGET ams POST_BUILD
 	COMMAND ${CMAKE_COMMAND} -E copy_if_different
-		"$<TARGET_FILE:sparsesolv_ngsolve>"
-		"${CMAKE_SOURCE_DIR}/src/radia/sparsesolv_ngsolve${RADIA_PYMOD_SUFFIX}"
-	COMMENT "Copying sparsesolv_ngsolve${RADIA_PYMOD_SUFFIX} to src/radia"
+		"$<TARGET_FILE:ams>"
+		"${CMAKE_SOURCE_DIR}/src/radia/ams${RADIA_PYMOD_SUFFIX}"
+	COMMENT "Copying ams${RADIA_PYMOD_SUFFIX} to src/radia"
 )
 
-message(STATUS "sparsesolv_ngsolve module configured (NGSolve preconditioners)")
+message(STATUS "ams module configured (NGSolve preconditioners)")
 
 # ========================================
 # axifem module (Henrotte/Meeker axisymmetric FE for NGSolve)

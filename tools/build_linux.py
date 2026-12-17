@@ -20,7 +20,7 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGETS = ("_radia_pybind", "peec_matrices", "sparsesolv_ngsolve", "axifem")
+TARGETS = ("_radia_pybind", "peec_matrices", "ams", "axifem")
 
 
 # Provider, default compilers, and compiler family/version.

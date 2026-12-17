@@ -20,7 +20,7 @@ import tomllib
 SCHEMA = 'radia.numerical-ci-plan.v1'
 TIER = 'tests/test_tier_manifest.json'
 DECLARATIONS = 'tools/ci_numerical_inputs.json'
-PROFILES = ('sparsesolv', 'solver-numerics', 'solver-heavy', 'native-build-contracts')
+PROFILES = ('ams', 'solver-numerics', 'solver-heavy', 'native-build-contracts')
 GMSH_TESTS = (
     'validation_test/gmsh_post/test_msh42_reference.py',
     'tests/gmsh_post/test_native_field_handoff.py',
@@ -33,7 +33,7 @@ NATIVE_PREFIXES = ('src/core/', 'src/lib/', 'src/ext/', 'cmake/')
 GLOBAL_INPUTS = {'CMakeLists.txt', 'Build.ps1', 'MANIFEST.in', TIER,
                  'tools/ci_numerical_plan.py', 'tools/ci_numerical_runtime.py', DECLARATIONS, 'tools/run_test_tier.py',
                  'tools/solver_pr_selection.py', 'tests/solver_numerics_pr_deferrals.json',
-                 'tools/ci_ams_inputs.py', 'tools/sparsesolv_ci_impact.py',
+                 'tools/ci_ams_inputs.py', 'tools/ams_ci_impact.py',
                  'tools/ci_distribution_manifest.json', 'tools/ci_distribution_contract.py',
                  'tools/native_build_provenance.ps1', 'tools/validation_source_gate.py',
                  # Every numerical case runs on the fork wheels these install and verify.
@@ -45,7 +45,7 @@ EXTERNAL = set(sys.stdlib_module_names) | {
     'torch', 'kan', 'build123d', 'OCP', 'cubit', 'netCDF4', 'PySide6',
     'skimage',  # Upstream optional CAD/inspection packages; not local code.
 }
-NATIVE_MODULES = {'_radia_pybind', 'sparsesolv_ngsolve', 'peec_matrices', 'axifem'}
+NATIVE_MODULES = {'_radia_pybind', 'ams', 'peec_matrices', 'axifem'}
 
 
 def git(root, *args):
@@ -439,7 +439,7 @@ def plan(root, base, head, event):
             'unclassified_inputs': unclassified, 'global_selection': bool(global_change),
             'global_reasons': reasons, 'retired_case_paths': retired, 'cases': rows,
             'native_build_targets': sorted(native_required),
-            'ams_paths': sorted({r['path'] for r in rows if r['selected'] and r['profile'] == 'sparsesolv'}),
+            'ams_paths': sorted({r['path'] for r in rows if r['selected'] and r['profile'] == 'ams'}),
             'python_test_paths': sorted({r['path'] for r in rows if r['selected'] and r['profile'] in ('solver-numerics', 'native-build-contracts')}),
             'heavy_case_paths': sorted({r['path'] for r in rows if r['selected'] and r['profile'] == 'solver-heavy'}),
             'gmsh_reference_paths': sorted({r['path'] for r in rows if r['selected'] and r['path'] in GMSH_TESTS}),

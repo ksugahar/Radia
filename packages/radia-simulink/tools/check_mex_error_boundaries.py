@@ -11,7 +11,7 @@ TOKENS = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\''
 FUNCTION = re.compile(r'\b(?:void|bool)\s+(\w+)\s*\([^;{}]*\)\s*(?:noexcept)?\s*\{')
 GATEWAY_NAMES = {
     'mexFunction', 'RadiaProjectionGateway',
-    'RADIA_AMS_ENTRY', 'RADIA_FIELD_ENTRY', 'RADIA_FMM_ENTRY', 'RADIA_IC_ENTRY', 'RADIA_IH_ENTRY',
+    'RADIA_AMS_ENTRY', 'RADIA_FIELD_ENTRY', 'RADIA_FMM_ENTRY', 'RADIA_IH_ENTRY',
 }
 ERROR = re.compile(r'\bmexErrMsg\w*\s*\(')
 GATEWAY = re.compile(

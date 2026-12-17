@@ -105,7 +105,7 @@ def _light_python(directory, steps):
     return python if ok else None
 
 
-POLICY_TESTS = ("tests/policy/", "tests/test_sparsesolv_ci_contract.py")
+POLICY_TESTS = ("tests/policy/", "tests/test_ams_ci_contract.py")
 POLICY_COMMANDS = (
     ("policy lint", ("tools/policy_lint.py",)),
     ("policy tests", ("-m", "pytest", *POLICY_TESTS, "-q")),

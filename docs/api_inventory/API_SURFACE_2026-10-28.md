@@ -6,7 +6,7 @@ It is not a new inventory or certification of the full Radia package.
 | Family | Bucket | Decision |
 |---|---|---|
 | Explicit `SolveSymmetricPositiveDefinite(..., backend=...)` workflow | user-intent | Keep one entry. Delegate CPU factorization to NGSolve sparsecholesky; use the shared CUDA kernel only after explicit selection. |
-| Existing CompactAMG/AMS CUDA cycles | method-keep | Preserve the existing Radia hierarchy/cycle mathematics. NGSolve owns FE construction, ordering and CPU hierarchy setup. |
+| Existing AMGPreconditioner/AMS CUDA cycles | method-keep | Preserve the existing Radia hierarchy/cycle mathematics. NGSolve owns FE construction, ordering and CPU hierarchy setup. |
 | Caller-supplied `ResidentAMG` algebraic hierarchy | method-demote | Keep the existing expert/reproducibility route in `radia.gpu`; do not re-export it from the package root or treat it as an application UI. |
 | `_accelerator_snapshot`, native `_gpu_*` modules and runtime admission | method-demote | Private implementation boundary. Do not promote generic array/device helpers into public API. |
 | Mesh/CAD/FE assembly and generic CPU sparse algebra | plumbing-delete | Introduce no competing API here. Delegate to NGSolve/Netgen and existing CAD/mesh owners. |

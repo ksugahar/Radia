@@ -21,12 +21,12 @@ from radia import MU0 as _MU0
 
 
 def _native():
-    import radia.sparsesolv_ngsolve as native
+    import radia.ams as native
 
     for name in ("LowestOrderCurlSystem", "LowestOrderGradient", "NativePCG",
-                 "HypreBasedAMSPreconditioner", "TaskManagerActive"):
+                 "AMSPreconditioner", "TaskManagerActive"):
         if not hasattr(native, name):
-            raise RuntimeError(f"radia.sparsesolv_ngsolve lacks {name}; rebuild the native module")
+            raise RuntimeError(f"radia.ams lacks {name}; rebuild the native module")
     return native
 
 
@@ -156,7 +156,7 @@ def SolveP1Linear(mesh, *, current_cf, current_materials, mu_r_dict=None,
     coord_x, coord_y, coord_z = (coordinates[:, k].tolist() for k in range(3))
     timings["coordinates_s"] = time.perf_counter() - t0
     t0 = time.perf_counter()
-    ams = native.HypreBasedAMSPreconditioner(
+    ams = native.AMSPreconditioner(
         mat=matrix, grad_mat=gradient, freedofs=fes.FreeDofs(),
         coord_x=coord_x, coord_y=coord_y, coord_z=coord_z,
         cycle_type=1, print_level=0, beta_zero=True, reuse_hierarchy=False,

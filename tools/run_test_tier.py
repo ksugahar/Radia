@@ -458,7 +458,7 @@ def select_impact_tests(
     current_references.update(test for profile in manifest.get('profiles', {}).values()
                               for test in profile.get('paths', []))
     repository_paths = set(manifest.get("profiles", {}).get("repo-contracts", {}).get("paths", []))
-    policy_paths = {"tests/test_sparsesolv_ci_contract.py"}
+    policy_paths = {"tests/test_ams_ci_contract.py"}
     runnable = []
     numerical_paths = set(manifest.get('profiles', {}).get('solver-numerics', {}).get('paths', []))
     fast_candidates = (set(profile_paths(manifest, "fast-contracts"))

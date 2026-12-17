@@ -232,7 +232,7 @@ class _Resident:
 
 
 class AMG(_Resident):
-    """Upload an already constructed Radia CompactAMG hierarchy to CUDA."""
+    """Upload an already constructed Radia AMGPreconditioner hierarchy to CUDA."""
     def __init__(self, hierarchy, *, backend):
         super().__init__(hierarchy, backend=backend, kind="amg")
 

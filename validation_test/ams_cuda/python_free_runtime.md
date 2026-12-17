@@ -7,7 +7,7 @@ snapshot or run a Python adapter. No standalone preprocessing executable is used
 ## Existing implementation reused
 
 The retired MEX gateway at commit `cf45378f0`, `src/matlab/radia_mex.cpp`,
-`SparseSolvAMS`, directly constructs the shared `ngla::HypreBasedAMS` from the
+`AMSPreconditionerCommand`, directly constructs the shared `ngla::AMSPreconditioner` from the
 real HCurl matrix, discrete gradient, vertex coordinates and free-DOF mask.
 It deliberately leaves TaskManager inactive during hierarchy construction.
 The new `ams_matlab_setup.cpp` uses the same constructor and exports the same
@@ -18,7 +18,7 @@ to own FE assembly/orientation and sparsecholesky coarse factorization.
 
 The user permits `python312.dll` dependency and indirect TaskManager dependencies
 through standard NGSolve headers/DLLs. TaskManager activation and parallel
-execution remain forbidden. `SPARSESOLV_SERIAL_AMS_SETUP` removes internally
+execution remain forbidden. `RADIA_AMS_SERIAL_AMS_SETUP` removes internally
 owned regions; host row/chunk work uses explicitly selected OpenMP threads.
 Construction rejects an active external TaskManager. MATLAB controls invocation;
 CUDA executes vector, sparse matrix and coarse-factor application operations.

@@ -3,7 +3,7 @@
 // boundaries and overflow-checked sums.
 // Assumes: host arithmetic only; the allocation sites are checked by the HDiv
 // source contracts and the RTX smokes, not here.
-#include "gpu/hdiv/hdiv_device_reserve.hpp"
+#include "hdiv_device_reserve.hpp"
 #include <cstdio>
 #include <limits>
 #include <stdexcept>

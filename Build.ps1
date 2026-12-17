@@ -523,11 +523,11 @@ if errorlevel 1 (
 
 echo.
 echo ========================================
-echo   Building sparsesolv_ngsolve
+echo   Building ams
 echo ========================================
-"$CMAKE_EXE" --build . --config Release --target sparsesolv_ngsolve -j $BuildJobs
+"$CMAKE_EXE" --build . --config Release --target ams -j $BuildJobs
 if errorlevel 1 (
-    echo ERROR: sparsesolv_ngsolve build failed
+    echo ERROR: ams build failed
     exit /b 1
 )
 

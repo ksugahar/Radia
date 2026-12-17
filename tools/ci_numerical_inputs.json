@@ -14,18 +14,18 @@
       "entries": {},
       "fixture_prefixes": []
     },
-    "src/ext/sparsesolv/tests/test_sparsesolv.py": {
+    "src/ext/ams/tests/test_ams.py": {
       "sha256": [
         "0414ecb085d71c18819df3a7f886a3f190c7f656eb94e62f76d75ce6e973b08a",
         "e70f726437c3394ea741ff73119f6a8c83fcc820e3d62e51b68e01d33d8ebec9"
       ],
       "resolves": [
-        "subprocess entry needs declaration: src/ext/sparsesolv/tests/test_sparsesolv.py"
+        "subprocess entry needs declaration: src/ext/ams/tests/test_ams.py"
       ],
       "dependencies": [],
-      "reason": "Sealed tests run three literal Python scripts via the current interpreter with bounded timeouts. Their imports resolve to the built SparseSolv extension and installed libraries. The Phase 2 Python API rename preserves the inline scripts and subprocess calls.",
+      "reason": "Sealed tests run three literal Python scripts via the current interpreter with bounded timeouts. Their imports resolve to the built Radia AMS extension and installed libraries. The Phase 2 Python API rename preserves the inline scripts and subprocess calls.",
       "entries": {
-        "src/ext/sparsesolv/tests/test_sparsesolv.py": [
+        "src/ext/ams/tests/test_ams.py": [
           "0414ecb085d71c18819df3a7f886a3f190c7f656eb94e62f76d75ce6e973b08a",
           "e70f726437c3394ea741ff73119f6a8c83fcc820e3d62e51b68e01d33d8ebec9"
         ]
@@ -40,7 +40,7 @@
         "subprocess entry needs declaration: tests/test_ams_internal_setup_parallel.py"
       ],
       "dependencies": [],
-      "reason": "Sealed test executes literal inline Python and already imported radia.sparsesolv_ngsolve extension path; native sources remain mandatory build inputs.",
+      "reason": "Sealed test executes literal inline Python and already imported radia.ams extension path; native sources remain mandatory build inputs.",
       "entries": {
         "tests/test_ams_internal_setup_parallel.py": [
           "651e81c12bb92405d3415fb20de75aadd414a55955ba380610d438988a492dc1"

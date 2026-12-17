@@ -335,11 +335,9 @@ constexpr Route simulink_routes[] = {
     {"simulink.state_space.destroy", SimulinkStateSpaceDestroy},
 };
 
-constexpr Route sparsesolv_routes[] = {
-    {"sparsesolv.ams", SparseSolvAMS},
-    {"sparsesolv.cocr", SparseSolvCOCR},
-    {"sparsesolv.ic", SparseSolvIC},
-    {"sparsesolv.iccg", SparseSolvICCG},
+constexpr Route ams_routes[] = {
+    {"ams.ams", AMSPreconditionerCommand},
+    {"ams.cocr", COCRSolverCommand},
 };
 
 constexpr Route stream_routes[] = {
@@ -371,7 +369,7 @@ const auto& RouteLookup() {
         ngsolve_routes,
         radia_routes,
         simulink_routes,
-        sparsesolv_routes,
+        ams_routes,
         stream_routes);
     return lookup;
 }

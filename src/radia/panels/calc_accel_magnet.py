@@ -98,11 +98,6 @@ def _accel_inverse(a, fes, solver):
     if solver == "sparsecholesky":
         with TaskManager():
             return a.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky")
-    if solver == "iccg":
-        from radia.sparsesolv_ngsolve import SparseSolvSolver
-        return SparseSolvSolver(a.mat, method="ICCG", freedofs=fes.FreeDofs(),
-                                tol=1e-12, maxiter=2000, shift=1.05,
-                                save_best_result=True, printrates=False)
     if solver not in ("bddc", "bddc_ams"):
         raise ValueError(f"Unsupported resolved FE solver: {solver}")
     if solver == "bddc_ams":
@@ -1136,7 +1131,7 @@ def BuildArgumentParser():
                         choices=FEM_SOLVERS,
                         help="auto (nonperiodic A p=1..3: BDDC+AMS; otherwise "
                              "SparseCholesky/BDDC by size), sparsecholesky, "
-                             "bddc, iccg, bddc_ams (BDDC with AMS coarse solver). "
+                             "bddc, bddc_ams (BDDC with AMS coarse solver). "
                              "Standalone ams is unsupported on this full HCurl space.")
     parser.add_argument("--msh-output", default="",
                         help="GMSH .msh output path")

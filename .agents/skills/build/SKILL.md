@@ -76,5 +76,5 @@ Use Build.ps1's current propagation paths, not historical .ccl/plugin recipes.
 - MATLAB Optuna and Cubit export are built and released from their standalone
   repositories; this checkout consumes them only as pinned dependencies.
 - EqnEdit64 is maintained and released in its independent repository.
-- For sparsesolv inspect the current in-repository CMake integration. Do not
+- For ams inspect the current in-repository CMake integration. Do not
   use the retired standalone repository or copy DLLs into global site-packages.

@@ -118,21 +118,21 @@ else: raise AssertionError('native import accepted')
 
 @pytest.mark.parametrize('changed',['src/radia/lamination.py','tests/test_lamination_api.py'])
 def test_lamination_native_coverage_is_retained(changed):
-    spec=importlib.util.spec_from_file_location('routing_impact',ROOT/'tools/sparsesolv_ci_impact.py')
+    spec=importlib.util.spec_from_file_location('routing_impact',ROOT/'tools/ams_ci_impact.py')
     impact=importlib.util.module_from_spec(spec)
     spec.loader.exec_module(impact)
     manifest=impact.manifest()
-    local_routes = manifest['lanes']['sparsesolv']['local_events']
+    local_routes = manifest['lanes']['ams']['local_events']
     for event in ('push','pull_request'):
         assert changed in local_routes[event]['paths']
-    assert impact.lane_required('sparsesolv',{changed},lambda p:(None,None),manifest)[0]
+    assert impact.lane_required('ams',{changed},lambda p:(None,None),manifest)[0]
     assert 'tests/test_lamination_api.py' in json.loads((ROOT/'tests/test_tier_manifest.json').read_text(encoding='utf-8'))['profiles']['solver-numerics']['paths']
     # Removing the trigger from the projection actually loses native admission.
     mutant=copy.deepcopy(manifest)
     for event in ('push','pull_request'):
-        mutant['lanes']['sparsesolv']['local_events'][event]['paths'].remove(changed)
-        mutant['lanes']['sparsesolv']['local_events'][event]['paths'].append('!' + changed)
-    assert not impact.lane_required('sparsesolv',{changed},lambda p:(None,None),mutant)[0]
+        mutant['lanes']['ams']['local_events'][event]['paths'].remove(changed)
+        mutant['lanes']['ams']['local_events'][event]['paths'].append('!' + changed)
+    assert not impact.lane_required('ams',{changed},lambda p:(None,None),mutant)[0]
 
 
 
@@ -143,7 +143,7 @@ def test_lamination_native_coverage_is_retained(changed):
 
 
 
-@pytest.mark.parametrize('workflow, job', [('build-test.yml', 'build-test'), ('sparsesolv.yml', 'ams-regression')])
+@pytest.mark.parametrize('workflow, job', [('build-test.yml', 'build-test'), ('ams.yml', 'ams-regression')])
 def test_windows_native_ci_selects_the_lane_sdk_before_build(workflow, job):
     steps = yaml.safe_load((ROOT / '.github/workflows' / workflow).read_text(encoding='utf-8'))['jobs'][job]['steps']
     commands = "\n".join(step.get('run', '') for step in steps)
@@ -191,7 +191,7 @@ def test_validated_data_only_changes_preserve_executable_seal(tree, mutation):
     if mutation == "description":
         tier["profiles"]["fast-contracts"]["description"] = "DATA description only"
     elif mutation == "non-light-budget":
-        tier["profiles"]["sparsesolv"]["max_elapsed_seconds"] += 1
+        tier["profiles"]["ams"]["max_elapsed_seconds"] += 1
     elif mutation == "existing-alternative":
         tier["impact_rules"]["src/synthetic_C2.py"] = [tier["profiles"]["fast-contracts"]["paths"][0]]
     elif mutation == "ownership-rule":

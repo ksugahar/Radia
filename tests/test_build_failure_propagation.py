@@ -14,7 +14,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = (
-    "sparsesolv_ngsolve", "axifem",
+    "ams", "axifem",
 )
 
 

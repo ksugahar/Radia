@@ -69,7 +69,7 @@ quadrature. An unsupported upstream operation must have a reproducible explicit
 failure; record that family's status as unsupported or unaccepted, never passed.
 Pyramid-specific defects are reported upstream with the exact version and a
 minimal reproducer. Waiting for their fix must not block the other validated mesh
-families or the AMS, CompactAMG and CSR GPU development work.
+families or the AMS, AMGPreconditioner and CSR GPU development work.
 
 The mixed rows are `test_hdiv_mixed_charge_gram.py` (CPU), `test_hdiv_gpu_mixed_device.py`
 (GPU lane), `test_hdiv_connected_meshes.py` and `test_hdiv_pyramid_material.py`, and

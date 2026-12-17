@@ -23,7 +23,6 @@ def _validate(**overrides):
     ({"max_iter": 0}, "positive"),
     ({"esim_per_panel": True}, "local-Z surface loss"),
     ({"solver": "bddc"}, "unsupported FEM solver"),
-    ({"solver": "iccg", "periodic_kelvin": True}, "periodic Kelvin"),
     ({"solver": "bddc_ams", "formulation": "scattered"}, "only for.*sparsecholesky"),
 ])
 def test_unsupported_modes_fail_before_solving(overrides, message):

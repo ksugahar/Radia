@@ -22,7 +22,7 @@ pytestmark = pytest.mark.slow
 
 pytest.importorskip("ngsolve")
 pytest.importorskip("netgen.occ")
-pytest.importorskip("radia.sparsesolv_ngsolve")
+pytest.importorskip("radia.ams")
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # The polarizability demos were absorbed into radia.maglev ->

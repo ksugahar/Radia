@@ -23,12 +23,12 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone, timedelta
 
 PROFILE = 'solver-heavy'
-WORKFLOW = '.github/workflows/sparsesolv.yml'
+WORKFLOW = '.github/workflows/ams.yml'
 ARTIFACT = 'solver-heavy-validation-v1'
 SCHEMA = 'radia.validated-source.v1'
 MAX_AGE = timedelta(days=30)
 JOB_CONTEXT_KEYS = frozenset({'RADIA_CI_VENV', 'RADIA_CI_OUTPUT_DIR'})
-NATIVE_NAMES = ('_radia_pybind.pyd', 'sparsesolv_ngsolve.pyd', 'peec_matrices.pyd', 'axifem.pyd')
+NATIVE_NAMES = ('_radia_pybind.pyd', 'ams.pyd', 'peec_matrices.pyd', 'axifem.pyd')
 BUILD_METADATA = frozenset({'CMakeCache.txt', '.ninja_deps', '.ninja_log',
     'build.ninja', 'build_temp_msvc.bat', 'build.log', 'cmake_install.cmake',
     'CTestTestfile.cmake', 'DartConfiguration.tcl', 'radia-provider.json',
@@ -283,7 +283,7 @@ def source_fingerprint(root, environment, numerical_plan=None):
     selected=[]
     def test_input(path):
         return path.startswith('tests/') and not (path.startswith(('tests/policy/','tests/ci_routing/','tests/validation_gate/','tests/test_ci_'))
-            or path in {'tests/test_local_push_checks.py','tests/test_pre_push_check.py','tests/test_sparsesolv_ci_contract.py','tests/test_tier_manifest.json'})
+            or path in {'tests/test_local_push_checks.py','tests/test_pre_push_check.py','tests/test_ams_ci_contract.py','tests/test_tier_manifest.json'})
     for path in tracked:
         if (path in ROOT_INPUTS or test_input(path) or path.startswith(('src/','validation_test/'))
                 or (path.startswith('packages/') and 'docs' not in path.split('/'))):

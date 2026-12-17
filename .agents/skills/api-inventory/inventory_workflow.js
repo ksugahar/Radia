@@ -38,7 +38,7 @@ do NOT list 200 individual functions) into exactly one bucket:
   Give the netgen/ngsolve replacement.
 - **method-keep**: a genuine numerical METHOD NGSolve lacks (Radia's reason to exist):
   radia.Field analytic open-boundary field, HDiv-VIM, axifem (Henrotte),
-  DtN/FEM-Kelvin, PEEC, BEM, sparsesolv, HACApK, analytical_formulas, coil_builder
+  DtN/FEM-Kelvin, PEEC, BEM, ams, HACApK, analytical_formulas, coil_builder
   (mesh-free Biot-Savart source), levitation/ECB, stream-function. KEEP.
 - **method-demote**: a method that should be KEPT but DEMOTED from a user-facing pybind
   API to an internal C++/representation detail over time (e.g. Hexahedron as the
@@ -90,7 +90,7 @@ const AREAS = [
   { key: 'py-apps-panels', focus:
     'Application / analysis Python under src/radia/. Read: analysis.py em_design.py ih_design.py ih_optimize.py ih_pipeline.py ih_claude_proposer.py motor_design.py pcb_design.py streamfunction_design.py streamfunction_volume.py stream_function.py radia_ngsolve.py setup_cubit.py _b3d_shim.py. Notebook workbenches and desktop application panels are retired and must not be restored. Categorize remaining files (most are application layer, not core proprietary methods).' },
   { key: 'subpackages-pyd', focus:
-    'radia subpackages + compiled submodule .pyds. Read src/radia/__init__.py (the re-export hub + 2-layer wrappers Solve/Compound/SolverConfig/SoftIron/set_demag_backend) and survey subpackages: src/radia/vim/ (HDiv-VIM), src/radia/bem/, src/radia/open_boundary/, src/radia/maglev/, src/radia/analytical_formulas/, src/radia/tools/. Plus the .pyd modules: axifem.pyd, peec_matrices.pyd, sparsesolv_ngsolve.pyd. Categorize each subpackage/submodule as a family.' },
+    'radia subpackages + compiled submodule .pyds. Read src/radia/__init__.py (the re-export hub + 2-layer wrappers Solve/Compound/SolverConfig/SoftIron/set_demag_backend) and survey subpackages: src/radia/vim/ (HDiv-VIM), src/radia/bem/, src/radia/open_boundary/, src/radia/maglev/, src/radia/analytical_formulas/, src/radia/tools/. Plus the .pyd modules: axifem.pyd, peec_matrices.pyd, ams.pyd. Categorize each subpackage/submodule as a family.' },
 ]
 
 phase('Inventory')

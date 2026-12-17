@@ -8,7 +8,7 @@ description: "Take inventory of the radia package's proprietary Python and pybin
 The radia API surface is large (~200 pybind `.def` in `src/lib/radia_pybind.cpp`
 + ~95 top-level python modules under `src/radia/` + subpackages
 `vim/bem/open_boundary/maglev/analytical_formulas/tools` + the
-`axifem/peec_matrices/sparsesolv_ngsolve` `.pyd`s). The
+`axifem/peec_matrices/ams` `.pyd`s). The
 **"Reduce Proprietary API Surface"** policy (CLAUDE.md / AGENTS.md, 2026-06-19)
 wants it driven toward a **2-layer shape**:
 
@@ -16,7 +16,7 @@ wants it driven toward a **2-layer shape**:
   `CoilBuilder` / `radia.Field` / `radia.Solve` / materials;
 - over an **internal layer** of the genuine METHODS NGSolve lacks -- `radia.Field`
   analytic open-boundary field, HDiv-VIM, axifem (Henrotte),
-  DtN/FEM-Kelvin, PEEC, BEM, sparsesolv, HACApK, analytical_formulas,
+  DtN/FEM-Kelvin, PEEC, BEM, ams, HACApK, analytical_formulas,
   coil_builder, levitation, stream-function;
 - with all **PLUMBING delegated** to netgen/ngsolve (mesh gen/IO, geometry/CAD,
   visualization/mesh export, generic linalg) and the geometry PRIMITIVES

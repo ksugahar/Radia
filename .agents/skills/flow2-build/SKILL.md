@@ -163,7 +163,7 @@ CPU tiers below.
   directory and confirm `radia.__file__` is inside the test venv. Rename every
   build venv first: while it exists, a stale absolute RUNPATH still resolves and
   the check passes falsely. Also import `netgen.occ` and mesh a small OCC box.
-- Run `tools/run_test_tier.py` profiles `native-smoke`, `sparsesolv`,
+- Run `tools/run_test_tier.py` profiles `native-smoke`, `ams`,
   `solver-heavy` and `solver-numerics`. Subprocess tests need the checkout `src`
   on `PYTHONPATH`. `radia-simulink` is a later, Windows-only step: do not add
   its source to a Linux radia run. A radia test that needs it is a defect to

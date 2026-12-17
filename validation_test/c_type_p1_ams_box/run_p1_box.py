@@ -15,7 +15,7 @@ monotone PCHIP B(H) law as the three-engine lane:
   PCHIP inverse and its derivative, Armijo backtracking on the residual) or
   the damped/Anderson Picard update of the three-engine lane.  Each linear
   system is solved by Radia's compiled auxiliary-space Maxwell preconditioner
-  (``radia.sparsesolv_ngsolve.HypreBasedAMSPreconditioner``, updated in place
+  (``radia.ams.AMSPreconditioner``, updated in place
   between iterations) with conjugate gradients to a true relative residual,
   warm-started from the current iterate; or by the SparseCholesky direct
   solve for a cross-check.
@@ -266,7 +266,7 @@ class ReducedAP1Box:
     def __init__(self, mesh: ng.Mesh, source_cf, *, linear_solver: str,
                  cg_tolerance: float, cg_max_iterations: int, ams_num_smooth: int,
                  source_projection_order: int, ams_update_every: int = 1,
-                 ic_shift: float = 1.05, gauge_epsilon: float = GAUGE_EPSILON,
+                 gauge_epsilon: float = GAUGE_EPSILON,
                  ams_preconditioner_shift: float = 0.0,
                  ams_project_gradients: bool = False, ams_beta_zero: bool = False,
                  cg_check_interval: int = 1, ams_print_level: int = 0,
@@ -280,15 +280,13 @@ class ReducedAP1Box:
         evaluated, which avoids a point search per iron element.
 
         ``linear_solver``: ``"ams"`` (compiled auxiliary-space Maxwell
-        preconditioner + CG), ``"iccg"`` (Radia's compiled shifted incomplete
-        Cholesky CG of the same sparsesolv module, factorised per system with
-        ``ic_shift``), or ``"direct"`` (SparseCholesky).
+        preconditioner + CG) or ``"direct"`` (SparseCholesky).
         ``ams_update_every`` rebuilds the AMS hierarchy only every N-th linear
         system (1 = every system); a lagged preconditioner trades CG iterations
         for setup time and is recorded as such.
         """
-        if linear_solver not in ("ams", "iccg", "direct"):
-            raise ValueError("linear_solver must be 'ams', 'iccg' or 'direct'")
+        if linear_solver not in ("ams", "direct"):
+            raise ValueError("linear_solver must be ams or direct")
         if isinstance(cg_check_interval, bool) or int(cg_check_interval) != cg_check_interval or cg_check_interval < 1:
             raise ValueError("cg_check_interval must be a positive integer")
         if cg_check_interval != 1 and linear_solver != "ams":
@@ -301,8 +299,6 @@ class ReducedAP1Box:
             raise ValueError("cg_tolerance, cg_max_iterations and ams_num_smooth must be positive")
         if int(ams_update_every) < 1:
             raise ValueError("ams_update_every must be positive")
-        if not ic_shift >= 1.0:
-            raise ValueError("ic_shift must be at least 1")
         if not math.isfinite(gauge_epsilon) or gauge_epsilon < 0.0:
             raise ValueError("gauge_epsilon must be non-negative")
         if not math.isfinite(ams_preconditioner_shift) or ams_preconditioner_shift < 0.0:
@@ -314,15 +310,13 @@ class ReducedAP1Box:
         if ams_beta_zero and (linear_solver != "ams" or gauge_epsilon != 0.0
                               or ams_preconditioner_shift or ams_project_gradients):
             raise ValueError("ams_beta_zero requires unshifted AMS with gauge_epsilon=0 and no projection")
-        if gauge_epsilon == 0.0 and not (linear_solver == "iccg" or
-                (linear_solver == "ams" and (ams_preconditioner_shift > 0.0 or ams_beta_zero))):
-            raise ValueError("gauge_epsilon=0 requires linear_solver='iccg', shifted AMS or beta-zero AMS")
+        if gauge_epsilon == 0.0 and not (linear_solver == "ams" and (ams_preconditioner_shift > 0.0 or ams_beta_zero)):
+            raise ValueError("gauge_epsilon=0 requires shifted AMS or beta-zero AMS")
         if outer_boundary not in ("source_flux", "natural_total"):
             raise ValueError("unknown outer boundary policy")
         self.outer_boundary = outer_boundary
         self.mesh = mesh
         self.linear_solver = linear_solver
-        self.ic_shift = float(ic_shift)
         self.gauge_epsilon = float(gauge_epsilon)
         self.ams_preconditioner_shift = float(ams_preconditioner_shift)
         self._ams_shift_form = None
@@ -389,7 +383,7 @@ class ReducedAP1Box:
 
     # ------------------------------------------------------------------ linear algebra
     def _ams_prepare(self, matrix):
-        import radia.sparsesolv_ngsolve as ssn
+        import radia.ams as ams
 
         if self.ams_preconditioner_shift:
             if self._ams_shift_form is None:
@@ -416,9 +410,9 @@ class ReducedAP1Box:
             xyz = np.asarray(self.mesh.ngmesh.Coordinates(), dtype=float)
             self._gradient = (gradient, xyz)
         gradient, xyz = self._gradient
-        # Construction and Update must run outside TaskManager (sparsesolv contract).
+        # Construction and Update must run outside TaskManager (ams contract).
         if self._ams is None:
-            self._ams = ssn.HypreBasedAMSPreconditioner(
+            self._ams = ams.AMSPreconditioner(
                 mat=matrix, grad_mat=gradient, freedofs=self.fes.FreeDofs(),
                 coord_x=xyz[:, 0].tolist(), coord_y=xyz[:, 1].tolist(),
                 coord_z=xyz[:, 2].tolist(), cycle_type=1, print_level=self.ams_print_level,
@@ -483,38 +477,6 @@ class ReducedAP1Box:
             record["preconditioner_lagged"] = bool(self._ams_lagged)
             if self.ams_reuse_hierarchy:
                 record["hierarchy_refreshes"] = int(getattr(self._ams, "hierarchy_refreshes", 0))
-            record["relative_residual"] = true_relative
-        elif self.linear_solver == "iccg":
-            import radia.sparsesolv_ngsolve as ssn
-
-            t0 = time.perf_counter()
-            solver = ssn.SparseSolvSolver(
-                matrix, method="ICCG", freedofs=self.fes.FreeDofs(), tol=self.cg_tolerance,
-                maxiter=self.cg_max_iterations, shift=self.ic_shift, save_best_result=True,
-                use_abmc=True)
-            record["preconditioner_s"] = time.perf_counter() - t0
-            t0 = time.perf_counter()
-            if not warm_start:
-                solution_vec[:] = 0.0
-            iterations = 0
-            residual = rhs.CreateVector()
-            true_relative = float("inf")
-            for attempt in range(6):
-                with ng.TaskManager():
-                    result = solver.Solve(rhs, solution_vec)
-                    residual.data = rhs - matrix * solution_vec
-                iterations += int(result.iterations)
-                true_relative = float(np.linalg.norm(residual.FV().NumPy()[self.free]) / rhs_norm)
-                if true_relative <= self.cg_tolerance:
-                    break
-                solver.tol = solver.tol * 0.1
-            else:
-                raise RuntimeError(
-                    f"shifted ICCG did not reach the true relative residual {self.cg_tolerance:.1e} "
-                    f"(reached {true_relative:.2e} after {iterations} iterations)")
-            record["solve_s"] = time.perf_counter() - t0
-            record["cg_iterations"] = iterations
-            record["cg_restarts"] = attempt
             record["relative_residual"] = true_relative
         else:
             t0 = time.perf_counter()
@@ -908,9 +870,7 @@ class ReducedAP1Box:
                          if self.outer_boundary == "natural_total" else
                          "A_r x n = 0 on the box (source flux passes through)"),
             "linear_solver": {
-                "ams": "AMS(compiled, sparsesolv)+CG to a true relative residual, warm-started",
-                "iccg": f"shifted IC(0) CG (compiled, sparsesolv, shift {self.ic_shift}, ABMC) "
-                        "to a true relative residual, warm-started",
+                "ams": "AMS(compiled, ams)+CG to a true relative residual, warm-started",
                 "direct": DirectInverseType(),
             }[self.linear_solver],
             "cg_relative_tolerance": self.cg_tolerance if self.linear_solver != "direct" else None,
@@ -993,7 +953,7 @@ def coil_current_phi(mesh: ng.Mesh, coil_manifest: dict, cut_radius: float | Non
     with ng.TaskManager():
         result = SolveClosedCoilCurrentPhi(
             mesh, current_A=float(coil_manifest["current_A"]), cut_origin=origin,
-            cut_normal=(0.0, 1.0, 0.0), cut_radius_m=radius, materials=("coil",))
+            cut_normal=(0.0, 1.0, 0.0), cut_radius_m=radius, inverse="cg_amg", materials=("coil",))
     result["cut"] = {"origin_m": origin.tolist(), "normal": [0.0, 1.0, 0.0], "radius_m": radius}
     return result
 
@@ -1128,14 +1088,12 @@ def main() -> None:
                         help="comma list of reduced_a, total_a (meshed coil, A-phi current), "
                              "total_a_production (the same through radia.p1_newton), mixed_omega")
     parser.add_argument("--threads", type=int, default=8)
-    parser.add_argument("--reduced-a-solver", choices=("ams", "iccg", "direct"), default="ams")
-    parser.add_argument("--ic-shift", type=float, default=1.05,
-                        help="shift of the incomplete Cholesky factorisation (iccg)")
+    parser.add_argument("--reduced-a-solver", choices=("ams", "direct"), default="ams")
     parser.add_argument("--coil-cut-radius", type=float, default=None,
                         help="total_a: in-plane radius of the A-phi cut (default between the "
                              "section half diagonal and the opposite leg)")
     parser.add_argument("--gauge-epsilon", type=float, default=GAUGE_EPSILON,
-                        help="operator mass regularisation; 0 with iccg, beta-zero or shifted AMS")
+                        help="operator mass regularisation; 0 with beta-zero or shifted AMS")
     parser.add_argument("--ams-preconditioner-shift", type=float, default=0.0,
                         help="AMS-only mass shift sigma*nu_0*M; requires --gauge-epsilon 0")
     parser.add_argument("--ams-beta-zero", action="store_true",
@@ -1225,7 +1183,7 @@ def run(options) -> dict:
         ams_num_smooth=options.ams_num_smooth,
         source_projection_order=options.source_projection_order,
         outer_boundary=options.outer_boundary,
-        ams_update_every=options.ams_update_every, ic_shift=options.ic_shift,
+        ams_update_every=options.ams_update_every,
         gauge_epsilon=options.gauge_epsilon,
         ams_preconditioner_shift=options.ams_preconditioner_shift,
         ams_project_gradients=options.ams_project_gradients,
@@ -1297,7 +1255,7 @@ def run(options) -> dict:
             max_iterations=options.max_iterations, max_halvings=options.line_search_max_halvings,
             cg_tolerance=options.cg_tolerance, cg_max_iterations=options.cg_max_iterations,
             inexact=options.inexact_linear, linear_floor=not options.no_linear_floor,
-            ic_shift=options.ic_shift, observation_points=points)
+            observation_points=points)
         runtime = time.perf_counter() - t0
         stats = result["stats"]
         fields["total_a_production"] = result["observation_B_T"]

@@ -174,23 +174,6 @@ def test_ams_and_direct_linear_solves_agree(box_mesh, smoothing_sweeps):
     assert field_direct[0, 2] > 0.8
 
 
-def test_ungauged_shifted_iccg_matches_the_gauged_ams_field(box_mesh):
-    """The singular curl-curl system with a consistent right-hand side, solved by
-    Radia's shifted incomplete-Cholesky CG, gives the same B as the gauged AMS
-    solve (A differs by a gradient, B does not)."""
-    module = lane()
-    with pytest.raises(ValueError, match="requires linear_solver='iccg'"):
-        _engine(box_mesh, "ams", gauge_epsilon=0.0)
-    iccg = _engine(box_mesh, "iccg", gauge_epsilon=0.0, cg_tolerance=1.0e-9)
-    field_iccg, stats, _ = iccg.run_linear(1000.0, _points())
-    field_ams, _, _ = _engine(box_mesh, "ams").run_linear(1000.0, _points())
-    row = stats["history"][0]
-    assert row["relative_residual"] <= 1.0e-9
-    assert row["cg_iterations"] > 0
-    scale = float(np.max(np.linalg.norm(field_ams, axis=1)))
-    assert np.max(np.linalg.norm(field_iccg - field_ams, axis=1)) / scale < 1.0e-5
-    assert iccg.describe()["gauge"].startswith("nograds space only")
-    assert module.GAUGE_EPSILON > 0.0
 
 
 def test_newton_on_a_linear_law_is_one_exact_step(box_mesh):
@@ -211,14 +194,59 @@ def test_newton_on_a_linear_law_is_one_exact_step(box_mesh):
     assert np.max(np.linalg.norm(field_newton - field_linear, axis=1)) / scale < 1.0e-5
 
 
+def _tree_gauged_reference(engine, mu_r, observation):
+    """Return B from a direct solve on the original curl-curl operator."""
+    engine._set_material(np.full(len(engine.iron), lane().NU0 / mu_r))
+    form, load = engine._picard_forms()
+    space = engine.fes
+    original_free = space.FreeDofs()
+    gauged_free = space.FreeDofs()
+    parent = list(range(space.mesh.nv))
+
+    def root(vertex):
+        while parent[vertex] != vertex:
+            parent[vertex] = parent[parent[vertex]]
+            vertex = parent[vertex]
+        return vertex
+
+    edges = []
+    for edge in space.mesh.edges:
+        (dof,) = space.GetDofNrs(edge)
+        left, right = (vertex.nr for vertex in edge.vertices)
+        edges.append((dof, left, right))
+
+    # Essential tangential constraints identify the endpoints before selecting
+    # any free tree edge, preserving the existing boundary conditions.
+    for is_free in (False, True):
+        for dof, left, right in edges:
+            if bool(dof >= 0 and original_free[dof]) != is_free:
+                continue
+            left, right = root(left), root(right)
+            if left != right:
+                parent[right] = left
+                if is_free:
+                    gauged_free[dof] = False
+
+    solution = ng.GridFunction(space)
+    residual = load.vec.CreateVector()
+    with ng.TaskManager():
+        form.Assemble()
+        load.Assemble()
+        solution.vec.data = form.mat.Inverse(gauged_free, inverse="sparsecholesky") * load.vec
+        residual.data = load.vec - form.mat * solution.vec
+    relative = (np.linalg.norm(residual.FV().NumPy()[engine.free])
+                / np.linalg.norm(load.vec.FV().NumPy()[engine.free]))
+    assert relative <= 1e-10, f"Original ungauged relative residual: {relative:.6e}"
+    return engine._observe(solution, observation)
+
+
 @pytest.mark.parametrize("shift", [1e-2, 1e-6])
 @pytest.mark.parametrize("project", [False, True])
 def test_shifted_ams_preserves_the_ungauged_operator_and_field(box_mesh, shift, project):
     ams = _engine(box_mesh, "ams", gauge_epsilon=0., ams_preconditioner_shift=shift,
                   cg_tolerance=1e-7, ams_project_gradients=project)
-    reference = _engine(box_mesh, "iccg", gauge_epsilon=0., cg_tolerance=1e-7)
     field, stats, _ = ams.run_linear(1000., _points())
-    expected, _, _ = reference.run_linear(1000., _points())
+    expected = _tree_gauged_reference(ams, 1000., _points())
     np.testing.assert_allclose(field, expected, rtol=1e-5, atol=1e-7)
     row = stats['history'][0]
     assert row['relative_residual'] <= 1e-7
@@ -245,7 +273,7 @@ def test_shifted_ams_fails_closed_on_invalid_shift_and_iteration_limit(box_mesh)
         with pytest.raises(ValueError, match='ams_preconditioner_shift'):
             _engine(box_mesh, 'ams', gauge_epsilon=0., ams_preconditioner_shift=shift)
     with pytest.raises(ValueError, match='requires AMS'):
-        _engine(box_mesh, 'iccg', gauge_epsilon=0., ams_preconditioner_shift=.01)
+        _engine(box_mesh, 'direct', ams_preconditioner_shift=.01)
     with pytest.raises(RuntimeError, match='true relative residual'):
         _engine(box_mesh, 'ams', gauge_epsilon=0., ams_preconditioner_shift=.01,
                 cg_max_iterations=1).run_linear(1000., _points())
@@ -264,9 +292,8 @@ def test_newton_accepts_an_initially_zero_residual(box_mesh):
 def test_beta_zero_ams_preserves_the_ungauged_field(box_mesh):
     ams = _engine(box_mesh, "ams", gauge_epsilon=0., ams_beta_zero=True,
                   cg_tolerance=1e-7)
-    reference = _engine(box_mesh, "iccg", gauge_epsilon=0., cg_tolerance=1e-7)
     field, stats, _ = ams.run_linear(1000., _points())
-    expected, _, _ = reference.run_linear(1000., _points())
+    expected = _tree_gauged_reference(ams, 1000., _points())
     assert ams._ams.beta_zero is True
     assert ams._ams_shift_form is None and ams._gradient_projection is None
     assert stats['history'][0]['relative_residual'] <= 1e-7
@@ -389,8 +416,7 @@ def _random_solution(engine, seed):
     return solution
 
 
-@pytest.mark.parametrize("overrides", [{}, {"outer_boundary": "natural_total"},
-                                       {"gauge_epsilon": 0.0, "linear_solver": "iccg"}])
+@pytest.mark.parametrize("overrides", [{}, {"outer_boundary": "natural_total"}])
 def test_algebraic_residual_and_flux_match_form_assembly(box_mesh, overrides):
     law = lane().SoftIronLaw(_bh_table())
     settings = dict(overrides)
@@ -433,7 +459,7 @@ def test_algebraic_total_a_residual_matches_form_assembly(box_mesh):
     np.testing.assert_allclose(field_fast, field_slow, rtol=1e-8, atol=1e-12)
 
 
-@pytest.mark.parametrize("overrides", [{}, {"gauge_epsilon": 0.0, "linear_solver": "iccg"}])
+@pytest.mark.parametrize("overrides", [{}])
 def test_split_jacobian_matches_full_assembly(box_mesh, overrides):
     law = lane().SoftIronLaw(_bh_table())
     settings = dict(overrides)
@@ -485,7 +511,7 @@ def test_reused_ams_hierarchy_keeps_the_newton_field(box_mesh):
     assert refreshes == list(range(len(refreshes)))  # first step builds, later steps refresh
     np.testing.assert_allclose(reused, fresh, rtol=1e-6, atol=1e-9)
     with pytest.raises(ValueError, match="ams_reuse_hierarchy"):
-        _engine(box_mesh, "iccg", gauge_epsilon=0.0, ams_reuse_hierarchy=True)
+        _engine(box_mesh, "direct", ams_reuse_hierarchy=True)
 
 
 def test_vectorised_iron_centroids_match_the_element_loop(box_mesh):
@@ -551,21 +577,6 @@ def test_linear_floor_follows_the_nonlinear_target_and_keeps_the_field(box_mesh)
     np.testing.assert_allclose(field, reference, rtol=1e-6, atol=1e-8)
 
 
-def test_ungauged_iccg_newton_reaches_a_tight_rule_with_the_floor(box_mesh):
-    law = lane().SoftIronLaw(_bh_table())
-    engine = _engine(box_mesh, "iccg", gauge_epsilon=0.0, cg_tolerance=1e-8,
-                     cg_max_iterations=5000)
-    field, stats, _ = engine.run_newton(law, newton_tolerance=1e-9, tolerance=2e-6,
-                                        max_iterations=40, max_halvings=6,
-                                        observation=_points(), inexact_linear=True)
-    assert stats["converged"]
-    assert stats["final_residual_relative"] <= 1e-9
-    assert stats["final_relative_change"] <= 2e-6
-    assert all(row["relative_residual"] <= row["linear_tolerance"] for row in stats["history"])
-    gauged, _, _ = _engine(box_mesh, "ams").run_newton(
-        law, newton_tolerance=1e-9, tolerance=2e-6, max_iterations=40, max_halvings=6,
-        observation=_points(), inexact_linear=True)
-    np.testing.assert_allclose(field, gauged, rtol=2e-5, atol=1e-8)
 
 
 def test_inexact_newton_restores_tolerance_after_linear_failure(box_mesh, monkeypatch):
@@ -612,14 +623,14 @@ def test_native_ams_diagnostics_preserve_the_linear_solution(box_mesh):
 
 @pytest.mark.parametrize("sweeps", [1, 2])
 def test_scalar_amg_reinitializes_every_cycle(box_mesh, sweeps):
-    import radia.sparsesolv_ngsolve as native
+    import radia.ams as native
     fes = ng.H1(box_mesh, order=1, dirichlet="outer")
     u, v = fes.TnT()
     a = ng.BilinearForm(fes, symmetric=True)
     a += (ng.grad(u) * ng.grad(v) + u * v) * ng.dx
     with ng.TaskManager():
         a.Assemble()
-    pre = native.CompactAMGPreconditioner(a.mat, fes.FreeDofs(),
+    pre = native.AMGPreconditioner(a.mat, fes.FreeDofs(),
                                          min_coarse=10, num_smooth=sweeps)
     rng = np.random.default_rng(731)
     b, c, pb, pc = [a.mat.CreateRowVector() for _ in range(4)]

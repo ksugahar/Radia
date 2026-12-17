@@ -31,7 +31,7 @@ hashes before selecting executable pytest files. Git clean filters permit normal
 Windows line endings without trusting stat-cache or skip-worktree flags. Empty
 execution is an error, not a successful gate.
 
-SparseSolv execution uses separate AMS, Python and heavy conditions. Selected
+Radia AMS execution uses separate AMS, Python and heavy conditions. Selected
 native consumers still build current native dependencies and verify provenance.
 Gmsh installs alone from its dedicated official dev index with an installer report;
 other dependencies use their existing separate install. A plan and results are
@@ -57,7 +57,7 @@ an unresolvable documentation read marks the case unresolved. This is not a
 general proof of arbitrary filesystem access.
 
 
-SparseSolv does not reuse a PR's whole-tree job success on main: after per-case
+Radia AMS does not reuse a PR's whole-tree job success on main: after per-case
 selection that success no longer proves the complete lane ran. Its parent receipt
 explicitly records `case-plan-not-full-lane`. The full main plan must execute;
 only the separately verified, scoped heavy source receipt may avoid duplicate

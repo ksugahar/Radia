@@ -123,7 +123,7 @@ def test_newton_ams_assembles_in_caller_task_manager(monkeypatch):
     """Guards: Jacobian assembly uses the caller's multithreaded region."""
     from contextlib import contextmanager
 
-    native = pytest.importorskip("radia.sparsesolv_ngsolve")
+    native = pytest.importorskip("radia.ams")
     mesh = _tet_mesh()
     solver = VectorPotentialSolver(mesh, iron_domains="iron", order=1)
     solver.SetSourceCoefficientFunction(ng.CF((0, 0, 0.2)))

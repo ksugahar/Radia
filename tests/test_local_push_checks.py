@@ -18,7 +18,7 @@ def test_mcp_cpu_dependency_and_unresolved_dynamic_fail_closed():
     assert m.minimal_import_findings("fixture = 'import radia'\nimport numpy") == []
 
 def test_compact_no_native_execution():
-    assert m.COMPACT_TESTS == ['tests/policy', 'tests/test_ci_execution_policy.py', 'tests/test_sparsesolv_ci_contract.py']
+    assert m.COMPACT_TESTS == ['tests/policy', 'tests/test_ci_execution_policy.py', 'tests/test_ams_ci_contract.py']
 
     paths = [
         'tests/analytical_formulas/test_cuboid_magnet_force.py',
@@ -59,7 +59,7 @@ def test_existing_router_preserves_cpu_owner():
     root = Path(__file__).parents[1]
     sys.path.insert(0, str(root/'tools'))
     try:
-        impact = m.load(root/'tools/sparsesolv_ci_impact.py', 'test_local_impact')
+        impact = m.load(root/'tools/ams_ci_impact.py', 'test_local_impact')
         data = impact.manifest()
         required, _ = impact.lane_required('radia', ['src/radia/kelvin_solver.py'], lambda _: ('', ''), data)
         assert required
@@ -74,7 +74,7 @@ def test_rename_retains_old_lane_input(tmp_path):
     root = Path(__file__).parents[1]
     sys.path.insert(0, str(root/'tools'))
     try:
-        impact = m.load(root/'tools/sparsesolv_ci_impact.py', 'rename_impact')
+        impact = m.load(root/'tools/ams_ci_impact.py', 'rename_impact')
         subprocess.run(['git', 'init', '-q', str(tmp_path)], check=True)
         def git(*args):
             return subprocess.check_output(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', *args], cwd=tmp_path, text=True, encoding="utf-8").strip()

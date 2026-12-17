@@ -42,7 +42,7 @@ def repository(tmp_path):
     git(root, 'init', '-q'); git(root, 'config', 'user.email', 'contract@example.invalid')
     git(root, 'config', 'user.name', 'Public source contract')
     files = {
-        'tests/ams.py': 'from radia import sparsesolv_ngsolve\n',
+        'tests/ams.py': 'from radia import ams\n',
         'tests/viewer.py': 'from radia.panels import open_gmsh\n',
         'tests/output.py': 'from radia.gmsh_post_export import write\n',
         'tests/native_contract.py': 'x = 1\n',
@@ -59,7 +59,7 @@ def repository(tmp_path):
     for name, content in files.items():
         path = root / name; path.parent.mkdir(parents=True, exist_ok=True); path.write_text(content, encoding='utf-8')
     manifest = {'schema': 'radia.test-tier-manifest.v1', 'profiles': {
-        'sparsesolv': {'paths': ['tests/ams.py']},
+        'ams': {'paths': ['tests/ams.py']},
         'solver-numerics': {'paths': ['tests/viewer.py', 'tests/output.py']},
         'solver-heavy': {'paths': ['validation_test/motor.py', 'validation_test/ih.py']},
         'native-build-contracts': {'paths': ['tests/native_contract.py']},
@@ -132,16 +132,16 @@ def test_writer_cli_plan_keeps_motor_subprocess_consumer(repository, tmp_path):
 
 def test_native_change_cli_plan_selects_ams_and_build(repository, tmp_path):
     root, base = repository
-    change(root, 'src/ext/sparsesolv/ams.h', '// native input changed\n')
+    change(root, 'src/ext/ams/ams.h', '// native input changed\n')
     plan = invoke(root, base, tmp_path)
     assert plan['ams_paths'] == ['tests/ams.py']
-    assert 'sparsesolv_ngsolve' in plan['native_build_targets']
+    assert 'ams' in plan['native_build_targets']
     assert set(plan['heavy_case_paths']) == {'validation_test/motor.py', 'validation_test/ih.py'}
 
 
 def test_actual_ams_consumer_change_selects_it(repository, tmp_path):
     root, base = repository
-    change(root, 'tests/ams.py', 'from radia import sparsesolv_ngsolve\n# new assertion\n')
+    change(root, 'tests/ams.py', 'from radia import ams\n# new assertion\n')
     assert invoke(root, base, tmp_path)['ams_paths'] == ['tests/ams.py']
 
 
@@ -229,7 +229,7 @@ def test_invalid_base_is_blocked_not_empty_success(repository, tmp_path):
 def test_empty_profile_is_blocked(repository, tmp_path):
     root, base = repository
     path = root / 'tests/test_tier_manifest.json'; data = json.loads(path.read_text(encoding='utf-8'))
-    data['profiles']['sparsesolv']['paths'] = []
+    data['profiles']['ams']['paths'] = []
     change(root, 'tests/test_tier_manifest.json', json.dumps(data))
     assert invoke(root, base, tmp_path, expected=2)['status'] == 'blocked'
 
@@ -301,7 +301,7 @@ def test_runtime_cli_rejects_tampered_plan_or_source(repository, tmp_path, damag
 def test_workflow_uses_distinct_plan_outputs_and_verified_execution():
     import yaml
     root = CLI.parents[1]
-    workflow = yaml.safe_load((root / '.github/workflows/sparsesolv.yml').read_text(encoding='utf-8'))
+    workflow = yaml.safe_load((root / '.github/workflows/ams.yml').read_text(encoding='utf-8'))
     steps = workflow['jobs']['ams-regression']['steps']
     expected = {'Verify source provenance and run required AMS tests': 'ams_required',
                 'Run required NGSolve numerical contracts': 'python_required',
@@ -426,7 +426,7 @@ def test_cli_records_static_third_party_dependency_for_heavy_environment(reposit
 
 @pytest.mark.parametrize('path', [
     'packages/radia-simulink/tools/python_oracles/contracts/ih_workpiece_v1.json',
-    '.github/workflows/sparsesolv.yml',
+    '.github/workflows/ams.yml',
 ])
 def test_cli_fallback_input_invalidates_trusted_heavy_receipt(repository, tmp_path, path):
     import importlib.util

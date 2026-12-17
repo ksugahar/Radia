@@ -359,7 +359,7 @@ re-discovered):**
    nothing**; refining the air shell fixes it (23% -> 2%).  This was the real
    cause -- *not* the order, *not* the formulation (an A-phi variant gave the
    identical wrong answer, because a sphere needs no scalar potential).
-2. **CompactAMS + COCR** (`radia.sparsesolv_ngsolve`) to afford the resulting
+2. **CompactAMS + COCR** (`radia.ams`) to afford the resulting
    ~100k-element graded mesh -- fill-in exhausted memory in the historical 3D HCurl direct solve.  order-1
    already gives 2-3% (order-2 the same), confirming air resolution, not
    order, was the lever.

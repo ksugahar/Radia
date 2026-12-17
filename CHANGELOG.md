@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+| Removed or renamed | Migration |
+| --- | --- |
+| `sparsesolv.ams`, `sparsesolv.cocr` MEX commands | `ams.ams`, `ams.cocr` |
+| `sparsesolv.ic`, `sparsesolv.iccg`, `cuda.ic` MEX commands | Removed |
+| MATLAB `IC`, `ICCG`, `ICContext`, `HCurlICSystem` | Removed |
+| `SolveP1Newton(ic_shift=...)`, `linear_solver="iccg"`, panel `solver="iccg"` | Use AMS or the supported direct route |
+| `AMSSolver` IC options `shift`, `auto_shift`, `use_abmc`, `abmc_*` | Removed |
+| `sparsesolv_ngsolve.pyd`, `tools/sparsesolv_ci_impact.py` | `ams.pyd`, `tools/ams_ci_impact.py` |
+| C++ `HypreBasedAMS`, `ComplexHypreBasedAMS`, `CompactAMG` | `AMSPreconditioner`, `ComplexAMSPreconditioner`, `AMGPreconditioner` |
+| Implicit method or inverse | Pass `method` to `AMSSolver` and `inverse` to `SolveClosedCoilCurrentPhi` explicitly |
+
+
+- **Breaking:** Removed ICCG and incomplete Cholesky preconditioning, including the Simulink CUDA IC route. Use CG with AMS for H(curl), without an IC shift, or CG with AMG for scalar H1. Use block AMS/AMG for coupled problems and sparsecholesky for small direct solves.
+- `SolveClosedCoilCurrentPhi` now requires an explicit `inverse`. Use `"cg_amg"` or `"sparsecholesky"`. `radia.ams.AMSSolver` requires `method="CG"` or `method="COCR"`.
+
+| Previous name | New name |
+| --- | --- |
+| `radia.sparsesolv_ngsolve` | `radia.ams` |
+| `SparseSolvSolver[D/C]`, `SparseSolvResult` | `AMSSolver[D/C]`, `AMSSolverResult` |
+| `CompactAMSPreconditioner`, `HypreBasedAMSPreconditioner` | `AMSPreconditioner` |
+| `ComplexCompactAMSPreconditioner`, `ComplexHypreBasedAMSPreconditioner` | `ComplexAMSPreconditioner` |
+| `CompactAMGPreconditioner`, `HasCompactAMS` | `AMGPreconditioner`, `HasAMS` |
+| `coarsetype="sparsesolv_ams"` | `coarsetype="radia_ams"` |
+| C++ `src/ext/sparsesolv/include/sparsesolv`, namespace `sparsesolv` | `src/ext/ams/include/ams`, namespace `ams` |
+| MATLAB `radia.sparsesolv.AMS` and `radia.sparsesolv.COCR` | `radia.ams.AMS` and `radia.ams.COCR` |
+
 ## 5.6.0
 
 ### Experimental features and numerical changes

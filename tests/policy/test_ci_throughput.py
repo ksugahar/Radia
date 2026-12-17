@@ -17,13 +17,13 @@ ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location('tree_receipt', ROOT / 'tools/ci_tree_receipt.py')
 receipt = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(receipt)
-spec = importlib.util.spec_from_file_location('impact', ROOT / 'tools/sparsesolv_ci_impact.py')
+spec = importlib.util.spec_from_file_location('impact', ROOT / 'tools/ams_ci_impact.py')
 impact = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(impact)
 
 
 def fixture():
-    current = dict(schema='radia.ci-tree.v1', lane='sparsesolv', repository='owner/repo', commit='main', tree='tree', run_id=22)
+    current = dict(schema='radia.ci-tree.v1', lane='ams', repository='owner/repo', commit='main', tree='tree', run_id=22)
     current['test_set'] = receipt.numerical_test_set(ROOT)
     prior = dict(current, commit='merge-ref', run_id=11, impact_required=True, qualification_scope='full-lane')
     data = {
@@ -32,8 +32,8 @@ def fixture():
             head=dict(sha='head', repo=dict(full_name='owner/repo')))],
         'branches/main/protection/required_status_checks': dict(contexts=['ams-regression'], checks=[]),
         'rules/branches/main': [],
-        'actions/workflows/sparsesolv.yml/runs?event=pull_request&head_sha=head': [dict(id=11, status='completed', conclusion='success', event='pull_request', head_sha='head', path='.github/workflows/sparsesolv.yml', head_repository=dict(full_name='owner/repo'), pull_requests=[dict(number=7)])],
-        'actions/runs/11/artifacts': [dict(id=33, name='sparsesolv-tree-identity', expired=False)],
+        'actions/workflows/ams.yml/runs?event=pull_request&head_sha=head': [dict(id=11, status='completed', conclusion='success', event='pull_request', head_sha='head', path='.github/workflows/ams.yml', head_repository=dict(full_name='owner/repo'), pull_requests=[dict(number=7)])],
+        'actions/runs/11/artifacts': [dict(id=33, name='ams-tree-identity', expired=False)],
         'git/commits/merge-ref': dict(tree=dict(sha='tree'), parents=[dict(sha='base'), dict(sha='head')]),
         'commits/head/check-runs?filter=latest': [dict(name='ams-regression', status='completed', conclusion='success', details_url='https://github.com/owner/repo/actions/runs/11/job/12')],
         'commits/head/statuses': [],
@@ -50,7 +50,7 @@ def evaluate(current, prior, data):
                 archive.writestr('ci-tree-receipt.json', json.dumps(prior))
             return stream.getvalue()
         return data[path]
-    return receipt.reuse('sparsesolv', {}, current, get, lambda path, key=None: data[path])
+    return receipt.reuse('ams', {}, current, get, lambda path, key=None: data[path])
 
 
 def test_exact_tree_receipt_records_pr_and_run_provenance():
@@ -99,7 +99,7 @@ def test_unproven_tree_never_reuses(change):
     if change == 'tree': prior['tree'] = 'other'
     if change == 'direct': data['commits/main/pulls'] = []
     if change == 'head': data['commits/main/pulls'][0]['merge_commit_sha'] = 'other'
-    if change == 'failed': data['actions/workflows/sparsesolv.yml/runs?event=pull_request&head_sha=head'][0]['conclusion'] = 'failure'
+    if change == 'failed': data['actions/workflows/ams.yml/runs?event=pull_request&head_sha=head'][0]['conclusion'] = 'failure'
     if change == 'expired': data['actions/runs/11/artifacts'][0]['expired'] = True
     if change == 'required': data['branches/main/protection/required_status_checks']['contexts'].append('missing')
     if change == 'job': data['actions/runs/11/jobs?filter=latest'][0]['conclusion'] = 'skipped'
@@ -191,7 +191,7 @@ def test_numerical_tests_are_retained_and_full_release_is_mandatory():
     ledger = json.loads((ROOT / 'tests/policy/numerical_route_retention.json').read_text())
     assert_retained_routes(ledger, set(tiers['solver-numerics']['paths']))
     assert 'solver-pr' not in tiers
-    workflow = yaml.load((ROOT / '.github/workflows/sparsesolv.yml').read_text(), Loader=yaml.BaseLoader)
+    workflow = yaml.load((ROOT / '.github/workflows/ams.yml').read_text(), Loader=yaml.BaseLoader)
     assert set(workflow['on']) == {'workflow_dispatch'}
     full = next(s for s in workflow['jobs']['ams-regression']['steps'] if s.get('name') == 'Run required NGSolve numerical contracts')
     assert "github.event_name" not in full['if']
@@ -227,7 +227,7 @@ def test_full_pr_dependency_closure(path, expected):
         if args[0] == 'merge-base': return 'base'
         if args[0] == 'diff': return 'M\0' + path + '\0'
         raise ValueError('missing blob selects root files conservatively')
-    assert impact.required_for_event('sparsesolv', 'pull_request',
+    assert impact.required_for_event('ams', 'pull_request',
         {'pull_request': {'base': {'sha': 'base'}}}, git, impact.manifest())[0] is expected
 
 
@@ -238,7 +238,7 @@ def test_manual_and_api_failure_execute_instead_of_reusing(tmp_path, monkeypatch
     def unavailable(*args): raise OSError('offline')
     monkeypatch.setattr(receipt, 'reuse', unavailable)
     for event in ('workflow_dispatch', 'schedule', 'push'):
-        assert not receipt.route('sparsesolv', event, {'ref': 'refs/heads/main'}, lambda *args: 'a' * 40)
+        assert not receipt.route('ams', event, {'ref': 'refs/heads/main'}, lambda *args: 'a' * 40)
         assert json.loads(Path('ci-tree-receipt.json').read_text())['mode'] == 'execute'
 
 
@@ -247,7 +247,7 @@ def test_python_closure_and_all_native_inputs_have_workflow_admission():
     inputs = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(inputs)
     data = impact.manifest()
-    lane = data['lanes']['sparsesolv']
+    lane = data['lanes']['ams']
     paths = inputs.python_inputs(ROOT)
     for pattern in lane['pr_heavy_inputs']:
         paths.update(p for p in impact.CONTRACT.tracked(ROOT) if not p.endswith('.md') and impact.CONTRACT.matches(p, pattern))
@@ -275,10 +275,10 @@ def test_full_numerics_pr_admission(path):
         if args[0] == 'merge-base': return 'base'
         if args[0] == 'diff': return 'M\0' + path + '\0'
         raise ValueError('missing blob')
-    required, _ = impact.required_for_event('sparsesolv', 'pull_request',
+    required, _ = impact.required_for_event('ams', 'pull_request',
         {'pull_request': {'base': {'sha': 'base'}}}, git, impact.manifest())
     assert required
-    workflow = yaml.load((ROOT / '.github/workflows/sparsesolv.yml').read_text(), Loader=yaml.BaseLoader)
+    workflow = yaml.load((ROOT / '.github/workflows/ams.yml').read_text(), Loader=yaml.BaseLoader)
     steps = workflow['jobs']['ams-regression']['steps']
     full = next(s for s in steps if s.get('name') == 'Run required NGSolve numerical contracts')
     assert 'github.event_name' not in full['if']
@@ -287,7 +287,7 @@ def test_full_numerics_pr_admission(path):
 
 
 def test_nightly_is_independent_and_reports_failures():
-    workflow = yaml.load((ROOT / '.github/workflows/sparsesolv.yml').read_text(), Loader=yaml.BaseLoader)
+    workflow = yaml.load((ROOT / '.github/workflows/ams.yml').read_text(), Loader=yaml.BaseLoader)
     assert 'github.event_name' in workflow['concurrency']['group']
     job = workflow['jobs']['nightly-failure']
     assert "github.event_name == 'schedule'" in job['if']
@@ -300,7 +300,7 @@ def test_closure_follows_cli_loaders_and_non_python_fixture(tmp_path):
     spec.loader.exec_module(inputs)
     files = {
         'tests/test_tier_manifest.json': json.dumps({'profiles': {
-            'sparsesolv': {'paths': []}, 'solver-heavy': {'paths': []},
+            'ams': {'paths': []}, 'solver-heavy': {'paths': []},
             'native-build-contracts': {'paths': []},
             'solver-numerics': {'extends': 'base', 'paths': []},
             'base': {'paths': ['tests/test_entry.py']}}}),
@@ -325,11 +325,11 @@ def test_partial_plan_job_cannot_replace_full_main_qualification(tmp_path, monke
     def must_not_reuse(*args):
         pytest.fail('a partial PR job success is not full main evidence')
     monkeypatch.setattr(receipt, 'reuse', must_not_reuse)
-    assert not receipt.route('sparsesolv', 'push', {'ref': 'refs/heads/main'}, lambda *args: 'a' * 40)
+    assert not receipt.route('ams', 'push', {'ref': 'refs/heads/main'}, lambda *args: 'a' * 40)
     value = json.loads(Path('ci-tree-receipt.json').read_text(encoding='utf-8'))
     assert value['mode'] == 'execute' and value['qualification_scope'] == 'case-plan-not-full-lane'
     current, prior, _ = fixture()
     prior['qualification_scope'] = 'case-plan-not-full-lane'
-    assert not receipt.profile_matches('sparsesolv', prior, current)
+    assert not receipt.profile_matches('ams', prior, current)
     prior.pop('qualification_scope')
-    assert not receipt.profile_matches('sparsesolv', prior, current)
+    assert not receipt.profile_matches('ams', prior, current)

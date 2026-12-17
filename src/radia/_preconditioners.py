@@ -3,7 +3,7 @@
 Importing radia registers ``compactamg`` in each Python process. This is not
 NGSolve's ``h1amg`` or the external ``hypre`` backend. HCurl AMS needs a
 discrete gradient, coordinates and (for complex problems) a real auxiliary
-matrix; use the factories in ``radia.sparsesolv_ngsolve`` for that contract.
+matrix; use the factories in ``radia.ams`` for that contract.
 """
 
 from ngsolve.comp import RegisterPreconditioner
@@ -12,7 +12,7 @@ from ngsolve.comp import RegisterPreconditioner
 def _make_compact_amg(mat, freedofs, flags):
     # Load on use: registration must not depend on an earlier manual import
     # of this native module, and a broken native install must fail explicitly.
-    from .sparsesolv_ngsolve import CompactAMGPreconditioner
+    from .ams import AMGPreconditioner
 
     options = flags.ToDict()
     parameters = {
@@ -26,7 +26,7 @@ def _make_compact_amg(mat, freedofs, flags):
             if int(value) != value:
                 raise ValueError(f"compactamg {name} must be an integer")
             parameters[name] = int(value)
-    return CompactAMGPreconditioner(mat, freedofs=freedofs, **parameters)
+    return AMGPreconditioner(mat, freedofs=freedofs, **parameters)
 
 
 # Python imports are process-local and cached: this runs once per process,

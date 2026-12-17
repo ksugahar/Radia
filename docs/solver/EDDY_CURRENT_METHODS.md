@@ -354,7 +354,7 @@ Z = R + s * L
 - **Exact open boundary** (Kelvin transform, no PML/ABC approximation)
 - **Multi-loop conductors** (T-Omega with topological loop fields)
 - **Direct R, L extraction** (T-Omega CalcRL formula)
-- Standard NGSolve solvers (BDDC, multigrid, ICCG, etc.)
+- Standard NGSolve solvers (BDDC and multigrid)
 - Natural handling of multi-material interfaces
 - **MQS regime**: valid for power frequency to ~MHz
 
