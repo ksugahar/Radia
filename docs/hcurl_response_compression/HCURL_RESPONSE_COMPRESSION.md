@@ -953,9 +953,9 @@ response space has been exposed.
   of Various Formalisms," IEEE Transactions on Magnetics, 2010.
 - A. Bendali et al., high-order impedance-boundary/asymptotic treatments of
   magnetic skin effect and SIBC formulations.
-- K. Hollaus, V. Hanser, and M. Schoebinger, "A Nonlinear Effective Surface
+- K. Hollaus, V. Hanser, and M. Schöbinger, "A Nonlinear Effective Surface
   Impedance in a Magnetic Scalar Potential Formulation," IEEE Transactions on
-  Magnetics, Early Access, 2025.  https://doi.org/10.1109/TMAG.2025.3613932
+  Magnetics 62(7), 2026.  https://doi.org/10.1109/TMAG.2025.3613932
 
 ## HCurl-SIBC composition
 

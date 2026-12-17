@@ -18,7 +18,7 @@ implementation and its three coupled-solver dispatch paths.
 The method this work re-casts is the nonlinear Effective Surface Impedance
 Method of **K. Hollaus, V. Hanser, and M. Schöbinger**, "A Nonlinear Effective
 Surface Impedance in a Magnetic Scalar Potential Formulation," *IEEE Trans.
-Magn.*, 2025, doi:10.1109/TMAG.2025.3613932 (bib key `Hollaus2025`). **Karl
+Magn.* 62(7), 2026, doi:10.1109/TMAG.2025.3613932 (bib key `Hollaus2025`). **Karl
 Hollaus (TU Wien) is a co-author** of the present IGTE 2026 paper. Use the
 official IEEE author field exactly:
 `Hollaus, Karl and Hanser, Valentin and Sch\"{o}binger, Markus` (braced umlaut).
@@ -328,7 +328,7 @@ kA/m` typical).  A separate validation suite is needed for the
 | Lavers–Biringer 1985 2-sided plate | Finite slab, single-sided drive (Hollaus 2-sided drive variant) | **open**; infrastructure exists (`ESIMFiniteSlabSolver`) |
 | Single-frequency measurement on real steel sample | Lab-built steel cylinder, B-H meter | **open**; planned per [`MATHEMATICAL_ANALYSIS.md`](MATHEMATICAL_ANALYSIS.md) § 7 |
 
-The Hollaus 2025 IEEE TMAG paper (canonical "Karl" reference) presents
+The Hollaus et al. 2026 IEEE TMAG paper (canonical "Karl" reference) presents
 its own nonlinear validation against a 3-D FEM A-V benchmark of an
 induction stove plate; reproducing that benchmark inside Radia is the
 top open item for IGTE.
@@ -740,7 +740,7 @@ done
 | **A. Analytical (linear-μ)** | Bessel I_0/I_1 | Cylinder R=5 mm, μ_r=100 | Z_s | < 0.13 % @ 1 kHz – 1 MHz | **VERIFIED** |
 | **B. Internal consistency** | Same Karl loop, 3 outer solvers | Gapped torus + steel cylinder | |Z_s|, P_wp, ΔL | 1–4 % across 4 frequencies | **VERIFIED** |
 | **C. External 2-D axisym** | Mathematica SIBC notebook | Gapped torus + Cu cylinder @ 7 kHz | P_wp | ±3 % | **VERIFIED** |
-| **D. Saturation regime** | Stoll 1974 / Hollaus 2025 | Cylinder + sinusoidal H_t through BH knee | Z_s(H_t) envelope | — | **open** |
+| **D. Saturation regime** | Stoll 1974 / Hollaus et al. 2026 | Cylinder + sinusoidal H_t through BH knee | Z_s(H_t) envelope | — | **open** |
 | **Mesh-convergence (BEM)** | Self-refinement | Cu cylinder, h-refinement | P_wp | 1st-order h-rate | **VERIFIED** |
 | **Karl convergence rate** | Self | Steel @ 50 kHz | iter count vs α | L ≈ 1.0 empirical, α = 0.5 → 5–7 iter | **MEASURED** |
 

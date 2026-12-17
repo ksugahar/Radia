@@ -22,7 +22,7 @@ The companion documents are:
 ## 0. Nomenclature
 
 For self-contained reading.  All quantities are SI; phasor convention
-`e^{+jωt}` (engineering / Hollaus 2025 / NGSolve convention).
+`e^{+jωt}` (engineering / Hollaus et al. 2026 / NGSolve convention).
 
 ### Fields and potentials
 
@@ -1006,9 +1006,9 @@ The outer fixed-point loop is named **Karl iteration** in the codebase
 after **Karl Hollaus**, the first author of the canonical ESIM scalar-
 potential formulation paper:
 
-> K. Hollaus, M. Kaltenbacher, J. Schöberl, *"A Nonlinear Effective Surface
+> K. Hollaus, V. Hanser, M. Schöbinger, *"A Nonlinear Effective Surface
 > Impedance in a Magnetic Scalar Potential Formulation,"* **IEEE Trans.
-> Magn.**, 2025.  DOI:
+> Magn.** 62(7), 2026.  DOI:
 > [10.1109/TMAG.2025.3613932](https://doi.org/10.1109/TMAG.2025.3613932).
 
 This is the paper the in-tree cell-problem solver implements (see the
@@ -1294,7 +1294,7 @@ both reduced models deviate comparably from the volumetric solution.
 
 ## 8. References
 
-- **Hollaus, K., Kaltenbacher, M., Schöberl, J.** "A Nonlinear Effective Surface Impedance in a Magnetic Scalar Potential Formulation." *IEEE Trans. Magn.* (2025).  DOI: [10.1109/TMAG.2025.3613932](https://doi.org/10.1109/TMAG.2025.3613932).  **The canonical reference for the ESIM cell-problem + outer Karl (= Karl Hollaus) Picard iteration** implemented here.
+- **Hollaus, K., Hanser, V., Schöbinger, M.** "A Nonlinear Effective Surface Impedance in a Magnetic Scalar Potential Formulation." *IEEE Trans. Magn.* 62(7), 2026.  DOI: [10.1109/TMAG.2025.3613932](https://doi.org/10.1109/TMAG.2025.3613932).  **The canonical reference for the ESIM cell-problem + outer Karl (= Karl Hollaus) Picard iteration** implemented here.
 - **Lavers, J. D. and Biringer, P. P.** "An efficient calculation of effective surface impedance for nonlinear ferromagnetic materials." *IEEE Trans. Magn.* **21**(5), 1985.  Closed-form envelope reference for cylinder + slab nonlinear ESIM.
 - **Stoll, R. L.** *The Analysis of Eddy Currents.* Oxford University Press, 1974.  Reference for analytical Bessel-function comparisons in § 5.1.
 - **Krähenbühl, L. and Muller, D.** "Thin layers in electrical engineering — Example of shell models in analysing eddy-currents by boundary and finite element methods." *IEEE Trans. Magn.* **29**(2), 1993.  Foundational thin-shell SIBC reference.

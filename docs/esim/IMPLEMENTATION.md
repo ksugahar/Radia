@@ -211,9 +211,9 @@ This pattern is implemented at:
 "Karl iteration" is lab shorthand referring to **Karl Hollaus**, the
 first author of the canonical ESIM scalar-potential formulation paper:
 
-> K. Hollaus, M. Kaltenbacher, J. Schöberl,
+> K. Hollaus, V. Hanser, M. Schöbinger,
 > *A Nonlinear Effective Surface Impedance in a Magnetic Scalar
-> Potential Formulation*, IEEE Trans. Magn., 2025.
+> Potential Formulation*, IEEE Trans. Magn. 62(7), 2026.
 > DOI: [10.1109/TMAG.2025.3613932](https://doi.org/10.1109/TMAG.2025.3613932).
 
 External readers / reviewers should see this as "Hollaus-type Picard
