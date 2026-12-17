@@ -10,7 +10,7 @@ pytestmark = pytest.mark.usefixtures("ngsolve_taskmanager")
 import ngsolve as ng  # noqa: E402
 from netgen.occ import Box, Glue, OCCGeometry, X, Z  # noqa: E402
 
-from tests._radia_test_imports import radia_package_dir
+from tests import radia_package_dir
 
 PANELS = radia_package_dir() / "panels"
 sys.path.insert(0, str(PANELS))

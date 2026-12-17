@@ -19,7 +19,7 @@ from scipy.io import savemat
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.append(str(ROOT))
-from tests._radia_test_imports import SOURCE_ROOT, installed_wheel
+from tests import SOURCE_ROOT, installed_wheel
 
 if not installed_wheel():
     sys.path.insert(0, str(SOURCE_ROOT))

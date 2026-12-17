@@ -8,10 +8,11 @@ Provides common utilities for:
 """
 
 import sys
-
-from tests._radia_test_imports import installed_wheel
-
 from pathlib import Path
+
+
+from tests import installed_wheel
+
 
 def get_project_root():
 	"""

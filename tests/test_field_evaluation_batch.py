@@ -11,7 +11,7 @@ import ngsolve as ng
 import numpy as np
 import pytest
 
-from tests._radia_test_imports import radia_subprocess_env
+from tests import radia_subprocess_env
 
 import radia
 

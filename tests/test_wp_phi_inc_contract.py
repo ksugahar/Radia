@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 _REPO = Path(__file__).resolve().parents[1]
-from tests._radia_test_imports import radia_package_dir
+from tests import radia_package_dir
 
 _PANELS = radia_package_dir() / "panels"
 for p in (_PANELS, _REPO / "validation_test" / "panels"):

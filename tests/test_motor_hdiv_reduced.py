@@ -10,7 +10,7 @@ import sys
 import numpy as np
 import pytest
 
-from tests._radia_test_imports import REPO_ROOT, radia_package_dir, radia_subprocess_env
+from tests import REPO_ROOT, radia_package_dir, radia_subprocess_env
 
 ng = pytest.importorskip("ngsolve")
 pytest.importorskip("netgen.occ")
