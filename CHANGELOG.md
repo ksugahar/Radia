@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 5.6.0
+
+### Experimental features and numerical changes
+
+- Classic CPU B/H field accuracy is now covered by an adopted independent reference validation.
+
 - CPU mixed Omega Newton supports AMG-preconditioned CG for the tangent with `linear_solver="cg"`. The direct solve remains the default.
 
 - Mixed Omega and reduced-A Newton assemble the closed-form isotropic magnetic-material tangent on CPU, using the existing regularized energy and quadrature.
@@ -16,20 +22,24 @@
 
 - The CPU HDiv evaluator reports undefined quadratic face gradients and non-cancelling charged edges and vertices with the source index and target.
 
-- Induction-heating panels record Radia runtime provenance and report excitation as 0-peak. The inductance panel requires PEEC proximity convergence by default and omits the linear skin-depth diagnostic for ESIM.
+- The induction-heating meridian route is beta. Induction-heating panels record Radia runtime provenance and report excitation as 0-peak. The inductance panel requires PEEC proximity convergence by default and omits the linear skin-depth diagnostic for ESIM.
 - EM tables support cylindrical cells, explicit temperature grids and tabulated B-H temperature factors.
 
-- Fixed NaN fields from quadratic HDiv face charges at exactly coplanar interior targets by using the average of the two one-sided limits.
+- Fixed NaN fields from quadratic HDiv face charges at exactly coplanar interior targets by using the average of the two one-sided limits. Affine HDiv triangle evaluation also handles roundoff at face boundaries.
 
 - Added immutable snapshots and exact CPU replay for classic B/H field sources, including magnetized hexahedra and volume and filament coils.
 
 ### Fixed
 
-- Fin PEEC uses the requested station count for the STEP shape probe and suppresses section-area threshold chatter during feature placement. Long fins on round bodies can use the tube diameter in fin detection. Corrected the ESIM cell-problem citation.
+- Stabilized polyhedron current fields at face projections.
+
+- Fin PEEC uses the requested station count for the STEP shape probe and suppresses section-area threshold chatter during feature placement. Long fins on round bodies can use the tube diameter in fin detection. Trimmed CAD sections use adaptive area integration.
 
 - SparseSolv CG, ICCG, and COCR verify the true residual on the original system before reporting convergence. If that check fails, the solver restarts its recurrence within the existing iteration budget.
 
 ### Changed
+
+- Corrected the ESIM cell-problem citation.
 
 - Fin-volume solves can reuse a precomputed STEP sweep or opt into an on-disk section cache. PRIMA sweeps reuse the assembly fingerprints and the native full-matrix energy check.
 - ESIM panel evaluation accepts an explicit worker count, defaulting to one.

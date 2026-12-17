@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "radia-gpu"
-version = "5.5.3"
+version = "5.6.0"
 description = "CUDA backend for Radia"
 readme = "README.md"
 license = "Apache-2.0 AND LicenseRef-ESRF-Radia AND MIT AND MPL-2.0"
 license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "LICENSE-APACHE-2.0", "src/ext/sparsesolv/LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
-    "radia==5.5.3",
+    "radia==5.6.0",
     "nvidia-cuda-runtime-cu12==12.8.57",
     "nvidia-cublas-cu12==12.8.3.14",
     "nvidia-cusolver-cu12==11.7.2.55",
