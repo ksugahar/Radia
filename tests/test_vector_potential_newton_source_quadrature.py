@@ -128,7 +128,7 @@ def test_newton_ams_runs_jacobian_tasks_on_multiple_workers(tmp_path, monkeypatc
     solver = VectorPotentialSolver(mesh, iron_domains="iron", order=1)
     solver.SetSourceCoefficientFunction(ng.CF((0, 0, 0.2)))
     monkeypatch.chdir(tmp_path)
-    assemble = ng.BilinearForm.AssembleLinearization
+    assemble = ng.BilinearForm.Assemble
     recorded = False
 
     def trace_first_assembly(form, *args, **kwargs):
@@ -143,7 +143,7 @@ def test_newton_ams_runs_jacobian_tasks_on_multiple_workers(tmp_path, monkeypatc
         with trace:
             return assemble(form, *args, **kwargs)
 
-    monkeypatch.setattr(ng.BilinearForm, "AssembleLinearization", trace_first_assembly)
+    monkeypatch.setattr(ng.BilinearForm, "Assemble", trace_first_assembly)
     previous_threads = ng.GetNumThreads()
     try:
         ng.SetNumThreads(4)
@@ -159,7 +159,7 @@ def test_newton_ams_runs_jacobian_tasks_on_multiple_workers(tmp_path, monkeypatc
                if row[0] == "6" and row[-1].startswith('"Thread ')}
     assembly_jobs = {row[1] for row in rows
                      if row[0] == "5" and "ParallelForRange" in row[3]
-                     and "AssembleLinearization" in row[3]}
+                     and "Assemble" in row[3]}
     assembly_workers = {row[3] for row in rows
                         if row[0] == "12" and row[4] in assembly_jobs
                         and row[3] in threads}
