@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from tests._radia_test_imports import radia_package_dir
+from tests import radia_package_dir
 
 PANELS = radia_package_dir() / "panels"
 sys.path.insert(0, str(PANELS))

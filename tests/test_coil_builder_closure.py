@@ -15,9 +15,16 @@ import types
 import numpy as np
 import pytest
 
+from tests import installed_wheel
+
 
 @pytest.fixture
 def coil_modules(monkeypatch):
+    if installed_wheel():
+        from radia import coil_builder, coil_from_step, coil_profile
+
+        return coil_builder.CoilBuilder, coil_profile.RectProfile, coil_from_step
+
     radia_src = Path(__file__).resolve().parents[1] / "src" / "radia"
     pkg = types.ModuleType("radia")
     pkg.__path__ = [str(radia_src)]

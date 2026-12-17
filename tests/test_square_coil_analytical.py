@@ -19,7 +19,7 @@ else:
 	project_root = current_file.parent
 
 
-from tests._radia_test_imports import installed_wheel
+from tests import installed_wheel
 
 # Add build directory to path
 build_dir = project_root / 'build' / 'lib' / 'Release'

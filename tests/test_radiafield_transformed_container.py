@@ -33,7 +33,7 @@ import sys
 import numpy as np
 import pytest
 
-from tests._radia_test_imports import isolated_radia_script
+from tests import isolated_radia_script
 
 import radia
 

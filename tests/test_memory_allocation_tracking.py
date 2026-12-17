@@ -9,7 +9,7 @@ which lines of code are allocating memory during field computation.
 import sys
 import os
 
-from tests._radia_test_imports import installed_wheel
+from tests import installed_wheel
 
 if not installed_wheel():
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'build', 'Release'))

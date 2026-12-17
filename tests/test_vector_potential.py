@@ -6,7 +6,7 @@ Test vector potential A calculation in CoefficientFunction field source
 import sys
 import os
 
-from tests._radia_test_imports import installed_wheel
+from tests import installed_wheel
 
 
 # Add parent directory to path to import radia

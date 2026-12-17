@@ -9,7 +9,7 @@ import sys
 
 import pytest
 
-from tests._radia_test_imports import radia_subprocess_env
+from tests import radia_subprocess_env
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]

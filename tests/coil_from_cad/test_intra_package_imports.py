@@ -43,7 +43,9 @@ import textwrap
 
 import pytest
 
-from tests._radia_test_imports import radia_subprocess_env
+from pathlib import Path
+
+from tests import installed_wheel, radia_package_dir, radia_subprocess_env
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 FIXTURE_DIR = os.path.join(os.path.dirname(__file__), "fixtures")
@@ -71,6 +73,10 @@ def test_fixed_modules_import_from_selected_package():
     Run in a subprocess so the parent's already-imported modules cannot
     mask a regression, and so we fully control sys.path.
     """
+    if installed_wheel():
+        package = radia_package_dir()
+        assert package.is_relative_to(Path(sys.prefix).resolve()), package
+
     child = textwrap.dedent(
         """
         import os, sys, importlib

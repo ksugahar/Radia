@@ -32,7 +32,7 @@ def test_constant_source_shortcut_requires_a_truly_constant_table():
     assert float(material.Enthalpy(200.0)) == pytest.approx(1100.0)
 
 
-from tests._radia_test_imports import radia_package_dir
+from tests import radia_package_dir
 
 PANELS = radia_package_dir() / "panels"
 if str(PANELS) not in sys.path:

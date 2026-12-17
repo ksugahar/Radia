@@ -9,7 +9,7 @@ import sys
 import numpy as np
 import pytest
 
-from tests._radia_test_imports import radia_subprocess_env
+from tests import radia_subprocess_env
 
 
 rp = pytest.importorskip("radia._radia_pybind")

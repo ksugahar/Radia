@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from tests._radia_test_imports import installed_wheel, radia_subprocess_env
+from tests import installed_wheel, radia_subprocess_env
 
 CASES = {
     "calc_heat.py": (["--max-halvings", "--allow-frozen-ht",
