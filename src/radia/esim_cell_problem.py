@@ -5,9 +5,9 @@ This module implements the 1D Cell Problem solver for the Effective Surface
 Impedance Method (ESIM) based on Karl Hollaus's paper.
 
 Reference:
-    K. Hollaus, M. Kaltenbacher, J. Schoberl, "A Nonlinear Effective Surface
-    Impedance in a Magnetic Scalar Potential Formulation," IEEE Trans. Magnetics,
-    2025, DOI: 10.1109/TMAG.2025.3613932
+    K. Hollaus, V. Hanser, M. Schöbinger, "A Nonlinear Effective Surface
+    Impedance in a Magnetic Scalar Potential Formulation," IEEE Trans. Magn. 62(7),
+    2026, DOI: 10.1109/TMAG.2025.3613932
 
 The Cell Problem:
     rho * d^2H/ds^2 - j*omega*mu(|H|)*H = 0    for s in [0, infinity)

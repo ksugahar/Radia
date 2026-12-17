@@ -341,7 +341,7 @@ def test_uniform_field_sweep_matches_dense_mna(monkeypatch, field_free):
 
     def assemble(*args, **kwargs):
         calls.append(kwargs["max_branches"])
-        return None, lat, None, topology, {}
+        return None, lat, None, topology, fin_volume.RequireEnergyAdmissible(L)
 
     monkeypatch.setattr(fin_volume, "_assemble_fin_volume", assemble)
     field = np.zeros(3) if field_free else np.array([.2 + .4j, -.9, .6])

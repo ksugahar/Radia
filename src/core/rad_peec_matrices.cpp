@@ -565,10 +565,11 @@ PEECMatrices PEECMatrixBuilder::Build(bool includeStar, double eps_eff) {
 void PEECMatrixBuilder::ComputeL(PEECMatrices& matrices) {
     int n = static_cast<int>(segments_.size());
 
-    ngcore::ParallelFor(ngcore::IntRange(n), [&](size_t i) {
-        const PEECSegment& si = segments_[(int)i];
-
-        for (int j = (int)i; j < n; ++j) {
+    // Pair long and short rows so contiguous TaskManager chunks own
+    // roughly equal numbers of pairs. Matrix entries remain independent.
+    ngcore::ParallelFor(ngcore::IntRange(n), [&](size_t row) {
+        const size_t i = row % 2 == 0 ? row / 2 : n - 1 - row / 2;
+        for (int j = static_cast<int>(i); j < n; ++j) {
             const double value = InductanceEntry((int)i, j);
             matrices.L[i * n + j] = value;
             matrices.L[j * n + i] = value;

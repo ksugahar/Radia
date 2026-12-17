@@ -285,6 +285,7 @@ def test_branch_budget_is_judged_on_the_pinned_discretisation():
     step = FIXTURES / "beak_fin_tapered.step"
     pinned = _auto_fin_resolution(step, max_branches=2000, n_lanes=32,
                                  n_stations=9)
+    assert pinned["measured"]["probe_stations"] == 9, pinned["measured"]
     assert pinned["n_lanes"] == 32 and pinned["n_stations"] == 9
     assert pinned["rule"]["estimated_branches"] == (2 * 9 - 3) * 32, pinned["rule"]
     assert pinned["rule"]["measured_lanes"] * (

@@ -60,6 +60,19 @@ def test_plain_sections_have_no_fin(outline):
     assert np.allclose(np.diff(s), analysis.perimeter / 64)
 
 
+@pytest.mark.parametrize("length, root", [(2.0, 1.0), (10.0, 1.0), (10.0, 2.9)])
+def test_round_body_recovers_short_long_and_thick_fins(length, root):
+    """Guards: long fins cannot hide the tube or turn root corners into fins."""
+    angle = math.asin(root / 4)
+    arc = np.linspace(angle, 2 * np.pi - angle, 361)
+    body = 2 * np.c_[np.cos(arc), np.sin(arc)]
+    outline = np.vstack((body, [2 + length, -0.25], [2 + length, 0.25]))
+    analysis = AnalyzeSection(_resample_outline(outline * 1e-3, 1024))
+    assert analysis.body_thickness == pytest.approx(4e-3, rel=0.01)
+    assert len(analysis.fins) == 1
+    assert analysis.primary.extremity[0] == pytest.approx((2 + length) * 1e-3, abs=0.03e-3)
+
+
 def test_beak_fixture_geometry_is_recovered():
     analysis = AnalyzeSection(_resample_outline(_beak_outline(), 2048))
     assert len(analysis.fins) == 1

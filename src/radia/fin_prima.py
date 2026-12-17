@@ -44,7 +44,7 @@ def _uniform_field_emf_columns(lattice):
 
 
 
-def _reduce_uniform_field(topo, lattice, order, s0):
+def _reduce_uniform_field(topo, lattice, order, s0, *, energy):
     """Build a split current/potential basis for one port and three field axes."""
     from scipy import linalg
     from scipy.sparse import csr_matrix
@@ -67,7 +67,8 @@ def _reduce_uniform_field(topo, lattice, order, s0):
     # Solve the real shifted saddle system by eliminating branch current.
     if order >= count + nodes - 1:
         raise ValueError("uniform-field PRIMA order must be below the full state dimension")
-    linalg.cholesky(L, check_finite=True)
+    if not energy["cholesky"]:
+        raise np.linalg.LinAlgError("uniform-field PRIMA requires positive definite inductance")
     K = np.array(L, order="F", copy=True)
     K *= s0
     K[indices, indices] += R

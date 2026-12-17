@@ -682,8 +682,17 @@ def _station_targets(line: Centerline, n_stations):
     ref = float(np.median(a))
     if not np.isfinite(ref) or ref <= 0.0:
         raise MarchError("station targets: non-positive median section area")
-    inside = np.abs(a / ref - 1.0) > FEATURE_AREA_STEP
-    ends = [0.5 * (s[k] + s[k + 1]) for k in np.nonzero(inside[1:] != inside[:-1])[0]]
+    deviation = np.abs(a / ref - 1.0)
+    inside = deviation[0] > FEATURE_AREA_STEP
+    ends = []
+    for k, change in enumerate(deviation[1:], start=1):
+        # A feature already entered must drop below the lower threshold
+        # before another end is emitted. Keep the spacing gate for real ends.
+        threshold = FEATURE_AREA_STEP * (0.8 if inside else 1.0)
+        next_inside = change > threshold
+        if next_inside != inside:
+            ends.append(0.5 * (s[k - 1] + s[k]))
+            inside = next_inside
     d = FEATURE_PAIR_FRACTION * h
     # A feature end within h/3 of a cap is resolved by the cap station itself;
     # a pair there would be one-sided or nearly coincide with the cap.

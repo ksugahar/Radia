@@ -112,6 +112,28 @@ def test_station_targets_reject_features_closer_than_two_thirds_spacing():
         _station_targets(_fin_line(40.0, 41.0), 16)
 
 
+def test_station_targets_ignore_threshold_flicker_on_two_turns():
+    """Guards: area flicker creates one entrance, while real ends stay paired."""
+    from radia.fin_cap_march import Centerline, _station_targets
+
+    angle = np.linspace(0, 4 * np.pi, 401)
+    points = np.c_[np.cos(angle), np.sin(angle), angle / 8]
+    tangents = np.c_[-np.sin(angle), np.cos(angle), np.full_like(angle, 1 / 8)]
+    tangents /= np.linalg.norm(tangents, axis=1, keepdims=True)
+    areas = np.ones(len(angle))
+    areas[100:110:2] = 1.031
+    areas[101:110:2] = 1.029
+    areas[110:180] = 1.1
+    line = Centerline(points, tangents, areas, None, None, 0)
+    targets = _station_targets(line, 25)
+    h = line.arclength[-1] / 24
+    pairs = np.flatnonzero(np.isclose(np.diff(targets), h / 8))
+    np.testing.assert_allclose(
+        (targets[pairs] + targets[pairs + 1]) / 2,
+        (line.arclength[[99, 179]] + line.arclength[[100, 180]]) / 2,
+    )
+
+
 def _rounded_rect(n=1024, a=3.0e-3, b=2.0e-3, r=0.4e-3, rot=0.0):
     t = np.linspace(0.0, 2 * np.pi, 4096, endpoint=False)
     c, s = np.cos(t), np.sin(t)

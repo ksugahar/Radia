@@ -10,6 +10,8 @@ import hashlib
 import json
 import math
 import time
+from concurrent.futures import ThreadPoolExecutor
+from copy import copy
 
 import numpy as np
 
@@ -69,13 +71,16 @@ class PanelESIMEvaluator:
     Certification deliberately bypasses even the exact-value cache.
     """
     def __init__(self, solver, *, mode='direct', interpolation_tol=1e-4,
-                 configuration=None, max_table_cells=4096):
+                 configuration=None, max_table_cells=4096, workers=1):
         if mode not in ('direct', 'table'):
             raise ValueError('ESIM evaluator must be direct or table')
         if not np.isfinite(interpolation_tol) or not 0 < interpolation_tol < 1:
             raise ValueError('ESIM interpolation tolerance must be finite in (0,1)')
         if isinstance(max_table_cells, bool) or int(max_table_cells) != max_table_cells or max_table_cells < 3:
             raise ValueError('ESIM table cell budget must be an integer >=3')
+        if isinstance(workers, bool) or int(workers) != workers or workers < 1:
+            raise ValueError("ESIM evaluator workers must be a positive integer")
+        self.workers = int(workers)
         self.solver = solver
         self.mode = mode
         self.tolerance = float(interpolation_tol)
@@ -115,7 +120,16 @@ class PanelESIMEvaluator:
         return value
 
     def _direct_many(self, fields, category):
-        return [self._direct(field, category) for field in fields]
+        if self.workers == 1 or len(fields) < 2:
+            return [self._direct(field, category) for field in fields]
+        with ThreadPoolExecutor(max_workers=min(self.workers, len(fields))) as pool:
+            # Adaptive depth rebinds mesh and status attributes on each solve.
+            # Keep those attributes private while sharing read-only material data.
+            results = list(pool.map(
+                lambda field: _solve_cell(copy(self.solver), field), fields))
+        self.counts[category] += len(results)
+        self.cell_seconds += sum(elapsed for _, elapsed in results)
+        return [value for value, _ in results]
 
     def _cached_pair(self, fields):
         missing = list(dict.fromkeys(float(h) for h in fields if float(h) not in self.cache))
@@ -228,7 +242,7 @@ class PanelESIMEvaluator:
                     **self.counts, direct_cell_calls=sum(self.counts[k] for k in
                     ('iteration_cell_calls', 'table_cell_calls', 'certification_cell_calls')),
                     cell_seconds=self.cell_seconds, evaluation_seconds=self.evaluation_seconds,
-                    certification_seconds=self.certification_seconds, workers=1,
+                    certification_seconds=self.certification_seconds, workers=self.workers,
                     cell_time_kind='sum-of-direct-cell-wall-times')
 
 
