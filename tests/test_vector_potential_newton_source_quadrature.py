@@ -117,3 +117,50 @@ def test_newton_rejects_negative_bonus_intorder():
     solver.SetSourceCoefficientFunction(ng.CF((0.1, 0.0, 0.0)))
     with pytest.raises(ValueError, match="bonus_intorder"):
         solver.SolveNonlinearNewton(BH, bonus_intorder=-1, verbose=False)
+
+
+def test_newton_ams_runs_jacobian_tasks_on_multiple_workers(tmp_path, monkeypatch):
+    """Observe native assembly tasks on the public Newton entry point."""
+    native = pytest.importorskip("radia.sparsesolv_ngsolve")
+    from pyngcore import PajeTrace
+
+    mesh = _tet_mesh()
+    solver = VectorPotentialSolver(mesh, iron_domains="iron", order=1)
+    solver.SetSourceCoefficientFunction(ng.CF((0, 0, 0.2)))
+    monkeypatch.chdir(tmp_path)
+    assemble = ng.BilinearForm.AssembleLinearization
+    recorded = False
+
+    def trace_first_assembly(form, *args, **kwargs):
+        nonlocal recorded
+        if recorded:
+            return assemble(form, *args, **kwargs)
+        assert native.TaskManagerActive(), "Newton assembly ran outside TaskManager"
+        recorded = True
+        trace = PajeTrace("newton")
+        trace.SetTraceThreads(True)
+        trace.SetTraceMemory(False)
+        with trace:
+            return assemble(form, *args, **kwargs)
+
+    monkeypatch.setattr(ng.BilinearForm, "AssembleLinearization", trace_first_assembly)
+    previous_threads = ng.GetNumThreads()
+    try:
+        ng.SetNumThreads(4)
+        solver.SolveNonlinearNewton(
+            BH, dirichlet="outer", solver="ams", verbose=False,
+            task_manager=ng.TaskManager,
+        )
+    finally:
+        ng.SetNumThreads(previous_threads)
+    rows = [line.split("\t") for line in
+            (tmp_path / "newton.trace").read_text(encoding="utf-8").splitlines()]
+    threads = {row[2] for row in rows
+               if row[0] == "6" and row[-1].startswith('"Thread ')}
+    assembly_jobs = {row[1] for row in rows
+                     if row[0] == "5" and "ParallelForRange" in row[3]
+                     and "AssembleLinearization" in row[3]}
+    assembly_workers = {row[3] for row in rows
+                        if row[0] == "12" and row[4] in assembly_jobs
+                        and row[3] in threads}
+    assert len(assembly_workers) > 1

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reduced-A Newton accepts `task_manager=ngsolve.TaskManager` to parallelize source sampling, assembly, energy evaluations, and Krylov solves. Native AMS setup and updates run between parallel regions.
+
 - Mixed Omega Newton samples the coil field once at the iron energy quadrature points so NGSolve can assemble its tangent with SIMD.
 
 - Fixed far-field cancellation for uniformly magnetized polyhedra, including prisms and tetrahedra, by using Gauss equivalent sources. Distant rectangular current blocks also use Gauss equivalent sources where faster. The truncation target is relative to each source's leading-order field scale, so relative error measured against the local field magnitude can exceed the target near a source field null.
