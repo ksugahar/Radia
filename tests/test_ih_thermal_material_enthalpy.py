@@ -1,6 +1,5 @@
 """Independent enthalpy and axisymmetric-radius correctness checks."""
 
-from pathlib import Path
 import sys
 
 import numpy as np
@@ -33,7 +32,9 @@ def test_constant_source_shortcut_requires_a_truly_constant_table():
     assert float(material.Enthalpy(200.0)) == pytest.approx(1100.0)
 
 
-PANELS = Path(__file__).resolve().parents[1] / "src" / "radia" / "panels"
+from tests._radia_test_imports import radia_package_dir
+
+PANELS = radia_package_dir() / "panels"
 if str(PANELS) not in sys.path:
     sys.path.insert(0, str(PANELS))
 import calc_heat_axisym  # noqa: E402

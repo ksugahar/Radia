@@ -22,8 +22,8 @@ Y`` exclusively").
 
 These tests lock that convention:
 
-1. ``test_fixed_modules_import_only_src_on_path`` spawns a child with
-   ONLY ``src`` on the path, asserts a bare sibling import fails (proving
+1. ``test_fixed_modules_import_from_selected_package`` spawns a child with
+   the selected Radia import root, asserts a bare sibling import fails (proving
    the config), then imports every previously-broken module via
    ``radia.X`` -- a bare-sibling ``ModuleNotFoundError`` is a hard fail
    (optional-dep absence, e.g. ngsolve, is a skip).
@@ -43,8 +43,9 @@ import textwrap
 
 import pytest
 
+from tests._radia_test_imports import radia_subprocess_env
+
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-SRC = os.path.join(REPO_ROOT, "src")
 FIXTURE_DIR = os.path.join(os.path.dirname(__file__), "fixtures")
 KEIKO_STEP = os.path.join(FIXTURE_DIR, "keiko_outsideline.step")
 
@@ -64,8 +65,8 @@ FIXED_MODULES = [
 ]
 
 
-def _validate_fixed_modules_import_only_src_on_path():
-    """Every fixed module must import with ONLY `src` on sys.path.
+def test_fixed_modules_import_from_selected_package():
+    """Fixed modules must import from the selected Radia package.
 
     Run in a subprocess so the parent's already-imported modules cannot
     mask a regression, and so we fully control sys.path.
@@ -74,21 +75,19 @@ def _validate_fixed_modules_import_only_src_on_path():
         """
         import os, sys, importlib
 
-        SRC = sys.argv[1]
-        # Keep ONLY `src` of the repo on the path (drop any stray src/radia
-        # the parent env may have injected); the editable/site-packages
-        # `radia` install still resolves the package itself.
-        radia_pkg = os.path.normcase(os.path.join(SRC, "radia"))
-        sys.path[:] = [p for p in sys.path
-                       if os.path.normcase(os.path.abspath(p or ".")) != radia_pkg]
-        if SRC not in sys.path:
-            sys.path.insert(0, SRC)
-
         mkl = os.path.join(sys.prefix, "Library", "bin")
         if os.path.isdir(mkl) and hasattr(os, "add_dll_directory"):
             os.add_dll_directory(mkl)
 
-        import radia  # noqa: F401
+        from pathlib import Path
+        import radia
+
+        if os.environ.get("RADIA_TEST_INSTALLED_WHEEL") == "1":
+            origin = Path(radia.__file__).resolve()
+            prefix = Path(sys.prefix).resolve()
+            assert origin.is_relative_to(prefix), (
+                f"Radia resolved outside the wheel environment: {origin}"
+            )
 
         # Sanity: the config genuinely has src/radia OFF the path, so a
         # bare sibling import MUST fail.  If it succeeds, the test is not
@@ -108,7 +107,7 @@ def _validate_fixed_modules_import_only_src_on_path():
             "kelvin_solver", "peec_topology", "stream_function",
             "esim_cell_problem", "peec_matrices", "peec_bundle",
         }
-        mods = sys.argv[2:]
+        mods = sys.argv[1:]
         failures = []
         for m in mods:
             try:
@@ -130,10 +129,9 @@ def _validate_fixed_modules_import_only_src_on_path():
         sys.exit(0)
         """
     )
-    env = dict(os.environ)
-    env["PYTHONPATH"] = SRC  # only the package parent, never src/radia
+    env = radia_subprocess_env()
     proc = subprocess.run(
-        [sys.executable, "-c", child, SRC, *FIXED_MODULES],
+        [sys.executable, "-P", "-c", child, *FIXED_MODULES],
         capture_output=True, text=True, env=env, cwd=REPO_ROOT,
     )
     out = (proc.stdout or "") + (proc.stderr or "")

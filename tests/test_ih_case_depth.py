@@ -7,16 +7,11 @@ leaves the material still hot is "through", one cut short by the probe is
 from __future__ import annotations
 
 import math
-import os
-import sys
 
 import numpy as np
 import pytest
 
 pytestmark = pytest.mark.usefixtures("ngsolve_taskmanager")
-
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "src", "radia"))
 
 from radia import ih_thermal_post
 

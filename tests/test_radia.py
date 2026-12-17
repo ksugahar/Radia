@@ -18,9 +18,12 @@ else:
 	# Fallback
 	project_root = current_file.parent
 
+
+from tests._radia_test_imports import installed_wheel
+
 # Add build directory to path
 build_dir = project_root / 'build' / 'Release'
-if build_dir.exists():
+if not installed_wheel() and build_dir.exists():
 	sys.path.insert(0, str(build_dir))
 
 if sys.platform == 'win32':

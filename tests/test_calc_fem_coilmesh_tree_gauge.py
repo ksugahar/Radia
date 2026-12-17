@@ -2,7 +2,6 @@
 
 import functools
 import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -11,7 +10,9 @@ pytestmark = pytest.mark.usefixtures("ngsolve_taskmanager")
 import ngsolve as ng  # noqa: E402
 from netgen.occ import Box, Glue, OCCGeometry, X, Z  # noqa: E402
 
-PANELS = Path(__file__).parents[1] / "src" / "radia" / "panels"
+from tests._radia_test_imports import radia_package_dir
+
+PANELS = radia_package_dir() / "panels"
 sys.path.insert(0, str(PANELS))
 import calc_fem_coilmesh as solver  # noqa: E402
 

@@ -10,13 +10,10 @@ extra installed.
 
 import importlib.util
 import math
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from radia.gmsh_post_export import ExportParticleTracksGmshMesh  # noqa: E402
 from radia.particle_tracking import (  # noqa: E402

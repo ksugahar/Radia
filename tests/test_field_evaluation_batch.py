@@ -3,7 +3,6 @@
 Assumes: a magnet and filament provide regular interior and exterior probes.
 """
 
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -11,6 +10,8 @@ import sys
 import ngsolve as ng
 import numpy as np
 import pytest
+
+from tests._radia_test_imports import radia_subprocess_env
 
 import radia
 
@@ -61,8 +62,7 @@ np.testing.assert_allclose(result[:, 0], points[:, 0], rtol=1e-12)
 np.testing.assert_array_equal(result[:, 1:], 0)
 assert len(threads) == len(points) and set(threads) == {caller}, set(threads)
 """
-    package_root = str(Path(radia.__file__).resolve().parents[1])
-    env = dict(os.environ, PYTHONPATH=package_root)
+    env = radia_subprocess_env()
     completed = subprocess.run([sys.executable, "-c", code], env=env,
                                text=True, capture_output=True, timeout=30)
     assert completed.returncode == 0, completed.stdout + completed.stderr

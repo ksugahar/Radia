@@ -7,17 +7,11 @@ part, was reported as "0 % above melting" before.
 from __future__ import annotations
 
 import math
-import os
-import sys
 
 import numpy as np
 import pytest
 
 pytestmark = pytest.mark.usefixtures("ngsolve_taskmanager")
-
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "src", "radia"))
-sys.path.insert(0, os.path.join(ROOT, "src", "radia", "panels"))
 
 from radia import ih_thermal_post
 

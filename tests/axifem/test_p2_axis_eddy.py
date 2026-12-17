@@ -18,12 +18,7 @@ Gates:
 Requires the rebuilt axifem extension (Build.ps1 -AxiFemOnly); loads src/radia.
 """
 import math
-import os
-import sys
 
-_SRC = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "src"))
-if _SRC not in sys.path:
-    sys.path.insert(0, _SRC)
 
 import numpy as np
 import scipy.sparse as sp

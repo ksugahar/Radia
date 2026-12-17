@@ -10,12 +10,7 @@ equal the count of DOFs referenced by volume elements minus the Dirichlet ones.
 Assumes: triangle mesh of an off-axis rectangle, no Dirichlet boundary,
 refined once.
 """
-import os
-import sys
 
-_SRC = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "src"))
-if _SRC not in sys.path:
-    sys.path.insert(0, _SRC)
 
 import numpy as np
 import ngsolve as ng

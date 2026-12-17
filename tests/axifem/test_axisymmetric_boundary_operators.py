@@ -18,7 +18,6 @@ from ngsolve import (
 
 _ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 for _path in (
-    os.path.join(_ROOT, "src"),
     os.path.join(_ROOT, "packages", "radia-mcp", "src"),
 ):
     if _path not in sys.path:

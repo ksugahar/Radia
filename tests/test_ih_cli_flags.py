@@ -2,13 +2,12 @@
 removed fallback ones."""
 from __future__ import annotations
 
-import os
 import subprocess
 import sys
 
 import pytest
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from tests._radia_test_imports import installed_wheel, radia_subprocess_env
 
 CASES = {
     "calc_heat.py": (["--max-halvings", "--allow-frozen-ht",
@@ -30,11 +29,9 @@ CASES = {
 
 def _run_module(module, *args):
     command = [sys.executable]
-    env = os.environ.copy()
-    if env.get("RADIA_TEST_INSTALLED_WHEEL") == "1":
+    env = radia_subprocess_env()
+    if installed_wheel():
         command.append("-I")
-    else:
-        env["PYTHONPATH"] = os.path.join(ROOT, "src")
     return subprocess.run([*command, "-m", module, *args],
                           capture_output=True, text=True, timeout=120, env=env)
 

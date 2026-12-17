@@ -18,13 +18,10 @@ The physics it demonstrated is asserted here against closed forms:
 """
 
 import math
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from radia.analytical_formulas import (  # noqa: E402
     CylinderAlternatingCurrentImpedance,

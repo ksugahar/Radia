@@ -2,13 +2,14 @@
 
 import json
 import math
-import os
 from pathlib import Path
 import subprocess
 import sys
 
 import numpy as np
 import pytest
+
+from tests._radia_test_imports import radia_subprocess_env
 
 
 rp = pytest.importorskip("radia._radia_pybind")
@@ -121,16 +122,10 @@ print("RESULT " + json.dumps({"matrix": matrix.tolist(), "stats": dict(gram.stat
 
 
 def _cyclic_image_matrix(*, disable_image_block):
-    env = dict(os.environ)
+    env = radia_subprocess_env()
     for name in tuple(env):
         if name.startswith("RADIA_HDIV_") or name == "RADIA_HACAPK_MATVEC_MKL_THREADS":
             env.pop(name)
-    if env.get("RADIA_TEST_INSTALLED_WHEEL") == "1":
-        env.pop("PYTHONPATH", None)
-    else:
-        env["PYTHONPATH"] = os.pathsep.join(
-            [str(ROOT / "src"), env.get("PYTHONPATH", "")]
-        ).rstrip(os.pathsep)
     if disable_image_block:
         env["RADIA_HDIV_DISABLE_HO_IMAGE_BLOCK"] = "1"
     else:

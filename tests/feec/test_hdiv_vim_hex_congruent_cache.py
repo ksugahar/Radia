@@ -8,13 +8,14 @@ swept mesh (the older uniform-lattice cache cannot: the x-spacing is graded), (b
 produces equals the uncached Gram to round-off, and (c) the environment latch turns it off.
 """
 
-import os
 import subprocess
 import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
+
+from tests._radia_test_imports import radia_subprocess_env
 
 
 
@@ -78,9 +79,8 @@ def test_congruent_cache_engages_and_reproduces_the_uncached_gram(tmp_path):
         "assert st['hex_congruent_cache_enabled'] == 0.0 and st['nondefault_performance_override_active'] == 1.0, st\n"
         f"np.save(r'{out}', Gd)\n"
     )
-    env = dict(os.environ)
+    env = radia_subprocess_env()
     env["RADIA_HDIV_DISABLE_CONGRUENT_CACHE"] = "1"
-    env["PYTHONPATH"] = str(Path(radia.__file__).resolve().parents[1]) + os.pathsep + env.get("PYTHONPATH", "")
     subprocess.run([sys.executable, "-c", script], check=True, env=env, cwd=str(REPO))
     Gu = np.load(out)
     scale = np.abs(np.diag(Gd)).max()

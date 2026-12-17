@@ -8,7 +8,9 @@ Provides common utilities for:
 """
 
 import sys
-import os
+
+from tests._radia_test_imports import installed_wheel
+
 from pathlib import Path
 
 def get_project_root():
@@ -46,12 +48,12 @@ def setup_radia_import():
 
 	# Add build output directory to Python path
 	build_dir = project_root / 'build' / 'lib' / 'Release'
-	if build_dir.exists() and str(build_dir) not in sys.path:
+	if not installed_wheel() and build_dir.exists() and str(build_dir) not in sys.path:
 	    sys.path.insert(0, str(build_dir))
 
 	# Also try dist directory
 	dist_dir = project_root / 'dist'
-	if dist_dir.exists() and str(dist_dir) not in sys.path:
+	if not installed_wheel() and dist_dir.exists() and str(dist_dir) not in sys.path:
 	    sys.path.insert(0, str(dist_dir))
 
 	return project_root

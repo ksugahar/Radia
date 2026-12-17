@@ -1,13 +1,10 @@
 """Native volume-current sources must agree in direct and NGSolve field paths."""
 
-import os
-import sys
 
 import numpy as np
 import pytest
 
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../src"))
 
 import radia
 

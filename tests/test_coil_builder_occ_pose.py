@@ -28,13 +28,10 @@ Invariants locked here:
   3. a saddle coil exports exactly one solid per segment, on-cylinder.
 """
 import math
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from radia.coil_builder import CoilBuilder  # noqa: E402
 

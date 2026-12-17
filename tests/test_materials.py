@@ -8,9 +8,6 @@ Tests material definition and application:
 - Standard materials
 """
 
-import sys
-import os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../src"))
 
 import pytest
 import radia
