@@ -132,10 +132,14 @@ def test_nonlinear_vector_ams_refresh_preserves_the_fresh_field(monkeypatch, met
     def solve():
         solver = VectorPotentialSolver(mesh, iron_domains="iron", mu_r=1000.0, order=1)
         solver.SetSourceCoefficientFunction(ng.CF((0.0, 0.0, 1.3)))
-        options = {"relax": 0.3} if method == "SolveNonlinear" else {}
+        options = (
+            {"relax": 0.3, "ams_solve_context": ng.TaskManager}
+            if method == "SolveNonlinear"
+            else {"task_manager": ng.TaskManager}
+        )
         getattr(solver, method)(
             _bh_table(), dirichlet="outer", solver="ams", tol=1e-6,
-            maxiter=80, verbose=False, ams_solve_context=ng.TaskManager, **options)
+            maxiter=80, verbose=False, **options)
         stats = solver._last_nonlinear_stats
         assert stats["converged"], stats
         return np.asarray([solver.GetFluxDensity()(mesh(*point)) for point in points]), stats
