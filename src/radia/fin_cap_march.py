@@ -112,7 +112,9 @@ def _face_props(fw):
     from OCP.BRepGProp import BRepGProp
     from OCP.GProp import GProp_GProps
     props = GProp_GProps()
-    BRepGProp.SurfaceProperties_s(fw, props)
+    # The default fixed quadrature can undercount trimmed spline
+    # sections, which creates false area steps and moves the centroid.
+    BRepGProp.SurfaceProperties_s(fw, props, 1e-8)
     com = props.CentreOfMass()
     return np.array([com.X(), com.Y(), com.Z()]), float(props.Mass())
 
