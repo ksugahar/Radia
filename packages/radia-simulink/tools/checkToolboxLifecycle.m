@@ -48,6 +48,10 @@ startWheelMatlabRuntime(python);
 clear restoreTools
 checkMinimalCpuPayload(root,work);
 modules = recordWheelMatlabModules(python,fullfile(work,"runtime-modules.json"),@hashFile);
+mex = modules(strcmpi({modules.name},"radia_mex.mexw64"));
+assert(isscalar(mex) && strcmpi(string(mex.path),fullfile(root,"radia_mex.mexw64")) && ...
+    strcmp(mex.sha256,hashFile(fullfile(stage,"radia_mex.mexw64"))), ...
+    'radia:toolbox:LoadedMex','Loaded MEX differs from the sealed payload.');
 cuda = "^(nvcuda|cudart|cublas|cusolver|cusparse|cudss|cufft|curand)";
 assert(~any(cellfun(@(name) ~isempty(regexpi(name,cuda,'once')),{modules.name})), ...
     'radia:toolbox:CudaRuntime','A CUDA runtime was loaded during CPU acceptance.');
@@ -66,7 +70,8 @@ report.cuda_runtime_loaded = false;
 report.source_sha = manifest.source_sha;
 report.version = manifest.version;
 report.toolbox_sha256 = expectedHash;
-report.mex_sha256 = hashFile(fullfile(stage,"radia_mex.mexw64"));
+report.mex_sha256 = mex.sha256;
+report.matlab_version = string(version());
 report.matlab_release = "R"+string(version("-release"));
 fid = fopen(fullfile(work,"installed.json"),"w","n","UTF-8");
 assert(fid >= 0);

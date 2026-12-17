@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-VERSION = "5.5.3"
+VERSION = "5.6.0"
 RADIA_REQUIREMENT = f"radia=={VERSION}"
 MANIFEST = "toolbox-manifest.json"
 MEMBERS = {
