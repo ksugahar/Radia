@@ -269,6 +269,13 @@ def _coercive_bh_law(B_values, H_values):
         'B_endpoint_inside': B_endpoint_inside,
     }
 
+def _require_inactive_ams_task_manager():
+    from radia.sparsesolv_ngsolve import TaskManagerActive
+
+    if TaskManagerActive():
+        raise RuntimeError("Native AMS setup and update require an inactive TaskManager")
+
+
 class VectorPotentialSolver:
     """Reduced vector potential magnetostatic solver (Radia + NGSolve).
 
@@ -668,12 +675,13 @@ class VectorPotentialSolver:
     def SolveNonlinearNewton(self, bh_data, tol=1e-4, maxiter=50,
                                dirichlet='default', verbose=True,
                                solver='auto', eps=DEFAULT_GAUGE_EPSILON,
-                               *, bonus_intorder=0, ams_solve_context=nullcontext):
+                               *, bonus_intorder=0, task_manager=nullcontext):
         """Newton iteration with SymbolicEnergy for nonlinear B-H curve.
 
-        For AMS, call this method outside TaskManager.
-        Pass ``ams_solve_context=ngsolve.TaskManager`` to enter a
-        caller-selected region for each Krylov solve. The default is serial.
+        The caller selects the TaskManager. For AMS, pass
+        ``task_manager=ngsolve.TaskManager`` and call from outside TaskManager
+        so setup and update can run between parallel regions. Without AMS,
+        an enclosing TaskManager is also supported.
 
         Uses magnetic coenergy w*(B) = integral_0^B H(B') dB' and NGSolve
         automatic differentiation for the Jacobian. Energy-based line
@@ -717,8 +725,22 @@ class VectorPotentialSolver:
             raise ValueError(f"bonus_intorder must be >= 0, got {bonus_intorder}")
         from ngsolve import (GridFunction, BilinearForm,
                              SymbolicEnergy, InnerProduct, curl,
-                             sqrt, Preconditioner)
+                             sqrt, Preconditioner, GetNumThreads)
         from ngsolve.krylovspace import CGSolver
+
+        fes = self._make_hcurl_space(dirichlet)
+        solver = self._select_solver(fes.ndof, solver)
+        if solver == 'ams':
+            _require_inactive_ams_task_manager()
+
+        from radia.sparsesolv_ngsolve import TaskManagerActive
+
+        with task_manager():
+            active = TaskManagerActive()
+            task_threads = GetNumThreads() if active else 1
+            if verbose:
+                print(f"  TaskManager active={active}, FE threads={task_threads}, "
+                      f"configured threads={GetNumThreads()}")
 
         if self._B_source_cf is None:
             raise RuntimeError("Set source field first")
@@ -743,8 +765,6 @@ class VectorPotentialSolver:
         # The spline is compactly supported; keep vacuum coercivity beyond
         # its last knot during Newton trial steps and post-processing.
         h_of_b, w_star, _ = _coercive_bh_law(B_unique, H_unique)
-
-        fes = self._make_hcurl_space(dirichlet)
 
         if verbose:
             print(f"  HCurl DOFs: {fes.ndof}")
@@ -779,19 +799,20 @@ class VectorPotentialSolver:
                 bonus_intorder=bonus_intorder)
 
         # In iron the source work makes the residual curl(H - H_s).
-        if iron_mats:
-            source, rules, _ = _newton_source_at_quadrature(
-                self._B_source_cf, fes, iron_mats, bonus_intorder)
-            total = source + reaction
-            magnitude = sqrt(InnerProduct(total, total) + 1e-12)
-            for mat in iron_mats:
-                energy = SymbolicEnergy(
-                    w_star(magnitude) - nu_0 * InnerProduct(source, reaction),
-                    definedon=self.mesh.Materials(mat),
-                    bonus_intorder=bonus_intorder)
-                for element_type, rule in rules.items():
-                    energy.SetIntegrationRule(element_type, rule)
-                a += energy
+        with task_manager():
+            if iron_mats:
+                source, rules, _ = _newton_source_at_quadrature(
+                    self._B_source_cf, fes, iron_mats, bonus_intorder)
+                total = source + reaction
+                magnitude = sqrt(InnerProduct(total, total) + 1e-12)
+                for mat in iron_mats:
+                    energy = SymbolicEnergy(
+                        w_star(magnitude) - nu_0 * InnerProduct(source, reaction),
+                        definedon=self.mesh.Materials(mat),
+                        bonus_intorder=bonus_intorder)
+                    for element_type, rule in rules.items():
+                        energy.SetIntegrationRule(element_type, rule)
+                    a += energy
 
         # Gauge regularization: eps * |A|^2 / 2
         eps, _ = self._resolve_gauge_epsilons(eps, None)
@@ -808,14 +829,13 @@ class VectorPotentialSolver:
         w = sol.vec.CreateVector()
         sol_new = sol.vec.CreateVector()
 
-        solver = self._select_solver(fes.ndof, solver)
-
         pre_bddc = None
-        if solver == 'bddc':
-            pre_bddc = Preconditioner(a, type='bddc',
-                                      inverse='sparsecholesky')
-        elif solver == 'bddc_ams':
-            pre_bddc, _ = BDDCWithAMSCoarse(a, fes, self.mesh)
+        with task_manager():
+            if solver == 'bddc':
+                pre_bddc = Preconditioner(a, type='bddc',
+                                          inverse='sparsecholesky')
+            elif solver == 'bddc_ams':
+                pre_bddc, _ = BDDCWithAMSCoarse(a, fes, self.mesh)
 
         converged = False
         ams = None
@@ -823,28 +843,31 @@ class VectorPotentialSolver:
         history = []
         free_dof_mask = np.array(fes.FreeDofs(), dtype=bool)
         for it in range(maxiter):
-            E0 = a.Energy(sol.vec)
+            with task_manager():
+                E0 = a.Energy(sol.vec)
 
-            a.AssembleLinearization(sol.vec)
-            a.Apply(sol.vec, au)
-            r.data = -au
+                a.AssembleLinearization(sol.vec)
+                a.Apply(sol.vec, au)
+                r.data = -au
             row = {}
 
             if solver == 'ams':
                 ams, full_build_iterations, row = self._solve_nonlinear_ams_step(
                     a.mat, fes, gauge_coeff, ams, full_build_iterations, history,
-                    r, w, 1e-10, ams_solve_context)
-            elif solver in ('bddc', 'bddc_ams'):
-                if solver == 'bddc_ams':
-                    CheckBDDCAMSApplication(pre_bddc.mat, r, free_dof_mask)
-                inv = CGSolver(mat=a.mat, pre=pre_bddc.mat,
-                               maxiter=2000, tol=1e-12 if solver == 'bddc_ams' else 1e-10,
-                               printrates=False)
-                w.data = inv * r
+                    r, w, 1e-10, task_manager)
             else:
-                inv = a.mat.Inverse(fes.FreeDofs(),
-                                    inverse=DirectInverseType(solver))
-                w.data = inv * r
+                with task_manager():
+                    if solver in ('bddc', 'bddc_ams'):
+                        if solver == 'bddc_ams':
+                            CheckBDDCAMSApplication(pre_bddc.mat, r, free_dof_mask)
+                        inv = CGSolver(mat=a.mat, pre=pre_bddc.mat,
+                                       maxiter=2000, tol=1e-12 if solver == 'bddc_ams' else 1e-10,
+                                       printrates=False)
+                        w.data = inv * r
+                    else:
+                        inv = a.mat.Inverse(fes.FreeDofs(),
+                                            inverse=DirectInverseType(solver))
+                        w.data = inv * r
 
             err = InnerProduct(w, r)
             row.update(
@@ -864,19 +887,20 @@ class VectorPotentialSolver:
                     print(f"   Converged at Newton iteration {it}")
                 break
 
-            # Energy line search
-            sol_new.data = sol.vec + w
-            E = a.Energy(sol_new)
-            tau = 1.0
-            while E > E0 and tau > 1e-10:
-                tau *= 0.5
-                sol_new.data = sol.vec + tau * w
+            with task_manager():
+                # Energy line search
+                sol_new.data = sol.vec + w
                 E = a.Energy(sol_new)
-                if verbose and tau < 0.5:
-                    print(f"     line search: tau = {tau:.2e}, "
-                          f"E = {E:.6e}")
+                tau = 1.0
+                while E > E0 and tau > 1e-10:
+                    tau *= 0.5
+                    sol_new.data = sol.vec + tau * w
+                    E = a.Energy(sol_new)
+                    if verbose and tau < 0.5:
+                        print(f"     line search: tau = {tau:.2e}, "
+                              f"E = {E:.6e}")
 
-            sol.vec.data = sol_new
+                sol.vec.data = sol_new
 
         if not converged and verbose:
             print(f"   WARNING: Not converged after {maxiter} iterations")
@@ -899,6 +923,7 @@ class VectorPotentialSolver:
         self._last_nonlinear_stats = {
             'solver': solver, 'converged': converged, 'iterations': len(history),
             'tolerance': float(tol), 'history': history,
+            'task_manager_active': active, 'task_threads': task_threads,
         }
         return sol
 
@@ -1742,6 +1767,7 @@ class VectorPotentialSolver:
             rhs, solution, tolerance, solve_context):
         from ngsolve.krylovspace import CGSolver
 
+        _require_inactive_ams_task_manager()
         start = perf_counter()
         if ams is None:
             kind = 'full'
@@ -1783,6 +1809,7 @@ class VectorPotentialSolver:
         """
         import radia.sparsesolv_ngsolve as ssn
 
+        _require_inactive_ams_task_manager()
         opts = self._ams_options
         if int(self.order) != 1:
             raise ValueError(
