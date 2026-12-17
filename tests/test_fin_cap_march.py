@@ -134,6 +134,29 @@ def test_station_targets_ignore_threshold_flicker_on_two_turns():
     )
 
 
+def test_spline_section_area_matches_sampled_boundary(tmp_path):
+    """Guards: trimmed-spline quadrature cannot invent an area feature."""
+    from build123d import Circle, Helix, Plane, Pos, Rectangle, export_step, import_step, sweep
+    from radia.fin_cap_march import _containing, _frame, _sample_face_outline, _section_components
+
+    spine = Helix(8, 16, 12)
+    plane = Plane(origin=spine.position_at(0), x_dir=(1, 0, 0),
+                  z_dir=spine.tangent_at(0))
+    profile = plane * (Circle(1.8) + Pos(2, 0) * Rectangle(2, 0.7))
+    step_path = tmp_path / "continuous_fin.step"
+    export_step(sweep(profile, path=spine, is_frenet=True), step_path)
+    solid = import_step(step_path).solids()[0].wrapped
+
+    point = np.array([8.111819105457865, -9.161017390322385, 6.924762711708508])
+    normal = np.array([0.806138734817567, 0.582309525088232, 0.10514731198775455])
+    face, _, area = _containing(_section_components(solid, point, normal), point)
+    outline, _ = _sample_face_outline(face, 2048)
+    u, v = _frame(normal)
+    x, y = (outline - point) @ u, (outline - point) @ v
+    polygon_area = abs(x @ np.roll(y, -1) - y @ np.roll(x, -1)) / 2
+    assert area == pytest.approx(polygon_area, rel=1e-4)
+
+
 def _rounded_rect(n=1024, a=3.0e-3, b=2.0e-3, r=0.4e-3, rot=0.0):
     t = np.linspace(0.0, 2 * np.pi, 4096, endpoint=False)
     c, s = np.cos(t), np.sin(t)
