@@ -10,7 +10,7 @@
     "mu_H_per_m": 1.2566370614359173e-06,
     "delta_m": 0.001,
     "H0_A_per_m": 1000,
-    "route": "full HCurl BDDC+sparsesolv_ams",
+    "route": "full HCurl BDDC+radia_ams",
     "gmres_tol": 1e-12,
     "restart": 50,
     "maxiter": 500,
