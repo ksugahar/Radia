@@ -404,7 +404,7 @@ where delta = sqrt(2 / (omega * mu * sigma))  (skin depth)
 - Compute effective Z_s(H0) at each panel
 - Build lookup table for fast 3D iteration
 
-**Reference**: K. Hollaus et al., IEEE Trans. Magnetics, 2025
+**Reference**: K. Hollaus, V. Hanser, M. Schöbinger, IEEE Trans. Magn. 62(7), 2026, 7000506, doi:10.1109/TMAG.2025.3613932
 
 **Code Interface** (`rad_peec_matrices.cpp:294`):
 
@@ -690,7 +690,7 @@ struct PEECSegment {
 
 6. **G. Vecchi**, "Loop-Star Decomposition of Basis Functions in the Discretization of the EFIE," IEEE Trans. Antennas and Propagation, vol. 47, no. 2, pp. 339-346, Feb. 1999.
 
-7. **K. Hollaus et al.**, "Effective Surface Impedance in Scalar Potential Formulation," IEEE Trans. Magnetics, 2025.
+7. **K. Hollaus, V. Hanser, M. Schöbinger**, "A nonlinear effective surface impedance in a magnetic scalar potential formulation," IEEE Trans. Magn. 62(7), 2026, 7000506, doi:10.1109/TMAG.2025.3613932.
 
 8. **F. W. Grover**, "Inductance Calculations," Dover Publications, 1946.
 
