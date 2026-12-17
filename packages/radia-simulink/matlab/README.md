@@ -9,7 +9,6 @@ compatible driver.
 |---|---|---|
 | CSR-PCG | `radia.csrPCG` and the library CSR-PCG blocks | CPU or CUDA |
 | Complex filament field | `radia.hFromSegmentsComplex` | CPU |
-| Incomplete Cholesky | `radia.gpu.ICContext` | CUDA |
 | Radia object field | `radia.Fld` | CPU via MEX |
 | Exterior cuboid magnetic flux density | `radia.gpu.cuboidField` and the library Fld blocks | CPU direct or CUDA FMM |
 

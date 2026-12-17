@@ -13,7 +13,7 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 FE_PACKAGES = {"ngsolve-radia": "ngsolve", "netgen-mesher-radia": "netgen"}
-CPU_MODULES = ("_radia_pybind", "peec_matrices", "sparsesolv_ngsolve", "axifem")
+CPU_MODULES = ("_radia_pybind", "peec_matrices", "ams", "axifem")
 
 
 def pins():

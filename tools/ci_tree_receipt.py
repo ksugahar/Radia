@@ -13,7 +13,7 @@ import urllib.parse
 import zipfile
 
 LANES = {
-    'sparsesolv': ['ams-regression'],
+    'ams': ['ams-regression'],
     'radia-simulink': ['cuda-mex'],
 }
 
@@ -51,7 +51,7 @@ def pages(path, key=None):
 def numerical_test_set(root):
     profiles = json.loads((root / 'tests/test_tier_manifest.json').read_text(encoding='utf-8'))['profiles']
     selected = {}
-    for name in ('native-build-contracts', 'sparsesolv', 'solver-numerics', 'solver-heavy'):
+    for name in ('native-build-contracts', 'ams', 'solver-numerics', 'solver-heavy'):
         paths = set()
         current = name
         visited = set()
@@ -66,7 +66,7 @@ def numerical_test_set(root):
 
 
 def profile_matches(lane, prior, current):
-    if lane != 'sparsesolv':
+    if lane != 'ams':
         return True
     # A skipped or compact PR cannot certify the full post-merge lane.
     return (prior.get('qualification_scope') == 'full-lane'
@@ -79,7 +79,7 @@ def identity(lane, git):
     result = dict(schema='radia.ci-tree.v1', lane=lane, repository=os.environ['GITHUB_REPOSITORY'],
                 commit=git('rev-parse', 'HEAD').strip(), tree=git('rev-parse', 'HEAD^{tree}').strip(),
                 run_id=int(os.environ['GITHUB_RUN_ID']))
-    if lane == 'sparsesolv':
+    if lane == 'ams':
         result['test_set'] = numerical_test_set(Path(__file__).resolve().parents[1])
     return result
 
@@ -163,11 +163,11 @@ def reuse(lane, event, current, get=api, listing=pages):
 def route(lane, event_name, event, git, impact_required=True):
     current = identity(lane, git)
     receipt = dict(current, mode='execute', impact_required=impact_required)
-    if lane == 'sparsesolv':
+    if lane == 'ams':
         # A successful partially selected PR job cannot certify the full main lane.
         receipt['qualification_scope'] = 'case-plan-not-full-lane'
         receipt['reuse_policy'] = 'disabled: use scoped heavy source receipts instead'
-    if lane != 'sparsesolv' and event_name == 'push' and event.get('ref') == 'refs/heads/main':
+    if lane != 'ams' and event_name == 'push' and event.get('ref') == 'refs/heads/main':
         try:
             receipt = reuse(lane, event, current) or receipt
         except Exception as error:

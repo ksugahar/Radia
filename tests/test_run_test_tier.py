@@ -448,17 +448,17 @@ def test_previous_manifest_timeout_remains_unknown(monkeypatch):
 
 
 @pytest.mark.parametrize('changed,expected', [
-    ('packages/radia-simulink/matlab/+radia/+sparsesolv/AMS.m', 'tests/test_sparsesolv_matlab_contract.py'),
-    ('packages/radia-simulink/matlab/+radia/+sparsesolv/private/setup.m', 'tests/test_sparsesolv_matlab_contract.py'),
-    ('packages/radia-simulink/matlab/+radia/+python/sparsesolv.m', 'tests/test_matlab_python_parity_manifest.py'),
+    ('packages/radia-simulink/matlab/+radia/+ams/AMS.m', 'tests/test_ams_matlab_contract.py'),
+    ('packages/radia-simulink/matlab/+radia/+ams/private/setup.m', 'tests/test_ams_matlab_contract.py'),
+    ('packages/radia-simulink/matlab/+radia/+python/ams.m', 'tests/test_matlab_python_parity_manifest.py'),
 ])
 def test_directory_rules_select_descendant_changes(changed, expected):
     assert runner_module().select_impact_tests([], [changed]) == [expected]
 
 
 @pytest.mark.parametrize('changed', [
-    'packages/radia-simulink/matlab/+radia/+sparsesolv_extra/AMS.m',
-    'packages/radia-simulink/matlab/+radia/+python_extra/sparsesolv.m',
+    'packages/radia-simulink/matlab/+radia/+ams_extra/AMS.m',
+    'packages/radia-simulink/matlab/+radia/+python_extra/ams.m',
     'tools/release_quad.py.bak',
 ])
 def test_rules_do_not_select_similarly_named_siblings(changed):
@@ -548,7 +548,7 @@ def test_fast_selection_hands_repository_contracts_to_the_always_on_lanes():
     selected = runner.select_impact_tests(cpu, None, profile_name="fast-contracts")
     assert set(cpu) <= set(selected)
     assert not set(selected) & set(repository)
-    assert "tests/test_sparsesolv_ci_contract.py" not in selected
+    assert "tests/test_ams_ci_contract.py" not in selected
 
 
 @pytest.mark.parametrize("path,route", [

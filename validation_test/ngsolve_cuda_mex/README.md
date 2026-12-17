@@ -6,7 +6,7 @@ CPU solver execution belongs to Python/NGSolve; MATLAB solver execution uses
 CUDA MEX. MATLAB is used for GPU execution independently of Simulink.
 This first bridge solves **NGSolve-assembled CSR systems** with FP64 Jacobi
 preconditioned CG. It does not implement finite-element bases, upstream
-`ngscuda` / matrix-free operators, ICCG, AMS, or HDiv-MMM.
+`ngscuda` / matrix-free operators, AMS, or HDiv-MMM.
 
 The manufactured problem is `-Delta u = 3*pi^2*u` on the unit cube,
 `u = sin(pi*x)*sin(pi*y)*sin(pi*z)`, with homogeneous Dirichlet data and H1

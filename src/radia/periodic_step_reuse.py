@@ -7,7 +7,7 @@ This allows:
   1. Assembling the system matrix A = K + (1/dt) * M once.
   2. One setup for A reused across all time steps, chosen explicitly by
      ``method`` with no default and no fallback between methods:
-     ``"amg"`` (main route for scalar SPD operators: Radia SparseSolv Compact
+     ``"amg"`` (main route for scalar SPD operators: Radia AMS Compact
      AMG with native PCG), ``"ams"`` (main route for lowest-order HCurl
      operators: Compact AMS with native PCG; the caller supplies the discrete
      gradient and vertex coordinates) or ``"sparsecholesky"`` (NGSolve direct
@@ -112,12 +112,12 @@ def _native_matrix(matrix: csc_matrix):
 
 
 def _build_preconditioner(kind: str, native, gradient, coordinates):
-    """Construct the single Radia SparseSolv preconditioner for the solver."""
-    from .sparsesolv_ngsolve import CompactAMGPreconditioner, CompactAMSPreconditioner
+    """Construct the single Radia AMS preconditioner for the solver."""
+    from .ams import AMGPreconditioner, AMSPreconditioner
 
     if kind == "amg":
-        return CompactAMGPreconditioner(native)
-    return CompactAMSPreconditioner(
+        return AMGPreconditioner(native)
+    return AMSPreconditioner(
         native, _native_matrix(gradient), freedofs=None,
         coord_x=coordinates[:, 0].tolist(), coord_y=coordinates[:, 1].tolist(),
         coord_z=coordinates[:, 2].tolist())
@@ -125,7 +125,7 @@ def _build_preconditioner(kind: str, native, gradient, coordinates):
 
 def _pcg_solver(native, preconditioner, max_iterations: int):
     """Return x = solve(b) by native PCG reusing the one preconditioner."""
-    from .sparsesolv_ngsolve import NativePCG
+    from .ams import NativePCG
 
     pcg = NativePCG(native, preconditioner, None)
     source = native.CreateColVector()

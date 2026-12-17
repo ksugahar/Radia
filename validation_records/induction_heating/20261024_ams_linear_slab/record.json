@@ -123,7 +123,7 @@
     "campaign": 491.01600000000326
   },
   "status": "stale",
-  "stale_reason": "Explicit historical5.3.3 artifact adoption; current-main currentness is not asserted. Reviewed constructor-guard change PR538 changes compact_ams.hpp; no original covered hashes are backfilled. Exact release-wheel recertification is deferred to IH release qualification.",
+  "stale_reason": "Explicit historical5.3.3 artifact adoption; current-main currentness is not asserted. Reviewed constructor-guard change PR538 changes compact_ams.hpp; no original covered hashes are backfilled. Exact release-wheel recertification is deferred to IH release qualification. The AMS library moved to radia.ams and the covered native source paths changed.",
   "superseded_by": null,
   "private": false,
   "milestone": "Historical linear volumetric HCurl slab with AMS and BDDC+AMS",

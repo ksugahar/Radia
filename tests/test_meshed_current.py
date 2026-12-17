@@ -101,7 +101,7 @@ def solve_phi(mesh, current, radius=1.0, origin=(1.5, 0.0, 0.5)):
     with ng.TaskManager():
         return SolveClosedCoilCurrentPhi(
             mesh, current_A=current, cut_origin=origin, cut_normal=(0, 1, 0),
-            cut_radius_m=radius, materials=("drive", "return"))
+            cut_radius_m=radius, inverse="cg_amg", materials=("drive", "return"))
 
 
 def test_phi_current_sign_value_and_weak_divergence(ring):
@@ -159,13 +159,13 @@ def test_phi_and_mixed_currents_converge_to_one_distribution():
     assert differences[1] < differences[0] < 0.5
 
 
-def test_phi_iterative_default_matches_the_direct_solve(ring):
+def test_phi_cg_amg_matches_the_direct_solve(ring):
     kwargs = dict(current_A=2.0, cut_origin=(1.5, 0.0, 0.5), cut_normal=(0, 1, 0),
                   cut_radius_m=1.0, materials=("drive", "return"))
     with ng.TaskManager():
-        default = SolveClosedCoilCurrentPhi(ring, **kwargs)
+        default = SolveClosedCoilCurrentPhi(ring, inverse="cg_amg", **kwargs)
         direct = SolveClosedCoilCurrentPhi(ring, inverse="sparsecholesky", **kwargs)
-    assert default["stats"]["inverse"] == "iccg"
+    assert default["stats"]["inverse"] == "cg_amg"
     for a, b in zip(default["components"], direct["components"]):
         np.testing.assert_allclose(a.vec.FV().NumPy(), b.vec.FV().NumPy(), rtol=0,
                                    atol=1e-9 * np.max(np.abs(b.vec.FV().NumPy())))

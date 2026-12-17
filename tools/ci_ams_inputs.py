@@ -1,6 +1,6 @@
 """Executable input closure of the full AMS numerical gate.
 
-The native build compiles Radia, SparseSolv, PEEC and axifem. Their source,
+The native build compiles Radia, Radia AMS, PEEC and axifem. Their source,
 headers and toolchain remain indivisible inputs. Python imports are followed
 from the actual test profiles; explicit seeds cover file/AST-based loaders.
 """
@@ -20,7 +20,7 @@ def _python_inputs(root):
     pending = ['tests/conftest.py', 'src/radia/__init__.py', 'src/radia/bh_law.py',
                'src/radia/vim/_nonlinear.py',
                'validation_test/induction_heating/aphi_round_wire_validation.py']
-    for profile in ('sparsesolv', 'solver-numerics', 'solver-heavy', 'native-build-contracts'):
+    for profile in ('ams', 'solver-numerics', 'solver-heavy', 'native-build-contracts'):
         visited = set()
         while profile:
             if profile in visited:
@@ -92,7 +92,7 @@ def _python_inputs(root):
 
 
 def required(root, changed, contract, data):
-    native = data['lanes']['sparsesolv']['pr_heavy_inputs']
+    native = data['lanes']['ams']['pr_heavy_inputs']
     if any(contract.numerical_environment_input(path)
            or path.startswith(('src/radia/', 'tests/fixtures/', 'validation_test/panels/fixtures/'))
            or any(contract.matches(path, pattern) for pattern in native) for path in changed):

@@ -7,7 +7,7 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location("gpu_impact", ROOT / "tools/sparsesolv_ci_impact.py")
+spec = importlib.util.spec_from_file_location("gpu_impact", ROOT / "tools/ams_ci_impact.py")
 impact = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(impact)
 
@@ -40,15 +40,15 @@ def test_non_gpu_changes_do_not_acquire_gpu_runner(path):
     "packages/radia-simulink/src/radia_simulink/_cuda_runtime.py",
     "packages/radia-simulink/tools/python_oracles/prepare_hdiv_device_setup.py",
     "packages/radia-simulink/tests/test_ams_acceptance.py",
-    "validation_test/ams_cuda/run_shipped_route.py", "validation_test/ic_cuda/input.vol",
+    "validation_test/ams_cuda/run_shipped_route.py",
     "validation_test/ngsolve_cuda_mex/run_poisson.py",
     "validation_test/hmatrix_cuda/run.py", "validation_test/fmm_cuda/run.py",
     "validation_test/radia_simulink/run.py",
     "src/core/rad_hdiv_vim.h", "src/ext/HACApK/kernel.c",
-    "src/ext/sparsesolv/include/sparsesolv/preconditioners/compact_ams.hpp",
+    "src/ext/ams/include/ams/preconditioners/compact_ams.hpp",
     "tests/cpp/test_radia_ih_thermal_acceptance.cpp",
     "Build.ps1", "CMakeLists.txt", "tools/ci_gpu_artifact.py",
-    "tools/ci_tree_receipt.py", "tools/sparsesolv_ci_impact.py",
+    "tools/ci_tree_receipt.py", "tools/ams_ci_impact.py",
     ".github/workflows/radia-simulink.yml",
 ])
 def test_required_gpu_contracts_still_acquire_gpu_runner(path):
@@ -199,7 +199,7 @@ def test_ams_version_exemption_cannot_hide_numerical_or_build_changes(extra, eve
         if args[0] == "diff": return "M\0" + path + "\0" + ("M\0" + extra + "\0" if extra else "")
         if args[0] == "show": return before if args[1].startswith("base:") else after
         raise AssertionError(args)
-    selected = impact.required_for_event("sparsesolv", event,
+    selected = impact.required_for_event("ams", event,
         {"before": "base", "pull_request": {"base": {"sha": "base"}}}, git, impact.manifest())[0]
     assert selected is (event == "push" or bool(extra))
 
@@ -218,10 +218,10 @@ def test_ams_dependency_build_or_invalid_metadata_still_selects_full_gate(after)
         if args[0] == "show":
             return '[project]\nversion="1"\ndependencies=["numpy"]\n' if args[1].startswith("base:") else after
         raise AssertionError(args)
-    assert impact.required_for_event("sparsesolv", "pull_request",
+    assert impact.required_for_event("ams", "pull_request",
         {"pull_request": {"base": {"sha": "base"}}}, git, impact.manifest())[0]
 
 
 def test_ams_qualification_still_runs_full_gate():
     for event in ("workflow_dispatch", "schedule", "release"):
-        assert impact.required_for_event("sparsesolv", event, {}, None, impact.manifest())[0]
+        assert impact.required_for_event("ams", event, {}, None, impact.manifest())[0]

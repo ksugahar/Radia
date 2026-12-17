@@ -101,7 +101,7 @@ LANE_HELPERS = {
     "validation_test/omega_quadrature/ctype.py",
     "validation_test/omega_quadrature/esrf6.py",
     "validation_test/omega_quadrature/diagnostics.py",
-    "validation_test/sparsesolv/hiruma/hiruma_mesh.py",
+    "validation_test/ams/hiruma/hiruma_mesh.py",
     "docs/electric_machine/planar_vim_motor_helpers.py",
     "docs/esim_spatial/esim_spatial_demo.py",
     "tests/_ngsolve_2607.py",

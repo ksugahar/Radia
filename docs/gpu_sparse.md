@@ -33,7 +33,7 @@ an incorrect solution to the full operator.
 route. It does not load a CUDA module. This is a separate requested operation,
 not a fallback or an accuracy test that GPU users must run before solving.
 
-## Existing CompactAMG and AMS hierarchies
+## Existing AMGPreconditioner and AMS hierarchies
 
 Construct a real CPU hierarchy through the existing Radia/NGSolve setup workflow
 first. The GPU adapter consumes an owned algebraic snapshot; it does not create
@@ -57,7 +57,7 @@ recomputes the snapshot-system residual on the host. Numerical arrays require
 finite float64 values and exact int32 indices; no precision conversion is
 performed by the native snapshot parser.
 
-The AMG adapter preserves the existing CompactAMG smoothing counts, transfers
+The AMG adapter preserves the existing AMGPreconditioner smoothing counts, transfers
 and coarse action. The AMS adapter supports existing real FP64 cycles 1 and 7,
 including their existing auxiliary AMG hierarchies. Mixed-precision and complex
 AMS are unsupported. Constrained RHS entries must be zero for a solve. Matrix
@@ -71,7 +71,7 @@ device selected at construction and refuses execution after a device change.
 
 The separate `ResidentAMG(levels, coarse_inverse, backend="gpu")` interface
 retains the existing caller-supplied algebraic hierarchy contract and its native
-cycle. It is distinct from uploading an actual CompactAMG snapshot; equality
+cycle. It is distinct from uploading an actual AMGPreconditioner snapshot; equality
 between those two hierarchy constructions is not assumed.
 
 ## Shared source and build boundary

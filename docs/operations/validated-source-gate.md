@@ -80,7 +80,7 @@ Untracked production/validation inputs, including ignored inputs, prevent reuse;
 ordinary generated compiler and Python cache outputs do not certify a new
 artifact. The known `_radia_pybind.pyd.build.json` sidecar is accepted only after
 checking its clean current-commit provenance, binary name, length and SHA-256.
-The exact required native set additionally includes `sparsesolv_ngsolve.pyd`,
+The exact required native set additionally includes `ams.pyd`,
 `peec_matrices.pyd` and `axifem.pyd`, each with the same independently checked
 current-build sidecar. Auxiliary source identity is captured before the build.
 Each sidecar must declare the checkout-relative `build-msvc` directory, and

@@ -206,8 +206,7 @@ class _CoilCurrentResult(dict):
 
 
 def SolveClosedCoilCurrentPhi(mesh, *, current_A, cut_origin, cut_normal,
-                                  cut_radius_m, materials=("coil",),
-                                  inverse="iccg"):
+                                  cut_radius_m, inverse, materials=("coil",)):
     """A-phi DC current of a closed coil: J = -sigma (grad phi + h), phi in H1.
 
     ``h`` is the gradient of a function that jumps by one across a thick cut:
@@ -222,10 +221,9 @@ def SolveClosedCoilCurrentPhi(mesh, *, current_A, cut_origin, cut_normal,
     conductivity; straight tets; one face-connected conductor.
 
     The computation is one native pass over the conductor only
-    (``radia.sparsesolv_ngsolve.ClosedCoilCurrentPhi``): its tets, faces and
+    (``radia.ams.ClosedCoilCurrentPhi``): its tets, faces and
     connectivity, the cut and its completeness, the jump function, the P1
-    Laplacian on the conductor vertices (one vertex gauged; the default
-    ``inverse="iccg"`` is IC(0)-CG to a true relative residual of 1e-12 and
+    Laplacian on the conductor vertices (one vertex gauged; ``inverse="cg_amg"`` uses CG + AMG to a true relative residual of 1e-12 and
     fails if it does not converge, any NGSolve inverse type such as
     ``"sparsecholesky"`` solves directly), the current, the weak-divergence
     gate and the cut-face flux. Parallel under a caller-owned TaskManager.
@@ -236,7 +234,7 @@ def SolveClosedCoilCurrentPhi(mesh, *, current_A, cut_origin, cut_normal,
     flux through the cut and the timing. ``phi`` (a GridFunction on an H1
     space over the mesh, restricted to the conductor) is built on first access.
     """
-    import radia.sparsesolv_ngsolve as ssn
+    import radia.ams as ams
 
     current_A = float(current_A)
     origin = np.asarray(cut_origin, dtype=float).reshape(3)
@@ -255,7 +253,7 @@ def SolveClosedCoilCurrentPhi(mesh, *, current_A, cut_origin, cut_normal,
         raise ValueError("closed-coil current currently requires straight tet4 geometry")
     started = time.perf_counter()
     indices = [index for index, name in enumerate(mesh.GetMaterials()) if name in set(names)]
-    native = ssn.ClosedCoilCurrentPhi(mesh, indices, current_A, origin.tolist(), normal.tolist(),
+    native = ams.ClosedCoilCurrentPhi(mesh, indices, current_A, origin.tolist(), normal.tolist(),
                                       radius, inverse)
     element_numbers = np.asarray(native["elements"])
     density = np.asarray(native["density"])

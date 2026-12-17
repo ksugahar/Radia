@@ -29,7 +29,7 @@ def test_every_workflow_has_an_explicit_owner():
     for name, lane in MANIFEST["lanes"].items():
         document = yaml.load((ROOT / lane["workflow"]).read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
         assert CONTRACT.workflow_events(document) == lane["events"], name
-        if name in {"build-test", "radia-mcp-matrix", "radia", "sparsesolv"}:
+        if name in {"build-test", "radia-mcp-matrix", "radia", "ams"}:
             assert set(CONTRACT.workflow_events(document)) == {"workflow_dispatch"}, name
         if name == "policy-lint":
             # The hosted policy job runs on every push to main (user 2026-12-15).
@@ -143,8 +143,8 @@ def test_mcp_lane_shared_reads_are_real_and_triggered():
 def test_shared_ams_closure_and_native_consumers_are_real():
     assert MANIFEST["shared_include_closures"] == []
     shared = {r["pattern"] for r in MANIFEST["rules"] if len(r["owners"]) > 1}
-    assert not {p for p in shared if p.startswith("src/ext/sparsesolv/")}
-    assert CONTRACT.owner_rule(MANIFEST, "src/ext/sparsesolv/include/sparsesolv/preconditioners/ic_preconditioner.hpp")["owners"] == ["radia"]
+    assert not {p for p in shared if p.startswith("src/ext/ams/")}
+    assert CONTRACT.owner_rule(MANIFEST, "src/ext/ams/include/ams/preconditioners/compact_ams.hpp")["owners"] == ["radia"]
     helper = "tools/native_build_provenance.ps1"
     assert helper in (ROOT / "packages/radia-simulink/tools/verify_radia_mex_provenance.py").read_text(encoding="utf-8")
     assert "$NativeBuildProvenanceScript" in (ROOT / "Build.ps1").read_text(encoding="utf-8")
@@ -192,7 +192,7 @@ def test_shared_ams_closure_and_native_consumers_are_real():
     expected = set(CONTRACT.ROOT_CONFIGS) | core | {
         "packages/radia-gpu/native/hdiv/cmake/HDivKernels.cmake",
         helper, "tests/test_native_build_provenance.py",
-        "tools/sparsesolv_ci_impact.py",
+        "tools/ams_ci_impact.py",
         "tools/ci_distribution_contract.py", "tools/ci_distribution_manifest.json",
         "packages/radia-mcp/src/radia_mcp/common/__init__.py"} | {pattern for pattern in MCP_LANE_READS if pattern != "validation_test/optimization/benchmark_*"}
     expected |= {
@@ -244,7 +244,7 @@ def test_shared_ams_closure_and_native_consumers_are_real():
     spec.loader.exec_module(inputs)
     assert initializers <= inputs.python_inputs(ROOT)
     for path in initializers:
-        assert all(CONTRACT.selected(path, MANIFEST['lanes']['sparsesolv']['local_events'][event])
+        assert all(CONTRACT.selected(path, MANIFEST['lanes']['ams']['local_events'][event])
                    for event in ('push', 'pull_request'))
     expected |= initializers
     expected.update({"tools/regression_lock.py", "packages/radia-gpu/build_python_gpu.py"})
@@ -287,7 +287,7 @@ def test_solver_triggers_only_cpu_inputs_and_declared_consumers():
 
 def test_policy_contracts_run_in_policy_lane():
     workflow = (ROOT / ".github/workflows/policy-lint.yml").read_text(encoding="utf-8")
-    assert "python -m pytest tests/policy/ tests/test_sparsesolv_ci_contract.py -q" in workflow
+    assert "python -m pytest tests/policy/ tests/test_ams_ci_contract.py -q" in workflow
     profiles = json.loads((ROOT / "tests/test_tier_manifest.json").read_text(
         encoding="utf-8"))["profiles"]
     gate = "tests/policy/test_release_workflow_ref_gate.py"

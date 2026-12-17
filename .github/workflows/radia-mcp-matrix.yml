@@ -40,7 +40,7 @@ jobs:
           python-version: '3.12'
       - name: Route distribution impact
         id: route
-        run: python tools/sparsesolv_ci_impact.py --lane radia-mcp-matrix
+        run: python tools/ams_ci_impact.py --lane radia-mcp-matrix
 
   scope:
     if: ${{ needs.ci-impact.outputs.required == 'true' && (true) }}

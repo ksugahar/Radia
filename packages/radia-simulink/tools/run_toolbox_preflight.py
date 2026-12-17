@@ -111,7 +111,7 @@ def prepare_stage(source, stage):
     for origin, name in (
         (REPO / "LICENSE", "LICENSE"),
         (REPO / "LICENSE-APACHE-2.0", "LICENSE-APACHE-2.0"),
-        (REPO / "src/ext/sparsesolv/LICENSE", "LICENSE-SPARSESOLV"),
+        (REPO / "src/ext/ams/LICENSE", "LICENSE-RADIA_AMS"),
         (PACKAGE / "NOTICE", "NOTICE"),
         (PACKAGE / "THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.md"),
         (TOOLS / "startWheelMatlabRuntime.m", "startWheelMatlabRuntime.m"),

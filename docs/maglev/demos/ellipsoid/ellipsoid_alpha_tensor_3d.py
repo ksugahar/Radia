@@ -20,7 +20,7 @@ re-discovered):
      nothing; refining the air shell fixes it (23% -> 2%).  This was the real
      cause -- NOT the order, NOT the formulation (an A-phi variant gave the
      identical wrong answer, because a sphere needs no scalar potential).
-  2. The CompactAMS + COCR iterative solver (radia.sparsesolv_ngsolve) to
+  2. The CompactAMS + COCR iterative solver (radia.ams) to
      AFFORD the resulting ~100k-element graded mesh -- the historical 3D HCurl direct solve
      fill-in OOMs there.  order-1 already gives 2-3% (order-2 the same), so
      the air resolution, not the order, was the lever.
@@ -49,7 +49,7 @@ from ngsolve import (
     Mesh, HCurl, GridFunction, BilinearForm, LinearForm, Integrate, CF,
     curl, x, y, z, dx, TaskManager, ngsglobals,
 )
-import radia.sparsesolv_ngsolve as ssn
+import radia.ams as ams
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
@@ -109,7 +109,7 @@ def A_source(direction):
 def alpha_tensor_component(mesh, omega, direction, p=P_ORDER, tol=1e-9,
                            maxiter=3000, return_iters=False):
     """alpha_ii(omega) for a uniform field along `direction`, solved with the
-    CompactAMS-preconditioned COCR iterative solver (radia.sparsesolv_ngsolve)
+    CompactAMS-preconditioned COCR iterative solver (radia.ams)
     so order-2 HCurl fits without a direct factorisation.
 
     Pattern = the lab's example_compact_ams recipe: gauged HCurl (nograds), the
@@ -146,14 +146,14 @@ def alpha_tensor_component(mesh, omega, direction, p=P_ORDER, tol=1e-9,
     # Assemble + build the AMS preconditioner OUTSIDE TaskManager: the Compact
     # AMS construction manages its own parallelism and nesting it inside an
     # outer `with TaskManager()` segfaults/hangs.  Only the COCR solve is
-    # wrapped (the canonical radia.sparsesolv_ngsolve recipe).
+    # wrapped (the canonical radia.ams recipe).
     a.Assemble()
     f.Assemble()
     a_real.Assemble()
-    pre = ssn.ComplexCompactAMSPreconditioner(
+    pre = ams.ComplexAMSPreconditioner(
         a_real.mat, G_mat, freedofs=fes_r.FreeDofs(),
         coord_x=cx, coord_y=cy, coord_z=cz, ndof_complex=fes.ndof)
-    solver = ssn.COCRSolver(a.mat, pre, maxiter=maxiter, tol=tol,
+    solver = ams.COCRSolver(a.mat, pre, maxiter=maxiter, tol=tol,
                             freedofs=fes.FreeDofs())
     gf = GridFunction(fes)
     with TaskManager():

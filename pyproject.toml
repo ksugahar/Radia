@@ -9,7 +9,7 @@ description = "Radia 3D Magnetostatics with NGSolve Integration and TaskManager 
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0 AND LicenseRef-ESRF-Radia AND MIT AND MPL-2.0"
-license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "LICENSE-APACHE-2.0", "src/ext/sparsesolv/LICENSE", "src/cubit_to_netgen/LICENSE"]
+license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "LICENSE-APACHE-2.0", "src/ext/ams/LICENSE", "src/cubit_to_netgen/LICENSE"]
 authors = [
     {name = "Oleg Chubar", email = "chubar@bnl.gov"},
     {name = "Pascal Elleaume"},
@@ -141,6 +141,7 @@ radia = [
     # to_developers/ngsolve/cub5_to_vol.py (gitignored, LAB local).
     # Retired equation backend must not return through a stale local build.
     "_equation*.pyd", "_equation*.so", "_equation*.dylib",
+    "sparsesolv_ngsolve*.pyd*", "sparsesolv_ngsolve*.so*", "sparsesolv_ngsolve*.dylib",
     # Windows CUDA binaries from local compile checks must never ship.
     "_gpu_*.pyd*", "_hdiv_cuda*.pyd*", "_fem_cuda*.pyd*", "_peec_fin_cuda*.pyd*",
     # Local lock-release and pre-change native backups must never enter a

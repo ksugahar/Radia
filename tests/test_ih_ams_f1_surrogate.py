@@ -1,6 +1,6 @@
 """Surrogate tests for the historical linear volumetric F1 slab.
 
-Guards: Breakage of the complex AMS and full-HCurl BDDC+sparsesolv_ams solve
+Guards: Breakage of the complex AMS and full-HCurl BDDC+radia_ams solve
 routes that changes computed Joule power or loses finite convergent output.
 Zero-output mutations of each production-native route failed the existing
 true-residual contract; restoration solved normally. This does not lock the
@@ -25,7 +25,7 @@ def _compute(p):
     import numpy as np
     import ngsolve as ng
     from ngsolve.meshes import MakeStructured3DMesh
-    import radia.sparsesolv_ngsolve as ssn
+    import radia.ams as ams
     start = time.perf_counter()
     mu, sigma, delta, H0 = 4*math.pi*1e-7, 5e6, 1e-3, 1000.0
     omega = 2/(mu*sigma*delta**2)
@@ -42,7 +42,7 @@ def _compute(p):
     form += ((1/mu)*ng.InnerProduct(ng.curl(u),ng.curl(v))
              +1j*omega*sigma*ng.InnerProduct(u,v))*ng.dx(bonus_intorder=2*p+2)
     if p == 2:
-        pre = ng.Preconditioner(form,"bddc",coarsetype="sparsesolv_ams",coarseflags={"cycles":4})
+        pre = ng.Preconditioner(form,"bddc",coarsetype="radia_ams",coarseflags={"cycles":4})
     with ng.TaskManager():
         form.Assemble()
     if p == 1:
@@ -54,7 +54,7 @@ def _compute(p):
         with ng.TaskManager(): aux.Assemble()
         grad,_ = realspace.CreateGradient()
         coords = [tuple(vertex.point) for vertex in mesh.vertices]
-        pre = ssn.ComplexHypreBasedAMSPreconditioner(aux.mat,grad,
+        pre = ams.ComplexAMSPreconditioner(aux.mat,grad,
             freedofs=realspace.FreeDofs(),coord_x=[x[0] for x in coords],
             coord_y=[x[1] for x in coords],coord_z=[x[2] for x in coords],
             ndof_complex=space.ndof,cycle_type=1,print_level=0)
@@ -63,7 +63,7 @@ def _compute(p):
     lift = g.vec.CreateVector(); lift.data = g.vec
     rhs = g.vec.CreateVector(); rhs.data = -form.mat*lift
     free = np.asarray(list(space.FreeDofs()),dtype=bool)
-    solver = ssn.GMRESSolver(form.mat,pre,freedofs=space.FreeDofs(),
+    solver = ams.GMRESSolver(form.mat,pre,freedofs=space.FreeDofs(),
                              tol=1e-12,maxiter=500,restart=50)
     with ng.TaskManager():
         g.vec.data += solver*rhs
@@ -77,7 +77,7 @@ def _compute(p):
     power = float(ng.Integrate(ng.InnerProduct(J,J).real,mesh,order=2*p+12))/(2*sigma)
     if not math.isfinite(power):
         raise RuntimeError(f"Nonfinite computed Joule power: {power}")
-    stats = dict(ssn.AMSCoarseStats()) if p==2 else {}
+    stats = dict(ams.AMSCoarseStats()) if p==2 else {}
     if p == 2 and not (
         stats["n_edges"] == mesh.nedge
         and stats["complex"] is True
@@ -100,6 +100,7 @@ def test_f1_historical_joule_power(p):
     helper = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(helper)
     baseline = helper.load_baseline(Path(__file__).parent/"fixtures"/f"ih_f1_m2_p{p}_5_3_3.json")
+    # This fixture identifies the historical route; _compute checks the live radia_ams route.
     conditions = {"a_over_delta": 2, "m": 2, "p": p, "phasor": "exp(+i omega t), peak",
                   "sigma_S_per_m": 5e6, "mu_H_per_m": 4*math.pi*1e-7,
                   "delta_m": 1e-3, "H0_A_per_m": 1000,

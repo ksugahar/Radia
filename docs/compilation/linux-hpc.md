@@ -67,7 +67,7 @@ standard-library paths selected for the job must also be visible there.
 Use `--profile t1-deploy-intel` for an Intel LLVM deployment with a matching
 GNU C++ runtime. `CC`/`CXX` or `--cc`/`--cxx` select the compiler paths for
 the chosen profile. All four CPU modules (`_radia_pybind`, `peec_matrices`,
-`sparsesolv_ngsolve`, `axifem`) build by default. `--targets` limits an iteration
+`ams`, `axifem`) build by default. `--targets` limits an iteration
 build; it does not establish acceptance of the omitted modules.
 
 Use one source checkout per active build: CMake copies the resulting modules

@@ -72,11 +72,11 @@ def test_high_order_explicit_ams_fails_loud():
 def test_order_one_auto_uses_current_ams_factory(monkeypatch):
     package = types.ModuleType("radia")
     package.__path__ = []
-    ssn = types.ModuleType("radia.sparsesolv_ngsolve")
-    ssn.HypreBasedAMSPreconditioner = object()
-    package.sparsesolv_ngsolve = ssn
+    ams = types.ModuleType("radia.ams")
+    ams.AMSPreconditioner = object()
+    package.ams = ams
     monkeypatch.setitem(sys.modules, "radia", package)
-    monkeypatch.setitem(sys.modules, "radia.sparsesolv_ngsolve", ssn)
+    monkeypatch.setitem(sys.modules, "radia.ams", ams)
     assert selector(1)._select_solver(200_001, "auto") == "ams"
 
 

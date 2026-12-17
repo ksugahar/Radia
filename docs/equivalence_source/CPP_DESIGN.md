@@ -127,7 +127,7 @@ src/lib/
   rad_equivalence_source_pybind.cpp      # pybind11 bindings — mirrors v1 Python API
 
 # NGSolve-coupled module (Phase C):
-# Uses NGSolve's add_ngsolve_python_module pattern (same as sparsesolv_ngsolve)
+# Uses NGSolve's add_ngsolve_python_module pattern (same as ams)
 src/lib/ngsolve/
   equivalence_source_ngsolve.cpp         # NearFieldSourceCoefficientFunction
 

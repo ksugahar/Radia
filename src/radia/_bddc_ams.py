@@ -1,4 +1,4 @@
-"""NGSolve BDDC with the sparsesolv wirebasket AMS preconditioner."""
+"""NGSolve BDDC with the AMS wirebasket preconditioner."""
 
 # V-cycles of the AMS wirebasket solve per BDDC application (the native
 # default is 1).  Measured on the IH FEM-SIBC system at 150 kHz, p=2/3, two
@@ -17,7 +17,7 @@ def _edge_only_wirebasket(fes, mesh):
     the IH tube mesh: all four faces of one air tetrahedron at the coil ring
     surface, 8 of 164222 DOFs), where AMS only smooths them.  They raised the
     COCR iterations by up to 4x; they are returned to INTERFACE, as
-    src/ext/sparsesolv/README.md recommends.  Returns how many DOFs changed.
+    src/ext/ams/README.md recommends.  Returns how many DOFs changed.
     """
     from ngsolve import COUPLING_TYPE
 
@@ -50,10 +50,10 @@ def BDDCWithAMSCoarse(form, fes, mesh, *, edge_only=True,
     The native coarse callback supports setup during assembly in TaskManager.
     """
     from ngsolve import Preconditioner
-    from radia import sparsesolv_ngsolve  # Registers the coarse solver.
+    from radia import ams  # Registers the coarse solver.
 
     changed = _edge_only_wirebasket(fes, mesh) if edge_only else 0
-    pre = Preconditioner(form, "bddc", coarsetype="sparsesolv_ams",
+    pre = Preconditioner(form, "bddc", coarsetype="radia_ams",
                          coarseflags={"cycles": cycles, "eps": coarse_shift}, **flags)
     return pre, changed
 

@@ -30,7 +30,7 @@ jobs:
         id: route
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python tools/sparsesolv_ci_impact.py --lane radia-simulink --tree-reuse
+        run: python tools/ams_ci_impact.py --lane radia-simulink --tree-reuse
       - name: Record tested tree or verified reuse
         uses: actions/upload-artifact@v4
         with:

@@ -62,7 +62,7 @@ def test_fast_ci_profiles_have_explicit_paths_and_runtime_budgets():
 
 def test_every_module_has_one_execution_tier():
     """Guards: new files cannot silently miss their distribution's suite.
-    Assumes: SparseSolv also selects a focused subset of the smoke tests.
+    Assumes: Radia AMS also selects a focused subset of the smoke tests.
     """
     import ast
     import re
@@ -73,9 +73,9 @@ def test_every_module_has_one_execution_tier():
     windows = (workflows / "build-test.yml").read_text(encoding="utf-8")
     linux = (ROOT / "tools/ci_linux_cpu_wheel.py").read_text(encoding="utf-8")
     policy = (workflows / "policy-lint.yml").read_text(encoding="utf-8")
-    ams = (workflows / "sparsesolv.yml").read_text(encoding="utf-8")
+    ams = (workflows / "ams.yml").read_text(encoding="utf-8")
     assert "--profile repo-contracts" in policy
-    assert "tests/policy/ tests/test_sparsesolv_ci_contract.py" in policy
+    assert "tests/policy/ tests/test_ams_ci_contract.py" in policy
     assert "--profile native-build-contracts" in ams
     assert profiles["native-smoke"]["extends"] == "fast-contracts"
     for name in ("native-smoke", "solver-numerics", "native-field"):
@@ -92,7 +92,7 @@ def test_every_module_has_one_execution_tier():
 
     wheel = {"fast-contracts", "native-smoke", "solver-numerics", "native-field", "solver-heavy"}
     other = {"repo-contracts", "native-build-contracts", "policy", "gpu", "mcp"}
-    assert set(profiles) == wheel | other | {"sparsesolv"}
+    assert set(profiles) == wheel | other | {"ams"}
     distribution = json.loads((ROOT / "tools/ci_distribution_manifest.json").read_text(
         encoding="utf-8"))
     owners = distribution["root_content_diff"]["attribution"]["tests/test_tier_manifest.json"]
@@ -102,7 +102,7 @@ def test_every_module_has_one_execution_tier():
         assert owners[name] == [owner], (name, owners[name])
     gate = (ROOT / "tools/validation_source_gate.py").read_text(encoding="utf-8")
     assert re.search(r"""^PROFILE\s*=\s*['"]solver-heavy['"]""", gate, re.MULTILINE)
-    assert set(profiles["sparsesolv"]["paths"]) <= set(profiles["native-smoke"]["paths"])
+    assert set(profiles["ams"]["paths"]) <= set(profiles["native-smoke"]["paths"])
     assignments = {}
     for name in wheel | other:
         for path in profiles[name]["paths"]:
@@ -114,7 +114,7 @@ def test_every_module_has_one_execution_tier():
         tiers = assignments.get(path, [])
         assert len(tiers) == 1, (path, tiers)
         if tiers == ["policy"]:
-            assert path.startswith("tests/policy/") or path == "tests/test_sparsesolv_ci_contract.py", path
+            assert path.startswith("tests/policy/") or path == "tests/test_ams_ci_contract.py", path
         source = module.read_text(encoding="utf-8")
         if re.search(r"^(?:from|import) radia_mcp\b", source, re.MULTILINE):
             assert tiers == ["mcp"], (path, tiers)

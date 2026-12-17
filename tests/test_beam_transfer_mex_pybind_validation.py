@@ -237,7 +237,7 @@ def test_provenance_helper_and_beam_contracts_are_in_ci_scope():
     helper = "tools/native_build_provenance.ps1"
     test = "tests/test_native_build_provenance.py"
     distribution = json.loads((ROOT / "tools/ci_distribution_manifest.json").read_text(encoding="utf-8"))
-    lane = distribution["lanes"]["sparsesolv"]
+    lane = distribution["lanes"]["ams"]
     for projection in lane["local_events"].values():
         assert {helper, test} <= set(projection["paths"])
     manifest = json.loads((ROOT / "tests/test_tier_manifest.json").read_text())

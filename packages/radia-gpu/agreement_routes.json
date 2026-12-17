@@ -50,7 +50,7 @@
       "route": "fem-ams-transfer",
       "module": "_fem_cuda",
       "entry": "fem_gpu.DeviceSystem.ApplyAMSTransfer",
-      "cpu_oracle": "radia.sparsesolv CPU AMS transfers",
+      "cpu_oracle": "radia.ams CPU AMS transfers",
       "pytest_node": "tests/test_fem_device_solvers.py::test_ams_transfers_equal_the_cpu_tables_on_identical_inputs",
       "criterion": "TRANSFER_REL",
       "enable_env": "RADIA_FEM_NATIVE_TEST_DIR"

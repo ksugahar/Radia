@@ -1178,7 +1178,7 @@ def _matching_trace_direct_inverse(matrix, fes, *, order, cache=None, primal_cg=
     An optional solve-local cache reuses topology and symbolic factorization.
     Its earlier inverses must not be used after another call updates the cache.
     The assembled constraints are still checked on every call.
-    With primal_cg, rebuild CompactAMG for the current reduced matrix.
+    With primal_cg, rebuild AMGPreconditioner for the current reduced matrix.
     """
     from radia.ngsolve_sparse import RealSparseMatrixType
     import ngsolve as ng
@@ -1305,13 +1305,13 @@ def _matching_trace_direct_inverse(matrix, fes, *, order, cache=None, primal_cg=
     amg_setup_seconds = None
     if primal_cg:
         from ngsolve.krylovspace import CGSolver
-        from radia.sparsesolv_ngsolve import CompactAMGPreconditioner
+        from radia.ams import AMGPreconditioner
 
         data = constrained_primal.tocoo()
         primal_native = RealSparseMatrixType().CreateFromCOO(
             data.row, data.col, data.data, *data.shape)
         started = time.perf_counter()
-        preconditioner = CompactAMGPreconditioner(primal_native)
+        preconditioner = AMGPreconditioner(primal_native)
         amg_setup_seconds = time.perf_counter() - started
         primal_inverse = CGSolver(primal_native, preconditioner,
                                   tol=1e-12, maxiter=3000, printrates=False)

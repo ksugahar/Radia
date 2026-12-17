@@ -6,7 +6,7 @@ import ngsolve as ng
 import numpy as np
 import pytest
 
-from radia import sparsesolv_ngsolve as ssn
+from radia import ams as ams
 from radia._bddc_ams import _edge_only_wirebasket
 from radia._residual_gate import RELATIVE_LIMIT
 from radia.vector_potential_solver import VectorPotentialSolver, _check_linear_residual
@@ -73,7 +73,7 @@ def test_bddc_ams_reduced_a_newton(periodic):
         if route == "bddc":
             reference_iterations = stats["iterations"]
         else:
-            coarse = ssn.AMSCoarseStats()
+            coarse = ams.AMSCoarseStats()
             assert coarse["cycles"] == 3
             assert coarse["n_extra"] == 0
             assert coarse["n_free"] == (9 if periodic else 6)

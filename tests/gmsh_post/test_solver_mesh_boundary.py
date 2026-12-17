@@ -28,7 +28,7 @@ def source_module(name, relative):
 
 peec = source_module('peec_solver_input_boundary', 'src/radia/peec_mesh_import.py')
 parser = source_module('fasthenry_solver_input_boundary', 'src/radia/fasthenry_parser.py')
-hiruma = source_module('hiruma_solver_input_boundary', 'validation_test/sparsesolv/hiruma/prepare_hiruma_vol.py')
+hiruma = source_module('hiruma_solver_input_boundary', 'validation_test/ams/hiruma/prepare_hiruma_vol.py')
 
 
 @pytest.mark.parametrize('value', ['display.msh', Path('display.msh'), Path('solver.vol')])

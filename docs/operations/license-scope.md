@@ -31,7 +31,6 @@ terms remain in force pending provenance verification:
 - `packages/radia-simulink/native/fmm_interpolation.cuh`
 - `packages/radia-simulink/native/radia_cuda_ams.cu`
 - `packages/radia-simulink/native/radia_cuda_fmm.cu`
-- `packages/radia-simulink/native/radia_cuda_ic.cu`
 - `src/ext/HACApK/cHACApK_calc_entry_ij.h`
 - `src/ext/HACApK/cHACApK_cpp.h`
 - `src/ext/HACApK/cHACApK_cpp_impl.c`

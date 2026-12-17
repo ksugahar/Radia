@@ -99,13 +99,11 @@ def test_linear_law_matches_the_independent_linear_solve(box_mesh):
 
 def test_linear_solvers_agree_on_the_nonlinear_field(box_mesh):
     beta_zero = reduced(box_mesh)
-    iccg = reduced(box_mesh, linear_solver="iccg")
     direct = reduced(box_mesh, linear_solver="direct")
     assert beta_zero["stats"]["beta_zero"] and beta_zero["stats"]["gauge_epsilon"] == 0.0
-    np.testing.assert_allclose(iccg["observation_B_T"], beta_zero["observation_B_T"], rtol=1e-6, atol=1e-9)
     # The direct route carries the 1e-6 nu0 mass gauge: a physical perturbation of that order.
     np.testing.assert_allclose(direct["observation_B_T"], beta_zero["observation_B_T"], rtol=1e-4, atol=1e-7)
-    for result in (beta_zero, iccg, direct):
+    for result in (beta_zero, direct):
         assert result["stats"]["converged"]
         assert all(row["linear_scaled_relative_residual"] <= 1e-6
                    for row in result["stats"]["history"])
@@ -175,14 +173,14 @@ def test_vector_potential_solver_entry(box_mesh):
 
 def test_p1_ams_rebuilds_after_iteration_growth(box_mesh, monkeypatch):
     """Guards: CG growth triggers a full rebuild on the following Newton step."""
-    import radia.sparsesolv_ngsolve as ssn
+    import radia.ams as ams
     import radia.vector_potential_solver as vector_potential
 
     with monkeypatch.context() as baseline:
         baseline.setattr(vector_potential, "_AMS_REBUILD_FACTOR", float("inf"))
         expected = reduced(box_mesh)
 
-    factory, native_pcg = ssn.HypreBasedAMSPreconditioner, ssn.NativePCG
+    factory, native_pcg = ams.AMSPreconditioner, ams.NativePCG
     builds = []
     iterations = []
 
@@ -201,8 +199,8 @@ def test_p1_ams_rebuilds_after_iteration_growth(box_mesh, monkeypatch):
             iterations.append(reported)
             return reported, residual, converged
 
-    monkeypatch.setattr(ssn, "HypreBasedAMSPreconditioner", record_setup)
-    monkeypatch.setattr(ssn, "NativePCG", RecordGrowth)
+    monkeypatch.setattr(ams, "AMSPreconditioner", record_setup)
+    monkeypatch.setattr(ams, "NativePCG", RecordGrowth)
     actual = reduced(box_mesh)
     history = actual["stats"]["history"]
     kinds = [row["ams_build_kind"] for row in history]

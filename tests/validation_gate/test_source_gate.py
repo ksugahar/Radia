@@ -83,7 +83,7 @@ def test_main_ancestry_required(monkeypatch,tmp_path):
 
 def test_source_scope_includes_physics_inputs_but_not_workflow_routing(tmp_path,monkeypatch):
     files={'src/solver.py':'physics','validation_test/case/input.vol':'mesh','tests/conftest.py':'fixture',
-           'packages/demo/tests/fixture.h5':'fixture-bytes','Build.ps1':'build','.github/workflows/sparsesolv.yml':'routing','tools/validation_source_gate.py':'gate'}
+           'packages/demo/tests/fixture.h5':'fixture-bytes','Build.ps1':'build','.github/workflows/ams.yml':'routing','tools/validation_source_gate.py':'gate'}
     for path,text in files.items():
         p=tmp_path/path;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text)
     manifest=tmp_path/'tests/test_tier_manifest.json'
@@ -91,7 +91,7 @@ def test_source_scope_includes_physics_inputs_but_not_workflow_routing(tmp_path,
     test=tmp_path/'validation_test/case/test.py';test.write_text('assert True');files[str(test.relative_to(tmp_path))]='assert True'
     monkeypatch.setattr(gate,'git',lambda root,*args:'\0'.join(files) if args[0]=='ls-files' and '--others' not in args else '')
     initial,_=gate.source_fingerprint(tmp_path,{'deps':'1'})
-    (tmp_path/'.github/workflows/sparsesolv.yml').write_text('new routing')
+    (tmp_path/'.github/workflows/ams.yml').write_text('new routing')
     assert gate.source_fingerprint(tmp_path,{'deps':'1'})[0]==initial
     for path in ['src/solver.py','validation_test/case/input.vol','Build.ps1','tests/conftest.py','packages/demo/tests/fixture.h5']:
         p=tmp_path/path;p.write_text(files[path]+'changed')
@@ -196,7 +196,7 @@ def test_failed_execution_never_passes(tmp_path,monkeypatch):
 
 
 def test_workflow_keeps_ordinary_and_release_gates_separate():
-    workflow=(ROOT/'.github/workflows/sparsesolv.yml').read_text()
+    workflow=(ROOT/'.github/workflows/ams.yml').read_text()
     assert '--profile solver-numerics' in workflow and '-RadiaOnly -BuildJobs 2' in workflow
     assert 'tools/validation_source_gate.py' in workflow and 'force_validation:' in workflow
     assert "steps.heavy-validation.outputs.mode == 'execute'" in workflow
@@ -205,7 +205,7 @@ def test_workflow_keeps_ordinary_and_release_gates_separate():
 
 def test_validation_job_fetches_main_ancestry():
     import yaml
-    workflow=yaml.safe_load((ROOT/'.github/workflows/sparsesolv.yml').read_text())
+    workflow=yaml.safe_load((ROOT/'.github/workflows/ams.yml').read_text())
     checkout=next(step for step in workflow['jobs']['ams-regression']['steps']
                   if step.get('uses','').startswith('actions/checkout@'))
     assert checkout['with']['fetch-depth']==0
@@ -524,7 +524,7 @@ def test_planned_fingerprint_keeps_solver_fixture_native_and_environment_inputs(
 
 @pytest.mark.parametrize('fallback', ['unclassified', 'global', 'unknown'])
 def test_fallback_fingerprints_all_tracked_inputs_and_full_environment(tmp_path, monkeypatch, fallback):
-    files = {'src/solver.py': 'solver', '.github/workflows/sparsesolv.yml': 'workflow',
+    files = {'src/solver.py': 'solver', '.github/workflows/ams.yml': 'workflow',
              'validation_test/case.py': 'case', 'docs/runtime-contract.md': 'contract',
              'packages/demo/runtime.json': 'dynamic contract'}
     for name, content in files.items():
@@ -542,7 +542,7 @@ def test_fallback_fingerprints_all_tracked_inputs_and_full_environment(tmp_path,
                             unknowns=['runtime loader'] if fallback == 'unknown' else [])]}
     env = {'packages': [('unexpected-dependency', '1')]}
     initial = gate.source_fingerprint(tmp_path, env, value)[0]
-    for name in ['.github/workflows/sparsesolv.yml', 'packages/demo/runtime.json', 'docs/runtime-contract.md']:
+    for name in ['.github/workflows/ams.yml', 'packages/demo/runtime.json', 'docs/runtime-contract.md']:
         (tmp_path / name).write_text(files[name] + ' changed', encoding='utf-8')
         assert gate.source_fingerprint(tmp_path, env, value)[0] != initial
         (tmp_path / name).write_text(files[name], encoding='utf-8')

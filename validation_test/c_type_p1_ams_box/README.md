@@ -99,7 +99,7 @@ and evaluated exactly at the observation points.  Nonlinear loop:
 Linear solves (`--reduced-a-solver`):
 
 * `ams` (default): Radia's compiled auxiliary-space Maxwell preconditioner
-  (`radia.sparsesolv_ngsolve.HypreBasedAMSPreconditioner`, built once and
+  (`radia.ams.AMSPreconditioner`, built once and
   updated in place at every Newton step, constructed outside `TaskManager` as
   its contract requires) with conjugate gradients on the mass-regularised
   system (`--gauge-epsilon`, default 1e-6).
@@ -126,15 +126,7 @@ Linear solves (`--reduced-a-solver`):
   route passed the loose `1e-3` Newton residual gate but stalled at a `1e-8`
   gate; the projected route reached the tighter gate. This is a validation
   option, not a new production solver default.
-* `iccg`: Radia's compiled shifted incomplete-Cholesky CG of the same module
-  (`SparseSolvSolver("ICCG")`, `--ic-shift` 1.05, ABMC parallel triangular
-  solves), refactorised per system.  It wants the **ungauged** system
-  (`--gauge-epsilon 0`): the reduced right-hand side lies in the range of the
-  singular curl-curl operator, so CG converges on it, whereas the ε-mass term
-  used by the default AMS route makes IC(0)-CG stall in this lane. Diagonal scaling together with ABMC
-  ordering multiplied the iteration count twentyfold in the diagnostic, so it
-  stays off.
-* `direct`: METIS SPD PARDISO, the cross-check.
+* `direct`: NGSolve sparsecholesky, the cross-check.
 
 Every iterative solve must meet the **true** relative residual on the free
 DOFs, below `--cg-tolerance`. AMS uses NGSolve's CG recurrence with this check
@@ -174,7 +166,7 @@ run with linear tolerance `1e-9` stalled at Newton step 7; omitting gradient
 correction does not eliminate finite-precision compatibility problems.
 
 The native/Python option is opt-in. MATLAB can pass it through the existing
-`radia.python.sparsesolv` batch entry point; the native MEX AMS options and
+`radia.python.ams` batch entry point; the native MEX AMS options and
 the production solver defaults are unchanged.
 
 **mixed_omega** -- first-order total/reduced scalar potential of
@@ -195,8 +187,7 @@ potential in H1, one thick cut across the middle of the first straight leg,
 net current through the cut equal to the coil current). Its piecewise-constant
 current density is weakly divergence-free against every P1 function, so the
 right-hand side is orthogonal to the Nedelec gradients and the ungauged
-system stays compatible: `--gauge-epsilon 0` works with `--ams-beta-zero` and
-with `--reduced-a-solver iccg`. `--coil-cut-radius` overrides the in-plane
+system stays compatible: `--gauge-epsilon 0` works with `--ams-beta-zero`. `--coil-cut-radius` overrides the in-plane
 cut radius (default halfway between the coil section's half diagonal and the
 opposite leg). The zero source is declared, so no source evaluation, projection
 or residual term is spent on it.
@@ -207,7 +198,7 @@ Newton options common to `reduced_a` and `total_a`:
   `0.1 * newton_tolerance * |R_0|` (relative inner tolerance capped at 0.5).
   Beyond the nonlinear target it buys nothing, and an ungauged singular
   system cannot deliver it: round-off leaves a gradient component near
-  `1e-7 |R_k|`. With the floor, beta-zero AMS and ungauged ICCG pass the tight
+  `1e-7 |R_k|`. With the floor, beta-zero AMS passes the tight
   rule. `--no-linear-floor` restores the unbounded inner target. The nonlinear
   gates are unchanged; each history row records `linear_floor`.
 * The element flux and the Newton residual (every line-search trial included)
@@ -422,7 +413,7 @@ the 95.9 s at s05: AMS update 27.6 s, AMS-CG 47.2 s (57 ms per iteration),
 Jacobian assembly 10.4 s, line-search residual evaluations 9.8 s; mesh load
 2.7 s and the one-off source projection 9.9 s are outside the engine runtime.
 
-Shifted ICCG on the ungauged system (`results/lab_20260922_*_iccg_*.json`):
+Historical shifted ICCG measurement on the ungauged system (`results/lab_20260922_*_iccg_*.json`):
 
 | mesh | loose (s) | Newton / ICCG | ms per ICCG iteration | tight (s) | Newton / ICCG |
 |---|---|---|---|---|---|
@@ -434,7 +425,7 @@ At the loose rule ICCG is 2.7x faster than AMS on 67k tets and 2x on 195k, with
 iteration counts growing like 1/h as expected of IC(0); on 531k tets it loses
 because the cost of one IC(0) triangular solve jumps eightfold for 2.7x
 unknowns (2.3 → 6.3 → 50 ms), which points at the parallel substitution in
-`sparsesolv` rather than at the algorithm.  The tight rule is not ICCG's
+`ams` rather than at the algorithm.  The tight rule is not ICCG's
 territory: the late Newton right-hand sides of the singular system carry a
 consistency floor near 1e-8 and CG grinds thousands of iterations against it.
 The damped Picard update of the production solver, run on the same mesh as a

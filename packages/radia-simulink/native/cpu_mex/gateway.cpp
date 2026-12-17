@@ -25,7 +25,6 @@ void dispatchCsr(int outputs, mxArray** out, int inputs, const mxArray** in);
 void dispatchCudaAms(int outputs, mxArray** out, int inputs, const mxArray** in);
 void dispatchCudaField(int outputs, mxArray** out, int inputs, const mxArray** in);
 void dispatchCudaFmm(int outputs, mxArray** out, int inputs, const mxArray** in);
-void dispatchCudaIc(int outputs, mxArray** out, int inputs, const mxArray** in);
 void dispatchCudaIh(int outputs, mxArray** out, int inputs, const mxArray** in);
 void dispatchCudaProjection(int outputs, mxArray** out, int inputs, const mxArray** in);
 #endif
@@ -114,7 +113,7 @@ void dispatch(int outputs, mxArray** out, int inputs, const mxArray** in)
         }
     }
     if (backend == "cpu" && (command.compare(0, 8, "ngsolve.") == 0
-                            || command.compare(0, 11, "sparsesolv.") == 0
+                            || command.compare(0, 4, "ams.") == 0
                             || command.compare(0, 21, "simulink.state_space.") == 0)) {
         std::vector<const mxArray*> arguments{in[0]};
         arguments.insert(arguments.end(), in + 2, in + inputs);
@@ -159,7 +158,6 @@ void dispatch(int outputs, mxArray** out, int inputs, const mxArray** in)
             {"cuda.ams", dispatchCudaAms},
             {"cuda.field", dispatchCudaField},
             {"cuda.fmm", dispatchCudaFmm},
-            {"cuda.ic", dispatchCudaIc},
             {"cuda.ih", dispatchCudaIh},
             {"cuda.projection", dispatchCudaProjection}
         };

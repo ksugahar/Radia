@@ -6426,7 +6426,7 @@ def _solve_native_reduced_operator(
     ``ngsolve.TaskManager`` region.
     """
 
-    from radia import sparsesolv_ngsolve
+    from radia import ams
 
     solver = str(solver).lower()
     if solver not in {"gmres", "cocr"}:
@@ -6447,7 +6447,7 @@ def _solve_native_reduced_operator(
     if max_iterations <= 0 or restart <= 0:
         raise ValueError("max_iterations and restart must be positive")
     if solver == "gmres":
-        inverse = sparsesolv_ngsolve.GMRESSolver(
+        inverse = ams.GMRESSolver(
             native,
             preconditioner,
             maxiter=max_iterations,
@@ -6455,7 +6455,7 @@ def _solve_native_reduced_operator(
             restart=restart,
         )
     else:
-        inverse = sparsesolv_ngsolve.COCRSolver(
+        inverse = ams.COCRSolver(
             native,
             preconditioner,
             maxiter=max_iterations,

@@ -319,7 +319,7 @@ jobs:
               ForEach-Object { Write-Host "  $($_.LineNumber): $($_.Line)" }
             exit $rc
           }
-          foreach ($name in @('sparsesolv_ngsolve.pyd', 'peec_matrices.pyd', 'axifem.pyd')) {
+          foreach ($name in @('ams.pyd', 'peec_matrices.pyd', 'axifem.pyd')) {
             Write-NativeBuildProvenance -BinaryPath (Join-Path $PWD.Path "src/radia/$name") -RepoRoot $PWD.Path -StartIdentity $buildSource -BuildDirectory 'build-msvc'
           }
           Write-Host "Build completed successfully."

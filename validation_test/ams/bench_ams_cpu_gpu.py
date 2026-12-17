@@ -69,8 +69,8 @@ def cpu_route(space, coefficients, rhs, lift, bonus, algorithm, timing):
     assemble_form = fem.AssembleCentralProcessingUnitForm
     make_ams = fem._cpu_ams
     solve_cg = fem._cpu_cg
-    import radia.sparsesolv_ngsolve as ssn
-    make_cocr = ssn.COCRSolver
+    import radia.ams as ams
+    make_cocr = ams.COCRSolver
 
     class TimedForm:
         def __init__(self, form, part):
@@ -110,7 +110,7 @@ def cpu_route(space, coefficients, rhs, lift, bonus, algorithm, timing):
 
     with patch.object(fem, "AssembleCentralProcessingUnitForm", make_form), patch.object(fem, "_cpu_cg", cg), \
          patch.object(fem, "_cpu_ams", lambda *a: timed_call(timing, "ams_with_aux_seconds", make_ams, *a)), \
-         patch.object(ssn, "COCRSolver", TimedCOCR):
+         patch.object(ams, "COCRSolver", TimedCOCR):
         return fem.SolveOnCentralProcessingUnit(space, coefficients, rhs, lift=lift, preconditioner=algorithm,
                              bonus=bonus, cycles=4, tolerance=1e-11, max_iterations=2000)
 

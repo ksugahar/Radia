@@ -100,7 +100,7 @@ def _element_rows(fes, mesh, coefficients):
                   _region_value(coefficients.mass_im, m), _region_value(coefficients.mass_aux, m)) for m in set(materials)}
     surface = {b: (0.0, 0.0, 0.0, _region_value(coefficients.trace, b), _region_value(coefficients.trace_im, b),
                    _region_value(coefficients.trace_aux, b)) for b in set(boundaries)}
-    from radia.sparsesolv_ngsolve import _fem_device_element_regions
+    from radia.ams import _fem_device_element_regions
 
     groups = {}
     for vb, names, table in ((ng.VOL, materials, volume), (ng.BND, boundaries, surface)):
@@ -246,7 +246,7 @@ def _point_tensor(tangent, points):
 
 def _group_inputs(fes, mesh, coefficients, kind, bonus, native, tangent=None, element_tensors=None):
     import ngsolve as ng
-    from radia.sparsesolv_ngsolve import _fem_device_element_dofs
+    from radia.ams import _fem_device_element_dofs
 
     if mesh.dim != 3:
         raise ValueError(f"the FEM device route needs a three-dimensional mesh, got dimension {mesh.dim}")
@@ -296,7 +296,7 @@ def _group_inputs(fes, mesh, coefficients, kind, bonus, native, tangent=None, el
 
 def _edge_arrays(fes, mesh):
     """Mesh edges with their low-order DOF numbering checked against the space."""
-    from radia.sparsesolv_ngsolve import _fem_device_edge_vertices
+    from radia.ams import _fem_device_edge_vertices
 
     return _fem_device_edge_vertices(fes)
 
@@ -578,8 +578,8 @@ def SolveOnCentralProcessingUnit(fes, coefficients, rhs, *, lift=None, precondit
             for dof in range(mesh.nedge, fes.ndof):
                 if fes.CouplingType(dof) == ng.COUPLING_TYPE.WIREBASKET_DOF:
                     fes.SetCouplingType(dof, ng.COUPLING_TYPE.INTERFACE_DOF)
-            import radia.sparsesolv_ngsolve  # noqa: F401  (registers sparsesolv_ams)
-            pre = ng.Preconditioner(form, "bddc", coarsetype="sparsesolv_ams", coarseflags={"cycles": 3 if cycles is None else int(cycles)})
+            import radia.ams  # noqa: F401  (registers radia_ams)
+            pre = ng.Preconditioner(form, "bddc", coarsetype="radia_ams", coarseflags={"cycles": 3 if cycles is None else int(cycles)})
         else:
             pre = ng.Preconditioner(form, "bddc", coarsetype="h1amg")
     form.Assemble()
@@ -597,17 +597,17 @@ def SolveOnCentralProcessingUnit(fes, coefficients, rhs, *, lift=None, precondit
         x.data = inverse * residual
         iterations = 0
     else:
-        import radia.sparsesolv_ngsolve as ssn
+        import radia.ams as ams
 
         if preconditioner == "amg":
-            pre = ssn.CompactAMGPreconditioner(mat=_aux_matrix(fes, coefficients, bonus), freedofs=fes.FreeDofs(), theta=theta, max_levels=25,
+            pre = ams.AMGPreconditioner(mat=_aux_matrix(fes, coefficients, bonus), freedofs=fes.FreeDofs(), theta=theta, max_levels=25,
                                                min_coarse=AMG_MIN_COARSE if min_coarse is None else min_coarse, num_smooth=1, print_level=0)
         elif preconditioner == "ams":
-            pre = _cpu_ams(fes, coefficients, bonus, ssn, ndof)
+            pre = _cpu_ams(fes, coefficients, bonus, ams, ndof)
         elif preconditioner != "bddc":
             raise ValueError(f"unknown CPU preconditioner {preconditioner!r}")
         if complex_values:
-            solver = ssn.COCRSolver(matrix, pre, freedofs=fes.FreeDofs(), maxiter=max_iterations, tol=tolerance, printrates=False)
+            solver = ams.COCRSolver(matrix, pre, freedofs=fes.FreeDofs(), maxiter=max_iterations, tol=tolerance, printrates=False)
             x = residual.CreateVector()
             x.data = solver * residual
             iterations = int(solver.iterations)
@@ -634,7 +634,7 @@ def _aux_matrix(fes, coefficients, bonus):
     return form.mat
 
 
-def _cpu_ams(fes, coefficients, bonus, ssn, ndof):
+def _cpu_ams(fes, coefficients, bonus, ams, ndof):
     import ngsolve as ng
 
     mesh = fes.mesh
@@ -645,8 +645,8 @@ def _cpu_ams(fes, coefficients, bonus, ssn, ndof):
     arguments = dict(grad_mat=gradient, freedofs=fes.FreeDofs(), coord_x=coordinates[:, 0].tolist(), coord_y=coordinates[:, 1].tolist(),
                      coord_z=coordinates[:, 2].tolist(), cycle_type=1, print_level=0)
     if fes.is_complex:
-        return ssn.ComplexCompactAMSPreconditioner(a_real_mat=aux, ndof_complex=ndof, **arguments)
-    return ssn.CompactAMSPreconditioner(mat=aux, **arguments)
+        return ams.ComplexAMSPreconditioner(a_real_mat=aux, ndof_complex=ndof, **arguments)
+    return ams.AMSPreconditioner(mat=aux, **arguments)
 
 
 def _solve(space, coefficients, rhs, *, Backend, lift, preconditioner, bonus, tolerance, max_iterations, cycles):

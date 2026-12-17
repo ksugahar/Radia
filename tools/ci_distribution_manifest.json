@@ -19,7 +19,7 @@
     "unknown": "all_owners",
     "prose": "no_native_build",
     "implementation": "manifest-driven per-lane gate; unknown impact selects all file owners",
-    "router": "tools/sparsesolv_ci_impact.py",
+    "router": "tools/ams_ci_impact.py",
     "attribution": {
       "pyproject.toml": {
         "project_keys": [
@@ -178,7 +178,7 @@
         "solver-numerics": [
           "radia"
         ],
-        "sparsesolv": [
+        "ams": [
           "radia"
         ],
         "repo-contracts": [
@@ -524,12 +524,6 @@
       ]
     },
     {
-      "pattern": "validation_test/ic_cuda/**",
-      "owners": [
-        "radia-simulink"
-      ]
-    },
-    {
       "pattern": "validation_test/fmm_cuda/**",
       "owners": [
         "radia-simulink"
@@ -650,7 +644,7 @@
       ]
     },
     {
-      "pattern": "tests/test_sparsesolv_ci_contract.py",
+      "pattern": "tests/test_ams_ci_contract.py",
       "owners": [
         "repo"
       ]
@@ -926,7 +920,7 @@
       ]
     },
     {
-      "pattern": ".github/workflows/sparsesolv.yml",
+      "pattern": ".github/workflows/ams.yml",
       "owners": [
         "radia"
       ]
@@ -943,7 +937,7 @@
         "kind": "shared_build",
         "detail": "Root configuration; content-diff selection among owners, unknown means all."
       },
-      "selection": "content_diff:tools/sparsesolv_ci_impact.py"
+      "selection": "content_diff:tools/ams_ci_impact.py"
     },
     {
       "pattern": "Build.ps1",
@@ -957,7 +951,7 @@
         "kind": "shared_build",
         "detail": "Root configuration; content-diff selection among owners, unknown means all."
       },
-      "selection": "content_diff:tools/sparsesolv_ci_impact.py"
+      "selection": "content_diff:tools/ams_ci_impact.py"
     },
     {
       "pattern": "pyproject.toml",
@@ -971,7 +965,7 @@
         "kind": "shared_build",
         "detail": "Root configuration; content-diff selection among owners, unknown means all."
       },
-      "selection": "content_diff:tools/sparsesolv_ci_impact.py"
+      "selection": "content_diff:tools/ams_ci_impact.py"
     },
     {
       "pattern": "MANIFEST.in",
@@ -985,7 +979,7 @@
         "kind": "shared_build",
         "detail": "Root configuration; content-diff selection among owners, unknown means all."
       },
-      "selection": "content_diff:tools/sparsesolv_ci_impact.py"
+      "selection": "content_diff:tools/ams_ci_impact.py"
     },
     {
       "pattern": "tests/test_tier_manifest.json",
@@ -999,7 +993,7 @@
         "kind": "shared_build",
         "detail": "Root configuration; content-diff selection among owners, unknown means all."
       },
-      "selection": "content_diff:tools/sparsesolv_ci_impact.py"
+      "selection": "content_diff:tools/ams_ci_impact.py"
     },
     {
       "pattern": "src/ext/HACApK/**",
@@ -1494,7 +1488,7 @@
       ]
     },
     {
-      "pattern": "tools/sparsesolv_ci_impact.py",
+      "pattern": "tools/ams_ci_impact.py",
       "owners": [
         "radia",
         "radia-simulink",
@@ -2959,7 +2953,7 @@
         "workflow_dispatch": {}
       },
       "selector_refs": [
-        "tools/sparsesolv_ci_impact.py:gpu_required_for_event"
+        "tools/ams_ci_impact.py:gpu_required_for_event"
       ],
       "markdown_inputs": [],
       "content_diff_active": [],
@@ -3048,7 +3042,7 @@
       },
       "selector_refs": [
         "tools/run_test_tier.py",
-        "tools/sparsesolv_ci_impact.py:required_for_event"
+        "tools/ams_ci_impact.py:required_for_event"
       ],
       "markdown_inputs": [
         "AGENTS.md",
@@ -3083,7 +3077,7 @@
             "src/lib/**",
             "src/ext/HACApK/**",
             "src/core/rad_blas.h",
-            "src/ext/sparsesolv/**",
+            "src/ext/ams/**",
             "src/radia.cpp",
             "tests/conftest.py",
             "tests/test_three_engine_agreement_gate.py",
@@ -3166,7 +3160,7 @@
             "tools/check_native_module_abi.py",
             "tools/verify_cpu_wheel.py",
             "tools/verify_radia_promotion.py",
-            "tools/sparsesolv_ci_impact.py",
+            "tools/ams_ci_impact.py",
             "tools/ci_runner_routing.py",
             "tools/ci_runner_routing.json",
             "tests/ci_routing/**",
@@ -3198,7 +3192,7 @@
             "src/lib/**",
             "src/ext/HACApK/**",
             "src/core/rad_blas.h",
-            "src/ext/sparsesolv/**",
+            "src/ext/ams/**",
             "src/radia.cpp",
             "tests/conftest.py",
             "tests/test_three_engine_agreement_gate.py",
@@ -3281,7 +3275,7 @@
             "tools/check_native_module_abi.py",
             "tools/verify_cpu_wheel.py",
             "tools/verify_radia_promotion.py",
-            "tools/sparsesolv_ci_impact.py",
+            "tools/ams_ci_impact.py",
             "tools/ci_runner_routing.py",
             "tools/ci_runner_routing.json",
             "tests/ci_routing/**",
@@ -3328,7 +3322,7 @@
         "workflow_dispatch": {}
       },
       "selector_refs": [
-        "tools/sparsesolv_ci_impact.py:required_for_event"
+        "tools/ams_ci_impact.py:required_for_event"
       ],
       "markdown_inputs": [
         "packages/radia-simulink/README.md"
@@ -3400,7 +3394,7 @@
       "selector_refs": [
         ".github/workflows/radia-mcp-matrix.yml:scope/classify",
         "packages/radia-mcp/tools/select_ci_tests.py",
-        "tools/sparsesolv_ci_impact.py:required_for_event"
+        "tools/ams_ci_impact.py:required_for_event"
       ],
       "markdown_inputs": [],
       "content_diff_active": [
@@ -3448,7 +3442,7 @@
             "pyproject.toml",
             "MANIFEST.in",
             "tests/test_tier_manifest.json",
-            "tools/sparsesolv_ci_impact.py",
+            "tools/ams_ci_impact.py",
             "tools/ci_distribution_contract.py",
             "tools/ci_distribution_manifest.json",
             "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py"
@@ -3484,7 +3478,7 @@
             "pyproject.toml",
             "MANIFEST.in",
             "tests/test_tier_manifest.json",
-            "tools/sparsesolv_ci_impact.py",
+            "tools/ams_ci_impact.py",
             "tools/ci_distribution_contract.py",
             "tools/ci_distribution_manifest.json",
             "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py"
@@ -3536,8 +3530,8 @@
       "content_diff_active": [],
       "required_paths": []
     },
-    "sparsesolv": {
-      "workflow": ".github/workflows/sparsesolv.yml",
+    "ams": {
+      "workflow": ".github/workflows/ams.yml",
       "owners": [
         "radia"
       ],
@@ -3555,8 +3549,8 @@
         }
       },
       "selector_refs": [
-        "tools/sparsesolv_ci_impact.py:native_required",
-        "tools/sparsesolv_ci_impact.py:required_for_event"
+        "tools/ams_ci_impact.py:native_required",
+        "tools/ams_ci_impact.py:required_for_event"
       ],
       "markdown_inputs": [],
       "content_diff_active": [
@@ -3585,12 +3579,12 @@
         "tests/test_tier_manifest.json",
         "tools/run_test_tier.py",
         "tools/native_build_provenance.ps1",
-        "tools/sparsesolv_ci_impact.py",
+        "tools/ams_ci_impact.py",
         "tools/ci_distribution_contract.py",
         "tools/ci_distribution_manifest.json",
         "tools/ci_tree_receipt.py",
         "tools/ci_ams_inputs.py",
-        ".github/workflows/sparsesolv.yml",
+        ".github/workflows/ams.yml",
         "tools/validation_source_gate.py",
         "tests/validation_gate/**",
         "validation_test/panels/fixtures/**"
@@ -3824,7 +3818,7 @@
             "tests/test_kelvin_mixed_omega.py",
             "tests/test_mixed_omega_review_fixes.py",
             "tests/test_c_type_p1_box_lane.py",
-            "src/ext/sparsesolv/**",
+            "src/ext/ams/**",
             "src/radia/__init__.py",
             "src/radia/_preconditioners.py",
             "CMakeLists.txt",
@@ -3833,9 +3827,9 @@
             "tools/native_build_provenance.ps1",
             "tests/test_native_build_provenance.py",
             "validation_test/test_native_build_dirty_source.py",
-            "tools/sparsesolv_ci_impact.py",
+            "tools/ams_ci_impact.py",
             "tools/ci_tree_receipt.py",
-            ".github/workflows/sparsesolv.yml",
+            ".github/workflows/ams.yml",
             "tools/validation_source_gate.py",
             "tests/validation_gate/**",
             "pyproject.toml",
@@ -3874,10 +3868,10 @@
             "**/Build.ps1",
             "packages/radia-mcp/src/radia_mcp/common/__init__.py",
             "packages/radia-mcp/src/radia_mcp/radia_ngsolve/air_gap.py",
-            "src/ext/sparsesolv/tests/test_ams_repeatability.py",
-            "src/ext/sparsesolv/tests/test_periodic_bddc_ams.py",
-            "src/ext/sparsesolv/tests/test_hermitian_iccg.py",
-            "src/ext/sparsesolv/tests/test_sparsesolv.py",
+            "src/ext/ams/tests/test_ams_repeatability.py",
+            "src/ext/ams/tests/test_periodic_bddc_ams.py",
+            "src/ext/ams/tests/test_ams.py",
+            "src/ext/ams/tests/test_hermitian_cg.py",
             "tests/fixtures/**",
             "tests/feec/test_hdiv_hex_nonconforming_touching_pair.py",
             "tests/feec/test_hdiv_jacobi_diagonal_fail_loud.py",
@@ -4160,7 +4154,7 @@
             "tests/test_kelvin_mixed_omega.py",
             "tests/test_mixed_omega_review_fixes.py",
             "tests/test_c_type_p1_box_lane.py",
-            "src/ext/sparsesolv/**",
+            "src/ext/ams/**",
             "src/radia/__init__.py",
             "src/radia/_preconditioners.py",
             "CMakeLists.txt",
@@ -4169,9 +4163,9 @@
             "tools/native_build_provenance.ps1",
             "tests/test_native_build_provenance.py",
             "validation_test/test_native_build_dirty_source.py",
-            "tools/sparsesolv_ci_impact.py",
+            "tools/ams_ci_impact.py",
             "tools/ci_tree_receipt.py",
-            ".github/workflows/sparsesolv.yml",
+            ".github/workflows/ams.yml",
             "tools/validation_source_gate.py",
             "tests/validation_gate/**",
             "pyproject.toml",
@@ -4210,10 +4204,10 @@
             "**/Build.ps1",
             "packages/radia-mcp/src/radia_mcp/common/__init__.py",
             "packages/radia-mcp/src/radia_mcp/radia_ngsolve/air_gap.py",
-            "src/ext/sparsesolv/tests/test_ams_repeatability.py",
-            "src/ext/sparsesolv/tests/test_periodic_bddc_ams.py",
-            "src/ext/sparsesolv/tests/test_hermitian_iccg.py",
-            "src/ext/sparsesolv/tests/test_sparsesolv.py",
+            "src/ext/ams/tests/test_ams_repeatability.py",
+            "src/ext/ams/tests/test_periodic_bddc_ams.py",
+            "src/ext/ams/tests/test_ams.py",
+            "src/ext/ams/tests/test_hermitian_cg.py",
             "tests/fixtures/**",
             "tests/feec/test_hdiv_hex_nonconforming_touching_pair.py",
             "tests/feec/test_hdiv_jacobi_diagonal_fail_loud.py",

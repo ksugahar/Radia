@@ -2,7 +2,7 @@
 
 Ordered rules replace parent ownership, never union it. Workflow projections
 describe current behavior; migration exceptions describe debt, not ownership.
-Existing sparsesolv and MCP selectors remain the execution authority in PR1.
+Existing ams and MCP selectors remain the execution authority in PR1.
 """
 from __future__ import annotations
 
@@ -100,16 +100,16 @@ def validate_schema(manifest):
             reason = rule.get("reason", {})
             if reason.get("kind") not in KINDS or not reason.get("detail", "").strip():
                 raise ValueError(f"shared reason required: {pattern}")
-            if rule.get("selection") not in ("all_owners", "content_diff", "content_diff:tools/sparsesolv_ci_impact.py"):
+            if rule.get("selection") not in ("all_owners", "content_diff", "content_diff:tools/ams_ci_impact.py"):
                 raise ValueError(f"shared selection required: {pattern}")
         elif "reason" in rule or "selection" in rule:
             raise ValueError(f"unshared path carries shared metadata: {pattern}")
     for path in ROOT_CONFIGS:
         rule = owner_rule(manifest, path)
-        if set(rule["owners"]) != set(DISTRIBUTIONS) or rule.get("selection") != "content_diff:tools/sparsesolv_ci_impact.py":
+        if set(rule["owners"]) != set(DISTRIBUTIONS) or rule.get("selection") != "content_diff:tools/ams_ci_impact.py":
             raise ValueError(f"root content-diff contract missing: {path}")
     routing = manifest["root_content_diff"]
-    if routing.get("router") != "tools/sparsesolv_ci_impact.py" or routing.get("unknown") != "all_owners":
+    if routing.get("router") != "tools/ams_ci_impact.py" or routing.get("unknown") != "all_owners":
         raise ValueError("unknown root router/fallback")
     attribution = routing["attribution"]
     if set(attribution) != set(ROOT_CONFIGS):
@@ -185,7 +185,7 @@ def issues(manifest, files):
             owners = owner_rule(manifest, path)["owners"]
             triggered = any(selected(path, event) for event in branch_events)
             if triggered and lane["scope"] != "repository_contract" and not set(owners).intersection(lane["owners"]):
-                if not (name == "sparsesolv" and numerical_environment_input(path)):
+                if not (name == "ams" and numerical_environment_input(path)):
                     result.add((name, "foreign_trigger", path))
             if triggered and lane["native"] and path.endswith(".md") and path not in lane["markdown_inputs"]:
                 result.add((name, "markdown_native", path))

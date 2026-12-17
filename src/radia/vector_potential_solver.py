@@ -270,7 +270,7 @@ def _coercive_bh_law(B_values, H_values):
     }
 
 def _require_inactive_ams_task_manager():
-    from radia.sparsesolv_ngsolve import TaskManagerActive
+    from radia.ams import TaskManagerActive
 
     if TaskManagerActive():
         raise RuntimeError("Native AMS setup and update require an inactive TaskManager")
@@ -735,7 +735,7 @@ class VectorPotentialSolver:
         if solver == 'ams':
             _require_inactive_ams_task_manager()
 
-        from radia.sparsesolv_ngsolve import TaskManagerActive
+        from radia.ams import TaskManagerActive
 
         with task_manager():
             active = TaskManagerActive()
@@ -962,7 +962,7 @@ class VectorPotentialSolver:
         The element flux is constant per element and the reluctivity the
         exact inverse of the shared PCHIP law; see the module for the Jacobian,
         the linear solvers (``linear_solver='ams'`` beta-zero by default,
-        ``'iccg'``, ``'direct'``) and the stopping rule (``newton_tolerance``,
+        ``'direct'``) and the stopping rule (``newton_tolerance``,
         optional ``field_tolerance``). Further keywords go to that function.
 
         Requires ``order=1`` and no Kelvin region, and must be called
@@ -1829,7 +1829,7 @@ class VectorPotentialSolver:
             Magnetostatic: eps (gauge regularization).
             Eddy current: eps * nu + omega * sigma.
         """
-        import radia.sparsesolv_ngsolve as ssn
+        import radia.ams as ams
 
         _require_inactive_ams_task_manager()
         opts = self._ams_options
@@ -1862,7 +1862,7 @@ class VectorPotentialSolver:
         coord_y = [float(point[1]) for point in coordinates]
         coord_z = [float(point[2]) for point in coordinates]
 
-        return ssn.HypreBasedAMSPreconditioner(
+        return ams.AMSPreconditioner(
             mat=a_mat,
             grad_mat=G_mat,
             freedofs=fes.FreeDofs(),
@@ -1891,12 +1891,12 @@ class VectorPotentialSolver:
         if int(self.order) != 1:
             return 'bddc'
         try:
-            import radia.sparsesolv_ngsolve as ssn
-            if hasattr(ssn, 'HypreBasedAMSPreconditioner'):
+            import radia.ams as ams
+            if hasattr(ams, 'AMSPreconditioner'):
                 return 'ams'
             return 'bddc'
-        except ImportError:
-            return 'bddc'
+        except ImportError as exc:
+            raise ImportError('Automatic solver selection requires radia.ams') from exc
 
     def _resolve_gauge_epsilons(self, eps, kelvin_eps):
         """Validate physical/Kelvin dimensionless gauge coefficients."""

@@ -38,9 +38,9 @@
 #include <sparsecholesky.hpp>
 #include "radia_mex_sparse_symmetry.h"
 #include <symbolicintegrator.hpp>
-// Shared SparseSolv types must preserve BaseMatrix scalar-type metadata.
-#include <sparsesolv/preconditioners/complex_compact_ams.hpp>
-#include <sparsesolv/ngsolve/sparsesolv_solvers.hpp>
+// Shared Radia AMS types must preserve BaseMatrix scalar-type metadata.
+#include <ams/preconditioners/complex_compact_ams.hpp>
+#include <ams/ngsolve/ams_solvers.hpp>
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -66,7 +66,7 @@
 #include <filesystem>
 #include <iterator>
 
-// MEX owns the typed handles. NGSolve and SparseSolv own the native objects
+// MEX owns the typed handles. NGSolve and Radia AMS own the native objects
 // and numerical operations behind those handles.
 int shared_cpu_threads();
 extern "C" {
@@ -788,7 +788,7 @@ std::string VolPath(const mxArray* value)
 // Keep the family implementations in one translation unit so they share
 // the existing typed registries and compile the SDK headers once.
 #include "ngsolve_assembly.inc"
-#include "sparsesolv_commands.inc"
+#include "ams_commands.inc"
 #include "ngsolve_coefficients.inc"
 #include "radia_object_commands.inc"
 #include "ngsolve_fields.inc"

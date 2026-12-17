@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 TOOLS = Path(__file__).resolve().parents[1] / "tools"
-spec = importlib.util.spec_from_file_location("gpu_impact", TOOLS / "sparsesolv_ci_impact.py")
+spec = importlib.util.spec_from_file_location("gpu_impact", TOOLS / "ams_ci_impact.py")
 impact = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(impact)
 

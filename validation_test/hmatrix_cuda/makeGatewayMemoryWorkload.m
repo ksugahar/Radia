@@ -9,16 +9,6 @@ switch kind
             'rhs',gpuArray(data.sparse_b),'inverse',gpuArray(1./diag(data.sparse_A)), ...
             'matrix',data.sparse_A,'expected',data.sparse_expected);
         action=@()csrStep(f);
-    case 'ic'
-        data=load(fullfile(inputsDir,'ic-reference.mat'));f=struct('op',csr(data.sparse_A), ...
-            'rhs',gpuArray(data.sparse_b),'matrix',data.sparse_A,'expected',data.sparse_expected);
-        action=@()icStep(f);
-    case 'ic-harness'
-        % Exact original validation path, including file IO and rejection tests.
-        action=@()validate_ic(fullfile(inputsDir,'ic-reference.mat'), ...
-            fileparts(which('radia_cuda_ic')),fileparts(fileparts(fileparts(which('radia.gpu.ICContext')))), ...
-            fullfile(outputDir,'ic-harness-result.mat'));
-        description.temporary_owner='Original validation harness, exceptions and MAT-file IO; not a Simulink step';
     case 'field'
         f=load(fullfile(inputsDir,'field-reference.mat'));action=@()fieldStep(f);
     case 'fmm'
@@ -47,13 +37,6 @@ function csrStep(f)
 [x,info]=radia_cuda_csr_pcg(f.op.rowptr,f.op.columns,f.op.values,f.rhs,f.inverse,1e-12,1000);
 x=gather(x);assert(norm(x-f.expected)/norm(f.expected)<1e-11);
 assert(norm(f.matrix*x-gather(f.rhs))/norm(gather(f.rhs))<1e-11 && info.true_relative_residual<=1e-11);
-end
-function icStep(f)
-[h,~]=radia_cuda_ic('create',f.op,1.05);owner=onCleanup(@()radia_cuda_ic('release',h));
-[x,info]=radia_cuda_ic('solve',h,f.rhs,1e-12,1000);x=gather(x);
-assert(norm(x-f.expected)/norm(f.expected)<1e-10);
-assert(norm(f.matrix*x-gather(f.rhs))/norm(gather(f.rhs))<1e-10 && info.true_relative_residual<=1e-10);
-clear owner;assert(radia_cuda_ic('live_count')==0);
 end
 function fieldStep(f)
 empty=zeros(0,1);[h,~]=radia_cuda_field('create_cloud',f.sources,f.charge,empty,empty,empty,1,0.05);

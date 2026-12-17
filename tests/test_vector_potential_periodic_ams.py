@@ -83,7 +83,7 @@ def test_periodic_gradient_is_exact_and_edge_vertex_paired(kelvin_mesh):
 
 
 def test_periodic_kelvin_ams_matches_direct(kelvin_mesh):
-    pytest.importorskip("radia.sparsesolv_ngsolve")
+    pytest.importorskip("radia.ams")
     from ngsolve import InnerProduct, curl, dx
     from ngsolve.krylovspace import CGSolver
     from radia.kelvin_source import KelvinReluctivityFactor
@@ -127,7 +127,7 @@ def test_linear_ams_enters_caller_context_after_setup(kelvin_mesh, monkeypatch):
     from contextlib import contextmanager
     import ngsolve.krylovspace as krylov
 
-    pytest.importorskip("radia.sparsesolv_ngsolve")
+    pytest.importorskip("radia.ams")
     solver = _solver(kelvin_mesh)
     solver.SetSourceCoefficientFunction(ng.CF((0, 0, 0.2)))
     events = []

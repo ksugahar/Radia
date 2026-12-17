@@ -145,10 +145,6 @@
       "status": "implemented_unverified"
     },
     {
-      "native_command": "cuda.ic",
-      "status": "implemented_unverified"
-    },
-    {
       "native_command": "cuda.ih",
       "status": "implemented_unverified"
     },
@@ -1617,19 +1613,11 @@
       "status": "implemented_unverified"
     },
     {
-      "native_command": "sparsesolv.ams",
+      "native_command": "ams.ams",
       "status": "implemented_unverified"
     },
     {
-      "native_command": "sparsesolv.cocr",
-      "status": "implemented_unverified"
-    },
-    {
-      "native_command": "sparsesolv.ic",
-      "status": "implemented_unverified"
-    },
-    {
-      "native_command": "sparsesolv.iccg",
+      "native_command": "ams.cocr",
       "status": "implemented_unverified"
     },
     {

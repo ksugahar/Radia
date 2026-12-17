@@ -84,7 +84,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
     ``MixedOmegaNewtonNotConverged`` carrying iteration diagnostics.
 
     On CPU, ``linear_solver="cg"`` uses AMG for the Newton tangent's SPD block.
-    The matching-trace form uses H1 AMG and the mixed form uses CompactAMG
+    The matching-trace form uses H1 AMG and the mixed form uses AMGPreconditioner
     after eliminating the matching trace constraints.
 
     ``Backend="gpu"`` with the condensed form and ``linear_solver="cg"`` builds each

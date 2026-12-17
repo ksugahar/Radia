@@ -19,7 +19,7 @@ MEMBERS = {
     "NOTICE",
     "THIRD_PARTY_NOTICES.md",
     "LICENSE-APACHE-2.0",
-    "LICENSE-SPARSESOLV",
+    "LICENSE-RADIA_AMS",
     "startWheelMatlabRuntime.m",
 }
 

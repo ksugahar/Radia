@@ -221,7 +221,7 @@ PUBLIC_RUNTIME_OPERATIONAL_REASONS = {
     'validation_test/induction_heating/beak_sibc_validity_map.py': 'Executable validation admission/scratch routing; phase 2, result metadata is sanitized.',
     'validation_test/induction_heating/prepare_ih_axisym_mex.py': 'Executable validation admission/scratch routing; phase 2, result metadata is sanitized.',
     'validation_test/induction_heating/team36_axisymmetric/run_radia_ih.py': 'Executable validation admission/scratch routing; phase 2, result metadata is sanitized.',
-    'validation_test/ngsolve_matlab_parity/run_sparsesolv_parity.py': 'Executable validation admission/scratch routing; phase 2, result metadata is sanitized.',
+    'validation_test/ngsolve_matlab_parity/run_ams_parity.py': 'Executable validation admission/scratch routing; phase 2, result metadata is sanitized.',
     'validation_test/optimization/validate_matlab_adjoint_quality.m': 'Executable validation admission/scratch routing; phase 2, result metadata is sanitized.',
     'validation_test/optimization/validate_rlc_resonance_simulink.m': 'Executable validation admission/scratch routing; phase 2, result metadata is sanitized.',
     'validation_test/panels/build_test_motor_mesh.py': 'Executable validation admission/scratch routing; phase 2, result metadata is sanitized.',
@@ -241,7 +241,7 @@ PUBLIC_RUNTIME_OPERATIONAL_REASONS = {
     'validation_test/radia_mcp/generate_field_study_production_artifacts.py': 'Executable validation admission/scratch routing; phase 2, result metadata is sanitized.',
     'validation_test/radia_mcp/test_vol2d_postprocess.py': 'Executable validation admission/scratch routing; phase 2, result metadata is sanitized.',
     'validation_test/radia_mcp/test_vol2d_scalar.py': 'Executable validation admission/scratch routing; phase 2, result metadata is sanitized.',
-    'validation_test/sparsesolv/hiruma/bench_compact_ams.py': 'Executable validation admission/scratch routing; phase 2, result metadata is sanitized.',
+    'validation_test/ams/hiruma/bench_compact_ams.py': 'Executable validation admission/scratch routing; phase 2, result metadata is sanitized.',
     'validation_test/vim_coupled/validate_curved_hex_bdm2_cubit.py': 'Executable validation admission/scratch routing; phase 2, result metadata is sanitized.',
     'validation_test/vim_coupled/validate_magnetic_conductor_disk.py': 'Executable validation admission/scratch routing; phase 2, result metadata is sanitized.',
 }

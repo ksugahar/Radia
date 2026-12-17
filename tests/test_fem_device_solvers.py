@@ -168,7 +168,7 @@ def _csr(matrix):
 def test_ams_transfers_equal_the_cpu_tables_on_identical_inputs(route):
     # The oracles are the gradient and interpolation tables of the CPU route and the VectorH1 to HCurl table
     # of NGSolve. Only the probes cross. Spaces of different extents keep the three directions apart.
-    import radia.sparsesolv_ngsolve as ssn
+    import radia.ams as ams
     import scipy.sparse as sp
     from netgen.occ import Box, OCCGeometry, Pnt
 
@@ -177,7 +177,7 @@ def test_ams_transfers_equal_the_cpu_tables_on_identical_inputs(route):
     coefficients = route.Coefficients(stiff=1.0, mass=10.0, stiff_aux=1.0, mass_aux=10.0)
     system = route.DeviceSystem(fes, coefficients)
     system.Setup("ams")
-    tables = route._cpu_ams(fes, coefficients, (0, 0, 0), ssn, fes.ndof)._accelerator_snapshot()["spaces"]
+    tables = route._cpu_ams(fes, coefficients, (0, 0, 0), ams, fes.ndof)._accelerator_snapshot()["spaces"]
     assert len(tables) == 4, f"{len(tables)} CPU spaces, expected the gradient and three interpolations"
     gradient = _csr(ng.HCurl(mesh, order=1, nograds=True).CreateGradient()[0])
     vector_table = _csr(ng.ConvertOperator(ng.VectorH1(mesh, order=1), ng.HCurl(mesh, order=1, nograds=True)))

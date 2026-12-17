@@ -173,11 +173,11 @@
     "validation_test/feec/check_wedge_charge_pullback.py": [
       "tests/test_wedge_charge_pullback_contract.py"
     ],
-    "packages/radia-simulink/matlab/+radia/+sparsesolv/": [
-      "tests/test_sparsesolv_matlab_contract.py"
+    "packages/radia-simulink/matlab/+radia/+ams/": [
+      "tests/test_ams_matlab_contract.py"
     ],
     "packages/radia-simulink/matlab/python_api_parity_manifest.json": [
-      "tests/test_sparsesolv_matlab_contract.py",
+      "tests/test_ams_matlab_contract.py",
       "tests/test_matlab_python_parity_manifest.py"
     ],
     "packages/radia-simulink/matlab/+radia/+python/": [
@@ -199,8 +199,8 @@
     "validation_test/accelerator/beam_transfer_benchmark_case.json": [
       "tests/test_beam_transfer_mex_pybind_validation.py"
     ],
-    ".github/workflows/sparsesolv.yml": [
-      "tests/test_sparsesolv_ci_contract.py"
+    ".github/workflows/ams.yml": [
+      "tests/test_ams_ci_contract.py"
     ],
     "tools/release_quad.py": [
       "tests/test_release_quad_state.py",
@@ -219,8 +219,8 @@
     "tools/run_test_tier.py": [
       "tests/test_run_test_tier.py"
     ],
-    "tools/sparsesolv_ci_impact.py": [
-      "tests/test_sparsesolv_ci_contract.py"
+    "tools/ams_ci_impact.py": [
+      "tests/test_ams_ci_contract.py"
     ],
     "src/radia/patch_recovery.py": [
       "tests/test_patch_recovery.py"
@@ -276,13 +276,13 @@
     "tests/fixtures/esim_slab_A25_cf77cd6e0.json": [
       "tests/test_esim_finite_slab_regression.py"
     ],
-    "src/ext/sparsesolv/include/sparsesolv/preconditioners/compact_ams.hpp": [
+    "src/ext/ams/include/ams/preconditioners/compact_ams.hpp": [
       "tests/test_ih_ams_f1_surrogate.py"
     ],
-    "src/ext/sparsesolv/include/sparsesolv/preconditioners/complex_compact_ams.hpp": [
+    "src/ext/ams/include/ams/preconditioners/complex_compact_ams.hpp": [
       "tests/test_ih_ams_f1_surrogate.py"
     ],
-    "src/ext/sparsesolv/include/sparsesolv/ngsolve/ams_wirebasket.hpp": [
+    "src/ext/ams/include/ams/ngsolve/ams_wirebasket.hpp": [
       "tests/test_ih_ams_f1_surrogate.py"
     ],
     "tests/fixtures/ih_f1_m2_p1_5_3_3.json": [
@@ -343,7 +343,7 @@
       "tests/test_radia_gpu_contract.py",
       "tests/test_gpu_sparse_entry.py"
     ],
-    "src/ext/sparsesolv/include/sparsesolv/ngsolve/sparsesolv_python_export.hpp": [
+    "src/ext/ams/include/ams/ngsolve/ams_python_export.hpp": [
       "tests/test_radia_gpu_contract.py",
       "tests/test_gpu_sparse_entry.py"
     ],
@@ -571,10 +571,10 @@
         "tests/test_ngsolve_2608_compatibility.py",
         "tests/test_hdiv_family_dimensions.py",
         "tests/test_vim_api_names.py",
-        "src/ext/sparsesolv/tests/test_sparsesolv.py",
-        "src/ext/sparsesolv/tests/test_hermitian_iccg.py",
-        "src/ext/sparsesolv/tests/test_ams_repeatability.py",
-        "src/ext/sparsesolv/tests/test_periodic_bddc_ams.py",
+        "src/ext/ams/tests/test_ams.py",
+        "src/ext/ams/tests/test_hermitian_cg.py",
+        "src/ext/ams/tests/test_ams_repeatability.py",
+        "src/ext/ams/tests/test_periodic_bddc_ams.py",
         "tests/test_ams_internal_setup_parallel.py"
       ]
     },
@@ -906,7 +906,7 @@
         "tests/test_solver_config_contract.py",
         "tests/test_source_batch_interpolation.py",
         "tests/test_source_free_region.py",
-        "tests/test_sparsesolv_hiruma_benchmark_policy.py",
+        "tests/test_ams_hiruma_benchmark_policy.py",
         "tests/test_static_electromagnet_three_engine_contract.py",
         "tests/test_step_to_peec_inductance.py",
         "tests/test_streamfunction_sheet_chain.py",
@@ -1065,14 +1065,14 @@
         "tests/test_solve_cache_structure.py"
       ]
     },
-    "sparsesolv": {
+    "ams": {
       "description": "Required native AMS, AMG and Krylov solver regressions.",
       "max_elapsed_seconds": 120,
       "paths": [
-        "src/ext/sparsesolv/tests/test_sparsesolv.py",
-        "src/ext/sparsesolv/tests/test_hermitian_iccg.py",
-        "src/ext/sparsesolv/tests/test_ams_repeatability.py",
-        "src/ext/sparsesolv/tests/test_periodic_bddc_ams.py",
+        "src/ext/ams/tests/test_ams.py",
+        "src/ext/ams/tests/test_hermitian_cg.py",
+        "src/ext/ams/tests/test_ams_repeatability.py",
+        "src/ext/ams/tests/test_periodic_bddc_ams.py",
         "tests/test_ams_internal_setup_parallel.py"
       ]
     },
@@ -1089,7 +1089,7 @@
         "tests/test_matlab_python_parity_manifest.py",
         "tests/test_ci_preflight_scope.py",
         "tests/test_simulink_release_package.py",
-        "tests/test_sparsesolv_matlab_contract.py",
+        "tests/test_ams_matlab_contract.py",
         "tests/test_beam_transfer_mex_pybind_validation.py",
         "tests/test_privacy_source_contract.py",
         "tests/test_audit_taskmanager.py",
@@ -1213,7 +1213,7 @@
         "tests/policy/test_validation_execution_receipt.py",
         "tests/policy/test_workflow_native_exit.py",
         "tests/policy/test_workflow_owner_scope.py",
-        "tests/test_sparsesolv_ci_contract.py"
+        "tests/test_ams_ci_contract.py"
       ]
     }
   }

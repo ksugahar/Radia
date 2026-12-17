@@ -27,7 +27,7 @@ def main():
         from build_resident_amg_python import build
         build(package, args.out.resolve(), admission)
         return
-    sources = [package / 'native/radia_cuda_csr_pcg.cu', package / 'native/radia_cuda_ic.cu']
+    sources = [package / 'native/radia_cuda_csr_pcg.cu']
     source_inputs = sources + [root/'packages/radia-gpu/native/csr_pcg_host.hpp',root/'packages/radia-gpu/native/csr_pcg_cuda.cuh']
     if args.python_bindings:
         source_inputs += [root/'packages/radia-gpu/native/ams_amg_kernels.cuh',root/'packages/radia-gpu/native/csr_pcg_python.cpp',root/'packages/radia-gpu/native/csr_pcg_python_cuda.cu',Path(__file__).with_name('build_csr_python.py'),Path(__file__).with_name('native_source_paths.py')]
@@ -41,8 +41,7 @@ def main():
         config,toolchain=configure_engine(eng)
         targets = 'NVCCFLAGS=-gencode=arch=compute_80,code=sm_80 -gencode=arch=compute_80,code=compute_80'
         for source in sources:
-            libraries = ['-lcusparse','-lcublas'] if source.stem == 'radia_cuda_ic' else []
-            eng.mexcuda('-v', '-f', str(config), targets, *libraries, '-outdir', str(out), str(source), nargout=0)
+            eng.mexcuda('-v', '-f', str(config), targets, '-outdir', str(out), str(source), nargout=0)
         python_receipt=None
         if args.python_bindings:
             from build_csr_python import build_python_binding

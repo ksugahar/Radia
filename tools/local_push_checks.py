@@ -15,12 +15,12 @@ import time
 # policy tests alone, so the former fixed 180 s limit failed healthy pushes.
 COMMAND_BUDGETS_S = {'policy_lint': 600, 'compact_tests': 1500}
 
-COMPACT_TESTS = ['tests/policy', 'tests/test_ci_execution_policy.py', 'tests/test_sparsesolv_ci_contract.py']
+COMPACT_TESTS = ['tests/policy', 'tests/test_ci_execution_policy.py', 'tests/test_ams_ci_contract.py']
 SIMULINK_COMPACT = ('tests/test_simulink_release_package.py',
                     'tests/test_matlab_python_parity_manifest.py')
 GPU_COMPACT = ('tests/test_python_gpu_distribution.py', 'tests/test_radia_gpu_contract.py')
 MCP_PREFIX = 'packages/radia-mcp/'
-HEAVY_PROFILES = ('solver-numerics', 'solver-heavy', 'native-smoke', 'native-field', 'sparsesolv')
+HEAVY_PROFILES = ('solver-numerics', 'solver-heavy', 'native-smoke', 'native-field', 'ams')
 POLICY_INPUTS = {'tools/policy_lint.py', 'tools/check_public_names.py'}
 NATIVE_TEST_IMPORTS = {'radia', 'ngsolve', 'netgen', 'cubit', '_radia_pybind'}
 # This harness runs real native collection in a child pytest process.
@@ -206,7 +206,7 @@ def plan(root, base, candidate):
     actual = git(root, 'rev-parse', 'HEAD')
     if actual != candidate or git(root, 'status', '--porcelain', '--untracked-files=no'):
         raise ValueError('local push checks require a clean tracked checkout at exact candidate SHA')
-    impact = load(root / 'tools/sparsesolv_ci_impact.py', 'local_impact')
+    impact = load(root / 'tools/ams_ci_impact.py', 'local_impact')
     try:
         git(root, 'cat-file', '-e', f'{base}^{{commit}}')
         raw = git(root, 'diff', '--name-status', '-z', '-M', base, candidate)
@@ -352,7 +352,7 @@ def run(root, base, candidate):
         tier = load(root / 'tools/run_test_tier.py', 'local_policy_tier')
         repository_tests, _ = tier.load_profile('repo-contracts')
         tests = [test for test in tests if test not in repository_tests
-                 and not test.startswith('tests/policy') and test != 'tests/test_sparsesolv_ci_contract.py']
+                 and not test.startswith('tests/policy') and test != 'tests/test_ams_ci_contract.py']
     else:
         commands = [('policy_lint', lint, root, env, lint_input)]
     if tests:

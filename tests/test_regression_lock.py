@@ -17,7 +17,10 @@ def baseline(tmp_path, monkeypatch):
     source.mkdir()
     subprocess.run(["git", "init", "-q", str(source)], check=True)
     (source / "tracked.txt").write_text("synthetic source\n", encoding="utf-8")
-    subprocess.run(["git", "add", "tracked.txt"], cwd=source, check=True)
+    generator = source / "tools" / "regression_lock.py"
+    generator.parent.mkdir()
+    generator.write_bytes(Path(lock.__file__).read_bytes())
+    subprocess.run(["git", "add", "tracked.txt", "tools/regression_lock.py"], cwd=source, check=True)
     subprocess.run(["git", "-c", "user.name=Synthetic", "-c", "user.email=synthetic@example.invalid",
                     "commit", "-qm", "Synthetic source"], cwd=source, check=True)
     monkeypatch.setattr(lock, "SOURCE_ROOT", source)
@@ -128,9 +131,9 @@ def test_explicit_cli_writes_proposal_only(baseline, tmp_path):
     path, record = baseline
     actual = tmp_path / "actual.json"; actual.write_text('{"field":[2.1,0.0]}', encoding="utf-8")
     conditions = tmp_path / "conditions.json"; conditions.write_text(json.dumps(record["conditions"]), encoding="utf-8")
-    command = [sys.executable, str(Path(__file__).resolve().parents[1] / "tools/regression_lock.py"), "propose",
+    command = [sys.executable, str(lock.SOURCE_ROOT / "tools" / "regression_lock.py"), "propose",
         "--baseline", str(path), "--actual", str(actual), "--conditions", str(conditions),
-        "--source-sha", subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=Path(__file__).resolve().parents[1], text=True, encoding="utf-8").strip(), "--runtime-s", "0.4", "--reason", "Synthetic CLI exercise", "--out", str(tmp_path / "proposal")]
+        "--source-sha", record["source_sha"], "--runtime-s", "0.4", "--reason", "Synthetic CLI exercise", "--out", str(tmp_path / "proposal")]
     result = subprocess.run(command, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     assert (tmp_path / "proposal/proposal.json").is_file()

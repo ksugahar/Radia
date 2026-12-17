@@ -7,7 +7,7 @@ Third-party code and separately licensed assets retain their own terms.
 Components:
 - RADIA core: LicenseRef-ESRF-Radia; original text below.
 - HACApK: MIT; original text below.
-- sparseSolv: MPL-2.0; full text in src/ext/sparsesolv/LICENSE.
+- sparseSolv: MPL-2.0; full text in src/ext/ams/LICENSE.
   Its file-level obligations remain applicable.
 
 RADIA CORE (SPDX: LicenseRef-ESRF-Radia)

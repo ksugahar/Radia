@@ -3,7 +3,7 @@ include LICENSE
 include LICENSE-APACHE-2.0
 include NOTICE
 include THIRD_PARTY_NOTICES.md
-include src/ext/sparsesolv/LICENSE
+include src/ext/ams/LICENSE
 include COPYRIGHT.txt
 
 # Include documentation
@@ -37,6 +37,7 @@ prune examples
 
 # Match wheel exclusions: stale local binaries are not source-release inputs.
 recursive-exclude src/radia _equation*.pyd _equation*.so _equation*.dylib
+recursive-exclude src/radia sparsesolv_ngsolve*.pyd* sparsesolv_ngsolve*.so* sparsesolv_ngsolve*.dylib
 prune src/radia/equation
 recursive-exclude src/radia *.locked-old.pyd *.lockedold.pyd *.pre_*.pyd *.backup*.pyd
 

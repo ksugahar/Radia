@@ -27,7 +27,7 @@
   ],
   "binary_extensions": [
     {
-      "python": "sparsesolv_ngsolve.pyd",
+      "python": "ams.pyd",
       "classification": "cpu-python-only",
       "matlab": []
     },
@@ -50,7 +50,7 @@
   "gpu_features": [
     {
       "id": "csr-pcg",
-      "scope": "FP64 CSR Jacobi-preconditioned CG; caller assembles the system. This does not certify AMS, ICCG or HDiv-MMM.",
+      "scope": "FP64 CSR Jacobi-preconditioned CG; caller assembles the system. This does not certify AMS or HDiv-MMM.",
       "source": "packages/radia-simulink/native/radia_cuda_csr_pcg.cu",
       "matlab": "packages/radia-simulink/matlab/+radia/+gpu/csrPCG.m",
       "validation": "validation_test/radia_simulink/results/transfer-54a577e7f.json",
@@ -72,15 +72,6 @@
       "matlab": "packages/radia-simulink/matlab/+radia/+gpu/HCurlSystem.m",
       "validation": "validation_test/ams_cuda/shipped_oracle.py",
       "cpu_reference": "Independent Python NGSolve sparsecholesky linear solution and operator true residual; nonlinear candidate independently checked with NGSolve Newton/AMS",
-      "cpu_fallback": false
-    },
-    {
-      "id": "reusable-gpu-ic0",
-      "scope": "Experimental real FP64 natural-order fixed-shift IC(0)-PCG and affine linear HCurl matrix/factor reuse; explicit free-mask constraints. Formal performance is pending. The CUDA MEX route is paused until an affordable GPU host exists. No GPU host is assigned.",
-      "source": "packages/radia-simulink/native/radia_cuda_ic.cu",
-      "matlab": "packages/radia-simulink/matlab/+radia/+gpu/HCurlICSystem.m",
-      "validation": "validation_test/ic_cuda/validate_ic.m",
-      "cpu_reference": "Independent Python NGSolve sparsecholesky/IC and NumPy original-equation references; CPU execution remains Python only",
       "cpu_fallback": false
     },
     {

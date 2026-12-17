@@ -13,7 +13,7 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location('ams_projection', ROOT / 'tools/sparsesolv_ci_impact.py')
+spec = importlib.util.spec_from_file_location('ams_projection', ROOT / 'tools/ams_ci_impact.py')
 impact = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(impact)
 TIER = 'tests/test_tier_manifest.json'
@@ -58,7 +58,7 @@ def decide(blobs, data, event='pull_request', extra=None):
             ref, path = args[1].split(':', 1)
             return blobs[path][0 if ref == 'base' else 1]
         raise AssertionError(args)
-    return impact.required_for_event('sparsesolv', event,
+    return impact.required_for_event('ams', event,
         {'before': 'base', 'pull_request': {'base': {'sha': 'base'}}}, git, data)[0]
 
 
@@ -72,14 +72,14 @@ def test_records_rules_and_unrelated_profile_data_do_not_start_pr_ams():
 @pytest.mark.parametrize('extra', [
     'src/radia/new_solver.py', 'src/core/new_header.h', 'Build.ps1',
     'CMakeLists.txt', 'cmake/toolchain.cmake', 'tests/fixtures/new.vol',
-    'tools/ci_ams_inputs.py', '.github/workflows/sparsesolv.yml',
+    'tools/ci_ams_inputs.py', '.github/workflows/ams.yml',
 ])
 def test_data_exemptions_never_hide_mixed_numeric_build_or_gate_changes(extra):
     blobs, data = documents()
     assert decide(blobs, data, extra=extra)
 
 
-@pytest.mark.parametrize('profile', ['sparsesolv', 'solver-numerics', 'solver-heavy', 'native-build-contracts'])
+@pytest.mark.parametrize('profile', ['ams', 'solver-numerics', 'solver-heavy', 'native-build-contracts'])
 @pytest.mark.parametrize('mutation', ['path', 'budget', 'ancestor'])
 def test_every_numerical_profile_and_ancestor_stays_an_execution_input(profile, mutation):
     blobs, data = documents()
@@ -124,7 +124,7 @@ def test_records_exemption_keeps_all_executable_projections_and_unknown_data_clo
     if mutation == 'native-rule':
         after['rules'].append({'pattern': 'src/new_solver/**', 'owners': ['radia']})
     elif mutation == 'lane':
-        after['lanes']['sparsesolv']['local_events']['pull_request']['paths'].append('src/new_solver/**')
+        after['lanes']['ams']['local_events']['pull_request']['paths'].append('src/new_solver/**')
     elif mutation == 'other-lane':
         events = after['lanes']['radia-simulink']['events']
         assert set(events) == {'workflow_dispatch'}
@@ -150,10 +150,10 @@ def test_bad_json_cannot_exempt_a_pr(path, value):
 
 
 def test_parent_admission_and_internal_case_plan_remain_separate():
-    workflow = yaml.load((ROOT / '.github/workflows/sparsesolv.yml').read_text(encoding='utf-8'), Loader=yaml.BaseLoader)
+    workflow = yaml.load((ROOT / '.github/workflows/ams.yml').read_text(encoding='utf-8'), Loader=yaml.BaseLoader)
     parent = [step['run'] for step in workflow['jobs']['ci-impact']['steps']
-              if 'tools/sparsesolv_ci_impact.py' in step.get('run', '')]
-    assert len(parent) == 1 and '--lane sparsesolv' in parent[0]
+              if 'tools/ams_ci_impact.py' in step.get('run', '')]
+    assert len(parent) == 1 and '--lane ams' in parent[0]
     internal = [step['run'] for step in workflow['jobs']['ams-regression']['steps']
                 if step.get('id') == 'native-impact']
     assert len(internal) == 1 and 'tools/ci_numerical_plan.py --github-event' in internal[0]
@@ -169,7 +169,7 @@ def test_a_numerical_consumer_of_metadata_prevents_its_exemption(tmp_path, monke
     (tmp_path / OWNERS).write_text(json.dumps(data), encoding='utf-8')
     (tmp_path / TIER).write_text(json.dumps({'profiles': {
         name: {'paths': ['tests/test_consumer.py']}
-        for name in ('sparsesolv', 'solver-numerics', 'solver-heavy', 'native-build-contracts')}}), encoding='utf-8')
+        for name in ('ams', 'solver-numerics', 'solver-heavy', 'native-build-contracts')}}), encoding='utf-8')
     (tmp_path / 'tests/test_consumer.py').write_text(
         "from pathlib import Path\nPath(" + repr(consumed) + ").read_text()\n", encoding='utf-8')
     monkeypatch.setattr(impact, 'ROOT', tmp_path)
@@ -226,7 +226,7 @@ def test_version_exemption_does_not_hide_a_numerical_pyproject_reader(tmp_path, 
     (tmp_path / OWNERS).write_text(json.dumps(data), encoding='utf-8')
     (tmp_path / TIER).write_text(json.dumps({'profiles': {
         name: {'paths': ['tests/test_consumer.py']} for name in
-        ('sparsesolv', 'solver-numerics', 'solver-heavy', 'native-build-contracts')}}), encoding='utf-8')
+        ('ams', 'solver-numerics', 'solver-heavy', 'native-build-contracts')}}), encoding='utf-8')
     (tmp_path / 'tests/test_consumer.py').write_text(
         "from pathlib import Path\nPath('pyproject.toml').read_text()\n", encoding='utf-8')
     before, after = '[project]\nversion="1"\n', '[project]\nversion="2"\n'

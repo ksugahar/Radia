@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-// Shared AMS/CompactAMG device primitives. No MATLAB or Python ABI.
+// Shared AMS/AMGPreconditioner device primitives. No MATLAB or Python ABI.
 // Include once per adapter namespace after CUDA headers. The AMS MEX also
 // includes these definitions in the device FEM namespace in the same TU.
 // Keep row reduction, smoothing, coarse factor and warp dependency order intact.

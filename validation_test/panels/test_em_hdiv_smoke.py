@@ -91,7 +91,7 @@ def test_hdiv_command_does_not_offer_fem_iteration_options():
 
 @pytest.mark.parametrize("name,value", [
     ("tol", "1e-9"), ("max_iter", 200), ("relax", "0.0"), ("newton", True),
-    ("solver", "iccg"), ("n_steps", 4),
+    ("solver", "bddc"), ("n_steps", 4),
 ])
 def test_hdiv_spec_rejects_an_explicit_fem_option(name, value):
     """A changed FEM option is an error for HDiv-VIM, never silently dropped."""

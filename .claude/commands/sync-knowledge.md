@@ -9,7 +9,7 @@ Synchronize knowledge across all documentation layers after code changes or new 
 3. **MCP knowledge** (`src/radia/mcp/`):
    - `radia/radia_knowledge.py`: Radia API, conventions, best practices
    - `ngsolve/ngsolve_knowledge.py`: NGSolve formulations, solver tips
-   - `ngsolve/sparsesolv_knowledge.py`: Compact AMS, COCR, IC usage
+   - `ngsolve/ams_knowledge.py`: Compact AMS, COCR, IC usage
    - `cubit/export_knowledge.py`: Cubit mesh export workflows
    - `cubit/rules.py`: Lint rules for deleted/deprecated APIs
 
