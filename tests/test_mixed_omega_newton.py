@@ -70,7 +70,7 @@ def test_newton_linear_law_agrees_with_linear_mixed_solver(case):
 
 
 @pytest.mark.parametrize("bonus,uses_simd", [(4, True), (5, False), (7, False)])
-def test_coil_source_keeps_newton_tangent_on_simd(case, monkeypatch, bonus, uses_simd):
+def test_coil_source_preserves_newton_quadrature(case, monkeypatch, bonus, uses_simd):
     """Guards: mixed Omega assembly samples the coil at the original energy points."""
     import radia
     from radia import vector_potential_solver
@@ -92,17 +92,18 @@ def test_coil_source_keeps_newton_tangent_on_simd(case, monkeypatch, bonus, uses
     if uses_simd:
         assert stats["tangent_assembly"] == "simd_quadrature_source"
         assert elapsed(scalar) == before_scalar
-        assert elapsed(simd) > before_simd
     else:
         assert stats["tangent_assembly"] == "scalar_field_coefficient"
-        assert elapsed(scalar) > before_scalar
     assert stats["tangent_quadrature_orders"] == {"ET.TET": bonus + 2}
 
-    # Reintroduce the original coefficient and let SymbolicEnergy pick its rule.
+    assert elapsed(simd) == before_simd
+    assert elapsed(scalar) == before_scalar
+
+    # Reintroduce the original coefficient and use the automatic rule.
     monkeypatch.setattr(vector_potential_solver, "_newton_source_at_quadrature",
                         lambda source, *args, **kwargs: (None, {}, {}))
     reference = run(case, **options)
-    assert elapsed(scalar) > before_scalar
+    assert elapsed(scalar) == before_scalar
     mesh = case[0]
     for point in [(0.5, 0.1, 0.2), (-0.5, 0.1, 0.2)]:
         np.testing.assert_allclose(cached["B_cf"](mesh(*point)),

@@ -726,7 +726,9 @@ class VectorPotentialSolver:
         from ngsolve import (GridFunction, BilinearForm,
                              SymbolicEnergy, InnerProduct, curl,
                              sqrt, Preconditioner, GetNumThreads)
+        from ngsolve import SymbolicBFI
         from ngsolve.krylovspace import CGSolver
+        from ._isotropic_newton import radial_hessian_form
 
         fes = self._make_hcurl_space(dirichlet)
         solver = self._select_solver(fes.ndof, solver)
@@ -769,9 +771,12 @@ class VectorPotentialSolver:
         if verbose:
             print(f"  HCurl DOFs: {fes.ndof}")
 
-        A = fes.TrialFunction()
+        A, V = fes.TnT()
+        sol = GridFunction(fes, name='A_newton')
+        sol.vec[:] = 0
 
         reaction = curl(A)
+        test_reaction = curl(V)
 
         # Physical materials
         all_mats = list(set(self.mesh.GetMaterials()))
@@ -783,6 +788,8 @@ class VectorPotentialSolver:
         a = BilinearForm(fes, symmetric=True)
 
         nu_0 = 1.0 / MU_0
+        tangent = BilinearForm(fes, symmetric=True)
+        curl_product = InnerProduct(reaction, test_reaction)
         reaction_squared = InnerProduct(reaction, reaction)
         # The vacuum source cross term cancels the source work in air.
         # The compactified exterior therefore needs only the reaction energy.
@@ -791,10 +798,18 @@ class VectorPotentialSolver:
                 nu_0 / 2 * reaction_squared,
                 definedon=self.mesh.Materials(mat),
                 bonus_intorder=bonus_intorder), fes, bonus_intorder)
+            tangent += _match_linear_form_quadrature(SymbolicBFI(
+                nu_0 * curl_product, definedon=self.mesh.Materials(mat),
+                bonus_intorder=bonus_intorder), fes, bonus_intorder)
         if self._kelvin_region:
             # Use the curl-curl quadrature of the linear exterior form.
             a += SymbolicEnergy(
                 self._build_nu_cf() / 2 * reaction_squared,
+                definedon=self.mesh.Materials(self._kelvin_region),
+                bonus_intorder=bonus_intorder)
+
+            tangent += SymbolicBFI(
+                self._build_nu_cf() * curl_product,
                 definedon=self.mesh.Materials(self._kelvin_region),
                 bonus_intorder=bonus_intorder)
 
@@ -805,14 +820,21 @@ class VectorPotentialSolver:
                     self._B_source_cf, fes, iron_mats, bonus_intorder)
                 total = source + reaction
                 magnitude = sqrt(InnerProduct(total, total) + 1e-12)
+                constitutive = radial_hessian_form(
+                    w_star, source + curl(sol), reaction, test_reaction, 1e-12)
                 for mat in iron_mats:
+                    region = self.mesh.Materials(mat)
+                    integrator = SymbolicBFI(constitutive, definedon=region,
+                                             bonus_intorder=bonus_intorder)
                     energy = SymbolicEnergy(
                         w_star(magnitude) - nu_0 * InnerProduct(source, reaction),
                         definedon=self.mesh.Materials(mat),
                         bonus_intorder=bonus_intorder)
                     for element_type, rule in rules.items():
                         energy.SetIntegrationRule(element_type, rule)
+                        integrator.SetIntegrationRule(element_type, rule)
                     a += energy
+                    tangent += integrator
 
         # Gauge regularization: eps * |A|^2 / 2
         eps, _ = self._resolve_gauge_epsilons(eps, None)
@@ -820,9 +842,9 @@ class VectorPotentialSolver:
         a += SymbolicEnergy(
             gauge_coeff / 2.0 * InnerProduct(A, A))
 
+        tangent += SymbolicBFI(gauge_coeff * InnerProduct(A, V))
+
         # Newton iteration with energy line search
-        sol = GridFunction(fes, name='A_newton')
-        sol.vec[:] = 0
 
         au = sol.vec.CreateVector()
         r = sol.vec.CreateVector()
@@ -832,10 +854,10 @@ class VectorPotentialSolver:
         pre_bddc = None
         with task_manager():
             if solver == 'bddc':
-                pre_bddc = Preconditioner(a, type='bddc',
+                pre_bddc = Preconditioner(tangent, type='bddc',
                                           inverse='sparsecholesky')
             elif solver == 'bddc_ams':
-                pre_bddc, _ = BDDCWithAMSCoarse(a, fes, self.mesh)
+                pre_bddc, _ = BDDCWithAMSCoarse(tangent, fes, self.mesh)
 
         converged = False
         ams = None
@@ -846,26 +868,26 @@ class VectorPotentialSolver:
             with task_manager():
                 E0 = a.Energy(sol.vec)
 
-                a.AssembleLinearization(sol.vec)
+                tangent.Assemble()
                 a.Apply(sol.vec, au)
                 r.data = -au
             row = {}
 
             if solver == 'ams':
                 ams, full_build_iterations, row = self._solve_nonlinear_ams_step(
-                    a.mat, fes, gauge_coeff, ams, full_build_iterations, history,
+                    tangent.mat, fes, gauge_coeff, ams, full_build_iterations, history,
                     r, w, 1e-10, task_manager)
             else:
                 with task_manager():
                     if solver in ('bddc', 'bddc_ams'):
                         if solver == 'bddc_ams':
                             CheckBDDCAMSApplication(pre_bddc.mat, r, free_dof_mask)
-                        inv = CGSolver(mat=a.mat, pre=pre_bddc.mat,
+                        inv = CGSolver(mat=tangent.mat, pre=pre_bddc.mat,
                                        maxiter=2000, tol=1e-12 if solver == 'bddc_ams' else 1e-10,
                                        printrates=False)
                         w.data = inv * r
                     else:
-                        inv = a.mat.Inverse(fes.FreeDofs(),
+                        inv = tangent.mat.Inverse(fes.FreeDofs(),
                                             inverse=DirectInverseType(solver))
                         w.data = inv * r
 
@@ -873,7 +895,7 @@ class VectorPotentialSolver:
             row.update(
                 iteration=it + 1,
                 linear_relative_residual=_linear_relative_residual(
-                    a.mat, r, w, free_dof_mask, f"vector-potential Newton step {it + 1}"),
+                    tangent.mat, r, w, free_dof_mask, f"vector-potential Newton step {it + 1}"),
                 newton_decrement=float(err),
             )
             history.append(row)

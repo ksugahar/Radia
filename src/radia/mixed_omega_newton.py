@@ -231,14 +231,30 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
                                bonus_intorder=material_bonus_intorder)
     for element_type, rule in rules.items():
         energy.SetIntegrationRule(element_type, rule)
-    tangent += energy
+    residual_form = tangent
+    residual_form += energy
+    if Backend == "cpu":
+        from ._isotropic_newton import radial_hessian_form
+
+        tangent = ng.BilinearForm(fes, symmetric=True)
+        for integrator in residual_form.integrators[:-1]:
+            tangent += integrator
+        state = energy_source - ng.grad(solution if condense_matching_trace else solution.components[1])
+        constitutive = radial_hessian_form(
+            coenergy_of, state, ng.grad(ut), ng.grad(vt), 1e-24,
+            isotropic_offset=mu0 * float(mu_r_initial))
+        integrator = ng.SymbolicBFI(constitutive, definedon=selector,
+                                    bonus_intorder=material_bonus_intorder)
+        for element_type, rule in rules.items():
+            integrator.SetIntegrationRule(element_type, rule)
+        tangent += integrator
     preconditioner = ng.Preconditioner(tangent, "local") if linear_solver == "cg" and Backend == "cpu" else None
     residual = rhs.CreateVector()
     trial = solution.vec.CreateVector()
     step = solution.vec.CreateVector()
 
     def evaluate(vector):
-        tangent.Apply(vector, residual)
+        residual_form.Apply(vector, residual)
         residual.data -= rhs
         value = float(np.linalg.norm(residual.FV().NumPy()[free]))
         if not math.isfinite(value):
@@ -293,7 +309,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
             else:
                 device.UpdateTangent()
         else:
-            tangent.AssembleLinearization(solution.vec)
+            tangent.Assemble()
         row["assembly_s"] = time.perf_counter() - t0
         t0 = time.perf_counter()
         if Backend == "gpu":

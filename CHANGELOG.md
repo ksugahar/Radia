@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Mixed Omega and reduced-A Newton assemble the closed-form isotropic magnetic-material tangent on CPU, using the existing regularized energy and quadrature.
+
 - Reduced-A Newton accepts `task_manager=ngsolve.TaskManager` to parallelize source sampling, assembly, energy evaluations, and Krylov solves. Native AMS setup and updates run between parallel regions.
 
 - Mixed Omega Newton samples the coil field once at the iron energy quadrature points so NGSolve can assemble its tangent with SIMD.
