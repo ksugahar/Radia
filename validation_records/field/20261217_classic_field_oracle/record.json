@@ -75,8 +75,8 @@
   "timing_s": {
     "replay": 0.011913399997865781
   },
-  "status": "current",
-  "stale_reason": null,
+  "status": "stale",
+  "stale_reason": "Covered pyproject.toml changed only by the version bump to 5.6.0. Numerical behavior, build flags, and dependencies are unchanged. The original evidence stays bound to its measured source. The release lanes rerun this adopted case on the exact 5.6.0 wheels.",
   "superseded_by": null,
   "private": false,
   "milestone": "Classic CPU field oracle threshold",
