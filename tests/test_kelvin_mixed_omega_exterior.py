@@ -9,14 +9,11 @@ Dirichlet truncation at the sphere.  These tests lock the coupling that the
 formulation actually needs.
 """
 import math
-import sys
-from pathlib import Path
 from types import MappingProxyType
 
 import numpy as np
 import pytest
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 RADIUS = 1.0
 OFFSET = (3.0, 0.0, 0.0)

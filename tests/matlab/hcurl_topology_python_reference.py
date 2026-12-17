@@ -18,7 +18,11 @@ from scipy.io import savemat
 
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "src"))
+sys.path.append(str(ROOT))
+from tests._radia_test_imports import SOURCE_ROOT, installed_wheel
+
+if not installed_wheel():
+    sys.path.insert(0, str(SOURCE_ROOT))
 
 import radia._radia_pybind as _rp  # noqa: E402
 from radia.hcurl_topology_optimization import (  # noqa: E402

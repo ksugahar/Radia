@@ -33,9 +33,10 @@ import sys
 import numpy as np
 import pytest
 
+from tests._radia_test_imports import isolated_radia_script
+
 import radia
 
-REPO_SRC = os.path.abspath(os.path.join(os.path.dirname(__file__), "../src"))
 
 ROT_CEN = [0.0, -0.1, 0.0]
 ROT_AXIS = [0.0, 0.0, 1.0]
@@ -87,8 +88,7 @@ def _run_subprocess(script):
 	env = dict(os.environ)
 	env["MKL_NUM_THREADS"] = "1"
 	env["OMP_NUM_THREADS"] = "1"
-	if env.get("RADIA_TEST_INSTALLED_WHEEL") != "1":
-		script = f"import sys\nsys.path.insert(0, {REPO_SRC!r})\n" + script
+	script = isolated_radia_script(script)
 	return subprocess.run([sys.executable, "-I", "-c", script],
 	                      capture_output=True, text=True, timeout=600, env=env)
 

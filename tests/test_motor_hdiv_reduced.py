@@ -6,10 +6,11 @@ import math
 import os
 import subprocess
 import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
+
+from tests._radia_test_imports import REPO_ROOT, radia_package_dir, radia_subprocess_env
 
 ng = pytest.importorskip("ngsolve")
 pytest.importorskip("netgen.occ")
@@ -117,7 +118,6 @@ def test_native_planar_field_cf_matches_explicit_frame_transform():
 
 
 def test_hdiv_reduced_cli_round_trip(tmp_path):
-    root = Path(__file__).resolve().parents[1]
     vol = tmp_path / "rotor.vol"
     output = tmp_path / "result.json"
     msh = tmp_path / "result.msh"
@@ -126,15 +126,11 @@ def test_hdiv_reduced_cli_round_trip(tmp_path):
     ).GenerateMesh(maxh=0.08)
     ngmesh.Save(str(vol))
 
-    env = os.environ.copy()
-    # Same binding as tests/conftest.py: an installed-wheel run must not load the
-    # checkout's in-tree native modules.
-    if env.get("RADIA_TEST_INSTALLED_WHEEL") != "1":
-        env["PYTHONPATH"] = str(root / "src") + os.pathsep + env.get("PYTHONPATH", "")
+    env = radia_subprocess_env()
     completed = subprocess.run(
         [
             sys.executable,
-            str(root / "src/radia/panels/calc_motor_hdiv_reduced.py"),
+            str(radia_package_dir() / "panels" / "calc_motor_hdiv_reduced.py"),
             "--vol", str(vol),
             "--mu-r", "1001",
             "--H-amplitude", "80000",
@@ -147,7 +143,7 @@ def test_hdiv_reduced_cli_round_trip(tmp_path):
             "--msh-output", str(msh),
             "--output", str(output),
         ],
-        cwd=root,
+        cwd=REPO_ROOT,
         env=env,
         capture_output=True,
         text=True,

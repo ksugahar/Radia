@@ -16,13 +16,10 @@ weakening the first.
 """
 
 import math
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from radia.peec_matrices import PEECBuilder  # noqa: E402
 from radia.peec_topology import PEECCircuitSolver  # noqa: E402

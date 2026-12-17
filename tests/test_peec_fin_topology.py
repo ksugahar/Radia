@@ -1,12 +1,10 @@
 """Conservative transition tests for the experimental fin PEEC graph."""
 
-import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from radia.peec_fin_topology import (
     AssembleExperimentalFinPEEC,

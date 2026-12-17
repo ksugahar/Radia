@@ -8,8 +8,11 @@ which lines of code are allocating memory during field computation.
 
 import sys
 import os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'build', 'Release'))
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src', 'python'))
+
+from tests._radia_test_imports import installed_wheel
+
+if not installed_wheel():
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'build', 'Release'))
 
 import gc
 import tracemalloc

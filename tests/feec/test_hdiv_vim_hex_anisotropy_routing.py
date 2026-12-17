@@ -30,6 +30,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from tests._radia_test_imports import isolated_radia_script
+
 pytest.importorskip("ngsolve")
 
 import ngsolve as ng
@@ -101,8 +103,7 @@ def test_the_duffy_family_is_what_loses_definiteness(monkeypatch):
         "n = int(g.stats()['n_dof'])\n"
         "G = np.array([[g.entry(i, j) for j in range(n)] for i in range(n)])\n"
         "print(np.linalg.eigvalsh(0.5*(G+G.T))[0])\n")
-    if os.environ.get("RADIA_TEST_INSTALLED_WHEEL") != "1":
-        script = f"import sys\nsys.path.insert(0, {str(root / 'src')!r})\n" + script
+    script = isolated_radia_script(script)
     out = subprocess.run([sys.executable, "-I", "-c", script], capture_output=True,
                          text=True, encoding="utf-8", errors="replace",
                          cwd=str(root), check=False)

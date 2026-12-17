@@ -6,9 +6,12 @@ Test vector potential A calculation in CoefficientFunction field source
 import sys
 import os
 
+from tests._radia_test_imports import installed_wheel
+
+
 # Add parent directory to path to import radia
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'build', 'Release'))
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src', 'python'))
+if not installed_wheel():
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'build', 'Release'))
 
 import radia
 

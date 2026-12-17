@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from tests._radia_test_imports import installed_wheel
+
 # Bind repository maintenance tools before tests that prepend package paths.
 import tools  # noqa: F401
 
@@ -39,7 +41,7 @@ def setup_radia_path():
         project_root = Path(__file__).resolve().parent.parent
 
     src_path = project_root / 'src'
-    if src_path.exists() and os.environ.get('RADIA_TEST_INSTALLED_WHEEL') != '1':
+    if src_path.exists() and not installed_wheel():
         sys.path.insert(0, str(src_path))
 
     # Note: `sys.path.insert(0, src/radia)` used to be added here so bare
@@ -186,6 +188,12 @@ def pytest_collection_finish(session):
 
     Report silent collection gaps even when the executed tests pass.
     """
+    radia = sys.modules.get("radia")
+    if installed_wheel() and radia is not None:
+        origin = Path(radia.__file__).resolve()
+        if not origin.is_relative_to(Path(sys.prefix).resolve()):
+            raise pytest.UsageError(f"Radia resolved outside the wheel environment: {origin}")
+
     roots = [r for r in _requested_roots(session.config) if r.is_dir()]
     if not roots:
         return

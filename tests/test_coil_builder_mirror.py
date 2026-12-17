@@ -26,17 +26,12 @@ Invariants locked here, for each mirror plane M in (xy, yz, xz):
      and the pair's midplane Bz has odd-in-x (and odd-in-y) parts
      < 1e-8 relative to the central field B0.
 """
-import os
-import sys
 
 import numpy as np
 import pytest
 
 # Canonical package import (tests/conftest.py policy: from radia.X import Y);
 # the src insert only serves standalone `python tests/test_...py` runs.
-_SRC = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src"))
-if _SRC not in sys.path:
-	sys.path.insert(0, _SRC)
 
 from radia import coil_builder as cb
 

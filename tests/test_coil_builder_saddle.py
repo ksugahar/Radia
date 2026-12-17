@@ -15,13 +15,10 @@ radia.coil_builder.SaddleCoil.  The locks:
 """
 
 import math
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from radia.coil_builder import SaddleCoil  # noqa: E402
 

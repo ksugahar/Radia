@@ -1,11 +1,12 @@
 """Fail-loud contracts for FEM-Kelvin solver mode and Karl acceptance."""
 
 import sys
-from pathlib import Path
 
 import pytest
 
-PANELS = Path(__file__).parents[1] / "src" / "radia" / "panels"
+from tests._radia_test_imports import radia_package_dir
+
+PANELS = radia_package_dir() / "panels"
 sys.path.insert(0, str(PANELS))
 import calc_fem_kelvin as solver  # noqa: E402
 

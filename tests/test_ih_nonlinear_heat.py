@@ -5,17 +5,11 @@ radia.ih_thermal_material.ThermalMaterial + radia.ih_heat_transient
 """
 from __future__ import annotations
 
-import os
-import sys
 
 import numpy as np
 import pytest
 
 pytestmark = pytest.mark.usefixtures("ngsolve_taskmanager")
-
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "src", "radia"))
-sys.path.insert(0, os.path.join(ROOT, "src", "radia", "panels"))
 
 from radia import ih_heat_transient as iht
 from radia import ih_thermal_material as itm

@@ -7,7 +7,6 @@ All coordinates in meters, current density in A/m^2.
 """
 
 import sys
-import os
 from pathlib import Path
 import numpy as np
 
@@ -19,9 +18,12 @@ if 'tests' in current_file.parts:
 else:
 	project_root = current_file.parent
 
+
+from tests._radia_test_imports import installed_wheel
+
 # Add build directory to path
 build_dir = project_root / 'build' / 'lib' / 'Release'
-if build_dir.exists():
+if not installed_wheel() and build_dir.exists():
 	sys.path.insert(0, str(build_dir))
 
 def analytical_square_coil_field(I, a, z):

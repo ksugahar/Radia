@@ -4,8 +4,6 @@ Tests the NGSolve integration with Radia (FieldCoefficient is now in the main ra
 """
 
 import sys
-import os
-from pathlib import Path
 import pytest
 
 # Set UTF-8 encoding for output
@@ -13,19 +11,6 @@ if sys.platform == 'win32':
 	import codecs
 	sys.stdout = codecs.getwriter('utf-8')(sys.stdout.buffer, 'strict')
 	sys.stderr = codecs.getwriter('utf-8')(sys.stderr.buffer, 'strict')
-
-# Find project root and add src to path
-current_file = Path(__file__).resolve()
-if 'tests' in current_file.parts:
-	tests_index = current_file.parts.index('tests')
-	project_root = Path(*current_file.parts[:tests_index])
-else:
-	project_root = current_file.parent
-
-src_dir = project_root / 'src'
-if src_dir.exists():
-	sys.path.insert(0, str(src_dir))
-
 
 def check_ngsolve_available():
 	"""Check if NGSolve is installed"""

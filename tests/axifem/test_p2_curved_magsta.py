@@ -41,11 +41,9 @@ import os
 import sys
 
 _HERE = os.path.dirname(__file__)
-_SRC = os.path.abspath(os.path.join(_HERE, "..", "..", "src"))
 _PKG = os.path.abspath(os.path.join(_HERE, "..", "..", "packages", "radia-mcp", "src"))
-for _p in (_SRC, _PKG):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
+if _PKG not in sys.path:
+    sys.path.insert(0, _PKG)
 
 from ngsolve import (CoefficientFunction as CF, Mesh, grad, Integrate, TaskManager,
                      x as r_cf)

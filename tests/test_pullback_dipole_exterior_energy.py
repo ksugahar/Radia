@@ -19,11 +19,8 @@ Tests in isolation (no FE solve):
 If this gives +0.33% (matching docs/kelvin/KELVIN_TRANSFORMATION.md §2.8),
 the pullback + material-factor combo is correct in isolation.
 """
-import sys
 import math
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 import numpy as np
 

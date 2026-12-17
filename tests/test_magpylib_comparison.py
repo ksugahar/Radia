@@ -9,7 +9,6 @@ magpylib uses mm for position and T for polarization/field.
 
 # Add project root's build directory to path
 import sys
-import os
 from pathlib import Path
 
 # Find project root (works from any test subdirectory)
@@ -22,9 +21,12 @@ else:
 	# Fallback
 	project_root = current_file.parent
 
+
+from tests._radia_test_imports import installed_wheel
+
 # Add build directory to path
 build_dir = project_root / 'build' / 'lib' / 'Release'
-if build_dir.exists():
+if not installed_wheel() and build_dir.exists():
 	sys.path.insert(0, str(build_dir))
 
 import numpy as np

@@ -27,11 +27,8 @@ background potential):
 
 Reference: docs/kelvin/KELVIN_TRANSFORMATION.md §7
 """
-import sys
 import math
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 from netgen.occ import Box, Sphere, Pnt, OCCGeometry, Glue, Vertex
 from netgen.meshing import IdentificationType
