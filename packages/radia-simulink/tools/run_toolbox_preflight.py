@@ -46,7 +46,7 @@ def matlab_run(matlab, work, name, code, variables):
     limits["BasicLimitInformation"]["LimitFlags"] = win32job.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
     win32job.SetInformationJobObject(job, win32job.JobObjectExtendedLimitInformation, limits)
     affinity, _ = win32process.GetProcessAffinityMask(win32api.GetCurrentProcess())
-    if not affinity or affinity & ~0xffff:
+    if not affinity or affinity.bit_count() > 16:
         raise ValueError("Launch qualification under the owned eight-core job mask")
     process, thread, pid, _ = win32process.CreateProcess(
         str(matlab), subprocess.list2cmdline(command), None, None, False,
@@ -76,7 +76,7 @@ def matlab_run(matlab, work, name, code, variables):
         raise RuntimeError(f"MATLAB {name} failed; see {name}.log")
 
 
-def verify_core(receipt, mex, wheel, oracle):
+def verify_core(receipt, mex, wheel, oracle, published_wheel_sha256):
     entries = dict(line.split("  ", 1)[::-1] for line in receipt.read_text(encoding="utf-8").splitlines())
     mex_hashes = [value for name, value in entries.items() if Path(name).name == mex.name]
     pybind_hashes = [value for name, value in entries.items() if Path(name).name.startswith("_radia_pybind")]
@@ -86,7 +86,11 @@ def verify_core(receipt, mex, wheel, oracle):
         if len(members) != 1:
             raise ValueError("Expected one native CPU oracle extension")
         member_hash = hashlib.sha256(archive.read(members[0])).hexdigest()
-    if (mex_hashes != [digest(mex)] or pybind_hashes != [member_hash]
+    if published_wheel_sha256 is None:
+        expected_oracle = pybind_hashes == [member_hash]
+    else:
+        expected_oracle = digest(wheel) == published_wheel_sha256
+    if (mex_hashes != [digest(mex)] or not expected_oracle
             or member_hash != digest(Path(oracle.__file__))):
         raise ValueError("Installed oracle, wheel, MEX and shared-core receipt differ")
 
@@ -120,6 +124,7 @@ def main():
     for arg in ("work", "matlab", "stage", "wheel", "core-receipt", "fld-inputs"):
         parser.add_argument(f"--{arg}", type=Path, required=True)
     parser.add_argument("--source-sha", required=True)
+    parser.add_argument("--published-wheel-sha256")
     args = parser.parse_args()
     head = subprocess.check_output(["git", "-C", str(REPO), "rev-parse", "HEAD"], text=True).strip()
     if args.source_sha != head or sys.prefix == sys.base_prefix:
@@ -138,7 +143,7 @@ def main():
     shutil.copyfile(args.wheel, wheel)
     core = work / "shared-core.sha256"
     shutil.copyfile(args.core_receipt, core)
-    verify_core(core, stage / "radia_mex.mexw64", wheel, _radia_pybind)
+    verify_core(core, stage / "radia_mex.mexw64", wheel, _radia_pybind, args.published_wheel_sha256)
     fld_inputs = work / "fld-inputs.json"
     shutil.copyfile(args.fld_inputs, fld_inputs)
     generate(fld_inputs, work)
@@ -168,6 +173,8 @@ def main():
                   filament_oracle_sha256=digest(work / "filament-oracle.json"),
                   shared_core_sha256=digest(core), fld_inputs_sha256=digest(fld_inputs),
                   runtime_modules_sha256=digest(work / "runtime-modules.json"))
+    if args.published_wheel_sha256 is not None:
+        result["pypi_sha256"] = args.published_wheel_sha256
     write_json(work / "toolbox-acceptance.json", result)
     qualify(work, work / "release-assets", head, expected)
 

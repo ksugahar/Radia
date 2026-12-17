@@ -1,9 +1,9 @@
-# Radia Simulink 5.5.3
+# Radia Simulink 5.6.0
 
 The Windows x64 toolbox supports MATLAB and Simulink R2026a and requires
-`radia==5.5.3` in a MATLAB-compatible Python environment.
+`radia==5.6.0` in a MATLAB-compatible Python environment.
 
-Verify the downloaded `radia-simulink-5.5.3.mltbx` against `SHA256SUMS`,
+Verify the downloaded `radia-simulink-5.6.0.mltbx` against `SHA256SUMS`,
 then install it in MATLAB. From a fresh MATLAB session, initialize the
 Python runtime and open the library:
 

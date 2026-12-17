@@ -2,7 +2,7 @@
 
 This document records stable port contracts. Keep milestone progress and run evidence in the owning execution plan.
 
-The table describes candidate ports beyond the 5.5.3 CPU toolbox routes. MEX-required routes keep matrices, factors and preconditioners
+The table describes candidate ports beyond the 5.6.0 CPU toolbox routes. MEX-required routes keep matrices, factors and preconditioners
 on their selected backend. Use checked handles and verify parity against
 the published Radia 5.5.x Python route, recording the exact wheel hash.
 For measured routes, compare setup, warm median, transfer and total

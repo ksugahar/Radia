@@ -13,7 +13,7 @@ command = sprintf(['powershell.exe -NoProfile -Command "$ErrorActionPreference='
 [status, output] = system(command);
 assert(status == 0, 'radia:toolbox:ModuleInventory', '%s', output);
 modules = jsondecode(output);
-providers = "blas|lapack|mkl|iomp|vcomp|libomp|libgomp|^ng(core|lib)|libngsolve|^python|^cu|^nv";
+providers = "blas|lapack|mkl|iomp|vcomp|libomp|libgomp|^ng(core|lib)|libngsolve|^python|^cu|^nv|^radia_mex\.mexw64$";
 for index = 1:numel(modules)
     if ~isempty(regexpi(modules(index).name,providers,'once'))
         modules(index).sha256 = hashFile(modules(index).path);
