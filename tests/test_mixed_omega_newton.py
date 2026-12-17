@@ -384,3 +384,43 @@ def test_reduced_a_newton_ad_parity(monkeypatch):
                          for i in range(3)]), solver._last_nonlinear_stats
 
     _newton_against_ad(monkeypatch, solve)
+
+
+@pytest.mark.parametrize("condensed", [False, True])
+def test_cpu_amg_rebuilds_for_each_newton_step(case, monkeypatch, condensed):
+    """Guards: each nonlinear SPD tangent gets a fresh AMG setup and matches direct."""
+    import radia.sparsesolv_ngsolve as native
+
+    matrices = []
+    if condensed:
+        make_preconditioner = ng.Preconditioner
+
+        def track(form, name, **kwargs):
+            matrices.append(name)
+            return make_preconditioner(form, name, **kwargs)
+
+        monkeypatch.setattr(ng, "Preconditioner", track)
+    else:
+        make_preconditioner = native.CompactAMGPreconditioner
+
+        def track(matrix):
+            matrices.append(np.array(matrix.AsVector().FV().NumPy(), copy=True))
+            return make_preconditioner(matrix)
+
+        monkeypatch.setattr(native, "CompactAMGPreconditioner", track)
+
+    options = dict(order=2, condense_matching_trace=condensed, mu_r_initial=5000.)
+    direct = run(case, **options)
+    result = run(case, linear_solver="cg", **options)
+    history = result["nonlinear_stats"]["history"]
+    assert len(history) == direct["nonlinear_stats"]["iterations"] > 1
+    if condensed:
+        assert matrices and set(matrices) == {"h1amg"}
+    else:
+        assert len(matrices) == len(history)
+        assert not np.array_equal(matrices[0], matrices[1])
+    assert all(0 < row["linear_iterations"] < 3000 for row in history)
+    mesh = case[0]
+    for point in [(0.5, 0.1, 0.2), (-0.5, 0.1, 0.2)]:
+        np.testing.assert_allclose(result["B_cf"](mesh(*point)),
+                                   direct["B_cf"](mesh(*point)), rtol=2e-6, atol=1e-12)

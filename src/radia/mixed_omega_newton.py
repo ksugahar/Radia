@@ -83,6 +83,10 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
     Caller owns TaskManager, as for the linear mixed solver. Failure raises
     ``MixedOmegaNewtonNotConverged`` carrying iteration diagnostics.
 
+    On CPU, ``linear_solver="cg"`` uses AMG for the Newton tangent's SPD block.
+    The matching-trace form uses H1 AMG and the mixed form uses CompactAMG
+    after eliminating the matching trace constraints.
+
     ``Backend="gpu"`` with the condensed form and ``linear_solver="cg"`` builds each
     tangent and its preconditioner on the device. The constitutive tensor is evaluated
     at the quadrature points on the host and crosses as coefficient data; the nonlinear
@@ -124,8 +128,8 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
         raise ValueError("progress_callback must be callable")
     if "return_system" in linear_options or "mu_cf" in linear_options:
         raise ValueError("Newton owns the assembled system and constitutive coefficient")
-    if linear_solver not in ("direct", "cg") or (linear_solver == "cg" and not condense_matching_trace):
-        raise ValueError("Newton CG requires matching-trace condensation")
+    if linear_solver not in ("direct", "cg"):
+        raise ValueError("Newton linear_solver must be direct or cg")
     b_of, coenergy_of, _ = _build_bh_spline_law(table)
     if material_bonus_intorder is None:
         material_bonus_intorder = bonus_intorder
@@ -160,7 +164,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
             interface_boundary=interface_boundary, order=order, mu_r_by_material=initial_mu,
             bonus_intorder=bonus_intorder, inverse=inverse, return_system=True,
             solver=linear_solver, cg_tolerance=1e-10, Backend=Backend,
-            cg_preconditioner="bddc_h1amg" if Backend == "gpu" else "local",
+            cg_preconditioner="bddc_h1amg" if Backend == "gpu" else "h1amg",
             dirichlet_bbbnd=linear_options.get("dirichlet_bbbnd", "GND"),
             total_source_h=linear_options.get("total_source_h"),
             total_source_materials=linear_options.get("total_source_materials", ()))
@@ -248,7 +252,9 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
         for element_type, rule in rules.items():
             integrator.SetIntegrationRule(element_type, rule)
         tangent += integrator
-    preconditioner = ng.Preconditioner(tangent, "local") if linear_solver == "cg" and Backend == "cpu" else None
+    preconditioner = None
+    if linear_solver == "cg" and Backend == "cpu" and condense_matching_trace:
+        preconditioner = ng.Preconditioner(tangent, "h1amg")
     residual = rhs.CreateVector()
     trial = solution.vec.CreateVector()
     step = solution.vec.CreateVector()
@@ -314,20 +320,23 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
         t0 = time.perf_counter()
         if Backend == "gpu":
             device.Setup("amg" if int(order) == 1 else "bddc")
-        elif linear_solver == "cg":
+        elif preconditioner is not None:
             from ngsolve.krylovspace import CGSolver
-            preconditioner.Update()
             inv = CGSolver(mat=tangent.mat, pre=preconditioner.mat, tol=1e-10,
                            maxiter=3000, printrates=False)
         elif condense_matching_trace:
             inv = tangent.mat.Inverse(fes.FreeDofs(), inverse=inverse)
         else:
             inv = _matching_trace_direct_inverse(
-                tangent.mat, fes, order=order, cache=trace_factor_cache)
+                tangent.mat, fes, order=order, cache=trace_factor_cache,
+                primal_cg=linear_solver == "cg")
         row["factorization_s"] = time.perf_counter() - t0
+        if Backend == "cpu" and linear_solver == "cg" and not condense_matching_trace:
+            row["amg_setup_s"] = inv.amg_setup_s
         linear_rhs = residual.CreateVector()
         linear_rhs.data = residual
         linear_rhs.FV().NumPy()[~free] = 0.0
+        solve_started = time.perf_counter()
         if Backend == "gpu":
             device_report = device.Solve(np.array(linear_rhs.FV().NumPy(), copy=True), tolerance=1e-10, max_iterations=3000)
             step.FV().NumPy()[:] = -device_report.pop("solution")
@@ -339,6 +348,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
             linear_error.data = tangent.mat * step + residual
             absolute_linear = float(np.linalg.norm(linear_error.FV().NumPy()[free]))
             device_iterations = None
+        row["linear_solve_s"] = time.perf_counter() - solve_started
         from radia._residual_gate import residual_scale
         rhs_norm = float(np.linalg.norm(residual.FV().NumPy()[free]))
         linear_scale = residual_scale(rhs_norm, reference_norm)
@@ -346,6 +356,9 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
         row["linear_rhs_relative_residual"] = absolute_linear / residual_scale(rhs_norm)
         row["linear_reference_norm"] = reference_norm
         row["linear_residual_scale"] = linear_scale
+        if preconditioner is not None:
+            relative_linear = row["linear_rhs_relative_residual"]
+            row["linear_residual_scale"] = residual_scale(rhs_norm)
         row["linear_residual_relative"] = relative_linear
         row["linear_iterations"] = device_iterations if Backend == "gpu" else getattr(inv, "iterations", None)
         # The linear acceptance contract is independent of nonlinear stopping.

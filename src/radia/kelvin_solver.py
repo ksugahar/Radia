@@ -1166,7 +1166,7 @@ def SolveMagnetostaticReducedOmegaKelvin(
         "data; automatic substitution is not supported.")
 
 
-def _matching_trace_direct_inverse(matrix, fes, *, order, cache=None):
+def _matching_trace_direct_inverse(matrix, fes, *, order, cache=None, primal_cg=False):
     """Eliminate matching H1 trace constraints before SparseCholesky.
 
     Solve the consistent free-row saddle system without a penalty or a changed
@@ -1178,6 +1178,7 @@ def _matching_trace_direct_inverse(matrix, fes, *, order, cache=None):
     An optional solve-local cache reuses topology and symbolic factorization.
     Its earlier inverses must not be used after another call updates the cache.
     The assembled constraints are still checked on every call.
+    With primal_cg, rebuild CompactAMG for the current reduced matrix.
     """
     from radia.ngsolve_sparse import RealSparseMatrixType
     import ngsolve as ng
@@ -1301,7 +1302,21 @@ def _matching_trace_direct_inverse(matrix, fes, *, order, cache=None):
         return native, inverse
 
     trace_native, trace_inverse = factor(trace_mass, "trace_factor")
-    primal_native, primal_inverse = factor(constrained_primal, "primal_factor")
+    amg_setup_seconds = None
+    if primal_cg:
+        from ngsolve.krylovspace import CGSolver
+        from radia.sparsesolv_ngsolve import CompactAMGPreconditioner
+
+        data = constrained_primal.tocoo()
+        primal_native = RealSparseMatrixType().CreateFromCOO(
+            data.row, data.col, data.data, *data.shape)
+        started = time.perf_counter()
+        preconditioner = CompactAMGPreconditioner(primal_native)
+        amg_setup_seconds = time.perf_counter() - started
+        primal_inverse = CGSolver(primal_native, preconditioner,
+                                  tol=1e-12, maxiter=3000, printrates=False)
+    else:
+        primal_native, primal_inverse = factor(constrained_primal, "primal_factor")
 
     def apply(native, inverse, values):
         rhs = native.CreateColVector()
@@ -1311,13 +1326,26 @@ def _matching_trace_direct_inverse(matrix, fes, *, order, cache=None):
         return answer.FV().NumPy().copy()
 
     class TraceInverse:
+        iterations = None
+        amg_setup_s = amg_setup_seconds
+
         def __mul__(self, rhs):
             b = rhs.FV().NumPy()
             lift = np.zeros(len(primal))
             lift[eliminated] = signs * apply(
                 trace_native, trace_inverse, b[multiplier_offset + lambdas])
             reduced_rhs = transform.T @ (b[primal] - app @ lift)
-            u = lift + transform @ apply(primal_native, primal_inverse, reduced_rhs)
+            reduced_solution = apply(primal_native, primal_inverse, reduced_rhs)
+            if primal_cg:
+                from radia._residual_gate import RELATIVE_LIMIT, residual_scale
+
+                self.iterations = int(primal_inverse.iterations)
+                relative = float(np.linalg.norm(constrained_primal @ reduced_solution - reduced_rhs))
+                relative /= residual_scale(np.linalg.norm(reduced_rhs))
+                if not np.isfinite(relative) or relative > RELATIVE_LIMIT:
+                    raise RuntimeError(f"Newton primal CG true relative residual {relative:.3e} "
+                                       f"exceeds {RELATIVE_LIMIT:g}")
+            u = lift + transform @ reduced_solution
             lm = apply(trace_native, trace_inverse,
                        signs * (b[primal] - app @ u)[eliminated])
             answer = matrix.CreateColVector()

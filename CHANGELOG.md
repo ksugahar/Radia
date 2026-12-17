@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- CPU mixed Omega Newton supports AMG-preconditioned CG for the tangent with `linear_solver="cg"`. The direct solve remains the default.
+
 - Mixed Omega and reduced-A Newton assemble the closed-form isotropic magnetic-material tangent on CPU, using the existing regularized energy and quadrature.
 
 - Reduced-A Newton accepts `task_manager=ngsolve.TaskManager` to parallelize source sampling, assembly, energy evaluations, and Krylov solves. Native AMS setup and updates run between parallel regions.
