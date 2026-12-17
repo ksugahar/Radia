@@ -185,9 +185,9 @@ def test_p1_ams_rebuilds_after_iteration_growth(box_mesh, monkeypatch):
     iterations = []
 
     def record_setup(**kwargs):
-        ams = factory(**kwargs)
-        builds.append(ams)
-        return ams
+        preconditioner = factory(**kwargs)
+        builds.append(preconditioner)
+        return preconditioner
 
     class RecordGrowth:
         def __init__(self, *args):
@@ -206,5 +206,5 @@ def test_p1_ams_rebuilds_after_iteration_growth(box_mesh, monkeypatch):
     kinds = [row["ams_build_kind"] for row in history]
     assert kinds[:3] == ["full", "update", "rebuild"], kinds
     assert len(builds) == len(history) - kinds.count("update"), kinds
-    assert sum(ams.in_place_updates for ams in builds) == kinds.count("update"), kinds
+    assert sum(preconditioner.in_place_updates for preconditioner in builds) == kinds.count("update"), kinds
     np.testing.assert_allclose(actual["observation_B_T"], expected["observation_B_T"], rtol=1e-6, atol=1e-9)

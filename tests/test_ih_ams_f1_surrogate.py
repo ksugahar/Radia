@@ -100,11 +100,10 @@ def test_f1_historical_joule_power(p):
     helper = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(helper)
     baseline = helper.load_baseline(Path(__file__).parent/"fixtures"/f"ih_f1_m2_p{p}_5_3_3.json")
-    # This fixture identifies the historical route; _compute checks the live radia_ams route.
     conditions = {"a_over_delta": 2, "m": 2, "p": p, "phasor": "exp(+i omega t), peak",
                   "sigma_S_per_m": 5e6, "mu_H_per_m": 4*math.pi*1e-7,
                   "delta_m": 1e-3, "H0_A_per_m": 1000,
-                  "route": "Complex AMS" if p==1 else "full HCurl BDDC+sparsesolv_ams",
+                  "route": "Complex AMS" if p==1 else "full HCurl BDDC+radia_ams",
                   "gmres_tol": 1e-12, "restart": 50, "maxiter": 500,
                   "runtime_metadata": "measured coarse case on source6d9e8fd30; historical run04 has no per-level timings"}
     helper.assert_regression({"power_W":value["power_W"]}, baseline, conditions=conditions)
