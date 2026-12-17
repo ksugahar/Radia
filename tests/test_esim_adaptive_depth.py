@@ -38,6 +38,19 @@ def test_unresolved_mesh_budget_fails_and_cache_controls_are_hashed():
 
 
 
+def test_panel_workers_preserve_adaptive_cell_values():
+    """Guards: parallel certification preserves values and the seed mesh."""
+    from radia.esim_cell_problem import ESIMFiniteSlabSolver
+
+    cell = ESIMFiniteSlabSolver(half_thickness=0.003, sigma=5.8e7,
+                                frequency=1000, mu_r=10.0)
+    fields = [1., 10., 100., 1000.]
+    serial = PanelESIMEvaluator(cell).Certify(fields)
+    workers = PanelESIMEvaluator(cell, workers=2)
+    np.testing.assert_array_equal(workers.Certify(fields), serial)
+    assert workers.Diagnostics()["workers"] == 2
+
+
 def test_panel_evaluator_identity_stays_stable_after_adaptive_solve():
     cell = ESIMFiniteSlabSolver(.005, mu_r=100, sigma=5e6,
                                frequency=222e3, n_nodes=24)

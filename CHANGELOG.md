@@ -25,9 +25,16 @@
 
 ### Fixed
 
+- Fin PEEC uses the requested station count for the STEP shape probe and suppresses section-area threshold chatter during feature placement. Long fins on round bodies can use the tube diameter in fin detection. Corrected the ESIM cell-problem citation.
+
 - SparseSolv CG, ICCG, and COCR verify the true residual on the original system before reporting convergence. If that check fails, the solver restarts its recurrence within the existing iteration budget.
 
 ### Changed
+
+- Fin-volume solves can reuse a precomputed STEP sweep or opt into an on-disk section cache. PRIMA sweeps reuse the assembly fingerprints and the native full-matrix energy check.
+- ESIM panel evaluation accepts an explicit worker count, defaulting to one.
+- PEEC inductance assembly pairs long and short rows across the caller-owned NGSolve TaskManager.
+- BEM source/sink sweeps reuse the Laplace single-layer operator across frequencies.
 
 - Single-thread incomplete Cholesky applies traverse the triangular factors directly in row order, reducing scheduling overhead on smaller systems.
 

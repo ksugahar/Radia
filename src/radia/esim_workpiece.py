@@ -10,9 +10,9 @@ efficiently handle nonlinear material behavior without full 3D eddy current
 computation.
 
 Reference:
-    K. Hollaus, M. Kaltenbacher, J. Schoberl, "A Nonlinear Effective Surface
-    Impedance in a Magnetic Scalar Potential Formulation," IEEE Trans. Magnetics,
-    2025, DOI: 10.1109/TMAG.2025.3613932
+    K. Hollaus, V. Hanser, M. Schöbinger, "A Nonlinear Effective Surface
+    Impedance in a Magnetic Scalar Potential Formulation," IEEE Trans. Magn. 62(7),
+    2026, DOI: 10.1109/TMAG.2025.3613932
 
 Author: Radia Development Team
 Date: 2026-01-08

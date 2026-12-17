@@ -33,7 +33,10 @@ synthetic stations (tapering fin, curved sweep).
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -413,8 +416,6 @@ _CENTERLINE_CACHE = {}
 
 def _cap_march_centerline(step_path, solid):
     """Dense terminal-to-terminal centreline, cached per STEP file content."""
-    import hashlib
-
     from radia.fin_cap_march import _march_centerline
 
     digest = hashlib.sha256(Path(step_path).read_bytes()).hexdigest()
@@ -564,7 +565,8 @@ def _auto_fin_resolution(step_path, *, cad_units_per_meter="auto",
                         n_lanes=None, n_stations=None):
     """Measure one STEP conductor and choose its fin discretisation.
 
-    A cheap CAD-only pass sections the solid at ``probe_stations``
+    A CAD-only pass sections the solid at the requested ``n_stations``
+    (or ``probe_stations`` when no count is specified)
     stations, analyses each section, and reports both the measurements
     and the ``n_lanes`` / ``n_outline`` / ``tip_lanes`` / ``n_stations``
     they imply.  Nothing is solved here.  Every returned number carries
@@ -582,7 +584,8 @@ def _auto_fin_resolution(step_path, *, cad_units_per_meter="auto",
     hide that, so the caller is told the cost and pins a value itself.
     """
     stations, tag = StationOutlinesFromSTEP(
-        step_path, n_stations=probe_stations, n_outline=probe_outline,
+        step_path, n_stations=probe_stations if n_stations is None else n_stations,
+        n_outline=probe_outline,
         cad_units_per_meter=cad_units_per_meter, route=route)
     analyses = [AnalyzeSection(_as_closed_ccw(st.uv)) for st in stations]
     perimeter = max(float(a.perimeter) for a in analyses)
@@ -710,31 +713,71 @@ def _require_branch_budget(n_lanes, n_stations, max_branches):
 def FinGraphFromSTEP(step_path, *, n_lanes=None, n_stations=None,
                         n_outline=None, lane_grading=None, tip_lanes=None,
                         cad_units_per_meter="auto", route="auto",
-                        max_branches=DEFAULT_MAX_BRANCHES):
+                        max_branches=DEFAULT_MAX_BRANCHES, cache_dir=None):
     """One call: STEP -> origin-aligned stations -> fin-graded PEEC graph.
 
     Any discretisation argument left as ``None`` is measured from the
     geometry by :func:`_auto_fin_resolution`; the chosen values and their
-    basis land in ``meta["auto_resolution"]``.
+    basis land in ``meta["auto_resolution"]``. An explicit ``cache_dir``
+    stores STEP sections and resolution metadata for reuse across processes.
     """
     requested = {"n_lanes": n_lanes, "n_stations": n_stations,
                  "n_outline": n_outline, "lane_grading": lane_grading,
                  "tip_lanes": tip_lanes}
-    auto = None
-    if any(v is None for v in requested.values()):
-        auto = _auto_fin_resolution(
-            step_path, cad_units_per_meter=cad_units_per_meter, route=route,
-            n_lanes=n_lanes, n_stations=n_stations, max_branches=max_branches)
-        for key, value in requested.items():
-            if value is None:
-                requested[key] = auto[key]
-    # The same budget holds whether the values were measured or all pinned.
-    _require_branch_budget(requested["n_lanes"], requested["n_stations"], max_branches)
+    cache_file = None
+    if cache_dir is not None:
+        from importlib.metadata import version
+        from OCP import __version__ as ocp_version
 
-    stations, tag = StationOutlinesFromSTEP(
-        step_path, n_stations=requested["n_stations"],
-        n_outline=requested["n_outline"],
-        cad_units_per_meter=cad_units_per_meter, route=route)
+        digest = hashlib.sha256(Path(step_path).read_bytes())
+        for module in ("fin_sweep.py", "fin_cap_march.py", "fin_section.py"):
+            digest.update(hashlib.sha256(Path(__file__).with_name(module).read_bytes()).digest())
+        options = (requested, cad_units_per_meter, route, max_branches,
+                   np.__version__, version("build123d"), ocp_version)
+        digest.update(json.dumps(options, sort_keys=True).encode())
+        cache_file = Path(cache_dir) / (digest.hexdigest() + ".npz")
+
+    if cache_file is not None and cache_file.is_file():
+        with np.load(cache_file, allow_pickle=False) as stored:
+            requested, auto, tag = json.loads(stored["metadata"].item())
+            frames = stored["frames"]
+            stations = tuple(
+                StationOutline(i, frame[0], frame[1], frame[2], frame[3],
+                               stored[f"uv_{i}"], *frame[4, :2])
+                for i, frame in enumerate(frames))
+        _require_branch_budget(requested["n_lanes"], requested["n_stations"], max_branches)
+    else:
+        auto = None
+        if any(v is None for v in requested.values()):
+            auto = _auto_fin_resolution(
+                step_path, cad_units_per_meter=cad_units_per_meter, route=route,
+                n_lanes=n_lanes, n_stations=n_stations, max_branches=max_branches)
+            for key, value in requested.items():
+                if value is None:
+                    requested[key] = auto[key]
+        # The same budget holds whether the values were measured or all pinned.
+        _require_branch_budget(requested["n_lanes"], requested["n_stations"], max_branches)
+
+        stations, tag = StationOutlinesFromSTEP(
+            step_path, n_stations=requested["n_stations"],
+            n_outline=requested["n_outline"],
+            cad_units_per_meter=cad_units_per_meter, route=route)
+        if cache_file is not None:
+            cache_file.parent.mkdir(parents=True, exist_ok=True)
+            frames = np.array([
+                (st.centroid, st.u_hat, st.v_hat, st.tangent, (st.area, st.perimeter, 0))
+                for st in stations])
+            outlines = {f"uv_{i}": st.uv for i, st in enumerate(stations)}
+            temporary = None
+            try:
+                with tempfile.NamedTemporaryFile(dir=cache_file.parent, delete=False) as stream:
+                    temporary = Path(stream.name)
+                    np.savez(stream, frames=frames, metadata=json.dumps((requested, auto, tag)),
+                             **outlines)
+                temporary.replace(cache_file)
+            finally:
+                if temporary is not None:
+                    temporary.unlink(missing_ok=True)
     result = BuildFinGraph(stations, n_lanes=requested["n_lanes"],
                              lane_grading=requested["lane_grading"],
                              tip_lanes=requested["tip_lanes"],

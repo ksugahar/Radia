@@ -331,7 +331,7 @@ class _LoopReducedSaddle:
                         + 1j * SL_h.MatVec(np.ascontiguousarray(v.imag)))
         elif matvec_backend == "dense":
             def _sl(v):
-                return SL @ v
+                return (SL @ v.real + 1j * (SL @ v.imag)) if np.iscomplexobj(v) else SL @ v
         else:
             raise ValueError(
                 f"unknown loop matvec backend {matvec_backend!r} "
@@ -737,10 +737,19 @@ def _solve_terminal_prima(SL, M, D, g, omega, Z_s, order, s0, *, prepare=None):
     return J, dict(info, **phases, basis_s=basis_s, evaluation_s=time.perf_counter() - start)
 
 
+def ComputeInductanceSourceSinkSweep(mesh, points, **kwargs):
+    """Evaluate (omega, surface impedance) pairs on one unchanged mesh."""
+    geometry = {}
+    return [ComputeInductanceSourceSink(
+        mesh, omega=omega, Z_s_complex=impedance, _sweep_geometry=geometry,
+        **kwargs) for omega, impedance in points]
+
+
 def ComputeInductanceSourceSink(
         mesh, source_label="source", sink_label="sink",
         fes_order=0, solver="lu", omega=0.0, Z_s_complex=None,
-        log_fn=None, *, prima_order=None, prima_s0=None, prima_aca_eps=1e-10):
+        log_fn=None, *, prima_order=None, prima_s0=None, prima_aca_eps=1e-10,
+        _sweep_geometry=None):
     """Coil impedance via the ngsolve.bem impedance-EFIE saddle (SOLE formulation).
 
     For ``omega > 0`` this solves the **impedance-EFIE**: the Leontovich
@@ -911,12 +920,19 @@ def ComputeInductanceSourceSink(
     jt, jv = fes_J.TnT()
     # NOTE: Caller MUST be inside `with TaskManager():` per CLAUDE.md
     # "Caller Wraps, Helper Does NOT" (2026-05-27).
-    V_op = LaplaceSL(jt.Trace() * ds, use_fmm=False) * jv.Trace() * ds
-    if compressed_prima:
-        SL, hmatrix_stats = _build_hdiv_hmatrix(
-            V_op, _dof_cluster_coords(mesh, fes_J), prima_aca_eps)
+    key = (compressed_prima, fes_order, prima_aca_eps)
+    if _sweep_geometry is not None and key in _sweep_geometry:
+        SL, hmatrix_stats = _sweep_geometry[key]
     else:
-        SL = _to_dense(V_op.mat)
+        hmatrix_stats = None
+        V_op = LaplaceSL(jt.Trace() * ds, use_fmm=False) * jv.Trace() * ds
+        if compressed_prima:
+            SL, hmatrix_stats = _build_hdiv_hmatrix(
+                V_op, _dof_cluster_coords(mesh, fes_J), prima_aca_eps)
+        else:
+            SL = _to_dense(V_op.mat)
+        if _sweep_geometry is not None:
+            _sweep_geometry[key] = (SL, hmatrix_stats)
     t_assembly = time.perf_counter() - t0
     _log("BEMA", f"LaplaceSL assembled ({t_assembly:.1f}s)")
 

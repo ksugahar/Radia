@@ -293,7 +293,18 @@ def RequireEnergyAdmissible(L):
             "n_null": int(np.sum(np.abs(ev) <= tol))}
 
 
-def _energy_receipt(L, branches, current):
+def _energy_fingerprints(L, branches):
+    import hashlib
+
+    return {
+        "L_sha256": hashlib.sha256(np.ascontiguousarray(L, dtype=float)).hexdigest(),
+        "L_shape": list(L.shape),
+        "incidence_sha256": hashlib.sha256(
+            np.ascontiguousarray(branches, dtype=np.int64)).hexdigest(),
+    }
+
+
+def _energy_receipt(L, branches, current, fingerprints=None):
     """Source-bound record of the admitted L and the solved current's energy.
 
     Hashes bind the receipt to the exact matrix and incidence; the
@@ -301,22 +312,17 @@ def _energy_receipt(L, branches, current):
     (1/2 x^T L x each) are those of the actual fin current mode, and their
     sum is the peak-phasor stored energy.
     """
-    import hashlib
-
-    L = np.ascontiguousarray(np.asarray(L, dtype=float))
-    br = np.ascontiguousarray(np.asarray(branches, dtype=np.int64))
+    if fingerprints is None:
+        fingerprints = _energy_fingerprints(L, branches)
     cur = np.asarray(current, dtype=complex)
     e_re = 0.5 * float(cur.real @ L @ cur.real)
     e_im = 0.5 * float(cur.imag @ L @ cur.imag)
-    return {"L_sha256": hashlib.sha256(L.tobytes()).hexdigest(),
-            "L_shape": list(L.shape),
-            "incidence_sha256": hashlib.sha256(br.tobytes()).hexdigest(),
-            "energy_real_part_J": e_re, "energy_imag_part_J": e_im}
+    return {**fingerprints, "energy_real_part_J": e_re, "energy_imag_part_J": e_im}
 
 
 def _fin_volume_lattice(step_path, *, n_layers, n_lanes, n_stations, n_outline=None,
                        lane_grading=None, tip_lanes=None, exponent=2.0, route="auto",
-                       cad_units_per_meter="auto", max_branches=None):
+                       cad_units_per_meter="auto", max_branches=None, sweep=None, cache_dir=None):
     """STEP -> (sweep, volume lattice) within the dense-kernel branch budget."""
     from radia.fin_sweep import DEFAULT_MAX_BRANCHES, FinGraphFromSTEP
 
@@ -328,10 +334,14 @@ def _fin_volume_lattice(step_path, *, n_layers, n_lanes, n_stations, n_outline=N
         raise ValueError(f"the volume lattice needs {m} branches ({n_lanes} lanes x "
                          f"{n_layers} layers x {n_stations} stations), over the "
                          f"{budget} the dense partial-element kernel is budgeted for")
-    sweep = FinGraphFromSTEP(
-        step_path, n_lanes=n_lanes, n_stations=n_stations, n_outline=n_outline,
-        lane_grading=lane_grading, tip_lanes=tip_lanes,
-        cad_units_per_meter=cad_units_per_meter, route=route, max_branches=budget)
+    if sweep is None:
+        sweep = FinGraphFromSTEP(
+            step_path, n_lanes=n_lanes, n_stations=n_stations, n_outline=n_outline,
+            lane_grading=lane_grading, tip_lanes=tip_lanes,
+            cad_units_per_meter=cad_units_per_meter, route=route, max_branches=budget,
+            cache_dir=cache_dir)
+    elif sweep.graph.n_lanes != n_lanes:
+        raise ValueError("precomputed sweep lane count differs from n_lanes")
     actual = int(sweep.meta["n_stations"])
     m = _lattice_branch_count(actual, n_lanes, n_layers)
     if m > budget:  # feature-aligned stations can add stations beyond n_stations
@@ -349,13 +359,15 @@ def _fin_volume_lattice(step_path, *, n_layers, n_lanes, n_stations, n_outline=N
 def _assemble_fin_volume(step_path, *, sigma, n_layers, n_lanes, n_stations,
                         n_outline=None, lane_grading=None, tip_lanes=None,
                         exponent=2.0, route="auto", cad_units_per_meter="auto",
-                        max_branches=None, box_order=BOX_ORDER):
+                        max_branches=None, box_order=BOX_ORDER, sweep=None,
+                        cache_dir=None, _prima_checks_energy=False):
     """STEP -> volume lattice and its built PEEC branch model (CPU).
 
     Returns ``(sweep, lattice, builder, topology, energy)``; ``topology``
     carries the lattice incidence (``segment_nodes``, ``n_nodes``) and the
     one terminal port, and ``energy`` is the
-    :func:`RequireEnergyAdmissible` record of its L.
+    :func:`RequireEnergyAdmissible` record of its L when native PRIMA is
+    not about to perform its own full-matrix energy check.
     """
     from radia.peec_matrices import PEECBuilder
 
@@ -365,7 +377,7 @@ def _assemble_fin_volume(step_path, *, sigma, n_layers, n_lanes, n_stations,
         step_path, n_layers=n_layers, n_lanes=n_lanes, n_stations=n_stations,
         n_outline=n_outline, lane_grading=lane_grading, tip_lanes=tip_lanes,
         exponent=exponent, route=route, cad_units_per_meter=cad_units_per_meter,
-        max_branches=max_branches)
+        max_branches=max_branches, sweep=sweep, cache_dir=cache_dir)
 
     builder = PEECBuilder(oriented_box_order=int(box_order))
     for (p0, p1), w, h, wd in zip(lat.branch_xyz, lat.width, lat.height, lat.width_dir):
@@ -380,7 +392,7 @@ def _assemble_fin_volume(step_path, *, sigma, n_layers, n_lanes, n_stations,
     topo["segment_nodes"] = lat.branches.copy()
     topo["n_nodes"] = len(lat.nodes)
     topo["ports"] = [(lat.port_plus, lat.port_minus, 0)]
-    energy = RequireEnergyAdmissible(np.asarray(topo["L"]))
+    energy = None if _prima_checks_energy else RequireEnergyAdmissible(np.asarray(topo["L"]))
     return sweep, lat, builder, topo, energy
 
 
@@ -388,8 +400,13 @@ def SolveFinVolume(step_path, *, frequency, sigma, current_A, n_layers,
                      n_lanes, n_stations, n_outline=None, lane_grading=None,
                      tip_lanes=None, exponent=2.0, route="auto",
                      cad_units_per_meter="auto", max_branches=None,
-                     box_order=BOX_ORDER, backend="cpu", prima_order=None):
+                     box_order=BOX_ORDER, backend="cpu", prima_order=None,
+                     sweep=None, cache_dir=None):
     """STEP -> volume-lattice PEEC branch currents (peak phasors).
+
+    An explicit ``sweep`` returned by FinGraphFromSTEP supplies the geometry
+    instead of cutting the STEP again. Its lane count must match n_lanes.
+    An explicit ``cache_dir`` enables the on-disk STEP section cache.
 
     ``backend`` selects the route explicitly: ``"cpu"`` builds L with the
     C++ builder and solves on the host; ``"gpu"`` assembles, gates and
@@ -419,7 +436,7 @@ def SolveFinVolume(step_path, *, frequency, sigma, current_A, n_layers,
             step_path, n_layers=n_layers, n_lanes=n_lanes, n_stations=n_stations,
             n_outline=n_outline, lane_grading=lane_grading, tip_lanes=tip_lanes,
             exponent=exponent, route=route, cad_units_per_meter=cad_units_per_meter,
-            max_branches=max_branches)
+            max_branches=max_branches, sweep=sweep, cache_dir=cache_dir)
         out = SolveFinVolumeGraphicsProcessingUnit(lat, frequency=frequency, sigma=sigma,
                                    current_A=current_A, box_order=box_order)
         out["sweep"] = sweep
@@ -433,7 +450,8 @@ def SolveFinVolume(step_path, *, frequency, sigma, current_A, n_layers,
         n_stations=n_stations, n_outline=n_outline, lane_grading=lane_grading,
         tip_lanes=tip_lanes, exponent=exponent, route=route,
         cad_units_per_meter=cad_units_per_meter, max_branches=max_branches,
-        box_order=box_order)
+        box_order=box_order, sweep=sweep, cache_dir=cache_dir,
+        _prima_checks_energy=prima_order is not None)
     reduced = None if prima_order is None else _build_fin_prima(topo, prima_order, frequency)
     return _solve_assembled_fin_volume(sweep, lat, topo, energy, frequency=frequency,
                                        sigma=sigma, current_A=current_A, box_order=box_order,
@@ -481,13 +499,13 @@ def SolveFinVolumePassiveReducedOrderInterconnectMacromodelingAlgorithmSweep(ste
         n_stations=n_stations, n_outline=n_outline, lane_grading=lane_grading,
         tip_lanes=tip_lanes, exponent=exponent, route=route,
         cad_units_per_meter=cad_units_per_meter, max_branches=max_branches,
-        box_order=box_order)
+        box_order=box_order, _prima_checks_energy=drive is None)
     assembly_s = time.perf_counter() - start
     if drive is not None:
         from radia.fin_prima import _evaluate_uniform_field, _reduce_uniform_field
 
         start = time.perf_counter()
-        reduced = _reduce_uniform_field(topo, lat, order, 2 * math.pi * center)
+        reduced = _reduce_uniform_field(topo, lat, order, 2 * math.pi * center, energy=energy)
         basis_s = time.perf_counter() - start
         points_out = []
         for frequency in points:
@@ -503,11 +521,13 @@ def SolveFinVolumePassiveReducedOrderInterconnectMacromodelingAlgorithmSweep(ste
 
     reduced = _build_fin_prima(topo, order, center)
     points_out = []
+    fingerprints = _energy_fingerprints(topo["L"], lat.branches)
     for frequency in points:
         start = time.perf_counter()
         result = _solve_assembled_fin_volume(
             sweep, lat, topo, energy, frequency=frequency, sigma=sigma,
-            current_A=current_A, box_order=box_order, reduced=reduced)
+            current_A=current_A, box_order=box_order, reduced=reduced,
+            fingerprints=fingerprints)
         result["prima"].pop("t_reduce_s")
         points_out.append(dict(frequency_hz=frequency, solve_s=time.perf_counter() - start,
                                solution=result))
@@ -515,11 +535,17 @@ def SolveFinVolumePassiveReducedOrderInterconnectMacromodelingAlgorithmSweep(ste
 
 
 def _solve_assembled_fin_volume(sweep, lat, topo, energy, *, frequency, sigma,
-                                current_A, box_order, reduced):
+                                current_A, box_order, reduced, fingerprints=None):
     from radia.fin_surface_solver import _coil_true_residuals
     from radia.peec_topology import PEECCircuitSolver
 
     prima = None
+    if energy is None:
+        if reduced is None:
+            raise RuntimeError("fin-volume inductance requires an energy check")
+        # Native PRIMA returns only after its full-matrix Cholesky succeeds.
+        energy = {"cholesky": True, "n": len(topo["L"]), "min_eig_over_max": None,
+                  "n_null": 0}
     if reduced is None:
         peec = PEECCircuitSolver(topo)
         r_branch = np.asarray(np.diag(peec.R_dc) if peec.R_dc.ndim == 2 else peec.R_dc,
@@ -542,7 +568,7 @@ def _solve_assembled_fin_volume(sweep, lat, topo, energy, *, frequency, sigma,
     return {"sweep": sweep, "lattice": lat, "current": current,
             "R_ohm": r_total, "L_H": l_total, "coil_true_residual": residuals,
             "box_order": int(box_order), "inductance_energy": energy,
-            "energy_receipt": _energy_receipt(topo["L"], lat.branches, current),
+            "energy_receipt": _energy_receipt(topo["L"], lat.branches, current, fingerprints),
             "coil_power_W": 0.5 * r_total * i2, "skin_depth_m": delta,
             "n_branches": int(len(lat.branches)), "n_nodes": int(len(lat.nodes)),
             "paths": paths, "I_fil": current, "backend": "cpu", "prima": prima}

@@ -311,7 +311,7 @@ def AnalyzeSection(xy, *, fin_ratio=0.5, gap_factor=3.0, min_samples=4,
         xy: (n, 2) closed outline, reasonably dense (>= ~256 samples for a
             0.25 mm tip on a 23 mm perimeter; use :func:`_resample_outline`).
         fin_ratio: a sample is "thin" when its local thickness is below
-            ``fin_ratio * median(thickness)``.
+            ``fin_ratio * body_thickness``.
         gap_factor: thin runs separated by less than ``gap_factor`` times the
             neighbouring fin thickness are one fin (this absorbs the rounded
             tip, whose own normal thickness is large).
@@ -328,6 +328,19 @@ def AnalyzeSection(xy, *, fin_ratio=0.5, gap_factor=3.0, min_samples=4,
     ds = per / n
     t = _local_thickness(p)
     t_body = float(np.median(t))
+    # On a circular body, consecutive near-diametric chords estimate
+    # the diameter even when a thin fin contributes most outline samples.
+    circular_body = False
+    upper = float(np.quantile(t, 0.85))
+    if upper > 1.25 * t_body:
+        core = p[(t >= 0.98 * upper) & (t <= 1.02 * upper)]
+        if len(core) >= min_samples:
+            radius, center = _fit_circle(core)
+            if (np.isfinite(radius) and abs(2 * radius - upper) <= 0.02 * upper
+                    and np.max(abs(np.linalg.norm(core - center, axis=1) - radius))
+                    <= 0.01 * radius):
+                t_body = upper
+                circular_body = True
     thin = t < fin_ratio * t_body
     runs = _circular_runs(thin)
     runs = [r for r in runs if r[1] >= min_samples]
@@ -385,7 +398,7 @@ def AnalyzeSection(xy, *, fin_ratio=0.5, gap_factor=3.0, min_samples=4,
         extremity = q[far]
         axis = extremity - root_mid
         fin_len = float(np.linalg.norm(axis))
-        if fin_len <= 0:
+        if fin_len <= 0 or (circular_body and fin_len < 0.5 * float(np.median(t[idx]))):
             continue
         axis /= fin_len
         # orient so the fin points away from the section centroid
