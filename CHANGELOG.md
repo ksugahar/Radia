@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Wheels install only the radia package (no stray core/ or ext/ directories).
+- The NGSolve preconditioner key `compactamg` is now `radia_amg`.
+
 - Cyclic sectors whose rotation images touch the sector no longer get a spurious large negative mode in the HDiv charge Gram (CG broke down), and far image pairs use the image far rule.
 
 | Removed or renamed | Migration |

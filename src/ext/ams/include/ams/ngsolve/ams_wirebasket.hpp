@@ -3,7 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 /// @file ams_wirebasket.hpp
-/// @brief Compact AMS as the wirebasket (coarse) solver of NGSolve's BDDC.
+/// @brief AMS as the wirebasket (coarse) solver of NGSolve's BDDC.
 ///
 /// For HCurl(order >= 1) the BDDC wirebasket holds every lowest-order edge
 /// dof (dof e is the Whitney function of edge e) and, on badly shaped faces,

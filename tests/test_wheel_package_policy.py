@@ -329,3 +329,37 @@ def test_cpu_release_rejects_cuda_linked_native_module(tmp_path):
         archive.writestr("radia/_radia_pybind.so", b"\x00libcudart.so.12\x00")
     with pytest.raises(ValueError, match="CUDA content.*_radia_pybind"):
         guard.verify(wheel, cuda_free=True)
+
+
+def test_cpu_wheel_top_level(tmp_path, monkeypatch):
+    """Guards: CPU wheel installs a single top-level Python package."""
+    import os
+    import shutil
+    import subprocess
+    from zipfile import ZipFile
+
+    candidate = os.environ.get("RADIA_WHEEL_UNDER_TEST")
+    if candidate:
+        wheel = Path(candidate)
+    else:
+        project = tmp_path / "project"
+        shutil.copytree(ROOT / "src", project / "src", ignore=shutil.ignore_patterns(
+            "*.egg-info", "__pycache__", "*.pyd", "*.so", "*.dll", "*.dylib"))
+        for name in ("pyproject.toml", "setup.py", "MANIFEST.in", "README.md",
+                     "LICENSE", "NOTICE", "LICENSE-APACHE-2.0", "THIRD_PARTY_NOTICES.md"):
+            shutil.copyfile(ROOT / name, project / name)
+        monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "1")
+        result = subprocess.run(
+            [sys.executable, "setup.py", "bdist_wheel"], cwd=project,
+            capture_output=True, text=True, timeout=90,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+        (wheel,) = (project / "dist").glob("*.whl")
+
+    with ZipFile(wheel) as archive:
+        members = set(archive.namelist())
+    distribution = "-".join(wheel.name.split("-")[:2])
+    assert {name.split("/", 1)[0] for name in members} == {
+        "radia", f"{distribution}.data", f"{distribution}.dist-info",
+    }
+    assert f"{distribution}.dist-info/licenses/src/ext/ams/LICENSE" in members

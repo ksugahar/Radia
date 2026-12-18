@@ -69,7 +69,7 @@ anymore.
 
 ### Registration and complex HCurl
 
-`import radia` registers `Preconditioner(a, "compactamg")` in each fresh
+`import radia` registers `Preconditioner(a, "radia_amg")` in each fresh
 NGSolve process. Use it with a real H1 operator and ordinary sparse storage
 (`BilinearForm(fes)`). It is the in-tree AMGPreconditioner implementation, distinct
 from NGSolve's `h1amg` and external HYPRE's `hypre`. Testing whether `hypre`
@@ -77,17 +77,14 @@ is registered does not test whether Radia's AMGPreconditioner or AMS is availabl
 The native matrix factory `AMGPreconditioner` remains available too.
 
 For HCurl, use `AMSPreconditioner` (real) or
-`ComplexAMSPreconditioner` (complex); the older CompactAMS names
-remain aliases. These require `order=1, nograds=True`, the discrete gradient
+`ComplexAMSPreconditioner` (complex). These require `order=1, nograds=True`, the discrete gradient
 from the matching real space, vertex coordinates, and the free-DOF mask.
 Complex AMS takes a **real auxiliary matrix**, for example `K + abs(omega)*M`,
 while COCR/GMRES solves the original complex system. It does not replace
 that system by its real part. Construct/update AMS outside `TaskManager`;
 applying the constructed preconditioner may run inside it.
 
-There is no implicit `Preconditioner(a, "compactams")` registration: the
-matrix-only registry cannot infer the required geometry or real auxiliary
-operator. Use the explicit factories rather than an unavailable string name.
+Use the explicit factories to pass geometry and the real auxiliary operator.
 The focused Radia AMS CI lane checks fresh-process H1 registration and the
 complex HCurl solution against its true residual and a direct solve.
 
@@ -144,7 +141,7 @@ files in that validation directory's `meshes/` folder before using `--all`.
 
 ## Quick start
 
-### Compact AMS + COCR on a complex eddy-current problem
+### AMS + COCR on a complex eddy-current problem
 
 ```python
 import radia
@@ -204,7 +201,7 @@ src/ext/ams/
 ├── include/ams/         # header-only library
 │   ├── ams.hpp          # main header
 │   ├── core/                   # types, config, matrix views
-│   ├── preconditioners/        # IC, Compact AMG, Compact AMS
+│   ├── preconditioners/        # IC, AMG, AMS
 │   ├── solvers/                # CG, COCR
 │   └── ngsolve/                # NGSolve BaseMatrix wrappers + pybind11 bindings
 ├── tests/                      # solver / preconditioner pytest suite

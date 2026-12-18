@@ -20,12 +20,12 @@ re-discovered):
      nothing; refining the air shell fixes it (23% -> 2%).  This was the real
      cause -- NOT the order, NOT the formulation (an A-phi variant gave the
      identical wrong answer, because a sphere needs no scalar potential).
-  2. The CompactAMS + COCR iterative solver (radia.ams) to
+  2. The AMSPreconditioner + COCR iterative solver (radia.ams) to
      AFFORD the resulting ~100k-element graded mesh -- the historical 3D HCurl direct solve
      fill-in OOMs there.  order-1 already gives 2-3% (order-2 the same), so
      the air resolution, not the order, was the lever.
-  Solver gotchas: build the CompactAMS preconditioner OUTSIDE
-  `with TaskManager()` (nesting segfaults); CompactAMS requires nograds=True.
+  Solver gotchas: build the AMSPreconditioner preconditioner OUTSIDE
+  `with TaskManager()` (nesting segfaults); AMSPreconditioner requires nograds=True.
 
 Together with the analytic anchors for ALL directions (DC alpha=0, HF
 alpha_i = -V/(1-N_i); ellipsoid_alpha_tensor.py) and the skin-robust axial
@@ -34,10 +34,10 @@ polarizability TENSOR is now complete and verified in every direction.
 
 Formulation: reduced A = A_s + A_r, A_s = (1/2) B0 x r (curl A_s = B0); gauged
 complex HCurl (nograds); int nu curl(A_r).curl(v) + int jw sigma A_r.v + eps
-mass = -int_cond jw sigma A_s.v; CompactAMS+COCR solve; m = (1/2) int_cond
+mass = -int_cond jw sigma A_s.v; AMSPreconditioner+COCR solve; m = (1/2) int_cond
 r x J, J = -jw sigma (A_s+A_r); alpha_i = conj(m_i mu0/B0).
 
-Run:  python ellipsoid_alpha_tensor_3d.py   (CompactAMS order-1; ~2 min)
+Run:  python ellipsoid_alpha_tensor_3d.py   (AMSPreconditioner order-1; ~2 min)
 """
 import json
 import os
@@ -109,10 +109,10 @@ def A_source(direction):
 def alpha_tensor_component(mesh, omega, direction, p=P_ORDER, tol=1e-9,
                            maxiter=3000, return_iters=False):
     """alpha_ii(omega) for a uniform field along `direction`, solved with the
-    CompactAMS-preconditioned COCR iterative solver (radia.ams)
+    AMSPreconditioner-preconditioned COCR iterative solver (radia.ams)
     so order-2 HCurl fits without a direct factorisation.
 
-    Pattern = the lab's example_compact_ams recipe: gauged HCurl (nograds), the
+    Pattern = the AMS recipe: gauged HCurl (nograds), the
     complex system  nu curl.curl + jw sigma + eps mass, a REAL auxiliary matrix
     with mass |w sigma|+eps (matched scale), discrete gradient + vertex coords."""
     nu = 1.0 / mu0
@@ -175,7 +175,7 @@ def sphere_analytic(omega, a=A_SPH):
 
 def main():
     ngsglobals.msg_level = 0
-    print("3D HCurl eddy polarizability TENSOR (transverse m=1) -- CompactAMS+COCR\n"
+    print("3D HCurl eddy polarizability TENSOR (transverse m=1) -- AMSPreconditioner+COCR\n"
           f"on a GRADED air-shell mesh.  Cu sigma={SIGMA:.2e}, order p={P_ORDER}")
 
     # ---- check 1: sphere matches analytic 4 pi a^3 G(x) AND is isotropic ----
@@ -227,7 +227,7 @@ def main():
     data = {
         "status": "VERIFIED: 3D transverse alpha matches analytic sphere to ~2-3%, "
                   "isotropic, triaxial splits with the analytic ordering",
-        "solver": "CompactAMS + COCR on a graded fine-air-shell mesh",
+        "solver": "AMSPreconditioner + COCR on a graded fine-air-shell mesh",
         "key_fix": "fine AIR shell around the body (Re set by the air reaction dipole); "
                    "order-1 suffices",
         "sigma": SIGMA, "order": P_ORDER,
@@ -245,7 +245,7 @@ def main():
     print(f"\n wrote {output}")
     print("\nSUMMARY: transverse m=1 alpha VERIFIED -- 3D matches the analytic sphere"
           "\nto ~2-3%, isotropic, and the triaxial splits with the analytic ordering."
-          "\nKey: a fine AIR shell (Re = air reaction dipole) + CompactAMS for the mesh.")
+          "\nKey: a fine AIR shell (Re = air reaction dipole) + AMSPreconditioner for the mesh.")
 
 
 if __name__ == "__main__":

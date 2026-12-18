@@ -1,6 +1,6 @@
-"""Benchmark: Compact AMS + COCR for complex eddy current problems.
+"""Benchmark: AMS + COCR for complex eddy current problems.
 
-Compact AMS + COCR exploits complex symmetry (A^T = A) of eddy current system.
+AMS + COCR exploits complex symmetry (A^T = A) of eddy current system.
 COCR: O(n) memory, no restart parameter, short recurrences.
 
 Usage:
@@ -149,7 +149,7 @@ def run_single(mesh_name):
     mesh_name = mesh_path(mesh_name).name
 
     print("\n" + "=" * 80)
-    print(f"Benchmark: Compact AMS + COCR  |  {mesh_name}")
+    print(f"Benchmark: AMS + COCR  |  {mesh_name}")
     print(f"f={freq/1e3:.0f} kHz, sigma={sigma_cu:.2e} S/m, mu_r={mu_r_core}, tol={tol}")
     print("=" * 80)
 
@@ -167,10 +167,10 @@ def run_single(mesh_name):
         coord_x=p["coord_x"], coord_y=p["coord_y"], coord_z=p["coord_z"],
         ndof_complex=ndof_hcurl, cycle_type=1, print_level=1)
     t_setup = time.perf_counter() - t0
-    print(f"\n  Compact AMS setup: {t_setup:.3f}s", flush=True)
+    print(f"\n  AMS setup: {t_setup:.3f}s", flush=True)
 
     # Solve
-    print(f"\nCompact AMS + COCR:", flush=True)
+    print(f"\nAMS + COCR:", flush=True)
     gfu = GridFunction(p["fes"])
     with TaskManager():
         t0 = time.perf_counter()
@@ -200,7 +200,7 @@ def run_single(mesh_name):
         "nv": p["nv"],
         "ndof_hcurl": ndof_hcurl,
         "ndof_h1": ndof_h1,
-        "method": "Compact AMS + COCR",
+        "method": "AMS + COCR",
         "iterations": iters,
         "t_setup": round(t_setup, 3),
         "t_solve": round(t_solve, 3),
@@ -287,7 +287,7 @@ def main(argv=None):
         "benchmark": "compact_ams_cocr",
         "solver": {
             "krylov": "COCR",
-            "preconditioner": "ComplexCompactAMS (fused Re/Im + DualMult AMG)",
+            "preconditioner": "ComplexAMSPreconditioner (fused Re/Im + DualMult AMG)",
             "cycle_type": 1,
             "amg": "AMGPreconditioner (PMIS coarsening, l1-Jacobi, V-cycle)",
         },

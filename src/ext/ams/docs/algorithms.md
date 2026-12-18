@@ -254,17 +254,17 @@ fork後に追加された機能:
 
 ---
 
-## 8. Compact AMS + COCR（複素渦電流問題向け）
+## 8. AMS + COCR（複素渦電流問題向け）
 
 ### 8.1 概要
 
-Compact AMSは、Hiptmair-Xu (2007) による**Auxiliary Space Preconditioning**法の
+AMSは、Hiptmair-Xu (2007) による**Auxiliary Space Preconditioning**法の
 ヘッダオンリーC++実装である。外部ライブラリは不要で、NGSolve TaskManagerを用いて並列化する。
 
 **特徴**:
 - HCurl有限要素によるcurl-curl + mass問題に特化（実数・複素数の両方をサポート）
 - 離散勾配行列Gと頂点座標のみが必要（要素行列は不要）
-- 補助空間ソルバーとしてCompactAMG（古典的AMG）を使用
+- 補助空間ソルバーとしてAMGPreconditioner（古典的AMG）を使用
 - `Update()`は非線形ソルバー（Newton反復）をサポート: 幾何情報を保持し、行列依存部分のみを再構築。ただし構築と `Update()` は `TaskManager` 外で行い、構築済み前処理の適用だけを内で並列実行する
 - 実数の磁気静解析: `AMSPreconditioner` + CG
 - 複素渦電流: `ComplexAMSPreconditioner` + COCR
@@ -290,7 +290,7 @@ AMSはこの空間分解を利用して、2つの補助空間で前処理を行�
 ここで:
 - G: 離散勾配行列 (HCurl -> H1)、`fes.CreateGradient()`で取得
 - Pi: Nedelec補間行列、頂点座標 (x, y, z) から自動構築
-- A_G, A_Pi: 補助空間上の粗格子行列（CompactAMGによる近似逆行列）
+- A_G, A_Pi: 補助空間上の粗格子行列（AMGPreconditionerによる近似逆行列）
 
 ### 8.3 複素渦電流への適用
 
@@ -316,9 +316,9 @@ Re/Imを同時に処理することでバンド幅コストを半減させる。
 | 条件 | 推奨 | 理由 |
 |-----------|---------------|--------|
 | H1/HCurl高次 (p>=3) | **BDDC**（NGSolve組込み） | h非依存の反復回数、高次で卓越 |
-| HCurl磁気静解析（実数、p=1） | **Compact AMS+CG** | AMS補助空間がcurl-curl零空間を処理 |
-| HCurl非線形（Newton反復） | **Compact AMS+CG** | `Update()`で前処理を再構築 |
-| HCurl渦電流（大規模、p=1） | **Compact AMS+COCR** | Re/Im融合 + AMS補助空間 |
+| HCurl磁気静解析（実数、p=1） | **AMS+CG** | AMS補助空間がcurl-curl零空間を処理 |
+| HCurl非線形（Newton反復） | **AMS+CG** | `Update()`で前処理を再構築 |
+| HCurl渦電流（大規模、p=1） | **AMS+COCR** | Re/Im融合 + AMS補助空間 |
 | HCurl渦電流（中規模） | **BDDC+CG**（NGSolve組込み） | メモリ効率が良い、対称前処理 |
 
 ---

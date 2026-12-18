@@ -1090,46 +1090,52 @@ def test_hermitian_vs_direct(poisson_2d_complex):
 # AMGPreconditioner Preconditioner tests
 # ============================================================================
 
-class TestCompactAMG:
+class TestAMGPreconditioner:
     """Tests for AMGPreconditioner preconditioner."""
 
     def test_registration_survives_a_fresh_process_and_reassembly(self):
         """The user-facing name must exist without a manual native import."""
         script = r'''
-print("compactamg: import", flush=True)
+print("radia_amg: import", flush=True)
 import radia
 import ngsolve as ng
 import numpy as np
 from netgen.csg import unit_cube
 from ngsolve.krylovspace import CGSolver
 ng.SetNumThreads(2)
-print("compactamg: mesh", flush=True)
+print("radia_amg: mesh", flush=True)
 mesh = ng.Mesh(unit_cube.GenerateMesh(maxh=0.4))
 fes = ng.H1(mesh, order=1, dirichlet=".*")
 u, v = fes.TnT()
 factor = ng.Parameter(1.0)
 a = ng.BilinearForm(fes)
 a += factor * ng.grad(u) * ng.grad(v) * ng.dx
-pre = ng.Preconditioner(a, "compactamg")
-print("compactamg: registered", flush=True)
+try:
+    ng.Preconditioner(a, "compactamg")
+except Exception as exc:
+    assert "compactamg" in str(exc).lower(), str(exc)
+else:
+    raise AssertionError("The retired compactamg key is still registered")
+pre = ng.Preconditioner(a, "radia_amg")
+print("radia_amg: registered", flush=True)
 f = ng.LinearForm(fes)
 f += v * ng.dx
 f.Assemble()
 free = np.asarray(list(fes.FreeDofs()), dtype=bool)
 for scale in (1.0, 3.0):
-    print("compactamg: assemble", scale, flush=True)
+    print("radia_amg: assemble", scale, flush=True)
     factor.Set(scale)
     a.Assemble()
     assert type(pre.mat).__name__ == "AMGPreconditionerImpl"
     sol = ng.GridFunction(fes)
     inv = CGSolver(a.mat, pre.mat, tol=1e-11, maxiter=200, printrates=False)
-    print("compactamg: solve", scale, flush=True)
+    print("radia_amg: solve", scale, flush=True)
     sol.vec.data = inv * f.vec
     residual = f.vec.CreateVector()
     residual.data = f.vec - a.mat * sol.vec
     relative = np.linalg.norm(residual.FV().NumPy()[free]) / np.linalg.norm(f.vec.FV().NumPy()[free])
     assert np.isfinite(relative) and relative < 1e-8, relative
-print("COMPACTAMG_REGISTERED_AND_REASSEMBLED")
+print("RADIA_AMG_REGISTERED_AND_REASSEMBLED")
 '''
         result = subprocess.run(
             [sys.executable, "-u", "-X", "faulthandler", "-c", script],
@@ -1137,11 +1143,11 @@ print("COMPACTAMG_REGISTERED_AND_REASSEMBLED")
         )
         if result.returncode:
             pytest.fail(
-                f"compactamg child exited {result.returncode}\n"
+                f"radia_amg child exited {result.returncode}\n"
                 f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}",
                 pytrace=False,
             )
-        assert "COMPACTAMG_REGISTERED_AND_REASSEMBLED" in result.stdout
+        assert "RADIA_AMG_REGISTERED_AND_REASSEMBLED" in result.stdout
 
     @pytest.fixture
     def has_amg(self):
@@ -1179,16 +1185,16 @@ print("COMPACTAMG_REGISTERED_AND_REASSEMBLED")
 
 
 # ============================================================================
-# CompactAMS Preconditioner tests
+# AMSPreconditioner Preconditioner tests
 # ============================================================================
 
-class TestCompactAMS:
-    """Tests for CompactAMS preconditioner (HCurl systems)."""
+class TestAMSPreconditioner:
+    """Tests for AMSPreconditioner preconditioner (HCurl systems)."""
 
     @pytest.fixture
     def has_ams(self):
         from radia.ams import HasAMS
-        assert HasAMS(), "Required CompactAMS support is missing"
+        assert HasAMS(), "Required AMSPreconditioner support is missing"
 
     @pytest.fixture
     def curl_curl_3d(self):
@@ -1213,7 +1219,7 @@ class TestCompactAMS:
         return mesh, fes, a, f_form
 
     def test_compact_ams_basic(self, has_ams, curl_curl_3d):
-        """CompactAMS + CG solves curl-curl + mass system."""
+        """AMSPreconditioner + CG solves curl-curl + mass system."""
         from radia.ams import AMSPreconditioner
 
         mesh, fes, a, f = curl_curl_3d
@@ -1247,11 +1253,11 @@ class TestCompactAMS:
         diff = gfu.vec.CreateVector()
         diff.data = gfu.vec - gfu_direct.vec
         rel_err = Norm(diff) / Norm(gfu_direct.vec)
-        print(f"CompactAMS+CG: rel_err={rel_err:.2e}")
+        print(f"AMSPreconditioner+CG: rel_err={rel_err:.2e}")
         assert rel_err < 1e-4
 
     def test_compact_ams_update(self, has_ams, curl_curl_3d):
-        """CompactAMS Update() preserves solution quality."""
+        """AMSPreconditioner Update() preserves solution quality."""
         from radia.ams import AMSPreconditioner
 
         mesh, fes, a, f = curl_curl_3d
@@ -1289,19 +1295,19 @@ class TestCompactAMS:
 
 
 # ============================================================================
-# ComplexCompactAMS Preconditioner tests
+# ComplexAMSPreconditioner Preconditioner tests
 # ============================================================================
 
-class TestComplexCompactAMS:
-    """Tests for ComplexCompactAMS preconditioner."""
+class TestComplexAMSPreconditioner:
+    """Tests for ComplexAMSPreconditioner preconditioner."""
 
     @pytest.fixture
     def has_ams(self):
         from radia.ams import HasAMS
-        assert HasAMS(), "Required ComplexCompactAMS support is missing"
+        assert HasAMS(), "Required ComplexAMSPreconditioner support is missing"
 
     def test_complex_ams_basic(self, has_ams, eddy_current_3d):
-        """ComplexCompactAMS + COCR solves eddy current problem."""
+        """ComplexAMSPreconditioner + COCR solves eddy current problem."""
         from radia.ams import ComplexAMSPreconditioner, COCRSolver
 
         mesh, fes, a, f = eddy_current_3d
@@ -1330,7 +1336,7 @@ class TestComplexCompactAMS:
         gfu.vec.data = inv * f.vec
 
         assert Norm(gfu.vec) > 0
-        print(f"ComplexCompactAMS+COCR: {inv.iterations} iterations")
+        print(f"ComplexAMSPreconditioner+COCR: {inv.iterations} iterations")
         assert inv.iterations < 500
         # Iteration count and a nonzero vector do not prove that AMS solved
         # the complex HCurl problem. Check the actual free-row residual and
@@ -1347,11 +1353,11 @@ class TestComplexCompactAMS:
         difference = gfu.vec.CreateVector()
         difference.data = gfu.vec - direct.vec
         relative_error = Norm(difference) / Norm(direct.vec)
-        print(f"ComplexCompactAMS true residual={relative:.3e}, direct error={relative_error:.3e}")
+        print(f"ComplexAMSPreconditioner true residual={relative:.3e}, direct error={relative_error:.3e}")
         assert relative_error < 1e-4
 
     def test_complex_ams_ndof_auto(self, has_ams, eddy_current_3d):
-        """ComplexCompactAMS with ndof_complex=0 auto-derives from matrix."""
+        """ComplexAMSPreconditioner with ndof_complex=0 auto-derives from matrix."""
         from radia.ams import ComplexAMSPreconditioner
 
         mesh, fes, a, f = eddy_current_3d
@@ -1374,7 +1380,7 @@ class TestComplexCompactAMS:
             coord_x=coord_x, coord_y=coord_y, coord_z=coord_z)
         # Should not raise an error - ndof_complex is auto-derived
 
-        # Verify it works: use complex vectors (ComplexCompactAMS expects complex)
+        # Verify it works: use complex vectors (ComplexAMSPreconditioner expects complex)
         test_vec = a.mat.CreateRowVector()
         result_vec = a.mat.CreateRowVector()
         # Basic smoke test

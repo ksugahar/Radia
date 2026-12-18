@@ -241,7 +241,7 @@ def SolveFiniteElement(vol_file="", fes_order=1,
         tol: Z_s convergence tolerance
         relax: Under-relaxation (0-1)
         solver: "sparsecholesky" (direct), "bddc_ams" (iterative),
-                "ams" (Compact AMS+COCR)
+                "ams" (AMS+COCR)
         reg: Gauge regularization parameter (add reg*nu0*u*v*dx to system)
         shift_eps: Shifted preconditioner eps (AMS, add eps*nu*u*v*dx to prec)
         nthreads: TaskManager thread count (0=auto, 1=single thread)
@@ -844,17 +844,17 @@ def SolveFiniteElement(vol_file="", fes_order=1,
             krylov_iterations.append(int(device_report["iterations"]))
             _log(f"DEVICE:{solver} COCR iters={device_report['iterations']}")
         elif solver == "ams":
-            # Compact AMS preconditioner + COCR solver (AC eddy-current).
+            # AMS preconditioner + COCR solver (AC eddy-current).
             # Reference: validation_test/ams/hiruma/bench_compact_ams.py
             #
             # Re-wired 2026-05-08 for the PEEC line-integral RHS path:
             # the bilinear form a_bf above already has curl-curl + reg +
             # SIBC Robin; the PEEC RHS is in f_lf.vec.  We only need to
-            # build the REAL auxiliary bilinear form a_real (CompactAMS
+            # build the REAL auxiliary bilinear form a_real (AMSPreconditioner
             # internal preconditioner space) + grab vertex coords.
             #
             # Constraints carried over from the pre-fec3465f impl:
-            #   - fes_order = 1 (CompactAMS auxiliary space is order-1 HCurl)
+            #   - fes_order = 1 (AMSPreconditioner auxiliary space is order-1 HCurl)
             #   - nograds = True (already set on base_fes; H1 aux space
             #                     matches vertex count)
             #   - AC mode (omega > 0)
@@ -890,12 +890,12 @@ def SolveFiniteElement(vol_file="", fes_order=1,
             if has_wp and abs(robin) > 0:
                 a_real += abs(robin) * ur.Trace() * vr.Trace() * ds(sibc_bnd)
             # AIR-REGION REGULARIZATION (preconditioner only — NOT a_bf):
-            # CompactAMS auxiliary form expects a substantial volumetric
+            # AMSPreconditioner auxiliary form expects a substantial volumetric
             # mass `|omega| * sigma * u*v*dx("cond")` that dominates
             # curl-curl (cf. bench_compact_ams.py:80-83).  With SIBC the
             # workpiece is a HOLE — no volumetric sigma anywhere — so
             # the auxiliary form a_real has only curl-curl + tiny
-            # shift_eps mass + boundary Robin trace.  The CompactAMS
+            # shift_eps mass + boundary Robin trace.  The AMSPreconditioner
             # internal factorization then segfaults at COCR matvec.
             # Fix: add an air-region "synthetic AC mass" |omega| * NU_0
             # to a_real ONLY (a_bf is unchanged → physics preserved).
@@ -955,7 +955,7 @@ def SolveFiniteElement(vol_file="", fes_order=1,
                         f"solver=ams produced a null solution "
                         f"(iters={cocr.iterations}, "
                         f"|gfu|={sol_norm:.3e}, |rhs|={rhs_norm:.3e}).  "
-                        f"The Compact AMS preconditioner is not "
+                        f"The AMS preconditioner is not "
                         f"well-conditioned for SIBC-only problems "
                         f"(workpiece is a hole, no volumetric "
                         f"conductor mass).  Re-run with "
@@ -1735,7 +1735,7 @@ def BuildArgumentParser():
                         choices=["auto", "sparsecholesky", "bddc_ams", "ams"],
                         help="auto: ams for fes-order=1, bddc_ams otherwise. "
                              "sparsecholesky (direct), bddc_ams (iterative), "
-                             "ams (Compact AMS+COCR)")
+                             "ams (AMS+COCR)")
     parser.add_argument("--backend", default="cpu", choices=["cpu", "gpu"],
                         help="gpu builds the form and AMS or BDDC on the device; no fallback")
     parser.add_argument("--reg", type=float, default=1e-6,

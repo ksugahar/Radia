@@ -7,13 +7,13 @@ import ngsolve  # Must be imported first (loads shared libraries)
 from radia.ams import (
     # Preconditioners (IC)
 
-    # Compact AMG/AMS Preconditioners
+    # AMG/AMS Preconditioners
     AMGPreconditioner,            # Classical AMG (for H1)
     AMSPreconditioner,            # Real HCurl (magnetostatics)
     AMSPreconditionerImpl,        # Real AMS type (with Update())
     ComplexAMSPreconditioner,     # Complex Re/Im fused AMS
     ComplexAMSPreconditionerImpl, # Complex AMS type (with Update())
-    HasAMS,                     # Check Compact AMG/AMS availability
+    HasAMS,                     # Check AMG/AMS availability
 
     # Iterative Solvers
     AMSSolver,      # Unified iterative solver (CG/COCR)
@@ -65,7 +65,7 @@ if result.converged:
 
 ## AMSPreconditioner
 
-実数HCurlシステム（静磁界のcurl-curl + 質量項）用のCompact AMS前処理。
+実数HCurlシステム（静磁界のcurl-curl + 質量項）用のAMS前処理。
 
 ヘッダオンリーC++実装。外部ライブラリ不要。
 非線形ソルバー（Newton反復）に対応: `Update()` は幾何情報を保持しつつ、行列依存部分のみを再構築する。
@@ -149,7 +149,7 @@ for k in range(max_newton):
 
 ## ComplexAMSPreconditioner
 
-複素渦電流システム用のCompact AMS前処理（Re/Im融合処理）。
+複素渦電流システム用のAMS前処理（Re/Im融合処理）。
 
 ヘッダオンリーC++実装。外部ライブラリ不要。
 Re/Im融合SpMVにより行列データを一度だけロードし、実部と虚部を同時に処理する。
@@ -227,10 +227,10 @@ for k in range(max_newton):
 
 ## HasAMS
 
-Compact AMG/AMSサポートが利用可能かどうかを確認する関数。
+AMG/AMSサポートが利用可能かどうかを確認する関数。
 
 ```python
-ams.HasAMS()  # -> True if Compact AMG/AMS support is available
+ams.HasAMS()  # -> True if AMG/AMS support is available
 ```
 
 ---
@@ -309,7 +309,7 @@ inv = CGSolver(a.mat, pre, conjugate=False, maxiter=500, tol=1e-8)
 左前処理付きGMRES（Generalized Minimal Residual）ソルバー。ネイティブC++実装。
 非対称行列に対応。前処理が非対称な場合に使用する。
 
-**注意**: 対称前処理（IC、Compact AMS）の場合はCGまたはCOCRを推奨する。
+**注意**: 対称前処理（IC、AMS）の場合はCGまたはCOCRを推奨する。
 GMRESは前処理が非対称な場合にのみ使用すること。
 
 ### コンストラクタ
@@ -358,7 +358,7 @@ gfu.vec.data = inv * f.vec
 古典的AMG（代数的マルチグリッド）前処理。H1 Poissonシステム用に設計されている。
 PMIS粗視化 + 古典的補間 + l1-Jacobiスムージングを使用する。
 
-CompactAMSの内部で部分空間ソルバーとしても使用される。
+AMSPreconditionerの内部で部分空間ソルバーとしても使用される。
 H1有限要素によるSPD問題に対して単独で使用可能。
 
 ### コンストラクタ
