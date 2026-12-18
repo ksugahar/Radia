@@ -301,6 +301,48 @@ def _surface_tri_nodes(cubit, surface):
             for t in cubit.get_surface_tris(surface)]
 
 
+def _air_faces_mirror_z(cubit, air_faces, R):
+    """Return ``(upper, lower)`` when the air sphere mesh is an exact z-mirror.
+
+    True only for exactly two meshed faces, one per hemisphere, whose node sets
+    and triangles map onto each other under z -> -z within 1e-12 R.  Only then
+    can the meshed upper Kelvin hemisphere be reflected: the reflected lower
+    face then matches the lower air face node for node.  Otherwise ``None``.
+    """
+    if len(air_faces) != 2:
+        return None
+    sig = {f: _sphere_signature(cubit, f, (0.0, 0.0, 0.0), R) for f in air_faces}
+    upper = [f for f in air_faces if sig[f][4] and not sig[f][5]]
+    lower = [f for f in air_faces if sig[f][5] and not sig[f][4]]
+    if len(upper) != 1 or len(lower) != 1:
+        return None
+    tol, cell = 1e-12 * R, 1e-9 * R
+    def nodes(face):
+        tris = _surface_tri_nodes(cubit, face)
+        return tris, {n: cubit.get_nodal_coordinates(n) for t in tris for n in t}
+    up_tris, up = nodes(upper[0])
+    lo_tris, lo = nodes(lower[0])
+    if len(up_tris) != len(lo_tris) or len(up) != len(lo):
+        return None
+    grid = {}
+    for n, p in lo.items():
+        grid.setdefault(tuple(int(round(c / cell)) for c in p), []).append((n, p))
+    mapping = {}
+    for n, p in up.items():
+        q = (p[0], p[1], -p[2])
+        key = [int(round(c / cell)) for c in q]
+        best = min(((max(abs(a - b) for a, b in zip(m_p, q)), m)
+                    for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1)
+                    for m, m_p in grid.get((key[0] + dx, key[1] + dy, key[2] + dz), ())),
+                   default=None)
+        if best is None or best[0] > tol:
+            return None
+        mapping[n] = best[1]
+    if {frozenset(mapping[n] for n in t) for t in up_tris} != {frozenset(t) for t in lo_tris}:
+        return None
+    return upper[0], lower[0]
+
+
 def _check_translated_copy(cubit, src, dst, offset, R):
     """Raise unless surface ``dst`` carries ``src``'s mesh moved by ``offset``.
 
@@ -449,11 +491,8 @@ def add_kelvin_cubit(R, air_block="air", symmetry=None, reduction=None,
     sym = set(s.lower() for s in symmetry)
     kelvin_vols = [kelvin_sphere]
 
+    mirror = None
     if "z" in sym:
-        # Both hemispheres are kept and each receives a copy of the matching
-        # air hemisphere mesh.  A meshed-and-reflected lower hemisphere is
-        # not used: it matches kelvin_int only when the air mesh itself is
-        # mirror-symmetric, which an independently meshed air domain is not.
         before_cut = set(cubit.parse_cubit_list("volume", "all"))
         cubit.cmd("webcut volume %d with plane zplane" % kelvin_sphere)
         halves = sorted({kelvin_sphere} | (
@@ -463,6 +502,25 @@ def add_kelvin_cubit(R, air_block="air", symmetry=None, reduction=None,
                 "Kelvin z-webcut produced %d volumes instead of two: %s"
                 % (len(halves), halves))
         kelvin_vols = halves
+        # An exactly z-mirrored air sphere mesh: mesh the upper Kelvin
+        # hemisphere only and reflect the meshed volume, so the exterior is a
+        # z-mirror too (two independent tet meshes are not).  Any other air
+        # mesh: both hemispheres receive a copy of their own air face.
+        mirror = _air_faces_mirror_z(cubit, air_outer_surfs, R) if sym == {"z"} else None
+        if mirror is not None:
+            top = max(halves, key=lambda v: cubit.volume(v).centroid()[2])
+            cubit.cmd("delete volume %d" % min(halves, key=lambda v: cubit.volume(v).centroid()[2]))
+            kelvin_vols = [top]
+
+    # The Kelvin centre (physical infinity) must be a mesh node for the GND
+    # gauge.  With cut planes through the centre it lies on the cut faces:
+    # imprint it there before meshing.  A free vertex created after meshing
+    # owns no node, and the converter then writes no GND point.
+    cubit.cmd("create vertex %.17g %.17g %.17g" % (ox, oy, oz))
+    gnd_vid = cubit.get_last_id("vertex")
+    if sym:
+        cubit.cmd("imprint volume %s with vertex %d"
+                  % (" ".join(str(v) for v in kelvin_vols), gnd_vid))
 
     # Imprint + merge kelvin halves (NOT with air volumes!)
     if len(kelvin_vols) > 1:
@@ -483,7 +541,7 @@ def add_kelvin_cubit(R, air_block="air", symmetry=None, reduction=None,
     # mesh; after the volume mesh each pair is checked to be an exact
     # translated copy.
     pairs = _pair_sphere_faces(
-        cubit, air_outer_surfs, kelvin_outer_surfs, (ox, oy, oz), R)
+        cubit, [mirror[0]] if mirror else air_outer_surfs, kelvin_outer_surfs, (ox, oy, oz), R)
     for src, dst in pairs:
 
         src_curves = list(cubit.get_relatives("surface", src, "curve"))
@@ -519,6 +577,24 @@ def add_kelvin_cubit(R, air_block="air", symmetry=None, reduction=None,
         if mesh_size is not None:
             cubit.cmd("volume %d size %g" % (vid, float(mesh_size)))
     cubit.cmd("mesh volume %s" % k_str)
+
+    if mirror is not None:
+        before_reflect = set(cubit.parse_cubit_list("volume", "all"))
+        cubit.cmd("volume %d copy reflect z" % kelvin_vols[0])
+        reflected = set(cubit.parse_cubit_list("volume", "all")) - before_reflect
+        if len(reflected) != 1:
+            raise RuntimeError("Kelvin mesh reflection produced %d volumes instead of one: %s"
+                               % (len(reflected), sorted(reflected)))
+        bottom = next(iter(reflected))
+        bottom_faces = _faces_on_sphere(cubit, bottom, (ox, oy, oz), R)
+        if len(bottom_faces) != 1:
+            raise RuntimeError("The reflected Kelvin hemisphere has %d sphere faces" % len(bottom_faces))
+        pairs.append((mirror[1], bottom_faces[0]))
+        kelvin_vols = [kelvin_vols[0], bottom]
+        k_str = " ".join(str(v) for v in kelvin_vols)
+        cubit.cmd("imprint volume %s" % k_str)
+        cubit.cmd("merge volume %s" % k_str)
+        cubit.cmd('volume %d rename "kelvin_ext"' % bottom)
 
     for src, dst in pairs:
         _check_translated_copy(cubit, src, dst, (ox, oy, oz), R)
@@ -577,10 +653,15 @@ def add_kelvin_cubit(R, air_block="air", symmetry=None, reduction=None,
             cubit.cmd('sideset %d name "kelvin_ext"' % ns)
 
     # ---- 10. GND nodeset at Kelvin center ----
-    cubit.cmd("create vertex %g %g %g" % (ox, oy, oz))
-    gnd_vid = cubit.get_last_id("vertex")
-    cubit.cmd("nodeset %d add vertex %d" % (gnd_nodeset, gnd_vid))
+    centre = [v for vid in kelvin_vols for v in cubit.get_relatives("volume", vid, "vertex")
+              if sum((a - b) ** 2 for a, b in zip(cubit.vertex(v).coordinates(), (ox, oy, oz))) <= (1e-9 * R) ** 2]
+    if not centre:
+        raise RuntimeError("Kelvin centre is not a vertex of the meshed Kelvin volumes; "
+                           "the GND gauge would own no mesh node")
+    cubit.cmd("nodeset %d add vertex %d" % (gnd_nodeset, centre[0]))
     cubit.cmd('nodeset %d name "GND"' % gnd_nodeset)
+    if not cubit.get_nodeset_nodes_inclusive(gnd_nodeset):
+        raise RuntimeError("GND nodeset at the Kelvin centre owns no mesh node")
 
     # ---- 11. Visual feedback ----
     for vid in kelvin_vols:

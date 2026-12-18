@@ -160,6 +160,27 @@ class PhysicalVolumeEnergy:
         return {"contract": self.contract, **integrate_energy(
             B, H, self.weights, self.regions, self.laws)}
 
+    def coil_b(self, coil):
+        """Coil B at every quadrature point, computed once per coil and shared by all routes.
+
+        Inside: at the computational points (the physical region is not
+        mapped).  Kelvin exterior: at the physical points.  The Biot-Savart
+        kernel costs ~65 us per point (C-type: 8e6 points), so it runs once,
+        in a batch, under the NGSolve TaskManager.
+        """
+        import ngsolve as ng
+        import radia
+        cache = self.__dict__.setdefault("_coil_b", {})
+        if coil not in cache:
+            b = np.empty((len(self.points), 3))
+            inside = ~self.exterior
+            with ng.TaskManager():
+                b[inside] = np.asarray(radia.Field(coil, "b", self.computational_points[inside]))
+                if np.any(self.exterior):
+                    b[self.exterior] = np.asarray(radia.Field(coil, "b", self.points[self.exterior]))
+            cache[coil] = b
+        return cache[coil]
+
     def fem(self, mesh, B, H):
         if np.any(self.exterior):
             raise ValueError("choose the formulation-specific exterior field adapter")
@@ -172,28 +193,83 @@ class PhysicalVolumeEnergy:
             values, self.points[self.exterior], kelvin_center=self.kelvin_center,
             physical_center=self.physical_center, radius=self.kelvin_radius, form=form)
 
-    def omega(self, mesh, B, H):
-        mapped = mesh(*self.computational_points.T)
-        b, h = np.asarray(B(mapped)).copy(), np.asarray(H(mapped)).copy()
-        if np.any(self.exterior):
-            b[self.exterior] = self._exterior_form(b[self.exterior], "flux_density")
-            h[self.exterior] = self._exterior_form(h[self.exterior], "field_strength")
-        return self._record(b, h)
+    def omega(self, mesh, B, H, *, reduced=None):
+        """``reduced=(material, coil, reaction_H)`` splits the reduced region.
+
+        There ``H = H_coil + reaction_H`` and ``B = mu0 H``, with the coil field
+        from coil_b (shared with the other routes); evaluating ``H``/``B``
+        there runs the Biot-Savart coefficient point by point, twice (C-type
+        coarse level: hours).  A sample of the split field is checked against
+        ``H`` itself, so a wrong split cannot pass silently.
+        """
+        import ngsolve as ng
+        with ng.TaskManager():  # the observer runs outside the solver's TaskManager
+            if reduced is None:
+                mapped = mesh(*self.computational_points.T)
+                b, h = np.asarray(B(mapped)).copy(), np.asarray(H(mapped)).copy()
+            else:
+                material, coil, reaction = reduced
+                split = self.regions == material
+                if np.any(split & self.exterior):
+                    raise ValueError("the reduced region must not be the Kelvin exterior")
+                b = np.empty((len(self.points), 3))
+                h = np.empty((len(self.points), 3))
+                rest = ~split
+                if np.any(rest):
+                    mapped = mesh(*self.computational_points[rest].T)
+                    b[rest], h[rest] = np.asarray(B(mapped)), np.asarray(H(mapped))
+                points = self.computational_points[split]
+                mapped = mesh(*points.T)
+                h[split] = self.coil_b(coil)[split] / MU0 + np.asarray(reaction(mapped))
+                b[split] = MU0 * h[split]
+                sample = np.flatnonzero(split)[:: max(1, int(split.sum()) // 200)]
+                direct = np.asarray(H(mesh(*self.computational_points[sample].T)))
+                error = np.abs(direct - h[sample]).max() / max(np.abs(direct).max(), 1e-30)
+                if not error <= 1e-8:
+                    raise RuntimeError(f"reduced-region split H differs from H by {error:.3e}")
+            if np.any(self.exterior):
+                b[self.exterior] = self._exterior_form(b[self.exterior], "flux_density")
+                h[self.exterior] = self._exterior_form(h[self.exterior], "field_strength")
+            return self._record(b, h)
 
     def reduced_a(self, solver, coil):
+        """B = B_coil + curl A_r; H from the solver's own constitutive law.
+
+        Evaluating the solver's B/H coefficient functions runs the coil
+        Biot-Savart coefficient point by point (C-type coarse level: 82 min).
+        Outside iron and the Kelvin exterior H = B/mu0, so B there is split
+        into the coil_b term plus the reaction curl; iron
+        points keep the solver's B and H.  A sample of the split B is checked
+        against the solver's B, so a wrong split cannot pass silently.
+        """
         import ngsolve as ng
-        import radia
-        mapped = solver.mesh(*self.computational_points.T)
-        b = np.asarray(solver.GetFluxDensity()(mapped)).copy()
-        h = np.asarray(solver.GetFieldStrength()(mapped)).copy()
-        if np.any(self.exterior):
-            # Only the reaction curl is in the Kelvin frame. Add the actual
-            # source at physical exterior points after transforming it.
-            reaction = np.asarray(ng.curl(solver.GetVectorPotential())(mapped))[self.exterior]
-            b[self.exterior] = self._exterior_form(reaction, "flux_density")
-            b[self.exterior] += np.asarray(radia.Field(coil, "b", self.points[self.exterior]))
-            h[self.exterior] = b[self.exterior] / MU0
-        return self._record(b, h)
+        with ng.TaskManager():  # the observer runs outside the solver's TaskManager
+            curl_a = ng.curl(solver.GetVectorPotential())
+            b = np.empty((len(self.points), 3))
+            h = np.empty((len(self.points), 3))
+            iron = self.regions == self.iron
+            if np.any(iron):
+                mapped = solver.mesh(*self.computational_points[iron].T)
+                b[iron] = np.asarray(solver.GetFluxDensity()(mapped))
+                h[iron] = np.asarray(solver.GetFieldStrength()(mapped))
+            air = ~iron & ~self.exterior
+            if np.any(air):
+                points = self.computational_points[air]
+                b[air] = self.coil_b(coil)[air] + np.asarray(curl_a(solver.mesh(*points.T)))
+                h[air] = b[air] / MU0
+                sample = np.flatnonzero(air)[:: max(1, int(air.sum()) // 200)]
+                direct = np.asarray(solver.GetFluxDensity()(solver.mesh(*self.computational_points[sample].T)))
+                error = np.abs(direct - b[sample]).max() / max(np.abs(direct).max(), 1e-30)
+                if not error <= 1e-8:
+                    raise RuntimeError(f"split B differs from the solver B by {error:.3e}")
+            if np.any(self.exterior):
+                # Only the reaction curl is in the Kelvin frame. Add the actual
+                # source at physical exterior points after transforming it.
+                reaction = np.asarray(curl_a(solver.mesh(*self.computational_points[self.exterior].T)))
+                b[self.exterior] = self._exterior_form(reaction, "flux_density")
+                b[self.exterior] += self.coil_b(coil)[self.exterior]
+                h[self.exterior] = b[self.exterior] / MU0
+            return self._record(b, h)
 
     def hdiv(self, result, coil):
         import ngsolve as ng

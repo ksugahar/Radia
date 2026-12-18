@@ -420,14 +420,28 @@ def _curved_line_segments(mesh, x0: float, y0: float, half: float,
                 high = middle
         boundaries.append(0.5 * (low + high))
     edges = [-half] + boundaries + [half]
-    segments = []
-    for index in range(len(edges) - 1):
-        centre = 0.5 * (edges[index] + edges[index + 1])
-        if identify(centre) is None:
-            continue
-        segments.append(edges[index + 1] - edges[index])
+    # A point on the iron/air pole face belongs to both cells, and NGSolve's
+    # point location resolves points within its search tolerance of the face
+    # (about 2.5e-7 m here, measured 2026-12-17 on the vertex mesh too) to the
+    # iron cell.  A non-air sliver at either END of the line that is no longer
+    # than ``end_band`` is therefore attributed to the adjacent air segment;
+    # the absorbed length is reported.  Interior holes are never absorbed.
+    end_band = 1.0e-4 * 2.0 * half
+    spans = [(edges[i], edges[i + 1], identify(0.5 * (edges[i] + edges[i + 1])) is not None)
+             for i in range(len(edges) - 1)]
+    absorbed = 0.0
+    for end in (0, -1):
+        if len(spans) > 1 and not spans[end][2] and spans[end][1] - spans[end][0] <= end_band:
+            low, high, _ = spans.pop(end)
+            absorbed += high - low
+            neighbour = spans[end]
+            spans[end] = ((low, neighbour[1], neighbour[2]) if end == 0
+                          else (neighbour[0], high, neighbour[2]))
+    segments = [high - low for low, high, is_air in spans if is_air]
     return {
         "segments": len(segments),
+        "end_locator_band_m": float(end_band),
+        "end_locator_absorbed_m": float(absorbed),
         "maximum_segment_m": float(max(segments)) if segments else 0.0,
         "minimum_segment_m": float(min(segments)) if segments else 0.0,
         "covered_m": float(sum(segments)),
@@ -546,8 +560,14 @@ def _gap_line_profile(mesh, gap_height: float,
             "covered_m": covered,
             "uncovered_m": float(holes),
             "overlap_m": float(overlaps),
-            "sampled_4001": _sampled_count(x0, y0, 4001),
-            "sampled_16001": _sampled_count(x0, y0, 16001),
+            # Point sampling cross-checks the exact clipping on the geometry
+            # NGSolve locates.  A fixed density cannot see a segment shorter
+            # than its spacing (2.2e-6 m against 4001 samples, finer level,
+            # 2026-12-17), so the coarse density puts at least four samples on
+            # the shortest exact segment and the fine one four times as many.
+            **(lambda n: {"sampled_coarse_points": n, "sampled_coarse": _sampled_count(x0, y0, n),
+                          "sampled_fine_points": 4 * n - 3, "sampled_fine": _sampled_count(x0, y0, 4 * n - 3)})(
+                max(4001, int(math.ceil(4.0 * 2.0 * half / max(min(lengths, default=2.0 * half), 1.0e-9))) + 1)),
             "curved": _curved_line_segments(mesh, float(x0), float(y0), half),
         })
     counts = [row["segments"] for row in lines if row["segments"]]
@@ -558,7 +578,7 @@ def _gap_line_profile(mesh, gap_height: float,
         if lines else 0.0,
         "clean_traversal": all(row["uncovered_m"] < 1.0e-9
                                and row["overlap_m"] < 1.0e-9 for row in lines),
-        "sampling_is_stable": all(row["sampled_4001"] == row["sampled_16001"]
+        "sampling_is_stable": all(row["sampled_coarse"] == row["sampled_fine"] == row["segments"]
                                   for row in lines),
         # Curved geometry, measured by bisecting the element-id switch rather
         # than inferred from an agreeing count.
