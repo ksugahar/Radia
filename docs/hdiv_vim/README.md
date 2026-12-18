@@ -584,6 +584,8 @@ the configured charge-Gram action with the supplied basis.
 the assembled weak load. `EvaluateMaterial(q)` gives material energy,
 residual and tangent at `V @ q`, and `EvaluateMaterialByElement(q, elements)`
 gives unweighted material energy and force rows for the requested elements.
+Use `ProjectMaterialByElement(state, elements)` for force rows at a full-space
+snapshot. Basis rows must follow the prepared space's degree-of-freedom order.
 `Solve(reduced_load)` uses energy-globalized Newton iterations and raises if
 the reduced tangent is not positive definite or the solve fails to converge.
 Snapshot collection, basis construction and element selection are external.

@@ -402,6 +402,8 @@ def test_prepared_hdiv_reduced_newton_and_ecsw():
     """
     import radia
 
+    from radia.vim._solve import hdiv_demag_solve
+
     mesh = MakeStructured3DMesh(hexes=False, nx=1, ny=1, nz=1)
     fes = ng.HDiv(mesh, order=1)
     h = np.array([0., 10., 100., 1000., 10000.])
@@ -412,10 +414,12 @@ def test_prepared_hdiv_reduced_newton_and_ecsw():
     coords = np.array([40., -20., 10.])
     with ng.TaskManager():
         owner = radia.vim.PrepareHDivMaterialOperator(fes, table, Backend="cpu", GramEps=1e-10)
-        load = owner.AssembleLoad(ng.CF((10., 0., 0.)))
+        applied = ng.CF((10., 0., 0.))
+        load = owner.AssembleLoad(applied)
         full = owner.PrepareReducedAssembly(identity, Elements=elements, Weights=np.ones(len(elements)))
         reduced = owner.PrepareReducedAssembly(basis)
-        expected = owner.Solve(load)
+        result = hdiv_demag_solve(mesh, bh_table=table, H_ext=applied)
+        expected = result["gfM"].vec.FV().NumPy()
         actual = full.Solve(full.ProjectLoad(load))
         residual = full.Evaluate(actual, ReducedLoad=load)[1]
         assert np.linalg.norm(residual) <= 1e-6 * np.linalg.norm(load)
