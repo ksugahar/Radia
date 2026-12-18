@@ -39,79 +39,21 @@ __device__ inline double flatSurfaceCharge(const double* v, const double* p, con
         +p[7]*x[0]*x[2]+p[8]*x[0]*x[1]+p[9]*x[0]*x[0];
 }
 
-__device__ inline bool flatSameVertex(const double* a,const double* b) {
-    return a[0]==b[0] && a[1]==b[1] && a[2]==b[2];
-}
+struct TetFieldSurfaces {
+    const double* nodes;
+    const double* poly;
+    std::size_t count;
 
-// This scan runs only on a boundary hit. The three samples determine the
-// quadratic trace and its Bernstein controls, as in the CPU evaluator.
-__device__ inline bool flatBoundaryCancels(const FlatDevice& d,std::size_t cellCount,
-    std::size_t hosts,std::size_t source,const double* poly,const double* r,
-    unsigned edges,const double* normal) {
-    using namespace rad_hdiv_cuda;
-    constexpr double tolerance=0x1p-47;
-    double scale=0;
-    for (std::size_t g=cellCount; g<hosts; ++g) {
-        const double* v=d.faceNodes+9*(g-cellCount);
-        const double* p=poly+g*flatFieldStride;
-        for (int e=0; e<3; ++e) {
-            const double* a=v+3*e;
-            const double* b=v+3*((e+1)%3);
-            double middle[3];
-            for (int k=0;k<3;++k) middle[k]=a[k]+0.5*(b[k]-a[k]);
-            const double left=flatSurfaceCharge(v,p,a), right=flatSurfaceCharge(v,p,b);
-            const double control=2*flatSurfaceCharge(v,p,middle)-0.5*(left+right);
-            scale=fmax(scale,fmax(fabs(left),fabs(control)));
-        }
+    __device__ void vertices(std::size_t g,double v[9]) const {
+        for (int k=0;k<9;++k) v[k]=nodes[9*g+k];
     }
-    const double floor=tolerance*scale;
-    const double* v=d.faceNodes+9*(source-cellCount);
-    for (int edge=0; edge<3; ++edge) {
-        if (!(edges&(1u<<edge))) continue;
-        const double* a=v+3*edge;
-        const double* b=v+3*((edge+1)%3);
-        double middle[3],side[3],inward[3];
-        for (int k=0;k<3;++k) {
-            side[k]=b[k]-a[k];
-            middle[k]=a[k]+0.5*side[k];
-        }
-        const double* samples[]={a,middle,b};
-        double trace[3];
-        for (int i=0;i<3;++i) trace[i]=flatSurfaceCharge(v,poly+source*flatFieldStride,samples[i]);
-        if (fabs(trace[0])<=floor && fabs(trace[1])<=floor && fabs(trace[2])<=floor) continue;
-        v3cross(normal,side,inward);
-        bool matched=false;
-        for (std::size_t g=cellCount; g<hosts; ++g) {
-            if (g==source) continue;
-            const double* neighbor=d.faceNodes+9*(g-cellCount);
-            for (int other=0;other<3;++other) {
-                const double* c=neighbor+3*other;
-                const double* e=neighbor+3*((other+1)%3);
-                if (!(flatSameVertex(a,c)&&flatSameVertex(b,e))
-                    && !(flatSameVertex(a,e)&&flatSameVertex(b,c))) continue;
-                double vertices[3][3],point[3],otherNormal[3],opposite[3];
-                for (int k=0;k<3;++k) {
-                    const double center=(neighbor[k]+neighbor[3+k]+neighbor[6+k])/3.0;
-                    point[k]=r[k]-center;
-                    opposite[k]=neighbor[3*((other+2)%3)+k]-a[k];
-                    for (int i=0;i<3;++i) vertices[i][k]=neighbor[3*i+k]-center;
-                }
-                if (!(TriangleBoundaryEdges(vertices,point,otherNormal)&(1u<<other))) continue;
-                double cross[3];
-                v3cross(normal,otherNormal,cross);
-                if (v3nrm(cross)>tolerance || v3dot(opposite,inward)>=0.0) continue;
-                if (matched) return false;
-                for (int i=0;i<3;++i)
-                    if (fabs(trace[i]-flatSurfaceCharge(neighbor,poly+g*flatFieldStride,samples[i]))>floor)
-                        return false;
-                matched=true;
-            }
-        }
-        if (!matched) return false;
+    __device__ double center(std::size_t,const double v[9],int k) const {
+        return (v[k]+v[3+k]+v[6+k])/3.0;
     }
-    return true;
-}
-
+    __device__ double charge(std::size_t g,const double v[9],const double point[3]) const {
+        return flatSurfaceCharge(v,poly+g*flatFieldStride,point);
+    }
+};
 
 // Translate and rotate the quadratic surface density in FP64. The frame
 // keeps the plane height and nearest-edge separation before narrowing.
@@ -204,7 +146,8 @@ __device__ inline void flatFieldHost(const FlatDevice& d,std::size_t cellCount,s
         for(int k=0;k<3;++k){c[k]=(X[k]+X[3+k]+X[6+k])/3.0;lr[k]=r[k]-c[k];for(int i=0;i<3;++i)V[i][k]=X[3*i+k]-c[k];}
         double normal[3];
         const unsigned edges=rad_hdiv_cuda::TriangleBoundaryEdges(V,lr,normal);
-        if (edges && !flatBoundaryCancels(d,cellCount,hosts,g,poly,r,edges,normal)) {
+        if (edges && !fieldBoundaryCancels(TetFieldSurfaces{d.faceNodes,poly+cellCount*flatFieldStride,hosts-cellCount},
+                                          g-cellCount,r,edges,normal)) {
             atomicOr(invalid,2);
             return;
         }

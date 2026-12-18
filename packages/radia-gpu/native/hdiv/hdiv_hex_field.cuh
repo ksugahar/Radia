@@ -40,8 +40,110 @@ __global__ void hexFieldPolynomials(HexDevice d,const double* charges,double* po
         if(!hexMonomialCoeff(lin,scaleInv,cell,hexExponent(d,g,l),mode)){atomicExch(invalid,1);return;}
         const double q=charges[d.first[g]+l];for(int i=0;i<ncoeff;++i)out[i]+=q*mode[i];}
 }
+__device__ inline bool sameFieldVertex(const double* a,const double* b) {
+    return a[0]==b[0] && a[1]==b[1] && a[2]==b[2];
+}
+
+// This scan runs only on a boundary hit. The three samples determine the
+// quadratic trace and its Bernstein controls, as in the CPU evaluator.
+template<class Surfaces>
+__device__ inline bool fieldBoundaryCancels(const Surfaces& surfaces,
+    std::size_t source,const double* r,
+    unsigned edges,const double* normal) {
+    using namespace rad_hdiv_cuda;
+    constexpr double tolerance=0x1p-47;
+    double scale=0;
+    for (std::size_t g=0; g<surfaces.count; ++g) {
+        double v[9];
+        surfaces.vertices(g,v);
+        for (int e=0; e<3; ++e) {
+            const double* a=v+3*e;
+            const double* b=v+3*((e+1)%3);
+            double middle[3];
+            for (int k=0;k<3;++k) middle[k]=a[k]+0.5*(b[k]-a[k]);
+            const double left=surfaces.charge(g,v,a), right=surfaces.charge(g,v,b);
+            const double control=2*surfaces.charge(g,v,middle)-0.5*(left+right);
+            scale=fmax(scale,fmax(fabs(left),fabs(control)));
+        }
+    }
+    const double floor=tolerance*scale;
+    double v[9];
+    surfaces.vertices(source,v);
+    for (int edge=0; edge<3; ++edge) {
+        if (!(edges&(1u<<edge))) continue;
+        const double* a=v+3*edge;
+        const double* b=v+3*((edge+1)%3);
+        double middle[3],side[3],inward[3];
+        for (int k=0;k<3;++k) {
+            side[k]=b[k]-a[k];
+            middle[k]=a[k]+0.5*side[k];
+        }
+        const double* samples[]={a,middle,b};
+        double trace[3];
+        for (int i=0;i<3;++i) trace[i]=surfaces.charge(source,v,samples[i]);
+        if (fabs(trace[0])<=floor && fabs(trace[1])<=floor && fabs(trace[2])<=floor) continue;
+        v3cross(normal,side,inward);
+        bool matched=false;
+        for (std::size_t g=0; g<surfaces.count; ++g) {
+            if (g==source) continue;
+            double neighbor[9];
+            surfaces.vertices(g,neighbor);
+            for (int other=0;other<3;++other) {
+                const double* c=neighbor+3*other;
+                const double* e=neighbor+3*((other+1)%3);
+                if (!(sameFieldVertex(a,c)&&sameFieldVertex(b,e))
+                    && !(sameFieldVertex(a,e)&&sameFieldVertex(b,c))) continue;
+                double vertices[3][3],point[3],otherNormal[3],opposite[3];
+                for (int k=0;k<3;++k) {
+                    const double center=surfaces.center(g,neighbor,k);
+                    point[k]=r[k]-center;
+                    opposite[k]=neighbor[3*((other+2)%3)+k]-a[k];
+                    for (int i=0;i<3;++i) vertices[i][k]=neighbor[3*i+k]-center;
+                }
+                if (!(TriangleBoundaryEdges(vertices,point,otherNormal)&(1u<<other))) continue;
+                double cross[3];
+                v3cross(normal,otherNormal,cross);
+                if (v3nrm(cross)>tolerance || v3dot(opposite,inward)>=0.0) continue;
+                if (matched) return false;
+                for (int i=0;i<3;++i)
+                    if (fabs(trace[i]-surfaces.charge(g,neighbor,samples[i]))>floor)
+                        return false;
+                matched=true;
+            }
+        }
+        if (!matched) return false;
+    }
+    return true;
+}
+
+
+struct HexFieldSurfaces {
+    const HexDevice& device;
+    const double* poly;
+    std::size_t count;
+
+    __device__ int host(std::size_t g) const {return device.cells+int(g/2);}
+    __device__ void vertices(std::size_t g,double v[9]) const {
+        const double* nodes=hexNodes(device,host(g));
+        const int corners[2][3]={{0,2,8},{0,8,6}};
+        for (int i=0;i<3;++i)
+            for (int k=0;k<3;++k) v[3*i+k]=nodes[3*corners[g%2][i]+k];
+    }
+    __device__ double center(std::size_t g,const double*,int k) const {
+        return device.affineCenter[3*std::size_t(host(g))+k];
+    }
+    __device__ double charge(std::size_t g,const double*,const double point[3]) const {
+        const int face=host(g);
+        const double* p=poly+84*std::size_t(face);
+        const double* center=device.affineCenter+3*std::size_t(face);
+        const double x=point[0]-center[0],y=point[1]-center[1],z=point[2]-center[2];
+        return p[0]+p[1]*z+p[2]*y+p[3]*x+p[4]*z*z+p[5]*y*z+p[6]*y*y
+            +p[7]*x*z+p[8]*x*y+p[9]*x*x;
+    }
+};
+
 // CPU FromPolynomialTet (order 1: cubic and quadratic closed forms) and FromSexticQuarticPolynomialTet (order 2).
-__device__ inline void hexFieldAffineHost(const HexDevice& d,int g,const double* poly,const double* r,double* out){
+__device__ inline void hexFieldAffineHost(const HexDevice& d,int g,const double* poly,const double* r,double* out,int* invalid){
     const double* p=poly+std::size_t(g)*84;const bool cell=hexCell(d,g);const int ncoeff=cell?84:35;
     bool empty=true;for(int i=0;i<ncoeff&&empty;++i)empty=p[i]==0.0;if(empty)return;
     const double* nd=hexNodes(d,g);const double* c=d.affineCenter+3*std::size_t(g);const double lr[3]={r[0]-c[0],r[1]-c[1],r[2]-c[2]};
@@ -58,7 +160,20 @@ __device__ inline void hexFieldAffineHost(const HexDevice& d,int g,const double*
         if(d.order==1){double slope[3],hessian[3][3],value[3]={0.0,0.0,0.0};
             for(int a=0;a<3;++a){int e[3]={0,0,0};e[a]=1;slope[a]=p[hexPolyIdx(e[0],e[1],e[2])];}
             for(int a=0;a<3;++a)for(int b=0;b<3;++b){int e[3]={0,0,0};++e[a];++e[b];const double v=p[hexPolyIdx(e[0],e[1],e[2])];hessian[a][b]=a==b?v:0.5*v;}
-            rad_hdiv_cuda::QuadTriField(V,lr,p[0],slope,hessian,value);for(int k=0;k<3;++k)out[k]+=value[k];}
+            double normal[3];
+            const unsigned edges=rad_hdiv_cuda::TriangleBoundaryEdges(V,lr,normal);
+            if (edges) {
+                const HexFieldSurfaces surfaces{d,poly,2*std::size_t(d.hosts-d.cells)};
+                const auto source=2*std::size_t(g-d.cells)+sub;
+                if (!fieldBoundaryCancels(surfaces,source,r,edges,normal)) {
+                    atomicOr(invalid,2);
+                    return;
+                }
+                rad_hdiv_cuda::QuadTriFieldImpl(V,lr,p[0],slope,hessian,edges,value);
+            } else {
+                rad_hdiv_cuda::QuadTriField(V,lr,p[0],slope,hessian,value);
+            }
+            for(int k=0;k<3;++k)out[k]+=value[k];}
         else{double basis[35][3];rad_hdiv_cuda::TriFieldBasisUpTo4(V,lr,basis);
             for(int i=0;i<35;++i)for(int k=0;k<3;++k)out[k]+=p[i]*basis[i][k];}}
 }
@@ -107,14 +222,14 @@ __global__ void hexFieldMoments(HexDevice d,const double* poly,rad_hdiv::FieldMu
     for(double value : host.moments)if(!isfinite(value))atomicExch(invalid,1);
 }
 // One block per (probe, term); its threads share the hosts, then reduce.
-__global__ void hexFieldRows(HexDevice d,const double* charges,const double* poly,bool affine,const double* probes,std::size_t firstRow,double* rows,const rad_hdiv::FieldMultipole* moments,unsigned long long* farPairs,bool mixed){
+__global__ void hexFieldRows(HexDevice d,const double* charges,const double* poly,bool affine,const double* probes,std::size_t firstRow,double* rows,const rad_hdiv::FieldMultipole* moments,unsigned long long* farPairs,bool mixed,int* invalid){
     __shared__ double shared[hexFieldThreads];
     const auto row=firstRow+std::size_t(blockIdx.x);const std::size_t terms=1+std::size_t(d.imageCount),probe=row/terms;const int img=int(row%terms);
     double rm[3];hexImagePoint(d,img,probes+3*probe,rm);double sum[3]={0.0,0.0,0.0};
     double farCount=0;
     for(int g=int(threadIdx.x);g<d.hosts;g+=hexFieldThreads){
         if(moments&&(mixed?rad_hdiv::AddFarHostFieldMixed(moments[g],rm,sum):rad_hdiv::AddFarHostField(moments[g],rm,sum))){++farCount;continue;}
-        if(affine)hexFieldAffineHost(d,g,poly,rm,sum);else hexFieldCloudHost(d,g,charges,rm,sum);}
+        if(affine)hexFieldAffineHost(d,g,poly,rm,sum,invalid);else hexFieldCloudHost(d,g,charges,rm,sum);}
     if(moments){farCount=hexFieldBlockSum(farCount,shared);if(threadIdx.x==0&&farCount>0)atomicAdd(farPairs,static_cast<unsigned long long>(farCount));}
     for(int k=0;k<3;++k)sum[k]=hexFieldBlockSum(sum[k],shared);
     if(threadIdx.x==0){double image[3];hexImageVector(d,img,sum,image);const double sign=img?d.images[img-1].sign:1.0;
@@ -170,10 +285,12 @@ inline HexFieldResult hexDeviceField(const FlatBlock& block,Resident& resident,c
     rows.allocate(checkedProduct(rowCount,3));field.allocate(points.size());
     const std::size_t launchRows=fieldLaunchRows(rowCount);
     for(std::size_t first=0;first<rowCount;first+=launchRows){const auto here=std::min(launchRows,rowCount-first);
-        hexFieldRows<<<unsigned(here),hexFieldThreads,0,stream>>>(d,charges.data,poly.data,result.affine,probe.data,first,rows.data,moments.data,farPairs.data,mixed);
+        hexFieldRows<<<unsigned(here),hexFieldThreads,0,stream>>>(d,charges.data,poly.data,result.affine,probe.data,first,rows.data,moments.data,farPairs.data,mixed,prepared.invalid.data);
         check(cudaGetLastError());++result.launches;}
     hexFieldReduce<<<unsigned((probes+63)/64),64,0,stream>>>(probes,terms,rows.data,field.data,prepared.invalid.data);check(cudaGetLastError());++result.launches;
-    if(prepared.flag(stream,record,"field_flag")!=0)throw std::runtime_error("Device field evaluation produced a nonfinite value");
+    const int fieldFlag=prepared.flag(stream,record,"field_flag");
+    if(fieldFlag&2)throw std::runtime_error("Device field evaluation: undefined charged edge or vertex field");
+    if(fieldFlag&1)throw std::runtime_error("Device field evaluation produced a nonfinite value");
     result.field.resize(points.size());
     check(cudaMemcpyAsync(result.field.data(),field.data,points.size()*sizeof(double),cudaMemcpyDeviceToHost,stream));check(cudaStreamSynchronize(stream));
     record("field_values","D2H",points.size()*sizeof(double));
