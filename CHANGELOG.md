@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Stabilized CPU HDiv field evaluation near triangle and tetrahedron edges and vertices, including the inner potentials used by touching charge Gram pairs.
+
 - Wheels install only the radia package (no stray core/ or ext/ directories).
 - The NGSolve preconditioner key `compactamg` is now `radia_amg`.
 

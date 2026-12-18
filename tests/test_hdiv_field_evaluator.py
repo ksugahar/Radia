@@ -1,5 +1,8 @@
 """Fast contracts for the persistent C++ HDiv exterior-field evaluator."""
 
+import json
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -126,3 +129,35 @@ def test_field_input_shape_is_checked():
     evaluator = _cloud(np.array([[0.0, 0.0, 0.0]]), np.array([1.0]))
     with pytest.raises(RuntimeError, match="shape"):
         evaluator.field(np.zeros(3), "direct")
+
+
+def test_affine_fields_near_source_edges_and_vertices():
+    """Guards: constant and linear simplex fields retain FP64 near-edge accuracy.
+
+    Assumes: one affine source per field evaluation, so the local field norm
+    equals the sum of source field norms. The reference integrates the original
+    Coulomb kernel independently at 55-digit working precision.
+    """
+    fixture = Path(__file__).parent / "fixtures" / "generate_hdiv_near_field_reference.json"
+    rows = json.loads(fixture.read_text(encoding="utf-8"))
+    vertices = [[0., 0., 0.], [1., 0., 0.], [0., 1., 0.], [0., 0., 1.]]
+    evaluators = {}
+    for row in rows:
+        kind, gradient = row["kind"], tuple(row["gradient"])
+        key = kind, gradient
+        if key not in evaluators:
+            volume = np.empty((0, 16))
+            surface = np.empty((0, 22))
+            if kind == "tet":
+                volume = np.array([[*np.ravel(vertices), 1., *gradient]])
+            else:
+                surface = np.array([[*np.ravel(vertices[:3]), 1., *gradient, *np.zeros(9)]])
+            evaluators[key] = rp._HDivFieldEvaluator.from_tet(volume, surface)
+        point = row["observation"]
+        actual = np.asarray(evaluators[key].field(np.array([point]), "direct"))[0]
+        expected = np.asarray(row["field"], dtype=float)
+        relative_error = np.linalg.norm(actual - expected) / np.linalg.norm(expected)
+        assert relative_error <= 1e-10, (
+            f"{kind} gradient {gradient} at {point}: got {actual}, expected {expected}, "
+            f"relative error {relative_error:.3e}"
+        )
