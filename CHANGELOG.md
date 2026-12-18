@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- radia SDK: expose device-only FP32 Classic magnet and current field kernels and support C++17 Classic hexahedron builds.
+
 - radia SDK: support a device-only float instantiation of the shared HDiv field math.
 
 - radia SDK: expose the shared cancellation-free HDiv near-edge forms and selector to CUDA builds.
