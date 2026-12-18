@@ -151,14 +151,14 @@ double RadHACApKChargeGram::HighOrderTetEntryStrategy::Evaluate(
     // IMAGE terms (mirror and cyclic alike) follow the direct dispatch: a FAR image pair takes the cheap
     // low-quad rule on the image geometry, a near pair the host-block rule (curved: product rule or
     // vectorized Duffy chosen by ImageHostsTouch; flat: the analytic host block), and only the
-    // configurations without a host block keep the per-entry
+    // configurations without a host block (flat BDM1, polynomial-combination charges) keep the per-entry
     // scalar fold.  Before this dispatch every MIRROR image on a curved mesh was a per-entry scalar curved
     // Duffy -- thousands of curved-map evaluations per (outer point, source charge), no far rule, no reuse
     // across the co-located charges of a host -- which made an IMA build 10-100x slower than the direct
     // build of a mesh twice its size.
-    const bool image_blocks_supported =
-        HOTetImageBlockEnabled() && !owner.m_polyCombo && !owner.m_hexmode && !owner.m_wedgemode;
-    const bool analytic_blocks_enabled = HOAnalyticBlockEnabled();
+    const bool image_block =
+        HOTetImageBlockEnabled() && !owner.m_polyCombo && !owner.m_hexmode && !owner.m_wedgemode &&
+        (owner.m_curved || (owner.m_hoAnalyticBlock && HOAnalyticBlockEnabled()));
     for (size_t image = 0; image < owner.m_image_masks.size(); ++image) {
         const int image_id = (int)image + 1;
         const double sign = owner.m_image_signs[image];
@@ -169,11 +169,7 @@ double RadHACApKChargeGram::HighOrderTetEntryStrategy::Evaluate(
                 : 0.5 * (owner.QuadDotFarImage(a, b, image_id) +
                          owner.QuadDotFarImage(b, a, image_id)));
         }
-        else if (image_blocks_supported &&
-                 (owner.m_curved ||
-                  (analytic_blocks_enabled &&
-                   (owner.m_hoAnalyticBlock ||
-                    (owner.m_hoAnalyticBlockSupported && !owner.IsMirrorImage(image_id)))))) {
+        else if (image_block) {
             EntryStatAdd(owner.m_hexCacheStatsEnabled, owner.m_hoImageBlockEntries);
             const int kind_a = owner.m_kind[a], host_a = owner.m_host[a];
             const int kind_b = owner.m_kind[b], host_b = owner.m_host[b];

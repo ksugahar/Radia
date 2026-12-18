@@ -1808,9 +1808,8 @@ void RadHACApKChargeGram::InitHOPolynomialCoefficients()
         }
     }
     // BDM1's one/three-charge groups are already cheap on the scalar memo path; whole-host blocks add more
-    // cache bookkeeping than kernel work for direct pairs.  Keep analytic support available separately for
-    // near rotation images, whose host blocks reuse the inverse mapping and source moments.
-    m_hoAnalyticBlockSupported = m_hoAnalyticBlock;
+    // cache bookkeeping than kernel work there.  The production win starts at BDM2's six quadratic face modes
+    // and remains essential for BDM3's ten cubic face modes.
     m_hoAnalyticBlock = m_hoAnalyticBlock && has_higher_face_mode;
 }
 
