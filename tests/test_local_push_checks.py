@@ -189,3 +189,36 @@ def test_metadata_push_selects_only_version_and_packaging_contracts():
     assert _select(['pyproject.toml']) == (
         ['tests/test_version_consistency.py', 'tests/test_wheel_package_policy.py'], [], {},
     )
+
+
+def test_full_policy_has_separate_lint_budget(monkeypatch):
+    from types import SimpleNamespace
+
+    from pytest import approx
+
+    root = Path(__file__).resolve().parents[1]
+    precheck = m.load(root / "tools/ci_precheck.py", "budget_precheck")
+    commands = precheck.POLICY_COMMANDS + precheck.REPOSITORY_COMMANDS
+    durations = dict(zip((tuple(args) for _, args in commands), (314.8, 503.3, 682.2)))
+    monkeypatch.setattr(m, "plan", lambda *args: dict(
+        static_findings=[], unmapped_paths={}, changed_paths=["tools/example.py"],
+        local_tests=[], mcp_tests=[], lanes={"radia-mcp-matrix": {"required": False}},
+    ))
+    monkeypatch.setattr(m, "git", lambda root, command, *args:
+                        "candidate" if command == "rev-parse" else "")
+    clock = 0.0
+    budgets = []
+
+    def run(command, *, timeout, **kwargs):
+        nonlocal clock
+        duration = durations.get(tuple(command[1:]), 0.0)
+        budgets.append(timeout)
+        clock += min(duration, timeout)
+        if duration > timeout:
+            raise m.subprocess.TimeoutExpired(command, timeout)
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(m, "time", SimpleNamespace(monotonic=lambda: clock))
+    monkeypatch.setattr(m, "run_process_tree", run)
+    assert m.run(root, "base", "candidate") == 0
+    assert budgets == approx([600, 1500, 996.7, *([314.5] * (len(commands) - 3))])

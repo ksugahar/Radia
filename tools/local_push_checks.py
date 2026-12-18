@@ -11,9 +11,17 @@ import sys
 import tempfile
 import time
 
+try:
+    from push_process_tree import run_process_tree
+except ModuleNotFoundError as exc:
+    if exc.name != "push_process_tree":
+        raise
+    from tools.push_process_tree import run_process_tree
+
 # Per-command budgets in seconds.  The shared precheck measured 255.76 s for the
 # policy tests alone, so the former fixed 180 s limit failed healthy pushes.
 COMMAND_BUDGETS_S = {'policy_lint': 600, 'compact_tests': 1500}
+POLICY_LINT_NAMES = {'policy_lint', 'policy lint'}
 
 COMPACT_TESTS = ['tests/policy', 'tests/test_ci_execution_policy.py', 'tests/test_ams_ci_contract.py']
 SIMULINK_COMPACT = ('tests/test_simulink_release_package.py',
@@ -385,18 +393,18 @@ def run(root, base, candidate):
     deadline = time.monotonic() + COMMAND_BUDGETS_S['compact_tests']
     for name, command, cwd, environment, input_text in commands:
         print(f'pre-push: running {name}', flush=True)
-        budget = (COMMAND_BUDGETS_S[name] if name == 'policy_lint'
+        budget = (COMMAND_BUDGETS_S['policy_lint'] if name in POLICY_LINT_NAMES
                   else max(0, deadline - time.monotonic()))
         started = time.monotonic()
         try:
-            completed = subprocess.run(command, cwd=cwd, env=environment,
-                                       input=input_text, encoding='utf-8', timeout=budget)
+            completed = run_process_tree(command, cwd=cwd, env=environment,
+                                         input=input_text, encoding='utf-8', timeout=budget)
         except subprocess.TimeoutExpired:
             print(f'local push check {name} exceeded its budget', file=sys.stderr, flush=True)
             return 124
         finally:
             print(f'pre-push: {name} elapsed={time.monotonic() - started:.2f}s', flush=True)
-        if name == 'policy_lint':
+        if name in POLICY_LINT_NAMES:
             deadline = time.monotonic() + COMMAND_BUDGETS_S['compact_tests']
         if completed.returncode:
             return completed.returncode
