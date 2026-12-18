@@ -192,14 +192,21 @@ def test_coplanar_continuous_charge_cancels_shared_edge():
     ([0., -1., 0.], 1.5, [.25, 0., 0.]),
     ([0., -1., 0.], 1., [0., 0., 0.]),
 ], ids=["fold", "charge-jump", "vertex"])
-def test_non_cancelling_charged_boundary_raises(tip, charge, target):
+@pytest.mark.parametrize("threads", [1, 4])
+def test_non_cancelling_charged_boundary_raises(tip, charge, target, threads):
     """Guards: folded seams, charge jumps and exposed vertices fail loudly.
 
     Assumes: nonzero charge on the target boundary.
     """
-    evaluator = _shared_edge_evaluator(tip, charge)
-    with pytest.raises(RuntimeError, match=r"undefined charged edge or vertex field for TRI source 0 at target"):
-        evaluator.field(np.array([target]), "direct")
+    ng = pytest.importorskip("ngsolve")
+    previous_threads = ng.GetNumThreads()
+    try:
+        ng.SetNumThreads(threads)
+        evaluator = _shared_edge_evaluator(tip, charge)
+        with pytest.raises(RuntimeError, match=r"undefined charged edge or vertex field for TRI source 0 at target"):
+            evaluator.field(np.array([target]), "direct")
+    finally:
+        ng.SetNumThreads(previous_threads)
 
 
 def test_two_tet_field_is_continuous_at_uncharged_shared_face():
