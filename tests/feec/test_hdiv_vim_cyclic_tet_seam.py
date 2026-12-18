@@ -7,11 +7,11 @@ from pathlib import Path
 import subprocess
 import sys
 
+import ngsolve as ng
 import numpy as np
 
 
 def _sector_action(check_spd):
-    import ngsolve as ng
     from netgen.occ import OCCGeometry, WorkPlane
     from scipy.sparse.linalg import LinearOperator, cg
 
