@@ -1237,6 +1237,7 @@ private:
     mutable std::atomic<long long> m_hoImageFarEntries{0};
     mutable std::atomic<long long> m_hoImageBlockEntries{0};
     mutable std::atomic<long long> m_hoImageScalarEntries{0};
+    mutable std::atomic<long long> m_p1TouchMemoHits{0};
     // QuadBlockHex dispatch profile: block counts + wall nanoseconds per branch (affine near product /
     // affine far product / distorted-pair far product / general graded path split by host proximity).
     // Always accumulated -- a relaxed fetch_add per BLOCK is negligible against the block quadrature.

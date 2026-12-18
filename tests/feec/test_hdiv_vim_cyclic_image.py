@@ -176,7 +176,7 @@ def _sector_action(check_spd):
 
 
 def test_touching_cyclic_tet_image_gram(tmp_path):
-    """Guards: touching rotation images use the near rule in both directions."""
+    """Guards: touching rotation images use the near rule in the symmetric fold."""
     result = tmp_path / "action.npy"
     environment = os.environ.copy()
     switches = ("RADIA_HDIV_DISABLE_HO_IMAGE_BLOCK", "RADIA_HDIV_DISABLE_HO_IMAGE_FAR")
@@ -189,6 +189,51 @@ def test_touching_cyclic_tet_image_gram(tmp_path):
     subprocess.run([*command, "legacy"], env=environment, check=True)
     reference = np.load(result)
     assert np.linalg.norm(action - reference) <= 1e-6 * np.linalg.norm(reference)
+
+
+def _gram(mapping=None, images=1):
+    from ngsolve.meshes import MakeStructured3DMesh
+    from radia import vim
+    from radia.vim._image import cyclic_image_terms
+
+    mesh = MakeStructured3DMesh(hexes=False, nx=1, ny=1, nz=1, mapping=mapping)
+    masks, signs, angles = cyclic_image_terms([], images)
+    with ng.TaskManager():
+        _, gram, _ = vim.ChargeGram(
+            ng.HDiv(mesh, order=1), image_masks=masks, image_signs=signs,
+            image_rot_angle=angles, _build_hmatrix=False,
+        )
+    return mesh, gram
+
+
+def test_touching_pair_entries_are_bitwise_symmetric():
+    """Guards: both entry orders use the same touching evaluation direction.
+
+    Assumes: tetrahedral cell and face charges with touching rotation images.
+    """
+    mesh, gram = _gram(images=4)
+    pairs = [(i, j) for i in range(mesh.ne) for j in range(mesh.ne, mesh.ne + 3)]
+    forward = np.array([gram.entry(i, j) for i, j in pairs]).view(np.uint64)
+    reverse = np.array([gram.entry(j, i) for i, j in pairs]).view(np.uint64)
+    np.testing.assert_array_equal(forward, reverse)
+
+
+def test_touching_pair_translation_cache(monkeypatch):
+    """Guards: exact translations hit the memo and a deformed pair misses.
+
+    Assumes: dyadic displacement and affine stretch of a structured cube.
+    """
+    monkeypatch.setenv("RADIA_HDIV_BLOCK_CACHE_STATS", "1")
+    _, direct = _gram(lambda x, y, z: (x * 0.125, y * 0.125, z * 0.125))
+    _, translated = _gram(lambda x, y, z: (x * 0.125 + 4, y * 0.125, z * 0.125))
+    _, perturbed = _gram(lambda x, y, z: (x * 0.131 + 4, y * 0.125, z * 0.125))
+
+    expected = direct.entry(0, 1)
+    actual = translated.entry(0, 1)
+    assert dict(translated.stats())["p1_touch_memo_hits"] == 1
+    np.testing.assert_allclose(actual, expected, rtol=1e-14, atol=0)
+    perturbed.entry(0, 1)
+    assert dict(perturbed.stats())["p1_touch_memo_hits"] == 0
 
 
 if __name__ == "__main__":
