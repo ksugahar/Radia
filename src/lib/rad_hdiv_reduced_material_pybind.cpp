@@ -1,9 +1,11 @@
 #include "rad_hdiv_reduced_material.h"
+#include "rad_blas.h"
 
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <vector>
 
@@ -81,6 +83,26 @@ void BindHDivReducedMaterial(py::module_& module) {
             }
             return output;
         }, py::arg("amplitudes").noconvert());
+
+    module.def("_solve_hdiv_reduced_spd", [](const RealArray& matrix, const RealArray& rhs) {
+        const auto rank = rhs.size();
+        if (rhs.ndim() != 1 || rank == 0 || rank > std::numeric_limits<lapack_int>::max()
+            || matrix.ndim() != 2 || matrix.shape(0) != rank || matrix.shape(1) != rank)
+            throw std::invalid_argument("Invalid reduced Newton system dimensions");
+        CheckFinite(matrix);
+        CheckFinite(rhs);
+        std::vector<double> factor(matrix.data(), matrix.data() + matrix.size());
+        RealArray step(rank);
+        std::copy_n(rhs.data(), rank, step.mutable_data());
+        const auto n = static_cast<lapack_int>(rank);
+        const auto info = LAPACKE_dposv(LAPACK_ROW_MAJOR, 'L', n, 1,
+                                        factor.data(), n, step.mutable_data(), 1);
+        if (info > 0)
+            throw std::runtime_error("Reduced Newton tangent is not positive definite");
+        if (info < 0)
+            throw std::runtime_error("Reduced Newton Cholesky solve failed");
+        return step;
+    }, py::arg("matrix").noconvert(), py::arg("rhs").noconvert());
 
     module.def("_assemble_hdiv_reduced_material",
         [](const RealArray& basis, const RealArray& coordinates, const RealArray& weights,

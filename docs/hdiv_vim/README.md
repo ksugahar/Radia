@@ -569,3 +569,21 @@ MCP server exposes both steps as `topology_opt_lattice_design` and
 `topology_opt_verify_lattice_shape`.
 
 The full-order 3D HDiv transient eddy-current solver is unavailable.
+
+
+## Experimental HDiv-MMM reduced assembly
+
+Use `radia.vim.PrepareHDivMaterialOperator(space, bh_table, Backend="cpu")`
+inside a caller-owned NGSolve `TaskManager`. The prepared operator supports
+unconstrained order-1 HDiv on affine tetrahedra. Use `GramEps` to match the
+compression tolerance of the full solve. `ProjectDemagnetization(V)` contracts
+the configured charge-Gram action with the supplied basis.
+
+`PrepareReducedAssembly(V)` uses all volume elements. Pass `Elements` and
+`Weights` to integrate over a weighted subset. `ProjectLoad(load)` projects
+the assembled weak load. `EvaluateMaterial(q)` gives material energy,
+residual and tangent at `V @ q`, and `EvaluateMaterialByElement(q, elements)`
+gives unweighted material energy and force rows for the requested elements.
+`Solve(reduced_load)` uses energy-globalized Newton iterations and raises if
+the reduced tangent is not positive definite or the solve fails to converge.
+Snapshot collection, basis construction and element selection are external.
