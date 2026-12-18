@@ -11,7 +11,7 @@ from ._field_batch import _create_field_evaluator
 from ._hdiv_projection import _assemble_initial_material_mass, _project
 from ._nonlinear import _EnergyMaterialQuadrature
 from ._planar_energy import _PlanarEnergy
-from ._solve import _h_solve_auto_prec, _h_solve_mass_riesz
+from ._solve import _energy_armijo_line_search, _h_solve_auto_prec, _h_solve_mass_riesz
 from ._vim import DemagOperator
 from ._vim2d import _PlanarDemagBody
 
@@ -328,7 +328,7 @@ def _cone_stats(material, body, iterations, residual, nl_tol, diagonal):
 
 
 class _PreparedHDivMaterialOperator:
-    def __init__(self, space, table, gram_backend, memory_mb):
+    def __init__(self, space, table, gram_backend, memory_mb, gram_eps):
         mesh = space.mesh
         if (mesh.dim != 3 or space.globalorder != 1 or mesh.GetCurveOrder() != 1
                 or str(space.type).lower() != "hdivho"
@@ -340,7 +340,7 @@ class _PreparedHDivMaterialOperator:
                        if isinstance(table, dict) else np.array(table, dtype=float, copy=True))
         self._quadrature = q = _EnergyMaterialQuadrature(space, self._table)
         self._operator = DemagOperator(space, gram_backend=gram_backend,
-                                       exact_dense_memory_mb=memory_mb, eps=1e-12)
+                                       exact_dense_memory_mb=memory_mb, eps=gram_eps)
         trial, test = space.TnT()
         self._geometry_mass = ng.BilinearForm(space, symmetric=True)
         self._geometry_mass += (trial * test) * ng.dx
@@ -451,6 +451,14 @@ class _PreparedHDivMaterialOperator:
             raise RuntimeError(f"Frozen reluctivity true residual {relative:.3e}")
         return state
 
+    def ApplyDemagnetization(self, state):
+        """Apply the production demagnetizing operator to HDiv coefficients."""
+        return _apply(self._operator.mat, _array(state, (self.Space.ndof,)))
+
+    def ApplyEnergyMetric(self, state):
+        """Apply demagnetization plus the zero-field material tangent."""
+        return self.ApplyDemagnetization(state) + _apply(self._initial_mass, state)
+
     def ProjectDemagnetization(self, basis):
         """Return the projected demagnetizing matrix and projection statistics."""
         return _project(self._operator, basis)
@@ -513,14 +521,72 @@ class _ReducedAssembly:
         return _assemble_hdiv_reduced_material(samples, coordinates, weights, ids,
                                                self._owner._quadrature.laws, tangent)
 
+    def ProjectLoad(self, load):
+        """Project an assembled full-space weak load onto the basis."""
+        return self._basis.T @ _array(load, (self._basis.shape[0],))
+
+    def EvaluateMaterial(self, coordinates, *, Tangent=True):
+        """Return weighted material energy, residual and optional tangent."""
+        coords = _array(coordinates, (self._basis.shape[1],))
+        energy, residual, tangent = self._material(self._rule, coords, Tangent)
+        return energy, residual, tangent if Tangent else None
+
     def Evaluate(self, coordinates, *, Tangent=True, ReducedLoad=None):
         """Return energy, residual and optional tangent for one reduced state."""
         coords = _array(coordinates, (self._basis.shape[1],))
         load = np.zeros_like(coords) if ReducedLoad is None else _array(ReducedLoad, coords.shape)
-        energy, residual, tangent = self._material(self._rule, coords, Tangent)
+        energy, residual, tangent = self.EvaluateMaterial(coords, Tangent=Tangent)
         demag_state = self._demag @ coords
         return (float(energy + coords @ (.5 * demag_state - load)),
                 residual + demag_state - load, tangent + self._demag if Tangent else None)
+
+    def Solve(self, load, *, Initial=None, Tolerance=1e-6, MaxIterations=60):
+        """Solve from a projected weak load and return the reduced coefficients."""
+        from radia._radia_pybind import _solve_hdiv_reduced_spd
+
+        rank = self._basis.shape[1]
+        load = _array(load, (rank,))
+        coords = np.zeros(rank) if Initial is None else _array(Initial, (rank,)).copy()
+        if (not np.isfinite(Tolerance) or Tolerance <= 0
+                or not isinstance(MaxIterations, (int, np.integer)) or MaxIterations < 0):
+            raise ValueError("Expected positive finite tolerance and nonnegative integer iteration limit")
+
+        def evaluate(state, tangent):
+            material_energy, force, jacobian = self.EvaluateMaterial(state, Tangent=tangent)
+            linear = self._demag @ state - load
+            total = material_energy + state @ (.5 * (linear - load))
+            return material_energy, total, force + linear, jacobian
+
+        energy, _, residual, tangent = evaluate(coords, True)
+        scale = np.linalg.norm(load) or np.linalg.norm(residual)
+        threshold = Tolerance * scale
+
+        def trial(state):
+            material, total, force, _ = evaluate(state, False)
+            return material, total, np.linalg.norm(force) <= threshold
+
+        for iteration in range(MaxIterations + 1):
+            jacobian = tangent + self._demag
+            symmetric = np.ascontiguousarray(.5 * (jacobian + jacobian.T))
+            # Check definiteness even when the initial coordinates are stationary.
+            step = _solve_hdiv_reduced_spd(symmetric, -residual)
+            norm = np.linalg.norm(residual)
+            defect = np.linalg.norm(jacobian @ step + residual)
+            if not np.isfinite(defect) or defect > RELATIVE_LIMIT * norm:
+                raise RuntimeError("Reduced Newton linear solve failed its true residual check")
+            if norm <= threshold:
+                return coords
+            if iteration == MaxIterations:
+                break
+            step_size, _, _ = _energy_armijo_line_search(
+                coords, step, -float(residual @ step), energy,
+                float(step @ (self._demag @ coords - load)),
+                float(step @ self._demag @ step), trial)
+            if step_size is None:
+                raise RuntimeError("Reduced Newton energy line search did not converge")
+            coords += step_size * step
+            energy, _, residual, tangent = evaluate(coords, True)
+        raise RuntimeError("Reduced Newton did not converge within the iteration limit")
 
     def EvaluateMaterialByElement(self, coordinates, elements):
         """Return original material energies and residuals in input element order."""
@@ -538,8 +604,10 @@ class _ReducedAssembly:
 
 
 def PrepareHDivMaterialOperator(space, bh_table, *, Backend, GramBackend="hmat",
-                                ExactDenseMemoryMB=None):
+                                ExactDenseMemoryMB=None, GramEps=1e-12):
     """Prepare HDiv material assembly and projection on the selected backend."""
     if Backend != "cpu":
         raise NotImplementedError("Prepared HDiv material currently requires Backend='cpu'")
-    return _PreparedHDivMaterialOperator(space, bh_table, GramBackend, ExactDenseMemoryMB)
+    if not np.isfinite(GramEps) or GramEps <= 0:
+        raise ValueError("GramEps must be positive and finite")
+    return _PreparedHDivMaterialOperator(space, bh_table, GramBackend, ExactDenseMemoryMB, GramEps)

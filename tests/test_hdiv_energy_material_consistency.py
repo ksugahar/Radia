@@ -392,3 +392,64 @@ def test_affine_hdiv_cone_vertex_values_and_saturation():
         actual = np.linalg.norm(energy.sites, axis=1).max()
         assert actual <= 3. + 4 * np.finfo(float).eps, (actual, 3.)
         assert 2.999 < result["M_avg"][2] <= 3., (result["M_avg"][2], 3.)
+
+
+def test_prepared_hdiv_reduced_newton_and_ecsw():
+    """Guards: Galerkin projection, consistent ECSW derivatives and Newton failures.
+
+    Assumes: an affine tetrahedral HDiv mesh with an unconstrained nonlinear law.
+    """
+    import radia
+
+    mesh = MakeStructured3DMesh(hexes=False, nx=1, ny=1, nz=1)
+    fes = ng.HDiv(mesh, order=1)
+    h = np.array([0., 10., 100., 1000., 10000.])
+    table = np.column_stack((h, radia.MU0 * (h + 1e6 * h / (h + 300.))))
+    elements = [el.nr for el in mesh.Elements(ng.VOL)]
+    identity = np.eye(fes.ndof)
+    basis = np.linalg.qr(np.random.default_rng(4).normal(size=(fes.ndof, 3)))[0]
+    coords = np.array([40., -20., 10.])
+    with ng.TaskManager():
+        owner = radia.vim.PrepareHDivMaterialOperator(fes, table, Backend="cpu", GramEps=1e-10)
+        load = owner.AssembleLoad(ng.CF((10., 0., 0.)))
+        full = owner.PrepareReducedAssembly(identity, Elements=elements, Weights=np.ones(len(elements)))
+        reduced = owner.PrepareReducedAssembly(basis)
+        expected = owner.Solve(load)
+        actual = full.Solve(full.ProjectLoad(load))
+        residual = full.Evaluate(actual, ReducedLoad=load)[1]
+        assert np.linalg.norm(residual) <= 1e-6 * np.linalg.norm(load)
+        np.testing.assert_allclose(actual, expected, rtol=1e-6,
+                                   atol=1e-6 * np.linalg.norm(expected, np.inf))
+
+        _, residual, tangent = full.Evaluate(basis @ coords, ReducedLoad=load)
+        _, projected_residual, projected_tangent = reduced.Evaluate(
+            coords, ReducedLoad=reduced.ProjectLoad(load))
+        matrix, _ = owner.ProjectDemagnetization(basis)
+        reference = basis.T @ np.column_stack([owner.ApplyDemagnetization(v) for v in basis.T])
+        print("Gram, residual, tangent maximum absolute defects:",
+              np.max(np.abs(matrix - reference)),
+              np.max(np.abs(projected_residual - basis.T @ residual)),
+              np.max(np.abs(projected_tangent - basis.T @ tangent @ basis)))
+        np.testing.assert_allclose(matrix, reference, atol=1e-13, rtol=1e-13)
+        np.testing.assert_allclose(projected_residual, basis.T @ residual, atol=1e-13, rtol=1e-13)
+        np.testing.assert_allclose(projected_tangent, basis.T @ tangent @ basis, atol=1e-13, rtol=1e-13)
+
+        energies, rows = reduced.EvaluateMaterialByElement(coords, elements)
+        energy, force, _ = reduced.EvaluateMaterial(coords)
+        np.testing.assert_allclose(energies.sum(), energy, rtol=1e-13)
+        np.testing.assert_allclose(rows.sum(axis=0), force, atol=1e-13, rtol=1e-13)
+        single = owner.PrepareReducedAssembly(basis, Elements=elements[:1], Weights=np.ones(1))
+        weighted = owner.PrepareReducedAssembly(basis, Elements=elements[:1], Weights=np.array([2.5]))
+        for actual_part, expected_part in zip(weighted.EvaluateMaterial(coords),
+                                             single.EvaluateMaterial(coords), strict=True):
+            np.testing.assert_allclose(actual_part, 2.5 * expected_part, atol=1e-13, rtol=1e-13)
+
+        with pytest.raises(ValueError, match="nonnegative"):
+            owner.PrepareReducedAssembly(basis, Elements=elements[:1], Weights=np.array([-1.]))
+        with pytest.raises(ValueError, match="basis"):
+            owner.PrepareReducedAssembly(basis[:-1])
+        with pytest.raises(RuntimeError, match="iteration limit"):
+            full.Solve(load, MaxIterations=0)
+        singular = owner.PrepareReducedAssembly(np.zeros_like(basis))
+        with pytest.raises(RuntimeError, match="positive definite"):
+            singular.Solve(np.zeros(basis.shape[1]))
