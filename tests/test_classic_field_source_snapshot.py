@@ -240,3 +240,31 @@ def test_classic_polyhedron_field(kind):
             assert np.all(error <= 1e-10), (points, error)
     finally:
         radia.SetLengthRandomization(True)
+
+
+@pytest.mark.gpu_device
+def test_classic_snapshot_gpu_field_matches_cpu(exact_geometry):
+    """Guards: GPU Classic magnet and current replay against the CPU field.
+
+    Assumes: the snapshot owns the same rectangular sources and transforms.
+    """
+    import os
+
+    if not os.environ.get("RADIA_HDIV_NATIVE_TEST_DIR"):
+        pytest.skip("Optional GPU lane requires RADIA_HDIV_NATIVE_TEST_DIR")
+    import radia_gpu
+
+    magnets = radia.Hexahedron(VERTICES.tolist(), [2e5, 1e5, -1e5])
+    current = radia.BoxCurrent([0.02, 0.01, -0.005], [.1, .1, .1], [1e6, 0, 0])
+    model = radia.Compound([magnets, current])
+    snapshot = radia.ExportFieldSources(model)
+    reference = np.asarray(radia.Field(model, "HB", POINTS))
+    individual = [np.asarray(radia.Field(obj, "HB", POINTS)) for obj in (magnets, current)]
+    for precision in ("fp64", "mixed", "fp32"):
+        actual = radia_gpu.Field(snapshot, "HB", POINTS, Backend="gpu", Precision=precision)
+        assert np.isfinite(actual).all()
+        for start in (0, 3):
+            section = slice(start, start + 3)
+            error = np.linalg.norm(actual[:, section] - reference[:, section], axis=1)
+            scale = sum(np.linalg.norm(field[:, section], axis=1) for field in individual)
+            assert np.all(error <= 1e-5 * scale), (precision, start, error, scale)

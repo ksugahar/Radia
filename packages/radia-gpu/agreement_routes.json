@@ -270,6 +270,15 @@
       "pytest_node": "tests/test_hdiv_gpu_linear_material.py::test_resident_lattice_newton_satisfies_cpu_aca_equation",
       "criterion": "existing resident Newton true relative residual 2e-8",
       "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "classic-snapshot-field",
+      "module": "_hdiv_cuda",
+      "entry": "radia_gpu.Field",
+      "cpu_oracle": "radia.Field on identical Classic snapshot sources",
+      "pytest_node": "tests/test_classic_field_source_snapshot.py::test_classic_snapshot_gpu_field_matches_cpu",
+      "criterion": "1e-5 sum of CPU source field norms",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     }
   ]
 }
