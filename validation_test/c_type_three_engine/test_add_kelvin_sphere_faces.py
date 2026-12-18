@@ -31,16 +31,25 @@ def _load(name, path):
 
 
 # The same Cubit the mesh builder drives.
-_cubit_path = str(_load("c_type_builder_under_test",
-                        HERE / "build_cubit_meshes.py").CUBIT_DEFAULT.parent)
-if not (Path(_cubit_path) / "cubit.py").is_file():
+_runner = _load("cubit_export_runner_under_test",
+                REPO / "packages" / "radia-mcp" / "src" / "radia_mcp" / "cubit" / "export_runner.py")
+try:
+    _cubit_path = str(_runner.resolve_cubit_bin())
+except Exception:
+    _cubit_path = ""
+# Cubit 2025 ships cubit.py; 2026 ships a cubit/ package.
+_cubit_entry = next((e for e in (Path(_cubit_path) / "cubit.py", Path(_cubit_path) / "cubit" / "__init__.py")
+                     if _cubit_path and e.is_file()), None)
+if _cubit_entry is None:
     pytest.skip("Coreform Cubit is not installed on this host", allow_module_level=True)
 sys.path.insert(0, _cubit_path)
 # Under pytest, validation_test/ is on sys.path and validation_test/cubit is a
 # regular package that shadows Cubit's own module, so load it by path and
 # register it; the helpers under test do `import cubit` inside functions.
 sys.modules.pop("cubit", None)
-_spec = importlib.util.spec_from_file_location("cubit", Path(_cubit_path) / "cubit.py")
+_spec = importlib.util.spec_from_file_location(
+    "cubit", _cubit_entry,
+    submodule_search_locations=[str(_cubit_entry.parent)] if _cubit_entry.name == "__init__.py" else None)
 cubit = importlib.util.module_from_spec(_spec)
 sys.modules["cubit"] = cubit
 _spec.loader.exec_module(cubit)

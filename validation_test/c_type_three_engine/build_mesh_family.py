@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
-from build_cubit_meshes import CUBIT_DEFAULT, build
+from build_cubit_meshes import build
 
 
 HERE = Path(__file__).resolve().parent
@@ -110,8 +110,7 @@ def build_family(options: argparse.Namespace) -> dict[str, object]:
             payload = build(
                 SimpleNamespace(
                     output_dir=level_dir,
-                    cubit=options.cubit,
-                    command_plugin_dir=options.command_plugin_dir,
+                    cubit_bin=options.cubit_bin,
                     iron_size=expected["iron_size_m"],
                     air_size=expected["air_size_m"],
                     gap_size=expected["gap_size_m"],
@@ -217,8 +216,7 @@ def build_gap_family(options: argparse.Namespace) -> dict[str, object]:
             payload = build(
                 SimpleNamespace(
                     output_dir=level_dir,
-                    cubit=options.cubit,
-                    command_plugin_dir=options.command_plugin_dir,
+                    cubit_bin=options.cubit_bin,
                     iron_size=expected["iron_size_m"],
                     air_size=expected["air_size_m"],
                     gap_size=expected["gap_size_m"],
@@ -288,8 +286,8 @@ def build_gap_family(options: argparse.Namespace) -> dict[str, object]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--cubit", type=Path, default=CUBIT_DEFAULT)
-    parser.add_argument("--command-plugin-dir", type=Path)
+    parser.add_argument("--cubit-bin", type=Path, default=None,
+                        help="Cubit bin folder; default RADIA_CUBIT_BIN or the installed Cubit")
     parser.add_argument("--level", action="append", type=_parse_level)
     parser.add_argument("--iron-size", type=float, default=0.030)
     parser.add_argument("--air-size", type=float, default=0.040)

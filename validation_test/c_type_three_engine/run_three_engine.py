@@ -514,7 +514,9 @@ def solve_omega(
     source_trace = result["static_electromagnet_contract"]["source_trace"]
     solve_runtime = time.perf_counter() - started
     energy_started = time.perf_counter()
-    energy = energy_observer.omega(mesh, result["B_cf"], result["H_cf"]) if energy_observer else None
+    energy = energy_observer.omega(
+        mesh, result["B_cf"], result["H_cf"],
+        reduced=("air", coil, -ng.grad(result["phi_reduced"]))) if energy_observer else None
     return field, {
         "energy_observables": energy,
         "energy_evaluation_s": time.perf_counter() - energy_started,
