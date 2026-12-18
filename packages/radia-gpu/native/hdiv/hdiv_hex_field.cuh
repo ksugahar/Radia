@@ -120,7 +120,7 @@ __global__ void hexFieldRows(HexDevice d,const double* charges,const double* pol
 __global__ void hexFieldReduce(std::size_t probes,std::size_t terms,const double* rows,double* field,int* invalid){
     const auto p=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(p>=probes)return;
     for(int k=0;k<3;++k){double sum=0.0;for(std::size_t t=0;t<terms;++t)sum+=rows[3*(p*terms+t)+k];
-        const double value=sum/(4.0*3.14159265358979323846);if(!isfinite(value))atomicExch(invalid,1);field[3*p+k]=value;}
+        const double value=sum/(4.0*3.14159265358979323846);if(!isfinite(value))atomicOr(invalid,1);field[3*p+k]=value;}
 }
 struct HexFieldResult {HostVector<double> field;HostVector<FlatTransfer> transfers{HostFaultAllocator<FlatTransfer>("hex.field-transfers")};std::size_t launches=0,ownedBytes=0,farPairs=0,exactPairs=0;const char* fieldRule="";bool affine=false;const char* route="";};
 // x is the prepared FE state; the Resident supplies q = B x on its own stream and device.

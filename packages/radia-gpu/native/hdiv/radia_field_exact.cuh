@@ -69,3 +69,36 @@ __device__ inline bool AddFarHostFieldMixed(const FieldMultipole& host, const do
     return true;
 }
 }
+
+namespace rad_hdiv_cuda {
+// Match the CPU closed-form source test before evaluating its finite part.
+__device__ inline unsigned TriangleBoundaryEdges(const double V[3][3], const double r[3], double normal[3])
+{
+    double side[3][3];
+    for (int edge=0;edge<3;++edge)
+        for (int k=0;k<3;++k) side[edge][k]=V[(edge+1)%3][k]-V[edge][k];
+    double edge02[3];
+    for (int k=0;k<3;++k) edge02[k]=V[2][k]-V[0][k];
+    v3cross(side[0],edge02,normal);
+    const double normal_length=v3nrm(normal);
+    if (normal_length<1e-300) return 0;
+    double scale=0.0;
+    for (const auto& edge:side) scale=FieldMax(scale,v3nrm(edge));
+    constexpr double relative_tolerance=0x1p-47;
+    const double tolerance=relative_tolerance*scale;
+    for (int k=0;k<3;++k) normal[k]/=normal_length;
+    if (std::fabs(TrianglePlaneHeight(V,r,normal))>tolerance) return 0;
+
+    unsigned boundary_edges=0;
+    for (int edge=0;edge<3;++edge) {
+        const double length_squared=v3dot(side[edge],side[edge]);
+        if (length_squared==0.0) continue;
+        double offset[3];
+        for (int k=0;k<3;++k) offset[k]=r[k]-V[edge][k];
+        const double fraction=FieldMin(1.0, FieldMax(0.0, v3dot(offset,side[edge])/length_squared));
+        for (int k=0;k<3;++k) offset[k]-=fraction*side[edge][k];
+        if (v3nrm(offset)<=tolerance) boundary_edges|=1u<<edge;
+    }
+    return boundary_edges;
+}
+}
