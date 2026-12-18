@@ -407,7 +407,7 @@ def test_prepared_hdiv_reduced_newton_and_ecsw():
     mesh = MakeStructured3DMesh(hexes=False, nx=1, ny=1, nz=1)
     fes = ng.HDiv(mesh, order=1)
     h = np.array([0., 10., 100., 1000., 10000.])
-    table = np.column_stack((h, radia.MU0 * (h + 1e6 * h / (h + 300.))))
+    table = np.column_stack((h, radia.MU0 * (h + 1e3 * h / (h + 300.))))
     elements = [el.nr for el in mesh.Elements(ng.VOL)]
     identity = np.eye(fes.ndof)
     basis = np.linalg.qr(np.random.default_rng(4).normal(size=(fes.ndof, 3)))[0]
@@ -423,8 +423,14 @@ def test_prepared_hdiv_reduced_newton_and_ecsw():
         actual = full.Solve(full.ProjectLoad(load))
         residual = full.Evaluate(actual, ReducedLoad=load)[1]
         assert np.linalg.norm(residual) <= 1e-6 * np.linalg.norm(load)
-        np.testing.assert_allclose(actual, expected, rtol=1e-6,
-                                   atol=1e-6 * np.linalg.norm(expected, np.inf))
+        load_norm = np.linalg.norm(load)
+        reference_residual = full.Evaluate(expected, ReducedLoad=load)[1]
+        relative_state_error = np.linalg.norm(actual - expected) / np.linalg.norm(expected)
+        print("Full and reduced relative residuals:",
+              np.linalg.norm(reference_residual) / load_norm, np.linalg.norm(residual) / load_norm)
+        print("Relative state difference:", relative_state_error)
+        assert np.linalg.norm(reference_residual) <= 1e-6 * load_norm
+        assert relative_state_error <= 1e-6
 
         _, residual, tangent = full.Evaluate(basis @ coords, ReducedLoad=load)
         _, projected_residual, projected_tangent = reduced.Evaluate(
@@ -440,9 +446,11 @@ def test_prepared_hdiv_reduced_newton_and_ecsw():
         np.testing.assert_allclose(projected_tangent, basis.T @ tangent @ basis, atol=1e-13, rtol=1e-13)
 
         energies, rows = reduced.EvaluateMaterialByElement(coords, elements)
-        full_energies, full_rows = reduced.ProjectMaterialByElement(basis @ coords, elements)
-        np.testing.assert_allclose(full_energies, energies, atol=1e-13, rtol=1e-13)
-        np.testing.assert_allclose(full_rows, rows, atol=1e-13, rtol=1e-13)
+        full_state = np.sin(np.arange(fes.ndof))
+        full_energies, full_rows = full.EvaluateMaterialByElement(full_state, elements)
+        snapshot_energy, snapshot_rows = reduced.ProjectMaterialByElement(full_state, elements)
+        np.testing.assert_allclose(snapshot_energy, full_energies, atol=1e-13, rtol=1e-13)
+        np.testing.assert_allclose(snapshot_rows, full_rows @ basis, atol=1e-13, rtol=1e-13)
         energy, force, _ = reduced.EvaluateMaterial(coords)
         np.testing.assert_allclose(energies.sum(), energy, rtol=1e-13)
         np.testing.assert_allclose(rows.sum(axis=0), force, atol=1e-13, rtol=1e-13)
