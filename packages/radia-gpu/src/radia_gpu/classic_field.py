@@ -89,6 +89,11 @@ def Field(snapshot, selector, points, *, Backend="gpu", Precision="fp64"):
     if single:
         points = points.reshape(1, 3)
     tables = _snapshot_tables(snapshot)
+    if Precision == "fp32":
+        geometry = tables[0]
+        dimensions = geometry[geometry[:, 95] == 0, 3:6]
+        if np.any(dimensions.max(axis=1) >= 10 * dimensions.min(axis=1)):
+            raise ValueError("Elongated Classic current blocks require fp64 or mixed precision")
     result = _native("_hdiv_cuda").classic_field(*tables, points, modes[Precision])[:, fields]
     if len(fields) == 1:
         result = result[:, 0]
