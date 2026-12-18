@@ -16,6 +16,18 @@
 #undef RAD_FIELD_KERNEL
 #undef RAD_FIELD_NAMESPACE
 
+#define RAD_FIELD_NAMESPACE rad_hdiv_cuda_float
+#define RAD_FIELD_KERNEL __device__
+#define RAD_FIELD_DEVICE_KERNELS
+#define RAD_FIELD_DEVICE_FP32
+#define RAD_FIELD_POLY_CAP 6
+#include "rad_hdiv_field_math.inc"
+#undef RAD_FIELD_POLY_CAP
+#undef RAD_FIELD_DEVICE_FP32
+#undef RAD_FIELD_DEVICE_KERNELS
+#undef RAD_FIELD_KERNEL
+#undef RAD_FIELD_NAMESPACE
+
 inline cudaError_t UploadFieldFarGauss() {
     rad_hdiv_cuda::GaussLegendreTable table{};
     rad_hdiv::CopyFieldFarGauss(&table.x[0][0],&table.w[0][0]);
