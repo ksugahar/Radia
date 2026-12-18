@@ -371,3 +371,26 @@ core increments were 0.0001627804 and 0.0100149322 (ratio 61.5242).
 The cause remains unresolved. This is not evidence of BDM1 mesh convergence
 or an accuracy certificate. The offline audit now recomputes and retains
 this result alongside the BDM2 results, from the same immutable 2606 records.
+
+## Coenergy bracket of reduced A and mixed Omega with Kelvin (2026-12-18)
+
+`run_energy_bracket.py` solves one Cubit mesh-family level with both engines (Kelvin open boundary on each) and
+records energy, coenergy and the gap-centre field; `analyze_energy_bracket.py` checks the order over the levels.
+For the current-driven problem the A formulation gives a lower and the Omega formulation an upper coenergy bound,
+so W'_A must not decrease and W'_Omega must not increase under refinement. The golden is
+`results/energy_bracket_golden.json`; `test_energy_bracket.py` re-derives its summary from its own levels.
+
+| Series | Level (elements) | W'_A (J) | W'_Omega (J) | Interval | Bz(0) A / Omega (mT) |
+|---|---|---|---|---|---|
+| linear, order 2 | coarse (23 284) | 1.68613 | 1.75189 | 3.8 % | 229.504 / 229.392 |
+| | medium (35 102) | 1.68806 | 1.73832 | 2.9 % | 229.490 / 229.505 |
+| | fine (52 170) | 1.69000 | 1.72789 | 2.2 % | 229.487 / 229.502 |
+| | finer (91 794) | 1.69258 | 1.71486 | 1.3 % | 229.485 / 229.510 |
+| nonlinear, order 2 | coarse | 1.79404 | 1.83225 | 2.1 % | 249.441 / 249.344 |
+| | medium | 1.79617 | 1.82912 | 1.8 % | 249.435 / 249.432 |
+| | fine | 1.79816 | 1.82554 | 1.5 % | 249.420 / 249.432 |
+| | finer | 1.80091 | 1.82036 | 1.1 % | 249.420 / 249.420 |
+| linear, order 3 | medium | 1.69488 | 1.70731 | 0.73 % | 229.494 / 229.525 |
+
+All runs converged; the bracket holds at every level and shrinks monotonically in both series. The order of |Bz(0)|
+between the engines is not guaranteed and changes with the level. Host 100, 6 threads.
