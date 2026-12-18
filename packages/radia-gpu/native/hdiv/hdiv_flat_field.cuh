@@ -112,7 +112,65 @@ __device__ inline bool flatBoundaryCancels(const FlatDevice& d,std::size_t cellC
     return true;
 }
 
-__device__ inline void flatFieldHost(const FlatDevice& d,std::size_t cellCount,std::size_t hosts,std::size_t g,const double* poly,const double* r,double* out,int* invalid){
+
+// Translate and rotate the quadratic surface density in FP64. The frame
+// keeps the plane height and nearest-edge separation before narrowing.
+__device__ inline void flatTriangleField32(const double V[3][3], const double r[3],
+    const double* p, unsigned edges, double value[3]) {
+    using namespace rad_hdiv_cuda;
+    int edge=0;
+    double best=1e300;
+    for(int i=0;i<3;++i) {
+        double side[3],offset[3];
+        for(int k=0;k<3;++k) {side[k]=V[(i+1)%3][k]-V[i][k];offset[k]=r[k]-V[i][k];}
+        const double length2=v3dot(side,side);
+        if(length2==0.0) continue;
+        const double t=fmin(1.0,fmax(0.0,v3dot(side,offset)/length2));
+        for(int k=0;k<3;++k) offset[k]-=t*side[k];
+        const double distance=v3dot(offset,offset);
+        if(distance<best){best=distance;edge=i;}
+    }
+    const double* a=V[edge];
+    const double* b=V[(edge+1)%3];
+    const double* c=V[(edge+2)%3];
+    double frame[3][3],side[3],offset[3];
+    for(int k=0;k<3;++k){frame[0][k]=b[k]-a[k];side[k]=c[k]-a[k];offset[k]=r[k]-a[k];}
+    const double length=v3nrm(frame[0]);
+    v3cross(frame[0],side,frame[2]);
+    const double norm=v3nrm(frame[2]);
+    if(length==0.0 || norm==0.0) return;
+    for(int k=0;k<3;++k){frame[0][k]/=length;frame[2][k]/=norm;}
+    v3cross(frame[2],frame[0],frame[1]);
+    const float triangle[3][3]={{0,0,0},{float(length),0,0},
+        {float(v3dot(side,frame[0])),float(v3dot(side,frame[1])),0}};
+    float point[3];
+    for(int k=0;k<3;++k) point[k]=float(v3dot(offset,frame[k]));
+    const double linear[]={p[3],p[2],p[1]};
+    const double quadratic[3][3]={{p[9],0.5*p[8],0.5*p[7]},
+        {0.5*p[8],p[6],0.5*p[5]},{0.5*p[7],0.5*p[5],p[4]}};
+    double qa[3],slope[3],rotatedSlope[3],rotatedQuadratic[9],coefficients[10]{};
+    for(int i=0;i<3;++i){
+        qa[i]=v3dot(quadratic[i],a);
+        slope[i]=linear[i]+2.0*qa[i];
+    }
+    for(int i=0;i<3;++i){
+        rotatedSlope[i]=v3dot(slope,frame[i]);
+        for(int j=0;j<3;++j){
+            double qj[3];
+            for(int k=0;k<3;++k)qj[k]=v3dot(quadratic[k],frame[j]);
+            rotatedQuadratic[3*i+j]=v3dot(frame[i],qj);
+        }
+    }
+    rad_hdiv::FieldQuadraticPolynomial(p[0]+v3dot(linear,a)+v3dot(a,qa),
+                                      rotatedSlope,rotatedQuadratic,coefficients);
+    const unsigned rotatedEdges=((edges>>edge)|(edges<<(3-edge)))&7u;
+    float basis[10][3],field[3]{};
+    rad_hdiv_cuda_float::QuadTriFieldBasisImpl(triangle,point,rotatedEdges,basis);
+    for(int i=0;i<10;++i)for(int k=0;k<3;++k)field[k]+=float(coefficients[i])*basis[i][k];
+    for(int k=0;k<3;++k) value[k]=double(field[0])*frame[0][k]+double(field[1])*frame[1][k]+double(field[2])*frame[2][k];
+}
+
+__device__ inline void flatFieldHost(const FlatDevice& d,std::size_t cellCount,std::size_t hosts,std::size_t g,const double* poly,const double* r,double* out,int* invalid,bool fp32){
     const double* p=poly+g*flatFieldStride;
     bool empty=true;for(std::size_t i=0;i<flatFieldStride&&empty;++i)empty=p[i]==0.0;if(empty)return;
     const bool cell=g<cellCount;
@@ -130,7 +188,18 @@ __device__ inline void flatFieldHost(const FlatDevice& d,std::size_t cellCount,s
     double value[3]={0.0,0.0,0.0};
     if(cell){const double* X=d.cellNodes+12*g;double c[3],V[4][3],lr[3];
         for(int k=0;k<3;++k){c[k]=0.25*(X[k]+X[3+k]+X[6+k]+X[9+k]);lr[k]=r[k]-c[k];for(int i=0;i<4;++i)V[i][k]=X[3*i+k]-c[k];}
-        rad_hdiv_cuda::TetVolFieldCubic(V,lr,p,value);
+        if (fp32) {
+            float vertices[4][3],point[3],coefficients[20],result[3]{};
+            for(int k=0;k<3;++k) {
+                point[k]=float(lr[k]);
+                for(int i=0;i<4;++i) vertices[i][k]=float(V[i][k]);
+            }
+            for(int i=0;i<20;++i) coefficients[i]=float(p[i]);
+            rad_hdiv_cuda_float::TetVolFieldCubic(vertices,point,coefficients,result);
+            for(int k=0;k<3;++k) value[k]=result[k];
+        } else {
+            rad_hdiv_cuda::TetVolFieldCubic(V,lr,p,value);
+        }
     }else{const double* X=d.faceNodes+9*(g-cellCount);double c[3],V[3][3],lr[3],basis[10][3];
         for(int k=0;k<3;++k){c[k]=(X[k]+X[3+k]+X[6+k])/3.0;lr[k]=r[k]-c[k];for(int i=0;i<3;++i)V[i][k]=X[3*i+k]-c[k];}
         double normal[3];
@@ -139,8 +208,13 @@ __device__ inline void flatFieldHost(const FlatDevice& d,std::size_t cellCount,s
             atomicOr(invalid,2);
             return;
         }
-        rad_hdiv_cuda::QuadTriFieldBasisImpl(V,lr,edges,basis);
-        for(int k=0;k<3;++k)for(int i=0;i<10;++i)value[k]+=p[i]*basis[i][k];}
+        if (fp32) {
+            flatTriangleField32(V,lr,p,edges,value);
+        } else {
+            rad_hdiv_cuda::QuadTriFieldBasisImpl(V,lr,edges,basis);
+            for(int k=0;k<3;++k)for(int i=0;i<10;++i)value[k]+=p[i]*basis[i][k];
+        }
+    }
     for(int k=0;k<3;++k)out[k]+=value[k];
 }
 __global__ void flatFieldMoments(FlatDevice d,std::size_t cellCount,std::size_t count,
@@ -172,7 +246,7 @@ __global__ void flatFieldMoments(FlatDevice d,std::size_t cellCount,std::size_t 
     for(double value : host.moments)if(!isfinite(value))atomicExch(invalid,1);
 }
 // One block per (probe, term); its threads share the hosts, then reduce.
-__global__ void flatFieldRows(FlatDevice d,std::size_t cellCount,std::size_t hosts,const double* poly,const double* probes,std::size_t firstRow,double* rows,const rad_hdiv::FieldMultipole* moments,unsigned long long* farPairs,bool mixed,int* invalid){
+__global__ void flatFieldRows(FlatDevice d,std::size_t cellCount,std::size_t hosts,const double* poly,const double* probes,std::size_t firstRow,double* rows,const rad_hdiv::FieldMultipole* moments,unsigned long long* farPairs,bool mixed,int* invalid,bool fp32){
     __shared__ double shared[hexFieldThreads];
     const auto row=firstRow+std::size_t(blockIdx.x);const std::size_t terms=1+std::size_t(d.imageCount),probe=row/terms;const int img=int(row%terms);
     double rm[3];if(img)hexImagePoint(d.images[img-1],probes+3*probe,rm);else for(int k=0;k<3;++k)rm[k]=probes[3*probe+k];
@@ -180,7 +254,7 @@ __global__ void flatFieldRows(FlatDevice d,std::size_t cellCount,std::size_t hos
     double farCount=0;
     for(std::size_t g=threadIdx.x;g<hosts;g+=hexFieldThreads){
         if(moments&&(mixed?rad_hdiv::AddFarHostFieldMixed(moments[g],rm,sum):rad_hdiv::AddFarHostField(moments[g],rm,sum))){++farCount;continue;}
-        flatFieldHost(d,cellCount,hosts,g,poly,rm,sum,invalid);
+        flatFieldHost(d,cellCount,hosts,g,poly,rm,sum,invalid,fp32);
     }
     if(moments){farCount=hexFieldBlockSum(farCount,shared);if(threadIdx.x==0&&farCount>0)atomicAdd(farPairs,static_cast<unsigned long long>(farCount));}
     for(int k=0;k<3;++k)sum[k]=hexFieldBlockSum(sum[k],shared);
@@ -190,7 +264,7 @@ __global__ void flatFieldRows(FlatDevice d,std::size_t cellCount,std::size_t hos
         for(int k=0;k<3;++k)rows[3*row+k]=sign*image[k];}
 }
 // x is the prepared FE state; the Resident supplies q = B x on its own stream and device.
-inline HexFieldResult flatDeviceField(const FlatBlock& block,Resident& resident,const HostVector<double>& x,const HostVector<double>& points,bool multipole,bool mixed){
+inline HexFieldResult flatDeviceField(const FlatBlock& block,Resident& resident,const HostVector<double>& x,const HostVector<double>& points,bool multipole,bool mixed,bool fp32){
     const bool expand = multipole && !block.curved;
     if (mixed && !expand) throw std::invalid_argument("Mixed field precision requires affine TET multipoles");
     if(block.hex||!block.hostTypes.empty())throw std::invalid_argument("Device field evaluation has no route for this geometry family");
@@ -215,7 +289,20 @@ inline HexFieldResult flatDeviceField(const FlatBlock& block,Resident& resident,
         checkedProduct(checkedProduct(hosts,flatFieldStride)+n+x.size()+2*points.size(),sizeof(double))));
     if(expand)result.ownedBytes=flatSum(result.ownedBytes,flatSum(checkedProduct(hosts,sizeof(rad_hdiv::FieldMultipole)),sizeof(unsigned long long)));
     flatReserve(result.ownedBytes,"Device field evaluation would exceed the GPU reserve");
-    uploadHexFieldFarGauss();record("field_far_gauss","H2D",sizeof(rad_hdiv_cuda::GaussLegendreTable));
+    uploadHexFieldFarGauss();
+    std::size_t gaussBytes=sizeof(rad_hdiv_cuda::GaussLegendreTable);
+    if (fp32) {
+        const auto source=makeHexFieldFarGauss();
+        rad_hdiv_cuda_float::GaussLegendreTable table{};
+        for(int n=0;n<=rad_hdiv_cuda::FAR_MAX_NODES;++n)
+            for(int i=0;i<rad_hdiv_cuda::FAR_MAX_NODES;++i){
+                table.x[n][i]=float(source.x[n][i]);
+                table.w[n][i]=float(source.w[n][i]);
+            }
+        check(cudaMemcpyToSymbol(rad_hdiv_cuda_float::DeviceFarGauss,&table,sizeof(table)));
+        gaussBytes+=sizeof(table);
+    }
+    record("field_far_gauss","H2D",gaussBytes);
     FlatPrepared prepared;int code=0;prepared.prepare(block,stream,result.transfers,result.launches,code,false);
     const FlatDevice d=prepared.device();
     Buffer<std::size_t> hostFirst;Buffer<int> hostOrder;Buffer<double> state,charges,probe,poly,rows,field;
@@ -244,7 +331,7 @@ inline HexFieldResult flatDeviceField(const FlatBlock& block,Resident& resident,
     // A curved host integrates its map at every probe, so its launches stay one row long.
     const std::size_t launchRows=block.curved?1:fieldLaunchRows(rowCount);
     for(std::size_t begin=0;begin<rowCount;begin+=launchRows){const auto here=std::min(launchRows,rowCount-begin);
-        flatFieldRows<<<unsigned(here),hexFieldThreads,0,stream>>>(d,cellCount,hosts,poly.data,probe.data,begin,rows.data,moments.data,farPairs.data,mixed,prepared.invalid.data);
+        flatFieldRows<<<unsigned(here),hexFieldThreads,0,stream>>>(d,cellCount,hosts,poly.data,probe.data,begin,rows.data,moments.data,farPairs.data,mixed,prepared.invalid.data,fp32);
         check(cudaGetLastError());if(block.curved)check(cudaStreamSynchronize(stream));++result.launches;}
     hexFieldReduce<<<unsigned((probes+63)/64),64,0,stream>>>(probes,terms,rows.data,field.data,prepared.invalid.data);check(cudaGetLastError());++result.launches;
     const int fieldStatus=prepared.flag(stream,result.transfers,"field_flag");

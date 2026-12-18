@@ -447,13 +447,13 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
       },py::arg("x").noconvert())
       .def("field",[](DeviceOperator& self,Array<double> x,Array<double> points,const std::string& algorithm,const std::string& precision){
           if(algorithm!="direct"&&algorithm!="multipole")throw py::value_error("Device field algorithm must be direct or multipole");
-          if(precision!="fp64"&&precision!="mixed")throw py::value_error("Device field precision must be fp64 or mixed");
-          if(precision=="mixed"&&algorithm!="multipole")throw py::value_error("Mixed field precision requires multipole evaluation");
+          if(precision!="fp64"&&precision!="mixed"&&precision!="fp32")throw py::value_error("Device field precision must be fp64, mixed or fp32");
+          if(precision!="fp64"&&algorithm!="multipole")throw py::value_error("Reduced field precision requires multipole evaluation");
           if(x.ndim()!=1||points.ndim()!=2||points.shape(1)!=3)throw py::value_error("Device field requires a state vector and (points,3) probes");
           std::size_t bytes=0;const auto state=snapshot(x,bytes);
           if(std::size_t(points.size())>(hostSnapshotBudget-bytes)/sizeof(double))throw py::value_error("Resident host snapshot budget exceeded");
           radia_hmatrix_cuda::HostVector<double> probes(points.data(),points.data()+points.size());FieldResult result;
-          {py::gil_scoped_release release;result=self.field(state,probes,algorithm=="multipole",precision=="mixed");}
+          {py::gil_scoped_release release;result=self.field(state,probes,algorithm=="multipole",precision!="fp64",precision=="fp32");}
           py::array_t<double> values({py::ssize_t(result.field.size()/3),py::ssize_t(3)});std::copy(result.field.begin(),result.field.end(),values.mutable_data());
           py::list ledger;for(const auto& t:result.transfers){py::dict row;row["payload"]=t.payload;row["direction"]=t.direction;row["bytes"]=t.bytes;ledger.append(row);}
           py::dict out;out["field"]=values;out["transfer_ledger"]=ledger;out["kernel_launches"]=result.launches;out["transient_device_bytes"]=result.ownedBytes;

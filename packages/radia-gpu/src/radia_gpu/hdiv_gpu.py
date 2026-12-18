@@ -879,9 +879,9 @@ def _evaluate_device_field(operator, state, probes, algorithm, backend, precisio
         raise ValueError("Prepared HDiv Field requires Backend='gpu'")
     if precision == "fp64":
         return operator.field(state, probes, algorithm)
-    if precision == "mixed":
+    if precision in ("mixed", "fp32"):
         return operator.field(state, probes, algorithm, precision)
-    raise ValueError("Precision must be fp64 or mixed")
+    raise ValueError("Precision must be fp64, mixed or fp32")
 
 
 def _checked_device_field(result, arguments, state, probes):

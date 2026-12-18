@@ -15,7 +15,7 @@ inline std::size_t fieldLaunchRows(std::size_t rowCount){
     return watchdog?std::min(rowCount,std::size_t(64)):rowCount;
 }
 // CPU GaussLegendreTable of the far field rules; the unused row zero and columns stay zero.
-inline void uploadHexFieldFarGauss(){
+inline rad_hdiv_cuda::GaussLegendreTable makeHexFieldFarGauss(){
     rad_hdiv_cuda::GaussLegendreTable table{};
     for(int n=1;n<=rad_hdiv_cuda::FAR_MAX_NODES;++n)for(int i=0;i<n;++i){
         double t=std::cos(3.14159265358979323846*(i+0.75)/(n+0.5)),derivative=1.0;
@@ -23,6 +23,10 @@ inline void uploadHexFieldFarGauss(){
             for(int k=2;k<=n;++k){const double p2=((2.0*k-1.0)*t*p1-(k-1.0)*p0)/k;p0=p1;p1=p2;}
             derivative=n*(t*p1-p0)/(t*t-1.0);const double step=p1/derivative;t-=step;if(std::fabs(step)<1e-16)break;}
         table.x[n][i]=0.5*(1.0-t);table.w[n][i]=1.0/((1.0-t*t)*derivative*derivative);}
+    return table;
+}
+inline void uploadHexFieldFarGauss(){
+    const auto table=makeHexFieldFarGauss();
     check(cudaMemcpyToSymbol(rad_hdiv_cuda::DeviceFarGauss,&table,sizeof(table)));
 }
 // Physical density of one affine host about its centre, the CPU per-host polynomial.
