@@ -2573,12 +2573,12 @@ std::vector<double> RadHACApKChargeGram::TetChargeGramDirectionalDerivativeImpl(
         const auto&B=kb==0?m_hoCellCharges[hb]:m_hoFaceCharges[hb];
         std::vector<double> block;
         if(P1TouchHosts(ka,ha,kb,hb,0)){
-            // Same symmetrization as the parent: 0.5*(AB + BA^T).
             const auto ab=graded(ka,ha,kb,hb,0);
-            const auto ba=ga==gb?ab:graded(kb,hb,ka,ha,0);
             block.resize((size_t)A.size()*B.size());
-            for(size_t i=0;i<A.size();++i)for(size_t j=0;j<B.size();++j)
-                block[i*B.size()+j]=.5*(ab[i*B.size()+j]+ba[j*A.size()+i]);
+            for(size_t i=0;i<A.size();++i)for(size_t j=0;j<B.size();++j) {
+                block[i*B.size()+j] = ga == gb && A[i] > B[j] ?
+                    ab[j*B.size()+i] : ab[i*B.size()+j];
+            }
         }
         else if(ga==gb&&!m_polyCombo)
             block=ka==0
@@ -2600,9 +2600,10 @@ std::vector<double> RadHACApKChargeGram::TetChargeGramDirectionalDerivativeImpl(
         // singular self-panel terms.
         for(size_t image=0;include_images&&image<m_image_masks.size();++image){
             const int img=(int)image+1;
-            // Each direction takes the rule its parent image block took.
-            const auto ab=P1TouchHosts(ka,ha,kb,hb,img)?graded(ka,ha,kb,hb,img):directed(ka,ha,kb,hb,img);
-            const auto ba=P1TouchHosts(kb,hb,ka,ha,img)?graded(kb,hb,ka,ha,img):directed(kb,hb,ka,ha,img);
+            const bool touch_ab=P1TouchHosts(ka,ha,kb,hb,img);
+            const bool touch_ba=P1TouchHosts(kb,hb,ka,ha,img);
+            const auto ab=touch_ab?graded(ka,ha,kb,hb,img):directed(ka,ha,kb,hb,img);
+            const auto ba=touch_ba?graded(kb,hb,ka,ha,img):directed(kb,hb,ka,ha,img);
             for(size_t i=0;i<A.size();++i)for(size_t j=0;j<B.size();++j)
                 block[i*B.size()+j]+=m_image_signs[image]*.5*
                     (ab[i*B.size()+j]+ba[j*A.size()+i]);
@@ -2886,10 +2887,10 @@ template<class Map> radia_hdiv_python::P1Charge P1PackCharge(
     return input;
 }
 
-// Process-wide memo of graded P1 touching entries. pairEntry is a pure function
-// of the two packed charges, so an entry keyed on their exact bits is reused
-// bit for bit by every later Gram on the same geometry (repeated builds of one
-// mesh, image and broken-space variants, shape-derivative rebuilds). Sharded
+// Process-wide memo of graded P1 touching entries. The ordered vertices are
+// relative to the first target vertex. Match the displacement bits exactly,
+// with signed zeros normalized and no additional rounding, so a common
+// translation can reuse the same integral. Sharded
 // for parallel builds; a full shard is cleared, which only costs recomputation.
 class P1TouchMemo {
 public:
@@ -2897,8 +2898,16 @@ public:
     static P1TouchMemo& instance(){static P1TouchMemo memo;return memo;}
     static Key key(const radia_hdiv_python::P1Charge& t,const radia_hdiv_python::P1Charge& s){
         Key k{};
-        std::memcpy(&k[0],t.vertices.data(),12*sizeof(double));
-        std::memcpy(&k[12],s.vertices.data(),12*sizeof(double));
+        const auto relative = [&](const auto& charge, size_t offset) {
+            for (int i = 0; i < (charge.kind ? 3 : 4); ++i)
+                for (int axis = 0; axis < 3; ++axis) {
+                    const double delta = charge.vertices[3*i+axis] - t.vertices[axis];
+                    const double canonical = delta == 0.0 ? 0.0 : delta;
+                    std::memcpy(&k[offset+3*i+axis], &canonical, sizeof(double));
+                }
+        };
+        relative(t, 0);
+        relative(s, 12);
         k[24]=(std::uint64_t)(std::uint32_t)t.kind;k[25]=(std::uint64_t)(std::uint32_t)s.kind;
         for(int i=0;i<3;++i){k[26+i]=(std::uint64_t)(std::uint32_t)t.exponent[i];k[29+i]=(std::uint64_t)(std::uint32_t)s.exponent[i];}
         return k;
@@ -2940,7 +2949,11 @@ double RadHACApKChargeGram::P1TouchEntryValue(int tgt,int src,int img) const
     auto& memo=P1TouchMemo::instance();
     const auto key=P1TouchMemo::key(pack_target(tgt),pack_source(src));
     double value;
-    if(memo.find(key,value))return value;
+    if(memo.find(key,value)){
+        if (m_hexCacheStatsEnabled)
+            m_p1TouchMemoHits.fetch_add(1, std::memory_order_relaxed);
+        return value;
+    }
     // On a miss evaluate the whole host pair: its entries share every outer
     // point and source potential (the per-entry rule's arithmetic).
     const auto& tc=m_kind[tgt]==0?m_hoCellCharges[m_host[tgt]]:m_hoFaceCharges[m_host[tgt]];
@@ -4602,6 +4615,7 @@ void RadHACApKChargeGram::ResetHexCacheStats()
     m_hoImageFarEntries.store(0, std::memory_order_relaxed);
     m_hoImageBlockEntries.store(0, std::memory_order_relaxed);
     m_hoImageScalarEntries.store(0, std::memory_order_relaxed);
+    m_p1TouchMemoHits.store(0, std::memory_order_relaxed);
 }
 
 std::vector<std::pair<std::string, double>> RadHACApKChargeGram::HexCacheStats() const
@@ -4741,6 +4755,7 @@ std::vector<std::pair<std::string, double>> RadHACApKChargeGram::HexCacheStats()
     out.emplace_back("ho_image_far_entries", ld(m_hoImageFarEntries));
     out.emplace_back("ho_image_block_entries", ld(m_hoImageBlockEntries));
     out.emplace_back("ho_image_scalar_entries", ld(m_hoImageScalarEntries));
+    out.emplace_back("p1_touch_memo_hits", ld(m_p1TouchMemoHits));
     const double btot = ld(m_hexBlockLookups);
     const double ttot = ld(m_hexTransBlockLookups);
     const double sbtot = ld(m_hexSymBlockLookups);
@@ -8238,15 +8253,22 @@ const std::vector<double>& RadHACApKChargeGram::GetHOTetSymBlock(
                                              : (IsMirrorImage(img) &&
                                                 !ImageHostsTouch(kindA, hostA, kindB, hostB, img)));
         const bool same_host = kindA == kindB && hostA == hostB;
+        // The entry strategy supplies the canonical host order. Within a
+        // self block, use the same charge-index tie break as the scalar route.
+        const bool direct_touch = img == 0 && P1TouchHosts(kindA, hostA, kindB, hostB, 0);
+        const auto& chargesA = kindA == 0 ? m_hoCellCharges[hostA] : m_hoFaceCharges[hostA];
         std::vector<double> ba;
-        if (!direct_curved && !same_host)
+        if (!direct_touch && !direct_curved && !same_host)
             ba = img == 0
                 ? QuadBlockHOTet(kindB, hostB, kindA, hostA)
                 : QuadBlockHOTetImage(kindB, hostB, kindA, hostA, img);
         std::vector<double> sym((size_t)nA*nB);
         for (int localA = 0; localA < nA; ++localA)
             for (int localB = 0; localB < nB; ++localB)
-                sym[(size_t)localA*nB + localB] = direct_curved
+                sym[(size_t)localA*nB + localB] = direct_touch
+                    ? ab[same_host && chargesA[localA] > chargesA[localB]
+                         ? (size_t)localB*nA + localA : (size_t)localA*nB + localB]
+                    : direct_curved
                     ? ab[(size_t)localA*nB + localB]
                     : 0.5*(ab[(size_t)localA*nB + localB] +
                           (same_host ? ab[(size_t)localB*nA + localA]

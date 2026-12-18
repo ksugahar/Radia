@@ -5,6 +5,7 @@
 #include <cmath>
 #include <memory>
 #include <stdexcept>
+#include <tuple>
 
 namespace {
 
@@ -118,6 +119,11 @@ double RadHACApKChargeGram::EntryStrategy::EvaluateHostBlock(
 double RadHACApKChargeGram::HighOrderTetEntryStrategy::Evaluate(
     const RadHACApKChargeGram& owner, int a, int b) const
 {
+    // Cell hosts precede face hosts in the combined host ordering.
+    if (std::make_tuple(owner.m_kind[b], owner.m_host[b], b) <
+        std::make_tuple(owner.m_kind[a], owner.m_host[a], a))
+        std::swap(a, b);
+
     const bool far_pair = a != b && owner.m_ho_far_factor < 1e29 && [&] {
         const double dx = owner.m_cent[3*a] - owner.m_cent[3*b];
         const double dy = owner.m_cent[3*a+1] - owner.m_cent[3*b+1];
@@ -145,6 +151,9 @@ double RadHACApKChargeGram::HighOrderTetEntryStrategy::Evaluate(
         value = HOFarOneSidedEnabled()
             ? owner.QuadDotFar(a, b)
             : 0.5 * (owner.QuadDotFar(a, b) + owner.QuadDotFar(b, a));
+    else if (owner.P1TouchHosts(owner.m_kind[a], owner.m_host[a],
+                                owner.m_kind[b], owner.m_host[b], 0))
+        value = owner.QuadDot(a, b);
     else
         value = 0.5 * (owner.QuadDot(a, b) + owner.QuadDot(b, a));
 
