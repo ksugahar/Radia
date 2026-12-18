@@ -29,3 +29,33 @@ def test_hdiv_energy_newton_deep_saturation(request):
     assert stats["nonlinear_converged_final_stage"]
     assert stats["nonlinear_final_relative_residual"] <= 1e-6
     assert 0.95 * saturation < result["M_avg"][2] < 1.03 * saturation
+
+
+@pytest.mark.parametrize("element", ["hex", "tet"])
+def test_mirror_cut_cone_newton_reaches_reference_tolerance(tmp_path, element):
+    """Guards: order-two cone Newton converges on both mirror-cut meshes.
+
+    Assumes: the CPU side of the device agreement fixtures, with the same
+    saturating material, loading and reference residual tolerance.
+    """
+    from tests import test_hdiv_gpu_images_device as hex_cases
+    from tests import test_hdiv_gpu_images_tet_device as tet_cases
+
+    lower, upper = (0., -.01, -.01), (.02, .01, .01)
+    mesh_path = tmp_path / "cut.vol"
+    if element == "hex":
+        mesh = hex_cases._box(mesh_path, lower, upper, (2, 1, 1))
+        tolerance = hex_cases.REFERENCE_NL_TOL
+        result, _ = hex_cases._cpu_solve(
+            mesh, 2, bh_table=hex_cases._BH, nl_tol=tolerance, image="-x")
+    else:
+        from netgen.occ import Box, Pnt
+
+        mesh = tet_cases._occ(mesh_path, Box(Pnt(*lower), Pnt(*upper)), 0.012)
+        tolerance = tet_cases.REFERENCE_NL_TOL
+        _, result = tet_cases._cpu_solve(
+            mesh, 2, 1, bh_table=tet_cases._BH, nl_tol=tolerance, image="-x")
+    stats = result["nonlinear_solve_stats"]
+    actual = stats["nonlinear_final_relative_residual"]
+    assert stats["nonlinear_converged_final_stage"]
+    assert actual <= tolerance, f"{element}: residual {actual:.3e} exceeds {tolerance:.3e}"

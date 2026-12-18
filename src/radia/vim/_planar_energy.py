@@ -6,7 +6,7 @@ from scipy.sparse import csr_matrix
 from scipy.interpolate import PPoly
 
 from radia import MU0
-from radia._radia_pybind import _planar_cone, _planar_inverse_material
+from radia._radia_pybind import _planar_inverse_material
 from radia.ngsolve_sparse import RealSparseMatrixType
 from radia.planar_materials import FieldStrengthMagnetizationArrays
 
@@ -193,13 +193,20 @@ class _PlanarEnergy:
             return self.samples.vec.FV().NumPy().reshape(2, -1).T, self.caps, self.weights
         return self.vertex_samples, self.vertices.caps, self.vertices.weights
 
-    def evaluate(self, coefficients, barrier=0.):
+    def evaluate(self, coefficients, barrier=0., slack=None):
         samples = self.sample(coefficients)
         cone_sites, cone_caps, cone_weights = self._cone_sites()
-        cone = _planar_cone(cone_sites, cone_caps, barrier)
-        if cone is None:
+        unit = cone_sites / cone_caps[:, None]
+        if slack is None:
+            radius = np.linalg.norm(unit, axis=1)
+            slack = (1. - radius) * (1. + radius)
+        if np.any(~np.isfinite(slack) | (slack <= 0.)):
             return np.inf, None
-        cone_force, cone_tensor, cone_density = cone
+        factor = (2. * barrier / slack) / cone_caps**2
+        cone_force = factor[:, None] * cone_sites
+        cone_tensor = factor[:, None, None] * (
+            np.eye(2) + (2. / slack)[:, None, None] * unit[:, :, None] * unit[:, None, :])
+        cone_density = -barrier * np.log(slack)
         force = self.force.vec.FV().NumPy().reshape(2, -1).T
         tensor = self.tensor.vec.FV().NumPy().reshape(4, -1).T
         energy = float(cone_weights @ cone_density)
@@ -267,10 +274,18 @@ class _PlanarEnergy:
             barrier = max(target, 0.001 * energy_density) if near_bound else target
         iteration = assemblies = 0
         demag = body.apply_demag(state)
+        # Carry the dimensionless slack along the Newton path. Recomputing it
+        # from rounded samples near the cap amplifies their error in the force.
+        self.sample(state)
+        sites, caps, _ = self._cone_sites()
+        unit = sites / caps[:, None]
+        norm = np.linalg.norm(unit, axis=1)
+        slack = (1. - norm) * (1. + norm)
+        armijo = 1e-4
         for _ in range(maxit):
             previous = None
             refresh = True
-            energy, force = self.evaluate(state, barrier)
+            energy, force = self.evaluate(state, barrier, slack)
             limit = max(tol, 0.1 * tol * barrier / target)
             while True:
                 residual = rhs - demag - force
@@ -292,28 +307,48 @@ class _PlanarEnergy:
                 direction, change_demag = body._solve_mass_preconditioned_tangent(
                     self.mass.mat if rebuild else None, residual)
 
-                def trial_energy(trial):
-                    nonlocal trial_force
-                    value, trial_force = self.evaluate(trial, barrier)
+                self.sample(direction)
+                delta_sites, _, _ = self._cone_sites()
+                delta_unit = delta_sites / caps[:, None]
+                linear_slack = -2. * np.einsum("ij,ij->i", unit, delta_unit)
+                quadratic_slack = -np.einsum("ij,ij->i", delta_unit, delta_unit)
+                decrement = float(direction @ residual)
+
+                def trial_energy(trial, fraction):
+                    nonlocal trial_force, trial_slack
+                    trial_slack = slack + fraction * (linear_slack + fraction * quadratic_slack)
+                    value, trial_force = self.evaluate(trial, barrier, trial_slack)
                     if trial_force is None:
                         return np.inf, np.inf, False
-                    fraction = float((trial - state) @ direction) / float(direction @ direction)
                     remaining = rhs - demag - fraction * change_demag - trial_force
-                    return value, value, np.linalg.norm(remaining) <= tol * scale
+                    norm = np.linalg.norm(remaining)
+                    resolved = decrement * fraction > np.finfo(float).eps * abs(energy)
+                    if norm <= tol * scale:
+                        return value, value, True
+                    if not resolved:
+                        # Below one rounding unit of the material energy, use
+                        # sufficient residual decrease with the same forcing.
+                        if norm <= (1. - armijo * fraction) * relative * scale:
+                            return value, value, True
+                        return np.inf, np.inf, False
+                    return value, value, False
 
-                trial_force = None
+                trial_force = trial_slack = None
                 step, trial_value, _ = _energy_armijo_line_search(
-                    state, direction, float(direction @ residual), energy,
-                    float(direction @ (demag - rhs)), float(direction @ change_demag), trial_energy)
+                    state, direction, decrement, energy,
+                    float(direction @ (demag - rhs)), float(direction @ change_demag),
+                    trial_energy, armijo=armijo, with_step=True)
                 if step is None:
                     if rebuild:
                         raise RuntimeError(f"Planar cone Newton line search stalled (residual {relative:.3g})")
-                    energy, force = self.evaluate(state, barrier)
+                    energy, force = self.evaluate(state, barrier, slack)
                     refresh = True
                     continue
                 energy, force = trial_value, trial_force
                 previous = relative
                 refresh = False
+                slack = trial_slack
+                unit += step * delta_unit
                 state += step * direction
                 demag += step * change_demag
                 iteration += 1

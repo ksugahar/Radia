@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed cone Newton stalls near saturation by carrying the slack across steps and checking residual decrease when material energy cannot resolve the step.
+
 - Fixed angle-sensitive charge Gram entries for mapped HEX BDM2 faces in cyclic images.
 
 - radia SDK: expose device-only FP32 Classic magnet and current field kernels and support C++17 Classic hexahedron builds.
