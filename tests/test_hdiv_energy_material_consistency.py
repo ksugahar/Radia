@@ -280,7 +280,8 @@ def test_prepared_hdiv_reduced_weak_forms():
     with ng.TaskManager():
         owner = radia.vim.PrepareHDivMaterialOperator(
             fes, table, Backend="cpu", GramBackend="exact-dense", ExactDenseMemoryMB=64)
-        B, G, _ = radia.vim.ChargeGram(fes, gram_backend="exact-dense", exact_dense_memory_mb=64)
+        B, G, _ = radia.vim.ChargeGram(
+            fes, nonlinear=True, gram_backend="exact-dense", exact_dense_memory_mb=64)
         # Assemble the charge-space reference from independent native entries.
         dense_charge = np.array([[G.entry(i, j) for j in range(G.ndof())]
                                  for i in range(G.ndof())])
@@ -435,6 +436,9 @@ def test_prepared_hdiv_reduced_newton_and_ecsw():
         np.testing.assert_allclose(projected_tangent, basis.T @ tangent @ basis, atol=1e-13, rtol=1e-13)
 
         energies, rows = reduced.EvaluateMaterialByElement(coords, elements)
+        full_energies, full_rows = reduced.ProjectMaterialByElement(basis @ coords, elements)
+        np.testing.assert_allclose(full_energies, energies, atol=1e-13, rtol=1e-13)
+        np.testing.assert_allclose(full_rows, rows, atol=1e-13, rtol=1e-13)
         energy, force, _ = reduced.EvaluateMaterial(coords)
         np.testing.assert_allclose(energies.sum(), energy, rtol=1e-13)
         np.testing.assert_allclose(rows.sum(axis=0), force, atol=1e-13, rtol=1e-13)

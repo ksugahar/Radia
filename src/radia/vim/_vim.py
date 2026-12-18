@@ -3171,7 +3171,7 @@ class DemagOperator:
                  internal_interfaces=False, image_masks=None,
                  image_signs=None, image_rot_angle=None,
                  cyclic_periodic_boundaries=None, gram_backend="hmat",
-                 exact_dense_memory_mb=None):
+                 exact_dense_memory_mb=None, nonlinear=False):
         p = int(fes.globalorder)
         vtypes = _volume_vertex_counts(fes.mesh)
         validate_hdiv_configuration(fes.mesh.dim, vtypes, p, fes.mesh.GetCurveOrder())
@@ -3200,7 +3200,7 @@ class DemagOperator:
         self._B, self._G, self._Mmass = build_charge_gram(
             fes, intorder=intorder, eps=eps, leafsize=leafsize, eta=eta,
             far_quad=far_quad, ho_far_factor=ho_far_factor, inner_quad=inner_quad,
-            curve_order=curve_order, curve_gauss=curve_gauss,
+            curve_order=curve_order, curve_gauss=curve_gauss, nonlinear=nonlinear,
             internal_interfaces=self.internal_interfaces,
             image_masks=self.image_masks, image_signs=self.image_signs,
             image_rot_angle=self.image_rot_angle,

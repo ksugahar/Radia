@@ -340,7 +340,7 @@ class _PreparedHDivMaterialOperator:
                        if isinstance(table, dict) else np.array(table, dtype=float, copy=True))
         self._quadrature = q = _EnergyMaterialQuadrature(space, self._table)
         self._operator = DemagOperator(space, gram_backend=gram_backend,
-                                       exact_dense_memory_mb=memory_mb, eps=gram_eps)
+                                       exact_dense_memory_mb=memory_mb, eps=gram_eps, nonlinear=True)
         trial, test = space.TnT()
         self._geometry_mass = ng.BilinearForm(space, symmetric=True)
         self._geometry_mass += (trial * test) * ng.dx
@@ -407,6 +407,16 @@ class _PreparedHDivMaterialOperator:
         form.Assemble()
         return form.vec.FV().NumPy().copy()
 
+    def AssembleRuleLoad(self, values):
+        """Assemble a vector load sampled in SampleMagnetization rule order."""
+        q = self._quadrature
+        field = ng.GridFunction(q.vector_space)
+        field.vec.FV().NumPy()[:] = _array(values, (q.npoints, 3)).T.ravel()
+        form = ng.LinearForm(self.Space)
+        form += field * self.Space.TestFunction() * q.measure
+        form.Assemble()
+        return form.vec.FV().NumPy().copy()
+
     def Field(self, state, points):
         """Evaluate the induced H field in A/m at the requested points."""
         state = _array(state, (self.Space.ndof,))
@@ -414,16 +424,18 @@ class _PreparedHDivMaterialOperator:
         evaluator, _ = _create_field_evaluator(self._operator._G, state, 1)
         return np.asarray(evaluator.field(points, "direct")) / (4 * np.pi)
 
-    def Solve(self, load, *, Initial=None):
+    def Solve(self, load, *, Initial=None, Tolerance=1e-6):
         """Solve the production nonlinear equation with an assembled load."""
         load = _array(load, (self.Space.ndof,))
         initial = None if Initial is None else _array(Initial, load.shape)
+        if not np.isfinite(Tolerance) or Tolerance <= 0:
+            raise ValueError("Solve tolerance must be positive and finite")
         if self._cone is None:
             self._cone = _HDivConeEnergy(self.Space, self._table, self._quadrature)
             self._cone_body = _HDivConeBody(
                 self.Space, self._geometry_mass.mat, lambda m: _apply(self._operator.mat, m), 1e-8, 4000)
         state, _, _ = self._cone.solve(
-            self._cone_body, load, 1e-6, 300, initial,
+            self._cone_body, load, Tolerance, 300, initial,
             input_jump=initial is None or self._cone.previous_rhs is None)
         return state
 
@@ -587,6 +599,23 @@ class _ReducedAssembly:
             coords += step_size * step
             energy, _, residual, tangent = evaluate(coords, True)
         raise RuntimeError("Reduced Newton did not converge within the iteration limit")
+
+    def ProjectMaterialByElement(self, state, elements):
+        """Return material energy and projected force rows at a full state."""
+        q = self._owner._quadrature
+        groups = self._point_groups(elements)
+        points = np.concatenate(groups)
+        samples, weights, _ = self._prepare_points(points, q.weights[points])
+        q.update(_array(state, (self._basis.shape[0],)))
+        values = q.samples.vec.FV().NumPy().reshape(3, q.npoints).T[points]
+        energy = np.empty(len(points))
+        for i, law in enumerate(q.laws):
+            mask = q.regions[points] == i
+            energy[mask] = law.evaluate(np.linalg.norm(values[mask], axis=1))[:, 3]
+        force = (weights * q.secant.vec.FV().NumPy()[points])[:, None] * values
+        starts = np.r_[0, np.cumsum([len(group) for group in groups[:-1]])]
+        rows = np.einsum("pcr,pc->pr", samples, force)
+        return np.add.reduceat(weights * energy, starts), np.add.reduceat(rows, starts, axis=0)
 
     def EvaluateMaterialByElement(self, coordinates, elements):
         """Return original material energies and residuals in input element order."""
