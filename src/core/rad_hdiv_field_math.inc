@@ -380,6 +380,18 @@ RAD_FIELD_KERNEL static double polygon_potential(const double (*V)[3], int corne
         double sm = v3dot(ap,lh), sp = v3dot(bp,lh);
         double ra[3], rb[3]; for (int k=0;k<3;k++){ ra[k]=r[k]-a[k]; rb[k]=r[k]-b[k]; }
         double Rm = v3nrm(ra), Rp = v3nrm(rb);
+#ifndef RAD_FIELD_DEVICE_KERNELS
+        // Here the subtraction amplifies rounding by at most 32. Near an
+        // edge use the perpendicular-frame form before the log loses digits.
+        const double dm=Rm+sm, dp=Rp+sp;
+        if (dm>Rm/32.0 && dp>Rp/32.0) {
+            const double P0=v3dot(ap,uh);
+            const double R0sq=P0*P0+d*d;
+            const double beta=std::atan2(P0*sp,R0sq+ad*Rp)-std::atan2(P0*sm,R0sq+ad*Rm);
+            I+=P0*std::log(dp/dm)-ad*beta;
+            continue;
+        }
+#endif
 #ifdef RAD_FIELD_DEVICE_KERNELS
         double dm = Rm+sm, dp = Rp+sp;
         double f = (dp>1e-300 && dm>1e-300) ? std::log(dp/dm) : 0.0;
