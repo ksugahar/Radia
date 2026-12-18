@@ -29,7 +29,90 @@ __global__ void flatFieldPolynomials(FlatDevice d,std::size_t cellCount,std::siz
     }
     for(std::size_t i=0;i<flatFieldStride;++i)if(!isfinite(out[i]))atomicExch(invalid,1);
 }
-__device__ inline void flatFieldHost(const FlatDevice& d,std::size_t cellCount,std::size_t g,const double* poly,const double* r,double* out){
+
+__device__ inline double flatSurfaceCharge(const double* v, const double* p, const double* point) {
+    double x[3];
+    for (int k=0; k<3; ++k)
+        x[k]=point[k]-(v[k]+v[3+k]+v[6+k])/3.0;
+    return p[0]+p[1]*x[2]+p[2]*x[1]+p[3]*x[0]
+        +p[4]*x[2]*x[2]+p[5]*x[1]*x[2]+p[6]*x[1]*x[1]
+        +p[7]*x[0]*x[2]+p[8]*x[0]*x[1]+p[9]*x[0]*x[0];
+}
+
+__device__ inline bool flatSameVertex(const double* a,const double* b) {
+    return a[0]==b[0] && a[1]==b[1] && a[2]==b[2];
+}
+
+// This scan runs only on a boundary hit. The three samples determine the
+// quadratic trace and its Bernstein controls, as in the CPU evaluator.
+__device__ inline bool flatBoundaryCancels(const FlatDevice& d,std::size_t cellCount,
+    std::size_t hosts,std::size_t source,const double* poly,const double* r,
+    unsigned edges,const double* normal) {
+    using namespace rad_hdiv_cuda;
+    constexpr double tolerance=0x1p-47;
+    double scale=0;
+    for (std::size_t g=cellCount; g<hosts; ++g) {
+        const double* v=d.faceNodes+9*(g-cellCount);
+        const double* p=poly+g*flatFieldStride;
+        for (int e=0; e<3; ++e) {
+            const double* a=v+3*e;
+            const double* b=v+3*((e+1)%3);
+            double middle[3];
+            for (int k=0;k<3;++k) middle[k]=a[k]+0.5*(b[k]-a[k]);
+            const double left=flatSurfaceCharge(v,p,a), right=flatSurfaceCharge(v,p,b);
+            const double control=2*flatSurfaceCharge(v,p,middle)-0.5*(left+right);
+            scale=fmax(scale,fmax(fabs(left),fabs(control)));
+        }
+    }
+    const double floor=tolerance*scale;
+    const double* v=d.faceNodes+9*(source-cellCount);
+    for (int edge=0; edge<3; ++edge) {
+        if (!(edges&(1u<<edge))) continue;
+        const double* a=v+3*edge;
+        const double* b=v+3*((edge+1)%3);
+        double middle[3],side[3],inward[3];
+        for (int k=0;k<3;++k) {
+            side[k]=b[k]-a[k];
+            middle[k]=a[k]+0.5*side[k];
+        }
+        const double* samples[]={a,middle,b};
+        double trace[3];
+        for (int i=0;i<3;++i) trace[i]=flatSurfaceCharge(v,poly+source*flatFieldStride,samples[i]);
+        if (fabs(trace[0])<=floor && fabs(trace[1])<=floor && fabs(trace[2])<=floor) continue;
+        v3cross(normal,side,inward);
+        bool matched=false;
+        for (std::size_t g=cellCount; g<hosts; ++g) {
+            if (g==source) continue;
+            const double* neighbor=d.faceNodes+9*(g-cellCount);
+            for (int other=0;other<3;++other) {
+                const double* c=neighbor+3*other;
+                const double* e=neighbor+3*((other+1)%3);
+                if (!(flatSameVertex(a,c)&&flatSameVertex(b,e))
+                    && !(flatSameVertex(a,e)&&flatSameVertex(b,c))) continue;
+                double vertices[3][3],point[3],otherNormal[3],opposite[3];
+                for (int k=0;k<3;++k) {
+                    const double center=(neighbor[k]+neighbor[3+k]+neighbor[6+k])/3.0;
+                    point[k]=r[k]-center;
+                    opposite[k]=neighbor[3*((other+2)%3)+k]-a[k];
+                    for (int i=0;i<3;++i) vertices[i][k]=neighbor[3*i+k]-center;
+                }
+                if (!(TriangleBoundaryEdges(vertices,point,otherNormal)&(1u<<other))) continue;
+                double cross[3];
+                v3cross(normal,otherNormal,cross);
+                if (v3nrm(cross)>tolerance || v3dot(opposite,inward)>=0.0) continue;
+                if (matched) return false;
+                for (int i=0;i<3;++i)
+                    if (fabs(trace[i]-flatSurfaceCharge(neighbor,poly+g*flatFieldStride,samples[i]))>floor)
+                        return false;
+                matched=true;
+            }
+        }
+        if (!matched) return false;
+    }
+    return true;
+}
+
+__device__ inline void flatFieldHost(const FlatDevice& d,std::size_t cellCount,std::size_t hosts,std::size_t g,const double* poly,const double* r,double* out,int* invalid){
     const double* p=poly+g*flatFieldStride;
     bool empty=true;for(std::size_t i=0;i<flatFieldStride&&empty;++i)empty=p[i]==0.0;if(empty)return;
     const bool cell=g<cellCount;
@@ -50,7 +133,13 @@ __device__ inline void flatFieldHost(const FlatDevice& d,std::size_t cellCount,s
         rad_hdiv_cuda::TetVolFieldCubic(V,lr,p,value);
     }else{const double* X=d.faceNodes+9*(g-cellCount);double c[3],V[3][3],lr[3],basis[10][3];
         for(int k=0;k<3;++k){c[k]=(X[k]+X[3+k]+X[6+k])/3.0;lr[k]=r[k]-c[k];for(int i=0;i<3;++i)V[i][k]=X[3*i+k]-c[k];}
-        rad_hdiv_cuda::QuadTriFieldBasis(V,lr,basis);
+        double normal[3];
+        const unsigned edges=rad_hdiv_cuda::TriangleBoundaryEdges(V,lr,normal);
+        if (edges && !flatBoundaryCancels(d,cellCount,hosts,g,poly,r,edges,normal)) {
+            atomicOr(invalid,2);
+            return;
+        }
+        rad_hdiv_cuda::QuadTriFieldBasisImpl(V,lr,edges,basis);
         for(int k=0;k<3;++k)for(int i=0;i<10;++i)value[k]+=p[i]*basis[i][k];}
     for(int k=0;k<3;++k)out[k]+=value[k];
 }
@@ -83,7 +172,7 @@ __global__ void flatFieldMoments(FlatDevice d,std::size_t cellCount,std::size_t 
     for(double value : host.moments)if(!isfinite(value))atomicExch(invalid,1);
 }
 // One block per (probe, term); its threads share the hosts, then reduce.
-__global__ void flatFieldRows(FlatDevice d,std::size_t cellCount,std::size_t hosts,const double* poly,const double* probes,std::size_t firstRow,double* rows,const rad_hdiv::FieldMultipole* moments,unsigned long long* farPairs,bool mixed){
+__global__ void flatFieldRows(FlatDevice d,std::size_t cellCount,std::size_t hosts,const double* poly,const double* probes,std::size_t firstRow,double* rows,const rad_hdiv::FieldMultipole* moments,unsigned long long* farPairs,bool mixed,int* invalid){
     __shared__ double shared[hexFieldThreads];
     const auto row=firstRow+std::size_t(blockIdx.x);const std::size_t terms=1+std::size_t(d.imageCount),probe=row/terms;const int img=int(row%terms);
     double rm[3];if(img)hexImagePoint(d.images[img-1],probes+3*probe,rm);else for(int k=0;k<3;++k)rm[k]=probes[3*probe+k];
@@ -91,7 +180,7 @@ __global__ void flatFieldRows(FlatDevice d,std::size_t cellCount,std::size_t hos
     double farCount=0;
     for(std::size_t g=threadIdx.x;g<hosts;g+=hexFieldThreads){
         if(moments&&(mixed?rad_hdiv::AddFarHostFieldMixed(moments[g],rm,sum):rad_hdiv::AddFarHostField(moments[g],rm,sum))){++farCount;continue;}
-        flatFieldHost(d,cellCount,g,poly,rm,sum);
+        flatFieldHost(d,cellCount,hosts,g,poly,rm,sum,invalid);
     }
     if(moments){farCount=hexFieldBlockSum(farCount,shared);if(threadIdx.x==0&&farCount>0)atomicAdd(farPairs,static_cast<unsigned long long>(farCount));}
     for(int k=0;k<3;++k)sum[k]=hexFieldBlockSum(sum[k],shared);
@@ -155,10 +244,12 @@ inline HexFieldResult flatDeviceField(const FlatBlock& block,Resident& resident,
     // A curved host integrates its map at every probe, so its launches stay one row long.
     const std::size_t launchRows=block.curved?1:fieldLaunchRows(rowCount);
     for(std::size_t begin=0;begin<rowCount;begin+=launchRows){const auto here=std::min(launchRows,rowCount-begin);
-        flatFieldRows<<<unsigned(here),hexFieldThreads,0,stream>>>(d,cellCount,hosts,poly.data,probe.data,begin,rows.data,moments.data,farPairs.data,mixed);
+        flatFieldRows<<<unsigned(here),hexFieldThreads,0,stream>>>(d,cellCount,hosts,poly.data,probe.data,begin,rows.data,moments.data,farPairs.data,mixed,prepared.invalid.data);
         check(cudaGetLastError());if(block.curved)check(cudaStreamSynchronize(stream));++result.launches;}
     hexFieldReduce<<<unsigned((probes+63)/64),64,0,stream>>>(probes,terms,rows.data,field.data,prepared.invalid.data);check(cudaGetLastError());++result.launches;
-    if(prepared.flag(stream,result.transfers,"field_flag")!=0)throw std::runtime_error("Device field evaluation produced a nonfinite value");
+    const int fieldStatus=prepared.flag(stream,result.transfers,"field_flag");
+    if(fieldStatus&2)throw std::runtime_error("Device field: undefined charged edge or vertex field");
+    if(fieldStatus!=0)throw std::runtime_error("Device field evaluation produced a nonfinite value");
     result.field.resize(points.size());
     check(cudaMemcpyAsync(result.field.data(),field.data,points.size()*sizeof(double),cudaMemcpyDeviceToHost,stream));check(cudaStreamSynchronize(stream));
     record("field_values","D2H",points.size()*sizeof(double));
