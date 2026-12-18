@@ -1414,7 +1414,7 @@ def _refresh_energy_tangent(reuse, previous_residual, residual):
 
 
 def _energy_armijo_line_search(m, dm, decrement, material_energy, linear_slope, curvature, evaluate_trial,
-                               *, armijo=1e-4, minimum_step=1e-10):
+                               *, armijo=1e-4, minimum_step=1e-10, with_step=False):
     """Backtracking Armijo search on the energy change computed as a difference, not of two totals.
 
     E(m) = W(m) + 1/2 m.(N m) - rhs.m with N symmetric, so for a trial m + lam dm
@@ -1424,13 +1424,15 @@ def _energy_armijo_line_search(m, dm, decrement, material_energy, linear_slope, 
     by orders of magnitude. ``linear_slope`` = dm.(N m - rhs) and ``curvature`` = dm.(N dm) are formed
     once per direction. ``evaluate_trial(trial)`` returns (W(trial), E(trial), residual certified); a
     certified trial is accepted first, as before. Returns (lam, trial energy, backtracks) or
-    (None, None, backtracks)."""
+    (None, None, backtracks). With ``with_step``, also pass the exact trial fraction to the callback."""
     if not (np.isfinite(decrement) and decrement > 0 and np.isfinite(dm).all()
             and np.isfinite(material_energy) and np.isfinite(linear_slope) and np.isfinite(curvature)):
         return None, None, 0
     lam, backtracks = 1.0, 0
     while lam > minimum_step:
-        trial_material, trial_energy, certified = evaluate_trial(m + lam * dm)
+        trial = m + lam * dm
+        trial_material, trial_energy, certified = (
+            evaluate_trial(trial, lam) if with_step else evaluate_trial(trial))
         if certified:
             return lam, trial_energy, backtracks
         change = (trial_material - material_energy) + lam * linear_slope + 0.5 * lam * lam * curvature

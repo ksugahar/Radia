@@ -101,15 +101,16 @@ class _HDivConeEnergy(_PlanarEnergy):
             return self.sites[self.bounded], self.caps, self.weights
         return self.sites, self.vertex_caps, self.vertex_weights
 
-    def evaluate(self, state, barrier=0.):
+    def evaluate(self, state, barrier=0., slack=None):
         q = self.q
         state = state if self.coordinates is None else self.coordinates.lift @ state
         energy = q.update(state)
         self._set_sites(state)
         sites, caps, weights = self._cone_sites()
         unit = sites / caps[:, None]
-        radius = np.linalg.norm(unit, axis=1)
-        slack = (1. - radius) * (1. + radius)
+        if slack is None:
+            radius = np.linalg.norm(unit, axis=1)
+            slack = (1. - radius) * (1. + radius)
         if np.any(~np.isfinite(slack) | (slack <= 0.)):
             return np.inf, None
         factor = (2. * barrier / slack) / caps**2
