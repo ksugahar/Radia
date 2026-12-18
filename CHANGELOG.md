@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- radia SDK: support a device-only float instantiation of the shared HDiv field math.
+
 - radia SDK: expose the shared cancellation-free HDiv near-edge forms and selector to CUDA builds.
 
 - Reuse translated HDiv touching charge blocks and evaluate direct touching pairs in a canonical direction across scalar and host-block assembly.
