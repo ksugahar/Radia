@@ -572,6 +572,8 @@ class _ReducedAssembly:
         energy, _, residual, tangent = evaluate(coords, True)
         scale = np.linalg.norm(load) or np.linalg.norm(residual)
         threshold = Tolerance * scale
+        if not np.isfinite(threshold):
+            raise RuntimeError("Reduced Newton residual scale is not finite")
 
         def trial(state):
             material, total, force, _ = evaluate(state, False)
