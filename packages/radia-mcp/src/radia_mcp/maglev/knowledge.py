@@ -718,7 +718,7 @@ use the AAA + NNLS sample fit below.
 The verified PHYSICAL tensor is the per-frequency 3D HCurl solve
 `docs/maglev/demos/ellipsoid/ellipsoid_alpha_tensor_3d.py` (gauged
 complex HCurl + a FINE AIR SHELL that resolves the air reaction dipole =
-the lift / Re[alpha] part; CompactAMS + COCR; ~2-3% vs the analytic
+the lift / Re[alpha] part; AMSPreconditioner + COCR; ~2-3% vs the analytic
 sphere).  rom_fit.py turns those frequency samples into a passive, stable
 LTI
 

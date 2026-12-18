@@ -518,7 +518,7 @@ def fem_overview(topic: str = "decision_tree") -> str:
 
     Args:
         topic: One of:
-            "lab_stack"      - Production NGSolve + sparsesolv + Radia stack
+            "lab_stack"      - Production NGSolve + ams + Radia stack
             "decision_tree"  - Which formulation for which problem (DEFAULT)
             "history"        - Genealogy 1980 Nedelec -> 2025
             "all"            - Everything
@@ -798,7 +798,7 @@ def pick_a_fem_formulation(problem_class: str) -> str:
             "   → fem_potential_formulations('reduced')\n"
             "3. Open boundary: Kelvin transform\n"
             "   → fem_gauge_open_boundary('kelvin_transform')\n"
-            "4. Solver: CG + CompactAMS (HCurl) or direct LU (small)\n"
+            "4. Solver: CG + AMSPreconditioner (HCurl) or direct LU (small)\n"
             "   → matrix_solvers MCP\n"
             "5. Code recipe via radia\n"
             "   → radia_ngsolve.radia_usage, electromagnet MCP\n"
@@ -812,7 +812,7 @@ def pick_a_fem_formulation(problem_class: str) -> str:
             "   → radia_mcp.peec\n"
             "3. Open boundary: Kelvin\n"
             "   → fem_gauge_open_boundary('kelvin_transform')\n"
-            "4. Frequency-domain: complex symmetric → COCR + ComplexCompactAMS\n"
+            "4. Frequency-domain: complex symmetric → COCR + ComplexAMSPreconditioner\n"
             "   → matrix_solvers_krylov('cocg_cocr')\n"
             "   → matrix_solvers_preconditioners('ams_hiptmair_xu')\n"
             "5. Code: calc_fem_kelvin.py\n"
@@ -853,7 +853,7 @@ def pick_a_fem_formulation(problem_class: str) -> str:
             "   → fem_potential_formulations('catalog')\n"
             "2. Surface skin only → A + SIBC Robin BC (lab IH)\n"
             "   → radia_mcp.induction_heating.sibc\n"
-            "3. Solver: COCR + ComplexCompactAMS\n"
+            "3. Solver: COCR + ComplexAMSPreconditioner\n"
             "   → matrix_solvers_krylov('cocg_cocr')\n"
             "4. Low-freq stabilization: shifted preconditioner\n"
             "   → matrix_solvers_preconditioners('shifted')\n"

@@ -74,7 +74,7 @@ CATALOG: dict[str, dict[str, Any]] = {
     # ============================================================
     "radia-mcp.ngsolve": {
         "subpackage": "radia_mcp.radia_ngsolve",
-        "description": "Radia + NGSolve: Kelvin / sparsesolv / PEEC / "
+        "description": "Radia + NGSolve: Kelvin / ams / PEEC / "
                        "analytical formulas / lint",
         "primary_tools": ["kelvin_transformation", "ngsolve_usage",
                             "analytical_formulas", "peec_inductance"],

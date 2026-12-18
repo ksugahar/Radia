@@ -2,7 +2,7 @@
 
 **30 MCP tools** — second-largest subpackage. Covers the lab's
 production Radia + NGSolve workflow: Kelvin transformation, sparse
-solvers (Compact AMS via radia.sparsesolv_ngsolve), PEEC
+solvers (Compact AMS via radia.ams), PEEC
 inductance, ngsolve.bem, HDiv-VIM, plus
 the closed-form analytical formula bank (Wakao-Igarashi-Fujiwara-
 Kameari Part 1-9, cuboid average B, Bessel impedance).
@@ -30,7 +30,7 @@ radia-ngsolve             # stdio server
 | **Closed-form analytical** | `analytical_formulas` (11 topics: Wakao Part 1-9, cuboid_average_field, validation_use_cases) |
 | **PEEC inductance** | `peec_inductance`, `peec_filament_dispatch` |
 | **HDiv-VIM** | `hdiv_vim` (Radia soft-iron demag, charge-Gram H-matrix, Reduced FEM coupling) |
-| **sparsesolv** | `compact_ams_preconditioner`, `cocr_solver` (HYPRE-free, TaskManager-native) |
+| **ams** | `AMSPreconditioner`, `AMGPreconditioner`, `COCRSolver` (HYPRE-free, TaskManager-native) |
 | **Mesh + I/O** | `netgen_workflow`, `vol_format_inspect`, `vol_file_lint` |
 | **lint / QA** | `radia_ngsolve_lint` |
 

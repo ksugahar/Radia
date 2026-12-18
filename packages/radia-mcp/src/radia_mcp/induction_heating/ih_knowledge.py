@@ -1987,9 +1987,7 @@ and BDDC+AMS at p=2/3, both with COCR; the BDDC route uses an edge-only wirebask
 and three AMS coarse cycles. Periodic Kelvin auto selects sparsecholesky;
 explicit `ams` or `bddc_ams` requests fail. Compound A-V requires explicit
 sparsecholesky. Scalar thermal H1 does not inherit HCurl AMS support.
-The optional IH iccg branch uses the complex-symmetric setting, not the native
-Hermitian ICCG contract: it must converge and pass the original true residual.
-It is not an automatic fallback or a blanket recommendation for eddy current.
+For scalar thermal H1 use CG with AMG.
 """ + SOLVER_CAPACITY
 
 def get_induction_heating_documentation(topic: str = "all") -> str:

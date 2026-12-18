@@ -2678,7 +2678,7 @@ RADIA_BUILD_AND_RELEASE = """
 radia CPU: Build.ps1 / CMake (supported MSVC + MKL + NGSolve)
   |-> _radia_pybind.pyd       (main C++ extension, required)
   |-> peec_matrices.pyd        (PEEC matrix assembly, required in full build)
-  |-> sparsesolv_ngsolve.pyd   (NGSolve sparse solvers, optional)
+  |-> ams.pyd   (NGSolve sparse solvers, optional)
   |-> axifem.pyd               (axisymmetric FE, optional)
   +-> cubit_to_netgen          (Cubit -> Netgen mesh, radia.cubit_to_netgen)
 

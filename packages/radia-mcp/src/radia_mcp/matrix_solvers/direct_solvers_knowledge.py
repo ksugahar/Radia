@@ -21,7 +21,7 @@ infer it from the word BDDC or claim that all auxiliary levels are factor-free.
 For validated HCurl applications select AMS or BDDC+AMS explicitly within their
 space/order/periodicity restrictions. Maxwell AMS is not an H1 prescription.
 CG needs a positive-definite compatible system, not arbitrary complex matrices.
-Native ICCG with conjugate=True supports Hermitian positive-definite systems,
+CG with conjugate inner products supports Hermitian positive-definite systems,
 checks Hermitian structure and rejects encountered non-positive curvature;
 complex-symmetric eddy current is a different contract (COCR in validated HCurl
 paths). IC shifts act on the preconditioner, not permission to alter the operator.

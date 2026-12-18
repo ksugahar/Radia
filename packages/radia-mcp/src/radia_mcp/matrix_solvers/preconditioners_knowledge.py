@@ -11,13 +11,11 @@ conditions and a compatible current load; this route does not add Kelvin,
 periodic, high-order, complex or A-V support. Call outside `ngsolve.TaskManager`:
 the solver owns its assembly/solve regions and builds AMS outside them.
 
-Keep ICCG for small systems, supported complex systems and independent
-cross-checks. Hermitian positive-definite ICCG uses conjugate inner products;
-complex-symmetric eddy systems use a validated COCR path, not Hermitian CG.
-ABMC is opt-in (`use_abmc=False`); any quoted ABMC speedup is **per iteration**,
-not a whole-solve guarantee. Measure setup + iterations + solve and true
-residual; changed ordering can increase the number of iterations. No silent
-fallback or DOF-based automatic switch is implied.
+Use CG with AMS for real curl-curl, without a shift, and CG with AMG
+for scalar H1. For T–Omega use a block preconditioner with AMS on T and
+AMG on Omega. Convergence for that block setup has yet to be verified.
+Reserve sparsecholesky for small problems. Complex-symmetric eddy systems
+use COCR. Check the true residual and measure setup and solve time.
 """
 
 CATALOG = r"""
@@ -52,9 +50,8 @@ applies.
 M_SSOR = (D + ω L) D^{-1} (D + ω L^T)  with ω ∈ (0, 2).
 Slightly better than Jacobi for spd; convergent for ω close to optimal.
 
-## IC / MICCG genealogy (the lab's classical baseline)
+## Incomplete Cholesky and modified incomplete Cholesky
 
-[LOCAL] 04_preconditioner_classical/ICCG/01_Meijerink_vanderVorst_1977_original_IC.pdf
 Meijerink-vanderVorst 1977 — the original IC paper.  Symmetric M-matrices.
 
 For A = L_A D_A L_A^T spd, the IC(0) factorization computes L̃ with the
@@ -68,10 +65,8 @@ otherwise standard Cholesky
 Then M = L̃ L̃^T ≈ A.  Apply: forward + back substitute on triangular
 L̃ (sparse).
 
-[LOCAL] 04_preconditioner_classical/ICCG/02_Kershaw_1978_ICCG.pdf
-Kershaw 1978 — popularized ICCG in plasma physics.
+Kershaw 1978 — popularized incomplete-Cholesky CG in plasma physics.
 
-[LOCAL] 04_preconditioner_classical/ICCG/03_MICCG_modified.pdf
 Gustafsson 1978 — Modified IC: subtract row-sum of dropped entries
 from diagonal.  Improves condition number of M^{-1} A from O(h^{-2})
 to O(h^{-1}) for 2nd-order elliptic problems.
@@ -81,11 +76,6 @@ to O(h^{-1}) for 2nd-order elliptic problems.
 If A is indefinite (or has zero diagonal entries — see Periodic-Omega
 in CLAUDE.md), Cholesky breaks down.  Standard fix: factor (A + α·M)
 instead, with M = mass and α small.
-
-```python
-import radia.sparsesolv_ngsolve as ssn
-prec = ssn.IC_AutoShift(a.mat, max_tries=8)   # auto-bisect shift
-```
 
 ## ILU(k) — Incomplete LU with level-of-fill
 
@@ -97,17 +87,13 @@ NGSolve default for non-symmetric problems via:
 ```python
 c = Preconditioner(a, "local")           # block Jacobi
 c = Preconditioner(a, "bddc")            # BDDC (best)
-# ILU is not directly exposed; via SparseSolvSolver wrapper
 ```
 
-## When classical works / fails
+## Radia solver choices
 
-| Problem | Classical works? | Better alternative |
-|---------|------------------|---------------------|
-| 2D Poisson, structured grid | ✓ ICCG | (no need to upgrade) |
-| 3D Poisson, unstructured | △ ICCG (slow convergence O(h^{-1})) | AMG |
-| 3D HCurl curl-curl | ✗ ICCG (κ blows up at high p) | **AMS (Hiptmair-Xu)** ★ |
-| 3D anisotropic | △ (depends on alignment) | AMG with smoothed aggregation |
+Use CG with AMG for scalar Poisson and CG with AMS for H(curl).
+For 3D anisotropic scalar problems, performance depends on alignment. Consider
+AMG with smoothed aggregation.
 """
 
 
@@ -159,9 +145,9 @@ and anisotropic problems.
 Available in NGSolve via `Preconditioner(a, "h1amg")` (only for H1
 scalar problems).
 
-## CompactAMG ★ (Sugahara lab, src/ext/sparsesolv)
+## AMGPreconditioner ★ (Sugahara lab, src/ext/ams)
 
-Reference implementation: `src/ext/sparsesolv/compact_amg.hpp`.
+Reference implementation: `src/ext/ams/include/ams/preconditioners/compact_amg.hpp`.
 
 Lightweight Ruge-Stuben variant designed for NGSolve TaskManager:
 - PMIS coarsening (parallel, deterministic given hash seed)
@@ -172,8 +158,8 @@ Lightweight Ruge-Stuben variant designed for NGSolve TaskManager:
 Performance: no comparison against HYPRE BoomerAMG is stored in the
 repository.  An earlier statement here claimed an iteration count and memory
 footprint matching HYPRE; it had no evidence file behind it and has been
-withdrawn.  Measured AMS iteration counts that use CompactAMG as the subspace
-solver are in the sparsesolv README Performance table.
+withdrawn.  Measured AMS iteration counts that use AMGPreconditioner as the subspace
+solver are in the ams README Performance table.
 
 ## Anisotropy and weak scaling
 
@@ -240,19 +226,19 @@ HCurl-specific multigrid needed.
 | Requires geometric MG | n/a | ✗ (uses AMG on scalar) |
 | Implementation effort | low | medium (need G, Π matrices) |
 
-## Lab implementation: CompactAMS ★
+## Lab implementation: AMSPreconditioner ★
 
-[CODE] `src/ext/sparsesolv/compact_ams.hpp`  (HYPRE-free, TaskManager-native)
-[CODE] `radia.sparsesolv_ngsolve.CompactAMSPreconditioner`
+[CODE] `src/ext/ams/include/ams/preconditioners/compact_ams.hpp`  (HYPRE-free, TaskManager-native)
+[CODE] `radia.ams.AMSPreconditioner`
 
 Validated 2026-04 on complex eddy current @ 30 kHz, 155k-1.44M DOFs:
 
 | Parameter | Value | Note |
 |-----------|-------|------|
 | Cycle type | 1 (01210) | pre-smooth, G-correct, Pi-correct, G-correct, post-smooth |
-| Outer solver | COCR (complex) / CG (real) | from radia.sparsesolv_ngsolve |
+| Outer solver | COCR (complex) / CG (real) | from radia.ams |
 | Fine smoother | l1-Jacobi | TaskManager-parallel |
-| Subspace solver | CompactAMG | own AMG, no HYPRE |
+| Subspace solver | AMGPreconditioner | own AMG, no HYPRE |
 | Pi mode | Separate Pix / Piy / Piz | multiplicative |
 | AMG theta | 0.25 | strength-of-connection |
 | Correction weight | 1.0 | no damping |
@@ -260,14 +246,14 @@ Validated 2026-04 on complex eddy current @ 30 kHz, 155k-1.44M DOFs:
 Performance: no comparison against HYPRE AMS is stored in the repository.  An
 earlier statement here claimed an iteration count matching HYPRE; it had no
 evidence file behind it and has been withdrawn.  On the same mesh
-(mesh1_3.5T, 197k DOFs) the retained COCR table in the sparsesolv README
+(mesh1_3.5T, 197k DOFs) the retained COCR table in the ams README
 records 168 iterations, and that table grows from 144 to 499 iterations over
 a 9.3-fold DOF increase: iterations grow slowly with refinement; they are not
 mesh-independent.
 
 ## When to use — MEASURED, and it depends on the ORDER p (2026-09-08)
 
-**Use the current coordinate-based CompactAMS recipe with NGSolve order=1.
+**Use the current coordinate-based AMSPreconditioner recipe with NGSolve order=1.
 For the measured order=2 workload, prefer NGSolve `bddc`.**
 The following measurements were reported on worker-a (idle, 38 cores), on the hiruma complex eddy-current problem
 (conductor + core + air, σ=0 in air, 30 kHz, `nograds=True` tets, COCR, 1e-8):
@@ -291,7 +277,7 @@ See https://hypre.readthedocs.io/en/latest/solvers-ams.html#high-order-discretiz
 
 **AMS as the BDDC wirebasket (coarse) solver: measured faster at p=2.**
 The tested runs restrict the HCurl wirebasket to lowest-order edges; the
-default wirebasket may also contain face dofs. Importing sparsesolv registers `coarsetype="sparsesolv_ams"` for NGSolve's BDDC;
+default wirebasket may also contain face dofs. Importing ams registers `coarsetype="radia_ams"` for NGSolve's BDDC;
 pass the V-cycle count explicitly (`coarseflags={"cycles": k}`, native default 1).
 The IH FEM-SIBC route (`calc_fem_kelvin`) fixes k=3 with the edge-only
 wirebasket: at 150 kHz, p=2/3, 164k-1.06M dof, the iterations stop falling at
@@ -303,7 +289,7 @@ On the Hiruma 30 kHz problem (p=2, eps*nu mass
 wirebasket factorization: 680k dof 174 s -> 77 s (11.6 -> 1.3 GB), 865k dof
 268 s -> 151 s (15.8 -> 1.6 GB); at 1.46M dof the direct factorization
 terminated the process (0xC0000409) and AMS solved it in 193 s / 2.6 GB.
-Evidence and the settings that did not help: `validation_test/sparsesolv/hiruma/`.
+Evidence and the settings that did not help: `validation_test/ams/hiruma/`.
 It needs more outer iterations (594 vs 217 at 680k), and the coarse AMS runs
 on every outer iteration, not just once, so the gain comes from the removed
 factorization and its triangular solves. Use k>=2 cycles (one
@@ -312,17 +298,16 @@ return HCurl's badly-shaped-face wirebasket dofs to the interface (AMS only
 smooths them). An earlier, unrecorded 2026-09-08 configuration reported
 memory -63% / time +58%; its script and inputs were not kept.
 
-The tested ICCG coarse configuration reportedly failed to converge in 1000
-iterations. Do not generalize that result to every IC construction. No measured
-BLR/HSS/H-LU result is supplied here: σ=0 air alone does not prove a lack of
-low-rank compressibility. Assess compression error, ranks, memory and time for
-the actual operator before excluding those methods.
 
-| Problem | Use CompactAMS |
+No measured BLR/HSS/H-LU result is supplied here. Air with zero
+conductivity alone provides no evidence against low-rank compressibility.
+Assess compression error, ranks, memory and time for the actual operator.
+
+| Problem | Use AMSPreconditioner |
 |---------|----------------|
 | Real spd HCurl curl-curl + mass, **p=1** | ✓ + CG |
 | Complex sym HCurl (eddy current MQS), **p=1** | ✓ + COCR ★ |
-| Same but **p=2 or p=3** | Use validated BDDC `coarsetype="sparsesolv_ams"`; standalone coordinate-based AMS on the full high-order space is not validated |
+| Same but **p=2 or p=3** | Use validated BDDC `coarsetype="radia_ams"`; standalone coordinate-based AMS on the full high-order space is not validated |
 | Same but **p>=4**, compound or periodic spaces | Not validated by the BDDC campaigns |
 | HCurl with air region (σ=0) | ✓ + shifted preconditioner (see em_specific) |
 | HDiv (flux variable) | Use ADS — same paper, dual construction |
@@ -330,17 +315,17 @@ the actual operator before excluding those methods.
 
 ## ⚠ Build it OUTSIDE `with TaskManager():`
 
-In the reported Windows builds, constructing `CompactAMSPreconditioner` /
-`ComplexCompactAMSPreconditioner` inside an active TaskManager region killed the process with `0xC0000409`
+In the reported Windows builds, constructing `AMSPreconditioner` /
+`ComplexAMSPreconditioner` inside an active TaskManager region killed the process with `0xC0000409`
 (`__fastfail`) — **no Python exception, no traceback**.  Verified 2026-09-08 on
 the identical matrix: outside = OK, inside = dead; reproduced on two
 independently built binaries. The guarded C++ implementation now rejects
 construction and both Update overloads with RuntimeError when GetTaskManager()
 reports an active context, before hierarchy setup or matrix replacement.
-This covers the real/complex factories and their CompactAMS aliases; applying
+This covers the real/complex factories; applying
 an already-built preconditioner inside TaskManager remains supported.
 Wrap mesh/space/forms/assembly and the SOLVE, but construct or update AMS outside
-the region. The subprocess regression in test_sparsesolv.py checks rejection,
+the region. The subprocess regression in test_ams.py checks rejection,
 continued process operation, unchanged state, and parallel application.
 New native builds additionally create bounded internal TaskManager regions for
 Galerkin products and AMG hierarchy construction, while keeping coarse direct
@@ -362,7 +347,7 @@ a complex system.  Verified against the shipped binary 2026-09-08.
 
 ```python
 from ngsolve import HCurl, BilinearForm, LinearForm, GridFunction, TaskManager, curl, dx, CF
-from radia.sparsesolv_ngsolve import ComplexCompactAMSPreconditioner, COCRSolver
+from radia.ams import ComplexAMSPreconditioner, COCRSolver
 
 # Caller supplies mesh, nu, eps, omega and sigma; labels are "cond" and "dirichlet".
 # order=1: supported coordinate-based recipe. See "When to use".
@@ -387,7 +372,7 @@ with TaskManager():
     cx, cy, cz = ([pts[i + 1][k] for i in range(mesh.nv)] for k in range(3))
 
 # BUILD OUTSIDE TaskManager -- guarded builds raise RuntimeError inside it
-prec = ComplexCompactAMSPreconditioner(
+prec = ComplexAMSPreconditioner(
     a_real_mat=ar.mat, grad_mat=G, freedofs=fes_r.FreeDofs(),
     coord_x=cx, coord_y=cy, coord_z=cz,
     ndof_complex=fes.ndof, cycle_type=1, print_level=0)
@@ -398,11 +383,11 @@ with TaskManager():
     gfu.vec.data = inv * f.vec
 ```
 
-For the REAL system use `CompactAMSPreconditioner(a.mat, G, freedofs=...,
+For the REAL system use `AMSPreconditioner(a.mat, G, freedofs=...,
 coord_x=..., coord_y=..., coord_z=...)` and NGSolve's `CGSolver`.
 
-See `radia_ngsolve` MCP tool `sparsesolv('compact_ams')` and
-`sparsesolv('example_compact_ams')` for full recipes.
+See `radia_ngsolve` MCP tool `ams('ams')` and
+`ams('example_complex_ams')` for full recipes.
 """
 
 
@@ -422,15 +407,15 @@ A = ν · curl_h^T curl_h + jω·σ_h M_h
 ```
 with σ = 0 in air, the mass term M_air = 0.  The system has a huge
 curl-free null space on the air region (admissible gradient fields, subject to
-boundary and interface constraints, not arbitrary solenoidal fields). CompactAMS still
+boundary and interface constraints, not arbitrary solenoidal fields). AMSPreconditioner still
 needs the nodal subspace correction to be NON-SINGULAR.
 
 ## Fix: shift the preconditioner ONLY
 
-Use the full CompactAMS code recipe above: assemble the complex physical
+Use the full AMSPreconditioner code recipe above: assemble the complex physical
 system without eps and a separate REAL surrogate with eps mass and
 abs(omega)*sigma. Supply a_real_mat, grad_mat, freedofs, vertex coordinates
-and ndof_complex to ComplexCompactAMSPreconditioner, outside TaskManager.
+and ndof_complex to ComplexAMSPreconditioner, outside TaskManager.
 The factory does not accept a FESpace in place of the discrete gradient.
 
 Validate convergence against the original unshifted system. A comparison of
@@ -450,7 +435,6 @@ before claiming they are negligible for a particular mesh and parameter set.
 
 
 AMS_HIPTMAIR_XU += LOWEST_ORDER_HCURL_ROUTING
-CLASSICAL += "\n\nFor large lowest-order H(curl), prefer beta-zero AMS-PCG; see the ams topic. ABMC is opt-in; its speedup is per iteration, not whole-solve. Keep ICCG for small systems, supported complex systems and cross-checks."
 
 
 def get_preconditioners_knowledge(topic: str = "catalog") -> str:
@@ -459,15 +443,15 @@ def get_preconditioners_knowledge(topic: str = "catalog") -> str:
     Topics:
         catalog        - Preconditioner family overview (DEFAULT)
         classical      - Jacobi/SOR/IC/MIC/ILU (Meijerink-vdVorst 1977 family)
-        amg            - Algebraic multigrid (Ruge-Stuben, BoomerAMG, CompactAMG)
-        ams_hiptmair_xu - ★ AMS (Hiptmair-Xu 2007) — lab CompactAMS
+        amg            - Algebraic multigrid (Ruge-Stuben, BoomerAMG, AMGPreconditioner)
+        ams_hiptmair_xu - ★ AMS (Hiptmair-Xu 2007) — lab AMSPreconditioner
         shifted        - Shifted preconditioner for air+conductor HCurl
         all            - Everything
     """
     topic = topic.lower().strip()
     if topic in ("catalog", "overview", "family"):
         return CATALOG
-    if topic in ("classical", "iccg", "ic", "miccg", "ilu"):
+    if topic in ("classical", "ic", "ilu"):
         return CLASSICAL
     if topic in ("amg", "boomeramg", "ruge_stuben", "compact_amg"):
         return AMG

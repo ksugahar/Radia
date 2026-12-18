@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Rename the Radia NGSolve solver guidance tool to `ams` and update recipes for the current AMS and AMG APIs.
+
 - Add the experimental lattice shape tools to the topology-optimization
   server: `topology_opt_lattice_design` (radia.vim `OptimizeLatticeShape`)
   and `topology_opt_verify_lattice_shape` (`VerifyLatticeShape` on a checked

@@ -4901,7 +4901,7 @@ def test_motor_fem_force_table_metadata_gate_closes_units_frame_and_sign_before_
         "mesh_id": "motor_fem_mesh_gap_force_A_v3",
         "solver_run_id": "motor_fem_solver_run_20260630_A",
         "result_revision_id": "motor_fem_result_revision_force_A_001",
-        "solver_setup_artifact_id": "motor_fem_solver_setup_force_A_strict_iccg_nr_v1.json",
+        "solver_setup_artifact_id": "motor_fem_solver_setup_force_A_strict_solver_setup_v1.json",
         "material_state_artifact_id": "motor_fem_material_state_force_A_bh_curve_v2.json",
         "material_state_digest": "sha256:motor_fem_slot333_material_state_digest_v1",
         "excitation_source_artifact_id": "motor_fem_excitation_source_force_A_peak_current_v1.json",
@@ -4944,7 +4944,7 @@ def test_motor_fem_force_table_metadata_gate_closes_units_frame_and_sign_before_
         expected_mesh_id="motor_fem_mesh_gap_force_A_v3",
         expected_solver_run_id="motor_fem_solver_run_20260630_A",
         expected_result_revision_id="motor_fem_result_revision_force_A_001",
-        expected_solver_setup_artifact_id="motor_fem_solver_setup_force_A_strict_iccg_nr_v1.json",
+        expected_solver_setup_artifact_id="motor_fem_solver_setup_force_A_strict_solver_setup_v1.json",
         expected_material_state_artifact_id="motor_fem_material_state_force_A_bh_curve_v2.json",
         expected_material_state_digest="sha256:motor_fem_slot333_material_state_digest_v1",
         expected_excitation_source_artifact_id="motor_fem_excitation_source_force_A_peak_current_v1.json",
@@ -5016,7 +5016,7 @@ def test_motor_fem_force_table_metadata_gate_closes_units_frame_and_sign_before_
     assert gate["mesh_id"] == "motor_fem_mesh_gap_force_A_v3"
     assert gate["solver_run_id"] == "motor_fem_solver_run_20260630_A"
     assert gate["result_revision_id"] == "motor_fem_result_revision_force_A_001"
-    assert gate["solver_setup_artifact_id"] == "motor_fem_solver_setup_force_A_strict_iccg_nr_v1.json"
+    assert gate["solver_setup_artifact_id"] == "motor_fem_solver_setup_force_A_strict_solver_setup_v1.json"
     assert gate["material_state_artifact_id"] == "motor_fem_material_state_force_A_bh_curve_v2.json"
     assert gate["material_state_digest"] == "sha256:motor_fem_slot333_material_state_digest_v1"
     assert gate["excitation_source_artifact_id"] == "motor_fem_excitation_source_force_A_peak_current_v1.json"
@@ -5111,7 +5111,7 @@ def test_motor_fem_force_table_metadata_gate_closes_units_frame_and_sign_before_
     stale_solver_setup_metadata = motor_fem_force_table_metadata_gate(
         {**metadata, "solver_setup_artifact_id": "motor_fem_solver_setup_force_A_loose_auto_v1.json"},
         required_columns=["Gap_mm", "Fx_N_per_m", "Fy_N_per_m"],
-        expected_solver_setup_artifact_id="motor_fem_solver_setup_force_A_strict_iccg_nr_v1.json",
+        expected_solver_setup_artifact_id="motor_fem_solver_setup_force_A_strict_solver_setup_v1.json",
         expected_material_state_artifact_id="motor_fem_material_state_force_A_bh_curve_v2.json",
         expected_material_state_digest="sha256:motor_fem_slot333_material_state_digest_v1",
     )
@@ -5123,7 +5123,7 @@ def test_motor_fem_force_table_metadata_gate_closes_units_frame_and_sign_before_
     stale_material_state_metadata = motor_fem_force_table_metadata_gate(
         {**metadata, "material_state_artifact_id": "motor_fem_material_state_force_A_old.json"},
         required_columns=["Gap_mm", "Fx_N_per_m", "Fy_N_per_m"],
-        expected_solver_setup_artifact_id="motor_fem_solver_setup_force_A_strict_iccg_nr_v1.json",
+        expected_solver_setup_artifact_id="motor_fem_solver_setup_force_A_strict_solver_setup_v1.json",
         expected_material_state_artifact_id="motor_fem_material_state_force_A_bh_curve_v2.json",
         expected_material_state_digest="sha256:motor_fem_slot333_material_state_digest_v1",
     )
@@ -5135,7 +5135,7 @@ def test_motor_fem_force_table_metadata_gate_closes_units_frame_and_sign_before_
     stale_material_digest_metadata = motor_fem_force_table_metadata_gate(
         {**metadata, "material_state_digest": "sha256:motor_fem_slot333_material_state_digest_old"},
         required_columns=["Gap_mm", "Fx_N_per_m", "Fy_N_per_m"],
-        expected_solver_setup_artifact_id="motor_fem_solver_setup_force_A_strict_iccg_nr_v1.json",
+        expected_solver_setup_artifact_id="motor_fem_solver_setup_force_A_strict_solver_setup_v1.json",
         expected_material_state_artifact_id="motor_fem_material_state_force_A_bh_curve_v2.json",
         expected_material_state_digest="sha256:motor_fem_slot333_material_state_digest_v1",
     )
@@ -5453,7 +5453,7 @@ def test_motor_fem_force_table_metadata_gate_closes_units_frame_and_sign_before_
         expected_mesh_id="motor_fem_mesh_gap_force_A_v3",
         expected_solver_run_id="motor_fem_solver_run_20260630_A",
         expected_result_revision_id="motor_fem_result_revision_force_A_001",
-        expected_solver_setup_artifact_id="motor_fem_solver_setup_force_A_strict_iccg_nr_v1.json",
+        expected_solver_setup_artifact_id="motor_fem_solver_setup_force_A_strict_solver_setup_v1.json",
         expected_material_state_artifact_id="motor_fem_material_state_force_A_bh_curve_v2.json",
         expected_material_state_digest="sha256:motor_fem_slot333_material_state_digest_v1",
         expected_excitation_source_artifact_id="motor_fem_excitation_source_force_A_peak_current_v1.json",
@@ -5474,7 +5474,7 @@ def test_motor_fem_force_table_metadata_gate_closes_units_frame_and_sign_before_
                 "MeshId": "motor_fem_mesh_gap_force_A_v3",
                 "SolverRunId": "motor_fem_solver_run_20260630_A",
                 "ResultRevisionId": "motor_fem_result_revision_force_A_001",
-                "SolverSetupArtifactId": "motor_fem_solver_setup_force_A_strict_iccg_nr_v1.json",
+                "SolverSetupArtifactId": "motor_fem_solver_setup_force_A_strict_solver_setup_v1.json",
                 "MaterialStateArtifactId": "motor_fem_material_state_force_A_bh_curve_v2.json",
                 "MaterialStateDigest": "sha256:motor_fem_slot333_material_state_digest_v1",
                 "ExcitationSourceArtifactId": "motor_fem_excitation_source_force_A_peak_current_v1.json",
@@ -5511,7 +5511,7 @@ def test_motor_fem_force_table_metadata_gate_closes_units_frame_and_sign_before_
             "identity_columns": ["TargetBodyId", "Gap_mm"],
         },
         required_columns=["Gap_mm", "Fx_N_per_m", "Fy_N_per_m"],
-        expected_solver_setup_artifact_id="motor_fem_solver_setup_force_A_strict_iccg_nr_v1.json",
+        expected_solver_setup_artifact_id="motor_fem_solver_setup_force_A_strict_solver_setup_v1.json",
         expected_material_state_artifact_id="motor_fem_material_state_force_A_bh_curve_v2.json",
         expected_material_state_digest="sha256:motor_fem_slot333_material_state_digest_v1",
         expected_excitation_source_artifact_id="motor_fem_excitation_source_force_A_peak_current_v1.json",

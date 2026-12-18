@@ -4,7 +4,7 @@ For NGSolve FEM guidance use `radia-mcp.ngsolve` (`ngsolve_usage`,
 `kelvin_transformation`, `dtn_coarse_mesh`) and the Radia FEM gauge tool
 `fem_gauge_open_boundary`. IH recipes are available directly through
 `induction_heating_sibc(topic="ngsolve_recipes")`. AGE guidance is in `radia-mcp.motor`.
-Find AMS MCP guidance through `sparsesolv` and the matrix-solver guide.
+Find AMS MCP guidance through `ams` and the matrix-solver guide.
 
 Use `radia-mcp serve radia-mcp.acoustic --profile production` for production
 acoustics and `--profile education` for the educational FEM/BEM workflows.

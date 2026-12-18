@@ -6,7 +6,7 @@ Provides tools for both Radia (field/PEEC C++ core) and NGSolve (FEM/BEM):
 - Radia C++ library usage (field computation, materials, solver)
 - NGSolve FEM usage (22 topics: EM formulations, axisymmetric, materials)
 - ngsolve.bem (BEM operators, inductance extraction)
-- radia.sparsesolv_ngsolve (Compact AMS/COCR/ICCG preconditioners)
+- radia.ams (AMS and AMG preconditioners, CG and COCR solvers)
 - Kelvin transformation for open boundary FEM
 
 App-specific knowledge is in separate servers:
@@ -190,7 +190,7 @@ _hartmann_profile_gate = lazy_callable(".hartmann_profile_gate", "hartmann_profi
 from .rules import ALL_RULES
 from .knowledge.radia import get_radia_documentation
 from .knowledge.ngsolve import get_ngsolve_documentation
-from .knowledge.sparsesolv import get_sparsesolv_documentation
+from .knowledge.ams import get_ams_documentation
 from .knowledge.kelvin import get_kelvin_documentation
 from .knowledge.kelvin_identify_post_hoc import (
     get_post_hoc_documentation as _get_kelvin_identify_post_hoc_doc)
@@ -784,44 +784,21 @@ def technical_reports(topic: str = "overview") -> str:
 
 
 @mcp.tool()
-def sparsesolv(topic: str = "all") -> str:
+def ams(topic: str = "all") -> str:
     """
-    Get sparsesolv documentation and code examples.
+    Radia AMS and AMG preconditioners and CG/COCR recipes.
 
-    Since 2026-05-08, sparsesolv ships inside the radia wheel as the
-    submodule `radia.sparsesolv_ngsolve` (built from src/ext/sparsesolv/).
-    The legacy standalone `ngsolve-sparsesolv` PyPI package is retired.
-    Import: from radia.sparsesolv_ngsolve import CompactAMSPreconditioner, COCRSolver, ...
+    The module ships with Radia and is built from src/ext/ams.
+    See matrix_solvers_overview("decision_tree") for solver selection,
+    matrix_solvers_preconditioners("ams_hiptmair_xu") for AMS theory,
+    matrix_solvers_krylov("cocg_cocr") for the COCR derivation, and
+    matrix_solvers_em_specific("eddy_current_stab") for eddy-current stabilization.
 
-    Source: src/ext/sparsesolv/ in the Radia monorepo.
-
-    See also (theory + decision tree, not code-usage):
-        - radia_mcp.matrix_solvers — solver theory + genealogy + which-to-pick
-            * matrix_solvers_overview('decision_tree')
-            * matrix_solvers_preconditioners('ams_hiptmair_xu') — CompactAMS theory
-            * matrix_solvers_krylov('cocg_cocr') — COCR Sogabe-Zhang 2007 origin
-            * matrix_solvers_em_specific('eddy_current_stab') — shifted-prec rationale
-
-    Args:
-        topic: Documentation topic. Options:
-            "all"              - Complete documentation
-            "memory"           - Capacity, direct coarse factors and diagnostic reporting
-                                 (aliases capacity, diagnostics, bddc)
-            "overview"         - Library overview, add-on positioning, features
-            "api"              - Python API reference (solvers, preconditioners)
-            "examples"         - Usage examples (Poisson, curl-curl, complex, etc.)
-            "abmc"             - ABMC ordering: parallel triangular solve optimization
-            "compact_ams"      - Compact AMS: theory, benchmarks, COCR solver
-            "best_practices"   - Preconditioner selection, complex systems, tips
-            "build"            - Build and installation instructions
-            "example_poisson"  - Ready-to-run: 2D Poisson with ICCG
-            "example_curlcurl" - Ready-to-run: 3D curl-curl with auto-shift IC
-            "example_eddy"     - Ready-to-run: Complex eddy current problem
-            "example_precond"  - Ready-to-run: IC/SGS with NGSolve CGSolver
-            "example_divergence" - Ready-to-run: Divergence detection
-            "example_compact_ams" - Ready-to-run: Compact AMS + COCR eddy current
+    Topics include overview, api, examples, best_practices, build, capacity,
+    memory, diagnostics, bddc, ams, example_poisson, example_curlcurl,
+    example_eddy, example_complex_ams, example_divergence and known_issues.
     """
-    return get_sparsesolv_documentation(topic)
+    return get_ams_documentation(topic)
 
 
 @mcp.tool()
@@ -2076,7 +2053,7 @@ _validation.install()
 register_status_tool(
     mcp,
     server_name='radia-mcp.ngsolve',
-    description='Radia + NGSolve: Kelvin / sparsesolv / PEEC / analytical formulas / lint',
+    description='Radia + NGSolve: Kelvin / ams / PEEC / analytical formulas / lint',
     subpackage='radia_mcp.radia_ngsolve',
     related_servers=["fem", "bem", "force", "matrix-solvers"],
     optional_deps=["radia", "ngsolve"],

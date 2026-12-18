@@ -32,8 +32,8 @@ from radia_mcp.radia_ngsolve.knowledge.peec_inductance import (
     get_peec_inductance_documentation,
 )
 from radia_mcp.radia_ngsolve.knowledge.radia import get_radia_documentation
-from radia_mcp.radia_ngsolve.knowledge.sparsesolv import (
-    get_sparsesolv_documentation,
+from radia_mcp.radia_ngsolve.knowledge.ams import (
+    get_ams_documentation,
 )
 
 
@@ -241,13 +241,13 @@ class TestRadiaKnowledge:
 
 
 # ---------------------------------------------------------------------------
-# sparsesolv
+# ams
 # ---------------------------------------------------------------------------
 
-class TestSparsesolvKnowledge:
+class TestAMSKnowledge:
     def test_all(self):
-        body = get_sparsesolv_documentation("all")
+        body = get_ams_documentation("all")
         _assert_substantial(body, min_chars=500)
-        _assert_contains_any(body, ["sparsesolv", "CompactAMS", "AMS", "HX",
+        _assert_contains_any(body, ["radia.ams", "AMSPreconditioner", "AMGPreconditioner", "HX",
                                      "preconditioner"],
-                              label="sparsesolv all")
+                              label="ams all")

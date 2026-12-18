@@ -24,7 +24,7 @@ gauge freedom shows up as a **null space** in the discrete operator.
 
 ## Why the modern lab uses ungauged + AMS
 
-[CODE] `radia.sparsesolv_ngsolve.CompactAMSPreconditioner`
+[CODE] `radia.ams.AMSPreconditioner`
 
 The Hiptmair-Xu AMS preconditioner has a **gradient subspace
 correction**: it applies a scalar AMG solve on H1 to handle the
@@ -37,7 +37,7 @@ Tradeoff:
   cost ~10% more.
 
 For large real lowest-order magnetostatics use the beta-zero AMS-PCG APIs below;
-CompactAMS recipes remain separate supported alternatives, not this default.
+AMSPreconditioner recipes remain separate supported alternatives, not this default.
 """
 
 
@@ -119,9 +119,9 @@ K_VV = (σ ∇·, ∇·).
 
 ## Implementation status
 
-Not directly shipped in `radia.sparsesolv_ngsolve`.  NGSolve users
+Not directly shipped in `radia.ams`.  NGSolve users
 write the bilinear form themselves; the system is solved with
-CompactAMS on the A-block + direct on V (Schur complement) or with
+AMSPreconditioner on the A-block + direct on V (Schur complement) or with
 HYPRE AMS-aware preconditioner.
 
 For large real lowest-order pure A, prefer the beta-zero AMS-PCG APIs in the
@@ -145,7 +145,7 @@ has two stability limits:
 
 - Tree-cotree gauge: forces A = 0 on tree, eliminates kernel.
 - A-V Bíró-Preis: V absorbs the kernel.
-- Ungauged + CompactAMS: AMS gradient subspace handles it.
+- Ungauged + AMSPreconditioner: AMS gradient subspace handles it.
 
 ## Fix #2 (σ → 0 in air): shifted preconditioner
 
@@ -165,13 +165,13 @@ a_shifted += 1j * ω * σ_cf * u * v * dx("cond")
 a_shifted += eps * ν * u * v * dx       # eps = 1e-6 * ν
 
 # Compact AMS on shifted; COCR on original
-prec = ComplexCompactAMSPreconditioner(a_shifted.mat, fes, ...)
+prec = ComplexAMSPreconditioner(a_shifted.mat, fes, ...)
 solver = COCRSolver(a.mat, prec, tol=1e-10)
 ```
 
 This is the **production lab configuration** for IH workpiece SIBC,
 PEEC+FEM coupling, and the radia_motor lamination effective-material
-solver.  See `radia_ngsolve.sparsesolv('compact_ams')`.
+solver.  See `radia_ngsolve.ams('ams')`.
 """
 
 

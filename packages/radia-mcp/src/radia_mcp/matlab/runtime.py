@@ -186,7 +186,7 @@ def matlab_radia_mex_contract(topic="all"):
                      "adapter": "readable Level-2 MATLAB S-Function",
                      "legacy_models": "Source-only until ported and validated; no CPU MEX support"},
         "limitations": {"items": ["No CPU Radia MEX support or implicit CPU/Python solver fallback.",
-                                   "Poisson acceptance does not certify GPU AMS, ICCG or HDiv-MMM.",
+                                   "Poisson acceptance does not certify GPU AMS or HDiv-MMM.",
                                    "External MATLAB, Simulink and NVIDIA products are not bundled.",
                                    "Deploy the radia-simulink CPU MEX on the build host only, during the Simulink phase."]},
     }

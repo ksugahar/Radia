@@ -6,12 +6,12 @@ Covers:
 - Preconditioners (Jacobi/SOR / IC/MIC/ILU / AMG / AMS Hiptmair-Xu)
 - EM-specific (tree-cotree gauge / Biro-Preis A-V / shifted prec for air+conductor)
 - Decision tree: which method for which problem class
-- Lab stack reference: radia.sparsesolv_ngsolve concrete API
+- Lab stack reference: radia.ams concrete API
 
 Distilled from public-safe curated corpus (18 files, ~236 MB).
 
 This subpackage is the **theory/genealogy** layer.  For concrete code
-usage of the lab stack (CompactAMS, COCR, etc.), see the `sparsesolv`
+usage of the lab stack (AMSPreconditioner, COCR, etc.), see the `ams`
 tool in `radia_mcp.radia_ngsolve`.
 """
 

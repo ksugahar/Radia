@@ -131,10 +131,10 @@ def test_bem_inductance_guidance_requires_physical_current_constraints():
 
 def test_capacity_is_retrievable_through_existing_public_tools():
     from radia_mcp.matrix_solvers.server import matrix_solvers_direct, pick_a_solver
-    from radia_mcp.radia_ngsolve.server import ngsolve_usage, sparsesolv, ngsolve_solvers_reference
+    from radia_mcp.radia_ngsolve.server import ngsolve_usage, ams, ngsolve_solvers_reference
     from radia_mcp.induction_heating.server import induction_heating
 
-    for tool in (matrix_solvers_direct, ngsolve_usage, sparsesolv, induction_heating):
+    for tool in (matrix_solvers_direct, ngsolve_usage, ams, induction_heating):
         for topic in ("memory", "capacity", "diagnostics", "bddc"):
             text = tool(topic)
             assert "Unknown topic" not in text
@@ -158,26 +158,26 @@ def test_capacity_is_retrievable_through_existing_public_tools():
 
 def test_default_solver_guidance_reports_capacity_without_size_heuristics():
     from radia_mcp.radia_ngsolve.knowledge.ngsolve import get_ngsolve_documentation
-    from radia_mcp.radia_ngsolve.knowledge.sparsesolv import get_sparsesolv_documentation
+    from radia_mcp.radia_ngsolve.knowledge.ams import get_ams_documentation
     for text in (get_direct_solvers_knowledge(),
                  get_matrix_overview_knowledge("decision_tree"),
                  get_ngsolve_documentation("solvers"),
-                 get_sparsesolv_documentation("overview")):
+                 get_ams_documentation("overview")):
         assert "Direct solvers can be fast when the factor fits" in text
         assert "An iterative outer solve with BDDC can still use a direct" in text
         assert "true linear residual gate remains 1e-6" in text
         assert "<10K DOF" not in text and ">100K DOF" not in text
-    practices = get_sparsesolv_documentation("best_practices")
+    practices = get_ams_documentation("best_practices")
     assert "Krylov workspace (not total memory)" in practices
-    assert "ICCG (fallback)" not in practices
+    assert "Complex-symmetric" in practices
 
 
 def test_aggregate_solver_guidance_contains_capacity_once():
     from radia_mcp.matrix_solvers.server import matrix_solvers_direct
-    from radia_mcp.radia_ngsolve.server import sparsesolv
-    from radia_mcp.radia_ngsolve.knowledge.sparsesolv import get_full_documentation
+    from radia_mcp.radia_ngsolve.server import ams
+    from radia_mcp.radia_ngsolve.knowledge.ams import get_full_documentation
 
-    for text in (matrix_solvers_direct("all"), sparsesolv("all"),
+    for text in (matrix_solvers_direct("all"), ams("all"),
                  get_full_documentation()):
         assert text.count("# Solver capacity and measured diagnosis") == 1
 
@@ -205,18 +205,18 @@ def test_lowest_order_ams_routing_is_discoverable_and_bounded():
         assert "straight 3D tetrahedra" in text
         assert "compatible current load" in text
         assert "outside `ngsolve.TaskManager`" in text
-        assert "complex-symmetric" in text and "COCR" in text
-        assert "use_abmc=False" in text and "per iteration" in text
-        assert "whole-solve guarantee" in text
+        assert "complex-symmetric" in text.lower() and "COCR" in text
+        assert "AMG" in text and "scalar H1" in text
+        assert "true residual" in text
     route = pick_a_solver("magnetostatic_hcurl")
     assert "SolveP1Linear" in route and "SolveP1Newton" in route
     assert "beta-zero AMS-PCG" in route and "outside TaskManager" in route
     assert "gradient kernel" in route and "real SPD" not in route
     assert "No complex/high-order/periodic extension" in route
-    assert "ABMC opt-in" in route and "whole-solve" in route
-    assert "default: ungauged + CompactAMS" not in route
+    assert "beta-zero AMS-PCG" in route
+    assert "default: ungauged + AMSPreconditioner" not in route
     classical = matrix_solvers_preconditioners("classical")
-    assert "ABMC is opt-in" in classical and "per iteration" in classical
+    assert "Incomplete Cholesky" in classical and "CG with AMG" in classical
     for tool in (matrix_solvers_preconditioners, matrix_solvers_krylov,
                  matrix_solvers_em_specific):
         assert tool("all").count("# Lowest-order H(curl) solver routing") == 1

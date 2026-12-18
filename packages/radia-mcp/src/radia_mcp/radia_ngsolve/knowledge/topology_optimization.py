@@ -1830,7 +1830,7 @@ jagged boundaries.  The hybrid is the lab default.
   - `basis_functions` — Nedelec HCurl edge elements (state space)
   - `esim` — SIBC / nonlinear surface impedance (related sensitivity
               framework for fluid-conductor TopOpt extensions)
-  - `sparsesolv` — Compact HX / AMS preconditioner for large 3D
+  - `ams` — Compact HX / AMS preconditioner for large 3D
 """
 
 

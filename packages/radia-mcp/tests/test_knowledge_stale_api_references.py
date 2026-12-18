@@ -6,7 +6,7 @@ import pytest
 
 SOURCE = Path(__file__).resolve().parents[1] / "src" / "radia_mcp"
 
-# Each entry was copied into recipes but never existed in Radia or SparseSolv.
+# Each entry was copied into recipes but never existed in Radia or AMS.
 STALE = (
     "ssn.BiCGStab",
     "_compute_panel_local_radii",
@@ -26,6 +26,6 @@ def test_knowledge_does_not_reference_missing_api(token):
     assert not hits, f"{token} referenced in {hits}"
 
 
-def test_sparsesolv_exports_no_bicgstab():
-    ssn = pytest.importorskip("radia.sparsesolv_ngsolve")
-    assert not hasattr(ssn, "BiCGStab")
+def test_ams_exports_no_bicgstab():
+    ams = pytest.importorskip("radia.ams")
+    assert not hasattr(ams, "BiCGStab")

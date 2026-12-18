@@ -29,7 +29,7 @@ Long recurrence (GMRES) = m-vector basis kept in memory; must restart.
 
 For HCurl eddy current problems (lab core), the matrix is **complex
 symmetric** so COCR (short rec, no restart) wins over restarted
-GMRES.  The shipped `radia.sparsesolv_ngsolve.COCRSolver` is exactly
+GMRES.  The shipped `radia.ams.COCRSolver` is exactly
 this.
 """
 
@@ -74,7 +74,7 @@ Effective κ becomes κ(M^{-1} A) instead of κ(A).
 
 Typical M choices:
 - M = diag(A) → Jacobi PCG (cheap, weak)
-- M = IC factor → ICCG (Meijerink-vdVorst 1977)  ★ lab
+- M = IC factor → incomplete-Cholesky CG (Meijerink-vdVorst 1977)
 - M = AMG V-cycle → AMG-PCG (Ruge-Stuben)
 - M = AMS cycle → AMS-PCG for H(curl)  ★ lab
 """
@@ -142,7 +142,7 @@ smoothing.  Short recurrence (~7 vectors).  No restart needed.
 ```python
 from ngsolve.solvers import BVP, CGSolver
 inv = ksp.GMRes  # or BiCGStab if exposed; for ngsolve 6.2.2603+:
-from radia.sparsesolv_ngsolve import SparseSolvSolver  # wraps CG/COCR
+from radia.ams import AMSSolver  # wraps CG/COCR
 ```
 
 ## Convergence quirks
@@ -187,7 +187,7 @@ Reference: T. Sogabe, S.-L. Zhang, "A COCR method for solving complex
 symmetric linear systems", J. Comp. Appl. Math. 199(2):297-303, 2007.
 DOI: 10.1016/j.cam.2005.07.032.
 
-★ This is the solver shipped as `radia.sparsesolv_ngsolve.COCRSolver`.
+★ This is the solver shipped as `radia.ams.COCRSolver`.
 
 Algorithm (concise):
 ```
@@ -211,21 +211,21 @@ Where `(u, v)_uncon = sum(u_i * v_i)` (no conjugate).
 | Breakdown risk | high near (p, Ap)=0 | low (residual-based) |
 | Residual smoothness | bumpy | smoother |
 | Cost / iter | 1 matvec + 6 axpy | 1 matvec + 7 axpy |
-| Lab CompactAMS compatibility | yes | yes (shipped) |
-| Default in radia.sparsesolv_ngsolve | no | **yes** |
+| Lab AMSPreconditioner compatibility | yes | yes (shipped) |
+| Default in radia.ams | no | **yes** |
 
 ## Use
 
 ```python
-import radia.sparsesolv_ngsolve as ssn
-from radia.sparsesolv_ngsolve import COCRSolver, ComplexCompactAMSPreconditioner
+import radia.ams as ssn
+from radia.ams import COCRSolver, ComplexAMSPreconditioner
 
-prec = ComplexCompactAMSPreconditioner(a.mat, ...)
+prec = ComplexAMSPreconditioner(a.mat, ...)
 solver = COCRSolver(a.mat, prec, tol=1e-10, maxiter=500)
 u_vec = solver.Solve(f.vec)
 ```
 
-See `radia_ngsolve` MCP tool `sparsesolv('compact_ams')` for the full
+See `radia_ngsolve` MCP tool `ams('ams')` for the full
 code recipe.
 """
 
@@ -259,7 +259,7 @@ dimension N, N-s, N-2s, ...  At each shrink, project onto a
 
 ## Status in lab
 
-Not yet shipped in `radia.sparsesolv_ngsolve`.  For non-symmetric
+For non-symmetric
 problems use BiCGSTAB or GMRES from NGSolve.  IDR(s) is on the future
 TODO list for cases where COCR breaks down (very low-frequency complex
 systems where eddy current term dominates over ν·curl·curl).

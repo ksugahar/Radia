@@ -2816,12 +2816,12 @@ certainly missing one of the five elements below.
    - `dx(bonus_intorder=4)` raises the quadrature order to handle the
      rational integrand cleanly.
 
-5. **BDDC preconditioner for order >= 2; CompactAMS only at order=1**.
+5. **BDDC preconditioner for order >= 2; AMSPreconditioner only at order=1**.
    - `Preconditioner(a, "bddc")` works at any order with `nograds=True`.
-   - `radia.sparsesolv_ngsolve.ComplexCompactAMSPreconditioner` is
+   - `radia.ams.ComplexAMSPreconditioner` is
      order-1-only AND incompatible with Periodic Kelvin (DOF
      dimensions don't match the auxiliary H1 space).
-   - At p=1 without Periodic: prefer CompactAMS (cheaper).
+   - At p=1 without Periodic: prefer AMSPreconditioner (cheaper).
    - At p>=2 OR with Periodic Kelvin: BDDC.
    - At p>=2 on a large mesh, the default direct wirebasket inverse runs out
      of memory (one p=2 run with 2.61M DOFs peaked at 14.6 GB). Use
@@ -2829,7 +2829,7 @@ certainly missing one of the five elements below.
      (also `SolveLinear`, `SolveNonlinear`, `SolveHysteresis`): BDDC with
      the AMS coarse solver on an edge-only wirebasket. It works with
      Periodic Kelvin (p=2 Newton converged in 3 steps). Details and the
-     plain NGSolve form: the `sparsesolv` tool, "BDDC With an AMS Coarse
+     plain NGSolve form: the `ams` tool, "BDDC With an AMS Coarse
      Solver".
 
 ## Copy-paste skeleton

@@ -66,7 +66,7 @@ PATTERNS: list[dict] = [
         "detection": "Check solution and preconditioner finiteness and the original-system true residual; preserve mesh and runtime identity.",
         "prevention": "Do not ban meshes using a geometric heuristic, lower order, or silently substitute a solver. Keep gradient-exactness checks independent of optional AMS solves.",
         "related": [
-            "packages/radia-mcp/src/radia_mcp/radia_ngsolve/knowledge/sparsesolv.py"
+            "packages/radia-mcp/src/radia_mcp/radia_ngsolve/knowledge/ams.py"
         ]
     },
     {

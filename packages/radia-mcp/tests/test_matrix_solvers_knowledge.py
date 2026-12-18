@@ -24,7 +24,7 @@ def test_ams_recipe_imports_its_ngsolve_operations():
     assert {'curl', 'dx', 'CF', 'HCurl', 'TaskManager'} <= imports
     call = next(node for node in ast.walk(tree) if isinstance(node, ast.Call)
                 and isinstance(node.func, ast.Name)
-                and node.func.id == 'ComplexCompactAMSPreconditioner')
+                and node.func.id == 'ComplexAMSPreconditioner')
     assert not call.args
     assert {'a_real_mat', 'grad_mat', 'freedofs', 'coord_x', 'coord_y', 'coord_z'} <= {
         keyword.arg for keyword in call.keywords}

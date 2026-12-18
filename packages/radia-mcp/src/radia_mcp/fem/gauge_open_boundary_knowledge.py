@@ -18,9 +18,9 @@ This freedom appears as null space in the discrete operator.
 | **Ungauged + AMS** | live with kernel, use Hiptmair-Xu AMS | ★ lab default |
 | **Two-Step Maxwell (Ostrowski-Hiptmair 2021)** | generalized tree-cotree, freq-stable | full Maxwell DC to MHz |
 
-## Lab default: ungauged + CompactAMS
+## Lab default: ungauged + AMSPreconditioner
 
-[CODE] `radia.sparsesolv_ngsolve.CompactAMSPreconditioner`
+[CODE] `radia.ams.AMSPreconditioner`
 
 The Hiptmair-Xu AMS preconditioner has a **gradient subspace correction**:
 it applies a scalar AMG solve on H1 to handle the gradient null space.
@@ -38,7 +38,7 @@ absorbs the kernel.
 
 | Problem | Recommended |
 |---------|-------------|
-| Static magnetostatic, simple | ungauged + CompactAMS ★ |
+| Static magnetostatic, simple | ungauged + AMSPreconditioner ★ |
 | Eddy current, multiply connected conductors | A-V Biro-Preis (V handles loop ambig) |
 | Need DC-to-MHz frequency stability | Two-Step Maxwell (Ostrowski-Hiptmair) |
 | Legacy code / textbook problem | tree-cotree |

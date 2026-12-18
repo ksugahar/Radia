@@ -39,7 +39,7 @@ parallel code in Radia should use it.
 - `Integrate(...)` — domain quadrature parallelises over elements.
 - `Set(...)` projection onto a GridFunction (L2 projection).
 - ``add_ngsolve_python_module``-built C++ TUs that use
-  `ngcore::ParallelFor` (e.g. `radia.sparsesolv_ngsolve`,
+  `ngcore::ParallelFor` (e.g. `radia.ams`,
   `rad_equivalence_source.cpp`).
 
 ## Without TaskManager
