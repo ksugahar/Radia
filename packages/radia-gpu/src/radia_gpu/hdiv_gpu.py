@@ -264,16 +264,7 @@ class PreparedHDivNonlinear:
             if state.shape != (self.dofs,) or probes.ndim != 2 or probes.shape[1] != 3:
                 raise ValueError("field requires the prepared state and (points, 3) probes: %r, %r"
                                  % (state.shape, probes.shape))
-            if Backend != "gpu":
-                raise ValueError("Prepared HDiv Field requires Backend='gpu'")
-            if Precision == "fp64":
-                result = self._operator.field(state, probes, algorithm)
-            elif Precision == "mixed":
-                result = self._operator.field(state, probes, algorithm, Precision)
-            elif Precision == "fp32":
-                raise NotImplementedError("FP32 HDiv near-field precision is not available")
-            else:
-                raise ValueError("Precision must be fp64, mixed or fp32")
+            result = _evaluate_device_field(self._operator, state, probes, algorithm, Backend, Precision)
             return _checked_device_field(result, self._gram_arguments, state, probes)
 
     def SolveAdjoint(self, state, rhs, *, tolerance=1e-10, max_iterations=30000):
@@ -432,16 +423,7 @@ class PreparedHDivLinear:
             if state.shape != (self.dofs,) or probes.ndim != 2 or probes.shape[1] != 3:
                 raise ValueError("field requires the prepared state and (points, 3) probes: %r, %r"
                                  % (state.shape, probes.shape))
-            if Backend != "gpu":
-                raise ValueError("Prepared HDiv Field requires Backend='gpu'")
-            if Precision == "fp64":
-                result = self._operator.field(state, probes, algorithm)
-            elif Precision == "mixed":
-                result = self._operator.field(state, probes, algorithm, Precision)
-            elif Precision == "fp32":
-                raise NotImplementedError("FP32 HDiv near-field precision is not available")
-            else:
-                raise ValueError("Precision must be fp64, mixed or fp32")
+            result = _evaluate_device_field(self._operator, state, probes, algorithm, Backend, Precision)
             return _checked_device_field(result, self._gram_arguments, state, probes)
 
     def GetStatistics(self):
@@ -890,6 +872,16 @@ def _expected_hex_field_ledger(result, arguments):
     elif result["route"] != "device-hex-cloud":
         raise RuntimeError("Unexpected device field route: %r" % (result["route"],))
     return expected
+
+
+def _evaluate_device_field(operator, state, probes, algorithm, backend, precision):
+    if backend != "gpu":
+        raise ValueError("Prepared HDiv Field requires Backend='gpu'")
+    if precision == "fp64":
+        return operator.field(state, probes, algorithm)
+    if precision == "mixed":
+        return operator.field(state, probes, algorithm, precision)
+    raise ValueError("Precision must be fp64 or mixed")
 
 
 def _checked_device_field(result, arguments, state, probes):
