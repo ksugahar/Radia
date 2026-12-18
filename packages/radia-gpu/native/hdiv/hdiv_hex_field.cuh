@@ -5,7 +5,6 @@
 // resident charge map's product on the device.
 #pragma once
 #include "hdiv_flat_gram.cuh"
-#include "hdiv_field_mixed.cuh"
 namespace radia_hmatrix_cuda {
 constexpr int hexFieldThreads=64;
 inline std::size_t fieldLaunchRows(std::size_t rowCount){
