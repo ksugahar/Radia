@@ -120,6 +120,70 @@ RAD_FIELD_KERNEL static inline void   v3cross(const double a[3], const double b[
 { o[0]=a[1]*b[2]-a[2]*b[1]; o[1]=a[2]*b[0]-a[0]*b[2]; o[2]=a[0]*b[1]-a[1]*b[0]; }
 RAD_FIELD_KERNEL static inline double v3nrm(const double a[3]) { return std::sqrt(v3dot(a,a)); }
 
+#ifndef RAD_FIELD_DEVICE_KERNELS
+// Cross the unnormalized tangent before dividing by its length. The
+// compensated difference of products retains the small perpendicular offset.
+static void EdgePerpendicular(const double offset[3], const double tangent[3],
+                              double length, double along, const double other[3],
+                              double perpendicular[3])
+{
+    const double* near_offset=along>length/2.0 ? other : offset;
+    for (int i=0;i<3;++i) {
+        const int j=(i+1)%3, k=(i+2)%3;
+        const double product=near_offset[k]*tangent[j];
+        perpendicular[i]=(std::fma(near_offset[j],tangent[k],-product)
+            +std::fma(-near_offset[k],tangent[j],product))/length;
+    }
+}
+#endif
+
+RAD_FIELD_KERNEL static double EdgeDistanceSquared(
+    const double offset[3], const double tangent[3], double length,
+    double along, const double other[3])
+{
+#ifdef RAD_FIELD_DEVICE_KERNELS
+    const double distance2=v3dot(offset,offset)-along*along;
+    return distance2<0.0 ? 0.0 : distance2;
+#else
+    double perpendicular[3];
+    EdgePerpendicular(offset,tangent,length,along,other,perpendicular);
+    return v3dot(perpendicular,perpendicular);
+#endif
+}
+
+// Evaluate the endpoint projection relative to that endpoint. L-l0 loses
+// the signed endpoint separation when the target is close to B.
+RAD_FIELD_KERNEL static double EdgeEndCoordinate(
+    const double b[3], const double r[3], const double unit[3],
+    double length, double along)
+{
+#ifdef RAD_FIELD_DEVICE_KERNELS
+    return length-along;
+#else
+    (void)length;
+    (void)along;
+    const double offset[3]={b[0]-r[0],b[1]-r[1],b[2]-r[2]};
+    return v3dot(offset,unit);
+#endif
+}
+
+#ifndef RAD_FIELD_DEVICE_KERNELS
+// Integral of 1/R along the segment. Rationalize R-|s| for endpoints
+// straddling the edge foot, where Rm+Rp-length can round to zero.
+static double EdgeInverseRadiusIntegral(double sm, double sp, double length,
+                                        double radius2)
+{
+    const double rm=std::hypot(sm,std::sqrt(radius2));
+    const double rp=std::hypot(sp,std::sqrt(radius2));
+    const double am=std::fabs(sm), ap=std::fabs(sp);
+    const double excess_m=rm>0.0 ? radius2/(rm+am) : 0.0;
+    const double excess_p=rp>0.0 ? radius2/(rp+ap) : 0.0;
+    const double deficit=2.0*FieldMax(0.0,FieldMax(sm,-sp))+excess_m+excess_p;
+    return deficit>1e-300 ? std::log1p(2.0*length/deficit) : 0.0;
+}
+#endif
+
+
 // ---- well-separated targets: source quadrature instead of the closed forms ----
 // The closed-form polynomial field kernels below recur in the target frame
 // (upward edge recurrence in d^2, in-plane recurrence in h^2, binomial
@@ -317,13 +381,23 @@ RAD_FIELD_KERNEL static double polygon_potential(const double (*V)[3], int corne
         double uh[3]; v3cross(lh,n,uh);                         // in-plane unit normal to the edge
         double ap[3]; for (int k=0;k<3;k++) ap[k]=a[k]-p[k];
         double bp[3]; for (int k=0;k<3;k++) bp[k]=b[k]-p[k];
+#ifdef RAD_FIELD_DEVICE_KERNELS
         double P0 = v3dot(ap,uh);
+#endif
         double sm = v3dot(ap,lh), sp = v3dot(bp,lh);
         double ra[3], rb[3]; for (int k=0;k<3;k++){ ra[k]=r[k]-a[k]; rb[k]=r[k]-b[k]; }
         double Rm = v3nrm(ra), Rp = v3nrm(rb);
-        double R0sq = P0*P0 + d*d;
+#ifdef RAD_FIELD_DEVICE_KERNELS
         double dm = Rm+sm, dp = Rp+sp;
         double f = (dp>1e-300 && dm>1e-300) ? std::log(dp/dm) : 0.0;
+#else
+        double tangent[3], perpendicular[3];
+        for (int k=0;k<3;++k) tangent[k]=b[k]-a[k];
+        EdgePerpendicular(ra,tangent,ll,-sm,rb,perpendicular);
+        const double P0=-v3dot(perpendicular,n);
+        const double f=EdgeInverseRadiusIntegral(sm,sp,ll,v3dot(perpendicular,perpendicular));
+#endif
+        double R0sq = P0*P0 + d*d;
         double beta = std::atan2(P0*sp, R0sq+ad*Rp) - std::atan2(P0*sm, R0sq+ad*Rm);
         I += P0*f - ad*beta;
     }
@@ -358,13 +432,23 @@ RAD_FIELD_KERNEL void TriField(const double V[3][3], const double r[3], double o
         double uh[3]; v3cross(lh,n,uh);                         // in-plane unit normal to the edge
         double ap[3]; for (int k=0;k<3;k++) ap[k]=a[k]-p[k];
         double bp[3]; for (int k=0;k<3;k++) bp[k]=b[k]-p[k];
+#ifdef RAD_FIELD_DEVICE_KERNELS
         double P0 = v3dot(ap,uh);
+#endif
         double sm = v3dot(ap,lh), sp = v3dot(bp,lh);
         double ra[3], rb[3]; for (int k=0;k<3;k++){ ra[k]=r[k]-a[k]; rb[k]=r[k]-b[k]; }
         double Rm = v3nrm(ra), Rp = v3nrm(rb);
-        double R0sq = P0*P0 + d*d;
+#ifdef RAD_FIELD_DEVICE_KERNELS
         double dm = Rm+sm, dp = Rp+sp;
         double f = (dp>1e-300 && dm>1e-300) ? std::log(dp/dm) : 0.0;
+#else
+        double tangent[3], perpendicular[3];
+        for (int k=0;k<3;++k) tangent[k]=b[k]-a[k];
+        EdgePerpendicular(ra,tangent,ll,-sm,rb,perpendicular);
+        const double P0=-v3dot(perpendicular,n);
+        const double f=EdgeInverseRadiusIntegral(sm,sp,ll,v3dot(perpendicular,perpendicular));
+#endif
+        double R0sq = P0*P0 + d*d;
         double beta = std::atan2(P0*sp, R0sq+ad*Rp) - std::atan2(P0*sm, R0sq+ad*Rm);
         for (int k=0;k<3;k++) out[k] += f*uh[k];               // tangential (per-edge log term)
         omega += beta;
@@ -450,8 +534,9 @@ RAD_FIELD_KERNEL static double edge_R_dl(const double A[3], const double B[3], c
     double L=v3nrm(t); if (L<1e-300) return 0.0;
     double th[3]; for (int k=0;k<3;k++) th[k]=t[k]/L;
     double w[3]; for (int k=0;k<3;k++) w[k]=r[k]-A[k];
-    double l0=v3dot(w,th); double d2=v3dot(w,w)-l0*l0; if (d2<0) d2=0;
-    double u1=-l0, u2=L-l0;
+    double l0=v3dot(w,th); const double from_b[3]={r[0]-B[0],r[1]-B[1],r[2]-B[2]};
+    const double d2=EdgeDistanceSquared(w,t,L,l0,from_b);
+    double u1=-l0, u2=EdgeEndCoordinate(B,r,th,L,l0);
     double s1 = (d2<1e-300)? 0.5*u1*std::fabs(u1) : 0.5*(u1*std::sqrt(u1*u1+d2)+d2*std::asinh(u1/std::sqrt(d2)));
     double s2 = (d2<1e-300)? 0.5*u2*std::fabs(u2) : 0.5*(u2*std::sqrt(u2*u2+d2)+d2*std::asinh(u2/std::sqrt(d2)));
     return s2 - s1;
@@ -466,8 +551,9 @@ RAD_FIELD_KERNEL static void edge_R_xi_dl(const double A[3], const double B[3], 
     double L=v3nrm(t); if (L<1e-300) return;
     double th[3]; for (int k=0;k<3;k++) th[k]=t[k]/L;
     double w[3]; for (int k=0;k<3;k++) w[k]=r[k]-A[k];
-    double l0=v3dot(w,th); double d2=v3dot(w,w)-l0*l0; if (d2<0) d2=0;
-    double u1=-l0, u2=L-l0;
+    double l0=v3dot(w,th); const double from_b[3]={r[0]-B[0],r[1]-B[1],r[2]-B[2]};
+    const double d2=EdgeDistanceSquared(w,t,L,l0,from_b);
+    double u1=-l0, u2=EdgeEndCoordinate(B,r,th,L,l0);
     double Fsq1=(d2<1e-300)?0.5*u1*std::fabs(u1):0.5*(u1*std::sqrt(u1*u1+d2)+d2*std::asinh(u1/std::sqrt(d2)));
     double Fsq2=(d2<1e-300)?0.5*u2*std::fabs(u2):0.5*(u2*std::sqrt(u2*u2+d2)+d2*std::asinh(u2/std::sqrt(d2)));
     double gR=Fsq2-Fsq1;                                       // INT R dl
@@ -483,8 +569,9 @@ RAD_FIELD_KERNEL static void edge_field_dl(const double A[3], const double B[3],
     double L=v3nrm(t); if (L<1e-300) return;
     double th[3]; for (int k=0;k<3;k++) th[k]=t[k]/L;
     double w[3]; for (int k=0;k<3;k++) w[k]=r[k]-A[k];
-    double l0=v3dot(w,th); double d2=v3dot(w,w)-l0*l0; if (d2<0) d2=0; double d=std::sqrt(d2);
-    double u1=-l0, u2=L-l0;
+    double l0=v3dot(w,th); const double from_b[3]={r[0]-B[0],r[1]-B[1],r[2]-B[2]};
+    const double d2=EdgeDistanceSquared(w,t,L,l0,from_b); double d=std::sqrt(d2);
+    double u1=-l0, u2=EdgeEndCoordinate(B,r,th,L,l0);
     double as1,as2;
     if (d<1e-300){ as1=(std::fabs(u1)>0)?(u1>0?1:-1)*std::log(2*std::fabs(u1)):0.0;
                    as2=(std::fabs(u2)>0)?(u2>0?1:-1)*std::log(2*std::fabs(u2)):0.0; }
@@ -664,6 +751,7 @@ struct TriPolyEdge {
     double m2[2];
     double L;
     double l0;
+    double end;
     double d2;
 };
 
@@ -791,15 +879,16 @@ RAD_FIELD_KERNEL static bool polygon_poly_setup(const double (*P)[3], int corner
         e.t2[1] = v3dot(th, g.e2);
         double w[3]; for (int k = 0; k < 3; ++k) w[k] = r[k] - A[k];
         e.l0 = v3dot(w, th);
-        e.d2 = v3dot(w, w) - e.l0 * e.l0;
-        if (e.d2 < 0.0) e.d2 = 0.0;
+        e.end = EdgeEndCoordinate(B,r,th,e.L,e.l0);
+        const double from_b[3]={r[0]-B[0],r[1]-B[1],r[2]-B[2]};
+        e.d2 = EdgeDistanceSquared(w,t,e.L,e.l0,from_b);
     }
     return true;
 }
 
 RAD_FIELD_KERNEL static double edge_R_for_poly(const TriPolyEdge& e)
 {
-    const double u1 = -e.l0, u2 = e.L - e.l0, d2 = e.d2;
+    const double u1 = -e.l0, u2 = e.end, d2 = e.d2;
     auto F = [d2](double u) {
         if (d2 < 1e-300) return 0.5 * u * std::fabs(u);
         const double d = std::sqrt(d2);
@@ -813,7 +902,7 @@ RAD_FIELD_KERNEL static void edge_l_moments_poly(const TriPolyEdge& e, int nmax,
     nmax = FieldMin(nmax, POLY_MAX_DEG + 2);
     const double d2 = e.d2;
     const double d = std::sqrt(d2);
-    const double u1 = -e.l0, u2 = e.L - e.l0;
+    const double u1 = -e.l0, u2 = e.end;
     double W[POLY_MAX_DEG + 3] = {};
     auto asinh_safe = [d](double u) {
         if (d > 1e-300) return std::asinh(u / d);
@@ -2020,8 +2109,9 @@ RAD_FIELD_KERNEL static void edge_Jmoments(const double A[3], const double B[3],
     double t[3]; for (int k=0;k<3;k++) t[k]=B[k]-A[k];
     L=v3nrm(t); double th[3]; for (int k=0;k<3;k++) th[k]=t[k]/L;
     double w[3]; for (int k=0;k<3;k++) w[k]=r[k]-A[k];
-    double l0=v3dot(w,th); double d2=finite_part ? 0.0 : v3dot(w,w)-l0*l0; if (d2<0) d2=0; double d=std::sqrt(d2);
-    double u1=-l0, u2=L-l0;
+    double l0=v3dot(w,th); const double from_b[3]={r[0]-B[0],r[1]-B[1],r[2]-B[2]};
+    double d2=finite_part ? 0.0 : EdgeDistanceSquared(w,t,L,l0,from_b); double d=std::sqrt(d2);
+    double u1=-l0, u2=finite_part ? L-l0 : EdgeEndCoordinate(B,r,th,L,l0);
     double as1,as2;
     if (d<1e-300){ as1=(std::fabs(u1)>0)?(u1>0?1:-1)*std::log(2*std::fabs(u1)):0.0;
                    as2=(std::fabs(u2)>0)?(u2>0?1:-1)*std::log(2*std::fabs(u2)):0.0; }
