@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- radia SDK: expose the shared cancellation-free HDiv near-edge forms and selector to CUDA builds.
+
 - Reuse translated HDiv touching charge blocks and evaluate direct touching pairs in a canonical direction across scalar and host-block assembly.
 
 - Stabilized CPU HDiv field evaluation near triangle and tetrahedron edges and vertices, including the inner potentials used by touching charge Gram pairs.

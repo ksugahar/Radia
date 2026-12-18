@@ -120,9 +120,8 @@ RAD_FIELD_KERNEL static inline void   v3cross(const double a[3], const double b[
 { o[0]=a[1]*b[2]-a[2]*b[1]; o[1]=a[2]*b[0]-a[0]*b[2]; o[2]=a[0]*b[1]-a[1]*b[0]; }
 RAD_FIELD_KERNEL static inline double v3nrm(const double a[3]) { return std::sqrt(v3dot(a,a)); }
 
-#ifndef RAD_FIELD_DEVICE_KERNELS
 // Cross the unnormalized tangent before dividing by its length.
-static void EdgePerpendicular(const double offset[3], const double tangent[3],
+RAD_FIELD_KERNEL static void EdgePerpendicular(const double offset[3], const double tangent[3],
                               double length, double along, const double other[3],
                               double perpendicular[3])
 {
@@ -130,20 +129,14 @@ static void EdgePerpendicular(const double offset[3], const double tangent[3],
     v3cross(near_offset,tangent,perpendicular);
     for (int k=0;k<3;++k) perpendicular[k]/=length;
 }
-#endif
 
 RAD_FIELD_KERNEL static double EdgeDistanceSquared(
     const double offset[3], const double tangent[3], double length,
     double along, const double other[3])
 {
-#ifdef RAD_FIELD_DEVICE_KERNELS
-    const double distance2=v3dot(offset,offset)-along*along;
-    return distance2<0.0 ? 0.0 : distance2;
-#else
     double perpendicular[3];
     EdgePerpendicular(offset,tangent,length,along,other,perpendicular);
     return v3dot(perpendicular,perpendicular);
-#endif
 }
 
 // Evaluate the endpoint projection relative to that endpoint. L-l0 loses
@@ -152,20 +145,15 @@ RAD_FIELD_KERNEL static double EdgeEndCoordinate(
     const double b[3], const double r[3], const double unit[3],
     double length, double along)
 {
-#ifdef RAD_FIELD_DEVICE_KERNELS
-    return length-along;
-#else
     (void)length;
     (void)along;
     const double offset[3]={b[0]-r[0],b[1]-r[1],b[2]-r[2]};
     return v3dot(offset,unit);
-#endif
 }
 
-#ifndef RAD_FIELD_DEVICE_KERNELS
 // Integral of 1/R along the segment. Rationalize R-|s| for endpoints
 // straddling the edge foot, where Rm+Rp-length can round to zero.
-static double EdgeInverseRadiusIntegral(double sm, double sp, double length,
+RAD_FIELD_KERNEL static double EdgeInverseRadiusIntegral(double sm, double sp, double length,
                                         double radius2, double rm, double rp)
 {
     const double am=std::fabs(sm), ap=std::fabs(sp);
@@ -174,7 +162,6 @@ static double EdgeInverseRadiusIntegral(double sm, double sp, double length,
     const double deficit=2.0*FieldMax(0.0,FieldMax(sm,-sp))+excess_m+excess_p;
     return deficit>1e-300 ? std::log1p(2.0*length/deficit) : 0.0;
 }
-#endif
 
 
 // ---- well-separated targets: source quadrature instead of the closed forms ----
@@ -374,13 +361,9 @@ RAD_FIELD_KERNEL static double polygon_potential(const double (*V)[3], int corne
         double uh[3]; v3cross(lh,n,uh);                         // in-plane unit normal to the edge
         double ap[3]; for (int k=0;k<3;k++) ap[k]=a[k]-p[k];
         double bp[3]; for (int k=0;k<3;k++) bp[k]=b[k]-p[k];
-#ifdef RAD_FIELD_DEVICE_KERNELS
-        double P0 = v3dot(ap,uh);
-#endif
         double sm = v3dot(ap,lh), sp = v3dot(bp,lh);
         double ra[3], rb[3]; for (int k=0;k<3;k++){ ra[k]=r[k]-a[k]; rb[k]=r[k]-b[k]; }
         double Rm = v3nrm(ra), Rp = v3nrm(rb);
-#ifndef RAD_FIELD_DEVICE_KERNELS
         // Here the subtraction amplifies rounding by at most 32. Near an
         // edge use the perpendicular-frame form before the log loses digits.
         const double dm=Rm+sm, dp=Rp+sp;
@@ -391,17 +374,11 @@ RAD_FIELD_KERNEL static double polygon_potential(const double (*V)[3], int corne
             I+=P0*std::log(dp/dm)-ad*beta;
             continue;
         }
-#endif
-#ifdef RAD_FIELD_DEVICE_KERNELS
-        double dm = Rm+sm, dp = Rp+sp;
-        double f = (dp>1e-300 && dm>1e-300) ? std::log(dp/dm) : 0.0;
-#else
         double tangent[3], perpendicular[3];
         for (int k=0;k<3;++k) tangent[k]=b[k]-a[k];
         EdgePerpendicular(ra,tangent,ll,-sm,rb,perpendicular);
         const double P0=-v3dot(perpendicular,n);
         const double f=EdgeInverseRadiusIntegral(sm,sp,ll,v3dot(perpendicular,perpendicular),Rm,Rp);
-#endif
         double R0sq = P0*P0 + d*d;
         double beta = std::atan2(P0*sp, R0sq+ad*Rp) - std::atan2(P0*sm, R0sq+ad*Rm);
         I += P0*f - ad*beta;
@@ -437,22 +414,14 @@ RAD_FIELD_KERNEL void TriField(const double V[3][3], const double r[3], double o
         double uh[3]; v3cross(lh,n,uh);                         // in-plane unit normal to the edge
         double ap[3]; for (int k=0;k<3;k++) ap[k]=a[k]-p[k];
         double bp[3]; for (int k=0;k<3;k++) bp[k]=b[k]-p[k];
-#ifdef RAD_FIELD_DEVICE_KERNELS
-        double P0 = v3dot(ap,uh);
-#endif
         double sm = v3dot(ap,lh), sp = v3dot(bp,lh);
         double ra[3], rb[3]; for (int k=0;k<3;k++){ ra[k]=r[k]-a[k]; rb[k]=r[k]-b[k]; }
         double Rm = v3nrm(ra), Rp = v3nrm(rb);
-#ifdef RAD_FIELD_DEVICE_KERNELS
-        double dm = Rm+sm, dp = Rp+sp;
-        double f = (dp>1e-300 && dm>1e-300) ? std::log(dp/dm) : 0.0;
-#else
         double tangent[3], perpendicular[3];
         for (int k=0;k<3;++k) tangent[k]=b[k]-a[k];
         EdgePerpendicular(ra,tangent,ll,-sm,rb,perpendicular);
         const double P0=-v3dot(perpendicular,n);
         const double f=EdgeInverseRadiusIntegral(sm,sp,ll,v3dot(perpendicular,perpendicular),Rm,Rp);
-#endif
         double R0sq = P0*P0 + d*d;
         double beta = std::atan2(P0*sp, R0sq+ad*Rp) - std::atan2(P0*sm, R0sq+ad*Rm);
         for (int k=0;k<3;k++) out[k] += f*uh[k];               // tangential (per-edge log term)
