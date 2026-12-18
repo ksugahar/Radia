@@ -1478,6 +1478,7 @@ private:
     std::vector<int> m_hoPolyDegree;                   // [n] physical-polynomial degree (flat order<=2)
     std::vector<double> m_hoPolyA, m_hoPolyB, m_hoPolyC; // [n], [n*3], [n*9]: A + B.y + y^T C y
     bool m_hoAnalyticBlock = false;                    // flat BDM2: all charges covered and quadratic face modes present
+    bool m_hoAnalyticBlockSupported = false;           // all flat charge modes are supported by host-block kernels
     std::vector<std::vector<rad_hdiv::Vec3>> m_inP;    // [n] FIXED inner-potential Gauss points per HOST (cell/face)
     std::vector<std::vector<double>>          m_inW;   // [n] inner-potential Gauss weights (sum = host measure)
     std::vector<std::vector<double>>          m_srcval; // [n] PRECOMPUTED m_src(y_q) at the FIXED m_inP points -- bit-exact hoist of EvalMono out of the PhiAtHO inner loop (value depends only on (src,q))
