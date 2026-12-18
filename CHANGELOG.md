@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Cyclic sectors with rotation images that touch the sector no longer give an indefinite HDiv charge Gram, and their Gram build uses the image far rule.
+
 | Removed or renamed | Migration |
 | --- | --- |
 | `sparsesolv.ams`, `sparsesolv.cocr` MEX commands | `ams.ams`, `ams.cocr` |

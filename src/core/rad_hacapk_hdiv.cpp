@@ -3051,16 +3051,20 @@ bool RadHACApKChargeGram::IsMirrorImage(int img) const
 
 bool RadHACApKChargeGram::ImageFarPair(int a, int b, int img) const
 {
-    // The direct far_pair rule measured on the IMAGE geometry: |c_a - T(c_b)| == |T^-1(c_a) - c_b| by the
-    // isometry.  Self pairs are allowed -- a host far from every image plane is far from its own image.
-    // Needs the low-quad tables (m_ho_far_factor < 1e29), exactly like QuadDotFar.
     if (img <= 0 || m_ho_far_factor >= 1e29 || !HOTetImageFarEnabled()) return false;
-    double c[3];
-    ImageEvalPoint(img, &m_cent[(size_t)3*a], c);
-    const double dx = c[0] - m_cent[(size_t)3*b];
-    const double dy = c[1] - m_cent[(size_t)3*b + 1];
-    const double dz = c[2] - m_cent[(size_t)3*b + 2];
-    return std::sqrt(dx*dx + dy*dy + dz*dz) > m_ho_far_factor * (m_size[a] + m_size[b]);
+    const double threshold = m_ho_far_factor * (m_size[a] + m_size[b]);
+    const auto separated = [&](int target, int source) {
+        double mapped[3];
+        ImageEvalPoint(img, &m_cent[(size_t)3*target], mapped);
+        const double* center = &m_cent[(size_t)3*source];
+        const double dx = mapped[0] - center[0];
+        const double dy = mapped[1] - center[1];
+        const double dz = mapped[2] - center[2];
+        return std::sqrt(dx*dx + dy*dy + dz*dz) > threshold;
+    };
+    // The folded entry can sample both directions. Across a cyclic seam only
+    // one direction may be near. A pure mirror has equal distances.
+    return separated(a, b) && (a == b || IsMirrorImage(img) || separated(b, a));
 }
 
 double RadHACApKChargeGram::QuadDotFarImage(int tgt, int src, int img) const

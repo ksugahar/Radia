@@ -1506,7 +1506,7 @@ private:
     // corners, or one shared corner when a boundary-face charge participates).
     bool ImageHostsTouch(int kindT, int hostT, int kindS, int hostS, int img) const;
     bool IsMirrorImage(int img) const;                        // img > 0 with no rotation angle (an involution)
-    bool ImageFarPair(int a, int b, int img) const;           // |T^-1 c_a - c_b| > m_ho_far_factor*(size_a+size_b)
+    bool ImageFarPair(int a, int b, int img) const;           // Both folded directions must be far.
     double QuadDotFarImage(int tgt, int src, int img) const;  // QuadDotFar with tgt's low outer points mapped by T^-1
     static bool HOTetImageFarEnabled();                       // RADIA_HDIV_DISABLE_HO_IMAGE_FAR (diagnostic A/B switch)
     std::vector<double> QuadBlockHOCurvedDirect(int kindT, int hostT, int kindS, int hostS,
