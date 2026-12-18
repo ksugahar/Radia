@@ -83,14 +83,14 @@ __global__ void flatFieldMoments(FlatDevice d,std::size_t cellCount,std::size_t 
     for(double value : host.moments)if(!isfinite(value))atomicExch(invalid,1);
 }
 // One block per (probe, term); its threads share the hosts, then reduce.
-__global__ void flatFieldRows(FlatDevice d,std::size_t cellCount,std::size_t hosts,const double* poly,const double* probes,std::size_t firstRow,double* rows,const rad_hdiv::FieldMultipole* moments,unsigned long long* farPairs){
+__global__ void flatFieldRows(FlatDevice d,std::size_t cellCount,std::size_t hosts,const double* poly,const double* probes,std::size_t firstRow,double* rows,const rad_hdiv::FieldMultipole* moments,unsigned long long* farPairs,bool mixed){
     __shared__ double shared[hexFieldThreads];
     const auto row=firstRow+std::size_t(blockIdx.x);const std::size_t terms=1+std::size_t(d.imageCount),probe=row/terms;const int img=int(row%terms);
     double rm[3];if(img)hexImagePoint(d.images[img-1],probes+3*probe,rm);else for(int k=0;k<3;++k)rm[k]=probes[3*probe+k];
     double sum[3]={0.0,0.0,0.0};
     double farCount=0;
     for(std::size_t g=threadIdx.x;g<hosts;g+=hexFieldThreads){
-        if(moments&&rad_hdiv::AddFarHostField(moments[g],rm,sum)){++farCount;continue;}
+        if(moments&&(mixed?rad_hdiv::AddFarHostFieldMixed(moments[g],rm,sum):rad_hdiv::AddFarHostField(moments[g],rm,sum))){++farCount;continue;}
         flatFieldHost(d,cellCount,g,poly,rm,sum);
     }
     if(moments){farCount=hexFieldBlockSum(farCount,shared);if(threadIdx.x==0&&farCount>0)atomicAdd(farPairs,static_cast<unsigned long long>(farCount));}
@@ -101,8 +101,9 @@ __global__ void flatFieldRows(FlatDevice d,std::size_t cellCount,std::size_t hos
         for(int k=0;k<3;++k)rows[3*row+k]=sign*image[k];}
 }
 // x is the prepared FE state; the Resident supplies q = B x on its own stream and device.
-inline HexFieldResult flatDeviceField(const FlatBlock& block,Resident& resident,const HostVector<double>& x,const HostVector<double>& points,bool multipole){
+inline HexFieldResult flatDeviceField(const FlatBlock& block,Resident& resident,const HostVector<double>& x,const HostVector<double>& points,bool multipole,bool mixed){
     const bool expand = multipole && !block.curved;
+    if (mixed && !expand) throw std::invalid_argument("Mixed field precision requires affine TET multipoles");
     if(block.hex||!block.hostTypes.empty())throw std::invalid_argument("Device field evaluation has no route for this geometry family");
     if(points.empty()||points.size()%3||x.size()!=resident.fieldStateSize())throw std::invalid_argument("Device field evaluation requires (points,3) probes and the prepared state");
     for(double v:points)if(!std::isfinite(v))throw std::invalid_argument("Nonfinite field probe");
@@ -154,7 +155,7 @@ inline HexFieldResult flatDeviceField(const FlatBlock& block,Resident& resident,
     // A curved host integrates its map at every probe, so its launches stay one row long.
     const std::size_t launchRows=block.curved?1:fieldLaunchRows(rowCount);
     for(std::size_t begin=0;begin<rowCount;begin+=launchRows){const auto here=std::min(launchRows,rowCount-begin);
-        flatFieldRows<<<unsigned(here),hexFieldThreads,0,stream>>>(d,cellCount,hosts,poly.data,probe.data,begin,rows.data,moments.data,farPairs.data);
+        flatFieldRows<<<unsigned(here),hexFieldThreads,0,stream>>>(d,cellCount,hosts,poly.data,probe.data,begin,rows.data,moments.data,farPairs.data,mixed);
         check(cudaGetLastError());if(block.curved)check(cudaStreamSynchronize(stream));++result.launches;}
     hexFieldReduce<<<unsigned((probes+63)/64),64,0,stream>>>(probes,terms,rows.data,field.data,prepared.invalid.data);check(cudaGetLastError());++result.launches;
     if(prepared.flag(stream,result.transfers,"field_flag")!=0)throw std::runtime_error("Device field evaluation produced a nonfinite value");

@@ -249,7 +249,7 @@ class PreparedHDivNonlinear:
             return dict(result, mean_magnetization=self._mean @ result["x"], backend="gpu",
                         mesh_sha256=self.mesh_sha256, order=self.order, dofs=self.dofs, field_units="A/m")
 
-    def Field(self, x, points, *, algorithm="multipole"):
+    def Field(self, x, points, *, algorithm="multipole", Backend="gpu", Precision="fp64"):
         """H in A/m of a solved state at (points, 3) probes, images folded; a mixed mesh refuses.
 
         Use ``algorithm="direct"`` for the exact rule. The charges
@@ -264,7 +264,17 @@ class PreparedHDivNonlinear:
             if state.shape != (self.dofs,) or probes.ndim != 2 or probes.shape[1] != 3:
                 raise ValueError("field requires the prepared state and (points, 3) probes: %r, %r"
                                  % (state.shape, probes.shape))
-            return _checked_device_field(self._operator.field(state, probes, algorithm), self._gram_arguments, state, probes)
+            if Backend != "gpu":
+                raise ValueError("Prepared HDiv Field requires Backend='gpu'")
+            if Precision == "fp64":
+                result = self._operator.field(state, probes, algorithm)
+            elif Precision == "mixed":
+                result = self._operator.field(state, probes, algorithm, Precision)
+            elif Precision == "fp32":
+                raise NotImplementedError("FP32 HDiv near-field precision is not available")
+            else:
+                raise ValueError("Precision must be fp64, mixed or fp32")
+            return _checked_device_field(result, self._gram_arguments, state, probes)
 
     def SolveAdjoint(self, state, rhs, *, tolerance=1e-10, max_iterations=30000):
         """Solve the resident symmetric material tangent at a supplied state."""
@@ -407,7 +417,7 @@ class PreparedHDivLinear:
             return dict(result, mean_magnetization=self._mean @ result["x"], backend="gpu",
                         mesh_sha256=self.mesh_sha256, order=self.order, dofs=self.dofs, field_units="A/m")
 
-    def Field(self, x, points, *, algorithm="multipole"):
+    def Field(self, x, points, *, algorithm="multipole", Backend="gpu", Precision="fp64"):
         """H in A/m of a solved state at (points, 3) probes, images folded; a mixed mesh refuses.
 
         Use ``algorithm="direct"`` for the exact rule. The charges
@@ -422,7 +432,17 @@ class PreparedHDivLinear:
             if state.shape != (self.dofs,) or probes.ndim != 2 or probes.shape[1] != 3:
                 raise ValueError("field requires the prepared state and (points, 3) probes: %r, %r"
                                  % (state.shape, probes.shape))
-            return _checked_device_field(self._operator.field(state, probes, algorithm), self._gram_arguments, state, probes)
+            if Backend != "gpu":
+                raise ValueError("Prepared HDiv Field requires Backend='gpu'")
+            if Precision == "fp64":
+                result = self._operator.field(state, probes, algorithm)
+            elif Precision == "mixed":
+                result = self._operator.field(state, probes, algorithm, Precision)
+            elif Precision == "fp32":
+                raise NotImplementedError("FP32 HDiv near-field precision is not available")
+            else:
+                raise ValueError("Precision must be fp64, mixed or fp32")
+            return _checked_device_field(result, self._gram_arguments, state, probes)
 
     def GetStatistics(self):
         with self._lock:
