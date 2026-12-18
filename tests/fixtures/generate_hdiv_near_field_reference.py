@@ -96,6 +96,23 @@ def main():
                  else list(tetrahedron(vertices,r,slope)))
         rows.append({"kind": kind, "gradient": gradient, "observation": observation,
                      "field": list(map(str,field))})
+    import numpy as np
+
+    coordinates = np.array([[-.31, -.49, .17], [.82, .44, .83], [-.4, .72, .06]])
+    side = coordinates[1] - coordinates[0]
+    normal = np.cross(side, coordinates[2] - coordinates[0])
+    normal /= np.linalg.norm(normal)
+    outward = np.cross(side, normal)
+    outward /= np.linalg.norm(outward)
+    panel = [mp.matrix(list(vertex)) for vertex in coordinates]
+    gradient = slopes[1]
+    for exponent, anchor, sign in itertools.product(
+        (8, 10, 12), (coordinates[0] + .4 * side, coordinates[1]), (-1, 1)
+    ):
+        point = anchor + 10.**-exponent * (normal + sign * outward)
+        field = triangle(panel, mp.matrix(list(point)), mp.matrix(gradient))[:3]
+        rows.append({"kind": "tri", "gradient": gradient, "observation": point.tolist(),
+                     "vertices": coordinates.tolist(), "field": list(map(str, field))})
     path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).with_suffix(".json")
     path.write_text(json.dumps(rows,indent=2)+"\n",encoding="utf-8",newline="\n")
 
