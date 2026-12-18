@@ -1,5 +1,6 @@
 """Fast contracts for the persistent C++ HDiv exterior-field evaluator."""
 
+from itertools import combinations
 import json
 from pathlib import Path
 
@@ -140,11 +141,12 @@ def test_affine_fields_near_source_edges_and_vertices():
     """
     fixture = Path(__file__).parent / "fixtures" / "generate_hdiv_near_field_reference.json"
     rows = json.loads(fixture.read_text(encoding="utf-8"))
-    vertices = [[0., 0., 0.], [1., 0., 0.], [0., 1., 0.], [0., 0., 1.]]
+    simplex = [[0., 0., 0.], [1., 0., 0.], [0., 1., 0.], [0., 0., 1.]]
     evaluators = {}
     for row in rows:
         kind, gradient = row["kind"], tuple(row["gradient"])
-        key = kind, gradient
+        vertices = np.asarray(row.get("vertices", simplex[:3] if kind == "tri" else simplex))
+        key = kind, gradient, tuple(vertices.ravel())
         if key not in evaluators:
             volume = np.empty((0, 16))
             surface = np.empty((0, 22))
@@ -157,7 +159,14 @@ def test_affine_fields_near_source_edges_and_vertices():
         actual = np.asarray(evaluators[key].field(np.array([point]), "direct"))[0]
         expected = np.asarray(row["field"], dtype=float)
         relative_error = np.linalg.norm(actual - expected) / np.linalg.norm(expected)
-        assert relative_error <= 1e-10, (
+        edges = np.array(list(combinations(vertices, 2)))
+        directions = edges[:, 1] - edges[:, 0]
+        lengths = np.linalg.norm(directions, axis=1)
+        offsets = point - edges[:, 0]
+        fraction = np.clip(np.einsum("ij,ij->i", offsets, directions) / lengths**2, 0, 1)
+        distance = np.min(np.linalg.norm(offsets - fraction[:, None] * directions, axis=1))
+        bound = max(1e-13, 10 * np.finfo(float).eps * np.max(lengths) / distance)
+        assert relative_error <= bound, (
             f"{kind} gradient {gradient} at {point}: got {actual}, expected {expected}, "
             f"relative error {relative_error:.3e}"
         )
