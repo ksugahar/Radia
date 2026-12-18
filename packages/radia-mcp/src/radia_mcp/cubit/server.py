@@ -2390,7 +2390,8 @@ def cubit_api_help(query: str = "", limit: int = 20) -> str:
 	hits = [e for e in entries if all(w in e.lower() for w in words)] if words else entries
 	cap = max(1, min(int(limit), 200))
 	return json.dumps({"status": "ok", "source": str(client), "total_methods": len(entries),
-	                   "matches": len(hits), "entries": hits[:cap]}, indent=2)
+	                   "matches": len(hits),
+	                   **capped("entries", hits, cap, rest="Use a narrower query or increase limit up to 200. See --help-api for the full reference.")}, indent=2)
 
 
 _CUBIT_ERROR_HEURISTICS: list[tuple[str, str]] = [
