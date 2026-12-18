@@ -27,7 +27,7 @@ Two modes:
             to ~0.00 % and the LTI matches alpha(s) to < 0.2 % over 1 Hz..1 GHz.
   --fem     triaxial ellipsoid: sample the verified 3D HCurl tensor over
             frequency (per axis) -> three ROMs -> a diagonal MIMO LTI.  HEAVY
-            (CompactAMS+COCR, ~minutes per (freq, axis); tens of minutes total).
+            (AMSPreconditioner+COCR, ~minutes per (freq, axis); tens of minutes total).
 
 Run:  python physical_tensor_rom.py            (analytic sphere, fast)
       python physical_tensor_rom.py --fem      (triaxial FEM, slow)

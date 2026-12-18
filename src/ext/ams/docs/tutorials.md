@@ -5,9 +5,9 @@
 
 ---
 
-## 1. HCurl 静磁場 -- Compact AMS + CG（実数）
+## 1. HCurl 静磁場 -- AMS + CG（実数）
 
-実数HCurl curl-curl問題に対してCompact AMS前処理を使用します。
+実数HCurl curl-curl問題に対してAMS前処理を使用します。
 AMS補助空間がcurl-curlの零空間を処理するため、
 大規模問題ではメッシュサイズに対して反復回数が安定します。
 
@@ -49,7 +49,7 @@ coord_x = [mesh.ngmesh.Points()[i+1][0] for i in range(mesh.nv)]
 coord_y = [mesh.ngmesh.Points()[i+1][1] for i in range(mesh.nv)]
 coord_z = [mesh.ngmesh.Points()[i+1][2] for i in range(mesh.nv)]
 
-# Compact AMS + CG
+# AMS + CG
 t0 = time.perf_counter()
 pre = ams.AMSPreconditioner(
     a.mat, G_mat, freedofs=fes.FreeDofs(),
@@ -73,7 +73,7 @@ print(f"AMS+CG: setup={t_setup:.3f}s, solve={t_solve:.3f}s, "
 
 ---
 
-## 2. Newton反復 -- Compact AMS + Update()
+## 2. Newton反復 -- AMS + Update()
 
 非線形HCurl問題に対するNewton反復。`Update()` は幾何情報（G行列、Pi行列）を保持し、
 行列依存部分のみを再構築します。
@@ -132,9 +132,9 @@ for k in range(3):
 
 ---
 
-## 3. HCurl 渦電流 -- Compact AMS + COCR（複素数）
+## 3. HCurl 渦電流 -- AMS + COCR（複素数）
 
-複素数の渦電流問題に対して、Compact AMS前処理とCOCR（Conjugate Orthogonal Conjugate Residual）を使用します。COCRは複素対称系（A^T = A、エルミートではない）に最適なKrylovソルバーです。
+複素数の渦電流問題に対して、AMS前処理とCOCR（Conjugate Orthogonal Conjugate Residual）を使用します。COCRは複素対称系（A^T = A、エルミートではない）に最適なKrylovソルバーです。
 
 ### 実数補助行列 `a_real` が必要な理由
 
@@ -156,7 +156,7 @@ a_real = K + eps*M + |omega|*sigma * M_cond
 
 - **`fes_real`**（非複素HCurl）をAMS前処理に使用する必要があります。**`fes`**（複素HCurl）はCOCRソルバーに使用します。両空間の`freedofs`は一致する必要がありますが、同じメッシュ上で同じ`order`、`dirichlet`、`nograds`設定で構築されるため、`fes_real.FreeDofs()`と`fes.FreeDofs()`は整合しています。
 - **`nograds=True` は必須です**: 勾配DOFはAMSの勾配補正（離散勾配行列G）で既に処理されます。含めると冗長になり、条件数が悪化します。
-- **`order=1` が現在の制限です**: Compact AMSは最低次Nedelec要素向けに設計されています。高次HCurl空間にはNGSolve BDDCを使用してください。
+- **`order=1` が現在の制限です**: AMSは最低次Nedelec要素向けに設計されています。高次HCurl空間にはNGSolve BDDCを使用してください。
 - **`TaskManager()` の範囲を分けます**: AMSの構築と `Update()` は外で行い、
   構築済み前処理を使うCOCR求解は内で並列実行します。構築・更新を内で呼ぶと
   `RuntimeError` になります。
@@ -223,7 +223,7 @@ coord_z = [mesh.ngmesh.Points()[i+1][2] for i in range(mesh.nv)]
 # --- Discrete gradient matrix ---
 G_mat, h1_fes = fes_real.CreateGradient()
 
-# --- Compact AMS preconditioner (build outside TaskManager) ---
+# --- AMS preconditioner (build outside TaskManager) ---
 t0 = time.perf_counter()
 pre = ams.ComplexAMSPreconditioner(
     a_real.mat, G_mat, freedofs=fes.FreeDofs(),
@@ -269,9 +269,9 @@ def get_vertex_coords(mesh):
 
 | 問題の特性 | 推奨手法 | 理由 |
 |-----------|---------|------|
-| HCurl 静磁場（実数、大規模） | **Compact AMS+CG** | AMS補助空間がcurl-curlの零空間を処理 |
-| HCurl 静磁場（非線形） | **Compact AMS+CG** | `Update()` がNewton反復をサポート |
-| HCurl 渦電流（複素数、大規模） | **Compact AMS+COCR** | Re/Im融合とAMS補助空間処理 |
+| HCurl 静磁場（実数、大規模） | **AMS+CG** | AMS補助空間がcurl-curlの零空間を処理 |
+| HCurl 静磁場（非線形） | **AMS+CG** | `Update()` がNewton反復をサポート |
+| HCurl 渦電流（複素数、大規模） | **AMS+COCR** | Re/Im融合とAMS補助空間処理 |
 | HCurl curl-curl（実数、中規模） | **CG + AMS** | HCurl補助空間 |
 | H1 | **CG + AMG** | スカラーH1 |
 | HCurl 渦電流（小〜中規模） | **AMS + COCR** | 複素対称行列をサポート |

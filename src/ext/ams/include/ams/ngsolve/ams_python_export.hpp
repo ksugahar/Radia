@@ -19,7 +19,7 @@
 #include <atomic>
 #include <type_traits>
 
-// Compact AMG/AMS (TaskManager-based, no external dependency)
+// AMG/AMS (TaskManager-based, no external dependency)
 #include "ams/preconditioners/compact_amg.hpp"
 #include "ams/preconditioners/compact_ams.hpp"
 #include "ams/preconditioners/complex_compact_ams.hpp"
@@ -895,7 +895,7 @@ divergence_check, divergence_threshold, divergence_count : bool, float, int
 }
 
 // ============================================================================
-// Compact AMG/AMS factory (TaskManager-based)
+// AMG/AMS factory (TaskManager-based)
 // ============================================================================
 
 inline void ExportAMSPreconditioners(py::module& m) {
@@ -1406,7 +1406,7 @@ the iron, gathered per dof (deterministic). Parallel under a TaskManager.
     py::arg("line_rank_ties") = false,
     py::arg("line_min_length") = 16,
     R"raw_string(
-Compact AMS (Auxiliary-space Maxwell Solver) Preconditioner.
+AMS (Auxiliary-space Maxwell Solver) Preconditioner.
 
 TaskManager-parallel AMS for HCurl curl-curl + mass systems. No external dependency.
 Uses AMGPreconditioner as sub-solver for gradient and nodal auxiliary spaces.
@@ -1529,7 +1529,7 @@ mixed_precision : bool
     py::arg("line_max_length") = 256,
     py::arg("line_min_length") = 16,
     R"raw_string(
-Complex Compact AMS preconditioner with TaskManager Re/Im parallelism.
+Complex AMS preconditioner with TaskManager Re/Im parallelism.
 
 For complex eddy current problems (A = K + jw*sigma*M). Creates TWO
 independent AMSPreconditioner solver instances and applies them to the real
@@ -1644,7 +1644,7 @@ Counters of the most recent BDDC wirebasket AMS (coarsetype="radia_ams").
 Importing this module registers "radia_ams" with NGSolve's preconditioner
 classes. For an HCurl BilinearForm, Preconditioner(a, "bddc",
 coarsetype="radia_ams", coarseflags={...}) replaces the direct wirebasket
-inverse by Compact AMS on the lowest-order edge block. coarseflags: cycles
+inverse by AMS on the lowest-order edge block. coarseflags: cycles
 (k AMS cycles as k stationary steps on the wirebasket system, default 1),
 lean_coarse (default 1: auxiliary AMGs stop where coarsening stalls and solve
 a coarsest level of at most 1024 rows densely when that reproduces a test
@@ -1655,7 +1655,7 @@ wirebasket matrix S uses the real surrogate Re S + Im S.
 )raw_string");
 
   m.def("HasAMS", []() { return true; },
-    "Returns True if Compact AMG/AMS support is available.");
+    "Returns True if AMG/AMS support is available.");
 
 }
 

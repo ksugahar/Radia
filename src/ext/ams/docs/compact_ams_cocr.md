@@ -1,4 +1,4 @@
-# Compact AMS + COCR ソルバー
+# AMS + COCR ソルバー
 
 ヘッダーオンリーのC++前処理+Krylovソルバーで、HCurl問題に対応する。
 外部依存なし。すべての並列処理はNGSolve TaskManagerで行う。
@@ -24,7 +24,7 @@ sigma は電気伝導率である。系行列 A は**複素対称**（A^T = A、
                         COCR Solver
                   (complex symmetric Krylov)
                            |
-                  ComplexCompactAMS
+                  ComplexAMSPreconditioner
               (fused Re/Im preconditioner)
                            |
            +---------+---------+---------+
@@ -36,7 +36,7 @@ sigma は電気伝導率である。系行列 A は**複素対称**（A^T = A、
 3つの層が連携して動作する：
 
 1. **COCR**（外側Krylov法）- A^T = A を利用しO(n)メモリで動作、リスタート不要
-2. **ComplexCompactAMS**（前処理）- 全レベルでRe/Im融合処理
+2. **ComplexAMSPreconditioner**（前処理）- 全レベルでRe/Im融合処理
 3. **AMGPreconditioner**（粗グリッドソルバー）- DualMult融合付き古典的AMG
 
 ## クイックスタート
@@ -233,7 +233,7 @@ pre = ams.ComplexAMSPreconditioner(
 
 **order > 1 は未対応：**
 ```python
-# WRONG: order=2 not supported by CompactAMS
+# WRONG: order=2 not supported by AMSPreconditioner
 fes = HCurl(mesh, order=2, nograds=True, dirichlet="outer")
 
 # CORRECT: use order=1
@@ -290,7 +290,7 @@ fes = HCurl(mesh, order=1, nograds=True, dirichlet="outer")
 |------|-------------|
 | `compact_amg.hpp` | 古典的AMG: PMIS粗視化、l1-Jacobi、V-cycle、DualMult |
 | `compact_ams.hpp` | AMS前処理: Hiptmair-Xu補助空間法 |
-| `complex_compact_ams.hpp` | 複素系向けRe/Im融合ComplexCompactAMS |
+| `complex_compact_ams.hpp` | 複素系向けRe/Im融合ComplexAMSPreconditioner |
 | `ams_solvers.hpp` | 融合ベクトル演算付きCOCRSolverNGS |
 
 すべてのファイルは `include/ams/preconditioners/`（AMG/AMS）および
@@ -330,7 +330,7 @@ ParallelFor(n, [&](size_t i) {
 DualMultには以下の融合版が含まれる: V-cycle、l1-Jacobi平滑化、残差計算、SpMV、MultAdd。
 各AMGレベルは二重作業ベクトル（`residual2`、`tmp2`、`correction2`）を保持する。
 
-### CompactAMS (compact_ams.hpp)
+### AMSPreconditioner (compact_ams.hpp)
 
 Hiptmair-Xu (2007) のHCurl系向け補助空間前処理を実装する。
 
@@ -355,12 +355,12 @@ Pi_d[e,v] = |G[e,v]| * 0.5 * Gd[e] // nodal interpolation operator
 加算される。これにより乗法的アプローチと比較して、サイクル当たり2回の
 細レベルSpMVが節約される。
 
-**セットアップ**では `ParallelFor(4, ...)` により4つのCompactAMGインスタンス
+**セットアップ**では `ParallelFor(4, ...)` により4つのAMGPreconditionerインスタンス
 （G、Pix、Piy、Piz）を並列に構築する。
 
-### ComplexCompactAMS (complex_compact_ams.hpp)
+### ComplexAMSPreconditioner (complex_compact_ams.hpp)
 
-複素渦電流系向けにCompactAMSをラップする。主要な最適化は
+複素渦電流系向けにAMSPreconditionerをラップする。主要な最適化は
 **Re/Im融合処理**である：細レベルのSpMV演算で行列データを1回ロードし、
 実部と虚部を同時に処理する。
 
@@ -385,7 +385,7 @@ Phase 2: x[i] += res[i] / l1[i]     for ALL i   (no data dependency)
 ParallelForが別スレッドの更新前後で x[j] を読む可能性があり、発散を引き起こす。
 
 **AMG DualMult** はすべての粗レベルソルブ（勾配 + 3節点）に使用される。
-部分空間ソルバーがCompactAMGでない場合（例：デバッグ用SparseCholesky）は、
+部分空間ソルバーがAMGPreconditionerでない場合（例：デバッグ用SparseCholesky）は、
 逐次的なRe/Im処理にフォールバックする。
 
 ### COCR ソルバー (ams_solvers.hpp)
@@ -574,43 +574,7 @@ x86 の 16 スレッドより長くかかった。
 
 すべてのケースで収束を確認（`true ||b-Ax||/||b|| < 2e-10`）。
 
-### IC前処理との比較 (ABMC-ICCG)
-
-IC（不完全コレスキー分解）前処理にABMC（代数的ブロックマルチカラー）
-並列順序付けを適用。30 kHz、tol=1e-10、maxiter=20,000。
-
-| Mesh | DOFs | Method | Iters | Total [s] | Status |
-|------|------|--------|-------|-----------|--------|
-| mesh1_3.5T | 197k | Compact AMS + COCR | 168 | 7.2 | converged |
-| mesh1_3.5T | 197k | ABMC-ICCG | 17,178 | 438.4 | not converged (res=2.8e-10) |
-
-IC前処理はHCurl離散化に固有のcurl-curl零空間を処理できない。
-AMSは勾配および節点補助空間補正によりこれを解決する（Hiptmair-Xu 2007）。
-
-### AMS vs ICCGのスケーリング（鉄心渦電流問題）
-
-材料コントラストを含む鉄心渦電流問題における Compact AMS + COCR と ICCG の比較
-（mu_r=1000 鉄心、sigma=1e6 S/m、エアギャップ付き、30 kHz）。
-
-このベンチマークはAMSの主要な利点である**メッシュサイズに依存しない反復回数**を示す。
-
-| Mesh | HCurl DOFs | Method | Iters | Solve [s] | Notes |
-|------|-----------|--------|-------|-----------|-------|
-| Small | 2,728 | ICCG | 97 | 0.03 | |
-| Small | 2,728 | AMS + COCR | 46 | 0.11 | 1.5x fewer iters |
-| Medium | 6,382 | ICCG | 147 | 0.09 | |
-| Medium | 6,382 | AMS + COCR | 52 | 0.13 | 2.8x fewer iters |
-| Large | 19,357 | ICCG | 234 | 0.59 | |
-| Large | 19,357 | AMS + COCR | 52 | 0.23 | **4.5x fewer iters, 2.6x faster** |
-
-**主な観察結果**:
-
-1. **AMS反復回数は安定**（46 → 52 → 52）、メッシュサイズに依存しない
-2. **ICCG反復回数は増加**（97 → 147 → 234）、メッシュ細分化に伴いO(h^{-1})スケーリング
-3. **AMSの計算時間面での優位性は問題サイズとともに拡大** -- 19K自由度でAMSは既に2.6倍高速
-4. より大規模な問題（>100K自由度）では、ICCGの反復増加によりAMSが不可欠となる（上記IC前処理との比較を参照：197K自由度で17,178反復）
-
-設定: `maxh` = 0.08/0.06/0.04、`order=1`、`nograds=True`、`tol=1e-8`、`maxiter=10000`。
+2026-12-18: ICCG 経路を削除した。旧版には ABMC-ICCG との比較計測を掲載していた。
 
 ### EMD前処理との比較 (Hiruma SA-26-001)
 
@@ -642,7 +606,7 @@ EMD（辺ベース磁場分解法）の論文結果
 ## ベンチマークの再現方法
 
 ```powershell
-# Tracked Compact AMS + COCR numerical gate
+# Tracked AMS + COCR numerical gate
 python validation_test/ams/hiruma/bench_compact_ams.py --verify-baseline
 
 # Optional full scaling sweep (place the larger .vol files in meshes/ first)

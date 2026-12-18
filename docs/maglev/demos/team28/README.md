@@ -243,7 +243,7 @@ isomorphic H-matrix.
 | `maglev_sphere_force.py` | **Isotropic induced-dipole AC levitation force** on a conducting sphere, coefficient pinned by the analytic perfect-conductor limit, frequency response reduced by a few Lanczos steps. See below. |
 | `ellipsoid_alpha_tensor.py` | **Shape-anisotropic polarizability tensor** of a conducting ellipsoid (analytic demag tensor + high-freq perfect-conductor `kappa_i = -V/(1-N_i)` + orientation-dependent lift). The analytic non-axisym anchor. See below. |
 | `ellipsoid_alpha_omega_axisym.py` | **Full-frequency** axial `alpha_c(omega)` of a spheroid by axisymmetric FEM (uniform-field eddy solve), validated on the sphere vs `4 pi a^3 G(x)` and anchored at HF by `-V/(1-N_c)`. The eddy leg between the DC and HF analytic limits. See below. |
-| `ellipsoid_alpha_tensor_3d.py` | **Transverse `m=1` tensor** via a 3D HCurl + CompactAMS solve on a graded fine-air-shell mesh. Matches the analytic sphere to ~2-3%, isotropic; the triaxial splits with the analytic ordering. Completes the tensor. See below. |
+| `ellipsoid_alpha_tensor_3d.py` | **Transverse `m=1` tensor** via a 3D HCurl + AMSPreconditioner solve on a graded fine-air-shell mesh. Matches the analytic sphere to ~2-3%, isotropic; the triaxial splits with the analytic ordering. Completes the tensor. See below. |
 | `coil_maglev_equilibrium.py` | **Real-coil levitation equilibrium**: Radia open-boundary coil field x the verified sphere force -> stable equilibrium height + vertical stability. The Radia+NGSolve maglev workflow in action. See below. |
 | `coil_sphere_eddy_force.py` | **Dipole-approximation error**: the FULL axisymmetric eddy-current Lorentz force on a sphere-in-coil vs the dipole force at `a/L ~ 0.5` (resolves the `coil_levitation` caveat). See below. |
 
@@ -336,7 +336,7 @@ FEM uses `s = +j omega` (engineering); `G_exact` uses `e^{-j omega t}`
 (physics), so the FEM result is conjugated to match the folder's convention
 (`Re[alpha]` -- the part the levitation force uses -- is unaffected).
 
-### Transverse `m=1` component -- 3D HCurl + CompactAMS (verified)
+### Transverse `m=1` component -- 3D HCurl + AMSPreconditioner (verified)
 
 `ellipsoid_alpha_tensor_3d.py` computes the transverse component a uniform
 field along the symmetry axis (`m=0`) cannot reach: a transverse field is
@@ -359,13 +359,13 @@ re-discovered):**
    nothing**; refining the air shell fixes it (23% -> 2%).  This was the real
    cause -- *not* the order, *not* the formulation (an A-phi variant gave the
    identical wrong answer, because a sphere needs no scalar potential).
-2. **CompactAMS + COCR** (`radia.ams`) to afford the resulting
+2. **AMSPreconditioner + COCR** (`radia.ams`) to afford the resulting
    ~100k-element graded mesh -- fill-in exhausted memory in the historical 3D HCurl direct solve.  order-1
    already gives 2-3% (order-2 the same), confirming air resolution, not
    order, was the lever.
 
-Solver gotchas (recorded): build the CompactAMS preconditioner **outside**
-`with TaskManager()` (nesting segfaults); CompactAMS requires `nograds=True`.
+Solver gotchas (recorded): build the AMSPreconditioner preconditioner **outside**
+`with TaskManager()` (nesting segfaults); AMSPreconditioner requires `nograds=True`.
 
 With the analytic anchors for ALL directions (`DC=0`, `HF=-V/(1-N_i)`) and
 the skin-robust axial full-frequency curve above, the shape-anisotropic

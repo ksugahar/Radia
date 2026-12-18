@@ -114,7 +114,7 @@ check-vol = "radia.vol_check:Main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-exclude = ["cubit_to_netgen", "cubit_to_netgen.*"]
+include = ["radia", "radia.*"]
 
 [tool.setuptools.package-data]
 # Note (2026-06): standalone PySide desktop adapters are retired.  The Cubit

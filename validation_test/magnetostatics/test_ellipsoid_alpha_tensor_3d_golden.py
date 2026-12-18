@@ -1,5 +1,5 @@
 """Golden test: 3D HCurl transverse (m=1) eddy polarizability of a conducting
-ellipsoid, via CompactAMS + COCR on a graded fine-air-shell mesh.
+ellipsoid, via AMSPreconditioner + COCR on a graded fine-air-shell mesh.
 
 Locks docs/maglev/demos/ellipsoid/ellipsoid_alpha_tensor_3d.py:
   - the 3D alpha_xx and alpha_zz reproduce the analytic sphere 4 pi a^3 G(x)
@@ -8,7 +8,7 @@ Locks docs/maglev/demos/ellipsoid/ellipsoid_alpha_tensor_3d.py:
 
 The key to getting the magnitude right is a fine AIR shell around the body
 (Re[alpha] is set by the reaction dipole field just outside the conductor);
-order-1 suffices.  Needs ngsolve + radia (CompactAMS); skipped otherwise.
+order-1 suffices.  Needs ngsolve + radia (AMSPreconditioner); skipped otherwise.
 One 3D solve per direction (~30-60 s each).
 """
 import math
