@@ -6545,8 +6545,23 @@ bool RadHACApKChargeGram::QuadQ2ClosestReference(
                           + tangent[2][1]*residual[2];
         const double determinant = normal00*normal11-normal01*normal01;
         if (!std::isfinite(determinant) || determinant <= 1e-30) return false;
-        const double delta0 = (normal11*rhs0-normal01*rhs1)/determinant;
-        const double delta1 = (normal00*rhs1-normal01*rhs0)/determinant;
+        double delta0 = (normal11*rhs0-normal01*rhs1)/determinant;
+        double delta1 = (normal00*rhs1-normal01*rhs0)/determinant;
+        // At an active bound, solve the tangential normal equation. Clipping
+        // a coupled step can leave a spurious tangential displacement when
+        // the residual points out of the square.
+        const bool fixed0 = (reference[0] == 0.0 && rhs0 >= 0.0)
+                         || (reference[0] == 1.0 && rhs0 <= 0.0);
+        const bool fixed1 = (reference[1] == 0.0 && rhs1 >= 0.0)
+                         || (reference[1] == 1.0 && rhs1 <= 0.0);
+        if (fixed0 && fixed1) return true;
+        if (fixed0) {
+            delta0 = 0.0;
+            delta1 = rhs1/normal11;
+        } else if (fixed1) {
+            delta0 = rhs0/normal00;
+            delta1 = 0.0;
+        }
         bool accepted = false;
         double alpha = 1.0;
         for (int line_search = 0; line_search < 16; ++line_search, alpha *= 0.5) {
@@ -7064,8 +7079,13 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexCompositeProduct(
                 throw std::runtime_error(
                     std::string("mapped HEX BDM2 near-pair reference inversion failed for ")
                     + (cellS ? "cell host " : "face host ") + std::to_string(hS));
-            PhiInnerHexRadialHostVec(
-                kindS, hS, source_eval, source_reference, srcG, inner.data());
+            // Image points close to a face edge need grading in both fan
+            // coordinates to resolve the nearby peak at the same rule order.
+            if (img != 0 && !cellS)
+                PhiInnerHexConeFanVec(kindS, hS, source_eval, source_reference, srcG, inner.data());
+            else
+                PhiInnerHexRadialHostVec(
+                    kindS, hS, source_eval, source_reference, srcG, inner.data());
         } else if (m_hexAffineOrder == 2) {
             PhiInnerHexTensorVec(kindS, hS, source_eval, srcG, inner.data());
         } else for (int sub = 0; sub < nsubS; ++sub) {

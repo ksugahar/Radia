@@ -97,3 +97,41 @@ def test_nonconforming_touching_hex_pair_matches_the_analytic_interaction():
     reference = calibration[0]*_box_box(BIG, TOUCHING)
     assert gram.entry(0, 1) == pytest.approx(reference, rel=5e-6)
     assert gram.stats()["hex_pair_nonconforming"] > 0
+
+
+def test_mapped_bdm2_face_image_pair_is_continuous(tmp_path):
+    """The nearest rotated face pair resolves the same integral across the symmetric angle.
+
+    Assumes: the fixed outer rule of the one-cell sector. The paired reference
+    uses the 64-point plain fan rule on image faces with a constrained anchor.
+    The independently graded 16-point fan gives the same paired value within
+    3e-15. The direct entry is subtracted at each order.
+    """
+    from tests.test_hdiv_gpu_images_device import SEAM, SECTOR_ENTRY_REL, _gram_case, _sector
+
+    from radia.vim._image import cyclic_image_terms
+
+    mesh = _sector(tmp_path / "sector.vol", 1, 8)
+    masks, signs, angles = (
+        np.asarray(values)[[0, 6]] for values in cyclic_image_terms([], 8, False)
+    )
+    empty = dict(image_masks=np.array([], dtype=int), image_signs=np.array([]))
+    _, direct, _ = _gram_case(mesh, 2, empty, seam=SEAM)
+    row, col = 28, 34
+    bare = direct.entry(row, col)
+    reference = 0.54283032984058921
+    entries = []
+    scales = []
+    for delta in (0.0, 1e-15, -1e-15):
+        terms = dict(
+            image_masks=masks,
+            image_signs=signs,
+            image_rotations=angles + [delta, -delta],
+        )
+        _, gram, _ = _gram_case(mesh, 2, terms, seam=SEAM)
+        paired = gram.entry(row, col) - bare
+        scale = np.sqrt(abs(gram.entry(row, row) * gram.entry(col, col)))
+        assert abs(paired - reference) <= SECTOR_ENTRY_REL * scale
+        entries.append(paired)
+        scales.append(scale)
+    assert np.ptp(entries) <= SECTOR_ENTRY_REL * min(scales)
