@@ -453,12 +453,25 @@ def test_invalid_image_lists_fail_loud(meshes, cuda, masks, signs, angles, text)
 
 
 @pytest.mark.gpu_device
-def test_a_field_probe_on_a_source_face_refuses(meshes, prepared):
-    """Guards: the order-1 closed form is singular on a source face; the device raises where the CPU route returns NaN."""
-    with prepared.PreparedHDivLinear(meshes["poles"], backend="gpu", order=1, gram_compression="dense", **_RECEIPT, image_cyclic=6) as device:
+def test_cyclic_hex_field_on_source_face_matches_cpu(meshes, prepared):
+    """Guards: cyclic HEX finite source-face field agrees with the CPU route.
+
+    Assumes: the same mesh, cyclic images, state, and direct field algorithm.
+    """
+    import radia
+
+    points = np.array([[0.02, 0.03, 0.01]])
+    cpu, _ = _cpu_solve(meshes["poles"], 1, mu_r=500.0, image_cyclic=6)
+    with prepared.PreparedHDivLinear(meshes["poles"], backend="gpu", order=1,
+                                     gram_compression="dense", **_RECEIPT, image_cyclic=6) as device:
         state = np.ones(device.fespace.ndof)
-        with pytest.raises(RuntimeError, match="nonfinite"):
-            device.Field(state, np.array([[0.02, 0.03, 0.01]]), algorithm="direct")
+        cpu["_m_coefficients"] = state
+        cpu.pop("_field_evaluator", None)
+        expected = np.asarray(radia.Field(cpu, "h", points, algorithm="direct"))
+        actual = device.Field(state, points, algorithm="direct")["field"]
+    assert np.isfinite(expected).all()
+    assert np.isfinite(actual).all()
+    assert np.linalg.norm(actual - expected) <= FIELD_REL * np.linalg.norm(expected)
 
 
 @pytest.mark.gpu_device
