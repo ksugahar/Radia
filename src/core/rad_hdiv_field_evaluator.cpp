@@ -630,19 +630,20 @@ struct HDivFieldEvaluator::Impl {
         return matched;
     }
 
-    void CheckTriangleBoundary(std::size_t index, const double r[3], unsigned edges,
+    bool HasChargedTriangleBoundary(std::size_t index, const double r[3], unsigned edges,
                                const Vec& normal) const {
         const auto& v = triangles[index].v;
         for (int edge = 0; edge < 3; ++edge) {
             if ((edges & (1u<<edge))
                 && !EdgeChargeCancels(index, edge, r, normal,
                                       Cross(normal, Difference(v[(edge+1)%3], v[edge]))))
-                throw UndefinedTriangleField(
-                    "HDivFieldEvaluator.field", index, r, "undefined charged edge or vertex field");
+                return true;
         }
+        return false;
     }
 
-    void AddExact(const SourceAtom& atom, const double r[3], double out[3]) const {
+    void AddExact(const SourceAtom& atom, const double r[3], double out[3],
+                  std::size_t* offending = nullptr) const {
         if (atom.kind == SourceKind::Point) {
             const auto& source=points[atom.index];
             AddCloudPoint(source.position.data(),source.strength,r,out);
@@ -655,7 +656,14 @@ struct HDivFieldEvaluator::Impl {
             Translate(source.v, source.origin, r, v, local_r);
             const unsigned edges = TriangleBoundaryEdges(v, local_r, normal.data());
             if (edges) {
-                CheckTriangleBoundary(atom.index, r, edges, normal);
+                if (HasChargedTriangleBoundary(atom.index, r, edges, normal)) {
+                    if (offending) {
+                        *offending = std::min(*offending, atom.index);
+                        return;
+                    }
+                    throw UndefinedTriangleField("HDivFieldEvaluator.field", atom.index, r,
+                                                 "undefined charged edge or vertex field");
+                }
                 QuadTriFieldOnBoundary(v, local_r, source.sigma0, source.slope,
                                        source.hessian, edges, value);
             } else {
@@ -875,18 +883,23 @@ struct HDivFieldEvaluator::Impl {
             return;
         }
         std::vector<std::array<double, 3>> partial(chunk_count);
+        std::vector<std::size_t> offending(chunk_count, triangles.size());
         ngcore::ParallelFor(ngcore::IntRange(chunk_count), [&](std::size_t chunk) {
             const std::size_t begin = chunk*total/chunk_count;
             const std::size_t end = (chunk+1)*total/chunk_count;
             CompensatedVec3 accumulated;
             for (std::size_t index = begin; index < end; ++index) {
                 double value[3] = {0.0, 0.0, 0.0};
-                AddExact(atoms[index], r, value);
+                AddExact(atoms[index], r, value, &offending[chunk]);
                 accumulated.Add(value);
             }
             accumulated.Store(partial[chunk].data());
         });
         CompensatedVec3 accumulated;
+        const auto source_index = *std::min_element(offending.begin(), offending.end());
+        if (source_index < triangles.size())
+            throw UndefinedTriangleField("HDivFieldEvaluator.field", source_index, r,
+                                         "undefined charged edge or vertex field");
         for (const auto& value : partial) accumulated.Add(value.data());
         accumulated.Store(out);
     }
