@@ -1440,6 +1440,90 @@
       "selection": "all_owners"
     },
     {
+      "pattern": "src/core/rad_classic_solid_angle.inc",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Shared Classic field input reached by the HDiv Python and MEX native translation unit."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_classic_face_magnetization.inc",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Shared Classic field input reached by the HDiv Python and MEX native translation unit."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_classic_face_charge.inc",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Shared Classic field input reached by the HDiv Python and MEX native translation unit."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_classic_face_basis.inc",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Shared Classic field input reached by the HDiv Python and MEX native translation unit."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_classic_field_kernel.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Shared Classic field input reached by the HDiv Python and MEX native translation unit."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_classic_hexahedron_kernel.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Shared Classic field input reached by the HDiv Python and MEX native translation unit."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_classic_current_block_kernel.h",
+      "owners": [
+        "radia",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Shared Classic field input reached by the HDiv Python and MEX native translation unit."
+      },
+      "selection": "all_owners"
+    },
+    {
       "pattern": "src/core/rad_hdiv_vim.h",
       "owners": [
         "radia",
@@ -2752,6 +2836,18 @@
       "selection": "all_owners"
     },
     {
+      "pattern": "packages/radia-gpu/native/hdiv/classic_field.cuh",
+      "owners": [
+        "radia-gpu",
+        "radia-simulink"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Shared Classic field input reached by the HDiv Python and MEX native translation unit."
+      },
+      "selection": "all_owners"
+    },
+    {
       "pattern": "src/core/hdiv_typed_host_math.inc",
       "owners": [
         "radia",
@@ -2786,6 +2882,19 @@
       "reason": {
         "kind": "integration",
         "detail": "Radia HDiv Python domain entry consumed by thin MATLAB host publication and MCP workflow."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "packages/radia-gpu/src/radia_gpu/classic_field.py",
+      "owners": [
+        "radia",
+        "radia-gpu",
+        "radia-mcp"
+      ],
+      "reason": {
+        "kind": "integration",
+        "detail": "Classic field adapter imported by the shared GPU package initializer."
       },
       "selection": "all_owners"
     },
@@ -3370,6 +3479,13 @@
         "src/core/rad_hdiv_field_evaluator.h",
         "src/core/rad_hdiv_field_kernel_api.inc",
         "src/core/rad_hdiv_field_math.inc",
+        "src/core/rad_classic_current_block_kernel.h",
+        "src/core/rad_classic_hexahedron_kernel.h",
+        "src/core/rad_classic_field_kernel.h",
+        "src/core/rad_classic_face_basis.inc",
+        "src/core/rad_classic_face_charge.inc",
+        "src/core/rad_classic_face_magnetization.inc",
+        "src/core/rad_classic_solid_angle.inc",
         "src/core/rad_hdiv_vim.h",
         "CMakeLists.txt",
         "Build.ps1",
@@ -3445,7 +3561,8 @@
             "tools/ams_ci_impact.py",
             "tools/ci_distribution_contract.py",
             "tools/ci_distribution_manifest.json",
-            "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py"
+            "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py",
+            "packages/radia-gpu/src/radia_gpu/classic_field.py"
           ]
         },
         "pull_request": {
@@ -3481,7 +3598,8 @@
             "tools/ams_ci_impact.py",
             "tools/ci_distribution_contract.py",
             "tools/ci_distribution_manifest.json",
-            "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py"
+            "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py",
+            "packages/radia-gpu/src/radia_gpu/classic_field.py"
           ]
         }
       }
@@ -3912,6 +4030,7 @@
             "validation_test/panels/__init__.py",
             "tools/regression_lock.py",
             "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py",
+            "packages/radia-gpu/src/radia_gpu/classic_field.py",
             "tests/test_hdiv_gpu_mesh_integration.py",
             "tools/ci_fork_wheels.py",
             "tools/ci_fork_wheels.json",
@@ -4248,6 +4367,7 @@
             "validation_test/panels/__init__.py",
             "tools/regression_lock.py",
             "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py",
+            "packages/radia-gpu/src/radia_gpu/classic_field.py",
             "tests/test_hdiv_gpu_mesh_integration.py",
             "tools/ci_fork_wheels.py",
             "tools/ci_fork_wheels.json",
