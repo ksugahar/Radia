@@ -14,7 +14,7 @@ def test_ih_solver_priority_distinguishes_hcurl_compound_and_thermal_spaces():
     assert "not a speed advantage" in text
     normalized = " ".join(text.split())
     assert "true relative residual gate of 1e-6" in normalized
-    assert "ICCG is refused unless it converges" in normalized
+    assert "iterative solve must converge and pass the original true residual gate" in normalized
     assert "`auto` selects `sparsecholesky` there" in normalized
     assert "original rows removed" in normalized
     assert "unphysical gradient load" in normalized

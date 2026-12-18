@@ -35,7 +35,7 @@ pip install radia   # brings the matched ngsolve-radia / netgen-mesher-radia pai
 # not reuse Radia binaries built against another fork pair.
 # The Periodic BC regression in 6.2.2406--6.2.2501 is fixed in this release.
 # See: https://forum.ngsolve.org/t/3805
-# Compact AMS / COCR ships inside Radia: import radia.sparsesolv_ngsolve as ssn
+# Compact AMS / COCR ships inside Radia: import radia.ams as ssn
 ```
 
 ## Basic Workflow
@@ -1332,8 +1332,8 @@ def newton_solve(gfu, a, fes, tol=1e-10, maxiter=20, damping=1.0):
 7. **Deep saturation**: use a line search on the energy (or Armijo on the residual)
    instead of a fixed damping, and ramp the excitation in steps if Newton still stalls.
 8. **Iterative tangent solves**: where the preconditioner supports `Update`, keep the
-   AMS hierarchy across Newton steps and refresh only the matrix values (`sparsesolv`
-   topic `compact_ams`). This does not apply with `auto_line_smoothing`.
+   AMS hierarchy across Newton steps and refresh only the matrix values (`ams`
+   topic `ams`). This does not apply with `auto_line_smoothing`.
    Refreshed values age as the tangent drifts, so rebuild the hierarchy when the
    previous step's CG count exceeds twice the count measured right after the last
    full build. `radia.VectorPotentialSolver.SolveNonlinearNewton` and
@@ -2573,7 +2573,7 @@ f += Cross(N.Trace(), Hs) * normal * ds(total_boundary)  # Tangential H
 ```
 
 **Note**: The A-Omega system is INDEFINITE (saddle-point). Use GMRES or MinRes,
-not CG. Or use a custom solver (e.g., ICCG with augmented system).
+with a preconditioner suited to the saddle-point formulation.
 
 ## A-Phi Eddy Current Formulation
 
@@ -2788,7 +2788,7 @@ Acut = asci[np.ix_(free, free)]
 # Extract RHS
 fcut = np.array(f.vec.FV())[free]
 
-# Solve with external solver (e.g., scipy, custom ICCG)
+# Solve with a solver suited to the assembled operator
 from scipy.sparse.linalg import spsolve
 ucut = spsolve(Acut, fcut)
 
@@ -3064,27 +3064,27 @@ a += Sigma * s * (A + grad(phi)) * (N + grad(psi)) * dx("conductor")  # eddy cur
 # a += (1/c**2) * s**2 * A * N * dx   # (omit for Darwin)
 ```
 
-## ICCG Convergence: Two-Stage Behavior
+## incomplete-Cholesky CG Convergence: Two-Stage Behavior
 
-Darwin approximation solved by ICCG exhibits **two distinct convergence stages**:
+Darwin approximation solved by incomplete-Cholesky CG exhibits **two distinct convergence stages**:
 
 1. **Fast initial convergence** to the Full Maxwell solution (residual drops rapidly)
 2. **Very slow subsequent convergence** toward the Coulomb gauge solution
 
 **Practical implication**: The Full Maxwell solution (stage 1) is already accurate
 for low frequencies. The slow stage 2 convergence to Coulomb gauge is unnecessary
-for engineering accuracy. This explains why Darwin ICCG appears to "converge" quickly
+for engineering accuracy. This explains why Darwin incomplete-Cholesky CG appears to "converge" quickly
 but the residual then stalls -- it is the Coulomb gauge convergence that is slow.
 
 **Frequency dependence**:
 - Higher frequency -> initial minimum is higher (further from Full Maxwell)
 - Higher frequency -> oscillation period in stage 2 decreases
   (Coulomb gauge convergence actually slightly improves)
-- At very high frequencies, the Darwin ICCG may fail to converge at all
+- At very high frequencies, the Darwin incomplete-Cholesky CG may fail to converge at all
 
 **CAUTION**: Adding a gauge condition (e.g., penalty on div(A)) and using a direct
 solver can make the system **unstable** (Hiptmair et al., IEEE Access, 2022).
-Use ICCG without explicit gauge for robustness.
+For real curl-curl use CG with AMS and no shift.
 
 ## Surface Impedance Method (SIBC in FEM)
 
@@ -3095,11 +3095,11 @@ Avoids the need to resolve skin depth in the mesh.
 
 | Approach | Frequency Range | Limitation |
 |----------|----------------|------------|
-| **Bulk conductor mesh** | DC - ~10^5 Hz | Mesh cannot resolve skin depth above ~10^5 Hz; ICCG diverges |
+| **Bulk conductor mesh** | DC - ~10^5 Hz | Mesh cannot resolve skin depth above ~10^5 Hz; incomplete-Cholesky CG diverges |
 | **Surface impedance BC** | ~10^2 Hz and above | Invalid below ~10^2 Hz (skin depth > conductor size) |
 | **Overlap region** | 10^2 - 10^5 Hz | Both methods valid; choose based on accuracy needs |
 
-**Key advantage**: ICCG converges normally with SIBC even at high frequencies,
+**Key advantage**: incomplete-Cholesky CG converges normally with SIBC even at high frequencies,
 whereas bulk conductor analysis fails (mesh under-resolution + ill-conditioning).
 
 ### Surface Impedance Formulation
@@ -3160,7 +3160,7 @@ F_extended = F_Darwin + correction_term(chi)
 **Properties**:
 - Phi distribution identical to Full Maxwell solution
 - E computed as E = -s*(A + grad(Phi)) (same as standard)
-- ICCG convergence identical to Full Maxwell (no Coulomb gauge issue)
+- incomplete-Cholesky CG convergence identical to Full Maxwell (no Coulomb gauge issue)
 - Valid up to ~10^9 Hz (no resonance/radiation in Darwin)
 - Above 10^9 Hz, deviates from Full Maxwell (electromagnetic radiation dominates)
 
@@ -3186,13 +3186,13 @@ visible as the model diverges from Full Maxwell, which does not have this separa
 ## Practical Recommendations
 
 1. **Low frequency (DC - 10^5 Hz)**: Use standard A-Phi with bulk conductor mesh.
-   Darwin ICCG converges fast enough (stage 1 = Full Maxwell accuracy).
+   Darwin incomplete-Cholesky CG converges fast enough (stage 1 = Full Maxwell accuracy).
 
 2. **Medium frequency (10^2 - 10^5 Hz)**: Either bulk mesh or SIBC.
    SIBC preferred if skin depth is much smaller than conductor dimensions.
 
 3. **High frequency (10^5 Hz+)**: Use SIBC (bulk mesh fails).
-   Standard Darwin + SIBC with ICCG converges normally.
+   Standard Darwin + SIBC with incomplete-Cholesky CG converges normally.
 
 4. **Very high frequency (10^5 - 10^9 Hz)**: Extended Darwin + SIBC.
    Avoids Coulomb gauge convergence issues entirely.
@@ -3215,7 +3215,7 @@ integration code examples.
 ## IEC/SDT Method for Convergence
 
 IEC (Iterative Edge Correction) / SDT (Source Distribution Technique) can
-improve ICCG convergence for Darwin systems. See Kaimori et al. (2024) for
+improve incomplete-Cholesky CG convergence for Darwin systems. See Kaimori et al. (2024) for
 the low-frequency stabilized formulation of Darwin model.
 
 ## References
@@ -3967,7 +3967,7 @@ Newton-Raphson needs 4 partial derivatives:
 dH/dB, dH/d(theta_B), d(theta_H)/dB, d(theta_H)/d(theta_B)
 
 **Key issue**: Coefficient matrix becomes NON-SYMMETRIC for anisotropy.
-Must use BiCGSTAB (not CG/ICCG) as linear solver.
+Must use BiCGSTAB (not CG/incomplete-Cholesky CG) as linear solver.
 
 ### Method 3: Fixed-Point Method (Recommended for Anisotropy)
 Fixed-Point iteration avoids non-symmetric matrices:
@@ -3976,10 +3976,9 @@ H = nu_FP * B + H_FP(B)   (linear part + residual)
 ```
 
 **Advantages over Newton-Raphson for anisotropic materials**:
-1. Coefficient matrix is SYMMETRIC -> use ICCG (faster per iteration)
+1. For a real symmetric positive definite matrix, use CG with a preconditioner suited to its FE space
 2. No Jacobian computation needed
 3. No relaxation factor needed
-4. Convergence: ~5x more iterations but ~2x faster total (ICCG vs BiCGSTAB)
 
 Example: IPM motor with 35A300 steel, Fixed-Point 236 iterations (3915 ms)
 vs Newton-Raphson 42 iterations (8900 ms) -> FP is 2.3x faster total.
@@ -5141,23 +5140,28 @@ This TEAM-7 problem is an ideal test case for the shifted AMS preconditioner:
 To use shifted AMS + COCR instead of BDDC:
 
 ```python
-from radia.sparsesolv_ngsolve import CompactAMSPreconditioner, COCRSolver
+from radia.ams import ComplexAMSPreconditioner, COCRSolver, LowestOrderGradient
 
 # Original system (no regularization)
 a = BilinearForm(fes, symmetric=True)
 a += 1/mu * curl(u) * curl(v) * dx
 a += 1j * omega * sigma * u * v * dx
 
-# Shifted system (preconditioner only)
-a_shift = BilinearForm(fes, symmetric=True)
-a_shift += 1/mu * curl(u) * curl(v) * dx
-a_shift += 1j * omega * sigma * u * v * dx
-a_shift += eps_shift * u * v * dx  # shift in all domains
-
+# Real order-1 surrogate for the preconditioner only. Use the same mesh,
+# boundary constraints and edge numbering as the complex order-1 space.
+real_fes = HCurl(mesh, order=1, dirichlet="outer", nograds=True)
+ur, vr = real_fes.TnT()
+a_real = BilinearForm(real_fes)
+a_real += 1/mu * InnerProduct(curl(ur), curl(vr)) * dx
+a_real += (abs(omega * sigma) + eps_shift) * InnerProduct(ur, vr) * dx
 a.Assemble()
-a_shift.Assemble()
-
-ams = CompactAMSPreconditioner(a_shift.mat, fes, coarsetype="sparsecholesky")
+a_real.Assemble()
+X, Y, Z = map(list, zip(*(vertex.point for vertex in mesh.vertices)))
+ams = ComplexAMSPreconditioner(
+    a_real_mat=a_real.mat, grad_mat=LowestOrderGradient(real_fes),
+    freedofs=fes.FreeDofs(), coord_x=X, coord_y=Y, coord_z=Z,
+    ndof_complex=fes.ndof,
+)
 cocr = COCRSolver(a.mat, ams, tol=1e-12, maxiter=200)
 A.vec.data = cocr * f.vec
 ```

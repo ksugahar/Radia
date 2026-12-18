@@ -22,7 +22,7 @@ def test_ams_recipe_keeps_shift_out_of_physical_system():
                          if isinstance(n, ast.Name)} for node in surrogate)
     call = next(node for node in ast.walk(tree) if isinstance(node, ast.Call)
                 and isinstance(node.func, ast.Name)
-                and node.func.id == "ComplexCompactAMSPreconditioner")
+                and node.func.id == "ComplexAMSPreconditioner")
     assert not call.args
     assert {kw.arg for kw in call.keywords} >= {
         "a_real_mat", "grad_mat", "freedofs", "coord_x", "coord_y", "coord_z"}

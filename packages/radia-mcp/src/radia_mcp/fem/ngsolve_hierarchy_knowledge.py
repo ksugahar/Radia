@@ -95,7 +95,7 @@ II (rotational) functions are kept.
 
 ## Lab default
 
-The lab uses **ungauged + CompactAMS** (which handles the kernel
+The lab uses **ungauged + AMSPreconditioner** (which handles the kernel
 naturally) more often than `nograds=True`. For static magnetostatic
 with `(curl·, curl·)` only, `nograds=True` is a complementary
 optimization that reduces DoF count without changing physics.
@@ -208,7 +208,7 @@ User asks about NGSolve HCurl performance / DoF count / gauge:
 
 ```
 1. Solving magnetostatic / eddy current (curl-curl + low-order mass)?
-   ├── ungauged + CompactAMS (★ lab default; AMS handles kernel)
+   ├── ungauged + AMSPreconditioner (★ lab default; AMS handles kernel)
    │   → matrix_solvers_preconditioners('ams_hiptmair_xu')
    │
    ├── nograds=True (basis-level optimization)

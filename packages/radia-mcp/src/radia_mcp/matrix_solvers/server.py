@@ -8,7 +8,7 @@ Hiptmair-Xu), and EM-specific topics (tree-cotree gauging, Biro-Preis
 A-V, shifted preconditioner for air+conductor).
 
 This is the **theory/genealogy** layer.  For concrete code usage of the
-lab stack (CompactAMS, COCR, etc.), see the `sparsesolv` tool in
+lab stack (AMSPreconditioner, COCR, etc.), see the `ams` tool in
 `radia_mcp.radia_ngsolve`.
 
 Usage:
@@ -41,8 +41,8 @@ def matrix_solvers_overview(topic: str = "decision_tree") -> str:
 
     Args:
         topic: One of:
-            "lab_stack"       - radia.sparsesolv_ngsolve components +
-                                 which to pick (★ CompactAMS / COCR)
+            "lab_stack"       - radia.ams components +
+                                 which to pick (★ AMSPreconditioner / COCR)
             "decision_tree"   - Solver+preconditioner decision (DEFAULT)
             "history"         - Genealogy 1952 CG → 2007 Hiptmair-Xu
             "all"             - Everything
@@ -94,7 +94,7 @@ def matrix_solvers_preconditioners(topic: str = "catalog") -> str:
     """
     Preconditioner catalog: classical, AMG, AMS (Hiptmair-Xu).
 
-    ★ Lab core: CompactAMS (Hiptmair-Xu 2007) for HCurl problems —
+    ★ Lab core: AMSPreconditioner (Hiptmair-Xu 2007) for HCurl problems —
     see `ams_hiptmair_xu` topic.
 
     Args:
@@ -103,8 +103,8 @@ def matrix_solvers_preconditioners(topic: str = "catalog") -> str:
             "classical"          - Jacobi/SOR/IC/MIC/ILU
                                    (Meijerink-vdVorst 1977 family)
             "amg"                - Algebraic multigrid (Ruge-Stuben,
-                                   BoomerAMG, CompactAMG)
-            "ams_hiptmair_xu"    - ★ AMS (Hiptmair-Xu 2007) = lab CompactAMS
+                                   BoomerAMG, AMGPreconditioner)
+            "ams_hiptmair_xu"    - ★ AMS (Hiptmair-Xu 2007) = lab AMSPreconditioner
             "shifted"            - Shifted preconditioner for air+conductor
                                    HCurl (lab production config)
             "all"                - Everything
@@ -162,23 +162,21 @@ def pick_a_solver(problem_class: str) -> str:
             "   radia.p1_newton.SolveP1Newton (nonlinear B-H).\n"
             "   Straight tetrahedra, homogeneous Dirichlet, finite domain;\n"
             "   call outside TaskManager. No complex/high-order/periodic extension.\n"
-            "   ICCG: small/complex supported cases or cross-checks;\n"
-            "   ABMC opt-in; speedup per iteration, measure whole-solve.\n"
             "   → matrix_solvers_preconditioners('ams_hiptmair_xu')\n"
-            "4. Code recipe via radia.sparsesolv_ngsolve\n"
+            "4. Code recipe via radia.ams\n"
             "   → radia_ngsolve MCP, tool ngsolve_usage('solvers')\n"
         ),
         "eddy_current_mqs": (
             "Eddy current MQS (complex symmetric HCurl):\n"
             "1. Solver: ★ COCR (Sogabe-Zhang 2007)\n"
             "   → matrix_solvers_krylov('cocg_cocr')\n"
-            "2. Preconditioner: ★ ComplexCompactAMS\n"
+            "2. Preconditioner: ★ ComplexAMSPreconditioner\n"
             "   → matrix_solvers_preconditioners('ams_hiptmair_xu')\n"
             "3. Air-region stabilization: shifted preconditioner\n"
             "   → matrix_solvers_preconditioners('shifted')\n"
             "   → matrix_solvers_em_specific('eddy_current_stab')\n"
-            "4. Code recipe via radia.sparsesolv_ngsolve\n"
-            "   → radia_ngsolve MCP, tool sparsesolv('example_compact_ams')\n"
+            "4. Code recipe via radia.ams\n"
+            "   → radia_ngsolve MCP, tool ams('example_complex_ams')\n"
         ),
         "frequency_sweep": (
             "Frequency sweep / multiple right-hand sides:\n"

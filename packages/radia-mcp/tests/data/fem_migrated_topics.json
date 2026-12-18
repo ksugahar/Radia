@@ -1,7 +1,7 @@
 {
   "core": {
     "spaces": "NGSolve finite element spaces:\n- H1(mesh, order=p, dirichlet=...): scalar nodal potential (phi, T)\n- HCurl(mesh, order=p, dirichlet=..., nograds=...): vector potential A / E-field\n- HDiv(mesh, order=p): flux density B / current density J\n- L2(mesh, order=p-1): discontinuous scalar/vector fields",
-    "solvers": "NGSolve linear solvers & preconditioners:\n- Direct: sparsecholesky for suitable symmetric systems; check backend availability and matrix assumptions.\n- Iterative: CG / GMRES with bddc / multigrid / local preconditioners\n- External: sparsesolv (compact_ams / compact_amg)",
+    "solvers": "NGSolve linear solvers & preconditioners:\n- Direct: sparsecholesky for suitable symmetric systems; check backend availability and matrix assumptions.\n- Iterative: CG / GMRES with bddc / multigrid / local preconditioners\n- External: radia.ams (AMSPreconditioner / AMGPreconditioner)",
     "taskmanager": "Wrap assembly and solves with `with TaskManager():` for shared-memory\nparallelism; call `SetNumThreads(n)` before entering TaskManager if needed."
   },
   "weak_form": {

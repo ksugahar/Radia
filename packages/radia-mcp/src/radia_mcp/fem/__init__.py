@@ -13,7 +13,7 @@ Distilled from public-safe curated corpus
 (199 files, 4.9 GB across 19 numbered thematic subdirs).
 
 This is the **theory/genealogy** layer.  For concrete code usage:
-- NGSolve FEM API: see `radia_mcp.radia_ngsolve` (radia_usage, sparsesolv)
+- NGSolve FEM API: see `radia_mcp.radia_ngsolve` (radia_usage, ams)
 - Axisymmetric FEMM-canonical: see `radia_mcp.radia_ngsolve.axifem_documentation`
 - Hollaus MSFEM lamination: see `radia_mcp.motor` (hollaus_eddy)
 - Solver+preconditioner: see `radia_mcp.matrix_solvers`

@@ -99,7 +99,7 @@ a += 1j * omega * sigma * u * v * dx("conductor")
 | Issue | Solution |
 |-------|----------|
 | HCurl with HDiv-conforming B problems | Use HDiv for B explicitly + Lagrange multiplier |
-| HCurl with H1-conforming gauge | NGSolve `H1amg` only for H1; use CompactAMS for HCurl |
+| HCurl with H1-conforming gauge | NGSolve `H1amg` only for H1; use AMSPreconditioner for HCurl |
 | Lowest-order NED1 with curved geometry | mesh.Curve(p) needed (Cubit netgen export order p) |
 """
 

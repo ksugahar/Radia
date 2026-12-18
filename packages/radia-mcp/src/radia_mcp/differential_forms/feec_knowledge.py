@@ -207,7 +207,7 @@ Arnold-Falk-Winther 2006 §10 shows that effective preconditioners
 for the Hodge Laplacian can be built using the de Rham subcomplex
 structure: auxiliary-space preconditioners (Hiptmair-Xu 2007 AMS,
 known to Radia users as "Compact HX") leverage exactly this
-structure.  See `compact_ams.hpp` in src/ext/sparsesolv/.
+structure.  See `compact_ams.hpp` in `src/ext/ams/include/ams/preconditioners/`.
 """
 
 

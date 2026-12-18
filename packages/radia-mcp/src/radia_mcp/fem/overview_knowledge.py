@@ -6,7 +6,7 @@ LAB_STACK = r"""
 # Sugahara Lab FEM stack (production, 2026-05)
 
 ★ Production FEM library = **NGSolve 6.2.2603+** (PyPI)
-  with lab additions in `src/ext/sparsesolv/` and Radia for open-boundary/HDiv-VIM.
+  with lab additions in `src/ext/ams/` and Radia for open-boundary/HDiv-VIM.
 
 | Layer | Tool | Use |
 |-------|------|-----|
@@ -14,7 +14,7 @@ LAB_STACK = r"""
 | FE space | NGSolve `H1`, `HCurl`, `HDiv`, `HDivSurface` | standard |
 | Axisym magnetic | `radia.axifem` (Henrotte basis) | `H1Henrotte` for A_phi curl-curl |
 | Open boundary | Kelvin transform + radia | natural BC via Kelvin |
-| Solver+precond | `radia.sparsesolv_ngsolve` | AMS (lowest-order HCurl) / COCR |
+| Solver+precond | `radia.ams` | AMS (lowest-order HCurl) / COCR |
 | Nonlinear | Picard / Newton with Hantila polarization | radia.hantila_solver |
 | Hysteresis | `EnergyHysteresisMaterial` / `radia.PlayHysteresisMaterial` | radia C++ |
 | BEM coupling | `ngsolve.bem` (Weggler ST) | optional |
@@ -25,8 +25,8 @@ LAB_STACK = r"""
 | Problem class | Formulation | Why |
 |---------------|-------------|-----|
 | **Magnetostatic (scalar)** | **H1 + reduced Omega** | natural for nonlinear iron |
-| **Magnetostatic (vector)** | **HCurl A (ungauged) + CompactAMS** | open boundary via Kelvin |
-| **Eddy current MQS** | **HCurl A or A-V** with COCR + ComplexCompactAMS | complex symmetric |
+| **Magnetostatic (vector)** | **HCurl A (ungauged) + AMSPreconditioner** | open boundary via Kelvin |
+| **Eddy current MQS** | **HCurl A or A-V** with COCR + ComplexAMSPreconditioner | complex symmetric |
 | **Axisym magnetic curl-curl** | **Henrotte basis** (radia.axifem) | 1/r kernel handled exactly |
 | **Axisym heat / scalar** | **standard H1 + 2*pi*r weighting** | FEMM convention |
 | **Laminated stack** | **Hollaus MSFEM** (effective material) | radia.calc_motor_lamination |
@@ -60,7 +60,7 @@ Problem class
 │
 ├── Vector curl-curl - magnetostatic vector / magnetodynamic
 │   ├── Static, vector A
-│   │   ├── ungauged + CompactAMS (lab default)
+│   │   ├── ungauged + AMSPreconditioner (lab default)
 │   │   ├── tree-cotree gauge (small/medium)
 │   │   └── Coulomb gauge penalty (legacy)
 │   │      -> see "gauge_open_boundary" topic
@@ -108,7 +108,7 @@ Problem class
 
 | Pitfall | Symptom | Fix |
 |---------|---------|-----|
-| HCurl A without gauge | iterative solver diverges | Use CompactAMS (handles kernel) or tree-cotree |
+| HCurl A without gauge | iterative solver diverges | Use AMSPreconditioner (handles kernel) or tree-cotree |
 | Eddy current ω → 0 | system ill-conditioned | shifted preconditioner (matrix_solvers) |
 | Reduced potential edge sources | wrong B at conductor surface | use total potential in conductor |
 | H-formulation in air | natural BC mismatch | switch to A in air, H in conductor |

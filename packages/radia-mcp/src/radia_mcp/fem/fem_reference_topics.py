@@ -12,7 +12,7 @@ CORE_TOPICS = {
         "NGSolve linear solvers & preconditioners:\n"
         "- Direct: sparsecholesky for suitable symmetric systems; check backend availability and matrix assumptions.\n"
         "- Iterative: CG / GMRES with bddc / multigrid / local preconditioners\n"
-        "- External: sparsesolv (compact_ams / compact_amg)"
+        "- External: radia.ams (AMSPreconditioner / AMGPreconditioner)"
     ),
     "taskmanager": (
         "Wrap assembly and solves with `with TaskManager():` for shared-memory\n"

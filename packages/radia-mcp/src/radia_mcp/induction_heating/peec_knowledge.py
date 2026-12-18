@@ -463,7 +463,7 @@ Non-obvious features:
      route, direct included, has a true relative residual gate of 1e-6 on
      the original assembled free rows, with at most three residual corrections
      using the same operator. Iterations and correction residuals are recorded.
-     ICCG is refused unless it converges.
+     The iterative solve must converge and pass the original true residual gate.
    - Compound A-V: select `sparsecholesky` explicitly; the HCurl AMS
      validation does not establish support for compound or periodic spaces.
    - Scalar thermal H1: `sparsecholesky`; Maxwell AMS is not its solver.

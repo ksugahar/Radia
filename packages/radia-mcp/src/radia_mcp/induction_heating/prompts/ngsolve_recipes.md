@@ -2,7 +2,7 @@
 
 Production-grade NGSolve code patterns extracted from the lab's
 `calc_inductance.py`, `calc_fem_kelvin.py`, `bem_sibc_solver.py`,
-and the supporting `radia.sparsesolv_ngsolve` (Compact AMS / COCR).
+and the supporting `radia.ams` (Compact AMS / COCR).
 
 Use these as starting points when extending the IH pipeline. All
 code follows the lab's policies:

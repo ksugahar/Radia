@@ -510,7 +510,7 @@ a += lam.Trace() * cross(n, (u_A.Trace() - u_B.Trace())) * ds("interface")
   per time step; the AC harmonic-mortar variant (Egger 2020) is far
   more efficient
 - Saddle-point preconditioning: use a block diagonal preconditioner
-  with `radia.sparsesolv_ngsolve.CompactAMSPreconditioner` on the
+  with `radia.ams.AMSPreconditioner` on the
   HCurl blocks + Schur-complement approximation for the LM block
 - For verification: compare against a SINGLE-MESH conformal solution
   on a refined common mesh; mortar should agree within O(h^p) of the

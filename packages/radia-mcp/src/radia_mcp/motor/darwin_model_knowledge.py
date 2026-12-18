@@ -93,7 +93,7 @@ Apply ∇·  to obtain the φ equation (a charge-conservation form):
 Solve the coupled (A, φ) system directly.  The matrix is **non-
 symmetric** because the cross-terms (σ ∇φ in A-eq, σ ∂A/∂t in φ-eq)
 are not transposes of each other.  Solver: GMRES with block
-preconditioner (CompactAMS for HCurl block, AMG for H1 block).
+preconditioner (AMSPreconditioner for HCurl block, AMG for H1 block).
 
 ### Variant 2 — with redundant variable χ (symmetric form)
 
@@ -142,7 +142,7 @@ fes = FESpace([
 ```
 
 with the corresponding bilinear form blocks.  The symmetric
-preconditioner is `CompactAMS` for the (HCurl) A-block, BoomerAMG for
+preconditioner is `AMSPreconditioner` for the (HCurl) A-block, BoomerAMG for
 the H1 φ- and χ-blocks, with off-diagonal coupling handled by an
 inner GMRES on the Schur complement (well-conditioned because of the
 symmetry).
