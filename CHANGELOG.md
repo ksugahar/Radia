@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Cyclic sectors with rotation images that touch the sector no longer give an indefinite HDiv charge Gram, and their Gram build uses the image far rule.
+- Cyclic sectors whose rotation images touch the sector no longer get a spurious large negative mode in the HDiv charge Gram (CG broke down), and far image pairs use the image far rule.
 
 | Removed or renamed | Migration |
 | --- | --- |
