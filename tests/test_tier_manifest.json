@@ -1140,6 +1140,7 @@
     "gpu": {
       "description": "Device-only tests for radia-gpu with the configured native test directory.",
       "paths": [
+        "tests/test_classic_field_gpu_device.py",
         "tests/test_fem_device_assembly.py",
         "tests/test_fem_device_solvers.py",
         "tests/test_fin_volume_gpu.py",
