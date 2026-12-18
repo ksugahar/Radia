@@ -22,6 +22,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+gpu = ["radia-gpu"]
 maintenance = ["tomlkit>=0.13,<1"]
 # build123d analysis uses check-vol (radia.vol_check; no Cubit licence), Netgen and the
 # Radia serializer. Radia owns the matched Netgen/NGSolve fork pins.
