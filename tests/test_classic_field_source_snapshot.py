@@ -254,6 +254,8 @@ def test_classic_snapshot_gpu_field_matches_cpu(exact_geometry):
         pytest.skip("Optional GPU lane requires RADIA_HDIV_NATIVE_TEST_DIR")
     import radia_gpu
 
+    from .test_hdiv_gpu_images_device import FIELD_REL
+
     magnets = radia.Hexahedron(VERTICES.tolist(), [2e5, 1e5, -1e5])
     current = radia.BoxCurrent([0.02, 0.01, -0.005], [.1, .1, .1], [1e6, 0, 0])
     model = radia.Compound([magnets, current])
@@ -265,6 +267,14 @@ def test_classic_snapshot_gpu_field_matches_cpu(exact_geometry):
         assert np.isfinite(actual).all()
         for start in (0, 3):
             section = slice(start, start + 3)
-            error = np.linalg.norm(actual[:, section] - reference[:, section], axis=1)
-            scale = sum(np.linalg.norm(field[:, section], axis=1) for field in individual)
-            assert np.all(error <= 1e-5 * scale), (precision, start, error, scale)
+            observed = actual[:, section]
+            expected = reference[:, section]
+            error = np.linalg.norm(observed - expected, axis=1)
+            if precision == "fp64":
+                tolerance = FIELD_REL * np.linalg.norm(expected, axis=1)
+            else:
+                tolerance = 1e-5 * sum(np.linalg.norm(field[:, section], axis=1) for field in individual)
+            assert np.all(error <= tolerance), (
+                f"{precision} {'H' if start == 0 else 'B'}: actual={observed!r}, "
+                f"expected={expected!r}, error={error!r}, tolerance={tolerance!r}"
+            )
