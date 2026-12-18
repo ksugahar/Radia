@@ -30,4 +30,11 @@ def _require_release_route(route):
         raise NotImplementedError(f"Radia GPU route {route!r} is excluded: {reason}")
 
 
+def Field(snapshot, selector, points, *, Backend="gpu", Precision="fp64"):
+    '''Evaluate a Classic field-source snapshot on the CUDA companion.'''
+    from .classic_field import Field as evaluate
+
+    return evaluate(snapshot, selector, points, Backend=Backend, Precision=Precision)
+
+
 _require_version()
