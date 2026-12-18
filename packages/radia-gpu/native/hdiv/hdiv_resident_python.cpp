@@ -224,6 +224,30 @@ static py::dict publishNewton(const NewtonResult& result){
     py::list history;for(const auto& s:result.history){py::dict row;row["relative_residual"]=s.residual;row["energy"]=s.energy;row["alpha"]=s.alpha;row["linear_relative_residual"]=s.linearResidual;row["linear_iterations"]=s.linearIterations;row["backtracks"]=s.backtracks;row["original_residual_certified"]=s.residualCertified;history.append(row);}out["history"]=history;return out;
 }
 PYBIND11_MODULE(_hdiv_cuda,m) {
+    m.def("classic_field",[](Array<double> geometry,Array<double> transforms,Array<double> repair,
+                              Array<double> points,int precision) {
+        if (geometry.ndim()!=2 || transforms.ndim()!=2 || geometry.shape(0)!=transforms.shape(0) ||
+            repair.ndim()!=1 || repair.size()!=4 || precision<0 || precision>2)
+            throw py::value_error("Invalid Classic field tables");
+        std::size_t bytes=0;
+        auto g=rows(geometry,96,bytes,"Classic geometry");
+        auto t=rows(transforms,23,bytes,"Classic transforms");
+        auto f=snapshot(repair,bytes);
+        auto p=rows(points,3,bytes,"Classic probes");
+        for (const auto* values:{&g,&t,&f,&p}) {
+            if (!std::all_of(values->begin(),values->end(),[](double value){return std::isfinite(value);}))
+                throw py::value_error("Nonfinite Classic field input");
+        }
+        radia_hmatrix_cuda::HostVector<double> values;
+        {
+            py::gil_scoped_release release;
+            values=classicField(g,t,f,p,precision);
+        }
+        py::array_t<double> result({points.shape(0),py::ssize_t(6)});
+        std::copy(values.begin(),values.end(),result.mutable_data());
+        return result;
+    });
+
     py::class_<LatticeChargeOperator, std::shared_ptr<LatticeChargeOperator>>(m, "_LatticeChargeGram")
         .def(py::init([](py::tuple padded, std::size_t count, std::size_t budget, double pitch,
                          Array<double> rules, Array<int> indices, Array<double> values) {

@@ -8,6 +8,7 @@
 #include "hdiv_aca_diagnostic.cuh"
 #include "hdiv_flat_charge_map.cuh"
 #include "hdiv_flat_field.cuh"
+#include "classic_field.cuh"
 #include <mutex>
 #include <sstream>
 #include <atomic>

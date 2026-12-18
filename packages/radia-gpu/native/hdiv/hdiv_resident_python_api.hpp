@@ -126,4 +126,10 @@ std::size_t materialEnergyDiagnostic(const radia_hmatrix_cuda::HostVector<double
 // Diagnostic: raw device flat-Gram entries for explicit charge pairs; no matrix crosses.
 radia_hmatrix_cuda::HostVector<double> flatDiagnosticEntries(const FlatInput&,const radia_hmatrix_cuda::HostVector<std::size_t>& rows,
     const radia_hmatrix_cuda::HostVector<std::size_t>& cols);
+
+radia_hmatrix_cuda::HostVector<double> classicField(
+    const radia_hmatrix_cuda::HostVector<double>& geometry,
+    const radia_hmatrix_cuda::HostVector<double>& transforms,
+    const radia_hmatrix_cuda::HostVector<double>& repair,
+    const radia_hmatrix_cuda::HostVector<double>& points,int precision);
 } // namespace radia_hdiv_python
