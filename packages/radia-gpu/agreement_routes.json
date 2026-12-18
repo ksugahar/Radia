@@ -192,14 +192,14 @@
       "route": "ams-hierarchy",
       "module": "_gpu_ams",
       "entry": "gpu.AMG.Solve and gpu.AMG.Apply",
-      "cpu_oracle": "CPU CompactAMG solve and cycle",
+      "cpu_oracle": "CPU AMG solve and cycle",
       "excluded": "Existing entry tests mock the CUDA owner; no existing same-input agreement criterion."
     },
     {
       "route": "resident-amg",
       "module": "_gpu_resident_amg",
       "entry": "gpu.ResidentAMG.Solve",
-      "cpu_oracle": "CPU CompactAMG solve",
+      "cpu_oracle": "CPU AMG solve",
       "excluded": "Existing cache and residual tests do not compare the resident CUDA solver to the same-input CPU solve."
     },
     {

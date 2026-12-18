@@ -78,7 +78,7 @@ calc_fem_kelvin.py auto-detects "GND" in boundary labels.
 
 ### Solver
 - [ ] `Periodic(HCurl(order>1))` investigation (currently works via BDDC+BVP)
-- [ ] CompactAMS for order=1 (requires Periodic-aware gradient matrix)
+- [ ] AMS for order=1 (requires Periodic-aware gradient matrix)
 
 ### MCP Knowledge
 - [x] kelvin_knowledge.py: KELVIN_HCURL_3D topic added (2026-04-11)
