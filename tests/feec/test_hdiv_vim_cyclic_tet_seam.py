@@ -27,7 +27,7 @@ def _sector_action(check_spd):
         x, y, _ = face.center
         if abs(y) < 1e-12 or abs(x - y) < 1e-12:
             face.name = "cyclic_cut"
-    mesh = ng.Mesh(OCCGeometry(sector).GenerateMesh(maxh=0.27))
+    mesh = ng.Mesh(OCCGeometry(sector).GenerateMesh(maxh=0.35))
     masks, signs, angles = cyclic_image_terms([], 8)
     with ng.TaskManager():
         fes = ng.HDiv(mesh, order=1)
