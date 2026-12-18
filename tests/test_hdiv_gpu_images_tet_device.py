@@ -729,3 +729,21 @@ def test_device_affine_field_mixes_exact_and_far_pairs(tmp_path, request, cuda, 
         request.node.user_properties.append((label, value))
     assert relative_rms <= 1e-7, relative_rms
     assert relative_max <= 1e-6, relative_max
+
+@pytest.mark.parametrize("geometry,algorithm,message", [
+    ("hex", "multipole", "requires affine TET"),
+    ("curved", "multipole", "requires affine TET"),
+    ("tet", "direct", "requires multipole"),
+])
+def test_fp32_field_refuses_unsupported_routes(tmp_path, meshes, prepared, cuda,
+                                               geometry, algorithm, message):
+    if geometry == "hex":
+        from .test_hdiv_gpu_images_device import _box
+        path = _box(tmp_path / "fp32-hex.vol", (0., 0., 0.), (.02, .02, .02), (1, 1, 1))
+    else:
+        path = meshes["half_ball" if geometry == "curved" else "gap"]
+    curve_order = 2 if geometry == "curved" else 1
+    with prepared.PreparedHDivLinear(path, backend="gpu", order=1, gram_compression="dense",
+                                     curve_order=curve_order, **_RECEIPT) as device:
+        with pytest.raises(ValueError, match=message):
+            device.Field(np.ones(device.dofs), _PROBES[:1], algorithm=algorithm, Precision="fp32")
