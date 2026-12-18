@@ -15,6 +15,13 @@ import sys
 import tempfile
 import time
 
+try:
+    from push_process_tree import run_process_tree
+except ModuleNotFoundError as exc:
+    if exc.name != "push_process_tree":
+        raise
+    from tools.push_process_tree import run_process_tree
+
 ROOT = Path(__file__).absolute().parents[1]
 ZERO = "0" * 40
 
@@ -31,9 +38,9 @@ def child_env():
 
 
 def _git(args, cwd, **kw):
-    return subprocess.run(["git", *args], cwd=cwd, env=child_env(), check=True,
-                          capture_output=True, text=True, encoding="utf-8",
-                          timeout=kw.pop("timeout", 60), **kw)
+    return run_process_tree(["git", *args], cwd=cwd, env=child_env(), check=True,
+                            capture_output=True, text=True, encoding="utf-8",
+                            timeout=kw.pop("timeout", 60), **kw)
 
 
 def export_candidate(checkout, head, base):
@@ -102,10 +109,11 @@ def effective_base(base, head):
         return base
     git = ["git", "-c", f"safe.directory={ROOT}"]
     try:
-        main_base = subprocess.check_output(
+        main_base = run_process_tree(
             [*git, "merge-base", head, "origin/main"], cwd=ROOT, env=child_env(),
-            text=True, encoding="utf-8", stderr=subprocess.DEVNULL, timeout=30).strip()
-        brought_in_main = subprocess.run(
+            text=True, encoding="utf-8", stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            timeout=30, check=True).stdout.strip()
+        brought_in_main = run_process_tree(
             [*git, "merge-base", "--is-ancestor", main_base, base], cwd=ROOT,
             env=child_env(), capture_output=True, timeout=30).returncode == 1
         if brought_in_main:
@@ -120,12 +128,13 @@ def run_local_candidate(base, head):
     git = ["git", "-c", f"safe.directory={ROOT}"]
     try:
         if base == ZERO:
-            base = subprocess.check_output(
+            base = run_process_tree(
                 [*git, "merge-base", head, "origin/main"], cwd=ROOT, env=child_env(),
-                text=True, encoding="utf-8").strip()
-        subprocess.run([*git, "cat-file", "-e", f"{base}^{{commit}}"], cwd=ROOT,
+                text=True, encoding="utf-8", stdout=subprocess.PIPE,
+                timeout=30, check=True).stdout.strip()
+        run_process_tree([*git, "cat-file", "-e", f"{base}^{{commit}}"], cwd=ROOT,
                        env=child_env(), check=True, capture_output=True, timeout=30)
-        subprocess.run([*git, "merge-base", "--is-ancestor", base, head], cwd=ROOT,
+        run_process_tree([*git, "merge-base", "--is-ancestor", base, head], cwd=ROOT,
                        env=child_env(), check=True, capture_output=True, timeout=30)
     except subprocess.SubprocessError as exc:
         print(f"pre-push: cannot resolve base {base} as an ancestor of {head}; "
@@ -137,10 +146,10 @@ def run_local_candidate(base, head):
     started = time.monotonic()
     try:
         export_candidate(checkout, head, base)
-        result = subprocess.run(
+        result = run_process_tree(
             [sys.executable, "tools/ci_preflight.py", "--local-push-candidate", head,
              "--local-push-base", base], cwd=checkout, env=child_env(),
-            timeout=LOCAL_CANDIDATE_BUDGET_S).returncode
+            timeout=LOCAL_CANDIDATE_BUDGET_S, cascade=True).returncode
     except subprocess.TimeoutExpired:
         print(f"pre-push: local candidate checks exceeded the {LOCAL_CANDIDATE_BUDGET_S} s "
               f"budget after {time.monotonic() - started:.0f} s", file=sys.stderr)

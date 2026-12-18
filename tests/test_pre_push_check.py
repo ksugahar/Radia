@@ -143,13 +143,13 @@ def source_repo(tmp_path, monkeypatch):
 
 def _real_git_calls(monkeypatch):
     calls = []
-    real = check.subprocess.run
+    real = check.run_process_tree
 
     def spy(command, **kw):
         calls.append(list(command))
         return real(command, **kw)
 
-    monkeypatch.setattr(check.subprocess, "run", spy)
+    monkeypatch.setattr(check, "run_process_tree", spy)
     return calls
 
 
@@ -223,7 +223,7 @@ def test_missing_base_suggests_fetch_without_checkout(monkeypatch, capsys):
     def run(command, **kw):
         assert 'cat-file' in command
         raise subprocess.CalledProcessError(128, command)
-    monkeypatch.setattr(check.subprocess, 'run', run)
+    monkeypatch.setattr(check, 'run_process_tree', run)
     assert REAL_LOCAL(A, B) == 1
     assert 'fetch the remote base commit/history' in capsys.readouterr().err
 
@@ -267,3 +267,55 @@ def test_update_that_merges_main_is_compared_with_main(monkeypatch, tmp_path):
     assert REAL_EFFECTIVE_BASE(pushed, plain_update) == pushed
     assert REAL_EFFECTIVE_BASE(ZERO, merged) == ZERO
     assert REAL_EFFECTIVE_BASE("c" * 40, merged) == "c" * 40
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_timeout_stops_grandchild_before_cleanup(tmp_path, nested):
+    import sys
+    import time
+
+    checkout = tmp_path / "candidate"
+    checkout.mkdir()
+    ready, exited, stop = (checkout / name for name in ("ready", "exited", "stop"))
+    grandchild = """
+from pathlib import Path
+import sys
+import time
+ready, exited, stop = map(Path, sys.argv[1:])
+with open(ready.with_name('held'), 'w'):
+    ready.touch()
+    deadline = time.monotonic() + 8
+    while not stop.exists() and time.monotonic() < deadline:
+        time.sleep(0.02)
+exited.touch()
+"""
+    child = """
+import subprocess
+import sys
+import time
+subprocess.Popen([sys.executable, '-c', *sys.argv[1:]])
+time.sleep(20)
+"""
+    command = [sys.executable, "-c", child, grandchild,
+               str(ready), str(exited), str(stop)]
+    if nested:
+        wrapper = """
+import sys
+sys.path.insert(0, sys.argv[1])
+from push_process_tree import run_process_tree
+run_process_tree(sys.argv[2:], timeout=20)
+"""
+        command = [sys.executable, "-c", wrapper, str(Path(check.__file__).parent), *command]
+    try:
+        with pytest.raises(subprocess.TimeoutExpired):
+            check.run_process_tree(command, cwd=checkout, timeout=2, cascade=nested)
+        assert ready.exists(), "grandchild never opened its file"
+        stop.touch()
+        deadline = time.monotonic() + 0.4
+        while not exited.exists() and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert not exited.exists(), "grandchild survived the timeout"
+        shutil.rmtree(checkout)
+    finally:
+        if checkout.exists():
+            stop.touch()
