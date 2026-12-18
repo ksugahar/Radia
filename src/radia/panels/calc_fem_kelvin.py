@@ -241,7 +241,7 @@ def SolveFiniteElement(vol_file="", fes_order=1,
         tol: Z_s convergence tolerance
         relax: Under-relaxation (0-1)
         solver: "sparsecholesky" (direct), "bddc_ams" (iterative),
-                "ams" (AMS+COCR)
+                "ams" (Compact AMS+COCR)
         reg: Gauge regularization parameter (add reg*nu0*u*v*dx to system)
         shift_eps: Shifted preconditioner eps (AMS, add eps*nu*u*v*dx to prec)
         nthreads: TaskManager thread count (0=auto, 1=single thread)
@@ -955,7 +955,7 @@ def SolveFiniteElement(vol_file="", fes_order=1,
                         f"solver=ams produced a null solution "
                         f"(iters={cocr.iterations}, "
                         f"|gfu|={sol_norm:.3e}, |rhs|={rhs_norm:.3e}).  "
-                        f"The AMS preconditioner is not "
+                        f"The Compact AMS preconditioner is not "
                         f"well-conditioned for SIBC-only problems "
                         f"(workpiece is a hole, no volumetric "
                         f"conductor mass).  Re-run with "
@@ -1735,7 +1735,7 @@ def BuildArgumentParser():
                         choices=["auto", "sparsecholesky", "bddc_ams", "ams"],
                         help="auto: ams for fes-order=1, bddc_ams otherwise. "
                              "sparsecholesky (direct), bddc_ams (iterative), "
-                             "ams (AMS+COCR)")
+                             "ams (Compact AMS+COCR)")
     parser.add_argument("--backend", default="cpu", choices=["cpu", "gpu"],
                         help="gpu builds the form and AMS or BDDC on the device; no fallback")
     parser.add_argument("--reg", type=float, default=1e-6,
