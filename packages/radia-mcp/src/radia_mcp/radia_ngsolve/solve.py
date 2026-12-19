@@ -35,31 +35,83 @@ def _raise_not_converged(what, max_iter, cur, prev):
         f"(last relative change {change:.3e}); raise max_iter or lower relax")
 
 
-def periodic_h1(mesh, order=2, dirichlet="", antiperiodic=False):
-    """H1 space whose DOFs on a netgen-identified PERIODIC boundary pair are tied
-    together -- the FEMM "periodic / anti-periodic" BC for motor / machine SECTOR
-    models (solve one pole or slot pitch instead of the whole machine).
+def identify_rotated_seam_nodes(
+    ngmesh, angle, *, master_boundary, slave_boundary, axis_origin=(0.0, 0.0), tol=1e-9,
+):
+    """Identify two named seams of a 2D Netgen mesh before wrapping it in NGSolve.
 
-    The MESH must carry the periodic identification: in 2D netgen
-    ``SplineGeometry`` append the SLAVE edge with ``copy=<master_segment>`` (and
-    define the boundary loop CCW so the mesher does not stall); in OCC use
-    ``edge.Identify(other, name, IdentificationType.PERIODIC, trafo)``. This helper
-    only wraps the resulting ``H1`` with :class:`ngsolve.Periodic`.
-
-    antiperiodic=True flips the sign across the seam (A_slave = -A_master) for a
-    HALF-period sector (the usual motor case). It is implemented as a phase = -1
-    identification, which requires a COMPLEX space, so the returned space is
-    complex -- assemble/solve as usual and take ``gfu.real`` for the physical
-    field.
-
-    Drop-in for the ``H1(mesh, order, dirichlet=...)`` line in the planar solvers
-    (e.g. :func:`solve_planar_magnetostatic`): the identification ties A_z across
-    the sector cut, reproducing the cyclic machine from one sector. Validated to
-    machine precision against a closed-form periodic strip
-    (validation_test/radia_mcp/test_planar_periodic.py: periodic 2e-7, anti-periodic 2e-8 rel L2).
+    Rotate the master counterclockwise by ``angle`` radians about ``axis_origin``.
+    Each master vertex must have exactly one slave vertex within the absolute
+    distance ``tol`` in mesh units, and the correspondence must cover both seams.
+    The seams must be disjoint and the mesh must have no prior identifications.
+    Return the number of vertex pairs registered under periodic identification 1.
     """
-    base = H1(mesh, order=order, dirichlet=dirichlet, complex=antiperiodic)
-    return Periodic(base, phase=[-1]) if antiperiodic else Periodic(base)
+    from netgen.meshing import IdentificationType
+    from scipy.spatial import cKDTree
+
+    if ngmesh.dim != 2 or ngmesh.GetIdentifications():
+        raise ValueError("Expected a 2D mesh without existing identifications")
+    ox, oy = axis_origin
+    if not all(map(math.isfinite, (angle, ox, oy, tol))) or tol <= 0:
+        raise ValueError("Rotation and origin must be finite and tolerance positive")
+
+    seams = {master_boundary: {}, slave_boundary: {}}
+    for edge in ngmesh.Elements1D():
+        label = ngmesh.GetBCName(edge.index - 1)
+        if label in seams:
+            for vertex in edge.vertices:
+                seams[label][vertex.nr] = tuple(ngmesh[vertex].p)[:2]
+
+    masters, slaves = seams[master_boundary], seams[slave_boundary]
+    if not masters or not slaves:
+        raise ValueError("Both named seams must contain boundary vertices")
+    if masters.keys() & slaves.keys():
+        raise ValueError("Master and slave seams must have disjoint vertices")
+    if len(masters) != len(slaves):
+        raise ValueError("Rotated seams have different vertex counts")
+
+    c, s = math.cos(angle), math.sin(angle)
+    rotated = [
+        (ox + c * (px - ox) - s * (py - oy), oy + s * (px - ox) + c * (py - oy))
+        for px, py in masters.values()
+    ]
+    slave_ids = list(slaves)
+    matches = cKDTree(list(slaves.values())).query_ball_point(rotated, tol)
+    pairs = []
+    used = set()
+    for master, candidates in zip(masters, matches):
+        if len(candidates) != 1:
+            raise ValueError(
+                f"Rotated seam vertex {master} has {len(candidates)} partners within tol={tol:g}"
+            )
+        slave = slave_ids[candidates[0]]
+        if slave in used:
+            raise ValueError(f"Slave seam vertex {slave} matches multiple master vertices")
+        used.add(slave)
+        pairs.append((master, slave))
+
+    for master, slave in pairs:
+        ngmesh.AddPointIdentification(master, slave, 1, IdentificationType.PERIODIC)
+    return len(pairs)
+
+
+def periodic_h1(mesh, order=2, dirichlet="", antiperiodic=False):
+    """Build a real H1 space on a mesh with periodic seam identifications.
+
+    In Netgen SplineGeometry, append the slave edge with
+    ``copy=<master_segment>`` and orient the boundary loop counterclockwise.
+    In OCC, use ``edge.Identify(other, name, IdentificationType.PERIODIC, trafo)``.
+
+    For an imported 2D mesh with named rotational seams, call
+    :func:`identify_rotated_seam_nodes` on the Netgen mesh before wrapping it.
+
+    With ``antiperiodic=True``, phase -1 enforces u_slave = -u_master.
+    The real space supports nonlinear Newton assembly with
+    ``AssembleLinearization``.
+    """
+    base = H1(mesh, order=order, dirichlet=dirichlet)
+    return Periodic(base, phase=[-1.0]) if antiperiodic else Periodic(base)
+
 
 
 def reluctivity(mesh, mu_r_by_material):

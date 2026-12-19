@@ -96,7 +96,7 @@ ROADMAP = """\
    Bertotti/iGSE. periodic_h1 sector (= one pole pitch) + air-gap Bn-FFT.
 3. **Ld/Lq frozen-permeability dq** — freeze converged nu(|B|) as a fixed CF,
    dq current perturbation, `inductance_2d`. Prerequisite for MTPA / T-N.
-4. **Full IM 1/4-model** — anti-periodic (`periodic_h1(antiperiodic=True)`)
+4. **Full IM 1/4-model** — real anti-periodic H1 (`periodic_h1(antiperiodic=True)`)
    + 3-phase distributed winding + torque-slip curve / L(omega_s) fit -> M, Ll,
    Rr.
 5. **EM<->thermal coupling** — feed solve_planar_eddy / core-loss density into

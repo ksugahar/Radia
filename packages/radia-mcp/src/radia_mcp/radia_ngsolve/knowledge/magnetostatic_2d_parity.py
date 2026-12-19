@@ -63,12 +63,15 @@ FEMM_MATRIX = """\
 API: solve_axi_magnetostatic / solve_axi_eddy / solve_axi_eddy_harmonic /
 solve_axi_magnetostatic_nonlinear in solve.py; inductance_axi / ohmic_loss_axi /
 maxwell_surface_force / maxwell_surface_force_harmonic in force.py.
-Periodic / anti-periodic SECTOR BC (FEMM motor/machine cyclic symmetry):
+Periodic and anti-periodic sector boundary conditions for cyclic symmetry:
 periodic_h1(mesh, order, dirichlet, antiperiodic=False) wraps H1 with
 ngsolve.Periodic -- the mesh must carry the netgen periodic identification (2D
 SplineGeometry slave edge ``copy=master`` with a CCW loop, or OCC
 ``edge.Identify(.., IdentificationType.PERIODIC, trafo)``). antiperiodic=True =
-phase -1 (A_slave=-A_master, half-period sector) -> complex space, take .real.
+phase -1 (A_slave = -A_master) on a real H1 space that supports
+nonlinear Newton assembly with AssembleLinearization. For an imported 2D
+mesh, use identify_rotated_seam_nodes with the two seam boundary labels
+before constructing the NGSolve mesh.
 
 NOTE on the axi FORCED-harmonic eddy: the generic grad-weak-form solve_axi_eddy
 canNOT assemble the complex (nu-stiffness + j w sigma-mass) system -- H1Henrotte's
