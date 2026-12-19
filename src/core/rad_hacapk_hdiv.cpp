@@ -6436,65 +6436,7 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexNearTensor(int kindT, int h
 bool RadHACApKChargeGram::HexQ2Inverse(
     const double* nodes, const double target[3], double reference[3])
 {
-    reference[0] = reference[1] = reference[2] = 0.5;
-    double last_finite[3] = {0.5, 0.5, 0.5};
-    bool valid_jacobian_seen = false;
-    double scale = 0.0;
-    for (int node = 1; node < 27; ++node) {
-        const double dx = nodes[3*node] - nodes[0];
-        const double dy = nodes[3*node + 1] - nodes[1];
-        const double dz = nodes[3*node + 2] - nodes[2];
-        scale = std::max(scale, std::sqrt(dx*dx + dy*dy + dz*dz));
-    }
-    const double tolerance = 2e-11*std::max(scale, 1.0) + 1e-13;
-    for (int iteration = 0; iteration < 20; ++iteration) {
-        double mapped[3], jacobian[3][3];
-        HexQ2Map(nodes, reference, mapped, jacobian);
-        const double residual[3] = {
-            mapped[0]-target[0], mapped[1]-target[1], mapped[2]-target[2]};
-        const double norm = std::sqrt(
-            residual[0]*residual[0] + residual[1]*residual[1]
-            + residual[2]*residual[2]);
-        if (norm <= tolerance)
-            return true;
-        const double determinant =
-            jacobian[0][0]*(jacobian[1][1]*jacobian[2][2]-jacobian[1][2]*jacobian[2][1])
-          - jacobian[0][1]*(jacobian[1][0]*jacobian[2][2]-jacobian[1][2]*jacobian[2][0])
-          + jacobian[0][2]*(jacobian[1][0]*jacobian[2][1]-jacobian[1][1]*jacobian[2][0]);
-        if (!std::isfinite(determinant) || std::abs(determinant) < 1e-18) {
-            if (!valid_jacobian_seen) return false;
-            break;
-        }
-        valid_jacobian_seen = true;
-        const double inverse[3][3] = {
-            {(jacobian[1][1]*jacobian[2][2]-jacobian[1][2]*jacobian[2][1])/determinant,
-             (jacobian[0][2]*jacobian[2][1]-jacobian[0][1]*jacobian[2][2])/determinant,
-             (jacobian[0][1]*jacobian[1][2]-jacobian[0][2]*jacobian[1][1])/determinant},
-            {(jacobian[1][2]*jacobian[2][0]-jacobian[1][0]*jacobian[2][2])/determinant,
-             (jacobian[0][0]*jacobian[2][2]-jacobian[0][2]*jacobian[2][0])/determinant,
-             (jacobian[0][2]*jacobian[1][0]-jacobian[0][0]*jacobian[1][2])/determinant},
-            {(jacobian[1][0]*jacobian[2][1]-jacobian[1][1]*jacobian[2][0])/determinant,
-             (jacobian[0][1]*jacobian[2][0]-jacobian[0][0]*jacobian[2][1])/determinant,
-             (jacobian[0][0]*jacobian[1][1]-jacobian[0][1]*jacobian[1][0])/determinant}};
-        for (int row = 0; row < 3; ++row)
-            reference[row] -= inverse[row][0]*residual[0]
-                            + inverse[row][1]*residual[1]
-                            + inverse[row][2]*residual[2];
-        if (!std::isfinite(reference[0]) || !std::isfinite(reference[1])
-                || !std::isfinite(reference[2])) {
-            std::copy(last_finite, last_finite + 3, reference);
-            break;
-        }
-        std::copy(reference, reference + 3, last_finite);
-    }
-    // A non-self near pair has no singular point inside this source host.
-    // Exact inversion improves the radial anchor but is not required: every
-    // finite in-cube anchor gives the same exact six-cone partition.  Keep the
-    // final finite Newton point rather than rejecting a valid curved element
-    // merely because the exterior target has no reference-space inverse.
-    for (int axis = 0; axis < 3; ++axis)
-        reference[axis] = std::clamp(reference[axis], 0.0, 1.0);
-    return valid_jacobian_seen;
+    return rad_hdiv::HexInverse(nodes, target, reference, HexQ2Map);
 }
 
 bool RadHACApKChargeGram::QuadQ2ClosestReference(
@@ -6812,56 +6754,9 @@ void RadHACApKChargeGram::PhiInnerHexConeFanVec(
 }
 
 bool RadHACApKChargeGram::HexQ2ClosestReference(
-    const double* nd27, const double X[3], double xi[3])
+    const double* nodes, const double target[3], double reference[3])
 {
-    double inverse[3];
-    const bool converged = HexQ2Inverse(nd27, X, inverse);
-    // HexQ2Inverse returns at convergence before its clamp, so a converged exterior target comes back
-    // with an out-of-cube reference point; a converged interior target is the closest point itself.
-    const double slack = 1e-9;
-    if (converged
-            && inverse[0] >= -slack && inverse[0] <= 1.0+slack
-            && inverse[1] >= -slack && inverse[1] <= 1.0+slack
-            && inverse[2] >= -slack && inverse[2] <= 1.0+slack) {
-        for (int k = 0; k < 3; ++k) xi[k] = std::clamp(inverse[k], 0.0, 1.0);
-        return true;
-    }
-    // Exterior (or unresolved) target: the closest point lies on the boundary.  Solve the closest-point
-    // problem on each of the six Q2 faces and keep the nearest; a clamped reference inverse is only the
-    // closest point in the reference metric, which a skewed cell tilts away from the physical one.
-    double best = std::numeric_limits<double>::infinity();
-    bool found = false;
-    for (int fixed_axis = 0; fixed_axis < 3; ++fixed_axis) {
-        const int axis_a = (fixed_axis + 1) % 3;
-        const int axis_b = (fixed_axis + 2) % 3;
-        for (int side = 0; side < 2; ++side) {
-            double nd9[27];
-            for (int iv = 0; iv < 3; ++iv)
-                for (int iu = 0; iu < 3; ++iu) {
-                    int idx[3];
-                    idx[fixed_axis] = 2*side;
-                    idx[axis_a] = iu;
-                    idx[axis_b] = iv;
-                    const double* src = &nd27[3*(idx[0] + 3*idx[1] + 9*idx[2])];
-                    double* dst = &nd9[3*(iu + 3*iv)];
-                    dst[0] = src[0]; dst[1] = src[1]; dst[2] = src[2];
-                }
-            double uv[2] = {0.5, 0.5};
-            if (!QuadQ2ClosestReference(nd9, X, uv)) continue;
-            double mapped[3];
-            QuadQ2MapX(nd9, uv, mapped);
-            const double dx = mapped[0]-X[0], dy = mapped[1]-X[1], dz = mapped[2]-X[2];
-            const double d2 = dx*dx + dy*dy + dz*dz;
-            if (std::isfinite(d2) && d2 < best) {
-                best = d2;
-                found = true;
-                xi[fixed_axis] = (double)side;
-                xi[axis_a] = uv[0];
-                xi[axis_b] = uv[1];
-            }
-        }
-    }
-    return found;
+    return rad_hdiv::HexClosestReference(nodes, target, reference, HexQ2Map, QuadQ2MapX, QuadQ2Map);
 }
 
 std::vector<double> RadHACApKChargeGram::QuadBlockHexCompositeProduct(

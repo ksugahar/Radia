@@ -214,6 +214,125 @@ RAD_HDIV_QUADRATURE_HD inline bool QuadClosestReference(
     return true;
 }
 
+template<class Map>
+RAD_HDIV_QUADRATURE_HD inline bool HexInverse(
+    const double* nodes, const double target[3], double reference[3], Map map)
+{
+    reference[0] = reference[1] = reference[2] = 0.5;
+    double last_finite[3] = {0.5, 0.5, 0.5};
+    bool valid_jacobian_seen = false;
+    double scale = 0.0;
+    for (int node = 1; node < 27; ++node) {
+        const double dx = nodes[3*node] - nodes[0];
+        const double dy = nodes[3*node + 1] - nodes[1];
+        const double dz = nodes[3*node + 2] - nodes[2];
+        scale = ReferenceMax(scale, std::sqrt(dx*dx + dy*dy + dz*dz));
+    }
+    const double tolerance = 2e-11*ReferenceMax(scale, 1.0) + 1e-13;
+    for (int iteration = 0; iteration < 20; ++iteration) {
+        double mapped[3], jacobian[3][3];
+        map(nodes, reference, mapped, jacobian);
+        const double residual[3] = {
+            mapped[0]-target[0], mapped[1]-target[1], mapped[2]-target[2]};
+        const double norm = std::sqrt(
+            residual[0]*residual[0] + residual[1]*residual[1]
+            + residual[2]*residual[2]);
+        if (norm <= tolerance)
+            return true;
+        const double determinant =
+            jacobian[0][0]*(jacobian[1][1]*jacobian[2][2]-jacobian[1][2]*jacobian[2][1])
+          - jacobian[0][1]*(jacobian[1][0]*jacobian[2][2]-jacobian[1][2]*jacobian[2][0])
+          + jacobian[0][2]*(jacobian[1][0]*jacobian[2][1]-jacobian[1][1]*jacobian[2][0]);
+        if (!ReferenceFinite(determinant) || std::fabs(determinant) < 1e-18) {
+            if (!valid_jacobian_seen) return false;
+            break;
+        }
+        valid_jacobian_seen = true;
+        const double inverse[3][3] = {
+            {(jacobian[1][1]*jacobian[2][2]-jacobian[1][2]*jacobian[2][1])/determinant,
+             (jacobian[0][2]*jacobian[2][1]-jacobian[0][1]*jacobian[2][2])/determinant,
+             (jacobian[0][1]*jacobian[1][2]-jacobian[0][2]*jacobian[1][1])/determinant},
+            {(jacobian[1][2]*jacobian[2][0]-jacobian[1][0]*jacobian[2][2])/determinant,
+             (jacobian[0][0]*jacobian[2][2]-jacobian[0][2]*jacobian[2][0])/determinant,
+             (jacobian[0][2]*jacobian[1][0]-jacobian[0][0]*jacobian[1][2])/determinant},
+            {(jacobian[1][0]*jacobian[2][1]-jacobian[1][1]*jacobian[2][0])/determinant,
+             (jacobian[0][1]*jacobian[2][0]-jacobian[0][0]*jacobian[2][1])/determinant,
+             (jacobian[0][0]*jacobian[1][1]-jacobian[0][1]*jacobian[1][0])/determinant}};
+        for (int row = 0; row < 3; ++row)
+            reference[row] -= inverse[row][0]*residual[0]
+                            + inverse[row][1]*residual[1]
+                            + inverse[row][2]*residual[2];
+        if (!ReferenceFinite(reference[0]) || !ReferenceFinite(reference[1])
+                || !ReferenceFinite(reference[2])) {
+            for (int k = 0; k < 3; ++k) reference[k] = last_finite[k];
+            break;
+        }
+        for (int k = 0; k < 3; ++k) last_finite[k] = reference[k];
+    }
+    // A non-self near pair has no singular point inside this source host.
+    // Exact inversion improves the radial anchor but is not required: every
+    // finite in-cube anchor gives the same exact six-cone partition.  Keep the
+    // final finite Newton point rather than rejecting a valid curved element
+    // merely because the exterior target has no reference-space inverse.
+    for (int axis = 0; axis < 3; ++axis)
+        reference[axis] = ClampReference(reference[axis]);
+    return valid_jacobian_seen;
+}
+
+template<class HexMap, class QuadMapPoint, class QuadMapTangent>
+RAD_HDIV_QUADRATURE_HD inline bool HexClosestReference(
+    const double* nd27, const double X[3], double xi[3], HexMap hexMap, QuadMapPoint quadMapPoint, QuadMapTangent quadMapTangent)
+{
+    double inverse[3];
+    const bool converged = HexInverse(nd27, X, inverse, hexMap);
+    // HexQ2Inverse returns at convergence before its clamp, so a converged exterior target comes back
+    // with an out-of-cube reference point; a converged interior target is the closest point itself.
+    const double slack = 1e-9;
+    if (converged
+            && inverse[0] >= -slack && inverse[0] <= 1.0+slack
+            && inverse[1] >= -slack && inverse[1] <= 1.0+slack
+            && inverse[2] >= -slack && inverse[2] <= 1.0+slack) {
+        for (int k = 0; k < 3; ++k) xi[k] = ClampReference(inverse[k]);
+        return true;
+    }
+    // Exterior (or unresolved) target: the closest point lies on the boundary.  Solve the closest-point
+    // problem on each of the six Q2 faces and keep the nearest; a clamped reference inverse is only the
+    // closest point in the reference metric, which a skewed cell tilts away from the physical one.
+    double best = 0.0;
+    bool found = false;
+    for (int fixed_axis = 0; fixed_axis < 3; ++fixed_axis) {
+        const int axis_a = (fixed_axis + 1) % 3;
+        const int axis_b = (fixed_axis + 2) % 3;
+        for (int side = 0; side < 2; ++side) {
+            double nd9[27];
+            for (int iv = 0; iv < 3; ++iv)
+                for (int iu = 0; iu < 3; ++iu) {
+                    int idx[3];
+                    idx[fixed_axis] = 2*side;
+                    idx[axis_a] = iu;
+                    idx[axis_b] = iv;
+                    const double* src = &nd27[3*(idx[0] + 3*idx[1] + 9*idx[2])];
+                    double* dst = &nd9[3*(iu + 3*iv)];
+                    dst[0] = src[0]; dst[1] = src[1]; dst[2] = src[2];
+                }
+            double uv[2] = {0.5, 0.5};
+            if (!QuadClosestReference(nd9, X, uv, quadMapPoint, quadMapTangent)) continue;
+            double mapped[3];
+            quadMapPoint(nd9, uv, mapped);
+            const double dx = mapped[0]-X[0], dy = mapped[1]-X[1], dz = mapped[2]-X[2];
+            const double d2 = dx*dx + dy*dy + dz*dz;
+            if (ReferenceFinite(d2) && (!found || d2 < best)) {
+                best = d2;
+                found = true;
+                xi[fixed_axis] = (double)side;
+                xi[axis_a] = uv[0];
+                xi[axis_b] = uv[1];
+            }
+        }
+    }
+    return found;
+}
+
 } // namespace rad_hdiv
 
 #undef RAD_HDIV_QUADRATURE_HD
