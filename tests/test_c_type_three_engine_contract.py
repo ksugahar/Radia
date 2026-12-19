@@ -441,7 +441,7 @@ def test_mesh_family_builder_uses_one_geometric_cubit_sequence():
     assert '("medium", 1.00)' in source
     assert '("fine", 0.80)' in source
     assert '("finer", 0.64)' in source
-    assert 'from build_cubit_meshes import CUBIT_DEFAULT, build' in source
+    assert 'from build_cubit_meshes import build' in source
     assert '"geometric_size_sequence": True' in source
     assert '"element_counts_strictly_increase"' in source
     assert "netgen.occ" not in source
