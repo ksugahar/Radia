@@ -20,15 +20,23 @@ from analytic_sphere_reference import (
 MU0 = 4 * np.pi * 1e-7
 
 
-def solve_case(mesh, order, geometry_order, nonlinear, nonlinear_solver="energy-newton"):
+def solve_case(
+    mesh, order, geometry_order, nonlinear, nonlinear_solver="energy-newton",
+    continuation=1, warmstart="none", preconditioner="auto",
+):
     magnetization = exact_magnetization(nonlinear)
     imposed = np.array([0., 0., H0])
     if nonlinear:
         h = np.r_[0., np.geomspace(0.01, 1e7, 2048)]
         table = np.column_stack((h, MU0 * (h + [saturation(s) for s in h])))
         material = {"bh_table": table.tolist(), "nonlinear_solver": nonlinear_solver}
-        if nonlinear_solver == "forward-newton":
+        if nonlinear_solver in ("forward-newton", "picard-energy"):
             material["preconditioner"] = "mass-riesz"
+        else:
+            material.update(
+                newton_continuation=continuation, newton_warmstart=warmstart,
+                preconditioner=preconditioner,
+            )
     else:
         material = {"mu_r": 1 + CHI}
     with ng.TaskManager():
@@ -72,6 +80,9 @@ def solve_case(mesh, order, geometry_order, nonlinear, nonlinear_solver="energy-
         "iterations": result["iters"], "solver": result["linear_solver"],
         "linear_true_relative_residual": linear_residual,
         "nonlinear_solve_stats": result.get("nonlinear_solve_stats"),
+        "newton_continuation": continuation if nonlinear else None,
+        "newton_warmstart": warmstart if nonlinear else None,
+        "preconditioner": result.get("preconditioner"),
         "setup_s": result["setup_wall_s"], "solve_s": result["solve_wall_s"],
         "total_s": result["total_wall_s_internal"], "volume": volume,
         "mean_M": np.asarray(result["M_avg"]).tolist(), "exact_axial_M": magnetization,
@@ -92,8 +103,11 @@ def main():
     parser.add_argument("--hex-sizes", type=int, nargs="+")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--body-reference", type=Path)
-    parser.add_argument("--nonlinear-solver", choices=("energy-newton", "forward-newton"), default="energy-newton")
+    parser.add_argument("--nonlinear-solver", choices=("energy-newton", "forward-newton", "picard-energy"), default="energy-newton")
     parser.add_argument("--material", choices=("linear", "nonlinear", "both"), default="both")
+    parser.add_argument("--continuation", type=int, default=1)
+    parser.add_argument("--warmstart", choices=("none", "linear", "picard"), default="none")
+    parser.add_argument("--preconditioner", choices=("auto", "jacobi", "mass-riesz"), default="auto")
     args = parser.parse_args()
     ng.SetNumThreads(6)
     record = {
@@ -105,7 +119,8 @@ def main():
         "affinity": "processor group 1, logical CPUs 8-19",
         "topology": "hex" if args.hex_sizes else "tet", "radius": 1, "H0_A_per_m": H0, "chi_linear": CHI, "chi0": CHI0,
         "saturation_law": "arctan", "Ms_A_per_m": MS,
-        "observations": OBSERVATIONS, "cases": [], "failures": [],
+        "observations": OBSERVATIONS, "primary_mesh_sizes": args.hex_sizes or args.sizes,
+        "cases": [], "failures": [],
     }
     if args.resume:
         previous = json.loads(args.output.read_text(encoding="utf-8"))
@@ -118,10 +133,35 @@ def main():
         for row in record["cases"] + [
             failure for failure in record["failures"]
             if failure.get("nonlinear_solver", "energy-newton") == args.nonlinear_solver
+            and failure.get("newton_continuation", 1) == args.continuation
+            and failure.get("newton_warmstart", "none") == args.warmstart
+            and failure.get("preconditioner", "auto") == args.preconditioner
         ]
     }
 
     def write_record():
+        coordinate = (lambda row: row["size"]) if args.hex_sizes else (lambda row: -row["size"])
+        groups = {}
+        for row in record["cases"]:
+            row.pop("observed_orders", None)
+            if "primary_mesh_sizes" in record and row["size"] not in record["primary_mesh_sizes"]:
+                continue
+            key = (row["geometry_order"], row["order"], row["nonlinear"])
+            groups.setdefault(key, []).append(row)
+        for rows in groups.values():
+            rows.sort(key=coordinate)
+            for prior, row in zip(rows, rows[1:]):
+                refinement = (
+                    row["size"] / prior["size"] if args.hex_sizes
+                    else prior["size"] / row["size"]
+                )
+                row["observed_orders"] = {
+                    key: math.log(prior[key] / row[key]) / math.log(refinement)
+                    for key in ("exterior_relative_max", "exterior_relative_rms", "interior_relative_rms")
+                }
+        record["cases"].sort(key=lambda row: (
+            coordinate(row), row["geometry_order"], row["order"], row["nonlinear"],
+        ))
         args.output.write_text(
             json.dumps(record, indent=2, allow_nan=False) + "\n",
             encoding="utf-8", newline="\n",
@@ -142,36 +182,34 @@ def main():
                         continue
                     print(size, geometry_order, order, nonlinear, flush=True)
                     try:
-                        case = solve_case(mesh, order, geometry_order, nonlinear, args.nonlinear_solver)
+                        case = solve_case(
+                            mesh, order, geometry_order, nonlinear,
+                            args.nonlinear_solver, args.continuation,
+                            args.warmstart, args.preconditioner,
+                        )
                     except RuntimeError as error:
                         if not nonlinear or (
                             "tangent CG failed" not in str(error)
                             and "did NOT converge" not in str(error)
                             and "tangent solve exceeded the true residual limit" not in str(error)
+                            and "Static cone tangent failed the true residual bound" not in str(error)
+                            and "forward-newton residual line search exhausted" not in str(error)
+                            and "forward-newton nonlinear iteration limit" not in str(error)
+                            and "forward-newton quadrature and configured geometry masses differ" not in str(error)
                         ):
                             raise
                         record["failures"].append({
                             "size": size, "order": order, "geometry_order": geometry_order,
-                            "nonlinear": nonlinear, "error": str(error), "nonlinear_solver": args.nonlinear_solver,
+                            "nonlinear": nonlinear, "error": str(error),
+                            "nonlinear_solver": args.nonlinear_solver,
+                            "newton_continuation": args.continuation,
+                            "newton_warmstart": args.warmstart,
+                            "preconditioner": args.preconditioner,
                         })
                         write_record()
                         print(type(error).__name__, error, flush=True)
                         continue
                     case["size"] = size
-                    prior = next((
-                        row for row in reversed(record["cases"])
-                        if (row["order"], row["geometry_order"], row["nonlinear"])
-                        == (order, geometry_order, nonlinear)
-                    ), None)
-                    if prior:
-                        refinement = size / prior["size"] if args.hex_sizes else prior["size"] / size
-                        case["observed_orders"] = {
-                            key: math.log(prior[key] / case[key]) / math.log(refinement)
-                            for key in (
-                                "exterior_relative_max", "exterior_relative_rms",
-                                "interior_relative_rms",
-                            )
-                        }
                     record["cases"].append(case)
                     write_record()
 
@@ -208,7 +246,7 @@ def main():
                     "mean_M_relative_difference": float(relative_m),
                 })
         record["finest_route_comparison"] = comparisons
-        write_record()
+    write_record()
 
 if __name__ == "__main__":
     main()

@@ -48,3 +48,18 @@ order 2 to the production HDiv Piola transformation.
 The nonlinear solver receives a sampled table of the analytic law, with
 2048 logarithmically spaced positive H samples from 0.01 to $10^7$ A/m,
 plus the origin. The scalar oracle uses the continuous expression.
+
+## Recorded study
+
+The body-fitted comparison uses maximum element sizes 0.4, 0.32, and 0.25.
+The JSON retains the attempted 0.6 and 0.5 levels and their solver failures.
+At the finer levels, the generator's forward-Newton mode recovered the
+reported nonlinear cases after the energy-Newton tangent checks failed.
+The recorded convergence orders use the three completed refinement levels.
+
+For a new body-fitted run, pass the wheel SHA-256 and its Radia source SHA
+to `bench_analytic_sphere.py`, with `--sizes 0.4 0.32 0.25`. Retry failed
+nonlinear cases with `--resume --material nonlinear --nonlinear-solver
+forward-newton`. The mapped recipe uses `--hex-sizes 1 2 3` and
+`--body-reference` pointing to the completed body-fitted JSON. The records
+contain both geometry orders and both HDiv orders on each route.
