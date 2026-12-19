@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Retire duplicate modeling tools and focus build123d usage guidance on CAE handoff.
+
 - Remove `cadquery_to_cubit_hex` and the `cadquery` install extra.
 
 - Use nanocct for OCCT operations and require build123d 0.15 or later.

@@ -65,7 +65,7 @@ that work and adds what upstream does not have:
 - FDM print rules with bridges and exact face normals: build123d_print_check
 - FEM preparation: build123d_defeature, build123d_heal
 - JSON plans that execute no code, for shape optimization: build123d_build_plan
-- STEP -> Cubit meshing and previews: build123d_to_cubit_hex, preview_*
+- STEP -> Cubit meshing and previews: build123d_to_cubit_hex, preview_shape_in_cubit
 - PNG pictures through Gmsh (the lab's renderer, no VTK): build123d_render_png
 - volume / mass crosschecks and CAD -> solver handoff records.
 
@@ -126,10 +126,10 @@ _B3D_ERROR_HEURISTICS: list[tuple[str, str]] = [
     ("must define build(params)", "Wrap the code: def build(params): ... return part. params may be empty."),
     ("nameerror",                "Undefined name — check imports. build123d exposes everything via `from build123d import *` (already prepended)."),
     ("attributeerror",           "Wrong object type. Use `build123d_lookup(query=...)` to find the right method."),
-    ("typeerror",                "Argument type mismatch. Consult `build123d_usage(topic='api')` or `build123d_web_docs(query='<symbol>')`."),
+    ("typeerror",                "Argument type mismatch. Consult the upstream build123d-mcp modeling skills."),
     ("brep_api_makeshape failed", "OCCT builder failed — likely degenerate geometry (zero-length edge, self-intersection). Simplify inputs."),
     ("standard_constructionerror","Degenerate construction (radius 0, collinear points, ...). Check numeric inputs."),
-    ("no such mode",             "Mode builder wrong (BuildPart vs BuildSketch vs BuildLine). See `build123d_usage(topic='builders')`."),
+    ("no such mode",             "Mode builder wrong (BuildPart vs BuildSketch vs BuildLine). See the upstream build123d-mcp modeling skills."),
     ("plane",                    "Plane/workplane mismatch. Use `Plane.XY` / `Plane.XZ` explicitly or pass `Location`."),
     ("fillet",                   "Fillet radius too large vs adjacent edge. Reduce radius or pick fewer edges."),
     ("chamfer",                  "Chamfer length too large. Reduce or pick non-adjacent edges."),
@@ -154,33 +154,11 @@ def _build123d_failure_hint(tb: str) -> str:
 
 @mcp.tool()
 def build123d_usage(topic: str = "overview") -> str:
-    """
-    Get build123d CAD modeling documentation for CAE workflows.
+    """Get build123d guidance for CAE preparation and solver handoff.
 
-    build123d is a Python-native parametric CAD library on the OCCT kernel.
-    This server focuses on CAE (FEM/BEM) geometry creation, not 3D printing.
-
-    Args:
-        topic: Documentation topic. Options:
-            "overview"        - What build123d is, CAE pipeline, safe subset
-            "parametric_library" - Tested ops (wedge/tube/racetrack/arrays/mirror/assembly) + EM
-                                archetypes (Halbach ring, C-core, magnets, solenoid): modeling.py + archetypes.py
-            "lab_policy"      - Role split vs Cubit (tet vs hex), translation guidance
-            "cubit_rosetta"   - Cubit `.jou` verb ↔ build123d mapping table
-            "primitives_3d"   - Box, Cylinder, Cone, Sphere, Torus, Wedge + boolean
-            "primitives_2d"   - Circle, Rectangle, Polygon, etc. (sketch objects)
-            "operations"      - extrude, revolve, sweep, loft, fillet, mirror, split
-            "curves"          - Line, Polyline, Spline, Arc types, Helix, Bezier
-            "export_import"   - STEP, BREP, STL, glTF, SVG + CAE pipeline examples
-            "topology"        - faces/edges/vertices queries, labels, selectors
-            "cae_guidelines"  - Clean geometry rules, quality checks, label conventions
-            "examples"        - IH coil, E-core transformer, dipole yoke, parametric
-            "examples_intro"  - 36 introductory examples (Box/Cylinder -> loft/revolve/sweep)
-            "examples_gallery"- 21 gallery examples (Benchy, Heat Exchanger, Vase, ...)
-            "examples_lab_patterns" - Lab-specific: IH/Halbach/dipole/PEEC/maglev archetypes
-            "coil_modeling"   - PEEC filament extraction from CAD
-            "rebuild_from_reference_step" - Rebuild a reference STEP: surface data, profiles, labels, diff
-            "all"             - Complete documentation
+    Topics include cae_guidelines, coil_modeling, export_import,
+    assemblies_and_compounds (STEP labels), and lab_policy. Use all for
+    the complete CAE guide and upstream build123d-mcp skills for modeling.
     """
     return get_build123d_documentation(topic)
 
@@ -1547,123 +1525,6 @@ def section_along_path(
     return _dumps({"status": "ok", "summary": summary, "segments": segments}, indent=2)
 
 
-@mcp.tool()
-def generate_helix_coil(
-    radius: float = 50.0,
-    pitch: float = 10.0,
-    n_turns: float = 5.0,
-    w_start: float = 4.0,
-    h_start: float = 4.0,
-    w_end: float = 4.0,
-    h_end: float = 4.0,
-    sections_per_turn: int = 12,
-    export_dir: str = "",
-    label: str = "helix_coil",
-) -> str:
-    """
-    Generate a helical coil with optional cross-section taper.
-
-    Creates a solid coil by lofting rectangular cross-sections along a
-    helix path.  Cross-section dimensions interpolate linearly from
-    (w_start, h_start) at the bottom to (w_end, h_end) at the top.
-
-    All dimensions are in the CAD working units (typically mm).
-
-    For PEEC filament extraction, use section_along_path() on the
-    exported file with the helix centerline path.
-
-    Args:
-        radius: Helix radius (center of wire to axis).
-        pitch: Axial advance per turn.
-        n_turns: Number of turns (can be fractional).
-        w_start: Cross-section width at bottom.
-        h_start: Cross-section height at bottom.
-        w_end: Cross-section width at top.
-        h_end: Cross-section height at top.
-        sections_per_turn: Loft sections per turn (12 = 30 deg each).
-        export_dir: Directory for STEP export (empty = no export).
-        label: Name for the solid and export filename.
-
-    Returns:
-        JSON with geometry info (volume, area, bbox) and the helix
-        path as a list of [x, y, z] points (for section_along_path).
-    """
-    import math
-    from build123d import (BuildSketch, Rectangle, Plane, Vector, loft,
-                           export_step)
-
-    n_sec = int(n_turns * sections_per_turn) + 1
-    height = pitch * n_turns
-    sketches = []
-    path_pts = []
-
-    for i in range(n_sec):
-        t = i / (n_sec - 1) if n_sec > 1 else 0
-        angle = 2 * math.pi * n_turns * t
-        z = height * t
-        cx = radius * math.cos(angle)
-        cy = radius * math.sin(angle)
-        w = w_start + (w_end - w_start) * t
-        h = h_start + (h_end - h_start) * t
-
-        dx = -radius * math.sin(angle) * 2 * math.pi * n_turns
-        dy = radius * math.cos(angle) * 2 * math.pi * n_turns
-        dz = height
-        norm = math.sqrt(dx**2 + dy**2 + dz**2)
-        tangent = (dx / norm, dy / norm, dz / norm)
-
-        # Cross-section perpendicular to helix tangent
-        x_dir_raw = (tangent[1], -tangent[0], 0)
-        x_norm = math.sqrt(x_dir_raw[0]**2 + x_dir_raw[1]**2)
-        if x_norm < 1e-10:
-            x_dir_raw = (1, 0, 0)
-            x_norm = 1.0
-        x_dir = (x_dir_raw[0] / x_norm, x_dir_raw[1] / x_norm, 0)
-
-        plane = Plane(origin=(cx, cy, z), x_dir=x_dir, z_dir=tangent)
-        with BuildSketch(plane) as sk:
-            Rectangle(w, h)
-        sketches.append(sk.sketch)
-        path_pts.append([round(cx, 6), round(cy, 6), round(z, 6)])
-
-    coil = loft(sketches)
-    coil.label = label
-
-    info = {
-        "status": "ok",
-        "label": label,
-        "n_turns": n_turns,
-        "radius": radius,
-        "pitch": pitch,
-        "cross_section_start": [w_start, h_start],
-        "cross_section_end": [w_end, h_end],
-        "is_valid": coil.is_valid,
-        "volume": round(coil.volume, 4),
-        "face_count": len(coil.faces()),
-        "edge_count": len(coil.edges()),
-    }
-
-    try:
-        bb = coil.bounding_box()
-        info["bounding_box"] = {
-            "min": [round(bb.min.X, 4), round(bb.min.Y, 4), round(bb.min.Z, 4)],
-            "max": [round(bb.max.X, 4), round(bb.max.Y, 4), round(bb.max.Z, 4)],
-        }
-    except Exception:
-        pass
-
-    info["path_points"] = path_pts
-
-    if export_dir:
-        export_path = Path(export_dir)
-        export_path.mkdir(parents=True, exist_ok=True)
-        fpath = export_path / f"{label}.step"
-        export_step(coil, str(fpath))
-        info["exported"] = str(fpath)
-
-    return _dumps(info, indent=2)
-
-
 # ============================================================
 # MCP Prompts
 # ============================================================
@@ -1679,13 +1540,13 @@ def new_cae_geometry(geometry_type: str = "ih_coil") -> str:
         "(cylindrical_magnet/block_magnet, halbach_ring, pole_tip, c_core, multipole_yoke, h_dipole,\n"
         "solenoid, helmholtz_pair, cos_theta_dipole, magnetization_map).  Prefer these over hand-rolled\n"
         "geometry; fall back to primitives + boolean only for shapes they don't cover.\n\n"
-        "Use build123d_usage tool for API reference.\n\n"
+        "Use upstream build123d-mcp for the modeling API.\n\n"
         "Workflow:\n"
-        "1. Compose from the parametric_library, or primitives + boolean (build123d_usage('primitives_3d'))\n"
-        "2. Assign labels for material regions on the Compound's CHILDREN (build123d_usage('topology'))\n"
+        "1. Compose from the parametric_library, or primitives + boolean\n"
+        "2. Assign labels for material regions on the Compound's CHILDREN (build123d_usage('assemblies_and_compounds'))\n"
         "3. Validate: check is_valid, min edge length (build123d_usage('cae_guidelines'))\n"
         "4. Export BREP (for Netgen) or STEP (for Cubit)\n"
-        "5. Use execute_build123d tool to run and validate\n\n"
+        "5. Use upstream execute and validate to build and check the shape\n\n"
     )
 
     geo = geometry_type.strip().lower()
@@ -1696,7 +1557,7 @@ def new_cae_geometry(geometry_type: str = "ih_coil") -> str:
             "- Cylindrical workpiece (steel) + surrounding coil (copper)\n"
             "- Air domain enclosing both\n"
             "- Label: 'workpiece', 'coil', 'air'\n"
-            "- See build123d_usage('examples') for complete code\n"
+            "- See build123d_usage('examples_lab_patterns') for complete code\n"
         )
     elif geo in ("transformer", "e_core", "ecore"):
         base += (
@@ -1743,139 +1604,10 @@ def new_cae_geometry(geometry_type: str = "ih_coil") -> str:
             f"Custom geometry type: {geometry_type}\n"
             "- Start with build123d_usage('overview') for CAE-safe subset\n"
             "- Use primitives + boolean for clean geometry\n"
-            "- Validate with execute_build123d before meshing\n"
+            "- Validate with upstream build123d-mcp before meshing\n"
         )
 
     return base
-
-
-# ============================================================
-# Convenience tools — common shapes routed straight to Cubit
-# ============================================================
-#
-# 2026-04-19: `preview_shape_in_cubit` already handles the build123d →
-# STEP → Cubit pipeline, but writing the build123d script every time
-# for simple shapes (text, extrude, boolean) is noisy for the LLM /
-# user.  These helpers produce the script internally and delegate.
-
-def _hand_to_cubit(part_script: str, label: str) -> str:
-    """Internal: run a build123d snippet, export STEP, send to Cubit.
-
-    Reuses the full `preview_shape_in_cubit` path. Returns its JSON
-    verbatim so callers can forward directly.
-    """
-    return preview_shape_in_cubit(script=part_script, label=label)
-
-
-@mcp.tool()
-def preview_text(text: str, font_size: float = 30.0,
-                 thickness: float = 5.0,
-                 font: str = "") -> str:
-    """Generate 3D extruded text and send it to the live Cubit viewer.
-
-    Builds a build123d `Text` sketch at `font_size`, extrudes by
-    `thickness`, exports STEP, and delegates to Cubit. Each letter
-    becomes its own prismatic volume — ideal for demonstrating hex
-    meshing via `scheme auto` / `scheme sweep`.
-
-    Args:
-        text: the string to render. ASCII works reliably; Unicode depends
-            on the font.
-        font_size: text height (build123d units, typically mm).
-        thickness: extrusion depth along Z.
-        font: optional font family name (e.g., "Arial", "Times New Roman").
-            Empty uses build123d's platform default.
-
-    Returns the same JSON shape as `preview_shape_in_cubit`.
-    """
-    safe = text.replace("\\", "\\\\").replace('"', '\\"')
-    font_line = f', font="{font}"' if font else ""
-    # Expose the resulting Shape as a top-level name so preview_shape_in_cubit's
-    # namespace scan ("isinstance(obj, Shape)") picks it up.
-    script = (
-        "with BuildPart() as _bp:\n"
-        "    with BuildSketch():\n"
-        f'        Text("{safe}", font_size={float(font_size)}{font_line}, '
-        "align=(Align.CENTER, Align.CENTER))\n"
-        f"    extrude(amount={float(thickness)})\n"
-        "part = _bp.part\n"
-    )
-    return _hand_to_cubit(script, label=f"text_{safe[:16].replace(' ', '_')}")
-
-
-@mcp.tool()
-def preview_extrude(sketch_code: str, amount: float = 10.0,
-                    label: str = "extrude") -> str:
-    """Extrude a build123d sketch by `amount` and show in Cubit.
-
-    You provide just the sketch body (the code that goes inside a
-    `with BuildSketch():` block), this tool wraps it with BuildPart /
-    BuildSketch / extrude and sends the result through.
-
-    Args:
-        sketch_code: lines placed inside `with BuildSketch():`. E.g.,
-            "Circle(radius=5); Rectangle(10,5)".
-        amount: extrusion depth (build123d units).
-        label: name attached to the shape.
-
-    Example:
-        preview_extrude("Rectangle(20, 10); fillet=Rectangle(2, 2)",
-                        amount=5.0)
-    """
-    # Indent user body inside the with-block.
-    body_lines = sketch_code.splitlines() or [sketch_code]
-    indented = "\n".join("        " + line.strip() if line.strip() else ""
-                         for line in body_lines)
-    script = (
-        "with BuildPart() as _bp:\n"
-        "    with BuildSketch():\n"
-        f"{indented}\n"
-        f"    extrude(amount={float(amount)})\n"
-        "part = _bp.part\n"
-    )
-    return _hand_to_cubit(script, label=label)
-
-
-@mcp.tool()
-def preview_boolean(op: str, a_script: str, b_script: str,
-                    label: str = "boolean") -> str:
-    """Perform a boolean (union/subtract/intersect) of two build123d
-    snippets and send the result to Cubit.
-
-    Args:
-        op: "union" / "subtract" / "intersect".
-        a_script: build123d code producing the first part (must assign
-            to `a`).  E.g., "a = Box(10, 10, 10)".
-        b_script: same for second part, assigning to `b`.
-        label: name attached to the shape.
-
-    Example:
-        preview_boolean(
-            "subtract",
-            "a = Box(20, 20, 20)",
-            "b = Cylinder(radius=5, height=25)",
-        )
-    """
-    op_map = {
-        "union": "+",
-        "subtract": "-",
-        "minus": "-",
-        "intersect": "&",
-        "intersection": "&",
-    }
-    sym = op_map.get(op.strip().lower())
-    if sym is None:
-        return _dumps({
-            "status": "error",
-            "stage": "op",
-            "error": f"unknown op {op!r}; use union / subtract / intersect",
-        })
-    script = (
-        f"{a_script.strip()}\n"
-        f"{b_script.strip()}\n"
-        f"part = a {sym} b\n"
-    )
-    return _hand_to_cubit(script, label=label)
 
 
 # ============================================================
@@ -2309,6 +2041,9 @@ def _labeled_solids(shape, *, inherit_assembly_label: bool = True):
 async def build123d_print_check(path: str, limits: dict[str, float] | None = None) -> str:
     """Check a local STEP for FDM 3D printing with +Z up and no support material.
 
+    Use upstream analyze_printability for general printability. This check
+    covers bridge spans and uses exact face normals for overhangs.
+
     Rules (mm): wall 1.2, gap 0.4 and hole diameter 2 minimum; unsupported
     faces at most overhang_deg 45 from vertical unless they bridge at most 10;
     size at most 200 per axis; no floating part and no closed cavity.
@@ -2538,8 +2273,7 @@ _WRITING_TOOLS = {
     # Write STEP/preview files and/or spawn a Cubit batch process;
     # no persistent live state is mutated.
     "build123d_to_cubit_hex",
-    "preview_shape_in_cubit", "preview_text", "preview_extrude",
-    "preview_boolean", "section_along_path", "generate_helix_coil",
+    "preview_shape_in_cubit", "section_along_path",
     "build123d_heal",
     # Writes a STEP folder and a PNG next to png_out (gmsh subprocess).
     "build123d_render_png",
@@ -2619,22 +2353,9 @@ def main():
             assert abs(data["volume"] - 6000.0) < 1, (
                 f"Volume wrong: {data['volume']}")
 
-            # Test generate_helix_coil
-            result = generate_helix_coil(radius=30, pitch=8, n_turns=2,
-                                         w_start=3, h_start=3,
-                                         w_end=2, h_end=2,
-                                         sections_per_turn=8)
-            data = _json.loads(result)
-            print(f"  generate_helix_coil: volume={data.get('volume')}, "
-                  f"path_pts={len(data.get('path_points', []))}")
-            assert data["status"] == "ok", (
-                f"generate_helix_coil failed: {data}")
-            assert data["is_valid"], "Helix coil should be valid"
-            assert data["volume"] > 0, "Volume should be positive"
-            assert len(data["path_points"]) > 10, "Path should have points"
         else:
             print("  build123d library not installed — "
-                  "skipping execute/generate tests (install "
+                  "skipping execution tests (install "
                   "`radia-mcp[build123d]` for full coverage)")
 
         # Test prompt (no build123d dep)
