@@ -1,7 +1,7 @@
 #pragma once
 
 #include <cmath>
-#include <limits>
+#include <cfloat>
 
 #ifdef __CUDACC__
 #define RAD_HDIV_QUADRATURE_HD __host__ __device__
@@ -76,6 +76,11 @@ RAD_HDIV_QUADRATURE_HD inline double ReferenceMax(double a, double b)
     return a < b ? b : a;
 }
 
+RAD_HDIV_QUADRATURE_HD inline bool ReferenceFinite(double value)
+{
+    return value >= -DBL_MAX && value <= DBL_MAX;
+}
+
 template<class MapPoint, class MapTangent>
 RAD_HDIV_QUADRATURE_HD inline bool QuadClosestReference(
     const double* nodes, const double target[3], double reference[2], MapPoint mapPoint, MapTangent mapTangent)
@@ -88,19 +93,19 @@ RAD_HDIV_QUADRATURE_HD inline bool QuadClosestReference(
         const double dz = mapped[2]-target[2];
         return dx*dx + dy*dy + dz*dz;
     };
-    double best_distance = std::numeric_limits<double>::infinity();
+    double best_distance = HUGE_VAL;
     for (int iv = 0; iv <= 4; ++iv) {
         for (int iu = 0; iu <= 4; ++iu) {
             const double candidate[2] = {0.25*iu, 0.25*iv};
             const double distance = squared_distance(candidate);
-            if (std::isfinite(distance) && distance < best_distance) {
+            if (ReferenceFinite(distance) && distance < best_distance) {
                 best_distance = distance;
                 reference[0] = candidate[0];
                 reference[1] = candidate[1];
             }
         }
     }
-    if (!std::isfinite(best_distance)) return false;
+    if (!ReferenceFinite(best_distance)) return false;
 
     for (int iteration = 0; iteration < 40; ++iteration) {
         double mapped[3], tangent[3][2];
@@ -126,7 +131,7 @@ RAD_HDIV_QUADRATURE_HD inline bool QuadClosestReference(
                           + tangent[1][1]*residual[1]
                           + tangent[2][1]*residual[2];
         const double determinant = normal00*normal11-normal01*normal01;
-        if (!std::isfinite(determinant) || determinant <= 1e-30) return false;
+        if (!ReferenceFinite(determinant) || determinant <= 1e-30) return false;
         double delta0 = (normal11*rhs0-normal01*rhs1)/determinant;
         double delta1 = (normal00*rhs1-normal01*rhs0)/determinant;
         // At an active bound, solve the tangential normal equation. Clipping
@@ -154,7 +159,7 @@ RAD_HDIV_QUADRATURE_HD inline bool QuadClosestReference(
             const double step1 = trial[1]-reference[1];
             if (std::sqrt(step0*step0+step1*step1) <= 2e-12) return true;
             const double trial_distance = squared_distance(trial);
-            if (std::isfinite(trial_distance) && trial_distance <=
+            if (ReferenceFinite(trial_distance) && trial_distance <=
                     current_distance + 1e-15*ReferenceMax(current_distance, 1e-30)) {
                 reference[0] = trial[0];
                 reference[1] = trial[1];
@@ -180,7 +185,7 @@ RAD_HDIV_QUADRATURE_HD inline bool QuadClosestReference(
                 const double step1 = trial[1]-reference[1];
                 if (std::sqrt(step0*step0+step1*step1) <= 2e-12) return true;
                 const double trial_distance = squared_distance(trial);
-                if (std::isfinite(trial_distance) && trial_distance <=
+                if (ReferenceFinite(trial_distance) && trial_distance <=
                         current_distance + 1e-15*ReferenceMax(current_distance, 1e-30)) {
                     reference[0] = trial[0];
                     reference[1] = trial[1];
