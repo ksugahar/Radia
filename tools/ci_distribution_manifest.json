@@ -1353,7 +1353,8 @@
       "pattern": "src/core/rad_hdiv_quadrature.h",
       "owners": [
         "radia",
-        "radia-gpu"
+        "radia-gpu",
+        "radia-simulink"
       ],
       "reason": {
         "kind": "shared_abi",
@@ -1365,7 +1366,8 @@
       "pattern": "src/core/rad_planar_energy.h",
       "owners": [
         "radia",
-        "radia-gpu"
+        "radia-gpu",
+        "radia-simulink"
       ],
       "reason": {
         "kind": "shared_abi",
@@ -1377,7 +1379,8 @@
       "pattern": "src/core/rad_hdiv_inverse_material.h",
       "owners": [
         "radia",
-        "radia-gpu"
+        "radia-gpu",
+        "radia-simulink"
       ],
       "reason": {
         "kind": "shared_abi",
