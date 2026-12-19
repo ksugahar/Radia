@@ -31,12 +31,9 @@ __global__ void flatFieldPolynomials(FlatDevice d,std::size_t cellCount,std::siz
 }
 
 __device__ inline double flatSurfaceCharge(const double* v, const double* p, const double* point) {
-    double x[3];
-    for (int k=0; k<3; ++k)
-        x[k]=point[k]-(v[k]+v[3+k]+v[6+k])/3.0;
-    return p[0]+p[1]*x[2]+p[2]*x[1]+p[3]*x[0]
-        +p[4]*x[2]*x[2]+p[5]*x[1]*x[2]+p[6]*x[1]*x[1]
-        +p[7]*x[0]*x[2]+p[8]*x[0]*x[1]+p[9]*x[0]*x[0];
+    double center[3];
+    for (int k=0; k<3; ++k)center[k]=(v[k]+v[3+k]+v[6+k])/3.0;
+    return rad_hdiv_cuda::PackedTrianglePolynomialCharge(p,center,point);
 }
 
 struct TetFieldSurfaces {

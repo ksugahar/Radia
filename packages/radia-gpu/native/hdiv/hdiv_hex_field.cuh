@@ -40,82 +40,12 @@ __global__ void hexFieldPolynomials(HexDevice d,const double* charges,double* po
         if(!hexMonomialCoeff(lin,scaleInv,cell,hexExponent(d,g,l),mode)){atomicExch(invalid,1);return;}
         const double q=charges[d.first[g]+l];for(int i=0;i<ncoeff;++i)out[i]+=q*mode[i];}
 }
-__device__ inline bool sameFieldVertex(const double* a,const double* b) {
-    return a[0]==b[0] && a[1]==b[1] && a[2]==b[2];
-}
-
-// This scan runs only on a boundary hit. The three samples determine the
-// quadratic trace and its Bernstein controls, as in the CPU evaluator.
 template<class Surfaces>
 __device__ inline bool fieldBoundaryCancels(const Surfaces& surfaces,
-    std::size_t source,const double* r,
-    unsigned edges,const double* normal) {
-    using namespace rad_hdiv_cuda;
-    constexpr double tolerance=0x1p-47;
-    double scale=0;
-    for (std::size_t g=0; g<surfaces.count; ++g) {
-        double v[9];
-        surfaces.vertices(g,v);
-        for (int e=0; e<3; ++e) {
-            const double* a=v+3*e;
-            const double* b=v+3*((e+1)%3);
-            double middle[3];
-            for (int k=0;k<3;++k) middle[k]=a[k]+0.5*(b[k]-a[k]);
-            const double left=surfaces.charge(g,v,a), right=surfaces.charge(g,v,b);
-            const double control=2*surfaces.charge(g,v,middle)-0.5*(left+right);
-            scale=fmax(scale,fmax(fabs(left),fabs(control)));
-        }
-    }
-    const double floor=tolerance*scale;
-    double v[9];
-    surfaces.vertices(source,v);
-    for (int edge=0; edge<3; ++edge) {
-        if (!(edges&(1u<<edge))) continue;
-        const double* a=v+3*edge;
-        const double* b=v+3*((edge+1)%3);
-        double middle[3],side[3],inward[3];
-        for (int k=0;k<3;++k) {
-            side[k]=b[k]-a[k];
-            middle[k]=a[k]+0.5*side[k];
-        }
-        const double* samples[]={a,middle,b};
-        double trace[3];
-        for (int i=0;i<3;++i) trace[i]=surfaces.charge(source,v,samples[i]);
-        if (fabs(trace[0])<=floor && fabs(trace[1])<=floor && fabs(trace[2])<=floor) continue;
-        v3cross(normal,side,inward);
-        bool matched=false;
-        for (std::size_t g=0; g<surfaces.count; ++g) {
-            if (g==source) continue;
-            double neighbor[9];
-            surfaces.vertices(g,neighbor);
-            for (int other=0;other<3;++other) {
-                const double* c=neighbor+3*other;
-                const double* e=neighbor+3*((other+1)%3);
-                if (!(sameFieldVertex(a,c)&&sameFieldVertex(b,e))
-                    && !(sameFieldVertex(a,e)&&sameFieldVertex(b,c))) continue;
-                double vertices[3][3],point[3],otherNormal[3],opposite[3];
-                for (int k=0;k<3;++k) {
-                    const double center=surfaces.center(g,neighbor,k);
-                    point[k]=r[k]-center;
-                    opposite[k]=neighbor[3*((other+2)%3)+k]-a[k];
-                    for (int i=0;i<3;++i) vertices[i][k]=neighbor[3*i+k]-center;
-                }
-                if (!(TriangleBoundaryEdges(vertices,point,otherNormal)&(1u<<other))) continue;
-                double cross[3];
-                v3cross(normal,otherNormal,cross);
-                if (v3nrm(cross)>tolerance || v3dot(opposite,inward)>=0.0) continue;
-                if (matched) return false;
-                for (int i=0;i<3;++i)
-                    if (fabs(trace[i]-surfaces.charge(g,neighbor,samples[i]))>floor)
-                        return false;
-                matched=true;
-            }
-        }
-        if (!matched) return false;
-    }
-    return true;
+    std::size_t source,const double* r,unsigned edges,const double* normal) {
+    return rad_hdiv_cuda::TriangleBoundaryCancels(
+        surfaces,source,r,edges,normal,rad_hdiv_cuda::TriangleChargeFloor(surfaces));
 }
-
 
 struct HexFieldSurfaces {
     const HexDevice& device;
@@ -136,9 +66,7 @@ struct HexFieldSurfaces {
         const int face=host(g);
         const double* p=poly+84*std::size_t(face);
         const double* center=device.affineCenter+3*std::size_t(face);
-        const double x=point[0]-center[0],y=point[1]-center[1],z=point[2]-center[2];
-        return p[0]+p[1]*z+p[2]*y+p[3]*x+p[4]*z*z+p[5]*y*z+p[6]*y*y
-            +p[7]*x*z+p[8]*x*y+p[9]*x*x;
+        return rad_hdiv_cuda::PackedTrianglePolynomialCharge(p,center,point);
     }
 };
 
