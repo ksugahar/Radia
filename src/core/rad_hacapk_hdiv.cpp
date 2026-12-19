@@ -1844,26 +1844,9 @@ double RadHACApKChargeGram::PhiAtHO_Analytic(int src, const double p[3]) const
     }
     double center[3];
     HOHostCentroid(m_kind[src], host, center);
-    const double lp[3] = {p[0]-center[0], p[1]-center[1], p[2]-center[2]};
-    if (m_kind[src] == 0) {                                  // cell: degree <= 1 for order<=2 (no TetMoment2 needed)
-        double V[4][3]; const double* s=&m_cellV[(size_t)host*12];
-        for (int i=0;i<4;++i) for (int k=0;k<3;++k) V[i][k]=s[3*i+k]-center[k];
-        const double I0 = rad_hdiv::PhiTet(V, lp);
-        if (deg == 0) return A * I0;
-        double M1[3]; rad_hdiv::TetMoment1(V, lp, M1);
-        return A*I0 + B[0]*M1[0] + B[1]*M1[1] + B[2]*M1[2];
-    }
-    double V[3][3]; const double* s=&m_faceV[(size_t)host*9];
-    for (int i=0;i<3;++i) for (int k=0;k<3;++k) V[i][k]=s[3*i+k]-center[k];
-    const double I0 = rad_hdiv::TriPotential(V, lp);
-    if (deg == 0) return A * I0;
-    double M1[3]; rad_hdiv::TriMoment1(V, lp, M1);
-    double res = A*I0 + B[0]*M1[0] + B[1]*M1[1] + B[2]*M1[2];
-    if (deg >= 2) {
-        double M2[3][3]; rad_hdiv::TriMoment2(V, lp, M2);
-        for (int k=0;k<3;++k) for (int l=0;l<3;++l) res += C[3*k+l]*M2[k][l];
-    }
-    return res;
+    const bool cell = m_kind[src] == 0;
+    const double* vertices = cell ? &m_cellV[(size_t)host*12] : &m_faceV[(size_t)host*9];
+    return radia_hdiv_p1_diagonal::affinePolynomialPotential(cell, deg, vertices, center, A, B, C, p);
 }
 
 void RadHACApKChargeGram::PhiInnerHOHostVec(

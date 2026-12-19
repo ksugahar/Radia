@@ -1,6 +1,32 @@
 // Shared arithmetic instantiated with production CPU potentials in host controls
 // and the same production device potentials in CUDA. No quadrature selection.
 namespace radia_hdiv_p1_diagonal {
+RADIA_P1_KERNEL inline double affinePolynomialPotential(
+    bool cell, int deg, const double* vertices, const double* center, double A,
+    const double* B, const double* C, const double* p)
+{
+    const double lp[3] = {p[0]-center[0], p[1]-center[1], p[2]-center[2]};
+    if (cell) {
+        double V[4][3];
+        for (int i=0;i<4;++i) for (int k=0;k<3;++k) V[i][k]=vertices[3*i+k]-center[k];
+        const double I0 = RADIA_P1_FIELD::PhiTet(V, lp);
+        if (deg == 0) return A * I0;
+        double M1[3]; RADIA_P1_FIELD::TetMoment1(V, lp, M1);
+        return A*I0 + B[0]*M1[0] + B[1]*M1[1] + B[2]*M1[2];
+    }
+    double V[3][3];
+    for (int i=0;i<3;++i) for (int k=0;k<3;++k) V[i][k]=vertices[3*i+k]-center[k];
+    const double I0 = RADIA_P1_FIELD::TriPotential(V, lp);
+    if (deg == 0) return A * I0;
+    double M1[3]; RADIA_P1_FIELD::TriMoment1(V, lp, M1);
+    double res = A*I0 + B[0]*M1[0] + B[1]*M1[1] + B[2]*M1[2];
+    if (deg >= 2) {
+        double M2[3][3]; RADIA_P1_FIELD::TriMoment2(V, lp, M2);
+        for (int k=0;k<3;++k) for (int l=0;l<3;++l) res += C[3*k+l]*M2[k][l];
+    }
+    return res;
+}
+
 // Bounded endpoint-graded outer rule for affine P1 self/touching pairs.
 // The analytic inner potential is unchanged. No CPU/GPU bitwise claim.
 RADIA_P1_KERNEL inline double potentialAt(const radia_hdiv_python::P1ChargeSource& s,
