@@ -104,7 +104,7 @@
         "status": "STALE",
         "reason": "The Python GPU route moved to the shared energy Newton driver.",
         "date": "2026-12-19",
-        "stale_sha": "c4c7611307ca336326760556edf407fc43db5da8",
+        "stale_sha": "272ce3527307d39e38f960f72e3a0da0cd47c6dc",
         "python_entry": "radia_gpu.hdiv_gpu.PreparedHDivNonlinear",
         "mex_entry": "radia_hdiv_device",
         "test_reference": "validation_test/hmatrix_cuda/check_pybind_mex_bitwise.py",
