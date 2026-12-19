@@ -604,6 +604,80 @@ RADIA_TYPED_KERNEL inline HexAdjacency FindHexAdjacency(
     return adj;
 }
 
+
+struct HexDuffyDomain {
+    int dominant;
+    double sign;
+    double relativeSign[3];
+    int variants;
+};
+
+RADIA_TYPED_KERNEL inline int HexDuffySignSets(int entityDimension)
+{
+    return 1 << (entityDimension > 1 ? entityDimension - 1 : 0);
+}
+
+RADIA_TYPED_KERNEL inline HexDuffyDomain HexDuffySubdomain(int entityDimension, int subdomain)
+{
+    const int nrel = entityDimension;
+    const int nsignsets = HexDuffySignSets(nrel);
+    const int selected = subdomain / nsignsets, signset = subdomain % nsignsets;
+    HexDuffyDomain domain{nrel + (selected - 2*nrel), 1.0, {1.0, 1.0, 1.0}, 1};
+    if (selected < 2*nrel) {
+        domain.dominant = selected/2;
+        domain.sign = selected % 2 == 0 ? 1.0 : -1.0;
+    }
+    int bit = 0;
+    for (int c = 0; c < nrel; ++c) {
+        if (c == domain.dominant) continue;
+        if (bit < nrel - 1) domain.relativeSign[c] = (signset >> bit) & 1 ? -1.0 : 1.0;
+        ++bit;
+    }
+    if (domain.dominant >= nrel && nrel > 0) domain.variants = 2;
+    return domain;
+}
+
+template<class Adjacency>
+RADIA_TYPED_KERNEL inline double HexDuffyPoint(
+    int dT, int dS, const Adjacency& adj, const HexDuffyDomain& domain, const int* idx,
+    const double* nodes, const double* weights, const double* radialNodes, const double* radialWeights,
+    double* xi, double* eta)
+{
+    const int e = adj.entity_dim;
+    const int nrel = e, ntrT = dT-e, ntrS = dS-e, kcone = nrel+ntrT+ntrS;
+    double cone[6];
+    const double wv = radialNodes[idx[0]];
+    double weight = radialWeights[idx[0]];
+    int yi = 1;
+    for (int c = 0; c < kcone; ++c) {
+        if (c == domain.dominant) { cone[c] = domain.sign*wv; continue; }
+        const double g = nodes[idx[yi]];
+        weight *= weights[idx[yi]];
+        ++yi;
+        if (c < nrel) { cone[c] = domain.relativeSign[c]*wv*g; }
+        else          { cone[c] = wv*g; }
+    }
+    for (int c = 1; c < kcone; ++c) weight *= wv;          // Duffy Jacobian w^(kcone-1)
+    double zetaT[3] = {0.0, 0.0, 0.0}, zetaS[3] = {0.0, 0.0, 0.0};
+    for (int i = 0; i < nrel; ++i) {
+        const double u = cone[i];
+        const double lo = u < 0.0 ? -u : 0.0;
+        const double upper = 1.0 - u;
+        const double hi = upper < 1.0 ? upper : 1.0;
+        const double g = nodes[idx[yi]];
+        weight *= weights[idx[yi]]*(hi - lo);
+        ++yi;
+        const double f = lo + g*(hi - lo);
+        zetaT[i] = f; zetaS[i] = f + u;
+    }
+    for (int j = 0; j < ntrT; ++j) zetaT[e + j] = 1.0 - cone[nrel + j];
+    for (int j = 0; j < ntrS; ++j) zetaS[e + j] = cone[nrel + ntrT + j];
+    for (int k = 0; k < 3; ++k) { xi[k] = 0.0; eta[k] = 0.0; }
+    for (int k = 0; k < dT; ++k) xi[adj.permT[k]] = adj.flipT[k] ? 1.0 - zetaT[k] : zetaT[k];
+    for (int k = 0; k < dS; ++k) eta[adj.permS[k]] = adj.flipS[k] ? 1.0 - zetaS[k] : zetaS[k];
+    return weight;
+}
+
 // The caller supplies affine Cartesian candidates only for the direct HEX
 // term. A tie selects the closed near band, including rounding in the stored
 // coordinates, centroid subtraction, and Euclidean norm.

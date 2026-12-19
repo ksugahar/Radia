@@ -7039,14 +7039,9 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexPairDuffy(
     if (adj.entity_dim < 0)
         throw std::logic_error("QuadBlockHexPairDuffy: the host pair does not share a lattice node");
     const int dT = (kindT == 0) ? 3 : 2, dS = (kindS == 0) ? 3 : 2, e = adj.entity_dim;
-    const int ntrT = dT - e, ntrS = dS - e, nrel = e, nfree = e;
-    const int kcone = nrel + ntrT + ntrS;
-    const int ndim = dT + dS;
-    // Subdomains: the dominant cone coordinate (two signs for a relative one) times the SIGNS of the
-    // other relative coordinates -- the intersection-box lengths 1 - |u_i| are only smooth on a fixed
-    // sign of u_i (splitting them is the analogue of the Sauter-Schwab sub-integrals; without it the
-    // rule converged only algebraically: unit-cube self-energy -3.1 % at N = 4, -1.4 % at N = 6).
-    const int nsub = (2*nrel + ntrT + ntrS) * (1 << std::max(0, nrel - 1)) * ((ntrT + ntrS) > 0 && nrel > 0 ? 1 : 1);
+    const int nrel = e, ndim = dT + dS;
+    // Split the relative coordinates by sign so the intersection lengths
+    // in the Duffy transform are smooth on each subdomain.
     const double* ndT = (kindT == 0) ? &m_hexNodes[(size_t)hT*81] : &m_quadNodes[(size_t)hT*27];
     const double* ndS = (kindS == 0) ? &m_hexNodes[(size_t)hS*81] : &m_quadNodes[(size_t)hS*27];
     const std::vector<double>& gl = PairRuleNodes(kindT, hT, kindS, hS);     // angular / free directions
@@ -7064,58 +7059,17 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexPairDuffy(
     // with Neumaier compensation, which makes the block insensitive to that order at the level of a few
     // eps for the full-versus-image field contract at no measurable cost.
     std::vector<double> part((size_t)nT*nS, 0.0), comp((size_t)nT*nS, 0.0);
-    double cone[6];
-    const int ndomain = 2*nrel + ntrT + ntrS;
-    const int nsignsets = 1 << std::max(0, nrel - 1);
-    for (int sub = 0; sub < ndomain*nsignsets; ++sub) {
-        const int dsel = sub / nsignsets, signset = sub % nsignsets;
-        int dom; double sgn;
-        if (dsel < 2*nrel) { dom = dsel/2; sgn = (dsel % 2 == 0) ? 1.0 : -1.0; }
-        else               { dom = nrel + (dsel - 2*nrel); sgn = 1.0; }
-        // signs of the non-dominant relative coordinates: when the dominant one is relative there are
-        // nrel-1 of them; when it is transverse there are nrel, and the extra one takes both signs below
-        double relsign[3] = {1.0, 1.0, 1.0};
-        {
-            int bit = 0;
-            for (int c = 0; c < nrel; ++c) {
-                if (c == dom) continue;
-                if (bit < std::max(0, nrel - 1)) relsign[c] = ((signset >> bit) & 1) ? -1.0 : 1.0;
-                ++bit;
-            }
-        }
-        const int extra = (dom >= nrel && nrel > 0) ? 2 : 1;   // transverse dominant: the last relative coordinate takes both signs
-        for (int ex = 0; ex < extra; ++ex) {
-        if (extra == 2) relsign[nrel - 1] = (ex == 0) ? 1.0 : -1.0;
+    const int subdomains = ndim * radia_hdiv_typed::HexDuffySignSets(e);
+    for (int sub = 0; sub < subdomains; ++sub) {
+        auto domain = radia_hdiv_typed::HexDuffySubdomain(e, sub);
+        for (int ex = 0; ex < domain.variants; ++ex) {
+        if (domain.variants == 2) domain.relativeSign[nrel - 1] = ex == 0 ? 1.0 : -1.0;
         std::fill(part.begin(), part.end(), 0.0);
         std::fill(idx.begin(), idx.end(), 0);
         while (true) {
-            const double wv = glw[(size_t)idx[0]];
-            double weight = gww[(size_t)idx[0]];
-            int yi = 1;
-            for (int c = 0; c < kcone; ++c) {
-                if (c == dom) { cone[c] = sgn*wv; continue; }
-                const double g = gl[(size_t)idx[yi]];
-                weight *= gw[(size_t)idx[yi]];
-                ++yi;
-                if (c < nrel) { cone[c] = relsign[c]*wv*g; }
-                else          { cone[c] = wv*g; }
-            }
-            for (int c = 1; c < kcone; ++c) weight *= wv;          // Duffy Jacobian w^(kcone-1)
-            double zetaT[3] = {0.0, 0.0, 0.0}, zetaS[3] = {0.0, 0.0, 0.0};
-            for (int i = 0; i < nfree; ++i) {
-                const double u = cone[i];
-                const double lo = std::max(0.0, -u), hi = std::min(1.0, 1.0 - u);
-                const double g = gl[(size_t)idx[yi]];
-                weight *= gw[(size_t)idx[yi]]*(hi - lo);
-                ++yi;
-                const double f = lo + g*(hi - lo);
-                zetaT[i] = f; zetaS[i] = f + u;
-            }
-            for (int j = 0; j < ntrT; ++j) zetaT[e + j] = 1.0 - cone[nrel + j];
-            for (int j = 0; j < ntrS; ++j) zetaS[e + j] = cone[nrel + ntrT + j];
-            double xi[3] = {0.0, 0.0, 0.0}, eta[3] = {0.0, 0.0, 0.0};
-            for (int k = 0; k < dT; ++k) xi[adj.permT[k]] = adj.flipT[k] ? 1.0 - zetaT[k] : zetaT[k];
-            for (int k = 0; k < dS; ++k) eta[adj.permS[k]] = adj.flipS[k] ? 1.0 - zetaS[k] : zetaS[k];
+            double xi[3], eta[3];
+            double weight = radia_hdiv_typed::HexDuffyPoint(
+                dT, dS, adj, domain, idx.data(), gl.data(), gw.data(), glw.data(), gww.data(), xi, eta);
             double XT[3], XTr[3], XS[3];
             if (dT == 3) HexQ2MapX(ndT, xi, XT); else { const double uv[2] = {xi[0], xi[1]}; QuadQ2MapX(ndT, uv, XT); }
             ImageEvalPoint(img, XT, XTr);
@@ -7155,7 +7109,6 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexPairDuffy(
         for (size_t k = 0; k < blk.size(); ++k) NeumaierAdd(blk[k], comp[k], part[k]);
         }
     }
-    (void)nsub;
     for (size_t k = 0; k < blk.size(); ++k) blk[k] = (blk[k] + comp[k]) * RAD_INV_FOUR_PI;
     if (directional && kindT == kindS && hT == hS) {
         // Preserve the public self-derivative's exact symmetry contract;
