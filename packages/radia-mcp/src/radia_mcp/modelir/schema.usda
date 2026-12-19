@@ -1,0 +1,1210 @@
+#usda 1.0
+(
+    subLayers = [@usd/schema.usda@]
+)
+
+over "GLOBAL" (
+    customData = {
+        string libraryName = "modelir"
+        string libraryPath = "modelir"
+        bool skipCodeGeneration = true
+    }
+)
+{
+}
+
+class "PhysicalQuantityAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    string physical:quantity
+    token physical:unit
+    double physical:scalar
+    double physical:time
+    token physical:classification
+    token[] physical:classifications
+    bool physical:enabled
+}
+
+# Structured physical model APIs.
+
+class "GeometryBindingAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    double geometry:sheetThickness (
+        customData = { string unit = "m" }
+    )
+    rel geometry:sheetConductionFields
+    rel geometry:body
+    rel geometry:mesh
+    token geometry:elementKind
+    int[] geometry:elementIndices
+    string geometry:sourceBodyKey
+}
+
+class "GeometryAssetAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    asset geometry:sourceAsset
+    token geometry:sourceFormat (
+        allowedTokens = ["parasolid_text", "step"]
+    )
+    string geometry:sourceSha256
+    double geometry:sourceMetersPerUnit (
+        customData = { string unit = "m" }
+    )
+    rel geometry:importedBodies
+}
+
+class "RegionAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    double region:thickness (
+        customData = { string unit = "m" }
+    )
+    token region:generatedShape (
+        allowedTokens = ["box", "sphere"]
+    )
+    double3 region:generatedCenter (
+        customData = { string unit = "m" }
+    )
+    double region:generatedRadius (
+        customData = { string unit = "m" }
+    )
+    double3 region:generatedBoundsMin (
+        customData = { string unit = "m" }
+    )
+    double3 region:generatedBoundsMax (
+        customData = { string unit = "m" }
+    )
+    rel region:supports
+    rel region:material
+    rel region:coordinateSystem
+    token region:pressureFlowInterpolation (
+        allowedTokens = ["linear", "spline"]
+    )
+}
+
+class "MagneticMaterialAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    token magnetic:permeabilityState (
+        allowedTokens = ["unknown", "unset"]
+    )
+    rel magnetic:bhCurve
+    double magnetic:lossTangent (
+        customData = {
+            string unit = "1"
+        }
+    )
+}
+
+class "BHCurveAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    double[] bh:fieldStrengths (
+        customData = {
+            string unit = "A/m"
+        }
+    )
+    double[] bh:fluxDensities (
+        customData = {
+            string unit = "T"
+        }
+    )
+    token bh:interpolation
+    token bh:extrapolation
+}
+
+class "PermanentMagnetAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    double magnet:remanentFluxDensityNorm (
+        customData = {
+            string unit = "T"
+        }
+    )
+    double magnet:recoilRelativePermeability (
+        customData = {
+            string unit = "1"
+        }
+    )
+}
+
+class "DielectricAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    double dielectric:lossTangent (
+        customData = {
+            string unit = "1"
+        }
+    )
+}
+
+class "ElasticMaterialAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    double[] elastic:stiffnessTemperatures (
+        customData = { string unit = "K" }
+    )
+    double[] elastic:stiffnessTemperatureValues (
+        doc = "Consecutive 36-value row-major engineering-shear stiffness matrices."
+        customData = { string unit = "Pa" }
+    )
+    token elastic:stiffnessTemperatureInterpolation (
+        allowedTokens = ["linear"]
+    )
+    double[] elastic:stiffnessTensor (
+        customData = {
+            string unit = "Pa"
+        }
+    )
+    double elastic:youngModulus (
+        customData = {
+            string unit = "Pa"
+        }
+    )
+    double elastic:poissonRatio (
+        customData = {
+            string unit = "1"
+        }
+    )
+    double elastic:massProportionalDamping (
+        customData = {
+            string unit = "1/s"
+        }
+    )
+    double elastic:stiffnessProportionalDamping (
+        customData = {
+            string unit = "s"
+        }
+    )
+    double elastic:lossFactor (
+        customData = {
+            string unit = "1"
+        }
+    )
+}
+
+class "PiezoelectricAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    double[] piezoelectric:stressChargeCoupling (
+        customData = {
+            string unit = "C/m^2"
+        }
+    )
+    double[] piezoelectric:stiffnessAtConstantElectricField (
+        customData = {
+            string unit = "Pa"
+        }
+    )
+    matrix3d piezoelectric:permittivityAtConstantStrain (
+        customData = {
+            string unit = "F/m"
+        }
+    )
+}
+
+class "AcousticFluidAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    double acoustic:flowResistivity (
+        customData = {
+            string unit = "Pa*s/m^2"
+        }
+    )
+}
+
+class "FieldAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    rel field:bodies
+    token field:defaultBoundary (
+        allowedTokens = ["free", "insulation", "convection", "sound_hard", "solid_wall", "electrically_insulating_free"]
+    )
+    token field:flowRegime (
+        allowedTokens = ["laminar", "turbulent"]
+    )
+    token field:turbulenceModel (
+        allowedTokens = ["realizable_k_epsilon"]
+    )
+    token field:wallTreatment (
+        allowedTokens = ["two_layer_wolfshtein_wall_function"]
+    )
+    token field:formulation
+    rel field:regions
+}
+
+class "SourceAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    token source:kind
+    rel source:field
+    rel source:supports
+    rel source:timeFunction
+}
+
+class "CoilAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    double coil:turnCount (
+        customData = {
+            string unit = "1"
+        }
+    )
+    token coil:excitationKind
+    token coil:returnConvention
+    double coil:current (
+        customData = {
+            string unit = "A"
+        }
+    )
+    double coil:voltage (
+        customData = {
+            string unit = "V"
+        }
+    )
+    double coil:phase (
+        customData = {
+            string unit = "rad"
+        }
+    )
+    rel coil:positiveTerminal
+    rel coil:negativeTerminal
+    token coil:azimuthalSense (allowedTokens = ["positive", "negative"])
+    rel coil:windingDirection
+}
+
+class "DistributedSourceAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    double3 distributedSource:currentDensity (
+        customData = {
+            string unit = "A/m^2"
+        }
+    )
+    double distributedSource:volumetricHeating (
+        customData = {
+            string unit = "W/m^3"
+        }
+    )
+    double3 distributedSource:bodyForceDensity (
+        customData = {
+            string unit = "N/m^3"
+        }
+    )
+}
+
+class "BoundaryConditionAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    token boundary:selectorStatus (
+        allowedTokens = ["unresolved"]
+    )
+    double3 boundary:edgeLoad (
+        customData = { string unit = "N/m" }
+    )
+    double3 boundary:rotationAxis
+    point3d boundary:rotationOrigin (
+        customData = { string unit = "m" }
+    )
+    double boundary:rotationAngle (
+        customData = { string unit = "rad" }
+    )
+    bool boundary:rotationRadiusFixed
+    double2[] boundary:fanPressureFlowTable (
+        doc = "Increasing volumetric flow [m^3/s] and corresponding pressure rise [Pa]."
+    )
+    double boundary:fanSlipFactor
+    double boundary:fanSpeedRPM (
+        customData = { string unit = "rev/min" }
+    )
+    double boundary:normalDisplacement (
+        customData = { string unit = "m" }
+    )
+    token boundary:tangentialConstraint (
+        allowedTokens = ["free", "fixed"]
+    )
+    double3 boundary:pairedSpringStiffness (
+        customData = { string unit = "N/m" }
+    )
+    token boundary:pairedSpringDirection (
+        allowedTokens = ["longitudinal", "global_xyz"]
+    )
+    rel boundary:spatialValueTable
+    double3 boundary:spatialValueAxis
+    double boundary:spatialValueMultiplier
+    token boundary:convectionModel (
+        doc = "natural_plate uses outward heat flux with the authored plate factor and length. See IR.md for the below-ambient qualification limit."
+        allowedTokens = ["natural_plate"]
+    )
+    double boundary:plateFactor
+    double boundary:characteristicLength (
+        customData = { string unit = "m" }
+    )
+    double boundary:normalParticleVelocityMagnitude (
+        customData = { string unit = "m/s" }
+    )
+    rel boundary:conductorBodies
+    rel boundary:ownerBodies (
+        doc = "Resolved geometry body prims that own this condition or its selected supports."
+    )
+    int boundary:portNumber
+    token boundary:portType
+    token boundary:kind (
+        doc = "uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own."
+        allowedTokens = [
+            "prescribed_electric_potential", "floating_conductor",
+            "perfect_electric_conductor", "perfect_magnetic_conductor", "insulation",
+            "symmetry", "periodic", "antiperiodic", "kelvin_open", "absorbing", "pml",
+            "fixed_displacement", "mechanical_surface_load", "convection", "port", "normal_particle_velocity",
+            "acoustic_impedance", "prescribed_normal_inlet_speed", "outlet", "slip_wall", "solid_wall",
+            "free", "edge_load", "prescribed_normal_displacement", "prescribed_rotation",
+            "interface_contact", "discontinuity", "uniform_displacement", "sound_hard",
+            "spring_foundation", "fan_inlet", "port", "paired_spring", "prescribed_temperature", "surface_radiation", "prescribed_current", "no_flux", "prescribed_flux", "no_diffusion", "referenced_field_load", "inlet_outlet", "remote_displacement", "rigid_coupling"
+        ]
+    )
+    double boundary:passiveScalarFlux
+    asset boundary:resultAsset
+    string boundary:resultSha256
+    token boundary:resultAnalysisKind
+    token boundary:resultField
+    int boundary:resultMode
+    int boundary:resultStep
+    double boundary:resultTime (
+        customData = { string unit = "s" }
+    )
+    double3 boundary:remoteForce (
+        customData = { string unit = "N" }
+    )
+    double3 boundary:remoteDisplacement (
+        customData = { string unit = "m" }
+    )
+    bool[] boundary:remoteTranslationMask
+    bool[] boundary:remoteRotationMask
+    point3d boundary:remotePoint (
+        customData = { string unit = "m" }
+    )
+    rel boundary:field
+    token boundary:pressureFlowInterpolation (
+        allowedTokens = ["linear", "spline"]
+    )
+    token boundary:radiationExchange (
+        allowedTokens = ["surface_to_surface"]
+    )
+    token boundary:radiationTarget (
+        allowedTokens = ["none", "ambient", "surface_to_surface", "inherit_outer_boundary"]
+    )
+    token boundary:radiationTemperatureSource (
+        allowedTokens = ["study_ambient", "convection_ambient", "prescribed"]
+    )
+    double boundary:radiationAmbientTemperature (
+        doc = "Far-field radiation temperature in kelvin for a prescribed source. Independent of convection."
+        customData = {
+            string unit = "K"
+        }
+    )
+    int boundary:radiationGroup (
+        doc = "Exchange group for surface-to-surface radiation within the thermal field."
+    )
+    rel boundary:supports
+    rel boundary:pairedSupport
+    rel boundary:pairTransform
+    double boundary:current (
+        customData = {
+            string unit = "A"
+        }
+    )
+    double2[] boundary:potentialTimeTable (
+        doc = "Strictly increasing time in seconds and signed electric potential in volts relative to the model electrical reference."
+    )
+    double boundary:electricPotential (
+        customData = {
+            string unit = "V"
+        }
+    )
+    double3 boundary:displacement (
+        customData = {
+            string unit = "m"
+        }
+    )
+    bool[] boundary:displacementComponentMask (
+        customData = {
+            string unit = "1"
+        }
+    )
+    bool boundary:equalDisplacement (
+        customData = {
+            string unit = "1"
+        }
+    )
+    double3 boundary:traction (
+        doc = "Force per unit area in global model axes, applied on the boundary supports."
+        customData = {
+            string unit = "Pa"
+        }
+    )
+    double3 boundary:surfaceForceResultant (
+        customData = {
+            string unit = "N"
+        }
+    )
+    double3 boundary:surfaceMomentDensity (
+        customData = {
+            string unit = "N/m"
+        }
+    )
+    double boundary:temperature (
+        customData = {
+            string unit = "K"
+        }
+    )
+    double boundary:heatTransferCoefficient (
+        customData = {
+            string unit = "W/(m^2*K)"
+        }
+    )
+    double boundary:ambientTemperature (
+        customData = {
+            string unit = "K"
+        }
+    )
+    token boundary:excitationForm (
+        allowedTokens = ["incident_wave", "prescribed_motion"]
+    )
+    double boundary:normalParticleVelocity (
+        customData = {
+            string unit = "m/s"
+        }
+    )
+    double boundary:specificAcousticImpedance (
+        customData = {
+            string unit = "Pa*s/m"
+        }
+    )
+    double boundary:pressure (
+        doc = "Mechanical scalar or spatialValueTable pressure p in Pa gives traction -p*n for outward unit normal n. Positive pressure acts inward."
+        customData = {
+            string unit = "Pa"
+        }
+    )
+    rel boundary:timeFunction
+    double boundary:inletNormalSpeed (
+        customData = {
+            string unit = "m/s"
+        }
+    )
+    token boundary:inletTurbulentKineticEnergyMode (
+        allowedTokens = ["automatic"]
+    )
+    token boundary:inletDissipationRateMode (
+        allowedTokens = ["automatic"]
+    )
+    double3 boundary:inletVelocity (
+        customData = {
+            string unit = "m/s"
+        }
+    )
+    double boundary:volumeFlowRate (
+        customData = {
+            string unit = "m^3/s"
+        }
+    )
+    double boundary:outletPressure (
+        customData = {
+            string unit = "Pa"
+        }
+    )
+    double boundary:heatFlux (
+        customData = {
+            string unit = "W/m^2"
+        }
+    )
+    double boundary:surfaceEmissivity (
+        customData = {
+            string unit = "1"
+        }
+    )
+    double boundary:surfaceChargeDensity (
+        customData = {
+            string unit = "C/m^2"
+        }
+    )
+    double boundary:pmlThickness (
+        customData = {
+            string unit = "m"
+        }
+    )
+    double boundary:kelvinRadius (
+        customData = {
+            string unit = "m"
+        }
+    )
+}
+
+class "PortAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    rel port:positiveTerminal
+    rel port:negativeTerminal
+    double port:referenceImpedance (
+        customData = {
+            string unit = "ohm"
+        }
+    )
+    token port:kind
+    int port:modeCount (
+        customData = {
+            string unit = "1"
+        }
+    )
+}
+
+class "CouplingAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    token coupling:quantity
+    token coupling:direction
+    token coupling:temporalMode
+    rel coupling:sourceField
+    rel coupling:targetField
+    rel coupling:supports
+}
+
+class "StudyAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    double study:defaultTemperature (
+        customData = {
+            string unit = "K"
+        }
+    )
+    token study:kind
+    double study:mechanicalTemperature (
+        customData = {
+            string unit = "K"
+        }
+    )
+    double study:stressFreeTemperature (
+        customData = {
+            string unit = "K"
+        }
+    )
+    bool study:mechanicalConstantTemperature
+    bool study:geometricNonlinearity
+    token study:loadSequence (allowedTokens = ["temperature_stages"])
+    token study:loadStepTemperatureMode (allowedTokens = ["uniform_absolute"])
+    token study:mechanicalTemperatureRole (allowedTokens = ["ignored"])
+    token study:loadStepOutput (allowedTokens = ["every_stage"])
+    token study:loadStepState (allowedTokens = ["continue_previous"])
+    token study:loadTableSampling (allowedTokens = ["step_points"])
+    token study:timeIntegrationScheme (allowedTokens = ["newmark"])
+    token study:timeIntegrationParameterMode (allowedTokens = ["automatic", "prescribed"])
+    double study:newmarkBeta
+    double study:newmarkGamma
+    double study:rayleighMassCoefficient (
+        customData = { string unit = "1/s" }
+    )
+    double study:rayleighStiffnessCoefficient (
+        customData = { string unit = "s" }
+    )
+    token study:timeStepPolicy (allowedTokens = ["prescribed"])
+    int study:loadStepCount
+    int[] study:loadStepDivisions
+    double[] study:loadStepTemperatures (
+        customData = {
+            string unit = "K"
+        }
+    )
+    int study:nonlinearMaxIterations
+    double study:nonlinearRelaxation
+    bool study:automaticRelaxation
+    double study:nonlinearRelativeTolerance
+    double study:nonlinearAbsoluteTolerance
+    asset study:predecessorResult
+    string study:predecessorResultSha256
+    string study:predecessorResultPath
+    asset[] study:restartInputs
+    string[] study:restartInputSha256
+    string[] study:restartInputPaths
+    bool study:secondIterationReference
+    bool study:checkInelasticStrain
+    bool study:continueOnNonconvergence
+    bool study:automaticStepAdjustment
+    int study:stepRetryLimit
+    double study:stepReductionFactor
+    bool study:suppressRigidBodyMotion
+    token[] study:rigidModeRestraints
+    double3[] study:rigidModeTranslations
+    double3[] study:rigidModeRotations
+    point3d[] study:rigidModeCenter
+    point3d[] study:rigidModePoints
+    double study:rigidModeLengthScale
+    bool study:excludeRigidBodyModes
+    rel study:fields
+    double[] study:frequencies (
+        customData = {
+            string unit = "Hz"
+        }
+    )
+    token study:sweepScale (
+        allowedTokens = ["linear", "log"]
+    )
+    double study:sweepStart (
+        customData = {
+            string unit = "Hz"
+        }
+    )
+    double study:sweepStop (
+        customData = {
+            string unit = "Hz"
+        }
+    )
+    double study:sweepStep (
+        customData = {
+            string unit = "Hz"
+        }
+    )
+    int study:sweepCount (
+        customData = {
+            string unit = "1"
+        }
+    )
+    double[] study:timeSteps (
+        customData = {
+            string unit = "s"
+        }
+    )
+    double[] study:outputTimes (
+        customData = {
+            string unit = "s"
+        }
+    )
+    int study:eigenmodeCount (
+        customData = {
+            string unit = "1"
+        }
+    )
+    double study:eigenFrequencyTarget (
+        customData = {
+            string unit = "Hz"
+        }
+    )
+    token study:phasorAmplitude
+    token study:phasorTimeConvention
+}
+
+class "OutputAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    token output:quantity
+    token output:torqueMethod
+    rel output:fields
+    rel output:supports
+    token output:networkRepresentation
+    rel output:ports
+}
+
+class "ModelSpaceAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    token space:planeFormulation (
+        allowedTokens = ["plane_stress", "plane_strain"]
+    )
+    token space:kind
+    double space:thickness (
+        customData = {
+            string unit = "m"
+        }
+    )
+    double3 space:planeOrigin (
+        customData = { string unit = "m" }
+    )
+    double3 space:planeXAxis (
+        customData = { string unit = "1" }
+    )
+    double3 space:planeNormal (
+        customData = { string unit = "1" }
+    )
+    double3 space:axisOrigin (
+        customData = {
+            string unit = "m"
+        }
+    )
+    double3 space:axisDirection (
+        customData = {
+            string unit = "1"
+        }
+    )
+}
+
+class "PropertyTableAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    token table:independentQuantity
+    token table:independentUnit
+    token table:dependentUnit
+    rel table:dependentProperty
+    double[] table:inputs
+    double[] table:values
+    token table:interpolation
+    token table:extrapolation
+}
+
+class "InitialConditionAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    rel initial:field
+    rel initial:regions
+    double initial:temperature (
+        customData = {
+            string unit = "K"
+        }
+    )
+    double3 initial:displacement (
+        customData = {
+            string unit = "m"
+        }
+    )
+    double3 initial:velocity (
+        customData = {
+            string unit = "m/s"
+        }
+    )
+    double initial:electricPotential (
+        customData = {
+            string unit = "V"
+        }
+    )
+}
+
+class "TimeFunctionAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    double[] function:times (
+        customData = {
+            string unit = "s"
+        }
+    )
+    double[] function:multipliers (
+        customData = {
+            string unit = "1"
+        }
+    )
+    token function:interpolation
+    token function:extrapolation
+}
+
+class "ContactAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    rel contact:primarySupport
+    rel contact:secondarySupport
+    double contact:penetrationTolerance (
+        customData = {
+            string unit = "m"
+        }
+    )
+    double contact:frictionCoefficient (
+        customData = {
+            string unit = "1"
+        }
+    )
+}
+
+class "HigherOrderConnectivityAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    token connectivity:cellKind
+    int[] connectivity:midEdgePointIndices
+}
+
+class "ModelNameAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    string model:name
+}
+
+class "MaterialAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    token material:viscosityModel (
+        allowedTokens = ["newtonian", "power_law"]
+    )
+    double material:powerLawFlowBehaviorIndex
+    double material:powerLawConsistencyIndex (
+        doc = "Consistency in Pa*s^n, where n is the flow behavior index."
+    )
+    double material:powerLawLimitingViscosity (
+        customData = { string unit = "Pa*s" }
+    )
+    double material:density (
+        customData = {
+            string unit = "kg/m^3"
+        }
+    )
+    double material:heatCapacity (
+        customData = {
+            string unit = "J/(kg*K)"
+        }
+    )
+    double material:thermalConductivity (
+        customData = {
+            string unit = "W/(m*K)"
+        }
+    )
+    matrix3d material:thermalConductivityTensor (
+        customData = {
+            string unit = "W/(m*K)"
+        }
+    )
+    double material:electricConductivity (
+        customData = {
+            string unit = "S/m"
+        }
+    )
+    matrix3d material:electricConductivityTensor (
+        customData = {
+            string unit = "S/m"
+        }
+    )
+    double material:relativePermittivity (
+        customData = {
+            string unit = "1"
+        }
+    )
+    matrix3d material:relativePermittivityTensor (
+        customData = {
+            string unit = "1"
+        }
+    )
+    double material:relativePermeability (
+        customData = {
+            string unit = "1"
+        }
+    )
+    matrix3d material:relativePermeabilityTensor (
+        customData = {
+            string unit = "1"
+        }
+    )
+    double material:thermalExpansionCoefficient (
+        customData = {
+            string unit = "1/K"
+        }
+    )
+    matrix3d material:thermalExpansionCoefficientTensor (
+        customData = {
+            string unit = "1/K"
+        }
+    )
+    double material:dynamicViscosity (
+        customData = {
+            string unit = "Pa*s"
+        }
+    )
+    double material:soundSpeed (
+        customData = {
+            string unit = "m/s"
+        }
+    )
+    double material:lossFactor (
+        customData = {
+            string unit = "1"
+        }
+    )
+    double material:resistivity (
+        customData = {
+            string unit = "ohm*m"
+        }
+    )
+}
+
+class "LinearizedResistivityAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    double linzRes:referenceResistivity (
+        customData = {
+            string unit = "ohm*m"
+        }
+    )
+    double linzRes:temperatureCoefficient (
+        customData = {
+            string unit = "1/K"
+        }
+    )
+    double linzRes:referenceTemperature (
+        customData = {
+            string unit = "K"
+        }
+    )
+}
+
+class "MaterialOverrideAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    rel override:field
+    rel override:regions
+    rel override:property
+    double override:value
+    matrix3d override:valueTensor
+    token override:unit
+}
+
+class "CoordinateSystemAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    double3 coordinateSystem:origin (
+        customData = {
+            string unit = "m"
+        }
+    )
+    double3 coordinateSystem:xAxis (
+        customData = {
+            string unit = "1"
+        }
+    )
+    double3 coordinateSystem:yAxis (
+        customData = {
+            string unit = "1"
+        }
+    )
+}
+
+class "FrameMotionAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    double3 frame:acceleration (
+        customData = { string unit = "m/s^2" }
+    )
+    double3 frame:angularVelocity (
+        customData = { string unit = "rad/s" }
+    )
+    point3d frame:rotationOrigin (
+        customData = { string unit = "m" }
+    )
+    rel frame:regions
+    rel frame:field
+}
+
+class "SupportDescriptorAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    int support:dimension (
+        doc = "Topological dimension of a support: 0 vertex, 1 edge, 2 face."
+    )
+    point3d support:centroid (
+        customData = { string unit = "m" }
+    )
+    double3 support:normal (
+        customData = { string unit = "1" }
+    )
+    double support:area (
+        customData = { string unit = "m^2" }
+    )
+    double support:length (
+        customData = { string unit = "m" }
+    )
+    point3d[] support:edgeEndpoints (
+        customData = { string unit = "m" }
+    )
+    token support:kind (
+        allowedTokens = ["face", "edge", "vertex"]
+    )
+}
+
+class "EdgeMeshSizeAPI" (
+    inherits = </APISchemaBase>
+    customData = { token apiSchemaType = "singleApply" }
+)
+{
+    double mesh:edgeSize (
+        doc = "Target mesh size in metres for the referenced edges."
+        customData = { string unit = "m" }
+    )
+    rel mesh:edges
+}
+
+class "MotorAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    rel motor:rotatingRegions
+    rel motor:slidingBoundaries
+    token motor:slidingCoupling
+    int motor:gapLayerCount
+    double motor:gapCutFraction
+    double motor:gapNodePitch
+    double motor:inertia
+    rel motor:loadTorque
+    double motor:coulombFriction
+    double motor:cageEndRingResistance
+    double motor:cageEndRingInductance
+    double motor:sectorAngle
+    token motor:sectorPeriodicity
+    rel motor:windings
+}
+
+class "CircuitBranchAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    token circuit:kind
+    rel circuit:positiveNode
+    rel circuit:negativeNode
+    rel circuit:region
+    rel circuit:source
+    double circuit:resistance
+    double circuit:inductance
+    rel circuit:voltage
+}
+
+class "WindingAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    string winding:phase
+    rel winding:sources
+    rel winding:terminals
+}

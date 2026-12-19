@@ -1,0 +1,384 @@
+{
+    "Plugins": [
+        {
+            "Type": "resource",
+            "Name": "modelirPhysics",
+            "Root": ".",
+            "ResourcePath": ".",
+            "Info": {
+                "Types": {
+                    "ModelIRPhysicalQuantityAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "PhysicalQuantityAPI"
+                        },
+                        "schemaIdentifier": "PhysicalQuantityAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRModelNameAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "ModelNameAPI"
+                        },
+                        "schemaIdentifier": "ModelNameAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRGeometryBindingAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "GeometryBindingAPI"
+                        },
+                        "schemaIdentifier": "GeometryBindingAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRGeometryAssetAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "GeometryAssetAPI"
+                        },
+                        "schemaIdentifier": "GeometryAssetAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRRegionAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "RegionAPI"
+                        },
+                        "schemaIdentifier": "RegionAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRMagneticMaterialAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "MagneticMaterialAPI"
+                        },
+                        "schemaIdentifier": "MagneticMaterialAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRBHCurveAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "BHCurveAPI"
+                        },
+                        "schemaIdentifier": "BHCurveAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRPermanentMagnetAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "PermanentMagnetAPI"
+                        },
+                        "schemaIdentifier": "PermanentMagnetAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRDielectricAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "DielectricAPI"
+                        },
+                        "schemaIdentifier": "DielectricAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRElasticMaterialAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "ElasticMaterialAPI"
+                        },
+                        "schemaIdentifier": "ElasticMaterialAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRPiezoelectricAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "PiezoelectricAPI"
+                        },
+                        "schemaIdentifier": "PiezoelectricAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRAcousticFluidAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "AcousticFluidAPI"
+                        },
+                        "schemaIdentifier": "AcousticFluidAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRFieldAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "FieldAPI"
+                        },
+                        "schemaIdentifier": "FieldAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRSourceAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "SourceAPI"
+                        },
+                        "schemaIdentifier": "SourceAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRCoilAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "CoilAPI"
+                        },
+                        "schemaIdentifier": "CoilAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRDistributedSourceAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "DistributedSourceAPI"
+                        },
+                        "schemaIdentifier": "DistributedSourceAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRBoundaryConditionAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "BoundaryConditionAPI"
+                        },
+                        "schemaIdentifier": "BoundaryConditionAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRPortAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "PortAPI"
+                        },
+                        "schemaIdentifier": "PortAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRCouplingAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "CouplingAPI"
+                        },
+                        "schemaIdentifier": "CouplingAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRStudyAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "StudyAPI"
+                        },
+                        "schemaIdentifier": "StudyAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIROutputAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "OutputAPI"
+                        },
+                        "schemaIdentifier": "OutputAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRModelSpaceAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "ModelSpaceAPI"
+                        },
+                        "schemaIdentifier": "ModelSpaceAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRPropertyTableAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "PropertyTableAPI"
+                        },
+                        "schemaIdentifier": "PropertyTableAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRInitialConditionAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "InitialConditionAPI"
+                        },
+                        "schemaIdentifier": "InitialConditionAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRTimeFunctionAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "TimeFunctionAPI"
+                        },
+                        "schemaIdentifier": "TimeFunctionAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRContactAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "ContactAPI"
+                        },
+                        "schemaIdentifier": "ContactAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRHigherOrderConnectivityAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "HigherOrderConnectivityAPI"
+                        },
+                        "schemaIdentifier": "HigherOrderConnectivityAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRMaterialAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "MaterialAPI"
+                        },
+                        "schemaIdentifier": "MaterialAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRLinearizedResistivityAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "LinearizedResistivityAPI"
+                        },
+                        "schemaIdentifier": "LinearizedResistivityAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRMaterialOverrideAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "MaterialOverrideAPI"
+                        },
+                        "schemaIdentifier": "MaterialOverrideAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRCoordinateSystemAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "CoordinateSystemAPI"
+                        },
+                        "schemaIdentifier": "CoordinateSystemAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRFrameMotionAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "FrameMotionAPI"
+                        },
+                        "schemaIdentifier": "FrameMotionAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIREdgeMeshSizeAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "EdgeMeshSizeAPI"
+                        },
+                        "schemaIdentifier": "EdgeMeshSizeAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRSupportDescriptorAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "SupportDescriptorAPI"
+                        },
+                        "schemaIdentifier": "SupportDescriptorAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRMotorAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "MotorAPI"
+                        },
+                        "schemaIdentifier": "MotorAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRCircuitBranchAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "CircuitBranchAPI"
+                        },
+                        "schemaIdentifier": "CircuitBranchAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
+                    "ModelIRWindingAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "WindingAPI"
+                        },
+                        "schemaIdentifier": "WindingAPI",
+                        "schemaKind": "singleApplyAPI"
+                    }
+                }
+            }
+        }
+    ]
+}
