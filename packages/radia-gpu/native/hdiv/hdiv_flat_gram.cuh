@@ -427,20 +427,8 @@ __global__ void prepareFlatCharges(std::size_t n,const double* cells,std::size_t
         const double r=sqrt(dx*dx+dy*dy+dz*dz);if(r>q.size)q.size=r;}
     {
         double V0[3];for(int k=0;k<3;++k)V0[k]=V[k]-q.polyCenter[k];
-        double factorA[2],factorB[2][3];int factors=0;
-        for(int i=0;i<coordinates;++i)for(int c=0;c<q.expo[i];++c){
-            for(int k=0;k<3;++k)factorB[factors][k]=beta[i][k];
-            factorA[factors]=-(beta[i][0]*V0[0]+beta[i][1]*V0[1]+beta[i][2]*V0[2]);++factors;
-        }
-        double A=1.0,B[3]={0,0,0},C[3][3]={};
-        for(int f=0;f<factors;++f){
-            const double al=factorA[f];const double* be=factorB[f];
-            const double nA=A*al;double nB[3],nC[3][3];
-            for(int k=0;k<3;++k)nB[k]=A*be[k]+al*B[k];
-            for(int k=0;k<3;++k)for(int l=0;l<3;++l)nC[k][l]=al*C[k][l]+0.5*(B[k]*be[l]+be[k]*B[l]);
-            A=nA;for(int k=0;k<3;++k){B[k]=nB[k];for(int l=0;l<3;++l)C[k][l]=nC[k][l];}
-        }
-        q.a=A;for(int k=0;k<3;++k){q.b[k]=B[k];for(int l=0;l<3;++l)q.c[3*k+l]=C[k][l];}
+        radia_hdiv_p1_diagonal::affinePolynomialCoefficients(
+            coordinates,q.expo,beta,V0,q.a,q.b,q.c);
     }
     auto map=[&](const FlatRulePoint& r,double* P){
         if(q.kind==0)for(int k=0;k<3;++k)P[k]=V[k]+r.xi[0]*(V[3+k]-V[k])+r.xi[1]*(V[6+k]-V[k])+r.xi[2]*(V[9+k]-V[k]);
