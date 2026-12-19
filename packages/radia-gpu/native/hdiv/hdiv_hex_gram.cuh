@@ -130,13 +130,11 @@ __device__ inline const double* hexFarWeights(const HexDevice& d,int level,int s
 // CPU HexHostsTouch: a shared Q2 lattice node, the source nodes mapped by T, within 1e-9 of the radius sum.
 __device__ inline bool hexTouch(const HexDevice& d,int t,int s,int img=0){
     if(img==0&&t==s)return true;
-    const double rs=d.size[t]+d.size[s];if(hexSep(d,t,s,img)>1.05*rs+1e-12)return false;
-    const double* a=hexNodes(d,t);const double* b=hexNodes(d,s);const int na=hexCell(d,t)?27:9,nb=hexCell(d,s)?27:9;
-    const double tol=1e-9*rs+1e-14;
-    for(int j=0;j<nb;++j){double q[3];hexImageVector(d,img,b+3*j,q);
-        for(int i=0;i<na;++i){const double ex=q[0]-a[3*i],ey=q[1]-a[3*i+1],ez=q[2]-a[3*i+2];
-            if(ex*ex+ey*ey+ez*ez<=tol*tol)return true;}}
-    return false;
+    const double radiusSum = d.size[t] + d.size[s];
+    if (!radia_hdiv_typed::HexTouchCandidate(hexSep(d,t,s,img), radiusSum)) return false;
+    return radia_hdiv_typed::HexMatchingNodes(
+        hexNodes(d,t), hexCell(d,t) ? 27 : 9, hexNodes(d,s), hexCell(d,s) ? 27 : 9, radiusSum,
+        [&](const double* node, double* out){hexImageVector(d,img,node,out);}) != 0;
 }
 // CPU self_pair: the same host, invariant under the image (it lies on the mirror plane or the rotation axis).
 __device__ inline bool hexSelfPair(const HexDevice& d,int t,int s,int img){
@@ -144,43 +142,12 @@ __device__ inline bool hexSelfPair(const HexDevice& d,int t,int s,int img){
     const double* c=d.center+3*std::size_t(t);double r[3];hexImagePoint(d,img,c,r);
     return fabs(r[0]-c[0])+fabs(r[1]-c[1])+fabs(r[2]-c[2])<1e-6*d.size[t]+1e-12;
 }
-struct HexAdjacency {int dim,permT[3],flipT[3],permS[3],flipS[3];};
-__device__ inline void hexRefNode(int dim,int node,double* z){
-    if(dim==3){z[0]=0.5*(node%3);z[1]=0.5*((node/3)%3);z[2]=0.5*(node/9);}else{z[0]=0.5*(node%3);z[1]=0.5*(node/3);z[2]=0.0;}}
-// CPU HexPairAdjacencyOf: the shared entity (vertex 0, edge 1, face 2, cell 3)
-// and reference frames that put it at zeta_k = 1 (target) / 0 (source) for
-// k >= e with equal leading coordinates; -2 marks a non-conforming contact.
+using HexAdjacency = radia_hdiv_typed::HexAdjacency;
 __device__ inline HexAdjacency hexAdjacency(const HexDevice& d,int t,int s,int img=0){
-    HexAdjacency adj{-1,{0,1,2},{0,0,0},{0,1,2},{0,0,0}};
-    const int dT=hexCell(d,t)?3:2,dS=hexCell(d,s)?3:2,na=dT==3?27:9,nb=dS==3?27:9;
-    const double* a=hexNodes(d,t);const double* b=hexNodes(d,s);
-    const double tol=1e-9*(d.size[t]+d.size[s])+1e-14;
-    unsigned char pi[27],pj[27];int count=0;
-    for(int j=0;j<nb;++j){double q[3];hexImageVector(d,img,b+3*j,q);
-        for(int i=0;i<na;++i){const double ex=q[0]-a[3*i],ey=q[1]-a[3*i+1],ez=q[2]-a[3*i+2];
-            if(ex*ex+ey*ey+ez*ez<=tol*tol){if(count<27){pi[count]=(unsigned char)i;pj[count]=(unsigned char)j;}++count;}}}
-    if(!count)return adj;
-    int e;
-    if(count==1)e=0;else if(count==3)e=1;else if(count==9)e=2;else if(count==27&&dT==3&&dS==3)e=3;else{adj.dim=-2;return adj;}
-    const int perms3[6][3]={{0,1,2},{0,2,1},{1,0,2},{1,2,0},{2,0,1},{2,1,0}},perms2[2][3]={{0,1,2},{1,0,2}};
-    const int nperT=dT==3?6:2,nperS=dS==3?6:2,nflipT=1<<dT,nflipS=1<<dS;const double eps=1e-12;
-    for(int pT=0;pT<nperT;++pT){const int* permT=dT==3?perms3[pT]:perms2[pT];
-        for(int fT=0;fT<nflipT;++fT){const int flipT[3]={fT&1,(fT>>1)&1,(fT>>2)&1};bool okT=true;
-            for(int q=0;q<count&&okT;++q){double ref[3],zeta[3];hexRefNode(dT,pi[q],ref);
-                for(int k=0;k<dT;++k)zeta[k]=flipT[k]?1.0-ref[permT[k]]:ref[permT[k]];
-                for(int k=e;k<dT&&okT;++k)okT=fabs(zeta[k]-1.0)<eps;}
-            if(!okT)continue;
-            for(int pS=0;pS<nperS;++pS){const int* permS=dS==3?perms3[pS]:perms2[pS];
-                for(int fS=0;fS<nflipS;++fS){const int flipS[3]={fS&1,(fS>>1)&1,(fS>>2)&1};bool ok=true;
-                    for(int q=0;q<count&&ok;++q){double refT[3],zT[3],refS[3],zS[3];hexRefNode(dT,pi[q],refT);hexRefNode(dS,pj[q],refS);
-                        for(int k=0;k<dT;++k)zT[k]=flipT[k]?1.0-refT[permT[k]]:refT[permT[k]];
-                        for(int k=0;k<dS;++k)zS[k]=flipS[k]?1.0-refS[permS[k]]:refS[permS[k]];
-                        for(int k=e;k<dS&&ok;++k)ok=fabs(zS[k])<eps;
-                        for(int k=0;k<e&&ok;++k)ok=fabs(zT[k]-zS[k])<eps;}
-                    if(!ok)continue;
-                    adj.dim=e;for(int k=0;k<3;++k){adj.permT[k]=permT[k];adj.flipT[k]=flipT[k];adj.permS[k]=permS[k];adj.flipS[k]=flipS[k];}
-                    return adj;}}}}
-    adj.dim=-2;return adj;
+    return radia_hdiv_typed::FindHexAdjacency(
+        hexNodes(d,t), hexCell(d,t) ? 3 : 2, hexNodes(d,s), hexCell(d,s) ? 3 : 2,
+        d.size[t] + d.size[s],
+        [&](const double* node, double* out){hexImageVector(d,img,node,out);});
 }
 __device__ inline bool hexExponential(const HexDevice& d,int t,int s,bool touching,int img=0){
     return radia_hdiv_typed::HexPairAnisotropy(
@@ -189,7 +156,7 @@ __device__ inline bool hexExponential(const HexDevice& d,int t,int s,bool touchi
 }
 // Directed (target t, source s, image img) block family of the CPU QuadBlockHex.
 __device__ inline int hexClassify(const HexDevice& d,int t,int s,HexAdjacency& adj,int img=0){
-    adj.dim=-1;
+    adj.entity_dim=-1;
     if(d.type)return hexTouch(d,t,s,img)||hexSep(d,t,s,img)<=d.nearGrade*(d.size[t]+d.size[s])?hexGradedClass:hexFarClass;
     const bool touching=hexTouch(d,t,s,img);const double sep=hexSep(d,t,s,img),sz=d.size[t]+d.size[s];
     const bool cartesianCandidate = img == 0 && d.affine[t] && d.affine[s];
@@ -203,7 +170,7 @@ __device__ inline int hexClassify(const HexDevice& d,int t,int s,HexAdjacency& a
         sep, d.nearGrade*sz, target, targetDimension, source, sourceDimension);
     if(d.order==1){
         bool ok=true;if(inNearBand)ok=hexExponential(d,t,s,touching,img);
-        if(touching&&ok){adj=hexAdjacency(d,t,s,img);if(adj.dim>=0)return hexDuffyClass;}
+        if(touching&&ok){adj=hexAdjacency(d,t,s,img);if(adj.entity_dim>=0)return hexDuffyClass;}
         if(ok&&!touching&&inNearBand)return hexProductClass;
     }
     if(d.affine[t]&&d.affine[s]&&(d.order==2||!exactNear))return exactNear?hexAffineClass:hexFarClass;
@@ -422,7 +389,7 @@ __device__ inline void hexTensorBlock(const HexDevice& d,int t,int s,int img,int
 // tree reduction, Neumaier over the subdomains.
 __device__ inline void hexDuffyBlock(const HexDevice& d,int t,int s,int img,const HexAdjacency& adj,int nT,int nS,double* red,double* acc,double* cmp,double* out){
     for(int e=threadIdx.x;e<64;e+=blockDim.x){acc[e]=0.0;cmp[e]=0.0;}
-    const int dT=hexCell(d,t)?3:2,dS=hexCell(d,s)?3:2,e=adj.dim,ntrT=dT-e,ntrS=dS-e,nrel=e,kcone=nrel+ntrT+ntrS,ndim=dT+dS;
+    const int dT=hexCell(d,t)?3:2,dS=hexCell(d,s)?3:2,e=adj.entity_dim,ntrT=dT-e,ntrS=dS-e,nrel=e,kcone=nrel+ntrT+ntrS,ndim=dT+dS;
     const HexRule& R=d.affine[t]&&d.affine[s]?d.pairAffine:d.pair;const int N=R.n;
     long long total=N;for(int k=1;k<ndim;++k)total*=N;
     const double* ndT=hexNodes(d,t);const double* ndS=hexNodes(d,s);
@@ -538,7 +505,7 @@ __global__ void hexReusePairKeys(HexDevice d,const HexWork* work,const int* shap
     HexAdjacency adjacency;
     const int family=hexClassify(d,w.t,w.s,adjacency);
     if(family!=hexDuffyClass&&family!=hexProductClass)return;
-    keys[i]=(key*2+(family==hexProductClass))*5+(adjacency.dim+1);
+    keys[i]=(key*2+(family==hexProductClass))*5+(adjacency.entity_dim+1);
 }
 
 __global__ void hexReuseRepresentative(const unsigned long long* sorted,const unsigned* ids,
