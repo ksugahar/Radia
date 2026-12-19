@@ -127,7 +127,7 @@ class MappedMaterial {
     using DeviceMap=radia_hmatrix_cuda::DeviceMap;
     template<class T>using Buffer=radia_hmatrix_cuda::Buffer<T>;
     std::size_t nq,nd,nk,payloadBound=0,setupBytes=0,stateBytes=0,calls=0;
-    std::size_t stateEpoch=0,tangentCalls=0;bool frozen=false;
+    std::size_t stateEpoch=0,assembledEpoch=0,tangentCalls=0;bool frozen=false;
     int device=0;double cap,barrier,last,initial;
     // Explicit E/E^T: the host-evaluation route only.
     DeviceMap E,ET,M;FlatEvaluationOperator flat;bool matrixFree=false;
@@ -333,6 +333,7 @@ public:
         for (double x : result.tangentAction)
             if (!std::isfinite(x)) throw std::runtime_error("Nonfinite device cone tangent action");
         if (assemble) {
+            assembledEpoch=0;
             check(cudaMemset(frozenValues.data,0,frozenValues.size*sizeof(double)));
             check(cudaMemset(invalid.data,0,sizeof(int)));
             flat.addFrozenTangent(M,v.data,nullptr,nullptr,weights.data,frozenValues.data,
@@ -342,6 +343,7 @@ public:
             if (stateEpoch == std::numeric_limits<std::size_t>::max())
                 throw std::overflow_error("Material state epoch exhausted");
             result.linearizationEpoch=++stateEpoch;
+            assembledEpoch=stateEpoch;
             frozen=true;
         }
         result.ownedDeviceBytes = payloadBound;
@@ -351,11 +353,13 @@ public:
     std::size_t freezeDevice(cudaStream_t stream){
         using namespace radia_hmatrix_cuda;
         if(matrixFree){
+            assembledEpoch=0;
             check(cudaMemsetAsync(frozenValues.data,0,frozenValues.size*sizeof(double),stream));check(cudaMemsetAsync(invalid.data,0,sizeof(int),stream));
             flat.addFrozenTangent(M,v.data,amplitude.data,samples.data,weights.data,frozenValues.data,invalid.data,stream);
             int failed=0;check(cudaMemcpyAsync(&failed,invalid.data,sizeof(int),cudaMemcpyDeviceToHost,stream));check(cudaStreamSynchronize(stream));
             if(failed)throw std::runtime_error("Frozen material tangent leaves the reference mass pattern");
         }
+        if(matrixFree)assembledEpoch=stateEpoch;
         frozen=true;return stateEpoch;
     }
     template<class Allocator>MaterialEvaluation linearize(const std::vector<double,Allocator>& state){
@@ -374,6 +378,21 @@ public:
             frozenMappedDiagonal<<<blocks,256,0,stream>>>(nd,nq,ET.offsets.data,ET.indices.data,
                 ET.values.data,v.data,amplitude.data,samples.data,weights.data,reference,result);
         radia_hmatrix_cuda::check(cudaGetLastError());
+    }
+    std::size_t assembledTangentEpoch() const { return assembledEpoch; }
+    // The shared Newton driver can evaluate trials between tangent solves.
+    // Its explicitly selected Jacobian lives in frozenValues, independent of
+    // the disposable point fields. Ordinary linearization epochs still expire.
+    void applyAssembledTangent(const double* direction,double* output,cudaStream_t stream,std::size_t epoch){
+        using namespace radia_hmatrix_cuda;
+        if(!matrixFree||!epoch||epoch!=assembledEpoch)
+            throw std::invalid_argument("Stale assembled Newton tangent");
+        if(tangentCalls==std::numeric_limits<std::size_t>::max())
+            throw std::overflow_error("Material action counter exhausted");
+        sparseMapApply<<<unsigned((nd+255)/256),256,0,stream>>>(
+            nd,M.offsets.data,M.indices.data,frozenValues.data,direction,output);
+        check(cudaGetLastError());
+        ++tangentCalls;
     }
     void applyFrozenDevice(const double* direction,double* output,cudaStream_t stream,std::size_t expectedEpoch){
         using namespace radia_hmatrix_cuda;

@@ -760,6 +760,10 @@ namespace {
 std::atomic<unsigned> liveMaterialOwners{0};
 class MaterialOwner final:public MaterialOperator {
     std::mutex mutex;radia_hmatrix_cuda::HostUnique<MappedMaterial> context;bool counted=false;
+    const MappedMaterial* cachedCone=nullptr;
+    BoundaryVector<double> cachedState,cachedSlack;
+    double cachedCap=0.,cachedBarrier=0.;
+    std::size_t cachedVolumeEpoch=0,cachedConeEpoch=0;
 public:
     template<class Input>MaterialOwner(const Input& input,const Law& law){
         if(liveMaterialOwners.fetch_add(1)>=2){--liveMaterialOwners;throw std::invalid_argument("Material context count budget exceeded");}
@@ -827,14 +831,29 @@ public:
         const auto mass=context->massOperand();
         std::function<void(const double*,double*,cudaStream_t)> action;
         Buffer<double> coneResult;
-        std::size_t volumeEpoch=0,coneEpoch=0;
         if(cone){
-            volumeEpoch=context->linearize(state).linearizationEpoch;
-            coneEpoch=cone->context->coneAction(state,{},slack,cap,barrier,true).linearizationEpoch;
+            const bool reuse=cachedCone==cone->context.get()
+                && cachedVolumeEpoch!=0 && cachedConeEpoch!=0
+                && cachedVolumeEpoch==context->assembledTangentEpoch()
+                && cachedConeEpoch==cone->context->assembledTangentEpoch()
+                && cachedCap==cap && cachedBarrier==barrier && cachedState==state && cachedSlack==slack;
+            if(!reuse){
+                cachedVolumeEpoch=0;
+                cachedConeEpoch=0;
+                const auto volumeEpoch=context->linearize(state).linearizationEpoch;
+                const auto coneEpoch=cone->context->coneAction(state,{},slack,cap,barrier,true).linearizationEpoch;
+                cachedState=state;
+                cachedSlack=slack;
+                cachedCone=cone->context.get();
+                cachedCap=cap;
+                cachedBarrier=barrier;
+                cachedVolumeEpoch=volumeEpoch;
+                cachedConeEpoch=coneEpoch;
+            }
             coneResult.allocate(mass.n);
             action=[&](const double* x,double* y,cudaStream_t s){
-                context->applyFrozenDevice(x,y,s,volumeEpoch);
-                cone->context->applyFrozenDevice(x,coneResult.data,s,coneEpoch);
+                context->applyAssembledTangent(x,y,s,cachedVolumeEpoch);
+                cone->context->applyAssembledTangent(x,coneResult.data,s,cachedConeEpoch);
                 materialSum<<<unsigned((mass.n+255)/256),256,0,s>>>(mass.n,1.,coneResult.data,y);
                 check(cudaGetLastError());
             };
@@ -856,7 +875,14 @@ public:
     MaterialFootprint footprint()override{std::lock_guard<std::mutex> lock(mutex);if(!context)throw std::invalid_argument("Material context is closed");return context->footprint();}
     MassAction massAction(const radia_hmatrix_cuda::HostVector<double>& x)override{std::lock_guard<std::mutex> lock(mutex);if(!context)throw std::invalid_argument("Material context is closed");return context->massAction(x);}
     radia_hmatrix_cuda::HostVector<double> evaluationAction(const radia_hmatrix_cuda::HostVector<double>& x,bool transpose)override{std::lock_guard<std::mutex> lock(mutex);if(!context)throw std::invalid_argument("Material context is closed");return context->evaluationAction(x,transpose);}
-    void close()override{std::lock_guard<std::mutex> lock(mutex);context.reset();if(counted){--liveMaterialOwners;counted=false;}}
+    void close()override{
+        std::lock_guard<std::mutex> lock(mutex);
+        context.reset();
+        cachedCone=nullptr;
+        cachedState=BoundaryVector<double>{};
+        cachedSlack=BoundaryVector<double>{};
+        if(counted){--liveMaterialOwners;counted=false;}
+    }
 };
 }
 namespace {
