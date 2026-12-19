@@ -195,22 +195,15 @@ struct FlatBlock {
             if(value&&value[0]!='\0')throw std::invalid_argument(std::string(knob)+" has no device HEX Gram route");}
     }
 };
-__device__ inline double flatPow(double base,int exponent){double r=1.0;for(int i=0;i<exponent;++i)r*=base;return r;}
 // Physical-point monomial through the host reference coordinates (CPU EvalMono).
 __device__ inline double flatMonomial(const FlatCharge& q,const double p[3]){
-    const double* V=q.vertices;const double d[3]={p[0]-V[0],p[1]-V[1],p[2]-V[2]};
+    using namespace radia_hdiv_p1_diagonal;
     if(q.kind==0){
-        const double* I=q.inverse;
-        const double l0=I[0]*d[0]+I[1]*d[1]+I[2]*d[2];
-        const double l1=I[3]*d[0]+I[4]*d[1]+I[5]*d[2];
-        const double l2=I[6]*d[0]+I[7]*d[1]+I[8]*d[2];
-        return flatPow(l0,q.expo[0])*flatPow(l1,q.expo[1])*flatPow(l2,q.expo[2]);
+        double reference[3];
+        affineTetReference(q.vertices,q.inverse,p,reference);
+        return tetReferenceMonomial(reference,q.expo);
     }
-    const double a1d=(V[3]-V[0])*d[0]+(V[4]-V[1])*d[1]+(V[5]-V[2])*d[2];
-    const double a2d=(V[6]-V[0])*d[0]+(V[7]-V[1])*d[1]+(V[8]-V[2])*d[2];
-    const double* G=q.inverse;
-    const double l0=G[0]*a1d+G[1]*a2d,l1=G[2]*a1d+G[3]*a2d;
-    return flatPow(l0,q.expo[0])*flatPow(l1,q.expo[1]);
+    return affineTriangleMonomial(q.vertices,q.inverse,p,q.expo);
 }
 // Exact INT_host m(y)/|p-y| dy for cell degree <= 1 and face degree <= 2 (CPU PhiAtHO_Analytic).
 __device__ inline double flatInnerPotential(const FlatCharge& q,const double p[3]){
@@ -514,7 +507,7 @@ __global__ void prepareCurvedCharges(std::size_t n,const double* cellNodes,std::
     auto mapped=[&](const FlatRulePoint& r,double* P,double& w){double measure;
         if(q.kind==0)rad_hdiv_cuda::CurvedTetMapMeasure(reinterpret_cast<const double(*)[3]>(X),r.xi[0],r.xi[1],r.xi[2],P,measure);
         else rad_hdiv_cuda::CurvedTriMapMeasure(reinterpret_cast<const double(*)[3]>(X),r.xi[0],r.xi[1],P,measure);
-        double mono=flatPow(r.xi[0],q.expo[0])*flatPow(r.xi[1],q.expo[1]);if(q.kind==0)mono*=flatPow(r.xi[2],q.expo[2]);
+        double mono=radia_hdiv_p1_diagonal::affineIntegerPower(r.xi[0],q.expo[0])*radia_hdiv_p1_diagonal::affineIntegerPower(r.xi[1],q.expo[1]);if(q.kind==0)mono*=radia_hdiv_p1_diagonal::affineIntegerPower(r.xi[2],q.expo[2]);
         if(!isfinite(measure)||!(measure>0))atomicExch(invalid,1);
         w=r.weight*measure*mono;};
     const FlatRulePoint* outer=q.kind==0?tet:tri;const int no=q.kind==0?nt:nr;
