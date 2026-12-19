@@ -293,8 +293,7 @@ __device__ inline double flatDirectEntry(const FlatDevice& d,std::size_t a,std::
         return curvedDirectDot(d,a,b);
     }
     if(flatP1Touch(d,qa,qb))
-        return a==b?radia_hdiv_p1_diagonal::pairEntry(d.p1[a],d.p1[a])
-                   :0.5*(radia_hdiv_p1_diagonal::pairEntry(d.p1[a],d.p1[b])+radia_hdiv_p1_diagonal::pairEntry(d.p1[b],d.p1[a]));
+        return radia_hdiv_p1_diagonal::pairEntry(d.p1[a],d.p1[b]);
     if(a==b)return flatQuadDot(d,a,a);
     return 0.5*(flatQuadDot(d,a,b)+flatQuadDot(d,b,a));
 }
@@ -367,26 +366,40 @@ __device__ inline double curvedDirectedImage(const FlatDevice& d,std::size_t tar
     }
     return sum*0.07957747154594766788;
 }
-// One image term of a TET pair, CPU GetInteractionMatrixElementRaw: far on the image geometry takes the low rule; a
-// curved mirror pair that does not touch is an exact transpose and needs one direction, every other pair folds both.
-// A rotation moves the target of each direction differently, so far holds only in both: one direction far says nothing of
-// the other, which may be coincident at the seam. A mirror is its own inverse and the two tests agree.
-// One direction under one image is one pair of the explicit copies and takes the rule of that pair's own distance: under
-// a rotation the two directions of (a,b) lie at different distances, and one of them may coincide at the seam.
-__device__ inline double flatDirectedTerm(const FlatDevice& d,std::size_t target,std::size_t source,const HexImage& m){
-    const auto& t=d.charges[target];const auto& s=d.charges[source];
-    if(flatImageFar(d,t,s,m))return flatQuadDotFarImage(d,target,source,m);
-    return d.curved?curvedDirectedImage(d,target,source,m,curvedImageTouch(t,s,m)):flatDirectedImage(d,target,source,m);
+// Use the low rule only when both directions of the folded pair are far.
+// A mixed near/far rotation uses the high rule in both directions.
+__device__ inline double flatImageTerm(const FlatDevice& d, std::size_t a, std::size_t b, const HexImage& image){
+    const auto& target = d.charges[a];
+    const auto& source = d.charges[b];
+    const bool mirror = image.rotated == 0.0;
+    if (flatImageFar(d, target, source, image) &&
+        (a == b || mirror || flatImageFar(d, source, target, image))) {
+        const double ab = flatQuadDotFarImage(d, a, b, image);
+        return a == b ? ab : 0.5 * (ab + flatQuadDotFarImage(d, b, a, image));
+    }
+    if (d.curved) {
+        const bool touch = curvedImageTouch(target, source, image);
+        const double ab = curvedDirectedImage(d, a, b, image, touch);
+        if (a == b || (mirror && !touch)) return ab;
+        return 0.5 * (ab + curvedDirectedImage(d, b, a, image,
+                                               curvedImageTouch(source, target, image)));
+    }
+    const double ab = flatDirectedImage(d, a, b, image);
+    return a == b ? ab : 0.5 * (ab + flatDirectedImage(d, b, a, image));
 }
-__device__ inline double flatImageTerm(const FlatDevice& d,std::size_t a,std::size_t b,const HexImage& m){
-    const auto& qa=d.charges[a];const auto& qb=d.charges[b];
-    const double ab=flatDirectedTerm(d,a,b,m);
-    // As on the CPU route, a curved mirror pair apart from its image is integrated from one side.
-    if(a==b||(d.curved&&m.rotated==0.0&&!flatImageFar(d,qa,qb,m)&&!curvedImageTouch(qa,qb,m)))return ab;
-    return 0.5*(ab+flatDirectedTerm(d,b,a,m));
+__device__ inline void flatCanonicalPair(const FlatDevice& d, std::size_t& a, std::size_t& b){
+    const auto& target = d.charges[a];
+    const auto& source = d.charges[b];
+    if (source.kind < target.kind || (source.kind == target.kind &&
+        (source.host < target.host || (source.host == target.host && b < a)))) {
+        const auto swap = a;
+        a = b;
+        b = swap;
+    }
 }
 __device__ inline double flatEntry(const FlatDevice& d,std::size_t a,std::size_t b){
     if(d.hex)return hexEntry(d.hexd,a,b);
+    flatCanonicalPair(d,a,b);
     double value=flatDirectEntry(d,a,b);
     for(int i=0;i<d.imageCount;++i)value+=d.images[i].sign*flatImageTerm(d,a,b,d.images[i]);
     return value;

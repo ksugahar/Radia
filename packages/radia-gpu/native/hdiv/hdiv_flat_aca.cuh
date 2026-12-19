@@ -464,7 +464,9 @@ __global__ void acaDenseAffineRegular(FlatDevice d,const std::size_t* perm,const
     const double dx=qa.center[0]-qb.center[0],dy=qa.center[1]-qb.center[1],dz=qa.center[2]-qb.center[2];
     const bool farPair=a!=b&&d.farFactor<1e29&&sqrt(dx*dx+dy*dy+dz*dz)>d.farFactor*(qa.size+qb.size);
     if(!farPair&&flatP1Touch(d,qa,qb)){
-        touching[atomicAdd(touchCount,1u)]={a,b,s.offset+local};
+        std::size_t target=a,source=b;
+        flatCanonicalPair(d,target,source);
+        touching[atomicAdd(touchCount,1u)]={target,source,s.offset+local};
         return;
     }
     const double raw=farPair?0.5*(flatQuadDotFar(d,a,b)+flatQuadDotFar(d,b,a)):
@@ -525,8 +527,7 @@ __global__ void acaDenseAffineTouch(const radia_hdiv_python::P1ChargeSource* p1,
     };
     for(unsigned item=4*blockIdx.x+warp;item<*count;item+=4*gridDim.x){
         const auto work=items[item];
-        const double ab=direction(work.a,work.b);
-        const double raw=work.a==work.b?ab:0.5*(ab+direction(work.b,work.a));
+        const double raw=direction(work.a,work.b);
         if(lane==0){
             const double value=raw*((1./sigma[work.a])*(1./sigma[work.b]));
             if(!isfinite(value))atomicExch(invalid,1);
