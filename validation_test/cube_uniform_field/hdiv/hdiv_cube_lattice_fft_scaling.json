@@ -1,0 +1,218 @@
+{
+  "source_sha": "c41d76985b455eb69f042e8765cca4aac6e6ab2a",
+  "wheel_sha256": "09c495519842a07a204258a472983247da2b9121d2a84227caacb90aec47a998",
+  "versions": {
+    "radia": "5.6.0",
+    "ngsolve-radia": "6.2.2608.post2003",
+    "netgen-mesher-radia": "6.2.2608.post2003",
+    "mkl": "2026.2.1"
+  },
+  "order_3": "order 3 not supported by the production capability table at c41d76985b455eb69f042e8765cca4aac6e6ab2a",
+  "threads": 6,
+  "affinity": "processor group 0, logical CPUs 40-51",
+  "mesh": "full occupancy via lattice_topology._lattice_mesh, origin (-0.5,-0.5,-0.5), pitch 1/N",
+  "order": 1,
+  "mu_r": 1000,
+  "H_ext_A_per_m": 200000,
+  "backend": "cpu",
+  "preconditioner": "mass-riesz",
+  "tol": 1e-08,
+  "mesh_orientation_finding": "MakeStructured3DMesh hexes rejected: Lattice HEX cell has nonpositive orientation",
+  "hmatrix_mesh_equivalence": [
+    {
+      "N": 20,
+      "unknowns": 196800,
+      "iterations": 18,
+      "linear_true_relative_residual": 8.887716870608136e-09,
+      "demag": 0.3333297589784478,
+      "M_avg_A_per_m": [
+        -0.19891200050568786,
+        0.5312661960009893,
+        725307.2988402005
+      ],
+      "setup_s": 62.61221900000237,
+      "solve_s": 2.747622399998363,
+      "total_s": 80.28998760000104,
+      "peak_working_set_bytes": 5463285760,
+      "ByteLimit": null,
+      "abs_demag_difference_to_hmatrix": 1.02714320693309e-06,
+      "relative_M_avg_difference_to_hmatrix": 1.7448674064848285e-06
+    },
+    {
+      "N": 25,
+      "unknowns": 382500,
+      "iterations": 18,
+      "linear_true_relative_residual": 9.146322569497326e-09,
+      "demag": 0.33332938742995255,
+      "M_avg_A_per_m": [
+        0.0641294076009592,
+        0.9699432882467333,
+        725436.8392575177
+      ],
+      "setup_s": 210.15357860003132,
+      "solve_s": 6.938269099977333,
+      "total_s": 246.24367319996236,
+      "peak_working_set_bytes": 11987722240,
+      "ByteLimit": null,
+      "abs_demag_difference_to_hmatrix": 3.687940514085497e-08,
+      "relative_M_avg_difference_to_hmatrix": 4.4080257874331256e-07
+    }
+  ],
+  "results": [
+    {
+      "N": 20,
+      "unknowns": 196800,
+      "iterations": 18,
+      "linear_true_relative_residual": 8.820928451979448e-09,
+      "demag": 0.33333333005617877,
+      "M_avg_A_per_m": [
+        -8.321876521222366e-11,
+        -4.5673687054659634e-11,
+        725304.933380295
+      ],
+      "kernel_generation_s": 94.07649109949125,
+      "fft_setup_including_native_overhead_s": 0.6946515004965477,
+      "setup_s": 108.57560609997017,
+      "solve_s": 4.420380600029603,
+      "total_s": 127.95407390000764,
+      "peak_working_set_bytes": 2508075008,
+      "ByteLimit": 36129705984,
+      "abs_demag_difference_to_hmatrix": 2.5439345240352296e-06,
+      "relative_M_avg_difference_to_hmatrix": 1.6496272107711099e-06,
+      "demag_minus_one_third": -3.2771545477316977e-09,
+      "hmatrix_m4": {
+        "ndof": 196800,
+        "iters": 18,
+        "demag": 0.33333078612165473,
+        "M_avg_A_per_m": [
+          0.09140276230698498,
+          0.23943108158181511,
+          725306.1020949252
+        ],
+        "wall_s": 79.4722079000203,
+        "setup_wall_s": 62.449865599977784,
+        "solve_wall_s": 2.767690800013952
+      }
+    },
+    {
+      "N": 25,
+      "unknowns": 382500,
+      "iterations": 18,
+      "linear_true_relative_residual": 9.033924752333568e-09,
+      "demag": 0.3333333306601847,
+      "M_avg_A_per_m": [
+        -2.9316993277461986e-11,
+        4.457945124158907e-11,
+        725434.496229828
+      ],
+      "kernel_generation_s": 224.0838947998709,
+      "fft_setup_including_native_overhead_s": 0.9859680001391098,
+      "setup_s": 268.2718872000114,
+      "solve_s": 8.407283499953337,
+      "total_s": 305.73196350003127,
+      "peak_working_set_bytes": 5335310336,
+      "ByteLimit": 36627832832,
+      "abs_demag_difference_to_hmatrix": 3.980109637313767e-06,
+      "relative_M_avg_difference_to_hmatrix": 3.862221203554366e-06,
+      "demag_minus_one_third": -2.6731485913700226e-09,
+      "hmatrix_m4": {
+        "ndof": 382500,
+        "iters": 18,
+        "demag": 0.3333293505505474,
+        "M_avg_A_per_m": [
+          0.12800583161885123,
+          0.9031452266097311,
+          725437.1453842781
+        ],
+        "wall_s": 240.5743480999954,
+        "setup_wall_s": 205.78208069998072,
+        "solve_wall_s": 6.7399503000197
+      }
+    },
+    {
+      "N": 30,
+      "unknowns": 658800,
+      "iterations": 18,
+      "linear_true_relative_residual": 9.652159047760215e-09,
+      "demag": 0.33333333107725127,
+      "M_avg_A_per_m": [
+        -1.624087531126875e-10,
+        -5.342570830180239e-11,
+        725515.5969068172
+      ],
+      "kernel_generation_s": 1258.2102658000658,
+      "fft_setup_including_native_overhead_s": 3.451741899945773,
+      "setup_s": 1380.8597231000313,
+      "solve_s": 21.57511539995903,
+      "total_s": 1452.192292199994,
+      "peak_working_set_bytes": 11104792576,
+      "ByteLimit": 41458511872,
+      "abs_demag_difference_to_hmatrix": 5.6669746292814516e-06,
+      "relative_M_avg_difference_to_hmatrix": 5.143352377683019e-06,
+      "demag_minus_one_third": -2.2560820434058826e-09,
+      "hmatrix_m4": {
+        "ndof": 658800,
+        "iters": 18,
+        "demag": 0.333327664102622,
+        "M_avg_A_per_m": [
+          0.10449577275009947,
+          -0.2307991761580956,
+          725519.3198978554
+        ],
+        "wall_s": 668.8679753000033,
+        "setup_wall_s": 607.3454986999859,
+        "solve_wall_s": 13.702474099991377
+      }
+    },
+    {
+      "N": 35,
+      "unknowns": 1043700,
+      "iterations": 19,
+      "linear_true_relative_residual": 4.0842845919985265e-09,
+      "demag": 0.3333333313821824,
+      "M_avg_A_per_m": [
+        -3.325340003357298e-11,
+        8.654410521558095e-12,
+        725570.5552312445
+      ],
+      "kernel_generation_s": 1730.385423500673,
+      "fft_setup_including_native_overhead_s": 6.1635312993312255,
+      "setup_s": 2017.8688324000104,
+      "solve_s": 41.87972520000767,
+      "total_s": 2138.475641499972,
+      "peak_working_set_bytes": 22146543616,
+      "ByteLimit": 32980496384,
+      "abs_demag_difference_to_hmatrix": 4.951410786990795e-06,
+      "relative_M_avg_difference_to_hmatrix": 4.252383146000275e-06,
+      "demag_minus_one_third": -1.9511509075087474e-09,
+      "hmatrix_m4": {
+        "ndof": 1043700,
+        "iters": 19,
+        "demag": 0.3333283799713954,
+        "M_avg_A_per_m": [
+          0.2801676334497382,
+          1.4998667933810297,
+          725573.2369646233
+        ],
+        "wall_s": 1513.4462987999432,
+        "setup_wall_s": 1411.125946300046,
+        "solve_wall_s": 25.691992299980484
+      }
+    }
+  ],
+  "stop": {
+    "N": 40,
+    "ByteLimit": 38852866048,
+    "setup_byte_floor": 3252786336,
+    "projected_peak": 36364237214.37667,
+    "reason": "case exceeded its wall-time budget",
+    "last_reported_kernel_pairs": 100
+  },
+  "reference_m4_sha256": "856ce3172913c838123310cfa9bdf2ae954da6c29c12ff0dbd54063792e45835",
+  "reference_m4_affinity": "processor group 1, logical CPUs 8-19",
+  "case_wall_time_limit_s": 2400,
+  "memory_reserve_bytes": 2147483648,
+  "linear_true_relative_residual_limit": 1e-06,
+  "demag_reference": "1/3 for volume-averaged demag of uniform cube-axis magnetization.",
+  "total_time_scope": "Mesh construction through solver return; subsequent residual evaluation is excluded."
+}
