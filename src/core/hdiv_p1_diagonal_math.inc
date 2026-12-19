@@ -1,6 +1,39 @@
 // Shared arithmetic instantiated with production CPU potentials in host controls
 // and the same production device potentials in CUDA. No quadrature selection.
 namespace radia_hdiv_p1_diagonal {
+RADIA_P1_KERNEL inline double affineIntegerPower(double base, int exponent)
+{
+    double result = 1.;
+    for (int i = 0; i < exponent; ++i) result *= base;
+    return result;
+}
+
+RADIA_P1_KERNEL inline void affineTetReference(
+    const double* vertex, const double* inverse, const double* point, double* reference)
+{
+    const double delta[3] = {point[0]-vertex[0], point[1]-vertex[1], point[2]-vertex[2]};
+    for (int row = 0; row < 3; ++row)
+        reference[row] = inverse[3*row]*delta[0] + inverse[3*row+1]*delta[1] + inverse[3*row+2]*delta[2];
+}
+
+RADIA_P1_KERNEL inline double tetReferenceMonomial(const double* reference, const int* exponent)
+{
+    return affineIntegerPower(reference[0], exponent[0]) * affineIntegerPower(reference[1], exponent[1])
+           * affineIntegerPower(reference[2], exponent[2]);
+}
+
+RADIA_P1_KERNEL inline double affineTriangleMonomial(
+    const double* vertices, const double* inverse, const double* point, const int* exponent)
+{
+    const double d[3] = {point[0]-vertices[0], point[1]-vertices[1], point[2]-vertices[2]};
+    const double a1d = (vertices[3]-vertices[0])*d[0] + (vertices[4]-vertices[1])*d[1]
+                       + (vertices[5]-vertices[2])*d[2];
+    const double a2d = (vertices[6]-vertices[0])*d[0] + (vertices[7]-vertices[1])*d[1]
+                       + (vertices[8]-vertices[2])*d[2];
+    return affineIntegerPower(inverse[0]*a1d + inverse[1]*a2d, exponent[0])
+           * affineIntegerPower(inverse[2]*a1d + inverse[3]*a2d, exponent[1]);
+}
+
 RADIA_P1_KERNEL inline bool exactCornerTouch(const double* a, int na, const double* b, int nb)
 {
     for (int i = 0; i < na; ++i)

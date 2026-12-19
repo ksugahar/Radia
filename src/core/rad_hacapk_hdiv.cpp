@@ -379,7 +379,6 @@ std::shared_ptr<RadMassRieszCache> RadHACApKChargeGram::EnsureMassRieszFactor(
 static const double RAD_INV_FOUR_PI = 0.07957747154594766788;   // 1/(4 pi)
 
 // --- high-order helpers: integer power + small matrix inverses (row-major) ---
-static inline double rad_ipow(double b, int e) { double r = 1.0; for (int i = 0; i < e; ++i) r *= b; return r; }
 
 static void rad_inv3x3(const double A[9], double Ai[9])   // inverse of a row-major 3x3 (A[r*3+c])
 {
@@ -408,6 +407,11 @@ static void rad_inv2x2(const double A[4], double Ai[4])    // inverse of a row-m
 #include "hdiv_p1_diagonal_math.inc"
 #undef RADIA_P1_FIELD
 #undef RADIA_P1_KERNEL
+
+static inline double rad_ipow(double base, int exponent)
+{
+    return radia_hdiv_p1_diagonal::affineIntegerPower(base, exponent);
+}
 #define RADIA_TYPED_KERNEL
 #define RADIA_TYPED_FIELD rad_hdiv
 #include "hdiv_typed_host_math.inc"
@@ -1689,30 +1693,22 @@ double RadHACApKChargeGram::EvalMono(int charge, const double p[3]) const
     if (m_kind[charge] == 0) {                              // tet cell: lam1^i lam2^j lam3^k
         const double* V0 = &m_cellV[(size_t)host*12];
         const double* Inv = &m_cellInv[(size_t)host*9];
-        const double d[3] = {p[0]-V0[0], p[1]-V0[1], p[2]-V0[2]};
-        const double l0 = Inv[0]*d[0]+Inv[1]*d[1]+Inv[2]*d[2];
-        const double l1 = Inv[3]*d[0]+Inv[4]*d[1]+Inv[5]*d[2];
-        const double l2 = Inv[6]*d[0]+Inv[7]*d[1]+Inv[8]*d[2];
+        double reference[3];
+        radia_hdiv_p1_diagonal::affineTetReference(V0, Inv, p, reference);
         if (m_polyCombo) {
             const double* coeff = &m_comboCoeffs[(size_t)charge*m_comboNMono];
             double value = 0.0;
             for (int m = 0; m < m_comboNMono; ++m) {
                 const auto& ce = m_comboExponents[(size_t)m];
-                value += coeff[m] * rad_ipow(l0, ce[0]) * rad_ipow(l1, ce[1])
-                                  * rad_ipow(l2, ce[2]);
+                value += coeff[m] * radia_hdiv_p1_diagonal::tetReferenceMonomial(reference, ce.data());
             }
             return value;
         }
-        return rad_ipow(l0, e[0]) * rad_ipow(l1, e[1]) * rad_ipow(l2, e[2]);
+        return radia_hdiv_p1_diagonal::tetReferenceMonomial(reference, e);
     }
     const double* V = &m_faceV[(size_t)host*9];             // tri face: lam1^i lam2^j (in-plane ref coords)
     const double* Gi = &m_faceGinv[(size_t)host*4];
-    const double d[3] = {p[0]-V[0], p[1]-V[1], p[2]-V[2]};
-    const double a1d = (V[3]-V[0])*d[0]+(V[4]-V[1])*d[1]+(V[5]-V[2])*d[2];
-    const double a2d = (V[6]-V[0])*d[0]+(V[7]-V[1])*d[1]+(V[8]-V[2])*d[2];
-    const double l0 = Gi[0]*a1d + Gi[1]*a2d;
-    const double l1 = Gi[2]*a1d + Gi[3]*a2d;
-    return rad_ipow(l0, e[0]) * rad_ipow(l1, e[1]);
+    return radia_hdiv_p1_diagonal::affineTriangleMonomial(V, Gi, p, e);
 }
 
 void RadHACApKChargeGram::HOHostCentroid(int kind, int host, double center[3]) const
