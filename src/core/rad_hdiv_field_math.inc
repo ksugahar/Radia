@@ -2128,8 +2128,8 @@ RAD_FIELD_KERNEL static RAD_FIELD_REAL TrianglePlaneHeight(
     return v3dot(offset,normal);
 }
 
-#ifndef RAD_FIELD_DEVICE_KERNELS
-unsigned TriangleBoundaryEdges(const RAD_FIELD_REAL V[3][3], const RAD_FIELD_REAL r[3], RAD_FIELD_REAL normal[3])
+#ifndef RAD_FIELD_DEVICE_FP32
+RAD_FIELD_KERNEL unsigned TriangleBoundaryEdges(const RAD_FIELD_REAL V[3][3], const RAD_FIELD_REAL r[3], RAD_FIELD_REAL normal[3])
 {
     RAD_FIELD_REAL side[3][3];
     for (int edge=0;edge<3;++edge)
@@ -2141,7 +2141,7 @@ unsigned TriangleBoundaryEdges(const RAD_FIELD_REAL V[3][3], const RAD_FIELD_REA
     if (normal_length<RAD_FIELD_RANGE(1e-300, 1e-37f)) return 0;
     RAD_FIELD_REAL scale=RAD_FIELD_CONSTANT(0.0);
     for (const auto& edge:side) scale=FieldMax(scale,v3nrm(edge));
-    constexpr RAD_FIELD_REAL relative_tolerance=RAD_FIELD_CONSTANT(32.0)*std::numeric_limits<RAD_FIELD_REAL>::epsilon();
+    constexpr RAD_FIELD_REAL relative_tolerance=0x1p-47;
     const RAD_FIELD_REAL tolerance=relative_tolerance*scale;
     for (int k=0;k<3;++k) normal[k]/=normal_length;
     if (std::fabs(TrianglePlaneHeight(V,r,normal))>tolerance) return 0;
@@ -2152,7 +2152,9 @@ unsigned TriangleBoundaryEdges(const RAD_FIELD_REAL V[3][3], const RAD_FIELD_REA
         if (length_squared==RAD_FIELD_CONSTANT(0.0)) continue;
         RAD_FIELD_REAL offset[3];
         for (int k=0;k<3;++k) offset[k]=r[k]-V[edge][k];
-        const RAD_FIELD_REAL fraction=std::clamp(v3dot(offset,side[edge])/length_squared,RAD_FIELD_CONSTANT(0.0),RAD_FIELD_CONSTANT(1.0));
+        const RAD_FIELD_REAL parameter=v3dot(offset,side[edge])/length_squared;
+        const RAD_FIELD_REAL fraction=parameter<RAD_FIELD_CONSTANT(0.0)?RAD_FIELD_CONSTANT(0.0)
+            : RAD_FIELD_CONSTANT(1.0)<parameter?RAD_FIELD_CONSTANT(1.0):parameter;
         for (int k=0;k<3;++k) offset[k]-=fraction*side[edge][k];
         if (v3nrm(offset)<=tolerance) boundary_edges|=1u<<edge;
     }

@@ -8,6 +8,119 @@ using CubicTriSource=rad_hdiv::FieldCubicTriSource;
 using CurvedTetSource=rad_hdiv::FieldCurvedTetSource;
 using CurvedTriSource=rad_hdiv::FieldCurvedTriSource;
 using SourceKind=rad_hdiv::FieldSourceKind;
+RAD_FIELD_KERNEL inline double TrianglePolynomialCharge(
+    double constant,const double* slope,const double hessian[3][3],const double* origin,const double* point)
+{
+    const double x[3]={point[0]-origin[0],point[1]-origin[1],point[2]-origin[2]};
+    double charge=constant;
+    for(int i=0;i<3;++i){
+        charge+=slope[i]*x[i];
+        for(int j=0;j<3;++j)charge+=hessian[i][j]*x[i]*x[j];
+    }
+    return charge;
+}
+
+// Convert the retained total-degree coefficient layout to the symmetric
+// tensor layout used by the CPU source evaluator.
+RAD_FIELD_KERNEL inline double PackedTrianglePolynomialCharge(
+    const double* p,const double* origin,const double* point)
+{
+    const double slope[3]={p[3],p[2],p[1]};
+    const double hessian[3][3]={{p[9],.5*p[8],.5*p[7]},
+                                {.5*p[8],p[6],.5*p[5]},
+                                {.5*p[7],.5*p[5],p[4]}};
+    return TrianglePolynomialCharge(p[0],slope,hessian,origin,point);
+}
+inline constexpr double FieldBoundaryTolerance=0x1p-47;
+
+RAD_FIELD_KERNEL inline bool SameFieldVertex(const double* a,const double* b) {
+    return a[0]==b[0] && a[1]==b[1] && a[2]==b[2];
+}
+
+RAD_FIELD_KERNEL inline double FieldBoundaryMax(double a,double b) { return a<b?b:a; }
+
+RAD_FIELD_KERNEL inline double FieldBoundaryDot(const double* a,const double* b) {
+    return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+}
+
+RAD_FIELD_KERNEL inline void FieldBoundaryCross(const double* a,const double* b,double* out) {
+    out[0]=a[1]*b[2]-a[2]*b[1];
+    out[1]=a[2]*b[0]-a[0]*b[2];
+    out[2]=a[0]*b[1]-a[1]*b[0];
+}
+
+template<class Surfaces>
+RAD_FIELD_KERNEL inline double TriangleChargeFloor(const Surfaces& surfaces) {
+    double scale=0;
+    for (std::size_t g=0; g<surfaces.count; ++g) {
+        double v[9];
+        surfaces.vertices(g,v);
+        for (int e=0; e<3; ++e) {
+            const double* a=v+3*e;
+            const double* b=v+3*((e+1)%3);
+            double middle[3];
+            for (int k=0;k<3;++k) middle[k]=a[k]+0.5*(b[k]-a[k]);
+            const double left=surfaces.charge(g,v,a), right=surfaces.charge(g,v,b);
+            const double control=2*surfaces.charge(g,v,middle)-0.5*(left+right);
+            scale=FieldBoundaryMax(scale,FieldBoundaryMax(std::fabs(left),std::fabs(control)));
+        }
+    }
+    return FieldBoundaryTolerance*scale;
+}
+
+template<class Surfaces>
+RAD_FIELD_KERNEL inline bool TriangleBoundaryCancels(const Surfaces& surfaces,
+    std::size_t source,const double* r,unsigned edges,const double* normal,double floor) {
+    constexpr double tolerance=FieldBoundaryTolerance;
+    double v[9];
+    surfaces.vertices(source,v);
+    for (int edge=0; edge<3; ++edge) {
+        if (!(edges&(1u<<edge))) continue;
+        const double* a=v+3*edge;
+        const double* b=v+3*((edge+1)%3);
+        double middle[3],side[3],inward[3];
+        for (int k=0;k<3;++k) {
+            side[k]=b[k]-a[k];
+            middle[k]=a[k]+0.5*side[k];
+        }
+        const double* samples[]={a,middle,b};
+        double trace[3];
+        for (int i=0;i<3;++i) trace[i]=surfaces.charge(source,v,samples[i]);
+        if (std::fabs(trace[0])<=floor && std::fabs(trace[1])<=floor && std::fabs(trace[2])<=floor) continue;
+        FieldBoundaryCross(normal,side,inward);
+        bool matched=false;
+        for (std::size_t g=0; g<surfaces.count; ++g) {
+            if (g==source) continue;
+            double neighbor[9];
+            surfaces.vertices(g,neighbor);
+            for (int other=0;other<3;++other) {
+                const double* c=neighbor+3*other;
+                const double* e=neighbor+3*((other+1)%3);
+                if (!(SameFieldVertex(a,c)&&SameFieldVertex(b,e))
+                    && !(SameFieldVertex(a,e)&&SameFieldVertex(b,c))) continue;
+                double vertices[3][3],point[3],otherNormal[3],opposite[3];
+                for (int k=0;k<3;++k) {
+                    const double center=surfaces.center(g,neighbor,k);
+                    point[k]=r[k]-center;
+                    opposite[k]=neighbor[3*((other+2)%3)+k]-a[k];
+                    for (int i=0;i<3;++i) vertices[i][k]=neighbor[3*i+k]-center;
+                }
+                if (!(TriangleBoundaryEdges(vertices,point,otherNormal)&(1u<<other))) continue;
+                double cross[3];
+                FieldBoundaryCross(normal,otherNormal,cross);
+                if (std::sqrt(FieldBoundaryDot(cross,cross))>tolerance || FieldBoundaryDot(opposite,inward)>=0.0) continue;
+                if (matched) return false;
+                for (int i=0;i<3;++i)
+                    if (!(std::fabs(trace[i]-surfaces.charge(g,neighbor,samples[i]))<=floor))
+                        return false;
+                matched=true;
+            }
+        }
+        if (!matched) return false;
+    }
+    return true;
+}
+
 template <std::size_t N>
 RAD_FIELD_KERNEL inline void Translate(const double (&v)[N][3], const double origin[3], const double r[3],
                double (&local_v)[N][3], double local_r[3]) {

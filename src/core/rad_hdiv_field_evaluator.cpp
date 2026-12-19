@@ -71,27 +71,20 @@ struct PointSource {
 
 using SourceKind = FieldSourceKind;
 
-constexpr double FaceTolerance = 32.0 * std::numeric_limits<double>::epsilon();
-
-Vec Difference(const double a[3], const double b[3]) {
-    return {a[0]-b[0], a[1]-b[1], a[2]-b[2]};
-}
-
-bool SameVertex(const double a[3], const double b[3]) {
-    return std::equal(a, a+3, b);
-}
-
-double TriangleCharge(const TriSource& source, const Vec& point) {
-    const Vec x = Difference(point.data(), source.origin);
-    double charge = source.sigma0;
-    for (int i = 0; i < 3; ++i) {
-        charge += source.slope[i]*x[i];
-        for (int j = 0; j < 3; ++j)
-            charge += source.hessian[i][j]*x[i]*x[j];
+struct FieldTriangleSurfaces {
+    const std::vector<TriSource>& triangles;
+    std::size_t count;
+    void vertices(std::size_t index,double v[9]) const {
+        for(int i=0;i<3;++i)for(int k=0;k<3;++k)v[3*i+k]=triangles[index].v[i][k];
     }
-    return charge;
-}
-
+    double center(std::size_t index,const double*,int k) const {
+        return triangles[index].origin[k];
+    }
+    double charge(std::size_t index,const double*,const double* point) const {
+        const auto& source=triangles[index];
+        return TrianglePolynomialCharge(source.sigma0,source.slope,source.hessian,source.origin,point);
+    }
+};
 } // namespace
 
 std::runtime_error UndefinedTriangleField(const char* operation, std::size_t index,
@@ -555,21 +548,7 @@ struct HDivFieldEvaluator::Impl {
     }
 
     void BuildTree() {
-        // The six quadratic Bernstein coefficients bound the charge on a panel.
-        double charge_scale = 0.0;
-        for (const TriSource& source : triangles) {
-            for (int edge = 0; edge < 3; ++edge) {
-                const double* a = source.v[edge];
-                const double* b = source.v[(edge+1)%3];
-                const Vec midpoint = {a[0]+0.5*(b[0]-a[0]), a[1]+0.5*(b[1]-a[1]),
-                                      a[2]+0.5*(b[2]-a[2])};
-                const double left = TriangleCharge(source, {a[0], a[1], a[2]});
-                const double right = TriangleCharge(source, {b[0], b[1], b[2]});
-                const double control = 2.0*TriangleCharge(source, midpoint)-0.5*(left+right);
-                charge_scale = std::max({charge_scale, std::abs(left), std::abs(control)});
-            }
-        }
-        triangle_charge_floor = FaceTolerance*charge_scale;
+        triangle_charge_floor = TriangleChargeFloor(FieldTriangleSurfaces{triangles,triangles.size()});
         if (atoms.empty()) throw std::invalid_argument("HDivFieldEvaluator: at least one source is required");
         order.resize(atoms.size());
         std::iota(order.begin(), order.end(), std::size_t(0));
@@ -583,63 +562,10 @@ struct HDivFieldEvaluator::Impl {
 
 
 
-    bool EdgeChargeCancels(std::size_t index, int edge, const double r[3],
-                           const Vec& normal, const Vec& inward) const {
-        const TriSource& source = triangles[index];
-        const double* a = source.v[edge];
-        const double* b = source.v[(edge+1)%3];
-        const Vec midpoint = {a[0]+0.5*(b[0]-a[0]), a[1]+0.5*(b[1]-a[1]),
-                              a[2]+0.5*(b[2]-a[2])};
-        const Vec samples[] = {{a[0], a[1], a[2]}, midpoint, {b[0], b[1], b[2]}};
-        double trace[3];
-        for (int i = 0; i < 3; ++i)
-            trace[i] = TriangleCharge(source, samples[i]);
-        if (std::abs(trace[0]) <= triangle_charge_floor
-            && std::abs(trace[1]) <= triangle_charge_floor
-            && std::abs(trace[2]) <= triangle_charge_floor)
-            return true;
-
-        // An exact shared segment ensures both panels omit the same singular
-        // edge moment. Three samples determine the entire quadratic trace.
-        bool matched = false;
-        for (const TriSource& neighbor : triangles) {
-            if (&neighbor == &source) continue;
-            for (int other = 0; other < 3; ++other) {
-                const double* c = neighbor.v[other];
-                const double* d = neighbor.v[(other+1)%3];
-                if (!(SameVertex(a, c) && SameVertex(b, d))
-                    && !(SameVertex(a, d) && SameVertex(b, c))) continue;
-                const Vec opposite = Difference(neighbor.v[(other+2)%3], a);
-                double v[3][3], local_r[3];
-                Vec neighbor_normal;
-                Translate(neighbor.v, neighbor.origin, r, v, local_r);
-                if (!(TriangleBoundaryEdges(v, local_r, neighbor_normal.data()) & (1u<<other))
-                    || Norm(Cross(normal, neighbor_normal)) > FaceTolerance
-                    || Dot(opposite, inward) >= 0.0)
-                    continue;
-                // Ambiguous incidence can yield an asymmetric pairing.
-                if (matched) return false;
-                for (int i = 0; i < 3; ++i) {
-                    const double value = TriangleCharge(neighbor, samples[i]);
-                    if (!(std::abs(trace[i]-value) <= triangle_charge_floor))
-                        return false;
-                }
-                matched = true;
-            }
-        }
-        return matched;
-    }
-
     bool HasChargedTriangleBoundary(std::size_t index, const double r[3], unsigned edges,
                                const Vec& normal) const {
-        const auto& v = triangles[index].v;
-        for (int edge = 0; edge < 3; ++edge) {
-            if ((edges & (1u<<edge))
-                && !EdgeChargeCancels(index, edge, r, normal,
-                                      Cross(normal, Difference(v[(edge+1)%3], v[edge]))))
-                return true;
-        }
-        return false;
+        return !TriangleBoundaryCancels(FieldTriangleSurfaces{triangles,triangles.size()},
+                                        index,r,edges,normal.data(),triangle_charge_floor);
     }
 
     void AddExact(const SourceAtom& atom, const double r[3], double out[3],
