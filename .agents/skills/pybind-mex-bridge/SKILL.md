@@ -23,7 +23,7 @@ Use the Python bridge explicitly at initialization, update or batch boundaries. 
    CUDA MEX for its workstation GPU (sm_75) for small agreement tests
    against the CPU MEX and the Python CPU oracle and for GPU-only tuning timings
    (never against CPU); never released.
-   The Python GPU route validated on GB200 is its port source. Feed portable lessons back to the
+   The Python GPU route validated in the historical GB200 campaign is its port source. Feed portable lessons back to the
    Flow2 skills.
    An unavailable CUDA kernel blocks only the CUDA stage. If a kernel
    or Python-free SDK entry is missing, record the affected stage.

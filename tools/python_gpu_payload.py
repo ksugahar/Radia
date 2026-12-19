@@ -76,7 +76,7 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--package", type=Path, required=True)
     parser.add_argument("--source-commit", required=True)
-    parser.add_argument("--linux", action="store_true", help="Stage the internal GB200 payload")
+    parser.add_argument("--linux", action="store_true", help="Stage the internal Linux GPU payload")
     args = parser.parse_args()
     print(json.dumps(stage(args.output, args.package, args.source_commit,
                            sysconfig.get_config_var("EXT_SUFFIX"), linux=args.linux)))

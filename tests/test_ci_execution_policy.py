@@ -308,7 +308,7 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
             "passes on them; release when changes accumulate") in normalized
     assert ("`radia-gpu` is released after `radia` with passing CPU/GPU agreement on the build host's "
             "workstation GPU at its SHA") in normalized
-    assert "the GB200 gate is dropped" in normalized
+    assert "Wisteria-A results provide additional evidence" in normalized
     assert "There is no Windows GPU distribution" not in normalized
     assert "`radia-gpu` ships Windows x86_64 GPU wheels" in normalized
     # Hosts appear by role only; the role-to-host map is private configuration.
@@ -319,12 +319,12 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
     assert "isolated exact-wheel QA" not in normalized
     assert "the Cubit plugin and GUI are build-only" in normalized
     assert ("runs CUDA compile checks (MATLAB-bundled nvcc 12.8: sm_80, sm_75 for its workstation GPU, "
-            "and sm_100 compile-only before any GB200 run)") in normalized
+            "and sm_100 compile-only)") in normalized
     assert "small CPU/GPU result-agreement tests on that GPU" in normalized
     assert "no scale runs, never a release gate" in normalized
     assert "GPU-only tuning timings there (variants of the same GPU route against each other, never against CPU" in normalized
     assert "it hosts one self-hosted runner, used only for the GPU agreement lane (user 2026-12-10)." in normalized
-    assert "The supercomputer (Flow2, PBS, outside CI)" in normalized
+    assert "Flow2 Type I (PBS, outside CI)" in normalized
     assert "GPU acceptance never gates a push" in normalized
     assert "retired targets stay excluded" in normalized
     assert "Cubit runs headless only." in normalized
@@ -363,11 +363,11 @@ def test_policy_twins_define_the_same_compute_host_routing():
     assert policy == routing_policy(claude)
     normalized = " ".join(policy.split())
     # Roles, not hosts: probe commands, aliases and core ranges stay private.
-    assert ("Develop CPU on the build host (pybind11), Linux CPU on Flow2 Type I, Python GPU on Flow2 Type II GB200 "
-            "(PBS, outside CI") in normalized
+    assert ("Develop CPU on the build host (pybind11), Linux CPU on Flow2 Type I, Python GPU on Wisteria-A "
+            "(Linux x86_64, A100 sm_80, outside CI)") in normalized
     assert "Build owns CI/formal artifacts" not in normalized
     assert "validation host" not in normalized
-    assert "GPU speed bar (user 2026-12-10): the Grace CPU of the same GB200 node, 16 cores, on the same inputs and in the same job (no release condition since 2026-12-16)." in normalized
+    assert "GPU speed bar: the CPU of the same Wisteria-A node, 16 cores, on the same inputs and in the same job (no release condition since 2026-12-16)." in normalized
     assert "including matrix build and transfers" in normalized
     assert "Timings are diagnostic" in normalized
     assert "one heavy job at a time" in normalized.lower()
@@ -376,8 +376,8 @@ def test_policy_twins_define_the_same_compute_host_routing():
     assert "build-host CPU <=8 physical cores/job and <=6 host-wide is unconditional" in normalized
     assert "no admission, owner-pool, idle-core or load gates" in normalized
     assert "Count all CI/build/validation/research trees, not compiler children; <=6 TOTAL" in normalized
-    assert "GPU scale, claim timing and validation jobs run only on Flow2 GB200 (one timing job at a time)" in normalized
-    assert "measure on GB200 for claims" in normalized
+    assert "GPU scale, claim timing and validation jobs run on Wisteria-A (one timing job at a time)" in normalized
+    assert "measure on Wisteria-A for claims" in normalized
     assert "record host CPU use, avoid oversubscription" in normalized
     assert "overflow to a free build GPU slot" not in normalized
     assert "Keep artifact/architecture/ABI/runtime/owner scope" in normalized

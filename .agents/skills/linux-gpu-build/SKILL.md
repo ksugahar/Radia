@@ -1,9 +1,13 @@
 ---
 name: linux-gpu-build
-description: Prepare and verify the Radia _hdiv_cuda extension from source on Linux using the documented aarch64 sm_100 development route.
+description: Prepare and verify the Radia _hdiv_cuda extension from source on Linux using the historical aarch64 sm_100 build procedure as reference.
 ---
 
 # Build the Radia HDiv CUDA extension on Linux
+
+Wisteria-A (Linux x86_64, A100 sm_80) is the GPU development target.
+Its toolchain is to be confirmed on first use. The following historical
+aarch64 procedure remains available as a reference.
 
 Read the [Linux/aarch64 CUDA procedure](../../../docs/compilation/python-hdiv-gpu.md#isolated-linuxaarch64-build)
 and the [GPU builder](../../../packages/radia-gpu/build_python_gpu.py) at the selected
@@ -45,5 +49,5 @@ Recheck each target environment and source revision. The documented route is
 experimental. The toolchain check does not establish host architecture support. Linux wheel
 publication and qualification of other GPU architectures are outside this skill.
 
-For a GB200 speed claim, follow the same-node 16-core Grace procedure in
+For a Wisteria-A speed claim, follow the same-node 16-core CPU procedure in
 [GPU pre-qualification](../gpu-prequalification/SKILL.md).

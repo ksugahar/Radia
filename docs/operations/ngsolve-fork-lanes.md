@@ -8,7 +8,7 @@ Netgen wheel. Radia changes its pins only after both releases are available.
 ## Standalone lifecycle
 
 1. Develop and run scoped CPU checks on the CPU development host.
-2. Develop and validate CUDA on the GB200 partition outside CI, using a
+2. Develop and validate CUDA on Wisteria-A outside CI, using a
    source- and ABI-matched Linux SDK.
 3. Build and test CPU wheels on GitHub-hosted `windows-2022` with MSVC 14.44
    and record build, test and artifact identity at the exact fork commit.
@@ -31,11 +31,11 @@ build from that environment. Validate OCC meshing, pickle, native numerical
 contracts and relocatable build consumers against the installed wheels.
 
 Radia explicitly selects sparsecholesky. Every fork wheel disables UMFPACK
-and PARDISO. Use Intel icx/icpx with oneMKL on Linux x86_64, GCC + nvcc
-with NVPL on GB200, and MSVC on Windows. Declare the BLAS/LAPACK provider
-and integer ABI in the build profile. For user-ordered large upstream
-changes, use GCC on Type I or Clang on Type II for compatibility builds
-only. These builds are excluded from distribution.
+and PARDISO. Use Intel icx/icpx with oneMKL on Linux x86_64 and MSVC
+on Windows. The Wisteria-A GPU toolchain is to be confirmed on first use.
+Declare the BLAS/LAPACK provider and integer ABI in the build profile. For
+user-ordered large upstream changes, use GCC on Type I for compatibility
+builds only. These builds are excluded from distribution.
 
 ## TaskManager
 

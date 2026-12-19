@@ -16,6 +16,9 @@ No performance testing is part of this preparation.
 
 ## Isolated Linux/aarch64 build
 
+This section documents the historical aarch64 route. The Wisteria-A
+GPU toolchain is to be confirmed on first use.
+
 Use an isolated clean checkout and job environment with the package metadata's
 exact NGSolve/Netgen pins and CUDA 12.8 pip runtime dependencies. Build the CPU
 modules for that same commit first with `tools/build_linux.py`. The optional
@@ -34,7 +37,7 @@ python packages/radia-gpu/build_python_gpu.py --components _hdiv_cuda \
   --admission-sha256 "$ADMISSION_SHA256"
 ```
 
-For the currently prepared aarch64 route the reviewed host compiler is GCC
+For the historical aarch64 route the reviewed host compiler is GCC
 11.5, nvcc is CUDA 12.8, and the target is sm_100. Use the installed Netgen
 wheel's headers rather than another pybind11 SDK. Missing or ambiguous SDK
 metadata fails. CMake and Ninja are required; nothing installs or downloads
@@ -77,6 +80,6 @@ See the [targeted API ownership audit](../api_inventory/API_SURFACE_2026-10-29_H
 
 The Windows distribution ships a CPU wheel built on GitHub-hosted
 `windows-2022`. The Windows build host can compile and link CUDA for sm_80 with
-MATLAB-bundled nvcc 12.8. GPU development and validation run on Flow2 Type II
-GB200. Linux GPU wheels stay lab-internal. Build receipts record the target
+MATLAB-bundled nvcc 12.8. GPU development and validation run on Wisteria-A once
+access is available. Linux GPU wheels await Wisteria-A build qualification. Build receipts record the target
 architectures. Runtime acceptance requires separate execution evidence.

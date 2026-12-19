@@ -67,7 +67,7 @@ The current source sizes are:
 | `src/radia/vim/_field_batch.py` | 735 | Persistent field and vector-potential surfaces |
 
 The Windows build host runs focused CPU checks. GPU speed claims compare
-GB200 results with the Grace CPU on the same node, using 16 cores and identical inputs in the same job.
+Wisteria-A results with the CPU on the same node, using 16 cores and identical inputs in the same job.
 
 ## Executive assessment
 

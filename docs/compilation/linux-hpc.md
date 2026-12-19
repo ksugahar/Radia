@@ -2,7 +2,7 @@
 
 The Linux entry point is `tools/build_linux.py`. It builds CPU Python extensions
 with Intel icx/icpx and oneMKL LP64 by default on x86_64, or GCC 14 and LP64
-sequential NVPL on aarch64 for the GB200 GCC + nvcc route. Both use CMake and
+sequential NVPL on aarch64 for the retained historical Type II profile. Both use CMake and
 Ninja. Prepare the build dependencies and toolchain in the job environment
 before invoking the builder. Windows continues to use
 `Build.ps1` and Visual Studio Build Tools 2022 / MSVC 14.44.
@@ -80,6 +80,9 @@ For user-ordered large upstream changes, use `--profile t1-gcc-test` with GCC
 corresponding compatibility build. These builds are excluded from distribution.
 
 ## Linux aarch64 provider route (build route only)
+
+This section documents the historical aarch64 route. The Wisteria-A
+GPU toolchain is to be confirmed on first use.
 
 NGSolve/Netgen 6.2.2608 (with OCC), NumPy and SciPy must first be built
 against the same NVPL provider. Use LF Git archives of upstream sources and

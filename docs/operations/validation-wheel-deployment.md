@@ -10,9 +10,9 @@ Use `release-quad` to verify the CPU receipt, native CI identity and
 validated artifact hashes at that SHA. Deployment consumes the exact verified
 wheel. Linux wheels remain lab-internal.
 
-A passing same-SHA Linux GB200 receipt, including CPU/GPU parity evidence,
-qualifies the GPU route for release notes. Without that receipt, mark the
-route experimental. Simulink publication is paused pending CPU MEX
+The Windows GPU wheel requires passing CPU/GPU agreement at its own SHA
+on the build host workstation GPU. Wisteria-A measurements support
+CPU-relative GPU speed claims. Simulink publication is paused pending CPU MEX
 qualification in its own phase.
 
 ## Exact-wheel deployment

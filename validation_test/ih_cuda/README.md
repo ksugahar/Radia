@@ -1,6 +1,6 @@
 # IH resident CUDA development validation
 
-> The Windows GPU experiments below are historical. Current Python GPU validation uses lab GB200 outside CI.
+> The Windows GPU experiments below are historical. Current Python GPU validation uses Wisteria-A outside CI.
 
 ## Research release acceptance (2026-10-13)
 
@@ -38,8 +38,8 @@ PEEC-BEM(ESIM) solve, pybind11 physics parity, thermal time integration or
 Simulink acceptance. Those remain mandatory before the radia-gpu release.
 
 The Windows build host may compile and link CUDA for sm_80 with the
-MATLAB-bundled nvcc 12.8. Python GPU execution and timing run on Flow2 Type II
-GB200. The CUDA MEX release route is paused; the build host runs only small CUDA MEX agreement tests.
+MATLAB-bundled nvcc 12.8. Python GPU execution and timing run on Wisteria-A once
+access is available. The CUDA MEX release route is paused; the build host runs only small CUDA MEX agreement tests.
 No GPU host is assigned. Results are written as JSON.
 
 Next connect checked persistent context ownership, complete complex PEEC-BEM

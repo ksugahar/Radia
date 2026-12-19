@@ -1,10 +1,10 @@
 # PEEC-BEM precision qualification
 
-> This is a historical Windows GPU precision protocol. Current Python GPU validation uses lab GB200 outside CI.
+> This is a historical Windows GPU precision protocol. Current Python GPU validation uses Wisteria-A outside CI.
 
 FP32 and mixed precision were first explored on the build host's former
 RTX 5000. The Windows protocol retained FP64. Current Python GPU precision
-evaluation runs on Flow2 Type II GB200. FP64 remains the reference and the
+evaluation runs on Wisteria-A. FP64 remains the reference and the
 released precision until the complete physical case passes the gates below.
 
 ## First candidate: FP32 preconditioning, FP64 outer iteration

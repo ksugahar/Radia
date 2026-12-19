@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Route GPU development and performance validation to Wisteria-A.
+
 - Migrate Python STEP and coil CAD processing to nanocct through build123d 0.15.
 
 - Fixed cone Newton stalls near saturation by carrying the slack across steps and checking residual decrease when material energy cannot resolve the step.

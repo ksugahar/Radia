@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import json
 import os
-import platform
 import shutil
 import subprocess
 import sys
@@ -311,9 +310,8 @@ def test_inductance_peec_weak_gapped_torus(tmp_path):
 
 @pytest.mark.slow
 def test_inductance_peec_weak_gapped_torus_gpu_parity(tmp_path):
-    if (sys.platform != "linux" or platform.machine() not in ("aarch64", "arm64")
-            or os.environ.get("RADIA_IH_VALIDATION_BACKEND") != "gpu"):
-        pytest.skip("Requires the GB200 release-candidate lane with RADIA_IH_VALIDATION_BACKEND=gpu")
+    if os.environ.get("RADIA_IH_VALIDATION_BACKEND") != "gpu":
+        pytest.skip("Set RADIA_IH_VALIDATION_BACKEND=gpu to run GPU parity")
     golden = _load_golden("peec_bem_coarse_7kHz_Cu.json")
     cpu = _run_coarse_7khz(golden, "cpu", tmp_path / "cpu")
     gpu = _run_coarse_7khz(golden, "gpu", tmp_path / "gpu")

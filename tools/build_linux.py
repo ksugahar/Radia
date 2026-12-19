@@ -115,7 +115,7 @@ def main(argv=None):
     parser.add_argument("--cc", default=os.environ.get("CC"))
     parser.add_argument("--cxx", default=os.environ.get("CXX"))
     parser.add_argument("--profile", choices=PROFILES,
-                        help="defaults to Intel on x86_64 and GB200 on aarch64. "
+                        help="defaults to Intel on x86_64 and the historical Type II profile on aarch64. "
                              "t1-gcc-test is for compatibility testing only")
     parser.add_argument("--provider", choices=("mkl", "nvpl"), help="must match the target architecture")
     parser.add_argument("--targets", nargs="+", choices=TARGETS, default=list(TARGETS))

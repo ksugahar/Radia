@@ -12,11 +12,11 @@ exact source revision being tested.
 
 ## Prepare the target environment
 
-- Product toolchains are Intel LLVM with oneMKL LP64 on x86_64, GCC with
-  nvcc and NVPL on GB200, and MSVC on Windows. For user-ordered large
-  upstream changes, use GCC on Type I (`--profile t1-gcc-test` with GCC 14)
-  or Clang on Type II for compatibility builds only. These builds are excluded
-  from distribution.
+- Product toolchains are Intel LLVM with oneMKL LP64 for Linux x86 CPU builds
+  and MSVC on Windows. The Wisteria-A GPU toolchain is to be confirmed on
+  first use. For user-ordered large upstream changes, use GCC on Type I
+  (`--profile t1-gcc-test` with GCC 14) for compatibility builds only. These
+  builds are excluded from distribution.
 - On hosts with multiple Python development SDKs, bind the matching headers
   and embedding library through job-local CMake toolchain settings
   (`Python3_INCLUDE_DIR`, `Python3_LIBRARY`) as well as the venv interpreter.

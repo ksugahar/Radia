@@ -1,6 +1,6 @@
 ---
 name: flow2-build
-description: Build and test Radia and its Netgen/NGSolve fork SDK on the Flow2 supercomputer (Nagoya University), Type I (x86_64 CPU, Intel icx/icpx + pip MKL) or Type II (aarch64 Grace + GB200, GCC + nvcc + NVPL). Use for Flow2 lab wheels; for other Linux sites start from linux-build.
+description: Build and test Radia and its Netgen/NGSolve fork SDK on the Flow2 supercomputer (Nagoya University), Type I (x86_64 CPU, Intel icx/icpx + pip MKL). Use for Flow2 lab wheels; for other Linux sites start from linux-build.
 ---
 
 # Build Radia on Flow2
@@ -29,19 +29,12 @@ GitHub-hosted CI owns the CPU release gate.
 - Run `qstat -Q` first and prefer an idle short queue for correctness runs.
   Do not tune performance in a crowded queue.
 - Builds and correctness suites go to the debug queues first: `t1-debug`
-  (Type I, up to a full node, 1 h) and `t2-debug` (Type II, up to 4 GB200
-  GPUs, 1 h). Both allow one running job per user. The share queues can hold
-  a job for many hours (seen 2026-12-07: a forecast start moved overnight, so
-  queued share jobs were withdrawn and resubmitted to the debug queue). Split
+  (Type I, up to a full node, 1 h, one running job per user). Split
   work that cannot finish in 1 h (build, then suite) into chained jobs.
 - `t1-share` is usually too crowded for builds or correctness suites; on
   Type I use `t1-debug`, and `t1-single` only for long independent runs.
-- Build trials and recipe experiments go to `t2-mig` first (many jobs,
-  long walltime); keep `t2-debug` for GB200 GPU tests.
-- Compilers per type: Type I builds use Intel icx/icpx with pip MKL; Type II
-  builds use GCC with nvcc and NVPL. Windows product builds use MSVC. For
-  user-ordered large upstream changes, use GCC on Type I or Clang on Type II
-  for compatibility builds only. These builds are excluded from distribution.
+- Use Intel icx/icpx with pip MKL for Type I product builds. Use GCC for
+  compatibility trials on Type I only. Windows product builds use MSVC.
 - Source transfer to offline compute nodes: a `git bundle` made from a shallow
   clone can omit parents that a regular clone needs. Stage either a full
   bundle or an archive of the shallow clone that keeps its `.git/shallow`
@@ -108,7 +101,9 @@ CPU tiers below.
   scratch directory. Pass its SDK to CMake as `ZLIB_ROOT` and verify the
   resolved library in the CMake cache.
 
-## Type II (aarch64 Grace + GB200)
+## Historical Type II recipe (aarch64 Grace + GB200)
+
+Flow2 Type II is retired. This section records the previous build and test route.
 
 - Build on `t2-debug` (full GB200, 1 h, one running job per user) or
   `t2-mig` (1 MIG slice, up to 48 h, many jobs per user; set the walltime,
@@ -180,5 +175,5 @@ CPU tiers below.
 - Record every failure (run, symptom, cause, owner) in the project's private
   failure ledger, and fold portable lessons back into this skill.
 
-For a GB200 speed claim, follow the same-node 16-core Grace procedure in
+For a Wisteria-A speed claim, follow the same-node 16-core CPU procedure in
 [GPU pre-qualification](../gpu-prequalification/SKILL.md).

@@ -288,7 +288,7 @@ def main():
     args = parser.parse_args()
     workstation_arch = args.workstation_arch
     if not workstation_arch.isascii() or not workstation_arch.isdecimal() or not 75 <= int(workstation_arch) <= 999 or workstation_arch == "100":
-        parser.error("Select a supported workstation architecture; GB200 is compile-only")
+        parser.error("Select a supported workstation architecture; sm_100 is compile-only")
     architectures = (workstation_arch, *(target for target in COMPILE_TARGETS if target != workstation_arch))
     work = args.output.resolve()
     if work.is_relative_to(ROOT) or args.timeout <= 0:
