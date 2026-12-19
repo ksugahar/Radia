@@ -389,35 +389,21 @@ __device__ inline void hexTensorBlock(const HexDevice& d,int t,int s,int img,int
 // tree reduction, Neumaier over the subdomains.
 __device__ inline void hexDuffyBlock(const HexDevice& d,int t,int s,int img,const HexAdjacency& adj,int nT,int nS,double* red,double* acc,double* cmp,double* out){
     for(int e=threadIdx.x;e<64;e+=blockDim.x){acc[e]=0.0;cmp[e]=0.0;}
-    const int dT=hexCell(d,t)?3:2,dS=hexCell(d,s)?3:2,e=adj.entity_dim,ntrT=dT-e,ntrS=dS-e,nrel=e,kcone=nrel+ntrT+ntrS,ndim=dT+dS;
+    const int dT=hexCell(d,t)?3:2,dS=hexCell(d,s)?3:2,e=adj.entity_dim,ndim=dT+dS;
     const HexRule& R=d.affine[t]&&d.affine[s]?d.pairAffine:d.pair;const int N=R.n;
     long long total=N;for(int k=1;k<ndim;++k)total*=N;
     const double* ndT=hexNodes(d,t);const double* ndS=hexNodes(d,s);
-    const int ndomain=2*nrel+ntrT+ntrS,nsignsets=1<<(nrel>1?nrel-1:0);
+    const int subdomains=ndim*radia_hdiv_typed::HexDuffySignSets(e);
     double part[64];__syncthreads();
-    for(int sub=0;sub<ndomain*nsignsets;++sub){
-        const int dsel=sub/nsignsets,signset=sub%nsignsets;int dom;double sgn;
-        if(dsel<2*nrel){dom=dsel/2;sgn=dsel%2==0?1.0:-1.0;}else{dom=nrel+(dsel-2*nrel);sgn=1.0;}
-        double relsign[3]={1.0,1.0,1.0};
-        {int bit=0;for(int c=0;c<nrel;++c){if(c==dom)continue;if(bit<(nrel>1?nrel-1:0))relsign[c]=((signset>>bit)&1)?-1.0:1.0;++bit;}}
-        const int extra=(dom>=nrel&&nrel>0)?2:1;
-        for(int ex=0;ex<extra;++ex){
-            if(extra==2)relsign[nrel-1]=ex==0?1.0:-1.0;
+    for(int sub=0;sub<subdomains;++sub){
+        auto domain=radia_hdiv_typed::HexDuffySubdomain(e,sub);
+        for(int ex=0;ex<domain.variants;++ex){
+            if(domain.variants==2)domain.relativeSign[e-1]=ex==0?1.0:-1.0;
             for(int i=0;i<nT*nS;++i)part[i]=0.0;
             for(long long flat=threadIdx.x;flat<total;flat+=blockDim.x){
                 int idx[6];long long rest=flat;for(int k=0;k<ndim;++k){idx[k]=int(rest%N);rest/=N;}
-                const double wv=R.x[idx[0]];double weight=R.w[idx[0]],cone[6];int yi=1;
-                for(int c=0;c<kcone;++c){if(c==dom){cone[c]=sgn*wv;continue;}
-                    const double g=R.x[idx[yi]];weight*=R.w[idx[yi]];++yi;cone[c]=c<nrel?relsign[c]*wv*g:wv*g;}
-                for(int c=1;c<kcone;++c)weight*=wv;
-                double zT[3]={0.0,0.0,0.0},zS[3]={0.0,0.0,0.0};
-                for(int i=0;i<nrel;++i){const double u=cone[i],lo=fmax(0.0,-u),hi=fmin(1.0,1.0-u),g=R.x[idx[yi]];
-                    weight*=R.w[idx[yi]]*(hi-lo);++yi;const double f=lo+g*(hi-lo);zT[i]=f;zS[i]=f+u;}
-                for(int j=0;j<ntrT;++j)zT[e+j]=1.0-cone[nrel+j];
-                for(int j=0;j<ntrS;++j)zS[e+j]=cone[nrel+ntrT+j];
-                double xi[3]={0.0,0.0,0.0},eta[3]={0.0,0.0,0.0};
-                for(int k=0;k<dT;++k)xi[adj.permT[k]]=adj.flipT[k]?1.0-zT[k]:zT[k];
-                for(int k=0;k<dS;++k)eta[adj.permS[k]]=adj.flipS[k]?1.0-zS[k]:zS[k];
+                double xi[3],eta[3];
+                double weight=radia_hdiv_typed::HexDuffyPoint(dT,dS,adj,domain,idx,R.x,R.w,R.x,R.w,xi,eta);
                 double XT[3],XTm[3],XS[3];
                 if(dT==3)hexMapX(ndT,xi,XT);else quadMapX(ndT,xi,XT);
                 hexImagePoint(d,img,XT,XTm);
