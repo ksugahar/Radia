@@ -1,5 +1,7 @@
 // Shared arithmetic instantiated with production CPU potentials in host controls
 // and the same production device potentials in CUDA. No quadrature selection.
+#include "rad_hdiv_quadrature.h"
+
 namespace radia_hdiv_p1_diagonal {
 template<class TargetPoint, class SourcePoint, class SourceWeight>
 RADIA_P1_KERNEL inline double weightedLaplaceProduct(
@@ -66,11 +68,7 @@ RADIA_P1_KERNEL inline bool exactCornerTouch(const double* a, int na, const doub
 
 RADIA_P1_KERNEL inline bool curvedCornerTouch(const int* a, int na, const int* b, int nb)
 {
-    int shared = 0;
-    for (int i = 0; i < na; ++i)
-        for (int j = 0; j < nb; ++j)
-            if (a[i] == b[j]) { ++shared; break; }
-    return shared >= 2 || (shared == 1 && (na == 3 || nb == 3));
+    return rad_hdiv::CurvedCornerTouch(a, na, b, nb);
 }
 
 template<bool Inclusive, class Map>

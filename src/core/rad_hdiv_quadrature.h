@@ -11,6 +11,15 @@
 
 namespace rad_hdiv {
 
+RAD_HDIV_QUADRATURE_HD inline bool CurvedCornerTouch(const int* a, int na, const int* b, int nb)
+{
+    int shared = 0;
+    for (int i = 0; i < na; ++i)
+        for (int j = 0; j < nb; ++j)
+            if (a[i] == b[j]) { ++shared; break; }
+    return shared >= 2 || (shared == 1 && (na == 3 || nb == 3));
+}
+
 // Push one node and its weight through the C2 smootherstep on [0, 1].
 RAD_HDIV_QUADRATURE_HD inline void GradeQuadratureNode(
     double s, double weight, double& node, double& gradedWeight)

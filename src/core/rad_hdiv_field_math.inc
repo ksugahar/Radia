@@ -2940,12 +2940,13 @@ RAD_FIELD_KERNEL void ClosestRefTri(const RAD_FIELD_REAL nodes[6][3], const RAD_
 // via the reference Duffy from xi0 = closest reference point (3 SIGNED 2D reference sub-triangles), evaluating
 // the curved map X(xi) and curved area element J=|Xu x Xv| at each reference Duffy point.  gl/gw = an nq-point
 // Gauss-Legendre rule on [0,1].  Validated vs the Python prototype (curved_duffy.py) to ~1e-5..1e-7.
-RAD_FIELD_KERNEL RAD_FIELD_REAL CurvedTriPotential(const RAD_FIELD_REAL nodes[6][3], int e0, int e1, const RAD_FIELD_REAL p[3],
-                          const RAD_FIELD_REAL* gl, const RAD_FIELD_REAL* gw, int nq, bool include_measure)
+template<class Exponent>
+RAD_FIELD_KERNEL void CurvedTriPotentialMoments(const RAD_FIELD_REAL nodes[6][3], const RAD_FIELD_REAL p[3],
+                           const RAD_FIELD_REAL* gl, const RAD_FIELD_REAL* gw, int nq, bool include_measure,
+                           int count, Exponent exponent, RAD_FIELD_REAL* acc)
 {
     RAD_FIELD_REAL xi0[2]; ClosestRefTri(nodes, p, xi0);
     const RAD_FIELD_REAL C[3][2] = {{0,0},{1,0},{0,1}};        // reference-triangle corners
-    RAD_FIELD_REAL acc = RAD_FIELD_CONSTANT(0.0);
     for (int k = 0; k < 3; ++k) {
         const RAD_FIELD_REAL* A = C[k]; const RAD_FIELD_REAL* B = C[(k+1)%3];
         const RAD_FIELD_REAL e1x = A[0]-xi0[0], e1y = A[1]-xi0[1];
@@ -2964,10 +2965,21 @@ RAD_FIELD_KERNEL RAD_FIELD_REAL CurvedTriPotential(const RAD_FIELD_REAL nodes[6]
                 const RAD_FIELD_REAL r = std::sqrt(dx*dx+dy*dy+dz*dz);
                 if (r < RAD_FIELD_RANGE(1e-300, 1e-37f)) continue;
                 const RAD_FIELD_REAL measure = include_measure ? J : RAD_FIELD_CONSTANT(1.0);
-                acc += gw[a]*gw[b]*(u*sgn2)*measure*_ipow(xi, e0)*_ipow(eta, e1)/r;
+                const RAD_FIELD_REAL weight = gw[a]*gw[b]*(u*sgn2)*measure;
+                for (int m = 0; m < count; ++m)
+                    acc[m] += weight*_ipow(xi, exponent(m, 0))*_ipow(eta, exponent(m, 1))/r;
             }
         }
     }
+}
+
+RAD_FIELD_KERNEL RAD_FIELD_REAL CurvedTriPotential(const RAD_FIELD_REAL nodes[6][3], int e0, int e1, const RAD_FIELD_REAL p[3],
+                          const RAD_FIELD_REAL* gl, const RAD_FIELD_REAL* gw, int nq, bool include_measure)
+{
+    const int exponents[] = {e0, e1};
+    RAD_FIELD_REAL acc = RAD_FIELD_CONSTANT(0.0);
+    CurvedTriPotentialMoments(nodes, p, gl, gw, nq, include_measure, 1,
+        [&](int, int axis){ return exponents[axis]; }, &acc);
     return acc;
 }
 
@@ -3039,13 +3051,14 @@ RAD_FIELD_KERNEL void ClosestRefTet(const RAD_FIELD_REAL nodes[10][3], const RAD
 // via the reference Duffy from xi0 (4 SIGNED 3D reference sub-tets), evaluating X(xi) + the curved volume
 // element Jv=|det dX/dxi| per point.  The REFERENCE tet is always +oriented and Jv=|det| -> NO host-sign
 // correction (unlike the flat physical tet Duffy).  gl/gw = an nq-pt Gauss-Legendre rule on [0,1].
-RAD_FIELD_KERNEL RAD_FIELD_REAL CurvedTetPotential(const RAD_FIELD_REAL nodes[10][3], int e0, int e1, int e2, const RAD_FIELD_REAL p[3],
-                          const RAD_FIELD_REAL* gl, const RAD_FIELD_REAL* gw, int nq, bool include_measure)
+template<class Exponent>
+RAD_FIELD_KERNEL void CurvedTetPotentialMoments(const RAD_FIELD_REAL nodes[10][3], const RAD_FIELD_REAL p[3],
+                           const RAD_FIELD_REAL* gl, const RAD_FIELD_REAL* gw, int nq, bool include_measure,
+                           int count, Exponent exponent, RAD_FIELD_REAL* acc)
 {
     RAD_FIELD_REAL xi0[3]; ClosestRefTet(nodes, p, xi0);
     const RAD_FIELD_REAL C[4][3] = {{0,0,0},{1,0,0},{0,1,0},{0,0,1}};
     const int FC[4][3] = {{1,2,3},{0,3,2},{0,1,3},{2,1,0}};
-    RAD_FIELD_REAL acc = RAD_FIELD_CONSTANT(0.0);
     for (int f = 0; f < 4; ++f) {
         // A product Duffy rule resolves the sharp angular variation near a
         // curved boundary much better than a fixed-degree simplex cubature.
@@ -3073,11 +3086,22 @@ RAD_FIELD_KERNEL RAD_FIELD_REAL CurvedTetPotential(const RAD_FIELD_REAL nodes[10
                         const RAD_FIELD_REAL r=std::sqrt(dx*dx+dy*dy+dz*dz);
                         if (r<RAD_FIELD_RANGE(1e-300, 1e-37f)) continue;
                         const RAD_FIELD_REAL measure = include_measure ? Jv : RAD_FIELD_CONSTANT(1.0);
-                        acc += (gw[a]*gw[b]*gw[c]/RAD_FIELD_CONSTANT(3.0))*(u*u*v*D)*measure
-                             *_ipow(z[0],e0)*_ipow(z[1],e1)*_ipow(z[2],e2)/r;
+                        const RAD_FIELD_REAL weight = (gw[a]*gw[b]*gw[c]/RAD_FIELD_CONSTANT(3.0))*(u*u*v*D)*measure;
+                        for (int m = 0; m < count; ++m)
+                            acc[m] += weight*_ipow(z[0], exponent(m, 0))*_ipow(z[1], exponent(m, 1))
+                                            *_ipow(z[2], exponent(m, 2))/r;
                     }}}
         }
     }
+}
+
+RAD_FIELD_KERNEL RAD_FIELD_REAL CurvedTetPotential(const RAD_FIELD_REAL nodes[10][3], int e0, int e1, int e2, const RAD_FIELD_REAL p[3],
+                          const RAD_FIELD_REAL* gl, const RAD_FIELD_REAL* gw, int nq, bool include_measure)
+{
+    const int exponents[] = {e0, e1, e2};
+    RAD_FIELD_REAL acc = RAD_FIELD_CONSTANT(0.0);
+    CurvedTetPotentialMoments(nodes, p, gl, gw, nq, include_measure, 1,
+        [&](int, int axis){ return exponents[axis]; }, &acc);
     return acc;
 }
 
