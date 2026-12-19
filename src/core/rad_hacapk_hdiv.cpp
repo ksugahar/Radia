@@ -10,6 +10,7 @@
 
 #include "rad_hdiv_field_evaluator.h"
 #include "rad_hacapk_hdiv.h"
+#include "rad_lattice_kernel_symmetry.h"
 #include "rad_hdiv_lattice_fft.h"
 #include "rad_hdiv_quadrature.h"
 #include "rad_parallel.h"
@@ -9193,6 +9194,131 @@ double RadHACApKChargeGram::TetChargeGramDirectionalDerivativeElement(
     const int kb=ob<nc?0:1,hb=ob<nc?ob:ob-nc;
     const int nb=kb==0?(int)m_hoCellCharges[hb].size():(int)m_hoFaceCharges[hb].size();
     return it->second[(size_t)la*nb+lb];
+}
+
+void RadHACApKChargeGram::FillLatticeKernels(int width, double* kernels) const
+{
+    constexpr int channels = 20;
+    constexpr int families[] = {0, 8, 12, 16, channels};
+    if (!m_hexmode || m_fillNormalized || !m_image_masks.empty() ||
+        width <= 0 || m_n / channels != width || m_n % channels != 0)
+        throw std::invalid_argument("Invalid canonical lattice charge Gram");
+
+    // Limit each worker's temporary block cache while writing disjoint offsets.
+    constexpr int offsets_per_batch = 32;
+    ngcore::ParallelFor(ngcore::IntRange((width - 1) / offsets_per_batch + 1), [&](int batch) {
+        const int begin = batch * offsets_per_batch;
+        const int end = begin + std::min(offsets_per_batch, width - begin);
+        for (int offset = begin; offset < end; ++offset) {
+            for (int fa = 0; fa < 4; ++fa) {
+                const int first_a = families[fa];
+                const int count_a = families[fa + 1] - first_a;
+                const int anchor = first_a * width;
+                for (int fb = fa; fb < 4; ++fb) {
+                    const int first_b = families[fb];
+                    const int count_b = families[fb + 1] - first_b;
+                    const int displaced = first_b * width + offset * count_b;
+                    const auto& block = GetHexSymBlock(m_kind[anchor], m_host[anchor],
+                                                       m_kind[displaced], m_host[displaced]);
+                    for (int la = 0; la < count_a; ++la) {
+                        const int a = first_a + la;
+                        const int pair_start = a * (2 * channels - a + 1) / 2;
+                        for (int lb = std::max(0, a - first_b); lb < count_b; ++lb) {
+                            const int pair = pair_start + first_b + lb - a;
+                            kernels[static_cast<size_t>(pair) * width + offset] =
+                                block[static_cast<size_t>(la) * count_b + lb];
+                        }
+                    }
+                }
+            }
+        }
+        if (s_hex_block_owner == m_build_id) s_hex_block_cache.clear();
+        if (s_hex_trans_block_owner == m_build_id) s_hex_trans_block_cache.clear();
+        if (s_hex_sym_block_owner == m_build_id) s_hex_sym_block_cache.clear();
+        if (s_hex_sym_trans_block_owner == m_build_id) s_hex_sym_trans_block_cache.clear();
+        if (s_hex_cloud_owner == m_build_id) s_hex_cloud_cache.clear();
+    });
+}
+void RadHACApKChargeGram::FillSymmetricLatticeKernels(
+    const std::array<int, 3>& shape, int width, double* kernels) const
+{
+    using namespace radia_lattice;
+    if (!m_hexmode || m_fillNormalized || !m_image_masks.empty() ||
+        width <= 0 || m_n / 20 != width || m_n % 20 != 0 ||
+        shape[0] <= 0 || shape[1] <= 0 || shape[2] <= 0 ||
+        width % shape[2] != 0 || (width / shape[2]) % shape[1] != 0 ||
+        width / shape[2] / shape[1] != shape[0] ||
+        shape[0] % 2 == 0 || shape[1] % 2 == 0 || shape[2] % 2 == 0)
+        throw std::invalid_argument("Invalid canonical lattice charge Gram");
+
+    const auto maps = CubeTransforms();
+    std::array<std::array<int, 2>, 10> families{};
+    for (int a = 0; a < 4; ++a)
+        for (int b = a; b < 4; ++b)
+            families[HostPair(a, b)] = {a, b};
+    const size_t block_count = families.size() * width;
+    std::vector<OrbitMember> members(block_count);
+    ngcore::ParallelFor(ngcore::IntRange(block_count), [&](size_t idx) {
+        const auto pair = families[idx / width];
+        members[idx] = CanonicalMember(pair[0], pair[1], width, static_cast<int>(idx % width),
+                                       shape, maps);
+    });
+
+    std::vector<size_t> representative_ids(block_count);
+    std::vector<size_t> representatives;
+    for (size_t idx = 0; idx < block_count; ++idx) {
+        if (members[idx].representative == idx) {
+            representative_ids[idx] = representatives.size();
+            representatives.push_back(idx);
+        }
+    }
+    std::vector<std::array<double, 64>> blocks(representatives.size());
+    constexpr size_t batch_size = 32;
+    ngcore::ParallelFor(ngcore::IntRange((representatives.size() + batch_size - 1) / batch_size),
+        [&](size_t batch) {
+            const size_t begin = batch * batch_size;
+            const size_t end = std::min(representatives.size(), begin + batch_size);
+            for (size_t i = begin; i < end; ++i) {
+                const size_t idx = representatives[i];
+                const auto family = families[idx / width];
+                const int a = first_channel[family[0]] * width;
+                const int n = first_channel[family[1] + 1] - first_channel[family[1]];
+                const int b = first_channel[family[1]] * width + static_cast<int>(idx % width) * n;
+                const auto& block = GetHexSymBlock(m_kind[a], m_host[a], m_kind[b], m_host[b]);
+                std::copy(block.begin(), block.end(), blocks[i].begin());
+            }
+            if (s_hex_block_owner == m_build_id) s_hex_block_cache.clear();
+            if (s_hex_trans_block_owner == m_build_id) s_hex_trans_block_cache.clear();
+            if (s_hex_sym_block_owner == m_build_id) s_hex_sym_block_cache.clear();
+            if (s_hex_sym_trans_block_owner == m_build_id) s_hex_sym_trans_block_cache.clear();
+            if (s_hex_cloud_owner == m_build_id) s_hex_cloud_cache.clear();
+        });
+
+    ngcore::ParallelFor(ngcore::IntRange(block_count), [&](size_t idx) {
+        const auto family = families[idx / width];
+        const auto member = members[idx];
+        const auto& map = maps[member.transform];
+        const auto rep_family = families[member.representative / width];
+        const int first_a = first_channel[rep_family[0]];
+        const int first_b = first_channel[rep_family[1]];
+        const int stride = first_channel[rep_family[1] + 1] - first_b;
+        const auto& block = blocks[representative_ids[member.representative]];
+        for (int a = first_channel[family[0]]; a < first_channel[family[0] + 1]; ++a) {
+            const int pair_start = a * (41 - a) / 2;
+            for (int b = std::max(a, first_channel[family[1]]);
+                 b < first_channel[family[1] + 1]; ++b) {
+                double value = 0.0;
+                for (const auto& ta : map.terms[a]) {
+                    for (const auto& tb : map.terms[b]) {
+                        const int x = member.transposed ? tb.channel : ta.channel;
+                        const int y = member.transposed ? ta.channel : tb.channel;
+                        value += ta.sign * tb.sign * block[(x - first_a) * stride + y - first_b];
+                    }
+                }
+                kernels[static_cast<size_t>(pair_start + b - a) * width + idx % width] = value;
+            }
+        }
+    });
 }
 
 double RadHACApKChargeGram::GetInteractionMatrixElement(int a, int b) const

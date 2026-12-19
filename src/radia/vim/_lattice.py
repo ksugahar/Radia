@@ -115,21 +115,15 @@ def _build_lattice_charge_gram(fes, byte_limit, *, configured=False):
     binding = getattr(_vim._rp, "_LatticeChargeGram", None)
     if binding is None:
         raise RuntimeError("CPU lattice charge Gram requires a oneMKL-enabled Radia build")
-    reference = None
+    kernels = None
 
     def generate(a, b, shape):
-        nonlocal reference
-        if reference is None:
+        nonlocal kernels
+        if kernels is None:
             reference = _vim._new_hex_gram(_canonical_geometry(lattice.pitch, shape), **rule)
-        family_a = int(np.searchsorted(_CHANNELS, a, side="right")) - 1
-        family_b = int(np.searchsorted(_CHANNELS, b, side="right")) - 1
-        first_a, first_b = _CHANNELS[family_a], _CHANNELS[family_b]
-        stride = _CHANNELS[family_b + 1] - first_b
-        target = first_a * width + a - first_a
-        source = first_b * width + b - first_b
-        values = np.empty(width)
-        reference._FillLatticeKernel(target, source, stride, values)
-        return values
+            kernels = np.empty((210, width))
+            reference._FillLatticeKernels(shape, kernels)
+        return kernels[a * (41 - a) // 2 + b - a]
 
     operator = binding(logical, basis["B"].shape[0], indices, weights, byte_limit, generate)
     if configured:

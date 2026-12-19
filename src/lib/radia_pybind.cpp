@@ -4336,18 +4336,18 @@ PYBIND11_MODULE(_radia_pybind, m) {
              "G_sym q -- machine-symmetric H-matvec (upper-triangular leaves define both triangles). "
              "Symmetry removes ACA transpose mismatch; positive-semidefinite certification remains a separate contract.")
 #ifdef RADIA_BLAS_MKL
-        .def("_FillLatticeKernel", [](const RadHACApKChargeGram& self, int target,
-                                      int source, int stride, F64Array output) {
-            if (output.ndim() != 1 || stride <= 0 || source < 0 ||
-                output.size() > (std::numeric_limits<int>::max() - source) / stride)
-                throw std::invalid_argument("Invalid lattice generator range");
+        .def("_FillLatticeKernels", [](const RadHACApKChargeGram& self,
+                                       const std::array<int, 3>& shape, F64Array output) {
+            if (output.ndim() != 2 || output.shape(0) != 210 ||
+                output.shape(1) > std::numeric_limits<int>::max())
+                throw std::invalid_argument("Invalid lattice generator shape");
+            const int width = static_cast<int>(output.shape(1));
             auto* values = output.mutable_data();
             py::gil_scoped_release release;
-            for (py::ssize_t i = 0; i < output.size(); ++i) {
-                const int column = source + static_cast<int>(i) * stride;
-                values[i] = self.GetInteractionMatrixElement(std::min(target, column),
-                                                              std::max(target, column));
-            }
+            if (shape[0] == shape[1] && shape[1] == shape[2])
+                self.FillSymmetricLatticeKernels(shape, width, values);
+            else
+                self.FillLatticeKernels(width, values);
         })
 #endif
         .def("entry", &RadHACApKChargeGram::GetInteractionMatrixElement, py::arg("i"), py::arg("j"),

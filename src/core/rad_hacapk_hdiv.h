@@ -384,6 +384,8 @@ public:
     ~RadHACApKChargeGram() override {}
 
     double GetInteractionMatrixElement(int a, int b) const override;
+    void FillLatticeKernels(int width, double* kernels) const;
+    void FillSymmetricLatticeKernels(const std::array<int, 3>& shape, int width, double* kernels) const;
 
     // Analytic directional derivative of one HEX volume-charge self host block.
     // node_velocity is the Q2 lattice velocity [27][3].  The returned row-major
