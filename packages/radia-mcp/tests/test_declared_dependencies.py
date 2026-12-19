@@ -13,7 +13,7 @@ SOURCE = PACKAGE / "src" / "radia_mcp"
 # Import name -> requirement that provides it (distribution, optionally with an extra).
 PROVIDED_BY = {
     "anyio": "mcp", "pydantic": "mcp", "certifi": "mcp",   # hard dependencies of mcp
-    "OCP": "build123d",
+    "nanocct": "build123d",
     "cycler": "matplotlib",
     "PIL": "Pillow",
     "cv2": "opencv-python-headless",

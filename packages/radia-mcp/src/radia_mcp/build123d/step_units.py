@@ -9,12 +9,12 @@ _CONVERSION_LENGTH_UNITS = {
 
 
 def _declared_units(model):
-    from OCP.StepBasic import (
+    from nanocct.StepBasic import (
         StepBasic_ConversionBasedUnitAndLengthUnit,
         StepBasic_SiUnitAndLengthUnit,
         StepBasic_SiUnitName,
     )
-    from OCP.StepShape import StepShape_ShapeRepresentation
+    from nanocct.StepShape import StepShape_ShapeRepresentation
 
     names = {}
     for index in range(1, model.NbEntities() + 1):
@@ -46,8 +46,8 @@ def _declared_units(model):
 
 
 def read_step_length_units(path):
-    from OCP.IFSelect import IFSelect_ReturnStatus
-    from OCP.STEPControl import STEPControl_Reader
+    from nanocct.IFSelect import IFSelect_ReturnStatus
+    from nanocct.STEPControl import STEPControl_Reader
 
     if path.suffix.lower() not in {".step", ".stp"}:
         raise ValueError("STEP readback requires a .step or .stp file")
@@ -59,7 +59,7 @@ def read_step_length_units(path):
 
 def load_step_mm(path):
     from build123d import import_step
-    from OCP.Interface import Interface_Static
+    from nanocct.Interface import Interface_Static
 
     names = read_step_length_units(path)
 

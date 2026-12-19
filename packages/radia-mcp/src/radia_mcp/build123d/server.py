@@ -73,7 +73,7 @@ LABEL every solid (`part.label = "yoke"`): labels ride the STEP into Cubit
 entity names and evidence rows. Volume crosschecks must carry units.
 Errors return JSON {"status":"error","kind":...}: kind="input" means fix the
 arguments and retry; kind="environment" means a missing dependency
-(build123d/OCP/Cubit) -- report to the user; kind="internal" means a server
+(build123d/nanocct/Cubit) -- report to the user; kind="internal" means a server
 bug -- do not retry.
 """
 
@@ -2222,13 +2222,13 @@ def build123d_heal(step_in: str, step_out: str = "",
         return _dumps({"status": "error",
                            "error": f"build123d unavailable: {e}"})
 
-    # ShapeFix lives in OCP (build123d's OCCT binding).
+    # ShapeFix lives in nanocct (build123d's OCCT binding).
     try:
-        from OCP.ShapeFix import ShapeFix_Shape
-        from OCP.TopoDS import TopoDS_Shape
+        from nanocct.ShapeFix import ShapeFix_Shape
+        from nanocct.TopoDS import TopoDS_Shape
     except ImportError as e:
         return _dumps({"status": "error",
-                           "error": f"OCP ShapeFix unavailable: {e}"})
+                           "error": f"nanocct ShapeFix unavailable: {e}"})
 
     try:
         imported = import_step(str(p_in))
@@ -2508,8 +2508,8 @@ def _print_check_step(path, limits=None) -> str:
 
 
 def _step_pair_measurements(a, b) -> dict:
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
-    from OCP.Precision import Precision
+    from nanocct.BRepAlgoAPI import BRepAlgoAPI_Common
+    from nanocct.Precision import Precision
     from build123d import Shape
 
     def common(left, right):

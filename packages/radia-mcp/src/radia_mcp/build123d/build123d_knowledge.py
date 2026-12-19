@@ -3093,7 +3093,7 @@ Call only the accessor that matches the surface type; the others raise
 
 ```python
 from build123d import GeomType
-from OCP.BRepAdaptor import BRepAdaptor_Surface
+from nanocct.BRepAdaptor import BRepAdaptor_Surface
 
 s = BRepAdaptor_Surface(face.wrapped)
 if face.geom_type == GeomType.CYLINDER:

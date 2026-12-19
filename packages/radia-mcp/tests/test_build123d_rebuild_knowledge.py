@@ -4,7 +4,7 @@ Guards: the `rebuild_from_reference_step` and `assemblies_and_compounds`
 claims about label export, sketch vertex frames and Face.radius still hold
 for the installed build123d, and the two lint rules flag the patterns those
 claims warn about without flagging the corrected forms.
-Assumes: build123d and its OCP runtime are installed (skips otherwise).
+Assumes: build123d and its nanocct runtime are installed (skips otherwise).
 """
 
 import pytest
@@ -61,9 +61,9 @@ def test_xz_sketch_vertices_are_local():
 
 
 def test_face_radius_is_none_on_trimmed_cylinder_surface():
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
-    from OCP.Geom import Geom_CylindricalSurface, Geom_RectangularTrimmedSurface
-    from OCP.gp import gp_Ax3
+    from nanocct.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+    from nanocct.Geom import Geom_CylindricalSurface, Geom_RectangularTrimmedSurface
+    from nanocct.gp import gp_Ax3
 
     primitive = next(f for f in Cylinder(2, 5).faces() if f.geom_type == GeomType.CYLINDER)
     assert primitive.radius == pytest.approx(2.0)
@@ -74,7 +74,7 @@ def test_face_radius_is_none_on_trimmed_cylinder_surface():
     assert face.geom_type == GeomType.CYLINDER
     assert face.radius is None
 
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from nanocct.BRepAdaptor import BRepAdaptor_Surface
     assert BRepAdaptor_Surface(face.wrapped).Cylinder().Radius() == pytest.approx(2.0)
 
 

@@ -175,7 +175,7 @@ def test_step_round_trip(ir, tmp_path):
     assert (rows["patch"]["u_periodic"], rows["patch"]["v_periodic"]) == (False, False), rows["patch"]
     assert rows["patch"]["seam_edges"] == 0, rows["patch"]
     from build123d import import_step
-    from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
+    from nanocct.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
     from radia_mcp.geometry_ir.step import build_shapes
 
     made = {s.label: s for s in build_shapes(ir)}

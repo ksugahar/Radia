@@ -4338,7 +4338,7 @@ def test_shape_mass_property_crosscheck_summary_handles_multiple_cad_sources():
 
 def test_segment_meshes_in_netgen():
     """CAE gate: the wedge tet-meshes cleanly through the build123d -> STEP -> Netgen pipeline
-    (build123d's OCP kernel and Netgen's OCC binding are different, so STEP is the bridge)."""
+    (build123d's nanocct kernel and Netgen's OCC binding are different, so STEP is the bridge)."""
     import tempfile
     from build123d import export_step
     from netgen.occ import OCCGeometry
