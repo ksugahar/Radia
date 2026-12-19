@@ -5,7 +5,7 @@ design, end-pole analytical chamfers, Radia validation case studies.
 
 import sys
 
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 from radia_mcp.common import register_status_tool, register_topics_tool
 from radia_mcp.common.tool_group import CoarseToolRegistry
 
@@ -14,7 +14,7 @@ from radia_mcp.common.lazy_call import lazy_callable
 from radia_mcp.common.selftest import serve_or_selftest
 build_magnetic_trajectory_pair_gate = lazy_callable(".magnetic_trajectory_gate", "magnetic_trajectory_pair_gate", __package__)
 
-mcp = FastMCP("accelerator")
+mcp = MCPServer("accelerator")
 _validation = CoarseToolRegistry(mcp, namespace="accelerator")
 
 

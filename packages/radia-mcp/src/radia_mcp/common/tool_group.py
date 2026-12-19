@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
 
-from mcp.server.fastmcp.utilities.func_metadata import func_metadata
+from radia_mcp.common.mcp_sdk import func_metadata
 from pydantic import ValidationError
 
 from radia_mcp.common.server_hardening import ANN_READONLY, ANN_WRITES, error_payload

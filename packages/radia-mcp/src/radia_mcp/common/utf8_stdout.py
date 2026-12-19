@@ -10,7 +10,7 @@ service-hosted selftest runs.
 Call ``use_utf8_stdout()`` once at the top of any ``main()`` path that
 writes user-facing text.  MCP stdio (``mcp.run(transport="stdio")``) is
 independent of this and must not be touched — JSON-RPC framing uses raw
-bytes over the FastMCP stdio transport.
+bytes over the MCPServer stdio transport.
 """
 from __future__ import annotations
 

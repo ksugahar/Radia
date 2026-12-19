@@ -137,11 +137,12 @@ def test_composed_tools_expose_structured_readonly_results():
             ("optimization_admm_consensus_audit",admm_args(),"residuals_small"),
         ]:
             tool,source,_ = pack.tools[name]
-            assert tool.outputSchema and tool.annotations.readOnlyHint
-            assert not tool.annotations.destructiveHint
+            assert tool.model_dump(by_alias=True)['outputSchema'] and tool.annotations.model_dump(by_alias=True)["readOnlyHint"]
+            assert not tool.annotations.model_dump(by_alias=True)["destructiveHint"]
             result = await source.call_tool(name,args)
-            assert result[1]["status"] == status
-            assert result[1]["optimality_certified"] is False
+            payload = result[1] if isinstance(result, tuple) else result.model_dump(by_alias=True)["structuredContent"]
+            assert payload["status"] == status
+            assert payload["optimality_certified"] is False
         learning = await CapabilityServer("radia-mcp.learning", "all").initialize()
         assert "optimization_admm_consensus_audit" not in learning.tools
     asyncio.run(check())

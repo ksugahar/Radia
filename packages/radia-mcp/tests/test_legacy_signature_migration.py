@@ -120,9 +120,9 @@ def test_mcp_tool_returns_gate_result_with_conservative_dispatcher_hints() -> No
     )
     assert catalog["operations"][0]["name"] == "fem_legacy_signature_migration_gate"
     # Other operations behind this dispatcher can write artifacts.
-    assert tool.annotations.readOnlyHint is False
-    assert tool.annotations.destructiveHint is False
-    assert tool.annotations.idempotentHint is False
+    assert tool.annotations.model_dump(by_alias=True)["readOnlyHint"] is False
+    assert tool.annotations.model_dump(by_alias=True)["destructiveHint"] is False
+    assert tool.annotations.model_dump(by_alias=True)["idempotentHint"] is False
 
 
 def test_mcp_tool_rejects_non_object_input() -> None:
@@ -156,12 +156,12 @@ async def _probe_stdio(packet: dict) -> dict:
                 },
             )
             return {
-                "server_name": initialized.serverInfo.name,
+                "server_name": initialized.model_dump(by_alias=True)['serverInfo']['name'],
                 "listed": any(
                     tool.name == "fem_validation_run"
                     for tool in listed.tools
                 ),
-                "is_error": bool(called.isError),
+                "is_error": bool(called.model_dump(by_alias=True)['isError']),
                 "has_content": bool(called.content),
             }
 

@@ -19,7 +19,7 @@ Usage:
 
 import sys
 
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 from radia_mcp.common import register_status_tool
 
 from .overview_knowledge import get_overview_knowledge
@@ -31,7 +31,7 @@ from .fem_bem_hybrid_knowledge import get_fem_bem_hybrid_knowledge
 from radia_mcp.common.selftest import serve_or_selftest
 
 
-mcp = FastMCP("bem")
+mcp = MCPServer("bem")
 
 
 @mcp.tool()

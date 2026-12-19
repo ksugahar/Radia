@@ -180,7 +180,7 @@ def normalize_shared_pole_coil_contract(payload: dict[str, Any]) -> dict[str, An
 def _coilbuilder_racetrack_identity(coil: dict[str, Any]) -> dict[str, Any]:
     """Reproduce the CoilBuilder racetrack identity without a native import.
 
-    FastMCP executes synchronous tools in a worker thread. Importing the full
+    MCPServer executes synchronous tools in a worker thread. Importing the full
     numerical/CAD stack there can stall some Windows runtimes, so the MCP
     adapter emits the exact straight/quarter-arc manifest with scalar math.
     Solver code remains responsible for constructing the actual CoilBuilder.

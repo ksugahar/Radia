@@ -48,7 +48,7 @@ def _probe_artifact() -> dict[str, Any]:
 
 
 def _status_payload(result: Any) -> dict[str, Any]:
-    structured = getattr(result, "structuredContent", None)
+    structured = result.model_dump(by_alias=True).get("structuredContent")
     if isinstance(structured, dict):
         return structured
     for item in getattr(result, "content", ()):
@@ -99,7 +99,7 @@ async def _probe_server(short_name: str, installed_wheel: bool = False) -> dict[
             write_stream,
             client_info=Implementation(**_PROBE_CLIENT),
         ) as session:
-            initialized = await session.initialize()
+            initialized = (await session.initialize()).model_dump(by_alias=True)
             listed = await session.list_tools()
             by_name = {tool.name: tool for tool in listed.tools}
             status_tools = [
@@ -122,26 +122,21 @@ async def _probe_server(short_name: str, installed_wheel: bool = False) -> dict[
             incomplete = []
             for name, tool in by_name.items():
                 annotations = tool.annotations
-                if annotations is None or any(
-                    value is None
-                    for value in (
-                        annotations.readOnlyHint,
-                        annotations.destructiveHint,
-                        annotations.idempotentHint,
-                        annotations.openWorldHint,
-                    )
-                ):
+                wire_annotations = annotations.model_dump(by_alias=True) if annotations is not None else {}
+                if any(wire_annotations.get(key) is None for key in (
+                    "readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint",
+                )):
                     incomplete.append(name)
             if incomplete:
                 raise AssertionError(
                     f"{short_name}: incomplete tool annotations: {incomplete}"
                 )
             called = await session.call_tool(status_name, {})
-            if called.isError:
+            if called.model_dump(by_alias=True).get("isError"):
                 raise AssertionError(f"{short_name}: status tools/call failed")
             payload = _status_payload(called)
             called_again = await session.call_tool(status_name, {})
-            if called_again.isError:
+            if called_again.model_dump(by_alias=True).get("isError"):
                 raise AssertionError(
                     f"{short_name}: second status tools/call failed"
                 )
@@ -216,22 +211,22 @@ async def _probe_server(short_name: str, installed_wheel: bool = False) -> dict[
     if (
         distribution_version
         and distribution_version != "unknown"
-        and initialized.serverInfo.version != distribution_version
+        and initialized['serverInfo']['version'] != distribution_version
     ):
         raise AssertionError(
-            f"{short_name}: server version {initialized.serverInfo.version} "
+            f"{short_name}: server version {initialized['serverInfo']['version']} "
             f"does not match distribution {distribution_version}"
         )
-    if initialized.serverInfo.name != short_name:
+    if initialized['serverInfo']['name'] != short_name:
         raise AssertionError(
-            f"{short_name}: serverInfo.name {initialized.serverInfo.name!r} "
+            f"{short_name}: serverInfo.name {initialized['serverInfo']['name']!r} "
             f"differs from its catalog key"
         )
     return {
         "server": short_name,
-        "server_name": initialized.serverInfo.name,
-        "server_version": initialized.serverInfo.version,
-        "protocol_version": initialized.protocolVersion,
+        "server_name": initialized['serverInfo']['name'],
+        "server_version": initialized['serverInfo']['version'],
+        "protocol_version": initialized.get("protocolVersion"),
         "n_tools": len(by_name),
         "status_tool": status_name,
         "module_file": module_file,
@@ -246,7 +241,7 @@ async def _probe_server(short_name: str, installed_wheel: bool = False) -> dict[
         "reload_tools": sorted(name for name in by_name if name.endswith("_reload_code")),
         "mcp_sdk_version": provenance.get("mcp_sdk_version"),
         "structured_status": bool(
-            getattr(by_name[status_name], "outputSchema", None)
+            by_name[status_name].model_dump(by_alias=True).get("outputSchema")
         ),
         "client_connection": connection,
         "capability_maturity": maturity,

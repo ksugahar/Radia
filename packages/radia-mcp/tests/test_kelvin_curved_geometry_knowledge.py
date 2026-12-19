@@ -116,20 +116,20 @@ async def _kelvin_stdio_probe():
             for name in ('radia_mcp_ngsolve_status', 'kelvin_transformation', 'kelvin_identify_post_hoc'):
                 assert name in listed, name
             for name in ('radia_mcp_ngsolve_status', 'kelvin_transformation'):
-                assert listed[name].annotations.readOnlyHint is True, name
+                assert listed[name].annotations.model_dump(by_alias=True)["readOnlyHint"] is True, name
             # The same existing tool also has topic='verify', which adds in-memory
             # identifications. Its tool-wide annotation must not promise read-only.
-            assert listed['kelvin_identify_post_hoc'].annotations.readOnlyHint is False
+            assert listed['kelvin_identify_post_hoc'].annotations.model_dump(by_alias=True)["readOnlyHint"] is False
             status = await session.call_tool('radia_mcp_ngsolve_status', {})
-            assert not status.isError
-            payload = status.structuredContent or json.loads(status.content[0].text)
+            assert not status.model_dump(by_alias=True)['isError']
+            payload = status.model_dump(by_alias=True)['structuredContent'] or json.loads(status.content[0].text)
             provenance = payload['runtime_provenance']
             assert Path(provenance['module_file']).resolve() == server.resolve()
             assert provenance['module_file_sha256'] == hashlib.sha256(server.read_bytes()).hexdigest()
             assert Path(provenance['python_executable']).resolve() == Path(sys.executable).resolve()
             for name in ('kelvin_transformation', 'kelvin_identify_post_hoc'):
                 called = await session.call_tool(name, {'topic': 'curved_geometry'})
-                assert not called.isError, name
+                assert not called.model_dump(by_alias=True)['isError'], name
                 text = '\n'.join(c.text for c in called.content if c.type == 'text')
                 assert 'Curved periodic geometry: producer and consumer contract' in text
                 assert 'before publishing the final `.vol`' in text

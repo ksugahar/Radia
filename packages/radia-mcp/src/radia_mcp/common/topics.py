@@ -65,7 +65,7 @@ def register_topics_tool(
     """Register a `<server>_topics` MCP tool exposing the enum.
 
     Args:
-        mcp:          FastMCP instance.
+        mcp:          MCPServer instance.
         server_name:  Full server name (e.g. "fusion-reactor") — only
                       used in the payload; the registered tool name
                       derives from it via the rule

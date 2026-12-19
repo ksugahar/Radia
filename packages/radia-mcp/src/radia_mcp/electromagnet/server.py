@@ -29,7 +29,8 @@ import importlib.util
 import sys
 from pathlib import Path
 
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import ToolError, ToolInputError
+from radia_mcp.common.mcp_sdk import MCPServer
 
 from radia_mcp.common import register_status_tool, register_topics_tool
 from radia_mcp.common.server_hardening import ANN_READONLY
@@ -37,7 +38,7 @@ from .accelerator_fundamentals_knowledge import get_accelerator_source_guide
 from .coil_exchange import build_shared_pole_coil_exchange_json
 from .em_knowledge import TOPICS, get_electromagnet_documentation
 
-mcp = FastMCP("electromagnet")
+mcp = MCPServer("electromagnet")
 
 
 # ============================================================
@@ -115,23 +116,30 @@ def electromagnet_shared_pole_coil_exchange(payload_json: str) -> dict:
     return build_shared_pole_coil_exchange_json(payload_json)
 
 
+class _AuditRejected(ToolError, RuntimeError):
+    """An explicitly requested failure from a completed audit."""
+
+
 def _load_coils_for_audit(coil_script: str):
     """Load the existing panel ``BuildCoil`` contract for audit tools."""
-    path = Path(coil_script).expanduser().resolve(strict=True)
+    try:
+        path = Path(coil_script).expanduser().resolve(strict=True)
+    except FileNotFoundError as exc:
+        raise ToolError(str(exc)) from exc
     if path.suffix.lower() != ".py":
-        raise ValueError("coil_script must be a Python .py file")
+        raise ToolInputError("coil_script must be a Python .py file")
     spec = importlib.util.spec_from_file_location(
         f"radia_mcp_coil_audit_{abs(hash(path))}", path
     )
     if spec is None or spec.loader is None:
-        raise ImportError(f"Cannot load coil script: {path}")
+        raise ToolError(f"Cannot load coil script: {path}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     builder = getattr(module, "build_coils", None)
     if builder is None:
         builder = getattr(module, "BuildCoil", None)
     if not callable(builder):
-        raise ValueError(
+        raise ToolInputError(
             "coil_script must define BuildCoil() or build_coils()"
         )
     return builder()
@@ -153,10 +161,18 @@ def electromagnet_coil_yoke_clearance_audit(
     is read from STEP, intersected with the swept copper solid, and checked
     before any field solve is started.
     """
-    from radia.coil_builder import AuditCoilYokeClearance
+    try:
+        from radia.coil_builder import AuditCoilYokeClearance
+    except ModuleNotFoundError as exc:
+        if exc.name not in {"radia", "radia.coil_builder"}:
+            raise
+        raise ToolError(str(exc)) from exc
 
     coils = _load_coils_for_audit(coil_script)
-    yoke_path = Path(yoke_step).expanduser().resolve(strict=True)
+    try:
+        yoke_path = Path(yoke_step).expanduser().resolve(strict=True)
+    except FileNotFoundError as exc:
+        raise ToolError(str(exc)) from exc
     report = AuditCoilYokeClearance(
         coils,
         yoke_path,
@@ -164,7 +180,7 @@ def electromagnet_coil_yoke_clearance_audit(
         intersection_volume_tolerance=intersection_volume_tolerance,
     )
     if fail_on_error and not report["passed"]:
-        raise RuntimeError(
+        raise _AuditRejected(
             "Coil/yoke clearance audit failed: "
             f"intersection_volume={report['intersection_volume']:.9g}, "
             f"measured_clearance={report['measured_clearance']:.9g}, "
@@ -190,7 +206,12 @@ def electromagnet_coil_field_audit(
     conductor. This also rejects open current paths. It is intended as a
     pre-solve source-model gate, not as a replacement for the FE solve.
     """
-    from radia.coil_builder import AuditCoilFieldConsistency
+    try:
+        from radia.coil_builder import AuditCoilFieldConsistency
+    except ModuleNotFoundError as exc:
+        if exc.name not in {"radia", "radia.coil_builder"}:
+            raise
+        raise ToolError(str(exc)) from exc
 
     coils = _load_coils_for_audit(coil_script)
     report = AuditCoilFieldConsistency(
@@ -203,7 +224,7 @@ def electromagnet_coil_field_audit(
         closure_tolerance=closure_tolerance,
     )
     if fail_on_error and not report["passed"]:
-        raise RuntimeError(
+        raise _AuditRejected(
             "Coil field audit failed: "
             f"closed={report['closed']}, "
             f"max_relative_error={report['max_relative_error']:.9g}"

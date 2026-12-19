@@ -11,7 +11,7 @@ Usage:
 
 import sys
 
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 from radia_mcp.common import register_status_tool
 from radia_mcp.common.tool_group import CoarseToolRegistry
 
@@ -26,7 +26,7 @@ from radia_mcp.common.selftest import serve_or_selftest
 _periodic_hysteresis_loss_energy_gate = lazy_callable(".periodic_hysteresis_loss_gate", "periodic_hysteresis_loss_energy_gate", __package__)
 
 
-mcp = FastMCP("magnetic-materials")
+mcp = MCPServer("magnetic-materials")
 _validation = CoarseToolRegistry(mcp, namespace="magnetic_materials")
 
 

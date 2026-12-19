@@ -25,7 +25,7 @@ Usage:
 
 import sys
 
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 from radia_mcp.common import register_status_tool
 
 from .overview_knowledge import get_overview_knowledge
@@ -37,7 +37,7 @@ from .alternatives_knowledge import get_alternatives_knowledge
 from radia_mcp.common.selftest import serve_or_selftest
 
 
-mcp = FastMCP("pcb")
+mcp = MCPServer("pcb")
 
 
 @mcp.tool()

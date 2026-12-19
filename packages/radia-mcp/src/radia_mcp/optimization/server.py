@@ -1,14 +1,14 @@
 """Internal radia-mcp.optimize domain; no additional standalone server entry point."""
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 from typing import Any
-from mcp.types import ToolAnnotations
+from radia_mcp.common.mcp_sdk import ToolAnnotations
 from .. import __version__
 from radia_mcp.common.mcp_contract import apply_tool_contract
 from .diagnostics import optimization_gradient_check, optimization_stopping_audit
 from .constraints import optimization_kkt_audit, optimization_projected_gradient_audit
 from .splitting import optimization_proximal_gradient_audit, optimization_admm_consensus_audit
 
-mcp = FastMCP("radia-optimization-domain", instructions=(
+mcp = MCPServer("radia-optimization-domain", instructions=(
     "Solver-neutral optimization diagnostics on caller-supplied evidence. "
     "Use fixed physical scales and independent derivative checks. A small step "
     "is not stationarity; stationarity is not a minimum. PDE adjoints belong to "

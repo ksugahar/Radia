@@ -21,7 +21,7 @@ Distilled from:
 
 import sys
 
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 from radia_mcp.common import register_status_tool
 from radia_mcp.common.tool_group import CoarseToolRegistry
 
@@ -34,7 +34,7 @@ from radia_mcp.common.lazy_call import lazy_callable
 build_simplex_stationarity_audit_gate = lazy_callable(".simplex_stationarity_gate", "simplex_stationarity_audit_gate", __package__)
 build_nonlinear_lsq_multistart_gate = lazy_callable(".nonlinear_lsq_multistart_gate", "nonlinear_lsq_multistart_gate", __package__)
 
-mcp = FastMCP("topology-optimization")
+mcp = MCPServer("topology-optimization")
 _validation = CoarseToolRegistry(mcp, namespace="topology_optimization")
 
 

@@ -2,7 +2,7 @@
 
 Guards: the instructions an MCP client keeps, one meaning per argument name,
 and that every tool refuses a misnamed or missing argument by name.
-Assumes: each catalog server module exposes its FastMCP instance as ``mcp``;
+Assumes: each catalog server module exposes its MCPServer instance as ``mcp``;
 capability packs compose those members and are covered through them.
 """
 

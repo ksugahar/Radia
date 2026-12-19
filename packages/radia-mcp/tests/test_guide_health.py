@@ -158,10 +158,10 @@ def test_meta_overview_mcp_call_defaults_to_compact_entries():
     async def exercise():
         tools = await mcp.list_tools()
         overview = next(tool for tool in tools if tool.name == "radia_mcp_overview")
-        assert overview.inputSchema["properties"]["full"]["default"] is False
+        assert overview.model_dump(by_alias=True)['inputSchema']["properties"]["full"]["default"] is False
         for arguments, expected_full in (({}, False), ({"full": True}, True)):
             result = await mcp.call_tool("radia_mcp_overview", arguments)
-            content = result[0] if isinstance(result, tuple) else result
+            content = result[0] if isinstance(result, tuple) else getattr(result, 'content', result)
             payload = json.loads(content[0].text)
             first = payload["servers"][0]
             assert ("entry_point" in first) is expected_full
@@ -287,7 +287,8 @@ def test_ih_catalog_tools_and_fem_links_match_status():
     async def check_tools():
         names = {tool.name for tool in await mcp.list_tools()}
         assert set(expected_tools) <= names
-        _, status = await mcp.call_tool("induction_heating_status", {})
+        result = await mcp.call_tool("induction_heating_status", {})
+        status = result[1] if isinstance(result, tuple) else result.model_dump(by_alias=True)["structuredContent"]
         assert status["related_servers"] == entry["related"]
 
 

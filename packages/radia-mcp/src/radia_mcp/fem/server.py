@@ -24,8 +24,8 @@ import asyncio
 import json
 import sys
 
-from mcp.server.fastmcp import FastMCP
-from mcp.types import ToolAnnotations
+from radia_mcp.common.mcp_sdk import MCPServer
+from radia_mcp.common.mcp_sdk import ToolAnnotations
 from .. import __version__
 from radia_mcp.common import register_status_tool
 from radia_mcp.common.tool_group import CoarseToolRegistry
@@ -64,7 +64,7 @@ from .legacy_signature_migration import (
 from .axifem_signature_execution import validate_axifem_signature_execution
 
 
-mcp = FastMCP("fem")
+mcp = MCPServer("fem")
 _validation = CoarseToolRegistry(mcp, namespace="fem")
 
 

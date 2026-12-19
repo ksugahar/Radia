@@ -48,10 +48,10 @@ def test_real_mcp_schema_and_dispatch_expose_the_read_only_guide():
     async def exercise():
         tools = await mcp.list_tools()
         tool = next(item for item in tools if item.name == "tests_design_guide")
-        assert tool.inputSchema["properties"]["section"]["default"] == "overview"
+        assert tool.model_dump(by_alias=True)['inputSchema']["properties"]["section"]["default"] == "overview"
         for arguments, section in (({}, "overview"), ({"section": "mutation"}, "mutation")):
             result = await mcp.call_tool("tests_design_guide", arguments)
-            content = result[0] if isinstance(result, tuple) else result
+            content = result[0] if isinstance(result, tuple) else getattr(result, 'content', result)
             actual = json.loads(content[0].text)
             assert actual == get_tests_design_guide(section), actual
 

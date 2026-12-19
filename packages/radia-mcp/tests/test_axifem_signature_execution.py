@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from radia_mcp.common.mcp_sdk import lowlevel_server
+
 import copy
 import hashlib
 import json
@@ -262,4 +264,4 @@ def test_fem_server_registers_axifem_signature_execution_gate() -> None:
     catalog = mcp._tool_manager._tools["fem_validation_catalog"].fn()
     operations = {item["name"] for item in catalog["operations"]}
     assert "fem_axifem_signature_execution_gate" in operations
-    assert mcp._mcp_server.version == __version__
+    assert lowlevel_server(mcp).version == __version__

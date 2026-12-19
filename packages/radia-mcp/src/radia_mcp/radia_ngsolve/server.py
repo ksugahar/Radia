@@ -24,9 +24,9 @@ import json
 import sys
 from pathlib import Path
 
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 from radia_mcp.common.lint_report import format_findings as _format_findings
-from mcp.types import ToolAnnotations
+from radia_mcp.common.mcp_sdk import ToolAnnotations
 from .. import __version__
 from radia_mcp.common import register_status_tool
 from radia_mcp.common.tool_group import CoarseToolRegistry
@@ -223,7 +223,7 @@ from ..acoustic_fembem import (
 from .gmsh_post_spec import get_gmsh_post_spec
 # NOTE: induction_heating_knowledge is in ih (not here)
 
-mcp = FastMCP("radia-mcp.ngsolve")
+mcp = MCPServer("radia-mcp.ngsolve")
 
 from radia_mcp.mesh_viewer.mcp import register_mesh_viewer_tool
 register_mesh_viewer_tool(mcp)

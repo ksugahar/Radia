@@ -1,4 +1,4 @@
-"""Keep package metadata and minimal CI on the supported FastMCP SDK line."""
+"""Keep package metadata and minimal CI on the supported MCPServer SDK line."""
 
 import asyncio
 import importlib.metadata
@@ -16,7 +16,7 @@ except ModuleNotFoundError:  # pragma: no cover - Python 3.10
 
 
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]
-SDK_REQUIREMENT = "mcp>=1.21.1,<2"
+SDK_REQUIREMENT = "mcp>=1.21.1,<3"
 
 
 def test_mcp_sdk_dependency_declares_supported_floor():
@@ -92,13 +92,13 @@ def test_retired_cae_mcp_core_cannot_return_as_shared_policy() -> None:
 
 
 def test_supported_sdk_registers_metadata_lists_schema_and_calls_tool():
-    from mcp.server.fastmcp import FastMCP
+    from radia_mcp.common.mcp_sdk import MCPServer
     from radia_mcp.common.server_hardening import ANN_READONLY
 
     expected = os.environ.get("RADIA_MCP_EXPECTED_SDK")
     if expected:
         assert importlib.metadata.version("mcp") == expected
-    server = FastMCP("sdk-contract")
+    server = MCPServer("sdk-contract")
 
     def increment(value: int, step: int = 1) -> dict:
         """Increment a number without external state."""
@@ -112,12 +112,37 @@ def test_supported_sdk_registers_metadata_lists_schema_and_calls_tool():
         tools = await server.list_tools()
         tool = next(item for item in tools if item.name == "increment")
         assert tool.meta == {"radia": {"contract": "sdk-floor"}}
-        assert tool.annotations.readOnlyHint is True
-        assert tool.inputSchema["required"] == ["value"]
-        assert tool.inputSchema["properties"]["step"]["default"] == 1
+        assert tool.annotations.model_dump(by_alias=True)["readOnlyHint"] is True
+        assert tool.model_dump(by_alias=True)["inputSchema"]["required"] == ["value"]
+        assert tool.model_dump(by_alias=True)["inputSchema"]["properties"]["step"]["default"] == 1
         result = await server.call_tool("increment", {"value": "4"})
-        # FastMCP may return content alone or (content, structured output).
-        content = result[0] if isinstance(result, tuple) else result
+        # MCPServer may return content alone or (content, structured output).
+        content = result[0] if isinstance(result, tuple) else getattr(result, 'content', result)
         assert json.loads(content[0].text) == {"value": 5}
 
     asyncio.run(exercise())
+
+
+def test_sdk_server_imports_are_centralized():
+    """Guards: upstream server imports are confined to the SDK boundary."""
+    import ast
+
+    root = Path(__file__).resolve().parents[1] / "src" / "radia_mcp"
+    boundary = root / "common" / "mcp_sdk.py"
+    prefixes = ("mcp.server.fastmcp", "mcp.server.mcpserver")
+    violations = []
+    for path in root.rglob("*.py"):
+        if path == boundary:
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.ImportFrom):
+                modules = [node.module or ""]
+                if node.module == "mcp.server":
+                    modules.extend(f"mcp.server.{alias.name}" for alias in node.names)
+            elif isinstance(node, ast.Import):
+                modules = [alias.name for alias in node.names]
+            else:
+                continue
+            if any(module.startswith(prefixes) for module in modules):
+                violations.append(f"{path.relative_to(root)}:{node.lineno}")
+    assert not violations, violations

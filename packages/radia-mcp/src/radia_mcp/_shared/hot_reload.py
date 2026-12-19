@@ -2,7 +2,7 @@
 
 Development radia-mcp servers may use editable installs. An editable install only tells
 Python which file to read at import time; a running server has already
-imported its modules and holds the old function objects, FastMCP's tool
+imported its modules and holds the old function objects, MCPServer's tool
 registry points at those objects, and the client froze the tool list when it
 connected. Three things therefore have to happen inside the running process:
 
@@ -12,7 +12,7 @@ connected. Three things therefore have to happen inside the running process:
    (``notifications/tools/list_changed``), which the client only honours when
    the server declared ``tools.listChanged`` at initialisation.
 
-``register_reload_tool`` does all three for a FastMCP instance. Reload order is
+``register_reload_tool`` does all three for a MCPServer instance. Reload order is
 "deeper module first, ``tools`` and packages last", and the changed set is
 reloaded twice so a module that imports a sibling reloaded after it still
 ends up bound to the new objects. Module-level state (caches, sessions) is
@@ -30,10 +30,10 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-# Imported at module level on purpose: FastMCP evaluates the reload tool's
+# Imported at module level on purpose: MCPServer evaluates the reload tool's
 # annotations in this module's globals, and ``from __future__ import
 # annotations`` turns ``Context`` into a string to look up here.
-from mcp.server.fastmcp import Context
+from radia_mcp.common.mcp_sdk import Context, tool_manager, lowlevel_server
 
 # Source mtime each module had when the reload tool was registered or when it
 # was last reloaded. Comparing two observations of the same source file keeps
@@ -93,20 +93,20 @@ def _restore_modules(snapshots: dict[str, dict[str, Any]]) -> None:
 
 
 def _modules_owning_server(prefix: str) -> set[str]:
-    """Modules that hold a live FastMCP instance (every domain ``server.py``).
+    """Modules that hold a live MCPServer instance (every domain ``server.py``).
 
     Re-executing any of them creates an orphaned server instead of updating
     the connected one. A capability pack hosts several domain servers in one
     process, so all of them are protected, not only the caller's own.
     """
-    from mcp.server.fastmcp import FastMCP
+    from radia_mcp.common.mcp_sdk import MCPServer
 
     owners: set[str] = set()
     for name, module in list(sys.modules.items()):
         if module is None or not (name == prefix or name.startswith(prefix + ".")):
             continue
         try:
-            if any(isinstance(value, FastMCP) for value in module.__dict__.values()):
+            if any(isinstance(value, MCPServer) for value in module.__dict__.values()):
                 owners.add(name)
         except RuntimeError:
             continue
@@ -173,7 +173,7 @@ def reload_changed_modules(
     reported and every touched module is restored to its previous namespace).
 
     ``protected_modules`` are reported as requiring a process restart. This is
-    used for a server module that owns the live FastMCP instance: re-executing
+    used for a server module that owns the live MCPServer instance: re-executing
     that module would create a second, orphaned server instead of updating the
     connected one. The reload implementation module itself is protected for the
     same reason.
@@ -262,7 +262,7 @@ def refresh_tools(
     reloaded_modules: set[str] | None = None,
 ) -> dict[str, Any]:
     """Refresh registered tools only; new tools require normal server startup."""
-    manager = mcp._tool_manager
+    manager = tool_manager(mcp)
     updated: list[str] = []
     added: list[str] = []
     removed: list[str] = []
@@ -270,7 +270,7 @@ def refresh_tools(
     selected_modules = set(reloaded_modules or ())
     registry = getattr(manager, "_tools", None)
     if not isinstance(registry, dict):
-        raise RuntimeError("unsupported FastMCP ToolManager registry")
+        raise RuntimeError("unsupported MCPServer ToolManager registry")
     registry_snapshot = dict(registry)
 
     try:
@@ -385,14 +385,14 @@ def reload_and_refresh(mcp: Any, module_prefix: str = "radia_mcp") -> dict[str, 
 def _declare_tool_list_changed(mcp: Any) -> None:
     """Make the server declare ``tools.listChanged`` at initialisation.
 
-    FastMCP builds its initialisation options with default
+    MCPServer builds its initialisation options with default
     ``NotificationOptions`` (every ``*_changed`` False), so a client is
     entitled to ignore the notification. The instance's factory is wrapped so
     every transport declares the capability; nothing else changes.
     """
-    from mcp.server.lowlevel.server import NotificationOptions
+    from radia_mcp.common.mcp_sdk import NotificationOptions
 
-    low = mcp._mcp_server
+    low = lowlevel_server(mcp)
     if getattr(low, "_radia_declares_tool_list_changed", False):
         return
     original = low.create_initialization_options

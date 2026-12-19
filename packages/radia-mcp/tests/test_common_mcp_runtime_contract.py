@@ -9,7 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 from mcp.types import ToolAnnotations
 
 from radia_mcp.common.mcp_contract import (
@@ -26,7 +26,7 @@ def test_status_registration_completes_and_exposes_runtime_contract(
     monkeypatch,
 ):
     monkeypatch.setenv("RADIA_MCP_CALL_LOG", "0")
-    mcp = FastMCP("contract-test")
+    mcp = MCPServer("contract-test")
 
     @mcp.tool()
     def inspect_value() -> dict[str, object]:
@@ -58,8 +58,8 @@ def test_status_registration_completes_and_exposes_runtime_contract(
     )
 
     tools = mcp._tool_manager._tools
-    assert tools["inspect_value"].annotations.readOnlyHint is True
-    assert tools["mystery_operation"].annotations.destructiveHint is True
+    assert tools["inspect_value"].annotations.model_dump(by_alias=True)["readOnlyHint"] is True
+    assert tools["mystery_operation"].annotations.model_dump(by_alias=True)["destructiveHint"] is True
     assert (
         tools["mystery_operation"].meta["caeai.annotation_source"]
         == "conservative-default"
@@ -110,7 +110,7 @@ def test_call_log_is_lazy_idempotent_and_does_not_record_values(
 ):
     monkeypatch.setenv("RADIA_MCP_STATE_DIR", str(tmp_path))
     monkeypatch.setenv("RADIA_MCP_CALL_LOG", "1")
-    mcp = FastMCP("log-test")
+    mcp = MCPServer("log-test")
 
     @mcp.tool()
     def echo(secret: str, values: list[int]) -> dict[str, object]:

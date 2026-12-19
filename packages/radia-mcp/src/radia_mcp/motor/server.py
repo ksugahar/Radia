@@ -18,8 +18,8 @@ import asyncio
 import json
 import sys
 
-from mcp.server.fastmcp import FastMCP
-from mcp.types import ToolAnnotations
+from radia_mcp.common.mcp_sdk import MCPServer
+from radia_mcp.common.mcp_sdk import ToolAnnotations
 from .. import __version__
 from radia_mcp.common import register_status_tool
 from radia_mcp.common.tool_group import CoarseToolRegistry
@@ -96,7 +96,7 @@ class _WorkerFailed(RuntimeError):
     """An owned solver worker crashed or exited non-zero (not an input error)."""
 
 
-mcp = FastMCP("motor")
+mcp = MCPServer("motor")
 _validation = CoarseToolRegistry(mcp, namespace="motor")
 
 

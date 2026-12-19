@@ -24,7 +24,7 @@ import errno
 import sys
 from pathlib import Path
 
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 
 from radia_mcp.common import register_status_tool
 from radia_mcp.common.lint_report import format_findings, lint_directory, lint_directory_summary
@@ -117,7 +117,7 @@ _RULE_REMEDIATIONS = {
 }
 
 # Create MCP server
-mcp = FastMCP("radia-mcp.gmsh")
+mcp = MCPServer("radia-mcp.gmsh")
 _validation = CoarseToolRegistry(mcp, namespace="gmsh")
 
 # Resolve relative paths against current working directory

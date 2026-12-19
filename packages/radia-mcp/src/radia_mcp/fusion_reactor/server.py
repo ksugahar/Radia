@@ -14,12 +14,12 @@ Usage:
     fusion-reactor --selftest   # self-test
 """
 import sys
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 from radia_mcp.common import register_status_tool, register_topics_tool
 from .knowledge import get_knowledge, TOPICS
 from radia_mcp.common.selftest import serve_or_selftest
 
-mcp = FastMCP("fusion-reactor")
+mcp = MCPServer("fusion-reactor")
 
 
 @mcp.tool()

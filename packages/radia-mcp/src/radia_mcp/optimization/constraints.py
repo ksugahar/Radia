@@ -1,6 +1,8 @@
 """Scaled first-order constraint diagnostics on caller-supplied evidence."""
 from __future__ import annotations
 
+from radia_mcp.common.mcp_sdk import ToolInputError
+
 import math
 from typing import Any
 
@@ -41,7 +43,7 @@ def optimization_kkt_audit(
     multipliers or verify constraint qualifications, smoothness or sufficiency.
     """
     if problem_class != "smooth_constrained":
-        raise ValueError("Only smooth_constrained is supported")
+        raise ToolInputError("Only smooth_constrained is supported")
     scales = _vector(variable_scales, "variable_scales", True)
     q = _number(objective_scale, "objective_scale", True)
     tol = _number(tolerance, "tolerance", True)
@@ -97,7 +99,7 @@ def optimization_projected_gradient_audit(
     This is a stationarity residual, not an optimizer or minimum certificate.
     """
     if problem_class != "smooth_box_only":
-        raise ValueError("Only smooth_box_only is supported; general constraints require kkt_audit")
+        raise ToolInputError("Only smooth_box_only is supported; general constraints require kkt_audit")
     current = _vector(x, "x")
     scales = _vector(variable_scales, "variable_scales", True)
     q = _number(objective_scale, "objective_scale", True)

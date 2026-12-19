@@ -3,7 +3,7 @@
 radia-mcp ships one MCP server per subpackage listed in
 radia_mcp.guide.catalog (cubit / build123d / radia-ngsolve / gmsh / ih /
 peec / electromagnet / ... -- the count grows over time and is derived
-dynamically below, never hardcoded).  Each has its own FastMCP instance
+dynamically below, never hardcoded).  Each has its own MCPServer instance
 and console-script entry point.  This script imports each server module,
 enumerates its tools, and writes a unified Markdown snapshot for offline
 inspection. The live MCP ``tools/list`` response and ``radia_mcp.guide`` catalog
@@ -58,7 +58,7 @@ def _list_tools_for(subpkg: str) -> list:
     """Import the server module and enumerate its tools.
 
     Calls `mcp.list_tools()` TWICE and returns the second result.  The
-    first call has a lazy-registration side effect in some FastMCP
+    first call has a lazy-registration side effect in some MCPServer
     versions (some servers register meta tools only on the first
     list_tools() invocation), which would otherwise make the output
     non-deterministic between cold and warm runs.  Calling twice

@@ -17,9 +17,9 @@ import time
 
 
 def serve(args):
-    from mcp.server.fastmcp import FastMCP
+    from radia_mcp.common.mcp_sdk import MCPServer
 
-    server = FastMCP("stdio-native-import-validation")
+    server = MCPServer("stdio-native-import-validation")
 
     @server.tool()
     def status() -> dict:
@@ -64,21 +64,21 @@ async def probe(args, report, save):
             async with ClientSession(read, write) as session:
                 await session.initialize()
                 status = await session.call_tool("status", {})
-                assert not status.isError
+                assert not status.model_dump(by_alias=True)["isError"]
                 cold = json.loads(status.content[0].text)
                 assert cold["ready"] and not cold["numpy_loaded"]
                 report["stage"] = "before_native_import"
                 save()
                 imported = await session.call_tool("native_import", {})
-                assert not imported.isError
+                assert not imported.model_dump(by_alias=True)["isError"]
                 report["versions"] = json.loads(imported.content[0].text)
                 text = "field-確認-" + "x" * 20000
                 echoed = await session.call_tool("echo", {"text": text})
-                assert not echoed.isError and echoed.content[0].text == text
+                assert not echoed.model_dump(by_alias=True)["isError"] and echoed.content[0].text == text
                 error = await session.call_tool("expected_error", {})
-                assert error.isError
+                assert error.model_dump(by_alias=True)["isError"]
                 recovered = await session.call_tool("status", {})
-                assert not recovered.isError
+                assert not recovered.model_dump(by_alias=True)["isError"]
                 report.update(accepted=True, stage="complete", cold_start=True,
                               large_utf8_frame=True, error_recovery=True)
 

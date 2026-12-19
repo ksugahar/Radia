@@ -28,7 +28,7 @@ Usage:
 
 import sys
 
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 from radia_mcp.common import register_status_tool
 
 from .catalog_knowledge import get_catalog_knowledge
@@ -40,7 +40,7 @@ from .special_knowledge import get_special_knowledge
 from radia_mcp.common.selftest import serve_or_selftest
 
 
-mcp = FastMCP("team-benchmark")
+mcp = MCPServer("team-benchmark")
 
 
 @mcp.tool()

@@ -18,7 +18,7 @@ Usage:
 
 import sys
 
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 from radia_mcp.common import register_status_tool
 
 from .overview_knowledge import get_overview_knowledge
@@ -28,7 +28,7 @@ from .preconditioners_knowledge import get_preconditioners_knowledge
 from .em_specific_knowledge import get_em_specific_knowledge
 
 
-mcp = FastMCP("matrix-solvers")
+mcp = MCPServer("matrix-solvers")
 
 
 @mcp.tool()

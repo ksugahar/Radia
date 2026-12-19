@@ -10,12 +10,12 @@ Usage:
 
 import sys
 
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 from radia_mcp.common import register_status_tool, register_topics_tool
 
 from .knowledge import get_data_assimilation_documentation, TOPICS
 
-mcp = FastMCP("data-assimilation")
+mcp = MCPServer("data-assimilation")
 
 
 @mcp.tool()

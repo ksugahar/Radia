@@ -4,7 +4,7 @@ import json
 import threading
 import time
 
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 
 from radia_mcp.cubit import server
 
@@ -28,7 +28,7 @@ def test_race_history_rejects_path_like_identifiers(monkeypatch, tmp_path):
 
 
 def test_registered_tools_are_async_and_do_not_block_event_loop():
-    probe = FastMCP("thread-offload-probe")
+    probe = MCPServer("thread-offload-probe")
 
     @probe.tool()
     def slow_probe() -> str:
@@ -41,7 +41,7 @@ def test_registered_tools_are_async_and_do_not_block_event_loop():
 
     async def exercise():
         started = time.perf_counter()
-        slow = asyncio.create_task(tool.run({}))
+        slow = asyncio.create_task(tool.run({}, context=None))
         await asyncio.sleep(0.01)
         heartbeat_at = time.perf_counter() - started
         result = await slow
@@ -56,7 +56,7 @@ def test_registered_tools_are_async_and_do_not_block_event_loop():
 
 
 def test_long_cubit_calls_do_not_exhaust_status_workers():
-    probe = FastMCP("separate-cubit-worker-pools")
+    probe = MCPServer("separate-cubit-worker-pools")
     release = threading.Event()
     started = 0
     lock = threading.Lock()
@@ -79,7 +79,7 @@ def test_long_cubit_calls_do_not_exhaust_status_workers():
     assert server._offload_sync_tool_functions(probe) == 5
 
     async def exercise():
-        tasks = [asyncio.create_task(probe._tool_manager._tools[name].run({}))
+        tasks = [asyncio.create_task(probe._tool_manager._tools[name].run({}, context=None))
                  for name in ("cubit_exec", "cubit_python", "cubit_batch_try",
                               "cubit_mesh_auto")]
         try:
@@ -90,7 +90,7 @@ def test_long_cubit_calls_do_not_exhaust_status_workers():
                 await asyncio.sleep(0.005)
             assert started == 4
             return await asyncio.wait_for(
-                probe._tool_manager._tools["cubit_status"].run({}), timeout=0.5)
+                probe._tool_manager._tools["cubit_status"].run({}, context=None), timeout=0.5)
         finally:
             release.set()
             await asyncio.gather(*tasks)

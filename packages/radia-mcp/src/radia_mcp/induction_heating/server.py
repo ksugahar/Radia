@@ -28,7 +28,8 @@ import sys
 from pathlib import Path
 from typing import Literal
 
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import preserve_prompt_field_error
+from radia_mcp.common.mcp_sdk import MCPServer
 
 from .ih_knowledge import get_induction_heating_documentation
 from .sibc_knowledge import get_ih_sibc_documentation
@@ -40,7 +41,7 @@ team36_contract = lazy_callable(".team36_gate", "team36_contract", __package__)
 from radia_mcp.common import register_status_tool
 from radia_mcp.guide.catalog import CATALOG
 
-mcp = FastMCP("induction-heating")
+mcp = MCPServer("induction-heating")
 
 
 # ============================================================
@@ -248,6 +249,9 @@ register_status_tool(
     related_servers=CATALOG["induction-heating"]["related"],
     optional_deps=["radia", "ngsolve"],
 )
+
+
+preserve_prompt_field_error(mcp, "new_ih_simulation", "Backend")
 
 
 def main():

@@ -17,15 +17,15 @@ import sys
 import time
 from typing import Any
 
-from mcp.server.fastmcp import FastMCP
-from mcp.types import ToolAnnotations
+from radia_mcp.common.mcp_sdk import MCPServer
+from radia_mcp.common.mcp_sdk import ToolAnnotations
 
 from radia_mcp.common import register_status_tool
 from radia_mcp.common.mcp_contract import validate_solver_artifact_identity
 from . import bug_patterns, catalog, operations
 from .knowledge.tests_design import get_tests_design_guide
 
-mcp = FastMCP("radia-mcp.guide")
+mcp = MCPServer("radia-mcp.guide")
 
 _HEALTH_CACHE: dict | None = None
 _HEALTH_CACHE_AT = 0.0

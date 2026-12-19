@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from radia_mcp.common.mcp_sdk import capture_request_sessions, lowlevel_server, tool_manager
+
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from datetime import datetime
@@ -41,23 +43,19 @@ def _bounded_client_field(value: Any) -> str | None:
     return str(value)[:_CLIENT_FIELD_LIMIT]
 
 
-def _capture_current_client(low_level: Any, server_name: str, version: str) -> None:
+def _capture_current_client(low_level: Any, server_name: str, version: str, session: Any) -> None:
     """Capture initialize clientInfo on the first request after handshake."""
-    try:
-        session = low_level.request_context.session
-    except LookupError:
-        return
     if getattr(session, "_caeai_client_info_captured", False):
         return
     params = getattr(session, "client_params", None)
-    client_info = getattr(params, "clientInfo", None)
+    client_info = (params.model_dump(by_alias=True).get("clientInfo") or {}) if params else {}
     if client_info is None:
         return
 
     snapshot = {
-        "name": _bounded_client_field(getattr(client_info, "name", None)),
-        "title": _bounded_client_field(getattr(client_info, "title", None)),
-        "version": _bounded_client_field(getattr(client_info, "version", None)),
+        "name": _bounded_client_field(client_info.get("name")),
+        "title": _bounded_client_field(client_info.get("title")),
+        "version": _bounded_client_field(client_info.get("version")),
     }
     session._caeai_client_info_captured = True
     state = low_level._caeai_client_connection_state
@@ -75,7 +73,7 @@ def _capture_current_client(low_level: Any, server_name: str, version: str) -> N
 
 def _install_client_info_capture(mcp: Any, server_name: str, version: str) -> bool:
     """Install bounded, process-local clientInfo capture without side effects."""
-    low_level = getattr(mcp, "_mcp_server", None)
+    low_level = lowlevel_server(mcp)
     if low_level is None or getattr(low_level, "_caeai_client_info_capture", False):
         return False
     low_level._caeai_client_connection_state = {
@@ -83,21 +81,16 @@ def _install_client_info_capture(mcp: Any, server_name: str, version: str) -> bo
         "latest": None,
         "recent": [],
     }
-    for request_type, previous in tuple(low_level.request_handlers.items()):
-        async def _capture_then_handle(
-            request: Any, _previous: Any = previous
-        ) -> Any:
-            _capture_current_client(low_level, server_name, version)
-            return await _previous(request)
-
-        low_level.request_handlers[request_type] = _capture_then_handle
+    capture_request_sessions(
+        low_level, lambda session: _capture_current_client(low_level, server_name, version, session)
+    )
     low_level._caeai_client_info_capture = True
     return True
 
 
 def get_client_connection_state(mcp: Any) -> dict[str, Any]:
     """Return a detached copy of bounded client connection metadata."""
-    low_level = getattr(mcp, "_mcp_server", None)
+    low_level = lowlevel_server(mcp)
     state = getattr(low_level, "_caeai_client_connection_state", None) or {}
     latest = state.get("latest")
     return {
@@ -248,13 +241,13 @@ def validate_solver_artifact_identity(
 
 
 def audit_tool_contract(mcp: Any) -> dict[str, Any]:
-    """Summarize the live FastMCP registry without invoking any tool."""
-    tools = getattr(getattr(mcp, "_tool_manager", None), "_tools", {})
+    """Summarize the live MCPServer registry without invoking any tool."""
+    tools = getattr(tool_manager(mcp), "_tools", {})
     return audit_tool_definitions(tools)
 
 
 def audit_tool_definitions(tools: dict[str, Any]) -> dict[str, Any]:
-    """Audit FastMCP definitions or public SDK Tool objects identically."""
+    """Audit MCPServer definitions or public SDK Tool objects identically."""
     missing_titles: list[str] = []
     missing_annotations: list[str] = []
     missing_contract_meta: list[str] = []
@@ -268,15 +261,10 @@ def audit_tool_definitions(tools: dict[str, Any]) -> dict[str, Any]:
         if not getattr(tool, "title", None):
             missing_titles.append(name)
         annotations = getattr(tool, "annotations", None)
-        if annotations is None or any(
-            value is None
-            for value in (
-                getattr(annotations, "readOnlyHint", None),
-                getattr(annotations, "destructiveHint", None),
-                getattr(annotations, "idempotentHint", None),
-                getattr(annotations, "openWorldHint", None),
-            )
-        ):
+        wire_annotations = annotations.model_dump(by_alias=True) if annotations is not None else {}
+        if any(wire_annotations.get(key) is None for key in (
+            "readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint",
+        )):
             missing_annotations.append(name)
         presets[annotation_preset_name(annotations)] += 1
         meta = dict(getattr(tool, "meta", None) or {})
@@ -326,7 +314,7 @@ def apply_tool_contract(
 ) -> dict[str, Any]:
     """Attach titles, annotations, instructions, and version to one server."""
 
-    tools = getattr(getattr(mcp, "_tool_manager", None), "_tools", {})
+    tools = getattr(tool_manager(mcp), "_tools", {})
     selected = {
         name: tool
         for name, tool in tools.items()
@@ -357,7 +345,7 @@ def apply_tool_contract(
         )
         tool.meta = meta
 
-    low_level = getattr(mcp, "_mcp_server", None)
+    low_level = lowlevel_server(mcp)
     if set_server_metadata and low_level is not None:
         low_level.version = version
         if not getattr(low_level, "instructions", None):
@@ -376,7 +364,7 @@ def build_runtime_contract(
 ) -> dict[str, Any]:
     return {
         "schema": SCHEMA,
-        "runtime_core": "FastMCP over stdio",
+        "runtime_core": "MCPServer over stdio",
         "capability_packs": list(capability_packs),
         "skill_layer": "separate workflow skills",
         "complete_tool_annotations": True,

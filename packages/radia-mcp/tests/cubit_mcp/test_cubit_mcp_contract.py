@@ -97,19 +97,19 @@ async def _probe_cubit_inventory_stdio() -> dict[str, object]:
                 "cubit_vol_inventory", {"text": duplicate_interface}
             )
             return {
-                "server_name": initialized.serverInfo.name,
-                "protocol_version": initialized.protocolVersion,
+                "server_name": initialized.model_dump(by_alias=True)['serverInfo']['name'],
+                "protocol_version": initialized.model_dump(by_alias=True)['protocolVersion'],
                 "listed": any(
                     tool.name == "cubit_vol_inventory" for tool in listed.tools
                 ),
                 "positive": json.loads(positive.content[0].text),
-                "positive_error": bool(positive.isError),
+                "positive_error": bool(positive.model_dump(by_alias=True)['isError']),
                 "negative": json.loads(negative.content[0].text),
-                "negative_error": bool(negative.isError),
+                "negative_error": bool(negative.model_dump(by_alias=True)['isError']),
                 "interface": json.loads(interface.content[0].text),
-                "interface_error": bool(interface.isError),
+                "interface_error": bool(interface.model_dump(by_alias=True)['isError']),
                 "duplicate": json.loads(duplicate.content[0].text),
-                "duplicate_error": bool(duplicate.isError),
+                "duplicate_error": bool(duplicate.model_dump(by_alias=True)['isError']),
             }
 
 

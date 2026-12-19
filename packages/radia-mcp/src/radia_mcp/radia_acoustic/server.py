@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 import json, sys
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 from radia_mcp.common import register_status_tool
 from . import acoustic_capabilities as _capabilities, acoustic_usage as _usage, cq_grid_gate as _cq, fsi_preflight_gate as _fsi
 
-mcp = FastMCP("radia-mcp.acoustic")
+mcp = MCPServer("radia-mcp.acoustic")
 
 @mcp.tool()
 def radia_acoustic_usage(topic: str = "overview") -> str:

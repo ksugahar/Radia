@@ -14,7 +14,7 @@ Usage:
     litz-wire --selftest   # self-test
 """
 import sys
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 from radia_mcp.common import register_status_tool, register_topics_tool
 from radia_mcp.common.tool_group import CoarseToolRegistry
 from .knowledge import get_knowledge, TOPICS
@@ -22,7 +22,7 @@ from radia_mcp.common.lazy_call import lazy_callable
 from radia_mcp.common.selftest import serve_or_selftest
 _proximity_pair_gate = lazy_callable(".proximity_pair_gate", "litz_proximity_approximation_pair_gate", __package__)
 
-mcp = FastMCP("litz-wire")
+mcp = MCPServer("litz-wire")
 _validation = CoarseToolRegistry(mcp, namespace="litz_wire")
 
 

@@ -3,16 +3,19 @@
 Guards: ``radia_mcp.common.argument_check`` as installed by
 ``register_status_tool``: unknown, misplaced, missing and mistyped arguments,
 unknown tool names, the message cap, and that no sent value is repeated.
-Assumes: FastMCP raises ``ToolError`` for a refused call.
+Assumes: MCPServer raises ``ToolError`` for a refused call.
 """
 
 from __future__ import annotations
 
 import asyncio
+import sys
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
 
 import pytest
-from mcp.server.fastmcp import FastMCP
-from mcp.server.fastmcp.exceptions import ToolError
+from radia_mcp.common.mcp_sdk import MCPServer, ToolError
 
 from radia_mcp.common.argument_check import MESSAGE_CAP
 from radia_mcp.common.status import register_status_tool
@@ -23,7 +26,7 @@ SECRET = "DO_NOT_ECHO_" + "x" * 900
 @pytest.fixture()
 def mcp(monkeypatch):
     monkeypatch.setenv("RADIA_MCP_CALL_LOG", "0")
-    server = FastMCP("refusal-test")
+    server = MCPServer("refusal-test")
     ran = []
 
     @server.tool()
@@ -84,3 +87,31 @@ def test_an_unknown_tool_is_named_with_the_closest_tool(mcp):
 def test_a_correct_call_runs(mcp):
     asyncio.run(mcp.call_tool("mesh_size", {"filepath": "a.vol"}))
     assert mcp.ran == ["a.vol"]
+
+
+@pytest.mark.parametrize(
+    ("module", "tool_name", "arguments", "fix"),
+    [
+        ("guide", "radia_mcp_validate_solver_artifact", {}, "Missing required: artifact"),
+        ("capability_packs", "no_such_tool", {}, "Unknown tool: no_such_tool"),
+    ],
+)
+def test_refusal_fix_reaches_stdio_client(module, tool_name, arguments, fix):
+    """Guards: direct servers and capability packs publish expected refusals."""
+    script = (
+        "from radia_mcp.guide.server import main; main()"
+        if module == "guide"
+        else "from radia_mcp.radia_analysis.server import main; main()"
+    )
+
+    async def check():
+        params = StdioServerParameters(command=sys.executable, args=["-B", "-c", script])
+        async with stdio_client(params) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                await session.list_tools()
+                answer = (await session.call_tool(tool_name, arguments)).model_dump(by_alias=True)
+                assert answer["isError"]
+                assert fix in answer["content"][0]["text"]
+
+    asyncio.run(asyncio.wait_for(check(), timeout=30))

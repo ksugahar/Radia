@@ -79,7 +79,7 @@ Before adding a new MCP tool:
    ambiguous; conservative defaulting is a safety net, not the target state.
 3. Put calculations or parsing in a helper that can be unit-tested without MCP.
 4. Make the tool return a compact dictionary or text block with stable keys.
-   Prefer a typed dictionary/Pydantic result so FastMCP advertises an output
+   Prefer a typed dictionary/Pydantic result so MCPServer advertises an output
    schema. Text remains appropriate for long human-readable knowledge cards.
 5. Add at least one fast unit test.
 6. Add or update public docs only with scrubbed, reproducible information.

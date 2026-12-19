@@ -25,14 +25,14 @@ impedance, PRIMA MOR, SPICE extraction).
 
 import sys
 
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 from radia_mcp.common import register_status_tool
 
 from .peec_knowledge import get_peec_documentation
 from .carstensen_ac_copper_loss_knowledge import get_carstensen_knowledge
 from .hoibc_knowledge import get_hoibc_documentation
 
-mcp = FastMCP("peec")
+mcp = MCPServer("peec")
 
 
 # ============================================================

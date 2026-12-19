@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Support MCP SDK 2.x alongside MCP SDK 1.x during the transition.
+
 - Add the ModelIR OpenUSD schema and Python helpers with the optional `modelir` extra.
 
 - Use real H1 for anti-periodic sectors and identify rotated seams on imported 2D meshes.

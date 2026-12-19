@@ -30,7 +30,8 @@ import sys
 import time
 from pathlib import Path
 
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import ToolError
+from radia_mcp.common.mcp_sdk import MCPServer, tool_manager
 
 # Import knowledge bases and rules (relative imports for pip package)
 from radia_mcp.cubit.rules import ALL_RULES
@@ -106,7 +107,7 @@ Rules:
 """
 
 # Create MCP server
-mcp = FastMCP("cubit-mcp", instructions=_SERVER_INSTRUCTIONS)
+mcp = MCPServer("cubit-mcp", instructions=_SERVER_INSTRUCTIONS)
 _validation = CoarseToolRegistry(mcp, namespace="cubit")
 
 # Project root (current working directory for pip-installed package)
@@ -2572,7 +2573,10 @@ def cubit_doctor() -> str:
 def cubit_session_status() -> str:
 	"""This process's headless Cubit RPC server: alive, pid, port, Cubit
 	version, the commands it ran and the tail of its log."""
-	bin_dir = _cs.find_cubit_install()
+	try:
+		bin_dir = _cs.find_cubit_install()
+	except _cs.CubitSessionError as exc:
+		raise ToolError(str(exc)) from exc
 	status = {
 		"bin_dir": str(bin_dir or "<not found>"),
 		"alive": False, "ready_info": None,
@@ -2616,7 +2620,7 @@ def _sanitize_label(label: str) -> str:
 	import re
 	s = re.sub(r"[^A-Za-z0-9._-]+", "_", label).strip("_")
 	if not s:
-		raise ValueError("checkpoint label must not be empty after sanitization")
+		raise ToolError("checkpoint label must not be empty after sanitization")
 	if len(s) > 64:
 		s = s[:64]
 	return s
@@ -3669,7 +3673,7 @@ def _race_history_path(race_id: str) -> Path:
 	root = _race_history_dir().resolve()
 	path = (root / f"{race_id}.json").resolve()
 	if path.parent != root:
-		raise ValueError("race_id resolves outside the race history directory")
+		raise ToolError("race_id resolves outside the race history directory")
 	return path
 
 
@@ -5195,7 +5199,7 @@ def _selftest(audit_repo: bool = False):
     print()
 
     # --- Tool annotation classification (MathWorks preset discipline) ---
-    n_tools = len(mcp._tool_manager._tools)
+    n_tools = len(tool_manager(mcp)._tools)
     print(f"  tool annotations: {n_tools} tools classified")
     if _UNCLASSIFIED_TOOLS:
         print("  WARNING: tools defaulted to DESTRUCTIVE without an explicit "
@@ -5338,14 +5342,14 @@ _LONG_TOOL_NAMES = {
 def _offload_sync_tool_functions(server=mcp) -> int:
 	"""Run every synchronous MCP tool in a worker thread.
 
-	FastMCP invokes ordinary ``def`` tools directly on its event loop. Cubit,
+	MCPServer invokes ordinary ``def`` tools directly on its event loop. Cubit,
 	Sculpt, filesystem, and network calls can take minutes, so leaving even one
 	registered sync function would prevent unrelated status and cancellation
 	requests from being serviced. Direct Python APIs remain synchronous; only
 	the registered MCP call surface is adapted.
 	"""
 	offloaded = 0
-	for tool in server._tool_manager._tools.values():
+	for tool in tool_manager(server)._tools.values():
 		if tool.is_async:
 			continue
 		sync_fn = tool.fn

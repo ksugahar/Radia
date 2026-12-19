@@ -44,7 +44,7 @@ def build_balanced_learning_profile(server: str, public_owner: str, source_owner
         "protocol_policy": {
             "inspector_cli": "Prefer tools/list plus tools/call through MCP Inspector CLI.",
             "conformance": "Rotate official MCP conformance scenarios across one full loop.",
-            "fallback": "Document why a direct FastMCP/protocol probe was used instead.",
+            "fallback": "Document why a direct MCPServer/protocol probe was used instead.",
         },
         "completion_rule": (
             "A stage is verified only when public and source lanes each gain behavior, "

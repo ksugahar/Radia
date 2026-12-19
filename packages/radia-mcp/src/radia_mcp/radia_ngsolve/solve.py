@@ -60,7 +60,8 @@ def identify_rotated_seam_nodes(
         label = ngmesh.GetBCName(edge.index - 1)
         if label in seams:
             for vertex in edge.vertices:
-                seams[label][vertex.nr] = tuple(ngmesh[vertex].p)[:2]
+                point = ngmesh[vertex].p
+                seams[label][vertex.nr] = (point[0], point[1])
 
     masters, slaves = seams[master_boundary], seams[slave_boundary]
     if not masters or not slaves:

@@ -107,11 +107,11 @@ async def _probe_stdio() -> dict[str, object]:
                 },
             )
             return {
-                "server_name": initialized.serverInfo.name,
+                "server_name": initialized.model_dump(by_alias=True)['serverInfo']['name'],
                 "listed": any(
                     tool.name == "motor_validation_run" for tool in listed.tools
                 ),
-                "is_error": bool(called.isError),
+                "is_error": bool(called.model_dump(by_alias=True)['isError']),
                 "status": json.loads(called.content[0].text)["status"],
             }
 

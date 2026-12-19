@@ -17,12 +17,12 @@ Usage:
 import json
 import sys
 
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 
 from radia_mcp.common import register_status_tool
 from .knowledge import GUIDE
 
-mcp = FastMCP("blender-mcp")
+mcp = MCPServer("blender-mcp")
 
 @mcp.tool(meta={"caeai.maturity": "artifact_gate"})
 def blender_field_animation(dataset_path: str, out_dir: str, spec_json: str = "{}") -> str:

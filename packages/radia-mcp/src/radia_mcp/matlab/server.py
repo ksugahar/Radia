@@ -1,5 +1,5 @@
 import json,sys
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 from radia_mcp.common import register_status_tool
 from radia_mcp.common.tool_group import CoarseToolRegistry
 from radia_mcp.matlab_agentic_ml import (
@@ -17,7 +17,7 @@ from .runtime import (
     matlab_radia_mex_contract as _mex_contract,
     matlab_simulink_library_contract as _simulink_library_contract,
 )
-mcp=FastMCP("matlab-mcp-lab")
+mcp=MCPServer("matlab-mcp-lab")
 _validation = CoarseToolRegistry(mcp, namespace="matlab")
 @mcp.tool()
 def matlab_agent_guide()->str: return _guide()

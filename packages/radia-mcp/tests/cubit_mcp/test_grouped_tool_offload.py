@@ -3,13 +3,13 @@
 import asyncio
 import threading
 
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 
 from radia_mcp.common.tool_group import CoarseToolRegistry
 
 
 def test_sync_grouped_operation_runs_off_event_loop():
-    mcp = FastMCP("grouped-offload-test")
+    mcp = MCPServer("grouped-offload-test")
     registry = CoarseToolRegistry(mcp, namespace="cubit", profile="core",
                                   min_group_size=1)
 

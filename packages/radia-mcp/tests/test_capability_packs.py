@@ -115,15 +115,15 @@ def test_real_stdio_discovery_call_and_errors(pack, profile, tmp_path):
                 listing = await client.list_tools()
                 assert listing.tools
                 status = await client.call_tool("capability_pack_status", {})
-                assert not status.isError
-                assert status.structuredContent["modules"] == list(modules_for(pack, profile))
+                assert not status.model_dump(by_alias=True)['isError']
+                assert status.model_dump(by_alias=True)['structuredContent']["modules"] == list(modules_for(pack, profile))
                 again = await client.call_tool("capability_pack_status", {})
-                connection = again.structuredContent["client_connection"]
+                connection = again.model_dump(by_alias=True)['structuredContent']["client_connection"]
                 assert connection["connection_count"] == 1
                 assert connection["latest"]["name"] == "pack-contract"
                 assert connection["latest"]["version"] == "1.0"
                 bad = await client.call_tool("no_such_tool", {})
-                assert bad.isError
+                assert bad.model_dump(by_alias=True)['isError']
                 resources = await client.list_resources()
                 assert resources.resources
                 content = await client.read_resource(resources.resources[0].uri)

@@ -21,7 +21,7 @@ def test_lightweight_contract_is_collectable_in_minimal_ci(monkeypatch, filename
 
 
 def test_project_dependency_probe_does_not_import_server(monkeypatch):
-    """Dependency discovery must not instantiate FastMCP during collection."""
+    """Dependency discovery must not instantiate MCPServer during collection."""
 
     conftest._PROJECT_IMPORT_CACHE.clear()
 

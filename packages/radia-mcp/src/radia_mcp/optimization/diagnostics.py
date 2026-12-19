@@ -1,6 +1,8 @@
 """Read-only diagnostics on supplied evidence, not a numerical solver."""
 from __future__ import annotations
 
+from radia_mcp.common.mcp_sdk import ToolInputError
+
 import math
 from typing import Any
 from radia_mcp._shared.numbers import real_number as _number
@@ -70,7 +72,7 @@ def optimization_stopping_audit(
     projected-gradient evidence; nonsmooth objectives need other criteria.
     """
     if problem_class != "smooth_unconstrained":
-        raise ValueError("Only smooth_unconstrained is supported; bounds/constraints require projected-gradient or KKT evidence")
+        raise ToolInputError("Only smooth_unconstrained is supported; bounds/constraints require projected-gradient or KKT evidence")
     current = _vector(x, "x")
     previous = _vector(previous_x, "previous_x")
     scales = _vector(variable_scales, "variable_scales", True)

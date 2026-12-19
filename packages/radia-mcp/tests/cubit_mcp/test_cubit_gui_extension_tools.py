@@ -83,5 +83,5 @@ def test_cubit_docs_routes_gui_extension_topics(topic, expected):
 def test_gui_extension_tools_are_classified():
     tools = server.mcp._tool_manager
     for name in ("cubit_toolbar_guide", "cubit_cpp_sdk_guide", "cubit_generate_dialog"):
-        assert tools.get_tool(name).annotations.readOnlyHint is True, name
+        assert tools.get_tool(name).annotations.model_dump(by_alias=True)["readOnlyHint"] is True, name
     assert "cubit_scaffold_toolbar" in server._WRITING_TOOLS

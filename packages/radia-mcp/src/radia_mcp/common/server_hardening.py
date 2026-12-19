@@ -32,7 +32,7 @@ import time
 from uuid import uuid4
 from collections.abc import Sized
 
-from mcp.types import ToolAnnotations
+from radia_mcp.common.mcp_sdk import ToolAnnotations, tool_manager
 
 from radia_mcp.common import failure_log as _fl
 
@@ -91,11 +91,12 @@ def annotation_preset_name(annotations: ToolAnnotations | None) -> str:
     """Return the shared preset name for a fully specified annotation."""
     if annotations is None:
         return "missing"
+    wire_annotations = annotations.model_dump(by_alias=True)
     values = (
-        annotations.readOnlyHint,
-        annotations.destructiveHint,
-        annotations.idempotentHint,
-        annotations.openWorldHint,
+        wire_annotations.get("readOnlyHint"),
+        wire_annotations.get("destructiveHint"),
+        wire_annotations.get("idempotentHint"),
+        wire_annotations.get("openWorldHint"),
     )
     presets = {
         (True, False, True, False): "readonly",
@@ -161,7 +162,7 @@ def classify_tool_annotations(mcp, *, destructive=frozenset(),
     ``--selftest`` can require a conscious classification.
     """
     unclassified: list[str] = []
-    for name, tool in mcp._tool_manager._tools.items():
+    for name, tool in tool_manager(mcp)._tools.items():
         source = "server-policy"
         if name in destructive:
             tool.annotations = ANN_DESTRUCTIVE
@@ -201,9 +202,9 @@ def hide_gate_tools(mcp, env_var: str, suffix: str = "_gate") -> int:
     if os.environ.get(env_var, "1") != "0":
         return 0
     removed = 0
-    for name in [n for n in list(mcp._tool_manager._tools)
+    for name in [n for n in list(tool_manager(mcp)._tools)
                  if n.endswith(suffix)]:
-        mcp._tool_manager.remove_tool(name)
+        tool_manager(mcp).remove_tool(name)
         removed += 1
     return removed
 
@@ -243,7 +244,7 @@ def install_call_log(mcp, log_name: str, env_var: str | None = None) -> bool:
 
     Returns ``True`` when the wrapper was installed.
     """
-    manager = mcp._tool_manager
+    manager = tool_manager(mcp)
     if getattr(manager, "_radia_call_log_installed", False):
         return False
     setting = os.environ.get(env_var) if env_var else None

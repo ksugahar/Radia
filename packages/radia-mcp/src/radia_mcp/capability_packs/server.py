@@ -1,4 +1,4 @@
-"""Compose existing FastMCP domains through public SDK APIs in one process.
+"""Compose existing MCPServer domains through public SDK APIs in one process.
 
 No child transports are started. Calls retain domain validation, annotations,
 structured/image results, prompts, resources, hot reload and call logging.
@@ -14,9 +14,7 @@ import importlib
 import json
 import sys
 
-from mcp import types
-from mcp.server.lowlevel import Server
-from mcp.server.stdio import stdio_server
+from radia_mcp.common.mcp_sdk import ToolError, pack_server, stdio_server, types
 
 from . import PACKS, modules_for
 from .. import __version__
@@ -39,7 +37,8 @@ class CapabilityServer:
         self.prompts = {}
         self.resources = {}
         self.registration_provenance = _runtime_provenance("radia_mcp.capability_packs")
-        self.server = Server(
+        self.server = pack_server(
+            self,
             pack,
             version=__version__,
             instructions=(
@@ -49,14 +48,7 @@ class CapabilityServer:
                 "a successful tool call is not evidence of numerical agreement."
             ),
         )
-        self.server.list_tools()(self.list_tools)
-        self.server.call_tool()(self.call_tool)
-        self.server.list_prompts()(self.list_prompts)
-        self.server.get_prompt()(self.get_prompt)
-        self.server.list_resources()(self.list_resources)
-        self.server.read_resource()(self.read_resource)
-        self._mcp_server = self.server
-        _install_client_info_capture(self, pack, __version__)
+        _install_client_info_capture(self.server, pack, __version__)
 
     async def initialize(self):
         """Load selected domains, rejecting any ambiguous public ownership."""
@@ -97,7 +89,7 @@ class CapabilityServer:
             runtime_provenance=provenance,
         )
         payload.update({
-            "client_connection": get_client_connection_state(self),
+            "client_connection": get_client_connection_state(self.server),
             "pack": self.pack, "profile": self.profile,
             "modules": list(self.modules),
             "profiles": ["all", *[p for p in PACKS[self.pack]["profiles"] if p != "all"]],
@@ -146,7 +138,7 @@ class CapabilityServer:
         if name not in self.tools:
             await self._refresh_tools()
         if name not in self.tools:
-            raise ValueError(f"Unknown tool: {name}")
+            raise ToolError(f"Unknown tool: {name}")
         return await self.tools[name][1].call_tool(name, arguments)
 
     async def list_prompts(self):

@@ -131,11 +131,12 @@ def test_composed_mcp_returns_diagnostic_status_and_errors():
         for name, args in [("optimization_kkt_audit", kkt_args()),
                            ("optimization_projected_gradient_audit", box_args())]:
             tool, source, _ = pack.tools[name]
-            assert tool.annotations.readOnlyHint and not tool.annotations.destructiveHint
-            assert tool.outputSchema
+            assert tool.annotations.model_dump(by_alias=True)["readOnlyHint"] and not tool.annotations.model_dump(by_alias=True)["destructiveHint"]
+            assert tool.model_dump(by_alias=True)['outputSchema']
             result = await source.call_tool(name, args)
-            assert result[1]["status"] == "first_order_candidate"
-            assert result[1]["optimality_certified"] is False
+            payload = result[1] if isinstance(result, tuple) else result.model_dump(by_alias=True)["structuredContent"]
+            assert payload["status"] == "first_order_candidate"
+            assert payload["optimality_certified"] is False
             with pytest.raises(Exception, match="Only"):
                 await source.call_tool(name, args | {"problem_class": "nonsmooth"})
     asyncio.run(check())

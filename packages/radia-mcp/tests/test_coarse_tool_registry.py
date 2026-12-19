@@ -11,8 +11,8 @@ import sys
 from pathlib import Path
 
 import pytest
-from mcp.server.fastmcp import FastMCP
-from mcp.server.fastmcp.tools.base import Tool
+from radia_mcp.common.mcp_sdk import MCPServer
+from radia_mcp.common.mcp_sdk import Tool
 from pydantic import TypeAdapter, ValidationError
 from radia_mcp.common.lazy_call import lazy_callable
 from radia_mcp.common.status import register_status_tool
@@ -20,7 +20,7 @@ from radia_mcp.common.tool_group import CoarseToolRegistry, selected_tool_profil
 from radia_mcp.guide.catalog import CATALOG
 
 
-def _tool_functions(mcp: FastMCP) -> dict[str, object]:
+def _tool_functions(mcp: MCPServer) -> dict[str, object]:
     return {
         name: tool.fn
         for name, tool in mcp._tool_manager._tools.items()
@@ -83,7 +83,7 @@ def test_selected_tool_profile_rejects_unknown_value(monkeypatch):
 
 
 def test_core_profile_exposes_catalog_and_runner_only():
-    mcp = FastMCP("test")
+    mcp = MCPServer("test")
     registry = CoarseToolRegistry(
         mcp,
         namespace="demo",
@@ -105,10 +105,10 @@ def test_core_profile_exposes_catalog_and_runner_only():
     }
     catalog_tool = mcp._tool_manager._tools["demo_validation_catalog"]
     runner_tool = mcp._tool_manager._tools["demo_validation_run"]
-    assert catalog_tool.annotations.readOnlyHint is True
-    assert runner_tool.annotations.readOnlyHint is False
-    assert runner_tool.annotations.destructiveHint is False
-    assert runner_tool.annotations.idempotentHint is False
+    assert catalog_tool.annotations.model_dump(by_alias=True)["readOnlyHint"] is True
+    assert runner_tool.annotations.model_dump(by_alias=True)["readOnlyHint"] is False
+    assert runner_tool.annotations.model_dump(by_alias=True)["destructiveHint"] is False
+    assert runner_tool.annotations.model_dump(by_alias=True)["idempotentHint"] is False
     catalog = functions["demo_validation_catalog"](query="energy")
     assert catalog["matched"] == 1
     assert catalog["operations"][0]["name"] == "demo_energy_gate"
@@ -122,7 +122,7 @@ def test_core_profile_exposes_catalog_and_runner_only():
 
 
 def test_catalog_default_is_bounded_and_reports_truncation():
-    mcp = FastMCP("bounded-catalog")
+    mcp = MCPServer("bounded-catalog")
     registry = CoarseToolRegistry(
         mcp,
         namespace="demo",
@@ -151,7 +151,7 @@ def test_catalog_default_is_bounded_and_reports_truncation():
 
 
 def test_full_profile_keeps_individual_tools_for_compatibility():
-    mcp = FastMCP("test")
+    mcp = MCPServer("test")
     registry = CoarseToolRegistry(
         mcp, namespace="demo", profile="full", min_group_size=1
     )
@@ -169,7 +169,7 @@ def test_full_profile_keeps_individual_tools_for_compatibility():
 
 
 def _grouped_server(function):
-    mcp = FastMCP("input-contract")
+    mcp = MCPServer("input-contract")
     registry = CoarseToolRegistry(mcp, namespace="demo", profile="core", min_group_size=1)
     registry.tool()(function)
     registry.install()
@@ -188,7 +188,7 @@ def test_sdk_dispatch_serializes_grouped_input_error_payload():
     result = asyncio.run(server.call_tool("demo_validation_run", {
         "name": "gate", "arguments": {"value": "bad"},
     }))
-    content = result[0] if isinstance(result, tuple) else result
+    content = result[0] if isinstance(result, tuple) else getattr(result, "content", result)
     payload = json.loads(content[0].text)
     assert payload["status"] == "error"
     assert payload["kind"] == "input"
@@ -211,7 +211,7 @@ def test_grouped_arguments_match_sdk_defaults_coercion_and_json(asynchronous, ar
     function = async_gate if asynchronous else gate
     runner = _grouped_runner(function)
     original = dict(arguments)
-    expected = asyncio.run(Tool.from_function(function).run(arguments))
+    expected = asyncio.run(Tool.from_function(function).run(arguments, context=None))
     assert asyncio.run(runner(function.__name__, arguments)) == expected
     assert arguments == original
 
@@ -310,7 +310,7 @@ def test_lazy_callable_resolves_only_on_call_and_tracks_reloaded_attribute(
 
 
 def test_status_reports_grouped_surface():
-    mcp = FastMCP("test")
+    mcp = MCPServer("test")
     registry = CoarseToolRegistry(
         mcp, namespace="demo", profile="core", min_group_size=1
     )
@@ -334,7 +334,7 @@ def test_status_reports_grouped_surface():
 
 
 def test_small_family_remains_direct_when_pair_would_be_larger():
-    mcp = FastMCP("test")
+    mcp = MCPServer("test")
     registry = CoarseToolRegistry(mcp, namespace="demo", profile="core")
 
     @registry.tool()

@@ -1,6 +1,8 @@
 """Read-only normalized-coordinate proximal and consensus-ADMM diagnostics."""
 from __future__ import annotations
 
+from radia_mcp.common.mcp_sdk import ToolInputError
+
 import math
 from typing import Any
 
@@ -56,7 +58,7 @@ def optimization_proximal_gradient_audit(
             raise ValueError("groups must be a disjoint complete partition of zero-based indices")
         partition = groups
     else:
-        raise ValueError("Only l1 and disjoint group_l2 are supported; TV/overlap need different proximal operators")
+        raise ToolInputError("Only l1 and disjoint group_l2 are supported; TV/overlap need different proximal operators")
     coefficients = _vector(weights, "weights")
     if len(coefficients) != len(partition) or any(w < 0 for w in coefficients):
         raise ValueError("provide one nonnegative weight per coordinate/group")
@@ -106,7 +108,7 @@ def optimization_admm_consensus_audit(
     """
     _coordinates(coordinate_system)
     if variant != "two_block_consensus_fixed_rho":
-        raise ValueError("Only two_block_consensus_fixed_rho is supported")
+        raise ToolInputError("Only two_block_consensus_fixed_rho is supported")
     current = _vector(x, "x")
     auxiliary = _vector(z, "z")
     previous = _vector(previous_z, "previous_z")

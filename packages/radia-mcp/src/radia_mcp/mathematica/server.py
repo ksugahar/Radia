@@ -1,7 +1,7 @@
 """
 Mathematica MCP Server (radia_mcp.mathematica)
 
-A standalone FastMCP server exposing Wolfram Mathematica as MCP tools via
+A standalone MCPServer server exposing Wolfram Mathematica as MCP tools via
 the `wolframscript` command-line driver.
 
 Usage:
@@ -35,12 +35,12 @@ mcp_server_document is left in place for backward compatibility.
 
 import sys
 
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 from radia_mcp.common import register_status_tool
 
 from . import tools as _tools
 
-mcp = FastMCP("radia-mcp.mathematica")
+mcp = MCPServer("radia-mcp.mathematica")
 
 
 # ============================================================

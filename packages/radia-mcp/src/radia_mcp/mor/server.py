@@ -12,12 +12,12 @@ Usage:
 
 import sys
 
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 from radia_mcp.common import register_status_tool
 
 from .systematic_knowledge import get_systematic_mor_knowledge
 
-mcp = FastMCP("mor")
+mcp = MCPServer("mor")
 
 
 @mcp.tool()

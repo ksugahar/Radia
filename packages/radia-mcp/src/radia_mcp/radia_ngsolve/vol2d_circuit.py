@@ -518,7 +518,7 @@ def assemble_vol2d_field(request: Mapping[str, Any]) -> dict[str, Any]:
         linear_forms.append(form)
         branch_areas.append(area)
 
-    # FastMCP invokes synchronous tools in a worker thread.  Opening NGSolve's
+    # MCPServer invokes synchronous tools in a worker thread.  Opening NGSolve's
     # global TaskManager from that worker can deadlock the stdio request.  This
     # MCP path is deliberately capped at a small dense system, so serial
     # assembly is the deterministic protocol-safe choice.

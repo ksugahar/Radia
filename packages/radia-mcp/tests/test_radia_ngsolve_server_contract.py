@@ -1,4 +1,6 @@
 import asyncio
+from radia_mcp.common.mcp_sdk import lowlevel_server
+
 import json
 import os
 import sys
@@ -27,7 +29,7 @@ def test_mixed_omega_knowledge_preserves_solver_and_evidence_boundaries():
 
 
 def test_radia_ngsolve_server_has_mathworks_style_runtime_contract():
-    low_level = mcp._mcp_server
+    low_level = lowlevel_server(mcp)
     assert low_level.version
     assert low_level.instructions
 
@@ -36,20 +38,20 @@ def test_radia_ngsolve_server_has_mathworks_style_runtime_contract():
     for name, tool in tools.items():
         assert tool.title, name
         assert tool.annotations is not None, name
-        assert tool.annotations.readOnlyHint is not None, name
-        assert tool.annotations.destructiveHint is not None, name
-        assert tool.annotations.idempotentHint is not None, name
-        assert tool.annotations.openWorldHint is not None, name
+        assert tool.annotations.model_dump(by_alias=True)["readOnlyHint"] is not None, name
+        assert tool.annotations.model_dump(by_alias=True)["destructiveHint"] is not None, name
+        assert tool.annotations.model_dump(by_alias=True)["idempotentHint"] is not None, name
+        assert tool.annotations.model_dump(by_alias=True)["openWorldHint"] is not None, name
         assert tool.meta["caeai.contract"] == SCHEMA
 
 
 def test_hdiv_vim_knowledge_tool_is_read_only_and_closed_world():
     tool = mcp._tool_manager._tools["hdiv_vim"]
 
-    assert tool.annotations.readOnlyHint is True
-    assert tool.annotations.destructiveHint is False
-    assert tool.annotations.idempotentHint is True
-    assert tool.annotations.openWorldHint is False
+    assert tool.annotations.model_dump(by_alias=True)["readOnlyHint"] is True
+    assert tool.annotations.model_dump(by_alias=True)["destructiveHint"] is False
+    assert tool.annotations.model_dump(by_alias=True)["idempotentHint"] is True
+    assert tool.annotations.model_dump(by_alias=True)["openWorldHint"] is False
 
 
 async def _probe_hdiv_vim_stdio() -> dict[str, object]:
@@ -97,7 +99,7 @@ async def _probe_hdiv_vim_stdio() -> dict[str, object]:
                 "radia_ngsolve_validation_catalog",
                 {"query": "nonlinear_magnetic_spatial_evidence_gate"},
             )
-            catalog_payload = catalog.structuredContent or json.loads(catalog.content[0].text)
+            catalog_payload = catalog.model_dump(by_alias=True)['structuredContent'] or json.loads(catalog.content[0].text)
             nonlinear_gate = await session.call_tool(
                 "radia_ngsolve_validation_run",
                 {
@@ -111,7 +113,7 @@ async def _probe_hdiv_vim_stdio() -> dict[str, object]:
                 {"query": "nonlinear_magnetic_refinement_energy_gate"},
             )
             refinement_catalog_payload = (
-                refinement_catalog.structuredContent
+                refinement_catalog.model_dump(by_alias=True)['structuredContent']
                 or json.loads(refinement_catalog.content[0].text)
             )
             refinement_identity = {
@@ -195,7 +197,7 @@ async def _probe_hdiv_vim_stdio() -> dict[str, object]:
                 {"query": "nonlinear_magnetic_field_energy_parity_gate"},
             )
             parity_catalog_payload = (
-                parity_catalog.structuredContent
+                parity_catalog.model_dump(by_alias=True)['structuredContent']
                 or json.loads(parity_catalog.content[0].text)
             )
             parity_gate = await session.call_tool(
@@ -209,22 +211,22 @@ async def _probe_hdiv_vim_stdio() -> dict[str, object]:
             text = called.content[0].text
             normalized = " ".join(text.split())
             return {
-                "server_name": initialized.serverInfo.name,
-                "protocol_version": initialized.protocolVersion,
+                "server_name": initialized.model_dump(by_alias=True)['serverInfo']['name'],
+                "protocol_version": initialized.model_dump(by_alias=True)['protocolVersion'],
                 "tool_count": len(listed.tools),
                 "listed": any(tool.name == "hdiv_vim" for tool in listed.tools),
-                "is_error": bool(called.isError),
+                "is_error": bool(called.model_dump(by_alias=True)['isError']),
                 "nonlinear_gate_discovered": any(
                     operation["name"] == "nonlinear_magnetic_spatial_evidence_gate"
                     for operation in catalog_payload["operations"]
                 ),
-                "nonlinear_gate_is_error": bool(nonlinear_gate.isError),
+                "nonlinear_gate_is_error": bool(nonlinear_gate.model_dump(by_alias=True)['isError']),
                 "nonlinear_gate_status": nonlinear_payload["status"],
                 "refinement_gate_discovered": any(
                     operation["name"] == "nonlinear_magnetic_refinement_energy_gate"
                     for operation in refinement_catalog_payload["operations"]
                 ),
-                "refinement_gate_is_error": bool(refinement_gate.isError),
+                "refinement_gate_is_error": bool(refinement_gate.model_dump(by_alias=True)['isError']),
                 "refinement_gate_status": refinement_payload["status"],
                 "refinement_gate_issues": refinement_payload["issues"],
                 "parity_gate_discovered": any(
@@ -232,7 +234,7 @@ async def _probe_hdiv_vim_stdio() -> dict[str, object]:
                     == "nonlinear_magnetic_field_energy_parity_gate"
                     for operation in parity_catalog_payload["operations"]
                 ),
-                "parity_gate_is_error": bool(parity_gate.isError),
+                "parity_gate_is_error": bool(parity_gate.model_dump(by_alias=True)['isError']),
                 "parity_gate_status": parity_payload["status"],
                 "teaches_direct_q2": "direct-Q2" in text,
                 "bounds_h_convergence": (

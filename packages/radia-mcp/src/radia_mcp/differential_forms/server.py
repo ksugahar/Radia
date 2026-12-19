@@ -33,7 +33,7 @@ never write project data.  No solver, no symbolic computation.  Companion knowle
 
 import sys
 
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 
 from .kelvin_pullback_knowledge import get_kelvin_pullback_documentation
 from radia_mcp.common import register_status_tool
@@ -56,7 +56,7 @@ from ..force.knowledge import (
     get_force_recipe,
 )
 
-mcp = FastMCP("differential-forms")
+mcp = MCPServer("differential-forms")
 _validation = CoarseToolRegistry(mcp, namespace="differential_forms")
 
 

@@ -20,7 +20,7 @@ from pathlib import Path
 from io import StringIO
 
 # Silence build123d INFO logging before it floods stderr.
-# FastMCP uses stdio transport (stdin/stdout = MCP protocol frames,
+# MCPServer uses stdio transport (stdin/stdout = MCP protocol frames,
 # stderr = logs). build123d 0.10.x emits hundreds of INFO lines per
 # Text/extrude/Sketch call, overflowing the OS pipe buffer (~64 KB)
 # and stalling the MCP tool-call round-trip. Users (validation runtime + runtime host)
@@ -38,7 +38,7 @@ try:
 except ImportError:
     pass
 
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer, tool_manager
 
 from .build123d_knowledge import get_build123d_documentation
 from radia_mcp.common.lazy_call import lazy_callable
@@ -77,7 +77,7 @@ arguments and retry; kind="environment" means a missing dependency
 bug -- do not retry.
 """
 
-mcp = FastMCP("build123d-mcp", instructions=_SERVER_INSTRUCTIONS)
+mcp = MCPServer("build123d-mcp", instructions=_SERVER_INSTRUCTIONS)
 _validation = CoarseToolRegistry(mcp, namespace="build123d")
 
 # ---------------------------------------------------------------------------
@@ -2310,7 +2310,7 @@ def main():
         print("build123d MCP server self-test:")
 
         # Tool annotation classification (shared hardening)
-        n_tools = len(mcp._tool_manager._tools)
+        n_tools = len(tool_manager(mcp)._tools)
         print(f"  tool annotations: {n_tools} tools classified")
         if _UNCLASSIFIED_TOOLS:
             print("  WARNING: tools defaulted to DESTRUCTIVE without an "
@@ -2344,7 +2344,7 @@ def main():
             import json as _json
 
             # Test execute (use the sync impl directly — selftest runs
-            # outside the FastMCP event loop and cannot `await` the tool)
+            # outside the MCPServer event loop and cannot `await` the tool)
             result = _execute_build123d_sync("box = Box(10, 20, 30)")
             print(f"  execute_build123d('Box(10,20,30)'): {len(result)} chars")
             data = _json.loads(result)

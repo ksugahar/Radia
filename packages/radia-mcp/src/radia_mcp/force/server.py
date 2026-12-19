@@ -15,7 +15,7 @@ import json
 import sys
 from typing import Any
 
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer, tool_manager
 
 from radia_mcp.common import register_status_tool, register_topics_tool
 from radia_mcp.common.tool_group import CoarseToolRegistry
@@ -33,7 +33,7 @@ from .knowledge import (
     get_force_validation,
 )
 
-mcp = FastMCP("force")
+mcp = MCPServer("force")
 _validation = CoarseToolRegistry(mcp, namespace="force")
 
 
@@ -758,7 +758,7 @@ def main():
         assert len(force_validation_guide("method_map")) > 100
         print("Force MCP server self-test:")
         print(f"  topics: {len(TOPICS)}")
-        print(f"  tools:  {len(mcp._tool_manager._tools)}")
+        print(f"  tools:  {len(tool_manager(mcp)._tools)}")
         print("  PASSED")
         return
     mcp.run(transport="stdio")

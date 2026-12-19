@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import sys
 
-from mcp.server.fastmcp import FastMCP
+from radia_mcp.common.mcp_sdk import MCPServer
 
 from radia_mcp.common import register_status_tool
 from . import (
@@ -15,7 +15,7 @@ from . import (
 )
 
 
-mcp = FastMCP("acoustic-fembem")
+mcp = MCPServer("acoustic-fembem")
 
 
 @mcp.tool()

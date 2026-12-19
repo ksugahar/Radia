@@ -61,6 +61,6 @@ async def open_mesh_viewer(filepath: str, post_output: str | None = None,
     return result
 
 def register_mesh_viewer_tool(mcp) -> None:
-    from mcp.types import ToolAnnotations
+    from radia_mcp.common.mcp_sdk import ToolAnnotations
     mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False,
                                        idempotentHint=False, openWorldHint=False))(open_mesh_viewer)

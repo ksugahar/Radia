@@ -76,13 +76,14 @@ def test_design_pack_owns_tools_without_changing_learning_profile():
         assert pack.status()["runtime_contract"]["complete"]
         assert pack.status()["owners"]["optimization_stopping_audit"] == "optimization"
         tool, source, _ = pack.tools["optimization_stopping_audit"]
-        assert tool.annotations.readOnlyHint
-        assert tool.outputSchema
+        assert tool.annotations.model_dump(by_alias=True)["readOnlyHint"]
+        assert tool.model_dump(by_alias=True)['outputSchema']
         result = await source.call_tool("optimization_stopping_audit", dict(
             x=[1], previous_x=[1], objective=1, previous_objective=1, gradient=[2],
             variable_scales=[1], objective_scale=1, problem_class="smooth_unconstrained"))
-        assert result[1]["status"] == "stalled_nonstationary"
-        assert result[1]["optimality_certified"] is False
+        payload = result[1] if isinstance(result, tuple) else result.model_dump(by_alias=True)["structuredContent"]
+        assert payload["status"] == "stalled_nonstationary"
+        assert payload["optimality_certified"] is False
         learning = await CapabilityServer("radia-mcp.learning", "all").initialize()
         assert "optimization_stopping_audit" not in learning.tools
     asyncio.run(check())

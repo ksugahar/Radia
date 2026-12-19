@@ -121,11 +121,11 @@ def test_async_preflight_and_detached_launch(tmp_path,monkeypatch,returncode):
 
 
 def test_registered_mcp_adapter_is_async():
-    from mcp.server.fastmcp import FastMCP
-    server=FastMCP("netgen-viewer-contract");adapter.register_mesh_viewer_tool(server)
+    from radia_mcp.common.mcp_sdk import MCPServer
+    server=MCPServer("netgen-viewer-contract");adapter.register_mesh_viewer_tool(server)
     tools=asyncio.run(server.list_tools())
     assert [tool.name for tool in tools]==["open_mesh_viewer"]
-    assert tools[0].annotations.readOnlyHint is False
+    assert tools[0].annotations.model_dump(by_alias=True)["readOnlyHint"] is False
 
 
 def test_netgen_pin_follows_installed_radia_metadata(tmp_path, monkeypatch):

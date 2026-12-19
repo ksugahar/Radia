@@ -19,13 +19,21 @@ def _is_cubit_runner(argv):
 
 def _process_snapshot(psutil):
     rows = {}
-    for proc in psutil.process_iter(["pid", "ppid", "create_time", "cmdline"]):
-        try:
-            row = proc.info
-            if row["create_time"] is not None:
-                rows[row["pid"]] = dict(row)
-        except (psutil.NoSuchProcess, psutil.AccessDenied):
+    for runner in psutil.process_iter(["pid", "cmdline"]):
+        if not _is_cubit_runner(runner.info["cmdline"]):
             continue
+        proc = runner
+        while proc.pid not in rows:
+            try:
+                row = proc.as_dict(attrs=["pid", "ppid", "create_time", "cmdline"])
+                if row["create_time"] is None:
+                    break
+                rows[row["pid"]] = row
+                if not row["ppid"]:
+                    break
+                proc = psutil.Process(row["ppid"])
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                break
     return rows
 
 

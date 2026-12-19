@@ -1,6 +1,6 @@
 """Refuse a malformed tool call with a message that names the fix.
 
-FastMCP drops an argument a tool does not take without a word, and reports a
+MCPServer drops an argument a tool does not take without a word, and reports a
 missing or mistyped one as pydantic's multi-line text. An agent then believes
 a setting was applied, or spends turns reading the error. This check runs
 before the tool and answers in one short message:
@@ -20,7 +20,7 @@ from __future__ import annotations
 import difflib
 from typing import Any
 
-from mcp.server.fastmcp.exceptions import ToolError
+from radia_mcp.common.mcp_sdk import ToolError, tool_manager
 
 MESSAGE_CAP = 600
 
@@ -96,7 +96,7 @@ def install_argument_check(mcp: Any) -> bool:
 
     Idempotent. Returns ``True`` when the check was installed.
     """
-    manager = mcp._tool_manager
+    manager = tool_manager(mcp)
     if getattr(manager, "_radia_argument_check_installed", False):
         return False
     original = manager.call_tool

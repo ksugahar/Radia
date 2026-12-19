@@ -9,7 +9,7 @@ Why this helps LLMs (and humans):
     separate packages and not in this catalog.
   - Each server's `<name>_status()` tool returns:
       - server name + module path
-      - tool list (auto-introspected from FastMCP)
+      - tool list (auto-introspected from MCPServer)
       - optional-dependency probe (e.g. chromadb installed?)
       - lightweight `--selftest` command and optional heavier audit command
       - one-line "what am I for" description
@@ -19,10 +19,10 @@ Why this helps LLMs (and humans):
 
 Usage in a server's server.py:
 
-    from mcp.server.fastmcp import FastMCP
+    from radia_mcp.common.mcp_sdk import MCPServer
     from radia_mcp.common.status import register_status_tool
 
-    mcp = FastMCP("bayesian-opt")
+    mcp = MCPServer("bayesian-opt")
 
     # ... register your @mcp.tool() decorators here ...
 
@@ -37,6 +37,8 @@ Usage in a server's server.py:
 """
 
 from __future__ import annotations
+
+from radia_mcp.common.mcp_sdk import tool_manager
 from functools import lru_cache
 import hashlib
 import importlib
@@ -195,12 +197,12 @@ def _runtime_provenance(subpackage: str) -> dict:
 
 
 def _introspect_fastmcp_tools(mcp) -> list[str]:
-    """Best-effort: list tool names registered on a FastMCP instance.
+    """Best-effort: list tool names registered on a MCPServer instance.
 
-    FastMCP keeps tools in an internal registry; the exact attribute
+    MCPServer keeps tools in an internal registry; the exact attribute
     name varies by version. Falls back to None if introspection fails.
     """
-    manager = getattr(mcp, "_tool_manager", None)
+    manager = tool_manager(mcp)
     if manager is not None:
         tools = getattr(manager, "_tools", None)
         if isinstance(tools, dict):
@@ -245,7 +247,7 @@ def register_status_tool(
     """Register a `<server>_status` MCP tool that returns the dict above.
 
     Args:
-        mcp: FastMCP instance (already created in the server module)
+        mcp: MCPServer instance (already created in the server module)
         server_name: e.g. "bayesian-opt"
         description: one-line "what am I for"
         subpackage: e.g. "radia_mcp.bayesian_opt"
@@ -281,13 +283,13 @@ def register_status_tool(
         f"Call this first if you're unsure whether the server is healthy\n"
         f"or what tools it exposes."
     )
-    status_tool = mcp._tool_manager._tools[tool_name]
+    status_tool = tool_manager(mcp)._tools[tool_name]
     status_tool.description = _status.__doc__
 
     # Every server that has a status tool also gets ``<server>_reload_code``:
     # the package is an editable install, and until 2026-09-02 each code
     # change still meant restarting the server because the running process
-    # kept the old modules, FastMCP kept the old function objects, and the
+    # kept the old modules, MCPServer kept the old function objects, and the
     # client kept the tool list it saw at connection.
     # Keep this import lazy: document/conversion helpers import
     # ``radia_mcp.common`` in lightweight environments that intentionally do
@@ -329,7 +331,7 @@ def register_status_tool(
     # The closure deliberately computes the audit at call time: a later
     # server-specific policy pass or hot reload must be visible immediately.
     original_status = _status
-    tool = mcp._tool_manager._tools[tool_name]
+    tool = tool_manager(mcp)._tools[tool_name]
     meta = dict(getattr(tool, "meta", None) or {})
     meta["caeai.control_plane"] = "status"
     tool.meta = meta

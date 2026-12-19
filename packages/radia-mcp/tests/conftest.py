@@ -203,7 +203,7 @@ def _project_import_has_absent_dependency(module_name: str, seen: set | None = N
     seen.add(module_name)
 
     # Never import a server merely to decide whether its tests are collectable.
-    # FastMCP construction reads settings and may emit warnings or perform other
+    # MCPServer construction reads settings and may emit warnings or perform other
     # import-time work; with the repository's warnings-as-errors policy that can
     # abort collection before pytest reaches a single test.  Static traversal is
     # sufficient here because this gate only answers whether a declared import
