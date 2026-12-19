@@ -1527,8 +1527,7 @@ LAB_POLICY = """\
 | **Cubit** | メッシュ（hex と hex 主体の混合メッシュ）。STEP は `cubit_mesh_auto(step_path=...)` で受ける |
 
 FreeCAD と OpenSCAD は研究室では使わない（2026-12-06 決定）。それらで作った形も
-STEP にすれば上の流れにそのまま乗る。CadQuery の script は `cadquery_to_cubit_hex` で
-Cubit へ渡せる。ほかの専用の連携ツールは置かない。
+STEP にすれば上の流れにそのまま乗る。
 
 ## Lab iteration pattern (build123d)
 
@@ -2675,7 +2674,6 @@ build123d (Python) → STEP/BREP → Netgen → checked .vol (analysis); MSH 4.2
 One-call equivalents (radia-mcp ≥ 0.17):
   * `build123d_to_cubit_hex(script, target_size=1.0)` — build123d →
     STEP → `cubit_mesh_auto` → persistent headless replay.
-  * `cadquery_to_cubit_hex(...)` — same from cadquery source.
 
 ## Hex-friendly geometry checklist
 
@@ -2706,8 +2704,6 @@ the #1 reason "mesh is too fine / too coarse" calls come in.
 1. Builder API is less error-prone in complex assemblies (explicit
    context > chained `Workplane`).
 2. First-class `Compound` + labels survive STEP → Cubit better.
-3. Same OCCT backend, so interop is lossless via `execute_cadquery`
-   / `cadquery_to_cubit_hex` when users bring cadquery scripts.
 """
 
 
