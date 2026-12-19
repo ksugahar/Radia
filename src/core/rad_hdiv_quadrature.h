@@ -93,19 +93,21 @@ RAD_HDIV_QUADRATURE_HD inline bool QuadClosestReference(
         const double dz = mapped[2]-target[2];
         return dx*dx + dy*dy + dz*dz;
     };
-    double best_distance = HUGE_VAL;
+    double best_distance = 0.0;
+    bool found = false;
     for (int iv = 0; iv <= 4; ++iv) {
         for (int iu = 0; iu <= 4; ++iu) {
             const double candidate[2] = {0.25*iu, 0.25*iv};
             const double distance = squared_distance(candidate);
-            if (ReferenceFinite(distance) && distance < best_distance) {
+            if (ReferenceFinite(distance) && (!found || distance < best_distance)) {
+                found = true;
                 best_distance = distance;
                 reference[0] = candidate[0];
                 reference[1] = candidate[1];
             }
         }
     }
-    if (!ReferenceFinite(best_distance)) return false;
+    if (!found) return false;
 
     for (int iteration = 0; iteration < 40; ++iteration) {
         double mapped[3], tangent[3][2];
