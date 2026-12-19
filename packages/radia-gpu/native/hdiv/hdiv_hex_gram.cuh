@@ -289,54 +289,22 @@ __device__ inline void hexRadialInner(const HexDevice& d,int s,const double* p,c
                 for(int l=0;l<nS;++l)inner[l]+=w*hexMono(hexExponent(d,s,l),sr);}}}
 }
 __device__ inline double hexClamp01(double v){return fmin(fmax(v,0.0),1.0);}
-// CPU HexQ2Inverse: Newton on the Q2 map. A converged point stays unclamped; any other final point is clamped to the cube.
-__device__ inline bool hexQ2Newton(const double* nodes,const double* target,double ref[3],bool& converged){
-    converged=false;ref[0]=ref[1]=ref[2]=0.5;double last[3]={0.5,0.5,0.5};bool valid=false;double scale=0.0;
-    for(int n=1;n<27;++n){const double dx=nodes[3*n]-nodes[0],dy=nodes[3*n+1]-nodes[1],dz=nodes[3*n+2]-nodes[2];scale=fmax(scale,sqrt(dx*dx+dy*dy+dz*dz));}
-    const double tolerance=2e-11*fmax(scale,1.0)+1e-13;
-    for(int it=0;it<20;++it){double X[3],J[3][3];hexMapJ(nodes,ref,X,J);
-        const double res[3]={X[0]-target[0],X[1]-target[1],X[2]-target[2]};
-        if(sqrt(res[0]*res[0]+res[1]*res[1]+res[2]*res[2])<=tolerance){converged=true;return true;}
-        const double det=J[0][0]*(J[1][1]*J[2][2]-J[1][2]*J[2][1])-J[0][1]*(J[1][0]*J[2][2]-J[1][2]*J[2][0])+J[0][2]*(J[1][0]*J[2][1]-J[1][1]*J[2][0]);
-        if(!isfinite(det)||fabs(det)<1e-18){if(!valid)return false;break;}
-        valid=true;
-        const double I[3][3]={{(J[1][1]*J[2][2]-J[1][2]*J[2][1])/det,(J[0][2]*J[2][1]-J[0][1]*J[2][2])/det,(J[0][1]*J[1][2]-J[0][2]*J[1][1])/det},
-                              {(J[1][2]*J[2][0]-J[1][0]*J[2][2])/det,(J[0][0]*J[2][2]-J[0][2]*J[2][0])/det,(J[0][2]*J[1][0]-J[0][0]*J[1][2])/det},
-                              {(J[1][0]*J[2][1]-J[1][1]*J[2][0])/det,(J[0][1]*J[2][0]-J[0][0]*J[2][1])/det,(J[0][0]*J[1][1]-J[0][1]*J[1][0])/det}};
-        for(int row=0;row<3;++row)ref[row]-=I[row][0]*res[0]+I[row][1]*res[1]+I[row][2]*res[2];
-        if(!isfinite(ref[0])||!isfinite(ref[1])||!isfinite(ref[2])){for(int k=0;k<3;++k)ref[k]=last[k];break;}
-        for(int k=0;k<3;++k)last[k]=ref[k];
-    }
-    for(int k=0;k<3;++k)ref[k]=hexClamp01(ref[k]);
+__device__ inline bool hexQ2Inverse(const double* nodes, const double* target, double ref[3]){
+    const bool valid = rad_hdiv::HexInverse(nodes, target, ref,
+        [](const double* n, const double* u, double* x, double j[3][3]){hexMapJ(n, u, x, j);});
+    for (int k = 0; k < 3; ++k) ref[k] = rad_hdiv::ClampReference(ref[k]);
     return valid;
 }
-// The composite near rule clamps every inverse, converged or not.
-__device__ inline bool hexQ2Inverse(const double* nodes,const double* target,double ref[3]){
-    bool converged;const bool valid=hexQ2Newton(nodes,target,ref,converged);
-    for(int k=0;k<3;++k)ref[k]=hexClamp01(ref[k]);
-    return valid;
-}
-__device__ inline double quadDistance2(const double* nodes,const double* target,const double* uv){
-    double X[3];quadMapX(nodes,uv,X);const double dx=X[0]-target[0],dy=X[1]-target[1],dz=X[2]-target[2];return dx*dx+dy*dy+dz*dz;}
 __device__ inline bool quadClosest(const double* nodes, const double* target, double ref[2]){
     return rad_hdiv::QuadClosestReference(nodes, target, ref,
         [](const double* n, const double* u, double* x){quadMapX(n, u, x);},
         [](const double* n, const double* u, double* x, double t[3][2]){quadMapT(n, u, x, t);});
 }
-// CPU HexQ2ClosestReference: a converged interior inverse is the closest point; otherwise the nearest of the six Q2 faces.
-__device__ inline bool hexQ2Closest(const double* nodes,const double* target,double ref[3]){
-    bool converged;double inverse[3];const bool valid=hexQ2Newton(nodes,target,inverse,converged);
-    const double slack=1e-9;bool inside=valid;for(int k=0;k<3;++k)inside=inside&&inverse[k]>=-slack&&inverse[k]<=1.0+slack;
-    if(inside){for(int k=0;k<3;++k)ref[k]=hexClamp01(inverse[k]);return true;}
-    double best=1e300;bool found=false;
-    for(int fixed=0;fixed<3;++fixed){const int aa=(fixed+1)%3,ab=(fixed+2)%3;
-        for(int side=0;side<2;++side){double face[27];
-            for(int iv=0;iv<3;++iv)for(int iu=0;iu<3;++iu){int index[3];index[fixed]=2*side;index[aa]=iu;index[ab]=iv;
-                const double* from=nodes+3*(index[0]+3*index[1]+9*index[2]);double* to=face+3*(iu+3*iv);to[0]=from[0];to[1]=from[1];to[2]=from[2];}
-            double uv[2]={0.5,0.5};if(!quadClosest(face,target,uv))continue;
-            const double dd=quadDistance2(face,target,uv);
-            if(isfinite(dd)&&dd<best){best=dd;found=true;ref[fixed]=double(side);ref[aa]=uv[0];ref[ab]=uv[1];}}}
-    return found;
+__device__ inline bool hexQ2Closest(const double* nodes, const double* target, double ref[3]){
+    return rad_hdiv::HexClosestReference(nodes, target, ref,
+        [](const double* n, const double* u, double* x, double j[3][3]){hexMapJ(n, u, x, j);},
+        [](const double* n, const double* u, double* x){quadMapX(n, u, x);},
+        [](const double* n, const double* u, double* x, double t[3][2]){quadMapT(n, u, x, t);});
 }
 // One-sided sinh nodes on [0,1] for a peak of width b at 0; a peak too narrow or too wide takes the plain fine rule.
 __device__ inline void hexSinhOneSided(const HexRule& rule, double width, double* x, double* w){
