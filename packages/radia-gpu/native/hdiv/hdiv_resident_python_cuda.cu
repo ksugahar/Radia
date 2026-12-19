@@ -758,6 +758,12 @@ public:
     MaterialEvaluation evaluate(const radia_hmatrix_cuda::HostVector<double>& x,const radia_hmatrix_cuda::HostVector<double>& d)override{
         std::lock_guard<std::mutex> lock(mutex);if(!context)throw std::invalid_argument("Material context is closed");return context->evaluate(x,d);
     }
+    MaterialEvaluation coneAction(const BoundaryVector<double>& state,const BoundaryVector<double>& direction,
+        const BoundaryVector<double>& slack,double strength) override {
+        std::lock_guard<std::mutex> lock(mutex);
+        if (!context) throw std::invalid_argument("Material context is closed");
+        return context->coneAction(state,direction,slack,strength);
+    }
     MaterialEvaluation linearize(const radia_hmatrix_cuda::HostVector<double>& x)override{std::lock_guard<std::mutex> lock(mutex);if(!context)throw std::invalid_argument("Material context is closed");return context->linearize(x);}
     radia_hmatrix_cuda::HostVector<double> tangent(const radia_hmatrix_cuda::HostVector<double>& d,std::size_t epoch)override{std::lock_guard<std::mutex> lock(mutex);if(!context)throw std::invalid_argument("Material context is closed");return context->tangentAction(d,epoch);}
     // The reference mass is the context's device-built M; no host mass crosses.

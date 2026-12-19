@@ -319,6 +319,17 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
           auto array=[](const auto& v){py::array_t<double> a(v.size());std::copy(v.begin(),v.end(),a.mutable_data());return a;};
           py::dict out;out["gradient"]=array(result.gradient);out["tangent_action"]=array(result.tangentAction);out["energy"]=result.energy;out["maximum_magnetization"]=result.maximumMagnetization;out["device_payload_bound_bytes"]=result.ownedDeviceBytes;out["linearization_epoch"]=result.linearizationEpoch;return out;
       },py::arg("state").noconvert(),py::arg("direction").noconvert())
+      .def("_cone_action",[](radia_hdiv_bh::MaterialOperator& self,Array<double> state,
+          Array<double> direction,Array<double> slack,double strength){
+          if(state.ndim()!=1||direction.ndim()!=1||slack.ndim()!=1)
+              throw py::value_error("Cone action inputs must be vectors");
+          std::size_t bytes=0;
+          const auto x=snapshot(state,bytes),d=snapshot(direction,bytes),s=snapshot(slack,bytes);
+          radia_hdiv_bh::MaterialEvaluation result;
+          {py::gil_scoped_release release;result=self.coneAction(x,d,s,strength);}
+          auto array=[](const auto& v){py::array_t<double> a(v.size());std::copy(v.begin(),v.end(),a.mutable_data());return a;};
+          return py::make_tuple(result.energy,array(result.gradient),array(result.tangentAction));
+      },py::arg("state").noconvert(),py::arg("direction").noconvert(),py::arg("slack").noconvert(),py::arg("barrier"))
       .def("linearize",[](radia_hdiv_bh::MaterialOperator& self,Array<double> state){
           const auto stats=self.stats();if(stats.closed||state.ndim()!=1||std::size_t(state.size())!=stats.dofs)throw py::value_error("Material state dimension or liveness mismatch");
           std::size_t bytes=0;const auto x=snapshot(state,bytes);radia_hdiv_bh::MaterialEvaluation result;

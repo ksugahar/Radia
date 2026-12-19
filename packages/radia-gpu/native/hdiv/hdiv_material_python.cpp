@@ -24,6 +24,11 @@ public:
         if(!context)throw std::invalid_argument("Material context is closed");
         return isHexMesh(*context)?stageHexEvaluationTables(*context):stageFlatEvaluationTables(*context);
     }
+    FlatEvaluationTables coneVertexTables(){
+        std::lock_guard<std::mutex> lock(mutex);
+        if(!context)throw std::invalid_argument("Material context is closed");
+        return stageFlatEvaluationTables(*context,true);
+    }
     FlatChargeTables chargeTables(){
         std::lock_guard<std::mutex> lock(mutex);
         if(!context)throw std::invalid_argument("Material context is closed");
@@ -111,6 +116,11 @@ void registerMaterialStaging(py::module_& module){
             {py::gil_scoped_release release;tables=self.flatTables();}
             return publishFlat(tables);
         },"NGSolve reference HDiv shapes per vertex-rank class plus primitive geometry (affine TET vertices, curved P2 TET nodes or HEX Q2 lattices); no evaluation matrix.")
+        .def("_cone_vertex_tables",[](MaterialOwner& self){
+            FlatEvaluationTables tables;
+            {py::gil_scoped_release release;tables=self.coneVertexTables();}
+            return publishFlat(tables);
+        })
         .def("mixed_tables",[](MaterialOwner& self){
             std::vector<FlatEvaluationTables> groups;
             {py::gil_scoped_release release;groups=self.mixedTables();}

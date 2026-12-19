@@ -206,16 +206,32 @@ struct FlatEvaluationTables {
     std::vector<double> vertices;      // elements x nodes x 3: NGSolve vertex order, or curved P2 nodes
     std::vector<int> elementClass,elementDofs,elementPoints; // elements; elements x local; elements x rulePoints
 };
-inline FlatEvaluationTables stageFlatEvaluationTables(MaterialStagingContext& context){
+inline FlatEvaluationTables stageFlatEvaluationTables(MaterialStagingContext& context,bool vertexRule=false){
     const auto& mesh=context.mesh;const auto& space=context.space;const auto& materialSpace=context.materialSpace;
     const bool curved=mesh->GetCurveOrder()==2;
-    FlatEvaluationTables out;out.dofs=context.nd;out.totalPoints=context.totalPoints;out.elements=context.ne;out.integrationOrder=context.degree;out.nodes=curved?10:4;
-    const ngfem::IntegrationRule rule(ngfem::ET_TET,2*context.degree);out.rulePoints=std::size_t(rule.Size());
+    if(vertexRule&&(curved||space->GetOrder()!=1||context.ne>std::size_t(std::numeric_limits<int>::max())/4))
+        throw std::invalid_argument("Cone vertex tables require affine order-one tetrahedra");
+    FlatEvaluationTables out;out.dofs=context.nd;out.totalPoints=vertexRule?4*context.ne:context.totalPoints;
+    out.elements=context.ne;out.integrationOrder=context.degree;out.nodes=curved?10:4;
+    const ngfem::IntegrationRule volumeRule(ngfem::ET_TET,2*context.degree);
+    std::vector<ngfem::IntegrationPoint> rule;
+    if(vertexRule){
+        double weight=0.;
+        for(const auto& ip:volumeRule)weight+=ip.Weight();
+        for(auto ip:{ngfem::IntegrationPoint(1.,0.,0.),ngfem::IntegrationPoint(0.,1.,0.),
+                      ngfem::IntegrationPoint(0.,0.,1.),ngfem::IntegrationPoint(0.,0.,0.)}){
+            ip.SetWeight(weight/4.);
+            rule.push_back(ip);
+        }
+    }else{
+        rule.assign(volumeRule.begin(),volumeRule.end());
+    }
+    out.rulePoints=rule.size();
     for(const auto& ip:rule){for(int d=0;d<3;++d)out.rule.push_back(ip(d));out.rule.push_back(ip.Weight());}
     // Asymmetric probe points: class membership and the affine convention are
     // checked at points no rule symmetry can alias.
     const ngfem::IntegrationPoint probes[2]={ngfem::IntegrationPoint(.137,.211,.303),ngfem::IntegrationPoint(.052,.618,.171)};
-    std::vector<int> classKey;std::vector<double> classProbe;std::vector<int> covered(context.totalPoints,0);
+    std::vector<int> classKey;std::vector<double> classProbe;std::vector<int> covered(vertexRule?0:context.totalPoints,0);
     ngstd::LocalHeap heap(1<<24,"radia_hdiv_flat_evaluation");
     for(std::size_t e=0;e<context.ne;++e){ngstd::HeapReset reset(heap);ngfem::ElementId eid(ngfem::VOL,int(e));
         if(mesh->GetElType(eid)!=ngfem::ET_TET)throw std::invalid_argument("Device evaluation tables support tetrahedra only");
@@ -228,10 +244,14 @@ inline FlatEvaluationTables stageFlatEvaluationTables(MaterialStagingContext& co
         std::vector<int> sorted(dofs.begin(),dofs.end());std::sort(sorted.begin(),sorted.end());
         if(std::adjacent_find(sorted.begin(),sorted.end())!=sorted.end())throw std::runtime_error("Duplicate material local DOF unsupported");
         out.elementDofs.insert(out.elementDofs.end(),dofs.begin(),dofs.end());
-        ngstd::Array<int> samples;materialSpace->GetDofNrs(eid,samples);
-        if(std::size_t(samples.Size())!=out.rulePoints)throw std::runtime_error("Material rule point count mismatch");
-        for(auto q:samples){if(q<0||std::size_t(q)>=context.totalPoints||covered[q]++)throw std::runtime_error("Material samples are not element-disjoint");
+        if(vertexRule){
+            for(int corner=0;corner<4;++corner)out.elementPoints.push_back(int(4*e)+corner);
+        }else{
+            ngstd::Array<int> samples;materialSpace->GetDofNrs(eid,samples);
+            if(std::size_t(samples.Size())!=out.rulePoints)throw std::runtime_error("Material rule point count mismatch");
+            for(auto q:samples){if(q<0||std::size_t(q)>=context.totalPoints||covered[q]++)throw std::runtime_error("Material samples are not element-disjoint");
             out.elementPoints.push_back(q);}
+        }
         const auto vertexNumbers=mesh->GetElement(eid).Vertices();
         int key=0;for(int v=0;v<4;++v){int rank=0;for(int w=0;w<4;++w)rank+=vertexNumbers[w]<vertexNumbers[v];key=4*key+rank;}
         auto& trafo=mesh->GetTrafo(eid,heap);

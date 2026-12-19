@@ -3,6 +3,7 @@
 #pragma once
 #include "hmatrix_inverse_bh.cuh"
 #include "hdiv_flat_evaluation.cuh"
+#include "rad_planar_energy.h"
 namespace radia_hdiv_bh {
 __global__ void materialAmplitudes(std::size_t n,const double* v,double* a){
     const auto q=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(q<n)a[q]=hypot(hypot(v[q],v[n+q]),v[2*n+q]);
@@ -17,6 +18,32 @@ __global__ void materialPointFields(std::size_t n,const double* v,const double* 
     for(int c=0;c<3;++c){field[c*n+q]=w*sec*v[c*n+q];if(dv)action[c*n+q]=w*(sec*dv[c*n+q]+(dif-sec)*direction[c]*dot.get());}
     energy[q]=w*law[2*n+q];
 }
+__global__ void conePointFields(std::size_t count, const double* state, const double* direction,
+    const double* slack, const double* weights, double cap, double barrier,
+    double* force, double* action, double* energy, int* invalid)
+{
+    const auto q = std::size_t(blockIdx.x) * blockDim.x + threadIdx.x;
+    if (q >= count) return;
+    const double value[3] = {state[q], state[count+q], state[2*count+q]};
+    double tensor[9], logSlack;
+    const double factor = radia_planar_energy::HDivConePoint(
+        value, cap, slack[q], barrier, tensor, logSlack);
+    const double weight = weights[q];
+    energy[q] = -(weight * logSlack);
+    if (!isfinite(energy[q]) || !isfinite(factor)) atomicExch(invalid, 1);
+    for (int row = 0; row < 3; ++row) {
+        force[row*count+q] = weight * factor * value[row];
+        if (!isfinite(force[row*count+q])) atomicExch(invalid, 1);
+        if (direction) {
+            double applied = 0.;
+            for (int column = 0; column < 3; ++column)
+                applied += tensor[3*row+column] * direction[column*count+q];
+            action[row*count+q] = weight * applied;
+            if (!isfinite(action[row*count+q])) atomicExch(invalid, 1);
+        }
+    }
+}
+
 // Fixed-order compensated material energy and maximum amplitude. The partition is a
 // function of the point count only (materialEnergyReductionBlocks), never of the device:
 // each thread keeps a Neumaier pair over its strided points, pairs merge by TwoSum in a
@@ -239,6 +266,62 @@ public:
         for(double x:out.gradient)if(!std::isfinite(x))throw std::runtime_error("Nonfinite mapped material gradient");
         for(double x:out.tangentAction)if(!std::isfinite(x))throw std::runtime_error("Nonfinite mapped material tangent action");
         return out;
+    }
+    MaterialEvaluation coneAction(const BoundaryVector<double>& state,
+        const BoundaryVector<double>& direction, const BoundaryVector<double>& slack, double strength)
+    {
+        using namespace radia_hmatrix_cuda;
+        if (!matrixFree || state.size() != nd || (!direction.empty() && direction.size() != nd)
+            || slack.size() != nq || !std::isfinite(strength) || strength < 0.)
+            throw std::invalid_argument("Invalid device cone action payload");
+        for (double x : state) if (!std::isfinite(x)) throw std::invalid_argument("Nonfinite cone state");
+        for (double x : direction) if (!std::isfinite(x)) throw std::invalid_argument("Nonfinite cone direction");
+        for (double x : slack)
+            if (!std::isfinite(x) || x <= 0.) throw std::invalid_argument("Cone slack must be finite and positive");
+        int current;
+        check(cudaGetDevice(&current));
+        if (current != device) throw std::runtime_error("Mapped material belongs to another GPU");
+        const auto uploaded = checkedProduct(checkedSum({state.size(),direction.size(),slack.size()}), sizeof(double));
+        if (uploaded > std::numeric_limits<std::size_t>::max() - stateBytes)
+            throw std::overflow_error("Material upload counter exhausted");
+        frozen = false;
+        check(cudaMemcpy(m.data,state.data(),nd*sizeof(double),cudaMemcpyHostToDevice));
+        check(cudaMemcpy(samples.data,slack.data(),nq*sizeof(double),cudaMemcpyHostToDevice));
+        applyE(m.data,v.data,nullptr);
+        const bool tangentRequested = !direction.empty();
+        if (tangentRequested) {
+            check(cudaMemcpy(delta.data,direction.data(),nd*sizeof(double),cudaMemcpyHostToDevice));
+            applyE(delta.data,dv.data,nullptr);
+        }
+        stateBytes += uploaded;
+        check(cudaMemset(invalid.data,0,sizeof(int)));
+        check(cudaMemset(amplitude.data,0,nq*sizeof(double)));
+        conePointFields<<<unsigned((nq+127)/128),128>>>(
+            nq,v.data,tangentRequested?dv.data:nullptr,samples.data,weights.data,cap,strength,
+            field.data,action.data,pointEnergy.data,invalid.data);
+        check(cudaGetLastError());
+        int failed;
+        check(cudaMemcpy(&failed,invalid.data,sizeof(int),cudaMemcpyDeviceToHost));
+        if (failed) throw std::runtime_error("Nonfinite device cone response");
+        applyET(field.data,gradient.data,nullptr);
+        MaterialEvaluation result;
+        result.gradient.resize(nd);
+        check(cudaMemcpy(result.gradient.data(),gradient.data,nd*sizeof(double),cudaMemcpyDeviceToHost));
+        if (tangentRequested) {
+            applyET(action.data,tangent.data,nullptr);
+            result.tangentAction.resize(nd);
+            check(cudaMemcpy(result.tangentAction.data(),tangent.data,nd*sizeof(double),cudaMemcpyDeviceToHost));
+        }
+        launchMaterialEnergyReduction(nq,pointEnergy.data,amplitude.data,energyPartials.data,totals.data,nullptr);
+        check(cudaMemcpy(&result.energy,totals.data,sizeof(double),cudaMemcpyDeviceToHost));
+        result.energy *= strength;
+        if (!std::isfinite(result.energy)) throw std::runtime_error("Nonfinite device cone energy");
+        for (double x : result.gradient)
+            if (!std::isfinite(x)) throw std::runtime_error("Nonfinite device cone gradient");
+        for (double x : result.tangentAction)
+            if (!std::isfinite(x)) throw std::runtime_error("Nonfinite device cone tangent action");
+        result.ownedDeviceBytes = payloadBound;
+        return result;
     }
     // Device-built on the reference mass pattern: an inner iteration then costs one sparse product, not E and E^T.
     std::size_t freezeDevice(cudaStream_t stream){
