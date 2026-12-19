@@ -3345,11 +3345,7 @@ static void WFaceSubTriRef(int face_type, int s, double V[3][2]);
 // static-SITE table generator.
 static const int HEXTET_FC[4][3] = {{1,2,3},{0,3,2},{0,1,3},{2,1,0}};
 
-static inline double HexDet3(const double J[3][3])
-{
-    return J[0][0]*(J[1][1]*J[2][2]-J[1][2]*J[2][1]) - J[0][1]*(J[1][0]*J[2][2]-J[1][2]*J[2][0])
-         + J[0][2]*(J[1][0]*J[2][1]-J[1][1]*J[2][0]);
-}
+using radia_hdiv_typed::HexDet3;
 
 static inline double HexSurfJ(const double T[3][2])
 {
@@ -3480,93 +3476,9 @@ static void ShiftAffineFormDirectional(double lin[4], double dlin[4],
     ShiftAffineForm(lin, origin);
 }
 
-static bool HexAffineInverseForms(const double* nd27, double lin[3][4], double& inv_abs_det)
-{
-    const double* o = &nd27[0];
-    const double* px = &nd27[3*2];
-    const double* py = &nd27[3*6];
-    const double* pz = &nd27[3*18];
-    double A[3][3];
-    for (int k = 0; k < 3; ++k) {
-        A[k][0] = px[k] - o[k];
-        A[k][1] = py[k] - o[k];
-        A[k][2] = pz[k] - o[k];
-    }
-    const double det = HexDet3(A);
-    double scale = 0.0;
-    for (int j = 0; j < 3; ++j) {
-        double n2 = 0.0;
-        for (int k = 0; k < 3; ++k) n2 += A[k][j] * A[k][j];
-        scale = std::max(scale, std::sqrt(n2));
-    }
-    if (std::fabs(det) < 1e-300 || scale < 1e-300) return false;
-    const double tol = 1e-10 * scale + 1e-12;
-    for (int iz = 0; iz < 3; ++iz)
-        for (int iy = 0; iy < 3; ++iy)
-            for (int ix = 0; ix < 3; ++ix) {
-                const double xi = 0.5 * ix, eta = 0.5 * iy, zeta = 0.5 * iz;
-                const double* p = &nd27[3*(ix + 3*iy + 9*iz)];
-                double pred[3];
-                for (int k = 0; k < 3; ++k) pred[k] = o[k] + xi*A[k][0] + eta*A[k][1] + zeta*A[k][2];
-                const double err = std::sqrt((p[0]-pred[0])*(p[0]-pred[0]) +
-                                             (p[1]-pred[1])*(p[1]-pred[1]) +
-                                             (p[2]-pred[2])*(p[2]-pred[2]));
-                if (err > tol) return false;
-            }
-    double B[3][3];
-    const double id = 1.0 / det;
-    B[0][0] =  (A[1][1]*A[2][2] - A[1][2]*A[2][1]) * id;
-    B[0][1] = -(A[0][1]*A[2][2] - A[0][2]*A[2][1]) * id;
-    B[0][2] =  (A[0][1]*A[1][2] - A[0][2]*A[1][1]) * id;
-    B[1][0] = -(A[1][0]*A[2][2] - A[1][2]*A[2][0]) * id;
-    B[1][1] =  (A[0][0]*A[2][2] - A[0][2]*A[2][0]) * id;
-    B[1][2] = -(A[0][0]*A[1][2] - A[0][2]*A[1][0]) * id;
-    B[2][0] =  (A[1][0]*A[2][1] - A[1][1]*A[2][0]) * id;
-    B[2][1] = -(A[0][0]*A[2][1] - A[0][1]*A[2][0]) * id;
-    B[2][2] =  (A[0][0]*A[1][1] - A[0][1]*A[1][0]) * id;
-    for (int q = 0; q < 3; ++q) {
-        lin[q][0] = -(B[q][0]*o[0] + B[q][1]*o[1] + B[q][2]*o[2]);
-        lin[q][1] = B[q][0];
-        lin[q][2] = B[q][1];
-        lin[q][3] = B[q][2];
-    }
-    inv_abs_det = 1.0 / std::fabs(det);
-    return true;
-}
+using radia_hdiv_typed::HexAffineInverseForms;
 
-static bool QuadAffineInverseForms(const double* nd9, double lin[2][4], double& inv_surface_jac)
-{
-    const double* o = &nd9[0];
-    const double* pu = &nd9[6];
-    const double* pv = &nd9[18];
-    double a[3], b[3];
-    for (int k = 0; k < 3; ++k) { a[k] = pu[k] - o[k]; b[k] = pv[k] - o[k]; }
-    const double aa = a[0]*a[0] + a[1]*a[1] + a[2]*a[2];
-    const double ab = a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
-    const double bb = b[0]*b[0] + b[1]*b[1] + b[2]*b[2];
-    const double det = aa*bb - ab*ab;
-    if (det <= 1e-300) return false;
-    const double scale = std::max(std::sqrt(aa), std::sqrt(bb));
-    const double tol = 1e-10*scale + 1e-12;
-    for (int j = 0; j < 3; ++j)
-        for (int i = 0; i < 3; ++i) {
-            const double u = 0.5*i, v = 0.5*j;
-            const double* q = &nd9[3*(i + 3*j)];
-            const double dx = q[0] - (o[0] + u*a[0] + v*b[0]);
-            const double dy = q[1] - (o[1] + u*a[1] + v*b[1]);
-            const double dz = q[2] - (o[2] + u*a[2] + v*b[2]);
-            if (dx*dx + dy*dy + dz*dz > tol*tol) return false;
-        }
-    const double i00 = bb/det, i01 = -ab/det, i11 = aa/det;
-    for (int k = 0; k < 3; ++k) {
-        lin[0][k+1] = i00*a[k] + i01*b[k];
-        lin[1][k+1] = i01*a[k] + i11*b[k];
-    }
-    lin[0][0] = -(lin[0][1]*o[0] + lin[0][2]*o[1] + lin[0][3]*o[2]);
-    lin[1][0] = -(lin[1][1]*o[0] + lin[1][2]*o[1] + lin[1][3]*o[2]);
-    inv_surface_jac = 1.0/std::sqrt(det);
-    return true;
-}
+using radia_hdiv_typed::QuadAffineInverseForms;
 
 
 static bool QuadAffineInverseFormsDirectional(const double* nd9,const double* dnd9,
