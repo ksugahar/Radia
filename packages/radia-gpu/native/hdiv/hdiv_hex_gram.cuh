@@ -254,28 +254,13 @@ __device__ inline void hexAffineInner(const HexDevice& d,int s,const double* p,i
     for(int l=0;l<nS;++l){const int* e=hexExponent(d,s,l);const double* coeff=local?local+std::size_t(l)*35:d.faceCoeff+(std::size_t(f)*9+e[0]+3*e[1])*35;
         double v=0.0;for(int i=0;i<used;++i)v+=coeff[i]*moments[i];inner[l]+=v;}
 }
-// CPU PhiInnerHexRadialHostVec: radial cones from the reference point over
-// the complete host (six square faces of the cube, four edges of the quad).
 __device__ inline void hexRadialInner(const HexDevice& d,int s,const double* p,const double* ref,int nS,double* inner){
-    const double* nd=hexNodes(d,s);const HexRule& R=d.in;const int nq=R.n;
-    if(hexCell(d,s)){
-        for(int fixed=0;fixed<3;++fixed){const int aa=(fixed+1)%3,ab=(fixed+2)%3;
-            for(int side=0;side<2;++side){const double distance=fabs(double(side)-ref[fixed]);if(distance<1e-300)continue;
-                for(int ia=0;ia<nq;++ia)for(int ib=0;ib<nq;++ib){double face[3]={0.0,0.0,0.0};face[fixed]=double(side);face[aa]=R.x[ia];face[ab]=R.x[ib];
-                    for(int ir=0;ir<nq;++ir){const double rp=R.x[ir];double sr[3];for(int k=0;k<3;++k)sr[k]=ref[k]+rp*(face[k]-ref[k]);
-                        double X[3];hexMapX(nd,sr,X);const double dx=p[0]-X[0],dy=p[1]-X[1],dz=p[2]-X[2];const double r=sqrt(dx*dx+dy*dy+dz*dz);
-                        if(r<1e-300)continue;const double w=R.w[ia]*R.w[ib]*R.w[ir]*rp*rp*distance/r;
-                        for(int l=0;l<nS;++l)inner[l]+=w*hexMono(hexExponent(d,s,l),sr);}}}}
-        return;
-    }
-    for(int fixed=0;fixed<2;++fixed){const int free=1-fixed;
-        for(int side=0;side<2;++side)for(int it=0;it<nq;++it){double edge[2]={0.0,0.0};edge[fixed]=double(side);edge[free]=R.x[it];
-            const double tangent[2]={free==0?1.0:0.0,free==1?1.0:0.0},ev[2]={edge[0]-ref[0],edge[1]-ref[1]};
-            const double area=fabs(ev[0]*tangent[1]-ev[1]*tangent[0]);if(area<1e-300)continue;
-            for(int ir=0;ir<nq;++ir){const double rp=R.x[ir];const double sr[3]={ref[0]+rp*ev[0],ref[1]+rp*ev[1],0.0};
-                double X[3];quadMapX(nd,sr,X);const double dx=p[0]-X[0],dy=p[1]-X[1],dz=p[2]-X[2];const double r=sqrt(dx*dx+dy*dy+dz*dz);
-                if(r<1e-300)continue;const double w=R.w[it]*R.w[ir]*rp*area/r;
-                for(int l=0;l<nS;++l)inner[l]+=w*hexMono(hexExponent(d,s,l),sr);}}}
+    const HexRule& rule=d.in;
+    radia_hdiv_typed::HexRadialPotential(hexCell(d,s),hexNodes(d,s),p,ref,
+        rule.x,rule.w,rule.n,nS,inner,
+        [](const double* n,const double* u,double* x){hexMapX(n,u,x);},
+        [](const double* n,const double* u,double* x){quadMapX(n,u,x);},
+        [&](int local,const double* u){return hexMono(hexExponent(d,s,local),u);});
 }
 __device__ inline double hexClamp01(double v){return fmin(fmax(v,0.0),1.0);}
 __device__ inline bool hexQ2Inverse(const double* nodes, const double* target, double ref[3]){
@@ -296,64 +281,16 @@ __device__ inline bool hexQ2Closest(const double* nodes, const double* target, d
         [](const double* n, const double* u, double* x, double t[3][2]){quadMapT(n, u, x, t);});
 }
 // One-sided sinh nodes on [0,1] for a peak of width b at 0; a peak too narrow or too wide takes the plain fine rule.
-__device__ inline void hexSinhOneSided(const HexRule& rule, double width, double* x, double* w){
-    rad_hdiv::SinhOneSided(rule.x, rule.w, rule.n, width, x, w);
-}
-__device__ inline int hexSinhTwoSided(const HexRule& coarse, const HexRule& fine, double center,
-                                      double width, double* x, double* w){
-    return rad_hdiv::SinhTwoSided(fine.x, fine.w, fine.n, coarse.x, coarse.w, coarse.n,
-                                  center, width, x, w);
-}
-__device__ inline double hexDot(const double* a,const double* b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
-// CPU PhiInnerHexConeFanVec: cones from the reference apex over the complete host, a four-fan polar rule on
-// every cone base, with sinh substitutions on the ray, the fan radius and the edge parameter.
 __device__ inline void hexConeFanInner(const HexDevice& d,int s,const double* p,const double* ref,int nS,double* inner){
-    const double* nd=hexNodes(d,s);const HexRule& fine=d.inSelf.n?d.inSelf:d.in;
-    double tn[hexRuleCap],tw[hexRuleCap],sn[hexRuleCap],sw[hexRuleCap],rn[hexRuleCap],rw[hexRuleCap],apex[3];
-    if(hexCell(d,s)){double J[3][3];hexMapJ(nd,ref,apex,J);
-        const double dpx=p[0]-apex[0],dpy=p[1]-apex[1],dpz=p[2]-apex[2],dist=sqrt(dpx*dpx+dpy*dpy+dpz*dpz);
-        for(int fixed=0;fixed<3;++fixed){const int aa=(fixed+1)%3,ab=(fixed+2)%3;
-            for(int side=0;side<2;++side){const double nsgn=double(side)-ref[fixed],fd=fabs(nsgn);if(fd<1e-300)continue;
-                double N3[3],A[3],B[3];for(int k=0;k<3;++k){N3[k]=J[k][fixed]*nsgn;A[k]=J[k][aa];B[k]=J[k][ab];}
-                const double a0=ref[aa],b0=ref[ab],AA=hexDot(A,A),AB=hexDot(A,B),BB=hexDot(B,B),AN=hexDot(A,N3),BN=hexDot(B,N3),det=AA*BB-AB*AB;
-                double ca=a0,cb=b0;if(det>1e-24*AA*BB){ca=hexClamp01(a0-(BB*AN-AB*BN)/det);cb=hexClamp01(b0-(AA*BN-AB*AN)/det);}
-                double G0[3];for(int k=0;k<3;++k)G0[k]=N3[k]+(ca-a0)*A[k]+(cb-b0)*B[k];
-                const double peak=sqrt(hexDot(G0,G0)+dist*dist);
-                for(int fixed2=0;fixed2<2;++fixed2)for(int side2=0;side2<2;++side2){
-                    const double cFixed=fixed2==0?ca:cb,cFree=fixed2==0?cb:ca,s2=fabs(double(side2)-cFixed);if(s2<1e-300)continue;
-                    const double* Efix=fixed2==0?A:B;const double* Efree=fixed2==0?B:A;
-                    double Gedge[3];for(int k=0;k<3;++k)Gedge[k]=G0[k]+(double(side2)-cFixed)*Efix[k];
-                    const double EE=hexDot(Efree,Efree);double t0=cFree;if(EE>0.0)t0=hexClamp01(cFree-hexDot(Gedge,Efree)/EE);
-                    double R[3];for(int k=0;k<3;++k)R[k]=Gedge[k]+(t0-cFree)*Efree[k];
-                    const double bt=EE>0.0?sqrt(hexDot(R,R)+dist*dist)/sqrt(EE):0.0;
-                    const int nt=hexSinhTwoSided(d.in,fine,t0,bt,tn,tw);
-                    for(int it=0;it<nt;++it){const double t=tn[it],wa=fixed2==0?double(side2)-ca:t-ca,wb=fixed2==0?t-cb:double(side2)-cb;
-                        double JW[3];for(int k=0;k<3;++k)JW[k]=wa*A[k]+wb*B[k];const double jw=sqrt(hexDot(JW,JW));
-                        hexSinhOneSided(fine,jw>0.0?peak/jw:0.0,sn,sw);
-                        for(int is=0;is<fine.n;++is){const double rho=sn[is],wrho=tw[it]*sw[is]*rho*s2,a=ca+rho*wa,b=cb+rho*wb;
-                            double ray[3];ray[fixed]=nsgn;ray[aa]=a-a0;ray[ab]=b-b0;
-                            double v[3];for(int k=0;k<3;++k)v[k]=N3[k]+(a-a0)*A[k]+(b-b0)*B[k];const double vn=sqrt(hexDot(v,v));
-                            hexSinhOneSided(fine,vn>0.0&&dist>0.0?dist/vn:0.0,rn,rw);
-                            for(int ir=0;ir<fine.n;++ir){const double r=rn[ir];double y[3],X[3];for(int k=0;k<3;++k)y[k]=ref[k]+r*ray[k];
-                                hexMapX(nd,y,X);const double dx=p[0]-X[0],dy=p[1]-X[1],dz=p[2]-X[2],pr=sqrt(dx*dx+dy*dy+dz*dz);if(pr<1e-300)continue;
-                                const double weight=wrho*rw[ir]*r*r*fd/pr;for(int l=0;l<nS;++l)inner[l]+=weight*hexMono(hexExponent(d,s,l),y);}}}}}}
-        return;}
-    double T[3][2];quadMapT(nd,ref,apex,T);
-    const double dpx=p[0]-apex[0],dpy=p[1]-apex[1],dpz=p[2]-apex[2],dist=sqrt(dpx*dpx+dpy*dpy+dpz*dpz);
-    for(int fixed2=0;fixed2<2;++fixed2){const int free2=1-fixed2;
-        for(int side2=0;side2<2;++side2){const double s2=fabs(double(side2)-ref[fixed2]);if(s2<1e-300)continue;
-            double Efree[3],Gedge[3];for(int k=0;k<3;++k){Efree[k]=T[k][free2];Gedge[k]=(double(side2)-ref[fixed2])*T[k][fixed2];}
-            const double EE=hexDot(Efree,Efree);double t0=ref[free2];if(EE>0.0)t0=hexClamp01(ref[free2]-hexDot(Gedge,Efree)/EE);
-            double R[3];for(int k=0;k<3;++k)R[k]=Gedge[k]+(t0-ref[free2])*Efree[k];
-            const double bt=EE>0.0?sqrt(hexDot(R,R)+dist*dist)/sqrt(EE):0.0;
-            const int nt=hexSinhTwoSided(d.in,fine,t0,bt,tn,tw);
-            for(int it=0;it<nt;++it){double w2[2];w2[fixed2]=double(side2)-ref[fixed2];w2[free2]=tn[it]-ref[free2];
-                double Jw[3];for(int k=0;k<3;++k)Jw[k]=w2[0]*T[k][0]+w2[1]*T[k][1];const double jw=sqrt(hexDot(Jw,Jw));
-                hexSinhOneSided(fine,jw>0.0&&dist>0.0?dist/jw:0.0,sn,sw);
-                for(int is=0;is<fine.n;++is){const double rho=sn[is],uv[2]={ref[0]+rho*w2[0],ref[1]+rho*w2[1]};double X[3];
-                    quadMapX(nd,uv,X);const double dx=p[0]-X[0],dy=p[1]-X[1],dz=p[2]-X[2],pr=sqrt(dx*dx+dy*dy+dz*dz);if(pr<1e-300)continue;
-                    const double weight=tw[it]*sw[is]*rho*s2/pr,y3[3]={uv[0],uv[1],0.0};
-                    for(int l=0;l<nS;++l)inner[l]+=weight*hexMono(hexExponent(d,s,l),y3);}}}}
+    const HexRule& fine=d.inSelf.n?d.inSelf:d.in;
+    double tn[hexRuleCap],tw[hexRuleCap],sn[hexRuleCap],sw[hexRuleCap],rn[hexRuleCap],rw[hexRuleCap];
+    radia_hdiv_typed::HexConeFanPotential(hexCell(d,s),hexNodes(d,s),p,ref,
+        d.in.x,d.in.w,d.in.n,fine.x,fine.w,fine.n,nS,inner,tn,tw,sn,sw,rn,rw,
+        [](const double* n,const double* u,double* x){hexMapX(n,u,x);},
+        [](const double* n,const double* u,double* x){quadMapX(n,u,x);},
+        [](const double* n,const double* u,double* x,double j[3][3]){hexMapJ(n,u,x,j);},
+        [](const double* n,const double* u,double* x,double j[3][2]){quadMapT(n,u,x,j);},
+        [&](int local,const double* u){return hexMono(hexExponent(d,s,local),u);});
 }
 // CPU QuadBlockHexNearTensor inner: the exact analytic potential on an affine source, the tangent rule on a warped
 // source of a mixed mesh, otherwise the cone/fan rule, its apex the outer point itself (self) or the source's closest
