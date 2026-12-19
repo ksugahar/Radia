@@ -325,15 +325,14 @@ __device__ inline bool hexTypedInner(const HexDevice& d,bool onSource,int s,cons
 __device__ inline bool hexCompositeInner(const HexDevice& d,bool self,int s,const double* p,const double* pm,const double* xi,int nS,double* inner){
     if(self){hexRadialInner(d,s,p,xi,nS,inner);return true;}
     const double* c=d.center+3*std::size_t(s);
-    const double dx=pm[0]-c[0],dy=pm[1]-c[1],dz=pm[2]-c[2];
-    if(sqrt(dx*dx+dy*dy+dz*dz)>1.5*d.farInner*d.size[s]){hexFarInner(d,s,pm,nS,inner);return true;}
+    if(radia_hdiv_typed::HexCompositeSourceIsSmooth(pm,c,d.size[s],d.farInner)){
+        hexFarInner(d,s,pm,nS,inner);return true;
+    }
     double ref[3]={0.5,0.5,0.5};
     if(!(hexCell(d,s)?hexQ2Inverse(hexNodes(d,s),pm,ref):quadClosest(hexNodes(d,s),pm,ref)))return false;
     if(!hexCell(d,s)){
         double closest[3];quadMapX(hexNodes(d,s),ref,closest);
-        const double x=pm[0]-closest[0],y=pm[1]-closest[1],z=pm[2]-closest[2];
-        const double nearDistance=0.25*d.size[s];
-        if(x*x+y*y+z*z<=nearDistance*nearDistance){
+        if(radia_hdiv_typed::HexCompositeFaceUsesCone(pm,closest,d.size[s])){
             hexConeFanInner(d,s,pm,ref,nS,inner);return true;
         }
     }
