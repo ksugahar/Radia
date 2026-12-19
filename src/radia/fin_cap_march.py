@@ -41,6 +41,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ._b3d_shim import _topods_cast
+
 #: Inward probe distance off a candidate cap face, relative to sqrt(area).
 #: Small enough that a 2 mm terminal gap next to a 5 mm cap is never
 #: crossed (the 0.3 sqrt(A) probe of the arc-spine detector did cross it).
@@ -203,7 +205,6 @@ def _section_once(solid_w, point, normal):
     from OCP.ShapeAnalysis import ShapeAnalysis_FreeBounds
     from OCP.TopAbs import TopAbs_EDGE
     from OCP.TopExp import TopExp_Explorer
-    from OCP.TopoDS import TopoDS
     from OCP.gp import gp_Dir, gp_Pln
     try:
         from OCP.TopTools import TopTools_HSequenceOfShape
@@ -232,8 +233,9 @@ def _section_once(solid_w, point, normal):
     ShapeAnalysis_FreeBounds.ConnectEdgesToWires_s(
         edges, 1e-7 * _solid_diagonal(solid_w), False, wires)
     out = []
+    as_wire = _topods_cast("Wire")
     for i in range(1, wires.Length() + 1):
-        wire = TopoDS.Wire(wires.Value(i))
+        wire = as_wire(wires.Value(i))
         if not BRep_Tool.IsClosed_s(wire):
             return None
         maker = BRepBuilderAPI_MakeFace(plane, wire, True)
@@ -426,13 +428,13 @@ def _find_terminal_caps(solid_w):
     from OCP.BRepAdaptor import BRepAdaptor_Surface
     from OCP.TopAbs import TopAbs_FACE
     from OCP.TopExp import TopExp_Explorer
-    from OCP.TopoDS import TopoDS
 
     del BRep_Tool
     caps, report = [], []
     exp = TopExp_Explorer(solid_w, TopAbs_FACE)
+    as_face = _topods_cast("Face")
     while exp.More():
-        fw = TopoDS.Face(exp.Current())
+        fw = as_face(exp.Current())
         exp.Next()
         if BRepAdaptor_Surface(fw).GetType() != GeomAbs_Plane:
             continue
