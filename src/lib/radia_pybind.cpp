@@ -2423,6 +2423,32 @@ py::tuple PlanarInverseMaterial(PlanarArray values, PlanarArray knots, PlanarArr
     return py::make_tuple(force, tangent, density);
 }
 
+py::tuple HDivCone(PlanarArray values, PlanarArray caps, PlanarArray slack, double barrier)
+{
+    if (values.ndim() != 2 || values.shape(1) != 3 ||
+        caps.ndim() != 1 || slack.ndim() != 1 ||
+        caps.size() != values.shape(0) || slack.size() != values.shape(0))
+        throw py::value_error("Invalid HDiv cone site arrays");
+
+    const auto count = values.shape(0);
+    py::array_t<double> factors(count), logSlack(count);
+    py::array_t<double> tensors({count, py::ssize_t(3), py::ssize_t(3)});
+    const double* points = values.data();
+    const double* capacity = caps.data();
+    const double* carried = slack.data();
+    double* factor = factors.mutable_data();
+    double* tensor = tensors.mutable_data();
+    double* logValue = logSlack.mutable_data();
+    {
+        py::gil_scoped_release release;
+        for (py::ssize_t i = 0; i < count; ++i) {
+            factor[i] = radia_planar_energy::HDivConePoint(
+                points + 3*i, capacity[i], carried[i], barrier, tensor + 9*i, logValue[i]);
+        }
+    }
+    return py::make_tuple(factors, tensors, logSlack);
+}
+
 py::object PlanarCone(PlanarArray values, PlanarArray caps, double barrier)
 {
     const auto count = values.shape(0);
@@ -5597,6 +5623,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
 
     m.def("_planar_inverse_material", &radia_planar_charges::PlanarInverseMaterial);
     m.def("_planar_cone", &radia_planar_charges::PlanarCone);
+    m.def("_hdiv_cone", &radia_planar_charges::HDivCone);
     m.def("_planar_current_quadrature", &radia_planar_charges::PlanarCurrentQuadrature);
     m.def("_planar_charge_field", &radia_planar_charges::PlanarChargeField,
           py::arg("Xq"), py::arg("Q"), py::arg("P"),

@@ -109,6 +109,25 @@ RAD_PLANAR_ENERGY_HD inline void Cone(double x, double y, double cap, double sla
     density = -barrier * std::log(slack);
 }
 
+// Three-dimensional cone response evaluated at a line-search slack.
+RAD_PLANAR_ENERGY_HD inline double HDivConePoint(
+    const double* value, double cap, double slack, double barrier,
+    double* tensor, double& logSlack)
+{
+    const double factor = (2. * barrier / slack) / (cap * cap);
+    const double rankOne = 2. / slack;
+    const double unit[3] = {value[0] / cap, value[1] / cap, value[2] / cap};
+    for (int row = 0; row < 3; ++row) {
+        for (int column = 0; column < 3; ++column) {
+            const double diagonal = row == column ? 1. : 0.;
+            tensor[3 * row + column] =
+                factor * (diagonal + rankOne * unit[row] * unit[column]);
+        }
+    }
+    logSlack = std::log(slack);
+    return factor;
+}
+
 } // namespace radia_planar_energy
 
 #undef RAD_PLANAR_ENERGY_HD

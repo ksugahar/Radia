@@ -107,16 +107,15 @@ class _HDivConeEnergy(_PlanarEnergy):
         energy = q.update(state)
         self._set_sites(state)
         sites, caps, weights = self._cone_sites()
-        unit = sites / caps[:, None]
         if slack is None:
-            radius = np.linalg.norm(unit, axis=1)
+            radius = np.linalg.norm(sites / caps[:, None], axis=1)
             slack = (1. - radius) * (1. + radius)
         if np.any(~np.isfinite(slack) | (slack <= 0.)):
             return np.inf, None
-        factor = (2. * barrier / slack) / caps**2
-        self.cone_tensor = factor[:, None, None] * (
-            np.eye(3) + (2. / slack)[:, None, None] * unit[:, :, None] * unit[:, None, :])
-        energy -= float(barrier * (weights @ np.log(slack)))
+        from radia._radia_pybind import _hdiv_cone
+
+        factor, self.cone_tensor, log_slack = _hdiv_cone(sites, caps, slack, barrier)
+        energy -= float(barrier * (weights @ log_slack))
         if self.vertex_maps is None:
             q.secant.vec.FV().NumPy()[self.bounded] += factor
             q.tensor_samples.vec.FV().NumPy().reshape(9, -1)[:, self.bounded] += self.cone_tensor.reshape(-1, 9).T
