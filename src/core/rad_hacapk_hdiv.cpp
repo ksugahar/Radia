@@ -3643,9 +3643,9 @@ static bool HexInv3(const double A[3][3], double B[3][3])
 static constexpr bool HEX_USE_AFFINE_EXACT_CELL_INNER = true;
 // Peak width d/|v| below which the plain Gauss rule already resolves the near-singular ray integrand
 // (error O(b^2)) and the sinh substitution would have to integrate an exponential over too many e-folds.
-static constexpr double HOST_CONE_SINH_MIN_WIDTH = 1e-3;
+static constexpr double HOST_CONE_SINH_MIN_WIDTH = rad_hdiv::ConeSinhMinWidth;
 // Peak width above which the peak is wider than the unit interval and the plain rule is used.
-static constexpr double HOST_CONE_SINH_MAX_WIDTH = 1.0;
+static constexpr double HOST_CONE_SINH_MAX_WIDTH = rad_hdiv::ConeSinhMaxWidth;
 
 static constexpr double HEX_AFFINE_EXACT_NEAR_FACTOR = 1.0;
 
@@ -6790,42 +6790,12 @@ void RadHACApKChargeGram::PhiInnerHexConeFanVec(
     auto dot3 = [](const double* a, const double* b) { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]; };
     auto norm3 = [&](const double* v) { return std::sqrt(dot3(v, v)); };
 
-    // One-sided sinh nodes on [0,1] for a peak of width b at 0 (Johnston-Elliott): r = b sinh(2 mu t),
-    // mu = asinh(1/b)/2, so r(1) = 1 and 1/sqrt(b^2 + r^2) = 1/(b cosh(2 mu t)) cancels against dr/dt.
-    // Below HOST_CONE_SINH_MIN_WIDTH the plain rule already resolves the peak (error O(b^2)); above
-    // HOST_CONE_SINH_MAX_WIDTH the peak is wider than the interval.  Always the fine rule.
-    auto one_sided = [&](double b, double* xn, double* xw) -> int {
-        if (b >= HOST_CONE_SINH_MIN_WIDTH && b < HOST_CONE_SINH_MAX_WIDTH) {
-            const double mu = 0.5*std::asinh(1.0/b);
-            for (int i = 0; i < nqr; ++i) {
-                const double arg = 2.0*mu*glr[i];
-                xn[i] = b*std::sinh(arg);
-                xw[i] = gwr[i]*2.0*b*mu*std::cosh(arg);
-            }
-        } else {
-            for (int i = 0; i < nqr; ++i) { xn[i] = glr[i]; xw[i] = gwr[i]; }
-        }
-        return nqr;
+    auto one_sided = [&](double b, double* xn, double* xw) {
+        return rad_hdiv::SinhOneSided(glr.data(), gwr.data(), nqr, b, xn, xw);
     };
-    // Two-sided sinh nodes on [0,1] for a peak of width b at t0: t = t0 + b sinh(mu (2u-1) - eta) with
-    // mu = [asinh(t0/b) + asinh((1-t0)/b)]/2 and eta = [asinh(t0/b) - asinh((1-t0)/b)]/2, so t(0) = 0
-    // and t(1) = 1.  Unlike the ray and fan radii, the edge integrand carries no vanishing Jacobian, so
-    // its peak keeps a mass of order b ln(1/b) however small b is and the substitution is applied for
-    // every positive width (it turns the model peak into a constant); only a peak wider than the
-    // interval takes the coarse plain rule.
-    auto two_sided = [&](double t0, double b, double* xn, double* xw) -> int {
-        if (b > 0.0 && b < HOST_CONE_SINH_MAX_WIDTH) {
-            const double s0 = std::asinh(t0/b), s1 = std::asinh((1.0-t0)/b);
-            const double mu = 0.5*(s0 + s1), eta = 0.5*(s0 - s1);
-            for (int i = 0; i < nqr; ++i) {
-                const double arg = mu*(2.0*glr[i]-1.0) - eta;
-                xn[i] = t0 + b*std::sinh(arg);
-                xw[i] = gwr[i]*2.0*b*mu*std::cosh(arg);
-            }
-            return nqr;
-        }
-        for (int i = 0; i < nqa; ++i) { xn[i] = gla[i]; xw[i] = gwa[i]; }
-        return nqa;
+    auto two_sided = [&](double t0, double b, double* xn, double* xw) {
+        return rad_hdiv::SinhTwoSided(glr.data(), gwr.data(), nqr,
+                                      gla.data(), gwa.data(), nqa, t0, b, xn, xw);
     };
 
     if (cell) {
