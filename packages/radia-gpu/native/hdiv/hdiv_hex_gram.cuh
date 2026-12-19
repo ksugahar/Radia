@@ -182,10 +182,11 @@ __device__ inline int hexClassify(const HexDevice& d,int t,int s,HexAdjacency& a
 // Far tensor rule of source host s (CPU GetHexFarRule / PhiInnerHexTensorVec).
 __device__ inline void hexFarInner(const HexDevice& d,int s,const double* p,int nS,double* inner){
     const int n1=d.out.n,np=hexCell(d,s)?n1*n1*n1:n1*n1;const double* X=d.farX+3*std::size_t(s)*d.farStride;const double* W=d.farW+std::size_t(s)*d.farStride;
-    for(int q=0;q<np;++q){const double dx=p[0]-X[3*q],dy=p[1]-X[3*q+1],dz=p[2]-X[3*q+2];const double r=sqrt(dx*dx+dy*dy+dz*dz);
-        if(r<1e-300)continue;const double w=W[q]/r;
-        const double xi[3]={d.out.x[q%n1],d.out.x[(q/n1)%n1],hexCell(d,s)?d.out.x[q/(n1*n1)]:0.0};
-        for(int l=0;l<nS;++l)inner[l]+=w*hexDensity(d,s,hexExponent(d,s,l),xi);}
+    radia_hdiv_typed::HexSourceRulePotential(p,X,W,np,nS,
+        [&](int q,int local){
+            const double xi[3]={d.out.x[q%n1],d.out.x[(q/n1)%n1],hexCell(d,s)?d.out.x[q/(n1*n1)]:0.0};
+            return hexDensity(d,s,hexExponent(d,s,local),xi);
+        },inner);
 }
 // The far rule's source densities, once per block: every target point reads the same table.
 __device__ inline void hexFarDensities(const HexDevice& d,int s,int nS,double* table,int level=0){
@@ -196,9 +197,8 @@ __device__ inline void hexFarDensities(const HexDevice& d,int s,int nS,double* t
 }
 __device__ inline void hexFarInnerTable(const HexDevice& d,int s,const double* p,int nS,const double* table,double* inner,int level=0){
     const int n1=hexFarRule(d,level).n,np=hexCell(d,s)?n1*n1*n1:n1*n1;const double* X=hexFarPoints(d,level,s);const double* W=hexFarWeights(d,level,s);
-    for(int q=0;q<np;++q){const double dx=p[0]-X[3*q],dy=p[1]-X[3*q+1],dz=p[2]-X[3*q+2];const double r=sqrt(dx*dx+dy*dy+dz*dz);
-        if(r<1e-300)continue;const double w=W[q]/r;const double* row=table+std::size_t(q)*nS;
-        for(int l=0;l<nS;++l)inner[l]+=w*row[l];}
+    radia_hdiv_typed::HexSourceRulePotential(p,X,W,np,nS,
+        [&](int q,int local){return table[std::size_t(q)*nS+local];},inner);
 }
 // Exact potentials of an affine source from its outer faces (CPU PhiInnerHexAffine{Cell,Face}Vec). BDM2 reads the
 // host coefficient tables; a BDM1 graded pair passes the coefficients of its nS monomials in local.
