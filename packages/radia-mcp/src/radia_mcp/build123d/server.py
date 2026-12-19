@@ -114,10 +114,15 @@ def _dumps(obj, **kw):
 # Failure heuristics
 # ============================================================
 
+_EMPTY_INTERSECTION_HINT = (
+    "A disjoint solid intersection can return an empty Solid. "
+    "Check for None or a result without faces before using the intersection."
+)
+
 _B3D_ERROR_HEURISTICS: list[tuple[str, str]] = [
     ("to_tuple",                 "build123d 0.13 Vector has no to_tuple: use tuple(v) or (v.X, v.Y, v.Z)."),
     ("'bool' object is not callable", "is_valid, volume, area and center-like values are properties: write shape.is_valid, not shape.is_valid()."),
-    ("'nonetype' object has no attribute", "Solid & Solid (and Solid.intersect) returns None when nothing overlaps: test `r is None`, or use Part & Part, which returns an empty shape."),
+    ("'nonetype' object has no attribute", _EMPTY_INTERSECTION_HINT),
     ("must define build(params)", "Wrap the code: def build(params): ... return part. params may be empty."),
     ("nameerror",                "Undefined name — check imports. build123d exposes everything via `from build123d import *` (already prepended)."),
     ("attributeerror",           "Wrong object type. Use `build123d_lookup(query=...)` to find the right method."),
@@ -1200,7 +1205,7 @@ def _inspect_build123d_in_process(
 
     stdout_text = captured.getvalue()
 
-    from build123d import Shape
+    from build123d import Shape, Solid
 
     if params is None:
         if isinstance(namespace.get("result"), Shape):
@@ -1241,6 +1246,8 @@ def _inspect_build123d_in_process(
     edges = target.edges()
     faces = target.faces()
     info["face_count"] = len(faces)
+    if isinstance(target, Solid) and info["volume"] == 0 and not faces:
+        info["hint"] = _EMPTY_INTERSECTION_HINT
     info["edge_count"] = len(edges)
     info["vertex_count"] = len(target.vertices())
 

@@ -3084,9 +3084,9 @@ STEP from another CAD system, so the model can be edited and compared.
 ## Read the reference first
 - Measure each solid: volume, centroid, bounding box, and face counts per
   surface type (plane, cylinder, cone, torus, B-spline).
-- Read analytic surface data from OCCT, not from `Face.radius`: build123d
-  returns None for a cylinder or sphere stored as a trimmed surface
-  (`Geom_RectangularTrimmedSurface`), which some exporters write.
+- build123d 0.15 can read `Face.radius` on a cylinder stored as a trimmed
+  surface (`Geom_RectangularTrimmedSurface`). Use the OCCT adaptor for
+  additional analytic data such as the cylinder axis or cone semi-angle.
 
 Call only the accessor that matches the surface type; the others raise
 `Standard_NoSuchObject`.
@@ -3129,14 +3129,11 @@ body = revolve(sk.sketch, Axis.Z)
 ```
 
 ## Tapered pockets and drafted walls
-Measured with build123d 0.13.0 on a planar L-shaped outline with one
+Measured with build123d 0.15 on a planar L-shaped outline with one
 re-entrant corner (other outlines may behave differently; check yours):
-- `extrude(face, amount, taper=...)` followed the winding of the outline: the
-  clockwise outline went the other way along Z, even with `dir=(0, 0, 1)`.
-  Plain `extrude` and the face normal do not show the difference. Give
-  tapered outlines in counter-clockwise order, and check the result's bounding box.
-- The tapered extrude rounded the re-entrant corner into a cone face. Many CAD
-  systems keep that corner sharp (two planes meeting on a line).
+- With `dir=(0, 0, 1)`, the tapered extrusion went in +Z for both outline
+  windings. Check the bounding box to confirm the direction.
+- Both tapered extrusions had planar faces and kept the re-entrant corner sharp.
 - `loft([lower, upper], ruled=True)` between the outline and its inset gave
   B-spline side faces, not planes, so face counts by type did not match a
   planar reference.
