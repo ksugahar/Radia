@@ -230,7 +230,7 @@ Output solve_host(const Input& in) {
     // Non-matrix inputs.
     Buf<double> c(3 * m), d(3 * m), wd(3 * m), len(m), wid(m), hei(m), R(m);
     Buf<std::uint8_t> has(m);
-    const int nr = in.order * (in.order + 1) / 2;
+    const int nr = pb::kPackedOrder * (pb::kPackedOrder + 1) / 2;
     Buf<double> rx(nr), rw(nr);
     Buf<int> nodes(2 * m), map(in.n_nodes);
     up(c.p, in.center, 3 * m); up(d.p, in.direction, 3 * m); up(wd.p, in.width_dir, 3 * m);

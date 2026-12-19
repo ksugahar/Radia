@@ -23,12 +23,13 @@ static py::tuple solve(Array<double> center, Array<double> direction, Array<doub
     const py::ssize_t m = length.size();
     if (m <= 0) throw py::value_error("no bars");
     if (order < 1 || order > 32) throw py::value_error("order must be 1..32");
-    const py::ssize_t nr = py::ssize_t(order) * (order + 1) / 2;
+    const int table_order = radia_peec_box::kPackedOrder;
+    const py::ssize_t nr = table_order * (table_order + 1) / 2;
     auto c = own(center, 3 * m, "center"), d = own(direction, 3 * m, "direction"),
          w = own(width_dir, 3 * m, "width_dir"), l = own(length, m, "length"), wi = own(width, m, "width"),
          h = own(height, m, "height"), r = own(resistance, m, "resistance");
     std::vector<double> qx(nr), qw(nr);
-    radia_peec_box::GaussRules(order, qx.data(), qw.data());
+    radia_peec_box::GaussRules(table_order, qx.data(), qw.data());
     auto hw = own(has_width_dir, m, "has_width_dir");
     auto bn = own(branch_nodes, 2 * m, "branch_nodes");
     const py::ssize_t nn = node_map.size();

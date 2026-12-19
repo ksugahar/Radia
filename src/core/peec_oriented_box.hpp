@@ -46,6 +46,9 @@ struct Trace {
 };
 
 // Gauss-Legendre rules n = 1..order on [-1, 1], packed: rule n starts at n(n-1)/2.
+// Both backends provide packed rules through this order for close mutuals.
+constexpr int kPackedOrder = 32;
+
 struct Rules {
     const double* x;
     const double* w;
@@ -333,11 +336,21 @@ RADIA_PEEC_HD inline double Inductance(Frame fi, Frame fj, bool self, const Rule
     }
     const double dx = fo.c.x - fn.c.x, dy = fo.c.y - fn.c.y, dz = fo.c.z - fn.c.z;
     const double dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+    // Near parallel plates facing across their width have a thin region
+    // of rapidly varying potential at the adjoining faces.
+    const V3 offset{dx, dy, dz};
+    const double width_span = fo.half[1] + fn.half[1];
+    const double width_separation = std::fabs(Dot(offset, fo.e[1]));
+    const bool close_faces = !self && std::fabs(dot) > 0.99 &&
+        std::fabs(Dot(fo.e[1], fn.e[1])) > 0.99 &&
+        width_separation > 0.95 * dist && width_separation >= 0.95 * width_span &&
+        dist <= 1.25 * width_span;
+    const int order = close_faces ? kPackedOrder : q.order;
     int n[3];
     for (int k = 0; k < 3; ++k) {
         const double ext = 2.0 * fo.half[k];
-        double m = static_cast<double>(q.order);
-        if (!self && dist > 0.0) m = std::fmin(m, std::ceil(0.5 * q.order * ext / dist));
+        double m = static_cast<double>(order);
+        if (!self && dist > 0.0) m = std::fmin(m, std::ceil(0.5 * order * ext / dist));
         n[k] = m > 1.0 ? static_cast<int>(m) : 1;
     }
     const double mean = CellIntegral(fo, fn, top, n, q) / 8.0;

@@ -152,10 +152,11 @@ void PEECMatrixBuilder::EnableOrientedBoxKernel(int max_order) {
     if (max_order > 0 && volume_rule_)
         throw std::logic_error("the oriented-box kernel and the Cartesian volume kernel are exclusive");
     box_max_order_ = max_order;
-    const std::size_t packed = static_cast<std::size_t>(max_order) * (max_order + 1) / 2;
+    const int table_order = max_order ? radia_peec_box::kPackedOrder : 0;
+    const std::size_t packed = static_cast<std::size_t>(table_order) * (table_order + 1) / 2;
     box_rule_x_.assign(packed, 0.0);
     box_rule_w_.assign(packed, 0.0);
-    radia_peec_box::GaussRules(max_order, box_rule_x_.data(), box_rule_w_.data());
+    radia_peec_box::GaussRules(table_order, box_rule_x_.data(), box_rule_w_.data());
 }
 
 void PEECMatrixBuilder::SetLastSegmentWidthDir(double x, double y, double z) {

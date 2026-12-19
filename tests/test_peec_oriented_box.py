@@ -443,3 +443,13 @@ def test_trace_rejects_bad_input():
         b.oriented_box_trace(0, 0)
     with pytest.raises(Exception, match="index"):
         _trace(_pair(0.6e-3), 0, 2)
+
+def test_near_parallel_plates_resolve_the_facing_edges():
+    """The default fin order resolves mutuals of adjacent wide, thin bars."""
+    bars = [
+        ((0.0, y, 0.0), (0.003, y, 0.0), 0.006, 0.0005, (0.0, 1.0, 0.0))
+        for y in (0.0, 0.00601)
+    ]
+    mutual = _matrix(bars, oriented_box_order=16)[0, 1]
+    reference = _matrix(bars, oriented_box_order=32)[0, 1]
+    assert mutual == pytest.approx(reference, rel=1e-6, abs=0)
