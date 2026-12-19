@@ -5,6 +5,8 @@
 // (V0 0, V1 2, V2 8, V3 6, V4 18) and the triangle (V2 0, V0 2, V1 6). A charge density is a monomial
 // of the NGSolve reference coordinates in the reference measure, whose Jacobian cancels the Piola one.
 // The order 2 pyramid adds the rational div image x y / (1 - z), coded by a z exponent of -1.
+#include "rad_hdiv_quadrature.h"
+
 namespace radia_hdiv_typed {
 enum HostType {hexHost=0,quadHost=1,tetHost=2,triHost=3,pyramidHost=4};
 // The math headers of the three compilers of this source declare isfinite differently; false for NaN and infinities.
@@ -250,7 +252,8 @@ RADIA_TYPED_KERNEL inline double pyramidRationalPotential(const double* nd,const
         const double a=part?level:0.0,b=part?1.0:level;
         if(b<=a)continue;
         for(int i=0;i<nq;++i){
-            const double s=gx[i],t=s*s*s*(10.0-15.0*s+6.0*s*s),dt=30.0*s*s*(1.0-s)*(1.0-s);
+            double t, dt;
+            rad_hdiv::GradeQuadratureNode(gx[i], 1.0, t, dt);
             const double z=a+(b-a)*t,top=1.0-z;
             if(top<=0.0)continue;
             double corners[4][3];
