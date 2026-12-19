@@ -21,7 +21,7 @@ if _SRC not in sys.path:
     sys.path.insert(0, _SRC)
 
 from ngsolve import (Mesh, GridFunction, BilinearForm, LinearForm, grad, dx,
-                     sin, cos, exp, x, y, H1, Integrate, TaskManager)
+                     sin, cos, exp, x, y, Integrate, TaskManager)
 from netgen.geom2d import SplineGeometry
 from radia_mcp.radia_ngsolve.solve import periodic_h1
 
@@ -74,15 +74,13 @@ def main():
         seam = abs(gp(mesh(1e-9, 0.5)) - gp(mesh(W - 1e-9, 0.5)))
         print(f"  PERIODIC      rel L2 = {e_per:.2e}   |A(0)-A(W)| = {seam:.1e}")
 
-        # --- ANTI-PERIODIC (phase=-1, complex space) ---
+        # --- ANTI-PERIODIC (phase=-1, real space) ---
         q = math.pi / W
         A_anti = cos(q * x) / q**2 * (1 - _cosh(q * (y - H / 2)) / math.cosh(q * H / 2))
-        fesc = periodic_h1(mesh, order=3, dirichlet="bottom|top", antiperiodic=True)
-        ga = _solve(fesc, cos(q * x))
-        gre = GridFunction(H1(mesh, order=3))
-        gre.Set(ga.real)
-        e_anti = _relerr(gre, A_anti, mesh)
-        aseam = abs(ga(mesh(1e-9, 0.5)).real + ga(mesh(W - 1e-9, 0.5)).real)
+        fes_anti = periodic_h1(mesh, order=3, dirichlet="bottom|top", antiperiodic=True)
+        ga = _solve(fes_anti, cos(q * x))
+        e_anti = _relerr(ga, A_anti, mesh)
+        aseam = abs(ga(mesh(1e-9, 0.5)) + ga(mesh(W - 1e-9, 0.5)))
         print(f"  ANTI-PERIODIC rel L2 = {e_anti:.2e}   |A(0)+A(W)| = {aseam:.1e}")
 
     assert e_per < 1e-3, f"periodic off by rel L2 {e_per:.2e}"

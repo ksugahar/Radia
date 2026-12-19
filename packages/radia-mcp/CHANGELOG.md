@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Use real H1 for anti-periodic sectors and identify rotated seams on imported 2D meshes.
+
 - Retire duplicate modeling tools and focus build123d usage guidance on CAE handoff.
 
 - Remove `cadquery_to_cubit_hex` and the `cadquery` install extra.

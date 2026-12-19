@@ -92,7 +92,7 @@ def main():
         for th in (math.pi / 8, math.pi / 4, 3 * math.pi / 8):
             px, py = r * math.cos(th), r * math.sin(th)
             af = A_full(mesh_full(px, py))
-            as_ = A_sec(mesh_sec(px, py)).real
+            as_ = A_sec(mesh_sec(px, py))
             diffs.append(as_ - af)
             refs.append(af)
     rms = math.sqrt(sum(d * d for d in diffs) / sum(rr * rr for rr in refs))
