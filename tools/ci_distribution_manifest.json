@@ -1350,6 +1350,30 @@
       "selection": "all_owners"
     },
     {
+      "pattern": "src/core/rad_hdiv_quadrature.h",
+      "owners": [
+        "radia",
+        "radia-gpu"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Shared HDiv numerical header exported in the CPU wheel SDK."
+      },
+      "selection": "all_owners"
+    },
+    {
+      "pattern": "src/core/rad_planar_energy.h",
+      "owners": [
+        "radia",
+        "radia-gpu"
+      ],
+      "reason": {
+        "kind": "shared_abi",
+        "detail": "Shared HDiv numerical header exported in the CPU wheel SDK."
+      },
+      "selection": "all_owners"
+    },
+    {
       "pattern": "src/core/rad_charge_quadrature.h",
       "owners": [
         "radia",

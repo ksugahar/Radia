@@ -164,6 +164,8 @@ radia = [
     "src/core/hdiv_p1_diagonal_input.hpp",
     "src/core/hdiv_p1_diagonal_math.inc",
     "src/core/hdiv_typed_host_math.inc",
+    "src/core/rad_hdiv_quadrature.h",
+    "src/core/rad_planar_energy.h",
     "src/core/peec_oriented_box.hpp",
     "src/core/rad_bem_galerkin.cpp",
     "src/core/rad_bem_galerkin.h",
