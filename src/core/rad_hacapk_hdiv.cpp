@@ -7079,9 +7079,9 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexCompositeProduct(
                 throw std::runtime_error(
                     std::string("mapped HEX BDM2 near-pair reference inversion failed for ")
                     + (cellS ? "cell host " : "face host ") + std::to_string(hS));
-            // Image points close to a face edge need grading in both fan
-            // coordinates to resolve the nearby peak at the same rule order.
-            if (img != 0 && !cellS)
+            // Grade both fan coordinates for a nearby distinct face.
+            // A periodic copy and the matching direct neighbor use the same rule.
+            if (!cellS)
                 PhiInnerHexConeFanVec(kindS, hS, source_eval, source_reference, srcG, inner.data());
             else
                 PhiInnerHexRadialHostVec(
