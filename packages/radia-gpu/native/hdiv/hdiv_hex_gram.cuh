@@ -332,7 +332,13 @@ __device__ inline bool quadClosest(const double* nodes,const double* target,doub
                      n11=T[0][1]*T[0][1]+T[1][1]*T[1][1]+T[2][1]*T[2][1];
         const double r0=T[0][0]*res[0]+T[1][0]*res[1]+T[2][0]*res[2],r1=T[0][1]*res[0]+T[1][1]*res[1]+T[2][1]*res[2];
         const double det=n00*n11-n01*n01;if(!isfinite(det)||det<=1e-30)return false;
-        const double d0=(n11*r0-n01*r1)/det,d1=(n00*r1-n01*r0)/det;bool accepted=false;double alpha=1.0;
+        double d0=(n11*r0-n01*r1)/det,d1=(n00*r1-n01*r0)/det;
+        const bool fixed0=(ref[0]==0.0&&r0>=0.0)||(ref[0]==1.0&&r0<=0.0);
+        const bool fixed1=(ref[1]==0.0&&r1>=0.0)||(ref[1]==1.0&&r1<=0.0);
+        if(fixed0&&fixed1)return true;
+        if(fixed0){d0=0.0;d1=r1/n11;}
+        else if(fixed1){d0=r0/n00;d1=0.0;}
+        bool accepted=false;double alpha=1.0;
         for(int ls=0;ls<16;++ls,alpha*=0.5){const double trial[2]={hexClamp01(ref[0]-alpha*d0),hexClamp01(ref[1]-alpha*d1)};
             const double s0=trial[0]-ref[0],s1=trial[1]-ref[1];if(sqrt(s0*s0+s1*s1)<=2e-12)return true;
             const double td=quadDistance2(nodes,target,trial);
@@ -465,6 +471,14 @@ __device__ inline bool hexCompositeInner(const HexDevice& d,bool self,int s,cons
     if(sqrt(dx*dx+dy*dy+dz*dz)>1.5*d.farInner*d.size[s]){hexFarInner(d,s,pm,nS,inner);return true;}
     double ref[3]={0.5,0.5,0.5};
     if(!(hexCell(d,s)?hexQ2Inverse(hexNodes(d,s),pm,ref):quadClosest(hexNodes(d,s),pm,ref)))return false;
+    if(!hexCell(d,s)){
+        double closest[3];quadMapX(hexNodes(d,s),ref,closest);
+        const double x=pm[0]-closest[0],y=pm[1]-closest[1],z=pm[2]-closest[2];
+        const double nearDistance=0.25*d.size[s];
+        if(x*x+y*y+z*z<=nearDistance*nearDistance){
+            hexConeFanInner(d,s,pm,ref,nS,inner);return true;
+        }
+    }
     hexRadialInner(d,s,pm,ref,nS,inner);return true;
 }
 // Host-level geometry (CPU constructor): corner mean and corner radius, the
