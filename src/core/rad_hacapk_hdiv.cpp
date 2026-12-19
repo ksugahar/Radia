@@ -6890,87 +6890,14 @@ RadHACApKChargeGram::HexPairAdjacency RadHACApKChargeGram::HexPairAdjacencyOf(
     const int dT = (kindT == 0) ? 3 : 2, dS = (kindS == 0) ? 3 : 2;
     const double* ndT = (kindT == 0) ? &m_hexNodes[(size_t)hT*81] : &m_quadNodes[(size_t)hT*27];
     const double* ndS = (kindS == 0) ? &m_hexNodes[(size_t)hS*81] : &m_quadNodes[(size_t)hS*27];
-    const int nT = (kindT == 0) ? 27 : 9, nS = (kindS == 0) ? 27 : 9;
-    const double radius_sum = m_size[tgtG[0]] + m_size[srcG[0]];
-    const double tol = 1e-9*radius_sum + 1e-14;
-    std::vector<std::pair<int, int>> pairs;
-    for (int j = 0; j < nS; ++j) {
-        double image_node[3];
-        ImageApplyVector(img, &ndS[3*j], image_node);
-        for (int i = 0; i < nT; ++i) {
-            const double ex = image_node[0] - ndT[3*i], ey = image_node[1] - ndT[3*i + 1],
-                         ez = image_node[2] - ndT[3*i + 2];
-            if (ex*ex + ey*ey + ez*ez <= tol*tol) pairs.emplace_back(i, j);
-        }
-    }
-    const int count = (int)pairs.size();
-    if (count == 0) return adj;
-    int e;
-    if (count == 1) e = 0;
-    else if (count == 3) e = 1;
-    else if (count == 9) e = 2;
-    else if (count == 27 && dT == 3 && dS == 3) e = 3;
-    else {
-        // A NON-CONFORMING contact (a hanging node: one host's edge midpoint on another host's corner,
-        // ESRF #6 has 832 such pairs at its 2:1 transitions; or a partial face overlap).  No canonical
-        // frames exist for a partial entity, so the pair is reported as entity_dim -2 and the dispatch
-        // keeps it on the graded near family; the count is published in the stats.
-        adj.entity_dim = -2;
-        return adj;
-    }
-    auto ref_of = [](int dim, int node, double* z) {
-        if (dim == 3) { z[0] = 0.5*(node % 3); z[1] = 0.5*((node/3) % 3); z[2] = 0.5*(node/9); }
-        else          { z[0] = 0.5*(node % 3); z[1] = 0.5*(node/3);       z[2] = 0.0; }
-    };
-    static const int perms3[6][3] = {{0,1,2},{0,2,1},{1,0,2},{1,2,0},{2,0,1},{2,1,0}};
-    static const int perms2[2][3] = {{0,1,2},{1,0,2}};
-    auto apply = [](int dim, const int* perm, const int* flip, const double* ref, double* zeta) {
-        for (int k = 0; k < dim; ++k) zeta[k] = flip[k] ? 1.0 - ref[perm[k]] : ref[perm[k]];
-    };
-    const int nperT = dT == 3 ? 6 : 2, nperS = dS == 3 ? 6 : 2;
-    const int nflipT = 1 << dT, nflipS = 1 << dS;
-    const double eps = 1e-12;
-    for (int pT = 0; pT < nperT; ++pT) {
-        const int* permT = dT == 3 ? perms3[pT] : perms2[pT];
-        for (int fT = 0; fT < nflipT; ++fT) {
-            int flipT[3] = {(fT >> 0) & 1, (fT >> 1) & 1, (fT >> 2) & 1};
-            bool okT = true;
-            for (const auto& pr : pairs) {
-                double ref[3], zeta[3];
-                ref_of(dT, pr.first, ref);
-                apply(dT, permT, flipT, ref, zeta);
-                for (int k = e; k < dT && okT; ++k) okT = std::abs(zeta[k] - 1.0) < eps;
-                if (!okT) break;
-            }
-            if (!okT) continue;
-            for (int pS = 0; pS < nperS; ++pS) {
-                const int* permS = dS == 3 ? perms3[pS] : perms2[pS];
-                for (int fS = 0; fS < nflipS; ++fS) {
-                    int flipS[3] = {(fS >> 0) & 1, (fS >> 1) & 1, (fS >> 2) & 1};
-                    bool ok = true;
-                    for (const auto& pr : pairs) {
-                        double refT[3], zT[3], refS[3], zS[3];
-                        ref_of(dT, pr.first, refT);  apply(dT, permT, flipT, refT, zT);
-                        ref_of(dS, pr.second, refS); apply(dS, permS, flipS, refS, zS);
-                        for (int k = e; k < dS && ok; ++k) ok = std::abs(zS[k]) < eps;
-                        for (int k = 0; k < e && ok; ++k) ok = std::abs(zT[k] - zS[k]) < eps;
-                        if (!ok) break;
-                    }
-                    if (!ok) continue;
-                    adj.entity_dim = e;
-                    for (int k = 0; k < 3; ++k) {
-                        adj.permT[k] = permT[k]; adj.flipT[k] = flipT[k];
-                        adj.permS[k] = permS[k]; adj.flipS[k] = flipS[k];
-                    }
-                    return adj;
-                }
-            }
-        }
-    }
-    // A coincidence count of a conforming entity whose nodes are not that entity of both hosts (a
-    // hanging node on an edge midpoint or face centre, a partial edge overlap with 3 nodes): another
-    // non-conforming contact, kept on the graded near family and counted like the others.
-    adj.entity_dim = -2;
+    const auto shared = radia_hdiv_typed::FindHexAdjacency(
+        ndT, dT, ndS, dS, m_size[tgtG[0]] + m_size[srcG[0]],
+        [&](const double* node, double* out){ ImageApplyVector(img, node, out); });
+    adj.entity_dim = shared.entity_dim;
+    std::copy_n(shared.permT, 3, adj.permT);
+    std::copy_n(shared.flipT, 3, adj.flipT);
+    std::copy_n(shared.permS, 3, adj.permS);
+    std::copy_n(shared.flipS, 3, adj.flipS);
     return adj;
 }
 
@@ -7268,23 +7195,13 @@ bool RadHACApKChargeGram::HexHostsTouch(int kindT, int hT, int kindS, int hS, in
     const double dx = m_cent[(size_t)3*repA] - cS[0], dy = m_cent[(size_t)3*repA + 1] - cS[1],
                  dz = m_cent[(size_t)3*repA + 2] - cS[2];
     const double radius_sum = m_size[repA] + m_size[repB];
-    if (std::sqrt(dx*dx + dy*dy + dz*dz) > 1.05*radius_sum + 1e-12) return false;
+    if (!radia_hdiv_typed::HexTouchCandidate(std::sqrt(dx*dx + dy*dy + dz*dz), radius_sum))
+        return false;
     const double* ndT = (kindT == 0) ? &m_hexNodes[(size_t)hT*81] : &m_quadNodes[(size_t)hT*27];
     const double* ndS = (kindS == 0) ? &m_hexNodes[(size_t)hS*81] : &m_quadNodes[(size_t)hS*27];
-    const int nT = (kindT == 0) ? 27 : 9, nS = (kindS == 0) ? 27 : 9;
-    // Lattice nodes shared by neighbouring hosts come from each host's own GetTrafo evaluation and agree
-    // to roundoff; distinct nodes are a lattice spacing apart.
-    const double tol = 1e-9*radius_sum + 1e-14;
-    for (int j = 0; j < nS; ++j) {
-        double image_node[3];
-        ImageApplyVector(img, &ndS[3*j], image_node);       // T applied to a POSITION (linear, no offset)
-        for (int i = 0; i < nT; ++i) {
-            const double ex = image_node[0] - ndT[3*i], ey = image_node[1] - ndT[3*i + 1],
-                         ez = image_node[2] - ndT[3*i + 2];
-            if (ex*ex + ey*ey + ez*ez <= tol*tol) return true;
-        }
-    }
-    return false;
+    return radia_hdiv_typed::HexMatchingNodes(
+        ndT, kindT == 0 ? 27 : 9, ndS, kindS == 0 ? 27 : 9, radius_sum,
+        [&](const double* node, double* out){ ImageApplyVector(img, node, out); }) != 0;
 }
 
 const std::vector<double>& RadHACApKChargeGram::GetHexBlock(int kindT, int hT, int kindS, int hS, int img) const
