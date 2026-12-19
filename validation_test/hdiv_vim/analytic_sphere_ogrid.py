@@ -57,7 +57,8 @@ def ogrid(n, geometry_order):
             return point
 
         add_block(shell, skin=True)
-    mesh.Compress()
+    with ng.TaskManager():
+        mesh.Compress()
     if geometry_order == 2:
         mesh.SecondOrder()
     for point in mesh.Points():
