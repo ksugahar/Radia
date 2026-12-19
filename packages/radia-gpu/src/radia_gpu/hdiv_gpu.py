@@ -31,6 +31,118 @@ class _PreparedExcitation(NamedTuple):
     coefficients: bytes
 
 
+def _solve_energy_newton(owner, rhs, initial, tolerance, linear_tolerance, max_iterations,
+                         max_linear_iterations, preconditioner, degree, lower_fraction):
+    import numpy as np
+    from radia.vim._planar_energy import _PlanarEnergy
+
+    empty = np.empty(0, dtype=np.float64)
+    volume = owner._material
+    cone = owner._cone_factory()
+    resident = owner._operator
+
+    class DeviceCone(_PlanarEnergy):
+        def __init__(self):
+            count = cone.stats()["points"]
+            self.caps = np.full(count, owner._cone_cap)
+            self.weights = np.full(count, cone._cone_measure() / count)
+            self.barrier = self.previous_rhs = None
+            self.mass = self
+            self.last = None
+            self.bytes_in = self.bytes_out = self.scalar_bytes = 0
+
+        def sample(self, state):
+            self.sites = cone.evaluation_apply(np.ascontiguousarray(state), False).reshape(3, -1).T
+            self.bytes_in += state.nbytes
+            self.bytes_out += self.sites.nbytes
+            return self.sites
+
+        def _cone_sites(self):
+            return self.sites, self.caps, self.weights
+
+        def evaluate(self, state, barrier=0., slack=None):
+            state = np.ascontiguousarray(state)
+            self.sample(state)
+            if slack is None:
+                radius = np.linalg.norm(self.sites / self.caps[:, None], axis=1)
+                slack = (1. - radius) * (1. + radius)
+            if np.any(~np.isfinite(slack) | (slack <= 0.)):
+                return np.inf, None
+            local = volume.evaluate(state, empty)
+            energy, force, _ = cone._cone_action(state, empty, np.ascontiguousarray(slack), barrier)
+            self.bytes_in += 2 * state.nbytes + slack.nbytes
+            self.bytes_out += local["gradient"].nbytes + force.nbytes
+            self.scalar_bytes += 3 * np.dtype(np.float64).itemsize
+            self.last = state.copy(), slack.copy(), barrier
+            self.energy = local["energy"] + energy
+            return self.energy, local["gradient"] + force
+
+        def Assemble(self):
+            self.mat = self.last
+
+    class DeviceBody:
+        ndof = owner.dofs
+
+        def __init__(self, energy):
+            self.energy = energy
+            self.last_solve_timings = {}
+            self.history = []
+            self.graph_launches = 0
+
+        def apply_demag(self, state):
+            result = resident.apply(np.ascontiguousarray(state))
+            self.energy.bytes_in += state.nbytes
+            self.energy.bytes_out += result.nbytes
+            return result
+
+        def _mass_riesz(self, right):
+            result, _, _, launches = resident._solve_cone_step(
+                volume, None, empty, empty, np.ascontiguousarray(right), 0.,
+                min(linear_tolerance, tolerance), max_linear_iterations,
+                preconditioner, degree, lower_fraction)
+            self.graph_launches += launches
+            self.energy.bytes_in += right.nbytes
+            self.energy.bytes_out += result.nbytes
+            return result
+
+        def _solve_mass_preconditioned_tangent(self, mass, right):
+            if mass is not None:
+                self.tangent_site = mass
+                self.last_solve_timings["tangent_factorizations"] += 1
+            state, slack, barrier = self.tangent_site
+            result, residual, iterations, launches = resident._solve_cone_step(
+                volume, cone, state, slack, np.ascontiguousarray(right), barrier,
+                min(linear_tolerance, 1e-6), max_linear_iterations,
+                preconditioner, degree, lower_fraction)
+            self.graph_launches += launches
+            self.linear_result = residual, iterations
+            self.energy.bytes_in += state.nbytes + slack.nbytes + right.nbytes
+            self.energy.bytes_out += result.nbytes
+            return result, self.apply_demag(result)
+
+        def accepted(self, residual, material_energy, step):
+            linear_residual, iterations = self.linear_result
+            self.history.append(dict(relative_residual=residual, energy=material_energy, alpha=step,
+                                     linear_relative_residual=linear_residual, linear_iterations=iterations,
+                                     backtracks=int(round(-math.log2(step))),
+                                     original_residual_certified=residual <= tolerance))
+
+    try:
+        energy = DeviceCone()
+        body = DeviceBody(energy)
+        state, iterations, _ = energy.solve(
+            body, rhs, tolerance, max_iterations, initial, on_step=body.accepted)
+        total = energy.energy + .5 * float(state @ body.apply_demag(state)) - float(state @ rhs)
+        return dict(x=state, relative_residual=body.last_solve_timings["stationarity"],
+                    energy=total, newton_iterations=iterations, history=body.history,
+                    preconditioner_graph_launches=body.graph_launches,
+                    solver_transfers=dict(input_h2d_bytes=energy.bytes_in,
+                                          requested_output_d2h_bytes=state.nbytes,
+                                          intermediate_d2h_bytes=energy.bytes_out,
+                                          scalar_result_d2h_bytes=energy.scalar_bytes))
+    finally:
+        cone.close()
+
 class PreparedHDivNonlinear:
     """Persistent GPU solve for a checked body mesh and explicit inverse-BH law.
 
@@ -169,6 +281,13 @@ class PreparedHDivNonlinear:
             self.material_assembly = _checked_material_assembly(self._material.assembly(),
                                                                 setup["evaluation_tables"])
             _require_budget_cover(self.material_assembly, self._material.stats())
+            cone_tables = setup["evaluation_tables"]
+            if self.family == "affine-tet" and order == 1:
+                cone_tables = _device_evaluation_tables(path, self.fespace, _hdiv_cuda, curve_order,
+                                                        self.family, vertex_rule=True)
+            self._cone_cap = float(native_law["cap"])
+            self._cone_factory = lambda: _hdiv_cuda._ResidentBHMaterial.from_flat_tables(
+                **cone_tables, dofs=self.dofs, law=native_law, backend="gpu")
             if lattice_byte_limit is None:
                 self._operator = _hdiv_cuda._ResidentHDiv.from_flat_charges(
                     **self._gram_arguments, dofs=self.dofs, backend="gpu")
@@ -198,7 +317,7 @@ class PreparedHDivNonlinear:
             return _PreparedExcitation(self._excitation_owner, source.tobytes())
 
     def Solve(self, applied_field, *, excitation_scale=1.0, initial=None, tolerance=1e-11,
-              linear_tolerance=1e-4, max_iterations=40, max_linear_iterations=30000,
+              linear_tolerance=1e-4, max_iterations=300, max_linear_iterations=30000,
               preconditioner="reference-diagonal", degree=32, lower_fraction=.01):
         """Solve an applied H (A/m) and return coefficients, history and mean magnetization.
 
@@ -206,8 +325,7 @@ class PreparedHDivNonlinear:
         PrepareExcitation. A non-unit excitation_scale requires a prepared
         excitation and scales the RHS only, with the same nonlinear B-H law.
 
-        Native Newton recertifies the original nonlinear equation. This is not
-        an independent CPU certificate or a performance claim.
+        The shared cone Newton driver certifies stationarity and complementarity.
         """
         if (isinstance(excitation_scale, bool) or not isinstance(excitation_scale, numbers.Real)
                 or not math.isfinite(excitation_scale)):
@@ -242,10 +360,9 @@ class PreparedHDivNonlinear:
             x = np.zeros(self.dofs) if initial is None else np.asarray(initial)
             if x.dtype != np.float64 or x.shape != (self.dofs,) or not np.isfinite(x).all():
                 raise ValueError("initial must be finite FP64 in the prepared FE numbering")
-            # The reference mass is the material context's device-built E^T W E.
-            result = self._operator.solve_nonlinear_material(self._material, source,
-                np.ascontiguousarray(x), tolerance, linear_tolerance, max_iterations,
-                max_linear_iterations, preconditioner, degree, lower_fraction)
+            result = _solve_energy_newton(self, source, np.ascontiguousarray(x), tolerance,
+                                          linear_tolerance, max_iterations, max_linear_iterations,
+                                          preconditioner, degree, lower_fraction)
             return dict(result, mean_magnetization=self._mean @ result["x"], backend="gpu",
                         mesh_sha256=self.mesh_sha256, order=self.order, dofs=self.dofs, field_units="A/m")
 
@@ -1376,7 +1493,7 @@ def _deformed_lattices(mesh, order, periodic, q2_deformation, arguments, evaluat
     return deformation
 
 
-def _device_evaluation_tables(path, fes, native, curve_order, family, periodic=()):
+def _device_evaluation_tables(path, fes, native, curve_order, family, periodic=(), *, vertex_rule=False):
     """NGSolve reference-shape tables for device E construction; no evaluation matrix.
 
     ``tables`` holds one table set per element type, a single one on a pure mesh.
@@ -1384,7 +1501,10 @@ def _device_evaluation_tables(path, fes, native, curve_order, family, periodic=(
     import numpy as np
     staging = native._MaterialStagingContext(str(path), fes.globalorder, curve_order, list(periodic))
     try:
-        staged = list(staging.mixed_tables()) if family == _MIXED else [staging.flat_tables()]
+        if vertex_rule:
+            staged = [staging._cone_vertex_tables()]
+        else:
+            staged = list(staging.mixed_tables()) if family == _MIXED else [staging.flat_tables()]
     finally:
         staging.close()
     groups = []

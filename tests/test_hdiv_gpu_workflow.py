@@ -37,7 +37,7 @@ def test_alternating_without_a_cyclic_count_refuses(image):
         load(API)._device_image_terms(image, None, True)
 
 
-def test_solve_reuses_native_owner_and_close_releases_after_error():
+def test_solve_reuses_native_owner_and_close_releases_after_error(monkeypatch):
     module = load(API)
     owner = module.PreparedHDivNonlinear.__new__(module.PreparedHDivNonlinear)
     owner._lock = threading.RLock()
@@ -50,13 +50,14 @@ def test_solve_reuses_native_owner_and_close_releases_after_error():
     owner.fespace = None
     calls = []
 
-    class Native:
-        def solve_nonlinear_material(self, material, *args):
-            # Device-table material owns its reference mass: rhs and initial lead, no sparse arrays.
-            assert all(np.ndim(value) == 0 for value in args[2:]), args
-            calls.append((material, args))
-            return dict(x=args[0].copy(), relative_residual=0.)
+    def solve_energy(prepared, rhs, initial, *options):
+        assert all(np.ndim(value) == 0 for value in options), options
+        calls.append((prepared._material, rhs.copy(), initial.copy()))
+        return dict(x=rhs.copy(), relative_residual=0.)
 
+    monkeypatch.setattr(module, "_solve_energy_newton", solve_energy)
+
+    class Native:
         def close(self):
             calls.append("operator_closed")
 

@@ -76,7 +76,7 @@ struct HostMass {
 };
 template<class Allocator>
 inline MaterialSolution solveMaterialOperand(Resident& op,const MassOperand& mass,const std::vector<double,Allocator>& rhs,double invChi,double tolerance,int maxIterations,const double* massFactorData,bool massPolynomial,bool polynomialGraph,bool massChebyshev,int chebyshevDegree,double chebyshevLowerFraction,const std::function<void(const double*,double*,cudaStream_t)>& materialAction,
-    const double* externalRhs=nullptr,double* externalSolution=nullptr){
+    const double* externalRhs=nullptr,double* externalSolution=nullptr,bool includeDemag=true){
     const auto n=op.dimension();
     const bool residentVectors=externalRhs!=nullptr;
     if(residentVectors!=(externalSolution!=nullptr)||(residentVectors&&!rhs.empty()))
@@ -109,7 +109,7 @@ inline MaterialSolution solveMaterialOperand(Resident& op,const MassOperand& mas
     const bool massCholesky=massFactorData!=nullptr;
     check(cudaMemsetAsync(x.data,0,n*sizeof(double),stream));check(cudaMemcpyAsync(r.data,rhsDevice,n*sizeof(double),cudaMemcpyDeviceToDevice,stream));
     auto dot=[&](const double* a,const double* b){double v;blasCheck(cublasDdot(blas.value,int(n),a,1,b,1,&v));if(!std::isfinite(v))throw std::runtime_error("Nonfinite PCG reduction");result.scalarResultBytes+=sizeof(double);return v;};
-    auto apply=[&](const double* v){op.applyDevice(v,ap.data);if(materialAction)materialAction(v,mx.data,stream);else m.apply(v,mx.data,stream);materialSum<<<unsigned((n+255)/256),256,0,stream>>>(n,invChi,mx.data,ap.data);check(cudaGetLastError());};
+    auto apply=[&](const double* v){if(includeDemag)op.applyDevice(v,ap.data);else check(cudaMemsetAsync(ap.data,0,n*sizeof(double),stream));if(materialAction)materialAction(v,mx.data,stream);else m.apply(v,mx.data,stream);materialSum<<<unsigned((n+255)/256),256,0,stream>>>(n,invChi,mx.data,ap.data);check(cudaGetLastError());};
     auto polynomialSubmit=[&](){
         check(cudaMemsetAsync(z.data,0,n*sizeof(double),stream));
         for(int step=0;step<8;++step){m.apply(z.data,mx.data,stream);pcgPolynomialStep<<<unsigned((n+255)/256),256,0,stream>>>(n,polynomialOmega,invChi,d.data,r.data,mx.data,z.data);check(cudaGetLastError());}

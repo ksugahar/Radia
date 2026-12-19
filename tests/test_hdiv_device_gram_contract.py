@@ -287,11 +287,12 @@ def _fake_workflow(monkeypatch, calls, material_fail=None, used=900, bound=910):
     monkeypatch.setattr(hdiv_gpu, "_prepare_device_components", lambda *a, **k: dict(
         dofs=4, family="affine-tet", rhs_operator=None, mean_operator=None, material_budget=_budget(), charge_gram={},
         evaluation_tables={}, fespace=None, fe_owner=None))
+    monkeypatch.setattr(hdiv_gpu, "_device_evaluation_tables", lambda *a, **k: {})
     monkeypatch.setattr(hdiv_gpu, "_checked_material_assembly", lambda assembly, tables: dict(
         persistent_device_bytes=used - 100, setup_transient_device_bytes=100))
     monkeypatch.setattr(hdiv_gpu, "_checked_device_assembly", lambda assembly, gram: {})
     prepared = hdiv_gpu.PreparedHDivNonlinear.__new__(hdiv_gpu.PreparedHDivNonlinear)
-    law = dict(knots=[0., 1.], coefficients=[0.] * 4, integral_base=[0., 0.])
+    law = dict(knots=[0., 1.], coefficients=[0.] * 4, integral_base=[0., 0.], cap=1.)
     return prepared, law
 
 
@@ -329,7 +330,7 @@ def test_prepared_excitation_reuses_a_fixed_rhs_only_in_its_own_workflow(monkeyp
         return {"x": rhs.copy()}
 
     monkeypatch.setattr(hdiv_gpu, "_applied_source", record_source)
-    prepared._operator.solve_nonlinear_material = record_solve
+    monkeypatch.setattr(hdiv_gpu, "_solve_energy_newton", record_solve)
     field = np.array([1., 2., 3.])
     excitation = prepared.PrepareExcitation(field)
     expected = assembled[0].copy()

@@ -18,6 +18,10 @@
 namespace radia_hdiv_python {
 NewtonResult nonlinearBridge(radia_hmatrix_cuda::Resident&,radia_hdiv_bh::MaterialOperator&,const radia_hmatrix_cuda::HostVector<double>&,const radia_hmatrix_cuda::HostVector<double>&,const NewtonOptions&);
 LinearResult linearBridge(radia_hmatrix_cuda::Resident&,radia_hdiv_bh::MassOperator&,const radia_hmatrix_cuda::HostVector<double>&,const LinearOptions&);
+LinearResult coneStepBridge(radia_hmatrix_cuda::Resident&,radia_hdiv_bh::MaterialOperator&,
+    radia_hdiv_bh::MaterialOperator*,const radia_hmatrix_cuda::HostVector<double>&,
+    const radia_hmatrix_cuda::HostVector<double>&,const radia_hmatrix_cuda::HostVector<double>&,
+    double,const LinearOptions&);
 LinearResult adjointBridge(radia_hmatrix_cuda::Resident&,radia_hdiv_bh::MaterialOperator&,const radia_hmatrix_cuda::HostVector<double>&,const radia_hmatrix_cuda::HostVector<double>&,const LinearOptions&);
 
 namespace {
@@ -261,6 +265,13 @@ public:
         std::lock_guard<std::mutex> lock(mutex);if(!resident)throw std::invalid_argument("HDiv resident has been closed");
         if(gramOnly)throw std::invalid_argument("The analytic Gram has no charge map or material solve");
         return nonlinearBridge(*resident,material,rhs,initial,options);
+    }
+    LinearResult solve_cone_step(radia_hdiv_bh::MaterialOperator& material,radia_hdiv_bh::MaterialOperator* cone,
+        const radia_hmatrix_cuda::HostVector<double>& state,const radia_hmatrix_cuda::HostVector<double>& slack,
+        const radia_hmatrix_cuda::HostVector<double>& rhs,double barrier,const LinearOptions& options)override{
+        std::lock_guard<std::mutex> lock(mutex);
+        if(!resident||gramOnly)throw std::invalid_argument("Cone solve requires a prepared charge map");
+        return coneStepBridge(*resident,material,cone,state,slack,rhs,barrier,options);
     }
     LinearResult solve_adjoint(radia_hdiv_bh::MaterialOperator& material,const radia_hmatrix_cuda::HostVector<double>& state,
         const radia_hmatrix_cuda::HostVector<double>& rhs,const LinearOptions& options)override{
@@ -758,6 +769,11 @@ public:
     MaterialEvaluation evaluate(const radia_hmatrix_cuda::HostVector<double>& x,const radia_hmatrix_cuda::HostVector<double>& d)override{
         std::lock_guard<std::mutex> lock(mutex);if(!context)throw std::invalid_argument("Material context is closed");return context->evaluate(x,d);
     }
+    double measure() override {
+        std::lock_guard<std::mutex> lock(mutex);
+        if(!context)throw std::invalid_argument("Material context is closed");
+        return context->measure();
+    }
     MaterialEvaluation coneAction(const BoundaryVector<double>& state,const BoundaryVector<double>& direction,
         const BoundaryVector<double>& slack,double strength) override {
         std::lock_guard<std::mutex> lock(mutex);
@@ -794,6 +810,43 @@ public:
         out.iterations=result.iterations;
         out.relativeResidual=result.relativeResidual;
         out.ownedBytes=result.ownedBytes+checkedProduct(state.size(),sizeof(double));
+        out.graphLaunches=result.preconditionerGraphLaunches;
+        return out;
+    }
+    radia_hdiv_python::LinearResult coneStep(radia_hmatrix_cuda::Resident& op,MaterialOwner* cone,
+        const BoundaryVector<double>& state,const BoundaryVector<double>& slack,const BoundaryVector<double>& rhs,
+        double barrier,const radia_hdiv_python::LinearOptions& options){
+        using namespace radia_hmatrix_cuda;
+        if(cone==this)throw std::invalid_argument("Cone and volume tangents require distinct device contexts");
+        std::unique_lock<std::mutex> volumeLock(mutex,std::defer_lock);
+        std::unique_lock<std::mutex> coneLock;
+        if(cone){coneLock=std::unique_lock<std::mutex>(cone->mutex,std::defer_lock);std::lock(volumeLock,coneLock);}
+        else volumeLock.lock();
+        if(!context||(cone&&!cone->context))throw std::invalid_argument("Material context is closed");
+        const auto stream=op.executionStream();
+        const auto mass=context->massOperand();
+        std::function<void(const double*,double*,cudaStream_t)> action;
+        Buffer<double> coneResult;
+        std::size_t volumeEpoch=0,coneEpoch=0;
+        if(cone){
+            volumeEpoch=context->linearize(state).linearizationEpoch;
+            coneEpoch=cone->context->coneAction(state,{},slack,barrier,true).linearizationEpoch;
+            coneResult.allocate(mass.n);
+            action=[&](const double* x,double* y,cudaStream_t s){
+                context->applyFrozenDevice(x,y,s,volumeEpoch);
+                cone->context->applyFrozenDevice(x,coneResult.data,s,coneEpoch);
+                materialSum<<<unsigned((mass.n+255)/256),256,0,s>>>(mass.n,1.,coneResult.data,y);
+                check(cudaGetLastError());
+            };
+        }
+        const auto result=solveMaterialOperand(op,mass,rhs,1.,options.tolerance,options.maximumIterations,
+            nullptr,false,options.preconditioner==2,options.preconditioner!=0,options.degree,
+            options.lowerFraction,action,nullptr,nullptr,cone!=nullptr);
+        radia_hdiv_python::LinearResult out;
+        out.x.assign(result.x.begin(),result.x.end());
+        out.iterations=result.iterations;
+        out.relativeResidual=result.relativeResidual;
+        out.ownedBytes=result.ownedBytes+coneResult.size*sizeof(double);
         out.graphLaunches=result.preconditionerGraphLaunches;
         return out;
     }
@@ -859,6 +912,15 @@ FlatEvaluationBudget validateFlatEvaluationScope(const FlatEvaluationGroups& inp
 
 radia_hdiv_python::NewtonResult radia_hdiv_python::nonlinearBridge(radia_hmatrix_cuda::Resident& op,radia_hdiv_bh::MaterialOperator& material,const radia_hmatrix_cuda::HostVector<double>& rhs,const radia_hmatrix_cuda::HostVector<double>& initial,const NewtonOptions& options){
     auto* owner=dynamic_cast<radia_hdiv_bh::MaterialOwner*>(&material);if(!owner)throw std::invalid_argument("Material owner ABI mismatch");return owner->solve(op,rhs,initial,options);
+}
+radia_hdiv_python::LinearResult radia_hdiv_python::coneStepBridge(radia_hmatrix_cuda::Resident& op,
+    radia_hdiv_bh::MaterialOperator& material,radia_hdiv_bh::MaterialOperator* cone,
+    const radia_hmatrix_cuda::HostVector<double>& state,const radia_hmatrix_cuda::HostVector<double>& slack,
+    const radia_hmatrix_cuda::HostVector<double>& rhs,double barrier,const LinearOptions& options){
+    auto* volume=dynamic_cast<radia_hdiv_bh::MaterialOwner*>(&material);
+    auto* site=dynamic_cast<radia_hdiv_bh::MaterialOwner*>(cone);
+    if(!volume||(cone&&!site))throw std::invalid_argument("Invalid device cone contexts");
+    return volume->coneStep(op,site,state,slack,rhs,barrier,options);
 }
 radia_hdiv_python::LinearResult radia_hdiv_python::adjointBridge(radia_hmatrix_cuda::Resident& op,
     radia_hdiv_bh::MaterialOperator& material,const radia_hmatrix_cuda::HostVector<double>& state,

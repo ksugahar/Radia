@@ -267,8 +267,20 @@ public:
         for(double x:out.tangentAction)if(!std::isfinite(x))throw std::runtime_error("Nonfinite mapped material tangent action");
         return out;
     }
+    double measure(){
+        using namespace radia_hmatrix_cuda;
+        int current;
+        check(cudaGetDevice(&current));
+        if(current!=device)throw std::runtime_error("Mapped material belongs to another GPU");
+        check(cudaMemset(amplitude.data,0,nq*sizeof(double)));
+        launchMaterialEnergyReduction(nq,weights.data,amplitude.data,energyPartials.data,totals.data,nullptr);
+        double result;
+        check(cudaMemcpy(&result,totals.data,sizeof(double),cudaMemcpyDeviceToHost));
+        if(!std::isfinite(result)||result<=0.)throw std::runtime_error("Invalid device material measure");
+        return result;
+    }
     MaterialEvaluation coneAction(const BoundaryVector<double>& state,
-        const BoundaryVector<double>& direction, const BoundaryVector<double>& slack, double strength)
+        const BoundaryVector<double>& direction, const BoundaryVector<double>& slack, double strength,bool assemble=false)
     {
         using namespace radia_hmatrix_cuda;
         if (!matrixFree || state.size() != nd || (!direction.empty() && direction.size() != nd)
@@ -320,6 +332,18 @@ public:
             if (!std::isfinite(x)) throw std::runtime_error("Nonfinite device cone gradient");
         for (double x : result.tangentAction)
             if (!std::isfinite(x)) throw std::runtime_error("Nonfinite device cone tangent action");
+        if (assemble) {
+            check(cudaMemset(frozenValues.data,0,frozenValues.size*sizeof(double)));
+            check(cudaMemset(invalid.data,0,sizeof(int)));
+            flat.addFrozenTangent(M,v.data,nullptr,nullptr,weights.data,frozenValues.data,
+                                  invalid.data,nullptr,samples.data,cap,strength);
+            check(cudaMemcpy(&failed,invalid.data,sizeof(int),cudaMemcpyDeviceToHost));
+            if (failed) throw std::runtime_error("Cone tangent leaves the device mass pattern");
+            if (stateEpoch == std::numeric_limits<std::size_t>::max())
+                throw std::overflow_error("Material state epoch exhausted");
+            result.linearizationEpoch=++stateEpoch;
+            frozen=true;
+        }
         result.ownedDeviceBytes = payloadBound;
         return result;
     }

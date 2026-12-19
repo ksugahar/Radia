@@ -125,6 +125,7 @@ class MaterialOperator {
 public:
     virtual ~MaterialOperator()=default;
     virtual MaterialEvaluation evaluate(const radia_hmatrix_cuda::HostVector<double>&,const radia_hmatrix_cuda::HostVector<double>&)=0;
+    virtual double measure()=0;
     virtual MaterialEvaluation coneAction(const BoundaryVector<double>&,const BoundaryVector<double>&,
         const BoundaryVector<double>&,double)=0;
     virtual MaterialEvaluation linearize(const radia_hmatrix_cuda::HostVector<double>&)=0;
