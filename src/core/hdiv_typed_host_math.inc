@@ -8,6 +8,36 @@
 #include "rad_hdiv_quadrature.h"
 
 namespace radia_hdiv_typed {
+RADIA_TYPED_KERNEL inline int HexPolyIdx(int ax, int ay, int az)
+{
+    const int deg = ax + ay + az;
+    int idx = 0;
+    for (int k = 0; k < deg; ++k) idx += (k + 1) * (k + 2) / 2;
+    for (int a = 0; a < ax; ++a) idx += deg - a + 1;
+    idx += ay;
+    return idx;
+}
+
+RADIA_TYPED_KERNEL inline void HexPolyMulLinear(double* poly, int& deg, const double lin[4], int ncoeff)
+{
+    double tmp[84] = {};
+    for (int total = 0; total <= deg; ++total) {
+        for (int ax = 0; ax <= total; ++ax) {
+            for (int ay = 0; ay <= total - ax; ++ay) {
+                const int az = total - ax - ay;
+                const double c = poly[HexPolyIdx(ax, ay, az)];
+                if (c == 0.0) continue;
+                tmp[HexPolyIdx(ax,     ay,     az    )] += c * lin[0];
+                tmp[HexPolyIdx(ax + 1, ay,     az    )] += c * lin[1];
+                tmp[HexPolyIdx(ax,     ay + 1, az    )] += c * lin[2];
+                tmp[HexPolyIdx(ax,     ay,     az + 1)] += c * lin[3];
+            }
+        }
+    }
+    ++deg;
+    for (int i = 0; i < ncoeff; ++i) poly[i] = tmp[i];
+}
+
 RADIA_TYPED_KERNEL inline double HexDet3(const double J[3][3])
 {
     return J[0][0]*(J[1][1]*J[2][2]-J[1][2]*J[2][1]) - J[0][1]*(J[1][0]*J[2][2]-J[1][2]*J[2][0])

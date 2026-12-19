@@ -3398,15 +3398,7 @@ static_assert(HEX_AFFINE_POLY_N ==
               *(HEX_AFFINE_MAX_DEGREE + 3)/6,
               "HEX_AFFINE_POLY_N must stay the total-degree moment count");
 
-static inline int HexPolyIdx(int ax, int ay, int az)
-{
-    const int deg = ax + ay + az;
-    int idx = 0;
-    for (int k = 0; k < deg; ++k) idx += (k + 1) * (k + 2) / 2;
-    for (int a = 0; a < ax; ++a) idx += deg - a + 1;
-    idx += ay;
-    return idx;
-}
+using radia_hdiv_typed::HexPolyIdx;
 
 // The multiply below writes at degree deg+1, so entering at the maximum
 // degree runs past the fixed scratch.  The only bound on the charge order
@@ -3425,25 +3417,10 @@ static inline void HexPolyCheckCapacity(int deg, int ncoeff, const char* where)
             + ").  This charge order is not supported by the affine path.");
 }
 
-static void HexPolyMulLinear(double* poly, int& deg, const double lin[4], int ncoeff)
+static void HexPolyMulLinear(double* poly, int& degree, const double lin[4], int count)
 {
-    HexPolyCheckCapacity(deg, ncoeff, "HexPolyMulLinear");
-    double tmp[HEX_AFFINE_POLY_N] = {};
-    for (int total = 0; total <= deg; ++total) {
-        for (int ax = 0; ax <= total; ++ax) {
-            for (int ay = 0; ay <= total - ax; ++ay) {
-                const int az = total - ax - ay;
-                const double c = poly[HexPolyIdx(ax, ay, az)];
-                if (c == 0.0) continue;
-                tmp[HexPolyIdx(ax,     ay,     az    )] += c * lin[0];
-                tmp[HexPolyIdx(ax + 1, ay,     az    )] += c * lin[1];
-                tmp[HexPolyIdx(ax,     ay + 1, az    )] += c * lin[2];
-                tmp[HexPolyIdx(ax,     ay,     az + 1)] += c * lin[3];
-            }
-        }
-    }
-    ++deg;
-    for (int i = 0; i < ncoeff; ++i) poly[i] = tmp[i];
+    HexPolyCheckCapacity(degree, count, "HexPolyMulLinear");
+    radia_hdiv_typed::HexPolyMulLinear(poly, degree, lin, count);
 }
 
 static void HexPolyMulLinearDirectional(double* poly,double* dpoly,int& deg,
