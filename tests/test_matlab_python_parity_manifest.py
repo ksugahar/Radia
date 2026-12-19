@@ -96,7 +96,7 @@ def test_hdiv_frontend_parity_status_is_bound_to_its_evidence():
                  if "same_kernel_bitwise_parity" in feature]
     assert contracts, manifest["gpu_features"]
     for contract in contracts:
-        assert module.check_contract(contract) in ("PENDING", "PASS"), contract
+        assert module.check_contract(contract) in ("PENDING", "PASS", "STALE"), contract
         assert (ROOT / contract["protocol"]).is_file(), contract
 
 
@@ -113,6 +113,14 @@ def test_bitwise_contract_refuses_a_pass_beyond_its_evidence():
     good = dict(status="PASS", case=case, evidence=evidence)
     assert module.check_contract(good) == "PASS"
     assert module.check_contract(dict(status="PENDING", case=case)) == "PENDING"
+    stale = dict(good, status="STALE", reason="Changed Python solver",
+                 date="2026-12-19", stale_sha="b"*40)
+    assert module.check_contract(stale) == "STALE"
+    assert module.check_contract(stale) != "PASS"
+    assert stale["evidence"] == good["evidence"]
+    for key in ("reason", "date", "stale_sha", "evidence"):
+        with pytest.raises(ValueError):
+            module.check_contract({k: v for k, v in stale.items() if k != key})
     bad = [dict(status="PENDING", case=case, evidence=evidence), dict(status="PASS", case=case),
            dict(good, status="UNKNOWN"), dict(good, case="device-hex"),
            dict(good, evidence=dict(evidence, outputs=["apply"])),

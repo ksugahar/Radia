@@ -101,7 +101,10 @@
       "cpu_reference": "radia.vim.Solve and the CPU material on identical checked meshes; Gram, operator, mass and linear solve of the assembled CPU equation in the curved and hex device lanes",
       "cpu_fallback": false,
       "same_kernel_bitwise_parity": {
-        "status": "PASS",
+        "status": "STALE",
+        "reason": "The Python GPU route moved to the shared energy Newton driver.",
+        "date": "2026-12-19",
+        "stale_sha": "22108ce95faeb6181f876a36905b9c312968a200",
         "python_entry": "radia_gpu.hdiv_gpu.PreparedHDivNonlinear",
         "mex_entry": "radia_hdiv_device",
         "test_reference": "validation_test/hmatrix_cuda/check_pybind_mex_bitwise.py",

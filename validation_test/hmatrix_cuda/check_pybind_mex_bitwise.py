@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from datetime import date
 from pathlib import Path
 
 _OUTPUTS = {"apply", "linear_solution", "nonlinear_solution", "nonlinear_residual_history"}
@@ -38,6 +39,16 @@ def check_contract(contract: dict) -> str:
     if status == "PENDING":
         if evidence is not None:
             raise ValueError("A pending parity contract carries no evidence")
+        return status
+    if status == "STALE":
+        reason, stale_date, stale_sha = (contract.get(key) for key in ("reason", "date", "stale_sha"))
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValueError("A stale parity contract requires a reason")
+        if not isinstance(stale_sha, str) or len(stale_sha) != 40 or set(stale_sha) - HEX:
+            raise ValueError("A stale parity contract requires a commit SHA")
+        if not isinstance(stale_date, str) or date.fromisoformat(stale_date).isoformat() != stale_date:
+            raise ValueError("A stale parity contract requires an ISO date")
+        check_contract({**contract, "status": "PASS"})
         return status
     if status != "PASS" or not isinstance(evidence, dict):
         raise ValueError("Parity status must be PENDING, or PASS with evidence")
