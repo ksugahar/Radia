@@ -3044,20 +3044,11 @@ double RadHACApKChargeGram::QuadDotFarImage(int tgt, int src, int img) const
     const std::vector<double>&         Wx = m_qw_lo[tgt];
     const std::vector<rad_hdiv::Vec3>& Py = m_inP_lo[src];
     const std::vector<double>&         Wy = m_inW_lo[src];
-    double s = 0.0;
-    for (size_t i = 0; i < Px.size(); ++i) {
-        const double p0[3] = {Px[i][0], Px[i][1], Px[i][2]};
-        double p[3]; ImageEvalPoint(img, p0, p);
-        double inner = 0.0;
-        for (size_t j = 0; j < Py.size(); ++j) {
-            const double dx = p[0] - Py[j][0], dy = p[1] - Py[j][1], dz = p[2] - Py[j][2];
-            const double r = std::sqrt(dx*dx + dy*dy + dz*dz);
-            if (r < 1e-300) continue;                        // an image never coincides with a far source
-            inner += Wy[j] * m_srcval_lo[src][j] / r;
-        }
-        s += Wx[i] * inner;
-    }
-    return s * RAD_INV_FOUR_PI;
+    return radia_hdiv_p1_diagonal::weightedLaplaceProduct(
+        Px.size(), Py.size(), Wx.data(),
+        [&](size_t i, double* p) { const double x[3]={Px[i][0],Px[i][1],Px[i][2]}; ImageEvalPoint(img,x,p); },
+        [&](size_t j) -> const rad_hdiv::Vec3& { return Py[j]; },
+        [&](size_t j) { return Wy[j] * m_srcval_lo[src][j]; }) * RAD_INV_FOUR_PI;
 }
 
 bool RadHACApKChargeGram::ImageHostsTouch(int kindT, int hostT, int kindS, int hostS, int img) const
@@ -3095,19 +3086,11 @@ double RadHACApKChargeGram::QuadDotFar(int tgt, int src) const
     const std::vector<double>&         Wx = m_qw_lo[tgt];
     const std::vector<rad_hdiv::Vec3>& Py = m_inP_lo[src];
     const std::vector<double>&         Wy = m_inW_lo[src];
-    double s = 0.0;
-    for (size_t i = 0; i < Px.size(); ++i) {
-        const double x0 = Px[i][0], x1 = Px[i][1], x2 = Px[i][2];
-        double inner = 0.0;
-        for (size_t j = 0; j < Py.size(); ++j) {
-            const double dx = x0 - Py[j][0], dy = x1 - Py[j][1], dz = x2 - Py[j][2];
-            const double r = std::sqrt(dx*dx + dy*dy + dz*dz);
-            if (r < 1e-300) continue;                        // far pairs are well-separated; defensive only
-            inner += Wy[j] * m_srcval_lo[src][j] / r;        // m_srcval_lo[src][j] == EvalMono(src, Py[j]) (precomputed)
-        }
-        s += Wx[i] * inner;                                  // Wx folds m_t(x)
-    }
-    return s * RAD_INV_FOUR_PI;
+    return radia_hdiv_p1_diagonal::weightedLaplaceProduct(
+        Px.size(), Py.size(), Wx.data(),
+        [&](size_t i, double* p) { for(int k=0;k<3;++k)p[k]=Px[i][k]; },
+        [&](size_t j) -> const rad_hdiv::Vec3& { return Py[j]; },
+        [&](size_t j) { return Wy[j] * m_srcval_lo[src][j]; }) * RAD_INV_FOUR_PI;
 }
 
 double RadHACApKChargeGram::QuadDotFarLow(int a, int b) const

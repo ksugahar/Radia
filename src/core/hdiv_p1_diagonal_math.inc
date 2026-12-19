@@ -1,6 +1,27 @@
 // Shared arithmetic instantiated with production CPU potentials in host controls
 // and the same production device potentials in CUDA. No quadrature selection.
 namespace radia_hdiv_p1_diagonal {
+template<class TargetPoint, class SourcePoint, class SourceWeight>
+RADIA_P1_KERNEL inline double weightedLaplaceProduct(
+    std::size_t targetCount, std::size_t sourceCount, const double* targetWeights,
+    TargetPoint targetPoint, SourcePoint sourcePoint, SourceWeight sourceWeight)
+{
+    double sum = 0.;
+    for (std::size_t i = 0; i < targetCount; ++i) {
+        double x[3];
+        targetPoint(i, x);
+        double inner = 0.;
+        for (std::size_t j = 0; j < sourceCount; ++j) {
+            const auto& y = sourcePoint(j);
+            const double dx = x[0]-y[0], dy = x[1]-y[1], dz = x[2]-y[2];
+            const double distance = std::sqrt(dx*dx + dy*dy + dz*dz);
+            if (distance < 1e-300) continue;
+            inner += sourceWeight(j) / distance;
+        }
+        sum += targetWeights[i] * inner;
+    }
+    return sum;
+}
 RADIA_P1_KERNEL inline double affineIntegerPower(double base, int exponent)
 {
     double result = 1.;
