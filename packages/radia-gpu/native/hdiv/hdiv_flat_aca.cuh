@@ -193,7 +193,7 @@ struct AcaLeafState {
     int rowHost,rowHosts,columnHost,columnHosts;std::size_t hostWork;
     std::size_t gramTile;
     bool gramTileReady;
-    unsigned long long rowCycles, scanCycles, searchCycles, fillCycles, tileCycles, scanRows, tileEntries, scanVisits;
+    unsigned long long rowCycles, scanCycles, searchCycles, fillCycles, tileCycles, scanRows, tileEntries, scanVisits, stepCycles, scanEntries;
 };
 enum AcaStatus:int {acaActive=0,acaConverged=1,acaRankCap=2,acaNonfinite=3,acaDenseSmaller=4};
 constexpr int acaThreads=128;
@@ -418,11 +418,11 @@ template<class Entry>__device__ void acaLeafStep(Entry entry,AcaLeafState& L,dou
         if(L.gramTileReady&&columns<=32){
             unsigned long long visited=0;
             candidate=acaScanTile(L,scratch,rowLimit,sv,si,visited);
-            if(profile)L.scanRows+=visited;
+            if(profile){L.scanRows+=visited;L.scanEntries+=visited*columns;}
             if(candidate!=rows){i=candidate;readResidual();}
         }else for(;candidate<rows;++candidate){
             if(used[candidate]!=0.0)continue;
-            if(profile)++L.scanRows;
+            if(profile){++L.scanRows;L.scanEntries+=columns;}
             i=candidate;
             const double norm=readResidual();
             if(bad||norm>rowLimit)break;
@@ -492,7 +492,9 @@ template<class Entry>__global__ void acaWindow(Entry entry,AcaLeafState* leaves,
         // Snapshot shared state before thread zero mutates its local copy.
         AcaLeafState local=state;
         __syncthreads();
+        const auto stepStart=profile?clock64():0;
         acaLeafStep(entry,local,scratch,eps,values,indices,profile);
+        if(profile)local.stepCycles+=clock64()-stepStart;
         if(threadIdx.x==0)state=local;
         __syncthreads();
         if(state.status!=acaActive)break;
@@ -511,6 +513,33 @@ __global__ void acaSigma(FlatDevice d,double* sigma,int* invalid){
 __global__ void acaReport(const AcaLeafState* leaves,std::size_t count,int* report){
     const auto i=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(i>=count)return;
     report[2*i]=leaves[i].rank;report[2*i+1]=leaves[i].status;
+}
+constexpr unsigned acaProfileFields=12;
+__global__ void acaPackProfile(const AcaLeafState* leaves,std::size_t count,unsigned long long* counters){
+    const auto index=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;
+    if(index>=count)return;
+    const auto& s=leaves[index];
+    const unsigned long long fields[acaProfileFields]={
+        s.scanVisits!=0,s.scanVisits,s.scanRows,s.scanEntries,s.tileEntries,s.rowCycles,
+        s.scanCycles,s.searchCycles,s.fillCycles,s.tileCycles,s.stepCycles,
+        static_cast<unsigned long long>(s.steps)};
+    for(unsigned field=0;field<acaProfileFields;++field)atomicAdd(counters+field,fields[field]);
+}
+inline void acaPrintProfile(const AcaLeafState* states,std::size_t count,std::size_t windows,
+                            double uploadUs,cudaStream_t stream){
+    unsigned long long measured[acaProfileFields]{};
+    flatReserve(sizeof(measured),"ACA phase profile would exceed the GPU reserve");
+    Buffer<unsigned long long> counters;counters.allocate(acaProfileFields);
+    check(cudaMemsetAsync(counters.data,0,sizeof(measured),stream));
+    acaPackProfile<<<unsigned((count+127)/128),128,0,stream>>>(states,count,counters.data);
+    check(cudaGetLastError());check(cudaStreamSynchronize(stream));
+    const auto downloadStart=std::chrono::steady_clock::now();
+    check(cudaMemcpy(measured,counters.data,sizeof(measured),cudaMemcpyDeviceToHost));
+    const double endpointUs=uploadUs+std::chrono::duration<double,std::micro>(
+        std::chrono::steady_clock::now()-downloadStart).count();
+    std::fprintf(stderr,"HDiv ACA profile leaves=%zu windows=%zu scan_leaves=%llu scan_visits=%llu scan_rows=%llu scan_entries=%llu tile_entries=%llu row_cycles=%llu scan_cycles=%llu pivot_cycles=%llu fill_cycles=%llu tile_cycles=%llu step_cycles=%llu leaf_steps=%llu endpoint_transfer_us=%.1f\\n",
+        count,windows,measured[0],measured[1],measured[2],measured[3],measured[4],measured[5],
+        measured[6],measured[7],measured[8],measured[9],measured[10],measured[11],endpointUs);
 }
 struct AcaFactorPackSpan {std::size_t uSource,vSource,uTarget,vTarget,uCount,vCount;};
 __global__ void acaPackFactors(const AcaFactorPackSpan* spans,const double* source,double* target){
@@ -730,22 +759,7 @@ class FlatAcaOracle {
         HostVector<int> ranks(2*states.size(),0,HostFaultAllocator<int>("aca.report"));
         check(cudaMemcpyAsync(ranks.data(),report.data,ranks.size()*sizeof(int),cudaMemcpyDeviceToHost,stream));check(cudaStreamSynchronize(stream));
         reportBytes+=ranks.size()*sizeof(int);
-        if(profile){
-            HostVector<AcaLeafState> measured(states.size(),AcaLeafState{},HostFaultAllocator<AcaLeafState>("aca.profile"));
-            const auto downloadStart=std::chrono::steady_clock::now();
-            check(cudaMemcpy(measured.data(),deviceStates.data,measured.size()*sizeof(AcaLeafState),cudaMemcpyDeviceToHost));
-            transferUs+=std::chrono::duration<double,std::micro>(
-                std::chrono::steady_clock::now()-downloadStart).count();
-            AcaLeafState total{};
-            for(const auto& s:measured){
-                total.rowCycles+=s.rowCycles;total.scanCycles+=s.scanCycles;total.searchCycles+=s.searchCycles;
-                total.fillCycles+=s.fillCycles;total.tileCycles+=s.tileCycles;
-                total.scanRows+=s.scanRows;total.tileEntries+=s.tileEntries;total.scanVisits+=s.scanVisits;
-            }
-            std::fprintf(stderr,"HDiv ACA profile leaves=%zu windows=%zu scan_visits=%llu scan_rows=%llu tile_entries=%llu row_cycles=%llu scan_cycles=%llu pivot_cycles=%llu fill_cycles=%llu tile_cycles=%llu endpoint_transfer_us=%.1f\n",
-                states.size(),windows,total.scanVisits,total.scanRows,total.tileEntries,total.rowCycles,total.scanCycles,
-                total.searchCycles,total.fillCycles,total.tileCycles,transferUs);
-        }
+        if(profile)acaPrintProfile(deviceStates.data,states.size(),windows,transferUs,stream);
         return ranks;
     }
     // Keep a converged leaf's factors, or count why it is stored dense. Returns whether it was kept.
