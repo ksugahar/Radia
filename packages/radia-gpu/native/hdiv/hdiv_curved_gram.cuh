@@ -2,6 +2,7 @@
 // Touch classification and symmetric entry arithmetic mirror the CPU path.
 #pragma once
 #include <memory>
+#include "rad_hdiv_quadrature.h"
 #include "hmatrix_host_fault.hpp"
 namespace radia_hmatrix_cuda {
 struct CurvedCharge {double nodes[30];int vertices[4],expo[3],kind,host;bool affine=false;};
@@ -31,8 +32,7 @@ inline void curvedHostTargets(const CurvedBlock& block,std::vector<HostTargetPoi
     }
 }
 __device__ bool curvedTouch(const CurvedCharge& a,const CurvedCharge& b){
-    int shared=0;for(int i=0;i<(a.kind?3:4);++i)for(int j=0;j<(b.kind?3:4);++j)if(a.vertices[i]==b.vertices[j]){++shared;break;}
-    return shared>=2||(shared==1&&(a.kind||b.kind));
+    return rad_hdiv::CurvedCornerTouch(a.vertices, a.kind ? 3 : 4, b.vertices, b.kind ? 3 : 4);
 }
 __device__ double curvedMonomial(const CurvedCharge& a,const double* xi){
     double g[3]={xi[0],xi[1],xi[2]};if(a.affine){g[0]=xi[1];g[1]=a.kind?1.-xi[0]-xi[1]:xi[2];g[2]=1.-xi[0]-xi[1]-xi[2];}
@@ -134,8 +134,7 @@ __global__ void cacheCurvedHostMomentPotentials(const CurvedCharge* charges,std:
     const auto firstSource=group.member[0];double values[6]={};
     if(charges[firstSource].affine){for(std::size_t m=0;m<group.count;++m)values[m]=affineReferencePotential(charges[group.member[m]],p);}
     else if(curvedTouch(charges[target],charges[firstSource])){
-        if constexpr(SourceKind==1)curvedTriMomentPotentials(charges,group,p,gl,gw,nq,values);
-        else curvedTetMomentPotentials(charges,group,p,gl,gw,nq,values);
+        curvedMomentPotentials<SourceKind>(charges,group,p,gl,gw,nq,values);
     }else{
         const auto span=spans[firstSource];
         for(std::size_t k=0;k<span.count;++k){const auto* x=mapped[span.first+k].position;const double dx=p[0]-x[0],dy=p[1]-x[1],dz=p[2]-x[2],r=sqrt(dx*dx+dy*dy+dz*dz);if(r>=1e-300)
