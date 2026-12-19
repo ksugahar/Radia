@@ -39,7 +39,6 @@ def test_lab_name_is_spelled_sugahara():
 def test_tools_named_in_the_stance_exist():
     from radia_mcp.cubit import server as cubit_server
 
-    for tool in ("build123d_build_plan", "build123d_render_png", "build123d_to_cubit_hex",
-                 "cadquery_to_cubit_hex"):
+    for tool in ("build123d_build_plan", "build123d_render_png", "build123d_to_cubit_hex"):
         assert callable(getattr(server, tool)), tool
     assert callable(cubit_server.cubit_mesh_auto)

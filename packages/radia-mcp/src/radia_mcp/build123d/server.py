@@ -65,7 +65,7 @@ that work and adds what upstream does not have:
 - FDM print rules with bridges and exact face normals: build123d_print_check
 - FEM preparation: build123d_defeature, build123d_heal
 - JSON plans that execute no code, for shape optimization: build123d_build_plan
-- STEP -> Cubit meshing and previews: build123d_to_cubit_hex, cadquery_to_cubit_hex, preview_*
+- STEP -> Cubit meshing and previews: build123d_to_cubit_hex, preview_*
 - PNG pictures through Gmsh (the lab's renderer, no VTK): build123d_render_png
 - volume / mass crosschecks and CAD -> solver handoff records.
 
@@ -1193,8 +1193,7 @@ def _inspect_build123d_in_process(
             "exec", tb,
             hint=_build123d_failure_hint(tb),
             environment_needles=("no module named 'build123d'",
-                                 "no module named 'ocp'",
-                                 "no module named 'cadquery'"),
+                                 "no module named 'ocp'"),
         )
         err_payload["stdout"] = captured.getvalue()
         if preflight:
@@ -1927,90 +1926,6 @@ def _b3d_preflight_warn(script: str) -> dict | None:
 
 
 # ============================================================
-# CadQuery interop (OCCT sibling — shared STEP boundary)
-# ============================================================
-
-
-@mcp.tool()
-def cadquery_to_cubit_hex(script: str,
-                          target_size: float = 1.0,
-                          prefer: str = "hex",
-                          apply_to_session: bool = True,
-                          timeout_s: float = 600.0) -> str:
-    """End-to-end: cadquery script → STEP → Cubit `cubit_mesh_auto`
-    (batch-validated ladder → winner replayed in a headless session).
-
-    One call, three libraries, one output. Intended for the flow:
-    "I have a cadquery geometry (from cadquery-mcp, a community
-    gist, or my own script) — hex-mesh it with Cubit."
-
-    Args:
-        script: cadquery script that assigns the final shape to
-            `result` (or leaves one Workplane/Shape in the namespace).
-        target_size: mesh element size (passed to `volume all size`).
-        prefer: "hex" (require hex>0 to accept) or "any".
-        apply_to_session: replay the winner in the persistent headless session.
-        timeout_s: per-rung timeout for the mesh-auto ladder.
-
-    Returns:
-        JSON with cadquery info (validity/volume/bbox) + STEP path +
-        cubit_mesh_auto result (attempts ladder + winner + session replay).
-    """
-    try:
-        import cadquery as cq  # noqa: F401
-    except ImportError:
-        return _dumps({"status": "error",
-                           "error": "cadquery not installed"}, indent=2)
-
-    import tempfile
-    tmp_dir = Path(tempfile.mkdtemp(prefix="cq_to_cubit_"))
-    # Step 1: run cadquery → STEP
-    cq_info_raw = execute_cadquery(script=script,
-                                    export_dir=str(tmp_dir),
-                                    export_format="step")
-    cq_info = json.loads(cq_info_raw)
-    if cq_info.get("status") != "ok" or "exported" not in cq_info:
-        return _dumps({
-            "status": "error",
-            "stage": "cadquery",
-            "cadquery": cq_info,
-        }, indent=2)
-
-    step_path = cq_info["exported"].replace("\\", "/")
-
-    # Step 2: hand off to cubit_mesh_auto (imported lazily — keeps
-    # build123d server standalone if user installs without cubit)
-    try:
-        from radia_mcp.cubit.server import cubit_mesh_auto
-    except ImportError as e:
-        return _dumps({
-            "status": "error",
-            "stage": "cubit_import",
-            "error": str(e),
-            "cadquery": cq_info,
-            "step_path": step_path,
-        }, indent=2)
-
-    mesh_raw = cubit_mesh_auto(step_path=step_path,
-                                target_size=target_size,
-                                prefer=prefer,
-                                apply_to_session=apply_to_session,
-                                timeout_s=timeout_s)
-    mesh_info = json.loads(mesh_raw)
-    return _dumps({
-        "status": mesh_info.get("status", "ok"),
-        "cadquery": {
-            k: cq_info[k] for k in
-            ("is_valid", "volume", "face_count", "edge_count",
-             "bounding_box", "cae_warnings")
-            if k in cq_info
-        },
-        "step_path": step_path,
-        "cubit_mesh_auto": mesh_info,
-    }, indent=2)
-
-
-# ============================================================
 # Subprocess-isolated dry-run (build123d_try)
 # ============================================================
 
@@ -2032,10 +1947,6 @@ def build123d_to_cubit_hex(script: str,
                            timeout_s: float = 600.0) -> str:
     """End-to-end: build123d script → STEP → `cubit_mesh_auto` (batch-
     validated ladder → winner replayed in a persistent headless session).
-
-    Mirror of `cadquery_to_cubit_hex` for the build123d side. Use this
-    when the user says "make a hex mesh of <build123d shape>" and you
-    want one-call coverage of the whole pipeline.
 
     Args:
         script: build123d script; must leave a Shape-like object in
@@ -2626,7 +2537,7 @@ _WRITING_TOOLS = {
     "build123d_build_plan",
     # Write STEP/preview files and/or spawn a Cubit batch process;
     # no persistent live state is mutated.
-    "build123d_to_cubit_hex", "cadquery_to_cubit_hex",
+    "build123d_to_cubit_hex",
     "preview_shape_in_cubit", "preview_text", "preview_extrude",
     "preview_boolean", "section_along_path", "generate_helix_coil",
     "build123d_heal",

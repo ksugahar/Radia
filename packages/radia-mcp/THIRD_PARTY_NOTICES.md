@@ -65,7 +65,6 @@ the JSON); values are unchanged.
 | radia-mcp | ngsolve | cubit |
 | radia-mcp | netgen-mesher | cubit |
 | radia-mcp | radia | cubit |
-| radia-mcp | cadquery | cadquery |
 | radia-mcp | gmsh | gmsh |
 | radia-mcp | numpy | gmsh |
 | radia-mcp | scipy | gmsh |

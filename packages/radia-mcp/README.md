@@ -213,7 +213,6 @@ For native Gmsh post-processing, follow the single [Gmsh runtime install guide](
 pip install radia-mcp                # MCP guidance; no Radia solver or Cubit runtime required
 pip install radia-mcp[build123d]      # adds build123d itself
 pip install radia-mcp[build123d,cubit] # optional STEP-to-Cubit execution (Windows, Python 3.12)
-pip install radia-mcp[cadquery]       # adds CadQuery (interop with cadquery-mcp)
 pip install radia-mcp[youtube]        # adds youtube-transcript-api (tutorial scrape)
 pip install radia-mcp[radia]          # adds Radia core (radia-coupled servers)
 pip install radia-mcp[full]           # everything above
@@ -299,7 +298,7 @@ shown below for reference; everything else is discoverable via meta.
 | Server | Entry point | Access | Highlights |
 |---|---|---|---|
 | **★ meta** | `radia-mcp-meta` | direct | Cross-server catalog + health/golden gate — RECOMMENDED FIRST CALL |
-| **build123d** | `build123d-mcp` | direct + validation catalog | CAE side only (modeling itself: upstream [pzfreo/build123d-mcp](https://github.com/pzfreo/build123d-mcp)): `build123d_print_check`, `build123d_defeature`, `build123d_heal`, `build123d_build_plan`, `build123d_to_cubit_hex`, `cadquery_to_cubit_hex` |
+| **build123d** | `build123d-mcp` | direct + validation catalog | CAE side only (modeling itself: upstream [pzfreo/build123d-mcp](https://github.com/pzfreo/build123d-mcp)): `build123d_print_check`, `build123d_defeature`, `build123d_heal`, `build123d_build_plan`, `build123d_to_cubit_hex` |
 | **GMSH** | `radia-mcp.gmsh` | direct | `lint_gmsh_script`, `gmsh_audit_summary`, references + examples |
 | **Force** | `force` | direct + validation catalog | Common Motor/MagLev force layer: shared result normalization; static and peak/RMS phasor Lorentz/Maxwell force and torque; virtual work, coenergy and uniform/sampled air-gap torque; method selection, independent-method/action-reaction/lift-weight gates; and validation guidance (numerical tools require the `radia` extra). |
 | **differential-forms** | `differential-forms` | direct | Visual differential geometry for computational EM: intrinsic metric, curvature/holonomy, Cartan moving frames, k-forms, exterior derivative, **Hodge star, Whitney complex, de Rham, tree-cotree, FEEC**, and executable geometry/gauge gates. Distilled from Needham 2021/2026, Bossavit 1998, Whitney 1957, Kameari 2011, Arnold-Falk-Winther 2006, 新しい計算電磁気学 2003, and Codecasa 2010. |
@@ -416,9 +415,8 @@ otherwise cache TTL is 7 days.
 | **build123d** | scripted CAD: modeling through upstream pzfreo/build123d-mcp; radia-mcp adds the CAE side (defeature/heal, print check, CAD-level optimization with `build123d_build_plan`, Gmsh pictures with `build123d_render_png`) |
 | **Cubit** | meshing: hex and hex-led mixed meshes |
 
-FreeCAD and OpenSCAD are not used in the lab. CadQuery scripts go to Cubit
-through `cadquery_to_cubit_hex`; any other shape enters as STEP through
-`cubit_mesh_auto(step_path=...)`.
+FreeCAD and OpenSCAD are not used in the lab. Shapes from other CAD tools
+enter as STEP through `cubit_mesh_auto(step_path=...)`.
 
 ---
 

@@ -233,8 +233,7 @@ suitable large, regular HEX domains. **build123d + Netgen** remains an
 explicitly selected alternative, prototype, or independent validation route;
 it is not a required automatic fallback for Cubit. Shapes from other CAD
 tools (Onshape, OpenSCAD, FreeCAD, ...) enter as STEP through
-`cubit_mesh_auto(step_path=...)`; CadQuery scripts also have
-`cadquery_to_cubit_hex`. There are no other per-tool adapters. Interactive
+`cubit_mesh_auto(step_path=...)`. Interactive
 design and motion checks with mates belong to Onshape; modeling in build123d
 uses the upstream pzfreo/build123d-mcp server.
 

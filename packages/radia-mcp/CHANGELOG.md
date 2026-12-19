@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Remove `cadquery_to_cubit_hex` and the `cadquery` install extra.
+
 - Use nanocct for OCCT operations and require build123d 0.15 or later.
 
 - Rename the Radia NGSolve solver guidance tool to `ams` and update recipes for the current AMS and AMG APIs.

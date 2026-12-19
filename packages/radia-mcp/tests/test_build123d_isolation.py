@@ -1,4 +1,4 @@
-"""build123d/CadQuery user scripts run isolated and report what they produced."""
+"""build123d user scripts run isolated and report what they produced."""
 
 import json
 
