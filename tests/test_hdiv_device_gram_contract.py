@@ -408,7 +408,7 @@ def test_native_guards_bound_components_before_the_degree_sum():
     source = (HDIV / "hdiv_flat_gram.cuh").read_text(encoding="utf-8")
     kernel = source[source.index("__global__ void prepareFlatCharges"):source.index("__global__ void assembleFlatGram")]
     assert kernel.index("q.expo[2]>limit") < kernel.index("q.degree=q.expo[0]+q.expo[1]+q.expo[2]"), "device sums before bounding"
-    validate = source[source.index("void validate()const"):source.index("__device__ inline double flatPow")]
+    validate = source[source.index("void validate()const"):source.index("__device__ inline double flatMonomial")]
     assert "expo[3*a+c]>limit" in validate, "host FlatBlock::validate lacks per-component exponent bounds"
 
 
