@@ -1,3 +1,4 @@
+#include <cstdio>
 // Flat-TET charge Gram compressed on the device by partial-pivot adaptive
 // cross approximation. The host builds only geometric metadata: a cluster
 // tree over the charge host elements (centre plus support radius, longest-axis
@@ -192,6 +193,7 @@ struct AcaLeafState {
     int rowHost,rowHosts,columnHost,columnHosts;std::size_t hostWork;
     std::size_t gramTile;
     bool gramTileReady;
+    unsigned long long rowCycles, scanCycles, searchCycles, fillCycles, tileCycles, scanRows, tileEntries, scanVisits;
 };
 enum AcaStatus:int {acaActive=0,acaConverged=1,acaRankCap=2,acaNonfinite=3,acaDenseSmaller=4};
 constexpr int acaThreads=128;
@@ -328,9 +330,43 @@ template<bool Direct>__device__ inline void acaReadRow(const AcaHostEntry<Direct
     acaHostRow<Direct>(e.d,e.sigma,e.perm[L.row+i],e.hosts,L.columnHost,L.columnHosts,L.column,scratch+L.hostWork,e.hostStride,out);}
 template<bool Direct>__device__ inline void acaReadColumn(const AcaHostEntry<Direct>& e,const AcaLeafState& L,std::size_t j,double* scratch,double* out){
     acaHostRow<Direct>(e.d,e.sigma,e.perm[L.column+j],e.hosts,L.rowHost,L.rowHosts,L.row,scratch+L.hostWork,e.hostStride,out);}
+// Four warps test independent rows of a narrow cached leaf. The original
+// block tree's upper levels add only zeros at these widths. Keep the first
+// violating row in index order, even when later rows in its wave also fail.
+__device__ inline std::size_t acaScanTile(const AcaLeafState& L,const double* scratch,
+                                         double limit,double* sv,std::size_t* si,
+                                         unsigned long long& visited){
+    const unsigned lane=threadIdx.x%32,warp=threadIdx.x/32;
+    const double* U=scratch+L.u;const double* V=scratch+L.v;
+    for(std::size_t first=0;first<L.rows;first+=acaThreads/32){
+        const std::size_t row=first+warp;
+        const bool active=row<L.rows&&scratch[L.used+row]==0.0;
+        double norm2=0.0;
+        if(active&&lane<L.columns){
+            double r=scratch[L.gramTile+row*L.columns+lane];
+            for(int k=0;k<L.rank;++k)r-=U[row+L.rows*k]*V[lane+L.columns*k];
+            norm2=r*r;
+        }
+        for(int shift=16;shift>0;shift/=2)
+            norm2+=__shfl_down_sync(0xffffffffu,norm2,shift);
+        if(lane==0){
+            si[warp]=active&&(!isfinite(norm2)||sqrt(norm2)>limit)?row:acaNone;
+            sv[warp]=active?1.0:0.0;
+        }
+        __syncthreads();
+        std::size_t candidate=acaNone;
+        for(unsigned w=0;w<acaThreads/32;++w){
+            visited+=static_cast<unsigned long long>(sv[w]);
+            if(si[w]<candidate)candidate=si[w];
+        }
+        __syncthreads();
+        if(candidate!=acaNone)return candidate;
+    }
+    return L.rows;
+}
 // Match the CPU ACA residual-row bound. A small update initiates a check;
 // only scanning every unused residual row can certify the approximation.
-template<class Entry>__device__ void acaLeafStep(Entry entry,AcaLeafState& L,double* scratch,double eps,double* sv,std::size_t* si){
+template<class Entry>__device__ void acaLeafStep(Entry entry,AcaLeafState& L,double* scratch,double eps,double* sv,std::size_t* si,bool profile){
     std::size_t i=std::size_t(L.pivotRow);
     const std::size_t k=std::size_t(L.rank),rows=L.rows,columns=L.columns;
     double* U=scratch+L.u;double* V=scratch+L.v;double* R=scratch+L.residual;double* used=scratch+L.used;
@@ -341,7 +377,9 @@ template<class Entry>__device__ void acaLeafStep(Entry entry,AcaLeafState& L,dou
         best=-1.0;
         jstar=acaNone;
         double rowAbs=0.0,row2=0.0;
+        const auto rowStart=profile?clock64():0;
         acaReadRow(entry,L,i,scratch,R);
+        if(profile)L.rowCycles+=clock64()-rowStart;
         for(auto j=std::size_t(threadIdx.x);j<columns;j+=acaThreads){
             const double entryValue=R[j];
             if(!isfinite(entryValue))bad=1;
@@ -352,7 +390,9 @@ template<class Entry>__device__ void acaLeafStep(Entry entry,AcaLeafState& L,dou
             row2+=residual*residual;
             if(fabs(residual)>best){best=fabs(residual);jstar=j;}
         }
+        const auto searchStart=profile?clock64():0;
         acaBlockArgmax(best,jstar,sv,si);
+        if(profile)L.searchCycles+=clock64()-searchStart;
         {double flag=bad;std::size_t ignored=0;acaBlockArgmax(flag,ignored,sv,si);bad=flag>0;}
         {std::size_t ignored=0;acaBlockArgmax(rowAbs,ignored,sv,si);}
         maxAbs=fmax(maxAbs,rowAbs);
@@ -365,14 +405,29 @@ template<class Entry>__device__ void acaLeafStep(Entry entry,AcaLeafState& L,dou
     if(!bad&&(L.verifyResidual||selectedNorm<=rowLimit)){
         // The factors are fixed during this scan. A row above the bound
         // becomes the next pivot and invalidates the previous certificates.
+        const auto scanStart=profile?clock64():0;
+        if(profile)++L.scanVisits;
+        const auto tileStart=profile?clock64():0;
+        const bool hadTile=L.gramTileReady;
         acaPrepareCertificate(entry,L,scratch);
+        if(profile&&!hadTile&&L.gramTileReady){
+            L.tileCycles+=clock64()-tileStart;
+            L.tileEntries+=rows*columns;
+        }
         std::size_t candidate=0;
-        for(;candidate<rows;++candidate){
+        if(L.gramTileReady&&columns<=32){
+            unsigned long long visited=0;
+            candidate=acaScanTile(L,scratch,rowLimit,sv,si,visited);
+            if(profile)L.scanRows+=visited;
+            if(candidate!=rows){i=candidate;readResidual();}
+        }else for(;candidate<rows;++candidate){
             if(used[candidate]!=0.0)continue;
+            if(profile)++L.scanRows;
             i=candidate;
             const double norm=readResidual();
             if(bad||norm>rowLimit)break;
         }
+        if(profile)L.scanCycles+=clock64()-scanStart;
         if(candidate==rows){
             if(threadIdx.x==0){L.status=acaConverged;L.maxAbs=maxAbs;++L.steps;}
             return;
@@ -386,6 +441,7 @@ template<class Entry>__device__ void acaLeafStep(Entry entry,AcaLeafState& L,dou
         if(threadIdx.x==0)L.status=acaRankCap;
         return;
     }
+    const auto fillStart=profile?clock64():0;
     const double pivot=R[jstar];
     double nv2=0,nu2=0,columnAbs=0,nextBest=-1;std::size_t nextRow=acaNone;
     for(auto j=std::size_t(threadIdx.x);j<columns;j+=acaThreads){const double v=R[j]/pivot;V[j+columns*k]=v;nv2+=v*v;}
@@ -396,6 +452,7 @@ template<class Entry>__device__ void acaLeafStep(Entry entry,AcaLeafState& L,dou
         U[r+rows*k]=c;nu2+=c*c;
         if(r!=i&&used[r]==0.0&&fabs(c)>nextBest){nextBest=fabs(c);nextRow=r;}
     }
+    if(profile)L.fillCycles+=clock64()-fillStart;
     nv2=acaBlockSum(nv2,sv);nu2=acaBlockSum(nu2,sv);
     {double flag=bad;std::size_t ignored=0;acaBlockArgmax(flag,ignored,sv,si);bad=flag>0;}
     {std::size_t ignored=0;acaBlockArgmax(columnAbs,ignored,sv,si);}
@@ -425,7 +482,7 @@ template<class Entry>__device__ void acaLeafStep(Entry entry,AcaLeafState& L,dou
 // before any thread enters the next step and reuses the step's work arrays.
 constexpr unsigned acaStepsPerWindow=8;
 template<class Entry>__global__ void acaWindow(Entry entry,AcaLeafState* leaves,double* scratch,double eps,
-                                               unsigned steps,int* progress){
+                                               unsigned steps,int* progress,bool profile=false){
     __shared__ double values[acaThreads];__shared__ std::size_t indices[acaThreads];
     __shared__ AcaLeafState state;
     if(threadIdx.x==0)state=leaves[blockIdx.x];
@@ -435,7 +492,7 @@ template<class Entry>__global__ void acaWindow(Entry entry,AcaLeafState* leaves,
         // Snapshot shared state before thread zero mutates its local copy.
         AcaLeafState local=state;
         __syncthreads();
-        acaLeafStep(entry,local,scratch,eps,values,indices);
+        acaLeafStep(entry,local,scratch,eps,values,indices,profile);
         if(threadIdx.x==0)state=local;
         __syncthreads();
         if(state.status!=acaActive)break;
@@ -644,8 +701,13 @@ class FlatAcaOracle {
     Buffer<int> active;std::size_t statesBytes=0,reportBytes=0,activeCount=0,packBytes=0,peakPackBytes=0;
     // Upload the leaves of one batch, step them to the end and read back their (rank, status) pairs.
     template<class Entry>HostVector<int> runLeaves(const Entry& entry,const HostVector<AcaLeafState>& states,double eps,Buffer<double>& work,std::size_t scratch){
+        const bool profile=std::getenv("RADIA_HDIV_ACA_PROFILE")!=nullptr;
+        const auto transferStart=std::chrono::steady_clock::now();
         check(cudaMemsetAsync(work.data,0,scratch*sizeof(double),stream));
         Buffer<AcaLeafState> deviceStates;deviceStates.upload(states);statesBytes+=checkedProduct(states.size(),sizeof(AcaLeafState));
+        double transferUs=profile?std::chrono::duration<double,std::micro>(
+            std::chrono::steady_clock::now()-transferStart).count():0.0;
+        std::size_t windows=0;
         int running=int(states.size());
         // A step adds rank or retires one row, so rows + cap steps bound every leaf.
         std::size_t bound=0;for(const auto& s:states)bound=std::max(bound,s.rows+std::size_t(s.cap));
@@ -653,8 +715,8 @@ class FlatAcaOracle {
         for(std::size_t step=0;running&&step<bound;){
             const unsigned window=unsigned(std::min<std::size_t>(acaStepsPerWindow,bound-step));
             check(cudaMemsetAsync(active.data,0,2*sizeof(int),stream));
-            acaWindow<Entry><<<unsigned(states.size()),acaThreads,0,stream>>>(entry,deviceStates.data,work.data,eps,window,active.data);
-            check(cudaGetLastError());++launches;
+            acaWindow<Entry><<<unsigned(states.size()),acaThreads,0,stream>>>(entry,deviceStates.data,work.data,eps,window,active.data,profile);
+            check(cudaGetLastError());++launches;++windows;
             int progress[2]{};
             check(cudaMemcpyAsync(progress,active.data,2*sizeof(int),cudaMemcpyDeviceToHost,stream));
             check(cudaStreamSynchronize(stream));
@@ -668,6 +730,22 @@ class FlatAcaOracle {
         HostVector<int> ranks(2*states.size(),0,HostFaultAllocator<int>("aca.report"));
         check(cudaMemcpyAsync(ranks.data(),report.data,ranks.size()*sizeof(int),cudaMemcpyDeviceToHost,stream));check(cudaStreamSynchronize(stream));
         reportBytes+=ranks.size()*sizeof(int);
+        if(profile){
+            HostVector<AcaLeafState> measured(states.size(),AcaLeafState{},HostFaultAllocator<AcaLeafState>("aca.profile"));
+            const auto downloadStart=std::chrono::steady_clock::now();
+            check(cudaMemcpy(measured.data(),deviceStates.data,measured.size()*sizeof(AcaLeafState),cudaMemcpyDeviceToHost));
+            transferUs+=std::chrono::duration<double,std::micro>(
+                std::chrono::steady_clock::now()-downloadStart).count();
+            AcaLeafState total{};
+            for(const auto& s:measured){
+                total.rowCycles+=s.rowCycles;total.scanCycles+=s.scanCycles;total.searchCycles+=s.searchCycles;
+                total.fillCycles+=s.fillCycles;total.tileCycles+=s.tileCycles;
+                total.scanRows+=s.scanRows;total.tileEntries+=s.tileEntries;total.scanVisits+=s.scanVisits;
+            }
+            std::fprintf(stderr,"HDiv ACA profile leaves=%zu windows=%zu scan_visits=%llu scan_rows=%llu tile_entries=%llu row_cycles=%llu scan_cycles=%llu pivot_cycles=%llu fill_cycles=%llu tile_cycles=%llu endpoint_transfer_us=%.1f\n",
+                states.size(),windows,total.scanVisits,total.scanRows,total.tileEntries,total.rowCycles,total.scanCycles,
+                total.searchCycles,total.fillCycles,total.tileCycles,transferUs);
+        }
         return ranks;
     }
     // Keep a converged leaf's factors, or count why it is stored dense. Returns whether it was kept.
