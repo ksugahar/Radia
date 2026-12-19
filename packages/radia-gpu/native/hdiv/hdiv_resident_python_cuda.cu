@@ -821,10 +821,10 @@ public:
         const BoundaryVector<double>& state,const BoundaryVector<double>& slack,const BoundaryVector<double>& rhs,
         double cap,double barrier,const radia_hdiv_python::LinearOptions& options){
         using namespace radia_hmatrix_cuda;
-        if(cone==this)throw std::invalid_argument("Cone and volume tangents require distinct device contexts");
+        const bool sameRule=cone==this;
         std::unique_lock<std::mutex> volumeLock(mutex,std::defer_lock);
         std::unique_lock<std::mutex> coneLock;
-        if(cone){coneLock=std::unique_lock<std::mutex>(cone->mutex,std::defer_lock);std::lock(volumeLock,coneLock);}
+        if(cone&&!sameRule){coneLock=std::unique_lock<std::mutex>(cone->mutex,std::defer_lock);std::lock(volumeLock,coneLock);}
         else volumeLock.lock();
         if(!context||(cone&&!cone->context))throw std::invalid_argument("Material context is closed");
         const auto stream=op.executionStream();
@@ -841,21 +841,23 @@ public:
                 cachedVolumeEpoch=0;
                 cachedConeEpoch=0;
                 const auto volumeEpoch=context->linearize(state).linearizationEpoch;
-                const auto coneEpoch=cone->context->coneAction(state,{},slack,cap,barrier,true).linearizationEpoch;
+                const auto coneEpoch=cone->context->coneAction(state,{},slack,cap,barrier,true,sameRule).linearizationEpoch;
                 cachedState=state;
                 cachedSlack=slack;
                 cachedCone=cone->context.get();
                 cachedCap=cap;
                 cachedBarrier=barrier;
-                cachedVolumeEpoch=volumeEpoch;
+                cachedVolumeEpoch=sameRule?coneEpoch:volumeEpoch;
                 cachedConeEpoch=coneEpoch;
             }
-            coneResult.allocate(mass.n);
+            if(!sameRule)coneResult.allocate(mass.n);
             action=[&](const double* x,double* y,cudaStream_t s){
                 context->applyAssembledTangent(x,y,s,cachedVolumeEpoch);
-                cone->context->applyAssembledTangent(x,coneResult.data,s,cachedConeEpoch);
-                materialSum<<<unsigned((mass.n+255)/256),256,0,s>>>(mass.n,1.,coneResult.data,y);
-                check(cudaGetLastError());
+                if(!sameRule){
+                    cone->context->applyAssembledTangent(x,coneResult.data,s,cachedConeEpoch);
+                    materialSum<<<unsigned((mass.n+255)/256),256,0,s>>>(mass.n,1.,coneResult.data,y);
+                    check(cudaGetLastError());
+                }
             };
         }
         const auto result=solveMaterialOperand(op,mass,rhs,1.,options.tolerance,options.maximumIterations,

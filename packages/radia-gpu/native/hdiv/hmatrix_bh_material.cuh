@@ -280,7 +280,7 @@ public:
         return result;
     }
     MaterialEvaluation coneAction(const BoundaryVector<double>& state,
-        const BoundaryVector<double>& direction, const BoundaryVector<double>& slack,double coneCap,double strength,bool assemble=false)
+        const BoundaryVector<double>& direction, const BoundaryVector<double>& slack,double coneCap,double strength,bool assemble=false,bool addToVolume=false)
     {
         using namespace radia_hmatrix_cuda;
         if (!matrixFree || state.size() != nd || (!direction.empty() && direction.size() != nd)
@@ -334,7 +334,7 @@ public:
             if (!std::isfinite(x)) throw std::runtime_error("Nonfinite device cone tangent action");
         if (assemble) {
             assembledEpoch=0;
-            check(cudaMemset(frozenValues.data,0,frozenValues.size*sizeof(double)));
+            if(!addToVolume)check(cudaMemset(frozenValues.data,0,frozenValues.size*sizeof(double)));
             check(cudaMemset(invalid.data,0,sizeof(int)));
             flat.addFrozenTangent(M,v.data,nullptr,nullptr,weights.data,frozenValues.data,
                                   invalid.data,nullptr,samples.data,coneCap,strength);
@@ -344,7 +344,6 @@ public:
                 throw std::overflow_error("Material state epoch exhausted");
             result.linearizationEpoch=++stateEpoch;
             assembledEpoch=stateEpoch;
-            frozen=true;
         }
         result.ownedDeviceBytes = payloadBound;
         return result;

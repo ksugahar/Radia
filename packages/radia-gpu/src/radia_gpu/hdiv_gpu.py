@@ -38,7 +38,7 @@ def _solve_energy_newton(owner, rhs, initial, tolerance, linear_tolerance, max_i
 
     empty = np.empty(0, dtype=np.float64)
     volume = owner._material
-    cone = owner._cone_factory()
+    cone = volume if owner._cone_factory is None else owner._cone_factory()
     resident = owner._operator
 
     class DeviceCone(_PlanarEnergy):
@@ -141,7 +141,8 @@ def _solve_energy_newton(owner, rhs, initial, tolerance, linear_tolerance, max_i
                                           intermediate_d2h_bytes=energy.bytes_out,
                                           scalar_result_d2h_bytes=energy.scalar_bytes))
     finally:
-        cone.close()
+        if cone is not volume:
+            cone.close()
 
 class PreparedHDivNonlinear:
     """Persistent GPU solve for a checked body mesh and explicit inverse-BH law.
@@ -282,15 +283,15 @@ class PreparedHDivNonlinear:
             self.material_assembly = _checked_material_assembly(self._material.assembly(),
                                                                 setup["evaluation_tables"])
             _require_budget_cover(self.material_assembly, self._material.stats())
-            cone_tables = setup["evaluation_tables"]
+            if not hasattr(self, "_cone_cap"):
+                self._cone_cap = float(native_law["cap"])
+            self._cone_factory = None
             if self.family == "affine-tet" and order == 1:
                 cone_tables = _device_evaluation_tables(path, self.fespace, _hdiv_cuda, curve_order,
                                                         self.family, vertex_rule=True)
-            if not hasattr(self, "_cone_cap"):
-                self._cone_cap = float(native_law["cap"])
-            dofs = self.dofs
-            self._cone_factory = lambda: _hdiv_cuda._ResidentBHMaterial.from_flat_tables(
-                **cone_tables, dofs=dofs, law=native_law, backend="gpu")
+                dofs = self.dofs
+                self._cone_factory = lambda: _hdiv_cuda._ResidentBHMaterial.from_flat_tables(
+                    **cone_tables, dofs=dofs, law=native_law, backend="gpu")
             if lattice_byte_limit is None:
                 self._operator = _hdiv_cuda._ResidentHDiv.from_flat_charges(
                     **self._gram_arguments, dofs=self.dofs, backend="gpu")
