@@ -29,6 +29,7 @@
 #include <cub/device/device_radix_sort.cuh>
 #include <cub/device/device_scan.cuh>
 #include "hmatrix_resident.cuh"
+#include "rad_hdiv_quadrature.h"
 #define RADIA_TYPED_KERNEL __device__
 #define RADIA_TYPED_FIELD rad_hdiv_cuda
 #include "hdiv_typed_host_math.inc"
@@ -40,7 +41,6 @@ constexpr double hexInvFourPi=0.07957747154594766788;
 // CPU HEX_EXPONENTIAL_RULE_MAX_ANISOTROPY_DEFAULT, HEX_AFFINE_EXACT_NEAR_FACTOR and HexDistortedFarFactor().
 constexpr double hexMaxAnisotropy=12.0,hexAffineExactNear=1.0,hexDistortedFar=1.0;
 // CPU HOST_CONE_SINH_MIN_WIDTH and HOST_CONE_SINH_MAX_WIDTH.
-constexpr double hexSinhMinWidth=1e-3,hexSinhMaxWidth=1.0;
 struct HexRule {double x[hexRuleCap],w[hexRuleCap];int n;};
 // One image T = M R(angle): mirror flips, cos/sin of the forward and of the inverse rotation, the
 // folded sign and a nonzero flag when the image rotates. All float64: it crosses H2D as one ledger row.
@@ -318,41 +318,10 @@ __device__ inline bool hexQ2Inverse(const double* nodes,const double* target,dou
 }
 __device__ inline double quadDistance2(const double* nodes,const double* target,const double* uv){
     double X[3];quadMapX(nodes,uv,X);const double dx=X[0]-target[0],dy=X[1]-target[1],dz=X[2]-target[2];return dx*dx+dy*dy+dz*dz;}
-// CPU QuadQ2ClosestReference: coarse grid, then monotone Gauss-Newton with a
-// projected-gradient fallback on the unit square.
-__device__ inline bool quadClosest(const double* nodes,const double* target,double ref[2]){
-    double best=1e300;
-    for(int iv=0;iv<=4;++iv)for(int iu=0;iu<=4;++iu){const double c[2]={0.25*iu,0.25*iv};const double dd=quadDistance2(nodes,target,c);
-        if(isfinite(dd)&&dd<best){best=dd;ref[0]=c[0];ref[1]=c[1];}}
-    if(!(best<1e300))return false;
-    for(int it=0;it<40;++it){double X[3],T[3][2];quadMapT(nodes,ref,X,T);
-        const double res[3]={X[0]-target[0],X[1]-target[1],X[2]-target[2]};
-        const double current=res[0]*res[0]+res[1]*res[1]+res[2]*res[2];
-        const double n00=T[0][0]*T[0][0]+T[1][0]*T[1][0]+T[2][0]*T[2][0],n01=T[0][0]*T[0][1]+T[1][0]*T[1][1]+T[2][0]*T[2][1],
-                     n11=T[0][1]*T[0][1]+T[1][1]*T[1][1]+T[2][1]*T[2][1];
-        const double r0=T[0][0]*res[0]+T[1][0]*res[1]+T[2][0]*res[2],r1=T[0][1]*res[0]+T[1][1]*res[1]+T[2][1]*res[2];
-        const double det=n00*n11-n01*n01;if(!isfinite(det)||det<=1e-30)return false;
-        double d0=(n11*r0-n01*r1)/det,d1=(n00*r1-n01*r0)/det;
-        const bool fixed0=(ref[0]==0.0&&r0>=0.0)||(ref[0]==1.0&&r0<=0.0);
-        const bool fixed1=(ref[1]==0.0&&r1>=0.0)||(ref[1]==1.0&&r1<=0.0);
-        if(fixed0&&fixed1)return true;
-        if(fixed0){d0=0.0;d1=r1/n11;}
-        else if(fixed1){d0=r0/n00;d1=0.0;}
-        bool accepted=false;double alpha=1.0;
-        for(int ls=0;ls<16;++ls,alpha*=0.5){const double trial[2]={hexClamp01(ref[0]-alpha*d0),hexClamp01(ref[1]-alpha*d1)};
-            const double s0=trial[0]-ref[0],s1=trial[1]-ref[1];if(sqrt(s0*s0+s1*s1)<=2e-12)return true;
-            const double td=quadDistance2(nodes,target,trial);
-            if(isfinite(td)&&td<=current+1e-15*fmax(current,1e-30)){ref[0]=trial[0];ref[1]=trial[1];accepted=true;
-                if(current-td<=1e-13*fmax(current,1e-30))return true;break;}}
-        if(!accepted){const double metric=fmax(n00+n11,1e-30);alpha=1.0;
-            for(int ls=0;ls<24;++ls,alpha*=0.5){const double trial[2]={hexClamp01(ref[0]-alpha*r0/metric),hexClamp01(ref[1]-alpha*r1/metric)};
-                const double s0=trial[0]-ref[0],s1=trial[1]-ref[1];if(sqrt(s0*s0+s1*s1)<=2e-12)return true;
-                const double td=quadDistance2(nodes,target,trial);
-                if(isfinite(td)&&td<=current+1e-15*fmax(current,1e-30)){ref[0]=trial[0];ref[1]=trial[1];accepted=true;
-                    if(current-td<=1e-13*fmax(current,1e-30))return true;break;}}}
-        if(!accepted)return true;
-    }
-    return true;
+__device__ inline bool quadClosest(const double* nodes, const double* target, double ref[2]){
+    return rad_hdiv::QuadClosestReference(nodes, target, ref,
+        [](const double* n, const double* u, double* x){quadMapX(n, u, x);},
+        [](const double* n, const double* u, double* x, double t[3][2]){quadMapT(n, u, x, t);});
 }
 // CPU HexQ2ClosestReference: a converged interior inverse is the closest point; otherwise the nearest of the six Q2 faces.
 __device__ inline bool hexQ2Closest(const double* nodes,const double* target,double ref[3]){
@@ -370,18 +339,13 @@ __device__ inline bool hexQ2Closest(const double* nodes,const double* target,dou
     return found;
 }
 // One-sided sinh nodes on [0,1] for a peak of width b at 0; a peak too narrow or too wide takes the plain fine rule.
-__device__ inline void hexSinhOneSided(const HexRule& R,double b,double* x,double* w){
-    if(b>=hexSinhMinWidth&&b<hexSinhMaxWidth){const double mu=0.5*asinh(1.0/b);
-        for(int i=0;i<R.n;++i){const double arg=2.0*mu*R.x[i];x[i]=b*sinh(arg);w[i]=R.w[i]*2.0*b*mu*cosh(arg);}}
-    else for(int i=0;i<R.n;++i){x[i]=R.x[i];w[i]=R.w[i];}
+__device__ inline void hexSinhOneSided(const HexRule& rule, double width, double* x, double* w){
+    rad_hdiv::SinhOneSided(rule.x, rule.w, rule.n, width, x, w);
 }
-// Two-sided sinh nodes for a peak of width b at t0; only a peak wider than the interval takes the coarse plain rule.
-__device__ inline int hexSinhTwoSided(const HexRule& coarse,const HexRule& R,double t0,double b,double* x,double* w){
-    if(b>0.0&&b<hexSinhMaxWidth){const double s0=asinh(t0/b),s1=asinh((1.0-t0)/b),mu=0.5*(s0+s1),eta=0.5*(s0-s1);
-        for(int i=0;i<R.n;++i){const double arg=mu*(2.0*R.x[i]-1.0)-eta;x[i]=t0+b*sinh(arg);w[i]=R.w[i]*2.0*b*mu*cosh(arg);}
-        return R.n;}
-    for(int i=0;i<coarse.n;++i){x[i]=coarse.x[i];w[i]=coarse.w[i];}
-    return coarse.n;
+__device__ inline int hexSinhTwoSided(const HexRule& coarse, const HexRule& fine, double center,
+                                      double width, double* x, double* w){
+    return rad_hdiv::SinhTwoSided(fine.x, fine.w, fine.n, coarse.x, coarse.w, coarse.n,
+                                  center, width, x, w);
 }
 __device__ inline double hexDot(const double* a,const double* b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
 // CPU PhiInnerHexConeFanVec: cones from the reference apex over the complete host, a four-fan polar rule on
@@ -912,8 +876,11 @@ struct HexPrepared {
     static HexRule rule(const HostVector<double>& x,const HostVector<double>& w){
         HexRule r{};r.n=int(x.size());for(int k=0;k<r.n;++k){r.x[k]=x[k];r.w[k]=w[k];}return r;}
     // CPU HexGradedTensorCloud: the C2 smootherstep clusters the 1D near rule at both ends of every axis.
-    static HexRule graded(HexRule r){for(int k=0;k<r.n;++k){const double s=r.x[k];
-            r.x[k]=s*s*s*(10.0-15.0*s+6.0*s*s);r.w[k]*=30.0*s*s*(1.0-s)*(1.0-s);}return r;}
+    static HexRule graded(HexRule rule){
+        for (int k = 0; k < rule.n; ++k)
+            rad_hdiv::GradeQuadratureNode(rule.x[k], rule.w[k], rule.x[k], rule.w[k]);
+        return rule;
+    }
     template<class Record>int flag(cudaStream_t stream,Record& record,const char* payload){int value=0;
         check(cudaMemcpyAsync(&value,invalid.data,sizeof(int),cudaMemcpyDeviceToHost,stream));
         check(cudaStreamSynchronize(stream));record(payload,"D2H",sizeof(int));return value;}
