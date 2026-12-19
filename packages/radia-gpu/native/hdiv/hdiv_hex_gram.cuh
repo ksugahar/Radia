@@ -416,15 +416,6 @@ __device__ inline bool hexCompositeInner(const HexDevice& d,bool self,int s,cons
 // Host-level geometry (CPU constructor): corner mean and corner radius, the
 // affine test of HexAffineInverseForms / QuadAffineInverseForms and, for
 // BDM2, the physical monomial polynomials about the reference-centre image.
-__device__ inline int hexPolyIdx(int ax,int ay,int az){
-    const int deg=ax+ay+az;int idx=0;for(int k=0;k<deg;++k)idx+=(k+1)*(k+2)/2;for(int a=0;a<ax;++a)idx+=deg-a+1;return idx+ay;}
-__device__ inline void hexPolyMulLinear(double* poly,int& deg,const double lin[4],int ncoeff){
-    double tmp[84];for(int i=0;i<84;++i)tmp[i]=0.0;
-    for(int total=0;total<=deg;++total)for(int ax=0;ax<=total;++ax)for(int ay=0;ay<=total-ax;++ay){const int az=total-ax-ay;
-        const double c=poly[hexPolyIdx(ax,ay,az)];if(c==0.0)continue;
-        tmp[hexPolyIdx(ax,ay,az)]+=c*lin[0];tmp[hexPolyIdx(ax+1,ay,az)]+=c*lin[1];tmp[hexPolyIdx(ax,ay+1,az)]+=c*lin[2];tmp[hexPolyIdx(ax,ay,az+1)]+=c*lin[3];}
-    ++deg;for(int i=0;i<ncoeff;++i)poly[i]=tmp[i];
-}
 // Affine test and inverse linear forms of one host (CPU HexAffineInverseForms / QuadAffineInverseForms).
 __device__ inline bool hexAffineForms(const double* nodes, bool cell, double lin[3][4], double& scaleInverse){
     return cell ? radia_hdiv_typed::HexAffineInverseForms(nodes, lin, scaleInverse)
@@ -434,7 +425,7 @@ __device__ inline bool hexAffineForms(const double* nodes, bool cell, double lin
 __device__ inline bool hexMonomialCoeff(const double lin[3][4],double scaleInv,bool cell,const int* e,double* dst){
     const int axes=cell?3:2,ncoeff=cell?84:35;
     double poly[84];for(int i=0;i<84;++i)poly[i]=0.0;poly[0]=1.0;int deg=0;
-    for(int a=0;a<axes;++a)for(int r=0;r<e[a];++r)hexPolyMulLinear(poly,deg,lin[a],ncoeff);
+    for(int a=0;a<axes;++a)for(int r=0;r<e[a];++r)radia_hdiv_typed::HexPolyMulLinear(poly,deg,lin[a],ncoeff);
     bool finite=true;for(int i=0;i<ncoeff;++i){dst[i]=scaleInv*poly[i];finite=finite&&isfinite(dst[i]);}
     return finite;
 }
