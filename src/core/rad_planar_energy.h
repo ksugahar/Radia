@@ -1,13 +1,35 @@
 #ifndef RAD_PLANAR_ENERGY_H
 #define RAD_PLANAR_ENERGY_H
 
-#include <algorithm>
+#include <cfloat>
 #include <cmath>
-#include <limits>
+#include "rad_hdiv_quadrature.h"
+
+#ifdef __CUDACC__
+#define RAD_PLANAR_ENERGY_HD __host__ __device__
+#else
+#define RAD_PLANAR_ENERGY_HD
+#endif
 
 namespace radia_planar_energy {
 
-inline void InverseMaterial(const double* knots, const double* magnetization_knots,
+RAD_PLANAR_ENERGY_HD inline int KnotInterval(const double* knots, int intervals, double value)
+{
+    int first = 0, count = intervals;
+    while (count != 0) {
+        const int step = count / 2;
+        const int middle = first + step;
+        if (!(value < knots[middle])) {
+            first = middle + 1;
+            count -= step + 1;
+        } else {
+            count = step;
+        }
+    }
+    return first - 1;
+}
+
+RAD_PLANAR_ENERGY_HD inline void InverseMaterial(const double* knots, const double* magnetization_knots,
                             int intervals, const double* polynomial,
                             const double* integral, double cap, double x, double y,
                             double* force, double* tensor, double& density)
@@ -15,46 +37,40 @@ inline void InverseMaterial(const double* knots, const double* magnetization_kno
     const double radius = std::hypot(x, y);
     const double maximum = knots[intervals];
     double lower = 0., upper = maximum;
-    double field = maximum * std::min(radius, cap) / cap;
+    double field = maximum * (cap < radius ? cap : radius) / cap;
     int bracket = -1;
-    const auto interval = [&](double h) {
-        return std::min(intervals - 1, static_cast<int>(
-            std::upper_bound(knots, knots + intervals + 1, h) - knots) - 1);
-    };
     if (radius < cap) {
         if (magnetization_knots) {
-            bracket = std::clamp(static_cast<int>(std::upper_bound(
-                magnetization_knots, magnetization_knots + intervals + 1, radius)
-                - magnetization_knots) - 1, 0, intervals - 1);
+            bracket = KnotInterval(magnetization_knots, intervals, radius);
+            if (bracket < 0) bracket = 0;
             lower = knots[bracket];
             upper = knots[bracket+1];
             const double m0 = magnetization_knots[bracket];
             const double m1 = magnetization_knots[bracket+1];
-            field = lower + (upper - lower) * std::clamp((radius - m0) / (m1 - m0), 0., 1.);
+            field = lower + (upper - lower) * rad_hdiv::ClampReference((radius - m0) / (m1 - m0));
         }
         for (int iteration = 0; iteration < 60; ++iteration) {
-            const int i = bracket < 0 ? interval(field) : bracket;
+            const int i = bracket < 0 ? KnotInterval(knots, intervals, field) : bracket;
             const double t = field - knots[i];
             const double* c = polynomial + 4 * i;
             const double error = ((c[0] * t + c[1]) * t + c[2]) * t + c[3] - radius;
-            if (std::abs(error) <= 4 * std::numeric_limits<double>::epsilon() * cap)
+            if (std::fabs(error) <= 4 * DBL_EPSILON * cap)
                 break;
             if (error < 0.) lower = field;
             if (error > 0.) upper = field;
             const double slope = (3 * c[0] * t + 2 * c[1]) * t + c[2];
-            const double next = slope > 0. ? field - error / slope :
-                std::numeric_limits<double>::infinity();
-            field = next >= lower && next <= upper ? next : (lower + upper) * .5;
+            const double next = slope > 0. ? field - error / slope : lower;
+            field = slope > 0. && next >= lower && next <= upper ? next : (lower + upper) * .5;
         }
     } else {
         field = maximum;
     }
-    const int i = interval(field);
+    const int i = KnotInterval(knots, intervals, field);
     const double t = field - knots[i];
     const double* c = polynomial + 4 * i;
     const double slope = (3 * c[0] * t + 2 * c[1]) * t + c[2];
     const double radial = radius >= cap ? 0. :
-        (slope > 0. ? 1. / slope : std::numeric_limits<double>::infinity());
+        (slope > 0. ? 1. / slope : INFINITY);
     const double secant = radius > 0. ? field / radius : radial;
     const double ux = radius > 0. ? x / radius : 0.;
     const double uy = radius > 0. ? y / radius : 0.;
@@ -68,14 +84,14 @@ inline void InverseMaterial(const double* knots, const double* magnetization_kno
     density = field * radius - ((((a[0] * t + a[1]) * t + a[2]) * t + a[3]) * t + a[4]);
 }
 
-inline double ConeSlack(double x, double y, double cap)
+RAD_PLANAR_ENERGY_HD inline double ConeSlack(double x, double y, double cap)
 {
     x /= cap;
     y /= cap;
     return 1. - (x * x + y * y);
 }
 
-inline void Cone(double x, double y, double cap, double slack, double barrier,
+RAD_PLANAR_ENERGY_HD inline void Cone(double x, double y, double cap, double slack, double barrier,
                  double* force, double* tensor, double& density)
 {
     const double diagonal = 2. * (barrier / slack) / (cap * cap);
@@ -91,5 +107,7 @@ inline void Cone(double x, double y, double cap, double slack, double barrier,
 }
 
 } // namespace radia_planar_energy
+
+#undef RAD_PLANAR_ENERGY_HD
 
 #endif
