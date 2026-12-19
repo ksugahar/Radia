@@ -11,6 +11,7 @@
 #include "rad_hdiv_field_evaluator.h"
 #include "rad_hacapk_hdiv.h"
 #include "rad_hdiv_lattice_fft.h"
+#include "rad_hdiv_quadrature.h"
 #include "rad_parallel.h"
 extern "C" {
 #include "../ext/HACApK/cHACApK_cpp.h"
@@ -6183,9 +6184,7 @@ static void HexGradedTensorCloud(const double* nd, bool cell, const std::vector<
     const int n = (int)gl.size();
     std::vector<double> t((size_t)n), w((size_t)n);
     for (int i = 0; i < n; ++i) {
-        const double s = gl[i];
-        t[(size_t)i] = s*s*s*(10.0 - 15.0*s + 6.0*s*s);
-        w[(size_t)i] = gw[i]*30.0*s*s*(1.0-s)*(1.0-s);
+        rad_hdiv::GradeQuadratureNode(gl[i], gw[i], t[i], w[i]);
     }
     const int nq = cell ? n*n*n : n*n;
     out.pts.resize((size_t)nq*3); out.wgeo.resize((size_t)nq); out.xi.resize((size_t)nq*3);
@@ -6334,9 +6333,12 @@ std::vector<double> RadHACApKChargeGram::QuadBlockTyped(int kindT, int hT, int k
     const int n = (int)gl.size(), nz = cellT ? n : 1;
     std::vector<double> t((size_t)n), w((size_t)n), inn((size_t)nS);
     for (int i = 0; i < n; ++i) {
-        const double s = gl[i];
-        t[i] = graded ? s*s*s*(10.0 - 15.0*s + 6.0*s*s) : s;
-        w[i] = graded ? gw[i]*30.0*s*s*(1.0-s)*(1.0-s) : gw[i];
+        if (graded) {
+            rad_hdiv::GradeQuadratureNode(gl[i], gw[i], t[i], w[i]);
+        } else {
+            t[i] = gl[i];
+            w[i] = gw[i];
+        }
     }
     for (int iz = 0; iz < nz; ++iz) for (int iy = 0; iy < n; ++iy) for (int ix = 0; ix < n; ++ix) {
         const double c[3] = {t[ix], t[iy], cellT ? t[iz] : 0.0};
