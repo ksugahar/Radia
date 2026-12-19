@@ -23,10 +23,11 @@ def _solve(fes, source):
 def test_real_antiperiodic_strip():
     from ngsolve.meshes import MakeStructured2DMesh
 
-    mesh = MakeStructured2DMesh(nx=8, ny=6, periodic_x=True)
-    fes = periodic_h1(mesh, antiperiodic=True)
-    assert fes.is_complex is False
-    solution = _solve(fes, 1 - 2 * ng.x)
+    with ng.TaskManager():
+        mesh = MakeStructured2DMesh(nx=8, ny=6, periodic_x=True)
+        fes = periodic_h1(mesh, antiperiodic=True)
+        assert fes.is_complex is False
+        solution = _solve(fes, 1 - 2 * ng.x)
     left = solution(mesh(0, 0.5))
     right = solution(mesh(1, 0.5))
     assert abs(left) > 1e-3
@@ -58,11 +59,12 @@ def test_imported_rotated_seam():
         native, pi / 2, master_boundary="master", slave_boundary="slave", axis_origin=(3, 2),
     )
     assert pairs == 2
-    mesh = ng.Mesh(native)
-    fes = periodic_h1(mesh, order=1, antiperiodic=True)
-    assert fes.is_complex is False
-    assert ng.Compress(fes).ndof == ng.H1(mesh, order=1).ndof - pairs
-    solution = _solve(fes, ng.x - 3 - (ng.y - 2))
+    with ng.TaskManager():
+        mesh = ng.Mesh(native)
+        fes = periodic_h1(mesh, order=1, antiperiodic=True)
+        assert fes.is_complex is False
+        assert ng.Compress(fes).ndof == ng.H1(mesh, order=1).ndof - pairs
+        solution = _solve(fes, ng.x - 3 - (ng.y - 2))
     master = solution(mesh(4.5, 2))
     slave = solution(mesh(3, 3.5))
     assert abs(master) > 1e-3
