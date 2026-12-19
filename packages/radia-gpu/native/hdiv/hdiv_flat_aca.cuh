@@ -187,7 +187,7 @@ inline FlatAcaPartition flatAcaPartition(const FlatBlock& block,const FlatAcaOpt
 // Per-leaf ACA state; offsets index the batch scratch. Norms stay on the device.
 struct AcaLeafState {
     std::size_t row,column,rows,columns,u,v,residual,used;
-    double frobenius2,maxAbs;int rank,status,pivotRow,steps,cap,factorRank,probe;
+    double frobenius2,maxAbs;int rank,status,pivotRow,steps,cap,factorRank,verifyResidual;
     // Host route only: where the leaf's hosts start in the permuted host list, and its work in the batch scratch.
     int rowHost,rowHosts,columnHost,columnHosts;std::size_t hostWork;
 };
@@ -195,8 +195,6 @@ enum AcaStatus:int {acaActive=0,acaConverged=1,acaRankCap=2,acaNonfinite=3,acaDe
 constexpr int acaThreads=128;
 constexpr int acaHostLanes=32,acaHostWarps=acaThreads/acaHostLanes;
 static_assert(acaThreads%acaHostLanes==0);
-// Rows that must agree with the factors before a leaf with a small last term stops.
-constexpr int acaProbes=8;
 constexpr std::size_t acaNone=~std::size_t(0);  // device-safe "no index"
 __device__ inline double acaEntry(const FlatDevice& d,const std::size_t* perm,const double* sigma,std::size_t i,std::size_t j){
     const auto a=perm[i],b=perm[j];return flatEntry(d,a,b)*((1./sigma[a])*(1./sigma[b]));
@@ -214,20 +212,6 @@ __device__ inline void acaBlockArgmax(double& value,std::size_t& index,double* s
             if(o>sv[threadIdx.x]||(o==sv[threadIdx.x]&&oi<si[threadIdx.x])){sv[threadIdx.x]=o;si[threadIdx.x]=oi;}}
         __syncthreads();}
     value=sv[0];index=si[0];__syncthreads();
-}
-// Lowest unused row other than skip, or none.
-__device__ inline std::size_t acaNextRow(const AcaLeafState& L,const double* used,std::size_t skip,double* sv,std::size_t* si){
-    double value=-1;std::size_t index=acaNone;
-    for(auto r=std::size_t(threadIdx.x);r<L.rows;r+=acaThreads)if(r!=skip&&used[r]==0.0){value=0;index=r;break;}
-    acaBlockArgmax(value,index,sv,si);return index;
-}
-// The unused row nearest the evenly spaced target of one probe, or none; the same row in every thread.
-__device__ inline std::size_t acaProbeRow(const AcaLeafState& L,const double* used,std::size_t skip,int probe,double* sv,std::size_t* si){
-    const double target=double(2*probe-1)*double(L.rows)/double(2*acaProbes);
-    double value=-double(L.rows)-1.0;std::size_t index=acaNone;
-    for(auto r=std::size_t(threadIdx.x);r<L.rows;r+=acaThreads){const double distance=fabs(double(r)-target);
-        if(r!=skip&&used[r]==0.0&&-distance>value){value=-distance;index=r;}}
-    acaBlockArgmax(value,index,sv,si);return index;
 }
 // What one ACA step reads: Gram entries of the permuted charges.
 struct AcaGramEntry {FlatDevice d;const std::size_t* perm;const double* sigma;
@@ -320,46 +304,61 @@ template<bool Direct>__device__ inline void acaReadRow(const AcaHostEntry<Direct
     acaHostRow<Direct>(e.d,e.sigma,e.perm[L.row+i],e.hosts,L.columnHost,L.columnHosts,L.column,scratch+L.hostWork,e.hostStride,out);}
 template<bool Direct>__device__ inline void acaReadColumn(const AcaHostEntry<Direct>& e,const AcaLeafState& L,std::size_t j,double* scratch,double* out){
     acaHostRow<Direct>(e.d,e.sigma,e.perm[L.column+j],e.hosts,L.rowHost,L.rowHosts,L.row,scratch+L.hostWork,e.hostStride,out);}
-// One ACA step for every active leaf of the batch (one block per leaf). A
-// negligible pivot row is marked used and the next unused row is tried; the
-// leaf converges by row exhaustion only after every row was tried. A small last
-// term does not stop a leaf by itself: where clusters are symmetric, singular
-// pairs come nearly equal and that term misses the next one. Probe rows must then
-// agree with the factors, the mean row of the remainder at eps; the first that
-// does not becomes the next pivot, or sends a leaf at its rank cap dense. These
-// rows are samples: passing them is evidence, not a bound on the whole leaf.
+// Match the CPU ACA residual-row bound. A small update initiates a check;
+// only scanning every unused residual row can certify the approximation.
 template<class Entry>__device__ void acaLeafStep(Entry entry,AcaLeafState& L,double* scratch,double eps,double* sv,std::size_t* si){
-    const std::size_t i=std::size_t(L.pivotRow),k=std::size_t(L.rank),rows=L.rows,columns=L.columns;
+    std::size_t i=std::size_t(L.pivotRow);
+    const std::size_t k=std::size_t(L.rank),rows=L.rows,columns=L.columns;
     double* U=scratch+L.u;double* V=scratch+L.v;double* R=scratch+L.residual;double* used=scratch+L.used;
-    double best=-1,rowAbs=0;std::size_t jstar=acaNone;int bad=0;
-    acaReadRow(entry,L,i,scratch,R);
-    for(auto j=std::size_t(threadIdx.x);j<columns;j+=acaThreads){
-        const double e=R[j];if(!isfinite(e))bad=1;rowAbs=fmax(rowAbs,fabs(e));
-        double r=e;for(std::size_t l=0;l<k;++l)r-=U[i+rows*l]*V[j+columns*l];
-        R[j]=r;if(fabs(r)>best){best=fabs(r);jstar=j;}
-    }
-    acaBlockArgmax(best,jstar,sv,si);
-    {double flag=bad;std::size_t ignored=0;acaBlockArgmax(flag,ignored,sv,si);bad=flag>0;}
-    {std::size_t ignored=0;acaBlockArgmax(rowAbs,ignored,sv,si);}
-    const double maxAbs=fmax(L.maxAbs,rowAbs);
-    if(bad||!isfinite(best)){if(threadIdx.x==0){L.status=acaNonfinite;}return;}
-    if(L.probe>0){
-        double row2=0;for(auto j=std::size_t(threadIdx.x);j<columns;j+=acaThreads)row2+=R[j]*R[j];
-        row2=acaBlockSum(row2,sv);
-        if(row2<=eps*eps*L.frobenius2/double(rows)){
-            const auto next=acaProbeRow(L,used,i,L.probe-1,sv,si);
-            if(threadIdx.x==0){used[i]=1.0;L.maxAbs=maxAbs;++L.steps;
-                if(L.probe==1||next==acaNone)L.status=acaConverged;else{--L.probe;L.pivotRow=int(next);}
-            }
+    double best, maxAbs=L.maxAbs;
+    std::size_t jstar;
+    int bad=0;
+    auto readResidual = [&] {
+        best=-1.0;
+        jstar=acaNone;
+        double rowAbs=0.0,row2=0.0;
+        acaReadRow(entry,L,i,scratch,R);
+        for(auto j=std::size_t(threadIdx.x);j<columns;j+=acaThreads){
+            const double entryValue=R[j];
+            if(!isfinite(entryValue))bad=1;
+            rowAbs=fmax(rowAbs,fabs(entryValue));
+            double residual=entryValue;
+            for(std::size_t l=0;l<k;++l)residual-=U[i+rows*l]*V[j+columns*l];
+            R[j]=residual;
+            row2+=residual*residual;
+            if(fabs(residual)>best){best=fabs(residual);jstar=j;}
+        }
+        acaBlockArgmax(best,jstar,sv,si);
+        {double flag=bad;std::size_t ignored=0;acaBlockArgmax(flag,ignored,sv,si);bad=flag>0;}
+        {std::size_t ignored=0;acaBlockArgmax(rowAbs,ignored,sv,si);}
+        maxAbs=fmax(maxAbs,rowAbs);
+        const double norm=sqrt(acaBlockSum(row2,sv));
+        if(!isfinite(norm))bad=1;
+        return norm;
+    };
+    const double rowLimit=eps*sqrt(L.frobenius2)/sqrt(double(rows));
+    const double selectedNorm=readResidual();
+    if(!bad&&(L.verifyResidual||selectedNorm<=rowLimit)){
+        // The factors are fixed during this scan. A row above the bound
+        // becomes the next pivot and invalidates the previous certificates.
+        std::size_t candidate=0;
+        for(;candidate<rows;++candidate){
+            if(used[candidate]!=0.0)continue;
+            i=candidate;
+            const double norm=readResidual();
+            if(bad||norm>rowLimit)break;
+        }
+        if(candidate==rows){
+            if(threadIdx.x==0){L.status=acaConverged;L.maxAbs=maxAbs;++L.steps;}
             return;
         }
-        if(L.rank>=L.cap){if(threadIdx.x==0){used[i]=1.0;L.maxAbs=maxAbs;++L.steps;L.status=acaRankCap;}return;}
     }
-    if(!(best>1e-15*maxAbs)){
-        const auto next=acaNextRow(L,used,i,sv,si);
-        if(threadIdx.x==0){used[i]=1.0;L.maxAbs=maxAbs;++L.steps;
-            if(next==acaNone)L.status=acaConverged;else{L.pivotRow=int(next);}
-            }
+    if(bad||!isfinite(best)){
+        if(threadIdx.x==0)L.status=acaNonfinite;
+        return;
+    }
+    if(L.rank>=L.cap||!(best>0.0)){
+        if(threadIdx.x==0)L.status=acaRankCap;
         return;
     }
     const double pivot=R[jstar];
@@ -383,19 +382,18 @@ template<class Entry>__device__ void acaLeafStep(Entry entry,AcaLeafState& L,dou
         for(auto j=std::size_t(threadIdx.x);j<columns;j+=acaThreads)vv+=V[j+columns*l]*V[j+columns*k];
         cross+=acaBlockSum(uu,sv)*acaBlockSum(vv,sv);}
     const double term=nu2*nv2,frobenius2=L.frobenius2+2*cross+term;
-    const bool settled=sqrt(term)<=eps*sqrt(frobenius2);
-    const auto probeRow=settled?acaProbeRow(L,used,i,acaProbes,sv,si):acaNone;
+    const bool verifyResidual=sqrt(term)<eps*sqrt(frobenius2);
     if(threadIdx.x==0){
         used[i]=1.0;L.maxAbs=fmax(maxAbs,columnAbs);L.rank=int(k+1);++L.steps;L.frobenius2=frobenius2;
         if(bad||!isfinite(term)||!isfinite(frobenius2)||!(frobenius2>0))L.status=acaNonfinite;
         else if(std::size_t(L.rank)==(rows<columns?rows:columns))L.status=acaConverged;
-        else if(settled&&probeRow==acaNone)L.status=acaConverged;
-        else if(settled){L.probe=acaProbes;L.pivotRow=int(probeRow);}
-        else if(L.rank>=L.cap)L.status=acaRankCap;
         else if(nextRow==acaNone)L.status=acaConverged;
         // Factors of this rank already take as much as the dense leaf, and the rank only grows.
         else if(std::size_t(L.rank)*(rows+columns)>=rows*columns)L.status=acaDenseSmaller;
-        else{L.probe=0;L.pivotRow=int(nextRow);}
+        else{
+            L.verifyResidual=verifyResidual||L.rank>=L.cap;
+            L.pivotRow=int(nextRow);
+        }
     }
 }
 // Each CTA advances its own leaf. A uniform CTA barrier publishes the state
