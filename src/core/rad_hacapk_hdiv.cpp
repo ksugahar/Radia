@@ -6244,17 +6244,9 @@ void RadHACApKChargeGram::PhiInnerHexTensorVec(
     const HexFarRule& source = m_hexInnerRules[rule_index];
     if (source.n_local != (int)srcG.size())
         throw std::logic_error("mapped HEX source-rule local charge count changed");
-    for (int q = 0; q < source.np; ++q) {
-        const double dx = p[0]-source.x[(size_t)3*q];
-        const double dy = p[1]-source.x[(size_t)3*q + 1];
-        const double dz = p[2]-source.x[(size_t)3*q + 2];
-        const double radius = std::sqrt(dx*dx + dy*dy + dz*dz);
-        if (radius < 1e-300) continue;
-        const double weight = source.w[q]/radius;
-        const double* values = &source.values[(size_t)q*source.n_local];
-        for (int local = 0; local < source.n_local; ++local)
-            inn[local] += weight*values[local];
-    }
+    radia_hdiv_typed::HexSourceRulePotential(p, source.x.data(), source.w.data(),
+        source.np, source.n_local,
+        [&](int point, int local){ return source.values[(size_t)point*source.n_local + local]; }, inn);
 }
 
 void RadHACApKChargeGram::PhiInnerHexRadialHostVec(

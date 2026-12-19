@@ -8,6 +8,23 @@
 #include "rad_hdiv_quadrature.h"
 
 namespace radia_hdiv_typed {
+template<class Density>
+RADIA_TYPED_KERNEL inline void HexSourceRulePotential(
+    const double* target, const double* source, const double* weights,
+    int points, int charges, Density density, double* potential)
+{
+    for (int q = 0; q < points; ++q) {
+        const double dx = target[0] - source[3*q];
+        const double dy = target[1] - source[3*q + 1];
+        const double dz = target[2] - source[3*q + 2];
+        const double radius = std::sqrt(dx*dx + dy*dy + dz*dz);
+        if (radius < 1e-300) continue;
+        const double weight = weights[q]/radius;
+        for (int local = 0; local < charges; ++local)
+            potential[local] += weight*density(q, local);
+    }
+}
+
 RADIA_TYPED_KERNEL inline int HexPolyIdx(int ax, int ay, int az)
 {
     const int deg = ax + ay + az;
