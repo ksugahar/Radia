@@ -288,8 +288,9 @@ class PreparedHDivNonlinear:
                                                         self.family, vertex_rule=True)
             if not hasattr(self, "_cone_cap"):
                 self._cone_cap = float(native_law["cap"])
+            dofs = self.dofs
             self._cone_factory = lambda: _hdiv_cuda._ResidentBHMaterial.from_flat_tables(
-                **cone_tables, dofs=self.dofs, law=native_law, backend="gpu")
+                **cone_tables, dofs=dofs, law=native_law, backend="gpu")
             if lattice_byte_limit is None:
                 self._operator = _hdiv_cuda._ResidentHDiv.from_flat_charges(
                     **self._gram_arguments, dofs=self.dofs, backend="gpu")
@@ -433,6 +434,7 @@ class PreparedHDivNonlinear:
             finally:
                 if self._operator is not None:
                     self._operator.close()
+                self._cone_factory = None
                 self._closed = True
 
     def __enter__(self):
