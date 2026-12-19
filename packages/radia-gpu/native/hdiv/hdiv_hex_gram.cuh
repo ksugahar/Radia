@@ -426,32 +426,9 @@ __device__ inline void hexPolyMulLinear(double* poly,int& deg,const double lin[4
     ++deg;for(int i=0;i<ncoeff;++i)poly[i]=tmp[i];
 }
 // Affine test and inverse linear forms of one host (CPU HexAffineInverseForms / QuadAffineInverseForms).
-__device__ inline bool hexAffineForms(const double* nd,bool cell,double lin[3][4],double& scaleInv){
-    bool ok=false;
-    if(cell){const double* o=nd;const double* px=nd+6;const double* py=nd+18;const double* pz=nd+54;double A[3][3];
-        for(int k=0;k<3;++k){A[k][0]=px[k]-o[k];A[k][1]=py[k]-o[k];A[k][2]=pz[k]-o[k];}
-        const double det=A[0][0]*(A[1][1]*A[2][2]-A[1][2]*A[2][1])-A[0][1]*(A[1][0]*A[2][2]-A[1][2]*A[2][0])+A[0][2]*(A[1][0]*A[2][1]-A[1][1]*A[2][0]);
-        double scale=0.0;for(int j=0;j<3;++j){double n2=0.0;for(int k=0;k<3;++k)n2+=A[k][j]*A[k][j];scale=fmax(scale,sqrt(n2));}
-        ok=!(fabs(det)<1e-300||scale<1e-300);const double tol=1e-10*scale+1e-12;
-        for(int iz=0;iz<3&&ok;++iz)for(int iy=0;iy<3&&ok;++iy)for(int ix=0;ix<3&&ok;++ix){const double* p=nd+3*(ix+3*iy+9*iz);double e2=0.0;
-            for(int k=0;k<3;++k){const double v=p[k]-(o[k]+0.5*ix*A[k][0]+0.5*iy*A[k][1]+0.5*iz*A[k][2]);e2+=v*v;}ok=sqrt(e2)<=tol;}
-        if(ok){const double id=1.0/det;double B[3][3];
-            B[0][0]=(A[1][1]*A[2][2]-A[1][2]*A[2][1])*id;B[0][1]=-(A[0][1]*A[2][2]-A[0][2]*A[2][1])*id;B[0][2]=(A[0][1]*A[1][2]-A[0][2]*A[1][1])*id;
-            B[1][0]=-(A[1][0]*A[2][2]-A[1][2]*A[2][0])*id;B[1][1]=(A[0][0]*A[2][2]-A[0][2]*A[2][0])*id;B[1][2]=-(A[0][0]*A[1][2]-A[0][2]*A[1][0])*id;
-            B[2][0]=(A[1][0]*A[2][1]-A[1][1]*A[2][0])*id;B[2][1]=-(A[0][0]*A[2][1]-A[0][1]*A[2][0])*id;B[2][2]=(A[0][0]*A[1][1]-A[0][1]*A[1][0])*id;
-            for(int q=0;q<3;++q){lin[q][0]=-(B[q][0]*o[0]+B[q][1]*o[1]+B[q][2]*o[2]);lin[q][1]=B[q][0];lin[q][2]=B[q][1];lin[q][3]=B[q][2];}
-            scaleInv=1.0/fabs(det);}}
-    else{const double* o=nd;const double* pu=nd+6;const double* pv=nd+18;double a[3],b[3];
-        for(int k=0;k<3;++k){a[k]=pu[k]-o[k];b[k]=pv[k]-o[k];}
-        const double aa=a[0]*a[0]+a[1]*a[1]+a[2]*a[2],ab=a[0]*b[0]+a[1]*b[1]+a[2]*b[2],bb=b[0]*b[0]+b[1]*b[1]+b[2]*b[2],det=aa*bb-ab*ab;
-        ok=det>1e-300;const double tol=1e-10*fmax(sqrt(aa),sqrt(bb))+1e-12;
-        for(int j=0;j<3&&ok;++j)for(int i=0;i<3&&ok;++i){const double* q=nd+3*(i+3*j);double e2=0.0;
-            for(int k=0;k<3;++k){const double v=q[k]-(o[k]+0.5*i*a[k]+0.5*j*b[k]);e2+=v*v;}ok=e2<=tol*tol;}
-        if(ok){const double i00=bb/det,i01=-ab/det,i11=aa/det;
-            for(int k=0;k<3;++k){lin[0][k+1]=i00*a[k]+i01*b[k];lin[1][k+1]=i01*a[k]+i11*b[k];}
-            lin[0][0]=-(lin[0][1]*o[0]+lin[0][2]*o[1]+lin[0][3]*o[2]);lin[1][0]=-(lin[1][1]*o[0]+lin[1][2]*o[1]+lin[1][3]*o[2]);
-            scaleInv=1.0/sqrt(det);}}
-    return ok;
+__device__ inline bool hexAffineForms(const double* nodes, bool cell, double lin[3][4], double& scaleInverse){
+    return cell ? radia_hdiv_typed::HexAffineInverseForms(nodes, lin, scaleInverse)
+                : radia_hdiv_typed::QuadAffineInverseForms(nodes, lin, scaleInverse);
 }
 // Physical polynomial of one reference monomial about the host centre.
 __device__ inline bool hexMonomialCoeff(const double lin[3][4],double scaleInv,bool cell,const int* e,double* dst){
