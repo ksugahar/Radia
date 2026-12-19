@@ -1,6 +1,50 @@
 // Shared arithmetic instantiated with production CPU potentials in host controls
 // and the same production device potentials in CUDA. No quadrature selection.
 namespace radia_hdiv_p1_diagonal {
+RADIA_P1_KERNEL inline bool exactCornerTouch(const double* a, int na, const double* b, int nb)
+{
+    for (int i = 0; i < na; ++i)
+        for (int j = 0; j < nb; ++j)
+            if (a[3*i] == b[3*j] && a[3*i+1] == b[3*j+1] && a[3*i+2] == b[3*j+2])
+                return true;
+    return false;
+}
+
+RADIA_P1_KERNEL inline bool curvedCornerTouch(const int* a, int na, const int* b, int nb)
+{
+    int shared = 0;
+    for (int i = 0; i < na; ++i)
+        for (int j = 0; j < nb; ++j)
+            if (a[i] == b[j]) { ++shared; break; }
+    return shared >= 2 || (shared == 1 && (na == 3 || nb == 3));
+}
+
+template<bool Inclusive, class Map>
+RADIA_P1_KERNEL inline bool mappedCornerTouch(
+    const double* target, int nt, const double* source, int ns, double gap, int required, Map map)
+{
+    int shared = 0;
+    for (int j = 0; j < ns; ++j) {
+        double mapped[3];
+        map(source + 3*j, mapped);
+        for (int i = 0; i < nt; ++i) {
+            const double dx = mapped[0] - target[3*i];
+            const double dy = mapped[1] - target[3*i+1];
+            const double dz = mapped[2] - target[3*i+2];
+            const double squared = dx*dx + dy*dy + dz*dz;
+            if (Inclusive ? squared <= gap*gap : squared < gap*gap) {
+                if (++shared == required) return true;
+                break;
+            }
+        }
+    }
+    return false;
+}
+
+constexpr double p1ImageGapFraction = 1e-4;
+constexpr double curvedImageGapFraction = 1e-9;
+
+
 RADIA_P1_KERNEL inline double affinePolynomialPotential(
     bool cell, int deg, const double* vertices, const double* center, double A,
     const double* B, const double* C, const double* p)

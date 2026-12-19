@@ -2094,14 +2094,7 @@ bool RadHACApKChargeGram::CurvedHostsTouch(int kindA, int hostA, int kindB, int 
                               : &m_faceVertices[(size_t)3*hostB];
     const int na = kindA == 0 ? 4 : 3;
     const int nb = kindB == 0 ? 4 : 3;
-    int shared = 0;
-    for (int i = 0; i < na; ++i)
-        for (int j = 0; j < nb; ++j)
-            if (a[i] == b[j]) { ++shared; break; }
-    // A cell-cell vertex-only intersection is a zero-dimensional singular set in the 3-D double integral
-    // and the high-order direct product rule resolves it efficiently.  Keep Duffy whenever a boundary-face
-    // charge participates: its lower-dimensional support makes a vertex singularity more visible in H.
-    return shared >= 2 || (shared == 1 && (kindA == 1 || kindB == 1));
+    return radia_hdiv_p1_diagonal::curvedCornerTouch(a, na, b, nb);
 }
 
 void RadHACApKChargeGram::PrecomputeCurvedTouchBlocks()
@@ -2812,13 +2805,6 @@ double RadHACApKChargeGram::PhiAt(int src, const double p[3]) const
     return rad_hdiv::TriPotential(V, p);
 }
 
-namespace {
-// Separation, relative to the summed host sizes, below which a mapped source
-// vertex counts as touching a target vertex and the image pair takes the
-// graded rule.
-constexpr double kP1ImageGapFraction=1e-4;
-}
-
 bool RadHACApKChargeGram::P1TouchHosts(int kindT,int hostT,int kindS,int hostS,int img) const
 {
     if (!m_highorder || m_curved || m_hexmode || m_wedgemode || m_polyCombo) return false;
@@ -2836,26 +2822,14 @@ bool RadHACApKChargeGram::P1TouchHosts(int kindT,int hostT,int kindS,int hostS,i
     for(int c:sc)if(!eligible(c))return false;
     const double* a=kindT==0?&m_cellV[(size_t)hostT*12]:&m_faceV[(size_t)hostT*9];
     const double* b=kindS==0?&m_cellV[(size_t)hostS*12]:&m_faceV[(size_t)hostS*9];
-    if (img==0) {
-        for(int i=0;i<(kindT?3:4);++i)for(int j=0;j<(kindS?3:4);++j)
-            if(a[3*i]==b[3*j] && a[3*i+1]==b[3*j+1] && a[3*i+2]==b[3*j+2])return true;
-        return false;
-    }
-    // Image pair (target, T(source)) takes the graded rule whenever a mapped
-    // source vertex lies within the gap bound of a target vertex: exact
-    // coincidence (a plane vertex reflected onto itself, a sector vertex onto
-    // its partner) and near coincidence alike.  The endpoint-graded rule stays
-    // accurate for a nearby source vertex, so a plane vertex moving off its
-    // plane keeps one continuous rule instead of a switch at roundoff level.
-    const double gap=kP1ImageGapFraction*(m_size[tc[0]]+m_size[sc[0]]);
-    for(int j=0;j<(kindS?3:4);++j){
-        double corner[3];ImageApplyVector(img,b+3*j,corner);
-        for(int i=0;i<(kindT?3:4);++i){
-            const double dx=corner[0]-a[3*i],dy=corner[1]-a[3*i+1],dz=corner[2]-a[3*i+2];
-            if(dx*dx+dy*dy+dz*dz<gap*gap)return true;
-        }
-    }
-    return false;
+    const int nt = kindT ? 3 : 4;
+    const int ns = kindS ? 3 : 4;
+    if (img == 0)
+        return radia_hdiv_p1_diagonal::exactCornerTouch(a, nt, b, ns);
+    // Nearby mapped vertices retain the graded rule across an image plane.
+    const double gap = radia_hdiv_p1_diagonal::p1ImageGapFraction * (m_size[tc[0]] + m_size[sc[0]]);
+    return radia_hdiv_p1_diagonal::mappedCornerTouch<false>(a, nt, b, ns, gap, 1,
+        [&](const double* in, double* out) { ImageApplyVector(img, in, out); });
 }
 
 namespace {
@@ -3098,34 +3072,20 @@ bool RadHACApKChargeGram::ImageHostsTouch(int kindT, int hostT, int kindS, int h
     if (tc.empty() || sc.empty()) return false;              // an empty host has no block to integrate
     // Corner vertices of a high-order host: the first 4 (tet) / 3 (tri) P2 nodes when curved, else the
     // affine corners.  P2 node order puts the corners first (rad_hdiv P2TetShape / P2TriShape).
-    auto corners = [&](int kind, int host, double c[4][3]) -> int {
-        const int n = (kind == 0) ? 4 : 3;
-        const double* s = m_curved
+    auto corners = [&](int kind, int host) {
+        return m_curved
             ? ((kind == 0) ? &m_cellNodes[(size_t)host*30] : &m_faceNodes[(size_t)host*18])
             : ((kind == 0) ? &m_cellV[(size_t)host*12] : &m_faceV[(size_t)host*9]);
-        for (int i = 0; i < n; ++i)
-            for (int k = 0; k < 3; ++k) c[i][k] = s[3*i + k];
-        return n;
     };
-    double cT[4][3], cS[4][3];
-    const int nT = corners(kindT, hostT, cT);
-    const int nS = corners(kindS, hostS, cS);
+    const int nT = kindT == 0 ? 4 : 3;
+    const int nS = kindS == 0 ? 4 : 3;
     // Mesh vertices that coincide after the transform do so to roundoff (a plane vertex reflects onto
     // itself exactly; a periodic sector vertex onto its identified partner), while distinct vertices are a
     // whole element apart -- a tolerance far below the host size separates the two cases.
-    const double tol = 1e-9 * (m_size[tc[0]] + m_size[sc[0]]);
-    int shared = 0;
-    for (int j = 0; j < nS; ++j) {
-        double image_corner[3];
-        ImageApplyVector(img, cS[j], image_corner);          // T applied to a POSITION (linear, no offset)
-        for (int i = 0; i < nT; ++i) {
-            const double dx = image_corner[0] - cT[i][0];
-            const double dy = image_corner[1] - cT[i][1];
-            const double dz = image_corner[2] - cT[i][2];
-            if (dx*dx + dy*dy + dz*dz <= tol*tol) { ++shared; break; }
-        }
-    }
-    return shared >= 2 || (shared == 1 && (kindT == 1 || kindS == 1));
+    const double tol = radia_hdiv_p1_diagonal::curvedImageGapFraction * (m_size[tc[0]] + m_size[sc[0]]);
+    return radia_hdiv_p1_diagonal::mappedCornerTouch<true>(corners(kindT, hostT), nT, corners(kindS, hostS), nS,
+        tol, kindT == 1 || kindS == 1 ? 1 : 2,
+        [&](const double* in, double* out) { ImageApplyVector(img, in, out); });
 }
 
 double RadHACApKChargeGram::QuadDotFar(int tgt, int src) const
