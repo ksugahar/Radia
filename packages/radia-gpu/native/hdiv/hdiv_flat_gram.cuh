@@ -251,14 +251,11 @@ __device__ inline double flatQuadDotFar(const FlatDevice& d,std::size_t target,s
 // and share a vertex with bitwise-equal coordinates (self pairs included).
 __device__ inline bool flatP1Touch(const FlatDevice& d,const FlatCharge& a,const FlatCharge& b){
     if((a.kind==0?d.cellNonP1:d.faceNonP1)[a.host]||(b.kind==0?d.cellNonP1:d.faceNonP1)[b.host])return false;
-    for(int i=0;i<(a.kind?3:4);++i)for(int j=0;j<(b.kind?3:4);++j)
-        if(a.vertices[3*i]==b.vertices[3*j]&&a.vertices[3*i+1]==b.vertices[3*j+1]&&a.vertices[3*i+2]==b.vertices[3*j+2])return true;
-    return false;
+    return radia_hdiv_p1_diagonal::exactCornerTouch(a.vertices, a.kind ? 3 : 4, b.vertices, b.kind ? 3 : 4);
 }
 // CPU CurvedHostsTouch: two shared mesh vertices, or one when a face is involved.
 __device__ inline bool curvedHostsTouch(const FlatCharge& a,const FlatCharge& b){
-    int shared=0;for(int i=0;i<(a.kind?3:4);++i)for(int j=0;j<(b.kind?3:4);++j)if(a.numbers[i]==b.numbers[j]){++shared;break;}
-    return shared>=2||(shared==1&&(a.kind||b.kind));
+    return radia_hdiv_p1_diagonal::curvedCornerTouch(a.numbers, a.kind ? 3 : 4, b.numbers, b.kind ? 3 : 4);
 }
 // Target outer rule against the singularity-resolving curved Duffy potential of the source host.
 __device__ inline double curvedDuffyDot(const FlatDevice& d,std::size_t target,std::size_t source){
@@ -326,11 +323,10 @@ __device__ inline bool flatImageFar(const FlatDevice& d,const FlatCharge& a,cons
 // CPU P1TouchHosts with an image: graded when a mapped source vertex lies within the gap bound of a target vertex.
 __device__ inline int flatP1TouchImage(const FlatDevice& d,const FlatCharge& t,const FlatCharge& s,const HexImage& m){
     if((t.kind==0?d.cellNonP1:d.faceNonP1)[t.host]||(s.kind==0?d.cellNonP1:d.faceNonP1)[s.host])return 0;
-    const double gap=1e-4*(t.size+s.size);
-    for(int j=0;j<(s.kind?3:4);++j){double q[3];hexImageVector(m,s.vertices+3*j,q);
-        for(int i=0;i<(t.kind?3:4);++i){const double dx=q[0]-t.vertices[3*i],dy=q[1]-t.vertices[3*i+1],dz=q[2]-t.vertices[3*i+2];
-            if(dx*dx+dy*dy+dz*dz<gap*gap)return 1;}}
-    return 0;
+    const double gap = radia_hdiv_p1_diagonal::p1ImageGapFraction * (t.size + s.size);
+    return radia_hdiv_p1_diagonal::mappedCornerTouch<false>(
+        t.vertices, t.kind ? 3 : 4, s.vertices, s.kind ? 3 : 4, gap, 1,
+        [&](const double* in, double* out) { hexImageVector(m, in, out); });
 }
 // CPU QuadDotRefl: the graded entry of the target vertices mapped by T^-1, else the analytic potential at its mapped rule.
 __device__ inline double flatDirectedImage(const FlatDevice& d,std::size_t target,std::size_t source,const HexImage& m){
@@ -345,11 +341,10 @@ __device__ inline double flatDirectedImage(const FlatDevice& d,std::size_t targe
 }
 // CPU ImageHostsTouch: two mapped corners coincide, or one when a face is involved.
 __device__ inline bool curvedImageTouch(const FlatCharge& t,const FlatCharge& s,const HexImage& m){
-    const double tol=1e-9*(t.size+s.size);int shared=0;
-    for(int j=0;j<(s.kind?3:4);++j){double q[3];hexImageVector(m,s.vertices+3*j,q);
-        for(int i=0;i<(t.kind?3:4);++i){const double dx=q[0]-t.vertices[3*i],dy=q[1]-t.vertices[3*i+1],dz=q[2]-t.vertices[3*i+2];
-            if(dx*dx+dy*dy+dz*dz<=tol*tol){++shared;break;}}}
-    return shared>=2||(shared==1&&(t.kind||s.kind));
+    const double tol = radia_hdiv_p1_diagonal::curvedImageGapFraction * (t.size + s.size);
+    return radia_hdiv_p1_diagonal::mappedCornerTouch<true>(
+        t.vertices, t.kind ? 3 : 4, s.vertices, s.kind ? 3 : 4, tol, t.kind || s.kind ? 1 : 2,
+        [&](const double* in, double* out) { hexImageVector(m, in, out); });
 }
 // CPU QuadBlockHOTetImage on curved hosts: the Duffy potential of the source at the target's mapped points when the
 // image touches, else the high tensor product.
