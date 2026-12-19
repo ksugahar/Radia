@@ -207,6 +207,8 @@ user's window.
 
 ## Install
 
+Requires the Python MCP SDK mcp>=2.4.0,<3.
+
 For native Gmsh post-processing, follow the single [Gmsh runtime install guide](docs/operations/gmsh-development-runtime.md). Gmsh version requirements live in the package extras.
 
 ```bash

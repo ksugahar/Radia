@@ -18,7 +18,7 @@ authors = [{name = "Kengo Sugahara"}]
 # Core servers import without Radia, Cubit, MKL or a native build.
 # Optional execution backends are installed only for their selected workflows.
 dependencies = [
-    "mcp>=1.21.1,<3",
+    "mcp>=2.4.0,<3",
 ]
 
 [project.optional-dependencies]

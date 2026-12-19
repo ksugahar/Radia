@@ -16,7 +16,7 @@ except ModuleNotFoundError:  # pragma: no cover - Python 3.10
 
 
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]
-SDK_REQUIREMENT = "mcp>=1.21.1,<3"
+SDK_REQUIREMENT = "mcp>=2.4.0,<3"
 
 
 def test_mcp_sdk_dependency_declares_supported_floor():
@@ -129,7 +129,7 @@ def test_sdk_server_imports_are_centralized():
 
     root = Path(__file__).resolve().parents[1] / "src" / "radia_mcp"
     boundary = root / "common" / "mcp_sdk.py"
-    prefixes = ("mcp.server.fastmcp", "mcp.server.mcpserver")
+    prefix = "mcp.server"
     violations = []
     for path in root.rglob("*.py"):
         if path == boundary:
@@ -143,6 +143,6 @@ def test_sdk_server_imports_are_centralized():
                 modules = [alias.name for alias in node.names]
             else:
                 continue
-            if any(module.startswith(prefixes) for module in modules):
+            if any(module == prefix or module.startswith(f"{prefix}.") for module in modules):
                 violations.append(f"{path.relative_to(root)}:{node.lineno}")
     assert not violations, violations

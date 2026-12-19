@@ -58,7 +58,7 @@ jobs:
           $python = Join-Path $venv 'Scripts/python.exe'
           $pins = @(& $python -c "import pathlib,tomllib; d=tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8')); print(*[x.split(';')[0].strip() for x in d['project']['dependencies'] if x.startswith(('ngsolve-radia==','netgen-mesher-radia=='))],sep='\n')")
           if ($LASTEXITCODE -ne 0 -or $pins.Count -ne 2) { throw 'Expected exact FE contract pins' }
-          & $python -m pip install @pins pytest build setuptools wheel numpy scipy h5py "mcp>=1.21.1,<2"
+          & $python -m pip install @pins pytest build setuptools wheel numpy scipy h5py "mcp>=2.4.0,<3"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           (Join-Path $venv 'Scripts') | Out-File $env:GITHUB_PATH -Append -Encoding utf8
       - name: Run MATLAB ownership and toolbox contracts without GPU

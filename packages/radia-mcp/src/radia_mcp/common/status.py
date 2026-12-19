@@ -196,11 +196,11 @@ def _runtime_provenance(subpackage: str) -> dict:
     return result
 
 
-def _introspect_fastmcp_tools(mcp) -> list[str]:
-    """Best-effort: list tool names registered on a MCPServer instance.
+def _introspect_mcp_tools(mcp) -> list[str]:
+    """Best-effort: list tool names registered on an MCPServer instance.
 
     MCPServer keeps tools in an internal registry; the exact attribute
-    name varies by version. Falls back to None if introspection fails.
+    name varies by version. Returns an empty list if introspection fails.
     """
     manager = tool_manager(mcp)
     if manager is not None:
@@ -208,7 +208,7 @@ def _introspect_fastmcp_tools(mcp) -> list[str]:
         if isinstance(tools, dict):
             return list(tools.keys())
 
-    # Try the common attribute names across mcp 1.0+ versions
+    # Check alternate tool registries exposed by server adapters.
     for attr in ("_tools", "tools", "_tool_registry"):
         if hasattr(mcp, attr):
             obj = getattr(mcp, attr)
@@ -270,7 +270,7 @@ def register_status_tool(
             subpackage=subpackage,
             related_servers=related_servers,
             optional_deps=optional_deps,
-            mcp_tools=_introspect_fastmcp_tools(mcp),
+            mcp_tools=_introspect_mcp_tools(mcp),
             audit_command=audit_command,
             tool_groups=list(getattr(mcp, "_radia_tool_groups", ())),
         )

@@ -1,11 +1,6 @@
-"""MCP SDK boundary for the supported upstream majors.
-
-When every lab runtime that installs radia-mcp is on MCP 2.x, delete the
-1.x transition branch and raise the dependency floor to 2.
-"""
+"""Boundary for the MCP 2.x SDK."""
 
 import base64
-from importlib.metadata import version
 import json
 import logging
 
@@ -15,19 +10,11 @@ from mcp.server.lowlevel.server import NotificationOptions
 from mcp.server.stdio import stdio_server
 from mcp.types import ToolAnnotations
 
-_MCP_MAJOR = int(version("mcp").split(".", 1)[0])
-
-if _MCP_MAJOR >= 2:
-    from mcp.shared.exceptions import MCPError
-    from mcp.server.mcpserver import Context, MCPServer
-    from mcp.server.mcpserver.exceptions import ToolError
-    from mcp.server.mcpserver.tools.base import Tool
-    from mcp.server.mcpserver.utilities.func_metadata import func_metadata
-else:  # mcp1-transition
-    from mcp.server.fastmcp import Context, FastMCP as MCPServer  # mcp1-transition
-    from mcp.server.fastmcp.exceptions import ToolError  # mcp1-transition
-    from mcp.server.fastmcp.tools.base import Tool  # mcp1-transition
-    from mcp.server.fastmcp.utilities.func_metadata import func_metadata  # mcp1-transition
+from mcp.shared.exceptions import MCPError
+from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.mcpserver.tools.base import Tool
+from mcp.server.mcpserver.utilities.func_metadata import func_metadata
 
 
 class ToolInputError(ToolError, ValueError):
@@ -36,8 +23,6 @@ class ToolInputError(ToolError, ValueError):
 
 def preserve_prompt_field_error(server, prompt_name: str, field: str):
     """Keep a known prompt argument refusal without exposing prompt crashes."""
-    if _MCP_MAJOR < 2:  # mcp1-transition
-        return  # mcp1-transition
 
     from pydantic import ValidationError
 
@@ -73,22 +58,10 @@ def tool_manager(server):
 def lowlevel_server(server):
     if isinstance(server, Server):
         return server
-    if _MCP_MAJOR >= 2:
-        return getattr(server, "_lowlevel_server", None)
-    return getattr(server, "_mcp_server", None)  # mcp1-transition
+    return getattr(server, "_lowlevel_server", None)
 
 
 def pack_server(pack, name, **options):
-    if _MCP_MAJOR < 2:  # mcp1-transition
-        server = Server(name, **options)  # mcp1-transition
-        server.list_tools()(pack.list_tools)  # mcp1-transition
-        server.call_tool()(pack.call_tool)  # mcp1-transition
-        server.list_prompts()(pack.list_prompts)  # mcp1-transition
-        server.get_prompt()(pack.get_prompt)  # mcp1-transition
-        server.list_resources()(pack.list_resources)  # mcp1-transition
-        server.read_resource()(pack.read_resource)  # mcp1-transition
-        return server  # mcp1-transition
-
     async def list_tools(ctx, params):
         return types.ListToolsResult(tools=await pack.list_tools())
 
@@ -148,15 +121,6 @@ def pack_server(pack, name, **options):
 
 
 def capture_request_sessions(server, capture):
-    if _MCP_MAJOR < 2:  # mcp1-transition
-        for request_type, handler in tuple(server.request_handlers.items()):  # mcp1-transition
-            async def capture_request(request, previous=handler):  # mcp1-transition
-                capture(server.request_context.session)  # mcp1-transition
-                return await previous(request)  # mcp1-transition
-
-            server.request_handlers[request_type] = capture_request  # mcp1-transition
-        return  # mcp1-transition
-
     for method, entry in tuple(server._request_handlers.items()):
         async def capture_request(ctx, params, previous=entry.handler):
             capture(ctx.session._connection)

@@ -7,7 +7,7 @@ crystallized as its own package.
 
 ## [Unreleased]
 
-- Support MCP SDK 2.x alongside MCP SDK 1.x during the transition.
+- Require MCP SDK 2.4.0 or newer within the 2.x series.
 
 - Add the ModelIR OpenUSD schema and Python helpers with the optional `modelir` extra.
 
