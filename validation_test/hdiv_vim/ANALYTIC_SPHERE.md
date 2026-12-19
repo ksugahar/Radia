@@ -28,3 +28,23 @@ and $(1.5,1.5,1.5)$. Compare total exterior B by the maximum pointwise
 relative vector error and the ratio of RMS vector error to RMS reference
 magnitude. Compare interior magnetization by the volume RMS vector error
 divided by $|M|$, integrated over the numerical domain.
+
+## Discretizations
+
+The body-fitted route uses one tetrahedral mesh per maximum element size and
+curves that mesh to order 2 after completing its order-1 geometry cases.
+Both geometry versions use HDiv orders 1 and 2.
+
+The mapped route uses a core cube of half-width $a=1/2$ and six structured
+shell blocks. For a point $x$ in a shell block let $r$ be its signed
+face-normal coordinate, taken positive toward the outer face. Put
+$q=x/r$ and $t=(r-a)/(1-a)$. The map is
+$[a(1-t)+t/\|q\|_2]q$, with the identity map in the core. The adjacent shell
+blocks agree on the shared faces, and the dominant coordinate defining $r$
+is fixed within each shell block. Flat geometry uses mapped vertices.
+Quadratic geometry also maps the Netgen second-order nodes and advertises
+order 2 to the production HDiv Piola transformation.
+
+The nonlinear solver receives a sampled table of the analytic law, with
+2048 logarithmically spaced positive H samples from 0.01 to $10^7$ A/m,
+plus the origin. The scalar oracle uses the continuous expression.
