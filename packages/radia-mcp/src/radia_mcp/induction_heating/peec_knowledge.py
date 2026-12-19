@@ -513,11 +513,50 @@ Non-obvious features:
 IH_PEEC_BEM_SIBC += SOLVER_CAPACITY
 
 
+def _fin_volume_guidance() -> str:
+    try:
+        from radia.fin_volume import _FIN_VOLUME_RANGE as limits
+    except ImportError:
+        # Standalone MCP installs and older Radia wheels use the published values.
+        limits = {2: (0.657, 6.403), 3: (1.350, 21.952)}
+
+    rows = "\n".join(
+        f"| {layers} | {first:.3f} | {interior:.3f} |"
+        for layers, (first, interior) in sorted(limits.items())
+    )
+    return f"""
+## Swept fin-volume STEP PEEC
+
+SolveFinVolume and its PRIMA sweep support exponent 2 only. Every requested
+frequency must meet both upper limits for its layer count (δ is skin depth).
+
+| Layers | Smallest first radial step / δ | Largest interior radial step / δ |
+| --- | ---: | ---: |
+{rows}
+
+Both entry points raise ValueError outside the range. Energy and residual gates
+still apply after the range check.
+
+The provisional 5% absolute resistance-error target was calibrated on one
+geometry at two frequencies. No tested configuration met 2%. Four layers are
+excluded because negative modes remain. Current entry points refuse the
+historical six-layer profile. Absolute workpiece heating accuracy remains
+unqualified.
+
+On one Windows CPU, two layers took about 298 s per frequency. Three layers
+took about 463 s for the first frequency and about 246 s for the next frequency
+with assembly reuse. Prefer two layers when the requested frequency meets
+both limits. The high-frequency end may require three layers.
+
+See `docs/induction_heating/FIN_PEEC_PRIMA_REPRODUCE.md`.
+"""
+
+
 def get_ih_peec_documentation(topic: str = "all") -> str:
     """Return IH PEEC route documentation by topic."""
     topics = {
         "routes": IH_PEEC_ROUTES,
-        "bem_sibc": IH_PEEC_BEM_SIBC,
+        "bem_sibc": IH_PEEC_BEM_SIBC + _fin_volume_guidance(),
     }
     topic = topic.lower().strip()
     if topic == "all":

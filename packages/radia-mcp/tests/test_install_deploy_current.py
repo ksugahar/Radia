@@ -30,7 +30,10 @@ def test_install_deploy_topics_match_current_machine_roles():
     assert "only editable" in roles["build host"]
     assert "windows-2022" in roles["hosted Windows CI"]
     assert "verified wheels only" in roles["designated wheel runtime"]
-    assert "outside CI" in roles["lab GB200 partition"]
+    assert "outside CI" in roles["Wisteria-A (A100)"]
+    assert "16 CPU cores on the same Wisteria-A (A100) node" in INSTALL_DEPLOY
+    assert "with the same input in the same job" in INSTALL_DEPLOY
+    assert "toolchain is confirmed at first use" in INSTALL_DEPLOY
     for retired in (r"\bLAB\b", "md" + "x", "hi" + "bino", "on-demand GPU worker"):
         assert not re.search(retired, INSTALL_DEPLOY), retired
     assert "impact-selected" in ci_compute
@@ -61,7 +64,10 @@ def test_build_release_manual_matches_current_pipeline():
     assert "`linux-cpu-wheel.yml`" in text
     release = text.split("## Release Checklist", 1)[1].split("## Wheel Build Details", 1)[0]
     assert "run_adopted_validation=true" in release
-    assert "Windows" in release and "manylinux x86_64" in release and "workstation-GPU CPU/GPU agreement" in release and "no GB200 gate" in release
+    assert "Windows" in release and "manylinux x86_64" in release
+    assert "CPU/GPU agreement on the build-host workstation GPU" in release
+    assert "passes at the GPU package SHA" in release
+    assert "Wisteria-A (A100) runs provide optional release evidence" in release
     assert "exclude CUDA" in release
     assert "CUDA MEX build is paused" in text
     assert "mkl>=2026,<2027" in text
@@ -130,9 +136,14 @@ def test_release_workflow_does_not_restore_coupled_mcp_policy():
     solver = get_install_deploy_documentation("release")
     assert "Hosted Windows and manylinux x86_64 CPU wheels" in solver
     assert "Release radia-gpu separately after radia" in solver
-    assert "workstation GPU" in solver
-    for text in (solver, RELEASE_WORKFLOW):
-        assert "passing GB200 run" not in text
+    assert "agreement on the build-host workstation GPU at its own SHA" in solver
+    assert "16 CPU cores on the same" in RELEASE_WORKFLOW
+    assert "with the same input in the same job" in RELEASE_WORKFLOW
+    assert "toolchain is confirmed at first use" in RELEASE_WORKFLOW
+    assert "Wisteria-A (A100) runs provide optional release evidence" in RELEASE_WORKFLOW
+    assert "Wisteria-A (A100) runs provide optional release evidence" in solver
+    for text in (INSTALL_DEPLOY, RADIA_BUILD_AND_RELEASE, RELEASE_WORKFLOW):
+        assert "gb200" not in text.casefold()
         assert "compute capability 7.5 to 12.0 plus PTX" in RELEASE_WORKFLOW
     assert "Release radia-simulink (CPU) after radia" in solver
     assert "after radia-gpu" not in solver
