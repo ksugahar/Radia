@@ -219,7 +219,7 @@ jobs:
           # step that needs it -- which is how 4.95.86..4.95.89 spent four
           # release tags discovering `pytest`, then `build`, then `wheel` one
           # at a time. Fail here instead, before the tag is worth anything.
-          & $ciPython -c "import build, wheel, pytest, twine, h5py, OCP; print('isolated env imports OK')"
+          & $ciPython -c "import build, wheel, pytest, twine, h5py, nanocct; print('isolated env imports OK')"
           if ($LASTEXITCODE -ne 0) {
             Write-Host "::error::Isolated CI environment is missing a dependency listed above."
             exit $LASTEXITCODE

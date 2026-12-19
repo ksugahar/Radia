@@ -244,7 +244,7 @@ def _find_lateral_surface(solid):
     # direction.  Doing this here makes ``_find_lateral_surface`` a
     # complete precondition for Path 1 -- no try/except downstream.
     candidate = candidates[0][1]
-    from OCP.BRep import BRep_Tool
+    from nanocct.BRep import BRep_Tool
     surface = BRep_Tool.Surface_s(candidate.wrapped)
     if not (bool(surface.IsUClosed()) or bool(surface.IsVClosed())):
         return None
@@ -272,8 +272,8 @@ def _sample_lateral_surface_uv(face, n_stations: int, n_peri: int):
         (n_stations, n_peri, 3) array of 3D points in CAD raw units.
         ``pts[i, k]`` is the position of filament k at station i.
     """
-    from OCP.BRep import BRep_Tool
-    from OCP.BRepTools import BRepTools
+    from nanocct.BRep import BRep_Tool
+    from nanocct.BRepTools import BRepTools
 
     surface = BRep_Tool.Surface_s(face.wrapped)
     u_min, u_max, v_min, v_max = BRepTools.UVBounds_s(face.wrapped)
@@ -446,7 +446,7 @@ def _detect_lead_bars_cad(solid, median_radius_cad: float):
         Empty list if no qualifying lead bars are present.
     """
     from radia._b3d_shim import GeomType
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from nanocct.BRepAdaptor import BRepAdaptor_Surface
 
     cyl_faces = [f for f in solid.faces() if f.geom_type == GeomType.CYLINDER]
     leads = []
@@ -783,7 +783,7 @@ def _filaments_from_circle_edges_per_station(solid,
     consistent-radius circle edges.
     """
     from radia._b3d_shim import GeomType
-    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    from nanocct.BRepAdaptor import BRepAdaptor_Curve
 
     circles = [e for e in solid.edges() if e.geom_type == GeomType.CIRCLE]
     if len(circles) < 5:
@@ -1016,7 +1016,7 @@ def _collect_circle_edge_centers(solid):
         median_radius_cad: float in raw CAD units
     """
     from radia._b3d_shim import GeomType
-    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    from nanocct.BRepAdaptor import BRepAdaptor_Curve
 
     circles = [e for e in solid.edges() if e.geom_type == GeomType.CIRCLE]
     if len(circles) < 5:
@@ -1640,12 +1640,12 @@ def _centerline_from_revolution_sweep(solid, n_segments: int,
     """
     from radia._b3d_shim import GeomType
     try:
-        from OCP.BRepAdaptor import BRepAdaptor_Surface
-        from OCP.GeomAbs import (GeomAbs_Torus, GeomAbs_Cylinder,
+        from nanocct.BRepAdaptor import BRepAdaptor_Surface
+        from nanocct.GeomAbs import (GeomAbs_Torus, GeomAbs_Cylinder,
                                   GeomAbs_Cone, GeomAbs_SurfaceOfRevolution)
     except ImportError as exc:
         raise ValueError(
-            f"OCP not available for revolution surface extraction: {exc}")
+            f"nanocct not available for revolution surface extraction: {exc}")
 
     axis_loc = None
     axis_dir = None
@@ -1662,7 +1662,7 @@ def _centerline_from_revolution_sweep(solid, n_segments: int,
             surf = ad.Cone()
         elif t == GeomAbs_SurfaceOfRevolution:
             surf = ad  # SurfaceOfRevolution exposes Axis() directly via
-            # the adaptor in OCP; fall back gracefully
+            # the adaptor in nanocct; fall back gracefully
         else:
             continue
 
@@ -2293,9 +2293,9 @@ def _check_centerline_near_solid_surface(solid, path_m, wire_radius_m,
         sample_count: number of points to sub-sample for the OCC
             distance query.  Default 20.
     """
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
-    from OCP.gp import gp_Pnt
+    from nanocct.BRepExtrema import BRepExtrema_DistShapeShape
+    from nanocct.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
+    from nanocct.gp import gp_Pnt
 
     path = np.asarray(path_m, dtype=float)
     n_pts = len(path)
@@ -3014,7 +3014,7 @@ def _bd_face_to_start_hint(face, cad_units_per_meter: float = 1.0):
 
 
 def _bd_shape_to_netgen_solid(bd_shape):
-    """Convert a build123d Shape (pythonocc-core TopoDS_Shape) to a
+    """Convert a build123d Shape (nanocct TopoDS_Shape) to a
     netgen.occ Solid by serializing through a BRep file (lossless).
 
     XCAF labels / colors on bd_shape are lost in this step, but that is
@@ -3122,7 +3122,7 @@ def ExportStepWithLabels(items, path: str, schema: str = "AP214IS"):
     build123d's own `export_step` drops Compound-child labels in the
     current release (only the top-level Compound label survives; see
     2026-04-20 tests).  This helper bypasses the build123d writer and
-    uses pythonocc-core (OCP) XCAF directly, producing STEP files with
+    uses nanocct XCAF directly, producing STEP files with
     one `PRODUCT('<label>', ...)` entity per labeled sub-shape — the
     same form FreeCAD emits via Import.export, and the form the rest of
     Radia's label-detection pipeline expects.
@@ -3139,22 +3139,22 @@ def ExportStepWithLabels(items, path: str, schema: str = "AP214IS"):
         path: Output STEP file path.
         schema: STEP schema, default "AP214IS" (same as FreeCAD default).
 
-    Side-effect: writes `path`. Raises `RuntimeError` if the OCP writer
+    Side-effect: writes `path`. Raises `RuntimeError` if the nanocct writer
     does not return success.
     """
     try:
-        from OCP.TDocStd import TDocStd_Document
-        from OCP.TCollection import TCollection_ExtendedString
-        from OCP.XCAFApp import XCAFApp_Application
-        from OCP.XCAFDoc import XCAFDoc_DocumentTool
-        from OCP.TDataStd import TDataStd_Name
-        from OCP.STEPCAFControl import STEPCAFControl_Writer
-        from OCP.STEPControl import STEPControl_AsIs
-        from OCP.Interface import Interface_Static
-        from OCP.IFSelect import IFSelect_RetDone
+        from nanocct.TDocStd import TDocStd_Document
+        from nanocct.TCollection import TCollection_ExtendedString
+        from nanocct.XCAFApp import XCAFApp_Application
+        from nanocct.XCAFDoc import XCAFDoc_DocumentTool
+        from nanocct.TDataStd import TDataStd_Name
+        from nanocct.STEPCAFControl import STEPCAFControl_Writer
+        from nanocct.STEPControl import STEPControl_AsIs
+        from nanocct.Interface import Interface_Static
+        from nanocct.IFSelect import IFSelect_RetDone
     except ImportError as exc:
         raise RuntimeError(
-            "ExportStepWithLabels requires build123d (pythonocc-core)"
+            "ExportStepWithLabels requires build123d with nanocct"
         ) from exc
 
     doc = TDocStd_Document(TCollection_ExtendedString("radia-coil"))
@@ -3188,7 +3188,7 @@ def _start_hint_from_step_labels(step_path: str,
                                   port_label_prefix: str = "peec_port"):
     """Return start_hint from XCAF labels in STEP, or None if unavailable.
 
-    netgen.occ does not read XCAF labels. We use build123d (pythonocc-core)
+    netgen.occ does not read XCAF labels. We use build123d with nanocct
     only if it is installed. Any failure (missing package, no labels,
     unexpected topology) silently returns None so the caller can fall
     through to bbox auto-detect.
@@ -4061,17 +4061,17 @@ def _section_solid_at_plane(solid, point_xyz, normal_xyz):
     cross-section, or None if the section failed / produced multiple
     or no closed wires.
 
-    Uses OCP BRepAlgoAPI_Section + BRepBuilderAPI_MakeWire +
+    Uses nanocct BRepAlgoAPI_Section + BRepBuilderAPI_MakeWire +
     BRepBuilderAPI_MakeFace.  Phase C-heavy helper (2026-05-02).
     """
     try:
-        from OCP.BRepAlgoAPI import BRepAlgoAPI_Section
-        from OCP.gp import gp_Pln, gp_Pnt, gp_Dir
-        from OCP.BRepBuilderAPI import (
+        from nanocct.BRepAlgoAPI import BRepAlgoAPI_Section
+        from nanocct.gp import gp_Pln, gp_Pnt, gp_Dir
+        from nanocct.BRepBuilderAPI import (
             BRepBuilderAPI_MakeWire, BRepBuilderAPI_MakeFace,
         )
-        from OCP.TopExp import TopExp_Explorer
-        from OCP.TopAbs import TopAbs_EDGE
+        from nanocct.TopExp import TopExp_Explorer
+        from nanocct.TopAbs import TopAbs_EDGE
         from radia._b3d_shim import _topods_cast
         from radia._b3d_shim import Face
     except ImportError:
@@ -4111,19 +4111,15 @@ def _section_solid_at_plane(solid, point_xyz, normal_xyz):
     # locus.  We pick the wire whose centroid is closest to the
     # query point, NOT the largest wire (which was the previous bug).
     try:
-        from OCP.ShapeAnalysis import ShapeAnalysis_FreeBounds
-        try:
-            from OCP.TopTools import TopTools_HSequenceOfShape
-        except ImportError:
-            from OCP.collections import HSequence_TopoDS_Shape as TopTools_HSequenceOfShape
-        from OCP.GProp import GProp_GProps
-        from OCP.BRepGProp import BRepGProp
-        edge_seq = TopTools_HSequenceOfShape()
+        from nanocct.ShapeAnalysis import ShapeAnalysis_FreeBounds
+        from nanocct.NCollection import NCollection_HSequence__TopoDS_Shape
+        from nanocct.GProp import GProp_GProps
+        from nanocct.BRepGProp import BRepGProp
+        edge_seq = NCollection_HSequence__TopoDS_Shape()
         for e in edges:
             edge_seq.Append(e)
-        wires_seq = TopTools_HSequenceOfShape()
-        ShapeAnalysis_FreeBounds.ConnectEdgesToWires_s(
-            edge_seq, 1e-6, False, wires_seq)
+        wires_seq = ShapeAnalysis_FreeBounds.ConnectEdgesToWires_s(
+            edge_seq, 1e-6, False)
         if wires_seq.Length() < 1:
             return None
 

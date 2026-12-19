@@ -86,7 +86,7 @@ def _material_depth_reaches(solid, face, depth: float) -> bool:
     """True if the solid's material extends at least ``depth`` along
     the INWARD normal from the face centroid.
 
-    Centroid and normal are computed directly through OCP
+    Centroid and normal are computed directly through nanocct
     (``BRepGProp.SurfaceProperties`` + the surface normal at the UV
     midpoint, orientation-corrected) rather than through the
     duck-typed Face wrappers: the real build123d ``Face.center()``
@@ -99,14 +99,14 @@ def _material_depth_reaches(solid, face, depth: float) -> bool:
     orientation quirks).  Returns False when neither or both probes
     are inside (degenerate).
     """
-    from OCP.BRep import BRep_Tool
-    from OCP.BRepClass3d import BRepClass3d_SolidClassifier
-    from OCP.BRepGProp import BRepGProp
-    from OCP.BRepTools import BRepTools
-    from OCP.GProp import GProp_GProps
-    from OCP.GeomLProp import GeomLProp_SLProps
-    from OCP.TopAbs import TopAbs_IN, TopAbs_REVERSED
-    from OCP.gp import gp_Pnt
+    from nanocct.BRep import BRep_Tool
+    from nanocct.BRepClass3d import BRepClass3d_SolidClassifier
+    from nanocct.BRepGProp import BRepGProp
+    from nanocct.BRepTools import BRepTools
+    from nanocct.GProp import GProp_GProps
+    from nanocct.GeomLProp import GeomLProp_SLProps
+    from nanocct.TopAbs import TopAbs_IN, TopAbs_REVERSED
+    from nanocct.gp import gp_Pnt
 
     fw = face.wrapped
     props = GProp_GProps()
@@ -153,8 +153,8 @@ def _face_centroid(face) -> np.ndarray:
     :func:`_material_depth_reaches`), so the cap angles that decide the
     spine direction are taken from the GProp centroid instead.
     """
-    from OCP.BRepGProp import BRepGProp
-    from OCP.GProp import GProp_GProps
+    from nanocct.BRepGProp import BRepGProp
+    from nanocct.GProp import GProp_GProps
 
     props = GProp_GProps()
     BRepGProp.SurfaceProperties_s(face.wrapped, props)
@@ -177,8 +177,8 @@ def _lateral_azimuths(solid, caps, n_uv: int = 5) -> np.ndarray:
     contributes a few points outside its trim.  That only blurs the
     azimuth histogram slightly; the caller decides on a clear majority.
     """
-    from OCP.BRep import BRep_Tool
-    from OCP.BRepTools import BRepTools
+    from nanocct.BRep import BRep_Tool
+    from nanocct.BRepTools import BRepTools
 
     cap_shapes = [cap.wrapped for cap in caps]
     azimuths = []

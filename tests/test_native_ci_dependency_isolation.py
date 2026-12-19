@@ -49,4 +49,4 @@ def test_release_numerical_contracts_have_the_step_cad_extra():
     script = dependency_step()
     assert "['optional-dependencies']['build123d']" in script
     assert "& $ciPython -m pip install @cadPins" in script
-    assert ", OCP;" in script
+    assert ", nanocct;" in script

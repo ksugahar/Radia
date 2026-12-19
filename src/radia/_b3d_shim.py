@@ -1,18 +1,18 @@
-"""build123d-compatible API shim built directly on pythonocc (OCP).
+"""build123d-compatible API shim built directly on nanocct.
 
 Why this module exists
 ======================
 build123d's ``__init__.py`` unconditionally imports ``objects_curve``
 which does ``import sympy`` for the ``TangentArc`` class.  That single
 import pulls in 419 sympy submodules and costs 5-8 s on a cold Python
-process.  build123d also wraps every OCP ``gp_Pnt`` / ``TopoDS_*`` in
+process.  build123d also wraps every nanocct ``gp_Pnt`` / ``TopoDS_*`` in
 its own ``Vector`` / ``Face`` / ``Edge`` Python class, which adds ~10 s
 of Vector iteration overhead on the PEEC pipeline.
 
 The PEEC pipeline only uses ~14 names from build123d (Vector, Plane,
 import_step, section, GeomType, Compound, Solid/Face/Edge/Wire
 accessors, BBox, PositionMode, export_brep).  Re-implementing those
-14 names directly against OCP (which build123d itself wraps) skips
+14 names directly against nanocct (which build123d itself wraps) skips
 both the sympy import and the Vector wrapper layer, dropping the
 ``FilamentsFromSTEP`` cold-run cost from ~22 s to ~6 s on the
 3-turn pancake sample.
@@ -44,8 +44,7 @@ meters via ``cad_units_per_meter``.
 
 Reference
 ---------
-* OCP API: ``C:/Program Files/Python312/Lib/site-packages/OCP/`` (pythonocc-core 7.8.1.1)
-* build123d source (for API parity): ``C:/Program Files/Python312/Lib/site-packages/build123d/``
+See the nanocct and build123d API references.
 """
 from __future__ import annotations
 
@@ -53,9 +52,9 @@ from dataclasses import dataclass
 from enum import Enum, IntEnum
 from typing import List, Optional, Tuple
 
-# OCP imports are deferred to function/method bodies so that
+# nanocct imports are deferred to function/method bodies so that
 # ``import radia._b3d_shim`` itself stays under 0.1 s.  Importing all
-# of OCP at module level adds ~0.6 s.  See coil_from_cad.py top-of-
+# of nanocct at module level adds ~0.6 s.  See coil_from_cad.py top-of-
 # function ``from radia._b3d_shim import ...`` pattern.
 
 
@@ -107,9 +106,9 @@ class GeomType(Enum):
 
 
 def _surface_geom_type(face_or_topods) -> GeomType:
-    """Map an OCP ``TopoDS_Face`` to ``GeomType``."""
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
-    from OCP.GeomAbs import (
+    """Map a nanocct ``TopoDS_Face`` to ``GeomType``."""
+    from nanocct.BRepAdaptor import BRepAdaptor_Surface
+    from nanocct.GeomAbs import (
         GeomAbs_Plane, GeomAbs_Cylinder, GeomAbs_Cone,
         GeomAbs_Sphere, GeomAbs_Torus, GeomAbs_BezierSurface,
         GeomAbs_BSplineSurface, GeomAbs_SurfaceOfRevolution,
@@ -134,9 +133,9 @@ def _surface_geom_type(face_or_topods) -> GeomType:
 
 
 def _curve_geom_type(edge_topods) -> GeomType:
-    """Map an OCP ``TopoDS_Edge`` to ``GeomType``."""
-    from OCP.BRepAdaptor import BRepAdaptor_Curve
-    from OCP.GeomAbs import (
+    """Map a nanocct ``TopoDS_Edge`` to ``GeomType``."""
+    from nanocct.BRepAdaptor import BRepAdaptor_Curve
+    from nanocct.GeomAbs import (
         GeomAbs_Line, GeomAbs_Circle, GeomAbs_Ellipse,
         GeomAbs_Hyperbola, GeomAbs_Parabola,
         GeomAbs_BezierCurve, GeomAbs_BSplineCurve,
@@ -174,7 +173,7 @@ class Vector:
 
     build123d's ``Vector`` is used for both points and direction
     vectors interchangeably.  We follow that convention.  Internally
-    we store three floats; OCP ``gp_*`` objects are constructed on
+    we store three floats; nanocct ``gp_*`` objects are constructed on
     demand via :meth:`to_pnt` / :meth:`to_dir` / :meth:`to_vec`.
     """
     __slots__ = ("X", "Y", "Z")
@@ -247,18 +246,18 @@ class Vector:
             self.X * other.Y - self.Y * other.X,
         )
 
-    # ---- OCP bridges ----
+    # ---- nanocct bridges ----
 
     def to_pnt(self):
-        from OCP.gp import gp_Pnt
+        from nanocct.gp import gp_Pnt
         return gp_Pnt(self.X, self.Y, self.Z)
 
     def to_dir(self):
-        from OCP.gp import gp_Dir
+        from nanocct.gp import gp_Dir
         return gp_Dir(self.X, self.Y, self.Z)
 
     def to_vec(self):
-        from OCP.gp import gp_Vec
+        from nanocct.gp import gp_Vec
         return gp_Vec(self.X, self.Y, self.Z)
 
 
@@ -285,7 +284,7 @@ class Plane:
     """Plane defined by origin + z-axis direction.
 
     Parity with build123d.geometry.Plane(origin=Vector, z_dir=Vector).
-    Internally builds an OCP ``gp_Pln`` via ``gp_Ax3`` lazily.
+    Internally builds a nanocct ``gp_Pln`` via ``gp_Ax3`` lazily.
     """
     __slots__ = ("origin", "z_dir")
 
@@ -294,7 +293,7 @@ class Plane:
         self.z_dir = z_dir
 
     def to_gp_pln(self):
-        from OCP.gp import gp_Pln, gp_Ax3
+        from nanocct.gp import gp_Pln, gp_Ax3
         ax3 = gp_Ax3(self.origin.to_pnt(), self.z_dir.to_dir())
         return gp_Pln(ax3)
 
@@ -304,15 +303,15 @@ class Plane:
 # ============================================================
 
 class _ShapeBase:
-    """Base class holding the underlying OCP ``TopoDS_Shape``.
+    """Base class holding the underlying nanocct ``TopoDS_Shape``.
 
-    ``self.wrapped`` is the OCP object — exposed to mimic
+    ``self.wrapped`` is the nanocct object — exposed to mimic
     build123d's escape-hatch property of the same name (which the
-    caller code uses to bridge into raw OCP operations).
+    caller code uses to bridge into raw nanocct operations).
 
     No __slots__: subclasses (Solid) attach lazy caches
     (_bb_cache, _faces_cache, ...) dynamically.  __dict__ overhead
-    is negligible compared to the OCP TopoDS_Shape held internally.
+    is negligible compared to the nanocct TopoDS_Shape held internally.
     """
 
     def __init__(self, topods):
@@ -339,8 +338,8 @@ class Edge(_ShapeBase):
 
     @property
     def length(self) -> float:
-        from OCP.BRepAdaptor import BRepAdaptor_Curve
-        from OCP.GCPnts import GCPnts_AbscissaPoint
+        from nanocct.BRepAdaptor import BRepAdaptor_Curve
+        from nanocct.GCPnts import GCPnts_AbscissaPoint
         adaptor = BRepAdaptor_Curve(self.wrapped)
         return float(GCPnts_AbscissaPoint.Length_s(adaptor))
 
@@ -348,20 +347,20 @@ class Edge(_ShapeBase):
         # build123d uses mass-properties centroid.  For a curve
         # the BRepGProp_LinearProperties gives mass = length and
         # centre of mass = arc-length midpoint analogue.
-        from OCP.BRepGProp import BRepGProp
-        from OCP.GProp import GProp_GProps
+        from nanocct.BRepGProp import BRepGProp
+        from nanocct.GProp import GProp_GProps
         gp = GProp_GProps()
         BRepGProp.LinearProperties_s(self.wrapped, gp)
         return _pnt_to_vector(gp.CentreOfMass())
 
     def start_point(self) -> Vector:
-        from OCP.BRepAdaptor import BRepAdaptor_Curve
+        from nanocct.BRepAdaptor import BRepAdaptor_Curve
         ad = BRepAdaptor_Curve(self.wrapped)
         u = ad.LastParameter() if self._wire_reversed else ad.FirstParameter()
         return _pnt_to_vector(ad.Value(u))
 
     def end_point(self) -> Vector:
-        from OCP.BRepAdaptor import BRepAdaptor_Curve
+        from nanocct.BRepAdaptor import BRepAdaptor_Curve
         ad = BRepAdaptor_Curve(self.wrapped)
         u = ad.FirstParameter() if self._wire_reversed else ad.LastParameter()
         return _pnt_to_vector(ad.Value(u))
@@ -384,10 +383,10 @@ class Edge(_ShapeBase):
           0.685 mm: position_at(0.685) landed 32 % short of the far
           endpoint, so the sampled outline self-intersected).
         """
-        from OCP.BRepAdaptor import BRepAdaptor_Curve
+        from nanocct.BRepAdaptor import BRepAdaptor_Curve
         ad = BRepAdaptor_Curve(self.wrapped)
         if position_mode == PositionMode.LENGTH:
-            from OCP.GCPnts import GCPnts_AbscissaPoint
+            from nanocct.GCPnts import GCPnts_AbscissaPoint
             target = float(distance)
             if self._wire_reversed:
                 target = GCPnts_AbscissaPoint.Length_s(ad) - target
@@ -416,12 +415,11 @@ class Edge(_ShapeBase):
 
     @property
     def is_closed(self) -> bool:
-        from OCP.BRep import BRep_Tool
+        from nanocct.BRep import BRep_Tool
         # An edge is closed iff its first and last vertices coincide
         try:
-            from OCP.TopoDS import TopoDS_Vertex, TopoDS
-            from OCP.TopAbs import TopAbs_VERTEX, TopAbs_FORWARD, TopAbs_REVERSED
-            from OCP.TopExp import TopExp
+            from nanocct.TopAbs import TopAbs_VERTEX, TopAbs_FORWARD, TopAbs_REVERSED
+            from nanocct.TopExp import TopExp
             v1 = TopExp.FirstVertex_s(self.wrapped, True)
             v2 = TopExp.LastVertex_s(self.wrapped, True)
             return v1.IsSame(v2)
@@ -431,13 +429,13 @@ class Edge(_ShapeBase):
     @property
     def radius(self) -> float:
         """Circle radius (only meaningful when ``geom_type == CIRCLE``)."""
-        from OCP.BRepAdaptor import BRepAdaptor_Curve
+        from nanocct.BRepAdaptor import BRepAdaptor_Curve
         ad = BRepAdaptor_Curve(self.wrapped)
         return float(ad.Circle().Radius())
 
     def Location(self) -> Vector:
         """For a circular edge, the centre of the circle."""
-        from OCP.BRepAdaptor import BRepAdaptor_Curve
+        from nanocct.BRepAdaptor import BRepAdaptor_Curve
         ad = BRepAdaptor_Curve(self.wrapped)
         return _pnt_to_vector(ad.Circle().Location())
 
@@ -445,10 +443,10 @@ class Edge(_ShapeBase):
         """For a circular edge, the axis of the circle.
 
         Returns an :class:`_AxisProxy` with ``.Direction()``
-        returning a :class:`Vector` (matches the build123d/OCP
+        returning a :class:`Vector` (matches the build123d/nanocct
         accessor pattern used in coil_from_cad.py).
         """
-        from OCP.BRepAdaptor import BRepAdaptor_Curve
+        from nanocct.BRepAdaptor import BRepAdaptor_Curve
         ad = BRepAdaptor_Curve(self.wrapped)
         return _AxisProxy(ad.Circle().Axis())
 
@@ -475,19 +473,17 @@ class _AxisProxy:
 def _unique_subshapes(root_topods, abs_type, wrap_cls, downcast):
     """Iterate over unique sub-shapes of the given TopAbs_* type.
 
-    OCP's ``TopExp_Explorer`` visits each EDGE once per containing
+    nanocct's ``TopExp_Explorer`` visits each EDGE once per containing
     face -- shared edges between adjacent faces appear multiple times.
     build123d's ``.edges()`` accessor dedupes; we mirror that via
     ``TopExp.MapShapes_s`` which builds an indexed map keyed by
     geometric identity (each TopoDS_Shape stored once)."""
-    from OCP.TopExp import TopExp
-    try:
-        from OCP.TopTools import TopTools_IndexedMapOfShape
-    except ImportError:
-        from OCP.collections import (
-            IndexedMap_TopoDS_Shape_TopTools_ShapeMapHasher as TopTools_IndexedMapOfShape,
-        )
-    m = TopTools_IndexedMapOfShape()
+    from nanocct.TopExp import TopExp
+    from nanocct.NCollection import (
+        NCollection_IndexedMap__TopoDS_Shape__TopTools_ShapeMapHasher,
+    )
+
+    m = NCollection_IndexedMap__TopoDS_Shape__TopTools_ShapeMapHasher()
     TopExp.MapShapes_s(root_topods, abs_type, m)
     out = []
     for i in range(1, m.Extent() + 1):
@@ -511,8 +507,8 @@ class Wire(_ShapeBase):
         the wire in connection order and reports each edge's orientation
         within it; honouring that orientation closes every junction.
         """
-        from OCP.BRepTools import BRepTools_WireExplorer
-        from OCP.TopAbs import TopAbs_REVERSED
+        from nanocct.BRepTools import BRepTools_WireExplorer
+        from nanocct.TopAbs import TopAbs_REVERSED
 
         explorer = BRepTools_WireExplorer(self.wrapped)
         out = []
@@ -535,15 +531,15 @@ class Face(_ShapeBase):
 
     @property
     def area(self) -> float:
-        from OCP.BRepGProp import BRepGProp
-        from OCP.GProp import GProp_GProps
+        from nanocct.BRepGProp import BRepGProp
+        from nanocct.GProp import GProp_GProps
         gp = GProp_GProps()
         BRepGProp.SurfaceProperties_s(self.wrapped, gp)
         return float(gp.Mass())
 
     def center(self) -> Vector:
-        from OCP.BRepGProp import BRepGProp
-        from OCP.GProp import GProp_GProps
+        from nanocct.BRepGProp import BRepGProp
+        from nanocct.GProp import GProp_GProps
         gp = GProp_GProps()
         BRepGProp.SurfaceProperties_s(self.wrapped, gp)
         return _pnt_to_vector(gp.CentreOfMass())
@@ -554,12 +550,12 @@ class Face(_ShapeBase):
         If ``point`` is None, evaluate at the centre of the (u, v)
         parameter range — matches build123d's default behaviour.
         """
-        from OCP.BRepAdaptor import BRepAdaptor_Surface
-        from OCP.gp import gp_Pnt, gp_Vec
-        from OCP.GeomLProp import GeomLProp_SLProps
-        from OCP.BRep import BRep_Tool
-        from OCP.BRepTools import BRepTools
-        from OCP.TopAbs import TopAbs_REVERSED
+        from nanocct.BRepAdaptor import BRepAdaptor_Surface
+        from nanocct.gp import gp_Pnt, gp_Vec
+        from nanocct.GeomLProp import GeomLProp_SLProps
+        from nanocct.BRep import BRep_Tool
+        from nanocct.BRepTools import BRepTools
+        from nanocct.TopAbs import TopAbs_REVERSED
 
         surf = BRep_Tool.Surface_s(self.wrapped)
         umin, umax, vmin, vmax = BRepTools.UVBounds_s(self.wrapped)
@@ -568,7 +564,7 @@ class Face(_ShapeBase):
             v = 0.5 * (vmin + vmax)
         else:
             # Project the requested point to (u, v).
-            from OCP.GeomAPI import GeomAPI_ProjectPointOnSurf
+            from nanocct.GeomAPI import GeomAPI_ProjectPointOnSurf
             proj = GeomAPI_ProjectPointOnSurf(point.to_pnt(), surf)
             u, v = proj.LowerDistanceParameters()
 
@@ -583,7 +579,7 @@ class Face(_ShapeBase):
         return nv
 
     def outer_wire(self) -> Wire:
-        from OCP.BRepTools import BRepTools
+        from nanocct.BRepTools import BRepTools
         return Wire(BRepTools.OuterWire_s(self.wrapped))
 
     def bounding_box(self) -> BBox:
@@ -593,8 +589,8 @@ class Face(_ShapeBase):
     # to access the underlying axis.  coil_from_cad.py uses this for
     # cylinder lead detection (line 484-489) and revolution faces.
     def Axis(self):
-        from OCP.BRepAdaptor import BRepAdaptor_Surface
-        from OCP.GeomAbs import (
+        from nanocct.BRepAdaptor import BRepAdaptor_Surface
+        from nanocct.GeomAbs import (
             GeomAbs_Cylinder, GeomAbs_Cone, GeomAbs_Sphere,
             GeomAbs_Torus, GeomAbs_SurfaceOfRevolution,
         )
@@ -622,15 +618,13 @@ def _bounding_box(topods) -> BBox:
     on the IH samples), which breaks the
     ``_check_filaments_cover_solid_bbox`` test downstream.
     """
-    from OCP.Bnd import Bnd_Box
-    from OCP.BRepBndLib import BRepBndLib
+    from nanocct.Bnd import Bnd_Box
+    from nanocct.BRepBndLib import BRepBndLib
     bb = Bnd_Box()
     BRepBndLib.AddOptimal_s(topods, bb, True, True)
-    # OCP 8 exposes Get() as an unbound Bnd_Box::Limits return type.
-    # CornerMin/CornerMax include the same gap and work in both bindings.
-    xmin, ymin, zmin = bb.CornerMin().Coord()
-    xmax, ymax, zmax = bb.CornerMax().Coord()
-    return BBox(min=Vector(xmin, ymin, zmin), max=Vector(xmax, ymax, zmax))
+    lower, upper = bb.CornerMin(), bb.CornerMax()
+    return BBox(min=Vector(lower.X(), lower.Y(), lower.Z()),
+                max=Vector(upper.X(), upper.Y(), upper.Z()))
 
 
 class Solid(_ShapeBase):
@@ -656,8 +650,7 @@ class Solid(_ShapeBase):
     def faces(self) -> List[Face]:
         if getattr(self, "_faces_cache", None) is not None:
             return self._faces_cache
-        from OCP.TopAbs import TopAbs_FACE
-        from OCP.TopoDS import TopoDS
+        from nanocct.TopAbs import TopAbs_FACE
         self._faces_cache = _unique_subshapes(
             self.wrapped, TopAbs_FACE, Face, _topods_cast("Face"))
         return self._faces_cache
@@ -665,8 +658,7 @@ class Solid(_ShapeBase):
     def edges(self) -> List[Edge]:
         if getattr(self, "_edges_cache", None) is not None:
             return self._edges_cache
-        from OCP.TopAbs import TopAbs_EDGE
-        from OCP.TopoDS import TopoDS
+        from nanocct.TopAbs import TopAbs_EDGE
         self._edges_cache = _unique_subshapes(
             self.wrapped, TopAbs_EDGE, Edge, _topods_cast("Edge"))
         return self._edges_cache
@@ -674,8 +666,7 @@ class Solid(_ShapeBase):
     def solids(self) -> List["Solid"]:
         if getattr(self, "_solids_cache", None) is not None:
             return self._solids_cache
-        from OCP.TopAbs import TopAbs_SOLID
-        from OCP.TopoDS import TopoDS
+        from nanocct.TopAbs import TopAbs_SOLID
         self._solids_cache = _unique_subshapes(
             self.wrapped, TopAbs_SOLID, Solid, _topods_cast("Solid"))
         return self._solids_cache
@@ -702,7 +693,7 @@ class Compound(Solid):
         typically an empty tuple — coil_from_cad.py:2833 has the
         comment noting this case."""
         # Walk the first-level TopExp iterator (Solid + Shell + Face)
-        from OCP.TopoDS import TopoDS_Iterator
+        from nanocct.TopoDS import TopoDS_Iterator
         out = []
         it = TopoDS_Iterator(self.wrapped)
         while it.More():
@@ -712,16 +703,15 @@ class Compound(Solid):
 
 
 def _topods_cast(kind):
-    """Resolve the identical downcast API in OCP 7 and OCP 8 bindings."""
-    from OCP.TopoDS import TopoDS
-    cast = getattr(TopoDS, kind + "_s", None)
-    return cast if cast is not None else getattr(TopoDS, kind)
+    """Look up a shape downcast by its OCCT name."""
+    from nanocct import TopoDS
+
+    return getattr(TopoDS, kind)
 
 def _wrap_topods(topods):
-    """Wrap an OCP ``TopoDS_Shape`` in the most specific shim class."""
-    from OCP.TopAbs import (TopAbs_COMPOUND, TopAbs_SOLID,
+    """Wrap a nanocct ``TopoDS_Shape`` in the most specific shim class."""
+    from nanocct.TopAbs import (TopAbs_COMPOUND, TopAbs_SOLID,
                               TopAbs_FACE, TopAbs_WIRE, TopAbs_EDGE)
-    from OCP.TopoDS import TopoDS
     st = topods.ShapeType()
     if st == TopAbs_COMPOUND:
         return Compound(_topods_cast("Compound")(topods))
@@ -744,14 +734,14 @@ def _wrap_topods(topods):
 def import_step(file_path: str):
     """Load a STEP file → :class:`Solid` (or :class:`Compound`).
 
-    Parity with build123d.importers.import_step.  Uses OCP
+    Parity with build123d.importers.import_step.  Uses nanocct
     ``STEPControl_Reader`` directly — no XCAF label support yet
     (coil_from_cad.py does not depend on labels; the user-facing
     coil import in coil_profile_occ.py still uses build123d's
     labelled importer if labels are needed).
     """
-    from OCP.STEPControl import STEPControl_Reader
-    from OCP.IFSelect import IFSelect_RetDone
+    from nanocct.STEPControl import STEPControl_Reader
+    from nanocct.IFSelect import IFSelect_RetDone
     reader = STEPControl_Reader()
     status = reader.ReadFile(str(file_path))
     if status != IFSelect_RetDone:
@@ -769,16 +759,16 @@ def section(solid, section_by: Plane):
     ``Face`` covering the bounding box and computes the BOOLEAN
     INTERSECTION of the solid with that face -- the result is the
     set of cross-section FACES on the cutting plane, NOT just the
-    cut edges.  OCP's lower-level ``BRepAlgoAPI_Section`` only
+    cut edges.  nanocct's lower-level ``BRepAlgoAPI_Section`` only
     returns the curves; we use ``BRepAlgoAPI_Common`` (boolean
     intersect) against a bounded planar face built large enough to
     cover the solid's bounding box.
 
     ``solid`` may be a shim :class:`Solid`/:class:`Compound` (read
-    .wrapped) or a raw OCP TopoDS_*.
+    .wrapped) or a raw nanocct TopoDS_*.
     """
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+    from nanocct.BRepAlgoAPI import BRepAlgoAPI_Common
+    from nanocct.BRepBuilderAPI import BRepBuilderAPI_MakeFace
 
     src = solid.wrapped if hasattr(solid, "wrapped") else solid
 
@@ -809,7 +799,7 @@ def section(solid, section_by: Plane):
 
 def export_brep(shape, path: str) -> None:
     """Write a shape to a BRep file."""
-    from OCP.BRepTools import BRepTools
+    from nanocct.BRepTools import BRepTools
     src = shape.wrapped if hasattr(shape, "wrapped") else shape
     if src is None or src.IsNull():
         raise ValueError("Cannot export an empty BRep shape")

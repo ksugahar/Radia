@@ -98,21 +98,21 @@ class Centerline:
 # ----------------------------------------------------------------------
 
 def _gp_pnt(p):
-    from OCP.gp import gp_Pnt
+    from nanocct.gp import gp_Pnt
     return gp_Pnt(float(p[0]), float(p[1]), float(p[2]))
 
 
 def _inside(solid_w, p) -> bool:
-    from OCP.BRepClass3d import BRepClass3d_SolidClassifier
-    from OCP.TopAbs import TopAbs_IN
+    from nanocct.BRepClass3d import BRepClass3d_SolidClassifier
+    from nanocct.TopAbs import TopAbs_IN
     cls = BRepClass3d_SolidClassifier(solid_w)
     cls.Perform(_gp_pnt(p), 1e-9)
     return cls.State() == TopAbs_IN
 
 
 def _face_props(fw):
-    from OCP.BRepGProp import BRepGProp
-    from OCP.GProp import GProp_GProps
+    from nanocct.BRepGProp import BRepGProp
+    from nanocct.GProp import GProp_GProps
     props = GProp_GProps()
     # The default fixed quadrature can undercount trimmed spline
     # sections, which creates false area steps and moves the centroid.
@@ -122,10 +122,10 @@ def _face_props(fw):
 
 
 def _plane_normal(fw):
-    from OCP.BRep import BRep_Tool
-    from OCP.BRepTools import BRepTools
-    from OCP.GeomLProp import GeomLProp_SLProps
-    from OCP.TopAbs import TopAbs_REVERSED
+    from nanocct.BRep import BRep_Tool
+    from nanocct.BRepTools import BRepTools
+    from nanocct.GeomLProp import GeomLProp_SLProps
+    from nanocct.TopAbs import TopAbs_REVERSED
     surf = BRep_Tool.Surface_s(fw)
     umin, umax, vmin, vmax = BRepTools.UVBounds_s(fw)
     props = GeomLProp_SLProps(surf, 0.5 * (umin + umax), 0.5 * (vmin + vmax), 1, 1e-9)
@@ -136,11 +136,11 @@ def _plane_normal(fw):
 
 
 def _point_in_planar_face(fw, p) -> bool:
-    from OCP.BRep import BRep_Tool
-    from OCP.BRepClass import BRepClass_FaceClassifier
-    from OCP.GeomAPI import GeomAPI_ProjectPointOnSurf
-    from OCP.TopAbs import TopAbs_IN, TopAbs_ON
-    from OCP.gp import gp_Pnt2d
+    from nanocct.BRep import BRep_Tool
+    from nanocct.BRepClass import BRepClass_FaceClassifier
+    from nanocct.GeomAPI import GeomAPI_ProjectPointOnSurf
+    from nanocct.TopAbs import TopAbs_IN, TopAbs_ON
+    from nanocct.gp import gp_Pnt2d
     proj = GeomAPI_ProjectPointOnSurf(_gp_pnt(p), BRep_Tool.Surface_s(fw))
     if proj.NbPoints() < 1:
         return False
@@ -150,8 +150,8 @@ def _point_in_planar_face(fw, p) -> bool:
 
 
 def _face_extent(fw) -> float:
-    from OCP.Bnd import Bnd_Box
-    from OCP.BRepBndLib import BRepBndLib
+    from nanocct.Bnd import Bnd_Box
+    from nanocct.BRepBndLib import BRepBndLib
     box = Bnd_Box()
     BRepBndLib.Add_s(fw, box)
     lo, hi = box.CornerMin(), box.CornerMax()
@@ -164,8 +164,8 @@ _DIAGONAL = {}
 def _solid_diagonal(solid_w) -> float:
     key = solid_w.__hash__()
     if key not in _DIAGONAL:
-        from OCP.Bnd import Bnd_Box
-        from OCP.BRepBndLib import BRepBndLib
+        from nanocct.Bnd import Bnd_Box
+        from nanocct.BRepBndLib import BRepBndLib
         box = Bnd_Box()
         BRepBndLib.Add_s(solid_w, box)
         lo, hi = box.CornerMin(), box.CornerMax()
@@ -200,16 +200,13 @@ def _section_once(solid_w, point, normal):
     not supported by the fin route and make the face construction fail,
     which drops that component and is caught by the containment test.
     """
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Section
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
-    from OCP.ShapeAnalysis import ShapeAnalysis_FreeBounds
-    from OCP.TopAbs import TopAbs_EDGE
-    from OCP.TopExp import TopExp_Explorer
-    from OCP.gp import gp_Dir, gp_Pln
-    try:
-        from OCP.TopTools import TopTools_HSequenceOfShape
-    except ImportError:  # OCP builds that expose NCollection sequences here
-        from OCP.collections import HSequence_TopoDS_Shape as TopTools_HSequenceOfShape
+    from nanocct.BRepAlgoAPI import BRepAlgoAPI_Section
+    from nanocct.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+    from nanocct.ShapeAnalysis import ShapeAnalysis_FreeBounds
+    from nanocct.TopAbs import TopAbs_EDGE
+    from nanocct.TopExp import TopExp_Explorer
+    from nanocct.gp import gp_Dir, gp_Pln
+    from nanocct.NCollection import NCollection_HSequence__TopoDS_Shape
 
     plane = gp_Pln(_gp_pnt(point), gp_Dir(*map(float, normal)))
     sec = BRepAlgoAPI_Section(solid_w, plane, False)
@@ -218,20 +215,19 @@ def _section_once(solid_w, point, normal):
     sec.Build()
     if not sec.IsDone():
         return []
-    edges = TopTools_HSequenceOfShape()
+    edges = NCollection_HSequence__TopoDS_Shape()
     exp = TopExp_Explorer(sec.Shape(), TopAbs_EDGE)
     while exp.More():
         edges.Append(exp.Current())
         exp.Next()
     if edges.Length() == 0:
         return []
-    from OCP.BRep import BRep_Tool
+    from nanocct.BRep import BRep_Tool
 
     # Section edges of B-spline faces leave gaps far above 1e-6 CAD units;
     # join them at a tolerance tied to the solid size and keep closed wires.
-    wires = TopTools_HSequenceOfShape()
-    ShapeAnalysis_FreeBounds.ConnectEdgesToWires_s(
-        edges, 1e-7 * _solid_diagonal(solid_w), False, wires)
+    wires = ShapeAnalysis_FreeBounds.ConnectEdgesToWires_s(
+        edges, 1e-7 * _solid_diagonal(solid_w), False)
     out = []
     as_wire = _topods_cast("Wire")
     for i in range(1, wires.Length() + 1):
@@ -249,8 +245,8 @@ def _section_once(solid_w, point, normal):
 
 
 def _box_corners(fw):
-    from OCP.Bnd import Bnd_Box
-    from OCP.BRepBndLib import BRepBndLib
+    from nanocct.Bnd import Bnd_Box
+    from nanocct.BRepBndLib import BRepBndLib
     box = Bnd_Box()
     BRepBndLib.Add_s(fw, box)
     lo, hi = box.CornerMin(), box.CornerMax()
@@ -273,7 +269,7 @@ def _touches_cap(face, cap, tol) -> bool:
     if (np.any(corners.min(axis=0) > cap_corners.max(axis=0) + tol)
             or np.any(corners.max(axis=0) < cap_corners.min(axis=0) - tol)):
         return False                       # bounding boxes do not overlap
-    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from nanocct.BRepExtrema import BRepExtrema_DistShapeShape
     dist = BRepExtrema_DistShapeShape(face, cap.face)
     return dist.IsDone() and dist.Value() <= tol
 
@@ -423,11 +419,11 @@ def _find_terminal_caps(solid_w):
     Raises :class:`MarchError` unless exactly two caps qualify; the
     message lists every planar candidate and how far it led.
     """
-    from OCP.BRep import BRep_Tool
-    from OCP.GeomAbs import GeomAbs_Plane
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
-    from OCP.TopAbs import TopAbs_FACE
-    from OCP.TopExp import TopExp_Explorer
+    from nanocct.BRep import BRep_Tool
+    from nanocct.GeomAbs import GeomAbs_Plane
+    from nanocct.BRepAdaptor import BRepAdaptor_Surface
+    from nanocct.TopAbs import TopAbs_FACE
+    from nanocct.TopExp import TopExp_Explorer
 
     del BRep_Tool
     caps, report = [], []
@@ -489,9 +485,9 @@ def _sample_face_outline(fw, n):
     lane origin are fixed afterwards by :func:`_outline_in_frame` and
     :func:`_outline_origin`, which do not depend on the seam.
     """
-    from OCP.BRepAdaptor import BRepAdaptor_CompCurve
-    from OCP.BRepTools import BRepTools
-    from OCP.GCPnts import GCPnts_AbscissaPoint, GCPnts_UniformAbscissa
+    from nanocct.BRepAdaptor import BRepAdaptor_CompCurve
+    from nanocct.BRepTools import BRepTools
+    from nanocct.GCPnts import GCPnts_AbscissaPoint, GCPnts_UniformAbscissa
 
     curve = BRepAdaptor_CompCurve(BRepTools.OuterWire_s(fw))
     total = GCPnts_AbscissaPoint.Length_s(curve)

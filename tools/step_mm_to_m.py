@@ -11,7 +11,7 @@ get a m-declared sister STEP for the panel.
 
 Implementation note: `Interface_Static.SetCVal_s("write.step.unit","M")`
 ONLY changes the LENGTH_UNIT declaration in the output header — it does
-NOT scale the geometry (verified empirically with OCP 7.7).  We therefore
+NOT scale the geometry (verified empirically with nanocct 7.7).  We therefore
 apply an explicit ×0.001 transform via `BRepBuilderAPI_Transform` before
 write.  The output is physically identical to the input.
 
@@ -30,12 +30,12 @@ if not os.path.isfile(src):
     print(f"FAIL: input not found: {src}")
     sys.exit(1)
 
-from OCP.STEPControl import (STEPControl_Reader, STEPControl_Writer,
+from nanocct.STEPControl import (STEPControl_Reader, STEPControl_Writer,
                               STEPControl_AsIs)
-from OCP.IFSelect import IFSelect_RetDone
-from OCP.Interface import Interface_Static
-from OCP.gp import gp_Trsf
-from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+from nanocct.IFSelect import IFSelect_RetDone
+from nanocct.Interface import Interface_Static
+from nanocct.gp import gp_Trsf
+from nanocct.BRepBuilderAPI import BRepBuilderAPI_Transform
 
 reader = STEPControl_Reader()
 status = reader.ReadFile(src)
@@ -45,7 +45,7 @@ if status != IFSelect_RetDone:
 reader.TransferRoots()
 shape = reader.OneShape()
 
-# OCP / OpenCascade keeps geometry internally in mm.  When we write a
+# nanocct / OpenCascade keeps geometry internally in mm.  When we write a
 # STEP with `write.step.unit = M`, the writer is supposed to scale by
 # 1/1000 on output, but in practice the unit declaration is changed
 # without a scale (verified empirically).  Apply explicit ×0.001 to

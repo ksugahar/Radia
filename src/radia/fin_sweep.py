@@ -727,13 +727,12 @@ def FinGraphFromSTEP(step_path, *, n_lanes=None, n_stations=None,
     cache_file = None
     if cache_dir is not None:
         from importlib.metadata import version
-        from OCP import __version__ as ocp_version
 
         digest = hashlib.sha256(Path(step_path).read_bytes())
         for module in ("fin_sweep.py", "fin_cap_march.py", "fin_section.py"):
             digest.update(hashlib.sha256(Path(__file__).with_name(module).read_bytes()).digest())
         options = (requested, cad_units_per_meter, route, max_branches,
-                   np.__version__, version("build123d"), ocp_version)
+                   np.__version__, version("build123d"), version("nanocct"))
         digest.update(json.dumps(options, sort_keys=True).encode())
         cache_file = Path(cache_dir) / (digest.hexdigest() + ".npz")
 

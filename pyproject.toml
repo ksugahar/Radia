@@ -55,11 +55,8 @@ topopt-cad = [
     "fast-simplification>=0.1",
 ]
 build123d = [
-    # Pythonic OCCT front-end used by PEEC coil-from-shape helpers
-    # (label / color reading, STEP XCAF access). netgen.occ does not
-    # expose XCAF labels, so a pythonocc-core-based reader is required
-    # when the user wants labeled STEP ports.
-    "build123d>=0.9",
+    # STEP inspection and XCAF labels use the nanocct bindings supplied by build123d.
+    "build123d>=0.15",
 ]
 beam = [
     # Radia owns inspectable native SI Lorentz/RK4/Boris and transfer kernels.
