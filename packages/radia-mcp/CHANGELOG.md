@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Use nanocct for OCCT operations and require build123d 0.15 or later.
+
 - Rename the Radia NGSolve solver guidance tool to `ams` and update recipes for the current AMS and AMG APIs.
 
 - Add the experimental lattice shape tools to the topology-optimization

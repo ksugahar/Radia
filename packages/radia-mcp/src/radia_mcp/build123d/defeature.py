@@ -6,7 +6,7 @@ _HOLE_SPAN = math.radians(200)  # a concave blend spans less than this
 
 
 def _u_span(face):
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from nanocct.BRepAdaptor import BRepAdaptor_Surface
 
     surface = BRepAdaptor_Surface(face.wrapped)
     return surface.LastUParameter() - surface.FirstUParameter()
@@ -14,8 +14,8 @@ def _u_span(face):
 
 def _blend_radius(face):
     """Radius of a cylinder or sphere, or the tube radius of a torus."""
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
-    from OCP.GeomAbs import GeomAbs_SurfaceType
+    from nanocct.BRepAdaptor import BRepAdaptor_Surface
+    from nanocct.GeomAbs import GeomAbs_SurfaceType
 
     surface = BRepAdaptor_Surface(face.wrapped)
     kind = surface.GetType()
@@ -31,8 +31,8 @@ def _blend_radius(face):
 def _fills_a_corner(face):
     """True for a concave round: the centre of its small radius lies outside the material."""
     import numpy as np
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
-    from OCP.GeomAbs import GeomAbs_SurfaceType
+    from nanocct.BRepAdaptor import BRepAdaptor_Surface
+    from nanocct.GeomAbs import GeomAbs_SurfaceType
 
     surface = BRepAdaptor_Surface(face.wrapped)
     kind = surface.GetType()
@@ -54,7 +54,7 @@ def _fills_a_corner(face):
 
 
 def _real_edges(face):
-    from OCP.BRep import BRep_Tool
+    from nanocct.BRep import BRep_Tool
 
     return [e for e in face.edges() if not BRep_Tool.Degenerated_s(e.wrapped)]
 
@@ -155,7 +155,7 @@ def find_small_features(shape, hole_diameter: float, blend_radius: float,
 def remove_faces(shape, faces):
     """Remove faces and let the neighbours close the gap; returns the new shape."""
     from build123d import Shape
-    from OCP.BRepAlgoAPI import BRepAlgoAPI_Defeaturing
+    from nanocct.BRepAlgoAPI import BRepAlgoAPI_Defeaturing
 
     tool = BRepAlgoAPI_Defeaturing()
     tool.SetShape(shape.wrapped)

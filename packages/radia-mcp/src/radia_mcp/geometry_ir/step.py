@@ -34,10 +34,10 @@ def _solid(r):
 
 
 def _occ_knots(t):
-    from OCP.collections import Array1_double, Array1_int
+    from nanocct.NCollection import NCollection_Array1__double, NCollection_Array1__int
 
     u, m = np.unique(np.asarray(t, float), return_counts=True)
-    a, b = Array1_double(1, len(u)), Array1_int(1, len(u))
+    a, b = NCollection_Array1__double(1, len(u)), NCollection_Array1__int(1, len(u))
     for i, (x, y) in enumerate(zip(u, m)):
         a.SetValue(i + 1, float(x))
         b.SetValue(i + 1, int(y))
@@ -46,13 +46,13 @@ def _occ_knots(t):
 
 def _edge(c):
     from build123d import Edge
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
-    from OCP.Geom import Geom_BSplineCurve
-    from OCP.gp import gp_Pnt
-    from OCP.collections import Array1_gp_Pnt
+    from nanocct.BRepBuilderAPI import BRepBuilderAPI_MakeEdge
+    from nanocct.Geom import Geom_BSplineCurve
+    from nanocct.gp import gp_Pnt
+    from nanocct.NCollection import NCollection_Array1__gp_Pnt
 
     P = np.asarray(c["control_points_m"], float) * MM
-    poles = Array1_gp_Pnt(1, len(P))
+    poles = NCollection_Array1__gp_Pnt(1, len(P))
     for i, p in enumerate(P):
         poles.SetValue(i + 1, gp_Pnt(*map(float, p)))
     k, m = _occ_knots(np.asarray(c["knots"], float) * _curve_knot_scale(c))
@@ -63,10 +63,10 @@ def _face(s):
     """OCCT takes a periodic direction as the knots of one period t[p..n] (multiplicity 1) and the poles without
     the wrap; the IR (scipy) keeps the full knot vector and repeats the first `degree` poles at the end."""
     from build123d import Face
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
-    from OCP.Geom import Geom_BSplineSurface
-    from OCP.gp import gp_Pnt
-    from OCP.collections import Array2_gp_Pnt
+    from nanocct.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+    from nanocct.Geom import Geom_BSplineSurface
+    from nanocct.gp import gp_Pnt
+    from nanocct.NCollection import NCollection_Array2__gp_Pnt
 
     P = np.asarray(s["control_points_m"], float) * MM
     du, dv = int(s["degree_u"]), int(s["degree_v"])
@@ -77,7 +77,7 @@ def _face(s):
         tu, nu = tu[du:nu + 1], nu - du
     if pv:
         tv, nv = tv[dv:nv + 1], nv - dv
-    poles = Array2_gp_Pnt(1, nu, 1, nv)
+    poles = NCollection_Array2__gp_Pnt(1, nu, 1, nv)
     for i in range(nu):
         for j in range(nv):
             poles.SetValue(i + 1, j + 1, gp_Pnt(*map(float, P[i, j])))
@@ -122,12 +122,12 @@ def check_step(ir, path, samples=50):
     validity and volume.  Values are compared at equal parameters, so a changed parameterisation fails too.
     """
     from build123d import import_step
-    from OCP.BRep import BRep_Tool
-    from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
-    from OCP.BRepCheck import BRepCheck_Analyzer
-    from OCP.TopAbs import TopAbs_EDGE
-    from OCP.TopExp import TopExp_Explorer
-    from OCP.TopoDS import TopoDS
+    from nanocct.BRep import BRep_Tool
+    from nanocct.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
+    from nanocct.BRepCheck import BRepCheck_Analyzer
+    from nanocct.TopAbs import TopAbs_EDGE
+    from nanocct.TopExp import TopExp_Explorer
+    from nanocct import TopoDS
 
     objs = {o["id"]: o for o in expand_mirrors(ir)["objects"] if o["kind"] in ("solid", "flux_surface") + CURVE_KINDS}
     read = {c.label: c for c in import_step(str(path)).children}
@@ -150,7 +150,7 @@ def check_step(ir, path, samples=50):
             (u0, u1), (v0, v1) = domain(s["knots_u"], s["degree_u"]), domain(s["knots_v"], s["degree_v"])
             U, V = np.meshgrid(u0 + g * (u1 - u0), v0 + g * (v1 - v0), indexing="ij")
             uv = np.stack([U.ravel(), V.ravel()], 1)
-            occ = np.array([b.Value(float(a), float(c)).Coord() for a, c in uv])
+            occ = np.array([b.Value(float(a), float(c)).Coord__float__float__float() for a, c in uv])
             row["value_diff_mm"] = float(np.linalg.norm(occ - surface_spline(s, MM)(uv), axis=1).max())
             want = {d: s.get(f"form_{d}", "open") == "periodic" for d in "uv"}
             row.update(u_periodic=bool(b.IsUPeriodic()), v_periodic=bool(b.IsVPeriodic()),
@@ -175,7 +175,7 @@ def check_step(ir, path, samples=50):
                 rows.append(row)
                 continue
             ad = BRepAdaptor_Curve(edges[0].wrapped)
-            occ = np.array([ad.Value(float(x * sc)).Coord() for x in t])
+            occ = np.array([ad.Value(float(x * sc)).Coord__float__float__float() for x in t])
             row["value_diff_mm"] = float(np.linalg.norm(occ - curve_spline(c, MM)(t), axis=1).max())
             row["ok"] = row["valid"]
         else:

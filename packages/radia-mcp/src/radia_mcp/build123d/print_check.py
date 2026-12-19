@@ -85,7 +85,7 @@ def _cast(origins, directions, tri):
 
 def _small_holes(solids, diameter):
     from build123d import GeomType
-    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from nanocct.BRepAdaptor import BRepAdaptor_Surface
 
     spans = {}
     for solid in solids:

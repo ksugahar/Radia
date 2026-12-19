@@ -14,8 +14,8 @@ from radia_mcp.build123d import server  # noqa: E402
 @pytest.fixture
 def published_steps(tmp_path):
     from build123d import Box, Compound, Pos, export_step
-    from OCP.Interface import Interface_Static
-    from OCP.STEPControl import STEPControl_Controller
+    from nanocct.Interface import Interface_Static
+    from nanocct.STEPControl import STEPControl_Controller
 
     a = Box(25.4, 12.7, 6.35)
     b = Pos(38.1, 0, 0) * Box(25.4, 12.7, 6.35)
