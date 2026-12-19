@@ -188,6 +188,22 @@ def run_case(args: argparse.Namespace, n: int, material: str, bh_table: list[lis
     res, attempts = _solve_with_retry(mesh, solve_kwargs, args.retries)
     wall_s = time.perf_counter() - t0
 
+    linear_residual = None
+    if material == "linear":
+        gf = res["gfM"]
+        gram = res["_charge_gram"]
+        coeff = gf.vec.FV().NumPy().copy()
+        with ng.TaskManager():
+            load = ng.LinearForm(gf.space)
+            load += solve_kwargs["H_ext"] * gf.space.TestFunction() * ng.dx
+            load.Assemble()
+            lhs = (
+                gram.apply_configured_demag(coeff, True)
+                + gram.apply_configured_geometry_mass(coeff) / (args.mu_r - 1)
+            )
+        rhs = load.vec.FV().NumPy()
+        linear_residual = float(np.linalg.norm(lhs - rhs) / np.linalg.norm(rhs))
+
     m_avg = [float(x) for x in np.asarray(res["M_avg"], dtype=float)]
     mz = m_avg[2]
     transverse_ratio = (
@@ -205,6 +221,7 @@ def run_case(args: argparse.Namespace, n: int, material: str, bh_table: list[lis
         "ndof": int(res["ndof"]),
         "n_charge": int(res["n_charge"]),
         "iters": int(res["iters"]),
+        "linear_true_relative_residual": linear_residual,
         "demag": float(res["demag"]),
         "M_avg_A_per_m": m_avg,
         "M_avg_z_A_per_m": mz,
