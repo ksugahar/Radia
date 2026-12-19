@@ -315,13 +315,14 @@ class _PlanarEnergy:
                 decrement = float(direction @ residual)
 
                 def trial_energy(trial, fraction):
-                    nonlocal trial_force, trial_slack
+                    nonlocal trial_force, trial_slack, trial_relative
                     trial_slack = slack + fraction * (linear_slack + fraction * quadratic_slack)
                     value, trial_force = self.evaluate(trial, barrier, trial_slack)
                     if trial_force is None:
                         return np.inf, np.inf, False
                     remaining = rhs - demag - fraction * change_demag - trial_force
                     norm = np.linalg.norm(remaining)
+                    trial_relative = norm / scale
                     resolved = decrement * fraction > np.finfo(float).eps * abs(energy)
                     if norm <= tol * scale:
                         return value, value, True
@@ -334,7 +335,8 @@ class _PlanarEnergy:
                     return value, value, False
 
                 trial_force = trial_slack = None
-                step, trial_value, _ = _energy_armijo_line_search(
+                trial_relative = np.inf
+                step, trial_value, backtracks = _energy_armijo_line_search(
                     state, direction, decrement, energy,
                     float(direction @ (demag - rhs)), float(direction @ change_demag),
                     trial_energy, armijo=armijo, with_step=True)
@@ -345,7 +347,8 @@ class _PlanarEnergy:
                     refresh = True
                     continue
                 if on_step is not None:
-                    on_step(relative, energy, step)
+                    total_energy = energy + .5 * float(state @ demag) - float(state @ rhs)
+                    on_step(relative, total_energy, step, backtracks, trial_relative <= tol)
                 energy, force = trial_value, trial_force
                 previous = relative
                 refresh = False
