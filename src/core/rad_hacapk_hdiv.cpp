@@ -7081,7 +7081,17 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexCompositeProduct(
                     + (cellS ? "cell host " : "face host ") + std::to_string(hS));
             // Grade both fan coordinates for a nearby distinct face.
             // A periodic copy and the matching direct neighbor use the same rule.
-            if (!cellS)
+            bool grade_face = false;
+            if (!cellS) {
+                double closest[3];
+                QuadQ2MapX(&m_quadNodes[(size_t)hS*27], source_reference, closest);
+                const double x = source_eval[0] - closest[0];
+                const double y = source_eval[1] - closest[1];
+                const double z = source_eval[2] - closest[2];
+                const double near_distance = 0.25*m_size[(size_t)representative];
+                grade_face = x*x + y*y + z*z <= near_distance*near_distance;
+            }
+            if (grade_face)
                 PhiInnerHexConeFanVec(kindS, hS, source_eval, source_reference, srcG, inner.data());
             else
                 PhiInnerHexRadialHostVec(
