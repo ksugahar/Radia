@@ -6,7 +6,13 @@ native PEEC extension and STEP reader, and run the examples from the repository
 root. The example excitations are illustrative. Branch currents, computed
 heating and solver logs are generated locally.
 
-## Compare unreduced and reduced coil solves
+## Historical six-layer reproduction
+
+The commands below reproduce the earlier PRIMA experiment with a Radia
+revision before the provisional range check. The current public entry
+points reject the six-layer profile.
+
+### Compare unreduced and reduced coil solves
 
 ```sh
 python -m radia.panels.calc_inductance --coil-solver fin-volume --coil-step tests/coil_from_cad/fixtures/fin_beak.step --coil-only --frequency 222000 --current 10 --fin-n-stations 25 --fin-n-lanes 24 --fin-n-layers 6
@@ -57,3 +63,27 @@ uniform field in the direct workpiece excitation as well as the coil solve.
 This geometry and workflow support reproducibility and comparison of the
 reduced and unreduced calculations. **Absolute workpiece heating accuracy is
 unqualified.**
+## Provisional usable range
+
+The swept fin-volume STEP solver and its PRIMA sweep admit exponent 2.
+Every requested frequency must satisfy both limits for its layer count.
+
+| Layers | Smallest first radial step / skin depth | Largest interior radial step / skin depth |
+| --- | ---: | ---: |
+| 2 | 0.657 | 6.403 |
+| 3 | 1.350 | 21.952 |
+
+The first step is the Euclidean distance from the outer ring to the next
+radial point, minimized over stations and lanes. The interior maximum
+includes the final step to the centre. The checks use distances already
+computed during lattice construction. The energy and residual gates still
+apply after the range check.
+
+These limits reflect a provisional 5% absolute resistance-error target
+calibrated on one geometry at two frequencies. On the Windows CPU used for
+calibration, the admitted two-layer profile took about 298 s for one
+frequency including assembly and scoring. The admitted three-layer
+profile took about 463 s for the first frequency including assembly and
+scoring, and about 246 s for the second frequency reusing the assembly.
+These measurements describe those runs. The two-layer profile is the
+lower-cost choice when its limits admit the requested frequency.

@@ -16,8 +16,8 @@ import numpy as np
 import pytest
 
 FIXTURES = Path(__file__).resolve().parent / "coil_from_cad" / "fixtures"
-KW = dict(frequency=222e3, sigma=5.8e7, current_A=2.0, n_layers=2, n_lanes=16,
-          n_stations=7, lane_grading="uniform")
+KW = dict(frequency=1000.0, sigma=5.8e7, current_A=2.0, n_layers=2, n_lanes=8,
+          n_stations=5, n_outline=128, tip_lanes=8, lane_grading="uniform")
 
 
 @pytest.fixture(scope="module")
@@ -26,7 +26,7 @@ def pair():
         pytest.skip("Optional GPU lane requires RADIA_PEEC_FIN_GPU_TEST=1")
     from radia.fin_volume import SolveFinVolume
 
-    step = FIXTURES / "beak_fin_short.step"
+    step = FIXTURES / "beak_fin_straight.step"
     return SolveFinVolume(step, backend="cpu", **KW), SolveFinVolume(step, backend="gpu", **KW)
 
 
@@ -68,7 +68,7 @@ def test_backend_is_explicit():
     from radia.fin_volume import SolveFinVolume
 
     with pytest.raises(ValueError, match="backend must be"):
-        SolveFinVolume(FIXTURES / "beak_fin_short.step", backend="auto", **KW)
+        SolveFinVolume(FIXTURES / "beak_fin_straight.step", backend="auto", **KW)
 
 
 def _gate():

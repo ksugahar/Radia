@@ -18,9 +18,9 @@ def _shoelace(uv):
 def short_fin():
     from radia.fin_volume import SolveFinVolume
 
-    return SolveFinVolume(FIXTURES / "beak_fin_short.step", frequency=222e3,
+    return SolveFinVolume(FIXTURES / "beak_fin_short.step", frequency=1000.0,
                             sigma=5.8e7, current_A=2.0, n_layers=2, n_lanes=8,
-                            n_stations=7, lane_grading="uniform")
+                            n_stations=7, n_outline=128, tip_lanes=8, lane_grading="uniform")
 
 
 def test_volume_lattice_topology_and_tiling(short_fin):

@@ -241,6 +241,7 @@ def _build_volume_lattice(sweep, n_layers, *, exponent=2.0):
         "lattice_over_outline_area": {"min": float(np.min(lattice_area / outline_area)),
                                       "max": float(np.max(lattice_area / outline_area))},
         "first_layer_depth_m": {"min": float(np.min(step[:, 0])), "max": float(np.max(step[:, 0]))},
+        "max_interior_step_m": float(step[:, 1:].max()) if J > 1 else 0.0,
         "layer_rho": rho.tolist(),
         "each_branch_owned_once": True,
     }
@@ -377,11 +378,41 @@ def _fin_volume_lattice(step_path, *, n_layers, n_lanes, n_stations, n_outline=N
     return sweep, lat
 
 
+_FIN_VOLUME_RANGE = {2: (0.657, 6.403), 3: (1.350, 21.952)}
+
+
+def _fin_volume_range_limits(n_layers, exponent):
+    if n_layers not in _FIN_VOLUME_RANGE or exponent != 2.0:
+        raise ValueError(
+            f"fin-volume provisional usable range requires exponent 2 and 2 or 3 layers; "
+            f"got exponent={exponent!r}, n_layers={n_layers!r}"
+        )
+    return _FIN_VOLUME_RANGE[n_layers]
+
+
+def _check_fin_volume_range(lattice, sigma, frequencies, limits):
+    first_step = lattice.gates["first_layer_depth_m"]["min"]
+    interior_step = lattice.gates["max_interior_step_m"]
+    first_limit, interior_limit = limits
+    for frequency in frequencies:
+        delta = math.sqrt(2 / (2 * math.pi * frequency * 4e-7 * math.pi * sigma))
+        first = first_step / delta
+        interior = interior_step / delta
+        if first > first_limit or interior > interior_limit:
+            raise ValueError(
+                f"fin-volume outside provisional usable range at {frequency:g} Hz "
+                f"with {len(lattice.rho)} layers: h_min={first_step:.9g} m, "
+                f"max interior step={interior_step:.9g} m, skin depth={delta:.9g} m; "
+                f"h_min/skin depth={first:.9g} (limit {first_limit:.3f}), "
+                f"max interior step/skin depth={interior:.9g} (limit {interior_limit:.3f})"
+            )
+
+
 def _assemble_fin_volume(step_path, *, sigma, n_layers, n_lanes, n_stations,
                         n_outline=None, lane_grading=None, tip_lanes=None,
                         exponent=2.0, route="auto", cad_units_per_meter="auto",
                         max_branches=None, box_order=BOX_ORDER, sweep=None,
-                        cache_dir=None, _prima_checks_energy=False):
+                        cache_dir=None, _prima_checks_energy=False, _range_check=None):
     """STEP -> volume lattice and its built PEEC branch model (CPU).
 
     Returns ``(sweep, lattice, builder, topology, energy)``; ``topology``
@@ -399,6 +430,10 @@ def _assemble_fin_volume(step_path, *, sigma, n_layers, n_lanes, n_stations,
         n_outline=n_outline, lane_grading=lane_grading, tip_lanes=tip_lanes,
         exponent=exponent, route=route, cad_units_per_meter=cad_units_per_meter,
         max_branches=max_branches, sweep=sweep, cache_dir=cache_dir)
+
+    if _range_check is not None:
+        frequencies, limits = _range_check
+        _check_fin_volume_range(lat, sigma, frequencies, limits)
 
     builder = PEECBuilder(oriented_box_order=int(box_order))
     for (p0, p1), w, h, wd in zip(lat.branch_xyz, lat.width, lat.height, lat.width_dir):
@@ -428,6 +463,8 @@ def SolveFinVolume(step_path, *, frequency, sigma, current_A, n_layers,
     An explicit ``sweep`` returned by FinGraphFromSTEP supplies the geometry
     instead of cutting the STEP again. Its lane count must match n_lanes.
     An explicit ``cache_dir`` enables the on-disk STEP section cache.
+    The provisional usable range admits exponent 2 and two or three layers.
+    The first and interior step ratios must meet the profile limits.
 
     ``backend`` selects the route explicitly: ``"cpu"`` builds L with the
     C++ builder and solves on the host; ``"gpu"`` assembles, gates and
@@ -453,8 +490,11 @@ def SolveFinVolume(step_path, *, frequency, sigma, current_A, n_layers,
     the caller's choice: it is accepted only through that gate, never
     selected or raised here.
     """
-    if frequency <= 0 or sigma <= 0:
-        raise ValueError("fin-volume needs frequency > 0 and sigma > 0")
+    if not all(math.isfinite(x) and x > 0 for x in (frequency, sigma)):
+        raise ValueError("fin-volume needs finite positive frequency and sigma")
+    if backend not in ("cpu", "gpu"):
+        raise ValueError(f"backend must be 'cpu' or 'gpu', got {backend!r}")
+    limits = _fin_volume_range_limits(n_layers, exponent)
     if backend == "gpu":
         if prima_order is not None:
             raise ValueError("prima_order is CPU-only; the GPU route has no PRIMA reduction")
@@ -463,12 +503,11 @@ def SolveFinVolume(step_path, *, frequency, sigma, current_A, n_layers,
             n_outline=n_outline, lane_grading=lane_grading, tip_lanes=tip_lanes,
             exponent=exponent, route=route, cad_units_per_meter=cad_units_per_meter,
             max_branches=max_branches, sweep=sweep, cache_dir=cache_dir)
+        _check_fin_volume_range(lat, sigma, (frequency,), limits)
         out = SolveFinVolumeGraphicsProcessingUnit(lat, frequency=frequency, sigma=sigma,
                                    current_A=current_A, box_order=box_order)
         out["sweep"] = sweep
         return out
-    if backend != "cpu":
-        raise ValueError(f"backend must be 'cpu' or 'gpu', got {backend!r}")
     if prima_order is not None:
         prima_order = _validate_prima_order(prima_order)
     sweep, lat, _builder, topo, energy = _assemble_fin_volume(
@@ -477,7 +516,7 @@ def SolveFinVolume(step_path, *, frequency, sigma, current_A, n_layers,
         tip_lanes=tip_lanes, exponent=exponent, route=route,
         cad_units_per_meter=cad_units_per_meter, max_branches=max_branches,
         box_order=box_order, sweep=sweep, cache_dir=cache_dir,
-        _prima_checks_energy=prima_order is not None)
+        _prima_checks_energy=prima_order is not None, _range_check=((frequency,), limits))
     reduced = None if prima_order is None else _build_fin_prima(topo, prima_order, frequency)
     return _solve_assembled_fin_volume(sweep, lat, topo, energy, frequency=frequency,
                                        sigma=sigma, current_A=current_A, box_order=box_order,
@@ -519,13 +558,14 @@ def SolveFinVolumePassiveReducedOrderInterconnectMacromodelingAlgorithmSweep(ste
         if max_branches is None:
             max_branches = DEFAULT_MAX_BRANCHES
         max_branches = min(DEFAULT_MAX_BRANCHES, max_branches)
+    limits = _fin_volume_range_limits(n_layers, exponent)
     start = time.perf_counter()
     sweep, lat, _, topo, energy = _assemble_fin_volume(
         step_path, sigma=sigma, n_layers=n_layers, n_lanes=n_lanes,
         n_stations=n_stations, n_outline=n_outline, lane_grading=lane_grading,
         tip_lanes=tip_lanes, exponent=exponent, route=route,
         cad_units_per_meter=cad_units_per_meter, max_branches=max_branches,
-        box_order=box_order, _prima_checks_energy=drive is None)
+        box_order=box_order, _prima_checks_energy=drive is None, _range_check=(points, limits))
     assembly_s = time.perf_counter() - start
     if drive is not None:
         from radia.fin_prima import _evaluate_uniform_field, _reduce_uniform_field

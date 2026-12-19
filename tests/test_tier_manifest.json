@@ -629,6 +629,7 @@
         "tests/test_ffag_taylor_topopt.py",
         "tests/test_fin_cap_march.py",
         "tests/test_fin_volume.py",
+        "tests/test_fin_volume_range.py",
         "tests/test_mixed_omega_surface_dirichlet.py",
         "tests/test_a_field.py",
         "tests/test_advanced.py",
