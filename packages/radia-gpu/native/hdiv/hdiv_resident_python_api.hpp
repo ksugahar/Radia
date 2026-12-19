@@ -108,7 +108,7 @@ public:
     virtual NewtonResult solve_nonlinear(radia_hdiv_bh::MaterialOperator&,const radia_hmatrix_cuda::HostVector<double>&,const radia_hmatrix_cuda::HostVector<double>&,const NewtonOptions&)=0;
     virtual LinearResult solve_cone_step(radia_hdiv_bh::MaterialOperator&,radia_hdiv_bh::MaterialOperator*,
         const radia_hmatrix_cuda::HostVector<double>&,const radia_hmatrix_cuda::HostVector<double>&,
-        const radia_hmatrix_cuda::HostVector<double>&,double,const LinearOptions&)=0;
+        const radia_hmatrix_cuda::HostVector<double>&,double,double,const LinearOptions&)=0;
     virtual LinearResult solve_adjoint(radia_hdiv_bh::MaterialOperator&,const radia_hmatrix_cuda::HostVector<double>&,const radia_hmatrix_cuda::HostVector<double>&,const LinearOptions&)=0;
     virtual LinearResult solve_linear(radia_hdiv_bh::MassOperator&,const radia_hmatrix_cuda::HostVector<double>&,const LinearOptions&)=0;
     virtual FieldResult field(const radia_hmatrix_cuda::HostVector<double>& x,const radia_hmatrix_cuda::HostVector<double>& points,bool multipole,bool mixed,bool fp32)=0;

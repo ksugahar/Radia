@@ -69,7 +69,7 @@ def _solve_energy_newton(owner, rhs, initial, tolerance, linear_tolerance, max_i
             if np.any(~np.isfinite(slack) | (slack <= 0.)):
                 return np.inf, None
             local = volume.evaluate(state, empty)
-            energy, force, _ = cone._cone_action(state, empty, np.ascontiguousarray(slack), barrier)
+            energy, force, _ = cone._cone_action(state, empty, np.ascontiguousarray(slack), owner._cone_cap, barrier)
             self.bytes_in += 2 * state.nbytes + slack.nbytes
             self.bytes_out += local["gradient"].nbytes + force.nbytes
             self.scalar_bytes += 3 * np.dtype(np.float64).itemsize
@@ -97,7 +97,7 @@ def _solve_energy_newton(owner, rhs, initial, tolerance, linear_tolerance, max_i
 
         def _mass_riesz(self, right):
             result, _, _, launches = resident._solve_cone_step(
-                volume, None, empty, empty, np.ascontiguousarray(right), 0.,
+                volume, None, empty, empty, np.ascontiguousarray(right), owner._cone_cap, 0.,
                 min(linear_tolerance, tolerance), max_linear_iterations,
                 preconditioner, degree, lower_fraction)
             self.graph_launches += launches
@@ -111,7 +111,7 @@ def _solve_energy_newton(owner, rhs, initial, tolerance, linear_tolerance, max_i
                 self.last_solve_timings["tangent_factorizations"] += 1
             state, slack, barrier = self.tangent_site
             result, residual, iterations, launches = resident._solve_cone_step(
-                volume, cone, state, slack, np.ascontiguousarray(right), barrier,
+                volume, cone, state, slack, np.ascontiguousarray(right), owner._cone_cap, barrier,
                 min(linear_tolerance, 1e-6), max_linear_iterations,
                 preconditioner, degree, lower_fraction)
             self.graph_launches += launches
@@ -212,8 +212,9 @@ class PreparedHDivNonlinear:
             _validate_bh_table(table, context="shared HDiv GPU")
             if table.shape[0] > 4096:
                 raise ValueError("BH table exceeds the shared material budget")
-            law = _bh_inverse_payload(table[:, 0], table[:, 1])
+            law, cone_cap = _bh_inverse_payload(table[:, 0], table[:, 1], with_capacity=True)
             prepared = cls.__new__(cls)
+            prepared._cone_cap = float(cone_cap)
             prepared.mesh_sha256 = mesh_hash
             prepared.label_contract_sha256 = contract_hash
             prepared._initialize(snapshot, law, order, aca, curve_order,
@@ -285,7 +286,8 @@ class PreparedHDivNonlinear:
             if self.family == "affine-tet" and order == 1:
                 cone_tables = _device_evaluation_tables(path, self.fespace, _hdiv_cuda, curve_order,
                                                         self.family, vertex_rule=True)
-            self._cone_cap = float(native_law["cap"])
+            if not hasattr(self, "_cone_cap"):
+                self._cone_cap = float(native_law["cap"])
             self._cone_factory = lambda: _hdiv_cuda._ResidentBHMaterial.from_flat_tables(
                 **cone_tables, dofs=self.dofs, law=native_law, backend="gpu")
             if lattice_byte_limit is None:

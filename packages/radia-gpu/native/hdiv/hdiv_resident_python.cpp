@@ -321,16 +321,16 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
       },py::arg("state").noconvert(),py::arg("direction").noconvert())
       .def("_cone_measure",&radia_hdiv_bh::MaterialOperator::measure,py::call_guard<py::gil_scoped_release>())
       .def("_cone_action",[](radia_hdiv_bh::MaterialOperator& self,Array<double> state,
-          Array<double> direction,Array<double> slack,double strength){
+          Array<double> direction,Array<double> slack,double cap,double strength){
           if(state.ndim()!=1||direction.ndim()!=1||slack.ndim()!=1)
               throw py::value_error("Cone action inputs must be vectors");
           std::size_t bytes=0;
           const auto x=snapshot(state,bytes),d=snapshot(direction,bytes),s=snapshot(slack,bytes);
           radia_hdiv_bh::MaterialEvaluation result;
-          {py::gil_scoped_release release;result=self.coneAction(x,d,s,strength);}
+          {py::gil_scoped_release release;result=self.coneAction(x,d,s,cap,strength);}
           auto array=[](const auto& v){py::array_t<double> a(v.size());std::copy(v.begin(),v.end(),a.mutable_data());return a;};
           return py::make_tuple(result.energy,array(result.gradient),array(result.tangentAction));
-      },py::arg("state").noconvert(),py::arg("direction").noconvert(),py::arg("slack").noconvert(),py::arg("barrier"))
+      },py::arg("state").noconvert(),py::arg("direction").noconvert(),py::arg("slack").noconvert(),py::arg("cap"),py::arg("barrier"))
       .def("linearize",[](radia_hdiv_bh::MaterialOperator& self,Array<double> state){
           const auto stats=self.stats();if(stats.closed||state.ndim()!=1||std::size_t(state.size())!=stats.dofs)throw py::value_error("Material state dimension or liveness mismatch");
           std::size_t bytes=0;const auto x=snapshot(state,bytes);radia_hdiv_bh::MaterialEvaluation result;
@@ -506,19 +506,19 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
       },py::arg("material"),py::arg("rhs").noconvert(),py::arg("initial").noconvert(),py::arg("nonlinear_tolerance"),py::arg("linear_tolerance"),py::arg("maximum_iterations"),py::arg("maximum_linear_iterations"),py::arg("preconditioner"),py::arg("degree")=32,py::arg("lower_fraction")=.01)
       .def("_solve_cone_step",[](DeviceOperator& self,radia_hdiv_bh::MaterialOperator& volume,
           radia_hdiv_bh::MaterialOperator* cone,Array<double> state,Array<double> slack,Array<double> rhs,
-          double barrier,double tolerance,int iterations,const std::string& preconditioner,int degree,double lower){
+          double cap,double barrier,double tolerance,int iterations,const std::string& preconditioner,int degree,double lower){
           if(state.ndim()!=1||slack.ndim()!=1||rhs.ndim()!=1)
               throw py::value_error("Cone solve inputs must be vectors");
           std::size_t bytes=0;
           const auto x=snapshot(state,bytes),s=snapshot(slack,bytes),b=snapshot(rhs,bytes);
           const LinearOptions options{1.,tolerance,iterations,newtonMode(preconditioner),degree,lower};
           LinearResult result;
-          {py::gil_scoped_release release;result=self.solve_cone_step(volume,cone,x,s,b,barrier,options);}
+          {py::gil_scoped_release release;result=self.solve_cone_step(volume,cone,x,s,b,cap,barrier,options);}
           py::array_t<double> solution(result.x.size());
           std::copy(result.x.begin(),result.x.end(),solution.mutable_data());
           return py::make_tuple(solution,result.relativeResidual,result.iterations,result.graphLaunches);
       },py::arg("volume"),py::arg("cone"),py::arg("state").noconvert(),py::arg("slack").noconvert(),
-        py::arg("rhs").noconvert(),py::arg("barrier"),py::arg("tolerance"),py::arg("iterations"),
+        py::arg("rhs").noconvert(),py::arg("cap"),py::arg("barrier"),py::arg("tolerance"),py::arg("iterations"),
         py::arg("preconditioner"),py::arg("degree"),py::arg("lower_fraction"))
       .def("solve_adjoint",[](DeviceOperator& self,radia_hdiv_bh::MaterialOperator& material,
           Array<double> state,Array<double> rhs,double tolerance,int maximumIterations,

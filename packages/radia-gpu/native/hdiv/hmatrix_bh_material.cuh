@@ -280,11 +280,11 @@ public:
         return result;
     }
     MaterialEvaluation coneAction(const BoundaryVector<double>& state,
-        const BoundaryVector<double>& direction, const BoundaryVector<double>& slack, double strength,bool assemble=false)
+        const BoundaryVector<double>& direction, const BoundaryVector<double>& slack,double coneCap,double strength,bool assemble=false)
     {
         using namespace radia_hmatrix_cuda;
         if (!matrixFree || state.size() != nd || (!direction.empty() && direction.size() != nd)
-            || slack.size() != nq || !std::isfinite(strength) || strength < 0.)
+            || slack.size() != nq || !std::isfinite(coneCap) || coneCap <= 0. || !std::isfinite(strength) || strength < 0.)
             throw std::invalid_argument("Invalid device cone action payload");
         for (double x : state) if (!std::isfinite(x)) throw std::invalid_argument("Nonfinite cone state");
         for (double x : direction) if (!std::isfinite(x)) throw std::invalid_argument("Nonfinite cone direction");
@@ -309,7 +309,7 @@ public:
         check(cudaMemset(invalid.data,0,sizeof(int)));
         check(cudaMemset(amplitude.data,0,nq*sizeof(double)));
         conePointFields<<<unsigned((nq+127)/128),128>>>(
-            nq,v.data,tangentRequested?dv.data:nullptr,samples.data,weights.data,cap,strength,
+            nq,v.data,tangentRequested?dv.data:nullptr,samples.data,weights.data,coneCap,strength,
             field.data,action.data,pointEnergy.data,invalid.data);
         check(cudaGetLastError());
         int failed;
@@ -336,7 +336,7 @@ public:
             check(cudaMemset(frozenValues.data,0,frozenValues.size*sizeof(double)));
             check(cudaMemset(invalid.data,0,sizeof(int)));
             flat.addFrozenTangent(M,v.data,nullptr,nullptr,weights.data,frozenValues.data,
-                                  invalid.data,nullptr,samples.data,cap,strength);
+                                  invalid.data,nullptr,samples.data,coneCap,strength);
             check(cudaMemcpy(&failed,invalid.data,sizeof(int),cudaMemcpyDeviceToHost));
             if (failed) throw std::runtime_error("Cone tangent leaves the device mass pattern");
             if (stateEpoch == std::numeric_limits<std::size_t>::max())
