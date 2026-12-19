@@ -1777,32 +1777,9 @@ void RadHACApKChargeGram::InitHOPolynomialCoefficients()
             ncoord = 2;
         }
 
-        double facA[2], facB[2][3]; int nf = 0;
-        for (int i = 0; i < ncoord; ++i) {
-            for (int c = 0; c < e[i]; ++c) {
-                facB[nf][0]=beta[i][0]; facB[nf][1]=beta[i][1]; facB[nf][2]=beta[i][2];
-                facA[nf] = -(beta[i][0]*V0[0]+beta[i][1]*V0[1]+beta[i][2]*V0[2]);
-                ++nf;
-            }
-        }
-        double A = 1.0, B[3] = {0,0,0}, C[3][3] = {{0,0,0},{0,0,0},{0,0,0}};
-        for (int f = 0; f < nf; ++f) {
-            const double al = facA[f]; const double* be = facB[f];
-            const double nA = A*al; double nB[3], nC[3][3];
-            for (int k=0;k<3;++k) nB[k] = A*be[k] + al*B[k];
-            for (int k=0;k<3;++k) for (int l=0;l<3;++l)
-                nC[k][l] = al*C[k][l] + 0.5*(B[k]*be[l] + be[k]*B[l]);
-            A = nA;
-            for (int k=0;k<3;++k) {
-                B[k]=nB[k];
-                for (int l=0;l<3;++l) C[k][l]=nC[k][l];
-            }
-        }
-        m_hoPolyA[src] = A;
-        for (int k=0;k<3;++k) {
-            m_hoPolyB[(size_t)3*src+k] = B[k];
-            for (int l=0;l<3;++l) m_hoPolyC[(size_t)9*src+3*k+l] = C[k][l];
-        }
+        radia_hdiv_p1_diagonal::affinePolynomialCoefficients(
+            ncoord, e, beta, V0, m_hoPolyA[src],
+            &m_hoPolyB[(size_t)3*src], &m_hoPolyC[(size_t)9*src]);
     }
     // BDM1's one/three-charge groups are already cheap on the scalar memo path; whole-host blocks add more
     // cache bookkeeping than kernel work there.  The production win starts at BDM2's six quadratic face modes

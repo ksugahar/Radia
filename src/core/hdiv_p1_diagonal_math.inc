@@ -99,6 +99,31 @@ constexpr double p1ImageGapFraction = 1e-4;
 constexpr double curvedImageGapFraction = 1e-9;
 
 
+// Expand reference monomials of degree at most two about the host centroid.
+RADIA_P1_KERNEL inline void affinePolynomialCoefficients(
+    int coordinates, const int* exponents, const double beta[3][3],
+    const double* origin, double& constant, double* linear, double* quadratic)
+{
+    constant = 1.;
+    for (int i = 0; i < 3; ++i) linear[i] = 0.;
+    for (int i = 0; i < 9; ++i) quadratic[i] = 0.;
+    for (int i = 0; i < coordinates; ++i) {
+        const double* slope = beta[i];
+        const double alpha = -(slope[0]*origin[0]+slope[1]*origin[1]+slope[2]*origin[2]);
+        for (int power = 0; power < exponents[i]; ++power) {
+            const double nextConstant = constant*alpha;
+            double nextLinear[3], nextQuadratic[9];
+            for (int k = 0; k < 3; ++k) nextLinear[k] = constant*slope[k] + alpha*linear[k];
+            for (int k = 0; k < 3; ++k)
+                for (int l = 0; l < 3; ++l)
+                    nextQuadratic[3*k+l] = alpha*quadratic[3*k+l]
+                        + .5*(linear[k]*slope[l]+slope[k]*linear[l]);
+            constant = nextConstant;
+            for (int k = 0; k < 3; ++k) linear[k] = nextLinear[k];
+            for (int k = 0; k < 9; ++k) quadratic[k] = nextQuadratic[k];
+        }
+    }
+}
 RADIA_P1_KERNEL inline double affinePolynomialPotential(
     bool cell, int deg, const double* vertices, const double* center, double A,
     const double* B, const double* C, const double* p)
