@@ -158,8 +158,8 @@ __device__ inline void hexFieldAffineHost(const HexDevice& d,int g,const double*
     const int corner[4]={0,2,8,6},tris[2][3]={{0,1,2},{0,2,3}};
     for(int sub=0;sub<2;++sub){double V[3][3];for(int i=0;i<3;++i)for(int k=0;k<3;++k)V[i][k]=nd[3*corner[tris[sub][i]]+k]-c[k];
         if(d.order==1){double slope[3],hessian[3][3],value[3]={0.0,0.0,0.0};
-            for(int a=0;a<3;++a){int e[3]={0,0,0};e[a]=1;slope[a]=p[hexPolyIdx(e[0],e[1],e[2])];}
-            for(int a=0;a<3;++a)for(int b=0;b<3;++b){int e[3]={0,0,0};++e[a];++e[b];const double v=p[hexPolyIdx(e[0],e[1],e[2])];hessian[a][b]=a==b?v:0.5*v;}
+            for(int a=0;a<3;++a){int e[3]={0,0,0};e[a]=1;slope[a]=p[radia_hdiv_typed::HexPolyIdx(e[0],e[1],e[2])];}
+            for(int a=0;a<3;++a)for(int b=0;b<3;++b){int e[3]={0,0,0};++e[a];++e[b];const double v=p[radia_hdiv_typed::HexPolyIdx(e[0],e[1],e[2])];hessian[a][b]=a==b?v:0.5*v;}
             double normal[3];
             const unsigned edges=rad_hdiv_cuda::TriangleBoundaryEdges(V,lr,normal);
             if (edges) {

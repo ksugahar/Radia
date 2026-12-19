@@ -21,7 +21,7 @@ inline AcaLeafReport acaDiagnosticLeaf(const HostVector<double>& diagonal,const 
     states.push_back(AcaLeafState{0,0,n,n,0,n*leafRank,2*n*leafRank,2*n*leafRank+n,0.,0.,0,acaActive,0,0,maxRank,0});
     Buffer<AcaLeafState> deviceStates;deviceStates.upload(states);Buffer<int> active;active.allocate(2);
     int progress[2]{1,0};
-    const auto bound=n+leafRank+acaProbes;
+    const auto bound=n+leafRank;
     for(std::size_t step=0;progress[0]&&step<bound;){
         const unsigned window=unsigned(std::min<std::size_t>(acaStepsPerWindow,bound-step));
         check(cudaMemsetAsync(active.data,0,sizeof(progress),stream));

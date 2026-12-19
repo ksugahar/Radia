@@ -19,7 +19,7 @@ __global__ void flatFieldPolynomials(FlatDevice d,std::size_t cellCount,std::siz
     for(std::size_t i=0;i<flatFieldStride;++i)out[i]=0.0;
     for(std::size_t k=first[g];k<first[g+1];++k){const int a=order[k];const double q=charges[a];const FlatCharge& c=d.charges[a];
         if(d.curved)out[cell?flatCurvedCellMode(c.expo):flatCurvedFaceMode(c.expo)]+=q;
-        else if(cell){out[hexPolyIdx(0,0,0)]+=q*c.a;out[hexPolyIdx(1,0,0)]+=q*c.b[0];out[hexPolyIdx(0,1,0)]+=q*c.b[1];out[hexPolyIdx(0,0,1)]+=q*c.b[2];}
+        else if(cell){out[radia_hdiv_typed::HexPolyIdx(0,0,0)]+=q*c.a;out[radia_hdiv_typed::HexPolyIdx(1,0,0)]+=q*c.b[0];out[radia_hdiv_typed::HexPolyIdx(0,1,0)]+=q*c.b[1];out[radia_hdiv_typed::HexPolyIdx(0,0,1)]+=q*c.b[2];}
         else{out[0]+=q*c.a;for(int i=0;i<3;++i)out[1+i]+=q*c.b[i];for(int i=0;i<9;++i)out[4+i]+=q*c.c[i];}}
     if(!d.curved&&!cell){
         double quadratic[10]={};
