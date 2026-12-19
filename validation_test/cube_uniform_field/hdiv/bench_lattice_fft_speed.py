@@ -20,12 +20,13 @@ from bench_voxel_lattice_fft_vs_hmat import OCCUPANCY_RULE, measure as measure_v
 
 
 CASES = [
+    ("cube", 30, "lattice-fft"), ("cube", 30, "hmatrix"),
     ("voxel", 30, "lattice-fft"), ("voxel", 30, "hmatrix"),
     *((body, n, "lattice-fft")
-      for body, sizes in (("voxel", (20, 25, 35)), ("cube", (30, 35, 40)))
+      for body, sizes in (("voxel", (20, 25, 35)), ("cube", (35, 40)))
       for n in sizes),
     *((body, n, "hmatrix")
-      for body, sizes in (("voxel", (20, 25, 35)), ("cube", (30, 35)))
+      for body, sizes in (("voxel", (20, 25, 35)), ("cube", (35,)))
       for n in sizes),
 ]
 
@@ -144,13 +145,13 @@ def main():
             except subprocess.CalledProcessError as error:
                 record["incomplete"].append(dict(case=label, reason=f"exit {error.returncode}"))
         binding = {row["backend"]: row["total_s"] for row in record["results"]
-                   if row["body"] == "voxel" and row["N"] == 30}
+                   if row["body"] == "cube" and row["N"] == 30}
         if len(binding) == 2:
             lattice = binding["lattice-fft"]
             hmatrix = binding["hmatrix"]
             ratio = hmatrix / lattice
             record["binding_comparison"] = dict(
-                N=30, body="voxel", lattice_total_s=lattice, hmatrix_total_s=hmatrix,
+                N=30, body="full_cube", lattice_total_s=lattice, hmatrix_total_s=hmatrix,
                 ratio=ratio, ten_times_faster=ratio >= 10,
             )
         write_json(args.output, record)
