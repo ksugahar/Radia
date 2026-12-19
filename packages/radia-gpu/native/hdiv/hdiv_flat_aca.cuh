@@ -330,9 +330,8 @@ template<bool Direct>__device__ inline void acaReadRow(const AcaHostEntry<Direct
     acaHostRow<Direct>(e.d,e.sigma,e.perm[L.row+i],e.hosts,L.columnHost,L.columnHosts,L.column,scratch+L.hostWork,e.hostStride,out);}
 template<bool Direct>__device__ inline void acaReadColumn(const AcaHostEntry<Direct>& e,const AcaLeafState& L,std::size_t j,double* scratch,double* out){
     acaHostRow<Direct>(e.d,e.sigma,e.perm[L.column+j],e.hosts,L.rowHost,L.rowHosts,L.row,scratch+L.hostWork,e.hostStride,out);}
-// Four warps test independent rows of a narrow cached leaf. The original
-// block tree's upper levels add only zeros at these widths. Keep the first
-// violating row in index order, even when later rows in its wave also fail.
+// Four warps test independent rows of a cached leaf. Each lane owns four
+// lanes of the original block tree, preserving its accumulation order.
 __device__ inline std::size_t acaScanTile(const AcaLeafState& L,const double* scratch,
                                          double limit,double* sv,std::size_t* si,
                                          unsigned long long& visited){
@@ -341,12 +340,17 @@ __device__ inline std::size_t acaScanTile(const AcaLeafState& L,const double* sc
     for(std::size_t first=0;first<L.rows;first+=acaThreads/32){
         const std::size_t row=first+warp;
         const bool active=row<L.rows&&scratch[L.used+row]==0.0;
-        double norm2=0.0;
-        if(active&&lane<L.columns){
-            double r=scratch[L.gramTile+row*L.columns+lane];
-            for(int k=0;k<L.rank;++k)r-=U[row+L.rows*k]*V[lane+L.columns*k];
-            norm2=r*r;
+        double partial[acaThreads/32]={};
+        if(active){
+            for(unsigned group=0;group<acaThreads/32;++group){
+                for(std::size_t j=lane+32*group;j<L.columns;j+=acaThreads){
+                    double r=scratch[L.gramTile+row*L.columns+j];
+                    for(int k=0;k<L.rank;++k)r-=U[row+L.rows*k]*V[j+L.columns*k];
+                    partial[group]+=r*r;
+                }
+            }
         }
+        double norm2=(partial[0]+partial[2])+(partial[1]+partial[3]);
         for(int shift=16;shift>0;shift/=2)
             norm2+=__shfl_down_sync(0xffffffffu,norm2,shift);
         if(lane==0){
@@ -415,7 +419,7 @@ template<class Entry>__device__ void acaLeafStep(Entry entry,AcaLeafState& L,dou
             L.tileEntries+=rows*columns;
         }
         std::size_t candidate=0;
-        if(L.gramTileReady&&columns<=32){
+        if(L.gramTileReady){
             unsigned long long visited=0;
             candidate=acaScanTile(L,scratch,rowLimit,sv,si,visited);
             if(profile){L.scanRows+=visited;L.scanEntries+=visited*columns;}
@@ -480,7 +484,7 @@ template<class Entry>__device__ void acaLeafStep(Entry entry,AcaLeafState& L,dou
 }
 // Each CTA advances its own leaf. A uniform CTA barrier publishes the state
 // before any thread enters the next step and reuses the step's work arrays.
-constexpr unsigned acaStepsPerWindow=8;
+constexpr unsigned acaStepsPerWindow=16;
 template<class Entry>__global__ void acaWindow(Entry entry,AcaLeafState* leaves,double* scratch,double eps,
                                                unsigned steps,int* progress,bool profile=false){
     __shared__ double values[acaThreads];__shared__ std::size_t indices[acaThreads];
@@ -1056,7 +1060,7 @@ public:
                 // The rank of a leaf cannot pass its smaller side.
                 const auto leafRank=std::min({maxRank,b.rows,b.columns});
                 const auto factorNeed=checkedProduct(b.rows+b.columns,leafRank)+b.columns+b.rows;
-                constexpr std::size_t maxTileEntries=4096;
+                constexpr std::size_t maxTileEntries=65536;
                 const auto tileEntries=!useHosts&&b.columns&&b.rows<=maxTileEntries/b.columns?b.rows*b.columns:0;
                 const auto need=factorNeed+hostWork+tileEntries;
                 if(!states.empty()&&checkedProduct(scratch+need,sizeof(double))>batchScratchBytes)break;
