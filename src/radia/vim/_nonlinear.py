@@ -277,15 +277,16 @@ def _bh_inverse_data(Harr, Barr):
     return Hof,Wco,Hder,Mmax,Kbar,Mcap,Hlast,Wzero
 
 
-def _bh_inverse_payload(Harr, Barr):
+def _bh_inverse_payload(Harr, Barr, *, with_capacity=False):
     # Per-interval coefficients are highest-degree first (PCHIP c.T order).
     """Owned numeric payload for shared native BH evaluation; no new fit."""
-    Hof,Wco,Hder,_,Kbar,Mcap,Hlast,Wzero = _bh_inverse_data(Harr,Barr)
-    return dict(knots=np.ascontiguousarray(Hof.x),
+    Hof,Wco,Hder,Mmax,Kbar,Mcap,Hlast,Wzero = _bh_inverse_data(Harr,Barr)
+    payload = dict(knots=np.ascontiguousarray(Hof.x),
                 coefficients=np.ascontiguousarray(Hof.c.T.ravel()),
                 integral_base=np.ascontiguousarray(Wco(Hof.x)-Wzero),
                 cap=Mcap,barrier_slope=Kbar,last_field=Hlast,
                 initial_reluctivity=float(Hder(0.0)))
+    return (payload, Mmax) if with_capacity else payload
 
 
 def _native_material_law(Harr, Barr):
