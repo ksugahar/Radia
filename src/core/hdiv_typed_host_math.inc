@@ -538,19 +538,6 @@ RADIA_TYPED_KERNEL inline HexAdjacency FindHexAdjacency(
     unsigned char targetPairs[27], sourcePairs[27];
     const int count = HexMatchingNodes(ndT, dT == 3 ? 27 : 9, ndS, dS == 3 ? 27 : 9,
                                        radiusSum, image, targetPairs, sourcePairs);
-    const int nT = (kindT == 0) ? 27 : 9, nS = (kindS == 0) ? 27 : 9;
-    const double radius_sum = m_size[tgtG[0]] + m_size[srcG[0]];
-    const double tol = 1e-9*radius_sum + 1e-14;
-    std::vector<std::pair<int, int>> pairs;
-    for (int j = 0; j < nS; ++j) {
-        double image_node[3];
-        ImageApplyVector(img, &ndS[3*j], image_node);
-        for (int i = 0; i < nT; ++i) {
-            const double ex = image_node[0] - ndT[3*i], ey = image_node[1] - ndT[3*i + 1],
-                         ez = image_node[2] - ndT[3*i + 2];
-            if (ex*ex + ey*ey + ez*ez <= tol*tol) pairs.emplace_back(i, j);
-        }
-    }
     if (count == 0) return adj;
     int e;
     if (count == 1) e = 0;
@@ -558,10 +545,8 @@ RADIA_TYPED_KERNEL inline HexAdjacency FindHexAdjacency(
     else if (count == 9) e = 2;
     else if (count == 27 && dT == 3 && dS == 3) e = 3;
     else {
-        // A NON-CONFORMING contact (a hanging node: one host's edge midpoint on another host's corner,
-        // ESRF #6 has 832 such pairs at its 2:1 transitions; or a partial face overlap).  No canonical
-        // frames exist for a partial entity, so the pair is reported as entity_dim -2 and the dispatch
-        // keeps it on the graded near family; the count is published in the stats.
+        // A hanging node or a partial face overlap has no canonical frame.
+        // The caller keeps the pair on the graded near rule.
         adj.entity_dim = -2;
         return adj;
     }
