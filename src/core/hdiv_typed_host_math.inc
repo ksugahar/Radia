@@ -173,6 +173,24 @@ RADIA_TYPED_KERNEL inline double HexPairAnisotropy(
     const double gap=std::sqrt(gap2), extent=rad_hdiv::ReferenceMax(hiT,hiS);
     return rad_hdiv::ReferenceMax(ratio,gap>0.?extent/gap:1e300);
 }
+RADIA_TYPED_KERNEL inline double HexSquaredGap(const double* point,const double* center)
+{
+    const double x=point[0]-center[0],y=point[1]-center[1],z=point[2]-center[2];
+    return x*x+y*y+z*z;
+}
+
+RADIA_TYPED_KERNEL inline bool HexCompositeSourceIsSmooth(
+    const double* point,const double* center,double radius,double farInnerFactor)
+{
+    return std::sqrt(HexSquaredGap(point,center))>1.5*farInnerFactor*radius;
+}
+
+RADIA_TYPED_KERNEL inline bool HexCompositeFaceUsesCone(
+    const double* point,const double* closest,double radius)
+{
+    const double threshold=.25*radius;
+    return HexSquaredGap(point,closest)<=threshold*threshold;
+}
 template<class HexPoint,class QuadPoint,class Monomial>
 RADIA_TYPED_KERNEL inline void HexRadialPotential(
     bool cell,const double* nodes,const double* p,const double* reference,

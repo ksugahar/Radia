@@ -6348,12 +6348,8 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexCompositeProduct(
         ImageEvalPoint(img, target, source_eval);
         std::fill(inner.begin(), inner.end(), 0.0);
         const int representative = srcG[0];
-        const double dx = source_eval[0]-m_cent[(size_t)3*representative];
-        const double dy = source_eval[1]-m_cent[(size_t)3*representative + 1];
-        const double dz = source_eval[2]-m_cent[(size_t)3*representative + 2];
-        const bool smooth_source = !self_pair
-            && std::sqrt(dx*dx+dy*dy+dz*dz)
-               > 1.5*m_far_inner_factor*m_size[(size_t)representative];
+        const bool smooth_source = !self_pair && radia_hdiv_typed::HexCompositeSourceIsSmooth(
+            source_eval,&m_cent[(size_t)3*representative],m_size[(size_t)representative],m_far_inner_factor);
         if (self_pair) {
             PhiInnerHexRadialHostVec(
                 kindS, hS, target, xi, srcG, inner.data());
@@ -6379,11 +6375,8 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexCompositeProduct(
             if (!cellS) {
                 double closest[3];
                 QuadQ2MapX(&m_quadNodes[(size_t)hS*27], source_reference, closest);
-                const double x = source_eval[0] - closest[0];
-                const double y = source_eval[1] - closest[1];
-                const double z = source_eval[2] - closest[2];
-                const double near_distance = 0.25*m_size[(size_t)representative];
-                grade_face = x*x + y*y + z*z <= near_distance*near_distance;
+                grade_face = radia_hdiv_typed::HexCompositeFaceUsesCone(
+                    source_eval,closest,m_size[(size_t)representative]);
             }
             if (grade_face)
                 PhiInnerHexConeFanVec(kindS, hS, source_eval, source_reference, srcG, inner.data());
