@@ -7486,46 +7486,14 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexPairDuffy(
     return blk;
 }
 
-void RadHACApKChargeGram::HexHostAxisLengths(int kind, int h, double& shortest, double& longest) const
-{
-    // Q2 lattice: hex node ix + 3*iy + 9*iz, quad node iu + 3*iv (HexQ2MapX / QuadQ2MapX), so the far
-    // corner along each reference axis is node 2, 6 and 18 respectively.
-    const double* nd = (kind == 0) ? &m_hexNodes[(size_t)h*81] : &m_quadNodes[(size_t)h*27];
-    static const int far_corner[3] = {2, 6, 18};
-    const int naxis = (kind == 0) ? 3 : 2;
-    shortest = 1e300; longest = 0.0;
-    for (int a = 0; a < naxis; ++a) {
-        const double* p = &nd[3*far_corner[a]];
-        const double Lax = std::sqrt((p[0]-nd[0])*(p[0]-nd[0]) + (p[1]-nd[1])*(p[1]-nd[1]) + (p[2]-nd[2])*(p[2]-nd[2]));
-        shortest = std::min(shortest, Lax); longest = std::max(longest, Lax);
-    }
-}
-
 bool RadHACApKChargeGram::HexPairExponentialRulesResolve(int kindT, int hT, int kindS, int hS, int img,
                                                          bool touching, double* ratio_out) const
 {
-    double loT, hiT, loS, hiS;
-    HexHostAxisLengths(kindT, hT, loT, hiT);
-    HexHostAxisLengths(kindS, hS, loS, hiS);
-    double ratio = (loT > 0.0 && loS > 0.0) ? std::max(hiT/loT, hiS/loS) : 1e300;
-    if (!touching) {
-        // Closest approach of the two lattices (source image-mapped) against the longest extent: the
-        // plain product rule integrates 1/r as if smooth, which it is only when the gap is of the order
-        // of the hosts, not of their thickness.
-        const double* ndT = (kindT == 0) ? &m_hexNodes[(size_t)hT*81] : &m_quadNodes[(size_t)hT*27];
-        const double* ndS = (kindS == 0) ? &m_hexNodes[(size_t)hS*81] : &m_quadNodes[(size_t)hS*27];
-        const int nT = (kindT == 0) ? 27 : 9, nS = (kindS == 0) ? 27 : 9;
-        double gap2 = 1e300;
-        for (int j = 0; j < nS; ++j) {
-            double s[3]; ImageApplyVector(img, &ndS[3*j], s);
-            for (int i = 0; i < nT; ++i) {
-                const double dx = ndT[3*i]-s[0], dy = ndT[3*i+1]-s[1], dz = ndT[3*i+2]-s[2];
-                gap2 = std::min(gap2, dx*dx + dy*dy + dz*dz);
-            }
-        }
-        const double gap = std::sqrt(gap2), extent = std::max(hiT, hiS);
-        ratio = std::max(ratio, gap > 0.0 ? extent/gap : 1e300);
-    }
+    const double* target = kindT == 0 ? &m_hexNodes[(size_t)hT*81] : &m_quadNodes[(size_t)hT*27];
+    const double* source = kindS == 0 ? &m_hexNodes[(size_t)hS*81] : &m_quadNodes[(size_t)hS*27];
+    const double ratio = radia_hdiv_typed::HexPairAnisotropy(
+        target,kindT==0?3:2,source,kindS==0?3:2,touching,
+        [&](const double* in,double* out){ImageApplyVector(img,in,out);});
     if (ratio_out) *ratio_out = ratio;
     return ratio <= HexExponentialRuleMaxAnisotropy();
 }

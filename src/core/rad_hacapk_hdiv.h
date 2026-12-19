@@ -1330,7 +1330,6 @@ private:
     };
     HexPairAdjacency HexPairAdjacencyOf(int kindT, int hT, int kindS, int hS, int img) const;
     // Physical lengths of a host's reference axes from its Q2 lattice corners: shortest and longest.
-    void HexHostAxisLengths(int kind, int h, double& shortest, double& longest) const;
     // Whether the exponentially convergent BDM1 rules (pair-domain Duffy, plain pair product) resolve
     // this pair.  They do while every length scale of the pair -- each host's axis anisotropy and, for a
     // non-touching pair, its extent over its closest approach -- stays within

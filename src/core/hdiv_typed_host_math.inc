@@ -135,6 +135,44 @@ RADIA_TYPED_KERNEL inline bool QuadAffineInverseForms(const double* nd9, double 
 enum HostType {hexHost=0,quadHost=1,tetHost=2,triHost=3,pyramidHost=4};
 // The math headers of the three compilers of this source declare isfinite differently; false for NaN and infinities.
 RADIA_TYPED_KERNEL inline bool finiteValue(double v){return fabs(v)<=1.7976931348623157e308;}
+RADIA_TYPED_KERNEL inline void HexAxisLengths(const double* nodes, int dimension,
+                                             double& shortest, double& longest)
+{
+    const int corners[3] = {2, 6, 18};
+    shortest = 1e300;
+    longest = 0.;
+    for (int axis = 0; axis < dimension; ++axis) {
+        const double* p = nodes + 3*corners[axis];
+        const double dx = p[0]-nodes[0], dy = p[1]-nodes[1], dz = p[2]-nodes[2];
+        const double length = std::sqrt(dx*dx + dy*dy + dz*dz);
+        if (length < shortest) shortest = length;
+        if (length > longest) longest = length;
+    }
+}
+
+template<class Map>
+RADIA_TYPED_KERNEL inline double HexPairAnisotropy(
+    const double* target, int targetDim, const double* source, int sourceDim, bool touching, Map image)
+{
+    double loT, hiT, loS, hiS;
+    HexAxisLengths(target,targetDim,loT,hiT);
+    HexAxisLengths(source,sourceDim,loS,hiS);
+    double ratio = (loT > 0. && loS > 0.) ? rad_hdiv::ReferenceMax(hiT/loT,hiS/loS) : 1e300;
+    if (touching) return ratio;
+    const int nt = targetDim == 3 ? 27 : 9, ns = sourceDim == 3 ? 27 : 9;
+    double gap2 = 1e300;
+    for (int j = 0; j < ns; ++j) {
+        double mapped[3];
+        image(source+3*j,mapped);
+        for (int i = 0; i < nt; ++i) {
+            const double dx=target[3*i]-mapped[0], dy=target[3*i+1]-mapped[1], dz=target[3*i+2]-mapped[2];
+            const double distance2=dx*dx+dy*dy+dz*dz;
+            if(distance2<gap2)gap2=distance2;
+        }
+    }
+    const double gap=std::sqrt(gap2), extent=rad_hdiv::ReferenceMax(hiT,hiS);
+    return rad_hdiv::ReferenceMax(ratio,gap>0.?extent/gap:1e300);
+}
 RADIA_TYPED_KERNEL inline double CartesianPitch(const double* nodes, int dimension,
                                               double tolerance)
 {
