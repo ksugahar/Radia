@@ -1,7 +1,12 @@
 #pragma once
 
-#include <algorithm>
 #include <cstddef>
+
+#ifdef __CUDACC__
+#define RAD_HDIV_MATERIAL_HD __host__ __device__
+#else
+#define RAD_HDIV_MATERIAL_HD
+#endif
 
 namespace radia::hdiv {
 
@@ -22,10 +27,20 @@ struct InverseMaterialLaw {
     double cap_field;
     double initial;
 
-    MaterialPoint Evaluate(double amplitude) const {
-        const double clipped = std::min(amplitude, cap);
-        const auto* upper = std::upper_bound(knots, knots + knot_count - 1, clipped);
-        const auto interval = static_cast<std::size_t>(upper - knots - 1);
+    RAD_HDIV_MATERIAL_HD MaterialPoint Evaluate(double amplitude) const {
+        const double clipped = cap < amplitude ? cap : amplitude;
+        std::size_t first = 0, count = knot_count - 1;
+        while (count != 0) {
+            const std::size_t step = count / 2;
+            const std::size_t middle = first + step;
+            if (!(clipped < knots[middle])) {
+                first = middle + 1;
+                count -= step + 1;
+            } else {
+                count = step;
+            }
+        }
+        const std::size_t interval = first - 1;
         const double offset = clipped - knots[interval];
         const double* c = coefficients + 4 * interval;
         double field = ((c[0] * offset + c[1]) * offset + c[2]) * offset + c[3];
@@ -44,3 +59,5 @@ struct InverseMaterialLaw {
 };
 
 }  // namespace radia::hdiv
+
+#undef RAD_HDIV_MATERIAL_HD

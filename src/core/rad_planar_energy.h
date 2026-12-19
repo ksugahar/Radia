@@ -3,6 +3,7 @@
 
 #include <cfloat>
 #include <cmath>
+#include <limits>
 #include "rad_hdiv_quadrature.h"
 
 #ifdef __CUDACC__
@@ -12,6 +13,8 @@
 #endif
 
 namespace radia_planar_energy {
+
+constexpr double InfiniteRadialTangent = std::numeric_limits<double>::infinity();
 
 RAD_PLANAR_ENERGY_HD inline int KnotInterval(const double* knots, int intervals, double value)
 {
@@ -70,7 +73,7 @@ RAD_PLANAR_ENERGY_HD inline void InverseMaterial(const double* knots, const doub
     const double* c = polynomial + 4 * i;
     const double slope = (3 * c[0] * t + 2 * c[1]) * t + c[2];
     const double radial = radius >= cap ? 0. :
-        (slope > 0. ? 1. / slope : INFINITY);
+        (slope > 0. ? 1. / slope : InfiniteRadialTangent);
     const double secant = radius > 0. ? field / radius : radial;
     const double ux = radius > 0. ? x / radius : 0.;
     const double uy = radius > 0. ? y / radius : 0.;
