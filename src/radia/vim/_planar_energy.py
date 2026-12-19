@@ -226,7 +226,7 @@ class _PlanarEnergy:
             weak = self.coordinates.restrict @ weak
         return energy, weak
 
-    def solve(self, body, rhs, tol, maxit, initial=None, *, tangent_reuse=True, input_jump=True):
+    def solve(self, body, rhs, tol, maxit, initial=None, *, tangent_reuse=True, input_jump=True, on_step=None):
         """Follow the cone central path and certify stationarity and complementarity."""
         from ._solve import _energy_armijo_line_search, _refresh_energy_tangent
 
@@ -344,6 +344,8 @@ class _PlanarEnergy:
                     energy, force = self.evaluate(state, barrier, slack)
                     refresh = True
                     continue
+                if on_step is not None:
+                    on_step(relative, energy, step)
                 energy, force = trial_value, trial_force
                 previous = relative
                 refresh = False
