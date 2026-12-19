@@ -60,7 +60,7 @@ def test_xz_sketch_vertices_are_local():
     assert zs == {0.0} and ys == [-2.0, 2.0], f"Z {zs}, Y {ys}"
 
 
-def test_face_radius_is_none_on_trimmed_cylinder_surface():
+def test_face_radius_on_trimmed_cylinder_surface():
     from nanocct.BRepBuilderAPI import BRepBuilderAPI_MakeFace
     from nanocct.Geom import Geom_CylindricalSurface, Geom_RectangularTrimmedSurface
     from nanocct.gp import gp_Ax3
@@ -72,7 +72,7 @@ def test_face_radius_is_none_on_trimmed_cylinder_surface():
         Geom_CylindricalSurface(gp_Ax3(), 2.0), 0.0, 3.0, 0.0, 5.0)
     face = Face(BRepBuilderAPI_MakeFace(trimmed, 1e-7).Face())
     assert face.geom_type == GeomType.CYLINDER
-    assert face.radius is None
+    assert face.radius == pytest.approx(2.0)
 
     from nanocct.BRepAdaptor import BRepAdaptor_Surface
     assert BRepAdaptor_Surface(face.wrapped).Cylinder().Radius() == pytest.approx(2.0)
@@ -115,7 +115,7 @@ def _sketch(points):
     return sk.sketch
 
 
-def test_tapered_extrude_follows_winding_and_rounds_reentrant_corner():
+def test_tapered_extrude_keeps_direction_and_planar_faces():
     from build123d import extrude
 
     spans = {}
@@ -123,8 +123,8 @@ def test_tapered_extrude_follows_winding_and_rounds_reentrant_corner():
         solid = extrude(Pos(0, 0, 2) * _sketch(pts), 0.3, taper=30, dir=(0, 0, 1))
         bb = solid.bounding_box()
         spans[name] = (round(bb.min.Z, 6), round(bb.max.Z, 6))
-        assert sum(f.geom_type == GeomType.CONE for f in solid.faces()) == 1, name
-    assert spans == {"ccw": (2.0, 2.3), "cw": (1.7, 2.0)}, spans
+        assert {f.geom_type for f in solid.faces()} == {GeomType.PLANE}, name
+    assert spans == {"ccw": (2.0, 2.3), "cw": (2.0, 2.3)}, spans
 
 
 def test_ruled_loft_of_polygons_has_bspline_sides():

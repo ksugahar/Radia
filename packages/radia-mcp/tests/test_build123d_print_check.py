@@ -166,11 +166,14 @@ def test_small_chamfer_overhang_uses_true_normal():
     assert "overhang" in check_print(chamfer(bottom, 0.6, 0.5, reference=c.faces().sort_by(Axis.Z)[0]))
 
 
-def test_none_from_solid_intersection_gets_hint():
-    """Guards: Solid & Solid with no overlap returns None; the error names that."""
+def test_empty_solid_intersection_gets_hint():
+    """Guards: A disjoint Solid intersection receives the empty-intersection hint."""
     from radia_mcp.build123d import server
-    script = "a = Box(1,1,1).solids()[0]\nb = (Pos(5,0,0) * Box(1,1,1)).solids()[0]\nv = (a & b).volume"
-    assert "is None" in json.loads(server._inspect_build123d_in_process(script)).get("hint", "")
+    script = "a = Box(1,1,1).solids()[0]\nb = (Pos(5,0,0) * Box(1,1,1)).solids()[0]\nresult = a & b"
+    reply = json.loads(server._inspect_build123d_in_process(script))
+    assert reply["status"] == "ok"
+    assert reply["volume"] == 0 and reply["face_count"] == 0
+    assert "disjoint solid intersection" in reply["hint"]
 
 
 def test_result_variable_is_exported_even_if_not_last():
