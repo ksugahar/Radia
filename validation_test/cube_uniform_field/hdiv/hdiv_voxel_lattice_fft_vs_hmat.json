@@ -1,0 +1,501 @@
+{
+  "results": [
+    {
+      "occupied_cells": 5973,
+      "exterior_B_T": [
+        [
+          -7.6291402125245126e-06,
+          -5.741184812880058e-07,
+          0.34796990127627425
+        ],
+        [
+          1.7526595635115665e-07,
+          -4.767038242768317e-08,
+          0.11381317607559267
+        ],
+        [
+          -1.775365423403219e-07,
+          -2.1103905599247473e-07,
+          0.11381572575862273
+        ],
+        [
+          0.0986347605336042,
+          0.0986342442194688,
+          0.2879753988781337
+        ],
+        [
+          0.0986302566392768,
+          -0.09862643281109414,
+          0.2879710322744552
+        ],
+        [
+          0.09863397157772485,
+          -0.09863466557906224,
+          0.2879750856545565
+        ]
+      ],
+      "N": 20,
+      "unknowns": 149460,
+      "iterations": 22,
+      "linear_true_relative_residual": 7.85263558646797e-09,
+      "demag": 0.2473787044976683,
+      "M_avg_A_per_m": [
+        -1.1704428291850701,
+        0.7465252530126036,
+        951949.512855628
+      ],
+      "kernel_generation_s": 0.0,
+      "setup_s": 47.77283950004494,
+      "solve_s": 1.946223300008569,
+      "total_s": 60.577027400024235,
+      "peak_working_set_bytes": 3638124544,
+      "ByteLimit": null,
+      "backend": "hmatrix",
+      "occupancy_mask_sha256": "b3a9c02dd51ed6347dc623dc89e473b202d4673fe5fff9c0b575c3fcbdb240aa"
+    },
+    {
+      "occupied_cells": 5973,
+      "exterior_B_T": [
+        [
+          -7.711262084859755e-06,
+          -4.358520787296562e-07,
+          0.34796961324023984
+        ],
+        [
+          -1.2361446403713999e-07,
+          3.357734675577445e-09,
+          0.11381228003641952
+        ],
+        [
+          -5.951669627255554e-08,
+          -2.3828451250719316e-07,
+          0.11381604972421816
+        ],
+        [
+          0.09863362480797817,
+          0.09863435099126783,
+          0.2879751872746561
+        ],
+        [
+          0.09863037068780438,
+          -0.0986268185602052,
+          0.28797167001259194
+        ],
+        [
+          0.09863343308229454,
+          -0.09863430455636879,
+          0.2879751438398358
+        ]
+      ],
+      "N": 20,
+      "unknowns": 149460,
+      "iterations": 22,
+      "linear_true_relative_residual": 7.839021932789843e-09,
+      "demag": 0.2473803583553486,
+      "M_avg_A_per_m": [
+        -0.8645776161302898,
+        -0.09776304453925655,
+        951947.8585659689
+      ],
+      "kernel_generation_s": 91.42838290036889,
+      "fft_setup_including_native_overhead_s": 0.8159064996289089,
+      "setup_s": 99.66664180002408,
+      "solve_s": 4.435492000018712,
+      "total_s": 114.95222250005463,
+      "peak_working_set_bytes": 2303614976,
+      "ByteLimit": 26475917312,
+      "backend": "lattice-fft",
+      "occupancy_mask_sha256": "b3a9c02dd51ed6347dc623dc89e473b202d4673fe5fff9c0b575c3fcbdb240aa"
+    },
+    {
+      "occupied_cells": 11961,
+      "exterior_B_T": [
+        [
+          -0.0025627760724351856,
+          -0.0025534119628701562,
+          0.35099957484003
+        ],
+        [
+          -7.774411418349519e-07,
+          4.4894734943180763e-07,
+          0.11371451941659533
+        ],
+        [
+          4.910429361236634e-08,
+          -8.110331653494249e-07,
+          0.11371906090395018
+        ],
+        [
+          0.09878777579332265,
+          0.0987885677727818,
+          0.287802901021459
+        ],
+        [
+          0.09876240703237378,
+          -0.09869677256844733,
+          0.2878754321880249
+        ],
+        [
+          0.0987052106331801,
+          -0.09876756426439509,
+          0.2878800463733113
+        ]
+      ],
+      "N": 25,
+      "unknowns": 296580,
+      "iterations": 23,
+      "linear_true_relative_residual": 4.5578961932526e-09,
+      "demag": 0.2538397502302166,
+      "M_avg_A_per_m": [
+        -1.3145426550515105,
+        0.12107608716209188,
+        930867.3637855514
+      ],
+      "kernel_generation_s": 0.0,
+      "setup_s": 143.629090500006,
+      "solve_s": 5.107880100025795,
+      "total_s": 170.52034819999244,
+      "peak_working_set_bytes": 7083175936,
+      "ByteLimit": null,
+      "backend": "hmatrix",
+      "occupancy_mask_sha256": "5d5b95b5f70aba9dcae4cfd787ddd09939691e6a50ca94ad72bd314d136a99db"
+    },
+    {
+      "occupied_cells": 11961,
+      "exterior_B_T": [
+        [
+          -0.0025625199642494564,
+          -0.0025533831297109505,
+          0.3509990894977644
+        ],
+        [
+          -1.2361246624631348e-07,
+          9.92267453720806e-09,
+          0.11371456148412176
+        ],
+        [
+          -6.579014902274195e-08,
+          -2.499730864617091e-07,
+          0.11371923825735664
+        ],
+        [
+          0.09878767861485367,
+          0.09878858189764089,
+          0.28780323738231706
+        ],
+        [
+          0.09876267020157874,
+          -0.09869727726988439,
+          0.2878762596047704
+        ],
+        [
+          0.09870549525424903,
+          -0.09876750180631276,
+          0.28788062720677393
+        ]
+      ],
+      "N": 25,
+      "unknowns": 296580,
+      "iterations": 23,
+      "linear_true_relative_residual": 4.5527257137030795e-09,
+      "demag": 0.2538428925242176,
+      "M_avg_A_per_m": [
+        -0.8561769188926898,
+        -0.1605848880503466,
+        930865.0156237029
+      ],
+      "kernel_generation_s": 214.1794687996735,
+      "fft_setup_including_native_overhead_s": 0.7711510003427975,
+      "setup_s": 233.3420203999849,
+      "solve_s": 7.869926300016232,
+      "total_s": 262.8007288000081,
+      "peak_working_set_bytes": 4457590784,
+      "ByteLimit": 27357057024,
+      "backend": "lattice-fft",
+      "occupancy_mask_sha256": "5d5b95b5f70aba9dcae4cfd787ddd09939691e6a50ca94ad72bd314d136a99db"
+    },
+    {
+      "occupied_cells": 20125,
+      "exterior_B_T": [
+        [
+          -0.0022328242205566185,
+          -0.0022218240205316656,
+          0.3482553733381066
+        ],
+        [
+          -5.870830050490026e-07,
+          -2.711672104644402e-07,
+          0.11376483125791717
+        ],
+        [
+          -3.1172809287192715e-07,
+          -6.111307927503943e-07,
+          0.11377037024106033
+        ],
+        [
+          0.09876730914238505,
+          0.09876818717233933,
+          0.2879583012350507
+        ],
+        [
+          0.09874106346221315,
+          -0.09867735673020586,
+          0.2880281439683782
+        ],
+        [
+          0.09868756811131063,
+          -0.09874785375846909,
+          0.28803353435789997
+        ]
+      ],
+      "N": 30,
+      "unknowns": 496800,
+      "iterations": 23,
+      "linear_true_relative_residual": 5.478541367230584e-09,
+      "demag": 0.2479546329165922,
+      "M_avg_A_per_m": [
+        -0.8724847585579939,
+        0.35232544368042124,
+        953840.3228878137
+      ],
+      "kernel_generation_s": 0.0,
+      "setup_s": 372.21218210004736,
+      "solve_s": 9.377559199987445,
+      "total_s": 418.1255722999922,
+      "peak_working_set_bytes": 12905844736,
+      "ByteLimit": null,
+      "backend": "hmatrix",
+      "occupancy_mask_sha256": "770df24e2d83b50820484608b620555d0c05a43671d2cc436a9dc0496587146a"
+    },
+    {
+      "occupied_cells": 20125,
+      "exterior_B_T": [
+        [
+          -0.002232789533634797,
+          -0.002221547604211173,
+          0.3482553453526057
+        ],
+        [
+          -1.231217038649045e-07,
+          8.715340849366888e-09,
+          0.11376449648177366
+        ],
+        [
+          -6.538207529685077e-08,
+          -2.467238153243005e-07,
+          0.1137702048623107
+        ],
+        [
+          0.09876754561722707,
+          0.09876865433332176,
+          0.28795908807994786
+        ],
+        [
+          0.098741233371502,
+          -0.0986771420432418,
+          0.2880284443703903
+        ],
+        [
+          0.09868724990789317,
+          -0.09874718483508274,
+          0.28803389381390443
+        ]
+      ],
+      "N": 30,
+      "unknowns": 496800,
+      "iterations": 23,
+      "linear_true_relative_residual": 5.4661913021398796e-09,
+      "demag": 0.24795870725341254,
+      "M_avg_A_per_m": [
+        -0.8823775189326369,
+        -0.1424356756320087,
+        953836.9884844776
+      ],
+      "kernel_generation_s": 1211.1151960999123,
+      "fft_setup_including_native_overhead_s": 3.297098800074309,
+      "setup_s": 1251.023499300005,
+      "solve_s": 21.275215399975423,
+      "total_s": 1308.5427986999857,
+      "peak_working_set_bytes": 7614509056,
+      "ByteLimit": 32322498560,
+      "backend": "lattice-fft",
+      "occupancy_mask_sha256": "770df24e2d83b50820484608b620555d0c05a43671d2cc436a9dc0496587146a"
+    },
+    {
+      "occupied_cells": 32635,
+      "exterior_B_T": [
+        [
+          -6.903480481722458e-06,
+          1.9232335942191096e-17,
+          0.349878849639171
+        ],
+        [
+          -4.1144396710074285e-17,
+          6.115676147053325e-18,
+          0.11374625525196726
+        ],
+        [
+          1.7461762293911757e-18,
+          -4.2410202757695154e-17,
+          0.11374975328530364
+        ],
+        [
+          0.09877528658280843,
+          0.09877597215560958,
+          0.28795508995529623
+        ],
+        [
+          0.09877236653714895,
+          -0.09876952944706972,
+          0.28795166646699505
+        ],
+        [
+          0.09877528658280847,
+          -0.09877597215560963,
+          0.28795508995529623
+        ]
+      ],
+      "N": 35,
+      "unknowns": 801844,
+      "iterations": 21,
+      "linear_true_relative_residual": 5.391839244570669e-09,
+      "demag": 0.2516022440724734,
+      "M_avg_A_per_m": [
+        -4.382746144963379e-11,
+        -4.630121592975157e-12,
+        935798.3246403408
+      ],
+      "kernel_generation_s": 1670.2414102997282,
+      "fft_setup_including_native_overhead_s": 5.871529800235294,
+      "setup_s": 1757.9726069999742,
+      "solve_s": 35.52557630004594,
+      "total_s": 1852.1230196999968,
+      "peak_working_set_bytes": 11636727808,
+      "ByteLimit": 39467560960,
+      "backend": "lattice-fft",
+      "occupancy_mask_sha256": "55e8dd2827eefe822560600babb19b42358cd846f4353f215bb06a731137773e"
+    }
+  ],
+  "comparisons": [
+    {
+      "N": 20,
+      "relative_difference_M_avg_A_per_m": 1.977309975523854e-06,
+      "relative_difference_exterior_B_T": 2.760808054267027e-06,
+      "hmatrix_over_fft_setup_s": 0.47932626842086895,
+      "hmatrix_over_fft_solve_s": 0.4387840852830663,
+      "hmatrix_over_fft_total_s": 0.5269756954894496,
+      "relative_exterior_B_per_probe": [
+        9.480371713398615e-07,
+        8.311419347548132e-06,
+        3.038842346028273e-06,
+        3.6258284527317013e-06,
+        2.356459323154894e-06,
+        2.034261210618408e-06
+      ]
+    },
+    {
+      "N": 25,
+      "relative_difference_M_avg_A_per_m": 2.5879123405749614e-06,
+      "relative_difference_exterior_B_T": 2.493877403592732e-06,
+      "hmatrix_over_fft_setup_s": 0.6155303286300647,
+      "hmatrix_over_fft_solve_s": 0.6490378569384138,
+      "hmatrix_over_fft_total_s": 0.6488579730300474,
+      "relative_exterior_B_per_probe": [
+        1.5655225908939332e-06,
+        6.93554774639221e-06,
+        5.272079828346744e-06,
+        1.0952815893060918e-06,
+        3.1389095549869055e-06,
+        2.030986530729058e-06
+      ]
+    },
+    {
+      "N": 30,
+      "relative_difference_M_avg_A_per_m": 3.534055362534087e-06,
+      "relative_difference_exterior_B_T": 2.317603299323153e-06,
+      "hmatrix_over_fft_setup_s": 0.2975261314502199,
+      "hmatrix_over_fft_solve_s": 0.44077387813419167,
+      "hmatrix_over_fft_total_s": 0.3195352667986042,
+      "relative_exterior_B_per_probe": [
+        8.039355993955695e-07,
+        5.598582685465101e-06,
+        4.1304637872287985e-06,
+        2.9531199699153365e-06,
+        1.2698612249200282e-06,
+        2.5723235131064487e-06
+      ]
+    }
+  ],
+  "stops": {
+    "lattice-fft": {
+      "N": 40,
+      "reason": "Prior-evidence runtime guard: M6 N=40 hit 2400 s generating the identical canonical kernel table.",
+      "ByteLimit": 44033630208,
+      "reference_m6_result_sha256": "8f06ca149f782a3998f7169c46b3e63f69b5b3b0c162a78012c211f68087fc49",
+      "geometry_basis": "Same bounding box, pitch, BDM1 rule and pinned wheel; kernel table is independent of interior occupancy."
+    },
+    "hmatrix": {
+      "reason": "Requested H-matrix sizes finished."
+    }
+  },
+  "source_sha": "c41d76985b455eb69f042e8765cca4aac6e6ab2a",
+  "wheel_sha256": "09c495519842a07a204258a472983247da2b9121d2a84227caacb90aec47a998",
+  "versions": {
+    "radia": "5.6.0",
+    "ngsolve-radia": "6.2.2608.post2003",
+    "netgen-mesher-radia": "6.2.2608.post2003",
+    "mkl": "2026.2.1"
+  },
+  "order_3": "order 3 not supported by the production capability table at c41d76985b455eb69f042e8765cca4aac6e6ab2a",
+  "threads": 6,
+  "affinity": "processor group 0, logical CPUs 40-51",
+  "mesh": "voxel body in unit cube",
+  "occupancy_rule": "Start with all N^3 cells. Remove the central floor(N/2) by floor(N/2) square for every z index. Remove a closed cubic cavity of side floor(N/6) starting at x index 1 and centered in y and z (floor the lower index).",
+  "exterior_probe_points_m": [
+    [
+      0.0,
+      0.0,
+      0.75
+    ],
+    [
+      0.75,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.75,
+      0.0
+    ],
+    [
+      0.6,
+      0.6,
+      0.6
+    ],
+    [
+      -0.6,
+      0.6,
+      -0.6
+    ],
+    [
+      0.6,
+      -0.6,
+      0.6
+    ]
+  ],
+  "order": 1,
+  "mu_r": 1000,
+  "H_ext_A_per_m": 200000,
+  "preconditioner": "mass-riesz",
+  "tol": 1e-08,
+  "total_time_scope": "Mesh construction through solver return; subsequent residual and exterior probes excluded.",
+  "ratio_convention": "H-matrix elapsed time divided by lattice-FFT elapsed time.",
+  "case_wall_time_limit_s": 2400,
+  "memory_reserve_bytes": 2147483648,
+  "requested_hmatrix_sizes": [
+    20,
+    25,
+    30
+  ],
+  "exterior_B_definition": "Total B = mu0*(H_ext + H_demag); direct evaluation."
+}
