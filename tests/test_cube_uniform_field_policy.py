@@ -25,6 +25,7 @@ def test_cube_uniform_field_keeps_only_the_current_hdiv_lane():
 
     sources = sorted(HDIV.glob("*.py"))
     assert {path.name for path in sources} == {
+        "bench_analytic_digest_cube.py",
         "bench_hdiv_cube.py",
         "bench_hdiv_tet_cube.py",
         "bench_hex_nonlattice.py",
