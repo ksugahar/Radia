@@ -214,22 +214,8 @@ __device__ inline double flatMonomial(const FlatCharge& q,const double p[3]){
 }
 // Exact INT_host m(y)/|p-y| dy for cell degree <= 1 and face degree <= 2 (CPU PhiAtHO_Analytic).
 __device__ inline double flatInnerPotential(const FlatCharge& q,const double p[3]){
-    const double* c=q.polyCenter;const double lp[3]={p[0]-c[0],p[1]-c[1],p[2]-c[2]};
-    if(q.kind==0){
-        double V[4][3];for(int i=0;i<4;++i)for(int k=0;k<3;++k)V[i][k]=q.vertices[3*i+k]-c[k];
-        const double I0=rad_hdiv_cuda::PhiTet(V,lp);
-        if(q.degree==0)return q.a*I0;
-        double M1[3];rad_hdiv_cuda::TetMoment1(V,lp,M1);
-        return q.a*I0+q.b[0]*M1[0]+q.b[1]*M1[1]+q.b[2]*M1[2];
-    }
-    double V[3][3];for(int i=0;i<3;++i)for(int k=0;k<3;++k)V[i][k]=q.vertices[3*i+k]-c[k];
-    const double I0=rad_hdiv_cuda::TriPotential(V,lp);
-    if(q.degree==0)return q.a*I0;
-    double M1[3];rad_hdiv_cuda::TriMoment1(V,lp,M1);
-    double result=q.a*I0+q.b[0]*M1[0]+q.b[1]*M1[1]+q.b[2]*M1[2];
-    if(q.degree>=2){double M2[3][3];rad_hdiv_cuda::TriMoment2(V,lp,M2);
-        for(int k=0;k<3;++k)for(int l=0;l<3;++l)result+=q.c[3*k+l]*M2[k][l];}
-    return result;
+    return radia_hdiv_p1_diagonal::affinePolynomialPotential(
+        q.kind == 0, q.degree, q.vertices, q.polyCenter, q.a, q.b, q.c, p);
 }
 struct FlatDevice {
     const FlatCharge* charges;const double* points;const double* weights;const double* lowPoints;const double* lowWeights;
