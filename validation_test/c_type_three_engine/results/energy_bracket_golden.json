@@ -1,6 +1,6 @@
 {
  "schema": "radia.validation.c-type-energy-bracket-golden.v1",
- "description": "C-type electromagnet, reduced A and mixed total/reduced Omega, both with Kelvin open boundary: coenergy bracket W'_A <= W'_Omega over the Cubit mesh family (host 100, 6 threads, 2026-12-18).",
+ "description": "C-type electromagnet, reduced A and mixed total/reduced Omega, both with Kelvin open boundary: observed coenergy interval W'_A <= W'_Omega over the Cubit mesh family (W'_A = coenergy density at H(B_A), empirical, not the variational lower bound int J.A - W(B_A)) (host 100, 6 threads, 2026-12-18).",
  "series": [
   {
    "name": "linear_order2",

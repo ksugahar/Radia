@@ -1,7 +1,8 @@
 """Aggregate run_energy_bracket.py results over a mesh family and report the A / Omega ordering.
 
-For each level: coenergy W'_A <= W'_Omega (the guaranteed pair for a convex, current-driven problem) and the observed
-order of |Bz| at the gap centre (not guaranteed). Across levels: W'_A should not decrease and W'_Omega should not increase
+For each level: coenergy W'_A <= W'_Omega and the order of |Bz| at the gap centre. W'_Omega (coenergy of H_Omega) is an
+upper bound; W'_A is the coenergy density at H(B_A), an empirical value, not the variational lower bound
+int J.A - W(B_A), so the ordering checks are measurements. Across levels: W'_A should not decrease and W'_Omega should not increase
 under refinement, so the interval [W'_A, W'_Omega] shrinks.
 
 python validation_test/c_type_three_engine/analyze_energy_bracket.py --output summary.json level1.json level2.json ...

@@ -376,8 +376,13 @@ this result alongside the BDM2 results, from the same immutable 2606 records.
 
 `run_energy_bracket.py` solves one Cubit mesh-family level with both engines (Kelvin open boundary on each) and
 records energy, coenergy and the gap-centre field; `analyze_energy_bracket.py` checks the order over the levels.
-For the current-driven problem the A formulation gives a lower and the Omega formulation an upper coenergy bound,
-so W'_A must not decrease and W'_Omega must not increase under refinement. The golden is
+For the current-driven problem the Omega coenergy integral of H_Omega is an upper bound of the true coenergy. The
+variational lower bound on the A side is the primal functional, source work minus stored energy, int J.A dV - W(B_A).
+W'_A in this table is not that functional: it is the coenergy density int_0^H B dH evaluated at H(B_A) and integrated
+over the domain. In reduced A the coil field is prescribed and only the reaction part is solved, so the two A-side values
+need not agree on a discrete solution, and W'_A here is an empirical comparison value, not a certified lower bound.
+The observed order W'_A <= W'_Omega, rising W'_A and falling W'_Omega under refinement are measurements, not a proof.
+The golden is
 `results/energy_bracket_golden.json`; `test_energy_bracket.py` re-derives its summary from its own levels.
 
 | Series | Level (elements) | W'_A (J) | W'_Omega (J) | Interval | Bz(0) A / Omega (mT) |
@@ -392,5 +397,5 @@ so W'_A must not decrease and W'_Omega must not increase under refinement. The g
 | | finer | 1.80091 | 1.82036 | 1.1 % | 249.420 / 249.420 |
 | linear, order 3 | medium | 1.69488 | 1.70731 | 0.73 % | 229.494 / 229.525 |
 
-All runs converged; the bracket holds at every level and shrinks monotonically in both series. The order of |Bz(0)|
+All runs converged; the observed interval holds at every level and shrinks monotonically in both series. The order of |Bz(0)|
 between the engines is not guaranteed and changes with the level. Host 100, 6 threads.
