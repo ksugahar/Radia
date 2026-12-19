@@ -49,6 +49,7 @@ class VolumeLattice:
     port_minus: int
     rho: np.ndarray          # (n_layers,) ring scale factors, rho[0] = 1
     gates: dict = field(default_factory=dict)
+    loss_segment: np.ndarray | None = None  # (M,) geometric loss owner
 
 
 def _lattice_branch_count(n_stations, n_lanes, n_layers):
@@ -243,8 +244,28 @@ def _build_volume_lattice(sweep, n_layers, *, exponent=2.0):
         "layer_rho": rho.tolist(),
         "each_branch_owned_once": True,
     }
+    # The terminal-connected bars belong to their corresponding cap span.
+    # For other bars, classify the midpoint in the owning station's section.
+    segment = np.full(len(branches), "body_faces", dtype="U10")
+    midpoint = branch_xyz.mean(axis=1)
+    for s, (station, feature) in enumerate(zip(stations, feats)):
+        if not feature.analysis.fins:
+            continue
+        ids = np.flatnonzero(owner == s)
+        local = midpoint[ids] - station.centroid
+        section = np.column_stack((local @ station.u_hat, local @ station.v_hat))
+        fin_faces = np.zeros(len(ids), dtype=bool)
+        fin_tip = np.zeros(len(ids), dtype=bool)
+        for fin in feature.analysis.fins:
+            fin_faces |= fin.FinMask(section)
+            fin_tip |= fin.TipMask(section)
+        segment[ids[fin_faces]] = "fin_faces"
+        segment[ids[fin_tip]] = "fin_tip"
+    segment[np.any(branches == port_plus, axis=1)] = "start_cap"
+    segment[np.any(branches == port_minus, axis=1)] = "end_cap"
+
     return VolumeLattice(nodes, branches, branch_xyz, kind, owner, width, height,
-                         width_dir, port_plus, port_minus, rho, gates)
+                         width_dir, port_plus, port_minus, rho, gates, segment)
 
 
 
@@ -412,6 +433,11 @@ def SolveFinVolume(step_path, *, frequency, sigma, current_A, n_layers,
     C++ builder and solves on the host; ``"gpu"`` assembles, gates and
     solves on the device (:func:`SolveFinVolumeGraphicsProcessingUnit`). No fallback.
 
+    ``segment_losses`` maps lattice regions to time-average Joule loss in W
+    and its fraction of the total. Terminal-connected bars are assigned to
+    their cap span. Other bars use their midpoint projected into the owning
+    station's section to select body faces, fin faces or fin tips.
+
     Every inductance entry, self included, is the Galerkin integral of
     uniform currents over the bars' oriented boxes (kernel option
     ``oriented_box_order`` = ``box_order``; each bar's width axis comes from
@@ -534,6 +560,29 @@ def SolveFinVolumePassiveReducedOrderInterconnectMacromodelingAlgorithmSweep(ste
     return dict(assembly_s=assembly_s, basis_s=reduced[1]["t_reduce_s"], points=points_out)
 
 
+def _segment_losses(lattice, current, resistance, terminal_power):
+    from radia._residual_gate import RELATIVE_LIMIT
+
+    segment = lattice.loss_segment
+    if segment is None:
+        # A manually constructed lattice can omit section geometry.
+        segment = np.full(len(current), "unclassified")
+    names, index = np.unique(segment, return_inverse=True)
+    branch_power = 0.5 * resistance * np.abs(current)**2
+    powers = np.bincount(index, weights=branch_power, minlength=len(names))
+    total = float(powers.sum())
+    if not math.isfinite(total) or not math.isclose(total, terminal_power, rel_tol=RELATIVE_LIMIT):
+        raise RuntimeError(
+            f"fin-volume segment losses sum to {total:.9g} W, "
+            f"but terminal resistance gives {terminal_power:.9g} W "
+            f"(relative limit {RELATIVE_LIMIT:g})"
+        )
+    return {
+        str(name): {"loss_W": float(power), "fraction": float(power / total) if total else 0.0}
+        for name, power in zip(names, powers)
+    }
+
+
 def _solve_assembled_fin_volume(sweep, lat, topo, energy, *, frequency, sigma,
                                 current_A, box_order, reduced, fingerprints=None):
     from radia.fin_surface_solver import _coil_true_residuals
@@ -570,6 +619,7 @@ def _solve_assembled_fin_volume(sweep, lat, topo, energy, *, frequency, sigma,
             "box_order": int(box_order), "inductance_energy": energy,
             "energy_receipt": _energy_receipt(topo["L"], lat.branches, current, fingerprints),
             "coil_power_W": 0.5 * r_total * i2, "skin_depth_m": delta,
+            "segment_losses": _segment_losses(lat, current, r_branch, 0.5 * r_total * i2),
             "n_branches": int(len(lat.branches)), "n_nodes": int(len(lat.nodes)),
             "paths": paths, "I_fil": current, "backend": "cpu", "prima": prima}
 
@@ -692,6 +742,7 @@ def SolveFinVolumeGraphicsProcessingUnit(lattice, *, frequency, sigma, current_A
     return {"lattice": lattice, "current": np.asarray(current), "R_ohm": r_total, "L_H": l_total,
             "port_voltage_V": complex(voltage[node_map[plus]]), "gpu": dict(meta),
             "box_order": int(box_order), "coil_power_W": 0.5 * r_total * i2,
+            "segment_losses": _segment_losses(lattice, current, resistance, 0.5 * r_total * i2),
             "true_residual": {"kvl_relative": float(meta["true_relative_residual"]),
                               "kcl_relative": float(meta["kcl_relative_residual"]),
                               "limit": 1e-6},

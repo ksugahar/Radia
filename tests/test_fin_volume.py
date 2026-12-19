@@ -104,3 +104,23 @@ def test_branch_budget_refuses_actual_stations_before_the_lattice(monkeypatch):
     graph.actual = 29
     with pytest.raises(AssertionError, match="lattice built"):
         fv._assemble_fin_volume("x.step", **kw)
+
+def test_segment_losses_cover_every_branch(short_fin):
+    """The disjoint lattice regions account for the peak-phasor Joule loss."""
+    from radia.fin_volume import _segment_losses
+
+    lattice = short_fin["lattice"]
+    current = short_fin["current"]
+    length = np.linalg.norm(lattice.branch_xyz[:, 1] - lattice.branch_xyz[:, 0], axis=1)
+    resistance = length / (5.8e7 * lattice.width * lattice.height)
+    branch_W = resistance * np.abs(current)**2 / 2
+    loss = short_fin["segment_losses"]
+    terminal_W = short_fin["R_ohm"] * 2.0**2 / 2
+    assert sum(region["loss_W"] for region in loss.values()) == pytest.approx(terminal_W)
+    assert sum(region["fraction"] for region in loss.values()) == pytest.approx(1.0)
+    for name, port in (("start_cap", lattice.port_plus), ("end_cap", lattice.port_minus)):
+        incident = np.any(lattice.branches == port, axis=1)
+        assert loss[name]["loss_W"] == pytest.approx(float(branch_W[incident].sum()))
+        assert loss[name]["fraction"] == pytest.approx(loss[name]["loss_W"] / terminal_W)
+    with pytest.raises(RuntimeError, match="segment losses sum"):
+        _segment_losses(lattice, current, resistance, 2 * terminal_W)
