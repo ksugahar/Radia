@@ -182,21 +182,10 @@ __device__ inline HexAdjacency hexAdjacency(const HexDevice& d,int t,int s,int i
                     return adj;}}}}
     adj.dim=-2;return adj;
 }
-__device__ inline void hexAxes(const HexDevice& d,int g,double& lo,double& hi){
-    const double* n=hexNodes(d,g);const int tip[3]={2,6,18};lo=1e300;hi=0.0;
-    for(int a=0;a<(hexCell(d,g)?3:2);++a){const double* p=n+3*tip[a];
-        const double L=sqrt((p[0]-n[0])*(p[0]-n[0])+(p[1]-n[1])*(p[1]-n[1])+(p[2]-n[2])*(p[2]-n[2]));lo=fmin(lo,L);hi=fmax(hi,L);}
-}
-// CPU HexPairExponentialRulesResolve: axis aspect ratios and, off contact,
-// the longest extent over the closest lattice gap stay within the bound.
 __device__ inline bool hexExponential(const HexDevice& d,int t,int s,bool touching,int img=0){
-    double loT,hiT,loS,hiS;hexAxes(d,t,loT,hiT);hexAxes(d,s,loS,hiS);
-    double ratio=(loT>0.0&&loS>0.0)?fmax(hiT/loT,hiS/loS):1e300;
-    if(!touching){const double* a=hexNodes(d,t);const double* b=hexNodes(d,s);const int na=hexCell(d,t)?27:9,nb=hexCell(d,s)?27:9;double gap2=1e300;
-        for(int j=0;j<nb;++j){double q[3];hexImageVector(d,img,b+3*j,q);
-            for(int i=0;i<na;++i){const double dx=a[3*i]-q[0],dy=a[3*i+1]-q[1],dz=a[3*i+2]-q[2];gap2=fmin(gap2,dx*dx+dy*dy+dz*dz);}}
-        const double gap=sqrt(gap2),extent=fmax(hiT,hiS);ratio=fmax(ratio,gap>0.0?extent/gap:1e300);}
-    return ratio<=hexMaxAnisotropy;
+    return radia_hdiv_typed::HexPairAnisotropy(
+        hexNodes(d,t),hexCell(d,t)?3:2,hexNodes(d,s),hexCell(d,s)?3:2,touching,
+        [&](const double* in,double* out){hexImageVector(d,img,in,out);}) <= hexMaxAnisotropy;
 }
 // Directed (target t, source s, image img) block family of the CPU QuadBlockHex.
 __device__ inline int hexClassify(const HexDevice& d,int t,int s,HexAdjacency& adj,int img=0){
