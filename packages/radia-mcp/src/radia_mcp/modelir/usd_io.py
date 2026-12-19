@@ -1,0 +1,131 @@
+"""Typed OpenUSD persistence for observed solver-neutral physical quantities."""
+from pathlib import Path
+
+from pxr import Gf, Plug, Sdf, Usd, UsdGeom
+
+Plug.Registry().RegisterPlugins(str(Path(__file__).with_name("plugInfo.json")))
+
+GROUPS = {"physics": "Fields", "study": "Study", "motor": "Motion", "material": "Materials",
+          "source": "Sources", "boundary": "Boundaries", "geometry": "Geometry", "output": "Outputs", "mesh": "MesherProvenance"}
+UNITS = {"speed_rad_s": "rad/s", "density": "kg/m^3", "youngs_E": "Pa", "k_thermal": "W/(m*K)",
+         "cp": "J/(kg*K)", "electric_potential": "V", "conductivity": "S/m"}
+
+
+def write_observations(path, observations):
+    path = Path(path)
+    if path.suffix != ".usda":
+        raise ValueError("Expected a .usda destination")
+    stage = Usd.Stage.CreateInMemory()
+    stage.SetDefaultPrim(UsdGeom.Scope.Define(stage, "/Model").GetPrim())
+    UsdGeom.SetStageMetersPerUnit(stage, 1.0)
+    types = Sdf.ValueTypeNames
+    for name, value in sorted(observations.items()):
+        if name == "geometry.boxes":
+            for ordinal, box in enumerate(value):
+                parent = UsdGeom.Xform.Define(stage, f"/Model/Geometry/Box_{ordinal:04}")
+                parent.AddTranslateOp().Set(Gf.Vec3d(*box["origin"]))
+                prim = parent.GetPrim()
+                prim.CreateAttribute("physical:body", types.String, custom=True).Set(box["name"])
+                prim.CreateAttribute("physical:material", types.String, custom=True).Set(box["material"])
+                cube = UsdGeom.Cube.Define(stage, f"{parent.GetPath()}/Shape")
+                cube.CreateSizeAttr(1.0)
+                cube.AddTranslateOp().Set(Gf.Vec3d(*(value / 2 for value in box["size"])))
+                cube.AddScaleOp(UsdGeom.XformOp.PrecisionDouble).Set(Gf.Vec3d(*box["size"]))
+            continue
+        group = GROUPS[name.split(".", 1)[0].split("[", 1)[0]]
+        parent = UsdGeom.Scope.Define(stage, f"/Model/{group}")
+        prim = UsdGeom.Scope.Define(stage, f"{parent.GetPath()}/q_{name.encode().hex()}").GetPrim()
+        prim.AddAppliedSchema("PhysicalQuantityAPI")
+        prim.CreateAttribute("physical:quantity", types.String).Set(name)
+        prim.CreateAttribute("physical:unit", types.Token).Set(UNITS.get(name.rsplit(".", 1)[-1], "1"))
+        if isinstance(value, dict) and set(value) == {"time_s", "weight"}:
+            prim.CreateAttribute("physical:time", types.Double).Set(value["time_s"])
+            field, value_type, value = "scalar", types.Double, value["weight"]
+        elif type(value) is bool:
+            field, value_type = "enabled", types.Bool
+        elif type(value) in (int, float):
+            field, value_type = "scalar", types.Double
+        elif isinstance(value, str):
+            field, value_type = "classification", types.Token
+        elif isinstance(value, list) and all(isinstance(item, str) for item in value):
+            field, value_type = "classifications", types.TokenArray
+        else:
+            raise ValueError(f"Unsupported observation {name!r}")
+        prim.CreateAttribute(f"physical:{field}", value_type).Set(value)
+    path.write_text(stage.GetRootLayer().ExportToString(), encoding="utf8", newline="\n")
+
+
+def read_observations(path):
+    stage = Usd.Stage.Open(str(path))
+    if UsdGeom.GetStageMetersPerUnit(stage) != 1:
+        raise ValueError("Expected metre coordinates")
+    result = {}
+    boxes = []
+    for prim in stage.Traverse():
+        items = {attr.GetName(): attr.Get() for attr in prim.GetAuthoredAttributes()}
+        if "physical:body" in items:
+            shape = stage.GetPrimAtPath(prim.GetPath().AppendChild("Shape"))
+            boxes.append({"name": items["physical:body"], "material": items["physical:material"],
+                          "origin": list(items["xformOp:translate"]),
+                          "size": list(shape.GetAttribute("xformOp:scale").Get())})
+            continue
+        name = items.pop("physical:quantity", None)
+        if name is None:
+            continue
+        if name in result:
+            raise ValueError(f"Duplicate observation {name!r}")
+        items.pop("physical:unit")
+        if "physical:time" in items:
+            result[name] = {"time_s": items["physical:time"], "weight": items["physical:scalar"]}
+        else:
+            field, = items
+            result[name] = list(items[field]) if field == "physical:classifications" else items[field]
+    if boxes:
+        result["geometry.boxes"] = boxes
+    return result
+
+
+def define_quadratic_mesh(stage, path, points, cells, kind):
+    """Author zero-based TET10 (01,12,20,03,13,23) or TRI6 (01,12,20)."""
+    corners, mids = {"tet10": (4, 6), "tri6": (3, 3)}[kind]
+    cells = [tuple(cell) for cell in cells]
+    if any(len(cell) != corners + mids or len(set(cell)) != len(cell)
+           or any(index < 0 or index >= len(points) for index in cell) for cell in cells):
+        raise ValueError(f"Invalid {kind} connectivity")
+    if kind == "tet10":
+        mesh = UsdGeom.TetMesh.Define(stage, path)
+        mesh.CreateTetVertexIndicesAttr([Gf.Vec4i(*cell[:corners]) for cell in cells])
+    else:
+        mesh = UsdGeom.Mesh.Define(stage, path)
+        mesh.CreateFaceVertexCountsAttr([corners] * len(cells))
+        mesh.CreateFaceVertexIndicesAttr([index for cell in cells for index in cell[:corners]])
+    mesh.CreatePointsAttr([Gf.Vec3f(*point) for point in points])
+    prim = mesh.GetPrim()
+    prim.AddAppliedSchema("HigherOrderConnectivityAPI")
+    prim.GetAttribute("connectivity:cellKind").Set(kind)
+    prim.GetAttribute("connectivity:midEdgePointIndices").Set(
+        [index for cell in cells for index in cell[corners:]])
+    return mesh
+
+
+def quadratic_connectivity(prim):
+    """Read the corner and mid-edge indices in the declared neutral order."""
+    kind = prim.GetAttribute("connectivity:cellKind").Get()
+    if kind == "tet10":
+        corners = UsdGeom.TetMesh(prim).GetTetVertexIndicesAttr().Get()
+        width = 6
+    elif kind == "tri6":
+        mesh = UsdGeom.Mesh(prim)
+        indices = mesh.GetFaceVertexIndicesAttr().Get()
+        counts = mesh.GetFaceVertexCountsAttr().Get()
+        if any(count != 3 for count in counts) or len(indices) != 3 * len(counts):
+            raise ValueError("Invalid TRI6 corner connectivity")
+        corners = [indices[i:i + 3] for i in range(0, len(indices), 3)]
+        width = 3
+    else:
+        raise ValueError(f"Unknown quadratic topology {kind!r}")
+    mids = prim.GetAttribute("connectivity:midEdgePointIndices").Get()
+    if len(mids) != width * len(corners):
+        raise ValueError("Invalid mid-edge connectivity length")
+    return [tuple(cell) + tuple(mids[i * width:(i + 1) * width])
+            for i, cell in enumerate(corners)]

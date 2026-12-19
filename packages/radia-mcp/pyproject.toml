@@ -22,6 +22,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+modelir = ["usd-core>=26.11"]
 gpu = ["radia-gpu"]
 maintenance = ["tomlkit>=0.13,<1"]
 # build123d analysis uses check-vol (radia.vol_check; no Cubit licence), Netgen and the
@@ -90,7 +91,7 @@ urn = [
 ]
 # All MCP servers including the radia-coupled knowledge base.
 full = [
-    "radia-mcp[blender,build123d,cubit,gmsh,numeric,shape-regeneration,youtube,radia,urn]",
+    "radia-mcp[blender,build123d,cubit,gmsh,modelir,numeric,shape-regeneration,youtube,radia,urn]",
 ]
 
 [project.urls]
@@ -105,6 +106,7 @@ radia-acoustic-fembem-mcp-config = "radia_mcp.acoustic_fembem.integration:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
+"radia_mcp.modelir" = ["schema.usda", "generatedSchema.usda", "plugInfo.json"]
 "radia_mcp.blender" = ["colormaps.json"]
 "radia_mcp.induction_heating" = ["prompts/*.md"]
 "radia_mcp.peec" = ["prompts/*.md"]

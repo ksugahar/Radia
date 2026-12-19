@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Add the ModelIR OpenUSD schema and Python helpers with the optional `modelir` extra.
+
 - Use real H1 for anti-periodic sectors and identify rotated seams on imported 2D meshes.
 
 - Retire duplicate modeling tools and focus build123d usage guidance on CAE handoff.
