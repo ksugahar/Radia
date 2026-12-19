@@ -227,18 +227,19 @@ __device__ inline double flatQuadDot(const FlatDevice& d,std::size_t target,std:
     for(int k=0;k<d.outerCount[target];++k)sum+=W[k]*flatInnerPotential(d.charges[source],P+3*k);
     return sum*0.07957747154594766788;
 }
+template<class TargetPoint>
+__device__ inline double flatRuleProduct(const double* targetWeights, const double* sourcePoints,
+    const double* sourceWeights, int targetCount, int sourceCount, TargetPoint targetPoint){
+    return radia_hdiv_p1_diagonal::weightedLaplaceProduct(
+        targetCount, sourceCount, targetWeights, targetPoint,
+        [&](std::size_t j){return sourcePoints+3*j;},
+        [&](std::size_t j){return sourceWeights[j];}) * 0.07957747154594766788;
+}
 __device__ inline double flatQuadDotFar(const FlatDevice& d,std::size_t target,std::size_t source){
-    const auto* Px=d.lowPoints+3*d.lowStride*target;const auto* Wx=d.lowWeights+d.lowStride*target;
-    const auto* Py=d.lowPoints+3*d.lowStride*source;const auto* Wy=d.lowWeights+d.lowStride*source;double sum=0.0;
-    for(int i=0;i<d.lowCount[target];++i){double inner=0.0;
-        for(int j=0;j<d.lowCount[source];++j){
-            const double dx=Px[3*i]-Py[3*j],dy=Px[3*i+1]-Py[3*j+1],dz=Px[3*i+2]-Py[3*j+2];
-            const double r=sqrt(dx*dx+dy*dy+dz*dz);if(r<1e-300)continue;
-            inner+=Wy[j]/r;
-        }
-        sum+=Wx[i]*inner;
-    }
-    return sum*0.07957747154594766788;
+    const auto* Px=d.lowPoints+3*d.lowStride*target;
+    return flatRuleProduct(d.lowWeights+d.lowStride*target,d.lowPoints+3*d.lowStride*source,
+        d.lowWeights+d.lowStride*source,d.lowCount[target],d.lowCount[source],
+        [&](std::size_t i,double* x){for(int k=0;k<3;++k)x[k]=Px[3*i+k];});
 }
 // CPU P1TouchHosts for direct pairs: both hosts carry only affine P1 charges
 // and share a vertex with bitwise-equal coordinates (self pairs included).
@@ -262,17 +263,10 @@ __device__ inline double curvedDuffyDot(const FlatDevice& d,std::size_t target,s
 }
 // CPU QuadBlockHOCurvedDirect: high outer rule of both hosts, target-major sums.
 __device__ inline double curvedDirectDot(const FlatDevice& d,std::size_t target,std::size_t source){
-    const auto* Px=d.points+3*d.stride*target;const auto* Wx=d.weights+d.stride*target;
-    const auto* Py=d.points+3*d.stride*source;const auto* Wy=d.weights+d.stride*source;double sum=0.0;
-    for(int i=0;i<d.outerCount[target];++i){double inner=0.0;
-        for(int j=0;j<d.outerCount[source];++j){
-            const double dx=Px[3*i]-Py[3*j],dy=Px[3*i+1]-Py[3*j+1],dz=Px[3*i+2]-Py[3*j+2];
-            const double r=sqrt(dx*dx+dy*dy+dz*dz);if(r<1e-300)continue;
-            inner+=Wy[j]/r;
-        }
-        sum+=Wx[i]*inner;
-    }
-    return sum*0.07957747154594766788;
+    const auto* Px=d.points+3*d.stride*target;
+    return flatRuleProduct(d.weights+d.stride*target,d.points+3*d.stride*source,
+        d.weights+d.stride*source,d.outerCount[target],d.outerCount[source],
+        [&](std::size_t i,double* x){for(int k=0;k<3;++k)x[k]=Px[3*i+k];});
 }
 __device__ inline double flatDirectEntry(const FlatDevice& d,std::size_t a,std::size_t b){
     const auto& qa=d.charges[a];const auto& qb=d.charges[b];
@@ -293,17 +287,10 @@ __device__ inline double flatDirectEntry(const FlatDevice& d,std::size_t a,std::
 // The image of a pair: by the isometry only the target's points move by T^-1 and the source keeps its monomial-folded
 // rule. CPU QuadDotFarImage.
 __device__ inline double flatQuadDotFarImage(const FlatDevice& d,std::size_t target,std::size_t source,const HexImage& m){
-    const auto* Px=d.lowPoints+3*d.lowStride*target;const auto* Wx=d.lowWeights+d.lowStride*target;
-    const auto* Py=d.lowPoints+3*d.lowStride*source;const auto* Wy=d.lowWeights+d.lowStride*source;double sum=0.0;
-    for(int i=0;i<d.lowCount[target];++i){double p[3];hexImagePoint(m,Px+3*i,p);double inner=0.0;
-        for(int j=0;j<d.lowCount[source];++j){
-            const double dx=p[0]-Py[3*j],dy=p[1]-Py[3*j+1],dz=p[2]-Py[3*j+2];
-            const double r=sqrt(dx*dx+dy*dy+dz*dz);if(r<1e-300)continue;
-            inner+=Wy[j]/r;
-        }
-        sum+=Wx[i]*inner;
-    }
-    return sum*0.07957747154594766788;
+    const auto* Px=d.lowPoints+3*d.lowStride*target;
+    return flatRuleProduct(d.lowWeights+d.lowStride*target,d.lowPoints+3*d.lowStride*source,
+        d.lowWeights+d.lowStride*source,d.lowCount[target],d.lowCount[source],
+        [&](std::size_t i,double* x){hexImagePoint(m,Px+3*i,x);});
 }
 // CPU ImageFarPair: the direct far rule on the image geometry, self pairs included.
 __device__ inline bool flatImageFar(const FlatDevice& d,const FlatCharge& a,const FlatCharge& b,const HexImage& m){
@@ -348,16 +335,9 @@ __device__ inline double curvedDirectedImage(const FlatDevice& d,std::size_t tar
                 :rad_hdiv_cuda::CurvedTetPotential(reinterpret_cast<const double(*)[3]>(nodes),s.expo[0],s.expo[1],s.expo[2],p,d.gl,d.gw,d.nq,true);
             sum+=W[k]*inner;}
         return sum*0.07957747154594766788;}
-    const auto* Py=d.points+3*d.stride*source;const auto* Wy=d.weights+d.stride*source;
-    for(int i=0;i<d.outerCount[target];++i){double p[3];hexImagePoint(m,P+3*i,p);double inner=0.0;
-        for(int j=0;j<d.outerCount[source];++j){
-            const double dx=p[0]-Py[3*j],dy=p[1]-Py[3*j+1],dz=p[2]-Py[3*j+2];
-            const double r=sqrt(dx*dx+dy*dy+dz*dz);if(r<1e-300)continue;
-            inner+=Wy[j]/r;
-        }
-        sum+=W[i]*inner;
-    }
-    return sum*0.07957747154594766788;
+    return flatRuleProduct(W,d.points+3*d.stride*source,d.weights+d.stride*source,
+        d.outerCount[target],d.outerCount[source],
+        [&](std::size_t i,double* p){hexImagePoint(m,P+3*i,p);});
 }
 // Use the low rule only when both directions of the folded pair are far.
 // A mixed near/far rotation uses the high rule in both directions.
