@@ -29,6 +29,7 @@ def test_cube_uniform_field_keeps_only_the_current_hdiv_lane():
         "bench_hdiv_cube.py",
         "bench_hdiv_tet_cube.py",
         "bench_hex_nonlattice.py",
+        "bench_lattice_fft_cube.py",
         "check_cpu_gpu_agreement.py",
     }
     for path in sources:
