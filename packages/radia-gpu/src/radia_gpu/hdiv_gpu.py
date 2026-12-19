@@ -120,12 +120,12 @@ def _solve_energy_newton(owner, rhs, initial, tolerance, linear_tolerance, max_i
             self.energy.bytes_out += result.nbytes
             return result, self.apply_demag(result)
 
-        def accepted(self, residual, material_energy, step):
+        def accepted(self, residual, total_energy, step, backtracks, certified):
             linear_residual, iterations = self.linear_result
-            self.history.append(dict(relative_residual=residual, energy=material_energy, alpha=step,
+            self.history.append(dict(relative_residual=residual, energy=total_energy, alpha=step,
                                      linear_relative_residual=linear_residual, linear_iterations=iterations,
-                                     backtracks=int(round(-math.log2(step))),
-                                     original_residual_certified=residual <= tolerance))
+                                     backtracks=backtracks,
+                                     original_residual_certified=certified))
 
     try:
         energy = DeviceCone()
