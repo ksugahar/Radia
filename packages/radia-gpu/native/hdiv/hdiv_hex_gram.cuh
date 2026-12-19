@@ -387,7 +387,7 @@ __device__ inline double hexDot(const double* a,const double* b){return a[0]*b[0
 // CPU PhiInnerHexConeFanVec: cones from the reference apex over the complete host, a four-fan polar rule on
 // every cone base, with sinh substitutions on the ray, the fan radius and the edge parameter.
 __device__ inline void hexConeFanInner(const HexDevice& d,int s,const double* p,const double* ref,int nS,double* inner){
-    const double* nd=hexNodes(d,s);const HexRule& fine=d.inSelf;
+    const double* nd=hexNodes(d,s);const HexRule& fine=d.inSelf.n?d.inSelf:d.in;
     double tn[hexRuleCap],tw[hexRuleCap],sn[hexRuleCap],sw[hexRuleCap],rn[hexRuleCap],rw[hexRuleCap],apex[3];
     if(hexCell(d,s)){double J[3][3];hexMapJ(nd,ref,apex,J);
         const double dpx=p[0]-apex[0],dpy=p[1]-apex[1],dpz=p[2]-apex[2],dist=sqrt(dpx*dpx+dpy*dpy+dpz*dpz);
