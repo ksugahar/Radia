@@ -190,6 +190,8 @@ struct AcaLeafState {
     double frobenius2,maxAbs;int rank,status,pivotRow,steps,cap,factorRank,verifyResidual;
     // Host route only: where the leaf's hosts start in the permuted host list, and its work in the batch scratch.
     int rowHost,rowHosts,columnHost,columnHosts;std::size_t hostWork;
+    std::size_t gramTile;
+    bool gramTileReady;
 };
 enum AcaStatus:int {acaActive=0,acaConverged=1,acaRankCap=2,acaNonfinite=3,acaDenseSmaller=4};
 constexpr int acaThreads=128;
@@ -230,6 +232,28 @@ template<class Entry>__device__ inline void acaReadRow(const Entry& entry,const 
     for(auto j=std::size_t(threadIdx.x);j<L.columns;j+=acaThreads)out[j]=entry(L,i,j);__syncthreads();}
 template<class Entry>__device__ inline void acaReadColumn(const Entry& entry,const AcaLeafState& L,std::size_t j,double*,double* out){
     for(auto r=std::size_t(threadIdx.x);r<L.rows;r+=acaThreads)out[r]=entry(L,r,j);__syncthreads();}
+// Scalar Gram entries can dominate certification on narrow leaves. Fill a
+// bounded tile across the CTA once, then reuse it for subsequent pivots and
+// certificates. Norms still use every entry and the original reduction.
+template<class Entry>
+__device__ inline void acaPrepareCertificate(const Entry&,AcaLeafState&,double*){}
+__device__ inline void acaPrepareCertificate(const AcaGramEntry& entry,AcaLeafState& L,double* scratch){
+    if(!L.gramTile||L.gramTileReady)return;
+    for(std::size_t n=threadIdx.x;n<L.rows*L.columns;n+=acaThreads)
+        scratch[L.gramTile+n]=entry(L,n/L.columns,n%L.columns);
+    __syncthreads();
+    L.gramTileReady=true;
+}
+__device__ inline void acaReadRow(const AcaGramEntry& entry,const AcaLeafState& L,std::size_t i,double* scratch,double* out){
+    for(std::size_t j=threadIdx.x;j<L.columns;j+=acaThreads)
+        out[j]=L.gramTileReady?scratch[L.gramTile+i*L.columns+j]:entry(L,i,j);
+    __syncthreads();
+}
+__device__ inline void acaReadColumn(const AcaGramEntry& entry,const AcaLeafState& L,std::size_t j,double* scratch,double* out){
+    for(std::size_t i=threadIdx.x;i<L.rows;i+=acaThreads)
+        out[i]=L.gramTileReady?scratch[L.gramTile+i*L.columns+j]:entry(L,i,j);
+    __syncthreads();
+}
 // One host of the permuted charge order.
 struct AcaHostStart {std::size_t start;int host,count;};
 // One charge against every charge of a run of hosts. Near terms read the table. Far terms take the potential of the
@@ -341,6 +365,7 @@ template<class Entry>__device__ void acaLeafStep(Entry entry,AcaLeafState& L,dou
     if(!bad&&(L.verifyResidual||selectedNorm<=rowLimit)){
         // The factors are fixed during this scan. A row above the bound
         // becomes the next pivot and invalidates the previous certificates.
+        acaPrepareCertificate(entry,L,scratch);
         std::size_t candidate=0;
         for(;candidate<rows;++candidate){
             if(used[candidate]!=0.0)continue;
@@ -937,7 +962,11 @@ public:
             const auto hostWork=useHosts?checkedProduct(hostStride,acaHostWarps):0;
             for(;first<admissible.size()&&batchHost(admissible[first])==useHosts;++first){const auto& b=partition.blocks[admissible[first]];
                 // The rank of a leaf cannot pass its smaller side.
-                const auto leafRank=std::min({maxRank,b.rows,b.columns});const auto need=checkedProduct(b.rows+b.columns,leafRank)+b.columns+b.rows+hostWork;
+                const auto leafRank=std::min({maxRank,b.rows,b.columns});
+                const auto factorNeed=checkedProduct(b.rows+b.columns,leafRank)+b.columns+b.rows;
+                constexpr std::size_t maxTileEntries=4096;
+                const auto tileEntries=!useHosts&&b.columns&&b.rows<=maxTileEntries/b.columns?b.rows*b.columns:0;
+                const auto need=factorNeed+hostWork+tileEntries;
                 if(!states.empty()&&checkedProduct(scratch+need,sizeof(double))>batchScratchBytes)break;
                 AcaLeafState s{b.row,b.column,b.rows,b.columns,scratch,scratch+b.rows*leafRank,scratch+(b.rows+b.columns)*leafRank,
                     scratch+(b.rows+b.columns)*leafRank+b.columns,0.,0.,0,acaActive,0,0,int(maxRank),0};
@@ -945,6 +974,7 @@ public:
                     if(hostStarts[rowHost].start!=b.row||hostStarts[columnHost].start!=b.column)throw std::invalid_argument("ACA leaf does not start at a host");
                     s.rowHost=int(rowHost);s.rowHosts=int(hostAt[b.row+b.rows]-rowHost);s.columnHost=int(columnHost);s.columnHosts=int(hostAt[b.column+b.columns]-columnHost);
                     s.hostWork=scratch+need-hostWork;}
+                if(tileEntries)s.gramTile=scratch+factorNeed;
                 states.push_back(s);scratch+=need;}
             const auto batchBytes=checkedProduct(scratch,sizeof(double))+checkedProduct(states.size(),sizeof(AcaLeafState)+2*sizeof(int));
             flatReserve(batchBytes,"Flat ACA batch scratch would exceed the GPU reserve");peakScratch=std::max(peakScratch,batchBytes);
