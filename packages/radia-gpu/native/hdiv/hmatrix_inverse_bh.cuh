@@ -1,21 +1,18 @@
 // Shared CUDA inverse-law evaluation; no FE, MEX, Python or Newton ownership.
 #pragma once
 #include "hdiv_inverse_bh.hpp"
+#include "rad_hdiv_inverse_material.h"
 #include "hmatrix_resident.cuh"
 namespace radia_hdiv_bh {
 __global__ void inverseLawKernel(const double* a,std::size_t n,const double* knots,
     std::size_t nk,const double* c,const double* base,double cap,double barrier,
     double last,double initial,double* result){
     const auto q=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(q>=n)return;
-    const double amplitude=a[q],clipped=fmin(amplitude,cap);
-    std::size_t lo=0,hi=nk-2;
-    while(lo<hi){const auto mid=lo+(hi-lo+1)/2;if(clipped>=knots[mid])lo=mid;else hi=mid-1;}
-    const double x=clipped-knots[lo];const auto* cc=c+4*lo;
-    double h=((cc[0]*x+cc[1])*x+cc[2])*x+cc[3];
-    double tangent=(3*cc[0]*x+2*cc[1])*x+cc[2];
-    double energy=base[lo]+cc[0]*x*x*x*x/4+cc[1]*x*x*x/3+cc[2]*x*x/2+cc[3]*x;
-    if(amplitude>cap){const double extra=amplitude-cap;h+=barrier*extra;tangent=barrier;energy+=last*extra+.5*barrier*extra*extra;}
-    result[q]=amplitude>0?h/amplitude:initial;result[n+q]=tangent;result[2*n+q]=energy;
+    const radia::hdiv::InverseMaterialLaw law{knots,c,base,nk,cap,barrier,last,initial};
+    const auto point=law.Evaluate(a[q]);
+    result[q]=point.secant;
+    result[n+q]=point.differential;
+    result[2*n+q]=point.energy;
 }
 inline std::size_t validateInverseBH(const Law& law,const radia_hmatrix_cuda::HostVector<double>& amplitudes){
     using namespace radia_hmatrix_cuda;
