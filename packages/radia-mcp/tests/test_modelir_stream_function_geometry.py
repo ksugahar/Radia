@@ -157,3 +157,11 @@ def test_helical_jog_geometry_and_infeasible_spacing():
         _axial_jog_length(gap, gap, period)
     with pytest.raises(WindingFailure, match="requires L=.*circumference"):
         _axial_jog_length(spacing, gap, length / 2)
+
+def test_fine_grid_current_uses_physical_axial_spacing():
+    from radia_mcp.modelir.routes.stream_function import _max_chart_current
+
+    u = np.linspace(0, 0.2 * np.pi, 64, endpoint=False)
+    z = np.array([-0.15, -0.07, -0.02, 0.0, 0.08, 0.15])
+    potential = np.broadcast_to(1135.0 * z, (len(u), len(z)))
+    assert _max_chart_current(potential, u, z, 0.2 * np.pi) == pytest.approx(1135.0)

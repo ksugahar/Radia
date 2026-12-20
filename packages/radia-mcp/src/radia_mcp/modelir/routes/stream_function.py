@@ -183,6 +183,16 @@ def _require_turn_count(count, limit, failures):
         raise WindingFailure(f"Turn count {count} is below half of N_gap {limit:.9g}: {failures}")
 
 
+def _max_chart_current(potential, u, v, period=None):
+    """Maximum |grad psi| in A/m on the physical contour chart."""
+    du, dv = np.gradient(potential, u, v, axis=(0, 1))
+    if period is not None:
+        wrapped = np.concatenate((potential[-1:], potential, potential[:1]))
+        axis = np.r_[u[-1] - period, u, u[0] + period]
+        du = np.gradient(wrapped, axis, axis=0)[1:-1]
+    return float(np.hypot(du, dv).max())
+
+
 def _check_chart_spacing(u, v, period, gap):
     steps = np.diff(np.r_[u, u[0] + period]) if period is not None else np.diff(u)
     if max(steps.max(), np.diff(v).max()) > gap / 2 * (1 + 1e-12):
@@ -401,11 +411,22 @@ def solve_stream_function(problem):
             return RegularizedTSVD.FromMetric(base, metric, NullSpace=None)
         return RegularizedTSVD.FromFactors(c, d, metric, NullSpace=None)
 
+    def contour_grid(potential):
+        grid = basis @ potential
+        if stride == 1:
+            return grid
+        along_u = np.stack([np.interp(fine_u, u, row, period=period) for row in grid.T], axis=1)
+        return np.stack([np.interp(fine_v, v, row) for row in along_u])
+
+    def max_current(grid):
+        return _max_chart_current(grid, fine_u, fine_v, period)
+
     def density(psi):
         return np.linalg.norm(derivatives @ psi, axis=0)
 
     def spacing(psi):
-        return float(np.ptp(basis @ psi) / density(psi).max())
+        grid = contour_grid(psi)
+        return float(np.ptp(grid) / max_current(grid))
 
     optimization = ReweightedDesign(
         regularize, density, desired / MU0, tolerance, np.ones(np.prod(grid_shape)),
@@ -415,12 +436,18 @@ def solve_stream_function(problem):
     chosen = optimization["best_step"]
 
     def bound(potential):
-        return StrengthBound(response @ potential, coordinate, np.ptp(basis @ potential),
-                             density(potential).max(), gap)
+        grid = contour_grid(potential)
+        peak = max_current(grid)
+        result = StrengthBound(response @ potential, coordinate, np.ptp(grid), peak, gap)
+        result["max_current_density_A_per_m"] = peak
+        result["N_gap_levels"] = result["N_gap"]
+        result["N_gap"] *= 2 if axial else 1
+        return result
 
     p2_bound = bound(optimization["history"][0]["psi"])
     reweighted_bound = bound(psi)
-    turns = int(np.floor(reweighted_bound["N_gap"]))
+    level_limit = reweighted_bound["N_gap_levels"]
+    turns = int(np.floor(level_limit))
     if turns < 1:
         raise ValueError("The conductor gap leaves no feasible turns")
     leads = []
@@ -438,12 +465,10 @@ def solve_stream_function(problem):
     gap_leads = [Resample(lead, h=gap / 2, minimum=7) for lead in leads]
 
     def wind(potential, n_turns):
-        grid = basis @ potential
-        if density(potential).max() > jmax:
-            raise WindingFailure(f"Surface current density {density(potential).max():.9g} A/m exceeds Jmax {jmax:.9g} A/m")
-        if stride != 1:
-            along_u = np.stack([np.interp(fine_u, u, row, period=period) for row in grid.T], axis=1)
-            grid = np.stack([np.interp(fine_v, v, row) for row in along_u])
+        grid = contour_grid(potential)
+        peak = max_current(grid)
+        if peak > jmax:
+            raise WindingFailure(f"Surface current density {peak:.9g} A/m exceeds Jmax {jmax:.9g} A/m")
         levels, current = _half_step_levels(grid, n_turns)
         if current > jmax * gap:
             raise WindingFailure(f'Turn current {current:.9g} A exceeds Jmax times gap {jmax * gap:.9g} A')
@@ -477,13 +502,13 @@ def solve_stream_function(problem):
         measured_gap = WindingGap([chain], leads=gap_leads, separation=2 * gap, cap=1000 * gap)
         if measured_gap < 1000 * gap:
             raise WindingFailure(f"Connected winding or lead gap {measured_gap:.9g} mm is below {1000 * gap:.9g} mm; jog={jog}")
-        return [mapping(loop) for _, loop in tagged], chain, current, len({label for label, _ in tagged}), jog
+        return [mapping(loop) for _, loop in tagged], chain, current, len({label for label, _ in tagged}), jog, len(levels)
 
     def wound_field(winding):
         return _field([winding[1], *leads], winding[2], design, "b") @ component
 
     failures = {}
-    minimum_turns = max(1, int(np.ceil(reweighted_bound['N_gap'] / 2)))
+    minimum_turns = max(1, int(np.ceil(level_limit / 2)))
     for base_turns in range(turns, minimum_turns - 1, -1):
         try:
             initial = wind(psi, base_turns)
@@ -493,7 +518,7 @@ def solve_stream_function(problem):
         break
     else:
         raise WindingFailure(f"No connected winding satisfies the manufacturing constraints at N_gap {reweighted_bound['N_gap']:.9g}: {failures}")
-    _require_turn_count(base_turns, reweighted_bound["N_gap"], failures)
+    _require_turn_count(len(initial[0]), reweighted_bound["N_gap"], failures)
     history = optimization["history"]
     reg = history[chosen]["reg"]
     alpha = history[chosen]["alpha"]
@@ -535,7 +560,7 @@ def solve_stream_function(problem):
     if not strengths:
         raise WindingFailure(f"No corrected winding meets design-point tolerance {tolerance:.9g}: {failures}")
     stroke_per_amp, corrected_turns, best = max(strengths, key=lambda candidate: candidate[0])
-    loops, chain, current, lobe_count, jog = best["winding"]
+    loops, chain, current, lobe_count, jog, level_count = best["winding"]
     continuous = limit * current
     contour_strength = contour_per_amp * current
     stroke_strength = stroke_per_amp * current
@@ -555,7 +580,9 @@ def solve_stream_function(problem):
         "loop_count": len(loops),
         "lobe_count": lobe_count,
         "axial_jog": jog,
-        "N_gap": (2 if axial else 1) * reweighted_bound["N_gap"],
+        "N_gap": reweighted_bound["N_gap"],
+        "level_count": level_count,
+        "loops_per_level": len(loops) / level_count,
         "turn_failures": {str(count * (2 if axial else 1)): reason for count, reason in failures.items() if count > corrected_turns},
         "contoured_evaluation_error": GainCorrectedMaxError(
             _field(initial[0], initial[2], evaluation, "b") @ component, evaluation_target),
