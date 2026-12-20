@@ -4079,7 +4079,7 @@ def add_axisymmetric_mixed_boundary_terms(
 def solve_axi_magnetostatic(
     mesh, nu, Jr=None, magnets=None, order=2, dirichlet="axis|outer",
     ring_currents=None, point_potentials=None, dof_constraints=None,
-    mixed_boundaries=None,
+    mixed_boundaries=None, *, diagnostics=None,
 ):
     """Axisymmetric A_phi magnetostatics via the H1Henrotte FESpace.
 
@@ -4131,10 +4131,10 @@ def solve_axi_magnetostatic(
                 "implemented for order-1; use order>=2"
             )
         return _solve_axi_magnetostatic_vdof_order1(
-            mesh, nu, Jr, magnets, ring_rows, dirichlet
+            mesh, nu, Jr, magnets, ring_rows, dirichlet, diagnostics=diagnostics
         )
-    from radia.axifem import H1Henrotte
-    fes = H1Henrotte(mesh, order=order, dirichlet=dirichlet)
+    from ..modelir.routes.axisym_eddy_circuit import henrotte_space
+    fes = henrotte_space(mesh, order=order, dirichlet=dirichlet)
     u, v = fes.TnT()
     r = x
     a = BilinearForm(fes, symmetric=True)
@@ -4163,6 +4163,11 @@ def solve_axi_magnetostatic(
         inverse="sparsecholesky",
         dof_constraints=constraint_rows,
     )
+    if diagnostics is not None:
+        diagnostics.update(axisymmetric_constraint_residual_contract(
+            fes, mesh, a.mat, f.vec, gfu.vec,
+            point_potentials=potential_rows, dof_constraints=constraint_rows,
+        ))
     return gfu
 
 
@@ -4216,7 +4221,7 @@ def solve_axi_magnetostatic_dual_boundary_average(
 
 
 def _solve_axi_magnetostatic_vdof_order1(
-    mesh, nu, Jr, magnets, ring_currents, dirichlet
+    mesh, nu, Jr, magnets, ring_currents, dirichlet, *, diagnostics=None
 ):
     """Order-1 (P1/Q1) axisymmetric magnetostatics via the V-DOF custom-BFI path.
 
@@ -4234,11 +4239,11 @@ def _solve_axi_magnetostatic_vdof_order1(
     """
     import numpy as np
     from ngsolve import BitArray, CoefficientFunction as CF
-    from radia.axifem import H1Henrotte, AxiHenrotteStiffnessBFI
+    from ..modelir.routes.axisym_eddy_circuit import henrotte_space, henrotte_stiffness
 
     mu_cf = 1.0 / nu
-    fes = H1Henrotte(mesh, order=1, dirichlet=dirichlet)
-    aK = BilinearForm(fes, symmetric=True); aK += AxiHenrotteStiffnessBFI(mu_cf); aK.Assemble()
+    fes = henrotte_space(mesh, order=1, dirichlet=dirichlet)
+    aK = BilinearForm(fes, symmetric=True); aK += henrotte_stiffness(mu_cf); aK.Assemble()
     nv = fes.ndof
     r_node = np.array([mesh[v_].point[0] for v_ in mesh.vertices])
     z_node = np.array([mesh[v_].point[1] for v_ in mesh.vertices])
@@ -4255,7 +4260,7 @@ def _solve_axi_magnetostatic_vdof_order1(
         for mat, (Hc, theta_deg) in magnets.items():
             th = math.radians(theta_deg)
             mu_src = CF(mesh.MaterialCF({mat: 1.0}, default=1e30))   # mu=1 in magnet
-            aKm = BilinearForm(fes, symmetric=True); aKm += AxiHenrotteStiffnessBFI(mu_src); aKm.Assemble()
+            aKm = BilinearForm(fes, symmetric=True); aKm += henrotte_stiffness(mu_src); aKm.Assemble()
             VM.vec.FV().NumPy()[:] = Hc * (math.sin(th) * r_node / 2.0 - math.cos(th) * z_node)
             tmp.data = aKm.mat * VM.vec
             fvec.data += tmp
@@ -4269,6 +4274,14 @@ def _solve_axi_magnetostatic_vdof_order1(
         freeb[i] = bool(free[i]) and (r_node[i] > 1e-9)   # drop dead axis (r~0) DOFs
     gfu = GridFunction(fes)
     gfu.vec.data = solve_symmetric(aK.mat, freeb, fvec, "axisymmetric V-DOF solve")
+    if diagnostics is not None:
+        selected = np.asarray(list(freeb), dtype=bool)
+        error = fvec.CreateVector()
+        error.data = aK.mat * gfu.vec - fvec
+        diagnostics["relative_reduced_residual"] = float(
+            np.linalg.norm(error.FV().NumPy()[selected])
+            / max(np.linalg.norm(fvec.FV().NumPy()[selected]), np.finfo(float).tiny)
+        )
     return gfu
 
 
@@ -4281,7 +4294,7 @@ def axi_vdof_magnet_bz_average(mesh, nu, magnets, gfu):
     """
     import numpy as np
     from ngsolve import CoefficientFunction as CF, InnerProduct, Integrate, x as r_cf
-    from radia.axifem import H1Henrotte, AxiHenrotteStiffnessBFI
+    from ..modelir.routes.axisym_eddy_circuit import henrotte_stiffness
     fes = gfu.space
     r_node = np.array([mesh[v_].point[0] for v_ in mesh.vertices])
     z_node = np.array([mesh[v_].point[1] for v_ in mesh.vertices])
@@ -4290,7 +4303,7 @@ def axi_vdof_magnet_bz_average(mesh, nu, magnets, gfu):
     for mat, (Hc, theta_deg) in magnets.items():
         th = math.radians(theta_deg)
         mu_src = CF(mesh.MaterialCF({mat: 1.0}, default=1e30))
-        aKm = BilinearForm(fes, symmetric=True); aKm += AxiHenrotteStiffnessBFI(mu_src); aKm.Assemble()
+        aKm = BilinearForm(fes, symmetric=True); aKm += henrotte_stiffness(mu_src); aKm.Assemble()
         VM.vec.FV().NumPy()[:] = Hc * (math.sin(th) * r_node / 2.0 - math.cos(th) * z_node)
         f = aKm.mat * VM.vec
         volr = Integrate(r_cf, mesh, definedon=mesh.Materials(mat))

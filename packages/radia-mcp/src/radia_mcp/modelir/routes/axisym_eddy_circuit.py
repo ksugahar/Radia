@@ -161,6 +161,59 @@ def _solve_voltage_transient(request):
     return {"schema": DYNAMIC_SCHEMA, "status": "solved", "operation": "transient", "result": result}
 
 
+def _solve_prescribed_magnetostatic(request, handles):
+    import math
+
+    import ngsolve as ng
+    from ...radia_ngsolve.solve import axi_vdof_magnet_bz_average, solve_axi_magnetostatic
+    from ...radia_ngsolve.vol2d_dynamics import DYNAMIC_SCHEMA, _open_space, _prepare_request
+
+    prepared, mesh_view, materials = _prepare_request(request)
+    if any(record["kind"] != "linear" for record in materials["materials"].values()):
+        raise ValueError("Prescribed magnetostatics requires linear material data")
+    mesh, _, options = _open_space(prepared, mesh_view)
+    labels = set(mesh.GetMaterials())
+    currents = request.get("current_density_a_per_m2", {})
+    magnets = request.get("permanent_magnets", {})
+    if not isinstance(currents, Mapping) or not isinstance(magnets, Mapping):
+        raise ValueError("Sources and magnets must be mappings keyed by mesh material")
+    if (set(currents) | set(magnets)) - labels:
+        raise ValueError("Prescribed source material is absent from the mesh")
+    current_values = {name: float(value) for name, value in currents.items()}
+    magnet_values = {
+        name: (float(record["coercive_field_a_per_m"]), float(record["angle_from_radial_deg"]))
+        for name, record in magnets.items()
+    }
+    if not all(map(math.isfinite, current_values.values())) or any(
+        not math.isfinite(strength) or strength <= 0 or not math.isfinite(angle)
+        for strength, angle in magnet_values.values()
+    ):
+        raise ValueError("Prescribed source values must be finite and magnet strength positive")
+
+    permeability = mesh.MaterialCF(prepared["permeability_h_per_m"])
+    diagnostics = {}
+    potential = solve_axi_magnetostatic(
+        mesh, 1 / permeability, mesh.MaterialCF(current_values, default=0),
+        magnet_values, order=options["order"], dirichlet="|".join(prepared["dirichlet_boundaries"]),
+        diagnostics=diagnostics,
+    )
+    result = {
+        "status": "solved", "operation": "magnetostatic",
+        "true_relative_residual": diagnostics["relative_reduced_residual"],
+        "field_state": potential.vec.FV().NumPy().tolist(),
+    }
+    if options["order"] == 1 and magnet_values:
+        result["mean_magnetization_direction_flux_density_t"] = axi_vdof_magnet_bz_average(
+            mesh, 1 / permeability, magnet_values, potential,
+        )
+    if handles is not None:
+        handles.update(mesh=mesh, vector_potential=potential)
+        if options["order"] > 1:
+            derivative = ng.grad(potential)
+            handles["B"] = ng.CoefficientFunction((-derivative[1], derivative[0] + potential / ng.x))
+    return {"schema": DYNAMIC_SCHEMA, "status": "solved", "operation": "magnetostatic", "result": result}
+
+
 def solve_axisym_eddy_circuit(study, *, handles=None):
     import math
 
@@ -177,7 +230,9 @@ def solve_axisym_eddy_circuit(study, *, handles=None):
     }
     operation = request.get("operation")
     with TaskManager():
-        if operation == "magnetostatic" or (operation == "harmonic" and "circuit" in request):
+        if operation == "magnetostatic" and "circuit" not in request:
+            report = _solve_prescribed_magnetostatic(request, handles)
+        elif operation == "magnetostatic" or (operation == "harmonic" and "circuit" in request):
             report = _solve_linear_coupled(request)
         elif operation == "transient" and "circuit" in request:
             report = _solve_voltage_transient(request)
@@ -188,7 +243,7 @@ def solve_axisym_eddy_circuit(study, *, handles=None):
     if request["operation"] in {"magnetostatic", "harmonic", "transient"}:
         if residual is None or not math.isfinite(residual) or residual > RELATIVE_LIMIT:
             raise ModelIRNotConverged(f"Axisymmetric circuit residual gate failed: {residual}")
-    if handles is not None and operation in {"magnetostatic", "harmonic", "transient"}:
+    if handles is not None and not handles and operation in {"magnetostatic", "harmonic", "transient"}:
         _retain_axisymmetric_fields(request, result, handles)
     return report, residual, ngsglobals.numthreads
 
