@@ -715,12 +715,7 @@ def test_separated_acceptance_has_an_executing_lane_and_input_triggers():
         "ams": [
             "tests/test_ih_operator_assembly.py", "tests/test_ih_operator_axisym.py",
             "tests/test_ih_fin_surface_boundary.py", "tests/test_ih_panel_esim_assembly.py",
-            "validation_test/induction_heating/test_ih_operator_physics_golden.py",
-            "validation_test/radia_mcp/test_aphi_gauge_point.py",
-            "validation_test/radia_mcp/test_axi_eddy_current_drive.py",
-            "validation_test/radia_mcp/test_eddy_driven_region.py",
-            "validation_test/radia_mcp/test_hoibc_weingarten_curvature.py",
-            "validation_test/radia_mcp/test_motor_periodic_step_reuse.py"],
+            "validation_test/induction_heating/test_ih_operator_physics_golden.py"],
         "radia-simulink": ["tests/cpp/test_radia_ih_thermal_acceptance.cpp",
                       "tests/cpp/test_radia_mex_sparse_symmetry.cpp"],
     }
@@ -756,6 +751,28 @@ def test_separated_acceptance_has_an_executing_lane_and_input_triggers():
                 assert Path(path).stem not in (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
                 assert "target_compile_options(test_radia_mex_sparse_symmetry PRIVATE /W4 /permissive-)" in project
                 assert "target_compile_options(test_radia_mex_sparse_symmetry PRIVATE -Wall -Wextra -Wpedantic)" in project
+    mcp_validations = {
+        "validation_test/radia_mcp/test_aphi_gauge_point.py",
+        "validation_test/radia_mcp/test_axi_eddy_current_drive.py",
+        "validation_test/radia_mcp/test_eddy_driven_region.py",
+        "validation_test/radia_mcp/test_hoibc_weingarten_curvature.py",
+        "validation_test/radia_mcp/test_motor_periodic_step_reuse.py",
+    }
+    selector_path = ROOT / "packages/radia-mcp/tools/select_ci_tests.py"
+    spec = importlib.util.spec_from_file_location("mcp_validation_selector", selector_path)
+    selector = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(selector)
+    for changed in sorted(mcp_validations) + [
+        "packages/radia-mcp/src/radia_mcp/modelir/routes/axisym_eddy_circuit.py",
+        "src/radia/periodic_step_reuse.py",
+    ]:
+        assert mcp_validations <= set(selector.build_plan([changed])["repository_tests"]), changed
+    for path in sorted(mcp_validations):
+        assert "radia-mcp" in IMPACT.CONTRACT.owner_rule(data, path)["owners"]
+        assert all(not IMPACT.CONTRACT.selected(path, data["lanes"]["ams"]["local_events"][event])
+                   for event in ("push", "pull_request")), path
+        for profile in ("ams", "solver-numerics", "solver-heavy"):
+            assert path not in tier[profile]["paths"], (profile, path)
     inputs = {
         "ams": ["packages/radia-simulink/tools/python_oracles/ih_operator_assembly.py",
                        "packages/radia-mcp/src/radia_mcp/radia_ngsolve/solve.py",

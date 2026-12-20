@@ -207,13 +207,8 @@ def test_shared_ams_closure_and_native_consumers_are_real():
         "packages/radia-mcp/src/radia_mcp/radia_ngsolve/_direct.py",
         "packages/radia-mcp/src/radia_mcp/radia_ngsolve/_vendor/residual_gate.py",
         "packages/radia-mcp/src/radia_mcp/radia_ngsolve/solve.py",
-        "validation_test/radia_mcp/test_aphi_gauge_point.py",
-        "validation_test/radia_mcp/test_axi_eddy_current_drive.py",
-        "validation_test/radia_mcp/test_eddy_driven_region.py",
-        "validation_test/radia_mcp/test_hoibc_weingarten_curvature.py",
         "packages/radia-mcp/src/radia_mcp/motor/periodic_step_reuse_worker.py",
         "packages/radia-mcp/src/radia_mcp/motor/__init__.py",
-        "validation_test/radia_mcp/test_motor_periodic_step_reuse.py",
     }
     routing_files = {"tools/ci_runner_routing.py", "tools/ci_runner_routing.json"}
     # The common runner contract covers every distribution's actual jobs;
@@ -224,15 +219,14 @@ def test_shared_ams_closure_and_native_consumers_are_real():
     routing_source = (ROOT / "tools/ci_runner_routing.py").read_text(encoding="utf-8")
     assert "tools/ci_runner_routing.json" in routing_source
     expected |= routing_files | {'tools/ci_tree_receipt.py', 'packages/radia-simulink/tools/python_oracles/load_ih_operator_assembly.py'}
-    # The complete numerical closure imports these MCP domain adapters too.
+    # Existing shared ownership declarations for MCP domain adapters.
     expected |= {
         'packages/radia-mcp/src/radia_mcp/optimization/constraints.py',
         'packages/radia-mcp/src/radia_mcp/radia_ngsolve/air_gap.py',
     }
     # Radia and Simulink share exact-SHA artifact recovery.
     expected |= {'tools/ci_gpu_artifact.py', 'tests/test_ci_gpu_artifact.py', 'tools/verify_public_fe_sdk.py'}
-    # These package initializers execute before modules in the numerical
-    # closure; ownership stays with the package plus the proven CPU integration.
+    # Keep the existing shared ownership declarations under audit.
     initializers = {
         'packages/radia-mcp/src/radia_mcp/__init__.py',
         'packages/radia-mcp/src/radia_mcp/peec/__init__.py',
@@ -242,10 +236,9 @@ def test_shared_ams_closure_and_native_consumers_are_real():
     spec = importlib.util.spec_from_file_location('initializer_inputs', ROOT / 'tools/ci_ams_inputs.py')
     inputs = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(inputs)
-    assert initializers <= inputs.python_inputs(ROOT)
-    for path in initializers:
-        assert all(CONTRACT.selected(path, MANIFEST['lanes']['ams']['local_events'][event])
-                   for event in ('push', 'pull_request'))
+    mcp_inputs = {path for path in inputs.python_inputs(ROOT)
+                  if path.startswith('packages/radia-mcp/')}
+    assert not mcp_inputs, sorted(mcp_inputs)
     expected |= initializers
     expected.update({"tools/regression_lock.py", "packages/radia-gpu/build_python_gpu.py"})
     expected |= {"packages/radia-gpu/src/radia_gpu/" + name for name in
