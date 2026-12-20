@@ -3,6 +3,7 @@
 
 #ifdef RADIA_BLAS_MKL
 #include <mkl_dfti.h>
+#include "rad_parallel.h"
 
 #include <algorithm>
 #include <array>
@@ -20,10 +21,12 @@ class LatticeFft {
     using Complex = std::complex<double>;
 
     struct Plans {
+        DFTI_DESCRIPTOR_HANDLE kernel = nullptr;
         DFTI_DESCRIPTOR_HANDLE forward = nullptr;
         DFTI_DESCRIPTOR_HANDLE backward = nullptr;
         ~Plans()
         {
+            if (kernel) DftiFreeDescriptor(&kernel);
             if (forward) DftiFreeDescriptor(&forward);
             if (backward) DftiFreeDescriptor(&backward);
         }
@@ -60,7 +63,7 @@ public:
         const auto symbolCount = Multiply(channels * (channels + 1) / 2, frequencySize_);
         const auto workCount = Multiply(channels, frequencySize_);
         const auto complexBytes = Multiply(Add(symbolCount, Multiply(2, workCount)), sizeof(Complex));
-        const auto realBytes = Multiply(realSize_, sizeof(double));
+        const auto realBytes = Multiply(Multiply(realSize_, channels + 1), sizeof(double));
         const auto scatterBytes = Multiply(scatter.size(), sizeof(IndexedWeight));
         if (Add(Add(complexBytes, realBytes), scatterBytes) > byteLimit)
             throw std::runtime_error("Lattice FFT allocation exceeds its byte budget");
@@ -73,9 +76,13 @@ public:
             }
         }
 
-        Configure(plans_.forward, false);
-        Configure(plans_.backward, true);
-        real_.resize(realSize_);
+        Configure(plans_.kernel, false, 1);
+        {
+            FftThreadScope fftThreads;
+            Configure(plans_.forward, false, channels);
+            Configure(plans_.backward, true, channels);
+        }
+        real_.resize(Multiply(realSize_, channels));
         symbol_.resize(symbolCount);
         input_.resize(workCount);
         output_.resize(workCount);
@@ -88,11 +95,12 @@ public:
         std::sort(weights_.begin(), weights_.end(), [](const auto& a, const auto& b) {
             return a.channel < b.channel;
         });
+        std::vector<double> kernel(realSize_);
         for (std::size_t a = 0, pair = 0; a < channels; ++a) {
             for (std::size_t b = a; b < channels; ++b, ++pair) {
-                std::fill(real_.begin(), real_.end(), 0.0);
-                generate(a, b, padded_, real_);
-                Check(DftiComputeForward(plans_.forward, real_.data(),
+                std::fill(kernel.begin(), kernel.end(), 0.0);
+                generate(a, b, padded_, kernel);
+                Check(DftiComputeForward(plans_.kernel, kernel.data(),
                                          symbol_.data() + pair * frequencySize_));
             }
         }
@@ -134,47 +142,55 @@ private:
             throw std::invalid_argument("Lattice FFT charge vector has the wrong length");
         std::lock_guard lock(mutex_);
         if constexpr (profile) start = Clock::now();
-        for (std::size_t a = 0, k = 0; a < channels; ++a) {
-            std::fill(real_.begin(), real_.end(), 0.0);
-            for (; k < weights_.size() && weights_[k].channel == a; ++k) {
-                const auto& term = weights_[k];
-                real_[term.index] += term.weight * charge[term.charge];
-            }
-            record(&ApplyTiming::scatter);
-            Check(DftiComputeForward(plans_.forward, real_.data(),
-                                     input_.data() + a * frequencySize_));
-            record(&ApplyTiming::forward);
-        }
-        std::fill(output_.begin(), output_.end(), Complex{});
-        for (std::size_t a = 0, pair = 0; a < channels; ++a) {
-            auto* y = output_.data() + a * frequencySize_;
-            for (std::size_t b = a; b < channels; ++b, ++pair) {
-                const auto* kernel = symbol_.data() + pair * frequencySize_;
-                const auto* x = input_.data() + b * frequencySize_;
-                for (std::size_t f = 0; f < frequencySize_; ++f)
-                    y[f] += kernel[f] * x[f];
-                if (a != b) {
+        std::fill(real_.begin(), real_.end(), 0.0);
+        for (const auto& term : weights_)
+            real_[term.channel * realSize_ + term.index] += term.weight * charge[term.charge];
+        record(&ApplyTiming::scatter);
+        FftThreadScope fftThreads;
+        Check(DftiComputeForward(plans_.forward, real_.data(), input_.data()));
+        record(&ApplyTiming::forward);
+        // Keep all channel vectors for a frequency tile close to the product loop.
+        // Tiles write disjoint frequency ranges and retain the original sum order.
+        constexpr std::size_t tileSize = 512;
+        const auto tileCount = (frequencySize_ + tileSize - 1) / tileSize;
+        ngcore::ParallelFor(ngcore::IntRange(tileCount), [&](std::size_t tile) {
+            const auto begin = tile * tileSize;
+            const auto end = std::min(begin + tileSize, frequencySize_);
+            for (std::size_t channel = 0; channel < channels; ++channel)
+                std::fill(output_.data() + channel * frequencySize_ + begin,
+                          output_.data() + channel * frequencySize_ + end, Complex{});
+            for (std::size_t a = 0, pair = 0; a < channels; ++a) {
+                auto* y = output_.data() + a * frequencySize_;
+                const auto* source = input_.data() + a * frequencySize_;
+                const auto* diagonal = symbol_.data() + pair++ * frequencySize_;
+                for (std::size_t f = begin; f < end; ++f)
+                    y[f] += diagonal[f] * source[f];
+                for (std::size_t b = a + 1; b < channels; ++b, ++pair) {
+                    const auto* kernel = symbol_.data() + pair * frequencySize_;
+                    const auto* x = input_.data() + b * frequencySize_;
                     auto* transpose = output_.data() + b * frequencySize_;
-                    const auto* source = input_.data() + a * frequencySize_;
-                    for (std::size_t f = 0; f < frequencySize_; ++f)
+                    for (std::size_t f = begin; f < end; ++f) {
+                        y[f] += kernel[f] * x[f];
                         transpose[f] += std::conj(kernel[f]) * source[f];
+                    }
                 }
             }
-        }
+        });
         record(&ApplyTiming::product);
+        Check(DftiComputeBackward(plans_.backward, output_.data(), real_.data()));
+        record(&ApplyTiming::inverse);
         std::fill_n(result, size, 0.0);
+        for (const auto& term : weights_)
+            result[term.charge] += term.weight * real_[term.channel * realSize_ + term.index];
         record(&ApplyTiming::gather);
-        for (std::size_t a = 0, k = 0; a < channels; ++a) {
-            Check(DftiComputeBackward(plans_.backward,
-                                      output_.data() + a * frequencySize_, real_.data()));
-            record(&ApplyTiming::inverse);
-            for (; k < weights_.size() && weights_[k].channel == a; ++k) {
-                const auto& term = weights_[k];
-                result[term.charge] += term.weight * real_[term.index];
-            }
-            record(&ApplyTiming::gather);
-        }
     }
+
+    class FftThreadScope {
+        const int previous_ = radia_blas_set_num_threads_local(
+            std::max(1, ngcore::TaskManager::GetNumThreads()));
+    public:
+        ~FftThreadScope() { radia_blas_set_num_threads_local(previous_); }
+    };
 
     struct IndexedWeight {
         std::size_t channel, charge, index;
@@ -201,7 +217,7 @@ private:
             throw std::runtime_error(DftiErrorMessage(status));
     }
 
-    void Configure(DFTI_DESCRIPTOR_HANDLE& descriptor, bool backward) const
+    void Configure(DFTI_DESCRIPTOR_HANDLE& descriptor, bool backward, MKL_LONG batches) const
     {
         const MKL_LONG dimensions[] = {
             static_cast<MKL_LONG>(padded_[0]), static_cast<MKL_LONG>(padded_[1]),
@@ -214,6 +230,13 @@ private:
         Check(DftiSetValue(descriptor, DFTI_CONJUGATE_EVEN_STORAGE, DFTI_COMPLEX_COMPLEX));
         Check(DftiSetValue(descriptor, DFTI_INPUT_STRIDES, backward ? complexStrides : realStrides));
         Check(DftiSetValue(descriptor, DFTI_OUTPUT_STRIDES, backward ? realStrides : complexStrides));
+        if (batches > 1) {
+            const auto realDistance = static_cast<MKL_LONG>(realSize_);
+            const auto complexDistance = static_cast<MKL_LONG>(frequencySize_);
+            Check(DftiSetValue(descriptor, DFTI_NUMBER_OF_TRANSFORMS, batches));
+            Check(DftiSetValue(descriptor, DFTI_INPUT_DISTANCE, backward ? complexDistance : realDistance));
+            Check(DftiSetValue(descriptor, DFTI_OUTPUT_DISTANCE, backward ? realDistance : complexDistance));
+        }
         if (backward)
             Check(DftiSetValue(descriptor, DFTI_BACKWARD_SCALE, 1.0 / double(realSize_)));
         Check(DftiCommitDescriptor(descriptor));
