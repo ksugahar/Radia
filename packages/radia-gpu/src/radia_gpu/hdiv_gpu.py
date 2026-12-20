@@ -221,7 +221,8 @@ class PreparedHDivNonlinear:
             prepared.label_contract_sha256 = contract_hash
             prepared._initialize(snapshot, law, order, aca, curve_order,
                                  _DeviceImages(image, image_cyclic, image_cyclic_alternating, cyclic_periodic_boundaries),
-                                 q2_deformation, lattice_byte_limit, Precision)
+                                 q2_deformation, lattice_byte_limit,
+                                 **({"precision": Precision} if Precision == "fp32" else {}))
             return prepared
 
     def __init__(self, mesh_path, law, *, backend, label_contract, mesh_check_receipt,
@@ -241,7 +242,8 @@ class PreparedHDivNonlinear:
             self.label_contract_sha256 = contract_hash
             self._initialize(snapshot, law, order, aca, curve_order,
                              _DeviceImages(image, image_cyclic, image_cyclic_alternating, cyclic_periodic_boundaries),
-                             q2_deformation, lattice_byte_limit, Precision)
+                             q2_deformation, lattice_byte_limit,
+                             **({"precision": Precision} if Precision == "fp32" else {}))
 
     def _initialize(self, path, law, order, aca, curve_order, images=None, q2_deformation=None,
                     lattice_byte_limit=None, precision="fp64"):
