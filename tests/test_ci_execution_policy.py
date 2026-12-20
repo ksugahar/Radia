@@ -322,7 +322,7 @@ def test_policy_twins_define_the_same_ci_notebook_contract():
             "and sm_100 compile-only)") in normalized
     assert "small CPU/GPU result-agreement tests on that GPU" in normalized
     assert "no scale runs, never a release gate" in normalized
-    assert "GPU-only tuning timings there after Wisteria-A access approval (variants of the same GPU route against each other, never against CPU" in normalized
+    assert "since 2026-12-13, GPU-only tuning timings there (variants of the same GPU route against each other, never against CPU" in normalized
     assert "it hosts one self-hosted runner, used only for the GPU agreement lane (user 2026-12-10)." in normalized
     assert "Flow2 Type I (PBS, outside CI)" in normalized
     assert "GPU acceptance never gates a push" in normalized
@@ -365,7 +365,7 @@ def test_policy_twins_define_the_same_compute_host_routing():
     # Roles, not hosts: probe commands, aliases and core ranges stay private.
     assert ("Develop CPU on the build host (pybind11) and run Linux CPU checks on Flow2 Type I. The planned Python GPU host is Wisteria-A "
             "(Linux x86_64, A100 sm_80, outside CI), pending access approval.") in normalized
-    assert "Until approval, run only small CPU/GPU agreement checks on the build host workstation GPU" in normalized
+    assert "While access is pending, workstation GPU work is limited to small CPU/GPU agreement checks and GPU-only tuning timings" in normalized
     assert "Build owns CI/formal artifacts" not in normalized
     assert "validation host" not in normalized
     assert "After access approval, the GPU speed bar is the CPU of the same Wisteria-A node, 16 cores, on the same inputs and in the same job (no release condition since 2026-12-16)." in normalized

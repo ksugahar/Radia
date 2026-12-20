@@ -82,9 +82,10 @@ and fixed owner pools are not additional admission gates. Do not stop, repin or
 overwrite another owner's jobs or runtime.
 
 Wisteria-A is the planned host for GPU scale, claim timing and validation,
-pending access approval. Until approval, run only small CPU/GPU agreement
-checks on the build host workstation GPU in an isolated environment with
-the pinned runtime. Record the job's actual
+pending access approval. While access is pending, use the build host workstation
+GPU for small CPU/GPU agreement checks and GPU-only tuning timings in an
+isolated environment with the pinned runtime. Compare GPU variants against
+each other. CPU-relative performance claims require Wisteria-A measurements. Record the job's actual
 host-control CPU threads/resources and avoid oversubscription. Retain the declared
 artifact, architecture, compiler/ABI, runtime, ownership and feature scope.
 Record the actual execution role, concurrent jobs and timings. This routing

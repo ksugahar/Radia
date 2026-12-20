@@ -13,7 +13,7 @@ compiler version in the Actions job summary.
 | Linux GPU development, validation and timing | Wisteria-A (Linux x86_64, A100 sm_80), planned outside CI, pending access approval |
 
 The Windows job links the workstation target and runs small agreement cases. It starts on main pushes that touch CUDA agreement inputs or by manual dispatch.
-The sm_80 and sm_100 targets are compile-only on the build host. After Wisteria-A access approval, radia-gpu release notes may
+The sm_80 and sm_100 targets are compile-only on the build host. radia-gpu release notes may
 show workstation-GPU timings of GPU variants against each other; GPU speed is
 never compared with the CPU there.
 Cubit-dependent converter checks run before converter pushes on the licensed

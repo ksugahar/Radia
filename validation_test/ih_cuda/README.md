@@ -1,6 +1,6 @@
 # IH resident CUDA development validation
 
-> The Windows GPU experiments below are historical. Wisteria-A is the planned Python GPU validation host outside CI, pending access approval. Until approval, GPU execution is limited to small workstation CPU/GPU agreement checks.
+> The Windows GPU experiments below are historical. Wisteria-A is the planned Python GPU validation host outside CI, pending access approval. While access is pending, the workstation GPU supports small CPU/GPU agreement checks and GPU-only tuning timings between variants.
 
 ## Research release acceptance (2026-10-13)
 

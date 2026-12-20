@@ -38,7 +38,7 @@ Use an exact-source admission record and its independently recorded digest.
 The optional GPU agreement workflow creates its own venv and uses the private
 shared lock binding. Set `--workstation-arch` to match the installed device.
 The current workstation GPU's slow FP64 makes its timings unsuitable for Wisteria-A
-speed claims and for any comparison with CPU. Once access is approved, use it for GPU-only tuning timings:
+speed claims and for any comparison with CPU. Use it for GPU-only tuning timings:
 variants of the same GPU route against each other (launch configuration, memory
 layout, transfers, occupancy, fusion). After access approval, confirm FP64-bound conclusions on Wisteria-A,
 which stays the only place for claim timings against the node CPU 16-core bar.

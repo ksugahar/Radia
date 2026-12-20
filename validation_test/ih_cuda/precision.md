@@ -1,6 +1,6 @@
 # PEEC-BEM precision qualification
 
-> This is a historical Windows GPU precision protocol. Wisteria-A is the planned Python GPU validation host outside CI, pending access approval. Until approval, GPU execution is limited to small workstation CPU/GPU agreement checks.
+> This is a historical Windows GPU precision protocol. Wisteria-A is the planned Python GPU validation host outside CI, pending access approval. While access is pending, the workstation GPU supports small CPU/GPU agreement checks and GPU-only tuning timings between variants.
 
 FP32 and mixed precision were first explored on the build host's former
 RTX 5000. The Windows protocol retained FP64. Current Python GPU precision
