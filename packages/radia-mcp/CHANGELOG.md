@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Report run and validation failures as MCP tool errors with stable ids listed in the guide.
+
 - Sync README server discovery with the live catalog and guard it with a contract test.
 
 - Rename the Blender domain to `radia-mcp.blender`.

@@ -107,7 +107,7 @@ async def _probe_hdiv_vim_stdio() -> dict[str, object]:
                     "arguments": {"summary_json": json.dumps(summary)},
                 },
             )
-            nonlinear_payload = json.loads(nonlinear_gate.content[0].text)
+            nonlinear_payload = json.loads(nonlinear_gate.content[0].text.split("\n", 1)[-1] if nonlinear_gate.is_error else nonlinear_gate.content[0].text)
             refinement_catalog = await session.call_tool(
                 "radia_ngsolve_validation_catalog",
                 {"query": "nonlinear_magnetic_refinement_energy_gate"},
@@ -160,7 +160,7 @@ async def _probe_hdiv_vim_stdio() -> dict[str, object]:
                     },
                 },
             )
-            refinement_payload = json.loads(refinement_gate.content[0].text)
+            refinement_payload = json.loads(refinement_gate.content[0].text.split("\n", 1)[-1] if refinement_gate.is_error else refinement_gate.content[0].text)
             parity_identity = {
                 "geometry_identity_sha256": "6" * 64,
                 "material_identity_sha256": "7" * 64,
@@ -207,7 +207,7 @@ async def _probe_hdiv_vim_stdio() -> dict[str, object]:
                     "arguments": {"summary_json": json.dumps(parity_summary)},
                 },
             )
-            parity_payload = json.loads(parity_gate.content[0].text)
+            parity_payload = json.loads(parity_gate.content[0].text.split("\n", 1)[-1] if parity_gate.is_error else parity_gate.content[0].text)
             text = called.content[0].text
             normalized = " ".join(text.split())
             return {

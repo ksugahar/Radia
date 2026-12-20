@@ -139,7 +139,7 @@ class CapabilityServer:
             await self._refresh_tools()
         if name not in self.tools:
             raise ToolError(f"Unknown tool: {name}")
-        return await self.tools[name][1].call_tool(name, arguments)
+        return await self.tools[name][1].call_tool_for_transport(name, arguments)
 
     async def list_prompts(self):
         return [entry for entry, _, _ in self.prompts.values()]

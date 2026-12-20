@@ -154,7 +154,10 @@ async def _probe_server(short_name: str, installed_wheel: bool = False) -> dict[
                     gate_name, {"artifact": stale}
                 )
                 accepted_payload = _status_payload(accepted)
-                rejected_payload = _status_payload(rejected)
+                prefix, _, report = rejected.content[0].text.partition("\n")
+                if not rejected.is_error or not prefix.startswith("radia:validation:failed "):
+                    raise AssertionError("meta: stale artifact did not return a validation tool error")
+                rejected_payload = json.loads(report)
                 if not accepted_payload.get("accepted"):
                     raise AssertionError("meta: complete artifact was rejected")
                 if rejected_payload.get("accepted"):

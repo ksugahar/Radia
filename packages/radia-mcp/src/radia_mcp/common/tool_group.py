@@ -140,6 +140,9 @@ class CoarseToolRegistry:
         if self._installed:
             raise RuntimeError("coarse tool registry already installed")
         self._installed = True
+        validations = getattr(self.mcp, "_radia_grouped_validations", set())
+        validations.update(self._entries)
+        self.mcp._radia_grouped_validations = validations
         if len(self._entries) < self.min_group_size:
             if self.profile == "core":
                 for entry in self._entries.values():
@@ -151,6 +154,7 @@ class CoarseToolRegistry:
             return
         catalog_name = f"{self.namespace}_{self.category}_catalog"
         run_name = f"{self.namespace}_{self.category}_run"
+        validations.add(run_name)
 
         def catalog(query: str = "", limit: int = 12) -> dict[str, Any]:
             """Search grouped operations without loading individual schemas."""

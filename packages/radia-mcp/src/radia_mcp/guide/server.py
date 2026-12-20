@@ -36,6 +36,14 @@ _HEALTH_CACHE_TTL_S = 30.0
 # Catalog tools
 # ============================================================
 
+@mcp.tool()
+def radia_mcp_tool_error_ids() -> dict[str, str]:
+    """Look up stable ids that prefix MCP tool errors."""
+    from radia_mcp.common.error_ids import ERROR_IDS
+
+    return dict(ERROR_IDS)
+
+
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False,
                                     idempotentHint=True, openWorldHint=False))
 def radia_mcp_operations(topic: str = "") -> dict[str, Any]:

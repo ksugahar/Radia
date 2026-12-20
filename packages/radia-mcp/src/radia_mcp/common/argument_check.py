@@ -20,7 +20,7 @@ from __future__ import annotations
 import difflib
 from typing import Any
 
-from radia_mcp.common.mcp_sdk import ToolError, tool_manager
+from radia_mcp.common.mcp_sdk import ToolArgumentError, ToolError, tool_manager
 
 MESSAGE_CAP = 600
 
@@ -104,7 +104,7 @@ def install_argument_check(mcp: Any) -> bool:
     async def checked_call_tool(name, arguments, context=None, convert_result=False):
         message = refusal(manager._tools, name, arguments)
         if message is not None:
-            raise ToolError(message)
+            raise ToolArgumentError(message)
         try:
             return await original(name, arguments, context=context,
                                   convert_result=convert_result)
@@ -112,7 +112,7 @@ def install_argument_check(mcp: Any) -> bool:
             rewritten = _type_refusal(name, error)
             if rewritten is None:
                 raise
-            raise ToolError(rewritten) from None
+            raise ToolArgumentError(rewritten) from None
 
     manager.call_tool = checked_call_tool
     manager._radia_argument_check_installed = True

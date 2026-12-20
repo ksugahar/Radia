@@ -11,10 +11,30 @@ from mcp.server.stdio import stdio_server
 from mcp.types import ToolAnnotations
 
 from mcp.shared.exceptions import MCPError
-from mcp.server.mcpserver import Context, MCPServer
-from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.mcpserver import Context, MCPServer as _SDKServer
+from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 from mcp.server.mcpserver.tools.base import Tool
 from mcp.server.mcpserver.utilities.func_metadata import func_metadata
+
+
+class MCPServer(_SDKServer):
+    """Apply Radia's error contract to standalone and pack-dispatched calls."""
+
+    async def call_tool(self, name, arguments, context=None):
+        if context is None:
+            return await super().call_tool(name, arguments)
+        return await self.call_tool_for_transport(name, arguments, context)
+
+    async def call_tool_for_transport(self, name, arguments, context=None):
+        from .tool_errors import with_tool_errors
+
+        grouped = getattr(self, "_radia_grouped_validations", ())
+        call = super().call_tool(name, arguments, context)
+        return await with_tool_errors(name, call, grouped_validation=name in grouped)
+
+
+class ToolArgumentError(ToolError):
+    """A schema refusal containing argument names and types only."""
 
 
 class ToolInputError(ToolError, ValueError):
