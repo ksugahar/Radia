@@ -222,6 +222,9 @@ def main(argv: list[str] | None = None) -> int:
     serve = commands.add_parser("serve", help="Run a catalog server without launcher wrappers")
     serve.add_argument("server")
     serve.add_argument("server_args", nargs=argparse.REMAINDER)
+    solve = commands.add_parser("modelir-solve", help="Solve a ModelIR case")
+    solve.add_argument("path", type=Path)
+    solve.add_argument("--out", type=Path, required=True)
     check = commands.add_parser("doctor", help="Check this interpreter, not other live sessions")
     check.add_argument("--expected-root", type=Path, help="Exact src/radia_mcp directory")
     check.add_argument("--expected-version")
@@ -245,6 +248,10 @@ def main(argv: list[str] | None = None) -> int:
         mutation.add_argument("--clients-idle", action="store_true",
                               help="Operator confirms all affected consumers are idle")
     args = parser.parse_args(argv)
+    if args.mode == "modelir-solve":
+        from .modelir.entry import solve_cli
+
+        return solve_cli(args.path, args.out)
     try:
         if args.mode == "serve":
             module = server_module(args.server)

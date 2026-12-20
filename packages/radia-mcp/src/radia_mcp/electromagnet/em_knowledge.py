@@ -221,6 +221,19 @@ The exchange deliberately does not import a source tool's B-H interpolation.
 Nonlinear material response remains governed by the Radia/NGSolve material
 implementation and is compared through a separate constitutive-response gate.
 
+## Solve a ModelIR case
+
+Use `radia_mcp.modelir.usd_io.write_model` to write a full ModelIR case.
+Call `radia_mcp.modelir.solve.SolveModelIR(path, out_path=None)` in Python,
+`radia-mcp modelir-solve case.usda --out result.json` in a shell, or
+`modelir_solve` on the electromagnet MCP server. The versioned JSON result
+reports SI fields, requested supported integrals and solver provenance.
+
+The coil route accepts circular loops and finite solenoids in metre
+coordinates. The linear Kelvin route accepts an identified mesh referenced
+relative to the case, coil sources, and a Kelvin open boundary. The solver
+reports an error when a required route or residual check fails.
+
 ## Loft Field Routing
 
 `ToRadia()` accepts constant rectangular straight/arc solids; unsupported

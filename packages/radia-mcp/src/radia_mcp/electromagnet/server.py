@@ -38,7 +38,11 @@ from .accelerator_fundamentals_knowledge import get_accelerator_source_guide
 from .coil_exchange import build_shared_pole_coil_exchange_json
 from .em_knowledge import TOPICS, get_electromagnet_documentation
 
+from radia_mcp.modelir.entry import modelir_solve
+
 mcp = MCPServer("electromagnet")
+
+mcp.tool()(modelir_solve)
 
 
 # ============================================================

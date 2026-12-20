@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Added Python, CLI and MCP entry points for solving ModelIR cases and returning versioned JSON.
+
 - Added a ModelIR open boundary description for Kelvin and spherical shell transformations (Henrotte et al., 1999).
 
 ## [3.0.0]
