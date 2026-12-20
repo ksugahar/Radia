@@ -365,7 +365,7 @@ def test_policy_twins_define_the_same_compute_host_routing():
     # Roles, not hosts: probe commands, aliases and core ranges stay private.
     assert ("Develop CPU on the build host (pybind11) and run Linux CPU checks on Flow2 Type I. The planned Python GPU host is Wisteria-A "
             "(Linux x86_64, A100 sm_80, outside CI), pending access approval.") in normalized
-    assert "until approval, run only small CPU/GPU agreement checks on the build host workstation GPU" in normalized
+    assert "Until approval, run only small CPU/GPU agreement checks on the build host workstation GPU" in normalized
     assert "Build owns CI/formal artifacts" not in normalized
     assert "validation host" not in normalized
     assert "After access approval, the GPU speed bar is the CPU of the same Wisteria-A node, 16 cores, on the same inputs and in the same job (no release condition since 2026-12-16)." in normalized
@@ -378,8 +378,8 @@ def test_policy_twins_define_the_same_compute_host_routing():
     assert "no admission, owner-pool, idle-core or load gates" in normalized
     assert "Count all CI/build/validation/research trees, not compiler children; <=6 TOTAL" in normalized
     assert "After access approval, GPU scale, claim timing and validation jobs will run on Wisteria-A (one timing job at a time)" in normalized
-    assert "measure on Wisteria-A for claims" in normalized
-    assert "record host CPU use, avoid oversubscription" in normalized
+    assert "GPU speed bar is the CPU of the same Wisteria-A node" in normalized
+    assert "Record host CPU use, avoid oversubscription" in normalized
     assert "overflow to a free build GPU slot" not in normalized
     assert "Keep artifact/architecture/ABI/runtime/owner scope" in normalized
     assert "no install/config or unverified substitution" in normalized
