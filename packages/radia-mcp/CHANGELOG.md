@@ -7,6 +7,9 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Added periodic motor, lattice topology and HDiv demagnetization ModelIR routes.
+- Added a Python-only native result entry for passing field objects to downstream calculations.
+
 - Added Python, CLI and MCP entry points for solving ModelIR cases and returning versioned JSON.
 
 - Added a ModelIR open boundary description for Kelvin and spherical shell transformations (Henrotte et al., 1999).

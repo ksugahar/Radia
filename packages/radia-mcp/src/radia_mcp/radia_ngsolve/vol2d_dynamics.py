@@ -225,11 +225,9 @@ def _open_space(
             complex=complex_space,
         )
     elif formulation == "axisymmetric_henrotte":
-        try:
-            from radia.axifem import H1Henrotte
-        except ImportError as exc:
-            raise RuntimeError("Radia axifem extension is required") from exc
-        fes = H1Henrotte(
+        from ..modelir.routes.axisym_eddy_circuit import henrotte_space
+
+        fes = henrotte_space(
             mesh,
             order=options["order"],
             dirichlet=dirichlet,
@@ -261,11 +259,9 @@ def assemble_vol2d_dynamics(request: Mapping[str, Any]) -> dict[str, Any]:
         trial, test = fes.TnT()
         mass += sigma_cf * trial * test * dx
     else:
-        try:
-            from radia.axifem import AxiHenrotteSigmaMassBFI
-        except ImportError as exc:
-            raise RuntimeError("Radia axifem extension is required") from exc
-        mass += AxiHenrotteSigmaMassBFI(sigma_cf)
+        from ..modelir.routes.axisym_eddy_circuit import henrotte_conductivity
+
+        mass += henrotte_conductivity(sigma_cf)
     mass.Assemble()
     free = np.asarray(field["free_dof_indices_0based"], dtype=int)
     mass_matrix = _dense_matrix(mass.mat)[np.ix_(free, free)]
@@ -395,9 +391,9 @@ def _assemble_nonlinear_stiffness(
         trial, test = fes.TnT()
         stiffness += coefficient * grad(trial) * grad(test) * dx
     else:
-        from radia.axifem import AxiHenrotteStiffnessBFI
+        from ..modelir.routes.axisym_eddy_circuit import henrotte_stiffness
 
-        stiffness += AxiHenrotteStiffnessBFI(coefficient)
+        stiffness += henrotte_stiffness(coefficient)
     stiffness.Assemble()
     free = np.flatnonzero(np.asarray(fes.FreeDofs(), dtype=bool))
     rows, columns, values = stiffness.mat.COO()

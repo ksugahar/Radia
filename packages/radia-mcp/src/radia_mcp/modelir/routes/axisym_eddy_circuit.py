@@ -5,6 +5,30 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
+def henrotte_space(mesh, **options):
+    try:
+        from radia.axifem import H1Henrotte
+    except ImportError as exc:
+        raise RuntimeError("Radia axifem extension is required") from exc
+    return H1Henrotte(mesh, **options)
+
+
+def henrotte_stiffness(permeability):
+    try:
+        from radia.axifem import AxiHenrotteStiffnessBFI
+    except ImportError as exc:
+        raise RuntimeError("Radia axifem extension is required") from exc
+    return AxiHenrotteStiffnessBFI(permeability)
+
+
+def henrotte_conductivity(conductivity):
+    try:
+        from radia.axifem import AxiHenrotteSigmaMassBFI
+    except ImportError as exc:
+        raise RuntimeError("Radia axifem extension is required") from exc
+    return AxiHenrotteSigmaMassBFI(conductivity)
+
+
 def _solve_linear_coupled(request):
     """Reuse the Henrotte operators and the existing field-circuit block solve."""
     import math

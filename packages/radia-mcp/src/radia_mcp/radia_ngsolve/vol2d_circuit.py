@@ -486,11 +486,9 @@ def assemble_vol2d_field(request: Mapping[str, Any]) -> dict[str, Any]:
         stiffness += grad(trial) * grad(test) / mu_cf * dx
         backend = "ngsolve-h1"
     else:
-        try:
-            from radia.axifem import H1Henrotte, AxiHenrotteStiffnessBFI
-        except ImportError as exc:
-            raise RuntimeError("Radia axifem extension is required") from exc
-        fes = H1Henrotte(
+        from ..modelir.routes.axisym_eddy_circuit import henrotte_space, henrotte_stiffness
+
+        fes = henrotte_space(
             mesh,
             order=family_options["order"],
             dirichlet=dirichlet,
@@ -498,7 +496,7 @@ def assemble_vol2d_field(request: Mapping[str, Any]) -> dict[str, Any]:
         )
         test = fes.TestFunction()
         stiffness = BilinearForm(fes, symmetric=True)
-        stiffness += AxiHenrotteStiffnessBFI(mu_cf)
+        stiffness += henrotte_stiffness(mu_cf)
         backend = "radia-axifem-h1henrotte"
 
     linear_forms: list[Any] = []
