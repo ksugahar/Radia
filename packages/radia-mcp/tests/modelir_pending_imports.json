@@ -1,13 +1,5 @@
 [
   {
-    "path": "maglev/server.py",
-    "callable": "maglev_cuboid_magnet_force_gate",
-    "imports": [
-      "radia.analytical_formulas.cuboid_magnet_force.CuboidMagnetForce"
-    ],
-    "route": "coverage decision pending"
-  },
-  {
     "path": "motor/periodic_step_reuse_worker.py",
     "callable": "_provenance",
     "imports": [
@@ -38,31 +30,7 @@
     "imports": [
       "radia.analytical_formulas.spm_slotless_airgap.SlotlessSurfaceMountedPermanentMagnetAirgapField"
     ],
-    "route": "coverage decision pending"
-  },
-  {
-    "path": "radia_ngsolve/_validation_tools.py",
-    "callable": "ellipsoid_delta_benchmark",
-    "imports": [
-      "radia.dual_fem_delta.EllipsoidDeltaBenchmark"
-    ],
-    "route": "coverage decision pending"
-  },
-  {
-    "path": "radia_ngsolve/_validation_tools.py",
-    "callable": "ellipsoid_delta_series",
-    "imports": [
-      "radia.dual_fem_delta.EllipsoidDeltaSeries"
-    ],
-    "route": "coverage decision pending"
-  },
-  {
-    "path": "radia_ngsolve/_validation_tools.py",
-    "callable": "dual_fem_reference_estimate",
-    "imports": [
-      "radia.dual_fem_delta.DualBracketReference"
-    ],
-    "route": "coverage decision pending"
+    "route": "periodic_motor_transient"
   },
   {
     "path": "radia_ngsolve/kelvin_open_boundary_validation.py",
@@ -80,16 +48,6 @@
       "radia.vector_potential_solver.VectorPotentialSolver"
     ],
     "route": "nonlinear_bh (needs coverage confirmation)"
-  },
-  {
-    "path": "radia_ngsolve/knowledge/urn.py",
-    "callable": "run_urn_fit",
-    "imports": [
-      "radia.urn.URNConfig",
-      "radia.urn.GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist",
-      "radia.urn.TrainURN"
-    ],
-    "route": "coverage decision pending"
   },
   {
     "path": "radia_ngsolve/server.py",
@@ -113,7 +71,7 @@
     "imports": [
       "radia.axifem.H1Henrotte"
     ],
-    "route": "coverage decision pending"
+    "route": "axisym_eddy_circuit"
   },
   {
     "path": "radia_ngsolve/solve.py",
@@ -122,7 +80,7 @@
       "radia.axifem.H1Henrotte",
       "radia.axifem.AxiHenrotteStiffnessBFI"
     ],
-    "route": "coverage decision pending"
+    "route": "axisym_eddy_circuit"
   },
   {
     "path": "radia_ngsolve/solve.py",
@@ -131,7 +89,7 @@
       "radia.axifem.H1Henrotte",
       "radia.axifem.AxiHenrotteStiffnessBFI"
     ],
-    "route": "coverage decision pending"
+    "route": "axisym_eddy_circuit"
   },
   {
     "path": "radia_ngsolve/solve.py",

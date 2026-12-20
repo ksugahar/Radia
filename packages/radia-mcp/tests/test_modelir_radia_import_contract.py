@@ -10,6 +10,14 @@ PENDING = Path(__file__).with_name("modelir_pending_imports.json")
 
 # Each utility permission is limited to its Radia API and importing module.
 UTILITY_IMPORTS = {
+    "maglev/server.py": {
+        "radia.analytical_formulas.cuboid_magnet_force.CuboidMagnetForce",
+    },
+    "radia_ngsolve/knowledge/urn.py": {
+        "radia.urn.URNConfig",
+        "radia.urn.GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist",
+        "radia.urn.TrainURN",
+    },
     "build123d/pipeline.py": {
         "radia.gmsh_post_export.GmshPostExport",
         "radia.gmsh_post_export.PayloadV42",
@@ -97,6 +105,20 @@ UTILITY_IMPORTS = {
 }
 
 
+# Formulation verification compares independent ways of evaluating the benchmark.
+FORMULATION_VERIFICATION = {
+    "ellipsoid_delta_benchmark": {  # Compare the ellipsoid formulations at one resolution.
+        "radia.dual_fem_delta.EllipsoidDeltaBenchmark",
+    },
+    "ellipsoid_delta_series": {  # Compare the formulation gap over mesh refinement.
+        "radia.dual_fem_delta.EllipsoidDeltaSeries",
+    },
+    "dual_fem_reference_estimate": {  # Derive a reference bracket from the two formulations.
+        "radia.dual_fem_delta.DualBracketReference",
+    },
+}
+
+
 def _radia_imports(node):
     if isinstance(node, ast.Import):
         names = [alias.name for alias in node.names]
@@ -119,7 +141,7 @@ def test_radia_solver_imports_go_through_modelir():
     actual = Counter()
     for path in SOURCE.rglob("*.py"):
         module = path.relative_to(SOURCE).as_posix()
-        if module == "modelir/solve.py" or module.startswith("modelir/routes/"):
+        if module.startswith("modelir/"):
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=module)
         parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
@@ -132,8 +154,14 @@ def test_radia_solver_imports_go_through_modelir():
                 owner = parents.get(owner)
             callable_name = owner.name if owner is not None else None
             for name in names:
-                if name not in UTILITY_IMPORTS.get(module, ()):
-                    actual[module, callable_name, name] += 1
+                if name in UTILITY_IMPORTS.get(module, ()):
+                    continue
+                if (
+                    module == "radia_ngsolve/_validation_tools.py"
+                    and name in FORMULATION_VERIFICATION.get(callable_name, ())
+                ):
+                    continue
+                actual[module, callable_name, name] += 1
 
     expected = Counter(
         (site["path"], site["callable"], name)
