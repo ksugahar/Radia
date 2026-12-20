@@ -1,6 +1,5 @@
 import inspect
 import json
-from pathlib import Path
 
 import pytest
 from radia_mcp.cubit import server, session
@@ -131,5 +130,4 @@ def test_cubit_temp_root_platform_default(tmp_path, monkeypatch, platform):
     monkeypatch.delenv("CUBIT_MCP_TEMP", raising=False)
     monkeypatch.setattr(session.sys, "platform", platform)
     monkeypatch.setattr(session.tempfile, "gettempdir", lambda: str(tmp_path))
-    expected = Path("C:/temp") if platform == "win32" else tmp_path
-    assert session._cubit_temp_root() == expected
+    assert session._cubit_temp_root() == tmp_path
