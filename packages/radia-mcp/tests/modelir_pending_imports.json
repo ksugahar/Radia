@@ -50,22 +50,6 @@
     "route": "nonlinear_bh (needs coverage confirmation)"
   },
   {
-    "path": "radia_ngsolve/server.py",
-    "callable": "hdiv_vim_demag_eval",
-    "imports": [
-      "radia"
-    ],
-    "route": "hdiv_demag"
-  },
-  {
-    "path": "radia_ngsolve/server.py",
-    "callable": "hdiv_vim_demag_eval",
-    "imports": [
-      "radia.vim"
-    ],
-    "route": "hdiv_demag"
-  },
-  {
     "path": "radia_ngsolve/solve.py",
     "callable": "solve_axi_magnetostatic",
     "imports": [

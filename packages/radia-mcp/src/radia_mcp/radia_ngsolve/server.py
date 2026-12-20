@@ -1007,12 +1007,9 @@ def hdiv_vim_demag_eval(vol_path: str, mu_r: str = "1000.0",
     changing the body only re-meshes the body: the optimization loop
     never pays for air remeshing or air DOFs.
 
-    Returns JSON with the demagnetizing factor along the excitation
-    (uniform-field contract: a sphere gives ~1/3, a flat sector ~0.5,
-    a broken export with no boundary faces reads 0),
-    solver iterations, ne / ndof, per-material volumes, and wall time.
-    Set RADIA_HDIV_HEX_CACHE_STATS=1 before starting the server to also
-    get the hex fill branch profile via `radia.vim` gram stats.
+    Returns the ModelIR v1 result, including the demagnetizing factor,
+    solver iterations, element and degree-of-freedom counts, material
+    volumes, and mean magnetizations.
 
     MULTI-MATERIAL: a `.vol` meshed by Sculpt from a multi-material
     volume-fraction Exodus carries one named material region per Sculpt
@@ -1032,7 +1029,8 @@ def hdiv_vim_demag_eval(vol_path: str, mu_r: str = "1000.0",
     """
     import json as _json
     import os
-    import time
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
 
     if not os.path.exists(vol_path):
         return _json.dumps({"status": "error", "kind": "input",
@@ -1071,73 +1069,38 @@ def hdiv_vim_demag_eval(vol_path: str, mu_r: str = "1000.0",
                                          f"'name=value,...', got {mu_r!r}"})
     try:
         import ngsolve as ng
-        import radia
-        from radia import vim
+
+        from ..modelir import Material, Mesh, ModelIR
+        from ..modelir.solve import SolveModelIR
+        from ..modelir.usd_io import write_model
     except ImportError as exc:
-        return _json.dumps({"status": "error", "kind": "environment",
-                            "error": f"cannot import ngsolve / radia: "
-                                     f"{exc}"})
-    t0 = time.perf_counter()
+        return _json.dumps({"status": "error", "kind": "environment", "error": str(exc)})
     try:
-        with ng.TaskManager():
-            mesh = ng.Mesh(vol_path)
-            present = sorted(set(mesh.GetMaterials()))
-            if isinstance(mu_arg, dict):
-                missing = [m for m in present if m not in mu_arg]
-                unknown = [m for m in mu_arg if m not in present]
-                if missing or unknown:
-                    return _json.dumps({
-                        "status": "error", "kind": "input",
-                        "error": "per-region mu_r must name every mesh "
-                                 f"material exactly once; missing="
-                                 f"{missing} unknown={unknown} "
-                                 f"mesh_materials={present}"})
-            result = radia.Solve(mesh, mu_r=mu_arg,
-                               H_ext=ng.CF(tuple(h_vec)),
-                               order=int(order), tol=float(tol))
-            volumes = {mat: float(ng.Integrate(
-                ng.CF(1.0), mesh, definedon=mesh.Materials(mat)))
-                for mat in present}
-            # Per-region mean magnetization: the demag factor is a
-            # GEOMETRIC quantity of the whole body (a sphere reads 1/3
-            # whatever the permeability), so it cannot show that a
-            # per-region mu_r actually took effect -- <M> per material
-            # can, and it is the physically meaningful multi-material
-            # output.
-            magnetization = {}
-            gfM = result.get("gfM") if isinstance(result, dict) else None
-            if gfM is not None:
-                for mat in present:
-                    region = mesh.Materials(mat)
-                    vol_mat = volumes[mat]
-                    if vol_mat <= 0.0:
-                        continue
-                    magnetization[mat] = [
-                        float(ng.Integrate(gfM[i], mesh, definedon=region))
-                        / vol_mat for i in range(3)]
+        mesh_path = Path(vol_path).resolve()
+        domains = sorted(set(ng.Mesh(str(mesh_path)).GetMaterials()))
+        permeability = mu_arg if isinstance(mu_arg, dict) else dict.fromkeys(domains, mu_arg)
+        if set(permeability) != set(domains):
+            raise ValueError("per-region mu_r must name every mesh material; "
+                             f"missing={sorted(set(domains) - permeability.keys())}, "
+                             f"unknown={sorted(permeability.keys() - set(domains))}")
+        model = ModelIR(
+            "HDiv demagnetization",
+            geometry={"mesh": str(mesh_path), "hdiv_demag": {
+                "applied_field_a_per_m": h_vec, "solver_tolerance": float(tol),
+            }},
+            materials=[Material(name, name, kind="linear", mu_r=value)
+                       for name, value in permeability.items()],
+            mesh=Mesh(element_order=int(order)),
+        )
+        with TemporaryDirectory(prefix="modelir-hdiv-") as directory:
+            layer = Path(directory) / "case.usda"
+            write_model(layer, model)
+            result = SolveModelIR(layer)
+    except ImportError as exc:
+        return _json.dumps({"status": "error", "kind": "environment", "error": str(exc)})
     except (ValueError, RuntimeError) as exc:
-        return _json.dumps({"status": "error", "kind": "input",
-                            "error": str(exc)[:800]})
-    wall = time.perf_counter() - t0
-    payload = {
-        "status": "ok",
-        "vol": str(vol_path),
-        "ne": int(mesh.ne),
-        "materials": present,
-        "material_volumes": volumes,
-        "mean_magnetization": magnetization,
-        "mu_r": mu_arg,
-        "h_ext": h_vec,
-        "demag_factor": float(result.get("demag"))
-        if result.get("demag") is not None else None,
-        "iterations": result.get("iters"),
-        "order": result.get("order"),
-        "wall_s": wall,
-    }
-    for key in ("ndof", "n_charges", "timings"):
-        if key in result:
-            payload[key] = result[key]
-    return _json.dumps(payload, indent=2, default=str)
+        return _json.dumps({"status": "error", "kind": "input", "error": str(exc)[:800]})
+    return _json.dumps(result, allow_nan=False)
 
 
 @mcp.tool()
