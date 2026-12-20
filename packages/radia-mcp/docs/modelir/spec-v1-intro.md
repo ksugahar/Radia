@@ -70,7 +70,7 @@ refer to the number of components.
 
 | Route and member | Type and SI unit | Presence and meaning |
 |---|---|---|
-| Coil and Kelvin `sources[].geometry.kind` | token | Required. `circular_loop`, `finite_solenoid` or `filaments` selects the winding geometry. Filaments require `paths`, an array of point sequences in m. |
+| Coil and Kelvin `sources[].geometry.kind` | token | Required. `circular_loop`, `finite_solenoid` or `filaments` selects the winding geometry. Loops and solenoid stations are exact circular annuli. Filaments require `paths`, an array of point sequences in m. |
 | Coil and Kelvin `sources[].geometry.radius`, `width`, `height` | numbers, m | Required. Mean radius and radial and axial section dimensions. |
 | Coil and Kelvin `sources[].geometry.center` | three numbers, m | Optional. Centre defaults to the origin. |
 | Coil and Kelvin `sources[].geometry.axis`, `radial_reference` | unit three-vectors | Optional. Axial and first in-plane directions of the right-handed winding frame. |

@@ -82,3 +82,39 @@ def test_coil_frames_rotate_field_and_round_trip(tmp_path, kind):
         field({**geometry, "axis": [0, 0, 2]}, points)
     with pytest.raises(ValueError, match="orthogonal unit"):
         field({**geometry, "radial_reference": [0, 0, 1]}, points)
+
+
+def test_exact_loop_field_against_elliptic_integrals(tmp_path):
+    import numpy as np
+    from scipy.special import ellipe, ellipk
+
+    radius, width, height, current = 0.1, 0.001, 0.002, 2.0
+    points = [[0, 0, 0.07], [0.06, 0, 0.09], [0.18, 0, -0.04]]
+    model = ModelIR(
+        "Finite-section circular loop",
+        sources=[Source("loop", "coil", "air", current=current, geometry={
+            "kind": "circular_loop", "radius": radius, "width": width, "height": height,
+        })],
+        outputs=[Output("field", "B_at_point", points=points)],
+    )
+    path = tmp_path / "loop.usda"
+    write_model(path, model)
+    actual = SolveModelIR(path)["fields"][0]["B"]
+
+    # Average the exact filament field over the rectangular conductor section.
+    nodes, weights = np.polynomial.legendre.leggauss(32)
+    wire_radius = radius + width * nodes[:, None] / 2
+    for (r, _, z), field in zip(points, actual, strict=True):
+        dz = z - height * nodes[None, :] / 2
+        alpha, beta = (wire_radius + r)**2 + dz**2, (wire_radius - r)**2 + dz**2
+        parameter = 4 * wire_radius * r / alpha
+        k, e = ellipk(parameter), ellipe(parameter)
+        br = np.zeros_like(alpha) if r == 0 else dz / r * (
+            -k + (wire_radius**2 + r**2 + dz**2) / beta * e
+        )
+        bz = k + (wire_radius**2 - r**2 - dz**2) / beta * e
+        filaments = 2e-7 * current * np.array([br, np.zeros_like(br), bz]) / np.sqrt(alpha)
+        expected = filaments @ (weights / 2) @ (weights / 2)
+        error = np.linalg.norm(field - expected) / np.linalg.norm(expected)
+        print(f"r={r}, z={z}: relative field error={error:.6g}")
+        assert error <= 1e-9

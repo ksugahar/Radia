@@ -87,11 +87,11 @@ def _coil_objects(source):
     else:
         raise ValueError(f"Unsupported coil geometry: {kind}")
     for offset, ampere_turns in stations:
-        # ArcCurrent integrates a circular annulus. The legacy constructor's
-        # default length perturbation limits the measured accuracy to ~1e-8.
+        # Preserve the annulus geometry without changing Radia's process defaults.
         coil = ArcCurrent(
             [0, 0, 0], [radius - width / 2, radius + width / 2],
             [0, math.tau], height, 40, "man", "z", ampere_turns / (width * height),
+            Perturb=False,
         )
         transform = Translation((np.asarray(center) + offset * axis).tolist())
         if angle:
