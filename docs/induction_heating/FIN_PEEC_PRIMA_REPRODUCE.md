@@ -91,3 +91,20 @@ For a dense CPU sweep, pass a sequence such as ``frequencies=(7000, 150000)``
 to ``SolveFinVolume``. Each frequency must pass the range check. The call
 returns one result per frequency in input order and shares CAD sampling,
 lattice construction, matrix assembly, and the energy check.
+
+### Dense CPU timings
+
+The table gives median elapsed seconds across three fresh runs per workload
+using six CPU threads. The earlier three-layer workload used two separate
+scalar calls. The batch uses one call with both frequencies.
+
+| Workload | CAD and lattice | Assembly | Energy check | Solver setup | Factor and solve | Postprocessing | Total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 layers, 7 kHz, previous | 120.7 | 189.6 | 2.6 | 0.5 | 14.4 | 1.6 | 329.3 |
+| 2 layers, 7 kHz, current | 117.5 | 188.1 | 2.5 | 0.5 | 14.1 | 1.6 | 324.2 |
+| 3 layers, 7 and 150 kHz, previous | 238.8 | 516.7 | 14.1 | 2.2 | 89.6 | 7.0 | 867.1 |
+| 3 layers, 7 and 150 kHz, current | 121.5 | 259.3 | 7.1 | 1.1 | 88.1 | 4.6 | 481.9 |
+
+The measurements include CAD sampling and the reported loss calculation.
+Resistance, inductance, and segment losses agree to a relative tolerance of
+1e-9 at each admitted point.
