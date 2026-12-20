@@ -48,6 +48,46 @@ def test_lattice_geometry_rejects_ineligible_input(defect):
         ClassifyLatticeGeometry(cells, faces, order=1, curved=defect == "curved")
 
 
+
+def test_lattice_fixed_box_reuses_kernel_for_removed_cell(monkeypatch):
+    """Guards: repeated active patterns share the same FFT kernel and match a fresh build."""
+    import ngsolve as ng
+
+    from radia.vim import _lattice
+    from radia.vim.lattice_topology import _LatticeTopologyProblem
+
+    binding = _lattice._vim._rp
+    original = binding._LatticeChargeGram
+    builds = []
+
+    def build(*args):
+        kernel = original(*args)
+        builds.append(kernel)
+        return kernel
+
+    monkeypatch.setattr(binding, "_LatticeChargeGram", build)
+    initial = np.ones((2, 2, 2), dtype=bool)
+    second = initial.copy()
+    second[1, 0, 0] = False
+    probes = np.array([[1.4, 0.4, 0.7]])
+    args = (initial, np.zeros(3), 0.5, probes, (0, 0, 2500), 10.0, 1 << 28)
+
+    with ng.TaskManager():
+        reused = _LatticeTopologyProblem(*args)
+        vector = np.random.default_rng(0).standard_normal(reused.space.ndof)
+        reused.gram.apply_configured_demag(vector, True)
+        inactive = reused.cell_dofs[~second.flat[reused.cells]].ravel()
+        reused.gram.set_configured_constraints(inactive)
+        changed = reused.gram.apply_configured_demag(vector, True)
+        assert len(builds) == 1
+
+        fresh = _LatticeTopologyProblem(*args)
+        fresh.gram.set_configured_constraints(inactive)
+        expected = fresh.gram.apply_configured_demag(vector, True)
+        assert len(builds) == 2
+    assert np.linalg.norm(changed - expected) <= 1e-12 * np.linalg.norm(expected)
+    np.testing.assert_array_equal(changed[inactive], 0.0)
+
 def test_lattice_shape_checked_body(tmp_path):
     import ngsolve as ng
     from netgen.csg import CSGeometry, OrthoBrick, Pnt

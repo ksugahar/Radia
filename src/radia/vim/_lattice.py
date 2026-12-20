@@ -76,7 +76,7 @@ def _canonical_geometry(pitch, padded):
     )
 
 
-def _prepare_lattice(fes, byte_limit, *, configured=False):
+def _prepare_lattice(fes, byte_limit, *, configured=False, internal_interfaces=False):
     mesh = fes.mesh
     if (
         mesh.dim != 3 or fes.globalorder != 1 or mesh.GetCurveOrder() > 1
@@ -84,9 +84,12 @@ def _prepare_lattice(fes, byte_limit, *, configured=False):
         or any(len(element.vertices) != 8 for element in mesh.Elements())
     ):
         raise ValueError("Lattice charge Gram requires straight order-one HEX HDiv")
-    basis = _vim._charge_basis_hex(fes, materialize_mass=not configured)
+    basis = _vim._charge_basis_hex(
+        fes, materialize_mass=not configured, internal_interfaces=internal_interfaces,
+    )
     lattice = ClassifyLatticeGeometry(
         basis["cell_nodes"], basis["face_nodes"], order=1, curved=False,
+        internal_interfaces=internal_interfaces,
     )
     logical = tuple(side + 1 for side in lattice.shape)
     padded = tuple(2 * side - 1 for side in logical)
@@ -107,9 +110,9 @@ def _prepare_lattice(fes, byte_limit, *, configured=False):
     return basis, lattice, logical, padded, indices, weights, rule
 
 
-def _build_lattice_charge_gram(fes, byte_limit, *, configured=False):
+def _build_lattice_charge_gram(fes, byte_limit, *, configured=False, internal_interfaces=False):
     basis, lattice, logical, padded, indices, weights, rule = _prepare_lattice(
-        fes, byte_limit, configured=configured,
+        fes, byte_limit, configured=configured, internal_interfaces=internal_interfaces,
     )
     width = prod(padded)
     binding = getattr(_vim._rp, "_LatticeChargeGram", None)

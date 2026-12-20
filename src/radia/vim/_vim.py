@@ -1388,6 +1388,7 @@ def _broken_hex_face_charge_basis(
         mesh, cyclic_periodic_boundaries, image_rot_angle)
         if cyclic_periodic_boundaries else ())
     linear_lattice = mesh.GetCurveOrder() < 2 and mesh.deformation is None
+    sparse_facet_transform = sp.csr_matrix(facet_transform)
     rows = {}
     face_nodes = {}
     for facet in mesh.facets:
@@ -1409,8 +1410,7 @@ def _broken_hex_face_charge_basis(
                 "quadrilateral facets")
         face_nodes[nr] = _hex_facet_q2_lattice_nodes(
             mesh, facet, owners, linear_lattice=linear_lattice)
-        rows[nr] = sp.csr_matrix(
-            facet_transform @ jump_moments[dofs, :].toarray())
+        rows[nr] = (sparse_facet_transform @ jump_moments[dofs, :]).tocsr()
 
     paired_slaves = set()
     maximum_geometry_relative_residual = 0.0

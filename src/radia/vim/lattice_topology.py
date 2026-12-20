@@ -2,6 +2,7 @@
 import hashlib
 import json
 from pathlib import Path
+from time import perf_counter
 
 import numpy as np
 
@@ -53,17 +54,144 @@ def _field_problem(mesh, probes, applied, bh_table, solve):
     return induced, induced + (4e-7 * np.pi) * applied
 
 
+
+class _LatticeTopologyProblem:
+    """Fixed broken-HDiv state space with exact zero constraints for removed cells."""
+
+    def __init__(self, occupied, origin, pitch, probes, applied, table, byte_limit):
+        import ngsolve as ng
+
+        from ..isochronous_topopt import FieldFunctionalLoad, UniformFieldLoad
+        from ..topology_optimization import NGSolveDiscontinuousElementDegreeOfFreedomBlocks
+        from ._lattice import _build_lattice_charge_gram
+        from ._nonlinear import _EnergyMaterialQuadrature
+
+        self.cells = np.flatnonzero(occupied)
+        self.mesh = _lattice_mesh(occupied, origin, pitch)
+        self.space = ng.HDiv(self.mesh, order=1, RT=False, discontinuous=True)
+        self.cell_dofs = np.asarray(
+            NGSolveDiscontinuousElementDegreeOfFreedomBlocks(self.space), dtype=np.int32,
+        )
+        _, self.gram, _ = _build_lattice_charge_gram(
+            self.space, byte_limit, configured=True, internal_interfaces=True,
+        )
+        self.load = UniformFieldLoad(self.space, applied).vec.FV().NumPy().copy()
+        self.projected_load = np.asarray(self.gram.apply_configured_mass_riesz(self.load))
+        self.material = _EnergyMaterialQuadrature(self.space, table)
+        self.table = table
+        self.probe_loads = np.empty((len(probes), 3, self.space.ndof))
+        for index, point in enumerate(probes):
+            for axis in range(3):
+                functional = FieldFunctionalLoad(self.space, [point], [1.0], axis=axis)
+                self.probe_loads[index, axis] = functional.vec.FV().NumPy()
+
+    def evaluate(self, occupied, target, previous_state=None, previous_adjoint=None, *, gradient=True):
+        """Return the state, adjoint, probe fields, and active-cell density derivatives."""
+        import ngsolve as ng
+
+        from . import _solve
+
+        active = occupied.flat[self.cells]
+        inactive_dofs = self.cell_dofs[~active].ravel()
+        self.gram.set_configured_constraints(inactive_dofs)
+
+        def restricted(vector):
+            if vector is None:
+                return None
+            result = vector.copy()
+            result[inactive_dofs] = 0.0
+            return result
+
+        tol, maxiter = 1e-8, 4000
+        forward_started = perf_counter()
+        state, forward_iterations = _solve._solve_static_material(
+            self.mesh, self.space, self.table, self.gram, self.space.ndof,
+            restricted(self.projected_load), tol, maxiter, 100, tol,
+            m0=restricted(previous_state), tangent_reuse=True,
+            inner_preconditioner="mass-riesz",
+        )
+        self.timings = {
+            "forward_s": perf_counter() - forward_started,
+            "forward_iterations": forward_iterations,
+            "forward_cg_iterations": _solve._LAST_NONLINEAR_SOLVE_STATS.get(
+                "nonlinear_linear_inner_iters", 0,
+            ),
+        }
+        induced = self.probe_loads @ state
+        if not gradient:
+            return induced, None, state, None, forward_iterations, 0
+        # At an active saturation constraint the adjoint also needs the cone
+        # multiplier and its linearized constraint; an unconstrained tangent
+        # would report the wrong sensitivity there.
+        max_ratio = _solve._LAST_NONLINEAR_SOLVE_STATS.get("nonlinear_constraint_max_ratio", 0.0)
+        if max_ratio >= 1.0 - 32 * np.finfo(float).eps:
+            raise RuntimeError("Lattice topology adjoint requires an interior material state")
+        adjoint_started = perf_counter()
+        adjoint_load = restricted(2.0 * np.einsum(
+            "pi,pid->d", induced - target, self.probe_loads,
+        ))
+
+        self.material.update(state)
+        trial, test = self.space.TnT()
+        tangent = ng.BilinearForm(self.space)
+        tangent += self.material.bilinear_integrator(
+            ng.InnerProduct(self.material.tangent * trial, test),
+        )
+        tangent.Assemble()
+        solved = _solve._h_solve_mass_riesz(
+            self.gram, tangent.mat, self.space.ndof, 1.0, adjoint_load, tol, maxiter,
+            x0=restricted(previous_adjoint),
+        )
+        adjoint = np.asarray(solved["m"], dtype=float)
+        response = self.gram.apply_configured_linear_material_operator(
+            1.0, adjoint, respect_constraints=True,
+        )
+        field = ng.GridFunction(self.space)
+        field.vec.FV().NumPy()[:] = adjoint
+        residual = np.linalg.norm(response - adjoint_load)
+        if not np.isfinite(residual) or residual > 1e-6 * np.linalg.norm(adjoint_load):
+            raise RuntimeError("Lattice topology adjoint failed its true residual bound")
+
+        self.timings.update(
+            adjoint_s=perf_counter() - adjoint_started,
+            adjoint_iterations=int(solved["iters"]),
+        )
+        sensitivity_started = perf_counter()
+        # The material energy at density rho is rho * W(M / rho). At rho=1
+        # the mixed residual derivative is -W''(M) M on that cell.
+        gradient = np.asarray(ng.Integrate(
+            ng.InnerProduct(field, self.material.tangent * self.material.m_field)
+            * self.material.measure, self.mesh, element_wise=True,
+        ))
+        self.timings["sensitivity_s"] = perf_counter() - sensitivity_started
+        return induced, gradient[active], state, adjoint, forward_iterations, int(solved["iters"])
+
+
+def _remove_lattice_cell(occupied, gradient):
+    from ..topology_optimization import SolveLinearProgramUpdate
+
+    active = np.flatnonzero(occupied)
+    ones = np.ones(len(active))
+    goal = len(active) - 1
+    # HiGHS uses an absolute objective tolerance; normalization preserves the minimizer.
+    scale = max(float(np.max(np.abs(gradient))), np.finfo(float).tiny)
+    update = SolveLinearProgramUpdate(ones, gradient / scale, ones, goal,
+                                      move_limit=1, A_ub=-ones, b_ub=[-goal])
+    removed, = np.flatnonzero(update.density < 0.5)
+    index = int(active[removed])
+    occupied.flat[index] = False
+    return index
+
+
 def OptimizeLatticeShape(Occupancy, *, Origin, Pitch, TargetCells, Probes,
                          AppliedField, BHTable, TargetInducedField, Backend, ByteLimit):
-    """Remove one occupied cell at a time using native nonlinear lattice solves.
+    """Remove cells using the adjoint derivative of squared probe misfit.
 
-    One-sided cell differences of the squared probe misfit feed the existing
-    bounded material-distribution LP. Occupancy is in indexed Cartesian
-    coordinates. All fields use SI units and probes must be exterior.
-    The caller owns the NGSolve TaskManager.
+    A broken HDiv space on the initial lattice carries active-cell states.
+    Removed cells have zero coefficients. Each LP update uses the material
+    density derivative at the current state and tangent. All fields use SI
+    units and probes must be exterior. The caller owns the NGSolve TaskManager.
     """
-    from ..topology_optimization import SolveLinearProgramUpdate
-    from . import LatticeSolve
 
     if Backend != "cpu":
         raise ValueError("OptimizeLatticeShape requires explicit Backend='cpu'")
@@ -82,30 +210,22 @@ def OptimizeLatticeShape(Occupancy, *, Origin, Pitch, TargetCells, Probes,
     if isinstance(TargetCells, bool) or not isinstance(TargetCells, (int, np.integer)) or not 1 <= TargetCells <= count:
         raise ValueError("TargetCells must be an integer between one and the initial cell count")
 
-    def evaluate(mask):
-        mesh = _lattice_mesh(mask, origin, Pitch)
-        return _field_problem(mesh, probes, applied, BHTable, lambda mesh, **kwargs: LatticeSolve(
-            mesh, Backend=Backend, ByteLimit=ByteLimit, **kwargs))
-
-    induced, total = evaluate(occupied)
-    objective = lambda field: float(np.linalg.norm(field - target) ** 2)
-    history = [{"cells": count, "squared_probe_misfit_t2": objective(induced)}]
-    while count > TargetCells:
-        active = np.flatnonzero(occupied)
-        trials = []
-        for index in active:
-            candidate = occupied.copy()
-            candidate.flat[index] = False
-            trials.append(evaluate(candidate))
-        scores = np.array([objective(field) for field, _ in trials])
-        ones = np.ones(count)
-        update = SolveLinearProgramUpdate(ones, objective(induced) - scores, ones, count - 1,
-                                          move_limit=1, A_ub=-ones, b_ub=[1 - count])
-        removed, = np.flatnonzero(update.density < 0.5)
-        occupied.flat[active[removed]] = False
-        induced, total = trials[removed]
+    problem = _LatticeTopologyProblem(occupied, origin, Pitch, probes, applied, BHTable, ByteLimit)
+    history = []
+    state = adjoint = None
+    while True:
+        induced, gradient, state, adjoint, _, _ = problem.evaluate(
+            occupied, target, state, adjoint, gradient=count > TargetCells,
+        )
+        history.append({
+            "cells": count,
+            "squared_probe_misfit_t2": float(np.linalg.norm(induced - target) ** 2),
+        })
+        if count == TargetCells:
+            break
+        _remove_lattice_cell(occupied, gradient)
         count -= 1
-        history.append({"cells": count, "squared_probe_misfit_t2": objective(induced)})
+    total = induced + (4e-7 * np.pi) * applied
     design = dict(occupancy=occupied.astype(int).tolist(), origin_m=origin.tolist(),
                   pitch_m=float(Pitch), probes_m=probes.tolist(), applied_field_a_m=applied.tolist(),
                   bh_table=np.asarray(BHTable, dtype=float).tolist(),

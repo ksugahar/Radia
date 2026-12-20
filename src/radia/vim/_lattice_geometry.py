@@ -42,8 +42,8 @@ def _classify_hosts(points, dimension, origin, pitch, tolerance):
     return anchor, axes, signs
 
 
-def ClassifyLatticeGeometry(cell_nodes, face_nodes, *, order, curved):
-    """Check staged geometry and verify the explicit exterior charge-face list."""
+def ClassifyLatticeGeometry(cell_nodes, face_nodes, *, order, curved, internal_interfaces=False):
+    """Check staged geometry and verify the expected charge-bearing facets."""
     if order != 1 or curved:
         raise ValueError("Lattice charge Gram requires straight order-one HEX HDiv")
     cells = np.asarray(cell_nodes, dtype=np.float64).reshape(-1, 27, 3)
@@ -65,21 +65,21 @@ def ClassifyLatticeGeometry(cell_nodes, face_nodes, *, order, curved):
     if len(occupied) != len(anchors):
         raise ValueError("Lattice HEX cells have duplicate anchors")
 
-    exterior = set()
+    expected_faces = set()
     for key in occupied:
         for axis in range(3):
             for step in (-1, 1):
                 neighbor = list(key)
                 neighbor[axis] += step
-                if tuple(neighbor) not in occupied:
+                if internal_interfaces or tuple(neighbor) not in occupied:
                     face = tuple(neighbor) if step == 1 else key
-                    exterior.add((axis, *face))
+                    expected_faces.add((axis, *face))
 
     normals = 3 - face_axes.sum(axis=1)
     face_keys = np.column_stack((normals, face_anchors))
     supplied = {tuple(key) for key in face_keys}
-    if len(supplied) != len(face_keys) or supplied != exterior:
-        raise ValueError("Lattice exterior charge mask disagrees with cell adjacency")
+    if len(supplied) != len(face_keys) or supplied != expected_faces:
+        raise ValueError("Lattice charge mask disagrees with cell adjacency")
 
     shape = tuple(int(value) + 1 for value in anchors.max(axis=0))
     return LatticeGeometry(
