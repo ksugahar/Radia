@@ -57,6 +57,7 @@
     "tests/test_ih_thermal_transfer.py",
     "tests/test_isochronous_topopt.py",
     "tests/test_kelvin_mixed_omega.py",
+    "tests/test_lamination_api.py",
     "tests/test_maglev_sphere_golden.py",
     "tests/test_meshed_current.py",
     "tests/test_mixed_omega_newton.py",
@@ -107,6 +108,13 @@
       "review": "User approved the removal of the unused heat integrators on 2026-11-15. Independent reciprocal review agreed that the base tree has no production consumer (definitions, research knowledge and their own tests only) and kept it a separate decision; the reviewer re-ran the shared precheck.",
       "consumer_evidence": "git grep finds no production caller of the removed heat integrators outside the deleted test; tests/axifem (95) and the axisymmetric consumer tests (80) pass on the rebuilt axifem module.",
       "oracle_preservation": "tests/axifem/test_heat_field_extrema.py and validation_test/axifem/test_heat_axisym_e2e.py keep the axisymmetric heat oracle on the standard H1 route."
+    },
+    {
+      "path": "tests/test_lamination_api.py",
+      "reason": "Split at the Radia and MCP test boundary. The core assertions continue in tests/test_lamination_core.py and the MCP assertions moved to packages/radia-mcp/tests/test_lamination_api.py.",
+      "review": "The orchestrating Claude Code session independently compared 89f515bd on 2026-12-21 and confirmed that the numerical assertions were relocated and retained.",
+      "consumer_evidence": "tests/test_lamination_core.py: 24 passed with the installed wheel. packages/radia-mcp/tests/test_lamination_api.py: 3 passed.",
+      "oracle_preservation": "tests/test_lamination_core.py retains the numerical lamination assertions. packages/radia-mcp/tests/test_lamination_api.py retains the MCP adapter assertions."
     }
   ],
   "original_inventory_source_sha": "96cc3b0ae23354524c92c7769cc47b93f4f56a53"
