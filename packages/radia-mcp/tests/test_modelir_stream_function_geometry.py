@@ -145,3 +145,15 @@ def test_gap_wide_cut_keeps_seven_nested_turns():
     chain = np.column_stack((chart, np.zeros(len(chart))))
     _require_turn_count(len(loops), 8, {})
     assert WindingGap([chain], separation=2 * gap) >= 1000 * gap
+
+
+def test_helical_jog_geometry_and_infeasible_spacing():
+    from radia_mcp.modelir.routes.stream_function import _axial_jog_length
+
+    spacing, gap, period = 0.0051, 0.005, 0.2 * np.pi
+    length = _axial_jog_length(spacing, gap, period)
+    assert spacing * length / np.hypot(spacing, length) > gap
+    with pytest.raises(WindingFailure, match="s_min=.*no finite jog length"):
+        _axial_jog_length(gap, gap, period)
+    with pytest.raises(WindingFailure, match="requires L=.*circumference"):
+        _axial_jog_length(spacing, gap, length / 2)

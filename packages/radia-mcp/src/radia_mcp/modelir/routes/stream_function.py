@@ -213,12 +213,46 @@ def _nested_loops(loops, period):
     return [loop for _, loop in ordered]
 
 
-def _chain_lobes(tagged, cut, period, mapping, *, gap=0.0, axial=False):
-    if axial:
-        ordered = sorted((loop for _, loop in tagged), key=lambda loop: loop[:, 1].mean())
-        return mapping(_join_chart_paths(
-            [single_stroke([loop], cut, period=period, gap=gap) for loop in ordered], period, gap
-        ))
+def _axial_jog_length(spacing, gap, period):
+    """Return the open arc length needed for parallel helical jog clearance."""
+    if not np.isfinite(spacing) or spacing <= gap:
+        raise WindingFailure(
+            f"Axial ring spacing s_min={spacing:.9g} m <= gap={gap:.9g} m; no finite jog length L"
+        )
+    length = 1.05 * spacing * gap / np.sqrt((spacing - gap) * (spacing + gap))
+    if length >= period:
+        raise WindingFailure(
+            f"Axial ring spacing s_min={spacing:.9g} m requires L={length:.9g} m "
+            f"for gap={gap:.9g} m, exceeding usable circumference {period:.9g} m"
+        )
+    return float(length)
+
+
+def _chain_axial_rings(tagged, cut, period, mapping, gap):
+    ordered = sorted((loop for _, loop in tagged), key=lambda loop: loop[0, 1])
+    if len(ordered) < 2:
+        raise WindingFailure("Axial jog design requires at least two rings")
+    spacing = float(np.diff([loop[0, 1] for loop in ordered]).min())
+    length = _axial_jog_length(spacing, gap, period)
+    samples = max(2, int(np.ceil(4 * (period - length) / gap)) + 1)
+    paths = []
+    previous_direction = None
+    for loop in ordered:
+        direction = np.sign(np.unwrap(loop[:, 0], period=period)[-1] - loop[0, 0])
+        if direction == 0:
+            raise WindingFailure("An axial contour is not a full ring")
+        axis = cut + direction * np.linspace(length / 2, period - length / 2, samples)
+        if paths:
+            jog_end = paths[-1][-1, 0] + (previous_direction + direction) * length / 2
+            axis += period * round((jog_end - axis[0]) / period)
+        paths.append(np.column_stack((axis, np.full(samples, loop[0, 1]))))
+        previous_direction = direction
+    return mapping(_join_chart_paths(paths, None, gap)), {
+        "jog_length_m": length, "s_min_m": spacing, "cut_coordinate_m": cut,
+    }
+
+
+def _chain_lobes(tagged, cut, period, mapping, *, gap=0.0):
     lobes = {}
     for label, loop in tagged:
         if label == 0:
@@ -421,7 +455,12 @@ def solve_stream_function(problem):
                       for item in extract_contours(fine_u, fine_v, grid, level, period=period, labels=labels)]
         if not tagged:
             raise WindingFailure("The chosen contour levels produce no closed loops")
-        chain = _chain_lobes(tagged, float(spec.get("cut_coordinate", u[0])), period, mapping, gap=gap, axial=axial)
+        cut = float(spec.get("cut_coordinate", u[0]))
+        if axial:
+            chain, jog = _chain_axial_rings(tagged, cut, period, mapping, gap)
+        else:
+            chain = _chain_lobes(tagged, cut, period, mapping, gap=gap)
+            jog = None
         chain = Resample(chain, h=gap / 4)
         if problem.bend_radius is not None:
             chain = SmoothOpen(chain, radius=problem.bend_radius, h=gap / 4)
@@ -437,8 +476,8 @@ def solve_stream_function(problem):
                     raise WindingFailure("Lead must enter the chain start or leave its end")
         measured_gap = WindingGap([chain], leads=gap_leads, separation=2 * gap, cap=1000 * gap)
         if measured_gap < 1000 * gap:
-            raise WindingFailure(f"Connected winding or lead gap {measured_gap:.9g} mm is below {1000 * gap:.9g} mm")
-        return [mapping(loop) for _, loop in tagged], chain, current, len({label for label, _ in tagged})
+            raise WindingFailure(f"Connected winding or lead gap {measured_gap:.9g} mm is below {1000 * gap:.9g} mm; jog={jog}")
+        return [mapping(loop) for _, loop in tagged], chain, current, len({label for label, _ in tagged}), jog
 
     def wound_field(winding):
         return _field([winding[1], *leads], winding[2], design, "b") @ component
@@ -496,7 +535,7 @@ def solve_stream_function(problem):
     if not strengths:
         raise WindingFailure(f"No corrected winding meets design-point tolerance {tolerance:.9g}: {failures}")
     stroke_per_amp, corrected_turns, best = max(strengths, key=lambda candidate: candidate[0])
-    loops, chain, current, lobe_count = best["winding"]
+    loops, chain, current, lobe_count, jog = best["winding"]
     continuous = limit * current
     contour_strength = contour_per_amp * current
     stroke_strength = stroke_per_amp * current
@@ -515,6 +554,7 @@ def solve_stream_function(problem):
         "turns_used": len(loops),
         "loop_count": len(loops),
         "lobe_count": lobe_count,
+        "axial_jog": jog,
         "N_gap": (2 if axial else 1) * reweighted_bound["N_gap"],
         "turn_failures": {str(count * (2 if axial else 1)): reason for count, reason in failures.items() if count > corrected_turns},
         "contoured_evaluation_error": GainCorrectedMaxError(
