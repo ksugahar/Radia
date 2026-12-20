@@ -2119,5 +2119,156 @@
       "sensitivity_wall_s": 0.042521500028669834,
       "removed": 6280
     }
+  },
+  "solve_path_apply_gap": {
+    "source_sha": "091671782fcb6ba0dd644599016baa6040c0a6a9",
+    "native_source_sha": "eb169e4ffe769fe05f3ad0ecced5e3c58b680feb",
+    "native_sha256": "6bd363d93ef2e72f6ca87fd44b7bcf28e09f3ee937c20c921427768c3a7f03c3",
+    "measurement_scope": {
+      "platform": "Windows CPU",
+      "queue_physical_cores": 4,
+      "threads": 8,
+      "standalone_input": "full N=30 configured R4 lattice with a deterministic charge vector",
+      "projection": "setup plus 1000 times one cold update"
+    },
+    "n30_apply": {
+      "charges": 550800,
+      "standalone_independent_median_s": {
+        "scatter_s": 0.011469900000000002,
+        "forward_s": 0.04345015000000001,
+        "product_s": 0.1014197,
+        "inverse_s": 0.0490806,
+        "gather_s": 0.0071585500000000005,
+        "wall_s": 0.21513150000828318,
+        "binding_and_unattributed_s": 0.001895100006512912
+      },
+      "standalone_paired_median_s": {
+        "scatter_s": 0.01205695,
+        "forward_s": 0.0452674,
+        "product_s": 0.06845505,
+        "inverse_s": 0.049582,
+        "gather_s": 0.008103250000000001,
+        "wall_s": 0.184737950010458
+      },
+      "standalone_global_mkl_1_median_s": {
+        "scatter_s": 0.012148550000000001,
+        "forward_s": 0.04420955,
+        "product_s": 0.0902054,
+        "inverse_s": 0.05052455,
+        "gather_s": 0.008008050000000001
+      },
+      "setup_lattice_constructor_including_kernel_generation_s": 15.115338200004771,
+      "per_apply_explicit_workspace_allocations": 0,
+      "per_apply_dfti_plan_creations": 0,
+      "batched_real_transforms": 20,
+      "native_dispatch": "Both routes call LatticeFft::Apply with the same cached descriptors and tiled product.",
+      "attribution": "The matched full-cube benchmark does not reproduce the historical R4 apply gap. The earlier F2 used half-occupied masks on a different slot and runtime artifact. An exact cause for the historical R4 slowdown was not isolated.",
+      "paired_baseline_forward_native": {
+        "solve_total_s": 6.0408261,
+        "solve_gmatvec_s": 3.7480582,
+        "solve_apply_count": 20.0,
+        "last_solve_final_relative_residual": 3.559762460088964e-09,
+        "charge_gram_per_apply_s": 0.18740291
+      },
+      "paired_baseline_adjoint_native": {
+        "solve_total_s": 6.2707118,
+        "solve_gmatvec_s": 4.2878932,
+        "solve_apply_count": 21.0,
+        "last_solve_final_relative_residual": 4.039532085804592e-09,
+        "charge_gram_per_apply_s": 0.20418539047619047
+      }
+    },
+    "n30_affine_forward_breakdown": {
+      "baseline_forward_s": 12.355740000028163,
+      "baseline_material_update_s": 5.673397000005934,
+      "baseline_binding_s": 6.050195099960547,
+      "baseline_residual_check_s": 0.2754222999792546,
+      "baseline_restore_geometry_mass_s": 1.0400020983070135e-05,
+      "candidate_forward_s": 10.187037300027441,
+      "candidate_material_check_s": 3.7453765000100248,
+      "candidate_binding_s": 6.169150399975479,
+      "candidate_residual_check_s": 0.26931529998546466
+    },
+    "n20_baseline_total_s": 6.788582300010603,
+    "n30_independent_baseline_total_s": 25.43762370001059,
+    "n20_update": {
+      "forward_s": 3.21414240001468,
+      "forward_iterations": 1,
+      "forward_cg_iterations": 18,
+      "affine_material": true,
+      "adjoint_s": 2.198674999992363,
+      "adjoint_iterations": 20,
+      "sensitivity_s": 0.01772750000236556,
+      "setup_s": 54.36609890003456,
+      "lp_s": 0.6308898999704979,
+      "total_s": 6.06391219998477,
+      "objective": 0.058280332739957016,
+      "removed": 1987,
+      "projected_k1000_s": 6118.278298884805,
+      "material_check_s": 1.157191000005696,
+      "forward_native": {
+        "solve_total_s": 1.9704767,
+        "solve_gmatvec_s": 1.1673343,
+        "solve_apply_count": 19.0,
+        "last_solve_final_relative_residual": 9.535374579341647e-09,
+        "charge_gram_per_apply_s": 0.06143864736842106
+      },
+      "adjoint_native": {
+        "solve_total_s": 2.0391155000000003,
+        "solve_gmatvec_s": 1.2553482999999999,
+        "solve_apply_count": 21.0,
+        "last_solve_final_relative_residual": 3.928640018007425e-09,
+        "charge_gram_per_apply_s": 0.05977849047619047
+      }
+    },
+    "n30_update": {
+      "forward_s": 10.187037300027441,
+      "forward_iterations": 1,
+      "forward_cg_iterations": 19,
+      "affine_material": true,
+      "adjoint_s": 6.924081600038335,
+      "adjoint_iterations": 20,
+      "sensitivity_s": 0.07251739996718243,
+      "setup_s": 529.38538469997,
+      "lp_s": 6.197424300014973,
+      "total_s": 23.388992900028825,
+      "objective": 0.05829015089014467,
+      "removed": 6280,
+      "projected_k1000_s": 23918.378284728795,
+      "material_check_s": 3.7453765000100248,
+      "forward_native": {
+        "solve_total_s": 6.159249300000001,
+        "solve_gmatvec_s": 3.8149407000000006,
+        "solve_apply_count": 20.0,
+        "last_solve_final_relative_residual": 3.559762460088964e-09,
+        "charge_gram_per_apply_s": 0.19074703500000004
+      },
+      "adjoint_native": {
+        "solve_total_s": 6.582748400000001,
+        "solve_gmatvec_s": 4.280756900000001,
+        "solve_apply_count": 21.0,
+        "last_solve_final_relative_residual": 4.039532085804592e-09,
+        "charge_gram_per_apply_s": 0.2038455666666667
+      }
+    },
+    "n20_relative_difference": {
+      "field": 0.0,
+      "gradient": 0.0,
+      "state": 0.0,
+      "adjoint": 0.0,
+      "objective": 0.0
+    },
+    "n30_relative_difference": {
+      "field": 0.0,
+      "gradient": 0.0,
+      "state": 0.0,
+      "adjoint": 0.0,
+      "objective": 0.0
+    },
+    "surrogate": {
+      "test": "test_lattice_fixed_box_reuses_kernel_for_removed_cell",
+      "restored_pass_s": 6.1,
+      "mutation": "Forcing the affine material check to reject failed the affine-path assertion."
+    }
   }
 }
