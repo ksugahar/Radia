@@ -259,7 +259,7 @@ def test_meta_catalog_exposes_selftest_and_heavy_audit_commands():
     by_name = {entry["name"]: entry for entry in overview["servers"]}
 
     for name, entry in by_name.items():
-        if entry.get("kind") == "domain":
+        if entry.get("kind") == "domain" and name != "radia-mcp.blender":
             assert "selftest_command" not in entry, name
             continue
         assert entry["selftest_command"] == f"{entry['entry_point']} --selftest", name
@@ -387,7 +387,7 @@ def test_topics_dispatcher_sync_for_dispatcher_servers():
         "radia_mcp.topology_optimization": lambda: importlib.import_module("radia_mcp.topology_optimization.server"),
     }
     knowledge_loaders = {
-        "blender-mcp": (
+        "radia-mcp.blender": (
             lambda: importlib.import_module("radia_mcp.blender.knowledge"),
         ),
         "radia-mcp.ngsolve": (

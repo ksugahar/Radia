@@ -22,7 +22,7 @@ from radia_mcp.common.mcp_sdk import MCPServer
 from radia_mcp.common import register_status_tool
 from .knowledge import GUIDE
 
-mcp = MCPServer("blender-mcp")
+mcp = MCPServer("radia-mcp.blender")
 
 @mcp.tool(meta={"caeai.maturity": "artifact_gate"})
 def blender_field_animation(dataset_path: str, out_dir: str, spec_json: str = "{}") -> str:
@@ -136,7 +136,7 @@ def blender_usage() -> str:
 # Registered last: it attaches titles/annotations to the tools above.
 register_status_tool(
     mcp,
-    server_name="blender-mcp", tool_name="blender_status",
+    server_name="radia-mcp.blender", tool_name="blender_status",
     description="Solver-faithful 3-D model animation through an optional headless Blender worker",
     subpackage="radia_mcp.blender",
     related_servers=["radia-mcp.gmsh"],

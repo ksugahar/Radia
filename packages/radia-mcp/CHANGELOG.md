@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Rename the Blender domain to `radia-mcp.blender`.
+
 - Require MCP SDK 2.4.0 or newer within the 2.x series.
 
 - Add the ModelIR OpenUSD schema and Python helpers with the optional `modelir` extra.

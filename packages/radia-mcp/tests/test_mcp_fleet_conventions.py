@@ -38,7 +38,7 @@ _SERVER_IMPORTS = {
     "acoustic-fembem": lambda: importlib.import_module("radia_mcp.acoustic_fembem.server"),
     "bayesian-opt": lambda: importlib.import_module("radia_mcp.bayesian_opt.server"),
     "bem": lambda: importlib.import_module("radia_mcp.bem.server"),
-    "blender-mcp": lambda: importlib.import_module("radia_mcp.blender.server"),
+    "radia-mcp.blender": lambda: importlib.import_module("radia_mcp.blender.server"),
     "build123d-mcp": lambda: importlib.import_module("radia_mcp.build123d.server"),
     "cubit-mcp": lambda: importlib.import_module("radia_mcp.cubit.server"),
     "data-assimilation": lambda: importlib.import_module("radia_mcp.data_assimilation.server"),

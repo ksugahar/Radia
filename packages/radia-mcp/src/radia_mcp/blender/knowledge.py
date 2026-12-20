@@ -74,6 +74,9 @@ Example producer: docs/maglev/demos/rotating_magnet_eddy_animation_export.py
   Keep that file outside the repository.  blender_field_lines_video spreads
   its workers over the list (["gpu1", "local"] uses both); the single-render
   tools use the first entry.  A remote host renders with its own "device".
+- A remote render host may also run interactive Blender sessions started by
+  the official Blender Lab MCP for other users. Both use the host's GPU
+  memory, so run large remote renders when the host is otherwise idle.
 - Only rendering goes remote (write, write_lines, render_video).  Reopening,
   checks, the edit and the MP4 stay on the local Blender, so remote frames
   are verified by a second machine.

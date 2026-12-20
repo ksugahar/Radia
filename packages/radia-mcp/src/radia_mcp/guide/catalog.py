@@ -57,11 +57,12 @@ CATALOG: dict[str, dict[str, Any]] = {
                           "gmsh_render",
                           "gmsh_write_post_launch_artifact",
                           "gmsh_usage", "gmsh_reference"],
-        "related": ["blender-mcp", "build123d-mcp", "cubit-mcp", "radia-mcp.ngsolve"],
+        "related": ["radia-mcp.blender", "build123d-mcp", "cubit-mcp", "radia-mcp.ngsolve"],
         "audit_command": "radia-mcp serve radia-mcp.gmsh --selftest --audit-repo",
         "tags": ["mesh"],
     },
-    "blender-mcp": {
+    "radia-mcp.blender": {
+        "entry_point": "radia-mcp serve radia-mcp.blender",
         "subpackage": "radia_mcp.blender",
         "description": "Solver-faithful 3-D model animation through an optional "
                        "headless Blender worker (write + separate reopen check)",
