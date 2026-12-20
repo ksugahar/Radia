@@ -644,7 +644,7 @@ public:
 
     HostVector<double> apply(const HostVector<double>& x) override
     {
-        std::lock_guard lock(mutex);
+        std::lock_guard<std::mutex> lock(mutex);
         if (attachedStream) throw std::logic_error("Lattice FFT belongs to a resident solve");
         int current = -1;
         check(cudaGetDevice(&current));
@@ -663,7 +663,7 @@ public:
 
     void bind(cudaStream_t target) override
     {
-        std::lock_guard lock(mutex);
+        std::lock_guard<std::mutex> lock(mutex);
         if (!target || attachedStream) throw std::logic_error("Lattice FFT already attached");
         int current = -1;
         check(cudaGetDevice(&current));
