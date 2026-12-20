@@ -153,6 +153,7 @@ def SolveModelIR(path, out_path=None):
         raise ValueError("ModelIR input changed while it was being read")
     design = None
     axisymmetric_circuit = None
+    picard = None
     if model.design_problem:
         from .routes.stream_function import solve_stream_function
 
@@ -170,6 +171,13 @@ def SolveModelIR(path, out_path=None):
         route, solver = "axisym_eddy_circuit", "H1Henrotte"
         axisymmetric_circuit, residual, threads = solve_axisym_eddy_circuit(model.axisymmetric_circuit)
         fields, integrals = [], {}
+    elif any(material.kind == "nonlinear_BH" for material in model.materials):
+        from .routes.nonlinear_bh import solve_nonlinear_bh
+
+        route, solver = "nonlinear_bh", "Picard/Anderson/sparsecholesky"
+        fields, picard, threads = solve_nonlinear_bh(model, path.parent)
+        residual = picard["LinearRelativeResidual"]
+        integrals = {}
     elif model.open_boundary:
         import ngsolve as ng
 
@@ -203,6 +211,9 @@ def SolveModelIR(path, out_path=None):
             "wall_time_s": perf_counter() - start,
         },
     }
+    if picard is not None:
+        result["provenance"]["iterations"] = picard["Iterations"]
+        result["provenance"]["picard_diagnostics"] = picard
     if axisymmetric_circuit is not None:
         result["axisymmetric_circuit"] = axisymmetric_circuit
     if design is not None:
