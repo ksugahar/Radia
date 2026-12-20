@@ -125,3 +125,31 @@ def test_static_only_inverse_round_trip_and_range_gate():
     outside_h = model.Forward(np.array([[1.0]]), state)
     with pytest.raises(RuntimeError, match="validated"):
         model.inverse(outside_h, state, B0=np.array([[0.8]]), tol=1e-10)
+
+
+def test_residual_newton_step_matches_polarization_reference():
+    """Guards the production Newton dispatch and its converged hysteretic state."""
+    import ngsolve as ng
+    from ngsolve.meshes import MakeStructured3DMesh
+    from radia import SolveHysteresis
+
+    model = _model(dim=3)
+
+    class PolarizationReference:
+        InitialState = staticmethod(model.InitialState)
+        Forward = staticmethod(model.Forward)
+        Commit = staticmethod(model.Commit)
+        MaximumFluxDensity = staticmethod(model.MaximumFluxDensity)
+
+    mesh = MakeStructured3DMesh(hexes=True, nx=1, ny=1, nz=1)
+    drive = [(0, 0, 0), (0, 0, 8e4), (0, 0, -4e4)]
+    with ng.TaskManager():
+        reference = SolveHysteresis(mesh, drive, material=PolarizationReference(),
+                                    nu0=0.0016, nl_tol=1e-7)
+        result = SolveHysteresis(mesh, drive, material=model, nu0=0.0016,
+                                 nl_tol=1e-7)
+    assert result["steps"][1]["hacapk_applies"] > 0
+    expected = np.array([step["M_avg"] for step in reference["steps"]])
+    actual = np.array([step["M_avg"] for step in result["steps"]])
+    relative = np.linalg.norm(actual - expected) / np.linalg.norm(expected)
+    assert relative <= 1e-7, relative

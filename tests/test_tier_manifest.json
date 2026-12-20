@@ -90,6 +90,9 @@
     "src/radia/ih_heat_boundaries.py": [
       "tests/test_ih_heat_boundaries.py"
     ],
+    "src/core/envelope_stop.hpp": [
+      "tests/test_envelope_stop_core.py"
+    ],
     "src/radia/vim/_envelope_stop.py": [
       "tests/test_envelope_stop_core.py"
     ],

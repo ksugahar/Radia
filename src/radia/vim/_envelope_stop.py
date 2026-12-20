@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import numpy as np
 from scipy.integrate import cumulative_trapezoid
-from scipy.interpolate import BSpline
+from scipy.interpolate import BSpline, PPoly
 
 __all__ = [
     "EnvelopeStopVector3D",
@@ -23,6 +23,7 @@ __all__ = [
 ]
 
 from radia import MU0 as _MU0
+from radia._radia_pybind import _envelope_stop_batch
 
 # ---------------------------------------------------------------------------
 # I-spline shape bases
@@ -88,13 +89,6 @@ def psi(x):
     ps = np.stack([s(xc) for s in _bspl])
     dp = np.stack([s(xc) for s in _bspl_d])
     return ps[:M] + ps[:M - 1 - M_RAW:-1], dp[:M] + dp[:M - 1 - M_RAW:-1]
-
-
-def _psi_second(x):
-    """Second derivative of the even-folded envelope basis, shape (M, N)."""
-    xc = np.clip(np.atleast_1d(np.asarray(x, float)), bc[0], bc[-1])
-    dd = np.stack([s.derivative(2)(xc) for s in _bspl])
-    return dd[:M] + dd[:M - 1 - M_RAW:-1]
 
 
 # ---------------------------------------------------------------------------
@@ -166,50 +160,32 @@ def envelope_stop_scalar_H(Bw, theta):
 # ---------------------------------------------------------------------------
 
 
-def _build_ispline_evaluators():
-    """I-spline, integrated I-spline and I-spline derivative evaluators.
-
-    The first is bit-checked against :func:`eval_ispline`; the second is its
-    exact antiderivative (B-only stored energy); the third its exact
-    derivative (analytic tangent).
-    """
-    antis = []
-    for j in range(P):
-        c = np.zeros(P)
-        c[j] = 1.0
-        antis.append(BSpline(t_knots, c, degree, extrapolate=False).antiderivative())
-    C = np.stack([a.c[:len(antis[0].c)] for a in antis], axis=1)
-    S = BSpline(antis[0].t, C, antis[0].k, extrapolate=False)
-    z0 = S(np.array([0.0]))[0]
-    SS = S.antiderivative()
-    zz0 = SS(np.array([0.0]))[0]
-    DS = S.derivative()
-
-    def eval_cached(z):
-        z = np.atleast_1d(np.clip(np.asarray(z, float), 0.0, 1.0))
-        return S(z) - z0[None, :]
-
-    def eval_integrated(z):
-        z = np.atleast_1d(np.clip(np.asarray(z, float), 0.0, 1.0))
-        return SS(z) - zz0[None, :]
-
-    def eval_derivative(z):
-        z = np.atleast_1d(np.clip(np.asarray(z, float), 0.0, 1.0))
-        return DS(z)
-
-    zp = np.linspace(0.0, 1.0 - 1e-9, 257)
-    err = float(np.max(np.abs(eval_cached(zp) - eval_ispline(zp, t_knots, P, degree=degree))))
-    if err >= 1e-13:
-        raise RuntimeError("cached I-spline mismatch: %.3e" % err)
-    return eval_cached, eval_integrated, eval_derivative
+def _polynomial_table(splines):
+    """Pack SciPy splines in interval, descending power, basis order."""
+    polynomials = [PPoly.from_spline(spline) for spline in splines]
+    knots = polynomials[0].x
+    intervals = np.diff(knots) > 0
+    coefficients = np.stack([poly.c[:, intervals].T for poly in polynomials], axis=-1)
+    return np.unique(knots), np.ascontiguousarray(coefficients)
 
 
-_EVAL_I, _EVAL_II, _EVAL_DI = _build_ispline_evaluators()
-# Piecewise-constant slopes of the II interpolant: the coefficients were
-# defined with np.interp'd II columns, so the analytic tangent
-# differentiates that interpolant.
-_IIG_SLOPES = np.diff(IIg, axis=0) / np.diff(zg)[:, None]
+def _build_native_tables():
+    folded = [
+        BSpline(_bspl_t, _bspl[i].c + _bspl[M_RAW - 1 - i].c, 3)
+        for i in range(M)
+    ]
+    shapes = [
+        BSpline(t_knots, coefficient, degree, extrapolate=False).antiderivative()
+        for coefficient in np.eye(P)
+    ]
+    return (
+        *_polynomial_table(folded),
+        *_polynomial_table(shapes),
+        *_polynomial_table([shape.antiderivative() for shape in shapes]),
+    )
 
+
+_NATIVE_TABLES = _build_native_tables()
 
 # ---------------------------------------------------------------------------
 # Vector material (radia.SolveHysteresis duck-typed protocol)
@@ -268,7 +244,7 @@ class EnvelopeStopVector3D:
             raise ValueError("EnvelopeStopVector3D: negative coefficients violate the "
                              "passive energy parameterization")
         T3 = history.reshape(P, Q, M)
-        self._Wk = np.einsum('pqm,qk,k->kpm', T3, Rband, wq)
+        self._Wk = np.ascontiguousarray(np.einsum('pqm,qk,k->kpm', T3, Rband, wq))
         self._beta = beta.copy()
         self._th = th.copy()
 
@@ -280,94 +256,35 @@ class EnvelopeStopVector3D:
     def state_size(self):
         return K * self.dim + self.dim
 
-    def _advance(self, B, states):
-        B = np.asarray(B, float)
-        states = np.asarray(states, float)
+    def _batch(self, B, states, operation, r_tol=1.0e-12, q_tol=1.0e-12):
+        B = np.asarray(B, dtype=float, order="C")
+        states = np.asarray(states, dtype=float, order="C")
         if B.ndim != 2 or B.shape[1] != self.dim:
             raise ValueError("EnvelopeStopVector3D: B must have shape (n,%d)" % self.dim)
-        if states.ndim != 2 or states.shape != (B.shape[0], self.state_size):
+        if states.shape != (B.shape[0], self.state_size):
             raise ValueError("EnvelopeStopVector3D: states must have shape (n,%d)"
                              % self.state_size)
-        if not np.all(np.isfinite(B)) or not np.all(np.isfinite(states)):
-            raise ValueError("EnvelopeStopVector3D: B and states must be finite")
-        n = states.shape[0]
-        s = states[:, :K * self.dim].reshape(n, K, self.dim)
-        B_last = states[:, K * self.dim:]
-        s2 = s + (B - B_last)[:, None, :]
-        r = np.sqrt((s2 * s2).sum(2))
-        scale = np.where(r > eta[None, :], eta[None, :] / np.maximum(r, 1e-300), 1.0)
-        s2 = s2 * scale[:, :, None]
-        r = np.minimum(r, eta[None, :])
-        return s2, r
-
-    def _state_independent_terms(self, Bn):
-        """Radial B-only field magnitude and its stored energy."""
-        Bn = np.asarray(Bn, float)
-        z_limit = 1.0 - 1.0e-9
-        z = np.minimum(np.maximum(Bn / Bs, 0.0), z_limit)
-        h0 = _EVAL_I(z) @ self._beta
-        energy0 = Bs * (_EVAL_II(z) @ self._beta)
-        B_cap = Bs * z_limit
-        beyond = Bn > B_cap
-        if np.any(beyond):
-            energy0[beyond] += (Bn[beyond] - B_cap) * h0[beyond]
-        return h0, energy0
-
-    def _H_of(self, B, s2, r):
-        B = np.asarray(B, float)
-        n = r.shape[0]
-        z2 = r / eta[None, :]
-        z = np.minimum(z2, 1.0 - 1e-9)
-        Ik = _EVAL_I(z.ravel()).reshape(n, K, P)
-        IIk = np.empty((n, K, P))
-        zf = z2.ravel()
-        for pp in range(P):
-            IIk[:, :, pp] = np.interp(zf, zg, IIg[:, pp]).reshape(n, K)
-        Bn = np.linalg.norm(B, axis=1)
-        ps, dps = psi(Bn)
-        h0, _ = self._state_independent_terms(Bn)
-        g = np.einsum('nkp,kpm,mn->nk', Ik, self._Wk, ps)
-        c = np.einsum('nkp,k,kpm,mn->n', IIk, eta, self._Wk, dps)
-        shat = np.zeros_like(s2)
-        nz = r > 1e-12
-        shat[nz] = s2[nz] / r[nz, None]
-        Bhat = np.zeros_like(B)
-        bn = Bn > 1e-12
-        Bhat[bn] = B[bn] / Bn[bn, None]
-        return (g[:, :, None] * shat).sum(1) + (c + h0)[:, None] * Bhat
+        return _envelope_stop_batch(
+            B, states, eta, self._Wk, self._beta, Bs, _NATIVE_TABLES,
+            zg, IIg, operation, r_tol, q_tol)
 
     def Forward(self, B, states):
-        s2, r = self._advance(B, states)
-        return self._H_of(B, s2, r)
+        return self._batch(B, states, 0)
 
     def Commit(self, B, states):
-        B = np.asarray(B, float)
-        s2, _ = self._advance(B, states)
-        return np.concatenate([s2.reshape(s2.shape[0], -1), B], axis=1)
+        return self._batch(B, states, 3)
 
     def energy(self, B, states):
-        """Trial stored energy density ``Psi(B, s(B))`` (J/m^3)."""
-        B = np.asarray(B, float)
-        s2, r = self._advance(B, states)
-        n = r.shape[0]
-        IIk = np.empty((n, K, P))
-        zf = (r / eta[None, :]).ravel()
-        for pp in range(P):
-            IIk[:, :, pp] = np.interp(zf, zg, IIg[:, pp]).reshape(n, K)
-        Bn = np.linalg.norm(B, axis=1)
-        ps, _ = psi(Bn)
-        U = np.einsum('nkp,k,kpm,mn->n', IIk, eta, self._Wk, ps)
-        _, energy0 = self._state_independent_terms(Bn)
-        return U + energy0
+        """Trial stored energy density (J/m^3)."""
+        return self._batch(B, states, 1)
 
     def stored_energy(self, B, states):
         return self.energy(B, states)
 
     def tangent(self, B, states, fd_eps=1.0e-6):
-        """Centered finite-difference tangent ``dH/dB`` (independent audit route)."""
+        """Centered finite-difference tangent for auditing the analytic tangent."""
         B = np.asarray(B, float)
         states = np.asarray(states, float)
-        self._advance(B, states)
         J = np.empty((B.shape[0], self.dim, self.dim))
         for column in range(self.dim):
             Bp = B.copy()
@@ -377,88 +294,9 @@ class EnvelopeStopVector3D:
             J[:, :, column] = (self.Forward(Bp, states) - self.Forward(Bm, states)) / (2.0 * fd_eps)
         return J
 
-    def _state_independent_tangent(self, Bn):
-        Bn = np.asarray(Bn, float)
-        z_limit = 1.0 - 1.0e-9
-        z_raw = np.maximum(Bn / Bs, 0.0)
-        z = np.minimum(z_raw, z_limit)
-        h0d = (_EVAL_DI(z) @ self._beta) / Bs
-        h0d[z_raw > z_limit] = 0.0
-        return h0d
-
     def tangent_analytic(self, B, states, r_tol=1.0e-12, q_tol=1.0e-12):
-        """Closed-form history-consistent tangent ``dH/dB`` of :meth:`forward`.
-
-        The projected branch loses its Bhat (x) shat block because projection
-        freezes the cell radius; this is the analytic origin of the tangent
-        skew under rotation.  At a projection threshold the branch selected by
-        the state advance is returned.
-        """
-        B = np.asarray(B, float)
-        states = np.asarray(states, float)
-        n = B.shape[0]
-        dim = self.dim
-        s_prev = states[:, :K * dim].reshape(n, K, dim)
-        B_last = states[:, K * dim:]
-        t = s_prev + (B - B_last)[:, None, :]
-        rt = np.sqrt((t * t).sum(2))
-        projected = rt > eta[None, :]
-        scale = np.where(projected, eta[None, :] / np.maximum(rt, 1e-300), 1.0)
-        s = t * scale[:, :, None]
-        r = np.minimum(rt, eta[None, :])
-
-        z2 = r / eta[None, :]
-        z = np.minimum(z2, 1.0 - 1e-9)
-        Ik = _EVAL_I(z.ravel()).reshape(n, K, P)
-        dIk = _EVAL_DI(z.ravel()).reshape(n, K, P)
-        IIk = np.empty((n, K, P))
-        zf = z2.ravel()
-        for pp in range(P):
-            IIk[:, :, pp] = np.interp(zf, zg, IIg[:, pp]).reshape(n, K)
-
-        Bn = np.linalg.norm(B, axis=1)
-        ps, dps = psi(Bn)
-        dds = _psi_second(Bn)
-        Gp = np.einsum('kpm,mn->nkp', self._Wk, ps)
-        Gq = np.einsum('kpm,mn->nkp', self._Wk, dps)
-        g = np.einsum('nkp,nkp->nk', Ik, Gp)
-        dgdr = np.einsum('nkp,nkp->nk', dIk, Gp) / eta[None, :]
-        dgdq = np.einsum('nkp,nkp->nk', Ik, Gq)
-        cell = np.clip(np.searchsorted(zg, zf) - 1, 0, len(zg) - 2)
-        IIslope = _IIG_SLOPES[cell].reshape(n, K, P)
-        cpr = np.einsum('nkp,nkp->nk', IIslope, Gq)
-        c = np.einsum('nkp,k,nkp->n', IIk, eta, Gq)
-        dcdq = np.einsum('nkp,k,kpm,mn->n', IIk, eta, self._Wk, dds)
-        h0, _ = self._state_independent_terms(Bn)
-        h0d = self._state_independent_tangent(Bn)
-
-        act = r > r_tol
-        shat = np.zeros_like(s)
-        shat[act] = s[act] / r[act, None]
-        bq = Bn > q_tol
-        Bhat = np.zeros_like(B)
-        Bhat[bq] = B[bq] / Bn[bq, None]
-
-        free = ~projected
-        a1 = np.where(free & act, dgdr, 0.0)
-        r_div = np.where(projected, rt, r)
-        a2 = np.where(act, g / np.maximum(r_div, 1e-300), 0.0)
-        iso = np.where(free & ~act, dgdr, 0.0)
-        b1 = np.where(act, dgdq, 0.0)
-        b2 = np.where(free & act, cpr, 0.0)
-
-        I_dim = np.eye(dim)
-        J = np.einsum('nk,nka,nkb->nab', a1 - a2, shat, shat)
-        J += (a2.sum(1) + iso.sum(1))[:, None, None] * I_dim[None]
-        v1 = np.einsum('nk,nka->na', b1, shat)
-        v2 = np.einsum('nk,nka->na', b2, shat)
-        J += v1[:, :, None] * Bhat[:, None, :]
-        J += Bhat[:, :, None] * v2[:, None, :]
-        radial = dcdq + h0d
-        tangential = np.where(bq, (c + h0) / np.maximum(Bn, 1e-300), radial)
-        J += tangential[:, None, None] * I_dim[None]
-        J += (radial - tangential)[:, None, None] * Bhat[:, :, None] * Bhat[:, None, :]
-        return J
+        """History-consistent tangent, including the skew from projected branches."""
+        return self._batch(B, states, 2, r_tol, q_tol)
 
     # -- inverse map B(H) ------------------------------------------------------
     def inverse(self, H_target, states, B0=None, tol=1e-8, maxit=150, fd_eps=1e-6,

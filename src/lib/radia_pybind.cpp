@@ -14,6 +14,7 @@
 // NGSolve headers MUST be included FIRST, before Radia headers.
 // Radia's radentry.h defines EXP as __declspec(dllexport) which conflicts
 // with the EXP enum value in NGSolve's evalfunc.hpp.
+#include "../core/envelope_stop.hpp"
 #include <fem.hpp>
 #include <comp.hpp>
 #include <meshing.hpp>
@@ -2753,6 +2754,69 @@ PYBIND11_MODULE(_radia_pybind, m) {
         return radia::hybrid_vim::SIBCSchurTerminationAdmittance(s, k_sibc, d);
     }, py::arg("s"), py::arg("k_sibc"), py::arg("d") = 0.0,
        R"pbdoc(Inverse of _SIBCSchurTerminationImpedance.)pbdoc");
+
+    m.def("_envelope_stop_batch", [](
+        py::array_t<double, py::array::c_style> b,
+        py::array_t<double, py::array::c_style> states,
+        py::array_t<double, py::array::c_style> radii,
+        py::array_t<double, py::array::c_style> weights,
+        py::array_t<double, py::array::c_style> beta, double bs,
+        std::array<py::array_t<double, py::array::c_style>, 6> tables,
+        py::array_t<double, py::array::c_style> grid,
+        py::array_t<double, py::array::c_style> primitive,
+        int operation, double r_tol, double q_tol) {
+        if (b.ndim() != 2 || b.shape(1) <= 0 || radii.ndim() != 1
+            || beta.ndim() != 1 || grid.ndim() != 1 || grid.size() < 2
+            || operation < 0 || operation > 3)
+            throw py::value_error("invalid EnvelopeStop batch arguments");
+        const int dim = int(b.shape(1)), branches = int(radii.size());
+        const py::ssize_t rows = b.shape(0), state_size = (branches + 1) * dim;
+        if (states.ndim() != 2 || states.shape(0) != rows || states.shape(1) != state_size
+            || primitive.size() != grid.size() * beta.size())
+            throw py::value_error("invalid EnvelopeStop state or primitive shape");
+        const auto polynomial = [&](int index) {
+            const auto& knots = tables[index];
+            const auto& coeff = tables[index + 1];
+            if (knots.ndim() != 1 || coeff.ndim() != 3 || coeff.shape(0) <= 0
+                || coeff.shape(1) <= 0 || coeff.shape(2) <= 0
+                || knots.size() != coeff.shape(0) + 1)
+                throw py::value_error("invalid EnvelopeStop polynomial table");
+            return rad_hdiv::EnvelopePolynomial{knots.data(), coeff.data(),
+                int(coeff.shape(0)), int(coeff.shape(1)), int(coeff.shape(2))};
+        };
+        const auto envelope = polynomial(0), spline = polynomial(2), integral = polynomial(4);
+        if (spline.width != beta.size() || integral.width != beta.size()
+            || weights.size() != radii.size() * beta.size() * envelope.width)
+            throw py::value_error("invalid EnvelopeStop coefficient shape");
+        std::vector<py::ssize_t> shape{rows};
+        if (operation == 0 || operation == 2) shape.push_back(dim);
+        if (operation == 2) shape.push_back(dim);
+        if (operation == 3) shape.push_back(state_size);
+        py::array_t<double> output(shape);
+        const auto stride = operation == 0 ? dim : operation == 2 ? dim * dim
+                                                    : operation == 3 ? state_size : 1;
+        auto* result = output.mutable_data();
+        const auto* inputs = b.data();
+        const auto* history = states.data();
+        {
+            py::gil_scoped_release release;
+            for (py::ssize_t row = 0; row < rows; ++row) {
+                const auto* flux = inputs + row * dim;
+                const auto* committed = history + row * state_size;
+                if (!std::all_of(flux, flux + dim, [](double x) { return std::isfinite(x); })
+                    || !std::all_of(committed, committed + state_size,
+                                    [](double x) { return std::isfinite(x); }))
+                    throw std::invalid_argument("EnvelopeStopVector3D: B and states must be finite");
+                double* out = result + row * stride;
+                rad_hdiv::EvaluateEnvelopeStop(dim, branches, radii.data(), weights.data(),
+                    beta.data(), bs, envelope, spline, integral, int(grid.size()),
+                    grid.data(), primitive.data(), flux, committed, r_tol, q_tol,
+                    operation == 0 ? out : nullptr, operation == 1 ? out : nullptr,
+                    operation == 2 ? out : nullptr, operation == 3 ? out : nullptr);
+            }
+        }
+        return output;
+    });
 
     using EnergyStopMaterial = rad_hdiv::EnergyStopMaterial;
     py::class_<EnergyStopMaterial, std::shared_ptr<EnergyStopMaterial>>(

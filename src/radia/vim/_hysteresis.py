@@ -67,6 +67,9 @@ to multiplex ONE C++ handle across all elements and (b) to keep B |-> H
 referentially transparent regardless of scratch (pinning / last-B warm-start)
 semantics.
 
+EnvelopeStopVector3D uses a residual line search with a symmetrized
+constitutive tangent and the configured charge Gram and mass-Riesz map.
+
 The CALLER opens `with ngsolve.TaskManager():` (same contract as radia.Solve).
 """
 
@@ -74,6 +77,7 @@ import time
 
 import numpy as np
 import scipy.sparse as sp
+from scipy.sparse.linalg import LinearOperator, cg, gmres
 import ngsolve as ng
 
 from . import _solve as _solvemod
@@ -81,6 +85,7 @@ from ._solve import (_f64, _h_solve_mass_riesz, _resolve_gram_params,
                      _clear_cpp_solve_timings, _capture_cpp_solve_timings,
                      _configure_cpp_mass)
 from ._vim import build_charge_gram
+from ._envelope_stop import EnvelopeStopVector3D
 from ._capabilities import validate_hdiv_configuration
 
 from radia import MU0 as _MU0
@@ -246,6 +251,96 @@ def _solve_pointwise_B(material, states, M, B0, tol=1e-12, maxit=200):
         "(differential mu_r <= 1) cannot converge at all."
         % (maxit, worst, float(np.linalg.norm(M[worst]))))
 
+
+def _envelope_residual_newton(material, states, rhs, m, b, evaluate, load, gram,
+                              cg_tol, cg_maxit, nl_tol, nl_maxit, m_scale, nu0):
+    """Residual-globalized Newton with a symmetrized constitutive tangent."""
+    material_s = demag_s = 0.0
+    applies = iterations = gmres_iterations = 0
+    linear_solver = "cg"
+
+    def demag(x):
+        nonlocal demag_s, applies
+        start = time.perf_counter()
+        value = gram.apply_configured_demag(x)
+        demag_s += time.perf_counter() - start
+        applies += 1
+        return value
+
+    def mass_defect(x, sampled):
+        # Preserve the fixed-point equation: the polarization load uses the
+        # sampled mass, while the constant operator uses the full HDiv mass.
+        return nu0 * (gram.apply_configured_geometry_mass(x) - load(sampled))
+
+    def residual(x, seed):
+        nonlocal material_s
+        M = evaluate(x)
+        start = time.perf_counter()
+        flux, field = _solve_pointwise_B(material, states, M, seed)
+        material_s += time.perf_counter() - start
+        return load(field) + demag(x) + mass_defect(x, M) - rhs, flux, field
+
+    r, b, h = residual(m, b)
+    resnorm = np.linalg.norm(r)
+    initial_norm = max(resnorm, np.linalg.norm(rhs))
+    preconditioner = LinearOperator((m.size, m.size), matvec=gram.apply_configured_mass_riesz)
+    rel = 0.0
+    for outer in range(nl_maxit + 1):
+        if resnorm == 0.0 or (resnorm <= nl_tol * initial_norm and rel <= nl_tol):
+            return m, b, h, outer, iterations - gmres_iterations, rel, m_scale, dict(
+                hacapk_applies=applies, hacapk_s=demag_s, material_s=material_s,
+                gmres_iters=gmres_iterations, linear_solver=linear_solver)
+        if outer == nl_maxit:
+            break
+        start = time.perf_counter()
+        j = material.tangent_analytic(b, states)
+        j = np.linalg.solve(np.eye(3) / _MU0 - j, j)
+        full_tangent = j
+        j = (j + j.swapaxes(1, 2)) * 0.5 if linear_solver == "cg" else j
+        material_s += time.perf_counter() - start
+
+        def action(x):
+            sampled = evaluate(x)
+            local = np.einsum("nij,nj->ni", j, sampled)
+            return load(local) + demag(x) + mass_defect(x, sampled)
+
+        def count(_):
+            nonlocal iterations
+            iterations += 1
+
+        operator = LinearOperator((m.size, m.size), matvec=action)
+        linear_tol = min(cg_tol, 1e-6)
+        if linear_solver == "cg":
+            delta, info = cg(operator, -r, M=preconditioner, rtol=linear_tol,
+                             atol=0, maxiter=min(cg_maxit, max(20, 2 * m.size)), callback=count)
+            true_residual = np.linalg.norm(action(delta) + r) / resnorm
+            if info or not np.isfinite(true_residual) or true_residual > 1e-6:
+                linear_solver = "gmres"
+                j = full_tangent
+        if linear_solver == "gmres":
+            before = iterations
+            delta, info = gmres(operator, -r, M=preconditioner, rtol=linear_tol,
+                                atol=0, restart=min(100, m.size), maxiter=cg_maxit,
+                                callback=count, callback_type="legacy")
+            gmres_iterations += iterations - before
+            true_residual = np.linalg.norm(action(delta) + r) / resnorm
+        if info or not np.isfinite(true_residual) or true_residual > 1e-6:
+            raise RuntimeError(
+                f"Envelope Stop Newton {linear_solver} failed, status {info}, "
+                f"true residual {true_residual:.3e}")
+        for backtrack in range(25):
+            scale = 0.5 ** backtrack
+            candidate = m + scale * delta
+            rt, bt, ht = residual(candidate, b)
+            trial_norm = np.linalg.norm(rt)
+            if trial_norm <= (1.0 - 1e-4 * scale) * resnorm:
+                m, r, b, h, resnorm = candidate, rt, bt, ht, trial_norm
+                m_scale = max(m_scale, float(np.linalg.norm(m)))
+                rel = scale * np.linalg.norm(delta) / (m_scale + 1e-30)
+                break
+        else:
+            raise RuntimeError(f"Envelope Stop Newton line search failed at iteration {outer}")
+    raise RuntimeError(f"Envelope Stop Newton failed after {nl_maxit} iterations")
 
 class _QuadratureCoupling:
     """NGSolve-native BDM2 state evaluation and weak-load projection."""
@@ -623,46 +718,73 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
         Hext_el = _state_to_element(Hext_state)
         Hext_avg = np.asarray((w_el[:, None] * Hext_el).sum(axis=0), dtype=float)
 
-        cg_total = 0
-        rel = float("inf")
-        M_el = None
-        H_el = None
-        nit = 0
-        d_prev = None
-        for it in range(int(nl_maxit)):
-            m_new, cg_it = _solve_W0(_polarization_rhs(rhs_src, s_state), x0=m)
-            cg_total += cg_it
-            d_now = float(np.linalg.norm(m_new - m))
-            m = m_new
-            m_scale = max(m_scale, float(np.linalg.norm(m_new)))
-            rel = d_now / (m_scale + 1e-30)
-            M_state = _M_state(m)
-            M_el = _state_to_element(M_state)
-            # material update (BATCHED): pointwise B-inversion from the COMMITTED states ->
-            # full-vector H_mat (recoil anti-parallel H/M is representable).
-            B0 = _MU0 * (M_state + Hext_state) if B_cache is None else B_cache
-            B_cache, H_state = _solve_pointwise_B(material, states, M_state, B0)
-            s_state = nu0 * M_state - H_state
+        timings = {}
+        if isinstance(material, EnvelopeStopVector3D):
+            seed = _MU0 * (_M_state(m) + Hext_state) if B_cache is None else B_cache
+            try:
+                m, B_cache, H_state, nit, cg_total, rel, m_scale, timings = (
+                    _envelope_residual_newton(
+                        material, states, rhs_src, m, seed, _M_state, _polarization_load,
+                        H, tol, int(maxit), nl_tol, int(nl_maxit), m_scale, nu0))
+            except RuntimeError as exc:
+                raise RuntimeError(f"radia.SolveHysteresis: step {istep} ({h_label}): {exc}") from exc
+            M_el = _M_el(m)
             B_el = _state_to_element(B_cache)
             H_el = _state_to_element(H_state)
-            nit = it + 1
-            if it > 0 and rel < nl_tol:
-                # Contraction-corrected acceptance: the Cauchy increment under-estimates the
-                # distance to the fixed point by ~q/(1-q).  Estimate q from successive
-                # increments and require the corrected error below nl_tol as well -- never
-                # LOOSER than the raw criterion (the correction factor is clamped >= 1), and
-                # binding only for slow contractions q > 0.5.
-                q = (d_now / d_prev) if (d_prev is not None and d_prev > 0.0) else 0.0
-                if q < 1.0 and rel * max(1.0, q / (1.0 - q)) < nl_tol:
-                    break
-            d_prev = d_now
         else:
-            raise RuntimeError(
-                "radia.SolveHysteresis: step %d (H_ext=%s) did NOT converge -- rel step %.2e > "
-                "nl_tol %.1e after %d polarization iters.  The Hantila iteration contracts "
-                "only when nu0 upper-bounds the material's dH/dM -- raise nu0 (is "
-                "material.ReluctivityBound() a true upper bound for this drive?), or reduce the "
-                "field-step size." % (istep, h_label, rel, nl_tol, nit))
+            cg_total = 0
+            material_s = 0.0
+            cpp_before = _solvemod._LAST_CPP_SOLVE_TIMINGS.copy()
+            rel = float("inf")
+            M_el = None
+            H_el = None
+            nit = 0
+            d_prev = None
+            for it in range(int(nl_maxit)):
+                m_new, cg_it = _solve_W0(_polarization_rhs(rhs_src, s_state), x0=m)
+                cg_total += cg_it
+                d_now = float(np.linalg.norm(m_new - m))
+                m = m_new
+                m_scale = max(m_scale, float(np.linalg.norm(m_new)))
+                rel = d_now / (m_scale + 1e-30)
+                M_state = _M_state(m)
+                M_el = _state_to_element(M_state)
+                # material update (BATCHED): pointwise B-inversion from the COMMITTED states ->
+                # full-vector H_mat (recoil anti-parallel H/M is representable).
+                B0 = _MU0 * (M_state + Hext_state) if B_cache is None else B_cache
+                material_start = time.perf_counter()
+                B_cache, H_state = _solve_pointwise_B(material, states, M_state, B0)
+                material_s += time.perf_counter() - material_start
+                s_state = nu0 * M_state - H_state
+                B_el = _state_to_element(B_cache)
+                H_el = _state_to_element(H_state)
+                nit = it + 1
+                if it > 0 and rel < nl_tol:
+                    # Contraction-corrected acceptance: the Cauchy increment under-estimates the
+                    # distance to the fixed point by ~q/(1-q).  Estimate q from successive
+                    # increments and require the corrected error below nl_tol as well -- never
+                    # LOOSER than the raw criterion (the correction factor is clamped >= 1), and
+                    # binding only for slow contractions q > 0.5.
+                    q = (d_now / d_prev) if (d_prev is not None and d_prev > 0.0) else 0.0
+                    if q < 1.0 and rel * max(1.0, q / (1.0 - q)) < nl_tol:
+                        break
+                d_prev = d_now
+            else:
+                raise RuntimeError(
+                    "radia.SolveHysteresis: step %d (H_ext=%s) did NOT converge -- rel step %.2e > "
+                    "nl_tol %.1e after %d polarization iters.  The Hantila iteration contracts "
+                    "only when nu0 upper-bounds the material's dH/dM -- raise nu0 (is "
+                    "material.ReluctivityBound() a true upper bound for this drive?), or reduce the "
+                    "field-step size." % (istep, h_label, rel, nl_tol, nit))
+
+            cpp_after = _solvemod._LAST_CPP_SOLVE_TIMINGS
+            timings = dict(
+                hacapk_applies=int(cpp_after.get("hmatvec_calls", 0)
+                                   - cpp_before.get("hmatvec_calls", 0)),
+                hacapk_s=cpp_after.get("hmatvec_total_s", 0.0)
+                         - cpp_before.get("hmatvec_total_s", 0.0),
+                material_s=material_s,
+            )
 
         # ---- out-of-range guard: the converged flux density must stay within the material's
         # identified range, else the material law was extrapolated (No-Fallbacks: fail loud). ----
@@ -677,7 +799,9 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
                     % (istep, h_label, b_peak, b_max))
 
         # ---- COMMIT: advance every element's state at the converged flux density ----
+        commit_start = time.perf_counter()
         states = material.Commit(B_cache, states)
+        timings["material_s"] += time.perf_counter() - commit_start
 
         steps_out.append(dict(
             h_applied=Hext_avg.copy(), h_applied_avg=Hext_avg.copy(),
@@ -688,6 +812,7 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
             H_avg=np.asarray((w_el[:, None] * H_el).sum(axis=0), float),
             iters=int(nit), cg_iters=int(cg_total), rel_step=float(rel),
             t_step_s=time.perf_counter() - t_step,
+            **timings,
         ))
 
     gfM = ng.GridFunction(fes)
