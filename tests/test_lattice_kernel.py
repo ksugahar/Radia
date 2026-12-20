@@ -18,7 +18,6 @@ def test_lattice_kernel_matches_pinned_direct_table(monkeypatch):
     if not hasattr(binding, "_LatticeChargeGram"):
         pytest.skip("CPU lattice charge Gram requires oneMKL")
     mesh = _lattice_mesh(np.ones((2, 2, 2), dtype=bool), np.full(3, -0.5), 0.5)
-    fes = ng.HDiv(mesh, order=1, RT=False, discontinuous=True)
     rows = []
 
     def capture(logical, count, indices, weights, byte_limit, generate):
@@ -28,7 +27,9 @@ def test_lattice_kernel_matches_pinned_direct_table(monkeypatch):
                 rows.append(generate(a, b, shape))
 
     monkeypatch.setattr(binding, "_LatticeChargeGram", capture)
-    _lattice._build_lattice_charge_gram(fes, 2**30)
+    with ng.TaskManager():
+        fes = ng.HDiv(mesh, order=1, RT=False, discontinuous=True)
+        _lattice._build_lattice_charge_gram(fes, 2**30)
     # radia 5.6.0 cp312 Windows CPU wheel at c41d7698,
     # SHA-256 09c495519842a07a204258a472983247da2b9121d2a84227caacb90aec47a998.
     with np.load(Path(__file__).with_name("lattice_kernel_c41d7698.npz")) as fixture:
