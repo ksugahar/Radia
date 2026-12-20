@@ -112,16 +112,28 @@ class _LatticeTopologyProblem:
             self.gram, None, self.space.ndof, reluctivity, rhs, tol, maxiter, x0=x0,
         )
         state = np.asarray(solved["m"], dtype=float)
-        self.material.update(state)
-        samples = self.material.samples.vec.FV().NumPy().reshape(3, -1)
-        if (np.max(np.linalg.norm(samples, axis=0)) >= min(self.material.capacity)
-                or not np.allclose(self.material.secant.vec.FV().NumPy(), reluctivity,
-                                   rtol=1e-12, atol=0)
-                or not np.allclose(self.material.differential.vec.FV().NumPy(), reluctivity,
-                                   rtol=1e-12, atol=0)):
+        if not self._matches_affine_material(state, reluctivity):
             return None
         self._check_linear_residual(state, rhs, reluctivity)
         return state, int(solved["iters"])
+
+    def _matches_affine_material(self, state, reluctivity):
+        """Check the sampled slopes for the single material on the lattice mesh."""
+        material = self.material
+        material.m_field.vec.FV().NumPy()[:] = state
+        material.samples.Interpolate(material.m_field)
+        samples = material.samples.vec.FV().NumPy().reshape(3, material.npoints)
+        law, = material.laws
+        capacity, = material.capacity
+        for start in range(0, material.npoints, material._chunk_size):
+            magnitude = np.linalg.norm(samples[:, start:start + material._chunk_size], axis=0)
+            evaluated = law.evaluate(magnitude)
+            if not np.isfinite(evaluated[:, 1:]).all():
+                raise RuntimeError("radia.Solve: non-finite material quadrature state")
+            if (np.max(magnitude) >= capacity
+                    or not np.allclose(evaluated[:, 1:3], reluctivity, rtol=1e-12, atol=0)):
+                return False
+        return True
 
     def _check_linear_residual(self, state, rhs, reluctivity):
         applied = self.gram.apply_configured_linear_material_operator(
