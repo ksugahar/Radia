@@ -156,11 +156,13 @@ def test_agreement_measurements_reach_upload_receipt(tmp_path, gate_module):
     }
 
 @pytest.mark.parametrize("stale_member", ["binary", "receipt"])
-def test_install_replaces_same_version_payload(tmp_path, gate_module, monkeypatch, stale_member):
+@pytest.mark.parametrize("abi_tagged", [False, True])
+def test_install_replaces_same_version_payload(tmp_path, gate_module, monkeypatch, stale_member, abi_tagged):
     """Guards: same-version native files and receipts must match the new wheel."""
     gate = gate_module
     wheel = tmp_path / "radia-1.0.whl"
-    binary = Path("radia") / ("_radia_pybind" + gate.sysconfig.get_config_var("EXT_SUFFIX"))
+    suffix = gate.sysconfig.get_config_var("EXT_SUFFIX") if abi_tagged else ".pyd"
+    binary = Path("radia") / ("_radia_pybind" + suffix)
     receipt = binary.with_name(binary.name + ".build.json")
     payload = {binary: b"native", receipt: b"provenance"}
     site = tmp_path / "site-packages"

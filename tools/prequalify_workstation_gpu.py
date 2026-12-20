@@ -35,10 +35,16 @@ def install_verified_wheel(run, wheel, distribution, package, modules, result, k
     installed_files = {path.as_posix() for path in installed.files or ()}
     hashes = result[f"installed_{kind}_sha256"] = {}
     with zipfile.ZipFile(wheel) as archive:
+        members = archive.namelist()
         for module in modules:
-            binary = f"{package}/{module}{sysconfig.get_config_var('EXT_SUFFIX')}"
+            candidates = {f"{package}/{module}.pyd",
+                          f"{package}/{module}{sysconfig.get_config_var('EXT_SUFFIX')}"}
+            binaries = [member for member in members if member in candidates]
+            if len(binaries) != 1:
+                raise RuntimeError(f"{wheel.name} must contain exactly one native binary for {module}")
+            binary, = binaries
             for member in (binary, binary + ".build.json"):
-                if archive.namelist().count(member) != 1:
+                if members.count(member) != 1:
                     raise RuntimeError(f"{wheel.name} must contain exactly one {member}")
                 if member not in installed_files:
                     raise RuntimeError(f"{distribution} installation is missing {member}")
