@@ -1,0 +1,80 @@
+"""Guards: marching squares preserves analytic contour and winding geometry."""
+
+import numpy as np
+import pytest
+
+from radia_mcp.modelir.routes.stream_function import extract_contours, single_stroke
+from radia_mcp.streamfunction.coil_design import WindingGap
+
+
+def test_concentric_level_sets():
+    axis = np.linspace(-1.0, 1.0, 202)
+    potential = axis[:, None] ** 2 + axis[None, :] ** 2
+    for radius in (0.403, 0.713):
+        loop, = extract_contours(axis, axis, potential, radius**2)
+        np.testing.assert_array_equal(loop[0], loop[-1])
+        np.testing.assert_allclose(np.linalg.norm(loop, axis=1), radius, atol=4e-5)
+        assert np.count_nonzero(np.linalg.norm(np.diff(loop, axis=0), axis=1)) == len(loop) - 1
+
+
+def test_single_stroke_and_lead_gap():
+    axis = np.linspace(-0.05, 0.05, 82)
+    potential = axis[:, None] ** 2 + axis[None, :] ** 2
+    loops = [
+        extract_contours(axis, axis, potential, radius**2)[0]
+        for radius in (0.012, 0.021, 0.031)
+    ]
+    chain = single_stroke(loops, cut_coordinate=-0.049)
+    assert len(chain) == sum(len(loop) - 1 for loop in loops)
+    assert not np.allclose(chain[0], chain[-1])
+    spatial = np.column_stack((chain, np.zeros(len(chain))))
+    lead = spatial.copy()
+    lead[:, 2] = 0.001
+    assert WindingGap([spatial], leads=[lead], lead_trim=0) == pytest.approx(1.0)
+
+
+def test_reject_open_marching_squares_contour():
+    axis = np.linspace(-1.0, 1.0, 20)
+    with pytest.raises(ValueError, match="boundary"):
+        extract_contours(axis, axis, np.broadcast_to(axis[:, None], (20, 20)), 0.0)
+
+
+def test_cylindrical_gradient_stage_ordering(tmp_path):
+    pytest.importorskip("pxr")
+    pytest.importorskip("radia")
+    from radia_mcp.modelir import DesignProblem, ModelIR, Output, Source
+    from radia_mcp.modelir.solve import SolveModelIR
+    from radia_mcp.modelir.usd_io import write_model
+
+    axis = np.linspace(-0.08, 0.08, 11).tolist()
+    x = np.linspace(-0.03, 0.03, 9).tolist()
+    evaluation = [[xp, 0.004, 0.036] for xp in x]
+    problem = DesignProblem(
+        winding_surface={"kind": "cylinder", "u": axis, "v": axis,
+                         "origin": [-0.105, 0, 0], "radius": 0.1},
+        target_field={
+            "points": [[xp, y, 0.035] for xp in x for y in (-0.01, 0.01)],
+            "gradient_direction": [1, 0, 0], "field_direction": [0, 1, 0],
+            "gradient_strength": 0.01, "relative_tolerance": 0.12, "correction_steps": 10,
+        },
+        conductor_gap=0.002,
+        jmax=1000,
+        evaluation_points=evaluation,
+    )
+    path = tmp_path / "design.usda"
+    write_model(path, ModelIR("Cylindrical patch", design_problem=problem))
+    result = SolveModelIR(path, tmp_path / "design.json")
+    design = result["design"]
+    stages = design["strength"]
+    assert 0 < stages["contouring"] < stages["corrected"] <= stages["continuous"]
+    assert design["reproducibility"]["evaluation_points"] == len(evaluation)
+    assert design["reproducibility"]["design_points"] == 2 * len(evaluation)
+    assert np.isfinite(design["evaluation_error"])
+
+    write_model(path, ModelIR(
+        "Returned winding",
+        sources=[Source(**design["winding"])],
+        outputs=[Output("evaluation", "B_at_point", points=evaluation)],
+    ))
+    replay = SolveModelIR(path)
+    np.testing.assert_allclose(replay["fields"][0]["B"], result["fields"][0]["B"])

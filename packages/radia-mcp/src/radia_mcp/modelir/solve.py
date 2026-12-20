@@ -33,6 +33,12 @@ def _coil_objects(source):
     from radia.coil_builder import CoilBuilder
 
     geometry = source.geometry
+    if geometry["kind"] == "filaments":
+        from radia import FilamentCurrent
+
+        for path in geometry["paths"]:
+            yield FilamentCurrent(path, source.current * source.n_turns)
+        return
     radius = float(geometry["radius"])
     center = geometry.get("center", [0.0, 0.0, 0.0])
     width = float(geometry["width"])
@@ -95,9 +101,17 @@ def SolveModelIR(path, out_path=None):
     model = read_model(path)
     if path.read_bytes() != input_bytes:
         raise ValueError("ModelIR input changed while it was being read")
+    design = None
     if model.design_problem:
-        raise ValueError("No supported solve route for the requested design problem")
-    if model.open_boundary:
+        from .routes.stream_function import solve_stream_function
+
+        if model.length_unit != "m":
+            raise ValueError("Stream-function designs require metre coordinates")
+        route, solver = "stream_function", "RegularizedTSVD"
+        design = solve_stream_function(model.design_problem)
+        fields, integrals, residual = design.pop("fields"), {}, None
+        threads = 1
+    elif model.open_boundary:
         import ngsolve as ng
 
         from .kelvin_route import solve_kelvin_linear
@@ -130,6 +144,9 @@ def SolveModelIR(path, out_path=None):
             "wall_time_s": perf_counter() - start,
         },
     }
+    if design is not None:
+        result["design"] = design
+        result["requests"] = model.design_problem.requested_outputs
     if out_path is not None:
         Path(out_path).write_text(
             json.dumps(result, allow_nan=False, indent=2) + "\n", encoding="utf-8", newline="\n"
