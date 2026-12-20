@@ -67,7 +67,7 @@ def test_build_release_manual_matches_current_pipeline():
     assert "Windows" in release and "manylinux x86_64" in release
     assert "CPU/GPU agreement on the build-host workstation GPU" in release
     assert "passes at the GPU package SHA" in release
-    assert "Wisteria-A (A100) runs provide optional release evidence" in release
+    assert "Once access is approved, Wisteria-A (A100) runs provide optional release evidence" in release
     assert "exclude CUDA" in release
     assert "CUDA MEX build is paused" in text
     assert "mkl>=2026,<2027" in text
@@ -140,8 +140,8 @@ def test_release_workflow_does_not_restore_coupled_mcp_policy():
     assert "16 CPU cores on the same" in RELEASE_WORKFLOW
     assert "with the same input in the same job" in RELEASE_WORKFLOW
     assert "toolchain is confirmed at first use" in RELEASE_WORKFLOW
-    assert "Wisteria-A (A100) runs provide optional release evidence" in RELEASE_WORKFLOW
-    assert "Wisteria-A (A100) runs provide optional release evidence" in solver
+    assert "Once access is approved, Wisteria-A (A100) runs provide optional release evidence" in RELEASE_WORKFLOW
+    assert "Once access is approved, Wisteria-A (A100) runs provide optional release evidence" in solver
     for text in (INSTALL_DEPLOY, RADIA_BUILD_AND_RELEASE, RELEASE_WORKFLOW):
         assert "gb200" not in text.casefold()
         assert "compute capability 7.5 to 12.0 plus PTX" in RELEASE_WORKFLOW
@@ -173,3 +173,11 @@ def test_host_roles_agree_across_package_guidance_and_recovery():
     assert "verified wheels only, never an editable install" in install
     for retired in ("isolated exact-wheel QA", "verify-editable", "release_quad.py repoint"):
         assert retired not in normalized, retired
+
+def test_pending_gpu_development_access():
+    for guide in (INSTALL_DEPLOY, RELEASE_WORKFLOW):
+        assert "planned GPU development host, pending access approval" in guide
+        assert "Until then, GPU work is limited to small CPU/GPU agreement checks and GPU-only" in guide
+        assert "variants of the same route against each other" in guide
+        assert "no CPU comparison, speed claim or release gate" in guide
+        assert "Once access is approved, GPU speed comparisons" in guide

@@ -2769,7 +2769,7 @@ Freeze the candidate SHA and dependencies. Both hosted CPU wheels, Windows
 and manylinux x86_64, must pass their suites and every adopted case.
 Use `release.yml` to verify both run IDs and SHA-256 digests. The CPU wheels exclude CUDA.
 Release radia-gpu after radia once CPU/GPU agreement on the build-host workstation GPU
-passes at the GPU package SHA. Wisteria-A (A100) runs provide optional release evidence.
+passes at the GPU package SHA. Once access is approved, Wisteria-A (A100) runs provide optional release evidence.
 radia-simulink (CPU) follows radia and does
 not wait for radia-gpu. The manifest binds submitted
 receipts to that SHA and the verified artifacts. The independent release owner

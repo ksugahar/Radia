@@ -22,9 +22,14 @@ Available topics: overview, development, ci_compute, release, mcp_release, cubit
 | hosted Linux CI | manylinux x86_64 CPU wheel builds and tests | run-local environments |
 | designated wheel runtime | verified runtime and wheel checks | verified wheels only, never an editable install |
 | lab Linux x86 partition | Linux CPU checks | isolated jobs outside CI |
-| Wisteria-A (A100) | GPU development, profiling, scale agreement and timing | isolated jobs outside CI |
+| Wisteria-A (A100) | planned GPU development, profiling, scale agreement and timing, pending access approval | isolated jobs outside CI |
 
-GPU speed comparisons use 16 CPU cores on the same Wisteria-A (A100) node,
+Wisteria-A (A100) is the planned GPU development host, pending access approval.
+Until then, GPU work is limited to small CPU/GPU agreement checks and GPU-only
+tuning timings on the build-host workstation GPU. Those timings compare GPU
+variants of the same route against each other and are for tuning only, with
+no CPU comparison, speed claim or release gate.
+Once access is approved, GPU speed comparisons use 16 CPU cores on the same Wisteria-A (A100) node,
 with the same input in the same job. The Wisteria-A toolchain is confirmed at first use.
 
 ## development
@@ -59,7 +64,7 @@ Both wheels must pass their suites and every adopted validation case.
 The CPU wheels exclude CUDA. Release radia-simulink (CPU) after radia; it does not
 wait for radia-gpu. Release radia-gpu separately after radia, with passing CPU/GPU
 agreement on the build-host workstation GPU at its own SHA.
-Wisteria-A (A100) runs provide optional release evidence.
+Once access is approved, Wisteria-A (A100) runs provide optional release evidence.
 The release workflow publishes both accepted CPU wheels unchanged.
 
 This is not the radia-mcp release lane; use topic `mcp_release` for that package.
