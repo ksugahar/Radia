@@ -3,6 +3,7 @@
 import hashlib
 import json
 import math
+from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
 from time import perf_counter
@@ -149,8 +150,25 @@ def _solve_biot_savart(model):
     return fields
 
 
+@dataclass(frozen=True)
+class ModelIRNativeResult:
+    """An in-process solve result with route-specific native objects."""
+    result: dict
+    handles: dict
+
+
+def SolveModelIRNative(path):
+    """Solve a ModelIR layer and retain its native field objects in process."""
+    handles = {}
+    return ModelIRNativeResult(_solve_modelir(path, None, handles), handles)
+
+
 def SolveModelIR(path, out_path=None):
     """Return the ModelIR result and optionally write it as JSON."""
+    return _solve_modelir(path, out_path, None)
+
+
+def _solve_modelir(path, out_path, handles):
     start = perf_counter()
     path = Path(path)
     if out_path is not None and Path(out_path).resolve() == path.resolve():
@@ -186,13 +204,13 @@ def SolveModelIR(path, out_path=None):
         if model.length_unit != "m" or model.outputs:
             raise ValueError("Axisymmetric circuit studies use SI and their circuit result block")
         route, solver = "axisym_eddy_circuit", "H1Henrotte"
-        axisymmetric_circuit, residual, threads = solve_axisym_eddy_circuit(model.axisymmetric_circuit)
+        axisymmetric_circuit, residual, threads = solve_axisym_eddy_circuit(model.axisymmetric_circuit, handles=handles)
         fields, integrals = [], {}
     elif any(material.kind == "nonlinear_BH" for material in model.materials):
         from .routes.nonlinear_bh import solve_nonlinear_bh
 
         route, solver = "nonlinear_bh", "Picard/Anderson/sparsecholesky"
-        fields, picard, threads = solve_nonlinear_bh(model, path.parent)
+        fields, picard, threads = solve_nonlinear_bh(model, path.parent, handles=handles)
         residual = picard["LinearRelativeResidual"]
         integrals = {}
     elif model.open_boundary:
@@ -201,7 +219,7 @@ def SolveModelIR(path, out_path=None):
         from .kelvin_route import solve_kelvin_linear
 
         route, solver = "kelvin_linear", "sparsecholesky"
-        fields, integrals, residual = solve_kelvin_linear(model, path.parent)
+        fields, integrals, residual = solve_kelvin_linear(model, path.parent, handles=handles)
         threads = ng.ngsglobals.numthreads
     else:
         if model.boundary_conditions or any(material.kind != "air" for material in model.materials):

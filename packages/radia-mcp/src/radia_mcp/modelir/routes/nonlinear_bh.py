@@ -5,7 +5,21 @@ import json
 import math
 
 
-def solve_nonlinear_bh(model, directory):
+def relative_volume_field_error(field, reference, mesh):
+    """Compute relative volume L2 error against a reference GridFunction."""
+    import ngsolve as ng
+
+    if reference.space.mesh != mesh:
+        raise ValueError("The reference GridFunction must use the solved mesh")
+    difference = field - reference
+    numerator = float(ng.Integrate(ng.InnerProduct(difference, difference), mesh))
+    denominator = float(ng.Integrate(ng.InnerProduct(reference, reference), mesh))
+    if denominator <= 0:
+        raise ValueError("The reference field has zero volume L2 norm")
+    return math.sqrt(numerator / denominator)
+
+
+def solve_nonlinear_bh(model, directory, *, handles=None):
     import ngsolve as ng
     import radia
     from radia.vector_potential_solver import PicardConvergenceError, VectorPotentialSolver
@@ -64,6 +78,8 @@ def solve_nonlinear_bh(model, directory):
             raise ModelIRNotConverged(json.dumps(diagnostics, sort_keys=True))
 
         b, h = solver.GetFluxDensity(), solver.GetFieldStrength()
+        if handles is not None:
+            handles.update(mesh=mesh, vector_potential=solver.GetVectorPotential(), B=b, H=h)
         fields = []
         for request, points in requested:
             locations = [mesh(*point) for point in points]

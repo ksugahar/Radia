@@ -7,7 +7,8 @@ from netgen.csg import CSGeometry, OrthoBrick, Pnt
 
 from radia_mcp.modelir import Material, Mesh, ModelIR, Output, PropertyTable
 from radia_mcp.modelir.entry import modelir_solve
-from radia_mcp.modelir.solve import SolveModelIR
+from radia_mcp.modelir.routes.nonlinear_bh import relative_volume_field_error
+from radia_mcp.modelir.solve import SolveModelIRNative
 from radia_mcp.modelir.usd_io import write_model
 
 
@@ -31,7 +32,15 @@ def validate_uniform_cube(directory):
     )
     path = directory / "cube.usda"
     write_model(path, model)
-    result = SolveModelIR(path)
+    import ngsolve as ng
+
+    native = SolveModelIRNative(path)
+    result = native.result
+    mesh = native.handles["mesh"]
+    reference = ng.GridFunction(ng.VectorH1(mesh, order=1))
+    reference.Set(ng.CoefficientFunction((0, 0, flux)))
+    volume_error = relative_volume_field_error(native.handles["B"], reference, mesh)
+    print(f"Volume relative B error: {volume_error:.7g}")
     diagnostic = result["provenance"]["picard_diagnostics"]
     sample, = result["fields"]
     b_error = math.dist(sample["B"][0], [0, 0, flux]) / flux

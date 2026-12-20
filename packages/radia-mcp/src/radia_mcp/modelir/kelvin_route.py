@@ -5,7 +5,7 @@ import math
 from .solve import RELATIVE_LIMIT, ModelIRNotConverged, _coil_objects, _requested_points
 
 
-def solve_kelvin_linear(model, case_directory):
+def solve_kelvin_linear(model, case_directory, *, handles=None):
     import ngsolve as ng
     import radia
     from radia.kelvin_material import MU_0
@@ -66,6 +66,11 @@ def solve_kelvin_linear(model, case_directory):
         if not math.isfinite(residual) or residual > RELATIVE_LIMIT:
             raise ModelIRNotConverged(f"Kelvin true relative residual: {residual:.3e}")
 
+        if handles is not None:
+            handles.update(
+                mesh=mesh, solution=result["solution"], phi_reduced=result["phi_reduced"],
+                phi_total=result["phi_total"], B=result["B_cf"], H=result["H_cf"],
+            )
         integrals = {}
         fields = []
         for request in model.outputs:

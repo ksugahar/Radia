@@ -52,7 +52,7 @@ def _solve_linear_coupled(request):
     return {"schema": DYNAMIC_SCHEMA, "status": "solved", "operation": request["operation"], "result": result}
 
 
-def solve_axisym_eddy_circuit(study):
+def solve_axisym_eddy_circuit(study, *, handles=None):
     import math
 
     from ngsolve import TaskManager, ngsglobals
@@ -79,7 +79,31 @@ def solve_axisym_eddy_circuit(study):
     if request["operation"] in {"magnetostatic", "harmonic", "transient"}:
         if residual is None or not math.isfinite(residual) or residual > RELATIVE_LIMIT:
             raise ModelIRNotConverged(f"Axisymmetric circuit residual gate failed: {residual}")
+    if handles is not None and operation in {"magnetostatic", "harmonic", "transient"}:
+        _retain_axisymmetric_fields(request, result, handles)
     return report, residual, ngsglobals.numthreads
+
+
+def _retain_axisymmetric_fields(request, result, handles):
+    import numpy as np
+    from ngsolve import CoefficientFunction, GridFunction, grad, x
+    from ...radia_ngsolve.vol2d_dynamics import _open_space, _prepare_request
+
+    operation = request["operation"]
+    complex_space = operation == "harmonic"
+    prepared, mesh_view, _ = _prepare_request(request)
+    mesh, fes, _ = _open_space(prepared, mesh_view, complex_space=complex_space)
+    free = np.flatnonzero(np.asarray(list(fes.FreeDofs())))
+    if operation == "transient":
+        state = np.asarray(result["field_state_history"][-1])
+    else:
+        state = np.asarray([complex(*value) for value in result["field_state"]])
+        if not complex_space:
+            state = state.real
+    potential = GridFunction(fes)
+    potential.vec.FV().NumPy()[free] = state
+    field = CoefficientFunction((grad(potential)[0] + potential / x, -grad(potential)[1]))
+    handles.update(mesh=mesh, vector_potential=potential, B=field)
 
 
 def run_vol2d_request(request):
