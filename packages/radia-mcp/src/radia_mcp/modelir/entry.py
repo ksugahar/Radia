@@ -20,6 +20,14 @@ def _code(error):
     return ErrorId.FAILED
 
 
+def _error_message(error):
+    from ..streamfunction.coil_design import WindingFailure
+
+    if isinstance(error, WindingFailure):
+        return ErrorId.FAILED.value[0], str(error)
+    return _code(error).value
+
+
 def solve_cli(path, out_path):
     import sys
 
@@ -28,7 +36,7 @@ def solve_cli(path, out_path):
 
         SolveModelIR(path, out_path)
     except Exception as error:
-        identifier, message = _code(error).value
+        identifier, message = _error_message(error)
         print(f"{identifier} {message}", file=sys.stderr)
         return 2
     return 0
@@ -43,7 +51,7 @@ def modelir_solve(path: str, out_path: str | None = None):
 
         result = SolveModelIR(path, out_path)
     except Exception as error:
-        identifier, message = _code(error).value
+        identifier, message = _error_message(error)
         return types.CallToolResult(
             is_error=True,
             content=[types.TextContent(type="text", text=f"{identifier} {message}")],

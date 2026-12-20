@@ -3,8 +3,10 @@
 import numpy as np
 import pytest
 
-from radia_mcp.modelir.routes.stream_function import extract_contours, single_stroke
-from radia_mcp.streamfunction.coil_design import WindingGap
+from radia_mcp.modelir.routes.stream_function import (
+    _chain_lobes, _check_strength, _half_step_levels, _lobe_labels, extract_contours, single_stroke,
+)
+from radia_mcp.streamfunction.coil_design import WindingFailure, WindingGap
 
 
 def test_concentric_level_sets():
@@ -35,7 +37,7 @@ def test_single_stroke_and_lead_gap():
 
 def test_reject_open_marching_squares_contour():
     axis = np.linspace(-1.0, 1.0, 20)
-    with pytest.raises(ValueError, match="boundary"):
+    with pytest.raises(WindingFailure, match="boundary"):
         extract_contours(axis, axis, np.broadcast_to(axis[:, None], (20, 20)), 0.0)
 
 
@@ -78,3 +80,41 @@ def test_cylindrical_gradient_stage_ordering(tmp_path):
     ))
     replay = SolveModelIR(path)
     np.testing.assert_allclose(replay["fields"][0]["B"], result["fields"][0]["B"])
+
+def test_periodic_seam_is_one_closed_loop():
+    u = np.linspace(0, 2 * np.pi, 96, endpoint=False)
+    v = np.linspace(-1, 1, 81)
+    potential = np.cos(u[:, None]) - v[None, :] ** 2
+    loop, = extract_contours(u, v, potential, 0.75, period=2 * np.pi)
+    np.testing.assert_array_equal(loop[0], loop[-1])
+    assert loop[:, 0].min() < 0.4 and loop[:, 0].max() > 5.9
+
+
+def test_opposite_lobes_keep_their_current_order():
+    axis = np.linspace(-1, 1, 81)
+    u, v = np.meshgrid(axis, axis, indexing="ij")
+    grid = np.maximum(0.25**2 - (u + 0.45)**2 - v**2, 0)
+    grid -= np.maximum(0.25**2 - (u - 0.45)**2 - v**2, 0)
+    labels = _lobe_labels(grid, False)
+    levels, current = _half_step_levels(grid, 4)
+    assert sorted(levels) == pytest.approx([-1.5 * current, -0.5 * current,
+                                           0.5 * current, 1.5 * current])
+    tagged = [item for level in levels for item in extract_contours(axis, axis, grid, level, labels=labels)]
+    assert len({label for label, _ in tagged}) == 2
+    chain = _chain_lobes(tagged, -1.0, None, lambda uv: uv)
+    assert np.count_nonzero(np.diff(chain[:, 0] > 0)) == 1
+    for sign in (-1, 1):
+        section = chain[sign * chain[:, 0] > 0]
+        assert np.sign(np.sum(np.cross(
+            np.column_stack((section, np.zeros(len(section)))),
+            np.column_stack((np.roll(section, -1, axis=0), np.zeros(len(section)))),
+        )[:, 2])) == -sign
+
+
+def test_strength_gate_rejects_inflated_value():
+    from radia_mcp.modelir.entry import _error_message
+
+    _check_strength("Corrected", 0.9, 1.0)
+    with pytest.raises(WindingFailure, match="1.1.*1") as caught:
+        _check_strength("Corrected", 1.1, 1.0)
+    assert _error_message(caught.value)[0] == "radia:execution:failed"
