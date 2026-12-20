@@ -23,6 +23,8 @@ import hashlib
 import time
 from itertools import combinations
 
+from threading import Lock
+
 import numpy as np
 
 import radia._radia_pybind as _rp
@@ -102,7 +104,38 @@ def _create_field_evaluator(gram, coefficients, order, *, tree_options=None):
     return evaluator, stats
 
 
+
+class _LazyFieldResult(dict):
+    """A Solve result that builds its field evaluator when first accessed."""
+
+    _field_keys = frozenset((
+        "_field_evaluator", "field_evaluator_stats", "field_evaluator_build_wall_s",
+    ))
+
+    def __init__(self, result):
+        super().__init__(result)
+        self._field_lock = Lock()
+
+    def __missing__(self, key):
+        if key not in self._field_keys:
+            raise KeyError(key)
+        _materialize_field_evaluator(self)
+        return self[key]
+
+    def get(self, key, default=None):
+        if key in self._field_keys:
+            return self[key]
+        return super().get(key, default)
+
+
 def _materialize_field_evaluator(res, tree_options=None):
+    if isinstance(res, _LazyFieldResult):
+        with res._field_lock:
+            return _get_field_evaluator(res, tree_options)
+    return _get_field_evaluator(res, tree_options)
+
+
+def _get_field_evaluator(res, tree_options=None):
     """Build and cache the immutable C++ source evaluator.
 
     ``tree_options`` optionally overrides the Barnes-Hut controls
@@ -148,7 +181,7 @@ def _materialize_field_evaluator(res, tree_options=None):
             int(merged["probe_count"]))
         cache[key] = evaluator
         return evaluator
-    cached = res.get("_field_evaluator")
+    cached = dict.get(res, "_field_evaluator")
     if cached is not None:
         return cached
     gram = res.get("_charge_gram")

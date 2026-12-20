@@ -373,9 +373,9 @@ def _resolve_gram_params(*, gram_eps, far_quad, ho_far_factor):
     }
 
 
-def _solve_linear_mass_riesz_cpp(H, n_face, h_ext, chi, tol, maxit):
+def _solve_linear_mass_riesz_cpp(H, n_face, rhs, chi, tol, maxit):
     """DEFAULT uniform-chi linear solve: mass-Riesz-preconditioned CG ENTIRELY in C++ on the SPD +N system
-    ((1/chi)M_mass + B^T G B) m = M_mass h_ext, with G applied via the EXACTLY-SYMMETRIC charge-Gram
+    ((1/chi)M_mass + B^T G B) m = f_ext, with G applied via the EXACTLY-SYMMETRIC charge-Gram
     H-matvec (`ApplySymmetric`: the upper-triangular leaves define both triangles, so the operator is
     machine-symmetric -- ||G - G^T|| == 0 -- regardless of the per-block ACA truncation).  This is why CG
     is the default again (Sugahara 2026-06-27, "対称HACApKを実装しよう。CGがいいね"): the symmetric Gram
@@ -389,7 +389,6 @@ def _solve_linear_mass_riesz_cpp(H, n_face, h_ext, chi, tol, maxit):
     symmetric=False only to
     cross-check against the general (asymmetric) matvec."""
     inv_chi = 1.0 / float(chi)
-    rhs = _geometry_mass_apply(H, h_ext)
     res = _h_solve_mass_riesz(
         H, None, int(n_face), inv_chi, rhs, tol, int(maxit))
     _capture_cpp_solve_timings(res)
@@ -403,14 +402,13 @@ def _solve_linear_mass_riesz_cpp(H, n_face, h_ext, chi, tol, maxit):
     return np.asarray(res["m"], float), iters
 
 
-def _solve_linear_jacobi_cpp(H, system_mass, n_face, h_ext, inv_chi, tol, maxit):
+def _solve_linear_jacobi_cpp(H, system_mass, n_face, rhs, inv_chi, tol, maxit):
     """Diagnostic linear solve: exact Jacobi diagonal of (inv_chi*system_mass + N), then C++ CG.
 
     This is intentionally not the default.  It gives the hex/H-matrix benchmark a direct apples-to-apples
     comparison against the production mass-Riesz preconditioner while keeping the same symmetric charge-Gram
     H-matvec and C++ Krylov loop.
     """
-    rhs = _geometry_mass_apply(H, h_ext)
     res = _h_solve_auto_prec(
         H, system_mass, int(n_face), float(inv_chi), rhs, tol, int(maxit))
     _capture_cpp_solve_timings(res)
@@ -423,8 +421,8 @@ def _solve_linear_jacobi_cpp(H, system_mass, n_face, h_ext, inv_chi, tol, maxit)
     return np.asarray(res["m"], float), iters
 
 
-def _solve_linear_W_cpp(H, W, n_face, h_ext, tol, maxit):
-    """PER-REGION linear solve ENTIRELY in C++: the SYMMETRIC Galerkin system (M_{1/chi} + N) m = M_mass h_ext
+def _solve_linear_W_cpp(H, W, n_face, rhs, tol, maxit):
+    """PER-REGION linear solve ENTIRELY in C++: the SYMMETRIC Galerkin system (M_{1/chi} + N) m = f_ext
     by symmetric mass-Riesz CG.  W = M_{1/chi} = INT (1/chi(x)) u.v dx is the SYSTEM mass; the immutable
     geometry mass M_mass is the Riesz preconditioner.  Passing W as the 'mass' COO with inv_chi=1.0 makes
     the C++ kernel (`solve_configured_linear_material_mass_riesz`, symmetric=True) compute
@@ -433,11 +431,10 @@ def _solve_linear_W_cpp(H, W, n_face, h_ext, tol, maxit):
     reuse its factor.  The whole Krylov loop runs in C++ (symmetric charge-Gram H-matvec + sparsecholesky solve
     + vector ops).
     Python declares W and the geometric mass as NGSolve forms; NGSolve assembles them in C++, pybind extracts
-    their native sparse matrices directly, and the persistent C++ operator applies the geometric-mass RHS.
+    their native sparse matrices directly, and the C++ solver receives the assembled weak load.
     The
     symmetric 1/chi-weighted Galerkin form is CG-able (W, N both symmetric), and for a UNIFORM region it is
     bit-identical to the scalar +N system."""
-    rhs = _geometry_mass_apply(H, h_ext)
     res = _h_solve_mass_riesz(
         H, W, int(n_face), 1.0, rhs, tol, int(maxit))
     _capture_cpp_solve_timings(res)
@@ -996,16 +993,15 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
         vertex_counts=vertex_counts,
         n_face=n_face,
     )
-    # True weak L2 projection of arbitrary applied fields, including the native
-    # C++ fields of prescribed HDiv magnetization sources.  GridFunction.Set is
-    # interpolation; assembling the LinearForm and applying the already-pinned
-    # mass Riesz map preserves the NGSolve Galerkin contract at PM/iron gaps and
-    # touching interfaces.
+    # The linear Galerkin systems consume the assembled weak load directly.
+    # Nonlinear schemes that use projected fields retain the cached geometry
+    # Riesz map and share its factor with the native Krylov preconditioner.
     source_rhs = ng.LinearForm(fes)
     source_rhs += H_ext * fes.TestFunction() * ng.dx
     source_rhs.Assemble()
-    h_ext = np.asarray(H.apply_configured_mass_riesz(
-        _f64(source_rhs.vec.FV().NumPy())), dtype=float)
+    weak_load = _f64(source_rhs.vec.FV().NumPy())
+    if bh_table is not None and coordinates is None:
+        h_ext = np.asarray(H.apply_configured_mass_riesz(weak_load), dtype=float)
     t_after_projection = time.perf_counter()
 
     def N_apply(v):
@@ -1141,20 +1137,20 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
     elif isinstance(mu_r, dict):                                # per-region linear: W = 1/chi-weighted HDiv mass
         W = _build_invchi_mass(mesh, fes, mu_r, n_face)
         if preconditioner == "jacobi":
-            m, iters = _solve_linear_jacobi_cpp(H, W, n_face, h_ext, 1.0, tol, maxit)
+            m, iters = _solve_linear_jacobi_cpp(H, W, n_face, weak_load, 1.0, tol, maxit)
             solver_used = "jacobi-cg"
         else:
-            m, iters = _solve_linear_W_cpp(H, W, n_face, h_ext, tol, maxit)
+            m, iters = _solve_linear_W_cpp(H, W, n_face, weak_load, tol, maxit)
             solver_used = "mass-riesz-cg"
     else:                                                       # uniform-scalar linear
         chi = float(mu_r) - 1.0
         if chi <= 0.0:
             raise ValueError("radia.Solve: mu_r must be > 1 (got %r)" % (mu_r,))
         if preconditioner == "jacobi":
-            m, iters = _solve_linear_jacobi_cpp(H, None, n_face, h_ext, 1.0 / chi, tol, maxit)
+            m, iters = _solve_linear_jacobi_cpp(H, None, n_face, weak_load, 1.0 / chi, tol, maxit)
             solver_used = "jacobi-cg"
         else:
-            m, iters = _solve_linear_mass_riesz_cpp(H, n_face, h_ext, chi, tol, maxit)
+            m, iters = _solve_linear_mass_riesz_cpp(H, n_face, weak_load, chi, tol, maxit)
             solver_used = "mass-riesz-cg"
     solve_wall_s = time.perf_counter() - t_solve
     cpp_solve_timings = dict(_LAST_CPP_SOLVE_TIMINGS)
@@ -1238,15 +1234,11 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
         out["M_avg_reduced"] = M_avg_reduced
     if hmat_stats is not None:
         out["hmat_stats"] = hmat_stats
-    if int(order) in (1, 2):
-        # rad.Field is part of the solved-object contract.  Materialize its
-        # immutable C++ charge source and source tree now, while gfM/mesh are
-        # hot, instead of charging the first observation request and repeating
-        # Python source packing on every subsequent request.
-        from ._field_batch import _materialize_field_evaluator
-        _materialize_field_evaluator(out)
     out["post_wall_s"] = time.perf_counter() - t_post
     out["total_wall_s_internal"] = time.perf_counter() - t_total
+    if int(order) in (1, 2):
+        from ._field_batch import _LazyFieldResult
+        return _LazyFieldResult(out)
     return out
 
 

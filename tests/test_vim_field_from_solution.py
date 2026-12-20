@@ -399,9 +399,7 @@ def test_sphere_end_to_end_and_fail_loud():
     top = radia.Compound([iron, bkg])
     res = radia.Solve(top)
     assert "gfM" in res
-    assert "_field_evaluator" in res
-    evaluator = res["_field_evaluator"]
-    assert res["field_evaluator_stats"]["source_kind"] == "analytic-tet-bdm1"
+    assert "_field_evaluator" not in res
     with ng.TaskManager():
         V_el = np.asarray(ng.Integrate(ng.CoefficientFunction(1.0), mesh, ng.VOL,
                                        element_wise=True), float)
@@ -414,6 +412,9 @@ def test_sphere_end_to_end_and_fail_loud():
     mz = np.array([0.0, 0.0, m_dip])
     H_an = (3.0 * (rh @ mz)[:, None] * rh - mz[None, :]) / (4.0 * np.pi * r ** 3)[:, None]
     H_lin = radia.Field(res, "h", far)
+    evaluator = res["_field_evaluator"]
+    assert res["field_evaluator_stats"]["source_kind"] == "analytic-tet-bdm1"
+    np.testing.assert_array_equal(radia.Field(res, "h", far), H_lin)
     assert res["_field_evaluator"] is evaluator
     H_col = np.asarray(radia.Field(iron, "h", far))
     scale = np.linalg.norm(H_an, axis=1).mean()
