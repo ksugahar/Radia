@@ -194,7 +194,7 @@ class PreparedHDivNonlinear:
     def FromBHTable(cls, mesh_path, bh_table, *, backend, label_contract, mesh_check_receipt,
                       mesh_check_receipt_sha256, mesh_check_provenance, order=1, gram_aca=None, curve_order=1,
                       image=None, image_cyclic=None, image_cyclic_alternating=False, cyclic_periodic_boundaries=(),
-                      q2_deformation=None, lattice_byte_limit=None):
+                      q2_deformation=None, lattice_byte_limit=None, Precision="fp64"):
         """Use the existing Radia CPU polynomial construction, without a CPU solve.
 
         Rows are [H in A/m, B in tesla]; one uniform soft-iron law is supported.
@@ -205,6 +205,7 @@ class PreparedHDivNonlinear:
             raise ValueError("HDiv order must be 1 or 2")
         curve_order = _checked_curve_order(curve_order, order)
         aca = _nonlinear_gram_parameters(gram_aca, lattice_byte_limit)
+        _validate_lattice_precision(Precision, lattice_byte_limit)
         with _checked_mesh_snapshot(mesh_path, label_contract, mesh_check_receipt,
                                     mesh_check_receipt_sha256, mesh_check_provenance) as (snapshot, mesh_hash, contract_hash):
             import numpy as np
@@ -220,29 +221,30 @@ class PreparedHDivNonlinear:
             prepared.label_contract_sha256 = contract_hash
             prepared._initialize(snapshot, law, order, aca, curve_order,
                                  _DeviceImages(image, image_cyclic, image_cyclic_alternating, cyclic_periodic_boundaries),
-                                 q2_deformation, lattice_byte_limit)
+                                 q2_deformation, lattice_byte_limit, Precision)
             return prepared
 
     def __init__(self, mesh_path, law, *, backend, label_contract, mesh_check_receipt,
                  mesh_check_receipt_sha256, mesh_check_provenance, order=1, gram_aca=None, curve_order=1,
                  image=None, image_cyclic=None, image_cyclic_alternating=False, cyclic_periodic_boundaries=(),
-                 q2_deformation=None, lattice_byte_limit=None):
+                 q2_deformation=None, lattice_byte_limit=None, Precision="fp64"):
         if backend != "gpu":
             raise ValueError("This workflow requires explicit backend='gpu'; CPU uses radia.vim")
         if isinstance(order, bool) or order not in (1, 2):
             raise ValueError("HDiv order must be 1 or 2")
         curve_order = _checked_curve_order(curve_order, order)
         aca = _nonlinear_gram_parameters(gram_aca, lattice_byte_limit)
+        _validate_lattice_precision(Precision, lattice_byte_limit)
         with _checked_mesh_snapshot(mesh_path, label_contract, mesh_check_receipt,
                                     mesh_check_receipt_sha256, mesh_check_provenance) as (snapshot, mesh_hash, contract_hash):
             self.mesh_sha256 = mesh_hash
             self.label_contract_sha256 = contract_hash
             self._initialize(snapshot, law, order, aca, curve_order,
                              _DeviceImages(image, image_cyclic, image_cyclic_alternating, cyclic_periodic_boundaries),
-                             q2_deformation, lattice_byte_limit)
+                             q2_deformation, lattice_byte_limit, Precision)
 
     def _initialize(self, path, law, order, aca, curve_order, images=None, q2_deformation=None,
-                    lattice_byte_limit=None):
+                    lattice_byte_limit=None, precision="fp64"):
         import numpy as np
         from .gpu import _native
         if images is not None and images.image is not None:
@@ -297,7 +299,7 @@ class PreparedHDivNonlinear:
                     **self._gram_arguments, dofs=self.dofs, backend="gpu")
                 self.assembly = _checked_device_assembly(self._operator.assembly(), self._gram_arguments)
             else:
-                lattice = _resident_lattice_charge_gram(self._gram_arguments, lattice_byte_limit)
+                lattice = _resident_lattice_charge_gram(self._gram_arguments, lattice_byte_limit, precision)
                 self._operator = _hdiv_cuda._ResidentHDiv.from_flat_charges(
                     **self._gram_arguments, dofs=self.dofs, backend="gpu", lattice=lattice)
                 self.assembly = _checked_lattice_assembly(
@@ -1677,7 +1679,14 @@ def _checked_lattice_assembly(assembly, arguments, lattice_transfers):
     return assembly
 
 
-def _resident_lattice_charge_gram(arguments, byte_limit):
+def _validate_lattice_precision(precision, byte_limit):
+    if precision not in ("fp64", "fp32"):
+        raise ValueError("Precision must be 'fp64' or 'fp32'")
+    if precision == "fp32" and byte_limit is None:
+        raise ValueError("FP32 requires a resident lattice FFT")
+
+
+def _resident_lattice_charge_gram(arguments, byte_limit, precision):
     from math import prod
     from radia.vim._lattice import ClassifyLatticeGeometry, _scatter
 
@@ -1697,10 +1706,10 @@ def _resident_lattice_charge_gram(arguments, byte_limit):
                  expo=arguments["charge_exponents"])
     indices, weights = _scatter(basis, lattice)
     return _build_cuda_lattice(lattice.pitch, padded, len(basis["host"]), byte_limit,
-                               arguments["hex_rules"].ravel(), indices, weights)
+                               arguments["hex_rules"].ravel(), indices, weights, precision, certify=True)
 
 
-def _lattice_charge_gram(fes, byte_limit):
+def _lattice_charge_gram(fes, byte_limit, precision):
     import numpy as np
     from radia.vim._lattice import _prepare_lattice
     from radia.vim._vim import _g01
@@ -1714,11 +1723,12 @@ def _lattice_charge_gram(fes, byte_limit):
         ))
     ])).ravel()
     operator = _build_cuda_lattice(lattice.pitch, padded, basis["B"].shape[0], byte_limit,
-                                   quadrature, indices, weights)
+                                   quadrature, indices, weights, precision)
     return basis["B"], operator, basis["M_mass"]
 
 
-def _build_cuda_lattice(pitch, padded, charge_count, byte_limit, quadrature, indices, weights):
+def _build_cuda_lattice(pitch, padded, charge_count, byte_limit, quadrature, indices, weights,
+                        precision="fp64", *, certify=False):
     import numpy as np
     from .gpu import _native
 
@@ -1727,10 +1737,11 @@ def _build_cuda_lattice(pitch, padded, charge_count, byte_limit, quadrature, ind
     scatter = np.column_stack((terms[:, :2], anchors)).astype(np.int32)
     return _native("_hdiv_cuda")._LatticeChargeGram(
         padded, charge_count, byte_limit, pitch, quadrature, scatter,
-        np.asarray(weights, dtype=np.float64),
+        np.asarray(weights, dtype=np.float64), precision == "fp32", certify,
     )
 
 
-def LatticeChargeGram(fes, *, ByteLimit):
+def LatticeChargeGram(fes, *, ByteLimit, Precision="fp64"):
     """Prepare the CUDA Cartesian HEX Gram from Radia charge coordinates."""
-    return _lattice_charge_gram(fes, ByteLimit)
+    _validate_lattice_precision(Precision, ByteLimit)
+    return _lattice_charge_gram(fes, ByteLimit, Precision)

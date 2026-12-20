@@ -250,7 +250,7 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
 
     py::class_<LatticeChargeOperator, std::shared_ptr<LatticeChargeOperator>>(m, "_LatticeChargeGram")
         .def(py::init([](py::tuple padded, std::size_t count, std::size_t budget, double pitch,
-                         Array<double> rules, Array<int> indices, Array<double> values) {
+                         Array<double> rules, Array<int> indices, Array<double> values, bool singlePrecision, bool certify) {
             if (padded.size() != 3 || indices.ndim() != 2 || indices.shape(1) != 3 ||
                 values.ndim() != 1 || values.size() != indices.shape(0) ||
                 rules.ndim() != 1 || rules.size() > 6 * 16 * 3)
@@ -264,9 +264,10 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
             input.hexBands = {1., 1., 0., 0., 0., 0.};
             // Keep the arrays alive and the GIL held while the constructor reads them.
             return createLatticeCharge(input, dimensions, pitch, count, indices.data(),
-                                       values.data(), std::size_t(values.size()), budget);
+                                       values.data(), std::size_t(values.size()), budget, singlePrecision, certify);
         }), py::arg("padded"), py::arg("count"), py::arg("budget"), py::arg("pitch"),
-            py::arg("rules").noconvert(), py::arg("indices").noconvert(), py::arg("values").noconvert())
+            py::arg("rules").noconvert(), py::arg("indices").noconvert(), py::arg("values").noconvert(),
+            py::arg("single_precision") = false, py::arg("certify") = false)
         .def("matvec_sym", [](LatticeChargeOperator& self, Array<double> x) {
             std::size_t bytes = 0;
             const auto values = snapshot(x, bytes);

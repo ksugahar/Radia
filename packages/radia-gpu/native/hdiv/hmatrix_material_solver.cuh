@@ -109,7 +109,7 @@ inline MaterialSolution solveMaterialOperand(Resident& op,const MassOperand& mas
     const bool massCholesky=massFactorData!=nullptr;
     check(cudaMemsetAsync(x.data,0,n*sizeof(double),stream));check(cudaMemcpyAsync(r.data,rhsDevice,n*sizeof(double),cudaMemcpyDeviceToDevice,stream));
     auto dot=[&](const double* a,const double* b){double v;blasCheck(cublasDdot(blas.value,int(n),a,1,b,1,&v));if(!std::isfinite(v))throw std::runtime_error("Nonfinite PCG reduction");result.scalarResultBytes+=sizeof(double);return v;};
-    auto apply=[&](const double* v){if(includeDemag)op.applyDevice(v,ap.data);else check(cudaMemsetAsync(ap.data,0,n*sizeof(double),stream));if(materialAction)materialAction(v,mx.data,stream);else m.apply(v,mx.data,stream);materialSum<<<unsigned((n+255)/256),256,0,stream>>>(n,invChi,mx.data,ap.data);check(cudaGetLastError());};
+    auto apply=[&](const double* v,bool certify){if(includeDemag)op.applyDevice(v,ap.data,certify);else check(cudaMemsetAsync(ap.data,0,n*sizeof(double),stream));if(materialAction)materialAction(v,mx.data,stream);else m.apply(v,mx.data,stream);materialSum<<<unsigned((n+255)/256),256,0,stream>>>(n,invChi,mx.data,ap.data);check(cudaGetLastError());};
     auto polynomialSubmit=[&](){
         check(cudaMemsetAsync(z.data,0,n*sizeof(double),stream));
         for(int step=0;step<8;++step){m.apply(z.data,mx.data,stream);pcgPolynomialStep<<<unsigned((n+255)/256),256,0,stream>>>(n,polynomialOmega,invChi,d.data,r.data,mx.data,z.data);check(cudaGetLastError());}
@@ -156,11 +156,11 @@ inline MaterialSolution solveMaterialOperand(Resident& op,const MassOperand& mas
         precondition();check(cudaMemcpyAsync(p.data,z.data,n*sizeof(double),cudaMemcpyDeviceToDevice,stream));double rz=dot(r.data,z.data);
         bool converged=false;
         for(int k=0;k<maxIterations;++k){
-            apply(p.data);double pap=dot(p.data,ap.data);if(pap<=0||rz<=0){std::ostringstream message;message.precision(17);message<<"Material PCG lost positive definiteness: iteration="<<k<<" pAp="<<pap<<" rP r="<<rz<<" b2="<<b2<<" r2="<<dot(r.data,r.data);throw std::runtime_error(message.str());}
+            apply(p.data,false);double pap=dot(p.data,ap.data);if(pap<=0||rz<=0){std::ostringstream message;message.precision(17);message<<"Material PCG lost positive definiteness: iteration="<<k<<" pAp="<<pap<<" rP r="<<rz<<" b2="<<b2<<" r2="<<dot(r.data,r.data);throw std::runtime_error(message.str());}
             double alpha=rz/pap;if(!std::isfinite(alpha))throw std::runtime_error("Invalid PCG step");
             pcgUpdate<<<unsigned((n+255)/256),256,0,stream>>>(n,alpha,p.data,ap.data,x.data,r.data);check(cudaGetLastError());result.iterations=k+1;
             if(dot(r.data,r.data)<=tolerance*tolerance*b2){
-                apply(x.data);trueResidual<<<unsigned((n+255)/256),256,0,stream>>>(n,rhsDevice,ap.data,r.data);check(cudaGetLastError());
+                apply(x.data,true);trueResidual<<<unsigned((n+255)/256),256,0,stream>>>(n,rhsDevice,ap.data,r.data);check(cudaGetLastError());
                 if(dot(r.data,r.data)<=tolerance*tolerance*b2){converged=true;break;}
                 // Residual replacement restarts CG; never report recursive
                 // convergence when the original equation fails its gate.
@@ -170,7 +170,7 @@ inline MaterialSolution solveMaterialOperand(Resident& op,const MassOperand& mas
             pcgDirection<<<unsigned((n+255)/256),256,0,stream>>>(n,beta,z.data,p.data);check(cudaGetLastError());rz=next;
         }
         if(!converged){
-            apply(x.data);trueResidual<<<unsigned((n+255)/256),256,0,stream>>>(n,rhsDevice,ap.data,r.data);check(cudaGetLastError());
+            apply(x.data,true);trueResidual<<<unsigned((n+255)/256),256,0,stream>>>(n,rhsDevice,ap.data,r.data);check(cudaGetLastError());
             const double actual=std::sqrt(dot(r.data,r.data)/b2);
             std::ostringstream message;message.precision(17);
             message<<"Material PCG failed true residual convergence: iterations="<<result.iterations
@@ -178,7 +178,7 @@ inline MaterialSolution solveMaterialOperand(Resident& op,const MassOperand& mas
             throw std::runtime_error(message.str());
         }
     }
-    apply(x.data);trueResidual<<<unsigned((n+255)/256),256,0,stream>>>(n,rhsDevice,ap.data,r.data);check(cudaGetLastError());
+    apply(x.data,true);trueResidual<<<unsigned((n+255)/256),256,0,stream>>>(n,rhsDevice,ap.data,r.data);check(cudaGetLastError());
     result.relativeResidual=b2>0?std::sqrt(dot(r.data,r.data)/b2):std::sqrt(dot(r.data,r.data));
     if(result.relativeResidual>tolerance||!std::isfinite(result.relativeResidual))throw std::runtime_error("Material PCG true residual rejected");
     if(residentVectors){

@@ -173,6 +173,24 @@
       "enable_env": "RADIA_PEEC_FIN_GPU_TEST"
     },
     {
+      "route": "lattice-fft-fp32-full",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.LatticeChargeGram with Precision=fp32",
+      "cpu_oracle": "radia.vim.ChargeGram native entry rows",
+      "pytest_node": "tests/test_hdiv_gpu_lattice_fp32.py::test_fp32_lattice_matches_cpu_action[full]",
+      "criterion": "FP32 full-box relative charge-action L2 <= 1e-4",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "lattice-fft-fp32-masked",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.LatticeChargeGram with Precision=fp32",
+      "cpu_oracle": "radia.vim.ChargeGram native entry rows",
+      "pytest_node": "tests/test_hdiv_gpu_lattice_fp32.py::test_fp32_lattice_matches_cpu_action[masked]",
+      "criterion": "FP32 masked-box relative charge-action L2 <= 1e-4",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
       "route": "lattice-fft",
       "module": "_hdiv_cuda",
       "entry": "hdiv_gpu.LatticeChargeGram",
@@ -261,6 +279,15 @@
       "entry": "hdiv_gpu.PreparedHDivNonlinear.Solve with reflection",
       "cpu_oracle": "radia.Solve",
       "excluded": "The released CPU Newton oracle could not complete the existing reflection case."
+    },
+    {
+      "route": "hdiv-lattice-newton-fp32-newton",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivNonlinear.Solve with lattice_byte_limit with Precision=fp32",
+      "cpu_oracle": "radia.vim CPU ACA demagnetization and material quadrature",
+      "pytest_node": "tests/test_hdiv_gpu_lattice_fp32.py::test_fp32_resident_lattice_newton_satisfies_cpu_aca_equation",
+      "criterion": "Relative M <= 1e-3 and CPU-assembled Newton true relative residual <= 2e-8",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     },
     {
       "route": "hdiv-lattice-newton",

@@ -256,6 +256,10 @@ namespace radia_hmatrix_cuda {
 struct ResidentChargeAction {
     virtual ~ResidentChargeAction()=default;
     virtual void add(const double* charges,double* gram,cudaStream_t stream)=0;
+    virtual void addCertified(const double* charges, double* gram, cudaStream_t stream)
+    {
+        add(charges, gram, stream);
+    }
     virtual std::size_t deviceBytes()const=0;
 };
 class Resident {
@@ -487,13 +491,16 @@ public:
         ownedBytes+=bytes+farBytes;
         setupPeakOwnedBytes=std::max(setupPeakOwnedBytes,ownedBytes);
     }
-    void applyDevice(const double* x,double* y){
+    void applyDevice(const double* x,double* y,bool certify=true){
         valid();
         if(replacementOnly){
             if(!dofs||!addedChargeAction)throw std::logic_error("Resident has no charge action");
             chargeMap.apply(x,state.data,stream);
             check(cudaMemsetAsync(compositeChargeOutput.data,0,n*sizeof(double),stream));
-            addedChargeAction->add(state.data,compositeChargeOutput.data,stream);
+            if (certify)
+                addedChargeAction->addCertified(state.data, compositeChargeOutput.data, stream);
+            else
+                addedChargeAction->add(state.data, compositeChargeOutput.data, stream);
             chargeTranspose.apply(compositeChargeOutput.data,y,stream);
             check(cudaGetLastError());
             return;
