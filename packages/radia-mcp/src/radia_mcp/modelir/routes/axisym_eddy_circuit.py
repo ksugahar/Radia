@@ -195,12 +195,16 @@ def _solve_prescribed_magnetostatic(request, handles):
     potential = solve_axi_magnetostatic(
         mesh, 1 / permeability, mesh.MaterialCF(current_values, default=0),
         magnet_values, order=options["order"], dirichlet="|".join(prepared["dirichlet_boundaries"]),
+        ring_currents=request.get("ring_currents"),
+        point_potentials=request.get("point_potentials"),
+        dof_constraints=request.get("dof_constraints"),
         diagnostics=diagnostics,
     )
     result = {
         "status": "solved", "operation": "magnetostatic",
         "true_relative_residual": diagnostics["relative_reduced_residual"],
         "field_state": potential.vec.FV().NumPy().tolist(),
+        "constraint_diagnostics": diagnostics,
     }
     if options["order"] == 1 and magnet_values:
         result["mean_magnetization_direction_flux_density_t"] = axi_vdof_magnet_bz_average(

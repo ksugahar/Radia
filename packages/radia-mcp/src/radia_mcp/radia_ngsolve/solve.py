@@ -4030,7 +4030,8 @@ def axisymmetric_constraint_residual_contract(
     projected_residual = np.asarray(
         reduction["prolongation"].T @ (assembled @ values - load)
     ).reshape(-1)
-    projected_load = np.asarray(reduction["prolongation"].T @ load).reshape(-1)
+    effective_load = load - assembled @ reduction["known"]
+    projected_load = np.asarray(reduction["prolongation"].T @ effective_load).reshape(-1)
     pair_errors = [
         abs(values[slave] - phase * values[master])
         for master, slave, phase in reduction["constraints"]
