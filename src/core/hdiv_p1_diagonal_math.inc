@@ -13,7 +13,7 @@ RADIA_P1_KERNEL inline bool NodesFixedByReflection(
     return true;
 }
 
-template<class TargetPoint, class SourcePoint, class SourceWeight>
+template<class Product = double, class TargetPoint, class SourcePoint, class SourceWeight>
 RADIA_P1_KERNEL inline double weightedLaplaceProduct(
     std::size_t targetCount, std::size_t sourceCount, const double* targetWeights,
     TargetPoint targetPoint, SourcePoint sourcePoint, SourceWeight sourceWeight)
@@ -25,10 +25,10 @@ RADIA_P1_KERNEL inline double weightedLaplaceProduct(
         double inner = 0.;
         for (std::size_t j = 0; j < sourceCount; ++j) {
             const auto& y = sourcePoint(j);
-            const double dx = x[0]-y[0], dy = x[1]-y[1], dz = x[2]-y[2];
-            const double distance = std::sqrt(dx*dx + dy*dy + dz*dz);
+            const Product dx = Product(x[0]-y[0]), dy = Product(x[1]-y[1]), dz = Product(x[2]-y[2]);
+            const Product distance = std::sqrt(dx*dx + dy*dy + dz*dz);
             if (distance < 1e-300) continue;
-            inner += sourceWeight(j) / distance;
+            inner += Product(sourceWeight(j)) / distance;
         }
         sum += targetWeights[i] * inner;
     }
@@ -195,7 +195,7 @@ template<int N> RADIA_P1_KERNEL inline void gradedRule(double (&x)[N],double (&w
         w[i]=weight*6*a*(1-a);w[N-1-i]=weight*6*b*(1-b);
     }
 }
-template<int N> RADIA_P1_KERNEL inline double pairEntryOrder(
+template<int N,class Product=double> RADIA_P1_KERNEL inline double pairEntryOrder(
         const radia_hdiv_python::P1ChargeSource& target,
         const radia_hdiv_python::P1ChargeSource& source){
     double x[N],w[N],edges[3][3]={};gradedRule<N>(x,w);
@@ -215,7 +215,10 @@ template<int N> RADIA_P1_KERNEL inline double pairEntryOrder(
             if(target.linear)mono+=target.gradient[k]*(point[k]-target.center[k]);
         }
         const double weight=w[i]*w[j]*(1-u)*(target.kind?1.:w[l]*(1-u)*(1-x[j]));
-        total+=weight*mono*potentialAt(source,point);
+        if constexpr(sizeof(Product)==sizeof(double))
+            total+=weight*mono*potentialAt(source,point);
+        else
+            total+=Product(weight*mono)*Product(potentialAt(source,point));
     }
     return total*measure*0.07957747154594766788;
 }
@@ -306,9 +309,9 @@ template<int NTri=24,int NTet=16> RADIA_P1_KERNEL inline bool pairBlock(
 // renumbered or reflected copies of one pair; N=16/24 keeps that mirror
 // discrepancy small while the rule stays smooth in the vertex positions.
 // Observed diagnostics, not an adopted tolerance.
-template<int NTri=24,int NTet=16> RADIA_P1_KERNEL inline double pairEntry(
+template<int NTri=24,int NTet=16,class Product=double> RADIA_P1_KERNEL inline double pairEntry(
         const radia_hdiv_python::P1ChargeSource& target,
         const radia_hdiv_python::P1ChargeSource& source){
-    return target.kind?pairEntryOrder<NTri>(target,source):pairEntryOrder<NTet>(target,source);
+    return target.kind?pairEntryOrder<NTri,Product>(target,source):pairEntryOrder<NTet,Product>(target,source);
 }
 }
