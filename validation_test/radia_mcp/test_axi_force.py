@@ -24,6 +24,7 @@ if _SRC not in sys.path:
     sys.path.insert(0, _SRC)
 
 import scipy.special as sp
+import ngsolve
 from ngsolve import Mesh
 from netgen.occ import OCCGeometry, MoveTo, WorkPlane, Glue, X, Y
 from radia_mcp.modelir import AxisymmetricCircuitStudy, ModelIR
@@ -68,7 +69,8 @@ def build_mesh():
 
 
 def main():
-    mesh = build_mesh()
+    with ngsolve.TaskManager():
+        mesh = build_mesh()
     area = W * W
     with TemporaryDirectory(prefix="modelir-loop-force-") as directory:
         vol = Path(directory) / "loops.vol"
@@ -88,7 +90,8 @@ def main():
         native = SolveModelIRNative(layer)
     mesh, B = native.handles["mesh"], native.handles["B"]
 
-    Fz = eggshell_force_axi(B, mesh, center=(A0, D), r_inner=0.15, r_outer=0.35)
+    with ngsolve.TaskManager():
+        Fz = eggshell_force_axi(B, mesh, center=(A0, D), r_inner=0.15, r_outer=0.35)
     Fz_ref = Fz_exact(A0, D, I1, I2)
     err = (Fz - Fz_ref) / abs(Fz_ref)
     print(f"  coaxial loops a0={A0} d={D}: F_z FEM={Fz:.6e} N  "

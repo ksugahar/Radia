@@ -19,6 +19,7 @@ _SRC = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src"))
 if _SRC not in sys.path:
     sys.path.insert(0, _SRC)
 
+import ngsolve
 from ngsolve import Mesh, Integrate, grad
 from ngsolve import x as r_cf
 from netgen.occ import OCCGeometry, MoveTo, WorkPlane, Glue, X, Y
@@ -51,7 +52,8 @@ def build_mesh(maxh_mag=0.05, maxh_air=0.5):
 
 
 def main():
-    mesh = build_mesh()
+    with ngsolve.TaskManager():
+        mesh = build_mesh()
     with TemporaryDirectory(prefix="modelir-magnetized-sphere-") as directory:
         vol = Path(directory) / "sphere.vol"
         mesh.ngmesh.Save(str(vol))
@@ -76,8 +78,9 @@ def main():
     B_z = grad(gfu)[0] + gfu / r_cf
 
     # volume-averaged B_z over the magnet (robust off-axis estimate)
-    vol = Integrate(r_cf, mesh, definedon=mesh.Materials("magnet"))
-    bz_avg = Integrate(r_cf * B_z, mesh, definedon=mesh.Materials("magnet")) / vol
+    with ngsolve.TaskManager():
+        vol = Integrate(r_cf, mesh, definedon=mesh.Materials("magnet"))
+        bz_avg = Integrate(r_cf * B_z, mesh, definedon=mesh.Materials("magnet")) / vol
     err = (bz_avg - B_IN_EXACT) / B_IN_EXACT
 
     print(f"  <B_z>_magnet = {bz_avg:.6f} T  exact {B_IN_EXACT:.6f}  err {100*err:+.3f}%")

@@ -76,6 +76,7 @@ def build_mesh(maxh_mag=0.4, maxh_near=2.0, maxh_far=50.0,
 
 
 def main():
+    import ngsolve
     import numpy as np
 
     if not os.path.exists(REF_MAT):
@@ -93,7 +94,8 @@ def main():
     from radia_mcp.modelir.solve import SolveModelIRNative
     from radia_mcp.modelir.usd_io import write_model
 
-    mesh = build_mesh()
+    with ngsolve.TaskManager():
+        mesh = build_mesh()
     with TemporaryDirectory(prefix="modelir-open-region-magnet-") as directory:
         vol = Path(directory) / "magnet.vol"
         mesh.ngmesh.Save(str(vol))
@@ -116,8 +118,9 @@ def main():
     # Sample B_z at the reference points (r = 7, z in [-50, 50]); off-axis so the
     # H1Henrotte gradient is reliable.
     B_ng = np.empty_like(B_ref)
-    for i, z in enumerate(Z):
-        B_ng[i] = B_z(mesh(R_SAMPLE, float(z)))
+    with ngsolve.TaskManager():
+        for i, z in enumerate(Z):
+            B_ng[i] = B_z(mesh(R_SAMPLE, float(z)))
 
     peak = np.max(np.abs(B_ref))
     dev = np.abs(B_ng - B_ref)
