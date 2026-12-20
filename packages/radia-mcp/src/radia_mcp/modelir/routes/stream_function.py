@@ -77,7 +77,7 @@ def extract_contours(u, v, potential, level, *, period=None, labels=None):
     return contours
 
 
-def single_stroke(contours, cut_coordinate, *, period=None):
+def single_stroke(contours, cut_coordinate, *, period=None, gap=0.0):
     """Order oriented loops at a fixed cut and join the open ends with rungs."""
     opened = []
     for contour in contours:
@@ -89,11 +89,26 @@ def single_stroke(contours, cut_coordinate, *, period=None):
         if period is not None:
             distance = (distance + period / 2) % period - period / 2
         start = int(np.argmin(np.abs(distance)))
-        opened.append(np.roll(loop, -start, axis=0))
+        path = np.roll(loop, -start, axis=0)
+        if gap:
+            path = np.vstack((path, path[0]))
+            if period is not None:
+                path[:, 0] = np.unwrap(path[:, 0], period=period)
+            length = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
+            for trim in np.arange(gap / 2, length[-1] / 2, gap / 8):
+                sample = np.r_[trim, length[(length > trim) & (length < length[-1] - trim)],
+                               length[-1] - trim]
+                cut = np.column_stack([np.interp(sample, length, axis) for axis in path.T])
+                if np.linalg.norm(cut[-1] - cut[0]) >= gap:
+                    path = cut
+                    break
+            else:
+                raise WindingFailure("Contour cannot accommodate a gap-wide cut")
+        opened.append(path)
     if not opened:
         raise ValueError("Single stroke requires at least one contour")
-    opened.sort(key=lambda path: path[0, 1])
-    return np.concatenate(opened)
+    opened.sort(key=lambda path: np.linalg.norm(np.diff(path, axis=0), axis=1).sum(), reverse=True)
+    return _join_chart_paths(opened, period, gap)
 
 
 def _lobe_labels(grid, periodic):
@@ -131,7 +146,32 @@ def _half_step_levels(grid, turns):
     return levels, current
 
 
-def _chain_lobes(tagged, cut, period, mapping):
+def _join_chart_paths(paths, period, gap):
+    joined = [paths[0]]
+    for path in paths[1:]:
+        path = path.copy()
+        start = joined[-1][-1]
+        if period is not None:
+            path[:, 0] += period * round((start[0] - path[0, 0]) / period)
+        if gap:
+            samples = max(2, int(np.ceil(4 * np.linalg.norm(path[0] - start) / gap)))
+            joined.append(np.linspace(start, path[0], samples)[1:-1])
+        joined.append(path)
+    return np.concatenate(joined)
+
+
+def _require_turn_count(count, limit, failures):
+    if count < limit / 2:
+        raise WindingFailure(f"Turn count {count} is below half of N_gap {limit:.9g}: {failures}")
+
+
+def _check_chart_spacing(u, v, period, gap):
+    steps = np.diff(np.r_[u, u[0] + period]) if period is not None else np.diff(u)
+    if max(steps.max(), np.diff(v).max()) > gap / 2 * (1 + 1e-12):
+        raise ValueError("Surface grid spacing must be at most half the conductor gap")
+
+
+def _chain_lobes(tagged, cut, period, mapping, *, gap=0.0):
     lobes = {}
     for label, loop in tagged:
         if label == 0:
@@ -139,8 +179,8 @@ def _chain_lobes(tagged, cut, period, mapping):
         lobes.setdefault(label, []).append(loop)
     # Preserve the marching-squares orientation in each lobe. The connection
     # runs from the exit of one lobe to the entry of the next.
-    return np.concatenate([mapping(single_stroke(loops, cut, period=period))
-                           for loops in lobes.values()])
+    return mapping(_join_chart_paths([single_stroke(loops, cut, period=period, gap=gap)
+                                      for loops in lobes.values()], period, gap))
 
 
 def _check_strength(stage, value, limit):
@@ -195,6 +235,15 @@ def solve_stream_function(problem):
     gap, jmax = problem.conductor_gap, problem.jmax
     if not np.isfinite([gap, jmax]).all() or min(gap, jmax) <= 0:
         raise ValueError("Conductor gap and Jmax must be positive")
+    fine_u, fine_v = u, v
+    stride = int(spec.get("basis_stride", 1))
+    if stride < 1:
+        raise ValueError("basis_stride must be positive")
+    _check_chart_spacing(fine_u, fine_v, period, gap)
+    if stride != 1:
+        if period is not None or (len(u) - 1) % stride or (len(v) - 1) % stride:
+            raise ValueError("A coarsened basis requires a complete nonperiodic chart")
+        u, v = fine_u[::stride], fine_v[::stride]
     design = np.asarray(target["points"], dtype=float)
     evaluation = np.asarray(problem.evaluation_points, dtype=float)
     if any(points.ndim != 2 or points.shape[1] != 3 or not np.isfinite(points).all()
@@ -235,6 +284,8 @@ def solve_stream_function(problem):
     c, d = base.U * base.S, base.V
     k = target.get("K")
     tolerance = float(target["relative_tolerance"])
+    if not np.isfinite(tolerance) or tolerance <= 0:
+        raise ValueError("A positive finite relative_tolerance is required")
     metrics = []
 
     def regularize(weights):
@@ -267,20 +318,36 @@ def solve_stream_function(problem):
     turns = int(np.floor(reweighted_bound["N_gap"]))
     if turns < 1:
         raise ValueError("The conductor gap leaves no feasible turns")
-    leads = [np.asarray(lead, dtype=float) for lead in problem.leads]
+    leads = []
+    for lead in problem.leads:
+        coordinates = np.asarray(lead, dtype=float)
+        if coordinates.ndim != 2 or len(coordinates) < 2 or coordinates.shape[1] not in (2, 3):
+            raise ValueError("A lead needs at least two chart or spatial points")
+        if coordinates.shape[1] == 2:
+            if period is not None:
+                coordinates[:, 0] = np.unwrap(coordinates[:, 0], period=period)
+            coordinates = mapping(_join_chart_paths(
+                [coordinates[i:i + 1] for i in range(len(coordinates))], period, gap
+            ))
+        leads.append(coordinates)
     gap_leads = [Resample(lead, h=gap / 2, minimum=7) for lead in leads]
 
     def wind(potential, n_turns):
         grid = basis @ potential
         if density(potential).max() > jmax:
             raise WindingFailure(f"Surface current density {density(potential).max():.9g} A/m exceeds Jmax {jmax:.9g} A/m")
+        if stride != 1:
+            along_u = np.stack([np.interp(fine_u, u, row) for row in grid.T], axis=1)
+            grid = np.stack([np.interp(fine_v, v, row) for row in along_u])
         levels, current = _half_step_levels(grid, n_turns)
+        if current > jmax * gap:
+            raise WindingFailure(f'Turn current {current:.9g} A exceeds Jmax times gap {jmax * gap:.9g} A')
         labels = _lobe_labels(grid, period is not None)
         tagged = [item for level in levels
-                  for item in extract_contours(u, v, grid, level, period=period, labels=labels)]
+                  for item in extract_contours(fine_u, fine_v, grid, level, period=period, labels=labels)]
         if not tagged:
             raise WindingFailure("The chosen contour levels produce no closed loops")
-        chain = _chain_lobes(tagged, float(spec.get("cut_coordinate", u[0])), period, mapping)
+        chain = _chain_lobes(tagged, float(spec.get("cut_coordinate", u[0])), period, mapping, gap=gap)
         chain = Resample(chain, h=gap / 4)
         if problem.bend_radius is not None:
             chain = SmoothOpen(chain, radius=problem.bend_radius, h=gap / 4)
@@ -294,23 +361,25 @@ def solve_stream_function(problem):
                 outgoing = np.allclose(start, ends[1], atol=gap / 4, rtol=0)
                 if not (incoming or outgoing):
                     raise WindingFailure("Lead must enter the chain start or leave its end")
-        if WindingGap([chain], leads=gap_leads, separation=2 * gap, cap=1000 * gap) < 1000 * gap:
-            raise WindingFailure("The connected winding or leads violate the conductor gap")
+        measured_gap = WindingGap([chain], leads=gap_leads, separation=2 * gap, cap=1000 * gap)
+        if measured_gap < 1000 * gap:
+            raise WindingFailure(f"Connected winding or lead gap {measured_gap:.9g} mm is below {1000 * gap:.9g} mm")
         return [mapping(loop) for _, loop in tagged], chain, current
 
     def wound_field(winding):
         return _field([winding[1], *leads], winding[2], design, "b") @ component
 
-    last_failure = None
+    failures = {}
     for base_turns in range(turns, 0, -1):
         try:
             initial = wind(psi, base_turns)
         except WindingFailure as error:
-            last_failure = error
+            failures[base_turns] = str(error)
             continue
         break
     else:
-        raise WindingFailure(f"No connected winding satisfies the manufacturing constraints: {last_failure}")
+        raise WindingFailure(f"No connected winding satisfies the manufacturing constraints: {failures}")
+    _require_turn_count(base_turns, reweighted_bound["N_gap"], failures)
     history = optimization["history"]
     reg = history[chosen]["reg"]
     alpha = history[chosen]["alpha"]
@@ -327,7 +396,8 @@ def solve_stream_function(problem):
         for n_turns in range(base_turns + 1, base_turns + 5):
             try:
                 winding = wind(row["psi"], n_turns)
-            except WindingFailure:
+            except WindingFailure as error:
+                failures.setdefault(n_turns, str(error))
                 continue
             candidates.append((n_turns, {**row, "winding": winding}))
     scale = float(coordinate @ coordinate)
@@ -343,9 +413,13 @@ def solve_stream_function(problem):
         winding = row["winding"]
         value = strength(wound_field(winding)) / winding[2]
         _check_strength("Corrected", value, limit)
-        strengths.append((value, count, row))
+        error = GainCorrectedMaxError(wound_field(winding), desired)
+        if error <= tolerance:
+            strengths.append((value, count, row))
+        else:
+            failures.setdefault(count, f"Design-point error {error:.9g} exceeds {tolerance:.9g}")
     if not strengths:
-        raise WindingFailure("No corrected winding was produced")
+        raise WindingFailure(f"No corrected winding meets design-point tolerance {tolerance:.9g}: {failures}")
     stroke_per_amp, corrected_turns, best = max(strengths, key=lambda candidate: candidate[0])
     chain, current = best["winding"][1:]
     continuous = limit * current
@@ -363,6 +437,11 @@ def solve_stream_function(problem):
         "strength": {"continuous": continuous, "contouring": contour_strength,
                      "corrected": stroke_strength, "contouring_ratio": contour_strength / continuous,
                      "corrected_ratio": stroke_strength / continuous},
+        "turns_used": corrected_turns,
+        "N_gap": reweighted_bound["N_gap"],
+        "turn_failures": {str(count): reason for count, reason in failures.items() if count > corrected_turns},
+        "contoured_evaluation_error": GainCorrectedMaxError(
+            _field(initial[0], initial[2], evaluation, "b") @ component, evaluation_target),
         "evaluation_error": GainCorrectedMaxError(b_field @ component, evaluation_target),
         "current_potential": (basis @ best["psi"]).tolist(),
         "contours": [loop.tolist() for loop in initial[0]],

@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from radia_mcp.modelir.routes.stream_function import (
-    _chain_lobes, _check_strength, _half_step_levels, _lobe_labels, extract_contours, single_stroke,
+    _check_chart_spacing, _require_turn_count, _chain_lobes, _check_strength, _half_step_levels, _lobe_labels, extract_contours, single_stroke,
 )
 from radia_mcp.streamfunction.coil_design import WindingFailure, WindingGap
 
@@ -48,19 +48,19 @@ def test_cylindrical_gradient_stage_ordering(tmp_path):
     from radia_mcp.modelir.solve import SolveModelIR
     from radia_mcp.modelir.usd_io import write_model
 
-    axis = np.linspace(-0.08, 0.08, 11).tolist()
+    axis = np.linspace(-0.08, 0.08, 65).tolist()
     x = np.linspace(-0.03, 0.03, 9).tolist()
     evaluation = [[xp, 0.004, 0.036] for xp in x]
     problem = DesignProblem(
         winding_surface={"kind": "cylinder", "u": axis, "v": axis,
-                         "origin": [-0.105, 0, 0], "radius": 0.1},
+                         "origin": [-0.105, 0, 0], "radius": 0.1, "basis_stride": 4},
         target_field={
             "points": [[xp, y, 0.035] for xp in x for y in (-0.01, 0.01)],
             "gradient_direction": [1, 0, 0], "field_direction": [0, 1, 0],
-            "gradient_strength": 0.0004, "relative_tolerance": 0.12, "correction_steps": 10,
+            "gradient_strength": 0.01, "relative_tolerance": 0.12, "correction_steps": 10,
         },
-        conductor_gap=0.002,
-        jmax=1000,
+        conductor_gap=0.005,
+        jmax=40000,
         evaluation_points=evaluation,
     )
     path = tmp_path / "design.usda"
@@ -71,7 +71,8 @@ def test_cylindrical_gradient_stage_ordering(tmp_path):
     assert 0 < stages["contouring"] < stages["corrected"] <= stages["continuous"]
     assert design["reproducibility"]["evaluation_points"] == len(evaluation)
     assert design["reproducibility"]["design_points"] == 2 * len(evaluation)
-    assert np.isfinite(design["evaluation_error"])
+    assert design["turns_used"] >= np.floor(design["N_gap"]) - 1
+    assert design["evaluation_error"] < design["contoured_evaluation_error"]
 
     write_model(path, ModelIR(
         "Returned winding",
@@ -118,3 +119,26 @@ def test_strength_gate_rejects_inflated_value():
     with pytest.raises(WindingFailure, match="1.1.*1") as caught:
         _check_strength("Corrected", 1.1, 1.0)
     assert _error_message(caught.value)[0] == "radia:execution:failed"
+
+def test_one_turn_mutation_is_rejected():
+    _require_turn_count(7, 8.2, {})
+    with pytest.raises(WindingFailure, match="Turn count 1.*N_gap"):
+        _require_turn_count(1, 8.2, {8: "gap"})
+
+
+def test_coarse_contouring_grid_is_rejected():
+    axis = np.array([0.0, 0.005, 0.010])
+    _check_chart_spacing(axis, axis, None, 0.010)
+    with pytest.raises(ValueError, match="grid spacing"):
+        _check_chart_spacing(axis, axis, None, 0.005)
+
+
+def test_gap_wide_cut_keeps_seven_nested_turns():
+    gap = 0.005
+    angle = np.linspace(0, 2 * np.pi, 513)
+    loops = [radius * np.column_stack((np.cos(angle), np.sin(angle)))
+             for radius in np.linspace(0.025, 0.067, 7)]
+    chart = single_stroke(loops, cut_coordinate=-0.08, gap=gap)
+    chain = np.column_stack((chart, np.zeros(len(chart))))
+    _require_turn_count(len(loops), 8, {})
+    assert WindingGap([chain], separation=2 * gap) >= 1000 * gap
