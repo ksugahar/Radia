@@ -83,6 +83,60 @@
       "enable_env": "RADIA_FEM_NATIVE_TEST_DIR"
     },
     {
+      "route": "hdiv-fp32-pair-products",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
+      "cpu_oracle": "radia._radia_pybind._ChargeGramHMatrix + NGSolve mass",
+      "pytest_node": "tests/test_hdiv_gpu_linear_material.py::test_fp32_pair_products_match_cpu_linear_magnetization[aca]",
+      "criterion": "linear M <= 1e-4 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-fp32-mixed-pair-products",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
+      "cpu_oracle": "radia.vim._vim._build_charge_gram_mixed",
+      "pytest_node": "tests/test_hdiv_gpu_mixed_device.py::test_fp32_tetrahedral_subpairs_match_cpu_mixed_magnetization",
+      "criterion": "linear M <= 1e-4 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-fp32-mapped-pair-products",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
+      "cpu_oracle": "radia._radia_pybind._ChargeGramHMatrix + NGSolve mapped mass",
+      "pytest_node": "tests/test_hdiv_gpu_curved_device.py::test_fp32_pair_products_match_cpu_mapped_sphere",
+      "criterion": "linear M <= 1e-4 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-fp32-thin-sector-pair-products",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
+      "cpu_oracle": "radia.Solve and radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_images_tet_device.py::test_fp32_sector_pair_products_match_cpu_m_and_b[thin-False]",
+      "criterion": "linear M <= 1e-4 and B <= 1e-5 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-fp32-nonlinear-sector-pair-products",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivNonlinear.Solve",
+      "cpu_oracle": "radia.Solve and radia.Field",
+      "pytest_node": "tests/test_hdiv_gpu_images_tet_device.py::test_fp32_sector_pair_products_match_cpu_m_and_b[sector2-True]",
+      "criterion": "nonlinear M <= 1e-3 and B <= 1e-5 relative",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-fp32-pair-precision-counts",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.GetStatistics",
+      "cpu_oracle": "tetrahedral charge geometry",
+      "pytest_node": "packages/radia-gpu/tests/test_hdiv_pair_precision.py::test_pair_precision_counts_describe_materialized_tet_products",
+      "criterion": "positive FP32 tetrahedral count and zero FP64 HEX/mixed count",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
       "route": "hdiv-flat-dense",
       "module": "_hdiv_cuda",
       "entry": "hdiv_gpu.PreparedHDivLinear.Solve",

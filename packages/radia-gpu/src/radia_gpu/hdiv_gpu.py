@@ -188,6 +188,10 @@ class PreparedHDivNonlinear:
       allocated. ACA leaf_size <= 4096 and max_rank <= 1024;
     - Python material tables are read through borrowed contiguous arrays and uploaded in
       bounded chunks. The charge-map binding retains its snapshot checks.
+
+    For the dense/ACA Gram route, ``Precision="fp32"`` selects FP32 products
+    with FP64 accumulation for direct touching and near tetrahedral pairs.
+    The default is ``"fp64"``.
     """
 
     @classmethod
@@ -205,7 +209,10 @@ class PreparedHDivNonlinear:
             raise ValueError("HDiv order must be 1 or 2")
         curve_order = _checked_curve_order(curve_order, order)
         aca = _nonlinear_gram_parameters(gram_aca, lattice_byte_limit)
-        _validate_lattice_precision(Precision, lattice_byte_limit)
+        if lattice_byte_limit is not None:
+            _validate_lattice_precision(Precision, lattice_byte_limit)
+        else:
+            _validate_pair_precision(Precision)
         with _checked_mesh_snapshot(mesh_path, label_contract, mesh_check_receipt,
                                     mesh_check_receipt_sha256, mesh_check_provenance) as (snapshot, mesh_hash, contract_hash):
             import numpy as np
@@ -235,7 +242,10 @@ class PreparedHDivNonlinear:
             raise ValueError("HDiv order must be 1 or 2")
         curve_order = _checked_curve_order(curve_order, order)
         aca = _nonlinear_gram_parameters(gram_aca, lattice_byte_limit)
-        _validate_lattice_precision(Precision, lattice_byte_limit)
+        if lattice_byte_limit is not None:
+            _validate_lattice_precision(Precision, lattice_byte_limit)
+        else:
+            _validate_pair_precision(Precision)
         with _checked_mesh_snapshot(mesh_path, label_contract, mesh_check_receipt,
                                     mesh_check_receipt_sha256, mesh_check_provenance) as (snapshot, mesh_hash, contract_hash):
             self.mesh_sha256 = mesh_hash
@@ -270,6 +280,7 @@ class PreparedHDivNonlinear:
                 path, order, _hdiv_cuda, aca=aca,
                 compression="dense" if lattice_byte_limit is not None else _GRAM_COMPRESSION,
                 curve_order=curve_order, images=images, q2_deformation=q2_deformation,
+                precision=precision if lattice_byte_limit is None else "fp64",
             )
             self._gram_arguments = setup["charge_gram"]
             self.family = setup["family"]
@@ -459,18 +470,21 @@ class PreparedHDivLinear:
     the inverse-BH law, plus conforming RT0 (``order=0``) and an explicit
     exact ``gram_compression="dense"``. RT0 is affine TET only. ``inv_chi`` is
     per solve, so one prepared operator serves several susceptibilities.
+    ``Precision="fp32"`` selects FP32 products with FP64 accumulation for
+    direct touching and near tetrahedral pairs. The default is ``"fp64"``.
     """
 
     def __init__(self, mesh_path, *, backend, label_contract, mesh_check_receipt,
                  mesh_check_receipt_sha256, mesh_check_provenance, order=1, gram_aca=None,
                  gram_compression="aca", curve_order=1, image=None, image_cyclic=None,
-                 image_cyclic_alternating=False, cyclic_periodic_boundaries=(), q2_deformation=None):
+                 image_cyclic_alternating=False, cyclic_periodic_boundaries=(), q2_deformation=None, Precision="fp64"):
         if backend != "gpu":
             raise ValueError("This workflow requires explicit backend='gpu'; CPU uses radia.vim")
         if isinstance(order, bool) or order not in (0, 1, 2):
             raise ValueError("HDiv linear order must be 0 (RT0), 1 or 2")
         curve_order = _checked_curve_order(curve_order, order)
         aca = _checked_gram_compression(gram_compression, gram_aca)
+        _validate_pair_precision(Precision)
         import numpy as np
         from .gpu import _native
         _hdiv_cuda = _native("_hdiv_cuda")
@@ -488,7 +502,7 @@ class PreparedHDivLinear:
             try:
                 setup = _prepare_device_components(path, order, _hdiv_cuda, aca=aca, compression=gram_compression,
                                                    curve_order=curve_order, q2_deformation=q2_deformation,
-                                                   images=_DeviceImages(image, image_cyclic, image_cyclic_alternating,
+                                                   precision=Precision, images=_DeviceImages(image, image_cyclic, image_cyclic_alternating,
                                                                         cyclic_periodic_boundaries))
                 self._gram_arguments = setup["charge_gram"]
                 self.family = setup["family"]
@@ -946,6 +960,12 @@ def _checked_device_assembly(assembly, arguments):
         raise RuntimeError("HDiv ACA Gram counters rejected: %r" % (counters,))
     assembly["charge_budget"] = _checked_charge_budget(assembly.get("charge_budget"), arguments["compression"])
     expected = _expected_device_ledger(arguments)
+    if arguments.get("fp32_pairs"):
+        expected["pair_precision_counts", "D2H"] = 16
+        pairs = assembly.get("pair_precision_counts")
+        if (not isinstance(pairs, dict) or set(pairs) != {"fp32_tet_pairs", "fp64_hex_mixed_pairs"}
+                or not all(type(value) is int and value >= 0 for value in pairs.values())):
+            raise RuntimeError("HDiv pair precision counts rejected: %r" % (pairs,))
     optional = (set(_ACA_OPTIONAL_ROWS) if arguments["compression"] == "aca"
                 else set(_ACA_OPTIONAL_ROWS + _HCA_OPTIONAL_ROWS) if arguments["compression"] == _GRAM_EXPANSION else set())
     seen = {}
@@ -1272,7 +1292,7 @@ def _EMPTY_CHARGE_TABLES():
 
 
 def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_COMPRESSION, curve_order=1, images=None,
-                               q2_deformation=None):
+                               q2_deformation=None, precision="fp64"):
     """FE operators plus the primitive device-Gram payload; no CPU Gram or H-matrix.
 
     ``curve_order=2`` requires a ``.vol`` stored at geometry order 2 (a Cubit
@@ -1297,6 +1317,7 @@ def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_CO
     with the caller's Curve(2) + SetDeformation; its lattices replace the
     staged ones and sources and mean field refer to the deformed mesh.
     """
+    _validate_pair_precision(precision)
     import ngsolve as ng
     from radia.mesh_curve import LoadNetgenVolumeMesh
     from radia.vim._vim import (_prepare_gpu_charge_inputs, _require_curve_order, _prepare_gpu_curved_charge_inputs,
@@ -1307,6 +1328,11 @@ def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_CO
     curve_order = _checked_curve_order(curve_order, order)
     mesh = LoadNetgenVolumeMesh(path)
     family = _mesh_family(mesh, curve_order, order)
+    if precision == "fp32":
+        has_tets = family in ("affine-tet", "curved-tet") or (
+            family == "mixed" and any(element.type == ng.TET for element in mesh.Elements()))
+        if not has_tets or compression not in ("dense", "aca"):
+            raise ValueError("FP32 pair products require tetrahedral touching/near blocks in a dense or ACA Gram")
     image_terms = None if images is None else images.checked_terms(mesh, order, family)
     periodic = () if images is None else images.periodic
     if q2_deformation is not None and (family != _HEX or curve_order != 2):
@@ -1333,6 +1359,8 @@ def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_CO
         _, inputs = _prepare_gpu_charge_inputs(fes, backend="gpu")
     tables, geometry = _device_charge_tables(path, fes, native, staged_curve, family, periodic)
     arguments = _device_gram_arguments(tables, inputs, geometry, aca, compression, image_terms)
+    if precision == "fp32":
+        arguments["fp32_pairs"] = True
     if periodic:
         arguments.update(cell_dofs=numbering[arguments["cell_dofs"]], face_dofs=numbering[arguments["face_dofs"]],
                          periodic_trace=True)
@@ -1644,7 +1672,7 @@ def PrepareHDivDeviceSetup(mesh_path, *, backend, label_contract, mesh_check_rec
         from .gpu import _native
         native = _native("_hdiv_cuda")
         setup = _prepare_device_components(path, order, native, aca=aca, compression=gram_compression,
-                                           curve_order=curve_order)
+                                           curve_order=curve_order, precision="fp64")
     return dict(schema="radia.hdiv-device-setup.v1", backend="gpu", family=setup["family"], order=order,
                 dofs=setup["dofs"], mesh_sha256=mesh_hash, label_contract_sha256=contract_hash,
                 evaluation_tables=setup["evaluation_tables"], charge_gram=setup["charge_gram"],
@@ -1679,6 +1707,11 @@ def _checked_lattice_assembly(assembly, arguments, lattice_transfers):
     if observed != expected:
         raise RuntimeError("Resident lattice FFT reported unexpected device transfers")
     return assembly
+
+
+def _validate_pair_precision(precision):
+    if precision not in ("fp64", "fp32"):
+        raise ValueError("Precision must be 'fp64' or 'fp32'")
 
 
 def _validate_lattice_precision(precision, byte_limit):

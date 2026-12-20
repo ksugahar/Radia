@@ -628,3 +628,10 @@ def test_worktree_eol_repair_refuses_to_discard_an_edit(tmp_path):
         guard.main(['--root', str(tmp_path), '--worktree', '--repair'])
     assert (tmp_path / 'fixture.txt').read_bytes() == b'unsaved edit\r\n'
     assert (tmp_path / 'drift.txt').read_bytes() == b'same\r\n'
+
+def test_hdiv_pair_precision_policy_is_identical_in_both_root_files():
+    for name in ("AGENTS.md", "CLAUDE.md"):
+        policy = (ROOT / name).read_text(encoding="utf-8")
+        assert 'opt-in FP32 touching/near pair products with FP64 accumulation (`Precision="fp32"`)' in policy
+        assert "far ACA entries and near images stay FP64" in policy
+        assert "linear M <= 1e-4, nonlinear M <= 1e-3, B <= 1e-5 relative" in policy

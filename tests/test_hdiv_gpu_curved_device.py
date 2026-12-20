@@ -203,3 +203,35 @@ def test_native_staging_refuses_a_stored_order_below_the_request(ball, saved_bal
     for path in (ball, saved_ball):
         staging = cuda._MaterialStagingContext(str(path), 1, 2)
         assert staging.flat_tables()["dofs"] > 0
+
+
+def test_fp32_pair_products_match_cpu_mapped_sphere(saved_ball, request, cuda):
+    import json
+
+    setup, mapping, inputs, mass_matrix = _case(saved_ball, 1, cuda, "aca")
+    gram = _cpu_gram(inputs)
+    dofs = setup["dofs"]
+    columns = [
+        mapping.T @ np.asarray(gram.ApplySymmetric(np.ascontiguousarray(mapping[:, k].toarray().ravel())))
+        for k in range(dofs)
+    ]
+    rhs = np.ascontiguousarray(setup["rhs_operator"] @ np.array([0., 0., 1e5]))
+    expected = np.linalg.solve(np.column_stack(columns) + INV_CHI * mass_matrix.toarray(), rhs)
+    mass = cuda._ResidentMass.from_flat_tables(**setup["evaluation_tables"], dofs=dofs, backend="gpu")
+    try:
+        operator = cuda._ResidentHDiv.from_flat_charges(
+            **setup["charge_gram"], dofs=dofs, backend="gpu", fp32_pairs=True)
+        try:
+            actual = operator.solve_linear(mass, rhs, INV_CHI, 1e-11, 4000, "mass-diagonal")["x"]
+        finally:
+            operator.close()
+    finally:
+        mass.close()
+
+    mean = setup["mean_operator"]
+    relative = float(np.linalg.norm(mean @ (actual - expected)) / np.linalg.norm(mean @ expected))
+    limit = 1e-4
+    assert relative <= limit, f"FP32 mapped sphere linear M relative error {relative:.9g}, limit {limit:.9g}"
+    request.node.user_properties.append(("agreement_comparisons", json.dumps([
+        {"quantity": "linear_M", "relative": relative, "limit": limit},
+    ])))

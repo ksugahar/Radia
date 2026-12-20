@@ -100,7 +100,7 @@ std::shared_ptr<DeviceOperator> constructFlat(Array<double> cells,Array<double> 
     const std::string& family,py::object cellNumbers,py::object faceNumbers,py::object curveGl,py::object curveGw,
     py::object cellMassRule,py::object faceMassRule,py::object hexRules,py::object hexBands,py::object hostTypes,py::object mixedCharges,
     py::object imageMasks,py::object imageSigns,py::object imageRotations,bool periodicTrace,py::object pointFmm,py::object acaPartition,
-    std::shared_ptr<LatticeChargeOperator> lattice) {
+    std::shared_ptr<LatticeChargeOperator> lattice, bool fp32Pairs) {
     if(backend!="gpu")throw py::value_error("The device charge Gram requires explicit backend='gpu'");
     if(compression!="dense"&&compression!="aca"&&compression!="hca"&&compression!="fmm")
         throw py::value_error("compression must be explicit dense, aca, hca or experimental fmm");
@@ -135,6 +135,9 @@ std::shared_ptr<DeviceOperator> constructFlat(Array<double> cells,Array<double> 
     FlatInput input{snapshot(cells,bytes),snapshot(faces,bytes),flat(tet),flat(tri),flat(tetLow),flat(triLow),
         integers(host),integers(kind),integers(expo),farFactor,compression};
     input.family=family;
+    if(fp32Pairs&&(family=="hex"||lattice||compression=="fmm"||compression=="hca"))
+        throw py::value_error("FP32 pair products require tetrahedral touching/near blocks in a dense or ACA Gram");
+    input.fp32Pairs=fp32Pairs;
     auto typed=[](const py::object& value,const char* what,auto tag){using T=decltype(tag);
         if(!py::isinstance<Array<T>>(value))throw py::value_error(std::string(what)+" requires a contiguous array of the declared dtype");
         return py::cast<Array<T>>(value);};
@@ -460,11 +463,14 @@ PYBIND11_MODULE(_hdiv_cuda,m) {
            py::arg("curve_gl")=py::none(),py::arg("curve_gw")=py::none(),py::arg("cell_mass_rule")=py::none(),
            py::arg("face_mass_rule")=py::none(),py::arg("hex_rules")=py::none(),py::arg("hex_bands")=py::none(),
            py::arg("host_types")=py::none(),py::arg("mixed_charges")=py::none(),
-           py::arg("image_masks")=py::none(),py::arg("image_signs")=py::none(),py::arg("image_rotations")=py::none(),py::arg("periodic_trace")=false,py::arg("point_fmm")=py::none(),py::arg("aca_partition")=py::none(),py::arg("lattice")=nullptr,
+           py::arg("image_masks")=py::none(),py::arg("image_signs")=py::none(),py::arg("image_rotations")=py::none(),py::arg("periodic_trace")=false,py::arg("point_fmm")=py::none(),py::arg("aca_partition")=py::none(),py::arg("lattice")=nullptr,py::arg("fp32_pairs")=false,
            "Generate the flat-TET BDM1/BDM2 charge Gram (explicit 'dense' block or device 'aca' leaves), B and B^T on the device; only geometry, monomials, rules, NGSolve tables and the geometric partition cross.")
       .def("assembly",[](DeviceOperator& self){Assembly a;{py::gil_scoped_release release;a=self.assembly();}
           py::dict d;d["route"]=a.route;d["charges"]=a.charges;d["setup_peak_device_bytes"]=a.setupBytes;
-          d["kernel_launches"]=a.launches;d["compression"]=a.compression;py::dict counters;
+          d["kernel_launches"]=a.launches;d["compression"]=a.compression;
+          if(a.reportsPairCounts){py::dict pairs;pairs["fp32_tet_pairs"]=a.pairCounts[0];
+              pairs["fp64_hex_mixed_pairs"]=a.pairCounts[1];d["pair_precision_counts"]=pairs;}
+          py::dict counters;
           for(const auto& c:a.counters)counters[py::str(c.first)]=c.second;d["hmatrix"]=counters;py::list ledger;
           if(a.budget.empty())d["charge_budget"]=py::none();
           else{py::dict terms;std::size_t total=0,top=0;std::string limiting;

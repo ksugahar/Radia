@@ -315,3 +315,34 @@ def test_mixed_device_refuses_unsupported_requests(meshes, cuda):
         hdiv_gpu._prepare_device_components(meshes["transition"], 3, cuda, aca=ACA, compression="aca")
     with pytest.raises(NotImplementedError, match="order 1 or 2 on straight geometry"):
         hdiv_gpu._prepare_device_components(meshes["transition"], 1, cuda, aca=ACA, compression="aca", curve_order=2)
+
+
+def test_fp32_tetrahedral_subpairs_match_cpu_mixed_magnetization(meshes, request, cuda):
+    mesh = meshes["transition"]
+    setup, mapping, gram = _case(mesh, 1, cuda, "aca")
+    dofs = setup["dofs"]
+    mass_matrix = _material_mass(mesh, 1, cuda)
+    dense_gram = _dense(gram, mapping.shape[0])
+    reference_matrix = mapping.T @ (dense_gram @ mapping.toarray()) + INV_CHI * mass_matrix.toarray()
+    rhs = np.ascontiguousarray(setup["rhs_operator"] @ np.array([0., 0., 1e5]))
+    reference = np.linalg.solve(reference_matrix, rhs)
+    mass = cuda._ResidentMass.from_flat_tables(**setup["evaluation_tables"], dofs=dofs, backend="gpu")
+    try:
+        operator = cuda._ResidentHDiv.from_flat_charges(
+            **setup["charge_gram"], dofs=dofs, backend="gpu", fp32_pairs=True)
+        try:
+            actual = operator.solve_linear(mass, rhs, INV_CHI, 1e-11, 2000, "mass-diagonal")["x"]
+        finally:
+            operator.close()
+    finally:
+        mass.close()
+
+    mean = setup["mean_operator"]
+    expected_mean = mean @ reference
+    relative = float(np.linalg.norm(mean @ actual - expected_mean) / np.linalg.norm(expected_mean))
+    limit = 1e-4
+    assert relative <= limit, f"FP32 mixed linear M relative error {relative:.9g}, limit {limit:.9g}"
+    import json
+    request.node.user_properties.append(("agreement_comparisons", json.dumps([
+        {"quantity": "linear_M", "relative": relative, "limit": limit},
+    ])))

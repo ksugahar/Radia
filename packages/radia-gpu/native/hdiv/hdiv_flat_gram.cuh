@@ -66,6 +66,7 @@ struct FlatBlock {
     HostVector<FlatRulePoint> tet{HostFaultAllocator<FlatRulePoint>("flat.tet")},tri{HostFaultAllocator<FlatRulePoint>("flat.tri")},
         tetLow{HostFaultAllocator<FlatRulePoint>("flat.tet-low")},triLow{HostFaultAllocator<FlatRulePoint>("flat.tri-low")};
     double farFactor=1e30;
+    bool fp32Pairs=false;
     // Curved P2 hosts: cells/faces hold 10/6 P2 nodes, mesh vertex numbers
     // decide touching and (gl,gw) is the [0,1] Duffy Gauss rule.
     bool curved=false;
@@ -221,16 +222,20 @@ struct FlatDevice {
     bool hex;HexDevice hexd;
     // Mirror and cyclic images of the TET families; the HEX family holds its own in hexd.
     const HexImage* images;int imageCount;
+    bool fp32Pairs;
+    unsigned long long* pairCounts;
 };
-__device__ inline double flatQuadDot(const FlatDevice& d,std::size_t target,std::size_t source){
+__device__ inline double flatQuadDot(const FlatDevice& d,std::size_t target,std::size_t source,bool fp32=false){
     const auto* P=d.points+3*d.stride*target;const auto* W=d.weights+d.stride*target;double sum=0.0;
-    for(int k=0;k<d.outerCount[target];++k)sum+=W[k]*flatInnerPotential(d.charges[source],P+3*k);
+    if(fp32)for(int k=0;k<d.outerCount[target];++k)
+        sum+=float(W[k])*float(flatInnerPotential(d.charges[source],P+3*k));
+    else for(int k=0;k<d.outerCount[target];++k)sum+=W[k]*flatInnerPotential(d.charges[source],P+3*k);
     return sum*0.07957747154594766788;
 }
-template<class TargetPoint>
+template<class Product=double,class TargetPoint>
 __device__ inline double flatRuleProduct(const double* targetWeights, const double* sourcePoints,
     const double* sourceWeights, int targetCount, int sourceCount, TargetPoint targetPoint){
-    return radia_hdiv_p1_diagonal::weightedLaplaceProduct(
+    return radia_hdiv_p1_diagonal::weightedLaplaceProduct<Product>(
         targetCount, sourceCount, targetWeights, targetPoint,
         [&](std::size_t j){return sourcePoints+3*j;},
         [&](std::size_t j){return sourceWeights[j];}) * 0.07957747154594766788;
@@ -252,23 +257,23 @@ __device__ inline bool curvedHostsTouch(const FlatCharge& a,const FlatCharge& b)
     return radia_hdiv_p1_diagonal::curvedCornerTouch(a.numbers, a.kind ? 3 : 4, b.numbers, b.kind ? 3 : 4);
 }
 // Target outer rule against the singularity-resolving curved Duffy potential of the source host.
-__device__ inline double curvedDuffyDot(const FlatDevice& d,std::size_t target,std::size_t source){
+__device__ inline double curvedDuffyDot(const FlatDevice& d,std::size_t target,std::size_t source,bool fp32=false){
     const auto& s=d.charges[source];const auto* P=d.points+3*d.stride*target;const auto* W=d.weights+d.stride*target;double sum=0.0;
     const double* nodes=s.kind?d.faceNodes+18*std::size_t(s.host):d.cellNodes+30*std::size_t(s.host);
     for(int k=0;k<d.outerCount[target];++k){const double* p=P+3*k;
         const double inner=s.kind?rad_hdiv_cuda::CurvedTriPotential(reinterpret_cast<const double(*)[3]>(nodes),s.expo[0],s.expo[1],p,d.gl,d.gw,d.nq,true)
             :rad_hdiv_cuda::CurvedTetPotential(reinterpret_cast<const double(*)[3]>(nodes),s.expo[0],s.expo[1],s.expo[2],p,d.gl,d.gw,d.nq,true);
-        sum+=W[k]*inner;}
+        if(fp32)sum+=float(W[k])*float(inner);else sum+=W[k]*inner;}
     return sum*0.07957747154594766788;
 }
 // CPU QuadBlockHOCurvedDirect: high outer rule of both hosts, target-major sums.
-__device__ inline double curvedDirectDot(const FlatDevice& d,std::size_t target,std::size_t source){
+template<class Product=double> __device__ inline double curvedDirectDot(const FlatDevice& d,std::size_t target,std::size_t source){
     const auto* Px=d.points+3*d.stride*target;
-    return flatRuleProduct(d.weights+d.stride*target,d.points+3*d.stride*source,
+    return flatRuleProduct<Product>(d.weights+d.stride*target,d.points+3*d.stride*source,
         d.weights+d.stride*source,d.outerCount[target],d.outerCount[source],
         [&](std::size_t i,double* x){for(int k=0;k<3;++k)x[k]=Px[3*i+k];});
 }
-__device__ inline double flatDirectEntry(const FlatDevice& d,std::size_t a,std::size_t b){
+__device__ inline double flatDirectEntry(const FlatDevice& d,std::size_t a,std::size_t b,bool fp32=false){
     const auto& qa=d.charges[a];const auto& qb=d.charges[b];
     if(a!=b&&d.farFactor<1e29){
         const double dx=qa.center[0]-qb.center[0],dy=qa.center[1]-qb.center[1],dz=qa.center[2]-qb.center[2];
@@ -276,13 +281,14 @@ __device__ inline double flatDirectEntry(const FlatDevice& d,std::size_t a,std::
             return 0.5*(flatQuadDotFar(d,a,b)+flatQuadDotFar(d,b,a));
     }
     if(d.curved){
-        if(curvedHostsTouch(qa,qb))return a==b?curvedDuffyDot(d,a,a):0.5*(curvedDuffyDot(d,a,b)+curvedDuffyDot(d,b,a));
-        return curvedDirectDot(d,a,b);
+        if(curvedHostsTouch(qa,qb))return a==b?curvedDuffyDot(d,a,a,fp32):0.5*(curvedDuffyDot(d,a,b,fp32)+curvedDuffyDot(d,b,a,fp32));
+        return fp32?curvedDirectDot<float>(d,a,b):curvedDirectDot(d,a,b);
     }
     if(flatP1Touch(d,qa,qb))
-        return radia_hdiv_p1_diagonal::pairEntry(d.p1[a],d.p1[b]);
-    if(a==b)return flatQuadDot(d,a,a);
-    return 0.5*(flatQuadDot(d,a,b)+flatQuadDot(d,b,a));
+        return fp32?radia_hdiv_p1_diagonal::pairEntry<24,16,float>(d.p1[a],d.p1[b]):
+            radia_hdiv_p1_diagonal::pairEntry(d.p1[a],d.p1[b]);
+    if(a==b)return flatQuadDot(d,a,a,fp32);
+    return 0.5*(flatQuadDot(d,a,b,fp32)+flatQuadDot(d,b,a,fp32));
 }
 // The image of a pair: by the isometry only the target's points move by T^-1 and the source keeps its monomial-folded
 // rule. CPU QuadDotFarImage.
@@ -378,8 +384,16 @@ __device__ inline bool flatFaceFixedByMirror(const FlatDevice& d, std::size_t in
     const double* nodes = d.curved ? d.faceNodes + 18 * std::size_t(charge.host) : charge.vertices;
     return radia_hdiv_p1_diagonal::NodesFixedByReflection(mask, nodes, d.curved ? 6 : 3);
 }
-__device__ inline double flatEntry(const FlatDevice& d,std::size_t a,std::size_t b){
-    if(d.hex)return hexEntry(d.hexd,a,b);
+__device__ inline double flatEntry(const FlatDevice& d,std::size_t a,std::size_t b,bool fp32=false){
+    if(d.hex){
+        if(fp32&&d.pairCounts){
+            const auto& h=d.hexd;const int t=h.chargeHost[a],s=h.chargeHost[b];
+            HexAdjacency adjacency;
+            const bool useFloat=hexTetNearProducts(h,t,s,0,hexClassify(h,t,s,adjacency));
+            atomicAdd(d.pairCounts+(useFloat?0:1),1ULL);
+        }
+        return hexEntry(d.hexd,a,b);
+    }
     if (d.imageCount == 1 && d.images[0].sign == -1.0 && !d.images[0].rotated) {
         const auto& image = d.images[0];
         const int mask = (image.flip[0] < 0.0 ? 1 : 0) |
@@ -389,7 +403,13 @@ __device__ inline double flatEntry(const FlatDevice& d,std::size_t a,std::size_t
             return 0.0;
     }
     flatCanonicalPair(d,a,b);
-    double value=flatDirectEntry(d,a,b);
+    if(fp32&&d.pairCounts){
+        const auto& qa=d.charges[a];const auto& qb=d.charges[b];
+        const double dx=qa.center[0]-qb.center[0],dy=qa.center[1]-qb.center[1],dz=qa.center[2]-qb.center[2];
+        if(a==b||d.farFactor>=1e29||sqrt(dx*dx+dy*dy+dz*dz)<=d.farFactor*(qa.size+qb.size))
+            atomicAdd(d.pairCounts,1ULL);
+    }
+    double value=flatDirectEntry(d,a,b,fp32);
     for(int i=0;i<d.imageCount;++i)value+=d.images[i].sign*flatImageTerm(d,a,b,d.images[i]);
     return value;
 }
@@ -519,28 +539,30 @@ __global__ void flatPhysicalScale(FlatDevice d,const double* matrix,double* scal
 __global__ void assembleFlatGram(FlatDevice d,std::size_t first,std::size_t count,double* matrix,int* invalid){
     const auto i=first+std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(i>=first+count)return;
     const auto row=i/d.n,col=i%d.n;if(row>col)return;
-    const double value=flatEntry(d,row,col);
+    const double value=flatEntry(d,row,col,d.fp32Pairs);
     if(!isfinite(value))atomicExch(invalid,1);
     matrix[row*d.n+col]=value;if(row!=col)matrix[col*d.n+row]=value;
 }
 // Prepared charges shared by the dense and ACA routes: geometry, rules and
 // the per-charge host maps live on the device; only primitives cross H2D.
 struct FlatPrepared {
+    Buffer<unsigned long long> pairCounts;
     Buffer<double> cells,faces;Buffer<int> hosts,kinds,exponents,invalid,outerCount,lowCount;
     Buffer<FlatRulePoint> tet,tri,tetLow,triLow;Buffer<FlatCharge> charges;Buffer<double> qp,qw,lp,lw;
     Buffer<radia_hdiv_python::P1ChargeSource> p1;Buffer<int> cellNonP1,faceNonP1;
     Buffer<double> gl,gw;Buffer<int> cellNumbers,faceNumbers;Buffer<HexImage> images;
-    std::size_t n=0,stride=0,lowStride=0;double farFactor=1e30;bool curved=false,hex=false;HexPrepared hexPrepared;
+    std::size_t n=0,stride=0,lowStride=0;double farFactor=1e30;bool curved=false,hex=false,fp32Pairs=false;HexPrepared hexPrepared;
     // Every buffer prepare() allocates, uploads included, so one reserve check
     // covers them; the HEX pair table is sized and checked inside prepare().
     static std::size_t workspaceBytes(const FlatBlock& block){
         const auto n=block.charges();
+        const std::size_t countBytes=block.fp32Pairs?2*sizeof(unsigned long long):0;
         if(block.hex){const std::size_t hosts=block.cellCount()+block.faceCount(),nOut=block.ruleOut.size();
             const auto lattices=checkedProduct(block.cells.size()+block.faces.size(),sizeof(double));
             const auto perHost=checkedProduct(hosts,checkedProduct(4*nOut*nOut*nOut+8,sizeof(double))+2*sizeof(int)+1+2*sizeof(std::size_t));
             const auto coefficients=checkedProduct(checkedProduct(block.cellCount(),27*84)+checkedProduct(block.faceCount(),9*35),sizeof(double));
             const auto images=flatSum(checkedProduct(block.images.size(),sizeof(HexImage)),checkedProduct(checkedProduct(hosts,block.images.size()),2*sizeof(std::size_t)));
-            return flatSum(flatSum(flatSum(lattices,perHost),images),flatSum(coefficients,checkedProduct(n,4*sizeof(int))+checkedProduct(block.hostTypes.size(),sizeof(int))+sizeof(int)));}
+            return flatSum(flatSum(flatSum(lattices,perHost),images),flatSum(coefficients,checkedProduct(n,4*sizeof(int))+checkedProduct(block.hostTypes.size(),sizeof(int))+sizeof(int)+countBytes));}
         const std::size_t stride=std::max(block.tet.size(),block.tri.size()),lowStride=std::max<std::size_t>(1,std::max(block.tetLow.size(),block.triLow.size()));
         const auto points=checkedProduct(checkedProduct(n,stride),4*sizeof(double)),low=checkedProduct(checkedProduct(n,lowStride),4*sizeof(double));
         const auto rules=checkedProduct(block.tet.size()+block.tri.size()+block.tetLow.size()+block.triLow.size(),sizeof(FlatRulePoint));
@@ -549,18 +571,29 @@ struct FlatPrepared {
             checkedProduct(block.cellCount()+block.faceCount(),sizeof(int)));
         const auto curved=flatSum(checkedProduct(block.gl.size()+block.gw.size(),sizeof(double)),
             checkedProduct(block.cellNumbers.size()+block.faceNumbers.size(),sizeof(int)));
-        return flatSum(flatSum(flatSum(checkedProduct(n,sizeof(FlatCharge)+2*sizeof(int))+sizeof(int),flatSum(points,low)),uploads),
+        return flatSum(flatSum(flatSum(checkedProduct(n,sizeof(FlatCharge)+2*sizeof(int))+sizeof(int)+countBytes,flatSum(points,low)),uploads),
                        flatSum(flatSum(p1,curved),checkedProduct(block.images.size(),sizeof(HexImage))));
     }
     int flag(cudaStream_t stream,HostVector<FlatTransfer>& transfers,const char* payload){int value=0;
         check(cudaMemcpyAsync(&value,invalid.data,sizeof(int),cudaMemcpyDeviceToHost,stream));
         check(cudaStreamSynchronize(stream));transfers.push_back({payload,"D2H",sizeof(int)});return value;}
+    void readPairCounts(cudaStream_t stream,HostVector<FlatTransfer>& transfers,std::array<unsigned long long,2>& counts){
+        if(!fp32Pairs)return;
+        const auto bytes=counts.size()*sizeof(counts[0]);
+        check(cudaMemcpyAsync(counts.data(),pairCounts.data,bytes,cudaMemcpyDeviceToHost,stream));
+        check(cudaStreamSynchronize(stream));
+        transfers.push_back({"pair_precision_counts","D2H",bytes});
+    }
     // allPairs: the dense route tabulates every HEX host pair; ACA and the
     // diagnostic only the near candidates and evaluate far entries on demand.
     void prepare(const FlatBlock& block,cudaStream_t stream,HostVector<FlatTransfer>& transfers,std::size_t& launches,int& invalidCode,bool allPairs){
-        n=block.charges();farFactor=block.farFactor;curved=block.curved;hex=block.hex;
+        n=block.charges();farFactor=block.farFactor;curved=block.curved;hex=block.hex;fp32Pairs=block.fp32Pairs;
+        if(fp32Pairs){
+            pairCounts.allocate(2);
+            check(cudaMemsetAsync(pairCounts.data,0,2*sizeof(unsigned long long),stream));
+        }
         if(hex){hexPrepared.prepare(block,allPairs,stream,[&](const char* payload,const char* direction,std::size_t bytes){
-                transfers.push_back({payload,direction,bytes});},launches,invalidCode);
+                transfers.push_back({payload,direction,bytes});},launches,invalidCode,allPairs&&fp32Pairs);
             invalid.upload(HostVector<int>{0});transfers.push_back({"invalid_flag","H2D",sizeof(int)});return;}
         stride=std::max(block.tet.size(),block.tri.size());lowStride=std::max<std::size_t>(1,std::max(block.tetLow.size(),block.triLow.size()));
         auto upload=[&](auto& buffer,const auto& values,const char* payload){
@@ -594,7 +627,7 @@ struct FlatPrepared {
                                                        :"Invalid flat charge host, kind, exponent or degenerate geometry");
     }
     FlatDevice device()const{return {charges.data,qp.data,qw.data,lp.data,lw.data,n,stride,lowStride,outerCount.data,lowCount.data,farFactor,
-        p1.data,cellNonP1.data,faceNonP1.data,curved,cells.data,faces.data,gl.data,gw.data,int(gl.size),hex,hexPrepared.d,images.data,int(images.size)};}
+        p1.data,cellNonP1.data,faceNonP1.data,curved,cells.data,faces.data,gl.data,gw.data,int(gl.size),hex,hexPrepared.d,images.data,int(images.size),fp32Pairs,pairCounts.data};}
 };
 inline void flatReserve(std::size_t bytes,const char* what){
     std::size_t free,total;check(cudaMemGetInfo(&free,&total));
@@ -607,6 +640,7 @@ class FlatGramOracle {
 public:
     HostVector<FlatTransfer> transfers{HostFaultAllocator<FlatTransfer>("flat.transfers")};
     std::size_t ownedBytes=0,launches=0;int invalidCode=0;
+    std::array<unsigned long long,2> pairCounts{};
     explicit FlatGramOracle(const FlatBlock& b):block(b){block.validate();}
     template<class Rule>static std::size_t ruleBytes(const Rule& r){return checkedProduct(r.size(),sizeof(FlatRulePoint));}
     void fillDense(const Plan& p,double* coefficients,const std::size_t*,double* scale,cudaStream_t stream){
@@ -630,6 +664,7 @@ public:
         if((invalidCode=prepared.flag(stream,transfers,"energy_flag"))!=0)throw std::runtime_error("Flat device Gram produced a nonfinite entry or nonpositive self-energy");
         normalizeAnalytic<<<unsigned((entries+255)/256),256,0,stream>>>(n,coefficients,scale);check(cudaGetLastError());++launches;
         check(cudaStreamSynchronize(stream));
+        prepared.readPairCounts(stream,transfers,pairCounts);
     }
 };
 } // namespace radia_hmatrix_cuda

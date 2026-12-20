@@ -559,7 +559,9 @@ __global__ void acaDenseFill(FlatDevice d,const std::size_t* perm,const double* 
     const auto g=first+std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(g>=first+entries)return;
     std::size_t lo=0,hi=count;while(hi-lo>1){const auto mid=(lo+hi)/2;if(spans[mid].first<=g)lo=mid;else hi=mid;}
     const auto& s=spans[lo];const auto local=g-s.first,i=local/s.columns,j=local%s.columns;
-    const double value=acaEntry(d,perm,sigma,s.row+i,s.column+j);if(!isfinite(value))atomicExch(invalid,1);
+    const auto a=perm[s.row+i],b=perm[s.column+j];
+    const double value=flatEntry(d,a,b,d.fp32Pairs)*((1./sigma[a])*(1./sigma[b]));
+    if(!isfinite(value))atomicExch(invalid,1);
     coefficients[s.offset+i*s.columns+j]=value;
 }
 
@@ -584,14 +586,15 @@ __global__ void acaDenseAffineRegular(FlatDevice d,const std::size_t* perm,const
         touching[atomicAdd(touchCount,1u)]={target,source,s.offset+local};
         return;
     }
+    if(d.fp32Pairs&&!farPair)atomicAdd(d.pairCounts,1ULL);
     const double raw=farPair?0.5*(flatQuadDotFar(d,a,b)+flatQuadDotFar(d,b,a)):
-        a==b?flatQuadDot(d,a,a):0.5*(flatQuadDot(d,a,b)+flatQuadDot(d,b,a));
+        a==b?flatQuadDot(d,a,a,d.fp32Pairs):0.5*(flatQuadDot(d,a,b,d.fp32Pairs)+flatQuadDot(d,b,a,d.fp32Pairs));
     const double value=raw*((1./sigma[a])*(1./sigma[b]));
     if(!isfinite(value))atomicExch(invalid,1);
     coefficients[s.offset+local]=value;
 }
 
-template<int N,bool Face>
+template<int N,bool Face,bool Fp32>
 __device__ double acaDenseTouchDirection(const radia_hdiv_python::P1ChargeSource& target,
         const radia_hdiv_python::P1ChargeSource& source,const double* x,const double* w,
         double* factors,double* potentials,int lane){
@@ -621,14 +624,17 @@ __device__ double acaDenseTouchDirection(const radia_hdiv_python::P1ChargeSource
         potentials[lane]=radia_hdiv_p1_diagonal::potentialAt(source,point);
         __syncwarp();
         // Keep the same fused multiply-add and the same lexicographic order as the scalar rule.
-        if(lane==0)for(int k=0;k<32;++k)total+=factors[k]*potentials[k];
+        if(lane==0)for(int k=0;k<32;++k){
+            if constexpr(Fp32)total+=float(factors[k])*float(potentials[k]);
+            else total+=factors[k]*potentials[k];
+        }
         __syncwarp();
     }
     return total*measure*0.07957747154594766788;
 }
 
-__global__ void acaDenseAffineTouch(const radia_hdiv_python::P1ChargeSource* p1,const double* sigma,
-        const AcaTouchItem* items,const unsigned* count,double* coefficients,int* invalid){
+template<bool Fp32> __global__ void acaDenseAffineTouch(const radia_hdiv_python::P1ChargeSource* p1,const double* sigma,
+        const AcaTouchItem* items,const unsigned* count,double* coefficients,int* invalid,unsigned long long* pairCounts){
     __shared__ double x16[16],w16[16],x24[24],w24[24];
     __shared__ double factors[128],potentials[128];
     if(threadIdx.x==0)radia_hdiv_p1_diagonal::gradedRule(x16,w16);
@@ -637,13 +643,14 @@ __global__ void acaDenseAffineTouch(const radia_hdiv_python::P1ChargeSource* p1,
     const int lane=threadIdx.x%32,warp=threadIdx.x/32;
     const auto direction=[&](std::size_t a,std::size_t b){
         const auto& target=p1[a];const auto& source=p1[b];
-        return target.kind?acaDenseTouchDirection<24,true>(target,source,x24,w24,factors+32*warp,potentials+32*warp,lane):
-            acaDenseTouchDirection<16,false>(target,source,x16,w16,factors+32*warp,potentials+32*warp,lane);
+        return target.kind?acaDenseTouchDirection<24,true,Fp32>(target,source,x24,w24,factors+32*warp,potentials+32*warp,lane):
+            acaDenseTouchDirection<16,false,Fp32>(target,source,x16,w16,factors+32*warp,potentials+32*warp,lane);
     };
     for(unsigned item=4*blockIdx.x+warp;item<*count;item+=4*gridDim.x){
         const auto work=items[item];
         const double raw=direction(work.a,work.b);
         if(lane==0){
+            if constexpr(Fp32)atomicAdd(pairCounts,1ULL);
             const double value=raw*((1./sigma[work.a])*(1./sigma[work.b]));
             if(!isfinite(value))atomicExch(invalid,1);
             coefficients[work.offset]=value;
@@ -656,11 +663,24 @@ struct AcaPairSpan {std::size_t row,column,rows,columns,offset,firstPair,rowHost
 // All terms of one directed host pair. Each term, direct or image, reads the table when near; a far one evaluates its
 // tensor block once, where entry by entry it would repeat the double sum for every charge pair. A far image term folds
 // both directed blocks, like the entry route and the CPU GetHexSymBlock. Collective over the block.
-__device__ inline void acaHostPairTerms(const HexDevice& d,int t,int h,int nT,int nS,double* sum,std::size_t blockEntries,int* invalid){
+__device__ inline void acaHostPairTerms(const HexDevice& d,int t,int h,int nT,int nS,double* sum,std::size_t blockEntries,int* invalid,bool fp32Pairs=false){
     double* block=sum+blockEntries;double* reverse=d.imageCount?block+blockEntries:block;double* work=reverse+blockEntries;
     for(int e=threadIdx.x;e<nT*nS;e+=blockDim.x)sum[e]=0.0;
     for(int img=0;img<=d.imageCount;++img){const double sign=img?d.images[img-1].sign:1.0;
-        if(hexCandidate(d,t,h,img)){
+        HexAdjacency adjacency;
+        const int cls=fp32Pairs&&d.type&&img==0?hexClassify(d,t,h,adjacency,img):hexFarClass;
+        if(fp32Pairs&&hexTetNearProducts(d,t,h,img,cls)){
+            const int lo=min(t,h),hi=max(t,h);
+            const bool lowerSource=t!=h&&radia_hdiv_typed::lowerHostIsSource(d.type[lo],d.type[hi]);
+            const int target=lowerSource?hi:lo,source=lowerSource?lo:hi;
+            const bool transposed=target!=t;
+            hexTensorBlock(d,target,source,0,cls,d.count[target],d.count[source],work,block,invalid,true);
+            __syncthreads();
+            for(int e=threadIdx.x;e<nT*nS;e+=blockDim.x){
+                const int i=e/nS,j=e%nS;
+                sum[e]+=t==h?0.5*(block[e]+block[j*nT+i]):transposed?block[j*nT+i]:block[e];
+            }
+        }else if(hexCandidate(d,t,h,img)){
             for(int e=threadIdx.x;e<nT*nS;e+=blockDim.x)sum[e]+=sign*hexTermEntry(d,std::size_t(d.first[t]+e/nS),std::size_t(d.first[h]+e%nS),img);
         }else{
             hexTensorBlock(d,t,h,img,hexFarClass,nT,nS,work,block,invalid);__syncthreads();
@@ -690,16 +710,21 @@ __global__ void acaPairCost(HexDevice d,const AcaHostStart* hosts,const AcaPairS
     cost[item]=static_cast<unsigned char>((farTerms<63?farTerms:63)<<2|(hexCell(d,t)?2:0)|(hexCell(d,h)?1:0));order[item]=unsigned(item);
 }
 __global__ void __launch_bounds__(hexThreads) acaDensePairs(HexDevice d,const AcaHostStart* hosts,const AcaPairSpan* spans,std::size_t count,const double* sigma,
-        const unsigned* order,const std::size_t* perm,std::size_t first,std::size_t items,double* scratch,std::size_t stride,std::size_t blockEntries,double* coefficients,int* invalid){
+        const unsigned* order,const std::size_t* perm,std::size_t first,std::size_t items,double* scratch,std::size_t stride,std::size_t blockEntries,double* coefficients,int* invalid,bool fp32Pairs,unsigned long long* pairCounts){
     for(std::size_t slot=first+blockIdx.x;slot<first+items;slot+=gridDim.x){const std::size_t item=order[slot];
         std::size_t lo=0,hi=count;while(hi-lo>1){const auto mid=(lo+hi)/2;if(spans[mid].firstPair<=item)lo=mid;else hi=mid;}
         const AcaPairSpan s=spans[lo];const auto local=item-s.firstPair;
         const AcaHostStart target=hosts[s.rowHost+local/s.columnHosts],source=hosts[s.columnHost+local%s.columnHosts];
         const int t=target.host,h=source.host,nT=d.count[t],nS=d.count[h];
-        double* sum=scratch+std::size_t(blockIdx.x)*stride;acaHostPairTerms(d,t,h,nT,nS,sum,blockEntries,invalid);
+        double* sum=scratch+std::size_t(blockIdx.x)*stride;acaHostPairTerms(d,t,h,nT,nS,sum,blockEntries,invalid,fp32Pairs);
         const auto row=max(target.start,s.row),column=max(source.start,s.column);
         const auto rows=min(target.start+target.count,s.row+s.rows)-row;
         const auto columns=min(source.start+source.count,s.column+s.columns)-column;
+        if(fp32Pairs&&threadIdx.x==0){
+            HexAdjacency adjacency;
+            const bool useFloat=hexTetNearProducts(d,t,h,0,hexClassify(d,t,h,adjacency));
+            atomicAdd(pairCounts+(useFloat?0:1),static_cast<unsigned long long>(rows*columns));
+        }
         for(std::size_t e=threadIdx.x;e<rows*columns;e+=blockDim.x){
             const auto i=row+e/columns,j=column+e%columns,a=perm[i],b=perm[j];
             const auto lt=a-std::size_t(d.first[t]),ls=b-std::size_t(d.first[h]);
@@ -923,8 +948,12 @@ class FlatAcaOracle {
                 acaDenseAffineRegular<<<unsigned((here+127)/128),128,0,residentStream>>>(device,devicePermutation,sigma.data,
                     deviceSpans.data,spans.size(),first,here,touching.data,touchCount.data,coefficients,prepared.invalid.data);
                 check(cudaGetLastError());
-                acaDenseAffineTouch<<<touchGrid,128,0,residentStream>>>(device.p1,sigma.data,touching.data,
-                    touchCount.data,coefficients,prepared.invalid.data);
+                if(device.fp32Pairs)
+                    acaDenseAffineTouch<true><<<touchGrid,128,0,residentStream>>>(device.p1,sigma.data,touching.data,
+                        touchCount.data,coefficients,prepared.invalid.data,device.pairCounts);
+                else
+                    acaDenseAffineTouch<false><<<touchGrid,128,0,residentStream>>>(device.p1,sigma.data,touching.data,
+                        touchCount.data,coefficients,prepared.invalid.data,nullptr);
                 check(cudaGetLastError());check(cudaStreamSynchronize(residentStream));launches+=2;
             }
             return;
@@ -937,7 +966,18 @@ class FlatAcaOracle {
     std::size_t hostBlockEntries()const{const std::size_t maxCount=prepared.hexPrepared.order==2?27:8;return maxCount*maxCount;}
     // The summed block, one directed block, its reverse with images, and the tensor scratch.
     std::size_t hostStride()const{const auto& h=prepared.hexPrepared;const std::size_t maxCount=h.order==2?27:8,nOut=std::size_t(h.d.out.n)*h.d.out.n*h.d.out.n;
-        return hostBlockEntries()*(h.d.imageCount?3:2)+nOut*3*maxCount;}
+        std::size_t work=nOut*3*maxCount;
+        if(block.fp32Pairs&&h.d.type){
+            const auto nearOrder=std::size_t(h.d.nearOut.n);
+            const auto cell=std::size_t(h.d.nearCell.n?h.d.nearCell.n:h.d.nearOut.n);
+            const auto nearPoints=std::max(nearOrder*nearOrder,cell*cell*cell);
+            std::size_t farPoints=nOut;
+            for(const auto& rule:h.d.farLevel)
+                farPoints=std::max(farPoints,std::size_t(rule.n)*rule.n*rule.n);
+            work=std::max(work,std::size_t(hexGradedCoeff(h.order))+
+                (h.d.innerSwitch>0.0?farPoints*maxCount:0)+nearPoints*2*maxCount);
+        }
+        return hostBlockEntries()*(h.d.imageCount?3:2)+work;}
     void fillSigmaHosts(const FlatDevice& device){
         const std::size_t blockEntries=hostBlockEntries(),stride=hostStride(),blocks=processors(),hosts=std::size_t(prepared.hexPrepared.d.hosts);
         flatReserve(checkedProduct(checkedProduct(blocks,stride),sizeof(double)),"Flat ACA charge scale would exceed the GPU reserve");
@@ -972,12 +1012,13 @@ class FlatAcaOracle {
             check(cudaStreamSynchronize(residentStream));}
         HexLaunchPace pace(blocks);
         for(std::size_t item=0;item<pairs;){const auto here=pace.begin(pairs-item);
-            acaDensePairs<<<unsigned(std::min(blocks,here)),hexThreads,0,residentStream>>>(prepared.hexPrepared.d,deviceHosts.data,deviceSpans.data,spans.size(),sigma.data,order.data,devicePermutation,item,here,scratch.data,stride,blockEntries,coefficients,prepared.invalid.data);
+            acaDensePairs<<<unsigned(std::min(blocks,here)),hexThreads,0,residentStream>>>(prepared.hexPrepared.d,deviceHosts.data,deviceSpans.data,spans.size(),sigma.data,order.data,devicePermutation,item,here,scratch.data,stride,blockEntries,coefficients,prepared.invalid.data,block.fp32Pairs,prepared.pairCounts.data);
             check(cudaGetLastError());check(cudaStreamSynchronize(residentStream));++launches;pace.end();item+=here;}
     }
 public:
     HostVector<FlatTransfer> transfers{HostFaultAllocator<FlatTransfer>("aca.transfers")};
     std::size_t ownedBytes=0,launches=0;int invalidCode=0;FlatAcaStats stats;
+    std::array<unsigned long long,2> pairCounts{};
     static constexpr std::size_t batchScratchBytes=std::size_t(256)<<20;
     FlatAcaOracle(const FlatBlock& b,const FlatAcaOptions& o,FlatAcaPartition shared={}):block(b),options(o){
         if(options.expansionOrder&&block.hostTypes.empty())throw std::invalid_argument("The kernel expansion of the charge Gram belongs to mixed meshes");
@@ -1136,6 +1177,7 @@ public:
         }
         check(cudaMemcpyAsync(scale,sigma.data,n*sizeof(double),cudaMemcpyDeviceToDevice,residentStream));
         check(cudaStreamSynchronize(residentStream));
+        prepared.readPairCounts(residentStream,transfers,pairCounts);
         stats.denseMicroseconds=std::size_t(std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-denseStarted).count());
     }
 };

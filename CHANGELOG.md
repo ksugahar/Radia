@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- radia-gpu: add experimental opt-in FP32 HDiv-MMM touching and near tetrahedral pair products with FP64 accumulation.
+
 - Add per-source `Perturb=False` to `ArcCurrent`, `RacetrackCoil`, and `CoilBuilder.ToRadia` to preserve exact arc geometry.
 
 - Expose reduced-A Picard convergence diagnostics and raise when the iteration budget is exhausted.

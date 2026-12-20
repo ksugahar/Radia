@@ -747,3 +747,41 @@ def test_fp32_field_refuses_unsupported_routes(tmp_path, meshes, prepared, cuda,
                                      curve_order=curve_order, **_RECEIPT) as device:
         with pytest.raises(ValueError, match=message):
             device.Field(np.ones(device.dofs), _PROBES[:1], algorithm=algorithm, Precision="fp32")
+
+
+@pytest.mark.parametrize("name,nonlinear", [("thin", False), ("sector2", True)])
+def test_fp32_sector_pair_products_match_cpu_m_and_b(meshes, request, prepared, cuda, name, nonlinear):
+    import json
+
+    path = meshes[name]
+    material = {"bh_table": _BH, "nl_tol": REFERENCE_NL_TOL} if nonlinear else {"mu_r": 500.0}
+    x_cpu, cpu = _cpu_solve(path, 1, 1, image_cyclic=FOLD, **material)
+    applied = np.array([0., 0., 1e5])
+    h_cpu = np.asarray(radia.Field(cpu, "h", _PROBES, algorithm="direct"), dtype=float)
+    options = dict(backend="gpu", order=1, image_cyclic=FOLD, Precision="fp32", **_RECEIPT)
+    if nonlinear:
+        context = prepared.PreparedHDivNonlinear.FromBHTable(path, _BH, **options)
+    else:
+        context = prepared.PreparedHDivLinear(path, gram_compression="aca", **options)
+    with context as device:
+        if nonlinear:
+            solved = device.Solve(applied, tolerance=1e-9, linear_tolerance=1e-10)
+        else:
+            solved = device.Solve(applied, INV_CHI, tolerance=1e-10, max_iterations=4000)
+        reference_mean = device._mean @ x_cpu
+        field = device.Field(solved["x"], _PROBES, algorithm="direct")["field"]
+        assert device.assembly["compression"] == "aca"
+
+    # Both values include the same applied field. The tesla conversion cancels in the relative norm.
+    actual_b, reference_b = np.asarray(field) + applied, h_cpu + applied
+    metrics = [
+        ("nonlinear_M" if nonlinear else "linear_M", solved["mean_magnetization"], reference_mean,
+         1e-3 if nonlinear else 1e-4),
+        ("B", actual_b, reference_b, 1e-5),
+    ]
+    comparisons = []
+    for quantity, actual, reference, limit in metrics:
+        relative = float(np.linalg.norm(actual - reference) / np.linalg.norm(reference))
+        assert relative <= limit, f"FP32 {name} {quantity} relative error {relative:.9g}, limit {limit:.9g}"
+        comparisons.append({"quantity": quantity, "relative": relative, "limit": limit})
+    request.node.user_properties.append(("agreement_comparisons", json.dumps(comparisons)))

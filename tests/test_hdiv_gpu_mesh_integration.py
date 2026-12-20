@@ -161,3 +161,39 @@ def test_bad_receipt_cannot_reach_workflow_native_or_fe(tmp_path,monkeypatch,mut
     with pytest.raises(ValueError, match=rejection):
         module.PrepareHDivDeviceSetup(mesh,backend='gpu',label_contract=contract,**options)
     assert touched==[],touched
+
+
+def test_setup_publisher_stages_fp64_without_a_precision_option(tmp_path, monkeypatch):
+    from contextlib import nullcontext
+
+    module = api(monkeypatch)
+    mesh = tmp_path / "body.vol"
+    monkeypatch.setattr(module, "_checked_mesh_snapshot",
+                        lambda *args: nullcontext((mesh, "mesh-hash", "contract-hash")))
+    native = object()
+    gpu = types.ModuleType(f"{module.__package__}.gpu")
+    gpu._native = lambda name: native
+    monkeypatch.setitem(sys.modules, gpu.__name__, gpu)
+
+    charge_gram = {"compression": "dense"}
+    def stage(path, order, backend, *, aca, compression, curve_order, precision):
+        assert (path, backend, precision) == (mesh, native, "fp64")
+        return dict(family="affine-tet", dofs=1, charge_gram=charge_gram,
+                    evaluation_tables={}, material_budget={}, rhs_operator=[], mean_operator=[])
+
+    monkeypatch.setattr(module, "_prepare_device_components", stage)
+    options = dict(backend="gpu", label_contract=None, mesh_check_receipt=None,
+                   mesh_check_receipt_sha256=None, mesh_check_provenance=None,
+                   gram_compression="dense")
+    result = module.PrepareHDivDeviceSetup(mesh, **options)
+    assert result["charge_gram"] == charge_gram
+    with pytest.raises(TypeError, match="Precision"):
+        module.PrepareHDivDeviceSetup(mesh, Precision="fp32", **options)
+
+
+def test_fp32_pair_products_reject_a_hex_only_mesh(monkeypatch):
+    pytest.importorskip("ngsolve")
+    module = api(monkeypatch)
+    mesh = ROOT / "tests/fixtures/hdiv/hex_pair.vol"
+    with pytest.raises(ValueError, match="tetrahedral touching/near blocks"):
+        module._prepare_device_components(mesh, 1, None, aca=None, compression="dense", precision="fp32")

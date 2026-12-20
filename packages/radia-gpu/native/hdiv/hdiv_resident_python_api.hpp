@@ -56,6 +56,7 @@ struct FlatInput {
     // Pure HEX images, the CPU lists: mirror mask bits 1 x, 2 y, 4 z; folded sign; z rotation angle (empty: mirror only).
     radia_hmatrix_cuda::HostVector<int> imageMasks;
     radia_hmatrix_cuda::HostVector<double> imageSigns,imageAngles;
+    bool fp32Pairs=false;
 };
 // NGSolve charge-projection tables per vertex-rank class: B rows are generated
 // on the device from these and the FlatInput geometry; no B value crosses.
@@ -100,7 +101,9 @@ struct Assembly {std::string route;std::size_t charges,setupBytes,launches;radia
     // Device-flat route only: the checked pre-allocation charge budget, in publication order.
     radia_hmatrix_cuda::HostVector<std::pair<std::string,std::size_t>> budget;
     bool structuredHexReuse=false;
-    std::size_t hexReusedDirections=0,hexAcaSpecializedLeaves=0;};
+    std::size_t hexReusedDirections=0,hexAcaSpecializedLeaves=0;
+    bool reportsPairCounts=false;
+    std::array<unsigned long long,2> pairCounts{};};
 class DeviceOperator {
 public:
     virtual ~DeviceOperator()=default;

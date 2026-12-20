@@ -216,6 +216,7 @@ public:
         resident->setupPeakOwnedBytes=resident->ownedBytes+(oracleLive?oracle.ownedBytes+builder.scratchBytes:std::max(oracle.ownedBytes,builder.scratchBytes));
         record={flat.family=="mixed"?"device-mixed":flat.family=="hex"?"device-hex":flat.family=="curved-tet"?"device-curved-tet":"device-flat-tet",plan.n,resident->setupPeakOwnedBytes,oracle.launches+builder.launches,{}};
         record.compression=flat.compression;
+        record.reportsPairCounts=flat.fp32Pairs;record.pairCounts=oracle.pairCounts;
         if(flat.family!="mixed")fieldBlock=radia_hmatrix_cuda::makeHostUnique<radia_hmatrix_cuda::FlatBlock>("python.field-block",flatBlock(flat));
         for(std::size_t i=0;i<ChargeBudget::count;++i)record.budget.push_back({ChargeBudget::names[i],budget.bytes[i]});
         planTransfer(plan);
@@ -307,12 +308,15 @@ radia_hmatrix_cuda::FlatBlock flatBlock(const FlatInput& input,bool canonical){
     radia_hmatrix_cuda::FlatBlock block;
     block.cells.assign(input.cells.begin(),input.cells.end());block.faces.assign(input.faces.begin(),input.faces.end());
     block.host.assign(input.host.begin(),input.host.end());block.kind.assign(input.kind.begin(),input.kind.end());
-    block.expo.assign(input.expo.begin(),input.expo.end());block.farFactor=input.farFactor;
+    block.expo.assign(input.expo.begin(),input.expo.end());block.farFactor=input.farFactor;block.fp32Pairs=input.fp32Pairs;
     if(input.family!="affine-tet"&&input.family!="curved-tet"&&input.family!="hex"&&input.family!="mixed")
         throw std::invalid_argument("Charge geometry family must be 'affine-tet', 'curved-tet', 'hex' or 'mixed'");
     if(input.hostTypes.empty()==(input.family=="mixed"))throw std::invalid_argument("Host types are required for family 'mixed' and rejected otherwise");
     block.curved=input.family=="curved-tet";block.hex=input.family=="hex"||input.family=="mixed";
     block.hostTypes.assign(input.hostTypes.begin(),input.hostTypes.end());
+    if(block.fp32Pairs&&input.family=="mixed"&&std::none_of(block.hostTypes.begin(),block.hostTypes.end(),
+            [](int type){return type==radia_hdiv_typed::tetHost||type==radia_hdiv_typed::triHost;}))
+        throw std::invalid_argument("FP32 pair products require tetrahedral touching/near blocks");
     if(block.hex){
         if(input.hexRules.size()%3||input.hexBands.size()!=6)throw std::invalid_argument("HEX geometry requires (rule,point,weight) rows and six bands");
         radia_hmatrix_cuda::HostVector<double>* points[11]={&block.ruleOut,&block.ruleIn,&block.rulePair,&block.rulePairAffine,&block.ruleNear,&block.ruleInSelf,&block.ruleNearCell,&block.ruleFar[0],&block.ruleFar[1],&block.ruleFar[2],&block.ruleTangent};

@@ -35,7 +35,7 @@ def cuda():
     return _native("_hdiv_cuda")
 
 
-def _case(tmp_path, order, cuda, compression="aca"):
+def _case(tmp_path, order, cuda, compression="aca", geometry=None, precision="fp64"):
     import ngsolve as ng
     from scipy.sparse import coo_matrix
     from netgen.csg import unit_cube
@@ -43,11 +43,15 @@ def _case(tmp_path, order, cuda, compression="aca"):
     from radia_gpu import hdiv_gpu
     from radia.vim._vim import _prepare_gpu_charge_inputs
     path = tmp_path / f"cube-{order}.vol"
-    unit_cube.GenerateMesh(maxh=.5).Save(str(path))
+    if geometry is None:
+        unit_cube.GenerateMesh(maxh=.5).Save(str(path))
+    else:
+        geometry.GenerateMesh(maxh=.04).Save(str(path))
     with ng.TaskManager():
         mesh = ng.Mesh(str(path))
         fes = ng.HDiv(mesh, order=order)
-        setup = hdiv_gpu._prepare_device_components(path, order, cuda, aca=None, compression=compression)
+        setup = hdiv_gpu._prepare_device_components(
+            path, order, cuda, aca=None, compression=compression, precision=precision)
         B, inputs = _prepare_gpu_charge_inputs(fes, backend="gpu")
         gram = rp._ChargeGramHMatrix(**inputs, build=False)
         gram.build_exact_dense_normalized_gram(maximum_memory_mb=256)
@@ -340,3 +344,39 @@ def test_fp32_resident_lattice_newton_satisfies_cpu_aca_equation(tmp_path, reque
             {"quantity": "lattice_fp32_newton_m", "relative": state_relative, "limit": 1e-3}
         ])),
     ])
+
+
+@pytest.mark.parametrize("compression", ["dense", "aca"])
+def test_fp32_pair_products_match_cpu_linear_magnetization(tmp_path, request, cuda, compression):
+    from netgen.occ import OCCGeometry, Pnt, Sphere
+
+    sphere = OCCGeometry(Sphere(Pnt(0, 0, 0), 0.05))
+    setup, reference, rhs = _case(tmp_path, 1, cuda, compression, geometry=sphere, precision="fp32")
+    dofs = setup["dofs"]
+    mass = cuda._ResidentMass.from_flat_tables(**setup["evaluation_tables"], dofs=dofs, backend="gpu")
+    try:
+        fp64_arguments = {name: value for name, value in setup["charge_gram"].items() if name != "fp32_pairs"}
+        fp64 = cuda._ResidentHDiv.from_flat_charges(**fp64_arguments, dofs=dofs, backend="gpu")
+        try:
+            default = fp64.solve_linear(mass, np.ascontiguousarray(rhs), INV_CHI, 1e-11, 2000, "mass-diagonal")["x"]
+        finally:
+            fp64.close()
+        operator = cuda._ResidentHDiv.from_flat_charges(
+            **setup["charge_gram"], dofs=dofs, backend="gpu")
+        try:
+            result = operator.solve_linear(mass, np.ascontiguousarray(rhs), INV_CHI, 1e-11, 2000, "mass-diagonal")
+        finally:
+            operator.close()
+    finally:
+        mass.close()
+
+    assert not np.array_equal(result["x"], default), "FP32 pair route produced the exact default FP64 solution"
+    mean = setup["mean_operator"]
+    expected = mean @ reference
+    actual = mean @ result["x"]
+    relative = float(np.linalg.norm(actual - expected) / np.linalg.norm(expected))
+    limit = 1e-4
+    assert relative <= limit, f"FP32 {compression} linear M relative error {relative:.9g}, limit {limit:.9g}"
+    request.node.user_properties.append(("agreement_comparisons", json.dumps([
+        {"quantity": "linear_M", "relative": relative, "limit": limit},
+    ])))

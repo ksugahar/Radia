@@ -70,6 +70,7 @@ struct HexDevice {
     const int* type;
     // Images of a pure hex mesh; image index img = 1..imageCount, 0 is the direct term.
     const HexImage* images;int imageCount;
+    bool fp32Pairs;
 };
 using radia_hdiv_typed::hexLag3;using radia_hdiv_typed::hexMapX;using radia_hdiv_typed::hexMapJ;using radia_hdiv_typed::quadMapX;using radia_hdiv_typed::quadMapT;
 __device__ inline bool hexCell(const HexDevice& d,int g){return g<d.cells;}
@@ -333,8 +334,14 @@ __device__ inline bool hexBeyondSource(const HexDevice& d,int s,const double* p)
 // Phase 1 tabulates, per target point, the inner source vector and the
 // target weights; phase 2 sums every block entry over the points in the CPU
 // accumulation order (Neumaier for the pair product, as the CPU).
-__device__ inline void hexTensorBlock(const HexDevice& d,int t,int s,int img,int cls,int nT,int nS,double* scratch,double* out,int* invalid){
+__device__ inline bool hexTetNearProducts(const HexDevice& d,int t,int s,int img,int cls){
+    using namespace radia_hdiv_typed;
+    return d.type&&img==0&&cls==hexGradedClass&&
+        (d.type[t]==tetHost||d.type[t]==triHost)&&(d.type[s]==tetHost||d.type[s]==triHost);
+}
+__device__ inline void hexTensorBlock(const HexDevice& d,int t,int s,int img,int cls,int nT,int nS,double* scratch,double* out,int* invalid,bool fp32Pairs=false){
     const bool cellT=hexCell(d,t),cellS=hexCell(d,s),product=cls==hexProductClass,graded=cls==hexGradedClass,self=hexSelfPair(d,t,s,img);
+    const bool fp32=fp32Pairs&&hexTetNearProducts(d,t,s,img,cls);
     const int farLevel=cls==hexFarClass&&d.type?hexFarLevel(d,t,s,img):0;
     const HexRule& R=product?(d.affine[t]&&d.affine[s]?d.pairAffine:d.pair):graded?(cellT&&d.nearCell.n?d.nearCell:d.nearOut):hexFarRule(d,farLevel);
     const int N=R.n,nc=cellT?N:1,npT=N*N*nc;int npS=0;
@@ -380,7 +387,7 @@ __device__ inline void hexTensorBlock(const HexDevice& d,int t,int s,int img,int
     }
     __syncthreads();
     for(int e=threadIdx.x;e<nT*nS;e+=blockDim.x){const int lt=e/nS,ls=e%nS;double sum=0.0,comp=0.0;
-        for(int q=0;q<npT;++q){const double* row=rows+std::size_t(q)*width;const double v=row[nS+lt]*row[ls];
+        for(int q=0;q<npT;++q){const double* row=rows+std::size_t(q)*width;const double v=fp32?double(float(row[nS+lt])*float(row[ls])):row[nS+lt]*row[ls];
             if(product)hexNeumaier(sum,comp,v);else sum+=v;}
         out[e]=(sum+comp)*hexInvFourPi;}
 }
@@ -542,7 +549,7 @@ __global__ void __launch_bounds__(hexThreads) hexBlocks(HexDevice d,const HexWor
         if(cls==hexSubPairClass){if(threadIdx.x==0)atomicExch(invalid,3);}
         else if(cls==hexDuffyClass){if(nT>8||nS>8){if(threadIdx.x==0)atomicExch(invalid,2);}
             else hexDuffyBlock(d,w.t,w.s,w.img,adj,nT,nS,red,acc,cmp,raw+w.raw);}
-        else hexTensorBlock(d,w.t,w.s,w.img,cls,nT,nS,scratch+std::size_t(blockIdx.x)*stride,raw+w.raw,invalid);
+        else hexTensorBlock(d,w.t,w.s,w.img,cls,nT,nS,scratch+std::size_t(blockIdx.x)*stride,raw+w.raw,invalid,d.fp32Pairs);
         __syncthreads();
     }
 }
@@ -713,8 +720,8 @@ struct HexPrepared {
             ++countH[std::size_t(g)];globalH[a]=g;
             for(int c=0;c<3;++c)order=std::max(order,b.expo[3*a+c]);}
     }
-    template<class Block,class Record>void prepare(const Block& b,bool dense,cudaStream_t stream,Record record,std::size_t& launches,int& invalidCode){
-        prepareHosts(b,stream,record,launches,invalidCode);prepareTable(b,dense,stream,record,launches,invalidCode);}
+    template<class Block,class Record>void prepare(const Block& b,bool dense,cudaStream_t stream,Record record,std::size_t& launches,int& invalidCode,bool fp32Pairs=false){
+        prepareHosts(b,stream,record,launches,invalidCode);d.fp32Pairs=fp32Pairs;prepareTable(b,dense,stream,record,launches,invalidCode);}
     // Lattices, host data and far rules: everything a field evaluation reads, without the pair table.
     template<class Block,class Record>void prepareHosts(const Block& b,cudaStream_t stream,Record record,std::size_t& launches,int& invalidCode){
         const std::size_t cellsN=b.cellCount(),facesN=b.faceCount();
