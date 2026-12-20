@@ -70,7 +70,9 @@ def test_lattice_fixed_box_reuses_kernel_for_removed_cell(monkeypatch):
     second = initial.copy()
     second[1, 0, 0] = False
     probes = np.array([[1.4, 0.4, 0.7]])
-    args = (initial, np.zeros(3), 0.5, probes, (0, 0, 2500), 10.0, 1 << 28)
+    applied = np.linspace(0.0, 1e5, 12)
+    table = np.column_stack((applied, 4e-7 * np.pi * 10.0 * applied))
+    args = (initial, np.zeros(3), 0.5, probes, (0, 0, 2500), table, 1 << 28)
 
     with ng.TaskManager():
         reused = _LatticeTopologyProblem(*args)
@@ -85,6 +87,13 @@ def test_lattice_fixed_box_reuses_kernel_for_removed_cell(monkeypatch):
         fresh.gram.set_configured_constraints(inactive)
         expected = fresh.gram.apply_configured_demag(vector, True)
         assert len(builds) == 2
+        target = np.zeros_like(probes)
+        linear = reused.evaluate(second, target)
+        assert reused.timings["affine_material"]
+        fresh.affine_reluctivity = None
+        nonlinear = fresh.evaluate(second, target)
+    np.testing.assert_allclose(linear[0], nonlinear[0], rtol=1e-8, atol=1e-14)
+    np.testing.assert_allclose(linear[1], nonlinear[1], rtol=1e-7, atol=1e-18)
     assert np.linalg.norm(changed - expected) <= 1e-12 * np.linalg.norm(expected)
     np.testing.assert_array_equal(changed[inactive], 0.0)
 

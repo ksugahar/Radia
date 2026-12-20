@@ -55,6 +55,20 @@ def _field_problem(mesh, probes, applied, bh_table, solve):
 
 
 
+def _affine_reluctivity(table):
+    values = np.asarray(table, dtype=float)
+    if values.ndim != 2 or values.shape[1] != 2 or values[0, 0] != 0.0:
+        return None
+    applied, flux = values.T
+    magnetization = flux / (4e-7 * np.pi) - applied
+    if magnetization[-1] <= 0.0 or applied[-1] <= 0.0:
+        return None
+    reluctivity = applied[-1] / magnetization[-1]
+    if np.allclose(reluctivity * magnetization, applied, rtol=64 * np.finfo(float).eps, atol=0):
+        return float(reluctivity)
+    return None
+
+
 class _LatticeTopologyProblem:
     """Fixed broken-HDiv state space with exact zero constraints for removed cells."""
 
@@ -79,11 +93,43 @@ class _LatticeTopologyProblem:
         self.projected_load = np.asarray(self.gram.apply_configured_mass_riesz(self.load))
         self.material = _EnergyMaterialQuadrature(self.space, table)
         self.table = table
+        self.affine_reluctivity = _affine_reluctivity(table)
         self.probe_loads = np.empty((len(probes), 3, self.space.ndof))
         for index, point in enumerate(probes):
             for axis in range(3):
                 functional = FieldFunctionalLoad(self.space, [point], [1.0], axis=axis)
                 self.probe_loads[index, axis] = functional.vec.FV().NumPy()
+
+    def _affine_state(self, rhs, x0, tol, maxiter):
+        """Reuse the geometry mass when the sampled material law is affine."""
+        from ._solve import _h_solve_mass_riesz
+
+        reluctivity = self.affine_reluctivity
+        if reluctivity is None:
+            return None
+        self.gram.restore_geometry_mass_matrix()
+        solved = _h_solve_mass_riesz(
+            self.gram, None, self.space.ndof, reluctivity, rhs, tol, maxiter, x0=x0,
+        )
+        state = np.asarray(solved["m"], dtype=float)
+        self.material.update(state)
+        samples = self.material.samples.vec.FV().NumPy().reshape(3, -1)
+        if (np.max(np.linalg.norm(samples, axis=0)) >= min(self.material.capacity)
+                or not np.allclose(self.material.secant.vec.FV().NumPy(), reluctivity,
+                                   rtol=1e-12, atol=0)
+                or not np.allclose(self.material.differential.vec.FV().NumPy(), reluctivity,
+                                   rtol=1e-12, atol=0)):
+            return None
+        self._check_linear_residual(state, rhs, reluctivity)
+        return state, int(solved["iters"])
+
+    def _check_linear_residual(self, state, rhs, reluctivity):
+        applied = self.gram.apply_configured_linear_material_operator(
+            reluctivity, state, respect_constraints=True,
+        )
+        residual = np.linalg.norm(applied - rhs)
+        if not np.isfinite(residual) or residual > 1e-6 * np.linalg.norm(rhs):
+            raise RuntimeError("Lattice topology linear solve failed its true residual bound")
 
     def evaluate(self, occupied, target, previous_state=None, previous_adjoint=None, *, gradient=True):
         """Return the state, adjoint, probe fields, and active-cell density derivatives."""
@@ -104,53 +150,53 @@ class _LatticeTopologyProblem:
 
         tol, maxiter = 1e-8, 4000
         forward_started = perf_counter()
-        state, forward_iterations = _solve._solve_static_material(
-            self.mesh, self.space, self.table, self.gram, self.space.ndof,
-            restricted(self.projected_load), tol, maxiter, 100, tol,
-            m0=restricted(previous_state), tangent_reuse=True,
-            inner_preconditioner="mass-riesz",
-        )
+        seed = restricted(previous_state)
+        affine = self._affine_state(restricted(self.load), seed, tol, maxiter)
+        if affine is not None:
+            state, forward_cg_iterations = affine
+            forward_iterations = 1
+        else:
+            state, forward_iterations = _solve._solve_static_material(
+                self.mesh, self.space, self.table, self.gram, self.space.ndof,
+                restricted(self.projected_load), tol, maxiter, 100, tol,
+                m0=seed, tangent_reuse=True, inner_preconditioner="mass-riesz",
+                material_quadrature=self.material,
+            )
+            forward_cg_iterations = _solve._LAST_NONLINEAR_SOLVE_STATS.get(
+                "nonlinear_linear_inner_iters", 0,
+            )
         self.timings = {
             "forward_s": perf_counter() - forward_started,
             "forward_iterations": forward_iterations,
-            "forward_cg_iterations": _solve._LAST_NONLINEAR_SOLVE_STATS.get(
-                "nonlinear_linear_inner_iters", 0,
-            ),
+            "forward_cg_iterations": forward_cg_iterations,
+            "affine_material": affine is not None,
         }
         induced = self.probe_loads @ state
         if not gradient:
             return induced, None, state, None, forward_iterations, 0
-        # At an active saturation constraint the adjoint also needs the cone
-        # multiplier and its linearized constraint; an unconstrained tangent
-        # would report the wrong sensitivity there.
-        max_ratio = _solve._LAST_NONLINEAR_SOLVE_STATS.get("nonlinear_constraint_max_ratio", 0.0)
-        if max_ratio >= 1.0 - 32 * np.finfo(float).eps:
-            raise RuntimeError("Lattice topology adjoint requires an interior material state")
         adjoint_started = perf_counter()
         adjoint_load = restricted(2.0 * np.einsum(
             "pi,pid->d", induced - target, self.probe_loads,
         ))
 
-        self.material.update(state)
-        trial, test = self.space.TnT()
-        tangent = ng.BilinearForm(self.space)
-        tangent += self.material.bilinear_integrator(
-            ng.InnerProduct(self.material.tangent * trial, test),
-        )
-        tangent.Assemble()
+        if affine is not None:
+            tangent = None
+            inverse = self.affine_reluctivity
+        else:
+            trial, test = self.space.TnT()
+            form = ng.BilinearForm(self.space)
+            form += self.material.bilinear_integrator(
+                ng.InnerProduct(self.material.tangent * trial, test),
+            )
+            form.Assemble()
+            tangent = form.mat
+            inverse = 1.0
         solved = _solve._h_solve_mass_riesz(
-            self.gram, tangent.mat, self.space.ndof, 1.0, adjoint_load, tol, maxiter,
+            self.gram, tangent, self.space.ndof, inverse, adjoint_load, tol, maxiter,
             x0=restricted(previous_adjoint),
         )
         adjoint = np.asarray(solved["m"], dtype=float)
-        response = self.gram.apply_configured_linear_material_operator(
-            1.0, adjoint, respect_constraints=True,
-        )
-        field = ng.GridFunction(self.space)
-        field.vec.FV().NumPy()[:] = adjoint
-        residual = np.linalg.norm(response - adjoint_load)
-        if not np.isfinite(residual) or residual > 1e-6 * np.linalg.norm(adjoint_load):
-            raise RuntimeError("Lattice topology adjoint failed its true residual bound")
+        self._check_linear_residual(adjoint, adjoint_load, inverse)
 
         self.timings.update(
             adjoint_s=perf_counter() - adjoint_started,
@@ -159,10 +205,16 @@ class _LatticeTopologyProblem:
         sensitivity_started = perf_counter()
         # The material energy at density rho is rho * W(M / rho). At rho=1
         # the mixed residual derivative is -W''(M) M on that cell.
-        gradient = np.asarray(ng.Integrate(
-            ng.InnerProduct(field, self.material.tangent * self.material.m_field)
-            * self.material.measure, self.mesh, element_wise=True,
-        ))
+        if affine is not None:
+            action = inverse * self.gram.apply_configured_geometry_mass(adjoint)
+            gradient = (state[self.cell_dofs] * action[self.cell_dofs]).sum(axis=1)
+        else:
+            field = ng.GridFunction(self.space)
+            field.vec.FV().NumPy()[:] = adjoint
+            gradient = np.asarray(ng.Integrate(
+                ng.InnerProduct(field, self.material.tangent * self.material.m_field)
+                * self.material.measure, self.mesh, element_wise=True,
+            ))
         self.timings["sensitivity_s"] = perf_counter() - sensitivity_started
         return induced, gradient[active], state, adjoint, forward_iterations, int(solved["iters"])
 

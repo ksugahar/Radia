@@ -1444,24 +1444,29 @@ class _StaticConeActivation(Exception):
 
 
 def _solve_static_material(mesh, fes, table, operator, ndof, h_ext, cg_tol, cg_maxit, nl_maxit,
-                           nl_tol, *, m0, **options):
+                           nl_tol, *, m0, material_quadrature=None, **options):
     from ._hdiv_material_operator import _HDivConeEnergy, _solve_hdiv_cone
 
     mixed = isinstance(table, dict) and any(np.ndim(value) == 0 for value in table.values())
     if mixed:
-        material = _HDivConeEnergy(fes, table)
+        material = _HDivConeEnergy(fes, table, material_quadrature)
         initial = m0
     else:
         try:
             return _solve_nonlinear_energy_cpp(
                 mesh, fes, table, operator, ndof, h_ext, cg_tol, cg_maxit, nl_maxit, nl_tol,
-                m0=m0, **options)
+                m0=m0, material_quadrature=material_quadrature, **options)
         except _StaticConeActivation as activated:
             material, initial = activated.cone, activated.feasible
     state, iterations, stats = _solve_hdiv_cone(
         material, operator, _geometry_mass_apply(operator, h_ext), h_ext,
         cg_tol, cg_maxit, nl_tol, nl_maxit, initial=initial,
         tangent_reuse=options["tangent_reuse"], diagonal=options["inner_preconditioner"] == "jacobi")
+    if material_quadrature is not None:
+        # Retain the tangent of the same central-path problem for the adjoint.
+        _, force = material.evaluate(state, material.barrier)
+        if force is None:
+            raise RuntimeError("Lattice topology adjoint could not recover the cone tangent")
     _capture_nonlinear_solve_stats(stats)
     return state, iterations
 
@@ -1469,7 +1474,8 @@ def _solve_static_material(mesh, fes, table, operator, ndof, h_ext, cg_tol, cg_m
 def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, cg_maxit,
                                 nl_maxit, nl_tol, m0=None, *, inner_tol="auto", warmstart="linear",
                                 continuation_steps=1, tangent_reuse=True, cg_x0=False,
-                                inner_preconditioner="mass-riesz", compensated_memory_mb=0):
+                                inner_preconditioner="mass-riesz", compensated_memory_mb=0,
+                                material_quadrature=None):
     """SYMMETRIC ENERGY-NEWTON with an all-C++ inner solve -- the production nonlinear soft-iron path (brings
     the nonlinear solve to C++ parity with the linear mass-Riesz CG; the default for iron-only nonlinear,
     replacing the former Python nonlinear Newton path).
@@ -1504,7 +1510,7 @@ def _solve_nonlinear_energy_cpp(mesh, fes, bh_table, H, n_face, h_ext, cg_tol, c
     rhs_src = _geometry_mass_apply(H, h_ext)
     Id = ng.Id(3); uf, vf = fes.TnT()
     l2 = ng.L2(mesh, order=0)
-    material = _EnergyMaterialQuadrature(fes, bh_table)
+    material = material_quadrature or _EnergyMaterialQuadrature(fes, bh_table)
     from ._hdiv_material_operator import _HDivConeEnergy
 
     cone = _HDivConeEnergy(fes, bh_table, material)
