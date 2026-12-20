@@ -379,6 +379,10 @@ def main():
         if sys.platform != "win32" or sys.prefix == sys.base_prefix:
             raise RuntimeError("Use an isolated Windows venv in an owned checkout")
         result["resources"] = bound_windows_job()
+        result["resources"]["thread_limits"] = {
+            name: int(env[name]) for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "NGS_NUM_THREADS",
+                                              "OPENBLAS_NUM_THREADS", "CMAKE_BUILD_PARALLEL_LEVEL")
+        }
         result["source_sha"] = run("git", "rev-parse", "HEAD")
         if run("git", "status", "--porcelain", "--untracked-files=all"):
             raise RuntimeError("The gate requires a clean source checkout")
