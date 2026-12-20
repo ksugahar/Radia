@@ -175,5 +175,5 @@ Flow2 Type II is retired. This section records the previous build and test route
 - Record every failure (run, symptom, cause, owner) in the project's private
   failure ledger, and fold portable lessons back into this skill.
 
-For a Wisteria-A speed claim, follow the same-node 16-core CPU procedure in
+For speed claims after Wisteria-A access approval, follow the same-node 16-core CPU procedure in
 [GPU pre-qualification](../gpu-prequalification/SKILL.md).

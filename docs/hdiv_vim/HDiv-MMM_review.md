@@ -66,7 +66,7 @@ The current source sizes are:
 | `src/radia/vim/_hysteresis.py` | 778 | Stateful B-input material stepping |
 | `src/radia/vim/_field_batch.py` | 735 | Persistent field and vector-potential surfaces |
 
-The Windows build host runs focused CPU checks. GPU speed claims compare
+The Windows build host runs focused CPU checks. After access approval, GPU speed claims will compare
 Wisteria-A results with the CPU on the same node, using 16 cores and identical inputs in the same job.
 
 ## Executive assessment

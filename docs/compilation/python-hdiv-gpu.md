@@ -17,7 +17,7 @@ No performance testing is part of this preparation.
 ## Isolated Linux/aarch64 build
 
 This section documents the historical aarch64 route. The Wisteria-A
-GPU toolchain is to be confirmed on first use.
+GPU toolchain is to be confirmed after access approval.
 
 Use an isolated clean checkout and job environment with the package metadata's
 exact NGSolve/Netgen pins and CUDA 12.8 pip runtime dependencies. Build the CPU
@@ -80,6 +80,6 @@ See the [targeted API ownership audit](../api_inventory/API_SURFACE_2026-10-29_H
 
 The Windows distribution ships a CPU wheel built on GitHub-hosted
 `windows-2022`. The Windows build host can compile and link CUDA for sm_80 with
-MATLAB-bundled nvcc 12.8. GPU development and validation run on Wisteria-A once
-access is available. Linux GPU wheels await Wisteria-A build qualification. Build receipts record the target
+MATLAB-bundled nvcc 12.8. GPU development and validation run on Wisteria-A after
+access approval. Linux GPU wheels await access approval and build qualification on Wisteria-A. Build receipts record the target
 architectures. Runtime acceptance requires separate execution evidence.

@@ -7,7 +7,7 @@ description: Route Radia deployment to its owning release workflow and verify th
 
 For Radia, use `release-quad`: a release follows the release gate in the root
 policy (hosted Windows CPU wheel and adopted validation cases at one SHA; a
-Wisteria-A timing run at that SHA only backs a GPU claim). Deployment targets receive
+future Wisteria-A timing run at that SHA after access approval only backs a GPU claim). Deployment targets receive
 verified wheels; lab Linux wheels are built from the released tag SHA and stay
 in the lab folder. Follow
 [verified-wheel deployment](../../../docs/operations/validation-wheel-deployment.md).

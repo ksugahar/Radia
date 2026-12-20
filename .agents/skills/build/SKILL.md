@@ -11,12 +11,12 @@ description: Build Radia Python or standalone MATLAB MEX artifacts from the sele
   pre-push check, and the MEX CPU route in the Simulink phase. CUDA is compiled
   there (MATLAB-bundled nvcc 12.8: sm_80, sm_75 for its workstation GPU, and sm_100 compile-only);
   small CPU/GPU result-agreement tests may run on that GPU in an isolated venv
-  with the pinned pip NVIDIA CUDA 12.8 runtime, plus GPU-only tuning timings (variants of the same GPU route
+  with the pinned pip NVIDIA CUDA 12.8 runtime. After Wisteria-A access approval, workstation GPU-only tuning timings are permitted (variants of the same GPU route
   against each other, never against CPU; radia-gpu release notes may show them). No scale runs there.
   Hosted CI builds and tests the Windows (`windows-2022`) and manylinux x86_64 CPU wheels. Since
   2026-12-16 radia-gpu ships Windows x86_64 GPU wheels (sm_75-sm_120 + PTX) qualified by CPU/GPU
-  agreement on the build host's workstation GPU. Wisteria-A runs provide
-  development and performance evidence once access is available. The CUDA MEX
+  agreement on the build host's workstation GPU. After access approval, Wisteria-A runs can provide
+  development and performance evidence. The CUDA MEX
   release build is paused; the build host builds the CUDA MEX for its
   workstation GPU only for small CPU/GPU agreement tests (never released). Transfer reviewed source to an isolated checkout; recover
   artifacts/provenance to durable storage; never replace user runtimes.
@@ -47,8 +47,9 @@ pwsh -NoProfile -File ./Build.ps1 -AxiFemOnly
 ```
 
 Radia CPU execution uses Python/pybind11. Python GPU release qualification uses
-small agreement tests on the build host workstation GPU. Wisteria-A runs
-GPU development, profiling, scale agreement and timing outside CI.
+small agreement tests on the build host workstation GPU. Wisteria-A is planned for GPU development, profiling, scale agreement and
+timing outside CI, pending access approval. Until approval, GPU execution
+is limited to small workstation CPU/GPU agreement checks.
 These switches are mutually exclusive. Use the one needed by the change.
 Omitting them invokes the full build. Read current implementation before using
 `-Rebuild` or `-Test`; neither is the default for a focused maintenance fix.

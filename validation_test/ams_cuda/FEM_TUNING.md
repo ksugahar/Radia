@@ -1,6 +1,6 @@
 # FEM/AMS tuning
 
-> This record documents a historical GPU campaign. Current Python GPU validation uses Wisteria-A outside CI.
+> This record documents a historical GPU campaign. Wisteria-A is the planned Python GPU validation host outside CI, pending access approval. Until approval, GPU execution is limited to small workstation CPU/GPU agreement checks.
 
 The AMS session returns its implementation focus to FEM/AMS following the
 2026-10-13 user instruction. The completed FMM candidate remains separate.

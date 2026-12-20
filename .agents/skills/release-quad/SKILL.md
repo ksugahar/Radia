@@ -9,7 +9,7 @@ Qualify the Windows and manylinux x86_64 CPU wheels from one main SHA.
 Release when changes accumulate. The CPU wheels exclude CUDA. Release
 radia-simulink (CPU) after radia; it does not wait for radia-gpu. Release
 radia-gpu after radia with passing CPU/GPU agreement on the build host's
-workstation GPU at its own SHA (Wisteria-A results provide additional evidence). GPU builds use the published CPU extension interface.
+workstation GPU at its own SHA (Wisteria-A results can provide additional evidence after access approval). GPU builds use the published CPU extension interface.
 Release any prerequisite CPU changes through Radia first and use the CPU
 implementation as the GPU agreement reference.
 

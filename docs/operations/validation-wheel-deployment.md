@@ -11,7 +11,7 @@ validated artifact hashes at that SHA. Deployment consumes the exact verified
 wheel. Linux wheels remain lab-internal.
 
 The Windows GPU wheel requires passing CPU/GPU agreement at its own SHA
-on the build host workstation GPU. Wisteria-A measurements support
+on the build host workstation GPU. After access approval, Wisteria-A measurements can support
 CPU-relative GPU speed claims. Simulink publication is paused pending CPU MEX
 qualification in its own phase.
 

@@ -10,10 +10,10 @@ compiler version in the Actions job summary.
 | Windows CPU wheel, native tests and release suite | GitHub-hosted Windows |
 | CUDA compile checks, CPU/GPU agreement and radia-gpu qualification | Windows build host workstation GPU, including the GPU agreement CI lane |
 | Linux x86 CPU checks | Flow2 Type I for development and GitHub-hosted manylinux CI for wheel qualification |
-| Linux GPU development, validation and timing | Wisteria-A (Linux x86_64, A100 sm_80), outside CI once access is available |
+| Linux GPU development, validation and timing | Wisteria-A (Linux x86_64, A100 sm_80), planned outside CI, pending access approval |
 
 The Windows job links the workstation target and runs small agreement cases. It starts on main pushes that touch CUDA agreement inputs or by manual dispatch.
-The sm_80 and sm_100 targets are compile-only on the build host. radia-gpu release notes may
+The sm_80 and sm_100 targets are compile-only on the build host. After Wisteria-A access approval, radia-gpu release notes may
 show workstation-GPU timings of GPU variants against each other; GPU speed is
 never compared with the CPU there.
 Cubit-dependent converter checks run before converter pushes on the licensed

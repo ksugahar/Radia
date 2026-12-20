@@ -5,8 +5,9 @@ description: Prepare and verify the Radia _hdiv_cuda extension from source on Li
 
 # Build the Radia HDiv CUDA extension on Linux
 
-Wisteria-A (Linux x86_64, A100 sm_80) is the GPU development target.
-Its toolchain is to be confirmed on first use. The following historical
+Wisteria-A (Linux x86_64, A100 sm_80) is the planned GPU development target,
+pending access approval.
+Its toolchain is to be confirmed after access approval. The following historical
 aarch64 procedure remains available as a reference.
 
 Read the [Linux/aarch64 CUDA procedure](../../../docs/compilation/python-hdiv-gpu.md#isolated-linuxaarch64-build)
@@ -49,5 +50,5 @@ Recheck each target environment and source revision. The documented route is
 experimental. The toolchain check does not establish host architecture support. Linux wheel
 publication and qualification of other GPU architectures are outside this skill.
 
-For a Wisteria-A speed claim, follow the same-node 16-core CPU procedure in
+For speed claims after Wisteria-A access approval, follow the same-node 16-core CPU procedure in
 [GPU pre-qualification](../gpu-prequalification/SKILL.md).

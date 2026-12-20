@@ -273,7 +273,7 @@ Remaining levers, in order:
 4. **CUDA lane** (staged): the hot kernel is the HACApK H-matrix
    matvec (batched low-rank GEMM -- higher arithmetic intensity than FEM
    SpMV, i.e. GPU-friendlier than the FEM alternative). Start with a CPU baseline
-   and a backend interface for `RadHACApKBase::MatVec`. Prototype the batched
+   and a backend interface for `RadHACApKBase::MatVec`. After access approval, prototype the batched
    block matvec on Wisteria-A with real ACA block distributions, then
    measure end-to-end performance against 16 CPU cores on the same Wisteria-A node,
    with the same inputs in the same job.

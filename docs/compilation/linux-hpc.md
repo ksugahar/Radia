@@ -82,7 +82,7 @@ corresponding compatibility build. These builds are excluded from distribution.
 ## Linux aarch64 provider route (build route only)
 
 This section documents the historical aarch64 route. The Wisteria-A
-GPU toolchain is to be confirmed on first use.
+GPU toolchain is to be confirmed after access approval.
 
 NGSolve/Netgen 6.2.2608 (with OCC), NumPy and SciPy must first be built
 against the same NVPL provider. Use LF Git archives of upstream sources and

@@ -21,7 +21,7 @@ Use the Python bridge explicitly at initialization, update or batch boundaries. 
    gateway. The CUDA MEX release stage is paused (2026-12-08) until an
    affordable GPU host exists. Since 2026-12-10 the build host builds the
    CUDA MEX for its workstation GPU (sm_75) for small agreement tests
-   against the CPU MEX and the Python CPU oracle and for GPU-only tuning timings
+   against the CPU MEX and the Python CPU oracle and, after Wisteria-A access approval, for GPU-only tuning timings
    (never against CPU); never released.
    The Python GPU route validated in the historical GB200 campaign is its port source. Feed portable lessons back to the
    Flow2 skills.

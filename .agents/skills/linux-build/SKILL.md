@@ -13,8 +13,8 @@ exact source revision being tested.
 ## Prepare the target environment
 
 - Product toolchains are Intel LLVM with oneMKL LP64 for Linux x86 CPU builds
-  and MSVC on Windows. The Wisteria-A GPU toolchain is to be confirmed on
-  first use. For user-ordered large upstream changes, use GCC on Type I
+  and MSVC on Windows. The Wisteria-A GPU toolchain is to be confirmed
+  after access approval. For user-ordered large upstream changes, use GCC on Type I
   (`--profile t1-gcc-test` with GCC 14) for compatibility builds only. These
   builds are excluded from distribution.
 - On hosts with multiple Python development SDKs, bind the matching headers

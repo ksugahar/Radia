@@ -60,7 +60,7 @@ bug can reproduce in both bindings. No new implementation is certified here.
    compile check with MATLAB-bundled nvcc 12.8, followed by small CPU/GPU
    agreement on the workstation GPU in its isolated environment.
 2. Run Linux x86 CPU checks on the x86 partition.
-3. Develop and validate Python GPU on Wisteria-A outside CI. For speed claims,
+3. After access approval, develop and validate Python GPU on Wisteria-A outside CI. For speed claims,
    measure against 16 CPU cores on the same node and inputs in one job.
    Record toolchain, architecture, source and artifact identities.
 4. Build and test the Windows CPU wheel in hosted CI on `windows-2022`.
@@ -81,7 +81,10 @@ containment, and record resource observations. Idle cores, CPU-load thresholds
 and fixed owner pools are not additional admission gates. Do not stop, repin or
 overwrite another owner's jobs or runtime.
 
-Run GPU scale, claim timing and validation jobs on Wisteria-A. The build host runs small CPU/GPU result-agreement tests on its workstation GPU (isolated venv, pinned pip NVIDIA CUDA 12.8 runtime) and GPU-only tuning timings there (variants of the same GPU route against each other, never against CPU and never a speed claim; its FP64 rate is low, so FP64-bound conclusions are confirmed on Wisteria-A), never scale runs. Record the job's actual
+Wisteria-A is the planned host for GPU scale, claim timing and validation,
+pending access approval. Until approval, run only small CPU/GPU agreement
+checks on the build host workstation GPU in an isolated environment with
+the pinned runtime. Record the job's actual
 host-control CPU threads/resources and avoid oversubscription. Retain the declared
 artifact, architecture, compiler/ABI, runtime, ownership and feature scope.
 Record the actual execution role, concurrent jobs and timings. This routing
@@ -159,7 +162,7 @@ Backend selection remains explicit with no implicit fallback; caller-owned CPU
 TaskManager, GPU scheduling and the separate GPU-slot limits stay unchanged.
 One-thread records for individual tests, historical benchmarks and validated
 results remain evidence as executed: no relabelling or numerical rerun for this
-wording change. The Wisteria-A speed profile reserves 16 CPU cores for the matched
+wording change. The planned Wisteria-A speed profile will reserve 16 CPU cores for the matched
 reference on the same node and in the same job.
 
 ## Portable text contract

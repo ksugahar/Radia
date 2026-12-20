@@ -47,4 +47,4 @@ This is an implementation inventory, not GPU acceptance or a performance result.
 
 Release status: no Matrix Build or HDiv-MMM GPU physical acceptance is established
 by this inventory. RadFld CUDA projection has its own bounded numerical evidence.
-Python GPU validation runs on Wisteria-A once access is available. The CUDA MEX release route remains paused.
+Python GPU validation runs on Wisteria-A after access approval. The CUDA MEX release route remains paused.
