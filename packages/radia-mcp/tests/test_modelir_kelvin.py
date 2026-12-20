@@ -26,7 +26,8 @@ def solver_threads():
         ng.SetNumThreads(previous)
 
 
-def test_kelvin_circular_loop(tmp_path, solver_threads):
+@pytest.mark.parametrize('maxh', [0.32, 0.16])
+def test_kelvin_circular_loop(tmp_path, solver_threads, maxh):
     core = Sphere(Pnt(0, 0, 0), 0.35)
     core.mat("core")
     core.faces.name = "core_interface"
@@ -44,7 +45,7 @@ def test_kelvin_circular_loop(tmp_path, solver_threads):
     faces = {face.name: face for solid in geometry.solids for face in solid.faces}
     faces["inner"].Identify(faces["exterior"], "periodic", IdentificationType.PERIODIC)
     with ng.TaskManager():
-        mesh = OCCGeometry(geometry).GenerateMesh(maxh=0.32)
+        mesh = OCCGeometry(geometry).GenerateMesh(maxh=maxh)
     mesh.Save(str(tmp_path / "case.vol"))
 
     radius, current = 0.6, 1000.0
@@ -72,7 +73,7 @@ def test_kelvin_circular_loop(tmp_path, solver_threads):
     for (_, _, z), field in zip(points, result["fields"][0]["B"], strict=True):
         expected = (4e-7 * math.pi) * current * radius**2 / (2 * math.hypot(radius, z)**3)
         errors.append(math.dist(field, [0, 0, expected]) / expected)
-    print("Kelvin max relative B error:", max(errors))
+    print(f"Kelvin h={maxh}: max relative B error={max(errors):.12g}")
     assert result["provenance"]["true_relative_residual"] <= 1e-6
     assert all(math.isfinite(error) for error in errors)
     assert result["integrals"]["energy"]["value"] > 0.0
