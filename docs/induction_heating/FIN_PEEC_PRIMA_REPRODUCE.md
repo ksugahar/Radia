@@ -87,3 +87,7 @@ profile took about 463 s for the first frequency including assembly and
 scoring, and about 246 s for the second frequency reusing the assembly.
 These measurements describe those runs. The two-layer profile is the
 lower-cost choice when its limits admit the requested frequency.
+For a dense CPU sweep, pass a sequence such as ``frequencies=(7000, 150000)``
+to ``SolveFinVolume``. Each frequency must pass the range check. The call
+returns one result per frequency in input order and shares CAD sampling,
+lattice construction, matrix assembly, and the energy check.
