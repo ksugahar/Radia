@@ -126,14 +126,5 @@
       "radia.axifem.AxiHenrotteSigmaMassBFI"
     ],
     "route": "axisym_eddy_circuit"
-  },
-  {
-    "path": "topology_optimization/lattice_worker.py",
-    "callable": "main",
-    "imports": [
-      "radia.vim.OptimizeLatticeShape",
-      "radia.vim.VerifyLatticeShape"
-    ],
-    "route": "lattice_topology"
   }
 ]

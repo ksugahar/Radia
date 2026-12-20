@@ -26,19 +26,51 @@ def call_lattice_worker(operation, request):
 def main():
     import argparse
 
-    from ngsolve import SetNumThreads, TaskManager
-    from radia.vim import OptimizeLatticeShape, VerifyLatticeShape
+    from ngsolve import SetNumThreads
+
+    from ..modelir import ModelIR
+    from ..modelir.solve import SolveModelIR
+    from ..modelir.usd_io import write_model
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("operation", choices=("design", "verify"))
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     request = json.load(sys.stdin)
-    function = OptimizeLatticeShape if args.operation == "design" else VerifyLatticeShape
+    geometry = _model_geometry(args.operation, request)
     SetNumThreads(1)
-    with TaskManager():
-        result = function(**request)
+    with TemporaryDirectory(prefix="modelir-lattice-", dir=args.output.parent) as scratch:
+        layer = Path(scratch) / "case.usda"
+        write_model(layer, ModelIR("Lattice topology", geometry=geometry))
+        result = SolveModelIR(layer)
     args.output.write_text(json.dumps(result, allow_nan=False), encoding="utf-8", newline="\n")
+
+
+def _model_geometry(operation, request):
+    case = {"operation": operation}
+    geometry = {"lattice_topology": case}
+    if operation == "design":
+        domain = {
+            "occupancy": "Occupancy", "origin_m": "Origin", "pitch_m": "Pitch",
+            "target_cells": "TargetCells", "bh_table": "BHTable", "byte_limit": "ByteLimit",
+        }
+        objective = {
+            "probes_m": "Probes", "applied_field_a_m": "AppliedField",
+            "target_induced_field_t": "TargetInducedField",
+        }
+        if request.keys() != {*domain.values(), *objective.values(), "Backend"}:
+            raise ValueError("Expected the OptimizeLatticeShape keyword arguments")
+        if request["Backend"] != "cpu":
+            raise ValueError("OptimizeLatticeShape requires explicit Backend='cpu'")
+        case["design_domain"] = {name: request[key] for name, key in domain.items()}
+        case["objective"] = {name: request[key] for name, key in objective.items()}
+    else:
+        if request.keys() != {"Design", "BodyFittedVol", "LabelContract", "ShapeSHA256"}:
+            raise ValueError("Expected the VerifyLatticeShape keyword arguments")
+        geometry["mesh"] = str(Path(request["BodyFittedVol"]).resolve())
+        case.update(design=request["Design"], shape_sha256=request["ShapeSHA256"],
+                    label_contract=str(Path(request["LabelContract"]).resolve()))
+    return geometry
 
 
 if __name__ == "__main__":
