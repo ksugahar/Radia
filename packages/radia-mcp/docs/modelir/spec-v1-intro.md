@@ -57,7 +57,10 @@ expected on-axis fields for a circular loop and a finite solenoid. The
 loop reference is the Biot–Savart expression for a circular filament.
 The solenoid reference integrates that expression over an axial uniform
 turn distribution. Use the stated relative Euclidean error limit at
-each sample for each field vector. The [conformance index](conformance/README.md) lists the remaining public case builders and their existing checks.
+each sample for each field vector. A **conformance check** applies the
+criterion already stated by its validator or adopted validation record.
+A comparison labeled **diagnostic, no criterion** records its measured
+error without a numerical pass or fail decision. The [conformance index](conformance/README.md) lists the remaining public case builders and their existing checks.
 
 ## Route-specific record members
 

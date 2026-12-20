@@ -9,6 +9,51 @@ SCHEMA = PACKAGE / "src/radia_mcp/modelir/schema.usda"
 DOCS = PACKAGE / "docs/modelir"
 
 
+# Explanations for fields whose wire names leave the convention ambiguous.
+MEANINGS = {
+    "physical:quantity": "Identifier of the represented physical observable",
+    "physical:unit": "Unit of the associated scalar observation",
+    "physical:time": "Observation time",
+    "geometry:sourceAsset": "External geometry asset locator",
+    "geometry:sourceSha256": "Hexadecimal SHA-256 digest of the original geometry bytes",
+    "geometry:sourceMetersPerUnit": "Metres per coordinate unit in the source asset",
+    "geometry:body": "Geometry body associated with the selected mesh entities",
+    "geometry:mesh": "Mesh containing the selected entities",
+    "geometry:elementIndices": "Indices of the selected elements within the referenced mesh",
+    "geometry:sourceBodyKey": "Source identifier preserving the body association through conversion",
+    "region:supports": "Geometric selections defining the physical region",
+    "region:material": "Constitutive data assigned to the region",
+    "region:coordinateSystem": "Local frame for regional data",
+    "magnetic:bhCurve": "Constitutive table relating field strength H to flux density B",
+    "bh:fieldStrengths": "H sample coordinates paired by index with flux densities",
+    "bh:fluxDensities": "B samples paired by index with field strengths",
+    "bh:interpolation": "Evaluation policy between tabulated samples",
+    "bh:extrapolation": "Evaluation policy beyond the tabulated range",
+    "magnet:remanentFluxDensityNorm": "Magnitude of remanent flux density",
+    "magnet:recoilRelativePermeability": "Relative permeability of the magnet on its recoil line",
+    "source:field": "Physical field equation receiving the excitation",
+    "source:supports": "Geometric entities on which the excitation acts",
+    "source:timeFunction": "Time dependence associated with the source",
+    "coil:turnCount": "Number of turns represented by the winding",
+    "coil:current": "Current carried by the excitation",
+    "coil:phase": "Phase of the winding excitation",
+    "coil:azimuthalSense": "Sign of azimuthal circulation in the coil frame",
+    "coil:windingDirection": "Vector identifying the winding direction",
+    "distributedSource:currentDensity": "Electric current per cross-sectional area",
+    "distributedSource:volumetricHeating": "Heat input per unit volume",
+    "distributedSource:bodyForceDensity": "Force vector per unit volume",
+    "openBoundary:method": "Exterior-domain mapping selected for the analysis",
+    "openBoundary:center": "World-space centre of the open-boundary sphere",
+    "openBoundary:innerRadius": "Radius enclosing the bounded physical domain",
+    "openBoundary:outerRadius": "Radius of the exterior surface of the transformed shell",
+    "openBoundary:airRegion": "Physical air region inside the interface",
+    "openBoundary:shellRegion": "Region representing the transformed exterior",
+    "openBoundary:outerBoundary": "Selection identifying the exterior boundary",
+}
+
+UNIT_OVERRIDES = {"physical:time": "s"}
+
+
 def schema_prims():
     layer = Sdf.Layer.FindOrOpen(str(SCHEMA))
     return layer, [prim for prim in layer.rootPrims if prim.specifier == Sdf.SpecifierClass]
@@ -39,6 +84,7 @@ def render():
             meaning = prop.documentation or (
                 f"USD target paths for {label}" if kind == "relationship" else label.capitalize()
             )
+            meaning = MEANINGS.get(prop.name, meaning)
             presence, reader = "Optional", "—"
             if prim.name == "OpenBoundaryAPI":
                 reader = "All record routes"
@@ -52,7 +98,8 @@ def render():
                 presence, reader = "Required on record", "All record routes"
             if prop.name == "geometry:sourceFormat":
                 meaning = "Interchange format of the source asset: text transmit (.x_t) or STEP"
-            cells = [f"`{prop.name}`", kind, prop.customData.get("unit", "—"), presence, reader,
+            unit = prop.customData.get("unit", UNIT_OVERRIDES.get(prop.name, "—"))
+            cells = [f"`{prop.name}`", kind, unit, presence, reader,
                      ", ".join(f"`{token}`" for token in tokens) or "—", meaning]
             lines.append("| " + " | ".join(str(cell).replace("|", r"\|").replace("\n", " ")
                                            for cell in cells) + " |")

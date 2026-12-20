@@ -57,7 +57,10 @@ expected on-axis fields for a circular loop and a finite solenoid. The
 loop reference is the Biot–Savart expression for a circular filament.
 The solenoid reference integrates that expression over an axial uniform
 turn distribution. Use the stated relative Euclidean error limit at
-each sample for each field vector. The [conformance index](conformance/README.md) lists the remaining public case builders and their existing checks.
+each sample for each field vector. A **conformance check** applies the
+criterion already stated by its validator or adopted validation record.
+A comparison labeled **diagnostic, no criterion** records its measured
+error without a numerical pass or fail decision. The [conformance index](conformance/README.md) lists the remaining public case builders and their existing checks.
 
 ## Route-specific record members
 
@@ -123,10 +126,10 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
-| `physical:quantity` | string | — | Optional | — | — | Quantity |
-| `physical:unit` | token | — | Optional | — | — | Unit |
+| `physical:quantity` | string | — | Optional | — | — | Identifier of the represented physical observable |
+| `physical:unit` | token | — | Optional | — | — | Unit of the associated scalar observation |
 | `physical:scalar` | double | — | Optional | — | — | Scalar |
-| `physical:time` | double | — | Optional | — | — | Time |
+| `physical:time` | double | s | Optional | — | — | Observation time |
 | `physical:classification` | token | — | Optional | — | — | Classification |
 | `physical:classifications` | token[] | — | Optional | — | — | Classifications |
 | `physical:enabled` | bool | — | Optional | — | — | Enabled |
@@ -137,20 +140,20 @@ above and reads the typed OpenBoundaryAPI block.
 |---|---|---|---|---|---|---|
 | `geometry:sheetThickness` | double | m | Optional | — | — | Sheet thickness |
 | `geometry:sheetConductionFields` | relationship | — | Optional | — | — | USD target paths for sheet Conduction Fields |
-| `geometry:body` | relationship | — | Optional | — | — | USD target paths for body |
-| `geometry:mesh` | relationship | — | Optional | — | — | USD target paths for mesh |
+| `geometry:body` | relationship | — | Optional | — | — | Geometry body associated with the selected mesh entities |
+| `geometry:mesh` | relationship | — | Optional | — | — | Mesh containing the selected entities |
 | `geometry:elementKind` | token | — | Optional | — | — | Element kind |
-| `geometry:elementIndices` | int[] | — | Optional | — | — | Element indices |
-| `geometry:sourceBodyKey` | string | — | Optional | — | — | Source body key |
+| `geometry:elementIndices` | int[] | — | Optional | — | — | Indices of the selected elements within the referenced mesh |
+| `geometry:sourceBodyKey` | string | — | Optional | — | — | Source identifier preserving the body association through conversion |
 
 ### GeometryAssetAPI
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
-| `geometry:sourceAsset` | asset | — | Optional | — | — | Source asset |
+| `geometry:sourceAsset` | asset | — | Optional | — | — | External geometry asset locator |
 | `geometry:sourceFormat` | token | — | Optional | — | `parasolid_text`, `step` | Interchange format of the source asset: text transmit (.x_t) or STEP |
-| `geometry:sourceSha256` | string | — | Optional | — | — | Source sha256 |
-| `geometry:sourceMetersPerUnit` | double | m | Optional | — | — | Source meters per unit |
+| `geometry:sourceSha256` | string | — | Optional | — | — | Hexadecimal SHA-256 digest of the original geometry bytes |
+| `geometry:sourceMetersPerUnit` | double | m | Optional | — | — | Metres per coordinate unit in the source asset |
 | `geometry:importedBodies` | relationship | — | Optional | — | — | USD target paths for imported Bodies |
 
 ### RegionAPI
@@ -163,9 +166,9 @@ above and reads the typed OpenBoundaryAPI block.
 | `region:generatedRadius` | double | m | Optional | — | — | Generated radius |
 | `region:generatedBoundsMin` | double3 | m | Optional | — | — | Generated bounds min |
 | `region:generatedBoundsMax` | double3 | m | Optional | — | — | Generated bounds max |
-| `region:supports` | relationship | — | Optional | — | — | USD target paths for supports |
-| `region:material` | relationship | — | Optional | — | — | USD target paths for material |
-| `region:coordinateSystem` | relationship | — | Optional | — | — | USD target paths for coordinate System |
+| `region:supports` | relationship | — | Optional | — | — | Geometric selections defining the physical region |
+| `region:material` | relationship | — | Optional | — | — | Constitutive data assigned to the region |
+| `region:coordinateSystem` | relationship | — | Optional | — | — | Local frame for regional data |
 | `region:pressureFlowInterpolation` | token | — | Optional | — | `linear`, `spline` | Pressure flow interpolation |
 
 ### MagneticMaterialAPI
@@ -173,24 +176,24 @@ above and reads the typed OpenBoundaryAPI block.
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
 | `magnetic:permeabilityState` | token | — | Optional | — | `unknown`, `unset` | Permeability state |
-| `magnetic:bhCurve` | relationship | — | Optional | — | — | USD target paths for bh Curve |
+| `magnetic:bhCurve` | relationship | — | Optional | — | — | Constitutive table relating field strength H to flux density B |
 | `magnetic:lossTangent` | double | 1 | Optional | — | — | Loss tangent |
 
 ### BHCurveAPI
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
-| `bh:fieldStrengths` | double[] | A/m | Optional | — | — | Field strengths |
-| `bh:fluxDensities` | double[] | T | Optional | — | — | Flux densities |
-| `bh:interpolation` | token | — | Optional | — | — | Interpolation |
-| `bh:extrapolation` | token | — | Optional | — | — | Extrapolation |
+| `bh:fieldStrengths` | double[] | A/m | Optional | — | — | H sample coordinates paired by index with flux densities |
+| `bh:fluxDensities` | double[] | T | Optional | — | — | B samples paired by index with field strengths |
+| `bh:interpolation` | token | — | Optional | — | — | Evaluation policy between tabulated samples |
+| `bh:extrapolation` | token | — | Optional | — | — | Evaluation policy beyond the tabulated range |
 
 ### PermanentMagnetAPI
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
-| `magnet:remanentFluxDensityNorm` | double | T | Optional | — | — | Remanent flux density norm |
-| `magnet:recoilRelativePermeability` | double | 1 | Optional | — | — | Recoil relative permeability |
+| `magnet:remanentFluxDensityNorm` | double | T | Optional | — | — | Magnitude of remanent flux density |
+| `magnet:recoilRelativePermeability` | double | 1 | Optional | — | — | Relative permeability of the magnet on its recoil line |
 
 ### DielectricAPI
 
@@ -243,32 +246,32 @@ above and reads the typed OpenBoundaryAPI block.
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
 | `source:kind` | token | — | Optional | — | — | Kind |
-| `source:field` | relationship | — | Optional | — | — | USD target paths for field |
-| `source:supports` | relationship | — | Optional | — | — | USD target paths for supports |
-| `source:timeFunction` | relationship | — | Optional | — | — | USD target paths for time Function |
+| `source:field` | relationship | — | Optional | — | — | Physical field equation receiving the excitation |
+| `source:supports` | relationship | — | Optional | — | — | Geometric entities on which the excitation acts |
+| `source:timeFunction` | relationship | — | Optional | — | — | Time dependence associated with the source |
 
 ### CoilAPI
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
-| `coil:turnCount` | double | 1 | Optional | — | — | Turn count |
+| `coil:turnCount` | double | 1 | Optional | — | — | Number of turns represented by the winding |
 | `coil:excitationKind` | token | — | Optional | — | — | Excitation kind |
 | `coil:returnConvention` | token | — | Optional | — | — | Return convention |
-| `coil:current` | double | A | Optional | — | — | Current |
+| `coil:current` | double | A | Optional | — | — | Current carried by the excitation |
 | `coil:voltage` | double | V | Optional | — | — | Voltage |
-| `coil:phase` | double | rad | Optional | — | — | Phase |
+| `coil:phase` | double | rad | Optional | — | — | Phase of the winding excitation |
 | `coil:positiveTerminal` | relationship | — | Optional | — | — | USD target paths for positive Terminal |
 | `coil:negativeTerminal` | relationship | — | Optional | — | — | USD target paths for negative Terminal |
-| `coil:azimuthalSense` | token | — | Optional | — | `positive`, `negative` | Azimuthal sense |
-| `coil:windingDirection` | relationship | — | Optional | — | — | USD target paths for winding Direction |
+| `coil:azimuthalSense` | token | — | Optional | — | `positive`, `negative` | Sign of azimuthal circulation in the coil frame |
+| `coil:windingDirection` | relationship | — | Optional | — | — | Vector identifying the winding direction |
 
 ### DistributedSourceAPI
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
-| `distributedSource:currentDensity` | double3 | A/m^2 | Optional | — | — | Current density |
-| `distributedSource:volumetricHeating` | double | W/m^3 | Optional | — | — | Volumetric heating |
-| `distributedSource:bodyForceDensity` | double3 | N/m^3 | Optional | — | — | Body force density |
+| `distributedSource:currentDensity` | double3 | A/m^2 | Optional | — | — | Electric current per cross-sectional area |
+| `distributedSource:volumetricHeating` | double | W/m^3 | Optional | — | — | Heat input per unit volume |
+| `distributedSource:bodyForceDensity` | double3 | N/m^3 | Optional | — | — | Force vector per unit volume |
 
 ### BoundaryConditionAPI
 
@@ -645,10 +648,10 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
-| `openBoundary:method` | token | — | Required with block | All record routes | `kelvin`, `shell_transform` | Method |
-| `openBoundary:center` | double3 | m | Required with block | All record routes | — | Center |
-| `openBoundary:innerRadius` | double | m | Required with block | All record routes | — | Inner radius |
-| `openBoundary:outerRadius` | double | m | Required for shell transform | All record routes | — | Outer radius |
-| `openBoundary:airRegion` | relationship | — | Optional | All record routes | — | USD target paths for air Region |
-| `openBoundary:shellRegion` | relationship | — | Optional | All record routes | — | USD target paths for shell Region |
-| `openBoundary:outerBoundary` | relationship | — | Optional | All record routes | — | USD target paths for outer Boundary |
+| `openBoundary:method` | token | — | Required with block | All record routes | `kelvin`, `shell_transform` | Exterior-domain mapping selected for the analysis |
+| `openBoundary:center` | double3 | m | Required with block | All record routes | — | World-space centre of the open-boundary sphere |
+| `openBoundary:innerRadius` | double | m | Required with block | All record routes | — | Radius enclosing the bounded physical domain |
+| `openBoundary:outerRadius` | double | m | Required for shell transform | All record routes | — | Radius of the exterior surface of the transformed shell |
+| `openBoundary:airRegion` | relationship | — | Optional | All record routes | — | Physical air region inside the interface |
+| `openBoundary:shellRegion` | relationship | — | Optional | All record routes | — | Region representing the transformed exterior |
+| `openBoundary:outerBoundary` | relationship | — | Optional | All record routes | — | Selection identifying the exterior boundary |

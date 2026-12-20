@@ -21,3 +21,21 @@ parameters when implementing another solver.
 
 A reported comparison has a numerical pass threshold only where the original
 validation defines one.
+
+## Recorded diagnostic comparisons
+
+These values come from the solve-order validation runs. Relative errors below
+are fractions. A case can have an accepted residual or invariant while its
+comparison error remains diagnostic.
+
+| Public case and observable | Measured relative error | Classification |
+|---|---:|---|
+| Kelvin loop, maximum on-axis B at mesh sizes 0.32 m and 0.16 m | 0.10333489482, 0.0140560595698 | diagnostic, no criterion |
+| Nonlinear cube, uniform point B and H | 0, 0.01537326 | diagnostic, no criterion |
+| Conducting cylinder, harmonic and static flux linkage | 0.0140971, 0.01432424 | diagnostic, no criterion |
+| Voltage-driven conducting cylinder, late current against V/R | 0 | diagnostic, no criterion |
+| TEAM 30a, mean torque at 192 angular cells | 0.0142225999838 | diagnostic, no criterion |
+| Magnetic sphere, demagnetization factor | 0.001293946 | diagnostic, no criterion |
+
+The refined 400-step air-core voltage run measured a maximum relative
+current error of 0.00615997945736 against its existing 0.01 conformance limit.
