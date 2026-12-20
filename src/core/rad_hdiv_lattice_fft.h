@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <complex>
 #include <cstddef>
 #include <limits>
@@ -99,19 +100,50 @@ public:
 
     std::size_t Charges() const { return charges_; }
 
+    struct ApplyTiming {
+        double scatter = 0, forward = 0, product = 0, inverse = 0, gather = 0;
+    };
+
     void Apply(const std::vector<double>& charge, double* result, std::size_t size)
     {
+        ApplyImpl<false>(charge, result, size, nullptr);
+    }
+
+    ApplyTiming ProfileApply(const std::vector<double>& charge, double* result, std::size_t size)
+    {
+        ApplyTiming timing;
+        ApplyImpl<true>(charge, result, size, &timing);
+        return timing;
+    }
+
+private:
+    template<bool profile>
+    void ApplyImpl(const std::vector<double>& charge, double* result, std::size_t size,
+                   ApplyTiming* timing)
+    {
+        using Clock = std::chrono::steady_clock;
+        Clock::time_point start;
+        const auto record = [&](double ApplyTiming::* phase) {
+            if constexpr (profile) {
+                const auto now = Clock::now();
+                timing->*phase += std::chrono::duration<double>(now - start).count();
+                start = now;
+            }
+        };
         if (charge.size() != charges_ || size != charges_ || !result)
             throw std::invalid_argument("Lattice FFT charge vector has the wrong length");
         std::lock_guard lock(mutex_);
+        if constexpr (profile) start = Clock::now();
         for (std::size_t a = 0, k = 0; a < channels; ++a) {
             std::fill(real_.begin(), real_.end(), 0.0);
             for (; k < weights_.size() && weights_[k].channel == a; ++k) {
                 const auto& term = weights_[k];
                 real_[term.index] += term.weight * charge[term.charge];
             }
+            record(&ApplyTiming::scatter);
             Check(DftiComputeForward(plans_.forward, real_.data(),
                                      input_.data() + a * frequencySize_));
+            record(&ApplyTiming::forward);
         }
         std::fill(output_.begin(), output_.end(), Complex{});
         for (std::size_t a = 0, pair = 0; a < channels; ++a) {
@@ -129,18 +161,21 @@ public:
                 }
             }
         }
+        record(&ApplyTiming::product);
         std::fill_n(result, size, 0.0);
+        record(&ApplyTiming::gather);
         for (std::size_t a = 0, k = 0; a < channels; ++a) {
             Check(DftiComputeBackward(plans_.backward,
                                       output_.data() + a * frequencySize_, real_.data()));
+            record(&ApplyTiming::inverse);
             for (; k < weights_.size() && weights_[k].channel == a; ++k) {
                 const auto& term = weights_[k];
                 result[term.charge] += term.weight * real_[term.index];
             }
+            record(&ApplyTiming::gather);
         }
     }
 
-private:
     struct IndexedWeight {
         std::size_t channel, charge, index;
         double weight;

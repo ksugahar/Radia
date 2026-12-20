@@ -33,6 +33,7 @@ def test_cube_uniform_field_keeps_only_the_current_hdiv_lane():
         "bench_lattice_fft_speed.py",
         "bench_voxel_lattice_fft_vs_hmat.py",
         "check_cpu_gpu_agreement.py",
+        "profile_lattice_fft.py",
     }
     for path in sources:
         ast.parse(path.read_text(encoding="utf-8"), filename=str(path))

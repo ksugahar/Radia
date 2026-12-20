@@ -3717,6 +3717,23 @@ PYBIND11_MODULE(_radia_pybind, m) {
             py::array_t<double> output(result.size());
             std::copy(result.begin(), result.end(), output.mutable_data());
             return output;
+        })
+        .def("_profile_matvec_sym", [](LatticeFft& self, F64Array input) {
+            const auto charge = to_1d_vector<double>(input, "charge");
+            py::array_t<double> output(charge.size());
+            LatticeFft::ApplyTiming timing;
+            auto* const result = output.mutable_data();
+            {
+                py::gil_scoped_release release;
+                timing = self.ProfileApply(charge, result, charge.size());
+            }
+            py::dict phases;
+            phases["scatter_s"] = timing.scatter;
+            phases["forward_s"] = timing.forward;
+            phases["product_s"] = timing.product;
+            phases["inverse_s"] = timing.inverse;
+            phases["gather_s"] = timing.gather;
+            return py::make_tuple(output, phases);
         });
 #endif
     py::class_<RadHACApKChargeGram, std::shared_ptr<RadHACApKChargeGram>>(m, "_ChargeGramHMatrix")
