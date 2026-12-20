@@ -3,6 +3,16 @@
 #include "rad_hdiv_quadrature.h"
 
 namespace radia_hdiv_p1_diagonal {
+RADIA_P1_KERNEL inline bool NodesFixedByReflection(
+    int mask, const double* nodes, int count)
+{
+    for (int node = 0; node < count; ++node)
+        for (int axis = 0; axis < 3; ++axis)
+            if ((mask & (1 << axis)) && nodes[3 * node + axis] != 0.0)
+                return false;
+    return true;
+}
+
 template<class TargetPoint, class SourcePoint, class SourceWeight>
 RADIA_P1_KERNEL inline double weightedLaplaceProduct(
     std::size_t targetCount, std::size_t sourceCount, const double* targetWeights,

@@ -2,9 +2,12 @@
 
 #include "rad_hacapk_hdiv.h"
 
-#define RADIA_HDIV_IMAGE_KERNEL
-#include "rad_hdiv_image_geometry.inc"
-#undef RADIA_HDIV_IMAGE_KERNEL
+#include "hdiv_p1_diagonal_input.hpp"
+#define RADIA_P1_KERNEL
+#define RADIA_P1_FIELD rad_hdiv
+#include "hdiv_p1_diagonal_math.inc"
+#undef RADIA_P1_FIELD
+#undef RADIA_P1_KERNEL
 
 #include <cmath>
 #include <memory>
@@ -130,7 +133,7 @@ double RadHACApKChargeGram::HighOrderTetEntryStrategy::Evaluate(
         const auto& faces = owner.m_curved ? owner.m_faceNodes : owner.m_faceV;
         const auto fixed = [&](int charge) {
             return owner.m_kind[charge] == 1 &&
-                radia_hdiv_image::NodesFixedByReflection(
+                radia_hdiv_p1_diagonal::NodesFixedByReflection(
                     owner.m_image_masks[0], &faces[3 * (size_t)nodes * owner.m_host[charge]], nodes);
         };
         if (fixed(a) || fixed(b))

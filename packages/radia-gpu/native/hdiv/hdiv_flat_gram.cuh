@@ -23,9 +23,6 @@
 #undef RADIA_P1_FIELD
 #undef RADIA_P1_KERNEL
 #include "hdiv_hex_gram.cuh"
-#define RADIA_HDIV_IMAGE_KERNEL __device__
-#include "rad_hdiv_image_geometry.inc"
-#undef RADIA_HDIV_IMAGE_KERNEL
 namespace radia_hmatrix_cuda {
 inline std::size_t flatSum(std::size_t a,std::size_t b){
     if(a>std::numeric_limits<std::size_t>::max()-b)throw std::overflow_error("Flat device byte count overflow");return a+b;}
@@ -379,7 +376,7 @@ __device__ inline bool flatFaceFixedByMirror(const FlatDevice& d, std::size_t in
     if (charge.kind != 1)
         return false;
     const double* nodes = d.curved ? d.faceNodes + 18 * std::size_t(charge.host) : charge.vertices;
-    return radia_hdiv_image::NodesFixedByReflection(mask, nodes, d.curved ? 6 : 3);
+    return radia_hdiv_p1_diagonal::NodesFixedByReflection(mask, nodes, d.curved ? 6 : 3);
 }
 __device__ inline double flatEntry(const FlatDevice& d,std::size_t a,std::size_t b){
     if(d.hex)return hexEntry(d.hexd,a,b);
