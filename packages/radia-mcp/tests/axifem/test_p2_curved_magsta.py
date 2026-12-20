@@ -37,14 +37,6 @@ Requires the rebuilt axifem extension (Build.ps1 -AxiFemOnly); loads src/radia a
 the radia-mcp package source.
 """
 import math
-import os
-import sys
-
-_HERE = os.path.dirname(__file__)
-_PKG = os.path.abspath(os.path.join(_HERE, "..", "..", "packages", "radia-mcp", "src"))
-if _PKG not in sys.path:
-    sys.path.insert(0, _PKG)
-
 from ngsolve import (CoefficientFunction as CF, Mesh, grad, Integrate, TaskManager,
                      x as r_cf)
 from netgen.occ import OCCGeometry, MoveTo, WorkPlane, Glue, X, Y

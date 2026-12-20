@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 import ngsolve as ng
 from radia_mcp.cubit import smoke_test
 from netgen.meshing import (

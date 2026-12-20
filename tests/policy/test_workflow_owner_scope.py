@@ -113,18 +113,18 @@ def test_ordered_matching_preserves_actions_markdown_reinclusion():
 # proves it (pattern -> (reader, text the reader contains)).
 MCP_LANE_READS = {
     "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py": ("packages/radia-mcp/src/radia_mcp/radia_ngsolve/hdiv_gpu.py", "from radia_gpu.hdiv_gpu import PreparedHDivNonlinear"),
-    "README.md": ("tests/mcp_integration/test_matlab_source_contract.py", "README.md"),
+    "README.md": ("packages/radia-mcp/tests/mcp_integration/test_matlab_source_contract.py", "README.md"),
     "packages/radia-simulink/matlab/+radia/+simulink/makeCircuitFieldStateSpace.m": ("tests/mcp_integration/test_circuit_field_simulink_contract.py", "makeCircuitFieldStateSpace"),
     "packages/radia-simulink/matlab/+radia/+simulink/buildCircuitFieldStateSpaceModel.m": ("tests/mcp_integration/test_circuit_field_simulink_contract.py", "buildCircuitFieldStateSpaceModel"),
-    "packages/radia-simulink/matlab/+radia/+acoustic/**": ("tests/mcp_integration/test_matlab_source_contract.py", "+acoustic"),
+    "packages/radia-simulink/matlab/+radia/+acoustic/**": ("packages/radia-mcp/tests/mcp_integration/test_matlab_source_contract.py", "+acoustic"),
     "packages/radia-simulink/native/radia_cuda_csr_pcg.cu": ("packages/radia-mcp/src/radia_mcp/matlab/runtime.py", "radia_cuda_csr_pcg.cu"),
     "validation_test/vim_coupled/results_*.json": ("tests/mcp_integration/test_hdiv_vim_disk_validation_evidence.py", "vim_coupled"),
-    "validation_test/maglev/team28_coilbuilder_dynamic_simulink_results.json": ("tests/mcp_integration/test_team28_cycle_averaged_motion_gate.py", "team28_coilbuilder_dynamic_simulink_results.json"),
-    "src/lib/radia_pybind.cpp": ("tests/mcp_integration/test_matlab_source_contract.py", "radia_pybind.cpp"),
-    "src/radia/panels/calc_fem_kelvin.py": ("tests/mcp_integration/test_solver_capacity_report_contract.py", "calc_fem_kelvin.py"),
-    "docs/**/*.msh": ("tests/mcp_integration/test_repo_msh_assets.py", '"docs"'),
-    "validation_test/**/*.msh": ("tests/mcp_integration/test_repo_msh_assets.py", '"validation_test"'),
-    "src/radia/panels/samples/**/*.msh": ("tests/mcp_integration/test_repo_msh_assets.py", '"src/radia/panels/samples"'),
+    "validation_test/maglev/team28_coilbuilder_dynamic_simulink_results.json": ("packages/radia-mcp/tests/mcp_integration/test_team28_cycle_averaged_motion_gate.py", "team28_coilbuilder_dynamic_simulink_results.json"),
+    "src/lib/radia_pybind.cpp": ("packages/radia-mcp/tests/mcp_integration/test_matlab_source_contract.py", "radia_pybind.cpp"),
+    "src/radia/panels/calc_fem_kelvin.py": ("packages/radia-mcp/tests/mcp_integration/test_solver_capacity_report_contract.py", "calc_fem_kelvin.py"),
+    "docs/**/*.msh": ("packages/radia-mcp/tests/mcp_integration/test_repo_msh_assets.py", '"docs"'),
+    "validation_test/**/*.msh": ("packages/radia-mcp/tests/mcp_integration/test_repo_msh_assets.py", '"validation_test"'),
+    "src/radia/panels/samples/**/*.msh": ("packages/radia-mcp/tests/mcp_integration/test_repo_msh_assets.py", '"src/radia/panels/samples"'),
 }
 
 

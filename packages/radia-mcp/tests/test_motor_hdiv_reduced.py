@@ -10,7 +10,10 @@ import sys
 import numpy as np
 import pytest
 
-from tests import REPO_ROOT, radia_package_dir, radia_subprocess_env
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+import radia
 
 ng = pytest.importorskip("ngsolve")
 pytest.importorskip("netgen.occ")
@@ -126,11 +129,11 @@ def test_hdiv_reduced_cli_round_trip(tmp_path):
     ).GenerateMesh(maxh=0.08)
     ngmesh.Save(str(vol))
 
-    env = radia_subprocess_env()
+    env = {**os.environ, "PYTHONPATH": str(Path(radia.__file__).resolve().parents[1])}
     completed = subprocess.run(
         [
             sys.executable,
-            str(radia_package_dir() / "panels" / "calc_motor_hdiv_reduced.py"),
+            str(Path(radia.__file__).resolve().parent / "panels" / "calc_motor_hdiv_reduced.py"),
             "--vol", str(vol),
             "--mu-r", "1001",
             "--H-amplitude", "80000",

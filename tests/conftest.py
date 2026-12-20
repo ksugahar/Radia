@@ -49,10 +49,6 @@ def setup_radia_path():
     # pybind11's "type X is already registered" error.  All tests now
     # use `from radia.X import Y` exclusively.
 
-    mcp_src = project_root / 'packages' / 'radia-mcp' / 'src'
-    if os.environ.get("RADIA_STANDALONE_TESTS") != "1" and mcp_src.exists():
-        sys.path.insert(0, str(mcp_src))
-
     # Add MKL DLL directory for peec_matrices.pyd etc.
     mkl_bin = os.path.join(sys.prefix, 'Library', 'bin')
     if os.path.isdir(mkl_bin) and hasattr(os, 'add_dll_directory'):

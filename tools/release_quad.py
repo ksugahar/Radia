@@ -1279,8 +1279,8 @@ _MOTOR_PROOF_GENERATOR = ("validation_test/radia_mcp/"
 # edited: a failure means the evidence or the source is wrong.
 _MOTOR_ACCEPTANCE_TESTS = (
     "validation_test/radia_mcp/test_motor_angle_source_freshness.py",
-    "tests/mcp_integration/test_annular_motor_dual_lane_artifact.py",
-    "tests/mcp_integration/test_matlab_source_contract.py",
+    "packages/radia-mcp/tests/mcp_integration/test_annular_motor_dual_lane_artifact.py",
+    "packages/radia-mcp/tests/mcp_integration/test_matlab_source_contract.py",
 )
 def _motor_text_sha(path: Path) -> str:
     text = path.read_text(encoding="utf-8")

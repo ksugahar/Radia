@@ -11,7 +11,7 @@ import pytest
 
 from radia_mcp.gmsh.msh_inspect import validate_msh
 
-_REPO = Path(__file__).resolve().parents[2]
+_REPO = Path(__file__).resolve().parents[4]
 _LANES = ("docs", "validation_test", "src/radia/panels/samples")
 
 _KNOWN_GOOD_MSH42_SAMPLE = 'validation_test/gmsh_post/fixtures/unit_cube_post.msh'

@@ -173,7 +173,7 @@ def test_cpu_release_profile_preserves_hosted_tier_membership(monkeypatch, tmp_p
                 for path in runner.load_profile(name)[0]}
     for command, env in invocations:
         assert set(json.loads(env[runner.TIER_FILES_ENV])) == expected - set(runner.CPU_RELEASE_EXCLUSIONS)
-        assert runner.CPU_RELEASE_DESELECTION in command
+        assert not any(arg.startswith("--deselect=") for arg in command)
     suite = ET.parse(report).getroot().find("testsuite")
     assert suite.attrib["tests"] == "3"
     assert suite.attrib["failures"] == "1"

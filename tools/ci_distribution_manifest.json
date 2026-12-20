@@ -584,7 +584,7 @@
       ]
     },
     {
-      "pattern": "tests/mcp_server/**",
+      "pattern": "packages/radia-mcp/tests/mcp_server/**",
       "owners": [
         "radia-mcp"
       ]
@@ -3264,7 +3264,7 @@
             "tests/test_hdiv_newton_failure_contract.py",
             "tests/test_ih_heat_boundaries.py",
             "tests/test_ih_panel_esim_assembly.py",
-            "tests/test_lamination_api.py",
+            "tests/test_lamination_core.py",
             "tests/test_maglev_sphere_golden.py",
             "tests/test_omega_block_action_diagnostics.py",
             "tests/test_p1_linear.py",
@@ -3379,7 +3379,7 @@
             "tests/test_hdiv_newton_failure_contract.py",
             "tests/test_ih_heat_boundaries.py",
             "tests/test_ih_panel_esim_assembly.py",
-            "tests/test_lamination_api.py",
+            "tests/test_lamination_core.py",
             "tests/test_maglev_sphere_golden.py",
             "tests/test_omega_block_action_diagnostics.py",
             "tests/test_p1_linear.py",
@@ -3576,7 +3576,7 @@
           ],
           "paths": [
             "packages/radia-mcp/**",
-            "tests/mcp_server/**",
+            "packages/radia-mcp/tests/mcp_server/**",
             "tests/mcp_integration/**",
             "tests/gmsh_post/test_panel_output_verifier.py",
             "packages/radia-simulink/matlab/+radia/+simulink/makeCircuitFieldStateSpace.m",
@@ -3613,7 +3613,7 @@
           ],
           "paths": [
             "packages/radia-mcp/**",
-            "tests/mcp_server/**",
+            "packages/radia-mcp/tests/mcp_server/**",
             "tests/mcp_integration/**",
             "tests/gmsh_post/test_panel_output_verifier.py",
             "packages/radia-simulink/matlab/+radia/+simulink/makeCircuitFieldStateSpace.m",
@@ -3995,7 +3995,7 @@
             "pyproject.toml",
             "tests/test_tier_manifest.json",
             "src/radia/lamination.py",
-            "tests/test_lamination_api.py",
+            "tests/test_lamination_core.py",
             "MANIFEST.in",
             "tools/ci_distribution_contract.py",
             "tools/ci_distribution_manifest.json",
@@ -4333,7 +4333,7 @@
             "pyproject.toml",
             "tests/test_tier_manifest.json",
             "src/radia/lamination.py",
-            "tests/test_lamination_api.py",
+            "tests/test_lamination_core.py",
             "MANIFEST.in",
             "tools/ci_distribution_contract.py",
             "tools/ci_distribution_manifest.json",

@@ -10,7 +10,7 @@ import os
 import radia
 
 # Rule: hardcoded-absolute-path (HIGH)
-sys.path.insert(0, r'S:\Radia\src')
+sys.path.insert(0, r'C:\example\src')
 
 # Rule: removed-fldunits (HIGH)
 radia.FldUnits("mm")

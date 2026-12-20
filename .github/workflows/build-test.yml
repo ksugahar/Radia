@@ -475,7 +475,6 @@ jobs:
       - name: Run full release numerical contracts
         shell: pwsh
         env:
-          PYTEST_ADDOPTS: '--deselect=tests/test_lamination_api.py::test_mcp_laminated_mu_eff_is_a_thin_adapter'
           RADIA_TESTS_ALLOW_PARTIAL: '0'
           RADIA_TEST_NGSOLVE_THREADS: '1'
         run: |

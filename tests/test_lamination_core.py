@@ -52,17 +52,6 @@ def test_laminated_mu_eff_matches_closed_form():
     assert expected.imag < 0.0
 
 
-def test_mcp_laminated_mu_eff_is_a_thin_adapter():
-    native_modules = list((ROOT / "src" / "radia").glob("_radia_pybind.*"))
-    if not native_modules:
-        pytest.skip("MCP adapter parity requires the built Radia extension")
-    pytest.importorskip("ngsolve")
-    from radia_mcp.radia_ngsolve.solve import laminated_mu_eff as mcp_adapter
-
-    arguments = (500.0, 1.8e6, 2.0 * math.pi * 400.0, 0.5e-3, 0.94)
-    assert mcp_adapter(*arguments) == LaminatedEffectivePermeability(*arguments)
-
-
 @pytest.mark.parametrize("mu_r,fill", [(1.0, 0.6), (5000.0, 0.875), (0.4, 0.35)])
 def test_normal_lamination_matches_layer_flux_continuity_and_energy(mu_r, fill):
     # Independently solve the two layer H values from continuity and applied MMF.

@@ -92,7 +92,7 @@ class TestMissingUtiDelAll:
 
 class TestHardcodedAbsolutePaths:
     def test_detects_windows_path(self):
-        code = "sys.path.insert(0, r'S:\\Radia\\src')"
+        code = "sys.path.insert(0, r'C:\\example\\src')"
         findings = _run(check_hardcoded_absolute_paths, code)
         assert len(findings) == 1
 

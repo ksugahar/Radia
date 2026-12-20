@@ -27,7 +27,7 @@ GMSH_TESTS = (
     'tests/test_gmsh_post_export_roundtrip.py',
     'tests/test_gmsh_post_export_orientation.py',
     'tests/test_export_filaments_msh.py', 'tests/test_particle_tracks_msh_export.py',
-    'tests/test_gmsh_only_output_policy.py', 'tests/test_motor_hdiv_reduced.py',
+    'tests/test_gmsh_only_output_policy.py',
 )
 NATIVE_PREFIXES = ('src/core/', 'src/lib/', 'src/ext/', 'cmake/')
 GLOBAL_INPUTS = {'CMakeLists.txt', 'Build.ps1', 'MANIFEST.in', TIER,

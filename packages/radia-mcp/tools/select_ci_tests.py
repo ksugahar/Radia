@@ -28,6 +28,7 @@ TEST_PREFIX = "packages/radia-mcp/tests/"
 
 ALWAYS_TESTS = (
     "tests/test_ci_selection.py",
+    "tests/test_root_test_package_boundary.py",
     "tests/test_collection_dependency_gate.py",
     "tests/test_common_mcp_runtime_contract.py",
     "tests/test_mcp_naming_contract.py",
@@ -382,6 +383,26 @@ def build_plan(
             )
         )
 
+    integration = _integration_tests(changed, changed_symbols_by_file)
+    legacy_package_paths = {
+        path.removeprefix("packages/radia-mcp/")
+        for path in integration
+        if path.startswith(TEST_PREFIX)
+    }
+    selected.update(legacy_package_paths)
+    if "tests/mcp_integration" in integration:
+        selected.update(path for path in sources if path.startswith("tests/mcp_integration/"))
+    if any(path.startswith(("src/radia/axifem/", TEST_PREFIX + "axifem/")) for path in changed):
+        selected.update(path for path in sources if path.startswith("tests/axifem/"))
+    native_families = {name for path in changed if (name := _radia_package(path))}
+    if native_families:
+        selected.update(test for test in sources if any(
+            re.search(r"\b" + re.escape(name) + r"\b", (PACKAGE_ROOT / test).read_text(encoding="utf-8"))
+            for name in native_families
+        ))
+    if "src/radia/lamination.py" in changed:
+        selected.add("tests/test_lamination_api.py")
+
     whole_files = {selector for selector in selected if "::" not in selector}
     deduplicated = {
         selector
@@ -398,14 +419,14 @@ def build_plan(
         ),
         "server_selftests": sorted(servers),
         "run_mcp_response_tests": any(
-            path.startswith("tests/mcp_server/") for path in changed
+            path.startswith(("tests/mcp_server/", TEST_PREFIX + "mcp_server/")) for path in changed
         ),
-        "integration_tests": _integration_tests(changed),
+        "integration_tests": [path for path in integration if not path.startswith(TEST_PREFIX)],
         "repository_tests": _repository_tests(changed),
     }
 
 
-INVERSE_CONTRACT = "tests/mcp_integration/test_inverse_solver_contract.py"
+INVERSE_CONTRACT = "packages/radia-mcp/tests/mcp_integration/test_inverse_solver_contract.py"
 
 
 def needs_inverse_contract(path: str) -> bool:
@@ -416,11 +437,13 @@ def needs_inverse_contract(path: str) -> bool:
             path.startswith(("src/", SOURCE_PREFIX, "docs/", "samples/", "examples/"))
             and path.endswith((".py", ".ipynb"))
         )
-        or path == "tests/mcp_integration/inverse_solver_allowlist.json"
+        or path == "packages/radia-mcp/tests/mcp_integration/inverse_solver_allowlist.json"
     )
 
 
-def _integration_tests(changed: list[str]) -> list[str]:
+def _integration_tests(
+    changed: list[str], changed_symbols_by_file: dict[str, set[str]] | None = None,
+) -> list[str]:
     """Run repository contracts separately, without package collection filters.
 
     Evidence and cross-distribution changes run the small complete lane. MCP
@@ -439,7 +462,7 @@ def _integration_tests(changed: list[str]) -> list[str]:
             for path in changed
         ) else []
     broad = (
-        "tests/mcp_integration/", "tests/mcp_server/fixtures/", "matlab/",
+        "tests/mcp_integration/", TEST_PREFIX + "mcp_integration/", TEST_PREFIX + "mcp_server/response_fixtures/", "matlab/",
         # Foreign inputs this lane genuinely reads (see the radia-mcp-matrix
         # integration rules in tools/ci_distribution_manifest.json).
         "validation_test/radia_mcp/", "validation_test/vim_coupled/results_",
@@ -464,19 +487,21 @@ def _integration_tests(changed: list[str]) -> list[str]:
     families = {
         path.removeprefix(SOURCE_PREFIX).split("/", 1)[0]
         for path in changed if path.startswith(SOURCE_PREFIX)
+        and not (changed_symbols_by_file or {}).get(path)
     }
     if "common" in families:
         return ["tests/mcp_integration"]
     selected = {
         path.relative_to(REPO_ROOT).as_posix()
-        for path in root.glob("test_*.py")
+        for folder in (root, TEST_ROOT / "mcp_integration")
+        for path in folder.glob("test_*.py")
         if any(f"radia_mcp.{family}" in path.read_text(encoding="utf-8")
                for family in families)
     }
     if any(needs_inverse_contract(path) for path in changed):
         selected.add(INVERSE_CONTRACT)
     if any(path.endswith(".msh") for path in changed):
-        selected.add("tests/mcp_integration/test_repo_msh_assets.py")
+        selected.add("packages/radia-mcp/tests/mcp_integration/test_repo_msh_assets.py")
     return sorted(selected)
 
 

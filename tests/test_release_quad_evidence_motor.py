@@ -38,7 +38,7 @@ def test_motor_paths_exist_in_the_repository():
         *release_quad._MOTOR_ACCEPTANCE_TESTS,
     )
     assert [rel for rel in paths if not (release_quad.REPO / rel).is_file()] == []
-    assert "tests/mcp_integration/test_matlab_source_contract.py" in (
+    assert "packages/radia-mcp/tests/mcp_integration/test_matlab_source_contract.py" in (
         release_quad._MOTOR_ACCEPTANCE_TESTS
     )
 

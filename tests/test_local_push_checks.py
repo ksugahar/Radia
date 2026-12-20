@@ -133,20 +133,20 @@ def _select(paths, *, symbols=None, removed_rule=None):
 
 def test_skill_push_runs_only_copyable_example_contract():
     root_tests, package_tests, unmapped = _select(['.agents/skills/build/SKILL.md'])
-    assert root_tests == ['tests/mcp_integration/test_inverse_solver_contract.py']
+    assert root_tests == ['packages/radia-mcp/tests/mcp_integration/test_inverse_solver_contract.py']
     assert package_tests == []
     assert unmapped == {}
 
 
 def test_inverse_allowlist_push_runs_its_contract():
-    root_tests, _, _ = _select(['tests/mcp_integration/inverse_solver_allowlist.json'])
-    assert 'tests/mcp_integration/test_inverse_solver_contract.py' in root_tests
+    root_tests, _, _ = _select(['packages/radia-mcp/tests/mcp_integration/inverse_solver_allowlist.json'])
+    assert 'packages/radia-mcp/tests/mcp_integration/test_inverse_solver_contract.py' in root_tests
 
 
 def test_mcp_module_push_selects_symbol_contract_without_compact_suite():
     path = 'packages/radia-mcp/src/radia_mcp/radia_ngsolve/solve.py'
     root_tests, package_tests, unmapped = _select([path], symbols={path: {'LaminatedEffectivePermeability'}})
-    assert root_tests == ['tests/mcp_integration/test_inverse_solver_contract.py']
+    assert root_tests == ['packages/radia-mcp/tests/mcp_integration/test_inverse_solver_contract.py']
     assert 'tests/test_lamination_adapter.py' in package_tests
     assert 'tests/test_guide_health.py::test_meta_catalog_has_at_least_30_servers' not in package_tests
     assert unmapped == {}

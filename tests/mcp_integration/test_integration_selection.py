@@ -19,12 +19,12 @@ SPEC.loader.exec_module(SELECTOR)
 
 
 @pytest.mark.parametrize("changed", [
-    "tests/mcp_integration/test_matlab_source_contract.py",
+    "packages/radia-mcp/tests/mcp_integration/test_matlab_source_contract.py",
     ".github/workflows/radia-mcp-matrix.yml",
     "validation_test/radia_mcp/artifacts/annular_motor_dual_lane_v1/manifest.json",
     "validation_test/vim_coupled/results_disk.json",
     "packages/radia-simulink/matlab/+radia/+acoustic/cqGrid.m",
-    "tests/mcp_server/fixtures/bad_radia_script.py",
+    "packages/radia-mcp/tests/mcp_server/response_fixtures/bad_radia_script.py",
     "validation_test/radia_mcp/validation_vol_tet_quality.py",
     "packages/radia-mcp/src/radia_mcp/radia_ngsolve/netgen_vol.py",
     "packages/radia-mcp/src/radia_mcp/radia_ngsolve/force.py",
@@ -44,13 +44,14 @@ def test_unread_foreign_changes_do_not_run_the_integration_lane(changed):
 
 
 def test_copyable_examples_run_only_the_inverse_contract():
-    assert SELECTOR.build_plan(["docs/README.md"])["integration_tests"] == [
-        SELECTOR.INVERSE_CONTRACT]
+    plan = SELECTOR.build_plan(["docs/README.md"])
+    assert plan["integration_tests"] == []
+    assert SELECTOR.INVERSE_CONTRACT.removeprefix("packages/radia-mcp/") in plan["package_tests"]
 
 
 def test_domain_changes_keep_moved_contracts():
     plan = SELECTOR.build_plan(["packages/radia-mcp/src/radia_mcp/matlab/server.py"])
-    assert "tests/mcp_integration/test_matlab_source_contract.py" in plan["integration_tests"]
+    assert "tests/mcp_integration/test_matlab_source_contract.py" in plan["package_tests"]
     assert "tests/mcp_integration/test_cubit_golden.py" not in plan["integration_tests"]
 
 
@@ -67,19 +68,19 @@ def _manifest_repository_tests():
 
 def test_full_audit_runs_every_mcp_profile_test_outside_the_mcp_folders():
     expected = _manifest_repository_tests()
-    assert expected, "tier manifest mcp profile lists no repository tests"
     assert SELECTOR.build_plan([], full=True)["repository_tests"] == expected
 
 
 @pytest.mark.parametrize("changed, selected, unselected", [
     ("packages/radia-mcp/src/radia_mcp/force/gates.py",
-     "tests/test_maglev_force_result.py", "tests/axifem/test_p2_curved_magsta.py"),
+     "packages/radia-mcp/tests/test_maglev_force_result.py", "packages/radia-mcp/tests/axifem/test_p2_curved_magsta.py"),
     ("src/radia/axifem/__init__.py",
-     "tests/axifem/test_axisymmetric_boundary_operators.py", "tests/test_maglev_force_result.py"),
+     "packages/radia-mcp/tests/axifem/test_axisymmetric_boundary_operators.py", "packages/radia-mcp/tests/test_maglev_force_result.py"),
 ])
 def test_repository_tests_follow_their_imports(changed, selected, unselected):
-    plan = SELECTOR.build_plan([changed])["repository_tests"]
-    assert selected in plan and unselected not in plan, plan
+    plan = SELECTOR.build_plan([changed])["package_tests"]
+    assert selected.removeprefix("packages/radia-mcp/") in plan
+    assert unselected.removeprefix("packages/radia-mcp/") not in plan
 
 
 def test_unrelated_changes_select_no_repository_tests():

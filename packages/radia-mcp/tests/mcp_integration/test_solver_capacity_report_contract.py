@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 def test_ih_report_fields_exist_in_application_result():
-    root = Path(__file__).resolve().parents[2]
+    root = Path(__file__).resolve().parents[4]
     source = root / "src/radia/panels/calc_fem_kelvin.py"
     tree = ast.parse(source.read_text(encoding="utf-8"))
     result_keys = set()

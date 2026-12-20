@@ -31,7 +31,7 @@ def test_radia_selftest_uses_fixtures(monkeypatch):
 # Fixture file validation (Radia)
 # ============================================================
 
-FIXTURES_DIR = Path(__file__).parent / "fixtures"
+FIXTURES_DIR = Path(__file__).parent / "response_fixtures"
 
 
 def test_fixtures_dir_exists():

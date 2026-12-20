@@ -26,9 +26,6 @@ CPU_RELEASE_EXCLUSIONS = (
     "validation_test/radia_mcp/test_hoibc_weingarten_curvature.py",
     "validation_test/radia_mcp/test_motor_periodic_step_reuse.py",
 )
-CPU_RELEASE_DESELECTION = (
-    "--deselect=tests/test_lamination_api.py::test_mcp_laminated_mu_eff_is_a_thin_adapter"
-)
 
 
 def pytest_addoption(parser):
@@ -301,8 +298,6 @@ def main(argv: list[str] | None = None) -> int:
         if parallel:
             command.extend(("-p", "run_test_tier"))
     command.extend(f"--ignore={path}" for path in ignore_paths)
-    if args.profile == "cpu-release":
-        command.append(CPU_RELEASE_DESELECTION)
     if args.profile == "repo-contracts":
         command.extend(("-p", "repository_contract_scratch"))
     if args.collect_only:

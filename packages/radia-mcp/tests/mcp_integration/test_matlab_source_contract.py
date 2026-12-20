@@ -23,7 +23,7 @@ def test_radia_mex_contract_routes_only_to_supported_gpu_owner():
 
 
 def test_acoustic_validation_references_stay_out_of_native_gateways(monkeypatch):
-    root = Path(__file__).resolve().parents[2]
+    root = Path(__file__).resolve().parents[4]
     monkeypatch.setenv("RADIA_REPO_ROOT", str(root))
     contract = matlab_radia_mex_contract("mex")
 
@@ -42,7 +42,7 @@ def test_acoustic_validation_references_stay_out_of_native_gateways(monkeypatch)
 
 
 def test_root_readme_publishes_separate_cpu_and_gpu_ownership():
-    root = Path(__file__).resolve().parents[2]
+    root = Path(__file__).resolve().parents[4]
     readme = (root / "README.md").read_text(encoding="utf-8")
     distribution_section = readme.split("### Related distributions", 1)[1].split("\n### ", 1)[0]
     paragraphs = [" ".join(paragraph.split()) for paragraph in distribution_section.split("\n\n")]

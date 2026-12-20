@@ -284,7 +284,7 @@ def _mcp_checks(plan, steps, output):
          [sys.executable, "-m", "pytest", "-v", "-r", "aR",
           "-m", "not slow", "tests"], package_env, steps, cwd=package)
     if selection["run_mcp_response_tests"]:
-        _run("MCP response tests", [sys.executable, "-m", "pytest", "tests/mcp_server", "-q"],
+        _run("MCP response tests", [sys.executable, "-m", "pytest", "packages/radia-mcp/tests/mcp_server", "-q"],
              env, steps)
     if selection["integration_tests"]:
         integration_env = integration_source.source_environment(ROOT, env)

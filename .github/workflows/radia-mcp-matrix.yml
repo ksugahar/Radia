@@ -417,7 +417,7 @@ jobs:
                   ["packages/radia-mcp/src", "src", env.get("PYTHONPATH", "")]
               )
               raise SystemExit(subprocess.run([
-                  sys.executable, "-m", "pytest", "tests/mcp_server", "-q"
+                  sys.executable, "-m", "pytest", "packages/radia-mcp/tests/mcp_server", "-q"
               ], env=env).returncode)
           print("Skipped: no tests/mcp_server change in the impact plan")
           PY

@@ -85,7 +85,7 @@ CALLER_GLOBS = [
 CALLER_EXCLUDE = [
     "**/__pycache__/**",
     # Lint fixtures intentionally have bad code — don't gate on them.
-    "tests/mcp_server/fixtures/*.py",
+    "packages/radia-mcp/tests/mcp_server/response_fixtures/*.py",
     # Lab notebooks: out of scope.
     "**/*.ipynb",
 ]

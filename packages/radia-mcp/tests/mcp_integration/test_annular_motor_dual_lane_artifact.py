@@ -11,7 +11,7 @@ from radia_mcp.motor.triple_check_knowledge import (
 
 
 ARTIFACT_DIR = (
-    Path(__file__).resolve().parents[2]
+    Path(__file__).resolve().parents[4]
     / "validation_test"
     / "radia_mcp"
     / "artifacts"

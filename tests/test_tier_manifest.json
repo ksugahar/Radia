@@ -61,10 +61,10 @@
       "tests/test_bem_sibc_acceptance.py"
     ],
     "src/radia/p1_linear.py": [
-      "tests/test_p1_linear.py"
+      "tests/test_p1_linear.py",
+      "tests/test_lamination_core.py"
     ],
     "src/radia/lamination.py": [
-      "tests/test_lamination_api.py"
     ],
     "docs/maglev/demos/sphere/maglev_sphere_force.py": [
       "tests/test_maglev_sphere_golden.py"
@@ -1055,7 +1055,7 @@
         "tests/test_ih_thermal_transfer.py",
         "validation_test/panels/test_heat_boundary_roles.py",
         "validation_test/induction_heating/test_fem_ams_parity.py",
-        "tests/test_lamination_api.py",
+        "tests/test_lamination_core.py",
         "validation_test/induction_heating/test_ngsbem_loop_star_topology_validation.py",
         "tests/feec/test_hdiv_prolate_checked_input.py",
         "tests/test_esim_finite_slab_regression.py",
@@ -1172,35 +1172,13 @@
     "mcp": {
       "description": "Radia MCP tests requiring the integration environment outside standalone CPU wheels.",
       "paths": [
-        "tests/axifem/test_axisymmetric_boundary_operators.py",
-        "tests/axifem/test_p2_curved_magsta.py",
         "tests/gmsh_post/test_panel_output_verifier.py",
-        "tests/mcp_integration/test_annular_motor_dual_lane_artifact.py",
         "tests/mcp_integration/test_circuit_field_simulink_contract.py",
         "tests/mcp_integration/test_field_study_production_artifacts.py",
         "tests/mcp_integration/test_hdiv_vim_disk_validation_evidence.py",
-        "tests/mcp_integration/test_hdiv_vim_h1_hodge_disk_evidence.py",
-        "tests/mcp_integration/test_hdiv_vim_magnetic_conductor_evidence.py",
-        "tests/mcp_integration/test_hdiv_vim_nonlinear_iron_esim_evidence.py",
         "tests/mcp_integration/test_integration_selection.py",
-        "tests/mcp_integration/test_inverse_solver_contract.py",
-        "tests/mcp_integration/test_matlab_source_contract.py",
         "tests/mcp_integration/test_netgen_vol_frozen_regression.py",
-        "tests/mcp_integration/test_repo_msh_assets.py",
-        "tests/mcp_integration/test_solver_capacity_report_contract.py",
-        "tests/mcp_integration/test_team28_cycle_averaged_motion_gate.py",
-        "tests/mcp_integration/test_workflow_contract.py",
-        "tests/mcp_server/test_gmsh_responses.py",
-        "tests/mcp_server/test_ngsolve_rules.py",
-        "tests/mcp_server/test_radia_ngsolve_responses.py",
-        "tests/mcp_server/test_radia_rules.py",
-        "tests/mcp_server/test_selftest.py",
-        "tests/mcp_server/test_topology_field_synthesis.py",
-        "tests/test_add_kelvin_sphere_faces.py",
-        "tests/test_cubit_smoke_test.py",
-        "tests/test_maglev_force_result.py",
-        "tests/test_mcp_windows_stdio.py",
-        "tests/test_motor_hdiv_reduced.py"
+        "tests/mcp_integration/test_workflow_contract.py"
       ]
     },
     "policy": {

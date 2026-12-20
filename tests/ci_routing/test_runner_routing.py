@@ -116,7 +116,7 @@ else: raise AssertionError('native import accepted')
     result=subprocess.run([sys.executable,'-c',code],cwd=ROOT,env=env,capture_output=True,text=True)
     assert result.returncode==0,result.stderr
 
-@pytest.mark.parametrize('changed',['src/radia/lamination.py','tests/test_lamination_api.py'])
+@pytest.mark.parametrize('changed',['src/radia/lamination.py','tests/test_lamination_core.py'])
 def test_lamination_native_coverage_is_retained(changed):
     spec=importlib.util.spec_from_file_location('routing_impact',ROOT/'tools/ams_ci_impact.py')
     impact=importlib.util.module_from_spec(spec)
@@ -126,7 +126,7 @@ def test_lamination_native_coverage_is_retained(changed):
     for event in ('push','pull_request'):
         assert changed in local_routes[event]['paths']
     assert impact.lane_required('ams',{changed},lambda p:(None,None),manifest)[0]
-    assert 'tests/test_lamination_api.py' in json.loads((ROOT/'tests/test_tier_manifest.json').read_text(encoding='utf-8'))['profiles']['solver-numerics']['paths']
+    assert 'tests/test_lamination_core.py' in json.loads((ROOT/'tests/test_tier_manifest.json').read_text(encoding='utf-8'))['profiles']['solver-numerics']['paths']
     # Removing the trigger from the projection actually loses native admission.
     mutant=copy.deepcopy(manifest)
     for event in ('push','pull_request'):
