@@ -57,7 +57,7 @@ def test_cylindrical_gradient_stage_ordering(tmp_path):
         target_field={
             "points": [[xp, y, 0.035] for xp in x for y in (-0.01, 0.01)],
             "gradient_direction": [1, 0, 0], "field_direction": [0, 1, 0],
-            "gradient_strength": 0.01, "relative_tolerance": 0.12, "correction_steps": 10,
+            "gradient_strength": 0.0004, "relative_tolerance": 0.12, "correction_steps": 10,
         },
         conductor_gap=0.002,
         jmax=1000,
