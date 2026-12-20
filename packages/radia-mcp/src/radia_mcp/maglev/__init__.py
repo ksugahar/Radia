@@ -8,7 +8,7 @@ separate radia_mcp.levitation server was consolidated into this one):
 - levitation FORCE physics: induction/eddy-current lift, EML melting,
   active magnetic bearings (AMB), superconducting Meissner/pinning,
   diamagnetic, Earnshaw + loopholes, force computation, benchmarks.
-- The lab's Radia-based maglev research line (CAE-AI Lab, Yano + Sugahara):
+- Radia-based maglev methods:
   * radia_iem_fem   -- Radia IEM (HDiv-VIM) <-> reduced-potential FEM weak
     coupling for moving-magnet eddy-current levitation force
   * team28_dynamic_scope -- TEAM 28 reduced models (Krylov/PRIMA

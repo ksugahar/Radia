@@ -3177,7 +3177,7 @@ For C-type magnets with narrow gaps, the air in the gap MUST have its own
 fine mesh, separate from the far-field air mesh. Without this, the FEM solution
 can be 30-50% too low.
 
-### Pattern: air_gap box (from Keiko Sugahara's CEFC 2020 work)
+### Pattern: air_gap box (from CEFC 2020)
 
 ```
 # In Cubit: create a small box around the gap region

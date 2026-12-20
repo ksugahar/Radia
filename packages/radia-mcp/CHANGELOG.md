@@ -9,6 +9,8 @@ crystallized as its own package.
 
 ## [3.0.0]
 
+- Replaced unpublished case details with general modeling guidance and retained published references.
+
 - Removed lab-specific case references from the knowledge text.
 
 - Report run and validation failures as MCP tool errors with stable ids listed in the guide.
@@ -1000,7 +1002,7 @@ crystallized as its own package.
   workflow and `paper_writing_check_conclusion_first_use`, which distinguishes
   legitimate new synthesis in a conclusion from technical terms, symbols,
   numbers, and citations introduced there without body support.
-- Operationalized Miyano's Japanese slide-copy guidance with
+- Operationalized Japanese slide-copy guidance with
   `presentation_check_japanese_copy_style`: the PPTX audit now identifies
   hard line breaks that split dependent phrases, estimates the body-text
   nominal-ending ratio, and flags screen-only lead-ins such as
@@ -3202,11 +3204,11 @@ Released 2026-05-16.  No knowledge changes; coordinated version
 release with radia 4.54.0 (Wang-Joe RMF + corner-densification for
 filament viz smoothing).  See radia CHANGELOG 4.54.0.
 
-## 0.53.0 — coordinated bump for radia 4.53.0 (keiko's "arc + leads" coil now PEEC-solvable)
+## 0.53.0 — coordinated bump for radia 4.53.0 (arc-and-lead coil now PEEC-solvable)
 
 Released 2026-05-16.  No knowledge changes; coordinated version
-release with radia 4.53.0 which integrates keiko's CCW winding
-fix verbatim and replaces her spine-thinning workaround with
+release with radia 4.53.0 which integrates the CCW winding
+fix verbatim and replaces the spine-thinning workaround with
 adaptive resampling (policy-compliant).  See radia CHANGELOG 4.53.0.
 
 ## 0.52.0 — coordinated bump for radia 4.52.0 (magic-number audit complete)

@@ -29,19 +29,33 @@ def path_hits(path, relative):
 
 
 
-def private_name_patterns():
-    """Read the existing private policy input without embedding its patterns."""
-    filename = os.environ.get("RADIA_PUBLIC_NAME_RULES_FILE")
-    payload = os.environ.get("RADIA_PUBLIC_NAME_RULES_JSON")
+def private_policy(variable, key, compile_pattern):
+    """Load private policy through either a file or an inline JSON payload."""
+    filename = os.environ.get(f"{variable}_FILE")
+    payload = os.environ.get(f"{variable}_JSON")
     if filename and payload:
-        raise ValueError("Set only one private name policy input")
+        raise ValueError(f"Set only one input for {variable}")
     if not filename and not payload:
         return ()
     try:
         raw = Path(filename).read_text(encoding="utf-8") if filename else payload
-        return tuple(re.compile(pattern, re.IGNORECASE) for pattern in json.loads(raw)["patterns"])
+        entries = json.loads(raw)[key]
+        if not isinstance(entries, list) or any(
+            not isinstance(entry, str) or not entry.strip() for entry in entries
+        ):
+            raise ValueError
+        return tuple(re.compile(compile_pattern(entry), re.IGNORECASE) for entry in entries)
     except (OSError, ValueError, KeyError, TypeError, re.error):
-        raise ValueError("Invalid private name policy input") from None
+        raise ValueError(f"Invalid input for {variable}") from None
+
+
+def private_name_patterns():
+    names = private_policy(
+        "RADIA_PUBLIC_PEOPLE", "names",
+        lambda name: re.escape(name) if any("\u4e00" <= char <= "\u9fff" for char in name)
+        else rf"(?<!\w){re.escape(name)}(?!\w)",
+    )
+    return (*private_policy("RADIA_PUBLIC_NAME_RULES", "patterns", str), *names)
 
 
 def test_public_package_paths():

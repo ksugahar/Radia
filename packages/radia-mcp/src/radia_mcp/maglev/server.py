@@ -6,8 +6,7 @@ PM/SC bearings) AND the levitation FORCE physics (induction/eddy-current
 lift, EML melting, active magnetic bearings, superconducting
 Meissner/pinning, diamagnetic, Earnshaw + loopholes, force computation).
 
-Headline content is the lab's own Radia-based maglev research line
-(CAE-AI Lab, Yano + Sugahara): Radia IEM <-> reduced-potential FEM weak
+The moving-magnet eddy-current topic covers Radia-based methods: Radia IEM <-> reduced-potential FEM weak
 coupling for moving-magnet eddy-current force (topic radia_iem_fem) and
 TEAM 28 reduced-order models for control-coupled maglev (Krylov/PRIMA,
 Foster modal form; topic team28_dynamic_scope).  The former linear-drive material
@@ -51,7 +50,7 @@ def maglev(topic: str = "overview") -> str:
         topic: One of:
           maglev systems + the lab's Radia research --
             "overview"            - Unified maglev landscape (DEFAULT)
-            "radia_iem_fem"       - Radia IEM <-> reduced-potential FEM weak coupling (Yano)
+            "radia_iem_fem"       - Radia IEM <-> reduced-potential FEM weak coupling
             "team28_dynamic_scope"- TEAM 28 reduced models + 50 Hz cycle-average motion scope
             "physical_tensor_rom" - Physical polarizability tensor alpha(s) as a passive LTI (AAA+NNLS fit of the per-frequency solve)
             "pm_maglev_zero_power"- Passive PM levitation, Maxwell-Earnshaw
@@ -224,7 +223,7 @@ _validation.install()
 register_status_tool(
     mcp,
     server_name='maglev',
-    description='Magnetic levitation, UNIFIED: maglev systems (EMS/EDS/PM/SC/Halbach) + levitation FORCE physics (induction/EML/AMB/superconducting/diamagnetic/Earnshaw/force-computation). Lab research line: Radia IEM<->FEM weak coupling + Krylov/Foster reduced models for control-coupled maglev (Yano, CAE-AI).',
+    description='Magnetic levitation, UNIFIED: maglev systems (EMS/EDS/PM/SC/Halbach) + levitation FORCE physics (induction/EML/AMB/superconducting/diamagnetic/Earnshaw/force-computation). Lab research line: Radia IEM<->FEM weak coupling + Krylov/Foster reduced models for control-coupled maglev.',
     subpackage='radia_mcp.maglev',
     related_servers=["force", "mor", "motor", "induction-heating"],
 )

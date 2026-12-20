@@ -162,7 +162,7 @@ Still to settle at the `.wls`/formulation level before C++:
 - the loop/star (Hodge) SPLIT of the assembled high-order system — confirm the star
   (charge-carrying) block is well-conditioned once the loops are removed;
 - the VIM right-hand side / collocation correspondence (the evaluation points must match
-  the high-order basis, per the lab's "Yano element" experience);
+  the high-order basis);
 - a small end-to-end VIM solve on a distorted multi-element patch, loops removed, vs a
   trusted reference — entirely in `.wls`/Python before committing to a C++ kernel.
 

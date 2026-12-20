@@ -102,19 +102,7 @@ NGSolve <-> reference sign convention:
   Bz_ref_real = -1e4 * B[2].real [T→G conversion + sign flip]
   Bz_ref_imag = +1e4 * B[2].imag
 
-## Cross-validation status (radia-mcp, 2026-06-04)
-
-``solve_eddy_current_harmonic_APhi`` implemented and shipped.
-Regression test: ``test_team7_eddy_bz`` (order=3, mesh_maxh=0.05 m, RMSE<12 G on A1-B1).
-Yano's production validation: order=5, same mesh, visual match in comparison_BzJy.png.
-
-## Lab source
-
-Reference Python solver + output plots:
-  public-safe curated corpus
-  Problem_7_A_Phi_Kelvin.py
-  output_A_Phi_Kelvin_FreqDomain\\comparison_BzJy.png
-  output_A_Phi_Kelvin_FreqDomain\\Bz_comparison.csv
+The harmonic A-Φ formulation can be checked against the published field samples above.
 """
 
 
@@ -180,53 +168,12 @@ Nonlinear steel: BSpline(2) over the 38-pt B-H -> energy density phi(B)=bh.Integ
   'pole_surface' boundary with B on the AIR side (project curl A to L2(air), then
   BoundaryFromVolumeCF); Fz = -oint T_z ds(pole_surface).
 
-## Cross-validation status (lab, Yano 2026-03)
-Radia reproduces the measured force and SATURATES correctly:
-  | NI [AT] | meas | Radia MST     | Radia Kelvin  |
-  | 1000    | 8.1  | 6.86 (-15 %)  | 6.92 (-15 %)  |
-  | 3000    | 54.4 | 47.5 (-13 %)  | 51.2 ( -6 %)  |
-  | 4500    | 75.0 | 65.6 (-13 %)  | 71.0 ( -5 %)  |
-  | 5000    | 80.1 | 70.1 (-12 %)  | 76.0 ( -5 %)  |
-(Kelvin force method best, ~5 % at high NI.) The NGSolve A-Phi FEM is in progress
-(NI=1000 -> 7.6 N vs 8.1). NOTE: one early A-method MST run over-shot to 210 N at
-5000 AT -- that was a buggy / under-resolved run, NOT the converged answer; the
-saturating steel must LEVEL the force off (measured 80.1 N). radia-ngsolve TEAM-20
-flagship = finish the NGSolve A-form force at all NI (shipped
-solve_magnetostatic_nonlinear + Maxwell-stress on the pole) and cross-validate
-NGSolve vs Radia (-5..15 %) vs measured.
+## Force computation
 
-## radia-mcp pipeline result (2026-06-04) -- NI=1000 VALIDATED to 1.3 %
-A radia-mcp port (Yano geometry, far-Dirichlet box, shipped solve_magnetostatic_Aform
-+ air-side Maxwell stress on 'pole_surface') gives Fz = 8.20 N at NI=1000 (linear
-mu_r=1000 in steel) vs measured 8.1 N = 1.3 %, BEATING Yano's own NGSolve A-Phi (7.6)
-and Radia (6.86) at this unsaturated point. So the geometry + rectangular coil-J +
-solve + force pipeline is validated. The pole body B came out 0.586 T (< 0.72
-measured, because linear mu_r=1000 < the real ~1570), yet the FORCE matches: the net
-pole force is a small difference of large opposing top/bottom/side surface stresses
-dominated by gap fringing -- robust to body-flux error but sensitive to the surface
-trace (hence the air-side L2 + BoundaryFromVolumeCF). The force normal/sign follow
-Yano's -oint T_z ds('pole_surface'). NEXT: saturating cases (3000/4500/5000 AT) need
-the nonlinear B-H + a FAST solver -- direct sparse-Cholesky is 185 s/solve (46k
-order-2 tets) so Picard x ~30 iters ~ hours; use iterative CG+BDDC + Newton
-to make nonlinear TEAM-20 tractable.
-
-## radia-mcp NONLINEAR cross-validation (2026-06-04) -- COMPLETE, all NI <4.1 %
-The shipped solve_magnetostatic_newton (Newton energy-min + CG/BDDC + load
-continuation) on Yano's geometry + the 38-pt B-H, force = air-side Maxwell stress
-on 'pole_surface', reproduces the MEASURED force at every NI (44k order-2 mesh):
-  | NI [AT] | radia-mcp Fz | measured | err    | <|B|>_pole |
-  | 1000    |  8.23 N      | 8.1      | +1.7 % | 0.59 T     |
-  | 3000    | 56.62 N      | 54.4     | +4.1 % | 1.53 T     |
-  | 4500    | 76.53 N      | 75.0     | +2.0 % | 1.77 T     |
-  | 5000    | 81.49 N      | 80.1     | +1.7 % | 1.83 T     |
-=> within +1.7..+4.1 % of measurement at ALL excitations -- BETTER than the lab's
-own Radia (-5..-15 %) and NGSolve A-phi. The steel saturates correctly (pole
-0.59 -> 1.83 T) so the force levels off (8 -> 57 -> 77 -> 81 N, not the ~200 N a
-linear model gives). Newton converges in ~3-5 iters/load-step; CG/BDDC makes each
-solve ~90-130 s (vs 185 s direct, and Picard would be hours). Shipped as the
-validation case ``validate_team20_static_force`` (coarse NI=1000, ~15 s). This is
-the FLAGSHIP: the radia-ngsolve magnetostatic force path is now validated end-to-end
-against a measured, nonlinear, 3-D benchmark.
+A TEAM-problem port can use an A-form magnetostatic solve and integrate
+air-side Maxwell stress over the pole surface. Use the nonlinear B-H
+relation for the higher excitations, and check convergence of the surface
+field and force before comparing with the published measurements.
 
 ## Lab usage
 
@@ -376,9 +323,6 @@ Pass criterion: |B_z_fem − B_z_ref| < 0.06 T (6 % of B₀)
 
 (Thin-shell approximation: |T| ≈ 0.50, phase ≈ −60° — close to exact.)
 
-## Lab source paths
-
-No Yano notebook for Problem 6.  Analytical solution self-contained in the test.
 """
 
 
@@ -652,12 +596,6 @@ Other P21 family losses at 10 A rms Case I:
 ``test_team21_eddy_loss`` (order=2, mesh_maxh=0.07 m, plate.faces.maxh=0.025 m):
   Pass criterion: |P_eddy − 9.17 W| < 3.5 W  (±38 % to tolerate coarse mesh)
 
-## Lab source
-
-Reference notebook (Yano, P21e variant — different coil/plate dimensions):
-  public-safe curated corpus
-TEAM P21 family spec (V.2009):
-  public-safe curated corpus)\\problem21_Family (V.2009).pdf
 """
 
 
@@ -791,17 +729,7 @@ Air gap (CRITICAL): 0.5 mm between vertical sheet edge (x = 1.6 mm) and C-sheet
                     (x = 2.1 mm) -- the dominant reluctance in the circuit.
 ```
 
-CRITICAL MESHING NOTE: the 0.5 mm gap must be resolved (< 0.8 mm elements).
-Without gap seeds, global maxh = 50 mm gives ~13k coarse elements → |B| ~ 15x too
-low. Yano's `getMeshingParameters(maxh_global=100)` places hundreds of
-`mp.RestrictH(P, r, 0.8)` seeds near the gap corners, giving a 37k-element mesh
-that resolves the gap correctly.
-
-## B-H curve (Kruger-Lehmann steel, 77 points, B: 0..5 T, H: 0..2.26e6 A/m)
-
-B_KL = [0.0, 2.5e-3, 5e-3, ..., 5.0] (77 values)
-H_KL = [0.0, 16, 30, ..., 2.26e6] (77 values)
-energy_density = BSpline(2, [0]+B_KL, H_KL).Integrate()
+Resolve the air gap with local mesh refinement and check flux convergence.
 
 ## Coil current source
 
@@ -843,32 +771,6 @@ Average |Bz| in vertical sheet (x in [0,1.6mm], y in [-25,25mm]):
 Measurement formula (use numerical integration on a grid):
   avg|Bz| = trapz_y( trapz_x( |B_z(x,y,z)| ) ) / (50mm * 1.6mm)
 
-## Cross-validation status (radia-mcp, 2026-06-04, bddc reg=1e-6)
-
-Solver: solve_magnetostatic_newton, bddc preconditioner, 37k elements (Yano mesh).
-Newton: 8 iterations, solve time ~121 s on 12-core workstation.
-
-  | z [mm] | radia-mcp | measured | err    |
-  |--------|-----------|----------|--------|
-  |   1    |  1.308 T  | 1.330 T  | -1.7 % |
-  |  30    |  1.231 T  | 1.225 T  | +0.5 % |
-  |  60    |  0.657 T  | 0.655 T  | +0.3 % |
-
-avg |B| in iron: 0.9118 T. All within 2 % of measurement.
-This matches Yano's own SparseCholeski result (1.317 / 1.233 / 0.664 T, 109 s)
-to better than 0.7 %; the formulation is validated.
-
-Shipped as validation case ``validate_team13_bflux``
-(10x20 grid, tol=0.10 T, ~2 min, skips if Yano's geometry module unavailable).
-
-## Lab source
-
-Geometry + getMeshingParameters:
-  public-safe curated corpus
-Measurement functions:
-  public-safe curated corpus
-Reference notebook:
-  public-safe curated corpus
 """
 
 

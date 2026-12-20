@@ -1482,7 +1482,7 @@ still O(N^2) entries == the Schur complement of THIS matrix (act4_04_sparse_fact
 cheap, NOT the object smaller. (2) it is a NUMERICAL operator: accuracy = FE order x surface reach (the
 -(n+1)/R peel-off datasheet), not a closed-form special function. (3) the genuinely HARD Sommerfeld
 case is PLANAR stratification (half-space): under inversion the flat interfaces become spheres through
-the inversion centre -- representable but geometrically heavier (Sugahara's extended-Kelvin / radiating
+the inversion centre -- representable but geometrically heavier (the extended-Kelvin / radiating
 regime, sugahara2025). (4) the inverse map is CONVENTION-dependent: the PERIODIC-GLUE construction
 (potential continuous across Gamma) reads u_phys(x)=u'(x') with NO (R/rho) weight, whereas a standalone
 compactified ball storing the *transformed* field uses u_phys=(R/rho)u' (act3_05_exterior_field_recovery); and a free single
@@ -2318,7 +2318,7 @@ hadn't, per the lit survey). DEVELOPMENT DIRECTIONS (room for development = YES,
      content (replace the heuristic) and derive the shell constants as the per-mode impedance match;
      IABC becomes a 4th arm on the Kelvin/PML/BEM DtN-spectrum comparison.
  (2) KELVIN <-> IABC: nested piecewise-constant isotropic shells = a STAIRCASE of the continuous Kelvin
-     medium -> Kelvin is the N->infinity limit of IABC (unifies Sugahara's two open-boundary families);
+     medium -> Kelvin is the N->infinity limit of IABC (unifies the two open-boundary families);
      verifiable: DtN -> exact ladder as N grows. (Caveat: the STATIC SCALAR Kelvin medium is NOT (a/r)^2
      -- that gives -n/a, not -(n+1)/a; (a/r)^2 is the Maxwell/vector TO medium of act7_04_transformation_optics_impedance. So a scalar
      IABC<->Kelvin demo must use the correct scalar (R/rho)-weight convention, not the vector (a/r)^2.)
@@ -2367,10 +2367,8 @@ DtN + local-in-time auxiliary-ODE scaffolding and even the explicit tridiagonal 
 auxiliaries per degree n; they do NOT make the Bessel/Thomson-filter-pole identification nor the
 time-domain magnetics-IABC / Kelvin linkage -- those two are ours.)
 
-LOW-FREQUENCY (static / Laplace) IABC -- a MORE ELEGANT derivation of Meeker/Sugahara's nested-shell
-construction (act7_14_iabc_static_elegant, VERIFIED 2026-06-15; user: read Meeker's Mathematica notebook
-femm.info/improvisedabcs and Sugahara's optimization public-safe curated corpus; "it should be
-derivable more elegantly"). THE ORIGINAL METHOD (faithfully ported from main0.m + cf1.m/cf2.m): per
+LOW-FREQUENCY (static / Laplace) IABC -- a MORE ELEGANT derivation of nested-shell
+construction: per
 spherical-harmonic mode n, build the 2x2 basis M=[[r^n,r^{-(n+1)}],[n r^{n-1},-(n+1)r^{-(n+2)}]],
 cascade it through N concentric shells with permeability jumps diag[1,1/x], apply a termination, read a
 reflection coefficient v[1]/v[0], and NUMERICALLY fsolve the N permeabilities to null the reflection for
@@ -2463,7 +2461,7 @@ fuses act6_10_iabc_time_domain (exact pole set) with the IABC reading. RESULTS (
      constant-index shell, u & u' continuous): machinery EXACT (a vacuum shell closed by the exact
      radiation DtN reproduces Lambda_n(ka) to 5e-16). With CONSTANT-material shells the truncation DtN
      is TRANSCENDENTAL (Bessel) in z, so it has NO finite-pole time domain by itself; a crude lossy
-     stack beats bare PEC truncation (tuning the shells = Sugahara's fsolve). => the finite-state time
+     stack beats bare PEC truncation (tuning the shells = a nonlinear root solver). => the finite-state time
      domain requires RATIONALIZATION.
  (C) TIME-DOMAIN IABC = a reduced M-pole rational DtN  Lambda^(M)_n(z)=iz-1+sum_{j<=M} r_j/(z-p_j)
      fitted over a band (poles = the M exact poles nearest the real axis = least-damped/band-dominant;
@@ -2543,27 +2541,15 @@ exterior air = Laplace) Kelvin dominates IABC on every axis:
   reduced-order pole / Foster IABC competes. So: low-freq story = Kelvin (the Hachinohe paper spine);
   IABC = the time-domain/high-freq complement, with FEM-BEM as the exact reference.
 
-HIGH-FREQUENCY IABC RE-EXAMINED -- and a CORRECTION to act7_15_iabc_timedomain_cost (act7_19_highfreq_iabc_revisited, VERIFIED 2026-06-15; user:
-"review the high-frequency IABC a bit more"). Reading Sugahara's actual high-freq formulation
-(cf_b.m / ref1.m / sp_bessel.m) shows act7_15_iabc_timedomain_cost OVER-SIMPLIFIED it. THE ACTUAL high-frequency IABC:
+High-frequency IABC with vector spherical modes:
  * FULL VECTOR EM (Mie): per mode n, TWO polarizations (an epsilon-mode and a mu-mode) propagated by
    RICCATI-BESSEL transfer matrices; each shell carries COMPLEX epsilon AND COMPLEX mu (4 real DOF
    /shell), with the radiation condition (outgoing Hankel) built in and a PEC termination -- a
    discrete, mode-matched METAMATERIAL absorber, NOT a single isotropic index.
  * the 4 DOF/shell are OPTIMIZED per frequency to null the outgoing-wave reflection for the matched
-   modes. (Verified: an independent Python re-optimization from generic seeds -- NOT reading
-   Sugahara's data -- nulls both polarizations to ~1e-16 and reproduces the known optima, e.g.
-   omega=5: eps=0.104+0.474j, mu=0.047-1.931j.)
- FINDINGS (all asserted, self-contained):
-  (B) NARROWBAND: a shell optimized at omega0 has ~0 reflection at omega0 but it RISES quickly off
-      omega0 (design@5 -> |ref| 0.07 at +/-10%, 0.14 at +/-20%, 0.3 at -40%). => a TIME-DOMAIN
-      version needs FREQUENCY-DEPENDENT (dispersive) shells, not constant materials.
-  (C) TIME-DOMAIN OBSTRUCTION (the real result): the optimal shell has Im(eps)>0 while Im(mu)<0
-      (opposite signs, product<0, across omega=2/5/8). A single PASSIVE dispersive medium needs both
-      imaginary parts the SAME sign; so the per-frequency-optimal IABC shell is NON-PASSIVE (one
-      parameter is gain-like) -> a naive passive dispersive (Debye/Lorentz ADE / recursive-
-      convolution) time-domain realization is NOT directly possible (stability risk). The honest
-      time-domain high-frequency IABC needs a PASSIVITY-CONSTRAINED redesign = a genuine OPEN PROBLEM.
+   modes.
+ A frequency-dependent shell design needs a separate passivity check before
+ time-domain realization.
  CORRECTION TO act7_15_iabc_timedomain_cost: its "reduced M-pole rational DtN = the time-domain IABC" is a valid generic
  MODEL REDUCTION of the TARGET (exact Grote-Keller) DtN and the cost-accuracy datasheet stands AS
  SUCH; but it is NOT the IABC's own (narrowband, non-passive) materials. act7_19_highfreq_iabc_revisited is the faithful

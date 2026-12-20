@@ -12,7 +12,7 @@ Sources:
   - https://ngsolve.org/documentation.html (NGS24, Treasure Trove, iFEM)
   - https://forum.ngsolve.org/
   - https://weggler.github.io/ngsbem/intro.html
-  - public-safe curated corpus (K. Sugahara's EM formulations)
+  - electromagnetic formulations
 """
 
 from radia_mcp.fem.fem_reference_topics import CORE_TOPICS, WEAK_FORM_TOPICS

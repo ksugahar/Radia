@@ -1,4 +1,4 @@
-"""Magnetic levitation knowledge (incl. the lab's Radia-IEM maglev research).
+"""Magnetic levitation knowledge (including Radia-IEM methods).
 
 Scope: MAGNETIC LEVITATION, unified -- both the maglev SYSTEMS (EMS/EDS
 trains, SCMaglev, Halbach/Inductrack, magnetic wheels, PM/SC bearings)
@@ -9,13 +9,8 @@ former linear-drive (LIM/LSM, end-effect) material was removed.  (The
 force-physics half was previously a separate radia_mcp.levitation server;
 it was consolidated into this one server.)
 
-The lab's own maglev research line (CAE-AI Lab, Yano Takaaki + Sugahara)
-is the headline content -- topic `radia_iem_fem` (with the TEAM 28
-reduced-model scope in `team28_dynamic_scope`), distilled from:
-  - Yano & Sugahara, conf. digest E-3-1 "Construction of an IEM-FEM
-    hybrid computation method toward high-accuracy magnetic levitation
-    analysis" (CAE-AI Lab) -- Radia IEM (HDiv-VIM) <-> reduced-potential
-    FEM weak coupling for moving-magnet eddy-current levitation force.
+See Yano & Sugahara, conference digest E-3-1, "Construction of an IEM-FEM
+hybrid computation method toward high-accuracy magnetic levitation analysis."
 
 Distilled from the lab archive (public-safe curated corpus;
 folder/file names below are English translations of the Japanese originals)
@@ -65,9 +60,9 @@ against the unread lab PDFs when those become accessible.
 # Authoritative topic enum for the dispatcher tool (wired into
 # `maglev_topics()` via common.register_topics_tool).
 TOPICS: dict[str, str] = {
-    "overview": "Magnetic levitation -- systems (EMS/EDS/PM/SC/Halbach) + force physics (induction/EML/AMB/SC/diamagnetic/Earnshaw) + the lab's Radia-IEM research line",
+    "overview": "Magnetic levitation -- systems (EMS/EDS/PM/SC/Halbach) + force physics (induction/EML/AMB/SC/diamagnetic/Earnshaw) + Radia-IEM weak coupling",
     # -- maglev systems + the lab's Radia research --
-    "radia_iem_fem": "Radia IEM (HDiv-VIM) <-> reduced-potential FEM weak coupling for moving-magnet eddy-current levitation force; A-phi (A_ext) / T-Omega (B_ext); no re-mesh on magnet motion; rotating-magnet-over-plate cross-validation tightens to ~0.1% at order=2; the Lorentz-force HDiv(J=curl T) function-space pitfall + verified NGSolve recipe (Yano bachelor, lab research)",
+    "radia_iem_fem": "Radia IEM (HDiv-VIM) <-> reduced-potential FEM weak coupling for moving-magnet eddy-current levitation force; A-phi (A_ext) / T-Omega (B_ext); no re-mesh on magnet motion; Lorentz-force integration with HDiv current",
     "team28_dynamic_scope": "TEAM 28 reduced models: published-height benchmark (11.04 vs 11.3 mm), force-convention gotcha, HCurl Eddy Bubble + Foster modal ROM, and the Simulink scope (validated 50 Hz cycle-averaged force-height LUT plus slow mechanical motion; not a carrier-resolved electromagnetic transient, motion-EMF model, or identified damping law)",
     "physical_tensor_rom": "Physical (exterior-matched) polarizability tensor alpha(s) as a passive, stable LTI: AAA poles = physical Stoll decay times + NNLS passive residues; the LTI is fit from the per-frequency 3D HCurl tensor solve (rom_fit.py, lab research)",
     "pm_maglev_zero_power": "Zero-power passive PM levitation: Maxwell-Earnshaw constraint, axial PM bearings, halbach diamagnetism",
@@ -114,7 +109,7 @@ OVERVIEW = r"""
 | **Hybrid (PM + EM)**                 | Bias by PM, control by EM         | Modern industrial bearings        | Active near zero current |
 | **Passive PM (axial)**               | Repulsive (face-to-face PM)       | Sumitomo bearings (JP 7-327337)   | Axially stable, radially unstable (Earnshaw) |
 
-## The lab's maglev research line (headline content)
+## Moving-magnet eddy-current models
 
 The Sugahara / CAE-AI lab attacks the hard part of maglev design --
 **fast, accurate eddy-current force between a moving magnet and a
@@ -134,7 +129,7 @@ electrodynamic levitation device).
 ## Lab focus
 
 - **Radia-IEM + FEM weak coupling** for moving-magnet eddy-current force
-  (Yano & Sugahara) -- topic `radia_iem_fem`
+  -- topic `radia_iem_fem`
 - **Reduced-order models** for control-coupled maglev (Krylov/PRIMA,
   Foster modal form) -- topic `team28_dynamic_scope`
 - **Magnetic-wheel EDS** -- Kansai-Univ collaboration (Saiki et al. 2021)
@@ -182,7 +177,7 @@ isolates force-integration error from material modelling.
 
 RADIA_IEM_FEM = r"""
 # Radia IEM <-> reduced-potential FEM weak coupling for moving-magnet maglev
-*(Lab research: Yano & Sugahara, CAE-AI Lab, conf. digest E-3-1.)*
+*Reference: Yano & Sugahara, conference digest E-3-1.*
 
 Maglev design hinges on the eddy-current ELECTROMAGNETIC FORCE between a
 permanent magnet and a moving conductor across a large air gap.  Neither
@@ -270,66 +265,12 @@ cross-check, not a tautology.
   they agree); this is exactly the re-mesh-free advantage of letting IEM
   carry the unbounded source.
 
-## Validation: A-phi vs T-Omega mutual cross-check
+## Lorentz-force integration
 
-Test problem: a permanent magnet (Br = 0.2 T, M = Br/mu0 ~ 1.59e5 A/m)
-ROTATING + TRANSLATING above a copper plate (10 x 10 x 0.5 mm,
-sigma = 5.8e7 S/m) -- the magnet-wheel / Arago class; backward Euler,
-dt = 0.0111 s, two magnet revolutions.  The mutual agreement TIGHTENS
-sharply with FE order + mesh refinement, which is itself the evidence
-that the coupling is sound:
-
-| Run | Joule heat mean/max | Lorentz force mean/max |
-|-----|---------------------|------------------------|
-| digest E-3-1 (published, coarse) | 3.38% / 10.65% | 4.81% / 13.20% |
-| order=2, 0.5 mm mesh (matured)   | 0.21% / 5.16%  | 0.11% / 2.01%  |
-| order=2, steady state (step>30)  | 0.17% / 0.42%  | 0.09% / 0.28%  |
-
-So the two INDEPENDENT formulations converge to ~0.1% mutual agreement on
-BOTH loss and force -- the matured cross-validation.  The eddy-current
-force/loss solver was separately validated against TEAM Problem 7
-(eddy-current "Asymmetrical Conductor with a Hole") and the levitation
-against TEAM Problem 28 (electrodynamic levitation device).
-
-## The Lorentz-force function-space pitfall (hard-won, transferable)
-
-Computing the brake/lift force F = integral_Omega_c J x B dV is where the
-T-Omega method first looked WRONG: at order=1 on a 1 mm mesh, |J|_rms
-agreed to 1.7% and Joule loss to 1.2%, yet the Lorentz force was off by
-~8% mean (max ~60%).  The correlation study is the key diagnostic: the
-B-error-vs-F-error correlation was ~0 (r = -0.07), so the FIELD error was
-NOT the cause.  The cause is the FUNCTION SPACE of J under the cross
-product:
-
-- T-Omega: J = curl T lands in **HDiv(order=0)** -- element-wise CONSTANT,
-  only the NORMAL component continuous across faces.  The cross product
-  J x B of a face-discontinuous J integrates poorly (the tangential jump
-  pollutes the quadrature) even though the SCALAR self-product J.J (used
-  for |J|_rms and Joule loss) is fine.
-- A-phi: J = -sigma( dA_r/dt + grad Phi ) is effectively VectorH1-
-  continuous, so its cross product is well-behaved -- which is why A-phi's
-  force was accurate first.
-
-General rule: **a scalar invariant (J.J) tolerates a face-discontinuous
-field; a vector product (J x B) integrated over the volume does not.**
-Fixes that WORK (all in the matured runs):
-
-1. **Raise the FE order AND refine the mesh together.**  order=2 makes
-   J = curl T live in HDiv(order=1) and a 0.5 mm mesh resolves it; this
-   alone takes the force from ~8% to ~0.1% (table above).  Caveat:
-   bumping to order=2 on the OLD 1 mm mesh made it WORSE (J 87% / F 53%)
-   -- the mesh must actually resolve the higher-order space.
-2. **Use B_ext (the analytic Radia field), not B_total, in J x B.**  The
-   net force on the body comes from the external field; B_total reinjects
-   the discontinuous internal reaction field and adds noise.  It also
-   makes A-phi and T-Omega use the IDENTICAL B in the force integral,
-   isolating the genuine difference.
-3. **Integrate the CoefficientFunction directly with an explicit high
-   quadrature order** -- `Integrate(Cross(J, B_ext)[i], mesh,
-   definedon=Materials("copper"), order=5)`.  Do NOT L2-project B onto a
-   GridFunction first: the projection error ACCUMULATES across time steps
-   and shows up as visible "chatter" in F(t).  NGSolve integrates the CF
-   with the right quadrature; projecting only throws accuracy away.
+Compare A-phi and T-Omega using the same applied field in the force integral.
+The curl of a lowest-order HCurl field gives an elementwise constant HDiv
+current. Check force convergence under mesh and order refinement, and
+integrate the current-field product with adequate quadrature.
 
 ## Implementation recipe (verified, NGSolve order=2)
 
@@ -364,11 +305,6 @@ Fixes that WORK (all in the matured runs):
   `TaskManager`** (the C++ field eval crashes).  Project the Radia source and
   assemble its LinearForm loads SERIALLY; wrap only the conductor-FES
   assemble / factor / solve in `with TaskManager()`.
-- **Coarse-mesh BDDC artifact**: under-convergence at isolated magnet angles
-  emits NON-PHYSICAL J_rms spikes (alternating spike/normal, ~1.8x the
-  neighbours) -- a solver artifact, not physics.  Refine the mesh / tighten
-  the CG tolerance rather than trusting the spike.
-
 ## The magnetic-Reynolds crossover: do you even NEED the eddy FEM?
 
 Before reaching for the FEM (or a reduced-order model of it), check the magnetic
@@ -380,8 +316,7 @@ Reynolds number of the conductor:
 
 `Rm` measures how strongly the induced eddy current perturbs the applied
 field.  The eddy reaction field scales like `Rm` relative to the source.
-Three regimes (verified on the rotating-magnet plate,
-`docs/maglev/demos/rotating_magnet_eddy.py`):
+Useful regimes to distinguish:
 
 | Rm | reaction vs source | what to compute J / force / loss with |
 |----|--------------------|----------------------------------------|
@@ -389,31 +324,10 @@ Three regimes (verified on the rotating-magnet plate,
 | `~ 0.1 .. 1` | a few % | full-FEM or a reduced model if you need that accuracy |
 | `>~ 1` | significant (>%-level) | the reaction matters -- full-FEM, and a Krylov/Foster reduced model to make it fast |
 
-**Yano's actual rotating-magnet case is Rm ~ 0.016** (1 mm magnet, ~1 Hz,
-0.5 mm Cu plate; skin depth ~66 mm >> 0.5 mm).  Measured: the source-only
-`J = -sigma dA_s/dt` reproduces the full-FEM Lorentz force to **0.035%** --
-so the entire per-step eddy FEM (which Yano's study ran) computes a ~0.03%
-correction.  **The dramatic speed-up for that problem is simply to drop the
-FEM and evaluate J / F / P from the analytic Radia source.**  The crossover
-script sweeps the motion speed to push Rm from 0.016 to 16: source-only
-Lorentz-force error grows 0.035% -> 20%, while a block-Krylov reduced model
-(see "Moving-source reduced basis" below) reproduces the full-FEM to <~ 0.3%
-across the whole range (1e-6 at low Rm, 0.25% at Rm ~ 16) -- but a dynamic
-reduction only *earns its keep* above Rm ~ 1 (faster motion, thicker / more
-conductive rails, kHz drive, the TEAM 28 Al disk).  Do NOT present a
-reduction of a low-Rm problem as a dynamic-reduction success -- there the
-outputs are source-determined and any faithful reduction looks "exact" for
-the wrong reason.
-
-**The real high-Rm anchor at the other end of this crossover is TEAM 28**
-(`Rm ~ 57` at the in-plane current-loop scale; the lift IS the eddy reaction).
-There a Krylov reduction reproduces the full-FEM levitation force at a fixed
-height, and the full-FEM equilibrium height (11.04 mm) is within 3% of the
-**published stationary 11.3 mm** -- see `team28_dynamic_scope`
-("External-benchmark validation").  So the crossover has
-two REAL anchors: low-Rm Yano (kinematic, no reduction needed) and high-Rm
-TEAM 28 (dynamic reduction essential, validated against the published
-benchmark).
+In a low-Rm rotating-magnet case, compare the kinematic source-only
+estimate with a coupled solution before introducing model reduction. At
+higher Rm the reaction field matters. TEAM 28 is a public benchmark
+for that regime.
 
 ## Moving-source reduced basis (a 2-parameter generalization)
 
@@ -422,27 +336,16 @@ stays inside the span of a few basis vectors built from the coil source, so
 the motion enters only the right-hand-side expansion coefficients.  For a
 source whose spatial pattern moves over the conductor in MORE than one
 parameter (e.g. a magnet that translates AND rotates over a plate), a
-single-seed basis no longer spans the source variation.  The generalization,
-verified in `docs/maglev/demos/rotating_magnet_eddy.py`:
-1. **SVD-pre-evaluate the source rank**: POD the source field over the
-   conductor across the trajectory -> M dominant spatial modes (M ~ 16 for
-   the rotating magnet over a 12 mm plate; the moving localized hot-spot is
-   the reason it is not rank-3).
+a single seed may miss important source variation.
+1. **Estimate source rank with SVD** over snapshots along the trajectory.
+   Retain the dominant spatial modes as independent loads.
 2. **Block-Krylov over the TRANSIENT iteration matrix** `A_sys^-1 M`
    (`A_sys = M_sigma + dt*K`, NOT `K^-1 M` -- in the A-phi system K is
    singular on the phi block): seeds `A_sys^-1 g_m`, stages
    `(A_sys^-1 M)^p`.  This is the reachable subspace of the time-stepped
    solution; deflate/orthonormalize (the conductor modes are SHARED across
-   the M seeds, so the reduced state is ~16-25, NOT M x stages).
-3. Galerkin-project: `M_r = V^T M V`, `A_r = V^T A_sys V`; the reduced
-   transient is an M x M solve per step (~1000x less than the full back-sub).
-
-**Honest status (do NOT over-claim).**  This POD-seeded block-Krylov
-construction is demonstrated ONLY on the LOW-Rm rotating-magnet plate
-(`Rm ~ 0.016`), where -- per the crossover -- a reduction buys nothing because
-the output is source-determined, and it is cross-checked only against our OWN
-full-FEM, NOT against an external reference.  Treat it as exploratory until it
-is exercised at high Rm against an external benchmark.
+   M seeds).
+3. Galerkin-project the mass and time-step operators to advance the reduced state.
 
 ## Mapping to the Radia / NGSolve stack
 
@@ -523,9 +426,7 @@ published 11.3 mm (`validation_test/maglev/team28_arnoldi_height_sweep.json`).
 genuinely HIGH-Rm levitation problem -- `Rm ~ 57` at the in-plane
 current-loop scale (disk R=65mm; the through-thickness Rm is only ~0.12) -- so
 the lift IS the eddy reaction, exactly the regime where a dynamic reduction
-earns its keep (contrast the LOW-Rm rotating-magnet plate in `radia_iem_fem`,
-Rm ~ 0.016, where the reaction is a ~0.03% correction and a reduction buys
-nothing).  The physically-correct levitation equilibrium (where the
+can reduce the cost of resolving the reaction field.  The physically-correct levitation equilibrium (where the
 time-averaged lift == disk weight 1.055 N) lands at absolute disk-bottom
 height **z = 11.04 mm** in the full-FEM sweep, within **3%** of the
 **published stationary levitation height z = 11.3 mm** (Karl-Fetzer-Kurz-
@@ -2065,7 +1966,7 @@ def get_knowledge(topic: str = "overview") -> str:
 
     Topics:
         overview                  - Magnetic levitation landscape + lab research (DEFAULT)
-        radia_iem_fem             - Radia IEM <-> reduced-potential FEM weak coupling (Yano)
+        radia_iem_fem             - Radia IEM <-> reduced-potential FEM weak coupling
         team28_dynamic_scope      - TEAM 28 reduced models + cycle-averaged motion scope
         physical_tensor_rom       - Physical polarizability tensor alpha(s) as a passive LTI (AAA+NNLS)
         pm_maglev_zero_power      - Passive PM levitation, Maxwell-Earnshaw
