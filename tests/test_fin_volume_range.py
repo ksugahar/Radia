@@ -38,7 +38,8 @@ def test_unsupported_profile_rejected_before_step_import(backend):
         )
 
 
-def test_prima_rejects_later_out_of_range_frequency_before_assembly(monkeypatch):
+@pytest.mark.parametrize("reduced", [False, True], ids=["dense", "prima"])
+def test_sweep_rejects_later_out_of_range_frequency_before_assembly(monkeypatch, reduced):
     lattice = SimpleNamespace(
         rho=[1.0, 0.75],
         gates={"first_layer_depth_m": {"min": 0.4}, "max_interior_step_m": 5.0},
@@ -48,8 +49,12 @@ def test_prima_rejects_later_out_of_range_frequency_before_assembly(monkeypatch)
         pytest.fail("The rejected sweep entered native assembly")
     monkeypatch.setattr("radia.peec_matrices.PEECBuilder", unexpected_builder)
     sigma = 2 / (2 * fin_volume.math.pi * 4e-7 * fin_volume.math.pi)
+    if reduced:
+        solve = fin_volume.SolveFinVolumePassiveReducedOrderInterconnectMacromodelingAlgorithmSweep
+        options = dict(expansion_frequency=1, prima_order=4)
+    else:
+        solve = fin_volume.SolveFinVolume
+        options = {}
     with pytest.raises(ValueError, match="4 Hz.*max interior step/skin depth=10"):
-        fin_volume.SolveFinVolumePassiveReducedOrderInterconnectMacromodelingAlgorithmSweep(
-            None, frequencies=(1, 4), expansion_frequency=1, prima_order=4, sigma=sigma,
-            current_A=1, n_layers=2, n_lanes=8, n_stations=7,
-        )
+        solve(None, frequencies=(1, 4), sigma=sigma, current_A=1, n_layers=2,
+              n_lanes=8, n_stations=7, **options)

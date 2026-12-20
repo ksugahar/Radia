@@ -23,6 +23,36 @@ def short_fin():
                             n_stations=7, n_outline=128, tip_lanes=8, lane_grading="uniform")
 
 
+def test_dense_volume_sweep_reuses_assembly_and_matches_scalar_calls(short_fin, monkeypatch):
+    """A dense sweep shares setup and preserves each independently solved point."""
+    import radia.fin_volume as fin
+
+    kwargs = dict(sigma=5.8e7, current_A=2.0, n_layers=2, n_lanes=8,
+                  n_stations=7, n_outline=128, tip_lanes=8, lane_grading="uniform",
+                  sweep=short_fin["sweep"])
+    frequency = 500.0
+    second_scalar = fin.SolveFinVolume(None, frequency=frequency, **kwargs)
+    assemble = fin._assemble_fin_volume
+    calls = []
+
+    def record_assembly(*args, **kwargs):
+        calls.append(kwargs["_range_check"][0])
+        return assemble(*args, **kwargs)
+
+    monkeypatch.setattr(fin, "_assemble_fin_volume", record_assembly)
+    points = (1000.0, frequency)
+    sweep = fin.SolveFinVolume(None, frequencies=points, **kwargs)
+    assert calls == [points]
+    assert len(sweep) == len(points)
+
+    for first, scalar in zip(sweep, (short_fin, second_scalar)):
+        for name in ("R_ohm", "L_H"):
+            assert first[name] == pytest.approx(scalar[name], rel=1e-9, abs=0.0)
+        for region, losses in scalar["segment_losses"].items():
+            assert first["segment_losses"][region] == pytest.approx(losses, rel=1e-9, abs=0.0)
+        assert first["energy_receipt"]["L_sha256"] == scalar["energy_receipt"]["L_sha256"]
+
+
 def test_volume_lattice_topology_and_tiling(short_fin):
     """Guards: the lattice is one connected graph whose longitudinal bars
     tile each section (dual areas sum to the lane polygon area, computed

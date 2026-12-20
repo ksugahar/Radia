@@ -452,12 +452,12 @@ def _assemble_fin_volume(step_path, *, sigma, n_layers, n_lanes, n_stations,
     return sweep, lat, builder, topo, energy
 
 
-def SolveFinVolume(step_path, *, frequency, sigma, current_A, n_layers,
+def SolveFinVolume(step_path, *, frequency=None, sigma, current_A, n_layers,
                      n_lanes, n_stations, n_outline=None, lane_grading=None,
                      tip_lanes=None, exponent=2.0, route="auto",
                      cad_units_per_meter="auto", max_branches=None,
                      box_order=BOX_ORDER, backend="cpu", prima_order=None,
-                     sweep=None, cache_dir=None):
+                     sweep=None, cache_dir=None, frequencies=None):
     """STEP -> volume-lattice PEEC branch currents (peak phasors).
 
     An explicit ``sweep`` returned by FinGraphFromSTEP supplies the geometry
@@ -465,6 +465,11 @@ def SolveFinVolume(step_path, *, frequency, sigma, current_A, n_layers,
     An explicit ``cache_dir`` enables the on-disk STEP section cache.
     The provisional usable range admits exponent 2 and two or three layers.
     The first and interior step ratios must meet the profile limits.
+
+    Supply one scalar ``frequency`` in Hz for a single result. For a dense CPU
+    sweep, supply ``frequencies`` instead to return a tuple of results in input
+    order. The lattice, branch matrices, and energy check are shared across
+    the sweep. Every frequency must satisfy the same usable range.
 
     ``backend`` selects the route explicitly: ``"cpu"`` builds L with the
     C++ builder and solves on the host; ``"gpu"`` assembles, gates and
@@ -490,7 +495,12 @@ def SolveFinVolume(step_path, *, frequency, sigma, current_A, n_layers,
     the caller's choice: it is accepted only through that gate, never
     selected or raised here.
     """
-    if not all(math.isfinite(x) and x > 0 for x in (frequency, sigma)):
+    if frequencies is not None and (
+        frequency is not None or backend != "cpu" or prima_order is not None
+    ):
+        raise ValueError("frequencies requires the dense CPU route and omits frequency")
+    points = (frequency,) if frequencies is None else tuple(float(f) for f in frequencies)
+    if not points or not all(math.isfinite(x) and x > 0 for x in (*points, sigma)):
         raise ValueError("fin-volume needs finite positive frequency and sigma")
     if backend not in ("cpu", "gpu"):
         raise ValueError(f"backend must be 'cpu' or 'gpu', got {backend!r}")
@@ -516,7 +526,20 @@ def SolveFinVolume(step_path, *, frequency, sigma, current_A, n_layers,
         tip_lanes=tip_lanes, exponent=exponent, route=route,
         cad_units_per_meter=cad_units_per_meter, max_branches=max_branches,
         box_order=box_order, sweep=sweep, cache_dir=cache_dir,
-        _prima_checks_energy=prima_order is not None, _range_check=((frequency,), limits))
+        _prima_checks_energy=prima_order is not None, _range_check=(points, limits))
+    if frequencies is not None:
+        from radia.peec_topology import PEECCircuitSolver
+
+        solver = PEECCircuitSolver(topo)
+        fingerprints = _energy_fingerprints(topo["L"], lat.branches)
+        return tuple(
+            _solve_assembled_fin_volume(
+                sweep, lat, topo, energy, frequency=f, sigma=sigma,
+                current_A=current_A, box_order=box_order, reduced=None,
+                fingerprints=fingerprints, solver=solver,
+            )
+            for f in points
+        )
     reduced = None if prima_order is None else _build_fin_prima(topo, prima_order, frequency)
     return _solve_assembled_fin_volume(sweep, lat, topo, energy, frequency=frequency,
                                        sigma=sigma, current_A=current_A, box_order=box_order,
@@ -624,7 +647,8 @@ def _segment_losses(lattice, current, resistance, terminal_power):
 
 
 def _solve_assembled_fin_volume(sweep, lat, topo, energy, *, frequency, sigma,
-                                current_A, box_order, reduced, fingerprints=None):
+                                current_A, box_order, reduced, fingerprints=None,
+                                solver=None):
     from radia.fin_surface_solver import _coil_true_residuals
     from radia.peec_topology import PEECCircuitSolver
 
@@ -636,7 +660,7 @@ def _solve_assembled_fin_volume(sweep, lat, topo, energy, *, frequency, sigma,
         energy = {"cholesky": True, "n": len(topo["L"]), "min_eig_over_max": None,
                   "n_null": 0}
     if reduced is None:
-        peec = PEECCircuitSolver(topo)
+        peec = PEECCircuitSolver(topo) if solver is None else solver
         r_branch = np.asarray(np.diag(peec.R_dc) if peec.R_dc.ndim == 2 else peec.R_dc,
                               dtype=float)
         current = np.asarray(peec.ComputeBranchCurrents(frequency, [float(current_A)]),
