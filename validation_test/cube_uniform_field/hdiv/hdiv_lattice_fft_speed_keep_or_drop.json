@@ -1,0 +1,1153 @@
+{
+  "source_sha": "7c793d9f954264566cb4de84f9ca3cde1c1fbdc3",
+  "wheel_sha256": "855ce25655fed894f38cff7dc8f4d94e46ef75b9b516b0619a1d8f32bf3cea5a",
+  "versions": {
+    "radia": "5.6.0",
+    "ngsolve-radia": "6.2.2608.post2003",
+    "netgen-mesher-radia": "6.2.2608.post2003",
+    "mkl": "2026.2.1"
+  },
+  "generator": {
+    "voxel": "Start with all N^3 cells. Remove the central floor(N/2) by floor(N/2) square for every z index. Remove a closed cubic cavity of side floor(N/6) starting at x index 1 and centered in y and z (floor the lower index).",
+    "cube": "Uniform full cube from bench_lattice_fft_cube.py"
+  },
+  "results": [
+    {
+      "N": 30,
+      "unknowns": 658800,
+      "iterations": 18,
+      "linear_true_relative_residual": 9.652158881705384e-09,
+      "demag": 0.3333333310772513,
+      "M_avg_A_per_m": [
+        -1.6019185977711596e-10,
+        -5.179856543691175e-11,
+        725515.5969068175
+      ],
+      "kernel_generation_s": 12.193661400291603,
+      "fft_setup_including_native_overhead_s": 3.327965699718334,
+      "setup_s": 103.32722959999228,
+      "solve_s": 19.862472200009506,
+      "total_s": 178.53304639999988,
+      "peak_working_set_bytes": 11117883392,
+      "ByteLimit": 87635927040,
+      "body": "cube",
+      "backend": "lattice-fft",
+      "affinity": [
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51
+      ],
+      "threads": 8,
+      "thread_pools": [
+        {
+          "api": "openblas",
+          "threads": 1
+        },
+        {
+          "api": "openmp",
+          "threads": 8
+        },
+        {
+          "api": "mkl",
+          "threads": 52
+        },
+        {
+          "api": "openblas",
+          "threads": 1
+        }
+      ],
+      "c41d7698_comparison": {
+        "reference_available": true,
+        "reference_file": "hdiv_cube_lattice_fft_scaling.json",
+        "relative_difference": {
+          "demag": 1.665334548209129e-16,
+          "M_avg_A_per_m": 4.813911558669806e-16
+        },
+        "relative_limit": 1e-12,
+        "within_limit": true
+      }
+    },
+    {
+      "N": 30,
+      "unknowns": 658800,
+      "iterations": 18,
+      "linear_true_relative_residual": 9.815151810270997e-09,
+      "demag": 0.33332740718244397,
+      "M_avg_A_per_m": [
+        0.5739983894487515,
+        -0.3213874376177542,
+        725520.1527067143
+      ],
+      "kernel_generation_s": 0.0,
+      "setup_s": 715.0069947000011,
+      "solve_s": 13.214343599975109,
+      "total_s": 783.7132860000129,
+      "peak_working_set_bytes": 23120064512,
+      "ByteLimit": null,
+      "body": "cube",
+      "backend": "hmatrix",
+      "affinity": [
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51
+      ],
+      "threads": 8,
+      "thread_pools": [
+        {
+          "api": "openblas",
+          "threads": 1
+        },
+        {
+          "api": "openmp",
+          "threads": 8
+        },
+        {
+          "api": "mkl",
+          "threads": 52
+        },
+        {
+          "api": "openblas",
+          "threads": 1
+        }
+      ],
+      "c41d7698_comparison": {
+        "reference_available": true,
+        "reference_file": "hdiv_cube_analytic_digest_scaling.json",
+        "relative_difference": {
+          "demag": 7.707736431442692e-07,
+          "M_avg_A_per_m": 1.3236276246829614e-06
+        },
+        "relative_limit": 1e-06,
+        "within_limit": false
+      }
+    },
+    {
+      "occupied_cells": 20125,
+      "exterior_B_T": [
+        [
+          -0.002232789533634802,
+          -0.0022215476042111697,
+          0.3482553453526057
+        ],
+        [
+          -1.231217038619181e-07,
+          8.715340854039925e-09,
+          0.11376449648177366
+        ],
+        [
+          -6.538207530126495e-08,
+          -2.4672381533644905e-07,
+          0.11377020486231065
+        ],
+        [
+          0.0987675456172271,
+          0.09876865433332177,
+          0.28795908807994786
+        ],
+        [
+          0.09874123337150201,
+          -0.0986771420432418,
+          0.2880284443703903
+        ],
+        [
+          0.09868724990789318,
+          -0.09874718483508274,
+          0.28803389381390443
+        ]
+      ],
+      "N": 30,
+      "unknowns": 496800,
+      "iterations": 23,
+      "linear_true_relative_residual": 5.466191730345307e-09,
+      "demag": 0.24795870725341254,
+      "M_avg_A_per_m": [
+        -0.8823775189317409,
+        -0.14243567564579307,
+        953836.9884844773
+      ],
+      "kernel_generation_s": 12.13680069957627,
+      "fft_setup_including_native_overhead_s": 3.298796300427057,
+      "setup_s": 48.24569700000575,
+      "solve_s": 20.91384839999955,
+      "total_s": 110.60237549996236,
+      "peak_working_set_bytes": 5335674880,
+      "ByteLimit": 89496674304,
+      "body": "voxel",
+      "backend": "lattice-fft",
+      "affinity": [
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51
+      ],
+      "threads": 8,
+      "thread_pools": [
+        {
+          "api": "openblas",
+          "threads": 1
+        },
+        {
+          "api": "openmp",
+          "threads": 8
+        },
+        {
+          "api": "mkl",
+          "threads": 52
+        },
+        {
+          "api": "openblas",
+          "threads": 1
+        }
+      ],
+      "c41d7698_comparison": {
+        "reference_available": true,
+        "reference_file": "hdiv_voxel_lattice_fft_vs_hmat.json",
+        "relative_difference": {
+          "demag": 0.0,
+          "M_avg_A_per_m": 3.664347676162347e-16
+        },
+        "relative_limit": 1e-12,
+        "within_limit": true
+      }
+    },
+    {
+      "occupied_cells": 20125,
+      "exterior_B_T": [
+        [
+          -0.0022327898012013286,
+          -0.002221818082247081,
+          0.34825536976541444
+        ],
+        [
+          -4.6219051989950755e-07,
+          -2.7120909748759024e-07,
+          0.11376484159908555
+        ],
+        [
+          -3.254419460347394e-07,
+          -6.041222763431846e-07,
+          0.11377033128689767
+        ],
+        [
+          0.09876731328609202,
+          0.09876819614232211,
+          0.2879583049608317
+        ],
+        [
+          0.09874109669540004,
+          -0.09867736296814128,
+          0.2880281827630371
+        ],
+        [
+          0.09868755869678289,
+          -0.0987478493915359,
+          0.2880335216371773
+        ]
+      ],
+      "N": 30,
+      "unknowns": 496800,
+      "iterations": 23,
+      "linear_true_relative_residual": 5.478547345586825e-09,
+      "demag": 0.24795462959117667,
+      "M_avg_A_per_m": [
+        -0.8301927216629407,
+        0.3069504530408727,
+        953840.383500525
+      ],
+      "kernel_generation_s": 0.0,
+      "setup_s": 473.115166899981,
+      "solve_s": 9.223247800022364,
+      "total_s": 523.9335263000103,
+      "peak_working_set_bytes": 12903907328,
+      "ByteLimit": null,
+      "body": "voxel",
+      "backend": "hmatrix",
+      "affinity": [
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51
+      ],
+      "threads": 8,
+      "thread_pools": [
+        {
+          "api": "openblas",
+          "threads": 1
+        },
+        {
+          "api": "openmp",
+          "threads": 8
+        },
+        {
+          "api": "mkl",
+          "threads": 52
+        },
+        {
+          "api": "openblas",
+          "threads": 1
+        }
+      ],
+      "c41d7698_comparison": {
+        "reference_available": true,
+        "reference_file": "hdiv_voxel_lattice_fft_vs_hmat.json",
+        "relative_difference": {
+          "demag": 1.3411386942695817e-08,
+          "M_avg_A_per_m": 9.092302269822514e-08
+        },
+        "relative_limit": 1e-06,
+        "within_limit": true
+      }
+    },
+    {
+      "occupied_cells": 5973,
+      "exterior_B_T": [
+        [
+          -7.711262084855604e-06,
+          -4.358520787280286e-07,
+          0.34796961324023973
+        ],
+        [
+          -1.2361446402823772e-07,
+          3.3577346700168746e-09,
+          0.11381228003641955
+        ],
+        [
+          -5.9516696278239105e-08,
+          -2.382845125253315e-07,
+          0.11381604972421817
+        ],
+        [
+          0.09863362480797816,
+          0.09863435099126783,
+          0.2879751872746561
+        ],
+        [
+          0.09863037068780438,
+          -0.0986268185602052,
+          0.28797167001259194
+        ],
+        [
+          0.09863343308229451,
+          -0.09863430455636879,
+          0.28797514383983575
+        ]
+      ],
+      "N": 20,
+      "unknowns": 149460,
+      "iterations": 22,
+      "linear_true_relative_residual": 7.839022002907196e-09,
+      "demag": 0.2473803583553486,
+      "M_avg_A_per_m": [
+        -0.8645776161189459,
+        -0.09776304455098116,
+        951947.8585659689
+      ],
+      "kernel_generation_s": 6.671271899656858,
+      "fft_setup_including_native_overhead_s": 0.6274020003620535,
+      "setup_s": 14.41473339998629,
+      "solve_s": 4.331777299987152,
+      "total_s": 31.102589200017974,
+      "peak_working_set_bytes": 1337057280,
+      "ByteLimit": 91061919744,
+      "body": "voxel",
+      "backend": "lattice-fft",
+      "affinity": [
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51
+      ],
+      "threads": 8,
+      "thread_pools": [
+        {
+          "api": "openblas",
+          "threads": 1
+        },
+        {
+          "api": "openmp",
+          "threads": 8
+        },
+        {
+          "api": "mkl",
+          "threads": 52
+        },
+        {
+          "api": "openblas",
+          "threads": 1
+        }
+      ],
+      "c41d7698_comparison": {
+        "reference_available": true,
+        "reference_file": "hdiv_voxel_lattice_fft_vs_hmat.json",
+        "relative_difference": {
+          "demag": 0.0,
+          "M_avg_A_per_m": 1.7137637327918344e-17
+        },
+        "relative_limit": 1e-12,
+        "within_limit": true
+      }
+    },
+    {
+      "occupied_cells": 11961,
+      "exterior_B_T": [
+        [
+          -0.002562519964249464,
+          -0.0025533831297109475,
+          0.3509990894977644
+        ],
+        [
+          -1.2361246624692345e-07,
+          9.922674530959371e-09,
+          0.11371456148412176
+        ],
+        [
+          -6.57901490192638e-08,
+          -2.4997308647103934e-07,
+          0.11371923825735664
+        ],
+        [
+          0.09878767861485366,
+          0.09878858189764089,
+          0.28780323738231706
+        ],
+        [
+          0.09876267020157874,
+          -0.09869727726988436,
+          0.2878762596047704
+        ],
+        [
+          0.09870549525424903,
+          -0.09876750180631276,
+          0.28788062720677393
+        ]
+      ],
+      "N": 25,
+      "unknowns": 296580,
+      "iterations": 23,
+      "linear_true_relative_residual": 4.552725909636243e-09,
+      "demag": 0.25384289252421766,
+      "M_avg_A_per_m": [
+        -0.8561769189160618,
+        -0.16058488804668947,
+        930865.0156237028
+      ],
+      "kernel_generation_s": 8.845462099823635,
+      "fft_setup_including_native_overhead_s": 0.7563063001725823,
+      "setup_s": 25.247508300002664,
+      "solve_s": 7.065177299955394,
+      "total_s": 56.90284860000247,
+      "peak_working_set_bytes": 2809917440,
+      "ByteLimit": 91043733504,
+      "body": "voxel",
+      "backend": "lattice-fft",
+      "affinity": [
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51
+      ],
+      "threads": 8,
+      "thread_pools": [
+        {
+          "api": "openblas",
+          "threads": 1
+        },
+        {
+          "api": "openmp",
+          "threads": 8
+        },
+        {
+          "api": "mkl",
+          "threads": 52
+        },
+        {
+          "api": "openblas",
+          "threads": 1
+        }
+      ],
+      "c41d7698_comparison": {
+        "reference_available": true,
+        "reference_file": "hdiv_voxel_lattice_fft_vs_hmat.json",
+        "relative_difference": {
+          "demag": 2.186831022891919e-16,
+          "M_avg_A_per_m": 1.2761742437720715e-16
+        },
+        "relative_limit": 1e-12,
+        "within_limit": true
+      }
+    },
+    {
+      "occupied_cells": 32635,
+      "exterior_B_T": [
+        [
+          -6.903480481718235e-06,
+          1.8452017691572563e-17,
+          0.349878849639171
+        ],
+        [
+          -3.4361367397262034e-17,
+          -4.1068415486920914e-19,
+          0.11374625525196723
+        ],
+        [
+          2.9549062849354437e-19,
+          -3.511235052711115e-17,
+          0.11374975328530366
+        ],
+        [
+          0.09877528658280843,
+          0.09877597215560958,
+          0.28795508995529623
+        ],
+        [
+          0.09877236653714895,
+          -0.0987695294470697,
+          0.287951666466995
+        ],
+        [
+          0.09877528658280844,
+          -0.09877597215560963,
+          0.28795508995529623
+        ]
+      ],
+      "N": 35,
+      "unknowns": 801844,
+      "iterations": 21,
+      "linear_true_relative_residual": 5.391839187440054e-09,
+      "demag": 0.2516022440724734,
+      "M_avg_A_per_m": [
+        -5.533742097410631e-11,
+        3.57620883521932e-11,
+        935798.3246403406
+      ],
+      "kernel_generation_s": 16.85466320021078,
+      "fft_setup_including_native_overhead_s": 6.054325999808498,
+      "setup_s": 91.56620560004376,
+      "solve_s": 34.782196899992414,
+      "total_s": 193.4499824999948,
+      "peak_working_set_bytes": 9481580544,
+      "ByteLimit": 90851954688,
+      "body": "voxel",
+      "backend": "lattice-fft",
+      "affinity": [
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51
+      ],
+      "threads": 8,
+      "thread_pools": [
+        {
+          "api": "openblas",
+          "threads": 1
+        },
+        {
+          "api": "openmp",
+          "threads": 8
+        },
+        {
+          "api": "mkl",
+          "threads": 52
+        },
+        {
+          "api": "openblas",
+          "threads": 1
+        }
+      ],
+      "c41d7698_comparison": {
+        "reference_available": true,
+        "reference_file": "hdiv_voxel_lattice_fft_vs_hmat.json",
+        "relative_difference": {
+          "demag": 0.0,
+          "M_avg_A_per_m": 1.3225071482765393e-16
+        },
+        "relative_limit": 1e-12,
+        "within_limit": true
+      }
+    },
+    {
+      "N": 35,
+      "unknowns": 1043700,
+      "iterations": 19,
+      "linear_true_relative_residual": 4.084283925259921e-09,
+      "demag": 0.33333333138218235,
+      "M_avg_A_per_m": [
+        -4.285993782104961e-11,
+        -2.231104190286734e-12,
+        725570.5552312448
+      ],
+      "kernel_generation_s": 16.484128800104372,
+      "fft_setup_including_native_overhead_s": 5.913703199941665,
+      "setup_s": 240.58182590000797,
+      "solve_s": 38.64633469999535,
+      "total_s": 367.1936907999916,
+      "peak_working_set_bytes": 21984174080,
+      "ByteLimit": 90892734464,
+      "body": "cube",
+      "backend": "lattice-fft",
+      "affinity": [
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51
+      ],
+      "threads": 8,
+      "thread_pools": [
+        {
+          "api": "openblas",
+          "threads": 1
+        },
+        {
+          "api": "openmp",
+          "threads": 8
+        },
+        {
+          "api": "mkl",
+          "threads": 52
+        },
+        {
+          "api": "openblas",
+          "threads": 1
+        }
+      ],
+      "c41d7698_comparison": {
+        "reference_available": true,
+        "reference_file": "hdiv_cube_lattice_fft_scaling.json",
+        "relative_difference": {
+          "demag": 1.665334546685692e-16,
+          "M_avg_A_per_m": 3.215164251503313e-16
+        },
+        "relative_limit": 1e-12,
+        "within_limit": true
+      }
+    },
+    {
+      "N": 40,
+      "unknowns": 1555200,
+      "iterations": 19,
+      "linear_true_relative_residual": 4.110494953328465e-09,
+      "demag": 0.33333333161470763,
+      "M_avg_A_per_m": [
+        -3.491607003525163e-11,
+        -2.545519350860581e-11,
+        725609.9502563861
+      ],
+      "kernel_generation_s": 22.878602999437135,
+      "fft_setup_including_native_overhead_s": 2.0784487005439587,
+      "setup_s": 612.1719103999785,
+      "solve_s": 35.11006050003925,
+      "total_s": 778.5040559000336,
+      "peak_working_set_bytes": 39749869568,
+      "ByteLimit": 84290052096,
+      "body": "cube",
+      "backend": "lattice-fft",
+      "affinity": [
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51
+      ],
+      "threads": 8,
+      "thread_pools": [
+        {
+          "api": "openblas",
+          "threads": 1
+        },
+        {
+          "api": "openmp",
+          "threads": 8
+        },
+        {
+          "api": "mkl",
+          "threads": 52
+        },
+        {
+          "api": "openblas",
+          "threads": 1
+        }
+      ],
+      "c41d7698_comparison": {
+        "reference_available": false
+      }
+    },
+    {
+      "occupied_cells": 5973,
+      "exterior_B_T": [
+        [
+          -7.624213377432352e-06,
+          -5.845005171503437e-07,
+          0.3479698950487816
+        ],
+        [
+          1.2032164774832534e-07,
+          3.1533348540712992e-09,
+          0.11381316612933362
+        ],
+        [
+          -1.931827693443453e-07,
+          -2.1871086718461282e-07,
+          0.11381573150959734
+        ],
+        [
+          0.09863478589740818,
+          0.09863424294665532,
+          0.2879753917577976
+        ],
+        [
+          0.0986302575874018,
+          -0.09862643492412418,
+          0.2879710338671596
+        ],
+        [
+          0.09863399315895609,
+          -0.09863465958461634,
+          0.28797509257643616
+        ]
+      ],
+      "N": 20,
+      "unknowns": 149460,
+      "iterations": 22,
+      "linear_true_relative_residual": 7.852905169251771e-09,
+      "demag": 0.24737870349633906,
+      "M_avg_A_per_m": [
+        -1.169277380375496,
+        0.721699568795678,
+        951949.526558351
+      ],
+      "kernel_generation_s": 0.0,
+      "setup_s": 55.85037480003666,
+      "solve_s": 2.598176200001035,
+      "total_s": 70.8810290999827,
+      "peak_working_set_bytes": 3692527616,
+      "ByteLimit": null,
+      "body": "voxel",
+      "backend": "hmatrix",
+      "affinity": [
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51
+      ],
+      "threads": 8,
+      "thread_pools": [
+        {
+          "api": "openblas",
+          "threads": 1
+        },
+        {
+          "api": "openmp",
+          "threads": 8
+        },
+        {
+          "api": "mkl",
+          "threads": 52
+        },
+        {
+          "api": "openblas",
+          "threads": 1
+        }
+      ],
+      "c41d7698_comparison": {
+        "reference_available": true,
+        "reference_file": "hdiv_voxel_lattice_fft_vs_hmat.json",
+        "relative_difference": {
+          "demag": 4.04775845107108e-09,
+          "M_avg_A_per_m": 2.981274756440058e-08
+        },
+        "relative_limit": 1e-06,
+        "within_limit": true
+      }
+    },
+    {
+      "occupied_cells": 11961,
+      "exterior_B_T": [
+        [
+          -0.0025627822521128705,
+          -0.002553372388416946,
+          0.35099960425837634
+        ],
+        [
+          -7.460547343752179e-07,
+          4.419303020220116e-07,
+          0.11371446982627954
+        ],
+        [
+          6.583250361404514e-08,
+          -7.611556164760369e-07,
+          0.11371903647846544
+        ],
+        [
+          0.09878778384647201,
+          0.09878859034176017,
+          0.28780289692304306
+        ],
+        [
+          0.09876239542369629,
+          -0.09869674323934605,
+          0.2878754236934805
+        ],
+        [
+          0.09870522538956325,
+          -0.09876757998035102,
+          0.2878800423745112
+        ]
+      ],
+      "N": 25,
+      "unknowns": 296580,
+      "iterations": 23,
+      "linear_true_relative_residual": 4.5580879072731965e-09,
+      "demag": 0.25383975269027215,
+      "M_avg_A_per_m": [
+        -1.358985000356708,
+        0.10864341919866935,
+        930867.4011651155
+      ],
+      "kernel_generation_s": 0.0,
+      "setup_s": 177.2292446999927,
+      "solve_s": 5.239334400044754,
+      "total_s": 207.1333930999972,
+      "peak_working_set_bytes": 7299645440,
+      "ByteLimit": null,
+      "body": "voxel",
+      "backend": "hmatrix",
+      "affinity": [
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51
+      ],
+      "threads": 8,
+      "thread_pools": [
+        {
+          "api": "openblas",
+          "threads": 1
+        },
+        {
+          "api": "openmp",
+          "threads": 8
+        },
+        {
+          "api": "mkl",
+          "threads": 52
+        },
+        {
+          "api": "openblas",
+          "threads": 1
+        }
+      ],
+      "c41d7698_comparison": {
+        "reference_available": true,
+        "reference_file": "hdiv_voxel_lattice_fft_vs_hmat.json",
+        "relative_difference": {
+          "demag": 9.691372395095628e-09,
+          "M_avg_A_per_m": 6.379847745427873e-08
+        },
+        "relative_limit": 1e-06,
+        "within_limit": true
+      }
+    },
+    {
+      "occupied_cells": 32635,
+      "exterior_B_T": [
+        [
+          -7.295152987979994e-06,
+          1.7376765028096977e-07,
+          0.3498787188538053
+        ],
+        [
+          1.1145383228932955e-07,
+          1.0042604848239583e-07,
+          0.1137461355503046
+        ],
+        [
+          1.366002589105809e-07,
+          1.752294020354896e-07,
+          0.11374896918387896
+        ],
+        [
+          0.09877582362455836,
+          0.09877615945920458,
+          0.28795503432343456
+        ],
+        [
+          0.09877237236138006,
+          -0.09876947224196907,
+          0.2879512375565638
+        ],
+        [
+          0.09877599278309035,
+          -0.0987766383855542,
+          0.2879545503183222
+        ]
+      ],
+      "N": 35,
+      "unknowns": 801844,
+      "iterations": 21,
+      "linear_true_relative_residual": 5.423278298491716e-09,
+      "demag": 0.25159839875734835,
+      "M_avg_A_per_m": [
+        -0.6446506232561756,
+        0.6473548075566866,
+        935802.8939734432
+      ],
+      "kernel_generation_s": 0.0,
+      "setup_s": 1125.5630634999834,
+      "solve_s": 16.068285799992736,
+      "total_s": 1209.1697560000466,
+      "peak_working_set_bytes": 23683276800,
+      "ByteLimit": null,
+      "body": "voxel",
+      "backend": "hmatrix",
+      "affinity": [
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51
+      ],
+      "threads": 8,
+      "thread_pools": [
+        {
+          "api": "openblas",
+          "threads": 1
+        },
+        {
+          "api": "openmp",
+          "threads": 8
+        },
+        {
+          "api": "mkl",
+          "threads": 52
+        },
+        {
+          "api": "openblas",
+          "threads": 1
+        }
+      ],
+      "c41d7698_comparison": {
+        "reference_available": false
+      }
+    },
+    {
+      "N": 35,
+      "unknowns": 1043700,
+      "iterations": 19,
+      "linear_true_relative_residual": 4.1681074190418904e-09,
+      "demag": 0.33332858180116737,
+      "M_avg_A_per_m": [
+        -0.32758677576196077,
+        0.3038881777825279,
+        725573.55086295
+      ],
+      "kernel_generation_s": 0.0,
+      "setup_s": 1767.4222462000325,
+      "solve_s": 24.872031299979426,
+      "total_s": 1880.2299859999912,
+      "peak_working_set_bytes": 42124537856,
+      "ByteLimit": null,
+      "body": "cube",
+      "backend": "hmatrix",
+      "affinity": [
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51
+      ],
+      "threads": 8,
+      "thread_pools": [
+        {
+          "api": "openblas",
+          "threads": 1
+        },
+        {
+          "api": "openmp",
+          "threads": 8
+        },
+        {
+          "api": "mkl",
+          "threads": 52
+        },
+        {
+          "api": "openblas",
+          "threads": 1
+        }
+      ],
+      "c41d7698_comparison": {
+        "reference_available": true,
+        "reference_file": "hdiv_cube_analytic_digest_scaling.json",
+        "relative_difference": {
+          "demag": 6.054983136093702e-07,
+          "M_avg_A_per_m": 1.8988771609938656e-06
+        },
+        "relative_limit": 1e-06,
+        "within_limit": false
+      }
+    }
+  ],
+  "incomplete": [],
+  "binding_comparison": {
+    "N": 30,
+    "body": "full_cube",
+    "lattice_total_s": 178.53304639999988,
+    "hmatrix_total_s": 783.7132860000129,
+    "ratio": 4.38973793257366,
+    "ten_times_faster": false
+  }
+}
