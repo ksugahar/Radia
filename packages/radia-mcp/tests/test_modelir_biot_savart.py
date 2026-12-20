@@ -118,3 +118,24 @@ def test_exact_loop_field_against_elliptic_integrals(tmp_path):
         error = np.linalg.norm(field - expected) / np.linalg.norm(expected)
         print(f"r={r}, z={z}: relative field error={error:.6g}")
         assert error <= 1e-9
+
+
+def test_exact_loop_reports_old_radia_as_unavailable(tmp_path, monkeypatch):
+    import radia
+    from radia_mcp.modelir.entry import modelir_solve
+
+    def old_arc(center, radii, phi, height, segments, mode, axis, density):
+        pytest.fail("The unavailable constructor must not be called")
+
+    monkeypatch.setattr(radia, "ArcCurrent", old_arc)
+    path = tmp_path / "loop.usda"
+    model = ModelIR("Compatibility check", sources=[Source(
+        "loop", "coil", "air", current=2.0,
+        geometry={"kind": "circular_loop", "radius": 0.1, "width": 0.001, "height": 0.002},
+    )])
+    write_model(path, model)
+    result = modelir_solve(str(path))
+    assert result.is_error
+    message = result.content[0].text
+    assert message.startswith("radia:environment:unavailable ")
+    assert "after 5.6.0" in message and "Perturb" in message

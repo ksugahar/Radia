@@ -23,8 +23,9 @@ def _code(error):
 def _error_message(error):
     from ..streamfunction.coil_design import WindingFailure
 
-    if getattr(error, "error_id", None) == ErrorId.NOT_CONVERGED.value[0]:
-        return ErrorId.NOT_CONVERGED.value[0], str(error)
+    identifier = getattr(error, "error_id", None)
+    if identifier in {ErrorId.NOT_CONVERGED.value[0], ErrorId.UNAVAILABLE.value[0]}:
+        return identifier, str(error)
     if isinstance(error, WindingFailure):
         return ErrorId.FAILED.value[0], str(error)
     return _code(error).value
