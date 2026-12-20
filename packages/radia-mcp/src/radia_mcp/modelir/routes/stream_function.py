@@ -99,7 +99,10 @@ def single_stroke(contours, cut_coordinate, *, period=None, gap=0.0):
                 sample = np.r_[trim, length[(length > trim) & (length < length[-1] - trim)],
                                length[-1] - trim]
                 cut = np.column_stack([np.interp(sample, length, axis) for axis in path.T])
-                if np.linalg.norm(cut[-1] - cut[0]) >= gap:
+                difference = cut[-1] - cut[0]
+                if period is not None:
+                    difference[0] = (difference[0] + period / 2) % period - period / 2
+                if np.linalg.norm(difference) >= gap:
                     path = cut
                     break
             else:
@@ -132,6 +135,21 @@ def _lobe_labels(grid, periodic):
                     labels[a, b] = count
                     pending.append((a, b))
     return labels
+
+
+def _axial_contours(u, v, grid, levels):
+    """Extract the winding-number-one contours of a theta-invariant potential."""
+    rings = []
+    values = grid[0]
+    for level in levels:
+        for j in np.flatnonzero((values[:-1] > level) != (values[1:] > level)):
+            fraction = (level - values[j]) / (values[j + 1] - values[j])
+            z = v[j] + fraction * (v[j + 1] - v[j])
+            axis = u if values[j + 1] > values[j] else u[::-1]
+            ring = np.column_stack((np.r_[axis, axis[0]], np.full(len(axis) + 1, z)))
+            # Axial lobes wind in opposite directions even when psi has one sign.
+            rings.append((int(values[j + 1] > values[j]), ring))
+    return rings
 
 
 def _half_step_levels(grid, turns):
@@ -171,7 +189,36 @@ def _check_chart_spacing(u, v, period, gap):
         raise ValueError("Surface grid spacing must be at most half the conductor gap")
 
 
-def _chain_lobes(tagged, cut, period, mapping, *, gap=0.0):
+def _nested_loops(loops, period):
+    def chart(loop):
+        result = np.asarray(loop).copy()
+        if period is not None:
+            result[:, 0] = np.unwrap(result[:, 0], period=period)
+        return result
+
+    charts = [chart(loop) for loop in loops]
+    areas = [abs(np.sum(a[:-1, 0] * a[1:, 1] - a[1:, 0] * a[:-1, 1])) for a in charts]
+    ordered = sorted(zip(areas, charts, strict=True), key=lambda row: row[0], reverse=True)
+    for (_, outer), (_, inner) in zip(ordered, ordered[1:]):
+        inner = inner.copy()
+        if period is not None:
+            inner[:, 0] += period * round((outer[:, 0].mean() - inner[:, 0].mean()) / period)
+        x, y = inner[:-1].T[:, :, None]
+        x0, y0 = outer[:-1].T
+        x1, y1 = outer[1:].T
+        crossing = (y0 > y) != (y1 > y)
+        intersection = x0 + (y - y0) * (x1 - x0) / np.where(y1 != y0, y1 - y0, 1)
+        if not np.all(np.count_nonzero(crossing & (x < intersection), axis=1) % 2):
+            raise WindingFailure(f"psi has {len(loops)} islands that are not nested")
+    return [loop for _, loop in ordered]
+
+
+def _chain_lobes(tagged, cut, period, mapping, *, gap=0.0, axial=False):
+    if axial:
+        ordered = sorted((loop for _, loop in tagged), key=lambda loop: loop[:, 1].mean())
+        return mapping(_join_chart_paths(
+            [single_stroke([loop], cut, period=period, gap=gap) for loop in ordered], period, gap
+        ))
     lobes = {}
     for label, loop in tagged:
         if label == 0:
@@ -179,7 +226,7 @@ def _chain_lobes(tagged, cut, period, mapping, *, gap=0.0):
         lobes.setdefault(label, []).append(loop)
     # Preserve the marching-squares orientation in each lobe. The connection
     # runs from the exit of one lobe to the entry of the next.
-    return mapping(_join_chart_paths([single_stroke(loops, cut, period=period, gap=gap)
+    return mapping(_join_chart_paths([single_stroke(_nested_loops(loops, period), cut, period=period, gap=gap)
                                       for loops in lobes.values()], period, gap))
 
 
@@ -241,8 +288,8 @@ def solve_stream_function(problem):
         raise ValueError("basis_stride must be positive")
     _check_chart_spacing(fine_u, fine_v, period, gap)
     if stride != 1:
-        if period is not None or (len(u) - 1) % stride or (len(v) - 1) % stride:
-            raise ValueError("A coarsened basis requires a complete nonperiodic chart")
+        if (len(u) - (period is None)) % stride or (len(v) - 1) % stride:
+            raise ValueError("basis_stride must evenly divide the chart intervals")
         u, v = fine_u[::stride], fine_v[::stride]
     design = np.asarray(target["points"], dtype=float)
     evaluation = np.asarray(problem.evaluation_points, dtype=float)
@@ -251,6 +298,16 @@ def solve_stream_function(problem):
         raise ValueError("Expected finite design and evaluation points")
     if set(map(tuple, design)) & set(map(tuple, evaluation)):
         raise ValueError("Design and evaluation points must be disjoint")
+    if spec["kind"] == "cylinder":
+        local = np.concatenate((design, evaluation)) - np.asarray(spec.get("origin", [0, 0, 0]))
+        radial = np.abs(np.linalg.norm(local[:, :2], axis=1) - float(spec["radius"]))
+        axial_distance = np.maximum(np.maximum(v[0] - local[:, 2], local[:, 2] - v[-1]), 0)
+        closest = float(np.hypot(radial, axial_distance).min())
+    else:
+        closest = float(np.abs(np.concatenate((design, evaluation))[:, 2] -
+                               spec.get("origin", [0, 0, 0])[2]).min())
+    if closest < 2 * gap:
+        raise ValueError(f"Closest target is {closest:.9g} m from winding surface; require {2 * gap:.9g} m")
     direction = np.asarray(target["gradient_direction"], dtype=float)
     component = np.asarray(target["field_direction"], dtype=float)
     if not np.isclose(np.linalg.norm(direction), 1) or not np.isclose(np.linalg.norm(component), 1):
@@ -263,23 +320,37 @@ def solve_stream_function(problem):
         raise ValueError("Expected a finite nonzero design target")
 
     grid_shape = (len(u), len(v))
+    axial = bool(spec.get("axisymmetric", False))
+    if axial and period is None:
+        raise ValueError("Axisymmetric potential requires a full periodic cylinder")
     interior = [(i, j) for i in (range(len(u)) if period is not None else range(1, len(u) - 1)) for j in range(1, len(v) - 1)]
+    if axial:
+        interior = [(0, j) for j in range(1, len(v) - 1)]
     basis = np.zeros((*grid_shape, len(interior)))
     paths = []
     for column, (i, j) in enumerate(interior):
+        if axial:
+            basis[:, j, column] = 1
+            theta = np.linspace(u[0], u[0] + period, len(fine_u) + 1)
+            low, high = (v[j - 1] + v[j]) / 2, (v[j] + v[j + 1]) / 2
+            paths.append([
+                mapping(np.column_stack((theta, np.full(len(theta), low)))),
+                mapping(np.column_stack((theta[::-1], np.full(len(theta), high)))),
+            ])
+            continue
         basis[i, j, column] = 1
         left = u[i - 1] if i else u[-1] - period
         right = u[i + 1] if i + 1 < len(u) else u[0] + period
         x0, x1 = (left + u[i]) / 2, (u[i] + right) / 2
         y0, y1 = (v[j - 1] + v[j]) / 2, (v[j] + v[j + 1]) / 2
-        paths.append(mapping(np.array([(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)])))
+        paths.append([mapping(np.array([(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]))])
     wu, wv = np.gradient(basis, u, v, axis=(0, 1))
     if period is not None:
         extended = np.concatenate((basis[-1:], basis, basis[:1]))
         wu = np.gradient(extended, np.r_[u[-1] - period, u, u[0] + period], axis=0)[1:-1]
     derivatives = np.stack((wu, wv)).reshape(2, -1, len(interior))
 
-    response = np.column_stack([_field([path], 1.0, design, "h") @ component for path in paths])
+    response = np.column_stack([_field(path, 1.0, design, "h") @ component for path in paths])
     base = ACATruncatedSingularValueDecomposition(*response.shape, lambda i, j: response[i, j])
     c, d = base.U * base.S, base.V
     k = target.get("K")
@@ -337,17 +408,20 @@ def solve_stream_function(problem):
         if density(potential).max() > jmax:
             raise WindingFailure(f"Surface current density {density(potential).max():.9g} A/m exceeds Jmax {jmax:.9g} A/m")
         if stride != 1:
-            along_u = np.stack([np.interp(fine_u, u, row) for row in grid.T], axis=1)
+            along_u = np.stack([np.interp(fine_u, u, row, period=period) for row in grid.T], axis=1)
             grid = np.stack([np.interp(fine_v, v, row) for row in along_u])
         levels, current = _half_step_levels(grid, n_turns)
         if current > jmax * gap:
             raise WindingFailure(f'Turn current {current:.9g} A exceeds Jmax times gap {jmax * gap:.9g} A')
         labels = _lobe_labels(grid, period is not None)
-        tagged = [item for level in levels
-                  for item in extract_contours(fine_u, fine_v, grid, level, period=period, labels=labels)]
+        if axial:
+            tagged = _axial_contours(fine_u, fine_v, grid, levels)
+        else:
+            tagged = [item for level in levels
+                      for item in extract_contours(fine_u, fine_v, grid, level, period=period, labels=labels)]
         if not tagged:
             raise WindingFailure("The chosen contour levels produce no closed loops")
-        chain = _chain_lobes(tagged, float(spec.get("cut_coordinate", u[0])), period, mapping, gap=gap)
+        chain = _chain_lobes(tagged, float(spec.get("cut_coordinate", u[0])), period, mapping, gap=gap, axial=axial)
         chain = Resample(chain, h=gap / 4)
         if problem.bend_radius is not None:
             chain = SmoothOpen(chain, radius=problem.bend_radius, h=gap / 4)
@@ -364,13 +438,14 @@ def solve_stream_function(problem):
         measured_gap = WindingGap([chain], leads=gap_leads, separation=2 * gap, cap=1000 * gap)
         if measured_gap < 1000 * gap:
             raise WindingFailure(f"Connected winding or lead gap {measured_gap:.9g} mm is below {1000 * gap:.9g} mm")
-        return [mapping(loop) for _, loop in tagged], chain, current
+        return [mapping(loop) for _, loop in tagged], chain, current, len({label for label, _ in tagged})
 
     def wound_field(winding):
         return _field([winding[1], *leads], winding[2], design, "b") @ component
 
     failures = {}
-    for base_turns in range(turns, 0, -1):
+    minimum_turns = max(1, int(np.ceil(reweighted_bound['N_gap'] / 2)))
+    for base_turns in range(turns, minimum_turns - 1, -1):
         try:
             initial = wind(psi, base_turns)
         except WindingFailure as error:
@@ -378,7 +453,7 @@ def solve_stream_function(problem):
             continue
         break
     else:
-        raise WindingFailure(f"No connected winding satisfies the manufacturing constraints: {failures}")
+        raise WindingFailure(f"No connected winding satisfies the manufacturing constraints at N_gap {reweighted_bound['N_gap']:.9g}: {failures}")
     _require_turn_count(base_turns, reweighted_bound["N_gap"], failures)
     history = optimization["history"]
     reg = history[chosen]["reg"]
@@ -421,7 +496,7 @@ def solve_stream_function(problem):
     if not strengths:
         raise WindingFailure(f"No corrected winding meets design-point tolerance {tolerance:.9g}: {failures}")
     stroke_per_amp, corrected_turns, best = max(strengths, key=lambda candidate: candidate[0])
-    chain, current = best["winding"][1:]
+    loops, chain, current, lobe_count = best["winding"]
     continuous = limit * current
     contour_strength = contour_per_amp * current
     stroke_strength = stroke_per_amp * current
@@ -437,9 +512,11 @@ def solve_stream_function(problem):
         "strength": {"continuous": continuous, "contouring": contour_strength,
                      "corrected": stroke_strength, "contouring_ratio": contour_strength / continuous,
                      "corrected_ratio": stroke_strength / continuous},
-        "turns_used": corrected_turns,
-        "N_gap": reweighted_bound["N_gap"],
-        "turn_failures": {str(count): reason for count, reason in failures.items() if count > corrected_turns},
+        "turns_used": len(loops),
+        "loop_count": len(loops),
+        "lobe_count": lobe_count,
+        "N_gap": (2 if axial else 1) * reweighted_bound["N_gap"],
+        "turn_failures": {str(count * (2 if axial else 1)): reason for count, reason in failures.items() if count > corrected_turns},
         "contoured_evaluation_error": GainCorrectedMaxError(
             _field(initial[0], initial[2], evaluation, "b") @ component, evaluation_target),
         "evaluation_error": GainCorrectedMaxError(b_field @ component, evaluation_target),

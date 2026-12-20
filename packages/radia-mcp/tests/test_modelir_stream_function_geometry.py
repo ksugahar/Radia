@@ -48,15 +48,16 @@ def test_cylindrical_gradient_stage_ordering(tmp_path):
     from radia_mcp.modelir.solve import SolveModelIR
     from radia_mcp.modelir.usd_io import write_model
 
-    axis = np.linspace(-0.08, 0.08, 65).tolist()
-    x = np.linspace(-0.03, 0.03, 9).tolist()
-    evaluation = [[xp, 0.004, 0.036] for xp in x]
+    u = np.linspace(0, 0.2 * np.pi, 256, endpoint=False).tolist()
+    v = np.linspace(-0.15, 0.15, 129).tolist()
+    zs = np.linspace(-0.027, 0.027, 13)
+    evaluation = [[0.004, 0.003, float(z)] for z in np.linspace(-0.025, 0.025, 12)]
     problem = DesignProblem(
-        winding_surface={"kind": "cylinder", "u": axis, "v": axis,
-                         "origin": [-0.105, 0, 0], "radius": 0.1, "basis_stride": 4},
+        winding_surface={"kind": "cylinder", "u": u, "v": v,
+                         "radius": 0.1, "basis_stride": 4, "axisymmetric": True},
         target_field={
-            "points": [[xp, y, 0.035] for xp in x for y in (-0.01, 0.01)],
-            "gradient_direction": [1, 0, 0], "field_direction": [0, 1, 0],
+            "points": [[x, 0, float(z)] for z in zs for x in (-0.004, 0.004)],
+            "gradient_direction": [0, 0, 1], "field_direction": [0, 0, 1],
             "gradient_strength": 0.01, "relative_tolerance": 0.12, "correction_steps": 10,
         },
         conductor_gap=0.005,
@@ -70,7 +71,9 @@ def test_cylindrical_gradient_stage_ordering(tmp_path):
     stages = design["strength"]
     assert 0 < stages["contouring"] < stages["corrected"] <= stages["continuous"]
     assert design["reproducibility"]["evaluation_points"] == len(evaluation)
-    assert design["reproducibility"]["design_points"] == 2 * len(evaluation)
+    assert design["reproducibility"]["design_points"] == len(problem.target_field["points"])
+    assert design["lobe_count"] == 2
+    assert design["loop_count"] == design["turns_used"]
     assert design["turns_used"] >= np.floor(design["N_gap"]) - 1
     assert design["evaluation_error"] < design["contoured_evaluation_error"]
 
