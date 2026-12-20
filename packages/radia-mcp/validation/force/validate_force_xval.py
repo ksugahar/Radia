@@ -1972,6 +1972,36 @@ def validate_multipole_quadrupole_fem():
         assert fem["C"][n] / fe["main_C"] * 1e4 < 1.0
 
 
+def _solve_prescribed_axisymmetric_field(mesh, *, currents=None, magnets=None):
+    """Solve the public prescribed-source validation cases through ModelIR."""
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+
+    from radia_mcp.modelir import AxisymmetricCircuitStudy, ModelIR
+    from radia_mcp.modelir.solve import SolveModelIRNative
+    from radia_mcp.modelir.usd_io import write_model
+
+    with TemporaryDirectory(prefix="modelir-axisymmetric-validation-") as scratch:
+        mesh_path = Path(scratch) / "mesh.vol"
+        mesh.ngmesh.Save(str(mesh_path))
+        layer = mesh_path.with_suffix(".usda")
+        write_model(layer, ModelIR(
+            "Prescribed axisymmetric field",
+            axisymmetric_circuit=AxisymmetricCircuitStudy(
+                domain={
+                    "element_family": "P2",
+                    "vol_text": mesh_path.read_text(encoding="utf-8"),
+                    "dirichlet_boundaries": ["axis", "outer"],
+                },
+                materials={name: {"permeability_h_per_m": MU0, "conductivity_s_per_m": 0}
+                           for name in mesh.GetMaterials()},
+                circuit={"operation": "magnetostatic", "current_density_a_per_m2": currents or {},
+                         "permanent_magnets": magnets or {}},
+            ),
+        ))
+        return SolveModelIRNative(layer).handles
+
+
 def validate_cylinder_magnet_axial_field():
     """ref-class #14: on-axis B_z of an axially-magnetized CYLINDER permanent
     magnet vs the closed form B_z(z)=(Br/2)[(z+L/2)/sqrt(R^2+(z+L/2)^2) -
@@ -1981,9 +2011,7 @@ def validate_cylinder_magnet_axial_field():
     sensitive and is intentionally not asserted (see cylinder_magnet.py)."""
     from netgen.occ import OCCGeometry, MoveTo, Glue, X, Y
     from ngsolve import L2, GridFunction, x as r_cf
-    from radia_mcp.radia_ngsolve.solve import (solve_axi_magnetostatic,
-                                               cylinder_magnet_axial_field)
-    NU0 = 1.0 / MU0
+    from radia_mcp.radia_ngsolve.solve import cylinder_magnet_axial_field
     Br, R, L = 1.2, 0.010, 0.020
     Rbox, nearR, nearZ = 0.40, 8 * R, 6 * L
     magnet = MoveTo(0, -L / 2).Rectangle(R, L).Face()
@@ -1999,8 +2027,10 @@ def validate_cylinder_magnet_axial_field():
     far.edges.Min(X).name = "axis"
     far.edges.Max(X).name = "outer"; far.edges.Max(Y).name = "outer"; far.edges.Min(Y).name = "outer"
     mesh = Mesh(OCCGeometry(Glue([far, near, magnet]), dim=2).GenerateMesh(maxh=0.05))
-    gfu = solve_axi_magnetostatic(mesh, CoefficientFunction(NU0),
-                                  magnets={"magnet": (Br / MU0, 90.0)}, order=2)
+    native = _solve_prescribed_axisymmetric_field(mesh, magnets={
+        "magnet": {"coercive_field_a_per_m": Br / MU0, "angle_from_radial_deg": 90.0},
+    })
+    mesh, gfu = native["mesh"], native["vector_potential"]
     bzgf = GridFunction(L2(mesh, order=2)); bzgf.Set(grad(gfu)[0] + gfu / r_cf)
 
     def bz0(z):
@@ -2021,8 +2051,7 @@ def validate_solenoid_field_and_inductance():
     coefficient (Wheeler 1/(1+0.9 a/L)). Smooth on axis -> clean L2 extraction."""
     from netgen.occ import OCCGeometry, MoveTo, Glue, X, Y
     from ngsolve import L2, GridFunction, x as r_cf
-    from radia_mcp.radia_ngsolve.solve import (solve_axi_magnetostatic,
-        solenoid_axial_field, solenoid_inductance_long)
+    from radia_mcp.radia_ngsolve.solve import solenoid_axial_field, solenoid_inductance_long
     from radia_mcp.radia_ngsolve.force import inductance_axi
     NU0 = 1.0 / MU0
     a, L, t, n, I = 0.05, 0.30, 0.001, 1000.0, 2.0
@@ -2038,8 +2067,8 @@ def validate_solenoid_field_and_inductance():
     far.edges.Min(X).name = "axis"
     far.edges.Max(X).name = "outer"; far.edges.Max(Y).name = "outer"; far.edges.Min(Y).name = "outer"
     mesh = Mesh(OCCGeometry(Glue([far, near, coil]), dim=2).GenerateMesh(maxh=0.06))
-    Jr = mesh.MaterialCF({"coil": n * I / t}, default=0.0)
-    gfu = solve_axi_magnetostatic(mesh, CoefficientFunction(NU0), Jr=Jr, order=2)
+    native = _solve_prescribed_axisymmetric_field(mesh, currents={"coil": n * I / t})
+    mesh, gfu = native["mesh"], native["vector_potential"]
     B = CoefficientFunction((grad(gfu)[0] + gfu / r_cf, -grad(gfu)[1]))
     bzgf = GridFunction(L2(mesh, order=2)); bzgf.Set(grad(gfu)[0] + gfu / r_cf)
 
@@ -2087,8 +2116,7 @@ def validate_helmholtz_uniformity():
     the central |z|<=a/4 working region (the Helmholtz figure of merit)."""
     from netgen.occ import OCCGeometry, MoveTo, Glue, X, Y
     from ngsolve import L2, GridFunction, x as r_cf
-    from radia_mcp.radia_ngsolve.solve import solve_axi_magnetostatic, coil_pair_axial_field
-    NU0 = 1.0 / MU0
+    from radia_mcp.radia_ngsolve.solve import coil_pair_axial_field
     a, N, I, w = 0.10, 100.0, 10.0, 0.004
     s, Rbox, Zbox, nearR, nearZ = a, 0.80, 0.80, 0.20, 0.40
 
@@ -2106,8 +2134,9 @@ def validate_helmholtz_uniformity():
     far.edges.Min(X).name = "axis"
     far.edges.Max(X).name = "outer"; far.edges.Max(Y).name = "outer"; far.edges.Min(Y).name = "outer"
     mesh = Mesh(OCCGeometry(Glue([far, near, top, bot]), dim=2).GenerateMesh(maxh=0.06))
-    Jr = mesh.MaterialCF({"ltop": N * I / (w * w), "lbot": N * I / (w * w)}, default=0.0)
-    gfu = solve_axi_magnetostatic(mesh, CoefficientFunction(NU0), Jr=Jr, order=2)
+    density = N * I / (w * w)
+    native = _solve_prescribed_axisymmetric_field(mesh, currents={"ltop": density, "lbot": density})
+    mesh, gfu = native["mesh"], native["vector_potential"]
     bzgf = GridFunction(L2(mesh, order=2)); bzgf.Set(grad(gfu)[0] + gfu / r_cf)
 
     def bz0(z):

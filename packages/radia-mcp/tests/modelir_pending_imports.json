@@ -1,40 +1,6 @@
 [
   {
     "path": "radia_ngsolve/solve.py",
-    "callable": "solve_axi_magnetostatic",
-    "imports": [
-      "radia.axifem.H1Henrotte"
-    ],
-    "route": "axisym_eddy_circuit"
-  },
-  {
-    "path": "radia_ngsolve/solve.py",
-    "callable": "_solve_axi_magnetostatic_vdof_order1",
-    "imports": [
-      "radia.axifem.H1Henrotte",
-      "radia.axifem.AxiHenrotteStiffnessBFI"
-    ],
-    "route": "axisym_eddy_circuit"
-  },
-  {
-    "path": "radia_ngsolve/solve.py",
-    "callable": "axi_vdof_magnet_bz_average",
-    "imports": [
-      "radia.axifem.H1Henrotte",
-      "radia.axifem.AxiHenrotteStiffnessBFI"
-    ],
-    "route": "axisym_eddy_circuit"
-  },
-  {
-    "path": "radia_ngsolve/solve.py",
-    "callable": "solve_axi_eddy",
-    "imports": [
-      "radia.axifem.H1Henrotte"
-    ],
-    "route": "axisym_eddy_circuit"
-  },
-  {
-    "path": "radia_ngsolve/solve.py",
     "callable": "solve_axi_magnetostatic_nonlinear",
     "imports": [
       "radia.axifem.H1Henrotte"
