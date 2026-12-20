@@ -278,6 +278,67 @@ def _solve_driven_region(request, handles):
     return {"schema": DYNAMIC_SCHEMA, "status": "solved", "operation": "harmonic", "result": result}
 
 
+def _solve_applied_potential(request, handles):
+    import math
+
+    import ngsolve as ng
+    import numpy as np
+    from scipy.sparse import csr_matrix
+    from scipy.sparse.linalg import spsolve
+
+    from ...radia_ngsolve.vol2d_dynamics import DYNAMIC_SCHEMA, _open_space, _prepare_request
+
+    prepared, mesh_view, materials = _prepare_request(request)
+    if any(item["kind"] != "linear" for item in materials["materials"].values()):
+        raise ValueError("Applied-potential harmonic studies currently require linear materials")
+    mesh, fes, _ = _open_space(prepared, mesh_view)
+    _, complex_fes, _ = _open_space(prepared, mesh_view, complex_space=True)
+    omega = math.tau * float(request["frequency_hz"])
+    profile = request["applied_vector_potential_wb_per_m"]
+    slope = complex(*profile["radial_gradient_t"])
+    if not math.isfinite(omega) or omega <= 0 or not math.isfinite(abs(slope)):
+        raise ValueError("Use a positive finite frequency and a finite radial-gradient phasor")
+    sigma = mesh.MaterialCF({
+        name: material["conductivity_s_per_m"] for name, material in materials["materials"].items()
+    })
+    permeability = mesh.MaterialCF(prepared["permeability_h_per_m"])
+
+    def matrix(integrator):
+        form = ng.BilinearForm(fes, symmetric=True)
+        form += integrator
+        form.Assemble()
+        rows, columns, entries = form.mat.COO()
+        full = csr_matrix((entries, (rows, columns)), shape=(fes.ndof, fes.ndof))
+        return (full + full.T) * 0.5
+
+    stiffness = matrix(henrotte_stiffness(permeability))
+    mass = matrix(henrotte_conductivity(sigma))
+    external = ng.GridFunction(complex_fes)
+    external.Set(slope * ng.x)
+    imposed = external.vec.FV().NumPy()
+    free = np.flatnonzero(np.asarray(list(fes.FreeDofs())))
+    system = (stiffness + 1j * omega * mass)[free][:, free].tocsc()
+    rhs = (-1j * omega * (mass @ imposed))[free]
+    reaction = ng.GridFunction(complex_fes)
+    state = reaction.vec.FV().NumPy()
+    state[free] = spsolve(system, rhs)
+    residual = float(np.linalg.norm(system @ state[free] - rhs)
+                     / max(np.linalg.norm(rhs), np.finfo(float).tiny))
+    total = ng.GridFunction(complex_fes)
+    total.vec.data = external.vec + reaction.vec
+    total_state = total.vec.FV().NumPy()
+    loss = 0.5 * omega**2 * float(np.vdot(total_state, mass @ total_state).real)
+    if handles is not None:
+        derivative = ng.grad(total)
+        handles.update(mesh=complex_fes.mesh, vector_potential=total, reaction_potential=reaction,
+                       B=ng.CoefficientFunction((-derivative[1], derivative[0] + total / ng.x)))
+    result = {
+        "status": "solved", "operation": "harmonic", "true_relative_residual": residual,
+        "eddy_loss_w": loss, "field_state": [[z.real, z.imag] for z in total_state],
+    }
+    return {"schema": DYNAMIC_SCHEMA, "status": "solved", "operation": "harmonic", "result": result}
+
+
 def solve_axisym_eddy_circuit(study, *, handles=None):
     import math
 
@@ -296,6 +357,10 @@ def solve_axisym_eddy_circuit(study, *, handles=None):
     with TaskManager():
         if operation == "magnetostatic" and "circuit" not in request:
             report = _solve_prescribed_magnetostatic(request, handles)
+        elif operation == "harmonic" and "applied_vector_potential_wb_per_m" in request:
+            if "circuit" in request or "driven_region_excitation" in request:
+                raise ValueError("Select a single harmonic drive")
+            report = _solve_applied_potential(request, handles)
         elif operation == "harmonic" and "driven_region_excitation" in request:
             if "circuit" in request:
                 raise ValueError("Select either a driven region or a circuit")
