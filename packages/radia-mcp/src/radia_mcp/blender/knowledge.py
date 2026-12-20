@@ -3,6 +3,14 @@
 GUIDE = """\
 # Blender 3-D animation in radia-mcp
 
+## Scope
+radia_mcp.blender writes and verifies .blend files for Radia field lines,
+field-line videos and field animations only. For general Blender work,
+including live sessions, scene inspection, code execution and assets, use the
+official Blender Lab MCP server (https://projects.blender.org/lab/blender_mcp,
+Blender 5.1+). You can open and inspect the .blend files produced here in that
+Blender session.
+
 ## Roles
 - Gmsh: mesh and field inspection, cut planes and sections of Radia results.
 - Blender: 3-D model visualisation and animation (blender_field_animation).
@@ -87,13 +95,17 @@ in-plane J, centred on the sample plus the declared display offset
 from |J| on the fixed scale, recomputed independently of the stored data.  Review the preview PNGs and MP4 for
 readability; that judgement is separate from numerical validation.
 
-## Design references (public Blender MCP servers, MIT; ideas reimplemented, no code copied)
-- ahujasid/mcp-for-blender: scene summary fields (frame range, fps, engine,
+## Design references (ideas reimplemented, no code copied)
+- Scene summary fields (frame range, fps, engine,
   resolution, units, world bounding boxes), per-key interpolation choice
   (CONSTANT for stepped data), Blender 4.4+/5 slotted actions (channelbags),
   multi-frame camera-view checks.
 - HoldMyBeer-gg/blenderwright, seehiong/blender-mcp-bridge, djeada/blender-mcp-server:
   typed animation/render operations, one-call multi-view/frame previews.
+
+ahujasid/mcp-for-blender is not recommended for use (2026 security advisories
+CVE-2026-10661 and CVE-2026-10662).
+
 Deliberately NOT adopted: live-session sockets, execute-code tools, asset
 download, generative content.  Here the reopened file is checked by
 numbers (interpolation must be CONSTANT only; region bbox equals the
