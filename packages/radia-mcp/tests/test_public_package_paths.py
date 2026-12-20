@@ -11,7 +11,7 @@ PRIVATE_PATH = re.compile(
 TEXT_SUFFIXES = {".py", ".md", ".toml", ".json", ".ipynb", ".m", ".wls", ".jou", ".usda"}
 MASKING_TOKEN = "private-" "runtime-path"
 # Approved for distribution on 2026-12-20 as the generic Windows lock default.
-WINDOWS_LOCK_DEFAULT = "    Path(r\"C:\\temp\") if os.name == \"nt\" else Path(tempfile.gettempdir())"
+WINDOWS_LOCK_DEFAULT = r'    Path(r"C:\temp") if os.name == "nt" else Path(tempfile.gettempdir())'
 
 
 def path_issue(relative, line):
