@@ -69,7 +69,7 @@ def test_exact_arc_geometry_against_elliptic_loop_field():
     default_before = radia.ArcCurrent(*args)
     exact = radia.ArcCurrent(*args, Perturb=False)
     default_after = radia.ArcCurrent(*args, Perturb=True)
-    points = np.array([[.021, 0, .082], [.112, 0, .032], [.045, 0, -.090]])
+    points = np.array([[.04, 0, .12], [.15, 0, .10], [.07, 0, -.20]])
     reference = np.array([loop_reference(r, z, 32) for r, _, z in points])
     scale = np.linalg.norm(reference, axis=1)
     actual = np.asarray(radia.Field(exact, "b", points))
