@@ -548,6 +548,8 @@ for _name, _info in CATALOG.items():
 _PACK_MEMBERS = {m for _p in PACKS for m in modules_for(_p)}
 for _name, _info in CATALOG.items():
     _module = _info["subpackage"].removeprefix("radia_mcp.")
+    if "entry_point" in _info:
+        continue
     if _info.get("kind") == "capability-pack" or _module not in _PACK_MEMBERS:
         _info["entry_point"] = f"radia-mcp serve {_name}"
     else:
