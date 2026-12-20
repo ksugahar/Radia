@@ -183,6 +183,7 @@ class Source:
     j_density: Optional[list[float]] = None      # [Jx,Jy,Jz] A/m^2 for current_density
     direction: Optional[list[float]] = None      # coil winding direction (unit vector)
     magnitude: float = 0.0                        # scalar load: heat_source [W/m^3] / body_force comp
+    geometry: dict[str, Any] = field(default_factory=dict)  # Coil path or geometry reference.
 
 
 @dataclass
@@ -215,6 +216,7 @@ class Output:
     target: Optional[str] = None                 # body / boundary / point identifier
     point: Optional[list[float]] = None          # [x,y,z] for B_at_point
     torque_method: Optional[str] = None
+    points: list[list[float]] = field(default_factory=list)
 
 
 @dataclass
@@ -326,6 +328,10 @@ class MotorProfile:
     coulomb_friction_nm: Optional[float] = None
     cage_end_ring_resistance_ohm: Optional[float] = None
     cage_end_ring_inductance_h: Optional[float] = None
+    phase_count: Optional[int] = None
+    Ld: Optional[float] = None  # H
+    Lq: Optional[float] = None  # H
+    lambda_pm: Optional[float] = None  # Wb
 
 
 @dataclass
@@ -341,6 +347,20 @@ class BoundaryPhysics:
 class RegionPhysics:
     region: str
     pressure_flow_interpolation: str
+
+
+@dataclass
+class DesignProblem:
+    """Winding surface, field targets and manufacturing inputs in SI units."""
+
+    winding_surface: dict[str, Any]
+    target_field: dict[str, Any]
+    conductor_gap: float  # m
+    jmax: float  # A/m for surface current density
+    bend_radius: Optional[float] = None  # m
+    leads: list[list[list[float]]] = field(default_factory=list)
+    evaluation_points: list[list[float]] = field(default_factory=list)
+    requested_outputs: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -370,6 +390,7 @@ class ModelIR:
     material_overrides: list[MaterialOverride] = field(default_factory=list)
 
     open_boundary: Optional[OpenBoundary] = None
+    design_problem: Optional[DesignProblem] = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -388,6 +409,7 @@ class ModelIR:
         return ModelIR(
             name=d["name"],
             open_boundary=OpenBoundary(**d["open_boundary"]) if d.get("open_boundary") else None,
+            design_problem=DesignProblem(**d["design_problem"]) if d.get("design_problem") else None,
             formulation=d.get("formulation", "magnetostatic_A"),
             length_unit=d.get("length_unit", "m"),
             physics=d.get("physics", []),

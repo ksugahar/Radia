@@ -1,4 +1,6 @@
 """Typed OpenUSD persistence for observed solver-neutral physical quantities."""
+import json
+from dataclasses import fields
 from pathlib import Path
 
 from pxr import Gf, Plug, Sdf, Usd, UsdGeom
@@ -9,6 +11,54 @@ GROUPS = {"physics": "Fields", "study": "Study", "motor": "Motion", "material": 
           "source": "Sources", "boundary": "Boundaries", "geometry": "Geometry", "output": "Outputs", "mesh": "MesherProvenance"}
 UNITS = {"speed_rad_s": "rad/s", "density": "kg/m^3", "youngs_E": "Pa", "k_thermal": "W/(m*K)",
          "cp": "J/(kg*K)", "electric_potential": "V", "conductivity": "S/m"}
+
+
+def write_model(path, model):
+    """Write a complete ModelIR record to a single USDA layer."""
+    from . import IR_VERSION
+
+    path = Path(path)
+    if path.suffix.lower() != ".usda":
+        raise ValueError("Expected a .usda destination")
+    stage = Usd.Stage.CreateInMemory()
+    prim = UsdGeom.Scope.Define(stage, "/Model").GetPrim()
+    stage.SetDefaultPrim(prim)
+    prim.AddAppliedSchema("ModelNameAPI")
+    types = Sdf.ValueTypeNames
+    prim.CreateAttribute("model:name", types.String, custom=False).Set(model.name)
+    prim.CreateAttribute("model:irVersion", types.String, custom=True).Set(IR_VERSION)
+    UsdGeom.SetStageMetersPerUnit(stage, 1.0)
+    record = model.to_dict()
+    record.pop("name")
+    record.pop("open_boundary")
+    for key, value in record.items():
+        prim.CreateAttribute(f"model:record:{key}", types.String, custom=True).Set(
+            json.dumps(value, allow_nan=False, ensure_ascii=True)
+        )
+    if model.open_boundary is not None:
+        write_open_boundary(stage, model.open_boundary)
+    path.write_text(stage.GetRootLayer().ExportToString(), encoding="utf-8", newline="\n")
+
+
+def read_model(path):
+    """Read a ModelIR record authored by write_model."""
+    from . import IR_VERSION, ModelIR
+
+    layer = Sdf.Layer.OpenAsAnonymous(str(path))
+    if layer is None:
+        raise ValueError("Could not open ModelIR layer")
+    stage = Usd.Stage.Open(layer)
+    prim = stage.GetDefaultPrim()
+    if not prim or prim.GetAttribute("model:irVersion").Get() != IR_VERSION:
+        raise ValueError("Expected a supported ModelIR default prim")
+    record = {"name": prim.GetAttribute("model:name").Get()}
+    for field in fields(ModelIR):
+        attribute = prim.GetAttribute(f"model:record:{field.name}")
+        if attribute and attribute.HasAuthoredValueOpinion():
+            record[field.name] = json.loads(attribute.Get())
+    model = ModelIR.from_dict(record)
+    model.open_boundary = read_open_boundary(stage)
+    return model
 
 
 def write_observations(path, observations):

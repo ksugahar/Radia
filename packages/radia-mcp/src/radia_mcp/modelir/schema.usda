@@ -1178,6 +1178,10 @@ class "MotorAPI" (
     double motor:sectorAngle
     token motor:sectorPeriodicity
     rel motor:windings
+    int motor:phaseCount
+    double motor:Ld (customData = { string unit = "H" })
+    double motor:Lq (customData = { string unit = "H" })
+    double motor:lambdaPM (customData = { string unit = "Wb" })
 }
 
 class "CircuitBranchAPI" (
