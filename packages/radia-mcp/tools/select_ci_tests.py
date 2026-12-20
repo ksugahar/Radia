@@ -559,8 +559,15 @@ def _repository_tests(changed: list[str], *, full: bool = False) -> list[str]:
         return tests
     markers = {f"radia_mcp.{family}" for family in families}
     markers |= {name for path in changed if (name := _radia_package(path))}
+    numerical_inputs_changed = any(
+        path.startswith((SOURCE_PREFIX, "src/radia/", "validation_test/radia_mcp/"))
+        for path in changed
+    )
     selected = set()
     for test in tests:
+        if numerical_inputs_changed and test.startswith("validation_test/radia_mcp/"):
+            selected.add(test)
+            continue
         directory_conftest = str(Path(test).parent.as_posix()) + "/conftest.py"
         if test in changed or directory_conftest in changed:
             selected.add(test)

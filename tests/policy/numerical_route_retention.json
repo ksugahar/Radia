@@ -115,6 +115,34 @@
       "review": "The orchestrating Claude Code session independently compared 89f515bd on 2026-12-21 and confirmed that the numerical assertions were relocated and retained.",
       "consumer_evidence": "tests/test_lamination_core.py: 24 passed with the installed wheel. packages/radia-mcp/tests/test_lamination_api.py: 3 passed.",
       "oracle_preservation": "tests/test_lamination_core.py retains the numerical lamination assertions. packages/radia-mcp/tests/test_lamination_api.py retains the MCP adapter assertions."
+    },
+    {
+      "path": "validation_test/radia_mcp/test_aphi_gauge_point.py",
+      "reason": "Relocated to the MCP numerical validation profile at the distribution boundary.",
+      "review": "The orchestrating Claude Code session independently reviewed the distribution relocation on 2026-12-21.",
+      "consumer_evidence": "validation_test/radia_mcp/test_aphi_gauge_point.py is selected by the native MCP repository lane. All five relocated files passed together: 32 tests.",
+      "oracle_preservation": "validation_test/radia_mcp/test_aphi_gauge_point.py retains its original numerical assertions and runs with the installed CPU wheel and checkout MCP sources."
+    },
+    {
+      "path": "validation_test/radia_mcp/test_axi_eddy_current_drive.py",
+      "reason": "Relocated to the MCP numerical validation profile at the distribution boundary.",
+      "review": "The orchestrating Claude Code session independently reviewed the distribution relocation on 2026-12-21.",
+      "consumer_evidence": "validation_test/radia_mcp/test_axi_eddy_current_drive.py is selected by the native MCP repository lane. All five relocated files passed together: 32 tests.",
+      "oracle_preservation": "validation_test/radia_mcp/test_axi_eddy_current_drive.py retains its original numerical assertions and runs with the installed CPU wheel and checkout MCP sources."
+    },
+    {
+      "path": "validation_test/radia_mcp/test_eddy_driven_region.py",
+      "reason": "Relocated to the MCP numerical validation profile at the distribution boundary.",
+      "review": "The orchestrating Claude Code session independently reviewed the distribution relocation on 2026-12-21.",
+      "consumer_evidence": "validation_test/radia_mcp/test_eddy_driven_region.py is selected by the native MCP repository lane. All five relocated files passed together: 32 tests.",
+      "oracle_preservation": "validation_test/radia_mcp/test_eddy_driven_region.py retains its original numerical assertions and runs with the installed CPU wheel and checkout MCP sources."
+    },
+    {
+      "path": "validation_test/radia_mcp/test_hoibc_weingarten_curvature.py",
+      "reason": "Relocated to the MCP numerical validation profile at the distribution boundary.",
+      "review": "The orchestrating Claude Code session independently reviewed the distribution relocation on 2026-12-21.",
+      "consumer_evidence": "validation_test/radia_mcp/test_hoibc_weingarten_curvature.py is selected by the native MCP repository lane. All five relocated files passed together: 32 tests.",
+      "oracle_preservation": "validation_test/radia_mcp/test_hoibc_weingarten_curvature.py retains its original numerical assertions and runs with the installed CPU wheel and checkout MCP sources."
     }
   ],
   "original_inventory_source_sha": "96cc3b0ae23354524c92c7769cc47b93f4f56a53"

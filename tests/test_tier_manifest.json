@@ -1101,11 +1101,6 @@
         "tests/test_maglev_sphere_golden.py",
         "tests/test_team28_arnoldi_golden.py",
         "validation_test/maglev/test_demo_evidence.py",
-        "validation_test/radia_mcp/test_aphi_gauge_point.py",
-        "validation_test/radia_mcp/test_axi_eddy_current_drive.py",
-        "validation_test/radia_mcp/test_eddy_driven_region.py",
-        "validation_test/radia_mcp/test_hoibc_weingarten_curvature.py",
-        "validation_test/radia_mcp/test_motor_periodic_step_reuse.py",
         "tests/test_accel_solver_selection.py",
         "tests/test_ngsbem_peec_body_direct.py",
         "tests/test_eddy_aphi_contract.py",
@@ -1292,6 +1287,11 @@
     "mcp": {
       "description": "Radia MCP tests requiring the integration environment outside standalone CPU wheels.",
       "paths": [
+        "validation_test/radia_mcp/test_aphi_gauge_point.py",
+        "validation_test/radia_mcp/test_axi_eddy_current_drive.py",
+        "validation_test/radia_mcp/test_eddy_driven_region.py",
+        "validation_test/radia_mcp/test_hoibc_weingarten_curvature.py",
+        "validation_test/radia_mcp/test_motor_periodic_step_reuse.py",
         "tests/gmsh_post/test_panel_output_verifier.py",
         "tests/mcp_integration/test_circuit_field_simulink_contract.py",
         "tests/mcp_integration/test_field_study_production_artifacts.py",
