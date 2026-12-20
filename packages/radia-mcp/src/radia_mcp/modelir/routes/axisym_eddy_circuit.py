@@ -426,7 +426,7 @@ def _retain_axisymmetric_fields(request, result, handles):
             state = state.real
     potential = GridFunction(fes)
     potential.vec.FV().NumPy()[free] = state
-    field = CoefficientFunction((grad(potential)[0] + potential / x, -grad(potential)[1]))
+    field = CoefficientFunction((-grad(potential)[1], grad(potential)[0] + potential / x))
     handles.update(mesh=mesh, vector_potential=potential, B=field)
 
 
