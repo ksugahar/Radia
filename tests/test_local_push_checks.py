@@ -255,3 +255,17 @@ def test_mcp_import_scan_distinguishes_renamed_and_new_lines(tmp_path):
         lines = m.changed_lines(tmp_path, base, candidate, path, sources.get(path))
         findings = m.minimal_import_findings((tmp_path / path).read_text(encoding='utf-8'), lines)
         assert [finding['line'] for finding in findings] == expected
+
+
+def test_native_mcp_validations_do_not_enter_source_only_checks():
+    root = Path(__file__).resolve().parents[1]
+    mcp = m.load(root / 'packages/radia-mcp/tools/select_ci_tests.py', 'native_validation_selector')
+    paths = [
+        'validation_test/radia_mcp/test_aphi_gauge_point.py',
+        'validation_test/radia_mcp/test_axi_force.py',
+    ]
+    selected, _, unmapped = _select([*paths, 'tests/test_tier_manifest.json'])
+    native = mcp.build_plan(paths)['repository_tests']
+    assert set(paths) <= set(native)
+    assert set(native).isdisjoint(selected)
+    assert unmapped == {}

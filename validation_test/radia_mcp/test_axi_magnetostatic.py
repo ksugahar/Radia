@@ -89,5 +89,9 @@ def main():
           f"({100*abs(err):.3f}% error vs analytical).")
 
 
+def test_axi_magnetostatic():
+    main()
+
+
 if __name__ == "__main__":
     main()

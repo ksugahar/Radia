@@ -164,6 +164,11 @@ def select_tests(root, paths, tier, data, ownership, mcp, symbols, previous=None
     for declaration in routing['light'].values():
         light.update(declaration['entrypoints'])
     heavy -= light
+    mcp_validations = {
+        path for path in tier.profile_paths(data, 'mcp')
+        if path.startswith('validation_test/radia_mcp/')
+    }
+    heavy.update(mcp_validations)
     selected = set(tier.select_impact_tests(
         [], paths, previous_manifest=previous, manifest=data
     )) - heavy
@@ -204,7 +209,7 @@ def select_tests(root, paths, tier, data, ownership, mcp, symbols, previous=None
         if path == 'tests/test_tier_manifest.json':
             selected.update({'tests/test_run_test_tier.py', 'tests/test_test_tier_policy.py'})
             continue
-        if docs or direct_test or mapped:
+        if docs or direct_test or mapped or path in mcp_validations:
             continue
         for lane in owners:
             unmapped.setdefault(lane, []).append(path)

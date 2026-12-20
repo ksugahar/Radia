@@ -101,5 +101,9 @@ def main():
           f"({100*abs(err):.2f}%).")
 
 
+def test_axi_force():
+    main()
+
+
 if __name__ == "__main__":
     main()

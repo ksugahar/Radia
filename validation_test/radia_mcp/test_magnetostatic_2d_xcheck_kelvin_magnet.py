@@ -136,5 +136,13 @@ def main():
           f"open-boundary reference to {100*max_rel:.2f}% of peak.")
 
 
+def test_magnetostatic_2d_xcheck_kelvin_magnet():
+    import pytest
+
+    if not os.path.exists(REF_MAT):
+        pytest.skip("stored Kelvin magnet reference is unavailable")
+    main()
+
+
 if __name__ == "__main__":
     main()
