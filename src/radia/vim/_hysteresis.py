@@ -787,10 +787,10 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
 
             cpp_after = _solvemod._LAST_CPP_SOLVE_TIMINGS
             timings = dict(
-                hacapk_applies=int(cpp_after.get("hmatvec_calls", 0)
-                                   - cpp_before.get("hmatvec_calls", 0)),
-                hacapk_s=cpp_after.get("hmatvec_total_s", 0.0)
-                         - cpp_before.get("hmatvec_total_s", 0.0),
+                hacapk_applies=int(cpp_after.get("solve_apply_count", 0)
+                                   - cpp_before.get("solve_apply_count", 0)),
+                hacapk_s=cpp_after.get("solve_gmatvec_s", 0.0)
+                         - cpp_before.get("solve_gmatvec_s", 0.0),
                 material_s=material_s,
             )
 
