@@ -2,6 +2,8 @@
 import importlib.util
 import json
 import sys
+from types import SimpleNamespace
+from zipfile import ZipFile
 from pathlib import Path
 
 import pytest
@@ -151,4 +153,39 @@ def test_agreement_measurements_reach_upload_receipt(tmp_path, gate_module):
     artifact = json.loads((tmp_path / "artifact/result.json").read_text(encoding="utf-8"))
     assert artifact["steps"]["gpu_agreement"] == {
         "status": "passed", "comparisons": comparisons, "worst_relative_difference": comparisons[0],
+    }
+
+@pytest.mark.parametrize("stale_member", ["binary", "receipt"])
+def test_install_replaces_same_version_payload(tmp_path, gate_module, monkeypatch, stale_member):
+    """Guards: same-version native files and receipts must match the new wheel."""
+    gate = gate_module
+    wheel = tmp_path / "radia-1.0.whl"
+    binary = Path("radia") / ("_radia_pybind" + gate.sysconfig.get_config_var("EXT_SUFFIX"))
+    receipt = binary.with_name(binary.name + ".build.json")
+    payload = {binary: b"native", receipt: b"provenance"}
+    site = tmp_path / "site-packages"
+    (site / "radia").mkdir(parents=True)
+    with ZipFile(wheel, "w") as archive:
+        for path, contents in payload.items():
+            archive.writestr(path.as_posix(), contents)
+            (site / path).write_bytes(contents)
+    stale = binary if stale_member == "binary" else receipt
+    (site / stale).write_bytes(b"stale")
+    installed = SimpleNamespace(files=payload, locate_file=lambda name: site / name)
+    monkeypatch.setattr(gate.metadata, "distribution", lambda name: installed)
+
+    def pip(*command):
+        if "--force-reinstall" in command:
+            for path, contents in payload.items():
+                (site / path).write_bytes(contents)
+
+    with pytest.raises(RuntimeError, match=f"{stale.name} differs"):
+        gate.install_verified_wheel(lambda *args: None, wheel, "radia", "radia",
+                                    ("_radia_pybind",), {}, "cpu")
+    result = {}
+    assert gate.install_verified_wheel(pip, wheel, "radia", "radia",
+                                       ("_radia_pybind",), result, "cpu") == site / "radia"
+    assert result["installed_cpu_sha256"] == {
+        path.as_posix(): gate.hashlib.sha256(contents).hexdigest()
+        for path, contents in payload.items()
     }

@@ -19,12 +19,37 @@ import sysconfig
 import time
 import tomllib
 import xml.etree.ElementTree as ET
+import zipfile
 
 from python_gpu_payload import MODULES, verify_payload
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPILE_TARGETS = ("80", "100")
 AGREEMENT_MANIFEST = ROOT / "packages/radia-gpu/agreement_routes.json"
+
+
+def install_verified_wheel(run, wheel, distribution, package, modules, result, kind):
+    result[f"{kind}_wheel_sha256"] = hashlib.sha256(wheel.read_bytes()).hexdigest()
+    run(sys.executable, "-m", "pip", "install", "--no-deps", "--force-reinstall", wheel)
+    installed = metadata.distribution(distribution)
+    installed_files = {path.as_posix() for path in installed.files or ()}
+    hashes = result[f"installed_{kind}_sha256"] = {}
+    with zipfile.ZipFile(wheel) as archive:
+        for module in modules:
+            binary = f"{package}/{module}{sysconfig.get_config_var('EXT_SUFFIX')}"
+            for member in (binary, binary + ".build.json"):
+                if archive.namelist().count(member) != 1:
+                    raise RuntimeError(f"{wheel.name} must contain exactly one {member}")
+                if member not in installed_files:
+                    raise RuntimeError(f"{distribution} installation is missing {member}")
+                expected = hashlib.sha256(archive.read(member)).hexdigest()
+                actual = hashlib.sha256(installed.locate_file(member).read_bytes()).hexdigest()
+                hashes[member] = actual
+                if actual != expected:
+                    raise RuntimeError(
+                        f"{member} differs from {wheel.name}: installed SHA-256 {actual}, expected {expected}"
+                    )
+    return installed.locate_file(package)
 
 
 def agreement_routes():
@@ -394,6 +419,7 @@ def main():
         if unknown:
             raise RuntimeError(f"No registered small workstation agreement test for {sorted(unknown)}")
         selections = []
+        switches = set()
         files = []
         for component in args.component:
             binary = build / (component + sysconfig.get_config_var("EXT_SUFFIX"))
@@ -404,8 +430,7 @@ def main():
         for route in routes:
             if route["module"] not in args.component:
                 continue
-            switch = route["enable_env"]
-            env[switch] = str(build) if switch.endswith("_DIR") else "1"
+            switches.add(route["enable_env"])
             selections.append(route["pytest_node"])
         selections = list(dict.fromkeys(selections))
         with gpu_slot(args.gpu_lock.resolve(), json.loads(args.admission.read_text(encoding="utf-8-sig"))["owner"],
@@ -426,9 +451,12 @@ def main():
             dist = work / "gpu-wheel"
             run(sys.executable, "-m", "build", "--wheel", "--no-isolation", "--outdir", dist, project)
             wheel, = dist.glob("*.whl")
-            run(sys.executable, "-m", "pip", "install", "--no-deps", wheel)
+            installed = install_verified_wheel(
+                run, wheel, "radia-gpu", "radia_gpu", args.component, result, "gpu"
+            )
+            for switch in switches:
+                env[switch] = str(installed) if switch.endswith("_DIR") else "1"
             run(sys.executable, "-m", "pip", "check")
-            result["gpu_wheel_sha256"] = hashlib.sha256(wheel.read_bytes()).hexdigest()
             return tests("gpu_agreement", selections)
 
     def build_cpu():
@@ -439,8 +467,7 @@ def main():
                          "-Rebuild", "-BuildJobs", "4", "-RequireNativeProvenance")
             run("pwsh", "-NoProfile", "-File", ROOT / "Build_Wheel.ps1")
             wheel, = (ROOT / "dist").glob("radia-*.whl")
-            run(sys.executable, "-m", "pip", "install", "--no-deps", wheel)
-            result["cpu_wheel_sha256"] = hashlib.sha256(wheel.read_bytes()).hexdigest()
+            install_verified_wheel(run, wheel, "radia", "radia", ("_radia_pybind",), result, "cpu")
             return output
         finally:
             if build_log.is_file() and build_log.stat().st_mtime_ns != previous:
