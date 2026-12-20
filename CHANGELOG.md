@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Expose reduced-A Picard convergence diagnostics and raise when the iteration budget is exhausted.
+
 - Plan GPU development and performance validation on Wisteria-A, pending access approval.
 
 - Migrate Python STEP and coil CAD processing to nanocct through build123d 0.15.

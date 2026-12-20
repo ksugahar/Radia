@@ -75,7 +75,7 @@ def test_kelvin_newton_matches_picard():
         options = dict(tol=TOL, solver="direct", eps=EPS, verbose=False)
         newton.SolveNonlinearNewton(BH, **options)
         picard.SolveNonlinear(BH, **options)
-        assert picard._last_nonlinear_stats["converged"]
+        assert picard.PicardDiagnostics.Converged
         actual, expected = newton.GetFluxDensity(), picard.GetFluxDensity()
         difference = actual - expected
         squared_norm = iron_integral(mesh, ng.InnerProduct(expected, expected))

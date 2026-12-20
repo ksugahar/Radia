@@ -30,6 +30,7 @@ Comparison with ScalarPotentialSolver (Simkin):
 """
 
 from contextlib import nullcontext
+from dataclasses import dataclass
 import numpy as np
 from math import sqrt as msqrt
 from time import perf_counter
@@ -68,12 +69,37 @@ def _relative_residual_on_free_dofs(residual_values, rhs_values, free_dof_mask):
     return 0.0 if residual_norm == 0.0 else float("inf")
 
 
-def _check_linear_residual(relative, what):
-    if not np.isfinite(relative) or relative > LINEAR_RELATIVE_RESIDUAL_LIMIT:
-        raise RuntimeError(
+@dataclass(frozen=True)
+class PicardDiagnostics:
+    """Convergence of a reduced-A Picard solve and its final linear step."""
+
+    Converged: bool
+    Iterations: int
+    NonlinearUpdateNorm: float | None
+    NonlinearTolerance: float
+    LinearRelativeResidual: float | None
+
+
+class _LinearResidualError(RuntimeError):
+    def __init__(self, relative, what):
+        super().__init__(
             f"{what} true relative residual {relative:.6e} exceeds "
             f"{LINEAR_RELATIVE_RESIDUAL_LIMIT:.1e}"
         )
+        self.relative = relative
+
+
+class PicardConvergenceError(RuntimeError):
+    """A failed Picard solve with its convergence diagnostics."""
+
+    def __init__(self, message, diagnostics):
+        super().__init__(message)
+        self.Diagnostics = diagnostics
+
+
+def _check_linear_residual(relative, what):
+    if not np.isfinite(relative) or relative > LINEAR_RELATIVE_RESIDUAL_LIMIT:
+        raise _LinearResidualError(relative, what)
     return relative
 
 
@@ -346,6 +372,7 @@ class VectorPotentialSolver:
         self._H_cf = None
         self._last_linear_stats = None
         self._last_nonlinear_stats = None
+        self._picard_diagnostics = None
 
     # ------------------------------------------------------------------
     # Source field setup
@@ -998,6 +1025,11 @@ class VectorPotentialSolver:
     # Picard nonlinear solver
     # ------------------------------------------------------------------
 
+    @property
+    def PicardDiagnostics(self):
+        """Diagnostics of the latest completed or convergence-failed Picard solve."""
+        return self._picard_diagnostics
+
     def SolveNonlinear(self, bh_data, tol=1e-4, maxiter=50, relax=0.3,
                         dirichlet='default', verbose=True, solver='auto',
                         eps=DEFAULT_GAUGE_EPSILON, kelvin_eps=None, *,
@@ -1051,13 +1083,15 @@ class VectorPotentialSolver:
             ``_last_nonlinear_stats["history"]``, so the stopping criterion can be
             judged where the result is consumed.
 
-        The loop returns even when it does not converge (``converged`` is False
-        in ``_last_nonlinear_stats``); the stats always carry the per-iteration
-        ``history``, a contraction-rate estimate, and the per-element
-        ``nu_elements`` state for a warm restart. The ``iterations`` value
-        counts Picard passes, including the pass that meets the stopping
-        criterion.
+        Access convergence diagnostics through ``PicardDiagnostics``.
+        Iterations counts attempted Picard passes. NonlinearUpdateNorm is the
+        latest completed field change normalized by saturation flux density,
+        or None before the first comparison. LinearRelativeResidual is the
+        last checked free-DOF linear residual, or None before a linear step.
+        PicardConvergenceError carries Diagnostics on iteration exhaustion or
+        rejection by the linear residual gate.
         """
+        self._picard_diagnostics = None
         from ngsolve import (HCurl, L2, GridFunction, BilinearForm, LinearForm,
                              curl, InnerProduct, dx, VOL, Preconditioner,
                              TaskManager)
@@ -1146,6 +1180,7 @@ class VectorPotentialSolver:
         converged = False
         final_relative_change = None
         maximum_linear_relative_residual = 0.0
+        linear_relative_residual = None
         iterations = 0
         physical_eps, resolved_kelvin_eps = self._resolve_gauge_epsilons(
             eps, kelvin_eps)
@@ -1206,8 +1241,14 @@ class VectorPotentialSolver:
                 A_gf.vec.data = a.mat.Inverse(
                     fes.FreeDofs(), inverse=DirectInverseType(solver)) * f.vec
 
-            linear_relative_residual = _linear_relative_residual(
-                a.mat, f.vec, A_gf.vec, free_dof_mask, f"reduced-A Picard step {it + 1}")
+            try:
+                linear_relative_residual = _linear_relative_residual(
+                    a.mat, f.vec, A_gf.vec, free_dof_mask, f"reduced-A Picard step {iterations}")
+            except _LinearResidualError as error:
+                diagnostics = PicardDiagnostics(
+                    False, iterations, final_relative_change, float(tol), error.relative)
+                self._picard_diagnostics = diagnostics
+                raise PicardConvergenceError(str(error), diagnostics) from error
             maximum_linear_relative_residual = max(
                 maximum_linear_relative_residual, linear_relative_residual
             )
@@ -1285,10 +1326,6 @@ class VectorPotentialSolver:
             B_old_arr = B_new_arr.copy()
 
         self._last_nonlinear_stats = {
-            'converged': bool(converged),
-            'iterations': int(iterations),
-            'final_relative_change': final_relative_change,
-            'tolerance': float(tol),
             'maximum_iterations': int(maxiter),
             'maximum_linear_relative_residual': maximum_linear_relative_residual,
             'direct_inverse': (DirectInverseType(solver)
@@ -1310,8 +1347,13 @@ class VectorPotentialSolver:
         if observed_field is not None:
             self._last_nonlinear_stats['observation_points_m'] = observation.tolist()
             self._last_nonlinear_stats['observation_field_T'] = observed_field.tolist()
-        if not converged and verbose:
-            print(f"   WARNING: Not converged after {maxiter} iterations")
+        diagnostics = PicardDiagnostics(
+            converged, iterations, final_relative_change, float(tol), linear_relative_residual)
+        self._picard_diagnostics = diagnostics
+        if not converged:
+            raise PicardConvergenceError(
+                f"Reduced-A Picard solve did not converge after {iterations} iterations",
+                diagnostics)
 
         # Store results
         self._A_gf = A_gf

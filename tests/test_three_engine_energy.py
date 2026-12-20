@@ -122,8 +122,7 @@ def test_reduced_a_explicit_sparsecholesky_matches_direct_field(method):
             solver.SolveNonlinear(np.array([[0., 0.], [1e6, energy.MU0*10*1e6]]),
                                    dirichlet=".*", solver=backend, eps=1e-3,
                                    relax=1., maxiter=4, tol=1e-8, verbose=False)
-            stats = solver._last_nonlinear_stats
-            assert stats["converged"]
+            assert solver.PicardDiagnostics.Converged
         if backend == "sparsecholesky":
             assert stats["direct_inverse"] == backend
         fields.append(np.array(solver.GetFluxDensity()(mesh(.3, .4, .5))))
