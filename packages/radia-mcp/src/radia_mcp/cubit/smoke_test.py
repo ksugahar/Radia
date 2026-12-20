@@ -333,9 +333,7 @@ def run_smoke_test(*, jou: str = "", order: int = 2,
         return 1
     print(f"  Sample: {sample}")
 
-    temp_root = Path(r"C:\temp") if os.name == "nt" else Path(
-        tempfile.gettempdir()
-    )
+    temp_root = Path(tempfile.gettempdir())
     temp_root.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="radia-mcp-cubit-smoke-", dir=temp_root))
     vol_path = work / "smoke.vol"

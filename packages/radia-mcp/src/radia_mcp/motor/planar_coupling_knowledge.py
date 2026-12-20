@@ -24,7 +24,7 @@ surrounding planar helpers method-neutral:
   operator.
 
 Use NGSolve `TaskManager` around planar solves.  Keep exploratory scripts in
-`C:\\temp`; promote reusable checks to `validation_test/feec` or result-bearing
+a local working directory; promote reusable checks to `validation_test/feec` or result-bearing
 docs notebooks only after they are stable.
 """,
     "eddy_coupling": """\

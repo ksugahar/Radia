@@ -100,7 +100,7 @@ WPT_LAB_LINEAGE = r"""
 ## Lab core methods for WPT analysis
 
 1. **PEEC for primary/secondary L, M, k** → `radia_mcp.peec`
-2. **Carstensen AC copper loss** for Litz wire R → `radia_mcp.peec.carstensen`
+2. **AC copper loss** for Litz wire using its frequency-dependent resistance
 3. **RNA + PEEC + HDiv-VIM / reduced-FEM coupling** for transformer-like core models →
    `radia_mcp.radia_ngsolve.hdiv_vim`
 4. **MOR / equivalent circuit** for time-domain control →
@@ -124,9 +124,7 @@ solver = PEECCircuitSolver(topology)
 Y = solver.compute_admittance_matrix(freq=85e3)
 # Extract L, M, k from Y
 
-# AC copper loss
-from radia.carstensen_loss import compute_carstensen_loss
-loss = compute_carstensen_loss(coil_geometry, freq, current)
+# Use the winding's measured or modeled AC resistance to estimate copper loss.
 
 # Couple to ferrite via Radia HDiv-VIM / reduced FEM
 ferrite = radia.Hexahedron(verts, [0, 0, 0])  # initial M=0

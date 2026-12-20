@@ -118,10 +118,7 @@ The authoritative per-element shape-function source is NGSolve's
 `fem/h1hofe_*.cpp`, `fem/hcurlhofe_*.cpp`, `fem/hdivhofe_impl.hpp`,
 `fem/recursive_pol.hpp` — covering **all** element types incl.
 `h1hofe_pyramid.cpp`, `h1hofe_prism.cpp`, `hcurlhofe_pyramid.cpp`,
-`hcurlhofe_prism.cpp` (the hard rational pyramid/prism cases).  A local
-copy is kept at **`private-runtime-path`** (recovered validation host-local; NOT
-committed — it is NGSolve's own GPL source, kept only as the porting
-reference).  Each clean `.wls` here is authored from these, then
+`hcurlhofe_prism.cpp` (the hard rational pyramid/prism cases).  Consult the upstream NGSolve source for the porting reference.  Each clean `.wls` here is authored from these, then
 self-tested.
 
 ## Status / plan

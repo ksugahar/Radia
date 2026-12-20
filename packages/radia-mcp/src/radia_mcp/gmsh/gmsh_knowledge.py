@@ -30,7 +30,6 @@ GMSH_RADIA_POLICY = """
 - GMSH Python API (`gmsh.model.occ.*`) for geometry creation
 - GMSH Python API for mesh generation
 - `import gmsh` in computation scripts
-- `from radia.gmsh_builder import GmshBuilder` (removed)
 
 ## Mesh Generation: 2-Path Only
 1. **STEP -> Netgen** (NGSolve OCC): tet meshes with `mesh.Curve(order)`
@@ -1332,11 +1331,13 @@ gmsh.option.setNumber("General.GraphicsHeight", 800)
 gmsh.open(str(geo))             # auto-loads case.geo.opt
 gmsh.fltk.initialize()          # required graphics context
 
+frame_dir = Path("frames")
+frame_dir.mkdir(exist_ok=True)
 for step in range(num_steps):
     gmsh.option.setNumber("View[0].TimeStep", step)
     gmsh.option.setNumber("View[1].TimeStep", step)
     gmsh.fltk.update()
-    frame = Path("C:/temp") / f"frame_{step:03d}.png"
+    frame = frame_dir / f"frame_{step:03d}.png"
     gmsh.write(str(frame))
     frames.append(frame)
 

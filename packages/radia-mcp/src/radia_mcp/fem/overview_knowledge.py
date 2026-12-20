@@ -15,7 +15,7 @@ LAB_STACK = r"""
 | Axisym magnetic | `radia.axifem` (Henrotte basis) | `H1Henrotte` for A_phi curl-curl |
 | Open boundary | Kelvin transform + radia | natural BC via Kelvin |
 | Solver+precond | `radia.ams` | AMS (lowest-order HCurl) / COCR |
-| Nonlinear | Picard / Newton with Hantila polarization | radia.hantila_solver |
+| Nonlinear | Mesh-based HDiv-VIM | Constitutive iteration |
 | Hysteresis | `EnergyHysteresisMaterial` / `radia.PlayHysteresisMaterial` | radia C++ |
 | BEM coupling | `ngsolve.bem` (Weggler ST) | optional |
 | Post / viz | `GmshPostExport` -> .msh v4.2 | GMSH GUI |
@@ -29,7 +29,7 @@ LAB_STACK = r"""
 | **Eddy current MQS** | **HCurl A or A-V** with COCR + ComplexAMSPreconditioner | complex symmetric |
 | **Axisym magnetic curl-curl** | **Henrotte basis** (radia.axifem) | 1/r kernel handled exactly |
 | **Axisym heat / scalar** | **standard H1 + 2*pi*r weighting** | FEMM convention |
-| **Laminated stack** | **Hollaus MSFEM** (effective material) | radia.calc_motor_lamination |
+| **Laminated stack** | **Hollaus MSFEM** (effective material) | radia.panels.calc_motor_lamination |
 
 ## Cross-references
 

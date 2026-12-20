@@ -98,7 +98,7 @@ CPP_SDK_PREREQUISITES = """
 The SDK directory ships inside the Cubit install:
 
 ```
-Windows:  C:\\Program Files\\Coreform Cubit 2026.12private-runtime-path
+Windows:  C:\\Program Files\\Coreform Cubit 2026.12\\SDK\\
 Linux:    /opt/Coreform-Cubit-2026.8/SDK/
 ```
 

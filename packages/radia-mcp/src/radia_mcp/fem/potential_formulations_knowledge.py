@@ -16,7 +16,7 @@ nonlinearity, and frequency range.
 | **H** (HCurl direct) | H (HCurl) everywhere | Superconductor / nonlinear | when sigma->inf |
 | **Omega** (scalar) | Omega (H1) | Magnetostatic only, no eddy | nonlinear iron friendly |
 | **Reduced Omega** | Omega_reduced (in iron) + Omega_total (in air) | Magnetostatic with current source | ★ accelerator magnets |
-| **Darwin** | A + V with displacement current correction | DC to MHz transition | radia.darwin_model |
+| **Darwin** | A + V with displacement current correction | DC to MHz transition | Darwin formulation |
 
 ## How to choose
 
@@ -41,7 +41,7 @@ nonlinearity, and frequency range.
    │   └── Nonlinear iron                          → A_red B-input + Picard/Newton (topic `nonlinear`)
    │
    └── DC to MHz transition (capacitive + inductive)
-       └── Darwin model (radia.darwin_model)
+       └── Darwin model
 ```
 
 ## Reference (this folder)
@@ -243,7 +243,6 @@ but radiation is not yet relevant.
 
 ## Lab use
 
-- `radia.darwin_model` (in `rad_darwin.cpp`) — Darwin gauge implementation
 - Kaimori-Mifune-Kameari-Wakao TD model (2024 paper) → `radia_mcp.motor`
 - PEEC unstructured formulation (Codecasa) → `radia_mcp.peec`
 

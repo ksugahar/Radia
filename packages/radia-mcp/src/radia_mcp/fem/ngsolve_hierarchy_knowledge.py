@@ -166,9 +166,7 @@ MATHEMATICA_VERIFICATION = r"""
 
 ## H¹ p=2 demo
 
-A working H¹ p=2 demo lives at `private-runtime-path`
-(generated from earlier Mathematica session work). Use as a starting
-template.
+The quadratic H¹ construction provides a starting point for the following extensions.
 
 ## HCurl extension recipes
 

@@ -280,14 +280,8 @@ outputs, shared --former-clearance/-margin/-wall/-decimate knobs:
 CAD-KERNEL LESSON: an arbitrary-path SWEEP of a thin-profile / large-path /
 self-crossing wire is fragile in the OCCT kernel ITSELF -- netgen.occ `Pipe`
 segfaults, `Glue` silently no-ops, `Fuse` degenerates, and build123d's dedicated
-`swept()` ALSO degenerates / raises `StdFail_NotDone` (same kernel).  On the
-239-segment self-crossing golden wire, netgen.csg timed out and netgen.occ left
-an open or unmeshable surface; only headless Cubit (ACIS -- a different, robust
-kernel) gave a closed STL.  So --former-stl cuts the channel in Cubit; author CAD
-generally with build123d or Cubit, NOT ad-hoc netgen.occ (which is a STEP->mesh
-I/O library).  The full former-CAD
-research note remains a private lab artifact; public radia-mcp keeps only this
-general CAD-kernel lesson.
+`swept()` ALSO degenerates / raises `StdFail_NotDone` (same kernel). Validate the resulting surface for closure before meshing.
+
 
 CHAIN (--chain {field_aware, nn})
 ---------------------------------

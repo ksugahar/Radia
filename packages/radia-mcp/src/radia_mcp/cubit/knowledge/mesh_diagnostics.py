@@ -564,8 +564,8 @@ solver-neutral `.vol` intake checks as an independent confirmation.
 Recommended public checks:
 
 ```powershell
-python validation_test/radia_mcp/validation_vol_tet_quality.py --vol private-runtime-path
-python validation_test/radia_mcp/validation_vol_surface_triangle_quality.py --vol private-runtime-path
+python validation_test/radia_mcp/validation_vol_tet_quality.py --vol mesh.vol
+python validation_test/radia_mcp/validation_vol_surface_triangle_quality.py --vol mesh.vol
 ```
 
 `NetgenTriTetVolMesh.surface_triangle_quality_summary()` reports boundary

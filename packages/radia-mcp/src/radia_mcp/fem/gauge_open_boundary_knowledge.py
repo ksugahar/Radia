@@ -91,7 +91,7 @@ on the interface sphere.
 ```
 
 The lab uses this for:
-- IH workpiece (radia.calc_fem_kelvin)
+- induction-heating workpiece with an open boundary
 - Accelerator magnets with open boundary
 - PEEC + FEM hybrid validation
 

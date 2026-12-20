@@ -592,33 +592,6 @@ This means:
 | Hysteresis | No | No | **Yes** |
 | Cost per iteration | O(N^3) LU | O(N^3) LU | **O(N^2) back-sub** |
 
-## Usage
-
-```python
-from radia.hantila_solver import solve_hantila
-
-# BH curve (nonlinear, no hysteresis)
-result = solve_hantila(
-    iron_container, source=coil,
-    bh_data=BH_DATA,
-    alpha=500.0,    # linear part slope (tune for convergence)
-    tol=1e-4
-)
-
-# Hysteresis (per-element material handles)
-result = solve_hantila(
-    iron_container, source=coil,
-    mat_handles=handles,
-    alpha=500.0,
-    relax=0.5       # under-relaxation for stability
-)
-
-# Result
-M = result['M']       # (n_elem, 3) in A/m
-H = result['H']       # (n_elem, 3) in A/m
-iters = result['iterations']
-B = radia.Field(iron_container, 'b', [0, 0, 0.05])
-```
 
 ## Alpha Selection
 

@@ -19,8 +19,6 @@ Source papers
   and perfect imaging in transformation optics", arXiv:0912.2649.
 - Vesalago (1968), Pendry (1996, 1999, 2000, 2006), Smith (2000),
   Shelby (2001), Leonhardt (2006) -- foundational references.
-- "ジャイレータを用いた左手系伝送線路に関する研究" (lab thesis,
-  password-protected -- summary only).
 - Kiziltas (2003), Nomura (2005), Sigmund and Jensen (2004) --
   topology optimization for EM materials.
 
@@ -67,8 +65,7 @@ TOPICS: dict[str, str] = {
         "+ shunt L_L gives LH band; parasitic L_R, C_R add RH band. "
         "Balanced CRLH -> seamless LH<->RH transition without bandgap.",
     "gyrator_lh_line":
-        "Gyrator-based left-handed transmission line (lab thesis, "
-        "password-protected -- summary). Non-reciprocal LH line "
+        "Gyrator-based left-handed transmission line. Non-reciprocal LH line "
         "constructed from active gyrator unit cells.",
     "perfect_lens_evanescent":
         "Pendry perfect lens (2000): n=-1 slab amplifies evanescent "
@@ -115,7 +112,7 @@ transformation-optics media (cloaks, lenses).
 
 | Class | Defining feature | Lab connection |
 |-------|------------------|----------------|
-| DNG / LH (Vesalago 1968) | epsilon < 0 AND mu < 0 | radia.peec for the equivalent-circuit view |
+| DNG / LH (Vesalago 1968) | epsilon < 0 AND mu < 0 | the Radia PEEC workflow for the equivalent-circuit view |
 | NIR (negative index of refraction) | n = -sqrt(eps mu) < 0 | analysis with radia.bem / FDTD |
 | EBG (electromagnetic band-gap) | photonic bandgap, surface-wave suppression | radia_mcp.radia_ngsolve periodic FES |
 | CRLH transmission line | series C_L + shunt L_L (LH) + parasitics (RH) | radia_mcp.peec circuit extraction |
@@ -261,7 +258,7 @@ These limitations motivated:
   use geometric coordinate maps instead of resonant unit cells --
   see `transformation_optics_kelvin`.
 
-## Lab connection
+## Circuit modeling
 
 The PEEC ladder network in `radia_mcp.peec` produces the same
 equivalent-circuit description that Vesalago postulated for DNG
@@ -309,7 +306,7 @@ DNG, three orthogonal SRR orientations per unit cell are needed.
 | Spiral resonator | multi-turn, even lower omega_0 |
 | Complementary SRR (CSRR) | Babinet dual on ground plane; negative epsilon |
 
-## Lab connection: surface impedance
+## Circuit modeling: surface impedance
 
 The SRR resonance produces an effective frequency-dependent surface
 impedance similar to what `radia_mcp.induction_heating` ESIM computes for
@@ -319,7 +316,7 @@ formalism is the same:
     Z_s(omega) = (1 + j) / (sigma delta)   (linear case)
 
 For the magneto-quasi-static (MQS) regime, the SRR equivalent
-circuit can be wired into a `radia.peec.PEECBuilder` as a
+circuit can be wired into a `radia.peec_matrices.PEECBuilder` as a
 single-port resonator and used as a metamaterial-aware load in
 WPT or IH ladder networks.
 
@@ -682,7 +679,7 @@ standard RF sputtering.
 | MOM multilayer (Sadatgol 2016) | 9x | > 2 THz |
 | Gold grating + graphene + Si (APL Photonics 3, 016103, 2018) | high | narrow |
 
-## Lab connection
+## Circuit modeling
 
 - `radia_mcp.peec` for the equivalent electromagnetic model of the
   wire mesh (LF / quasi-static limit).
@@ -759,7 +756,7 @@ density-method TO loop.  This is the natural way to design
 multi-functional metamaterials where the EM band-gap must coexist
 with mechanical stiffness or heat dissipation constraints.
 
-## Lab connection: TO for accelerator magnets and IH workpieces
+## Circuit modeling: TO for accelerator magnets and IH workpieces
 
 The same density-method TO machinery applies to:
 
@@ -872,10 +869,10 @@ through the LH-RH transition (balanced CRLH).  No bandgap means no
 "blind angle" at broadside.  Toyota CRDL prototype achieved
 70 deg -> 100 deg scan across 76-78 GHz for the 16-cell antenna.
 
-## Lab connection
+## Circuit modeling
 
 The CRLH unit cell maps directly onto a 2-port
-`radia.peec.PEECBuilder` cell with series C_L and shunt L_L.  This
+`radia.peec_matrices.PEECBuilder` cell with series C_L and shunt L_L.  This
 gives a Loop-Star ladder representation of the LH band and lets the
 lab's PRIMA model-order-reduction tool extract a SPICE netlist for
 system-level simulation -- something not possible with the resonant
@@ -900,24 +897,14 @@ filament-panel two-port impedance solved by
 
 ## Cross-references
 
-- `gyrator_lh_line` -- active LH TL (lab thesis)
+- `gyrator_lh_line` -- active LH TL
 - `radia_mcp.peec` -- PEEC ladder network
 - `lh_materials_neg_index` -- the underlying physics
 """
 
 
 GYRATOR_LH_LINE = r"""
-# Gyrator-based left-handed transmission line (lab thesis)
-
-## Background
-
-Source: "ジャイレータを用いた左手系伝送線路に関する研究"
-(Study of left-handed transmission lines using gyrators), lab
-thesis archived at
-public-safe curated corpus
-
-The PDF is password-protected (lab-internal); this topic summarizes
-the publicly known approach to gyrator-based LH TL design.
+# Gyrator-based left-handed transmission line
 
 ## Gyrator basics
 
@@ -946,9 +933,6 @@ that:
   individually non-reciprocal (paired-gyrator design)
 - can be tuned electronically (gyrator R_g set by op-amp bias)
 
-The lab thesis investigates such an active LH TL implementation
-and characterizes its dispersion, loss, and noise figure.
-
 ## Why this is interesting (vs CRLH)
 
 | Property | CRLH | Gyrator LH |
@@ -962,18 +946,13 @@ and characterizes its dispersion, loss, and noise figure.
 
 Active gyrator LH TL is particularly attractive in the kHz - MHz
 range where physical inductors with high Q are large and lossy.
-This overlaps with the lab's IH (1-500 kHz) and WPT (kHz-MHz)
-target bands.
 
-## Lab connection
+## Circuit modeling
 
-The gyrator LH TL can be analyzed in `radia.peec` by including
+The gyrator LH TL can be analyzed in the Radia PEEC workflow by including
 controlled-source elements (VCCS, CCVS) representing the gyrator
 in the PEEC ladder.  The same Loop-Star MNA assembly used for
 passive PEEC accepts the gyrator stamp directly.
-
-For papers / talks involving this lab thesis, please obtain the
-password from the supervisor.
 
 ## References (open literature)
 
@@ -1166,7 +1145,7 @@ focusing lenses, demonstrated at C-band.  Production EV roof
 antennas use mushroom-EBG ground planes for low-profile vertical
 patches.
 
-## Lab connection
+## Circuit modeling
 
 - `radia_mcp.induction_heating` ESIM is the closed-form workpiece-side analogue
   of the EV-motor metamaterial homogenization

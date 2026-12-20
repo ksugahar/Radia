@@ -423,7 +423,7 @@ evaluate() takes the magnetostatic-reduction code path automatically.
    tangential continuity but the NORMAL component can be discontinuous
    across mesh element boundaries -- when sampling H = (1/mu) curl(A)
    at face centroids, you may sample a discontinuous value.  Use
-   `gf.Set(radia.curl(gf_A))` to project into an HDiv or H1^3 space
+   `gf.Set(ngsolve.curl(gf_A))` to project into an HDiv or H1^3 space
    first when you need smoother surface values.
 
 4. **omega sign convention**.  This module uses exp(+jwt) so that
@@ -589,15 +589,10 @@ EFIE / MFIE inner solve and goes straight to the far-field formula.
 ## Use-case C:  Re-radiate as a Radia source for a derived field
 ##              quantity (force, energy, mutual inductance)
 
-For lab-internal use:  solve the heavy FEM once (a yoke + coil +
-Kelvin), extract NFS on a sphere just outside the yoke, then re-use
-the NFS as a Radia source in many downstream calculations (force on
-a beam pipe, mutual to a sensor coil, etc.) without re-running FEM.
-
-  Phase 4 -- (planned) Accelerator dipole magnet, NFS at R = 1 m
-             outside yoke, Radia evaluation of integrated B*dl along
-             a curved beam trajectory.  Acceptance: matches direct
-             FEM evaluation within 0.1 % over a 5 m path.
+Solve the source FEM problem once, extract an NFS on a surface enclosing
+the source, and reuse it for downstream calculations such as force or
+mutual inductance. Verify the derived quantity against the direct FEM
+evaluation for the intended geometry and path.
 
 ## Failure modes to test for
 

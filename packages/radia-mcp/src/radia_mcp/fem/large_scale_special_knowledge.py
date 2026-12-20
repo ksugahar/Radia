@@ -103,20 +103,10 @@ Decompose A into:
 Solve macro problem on coarse mesh + cell problem in 1D representative
 volume. Effective material law μ_eff(ω, B²) captures lamination physics.
 
-## Lab implementation
+## Lamination workflow
 
-`radia.calc_motor_lamination` (v3 voltage drive, v4 nonlinear ν(B²)
-with DEIM, v5 Frljić 2026 anisotropic μ_eff tensor)
-
-```python
-import radia
-result = radia.calc_motor_lamination(
-    vol_path="laminated_motor.vol",
-    frequency=50,
-    effective_target="reaction",   # Schöbinger 2020
-    formulation="voltage_drive",   # Hanser 2025
-)
-```
+Use voltage drive, a nonlinear effective material law, and an anisotropic
+permeability tensor when required by the model.
 
 See `radia_mcp.motor.hollaus_eddy` for the full genealogy and code.
 

@@ -59,7 +59,6 @@ everything it needs from raw geometry topology:
 Driver:
 
 ```
-python -m radia.radia_ih  --step coil.step      # PEEC mode
 calc_peec.py --step coil.step
 ```
 
@@ -80,8 +79,6 @@ Every FEM panel reads `.vol` because it needs labels:
 Driver:
 
 ```
-python -m radia.radia_ih  model.vol             # FEM mode
-python -m radia.radia_em  model.vol
 calc_fem_kelvin.py --vol model.vol
 calc_fem_coilmesh.py --vol model.vol
 ```

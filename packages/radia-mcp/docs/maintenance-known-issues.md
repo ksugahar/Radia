@@ -144,9 +144,9 @@ then compiles manuscript-only bbl delivery with shell escape disabled. Both
 plain and IEEEtran passed two pdflatex runs, one-page checks, undefined citation,
 missing glyph and overfull-box checks, plus extracted Unicode/literal text
 assertions. Full-page Poppler images were visually reviewed without clipping,
-overlap or missing glyphs. Evidence lives under
-private-runtime-path (PDFs, acceptance.json and images); the
-dedicated pytest result has 2 passes. This closes the named synthetic rendering
+overlap or missing glyphs. The validation evidence includes PDFs,
+`acceptance.json`, and images. The dedicated pytest result has 2 passes.
+This closes the named synthetic rendering
 cases, not arbitrary bst styles, languages, macro expansion or real-manuscript
 submission acceptance. The test leaves visual_review=pending until human/agent
 inspection; a text-only pass must not claim visual approval.

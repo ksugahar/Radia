@@ -16,8 +16,7 @@ Netgen `.vol` through `cubit_export_vol` (`radia.cubit_to_netgen` in an isolated
 ## Typical Workflow
 
 MCP scratch files and native journal generations honor `CUBIT_MCP_TEMP` on
-Windows, Linux and macOS. Without an override, Windows uses `C:/temp` and
-other platforms use the system temporary directory. Journals refuse overwrite;
+Windows, Linux and macOS. Without an override, the OS temporary directory is used. Journals refuse overwrite;
 use a caller-owned per-run scratch root for isolated tests, not a shared fixed
 test-client path. This does not start Cubit or change its licensing requirements.
 
@@ -1154,7 +1153,7 @@ play "export_mesh.py"
 # Execute from command line (use CUBIT_PATH or full path)
 "%CUBIT_PATH%\\coreform_cubit.com" -batch -nographics -nojournal workflow.jou
 # Or with full path:
-"C:\\Program Files\\Coreform Cubit 2026.12private-runtime-path" -batch -nographics -nojournal workflow.jou
+"C:\\Program Files\\Coreform Cubit 2026.12\\bin\\coreform_cubit.exe" -batch -nographics -nojournal workflow.jou
 ```
 
 ## Batch Mode vs GUI Mode
@@ -3516,7 +3515,7 @@ Human GUI work is separate and exchanges saved artifacts with headless work.
 CUBIT_UTF8_PATH = """
 # UTF-8 / Japanese path support
 
-Before 0.6.0, `cubit_export_vol "private-runtime-path"` raised:
+Before 0.6.0, `cubit_export_vol "mesh.vol"` raised:
 
 ```
 No mapping for the Unicode character exists in the target multi-byte
@@ -3558,7 +3557,7 @@ UTF-8.  This is a Cubit core limitation; the export route cannot fix it.
 ## Verification
 
 ```
-cubit_export_vol "private-runtime-path" overwrite
+cubit_export_vol "mesh.vol" overwrite
 # -> writes 22,521 bytes on the reference sphere test
 ```
 

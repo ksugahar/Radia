@@ -20,8 +20,7 @@ Run with the intended absolute Python executable and `-s` to isolate user-site
 packages. Do not rely on whichever `python` an unrelated shell resolves.
 
 ```powershell
-python -s -m radia_mcp.maintenance config private-runtime-path
-python -s -m radia_mcp.maintenance config private-runtime-path
+python -s -m radia_mcp.maintenance config ./mcp.json
 # Review the JSON plan, stop concurrent configuration editors, then add --apply.
 ```
 
@@ -116,7 +115,7 @@ wheel tests remain isolated and retain independent acceptance gates.
 Run existing tests, not duplicated maintenance versions. From the package root:
 
 ```powershell
-python -s -m pytest tests/test_maintenance.py tests/test_capability_packs.py --junitxml=private-runtime-path
+python -s -m pytest tests/test_maintenance.py tests/test_capability_packs.py --junitxml=maintenance-results.xml
 ```
 
 Install maintenance extras as appropriate. A missing-dependency skip

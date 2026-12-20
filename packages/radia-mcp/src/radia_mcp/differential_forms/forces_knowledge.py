@@ -874,13 +874,9 @@ The 2008 follow-up tunes it for **hysteresis**: extends to a
 *differential* reluctivity at the current B(H) operating point,
 remaining O(N²) per iteration (no LU re-factorization).
 
-### Why this matters for the Sugahara lab
+### Application to nonlinear magnetostatics
 
-Radia ships `hantila_solver` (CLAUDE.md "Hantila Polarization Method").
-The Dlala-Belahcen-Arkkio acceleration is a **drop-in upgrade**:
-same constant-LHS factorization, but with a smarter α update
-schedule.  Expected speedup: 3-5x in iteration count on
-saturable-iron problems.
+The acceleration keeps the constant left-hand-side factorization and updates the polarization parameter during iteration.
 
 Implementation status: not yet ported to Radia's Hantila benchmark lane.
 Worth a half-day project to test against the Radia validation benchmark

@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+## [3.0.0]
+
 - Report run and validation failures as MCP tool errors with stable ids listed in the guide.
 
 - Sync README server discovery with the live catalog and guard it with a contract test.
@@ -273,8 +275,8 @@ crystallized as its own package.
   projection; application recommendations use PRIMA / Foster modal models.
 - Outgoing Crossref/arXiv/publisher requests name the operator's contact from
   `RADIA_MCP_CONTACT_EMAIL` instead of a fixed maintainer address.
-- Generated working files default to `RADIA_MCP_TEMP`, else `C:\temp` on
-  Windows, else the OS temporary directory (`radia_mcp.common.scratch`).
+- Generated working files honor `RADIA_MCP_TEMP` and otherwise use a
+  temporary directory (`radia_mcp.common.scratch`).
 - `motor_tritool_cross_reference` compares radia-ngsolve with the open 2D
   yardstick only; the vendor-only topic became `open_gaps`.
 - `execute_build123d`, `execute_cadquery`, `preview_shape_in_cubit` and
@@ -1453,7 +1455,7 @@ crystallized as its own package.
   layers that pair with that external server.  Install the official
   server separately with `pip install --upgrade optuna optuna-mcp` and
   run it as `optuna-mcp` (optionally with
-  `--storage sqlite:///private-runtime-path` for persistence).
+  `--storage sqlite:///optuna.db` for persistence).
 - **radia-ngsolve (dtn_coarse_mesh, accuracy)**: tightened the `p`-method
   claim after an adversarial methodology review. "mode `n` exact iff order
   `p ≥ n`" is precise only in the **reference space** / 2-D; on the curved
@@ -1789,8 +1791,8 @@ Web-research basis (2026-05-26):
     text-text overlap clean, recipe content, IoU math (4 corner cases)
   - Undefined variables: clean paper with where-clauses (0 undefined),
     \\eta_s undefined flagged, IEEEdescription nomenclature exempts
-    defined symbols, universal whitelist exempts private-runtime-path
-    extra_whitelist runtime arg, missing tex returns error,
+    defined symbols, universal whitelist exempts symbols supplied through the
+    extra_whitelist runtime argument, missing tex returns error,
     first-occurrence context retrieved
 
 ### Verification

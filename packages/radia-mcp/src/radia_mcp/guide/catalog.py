@@ -503,7 +503,7 @@ EXTERNAL_PACKAGES: dict[str, dict[str, Any]] = {
         "entry_point": "optuna-mcp",
         "description": "Official Optuna MCP server for Study, Trial, "
                        "Visualization, and Dashboard operations. Use "
-                       "`--storage sqlite:///C:/temp/optuna_mcp.db` for "
+                       "`--storage sqlite:///optuna_mcp.db` for "
                        "persistent lab sessions.",
         "owns": "Every shared Optuna operation present in the live MCP tools/list response.",
         "license": "MIT",

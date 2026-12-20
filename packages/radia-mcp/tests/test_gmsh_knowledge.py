@@ -35,7 +35,8 @@ def test_gmsh_knowledge_records_zup_geo_opt_and_animation_export():
 
     assert "Programmatic PNG/GIF Export" in animation
     assert "gmsh.fltk.initialize()" in animation
-    assert 'Path("C:/temp")' in animation
+    assert 'frame_dir = Path("frames")' in animation
+    assert "frame_dir.mkdir(exist_ok=True)" in animation
     assert "PostProcessing.AnimationCycle = 0" in animation
     assert "gmsh_export_animation" in animation
     assert "PostProcessing.Link = 1" in animation

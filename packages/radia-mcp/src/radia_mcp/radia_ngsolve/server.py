@@ -19,6 +19,12 @@ Usage:
     radia-ngsolve --selftest   # Run self-test
 """
 
+if __name__ == "__main__":
+    # Import through the canonical name before constructing any tool registry.
+    from .server import main
+
+    raise SystemExit(main())
+
 import os
 import json
 import sys
@@ -2075,7 +2081,3 @@ def main():
     else:
         from radia_mcp.common.windows_stdio import run_stdio
         run_stdio(mcp)
-
-
-if __name__ == '__main__':
-    main()

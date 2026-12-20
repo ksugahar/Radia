@@ -40,7 +40,7 @@ def _cubit_temp_root() -> Path:
     configured = os.environ.get("CUBIT_MCP_TEMP")
     if configured is not None:
         return Path(configured)
-    return Path("C:/temp" if sys.platform == "win32" else tempfile.gettempdir())
+    return Path(tempfile.gettempdir())
 
 
 def _assign_kill_on_close_job(pid: int):

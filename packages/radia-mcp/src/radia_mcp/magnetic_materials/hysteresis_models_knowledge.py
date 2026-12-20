@@ -337,7 +337,6 @@ Need: magnetic hysteresis in FE solver
 ├── Need FULL micromagnetics (domain wall dynamics)?
 │   └── LLG (Landau-Lifshitz-Gilbert)
 │       - Too expensive for >μm scale
-│       - See radia.lab.LLG examples (research only)
 │
 └── DC only, no hysteresis needed?
     └── NonlinearMaterial(table=...) (B-H curve, no minor loops)

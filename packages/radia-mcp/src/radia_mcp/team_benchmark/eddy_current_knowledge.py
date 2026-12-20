@@ -127,7 +127,7 @@ Iron: nonlinear BH curve provided
 
 ## Lab usage
 
-- Validates `radia.calc_motor_transient`
+- Validates `radia.panels.calc_motor_transient`
 - Validates Hollaus MSFEM with TD coupling
 - Cross-link to `radia_mcp.motor.calc_motor_transient`
 

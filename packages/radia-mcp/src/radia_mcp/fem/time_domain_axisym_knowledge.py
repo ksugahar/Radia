@@ -27,7 +27,7 @@ Implicit Euler:
 
 ## Lab use
 
-- `radia.calc_motor_transient` (transient motor solver)
+- `radia.panels.calc_motor_transient` (transient motor solver)
 - Hollaus MSFEM with TD coupling
 - See `radia_mcp.motor.calc_motor_transient`
 
@@ -124,7 +124,7 @@ Apply Galerkin in time (or balance harmonics) → block matrix system for
 ## Lab status
 
 - Reference layer; not yet a production panel
-- Could integrate with `radia.calc_motor_transient` for steady-state
+- Could integrate with `radia.panels.calc_motor_transient` for steady-state
 - See research papers in `10_FEM_定式化/23_ハーモニックバランス法/`
 
 ## References (this folder)
@@ -186,7 +186,7 @@ load impedance).
 For Schöbinger-Hanser voltage-driven coil modeling:
 - Compute effective coil impedance Z_eff(ω) via FEM Schur complement
 - Couple Z_eff to circuit time-stepping
-- See `radia.calc_motor_lamination v3+` and `radia_mcp.motor.hollaus_eddy`
+- See `the lamination panel` and `radia_mcp.motor.hollaus_eddy`
 
 ## References (this folder)
 

@@ -599,8 +599,7 @@ found a new geometry class -- file a bug report with the .step.
 PEEC_IND_JAPANESE_PATH = """
 # PEEC inductance — Japanese / Unicode path support
 
-Verified 2026-04-21 on validation runtime + runtime host with paths like
-``private-runtime-path``:
+Verification results from 2026-04-21:
 
 | Layer                              | Status | Mechanism                               |
 |------------------------------------|--------|------------------------------------------|

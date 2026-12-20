@@ -119,8 +119,7 @@ all polynomial orders.
 
 ## 4. Verifying in Mathematica
 
-A working H¹ p=2 demo lives at `private-runtime-path`
-(generated from this conversation). Extension recipes for H(curl):
+The quadratic H¹ construction provides a starting point for the following extensions. Extension recipes for H(curl):
 
 - **Nédélec lowest order:** `N_e = λᵢ ∇λⱼ − λⱼ ∇λᵢ` for each edge e=(i,j).
 - **Edge gradient at order k:** `∇ Lob_k^scaled(λⱼ−λᵢ, λᵢ+λⱼ)` —

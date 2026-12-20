@@ -86,7 +86,7 @@ development/build host for long jobs). Do not silently pretend a MATLAB run happ
 
 ## Promotion Rule
 
-Keep experimental MATLAB notebooks/scripts in `C:\temp` until the method is
+Keep experimental MATLAB notebooks and scripts in a local working directory until the method is
 stable. Promote reusable code to `src/`, durable validation to
 `validation_test/<topic>/`, human-facing explanation to `docs/<topic>/`, and
 agent-facing rules to this skill or a `radia_mcp.<topic>` server.

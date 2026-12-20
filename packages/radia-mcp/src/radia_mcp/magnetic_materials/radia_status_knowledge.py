@@ -110,11 +110,11 @@ Scenario
 │   └── Full: TODO (planned via PermanentMagnet; the MatMagCurve skeleton was removed 2026-06-26)
 │
 ├── Effective material for laminated stack (μ_eff complex per freq)
-│   └── radia.calc_motor_lamination (Hollaus MSFEM, see motor_hollaus_eddy)
+│   └── radia.panels.calc_motor_lamination (Hollaus MSFEM, see motor_hollaus_eddy)
 │        Not via Mat class — via panel script
 │
 └── Time-domain transient with hysteresis (Picard / Newton)
-    └── radia.calc_motor_transient + radia.PlayHysteresisMaterial state mgmt
+    └── radia.panels.calc_motor_transient + radia.PlayHysteresisMaterial state mgmt
         (CommitState after each converged time step)
 ```
 
