@@ -41,26 +41,30 @@ def test_reject_open_marching_squares_contour():
         extract_contours(axis, axis, np.broadcast_to(axis[:, None], (20, 20)), 0.0)
 
 
-def test_cylindrical_gradient_stage_ordering(tmp_path):
+@pytest.mark.parametrize("larger_gap", [False, True], ids=["low-loss", "larger-gap"])
+def test_cylindrical_gradient_stage_ordering(tmp_path, larger_gap):
     pytest.importorskip("pxr")
     pytest.importorskip("radia")
     from radia_mcp.modelir import DesignProblem, ModelIR, Output, Source
     from radia_mcp.modelir.solve import SolveModelIR
     from radia_mcp.modelir.usd_io import write_model
 
-    u = np.linspace(0, 0.2 * np.pi, 256, endpoint=False).tolist()
-    v = np.linspace(-0.15, 0.15, 129).tolist()
+    half_length, n_u, n_v = (0.12, 128, 65) if larger_gap else (0.15, 256, 129)
+    gap = 0.0205 if larger_gap else 0.005
+    abscissas = (0.0,) if larger_gap else (-0.004, 0.004)
+    u = np.linspace(0, 0.2 * np.pi, n_u, endpoint=False).tolist()
+    v = np.linspace(-half_length, half_length, n_v).tolist()
     zs = np.linspace(-0.027, 0.027, 13)
     evaluation = [[0.004, 0.003, float(z)] for z in np.linspace(-0.025, 0.025, 12)]
     problem = DesignProblem(
         winding_surface={"kind": "cylinder", "u": u, "v": v,
                          "radius": 0.1, "basis_stride": 4, "axisymmetric": True},
         target_field={
-            "points": [[x, 0, float(z)] for z in zs for x in (-0.004, 0.004)],
+            "points": [[x, 0, float(z)] for z in zs for x in abscissas],
             "gradient_direction": [0, 0, 1], "field_direction": [0, 0, 1],
-            "gradient_strength": 0.01, "relative_tolerance": 0.12, "correction_steps": 10,
+            "gradient_strength": 0.01, "relative_tolerance": 0.12, "correction_steps": 8 if larger_gap else 10,
         },
-        conductor_gap=0.005,
+        conductor_gap=gap,
         jmax=40000,
         evaluation_points=evaluation,
     )
@@ -69,13 +73,22 @@ def test_cylindrical_gradient_stage_ordering(tmp_path):
     result = SolveModelIR(path, tmp_path / "design.json")
     design = result["design"]
     stages = design["strength"]
-    assert 0 < stages["contouring"] < stages["corrected"] <= stages["continuous"]
+    assert 0 < stages["contouring"] <= stages["continuous"]
+    assert 0 < stages["corrected"] <= stages["continuous"]
+    if design["uncorrected_meets_design_tolerance"]:
+        assert stages["corrected"] >= stages["uncorrected_single_stroke"]
+    assert design["correction_selected"] == (design["selected_correction_iteration"] > 0)
+    if larger_gap:
+        assert stages["contouring_ratio"] < 0.92  # Around 0.9, with headroom for discretization.
+        assert design["correction_selected"]
+        assert stages["corrected"] > stages["uncorrected_single_stroke"]
+        assert design["evaluation_error"] < design["uncorrected_evaluation_error"]
+
     assert design["reproducibility"]["evaluation_points"] == len(evaluation)
     assert design["reproducibility"]["design_points"] == len(problem.target_field["points"])
     assert design["lobe_count"] == 2
     assert design["loop_count"] == design["turns_used"]
     assert design["turns_used"] >= np.floor(design["N_gap"]) - 1
-    assert design["evaluation_error"] < design["contoured_evaluation_error"]
 
     write_model(path, ModelIR(
         "Returned winding",

@@ -547,6 +547,8 @@ def solve_stream_function(problem):
     limit = reweighted_bound["G_bound"]
     contour_per_amp = strength(_field(initial[0], 1.0, design, "b") @ component)
     _check_strength("Contoured", contour_per_amp, limit)
+    uncorrected_per_amp = strength(wound_field(initial)) / initial[2]
+    _check_strength("Uncorrected single stroke", uncorrected_per_amp, limit)
     strengths = []
     for count, row in candidates:
         winding = row["winding"]
@@ -568,12 +570,18 @@ def solve_stream_function(problem):
     b_field = _field(evaluation_paths, current, evaluation, "b")
     h_field = _field(evaluation_paths, current, evaluation, "h")
     evaluation_target = gradient * ((evaluation - center) @ direction)
+    uncorrected_error = GainCorrectedMaxError(
+        _field([initial[1], *leads], initial[2], evaluation, "b") @ component, evaluation_target
+    )
+    uncorrected_design_error = GainCorrectedMaxError(wound_field(initial), desired)
     return {
         "fields": [{"name": "evaluation", "points": evaluation.tolist(),
                     "B": b_field.tolist(), "H": h_field.tolist()}],
         "p2_bound": p2_bound,
         "reweighted_bound": reweighted_bound,
         "strength": {"continuous": continuous, "contouring": contour_strength,
+                     "uncorrected_single_stroke": uncorrected_per_amp * current,
+                     "uncorrected_single_stroke_ratio": uncorrected_per_amp / limit,
                      "corrected": stroke_strength, "contouring_ratio": contour_strength / continuous,
                      "corrected_ratio": stroke_strength / continuous},
         "turns_used": len(loops),
@@ -586,6 +594,12 @@ def solve_stream_function(problem):
         "turn_failures": {str(count * (2 if axial else 1)): reason for count, reason in failures.items() if count > corrected_turns},
         "contoured_evaluation_error": GainCorrectedMaxError(
             _field(initial[0], initial[2], evaluation, "b") @ component, evaluation_target),
+        "correction_selected": best["it"] > 0,
+        "selected_correction_iteration": best["it"],
+        "uncorrected_turn_count": len(initial[0]),
+        "uncorrected_design_error": uncorrected_design_error,
+        "uncorrected_meets_design_tolerance": uncorrected_design_error <= tolerance,
+        "uncorrected_evaluation_error": uncorrected_error,
         "evaluation_error": GainCorrectedMaxError(b_field @ component, evaluation_target),
         "current_potential": (basis @ best["psi"]).tolist(),
         "contours": [loop.tolist() for loop in initial[0]],

@@ -425,6 +425,8 @@ ACA_TSVD_SINGLE_STROKE = r"""
 
 ### 3. Contouring loses gradient strength and target correction recovers some of it
 
+With little contouring loss, as in axisymmetric windings with many rings, target correction has little strength to recover.
+
 Report the continuous-current limit, the contour winding, and the corrected
 single-stroke winding as three stages. Converting continuous current to a
 finite set of contours reduced strength to about 60% of the continuous limit
