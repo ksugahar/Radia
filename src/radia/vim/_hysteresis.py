@@ -285,7 +285,8 @@ def _envelope_residual_newton(material, states, rhs, m, b, evaluate, load, gram,
     initial_norm = max(resnorm, np.linalg.norm(rhs))
     preconditioner = LinearOperator((m.size, m.size), matvec=gram.apply_configured_mass_riesz)
     rel = 0.0
-    for outer in range(nl_maxit + 1):
+    outer = 0
+    while outer <= nl_maxit:
         if resnorm == 0.0 or (resnorm <= nl_tol * initial_norm and rel <= nl_tol):
             return m, b, h, outer, iterations - gmres_iterations, rel, m_scale, dict(
                 hacapk_applies=applies, hacapk_s=demag_s, material_s=material_s,
@@ -337,10 +338,17 @@ def _envelope_residual_newton(material, states, rhs, m, b, evaluate, load, gram,
                 m, r, b, h, resnorm = candidate, rt, bt, ht, trial_norm
                 m_scale = max(m_scale, float(np.linalg.norm(m)))
                 rel = scale * np.linalg.norm(delta) / (m_scale + 1e-30)
+                outer += 1
                 break
         else:
-            raise RuntimeError(f"Envelope Stop Newton line search failed at iteration {outer}")
+            if linear_solver == "cg":
+                linear_solver = "gmres"
+                continue
+            raise RuntimeError(
+                f"Envelope Stop Newton {linear_solver} line search failed at iteration {outer} "
+                f"(relative residual {resnorm / initial_norm:.3e})")
     raise RuntimeError(f"Envelope Stop Newton failed after {nl_maxit} iterations")
+
 
 class _QuadratureCoupling:
     """NGSolve-native BDM2 state evaluation and weak-load projection."""
