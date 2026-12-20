@@ -22,6 +22,8 @@ import os
 import numpy as np
 import pytest
 
+pytestmark = pytest.mark.gpu_device
+
 ENTRY_REL = 1e-10
 OPERATOR_REL = 1e-9
 MASS_REL = 1e-12

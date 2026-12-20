@@ -384,7 +384,9 @@ def test_every_shipped_module_has_an_agreement_or_explicit_exclusion(monkeypatch
             assert route["excluded"] and "pytest_node" not in route
             continue
         filename, node = route["pytest_node"].split("::")
-        assert (ROOT / filename).resolve().is_relative_to(ROOT / "tests")
+        test_path = (ROOT / filename).resolve()
+        test_roots = (ROOT / "tests", ROOT / "packages/radia-gpu/tests")
+        assert any(test_path.is_relative_to(directory) for directory in test_roots), filename
         assert route["criterion"] and route["enable_env"].startswith("RADIA_")
         tree = ast.parse((ROOT / filename).read_text(encoding="utf-8"))
         assert node.split("[")[0] in {

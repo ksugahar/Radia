@@ -20,6 +20,8 @@ import os
 
 import numpy as np
 import pytest
+
+pytestmark = pytest.mark.gpu_device
 from scipy.sparse import csc_matrix, diags
 
 ENTRY_REL = 1e-10
