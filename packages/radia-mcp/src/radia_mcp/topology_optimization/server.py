@@ -145,6 +145,7 @@ def topology_opt_lattice_design(request_json: str) -> str:
     """Return the experimental Cartesian shape handoff and exterior probe fields.
 
     Supply the keyword arguments of radia.vim.OptimizeLatticeShape as JSON.
+    The ModelIR v1 response contains the design at lattice_topology.result.
     """
     import json
 
@@ -154,7 +155,10 @@ def topology_opt_lattice_design(request_json: str) -> str:
 @mcp.tool()
 def topology_opt_verify_lattice_shape(design_json: str, body_fitted_vol: str,
                                      label_contract: str, shape_sha256: str) -> str:
-    """Solve the checked body-fitted mesh and report informational field differences."""
+    """Return a ModelIR v1 comparison against the checked body-fitted mesh.
+
+    Pass the design's lattice_topology.result object as design_json.
+    """
     import json
 
     return call_lattice_worker("verify", dict(
