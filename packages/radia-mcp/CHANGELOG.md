@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Moved axisymmetric solve kernels behind ModelIR and updated their verification callers.
+
 - Published the ModelIR v1 specification and added a schema drift and version contract.
 
 - Added periodic motor, lattice topology and HDiv demagnetization ModelIR routes.

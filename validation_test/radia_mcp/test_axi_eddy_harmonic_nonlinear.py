@@ -24,7 +24,7 @@ if _SRC not in sys.path:
 from ngsolve import (Mesh, CoefficientFunction, Conj, sqrt, Integrate, grad, dx,
                      TaskManager, x as r_cf)
 from netgen.occ import OCCGeometry, MoveTo, Glue, X, Y
-from radia_mcp.radia_ngsolve.solve import (solve_axi_eddy_harmonic,
+from radia_mcp.modelir.routes._axisym_kernels import (solve_axi_eddy_harmonic,
                                            solve_axi_eddy_harmonic_nonlinear)
 
 MU0 = 4e-7 * math.pi

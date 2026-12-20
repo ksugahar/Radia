@@ -20,7 +20,8 @@ from netgen.meshing import (
 )
 from netgen.occ import OCCGeometry, MoveTo, WorkPlane, Glue, X, Y
 
-from radia_mcp.radia_ngsolve.solve import solve_axi_eddy, solve_planar_eddy
+from radia_mcp.modelir.routes._axisym_kernels import solve_axi_eddy
+from radia_mcp.radia_ngsolve.solve import solve_planar_eddy
 
 
 MU0 = 4.0e-7 * math.pi

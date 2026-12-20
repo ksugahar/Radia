@@ -24,7 +24,7 @@ for _path in (
         sys.path.insert(0, _path)
 
 from radia.axifem import H1Henrotte
-from radia_mcp.radia_ngsolve.solve import (
+from radia_mcp.modelir.routes._axisym_kernels import (
     axisymmetric_constraint_residual_contract,
     solve_axi_magnetostatic,
     solve_axi_magnetostatic_dual_boundary_average,

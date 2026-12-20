@@ -14,7 +14,7 @@ on shape ratios and M, not absolute size), so we reproduce the identical
 geometry numerically in SI (lengths used as-is, mu0 = 4 pi e-7, Hc = 3e5) and
 the B values match the reference's millimeter problem in tesla directly.
 
-We solve the same magnet with solve_axi_magnetostatic on a large truncated
+We solve the same magnet through the ModelIR axisymmetric route on a large truncated
 domain (open-boundary approximation, R_out = 500 >> 50 so truncation < 0.2 %),
 sample B_z at the same (r=7, z) points, and require agreement with the stored
 regression reference to within 3 % of the peak field.
@@ -86,18 +86,32 @@ def main():
     Z = np.asarray(d["Z"], dtype=float).ravel()
     B_ref = np.asarray(d["B"], dtype=float).ravel()
 
-    from ngsolve import (Mesh, CoefficientFunction, grad, TaskManager)
-    from ngsolve import x as r_cf
-    from radia_mcp.radia_ngsolve.solve import solve_axi_magnetostatic
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+
+    from radia_mcp.modelir import AxisymmetricCircuitStudy, ModelIR
+    from radia_mcp.modelir.solve import SolveModelIRNative
+    from radia_mcp.modelir.usd_io import write_model
 
     mesh = build_mesh()
-    nu = CoefficientFunction(1.0 / MU0)   # mu_r = 1 everywhere
-
-    with TaskManager():
-        gfu = solve_axi_magnetostatic(
-            mesh, nu, magnets={"magnet": (HC, 90.0)}, order=2)
-
-    B_z = grad(gfu)[0] + gfu / r_cf
+    with TemporaryDirectory(prefix="modelir-open-region-magnet-") as directory:
+        vol = Path(directory) / "magnet.vol"
+        mesh.ngmesh.Save(str(vol))
+        layer = vol.with_suffix(".usda")
+        write_model(layer, ModelIR(
+            "Open-region magnet cross-check",
+            axisymmetric_circuit=AxisymmetricCircuitStudy(
+                domain={"vol_text": vol.read_text(encoding="utf-8"), "element_family": "P2",
+                        "dirichlet_boundaries": ["axis", "outer"]},
+                materials={name: {"permeability_h_per_m": MU0, "conductivity_s_per_m": 0}
+                           for name in mesh.GetMaterials()},
+                circuit={"operation": "magnetostatic", "permanent_magnets": {
+                    "magnet": {"coercive_field_a_per_m": HC, "angle_from_radial_deg": 90.0},
+                }},
+            ),
+        ))
+        native = SolveModelIRNative(layer)
+    mesh, B_z = native.handles["mesh"], native.handles["B"][1]
 
     # Sample B_z at the reference points (r = 7, z in [-50, 50]); off-axis so the
     # H1Henrotte gradient is reliable.

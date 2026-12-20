@@ -12,7 +12,7 @@ def test_axisymmetric_nonlinear_solver_keeps_permanent_magnet_load() -> None:
     from netgen.occ import Glue, MoveTo, OCCGeometry, X, Y
     from ngsolve import Integrate, Mesh, grad, x
 
-    from radia_mcp.radia_ngsolve.solve import solve_axi_magnetostatic_nonlinear
+    from radia_mcp.modelir.routes._axisym_kernels import solve_axi_magnetostatic_nonlinear
 
     mu0 = 4.0e-7 * math.pi
     magnet = MoveTo(0.0, -0.2).Rectangle(0.3, 0.4).Face()

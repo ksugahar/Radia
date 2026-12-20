@@ -165,7 +165,7 @@ def _solve_prescribed_magnetostatic(request, handles):
     import math
 
     import ngsolve as ng
-    from ...radia_ngsolve.solve import axi_vdof_magnet_bz_average, solve_axi_magnetostatic
+    from ._axisym_kernels import axi_vdof_magnet_bz_average, solve_axi_magnetostatic
     from ...radia_ngsolve.vol2d_dynamics import DYNAMIC_SCHEMA, _open_space, _prepare_request
 
     prepared, mesh_view, materials = _prepare_request(request)
@@ -222,7 +222,7 @@ def _solve_driven_region(request, handles):
     import math
 
     import ngsolve as ng
-    from ...radia_ngsolve.solve import solve_axi_eddy
+    from ._axisym_kernels import solve_axi_eddy
     from ...radia_ngsolve.vol2d_dynamics import DYNAMIC_SCHEMA, _open_space, _prepare_request
 
     prepared, mesh_view, materials = _prepare_request(request)

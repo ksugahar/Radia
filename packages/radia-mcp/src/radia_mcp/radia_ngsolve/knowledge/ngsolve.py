@@ -5900,10 +5900,14 @@ estimate. Closed form (surface-charge model, recoil mu_r=1):
 Br L/(2 sqrt(R^2+(L/2)^2)), far field -> the dipole Br R^2 L/(2 z^3).
 
 ```python
-from radia_mcp.radia_ngsolve.solve import solve_axi_magnetostatic, cylinder_magnet_axial_field, NU0, MU0
-# axisymmetric (r,z): magnet rectangle in air; rigid axial M = Br/mu0 via theta=90 deg
-gfu = solve_axi_magnetostatic(mesh, CoefficientFunction(NU0),
-                              magnets={"magnet": (Br/MU0, 90.0)}, order=2)
+from radia_mcp.modelir.solve import SolveModelIRNative
+
+# In the prescribed magnetostatic ModelIR study:
+magnet_spec = {"magnet": {"coercive_field_a_per_m": Br / MU0,
+                          "angle_from_radial_deg": 90.0}}
+# Set circuit.permanent_magnets to magnet_spec and solve the layer.
+native = SolveModelIRNative(layer)
+mesh, gfu = native.handles["mesh"], native.handles["vector_potential"]
 ```
 
 AXI EXTRACTION RECIPE (hard-won; reuse for ANY axisymmetric post-processing):
@@ -5946,16 +5950,15 @@ NGSOLVE_SOLENOID = r"""
 
 Air-cored coil design. A solenoid (radius a, length L, n turns/m, current I) is an
 azimuthal current sheet K = nI -> model the winding as a thin annulus carrying
-J_phi = nI/t, solved with ``solve_axi_magnetostatic(mesh, NU0, Jr=J_phi_cf)``.
+J_phi = nI/t, specified as ``current_density_a_per_m2={"coil": n*I/t}`` on the prescribed ModelIR route.
 
 ```python
-from radia_mcp.radia_ngsolve.solve import (solve_axi_magnetostatic,
-    solenoid_axial_field, solenoid_inductance_long, NU0)
+from radia_mcp.modelir.solve import SolveModelIRNative
 from radia_mcp.radia_ngsolve.force import inductance_axi
-Jr  = mesh.MaterialCF({"coil": n*I/t}, default=0.0)
-gfu = solve_axi_magnetostatic(mesh, CF(NU0), Jr=Jr, order=2)
-B   = CF((grad(gfu)[0] + gfu/x, -grad(gfu)[1]))          # (B_z, B_r)
-L_ind = inductance_axi(B, mesh, NU0, I)                  # 2 W / I^2  (per-turn I !)
+native = SolveModelIRNative(layer)  # prescribed magnetostatic study
+mesh, gfu = native.handles["mesh"], native.handles["vector_potential"]
+B = CF((grad(gfu)[0] + gfu/x, -grad(gfu)[1]))  # (B_z, B_r)
+L_ind = inductance_axi(B, mesh, NU0, I)       # 2 W / I^2 (per-turn I)
 ```
 
 Two validated outputs (validation/force/validate_force_xval.py::validate_solenoid_field_and_inductance):
@@ -6024,7 +6027,7 @@ for uniform fields (NMR shim, sensor/magnetometer calibration, beam optics).
 ``B_z = (mu0 N I a^2/2)[((z-s/2)^2+a^2)^-3/2 + ((z+s/2)^2+a^2)^-3/2]``; Helmholtz =
 ``separation == a``, centre ``B0 = (4/5)^(3/2) mu0 N I/a = 0.7155 mu0 NI/a``. (Pass
 ``-I`` to one loop for ANTI-Helmholtz: a linear gradient / magnetic bottle / axial
-quadrupole.) Solve with ``solve_axi_magnetostatic(Jr=...)`` (two loop regions), extract
+quadrupole.) Use a prescribed magnetostatic ModelIR study with current density for both loop regions, extract
 on-axis B_z with the L2-project + near-axis radial-mean recipe.
 
 KEY (uniformity): the figure of merit is the field FLATNESS over the central working

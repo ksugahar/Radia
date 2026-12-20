@@ -4885,7 +4885,7 @@ def eggshell_force_axi(B, mesh, center, r_inner, r_outer, air_region="air"):
 
     ``B`` = ``CF((B_r, B_z))`` is the meridional flux density
     (``B_r = -grad(u)[1]``, ``B_z = grad(u)[0] + u/r`` from
-    :func:`solve_axi_magnetostatic`).  The band ``r_inner < rho < r_outer``,
+    a prescribed magnetostatic ModelIR study).  The band ``r_inner < rho < r_outer``,
     ``rho = |(r, z) - center|``, must lie in the air enclosing the body's
     cross-section.  Only the AXIAL force is returned -- an axisymmetric body has
     no net radial force.  The ``2*pi*r`` toroidal weight makes this a 3D force:
@@ -5036,7 +5036,7 @@ def inductance_axi(B, mesh, nu, current, region=None):
 
     where the factor 2*pi converts the meridional-plane energy to the full
     toroidal (3D) energy.  B = (B_z, B_r) = (grad(u)[0]+u/r, -grad(u)[1])
-    from ``solve_axi_magnetostatic``; ``nu`` = reluctivity; ``current`` = total
+    from the prescribed axisymmetric ModelIR solve; ``nu`` = reluctivity; ``current`` = total
     current through the coil cross-section [A].
 
     ``region=None`` uses the whole domain; pass a material name to restrict."""

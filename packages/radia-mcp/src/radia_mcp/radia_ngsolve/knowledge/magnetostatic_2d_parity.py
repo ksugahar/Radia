@@ -60,8 +60,7 @@ FEMM_MATRIX = """\
 (*) axisymmetric magnetics / eddy / nonlinear use H1Henrotte (axihenrotte FESpace)
 "(mat)" = a material model (anisotropic / complex-mu CF) usable in either path.
 -- see `axifem_documentation`. "(3D)" = available via the 3D eggshell / SIBC force.
-API: solve_axi_magnetostatic / solve_axi_eddy / solve_axi_eddy_harmonic /
-solve_axi_magnetostatic_nonlinear in solve.py; inductance_axi / ohmic_loss_axi /
+API: SolveModelIRNative with the axisym_eddy_circuit route; inductance_axi / ohmic_loss_axi /
 maxwell_surface_force / maxwell_surface_force_harmonic in force.py.
 Periodic and anti-periodic sector boundary conditions for cyclic symmetry:
 periodic_h1(mesh, order, dirichlet, antiperiodic=False) wraps H1 with
@@ -73,10 +72,10 @@ nonlinear Newton assembly with AssembleLinearization. For an imported 2D
 mesh, use identify_rotated_seam_nodes with the two seam boundary labels
 before constructing the NGSolve mesh.
 
-NOTE on the axi FORCED-harmonic eddy: the generic grad-weak-form solve_axi_eddy
+NOTE on the axi FORCED-harmonic eddy: the generic grad-weak-form ModelIR driven-region solve
 canNOT assemble the complex (nu-stiffness + j w sigma-mass) system -- H1Henrotte's
 AxiHenrotte DiffOps are real-coefficient only. The working path is
-solve_axi_eddy_harmonic: assemble the REAL closed-form C++ integrators
+ModelIR applied-potential harmonic solve: assemble the REAL closed-form C++ integrators
 AxiHenrotteStiffnessBFI(mu) + AxiHenrotteSigmaMassBFI(sigma) (the same ones behind
 the validated Cu-disk tau_1 eigenvalue), symmetrise, form S=K+j w M in scipy and
 solve. order=1 only (P2 AxiHenrotte has an axis-singularity NaN). Use the
@@ -133,25 +132,13 @@ P_pm   = ohmic_loss_2d(Ez, mesh, sigma, region="wire") # W/m ; Rac = 2P/|I|^2
 ## AXISYMMETRIC (A_phi, H1Henrotte FESpace)
 
 ```python
-from radia_mcp.radia_ngsolve.solve import (
-    solve_axi_magnetostatic, solve_axi_eddy, solve_axi_magnetostatic_nonlinear)
+from radia_mcp.modelir.solve import SolveModelIRNative
 from radia_mcp.radia_ngsolve.force import inductance_axi, ohmic_loss_axi
 
-# Axis (r=0) MUST be in dirichlet; B_z = grad(u)[0]+u/r, B_r = -grad(u)[1]
-A = solve_axi_magnetostatic(mesh, nu,
-        Jr=Jr_cf,                                      # phi-direction source [A/m^2]
-        magnets={"mag": (Hc, 90.0)})                   # theta=90 = axial magnetization
-
-# nonlinear B-H Picard (same nu_of_B interface as planar)
-A = solve_axi_magnetostatic_nonlinear(mesh, nu_of_B, Jr=Jr_cf, relax=0.5)
-
-# eddy / AC, current-driven (Vc = r*E_phi, NumberSpace):
-gfu = solve_axi_eddy(mesh, nu, sigma, omega,
-        driven_region="wire", total_current=I)         # I = int J_phi dr dz
-Az, Vc = gfu.components
-# voltage-driven (Vc = r*E_phi prescribed):
-Az = solve_axi_eddy(mesh, nu, sigma, omega, applied_Vc=Vc)
-
+native = SolveModelIRNative(layer)  # axisymmetric static or harmonic study
+mesh, Az = native.handles["mesh"], native.handles["vector_potential"]
+# For a driven-region harmonic case, use its r-weighted potential.
+Vc = complex(*native.result["axisymmetric_circuit"]["result"]["region_potential_v_per_radian"])
 # post: 3D inductance [H], AC loss [W]
 B    = CoefficientFunction((grad(Az)[0] + Az/x, -grad(Az)[1]))  # (Bz, Br)
 L_3D = inductance_axi(B, mesh, nu, current)            # H (full torus)
@@ -266,7 +253,7 @@ Fz = eggshell_force_axi(B, mesh, center=(rc, zc), r_inner=.., r_outer=..)
 
 ``validation_test/radia_mcp/test_magnetostatic_2d_xcheck_kelvin_magnet.py`` loads a stored Kelvin-transform
 (open-boundary) axisymmetric-magnet regression reference (B_z at r=7 mm) and
-reproduces it with ``solve_axi_magnetostatic`` on a large truncated domain --
+reproduces it with ``prescribed magnetostatic ModelIR solve`` on a large truncated domain --
 agreement 0.78 % of peak. A permanent magnet's field (mu_r=1) is scale-invariant,
 so the SI solve matches the millimeter reference problem in tesla directly. The
 reference is treated as an opaque stored data file.
@@ -278,7 +265,7 @@ FEMM_VALIDATION = """\
 | test file (packages/.../tests)      | reference                          | error  |
 |-------------------------------------|------------------------------------|--------|
 | radia-core/axifem/test_magnetized_sphere| B_in=2 mu0 mu_r Hc/(mu_r+2)    | -0.05% |
-| radia-mcp/test_axi_magnetostatic    | same sphere via solve_axi_magnet.  | -0.05% |
+| radia-mcp/test_axi_magnetostatic    | same sphere via ModelIR         | -0.05% |
 | test_planar_magnet                  | B_in=mu0 mu_r Hc/(mu_r+1) (cyl)   | -0.05% |
 | test_planar_force                   | two-wire mu0 I^2/(2 pi d)          |  1.6%  |
 | test_planar_eddy                    | round-wire Kelvin Rac/Rdc (q=4)   | +0.07% |
@@ -305,8 +292,8 @@ FEMM_VALIDATION = """\
 | test_axi_eddy_harmonic              | P_eddy(w)>0, rising, w^2-onset    | physics|
 | test_maxwell_surface_harmonic       | harmonic = 0.5*static (box face)  | machine|
 
-Axi eddy (solve_axi_eddy) validated via Cu-disk tau_1; planar eddy validated via
-Kelvin Rac. The FORCED-harmonic axi eddy (solve_axi_eddy_harmonic, BFI+scipy) is
+Axi eddy (ModelIR driven-region solve) validated via Cu-disk tau_1; planar eddy validated via
+Kelvin Rac. The FORCED-harmonic axi eddy (ModelIR applied-potential harmonic solve, BFI+scipy) is
 validated by the eddy-loss physics P_eddy(w) (positive, rising with w, w^2 at low
 f). Its matrix loss P_eddy=0.5 w^2 Re(x^H M x) is reliable, AND -- since the
 complex H1Henrotte field eval was fixed (complex-capable FESpace + complex

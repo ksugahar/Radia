@@ -23,7 +23,7 @@ from ngsolve import (Mesh, GridFunction, grad, Integrate, CoefficientFunction,
 from ngsolve import x as r_cf
 from netgen.occ import OCCGeometry, MoveTo, WorkPlane, Glue, X, Y
 from radia.axifem import H1Henrotte
-from radia_mcp.radia_ngsolve.solve import (solve_axi_magnetostatic,
+from radia_mcp.modelir.routes._axisym_kernels import (solve_axi_magnetostatic,
                                            axi_vdof_magnet_bz_average)
 
 MU0 = 4e-7 * math.pi

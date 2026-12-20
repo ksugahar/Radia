@@ -48,7 +48,7 @@ if _PKG not in sys.path:
 from ngsolve import (CoefficientFunction as CF, Mesh, grad, Integrate, TaskManager,
                      x as r_cf)
 from netgen.occ import OCCGeometry, MoveTo, WorkPlane, Glue, X, Y
-from radia_mcp.radia_ngsolve.solve import solve_axi_magnetostatic
+from radia_mcp.modelir.routes._axisym_kernels import solve_axi_magnetostatic
 
 MU0, A, MUR, HC = 4e-7 * math.pi, 1.0, 2.0, 3.0e5
 B_EXACT = 2 * MU0 * MUR * HC / (MUR + 2)        # uniform interior field, 0.376991 T

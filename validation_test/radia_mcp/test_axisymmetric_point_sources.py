@@ -25,13 +25,8 @@ from netgen.meshing import (  # noqa: E402
     Pnt,
 )
 from radia.axifem import H1Henrotte  # noqa: E402
-from radia_mcp.radia_ngsolve.solve import (  # noqa: E402
-    NU0,
-    axisymmetric_point_potential_constraint_contract,
-    axisymmetric_ring_current_load_contract,
-    solve_axi_magnetostatic,
-    solve_axi_magnetostatic_nonlinear,
-)
+from radia_mcp.modelir.routes._axisym_kernels import solve_axi_magnetostatic, solve_axi_magnetostatic_nonlinear
+from radia_mcp.radia_ngsolve.solve import NU0, axisymmetric_point_potential_constraint_contract, axisymmetric_ring_current_load_contract
 
 
 def _structured_mesh():

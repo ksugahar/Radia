@@ -25,7 +25,10 @@ _SRC = str(Path(__file__).resolve().parents[2] / "packages/radia-mcp/src")
 if _SRC not in sys.path:
     sys.path.insert(0, _SRC)
 
-from radia_mcp.radia_ngsolve.solve import solve_axi_eddy
+from radia_mcp.modelir import AxisymmetricCircuitStudy, ModelIR
+from radia_mcp.modelir.routes._axisym_kernels import solve_axi_eddy
+from radia_mcp.modelir.solve import SolveModelIRNative
+from radia_mcp.modelir.usd_io import write_model
 
 
 def _annular_section_strip(r_inner, r_outer, height, radial_cells=16):
@@ -51,7 +54,7 @@ def _annular_section_strip(r_inner, r_outer, height, radial_cells=16):
     return ng.Mesh(ngmesh)
 
 
-def test_axi_current_drive_matches_annular_cross_section_reference():
+def test_axi_current_drive_matches_annular_cross_section_reference(tmp_path):
     """With A_phi fixed to zero, J_phi=sigma*Vc/r has a closed-form port law."""
     r_inner, r_outer, height = 0.01, 0.02, 0.006
     conductivity = 5.8e7
@@ -59,19 +62,26 @@ def test_axi_current_drive_matches_annular_cross_section_reference():
     imposed_current = 3.25 - 0.4j
     mesh = _annular_section_strip(r_inner, r_outer, height)
 
-    with ng.TaskManager():
-        solution = solve_axi_eddy(
-            mesh,
-            ng.CoefficientFunction(1.0 / (4.0e-7 * math.pi)),
-            ng.CoefficientFunction(conductivity),
-            omega,
-            driven_region="conductor",
-            total_current=imposed_current,
-            order=1,
-            dirichlet="bottom|outer|top|inner",
-        )
-
-    vector_potential, voltage_coordinate = solution.components
+    vol = tmp_path / "conductor.vol"
+    mesh.ngmesh.Save(str(vol))
+    layer = vol.with_suffix(".usda")
+    write_model(layer, ModelIR(
+        "Annular current drive",
+        axisymmetric_circuit=AxisymmetricCircuitStudy(
+            domain={"vol_text": vol.read_text(encoding="utf-8"), "element_family": "Q1",
+                    "dirichlet_boundaries": ["bottom", "outer", "top", "inner"]},
+            materials={"conductor": {"permeability_h_per_m": 4e-7 * math.pi,
+                                     "conductivity_s_per_m": conductivity}},
+            circuit={"operation": "harmonic", "frequency_hz": omega / (2 * math.pi),
+                     "driven_region_excitation": {
+                         "material": "conductor",
+                         "total_current_a": [imposed_current.real, imposed_current.imag],
+                     }},
+        ),
+    ))
+    native = SolveModelIRNative(layer)
+    mesh = native.handles["mesh"]
+    vector_potential, voltage_coordinate = native.handles["solution"].components
     vc = complex(voltage_coordinate(mesh(0.015, height / 2.0)))
     # Independent calculus reference:
     # I = int_0^h int_ri^ro sigma*Vc/r dr dz
