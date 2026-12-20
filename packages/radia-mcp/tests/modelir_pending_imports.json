@@ -128,39 +128,6 @@
     "route": "axisym_eddy_circuit"
   },
   {
-    "path": "radia_ngsolve/vol2d_circuit.py",
-    "callable": "assemble_vol2d_field",
-    "imports": [
-      "radia.axifem.H1Henrotte",
-      "radia.axifem.AxiHenrotteStiffnessBFI"
-    ],
-    "route": "axisym_eddy_circuit"
-  },
-  {
-    "path": "radia_ngsolve/vol2d_dynamics.py",
-    "callable": "_open_space",
-    "imports": [
-      "radia.axifem.H1Henrotte"
-    ],
-    "route": "axisym_eddy_circuit"
-  },
-  {
-    "path": "radia_ngsolve/vol2d_dynamics.py",
-    "callable": "assemble_vol2d_dynamics",
-    "imports": [
-      "radia.axifem.AxiHenrotteSigmaMassBFI"
-    ],
-    "route": "axisym_eddy_circuit"
-  },
-  {
-    "path": "radia_ngsolve/vol2d_dynamics.py",
-    "callable": "_assemble_nonlinear_stiffness",
-    "imports": [
-      "radia.axifem.AxiHenrotteStiffnessBFI"
-    ],
-    "route": "axisym_eddy_circuit"
-  },
-  {
     "path": "topology_optimization/lattice_worker.py",
     "callable": "main",
     "imports": [
