@@ -10,6 +10,9 @@ PENDING = Path(__file__).with_name("modelir_pending_imports.json")
 
 # Each utility permission is limited to its Radia API and importing module.
 UTILITY_IMPORTS = {
+    "motor/server.py": {
+        "radia.analytical_formulas.spm_slotless_airgap.SlotlessSurfaceMountedPermanentMagnetAirgapField",
+    },
     "maglev/server.py": {
         "radia.analytical_formulas.cuboid_magnet_force.CuboidMagnetForce",
     },
@@ -107,14 +110,33 @@ UTILITY_IMPORTS = {
 
 # Formulation verification compares independent ways of evaluating the benchmark.
 FORMULATION_VERIFICATION = {
-    "ellipsoid_delta_benchmark": {  # Compare the ellipsoid formulations at one resolution.
+    ("radia_ngsolve/_validation_tools.py", "ellipsoid_delta_benchmark"): {
+        # Compare the ellipsoid formulations at one resolution.
         "radia.dual_fem_delta.EllipsoidDeltaBenchmark",
     },
-    "ellipsoid_delta_series": {  # Compare the formulation gap over mesh refinement.
+    ("radia_ngsolve/_validation_tools.py", "ellipsoid_delta_series"): {
+        # Compare the formulation gap over mesh refinement.
         "radia.dual_fem_delta.EllipsoidDeltaSeries",
     },
-    "dual_fem_reference_estimate": {  # Derive a reference bracket from the two formulations.
+    ("radia_ngsolve/_validation_tools.py", "dual_fem_reference_estimate"): {
+        # Derive a reference bracket from the two formulations.
         "radia.dual_fem_delta.DualBracketReference",
+    },
+    ("radia_ngsolve/kelvin_open_boundary_validation.py", "_validate_reduced_a_newton"): {
+        # Compare the Kelvin Newton solution with the analytic sphere field.
+        "radia",
+        "radia.vector_potential_solver.MU_0",
+        "radia.vector_potential_solver.VectorPotentialSolver",
+    },
+    ("motor/periodic_step_reuse_worker.py", "_provenance"): {
+        # Record the solver version for the matrix reuse audit.
+        "radia",
+    },
+    ("motor/periodic_step_reuse_worker.py", "run"): {
+        # Audit setup reuse and independently check the residual on each step.
+        "radia.periodic_step_reuse",
+        "radia._residual_gate.RELATIVE_LIMIT",
+        "radia._residual_gate.residual_scale",
     },
 }
 
@@ -156,10 +178,7 @@ def test_radia_solver_imports_go_through_modelir():
             for name in names:
                 if name in UTILITY_IMPORTS.get(module, ()):
                     continue
-                if (
-                    module == "radia_ngsolve/_validation_tools.py"
-                    and name in FORMULATION_VERIFICATION.get(callable_name, ())
-                ):
+                if name in FORMULATION_VERIFICATION.get((module, callable_name), ()):
                     continue
                 actual[module, callable_name, name] += 1
 

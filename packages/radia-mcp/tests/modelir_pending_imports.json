@@ -1,55 +1,5 @@
 [
   {
-    "path": "motor/periodic_step_reuse_worker.py",
-    "callable": "_provenance",
-    "imports": [
-      "radia"
-    ],
-    "route": "periodic_motor_transient"
-  },
-  {
-    "path": "motor/periodic_step_reuse_worker.py",
-    "callable": "run",
-    "imports": [
-      "radia.periodic_step_reuse"
-    ],
-    "route": "periodic_motor_transient"
-  },
-  {
-    "path": "motor/periodic_step_reuse_worker.py",
-    "callable": "run",
-    "imports": [
-      "radia._residual_gate.RELATIVE_LIMIT",
-      "radia._residual_gate.residual_scale"
-    ],
-    "route": "periodic_motor_transient"
-  },
-  {
-    "path": "motor/server.py",
-    "callable": "motor_slotless_spm_airgap_field_gate",
-    "imports": [
-      "radia.analytical_formulas.spm_slotless_airgap.SlotlessSurfaceMountedPermanentMagnetAirgapField"
-    ],
-    "route": "periodic_motor_transient"
-  },
-  {
-    "path": "radia_ngsolve/kelvin_open_boundary_validation.py",
-    "callable": "_validate_reduced_a_newton",
-    "imports": [
-      "radia"
-    ],
-    "route": "nonlinear_bh (needs coverage confirmation)"
-  },
-  {
-    "path": "radia_ngsolve/kelvin_open_boundary_validation.py",
-    "callable": "_validate_reduced_a_newton",
-    "imports": [
-      "radia.vector_potential_solver.MU_0",
-      "radia.vector_potential_solver.VectorPotentialSolver"
-    ],
-    "route": "nonlinear_bh (needs coverage confirmation)"
-  },
-  {
     "path": "radia_ngsolve/solve.py",
     "callable": "solve_axi_magnetostatic",
     "imports": [
