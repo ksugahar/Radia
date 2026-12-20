@@ -412,10 +412,17 @@ def test_native_guards_bound_components_before_the_degree_sum():
     assert "expo[3*a+c]>limit" in validate, "host FlatBlock::validate lacks per-component exponent bounds"
 
 
-def test_device_gram_source_downloads_only_validity_flags():
+def test_device_gram_source_downloads_only_integer_metadata():
     source = (HDIV / "hdiv_flat_gram.cuh").read_text(encoding="utf-8")
     downloads = re.findall(r"cudaMemcpy\w*\(([^;]*)DeviceToHost", source)
-    assert len(downloads) == 1 and "sizeof(int)" in downloads[0], downloads
+    assert downloads == [
+        "&value,invalid.data,sizeof(int),cudaMemcpy",
+        "counts.data(),pairCounts.data,bytes,cudaMemcpy",
+    ], downloads
+    helper = source[source.index("void readPairCounts("):source.index("// allPairs:")]
+    assert "std::array<unsigned long long,2>& counts" in helper
+    assert "if(!fp32Pairs)return;" in helper
+    assert "counts.size()*sizeof(counts[0])" in helper
     assert "cudaMemcpyToSymbol" not in source and "cudaMemcpyHostToDevice" not in source
 
 
