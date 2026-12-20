@@ -1,0 +1,214 @@
+[
+  {
+    "path": "maglev/server.py",
+    "callable": "maglev_cuboid_magnet_force_gate",
+    "imports": [
+      "radia.analytical_formulas.cuboid_magnet_force.CuboidMagnetForce"
+    ],
+    "route": "coverage decision pending"
+  },
+  {
+    "path": "motor/periodic_step_reuse_worker.py",
+    "callable": "_provenance",
+    "imports": [
+      "radia"
+    ],
+    "route": "periodic_motor_transient"
+  },
+  {
+    "path": "motor/periodic_step_reuse_worker.py",
+    "callable": "run",
+    "imports": [
+      "radia.periodic_step_reuse"
+    ],
+    "route": "periodic_motor_transient"
+  },
+  {
+    "path": "motor/periodic_step_reuse_worker.py",
+    "callable": "run",
+    "imports": [
+      "radia._residual_gate.RELATIVE_LIMIT",
+      "radia._residual_gate.residual_scale"
+    ],
+    "route": "periodic_motor_transient"
+  },
+  {
+    "path": "motor/server.py",
+    "callable": "motor_slotless_spm_airgap_field_gate",
+    "imports": [
+      "radia.analytical_formulas.spm_slotless_airgap.SlotlessSurfaceMountedPermanentMagnetAirgapField"
+    ],
+    "route": "coverage decision pending"
+  },
+  {
+    "path": "radia_ngsolve/_validation_tools.py",
+    "callable": "ellipsoid_delta_benchmark",
+    "imports": [
+      "radia.dual_fem_delta.EllipsoidDeltaBenchmark"
+    ],
+    "route": "coverage decision pending"
+  },
+  {
+    "path": "radia_ngsolve/_validation_tools.py",
+    "callable": "ellipsoid_delta_series",
+    "imports": [
+      "radia.dual_fem_delta.EllipsoidDeltaSeries"
+    ],
+    "route": "coverage decision pending"
+  },
+  {
+    "path": "radia_ngsolve/_validation_tools.py",
+    "callable": "dual_fem_reference_estimate",
+    "imports": [
+      "radia.dual_fem_delta.DualBracketReference"
+    ],
+    "route": "coverage decision pending"
+  },
+  {
+    "path": "radia_ngsolve/kelvin_open_boundary_validation.py",
+    "callable": "_validate_reduced_a_newton",
+    "imports": [
+      "radia"
+    ],
+    "route": "nonlinear_bh (needs coverage confirmation)"
+  },
+  {
+    "path": "radia_ngsolve/kelvin_open_boundary_validation.py",
+    "callable": "_validate_reduced_a_newton",
+    "imports": [
+      "radia.vector_potential_solver.MU_0",
+      "radia.vector_potential_solver.VectorPotentialSolver"
+    ],
+    "route": "nonlinear_bh (needs coverage confirmation)"
+  },
+  {
+    "path": "radia_ngsolve/knowledge/urn.py",
+    "callable": "run_urn_fit",
+    "imports": [
+      "radia.urn.URNConfig",
+      "radia.urn.GenerateSimulationProgramWithIntegratedCircuitEmphasisNetlist",
+      "radia.urn.TrainURN"
+    ],
+    "route": "coverage decision pending"
+  },
+  {
+    "path": "radia_ngsolve/server.py",
+    "callable": "hdiv_vim_demag_eval",
+    "imports": [
+      "radia"
+    ],
+    "route": "hdiv_demag"
+  },
+  {
+    "path": "radia_ngsolve/server.py",
+    "callable": "hdiv_vim_demag_eval",
+    "imports": [
+      "radia.vim"
+    ],
+    "route": "hdiv_demag"
+  },
+  {
+    "path": "radia_ngsolve/solve.py",
+    "callable": "solve_axi_magnetostatic",
+    "imports": [
+      "radia.axifem.H1Henrotte"
+    ],
+    "route": "coverage decision pending"
+  },
+  {
+    "path": "radia_ngsolve/solve.py",
+    "callable": "_solve_axi_magnetostatic_vdof_order1",
+    "imports": [
+      "radia.axifem.H1Henrotte",
+      "radia.axifem.AxiHenrotteStiffnessBFI"
+    ],
+    "route": "coverage decision pending"
+  },
+  {
+    "path": "radia_ngsolve/solve.py",
+    "callable": "axi_vdof_magnet_bz_average",
+    "imports": [
+      "radia.axifem.H1Henrotte",
+      "radia.axifem.AxiHenrotteStiffnessBFI"
+    ],
+    "route": "coverage decision pending"
+  },
+  {
+    "path": "radia_ngsolve/solve.py",
+    "callable": "solve_axi_eddy",
+    "imports": [
+      "radia.axifem.H1Henrotte"
+    ],
+    "route": "axisym_eddy_circuit"
+  },
+  {
+    "path": "radia_ngsolve/solve.py",
+    "callable": "solve_axi_magnetostatic_nonlinear",
+    "imports": [
+      "radia.axifem.H1Henrotte"
+    ],
+    "route": "nonlinear_bh (needs coverage confirmation)"
+  },
+  {
+    "path": "radia_ngsolve/solve.py",
+    "callable": "solve_axi_eddy_harmonic",
+    "imports": [
+      "radia.axifem.H1Henrotte",
+      "radia.axifem.AxiHenrotteStiffnessBFI",
+      "radia.axifem.AxiHenrotteSigmaMassBFI"
+    ],
+    "route": "axisym_eddy_circuit"
+  },
+  {
+    "path": "radia_ngsolve/solve.py",
+    "callable": "solve_axi_eddy_harmonic_nonlinear",
+    "imports": [
+      "radia.axifem.H1Henrotte",
+      "radia.axifem.AxiHenrotteStiffnessBFI",
+      "radia.axifem.AxiHenrotteSigmaMassBFI"
+    ],
+    "route": "axisym_eddy_circuit"
+  },
+  {
+    "path": "radia_ngsolve/vol2d_circuit.py",
+    "callable": "assemble_vol2d_field",
+    "imports": [
+      "radia.axifem.H1Henrotte",
+      "radia.axifem.AxiHenrotteStiffnessBFI"
+    ],
+    "route": "axisym_eddy_circuit"
+  },
+  {
+    "path": "radia_ngsolve/vol2d_dynamics.py",
+    "callable": "_open_space",
+    "imports": [
+      "radia.axifem.H1Henrotte"
+    ],
+    "route": "axisym_eddy_circuit"
+  },
+  {
+    "path": "radia_ngsolve/vol2d_dynamics.py",
+    "callable": "assemble_vol2d_dynamics",
+    "imports": [
+      "radia.axifem.AxiHenrotteSigmaMassBFI"
+    ],
+    "route": "axisym_eddy_circuit"
+  },
+  {
+    "path": "radia_ngsolve/vol2d_dynamics.py",
+    "callable": "_assemble_nonlinear_stiffness",
+    "imports": [
+      "radia.axifem.AxiHenrotteStiffnessBFI"
+    ],
+    "route": "axisym_eddy_circuit"
+  },
+  {
+    "path": "topology_optimization/lattice_worker.py",
+    "callable": "main",
+    "imports": [
+      "radia.vim.OptimizeLatticeShape",
+      "radia.vim.VerifyLatticeShape"
+    ],
+    "route": "lattice_topology"
+  }
+]
