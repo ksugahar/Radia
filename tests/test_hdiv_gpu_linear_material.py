@@ -169,7 +169,8 @@ def test_cuda_lattice_matches_native_cpu_entries(request):
     row = np.empty(len(vector), dtype=np.float64)
     reference = np.empty_like(row)
     for index in range(len(row)):
-        cpu_gram._FillLatticeKernel(index, 0, 1, row)
+        for column in range(len(row)):
+            row[column] = cpu_gram.entry(min(index, column), max(index, column))
         reference[index] = row @ vector
     relative = float(np.linalg.norm(result - reference) / np.linalg.norm(reference))
     assert relative <= limit, (relative, limit)
