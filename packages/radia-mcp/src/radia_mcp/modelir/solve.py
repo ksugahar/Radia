@@ -45,7 +45,7 @@ def _coil_frame(geometry):
 def _coil_objects(source):
     import numpy as np
     from numpy.polynomial.legendre import leggauss
-    from radia.coil_builder import CoilBuilder
+    from radia import ArcCurrent, Rotation, Translation
 
     geometry = source.geometry
     if geometry["kind"] == "filaments":
@@ -66,7 +66,13 @@ def _coil_objects(source):
         raise ValueError("Coil section must have positive dimensions and inner radius")
     frame = _coil_frame(geometry)
     radial, _, axis = frame
-    default_frame = np.array_equal(frame, np.eye(3))
+    rotation_axis = np.cross([0.0, 0.0, 1.0], axis)
+    sine = np.linalg.norm(rotation_axis)
+    angle = math.atan2(sine, axis[2])
+    if sine == 0:
+        rotation_axis = radial
+    else:
+        rotation_axis /= sine
     if kind == "circular_loop":
         stations = [(0.0, current)]
     elif kind == "finite_solenoid":
@@ -80,15 +86,17 @@ def _coil_objects(source):
     else:
         raise ValueError(f"Unsupported coil geometry: {kind}")
     for offset, ampere_turns in stations:
-        coil = CoilBuilder(ampere_turns)
-        if default_frame:
-            coil.SetStart((center[0] + radius, center[1], center[2] + offset))
-        else:
-            coil.SetStart(np.asarray(center) + radius * radial + offset * axis, orientation=frame)
-        coil.SetCrossSection(width, height)
-        for _ in range(4):
-            coil.AddArc(radius, 90.0)
-        yield from coil.ToRadia(arc_max_segment_length=radius / 5)
+        # ArcCurrent integrates a circular annulus. The legacy constructor's
+        # default length perturbation limits the measured accuracy to ~1e-8.
+        coil = ArcCurrent(
+            [0, 0, 0], [radius - width / 2, radius + width / 2],
+            [0, math.tau], height, 40, "man", "z", ampere_turns / (width * height),
+        )
+        transform = Translation((np.asarray(center) + offset * axis).tolist())
+        if angle:
+            transform = transform * Rotation([0, 0, 0], rotation_axis.tolist(), angle)
+        coil.Transform(transform)
+        yield coil
 
 
 def _solve_biot_savart(model):
@@ -189,7 +197,7 @@ def SolveModelIR(path, out_path=None):
     else:
         if model.boundary_conditions or any(material.kind != "air" for material in model.materials):
             raise ValueError("No supported solve route for the requested physics")
-        route, solver = "biot_savart", "CoilBuilder/Field"
+        route, solver = "biot_savart", "ArcCurrent/FilamentCurrent/Field"
         fields, integrals, residual = _solve_biot_savart(model), {}, None
         threads = 1
     result = {
