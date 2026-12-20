@@ -364,6 +364,15 @@ class DesignProblem:
 
 
 @dataclass
+class AxisymmetricCircuitStudy:
+    """Transient or harmonic field/circuit study on a meridional VOL domain."""
+
+    domain: dict[str, Any]
+    materials: dict[str, Any]
+    circuit: dict[str, Any]
+
+
+@dataclass
 class ModelIR:
     name: str
     formulation: str = "magnetostatic_A"
@@ -391,6 +400,7 @@ class ModelIR:
 
     open_boundary: Optional[OpenBoundary] = None
     design_problem: Optional[DesignProblem] = None
+    axisymmetric_circuit: Optional[AxisymmetricCircuitStudy] = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -410,6 +420,8 @@ class ModelIR:
             name=d["name"],
             open_boundary=OpenBoundary(**d["open_boundary"]) if d.get("open_boundary") else None,
             design_problem=DesignProblem(**d["design_problem"]) if d.get("design_problem") else None,
+            axisymmetric_circuit=AxisymmetricCircuitStudy(**d["axisymmetric_circuit"])
+            if d.get("axisymmetric_circuit") is not None else None,
             formulation=d.get("formulation", "magnetostatic_A"),
             length_unit=d.get("length_unit", "m"),
             physics=d.get("physics", []),

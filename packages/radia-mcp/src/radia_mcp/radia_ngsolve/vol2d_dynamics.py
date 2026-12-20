@@ -804,6 +804,9 @@ def solve_vol2d_harmonic(request: Mapping[str, Any]) -> dict[str, Any]:
         "eddy_loss_w": eddy_loss,
         "power_closure_error_w": power_error,
         "residual_inf": float(np.linalg.norm(residual, ord=np.inf)),
+        "true_relative_residual": float(
+            np.linalg.norm(residual) / max(np.linalg.norm(sources @ currents), np.finfo(float).tiny)
+        ),
         "mesh_contract_sha256": operators["assembly"]["mesh_contract"]["contract_sha256"],
         "material_contract_sha256": operators["material_contract"]["contract_sha256"],
         "operator_sha256": operators["operator_sha256"],
@@ -881,6 +884,7 @@ def solve_vol2d_transient(request: Mapping[str, Any]) -> dict[str, Any]:
     states = [state.copy()]
     energies = [float(0.5 * state @ stiffness @ state)]
     residuals = [0.0]
+    relative_residuals = [0.0]
     dissipation = [0.0]
     for index, dt in enumerate(np.diff(times), start=1):
         previous = state
@@ -900,6 +904,9 @@ def solve_vol2d_transient(request: Mapping[str, Any]) -> dict[str, Any]:
         states.append(state.copy())
         energies.append(float(0.5 * state @ stiffness @ state))
         residuals.append(float(np.linalg.norm(residual, ord=np.inf)))
+        relative_residuals.append(float(
+            np.linalg.norm(lhs @ state - rhs) / max(np.linalg.norm(rhs), np.finfo(float).tiny)
+        ))
         dissipation.append(float(derivative @ mass @ derivative * dt))
 
     unforced = bool(np.max(np.abs(currents)) == 0.0)
@@ -924,6 +931,7 @@ def solve_vol2d_transient(request: Mapping[str, Any]) -> dict[str, Any]:
         "step_dissipation_j": dissipation,
         "step_residual_inf": residuals,
         "maximum_step_residual_inf": max(residuals),
+        "true_relative_residual": max(relative_residuals),
         "unforced": unforced,
         "passive_energy_decay": passive_decay,
         "waveform_sha256": waveform_sha,

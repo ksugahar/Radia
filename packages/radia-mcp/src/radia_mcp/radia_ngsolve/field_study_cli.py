@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Any, Mapping
 
-from .vol2d_dynamics import analyze_vol2d_dynamics
+from ..modelir.routes.axisym_eddy_circuit import run_vol2d_request
 from .vol2d_scalar import analyze_vol2d_scalar
 
 
@@ -51,7 +51,7 @@ def run(request: Mapping[str, Any], *, msh_output: Path) -> dict[str, Any]:
         result = analyze_vol2d_scalar(prepared)
     elif physics == "harmonic_eddy":
         prepared["operation"] = "harmonic"
-        result = analyze_vol2d_dynamics(prepared)
+        result = run_vol2d_request(prepared)
     else:
         raise ValueError(
             "physics must be electrostatic, electrostatic_system, current_flow, "

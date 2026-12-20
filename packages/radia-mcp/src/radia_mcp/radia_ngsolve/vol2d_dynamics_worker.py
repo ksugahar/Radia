@@ -10,11 +10,12 @@ from radia_mcp._shared.values import prefer_sibling_radia_source as _prefer_sibl
 
 def main() -> None:
     _prefer_sibling_radia_source()
-    from .vol2d_dynamics import DYNAMIC_SCHEMA, analyze_vol2d_dynamics
+    from .vol2d_dynamics import DYNAMIC_SCHEMA
+    from ..modelir.routes.axisym_eddy_circuit import run_vol2d_request
 
     try:
         request = json.loads(sys.stdin.read())
-        result = analyze_vol2d_dynamics(request)
+        result = run_vol2d_request(request)
     except (json.JSONDecodeError, TypeError, ValueError, RuntimeError) as exc:
         result = {"schema": DYNAMIC_SCHEMA, "status": "invalid_input", "error": str(exc)}
     sys.stdout.write(json.dumps(result, separators=(",", ":")))

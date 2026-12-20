@@ -102,6 +102,7 @@ def SolveModelIR(path, out_path=None):
     if path.read_bytes() != input_bytes:
         raise ValueError("ModelIR input changed while it was being read")
     design = None
+    axisymmetric_circuit = None
     if model.design_problem:
         from .routes.stream_function import solve_stream_function
 
@@ -111,6 +112,14 @@ def SolveModelIR(path, out_path=None):
         design = solve_stream_function(model.design_problem)
         fields, integrals, residual = design.pop("fields"), {}, None
         threads = 1
+    elif model.axisymmetric_circuit is not None:
+        from .routes.axisym_eddy_circuit import solve_axisym_eddy_circuit
+
+        if model.length_unit != "m" or model.outputs:
+            raise ValueError("Axisymmetric circuit studies use SI and their circuit result block")
+        route, solver = "axisym_eddy_circuit", "H1Henrotte"
+        axisymmetric_circuit, residual, threads = solve_axisym_eddy_circuit(model.axisymmetric_circuit)
+        fields, integrals = [], {}
     elif model.open_boundary:
         import ngsolve as ng
 
@@ -144,6 +153,8 @@ def SolveModelIR(path, out_path=None):
             "wall_time_s": perf_counter() - start,
         },
     }
+    if axisymmetric_circuit is not None:
+        result["axisymmetric_circuit"] = axisymmetric_circuit
     if design is not None:
         result["design"] = design
         result["requests"] = model.design_problem.requested_outputs
