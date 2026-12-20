@@ -222,3 +222,36 @@ def test_full_policy_has_separate_lint_budget(monkeypatch):
     monkeypatch.setattr(m, "run_process_tree", run)
     assert m.run(root, "base", "candidate") == 0
     assert budgets == approx([600, 1500, 996.7, *([314.5] * (len(commands) - 3))])
+
+
+def test_mcp_import_scan_distinguishes_renamed_and_new_lines(tmp_path):
+    def git(*args):
+        return m.git(tmp_path, '-c', 'user.name=Test', '-c',
+                     'user.email=test@example.invalid', *args)
+
+    git('init', '-q')
+    baseline = 'import radia\n' + '\n'.join(f'value_{i} = {i}' for i in range(20)) + '\n'
+    for path in ('pure.py', 'edited.py'):
+        (tmp_path / path).write_text(baseline.replace('value_', path[:-3] + '_'), encoding='utf-8')
+    git('add', '.')
+    git('commit', '-qm', 'base')
+    base = git('rev-parse', 'HEAD')
+
+    destination = 'packages/radia-mcp/tests'
+    (tmp_path / destination).mkdir(parents=True)
+    pure, edited, new = (f'{destination}/{name}.py' for name in ('pure', 'edited', 'new'))
+    git('mv', 'pure.py', pure)
+    git('mv', 'edited.py', edited)
+    with (tmp_path / edited).open('a', encoding='utf-8') as stream:
+        stream.write('import radia as backend\n')
+    (tmp_path / new).write_text('import radia\n', encoding='utf-8')
+    git('add', '.')
+    git('commit', '-qm', 'candidate')
+    candidate = git('rev-parse', 'HEAD')
+
+    sources = m.renamed_sources(git('diff', '--name-status', '-z', '-M', base, candidate))
+    assert sources == {pure: 'pure.py', edited: 'edited.py'}
+    for path, expected in ((pure, []), (edited, [22]), (new, [1])):
+        lines = m.changed_lines(tmp_path, base, candidate, path, sources.get(path))
+        findings = m.minimal_import_findings((tmp_path / path).read_text(encoding='utf-8'), lines)
+        assert [finding['line'] for finding in findings] == expected

@@ -5,7 +5,7 @@ import math
 import pytest
 
 pytest.importorskip("pxr")
-pytest.importorskip("radia")
+radia = pytest.importorskip("radia")
 
 from radia_mcp.modelir import ModelIR, Output, Source
 from radia_mcp.modelir.solve import SolveModelIR
@@ -121,7 +121,6 @@ def test_exact_loop_field_against_elliptic_integrals(tmp_path):
 
 
 def test_exact_loop_reports_old_radia_as_unavailable(tmp_path, monkeypatch):
-    import radia
     from radia_mcp.modelir.entry import modelir_solve
 
     def old_arc(center, radii, phi, height, segments, mode, axis, density):

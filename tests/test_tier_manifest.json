@@ -64,8 +64,7 @@
       "tests/test_p1_linear.py",
       "tests/test_lamination_core.py"
     ],
-    "src/radia/lamination.py": [
-    ],
+    "src/radia/lamination.py": [],
     "docs/maglev/demos/sphere/maglev_sphere_force.py": [
       "tests/test_maglev_sphere_golden.py"
     ],
@@ -528,6 +527,127 @@
     ],
     "packages/radia-mcp/src/radia_mcp/__init__.py": [
       "tests/test_version_consistency.py"
+    ],
+    ".github/workflows/build-test.yml": [
+      "tests/policy/test_workflow_owner_scope.py",
+      "tests/policy/test_ci_throughput.py"
+    ],
+    "packages/radia-mcp/tests/mcp_server/__init__.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/axifem/test_axisymmetric_boundary_operators.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/axifem/test_p2_curved_magsta.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/conftest.py": [
+      "tests/test_local_push_checks.py",
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_integration/inverse_solver_allowlist.json": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_integration/test_annular_motor_dual_lane_artifact.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_integration/test_hdiv_vim_h1_hodge_disk_evidence.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_integration/test_hdiv_vim_magnetic_conductor_evidence.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_integration/test_hdiv_vim_nonlinear_iron_esim_evidence.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_integration/test_inverse_solver_contract.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_integration/test_matlab_source_contract.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_integration/test_repo_msh_assets.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_integration/test_solver_capacity_report_contract.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_integration/test_team28_cycle_averaged_motion_gate.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_server/__init__.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_server/fixtures/bad_gmsh_script.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_server/fixtures/bad_ngsolve_script.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_server/fixtures/bad_peec_script.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_server/fixtures/bad_radia_script.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_server/fixtures/clean_gmsh_script.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_server/fixtures/clean_ngsolve_script.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_server/fixtures/clean_radia_script.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_server/test_gmsh_responses.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_server/test_ngsolve_rules.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_server/test_radia_ngsolve_responses.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_server/test_radia_rules.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_server/test_selftest.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/mcp_server/test_topology_field_synthesis.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/policy/numerical_route_retention.json": [
+      "tests/policy/test_ci_throughput.py"
+    ],
+    "tests/solver_numerics_pr_deferrals.json": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/test_add_kelvin_sphere_faces.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/test_cubit_smoke_test.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/test_lamination_api.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/test_maglev_force_result.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/test_mcp_windows_stdio.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tests/test_motor_hdiv_reduced.py": [
+      "tests/test_run_test_tier.py"
+    ],
+    "tools/ci_distribution_manifest.json": [
+      "tests/policy/test_workflow_owner_scope.py",
+      "tests/test_ams_ci_contract.py",
+      "tests/test_simulink_release_package.py"
+    ],
+    "tools/ci_numerical_plan.py": [
+      "tests/test_ci_numerical_plan.py"
     ]
   },
   "profiles": {

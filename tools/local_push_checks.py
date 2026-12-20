@@ -84,9 +84,25 @@ def minimal_import_findings(text, edited_lines=None):
 def git(root, *args):
     return subprocess.check_output(['git', '-c', f'safe.directory={root}', *args], cwd=root, text=True, encoding='utf-8').strip()
 
-def changed_lines(root, base, candidate, path):
+def renamed_sources(raw):
+    """Index destinations from the same rename-aware diff used for routing."""
+    fields = iter(raw.rstrip('\0').split('\0')) if raw else iter(())
+    sources = {}
+    for status in fields:
+        source = next(fields)
+        if status.startswith(('R', 'C')):
+            destination = next(fields)
+            if status.startswith('R'):
+                sources[destination] = source
+    return sources
+
+
+def changed_lines(root, base, candidate, path, previous_path=None):
     """Do not promote historical assertions elsewhere in an edited file to new debt."""
-    diff = git(root, 'diff', '--unified=0', base, candidate, '--', f':(literal){path}')
+    if previous_path is None:
+        diff = git(root, 'diff', '--unified=0', base, candidate, '--', f':(literal){path}')
+    else:
+        diff = git(root, 'diff', '--unified=0', f'{base}:{previous_path}', f'{candidate}:{path}')
     lines = set()
     for start, count in re.findall(r'^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@', diff, re.M):
         lines.update(range(int(start), int(start) + (int(count) if count else 1)))
@@ -221,6 +237,7 @@ def plan(root, base, candidate):
     except subprocess.CalledProcessError as exc:
         raise ValueError(f'cannot compare base {base}; fetch the remote base commit/history and retry') from exc
     paths = sorted(impact.changed_paths(raw)) if raw else []
+    previous_paths = renamed_sources(raw)
     data = impact.manifest()
     def blobs(path):
         return git(root, 'show', f'{base}:{path}'), git(root, 'show', f'{candidate}:{path}')
@@ -242,7 +259,7 @@ def plan(root, base, candidate):
         file = root/path
         if not file.is_file() or not path.endswith('.py'): continue
         text = file.read_text(encoding='utf-8-sig')
-        added_lines = changed_lines(root, base, candidate, path)
+        added_lines = changed_lines(root, base, candidate, path, previous_paths.get(path))
         for line in positive_literal_conflicts(text, policy.PUBLIC_RUNTIME_IDENTITY, added_lines):
             findings.append({'path': path, 'line': line, 'reason': 'positive assertion requires policy-banned runtime literal; review required'})
         if path.startswith('packages/radia-mcp/tests/'):
