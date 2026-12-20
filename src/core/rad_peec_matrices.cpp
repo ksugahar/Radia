@@ -563,15 +563,39 @@ PEECMatrices PEECMatrixBuilder::Build(bool includeStar, double eps_eff) {
     return matrices;
 }
 
+namespace {
+namespace pb = radia_peec_box;
+pb::Frame MakeBoxFrame(const PEECSegment& s) {
+    if (s.cross_section_type != CrossSectionType::RECTANGULAR || !(s.width > 0.0) ||
+        !(s.height > 0.0) || !(s.length > 0.0))
+        throw std::invalid_argument(
+            "oriented-box kernel requires rectangular bars with positive length, width and height");
+    const pb::V3 w{s.width_dir.x, s.width_dir.y, s.width_dir.z};
+    return pb::FrameFromBar({s.center.x, s.center.y, s.center.z},
+                            {s.direction.x, s.direction.y, s.direction.z},
+                            s.has_width_dir ? &w : nullptr, s.length, s.width, s.height);
+}
+}  // namespace
+
 void PEECMatrixBuilder::ComputeL(PEECMatrices& matrices) {
     int n = static_cast<int>(segments_.size());
+    std::vector<pb::Frame> box_frames;
+    if (box_max_order_ > 0 && !volume_rule_) {
+        box_frames.reserve(segments_.size());
+        for (const auto& segment : segments_)
+            box_frames.push_back(MakeBoxFrame(segment));
+    }
+    const pb::Rules rules{box_rule_x_.data(), box_rule_w_.data(), box_max_order_};
 
     // Pair long and short rows so contiguous TaskManager chunks own
     // roughly equal numbers of pairs. Matrix entries remain independent.
     ngcore::ParallelFor(ngcore::IntRange(n), [&](size_t row) {
         const size_t i = row % 2 == 0 ? row / 2 : n - 1 - row / 2;
         for (int j = static_cast<int>(i); j < n; ++j) {
-            const double value = InductanceEntry((int)i, j);
+            const double value = box_frames.empty()
+                ? InductanceEntry(static_cast<int>(i), j)
+                : pb::Inductance(box_frames[i], box_frames[j], i == static_cast<size_t>(j),
+                                 rules, nullptr);
             matrices.L[i * n + j] = value;
             matrices.L[j * n + i] = value;
         }
@@ -1037,20 +1061,6 @@ double PEECMatrixBuilder::MutualInductanceRectBar(
 
     return M_sum / w_sum;
 }
-
-namespace {
-namespace pb = radia_peec_box;
-pb::Frame MakeBoxFrame(const PEECSegment& s) {
-    if (s.cross_section_type != CrossSectionType::RECTANGULAR || !(s.width > 0.0) ||
-        !(s.height > 0.0) || !(s.length > 0.0))
-        throw std::invalid_argument(
-            "oriented-box kernel requires rectangular bars with positive length, width and height");
-    const pb::V3 w{s.width_dir.x, s.width_dir.y, s.width_dir.z};
-    return pb::FrameFromBar({s.center.x, s.center.y, s.center.z},
-                            {s.direction.x, s.direction.y, s.direction.z},
-                            s.has_width_dir ? &w : nullptr, s.length, s.width, s.height);
-}
-}  // namespace
 
 PEECMatrixBuilder::OrientedBoxTrace PEECMatrixBuilder::TraceOrientedBoxEntry(int i, int j) const {
     if (box_max_order_ <= 0) throw std::invalid_argument("oriented-box trace requires the oriented-box kernel");
