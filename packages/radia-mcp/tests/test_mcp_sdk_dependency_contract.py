@@ -84,11 +84,9 @@ def test_public_description_and_optional_cubit_ownership():
     assert not (PACKAGE_ROOT / "docs" / "SHARED_LIB_DESIGN.md").exists()
 
 
-def test_retired_cae_mcp_core_cannot_return_as_shared_policy() -> None:
+def test_readme_does_not_advertise_retired_foundation() -> None:
     readme = (PACKAGE_ROOT / "README.md").read_text(encoding="utf-8")
-    assert "`cae-mcp-core` foundation is retired" in readme
-    assert "not a dependency or\nshared runtime" in readme
-
+    assert "cae-mcp-core" not in readme
 
 
 def test_supported_sdk_registers_metadata_lists_schema_and_calls_tool():

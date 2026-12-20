@@ -1,312 +1,85 @@
 # radia-mcp
 
-For NGSolve FEM guidance use `radia-mcp.ngsolve` (`ngsolve_usage`,
-`kelvin_transformation`, `dtn_coarse_mesh`) and the Radia FEM gauge tool
-`fem_gauge_open_boundary`. IH recipes are available directly through
-`induction_heating_sibc(topic="ngsolve_recipes")`. AGE guidance is in `radia-mcp.motor`.
-Find AMS MCP guidance through `ams` and the matrix-solver guide.
+Radia MCP provides engineering guidance and executable workflows for CAD,
+meshing, electromagnetics, optimization, and post-processing.
 
-Use `radia-mcp serve radia-mcp.acoustic --profile production` for production
-acoustics and `--profile education` for the educational FEM/BEM workflows.
-The planned VOL exporter will use `radia-mcp.mesh`.
+## Install and discover
 
+Requires Python 3.10 or newer and MCP SDK mcp>=2.4.0,<3.
 
-Cubit MCP belongs to radia-mcp: `radia-mcp serve cubit-mcp` (`radia_mcp.cubit`).
-It does not import `radia`. Curved Netgen `.vol` export runs through the MCP tool
-`cubit_export_vol`, which runs `radia.cubit_to_netgen` (shipped in the Radia
-wheel) in an isolated external Python (`-I -B`). `cubit_export_vtu` writes the
-same Cubit mesh as ASCII `.vtu` for ParaView/VTK viewers through a like worker.
-The Radia wheel provides the `check-vol` console script.
-The former `cae-mcp-core` foundation is retired: it is not a dependency or
-shared runtime. radia-mcp owns `radia_mcp.common`/`radia_mcp._shared`.
-
-Optimization now has a [solver-neutral and electromagnetic two-layer boundary](docs/design/optimization_layers.md), composed through the `radia-mcp-optimize` pack (`search` profile).
-
-For fewer client processes, use the [capability packs](docs/design/capability_packs.md).
-They combine related domains with startup-selected profiles.
-
-For standard client settings, safe editable updates and behavioral acceptance,
-see the [maintenance procedure](docs/maintenance.md) and
-[known-issue ledger](docs/maintenance-known-issues.md).
-
-For curved Kelvin artifacts, see the [MCP discovery and evidence guide](docs/kelvin-periodic-geometry.md).
-It connects the exporter-owned producer contract with the existing Kelvin lookup
-tools and distinguishes a published package from a verified client workflow.
-
-[![PyPI](https://img.shields.io/pypi/v/radia-mcp.svg)](https://pypi.org/project/radia-mcp/)
-[![Python](https://img.shields.io/pypi/pyversions/radia-mcp.svg)](https://pypi.org/project/radia-mcp/)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-
-> **First-and-only public Model Context Protocol (MCP) server suite for
-> Gmsh, build123d, and the Radia CAE ecosystem, with independent Cubit integration —
-> including differential geometry and Mathematica integration.**
-> Pioneering MCP territory for mesh generators worldwide.
-
-**Killer demo (30 seconds)**: ask Claude to derive the Kelvin transform
-factor by hand — it gets stuck on a 3×3 Jacobian + 27-term Laplacian.
-Then ask it to use `differential-forms` + `mathematica` together:
-
-```
-> verify_with_mathematica(identity="kelvin")
+```sh
+pip install radia-mcp
+radia-mcp serve radia-mcp.guide
 ```
 
-Claude pulls the recipe, sends it to Wolfram, reports back
+Start with `radia_mcp_overview()` on `radia-mcp.guide` to find the server
+or capability pack for your workflow. Use `radia_mcp_get(name)` for a
+catalog entry and `capability_pack_status()` on a pack for its active tools.
+Domain entries can point to a capability pack that serves their tools.
 
-```
-k=1:  Laplacian(psi) = 0          [harmonic — factor R/|y| is correct]
-k=2:  Laplacian(psi) ≠ 0          [factor wrong]
-k=3:  Laplacian(psi) ≠ 0          [factor wrong]
-```
+For native Gmsh post-processing, see the
+[Gmsh runtime installation guide](docs/operations/gmsh-development-runtime.md).
+For curved Kelvin artifacts, see the
+[MCP discovery and evidence guide](docs/kelvin-periodic-geometry.md).
 
-— in 8 seconds.  The `kelvin_factor = R/|y|` that takes half a day
-in vector calculus appears as the conformal weight λ^((n−2k)/2) of a
-k-form, and Mathematica verifies it symbolically.
+## Optional install extras
 
-Authored by the **Sugahara Lab (菅原研究室)**, Kindai University —
-where the lab-standard primary pair is **build123d (CAD authoring) +
-Cubit (hex meshing)**, with Gmsh as the post-processing workhorse.
+Add the extras you need when installing, for example `pip install radia-mcp[gmsh]`.
 
----
-
-## Why this exists
-
-`radia-mcp` lets an AI assistant drive a real CAE pipeline end-to-end:
-
-```
-build123d script  →  STEP  →  Cubit hex mesh  →  .vol + label contract  →  ngsolve / radia  →  .msh v4.2 (post only)
-        ↑                            ↓
-   AI authors                   AI iterates safely
-   (Builder API)                 (auto-checkpoint
-                                  + batch dry-run
-                                  + persistent headless replay)
-```
-
-It is also Radia's **primary and canonical manual**. The live MCP status,
-usage, and recipe tools own current workflow guidance, accepted inputs,
-constraints, artifacts, failure modes, provenance, and validation routes for
-every public Radia capability. The repository README and `docs/` introduce
-what Radia can do and show result-bearing evidence; they do not maintain a
-competing procedural manual. Start with the selected capability pack's
-`capability_pack_status`, then follow the domain tools it reports.
-
-Public `docs/**/*.ipynb` notebooks remain rich technical discovery artifacts:
-equations, derivations, verified literature citations, executable Python, saved
-results, and applicable WebGUI scenes. MCP, not the notebook, owns current
-operating steps.
-
-Radia is MCP-native. LLM agents invoke the Python solver and workflow
-implementations through these MCP contracts; Python is not maintained as a
-separate direct-user operating surface. The formal Simulink UI requires
-MathWorks' official MATLAB MCP Server for MATLAB execution and model operations.
-If that foundation is unavailable, the workflow fails explicitly rather than
-silently bypassing MCP.
-
-MCP is Radia's primary AI-facing entrypoint and canonical operating manual.
-The masked blocks in the single **Radia** Simulink library are the formal
-human-facing UI; their operating guidance remains MCP-owned rather than being
-duplicated under `docs/`. A separate standalone MATLAB edition remains
-undecided. MATLAB `.m`/`.mlx` files remain implementation assets under
-`matlab/`, not documentation artifacts; GitHub-renderable Markdown or an
-executed Python `.ipynb` carries the public discovery story and results.
-
-What makes it different from typical CAD-MCP servers (OpenSCAD, Blender,
-Onshape):
-
-- **Test-then-reflect safety pattern**: every risky operation
-  auto-checkpoints to `.cub5`, runs in a disposable batch Cubit first,
-  applies to the persistent headless session only when batch passes cleanly. The user
-  watches success paths, not failures.
-- **Scheme ladder with geometry split**: `cubit_mesh_auto` walks
-  `auto → sweep → polyhedron → tetmesh`, auto-detects compound bodies
-  (volume/surface ratio heuristic) and auto-`webcut`s before retrying.
-- **Universal mesh backend** for the CAD-MCP ecosystem:
-  `cubit_mesh_auto(step_path=...)` meshes STEP from any upstream CAD or
-  CAD MCP (Onshape, build123d, OpenSCAD, ...) with the same scheme ladder.
-- **Deeply scraped knowledge** (≈800 lab files + 65 build123d examples
-  + 15 bd_warehouse + GitHub issues + GitLab issues + StackOverflow +
-  YouTube tutorial transcripts + Coreform training pack), all
-  searchable via tf-idf with heading boost.
-- **Symbolic verification of FEM formulations** (no other MCP server
-  does this).  Pair `differential-forms` (theory: Bossavit Whitney
-  complex, Arnold-Falk-Winther FEEC, Kameari edge elements) with
-  `mathematica` (Wolfram subprocess bridge) to:
-  - Verify d² = 0 on any specific function
-  - Compute element mass / stiffness matrices on a unit tetrahedron
-    in closed form
-  - Derive `kelvin_factor = R/|y|` for the Kelvin transformation from
-    the conformal-weight formula
-  - Output paper-quality TeX for hand-tuned identities
-  Backed by 21-PDF cohomology bibliography (Bossavit 1998, FEEC 2006,
-  Whitney 1957, Kameari 2011, Codecasa 2010, 新しい計算電磁気学 2003 ...).
-
----
-
-## Validated EM & multiphysics engineering (`radia-ngsolve`)
-
-Most CAE-MCP servers stop at *generating* a script. `radia-ngsolve` goes further: an
-AI assistant can **solve a real electromagnetics / multiphysics engineering problem in
-open-source [NGSolve](https://ngsolve.org), and every capability is cross-checked against
-a closed-form analytic solution**. The result is a library you can trust an AI to drive.
-
-### 20+ classic multiphysics problems, each validated and baked in
-
-Each model ships as a **reusable helper + runnable example + regression test + queryable
-knowledge** (`ngsolve_usage(...)`), so the server gets smarter,
-not just a pile of scripts. Agreement with the closed form is typically **well under 1 %**:
-
-| Domain | Examples (validation vs closed form) |
-|--------|--------------------------------------|
-| **Electrostatics** | 3-D capacitance (<0.2 %), layered dielectrics (0.1 %), capacitance matrix (0.03 %), electrostatic force (0.4 %), two-wire line (0.1 %) |
-| **Magnetostatics** | μ-metal shielding sphere/cylinder (0.9–1.3 %), Halbach PM dipole (0.3 %), cylinder magnet on-axis (centre 0.01 %), finite solenoid + Nagaoka inductance (0.5 %), Helmholtz uniformity (<1 %), iron-yoke dipole gap field (0.5 %) |
-| **Field quality** | accelerator-magnet **multipoles** b_n / a_n — normal-quad main term **0.02 %**, allowed/forbidden harmonics resolved |
-| **Eddy / AC** | round-wire skin effect R_ac/R_dc vs Kelvin ber/bei (0.07 %), induction heating |
-| **Force / torque** | weighted Maxwell-stress ("eggshell") force & torque, busbar Lorentz force (~1 %) |
-| **Multiphysics** | **electro-thermal** Joule heating (exact), **electro-thermo-mechanical** thermal-stress chain (exact), **magneto-mechanical** Lorentz→beam deflection vs Euler-Bernoulli (0.02 %) |
-
-The published numbers above are all against the **closed-form analytic**, the unimpeachable reference.
-
-### Designer-facing, not textbook
-
-The helpers take what an engineer actually has — material, geometry, excitation — and
-return what they want: capacitance, shielding factor, multipole spectrum, inductance,
-force/torque, temperature rise, thermal stress, deflection. Ask the MCP server
-`ngsolve_usage("field_quality")`, `("solenoid")`, `("c_magnet")`, `("elasticity")`, … for
-the validated recipe (70+ topics), or `lint_radia_script` to catch the known FEM traps
-before they cost a debug session.
-
-### How it's built
-
-Pure-Python NGSolve (H1 / HCurl / axisymmetric H1Henrotte / VectorH1 elasticity), small
-reusable solvers chained for couplings, fast pytest contracts for package health, and
-explicit validation scripts under `validation/` that lock every number above. Open
-source (BSD-3); validated against closed-form analytics, with commercial solvers used
-only as an internal benchmark.
-
----
-
-## Demo (placeholder — recordings to be added)
-
-`build123d_to_cubit_hex(script=<a build123d helix-coil script>, target_size=1.0)`
-in one call:
-
-```
-1. build123d Builder API: 4-turn helix + 2 radial leads (3 prismatic bodies)
-2. STEP export → /tmp/coil.step
-3. cubit_batch_try (headless): scheme ladder
-   ├─ auto → 1668 hex / 0 tet ✓ WIN
-   └─ (sweep / polyhedron / tetmesh skipped)
-4. persistent headless replay → artifacts and diagnostics record the winner
-5. .cub5 checkpoint preserved for rollback
-```
-
-Total time: ~30 s on a 4-core laptop. AI watches state delta, applies
-hint heuristics on failure, and never leaves a half-broken mesh in the
-user's window.
-
----
-
-## Install
-
-Requires the Python MCP SDK mcp>=2.4.0,<3.
-
-For native Gmsh post-processing, follow the single [Gmsh runtime install guide](docs/operations/gmsh-development-runtime.md). Gmsh version requirements live in the package extras.
-
-```bash
-pip install radia-mcp                # MCP guidance; no Radia solver or Cubit runtime required
-pip install radia-mcp[build123d]      # adds build123d itself
-pip install radia-mcp[build123d,cubit] # optional STEP-to-Cubit execution (Windows, Python 3.12)
-pip install radia-mcp[youtube]        # adds youtube-transcript-api (tutorial scrape)
-pip install radia-mcp[radia]          # adds Radia core (radia-coupled servers)
-pip install radia-mcp[full]           # everything above
-```
-
-Requires Python ≥ 3.10. The optional `cubit` extra installs the check-vol
-runtime (NGSolve/Netgen); it does not install or license Coreform Cubit. The
-converter ships in the Radia wheel as `radia.cubit_to_netgen`. On
-platforms without Cubit use build123d + Netgen for `.vol` generation.
-Cubit setup and discovery are documented by the exporter.
-
----
-
-## Release Quality Stance
-
-`radia-mcp` treats a green test matrix as release-candidate evidence,
-not as the final operational claim.  The public MCP surface is healthy
-when the matrix, policy lint, version consistency, live catalog contracts,
-and top-level pytest collection all pass. Tool discovery is verified from
-`radia_mcp.guide` and each server's actual `tools/list`; generated inventory
-snapshots are not committed or used as a CI oracle.
-
-Operational quality requires a verified published wheel, a fresh import in
-the wheel runtime, an editable import on the development host, and live
-verification of the affected source and a harmless tool call. Development
-clients can pick up the update on their next normal launch. Radia solver
-qualification is a separate workflow.
-Public-safe quality records live in
-[`validation/mcp_quality/`](validation/mcp_quality/).
-
----
-
-## ★ Discovery — start here
-
-Before calling any specific server, ask **`radia-mcp-meta`** which
-server has the knowledge you need. It is the authoritative cross-server
-catalog of the current radia-mcp servers and answers "which tool covers
-concept X?" without trial-and-error.
-
-```python
-# catalog, health, golden-gate, and bug-pattern tools
-radia_mcp_overview()                  # compact catalog (name/description/tags)
-radia_mcp_overview(full=True)         # complete catalog entries when needed
-radia_mcp_get("bayesian-opt")         # full info for one server
-radia_mcp_by_tag("optimization")      # filter optimization/theory servers
-radia_mcp_related("bayesian-opt")     # cross-link map for optimization servers
-radia_mcp_health()                    # importability probe of the current catalog
-radia_mcp_golden_gate()               # catalog/discovery/public-boundary gate
-  tests_design_guide(section="overview") # authoring guide; lists available sections
-```
-
-Then drill into a specific server with its `<short>_status()` (auto-
-introspected tool list + dep probe) and `<short>_topics()` (for
-dispatcher-style servers: the topic enum) tools.
-
-The production MCP surface uses the `core` profile: primary workflows remain
-direct tools, while fine-grained validation and artifact-identity checks are
-searched with `<short>_validation_catalog(query=...)` and executed through
-`<short>_validation_run(name=..., arguments=...)`. This keeps `tools/list`
-small without deleting the checked Python operations. For migration or low-
-level debugging only, set `RADIA_MCP_TOOL_PROFILE=full` (or pass
-`--tool-profile full`) to restore the historical individual gate tools.
-
-**Pattern**: 3-call discovery instead of guess-and-error —
-
-```
-radia_mcp_by_tag("optimization")
-  → [bayesian-opt, evolutionary, topology-optimization,
-     data-assimilation, gnn, pinn]
-  → bayesian_opt_status()        # confirm radia-side theory tools
-  → bayesian_opt_topics()        # topic enum for BO / GP / FMQA
-  → official optuna-mcp          # every shared operation in live tools/list
-```
+Available extras are `blender`, `build123d`, `cubit`, `full`, `gmsh`, `gpu`, `maintenance`, `modelir`, `numeric`, `radia`, `shape-regeneration`, `urn`, `youtube`.
 
 ## MCP servers
 
-The catalog is the **source of truth** — call `radia_mcp_overview()` for
-the current live list. The historically primary servers are
-shown below for reference; everything else is discoverable via meta.
+<!-- BEGIN SERVED CATALOG -->
+| Server key | Description |
+| --- | --- |
+| `build123d-mcp` | lab CAE tools for build123d STEP parts (print checks, FEM prep, Cubit); modeling itself uses upstream pzfreo/build123d-mcp |
+| `cubit-mcp` | Headless Coreform Cubit through its official RPC, mesh races, curved Netgen .vol export through the external-Python worker, and the check-vol gate |
+| `matlab-mcp-lab` | Official MATLAB MCP composition, Radia/NGSolve MEX capability contract, MATLAB/Simulink difference support, and 43 generic ML/RL gates |
+| `radia-mcp.acoustic` | Production and educational acoustic routes with explicit ownership |
+| `radia-mcp.analysis` | Field formulations, numerical methods and independent verification |
+| `radia-mcp.blender` | Solver-faithful 3-D model animation through an optional headless Blender worker (write + separate reopen check) |
+| `radia-mcp.electromagnet` | Electromagnets and accelerator magnets |
+| `radia-mcp.gmsh` | GMSH MSH v4.2 inspect/validate + post-display launch artifacts + visualization-only policy lint |
+| `radia-mcp.guide` | ★ RECOMMENDED FIRST CALL. Cross-server catalog of all radia_mcp.* servers — answers "which tool covers concept X?" without trial-and-error. |
+| `radia-mcp.ih` | Induction heating: SIBC, ESIM, Karl iteration and screening physics |
+| `radia-mcp.learning` | Surrogate models, physics-informed learning and data assimilation |
+| `radia-mcp.maglev` | Magnetic levitation and motion: guidance, propulsion and force workflows |
+| `radia-mcp.mathematica` | Mathematica recipes: vector calc, Kelvin transform, symbolic Maxwell, evaluation pipeline |
+| `radia-mcp.motor` | Electric machines: motor design, circuit coupling and materials |
+| `radia-mcp.optimize` | Optimization: solver-neutral diagnostics, Bayesian/evolutionary search, topology and shape optimization, metamaterial design and stream-function coil design |
+| `radia-mcp.pcb` | PCB coils, wireless power, PEEC and conductor losses |
+| `radia-mcp.postprocess` | Post-processing: Blender 3-D model animation (Gmsh inspection and sections stay in radia-mcp.gmsh) |
+| `radia-mcp.rna` | Reluctance network analysis / magnetic equivalent circuits and hysteresis modeling |
+<!-- END SERVED CATALOG -->
 
-### Standalone (no Radia core dependency — `pip install radia-mcp`)
+The default `core` tool profile exposes validation catalog and runner tools.
+For debugging, set `RADIA_MCP_TOOL_PROFILE=full` or pass `--tool-profile full`
+to expose individual validation tools on servers that support this switch.
+Capability packs select their own workflow profiles at startup.
 
-| Server | Entry point | Access | Highlights |
-|---|---|---|---|
-| **★ meta** | `radia-mcp-meta` | direct | Cross-server catalog + health/golden gate — RECOMMENDED FIRST CALL |
-| **build123d** | `build123d-mcp` | direct + validation catalog | CAE side only (modeling itself: upstream [pzfreo/build123d-mcp](https://github.com/pzfreo/build123d-mcp)): `build123d_print_check`, `build123d_defeature`, `build123d_heal`, `build123d_build_plan`, `build123d_to_cubit_hex` |
-| **GMSH** | `radia-mcp.gmsh` | direct | `lint_gmsh_script`, `gmsh_audit_summary`, references + examples |
-| **Force** | `force` | direct + validation catalog | Common Motor/MagLev force layer: shared result normalization; static and peak/RMS phasor Lorentz/Maxwell force and torque; virtual work, coenergy and uniform/sampled air-gap torque; method selection, independent-method/action-reaction/lift-weight gates; and validation guidance (numerical tools require the `radia` extra). |
-| **differential-forms** | `differential-forms` | direct | Visual differential geometry for computational EM: intrinsic metric, curvature/holonomy, Cartan moving frames, k-forms, exterior derivative, **Hodge star, Whitney complex, de Rham, tree-cotree, FEEC**, and executable geometry/gauge gates. Distilled from Needham 2021/2026, Bossavit 1998, Whitney 1957, Kameari 2011, Arnold-Falk-Winther 2006, 新しい計算電磁気学 2003, and Codecasa 2010. |
-| **mathematica** | `radia-mcp-mathematica` | direct | Wolfram Mathematica subprocess bridge: evaluate expressions, execute tracked verification scripts with JSON reports, batch named identities in one kernel, and select a course/differential-forms/paper verification workflow, plus simplify, TeX, vector calculus, units, solve, integrate, differentiate, and status helpers. Pairs with `differential-forms` for symbolic verification of d²=0, Stokes, Whitney elements, Kelvin transform, Maxwell identities. Requires `wolframscript` on PATH. |
+## MCP client configuration
 
-### Mathematica result as TeX
+```json
+{
+  "mcpServers": {
+    "radia-mcp.guide": {"command": "radia-mcp", "args": ["serve", "radia-mcp.guide"]},
+    "radia-mcp.analysis": {"command": "radia-mcp", "args": ["serve", "radia-mcp.analysis"]}
+  }
+}
+```
+
+## Optuna
+
+Install the external `optuna-mcp` separately for Study, Trial, visualization,
+and dashboard operations. Use its `--storage` option for a user-owned
+persistent SQLite database. Automated oracle tests must create a unique
+database in the per-run temporary directory and delete it after the local
+stdio server exits.
+
+## Mathematica result as TeX
+
+Use `radia-mcp.mathematica` for this workflow.
 
 `mathematica_export_equation(expression, action="tex")` evaluates the Wolfram
 expression once and returns the resulting `input_form` and `tex`. Each call
@@ -320,109 +93,9 @@ TeXForm arrays are converted to equivalent matrix syntax, with `wolfram_tex`
 retaining the original. Other array alignments fail explicitly. A failed
 calculation writes no file.
 
-### Radia-coupled (`pip install radia-mcp[radia]`)
-
-| Server | Catalog key | Highlights |
-|---|---|---|
-| **radia-ngsolve** | `radia-ngsolve` | NGSolve FEM/BEM, Whitney elements via H1/HCurl/HDiv, PEEC inductance, **closed-form formulas** (Wakao-Igarashi Part 1-9, cuboid average B, Bessel impedance, etc.) |
-| **induction-heating** | `induction-heating` | Induction heating workflow: workpiece SIBC, ESIM nonlinear cell problem, Karl iteration, screening physics |
-| **peec** | `peec` | PEEC: Loop-Star, FastHenry, PyPEECBuilder, Bessel/Dowell/ESIM SIBC, PRIMA model-order reduction, SPICE extraction |
-| **electromagnet** | `electromagnet` | Accelerator magnets: magnetic rigidity and beam-optics handoff, normal/ramped/superconducting design, field measurement, curated textbook guide, CoilBuilder, Hantila, hysteresis, IMA, and multipoles |
-
----
-
-## Claude Code / Desktop configuration
-
-Add to your MCP client config (Claude Desktop, Claude Code, Cursor,
-Continue, …):
-
-```json
-{
-  "mcpServers": {
-    "radia-mcp-meta":        {"command": "radia-mcp", "args": ["serve", "radia-mcp-meta"]},
-    "radia-mcp-analysis":    {"command": "radia-mcp", "args": ["serve", "radia-mcp-analysis"]},
-    "radia-mcp-maglev":      {"command": "radia-mcp", "args": ["serve", "radia-mcp-maglev"]},
-    "build123d-mcp":         {"command": "radia-mcp", "args": ["serve", "build123d-mcp"]},
-    "radia-mcp.gmsh":              {"command": "radia-mcp", "args": ["serve", "radia-mcp.gmsh"]},
-    "radia-mcp-mathematica": {"command": "radia-mcp", "args": ["serve", "radia-mcp-mathematica"]},
-    "matlab-mcp-lab":        {"command": "radia-mcp", "args": ["serve", "matlab-mcp-lab"]},
-    "optuna": {
-      "command": "optuna-mcp",
-      "args": ["--storage", "sqlite:///private-runtime-path"]
-    }
-  }
-}
-```
-
-The path above is an example of user-owned persistent local storage. Automated
-oracle tests must instead create a unique database in the per-run temporary
-directory and delete it after the local stdio server exits.
-
-Register only the workflows you need — once you have
-**radia-mcp-meta**, `radia_mcp_get(name)` returns the `radia-mcp serve <key>`
-command for any served key and you can register them on demand. The full list of
-catalog-driven server names is in
-`radia_mcp.guide.catalog.CATALOG`.
-
-Cubit configuration (licensed Coreform Cubit is not provided by `radia-mcp`):
-
-```json
-{
-  "mcpServers": {
-    "cubit-mcp": {
-      "command": "radia-mcp",
-      "args": ["serve", "cubit-mcp"]
-    }
-  }
-}
-```
-
----
-
-## Knowledge bases shipped (offline)
-
-| Server | Bundled knowledge | Lines |
-|---|---|---|
-| build123d | Auto-generated API reference (`inspect.getmembers`, 142 classes / 65 functions) + 18 curated topics (Plane/Axis/Location cookbook, Builder ↔ Algebra rosetta, joints, assemblies, CAE workflow, …) | 1 673 |
-| GMSH | Visualization/post-processing policy, MSH v4.2 spec, high-order display guidance, lint rules, examples, and post-processing workflows | 2 008 |
-
-Plus persistent **failure log** per kind, fed into every `*_lookup` /
-`*_ask` retrieval so past mistakes are searchable next session.
-
-## Live-scraped knowledge (cached 7 days)
-
-Cubit rows below describe the external exporter MCP, not bundled Radia MCP
-content. Consult its own catalog for current source availability.
-
-| Source | Kind | Volume |
-|---|---|---|
-| Coreform forum (Discourse) | `cubit_examples` | full archive walk, ≈ 60 code-bearing posts |
-| `the lab Cubit archive` + `the repository's retired examples tier` | `cubit_examples` | 787 `.jou` / `.py` files (lab archive + Coreform training pack) |
-| Cubit YouTube tutorials | `cubit_examples` | 5 transcripts |
-| GitHub `.jou` code search (PAT) | `cubit_examples` | 15 files |
-| `gitlab.onelab.info/gmsh/gmsh` issues | `gmsh_examples` | walking 3000+ |
-| StackOverflow / SciComp.SE `[gmsh]` | `gmsh_examples` | 30 votes-sorted |
-| gmsh YouTube | `gmsh_examples` | 5 transcripts |
-
-`{cubit,build123d,gmsh}_examples_refresh()` re-scrapes anytime;
-otherwise cache TTL is 7 days.
-
----
-
-## Lab stance (Sugahara Lab, 菅原研究室)
-
-| Tool | Role |
-|---|---|
-| **Onshape** | interactive design and motion checks with mates (external Onshape MCP) |
-| **build123d** | scripted CAD: modeling through upstream pzfreo/build123d-mcp; radia-mcp adds the CAE side (defeature/heal, print check, CAD-level optimization with `build123d_build_plan`, Gmsh pictures with `build123d_render_png`) |
-| **Cubit** | meshing: hex and hex-led mixed meshes |
-
-FreeCAD and OpenSCAD are not used in the lab. Shapes from other CAD tools
-enter as STEP through `cubit_mesh_auto(step_path=...)`.
-
----
-
 ## Cubit execution contract
+
+Start with `radia-mcp serve cubit-mcp`.
 
 Cubit execution, journals, meshing and process lifetime are owned by
 [`radia_mcp.cubit`](src/radia_mcp/cubit/README.md). Cubit runs headless
@@ -436,34 +109,6 @@ does not produce valid MSH 4.2 fails explicitly. Coordinates and mesh sizes
 for analysis are supplied in meters; physical boundary conditions are not
 inferred from neutral mesh groups.
 
----
-
-## Contributing
-
-Bug reports + PRs welcome — particularly for:
-
-- **Cookbook topics** for `build123d_usage` / `gmsh_usage` / `gmsh_reference` —
-  worked-example knowledge fragments are always welcome.
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the lightweight workflow.
-History of every release is in [CHANGELOG.md](CHANGELOG.md).
-
 ## License
 
-Apache-2.0 — see [LICENSE](LICENSE).
-
-## Acknowledgments
-
-- **Coreform** for Cubit and the open Discourse forum that we scrape
-  with appreciation.
-- **Roger Maitland (gumyr)** for build123d and bd_warehouse — the
-  lab-standard upstream CAD.
-- **Christophe Geuzaine** for Gmsh and the open issue tracker on
-  `gitlab.onelab.info`.
-- **MCP / Anthropic** for the protocol that made AI-driven CAE
-  practical.
-
-
-Owner-authored code is licensed under Apache-2.0 from the next releases.
-See LICENSE, NOTICE and THIRD_PARTY_NOTICES.md. Third-party code and assets
-retain their original licenses; previously published artifacts are unchanged.
+Apache-2.0. See [LICENSE](LICENSE).
