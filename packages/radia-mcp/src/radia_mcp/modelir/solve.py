@@ -28,7 +28,22 @@ def _requested_points(output):
     return points
 
 
+def _coil_frame(geometry):
+    import numpy as np
+
+    axis = np.asarray(geometry.get("axis", [0.0, 0.0, 1.0]), dtype=float)
+    radial = np.asarray(geometry.get("radial_reference", [1.0, 0.0, 0.0]), dtype=float)
+    if (axis.shape != (3,) or radial.shape != (3,)
+            or not np.isfinite(axis).all() or not np.isfinite(radial).all()
+            or abs(np.linalg.norm(axis) - 1) > 1e-9
+            or abs(np.linalg.norm(radial) - 1) > 1e-9
+            or abs(axis @ radial) > 1e-9):
+        raise ValueError("Coil axis and radial_reference must be orthogonal unit three-vectors")
+    return np.stack((radial, np.cross(axis, radial), axis))
+
+
 def _coil_objects(source):
+    import numpy as np
     from numpy.polynomial.legendre import leggauss
     from radia.coil_builder import CoilBuilder
 
@@ -49,20 +64,27 @@ def _coil_objects(source):
         raise ValueError("Expected finite coil geometry and current")
     if min(radius, width, height) <= 0 or width >= 2 * radius:
         raise ValueError("Coil section must have positive dimensions and inner radius")
+    frame = _coil_frame(geometry)
+    radial, _, axis = frame
+    default_frame = np.array_equal(frame, np.eye(3))
     if kind == "circular_loop":
-        stations = [(center[2], current)]
+        stations = [(0.0, current)]
     elif kind == "finite_solenoid":
         order = geometry["quadrature_order"]
         length = float(geometry["length"])
         if type(order) is not int or order < 1 or not math.isfinite(length) or length <= 0:
             raise ValueError("Expected positive solenoid length and quadrature order")
         nodes, weights = leggauss(order)
-        stations = zip(center[2] + 0.5 * length * nodes,
+        stations = zip(0.5 * length * nodes,
                        0.5 * current * weights, strict=True)
     else:
         raise ValueError(f"Unsupported coil geometry: {kind}")
-    for z, ampere_turns in stations:
-        coil = CoilBuilder(ampere_turns).SetStart((center[0] + radius, center[1], z))
+    for offset, ampere_turns in stations:
+        coil = CoilBuilder(ampere_turns)
+        if default_frame:
+            coil.SetStart((center[0] + radius, center[1], center[2] + offset))
+        else:
+            coil.SetStart(np.asarray(center) + radius * radial + offset * axis, orientation=frame)
         coil.SetCrossSection(width, height)
         for _ in range(4):
             coil.AddArc(radius, 90.0)
@@ -70,6 +92,9 @@ def _coil_objects(source):
 
 
 def _solve_biot_savart(model):
+    from dataclasses import replace
+
+    import numpy as np
     import radia
 
     if model.length_unit != "m" or model.mesh.symmetry_fraction != 1.0:
@@ -78,15 +103,40 @@ def _solve_biot_savart(model):
         raise ValueError("The coil route requires coil sources")
     if any(output.kind != "B_at_point" for output in model.outputs):
         raise ValueError("The coil route supports point field requests")
-    obj = radia.Compound([part for source in model.sources for part in _coil_objects(source)])
+    global_parts, local_sources = [], []
+    for source in model.sources:
+        geometry = source.geometry
+        if geometry["kind"] in {"circular_loop", "finite_solenoid"}:
+            frame = _coil_frame(geometry)
+            if not np.array_equal(frame, np.eye(3)):
+                # Evaluate native arc quadrature in its canonical chart for
+                # numerical rotation covariance, then rotate the vector result.
+                canonical = {key: value for key, value in geometry.items()
+                             if key not in {"axis", "radial_reference", "center"}}
+                obj = radia.Compound(list(_coil_objects(replace(source, geometry=canonical))))
+                center = np.asarray(geometry.get("center", [0, 0, 0]), dtype=float)
+                if center.shape != (3,) or not np.isfinite(center).all():
+                    raise ValueError("Expected a finite coil center")
+                local_sources.append((obj, center, frame))
+                continue
+        global_parts.extend(_coil_objects(source))
+    global_coil = radia.Compound(global_parts) if global_parts else None
+
+    def evaluate(kind, points):
+        field = (radia.Field(global_coil, kind, points) if global_coil is not None
+                 else np.zeros((len(points), 3)))
+        for obj, center, frame in local_sources:
+            local_points = ((np.asarray(points) - center) @ frame.T).tolist()
+            field += radia.Field(obj, kind, local_points) @ frame
+        return field.tolist()
     fields = []
     for output in model.outputs:
         points = _requested_points(output)
         fields.append({
             "name": output.name,
             "points": points,
-            "B": radia.Field(obj, "b", points).tolist(),
-            "H": radia.Field(obj, "h", points).tolist(),
+            "B": evaluate("b", points),
+            "H": evaluate("h", points),
         })
     return fields
 

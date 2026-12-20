@@ -46,3 +46,39 @@ def test_on_axis_field(tmp_path, kind):
     print(f"{kind} max relative B error: {max(errors):.9g}")
     assert max(errors) <= 1e-6
     assert out.is_file()
+
+
+@pytest.mark.parametrize("kind", ["circular_loop", "finite_solenoid"])
+def test_coil_frames_rotate_field_and_round_trip(tmp_path, kind):
+    import numpy as np
+    from scipy.spatial.transform import Rotation
+    from radia_mcp.modelir.usd_io import read_model
+
+    rotation = Rotation.from_euler("xyz", [31, -22, 17], degrees=True)
+    matrix = rotation.as_matrix()
+    points = np.array([[0, 0, 0.07], [0.026, -0.019, 0.09]])
+    geometry = dict(kind=kind, radius=0.1, width=0.002, height=0.002,
+                    length=0.18, quadrature_order=16)
+    path = tmp_path / "frame.usda"
+
+    def field(record, samples):
+        model = ModelIR("oriented coil", sources=[Source("coil", "coil", "air", current=12, geometry=record)],
+                        outputs=[Output("samples", "B_at_point", points=samples.tolist())])
+        write_model(path, model)
+        assert read_model(path).sources[0].geometry == record
+        result, = SolveModelIR(path)["fields"]
+        assert set(result) == {"name", "points", "B", "H"}
+        return result
+
+    baseline = field(geometry, points)
+    assert baseline == field({**geometry, "axis": [0, 0, 1], "radial_reference": [1, 0, 0]}, points)
+    oriented = field({**geometry, "axis": matrix[:, 2].tolist(),
+                      "radial_reference": matrix[:, 0].tolist()}, rotation.apply(points))
+    for quantity in ("B", "H"):
+        expected = rotation.apply(baseline[quantity])
+        error = np.linalg.norm(oriented[quantity] - expected, axis=1)
+        assert np.all(error <= 1e-10 * np.linalg.norm(expected, axis=1))
+    with pytest.raises(ValueError, match="orthogonal unit"):
+        field({**geometry, "axis": [0, 0, 2]}, points)
+    with pytest.raises(ValueError, match="orthogonal unit"):
+        field({**geometry, "radial_reference": [0, 0, 1]}, points)
