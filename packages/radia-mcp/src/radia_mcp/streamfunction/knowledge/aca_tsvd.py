@@ -421,6 +421,60 @@ result and `validation_test/` retains quantitative evidence.
 ACA_TSVD_SINGLE_STROKE = r"""
 # Single-stroke (one continuous wire) coil design
 
+## Design lessons for manufacturable windings
+
+### 3. Contouring loses gradient strength and target correction recovers some of it
+
+Report the continuous-current limit, the contour winding, and the corrected
+single-stroke winding as three stages. Converting continuous current to a
+finite set of contours reduced strength to about 60% of the continuous limit
+in one lab case. Integer turn count, minimum gap, and contour discretization
+account for this loss before the loops are joined. Correcting the target with
+the wound-wire field and sweeping over added turns recovered strength to about
+90% of the same limit. The correction trades lower gradient per turn for more
+turns, raising total gradient within the continuous limit. Report both the
+contouring loss and the deficit that remains after correction.
+For n turns, G ≈ n × (G per turn), with n ≤ ptp(φ) / (Jmax × gap).
+The turn bound is the same N_gap returned by StrengthBound in lesson 1.
+
+- **1. The p = 2 ceiling.** For a fixed design problem, TSVD, Tikhonov,
+  and their combination reach the same gradient ceiling G*. The p = 2
+  current leaves peaks in Jmax, so the current distribution sets the ceiling
+  independently of ACA+ approximation rank and error. The strength bound can
+  vary nonmonotonically with alpha.
+- **2. Reweighting.** To exceed the p = 2 ceiling, iteratively reweight the
+  current density while increasing p in steps. Flattening the current peaks
+  accounts for most of the winding improvement.
+- **4. Cut start.** Single-stroke error is sensitive to the cut's starting
+  angle and to mirroring. The median error was about 1.5–2 times the best
+  error. Try several starts on the original and mirrored windings and retain
+  the one with the lowest wound-wire field error. This sweep is not implemented
+  in coil_design. See the existing chaining routines `_field_aware_chain`
+  and `_single_stroke_chain` in `src/radia/panels/calc_streamfunction.py`
+  and the guide in `docs/stream_function/single_stroke.md`.
+- **5. Leads.** The stray field of crossover leads is the main source of
+  the field error added when closed loops become a single stroke, even with
+  the leads in a groove on the back of the former. Pass them as the
+  `leads` argument in the conductor-gap check and verify bend radii.
+- **6. Evaluation.** Evaluate the gain-corrected maximum field error on an
+  independent set of points. Use design-point error for the solve and
+  independent-point error to judge the winding.
+- **7. Factor reuse.** Reuse the ACA+ factors and QR factorization when
+  sweeping alpha or the retained mode count K. Only small-core operations
+  are repeated. Reuse sped up the sweep by about an order of magnitude in a
+  lab measurement.
+
+| Lesson | API owner | Functions |
+| --- | --- | --- |
+| 1. p = 2 ceiling | coil_design | `TikhonovCases`, `TSVDCases`, `BoundSweep`, `BoundRow`, `StrengthBound`, `ResponseError` |
+| 2. Reweighting | coil_design | `PNormSchedule`, `PNormWeightUpdate`, `ReweightedDesign` |
+| 3. Target correction | coil_design | `TargetCorrection`, `CorrectionSweep`, `WindingFailure`, `StrengthBound` |
+| 4. Cut start | not implemented | — |
+| 5. Gap and bending | coil_design | `SelfGap`, `WindingGap`, `MinDistance`, `BendRadius`, `SmoothOpen`, `Resample` |
+| 6. Evaluation | coil_design | `GainCorrectedMaxError` |
+| 7. Factor reuse | radia.stream_function.RegularizedTSVD | `FromMetric`, `FromFactors`, `Solve`, `BisectAlpha`, `FilterFactors` |
+
+
 ## The problem
 SFM iso-contours are SEPARATE closed loops (Gz: rings; Gx: nested fingerprint
 loops).  A real wound coil must be ONE continuous conductor driven by one current
