@@ -5,6 +5,53 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
+def _solve_linear_coupled(request):
+    """Reuse the Henrotte operators and the existing field-circuit block solve."""
+    import math
+
+    import numpy as np
+
+    from ...radia_ngsolve.circuit_system import analyze_circuit_field
+    from ...radia_ngsolve.vol2d_dynamics import DYNAMIC_SCHEMA, assemble_vol2d_dynamics
+
+    circuit = request.get("circuit")
+    if not isinstance(circuit, Mapping) or circuit.get("operation") not in {"series", "parallel"}:
+        raise ValueError("Coupled linear studies require a series or parallel circuit")
+    if request["operation"] == "magnetostatic":
+        frequency = 0.0
+        if float(circuit.get("frequency_hz", 0)) != 0:
+            raise ValueError("A magnetostatic circuit requires zero frequency")
+    else:
+        frequency = float(request["frequency_hz"])
+        if not math.isfinite(frequency) or frequency <= 0:
+            raise ValueError("A harmonic circuit requires positive finite frequency")
+    operators = assemble_vol2d_dynamics(request)
+    if any(material["kind"] != "linear"
+           for material in operators["material_contract"]["materials"].values()):
+        raise ValueError("Coupled circuit studies require linear materials")
+    assembly = operators["assembly"]
+    field = np.asarray(assembly["field_matrix"], dtype=complex)
+    sign = -1 if circuit.get("phase_convention") == "exp(-jwt)" else 1
+    field += (sign * 2j * math.pi * frequency) * np.asarray(operators["conductivity_mass_matrix"])
+    solution = analyze_circuit_field({
+        **circuit,
+        "frequency_hz": frequency,
+        "field_matrix": field.tolist(),
+        "source_matrix": assembly["source_matrix"],
+        "field_rhs": assembly["field_rhs"],
+    })
+    state = np.asarray([complex(*pair) for pair in solution["field_state"]])
+    currents = np.asarray([complex(*pair) for pair in solution["branch_current_a"]])
+    load = np.asarray(assembly["field_rhs"]) + np.asarray(assembly["source_matrix"]) @ currents
+    residual = float(np.linalg.norm(field @ state - load) / max(np.linalg.norm(load), 1e-300))
+    result = {
+        **solution, "circuit_operation": solution["operation"],
+        "operation": request["operation"], "true_relative_residual": residual,
+        "operator_sha256": operators["operator_sha256"],
+    }
+    return {"schema": DYNAMIC_SCHEMA, "status": "solved", "operation": request["operation"], "result": result}
+
+
 def solve_axisym_eddy_circuit(study):
     import math
 
@@ -19,11 +66,17 @@ def solve_axisym_eddy_circuit(study):
         "formulation": "axisymmetric_henrotte",
         "materials": study.materials,
     }
+    operation = request.get("operation")
     with TaskManager():
-        report = analyze_vol2d_dynamics(request)
+        if operation == "magnetostatic" or (operation == "harmonic" and "circuit" in request):
+            report = _solve_linear_coupled(request)
+        elif operation == "transient" and "circuit" in request:
+            raise ValueError("Transient branch feedback requires a coupled time-domain circuit solver")
+        else:
+            report = analyze_vol2d_dynamics(request)
     result = report["result"]
     residual = result.get("true_relative_residual")
-    if request["operation"] in {"harmonic", "transient"}:
+    if request["operation"] in {"magnetostatic", "harmonic", "transient"}:
         if residual is None or not math.isfinite(residual) or residual > RELATIVE_LIMIT:
             raise ModelIRNotConverged(f"Axisymmetric circuit residual gate failed: {residual}")
     return report, residual, ngsglobals.numthreads

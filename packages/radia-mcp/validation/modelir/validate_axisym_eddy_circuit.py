@@ -43,6 +43,20 @@ def validate_cylinder(path):
     print(f"flux linkage FEM={value}, Bessel={reference}, relative error={error:.7g}")
     print(f"linear true relative residual={outcome['true_relative_residual']:.7g}")
     assert np.isfinite(error)
+    static = run_vol2d_request({
+        **request, "operation": "magnetostatic",
+        "circuit": {"operation": "series", "branch_impedance_ohm": [1], "circuit_current_a": 1},
+    })["result"]
+    static_flux = complex(*static["flux_linkage_wb_turn"][0])
+    static_reference = math.pi * mu * radius**2 / (18 * height)
+    print(f"static flux linkage relative error={abs(static_flux - static_reference) / static_reference:.7g}")
+    print(f"static true relative residual={static['true_relative_residual']:.7g}")
+    coupled = run_vol2d_request({
+        **request,
+        "circuit": {"operation": "parallel", "branch_impedance_ohm": [1], "total_current_a": 1},
+    })["result"]
+    np.testing.assert_allclose(coupled["flux_linkage_wb_turn"], outcome["flux_linkage_wb_turn"], rtol=1e-10)
+    print(f"coupled harmonic true relative residual={coupled['true_relative_residual']:.7g}")
     transient = run_vol2d_request({
         **request, "operation": "transient", "time_s": [0.0, 0.001, 0.002],
         "branch_current_history_a": [[0.0], [1.0], [1.0]],
