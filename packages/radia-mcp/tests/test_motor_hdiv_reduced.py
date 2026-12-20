@@ -13,7 +13,7 @@ import pytest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-import radia
+radia = pytest.importorskip("radia")
 
 ng = pytest.importorskip("ngsolve")
 pytest.importorskip("netgen.occ")
