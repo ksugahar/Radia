@@ -182,6 +182,7 @@ def _solve_modelir(path, out_path, handles):
     picard = None
     periodic_motor = None
     lattice_topology = None
+    hdiv_demag = None
     if model.design_problem:
         from .routes.stream_function import solve_stream_function
 
@@ -191,6 +192,14 @@ def _solve_modelir(path, out_path, handles):
         design = solve_stream_function(model.design_problem)
         fields, integrals, residual = design.pop("fields"), {}, None
         threads = 1
+    elif "hdiv_demag" in model.geometry:
+        from .routes.hdiv_demag import solve_hdiv_demag
+
+        if model.length_unit != "m" or model.outputs or model.mesh.symmetry_fraction != 1:
+            raise ValueError("HDiv demagnetization uses a full SI body and its demag result block")
+        route, solver = "hdiv_demag", "HDiv/ChargeGram"
+        hdiv_demag, threads = solve_hdiv_demag(model, path.parent, handles=handles)
+        fields, integrals, residual = [], {}, None
     elif "lattice_topology" in model.geometry:
         from .routes.lattice_topology import solve_lattice_topology
 
@@ -258,6 +267,9 @@ def _solve_modelir(path, out_path, handles):
             "wall_time_s": perf_counter() - start,
         },
     }
+    if hdiv_demag is not None:
+        result["hdiv_demag"] = hdiv_demag
+        result["provenance"]["iterations"] = hdiv_demag["iterations"]
     if lattice_topology is not None:
         result["lattice_topology"] = lattice_topology
     if periodic_motor is not None:
