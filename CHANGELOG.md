@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add per-source `Perturb=False` to `ArcCurrent`, `RacetrackCoil`, and `CoilBuilder.ToRadia` to preserve exact arc geometry.
+
 - Expose reduced-A Picard convergence diagnostics and raise when the iteration budget is exhausted.
 
 - Plan GPU development and performance validation on Wisteria-A, pending access approval.

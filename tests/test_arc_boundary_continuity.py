@@ -58,3 +58,33 @@ def test_finite_boundary_field_matches_two_sided_limit(angle, point):
         np.testing.assert_allclose(actual,near.mean(axis=0),rtol=3e-5,atol=1e-9)
     finally:
         radia.SetLengthRandomization(True)
+
+
+def test_exact_arc_geometry_against_elliptic_loop_field():
+    """Guards: per-source arc geometry bypass with the default still perturbed.
+    Assumes: Simpson et al., cylindrical loop field, integrated over the section.
+    https://ntrs.nasa.gov/citations/20010038494
+    """
+    args = ([0, 0, 0], [.035, .070], [0, 2*np.pi], .105, 40, "man", "z", 1e6)
+    default_before = radia.ArcCurrent(*args)
+    exact = radia.ArcCurrent(*args, Perturb=False)
+    default_after = radia.ArcCurrent(*args, Perturb=True)
+    points = np.array([[.021, 0, .082], [.112, 0, .032], [.045, 0, -.090]])
+    reference = np.array([loop_reference(r, z, 32) for r, _, z in points])
+    scale = np.linalg.norm(reference, axis=1)
+    actual = np.asarray(radia.Field(exact, "b", points))
+    error = np.linalg.norm(actual - reference, axis=1) / scale
+    assert np.max(error) <= 1e-13, error
+
+    default_field = np.asarray(radia.Field(default_before, "b", points))
+    np.testing.assert_array_equal(radia.Field(default_after, "b", points), default_field)
+    default_error = np.linalg.norm(default_field - reference, axis=1) / scale
+    assert np.max(default_error) > 1e-13, default_error
+
+    # The vector-potential path samples discrete filaments inside the section.
+    # This point lies on its outermost positive Gauss node in both coordinates.
+    node = 0.8611363115940526
+    radius = .5*(.070 + .035) + .5*(.070 - .035)*node
+    z = .5*.105*node
+    with pytest.raises((RuntimeError, ValueError)):
+        radia.Field(exact, "a", [radius, 0, z])

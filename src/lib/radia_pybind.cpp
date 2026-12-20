@@ -1398,7 +1398,7 @@ int CreateBoxCurrent(py::array_t<double> center, py::array_t<double> dimensions,
  * @brief Create arc current coil
  */
 int CreateArcCurrent(py::array_t<double> center, py::array_t<double> radii, py::array_t<double> phi,
-              double h, int nseg, const std::string& man_auto, const std::string& axis, double j) {
+              double h, int nseg, const std::string& man_auto, const std::string& axis, double j, bool perturb) {
     auto c = center.unchecked<1>();
     auto r = radii.unchecked<1>();
     auto p = phi.unchecked<1>();
@@ -1409,7 +1409,7 @@ int CreateArcCurrent(py::array_t<double> center, py::array_t<double> radii, py::
     char a = axis[0];
 
     int handle = 0;
-    int err = RadObjArcCur(&handle, P, R, Phi, h, nseg, ma, a, j);
+    int err = RadObjArcCurWithPerturbation(&handle, P, R, Phi, h, nseg, ma, a, j, perturb);
     check_error(err);
     return handle;
 }
@@ -1429,13 +1429,13 @@ class ArcCurrent : public Object {
 public:
     ArcCurrent(py::array_t<double> center, py::array_t<double> radii,
                py::array_t<double> phi, double height, int nseg,
-               const std::string& segmentation, const std::string& axis, double current_density)
+               const std::string& segmentation, const std::string& axis, double current_density, bool perturb)
         : Object(CreateArcCurrent(std::move(center), std::move(radii), std::move(phi),
-                                  height, nseg, segmentation, axis, current_density)) {}
+                                  height, nseg, segmentation, axis, current_density, perturb)) {}
 };
 
 int CreateRacetrackCoil(py::array_t<double> center, py::array_t<double> radii, py::array_t<double> lengths,
-               double h, int nseg, const std::string& man_auto, const std::string& axis, double j) {
+               double h, int nseg, const std::string& man_auto, const std::string& axis, double j, bool perturb) {
     auto c = center.unchecked<1>();
     auto r = radii.unchecked<1>();
     auto l = lengths.unchecked<1>();
@@ -1446,7 +1446,7 @@ int CreateRacetrackCoil(py::array_t<double> center, py::array_t<double> radii, p
     char a = axis[0];
 
     int handle = 0;
-    int err = RadObjRaceTrk(&handle, P, R, L, h, nseg, ma, a, j);
+    int err = RadObjRaceTrkWithPerturbation(&handle, P, R, L, h, nseg, ma, a, j, perturb);
     check_error(err);
     return handle;
 }
@@ -1455,9 +1455,9 @@ class RacetrackCoil : public Object {
 public:
     RacetrackCoil(py::array_t<double> center, py::array_t<double> radii,
                   py::array_t<double> lengths, double height, int nseg,
-                  const std::string& segmentation, const std::string& axis, double current_density)
+                  const std::string& segmentation, const std::string& axis, double current_density, bool perturb)
         : Object(CreateRacetrackCoil(std::move(center), std::move(radii), std::move(lengths),
-                                     height, nseg, segmentation, axis, current_density)) {}
+                                     height, nseg, segmentation, axis, current_density, perturb)) {}
 };
 
 /**
@@ -5803,16 +5803,18 @@ PYBIND11_MODULE(_radia_pybind, m) {
              py::arg("center"), py::arg("size"), py::arg("current_density"));
 
     py::class_<radia_objects_ext::ArcCurrent, Object>(
-        m, "ArcCurrent", "Circular arc current source with current density in A/m^2.")
-        .def(py::init<Array, Array, Array, double, int, const std::string&, const std::string&, double>(),
+        m, "ArcCurrent", "Circular arc current source with current density in A/m^2. Set Perturb=False to preserve exact arc geometry.")
+        .def(py::init<Array, Array, Array, double, int, const std::string&, const std::string&, double, bool>(),
              py::arg("center"), py::arg("radii"), py::arg("phi"), py::arg("h"),
-             py::arg("nseg"), py::arg("man_auto"), py::arg("axis"), py::arg("j"));
+             py::arg("nseg"), py::arg("man_auto"), py::arg("axis"), py::arg("j"),
+             py::kw_only(), py::arg("Perturb") = true);
 
     py::class_<radia_objects_ext::RacetrackCoil, Object>(
-        m, "RacetrackCoil", "Racetrack volume-current source with current density in A/m^2.")
-        .def(py::init<Array, Array, Array, double, int, const std::string&, const std::string&, double>(),
+        m, "RacetrackCoil", "Racetrack volume-current source with current density in A/m^2. Set Perturb=False to preserve exact arc geometry.")
+        .def(py::init<Array, Array, Array, double, int, const std::string&, const std::string&, double, bool>(),
              py::arg("center"), py::arg("radii"), py::arg("lengths"), py::arg("h"),
-             py::arg("nseg"), py::arg("man_auto"), py::arg("axis"), py::arg("j"));
+             py::arg("nseg"), py::arg("man_auto"), py::arg("axis"), py::arg("j"),
+             py::kw_only(), py::arg("Perturb") = true);
 
     py::class_<radia_objects_ext::FilamentCurrent, Object>(
         m, "FilamentCurrent", "Polysegment filament carrying a current in amperes.")

@@ -34,13 +34,15 @@ public:
 	int NumberOfSectors;
 
 	short BasedOnPrecLevel;
+	bool PerturbGeometry = true;
 
 	short InternalFacesAfterCut;
 	char J_IsNotZero;
 
 	radTArcCur(const TVector3d& InCPoiVect, const double* InRadiiPtr, 
 			   const double* InAnglesPtr, double InHeight, 
-			   double InJ_azim, int InNumberOfSectors =0, short InBasedOnPrecLevel =0)
+			   double InJ_azim, int InNumberOfSectors =0, short InBasedOnPrecLevel =0,
+			   bool perturb = true)
 	{
 		CircleCentrPoint = InCPoiVect;
 		R_min = *InRadiiPtr; R_max = *(InRadiiPtr+1);
@@ -49,6 +51,7 @@ public:
 		J_azim = InJ_azim;
 		NumberOfSectors = InNumberOfSectors;
 		BasedOnPrecLevel = InBasedOnPrecLevel;
+		PerturbGeometry = perturb;
 
 		ComputeCentrPoint();
 

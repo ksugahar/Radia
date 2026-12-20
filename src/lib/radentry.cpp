@@ -26,8 +26,8 @@ void ArcPolygon();
 void ArcPolygonDLL( double,double, char, double*, int, double,double, int, char, double,double,double );
 void CylMag( double,double,double, double, double, int, char*, double,double,double );
 void RecCur( double,double,double, double,double,double, double,double,double );
-void ArcCur( double,double,double, double,double, double,double, double, int, double, char*, char* );
-void RaceTrack( double,double,double, double,double, double,double, double, int, double, char*, char* );
+void ArcCur( double,double,double, double,double, double,double, double, int, double, char*, char*, bool );
+void RaceTrack( double,double,double, double,double, double,double, double, int, double, char*, char*, bool );
 void FlmCurDLL( double*, int, double );
 void ScaleCurInObj( int,double );
 void BackgroundFieldSource( double,double,double );
@@ -305,11 +305,16 @@ int CALL RadObjRecCur(int* n, double* pP, double* pL, double* pJ)
 //int CALL RadObjArcCur(int* n, double* pP, double* pR, double* pPhi, double h, double j, int nseg, char* cManOrAuto)
 int CALL RadObjArcCur(int* n, double* pP, double* pR, double* pPhi, double h, int nseg, char man_auto, char a, double j)
 {
+	return RadObjArcCurWithPerturbation(n, pP, pR, pPhi, h, nseg, man_auto, a, j, true);
+}
+
+int RadObjArcCurWithPerturbation(int* n, double* pP, double* pR, double* pPhi, double h, int nseg, char man_auto, char a, double j, bool perturb)
+{
 	char strManAuto[] = "man\0  ";
 	man_auto = (char)toupper(man_auto);
 	if(man_auto == 'A') strcpy(strManAuto, "auto\0");
 
-	ArcCur(pP[0], pP[1], pP[2], pR[0], pR[1], pPhi[0], pPhi[1], h, nseg, j, strManAuto, &a);
+	ArcCur(pP[0], pP[1], pP[2], pR[0], pR[1], pPhi[0], pPhi[1], h, nseg, j, strManAuto, &a, perturb);
 
 	*n = ioBuffer.OutInt();
 	return ioBuffer.OutErrorStatus();
@@ -320,11 +325,16 @@ int CALL RadObjArcCur(int* n, double* pP, double* pR, double* pPhi, double h, in
 //int CALL RadObjRaceTrk(int* n, double* pP, double* pR, double* pL, double h, double j, int nseg, char* cManOrAuto)
 int CALL RadObjRaceTrk(int* n, double* pP, double* pR, double* pL, double h, int nseg, char man_auto, char a, double j)
 {
+	return RadObjRaceTrkWithPerturbation(n, pP, pR, pL, h, nseg, man_auto, a, j, true);
+}
+
+int RadObjRaceTrkWithPerturbation(int* n, double* pP, double* pR, double* pL, double h, int nseg, char man_auto, char a, double j, bool perturb)
+{
 	char strManAuto[] = "man\0  ";
 	man_auto = (char)toupper(man_auto);
 	if(man_auto == 'A') strcpy(strManAuto, "auto\0");
 
-	RaceTrack(pP[0], pP[1], pP[2], pR[0], pR[1], pL[0], pL[1], h, nseg, j, strManAuto, &a);
+	RaceTrack(pP[0], pP[1], pP[2], pR[0], pR[1], pL[0], pL[1], h, nseg, j, strManAuto, &a, perturb);
 
 	*n = ioBuffer.OutInt();
 	return ioBuffer.OutErrorStatus();

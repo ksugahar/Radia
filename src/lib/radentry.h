@@ -234,6 +234,9 @@ The arc rotation axis is directed along Z.
 @author O.C.
 */ 
 EXP int CALL RadObjArcCur(int* n, double* P, double* R, double* Phi, double h, int nseg, char man_auto, char a, double j);
+#ifdef __cplusplus
+int RadObjArcCurWithPerturbation(int* n, double* P, double* R, double* Phi, double h, int nseg, char man_auto, char a, double j, bool perturb);
+#endif
 
 /** Creates a current carrying racetrack coil.
 The coil consists of four 90-degree bents connected by four straight parts parallel to the XY plane.
@@ -250,6 +253,9 @@ The coil consists of four 90-degree bents connected by four straight parts paral
 @author O.C.
 */ 
 EXP int CALL RadObjRaceTrk(int* n, double* P, double* R, double* L, double h, int nseg, char man_auto, char a, double j);
+#ifdef __cplusplus
+int RadObjRaceTrkWithPerturbation(int* n, double* P, double* R, double* L, double h, int nseg, char man_auto, char a, double j, bool perturb);
+#endif
 
 /** Creates a filament polygonal line conductor with current.
 The line conductor is defined by sequence of points in 3D space.

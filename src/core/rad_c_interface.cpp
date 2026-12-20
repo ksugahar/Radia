@@ -51,8 +51,8 @@ void ArcPolygonDLL( double,double, char, double*, int, double,double, int, char,
 //void CylMag( double,double,double, double, double, int, double,double,double, char* );
 void CylMag( double,double,double, double, double, int, char*, double,double,double );
 void RecCur( double,double,double, double,double,double, double,double,double );
-void ArcCur( double,double,double, double,double, double,double, double, int, double, char*, char* );
-void RaceTrack( double,double,double, double,double, double,double, double, int, double, char*, char* );
+void ArcCur( double,double,double, double,double, double,double, double, int, double, char*, char*, bool );
+void RaceTrack( double,double,double, double,double, double,double, double, int, double, char*, char*, bool );
 void FlmCur();
 void FlmCurOpt( double**, long, double );
 void FlmCurDLL( double*, int, double );
@@ -771,24 +771,26 @@ void CylMag(double xc, double yc, double zc, double r, double h, int NumberOfSeg
 
 //-------------------------------------------------------------------------
 
-void ArcCur(double xc, double yc, double zc, double rmin, double rmax, double phimin, double phimax, double Height, int NumberOfSegm, double J_azim, char* ManOrAuto, char* Orient)
+void ArcCur(double xc, double yc, double zc, double rmin, double rmax, double phimin, double phimax, double Height, int NumberOfSegm, double J_azim, char* ManOrAuto, char* Orient, bool perturb)
 {
-	double CPoi[] = {radCR.Double(xc), radCR.Double(yc), radCR.Double(zc)};
-	double Radii[] = {fabs(radCR.Double(rmin)), fabs(radCR.Double(rmax))};
+	const auto coordinate = [perturb](double x) { return perturb ? radCR.Double(x) : x; };
+	double CPoi[] = {coordinate(xc), coordinate(yc), coordinate(zc)};
+	double Radii[] = {fabs(coordinate(rmin)), fabs(coordinate(rmax))};
 	double Angles[] = {phimin, phimax};
-	rad.SetArcCur(CPoi, 3, Radii, 2, Angles, 2, Height, J_azim, NumberOfSegm, ManOrAuto, Orient);
+	rad.SetArcCur(CPoi, 3, Radii, 2, Angles, 2, Height, J_azim, NumberOfSegm, ManOrAuto, Orient, perturb);
 }
 
 //-------------------------------------------------------------------------
 
-void RaceTrack(double xc, double yc, double zc, double rmin, double rmax, double Lx, double Ly, double Height, int NumberOfSegm, double J_azim, char* ManOrAuto, char* Orient)
+void RaceTrack(double xc, double yc, double zc, double rmin, double rmax, double Lx, double Ly, double Height, int NumberOfSegm, double J_azim, char* ManOrAuto, char* Orient, bool perturb)
 {
 	// DON'T perturb CPoi here - perturbation is applied to final arc centers in SetRaceTrack
 	// This ensures arc centers get identical perturbation to manually created arcs
+	const auto coordinate = [perturb](double x) { return perturb ? radCR.Double(x) : x; };
 	double CPoi[] = {xc, yc, zc};  // Unperturbed!
-	double Radii[] = {fabs(radCR.Double(rmin)), fabs(radCR.Double(rmax))};
+	double Radii[] = {fabs(coordinate(rmin)), fabs(coordinate(rmax))};
 	double StrPartDims[] = {Lx, Ly};  // Unperturbed
-	rad.SetRaceTrack(CPoi, 3, Radii, 2, StrPartDims, 2, Height, J_azim, NumberOfSegm, ManOrAuto, Orient);
+	rad.SetRaceTrack(CPoi, 3, Radii, 2, StrPartDims, 2, Height, J_azim, NumberOfSegm, ManOrAuto, Orient, perturb);
 }
 
 //-------------------------------------------------------------------------

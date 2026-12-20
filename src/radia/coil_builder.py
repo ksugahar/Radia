@@ -1063,7 +1063,7 @@ class CoilBuilder:
 				path[-1] = path[0].copy()
 		return [radia.FilamentCurrent(path, float(self.current) / (nw * nh)) for path in paths]
 
-	def ToRadia(self, arc_max_segment_length=None):
+	def ToRadia(self, arc_max_segment_length=None, *, Perturb=True):
 		"""
 		Convert all segments to Radia objects.
 
@@ -1078,6 +1078,7 @@ class CoilBuilder:
 			arc_max_segment_length: Maximum arc integration segment length in
 				the active geometry unit.  ``None`` uses
 				``max(segment.width, segment.height)``.
+			Perturb: Pass False to preserve the geometry of the arc segments.
 
 		Returns:
 			list: Owning Radia objects (can be combined with radia.Compound)
@@ -1178,7 +1179,8 @@ class CoilBuilder:
 					n_arc_segments,   # nseg
 					"man",            # retain explicit subdivision for legacy paths
 					"z",              # axis (transformed by Euler angles below)
-					j_density         # j (current density, sign handles direction)
+					j_density,        # j (current density, sign handles direction)
+					Perturb=Perturb,
 				)
 
 				angle_x, angle_z = np.deg2rad(seg.euler_angles[1:])

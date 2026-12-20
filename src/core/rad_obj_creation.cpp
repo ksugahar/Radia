@@ -1660,7 +1660,7 @@ int radTApplication::FindSpaceTransToOrientObjAlongMainAxis(double* CPoi, char D
 
 //-------------------------------------------------------------------------
 
-int radTApplication::SetArcCur(double* CPoi, long lenCPoi, double* Radii, long lenRadii, double* Angles, long lenAngles, double InHeight, double InJ_azim, int InNumberOfSegm, char* ManOrAuto, char* Orient)
+int radTApplication::SetArcCur(double* CPoi, long lenCPoi, double* Radii, long lenRadii, double* Angles, long lenAngles, double InHeight, double InJ_azim, int InNumberOfSegm, char* ManOrAuto, char* Orient, bool perturb)
 {
 	try
 	{
@@ -1692,7 +1692,7 @@ int radTApplication::SetArcCur(double* CPoi, long lenCPoi, double* Radii, long l
 		int IndTr = temporary.Track(FindSpaceTransToOrientObjAlongMainAxis(CPoi, 'Z', *Orient));
 		//if((Magn != 0) && (lenMagn >= 3) && (IndTr != 0)) TransformBackMagnOrCurDensArr(IndTr, Magn, lenMagn);
 
-		radThg hg(new radTArcCur(CPoiVect, Radii, Angles, InHeight, InJ_azim, InNumberOfSegm, InBasedOnPrecFlag));
+		radThg hg(new radTArcCur(CPoiVect, Radii, Angles, InHeight, InJ_azim, InNumberOfSegm, InBasedOnPrecFlag, perturb));
 		int ElemKey = temporary.Track(AddElementToContainer(hg));
 
 		if(ElemKey <= 0) { Send.ErrorMessage("Radia::Error000"); return 0;}
@@ -1985,7 +1985,7 @@ int radTApplication::OutGroupSubObjectKeys(int ElemKey)
 
 //-------------------------------------------------------------------------
 
-int radTApplication::SetRaceTrack(double* CPoi, long lenCPoi,double* Radii, long lenRadii, double* StrPartDims, long lenStrPartDims, double InHeight, double InJ_azim, int InNumberOfSegm, char* ManOrAuto, char* Orient)
+int radTApplication::SetRaceTrack(double* CPoi, long lenCPoi,double* Radii, long lenRadii, double* StrPartDims, long lenStrPartDims, double InHeight, double InJ_azim, int InNumberOfSegm, char* ManOrAuto, char* Orient, bool perturb)
 {
 	try
 	{
@@ -2015,35 +2015,36 @@ int radTApplication::SetRaceTrack(double* CPoi, long lenCPoi,double* Radii, long
 
 		// Apply radCR.Double perturbation to computed arc center coordinates
 		// This ensures identical perturbation to manually created arcs (fixes singularity bug)
+		const auto coordinate = [perturb](double x) { return perturb ? radCR.Double(x) : x; };
 		// Arc 1: +x, +y corner
 		double ArcCurCPoi[] = {
-			radCR.Double(CPoi[0]+0.5*StrPartDims[0]),
-			radCR.Double(CPoi[1]+0.5*StrPartDims[1]),
-			radCR.Double(CPoi[2])
+			coordinate(CPoi[0]+0.5*StrPartDims[0]),
+			coordinate(CPoi[1]+0.5*StrPartDims[1]),
+			coordinate(CPoi[2])
 		};
 		double ArcCurAngles[] = {0., 0.5*Pi};
-		int FirstArcCur = temporary.Track(SetArcCur(ArcCurCPoi, 3, Radii, 2, ArcCurAngles, 2, InHeight, InJ_azim, InNumberOfSegm, ManOrAuto, (char*)"Z"));
+		int FirstArcCur = temporary.Track(SetArcCur(ArcCurCPoi, 3, Radii, 2, ArcCurAngles, 2, InHeight, InJ_azim, InNumberOfSegm, ManOrAuto, (char*)"Z", perturb));
 		if(FirstArcCur==0) return 0;
 		// Arc 2: -x, +y corner
-		ArcCurCPoi[0] = radCR.Double(CPoi[0]-0.5*StrPartDims[0]);
-		ArcCurCPoi[1] = radCR.Double(CPoi[1]+0.5*StrPartDims[1]);
-		ArcCurCPoi[2] = radCR.Double(CPoi[2]);
+		ArcCurCPoi[0] = coordinate(CPoi[0]-0.5*StrPartDims[0]);
+		ArcCurCPoi[1] = coordinate(CPoi[1]+0.5*StrPartDims[1]);
+		ArcCurCPoi[2] = coordinate(CPoi[2]);
 		ArcCurAngles[0] = 0.5*Pi; ArcCurAngles[1] = Pi;
-		int SecondArcCur = temporary.Track(SetArcCur(ArcCurCPoi, 3, Radii, 2, ArcCurAngles, 2, InHeight, InJ_azim, InNumberOfSegm, ManOrAuto, (char*)"Z"));
+		int SecondArcCur = temporary.Track(SetArcCur(ArcCurCPoi, 3, Radii, 2, ArcCurAngles, 2, InHeight, InJ_azim, InNumberOfSegm, ManOrAuto, (char*)"Z", perturb));
 		if(SecondArcCur==0) return 0;
 		// Arc 3: -x, -y corner
-		ArcCurCPoi[0] = radCR.Double(CPoi[0]-0.5*StrPartDims[0]);
-		ArcCurCPoi[1] = radCR.Double(CPoi[1]-0.5*StrPartDims[1]);
-		ArcCurCPoi[2] = radCR.Double(CPoi[2]);
+		ArcCurCPoi[0] = coordinate(CPoi[0]-0.5*StrPartDims[0]);
+		ArcCurCPoi[1] = coordinate(CPoi[1]-0.5*StrPartDims[1]);
+		ArcCurCPoi[2] = coordinate(CPoi[2]);
 		ArcCurAngles[0] = Pi; ArcCurAngles[1] = 1.5*Pi;
-		int ThirdArcCur = temporary.Track(SetArcCur(ArcCurCPoi, 3, Radii, 2, ArcCurAngles, 2, InHeight, InJ_azim, InNumberOfSegm, ManOrAuto, (char*)"Z"));
+		int ThirdArcCur = temporary.Track(SetArcCur(ArcCurCPoi, 3, Radii, 2, ArcCurAngles, 2, InHeight, InJ_azim, InNumberOfSegm, ManOrAuto, (char*)"Z", perturb));
 		if(ThirdArcCur==0) return 0;
 		// Arc 4: +x, -y corner
-		ArcCurCPoi[0] = radCR.Double(CPoi[0]+0.5*StrPartDims[0]);
-		ArcCurCPoi[1] = radCR.Double(CPoi[1]-0.5*StrPartDims[1]);
-		ArcCurCPoi[2] = radCR.Double(CPoi[2]);
-		ArcCurAngles[0] = 1.5*Pi; ArcCurAngles[1] = 1.999999999999*Pi;
-		int FourthArcCur = temporary.Track(SetArcCur(ArcCurCPoi, 3, Radii, 2, ArcCurAngles, 2, InHeight, InJ_azim, InNumberOfSegm, ManOrAuto, (char*)"Z"));
+		ArcCurCPoi[0] = coordinate(CPoi[0]+0.5*StrPartDims[0]);
+		ArcCurCPoi[1] = coordinate(CPoi[1]-0.5*StrPartDims[1]);
+		ArcCurCPoi[2] = coordinate(CPoi[2]);
+		ArcCurAngles[0] = 1.5*Pi; ArcCurAngles[1] = (perturb ? 1.999999999999 : 2.0)*Pi;
+		int FourthArcCur = temporary.Track(SetArcCur(ArcCurCPoi, 3, Radii, 2, ArcCurAngles, 2, InHeight, InJ_azim, InNumberOfSegm, ManOrAuto, (char*)"Z", perturb));
 		if(FourthArcCur==0) return 0;
 
 		int ArrayOfArcs[] = {FirstArcCur, SecondArcCur, ThirdArcCur, FourthArcCur};

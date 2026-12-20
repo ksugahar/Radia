@@ -253,7 +253,7 @@ public:
 	inline int ReserveGroupMemberKey();
 
 	int SetRecMag(double* CPoi, long lenCPoi, double* Dims, long lenDims, double* Magn, long lenMagn, double* J, long lenJ, short J_IsZero);
-	int SetArcCur(double* CPoi, long lenCPoi, double* Radii, long lenRadii, double* Angles, long lenAngles, double InHeight, double InJ_azim, int NumberOfSegm, char* ManOrAuto, char* Orient);
+	int SetArcCur(double* CPoi, long lenCPoi, double* Radii, long lenRadii, double* Angles, long lenAngles, double InHeight, double InJ_azim, int NumberOfSegm, char* ManOrAuto, char* Orient, bool perturb = true);
 	int SetArcMag(double* CPoi, long lenCPoi, double* Radii, long lenRadii, double* Angles, long lenAngles, double InHeight, int InNumberOfSegm, double* Magn, long lenMagn, char* Orient);
 	int SetCylMag(double* CPoi, long lenCPoi, double r, double h, int NumberOfSegm, double* Magn, long lenMagn, char* Orient);
 	int FindSpaceTransToOrientObjAlongMainAxis(double* CPoi, char DefOrient, char Orient);
@@ -301,7 +301,7 @@ public:
     bool CanAddToGroup(int key, const int* members, int count);
 	int BorrowGroupMembers(int key, int* aliases, int capacity);
 
-	int SetRaceTrack(double* CPoi, long lenCPoi, double* Radii, long lenRadii, double* StrPartDims, long lenStrPartDims, double InHeight, double InJ_azim, int NumberOfSegm, char* ManOrAuto, char* Orient);
+	int SetRaceTrack(double* CPoi, long lenCPoi, double* Radii, long lenRadii, double* StrPartDims, long lenStrPartDims, double InHeight, double InJ_azim, int NumberOfSegm, char* ManOrAuto, char* Orient, bool perturb = true);
 	int SetFlmCur(double I, TVector3d* ArrayOfPoints, int lenArrayOfPoints);
 	int SetRectangle(double* CPoi, long lenCPoi, double* Dims, long lenDims);
 	int SetBackgroundFieldSource(double* B, long lenB);

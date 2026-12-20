@@ -47,6 +47,7 @@
 
 #include <math.h>
 #include <sstream>
+#include <stdexcept>
 
 //-------------------------------------------------------------------------
 // Analytical 1/r integral over a line segment (Wilton formula)
@@ -218,6 +219,14 @@ void radTArcCur::B_compElliptic(radTField* FieldPtr)
 
 				// Vector potential
 				if (FieldPtr->FieldKey.A_) {
+					if (!PerturbGeometry && r > 0.0) {
+						const double dz = z_coil - z;
+						const double product = r_coil * r;
+						const double sum = r_coil*r_coil + r*r + dz*dz;
+						// The elliptic routine returns zero when its parameter reaches one.
+						if (4.0 * product >= sum + 2.0 * product)
+							throw std::domain_error("Singular vector potential at an exact arc quadrature point");
+					}
 					double dAphi = RadElliptic::CircularLoopAPhi(r, z, r_coil, z_coil, dI);
 					// A = A_phi * (-sin(phi), cos(phi), 0) in Cartesian
 					IntForAx += dAphi * (-sin_phi);
@@ -341,7 +350,10 @@ void radTArcCur::B_compElliptic(radTField* FieldPtr)
 
 								double dx = P_mi_CenPo.x - r_prime * cos_phi_coil;
 								double dy = P_mi_CenPo.y - r_prime * sin_phi_coil;
-								double D2 = dx*dx + dy*dy + h*h + SmallPositive;
+								double D2 = dx*dx + dy*dy + h*h;
+								if (PerturbGeometry) D2 += SmallPositive;
+								else if (D2 == 0.0)
+									throw std::domain_error("Singular scalar potential at an exact arc quadrature point");
 								double D = sqrt(D2);
 
 								r_integral += w_rp * h * r_prime / (D * D2);
@@ -355,6 +367,12 @@ void radTArcCur::B_compElliptic(radTField* FieldPtr)
 			}
 		}
 	}
+
+	if (!PerturbGeometry &&
+	    !(std::isfinite(IntForAx) && std::isfinite(IntForAy) &&
+	      std::isfinite(IntForBx) && std::isfinite(IntForBy) &&
+	      std::isfinite(IntForBz) && std::isfinite(IntForPhi)))
+		throw std::domain_error("Non-finite field at an exact arc evaluation point");
 
 	// Apply results
 	// Note: CircularLoopBField outputs B in Tesla.
