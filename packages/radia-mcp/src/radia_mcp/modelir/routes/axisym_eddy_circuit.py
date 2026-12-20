@@ -76,6 +76,91 @@ def _solve_linear_coupled(request):
     return {"schema": DYNAMIC_SCHEMA, "status": "solved", "operation": request["operation"], "result": result}
 
 
+def _solve_voltage_transient(request):
+    import numpy as np
+    from scipy.linalg import lu_factor, lu_solve
+
+    from ...radia_ngsolve.vol2d_dynamics import DYNAMIC_SCHEMA, assemble_vol2d_dynamics
+    from ..solve import RELATIVE_LIMIT, ModelIRNotConverged
+
+    circuit = request["circuit"]
+    if not isinstance(circuit, Mapping) or circuit.get("operation") != "branch_voltage":
+        raise ValueError("Transient circuits require the branch_voltage operation")
+    if "branch_current_history_a" in request:
+        raise ValueError("Specify branch voltage or branch current history, not both")
+    initial_state = request.get("initial_state", "zero")
+    if not isinstance(initial_state, str) or initial_state != "zero":
+        raise ValueError("Voltage-driven transient circuits require a zero initial state")
+    if float(request.get("theta", 1.0)) != 1.0:
+        raise ValueError("Voltage-driven transient circuits require implicit Euler (theta=1)")
+    times = np.asarray(request["time_s"], dtype=float)
+    if times.ndim != 1 or len(times) < 2 or not np.isfinite(times).all():
+        raise ValueError("Supply a finite, increasing time grid with at least two samples")
+    steps = np.diff(times)
+    dt = float(steps[0])
+    if not np.isfinite(steps).all() or dt <= 0 or not np.allclose(steps, dt, rtol=1e-10, atol=0):
+        raise ValueError("Voltage-driven implicit Euler requires uniform positive time steps")
+
+    operators = assemble_vol2d_dynamics(request)
+    if any(material["kind"] != "linear"
+           for material in operators["material_contract"]["materials"].values()):
+        raise ValueError("Voltage-driven transient circuits require linear materials")
+    assembly = operators["assembly"]
+    stiffness = np.asarray(assembly["field_matrix"], dtype=float)
+    mass = np.asarray(operators["conductivity_mass_matrix"], dtype=float)
+    sources = np.asarray(assembly["source_matrix"], dtype=float)
+    field_rhs = np.asarray(assembly["field_rhs"], dtype=float)
+    n_field, n_branch = sources.shape
+    resistance = np.asarray(circuit["branch_resistance_ohm"], dtype=float)
+    voltage = np.asarray(circuit["branch_voltage_history_v"], dtype=float)
+    if (n_branch < 1 or resistance.shape != (n_branch,) or not np.isfinite(resistance).all()
+            or np.any(resistance <= 0)):
+        raise ValueError("Supply one positive finite resistance per branch")
+    if voltage.shape != (len(times), n_branch) or not np.isfinite(voltage).all():
+        raise ValueError("Supply one finite voltage per branch at every time sample")
+
+    # K a + M da/dt - S i = f; S.T da/dt + R i = v.
+    # Multiplying the branch rows by -dt balances units and gives a symmetric block.
+    lhs = np.block([[stiffness + mass / dt, -sources],
+                    [-sources.T, -dt * np.diag(resistance)]])
+    factorization = lu_factor(lhs)
+    state = np.zeros(n_field)
+    states = [state.tolist()]
+    currents = [np.zeros(n_branch).tolist()]
+    fluxes = [(sources.T @ state).tolist()]
+    residuals = []
+    for step, drive in enumerate(voltage[1:], start=1):
+        field_load = field_rhs + (mass @ state) / dt
+        voltage_load = drive + (sources.T @ state) / dt
+        rhs = np.concatenate((field_load, -dt * voltage_load))
+        solution = lu_solve(factorization, rhs)
+        errors = lhs @ solution - rhs
+        tiny = np.finfo(float).tiny
+        relative = max(
+            np.linalg.norm(errors[:n_field]) / max(np.linalg.norm(field_load + sources @ solution[n_field:]), tiny),
+            np.linalg.norm(errors[n_field:]) / max(dt * np.linalg.norm(voltage_load), tiny),
+        )
+        if not np.isfinite(relative) or relative > RELATIVE_LIMIT:
+            raise ModelIRNotConverged(
+                f"Voltage-driven transient step {step} relative residual {relative:.3e}"
+            )
+        state = solution[:n_field]
+        states.append(state.tolist())
+        currents.append(solution[n_field:].tolist())
+        fluxes.append((sources.T @ state).tolist())
+        residuals.append(float(relative))
+
+    result = {
+        "operation": "transient", "status": "solved", "method": "implicit_euler",
+        "initial_state_policy": "zero", "time_s": times.tolist(),
+        "branch_voltage_history_v": voltage.tolist(), "branch_current_history_a": currents,
+        "field_state_history": states, "flux_linkage_history_wb_turn": fluxes,
+        "step_true_relative_residual": residuals, "true_relative_residual": max(residuals),
+        "operator_sha256": operators["operator_sha256"],
+    }
+    return {"schema": DYNAMIC_SCHEMA, "status": "solved", "operation": "transient", "result": result}
+
+
 def solve_axisym_eddy_circuit(study, *, handles=None):
     import math
 
@@ -95,7 +180,7 @@ def solve_axisym_eddy_circuit(study, *, handles=None):
         if operation == "magnetostatic" or (operation == "harmonic" and "circuit" in request):
             report = _solve_linear_coupled(request)
         elif operation == "transient" and "circuit" in request:
-            raise ValueError("Transient branch feedback requires a coupled time-domain circuit solver")
+            report = _solve_voltage_transient(request)
         else:
             report = analyze_vol2d_dynamics(request)
     result = report["result"]
