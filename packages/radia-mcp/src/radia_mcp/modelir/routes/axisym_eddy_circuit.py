@@ -286,13 +286,16 @@ def _solve_applied_potential(request, handles):
     from scipy.sparse import csr_matrix
     from scipy.sparse.linalg import spsolve
 
-    from ...radia_ngsolve.vol2d_dynamics import DYNAMIC_SCHEMA, _open_space, _prepare_request
+    from ...radia_ngsolve.vol2d_dynamics import DYNAMIC_SCHEMA, _constitutive_cf, _open_space, _prepare_request
+    from ..solve import RELATIVE_LIMIT, ModelIRNotConverged
 
     prepared, mesh_view, materials = _prepare_request(request)
-    if any(item["kind"] != "linear" for item in materials["materials"].values()):
-        raise ValueError("Applied-potential harmonic studies currently require linear materials")
-    mesh, fes, _ = _open_space(prepared, mesh_view)
-    _, complex_fes, _ = _open_space(prepared, mesh_view, complex_space=True)
+    nonlinear = any(item["kind"] == "nonlinear_bh" for item in materials["materials"].values())
+    mesh, fes, options = _open_space(prepared, mesh_view)
+    complex_fes = henrotte_space(
+        mesh, order=options["order"], curvedquad=options["curvedquad"],
+        dirichlet="|".join(prepared["dirichlet_boundaries"]), complex=True,
+    )
     omega = math.tau * float(request["frequency_hz"])
     profile = request["applied_vector_potential_wb_per_m"]
     slope = complex(*profile["radial_gradient_t"])
@@ -317,15 +320,32 @@ def _solve_applied_potential(request, handles):
     external.Set(slope * ng.x)
     imposed = external.vec.FV().NumPy()
     free = np.flatnonzero(np.asarray(list(fes.FreeDofs())))
-    system = (stiffness + 1j * omega * mass)[free][:, free].tocsc()
     rhs = (-1j * omega * (mass @ imposed))[free]
-    reaction = ng.GridFunction(complex_fes)
+    rhs_scale = max(np.linalg.norm(rhs), np.finfo(float).tiny)
+    reaction, total = ng.GridFunction(complex_fes), ng.GridFunction(complex_fes)
     state = reaction.vec.FV().NumPy()
-    state[free] = spsolve(system, rhs)
-    residual = float(np.linalg.norm(system @ state[free] - rhs)
-                     / max(np.linalg.norm(rhs), np.finfo(float).tiny))
-    total = ng.GridFunction(complex_fes)
+
+    def system(stiffness_matrix):
+        return (stiffness_matrix + 1j * omega * mass)[free][:, free].tocsc()
+
+    operator = system(stiffness)
+    state[free] = spsolve(operator, rhs)
     total.vec.data = external.vec + reaction.vec
+    iterations = 1
+    if nonlinear:
+        for iterations in range(1, 101):
+            coefficient = _constitutive_cf(
+                mesh, total, materials, prepared["formulation"], phasor_peak=True, phasor_scale=1.0,
+            )
+            operator = system(matrix(henrotte_stiffness(coefficient)))
+            relative = np.linalg.norm(operator @ state[free] - rhs) / rhs_scale
+            if np.isfinite(relative) and relative <= RELATIVE_LIMIT:
+                break
+            state[free] = 0.5 * (state[free] + spsolve(operator, rhs))
+            total.vec.data = external.vec + reaction.vec
+        else:
+            raise ModelIRNotConverged("Applied-potential B-H iteration did not converge")
+    residual = float(np.linalg.norm(operator @ state[free] - rhs) / rhs_scale)
     total_state = total.vec.FV().NumPy()
     loss = 0.5 * omega**2 * float(np.vdot(total_state, mass @ total_state).real)
     if handles is not None:
@@ -334,7 +354,7 @@ def _solve_applied_potential(request, handles):
                        B=ng.CoefficientFunction((-derivative[1], derivative[0] + total / ng.x)))
     result = {
         "status": "solved", "operation": "harmonic", "true_relative_residual": residual,
-        "eddy_loss_w": loss, "field_state": [[z.real, z.imag] for z in total_state],
+        "eddy_loss_w": loss, "iterations": iterations, "field_state": [[z.real, z.imag] for z in total_state],
     }
     return {"schema": DYNAMIC_SCHEMA, "status": "solved", "operation": "harmonic", "result": result}
 
@@ -370,13 +390,18 @@ def solve_axisym_eddy_circuit(study, *, handles=None):
         elif operation == "transient" and "circuit" in request:
             report = _solve_voltage_transient(request)
         else:
-            report = analyze_vol2d_dynamics(request)
+            try:
+                report = analyze_vol2d_dynamics(request)
+            except ValueError as error:
+                if "iteration did not converge" in str(error):
+                    raise ModelIRNotConverged(str(error)) from error
+                raise
     result = report["result"]
     residual = result.get("true_relative_residual")
-    if request["operation"] in {"magnetostatic", "harmonic", "transient"}:
+    if request["operation"] in {"magnetostatic", "nonlinear_static", "harmonic", "transient"}:
         if residual is None or not math.isfinite(residual) or residual > RELATIVE_LIMIT:
             raise ModelIRNotConverged(f"Axisymmetric circuit residual gate failed: {residual}")
-    if handles is not None and not handles and operation in {"magnetostatic", "harmonic", "transient"}:
+    if handles is not None and not handles and operation in {"magnetostatic", "nonlinear_static", "harmonic", "transient"}:
         _retain_axisymmetric_fields(request, result, handles)
     return report, residual, ngsglobals.numthreads
 
@@ -393,6 +418,8 @@ def _retain_axisymmetric_fields(request, result, handles):
     free = np.flatnonzero(np.asarray(list(fes.FreeDofs())))
     if operation == "transient":
         state = np.asarray(result["field_state_history"][-1])
+    elif operation == "nonlinear_static":
+        state = np.asarray(result["field_state"])
     else:
         state = np.asarray([complex(*value) for value in result["field_state"]])
         if not complex_space:

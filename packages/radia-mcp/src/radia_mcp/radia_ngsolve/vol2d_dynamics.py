@@ -323,6 +323,7 @@ def _constitutive_cf(
     formulation: str,
     *,
     phasor_peak: bool = False,
+    phasor_scale: float = math.sqrt(2.0),
 ) -> Any:
     from ngsolve import CoefficientFunction, InnerProduct, IfPos, grad, sqrt, x  # type: ignore
 
@@ -342,7 +343,7 @@ def _constitutive_cf(
         # Input currents are RMS phasors.  The B-H curve is evaluated at the
         # sinusoidal peak magnitude, including both phasor quadratures.
         bmag = sqrt(
-            2.0
+            phasor_scale**2
             * (
                 InnerProduct(field_real, field_real)
                 + InnerProduct(field_imag, field_imag)
@@ -486,6 +487,8 @@ def solve_vol2d_nonlinear_static(request: Mapping[str, Any]) -> dict[str, Any]:
         "iterations": len(history),
         "iteration_history": history,
         "residual": {"field_inf": float(np.linalg.norm(residual, ord=np.inf))},
+        "true_relative_residual": float(np.linalg.norm(residual)
+                                        / max(np.linalg.norm(rhs), np.finfo(float).tiny)),
         "converged": True,
     }
     return result
