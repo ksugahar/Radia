@@ -497,7 +497,9 @@ def test_axisymmetric_mcp_checks_use_numerical_lane_and_trace_is_fast():
     selected = runner.select_impact_tests(fast, changed, profile_name='fast-contracts')
     assert not numerical.intersection(selected)
     solver, _ = runner.load_profile('solver-numerics')
-    assert numerical.issubset(solver)
+    mcp, _ = runner.load_profile('mcp')
+    assert numerical.issubset(mcp)
+    assert numerical.isdisjoint(solver)
     assert len(solver) == len(set(solver))
     assert 'tests/test_trace_reuse_evidence_contract.py' in fast
 
