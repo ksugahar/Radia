@@ -424,14 +424,20 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
                     ho_far_factor=None, tol=1e-8, maxit=4000,
                     nl_maxit=200, nl_tol=1e-3,
                     initial_b_path=None, initial_state=None, order=1,
-                    state_quadrature_order=None, _operator_cache=None):
+                    state_quadrature_order=None, nonlinear="hantila", _operator_cache=None):
     """Quasi-static B-input hysteresis stepping on the BDM HDiv-VIM charge Gram.
 
     The charge-Gram H-matrix is built ONCE (chi-free geometry) and reused by
-    every step and every nonlinear iteration; each step runs the Hantila
+    every step and every nonlinear iteration. By default each step runs the Hantila
     polarization iteration (constant SPD LHS nu0*M_mass + N, lagged vector
     polarization source) with the hysteresis material evaluated from the
     per-element COMMITTED states, then commits the converged flux density.
+    Select nonlinear="newton" to try experimental residual Newton with
+    EnvelopeStopVector3D. It converged on the 180-DoF ellipsoid replay and
+    failed on larger replays. Once Stop branches project, the field is
+    generally not the gradient of trial energy, and residual Newton can
+    fail to converge. The selected method raises on failure.
+
     The constant system's mass-Riesz sparsecholesky factor is warmed up during setup
     (booked in t_setup_s), so per-step wall times measure the reuse regime.
 
@@ -474,6 +480,10 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
     `initial_state` for a continuation run.  The final `gfM` and persistent
     C++ field evaluator satisfy `radia.Field(result, "h", points)`.
     """
+    if nonlinear not in ("hantila", "newton"):
+        raise ValueError("nonlinear must be 'hantila' or 'newton'")
+    if nonlinear == "newton" and not isinstance(material, EnvelopeStopVector3D):
+        raise ValueError("nonlinear='newton' requires EnvelopeStopVector3D")
     if mesh.dim != 3:
         raise ValueError("radia.SolveHysteresis: 3D meshes only (the 2D planar hysteresis "
                          "coupling is a separate increment)")
@@ -727,7 +737,7 @@ def SolveHysteresis(mesh, h_steps, play=None, material=None, *,
         Hext_avg = np.asarray((w_el[:, None] * Hext_el).sum(axis=0), dtype=float)
 
         timings = {}
-        if isinstance(material, EnvelopeStopVector3D):
+        if nonlinear == "newton":
             seed = _MU0 * (_M_state(m) + Hext_state) if B_cache is None else B_cache
             try:
                 m, B_cache, H_state, nit, cg_total, rel, m_scale, timings = (

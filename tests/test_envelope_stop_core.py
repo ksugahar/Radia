@@ -135,20 +135,15 @@ def test_residual_newton_step_matches_polarization_reference():
 
     model = _model(dim=3)
 
-    class PolarizationReference:
-        InitialState = staticmethod(model.InitialState)
-        Forward = staticmethod(model.Forward)
-        Commit = staticmethod(model.Commit)
-        MaximumFluxDensity = staticmethod(model.MaximumFluxDensity)
-
     mesh = MakeStructured3DMesh(hexes=True, nx=1, ny=1, nz=1)
     drive = [(0, 0, 0), (0, 0, 8e4), (0, 0, -4e4)]
     with ng.TaskManager():
-        reference = SolveHysteresis(mesh, drive, material=PolarizationReference(),
+        reference = SolveHysteresis(mesh, drive, material=model,
                                     nu0=0.0016, nl_tol=1e-7)
         result = SolveHysteresis(mesh, drive, material=model, nu0=0.0016,
-                                 nl_tol=1e-7)
-    assert result["steps"][1]["hacapk_applies"] > 0
+                                 nl_tol=1e-7, nonlinear="newton")
+    assert "linear_solver" not in reference["steps"][1]
+    assert result["steps"][1]["linear_solver"] == "cg"
     expected = np.array([step["M_avg"] for step in reference["steps"]])
     actual = np.array([step["M_avg"] for step in result["steps"]])
     relative = np.linalg.norm(actual - expected) / np.linalg.norm(expected)
