@@ -148,7 +148,14 @@ def main():
     if "--selftest" in sys.argv:
         print("blender MCP server self-test:")
         print(f"  guide: {len(GUIDE)} chars")
-        from .field_animation import BlenderWorkerError, resolve_worker
+        try:
+            from .field_animation import BlenderWorkerError, resolve_worker
+        except ModuleNotFoundError as exc:
+            if exc.name not in {"numpy", "h5py"}:
+                raise
+            print(f"  worker: unavailable (optional dependency {exc.name} is not installed)")
+            print("OK")
+            return
         try:
             py, worker, version = resolve_worker()
             print(f"  worker: {worker} (bpy {version})")
