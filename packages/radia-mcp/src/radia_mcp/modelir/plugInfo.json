@@ -47,6 +47,16 @@
                         "schemaIdentifier": "GeometryAssetAPI",
                         "schemaKind": "singleApplyAPI"
                     },
+                    "ModelIROpenBoundaryAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "OpenBoundaryAPI"
+                        },
+                        "schemaIdentifier": "OpenBoundaryAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
                     "ModelIRRegionAPI": {
                         "bases": [
                             "UsdAPISchemaBase"

@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Added a ModelIR open boundary description for Kelvin and spherical shell transformations (Henrotte et al., 1999).
+
 ## [3.0.0]
 
 - Replaced unpublished case details with general modeling guidance and retained published references.

@@ -94,6 +94,9 @@ COUPLING_KINDS = (
 )
 
 
+from .open_boundary import OpenBoundary
+
+
 @dataclass
 class PropertyTable:
     """Tabulated constitutive data with SI axes and explicit interpolation."""
@@ -366,6 +369,8 @@ class ModelIR:
     region_coordinate_systems: dict[str, str] = field(default_factory=dict)
     material_overrides: list[MaterialOverride] = field(default_factory=list)
 
+    open_boundary: Optional[OpenBoundary] = None
+
     def to_dict(self) -> dict:
         return asdict(self)
 
@@ -382,6 +387,7 @@ class ModelIR:
             })
         return ModelIR(
             name=d["name"],
+            open_boundary=OpenBoundary(**d["open_boundary"]) if d.get("open_boundary") else None,
             formulation=d.get("formulation", "magnetostatic_A"),
             length_unit=d.get("length_unit", "m"),
             physics=d.get("physics", []),

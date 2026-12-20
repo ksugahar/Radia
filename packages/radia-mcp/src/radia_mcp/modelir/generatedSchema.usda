@@ -1017,3 +1017,15 @@ class "WindingAPI" (
     rel winding:sources
     rel winding:terminals
 }
+
+
+class "OpenBoundaryAPI"
+{
+    token openBoundary:method (allowedTokens = ["kelvin", "shell_transform"])
+    double3 openBoundary:center (customData = { string unit = "m" })
+    double openBoundary:innerRadius (customData = { string unit = "m" })
+    double openBoundary:outerRadius (customData = { string unit = "m" })
+    rel openBoundary:airRegion
+    rel openBoundary:shellRegion
+    rel openBoundary:outerBoundary
+}

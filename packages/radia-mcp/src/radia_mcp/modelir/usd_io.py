@@ -129,3 +129,58 @@ def quadratic_connectivity(prim):
         raise ValueError("Invalid mid-edge connectivity length")
     return [tuple(cell) + tuple(mids[i * width:(i + 1) * width])
             for i, cell in enumerate(corners)]
+
+
+_OPEN_BOUNDARY_PATH = "/Model/OpenBoundary"
+_OPEN_BOUNDARY_ATTRIBUTES = {
+    "method": ("method", "Token"),
+    "center": ("center", "Double3"),
+    "inner_radius": ("innerRadius", "Double"),
+    "outer_radius": ("outerRadius", "Double"),
+}
+_OPEN_BOUNDARY_RELATIONSHIPS = {
+    "air_region": "airRegion",
+    "shell_region": "shellRegion",
+    "outer_boundary": "outerBoundary",
+}
+
+
+def write_open_boundary(stage, boundary):
+    """Author the model's open boundary. Relationship values are USD prim paths."""
+    from pxr import Sdf
+
+    prim = stage.DefinePrim(_OPEN_BOUNDARY_PATH, "Scope")
+    prim.AddAppliedSchema("OpenBoundaryAPI")
+    for field, (name, type_name) in _OPEN_BOUNDARY_ATTRIBUTES.items():
+        attribute = prim.CreateAttribute(
+            "openBoundary:" + name, getattr(Sdf.ValueTypeNames, type_name), custom=False
+        )
+        value = getattr(boundary, field)
+        if value is None:
+            attribute.Clear()
+        else:
+            attribute.Set(value)
+    for field, name in _OPEN_BOUNDARY_RELATIONSHIPS.items():
+        value = getattr(boundary, field)
+        relationship = prim.CreateRelationship("openBoundary:" + name, custom=False)
+        relationship.SetTargets([] if value is None else [Sdf.Path(value)])
+    return prim
+
+
+def read_open_boundary(stage):
+    """Read the optional model-level open boundary."""
+    from .open_boundary import OpenBoundary
+
+    prim = stage.GetPrimAtPath(_OPEN_BOUNDARY_PATH)
+    if not prim:
+        return None
+    values = {
+        field: prim.GetAttribute("openBoundary:" + name).Get()
+        for field, (name, _) in _OPEN_BOUNDARY_ATTRIBUTES.items()
+    }
+    for field, name in _OPEN_BOUNDARY_RELATIONSHIPS.items():
+        targets = prim.GetRelationship("openBoundary:" + name).GetTargets()
+        if len(targets) > 1:
+            raise ValueError(f"Expected at most one openBoundary:{name} target")
+        values[field] = str(targets[0]) if targets else None
+    return OpenBoundary(**values)
