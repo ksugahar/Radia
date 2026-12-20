@@ -33,7 +33,6 @@ def patterns(n):
 def profile(mask, repeats):
     n = mask.shape[0]
     mesh = _lattice_mesh(mask, np.full(3, -0.5), 1 / n)
-    fes = ng.HDiv(mesh, order=1, RT=False, discontinuous=True)
     binding = _lattice._vim._rp
     original = binding._LatticeChargeGram
     capture = {}
@@ -43,6 +42,7 @@ def profile(mask, repeats):
         return original(logical, count, indices, weights, byte_limit, generate)
 
     with ng.TaskManager():
+        fes = ng.HDiv(mesh, order=1, RT=False, discontinuous=True)
         binding._LatticeChargeGram = build
         try:
             operator = _lattice._build_lattice_charge_gram(
@@ -52,20 +52,21 @@ def profile(mask, repeats):
             binding._LatticeChargeGram = original
 
     charge = np.random.default_rng(0).standard_normal(capture["charges"])
-    expected = operator.matvec_sym(charge)
-    samples = []
-    production_samples = []
-    for _ in range(repeats):
-        start = perf_counter()
-        operator.matvec_sym(charge)
-        production_samples.append(perf_counter() - start)
-        start = perf_counter()
-        actual, phases = operator._profile_matvec_sym(charge)
-        elapsed = perf_counter() - start
-        np.testing.assert_allclose(actual, expected, rtol=0, atol=0)
-        phases["binding_and_unattributed_s"] = elapsed - sum(phases.values())
-        phases["total_s"] = elapsed
-        samples.append(phases)
+    with ng.TaskManager():
+        expected = operator.matvec_sym(charge)
+        samples = []
+        production_samples = []
+        for _ in range(repeats):
+            start = perf_counter()
+            operator.matvec_sym(charge)
+            production_samples.append(perf_counter() - start)
+            start = perf_counter()
+            actual, phases = operator._profile_matvec_sym(charge)
+            elapsed = perf_counter() - start
+            np.testing.assert_allclose(actual, expected, rtol=0, atol=0)
+            phases["binding_and_unattributed_s"] = elapsed - sum(phases.values())
+            phases["total_s"] = elapsed
+            samples.append(phases)
 
     grid = [2 * width - 1 for width in capture["logical"]]
     channels = 20
