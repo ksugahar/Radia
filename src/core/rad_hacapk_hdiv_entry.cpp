@@ -2,6 +2,10 @@
 
 #include "rad_hacapk_hdiv.h"
 
+#define RADIA_HDIV_IMAGE_KERNEL
+#include "rad_hdiv_image_geometry.inc"
+#undef RADIA_HDIV_IMAGE_KERNEL
+
 #include <cmath>
 #include <memory>
 #include <stdexcept>
@@ -119,6 +123,19 @@ double RadHACApKChargeGram::EntryStrategy::EvaluateHostBlock(
 double RadHACApKChargeGram::HighOrderTetEntryStrategy::Evaluate(
     const RadHACApKChargeGram& owner, int a, int b) const
 {
+    // A single odd mirror projects any charge supported on its fixed plane to zero.
+    if (owner.m_image_masks.size() == 1 && owner.m_image_signs[0] == -1.0 &&
+        owner.IsMirrorImage(1)) {
+        const int nodes = owner.m_curved ? 6 : 3;
+        const auto& faces = owner.m_curved ? owner.m_faceNodes : owner.m_faceV;
+        const auto fixed = [&](int charge) {
+            return owner.m_kind[charge] == 1 &&
+                radia_hdiv_image::NodesFixedByReflection(
+                    owner.m_image_masks[0], &faces[3 * (size_t)nodes * owner.m_host[charge]], nodes);
+        };
+        if (fixed(a) || fixed(b))
+            return 0.0;
+    }
     // Cell hosts precede face hosts in the combined host ordering.
     if (std::make_tuple(owner.m_kind[b], owner.m_host[b], b) <
         std::make_tuple(owner.m_kind[a], owner.m_host[a], a))

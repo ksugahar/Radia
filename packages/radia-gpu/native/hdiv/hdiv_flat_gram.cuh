@@ -23,6 +23,9 @@
 #undef RADIA_P1_FIELD
 #undef RADIA_P1_KERNEL
 #include "hdiv_hex_gram.cuh"
+#define RADIA_HDIV_IMAGE_KERNEL __device__
+#include "rad_hdiv_image_geometry.inc"
+#undef RADIA_HDIV_IMAGE_KERNEL
 namespace radia_hmatrix_cuda {
 inline std::size_t flatSum(std::size_t a,std::size_t b){
     if(a>std::numeric_limits<std::size_t>::max()-b)throw std::overflow_error("Flat device byte count overflow");return a+b;}
@@ -370,8 +373,24 @@ __device__ inline void flatCanonicalPair(const FlatDevice& d, std::size_t& a, st
         b = swap;
     }
 }
+__device__ inline bool flatFaceFixedByMirror(const FlatDevice& d, std::size_t index, int mask)
+{
+    const auto& charge = d.charges[index];
+    if (charge.kind != 1)
+        return false;
+    const double* nodes = d.curved ? d.faceNodes + 18 * std::size_t(charge.host) : charge.vertices;
+    return radia_hdiv_image::NodesFixedByReflection(mask, nodes, d.curved ? 6 : 3);
+}
 __device__ inline double flatEntry(const FlatDevice& d,std::size_t a,std::size_t b){
     if(d.hex)return hexEntry(d.hexd,a,b);
+    if (d.imageCount == 1 && d.images[0].sign == -1.0 && !d.images[0].rotated) {
+        const auto& image = d.images[0];
+        const int mask = (image.flip[0] < 0.0 ? 1 : 0) |
+                         (image.flip[1] < 0.0 ? 2 : 0) |
+                         (image.flip[2] < 0.0 ? 4 : 0);
+        if (flatFaceFixedByMirror(d, a, mask) || flatFaceFixedByMirror(d, b, mask))
+            return 0.0;
+    }
     flatCanonicalPair(d,a,b);
     double value=flatDirectEntry(d,a,b);
     for(int i=0;i<d.imageCount;++i)value+=d.images[i].sign*flatImageTerm(d,a,b,d.images[i]);

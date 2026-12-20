@@ -208,3 +208,25 @@ def test_folded_gram_is_symmetric_positive_and_annihilates_plane_charges(geometr
         # only the far rule changes there.
         assert stats["ho_image_block_entries"] == 0.0
         assert stats["ho_image_scalar_entries"] > 0.0
+
+
+def test_single_odd_mirror_has_exact_fixed_plane_rows():
+    from radia.vim._vim import _charge_basis
+
+    mesh = _quarter_box(maxh=1.5)
+    fes = ng.HDiv(mesh, order=1)
+    with ng.TaskManager():
+        basis = _charge_basis(fes, 3, materialize_mass=False)
+        _, odd, _ = vim.ChargeGram(fes, image_masks=[1], image_signs=[-1.0])
+        _, even, _ = vim.ChargeGram(fes, image_masks=[1], image_signs=[1.0])
+        face_points = np.asarray(basis["face_verts"]).reshape(-1, 3, 3)
+        fixed_faces = np.all(face_points[:, :, 0] == 0.0, axis=1)
+        kind = np.asarray(basis["kind"])
+        host = np.asarray(basis["host"])
+        fixed = np.flatnonzero((kind == 1) & fixed_faces[np.where(kind == 1, host, 0)])
+        assert len(fixed)
+        for row in fixed:
+            assert even.entry(int(row), int(row)) > 0.0
+            assert all(odd.entry(int(row), col) == 0.0 for col in range(odd.ndof()))
+        interior = np.flatnonzero(kind == 0)
+        assert all(odd.entry(int(row), int(row)) > 0.0 for row in interior)
