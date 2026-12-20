@@ -22,7 +22,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, asdict
 from typing import Any, Optional
 
-IR_VERSION = "0.8"
+IR_VERSION = "1.0.0"
 
 # Formulations the IR models.  v1 was magnetostatics only; v2 adds the
 # standard multiphysics couplings (validated in radia-ngsolve by the

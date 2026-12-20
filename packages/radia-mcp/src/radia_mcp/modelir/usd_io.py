@@ -1,5 +1,6 @@
 """Typed OpenUSD persistence for observed solver-neutral physical quantities."""
 import json
+import re
 from dataclasses import fields
 from pathlib import Path
 
@@ -49,8 +50,15 @@ def read_model(path):
         raise ValueError("Could not open ModelIR layer")
     stage = Usd.Stage.Open(layer)
     prim = stage.GetDefaultPrim()
-    if not prim or prim.GetAttribute("model:irVersion").Get() != IR_VERSION:
-        raise ValueError("Expected a supported ModelIR default prim")
+    version_attr = prim.GetAttribute("model:irVersion") if prim else None
+    version = version_attr.Get() if version_attr else None
+    # Draft 0.8 used the same wire layout and remains readable.
+    major = IR_VERSION.split(".", 1)[0]
+    if version != "0.8" and (
+        not isinstance(version, str)
+        or not re.fullmatch(rf"{major}\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", version)
+    ):
+        raise ValueError(f"Unsupported ModelIR version: {version!r}")
     record = {"name": prim.GetAttribute("model:name").Get()}
     for field in fields(ModelIR):
         attribute = prim.GetAttribute(f"model:record:{field.name}")

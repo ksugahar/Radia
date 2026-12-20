@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Published the ModelIR v1 specification and added a schema drift and version contract.
+
 - Added periodic motor, lattice topology and HDiv demagnetization ModelIR routes.
 - Added a Python-only native result entry for passing field objects to downstream calculations.
 

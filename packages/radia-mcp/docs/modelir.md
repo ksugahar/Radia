@@ -1,5 +1,7 @@
 # ModelIR
 
+See the [ModelIR v1 specification](modelir/spec-v1.md) for the versioned wire format.
+
 ModelIR describes a simulation model and its mesh bindings in OpenUSD.
 The Python dataclasses also support exchanging model metadata as dictionaries.
 

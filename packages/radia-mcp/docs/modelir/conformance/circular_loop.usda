@@ -1,0 +1,36 @@
+#usda 1.0
+(
+    defaultPrim = "Model"
+    metersPerUnit = 1
+)
+
+def Scope "Model" (
+    prepend apiSchemas = ["ModelNameAPI"]
+)
+{
+    custom string model:irVersion = "1.0.0"
+    string model:name = "circular_loop"
+    custom string model:record:axisymmetric_circuit = "null"
+    custom string model:record:boundary_conditions = "[]"
+    custom string model:record:boundary_physics = "[]"
+    custom string model:record:circuit_branches = "[]"
+    custom string model:record:coordinate_systems = "{}"
+    custom string model:record:couplings = "[]"
+    custom string model:record:design_problem = "null"
+    custom string model:record:formulation = '"magnetostatic_A"'
+    custom string model:record:geometry = "{}"
+    custom string model:record:length_unit = '"m"'
+    custom string model:record:material_overrides = "[]"
+    custom string model:record:materials = "[]"
+    custom string model:record:mesh = '{"element_order": 1, "max_size": null, "symmetry_fraction": 1.0, "fluid_middle_nodes": null, "points": [], "cell_blocks": [], "boundary_facets": {}, "thickness": null}'
+    custom string model:record:motor = "null"
+    custom string model:record:outputs = '[{"name": "axis", "kind": "B_at_point", "target": null, "point": null, "torque_method": null, "points": [[0.0, 0.0, 0.0], [0.0, 0.0, 0.07], [0.0, 0.0, 0.2]]}]'
+    custom string model:record:physics = "[]"
+    custom string model:record:polyphase_currents = "[]"
+    custom string model:record:provenance = "{}"
+    custom string model:record:region_coordinate_systems = "{}"
+    custom string model:record:region_physics = "[]"
+    custom string model:record:settings = "[]"
+    custom string model:record:sources = '[{"name": "coil", "kind": "coil", "domain": "air", "n_turns": 60, "current": 2, "j_density": null, "direction": null, "magnitude": 0.0, "geometry": {"kind": "circular_loop", "radius": 0.1, "width": 1e-05, "height": 1e-05}}]'
+    custom string model:record:study = '{"kind": "stationary", "frequency": 0.0, "nonlinear": false, "time_samples_s": [], "mechanical_constant_temperature": null, "default_temperature": null, "initial_temperatures": {}}'
+}

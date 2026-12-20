@@ -1,0 +1,654 @@
+# ModelIR v1
+
+ModelIR defines the analysis problem in SI units. Use STEP for external
+geometry and OpenUSD for scene composition, coordinate transforms and time
+samples. The analysis record adds material assignments, excitation, boundary
+conditions, study settings and output requests.
+
+## Versioning
+
+ModelIR versions use semantic versioning. Within v1, extensions may only add
+optional fields. Removing or renaming a field, or changing its meaning, requires
+v2. A record declares its version in the string attribute `model:irVersion`.
+Readers reject an unknown major version before interpreting the record. Schema
+changes require review by the schema owner and an update to the field-set
+contract in the same commit.
+
+## Solve record profile
+
+The default prim is `/Model`, a Scope with `ModelNameAPI`. Author `model:name`
+and `model:irVersion`; set stage metres-per-unit to 1. Each top-level member
+other than name and open boundary is a JSON value serialized into a USD string
+attribute `model:record:<member>`. Numeric values must be finite. Absent
+optional members use the model defaults. The open boundary is a separate
+`/Model/OpenBoundary` prim.
+
+| Block | Interpretation |
+|---|---|
+| Sources | A coil specifies current per turn in A and number of turns. Positive current circulates by the right-hand rule around the coil axis. Circular loops and finite solenoids specify centre, radius and section dimensions in m. Axis and radial reference are orthogonal unit vectors, defaulting to +Z and +X. |
+| Materials | `domain` binds the material to a named region. Linear materials use dimensionless relative permeability. Nonlinear B–H uses an H-to-B table in A/m and T. Conductivity is in S/m. |
+| Open boundary | The method token selects `kelvin` or `shell_transform`. The centre and inner and outer radii are in m. The current open-domain solve supports Kelvin and uses mesh labels to define the interface and gauge. |
+| Geometry and mesh | Named regions bind material and excitation data to geometry. The geometry dictionary can supply a route-specific mesh reference. Resolve relative references against the input layer directory. Inline mesh blocks describe topology, region labels and zero-based point connectivity. |
+| Symmetry | `mesh.symmetry_fraction` is the represented fraction of the full body. Current coil, Kelvin, nonlinear and HDiv solves require the full body (1). |
+| Axisymmetric circuit | `axisymmetric_circuit` supplies domain, material and circuit objects. Static and harmonic studies use series or parallel connections. Harmonic frequency is in Hz. Transient studies accept current histories or a voltage history. Voltage feedback uses zero initial state and implicit Euler on a uniform time grid in s. |
+| Periodic motor | The periodic motor geometry block supplies mesh and excitation settings for a pitch-matched planar rotating-conductor study. Motor profiles carry rotating and air-gap regions, axis, speed in rad/s, sector angle in rad, periodic or antiperiodic parity and phase-labelled windings. |
+| Stream-function design | `design_problem` supplies a plane or cylinder winding chart, field target, conductor gap and optional bend radius in m, and surface current density limit in A/m. Use disjoint design and evaluation sample points. |
+| Lattice design | The lattice topology geometry block selects `design` or `verify`; it carries the design domain and optimization inputs or the shape to verify. |
+| HDiv demagnetization | The demagnetization geometry block specifies a body-only mesh and a finite nonzero applied field. The body has linear relative permeability above one. |
+| Outputs | Point-field requests provide a name, a kind and either a single point or a list of points in m. Specialized routes return their own result blocks. |
+
+## Result v1
+
+The JSON object has schema identifier `radia-mcp.modelir-result.v1`. The
+`case` object contains the SHA-256 of the input bytes and `prim_path`.
+`requests` echoes the output requests. `fields` contains named point samples
+with coordinates in m, flux density `B` in T and field strength `H` in A/m
+when supplied. `integrals` holds named integral quantities. `provenance`
+records implementation versions, route, solver, iterations, true relative
+residual, residual gate applicability and status, symmetry fraction, threads
+and wall time in s. A null residual represents an inapplicable measurement.
+Optional route results are `design`, `axisymmetric_circuit`,
+`periodic_motor`, `lattice_topology` and `hdiv_demag`.
+
+## Analytic conformance
+
+The [conformance directory](conformance/) pairs solve input layers with
+expected on-axis fields for a circular loop and a finite solenoid. The
+loop reference is the Biot–Savart expression for a circular filament.
+The solenoid reference integrates that expression over an axial uniform
+turn distribution. Use the stated relative Euclidean error limit at
+each sample for each field vector. The [conformance index](conformance/README.md) lists the remaining public case builders and their existing checks.
+
+## Route-specific record members
+
+Required fields in this section are conditional on selecting the corresponding
+route. Unqualified vectors use the world frame and all vector lengths below
+refer to the number of components.
+
+| Route and member | Type and SI unit | Presence and meaning |
+|---|---|---|
+| Coil and Kelvin `sources[].geometry.kind` | token | Required. `circular_loop`, `finite_solenoid` or `filaments` selects the winding geometry. Filaments require `paths`, an array of point sequences in m. |
+| Coil and Kelvin `sources[].geometry.radius`, `width`, `height` | numbers, m | Required. Mean radius and radial and axial section dimensions. |
+| Coil and Kelvin `sources[].geometry.center` | three numbers, m | Optional. Centre defaults to the origin. |
+| Coil and Kelvin `sources[].geometry.axis`, `radial_reference` | unit three-vectors | Optional. Axial and first in-plane directions of the right-handed winding frame. |
+| Solenoid `sources[].geometry.length`, `quadrature_order` | number in m, integer | Required. Winding length and axial integration order. |
+| Coil and finite-element routes `outputs[].kind`, `name` | tokens or strings | Required. `B_at_point` requests magnetic field samples. Kelvin also accepts `energy`, reported in J. |
+| Point output `outputs[].point`, `points` | triple or array of triples, m | Supply one location or an array of locations. |
+| Kelvin, nonlinear, motor, lattice verification and HDiv `geometry.mesh` | string | Required. Solver-readable mesh asset path; relative paths are resolved at the input layer. |
+| Kelvin `geometry.kelvin.reduced_materials`, `total_materials`, `exterior_materials` | arrays of label strings | Required. Mesh regions for reduced potential, total potential and transformed exterior. |
+| Kelvin `geometry.kelvin.interface_boundary`, `kelvin_interface_boundary`, `gauge` | label strings | Interface and transformed interface labels are required. The gauge label defaults to `GND`. |
+| Kelvin `geometry.kelvin.offset`, `projection_relative_tolerance` | vector in m, dimensionless number | Required. Offset of the transformed domain and relative interface projection tolerance. |
+| Nonlinear `geometry.nonlinear.background_field_t` | three numbers, T | Required without coils. Uniform imposed flux density. |
+| Nonlinear `geometry.nonlinear.nonlinear_tolerance`, `maximum_iterations`, `anderson_depth` | dimensionless number, integers | Optional. Relative field convergence tolerance, iteration limit and acceleration history depth. |
+| Axisymmetric `axisymmetric_circuit.domain`, `materials`, `circuit` | objects | Required. Meridional mesh and boundary settings, label-to-material mapping and excitation/time configuration. |
+| Axisymmetric domain `vol_text`, `element_family`, `dirichlet_boundaries` | string, token, label array | Inline mesh and discrete domain settings. Coordinates are radial and axial in m. |
+| Axisymmetric material `permeability_h_per_m`, `conductivity_s_per_m` | numbers in H/m and S/m | Absolute permeability and electrical conductivity by region. |
+| Axisymmetric `circuit.operation` | token | Required. `magnetostatic`, `harmonic` or `transient`. |
+| Axisymmetric `circuit.circuit.operation` | token | Coupled static or harmonic uses `series` or `parallel`; voltage-driven transient uses `branch_voltage`. |
+| Axisymmetric `circuit.branches` | object array | Branch names, material region labels and turn counts. |
+| Axisymmetric coupled `circuit.circuit.branch_impedance_ohm`, `circuit_current_a` | array in Ω, number in A | Branch impedances and imposed circuit current for the series example. |
+| Axisymmetric `circuit.frequency_hz`, `branch_current_a` | number in Hz, array in A | Harmonic drive frequency and branch excitation. |
+| Axisymmetric transient `circuit.time_s`, `branch_current_history_a`, `theta`, `initial_state` | number arrays in s and A, dimensionless number, token | Time grid, prescribed current where used, time integration weight and initial-state selection. |
+| Axisymmetric voltage `circuit.circuit.branch_resistance_ohm`, `branch_voltage_history_v` | branch array in Ω, time-by-branch array in V | Required in voltage mode. Positive branch resistances and applied voltage at each time sample. |
+| Motor `geometry.periodic_motor.time_step_s`, `frequency_hz`, `step_angle_rad`, `steps` | numbers in s, Hz and rad, integer | Required. Time increment, excitation frequency, signed pitch rotation and number of increments. |
+| Motor `geometry.periodic_motor.outer_boundary`, `conductivity_s_per_m` | label string, label-to-number map in S/m | Required. Constrained boundary and conductor conductivity. |
+| Motor `geometry.periodic_motor.machine_winding` | label-to-object map | Required. Each excited region gives `current_density_a_per_m2` and `phase_rad` in A/m² and rad. |
+| Stream function `design_problem.winding_surface`, `target_field` | objects | Required. Surface chart and independent field objective. |
+| Stream function chart `kind`, `radius`, `origin`, `u`, `v` | token, number, triple, arrays; coordinates in m | `plane` or `cylinder`; radius is required for a cylinder. Origin defaults to zero. Chart axes increase; the cylinder first coordinate is arc length. |
+| Stream function chart `periodic`, `axisymmetric`, `basis_stride`, `cut_coordinate` | booleans, integer, number in m | Optional. Periodic seam, axial-only potential, basis subsampling and single-stroke cut location. |
+| Stream function target `points`, `gradient_direction`, `field_direction`, `gradient_strength`, `relative_tolerance` | triples in m, unit vectors, T/m, dimensionless number | Required. Design locations, differentiation and measured component directions, target gradient and fit tolerance. |
+| Stream function target `origin`, `K`, `reweight_steps`, `correction_steps` | triple in m, number, integers | Optional. Gradient origin and reweighting and correction controls. |
+| Stream function `conductor_gap`, `jmax`, `bend_radius` | numbers in m, A/m, m | Gap and sheet current limit are required. Bend radius is optional. |
+| Stream function `leads`, `evaluation_points`, `requested_outputs` | coordinate arrays in m, token array | Optional. Lead polylines, independent evaluation locations and selected outputs. |
+| Lattice `geometry.lattice_topology.operation` | token | Required. `design` optimizes occupancy; `verify` uses a body-fitted mesh. |
+| Lattice design `design_domain` | object | Required. `occupancy` is a 3D cell mask; `origin_m` and `pitch_m` locate it, `target_cells` sets final count, `bh_table` supplies constitutive data and `byte_limit` bounds allocation. |
+| Lattice design `objective` | object | Required. `probes_m`, `applied_field_a_m` and `target_induced_field_t` define probe coordinates, applied H and target induced B. |
+| Lattice verify `design`, `label_contract`, `shape_sha256` | objects and string | Required. Prior design, mesh labels and expected shape digest. |
+| HDiv `geometry.hdiv_demag.applied_field_a_per_m`, `solver_tolerance` | triple in A/m, dimensionless number | Applied field is required and nonzero. Solver tolerance is optional. |
+
+The open boundary requires a method, centre and positive inner radius when
+present. The shell transform additionally requires an outer radius greater
+than the inner radius. Air, shell and outer-boundary relationships identify the
+mesh regions and boundary when authored.
+
+## Typed USD schema
+
+Generated from `schema.usda`. Required fields are conditional on the solve profile.
+A dash in the unit column indicates a nonphysical property or a unit
+determined by the accompanying quantity or unit field. Typed APIs are
+available to USD consumers. The solve reader uses the record profile
+above and reads the typed OpenBoundaryAPI block.
+
+### PhysicalQuantityAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `physical:quantity` | string | — | Optional | — | — | Quantity |
+| `physical:unit` | token | — | Optional | — | — | Unit |
+| `physical:scalar` | double | — | Optional | — | — | Scalar |
+| `physical:time` | double | — | Optional | — | — | Time |
+| `physical:classification` | token | — | Optional | — | — | Classification |
+| `physical:classifications` | token[] | — | Optional | — | — | Classifications |
+| `physical:enabled` | bool | — | Optional | — | — | Enabled |
+
+### GeometryBindingAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `geometry:sheetThickness` | double | m | Optional | — | — | Sheet thickness |
+| `geometry:sheetConductionFields` | relationship | — | Optional | — | — | USD target paths for sheet Conduction Fields |
+| `geometry:body` | relationship | — | Optional | — | — | USD target paths for body |
+| `geometry:mesh` | relationship | — | Optional | — | — | USD target paths for mesh |
+| `geometry:elementKind` | token | — | Optional | — | — | Element kind |
+| `geometry:elementIndices` | int[] | — | Optional | — | — | Element indices |
+| `geometry:sourceBodyKey` | string | — | Optional | — | — | Source body key |
+
+### GeometryAssetAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `geometry:sourceAsset` | asset | — | Optional | — | — | Source asset |
+| `geometry:sourceFormat` | token | — | Optional | — | `parasolid_text`, `step` | Interchange format of the source asset: text transmit (.x_t) or STEP |
+| `geometry:sourceSha256` | string | — | Optional | — | — | Source sha256 |
+| `geometry:sourceMetersPerUnit` | double | m | Optional | — | — | Source meters per unit |
+| `geometry:importedBodies` | relationship | — | Optional | — | — | USD target paths for imported Bodies |
+
+### RegionAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `region:thickness` | double | m | Optional | — | — | Thickness |
+| `region:generatedShape` | token | — | Optional | — | `box`, `sphere` | Generated shape |
+| `region:generatedCenter` | double3 | m | Optional | — | — | Generated center |
+| `region:generatedRadius` | double | m | Optional | — | — | Generated radius |
+| `region:generatedBoundsMin` | double3 | m | Optional | — | — | Generated bounds min |
+| `region:generatedBoundsMax` | double3 | m | Optional | — | — | Generated bounds max |
+| `region:supports` | relationship | — | Optional | — | — | USD target paths for supports |
+| `region:material` | relationship | — | Optional | — | — | USD target paths for material |
+| `region:coordinateSystem` | relationship | — | Optional | — | — | USD target paths for coordinate System |
+| `region:pressureFlowInterpolation` | token | — | Optional | — | `linear`, `spline` | Pressure flow interpolation |
+
+### MagneticMaterialAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `magnetic:permeabilityState` | token | — | Optional | — | `unknown`, `unset` | Permeability state |
+| `magnetic:bhCurve` | relationship | — | Optional | — | — | USD target paths for bh Curve |
+| `magnetic:lossTangent` | double | 1 | Optional | — | — | Loss tangent |
+
+### BHCurveAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `bh:fieldStrengths` | double[] | A/m | Optional | — | — | Field strengths |
+| `bh:fluxDensities` | double[] | T | Optional | — | — | Flux densities |
+| `bh:interpolation` | token | — | Optional | — | — | Interpolation |
+| `bh:extrapolation` | token | — | Optional | — | — | Extrapolation |
+
+### PermanentMagnetAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `magnet:remanentFluxDensityNorm` | double | T | Optional | — | — | Remanent flux density norm |
+| `magnet:recoilRelativePermeability` | double | 1 | Optional | — | — | Recoil relative permeability |
+
+### DielectricAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `dielectric:lossTangent` | double | 1 | Optional | — | — | Loss tangent |
+
+### ElasticMaterialAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `elastic:stiffnessTemperatures` | double[] | K | Optional | — | — | Stiffness temperatures |
+| `elastic:stiffnessTemperatureValues` | double[] | Pa | Optional | — | — | Consecutive 36-value row-major engineering-shear stiffness matrices. |
+| `elastic:stiffnessTemperatureInterpolation` | token | — | Optional | — | `linear` | Stiffness temperature interpolation |
+| `elastic:stiffnessTensor` | double[] | Pa | Optional | — | — | Stiffness tensor |
+| `elastic:youngModulus` | double | Pa | Optional | — | — | Young modulus |
+| `elastic:poissonRatio` | double | 1 | Optional | — | — | Poisson ratio |
+| `elastic:massProportionalDamping` | double | 1/s | Optional | — | — | Mass proportional damping |
+| `elastic:stiffnessProportionalDamping` | double | s | Optional | — | — | Stiffness proportional damping |
+| `elastic:lossFactor` | double | 1 | Optional | — | — | Loss factor |
+
+### PiezoelectricAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `piezoelectric:stressChargeCoupling` | double[] | C/m^2 | Optional | — | — | Stress charge coupling |
+| `piezoelectric:stiffnessAtConstantElectricField` | double[] | Pa | Optional | — | — | Stiffness at constant electric field |
+| `piezoelectric:permittivityAtConstantStrain` | matrix3d | F/m | Optional | — | — | Permittivity at constant strain |
+
+### AcousticFluidAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `acoustic:flowResistivity` | double | Pa*s/m^2 | Optional | — | — | Flow resistivity |
+
+### FieldAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `field:bodies` | relationship | — | Optional | — | — | USD target paths for bodies |
+| `field:defaultBoundary` | token | — | Optional | — | `free`, `insulation`, `convection`, `sound_hard`, `solid_wall`, `electrically_insulating_free` | Default boundary |
+| `field:flowRegime` | token | — | Optional | — | `laminar`, `turbulent` | Flow regime |
+| `field:turbulenceModel` | token | — | Optional | — | `realizable_k_epsilon` | Turbulence model |
+| `field:wallTreatment` | token | — | Optional | — | `two_layer_wolfshtein_wall_function` | Wall treatment |
+| `field:formulation` | token | — | Optional | — | — | Formulation |
+| `field:regions` | relationship | — | Optional | — | — | USD target paths for regions |
+
+### SourceAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `source:kind` | token | — | Optional | — | — | Kind |
+| `source:field` | relationship | — | Optional | — | — | USD target paths for field |
+| `source:supports` | relationship | — | Optional | — | — | USD target paths for supports |
+| `source:timeFunction` | relationship | — | Optional | — | — | USD target paths for time Function |
+
+### CoilAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `coil:turnCount` | double | 1 | Optional | — | — | Turn count |
+| `coil:excitationKind` | token | — | Optional | — | — | Excitation kind |
+| `coil:returnConvention` | token | — | Optional | — | — | Return convention |
+| `coil:current` | double | A | Optional | — | — | Current |
+| `coil:voltage` | double | V | Optional | — | — | Voltage |
+| `coil:phase` | double | rad | Optional | — | — | Phase |
+| `coil:positiveTerminal` | relationship | — | Optional | — | — | USD target paths for positive Terminal |
+| `coil:negativeTerminal` | relationship | — | Optional | — | — | USD target paths for negative Terminal |
+| `coil:azimuthalSense` | token | — | Optional | — | `positive`, `negative` | Azimuthal sense |
+| `coil:windingDirection` | relationship | — | Optional | — | — | USD target paths for winding Direction |
+
+### DistributedSourceAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `distributedSource:currentDensity` | double3 | A/m^2 | Optional | — | — | Current density |
+| `distributedSource:volumetricHeating` | double | W/m^3 | Optional | — | — | Volumetric heating |
+| `distributedSource:bodyForceDensity` | double3 | N/m^3 | Optional | — | — | Body force density |
+
+### BoundaryConditionAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `boundary:selectorStatus` | token | — | Optional | — | `unresolved` | Selector status |
+| `boundary:edgeLoad` | double3 | N/m | Optional | — | — | Edge load |
+| `boundary:rotationAxis` | double3 | — | Optional | — | — | Rotation axis |
+| `boundary:rotationOrigin` | point3d | m | Optional | — | — | Rotation origin |
+| `boundary:rotationAngle` | double | rad | Optional | — | — | Rotation angle |
+| `boundary:rotationRadiusFixed` | bool | — | Optional | — | — | Rotation radius fixed |
+| `boundary:fanPressureFlowTable` | double2[] | — | Optional | — | — | Increasing volumetric flow [m^3/s] and corresponding pressure rise [Pa]. |
+| `boundary:fanSlipFactor` | double | — | Optional | — | — | Fan slip factor |
+| `boundary:fanSpeedRPM` | double | rev/min | Optional | — | — | Fan speed rpm |
+| `boundary:normalDisplacement` | double | m | Optional | — | — | Normal displacement |
+| `boundary:tangentialConstraint` | token | — | Optional | — | `free`, `fixed` | Tangential constraint |
+| `boundary:pairedSpringStiffness` | double3 | N/m | Optional | — | — | Paired spring stiffness |
+| `boundary:pairedSpringDirection` | token | — | Optional | — | `longitudinal`, `global_xyz` | Paired spring direction |
+| `boundary:spatialValueTable` | relationship | — | Optional | — | — | USD target paths for spatial Value Table |
+| `boundary:spatialValueAxis` | double3 | — | Optional | — | — | Spatial value axis |
+| `boundary:spatialValueMultiplier` | double | — | Optional | — | — | Spatial value multiplier |
+| `boundary:convectionModel` | token | — | Optional | — | `natural_plate` | natural_plate uses outward heat flux with the authored plate factor and length. See IR.md for the below-ambient qualification limit. |
+| `boundary:plateFactor` | double | — | Optional | — | — | Plate factor |
+| `boundary:characteristicLength` | double | m | Optional | — | — | Characteristic length |
+| `boundary:normalParticleVelocityMagnitude` | double | m/s | Optional | — | — | Normal particle velocity magnitude |
+| `boundary:conductorBodies` | relationship | — | Optional | — | — | USD target paths for conductor Bodies |
+| `boundary:ownerBodies` | relationship | — | Optional | — | — | Resolved geometry body prims that own this condition or its selected supports. |
+| `boundary:portNumber` | int | — | Optional | — | — | Port number |
+| `boundary:portType` | token | — | Optional | — | — | Port type |
+| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `port`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
+| `boundary:passiveScalarFlux` | double | — | Optional | — | — | Passive scalar flux |
+| `boundary:resultAsset` | asset | — | Optional | — | — | Result asset |
+| `boundary:resultSha256` | string | — | Optional | — | — | Result sha256 |
+| `boundary:resultAnalysisKind` | token | — | Optional | — | — | Result analysis kind |
+| `boundary:resultField` | token | — | Optional | — | — | Result field |
+| `boundary:resultMode` | int | — | Optional | — | — | Result mode |
+| `boundary:resultStep` | int | — | Optional | — | — | Result step |
+| `boundary:resultTime` | double | s | Optional | — | — | Result time |
+| `boundary:remoteForce` | double3 | N | Optional | — | — | Remote force |
+| `boundary:remoteDisplacement` | double3 | m | Optional | — | — | Remote displacement |
+| `boundary:remoteTranslationMask` | bool[] | — | Optional | — | — | Remote translation mask |
+| `boundary:remoteRotationMask` | bool[] | — | Optional | — | — | Remote rotation mask |
+| `boundary:remotePoint` | point3d | m | Optional | — | — | Remote point |
+| `boundary:field` | relationship | — | Optional | — | — | USD target paths for field |
+| `boundary:pressureFlowInterpolation` | token | — | Optional | — | `linear`, `spline` | Pressure flow interpolation |
+| `boundary:radiationExchange` | token | — | Optional | — | `surface_to_surface` | Radiation exchange |
+| `boundary:radiationTarget` | token | — | Optional | — | `none`, `ambient`, `surface_to_surface`, `inherit_outer_boundary` | Radiation target |
+| `boundary:radiationTemperatureSource` | token | — | Optional | — | `study_ambient`, `convection_ambient`, `prescribed` | Radiation temperature source |
+| `boundary:radiationAmbientTemperature` | double | K | Optional | — | — | Far-field radiation temperature in kelvin for a prescribed source. Independent of convection. |
+| `boundary:radiationGroup` | int | — | Optional | — | — | Exchange group for surface-to-surface radiation within the thermal field. |
+| `boundary:supports` | relationship | — | Optional | — | — | USD target paths for supports |
+| `boundary:pairedSupport` | relationship | — | Optional | — | — | USD target paths for paired Support |
+| `boundary:pairTransform` | relationship | — | Optional | — | — | USD target paths for pair Transform |
+| `boundary:current` | double | A | Optional | — | — | Current |
+| `boundary:potentialTimeTable` | double2[] | — | Optional | — | — | Strictly increasing time in seconds and signed electric potential in volts relative to the model electrical reference. |
+| `boundary:electricPotential` | double | V | Optional | — | — | Electric potential |
+| `boundary:displacement` | double3 | m | Optional | — | — | Displacement |
+| `boundary:displacementComponentMask` | bool[] | 1 | Optional | — | — | Displacement component mask |
+| `boundary:equalDisplacement` | bool | 1 | Optional | — | — | Equal displacement |
+| `boundary:traction` | double3 | Pa | Optional | — | — | Force per unit area in global model axes, applied on the boundary supports. |
+| `boundary:surfaceForceResultant` | double3 | N | Optional | — | — | Surface force resultant |
+| `boundary:surfaceMomentDensity` | double3 | N/m | Optional | — | — | Surface moment density |
+| `boundary:temperature` | double | K | Optional | — | — | Temperature |
+| `boundary:heatTransferCoefficient` | double | W/(m^2*K) | Optional | — | — | Heat transfer coefficient |
+| `boundary:ambientTemperature` | double | K | Optional | — | — | Ambient temperature |
+| `boundary:excitationForm` | token | — | Optional | — | `incident_wave`, `prescribed_motion` | Excitation form |
+| `boundary:normalParticleVelocity` | double | m/s | Optional | — | — | Normal particle velocity |
+| `boundary:specificAcousticImpedance` | double | Pa*s/m | Optional | — | — | Specific acoustic impedance |
+| `boundary:pressure` | double | Pa | Optional | — | — | Mechanical scalar or spatialValueTable pressure p in Pa gives traction -p*n for outward unit normal n. Positive pressure acts inward. |
+| `boundary:timeFunction` | relationship | — | Optional | — | — | USD target paths for time Function |
+| `boundary:inletNormalSpeed` | double | m/s | Optional | — | — | Inlet normal speed |
+| `boundary:inletTurbulentKineticEnergyMode` | token | — | Optional | — | `automatic` | Inlet turbulent kinetic energy mode |
+| `boundary:inletDissipationRateMode` | token | — | Optional | — | `automatic` | Inlet dissipation rate mode |
+| `boundary:inletVelocity` | double3 | m/s | Optional | — | — | Inlet velocity |
+| `boundary:volumeFlowRate` | double | m^3/s | Optional | — | — | Volume flow rate |
+| `boundary:outletPressure` | double | Pa | Optional | — | — | Outlet pressure |
+| `boundary:heatFlux` | double | W/m^2 | Optional | — | — | Heat flux |
+| `boundary:surfaceEmissivity` | double | 1 | Optional | — | — | Surface emissivity |
+| `boundary:surfaceChargeDensity` | double | C/m^2 | Optional | — | — | Surface charge density |
+| `boundary:pmlThickness` | double | m | Optional | — | — | Pml thickness |
+| `boundary:kelvinRadius` | double | m | Optional | — | — | Kelvin radius |
+
+### PortAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `port:positiveTerminal` | relationship | — | Optional | — | — | USD target paths for positive Terminal |
+| `port:negativeTerminal` | relationship | — | Optional | — | — | USD target paths for negative Terminal |
+| `port:referenceImpedance` | double | ohm | Optional | — | — | Reference impedance |
+| `port:kind` | token | — | Optional | — | — | Kind |
+| `port:modeCount` | int | 1 | Optional | — | — | Mode count |
+
+### CouplingAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `coupling:quantity` | token | — | Optional | — | — | Quantity |
+| `coupling:direction` | token | — | Optional | — | — | Direction |
+| `coupling:temporalMode` | token | — | Optional | — | — | Temporal mode |
+| `coupling:sourceField` | relationship | — | Optional | — | — | USD target paths for source Field |
+| `coupling:targetField` | relationship | — | Optional | — | — | USD target paths for target Field |
+| `coupling:supports` | relationship | — | Optional | — | — | USD target paths for supports |
+
+### StudyAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `study:defaultTemperature` | double | K | Optional | — | — | Default temperature |
+| `study:kind` | token | — | Optional | — | — | Kind |
+| `study:mechanicalTemperature` | double | K | Optional | — | — | Mechanical temperature |
+| `study:stressFreeTemperature` | double | K | Optional | — | — | Stress free temperature |
+| `study:mechanicalConstantTemperature` | bool | — | Optional | — | — | Mechanical constant temperature |
+| `study:geometricNonlinearity` | bool | — | Optional | — | — | Geometric nonlinearity |
+| `study:loadSequence` | token | — | Optional | — | `temperature_stages` | Load sequence |
+| `study:loadStepTemperatureMode` | token | — | Optional | — | `uniform_absolute` | Load step temperature mode |
+| `study:mechanicalTemperatureRole` | token | — | Optional | — | `ignored` | Mechanical temperature role |
+| `study:loadStepOutput` | token | — | Optional | — | `every_stage` | Load step output |
+| `study:loadStepState` | token | — | Optional | — | `continue_previous` | Load step state |
+| `study:loadTableSampling` | token | — | Optional | — | `step_points` | Load table sampling |
+| `study:timeIntegrationScheme` | token | — | Optional | — | `newmark` | Time integration scheme |
+| `study:timeIntegrationParameterMode` | token | — | Optional | — | `automatic`, `prescribed` | Time integration parameter mode |
+| `study:newmarkBeta` | double | — | Optional | — | — | Newmark beta |
+| `study:newmarkGamma` | double | — | Optional | — | — | Newmark gamma |
+| `study:rayleighMassCoefficient` | double | 1/s | Optional | — | — | Rayleigh mass coefficient |
+| `study:rayleighStiffnessCoefficient` | double | s | Optional | — | — | Rayleigh stiffness coefficient |
+| `study:timeStepPolicy` | token | — | Optional | — | `prescribed` | Time step policy |
+| `study:loadStepCount` | int | — | Optional | — | — | Load step count |
+| `study:loadStepDivisions` | int[] | — | Optional | — | — | Load step divisions |
+| `study:loadStepTemperatures` | double[] | K | Optional | — | — | Load step temperatures |
+| `study:nonlinearMaxIterations` | int | — | Optional | — | — | Nonlinear max iterations |
+| `study:nonlinearRelaxation` | double | — | Optional | — | — | Nonlinear relaxation |
+| `study:automaticRelaxation` | bool | — | Optional | — | — | Automatic relaxation |
+| `study:nonlinearRelativeTolerance` | double | — | Optional | — | — | Nonlinear relative tolerance |
+| `study:nonlinearAbsoluteTolerance` | double | — | Optional | — | — | Nonlinear absolute tolerance |
+| `study:predecessorResult` | asset | — | Optional | — | — | Predecessor result |
+| `study:predecessorResultSha256` | string | — | Optional | — | — | Predecessor result sha256 |
+| `study:predecessorResultPath` | string | — | Optional | — | — | Predecessor result path |
+| `study:restartInputs` | asset[] | — | Optional | — | — | Restart inputs |
+| `study:restartInputSha256` | string[] | — | Optional | — | — | Restart input sha256 |
+| `study:restartInputPaths` | string[] | — | Optional | — | — | Restart input paths |
+| `study:secondIterationReference` | bool | — | Optional | — | — | Second iteration reference |
+| `study:checkInelasticStrain` | bool | — | Optional | — | — | Check inelastic strain |
+| `study:continueOnNonconvergence` | bool | — | Optional | — | — | Continue on nonconvergence |
+| `study:automaticStepAdjustment` | bool | — | Optional | — | — | Automatic step adjustment |
+| `study:stepRetryLimit` | int | — | Optional | — | — | Step retry limit |
+| `study:stepReductionFactor` | double | — | Optional | — | — | Step reduction factor |
+| `study:suppressRigidBodyMotion` | bool | — | Optional | — | — | Suppress rigid body motion |
+| `study:rigidModeRestraints` | token[] | — | Optional | — | — | Rigid mode restraints |
+| `study:rigidModeTranslations` | double3[] | — | Optional | — | — | Rigid mode translations |
+| `study:rigidModeRotations` | double3[] | — | Optional | — | — | Rigid mode rotations |
+| `study:rigidModeCenter` | point3d[] | — | Optional | — | — | Rigid mode center |
+| `study:rigidModePoints` | point3d[] | — | Optional | — | — | Rigid mode points |
+| `study:rigidModeLengthScale` | double | — | Optional | — | — | Rigid mode length scale |
+| `study:excludeRigidBodyModes` | bool | — | Optional | — | — | Exclude rigid body modes |
+| `study:fields` | relationship | — | Optional | — | — | USD target paths for fields |
+| `study:frequencies` | double[] | Hz | Optional | — | — | Frequencies |
+| `study:sweepScale` | token | — | Optional | — | `linear`, `log` | Sweep scale |
+| `study:sweepStart` | double | Hz | Optional | — | — | Sweep start |
+| `study:sweepStop` | double | Hz | Optional | — | — | Sweep stop |
+| `study:sweepStep` | double | Hz | Optional | — | — | Sweep step |
+| `study:sweepCount` | int | 1 | Optional | — | — | Sweep count |
+| `study:timeSteps` | double[] | s | Optional | — | — | Time steps |
+| `study:outputTimes` | double[] | s | Optional | — | — | Output times |
+| `study:eigenmodeCount` | int | 1 | Optional | — | — | Eigenmode count |
+| `study:eigenFrequencyTarget` | double | Hz | Optional | — | — | Eigen frequency target |
+| `study:phasorAmplitude` | token | — | Optional | — | — | Phasor amplitude |
+| `study:phasorTimeConvention` | token | — | Optional | — | — | Phasor time convention |
+
+### OutputAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `output:quantity` | token | — | Optional | — | — | Quantity |
+| `output:torqueMethod` | token | — | Optional | — | — | Torque method |
+| `output:fields` | relationship | — | Optional | — | — | USD target paths for fields |
+| `output:supports` | relationship | — | Optional | — | — | USD target paths for supports |
+| `output:networkRepresentation` | token | — | Optional | — | — | Network representation |
+| `output:ports` | relationship | — | Optional | — | — | USD target paths for ports |
+
+### ModelSpaceAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `space:planeFormulation` | token | — | Optional | — | `plane_stress`, `plane_strain` | Plane formulation |
+| `space:kind` | token | — | Optional | — | — | Kind |
+| `space:thickness` | double | m | Optional | — | — | Thickness |
+| `space:planeOrigin` | double3 | m | Optional | — | — | Plane origin |
+| `space:planeXAxis` | double3 | 1 | Optional | — | — | Plane xaxis |
+| `space:planeNormal` | double3 | 1 | Optional | — | — | Plane normal |
+| `space:axisOrigin` | double3 | m | Optional | — | — | Axis origin |
+| `space:axisDirection` | double3 | 1 | Optional | — | — | Axis direction |
+
+### PropertyTableAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `table:independentQuantity` | token | — | Optional | — | — | Independent quantity |
+| `table:independentUnit` | token | — | Optional | — | — | Independent unit |
+| `table:dependentUnit` | token | — | Optional | — | — | Dependent unit |
+| `table:dependentProperty` | relationship | — | Optional | — | — | USD target paths for dependent Property |
+| `table:inputs` | double[] | — | Optional | — | — | Inputs |
+| `table:values` | double[] | — | Optional | — | — | Values |
+| `table:interpolation` | token | — | Optional | — | — | Interpolation |
+| `table:extrapolation` | token | — | Optional | — | — | Extrapolation |
+
+### InitialConditionAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `initial:field` | relationship | — | Optional | — | — | USD target paths for field |
+| `initial:regions` | relationship | — | Optional | — | — | USD target paths for regions |
+| `initial:temperature` | double | K | Optional | — | — | Temperature |
+| `initial:displacement` | double3 | m | Optional | — | — | Displacement |
+| `initial:velocity` | double3 | m/s | Optional | — | — | Velocity |
+| `initial:electricPotential` | double | V | Optional | — | — | Electric potential |
+
+### TimeFunctionAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `function:times` | double[] | s | Optional | — | — | Times |
+| `function:multipliers` | double[] | 1 | Optional | — | — | Multipliers |
+| `function:interpolation` | token | — | Optional | — | — | Interpolation |
+| `function:extrapolation` | token | — | Optional | — | — | Extrapolation |
+
+### ContactAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `contact:primarySupport` | relationship | — | Optional | — | — | USD target paths for primary Support |
+| `contact:secondarySupport` | relationship | — | Optional | — | — | USD target paths for secondary Support |
+| `contact:penetrationTolerance` | double | m | Optional | — | — | Penetration tolerance |
+| `contact:frictionCoefficient` | double | 1 | Optional | — | — | Friction coefficient |
+
+### HigherOrderConnectivityAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `connectivity:cellKind` | token | — | Optional | — | — | Cell kind |
+| `connectivity:midEdgePointIndices` | int[] | — | Optional | — | — | Mid edge point indices |
+
+### ModelNameAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `model:name` | string | — | Required on record | All record routes | — | Name |
+
+### MaterialAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `material:viscosityModel` | token | — | Optional | — | `newtonian`, `power_law` | Viscosity model |
+| `material:powerLawFlowBehaviorIndex` | double | — | Optional | — | — | Power law flow behavior index |
+| `material:powerLawConsistencyIndex` | double | — | Optional | — | — | Consistency in Pa*s^n, where n is the flow behavior index. |
+| `material:powerLawLimitingViscosity` | double | Pa*s | Optional | — | — | Power law limiting viscosity |
+| `material:density` | double | kg/m^3 | Optional | — | — | Density |
+| `material:heatCapacity` | double | J/(kg*K) | Optional | — | — | Heat capacity |
+| `material:thermalConductivity` | double | W/(m*K) | Optional | — | — | Thermal conductivity |
+| `material:thermalConductivityTensor` | matrix3d | W/(m*K) | Optional | — | — | Thermal conductivity tensor |
+| `material:electricConductivity` | double | S/m | Optional | — | — | Electric conductivity |
+| `material:electricConductivityTensor` | matrix3d | S/m | Optional | — | — | Electric conductivity tensor |
+| `material:relativePermittivity` | double | 1 | Optional | — | — | Relative permittivity |
+| `material:relativePermittivityTensor` | matrix3d | 1 | Optional | — | — | Relative permittivity tensor |
+| `material:relativePermeability` | double | 1 | Optional | — | — | Relative permeability |
+| `material:relativePermeabilityTensor` | matrix3d | 1 | Optional | — | — | Relative permeability tensor |
+| `material:thermalExpansionCoefficient` | double | 1/K | Optional | — | — | Thermal expansion coefficient |
+| `material:thermalExpansionCoefficientTensor` | matrix3d | 1/K | Optional | — | — | Thermal expansion coefficient tensor |
+| `material:dynamicViscosity` | double | Pa*s | Optional | — | — | Dynamic viscosity |
+| `material:soundSpeed` | double | m/s | Optional | — | — | Sound speed |
+| `material:lossFactor` | double | 1 | Optional | — | — | Loss factor |
+| `material:resistivity` | double | ohm*m | Optional | — | — | Resistivity |
+
+### LinearizedResistivityAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `linzRes:referenceResistivity` | double | ohm*m | Optional | — | — | Reference resistivity |
+| `linzRes:temperatureCoefficient` | double | 1/K | Optional | — | — | Temperature coefficient |
+| `linzRes:referenceTemperature` | double | K | Optional | — | — | Reference temperature |
+
+### MaterialOverrideAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `override:field` | relationship | — | Optional | — | — | USD target paths for field |
+| `override:regions` | relationship | — | Optional | — | — | USD target paths for regions |
+| `override:property` | relationship | — | Optional | — | — | USD target paths for property |
+| `override:value` | double | — | Optional | — | — | Value |
+| `override:valueTensor` | matrix3d | — | Optional | — | — | Value tensor |
+| `override:unit` | token | — | Optional | — | — | Unit |
+
+### CoordinateSystemAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `coordinateSystem:origin` | double3 | m | Optional | — | — | Origin |
+| `coordinateSystem:xAxis` | double3 | 1 | Optional | — | — | X axis |
+| `coordinateSystem:yAxis` | double3 | 1 | Optional | — | — | Y axis |
+
+### FrameMotionAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `frame:acceleration` | double3 | m/s^2 | Optional | — | — | Acceleration |
+| `frame:angularVelocity` | double3 | rad/s | Optional | — | — | Angular velocity |
+| `frame:rotationOrigin` | point3d | m | Optional | — | — | Rotation origin |
+| `frame:regions` | relationship | — | Optional | — | — | USD target paths for regions |
+| `frame:field` | relationship | — | Optional | — | — | USD target paths for field |
+
+### SupportDescriptorAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `support:dimension` | int | — | Optional | — | — | Topological dimension of a support: 0 vertex, 1 edge, 2 face. |
+| `support:centroid` | point3d | m | Optional | — | — | Centroid |
+| `support:normal` | double3 | 1 | Optional | — | — | Normal |
+| `support:area` | double | m^2 | Optional | — | — | Area |
+| `support:length` | double | m | Optional | — | — | Length |
+| `support:edgeEndpoints` | point3d[] | m | Optional | — | — | Edge endpoints |
+| `support:kind` | token | — | Optional | — | `face`, `edge`, `vertex` | Kind |
+
+### EdgeMeshSizeAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `mesh:edgeSize` | double | m | Optional | — | — | Target mesh size in metres for the referenced edges. |
+| `mesh:edges` | relationship | — | Optional | — | — | USD target paths for edges |
+
+### MotorAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `motor:rotatingRegions` | relationship | — | Optional | — | — | USD target paths for rotating Regions |
+| `motor:slidingBoundaries` | relationship | — | Optional | — | — | USD target paths for sliding Boundaries |
+| `motor:slidingCoupling` | token | — | Optional | — | — | Sliding coupling |
+| `motor:gapLayerCount` | int | — | Optional | — | — | Gap layer count |
+| `motor:gapCutFraction` | double | — | Optional | — | — | Gap cut fraction |
+| `motor:gapNodePitch` | double | — | Optional | — | — | Gap node pitch |
+| `motor:inertia` | double | — | Optional | — | — | Inertia |
+| `motor:loadTorque` | relationship | — | Optional | — | — | USD target paths for load Torque |
+| `motor:coulombFriction` | double | — | Optional | — | — | Coulomb friction |
+| `motor:cageEndRingResistance` | double | — | Optional | — | — | Cage end ring resistance |
+| `motor:cageEndRingInductance` | double | — | Optional | — | — | Cage end ring inductance |
+| `motor:sectorAngle` | double | — | Optional | — | — | Sector angle |
+| `motor:sectorPeriodicity` | token | — | Optional | — | — | Sector periodicity |
+| `motor:windings` | relationship | — | Optional | — | — | USD target paths for windings |
+| `motor:phaseCount` | int | — | Optional | — | — | Phase count |
+| `motor:Ld` | double | H | Optional | — | — | Ld |
+| `motor:Lq` | double | H | Optional | — | — | Lq |
+| `motor:lambdaPM` | double | Wb | Optional | — | — | Lambda pm |
+
+### CircuitBranchAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `circuit:kind` | token | — | Optional | — | — | Kind |
+| `circuit:positiveNode` | relationship | — | Optional | — | — | USD target paths for positive Node |
+| `circuit:negativeNode` | relationship | — | Optional | — | — | USD target paths for negative Node |
+| `circuit:region` | relationship | — | Optional | — | — | USD target paths for region |
+| `circuit:source` | relationship | — | Optional | — | — | USD target paths for source |
+| `circuit:resistance` | double | — | Optional | — | — | Resistance |
+| `circuit:inductance` | double | — | Optional | — | — | Inductance |
+| `circuit:voltage` | relationship | — | Optional | — | — | USD target paths for voltage |
+
+### WindingAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `winding:phase` | string | — | Optional | — | — | Phase |
+| `winding:sources` | relationship | — | Optional | — | — | USD target paths for sources |
+| `winding:terminals` | relationship | — | Optional | — | — | USD target paths for terminals |
+
+### OpenBoundaryAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `openBoundary:method` | token | — | Required with block | All record routes | `kelvin`, `shell_transform` | Method |
+| `openBoundary:center` | double3 | m | Required with block | All record routes | — | Center |
+| `openBoundary:innerRadius` | double | m | Required with block | All record routes | — | Inner radius |
+| `openBoundary:outerRadius` | double | m | Required for shell transform | All record routes | — | Outer radius |
+| `openBoundary:airRegion` | relationship | — | Optional | All record routes | — | USD target paths for air Region |
+| `openBoundary:shellRegion` | relationship | — | Optional | All record routes | — | USD target paths for shell Region |
+| `openBoundary:outerBoundary` | relationship | — | Optional | All record routes | — | USD target paths for outer Boundary |

@@ -1,0 +1,112 @@
+# ModelIR v1
+
+ModelIR defines the analysis problem in SI units. Use STEP for external
+geometry and OpenUSD for scene composition, coordinate transforms and time
+samples. The analysis record adds material assignments, excitation, boundary
+conditions, study settings and output requests.
+
+## Versioning
+
+ModelIR versions use semantic versioning. Within v1, extensions may only add
+optional fields. Removing or renaming a field, or changing its meaning, requires
+v2. A record declares its version in the string attribute `model:irVersion`.
+Readers reject an unknown major version before interpreting the record. Schema
+changes require review by the schema owner and an update to the field-set
+contract in the same commit.
+
+## Solve record profile
+
+The default prim is `/Model`, a Scope with `ModelNameAPI`. Author `model:name`
+and `model:irVersion`; set stage metres-per-unit to 1. Each top-level member
+other than name and open boundary is a JSON value serialized into a USD string
+attribute `model:record:<member>`. Numeric values must be finite. Absent
+optional members use the model defaults. The open boundary is a separate
+`/Model/OpenBoundary` prim.
+
+| Block | Interpretation |
+|---|---|
+| Sources | A coil specifies current per turn in A and number of turns. Positive current circulates by the right-hand rule around the coil axis. Circular loops and finite solenoids specify centre, radius and section dimensions in m. Axis and radial reference are orthogonal unit vectors, defaulting to +Z and +X. |
+| Materials | `domain` binds the material to a named region. Linear materials use dimensionless relative permeability. Nonlinear B–H uses an H-to-B table in A/m and T. Conductivity is in S/m. |
+| Open boundary | The method token selects `kelvin` or `shell_transform`. The centre and inner and outer radii are in m. The current open-domain solve supports Kelvin and uses mesh labels to define the interface and gauge. |
+| Geometry and mesh | Named regions bind material and excitation data to geometry. The geometry dictionary can supply a route-specific mesh reference. Resolve relative references against the input layer directory. Inline mesh blocks describe topology, region labels and zero-based point connectivity. |
+| Symmetry | `mesh.symmetry_fraction` is the represented fraction of the full body. Current coil, Kelvin, nonlinear and HDiv solves require the full body (1). |
+| Axisymmetric circuit | `axisymmetric_circuit` supplies domain, material and circuit objects. Static and harmonic studies use series or parallel connections. Harmonic frequency is in Hz. Transient studies accept current histories or a voltage history. Voltage feedback uses zero initial state and implicit Euler on a uniform time grid in s. |
+| Periodic motor | The periodic motor geometry block supplies mesh and excitation settings for a pitch-matched planar rotating-conductor study. Motor profiles carry rotating and air-gap regions, axis, speed in rad/s, sector angle in rad, periodic or antiperiodic parity and phase-labelled windings. |
+| Stream-function design | `design_problem` supplies a plane or cylinder winding chart, field target, conductor gap and optional bend radius in m, and surface current density limit in A/m. Use disjoint design and evaluation sample points. |
+| Lattice design | The lattice topology geometry block selects `design` or `verify`; it carries the design domain and optimization inputs or the shape to verify. |
+| HDiv demagnetization | The demagnetization geometry block specifies a body-only mesh and a finite nonzero applied field. The body has linear relative permeability above one. |
+| Outputs | Point-field requests provide a name, a kind and either a single point or a list of points in m. Specialized routes return their own result blocks. |
+
+## Result v1
+
+The JSON object has schema identifier `radia-mcp.modelir-result.v1`. The
+`case` object contains the SHA-256 of the input bytes and `prim_path`.
+`requests` echoes the output requests. `fields` contains named point samples
+with coordinates in m, flux density `B` in T and field strength `H` in A/m
+when supplied. `integrals` holds named integral quantities. `provenance`
+records implementation versions, route, solver, iterations, true relative
+residual, residual gate applicability and status, symmetry fraction, threads
+and wall time in s. A null residual represents an inapplicable measurement.
+Optional route results are `design`, `axisymmetric_circuit`,
+`periodic_motor`, `lattice_topology` and `hdiv_demag`.
+
+## Analytic conformance
+
+The [conformance directory](conformance/) pairs solve input layers with
+expected on-axis fields for a circular loop and a finite solenoid. The
+loop reference is the Biot–Savart expression for a circular filament.
+The solenoid reference integrates that expression over an axial uniform
+turn distribution. Use the stated relative Euclidean error limit at
+each sample for each field vector. The [conformance index](conformance/README.md) lists the remaining public case builders and their existing checks.
+
+## Route-specific record members
+
+Required fields in this section are conditional on selecting the corresponding
+route. Unqualified vectors use the world frame and all vector lengths below
+refer to the number of components.
+
+| Route and member | Type and SI unit | Presence and meaning |
+|---|---|---|
+| Coil and Kelvin `sources[].geometry.kind` | token | Required. `circular_loop`, `finite_solenoid` or `filaments` selects the winding geometry. Filaments require `paths`, an array of point sequences in m. |
+| Coil and Kelvin `sources[].geometry.radius`, `width`, `height` | numbers, m | Required. Mean radius and radial and axial section dimensions. |
+| Coil and Kelvin `sources[].geometry.center` | three numbers, m | Optional. Centre defaults to the origin. |
+| Coil and Kelvin `sources[].geometry.axis`, `radial_reference` | unit three-vectors | Optional. Axial and first in-plane directions of the right-handed winding frame. |
+| Solenoid `sources[].geometry.length`, `quadrature_order` | number in m, integer | Required. Winding length and axial integration order. |
+| Coil and finite-element routes `outputs[].kind`, `name` | tokens or strings | Required. `B_at_point` requests magnetic field samples. Kelvin also accepts `energy`, reported in J. |
+| Point output `outputs[].point`, `points` | triple or array of triples, m | Supply one location or an array of locations. |
+| Kelvin, nonlinear, motor, lattice verification and HDiv `geometry.mesh` | string | Required. Solver-readable mesh asset path; relative paths are resolved at the input layer. |
+| Kelvin `geometry.kelvin.reduced_materials`, `total_materials`, `exterior_materials` | arrays of label strings | Required. Mesh regions for reduced potential, total potential and transformed exterior. |
+| Kelvin `geometry.kelvin.interface_boundary`, `kelvin_interface_boundary`, `gauge` | label strings | Interface and transformed interface labels are required. The gauge label defaults to `GND`. |
+| Kelvin `geometry.kelvin.offset`, `projection_relative_tolerance` | vector in m, dimensionless number | Required. Offset of the transformed domain and relative interface projection tolerance. |
+| Nonlinear `geometry.nonlinear.background_field_t` | three numbers, T | Required without coils. Uniform imposed flux density. |
+| Nonlinear `geometry.nonlinear.nonlinear_tolerance`, `maximum_iterations`, `anderson_depth` | dimensionless number, integers | Optional. Relative field convergence tolerance, iteration limit and acceleration history depth. |
+| Axisymmetric `axisymmetric_circuit.domain`, `materials`, `circuit` | objects | Required. Meridional mesh and boundary settings, label-to-material mapping and excitation/time configuration. |
+| Axisymmetric domain `vol_text`, `element_family`, `dirichlet_boundaries` | string, token, label array | Inline mesh and discrete domain settings. Coordinates are radial and axial in m. |
+| Axisymmetric material `permeability_h_per_m`, `conductivity_s_per_m` | numbers in H/m and S/m | Absolute permeability and electrical conductivity by region. |
+| Axisymmetric `circuit.operation` | token | Required. `magnetostatic`, `harmonic` or `transient`. |
+| Axisymmetric `circuit.circuit.operation` | token | Coupled static or harmonic uses `series` or `parallel`; voltage-driven transient uses `branch_voltage`. |
+| Axisymmetric `circuit.branches` | object array | Branch names, material region labels and turn counts. |
+| Axisymmetric coupled `circuit.circuit.branch_impedance_ohm`, `circuit_current_a` | array in Ω, number in A | Branch impedances and imposed circuit current for the series example. |
+| Axisymmetric `circuit.frequency_hz`, `branch_current_a` | number in Hz, array in A | Harmonic drive frequency and branch excitation. |
+| Axisymmetric transient `circuit.time_s`, `branch_current_history_a`, `theta`, `initial_state` | number arrays in s and A, dimensionless number, token | Time grid, prescribed current where used, time integration weight and initial-state selection. |
+| Axisymmetric voltage `circuit.circuit.branch_resistance_ohm`, `branch_voltage_history_v` | branch array in Ω, time-by-branch array in V | Required in voltage mode. Positive branch resistances and applied voltage at each time sample. |
+| Motor `geometry.periodic_motor.time_step_s`, `frequency_hz`, `step_angle_rad`, `steps` | numbers in s, Hz and rad, integer | Required. Time increment, excitation frequency, signed pitch rotation and number of increments. |
+| Motor `geometry.periodic_motor.outer_boundary`, `conductivity_s_per_m` | label string, label-to-number map in S/m | Required. Constrained boundary and conductor conductivity. |
+| Motor `geometry.periodic_motor.machine_winding` | label-to-object map | Required. Each excited region gives `current_density_a_per_m2` and `phase_rad` in A/m² and rad. |
+| Stream function `design_problem.winding_surface`, `target_field` | objects | Required. Surface chart and independent field objective. |
+| Stream function chart `kind`, `radius`, `origin`, `u`, `v` | token, number, triple, arrays; coordinates in m | `plane` or `cylinder`; radius is required for a cylinder. Origin defaults to zero. Chart axes increase; the cylinder first coordinate is arc length. |
+| Stream function chart `periodic`, `axisymmetric`, `basis_stride`, `cut_coordinate` | booleans, integer, number in m | Optional. Periodic seam, axial-only potential, basis subsampling and single-stroke cut location. |
+| Stream function target `points`, `gradient_direction`, `field_direction`, `gradient_strength`, `relative_tolerance` | triples in m, unit vectors, T/m, dimensionless number | Required. Design locations, differentiation and measured component directions, target gradient and fit tolerance. |
+| Stream function target `origin`, `K`, `reweight_steps`, `correction_steps` | triple in m, number, integers | Optional. Gradient origin and reweighting and correction controls. |
+| Stream function `conductor_gap`, `jmax`, `bend_radius` | numbers in m, A/m, m | Gap and sheet current limit are required. Bend radius is optional. |
+| Stream function `leads`, `evaluation_points`, `requested_outputs` | coordinate arrays in m, token array | Optional. Lead polylines, independent evaluation locations and selected outputs. |
+| Lattice `geometry.lattice_topology.operation` | token | Required. `design` optimizes occupancy; `verify` uses a body-fitted mesh. |
+| Lattice design `design_domain` | object | Required. `occupancy` is a 3D cell mask; `origin_m` and `pitch_m` locate it, `target_cells` sets final count, `bh_table` supplies constitutive data and `byte_limit` bounds allocation. |
+| Lattice design `objective` | object | Required. `probes_m`, `applied_field_a_m` and `target_induced_field_t` define probe coordinates, applied H and target induced B. |
+| Lattice verify `design`, `label_contract`, `shape_sha256` | objects and string | Required. Prior design, mesh labels and expected shape digest. |
+| HDiv `geometry.hdiv_demag.applied_field_a_per_m`, `solver_tolerance` | triple in A/m, dimensionless number | Applied field is required and nonzero. Solver tolerance is optional. |
+
+The open boundary requires a method, centre and positive inner radius when
+present. The shell transform additionally requires an outer radius greater
+than the inner radius. Air, shell and outer-boundary relationships identify the
+mesh regions and boundary when authored.
