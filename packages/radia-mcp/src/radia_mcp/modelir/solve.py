@@ -13,6 +13,21 @@ RESULT_SCHEMA = "radia-mcp.modelir-result.v1"
 RELATIVE_LIMIT = 1e-6
 
 
+class ModelIRNotConverged(RuntimeError):
+    """The solver failed the true-residual requirement."""
+
+    error_id = "radia:solve:not_converged"
+
+
+def _requested_points(output):
+    if output.kind != "B_at_point":
+        raise ValueError(f"Unsupported output kind: {output.kind}")
+    points = output.points or ([output.point] if output.point is not None else [])
+    if not points or any(len(point) != 3 or not all(map(math.isfinite, point)) for point in points):
+        raise ValueError(f"Expected finite three-dimensional points for {output.name}")
+    return points
+
+
 def _coil_objects(source):
     from numpy.polynomial.legendre import leggauss
     from radia.coil_builder import CoilBuilder
@@ -60,9 +75,7 @@ def _solve_biot_savart(model):
     obj = radia.Compound([part for source in model.sources for part in _coil_objects(source)])
     fields = []
     for output in model.outputs:
-        points = output.points or ([output.point] if output.point is not None else [])
-        if not points or any(len(point) != 3 or not all(map(math.isfinite, point)) for point in points):
-            raise ValueError(f"Expected finite three-dimensional points for {output.name}")
+        points = _requested_points(output)
         fields.append({
             "name": output.name,
             "points": points,
@@ -82,27 +95,38 @@ def SolveModelIR(path, out_path=None):
     model = read_model(path)
     if path.read_bytes() != input_bytes:
         raise ValueError("ModelIR input changed while it was being read")
-    if model.open_boundary or model.design_problem or model.boundary_conditions or any(
-        material.kind != "air" for material in model.materials
-    ):
-        raise ValueError("No supported solve route for the requested physics")
-    fields = _solve_biot_savart(model)
+    if model.design_problem:
+        raise ValueError("No supported solve route for the requested design problem")
+    if model.open_boundary:
+        import ngsolve as ng
+
+        from .kelvin_route import solve_kelvin_linear
+
+        route, solver = "kelvin_linear", "sparsecholesky"
+        fields, integrals, residual = solve_kelvin_linear(model, path.parent)
+        threads = ng.ngsglobals.numthreads
+    else:
+        if model.boundary_conditions or any(material.kind != "air" for material in model.materials):
+            raise ValueError("No supported solve route for the requested physics")
+        route, solver = "biot_savart", "CoilBuilder/Field"
+        fields, integrals, residual = _solve_biot_savart(model), {}, None
+        threads = 1
     result = {
         "schema": RESULT_SCHEMA,
         "case": {"sha256": hashlib.sha256(input_bytes).hexdigest(), "prim_path": "/Model"},
         "requests": model.to_dict()["outputs"],
         "fields": fields,
-        "integrals": {},
+        "integrals": integrals,
         "provenance": {
             "radia_version": version("radia"),
             "radia_mcp_version": version("radia-mcp"),
-            "route": "biot_savart",
-            "solver": "CoilBuilder/Field",
+            "route": route,
+            "solver": solver,
             "iterations": 0,
-            "true_relative_residual": None,
-            "residual_gate": {"limit": RELATIVE_LIMIT, "passed": True, "applicable": False},
+            "true_relative_residual": residual,
+            "residual_gate": {"limit": RELATIVE_LIMIT, "passed": True, "applicable": residual is not None},
             "symmetry_fraction": 1.0,
-            "threads": 1,
+            "threads": threads,
             "wall_time_s": perf_counter() - start,
         },
     }
