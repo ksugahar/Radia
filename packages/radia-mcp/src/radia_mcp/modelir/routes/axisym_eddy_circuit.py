@@ -218,6 +218,66 @@ def _solve_prescribed_magnetostatic(request, handles):
     return {"schema": DYNAMIC_SCHEMA, "status": "solved", "operation": "magnetostatic", "result": result}
 
 
+def _solve_driven_region(request, handles):
+    import math
+
+    import ngsolve as ng
+    from ...radia_ngsolve.solve import solve_axi_eddy
+    from ...radia_ngsolve.vol2d_dynamics import DYNAMIC_SCHEMA, _open_space, _prepare_request
+
+    prepared, mesh_view, materials = _prepare_request(request)
+    if any(item["kind"] != "linear" for item in materials["materials"].values()):
+        raise ValueError("Driven-region harmonic studies require linear materials")
+    mesh, _, options = _open_space(prepared, mesh_view)
+    drive = request["driven_region_excitation"]
+    region = drive["material"]
+    if region not in mesh.GetMaterials():
+        raise ValueError("Driven material is absent from the mesh")
+    omega = math.tau * float(request["frequency_hz"])
+    if not math.isfinite(omega) or omega <= 0:
+        raise ValueError("Expected a positive finite harmonic frequency")
+    current_drive = drive.get("total_current_a")
+    potential_drive = drive.get("potential_v_per_radian")
+    if (current_drive is None) == (potential_drive is None):
+        raise ValueError("Specify exactly one driven-region current or potential")
+    value = complex(*(current_drive if current_drive is not None else potential_drive))
+    if not math.isfinite(abs(value)):
+        raise ValueError("Phasor components must be finite")
+    sigma = mesh.MaterialCF({
+        name: material["conductivity_s_per_m"] for name, material in materials["materials"].items()
+    })
+    prescribed = request.get("current_density_a_per_m2", {})
+    if not isinstance(prescribed, Mapping) or set(prescribed) - set(mesh.GetMaterials()):
+        raise ValueError("Prescribed current must be keyed by named mesh materials")
+    currents = {name: float(density) for name, density in prescribed.items()}
+    if not all(map(math.isfinite, currents.values())):
+        raise ValueError("Prescribed current density must be finite")
+    jr = mesh.MaterialCF(currents, default=0) if currents else None
+    diagnostics = {}
+    solution = solve_axi_eddy(
+        mesh, 1 / mesh.MaterialCF(prepared["permeability_h_per_m"]), sigma, omega,
+        driven_region=region, total_current=value if current_drive is not None else None,
+        applied_Vc=value if potential_drive is not None else None, Jr=jr,
+        order=options["order"], dirichlet="|".join(prepared["dirichlet_boundaries"]),
+        diagnostics=diagnostics,
+    )
+    potential = solution.components[0] if current_drive is not None else solution
+    vc = complex(solution.vec.FV().NumPy()[-1]) if current_drive is not None else value
+    current = ng.Integrate(sigma * (-1j * omega * potential + vc / ng.x), mesh,
+                           definedon=mesh.Materials(region), order=2 * options["order"] + 4)
+    if handles is not None:
+        derivative = ng.grad(potential)
+        handles.update(mesh=mesh, solution=solution, vector_potential=potential,
+                       B=ng.CoefficientFunction((-derivative[1], derivative[0] + potential / ng.x)))
+    result = {
+        "status": "solved", "operation": "harmonic",
+        "true_relative_residual": diagnostics["relative_residual"],
+        "region_current_a": [current.real, current.imag],
+        "region_potential_v_per_radian": [vc.real, vc.imag],
+    }
+    return {"schema": DYNAMIC_SCHEMA, "status": "solved", "operation": "harmonic", "result": result}
+
+
 def solve_axisym_eddy_circuit(study, *, handles=None):
     import math
 
@@ -236,6 +296,10 @@ def solve_axisym_eddy_circuit(study, *, handles=None):
     with TaskManager():
         if operation == "magnetostatic" and "circuit" not in request:
             report = _solve_prescribed_magnetostatic(request, handles)
+        elif operation == "harmonic" and "driven_region_excitation" in request:
+            if "circuit" in request:
+                raise ValueError("Select either a driven region or a circuit")
+            report = _solve_driven_region(request, handles)
         elif operation == "magnetostatic" or (operation == "harmonic" and "circuit" in request):
             report = _solve_linear_coupled(request)
         elif operation == "transient" and "circuit" in request:

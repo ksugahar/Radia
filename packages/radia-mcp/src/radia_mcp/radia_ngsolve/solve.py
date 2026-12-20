@@ -4328,7 +4328,7 @@ def _require_off_axis_current_drive(mesh, driven_region):
 
 
 def solve_axi_eddy(mesh, nu, sigma, omega, driven_region=None, total_current=None,
-                    applied_Vc=None, Jr=None, order=3, dirichlet="axis|outer"):
+                    applied_Vc=None, Jr=None, order=3, dirichlet="axis|outer", *, diagnostics=None):
     """Axisymmetric time-harmonic eddy currents via H1Henrotte.
 
     Solves (K + j*w*M) A_phi = f where K is the H1Henrotte stiffness and
@@ -4370,7 +4370,7 @@ def solve_axi_eddy(mesh, nu, sigma, omega, driven_region=None, total_current=Non
                                   definedon=mesh.Materials(driven_region)))
         if not math.isfinite(overlap) or overlap > 0:
             raise ValueError("Jr must vanish on the current-driven region")
-    from radia.axifem import H1Henrotte
+    from ..modelir.routes.axisym_eddy_circuit import henrotte_space
     r = x
 
     if driven_region is not None and total_current is not None:
@@ -4386,7 +4386,7 @@ def solve_axi_eddy(mesh, nu, sigma, omega, driven_region=None, total_current=Non
         # other conductor keeps its eddy reaction but carries no impressed field.
         _require_off_axis_current_drive(mesh, driven_region)
         _require_driven_conductor(mesh, sigma, driven_region, 1.0 / r)
-        fes_h1 = H1Henrotte(mesh, order=order, complex=True, dirichlet=dirichlet)
+        fes_h1 = henrotte_space(mesh, order=order, complex=True, dirichlet=dirichlet)
         fes = fes_h1 * NumberSpace(mesh, complex=True)
         (Az, Vc), (dA, dV) = fes.TnT()
         a = BilinearForm(fes, symmetric=True)
@@ -4406,10 +4406,12 @@ def solve_axi_eddy(mesh, nu, sigma, omega, driven_region=None, total_current=Non
         gfu = GridFunction(fes)
         gfu.vec.data = solve_symmetric(a.mat, fes.FreeDofs(), f.vec,
                                        "axisymmetric A-V net-current solve")
+        if diagnostics is not None:
+            diagnostics["relative_residual"] = _axisymmetric_free_residual(fes, a.mat, f.vec, gfu.vec)
         gfu.vec.FV().NumPy()[fes.Range(1).start] *= 1j * omega
         return gfu
 
-    fes = H1Henrotte(mesh, order=order, complex=True, dirichlet=dirichlet)
+    fes = henrotte_space(mesh, order=order, complex=True, dirichlet=dirichlet)
     u, v = fes.TnT()
     a = BilinearForm(fes)
     a += nu * (1.0 / r) * (r * grad(u)[0] + u) * (r * grad(v)[0] + v) * dx
@@ -4425,7 +4427,19 @@ def solve_axi_eddy(mesh, nu, sigma, omega, driven_region=None, total_current=Non
     f.Assemble()
     gfu = GridFunction(fes)
     gfu.vec.data = solve_symmetric(a.mat, fes.FreeDofs(), f.vec, "axisymmetric eddy solve")
+    if diagnostics is not None:
+        diagnostics["relative_residual"] = _axisymmetric_free_residual(fes, a.mat, f.vec, gfu.vec)
     return gfu
+
+
+def _axisymmetric_free_residual(fes, matrix, load, state):
+    import numpy as np
+
+    free = np.asarray(list(fes.FreeDofs()), dtype=bool)
+    error = load.CreateVector()
+    error.data = matrix * state - load
+    return float(np.linalg.norm(error.FV().NumPy()[free]) /
+                 max(np.linalg.norm(load.FV().NumPy()[free]), np.finfo(float).tiny))
 
 
 def solve_axi_magnetostatic_nonlinear(
