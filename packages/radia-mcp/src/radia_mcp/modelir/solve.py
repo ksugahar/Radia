@@ -181,6 +181,7 @@ def _solve_modelir(path, out_path, handles):
     axisymmetric_circuit = None
     picard = None
     periodic_motor = None
+    lattice_topology = None
     if model.design_problem:
         from .routes.stream_function import solve_stream_function
 
@@ -190,6 +191,17 @@ def _solve_modelir(path, out_path, handles):
         design = solve_stream_function(model.design_problem)
         fields, integrals, residual = design.pop("fields"), {}, None
         threads = 1
+    elif "lattice_topology" in model.geometry:
+        from .routes.lattice_topology import solve_lattice_topology
+
+        if model.length_unit != "m" or model.outputs:
+            raise ValueError("Lattice topology uses SI and its design result block")
+        route = "lattice_topology"
+        lattice_topology, threads = solve_lattice_topology(model, path.parent)
+        solver = {"design": "OptimizeLatticeShape", "verify": "VerifyLatticeShape"}[
+            lattice_topology["operation"]
+        ]
+        fields, integrals, residual = [], {}, None
     elif "periodic_motor" in model.geometry:
         from .routes.periodic_motor import solve_periodic_motor
 
@@ -246,6 +258,8 @@ def _solve_modelir(path, out_path, handles):
             "wall_time_s": perf_counter() - start,
         },
     }
+    if lattice_topology is not None:
+        result["lattice_topology"] = lattice_topology
     if periodic_motor is not None:
         result["periodic_motor"] = periodic_motor
     if picard is not None:
