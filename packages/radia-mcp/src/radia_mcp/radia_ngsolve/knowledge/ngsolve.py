@@ -5273,7 +5273,7 @@ origins, the **correct pipeline is Cubit -> `cubit_to_netgen` -> .vol**
 | `Fuse(a, b)` / `a + b` | `unite volume all` | single solid |
 | `Compound([a, b])` | (no direct equivalent; disjoint bodies) | independent meshes |
 
-But note: Cubit `unite` on complex lofted geometry (3turnCoil class)
+But note: Cubit `unite` on complex lofted geometry
 produces UV-degenerate merged faces, which break downstream high-order
 curving.  This is an ACIS-specific failure mode; OCC `Fuse` with
 `SetGlue(GlueFull)` handles the same cases cleanly, because OCCT is

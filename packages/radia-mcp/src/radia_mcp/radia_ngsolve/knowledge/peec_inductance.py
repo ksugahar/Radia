@@ -146,11 +146,6 @@ median-area +- 50% band).
      walk from endpoint, prefer forward-aligned next neighbor
   5. Return ordered polyline + equivalent-circle radius from mean area
 
-**Validation** (Kubota's ``3turncoil.stp``, 4 MB, 382 loft volumes,
-re-verified 2026-04-28 after .jou retirement):
-  * STEP-only:  L = 426.265 nH (golden 426.25 nH, error 0.004%)
-  * topology extraction: ~9 s
-
 **Why this is faster than the old spine method**: no ``section()``
 calls -- the cross-section faces ARE the sections.  Old code called
 ``section(solid, Plane)`` once per midpoint (100 calls = 100 OCC
@@ -166,9 +161,7 @@ semicircles per cross-section by Cubit's unite operation).
 **Algorithm** (``_centerline_from_circle_edge_centers``): group
 CIRCLE edges by arc_center, dedupe the semicircle pairs into one
 centre per cross-section, chain via NN + tangent continuity, return
-polyline + median CIRCLE radius.  Handles Kubota's united
-``3turncoil.stp`` class when end-caps have been consumed by
-``unite``.
+polyline + median CIRCLE radius.
 
 ## Predicate 3. Single-loop revolution-sweep coil (gapped torus, rect-profile bend)
 
@@ -207,7 +200,6 @@ by area and picking the smallest correctly identifies the cap.
 |--------------------------------|-----------|-----------|----------|
 | Circular 355° torus            | 88.55 nH  | 85.100 nH | -3.9 %   |
 | Rect 6×4 mm 355° torus         | ~88 nH    | 88.15 nH  | reference|
-| 3-turn loft (Kubota 3turncoil) | 426.25 nH | 426.265 nH| +0.004 % |
 
 ## Predicate 4. OPEN coil with leads (longest open lateral rim)
 
@@ -342,7 +334,7 @@ per cross-section by Cubit's unite).
 
 **Algorithm**: group CIRCLE edges by arc_center, dedupe the
 semicircle pairs into one centre per cross-section, chain via NN +
-tangent continuity.  Handles Kubota's 3turncoil united.stp class.
+tangent continuity.
 
 ## Path 2c — Section-planes (united multi-loft, non-circular)
 
@@ -374,7 +366,6 @@ diagnostic and a HINT pointing at CAD regeneration or BEM-A switch.
 |--------------------------------------|-----------|-----------|------------|
 | shipped torus (4 TORUS, gapped)      | 3 (sweep) | 85.100    | 85.10 OK   |
 | synth multi-loft 1-loop, 20 stations | 2         | 79.582    | -6 % vs 88.55 (20-pt 355° polygon under-approx; same as 4.13.0 baseline) |
-| 3-turn pancake (Kubota 3turncoil)    | 3 (loft)  | 426.265   | 426.25 (+0.004 %) |
 
 UV-map (Tier 1) falls through on 4-TORUS gapped torus because both U
 and V are closed AND ``len(candidates) > 3`` — the existing
@@ -534,9 +525,7 @@ circular cross-section direction).
 
   * **Pairwise loft chain** (``loft surface 1 2; loft surface 2 3;
     ...; unite``).  Symptom: chain of N-1 C^0 creases at every
-    cross-section -> tetmesh slivers (radia panel-samples ``3turnCoil_work.jou``
-    measured 2026-05-08: scaled_jac min=0.219 with chain vs 0.349
-    with single multi-section loft).  Prefer single multi-section
+    cross-section -> tetmesh slivers.  Prefer single multi-section
     loft ``create volume loft surface 1 2 ... N`` for both mesh
     quality AND clean Predicate 1 detection.
 
@@ -630,7 +619,6 @@ Supported workflow:
      or pass them to the headless CLI through MCP.
   3. Run the application; the artifact paths remain Unicode end to end.
 
-All verified on the development runtime with L_coil = 426.245 nH on Japanese path.
 """
 
 

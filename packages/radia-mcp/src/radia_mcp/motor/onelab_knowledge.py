@@ -583,23 +583,7 @@ one electrical period.  The fundamental gives `K_e` (V/rpm); harmonics
 """
 
 LIU_THESIS = """\
-## 2025 thesis — ONELAB torque vs an independent reference
-
-### Topic
-
-Cross-validation of ONELAB GetDP torque waveforms against an independent
-torque reference on a **synchronous reluctance motor (SynRM)**.  The
-result was used to bootstrap a topology-optimization study based on
-Kishi-Wakao-Murata 2025 IEEJ (autoencoder + LS method, see
-`topology_opt_knowledge`).
-
-### Key documents
-
-| File | Content |
-|------|---------|
-| torque-waveform comparison | Side-by-side T(θ) waveforms for the same SynRM geometry, time domain |
-| senior theses (SynRM/IPM)  | Background reading on SynRM, IPM, motor FEA |
-| Wakao group papers         | Autoencoder + LS topology-opt, Darwin TD model |
+## Comparing SynRM torque waveforms
 
 ### Lesson learned
 
@@ -615,10 +599,8 @@ ONELAB's `machine_magstadyn_a.pro` uses a magnetic vector potential
    **average torque T_ave** + **ripple T_rip = (T_max-T_min)/T_ave**.
    These are the Pareto objectives used in
    `topology_opt_knowledge` (Wakao 2025).
-3. The Liu Xinyao thesis is the bridge: it converts the ONELAB
-   benchmark + the Wakao topology-opt method into a single end-to-end
-   workflow.  Re-implement this in NGSolve to get a full open-source
-   SynRM design loop.
+3. Combine ONELAB torque evaluation with the Wakao topology optimization
+   method to build a SynRM design loop.
 """
 
 MAGSTADYN_SOURCE = r"""## machine_magstadyn_a.pro — VERIFIED weak form & techniques (read from source 2026-06-09)

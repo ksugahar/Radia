@@ -9,6 +9,8 @@ crystallized as its own package.
 
 ## [3.0.0]
 
+- Removed lab-specific case references from the knowledge text.
+
 - Report run and validation failures as MCP tool errors with stable ids listed in the guide.
 
 - Sync README server discovery with the live catalog and guard it with a contract test.
@@ -3127,7 +3129,7 @@ Released 2026-05-24.
 - 7 ML/optimization: `bayesian_opt`, `evolutionary`, `gnn`,
   `data_assimilation`, `optuna` (Sano-Akiba-Imamura textbook), `pinn`,
   `topology_optimization`.
-- 19 application + theory: `motor` (ONELAB + Liu Xinyao + Hollaus +
+- 19 application + theory: `motor` (ONELAB + SynRM + Hollaus +
   Wakao + Hane), `accelerator`, `fusion`, `maglev_linear`,
   `nmr_mri`, `ndt`, `wpt`, `metamaterial`, `magnetic_materials`,
   `litz_transmission`, `rna_mec`, `team_benchmark`, `mor`,

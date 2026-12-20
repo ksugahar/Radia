@@ -226,8 +226,6 @@ A Radia workflow:
 5. Validate with an independent FEM route (the radia-mcp.radia_ngsolve
    pipeline)
 
-This is exactly the workflow used at SOLEIL, ESRF, and Kindai's
-accelerator partners.
 """
 
 KOLKATA_CYCLOTRON = """

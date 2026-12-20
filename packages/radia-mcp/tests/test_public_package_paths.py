@@ -1,13 +1,16 @@
-"""Guards: source and package metadata do not disclose private workstation paths."""
+"""Guard public package content against private paths, names, and lab cases."""
 
-from pathlib import Path
+import json
+import os
 import re
+from pathlib import Path
 
 
 PRIVATE_PATH = re.compile(
     r"(?i)(?<![\w:])(?:[WS]:[\\/]+|C:[\\/]+(?:tools|temp|users)\b|"
     r"/(?:home|Users)/[\w.-]+|\\\\[\w.-]+\\[\w.-]+)"
 )
+LAB_CASE = re.compile(r"3turncoil", re.IGNORECASE)
 TEXT_SUFFIXES = {".py", ".md", ".toml", ".json", ".ipynb", ".m", ".wls", ".jou", ".usda"}
 MASKING_TOKEN = "private-" "runtime-path"
 # Approved for distribution on 2026-12-20 as the generic Windows lock default.
@@ -25,13 +28,36 @@ def path_hits(path, relative):
     return [number for number, line in enumerate(text.splitlines(), 1) if path_issue(relative, line)]
 
 
+
+def private_name_patterns():
+    """Read the existing private policy input without embedding its patterns."""
+    filename = os.environ.get("RADIA_PUBLIC_NAME_RULES_FILE")
+    payload = os.environ.get("RADIA_PUBLIC_NAME_RULES_JSON")
+    if filename and payload:
+        raise ValueError("Set only one private name policy input")
+    if not filename and not payload:
+        return ()
+    try:
+        raw = Path(filename).read_text(encoding="utf-8") if filename else payload
+        return tuple(re.compile(pattern, re.IGNORECASE) for pattern in json.loads(raw)["patterns"])
+    except (OSError, ValueError, KeyError, TypeError, re.error):
+        raise ValueError("Invalid private name policy input") from None
+
+
 def test_public_package_paths():
     package = Path(__file__).resolve().parents[1]
     sources = (p for p in (package / "src" / "radia_mcp").rglob("*") if p.suffix in TEXT_SUFFIXES)
     files = [package / "pyproject.toml", *package.glob("*.md"), *(package / "docs").rglob("*.md"), *sources]
-    hits = [
-        f"{path.relative_to(package)}:{line}"
-        for path in files
-        for line in path_hits(path, path.relative_to(package).as_posix())
-    ]
-    assert not hits, "Absolute path findings (values masked):\n" + "\n".join(hits)
+    restricted = (LAB_CASE, *private_name_patterns())
+    findings = []
+    for path in files:
+        relative = path.relative_to(package).as_posix()
+        if any(pattern.search(relative) for pattern in restricted):
+            findings.append("Restricted filename (masked)")
+            continue
+        for number in path_hits(path, relative):
+            findings.append(f"{relative}:{number} (path)")
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if any(pattern.search(line) for pattern in restricted):
+                findings.append(f"{relative}:{number} (restricted content)")
+    assert not findings, "Public package findings (values masked):\n" + "\n".join(findings)

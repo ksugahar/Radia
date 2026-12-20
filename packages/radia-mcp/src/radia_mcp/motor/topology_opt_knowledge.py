@@ -5,7 +5,6 @@ Distilled from:
 - Kishi-Wakao-Murata-Makino-Takeuchi-Matsushita, "Multi-Objective
   Topology Optimization of Synchronous Reluctance Motors Using
   Autoencoder-Estimated Flux Barrier Shapes", IEEJ Trans. PE, 2025.
-- Liu Xinyao 2025 thesis (public-safe curated corpus)
   applying the Wakao method end-to-end on a 4-pole SynRM with
   ONELAB cross-validation.
 
@@ -116,15 +115,7 @@ waveforms → label (T_ave, T_rip) → train AE.
 """
 
 LIU_THESIS_APPLICATION = """\
-## Liu Xinyao 2025 — Wakao method applied end-to-end
-
-Location: `public-safe curated corpus`.
-
-### Contribution
-
-Liu Xinyao's senior thesis re-applied the Wakao 2025 autoencoder + LS
-method to a different SynRM geometry (Kindai University spec) and
-verified the **cross-tool reproducibility**:
+## SynRM topology optimization workflow
 
 1. Train the AE on commercial-FEA-labeled shapes.
 2. Decode candidate Pareto points from latent space.
@@ -153,8 +144,7 @@ What is the **adjoint-mode shape derivative** for T_rip?  The standard
 result for T_ave uses the magnetostatic adjoint (one extra solve per
 shape).  T_rip is a **functional of the full time history** of T(t)
 and requires an unrolled time-adjoint (memory cost = #timesteps ·
-#DOF).  Liu Xinyao avoids this by using the AE for the dominant
-contribution and only LS for the local refinement (where T_rip
+#DOF). Use the AE for candidate generation and LS for local refinement (where T_rip
 sensitivity is well-approximated by finite differences).
 
 This open question is what makes the AE warm-start so valuable for

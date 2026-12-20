@@ -111,19 +111,7 @@ parameter extractor), use RNA as the dynamic / optimization model.
    grid of reluctance cells, each cell = 4 reluctances + flux sources.
    Used in topology optimization (Yin 2023).
 
-## Lab core papers (public-safe curated corpus)
-
-Tanaka / Hane lineage (Tohoku University Nakamura lab, collaborating
-with Sugahara lab):
-  - `1609_マグ研_田中.pdf` -- Tanaka 2016
-  - `1702_マグ研_田中.pdf` -- Tanaka 2017
-  - `1801_磁気学会_羽根_採録.pdf` -- Hane 2018 (Magnetics Society of Japan)
-  - `1803_マグ研_羽根.pdf` -- Hane 2018
-  - `1902_マグ研_羽根.pdf` -- Hane 2019
-  - `1912_マグ研_羽根_PlayCauer.pdf` -- Hane 2019
-  - `修士論文_本審査_久田.ppt` -- Hisada (M.Eng. thesis)
-  - `博士論文_本審査_吉田.pptx` -- Yoshida (Ph.D. thesis)
-  - `AC_DC_Bridgeless_Flyback.pdf` -- application
+## References
 
 External (`public-safe curated corpus`):
   - `Comparison_Nodal_Mesh_MEC.pdf` (Derbas 2009) -- the canonical
@@ -143,7 +131,7 @@ Hysteresis-focused (`public-safe curated corpus`):
 - `radia_mcp.radia_ngsolve.hdiv_vim` -- magnetic-material field coupling
 - `radia_mcp.magnetic_materials.hysteresis_models.play` -- Play model
 - `radia_mcp.magnetic_materials.hysteresis_models.lab_core` -- Energy /
-  Play core (Tohoku-Kindai lineage)
+  Play core
 - `radia_mcp.motor.calc_motor_transient` -- time-stepping framework
 """
 
@@ -1104,7 +1092,7 @@ VS_PEC_PEEC = r"""
 # Terminology: RNA vs PEC vs PEEC vs MEC vs MoM vs HDiv-VIM
 
 These acronyms are often confused.  Here is the canonical split as
-used in the Sugahara-Kindai lab and in the literature cited above:
+used in the cited literature:
 
 ## RNA -- Reluctance Network Analysis
 
@@ -1120,7 +1108,7 @@ permeance network.
 ## MEC -- Magnetic Equivalent Circuit
 
 Identical to RNA.  Different communities use different names:
-  - "RNA" preferred in Japanese / Tohoku-Kindai literature.
+  - "RNA" preferred in Japanese literature.
   - "MEC" preferred in American IEEE Energy Conv. literature (Slemon,
     Ostovic, Sudhoff, Pekarek, Derbas).
   - "Permeance network" preferred in classical Roters 1941 framing.
@@ -1191,9 +1179,6 @@ In radia_mcp: see `radia_mcp.radia_ngsolve.hdiv_vim`.
   Radia, use a dedicated solver).
 - Detailed local field map in complex 3D -> **FEM** (NGSolve).
 
-The Sugahara-Kindai-Tohoku research program covers RNA + HDiv-VIM +
-PEEC + Play in a unified framework; for any specific problem
-the right combination is usually obvious from the table above.
 """
 
 

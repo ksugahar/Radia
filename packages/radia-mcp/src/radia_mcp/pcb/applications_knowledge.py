@@ -84,20 +84,7 @@ public-safe curated corpus (5 papers)
 
 
 WPT_LAB_LINEAGE = r"""
-# Sugahara lab WPT paper lineage
-
-## Sugahara lab WPT-relevant authors
-
-| Author | Topic | Years |
-|--------|-------|-------|
-| 田中 (Tanaka) | RNA + WPT | 2014-2017 (マグ研 papers) |
-| 羽根 (Hane) | PEEC + WPT | 2017-2019 |
-| 久田 (Hisada) | 修士論文_本審査 久田 |  |
-| 吉田 (Yoshida) | 博士論文_本審査 吉田 |  |
-
-(All in public-safe curated corpus)
-
-## Lab core methods for WPT analysis
+# Methods for WPT analysis
 
 1. **PEEC for primary/secondary L, M, k** → `radia_mcp.peec`
 2. **AC copper loss** for Litz wire using its frequency-dependent resistance

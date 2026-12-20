@@ -7,7 +7,6 @@ Darwin model time-domain solver (Kaimori-Mifune-Kameari-Wakao 2024).
 
 Distilled from:
 - public-safe curated corpus   (Sabariego-Gyselinck-Geuzaine)
-- public-safe curated corpus   (Liu Xinyao thesis)
 
 Usage:
     motor              # Start MCP server (stdio transport)
@@ -413,7 +412,7 @@ def motor_onelab(topic: str = "overview") -> str:
             "analysis_modes"  - Static / Time-Domain / Frequency-Domain
             "circuit"         - External-circuit coupling (MNA)
             "post"            - Torque (Arkkio), iron-loss, FFT recipes
-            "liu_thesis"      - 2025 SynRM thesis: ONELAB vs an independent ref
+            "liu_thesis"      - SynRM torque waveform comparison
             "all"             - Everything
     """
     return get_onelab_knowledge(topic)
@@ -427,7 +426,7 @@ def motor_topology_optimization(topic: str = "wakao_ae_ls") -> str:
     Args:
         topic: One of:
             "wakao_ae_ls"                - Autoencoder + LS hybrid method
-            "liu_thesis_application"     - Liu Xinyao end-to-end recipe
+            "liu_thesis_application"     - SynRM optimization recipe
             "pareto_navigation"          - 2D latent-space Pareto walk
             "saturable_bridge_hodograph" - IPM bridge/rib at the saturation cap:
                                            free boundary -> hodograph coordinate

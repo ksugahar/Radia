@@ -2982,21 +2982,17 @@ downstream mesh/curving pipeline silently (no error, just a bad mesh).
 | `imprint all; merge all; compress` | **N solids** | No Boolean; mark shared faces | Yes, UV preserved |
 | (none) | N disjoint solids | No shared faces | No — mesh has duplicated nodes at interfaces |
 
-## When unite breaks things (the 3turnCoil lesson)
+## When unite breaks things
 
 On complex lofted / twisted geometry (many consecutive loft segments
 meeting tangentially), ACIS `unite` produces **UV-degenerate merged
 surfaces**.  Symptom chain:
 
-1. `unite volume 1 to 382` on a 382-loft coil
-2. ACIS merges 381 pairs of end-caps into trimmed surfaces with seams
+1. Unite consecutive loft volumes
+2. ACIS merges end-caps into trimmed surfaces with seams
 3. `cubit_export_vol` curving attempts to project midpoints
 4. `closest_point_uv_guess` rejects most projections ("reject storm")
 5. Fallback to linear midpoints => **order=2 curving degrades to order=1**
-6. Volume error ~0.7% instead of the expected <0.01%
-
-Measured on 3turnCoil (commit `b085b1be`): 9,855 rejects with unite,
-Vol err -0.67%.  Without unite: 0 rejects, error at floating-point limit.
 
 **`unite` is safe on**:
 - Simple primitives (box, sphere, cylinder) added together
@@ -3004,7 +3000,7 @@ Vol err -0.67%.  Without unite: 0 rejects, error at floating-point limit.
 - Geometry where UV charts remain regular after merge
 
 **`unite` is UNSAFE on**:
-- Loft chains (3turnCoil-class: 10+ consecutive lofts)
+- Loft chains
 - Twisted / helical sweeps touching end-to-end
 - Any geometry where unite produces faces with seams or singular UV
 
@@ -3299,7 +3295,6 @@ Always: `-batch -nographics -nojournal`.
 
 **Do NOT** use:
 - `-nogui` — unrecognised by Cubit 2025.3, instant segfault (exit 139).
-  Verified 2026-04-21 by the 3turncoil batch-mesh agent.
 - `-noecho` alone without `-nojournal` — still writes journal files,
   pollutes the student's working directory.
 
@@ -3324,17 +3319,8 @@ Always: `-batch -nographics -nojournal`.
 - Running `import step <new_step>` in the persistent session just to test if
   it loads: use `cubit_batch_try(step_path=new_step, commands=[])`
   instead -- zero impact on the persistent state.
-- Leaving a 1.5 M-tet mesh in the persistent session from an exploratory
+- Leaving a large mesh in the persistent session from an exploratory
   run: mesh cleanup and deletion add avoidable state and memory pressure.
-
-## 3turncoil meshing incident (2026-04-21)
-
-The 3turncoil batch agent generated 1.5 M tets + order-2 NetgenCurver
-(9 min job). Running it in an isolated headless batch protected the
-persistent session from the large transient mesh and the exit-139 path.
-Only after the 7.7 MB .vol landed (32 k hexes from a separate sweep
-recipe that fit under the Learn Edition cap) was the accepted recipe
-eligible for replay in the persistent headless session.
 
 See topic `mesh_auto` for the full ladder flow.
 """
@@ -3757,7 +3743,7 @@ def get_cubit_documentation(topic: str = "all") -> str:
 		"imprint_merge": CUBIT_BOOLEAN_POLICY,  # alias
 		"heal": CUBIT_BOOLEAN_POLICY,  # alias (heal = hidden unite)
 		"webcut": CUBIT_BOOLEAN_POLICY,  # override CUBIT_GEOMETRY_COMMANDS
-		"3turncoil": CUBIT_BOOLEAN_POLICY,  # alias
+
 		"loft_chain": CUBIT_BOOLEAN_POLICY,  # alias
 		"kelvin_reduction_traps": CUBIT_KELVIN_REDUCTION_TRAPS,
 		"subtract_keep": CUBIT_KELVIN_REDUCTION_TRAPS,  # alias

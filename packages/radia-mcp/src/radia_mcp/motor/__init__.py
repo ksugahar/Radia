@@ -3,7 +3,7 @@
 Builds on the ONELAB/GetDP ElectricMachines reference template family
 (im, im_3kW, pmsm, pmsm_cbmag, lomonova, wfsm_4p, srm, t30, shaded)
 and on the Wakao group's auto-encoder + level-set topology optimization
-work (Liu Xinyao's 2025 thesis, Kishi-Wakao-Murata-Makino-Takeuchi
+work (Kishi-Wakao-Murata-Makino-Takeuchi
 2025 IEEJ).  Provides:
 
 - ONELAB → NGSolve translation patterns for 2D rotating machines
@@ -18,7 +18,6 @@ work (Liu Xinyao's 2025 thesis, Kishi-Wakao-Murata-Makino-Takeuchi
 
 Distilled from:
 - public-safe curated corpus (Sabariego-Gyselinck-Geuzaine, ULiège-ULB)
-- public-safe curated corpus (Liu Xinyao thesis, SynRM)
 - Kishi-Wakao-Murata et al., IEEJ 2025 (autoencoder + LS, SynRM)
 - Kaimori-Mifune-Kameari-Wakao, Darwin TD with Coulomb-type gauge
 - https://www.femm.info/doku/doku.php?id=newbuild (David Meeker)

@@ -542,7 +542,7 @@ Rationale:
    d/q inductance maps.  No motor-specific FE primitives.
 4. **Clean Simulink / scipy-ODE hand-off** — the linearized
    `L_inc, e_bemf, T_em` triplet is a state-space block any
-   controller-design framework can drive.  Liu Xinyao thesis-style
+   controller-design framework can drive.  SynRM
    SynRM control studies become tractable.
 5. **Energy-consistent** (Henrotte hallmark) — torque from the field
    computation equals shaft power, by construction.  No spurious
