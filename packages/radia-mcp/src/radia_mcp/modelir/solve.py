@@ -162,6 +162,7 @@ def SolveModelIR(path, out_path=None):
     design = None
     axisymmetric_circuit = None
     picard = None
+    periodic_motor = None
     if model.design_problem:
         from .routes.stream_function import solve_stream_function
 
@@ -171,6 +172,14 @@ def SolveModelIR(path, out_path=None):
         design = solve_stream_function(model.design_problem)
         fields, integrals, residual = design.pop("fields"), {}, None
         threads = 1
+    elif "periodic_motor" in model.geometry:
+        from .routes.periodic_motor import solve_periodic_motor
+
+        if model.length_unit != "m" or model.outputs:
+            raise ValueError("Periodic motor studies use SI and their torque trace")
+        route, solver = "periodic_motor_transient", "PeriodicStepReuseSolver"
+        periodic_motor, residual, threads = solve_periodic_motor(model, path.parent)
+        fields, integrals = [], {}
     elif model.axisymmetric_circuit is not None:
         from .routes.axisym_eddy_circuit import solve_axisym_eddy_circuit
 
@@ -219,6 +228,8 @@ def SolveModelIR(path, out_path=None):
             "wall_time_s": perf_counter() - start,
         },
     }
+    if periodic_motor is not None:
+        result["periodic_motor"] = periodic_motor
     if picard is not None:
         result["provenance"]["iterations"] = picard["Iterations"]
         result["provenance"]["picard_diagnostics"] = picard
