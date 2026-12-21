@@ -26,11 +26,11 @@ For curved Kelvin artifacts, see the
 
 Add the extras you need when installing, for example `pip install radia-mcp[gmsh]`.
 
-### ModelIR
+Available extras are `blender`, `build123d`, `cubit`, `full`, `gmsh`, `gpu`, `maintenance`, `modelir`, `numeric`, `radia`, `shape-regeneration`, `urn`, `youtube`.
+
+## ModelIR
 
 ModelIR supports circular loops and finite solenoids on Radia 5.6.0. Arc results report `arc_geometry` as `perturbed` on 5.6.0 or `exact` when Radia supports disabling perturbation. The measured relative error on 5.6.0 against the circular-loop reference was at most 1.7e-8. The ModelIR `nonlinear_bh` route and all `radia.ams` recipes require a Radia release after 5.6.0. Radia 5.6.0 does not provide `radia.ams`. See the [ModelIR v1 specification](docs/modelir/spec-v1.md).
-
-Available extras are `blender`, `build123d`, `cubit`, `full`, `gmsh`, `gpu`, `maintenance`, `modelir`, `numeric`, `radia`, `shape-regeneration`, `urn`, `youtube`.
 
 ## MCP servers
 
