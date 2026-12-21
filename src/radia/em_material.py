@@ -159,6 +159,45 @@ class CurieScaledBH:
             reference_mu = self._bh.PermeabilityArray(fields)
         return MU_0 + factor * (reference_mu - MU_0)
 
+    def Reluctivity(self, temperature, flux_amplitude):
+        """Return secant and differential H(B) slopes in m/H."""
+        temperature, flux = np.broadcast_arrays(
+            self._Temperature(temperature), np.asarray(flux_amplitude, dtype=float))
+        if not np.isfinite(flux).all() or np.any(flux < 0):
+            raise ValueError("flux amplitude must be finite and nonnegative")
+        factor = np.interp(temperature, *self._factor.T, right=0.0)
+        if self._bh is None:
+            slope = 1 / (MU_0 + factor * (self._linear_mu - MU_0))
+            return slope, slope
+
+        bh = self._bh
+        limit = bh.H_data[-1]
+        tail = factor * (bh.B_data[-1] - MU_0 * limit)
+        inside = flux < MU_0 * limit + tail
+        initial = MU_0 + factor * (bh.mu_initial - MU_0)
+        near_zero = flux < 1e-10 * initial
+        active = inside & ~near_zero & (factor > 0)
+        target = flux[active]
+        scale = factor[active]
+        lower = np.zeros_like(target)
+        upper = np.minimum(target / MU_0, limit)
+        law = bh._B_interp
+        for _ in range(48):
+            middle = lower + (upper - lower) / 2
+            predicted = MU_0 * middle + scale * (law(middle) - MU_0 * middle)
+            below = predicted < target
+            lower = np.where(below, middle, lower)
+            upper = np.where(below, upper, middle)
+        field = lower + (upper - lower) / 2
+        differential = np.full(flux.shape, 1 / MU_0)
+        differential[active] = 1 / (MU_0 + scale * (law.derivative()(field) - MU_0))
+        differential[near_zero] = 1 / initial[near_zero]
+        secant = differential.copy()
+        secant[active] = field / target
+        saturated = ~inside
+        secant[saturated] = (1 - tail[saturated] / flux[saturated]) / MU_0
+        return secant, differential
+
 
 @dataclass
 class EMMaterial:

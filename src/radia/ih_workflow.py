@@ -48,11 +48,12 @@ def _write_incident(case, surface, rz, closed):
     return (potential, args.frequency, flux, anchor), audit
 
 
-def _run_meridian(case, material):
+def _run_meridian(case, material, *, method):
     from radia import ih_thermal
     from radia.ih_axisym_esim import (_checked_mesh, _ordered_boundary,
                                      SolvePEECAxisymmetricESIMHeat)
 
+    controls = case.get("fem_bem", {}) if method == "fem-bem" else case["esim"]
     try:
         target = _checked_mesh(case["workpiece_vol"], case["workpiece_contract"], 2)
         names = set(case["thermal"]["heat_flux_boundaries"].split("|"))
@@ -61,8 +62,8 @@ def _run_meridian(case, material):
         _, _, points, triangles = surface
         profile = ih_thermal.AxisymmetricSurfaceProfile(
             points, triangles, np.zeros(len(points)),
-            bin_width=case["esim"].get("bin_width"),
-            axisymmetry_tolerance=case["esim"].get("geometry_tolerance"))
+            bin_width=controls.get("bin_width"),
+            axisymmetry_tolerance=controls.get("geometry_tolerance"))
         profile.Evaluate(rz, what="declared meridian boundary")
     except ValueError as exc:
         raise ValueError(f"{exc}. Use --route 3d for a non-axisymmetric workpiece.") from exc
@@ -92,7 +93,7 @@ def _run_meridian(case, material):
         incident_flux_real_sol=files.get("flux_real"),
         incident_flux_imag_sol=files.get("flux_imag"),
         material=material, _meridian_drive=drive, _workpiece_mesh=target,
-        **case["esim"], **case["thermal"])
+        method=method, **controls, **case["thermal"])
     result.update(audit)
     return result
 
@@ -124,11 +125,14 @@ def SolveIHESIMHeat(case, *, route="meridian", material=None):
     averaged excitation for a rotating solid round bar. Python callers
     can supply a CurieScaledBH material.
     Python callers own the NGSolve TaskManager region.
-    Select ``route="3d"`` explicitly for a non-axisymmetric workpiece.
+    Select ``route="fem-bem"`` for axisymmetric FEM-BEM coupling with
+    coil-only excitation. Select ``route="3d"`` for a non-axisymmetric workpiece.
     """
     started = time.perf_counter()
     if route == "meridian":
-        result = _run_meridian(case, material)
+        result = _run_meridian(case, material, method="esim-t")
+    elif route == "fem-bem":
+        result = _run_meridian(case, material, method="fem-bem")
     elif route == "3d":
         if material is not None:
             raise ValueError("the explicit 3D route uses the coil arguments to select ESIM")

@@ -76,6 +76,50 @@ def test_exterior_reduction_preserves_diagonal_impedance(closed):
     np.testing.assert_allclose(reduced, direct["ht"], rtol=1e-9, atol=1e-9)
 
 
+def test_fem_bem_uniform_linear_bar():
+    """Guards: cylindrical diffusion, reaction sign, and volumetric work."""
+    import ngsolve as ng
+    from netgen.geom2d import SplineGeometry
+    from scipy.integrate import quad
+    from scipy.special import jv
+
+    from radia.em_material import CurieScaledBH, EMMaterial
+    from radia.ih_axisym_esim import MeridianFEMBEMSource, _ordered_boundary
+
+    radius, height = .01, .03
+    frequency, sigma, mu_r = 7000, 2e6, 5
+    omega = 2 * np.pi * frequency
+    mu = mu_0 * mu_r
+    k = np.sqrt(-1j * omega * sigma * mu)
+    field = 1000 * (1 + .2j)
+
+    def potential(r):
+        return mu * field * jv(1, k * r) / (k * jv(0, k * radius))
+
+    geo = SplineGeometry()
+    geo.AddRectangle((0, 0), (radius, height), bcs=["outer", "outer", "outer", "axis"])
+    mesh = ng.Mesh(geo.GenerateMesh(maxh=.002))
+    points, _, _ = _ordered_boundary(mesh, {"outer"})
+    bem = AxisymmetricSIBC(points)
+    left, right = points[bem.edges].transpose(1, 0, 2)
+    nodes, weights = np.polynomial.legendre.leggauss(12)
+    r = left[:, :1] + (right - left)[:, :1] * (nodes + 1)[None, :] / 2
+    trace = bem.lengths * ((r * potential(r)) @ weights) / 2
+    ht = field * (right[:, 1] - left[:, 1]) / bem.lengths
+    _, reaction = bem.ReduceExterior(np.zeros(len(points)))
+    phi = np.r_[0, -np.cumsum(bem.lengths * (ht + reaction @ trace))]
+    incident = np.linalg.solve(bem.mass, bem._exterior @ phi)
+    material = CurieScaledBH(EMMaterial("synthetic", sigma, mu_r),
+                             [[20, sigma]], [[750, 1.]])
+    source = MeridianFEMBEMSource(
+        mesh, {"outer"}, (incident, frequency, None, None), material)
+    source.Update(ng.CF(20.))
+    exact = np.pi * height * sigma * omega**2 * quad(
+        lambda r: r * abs(potential(r))**2, 0, radius, epsabs=1e-30)[0]
+    assert source.power == pytest.approx(exact, rel=1e-3)
+    assert source.deposited_power == pytest.approx(source.power, rel=1e-6)
+
+
 @pytest.mark.parametrize("refresh_interval", [None, 2.0])
 def test_meridian_esim_heat_entry(tmp_path, refresh_interval):
     from netgen.geom2d import SplineGeometry

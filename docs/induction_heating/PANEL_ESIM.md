@@ -179,6 +179,23 @@ The thermal solver keeps a constant matrix and its factorization for
 consecutive equal time steps. Temperature-dependent thermal coefficients,
 radiation and temperature-dependent flux damping require updated matrices.
 
+## Axisymmetric FEM-BEM coupling
+
+Select `route="fem-bem"` in `radia.ih_workflow.SolveIHESIMHeat` for a
+workpiece of revolution. Supply the checked, straight-sided workpiece
+meridian and the same `CurieScaledBH` material used by ESIM-T. The existing
+meridian coil drive supplies the incident potential and, for a bored
+workpiece, the linked flux. Callers may also supply matching phasor sidecars. The meridian boundary segments
+are the exterior BEM panels. The FEM resolves current in the steel
+volume, and the exterior BEM supplies the magnetic reaction without an
+air mesh. Joule loss is deposited in the thermal mesh volume.
+
+A 3D coil is represented by a circumferentially averaged excitation.
+This approximation omits angular variation in the workpiece response.
+The excitation is one way. Workpiece reaction on coil current, resistance
+and inductance is outside the model. Use `route="meridian"` for the
+local ESIM-T workflow on a uniform solid round bar.
+
 ## Focused validation
 
 Run on an available computation/test host with job-local sources and inputs:

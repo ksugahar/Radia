@@ -847,7 +847,7 @@ def SolveHeatAxisymmetric(wp_vol,
             "convection": convection_audit,
             "radiation": radiation_audit,
         },
-        "q_source": ("axisymmetric-peec-bem-esim" if _meridian_esim is not None
+        "q_source": (qsurf_projection["meridian_esim"]["model"] if _meridian_esim is not None
                      else "uniform" if q_uniform is not None else "qsurf_sol"),
         "qsurf_sol": qsurf_sol if not q_uniform else "",
         "em_vol": em_vol if not q_uniform else "",
