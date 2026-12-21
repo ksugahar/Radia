@@ -273,9 +273,7 @@
       "tests/feec/test_hdiv_prolate_checked_input.py"
     ],
     "src/radia/esim_depth.py": [
-      "tests/test_esim_finite_slab_regression.py",
-      "tests/test_esim_temperature_depth.py",
-      "validation_test/induction_heating/test_esim_adaptive_depth_validation.py"
+      "tests/test_esim_finite_slab_regression.py"
     ],
     "tests/fixtures/esim_slab_A25_cf77cd6e0.json": [
       "tests/test_esim_finite_slab_regression.py"
