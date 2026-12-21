@@ -156,6 +156,7 @@ class "ElasticMaterialAPI"
         }
     )
     double elastic:lossFactor (
+        doc = "Isotropic structural loss factor eta, zero or positive, for harmonic analysis. The complex stiffness is C * (1 + i * eta) with the time dependence exp(+i omega t), and every stiffness component uses the same factor. Version 1 does not define its use in transient or eigenfrequency analysis."
         customData = {
             string unit = "1"
         }

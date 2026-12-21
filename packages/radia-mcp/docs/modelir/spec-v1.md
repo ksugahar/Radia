@@ -221,7 +221,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `elastic:poissonRatio` | double | 1 | Optional | — | — | Poisson ratio |
 | `elastic:massProportionalDamping` | double | 1/s | Optional | — | — | Mass proportional damping |
 | `elastic:stiffnessProportionalDamping` | double | s | Optional | — | — | Stiffness proportional damping |
-| `elastic:lossFactor` | double | 1 | Optional | — | — | Loss factor |
+| `elastic:lossFactor` | double | 1 | Optional | — | — | Isotropic structural loss factor eta, zero or positive, for harmonic analysis. The complex stiffness is C * (1 + i * eta) with the time dependence exp(+i omega t), and every stiffness component uses the same factor. Version 1 does not define its use in transient or eigenfrequency analysis. |
 
 ### PiezoelectricAPI
 
