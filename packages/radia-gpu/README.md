@@ -14,12 +14,10 @@ against the installed Radia extension before loading CUDA.
 The native build reads the shared numerical headers and fork ABI identity
 from the installed CPU wheel.
 
-
 ## radia-gpu 5.7.0
 
 The Windows x86-64 build targets sm_75, sm_80, sm_86, sm_89, sm_90, sm_100
-and sm_120, with compute_75 PTX. Workstation agreement qualification targets
-sm_75. Install this companion alongside `radia==5.7.0`.
+and sm_120, with compute_75 PTX. Only sm_75 was run. The other targets and compute_75 PTX were compiled but not run. Install this companion alongside `radia==5.7.0`.
 
 This version adds GPU field evaluation for supported Classic snapshots and
 mixed-precision fields for supported prepared HDiv sources. FP32 near-field
