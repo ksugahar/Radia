@@ -461,8 +461,11 @@ series count and dividing by parallel count.
 
 The branch kind labels the element. The region links its physical region, the
 source links its excitation, and the voltage links its voltage description
-(a property table in the legacy record). A branch time function multiplies its
-source amplitude. A winding branch's resistance and inductance describe the
+(a property table in the legacy record). A prescribed branch can use a peak voltage or current amplitude instead of
+the existing source or voltage relationship. A branch time function requires
+one such amplitude and multiplies it. Without a time function the amplitude
+is constant. Recommended element kinds are `resistor`, `inductor`,
+`capacitor`, `winding`, `voltage_source`, and `current_source`. A winding branch's resistance and inductance describe the
 complete branch as connected, including sector contributions. Positive current
 flows from the positive node through the element to the negative node. A
 capacitor obeys i = C dv/dt, with voltage measured positive node minus negative

@@ -403,6 +403,8 @@ MotorAPI.motor:Lq
 MotorAPI.motor:lambdaPM
 CircuitBranchAPI.circuit:capacitance
 CircuitBranchAPI.circuit:initialVoltage
+CircuitBranchAPI.circuit:voltageAmplitude
+CircuitBranchAPI.circuit:currentAmplitude
 CircuitBranchAPI.circuit:timeFunction
 CircuitBranchAPI.circuit:winding
 CircuitBranchAPI.circuit:kind

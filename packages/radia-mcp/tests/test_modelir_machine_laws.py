@@ -89,7 +89,8 @@ def test_circuit_winding_and_capacitor(machine):
     winding.GetAttribute("winding:signs").Set([-1])
     branch = make("Branch", "CircuitBranch", circuit_capacitance=.2, circuit_initialVoltage=-3)
     time = make("Time", "TimeFunction", function_kind="cosine", function_frequency=50)
-    branch.GetRelationship("circuit:timeFunction").SetTargets([time.GetPath()])
+    supply = make("Supply", "CircuitBranch", circuit_kind="voltage_source", circuit_voltageAmplitude=3)
+    supply.GetRelationship("circuit:timeFunction").SetTargets([time.GetPath()])
     branch.GetRelationship("circuit:winding").SetTargets([winding.GetPath()])
     require_known_names(stage)
     validate_laws(stage)
@@ -238,3 +239,47 @@ def test_rotor_angle_uses_turning_frame(machine):
                  motor_rotorAngleReferenceAxis=(1, 0, 0), motor_initialRotorAngle=-pi / 2)
     motor.GetRelationship("motor:rotatingRegions").SetTargets([region.GetPath()])
     validate_laws(stage)
+
+
+@pytest.mark.parametrize("kind, amplitude", [
+    ("voltage_source", "voltageAmplitude"), ("current_source", "currentAmplitude"),
+    ("custom_source", "voltageAmplitude"),
+])
+def test_circuit_source_amplitudes(machine, kind, amplitude):
+    stage, make = machine
+    make("Branch", "CircuitBranch", circuit_kind=kind, **{"circuit_" + amplitude: 12})
+    require_known_names(stage)
+    validate_laws(stage)
+
+
+@pytest.mark.parametrize("kind, amplitude", [
+    ("voltage_source", "currentAmplitude"), ("current_source", "voltageAmplitude"),
+    ("resistor", "voltageAmplitude"), ("inductor", "currentAmplitude"),
+    ("capacitor", "voltageAmplitude"), ("winding", "currentAmplitude"),
+])
+def test_circuit_kind_rejects_amplitude(machine, kind, amplitude):
+    stage, make = machine
+    make("Branch", "CircuitBranch", circuit_kind=kind, **{"circuit_" + amplitude: 12})
+    with pytest.raises(ValueError, match="incompatible"):
+        validate_laws(stage)
+
+
+@pytest.mark.parametrize("conflict", ["voltage", "source", "currentAmplitude"])
+def test_circuit_amplitudes_are_exclusive(machine, conflict):
+    stage, make = machine
+    branch = make("Branch", "CircuitBranch", circuit_voltageAmplitude=12)
+    if conflict == "currentAmplitude":
+        branch.GetAttribute("circuit:currentAmplitude").Set(2)
+    else:
+        branch.GetRelationship("circuit:" + conflict).SetTargets([branch.GetPath()])
+    with pytest.raises(ValueError, match="exactly one"):
+        validate_laws(stage)
+
+
+def test_circuit_time_function_requires_amplitude(machine):
+    stage, make = machine
+    branch = make("Branch", "CircuitBranch")
+    time = make("Time", "TimeFunction", function_kind="cosine", function_frequency=50)
+    branch.GetRelationship("circuit:timeFunction").SetTargets([time.GetPath()])
+    with pytest.raises(ValueError, match="requires one source amplitude"):
+        validate_laws(stage)

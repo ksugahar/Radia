@@ -1420,6 +1420,8 @@ class "CircuitBranchAPI" (
 {
     double circuit:capacitance (customData = { string unit = "F" })
     double circuit:initialVoltage (customData = { string unit = "V" })
+    double circuit:voltageAmplitude (customData = { string unit = "V" })
+    double circuit:currentAmplitude (customData = { string unit = "A" })
     rel circuit:timeFunction
     rel circuit:winding
     token circuit:kind
@@ -1443,7 +1445,7 @@ class "WindingAPI" (
     int[] winding:signs
     int winding:seriesCount
     int winding:parallelCount
-    double winding:resistance (customData = { string unit = "ohm" })
+    double winding:resistance (customData = { string unit = "Ohm" })
     token winding:resistanceBasis (allowedTokens = ["drawn_section", "assembled_winding"])
     string winding:phase
     rel winding:sources

@@ -96,6 +96,19 @@ def _validate_winding(prim):
 
 
 def _validate_circuit(stage, prim):
+    voltage, current = "circuit:voltageAmplitude", "circuit:currentAmplitude"
+    amplitudes = [name for name in (voltage, current) if _value(prim, name) is not None]
+    if amplitudes:
+        name = amplitudes[0]
+        if len(amplitudes) > 1 or any(_targets(prim, rel) for rel in ("circuit:voltage", "circuit:source")):
+            _fail(prim, name, "requires exactly one source description")
+        _number(prim, name)
+        kind = _value(prim, "circuit:kind")
+        forbidden = ("resistor", "inductor", "capacitor", "winding")
+        if kind in forbidden or (kind, name) in (("voltage_source", current), ("current_source", voltage)):
+            _fail(prim, name, "incompatible with circuit:kind")
+    elif _targets(prim, "circuit:timeFunction"):
+        _fail(prim, "circuit:timeFunction", "requires one source amplitude")
     if _value(prim, "circuit:capacitance") is not None:
         _number(prim, "circuit:capacitance", positive=True)
     if _value(prim, "circuit:initialVoltage") is not None:
