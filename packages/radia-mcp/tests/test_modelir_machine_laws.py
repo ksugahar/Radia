@@ -293,7 +293,7 @@ def mesh_cells(machine):
     for name, value in (
         ("meshAsset", Sdf.AssetPath("gap.mesh")), ("meshSha256", "a" * 64),
         ("elementKind", "triangle"), ("elementIndices", [0, 3]), ("meshFormat", "hdf5"),
-        ("meshElementDataset", "/mesh/triangles"),
+        ("meshElementDataset", "/mesh/triangles"), ("meshNodeDataset", "/mesh/nodes"),
     ):
         assert region.GetAttribute("geometry:" + name).Set(value)
     return stage, region
@@ -321,7 +321,8 @@ def test_mesh_cells_roundtrip(mesh_cells):
     ("meshSha256", "A" * 64, "lower-case"), ("meshSha256", "a" * 63, "64"),
     ("elementKind", None, "elementKind"), ("meshFormat", None, "hdf5"), ("meshFormat", "msh", "hdf5"),
     ("meshFormat", "other", "netgen_vol"), ("meshElementDataset", None, "absolute"),
-    ("meshElementDataset", "triangles", "absolute"),
+    ("meshElementDataset", "triangles", "absolute"), ("meshNodeDataset", None, "meshNodeDataset"),
+    ("meshNodeDataset", "nodes", "absolute"),
     ("elementIndices", [], "non-empty"), ("elementIndices", [2, 2], "distinct"),
     ("elementIndices", [-1], "nonnegative"),
 ])
@@ -371,6 +372,9 @@ def test_mesh_cell_formats_with_file_order(mesh_cells, mesh_format):
     stage, region = mesh_cells
     region.GetAttribute("geometry:meshElementDataset").Clear()
     region.GetAttribute("geometry:meshFormat").Set(mesh_format)
+    with pytest.raises(ValueError, match="meshNodeDataset requires"):
+        validate_laws(stage)
+    region.GetAttribute("geometry:meshNodeDataset").Clear()
     validate_laws(stage)
     region.GetAttribute("geometry:meshFormat").Clear()
     with pytest.raises(ValueError, match="requires geometry:meshFormat"):

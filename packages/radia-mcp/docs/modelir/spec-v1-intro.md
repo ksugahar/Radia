@@ -529,7 +529,11 @@ file bytes and selects cells by element kind and distinct zero-based positions
 in the file's element list for that kind. `geometry:meshFormat` fixes that
 list: `netgen_vol` and `msh` count the elements of the kind in file order,
 across blocks, and `hdf5` counts the rows of `geometry:meshElementDataset`,
-which holds elements of that one kind. Contact, periodic, outer and
+which holds elements of that one kind. Each row lists zero-based rows of
+`geometry:meshNodeDataset`, the node coordinates in m in model axes (three
+columns, or two in a planar or axisymmetric model). Second-order elements list
+the vertices first and then the further nodes, in the node order of the msh
+format, whatever the source of the file. Contact, periodic, outer and
 generated cut boundary sets are disjoint. The reader verifies that every
 outer face or edge belongs to one set by checking the mesh. Sliding pairs
 continue to use the motor's sliding-boundary relationship.

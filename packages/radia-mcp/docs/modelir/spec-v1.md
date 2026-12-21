@@ -529,7 +529,11 @@ file bytes and selects cells by element kind and distinct zero-based positions
 in the file's element list for that kind. `geometry:meshFormat` fixes that
 list: `netgen_vol` and `msh` count the elements of the kind in file order,
 across blocks, and `hdf5` counts the rows of `geometry:meshElementDataset`,
-which holds elements of that one kind. Contact, periodic, outer and
+which holds elements of that one kind. Each row lists zero-based rows of
+`geometry:meshNodeDataset`, the node coordinates in m in model axes (three
+columns, or two in a planar or axisymmetric model). Second-order elements list
+the vertices first and then the further nodes, in the node order of the msh
+format, whatever the source of the file. Contact, periodic, outer and
 generated cut boundary sets are disjoint. The reader verifies that every
 outer face or edge belongs to one set by checking the mesh. Sliding pairs
 continue to use the motor's sliding-boundary relationship.
@@ -565,7 +569,8 @@ above and reads the typed OpenBoundaryAPI block.
 | `geometry:meshAsset` | asset | — | Optional | — | — | Artifact containing the referenced mesh cells. |
 | `geometry:meshSha256` | string | — | Optional | — | — | Lower-case SHA-256 digest of the mesh artifact file bytes. |
 | `geometry:meshFormat` | token | — | Optional | — | `netgen_vol`, `msh`, `hdf5` | File format of geometry:meshAsset. It fixes the element order that geometry:elementIndices counts. |
-| `geometry:meshElementDataset` | string | — | Optional | — | — | Required with hdf5 and forbidden otherwise: absolute dataset path whose rows are the elements counted by geometry:elementIndices. |
+| `geometry:meshElementDataset` | string | — | Optional | — | — | Required with hdf5 and forbidden otherwise: absolute dataset path whose rows are the elements counted by geometry:elementIndices. Each row holds the zero-based node rows of one element in the msh node order. |
+| `geometry:meshNodeDataset` | string | — | Optional | — | — | Required with hdf5 and forbidden otherwise: absolute dataset path of the node coordinates in m, model axes, one row per node. |
 | `geometry:elementKind` | token | — | Optional | — | — | Element kind |
 | `geometry:elementIndices` | int[] | — | Optional | — | — | Zero-based positions in the mesh artifact element list of the specified kind for mesh_cells |
 | `geometry:sourceBodyKey` | string | — | Optional | — | — | Source identifier preserving the body association through conversion |

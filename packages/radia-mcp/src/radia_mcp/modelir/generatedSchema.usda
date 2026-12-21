@@ -25,7 +25,8 @@ class "GeometryBindingAPI"
         doc = "File format of geometry:meshAsset. It fixes the element order that geometry:elementIndices counts."
         allowedTokens = ["netgen_vol", "msh", "hdf5"]
     )
-    string geometry:meshElementDataset (doc = "Required with hdf5 and forbidden otherwise: absolute dataset path whose rows are the elements counted by geometry:elementIndices.")
+    string geometry:meshElementDataset (doc = "Required with hdf5 and forbidden otherwise: absolute dataset path whose rows are the elements counted by geometry:elementIndices. Each row holds the zero-based node rows of one element in the msh node order.")
+    string geometry:meshNodeDataset (doc = "Required with hdf5 and forbidden otherwise: absolute dataset path of the node coordinates in m, model axes, one row per node.")
     token geometry:elementKind
     int[] geometry:elementIndices
     string geometry:sourceBodyKey
