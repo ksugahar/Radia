@@ -64,6 +64,10 @@ PiezoelectricAPI.piezoelectric:stressChargeCoupling
 PiezoelectricAPI.piezoelectric:stiffnessAtConstantElectricField
 PiezoelectricAPI.piezoelectric:permittivityAtConstantStrain
 AcousticFluidAPI.acoustic:flowResistivity
+FieldAPI.field:scalarQuantity
+FieldAPI.field:advectingField
+FieldAPI.field:turbulentSchmidtNumber
+FieldAPI.field:ambientScalarValue
 FieldAPI.field:buoyancyModel
 FieldAPI.field:referenceDensity
 FieldAPI.field:referenceTemperature
@@ -97,10 +101,12 @@ CoilAPI.coil:positiveTerminal
 CoilAPI.coil:negativeTerminal
 CoilAPI.coil:azimuthalSense
 CoilAPI.coil:windingDirection
+DistributedSourceAPI.distributedSource:scalarSource
 DistributedSourceAPI.distributedSource:volumeChargeDensity
 DistributedSourceAPI.distributedSource:currentDensity
 DistributedSourceAPI.distributedSource:volumetricHeating
 DistributedSourceAPI.distributedSource:bodyForceDensity
+BoundaryConditionAPI.boundary:scalarValue
 BoundaryConditionAPI.boundary:velocityPotential
 BoundaryConditionAPI.boundary:wallVelocity
 BoundaryConditionAPI.boundary:wallAngularVelocity
@@ -289,6 +295,7 @@ PropertyTableAPI.table:inputs
 PropertyTableAPI.table:values
 PropertyTableAPI.table:interpolation
 PropertyTableAPI.table:extrapolation
+InitialConditionAPI.initial:scalarValue
 InitialConditionAPI.initial:field
 InitialConditionAPI.initial:regions
 InitialConditionAPI.initial:temperature
@@ -313,6 +320,7 @@ HigherOrderConnectivityAPI.connectivity:cellKind
 HigherOrderConnectivityAPI.connectivity:midEdgePointIndices
 ModelNameAPI.model:name
 ModelNameAPI.model:annotationPrefixes
+MaterialAPI.material:scalarDiffusivity
 MaterialAPI.material:volumetricThermalExpansionCoefficient
 MaterialAPI.material:densityModel
 MaterialAPI.material:molarMass

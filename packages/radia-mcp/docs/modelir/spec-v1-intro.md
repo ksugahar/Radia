@@ -386,7 +386,8 @@ in-phase real amplitude with the declared peak or RMS convention.
 
 ## Flow boundaries and buoyancy
 
-A prescribed velocity potential on a `potential_flow` field uses
+Flow fields use `flow` or `potential_flow`. A prescribed velocity
+potential on a `potential_flow` field uses
 v = +grad phi. A moving no-slip wall translates in its plane. The reader
 requires planar faces. A rotating no-slip wall uses v(x) = omega a cross
 (x - x0), with right-hand rotation about the unit axis a. The reader
@@ -407,3 +408,24 @@ at positive absolute reference pressure and temperature, using
 R = 8.314462618 J/(mol K). The low-Mach model uses constant p_ref
 and retains variable-density continuity d rho/dt + div(rho v) = 0.
 Without a density model the material uses its authored density.
+
+## Transported scalars
+
+The `scalar_transport` field describes dc/dt + v dot grad c =
+div((D + nu_t/Sc_t) grad c) + s for divergence-free v and
+constant density. With no advecting field there is pure diffusion.
+Molecular diffusivity D is nonnegative. For turbulent advection the
+optional turbulent Schmidt number Sc_t is positive. If it is missing,
+the reader refuses the record or documents its own value.
+
+Tracer and fractions are dimensionless. Fractions range from zero to
+one. Molar and mass concentrations are nonnegative, in mol/m^3 and
+kg/m^3 respectively. Use these units directly, without percent or ppm.
+Initial value, prescribed boundary value and ambient inflow value each
+describe a distinct condition. The distributed source uses the scalar
+unit per second. The existing passive scalar flux is outward positive,
+and `no_diffusion` retains its meaning.
+
+For steady one-dimensional transport with endpoint values c0 and cL,
+Pe = vL/D and c(x) = c0 + (cL - c0) expm1(Pe x/L)/expm1(Pe).
+At Pe = 0 the profile is linear.

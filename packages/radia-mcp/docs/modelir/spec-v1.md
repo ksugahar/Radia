@@ -386,7 +386,8 @@ in-phase real amplitude with the declared peak or RMS convention.
 
 ## Flow boundaries and buoyancy
 
-A prescribed velocity potential on a `potential_flow` field uses
+Flow fields use `flow` or `potential_flow`. A prescribed velocity
+potential on a `potential_flow` field uses
 v = +grad phi. A moving no-slip wall translates in its plane. The reader
 requires planar faces. A rotating no-slip wall uses v(x) = omega a cross
 (x - x0), with right-hand rotation about the unit axis a. The reader
@@ -407,6 +408,27 @@ at positive absolute reference pressure and temperature, using
 R = 8.314462618 J/(mol K). The low-Mach model uses constant p_ref
 and retains variable-density continuity d rho/dt + div(rho v) = 0.
 Without a density model the material uses its authored density.
+
+## Transported scalars
+
+The `scalar_transport` field describes dc/dt + v dot grad c =
+div((D + nu_t/Sc_t) grad c) + s for divergence-free v and
+constant density. With no advecting field there is pure diffusion.
+Molecular diffusivity D is nonnegative. For turbulent advection the
+optional turbulent Schmidt number Sc_t is positive. If it is missing,
+the reader refuses the record or documents its own value.
+
+Tracer and fractions are dimensionless. Fractions range from zero to
+one. Molar and mass concentrations are nonnegative, in mol/m^3 and
+kg/m^3 respectively. Use these units directly, without percent or ppm.
+Initial value, prescribed boundary value and ambient inflow value each
+describe a distinct condition. The distributed source uses the scalar
+unit per second. The existing passive scalar flux is outward positive,
+and `no_diffusion` retains its meaning.
+
+For steady one-dimensional transport with endpoint values c0 and cL,
+Pe = vL/D and c(x) = c0 + (cL - c0) expm1(Pe x/L)/expm1(Pe).
+At Pe = 0 the profile is linear.
 
 ## Typed USD schema
 
@@ -541,6 +563,10 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `field:scalarQuantity` | token | — | Required for scalar_transport | — | `tracer`, `molar_concentration`, `mass_concentration`, `mole_fraction`, `mass_fraction` | Scalar quantity |
+| `field:advectingField` | relationship | — | Optional | — | — | USD target paths for advecting Field |
+| `field:turbulentSchmidtNumber` | double | 1 | Optional with turbulent advection | — | — | Turbulent schmidt number |
+| `field:ambientScalarValue` | double | — | Optional | — | — | Value carried in by fluid entering through an open boundary without a prescribed scalar value. |
 | `field:buoyancyModel` | token | — | Optional | — | `density_difference`, `boussinesq` | Buoyancy model |
 | `field:referenceDensity` | double | kg/m^3 | Required with buoyancy | — | — | Reference density |
 | `field:referenceTemperature` | double | K | Required for thermal Boussinesq term | — | — | Reference temperature |
@@ -589,6 +615,7 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `distributedSource:scalarSource` | double | — | Optional | — | — | Uniform source in the field scalar unit per second. |
 | `distributedSource:volumeChargeDensity` | double | C/m^3 | Optional | — | — | Volume charge density |
 | `distributedSource:currentDensity` | double3 | A/m^2 | Optional | — | — | Electric current per cross-sectional area |
 | `distributedSource:volumetricHeating` | double | W/m^3 | Optional | — | — | Heat input per unit volume |
@@ -598,6 +625,7 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `boundary:scalarValue` | double | — | Required for prescribed_scalar | — | — | Prescribed boundary value in the field scalar unit. |
 | `boundary:velocityPotential` | double | m^2/s | Required for prescribed_velocity_potential | — | — | Velocity potential |
 | `boundary:wallVelocity` | double3 | m/s | Required for moving_wall | — | — | Wall velocity |
 | `boundary:wallAngularVelocity` | double | rad/s | Required for rotating_wall | — | — | Wall angular velocity |
@@ -635,7 +663,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:ownerBodies` | relationship | — | Optional | — | — | Resolved geometry body prims that own this condition or its selected supports. |
 | `boundary:portNumber` | int | — | Optional | — | — | Port number |
 | `boundary:portType` | token | — | Optional | — | — | Port type |
-| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
+| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_scalar`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
 | `boundary:asymptoticOrder` | int | — | Required only for asymptotic_open | — | — | First-order electrostatic asymptotic open boundary. The order must be 1. |
 | `boundary:asymptoticOrigin` | double3 | m | Required only for asymptotic_open | — | — | Expansion origin in the model coordinates of the support faces. |
 | `boundary:passiveScalarFlux` | double | — | Optional | — | — | Outward scalar flux in the scalar unit times m/s. Positive values leave the field region. |
@@ -821,6 +849,7 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `initial:scalarValue` | double | — | Optional | — | — | Initial value in the field scalar unit. |
 | `initial:field` | relationship | — | Optional | — | — | USD target paths for field |
 | `initial:regions` | relationship | — | Optional | — | — | USD target paths for regions |
 | `initial:temperature` | double | K | Optional | — | — | Temperature |
@@ -870,6 +899,7 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `material:scalarDiffusivity` | double | m^2/s | Required on scalar transport materials | — | — | Scalar diffusivity |
 | `material:volumetricThermalExpansionCoefficient` | double | 1/K | Required for thermal Boussinesq term | — | — | Volumetric thermal expansion coefficient |
 | `material:densityModel` | token | — | Optional | — | `ideal_gas` | Density model |
 | `material:molarMass` | double | kg/mol | Required for ideal_gas | — | — | Molar mass |

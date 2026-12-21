@@ -56,6 +56,11 @@ MEANINGS = {
 }
 
 PRESENCE = {
+    "field:scalarQuantity": "Required for scalar_transport",
+    "material:scalarDiffusivity": "Required on scalar transport materials",
+    "boundary:scalarValue": "Required for prescribed_scalar",
+    "field:turbulentSchmidtNumber": "Optional with turbulent advection",
+
     "boundary:velocityPotential": "Required for prescribed_velocity_potential",
     "boundary:wallVelocity": "Required for moving_wall",
     "boundary:wallAngularVelocity": "Required for rotating_wall",

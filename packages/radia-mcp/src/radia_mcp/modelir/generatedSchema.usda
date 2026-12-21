@@ -249,6 +249,16 @@ class "AcousticFluidAPI"
 
 class "FieldAPI"
 {
+    token field:scalarQuantity (
+        allowedTokens = ["tracer", "molar_concentration", "mass_concentration", "mole_fraction", "mass_fraction"]
+    )
+    rel field:advectingField
+    double field:turbulentSchmidtNumber (
+        customData = { string unit = "1" }
+    )
+    double field:ambientScalarValue (
+        doc = "Value carried in by fluid entering through an open boundary without a prescribed scalar value."
+    )
     token field:buoyancyModel (
         allowedTokens = ["density_difference", "boussinesq"]
     )
@@ -337,6 +347,9 @@ class "CoilAPI"
 
 class "DistributedSourceAPI"
 {
+    double distributedSource:scalarSource (
+        doc = "Uniform source in the field scalar unit per second."
+    )
     double distributedSource:volumeChargeDensity (
         customData = { string unit = "C/m^3" }
     )
@@ -359,6 +372,9 @@ class "DistributedSourceAPI"
 
 class "BoundaryConditionAPI"
 {
+    double boundary:scalarValue (
+        doc = "Prescribed boundary value in the field scalar unit."
+    )
     double boundary:velocityPotential (
         customData = { string unit = "m^2/s" }
     )
@@ -462,7 +478,7 @@ class "BoundaryConditionAPI"
             "acoustic_impedance", "prescribed_acoustic_pressure", "electrode_kinetics", "prescribed_normal_inlet_speed", "outlet", "slip_wall", "solid_wall",
             "free", "edge_load", "prescribed_normal_displacement", "prescribed_rotation",
             "interface_contact", "discontinuity", "uniform_displacement", "sound_hard",
-            "spring_foundation", "fan_inlet", "paired_spring", "prescribed_temperature", "surface_radiation", "prescribed_current", "no_flux", "prescribed_flux", "no_diffusion", "referenced_field_load", "inlet_outlet", "remote_displacement", "rigid_coupling", "prescribed_velocity_potential", "moving_wall", "rotating_wall", "point_charge"
+            "spring_foundation", "fan_inlet", "paired_spring", "prescribed_temperature", "surface_radiation", "prescribed_current", "no_flux", "prescribed_flux", "no_diffusion", "referenced_field_load", "inlet_outlet", "remote_displacement", "rigid_coupling", "prescribed_scalar", "prescribed_velocity_potential", "moving_wall", "rotating_wall", "point_charge"
         ]
     )
     int boundary:asymptoticOrder (
@@ -866,6 +882,9 @@ class "PropertyTableAPI"
 
 class "InitialConditionAPI"
 {
+    double initial:scalarValue (
+        doc = "Initial value in the field scalar unit."
+    )
     rel initial:field
     rel initial:regions
     double initial:temperature (
@@ -954,6 +973,9 @@ class "ModelNameAPI"
 
 class "MaterialAPI"
 {
+    double material:scalarDiffusivity (
+        customData = { string unit = "m^2/s" }
+    )
     double material:volumetricThermalExpansionCoefficient (
         customData = { string unit = "1/K" }
     )

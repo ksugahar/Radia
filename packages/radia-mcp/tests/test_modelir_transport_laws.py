@@ -7,12 +7,12 @@ from math import pi
 import pytest
 
 pytest.importorskip("pxr")
-from pxr import Gf, Sdf, Usd
+from pxr import Gf, Usd
 
 from radia_mcp.modelir import usd_io
 from radia_mcp.modelir.flow_laws import (
     buoyancy_force_density, ideal_gas_density, rotating_wall_velocity,
-    velocity_from_potential_difference,
+    steady_scalar_transport, velocity_from_potential_difference,
 )
 from radia_mcp.modelir.laws import charged_sphere_potential, point_charge_potential, validate_laws
 from radia_mcp.modelir.names import require_known_names
@@ -225,23 +225,110 @@ def test_invalid_buoyancy_temperature_targets(flow_record):
         validate_laws(stage)
 
 
-def test_scalar_only_boussinesq(flow_record):
+def test_scalar_only_boussinesq(flow_record, tmp_path):
     stage, nodes = flow_record
     flow = nodes["flow"]
     scalar = stage.DefinePrim("/Model/Scalar", "Scope")
     scalar.AddAppliedSchema("FieldAPI")
     scalar.GetAttribute("field:formulation").Set("scalar_transport")
-    scalar.CreateAttribute("field:scalarQuantity", Sdf.ValueTypeNames.Token).Set("molar_concentration")
+    scalar.GetAttribute("field:scalarQuantity").Set("molar_concentration")
+    nodes["material"].GetAttribute("material:scalarDiffusivity").Set(0)
+    scalar.GetRelationship("field:regions").SetTargets(flow.GetRelationship("field:regions").GetTargets())
     flow.GetRelationship("field:temperatureField").ClearTargets(True)
     flow.GetAttribute("field:referenceTemperature").Clear()
     nodes["material"].GetAttribute("material:volumetricThermalExpansionCoefficient").Clear()
     flow.GetRelationship("field:buoyancyScalarField").SetTargets([scalar.GetPath()])
     flow.GetAttribute("field:densityScalarSlope").Set(0.026)
     flow.GetAttribute("field:referenceScalarValue").Set(10)
-    validate_laws(stage)
+    round_trip(stage, tmp_path)
     flow.GetAttribute("field:referenceScalarValue").Clear()
     with pytest.raises(ValueError, match="referenceScalarValue"):
         validate_laws(stage)
     flow.GetAttribute("field:buoyancyModel").Set("density_difference")
     with pytest.raises(ValueError, match="requires boussinesq"):
+        validate_laws(stage)
+
+
+
+def test_steady_scalar_peclet_sign_and_limits():
+    assert steady_scalar_transport(1, 2, 0, 1, 1) == pytest.approx(0.3775406688)
+    assert steady_scalar_transport(1, 2, 0, 1, -1) == pytest.approx(0.6224593312)
+    assert steady_scalar_transport(1, 2, 0, 1, 0) == 0.5
+    for pe in (-1e-14, 1e-14):
+        assert steady_scalar_transport(1, 2, 0, 1, pe) == pytest.approx(0.5, abs=1e-14)
+    assert steady_scalar_transport(1, 2, 0, 1, 700) == pytest.approx(9.9295903963e-153, rel=1e-10, abs=0)
+    assert steady_scalar_transport(1, 2, 0, 1, -700) == 1
+    for pe in (-700, 700):
+        assert steady_scalar_transport(0, 2, 5, 9, pe) == 5
+        assert steady_scalar_transport(2, 2, 5, 9, pe) == 9
+
+
+@pytest.fixture
+def scalar_record(record):
+    stage, make = record
+    flow = make("Flow", "Field", field_formulation="flow", field_flowRegime="turbulent")
+    material = make("Material", "Material", material_scalarDiffusivity=0)
+    region = make("Region", "Region", region_material=material)
+    scalar = make("Scalar", "Field", field_formulation="scalar_transport",
+                  field_scalarQuantity="mass_fraction", field_advectingField=flow,
+                  field_turbulentSchmidtNumber=0.7, field_regions=region,
+                  field_ambientScalarValue=0.25)
+    initial = make("Initial", "InitialCondition", initial_field=scalar, initial_scalarValue=0.5)
+    face = make("Face", "SupportDescriptor", support_kind="face")
+    boundary = make("Boundary", "BoundaryCondition", boundary_kind="prescribed_scalar",
+                    boundary_field=scalar, boundary_supports=face, boundary_scalarValue=1)
+    source = make("Source", "Source DistributedSource", source_field=scalar, distributedSource_scalarSource=-1)
+    return stage, dict(flow=flow, material=material, scalar=scalar, initial=initial,
+                       boundary=boundary, source=source)
+
+
+def test_scalar_round_trip(scalar_record, tmp_path):
+    stage, nodes = scalar_record
+    round_trip(stage, tmp_path)
+    scalar = nodes["scalar"]
+    scalar.GetAttribute("field:turbulentSchmidtNumber").Clear()
+    round_trip(stage, tmp_path)
+    scalar.GetRelationship("field:advectingField").ClearTargets(True)
+    round_trip(stage, tmp_path)
+
+
+@pytest.mark.parametrize("node,attr,value,error", [
+    ("scalar", "field:scalarQuantity", None, "scalarQuantity"),
+    ("scalar", "field:scalarQuantity", "percent", "scalarQuantity"),
+    ("scalar", "field:ambientScalarValue", -0.01, "fraction"),
+    ("initial", "initial:scalarValue", 1.01, "fraction"),
+    ("boundary", "boundary:scalarValue", None, "scalarValue"),
+    ("boundary", "boundary:scalarValue", 2, "fraction"),
+    ("material", "material:scalarDiffusivity", None, "scalarDiffusivity"),
+    ("material", "material:scalarDiffusivity", -1, "scalarDiffusivity"),
+    ("source", "distributedSource:scalarSource", float("nan"), "scalarSource"),
+    ("flow", "field:flowRegime", "laminar", "turbulent advecting"),
+    ("flow", "field:formulation", "electrostatic", "advectingField"),
+    ("scalar", "field:turbulentSchmidtNumber", 0, "turbulentSchmidtNumber"),
+])
+def test_scalar_invalid(scalar_record, node, attr, value, error):
+    stage, nodes = scalar_record
+    attribute = nodes[node].GetAttribute(attr)
+    attribute.Clear() if value is None else attribute.Set(value)
+    with pytest.raises(ValueError, match=error):
+        validate_laws(stage)
+
+
+def test_scalar_concentration_and_advection_targets(scalar_record):
+    stage, nodes = scalar_record
+    scalar = nodes["scalar"]
+    scalar.GetAttribute("field:scalarQuantity").Set("molar_concentration")
+    ambient = scalar.GetAttribute("field:ambientScalarValue")
+    ambient.Set(10)
+    validate_laws(stage)
+    ambient.Set(-1)
+    with pytest.raises(ValueError, match="nonnegative"):
+        validate_laws(stage)
+    ambient.Set(10)
+    advecting = scalar.GetRelationship("field:advectingField")
+    advecting.SetTargets([nodes["flow"].GetPath(), scalar.GetPath()])
+    with pytest.raises(ValueError, match="at most one"):
+        validate_laws(stage)
+    advecting.ClearTargets(True)
+    with pytest.raises(ValueError, match="turbulent advecting"):
         validate_laws(stage)

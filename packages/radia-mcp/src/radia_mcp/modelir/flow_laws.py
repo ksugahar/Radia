@@ -1,6 +1,6 @@
 """Flow and scalar law validation and reference calculations."""
 
-from math import hypot, isfinite
+from math import exp, expm1, hypot, isfinite
 
 from .laws import _fail, _number, _prim, _require_fields, _targets, _token, _value, _vector
 
@@ -225,3 +225,71 @@ def validate_flow_laws(stage):
                 _fail(prim, "field:referencePressure", "requires a flow field")
             _number(prim, "field:referencePressure", positive=True)
     _validate_ideal_gas(stage, prims)
+
+
+
+def steady_scalar_transport(x, length, c0, cL, peclet):
+    """Evaluate the steady 1-D profile specified by its signed Peclet number."""
+    if (not all(map(isfinite, (x, length, c0, cL, peclet))) or length <= 0
+            or not 0 <= x <= length):
+        raise ValueError("requires finite inputs and a position within a positive length")
+    fraction = x / length
+    if peclet == 0:
+        weight = fraction
+    elif peclet > 0:
+        # Scale numerator and denominator by exp(-Pe) to avoid overflow.
+        weight = exp(-peclet * (1 - fraction)) * expm1(-peclet * fraction) / expm1(-peclet)
+    else:
+        weight = expm1(peclet * fraction) / expm1(peclet)
+    return c0 + (cL - c0) * weight
+
+
+def validate_scalar_laws(stage):
+    """Validate transported scalar fields, inputs and material diffusivity."""
+    prims = list(stage.Traverse())
+    defaults = _defaults(prims)
+    formulation = ("scalar_transport",)
+    for prim in prims:
+        scalar = _value(prim, "field:formulation") == formulation[0]
+        quantity, ambient, advecting, schmidt = (
+            "field:scalarQuantity", "field:ambientScalarValue", "field:advectingField",
+            "field:turbulentSchmidtNumber",
+        )
+        paths = _targets(prim, advecting)
+        if scalar:
+            units = _token(prim, quantity, _SCALARS)
+            if _value(prim, ambient) is not None:
+                _scalar_value(prim, ambient, units)
+            flow = None
+            if paths:
+                if len(paths) != 1:
+                    _fail(prim, advecting, "requires at most one flow field")
+                flow = _require_fields(stage, prim, advecting, _FLOW)[0]
+            if _value(prim, schmidt) is not None:
+                if _value(flow, "field:flowRegime") != "turbulent":
+                    _fail(prim, schmidt, "requires a turbulent advecting field")
+                _number(prim, schmidt, positive=True)
+            for region, material in _region_materials(stage, prim, prims):
+                if not material:
+                    _fail(region, "region:material", "requires material with scalar diffusivity")
+                _number(material, "material:scalarDiffusivity", nonnegative=True)
+        elif paths or any(_value(prim, name) is not None for name in (quantity, ambient, schmidt)):
+            _fail(prim, "field:formulation", "requires scalar_transport")
+        if _value(prim, "material:scalarDiffusivity") is not None:
+            _number(prim, "material:scalarDiffusivity", nonnegative=True)
+        if _value(prim, "field:defaultBoundary") == "prescribed_scalar":
+            _fail(prim, "field:defaultBoundary", "requires a default boundary condition with values")
+        if _value(prim, "boundary:kind") == "prescribed_scalar":
+            fields = _require_fields(stage, prim, "boundary:field", formulation)
+            _boundary_supports(stage, prim, fields, defaults)
+            for field in fields:
+                _scalar_value(prim, "boundary:scalarValue", _token(field, quantity, _SCALARS))
+        elif _value(prim, "boundary:scalarValue") is not None:
+            _fail(prim, "boundary:scalarValue", "requires boundary:kind prescribed_scalar")
+        if _value(prim, "initial:scalarValue") is not None:
+            fields = _require_fields(stage, prim, "initial:field", formulation)
+            for field in fields:
+                _scalar_value(prim, "initial:scalarValue", _token(field, quantity, _SCALARS))
+        if _value(prim, "distributedSource:scalarSource") is not None:
+            _require_fields(stage, prim, "source:field", formulation)
+            _number(prim, "distributedSource:scalarSource")
