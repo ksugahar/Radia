@@ -178,6 +178,8 @@ only in an annotation or in `customData`. Tools cannot detect this. Writers
 must put physical values in spec fields and report any gaps in expressiveness.
 
 Readers must apply or reject non-identity local transforms, reset-stack
-markers and time-sampled transform operations. Known ModelIR fields without
+markers and time-sampled transform operations. An authored transform operation
+omitted from `xformOpOrder` is rejected even if its value is identity or the
+reader supports transforms, and an inverse entry counts as listing the operation. Known ModelIR fields without
 their defining API and unregistered prim types are reported. For version
 1.0.x and draft 0.8, all these findings are reported without rejecting the record.

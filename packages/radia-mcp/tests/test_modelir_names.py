@@ -150,3 +150,34 @@ def test_model_reader_requires_version(tmp_path):
     stage.Export(str(path))
     with pytest.raises(ValueError, match="Unsupported ModelIR version"):
         read_model(path)
+
+
+@pytest.mark.parametrize("translation", [(0, 0, 0), (1, 0, 0)])
+@pytest.mark.parametrize("applies_transforms", [False, True])
+def test_unordered_transform_is_rejected(translation, applies_transforms):
+    stage, _ = stage_with_version()
+    cube = UsdGeom.Cube.Define(stage, "/Model/Cube").GetPrim()
+    cube.CreateAttribute("xformOp:translate", Sdf.ValueTypeNames.Double3).Set(translation)
+    with pytest.raises(ValueError, match="/Model/Cube: xformOp:translate"):
+        require_known_names(stage, applies_transforms=applies_transforms)
+
+
+def test_inverse_entry_counts_as_ordered():
+    stage, _ = stage_with_version()
+    xform = UsdGeom.Xform.Define(stage, "/Model/Xform")
+    op = xform.AddTranslateOp()
+    op.Set((1, 0, 0))
+    xform.GetXformOpOrderAttr().Set(["!invert!xformOp:translate"])
+    report = require_known_names(stage, applies_transforms=True)
+    assert report["transforms"] == [("/Model/Xform", "xformOpOrder")]
+
+
+@pytest.mark.parametrize("version", ["1.0.0", "0.8"])
+def test_legacy_unordered_transform_is_reported(version):
+    stage, _ = stage_with_version(version)
+    cube = UsdGeom.Cube.Define(stage, "/Model/Cube").GetPrim()
+    cube.CreateAttribute("xformOp:translate", Sdf.ValueTypeNames.Double3).Set((1, 0, 0))
+    report = require_known_names(stage, applies_transforms=True)
+    assert report["legacy_findings"] == report["transforms"] == [
+        ("/Model/Cube", "xformOp:translate")
+    ]

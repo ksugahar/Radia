@@ -103,11 +103,18 @@ def scan_names(stage, *, applies_transforms=False, require_version=False):
         reasons = []
         if xform.GetResetXformStack() or xform.GetLocalTransformation() != Gf.Matrix4d(1):
             reasons.append("xformOpOrder")
-        reasons.extend(
-            attr.GetName() for attr in prim.GetAuthoredAttributes()
-            if attr.GetName().startswith("xformOp:") and attr.GetNumTimeSamples()
-        )
-        report["transforms"].extend((path, name) for name in reasons)
+        order = prim.GetAttribute("xformOpOrder")
+        ordered_names = {token.removeprefix("!invert!") for token in (order.Get() or ())} if order else set()
+        unordered = []
+        for attr in prim.GetAuthoredAttributes():
+            name = attr.GetName()
+            if name.startswith("xformOp:"):
+                if name not in ordered_names:
+                    unordered.append(name)
+                elif attr.GetNumTimeSamples():
+                    reasons.append(name)
+        report["transforms"].extend((path, name) for name in reasons + unordered)
+        problems.extend((path, name) for name in unordered)
         if not applies_transforms:
             problems.extend((path, name) for name in reasons)
 
