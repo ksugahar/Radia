@@ -1,0 +1,147 @@
+"""Validation and closed-form reference calculations for optional ModelIR laws."""
+
+from math import hypot, isfinite
+
+
+def _value(prim, name):
+    attr = prim.GetAttribute(name) if prim else None
+    return attr.Get() if attr and attr.HasAuthoredValueOpinion() else None
+
+
+def _targets(prim, name):
+    rel = prim.GetRelationship(name) if prim else None
+    return rel.GetForwardedTargets() if rel else []
+
+
+def _fail(prim, name, message):
+    raise ValueError(f"{prim.GetPath()} {name}: {message}")
+
+
+def _token(prim, name, choices):
+    value = _value(prim, name)
+    if value not in choices:
+        _fail(prim, name, f"expected one of {', '.join(choices)}")
+    return value
+
+
+def _number(prim, name, *, positive=False, nonnegative=False):
+    value = _value(prim, name)
+    if (value is None or not isfinite(value) or (positive and value <= 0)
+            or (nonnegative and value < 0)):
+        requirement = "positive" if positive else "nonnegative" if nonnegative else "finite"
+        _fail(prim, name, f"requires an authored finite {requirement} value")
+    return value
+
+
+def _check_rows(x_rows, y_rows):
+    if x_rows is None or len(x_rows) < 2 or len(x_rows) == 3:
+        raise ValueError("requires two or at least four abscissas")
+    if not all(map(isfinite, x_rows)) or any(a >= b for a, b in zip(x_rows, x_rows[1:])):
+        raise ValueError("abscissas must be finite and strictly increasing")
+    if y_rows is None or len(y_rows) != len(x_rows) or not all(map(isfinite, y_rows)):
+        raise ValueError("requires one finite ordinate per abscissa")
+
+
+def evaluate_bspline_table(x_rows, y_rows, x):
+    """Evaluate a clamped uniform cubic control-point curve at abscissa x."""
+    _check_rows(x_rows, y_rows)
+    if not isfinite(x) or not x_rows[0] <= x <= x_rows[-1]:
+        raise ValueError("x must be finite and inside the table")
+    if x == x_rows[0]:
+        return y_rows[0]
+    if x == x_rows[-1]:
+        return y_rows[-1]
+    n = len(x_rows)
+    if n == 2:
+        t = (x - x_rows[0]) / (x_rows[1] - x_rows[0])
+        return (1 - t) * y_rows[0] + t * y_rows[1]
+
+    from bisect import bisect_right
+
+    knots = [0.0] * 4 + [i / (n - 3) for i in range(1, n - 3)] + [1.0] * 4
+
+    def coordinate(rows, u):
+        span = min(n - 1, bisect_right(knots, u) - 1)
+        values = list(rows[span - 3:span + 1])
+        for level in range(1, 4):
+            for j in range(3, level - 1, -1):
+                i = span - 3 + j
+                t = (u - knots[i]) / (knots[i + 4 - level] - knots[i])
+                values[j] = (1 - t) * values[j - 1] + t * values[j]
+        return values[3]
+
+    lower, upper = 0.0, 1.0
+    for _ in range(60):
+        u = (lower + upper) / 2
+        if coordinate(x_rows, u) < x:
+            lower = u
+        else:
+            upper = u
+    return coordinate(y_rows, (lower + upper) / 2)
+
+
+def _vector(value, *, unit=False):
+    return (value is not None and len(value) == 3 and all(map(isfinite, value))
+            and (not unit or abs(hypot(*value) - 1) <= 1e-9))
+
+
+def remanence_direction(point, origin, axis, coefficients):
+    """Return the cylindrical remanence direction in model axes."""
+    for name, item, unit in (("point", point, False), ("origin", origin, False),
+                             ("axis", axis, True), ("coefficients", coefficients, True)):
+        if not _vector(item, unit=unit):
+            raise ValueError(f"{name}: invalid cylindrical vector")
+    offset = tuple(x - o for x, o in zip(point, origin))
+    axial = sum(a * r for a, r in zip(axis, offset))
+    radial = tuple(r - axial * a for r, a in zip(offset, axis))
+    radius = hypot(*radial)
+    if radius == 0:
+        raise ValueError("point is on the remanence axis")
+    x, y, z = (r / radius for r in radial)
+    a, b, c = axis
+    tangent = (b * z - c * y, c * x - a * z, a * y - b * x)
+    cr, ct, cz = coefficients
+    return tuple(cr * r + ct * t + cz * a for r, t, a in zip((x, y, z), tangent, axis))
+
+
+def validate_interpolation_and_magnets(stage):
+    """Validate control-point rows, side extrapolation and cylindrical magnet metadata."""
+    cylindrical = set()
+    for prim in stage.Traverse():
+        for prefix, x_name, y_name in (
+            ("table", "table:inputs", "table:values"),
+            ("bh", "bh:fieldStrengths", "bh:fluxDensities"),
+        ):
+            if _value(prim, prefix + ":interpolation") == "cubic_bspline_control_points":
+                try:
+                    _check_rows(_value(prim, x_name), _value(prim, y_name))
+                except ValueError as error:
+                    _fail(prim, f"{x_name}/{y_name}", str(error))
+        for name in ("table:lowerExtrapolation", "table:upperExtrapolation"):
+            if _value(prim, name) is not None:
+                _token(prim, name, ("constant", "linear_last_two_rows", "reject"))
+        law = _value(prim, "magnet:directionLaw")
+        if law is not None:
+            _token(prim, "magnet:directionLaw", ("uniform", "cylindrical_components"))
+        for name, unit in (("magnet:directionAxisOrigin", False),
+                           ("magnet:directionAxis", True), ("magnet:directionCoefficients", True)):
+            value = _value(prim, name)
+            if law == "cylindrical_components":
+                if not _vector(value, unit=unit):
+                    _fail(prim, name, "requires a finite unit vector" if unit else "requires a finite point")
+            elif value is not None:
+                _fail(prim, name, "requires cylindrical_components")
+        if law == "cylindrical_components":
+            _number(prim, "magnet:remanentFluxDensityNorm", nonnegative=True)
+            if prim.HasAPI("CoordinateSystemAPI"):
+                _fail(prim, "magnet:directionLaw", "cannot use a material coordinate system")
+            cylindrical.add(prim.GetPath())
+    for prim in stage.Traverse():
+        if cylindrical.intersection(_targets(prim, "region:material")):
+            if _targets(prim, "region:coordinateSystem") or prim.HasAPI("CoordinateSystemAPI"):
+                _fail(prim, "region:coordinateSystem", "incompatible with cylindrical_components")
+
+
+def validate_laws(stage):
+    """Validate optional material laws and boundary descriptions in the stage."""
+    validate_interpolation_and_magnets(stage)

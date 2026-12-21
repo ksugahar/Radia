@@ -288,3 +288,26 @@ neutral meaning. From 1.1.0 they require an imported state in the stage. The
 imported state provides the source and the solver file fields record
 provenance. Earlier records keep their existing behavior. Package model
 readers refuse stages with ImportedStateAPI until they can apply it.
+
+## Control-point interpolation and cylindrical remanence
+
+For `cubic_bspline_control_points`, both coordinates of each row are control
+points of the same clamped cubic B-spline. With n rows, the knots consist of
+four zeros, interior knots i/(n−3) for i = 1 through n−4, and four ones.
+The abscissas must increase strictly. Evaluate y(x) by finding the parameter
+whose curve abscissa is x. Only the first and last rows are guaranteed to be
+interpolated. The `cubic_spline` method passes through every row. Two rows
+give a line, three are invalid, and four or more define the cubic curve.
+For B–H data the coordinates are H and B. A side-specific extrapolation
+token overrides the general token. Linear extrapolation uses the first two
+rows below the table and the last two above it. An unspecified side policy
+must be refused when extrapolation is needed.
+
+The default magnet direction law is uniform. Cylindrical components use
+a model-axis origin o and unit axis a. Project x−o perpendicular to a and
+normalize it to obtain e_r, then take e_t = a × e_r. Multiply the remanence
+norm by c_r e_r + c_t e_t + c_z a. The coefficients form a unit vector.
+This law is incompatible with material and region coordinate systems.
+Readers must refuse regions containing the axis, where the direction is
+undefined.
+

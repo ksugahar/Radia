@@ -44,6 +44,10 @@ BHCurveAPI.bh:fieldStrengths
 BHCurveAPI.bh:fluxDensities
 BHCurveAPI.bh:interpolation
 BHCurveAPI.bh:extrapolation
+PermanentMagnetAPI.magnet:directionLaw
+PermanentMagnetAPI.magnet:directionAxisOrigin
+PermanentMagnetAPI.magnet:directionAxis
+PermanentMagnetAPI.magnet:directionCoefficients
 PermanentMagnetAPI.magnet:remanentFluxDensityNorm
 PermanentMagnetAPI.magnet:recoilRelativePermeability
 DielectricAPI.dielectric:lossTangent
@@ -248,6 +252,8 @@ ModelSpaceAPI.space:planeXAxis
 ModelSpaceAPI.space:planeNormal
 ModelSpaceAPI.space:axisOrigin
 ModelSpaceAPI.space:axisDirection
+PropertyTableAPI.table:lowerExtrapolation
+PropertyTableAPI.table:upperExtrapolation
 PropertyTableAPI.table:independentQuantity
 PropertyTableAPI.table:independentUnit
 PropertyTableAPI.table:dependentUnit

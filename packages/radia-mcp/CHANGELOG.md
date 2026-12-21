@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Describe control-point spline interpolation and cylindrical permanent magnet remanence in ModelIR 1.1.0.
+
 - Record frequency-source phase and peak or RMS current amplitudes in ModelIR, and declare HDF5 dependencies for the affected extras.
 
 - Describe and validate neutral imported study results and mesh-indexed HDF5 values in ModelIR 1.1.0. Readers refuse imported states they cannot apply.

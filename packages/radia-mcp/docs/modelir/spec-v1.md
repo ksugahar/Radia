@@ -289,6 +289,28 @@ imported state provides the source and the solver file fields record
 provenance. Earlier records keep their existing behavior. Package model
 readers refuse stages with ImportedStateAPI until they can apply it.
 
+## Control-point interpolation and cylindrical remanence
+
+For `cubic_bspline_control_points`, both coordinates of each row are control
+points of the same clamped cubic B-spline. With n rows, the knots consist of
+four zeros, interior knots i/(n−3) for i = 1 through n−4, and four ones.
+The abscissas must increase strictly. Evaluate y(x) by finding the parameter
+whose curve abscissa is x. Only the first and last rows are guaranteed to be
+interpolated. The `cubic_spline` method passes through every row. Two rows
+give a line, three are invalid, and four or more define the cubic curve.
+For B–H data the coordinates are H and B. A side-specific extrapolation
+token overrides the general token. Linear extrapolation uses the first two
+rows below the table and the last two above it. An unspecified side policy
+must be refused when extrapolation is needed.
+
+The default magnet direction law is uniform. Cylindrical components use
+a model-axis origin o and unit axis a. Project x−o perpendicular to a and
+normalize it to obtain e_r, then take e_t = a × e_r. Multiply the remanence
+norm by c_r e_r + c_t e_t + c_z a. The coefficients form a unit vector.
+This law is incompatible with material and region coordinate systems.
+Readers must refuse regions containing the axis, where the direction is
+undefined.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -377,6 +399,10 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `magnet:directionLaw` | token | — | Optional | — | `uniform`, `cylindrical_components` | Direction law |
+| `magnet:directionAxisOrigin` | double3 | m | Optional | — | — | Direction axis origin |
+| `magnet:directionAxis` | double3 | 1 | Optional | — | — | Direction axis |
+| `magnet:directionCoefficients` | double3 | 1 | Optional | — | — | Direction coefficients |
 | `magnet:remanentFluxDensityNorm` | double | T | Optional | — | — | Magnitude of remanent flux density |
 | `magnet:recoilRelativePermeability` | double | 1 | Optional | — | — | Relative permeability of the magnet on its recoil line |
 
@@ -656,13 +682,15 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `table:lowerExtrapolation` | token | — | Optional | — | `constant`, `linear_last_two_rows`, `reject` | Lower extrapolation |
+| `table:upperExtrapolation` | token | — | Optional | — | `constant`, `linear_last_two_rows`, `reject` | Upper extrapolation |
 | `table:independentQuantity` | token | — | Optional | — | — | Independent quantity |
 | `table:independentUnit` | token | — | Optional | — | — | Independent unit |
 | `table:dependentUnit` | token | — | Optional | — | — | Dependent unit |
 | `table:dependentProperty` | relationship | — | Optional | — | — | USD target paths for dependent Property |
 | `table:inputs` | double[] | — | Optional | — | — | Inputs |
 | `table:values` | double[] | — | Optional | — | — | Values |
-| `table:interpolation` | token | — | Optional | — | — | Interpolation |
+| `table:interpolation` | token | — | Optional | — | — | cubic_bspline_control_points uses rows as clamped cubic B-spline control points. cubic_spline interpolates every row. |
 | `table:extrapolation` | token | — | Optional | — | — | Extrapolation |
 
 ### InitialConditionAPI

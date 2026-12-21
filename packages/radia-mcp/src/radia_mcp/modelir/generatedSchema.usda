@@ -138,6 +138,18 @@ class "BHCurveAPI"
 
 class "PermanentMagnetAPI"
 {
+    token magnet:directionLaw (
+        allowedTokens = ["uniform", "cylindrical_components"]
+    )
+    double3 magnet:directionAxisOrigin (
+        customData = { string unit = "m" }
+    )
+    double3 magnet:directionAxis (
+        customData = { string unit = "1" }
+    )
+    double3 magnet:directionCoefficients (
+        customData = { string unit = "1" }
+    )
     double magnet:remanentFluxDensityNorm (
         customData = {
             string unit = "T"
@@ -765,6 +777,12 @@ class "ModelSpaceAPI"
 
 class "PropertyTableAPI"
 {
+    token table:lowerExtrapolation (
+        allowedTokens = ["constant", "linear_last_two_rows", "reject"]
+    )
+    token table:upperExtrapolation (
+        allowedTokens = ["constant", "linear_last_two_rows", "reject"]
+    )
     token table:independentQuantity
     token table:independentUnit
     token table:dependentUnit
