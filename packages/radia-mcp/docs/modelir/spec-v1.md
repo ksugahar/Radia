@@ -500,8 +500,8 @@ previous stage's end state, with zero as the initial value.
 
 Switching a load off normally ramps it (zero). Switching a prescribed
 displacement off normally removes it (released).
-A load can become active again by ramping from zero. An active displacement
-immediately following release is undefined and rejected. A staged activation
+A load can become active again by ramping from zero. A displacement stays
+released: imposing it again, at zero or at its value, is undefined and rejected. A staged activation
 array cannot be combined with boundary:timeFunction.
 
 ## Time functions

@@ -44,8 +44,8 @@ def _validate_stage_activation(stage, boundary, applicable, activation):
                              for study in applicable):
         _fail(boundary, name, "length must match loadStepCount in every applicable study")
     if (_value(boundary, "boundary:kind") in _DISPLACEMENTS
-            and ("released", "active") in zip(activation, activation[1:])):
-        _fail(boundary, name, "a released displacement cannot become active again")
+            and any(a == "released" and b != "released" for a, b in zip(activation, activation[1:]))):
+        _fail(boundary, name, "a released displacement cannot be imposed again")
 
 
 def validate_stage_laws(stage):

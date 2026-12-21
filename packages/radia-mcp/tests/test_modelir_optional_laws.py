@@ -172,7 +172,7 @@ def test_stage_times(times, count):
 @pytest.mark.parametrize("change,error", [
     ("other state", "active, zero or released"), ("short array", "length"),
     ("second study", "every applicable study"), ("fluid field", "boundary:field"),
-    ("time function", "incompatible"), ("released displacement", "cannot become active"),
+    ("time function", "incompatible"), ("released displacement", "cannot be imposed again"),
     ("no study", "every applicable study"),
 ])
 def test_stage_activation_record(change, error):
@@ -198,6 +198,23 @@ def test_stage_activation_record(change, error):
         stage.RemovePrim("/Model/Study")
     with pytest.raises(ValueError, match=error):
         validate_laws(stage)
+
+
+@pytest.mark.parametrize("states, accepted", [
+    (["active", "active", "released", "released"], True),
+    (["active", "released", "zero", "active"], False),
+    (["active", "zero", "released", "zero"], False),
+])
+def test_released_displacement_stays_released(states, accepted):
+    """Guards: a zero stage cannot smuggle a released displacement back in."""
+    stage, _, _, boundary = _structural_stages()
+    _set(boundary, "boundary:kind", "prescribed_normal_displacement")
+    _set(boundary, "boundary:stageActivation", states)
+    if accepted:
+        validate_laws(stage)
+    else:
+        with pytest.raises(ValueError, match="cannot be imposed again"):
+            validate_laws(stage)
 
 
 def test_load_stage_function_reference():
