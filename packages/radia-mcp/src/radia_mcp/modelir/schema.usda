@@ -82,48 +82,56 @@ class "RegionAPI" (
         allowedTokens = ["explicit", "automatic"]
     )
     rel region:generatedReferenceParts (
-        doc = "Reference parts whose tight union bounds are expressed in the region frame or model axes."
+        doc = "Exact as-modelled reference parts after any cuts, measured in the region frame or model axes."
     )
     token region:generatedScaleRule (
-        doc = "Centred rules scale box sides or the circumscribed sphere diameter about the reference midpoint. Directional box scales the front and back distances independently."
-        allowedTokens = ["centred_box", "centred_sphere", "directional_box"]
+        doc = "A centred cube scales the longest reference side. A directional box extends one cube face. A centred sphere scales the farthest exact part distance from the centre."
+        allowedTokens = ["centred_cube", "centred_sphere", "directional_box"]
     )
     double region:generatedScale (
-        doc = "Positive multiplier for a centred rule."
+        doc = "Positive multiplier for a reference length or radius."
         customData = { string unit = "1" }
     )
     double3 region:generatedAxis (
-        doc = "Unit direction toward the back, parallel to one frame axis in either sense."
-        customData = { string unit = "1" }
-    )
-    double2 region:generatedTransverseExtents (
-        doc = "Positive full lengths in remaining frame axis order. In planar 2-D the second entry is zero."
-        customData = { string unit = "m" }
-    )
-    double region:generatedFrontScale (
-        doc = "Positive front distance from the midpoint in reference lengths, opposite the axis."
+        doc = "Unit outward direction of the extended face, parallel to one active frame axis."
         customData = { string unit = "1" }
     )
     double region:generatedBackScale (
-        doc = "Positive back distance from the midpoint in reference lengths, along the axis."
+        doc = "Positive outward displacement of the face on the positive axis side, in reference lengths."
         customData = { string unit = "1" }
+    )
+    token region:generatedCenterRule (
+        doc = "Required with a scale rule. Explicit uses region:generatedCenter."
+        allowedTokens = ["bounds_midpoint", "explicit"]
+    )
+    double region:generatedReferenceLength (
+        doc = "Longest side of the exact reference bounds, measured on the revolved body for axisymmetry."
+        customData = { string unit = "m" }
+    )
+    double region:generatedReferenceRadius (
+        doc = "Farthest distance from the generated centre to the exact reference parts."
+        customData = { string unit = "m" }
+    )
+    rel region:generatedCutBoundaries (
+        doc = "Distinct boundary condition prims defining planar cuts applied after generation. Keep the side containing the reference parts."
     )
     token region:generatedShape (
         allowedTokens = ["box", "sphere"]
     )
     double3 region:generatedCenter (
-        doc = "Generated centre in region:coordinateSystem if authored, otherwise in model axes."
+        doc = "Uncut shape centre in region:coordinateSystem if authored, otherwise in model axes."
         customData = { string unit = "m" }
     )
     double region:generatedRadius (
+        doc = "Radius of the full sphere or circle before cutting."
         customData = { string unit = "m" }
     )
     double3 region:generatedBoundsMin (
-        doc = "Generated box minimum in region:coordinateSystem if authored, otherwise in model axes."
+        doc = "Uncut box minimum in region:coordinateSystem if authored, otherwise in model axes."
         customData = { string unit = "m" }
     )
     double3 region:generatedBoundsMax (
-        doc = "Generated box maximum in region:coordinateSystem if authored, otherwise in model axes."
+        doc = "Uncut box maximum in region:coordinateSystem if authored, otherwise in model axes."
         customData = { string unit = "m" }
     )
     rel region:supports

@@ -25,26 +25,36 @@ token and the default condition relationship. Use the relationship for a
 condition with values, such as inlet_outlet. The convection token retains
 its existing meaning. OpenBoundaryAPI describes exterior-domain mappings.
 
-For automatic regions, use tight bounds of the union of the reference parts
-in the authored region coordinate system or in model axes when absent.
-A centred box multiplies each full side by the scale. A centred sphere
-multiplies the bounds diagonal by the scale to obtain its diameter.
-Both use the reference midpoint. A directional box places the front and
-back planes at the midpoint minus front scale times the reference interval
-length and plus back scale times that length, respectively, along the
-signed axis. Centre the full transverse lengths on the reference midpoint.
+For automatic regions, measure the tight bounds B of the exact reference
+parts as modelled after any cuts. Use the authored region coordinate system
+or model axes when absent. Measure the exact shapes because mesh chords
+shorten round parts. L is the longest side of B. Choose its midpoint or an
+explicit centre C. R is the distance from C to the farthest point on the
+exact parts. Bounds corners do not determine R.
 
-Supply the shape and a complete rule, complete computed geometry, or both.
-For a box, computed geometry is the minimum and maximum. For a sphere,
-it is the centre and radius. When both descriptions are present, each
-component must agree within 1e-6 times the reference diagonal. Explicit
-extent disallows scale inputs. Scale inputs must be finite and positive
-where applicable. Reference parts must resolve and exclude the region
-itself. Each reference extent used by the rule must be positive.
+A centred cube has side s times L about C. A directional box starts with
+that cube and moves the face on the positive side of the signed axis
+outward by b times L. A centred sphere has radius s times R about C.
+The scale s and directional extension b must be finite and positive.
+Use an authored L or R directly. When the caller also supplies the exact
+value, it must agree within 1e-6 relative to that exact value.
 
-In planar 2-D, ignore z and use rectangles, circles and the in-plane diagonal.
-A directional axis is in the plane and the second transverse extent is zero.
-Automatic extent is unsupported in axisymmetric models.
+Provide the shape and a complete scale rule or complete computed geometry,
+or both. Computed boxes require minimum and maximum bounds. Computed spheres
+require a centre and radius. When both descriptions are present, each active
+component must agree within 1e-6 times L for boxes or R for spheres.
+Explicit extent forbids scale inputs.
+
+Construct the full shape before applying any cutting planes. The authored
+minimum, maximum, centre and radius describe that full shape in the region
+frame. Cut boundaries target distinct BoundaryConditionAPI prims. Readers
+verify planarity and keep the side containing the reference parts. Boundary
+kind alone never specifies a cut.
+
+Planar 2-D ignores z and uses squares and circles. In axisymmetry, only
+the centred cube rule is supported. Use the revolved radial diameter
+2 times r_max when determining L, centre the cube on the axis and return
+the half section with radial bounds zero and s times L over two.
 
 ## Solve record profile
 
@@ -200,18 +210,20 @@ above and reads the typed OpenBoundaryAPI block.
 |---|---|---|---|---|---|---|
 | `region:thickness` | double | m | Optional | — | — | Thickness |
 | `region:extentMode` | token | — | Optional | — | `explicit`, `automatic` | Absent leaves the extent unspecified. Explicit forbids scale inputs. Automatic requires a generated shape and a complete rule or computed geometry. |
-| `region:generatedReferenceParts` | relationship | — | Required with a scale rule | — | — | Reference parts whose tight union bounds are expressed in the region frame or model axes. |
-| `region:generatedScaleRule` | token | — | Required for rule-based extent | — | `centred_box`, `centred_sphere`, `directional_box` | Centred rules scale box sides or the circumscribed sphere diameter about the reference midpoint. Directional box scales the front and back distances independently. |
-| `region:generatedScale` | double | 1 | Required for centred rules | — | — | Positive multiplier for a centred rule. |
-| `region:generatedAxis` | double3 | 1 | Required for directional box | — | — | Unit direction toward the back, parallel to one frame axis in either sense. |
-| `region:generatedTransverseExtents` | double2 | m | Required for directional box | — | — | Positive full lengths in remaining frame axis order. In planar 2-D the second entry is zero. |
-| `region:generatedFrontScale` | double | 1 | Required for directional box | — | — | Positive front distance from the midpoint in reference lengths, opposite the axis. |
-| `region:generatedBackScale` | double | 1 | Required for directional box | — | — | Positive back distance from the midpoint in reference lengths, along the axis. |
+| `region:generatedReferenceParts` | relationship | — | Required with a scale rule | — | — | Exact as-modelled reference parts after any cuts, measured in the region frame or model axes. |
+| `region:generatedScaleRule` | token | — | Required for rule-based extent | — | `centred_cube`, `centred_sphere`, `directional_box` | A centred cube scales the longest reference side. A directional box extends one cube face. A centred sphere scales the farthest exact part distance from the centre. |
+| `region:generatedScale` | double | 1 | Required with a scale rule | — | — | Positive multiplier for a reference length or radius. |
+| `region:generatedAxis` | double3 | 1 | Required for directional box | — | — | Unit outward direction of the extended face, parallel to one active frame axis. |
+| `region:generatedBackScale` | double | 1 | Required for directional box | — | — | Positive outward displacement of the face on the positive axis side, in reference lengths. |
+| `region:generatedCenterRule` | token | — | Required with a scale rule | — | `bounds_midpoint`, `explicit` | Required with a scale rule. Explicit uses region:generatedCenter. |
+| `region:generatedReferenceLength` | double | m | Optional for cube and directional box rules | — | — | Longest side of the exact reference bounds, measured on the revolved body for axisymmetry. |
+| `region:generatedReferenceRadius` | double | m | Optional for sphere rule | — | — | Farthest distance from the generated centre to the exact reference parts. |
+| `region:generatedCutBoundaries` | relationship | — | Optional for automatic extent | — | — | Distinct boundary condition prims defining planar cuts applied after generation. Keep the side containing the reference parts. |
 | `region:generatedShape` | token | — | Required for automatic extent | — | `box`, `sphere` | Generated region shape (rectangle or circle in planar 2-D) |
-| `region:generatedCenter` | double3 | m | Required with computed sphere | — | — | Generated centre in region:coordinateSystem if authored, otherwise in model axes. |
-| `region:generatedRadius` | double | m | Required with computed sphere | — | — | Generated radius |
-| `region:generatedBoundsMin` | double3 | m | Required with computed box | — | — | Generated box minimum in region:coordinateSystem if authored, otherwise in model axes. |
-| `region:generatedBoundsMax` | double3 | m | Required with computed box | — | — | Generated box maximum in region:coordinateSystem if authored, otherwise in model axes. |
+| `region:generatedCenter` | double3 | m | Required with computed sphere | — | — | Uncut shape centre in region:coordinateSystem if authored, otherwise in model axes. |
+| `region:generatedRadius` | double | m | Required with computed sphere | — | — | Radius of the full sphere or circle before cutting. |
+| `region:generatedBoundsMin` | double3 | m | Required with computed box | — | — | Uncut box minimum in region:coordinateSystem if authored, otherwise in model axes. |
+| `region:generatedBoundsMax` | double3 | m | Required with computed box | — | — | Uncut box maximum in region:coordinateSystem if authored, otherwise in model axes. |
 | `region:supports` | relationship | — | Optional | — | — | Geometric selections defining the physical region |
 | `region:material` | relationship | — | Optional | — | — | Constitutive data assigned to the region |
 | `region:coordinateSystem` | relationship | — | Optional | — | — | Frame for regional data, including generated geometry and reference bounds |

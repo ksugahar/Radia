@@ -27,10 +27,8 @@ def _vector(name, value, dimensions):
 
 
 def _dimensions(geometry):
-    if geometry == "axisymmetric":
-        _reject("Automatic region extent is unsupported for axisymmetric geometry")
-    _choice("geometry", geometry, ("3d", "planar"))
-    return 2 if geometry == "planar" else 3
+    _choice("geometry", geometry, ("3d", "planar", "axisymmetric"))
+    return 3 if geometry == "3d" else 2
 
 
 def _bounds(bounds, dimensions):
@@ -43,54 +41,97 @@ def _bounds(bounds, dimensions):
     return low, high, lengths
 
 
+_RULES = ("centred_cube", "centred_sphere", "directional_box")
+
+
+def _reference_value(name, authored, exact):
+    if exact is not None:
+        _positive("Exact " + name, exact)
+    if authored is None:
+        return _positive(name, exact)
+    _positive(name, authored)
+    if exact is not None and abs(authored - exact) > 1e-6 * exact:
+        _reject(f"{name} disagrees with the exact reference value")
+    return authored
+
+
 def compute_generated_extent(
-    reference_bounds, rule, *, geometry="3d", scale=None, axis=None,
-    transverse_extents=None, front_scale=None, back_scale=None,
+    reference_bounds, rule, *, geometry="3d", center_rule=None, center=None,
+    scale=None, axis=None, back_scale=None, reference_length=None,
+    reference_radius=None, farthest_distance=None,
 ):
-    """Return (minimum, maximum) or (centre, radius) in the supplied frame.
+    """Return the uncut (minimum, maximum) or (centre, radius) in the region frame.
 
-    Supply tight union bounds as two triples. For planar geometry the result
-    coordinates have two components and the input z coordinates are ignored.
+    Supply exact as-modelled bounds as two triples. Planar geometry uses x, y
+    and axisymmetric geometry uses r, z. Farthest distance is measured from
+    the selected centre to the exact reference shapes.
     """
-    dimensions = _dimensions(geometry)
-    _choice("region:generatedScaleRule", rule, ("centred_box", "centred_sphere", "directional_box"))
-    low, high, lengths = _bounds(reference_bounds, dimensions)
-    midpoint = tuple(a / 2 + b / 2 for a, b in zip(low, high))
-    if rule != "directional_box":
-        if any(value is not None for value in (axis, transverse_extents, front_scale, back_scale)):
-            _reject("Centred rules forbid directional scale inputs")
-        scale = _positive("region:generatedScale", scale)
-        if rule == "centred_sphere":
-            diameter = _positive("Reference bounds diagonal", hypot(*lengths))
-            return midpoint, _positive("Generated radius", diameter * (scale / 2))
-        half_widths = tuple(
-            _positive("Generated box half width", _positive("Reference box side", length) * (scale / 2))
-            for length in lengths
-        )
-        return _box(midpoint, half_widths, half_widths)
-
-    if scale is not None:
-        _reject("directional_box forbids region:generatedScale")
-    direction = _vector("region:generatedAxis", axis, 3)
-    axial = max(range(dimensions), key=lambda i: abs(direction[i]))
-    if (abs(hypot(*direction) - 1) > 1e-9
-            or any(x != 0 for i, x in enumerate(direction) if i != axial)):
-        _reject("region:generatedAxis must be a unit vector parallel to an active frame axis")
-    length = _positive("Directional reference interval", lengths[axial])
-    front = _positive("region:generatedFrontScale", front_scale) * length
-    back = _positive("region:generatedBackScale", back_scale) * length
-    if transverse_extents is None or len(transverse_extents) != 2:
-        _reject("region:generatedTransverseExtents requires two full lengths")
-    if dimensions == 2 and transverse_extents[1] != 0:
-        _reject("Planar region:generatedTransverseExtents requires a zero second entry")
-    widths = iter(
-        _positive("region:generatedTransverseExtents", extent) / 2
-        for extent in transverse_extents[:dimensions - 1]
+    result, _ = _generated_extent(
+        reference_bounds, rule, geometry=geometry, center_rule=center_rule,
+        center=center, scale=scale, axis=axis, back_scale=back_scale,
+        reference_length=reference_length, reference_radius=reference_radius,
+        farthest_distance=farthest_distance,
     )
-    transverse = [0 if i == axial else next(widths) for i in range(dimensions)]
-    lower, upper = transverse.copy(), transverse.copy()
-    lower[axial], upper[axial] = (front, back) if direction[axial] > 0 else (back, front)
-    return _box(midpoint, lower, upper)
+    return result
+
+
+def _generated_extent(
+    bounds, rule, *, geometry, center_rule=None, center=None, scale=None,
+    axis=None, back_scale=None, reference_length=None, reference_radius=None,
+    farthest_distance=None,
+):
+    dimensions = _dimensions(geometry)
+    _choice("region:generatedScaleRule", rule, _RULES)
+    axial_geometry = geometry == "axisymmetric"
+    if axial_geometry and rule != "centred_cube":
+        _reject("Only centred_cube is supported for axisymmetric geometry")
+    _choice("region:generatedCenterRule", center_rule, ("bounds_midpoint", "explicit"))
+    scale = _positive("region:generatedScale", scale)
+    midpoint = None
+    exact_length = None
+    if bounds is not None:
+        low, high, lengths = _bounds(bounds, dimensions)
+        midpoint = tuple(a / 2 + b / 2 for a, b in zip(low, high))
+        if axial_geometry:
+            if low[0] < 0:
+                _reject("Axisymmetric reference bounds require nonnegative radial coordinates")
+            midpoint = (0, midpoint[1])
+            lengths = (2 * high[0], lengths[1])
+        exact_length = max(lengths)
+    if center_rule == "explicit":
+        selected_center = _vector("region:generatedCenter", center, dimensions)
+    elif midpoint is None:
+        _reject("Supply exact reference bounds for bounds_midpoint")
+    else:
+        selected_center = midpoint
+    if axial_geometry and selected_center[0] != 0:
+        _reject("Axisymmetric generated centre must lie on the axis")
+
+    if rule != "directional_box" and (axis is not None or back_scale is not None):
+        _reject("Centred rules forbid directional scale inputs")
+    if rule == "centred_sphere":
+        if reference_length is not None:
+            _reject("centred_sphere forbids region:generatedReferenceLength")
+        radius = _reference_value("region:generatedReferenceRadius", reference_radius, farthest_distance)
+        return (selected_center, _positive("Generated radius", scale * radius)), radius
+
+    if reference_radius is not None:
+        _reject("Box rules forbid region:generatedReferenceRadius")
+    length = _reference_value("region:generatedReferenceLength", reference_length, exact_length)
+    half_width = _positive("Generated box half width", (scale / 2) * length)
+    lower = [half_width] * dimensions
+    upper = lower.copy()
+    if axial_geometry:
+        lower[0] = 0
+    if rule == "directional_box":
+        direction = _vector("region:generatedAxis", axis, 3)
+        axial = max(range(dimensions), key=lambda i: abs(direction[i]))
+        if (abs(hypot(*direction) - 1) > 1e-9
+                or any(x != 0 for i, x in enumerate(direction) if i != axial)):
+            _reject("region:generatedAxis must be a unit vector parallel to an active frame axis")
+        extension = _positive("region:generatedBackScale", back_scale) * length
+        (upper if direction[axial] > 0 else lower)[axial] += extension
+    return _box(selected_center, lower, upper), length
 
 
 def _box(midpoint, lower, upper):
@@ -122,7 +163,7 @@ def _target(prim, path):
     return None
 
 
-def validate_region_extent(prim, reference_bounds=None, *, geometry="3d"):
+def validate_region_extent(prim, reference_bounds=None, *, geometry="3d", farthest_distance=None):
     """Validate an automatic extent using caller-supplied region-frame bounds.
 
     Return its computed or authored geometry, or None if not automatic.
@@ -132,10 +173,11 @@ def validate_region_extent(prim, reference_bounds=None, *, geometry="3d"):
         return None
     _choice("region:extentMode", mode, ("explicit", "automatic"))
     parts = _relationship(prim, "region:generatedReferenceParts")
+    cuts = _relationship(prim, "region:generatedCutBoundaries")
     fields = {
         "rule": "ScaleRule", "scale": "Scale", "axis": "Axis",
-        "transverse_extents": "TransverseExtents",
-        "front_scale": "FrontScale", "back_scale": "BackScale",
+        "center_rule": "CenterRule", "back_scale": "BackScale",
+        "reference_length": "ReferenceLength", "reference_radius": "ReferenceRadius",
     }
     inputs = {
         key: _value(prim, name)
@@ -143,29 +185,38 @@ def validate_region_extent(prim, reference_bounds=None, *, geometry="3d"):
         if _authored(prim, name := "region:generated" + suffix)
     }
     if mode == "explicit":
-        if parts is not None or inputs:
+        if parts is not None or cuts is not None or inputs:
             _reject("Explicit region extent forbids generated scale inputs")
         return None
 
     dimensions = _dimensions(geometry)
     shape = _value(prim, "region:generatedShape")
     _choice("region:generatedShape", shape, ("box", "sphere"))
+    if cuts is not None:
+        targets = cuts.GetTargets()
+        if len(set(targets)) != len(targets) or any(
+            not _has_boundary_api(_target(prim, path)) for path in targets
+        ):
+            _reject("region:generatedCutBoundaries requires distinct resolved BoundaryConditionAPI prims")
+    center_name = "region:generatedCenter"
+    center = _value(prim, center_name)
     names = ("region:generatedBoundsMin", "region:generatedBoundsMax",
-             "region:generatedCenter", "region:generatedRadius")
-    needed, forbidden = (names[:2], names[2:]) if shape == "box" else (names[2:], names[:2])
+             center_name, "region:generatedRadius")
+    needed, forbidden = (names[:2], names[3:]) if shape == "box" else (names[2:], names[:2])
     if any(_authored(prim, name) for name in forbidden):
         _reject(f"Computed region fields do not match generated shape {shape}")
+    if shape == "box" and _authored(prim, center_name) and inputs.get("center_rule") != "explicit":
+        _reject("Box region:generatedCenter requires the explicit centre rule")
     authored = None
-    if any(_authored(prim, name) for name in needed):
-        first, second = (_value(prim, name) for name in needed)
-        if shape == "box":
-            minimum = _vector(needed[0], first, dimensions)
-            maximum = _vector(needed[1], second, dimensions)
-            if any(a >= b for a, b in zip(minimum, maximum)):
-                _reject("Computed box requires strictly increasing bounds")
-            authored = minimum, maximum
-        else:
-            authored = _vector(needed[0], first, dimensions), _positive(needed[1], second)
+    if shape == "box" and any(_authored(prim, name) for name in needed):
+        minimum, maximum = (_vector(name, _value(prim, name), dimensions) for name in needed)
+        if any(a >= b for a, b in zip(minimum, maximum)):
+            _reject("Computed box requires strictly increasing bounds")
+        authored = minimum, maximum
+    elif shape == "sphere" and (
+        _authored(prim, names[3]) or (_authored(prim, center_name) and inputs.get("center_rule") != "explicit")
+    ):
+        authored = _vector(center_name, center, dimensions), _positive(names[3], _value(prim, names[3]))
     if parts is None and not inputs:
         if authored is None:
             _reject("Automatic region extent requires a complete scale rule or computed geometry")
@@ -175,18 +226,18 @@ def validate_region_extent(prim, reference_bounds=None, *, geometry="3d"):
     if not targets or any(path == prim.GetPath() or not _target(prim, path) for path in targets):
         _reject("region:generatedReferenceParts must target resolved parts other than this region")
     rule = inputs.pop("rule", None)
-    _choice("region:generatedScaleRule", rule, ("centred_box", "centred_sphere", "directional_box"))
+    _choice("region:generatedScaleRule", rule, _RULES)
     if (shape == "sphere") != (rule == "centred_sphere"):
         _reject("region:generatedShape and region:generatedScaleRule must agree")
-    if reference_bounds is None:
-        _reject("Supply tight reference bounds in the region frame for the scale rule")
     for key, value in inputs.items():
         if value is None:
             _reject(f"region:generated{fields[key]} requires a value")
-    generated = compute_generated_extent(reference_bounds, rule, geometry=geometry, **inputs)
+    generated, reference_size = _generated_extent(
+        reference_bounds, rule, geometry=geometry, center=center,
+        farthest_distance=farthest_distance, **inputs,
+    )
     if authored is not None:
-        _, _, lengths = _bounds(reference_bounds, dimensions)
-        tolerance = 1e-6 * hypot(*lengths)
+        tolerance = 1e-6 * reference_size
         if shape == "sphere":
             actual = (*authored[0], authored[1])
             expected = (*generated[0], generated[1])
@@ -194,8 +245,12 @@ def validate_region_extent(prim, reference_bounds=None, *, geometry="3d"):
             actual = (*authored[0], *authored[1])
             expected = (*generated[0], *generated[1])
         if any(abs(a - b) > tolerance for a, b in zip(actual, expected)):
-            _reject("Computed region geometry disagrees with its scale rule beyond 1e-6 of the reference diagonal")
+            _reject("Computed region geometry disagrees with its scale rule beyond 1e-6 of the reference size")
     return generated
+
+
+def _has_boundary_api(prim):
+    return bool(prim and "BoundaryConditionAPI" in prim.GetAppliedSchemas())
 
 
 def _validate_schema_token(prim, name):
@@ -216,7 +271,7 @@ def validate_field_default(prim):
         return
     targets = relationship.GetTargets()
     target = _target(prim, targets[0]) if len(targets) == 1 else None
-    if not target or "BoundaryConditionAPI" not in target.GetAppliedSchemas():
+    if not _has_boundary_api(target):
         _reject("field:defaultBoundaryCondition must target exactly one BoundaryConditionAPI prim")
     if _relationship(target, "boundary:supports") is not None:
         _reject("The default BoundaryConditionAPI prim must omit boundary:supports")

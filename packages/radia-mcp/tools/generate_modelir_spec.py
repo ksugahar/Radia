@@ -60,11 +60,13 @@ PRESENCE = {
     "region:generatedBoundsMax": "Required with computed box",
     "region:generatedReferenceParts": "Required with a scale rule",
     "region:generatedScaleRule": "Required for rule-based extent",
-    "region:generatedScale": "Required for centred rules",
+    "region:generatedCenterRule": "Required with a scale rule",
+    "region:generatedScale": "Required with a scale rule",
     "region:generatedAxis": "Required for directional box",
-    "region:generatedTransverseExtents": "Required for directional box",
-    "region:generatedFrontScale": "Required for directional box",
     "region:generatedBackScale": "Required for directional box",
+    "region:generatedReferenceLength": "Optional for cube and directional box rules",
+    "region:generatedReferenceRadius": "Optional for sphere rule",
+    "region:generatedCutBoundaries": "Optional for automatic extent",
     "field:defaultBoundaryCondition": "Optional, exclusive with default token",
 }
 

@@ -1,6 +1,5 @@
 """Contracts for typed ModelIR exterior conditions and generated regions."""
 
-from math import hypot
 from pathlib import Path
 
 import pytest
@@ -16,37 +15,59 @@ from radia_mcp.modelir import usd_io  # Registers the typed APIs.
 
 
 BOUNDS = ((10, 2, -1), (30, 4, 3))
-DIRECTIONAL = dict(axis=(1, 0, 0), transverse_extents=(6, 8), front_scale=0.5, back_scale=1.5)
+CUBE = dict(scale=2, center_rule="bounds_midpoint")
+DIRECTIONAL = CUBE | dict(axis=(1, 0, 0), back_scale=0.5)
 
 
-def test_centred_box():
-    assert compute_generated_extent(BOUNDS, "centred_box", scale=2) == ((0, 1, -3), (40, 5, 5))
-
-
-def test_centred_sphere():
-    assert compute_generated_extent(((0, 0, 0), (3, 4, 12)), "centred_sphere", scale=2) == (
-        (1.5, 2, 6), 13,
+def test_centred_cube():
+    assert compute_generated_extent(BOUNDS, "centred_cube", **CUBE) == (
+        (0, -17, -19), (40, 23, 21),
     )
 
 
-@pytest.mark.parametrize("sign, x_range", [(1, (10, 50)), (-1, (-10, 30))])
+def test_centred_sphere():
+    bounds = ((-2, -2, -2), (2, 2, 2))
+    assert compute_generated_extent(bounds, "centred_sphere", scale=3,
+                                    center_rule="bounds_midpoint", farthest_distance=2) == ((0, 0, 0), 6)
+    assert compute_generated_extent(None, "centred_sphere", scale=3,
+                                    center_rule="explicit", center=(0, 0, 0),
+                                    reference_radius=2) == ((0, 0, 0), 6)
+    with pytest.raises(ToolInputError, match="generatedReferenceRadius"):
+        compute_generated_extent(bounds, "centred_sphere", scale=3, center_rule="bounds_midpoint")
+
+
+@pytest.mark.parametrize("sign, x_range", [(1, (0, 50)), (-1, (-10, 40))])
 def test_directional_box(sign, x_range):
     inputs = DIRECTIONAL | {"axis": (sign, 0, 0)}
     assert compute_generated_extent(BOUNDS, "directional_box", **inputs) == (
-        (x_range[0], 0, -3), (x_range[1], 6, 5),
+        (x_range[0], -17, -19), (x_range[1], 23, 21),
+    )
+
+
+def test_explicit_centre():
+    assert compute_generated_extent(BOUNDS, "centred_cube", scale=2,
+                                    center_rule="explicit", center=(0, 0, 0)) == (
+        (-20, -20, -20), (20, 20, 20),
     )
 
 
 def test_planar():
-    assert compute_generated_extent(BOUNDS, "centred_box", geometry="planar", scale=2) == (
-        (0, 1), (40, 5),
+    assert compute_generated_extent(BOUNDS, "centred_cube", geometry="planar", **CUBE) == (
+        (0, -17), (40, 23),
     )
-    assert compute_generated_extent(((0, 0, 100), (3, 4, -50)), "centred_sphere",
-                                    geometry="planar", scale=2) == ((1.5, 2), 5)
-    inputs = DIRECTIONAL | {"transverse_extents": (6, 0)}
-    assert compute_generated_extent(BOUNDS, "directional_box", geometry="planar", **inputs) == (
-        (10, 0), (50, 6),
+    assert compute_generated_extent(BOUNDS, "directional_box", geometry="planar", **DIRECTIONAL) == (
+        (0, -17), (50, 23),
     )
+
+
+def test_axisymmetric():
+    bounds = ((1, -1, 0), (3, 3, 0))
+    assert compute_generated_extent(bounds, "centred_cube", geometry="axisymmetric", **CUBE) == (
+        (0, -5), (6, 7),
+    )
+    for rule in ("centred_sphere", "directional_box"):
+        with pytest.raises(ToolInputError, match="supported for axisymmetric"):
+            compute_generated_extent(bounds, rule, geometry="axisymmetric", **CUBE)
 
 
 @pytest.mark.parametrize("updates, message", [
@@ -54,15 +75,12 @@ def test_planar():
     ({"axis": (2, 0, 0)}, "unit vector"),
     ({"axis": (0.6, 0.8, 0)}, "parallel"),
     ({"axis": (1.000000002, 0, 0)}, "unit vector"),
-    ({"axis": (0, 0, 1), "geometry": "planar", "transverse_extents": (6, 0)}, "active frame axis"),
+    ({"axis": (0, 0, 1), "geometry": "planar"}, "active frame axis"),
     ({"axis": (float("inf"), 0, 0)}, "finite"),
-    ({"scale": 2}, "forbids"),
-    ({"front_scale": 0}, "positive"),
+    ({"back_scale": 0}, "positive"),
     ({"back_scale": float("nan")}, "finite"),
-    ({"transverse_extents": (-1, 8)}, "positive"),
-    ({"transverse_extents": (6, float("inf"))}, "finite"),
-    ({"geometry": "planar"}, "zero second"),
-    ({"geometry": "axisymmetric"}, "unsupported"),
+    ({"back_scale": None}, "positive"),
+    ({"center_rule": None}, "generatedCenterRule"),
 ])
 def test_bad_directional_inputs(updates, message):
     with pytest.raises(ToolInputError, match=message):
@@ -72,22 +90,41 @@ def test_bad_directional_inputs(updates, message):
 @pytest.mark.parametrize("value", [0, -1, float("inf"), float("nan")])
 def test_bad_centred_scale(value):
     with pytest.raises(ToolInputError, match="finite and positive"):
-        compute_generated_extent(BOUNDS, "centred_box", scale=value)
+        compute_generated_extent(BOUNDS, "centred_cube", **(CUBE | {"scale": value}))
 
 
-def test_centred_rule_rejects_front_back_scales():
-    for key in ("front_scale", "back_scale"):
-        with pytest.raises(ToolInputError, match="forbid"):
-            compute_generated_extent(BOUNDS, "centred_box", scale=2, **{key: 1})
+def test_centred_rule_rejects_back_scale():
+    with pytest.raises(ToolInputError, match="forbid"):
+        compute_generated_extent(BOUNDS, "centred_cube", back_scale=1, **CUBE)
 
 
-@pytest.mark.parametrize("rule, inputs", [
-    ("centred_box", {"scale": 2}),
-    ("directional_box", DIRECTIONAL),
-])
-def test_zero_reference_interval(rule, inputs):
+def test_zero_reference_size():
     with pytest.raises(ToolInputError, match="positive"):
-        compute_generated_extent(((10, 2, -1), (10, 4, 3)), rule, **inputs)
+        compute_generated_extent(((10, 2, -1), (10, 2, -1)), "centred_cube", **CUBE)
+    with pytest.raises(ToolInputError, match="positive"):
+        compute_generated_extent(BOUNDS, "centred_sphere", reference_radius=0, **CUBE)
+
+
+@pytest.mark.parametrize("factor", [0.99, 1.01])
+@pytest.mark.parametrize("rule, exact, keyword, expected", [
+    ("centred_cube", 20, "reference_length", ((0, -17, -19), (40, 23, 21))),
+    ("centred_sphere", 2, "reference_radius", ((20, 3, 1), 4)),
+])
+def test_authored_reference_agreement(rule, exact, keyword, expected, factor):
+    value = exact * (1 + factor * 1e-6)
+    inputs = {keyword: value}
+    if rule == "centred_sphere":
+        inputs["farthest_distance"] = exact
+    if factor > 1:
+        with pytest.raises(ToolInputError, match="disagrees with the exact"):
+            compute_generated_extent(BOUNDS, rule, **CUBE, **inputs)
+    else:
+        result = compute_generated_extent(BOUNDS, rule, **CUBE, **inputs)
+        if rule == "centred_sphere":
+            assert result == (expected[0], 2 * value)
+        else:
+            assert result == (tuple(c - value for c in (20, 3, 1)),
+                              tuple(c + value for c in (20, 3, 1)))
 
 
 def _prim(stage, path, api):
@@ -106,7 +143,7 @@ def region():
     stage = Usd.Stage.CreateInMemory()
     region = _prim(stage, "/Exterior", "RegionAPI")
     part = stage.DefinePrim("/Part")
-    _set(region, extentMode="automatic", generatedShape="box", generatedScaleRule="centred_box",
+    _set(region, extentMode="automatic", generatedShape="box", generatedScaleRule="centred_cube", generatedCenterRule="bounds_midpoint",
          generatedScale=2.0)
     region.GetRelationship("region:generatedReferenceParts").SetTargets([part.GetPath()])
     return stage, region
@@ -120,16 +157,16 @@ def test_rotated_frame(region):
     prim.GetRelationship("region:coordinateSystem").SetTargets([frame.GetPath()])
     # World (+12,+10,-1)–(+14,+30,+3) becomes local (10,-14,-1)–(30,-12,3).
     local_bounds = ((10, -14, -1), (30, -12, 3))
-    assert validate_region_extent(prim, local_bounds) == ((0, -15, -3), (40, -11, 5))
+    assert validate_region_extent(prim, local_bounds) == ((0, -33, -19), (40, 7, 21))
 
 
 @pytest.mark.parametrize("factor", [0.99, 1.01])
 def test_agreement(region, factor):
     _, prim = region
-    delta = factor * 1e-6 * hypot(20, 2, 4)
-    _set(prim, generatedBoundsMin=Gf.Vec3d(delta, 1, -3), generatedBoundsMax=Gf.Vec3d(40, 5, 5))
+    delta = factor * 1e-6 * 20
+    _set(prim, generatedBoundsMin=Gf.Vec3d(delta, -17, -19), generatedBoundsMax=Gf.Vec3d(40, 23, 21))
     if factor < 1:
-        assert validate_region_extent(prim, BOUNDS) == ((0, 1, -3), (40, 5, 5))
+        assert validate_region_extent(prim, BOUNDS) == ((0, -17, -19), (40, 23, 21))
     else:
         with pytest.raises(ToolInputError, match="disagrees"):
             validate_region_extent(prim, BOUNDS)
@@ -146,7 +183,7 @@ def test_bad_references(region, targets):
 @pytest.mark.parametrize("changes, match", [
     ({"extentMode": "explicit"}, "forbids"),
     ({"generatedShape": "sphere"}, "must agree"),
-    ({"generatedCenter": Gf.Vec3d(0)}, "do not match"),
+    ({"generatedCenter": Gf.Vec3d(0)}, "explicit centre rule"),
     ({"generatedBoundsMin": Gf.Vec3d(0)}, "generatedBoundsMax"),
     ({"generatedScaleRule": "unknown"}, "one of"),
 ])
@@ -155,6 +192,38 @@ def test_bad_region_fields(region, changes, match):
     _set(prim, **changes)
     with pytest.raises(ToolInputError, match=match):
         validate_region_extent(prim, BOUNDS)
+
+
+@pytest.mark.parametrize("factor", [0.99, 1.01])
+def test_sphere_agreement(region, factor):
+    _, prim = region
+    _set(prim, generatedShape="sphere", generatedScaleRule="centred_sphere",
+         generatedCenter=Gf.Vec3d(20, 3, 1), generatedRadius=4 + factor * 2e-6)
+    if factor < 1:
+        assert validate_region_extent(prim, BOUNDS, farthest_distance=2) == ((20, 3, 1), 4)
+    else:
+        with pytest.raises(ToolInputError, match="disagrees"):
+            validate_region_extent(prim, BOUNDS, farthest_distance=2)
+
+
+def test_cut_targets_and_uncut_result(region):
+    stage, prim = region
+    _prim(stage, "/Plane", "BoundaryConditionAPI")
+    stage.DefinePrim("/Other")
+    cuts = prim.GetRelationship("region:generatedCutBoundaries")
+    cuts.SetTargets(["/Plane"])
+    assert validate_region_extent(prim, BOUNDS) == ((0, -17, -19), (40, 23, 21))
+    for target in ("/Missing", "/Other", "/Plane.property"):
+        cuts.SetTargets([target])
+        with pytest.raises(ToolInputError, match="distinct resolved BoundaryConditionAPI"):
+            validate_region_extent(prim, BOUNDS)
+
+
+def test_explicit_center_on_region(region):
+    _, prim = region
+    _set(prim, generatedCenterRule="explicit", generatedCenter=Gf.Vec3d(0),
+         generatedReferenceLength=20)
+    assert validate_region_extent(prim) == ((-20, -20, -20), (20, 20, 20))
 
 
 def test_computed_only():
@@ -198,7 +267,7 @@ def test_boundary_default_round_trip(tmp_path, region):
     reopened = Usd.Stage.Open(path)
     validate_field_default(reopened.GetPrimAtPath("/Field"))
     assert validate_region_extent(reopened.GetPrimAtPath(prim.GetPath()), BOUNDS) == (
-        (0, 1, -3), (40, 5, 5),
+        (0, -17, -19), (40, 23, 21),
     )
     reopened_boundary = reopened.GetPrimAtPath("/Boundary")
     assert reopened_boundary.GetAttribute("boundary:kind").Get() == "convection"

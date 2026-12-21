@@ -23,9 +23,11 @@ RegionAPI.region:generatedReferenceParts
 RegionAPI.region:generatedScaleRule
 RegionAPI.region:generatedScale
 RegionAPI.region:generatedAxis
-RegionAPI.region:generatedTransverseExtents
-RegionAPI.region:generatedFrontScale
 RegionAPI.region:generatedBackScale
+RegionAPI.region:generatedCenterRule
+RegionAPI.region:generatedReferenceLength
+RegionAPI.region:generatedReferenceRadius
+RegionAPI.region:generatedCutBoundaries
 RegionAPI.region:generatedShape
 RegionAPI.region:generatedCenter
 RegionAPI.region:generatedRadius

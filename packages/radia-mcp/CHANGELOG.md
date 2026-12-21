@@ -7,7 +7,7 @@ crystallized as its own package.
 
 ## [Unreleased]
 
-- ModelIR 1.1.0 describes default exterior field conditions and generated region extents.
+- ModelIR 1.1.0 describes default exterior field conditions and generates exterior regions from exact reference geometry using cube, directional box and sphere rules with optional planar cuts.
 
 ## [3.0.0]
 
