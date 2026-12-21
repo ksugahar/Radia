@@ -199,6 +199,8 @@ def _solve_modelir(path, out_path, handles):
         raise ValueError("Result path must differ from the ModelIR path")
     input_bytes = path.read_bytes()
     model = read_model(path)
+    if any(source.phase_rad for source in model.sources):
+        raise ValueError("This solver does not support nonzero phase_rad")
     if path.read_bytes() != input_bytes:
         raise ValueError("ModelIR input changed while it was being read")
     design = None

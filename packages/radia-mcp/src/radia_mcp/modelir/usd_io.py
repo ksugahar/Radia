@@ -21,6 +21,7 @@ def write_model(path, model):
     path = Path(path)
     if path.suffix.lower() != ".usda":
         raise ValueError("Expected a .usda destination")
+    model._validate_phasors(require_amplitude=True)
     stage = Usd.Stage.CreateInMemory()
     prim = UsdGeom.Scope.Define(stage, "/Model").GetPrim()
     stage.SetDefaultPrim(prim)
@@ -76,6 +77,7 @@ def read_model(path):
         if attribute and attribute.HasAuthoredValueOpinion():
             record[field.name] = json.loads(attribute.Get())
     model = ModelIR.from_dict(record)
+    model._validate_phasors(require_amplitude=_stage_version(stage) >= (1, 1, 0))
     model.open_boundary = _read_open_boundary(stage)
     return model
 

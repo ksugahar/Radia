@@ -132,13 +132,13 @@ refer to the number of components.
 | Axisymmetric `circuit.circuit.operation` | token | Coupled static or harmonic uses `series` or `parallel`; voltage-driven transient uses `branch_voltage`. |
 | Axisymmetric `circuit.branches` | object array | Branch names, material region labels and turn counts. |
 | Axisymmetric coupled `circuit.circuit.branch_impedance_ohm`, `circuit_current_a` | array in Ω, number in A | Branch impedances and imposed circuit current for the series example. |
-| Axisymmetric `circuit.frequency_hz`, `branch_current_a` | number in Hz, array in A | Harmonic drive frequency and branch excitation. |
+| Axisymmetric `circuit.frequency_hz`, `branch_current_a` | number in Hz, array in A | Harmonic drive frequency and branch excitation. For the linear coupled circuit, returned complex amplitudes share the caller’s peak or RMS input convention. No loss is returned. The circuit’s `phase_convention` selects the time convention and defaults to `exp(+jwt)`. |
 | Axisymmetric transient `circuit.time_s`, `branch_current_history_a`, `theta`, `initial_state` | number arrays in s and A, dimensionless number, token | Time grid, prescribed current where used, time integration weight and initial-state selection. |
 | Axisymmetric voltage `circuit.circuit.branch_resistance_ohm`, `branch_voltage_history_v` | branch array in Ω, time-by-branch array in V | Required in voltage mode. Positive branch resistances and applied voltage at each time sample. |
 | Axisymmetric `operation` | token | Required. `magnetostatic` permits prescribed sources or a circuit. `nonlinear_static` uses prescribed branch currents and a B–H curve. `harmonic` supports prescribed branches, driven regions, or an external vector potential. `transient` supports prescribed current or branch voltage histories. |
 | Axisymmetric `current_density_a_per_m2`, `permanent_magnets` | material-label maps | Optional. Impressed azimuthal current density and magnet records with `coercive_field_a_per_m` and `angle_from_radial_deg`. |
 | Axisymmetric `ring_currents`, `point_potentials`, `dof_constraints` | arrays of triplets | Optional. Ring position (r, z) and current in A, constrained point (r, z) and azimuthal potential in Wb/m, and signed master/slave DOF identifications. Point and DOF constraints require higher-order elements. |
-| Axisymmetric `driven_region_excitation` | object | Optional harmonic excitation. Supply `material` and exactly one of `total_current_a` or `potential_v_per_radian`, each a real/imaginary pair. |
+| Axisymmetric `driven_region_excitation` | object | Optional harmonic excitation. Supply `material` and exactly one of `total_current_a` or `potential_v_per_radian`, each a real/imaginary pair with `exp(+jwt)` time dependence. Returned complex amplitudes share the caller’s peak or RMS input convention. No loss is returned. |
 | Axisymmetric `applied_vector_potential_wb_per_m` | object | Optional harmonic excitation. `radial_gradient_t` supplies a peak real/imaginary pair with time dependence exp(+j omega t). The external potential is that gradient times r, in Wb/m. The induced electric field is -j omega times the total potential. |
 | Axisymmetric `materials.*.bh_curve` | array of objects | Each point supplies `b_t` and `h_a_per_m`. Branch-current harmonic material response uses RMS inputs and peak B for the secant law. Applied-potential phasors are already peak values. |
 | Motor `geometry.periodic_motor.time_step_s`, `frequency_hz`, `step_angle_rad`, `steps` | numbers in s, Hz and rad, integer | Required. Time increment, excitation frequency, signed pitch rotation and number of increments. |
@@ -223,7 +223,20 @@ receiving study and choose exactly one source, a values asset or another study
 in the same stage. Only transient source studies require a physical source
 time in seconds. Eigenfrequency and buckling results have undefined amplitudes.
 Self-dependencies and study cycles are invalid. Heating from a harmonic study
-is time averaged. Quantities with phase are outside this version.
+is time averaged.
+
+In the Python record, `Source.phase_rad` sets the phase in radians of the real
+excitation `I(t) = Ipeak cos(2 pi f t + phase_rad)`, with `f = Study.frequency`.
+Positive phase leads and omitted phase means zero. The same rule applies to
+`Source.j_density`. In frequency studies with nonzero current or any current
+density, `Study.phasor_amplitude` declares whether the numeric amplitude is
+`peak` or `rms`. The two fields apply only to frequency studies. Unset keys
+are omitted. Version 1.0.x records can leave the convention unstated.
+
+The corresponding typed fields are `coil:phase` and `study:phasorAmplitude`.
+Use `study:phasorTimeConvention` only when storing complex data. The peak phasor
+is `Ipeak exp(+j phase_rad)` under `exp(+jwt)` and its conjugate under
+`exp(-jwt)`. Published token fields remain open to legacy spellings.
 
 | Quantity | Role | Targets | Values location | Components and SI unit |
 |---|---|---|---|---|
@@ -430,7 +443,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `coil:returnConvention` | token | — | Optional | — | — | Return convention |
 | `coil:current` | double | A | Optional | — | — | Current carried by the excitation |
 | `coil:voltage` | double | V | Optional | — | — | Voltage |
-| `coil:phase` | double | rad | Optional | — | — | Phase of the winding excitation |
+| `coil:phase` | double | rad | Optional | — | — | Phase in rad of the real cosine winding excitation. Positive phase leads. |
 | `coil:positiveTerminal` | relationship | — | Optional | — | — | USD target paths for positive Terminal |
 | `coil:negativeTerminal` | relationship | — | Optional | — | — | USD target paths for negative Terminal |
 | `coil:azimuthalSense` | token | — | Optional | — | `positive`, `negative` | Sign of azimuthal circulation in the coil frame |
@@ -610,8 +623,8 @@ above and reads the typed OpenBoundaryAPI block.
 | `study:outputTimes` | double[] | s | Optional | — | — | Output times |
 | `study:eigenmodeCount` | int | 1 | Optional | — | — | Eigenmode count |
 | `study:eigenFrequencyTarget` | double | Hz | Optional | — | — | Eigen frequency target |
-| `study:phasorAmplitude` | token | — | Optional | — | — | Phasor amplitude |
-| `study:phasorTimeConvention` | token | — | Optional | — | — | Phasor time convention |
+| `study:phasorAmplitude` | token | — | Optional | — | — | Current and current density amplitude convention: peak or rms. |
+| `study:phasorTimeConvention` | token | — | Optional | — | — | Complex data time convention: exp(+jwt) or exp(-jwt). Required only for stored complex data. |
 
 ### OutputAPI
 

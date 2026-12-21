@@ -19,6 +19,7 @@ Design notes
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field, asdict
 from typing import Any, Optional
 
@@ -184,6 +185,7 @@ class Source:
     direction: Optional[list[float]] = None      # coil winding direction (unit vector)
     magnitude: float = 0.0                        # scalar load: heat_source [W/m^3] / body_force comp
     geometry: dict[str, Any] = field(default_factory=dict)  # Coil path or geometry reference.
+    phase_rad: Optional[float] = None
 
 
 @dataclass
@@ -229,6 +231,8 @@ class Study:
     mechanical_constant_temperature: Optional[bool] = None
     default_temperature: Optional[float] = None
     initial_temperatures: dict[str, float] = field(default_factory=dict)  # Region temperatures in K.
+
+    phasor_amplitude: Optional[str] = None
 
 
 @dataclass
@@ -403,7 +407,29 @@ class ModelIR:
     axisymmetric_circuit: Optional[AxisymmetricCircuitStudy] = None
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        record = asdict(self)
+        for source in record["sources"]:
+            if source["phase_rad"] is None:
+                del source["phase_rad"]
+        if record["study"]["phasor_amplitude"] is None:
+            del record["study"]["phasor_amplitude"]
+        return record
+
+    def _validate_phasors(self, *, require_amplitude: bool) -> None:
+        frequency = self.study.kind == "frequency"
+        amplitude = self.study.phasor_amplitude
+        if amplitude is not None and (not frequency or amplitude not in ("peak", "rms")):
+            raise ValueError("phasor_amplitude must be peak or rms and requires a frequency study")
+        for source in self.sources:
+            phase = source.phase_rad
+            if phase is not None and (
+                not frequency or type(phase) not in (int, float) or not math.isfinite(phase)
+            ):
+                raise ValueError("phase_rad must be finite and requires a frequency study")
+        if require_amplitude and frequency and amplitude is None and any(
+            source.current != 0 or source.j_density is not None for source in self.sources
+        ):
+            raise ValueError("Current excitation in a frequency study requires phasor_amplitude")
 
     @staticmethod
     def from_dict(d: dict) -> "ModelIR":
