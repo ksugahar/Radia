@@ -2,7 +2,7 @@
 
 from math import isfinite
 
-from .laws import _STRUCTURAL, _fail, _number, _prim, _require_fields, _targets, _value
+from .laws import _STRUCTURAL, _fail, _attribute_number, _prim, _require_fields, _targets, _value
 
 
 _ACTIVATIONS = ("active", "zero", "released")
@@ -61,7 +61,7 @@ def validate_stage_laws(stage):
         times = _value(study, "study:loadStepTimes")
         if times is None:
             continue
-        count = _number(study, "study:loadStepCount", positive=True)
+        count = _attribute_number(study, "study:loadStepCount", positive=True)
         if (len(times) != count or not times or times[0] <= 0
                 or not all(map(isfinite, times)) or any(a >= b for a, b in zip(times, times[1:]))):
             _fail(study, "study:loadStepTimes", "requires one positive increasing end time per stage")

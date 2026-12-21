@@ -2,6 +2,7 @@
 
 from math import hypot, isfinite, pi
 
+from .._shared.numbers import is_finite_real
 from .materials import FORMULATIONS_BY_PHYSICS
 
 
@@ -26,10 +27,10 @@ def _token(prim, name, choices):
     return value
 
 
-def _number(prim, name, *, positive=False, nonnegative=False):
+def _attribute_number(prim, name, *, positive=False, nonnegative=False):
+    """Read one authored USD number; failures name the prim and attribute."""
     value = _value(prim, name)
-    if (value is None or not isfinite(value) or (positive and value <= 0)
-            or (nonnegative and value < 0)):
+    if not is_finite_real(value, positive=positive, nonnegative=nonnegative):
         requirement = " positive" if positive else " nonnegative" if nonnegative else ""
         _fail(prim, name, f"requires an authored finite{requirement} value")
     return value
@@ -134,7 +135,7 @@ def validate_interpolation_and_magnets(stage):
             elif value is not None:
                 _fail(prim, name, "requires cylindrical_components")
         if law == "cylindrical_components":
-            _number(prim, "magnet:remanentFluxDensityNorm", nonnegative=True)
+            _attribute_number(prim, "magnet:remanentFluxDensityNorm", nonnegative=True)
             if prim.HasAPI("CoordinateSystemAPI"):
                 _fail(prim, "magnet:directionLaw", "cannot use a material coordinate system")
             cylindrical.add(prim.GetPath())
@@ -191,10 +192,10 @@ def validate_structural(stage):
             _token(prim, "plastic:law", ("bilinear_isotropic",))
             _token(prim, "plastic:yieldFunction", ("von_mises",))
             _token(prim, "plastic:stressStrainMeasure", ("true", "engineering"))
-            _number(prim, "plastic:initialYieldStress", positive=True)
-            _number(prim, "plastic:isotropicHardeningModulus", nonnegative=True)
-            _number(prim, "elastic:youngModulus", positive=True)
-            _number(prim, "elastic:poissonRatio")
+            _attribute_number(prim, "plastic:initialYieldStress", positive=True)
+            _attribute_number(prim, "plastic:isotropicHardeningModulus", nonnegative=True)
+            _attribute_number(prim, "elastic:youngModulus", positive=True)
+            _attribute_number(prim, "elastic:poissonRatio")
             for name in ("elastic:stiffnessTensor", "elastic:stiffnessTemperatures",
                          "elastic:stiffnessTemperatureValues", "elastic:stiffnessTemperatureInterpolation"):
                 if _value(prim, name) is not None:
@@ -241,7 +242,7 @@ def validate_structural(stage):
                 material = stage.GetPrimAtPath(binding[0]) if len(binding) == 1 else None
                 if not material:
                     _fail(region, "region:material", "inertia relief requires a material with density")
-                _number(material, "material:density", positive=True)
+                _attribute_number(material, "material:density", positive=True)
 
 
 def contact_areal_resistance(total_resistance, primary_area):
@@ -269,7 +270,7 @@ def validate_contact_resistance(stage):
             if all(_value(prim, name) is None for name in (basis_name, *names.values())):
                 continue
             basis = _token(prim, basis_name, tuple(names))
-            _number(prim, names[basis], positive=True)
+            _attribute_number(prim, names[basis], positive=True)
             other = names["total_uniform" if basis == "areal" else "areal"]
             if _value(prim, other) is not None:
                 _fail(prim, other, "incompatible with the selected resistance basis")
@@ -355,8 +356,8 @@ def validate_boundary_laws(stage):
                     if _value(prim, name) is not None:
                         _fail(prim, name, f"requires boundary:kind {expected}")
         if _value(prim, impedance) is not None:
-            _number(prim, impedance)
-            _number(prim, "boundary:specificAcousticImpedance")
+            _attribute_number(prim, impedance)
+            _attribute_number(prim, "boundary:specificAcousticImpedance")
         if kind not in ("prescribed_acoustic_pressure", "electrode_kinetics"):
             continue
         fields = _targets(prim, "boundary:field")
@@ -383,8 +384,8 @@ def validate_boundary_laws(stage):
                                 or _value(face, "support:dimension") not in (None, 2) for face in faces):
                 _fail(prim, "boundary:supports", "requires existing support faces")
         if kind == "prescribed_acoustic_pressure":
-            _number(prim, pressure[0], nonnegative=True)
-            _number(prim, pressure[1])
+            _attribute_number(prim, pressure[0], nonnegative=True)
+            _attribute_number(prim, pressure[1])
             applicable = [study for study in studies if not _targets(study, "study:fields")
                           or set(fields).intersection(_targets(study, "study:fields"))]
             if not applicable:
@@ -400,20 +401,20 @@ def validate_boundary_laws(stage):
                     _fail(prim, name, "incompatible with the selected electrode law")
             if is_tafel:
                 for name in tafel:
-                    _number(prim, name, positive=True)
+                    _attribute_number(prim, name, positive=True)
             else:
-                _number(prim, linear[0], nonnegative=True)
-                _number(prim, linear[1], positive=True)
-            _number(prim, equilibrium)
+                _attribute_number(prim, linear[0], nonnegative=True)
+                _attribute_number(prim, linear[1], positive=True)
+            _attribute_number(prim, equilibrium)
             potential, current = "boundary:electricPotential", "boundary:current"
             has_potential = _value(prim, potential) is not None
             has_current = _value(prim, current) is not None
             if has_potential == has_current:
                 _fail(prim, f"{potential}/{current}", "requires exactly one excitation")
             if has_potential:
-                _number(prim, potential)
+                _attribute_number(prim, potential)
             else:
-                value = _number(prim, current)
+                value = _attribute_number(prim, current)
                 if value == 0 or (value > 0) != law.endswith("_anodic"):
                     _fail(prim, current, "current sign must match the Tafel branch")
 
@@ -493,7 +494,7 @@ def _validate_total_heat(stage):
     for prim in stage.Traverse():
         if _value(prim, power) is None:
             continue
-        _number(prim, power)
+        _attribute_number(prim, power)
         if _value(prim, density) is not None:
             _fail(prim, density, "incompatible with distributedSource:totalHeatPower")
         fields = _require_fields(stage, prim, "source:field", FORMULATIONS_BY_PHYSICS["heat transfer"])
@@ -503,7 +504,7 @@ def _validate_total_heat(stage):
         for field in fields:
             space = _model_space(field)
             if _value(space, "space:kind") == "planar":
-                _number(space, "space:thickness", positive=True)
+                _attribute_number(space, "space:thickness", positive=True)
 
 
 def _validate_electromagnetic_laws(stage):
@@ -515,11 +516,11 @@ def _validate_electromagnetic_laws(stage):
     for prim in prims:
         density = "distributedSource:volumeChargeDensity"
         if _value(prim, density) is not None:
-            _number(prim, density)
+            _attribute_number(prim, density)
             _require_fields(stage, prim, "source:field", FORMULATIONS_BY_PHYSICS["electrostatics"])
         charge = "boundary:pointCharge"
         if _value(prim, "boundary:kind") == "point_charge":
-            _number(prim, charge)
+            _attribute_number(prim, charge)
             fields = _require_fields(stage, prim, "boundary:field", FORMULATIONS_BY_PHYSICS["electrostatics"])
             if prim.GetPath() in defaults:
                 _fail(prim, "boundary:kind", "point charge cannot be a default boundary")
@@ -651,7 +652,7 @@ def _validate_turbulence_bh_and_point_load(stage):
             if kind == "axisymmetric":
                 _fail(prim, "space:kind", "point load is undefined in axisymmetric space")
             if kind == "planar":
-                _number(space, "space:thickness", positive=True)
+                _attribute_number(space, "space:thickness", positive=True)
 
 
 _FILM_REL = "boundary:heatTransferCoefficientTable"
@@ -707,7 +708,7 @@ def _validate_film_laws(stage):
             continue
         _require_fields(stage, prim, "boundary:field", FORMULATIONS_BY_PHYSICS["heat transfer"])
         if not targets:
-            _number(prim, scalar_name, nonnegative=True)
+            _attribute_number(prim, scalar_name, nonnegative=True)
             continue
         if _value(prim, scalar_name) is not None:
             _fail(prim, _FILM_REL, f"incompatible with {scalar_name}")

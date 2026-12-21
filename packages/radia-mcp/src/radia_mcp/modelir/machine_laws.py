@@ -5,7 +5,7 @@ from math import atan2, cos, hypot, isfinite, pi, remainder, sin
 
 from pxr import Gf
 
-from .laws import _fail, _number, _targets, _token, _value, _vector
+from .laws import _fail, _attribute_number, _targets, _token, _value, _vector
 
 
 def evaluate_time_function(t, *, kind="table", times=None, multipliers=None,
@@ -59,9 +59,9 @@ def _validate_time_function(prim, *, allow_empty=False):
         _token(prim, name, ("table", "cosine", "sine"))
     if kind in ("cosine", "sine"):
         _forbid(prim, table_fields)
-        _number(prim, trig_fields[0], positive=True)
+        _attribute_number(prim, trig_fields[0], positive=True)
         if _value(prim, trig_fields[1]) is not None:
-            _number(prim, trig_fields[1])
+            _attribute_number(prim, trig_fields[1])
         return
     _forbid(prim, trig_fields)
     times, values = (_value(prim, name) for name in table_fields[:2])
@@ -73,7 +73,7 @@ def _validate_time_function(prim, *, allow_empty=False):
         _fail(prim, table_fields[1], "requires one finite multiplier per time")
     if _value(prim, "function:period") is None:
         return
-    period = _number(prim, "function:period", positive=True)
+    period = _attribute_number(prim, "function:period", positive=True)
     _forbid(prim, ("function:extrapolation",))
     span = times[-1] - times[0]
     if span > period:
@@ -92,7 +92,7 @@ def _winding_counts(prim):
     series, parallel = (_value(prim, name) for name in names)
     if series is None and parallel is None:
         return None
-    return tuple(int(_number(prim, name, positive=True)) for name in names)
+    return tuple(int(_attribute_number(prim, name, positive=True)) for name in names)
 
 
 def _validate_winding(prim):
@@ -103,7 +103,7 @@ def _validate_winding(prim):
     _winding_counts(prim)
     resistance = _value(prim, "winding:resistance")
     if resistance is not None:
-        _number(prim, "winding:resistance", nonnegative=True)
+        _attribute_number(prim, "winding:resistance", nonnegative=True)
     if resistance is not None or _value(prim, "winding:resistanceBasis") is not None:
         _token(prim, "winding:resistanceBasis", ("drawn_section", "assembled_winding"))
 
@@ -115,7 +115,7 @@ def _validate_circuit(stage, prim):
         name = amplitudes[0]
         if len(amplitudes) > 1 or any(_targets(prim, rel) for rel in ("circuit:voltage", "circuit:source")):
             _fail(prim, name, "requires exactly one source description")
-        _number(prim, name)
+        _attribute_number(prim, name)
         kind = _value(prim, "circuit:kind")
         forbidden = ("resistor", "inductor", "capacitor", "winding")
         if kind in forbidden or (kind, name) in (("voltage_source", current), ("current_source", voltage)):
@@ -123,9 +123,9 @@ def _validate_circuit(stage, prim):
     elif _targets(prim, "circuit:timeFunction"):
         _fail(prim, "circuit:timeFunction", "requires one source amplitude")
     if _value(prim, "circuit:capacitance") is not None:
-        _number(prim, "circuit:capacitance", positive=True)
+        _attribute_number(prim, "circuit:capacitance", positive=True)
     if _value(prim, "circuit:initialVoltage") is not None:
-        _number(prim, "circuit:initialVoltage")
+        _attribute_number(prim, "circuit:initialVoltage")
     for name, api in (("circuit:timeFunction", "TimeFunctionAPI"), ("circuit:winding", "WindingAPI")):
         targets = _targets(prim, name)
         if targets and (len(targets) != 1 or not targets[0].IsPrimPath()
@@ -154,7 +154,7 @@ def linear_lamination_response(field_tangent, flux_normal, relative_permeability
 def _validate_lamination(prim):
     factor = _value(prim, "region:laminationFactor")
     normal = _value(prim, "region:laminationNormal")
-    if factor is not None and _number(prim, "region:laminationFactor", positive=True) > 1:
+    if factor is not None and _attribute_number(prim, "region:laminationFactor", positive=True) > 1:
         _fail(prim, "region:laminationFactor", "cannot exceed one")
     if (normal is not None or (factor is not None and factor < 1)) and not _vector(normal, unit=True):
         _fail(prim, "region:laminationNormal", "requires a unit vector")
@@ -168,7 +168,7 @@ def _validate_rotor_angle(prim, space, frames):
     for name, axis in zip(names, (rotor, stator)):
         if not _vector(axis, unit=True):
             _fail(prim, name, "requires a unit vector")
-    _number(prim, names[2])
+    _attribute_number(prim, names[2])
     rotating = set(_targets(prim, "motor:rotatingRegions"))
     axes = [axis for frame in frames if rotating.intersection(_targets(frame, "frame:regions"))
             if (axis := _value(frame, "frame:angularVelocity")) is not None and hypot(*axis) > 0]
@@ -188,10 +188,10 @@ def _validate_rotor_angle(prim, space, frames):
 
 def _validate_motor(stage, prim, space, frames):
     if _value(prim, "motor:polePairCount") is not None:
-        _number(prim, "motor:polePairCount", positive=True)
+        _attribute_number(prim, "motor:polePairCount", positive=True)
     sectors = 1
     if _value(prim, "motor:sectorAngle") is not None:
-        ratio = 2 * pi / _number(prim, "motor:sectorAngle", positive=True)
+        ratio = 2 * pi / _attribute_number(prim, "motor:sectorAngle", positive=True)
         sectors = round(ratio) if isfinite(ratio) else 0
         if sectors < 1 or abs(ratio - sectors) > 1e-9 * sectors:
             _fail(prim, "motor:sectorAngle", "must tile a full revolution")
@@ -276,7 +276,7 @@ def validate_machine_laws(stage):
         if "WindingAPI" in schemas:
             _validate_winding(prim)
             if _value(prim, "winding:drawnGroupCount") is not None:
-                _number(prim, "winding:drawnGroupCount", positive=True)
+                _attribute_number(prim, "winding:drawnGroupCount", positive=True)
         if "CircuitBranchAPI" in schemas:
             _validate_circuit(stage, prim)
         if "TimeFunctionAPI" in schemas:
