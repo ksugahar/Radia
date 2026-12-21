@@ -395,6 +395,19 @@ The total refers to the modelled supports, without a symmetry factor. The
 volume is the revolved one in an axisymmetric model, and a planar model needs
 a positive `space:thickness`. A time function multiplies the power.
 
+## Linear film convection
+
+The linear_film law for a thermal field gives outward heat flux
+q = h (T − ambientTemperature), where T is surface temperature.
+The coefficient h may be scalar or reference one PropertyTableAPI via
+boundary:heatTransferCoefficientTable. A table requires strictly increasing
+temperatures in K, nonnegative coefficients in W/(m² K) and
+table:temperatureMeaning set to surface. Author either a scalar or a table.
+Table interpolation and lower and
+upper end rules use the existing table properties. An omitted end rule
+refuses evaluation beyond that end. When h is authored and the
+model is omitted, the same linear film law applies.
+
 ## Electrostatic charges and applied magnetic fields
 
 Uniform region charge enters the electrostatic equation as div D = rho.
@@ -467,7 +480,40 @@ For steady one-dimensional transport with endpoint values c0 and cL,
 Pe = vL/D and c(x) = c0 + (cL - c0) expm1(Pe x/L)/expm1(Pe).
 At Pe = 0 the profile is linear.
 
+## Structural load stages
+
+Each optional study:loadStepTimes entry is the end time in seconds of one
+stage. Times start above zero, increase strictly and match study:loadStepCount.
+A study without times has ordered stages and no time. A reader never invents
+stage times.
+
+A structural boundary may author one boundary:stageActivation value per stage
+of every study containing its elastic or piezoelectric field. When omitted,
+all stages are active. Changes ramp linearly in time or subdivision from the
+previous stage's end state, with zero as the initial value.
+
+| Activation | Loads | Prescribed displacements |
+|---|---|---|
+| active | Ramps to the authored value at stage end | Ramps to the authored value at stage end |
+| zero | Ramps to zero at stage end | Ramps to zero and remains imposed |
+| released | Jumps to zero at the first subdivision | Is free from the first subdivision |
+
+Switching a load off normally ramps it (zero). Switching a prescribed
+displacement off normally removes it (released).
+A load can become active again by ramping from zero. An active displacement
+immediately following release is undefined and rejected. A staged activation
+array cannot be combined with boundary:timeFunction.
+
 ## Time functions
+
+The function:abscissa token defaults to time. With load_stage, a table holds
+dimensionless positions in function:times. Position 0 starts the first stage
+and integer k ends stage k. Interpolation is linear between positions.
+The first position must be nonnegative. Trigonometric functions and periods
+are forbidden on this axis. A boundary targeting the function needs a study
+for its field with a load-stage count. The last position must reach the count
+unless function:extrapolation is authored.
+
 
 A table has increasing times, dimensionless multipliers and optional periodic closure.
 A periodic table repeats starting at its first time and closes linearly when its

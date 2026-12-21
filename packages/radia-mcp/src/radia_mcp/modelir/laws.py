@@ -435,6 +435,10 @@ def validate_laws(stage):
     from .machine_laws import validate_machine_laws
 
     validate_machine_laws(stage)
+    from .stage_laws import validate_stage_laws
+
+    validate_stage_laws(stage)
+    _validate_film_laws(stage)
 
 
 _EPSILON_0 = 8.8541878128e-12
@@ -648,3 +652,75 @@ def _validate_turbulence_bh_and_point_load(stage):
                 _fail(prim, "space:kind", "point load is undefined in axisymmetric space")
             if kind == "planar":
                 _number(space, "space:thickness", positive=True)
+
+
+_FILM_REL = "boundary:heatTransferCoefficientTable"
+
+
+def _check_film_rows(temperatures, coefficients):
+    if (not len(temperatures) or not all(map(isfinite, temperatures))
+            or any(a >= b for a, b in zip(temperatures, temperatures[1:]))):
+        raise ValueError("requires finite strictly increasing temperatures")
+    if len(coefficients) != len(temperatures) or any(not isfinite(h) or h < 0 for h in coefficients):
+        raise ValueError("requires one finite nonnegative film coefficient per temperature")
+
+
+def evaluate_film_heat_flux(temperature, ambient_temperature, temperatures, coefficients, *,
+                            interpolation="linear", lower_extrapolation=None,
+                            upper_extrapolation=None):
+    """Return outward film heat flux in W/m^2 from a surface-temperature table."""
+    _check_film_rows(temperatures, coefficients)
+    if not all(map(isfinite, (temperature, ambient_temperature))):
+        raise ValueError("requires finite surface and ambient temperatures")
+    if temperatures[0] <= temperature <= temperatures[-1]:
+        if interpolation == "linear":
+            h = _linear_table_value(temperatures, coefficients, temperature)
+        elif interpolation == "cubic_bspline_control_points":
+            h = evaluate_bspline_table(temperatures, coefficients, temperature)
+        else:
+            raise ValueError("unsupported film table interpolation")
+    else:
+        lower = temperature < temperatures[0]
+        rule = lower_extrapolation if lower else upper_extrapolation
+        end, neighbor = (0, 1) if lower else (-1, -2)
+        h = coefficients[end]
+        if rule == "linear_last_two_rows" and len(temperatures) >= 2:
+            slope = (h - coefficients[neighbor]) / (temperatures[end] - temperatures[neighbor])
+            h += slope * (temperature - temperatures[end])
+        elif rule != "constant":
+            raise ValueError("film table evaluation outside its rows is unavailable")
+    return h * (temperature - ambient_temperature)
+
+
+def _validate_film_laws(stage):
+    from .usd_io import _stage_version
+
+    version = _stage_version(stage, optional=True)
+    if version is not None and version < (1, 1, 0):
+        return
+    scalar_name = "boundary:heatTransferCoefficient"
+    model_name = "boundary:convectionModel"
+    for prim in stage.Traverse():
+        targets = _targets(prim, _FILM_REL)
+        model = _value(prim, model_name)
+        if not targets and model != "linear_film":
+            continue
+        _require_fields(stage, prim, "boundary:field", FORMULATIONS_BY_PHYSICS["heat transfer"])
+        if not targets:
+            _number(prim, scalar_name, nonnegative=True)
+            continue
+        if _value(prim, scalar_name) is not None:
+            _fail(prim, _FILM_REL, f"incompatible with {scalar_name}")
+        if model not in (None, "linear_film"):
+            _fail(prim, model_name, "film table requires linear_film or an omitted model")
+        table = _prim(stage, targets[0]) if len(targets) == 1 else None
+        if not table or not table.HasAPI("PropertyTableAPI"):
+            _fail(prim, _FILM_REL, "requires one PropertyTableAPI target")
+        _token(table, "table:independentQuantity", ("temperature",))
+        _token(table, "table:independentUnit", ("K",))
+        _token(table, "table:dependentUnit", ("W/(m^2*K)",))
+        _token(table, "table:temperatureMeaning", ("surface",))
+        try:
+            _check_film_rows(_value(table, "table:inputs") or (), _value(table, "table:values") or ())
+        except ValueError as error:
+            _fail(table, "table:inputs/table:values", str(error))

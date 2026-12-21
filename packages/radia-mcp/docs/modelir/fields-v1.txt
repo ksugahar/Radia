@@ -200,6 +200,8 @@ BoundaryConditionAPI.boundary:specificAcousticImpedance
 BoundaryConditionAPI.boundary:pressure
 BoundaryConditionAPI.boundary:pointLoad
 BoundaryConditionAPI.boundary:pointLoadBasis
+BoundaryConditionAPI.boundary:stageActivation
+BoundaryConditionAPI.boundary:heatTransferCoefficientTable
 BoundaryConditionAPI.boundary:timeFunction
 BoundaryConditionAPI.boundary:inletNormalSpeed
 BoundaryConditionAPI.boundary:inletTurbulentKineticEnergyMode
@@ -246,6 +248,7 @@ StudyAPI.study:rayleighMassCoefficient
 StudyAPI.study:rayleighStiffnessCoefficient
 StudyAPI.study:timeStepPolicy
 StudyAPI.study:loadStepCount
+StudyAPI.study:loadStepTimes
 StudyAPI.study:loadStepDivisions
 StudyAPI.study:loadStepTemperatures
 StudyAPI.study:nonlinearMaxIterations
@@ -302,6 +305,7 @@ ModelSpaceAPI.space:axisOrigin
 ModelSpaceAPI.space:axisDirection
 PropertyTableAPI.table:lowerExtrapolation
 PropertyTableAPI.table:upperExtrapolation
+PropertyTableAPI.table:temperatureMeaning
 PropertyTableAPI.table:independentQuantity
 PropertyTableAPI.table:independentUnit
 PropertyTableAPI.table:dependentUnit
@@ -317,6 +321,7 @@ InitialConditionAPI.initial:temperature
 InitialConditionAPI.initial:displacement
 InitialConditionAPI.initial:velocity
 InitialConditionAPI.initial:electricPotential
+TimeFunctionAPI.function:abscissa
 TimeFunctionAPI.function:kind
 TimeFunctionAPI.function:period
 TimeFunctionAPI.function:frequency

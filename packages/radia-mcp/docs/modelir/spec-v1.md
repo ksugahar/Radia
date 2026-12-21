@@ -395,6 +395,19 @@ The total refers to the modelled supports, without a symmetry factor. The
 volume is the revolved one in an axisymmetric model, and a planar model needs
 a positive `space:thickness`. A time function multiplies the power.
 
+## Linear film convection
+
+The linear_film law for a thermal field gives outward heat flux
+q = h (T − ambientTemperature), where T is surface temperature.
+The coefficient h may be scalar or reference one PropertyTableAPI via
+boundary:heatTransferCoefficientTable. A table requires strictly increasing
+temperatures in K, nonnegative coefficients in W/(m² K) and
+table:temperatureMeaning set to surface. Author either a scalar or a table.
+Table interpolation and lower and
+upper end rules use the existing table properties. An omitted end rule
+refuses evaluation beyond that end. When h is authored and the
+model is omitted, the same linear film law applies.
+
 ## Electrostatic charges and applied magnetic fields
 
 Uniform region charge enters the electrostatic equation as div D = rho.
@@ -467,7 +480,40 @@ For steady one-dimensional transport with endpoint values c0 and cL,
 Pe = vL/D and c(x) = c0 + (cL - c0) expm1(Pe x/L)/expm1(Pe).
 At Pe = 0 the profile is linear.
 
+## Structural load stages
+
+Each optional study:loadStepTimes entry is the end time in seconds of one
+stage. Times start above zero, increase strictly and match study:loadStepCount.
+A study without times has ordered stages and no time. A reader never invents
+stage times.
+
+A structural boundary may author one boundary:stageActivation value per stage
+of every study containing its elastic or piezoelectric field. When omitted,
+all stages are active. Changes ramp linearly in time or subdivision from the
+previous stage's end state, with zero as the initial value.
+
+| Activation | Loads | Prescribed displacements |
+|---|---|---|
+| active | Ramps to the authored value at stage end | Ramps to the authored value at stage end |
+| zero | Ramps to zero at stage end | Ramps to zero and remains imposed |
+| released | Jumps to zero at the first subdivision | Is free from the first subdivision |
+
+Switching a load off normally ramps it (zero). Switching a prescribed
+displacement off normally removes it (released).
+A load can become active again by ramping from zero. An active displacement
+immediately following release is undefined and rejected. A staged activation
+array cannot be combined with boundary:timeFunction.
+
 ## Time functions
+
+The function:abscissa token defaults to time. With load_stage, a table holds
+dimensionless positions in function:times. Position 0 starts the first stage
+and integer k ends stage k. Interpolation is linear between positions.
+The first position must be nonnegative. Trigonometric functions and periods
+are forbidden on this axis. A boundary targeting the function needs a study
+for its field with a load-stage count. The last position must reach the count
+unless function:extrapolation is authored.
+
 
 A table has increasing times, dimensionless multipliers and optional periodic closure.
 A periodic table repeats starting at its first time and closes linearly when its
@@ -808,7 +854,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:spatialValueTable` | relationship | — | Optional | — | — | USD target paths for spatial Value Table |
 | `boundary:spatialValueAxis` | double3 | — | Optional | — | — | Spatial value axis |
 | `boundary:spatialValueMultiplier` | double | — | Optional | — | — | Spatial value multiplier |
-| `boundary:convectionModel` | token | — | Optional | — | `natural_plate` | natural_plate gives the outward heat flux q = 2.51 * plateFactor * characteristicLength^(-1/4) * (T - ambientTemperature)^(5/4) for a plate in air, with q in W/m^2, length in m, temperatures in K and a dimensionless plateFactor. The constant 2.51 has the unit W/(m^1.75 K^1.25). The law is not defined below ambient temperature. |
+| `boundary:convectionModel` | token | — | Optional | — | `natural_plate`, `linear_film` | natural_plate gives the outward heat flux q = 2.51 * plateFactor * characteristicLength^(-1/4) * (T - ambientTemperature)^(5/4) for a plate in air, with q in W/m^2, length in m, temperatures in K and a dimensionless plateFactor. The constant 2.51 has the unit W/(m^1.75 K^1.25). The law is not defined below ambient temperature. |
 | `boundary:plateFactor` | double | — | Optional | — | — | Plate factor |
 | `boundary:characteristicLength` | double | m | Optional | — | — | Characteristic length |
 | `boundary:normalParticleVelocityMagnitude` | double | m/s | Optional | — | — | Normal particle velocity magnitude |
@@ -860,6 +906,8 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:pressure` | double | Pa | Optional | — | — | Mechanical scalar or spatialValueTable pressure p in Pa gives traction -p*n for outward unit normal n. Positive pressure acts inward. |
 | `boundary:pointLoad` | double3 | N | Required for point_load | — | — | Point load |
 | `boundary:pointLoadBasis` | token | — | Required for point_load | — | `per_point`, `total` | Point load basis |
+| `boundary:stageActivation` | token[] | — | Optional | — | `active`, `zero`, `released` | Boundary state at each load stage |
+| `boundary:heatTransferCoefficientTable` | relationship | — | Optional | — | — | Surface-temperature table of film coefficients |
 | `boundary:timeFunction` | relationship | — | Optional | — | — | USD target paths for time Function |
 | `boundary:inletNormalSpeed` | double | m/s | Optional | — | — | Inlet normal speed |
 | `boundary:inletTurbulentKineticEnergyMode` | token | — | Optional | — | `automatic` | Inlet turbulent kinetic energy mode |
@@ -921,6 +969,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `study:rayleighStiffnessCoefficient` | double | s | Optional | — | — | Rayleigh stiffness coefficient |
 | `study:timeStepPolicy` | token | — | Optional | — | `prescribed` | Time step policy |
 | `study:loadStepCount` | int | — | Optional | — | — | Load step count |
+| `study:loadStepTimes` | double[] | s | Optional | — | — | Optional end times of the ordered load stages |
 | `study:loadStepDivisions` | int[] | — | Optional | — | — | Load step divisions |
 | `study:loadStepTemperatures` | double[] | K | Optional | — | — | Load step temperatures |
 | `study:nonlinearMaxIterations` | int | — | Optional | — | — | Nonlinear max iterations |
@@ -992,6 +1041,7 @@ above and reads the typed OpenBoundaryAPI block.
 |---|---|---|---|---|---|---|
 | `table:lowerExtrapolation` | token | — | Optional | — | `constant`, `linear_last_two_rows`, `reject` | Lower extrapolation |
 | `table:upperExtrapolation` | token | — | Optional | — | `constant`, `linear_last_two_rows`, `reject` | Upper extrapolation |
+| `table:temperatureMeaning` | token | — | Required for a film coefficient table | — | `surface` | Temperature meaning |
 | `table:independentQuantity` | token | — | Optional | — | — | Independent quantity |
 | `table:independentUnit` | token | — | Optional | — | — | Independent unit |
 | `table:dependentUnit` | token | — | Optional | — | — | Dependent unit |
@@ -1017,11 +1067,12 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `function:abscissa` | token | — | Optional | — | `time`, `load_stage` | Time (default) or dimensionless load-stage position |
 | `function:kind` | token | — | Optional | — | `table`, `cosine`, `sine` | Kind |
 | `function:period` | double | s | Optional | — | — | Period |
 | `function:frequency` | double | Hz | Optional | — | — | Frequency |
 | `function:phase` | double | rad | Optional | — | — | Phase |
-| `function:times` | double[] | s | Optional | — | — | Times |
+| `function:times` | double[] | s or 1 | Optional | — | — | Time samples or dimensionless positions, as defined by function:abscissa |
 | `function:multipliers` | double[] | 1 | Optional | — | — | Multipliers |
 | `function:interpolation` | token | — | Optional | — | — | Interpolation |
 | `function:extrapolation` | token | — | Optional | — | — | Extrapolation |

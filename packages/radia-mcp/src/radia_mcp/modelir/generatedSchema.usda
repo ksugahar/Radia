@@ -473,7 +473,7 @@ class "BoundaryConditionAPI"
     double boundary:spatialValueMultiplier
     token boundary:convectionModel (
         doc = "natural_plate gives the outward heat flux q = 2.51 * plateFactor * characteristicLength^(-1/4) * (T - ambientTemperature)^(5/4) for a plate in air, with q in W/m^2, length in m, temperatures in K and a dimensionless plateFactor. The constant 2.51 has the unit W/(m^1.75 K^1.25). The law is not defined below ambient temperature."
-        allowedTokens = ["natural_plate"]
+        allowedTokens = ["natural_plate", "linear_film"]
     )
     double boundary:plateFactor
     double boundary:characteristicLength (
@@ -637,6 +637,10 @@ class "BoundaryConditionAPI"
     token boundary:pointLoadBasis (
         allowedTokens = ["per_point", "total"]
     )
+    token[] boundary:stageActivation (
+        allowedTokens = ["active", "zero", "released"]
+    )
+    rel boundary:heatTransferCoefficientTable
     rel boundary:timeFunction
     double boundary:inletNormalSpeed (
         customData = {
@@ -761,6 +765,9 @@ class "StudyAPI"
     )
     token study:timeStepPolicy (allowedTokens = ["prescribed"])
     int study:loadStepCount
+    double[] study:loadStepTimes (
+        customData = { string unit = "s" }
+    )
     int[] study:loadStepDivisions
     double[] study:loadStepTemperatures (
         customData = {
@@ -897,6 +904,9 @@ class "PropertyTableAPI"
     token table:upperExtrapolation (
         allowedTokens = ["constant", "linear_last_two_rows", "reject"]
     )
+    token table:temperatureMeaning (
+        allowedTokens = ["surface"]
+    )
     token table:independentQuantity
     token table:independentUnit
     token table:dependentUnit
@@ -938,13 +948,16 @@ class "InitialConditionAPI"
 
 class "TimeFunctionAPI"
 {
+    token function:abscissa (
+        allowedTokens = ["time", "load_stage"]
+    )
     token function:kind (allowedTokens = ["table", "cosine", "sine"])
     double function:period (customData = { string unit = "s" })
     double function:frequency (customData = { string unit = "Hz" })
     double function:phase (customData = { string unit = "rad" })
     double[] function:times (
         customData = {
-            string unit = "s"
+            string unit = "s or 1"
         }
     )
     double[] function:multipliers (

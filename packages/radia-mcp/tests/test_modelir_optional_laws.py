@@ -8,7 +8,11 @@ pytest.importorskip("pxr")
 from pxr import Gf, Sdf, Usd
 
 from radia_mcp.modelir import usd_io
-from radia_mcp.modelir.laws import evaluate_bh_extrapolation, point_load_per_vertex, validate_laws
+from radia_mcp.modelir.laws import (
+    evaluate_bh_extrapolation, evaluate_film_heat_flux, point_load_per_vertex, validate_laws,
+)
+from radia_mcp.modelir.machine_laws import evaluate_time_function
+from radia_mcp.modelir.stage_laws import stage_load_factor
 from radia_mcp.modelir.names import require_known_names
 
 
@@ -125,5 +129,157 @@ def test_point_load_record(change, value, error):
     else:
         _set({"boundary": boundary, "support": support, "field": field,
               "space": space}[change.split(":")[0]], change, value)
+    with pytest.raises(ValueError, match=error):
+        validate_laws(stage)
+
+
+def _structural_stages():
+    stage = _stage()
+    field = _node(stage, "Elastic", "Field", field_formulation="elastic")
+    study = _node(stage, "Study", "Study", study_loadStepCount=4)
+    boundary = _node(stage, "Load", "BoundaryCondition", boundary_kind="mechanical_surface_load")
+    _link(study, "study:fields", field)
+    _link(boundary, "boundary:field", field)
+    return stage, field, study, boundary
+
+
+def test_stage_load_reference():
+    activation = ["active", "zero", "active", "released"]
+    for number, fraction, expected in [(1, .5, .5), (2, .5, .5), (2, 1, 0),
+                                       (3, .5, .5), (3, 1, 1), (4, .001, 0),
+                                       (4, .5, 0), (4, 1, 0), (4, 0, 1)]:
+        assert stage_load_factor(activation, number, fraction) == expected
+    assert stage_load_factor(["released", "active"], 2, .5) == .5
+    assert stage_load_factor(None, 1, .5) == .5
+    assert stage_load_factor(None, 2, .5) == 1
+
+
+@pytest.mark.parametrize("times,count", [
+    ([0, 1, 2, 3], 4), ([1, 2, 2, 4], 4), ([1, 3, 2, 4], 4),
+    ([1, 2, 3], 4), ([1, 2, 3, float("inf")], 4), ([1, 2, 3, 4], None), ([], 0),
+])
+def test_stage_times(times, count):
+    stage, _, study, _ = _structural_stages()
+    _round_trip(stage)
+    _set(study, "study:loadStepTimes", [1, 2, 3, 4])
+    _round_trip(stage)
+    _set(study, "study:loadStepTimes", times)
+    _set(study, "study:loadStepCount", count)
+    with pytest.raises(ValueError, match="study:loadStep"):
+        validate_laws(stage)
+
+
+@pytest.mark.parametrize("change,error", [
+    ("other state", "active, zero or released"), ("short array", "length"),
+    ("second study", "every applicable study"), ("fluid field", "boundary:field"),
+    ("time function", "incompatible"), ("released displacement", "cannot become active"),
+    ("no study", "every applicable study"),
+])
+def test_stage_activation_record(change, error):
+    stage, field, _, boundary = _structural_stages()
+    activation = "boundary:stageActivation"
+    _set(boundary, activation, ["active", "zero", "released", "active"])
+    _round_trip(stage)
+    if change == "other state":
+        _set(boundary, activation, ["active", "other", "released", "active"])
+    elif change == "short array":
+        _set(boundary, activation, ["active"])
+    elif change == "second study":
+        _node(stage, "Second", "Study", study_loadStepCount=3)
+    elif change == "fluid field":
+        _set(field, "field:formulation", "fluid")
+    elif change == "time function":
+        function = _node(stage, "Function", "TimeFunction", function_kind="table",
+                         function_times=[0, 1], function_multipliers=[0, 1])
+        _link(boundary, "boundary:timeFunction", function)
+    elif change == "released displacement":
+        _set(boundary, "boundary:kind", "fixed_displacement")
+    else:
+        stage.RemovePrim("/Model/Study")
+    with pytest.raises(ValueError, match=error):
+        validate_laws(stage)
+
+
+def test_load_stage_function_reference():
+    assert evaluate_time_function(2, times=[0, 1, 3], multipliers=[0, 1, .5]) == .75
+
+
+@pytest.mark.parametrize("name,value,error", [
+    ("function:kind", "cosine", "requires a table"),
+    ("function:kind", "sine", "requires a table"),
+    ("function:period", 5.0, "function:period"),
+    ("function:times", [-1, 1, 3], "zero or later"),
+    ("function:times", [0, 1, 2], "must reach"),
+    ("function:interpolation", "other", "linear interpolation"),
+    ("function:abscissa", "other", "function:abscissa"),
+    ("study:loadStepCount", None, "applicable study"),
+])
+def test_load_stage_function_record(name, value, error):
+    stage, _, study, boundary = _structural_stages()
+    _set(study, "study:loadStepCount", 3)
+    function = _node(stage, "Function", "TimeFunction", function_kind="table",
+                     function_abscissa="load_stage", function_times=[0, 1, 3],
+                     function_multipliers=[0, 1, .5])
+    _link(boundary, "boundary:timeFunction", function)
+    _round_trip(stage)
+    _set(function if name.startswith("function:") else study, name, value)
+    with pytest.raises(ValueError, match=error):
+        validate_laws(stage)
+    if error == "must reach":
+        _set(function, "function:extrapolation", "constant")
+        _round_trip(stage)
+
+
+def test_film_reference():
+    temperatures, coefficients = [300, 400], [5, 15]
+    assert evaluate_film_heat_flux(350, 300, temperatures, coefficients) == 500
+    for temperature in (290, 410):
+        with pytest.raises(ValueError, match="outside its rows"):
+            evaluate_film_heat_flux(temperature, 300, temperatures, coefficients)
+    assert evaluate_film_heat_flux(290, 300, temperatures, coefficients,
+                                   lower_extrapolation="constant") == -50
+    assert evaluate_film_heat_flux(410, 300, temperatures, coefficients,
+                                   upper_extrapolation="linear_last_two_rows") == 1760
+
+
+@pytest.mark.parametrize("name,value,error", [
+    ("boundary:heatTransferCoefficient", 5.0, "incompatible"),
+    ("boundary:convectionModel", "natural_plate", "convectionModel"),
+    ("field:formulation", "fluid", "boundary:field"),
+    ("table:temperatureMeaning", None, "temperatureMeaning"),
+    ("table:temperatureMeaning", "ambient", "temperatureMeaning"),
+    ("table:independentQuantity", "pressure", "independentQuantity"),
+    ("table:independentUnit", "degC", "independentUnit"),
+    ("table:dependentUnit", "W", "dependentUnit"),
+    ("table:inputs", [400, 300], "strictly increasing"),
+    ("table:values", [5, -15], "nonnegative"),
+    ("table:values", [5], "nonnegative"),
+    ("targets", 2, "one PropertyTableAPI"),
+    ("targets", 1, "one PropertyTableAPI"),
+])
+def test_film_record(name, value, error):
+    stage = _stage()
+    field = _node(stage, "Thermal", "Field", field_formulation="thermal")
+    boundary = _node(stage, "Film", "BoundaryCondition", boundary_kind="convection",
+                     boundary_convectionModel="linear_film", boundary_ambientTemperature=300.0)
+    table = _node(stage, "Table", "PropertyTable", table_independentQuantity="temperature",
+                  table_independentUnit="K", table_dependentUnit="W/(m^2*K)",
+                  table_temperatureMeaning="surface", table_inputs=[300, 400],
+                  table_values=[5, 15], table_interpolation="linear")
+    rel = "boundary:heatTransferCoefficientTable"
+    _link(boundary, "boundary:field", field)
+    _link(boundary, rel, table)
+    _round_trip(stage)
+    _set(boundary, "boundary:convectionModel", None)
+    _round_trip(stage)
+    _link(boundary, rel)
+    _set(boundary, "boundary:heatTransferCoefficient", 5.0)
+    _round_trip(stage)
+    _set(boundary, "boundary:heatTransferCoefficient", None)
+    _link(boundary, rel, table)
+    if name == "targets":
+        _link(boundary, rel, *((table, field) if value == 2 else (field,)))
+    else:
+        _set({"boundary": boundary, "field": field, "table": table}[name.split(":")[0]], name, value)
     with pytest.raises(ValueError, match=error):
         validate_laws(stage)

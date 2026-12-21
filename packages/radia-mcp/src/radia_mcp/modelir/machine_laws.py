@@ -42,6 +42,17 @@ def _validate_time_function(prim, *, allow_empty=False):
     table_fields = ("function:times", "function:multipliers", "function:period",
                     "function:interpolation", "function:extrapolation")
     trig_fields = ("function:frequency", "function:phase")
+    abscissa = _value(prim, "function:abscissa")
+    if abscissa is not None:
+        _token(prim, "function:abscissa", ("time", "load_stage"))
+    if abscissa == "load_stage":
+        if kind not in (None, "table"):
+            _fail(prim, name, "load_stage requires a table")
+        _forbid(prim, ("function:period",))
+        interpolation = _value(prim, "function:interpolation")
+        if interpolation not in (None, "linear"):
+            _fail(prim, "function:interpolation", "load_stage requires linear interpolation")
+        allow_empty = False
     if allow_empty and kind is None and all(_value(prim, name) is None for name in table_fields + trig_fields):
         return
     if kind is not None:
@@ -56,6 +67,8 @@ def _validate_time_function(prim, *, allow_empty=False):
     times, values = (_value(prim, name) for name in table_fields[:2])
     if not times or not all(map(isfinite, times)) or any(a >= b for a, b in zip(times, times[1:])):
         _fail(prim, table_fields[0], "requires finite strictly increasing times")
+    if abscissa == "load_stage" and times[0] < 0:
+        _fail(prim, table_fields[0], "load_stage positions must start at zero or later")
     if values is None or len(values) != len(times) or not all(map(isfinite, values)):
         _fail(prim, table_fields[1], "requires one finite multiplier per time")
     if _value(prim, "function:period") is None:
