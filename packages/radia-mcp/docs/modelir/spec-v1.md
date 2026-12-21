@@ -216,14 +216,7 @@ The reader is responsible for checking each whole face.
 faces. Choose one treatment for each outer boundary.
 
 
-## Imported study results
-
-Apply `ImportedStateAPI` to a separate prim for each imported state. Link its
-receiving study and choose exactly one source, a values asset or another study
-in the same stage. Only transient source studies require a physical source
-time in seconds. Eigenfrequency and buckling results have undefined amplitudes.
-Self-dependencies and study cycles are invalid. Heating from a harmonic study
-is time averaged.
+## Phase and amplitude of frequency sources
 
 In the Python record, `Source.phase_rad` sets the phase in radians of the real
 excitation `I(t) = Ipeak cos(2 pi f t + phase_rad)`, with `f = Study.frequency`.
@@ -237,6 +230,15 @@ The corresponding typed fields are `coil:phase` and `study:phasorAmplitude`.
 Use `study:phasorTimeConvention` only when storing complex data. The peak phasor
 is `Ipeak exp(+j phase_rad)` under `exp(+jwt)` and its conjugate under
 `exp(-jwt)`. Published token fields remain open to legacy spellings.
+
+## Imported study results
+
+Apply `ImportedStateAPI` to a separate prim for each imported state. Link its
+receiving study and choose exactly one source, a values asset or another study
+in the same stage. Only transient source studies require a physical source
+time in seconds. Eigenfrequency and buckling results have undefined amplitudes.
+Self-dependencies and study cycles are invalid. Heating from a harmonic study
+is time averaged. Quantities with phase are outside this version.
 
 | Quantity | Role | Targets | Values location | Components and SI unit |
 |---|---|---|---|---|
