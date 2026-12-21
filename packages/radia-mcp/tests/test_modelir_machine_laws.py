@@ -73,3 +73,42 @@ def test_time_function_rejections(machine, updates, error):
         validate_laws(stage)
     stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.0.0")
     validate_laws(stage)
+
+def test_winding_resistance_scaling():
+    from radia_mcp.modelir.machine_laws import assembled_winding_resistance
+
+    assert assembled_winding_resistance(.2, 4, 2) == pytest.approx(.4)
+
+
+def test_circuit_winding_and_capacitor(machine):
+    stage, make = machine
+    winding = make("Winding", "Winding", winding_seriesCount=4, winding_parallelCount=2,
+                   winding_resistance=.2, winding_resistanceBasis="drawn_section")
+    source = make("Coil", "Coil")
+    winding.GetRelationship("winding:sources").SetTargets([source.GetPath()])
+    winding.GetAttribute("winding:signs").Set([-1])
+    branch = make("Branch", "CircuitBranch", circuit_capacitance=.2, circuit_initialVoltage=-3)
+    time = make("Time", "TimeFunction", function_kind="cosine", function_frequency=50)
+    branch.GetRelationship("circuit:timeFunction").SetTargets([time.GetPath()])
+    branch.GetRelationship("circuit:winding").SetTargets([winding.GetPath()])
+    require_known_names(stage)
+    validate_laws(stage)
+    branch.GetRelationship("circuit:winding").SetTargets([time.GetPath()])
+    with pytest.raises(ValueError, match="WindingAPI"):
+        validate_laws(stage)
+
+
+@pytest.mark.parametrize("api, fields, error", [
+    ("Winding", {"winding_signs": [0]}, "one"),
+    ("Winding", {"winding_seriesCount": 2}, "parallelCount"),
+    ("Winding", {"winding_seriesCount": -2, "winding_parallelCount": 1}, "positive"),
+    ("Winding", {"winding_resistance": -1}, "nonnegative"),
+    ("Winding", {"winding_resistance": 1}, "resistanceBasis"),
+    ("CircuitBranch", {"circuit_capacitance": 0}, "positive"),
+    ("CircuitBranch", {"circuit_initialVoltage": float("inf")}, "finite"),
+])
+def test_winding_circuit_rejections(machine, api, fields, error):
+    stage, make = machine
+    make("Invalid", api, **fields)
+    with pytest.raises(ValueError, match=error):
+        validate_laws(stage)

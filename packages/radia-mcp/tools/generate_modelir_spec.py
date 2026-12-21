@@ -12,6 +12,15 @@ DOCS = PACKAGE / "docs/modelir"
 
 # Explanations for fields whose wire names leave the convention ambiguous.
 MEANINGS = {
+    "circuit:kind": "Source model element classification",
+    "circuit:region": "Physical region associated with the branch",
+    "circuit:source": "Excitation source associated with the branch",
+    "circuit:voltage": "Branch voltage description",
+    "circuit:timeFunction": "Time function multiplying the source amplitude",
+    "circuit:winding": "Winding connected in this branch",
+    "winding:sources": "Ordered coil sources carrying the series group current",
+    "winding:signs": "Flux linkage signs in source order, defaulting to +1",
+
     "model:annotationPrefixes": "Optional annotation namespace prefixes declared on the default prim.",
     "physical:quantity": "Identifier of the represented physical observable",
     "physical:unit": "Unit of the associated scalar observation",

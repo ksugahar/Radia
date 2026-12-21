@@ -392,6 +392,10 @@ MotorAPI.motor:phaseCount
 MotorAPI.motor:Ld
 MotorAPI.motor:Lq
 MotorAPI.motor:lambdaPM
+CircuitBranchAPI.circuit:capacitance
+CircuitBranchAPI.circuit:initialVoltage
+CircuitBranchAPI.circuit:timeFunction
+CircuitBranchAPI.circuit:winding
 CircuitBranchAPI.circuit:kind
 CircuitBranchAPI.circuit:positiveNode
 CircuitBranchAPI.circuit:negativeNode
@@ -400,6 +404,11 @@ CircuitBranchAPI.circuit:source
 CircuitBranchAPI.circuit:resistance
 CircuitBranchAPI.circuit:inductance
 CircuitBranchAPI.circuit:voltage
+WindingAPI.winding:signs
+WindingAPI.winding:seriesCount
+WindingAPI.winding:parallelCount
+WindingAPI.winding:resistance
+WindingAPI.winding:resistanceBasis
 WindingAPI.winding:phase
 WindingAPI.winding:sources
 WindingAPI.winding:terminals

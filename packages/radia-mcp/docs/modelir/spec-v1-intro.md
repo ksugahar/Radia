@@ -447,3 +447,24 @@ last sample precedes the end of the period. A sampled sine and an analytic sine
 are different laws. Analytic cosine and sine use frequency in Hz and phase in
 radians, with zero phase by default. The multiplied source amplitude is peak.
 Coil phase describes harmonic excitation and cannot accompany a time function.
+
+## Windings and circuits
+
+A coil region has `coil:turnCount` turns and carries `coil:current` per turn.
+`source:timeFunction` multiplies that peak current. Winding sources are ordered
+and carry the same series group current. Flux linkage is their signed sum,
+with every omitted sign taken as +1. Series and parallel counts describe
+the whole machine, including sector copies. Terminal current is group current
+times parallel count, and terminal voltage is group voltage times series count.
+Convert drawn-section resistance to assembled resistance by multiplying by
+series count and dividing by parallel count.
+
+The branch kind labels the element. The region links its physical region, the
+source links its excitation, and the voltage links its voltage description
+(a property table in the legacy record). A branch time function multiplies its
+source amplitude. A winding branch's resistance and inductance describe the
+complete branch as connected, including sector contributions. Positive current
+flows from the positive node through the element to the negative node. A
+capacitor obeys i = C dv/dt, with voltage measured positive node minus negative
+node and initial voltage zero when omitted. Describe three-phase excitation
+with three single sources.

@@ -448,6 +448,27 @@ are different laws. Analytic cosine and sine use frequency in Hz and phase in
 radians, with zero phase by default. The multiplied source amplitude is peak.
 Coil phase describes harmonic excitation and cannot accompany a time function.
 
+## Windings and circuits
+
+A coil region has `coil:turnCount` turns and carries `coil:current` per turn.
+`source:timeFunction` multiplies that peak current. Winding sources are ordered
+and carry the same series group current. Flux linkage is their signed sum,
+with every omitted sign taken as +1. Series and parallel counts describe
+the whole machine, including sector copies. Terminal current is group current
+times parallel count, and terminal voltage is group voltage times series count.
+Convert drawn-section resistance to assembled resistance by multiplying by
+series count and dividing by parallel count.
+
+The branch kind labels the element. The region links its physical region, the
+source links its excitation, and the voltage links its voltage description
+(a property table in the legacy record). A branch time function multiplies its
+source amplitude. A winding branch's resistance and inductance describe the
+complete branch as connected, including sector contributions. Positive current
+flows from the positive node through the element to the negative node. A
+capacitor obeys i = C dv/dt, with voltage measured positive node minus negative
+node and initial voltage zero when omitted. Describe three-phase excitation
+with three single sources.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -1044,21 +1065,30 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
-| `circuit:kind` | token | — | Optional | — | — | Kind |
+| `circuit:capacitance` | double | F | Optional | — | — | Capacitance |
+| `circuit:initialVoltage` | double | V | Optional | — | — | Initial voltage |
+| `circuit:timeFunction` | relationship | — | Optional | — | — | Time function multiplying the source amplitude |
+| `circuit:winding` | relationship | — | Optional | — | — | Winding connected in this branch |
+| `circuit:kind` | token | — | Optional | — | — | Source model element classification |
 | `circuit:positiveNode` | relationship | — | Optional | — | — | USD target paths for positive Node |
 | `circuit:negativeNode` | relationship | — | Optional | — | — | USD target paths for negative Node |
-| `circuit:region` | relationship | — | Optional | — | — | USD target paths for region |
-| `circuit:source` | relationship | — | Optional | — | — | USD target paths for source |
+| `circuit:region` | relationship | — | Optional | — | — | Physical region associated with the branch |
+| `circuit:source` | relationship | — | Optional | — | — | Excitation source associated with the branch |
 | `circuit:resistance` | double | — | Optional | — | — | Resistance |
 | `circuit:inductance` | double | — | Optional | — | — | Inductance |
-| `circuit:voltage` | relationship | — | Optional | — | — | USD target paths for voltage |
+| `circuit:voltage` | relationship | — | Optional | — | — | Branch voltage description |
 
 ### WindingAPI
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `winding:signs` | int[] | — | Optional | — | — | Flux linkage signs in source order, defaulting to +1 |
+| `winding:seriesCount` | int | — | Optional | — | — | Series count |
+| `winding:parallelCount` | int | — | Optional | — | — | Parallel count |
+| `winding:resistance` | double | ohm | Optional | — | — | Resistance |
+| `winding:resistanceBasis` | token | — | Optional | — | `drawn_section`, `assembled_winding` | Resistance basis |
 | `winding:phase` | string | — | Optional | — | — | Phase |
-| `winding:sources` | relationship | — | Optional | — | — | USD target paths for sources |
+| `winding:sources` | relationship | — | Optional | — | — | Ordered coil sources carrying the series group current |
 | `winding:terminals` | relationship | — | Optional | — | — | USD target paths for terminals |
 
 ### OpenBoundaryAPI

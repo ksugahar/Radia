@@ -67,6 +67,45 @@ def _validate_time_function(prim):
         _fail(prim, "function:multipliers", "full-period endpoints must agree")
 
 
+def assembled_winding_resistance(drawn_resistance, series_count, parallel_count):
+    """Convert drawn group resistance to the winding terminal resistance."""
+    return drawn_resistance * series_count / parallel_count
+
+
+def _winding_counts(prim):
+    names = ("winding:seriesCount", "winding:parallelCount")
+    series, parallel = (_value(prim, name) for name in names)
+    if series is None and parallel is None:
+        return None
+    return tuple(int(_number(prim, name, positive=True)) for name in names)
+
+
+def _validate_winding(prim):
+    signs = _value(prim, "winding:signs")
+    if signs is not None and (len(signs) != len(_targets(prim, "winding:sources"))
+                              or any(sign not in (-1, 1) for sign in signs)):
+        _fail(prim, "winding:signs", "requires one +1 or -1 per source")
+    _winding_counts(prim)
+    resistance = _value(prim, "winding:resistance")
+    if resistance is not None:
+        _number(prim, "winding:resistance", nonnegative=True)
+    if resistance is not None or _value(prim, "winding:resistanceBasis") is not None:
+        _token(prim, "winding:resistanceBasis", ("drawn_section", "assembled_winding"))
+
+
+def _validate_circuit(stage, prim):
+    if _value(prim, "circuit:capacitance") is not None:
+        _number(prim, "circuit:capacitance", positive=True)
+    if _value(prim, "circuit:initialVoltage") is not None:
+        _number(prim, "circuit:initialVoltage")
+    for name, api in (("circuit:timeFunction", "TimeFunctionAPI"), ("circuit:winding", "WindingAPI")):
+        targets = _targets(prim, name)
+        if targets and (len(targets) != 1 or not targets[0].IsPrimPath()
+                        or not stage.GetPrimAtPath(targets[0])
+                        or api not in stage.GetPrimAtPath(targets[0]).GetAppliedSchemas()):
+            _fail(prim, name, f"requires one {api} prim")
+
+
 def validate_machine_laws(stage):
     """Check ModelIR 1.1 machine descriptions."""
     from .usd_io import _stage_version
@@ -75,7 +114,12 @@ def validate_machine_laws(stage):
     if version is not None and version < (1, 1, 0):
         return
     for prim in stage.Traverse():
-        if "TimeFunctionAPI" in prim.GetAppliedSchemas():
+        schemas = prim.GetAppliedSchemas()
+        if "WindingAPI" in schemas:
+            _validate_winding(prim)
+        if "CircuitBranchAPI" in schemas:
+            _validate_circuit(stage, prim)
+        if "TimeFunctionAPI" in schemas:
             _validate_time_function(prim)
         if _value(prim, "coil:phase") is not None and _targets(prim, "source:timeFunction"):
             _fail(prim, "coil:phase", "harmonic phase cannot be combined with a time function")
