@@ -335,9 +335,8 @@ Author one resistance basis and its matching positive value for each active
 channel, with disjoint primary and secondary supports. Positive transfer
 points from primary to secondary. The potential or temperature difference
 divided by areal resistance gives pointwise current or heat flux density.
-Dividing by lumped resistance gives total current or heat rate over the pair.
-The specification leaves side averaging undefined. A reader needing averaged
-values for a non-equipotential or non-isothermal side must refuse the model.
+The `total_uniform` basis spreads the resistance over the primary support.
+For primary area S, use R_areal = R_total × S in the pointwise law.
 A layer of thickness t and conductivity k has areal resistance t/k.
 
 ## Acoustic boundaries and electrode kinetics
@@ -358,6 +357,18 @@ current enters the electrolyte. Divide a slope per decade by ln 10 to
 obtain b. Specify either the metal potential or the signed total current.
 Under current control, the metal potential is one unknown shared across the
 supports. A Tafel branch admits only nonzero current of the matching sign.
+
+For the decadic form η = a₁ + a₂ log₁₀(|j|/(1 A/m²)) on the anodic
+branch (use |η| on the cathodic branch), use b = a₂/ln(10) and
+j₀ = 10^(−a₁/a₂) A/m². This j₀ is the extrapolated current density at η = 0.
+
+The linear branches obey |η| = η₀ + R_c |j|. Both η and j have the sign
+of the branch. Supply a nonnegative overpotential offset η₀ and a positive
+areal resistance R_c for linear kinetics. Supply exchange current density
+and slope only for Tafel kinetics. Readers must refuse linear branch
+evaluation below the offset or with the opposite overpotential sign.
+Pressure requires existing support faces or an exclusive field default.
+Electrode kinetics requires existing electrode faces and cannot be a field default.
 
 ## Typed USD schema
 
@@ -540,9 +551,11 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:acousticPressureAmplitude` | double | Pa | Required for prescribed_acoustic_pressure | — | — | Acoustic pressure amplitude |
 | `boundary:acousticPressurePhase` | double | rad | Required for prescribed_acoustic_pressure | — | — | Acoustic pressure phase |
 | `boundary:specificAcousticImpedanceImaginary` | double | Pa s/m | Optional | — | — | Specific acoustic impedance imaginary |
-| `boundary:electrodeKineticsLaw` | token | — | Required for electrode_kinetics | — | `tafel_anodic`, `tafel_cathodic` | Electrode kinetics law |
-| `boundary:electrodeExchangeCurrentDensity` | double | A/m^2 | Required for electrode_kinetics | — | — | Electrode exchange current density |
-| `boundary:electrodeTafelSlope` | double | V | Required for electrode_kinetics | — | — | Electrode tafel slope |
+| `boundary:electrodeKineticsLaw` | token | — | Required for electrode_kinetics | — | `tafel_anodic`, `tafel_cathodic`, `linear_anodic`, `linear_cathodic` | Electrode kinetics law |
+| `boundary:electrodeExchangeCurrentDensity` | double | A/m^2 | Required for Tafel branches only | — | — | Electrode exchange current density |
+| `boundary:electrodeTafelSlope` | double | V | Required for Tafel branches only | — | — | Electrode tafel slope |
+| `boundary:electrodeOverpotentialOffset` | double | V | Required for linear branches only | — | — | Electrode overpotential offset |
+| `boundary:electrodeArealResistance` | double | Ohm m^2 | Required for linear branches only | — | — | Electrode areal resistance |
 | `boundary:electrodeEquilibriumPotential` | double | V | Required for electrode_kinetics | — | — | Electrode equilibrium potential |
 | `boundary:selectorStatus` | token | — | Optional | — | `unresolved` | Selector status |
 | `boundary:edgeLoad` | double3 | N/m | Optional | — | — | Edge load |
@@ -774,12 +787,12 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
-| `contact:electricResistanceBasis` | token | — | Optional | — | `areal`, `lumped` | Electric resistance basis |
+| `contact:electricResistanceBasis` | token | — | Optional | — | `areal`, `total_uniform` | Electric resistance basis |
 | `contact:electricArealResistance` | double | Ohm m^2 | Optional | — | — | Electric areal resistance |
-| `contact:electricLumpedResistance` | double | Ohm | Optional | — | — | Electric lumped resistance |
-| `contact:thermalResistanceBasis` | token | — | Optional | — | `areal`, `lumped` | Thermal resistance basis |
+| `contact:electricTotalResistance` | double | Ohm | Optional | — | — | Electric total resistance |
+| `contact:thermalResistanceBasis` | token | — | Optional | — | `areal`, `total_uniform` | Thermal resistance basis |
 | `contact:thermalArealResistance` | double | K m^2/W | Optional | — | — | Thermal areal resistance |
-| `contact:thermalLumpedResistance` | double | K/W | Optional | — | — | Thermal lumped resistance |
+| `contact:thermalTotalResistance` | double | K/W | Optional | — | — | Thermal total resistance |
 | `contact:primarySupport` | relationship | — | Optional | — | — | USD target paths for primary Support |
 | `contact:secondarySupport` | relationship | — | Optional | — | — | USD target paths for secondary Support |
 | `contact:penetrationTolerance` | double | m | Optional | — | — | Penetration tolerance |

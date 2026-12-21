@@ -436,13 +436,19 @@ class "BoundaryConditionAPI" (
         customData = { string unit = "Pa s/m" }
     )
     token boundary:electrodeKineticsLaw (
-        allowedTokens = ["tafel_anodic", "tafel_cathodic"]
+        allowedTokens = ["tafel_anodic", "tafel_cathodic", "linear_anodic", "linear_cathodic"]
     )
     double boundary:electrodeExchangeCurrentDensity (
         customData = { string unit = "A/m^2" }
     )
     double boundary:electrodeTafelSlope (
         customData = { string unit = "V" }
+    )
+    double boundary:electrodeOverpotentialOffset (
+        customData = { string unit = "V" }
+    )
+    double boundary:electrodeArealResistance (
+        customData = { string unit = "Ohm m^2" }
     )
     double boundary:electrodeEquilibriumPotential (
         customData = { string unit = "V" }
@@ -1010,21 +1016,21 @@ class "ContactAPI" (
 )
 {
     token contact:electricResistanceBasis (
-        allowedTokens = ["areal", "lumped"]
+        allowedTokens = ["areal", "total_uniform"]
     )
     double contact:electricArealResistance (
         customData = { string unit = "Ohm m^2" }
     )
-    double contact:electricLumpedResistance (
+    double contact:electricTotalResistance (
         customData = { string unit = "Ohm" }
     )
     token contact:thermalResistanceBasis (
-        allowedTokens = ["areal", "lumped"]
+        allowedTokens = ["areal", "total_uniform"]
     )
     double contact:thermalArealResistance (
         customData = { string unit = "K m^2/W" }
     )
-    double contact:thermalLumpedResistance (
+    double contact:thermalTotalResistance (
         customData = { string unit = "K/W" }
     )
     rel contact:primarySupport

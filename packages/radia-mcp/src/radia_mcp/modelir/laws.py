@@ -172,7 +172,7 @@ def uniaxial_stress(strain_path, E, sigma_y0, H):
 
 _RIGID_RESTRAINTS = {
     "fixed_displacement", "prescribed_normal_displacement", "prescribed_rotation",
-    "symmetry", "antiperiodic", "spring_foundation", "remote_displacement",
+    "symmetry", "periodic", "antiperiodic", "uniform_displacement", "spring_foundation", "remote_displacement",
 }
 
 
@@ -216,8 +216,13 @@ def validate_structural(stage):
             if _value(prim, name):
                 _fail(prim, name, "incompatible with inertia relief")
         field_paths = {field.GetPath() for field in fields}
+        defaults = {path for field in fields for path in _targets(field, "field:defaultBoundaryCondition")}
+        for field in fields:
+            if _value(field, "field:defaultBoundary") in _RIGID_RESTRAINTS:
+                _fail(field, "field:defaultBoundary", "restrains a rigid mode in an inertia relief field")
         for boundary in prims:
-            if field_paths.intersection(_targets(boundary, "boundary:field")):
+            if (boundary.GetPath() in defaults
+                    or field_paths.intersection(_targets(boundary, "boundary:field"))):
                 if _value(boundary, "boundary:kind") in _RIGID_RESTRAINTS:
                     _fail(boundary, "boundary:kind", "restrains a rigid mode in an inertia relief field")
         field_bodies = {path for field in fields for path in _targets(field, "field:bodies")}
@@ -236,8 +241,17 @@ def validate_structural(stage):
                     _fail(region, "region:material", "inertia relief requires a material with density")
                 _number(material, "material:density", positive=True)
 
+
+def contact_areal_resistance(total_resistance, primary_area):
+    """Convert a uniform total resistance to pointwise areal resistance."""
+    if (not all(map(isfinite, (total_resistance, primary_area)))
+            or min(total_resistance, primary_area) <= 0):
+        raise ValueError("total resistance and primary area must be finite and positive")
+    return total_resistance * primary_area
+
+
 def contact_transfer(primary, secondary, resistance):
-    """Return the signed areal flux or lumped transfer, according to resistance units."""
+    """Return the signed pointwise flux for an areal resistance."""
     if not all(map(isfinite, (primary, secondary, resistance))) or resistance <= 0:
         raise ValueError("contact transfer requires finite side values and positive finite resistance")
     return (primary - secondary) / resistance
@@ -249,12 +263,12 @@ def validate_contact_resistance(stage):
         for channel in ("electric", "thermal"):
             prefix = f"contact:{channel}"
             basis_name = prefix + "ResistanceBasis"
-            names = {"areal": prefix + "ArealResistance", "lumped": prefix + "LumpedResistance"}
+            names = {"areal": prefix + "ArealResistance", "total_uniform": prefix + "TotalResistance"}
             if all(_value(prim, name) is None for name in (basis_name, *names.values())):
                 continue
             basis = _token(prim, basis_name, tuple(names))
             _number(prim, names[basis], positive=True)
-            other = names["lumped" if basis == "areal" else "areal"]
+            other = names["total_uniform" if basis == "areal" else "areal"]
             if _value(prim, other) is not None:
                 _fail(prim, other, "incompatible with the selected resistance basis")
             primary = _targets(prim, "contact:primarySupport")
@@ -265,6 +279,7 @@ def validate_contact_resistance(stage):
                     _fail(prim, name, "requires existing support targets")
             if set(primary).intersection(secondary):
                 _fail(prim, "contact:secondarySupport", "must be disjoint from primary support")
+
 
 def acoustic_pressure(peak, phase, omega_t):
     """Evaluate compression-positive instantaneous pressure."""
@@ -283,11 +298,27 @@ def acoustic_impedance_response(resistance, reactance, velocity_peak):
     return pressure, 0.5 * (pressure * complex(velocity_peak).conjugate()).real
 
 
-def electrode_current_density(law, exchange_density, slope, overpotential):
-    """Evaluate one Tafel branch, positive into the electrolyte."""
+def electrode_current_density(law, exchange_density=None, slope=None, overpotential=None, *,
+                              offset=None, resistance=None):
+    """Evaluate one electrode branch, positive into the electrolyte."""
+    if overpotential is None or not isfinite(overpotential):
+        raise ValueError("overpotential must be finite")
+    if law in ("linear_anodic", "linear_cathodic"):
+        if exchange_density is not None or slope is not None:
+            raise ValueError("linear kinetics forbids Tafel parameters")
+        if (offset is None or resistance is None or not isfinite(offset)
+                or not isfinite(resistance) or offset < 0 or resistance <= 0):
+            raise ValueError("linear kinetics requires a nonnegative offset and positive resistance")
+        sign = 1 if law == "linear_anodic" else -1
+        magnitude = sign * overpotential
+        if magnitude < offset:
+            raise ValueError("overpotential is outside the linear branch")
+        return sign * (magnitude - offset) / resistance
+    if offset is not None or resistance is not None:
+        raise ValueError("Tafel kinetics forbids linear parameters")
     from math import exp
 
-    if (not all(map(isfinite, (exchange_density, slope, overpotential)))
+    if (exchange_density is None or slope is None or not all(map(isfinite, (exchange_density, slope)))
             or min(exchange_density, slope) <= 0):
         raise ValueError("Tafel inputs must be finite with positive exchange density and slope")
     if law == "tafel_anodic":
@@ -303,8 +334,15 @@ def validate_boundary_laws(stage):
     studies = [prim for prim in prims if prim.HasAPI("StudyAPI")]
     pressure = ("boundary:acousticPressureAmplitude", "boundary:acousticPressurePhase")
     impedance = "boundary:specificAcousticImpedanceImaginary"
-    electrode = ("boundary:electrodeKineticsLaw", "boundary:electrodeExchangeCurrentDensity",
-                 "boundary:electrodeTafelSlope", "boundary:electrodeEquilibriumPotential")
+    law_name = "boundary:electrodeKineticsLaw"
+    equilibrium = "boundary:electrodeEquilibriumPotential"
+    tafel = ("boundary:electrodeExchangeCurrentDensity", "boundary:electrodeTafelSlope")
+    linear = ("boundary:electrodeOverpotentialOffset", "boundary:electrodeArealResistance")
+    electrode = (law_name, equilibrium, *tafel, *linear)
+    defaults = {}
+    for field in prims:
+        for target in _targets(field, "field:defaultBoundaryCondition"):
+            defaults.setdefault(target, []).append(field)
     for prim in prims:
         kind = _value(prim, "boundary:kind")
         for expected, names in (("prescribed_acoustic_pressure", pressure),
@@ -324,6 +362,23 @@ def validate_boundary_laws(stage):
         if not fields or any(_value(stage.GetPrimAtPath(path), "field:formulation") != formulation
                              for path in fields):
             _fail(prim, "boundary:field", f"requires {formulation} field targets")
+        default_fields = defaults.get(prim.GetPath(), [])
+        supports = _targets(prim, "boundary:supports")
+        if default_fields:
+            if kind == "electrode_kinetics":
+                _fail(prim, "boundary:kind", "electrode kinetics cannot be a default boundary")
+            for field in default_fields:
+                if (field.GetPath() not in fields or _value(field, "field:defaultBoundary") is not None
+                        or len(_targets(field, "field:defaultBoundaryCondition")) != 1):
+                    _fail(field, "field:defaultBoundaryCondition", "requires one exclusive default for this field")
+            relationship = prim.GetRelationship("boundary:supports")
+            if relationship and relationship.HasAuthoredTargets():
+                _fail(prim, "boundary:supports", "default pressure must omit supports")
+        else:
+            faces = [stage.GetPrimAtPath(path) if path.IsPrimPath() else None for path in supports]
+            if not faces or any(not face or _value(face, "support:kind") not in (None, "face")
+                                or _value(face, "support:dimension") not in (None, 2) for face in faces):
+                _fail(prim, "boundary:supports", "requires existing support faces")
         if kind == "prescribed_acoustic_pressure":
             _number(prim, pressure[0], nonnegative=True)
             _number(prim, pressure[1])
@@ -335,13 +390,18 @@ def validate_boundary_laws(stage):
                 _token(study, "study:kind", ("frequency",))
                 _token(study, "study:phasorAmplitude", ("peak", "rms"))
         else:
-            supports = _targets(prim, "boundary:supports")
-            if not supports or any(not stage.GetPrimAtPath(path) for path in supports):
-                _fail(prim, "boundary:supports", "requires electrode surface targets")
-            law = _token(prim, electrode[0], ("tafel_anodic", "tafel_cathodic"))
-            _number(prim, electrode[1], positive=True)
-            _number(prim, electrode[2], positive=True)
-            _number(prim, electrode[3])
+            law = _token(prim, law_name, ("tafel_anodic", "tafel_cathodic", "linear_anodic", "linear_cathodic"))
+            is_tafel = law.startswith("tafel_")
+            for name in linear if is_tafel else tafel:
+                if _value(prim, name) is not None:
+                    _fail(prim, name, "incompatible with the selected electrode law")
+            if is_tafel:
+                for name in tafel:
+                    _number(prim, name, positive=True)
+            else:
+                _number(prim, linear[0], nonnegative=True)
+                _number(prim, linear[1], positive=True)
+            _number(prim, equilibrium)
             potential, current = "boundary:electricPotential", "boundary:current"
             has_potential = _value(prim, potential) is not None
             has_current = _value(prim, current) is not None
@@ -351,7 +411,7 @@ def validate_boundary_laws(stage):
                 _number(prim, potential)
             else:
                 value = _number(prim, current)
-                if value == 0 or (value > 0) != (law == "tafel_anodic"):
+                if value == 0 or (value > 0) != law.endswith("_anodic"):
                     _fail(prim, current, "current sign must match the Tafel branch")
 
 

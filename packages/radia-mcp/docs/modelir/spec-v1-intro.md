@@ -335,9 +335,8 @@ Author one resistance basis and its matching positive value for each active
 channel, with disjoint primary and secondary supports. Positive transfer
 points from primary to secondary. The potential or temperature difference
 divided by areal resistance gives pointwise current or heat flux density.
-Dividing by lumped resistance gives total current or heat rate over the pair.
-The specification leaves side averaging undefined. A reader needing averaged
-values for a non-equipotential or non-isothermal side must refuse the model.
+The `total_uniform` basis spreads the resistance over the primary support.
+For primary area S, use R_areal = R_total × S in the pointwise law.
 A layer of thickness t and conductivity k has areal resistance t/k.
 
 ## Acoustic boundaries and electrode kinetics
@@ -358,3 +357,15 @@ current enters the electrolyte. Divide a slope per decade by ln 10 to
 obtain b. Specify either the metal potential or the signed total current.
 Under current control, the metal potential is one unknown shared across the
 supports. A Tafel branch admits only nonzero current of the matching sign.
+
+For the decadic form η = a₁ + a₂ log₁₀(|j|/(1 A/m²)) on the anodic
+branch (use |η| on the cathodic branch), use b = a₂/ln(10) and
+j₀ = 10^(−a₁/a₂) A/m². This j₀ is the extrapolated current density at η = 0.
+
+The linear branches obey |η| = η₀ + R_c |j|. Both η and j have the sign
+of the branch. Supply a nonnegative overpotential offset η₀ and a positive
+areal resistance R_c for linear kinetics. Supply exchange current density
+and slope only for Tafel kinetics. Readers must refuse linear branch
+evaluation below the offset or with the opposite overpotential sign.
+Pressure requires existing support faces or an exclusive field default.
+Electrode kinetics requires existing electrode faces and cannot be a field default.

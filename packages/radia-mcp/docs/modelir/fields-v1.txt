@@ -95,6 +95,8 @@ BoundaryConditionAPI.boundary:specificAcousticImpedanceImaginary
 BoundaryConditionAPI.boundary:electrodeKineticsLaw
 BoundaryConditionAPI.boundary:electrodeExchangeCurrentDensity
 BoundaryConditionAPI.boundary:electrodeTafelSlope
+BoundaryConditionAPI.boundary:electrodeOverpotentialOffset
+BoundaryConditionAPI.boundary:electrodeArealResistance
 BoundaryConditionAPI.boundary:electrodeEquilibriumPotential
 BoundaryConditionAPI.boundary:selectorStatus
 BoundaryConditionAPI.boundary:edgeLoad
@@ -283,10 +285,10 @@ TimeFunctionAPI.function:interpolation
 TimeFunctionAPI.function:extrapolation
 ContactAPI.contact:electricResistanceBasis
 ContactAPI.contact:electricArealResistance
-ContactAPI.contact:electricLumpedResistance
+ContactAPI.contact:electricTotalResistance
 ContactAPI.contact:thermalResistanceBasis
 ContactAPI.contact:thermalArealResistance
-ContactAPI.contact:thermalLumpedResistance
+ContactAPI.contact:thermalTotalResistance
 ContactAPI.contact:primarySupport
 ContactAPI.contact:secondarySupport
 ContactAPI.contact:penetrationTolerance

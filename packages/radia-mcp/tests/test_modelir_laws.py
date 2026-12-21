@@ -10,7 +10,7 @@ pytest.importorskip("pxr")
 from pxr import Gf, Sdf, Usd
 
 from radia_mcp.modelir.laws import (
-    acoustic_impedance_response, acoustic_pressure, contact_transfer,
+    acoustic_impedance_response, acoustic_pressure, contact_areal_resistance, contact_transfer,
     electrode_current_density, evaluate_bspline_table, hardening_modulus,
     remanence_direction, uniaxial_stress, validate_laws,
 )
@@ -101,8 +101,8 @@ def stage():
     other = make("Other", "SupportDescriptor")
     support = stage.GetPrimAtPath("/Model/Support")
     contact = make("Contact", "Contact", contact_electricResistanceBasis="areal",
-                   contact_electricArealResistance=0.5, contact_thermalResistanceBasis="lumped",
-                   contact_thermalLumpedResistance=0.02)
+                   contact_electricArealResistance=0.5, contact_thermalResistanceBasis="total_uniform",
+                   contact_thermalTotalResistance=0.02)
     link(contact, "contact:primarySupport", support)
     link(contact, "contact:secondarySupport", other)
     acoustic = make("Acoustic", "Field", field_formulation="acoustic")
@@ -111,6 +111,7 @@ def stage():
     boundary = make("Pressure", "BoundaryCondition", boundary_kind="prescribed_acoustic_pressure",
                     boundary_acousticPressureAmplitude=2, boundary_acousticPressurePhase=pi/2)
     link(boundary, "boundary:field", acoustic)
+    link(boundary, "boundary:supports", support)
     make("Impedance", "BoundaryCondition", boundary_kind="acoustic_impedance",
          boundary_specificAcousticImpedance=3, boundary_specificAcousticImpedanceImaginary=4)
     conduction = make("Conduction", "Field", field_formulation="electric_currents")
@@ -154,9 +155,9 @@ def test_law_records_round_trip(stage):
     ("Material", "material:density", None),
     ("Restraint", "boundary:kind", "fixed_displacement"),
     ("Contact", "contact:electricResistanceBasis", None),
-    ("Contact", "contact:electricLumpedResistance", 1),
+    ("Contact", "contact:electricTotalResistance", 1),
     ("Contact", "contact:electricArealResistance", 0),
-    ("Contact", "contact:thermalLumpedResistance", None),
+    ("Contact", "contact:thermalTotalResistance", None),
     ("Pressure", "boundary:acousticPressureAmplitude", -1),
     ("Pressure", "boundary:acousticPressurePhase", None),
     ("Frequency", "study:phasorAmplitude", None),
@@ -181,7 +182,7 @@ def test_invalid_law_attribute(stage, node, prop, replacement):
     assert attr.Clear() if replacement is None else attr.Set(replacement)
     with pytest.raises(ValueError, match=escape(prop) if prop not in {
         "magnet:directionLaw", "study:kind", "field:formulation",
-        "boundary:kind", "contact:electricLumpedResistance",
+        "boundary:kind", "contact:electricTotalResistance",
     } else "/Model/"):
         validate_laws(stage)
 
@@ -211,3 +212,99 @@ def test_magnet_coordinate_systems(stage):
     with pytest.raises(ValueError, match="region:coordinateSystem"):
         validate_laws(stage)
 
+
+
+def test_uniform_total_resistance():
+    resistance = contact_areal_resistance(4, 0.5)
+    assert resistance == 2
+    assert contact_transfer(2, 0, resistance) == 1
+
+
+def test_decadic_tafel_conversion():
+    a1, a2 = 0.2, 0.1
+    exchange_density = 10 ** (-a1 / a2)
+    slope = a2 / log(10)
+    assert exchange_density == pytest.approx(0.01)
+    assert slope == pytest.approx(0.0434294482, abs=1e-10, rel=0)
+    assert electrode_current_density("tafel_anodic", exchange_density, slope, 0.4) == pytest.approx(100)
+
+
+@pytest.mark.parametrize(("branch", "eta", "current"), [
+    ("linear_anodic", 0.2, 50),
+    ("linear_cathodic", -0.2, -50),
+])
+def test_linear_electrode(stage, branch, eta, current):
+    assert electrode_current_density(branch, overpotential=eta, offset=0.1,
+                                     resistance=0.002) == pytest.approx(current)
+    for invalid in (-eta, eta / 4):
+        with pytest.raises(ValueError, match="outside the linear branch"):
+            electrode_current_density(branch, overpotential=invalid, offset=0.1, resistance=0.002)
+    boundary = stage.GetPrimAtPath("/Model/Electrode")
+    def attr(name):
+        return boundary.GetAttribute("boundary:" + name)
+
+    attr("electrodeKineticsLaw").Set(branch)
+    attr("electrodeTafelSlope").Clear()
+    attr("electrodeExchangeCurrentDensity").Clear()
+    attr("electrodeOverpotentialOffset").Set(0.1)
+    attr("electrodeArealResistance").Set(0.002)
+    attr("current").Set(current)
+    require_known_names(stage)
+    validate_laws(stage)
+    for name, value in (("electrodeTafelSlope", 0.1), ("electrodeExchangeCurrentDensity", 0.01),
+                        ("electrodeOverpotentialOffset", -0.1), ("electrodeArealResistance", 0),
+                        ("current", -current)):
+        attribute = attr(name)
+        original = attribute.Get()
+        attribute.Set(value)
+        with pytest.raises(ValueError, match="boundary:" + name):
+            validate_laws(stage)
+        attribute.Clear() if original is None else attribute.Set(original)
+
+
+@pytest.mark.parametrize("prop", ["electrodeOverpotentialOffset", "electrodeArealResistance"])
+def test_tafel_forbids_linear_parameters(stage, prop):
+    stage.GetPrimAtPath("/Model/Electrode").GetAttribute("boundary:" + prop).Set(0.1)
+    with pytest.raises(ValueError, match="boundary:" + prop):
+        validate_laws(stage)
+
+
+@pytest.mark.parametrize("kind", ["uniform_displacement", "periodic"])
+@pytest.mark.parametrize("route", ["direct", "default_token", "default_relationship"])
+def test_inertia_relief_rejects_rotational_restraint(stage, kind, route):
+    field = stage.GetPrimAtPath("/Model/Elastic")
+    boundary = stage.GetPrimAtPath("/Model/Restraint")
+    if route != "direct":
+        boundary.GetRelationship("boundary:field").ClearTargets(True)
+    if route == "default_token":
+        field.GetAttribute("field:defaultBoundary").Set(kind)
+        prop = "field:defaultBoundary"
+    else:
+        boundary.GetAttribute("boundary:kind").Set(kind)
+        if route == "default_relationship":
+            field.GetRelationship("field:defaultBoundaryCondition").SetTargets([boundary.GetPath()])
+        prop = "boundary:kind"
+    with pytest.raises(ValueError, match=prop):
+        validate_laws(stage)
+
+
+def test_acoustic_default_and_resolved_face(stage):
+    field = stage.GetPrimAtPath("/Model/Acoustic")
+    pressure = stage.GetPrimAtPath("/Model/Pressure")
+    supports = pressure.GetRelationship("boundary:supports")
+    supports.SetTargets(["/Model/Missing"])
+    with pytest.raises(ValueError, match="boundary:supports"):
+        validate_laws(stage)
+    supports.ClearTargets(True)
+    field.GetRelationship("field:defaultBoundaryCondition").SetTargets([pressure.GetPath()])
+    validate_laws(stage)
+    supports.SetTargets(["/Model/Support"])
+    with pytest.raises(ValueError, match="boundary:supports"):
+        validate_laws(stage)
+
+
+def test_electrode_cannot_be_default(stage):
+    field = stage.GetPrimAtPath("/Model/Conduction")
+    field.GetRelationship("field:defaultBoundaryCondition").SetTargets(["/Model/Electrode"])
+    with pytest.raises(ValueError, match="boundary:kind"):
+        validate_laws(stage)

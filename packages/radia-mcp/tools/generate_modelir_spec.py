@@ -95,8 +95,10 @@ PRESENCE = {
     "boundary:acousticPressureAmplitude": "Required for prescribed_acoustic_pressure",
     "boundary:acousticPressurePhase": "Required for prescribed_acoustic_pressure",
     "boundary:electrodeKineticsLaw": "Required for electrode_kinetics",
-    "boundary:electrodeExchangeCurrentDensity": "Required for electrode_kinetics",
-    "boundary:electrodeTafelSlope": "Required for electrode_kinetics",
+    "boundary:electrodeExchangeCurrentDensity": "Required for Tafel branches only",
+    "boundary:electrodeTafelSlope": "Required for Tafel branches only",
+    "boundary:electrodeOverpotentialOffset": "Required for linear branches only",
+    "boundary:electrodeArealResistance": "Required for linear branches only",
     "boundary:electrodeEquilibriumPotential": "Required for electrode_kinetics",
     "boundary:asymptoticOrigin": "Required only for asymptotic_open",
 }
