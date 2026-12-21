@@ -2,13 +2,42 @@
 
 ## Unreleased
 
-- radia-gpu: add experimental opt-in FP32 HDiv-MMM touching and near tetrahedral pair products with FP64 accumulation.
+## 5.7.0
+
+### Breaking changes
+
+- **Breaking:** Removed ICCG and incomplete Cholesky preconditioning, including the Simulink CUDA IC route. Use CG with AMS for H(curl), without an IC shift, or CG with AMG for scalar H1. Use block AMS/AMG for coupled problems and sparsecholesky for small direct solves.
+- `SolveClosedCoilCurrentPhi` now requires an explicit `inverse`. Use `"cg_amg"` or `"sparsecholesky"`. `radia.ams.AMSSolver` requires `method="CG"` or `method="COCR"`.
+
+| Removed or renamed | Migration |
+| --- | --- |
+| `sparsesolv.ams`, `sparsesolv.cocr` MEX commands | `ams.ams`, `ams.cocr` |
+| `sparsesolv.ic`, `sparsesolv.iccg`, `cuda.ic` MEX commands | Removed |
+| MATLAB `IC`, `ICCG`, `ICContext`, `HCurlICSystem` | Removed |
+| `SolveP1Newton(ic_shift=...)`, `linear_solver="iccg"`, panel `solver="iccg"` | Use AMS or the supported direct route |
+| `AMSSolver` IC options `shift`, `auto_shift`, `use_abmc`, `abmc_*` | Removed |
+| `sparsesolv_ngsolve.pyd`, `tools/sparsesolv_ci_impact.py` | `ams.pyd`, `tools/ams_ci_impact.py` |
+| C++ `HypreBasedAMS`, `ComplexHypreBasedAMS`, `CompactAMG` | `AMSPreconditioner`, `ComplexAMSPreconditioner`, `AMGPreconditioner` |
+| Implicit method or inverse | Pass `method` to `AMSSolver` and `inverse` to `SolveClosedCoilCurrentPhi` explicitly |
+
+| Previous name | New name |
+| --- | --- |
+| `radia.sparsesolv_ngsolve` | `radia.ams` |
+| `SparseSolvSolver[D/C]`, `SparseSolvResult` | `AMSSolver[D/C]`, `AMSSolverResult` |
+| `CompactAMSPreconditioner`, `HypreBasedAMSPreconditioner` | `AMSPreconditioner` |
+| `ComplexCompactAMSPreconditioner`, `ComplexHypreBasedAMSPreconditioner` | `ComplexAMSPreconditioner` |
+| `CompactAMGPreconditioner`, `HasCompactAMS` | `AMGPreconditioner`, `HasAMS` |
+| `coarsetype="sparsesolv_ams"` | `coarsetype="radia_ams"` |
+| C++ `src/ext/sparsesolv/include/sparsesolv`, namespace `sparsesolv` | `src/ext/ams/include/ams`, namespace `ams` |
+| MATLAB `radia.sparsesolv.AMS` and `radia.sparsesolv.COCR` | `radia.ams.AMS` and `radia.ams.COCR` |
+
+- The NGSolve preconditioner key `compactamg` is now `radia_amg`.
+
+### Experimental features and numerical changes
 
 - Add per-source `Perturb=False` to `ArcCurrent`, `RacetrackCoil`, and `CoilBuilder.ToRadia` to preserve exact arc geometry.
 
 - Expose reduced-A Picard convergence diagnostics and raise when the iteration budget is exhausted.
-
-- Plan GPU development and performance validation on Wisteria-A, pending access approval.
 
 - Migrate Python STEP and coil CAD processing to nanocct through build123d 0.15.
 
@@ -27,35 +56,20 @@
 - Stabilized CPU HDiv field evaluation near triangle and tetrahedron edges and vertices, including the inner potentials used by touching charge Gram pairs.
 
 - Wheels install only the radia package (no stray core/ or ext/ directories).
-- The NGSolve preconditioner key `compactamg` is now `radia_amg`.
 
 - Cyclic sectors whose rotation images touch the sector no longer get a spurious large negative mode in the HDiv charge Gram (CG broke down), and far image pairs use the image far rule.
 
-| Removed or renamed | Migration |
-| --- | --- |
-| `sparsesolv.ams`, `sparsesolv.cocr` MEX commands | `ams.ams`, `ams.cocr` |
-| `sparsesolv.ic`, `sparsesolv.iccg`, `cuda.ic` MEX commands | Removed |
-| MATLAB `IC`, `ICCG`, `ICContext`, `HCurlICSystem` | Removed |
-| `SolveP1Newton(ic_shift=...)`, `linear_solver="iccg"`, panel `solver="iccg"` | Use AMS or the supported direct route |
-| `AMSSolver` IC options `shift`, `auto_shift`, `use_abmc`, `abmc_*` | Removed |
-| `sparsesolv_ngsolve.pyd`, `tools/sparsesolv_ci_impact.py` | `ams.pyd`, `tools/ams_ci_impact.py` |
-| C++ `HypreBasedAMS`, `ComplexHypreBasedAMS`, `CompactAMG` | `AMSPreconditioner`, `ComplexAMSPreconditioner`, `AMGPreconditioner` |
-| Implicit method or inverse | Pass `method` to `AMSSolver` and `inverse` to `SolveClosedCoilCurrentPhi` explicitly |
 
-
-- **Breaking:** Removed ICCG and incomplete Cholesky preconditioning, including the Simulink CUDA IC route. Use CG with AMS for H(curl), without an IC shift, or CG with AMG for scalar H1. Use block AMS/AMG for coupled problems and sparsecholesky for small direct solves.
-- `SolveClosedCoilCurrentPhi` now requires an explicit `inverse`. Use `"cg_amg"` or `"sparsecholesky"`. `radia.ams.AMSSolver` requires `method="CG"` or `method="COCR"`.
-
-| Previous name | New name |
-| --- | --- |
-| `radia.sparsesolv_ngsolve` | `radia.ams` |
-| `SparseSolvSolver[D/C]`, `SparseSolvResult` | `AMSSolver[D/C]`, `AMSSolverResult` |
-| `CompactAMSPreconditioner`, `HypreBasedAMSPreconditioner` | `AMSPreconditioner` |
-| `ComplexCompactAMSPreconditioner`, `ComplexHypreBasedAMSPreconditioner` | `ComplexAMSPreconditioner` |
-| `CompactAMGPreconditioner`, `HasCompactAMS` | `AMGPreconditioner`, `HasAMS` |
-| `coarsetype="sparsesolv_ams"` | `coarsetype="radia_ams"` |
-| C++ `src/ext/sparsesolv/include/sparsesolv`, namespace `sparsesolv` | `src/ext/ams/include/ams`, namespace `ams` |
-| MATLAB `radia.sparsesolv.AMS` and `radia.sparsesolv.COCR` | `radia.ams.AMS` and `radia.ams.COCR` |
+- The CPU lattice-FFT route supports ON/OFF topology optimization. Kernel construction reuses parallel charge blocks, operator application batches FFTs and tiles the frequency products, and affine iterations reuse material tangents and skip unused tangent assembly.
+- Adjoint cell removal reuses a fixed lattice operator. Linear loads use the assembled representation and field evaluation can be deferred.
+- Hysteresis offers an experimental opt-in Envelope Stop solver with batched material evaluation and a full-tangent fallback for stalled Newton steps. Hantila remains the default.
+- Dense fin-volume PEEC sweeps share setup across frequencies, check provisional radial resolution before a solve, and report losses by lattice region.
+- PEEC mutual inductance resolves close facing plates with dedicated quadrature.
+- Added an experimental reduced HDiv Newton solve with projected nonlinear Gram and full-state training forces.
+- Tetrahedral charges fixed by a single odd mirror are zeroed to enforce tangential-field symmetry.
+- The shared energy Newton driver reports accepted steps and original-equation trial certification. The inverse material-law payload exposes physical capacity.
+- Parallel HDiv field evaluation reports the lowest offending charged triangle index.
+- Lattice FFT charge application reports phase timings, and polarization matvec timings are available without profiling flags.
 
 ## 5.6.0
 
