@@ -377,6 +377,16 @@
                         "schemaIdentifier": "SupportDescriptorAPI",
                         "schemaKind": "singleApplyAPI"
                     },
+                    "ModelIRConductorGroupAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "ConductorGroupAPI"
+                        },
+                        "schemaIdentifier": "ConductorGroupAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
                     "ModelIRMotorAPI": {
                         "bases": [
                             "UsdAPISchemaBase"

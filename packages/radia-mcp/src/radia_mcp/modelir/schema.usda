@@ -74,6 +74,9 @@ class "RegionAPI" (
     }
 )
 {
+    bool magnetic:solveInducedCurrent
+    double region:laminationFactor
+    double3 region:laminationNormal
     double region:thickness (
         customData = { string unit = "m" }
     )
@@ -813,6 +816,7 @@ class "StudyAPI" (
     }
 )
 {
+    token magnetic:initialState (allowedTokens = ["zero_field", "stationary_solution"])
     bool study:inertiaRelief
     rel study:inertiaReliefBodies
     double study:defaultTemperature (
@@ -1379,6 +1383,11 @@ class "MotorAPI" (
     }
 )
 {
+    int motor:polePairCount
+    double3 motor:rotorReferenceAxis
+    double3 motor:rotorAngleReferenceAxis
+    double motor:initialRotorAngle (customData = { string unit = "rad" })
+    double2 motor:slidingRadii (customData = { string unit = "m" })
     rel motor:rotatingRegions
     rel motor:slidingBoundaries
     token motor:slidingCoupling
@@ -1393,7 +1402,7 @@ class "MotorAPI" (
     double motor:coulombFriction
     double motor:cageEndRingResistance
     double motor:cageEndRingInductance
-    double motor:sectorAngle
+    double motor:sectorAngle (customData = { string unit = "rad" })
     token motor:sectorPeriodicity
     rel motor:windings
     int motor:phaseCount
@@ -1430,6 +1439,7 @@ class "WindingAPI" (
     }
 )
 {
+    int winding:drawnGroupCount
     int[] winding:signs
     int winding:seriesCount
     int winding:parallelCount
@@ -1506,4 +1516,14 @@ class "PlasticMaterialAPI" (
     token plastic:stressStrainMeasure (
         allowedTokens = ["true", "engineering"]
     )
+}
+
+class "ConductorGroupAPI" (
+    inherits = </APISchemaBase>
+    customData = { token apiSchemaType = "singleApply" }
+)
+{
+    rel conductor:regions
+    token conductor:netCurrent (allowedTokens = ["zero", "unconstrained"])
+    rel conductor:joinedAcross
 }

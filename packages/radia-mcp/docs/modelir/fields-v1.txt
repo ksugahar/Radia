@@ -17,6 +17,9 @@ GeometryAssetAPI.geometry:sourceFormat
 GeometryAssetAPI.geometry:sourceSha256
 GeometryAssetAPI.geometry:sourceMetersPerUnit
 GeometryAssetAPI.geometry:importedBodies
+RegionAPI.magnetic:solveInducedCurrent
+RegionAPI.region:laminationFactor
+RegionAPI.region:laminationNormal
 RegionAPI.region:thickness
 RegionAPI.region:extentMode
 RegionAPI.region:generatedReferenceParts
@@ -209,6 +212,7 @@ CouplingAPI.coupling:temporalMode
 CouplingAPI.coupling:sourceField
 CouplingAPI.coupling:targetField
 CouplingAPI.coupling:supports
+StudyAPI.magnetic:initialState
 StudyAPI.study:inertiaRelief
 StudyAPI.study:inertiaReliefBodies
 StudyAPI.study:defaultTemperature
@@ -374,6 +378,11 @@ SupportDescriptorAPI.support:edgeEndpoints
 SupportDescriptorAPI.support:kind
 EdgeMeshSizeAPI.mesh:edgeSize
 EdgeMeshSizeAPI.mesh:edges
+MotorAPI.motor:polePairCount
+MotorAPI.motor:rotorReferenceAxis
+MotorAPI.motor:rotorAngleReferenceAxis
+MotorAPI.motor:initialRotorAngle
+MotorAPI.motor:slidingRadii
 MotorAPI.motor:rotatingRegions
 MotorAPI.motor:slidingBoundaries
 MotorAPI.motor:slidingCoupling
@@ -404,6 +413,7 @@ CircuitBranchAPI.circuit:source
 CircuitBranchAPI.circuit:resistance
 CircuitBranchAPI.circuit:inductance
 CircuitBranchAPI.circuit:voltage
+WindingAPI.winding:drawnGroupCount
 WindingAPI.winding:signs
 WindingAPI.winding:seriesCount
 WindingAPI.winding:parallelCount
@@ -436,3 +446,6 @@ PlasticMaterialAPI.plastic:yieldFunction
 PlasticMaterialAPI.plastic:initialYieldStress
 PlasticMaterialAPI.plastic:isotropicHardeningModulus
 PlasticMaterialAPI.plastic:stressStrainMeasure
+ConductorGroupAPI.conductor:regions
+ConductorGroupAPI.conductor:netCurrent
+ConductorGroupAPI.conductor:joinedAcross

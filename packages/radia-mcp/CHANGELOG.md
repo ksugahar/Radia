@@ -7,6 +7,9 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Add ModelIR time-function, winding, circuit, rotating-machine, conductor-group
+  and lamination descriptions with validation and reference calculations.
+
 - Describe volume and point charge, applied magnetic fields, flow boundary
   conditions and buoyancy, and transported scalars in ModelIR 1.1.0.
 

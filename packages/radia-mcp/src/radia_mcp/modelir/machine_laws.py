@@ -1,9 +1,11 @@
 """Validation and closed-form reference laws for ModelIR machine records."""
 
 from bisect import bisect_right
-from math import cos, isfinite, pi, sin
+from math import atan2, cos, hypot, isfinite, pi, remainder, sin
 
-from .laws import _fail, _number, _targets, _token, _value
+from pxr import Gf
+
+from .laws import _fail, _number, _targets, _token, _value, _vector
 
 
 def evaluate_time_function(t, *, kind="table", times=None, multipliers=None,
@@ -34,13 +36,13 @@ def _forbid(prim, names):
             _fail(prim, name, "forbidden for this law")
 
 
-def _validate_time_function(prim):
+def _validate_time_function(prim, *, allow_empty=False):
     name = "function:kind"
     kind = _value(prim, name)
     table_fields = ("function:times", "function:multipliers", "function:period",
                     "function:interpolation", "function:extrapolation")
     trig_fields = ("function:frequency", "function:phase")
-    if kind is None and all(_value(prim, name) is None for name in table_fields + trig_fields):
+    if allow_empty and kind is None and all(_value(prim, name) is None for name in table_fields + trig_fields):
         return
     if kind is not None:
         _token(prim, name, ("table", "cosine", "sine"))
@@ -106,6 +108,119 @@ def _validate_circuit(stage, prim):
             _fail(prim, name, f"requires one {api} prim")
 
 
+_MU0 = 4 * pi * 1e-7
+
+
+def lamination_response(sheet_flux_tangent, field_tangent, flux_normal, sheet_permeability, factor):
+    """Return bulk tangential B and normal H for an absolute sheet permeability."""
+    bulk_flux_tangent = factor * sheet_flux_tangent + (1 - factor) * _MU0 * field_tangent
+    bulk_field_normal = (factor / sheet_permeability + (1 - factor) / _MU0) * flux_normal
+    return bulk_flux_tangent, bulk_field_normal
+
+
+def linear_lamination_response(field_tangent, flux_normal, relative_permeability, factor):
+    """Return bulk tangential B and normal H for a linear sheet law."""
+    sheet_permeability = _MU0 * relative_permeability
+    return lamination_response(sheet_permeability * field_tangent, field_tangent,
+                               flux_normal, sheet_permeability, factor)
+
+
+def _validate_lamination(prim):
+    factor = _value(prim, "region:laminationFactor")
+    normal = _value(prim, "region:laminationNormal")
+    if factor is not None and _number(prim, "region:laminationFactor", positive=True) > 1:
+        _fail(prim, "region:laminationFactor", "cannot exceed one")
+    if (normal is not None or (factor is not None and factor < 1)) and not _vector(normal, unit=True):
+        _fail(prim, "region:laminationNormal", "requires a unit vector")
+
+
+def _validate_rotor_angle(prim, space, frames):
+    names = ("motor:rotorReferenceAxis", "motor:rotorAngleReferenceAxis", "motor:initialRotorAngle")
+    rotor, stator, angle = (_value(prim, name) for name in names)
+    if rotor is None and stator is None and angle is None:
+        return
+    for name, axis in zip(names, (rotor, stator)):
+        if not _vector(axis, unit=True):
+            _fail(prim, name, "requires a unit vector")
+    _number(prim, names[2])
+    rotating = set(_targets(prim, "motor:rotatingRegions"))
+    axes = [axis for frame in frames if rotating.intersection(_targets(frame, "frame:regions"))
+            if (axis := _value(frame, "frame:angularVelocity")) is not None and hypot(*axis) > 0]
+    axis = axes[0] if axes else _value(space, "space:planeNormal")
+    if not _vector(axis) or hypot(*axis) == 0:
+        _fail(prim, names[2], "requires a rotation direction")
+    direction = Gf.Vec3d(*axis) / hypot(*axis)
+    rotor, stator = Gf.Vec3d(*rotor), Gf.Vec3d(*stator)
+    rotor -= direction * Gf.Dot(direction, rotor)
+    stator -= direction * Gf.Dot(direction, stator)
+    if min(rotor.GetLength(), stator.GetLength()) <= 1e-12:
+        _fail(prim, names[2], "reference axes must define directions around the rotation axis")
+    drawn = atan2(Gf.Dot(direction, Gf.Cross(stator, rotor)), Gf.Dot(stator, rotor))
+    if abs(remainder(angle - drawn, 2 * pi)) > 1e-6:
+        _fail(prim, names[2], "does not match the drawn rotor angle")
+
+
+def _validate_motor(stage, prim, space, frames):
+    if _value(prim, "motor:polePairCount") is not None:
+        _number(prim, "motor:polePairCount", positive=True)
+    sectors = 1
+    if _value(prim, "motor:sectorAngle") is not None:
+        ratio = 2 * pi / _number(prim, "motor:sectorAngle", positive=True)
+        sectors = round(ratio) if isfinite(ratio) else 0
+        if sectors < 1 or abs(ratio - sectors) > 1e-9 * sectors:
+            _fail(prim, "motor:sectorAngle", "must tile a full revolution")
+    if _value(prim, "motor:sectorPeriodicity") is not None:
+        _token(prim, "motor:sectorPeriodicity", ("periodic", "antiperiodic"))
+    for path in _targets(prim, "motor:windings"):
+        winding = stage.GetPrimAtPath(path)
+        counts = _winding_counts(winding)
+        drawn = _value(winding, "winding:drawnGroupCount")
+        if counts is not None and (1 if drawn is None else drawn) * sectors != counts[0] * counts[1]:
+            _fail(prim, "motor:windings", f"{path} drawn groups times sectors must match series times parallel")
+    _validate_rotor_angle(prim, space, frames)
+    sides = _targets(prim, "motor:slidingBoundaries")
+    if sides and len(sides) != 2:
+        _fail(prim, "motor:slidingBoundaries", "requires rotating and stationary sides in order")
+    radii = _value(prim, "motor:slidingRadii")
+    single = ("linear_interpolation", "matching_nodes")
+    band = ("air_gap_element", "deformable_meshed_band")
+    coupling = _value(prim, "motor:slidingCoupling")
+    if coupling is not None:
+        _token(prim, "motor:slidingCoupling", single + band)
+    if radii is not None:
+        inner, outer = radii
+        if not all(isfinite(r) and r > 0 for r in radii) or outer < inner:
+            _fail(prim, "motor:slidingRadii", "requires positive radii in inner-to-outer order")
+        if (coupling in single and outer != inner) or (coupling in band and outer <= inner):
+            _fail(prim, "motor:slidingRadii", "radii disagree with sliding coupling")
+
+
+def _validate_conductor_group(stage, prim, space, used):
+    regions = _targets(prim, "conductor:regions")
+    if not regions:
+        _fail(prim, "conductor:regions", "requires at least one drawn region")
+    current = _token(prim, "conductor:netCurrent", ("zero", "unconstrained"))
+    if current == "zero" and _value(space, "space:kind") != "planar":
+        _fail(prim, "conductor:netCurrent", "zero is undefined outside planar two-dimensional models")
+    joined = _targets(prim, "conductor:joinedAcross")
+    if len(joined) > 1:
+        _fail(prim, "conductor:joinedAcross", "allows at most one paired sector boundary")
+    if joined:
+        boundary = stage.GetPrimAtPath(joined[0])
+        if (_value(boundary, "boundary:kind") not in ("periodic", "antiperiodic")
+                or not _targets(boundary, "boundary:pairedSupport")):
+            _fail(prim, "conductor:joinedAcross", "requires a paired sector boundary")
+    for path in regions:
+        region = stage.GetPrimAtPath(path) if path.IsPrimPath() else None
+        if not region or "RegionAPI" not in region.GetAppliedSchemas() or (
+            _value(region, "magnetic:solveInducedCurrent") is not True
+        ):
+            _fail(prim, "conductor:regions", f"{path} must enable induced current")
+        if path in used:
+            _fail(prim, "conductor:regions", f"{path} belongs to more than one group")
+        used.add(path)
+
+
 def validate_machine_laws(stage):
     """Check ModelIR 1.1 machine descriptions."""
     from .usd_io import _stage_version
@@ -113,13 +228,27 @@ def validate_machine_laws(stage):
     version = _stage_version(stage, optional=True)
     if version is not None and version < (1, 1, 0):
         return
-    for prim in stage.Traverse():
+    prims = list(stage.Traverse())
+    space = next((prim for prim in prims if "ModelSpaceAPI" in prim.GetAppliedSchemas()), None)
+    frames = [prim for prim in prims if "FrameMotionAPI" in prim.GetAppliedSchemas()]
+    used = set()
+    for prim in prims:
         schemas = prim.GetAppliedSchemas()
+        if "RegionAPI" in schemas:
+            _validate_lamination(prim)
+        if "MotorAPI" in schemas:
+            _validate_motor(stage, prim, space, frames)
+        if "ConductorGroupAPI" in schemas:
+            _validate_conductor_group(stage, prim, space, used)
+        if "StudyAPI" in schemas and _value(prim, "magnetic:initialState") is not None:
+            _token(prim, "magnetic:initialState", ("zero_field", "stationary_solution"))
         if "WindingAPI" in schemas:
             _validate_winding(prim)
+            if _value(prim, "winding:drawnGroupCount") is not None:
+                _number(prim, "winding:drawnGroupCount", positive=True)
         if "CircuitBranchAPI" in schemas:
             _validate_circuit(stage, prim)
         if "TimeFunctionAPI" in schemas:
-            _validate_time_function(prim)
+            _validate_time_function(prim, allow_empty=version is None)
         if _value(prim, "coil:phase") is not None and _targets(prim, "source:timeFunction"):
             _fail(prim, "coil:phase", "harmonic phase cannot be combined with a time function")

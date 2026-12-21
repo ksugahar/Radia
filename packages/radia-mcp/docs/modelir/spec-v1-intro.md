@@ -468,3 +468,41 @@ flows from the positive node through the element to the negative node. A
 capacitor obeys i = C dv/dt, with voltage measured positive node minus negative
 node and initial voltage zero when omitted. Describe three-phase excitation
 with three single sources.
+
+## Rotating machines
+
+Electrical angle is pole-pair count times mechanical angle. The sector must
+tile a full revolution and is periodic or antiperiodic. Drawn groups times the
+number of sectors equals the product of whole-machine series and parallel
+counts. An omitted drawn group count or sector count is one.
+
+Geometry already shows the rotor at time zero. The rotor reference axis marks
+a north-pole magnetization centre or a salient pole in a machine without
+magnets. The angle from the stator reference axis to the rotor reference axis
+is right-handed about the turning frame's angular velocity or the model plane
+normal, and is compared modulo one revolution. Readers use the drawn position
+directly.
+
+Sliding boundaries list the rotating side first. Radii are inner then outer
+about the frame rotation origin. Linear interpolation and matching nodes use
+one radius. Air gap elements and deformable meshed bands use two distinct radii.
+The coupling describes the source model. Readers report any different method
+they use. Gap layer count and node pitch record source discretization.
+
+An explicit false induced-current flag suppresses induced current independently
+of conductivity. An omitted flag leaves the choice unstated. A conductor group
+collects its drawn induced-current regions and can impose zero net current in
+a planar two-dimensional model. The image side of a joined periodic or
+antiperiodic sector contributes with sign +1 or -1, respectively. A transient
+study can start from zero field or the stationary solution at time zero with
+the drawn rotor position, currents and magnets and without induced currents.
+
+## Laminated regions
+
+The lamination factor is sheet volume fraction. The unit normal is given in
+the region coordinate system or in model axes and follows any region rotation.
+An omitted factor leaves lamination unstated. The material curve is the sheet
+curve, with permeability evaluated from the magnitude of the whole sheet flux
+density vector. Tangential H and normal B equal their sheet values. Tangential
+B averages sheet B and vacuum B by volume fraction, and normal H averages sheet
+H and vacuum H by volume fraction. Loss and mass density fall outside this law.

@@ -469,6 +469,44 @@ capacitor obeys i = C dv/dt, with voltage measured positive node minus negative
 node and initial voltage zero when omitted. Describe three-phase excitation
 with three single sources.
 
+## Rotating machines
+
+Electrical angle is pole-pair count times mechanical angle. The sector must
+tile a full revolution and is periodic or antiperiodic. Drawn groups times the
+number of sectors equals the product of whole-machine series and parallel
+counts. An omitted drawn group count or sector count is one.
+
+Geometry already shows the rotor at time zero. The rotor reference axis marks
+a north-pole magnetization centre or a salient pole in a machine without
+magnets. The angle from the stator reference axis to the rotor reference axis
+is right-handed about the turning frame's angular velocity or the model plane
+normal, and is compared modulo one revolution. Readers use the drawn position
+directly.
+
+Sliding boundaries list the rotating side first. Radii are inner then outer
+about the frame rotation origin. Linear interpolation and matching nodes use
+one radius. Air gap elements and deformable meshed bands use two distinct radii.
+The coupling describes the source model. Readers report any different method
+they use. Gap layer count and node pitch record source discretization.
+
+An explicit false induced-current flag suppresses induced current independently
+of conductivity. An omitted flag leaves the choice unstated. A conductor group
+collects its drawn induced-current regions and can impose zero net current in
+a planar two-dimensional model. The image side of a joined periodic or
+antiperiodic sector contributes with sign +1 or -1, respectively. A transient
+study can start from zero field or the stationary solution at time zero with
+the drawn rotor position, currents and magnets and without induced currents.
+
+## Laminated regions
+
+The lamination factor is sheet volume fraction. The unit normal is given in
+the region coordinate system or in model axes and follows any region rotation.
+An omitted factor leaves lamination unstated. The material curve is the sheet
+curve, with permeability evaluated from the magnitude of the whole sheet flux
+density vector. Tangential H and normal B equal their sheet values. Tangential
+B averages sheet B and vacuum B by volume fraction, and normal H averages sheet
+H and vacuum H by volume fraction. Loss and mass density fall outside this law.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -515,6 +553,9 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `magnetic:solveInducedCurrent` | bool | — | Optional | — | — | Solve induced current |
+| `region:laminationFactor` | double | — | Optional | — | — | Lamination factor |
+| `region:laminationNormal` | double3 | — | Optional | — | — | Lamination normal |
 | `region:thickness` | double | m | Optional | — | — | Thickness |
 | `region:extentMode` | token | — | Optional | — | `explicit`, `automatic` | Absent leaves the extent unspecified. Explicit forbids scale inputs. Automatic requires a generated shape and a complete rule or computed geometry. |
 | `region:generatedReferenceParts` | relationship | — | Required with a scale rule | — | — | Exact as-modelled reference parts after any cuts, measured in the region frame or model axes. |
@@ -797,6 +838,7 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `magnetic:initialState` | token | — | Optional | — | `zero_field`, `stationary_solution` | Initial state |
 | `study:inertiaRelief` | bool | — | Optional | — | — | Inertia relief |
 | `study:inertiaReliefBodies` | relationship | — | Optional | — | — | USD target paths for inertia Relief Bodies |
 | `study:defaultTemperature` | double | K | Optional | — | — | Default temperature |
@@ -1042,6 +1084,11 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `motor:polePairCount` | int | — | Optional | — | — | Pole pair count |
+| `motor:rotorReferenceAxis` | double3 | — | Optional | — | — | Rotor reference axis |
+| `motor:rotorAngleReferenceAxis` | double3 | — | Optional | — | — | Rotor angle reference axis |
+| `motor:initialRotorAngle` | double | rad | Optional | — | — | Initial rotor angle |
+| `motor:slidingRadii` | double2 | m | Optional | — | — | Sliding radii |
 | `motor:rotatingRegions` | relationship | — | Optional | — | — | USD target paths for rotating Regions |
 | `motor:slidingBoundaries` | relationship | — | Optional | — | — | USD target paths for sliding Boundaries |
 | `motor:slidingCoupling` | token | — | Optional | — | — | Sliding coupling |
@@ -1053,7 +1100,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `motor:coulombFriction` | double | — | Optional | — | — | Coulomb friction |
 | `motor:cageEndRingResistance` | double | — | Optional | — | — | Cage end ring resistance |
 | `motor:cageEndRingInductance` | double | — | Optional | — | — | Cage end ring inductance |
-| `motor:sectorAngle` | double | — | Optional | — | — | Sector angle |
+| `motor:sectorAngle` | double | rad | Optional | — | — | Sector angle |
 | `motor:sectorPeriodicity` | token | — | Optional | — | — | Sector periodicity |
 | `motor:windings` | relationship | — | Optional | — | — | USD target paths for windings |
 | `motor:phaseCount` | int | — | Optional | — | — | Phase count |
@@ -1082,6 +1129,7 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `winding:drawnGroupCount` | int | — | Optional | — | — | Drawn group count |
 | `winding:signs` | int[] | — | Optional | — | — | Flux linkage signs in source order, defaulting to +1 |
 | `winding:seriesCount` | int | — | Optional | — | — | Series count |
 | `winding:parallelCount` | int | — | Optional | — | — | Parallel count |
@@ -1129,3 +1177,11 @@ above and reads the typed OpenBoundaryAPI block.
 | `plastic:initialYieldStress` | double | Pa | Required with PlasticMaterialAPI | — | — | Initial yield stress |
 | `plastic:isotropicHardeningModulus` | double | Pa | Required with PlasticMaterialAPI | — | — | Isotropic hardening modulus |
 | `plastic:stressStrainMeasure` | token | — | Required with PlasticMaterialAPI | — | `true`, `engineering` | Stress strain measure |
+
+### ConductorGroupAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `conductor:regions` | relationship | — | Optional | — | — | USD target paths for regions |
+| `conductor:netCurrent` | token | — | Optional | — | `zero`, `unconstrained` | Net current |
+| `conductor:joinedAcross` | relationship | — | Optional | — | — | USD target paths for joined Across |

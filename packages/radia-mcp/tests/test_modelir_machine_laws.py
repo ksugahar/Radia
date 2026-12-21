@@ -112,3 +112,129 @@ def test_winding_circuit_rejections(machine, api, fields, error):
     make("Invalid", api, **fields)
     with pytest.raises(ValueError, match=error):
         validate_laws(stage)
+
+
+
+@pytest.mark.parametrize("series, parallel", [(4, 1), (1, 4), (2, 2), (3, 1)])
+def test_sector_winding_counts(machine, series, parallel):
+    stage, make = machine
+    motor = make("Motor", "Motor", motor_sectorAngle=pi / 2, motor_sectorPeriodicity="periodic")
+    winding = make("Winding", "Winding", winding_seriesCount=series, winding_parallelCount=parallel)
+    motor.GetRelationship("motor:windings").SetTargets([winding.GetPath()])
+    if series == 3:
+        with pytest.raises(ValueError, match="times sectors"):
+            validate_laws(stage)
+    else:
+        validate_laws(stage)
+
+
+@pytest.mark.parametrize("angle", [.1, .1 + 2 * pi, .2])
+def test_drawn_rotor_angle(machine, angle):
+    from math import cos, sin
+
+    stage, make = machine
+    make("Space", "ModelSpace", space_planeNormal=(0, 0, 1))
+    make("Motor", "Motor", motor_rotorReferenceAxis=(cos(.1), sin(.1), 0),
+         motor_rotorAngleReferenceAxis=(1, 0, 0), motor_initialRotorAngle=angle,
+         motor_polePairCount=2, motor_slidingCoupling="matching_nodes", motor_slidingRadii=(1, 1))
+    if angle == .2:
+        with pytest.raises(ValueError, match="drawn rotor angle"):
+            validate_laws(stage)
+    else:
+        validate_laws(stage)
+
+
+def test_lamination_reference():
+    from radia_mcp.modelir.machine_laws import lamination_response, linear_lamination_response
+
+    tangential, _ = lamination_response(1.5, 1000, 0, .0015, .97)
+    assert tangential == pytest.approx(1.455037699)
+    _, normal = linear_lamination_response(0, 1, 1000, .95)
+    assert normal == pytest.approx(40544.72175266034)
+
+
+def test_conductor_group(machine):
+    stage, make = machine
+    space = make("Space", "ModelSpace", space_kind="planar")
+    region = make("Bar", "Region", magnetic_solveInducedCurrent=True,
+                  region_laminationFactor=.95, region_laminationNormal=(0, 0, 1))
+    make("Study", "Study", study_kind="transient", magnetic_initialState="stationary_solution")
+    group = make("Group", "ConductorGroup", conductor_netCurrent="zero")
+    group.GetRelationship("conductor:regions").SetTargets([region.GetPath()])
+    validate_laws(stage)
+    require_known_names(stage)
+    space.GetAttribute("space:kind").Set("three_dimensional")
+    with pytest.raises(ValueError, match="undefined"):
+        validate_laws(stage)
+    space.GetAttribute("space:kind").Set("planar")
+    duplicate = make("Duplicate", "ConductorGroup", conductor_netCurrent="unconstrained")
+    duplicate.GetRelationship("conductor:regions").SetTargets([region.GetPath()])
+    with pytest.raises(ValueError, match="more than one group"):
+        validate_laws(stage)
+    stage.RemovePrim(duplicate.GetPath())
+    region.GetAttribute("magnetic:solveInducedCurrent").Set(False)
+    with pytest.raises(ValueError, match="enable induced current"):
+        validate_laws(stage)
+
+
+@pytest.mark.parametrize("api, fields, error", [
+    ("Motor", {"motor_polePairCount": 0}, "positive"),
+    ("Motor", {"motor_sectorAngle": 1}, "tile"),
+    ("Motor", {"motor_sectorPeriodicity": "open"}, "periodic"),
+    ("Motor", {"motor_initialRotorAngle": 0}, "unit vector"),
+    ("Motor", {"motor_slidingCoupling": "matching_nodes", "motor_slidingRadii": (1, 2)}, "disagree"),
+    ("Motor", {"motor_slidingCoupling": "air_gap_element", "motor_slidingRadii": (1, 1)}, "disagree"),
+    ("Region", {"region_laminationFactor": 0}, "positive"),
+    ("Region", {"region_laminationFactor": 1.1}, "exceed"),
+    ("Region", {"region_laminationFactor": .9}, "unit vector"),
+    ("Region", {"region_laminationNormal": (0, 0, 2)}, "unit vector"),
+    ("Winding", {"winding_drawnGroupCount": 0}, "positive"),
+    ("ConductorGroup", {"conductor_netCurrent": "zero"}, "drawn region"),
+])
+def test_machine_rejections(machine, api, fields, error):
+    stage, make = machine
+    make("Invalid", api, **fields)
+    with pytest.raises(ValueError, match=error):
+        validate_laws(stage)
+
+
+@pytest.mark.parametrize("fields, error", [
+    ({}, "times"),
+    ({"function_kind": "sine"}, "frequency"),
+    ({"function_kind": "sine", "function_frequency": 0}, "frequency"),
+    ({"function_kind": "cosine", "function_frequency": 50,
+      "function_phase": float("inf")}, "phase"),
+])
+def test_incomplete_time_function(machine, fields, error):
+    stage, make = machine
+    make("Invalid", "TimeFunction", **fields)
+    with pytest.raises(ValueError, match=error):
+        validate_laws(stage)
+
+
+def test_coil_phase_rejects_time_function(machine):
+    stage, make = machine
+    coil = make("Coil", "Coil", coil_phase=.1)
+    coil.AddAppliedSchema("SourceAPI")
+    wave = make("Wave", "TimeFunction", function_kind="sine", function_frequency=50)
+    coil.GetRelationship("source:timeFunction").SetTargets([wave.GetPath()])
+    with pytest.raises(ValueError, match="harmonic phase"):
+        validate_laws(stage)
+
+
+def test_full_period_and_nonzero_origin():
+    record = dict(times=(3, 4, 7), multipliers=(0, 2, 0), period=4)
+    assert evaluate_time_function(8, **record) == 2
+    assert evaluate_time_function(11, **record) == 0
+
+
+def test_rotor_angle_uses_turning_frame(machine):
+    stage, make = machine
+    make("Space", "ModelSpace", space_planeNormal=(0, 0, 1))
+    region = make("Rotor", "Region")
+    frame = make("Frame", "FrameMotion", frame_angularVelocity=(0, 0, -1))
+    frame.GetRelationship("frame:regions").SetTargets([region.GetPath()])
+    motor = make("Motor", "Motor", motor_rotorReferenceAxis=(0, 1, 0),
+                 motor_rotorAngleReferenceAxis=(1, 0, 0), motor_initialRotorAngle=-pi / 2)
+    motor.GetRelationship("motor:rotatingRegions").SetTargets([region.GetPath()])
+    validate_laws(stage)
