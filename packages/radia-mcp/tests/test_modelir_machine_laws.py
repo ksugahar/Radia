@@ -292,7 +292,8 @@ def mesh_cells(machine):
     region.AddAppliedSchema("GeometryBindingAPI")
     for name, value in (
         ("meshAsset", Sdf.AssetPath("gap.mesh")), ("meshSha256", "a" * 64),
-        ("elementKind", "triangle"), ("elementIndices", [0, 3]),
+        ("elementKind", "triangle"), ("elementIndices", [0, 3]), ("meshFormat", "hdf5"),
+        ("meshElementDataset", "/mesh/triangles"),
     ):
         assert region.GetAttribute("geometry:" + name).Set(value)
     return stage, region
@@ -318,7 +319,9 @@ def test_mesh_cells_roundtrip(mesh_cells):
 @pytest.mark.parametrize("name, value, error", [
     ("meshAsset", None, "together"), ("meshSha256", None, "together"),
     ("meshSha256", "A" * 64, "lower-case"), ("meshSha256", "a" * 63, "64"),
-    ("elementKind", None, "elementKind"),
+    ("elementKind", None, "elementKind"), ("meshFormat", None, "hdf5"), ("meshFormat", "msh", "hdf5"),
+    ("meshFormat", "other", "netgen_vol"), ("meshElementDataset", None, "absolute"),
+    ("meshElementDataset", "triangles", "absolute"),
     ("elementIndices", [], "non-empty"), ("elementIndices", [2, 2], "distinct"),
     ("elementIndices", [-1], "nonnegative"),
 ])
@@ -359,6 +362,18 @@ def test_mesh_cell_boundary_sets_cannot_share_a_support(mesh_cells):
         boundary.GetRelationship("boundary:supports").SetTargets([support.GetPath()])
         region.GetRelationship("region:" + name).SetTargets([boundary.GetPath()])
     with pytest.raises(ValueError, match="more than one set"):
+        validate_laws(stage)
+
+
+@pytest.mark.parametrize("mesh_format", ["netgen_vol", "msh"])
+def test_mesh_cell_formats_with_file_order(mesh_cells, mesh_format):
+    """Guards: the format that fixes the element order is stated for every mesh_cells region."""
+    stage, region = mesh_cells
+    region.GetAttribute("geometry:meshElementDataset").Clear()
+    region.GetAttribute("geometry:meshFormat").Set(mesh_format)
+    validate_laws(stage)
+    region.GetAttribute("geometry:meshFormat").Clear()
+    with pytest.raises(ValueError, match="requires geometry:meshFormat"):
         validate_laws(stage)
 
 

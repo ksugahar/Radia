@@ -11,6 +11,8 @@ GeometryBindingAPI.geometry:body
 GeometryBindingAPI.geometry:mesh
 GeometryBindingAPI.geometry:meshAsset
 GeometryBindingAPI.geometry:meshSha256
+GeometryBindingAPI.geometry:meshFormat
+GeometryBindingAPI.geometry:meshElementDataset
 GeometryBindingAPI.geometry:elementKind
 GeometryBindingAPI.geometry:elementIndices
 GeometryBindingAPI.geometry:sourceBodyKey

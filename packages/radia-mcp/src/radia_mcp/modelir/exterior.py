@@ -168,14 +168,24 @@ def _target(prim, path):
 def validate_mesh_binding(prim):
     """Validate the optional artifact identity on a geometry binding."""
     asset_name, hash_name = "geometry:meshAsset", "geometry:meshSha256"
+    format_name, dataset_name = "geometry:meshFormat", "geometry:meshElementDataset"
     authored = _authored(prim, asset_name), _authored(prim, hash_name)
     if not any(authored):
+        if _authored(prim, format_name) or _authored(prim, dataset_name):
+            _reject("geometry:meshFormat and geometry:meshElementDataset require geometry:meshAsset")
         return
     asset, digest = _value(prim, asset_name), _value(prim, hash_name)
     if not all(authored) or not asset or not asset.path or digest is None:
         _reject("geometry:meshAsset and geometry:meshSha256 must be supplied together")
     if not re.fullmatch("[0-9a-f]{64}", digest):
         _reject("geometry:meshSha256 must contain 64 lower-case hexadecimal digits")
+    mesh_format, dataset = _value(prim, format_name), _value(prim, dataset_name)
+    if mesh_format is not None and mesh_format not in ("netgen_vol", "msh", "hdf5"):
+        _reject(f"geometry:meshFormat {mesh_format!r} must be netgen_vol, msh or hdf5")
+    if mesh_format == "hdf5" and not re.fullmatch("(/[^/]+)+", dataset or ""):
+        _reject("hdf5 requires an absolute geometry:meshElementDataset path")
+    if mesh_format != "hdf5" and dataset is not None:
+        _reject("geometry:meshElementDataset requires geometry:meshFormat hdf5")
 
 
 def validate_mesh_cell_region(prim):
@@ -185,6 +195,8 @@ def validate_mesh_cell_region(prim):
     validate_mesh_binding(prim)
     if not _authored(prim, "geometry:meshAsset") or not _value(prim, "geometry:elementKind"):
         _reject("mesh_cells requires a mesh artifact and geometry:elementKind")
+    if not _value(prim, "geometry:meshFormat"):
+        _reject("mesh_cells requires geometry:meshFormat")
     indices = _value(prim, "geometry:elementIndices")
     if not indices or min(indices) < 0 or len(set(indices)) != len(indices):
         _reject("geometry:elementIndices must be non-empty, distinct and nonnegative")

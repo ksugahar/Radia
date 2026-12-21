@@ -46,6 +46,11 @@ class "GeometryBindingAPI" (
     rel geometry:mesh
     asset geometry:meshAsset (doc = "Artifact containing the referenced mesh cells.")
     string geometry:meshSha256 (doc = "Lower-case SHA-256 digest of the mesh artifact file bytes.")
+    token geometry:meshFormat (
+        doc = "File format of geometry:meshAsset. It fixes the element order that geometry:elementIndices counts."
+        allowedTokens = ["netgen_vol", "msh", "hdf5"]
+    )
+    string geometry:meshElementDataset (doc = "Required with hdf5 and forbidden otherwise: absolute dataset path whose rows are the elements counted by geometry:elementIndices.")
     token geometry:elementKind
     int[] geometry:elementIndices
     string geometry:sourceBodyKey

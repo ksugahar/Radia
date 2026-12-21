@@ -515,7 +515,10 @@ H and vacuum H by volume fraction. Loss and mass density fall outside this law.
 A generated gap or sector region can use `mesh_cells` for its shape.
 Its geometry binding identifies the mesh artifact with the SHA-256 of the
 file bytes and selects cells by element kind and distinct zero-based positions
-in the file's element list for that kind. Contact, periodic, outer and
+in the file's element list for that kind. `geometry:meshFormat` fixes that
+list: `netgen_vol` and `msh` count the elements of the kind in file order,
+across blocks, and `hdf5` counts the rows of `geometry:meshElementDataset`,
+which holds elements of that one kind. Contact, periodic, outer and
 generated cut boundary sets are disjoint. The reader verifies that every
 outer face or edge belongs to one set by checking the mesh. Sliding pairs
 continue to use the motor's sliding-boundary relationship.
