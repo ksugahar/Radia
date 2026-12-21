@@ -19,13 +19,6 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "tests" / "test_tier_manifest.json"
 TIER_FILES_ENV = "RADIA_PYTEST_TIER_FILES"
 CPU_RELEASE_TIERS = ("native-smoke", "solver-numerics", "native-field")
-CPU_RELEASE_EXCLUSIONS = (
-    "validation_test/radia_mcp/test_aphi_gauge_point.py",
-    "validation_test/radia_mcp/test_axi_eddy_current_drive.py",
-    "validation_test/radia_mcp/test_eddy_driven_region.py",
-    "validation_test/radia_mcp/test_hoibc_weingarten_curvature.py",
-    "validation_test/radia_mcp/test_motor_periodic_step_reuse.py",
-)
 
 
 def pytest_addoption(parser):
@@ -245,7 +238,6 @@ def main(argv: list[str] | None = None) -> int:
             data = validate_tier_data(ROOT, read_tier_data(MANIFEST))
             paths = list(dict.fromkeys(
                 path for name in CPU_RELEASE_TIERS for path in profile_paths(data, name)
-                if path not in CPU_RELEASE_EXCLUSIONS
             ))
             budget = None
         else:

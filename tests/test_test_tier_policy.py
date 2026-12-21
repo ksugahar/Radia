@@ -64,7 +64,6 @@ def test_every_module_has_one_execution_tier():
     """Guards: new files cannot silently miss their distribution's suite.
     Assumes: Radia AMS also selects a focused subset of the smoke tests.
     """
-    import ast
     import re
 
     profiles = json.loads((ROOT / "tests/test_tier_manifest.json").read_text(
@@ -84,11 +83,6 @@ def test_every_module_has_one_execution_tier():
     assert "tools/validation_source_gate.py --force" in windows
     assert '"tools/validation_source_gate.py", "--force"' in linux
     assert not re.findall(r"--exclude-path (tests/\S+)", windows)
-    runner = (ROOT / "tools/run_test_tier.py").read_text(encoding="utf-8")
-    exclusions = next(ast.literal_eval(n.value) for n in ast.parse(runner).body
-                      if isinstance(n, ast.Assign) and n.targets[0].id == "CPU_RELEASE_EXCLUSIONS")
-    assert not [p for p in exclusions if p.startswith("tests/")]
-    assert set(exclusions) == set(re.findall(r"--exclude-path (validation_test/radia_mcp/\S+)", windows))
 
     wheel = {"fast-contracts", "native-smoke", "solver-numerics", "native-field", "solver-heavy"}
     other = {"repo-contracts", "native-build-contracts", "policy", "gpu", "mcp"}
@@ -120,3 +114,29 @@ def test_every_module_has_one_execution_tier():
             assert tiers == ["mcp"], (path, tiers)
         if re.search(r"RADIA_(?:HDIV_NATIVE_TEST_DIR|FEM_NATIVE_TEST_DIR|PEEC_FIN_GPU_TEST)", source):
             assert tiers == ["gpu"], (path, tiers)
+
+
+def test_cpu_release_lane_references_resolve(monkeypatch):
+    import ast
+    import re
+
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    import ci_linux_cpu_wheel
+    from run_test_tier import load_profile
+
+    windows = (ROOT / ".github/workflows/build-test.yml").read_text(encoding="utf-8")
+    # Join PowerShell continuation lines before inspecting the arguments.
+    calls = re.findall(r"python tools/run_test_tier.py ([^\n]+)", windows.replace("`\n", ""))
+    for call in calls:
+        profile = re.search(r"--profile ([-\w]+)", call).group(1)
+        assert set(re.findall(r"--exclude-path (\S+)", call)) <= set(load_profile(profile)[0])
+    linux = ast.parse(Path(ci_linux_cpu_wheel.__file__).read_text(encoding="utf-8"))
+    for call in ast.walk(linux):
+        if not isinstance(call, ast.Call):
+            continue
+        args = [arg.value if isinstance(arg, ast.Constant) else None for arg in call.args]
+        if args[:1] != ["tools/run_test_tier.py"]:
+            continue
+        profile = args[args.index("--profile") + 1]
+        assert not any(isinstance(arg, ast.Starred) for arg in call.args)
+        assert {args[i + 1] for i, arg in enumerate(args) if arg == "--exclude-path"} <= set(load_profile(profile)[0])

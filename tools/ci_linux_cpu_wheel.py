@@ -13,7 +13,6 @@ from zipfile import ZipFile
 
 from ci_fork_wheels import digest
 from ci_linux_hmatrix_diagnostic import NODE, diagnose
-from run_test_tier import CPU_RELEASE_DESELECTION, CPU_RELEASE_EXCLUSIONS
 
 ROOT = Path(__file__).resolve().parents[1]
 JOB = Path("/job")
@@ -126,10 +125,8 @@ def test():
 
         env.update(RADIA_TESTS_ALLOW_PARTIAL="0", RADIA_TEST_NGSOLVE_THREADS="1")
         numerics = EVIDENCE / "solver-numerics.xml"
-        exclusions = [arg for path in CPU_RELEASE_EXCLUSIONS for arg in ("--exclude-path", path)]
         python("tools/run_test_tier.py", "--profile", "solver-numerics", "--workers", "4",
-               "--junitxml", numerics, *exclusions,
-               env=dict(env, PYTEST_ADDOPTS=CPU_RELEASE_DESELECTION))
+               "--junitxml", numerics, env=env)
         report["suites"]["solver-numerics"] = suite_counts(numerics)
         if report["suites"]["solver-numerics"]["skipped"]:
             raise RuntimeError("The release numerical contracts had skipped tests")
