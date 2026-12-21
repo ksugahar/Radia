@@ -214,9 +214,9 @@ above and reads the typed OpenBoundaryAPI block.
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
 | `elastic:stiffnessTemperatures` | double[] | K | Optional | — | — | Stiffness temperatures |
-| `elastic:stiffnessTemperatureValues` | double[] | Pa | Optional | — | — | Consecutive 36-value row-major engineering-shear stiffness matrices. |
+| `elastic:stiffnessTemperatureValues` | double[] | Pa | Optional | — | — | Consecutive 6x6 stiffness matrices, 36 row-major values per temperature; stress = C * strain with engineering shear strain (twice the tensor component). Component order xx, yy, zz, yz, zx, xy. |
 | `elastic:stiffnessTemperatureInterpolation` | token | — | Optional | — | `linear` | Stiffness temperature interpolation |
-| `elastic:stiffnessTensor` | double[] | Pa | Optional | — | — | Stiffness tensor |
+| `elastic:stiffnessTensor` | double[] | Pa | Optional | — | — | 36 row-major values of the 6x6 stiffness; stress = C * strain with engineering shear strain (twice the tensor component). Component order xx, yy, zz, yz, zx, xy. |
 | `elastic:youngModulus` | double | Pa | Optional | — | — | Young modulus |
 | `elastic:poissonRatio` | double | 1 | Optional | — | — | Poisson ratio |
 | `elastic:massProportionalDamping` | double | 1/s | Optional | — | — | Mass proportional damping |
@@ -227,8 +227,8 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
-| `piezoelectric:stressChargeCoupling` | double[] | C/m^2 | Optional | — | — | Stress charge coupling |
-| `piezoelectric:stiffnessAtConstantElectricField` | double[] | Pa | Optional | — | — | Stiffness at constant electric field |
+| `piezoelectric:stressChargeCoupling` | double[] | C/m^2 | Optional | — | — | 18 row-major values of the 3x6 coupling e in D = e * strain + eps * E. Rows are electric displacement x, y, z. Columns are engineering strains in the order xx, yy, zz, yz, zx, xy. |
+| `piezoelectric:stiffnessAtConstantElectricField` | double[] | Pa | Optional | — | — | 36 row-major values of the 6x6 stiffness at constant electric field; stress = C * strain with engineering shear strain (twice the tensor component). Component order xx, yy, zz, yz, zx, xy. |
 | `piezoelectric:permittivityAtConstantStrain` | matrix3d | F/m | Optional | — | — | Permittivity at constant strain |
 
 ### AcousticFluidAPI
@@ -301,7 +301,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:spatialValueTable` | relationship | — | Optional | — | — | USD target paths for spatial Value Table |
 | `boundary:spatialValueAxis` | double3 | — | Optional | — | — | Spatial value axis |
 | `boundary:spatialValueMultiplier` | double | — | Optional | — | — | Spatial value multiplier |
-| `boundary:convectionModel` | token | — | Optional | — | `natural_plate` | natural_plate uses outward heat flux with the authored plate factor and length. See IR.md for the below-ambient qualification limit. |
+| `boundary:convectionModel` | token | — | Optional | — | `natural_plate` | natural_plate is an empirical natural-convection law for outward heat flux with the authored plate factor and characteristic length. Version 1 does not fix its formula or its use below ambient temperature. |
 | `boundary:plateFactor` | double | — | Optional | — | — | Plate factor |
 | `boundary:characteristicLength` | double | m | Optional | — | — | Characteristic length |
 | `boundary:normalParticleVelocityMagnitude` | double | m/s | Optional | — | — | Normal particle velocity magnitude |
@@ -309,7 +309,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:ownerBodies` | relationship | — | Optional | — | — | Resolved geometry body prims that own this condition or its selected supports. |
 | `boundary:portNumber` | int | — | Optional | — | — | Port number |
 | `boundary:portType` | token | — | Optional | — | — | Port type |
-| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `port`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
+| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
 | `boundary:passiveScalarFlux` | double | — | Optional | — | — | Passive scalar flux |
 | `boundary:resultAsset` | asset | — | Optional | — | — | Result asset |
 | `boundary:resultSha256` | string | — | Optional | — | — | Result sha256 |
@@ -583,7 +583,7 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
-| `frame:acceleration` | double3 | m/s^2 | Optional | — | — | Acceleration |
+| `frame:acceleration` | double3 | m/s^2 | Optional | — | — | Uniform acceleration applied to the regions; the body force density is +density * acceleration. Gravity along -z is (0, 0, -9.8). This is not the acceleration of a moving frame, whose inertial force has the opposite sign. |
 | `frame:angularVelocity` | double3 | rad/s | Optional | — | — | Angular velocity |
 | `frame:rotationOrigin` | point3d | m | Optional | — | — | Rotation origin |
 | `frame:regions` | relationship | — | Optional | — | — | USD target paths for regions |
@@ -617,7 +617,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `motor:slidingCoupling` | token | — | Optional | — | — | Sliding coupling |
 | `motor:gapLayerCount` | int | — | Optional | — | — | Gap layer count |
 | `motor:gapCutFraction` | double | — | Optional | — | — | Gap cut fraction |
-| `motor:gapNodePitch` | double | — | Optional | — | — | Gap node pitch |
+| `motor:gapNodePitch` | double | rad | Optional | — | — | Mechanical angle between adjacent nodes on the sliding circle, for a uniform pitch. |
 | `motor:inertia` | double | — | Optional | — | — | Inertia |
 | `motor:loadTorque` | relationship | — | Optional | — | — | USD target paths for load Torque |
 | `motor:coulombFriction` | double | — | Optional | — | — | Coulomb friction |

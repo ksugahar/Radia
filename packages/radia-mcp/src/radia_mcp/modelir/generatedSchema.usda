@@ -123,13 +123,14 @@ class "ElasticMaterialAPI"
         customData = { string unit = "K" }
     )
     double[] elastic:stiffnessTemperatureValues (
-        doc = "Consecutive 36-value row-major engineering-shear stiffness matrices."
+        doc = "Consecutive 6x6 stiffness matrices, 36 row-major values per temperature; stress = C * strain with engineering shear strain (twice the tensor component). Component order xx, yy, zz, yz, zx, xy."
         customData = { string unit = "Pa" }
     )
     token elastic:stiffnessTemperatureInterpolation (
         allowedTokens = ["linear"]
     )
     double[] elastic:stiffnessTensor (
+        doc = "36 row-major values of the 6x6 stiffness; stress = C * strain with engineering shear strain (twice the tensor component). Component order xx, yy, zz, yz, zx, xy."
         customData = {
             string unit = "Pa"
         }
@@ -164,11 +165,13 @@ class "ElasticMaterialAPI"
 class "PiezoelectricAPI"
 {
     double[] piezoelectric:stressChargeCoupling (
+        doc = "18 row-major values of the 3x6 coupling e in D = e * strain + eps * E. Rows are electric displacement x, y, z. Columns are engineering strains in the order xx, yy, zz, yz, zx, xy."
         customData = {
             string unit = "C/m^2"
         }
     )
     double[] piezoelectric:stiffnessAtConstantElectricField (
+        doc = "36 row-major values of the 6x6 stiffness at constant electric field; stress = C * strain with engineering shear strain (twice the tensor component). Component order xx, yy, zz, yz, zx, xy."
         customData = {
             string unit = "Pa"
         }
@@ -304,7 +307,7 @@ class "BoundaryConditionAPI"
     double3 boundary:spatialValueAxis
     double boundary:spatialValueMultiplier
     token boundary:convectionModel (
-        doc = "natural_plate uses outward heat flux with the authored plate factor and length. See IR.md for the below-ambient qualification limit."
+        doc = "natural_plate is an empirical natural-convection law for outward heat flux with the authored plate factor and characteristic length. Version 1 does not fix its formula or its use below ambient temperature."
         allowedTokens = ["natural_plate"]
     )
     double boundary:plateFactor
@@ -330,7 +333,7 @@ class "BoundaryConditionAPI"
             "acoustic_impedance", "prescribed_normal_inlet_speed", "outlet", "slip_wall", "solid_wall",
             "free", "edge_load", "prescribed_normal_displacement", "prescribed_rotation",
             "interface_contact", "discontinuity", "uniform_displacement", "sound_hard",
-            "spring_foundation", "fan_inlet", "port", "paired_spring", "prescribed_temperature", "surface_radiation", "prescribed_current", "no_flux", "prescribed_flux", "no_diffusion", "referenced_field_load", "inlet_outlet", "remote_displacement", "rigid_coupling"
+            "spring_foundation", "fan_inlet", "paired_spring", "prescribed_temperature", "surface_radiation", "prescribed_current", "no_flux", "prescribed_flux", "no_diffusion", "referenced_field_load", "inlet_outlet", "remote_displacement", "rigid_coupling"
         ]
     )
     double boundary:passiveScalarFlux
@@ -923,6 +926,7 @@ class "CoordinateSystemAPI"
 class "FrameMotionAPI"
 {
     double3 frame:acceleration (
+        doc = "Uniform acceleration applied to the regions; the body force density is +density * acceleration. Gravity along -z is (0, 0, -9.8). This is not the acceleration of a moving frame, whose inertial force has the opposite sign."
         customData = { string unit = "m/s^2" }
     )
     double3 frame:angularVelocity (
@@ -980,7 +984,10 @@ class "MotorAPI" (
     token motor:slidingCoupling
     int motor:gapLayerCount
     double motor:gapCutFraction
-    double motor:gapNodePitch
+    double motor:gapNodePitch (
+        doc = "Mechanical angle between adjacent nodes on the sliding circle, for a uniform pitch."
+        customData = { string unit = "rad" }
+    )
     double motor:inertia
     rel motor:loadTorque
     double motor:coulombFriction
