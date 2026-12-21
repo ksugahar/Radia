@@ -386,8 +386,8 @@ in-phase real amplitude with the declared peak or RMS convention.
 
 ## Flow boundaries and buoyancy
 
-Flow fields use `flow` or `potential_flow`. A prescribed velocity
-potential on a `potential_flow` field uses
+Moving and rotating walls and buoyancy apply to `fluid` fields. A
+prescribed velocity potential on a `potential_flow` field uses
 v = +grad phi. A moving no-slip wall translates in its plane. The reader
 requires planar faces. A rotating no-slip wall uses v(x) = omega a cross
 (x - x0), with right-hand rotation about the unit axis a. The reader
@@ -411,7 +411,7 @@ Without a density model the material uses its authored density.
 
 ## Transported scalars
 
-The `scalar_transport` field describes dc/dt + v dot grad c =
+The `passive_scalar` field describes dc/dt + v dot grad c =
 div((D + nu_t/Sc_t) grad c) + s for divergence-free v and
 constant density. With no advecting field there is pure diffusion.
 Molecular diffusivity D is nonnegative. For turbulent advection the

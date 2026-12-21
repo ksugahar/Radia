@@ -1,5 +1,6 @@
 from pathlib import Path
 import re
+from runpy import run_path
 
 from pxr import Sdf
 
@@ -143,7 +144,16 @@ def render():
                   "available to USD consumers. The solve reader uses the record profile",
                   "above and reads the typed OpenBoundaryAPI block.", ""])
     for prim in prims:
-        lines.extend([f"### {prim.name}", "",
+        lines.extend([f"### {prim.name}", ""])
+        if prim.name == "FieldAPI":
+            vocabulary = run_path(str(SCHEMA.with_name("materials.py")))["FORMULATIONS_BY_PHYSICS"]
+            lines.extend(["| Physics | USD formulation | Accepted aliases |",
+                          "|---|---|---|"])
+            for physics, (canonical, *aliases) in vocabulary.items():
+                alias_text = ", ".join(f"`{alias}`" for alias in aliases) or "—"
+                lines.append(f"| {physics.capitalize()} | `{canonical}` | {alias_text} |")
+            lines.append("")
+        lines.extend([
                       "| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |",
                       "|---|---|---|---|---|---|---|"])
         for prop in prim.properties:

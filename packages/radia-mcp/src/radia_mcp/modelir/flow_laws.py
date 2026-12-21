@@ -4,8 +4,12 @@ from math import exp, expm1, hypot, isfinite
 
 from .laws import _fail, _number, _prim, _require_fields, _targets, _token, _value, _vector
 
+from .materials import FORMULATIONS_BY_PHYSICS
 
-_FLOW = ("flow", "potential_flow")
+
+_FLUID = FORMULATIONS_BY_PHYSICS["fluid flow"]
+_PASSIVE_SCALAR = FORMULATIONS_BY_PHYSICS["scalar transport"]
+_THERMAL = FORMULATIONS_BY_PHYSICS["heat transfer"]
 _SCALARS = ("tracer", "molar_concentration", "mass_concentration", "mole_fraction", "mass_fraction")
 
 
@@ -109,7 +113,7 @@ def _validate_flow_boundary(stage, prim, defaults):
     if kind not in requirements:
         return
     name = requirements[kind]
-    formulations = ("potential_flow",) if kind == "prescribed_velocity_potential" else _FLOW
+    formulations = FORMULATIONS_BY_PHYSICS["potential flow"] if kind == "prescribed_velocity_potential" else _FLUID
     fields = _require_fields(stage, prim, "boundary:field", formulations)
     supports = _boundary_supports(stage, prim, fields, defaults)
     if kind == "prescribed_velocity_potential":
@@ -158,7 +162,7 @@ def _validate_buoyancy(stage, field, prims):
     if model is None:
         return
     _token(field, "field:buoyancyModel", ("density_difference", "boussinesq"))
-    if _value(field, "field:formulation") not in _FLOW:
+    if _value(field, "field:formulation") not in _FLUID:
         _fail(field, "field:buoyancyModel", "requires a flow field")
     _number(field, "field:referenceDensity", positive=True)
     if not any(frame.HasAPI("FrameMotionAPI") and field.GetPath() in _targets(frame, "frame:field")
@@ -167,11 +171,11 @@ def _validate_buoyancy(stage, field, prims):
         _fail(field, "field:buoyancyModel", "requires nonzero frame:acceleration acting on this field")
     temperature_paths = _targets(field, temperature_name)
     if temperature_paths:
-        _require_fields(stage, field, temperature_name, ("heat_transfer", "thermal"))
+        _require_fields(stage, field, temperature_name, _THERMAL)
         if len(temperature_paths) != 1:
             _fail(field, temperature_name, "requires one thermal field")
     if has_scalar:
-        scalar = _require_fields(stage, field, scalar_name, ("scalar_transport",))[0]
+        scalar = _require_fields(stage, field, scalar_name, _PASSIVE_SCALAR)[0]
         if len(scalar_paths) != 1:
             _fail(field, scalar_name, "requires one scalar field")
         _number(field, slope)
@@ -204,13 +208,13 @@ def _validate_ideal_gas(stage, prims):
     if not ideal_gases:
         return
     for field in prims:
-        if _value(field, "field:formulation") not in _FLOW:
+        if _value(field, "field:formulation") not in _FLUID:
             continue
         if any(material and material.GetPath() in ideal_gases
                for _, material in _region_materials(stage, field, prims)):
             _token(field, "field:buoyancyModel", ("density_difference",))
             _number(field, "field:referencePressure", positive=True)
-            _require_fields(stage, field, "field:temperatureField", ("heat_transfer", "thermal"))
+            _require_fields(stage, field, "field:temperatureField", _THERMAL)
 
 
 def validate_flow_laws(stage):
@@ -221,7 +225,7 @@ def validate_flow_laws(stage):
         _validate_flow_boundary(stage, prim, defaults)
         _validate_buoyancy(stage, prim, prims)
         if _value(prim, "field:referencePressure") is not None:
-            if _value(prim, "field:formulation") not in _FLOW:
+            if _value(prim, "field:formulation") not in _FLUID:
                 _fail(prim, "field:referencePressure", "requires a flow field")
             _number(prim, "field:referencePressure", positive=True)
     _validate_ideal_gas(stage, prims)
@@ -248,7 +252,7 @@ def validate_scalar_laws(stage):
     """Validate transported scalar fields, inputs and material diffusivity."""
     prims = list(stage.Traverse())
     defaults = _defaults(prims)
-    formulation = ("scalar_transport",)
+    formulation = _PASSIVE_SCALAR
     for prim in prims:
         scalar = _value(prim, "field:formulation") == formulation[0]
         quantity, ambient, advecting, schmidt = (
@@ -264,7 +268,7 @@ def validate_scalar_laws(stage):
             if paths:
                 if len(paths) != 1:
                     _fail(prim, advecting, "requires at most one flow field")
-                flow = _require_fields(stage, prim, advecting, _FLOW)[0]
+                flow = _require_fields(stage, prim, advecting, _FLUID)[0]
             if _value(prim, schmidt) is not None:
                 if _value(flow, "field:flowRegime") != "turbulent":
                     _fail(prim, schmidt, "requires a turbulent advecting field")
@@ -274,7 +278,7 @@ def validate_scalar_laws(stage):
                     _fail(region, "region:material", "requires material with scalar diffusivity")
                 _number(material, "material:scalarDiffusivity", nonnegative=True)
         elif paths or any(_value(prim, name) is not None for name in (quantity, ambient, schmidt)):
-            _fail(prim, "field:formulation", "requires scalar_transport")
+            _fail(prim, "field:formulation", f"requires {formulation[0]}")
         if _value(prim, "material:scalarDiffusivity") is not None:
             _number(prim, "material:scalarDiffusivity", nonnegative=True)
         if _value(prim, "field:defaultBoundary") == "prescribed_scalar":

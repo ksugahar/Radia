@@ -1,5 +1,21 @@
 """Material completeness for authored ModelIR USD values."""
-from math import isclose
+from math import isclose, isfinite
+
+# The first token is the typed USD spelling. Remaining tokens are legacy aliases.
+FORMULATIONS_BY_PHYSICS = {
+    "magnetostatics": ("magnetostatic", "magnetostatic_A", "magnetic_scalar"),
+    "magnetodynamics": ("magnetodynamic", "magnetodynamic_A"),
+    "electrostatics": ("electrostatic",),
+    "electric currents": ("electric_currents",),
+    "electromagnetic waves": ("electromagnetic_waves",),
+    "heat transfer": ("thermal", "heat_transfer"),
+    "elasticity": ("elastic",),
+    "piezoelectricity": ("piezoelectric",),
+    "acoustics": ("acoustic",),
+    "fluid flow": ("fluid",),
+    "potential flow": ("potential_flow",),
+    "scalar transport": ("passive_scalar",),
+}
 
 # Each inner tuple lists alternatives for one required quantity.
 MAGNETIC = ("relativePermeability", "bhCurve", "permanentMagnet")
@@ -58,7 +74,7 @@ def material_completeness(stage):
     def has(prim, *names):
         return all(value(prim, name) is not None for name in names)
 
-    def present(material, quantity):
+    def present(material, quantity, formulation=None):
         if quantity == "bhCurve":
             return any(has(stage.GetPrimAtPath(path), "bh:fieldStrengths", "bh:fluxDensities")
                        for path in targets(material, "magnetic:bhCurve"))
@@ -73,6 +89,13 @@ def material_completeness(stage):
         name = prefix + quantity
         if not material:
             return False
+        if (quantity == "density"
+                and formulation in (FORMULATIONS_BY_PHYSICS["fluid flow"][0],
+                                    FORMULATIONS_BY_PHYSICS["heat transfer"][0])
+                and value(material, "material:densityModel") == "ideal_gas"):
+            molar_mass = value(material, "material:molarMass")
+            if molar_mass is not None and isfinite(molar_mass) and molar_mass > 0:
+                return True
         if quantity == "resistivity" and has(material, "linzRes:referenceResistivity",
                                               "linzRes:temperatureCoefficient",
                                               "linzRes:referenceTemperature"):
@@ -123,7 +146,7 @@ def material_completeness(stage):
             missing = [list(options) for options in requirements
                        if not any(overrides.intersection(
                            ("material:" + q, "material:" + q + "Tensor", "elastic:" + q))
-                                  or present(material, q) for q in options)]
+                                  or present(material, q, formulation) for q in options)]
             if material and not thermal_reaches_region and not has(study, "study:defaultTemperature"):
                 table_properties = {path.name for table in material.GetChildren()
                                     if value(table, "table:independentQuantity") == "temperature"

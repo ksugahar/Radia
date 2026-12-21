@@ -2,6 +2,8 @@
 
 from math import hypot, isfinite, pi
 
+from .materials import FORMULATIONS_BY_PHYSICS
+
 
 def _value(prim, name):
     attr = prim.GetAttribute(name) if prim else None
@@ -28,8 +30,8 @@ def _number(prim, name, *, positive=False, nonnegative=False):
     value = _value(prim, name)
     if (value is None or not isfinite(value) or (positive and value <= 0)
             or (nonnegative and value < 0)):
-        requirement = "positive" if positive else "nonnegative" if nonnegative else "finite"
-        _fail(prim, name, f"requires an authored finite {requirement} value")
+        requirement = " positive" if positive else " nonnegative" if nonnegative else ""
+        _fail(prim, name, f"requires an authored finite{requirement} value")
     return value
 
 
@@ -208,7 +210,7 @@ def validate_structural(stage):
         if _value(prim, "study:kind") != "stationary":
             _fail(prim, "study:inertiaRelief", "requires a stationary study")
         all_fields = _targets(prim, "study:fields")
-        fields = [field for field in prims if _value(field, "field:formulation") == "elastic"
+        fields = [field for field in prims if _value(field, "field:formulation") in FORMULATIONS_BY_PHYSICS["elasticity"]
                   and (not all_fields or field.GetPath() in all_fields)]
         if not fields:
             _fail(prim, "study:inertiaRelief", "requires an elastic field")
@@ -358,10 +360,11 @@ def validate_boundary_laws(stage):
         if kind not in ("prescribed_acoustic_pressure", "electrode_kinetics"):
             continue
         fields = _targets(prim, "boundary:field")
-        formulation = "acoustic" if kind == "prescribed_acoustic_pressure" else "electric_currents"
-        if not fields or any(_value(stage.GetPrimAtPath(path), "field:formulation") != formulation
+        physics = "acoustics" if kind == "prescribed_acoustic_pressure" else "electric currents"
+        formulations = FORMULATIONS_BY_PHYSICS[physics]
+        if not fields or any(_value(stage.GetPrimAtPath(path), "field:formulation") not in formulations
                              for path in fields):
-            _fail(prim, "boundary:field", f"requires {formulation} field targets")
+            _fail(prim, "boundary:field", f"requires {formulations[0]} field targets")
         default_fields = defaults.get(prim.GetPath(), [])
         supports = _targets(prim, "boundary:supports")
         if default_fields:
@@ -465,15 +468,17 @@ def _validate_electromagnetic_laws(stage):
     prims = list(stage.Traverse())
     defaults = {path for field in prims for path in _targets(field, "field:defaultBoundaryCondition")}
     studies = [prim for prim in prims if prim.HasAPI("StudyAPI")]
+    magnetic_formulations = (FORMULATIONS_BY_PHYSICS["magnetostatics"]
+                             + FORMULATIONS_BY_PHYSICS["magnetodynamics"])
     for prim in prims:
         density = "distributedSource:volumeChargeDensity"
         if _value(prim, density) is not None:
             _number(prim, density)
-            _require_fields(stage, prim, "source:field", ("electrostatic",))
+            _require_fields(stage, prim, "source:field", FORMULATIONS_BY_PHYSICS["electrostatics"])
         charge = "boundary:pointCharge"
         if _value(prim, "boundary:kind") == "point_charge":
             _number(prim, charge)
-            fields = _require_fields(stage, prim, "boundary:field", ("electrostatic",))
+            fields = _require_fields(stage, prim, "boundary:field", FORMULATIONS_BY_PHYSICS["electrostatics"])
             if prim.GetPath() in defaults:
                 _fail(prim, "boundary:kind", "point charge cannot be a default boundary")
             for field in fields:
@@ -497,8 +502,7 @@ def _validate_electromagnetic_laws(stage):
         targets = _targets(prim, time)
         if _value(prim, quantity) is None and _value(prim, value) is None and not targets:
             continue
-        if _value(prim, "field:formulation") not in (
-                "magnetostatic_A", "magnetodynamic_A", "magnetic_scalar"):
+        if _value(prim, "field:formulation") not in magnetic_formulations:
             _fail(prim, quantity, "requires a magnetic field")
         _token(prim, quantity, ("magnetic_flux_density", "magnetic_field_strength"))
         if not _vector(_value(prim, value)):

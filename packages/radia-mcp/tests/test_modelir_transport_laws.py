@@ -2,19 +2,22 @@
 Assumes: hand-computed vacuum and transport solutions in model axes.
 """
 
+import ast
 from math import pi
+from pathlib import Path
 
 import pytest
 
 pytest.importorskip("pxr")
 from pxr import Gf, Usd
 
-from radia_mcp.modelir import usd_io
+from radia_mcp.modelir import flow_laws, laws, usd_io
 from radia_mcp.modelir.flow_laws import (
     buoyancy_force_density, ideal_gas_density, rotating_wall_velocity,
     steady_scalar_transport, velocity_from_potential_difference,
 )
 from radia_mcp.modelir.laws import charged_sphere_potential, point_charge_potential, validate_laws
+from radia_mcp.modelir.materials import FORMULATIONS_BY_PHYSICS, material_completeness
 from radia_mcp.modelir.names import require_known_names
 
 
@@ -78,8 +81,13 @@ def electromagnetic(record):
                        magnetic=magnetic, study=study, root=stage.GetDefaultPrim())
 
 
-def test_electromagnetic_round_trip(electromagnetic, tmp_path):
-    round_trip(electromagnetic[0], tmp_path)
+@pytest.mark.parametrize("formulation", [
+    "magnetostatic", "magnetodynamic", "magnetostatic_A", "magnetodynamic_A", "magnetic_scalar",
+])
+def test_electromagnetic_round_trip(electromagnetic, tmp_path, formulation):
+    stage, nodes = electromagnetic
+    nodes["magnetic"].GetAttribute("field:formulation").Set(formulation)
+    round_trip(stage, tmp_path)
 
 
 @pytest.mark.parametrize("node,attr,value,error", [
@@ -135,10 +143,10 @@ def test_buoyancy_force_sign():
 @pytest.fixture
 def flow_record(record):
     stage, make = record
-    thermal = make("Thermal", "Field", field_formulation="heat_transfer")
+    thermal = make("Thermal", "Field", field_formulation="thermal")
     material = make("Fluid", "Material", material_volumetricThermalExpansionCoefficient=1/300)
     region = make("Region", "Region", region_material=material)
-    flow = make("Flow", "Field", field_formulation="flow", field_buoyancyModel="boussinesq",
+    flow = make("Flow", "Field", field_formulation="fluid", field_buoyancyModel="boussinesq",
                 field_referenceDensity=1.2, field_referenceTemperature=300,
                 field_temperatureField=thermal, field_regions=region)
     frame = make("Gravity", "FrameMotion", frame_field=flow, frame_acceleration=Gf.Vec3d(0, 0, -9.8))
@@ -173,7 +181,9 @@ def test_flow_round_trip(flow_record, tmp_path):
 
 
 @pytest.mark.parametrize("node,attr,value,error", [
-    ("potential", "field:formulation", "flow", "potential_flow"),
+    ("potential", "field:formulation", "fluid", "potential_flow"),
+    ("flow", "field:formulation", "flow", "requires a flow field"),
+    ("flow", "field:formulation", "potential_flow", "requires a flow field"),
     ("outlet", "boundary:velocityPotential", None, "velocityPotential"),
     ("face", "support:kind", "edge", "supports"),
     ("moving", "boundary:wallVelocity", Gf.Vec3d(1, 0, 0), "tangential"),
@@ -230,7 +240,7 @@ def test_scalar_only_boussinesq(flow_record, tmp_path):
     flow = nodes["flow"]
     scalar = stage.DefinePrim("/Model/Scalar", "Scope")
     scalar.AddAppliedSchema("FieldAPI")
-    scalar.GetAttribute("field:formulation").Set("scalar_transport")
+    scalar.GetAttribute("field:formulation").Set("passive_scalar")
     scalar.GetAttribute("field:scalarQuantity").Set("molar_concentration")
     nodes["material"].GetAttribute("material:scalarDiffusivity").Set(0)
     scalar.GetRelationship("field:regions").SetTargets(flow.GetRelationship("field:regions").GetTargets())
@@ -266,10 +276,10 @@ def test_steady_scalar_peclet_sign_and_limits():
 @pytest.fixture
 def scalar_record(record):
     stage, make = record
-    flow = make("Flow", "Field", field_formulation="flow", field_flowRegime="turbulent")
+    flow = make("Flow", "Field", field_formulation="fluid", field_flowRegime="turbulent")
     material = make("Material", "Material", material_scalarDiffusivity=0)
     region = make("Region", "Region", region_material=material)
-    scalar = make("Scalar", "Field", field_formulation="scalar_transport",
+    scalar = make("Scalar", "Field", field_formulation="passive_scalar",
                   field_scalarQuantity="mass_fraction", field_advectingField=flow,
                   field_turbulentSchmidtNumber=0.7, field_regions=region,
                   field_ambientScalarValue=0.25)
@@ -294,6 +304,8 @@ def test_scalar_round_trip(scalar_record, tmp_path):
 
 @pytest.mark.parametrize("node,attr,value,error", [
     ("scalar", "field:scalarQuantity", None, "scalarQuantity"),
+    ("scalar", "field:formulation", "scalar_transport", "passive_scalar"),
+    ("flow", "field:formulation", "flow", "advectingField"),
     ("scalar", "field:scalarQuantity", "percent", "scalarQuantity"),
     ("scalar", "field:ambientScalarValue", -0.01, "fraction"),
     ("initial", "initial:scalarValue", 1.01, "fraction"),
@@ -331,4 +343,47 @@ def test_scalar_concentration_and_advection_targets(scalar_record):
         validate_laws(stage)
     advecting.ClearTargets(True)
     with pytest.raises(ValueError, match="turbulent advecting"):
+        validate_laws(stage)
+
+
+
+def test_ideal_gas_supplies_fluid_and_thermal_density(record):
+    stage, make = record
+    material = make("Gas", "Material", material_densityModel="ideal_gas", material_molarMass=0.028965,
+                    material_dynamicViscosity=1e-5, material_thermalConductivity=0.025,
+                    material_heatCapacity=1005)
+    make("Regions/Gas", "Region", region_material=material)
+    make("Fields/Flow", "Field", field_formulation="fluid")
+    make("Fields/Temperature", "Field", field_formulation="thermal")
+    make("Study", "Study", study_kind="transient")
+    findings = material_completeness(stage)
+    assert len(findings) == 2
+    assert all(not finding["missing"] and not finding["mismatches"] for finding in findings)
+    material.GetAttribute("material:molarMass").Clear()
+    assert [finding["missing"] for finding in material_completeness(stage)] == [
+        [["density"]], [["density"]],
+    ]
+
+
+@pytest.mark.parametrize("module", [laws, flow_laws])
+def test_law_formulation_words_come_from_shared_vocabulary(module):
+    words = {word for group in FORMULATIONS_BY_PHYSICS.values() for word in group}
+    words.update(("flow", "scalar_transport"))
+    tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
+    # Contact resistance uses a thermal channel independently of field formulation.
+    contact_channels = [node.iter for node in ast.walk(tree)
+                        if isinstance(node, ast.For) and isinstance(node.target, ast.Name)
+                        and node.target.id == "channel" and isinstance(node.iter, ast.Tuple)]
+    channel_nodes = {node for channels in contact_channels for node in channels.elts}
+    assert not {node.value for node in ast.walk(tree)
+                if isinstance(node, ast.Constant) and isinstance(node.value, str)
+                and node not in channel_nodes}.intersection(words)
+    assert any(isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name)
+               and node.value.id == "FORMULATIONS_BY_PHYSICS" for node in ast.walk(tree))
+
+
+def test_missing_point_charge_error(electromagnetic):
+    stage, nodes = electromagnetic
+    nodes["point"].GetAttribute("boundary:pointCharge").Clear()
+    with pytest.raises(ValueError, match="requires an authored finite value"):
         validate_laws(stage)
