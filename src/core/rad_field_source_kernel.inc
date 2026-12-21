@@ -141,7 +141,7 @@ RAD_FIELD_KERNEL inline double CurvedTriDensity(const CurvedTriSource& source, d
 }
 
 RAD_FIELD_KERNEL inline void AddCurvedTet(const CurvedTetSource& source, const double r[3], double out[3], const double* gauss_points,
-    const double* gauss_weights, int nq, bool reference_charge) {
+    const double* gauss_weights, int nq, bool reference_charge = false) {
         double xi0[3];
         ClosestRefTet(source.nodes, r, xi0);
         const double corners[4][3] = {{0,0,0},{1,0,0},{0,1,0},{0,0,1}};
@@ -189,7 +189,7 @@ RAD_FIELD_KERNEL inline void AddCurvedTet(const CurvedTetSource& source, const d
     }
 
 RAD_FIELD_KERNEL inline void AddCurvedTriangle(const CurvedTriSource& source, const double r[3], double out[3], const double* gauss_points,
-    const double* gauss_weights, int nq, bool reference_charge) {
+    const double* gauss_weights, int nq, bool reference_charge = false) {
         double xi0[2];
         ClosestRefTri(source.nodes, r, xi0);
         const double corners[3][2] = {{0,0},{1,0},{0,1}};
