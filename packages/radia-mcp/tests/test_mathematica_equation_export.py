@@ -73,7 +73,7 @@ def test_failed_evaluation_never_writes(monkeypatch, tmp_path, stdout):
 
 
 def test_new_tool_registered_without_kernel(monkeypatch):
-    def mathematica_evaluate(*a, **k):
+    def mathematica_evaluate(code: str, timeout: int = 60) -> dict:
         pytest.fail("discovery launched kernel")
 
     monkeypatch.setattr(tools, "mathematica_evaluate", mathematica_evaluate)
