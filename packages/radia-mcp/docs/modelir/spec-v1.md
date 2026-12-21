@@ -184,6 +184,32 @@ reader supports transforms, and an inverse entry counts as listing the operation
 their defining API and unregistered prim types are reported. For version
 1.0.x and draft 0.8, all these findings are reported without rejecting the record.
 
+## First-order asymptotic open boundary
+
+For three-dimensional electrostatics, `boundary:kind = asymptotic_open`
+sets the potential to zero at infinity through the face condition
+`dV/dn + ((n·r)/|r|²) V = 0`, where `r = x − origin` and `n` is the
+outward unit normal of the computed region. Add
+`∫ ε ((n·r)/|r|²) V v dS` to the weak form, with the permittivity of the
+computed region at the face. The law is exact for a point charge at the
+origin in a homogeneous medium on any closed surface enclosing it.
+Otherwise it is approximate.
+
+Author order 1, a finite origin in metres in the model coordinates of
+the support faces, and exactly one electrostatic field. The model space
+must specify `three_dimensional`. Author supports unless the condition is
+the field's default through `field:defaultBoundaryCondition`. Such a default
+covers the unclaimed exterior faces and requires omitting supports and the
+default token. Other boundary kinds forbid the order and origin properties.
+Explicit supports cannot overlap another condition for the same field.
+
+The origin must lie off the support faces, and `n·r` must be nonnegative
+everywhere on them. Sampling does not prove this over a curved face.
+The reader is responsible for checking each whole face.
+
+`OpenBoundaryAPI` maps an exterior domain. The asymptotic condition acts on
+faces. Choose one treatment for each outer boundary.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -382,7 +408,9 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:ownerBodies` | relationship | — | Optional | — | — | Resolved geometry body prims that own this condition or its selected supports. |
 | `boundary:portNumber` | int | — | Optional | — | — | Port number |
 | `boundary:portType` | token | — | Optional | — | — | Port type |
-| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
+| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
+| `boundary:asymptoticOrder` | int | — | Required only for asymptotic_open | — | — | First-order electrostatic asymptotic open boundary. The order must be 1. |
+| `boundary:asymptoticOrigin` | double3 | m | Required only for asymptotic_open | — | — | Expansion origin in the model coordinates of the support faces. |
 | `boundary:passiveScalarFlux` | double | — | Optional | — | — | Outward scalar flux in the scalar unit times m/s. Positive values leave the field region. |
 | `boundary:resultAsset` | asset | — | Optional | — | — | Result asset |
 | `boundary:resultSha256` | string | — | Optional | — | — | Result sha256 |
@@ -537,7 +565,7 @@ above and reads the typed OpenBoundaryAPI block.
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
 | `space:planeFormulation` | token | — | Optional | — | `plane_stress`, `plane_strain` | Plane formulation |
-| `space:kind` | token | — | Optional | — | — | Kind |
+| `space:kind` | token | — | Optional | — | — | three_dimensional uses all three coordinates. planar ignores z and uses space:planeFormulation and space:thickness. axisymmetric is about space:axisOrigin and space:axisDirection. |
 | `space:thickness` | double | m | Optional | — | — | Thickness |
 | `space:planeOrigin` | double3 | m | Optional | — | — | Plane origin |
 | `space:planeXAxis` | double3 | 1 | Optional | — | — | Plane xaxis |

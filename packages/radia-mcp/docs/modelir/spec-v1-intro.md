@@ -183,3 +183,29 @@ omitted from `xformOpOrder` is rejected even if its value is identity or the
 reader supports transforms, and an inverse entry counts as listing the operation. Known ModelIR fields without
 their defining API and unregistered prim types are reported. For version
 1.0.x and draft 0.8, all these findings are reported without rejecting the record.
+
+## First-order asymptotic open boundary
+
+For three-dimensional electrostatics, `boundary:kind = asymptotic_open`
+sets the potential to zero at infinity through the face condition
+`dV/dn + ((n·r)/|r|²) V = 0`, where `r = x − origin` and `n` is the
+outward unit normal of the computed region. Add
+`∫ ε ((n·r)/|r|²) V v dS` to the weak form, with the permittivity of the
+computed region at the face. The law is exact for a point charge at the
+origin in a homogeneous medium on any closed surface enclosing it.
+Otherwise it is approximate.
+
+Author order 1, a finite origin in metres in the model coordinates of
+the support faces, and exactly one electrostatic field. The model space
+must specify `three_dimensional`. Author supports unless the condition is
+the field's default through `field:defaultBoundaryCondition`. Such a default
+covers the unclaimed exterior faces and requires omitting supports and the
+default token. Other boundary kinds forbid the order and origin properties.
+Explicit supports cannot overlap another condition for the same field.
+
+The origin must lie off the support faces, and `n·r` must be nonnegative
+everywhere on them. Sampling does not prove this over a curved face.
+The reader is responsible for checking each whole face.
+
+`OpenBoundaryAPI` maps an exterior domain. The asymptotic condition acts on
+faces. Choose one treatment for each outer boundary.

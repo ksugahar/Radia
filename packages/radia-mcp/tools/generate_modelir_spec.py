@@ -69,6 +69,8 @@ PRESENCE = {
     "region:generatedReferenceRadius": "Optional for sphere rule",
     "region:generatedCutBoundaries": "Optional for automatic extent",
     "field:defaultBoundaryCondition": "Optional, exclusive with default token",
+    "boundary:asymptoticOrder": "Required only for asymptotic_open",
+    "boundary:asymptoticOrigin": "Required only for asymptotic_open",
 }
 
 UNIT_OVERRIDES = {"physical:time": "s"}

@@ -110,6 +110,8 @@ BoundaryConditionAPI.boundary:ownerBodies
 BoundaryConditionAPI.boundary:portNumber
 BoundaryConditionAPI.boundary:portType
 BoundaryConditionAPI.boundary:kind
+BoundaryConditionAPI.boundary:asymptoticOrder
+BoundaryConditionAPI.boundary:asymptoticOrigin
 BoundaryConditionAPI.boundary:passiveScalarFlux
 BoundaryConditionAPI.boundary:resultAsset
 BoundaryConditionAPI.boundary:resultSha256

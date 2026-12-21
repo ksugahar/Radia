@@ -1,0 +1,185 @@
+from itertools import product
+
+import pytest
+
+from radia_mcp.modelir.asymptotic_boundary import (
+    asymptotic_coefficient, validate_asymptotic_boundary,
+)
+
+
+@pytest.mark.parametrize("bounds", [
+    ((-2, 2), (-2, 2), (-2, 2)),
+    ((-1, 3), (-2, 2), (-1, 1.5)),
+])
+def test_point_charge_law_on_all_faces(bounds):
+    for axis, side in product(range(3), range(2)):
+        normal = tuple(2 * side - 1 if i == axis else 0 for i in range(3))
+        samples = [[low, (low + high) / 2, high] for low, high in bounds]
+        samples[axis] = [bounds[axis][side]]
+        for point in product(*samples):
+            radius = sum(x * x for x in point) ** 0.5
+            flux = -point[axis] * normal[axis] / radius**3
+            term = asymptotic_coefficient(point, normal, (0, 0, 0)) / radius
+            assert term == pytest.approx(-flux, rel=1e-14, abs=0)
+
+
+def test_origin_matters():
+    coefficient = asymptotic_coefficient((2, 0, 0), (1, 0, 0), (0.5, 0, 0))
+    assert -1 / 4 + coefficient / 2 == pytest.approx(1 / 12)
+
+
+def test_normal_and_singular_point():
+    with pytest.raises(ValueError, match="negative projection"):
+        asymptotic_coefficient((2, 0, 0), (-1, 0, 0), (0, 0, 0))
+    with pytest.raises(ValueError, match="coincides"):
+        asymptotic_coefficient((2, 0, 0), (1, 0, 0), (2, 0, 0))
+    assert asymptotic_coefficient((2, 0, 0), (0, 1, 0), (0, 0, 0)) == 0
+
+
+@pytest.fixture
+def record():
+    pytest.importorskip("pxr")
+    from pxr import Gf, Usd
+    from radia_mcp.modelir import usd_io  # Registers typed APIs.
+
+    stage = Usd.Stage.CreateInMemory()
+
+    def prim(path, schema):
+        node = stage.DefinePrim(path)
+        node.AddAppliedSchema(schema)
+        return node
+
+    model = prim("/Model", "ModelSpaceAPI")
+    stage.SetDefaultPrim(model)
+    model.GetAttribute("space:kind").Set("three_dimensional")
+    field = prim("/Model/Field", "FieldAPI")
+    field.GetAttribute("field:formulation").Set("electrostatic")
+    boundary = prim("/Model/Boundary", "BoundaryConditionAPI")
+    boundary.GetAttribute("boundary:kind").Set("asymptotic_open")
+    boundary.GetAttribute("boundary:asymptoticOrder").Set(1)
+    boundary.GetAttribute("boundary:asymptoticOrigin").Set(Gf.Vec3d(0.5, 0, 0))
+    boundary.GetRelationship("boundary:field").SetTargets([field.GetPath()])
+    stage.DefinePrim("/Model/Face")
+    boundary.GetRelationship("boundary:supports").SetTargets(["/Model/Face"])
+    return stage, model, field, boundary
+
+
+@pytest.mark.parametrize("default", [False, True])
+def test_usd_round_trip_and_names(record, tmp_path, default):
+    from pxr import Usd
+    from radia_mcp.modelir.names import require_known_names
+
+    stage, _, field, boundary = record
+    if default:
+        boundary.GetRelationship("boundary:supports").ClearTargets(True)
+        field.GetRelationship("field:defaultBoundaryCondition").SetTargets([boundary.GetPath()])
+    validate_asymptotic_boundary(boundary)
+    path = tmp_path / "model.usda"
+    assert stage.GetRootLayer().Export(str(path))
+    reopened = Usd.Stage.Open(str(path))
+    require_known_names(reopened)
+    condition = reopened.GetPrimAtPath(boundary.GetPath())
+    validate_asymptotic_boundary(condition)
+    assert condition.GetAttribute("boundary:asymptoticOrder").Get() == 1
+    assert tuple(condition.GetAttribute("boundary:asymptoticOrigin").Get()) == (0.5, 0, 0)
+
+
+@pytest.mark.parametrize("index,name,value,error", [
+    (1, "space:kind", "planar", "space:kind"),
+    (1, "space:kind", "axisymmetric", "space:kind"),
+    (1, "space:kind", None, "space:kind"),
+    (2, "field:formulation", "thermal", "electrostatic"),
+    (2, "field:defaultBoundary", "insulation", "exclusive"),
+    (3, "boundary:asymptoticOrder", 2, "asymptoticOrder"),
+    (3, "boundary:asymptoticOrder", None, "asymptoticOrder"),
+    (3, "boundary:asymptoticOrigin", None, "asymptoticOrigin"),
+    (3, "boundary:kind", "insulation", "require asymptotic_open"),
+])
+def test_reject_invalid_attributes(record, index, name, value, error):
+    attr = record[index].GetAttribute(name)
+    attr.Clear() if value is None else attr.Set(value)
+    with pytest.raises(ValueError, match=error):
+        validate_asymptotic_boundary(record[3])
+
+
+def test_reject_nonfinite_origin(record):
+    from pxr import Gf
+
+    boundary = record[3]
+    boundary.GetAttribute("boundary:asymptoticOrigin").Set(Gf.Vec3d(float("inf"), 0, 0))
+    with pytest.raises(ValueError, match="finite"):
+        validate_asymptotic_boundary(boundary)
+
+
+@pytest.mark.parametrize("relationship,targets,error", [
+    ("boundary:field", [], "exactly one"),
+    ("boundary:field", ["/Model/Field", "/Model/Face"], "exactly one"),
+    ("boundary:supports", [], "support faces"),
+    ("boundary:supports", ["/Missing"], "support faces"),
+])
+def test_reject_invalid_targets(record, relationship, targets, error):
+    boundary = record[3]
+    boundary.GetRelationship(relationship).SetTargets(targets)
+    with pytest.raises(ValueError, match=error):
+        validate_asymptotic_boundary(boundary)
+
+
+def test_default_rejects_authored_supports(record):
+    _, _, field, boundary = record
+    field.GetRelationship("field:defaultBoundaryCondition").SetTargets([boundary.GetPath()])
+    with pytest.raises(ValueError, match="omit boundary:supports"):
+        validate_asymptotic_boundary(boundary)
+
+
+@pytest.mark.parametrize("schema,relationship,error", [
+    ("BoundaryConditionAPI", "boundary:supports", "already claimed"),
+    ("OpenBoundaryAPI", "openBoundary:outerBoundary", "same outer boundary"),
+])
+def test_reject_overlapping_boundary(record, schema, relationship, error):
+    stage, _, field, boundary = record
+    other = stage.DefinePrim("/Model/Other")
+    other.AddAppliedSchema(schema)
+    other.GetRelationship(relationship).SetTargets(["/Model/Face"])
+    if schema == "BoundaryConditionAPI":
+        other.GetRelationship("boundary:field").SetTargets([field.GetPath()])
+    with pytest.raises(ValueError, match=error):
+        validate_asymptotic_boundary(boundary)
+
+
+def test_sphere_in_cube_fem():
+    ng = pytest.importorskip("ngsolve")
+    from netgen.occ import Box, OCCGeometry, Sphere
+
+    cube = Box((-2, -2, -2), (2, 2, 2))
+    cube.faces.name = "outer"
+    sphere = Sphere((0, 0, 0), 1)
+    sphere.faces.name = "sphere"
+    ng.SetNumThreads(1)
+    with ng.TaskManager():
+        mesh = ng.Mesh(OCCGeometry(cube - sphere).GenerateMesh(maxh=0.42))
+        mesh.Curve(3)
+        fes = ng.H1(mesh, order=3, dirichlet="sphere")
+        u, v = fes.TnT()
+        r = ng.CF((ng.x, ng.y, ng.z))
+        radius_squared = ng.InnerProduct(r, r)
+        exact = 1 / ng.sqrt(radius_squared)
+        normal = ng.specialcf.normal(3)
+        coefficient = ng.InnerProduct(normal, r) / radius_squared
+        norm_squared = ng.Integrate(exact**2, mesh, order=10)
+
+        def solve(eps, robin):
+            form = ng.BilinearForm(fes, symmetric=True)
+            form += eps * ng.InnerProduct(ng.grad(u), ng.grad(v)) * ng.dx
+            if robin:
+                form += eps * coefficient * u * v * ng.ds("outer")
+            form.Assemble()
+            solution = ng.GridFunction(fes)
+            solution.Set(1, definedon=mesh.Boundaries("sphere"))
+            inverse = form.mat.Inverse(fes.FreeDofs(), inverse="sparsecholesky")
+            solution.vec.data -= inverse * (form.mat * solution.vec)
+            error = ng.Integrate((solution - exact)**2, mesh, order=10)
+            return (error / norm_squared)**0.5
+
+        assert solve(1, True) < 1e-3
+        assert solve(5, True) < 1e-3
+        assert solve(1, False) > 0.1

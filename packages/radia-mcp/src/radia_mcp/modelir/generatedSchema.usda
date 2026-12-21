@@ -376,13 +376,20 @@ class "BoundaryConditionAPI"
         allowedTokens = [
             "prescribed_electric_potential", "floating_conductor",
             "perfect_electric_conductor", "perfect_magnetic_conductor", "insulation",
-            "symmetry", "periodic", "antiperiodic", "kelvin_open", "absorbing", "pml",
+            "symmetry", "periodic", "antiperiodic", "kelvin_open", "asymptotic_open", "absorbing", "pml",
             "fixed_displacement", "mechanical_surface_load", "convection", "port", "normal_particle_velocity",
             "acoustic_impedance", "prescribed_normal_inlet_speed", "outlet", "slip_wall", "solid_wall",
             "free", "edge_load", "prescribed_normal_displacement", "prescribed_rotation",
             "interface_contact", "discontinuity", "uniform_displacement", "sound_hard",
             "spring_foundation", "fan_inlet", "paired_spring", "prescribed_temperature", "surface_radiation", "prescribed_current", "no_flux", "prescribed_flux", "no_diffusion", "referenced_field_load", "inlet_outlet", "remote_displacement", "rigid_coupling"
         ]
+    )
+    int boundary:asymptoticOrder (
+        doc = "First-order electrostatic asymptotic open boundary. The order must be 1."
+    )
+    double3 boundary:asymptoticOrigin (
+        doc = "Expansion origin in the model coordinates of the support faces."
+        customData = { string unit = "m" }
     )
     double boundary:passiveScalarFlux (
         doc = "Outward scalar flux in the scalar unit times m/s. Positive values leave the field region."
@@ -727,7 +734,9 @@ class "ModelSpaceAPI"
     token space:planeFormulation (
         allowedTokens = ["plane_stress", "plane_strain"]
     )
-    token space:kind
+    token space:kind (
+        doc = "three_dimensional uses all three coordinates. planar ignores z and uses space:planeFormulation and space:thickness. axisymmetric is about space:axisOrigin and space:axisDirection."
+    )
     double space:thickness (
         customData = {
             string unit = "m"
