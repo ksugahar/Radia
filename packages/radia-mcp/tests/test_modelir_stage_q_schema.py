@@ -11,7 +11,7 @@ def test_flow_tokens():
     stage = Usd.Stage.CreateInMemory()
     for api, properties in [
         ("FieldAPI", {"field:flowRegime": ["laminar", "turbulent"],
-                      "field:turbulenceModel": ["realizable_k_epsilon"],
+                      "field:turbulenceModel": ["realizable_k_epsilon", "standard_k_epsilon", "sst_k_omega"],
                       "field:wallTreatment": ["two_layer_wolfshtein_wall_function"]}),
         ("BoundaryConditionAPI", {"boundary:inletTurbulentKineticEnergyMode": ["automatic"],
                                   "boundary:inletDissipationRateMode": ["automatic"]}),
