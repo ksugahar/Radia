@@ -64,6 +64,9 @@ PiezoelectricAPI.piezoelectric:stressChargeCoupling
 PiezoelectricAPI.piezoelectric:stiffnessAtConstantElectricField
 PiezoelectricAPI.piezoelectric:permittivityAtConstantStrain
 AcousticFluidAPI.acoustic:flowResistivity
+FieldAPI.field:appliedFieldQuantity
+FieldAPI.field:appliedFieldValue
+FieldAPI.field:appliedFieldTimeFunction
 FieldAPI.field:bodies
 FieldAPI.field:defaultBoundary
 FieldAPI.field:defaultBoundaryCondition
@@ -86,9 +89,11 @@ CoilAPI.coil:positiveTerminal
 CoilAPI.coil:negativeTerminal
 CoilAPI.coil:azimuthalSense
 CoilAPI.coil:windingDirection
+DistributedSourceAPI.distributedSource:volumeChargeDensity
 DistributedSourceAPI.distributedSource:currentDensity
 DistributedSourceAPI.distributedSource:volumetricHeating
 DistributedSourceAPI.distributedSource:bodyForceDensity
+BoundaryConditionAPI.boundary:pointCharge
 BoundaryConditionAPI.boundary:acousticPressureAmplitude
 BoundaryConditionAPI.boundary:acousticPressurePhase
 BoundaryConditionAPI.boundary:specificAcousticImpedanceImaginary

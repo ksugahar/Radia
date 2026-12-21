@@ -7,6 +7,9 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Describe volume and point charge, applied magnetic fields, flow boundary
+  conditions and buoyancy, and transported scalars in ModelIR 1.1.0.
+
 - Describe control-point splines, cylindrical magnet remanence, bilinear plasticity,
   inertia relief, electric and thermal contact resistance, acoustic pressure and
   complex impedance, and Tafel and linear electrode kinetics in ModelIR 1.1.0.

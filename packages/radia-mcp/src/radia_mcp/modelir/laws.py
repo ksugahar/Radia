@@ -1,6 +1,6 @@
 """Validation and closed-form reference calculations for optional ModelIR laws."""
 
-from math import hypot, isfinite
+from math import hypot, isfinite, pi
 
 
 def _value(prim, name):
@@ -421,3 +421,89 @@ def validate_laws(stage):
     validate_structural(stage)
     validate_contact_resistance(stage)
     validate_boundary_laws(stage)
+    _validate_electromagnetic_laws(stage)
+
+
+_EPSILON_0 = 8.8541878128e-12
+
+
+def point_charge_potential(charge, distance):
+    """Return the vacuum potential relative to infinity at positive distance."""
+    if not all(map(isfinite, (charge, distance))) or distance <= 0:
+        raise ValueError("requires finite charge and positive finite distance")
+    return charge / (4 * pi * _EPSILON_0 * distance)
+
+
+def charged_sphere_potential(density, radius, distance):
+    """Return the vacuum potential of a uniformly charged solid sphere."""
+    if not all(map(isfinite, (density, radius, distance))) or radius <= 0 or distance < 0:
+        raise ValueError("requires finite density, positive radius and nonnegative distance")
+    if distance <= radius:
+        return density * (3 * radius**2 - distance**2) / (6 * _EPSILON_0)
+    return point_charge_potential(4 * pi * radius**3 * density / 3, distance)
+
+
+def _prim(stage, path):
+    return stage.GetPrimAtPath(path) if path.IsPrimPath() else None
+
+
+def _require_fields(stage, prim, relationship, formulations):
+    paths = _targets(prim, relationship)
+    fields = [_prim(stage, path) for path in paths]
+    if not fields or any(not field or not field.HasAPI("FieldAPI")
+                         or _value(field, "field:formulation") not in formulations
+                         for field in fields):
+        _fail(prim, relationship, f"requires field targets with formulation {', '.join(formulations)}")
+    return fields
+
+
+def _validate_electromagnetic_laws(stage):
+    prims = list(stage.Traverse())
+    defaults = {path for field in prims for path in _targets(field, "field:defaultBoundaryCondition")}
+    studies = [prim for prim in prims if prim.HasAPI("StudyAPI")]
+    for prim in prims:
+        density = "distributedSource:volumeChargeDensity"
+        if _value(prim, density) is not None:
+            _number(prim, density)
+            _require_fields(stage, prim, "source:field", ("electrostatic",))
+        charge = "boundary:pointCharge"
+        if _value(prim, "boundary:kind") == "point_charge":
+            _number(prim, charge)
+            fields = _require_fields(stage, prim, "boundary:field", ("electrostatic",))
+            if prim.GetPath() in defaults:
+                _fail(prim, "boundary:kind", "point charge cannot be a default boundary")
+            for field in fields:
+                space = field
+                while space and not space.IsPseudoRoot() and _value(space, "space:kind") is None:
+                    space = space.GetParent()
+                if _value(space, "space:kind") != "three_dimensional":
+                    _fail(prim, "space:kind", "point charge requires three_dimensional space")
+            supports = [_prim(stage, path) for path in _targets(prim, "boundary:supports")]
+            if not supports or any(_value(support, "support:kind") != "vertex"
+                                   or _value(support, "support:dimension") not in (None, 0)
+                                   or not _vector(_value(support, "support:centroid"))
+                                   for support in supports):
+                _fail(prim, "boundary:supports", "requires vertices with finite support:centroid")
+        elif _value(prim, charge) is not None:
+            _fail(prim, charge, "requires boundary:kind point_charge")
+        if _value(prim, "field:defaultBoundary") == "point_charge":
+            _fail(prim, "field:defaultBoundary", "point charge cannot be a default boundary")
+        quantity, value, time = ("field:appliedFieldQuantity", "field:appliedFieldValue",
+                                 "field:appliedFieldTimeFunction")
+        targets = _targets(prim, time)
+        if _value(prim, quantity) is None and _value(prim, value) is None and not targets:
+            continue
+        if _value(prim, "field:formulation") not in (
+                "magnetostatic_A", "magnetodynamic_A", "magnetic_scalar"):
+            _fail(prim, quantity, "requires a magnetic field")
+        _token(prim, quantity, ("magnetic_flux_density", "magnetic_field_strength"))
+        if not _vector(_value(prim, value)):
+            _fail(prim, value, "requires a finite vector")
+        if targets:
+            function = _prim(stage, targets[0]) if len(targets) == 1 else None
+            if not function or not function.HasAPI("TimeFunctionAPI"):
+                _fail(prim, time, "requires one TimeFunctionAPI target")
+        for study in studies:
+            fields = _targets(study, "study:fields")
+            if _value(study, "study:kind") == "frequency" and (not fields or prim.GetPath() in fields):
+                _token(study, "study:phasorAmplitude", ("peak", "rms"))

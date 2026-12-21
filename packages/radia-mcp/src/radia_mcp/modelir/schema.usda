@@ -326,6 +326,13 @@ class "FieldAPI" (
     }
 )
 {
+    token field:appliedFieldQuantity (
+        allowedTokens = ["magnetic_flux_density", "magnetic_field_strength"]
+    )
+    double3 field:appliedFieldValue (
+        doc = "Far field in global axes, in T for magnetic_flux_density or A/m for magnetic_field_strength."
+    )
+    rel field:appliedFieldTimeFunction
     rel field:bodies
     token field:defaultBoundary (
         doc = "Applies to exterior faces of field bodies or regions unclaimed by a BoundaryConditionAPI for this field. Exclusive with field:defaultBoundaryCondition. Perfect electric conductor sets tangential vector potential (planar A_z) to zero. Perfect magnetic conductor sets tangential H to zero. Zero surface charge sets normal D to zero. Slip wall sets normal velocity and tangential traction to zero."
@@ -402,6 +409,9 @@ class "DistributedSourceAPI" (
     }
 )
 {
+    double distributedSource:volumeChargeDensity (
+        customData = { string unit = "C/m^3" }
+    )
     double3 distributedSource:currentDensity (
         customData = {
             string unit = "A/m^2"
@@ -426,6 +436,9 @@ class "BoundaryConditionAPI" (
     }
 )
 {
+    double boundary:pointCharge (
+        customData = { string unit = "C" }
+    )
     double boundary:acousticPressureAmplitude (
         customData = { string unit = "Pa" }
     )
@@ -517,7 +530,7 @@ class "BoundaryConditionAPI" (
             "acoustic_impedance", "prescribed_acoustic_pressure", "electrode_kinetics", "prescribed_normal_inlet_speed", "outlet", "slip_wall", "solid_wall",
             "free", "edge_load", "prescribed_normal_displacement", "prescribed_rotation",
             "interface_contact", "discontinuity", "uniform_displacement", "sound_hard",
-            "spring_foundation", "fan_inlet", "paired_spring", "prescribed_temperature", "surface_radiation", "prescribed_current", "no_flux", "prescribed_flux", "no_diffusion", "referenced_field_load", "inlet_outlet", "remote_displacement", "rigid_coupling"
+            "spring_foundation", "fan_inlet", "paired_spring", "prescribed_temperature", "surface_radiation", "prescribed_current", "no_flux", "prescribed_flux", "no_diffusion", "referenced_field_load", "inlet_outlet", "remote_displacement", "rigid_coupling", "point_charge"
         ]
     )
     int boundary:asymptoticOrder (

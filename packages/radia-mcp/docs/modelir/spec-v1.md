@@ -370,6 +370,20 @@ evaluation below the offset or with the opposite overpotential sign.
 Pressure requires existing support faces or an exclusive field default.
 Electrode kinetics requires existing electrode faces and cannot be a field default.
 
+## Electrostatic charges and applied magnetic fields
+
+Uniform region charge enters the electrostatic equation as div D = rho.
+A three-dimensional point charge adds Q v(x0) per vertex to the weak
+right-hand side. The support centroid gives x0 in model axes. Isolated
+vertices are valid and the reader requires a mesh node at each charge.
+Potential is singular at the charge and its self-energy is undefined.
+
+The applied field is the uniform field far from bodies and sources in the
+exterior material. The total is applied plus reaction field. Author either
+flux density in T or field strength in A/m in global axes. An optional
+time function multiplies the value. Frequency studies interpret it as an
+in-phase real amplitude with the declared peak or RMS convention.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -503,6 +517,9 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `field:appliedFieldQuantity` | token | — | Paired with appliedFieldValue | — | `magnetic_flux_density`, `magnetic_field_strength` | Applied field quantity |
+| `field:appliedFieldValue` | double3 | — | Paired with appliedFieldQuantity | — | — | Far field in global axes, in T for magnetic_flux_density or A/m for magnetic_field_strength. |
+| `field:appliedFieldTimeFunction` | relationship | — | Optional | — | — | USD target paths for applied Field Time Function |
 | `field:bodies` | relationship | — | Optional | — | — | USD target paths for bodies |
 | `field:defaultBoundary` | token | — | Optional | — | `free`, `insulation`, `convection`, `sound_hard`, `solid_wall`, `electrically_insulating_free`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `zero_surface_charge`, `slip_wall` | Applies to exterior faces of field bodies or regions unclaimed by a BoundaryConditionAPI for this field. Exclusive with field:defaultBoundaryCondition. Perfect electric conductor sets tangential vector potential (planar A_z) to zero. Perfect magnetic conductor sets tangential H to zero. Zero surface charge sets normal D to zero. Slip wall sets normal velocity and tangential traction to zero. |
 | `field:defaultBoundaryCondition` | relationship | — | Optional, exclusive with default token | — | — | One BoundaryConditionAPI prim with kind and values and no boundary:supports. Applies to the same unclaimed exterior faces as the mutually exclusive default token. |
@@ -540,6 +557,7 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `distributedSource:volumeChargeDensity` | double | C/m^3 | Optional | — | — | Volume charge density |
 | `distributedSource:currentDensity` | double3 | A/m^2 | Optional | — | — | Electric current per cross-sectional area |
 | `distributedSource:volumetricHeating` | double | W/m^3 | Optional | — | — | Heat input per unit volume |
 | `distributedSource:bodyForceDensity` | double3 | N/m^3 | Optional | — | — | Force vector per unit volume |
@@ -548,6 +566,7 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `boundary:pointCharge` | double | C | Required for point_charge | — | — | Point charge |
 | `boundary:acousticPressureAmplitude` | double | Pa | Required for prescribed_acoustic_pressure | — | — | Acoustic pressure amplitude |
 | `boundary:acousticPressurePhase` | double | rad | Required for prescribed_acoustic_pressure | — | — | Acoustic pressure phase |
 | `boundary:specificAcousticImpedanceImaginary` | double | Pa s/m | Optional | — | — | Specific acoustic impedance imaginary |
@@ -581,7 +600,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:ownerBodies` | relationship | — | Optional | — | — | Resolved geometry body prims that own this condition or its selected supports. |
 | `boundary:portNumber` | int | — | Optional | — | — | Port number |
 | `boundary:portType` | token | — | Optional | — | — | Port type |
-| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
+| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `point_charge` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
 | `boundary:asymptoticOrder` | int | — | Required only for asymptotic_open | — | — | First-order electrostatic asymptotic open boundary. The order must be 1. |
 | `boundary:asymptoticOrigin` | double3 | m | Required only for asymptotic_open | — | — | Expansion origin in the model coordinates of the support faces. |
 | `boundary:passiveScalarFlux` | double | — | Optional | — | — | Outward scalar flux in the scalar unit times m/s. Positive values leave the field region. |

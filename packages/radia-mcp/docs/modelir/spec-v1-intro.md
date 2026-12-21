@@ -369,3 +369,17 @@ and slope only for Tafel kinetics. Readers must refuse linear branch
 evaluation below the offset or with the opposite overpotential sign.
 Pressure requires existing support faces or an exclusive field default.
 Electrode kinetics requires existing electrode faces and cannot be a field default.
+
+## Electrostatic charges and applied magnetic fields
+
+Uniform region charge enters the electrostatic equation as div D = rho.
+A three-dimensional point charge adds Q v(x0) per vertex to the weak
+right-hand side. The support centroid gives x0 in model axes. Isolated
+vertices are valid and the reader requires a mesh node at each charge.
+Potential is singular at the charge and its self-energy is undefined.
+
+The applied field is the uniform field far from bodies and sources in the
+exterior material. The total is applied plus reaction field. Author either
+flux density in T or field strength in A/m in global axes. An optional
+time function multiplies the value. Frequency studies interpret it as an
+in-phase real amplitude with the declared peak or RMS convention.

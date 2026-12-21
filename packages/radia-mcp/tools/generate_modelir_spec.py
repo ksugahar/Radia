@@ -56,6 +56,10 @@ MEANINGS = {
 }
 
 PRESENCE = {
+    "boundary:pointCharge": "Required for point_charge",
+    "field:appliedFieldQuantity": "Paired with appliedFieldValue",
+    "field:appliedFieldValue": "Paired with appliedFieldQuantity",
+
     "region:generatedShape": "Required for automatic extent",
     "region:generatedCenter": "Required with computed sphere",
     "region:generatedRadius": "Required with computed sphere",
