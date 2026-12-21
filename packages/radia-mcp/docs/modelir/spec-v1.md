@@ -602,6 +602,13 @@ generated cut boundary sets are disjoint. The reader verifies that every
 outer face or edge belongs to one set by checking the mesh. Sliding pairs
 continue to use the motor's sliding-boundary relationship.
 
+## Material coordinate systems
+
+`region:coordinateSystem` orients all anisotropic material data in the region,
+including elastic, piezoelectric, dielectric, conductivity and permeability
+tensors, magnet direction except for `cylindrical_components`, and lamination
+normal. Model axes apply when it is absent.
+
 ## Machine motion
 
 Prescribed rotation uses `frame:angularVelocity` on the rotating regions.
@@ -664,6 +671,22 @@ continues deforming with Young's modulus multiplied by the specified factor,
 strictly between zero and one. Omission leaves the inactive-region method
 unstated. Loads on inactive regions and the timing of force removal when a
 region leaves are also unstated.
+
+## Multilinear isotropic hardening and two-phase flow
+
+Multilinear hardening tables map equivalent plastic strain to stress in Pa.
+The first strain is zero and its stress is the initial yield stress. Stress
+is nondecreasing. With multiple tables, specify one increasing temperature
+in kelvins per table. Between those temperatures a reader requires
+`linear_at_equal_plastic_strain`. Interpolate each curve at the requested
+strain before blending in temperature. Strain beyond a table uses the
+corresponding extrapolation rule, or is refused if the rule is omitted.
+
+Volume of fluid uses two ordered material phases and requires surface tension
+in N/m. Zero disables surface tension and excludes contact angles. A contact
+angle is measured through the first phase in radians from zero to π.
+The inflow phase also enters during backflow. Initial phase assignments apply
+to the specified regions. Gravity is `frame:acceleration`.
 
 ## Typed USD schema
 
@@ -843,6 +866,9 @@ above and reads the typed OpenBoundaryAPI block.
 | `field:bodies` | relationship | — | Optional | — | — | USD target paths for bodies |
 | `field:defaultBoundary` | token | — | Optional | — | `free`, `insulation`, `convection`, `sound_hard`, `solid_wall`, `electrically_insulating_free`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `zero_surface_charge`, `slip_wall` | Applies to exterior faces of field bodies or regions unclaimed by a BoundaryConditionAPI for this field. Exclusive with field:defaultBoundaryCondition. Perfect electric conductor sets tangential vector potential (planar A_z) to zero. Perfect magnetic conductor sets tangential H to zero. Zero surface charge sets normal D to zero. Slip wall sets normal velocity and tangential traction to zero. |
 | `field:defaultBoundaryCondition` | relationship | — | Optional, exclusive with default token | — | — | One BoundaryConditionAPI prim with kind and values and no boundary:supports. Applies to the same unclaimed exterior faces as the mutually exclusive default token. |
+| `field:multiphaseModel` | token | — | Optional | — | `volume_of_fluid` | Multiphase model |
+| `field:phases` | relationship | — | Optional | — | — | USD target paths for phases |
+| `field:surfaceTension` | double | N/m | Optional | — | — | Surface tension |
 | `field:flowRegime` | token | — | Optional | — | `laminar`, `turbulent` | Flow regime |
 | `field:turbulenceModel` | token | — | Optional | — | `realizable_k_epsilon`, `standard_k_epsilon`, `sst_k_omega` | Turbulence model |
 | `field:wallTreatment` | token | — | Optional | — | `two_layer_wolfshtein_wall_function` | Wall treatment |
@@ -967,6 +993,8 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:excitationForm` | token | — | Optional | — | `incident_wave`, `prescribed_motion` | Excitation form |
 | `boundary:normalParticleVelocity` | double | m/s | Optional | — | — | Particle velocity along the outward normal of the field region. |
 | `boundary:specificAcousticImpedance` | double | Pa*s/m | Optional | — | — | Specific acoustic impedance |
+| `boundary:contactAngle` | double | rad | Optional | — | — | Contact angle |
+| `boundary:inflowPhase` | relationship | — | Optional | — | — | USD target paths for inflow Phase |
 | `boundary:inflowTemperature` | double | K | Optional | — | — | Inflow temperature |
 | `boundary:inletTurbulenceIntensity` | double | 1 | Optional | — | — | Inlet turbulence intensity |
 | `boundary:inletTurbulenceMixingLength` | double | m | Optional | — | — | Inlet turbulence mixing length |
@@ -1128,6 +1156,7 @@ above and reads the typed OpenBoundaryAPI block.
 |---|---|---|---|---|---|---|
 | `initial:scalarValue` | double | — | Optional | — | — | Initial value in the field scalar unit. |
 | `initial:field` | relationship | — | Optional | — | — | USD target paths for field |
+| `initial:phase` | relationship | — | Optional | — | — | USD target paths for phase |
 | `initial:regions` | relationship | — | Optional | — | — | USD target paths for regions |
 | `initial:temperature` | double | K | Optional | — | — | Temperature |
 | `initial:displacement` | double3 | m | Optional | — | — | Displacement |
@@ -1364,7 +1393,10 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
-| `plastic:law` | token | — | Required with PlasticMaterialAPI | — | `bilinear_isotropic` | Law |
+| `plastic:hardeningTables` | relationship | — | Optional | — | — | USD target paths for hardening Tables |
+| `plastic:hardeningTemperatures` | double[] | K | Optional | — | — | Hardening temperatures |
+| `plastic:hardeningTemperatureInterpolation` | token | — | Optional | — | `linear_at_equal_plastic_strain` | Hardening temperature interpolation |
+| `plastic:law` | token | — | Required with PlasticMaterialAPI | — | `bilinear_isotropic`, `multilinear_isotropic` | Law |
 | `plastic:yieldFunction` | token | — | Required with PlasticMaterialAPI | — | `von_mises` | Yield function |
 | `plastic:initialYieldStress` | double | Pa | Required with PlasticMaterialAPI | — | — | Initial yield stress |
 | `plastic:isotropicHardeningModulus` | double | Pa | Required with PlasticMaterialAPI | — | — | Isotropic hardening modulus |

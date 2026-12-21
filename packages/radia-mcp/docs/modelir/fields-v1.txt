@@ -94,6 +94,9 @@ FieldAPI.field:appliedFieldTimeFunction
 FieldAPI.field:bodies
 FieldAPI.field:defaultBoundary
 FieldAPI.field:defaultBoundaryCondition
+FieldAPI.field:multiphaseModel
+FieldAPI.field:phases
+FieldAPI.field:surfaceTension
 FieldAPI.field:flowRegime
 FieldAPI.field:turbulenceModel
 FieldAPI.field:wallTreatment
@@ -198,6 +201,8 @@ BoundaryConditionAPI.boundary:ambientTemperature
 BoundaryConditionAPI.boundary:excitationForm
 BoundaryConditionAPI.boundary:normalParticleVelocity
 BoundaryConditionAPI.boundary:specificAcousticImpedance
+BoundaryConditionAPI.boundary:contactAngle
+BoundaryConditionAPI.boundary:inflowPhase
 BoundaryConditionAPI.boundary:inflowTemperature
 BoundaryConditionAPI.boundary:inletTurbulenceIntensity
 BoundaryConditionAPI.boundary:inletTurbulenceMixingLength
@@ -324,6 +329,7 @@ PropertyTableAPI.table:interpolation
 PropertyTableAPI.table:extrapolation
 InitialConditionAPI.initial:scalarValue
 InitialConditionAPI.initial:field
+InitialConditionAPI.initial:phase
 InitialConditionAPI.initial:regions
 InitialConditionAPI.initial:temperature
 InitialConditionAPI.initial:displacement
@@ -475,6 +481,9 @@ ImportedStateAPI.importedState:valuesSha256
 ImportedStateAPI.importedState:valuesMeshSha256
 ImportedStateAPI.importedState:sourceStudy
 ImportedStateAPI.importedState:sourceTime
+PlasticMaterialAPI.plastic:hardeningTables
+PlasticMaterialAPI.plastic:hardeningTemperatures
+PlasticMaterialAPI.plastic:hardeningTemperatureInterpolation
 PlasticMaterialAPI.plastic:law
 PlasticMaterialAPI.plastic:yieldFunction
 PlasticMaterialAPI.plastic:initialYieldStress

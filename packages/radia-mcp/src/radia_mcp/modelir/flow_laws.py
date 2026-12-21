@@ -1,6 +1,6 @@
 """Flow and scalar law validation and reference calculations."""
 
-from math import exp, expm1, hypot, isfinite
+from math import exp, expm1, hypot, isfinite, pi
 
 from .laws import _fail, _attribute_number, _prim, _require_fields, _targets, _token, _value, _vector
 
@@ -248,6 +248,41 @@ def _validate_inflow_state(stage, prim):
             _fail(prim, intensity, "requires intensity and exactly one turbulence length or viscosity ratio")
 
 
+def contact_angle_for_phase(angle, phase_index):
+    """Convert a first-phase contact angle to the requested phase side."""
+    if phase_index not in (0, 1) or not 0 <= angle <= pi:
+        raise ValueError("requires a two-phase index and contact angle in [0, pi]")
+    return angle if phase_index == 0 else pi - angle
+
+
+def _validate_phases(stage, prim):
+    model, phases, tension = "field:multiphaseModel", "field:phases", "field:surfaceTension"
+    materials = _targets(prim, phases)
+    if _value(prim, model) is not None or materials or _value(prim, tension) is not None:
+        _token(prim, model, ("volume_of_fluid",))
+        if _value(prim, "field:formulation") not in _FLUID:
+            _fail(prim, model, "requires a fluid field")
+        if len(materials) != 2 or any(not (material := _prim(stage, path)) or not material.HasAPI("MaterialAPI")
+                                      for path in materials):
+            _fail(prim, phases, "requires two ordered material targets")
+        _attribute_number(prim, tension, nonnegative=True)
+    angle = _value(prim, "boundary:contactAngle")
+    for rel, field_rel in (("boundary:inflowPhase", "boundary:field"), ("initial:phase", "initial:field")):
+        targets = _targets(prim, rel)
+        if not targets and (angle is None or rel == "initial:phase"):
+            continue
+        fields = _require_fields(stage, prim, field_rel, _FLUID)
+        if targets and (len(targets) != 1 or any(targets[0] not in _targets(field, phases) for field in fields)):
+            _fail(prim, rel, "requires one phase of each linked field")
+        if rel == "initial:phase" and (not prim.HasAPI("InitialConditionAPI") or not _targets(prim, "initial:regions")):
+            _fail(prim, rel, "requires InitialConditionAPI with initial:regions")
+        if rel == "boundary:inflowPhase" and angle is not None:
+            if not 0 <= _attribute_number(prim, "boundary:contactAngle") <= pi:
+                _fail(prim, "boundary:contactAngle", "must be in [0, pi]")
+            if any(_value(field, tension) in (None, 0) for field in fields):
+                _fail(prim, "boundary:contactAngle", "requires positive surface tension")
+
+
 def validate_flow_laws(stage):
     """Validate optional wall, potential-flow and buoyancy records."""
     prims = list(stage.Traverse())
@@ -258,6 +293,7 @@ def validate_flow_laws(stage):
     for prim in prims:
         if version is None or version >= (1, 1, 0):
             _validate_inflow_state(stage, prim)
+            _validate_phases(stage, prim)
         _validate_flow_boundary(stage, prim, defaults)
         _validate_buoyancy(stage, prim, prims)
         if _value(prim, "field:referencePressure") is not None:

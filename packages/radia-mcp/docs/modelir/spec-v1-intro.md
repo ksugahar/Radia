@@ -602,6 +602,13 @@ generated cut boundary sets are disjoint. The reader verifies that every
 outer face or edge belongs to one set by checking the mesh. Sliding pairs
 continue to use the motor's sliding-boundary relationship.
 
+## Material coordinate systems
+
+`region:coordinateSystem` orients all anisotropic material data in the region,
+including elastic, piezoelectric, dielectric, conductivity and permeability
+tensors, magnet direction except for `cylindrical_components`, and lamination
+normal. Model axes apply when it is absent.
+
 ## Machine motion
 
 Prescribed rotation uses `frame:angularVelocity` on the rotating regions.
@@ -664,3 +671,19 @@ continues deforming with Young's modulus multiplied by the specified factor,
 strictly between zero and one. Omission leaves the inactive-region method
 unstated. Loads on inactive regions and the timing of force removal when a
 region leaves are also unstated.
+
+## Multilinear isotropic hardening and two-phase flow
+
+Multilinear hardening tables map equivalent plastic strain to stress in Pa.
+The first strain is zero and its stress is the initial yield stress. Stress
+is nondecreasing. With multiple tables, specify one increasing temperature
+in kelvins per table. Between those temperatures a reader requires
+`linear_at_equal_plastic_strain`. Interpolate each curve at the requested
+strain before blending in temperature. Strain beyond a table uses the
+corresponding extrapolation rule, or is refused if the rule is omitted.
+
+Volume of fluid uses two ordered material phases and requires surface tension
+in N/m. Zero disables surface tension and excludes contact angles. A contact
+angle is measured through the first phase in radians from zero to π.
+The inflow phase also enters during backflow. Initial phase assignments apply
+to the specified regions. Gravity is `frame:acceleration`.

@@ -427,3 +427,76 @@ def test_motor_motion_roundtrip_and_legacy(machine):
         validate_laws(stage)
     stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.0.0")
     validate_laws(stage)
+
+@pytest.mark.parametrize("name", ["inertia", "loadInertia", "coulombFriction",
+                                 "viscousFriction", "quadraticLoad", "initialAngularVelocity"])
+@pytest.mark.parametrize("motion", [None, "prescribed"])
+def test_motor_dynamic_attributes_require_equation_of_motion(machine, name, motion):
+    stage, make = machine
+    motor = make("Motor", "Motor", **{"motor_" + name: 1.})
+    if motion:
+        motor.GetAttribute("motor:motion").Set(motion)
+    with pytest.raises(ValueError, match="requires motor:motion"):
+        validate_laws(stage)
+
+
+@pytest.mark.parametrize("name, value", [
+    ("inertia", 0.), ("loadInertia", -1.), ("coulombFriction", -1.),
+    ("viscousFriction", -1.), ("quadraticLoad", -1.), ("initialAngularVelocity", None),
+    ("rotationAxis", (0., 0., 2.)),
+])
+def test_motor_dynamic_quantity_constraints(machine, name, value):
+    stage, make = machine
+    motor = make("Motor", "Motor", motor_motion="equation_of_motion", motor_inertia=1.,
+                 motor_initialAngularVelocity=0., motor_rotationAxis=(0., 0., 1.))
+    attr = motor.GetAttribute("motor:" + name)
+    if value is None:
+        attr.Clear()
+    else:
+        attr.Set(value)
+    with pytest.raises(ValueError, match="motor:" + name):
+        validate_laws(stage)
+
+
+@pytest.mark.parametrize("conflict", ["no_velocity", "no_regions", "zero_velocity", "rotatingRegions",
+                                     "rotationAxis", "motion", "slidingRadii", "loadTorque",
+                                     "inertia", "frame"])
+def test_translation_conflicts(machine, conflict):
+    stage, make = machine
+    region = make("Moving", "Region")
+    motor = make("Motor", "Motor")
+    if conflict != "no_velocity":
+        motor.GetAttribute("motor:translationVelocity").Set((0. if conflict == "zero_velocity" else 1., 0., 0.))
+    if conflict != "no_regions":
+        motor.GetRelationship("motor:movingRegions").SetTargets([region.GetPath()])
+    values = {"rotationAxis": (0., 0., 1.), "motion": "prescribed", "slidingRadii": (1., 1.), "inertia": 1.}
+    if conflict in values:
+        motor.GetAttribute("motor:" + conflict).Set(values[conflict])
+    if conflict in ("rotatingRegions", "loadTorque"):
+        motor.GetRelationship("motor:" + conflict).SetTargets([region.GetPath()])
+    if conflict == "frame":
+        frame = make("Frame", "FrameMotion", frame_angularVelocity=(0., 0., 1.))
+        frame.GetRelationship("frame:regions").SetTargets([region.GetPath()])
+    with pytest.raises(ValueError, match="(motor:|frame:angularVelocity)"):
+        validate_laws(stage)
+
+
+def test_motor_load_table_and_frame(machine):
+    stage, make = machine
+    region = make("Rotor", "Region")
+    motor = make("Motor", "Motor", motor_motion="equation_of_motion", motor_inertia=1.,
+                 motor_initialAngularVelocity=0., motor_rotationAxis=(0., 0., 1.))
+    table = make("Load", "PropertyTable", table_independentQuantity="angular_speed",
+                 table_independentUnit="rad/s", table_dependentUnit="N*m",
+                 table_inputs=[0., 1.], table_values=[0., 1.])
+    motor.GetRelationship("motor:loadTorque").SetTargets([table.GetPath()])
+    motor.GetRelationship("motor:rotatingRegions").SetTargets([region.GetPath()])
+    validate_laws(stage)
+    table.GetAttribute("table:dependentUnit").Set("Pa")
+    with pytest.raises(ValueError, match="motor:loadTorque"):
+        validate_laws(stage)
+    table.GetAttribute("table:dependentUnit").Set("N*m")
+    frame = make("Frame", "FrameMotion", frame_angularVelocity=(0., 0., 1.))
+    frame.GetRelationship("frame:regions").SetTargets([region.GetPath()])
+    with pytest.raises(ValueError, match="frame:angularVelocity"):
+        validate_laws(stage)

@@ -388,6 +388,9 @@ class "FieldAPI" (
     rel field:defaultBoundaryCondition (
         doc = "One BoundaryConditionAPI prim with kind and values and no boundary:supports. Applies to the same unclaimed exterior faces as the mutually exclusive default token."
     )
+    token field:multiphaseModel (allowedTokens = ["volume_of_fluid"])
+    rel field:phases
+    double field:surfaceTension (customData = { string unit = "N/m" })
     token field:flowRegime (
         allowedTokens = ["laminar", "turbulent"]
     )
@@ -728,6 +731,8 @@ class "BoundaryConditionAPI" (
             string unit = "Pa*s/m"
         }
     )
+    double boundary:contactAngle (customData = { string unit = "rad" })
+    rel boundary:inflowPhase
     double boundary:inflowTemperature (customData = { string unit = "K" })
     double boundary:inletTurbulenceIntensity (customData = { string unit = "1" })
     double boundary:inletTurbulenceMixingLength (customData = { string unit = "m" })
@@ -1070,6 +1075,7 @@ class "InitialConditionAPI" (
         doc = "Initial value in the field scalar unit."
     )
     rel initial:field
+    rel initial:phase
     rel initial:regions
     double initial:temperature (
         customData = {
@@ -1555,8 +1561,11 @@ class "PlasticMaterialAPI" (
     }
 )
 {
+    rel plastic:hardeningTables
+    double[] plastic:hardeningTemperatures (customData = { string unit = "K" })
+    token plastic:hardeningTemperatureInterpolation (allowedTokens = ["linear_at_equal_plastic_strain"])
     token plastic:law (
-        allowedTokens = ["bilinear_isotropic"]
+        allowedTokens = ["bilinear_isotropic", "multilinear_isotropic"]
     )
     token plastic:yieldFunction (
         allowedTokens = ["von_mises"]

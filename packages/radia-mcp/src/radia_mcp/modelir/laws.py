@@ -180,7 +180,10 @@ _RIGID_RESTRAINTS = {
 
 
 def validate_structural(stage):
-    """Validate bilinear plasticity and stationary inertia relief."""
+    """Validate plasticity and stationary inertia relief."""
+    from .usd_io import _stage_version
+
+    version = _stage_version(stage, optional=True)
     prims = list(stage.Traverse())
     temperature_stiffness = {
         path for table in prims if _value(table, "table:independentQuantity") == "temperature"
@@ -189,6 +192,11 @@ def validate_structural(stage):
     }
     for prim in prims:
         if prim.HasAPI("PlasticMaterialAPI"):
+            if version is None or version >= (1, 1, 0):
+                from .plastic_laws import validate_hardening_tables
+
+                if validate_hardening_tables(stage, prim):
+                    continue
             _token(prim, "plastic:law", ("bilinear_isotropic",))
             _token(prim, "plastic:yieldFunction", ("von_mises",))
             _token(prim, "plastic:stressStrainMeasure", ("true", "engineering"))

@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Describe multilinear isotropic hardening, two-phase flow and material coordinate systems.
+
 - Describe structural region activity and inactive-region treatment by load stage.
 
 - Describe inlet-outlet pressure and optional inflow temperature and turbulence state.
