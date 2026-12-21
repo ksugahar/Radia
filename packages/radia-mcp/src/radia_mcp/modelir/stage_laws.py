@@ -2,7 +2,7 @@
 
 from math import isfinite
 
-from .laws import _STRUCTURAL, _fail, _attribute_number, _prim, _require_fields, _targets, _value
+from .laws import _STRUCTURAL, _fail, _attribute_number, _prim, _require_fields, _targets, _token, _value
 
 
 _ACTIVATIONS = ("active", "zero", "released")
@@ -48,6 +48,38 @@ def _validate_stage_activation(stage, boundary, applicable, activation):
         _fail(boundary, name, "a released displacement cannot be imposed again")
 
 
+def _structural_fields(study, fields):
+    selected = _targets(study, "study:fields")
+    return [field for field in fields if not selected or field.GetPath() in selected]
+
+
+def _validate_region_stages(prims, studies):
+    fields = [prim for prim in prims if _value(prim, "field:formulation") in _STRUCTURAL]
+    applicable = {study: _structural_fields(study, fields) for study in studies}
+    for study in studies:
+        method_name = "study:inactiveRegionMethod"
+        factor_name = "study:inactiveStiffnessFactor"
+        method = _value(study, method_name)
+        if method is not None:
+            _token(study, method_name, ("excluded", "soft_material"))
+            if not applicable[study]:
+                _fail(study, method_name, "requires a structural field")
+        if method == "soft_material":
+            if _attribute_number(study, factor_name, positive=True) >= 1:
+                _fail(study, factor_name, "must be less than one")
+        elif _value(study, factor_name) is not None:
+            _fail(study, factor_name, "requires soft_material")
+    for region in prims:
+        active = _value(region, "region:stageActive")
+        if active is None:
+            continue
+        counts = [_value(study, "study:loadStepCount") for study, selected in applicable.items()
+                  if any(not (targets := _targets(field, "field:regions")) or region.GetPath() in targets
+                         for field in selected)]
+        if not active or not counts or any(count != len(active) for count in counts):
+            _fail(region, "region:stageActive", "length must match loadStepCount in every applicable structural study")
+
+
 def validate_stage_laws(stage):
     """Check stage schedules and their use by boundaries."""
     from .usd_io import _stage_version
@@ -57,6 +89,7 @@ def validate_stage_laws(stage):
         return
     prims = list(stage.Traverse())
     studies = [prim for prim in prims if prim.HasAPI("StudyAPI")]
+    _validate_region_stages(prims, studies)
     for study in studies:
         times = _value(study, "study:loadStepTimes")
         if times is None:

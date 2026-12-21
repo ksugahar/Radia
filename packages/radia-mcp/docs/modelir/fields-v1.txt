@@ -46,6 +46,7 @@ RegionAPI.region:generatedBoundsMin
 RegionAPI.region:generatedBoundsMax
 RegionAPI.region:supports
 RegionAPI.region:material
+RegionAPI.region:stageActive
 RegionAPI.region:coordinateSystem
 RegionAPI.region:pressureFlowInterpolation
 MagneticMaterialAPI.magnetic:permeabilityState
@@ -252,6 +253,8 @@ StudyAPI.study:newmarkGamma
 StudyAPI.study:rayleighMassCoefficient
 StudyAPI.study:rayleighStiffnessCoefficient
 StudyAPI.study:timeStepPolicy
+StudyAPI.study:inactiveRegionMethod
+StudyAPI.study:inactiveStiffnessFactor
 StudyAPI.study:loadStepCount
 StudyAPI.study:loadStepTimes
 StudyAPI.study:loadStepDivisions

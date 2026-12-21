@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Describe structural region activity and inactive-region treatment by load stage.
+
 - Describe inlet-outlet pressure and optional inflow temperature and turbulence state.
 
 - Describe floating thermal boundaries with a prescribed total outward heat flow.

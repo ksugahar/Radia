@@ -115,6 +115,7 @@ class "RegionAPI"
     )
     rel region:supports
     rel region:material
+    bool[] region:stageActive
     rel region:coordinateSystem
     token region:pressureFlowInterpolation (
         allowedTokens = ["linear", "spline"]
@@ -769,6 +770,8 @@ class "StudyAPI"
         customData = { string unit = "s" }
     )
     token study:timeStepPolicy (allowedTokens = ["prescribed"])
+    token study:inactiveRegionMethod (allowedTokens = ["excluded", "soft_material"])
+    double study:inactiveStiffnessFactor (customData = { string unit = "1" })
     int study:loadStepCount
     double[] study:loadStepTimes (
         customData = { string unit = "s" }

@@ -650,6 +650,21 @@ and ω = ε / (Cμ k), with Cμ = 0.09. The speed U is unstated.
 A reader refuses to solve where inflow requires temperature or turbulence
 state and that state is missing. Automatic mode tokens preserve source notes.
 
+## Region activity by load stage
+
+A structural region can specify one activity flag per load stage. Omission
+means always active. A region can re-enter after an inactive stage. At entry,
+displacement carries over and the entry shape is stress-free. Strain, stress,
+plastic and creep strains and their accumulations start at zero. The stress-free
+temperature is the temperature at the start of the entry stage unless the region
+specifies one.
+
+An excluded inactive region has no equations. A soft-material inactive region
+continues deforming with Young's modulus multiplied by the specified factor,
+strictly between zero and one. Omission leaves the inactive-region method
+unstated. Loads on inactive regions and the timing of force removal when a
+region leaves are also unstated.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -725,6 +740,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `region:generatedBoundsMax` | double3 | m | Required with computed box | — | — | Uncut box maximum in region:coordinateSystem if authored, otherwise in model axes. |
 | `region:supports` | relationship | — | Optional | — | — | Geometric selections defining the physical region |
 | `region:material` | relationship | — | Optional | — | — | Constitutive data assigned to the region |
+| `region:stageActive` | bool[] | — | Optional | — | — | Stage active |
 | `region:coordinateSystem` | relationship | — | Optional | — | — | Frame for regional data, including generated geometry and reference bounds |
 | `region:pressureFlowInterpolation` | token | — | Optional | — | `linear`, `spline` | Pressure flow interpolation |
 
@@ -1021,6 +1037,8 @@ above and reads the typed OpenBoundaryAPI block.
 | `study:rayleighMassCoefficient` | double | 1/s | Optional | — | — | Rayleigh mass coefficient |
 | `study:rayleighStiffnessCoefficient` | double | s | Optional | — | — | Rayleigh stiffness coefficient |
 | `study:timeStepPolicy` | token | — | Optional | — | `prescribed` | Time step policy |
+| `study:inactiveRegionMethod` | token | — | Optional | — | `excluded`, `soft_material` | Inactive region method |
+| `study:inactiveStiffnessFactor` | double | 1 | Optional | — | — | Inactive stiffness factor |
 | `study:loadStepCount` | int | — | Optional | — | — | Load step count |
 | `study:loadStepTimes` | double[] | s | Optional | — | — | Optional end times of the ordered load stages |
 | `study:loadStepDivisions` | int[] | — | Optional | — | — | Load step divisions |

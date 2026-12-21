@@ -649,3 +649,18 @@ k = 3/2 (I U)², ε = Cμ^(3/4) k^(3/2) / lm or ε = Cμ ρ k² / (μ r),
 and ω = ε / (Cμ k), with Cμ = 0.09. The speed U is unstated.
 A reader refuses to solve where inflow requires temperature or turbulence
 state and that state is missing. Automatic mode tokens preserve source notes.
+
+## Region activity by load stage
+
+A structural region can specify one activity flag per load stage. Omission
+means always active. A region can re-enter after an inactive stage. At entry,
+displacement carries over and the entry shape is stress-free. Strain, stress,
+plastic and creep strains and their accumulations start at zero. The stress-free
+temperature is the temperature at the start of the entry stage unless the region
+specifies one.
+
+An excluded inactive region has no equations. A soft-material inactive region
+continues deforming with Young's modulus multiplied by the specified factor,
+strictly between zero and one. Omission leaves the inactive-region method
+unstated. Loads on inactive regions and the timing of force removal when a
+region leaves are also unstated.
