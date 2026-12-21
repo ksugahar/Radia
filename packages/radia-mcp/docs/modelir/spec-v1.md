@@ -394,6 +394,14 @@ requires planar faces. A rotating no-slip wall uses v(x) = omega a cross
 requires a surface of revolution about that axis. The tangency tolerance
 is 1e-6 times the local speed.
 
+The `inlet_outlet` boundary opens a `fluid` field to still ambient fluid
+at zero relative pressure. Where fluid enters, the total pressure is zero:
+p + (1/2) rho |u|^2 = 0, with |u| the magnitude of the full velocity.
+Where fluid leaves, the static pressure is zero: p = 0. The direction is
+decided locally from the sign of the normal velocity. Here p is the
+pressure of the field, relative to `field:referencePressure` where that
+is authored and to the reference hydrostatic pressure with buoyancy.
+
 Buoyancy uses the linked frame acceleration a. Density difference gives
 f = (rho - rho_ref) a. Boussinesq gives the sum of the enabled terms
 -rho_ref beta (T - T_ref) a and (d rho/dc)(c - c_ref) a. At least
