@@ -310,7 +310,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:portNumber` | int | — | Optional | — | — | Port number |
 | `boundary:portType` | token | — | Optional | — | — | Port type |
 | `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
-| `boundary:passiveScalarFlux` | double | — | Optional | — | — | Passive scalar flux |
+| `boundary:passiveScalarFlux` | double | — | Optional | — | — | Outward scalar flux in the scalar unit times m/s. Positive values leave the field region. |
 | `boundary:resultAsset` | asset | — | Optional | — | — | Result asset |
 | `boundary:resultSha256` | string | — | Optional | — | — | Result sha256 |
 | `boundary:resultAnalysisKind` | token | — | Optional | — | — | Result analysis kind |
@@ -354,9 +354,9 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:inletTurbulentKineticEnergyMode` | token | — | Optional | — | `automatic` | Inlet turbulent kinetic energy mode |
 | `boundary:inletDissipationRateMode` | token | — | Optional | — | `automatic` | Inlet dissipation rate mode |
 | `boundary:inletVelocity` | double3 | m/s | Optional | — | — | Inlet velocity |
-| `boundary:volumeFlowRate` | double | m^3/s | Optional | — | — | Volume flow rate |
+| `boundary:volumeFlowRate` | double | m^3/s | Optional | — | — | Outward volume flow rate. Positive values leave the field region. |
 | `boundary:outletPressure` | double | Pa | Optional | — | — | Outlet pressure |
-| `boundary:heatFlux` | double | W/m^2 | Optional | — | — | Heat flux |
+| `boundary:heatFlux` | double | W/m^2 | Optional | — | — | Outward heat flux. Positive values remove heat from the field region. |
 | `boundary:surfaceEmissivity` | double | 1 | Optional | — | — | Surface emissivity |
 | `boundary:surfaceChargeDensity` | double | C/m^2 | Optional | — | — | Surface charge density |
 | `boundary:pmlThickness` | double | m | Optional | — | — | Pml thickness |

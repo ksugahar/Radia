@@ -336,7 +336,9 @@ class "BoundaryConditionAPI"
             "spring_foundation", "fan_inlet", "paired_spring", "prescribed_temperature", "surface_radiation", "prescribed_current", "no_flux", "prescribed_flux", "no_diffusion", "referenced_field_load", "inlet_outlet", "remote_displacement", "rigid_coupling"
         ]
     )
-    double boundary:passiveScalarFlux
+    double boundary:passiveScalarFlux (
+        doc = "Outward scalar flux in the scalar unit times m/s. Positive values leave the field region."
+    )
     asset boundary:resultAsset
     string boundary:resultSha256
     token boundary:resultAnalysisKind
@@ -473,6 +475,7 @@ class "BoundaryConditionAPI"
         }
     )
     double boundary:volumeFlowRate (
+        doc = "Outward volume flow rate. Positive values leave the field region."
         customData = {
             string unit = "m^3/s"
         }
@@ -483,6 +486,7 @@ class "BoundaryConditionAPI"
         }
     )
     double boundary:heatFlux (
+        doc = "Outward heat flux. Positive values remove heat from the field region."
         customData = {
             string unit = "W/m^2"
         }
