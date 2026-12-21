@@ -418,6 +418,7 @@ Molecular diffusivity D is nonnegative. For turbulent advection the
 optional turbulent Schmidt number Sc_t is positive. If it is missing,
 the reader refuses the record or documents its own value.
 
+From version 1.1.0 every `passive_scalar` field declares its scalar quantity.
 Tracer and fractions are dimensionless. Fractions range from zero to
 one. Molar and mass concentrations are nonnegative, in mol/m^3 and
 kg/m^3 respectively. Use these units directly, without percent or ppm.

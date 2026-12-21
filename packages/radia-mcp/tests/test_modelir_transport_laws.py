@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 pytest.importorskip("pxr")
-from pxr import Gf, Usd
+from pxr import Gf, Sdf, Usd
 
 from radia_mcp.modelir import flow_laws, laws, usd_io
 from radia_mcp.modelir.flow_laws import (
@@ -323,6 +323,18 @@ def test_scalar_invalid(scalar_record, node, attr, value, error):
     attribute = nodes[node].GetAttribute(attr)
     attribute.Clear() if value is None else attribute.Set(value)
     with pytest.raises(ValueError, match=error):
+        validate_laws(stage)
+
+
+def test_scalar_requirements_start_with_1_1(scalar_record):
+    """Guards: 1.0 records with a passive scalar field stay valid; 1.1 ones need its quantity."""
+    stage, nodes = scalar_record
+    nodes["scalar"].GetAttribute("field:scalarQuantity").Clear()
+    version = stage.GetDefaultPrim().CreateAttribute("model:irVersion", Sdf.ValueTypeNames.String, custom=True)
+    version.Set("1.0.0")
+    validate_laws(stage)
+    version.Set("1.1.0")
+    with pytest.raises(ValueError, match="scalarQuantity"):
         validate_laws(stage)
 
 

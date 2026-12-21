@@ -250,6 +250,11 @@ def steady_scalar_transport(x, length, c0, cL, peclet):
 
 def validate_scalar_laws(stage):
     """Validate transported scalar fields, inputs and material diffusivity."""
+    from .usd_io import _stage_version
+
+    version = _stage_version(stage, optional=True)
+    if version is not None and version < (1, 1, 0):
+        return  # These laws and their requirements start with ModelIR 1.1.0.
     prims = list(stage.Traverse())
     defaults = _defaults(prims)
     formulation = _PASSIVE_SCALAR
