@@ -177,6 +177,9 @@ strings containing colons. A model is invalid if a physical value is given
 only in an annotation or in `customData`. Tools cannot detect this. Writers
 must put physical values in spec fields and report any gaps in expressiveness.
 
+From 1.1.0, authored ModelIR properties require the API that defines them.
+Writer-owned record properties are exempt. Earlier records only report unapplied properties.
+
 Readers must apply or reject non-identity local transforms, reset-stack
 markers and time-sampled transform operations. An authored transform operation
 omitted from `xformOpOrder` is rejected even if its value is identity or the

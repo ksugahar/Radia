@@ -41,8 +41,10 @@ def scan_names(stage, *, applies_transforms=False, require_version=False):
     }
     known = {"model:irVersion", *(f"model:record:{field.name}" for field in fields(ModelIR))}
     templates = set()
-    for definition in schemas.values():
+    defining_apis = {}
+    for identifier, definition in schemas.items():
         for name in definition.GetPropertyNames():
+            defining_apis.setdefault(name, []).append(identifier)
             (templates if registry.IsMultipleApplyNameTemplate(name) else known).add(name)
     prefixes = {name.partition(":")[0] for name in known | templates}
     default = stage.GetDefaultPrim()
@@ -92,6 +94,12 @@ def scan_names(stage, *, applies_transforms=False, require_version=False):
             if name in known or name in model_properties or _matches_template(name, templates, registry):
                 if name not in model_properties and name != "model:irVersion" and not name.startswith("model:record:"):
                     report["unapplied"].append((path, name))
+                    if strict:
+                        owners = set(defining_apis.get(name, ()))
+                        for template in templates:
+                            if _matches_template(name, (template,), registry):
+                                owners.update(defining_apis[template])
+                        problems.append((path, f"{name} (requires applied API: {', '.join(sorted(owners))})"))
             elif prefix in prefixes:
                 problems.append((path, name))
             elif prefix in annotations:

@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Reject ModelIR properties authored without their defining API in records from 1.1.0.
+
 - Describe and validate first-order asymptotic open boundaries for three-dimensional electrostatics in ModelIR 1.1.0.
 
 - Document a disposable Netgen mesh cache for repeated loads inside TaskManager.

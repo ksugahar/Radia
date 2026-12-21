@@ -91,12 +91,22 @@ def test_transform_requires_reader_support(kind, finding):
     )["transforms"]
 
 
-def test_known_unapplied_field_and_unknown_type_are_reported():
+def test_known_unapplied_fields_are_rejected_and_unknown_type_is_reported():
     stage, _ = stage_with_version()
     prim = stage.DefinePrim("/Model/Domain", "UnknownType")
     author(prim, "model:name")
-    report = require_known_names(stage)
-    assert report["unapplied"] == [("/Model/Domain", "model:name")]
+    prim.CreateRelationship("region:material").AddTarget("/Model")
+    report = scan_names(stage)
+    assert report["unapplied"] == [
+        ("/Model/Domain", "model:name"), ("/Model/Domain", "region:material"),
+    ]
+    with pytest.raises(ValueError, match=r"/Model/Domain: model:name .*ModelNameAPI.*region:material .*RegionAPI"):
+        require_known_names(stage)
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.0.0")
+    assert require_known_names(stage)["unapplied"] == report["unapplied"]
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.1.0")
+    prim.AddAppliedSchema("RegionAPI")
+    assert scan_names(stage)["unknown_types"] == [("/Model/Domain", "UnknownType")]
     assert report["unknown_types"] == [("/Model/Domain", "UnknownType")]
     prim.AddAppliedSchema("ModelNameAPI")
     prim.SetTypeName("Scope")
