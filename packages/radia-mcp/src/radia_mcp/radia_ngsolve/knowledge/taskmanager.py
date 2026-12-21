@@ -464,7 +464,7 @@ from netgen.meshing import Mesh as NetgenMesh
 
 
 def load_mesh(vol, cache_dir):
-    # Use an unchanged source .vol and a private, trusted cache directory.
+    # Call inside TaskManager with an unchanged .vol and a trusted cache directory.
     vol = Path(vol)
     cache_dir = Path(cache_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)
@@ -473,31 +473,34 @@ def load_mesh(vol, cache_dir):
     python_version = f"{sys.version_info.major}.{sys.version_info.minor}"
     cache = cache_dir / f"{digest}-{netgen.__version__}-{python_version}.pickle"
 
-    with ngsolve.TaskManager():
-        try:
-            cached = cache.open("rb")
-        except FileNotFoundError:
-            pass
-        else:
-            with cached:
-                return ngsolve.Mesh(pickle.load(cached))
+    try:
+        cached = cache.open("rb")
+    except FileNotFoundError:
+        pass
+    else:
+        with cached:
+            return ngsolve.Mesh(pickle.load(cached))
 
-        mesh = NetgenMesh()
-        mesh.Load(str(vol))
-        temporary = None
+    mesh = NetgenMesh()
+    mesh.Load(str(vol))
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=cache_dir, delete=False) as output:
+            temporary = Path(output.name)
+            pickle.dump(mesh, output, protocol=pickle.HIGHEST_PROTOCOL)
         try:
-            with tempfile.NamedTemporaryFile(dir=cache_dir, delete=False) as output:
-                temporary = Path(output.name)
-                pickle.dump(mesh, output, protocol=pickle.HIGHEST_PROTOCOL)
-            try:
-                os.replace(temporary, cache)
-            except PermissionError:
-                # On Windows another reader can prevent replacement.
-                pass
-        finally:
-            if temporary is not None:
-                temporary.unlink(missing_ok=True)
-        return ngsolve.Mesh(mesh)
+            os.replace(temporary, cache)
+        except PermissionError:
+            # On Windows another reader can prevent replacement.
+            pass
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+    return ngsolve.Mesh(mesh)
+
+
+with ngsolve.TaskManager():
+    mesh = load_mesh(vol_path, cache_dir)
 ```
 
 ## 4. Setting threads INSIDE the context
