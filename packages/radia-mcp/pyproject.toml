@@ -22,7 +22,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-modelir = ["usd-core>=26.11"]
+modelir = ["usd-core>=26.11", "h5py>=3.10"]
 gpu = ["radia-gpu"]
 maintenance = ["tomlkit>=0.13,<1"]
 # build123d analysis uses check-vol (radia.vol_check; no Cubit licence), Netgen and the
@@ -43,6 +43,7 @@ cubit = [
 # the NumPy/SciPy field post-processing and Matplotlib raster tools.
 gmsh = [
     "gmsh>=5.0.0.dev0",
+    "h5py>=3.10",
     "numpy>=1.24",
     "scipy>=1.10",
     "matplotlib>=3.8",
@@ -52,7 +53,7 @@ gmsh = [
 # checks. bpy itself lives only in the separate Blender worker interpreter.
 blender = [
     "numpy>=1.24",
-    "h5py>=3.8",
+    "h5py>=3.10",
 ]
 # Solver-neutral optimization, Krylov and inverse-problem helpers
 # (radia-mcp-optimize / matrix-solvers tools).
@@ -69,6 +70,7 @@ shape-regeneration = [
     "radia[topopt-cad]>=5.6.0",
     "scipy>=1.10",
     "gmsh>=5.0.0.dev0",
+    "h5py>=3.10",
 ]
 # YouTube transcript scraping for Cubit/build123d/gmsh tutorial
 # absorption (cubit_youtube / build123d_youtube / gmsh_youtube
