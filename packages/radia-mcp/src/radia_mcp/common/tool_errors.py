@@ -62,6 +62,10 @@ def _report_error(report: dict, validation: bool) -> ErrorId | None:
     return None
 
 
+def _detail(value):
+    return " ".join(value.split())[:500] if isinstance(value, str) else ""
+
+
 def _result_error(name: str, result: types.CallToolResult, validation: bool) -> types.CallToolResult:
     candidates = [result.structured_content]
     for item in result.content:
@@ -78,14 +82,19 @@ def _result_error(name: str, result: types.CallToolResult, validation: bool) -> 
                         ("error: file not found", "error: directory not found",
                          "error: not a python file", "error: cannot stat file")
                     )
-                    return _failure(ErrorId.BAD_PATH if bad_path else ErrorId.FAILED)
+                    return _failure(ErrorId.BAD_PATH if bad_path else ErrorId.FAILED, detail=_detail(value))
                 continue
         if isinstance(value, dict):
             code = _report_error(value, validation)
             if name.endswith("_reload_code") and value.get("errors"):
                 code = ErrorId.FAILED
             if code is not None:
-                return _failure(code, value if validation else None)
+                detail = next(
+                    (text for key in ("message", "error", "reason")
+                     if (text := _detail(value.get(key)))),
+                    "",
+                )
+                return _failure(code, value if validation else None, detail=detail)
     return _failure(ErrorId.FAILED) if result.is_error else result
 
 

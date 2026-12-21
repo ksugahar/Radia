@@ -153,9 +153,9 @@ def test_stdio_tool_call_imports_numpy_without_stalling(tmp_path):
 
     result = asyncio.run(asyncio.wait_for(call(), 90))
     assert result.is_error, result
-    assert result.content[0].text == (
-        "radia:execution:failed The operation failed. Check the local tool diagnostics."
-    )
+    message = result.content[0].text
+    assert message.startswith("radia:environment:unavailable ")
+    assert "RADIA_BLENDER_EXE" in message
 
 
 @live

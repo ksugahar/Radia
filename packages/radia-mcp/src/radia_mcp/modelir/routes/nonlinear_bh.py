@@ -22,9 +22,18 @@ def relative_volume_field_error(field, reference, mesh):
 def solve_nonlinear_bh(model, directory, *, handles=None):
     import ngsolve as ng
     import radia
-    from radia.vector_potential_solver import PicardConvergenceError, VectorPotentialSolver
+    from ..solve import (
+        RELATIVE_LIMIT, ModelIREnvironmentUnavailable, ModelIRNotConverged,
+        _coil_objects, _requested_points,
+    )
 
-    from ..solve import RELATIVE_LIMIT, ModelIRNotConverged, _coil_objects, _requested_points
+    try:
+        from radia.vector_potential_solver import PicardConvergenceError
+    except ImportError as error:
+        raise ModelIREnvironmentUnavailable(
+            "Nonlinear BH requires Picard diagnostics from a Radia release after 5.6.0."
+        ) from error
+    from radia.vector_potential_solver import VectorPotentialSolver
 
     if model.length_unit != "m" or model.mesh.symmetry_fraction != 1 or model.open_boundary:
         raise ValueError("Nonlinear BH currently requires a complete bounded mesh in metres")

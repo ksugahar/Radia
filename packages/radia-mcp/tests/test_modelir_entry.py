@@ -53,3 +53,21 @@ def test_cli_result_contract(tmp_path):
     assert result["requests"] == model.to_dict()["outputs"]
     assert set(result["fields"][0]) == {"name", "points", "B", "H"}
     assert result["provenance"]["residual_gate"]["passed"] is True
+
+
+def test_nonlinear_bh_reports_missing_picard_diagnostics(tmp_path, monkeypatch):
+    pytest.importorskip("pxr")
+    solver = pytest.importorskip("radia.vector_potential_solver")
+    from radia_mcp.modelir import Material, ModelIR
+    from radia_mcp.modelir.entry import modelir_solve
+    from radia_mcp.modelir.usd_io import write_model
+
+    monkeypatch.delattr(solver, "PicardConvergenceError", raising=False)
+    case = tmp_path / "nonlinear.usda"
+    write_model(case, ModelIR("Nonlinear", materials=[Material("iron", "iron", "nonlinear_BH")]))
+    result = modelir_solve(str(case))
+    assert result.is_error
+    message = result.content[0].text
+    assert message.startswith("radia:environment:unavailable ")
+    assert "Picard diagnostics" in message
+    assert "after 5.6.0" in message

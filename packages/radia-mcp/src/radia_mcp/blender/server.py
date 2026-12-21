@@ -49,7 +49,7 @@ def blender_field_animation(dataset_path: str, out_dir: str, spec_json: str = "{
     """
     # Imported on use: the module needs numpy (optional), and tool discovery must
     # work under the minimum SDK without optional numeric dependencies.
-    from .field_animation import BlenderWorkerError, field_animation
+    from .field_animation import BlenderExecutableError, BlenderWorkerError, field_animation
 
     try:
         spec = json.loads(spec_json or "{}")
@@ -57,7 +57,8 @@ def blender_field_animation(dataset_path: str, out_dir: str, spec_json: str = "{
             raise ValueError("spec_json must be a JSON object")
         return json.dumps(field_animation(dataset_path, out_dir, spec), indent=1)
     except (BlenderWorkerError, ValueError, OSError, KeyError) as exc:
-        return json.dumps({"status": "error", "kind": type(exc).__name__, "message": str(exc)})
+        kind = "environment" if isinstance(exc, BlenderExecutableError) else type(exc).__name__
+        return json.dumps({"status": "error", "kind": kind, "message": str(exc)})
 
 
 @mcp.tool(meta={"caeai.maturity": "artifact_gate"})
@@ -80,7 +81,7 @@ def blender_field_lines(dataset_path: str, out_dir: str, spec_json: str = "{}") 
     checkout, RADIA_BLENDER_WORKER.  status "mismatch" means the reopened
     .blend did not reproduce the dataset.
     """
-    from .field_animation import BlenderWorkerError
+    from .field_animation import BlenderExecutableError, BlenderWorkerError
     from .field_lines import field_lines
 
     try:
@@ -89,7 +90,8 @@ def blender_field_lines(dataset_path: str, out_dir: str, spec_json: str = "{}") 
             raise ValueError("spec_json must be a JSON object")
         return json.dumps(field_lines(dataset_path, out_dir, spec), indent=1)
     except (BlenderWorkerError, ValueError, OSError, KeyError) as exc:
-        return json.dumps({"status": "error", "kind": type(exc).__name__, "message": str(exc)})
+        kind = "environment" if isinstance(exc, BlenderExecutableError) else type(exc).__name__
+        return json.dumps({"status": "error", "kind": kind, "message": str(exc)})
 
 
 @mcp.tool(meta={"caeai.maturity": "artifact_gate"})
@@ -115,7 +117,7 @@ def blender_field_lines_video(manifest_path: str, out_dir: str, spec_json: str =
     resolution [w, h], check_frames, font_path.
     Requires RADIA_BLENDER_EXE.  status "mismatch" means a check failed.
     """
-    from .field_animation import BlenderWorkerError
+    from .field_animation import BlenderExecutableError, BlenderWorkerError
     from .field_lines_video import field_lines_video
 
     try:
@@ -124,7 +126,8 @@ def blender_field_lines_video(manifest_path: str, out_dir: str, spec_json: str =
             raise ValueError("spec_json must be a JSON object")
         return json.dumps(field_lines_video(manifest_path, out_dir, spec), indent=1)
     except (BlenderWorkerError, ValueError, OSError, KeyError) as exc:
-        return json.dumps({"status": "error", "kind": type(exc).__name__, "message": str(exc)})
+        kind = "environment" if isinstance(exc, BlenderExecutableError) else type(exc).__name__
+        return json.dumps({"status": "error", "kind": kind, "message": str(exc)})
 
 
 @mcp.tool()

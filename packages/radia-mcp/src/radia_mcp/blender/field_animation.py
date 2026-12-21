@@ -97,6 +97,10 @@ class BlenderWorkerError(RuntimeError):
     """The optional worker is missing, misconfigured or failed."""
 
 
+class BlenderExecutableError(BlenderWorkerError):
+    """The configured Blender executable is unavailable."""
+
+
 def _sha256(path):
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -109,11 +113,11 @@ def resolve_worker():
     """Return (blender_executable, worker_script, version) or raise with the setting to fix."""
     exe = os.environ.get("RADIA_BLENDER_EXE", "").strip()
     if not exe:
-        raise BlenderWorkerError(
+        raise BlenderExecutableError(
             "RADIA_BLENDER_EXE is not set: point it to the Blender executable (it brings its own "
             "Python and NumPy; the Python that runs radia-mcp needs no bpy).")
     if not Path(exe).is_file():
-        raise BlenderWorkerError(f"RADIA_BLENDER_EXE does not exist: {exe}")
+        raise BlenderExecutableError(f"RADIA_BLENDER_EXE does not exist: {exe}")
     worker = os.environ.get("RADIA_BLENDER_WORKER", "").strip()
     if worker:
         wpath = Path(worker)
@@ -128,11 +132,13 @@ def resolve_worker():
         probe.write_text("import bpy, numpy\nprint('RADIA-BLENDER', bpy.app.version_string)\n", encoding="utf-8")
         try:
             p = run_blender(exe, probe, [], cwd=wd, timeout=600)  # a cold first start can take minutes
+        except OSError as exc:
+            raise BlenderExecutableError("RADIA_BLENDER_EXE could not be launched") from exc
         except subprocess.TimeoutExpired as exc:
-            raise BlenderWorkerError("RADIA_BLENDER_EXE did not start within 600 s") from exc
+            raise BlenderExecutableError("RADIA_BLENDER_EXE did not start within 600 s") from exc
     found = [v for v in p.stdout.splitlines() if v.startswith("RADIA-BLENDER ")]
     if p.returncode != 0 or not found:
-        raise BlenderWorkerError(
+        raise BlenderExecutableError(
             f"RADIA_BLENDER_EXE is not a working Blender: rc={p.returncode} {p.stderr.strip()[-400:]}")
     return exe, wpath, found[0].split(None, 1)[1].strip()
 

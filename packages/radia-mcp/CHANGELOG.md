@@ -9,7 +9,7 @@ crystallized as its own package.
 
 - Require Python 3.11 or newer and Radia 5.6.0 or newer for Radia-backed extras.
 
-- Exact circular loops and finite solenoids in ModelIR require a Radia release after 5.6.0. Filaments and other ModelIR routes support Radia 5.6.0. Exact circular-loop and finite-solenoid sources in `radia.ams` recipes have the same requirement.
+- ModelIR supports circular loops and finite solenoids on Radia 5.6.0. Arc results report `arc_geometry` as `perturbed` on 5.6.0 or `exact` when Radia supports disabling perturbation. The measured relative error on 5.6.0 against the circular-loop reference was at most 1.7e-8. The ModelIR `nonlinear_bh` route and all `radia.ams` recipes require a Radia release after 5.6.0. Radia 5.6.0 does not provide `radia.ams`.
 
 - Moved axisymmetric solve kernels behind ModelIR and updated their verification callers.
 

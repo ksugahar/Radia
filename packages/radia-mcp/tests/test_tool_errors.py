@@ -97,3 +97,34 @@ def test_stdio_tool_errors(server, tool, bad, good, expected, tmp_path):
                     assert success.structured_content == ERROR_IDS
 
     asyncio.run(asyncio.wait_for(probe(), timeout=30))
+
+
+@pytest.mark.parametrize(("report", "detail"), [
+    ({"status": "error", "message": " first\nline ", "error": "second"}, "first line"),
+    ({"status": "failed", "message": " ", "error": "detail", "reason": "last"}, "detail"),
+    ({"status": "unsupported_runtime", "reason": "x" * 600}, "x" * 500),
+    ("error: first\nline", "error: first line"),
+])
+def test_tool_authored_error_detail(report, detail):
+    from radia_mcp.common.mcp_sdk import types
+    from radia_mcp.common.tool_errors import with_tool_errors
+
+    async def tool():
+        text = report if isinstance(report, str) else json.dumps(report)
+        return types.CallToolResult(content=[types.TextContent(type="text", text=text)])
+
+    result = asyncio.run(with_tool_errors("blender_field_lines", tool()))
+    assert result.is_error
+    assert result.content[0].text.split(" ", 1)[1] == detail
+
+
+def test_unexpected_exception_detail_stays_generic(caplog):
+    from radia_mcp.common.tool_errors import with_tool_errors
+
+    async def tool():
+        raise RuntimeError("local diagnostics only")
+
+    result = asyncio.run(with_tool_errors("blender_field_lines", tool()))
+    assert result.is_error
+    assert result.content[0].text == " ".join(ErrorId.FAILED.value)
+    assert "local diagnostics only" in caplog.text

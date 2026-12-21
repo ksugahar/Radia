@@ -5,7 +5,7 @@ from radia_mcp.matrix_solvers.direct_solvers_knowledge import SOLVER_CAPACITY
 OVERVIEW = r"""# AMS (radia.ams)
 
 The Radia wheel bundles AMS and AMG preconditioners and iterative solvers.
-Exact circular-loop and finite-solenoid sources in these recipes require a Radia release after 5.6.0. Filament sources and other routes support Radia 5.6.0.
+Radia 5.6.0 does not provide `radia.ams` (import raises `ModuleNotFoundError`). Every recipe here requires a Radia release after 5.6.0.
 
 The native CPU implementation lives in `src/ext/ams`.
 
