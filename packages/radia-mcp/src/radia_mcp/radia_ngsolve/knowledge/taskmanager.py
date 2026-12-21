@@ -425,14 +425,17 @@ if args.nthreads:
 
 ## 3. Wrapping Mesh() / mesh.Curve()
 
-`Mesh(path)` itself is single-threaded I/O and shouldn't be wrapped
-(no benefit, just noise).  `mesh.Curve(p)` IS parallel and MUST be
-wrapped:
+Load the mesh inside `TaskManager` too. Text parsing stays serial, but
+Netgen builds the mesh topology with `ngcore::ParallelFor`, which runs in
+parallel only inside the context. `mesh.Curve(p)` is parallel as well.
+Example: a `.vol` with 2.06 million tetrahedra took 16.0 s outside and
+12.0 s inside with 4 threads (Windows). One thread gives no gain.
 
 ```python
-mesh = Mesh(vol_path)                     # outside
+ngsolve.SetNumThreads(4)                  # before the context
 with TaskManager():
-    mesh.Curve(args.order)                # inside
+    mesh = Mesh(vol_path)                 # topology build is parallel
+    mesh.Curve(args.order)
     bf.Assemble()
     ...
 ```
