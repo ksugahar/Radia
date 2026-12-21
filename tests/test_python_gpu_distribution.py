@@ -68,7 +68,7 @@ def test_stage_validates_all_members_before_copying(tmp_path, bad_source):
 
 
 @pytest.mark.parametrize("mutate_sdk", [False, True])
-def test_builder_compiles_sm80_with_recorded_compute80_ptx(tmp_path, monkeypatch, mutate_sdk):
+def test_builder_compiles_windows_release_targets_with_compute75_ptx(tmp_path, monkeypatch, mutate_sdk):
     builder = load("build_python_gpu")
     monkeypatch.setattr(builder, "identity", lambda: "a" * 40)
     monkeypatch.setattr(builder, "admission", lambda *a: {"owner": "fixture"})
@@ -96,7 +96,7 @@ def test_builder_compiles_sm80_with_recorded_compute80_ptx(tmp_path, monkeypatch
         fixture.write_bytes(b"#define CUDA_VERSION 12080\n" if relative.endswith("cuda.h") else b"synthetic SDK input")
     monkeypatch.setattr(sys, "argv", ["builder", "--cuda-root", str(matlab / "sys/cuda/win64/cuda"),
         "--matlab-root", str(matlab), "--host-compiler", str(tmp_path / "cl"),
-        "--architectures", "80", "--output", str(tmp_path / "built"),
+        "--architectures", "75", "80", "86", "89", "90", "100", "120", "--output", str(tmp_path / "built"),
         "--admission", str(tmp_path / "admission"), "--admission-sha256", "a" * 64,
         "--components", "_gpu_csr"])
     if mutate_sdk:
@@ -106,13 +106,15 @@ def test_builder_compiles_sm80_with_recorded_compute80_ptx(tmp_path, monkeypatch
         return
     builder.main()
     cuda = commands[0]
-    assert not any("sm_75" in arg for arg in cuda), cuda
-    assert "-gencode=arch=compute_80,code=sm_80" in cuda, cuda
+    assert [arg for arg in cuda if "code=sm_" in arg] == [
+        f"-gencode=arch=compute_{arch},code=sm_{arch}"
+        for arch in ("75", "80", "86", "89", "90", "100", "120")
+    ], cuda
     assert [arg for arg in cuda if "code=compute_" in arg] == [
-        "-gencode=arch=compute_80,code=compute_80"
+        "-gencode=arch=compute_75,code=compute_75"
     ], cuda
     receipts = list((tmp_path / "built").glob("*.pyd.build.json"))
-    assert [json.loads(r.read_text())["ptx_architectures"] for r in receipts] == [["80"]], receipts
+    assert [json.loads(r.read_text())["ptx_architectures"] for r in receipts] == [["75"]], receipts
     assert "/MD" in cuda, cuda
     assert cuda[0] == str(matlab / "sys/cuda/win64/cuda/bin/nvcc.exe")
     assert cuda[cuda.index("--libdevice-directory") + 1] == str(matlab / "bin/win64")
