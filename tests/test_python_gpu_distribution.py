@@ -26,7 +26,7 @@ def load(name):
 def record(name, data, source="a" * 40):
     return dict(schema="radia.native-build-provenance.v1", source_commit=source,
                 source_dirty=False, binary_name=name, binary_sha256=hashlib.sha256(data).hexdigest(),
-                architectures=["80"], ptx_architectures=["80"],
+                architectures=["75", "80", "86", "89", "90", "100", "120"], ptx_architectures=["75"],
                 fault_injection=False, device_fault_injection=False, lifecycle_diagnostic=False,
                 source_hashes={"packages/radia-gpu/native/kernel.cu": "b" * 64},
                 pybind_header_hashes={"pybind11/header.h": "c" * 64})

@@ -35,8 +35,6 @@ spec = importlib.util.spec_from_file_location("radia_gpu_build_payload", ROOT / 
 payload = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(payload)
 COMPONENTS = payload.COMPONENTS
-WINDOWS_RELEASE_TARGETS = ("75", "80", "86", "89", "90", "100", "120")
-WINDOWS_RELEASE_PTX = "75"
 
 
 def sha(path):
@@ -71,8 +69,8 @@ def check_toolchain(cuda_root, host, architectures, windows, *, workstation_vali
                 and int(targets[0]) >= 75 and targets[0] != "100")
         if not windows or not allowed:
             raise RuntimeError("Invalid Windows workstation validation targets")
-    elif compile_only or targets != (WINDOWS_RELEASE_TARGETS if windows else ("100",)):
-        expected = " ".join(WINDOWS_RELEASE_TARGETS) if windows else "100"
+    elif compile_only or targets != (payload.WINDOWS_ARCHITECTURES if windows else ("100",)):
+        expected = " ".join(payload.WINDOWS_ARCHITECTURES) if windows else "100"
         raise RuntimeError(f"Explicit architectures must be {expected} for this release build")
     if windows:
         compiler = subprocess.run([str(host)], capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -403,7 +401,7 @@ def main():
     header_hashes = {p.relative_to(include).as_posix(): sha(p) for p in (include / "pybind11").rglob("*") if p.is_file()}
     commands = []
     objects = {}
-    ptx_architectures = [WINDOWS_RELEASE_PTX] if windows and not args.workstation_validation else []
+    ptx_architectures = list(payload.WINDOWS_PTX_ARCHITECTURES) if windows and not args.workstation_validation else []
     for module, cpp, cu in components:
         if module not in args.components:
             continue
