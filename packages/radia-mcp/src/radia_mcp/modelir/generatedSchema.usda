@@ -42,19 +42,53 @@ class "RegionAPI"
     double region:thickness (
         customData = { string unit = "m" }
     )
+    token region:extentMode (
+        doc = "Absent leaves the extent unspecified. Explicit forbids scale inputs. Automatic requires a generated shape and a complete rule or computed geometry."
+        allowedTokens = ["explicit", "automatic"]
+    )
+    rel region:generatedReferenceParts (
+        doc = "Reference parts whose tight union bounds are expressed in the region frame or model axes."
+    )
+    token region:generatedScaleRule (
+        doc = "Centred rules scale box sides or the circumscribed sphere diameter about the reference midpoint. Directional box scales the front and back distances independently."
+        allowedTokens = ["centred_box", "centred_sphere", "directional_box"]
+    )
+    double region:generatedScale (
+        doc = "Positive multiplier for a centred rule."
+        customData = { string unit = "1" }
+    )
+    double3 region:generatedAxis (
+        doc = "Unit direction toward the back, parallel to one frame axis in either sense."
+        customData = { string unit = "1" }
+    )
+    double2 region:generatedTransverseExtents (
+        doc = "Positive full lengths in remaining frame axis order. In planar 2-D the second entry is zero."
+        customData = { string unit = "m" }
+    )
+    double region:generatedFrontScale (
+        doc = "Positive front distance from the midpoint in reference lengths, opposite the axis."
+        customData = { string unit = "1" }
+    )
+    double region:generatedBackScale (
+        doc = "Positive back distance from the midpoint in reference lengths, along the axis."
+        customData = { string unit = "1" }
+    )
     token region:generatedShape (
         allowedTokens = ["box", "sphere"]
     )
     double3 region:generatedCenter (
+        doc = "Generated centre in region:coordinateSystem if authored, otherwise in model axes."
         customData = { string unit = "m" }
     )
     double region:generatedRadius (
         customData = { string unit = "m" }
     )
     double3 region:generatedBoundsMin (
+        doc = "Generated box minimum in region:coordinateSystem if authored, otherwise in model axes."
         customData = { string unit = "m" }
     )
     double3 region:generatedBoundsMax (
+        doc = "Generated box maximum in region:coordinateSystem if authored, otherwise in model axes."
         customData = { string unit = "m" }
     )
     rel region:supports
@@ -197,7 +231,11 @@ class "FieldAPI"
 {
     rel field:bodies
     token field:defaultBoundary (
-        allowedTokens = ["free", "insulation", "convection", "sound_hard", "solid_wall", "electrically_insulating_free"]
+        doc = "Applies to exterior faces of field bodies or regions unclaimed by a BoundaryConditionAPI for this field. Exclusive with field:defaultBoundaryCondition. Perfect electric conductor sets tangential vector potential (planar A_z) to zero. Perfect magnetic conductor sets tangential H to zero. Zero surface charge sets normal D to zero. Slip wall sets normal velocity and tangential traction to zero."
+        allowedTokens = ["free", "insulation", "convection", "sound_hard", "solid_wall", "electrically_insulating_free", "perfect_electric_conductor", "perfect_magnetic_conductor", "zero_surface_charge", "slip_wall"]
+    )
+    rel field:defaultBoundaryCondition (
+        doc = "One BoundaryConditionAPI prim with kind and values and no boundary:supports. Applies to the same unclaimed exterior faces as the mutually exclusive default token."
     )
     token field:flowRegime (
         allowedTokens = ["laminar", "turbulent"]

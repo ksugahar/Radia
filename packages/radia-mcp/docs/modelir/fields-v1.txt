@@ -18,6 +18,14 @@ GeometryAssetAPI.geometry:sourceSha256
 GeometryAssetAPI.geometry:sourceMetersPerUnit
 GeometryAssetAPI.geometry:importedBodies
 RegionAPI.region:thickness
+RegionAPI.region:extentMode
+RegionAPI.region:generatedReferenceParts
+RegionAPI.region:generatedScaleRule
+RegionAPI.region:generatedScale
+RegionAPI.region:generatedAxis
+RegionAPI.region:generatedTransverseExtents
+RegionAPI.region:generatedFrontScale
+RegionAPI.region:generatedBackScale
 RegionAPI.region:generatedShape
 RegionAPI.region:generatedCenter
 RegionAPI.region:generatedRadius
@@ -52,6 +60,7 @@ PiezoelectricAPI.piezoelectric:permittivityAtConstantStrain
 AcousticFluidAPI.acoustic:flowResistivity
 FieldAPI.field:bodies
 FieldAPI.field:defaultBoundary
+FieldAPI.field:defaultBoundaryCondition
 FieldAPI.field:flowRegime
 FieldAPI.field:turbulenceModel
 FieldAPI.field:wallTreatment

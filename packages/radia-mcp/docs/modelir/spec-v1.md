@@ -10,11 +10,41 @@ conditions, study settings and output requests.
 ## Versioning
 
 ModelIR versions use semantic versioning. Within v1, extensions may only add
-optional fields. Removing or renaming a field, or changing its meaning, requires
+optional fields or new allowed tokens. Readers reject unknown tokens without
+substitution. Writers emit 1.1.0. Removing or renaming a field, or changing its meaning, requires
 v2. A record declares its version in the string attribute `model:irVersion`.
 Readers reject an unknown major version before interpreting the record. Schema
 changes require review by the schema owner and an update to the field-set
 contract in the same commit.
+
+## Exterior geometry and conditions
+
+Field defaults apply to exterior faces of field bodies or regions that no
+boundary condition for that field claims. Author at most one of the default
+token and the default condition relationship. Use the relationship for a
+condition with values, such as inlet_outlet. The convection token retains
+its existing meaning. OpenBoundaryAPI describes exterior-domain mappings.
+
+For automatic regions, use tight bounds of the union of the reference parts
+in the authored region coordinate system or in model axes when absent.
+A centred box multiplies each full side by the scale. A centred sphere
+multiplies the bounds diagonal by the scale to obtain its diameter.
+Both use the reference midpoint. A directional box places the front and
+back planes at the midpoint minus front scale times the reference interval
+length and plus back scale times that length, respectively, along the
+signed axis. Centre the full transverse lengths on the reference midpoint.
+
+Supply the shape and a complete rule, complete computed geometry, or both.
+For a box, computed geometry is the minimum and maximum. For a sphere,
+it is the centre and radius. When both descriptions are present, each
+component must agree within 1e-6 times the reference diagonal. Explicit
+extent disallows scale inputs. Scale inputs must be finite and positive
+where applicable. Reference parts must resolve and exclude the region
+itself. Each reference extent used by the rule must be positive.
+
+In planar 2-D, ignore z and use rectangles, circles and the in-plane diagonal.
+A directional axis is in the plane and the second transverse extent is zero.
+Automatic extent is unsupported in axisymmetric models.
 
 ## Solve record profile
 
@@ -169,14 +199,22 @@ above and reads the typed OpenBoundaryAPI block.
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
 | `region:thickness` | double | m | Optional | — | — | Thickness |
-| `region:generatedShape` | token | — | Optional | — | `box`, `sphere` | Generated shape |
-| `region:generatedCenter` | double3 | m | Optional | — | — | Generated center |
-| `region:generatedRadius` | double | m | Optional | — | — | Generated radius |
-| `region:generatedBoundsMin` | double3 | m | Optional | — | — | Generated bounds min |
-| `region:generatedBoundsMax` | double3 | m | Optional | — | — | Generated bounds max |
+| `region:extentMode` | token | — | Optional | — | `explicit`, `automatic` | Absent leaves the extent unspecified. Explicit forbids scale inputs. Automatic requires a generated shape and a complete rule or computed geometry. |
+| `region:generatedReferenceParts` | relationship | — | Required with a scale rule | — | — | Reference parts whose tight union bounds are expressed in the region frame or model axes. |
+| `region:generatedScaleRule` | token | — | Required for rule-based extent | — | `centred_box`, `centred_sphere`, `directional_box` | Centred rules scale box sides or the circumscribed sphere diameter about the reference midpoint. Directional box scales the front and back distances independently. |
+| `region:generatedScale` | double | 1 | Required for centred rules | — | — | Positive multiplier for a centred rule. |
+| `region:generatedAxis` | double3 | 1 | Required for directional box | — | — | Unit direction toward the back, parallel to one frame axis in either sense. |
+| `region:generatedTransverseExtents` | double2 | m | Required for directional box | — | — | Positive full lengths in remaining frame axis order. In planar 2-D the second entry is zero. |
+| `region:generatedFrontScale` | double | 1 | Required for directional box | — | — | Positive front distance from the midpoint in reference lengths, opposite the axis. |
+| `region:generatedBackScale` | double | 1 | Required for directional box | — | — | Positive back distance from the midpoint in reference lengths, along the axis. |
+| `region:generatedShape` | token | — | Required for automatic extent | — | `box`, `sphere` | Generated region shape (rectangle or circle in planar 2-D) |
+| `region:generatedCenter` | double3 | m | Required with computed sphere | — | — | Generated centre in region:coordinateSystem if authored, otherwise in model axes. |
+| `region:generatedRadius` | double | m | Required with computed sphere | — | — | Generated radius |
+| `region:generatedBoundsMin` | double3 | m | Required with computed box | — | — | Generated box minimum in region:coordinateSystem if authored, otherwise in model axes. |
+| `region:generatedBoundsMax` | double3 | m | Required with computed box | — | — | Generated box maximum in region:coordinateSystem if authored, otherwise in model axes. |
 | `region:supports` | relationship | — | Optional | — | — | Geometric selections defining the physical region |
 | `region:material` | relationship | — | Optional | — | — | Constitutive data assigned to the region |
-| `region:coordinateSystem` | relationship | — | Optional | — | — | Local frame for regional data |
+| `region:coordinateSystem` | relationship | — | Optional | — | — | Frame for regional data, including generated geometry and reference bounds |
 | `region:pressureFlowInterpolation` | token | — | Optional | — | `linear`, `spline` | Pressure flow interpolation |
 
 ### MagneticMaterialAPI
@@ -242,7 +280,8 @@ above and reads the typed OpenBoundaryAPI block.
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
 | `field:bodies` | relationship | — | Optional | — | — | USD target paths for bodies |
-| `field:defaultBoundary` | token | — | Optional | — | `free`, `insulation`, `convection`, `sound_hard`, `solid_wall`, `electrically_insulating_free` | Default boundary |
+| `field:defaultBoundary` | token | — | Optional | — | `free`, `insulation`, `convection`, `sound_hard`, `solid_wall`, `electrically_insulating_free`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `zero_surface_charge`, `slip_wall` | Applies to exterior faces of field bodies or regions unclaimed by a BoundaryConditionAPI for this field. Exclusive with field:defaultBoundaryCondition. Perfect electric conductor sets tangential vector potential (planar A_z) to zero. Perfect magnetic conductor sets tangential H to zero. Zero surface charge sets normal D to zero. Slip wall sets normal velocity and tangential traction to zero. |
+| `field:defaultBoundaryCondition` | relationship | — | Optional, exclusive with default token | — | — | One BoundaryConditionAPI prim with kind and values and no boundary:supports. Applies to the same unclaimed exterior faces as the mutually exclusive default token. |
 | `field:flowRegime` | token | — | Optional | — | `laminar`, `turbulent` | Flow regime |
 | `field:turbulenceModel` | token | — | Optional | — | `realizable_k_epsilon` | Turbulence model |
 | `field:wallTreatment` | token | — | Optional | — | `two_layer_wolfshtein_wall_function` | Wall treatment |

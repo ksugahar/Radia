@@ -23,7 +23,8 @@ MEANINGS = {
     "geometry:sourceBodyKey": "Source identifier preserving the body association through conversion",
     "region:supports": "Geometric selections defining the physical region",
     "region:material": "Constitutive data assigned to the region",
-    "region:coordinateSystem": "Local frame for regional data",
+    "region:coordinateSystem": "Frame for regional data, including generated geometry and reference bounds",
+    "region:generatedShape": "Generated region shape (rectangle or circle in planar 2-D)",
     "magnetic:bhCurve": "Constitutive table relating field strength H to flux density B",
     "bh:fieldStrengths": "H sample coordinates paired by index with flux densities",
     "bh:fluxDensities": "B samples paired by index with field strengths",
@@ -49,6 +50,22 @@ MEANINGS = {
     "openBoundary:airRegion": "Physical air region inside the interface",
     "openBoundary:shellRegion": "Region representing the transformed exterior",
     "openBoundary:outerBoundary": "Selection identifying the exterior boundary",
+}
+
+PRESENCE = {
+    "region:generatedShape": "Required for automatic extent",
+    "region:generatedCenter": "Required with computed sphere",
+    "region:generatedRadius": "Required with computed sphere",
+    "region:generatedBoundsMin": "Required with computed box",
+    "region:generatedBoundsMax": "Required with computed box",
+    "region:generatedReferenceParts": "Required with a scale rule",
+    "region:generatedScaleRule": "Required for rule-based extent",
+    "region:generatedScale": "Required for centred rules",
+    "region:generatedAxis": "Required for directional box",
+    "region:generatedTransverseExtents": "Required for directional box",
+    "region:generatedFrontScale": "Required for directional box",
+    "region:generatedBackScale": "Required for directional box",
+    "field:defaultBoundaryCondition": "Optional, exclusive with default token",
 }
 
 UNIT_OVERRIDES = {"physical:time": "s"}
@@ -85,7 +102,7 @@ def render():
                 f"USD target paths for {label}" if kind == "relationship" else label.capitalize()
             )
             meaning = MEANINGS.get(prop.name, meaning)
-            presence, reader = "Optional", "—"
+            presence, reader = PRESENCE.get(prop.name, "Optional"), "—"
             if prim.name == "OpenBoundaryAPI":
                 reader = "All record routes"
                 presence = {
@@ -109,3 +126,5 @@ def render():
 
 if __name__ == "__main__":
     (DOCS / "spec-v1.md").write_text(render(), encoding="utf-8", newline="\n")
+    _, prims = schema_prims()
+    (DOCS / "fields-v1.txt").write_text(schema_fields(prims), encoding="utf-8", newline="\n")

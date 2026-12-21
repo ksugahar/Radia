@@ -10,11 +10,41 @@ conditions, study settings and output requests.
 ## Versioning
 
 ModelIR versions use semantic versioning. Within v1, extensions may only add
-optional fields. Removing or renaming a field, or changing its meaning, requires
+optional fields or new allowed tokens. Readers reject unknown tokens without
+substitution. Writers emit 1.1.0. Removing or renaming a field, or changing its meaning, requires
 v2. A record declares its version in the string attribute `model:irVersion`.
 Readers reject an unknown major version before interpreting the record. Schema
 changes require review by the schema owner and an update to the field-set
 contract in the same commit.
+
+## Exterior geometry and conditions
+
+Field defaults apply to exterior faces of field bodies or regions that no
+boundary condition for that field claims. Author at most one of the default
+token and the default condition relationship. Use the relationship for a
+condition with values, such as inlet_outlet. The convection token retains
+its existing meaning. OpenBoundaryAPI describes exterior-domain mappings.
+
+For automatic regions, use tight bounds of the union of the reference parts
+in the authored region coordinate system or in model axes when absent.
+A centred box multiplies each full side by the scale. A centred sphere
+multiplies the bounds diagonal by the scale to obtain its diameter.
+Both use the reference midpoint. A directional box places the front and
+back planes at the midpoint minus front scale times the reference interval
+length and plus back scale times that length, respectively, along the
+signed axis. Centre the full transverse lengths on the reference midpoint.
+
+Supply the shape and a complete rule, complete computed geometry, or both.
+For a box, computed geometry is the minimum and maximum. For a sphere,
+it is the centre and radius. When both descriptions are present, each
+component must agree within 1e-6 times the reference diagonal. Explicit
+extent disallows scale inputs. Scale inputs must be finite and positive
+where applicable. Reference parts must resolve and exclude the region
+itself. Each reference extent used by the rule must be positive.
+
+In planar 2-D, ignore z and use rectangles, circles and the in-plane diagonal.
+A directional axis is in the plane and the second transverse extent is zero.
+Automatic extent is unsupported in axisymmetric models.
 
 ## Solve record profile
 

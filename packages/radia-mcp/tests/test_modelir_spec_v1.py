@@ -28,8 +28,8 @@ def test_read_version(tmp_path, version):
     path = tmp_path / "model.usda"
     write_model(path, ModelIR("version check"))
     content = path.read_text(encoding="utf-8")
-    assert 'model:irVersion = "1.0.0"' in content
-    path.write_text(content.replace('model:irVersion = "1.0.0"', f'model:irVersion = "{version}"'),
+    assert 'model:irVersion = "1.1.0"' in content
+    path.write_text(content.replace('model:irVersion = "1.1.0"', f'model:irVersion = "{version}"'),
                     encoding="utf-8")
     if version in {"2.0.0", "1.bad"}:
         with pytest.raises(ValueError, match="Unsupported ModelIR version"):
