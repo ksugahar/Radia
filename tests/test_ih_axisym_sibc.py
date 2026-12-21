@@ -54,6 +54,28 @@ def test_bored_meridian_requires_and_responds_to_linked_flux():
     assert dropped["power"] == 0
 
 
+@pytest.mark.parametrize("closed", [False, True])
+def test_exterior_reduction_preserves_diagonal_impedance(closed):
+    """Guards: exterior reaction sign and the linked-flux row."""
+    if closed:
+        angle = np.arange(16) * (2 * np.pi / 16)
+        points = np.column_stack([.03 + .006 * np.cos(angle), .006 * np.sin(angle)])
+        bem = AxisymmetricSIBC(points, closed=True, carrier_anchor=(.03, 0))
+        flux = np.full(len(points), 1e-6 * (1 + .2j))
+    else:
+        points = np.array([[0, -.02], [.01, -.02], [.01, .02], [0, .02]])
+        bem = AxisymmetricSIBC(points)
+        flux = None
+    incident = -100 * points[:, 1] * (1 + .3j)
+    frequency = 7000
+    impedance = np.linspace(.001, .002, len(bem.edges)) * (1 + .7j)
+    direct = bem.Solve(incident, impedance, frequency, incident_flux=flux)
+    h0, reaction = bem.ReduceExterior(incident, incident_flux=flux)
+    trace_per_field = impedance * bem.areas / (4j * np.pi**2 * frequency)
+    reduced = np.linalg.solve(np.eye(len(h0)) + reaction * trace_per_field, h0)
+    np.testing.assert_allclose(reduced, direct["ht"], rtol=1e-9, atol=1e-9)
+
+
 @pytest.mark.parametrize("refresh_interval", [None, 2.0])
 def test_meridian_esim_heat_entry(tmp_path, refresh_interval):
     from netgen.geom2d import SplineGeometry

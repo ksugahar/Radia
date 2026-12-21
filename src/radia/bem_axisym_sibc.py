@@ -11,7 +11,6 @@ from scipy.linalg import solve
 from scipy.special import ellipe, ellipkm1
 
 from radia.bem_sibc_solver import _check_bie_solution
-from radia.bem_loop_work import _loop_faraday_terms
 
 
 def _ring_layers(target, source, normal):
@@ -132,43 +131,64 @@ class AxisymmetricSIBC:
             if not np.isfinite(self._magnetic_diagonal) or self._magnetic_diagonal <= 0:
                 raise RuntimeError("invalid meridian loop magnetic self-work")
 
+    def _ExteriorSystem(self, incident, incident_flux):
+        n = len(self.mass)
+        size = n + 1 + self.closed
+        if incident.shape != (n,) or not np.isfinite(incident).all():
+            raise ValueError("invalid incident potential")
+        system = np.zeros((size, size))
+        system[:n, :n] = self._exterior
+        gauge = self.mass.sum(axis=1) / self.areas.sum()
+        system[:n, -1] = system[-1, :n] = gauge
+        rhs = np.zeros(size, dtype=complex)
+        rhs[:n] = self.mass @ incident
+        gradient = np.zeros((len(self.edges), size))
+        gradient[:, :n] = self.gradient
+        work_map = np.zeros((size, len(self.edges)))
+        work_map[:n] = self._single_mass_inverse @ self.gradient.T / mu_0
+        if self.closed:
+            flux = np.asarray(incident_flux, dtype=complex)
+            if flux.shape != (n,) or not np.isfinite(flux).all():
+                raise ValueError("bored meridian requires a finite coil-linked flux")
+            lift = self._lift_gradient
+            gradient[:, n] = lift
+            work_map[n] = lift
+            system[:n, n] = -self._single_mass_inverse @ (self.mass @ self._lift_neumann)
+            system[n, :n] = self._magnetic_row
+            system[n, n] = self._magnetic_diagonal
+            rhs[n] = (self._magnetic_row @ incident
+                      - (flux[self.edges].mean(axis=1) * self.lengths) @ lift)
+        return system, rhs, gradient, work_map
+
+    def ReduceExterior(self, incident_potential, *, incident_flux=None):
+        """Return h0 and Q for h = h0 - Q @ trace.
+
+        The trace is the panel integral of r A_phi ds in contour orientation.
+        Its electric work is 2 pi i omega times the trace.
+        """
+        incident = np.asarray(incident_potential, dtype=complex)
+        system, rhs, gradient, work_map = self._ExteriorSystem(incident, incident_flux)
+        loads = np.column_stack((rhs, 2 * np.pi * work_map))
+        response = solve(system, loads)
+        _check_bie_solution(system, response, loads)
+        return -(gradient @ response[:, 0]), gradient @ response[:, 1:].real
+
     def Solve(self, incident_potential, impedance, frequency, *, incident_flux=None):
         """Solve at peak phasor amplitude and integrate time-averaged loss."""
         incident = np.asarray(incident_potential, dtype=complex)
         impedance = np.broadcast_to(np.asarray(impedance, dtype=complex),
                                     self.areas.shape)
         n = len(self.mass)
-        if (incident.shape != (n,) or not np.isfinite(incident).all()
-                or not np.isfinite(impedance).all() or np.any(impedance.real < 0)
+        if (not np.isfinite(impedance).all() or np.any(impedance.real < 0)
                 or not np.isfinite(frequency) or frequency <= 0):
-            raise ValueError("invalid incident potential, impedance, or frequency")
+            raise ValueError("invalid impedance or frequency")
         omega = 2*np.pi*frequency
+        exterior, rhs, gradient, work_map = self._ExteriorSystem(incident, incident_flux)
         weighted = impedance * self.areas
-        stiffness = self.gradient.T @ (weighted[:, None] * self.gradient)
-        operator = (self._exterior + self._single_mass_inverse @ stiffness
-                    / (1j * omega * mu_0))
-        gauge = self.mass.sum(axis=1) / self.areas.sum()
-        system = np.zeros((n + 1 + self.closed, n + 1 + self.closed), dtype=complex)
-        system[:n, :n] = operator
-        system[:n, -1] = system[-1, :n] = gauge
-        rhs = np.zeros(len(system), dtype=complex)
-        rhs[:n] = self.mass @ incident
+        system = exterior + work_map @ (weighted[:, None] * gradient) / (1j * omega)
         if self.closed:
-            flux = np.asarray(incident_flux, dtype=complex)
-            if flux.shape != (n,) or not np.isfinite(flux).all():
-                raise ValueError("bored meridian requires a finite coil-linked flux")
-            lift = self._lift_gradient
-            electric_row = (weighted * lift) @ self.gradient
-            electric_diagonal = weighted @ lift**2
-            incident_work = ((flux[self.edges].mean(axis=1) * self.lengths) @ lift
-                             - self._magnetic_row @ incident)
-            row, diagonal, rhs[n] = _loop_faraday_terms(
-                electric_row, electric_diagonal, self._magnetic_row,
-                self._magnetic_diagonal, incident_work, omega)
-            system[:n, n] = (
-                self._single_mass_inverse @ electric_row / (1j * omega * mu_0)
-                - self._single_mass_inverse @ (self.mass @ self._lift_neumann))
-            system[n, :n], system[n, n] = row, diagonal
+            system[n] *= 1j * omega
+            rhs[n] *= 1j * omega
         solution = solve(system, rhs)
         residual = _check_bie_solution(system, solution, rhs)
         faraday_residual = 0.0
@@ -179,9 +199,7 @@ class AxisymmetricSIBC:
             if not np.isfinite(faraday_residual) or faraday_residual > 1e-6:
                 raise RuntimeError("meridian SIBC Faraday closure failed")
         phi = solution[:n]
-        ht = -(self.gradient @ phi)
-        if self.closed:
-            ht -= solution[n] * self._lift_gradient
+        ht = -(gradient @ solution)
         loss = 0.5 * impedance.real * np.abs(ht)**2
         return {"potential": phi, "ht": ht, "loss_density": loss,
                 "power": float(self.areas @ loss), "relative_residual": residual,
