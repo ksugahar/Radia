@@ -123,14 +123,7 @@ from ._nonlinear import (_bh_table_funcs, _table_tensor_tangent, _table_tensor_t
                          _validate_bh_table, _bh_table_falling_magnetization)
 
 
-class _OperatorBackedResult(dict):
-    """Mapping result with a private, non-mapping geometry-cache attachment."""
-
-    __slots__ = ("_operator_cache",)
-
-    def __init__(self, *args, operator_cache=None, **kwargs):
-        super().__init__(*args, **kwargs)
-        self._operator_cache = operator_cache
+from ._field_batch import _LazyFieldResult, _OperatorBackedResult
 
 
 from radia import MU0 as _MU0
@@ -1193,7 +1186,8 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
                 _s*M_avg_reduced[0] + _c*M_avg_reduced[1],
                 -M_avg_reduced[2] if _mask & 4 else M_avg_reduced[2]])
         M_avg = total/(len(image_rot_angle) + 1)
-    out = _OperatorBackedResult(
+    result_type = _LazyFieldResult if int(order) in (1, 2) else _OperatorBackedResult
+    out = result_type(
                M=M_el, M_avg=M_avg, gfM=gfM, iters=int(iters), demag=D, ndof=n_face, n_el=n_el,
                n_charge=n_charge, nonlinear=bh_table is not None, linear_solver=solver_used,
                preconditioner=preconditioner, preconditioner_requested=preconditioner_requested,
@@ -1236,9 +1230,6 @@ def _solve_highorder(mesh, order, mu_r, bh_table, H_ext, image, linear_solver,
         out["hmat_stats"] = hmat_stats
     out["post_wall_s"] = time.perf_counter() - t_post
     out["total_wall_s_internal"] = time.perf_counter() - t_total
-    if int(order) in (1, 2):
-        from ._field_batch import _LazyFieldResult
-        return _LazyFieldResult(out)
     return out
 
 

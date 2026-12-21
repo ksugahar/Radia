@@ -105,15 +105,27 @@ def _create_field_evaluator(gram, coefficients, order, *, tree_options=None):
 
 
 
-class _LazyFieldResult(dict):
+class _OperatorBackedResult(dict):
+    """Mapping result with a private, non-mapping geometry-cache attachment."""
+
+    __slots__ = ("_operator_cache",)
+
+    def __init__(self, *args, operator_cache=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._operator_cache = operator_cache
+
+
+class _LazyFieldResult(_OperatorBackedResult):
     """A Solve result that builds its field evaluator when first accessed."""
 
     _field_keys = frozenset((
         "_field_evaluator", "field_evaluator_stats", "field_evaluator_build_wall_s",
     ))
 
-    def __init__(self, result):
-        super().__init__(result)
+    __slots__ = ("_field_lock",)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
         self._field_lock = Lock()
 
     def __missing__(self, key):

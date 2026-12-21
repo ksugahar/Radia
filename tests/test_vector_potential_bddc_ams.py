@@ -9,7 +9,9 @@ import pytest
 from radia import ams as ams
 from radia._bddc_ams import _edge_only_wirebasket
 from radia._residual_gate import RELATIVE_LIMIT
-from radia.vector_potential_solver import VectorPotentialSolver, _check_linear_residual
+from radia.vector_potential_solver import (
+    PicardConvergenceError, VectorPotentialSolver, _check_linear_residual,
+)
 
 
 def _solver(periodic):
@@ -141,8 +143,11 @@ def test_linear_picard_and_hysteresis_bddc_ams_residuals():
     solver.SolveLinear(solver="bddc_ams", dirichlet="")
     assert solver._last_linear_stats["linear_relative_residual"] <= RELATIVE_LIMIT
 
-    solver.SolveNonlinear(
-        _BH, solver="bddc_ams", maxiter=2, dirichlet="", verbose=False)
+    with pytest.raises(PicardConvergenceError) as caught:
+        solver.SolveNonlinear(
+            _BH, solver="bddc_ams", maxiter=2, dirichlet="", verbose=False)
+    assert caught.value.Diagnostics.Converged is False
+    assert caught.value.Diagnostics.Iterations == 2
     picard = solver._last_nonlinear_stats["history"]
     assert len(picard) == 2
     assert all(row["linear_relative_residual"] <= RELATIVE_LIMIT for row in picard)
