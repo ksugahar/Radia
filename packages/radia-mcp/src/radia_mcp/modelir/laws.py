@@ -142,6 +142,102 @@ def validate_interpolation_and_magnets(stage):
                 _fail(prim, "region:coordinateSystem", "incompatible with cylindrical_components")
 
 
+def hardening_modulus(E, Et):
+    """Convert a uniaxial total-strain tangent to a plastic hardening modulus."""
+    if not all(map(isfinite, (E, Et))) or not 0 <= Et < E:
+        raise ValueError("requires finite E and Et with 0 <= Et < E")
+    return Et / (1 - Et / E)
+
+
+def uniaxial_stress(strain_path, E, sigma_y0, H):
+    """Return the stress history for incremental uniaxial strain starting at zero."""
+    if not all(map(isfinite, (E, sigma_y0, H))) or min(E, sigma_y0) <= 0 or H < 0:
+        raise ValueError("requires positive finite E and sigma_y0 and nonnegative finite H")
+    from math import copysign
+
+    plastic_strain = accumulated = 0.0
+    stresses = []
+    for strain in strain_path:
+        if not isfinite(strain):
+            raise ValueError("strain_path must be finite")
+        trial = E * (strain - plastic_strain)
+        excess = abs(trial) - (sigma_y0 + H * accumulated)
+        if excess > 0:
+            increment = excess / (E + H)
+            plastic_strain += copysign(increment, trial)
+            accumulated += increment
+        stresses.append(E * (strain - plastic_strain))
+    return stresses
+
+
+_RIGID_RESTRAINTS = {
+    "fixed_displacement", "prescribed_normal_displacement", "prescribed_rotation",
+    "symmetry", "antiperiodic", "spring_foundation", "remote_displacement",
+}
+
+
+def validate_structural(stage):
+    """Validate bilinear plasticity and stationary inertia relief."""
+    prims = list(stage.Traverse())
+    temperature_stiffness = {
+        path for table in prims if _value(table, "table:independentQuantity") == "temperature"
+        for path in _targets(table, "table:dependentProperty")
+        if path.name in ("elastic:youngModulus", "elastic:poissonRatio", "elastic:stiffnessTensor")
+    }
+    for prim in prims:
+        if prim.HasAPI("PlasticMaterialAPI"):
+            _token(prim, "plastic:law", ("bilinear_isotropic",))
+            _token(prim, "plastic:yieldFunction", ("von_mises",))
+            _token(prim, "plastic:stressStrainMeasure", ("true", "engineering"))
+            _number(prim, "plastic:initialYieldStress", positive=True)
+            _number(prim, "plastic:isotropicHardeningModulus", nonnegative=True)
+            _number(prim, "elastic:youngModulus", positive=True)
+            _number(prim, "elastic:poissonRatio")
+            for name in ("elastic:stiffnessTensor", "elastic:stiffnessTemperatures",
+                         "elastic:stiffnessTemperatureValues", "elastic:stiffnessTemperatureInterpolation"):
+                if _value(prim, name) is not None:
+                    _fail(prim, name, "incompatible with bilinear_isotropic")
+            for path in temperature_stiffness:
+                if path.GetPrimPath() == prim.GetPath():
+                    _fail(prim, path.name, "temperature dependence is incompatible with bilinear_isotropic")
+        bodies = _targets(prim, "study:inertiaReliefBodies")
+        if not _value(prim, "study:inertiaRelief"):
+            if bodies:
+                _fail(prim, "study:inertiaReliefBodies", "requires enabled inertia relief")
+            continue
+        if _value(prim, "study:kind") != "stationary":
+            _fail(prim, "study:inertiaRelief", "requires a stationary study")
+        all_fields = _targets(prim, "study:fields")
+        fields = [field for field in prims if _value(field, "field:formulation") == "elastic"
+                  and (not all_fields or field.GetPath() in all_fields)]
+        if not fields:
+            _fail(prim, "study:inertiaRelief", "requires an elastic field")
+        for name in ("study:suppressRigidBodyMotion", "study:rigidModeRestraints"):
+            if _value(prim, name):
+                _fail(prim, name, "incompatible with inertia relief")
+        field_paths = {field.GetPath() for field in fields}
+        for boundary in prims:
+            if field_paths.intersection(_targets(boundary, "boundary:field")):
+                if _value(boundary, "boundary:kind") in _RIGID_RESTRAINTS:
+                    _fail(boundary, "boundary:kind", "restrains a rigid mode in an inertia relief field")
+        field_bodies = {path for field in fields for path in _targets(field, "field:bodies")}
+        if bodies and not set(bodies).issubset(field_bodies):
+            _fail(prim, "study:inertiaReliefBodies", "targets must belong to the elastic field")
+        for field in fields:
+            selected = _targets(field, "field:regions")
+            regions = [region for region in prims if region.HasAPI("RegionAPI")
+                       and (not selected or region.GetPath() in selected)]
+            if not regions:
+                _fail(field, "field:regions", "inertia relief requires structural regions")
+            for region in regions:
+                binding = _targets(region, "region:material")
+                material = stage.GetPrimAtPath(binding[0]) if len(binding) == 1 else None
+                if not material:
+                    _fail(region, "region:material", "inertia relief requires a material with density")
+                _number(material, "material:density", positive=True)
+
+
 def validate_laws(stage):
     """Validate optional material laws and boundary descriptions in the stage."""
     validate_interpolation_and_magnets(stage)
+    validate_structural(stage)

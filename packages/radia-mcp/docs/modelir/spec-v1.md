@@ -311,6 +311,24 @@ This law is incompatible with material and region coordinate systems.
 Readers must refuse regions containing the axis, where the direction is
 undefined.
 
+
+## Bilinear plasticity and inertia relief
+
+Small-strain associative von Mises plasticity uses an additive strain split.
+The yield function is sqrt(3 s:s/2) − (σ_y0 + H κ), where s is deviatoric
+stress and κ is equivalent plastic strain. H = E E_t/(E − E_t) for a total
+uniaxial strain tangent 0 ≤ E_t < E. Author the stress–strain measure and
+both isotropic elastic constants. Tensor and temperature-dependent stiffness
+are incompatible with this law.
+
+In a stationary elastic study, inertia relief adds three translational and
+three rotational acceleration components whose body forces balance the applied
+resultant force and moment. Supply density on every structural region and leave
+rigid modes free. The flag defaults to false and an omitted body selection
+covers all elastic bodies. Readers must check that the bodies form a single
+connected set. Compare stress and strain, or remove arbitrary rigid motion
+before comparing displacements.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -593,6 +611,8 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `study:inertiaRelief` | bool | — | Optional | — | — | Inertia relief |
+| `study:inertiaReliefBodies` | relationship | — | Optional | — | — | USD target paths for inertia Relief Bodies |
 | `study:defaultTemperature` | double | K | Optional | — | — | Default temperature |
 | `study:kind` | token | — | Optional | — | — | Kind |
 | `study:mechanicalTemperature` | double | K | Optional | — | — | Mechanical temperature |
@@ -889,3 +909,13 @@ above and reads the typed OpenBoundaryAPI block.
 | `importedState:valuesMeshSha256` | string | — | Required with values | Refuses stage | — | Values mesh sha256 |
 | `importedState:sourceStudy` | relationship | — | Exclusive with values | Refuses stage | — | USD target paths for source Study |
 | `importedState:sourceTime` | double | s | Required for transient source study | Refuses stage | — | Source time |
+
+### PlasticMaterialAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `plastic:law` | token | — | Optional | — | `bilinear_isotropic` | Law |
+| `plastic:yieldFunction` | token | — | Optional | — | `von_mises` | Yield function |
+| `plastic:initialYieldStress` | double | Pa | Optional | — | — | Initial yield stress |
+| `plastic:isotropicHardeningModulus` | double | Pa | Optional | — | — | Isotropic hardening modulus |
+| `plastic:stressStrainMeasure` | token | — | Optional | — | `true`, `engineering` | Stress strain measure |

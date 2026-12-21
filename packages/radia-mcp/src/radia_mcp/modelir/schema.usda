@@ -728,6 +728,8 @@ class "StudyAPI" (
     }
 )
 {
+    bool study:inertiaRelief
+    rel study:inertiaReliefBodies
     double study:defaultTemperature (
         customData = {
             string unit = "K"
@@ -1347,5 +1349,29 @@ class "ImportedStateAPI" (
     rel importedState:sourceStudy
     double importedState:sourceTime (
         customData = { string unit = "s" }
+    )
+}
+
+class "PlasticMaterialAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    token plastic:law (
+        allowedTokens = ["bilinear_isotropic"]
+    )
+    token plastic:yieldFunction (
+        allowedTokens = ["von_mises"]
+    )
+    double plastic:initialYieldStress (
+        customData = { string unit = "Pa" }
+    )
+    double plastic:isotropicHardeningModulus (
+        customData = { string unit = "Pa" }
+    )
+    token plastic:stressStrainMeasure (
+        allowedTokens = ["true", "engineering"]
     )
 }

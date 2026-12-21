@@ -311,3 +311,20 @@ This law is incompatible with material and region coordinate systems.
 Readers must refuse regions containing the axis, where the direction is
 undefined.
 
+
+## Bilinear plasticity and inertia relief
+
+Small-strain associative von Mises plasticity uses an additive strain split.
+The yield function is sqrt(3 s:s/2) − (σ_y0 + H κ), where s is deviatoric
+stress and κ is equivalent plastic strain. H = E E_t/(E − E_t) for a total
+uniaxial strain tangent 0 ≤ E_t < E. Author the stress–strain measure and
+both isotropic elastic constants. Tensor and temperature-dependent stiffness
+are incompatible with this law.
+
+In a stationary elastic study, inertia relief adds three translational and
+three rotational acceleration components whose body forces balance the applied
+resultant force and moment. Supply density on every structural region and leave
+rigid modes free. The flag defaults to false and an omitted body selection
+covers all elastic bodies. Readers must check that the bodies form a single
+connected set. Compare stress and strain, or remove arbitrary rigid motion
+before comparing displacements.

@@ -7,6 +7,16 @@
             "ResourcePath": ".",
             "Info": {
                 "Types": {
+                    "ModelIRPlasticMaterialAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "PlasticMaterialAPI"
+                        },
+                        "schemaIdentifier": "PlasticMaterialAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
                     "ModelIRImportedStateAPI": {
                         "bases": [
                             "UsdAPISchemaBase"

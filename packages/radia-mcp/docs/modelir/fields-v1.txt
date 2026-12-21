@@ -178,6 +178,8 @@ CouplingAPI.coupling:temporalMode
 CouplingAPI.coupling:sourceField
 CouplingAPI.coupling:targetField
 CouplingAPI.coupling:supports
+StudyAPI.study:inertiaRelief
+StudyAPI.study:inertiaReliefBodies
 StudyAPI.study:defaultTemperature
 StudyAPI.study:kind
 StudyAPI.study:mechanicalTemperature
@@ -374,3 +376,8 @@ ImportedStateAPI.importedState:valuesSha256
 ImportedStateAPI.importedState:valuesMeshSha256
 ImportedStateAPI.importedState:sourceStudy
 ImportedStateAPI.importedState:sourceTime
+PlasticMaterialAPI.plastic:law
+PlasticMaterialAPI.plastic:yieldFunction
+PlasticMaterialAPI.plastic:initialYieldStress
+PlasticMaterialAPI.plastic:isotropicHardeningModulus
+PlasticMaterialAPI.plastic:stressStrainMeasure
