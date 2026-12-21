@@ -326,6 +326,26 @@ class "FieldAPI" (
     }
 )
 {
+    token field:buoyancyModel (
+        allowedTokens = ["density_difference", "boussinesq"]
+    )
+    double field:referenceDensity (
+        customData = { string unit = "kg/m^3" }
+    )
+    double field:referenceTemperature (
+        customData = { string unit = "K" }
+    )
+    rel field:temperatureField
+    rel field:buoyancyScalarField
+    double field:densityScalarSlope (
+        doc = "Density derivative in kg/m^3 per unit of the transported scalar."
+    )
+    double field:referenceScalarValue (
+        doc = "Reference value in the unit of the transported scalar."
+    )
+    double field:referencePressure (
+        customData = { string unit = "Pa" }
+    )
     token field:appliedFieldQuantity (
         allowedTokens = ["magnetic_flux_density", "magnetic_field_strength"]
     )
@@ -436,6 +456,15 @@ class "BoundaryConditionAPI" (
     }
 )
 {
+    double boundary:velocityPotential (
+        customData = { string unit = "m^2/s" }
+    )
+    double3 boundary:wallVelocity (
+        customData = { string unit = "m/s" }
+    )
+    double boundary:wallAngularVelocity (
+        customData = { string unit = "rad/s" }
+    )
     double boundary:pointCharge (
         customData = { string unit = "C" }
     )
@@ -530,7 +559,7 @@ class "BoundaryConditionAPI" (
             "acoustic_impedance", "prescribed_acoustic_pressure", "electrode_kinetics", "prescribed_normal_inlet_speed", "outlet", "slip_wall", "solid_wall",
             "free", "edge_load", "prescribed_normal_displacement", "prescribed_rotation",
             "interface_contact", "discontinuity", "uniform_displacement", "sound_hard",
-            "spring_foundation", "fan_inlet", "paired_spring", "prescribed_temperature", "surface_radiation", "prescribed_current", "no_flux", "prescribed_flux", "no_diffusion", "referenced_field_load", "inlet_outlet", "remote_displacement", "rigid_coupling", "point_charge"
+            "spring_foundation", "fan_inlet", "paired_spring", "prescribed_temperature", "surface_radiation", "prescribed_current", "no_flux", "prescribed_flux", "no_diffusion", "referenced_field_load", "inlet_outlet", "remote_displacement", "rigid_coupling", "prescribed_velocity_potential", "moving_wall", "rotating_wall", "point_charge"
         ]
     )
     int boundary:asymptoticOrder (
@@ -1089,6 +1118,15 @@ class "MaterialAPI" (
     }
 )
 {
+    double material:volumetricThermalExpansionCoefficient (
+        customData = { string unit = "1/K" }
+    )
+    token material:densityModel (
+        allowedTokens = ["ideal_gas"]
+    )
+    double material:molarMass (
+        customData = { string unit = "kg/mol" }
+    )
     token material:viscosityModel (
         allowedTokens = ["newtonian", "power_law"]
     )
@@ -1150,6 +1188,7 @@ class "MaterialAPI" (
         }
     )
     double material:thermalExpansionCoefficient (
+        doc = "Linear thermal expansion coefficient of a solid."
         customData = {
             string unit = "1/K"
         }
@@ -1252,7 +1291,7 @@ class "FrameMotionAPI" (
 )
 {
     double3 frame:acceleration (
-        doc = "Uniform acceleration applied to the regions; the body force density is +density * acceleration. Gravity along -z is (0, 0, -9.8). This is not the acceleration of a moving frame, whose inertial force has the opposite sign."
+        doc = "Uniform acceleration applied to the regions; the body force density is +density * acceleration unless the field declares a buoyancy model. Gravity along -z is (0, 0, -9.8). This is not the acceleration of a moving frame, whose inertial force has the opposite sign."
         customData = { string unit = "m/s^2" }
     )
     double3 frame:angularVelocity (

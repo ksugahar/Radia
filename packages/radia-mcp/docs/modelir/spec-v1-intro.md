@@ -383,3 +383,27 @@ exterior material. The total is applied plus reaction field. Author either
 flux density in T or field strength in A/m in global axes. An optional
 time function multiplies the value. Frequency studies interpret it as an
 in-phase real amplitude with the declared peak or RMS convention.
+
+## Flow boundaries and buoyancy
+
+A prescribed velocity potential on a `potential_flow` field uses
+v = +grad phi. A moving no-slip wall translates in its plane. The reader
+requires planar faces. A rotating no-slip wall uses v(x) = omega a cross
+(x - x0), with right-hand rotation about the unit axis a. The reader
+requires a surface of revolution about that axis. The tangency tolerance
+is 1e-6 times the local speed.
+
+Buoyancy uses the linked frame acceleration a. Density difference gives
+f = (rho - rho_ref) a. Boussinesq gives the sum of the enabled terms
+-rho_ref beta (T - T_ref) a and (d rho/dc)(c - c_ref) a. At least
+one term is required. For molar concentration in a gas, d rho/dc equals
+the difference in transported and main gas molar masses, in kg/mol.
+Beta is the volumetric coefficient, in 1/K. Pressure is measured
+relative to p_ref(x) = rho_ref a dot (x - x0). With no model the
+reader keeps rho a.
+
+In density-difference flow, ideal-gas materials give rho = M p_ref/(R T)
+at positive absolute reference pressure and temperature, using
+R = 8.314462618 J/(mol K). The low-Mach model uses constant p_ref
+and retains variable-density continuity d rho/dt + div(rho v) = 0.
+Without a density model the material uses its authored density.

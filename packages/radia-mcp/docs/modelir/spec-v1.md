@@ -384,6 +384,30 @@ flux density in T or field strength in A/m in global axes. An optional
 time function multiplies the value. Frequency studies interpret it as an
 in-phase real amplitude with the declared peak or RMS convention.
 
+## Flow boundaries and buoyancy
+
+A prescribed velocity potential on a `potential_flow` field uses
+v = +grad phi. A moving no-slip wall translates in its plane. The reader
+requires planar faces. A rotating no-slip wall uses v(x) = omega a cross
+(x - x0), with right-hand rotation about the unit axis a. The reader
+requires a surface of revolution about that axis. The tangency tolerance
+is 1e-6 times the local speed.
+
+Buoyancy uses the linked frame acceleration a. Density difference gives
+f = (rho - rho_ref) a. Boussinesq gives the sum of the enabled terms
+-rho_ref beta (T - T_ref) a and (d rho/dc)(c - c_ref) a. At least
+one term is required. For molar concentration in a gas, d rho/dc equals
+the difference in transported and main gas molar masses, in kg/mol.
+Beta is the volumetric coefficient, in 1/K. Pressure is measured
+relative to p_ref(x) = rho_ref a dot (x - x0). With no model the
+reader keeps rho a.
+
+In density-difference flow, ideal-gas materials give rho = M p_ref/(R T)
+at positive absolute reference pressure and temperature, using
+R = 8.314462618 J/(mol K). The low-Mach model uses constant p_ref
+and retains variable-density continuity d rho/dt + div(rho v) = 0.
+Without a density model the material uses its authored density.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -517,6 +541,14 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `field:buoyancyModel` | token | — | Optional | — | `density_difference`, `boussinesq` | Buoyancy model |
+| `field:referenceDensity` | double | kg/m^3 | Required with buoyancy | — | — | Reference density |
+| `field:referenceTemperature` | double | K | Required for thermal Boussinesq term | — | — | Reference temperature |
+| `field:temperatureField` | relationship | — | Optional | — | — | USD target paths for temperature Field |
+| `field:buoyancyScalarField` | relationship | — | Optional | — | — | USD target paths for buoyancy Scalar Field |
+| `field:densityScalarSlope` | double | — | Optional | — | — | Density derivative in kg/m^3 per unit of the transported scalar. |
+| `field:referenceScalarValue` | double | — | Optional | — | — | Reference value in the unit of the transported scalar. |
+| `field:referencePressure` | double | Pa | Required for ideal-gas flow | — | — | Reference pressure |
 | `field:appliedFieldQuantity` | token | — | Paired with appliedFieldValue | — | `magnetic_flux_density`, `magnetic_field_strength` | Applied field quantity |
 | `field:appliedFieldValue` | double3 | — | Paired with appliedFieldQuantity | — | — | Far field in global axes, in T for magnetic_flux_density or A/m for magnetic_field_strength. |
 | `field:appliedFieldTimeFunction` | relationship | — | Optional | — | — | USD target paths for applied Field Time Function |
@@ -566,6 +598,9 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `boundary:velocityPotential` | double | m^2/s | Required for prescribed_velocity_potential | — | — | Velocity potential |
+| `boundary:wallVelocity` | double3 | m/s | Required for moving_wall | — | — | Wall velocity |
+| `boundary:wallAngularVelocity` | double | rad/s | Required for rotating_wall | — | — | Wall angular velocity |
 | `boundary:pointCharge` | double | C | Required for point_charge | — | — | Point charge |
 | `boundary:acousticPressureAmplitude` | double | Pa | Required for prescribed_acoustic_pressure | — | — | Acoustic pressure amplitude |
 | `boundary:acousticPressurePhase` | double | rad | Required for prescribed_acoustic_pressure | — | — | Acoustic pressure phase |
@@ -600,7 +635,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:ownerBodies` | relationship | — | Optional | — | — | Resolved geometry body prims that own this condition or its selected supports. |
 | `boundary:portNumber` | int | — | Optional | — | — | Port number |
 | `boundary:portType` | token | — | Optional | — | — | Port type |
-| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `point_charge` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
+| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
 | `boundary:asymptoticOrder` | int | — | Required only for asymptotic_open | — | — | First-order electrostatic asymptotic open boundary. The order must be 1. |
 | `boundary:asymptoticOrigin` | double3 | m | Required only for asymptotic_open | — | — | Expansion origin in the model coordinates of the support faces. |
 | `boundary:passiveScalarFlux` | double | — | Optional | — | — | Outward scalar flux in the scalar unit times m/s. Positive values leave the field region. |
@@ -835,6 +870,9 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `material:volumetricThermalExpansionCoefficient` | double | 1/K | Required for thermal Boussinesq term | — | — | Volumetric thermal expansion coefficient |
+| `material:densityModel` | token | — | Optional | — | `ideal_gas` | Density model |
+| `material:molarMass` | double | kg/mol | Required for ideal_gas | — | — | Molar mass |
 | `material:viscosityModel` | token | — | Optional | — | `newtonian`, `power_law` | Viscosity model |
 | `material:powerLawFlowBehaviorIndex` | double | — | Optional | — | — | Power law flow behavior index |
 | `material:powerLawConsistencyIndex` | double | — | Optional | — | — | Consistency in Pa*s^n, where n is the flow behavior index. |
@@ -849,7 +887,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `material:relativePermittivityTensor` | matrix3d | 1 | Optional | — | — | Relative permittivity tensor |
 | `material:relativePermeability` | double | 1 | Optional | — | — | Relative permeability |
 | `material:relativePermeabilityTensor` | matrix3d | 1 | Optional | — | — | Relative permeability tensor |
-| `material:thermalExpansionCoefficient` | double | 1/K | Optional | — | — | Thermal expansion coefficient |
+| `material:thermalExpansionCoefficient` | double | 1/K | Optional | — | — | Linear thermal expansion coefficient of a solid. |
 | `material:thermalExpansionCoefficientTensor` | matrix3d | 1/K | Optional | — | — | Thermal expansion coefficient tensor |
 | `material:dynamicViscosity` | double | Pa*s | Optional | — | — | Dynamic viscosity |
 | `material:soundSpeed` | double | m/s | Optional | — | — | Sound speed |
@@ -887,7 +925,7 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
-| `frame:acceleration` | double3 | m/s^2 | Optional | — | — | Uniform acceleration applied to the regions; the body force density is +density * acceleration. Gravity along -z is (0, 0, -9.8). This is not the acceleration of a moving frame, whose inertial force has the opposite sign. |
+| `frame:acceleration` | double3 | m/s^2 | Optional | — | — | Uniform acceleration applied to the regions; the body force density is +density * acceleration unless the field declares a buoyancy model. Gravity along -z is (0, 0, -9.8). This is not the acceleration of a moving frame, whose inertial force has the opposite sign. |
 | `frame:angularVelocity` | double3 | rad/s | Optional | — | — | Angular velocity |
 | `frame:rotationOrigin` | point3d | m | Optional | — | — | Rotation origin |
 | `frame:regions` | relationship | — | Optional | — | — | USD target paths for regions |

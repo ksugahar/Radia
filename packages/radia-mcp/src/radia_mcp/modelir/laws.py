@@ -422,6 +422,9 @@ def validate_laws(stage):
     validate_contact_resistance(stage)
     validate_boundary_laws(stage)
     _validate_electromagnetic_laws(stage)
+    from .flow_laws import validate_flow_laws
+
+    validate_flow_laws(stage)
 
 
 _EPSILON_0 = 8.8541878128e-12

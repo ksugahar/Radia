@@ -1,0 +1,227 @@
+"""Flow and scalar law validation and reference calculations."""
+
+from math import hypot, isfinite
+
+from .laws import _fail, _number, _prim, _require_fields, _targets, _token, _value, _vector
+
+
+_FLOW = ("flow", "potential_flow")
+_SCALARS = ("tracer", "molar_concentration", "mass_concentration", "mole_fraction", "mass_fraction")
+
+
+def velocity_from_potential_difference(left, right, length):
+    """Return the signed velocity for a linear potential over a positive length."""
+    if not all(map(isfinite, (left, right, length))) or length <= 0:
+        raise ValueError("requires finite potentials and positive finite length")
+    return (right - left) / length
+
+
+def rotating_wall_velocity(point, origin, axis, omega):
+    """Return the no-slip velocity in global axes."""
+    if not (_vector(point) and _vector(origin) and _vector(axis, unit=True)
+            and isfinite(omega) and omega != 0):
+        raise ValueError("requires finite positions, a unit axis and finite nonzero angular velocity")
+    x, y, z = (p - o for p, o in zip(point, origin))
+    a, b, c = axis
+    return (omega * (b * z - c * y), omega * (c * x - a * z), omega * (a * y - b * x))
+
+
+def buoyancy_force_density(acceleration, reference_density, *, density=None, beta=0,
+                           temperature_difference=0, density_scalar_slope=0, scalar_difference=0):
+    """Return density-difference or Boussinesq force per volume."""
+    if not (_vector(acceleration) and reference_density > 0
+            and all(map(isfinite, (reference_density, beta, temperature_difference,
+                                   density_scalar_slope, scalar_difference)))):
+        raise ValueError("requires finite inputs and positive reference density")
+    if density is None:
+        delta_density = (-reference_density * beta * temperature_difference
+                         + density_scalar_slope * scalar_difference)
+    else:
+        if not isfinite(density) or density <= 0:
+            raise ValueError("requires positive finite density")
+        delta_density = density - reference_density
+    return tuple(delta_density * component for component in acceleration)
+
+
+def ideal_gas_density(molar_mass, reference_pressure, temperature):
+    """Return low-Mach ideal-gas density at absolute pressure and temperature."""
+    values = (molar_mass, reference_pressure, temperature)
+    if not all(map(isfinite, values)) or min(values) <= 0:
+        raise ValueError("requires positive finite molar mass, pressure and temperature")
+    return molar_mass * reference_pressure / (8.314462618 * temperature)
+
+
+def _scalar_value(prim, name, quantity):
+    value = _number(prim, name)
+    if quantity in ("mole_fraction", "mass_fraction") and not 0 <= value <= 1:
+        _fail(prim, name, "fraction must be between zero and one")
+    if quantity in ("molar_concentration", "mass_concentration") and value < 0:
+        _fail(prim, name, "concentration must be nonnegative")
+
+
+def _region_materials(stage, field, prims):
+    selected = _targets(field, "field:regions")
+    regions = ([_prim(stage, path) for path in selected] if selected else
+               [prim for prim in prims if prim.HasAPI("RegionAPI")])
+    for region in regions:
+        if not region or not region.HasAPI("RegionAPI"):
+            _fail(field, "field:regions", "requires existing region targets")
+        binding = _targets(region, "region:material")
+        material = _prim(stage, binding[0]) if len(binding) == 1 else None
+        yield region, material
+
+
+def _boundary_supports(stage, boundary, fields, defaults):
+    owners = defaults.get(boundary.GetPath(), [])
+    if owners:
+        for field in owners:
+            if (field not in fields or _value(field, "field:defaultBoundary") is not None
+                    or len(_targets(field, "field:defaultBoundaryCondition")) != 1):
+                _fail(field, "field:defaultBoundaryCondition", "requires one exclusive default for this field")
+        if boundary.GetRelationship("boundary:supports").HasAuthoredTargets():
+            _fail(boundary, "boundary:supports", "default boundary must omit supports")
+        return []
+    supports = [_prim(stage, path) for path in _targets(boundary, "boundary:supports")]
+    if not supports or any(not support or _value(support, "support:kind") not in (None, "face")
+                           or _value(support, "support:dimension") not in (None, 2)
+                           for support in supports):
+        _fail(boundary, "boundary:supports", "requires existing support faces")
+    return supports
+
+
+def _defaults(prims):
+    defaults = {}
+    for field in prims:
+        for path in _targets(field, "field:defaultBoundaryCondition"):
+            defaults.setdefault(path, []).append(field)
+    return defaults
+
+
+def _validate_flow_boundary(stage, prim, defaults):
+    requirements = {"prescribed_velocity_potential": "boundary:velocityPotential",
+                    "moving_wall": "boundary:wallVelocity", "rotating_wall": "boundary:wallAngularVelocity"}
+    kind = _value(prim, "boundary:kind")
+    for expected, name in requirements.items():
+        if kind != expected and _value(prim, name) is not None:
+            _fail(prim, name, f"requires boundary:kind {expected}")
+    if _value(prim, "field:defaultBoundary") in requirements:
+        _fail(prim, "field:defaultBoundary", "requires a default boundary condition with values")
+    if kind not in requirements:
+        return
+    name = requirements[kind]
+    formulations = ("potential_flow",) if kind == "prescribed_velocity_potential" else _FLOW
+    fields = _require_fields(stage, prim, "boundary:field", formulations)
+    supports = _boundary_supports(stage, prim, fields, defaults)
+    if kind == "prescribed_velocity_potential":
+        _number(prim, name)
+        return
+    if kind == "moving_wall":
+        velocity = _value(prim, name)
+        if not _vector(velocity):
+            _fail(prim, name, "requires a finite vector")
+    else:
+        omega = _number(prim, name)
+        if omega == 0:
+            _fail(prim, name, "requires nonzero angular velocity")
+        axis, origin = (_value(prim, "boundary:rotationAxis"), _value(prim, "boundary:rotationOrigin"))
+        if not _vector(axis, unit=True):
+            _fail(prim, "boundary:rotationAxis", "requires a finite unit vector")
+        if not _vector(origin):
+            _fail(prim, "boundary:rotationOrigin", "requires a finite point")
+    for support in supports:
+        normal = _value(support, "support:normal")
+        if normal is None:
+            continue
+        if kind == "rotating_wall":
+            centroid = _value(support, "support:centroid")
+            if centroid is None:
+                continue
+            if not _vector(centroid):
+                _fail(support, "support:centroid", "requires a finite point")
+            velocity = rotating_wall_velocity(centroid, origin, axis, omega)
+        if not _vector(normal) or hypot(*normal) == 0:
+            _fail(support, "support:normal", "requires a finite nonzero normal")
+        dot = sum(v * (n / hypot(*normal)) for v, n in zip(velocity, normal))
+        if abs(dot) > 1e-6 * hypot(*velocity):
+            _fail(prim, name, "requires tangential velocity on the support")
+
+
+def _validate_buoyancy(stage, field, prims):
+    model = _value(field, "field:buoyancyModel")
+    temperature_name = "field:temperatureField"
+    scalar_name, slope, reference = ("field:buoyancyScalarField", "field:densityScalarSlope",
+                                     "field:referenceScalarValue")
+    scalar_paths = _targets(field, scalar_name)
+    has_scalar = bool(scalar_paths) or any(_value(field, name) is not None for name in (slope, reference))
+    if has_scalar and model != "boussinesq":
+        _fail(field, scalar_name, "requires boussinesq")
+    if model is None:
+        return
+    _token(field, "field:buoyancyModel", ("density_difference", "boussinesq"))
+    if _value(field, "field:formulation") not in _FLOW:
+        _fail(field, "field:buoyancyModel", "requires a flow field")
+    _number(field, "field:referenceDensity", positive=True)
+    if not any(frame.HasAPI("FrameMotionAPI") and field.GetPath() in _targets(frame, "frame:field")
+               and _vector(a := _value(frame, "frame:acceleration")) and hypot(*a) > 0
+               for frame in prims):
+        _fail(field, "field:buoyancyModel", "requires nonzero frame:acceleration acting on this field")
+    temperature_paths = _targets(field, temperature_name)
+    if temperature_paths:
+        _require_fields(stage, field, temperature_name, ("heat_transfer", "thermal"))
+        if len(temperature_paths) != 1:
+            _fail(field, temperature_name, "requires one thermal field")
+    if has_scalar:
+        scalar = _require_fields(stage, field, scalar_name, ("scalar_transport",))[0]
+        if len(scalar_paths) != 1:
+            _fail(field, scalar_name, "requires one scalar field")
+        _number(field, slope)
+        _scalar_value(field, reference, _token(scalar, "field:scalarQuantity", _SCALARS))
+    reference_temperature = "field:referenceTemperature"
+    thermal = model == "boussinesq" and bool(temperature_paths)
+    if model == "boussinesq" and not (thermal or has_scalar):
+        _fail(field, temperature_name, "requires a thermal or scalar Boussinesq term")
+    if thermal or _value(field, reference_temperature) is not None:
+        _number(field, reference_temperature, positive=True)
+    if model == "boussinesq" and not thermal and _value(field, reference_temperature) is not None:
+        _fail(field, reference_temperature, "requires a thermal Boussinesq term")
+    if thermal:
+        for region, material in _region_materials(stage, field, prims):
+            if not material:
+                _fail(region, "region:material", "requires material with volumetric expansion")
+            _number(material, "material:volumetricThermalExpansionCoefficient")
+
+
+def _validate_ideal_gas(stage, prims):
+    ideal_gases = set()
+    for material in prims:
+        if _value(material, "material:densityModel") is None:
+            continue
+        _token(material, "material:densityModel", ("ideal_gas",))
+        _number(material, "material:molarMass", positive=True)
+        if _value(material, "material:density") is not None:
+            _fail(material, "material:density", "incompatible with ideal_gas")
+        ideal_gases.add(material.GetPath())
+    if not ideal_gases:
+        return
+    for field in prims:
+        if _value(field, "field:formulation") not in _FLOW:
+            continue
+        if any(material and material.GetPath() in ideal_gases
+               for _, material in _region_materials(stage, field, prims)):
+            _token(field, "field:buoyancyModel", ("density_difference",))
+            _number(field, "field:referencePressure", positive=True)
+            _require_fields(stage, field, "field:temperatureField", ("heat_transfer", "thermal"))
+
+
+def validate_flow_laws(stage):
+    """Validate optional wall, potential-flow and buoyancy records."""
+    prims = list(stage.Traverse())
+    defaults = _defaults(prims)
+    for prim in prims:
+        _validate_flow_boundary(stage, prim, defaults)
+        _validate_buoyancy(stage, prim, prims)
+        if _value(prim, "field:referencePressure") is not None:
+            if _value(prim, "field:formulation") not in _FLOW:
+                _fail(prim, "field:referencePressure", "requires a flow field")
+            _number(prim, "field:referencePressure", positive=True)
+    _validate_ideal_gas(stage, prims)

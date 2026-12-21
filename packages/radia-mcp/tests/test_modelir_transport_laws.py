@@ -7,9 +7,13 @@ from math import pi
 import pytest
 
 pytest.importorskip("pxr")
-from pxr import Gf, Usd
+from pxr import Gf, Sdf, Usd
 
 from radia_mcp.modelir import usd_io
+from radia_mcp.modelir.flow_laws import (
+    buoyancy_force_density, ideal_gas_density, rotating_wall_velocity,
+    velocity_from_potential_difference,
+)
 from radia_mcp.modelir.laws import charged_sphere_potential, point_charge_potential, validate_laws
 from radia_mcp.modelir.names import require_known_names
 
@@ -110,4 +114,134 @@ def test_point_charge_default_and_applied_field_target(electromagnetic):
     relation = nodes["magnetic"].GetRelationship("field:appliedFieldTimeFunction")
     relation.SetTargets([nodes["point"].GetPath()])
     with pytest.raises(ValueError, match="TimeFunctionAPI"):
+        validate_laws(stage)
+
+
+def test_flow_reference_values():
+    assert velocity_from_potential_difference(0, 6, 2) == 3
+    assert rotating_wall_velocity((3, 0, 0), (0, 0, 0), (0, 0, 1), 2) == (0, 6, 0)
+    assert ideal_gas_density(0.028965, 101325, 300) == pytest.approx(1.1766159)
+
+
+def test_buoyancy_force_sign():
+    gravity = (0, 0, -9.8)
+    assert buoyancy_force_density(gravity, 1.2, beta=1/300, temperature_difference=30) == pytest.approx(
+        (0, 0, 1.176))
+    assert buoyancy_force_density(gravity, 1.2, density=1.0) == pytest.approx((0, 0, 1.96))
+    assert buoyancy_force_density(gravity, 1.2, density_scalar_slope=0.026,
+                                  scalar_difference=10) == pytest.approx((0, 0, -2.548))
+
+
+@pytest.fixture
+def flow_record(record):
+    stage, make = record
+    thermal = make("Thermal", "Field", field_formulation="heat_transfer")
+    material = make("Fluid", "Material", material_volumetricThermalExpansionCoefficient=1/300)
+    region = make("Region", "Region", region_material=material)
+    flow = make("Flow", "Field", field_formulation="flow", field_buoyancyModel="boussinesq",
+                field_referenceDensity=1.2, field_referenceTemperature=300,
+                field_temperatureField=thermal, field_regions=region)
+    frame = make("Gravity", "FrameMotion", frame_field=flow, frame_acceleration=Gf.Vec3d(0, 0, -9.8))
+    face = make("Face", "SupportDescriptor", support_kind="face", support_dimension=2,
+                support_normal=Gf.Vec3d(1, 0, 0), support_centroid=Gf.Vec3d(3, 0, 0))
+    moving = make("Moving", "BoundaryCondition", boundary_kind="moving_wall",
+                  boundary_field=flow, boundary_supports=face, boundary_wallVelocity=Gf.Vec3d(0, 2, 0))
+    rotating = make("Rotating", "BoundaryCondition", boundary_kind="rotating_wall",
+                    boundary_field=flow, boundary_supports=face, boundary_wallAngularVelocity=2,
+                    boundary_rotationAxis=Gf.Vec3d(0, 0, 1), boundary_rotationOrigin=Gf.Vec3d(0))
+    outlet_region = make("OutletRegion", "Region")
+    potential = make("Potential", "Field", field_formulation="potential_flow", field_regions=outlet_region)
+    outlet = make("Outlet", "BoundaryCondition", boundary_kind="prescribed_velocity_potential",
+                  boundary_field=potential, boundary_supports=face, boundary_velocityPotential=6)
+    return stage, dict(flow=flow, material=material, frame=frame, face=face, moving=moving,
+                       rotating=rotating, potential=potential, outlet=outlet)
+
+
+def ideal_gas_record(nodes):
+    flow, material = nodes["flow"], nodes["material"]
+    flow.GetAttribute("field:buoyancyModel").Set("density_difference")
+    flow.GetAttribute("field:referencePressure").Set(101325)
+    material.GetAttribute("material:densityModel").Set("ideal_gas")
+    material.GetAttribute("material:molarMass").Set(0.028965)
+
+
+def test_flow_round_trip(flow_record, tmp_path):
+    stage, nodes = flow_record
+    round_trip(stage, tmp_path)
+    ideal_gas_record(nodes)
+    round_trip(stage, tmp_path)
+
+
+@pytest.mark.parametrize("node,attr,value,error", [
+    ("potential", "field:formulation", "flow", "potential_flow"),
+    ("outlet", "boundary:velocityPotential", None, "velocityPotential"),
+    ("face", "support:kind", "edge", "supports"),
+    ("moving", "boundary:wallVelocity", Gf.Vec3d(1, 0, 0), "tangential"),
+    ("moving", "boundary:wallAngularVelocity", 1, "rotating_wall"),
+    ("rotating", "boundary:wallVelocity", Gf.Vec3d(0), "moving_wall"),
+    ("rotating", "boundary:wallAngularVelocity", 0, "nonzero"),
+    ("rotating", "boundary:rotationAxis", Gf.Vec3d(0, 0, 2), "unit vector"),
+    ("rotating", "boundary:rotationOrigin", None, "rotationOrigin"),
+    ("face", "support:centroid", Gf.Vec3d(0, 3, 0), "tangential"),
+    ("flow", "field:referenceDensity", 0, "referenceDensity"),
+    ("flow", "field:referenceTemperature", None, "referenceTemperature"),
+    ("frame", "frame:acceleration", Gf.Vec3d(0), "frame:acceleration"),
+    ("material", "material:volumetricThermalExpansionCoefficient", None, "volumetricThermalExpansion"),
+])
+def test_flow_invalid(flow_record, node, attr, value, error):
+    stage, nodes = flow_record
+    attribute = nodes[node].GetAttribute(attr)
+    attribute.Clear() if value is None else attribute.Set(value)
+    with pytest.raises(ValueError, match=error):
+        validate_laws(stage)
+
+
+@pytest.mark.parametrize("node,attr,value,error", [
+    ("material", "material:density", 1, "incompatible"),
+    ("material", "material:molarMass", 0, "molarMass"),
+    ("flow", "field:referencePressure", None, "referencePressure"),
+    ("flow", "field:buoyancyModel", "boussinesq", "density_difference"),
+])
+def test_invalid_ideal_gas(flow_record, node, attr, value, error):
+    stage, nodes = flow_record
+    ideal_gas_record(nodes)
+    attribute = nodes[node].GetAttribute(attr)
+    attribute.Clear() if value is None else attribute.Set(value)
+    with pytest.raises(ValueError, match=error):
+        validate_laws(stage)
+
+
+def test_invalid_buoyancy_temperature_targets(flow_record):
+    stage, nodes = flow_record
+    relationship = nodes["flow"].GetRelationship("field:temperatureField")
+    relationship.ClearTargets(True)
+    with pytest.raises(ValueError, match="thermal or scalar"):
+        validate_laws(stage)
+    ideal_gas_record(nodes)
+    with pytest.raises(ValueError, match="temperatureField"):
+        validate_laws(stage)
+    relationship.SetTargets([nodes["potential"].GetPath()])
+    with pytest.raises(ValueError, match="heat_transfer"):
+        validate_laws(stage)
+
+
+def test_scalar_only_boussinesq(flow_record):
+    stage, nodes = flow_record
+    flow = nodes["flow"]
+    scalar = stage.DefinePrim("/Model/Scalar", "Scope")
+    scalar.AddAppliedSchema("FieldAPI")
+    scalar.GetAttribute("field:formulation").Set("scalar_transport")
+    scalar.CreateAttribute("field:scalarQuantity", Sdf.ValueTypeNames.Token).Set("molar_concentration")
+    flow.GetRelationship("field:temperatureField").ClearTargets(True)
+    flow.GetAttribute("field:referenceTemperature").Clear()
+    nodes["material"].GetAttribute("material:volumetricThermalExpansionCoefficient").Clear()
+    flow.GetRelationship("field:buoyancyScalarField").SetTargets([scalar.GetPath()])
+    flow.GetAttribute("field:densityScalarSlope").Set(0.026)
+    flow.GetAttribute("field:referenceScalarValue").Set(10)
+    validate_laws(stage)
+    flow.GetAttribute("field:referenceScalarValue").Clear()
+    with pytest.raises(ValueError, match="referenceScalarValue"):
+        validate_laws(stage)
+    flow.GetAttribute("field:buoyancyModel").Set("density_difference")
+    with pytest.raises(ValueError, match="requires boussinesq"):
         validate_laws(stage)

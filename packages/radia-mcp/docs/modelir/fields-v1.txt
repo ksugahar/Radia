@@ -64,6 +64,14 @@ PiezoelectricAPI.piezoelectric:stressChargeCoupling
 PiezoelectricAPI.piezoelectric:stiffnessAtConstantElectricField
 PiezoelectricAPI.piezoelectric:permittivityAtConstantStrain
 AcousticFluidAPI.acoustic:flowResistivity
+FieldAPI.field:buoyancyModel
+FieldAPI.field:referenceDensity
+FieldAPI.field:referenceTemperature
+FieldAPI.field:temperatureField
+FieldAPI.field:buoyancyScalarField
+FieldAPI.field:densityScalarSlope
+FieldAPI.field:referenceScalarValue
+FieldAPI.field:referencePressure
 FieldAPI.field:appliedFieldQuantity
 FieldAPI.field:appliedFieldValue
 FieldAPI.field:appliedFieldTimeFunction
@@ -93,6 +101,9 @@ DistributedSourceAPI.distributedSource:volumeChargeDensity
 DistributedSourceAPI.distributedSource:currentDensity
 DistributedSourceAPI.distributedSource:volumetricHeating
 DistributedSourceAPI.distributedSource:bodyForceDensity
+BoundaryConditionAPI.boundary:velocityPotential
+BoundaryConditionAPI.boundary:wallVelocity
+BoundaryConditionAPI.boundary:wallAngularVelocity
 BoundaryConditionAPI.boundary:pointCharge
 BoundaryConditionAPI.boundary:acousticPressureAmplitude
 BoundaryConditionAPI.boundary:acousticPressurePhase
@@ -302,6 +313,9 @@ HigherOrderConnectivityAPI.connectivity:cellKind
 HigherOrderConnectivityAPI.connectivity:midEdgePointIndices
 ModelNameAPI.model:name
 ModelNameAPI.model:annotationPrefixes
+MaterialAPI.material:volumetricThermalExpansionCoefficient
+MaterialAPI.material:densityModel
+MaterialAPI.material:molarMass
 MaterialAPI.material:viscosityModel
 MaterialAPI.material:powerLawFlowBehaviorIndex
 MaterialAPI.material:powerLawConsistencyIndex

@@ -56,6 +56,15 @@ MEANINGS = {
 }
 
 PRESENCE = {
+    "boundary:velocityPotential": "Required for prescribed_velocity_potential",
+    "boundary:wallVelocity": "Required for moving_wall",
+    "boundary:wallAngularVelocity": "Required for rotating_wall",
+    "field:referenceDensity": "Required with buoyancy",
+    "field:referenceTemperature": "Required for thermal Boussinesq term",
+    "field:referencePressure": "Required for ideal-gas flow",
+    "material:molarMass": "Required for ideal_gas",
+    "material:volumetricThermalExpansionCoefficient": "Required for thermal Boussinesq term",
+
     "boundary:pointCharge": "Required for point_charge",
     "field:appliedFieldQuantity": "Paired with appliedFieldValue",
     "field:appliedFieldValue": "Paired with appliedFieldQuantity",
