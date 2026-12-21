@@ -626,6 +626,16 @@ Translation moves the drawn regions by v t, with a nonzero velocity v in
 model axes in m/s. Translation and rotation are mutually exclusive. Sliding
 boundaries are ordered with the moving surface first.
 
+## Floating temperature
+
+One floating thermal boundary gives all its face supports one common unknown
+temperature, including supports on different bodies. Their integrated outward
+heat flow is `boundary:totalHeatFlow` in watts, zero when omitted. The total
+is for the modeled part, with no symmetry multiplier. Planar models require
+positive thickness and axisymmetric models integrate the full revolution.
+The boundary stores no heat in time studies. A floating boundary requires
+explicit supports and each is exclusive of other thermal boundaries.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -886,7 +896,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:ownerBodies` | relationship | — | Optional | — | — | Resolved geometry body prims that own this condition or its selected supports. |
 | `boundary:portNumber` | int | — | Optional | — | — | Port number |
 | `boundary:portType` | token | — | Optional | — | — | Port type |
-| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_scalar`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge`, `point_load` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
+| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `floating_temperature`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_scalar`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge`, `point_load` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
 | `boundary:asymptoticOrder` | int | — | Required only for asymptotic_open | — | — | First-order electrostatic asymptotic open boundary. The order must be 1. |
 | `boundary:asymptoticOrigin` | double3 | m | Required only for asymptotic_open | — | — | Expansion origin in the model coordinates of the support faces. |
 | `boundary:passiveScalarFlux` | double | — | Optional | — | — | Outward scalar flux in the scalar unit times m/s. Positive values leave the field region. |
@@ -939,6 +949,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:inletVelocity` | double3 | m/s | Optional | — | — | Inlet velocity |
 | `boundary:volumeFlowRate` | double | m^3/s | Optional | — | — | Outward volume flow rate. Positive values leave the field region. |
 | `boundary:outletPressure` | double | Pa | Optional | — | — | Outlet pressure |
+| `boundary:totalHeatFlow` | double | W | Optional | — | — | Total heat flow |
 | `boundary:heatFlux` | double | W/m^2 | Optional | — | — | Outward heat flux. Positive values remove heat from the field region. |
 | `boundary:surfaceEmissivity` | double | 1 | Optional | — | — | Surface emissivity |
 | `boundary:surfaceChargeDensity` | double | C/m^2 | Optional | — | — | Surface charge density |

@@ -625,3 +625,13 @@ at those speeds.
 Translation moves the drawn regions by v t, with a nonzero velocity v in
 model axes in m/s. Translation and rotation are mutually exclusive. Sliding
 boundaries are ordered with the moving surface first.
+
+## Floating temperature
+
+One floating thermal boundary gives all its face supports one common unknown
+temperature, including supports on different bodies. Their integrated outward
+heat flow is `boundary:totalHeatFlow` in watts, zero when omitted. The total
+is for the modeled part, with no symmetry multiplier. Planar models require
+positive thickness and axisymmetric models integrate the full revolution.
+The boundary stores no heat in time studies. A floating boundary requires
+explicit supports and each is exclusive of other thermal boundaries.

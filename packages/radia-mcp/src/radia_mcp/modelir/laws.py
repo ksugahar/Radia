@@ -440,6 +440,7 @@ def validate_laws(stage):
 
     validate_stage_laws(stage)
     _validate_film_laws(stage)
+    _validate_floating_temperature(stage)
 
 
 _EPSILON_0 = 8.8541878128e-12
@@ -725,3 +726,42 @@ def _validate_film_laws(stage):
             _check_film_rows(_value(table, "table:inputs") or (), _value(table, "table:values") or ())
         except ValueError as error:
             _fail(table, "table:inputs/table:values", str(error))
+
+
+def floating_temperature_residual(outward_heat_flows, total_heat_flow=0):
+    """Return the signed heat balance in watts for one floating boundary."""
+    return sum(outward_heat_flows) - total_heat_flow
+
+
+def _validate_floating_temperature(stage):
+    from .flow_laws import _THERMAL, _boundary_supports, _defaults
+    from .usd_io import _stage_version
+
+    version = _stage_version(stage, optional=True)
+    if version is not None and version < (1, 1, 0):
+        return
+    prims = list(stage.Traverse())
+    defaults = _defaults(prims)
+    thermal = {prim.GetPath() for prim in prims if _value(prim, "field:formulation") in _THERMAL}
+    boundaries = [prim for prim in prims if thermal.intersection(_targets(prim, "boundary:field"))]
+    space = next((prim for prim in prims if prim.HasAPI("ModelSpaceAPI")), None)
+    kind = "floating_temperature"
+    heat = "boundary:totalHeatFlow"
+    for prim in prims:
+        if _value(prim, "field:defaultBoundary") == kind:
+            _fail(prim, "field:defaultBoundary", "floating temperature cannot be a default boundary")
+        if _value(prim, "boundary:kind") != kind:
+            if _value(prim, heat) is not None:
+                _fail(prim, heat, "requires floating_temperature")
+            continue
+        fields = _require_fields(stage, prim, "boundary:field", _THERMAL)
+        if prim.GetPath() in defaults:
+            _fail(prim, "boundary:kind", "floating temperature cannot be a default boundary")
+        supports = {support.GetPath() for support in _boundary_supports(stage, prim, fields, defaults)}
+        if any(other != prim and supports.intersection(_targets(other, "boundary:supports"))
+               for other in boundaries):
+            _fail(prim, "boundary:supports", "shared support has another thermal boundary")
+        if _value(prim, heat) is not None:
+            _attribute_number(prim, heat)
+        if _value(space, "space:kind") == "planar":
+            _attribute_number(space, "space:thickness", positive=True)

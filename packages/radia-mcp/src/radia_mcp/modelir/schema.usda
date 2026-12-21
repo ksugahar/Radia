@@ -591,7 +591,7 @@ class "BoundaryConditionAPI" (
             "prescribed_electric_potential", "floating_conductor",
             "perfect_electric_conductor", "perfect_magnetic_conductor", "insulation",
             "symmetry", "periodic", "antiperiodic", "kelvin_open", "asymptotic_open", "absorbing", "pml",
-            "fixed_displacement", "mechanical_surface_load", "convection", "port", "normal_particle_velocity",
+            "fixed_displacement", "mechanical_surface_load", "convection", "floating_temperature", "port", "normal_particle_velocity",
             "acoustic_impedance", "prescribed_acoustic_pressure", "electrode_kinetics", "prescribed_normal_inlet_speed", "outlet", "slip_wall", "solid_wall",
             "free", "edge_load", "prescribed_normal_displacement", "prescribed_rotation",
             "interface_contact", "discontinuity", "uniform_displacement", "sound_hard",
@@ -771,6 +771,7 @@ class "BoundaryConditionAPI" (
             string unit = "Pa"
         }
     )
+    double boundary:totalHeatFlow (customData = { string unit = "W" })
     double boundary:heatFlux (
         doc = "Outward heat flux. Positive values remove heat from the field region."
         customData = {

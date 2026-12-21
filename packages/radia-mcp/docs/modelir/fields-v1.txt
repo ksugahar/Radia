@@ -209,6 +209,7 @@ BoundaryConditionAPI.boundary:inletDissipationRateMode
 BoundaryConditionAPI.boundary:inletVelocity
 BoundaryConditionAPI.boundary:volumeFlowRate
 BoundaryConditionAPI.boundary:outletPressure
+BoundaryConditionAPI.boundary:totalHeatFlow
 BoundaryConditionAPI.boundary:heatFlux
 BoundaryConditionAPI.boundary:surfaceEmissivity
 BoundaryConditionAPI.boundary:surfaceChargeDensity
