@@ -579,6 +579,8 @@ public:
     // registered once with the Gram object; the material mass is replaced only when the constitutive tangent
     // changes.  Production matvec/solve calls then cross Python with vectors only, instead of copying CSR/COO
     // topology on every application.
+    void ConfigureFieldChargeMap(std::vector<int> indptr, std::vector<int> indices,
+                                 std::vector<double> data);
     void ConfigureChargeMap(
         std::vector<int> B_indptr, std::vector<int> B_indices,
         std::vector<double> B_data, int n_face);
@@ -1066,6 +1068,8 @@ private:
     std::shared_ptr<RadMassRieszCache> m_geometryMassRieszCache;
     std::vector<int> m_operatorBIndptr, m_operatorBIndices;
     std::vector<double> m_operatorBData;
+    std::vector<int> m_fieldChargeIndptr, m_fieldChargeIndices;
+    std::vector<double> m_fieldChargeData;
     // Transposed charge map, built once at ConfigureChargeMap.  The production
     // operator applies B^T by row gather, avoiding an atomic scatter for every
     // H-matrix matvec and matching NGSolve's persistent BaseMatrix model.

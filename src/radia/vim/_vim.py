@@ -841,8 +841,9 @@ def _charge_basis_curved(fes, quad, *, materialize_mass=True):
     mv = ng.BilinearForm(L2v); mv += L2v.TrialFunction() * L2v.TestFunction() * ng.dx; mv.Assemble()
     mb = ng.BilinearForm(L2b); mb += L2b.TrialFunction() * L2b.TestFunction() * ng.ds; mb.Assemble()
     mh = ng.BilinearForm(fes); mh += u * fes.TestFunction() * ng.dx; mh.Assemble()
-    Bv_d = _blockdiag_density_map(_csr(mv), _csr(bv), L2v, ng.VOL, mesh)
-    Bb_d = _blockdiag_density_map(_csr(mb), _csr(bb), L2b, ng.BND, mesh)
+    volume_weak, boundary_weak = _csr(bv), _csr(bb)
+    Bv_d = _blockdiag_density_map(_csr(mv), volume_weak, L2v, ng.VOL, mesh)
+    Bb_d = _blockdiag_density_map(_csr(mb), boundary_weak, L2b, ng.BND, mesh)
     M_mass = _csr(mh) if materialize_mass else None
 
     vels = [ng.ElementId(ng.VOL, i) for i in range(mesh.GetNE(ng.VOL))]
@@ -852,12 +853,23 @@ def _charge_basis_curved(fes, quad, *, materialize_mass=True):
     mons_v, mons_s = _monos_vol(pv), _monos_surf(p)
     (rtp, rtw), (rsp, rsw) = _curved_outer_rules(p)
 
+    def reference_charge(fe, powers, points, weights, weak):
+        # Weak physical-charge moments determine charge times geometry measure
+        # through the unweighted reference basis.
+        points = np.asarray(points)[:, :len(powers[0])]
+        monomials = np.prod(points[:, None, :] ** np.asarray(powers)[None, :, :], axis=2)
+        shape = np.array([list(fe.CalcShape(*point)) for point in points])
+        transfer = (shape.T * weights) @ monomials
+        return sp.csr_matrix(np.linalg.inv(transfer)) @ weak
+
+    field_rows = []
     Brows, host, kind, expo = [], [], [], []
     cell_nodes, face_nodes = [], []
     cell_vertices = [v.nr for e in vels for v in mesh[e].vertices]
     face_vertices = [v.nr for e in bels for v in mesh[e].vertices]
     for c, e in enumerate(vels):
         cell_nodes.append(_trafo_lattice_nodes(mesh, e, _IR_TET_NODES))   # P2 nodes (curved geom, kept)
+        field_rows.append(reference_charge(L2v.GetFE(e), mons_v, rtp, rtw, volume_weak[vdof[c], :]))
         if pv == 0:                                            # BDM1: volume Sv == [[1]] (identity) -> Bv_d row direct
             Brows.append(Bv_d[vdof[c], :]); host.append(c); kind.append(0); expo += [0, 0, 0]
         else:
@@ -867,6 +879,7 @@ def _charge_basis_curved(fes, quad, *, materialize_mass=True):
                 Brows.append(blk[a]); host.append(c); kind.append(0); expo += [i, j, k]
     for f, e in enumerate(bels):
         face_nodes.append(_trafo_lattice_nodes(mesh, e, _IR_TRI_NODES))
+        field_rows.append(reference_charge(L2b.GetFE(e), mons_s, rsp, rsw, boundary_weak[bdof[f], :]))
         Ss = sp.csr_matrix(_change_of_basis_ref(L2b.GetFE(e), mons_s, rsp, rsw, dim=2))
         blk = Ss @ Bb_d[bdof[f], :]
         for a, (i, j) in enumerate(mons_s):
@@ -880,7 +893,7 @@ def _charge_basis_curved(fes, quad, *, materialize_mass=True):
         zero_floor = 4096*np.finfo(float).eps*np.max(np.abs(B.data))
         B.data[np.abs(B.data) <= zero_floor] = 0.0
         B.eliminate_zeros()
-    return dict(B=B, M_mass=M_mass, M_mass_ngsolve=mh.mat,
+    return dict(B=B, field_B=sp.vstack(field_rows).tocsr(), M_mass=M_mass, M_mass_ngsolve=mh.mat,
                 host=host, kind=kind, expo=expo,
                 cell_nodes=(_f64_buffer(np.concatenate([V.ravel() for V in cell_nodes]))
                             if cell_nodes else _EMPTY_F64),
@@ -3126,9 +3139,12 @@ def build_charge_gram(fes, intorder=None, eps=1e-7, leafsize=64, eta=2.0, far_qu
         G = _rp._ChargeGramHMatrix(**kw)
         _finish_image_rotations(G, image_rot_angle, eps=eps, leafsize=leafsize, eta=eta,
                                 build_hmatrix=bool(_build_hmatrix))
-        return _finish_charge_gram_backend(_configure_cpp_operator(
-            cbk["B"], G, cbk["M_mass"], cbk["M_mass_ngsolve"]),
-            gram_backend=gram_backend, exact_dense_memory_mb=exact_dense_memory_mb)
+        configured = _configure_cpp_operator(cbk["B"], G, cbk["M_mass"], cbk["M_mass_ngsolve"])
+        field_B = cbk["field_B"]
+        G._configure_field_charge_map(
+            _i32_buffer(field_B.indptr), _i32_buffer(field_B.indices), _f64_buffer(field_B.data))
+        return _finish_charge_gram_backend(
+            configured, gram_backend=gram_backend, exact_dense_memory_mb=exact_dense_memory_mb)
     cb, kw = _flat_tet_charge_inputs(
         fes, quad, eps=eps, leafsize=leafsize, eta=eta, far_quad=far_quad,
         ho_far_factor=ho_far_factor, inner_quad=inner_quad,

@@ -24,6 +24,7 @@ struct FieldSourceView {
     const double* gauss_points;
     const double* gauss_weights;
     int nq;
+    bool reference_charge = false;
 };
 struct FieldCloudNode {
     std::size_t begin, end;

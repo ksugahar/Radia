@@ -13789,6 +13789,19 @@ RadHACApKChargeGram::ConfiguredFieldValuesShapeDerivative(
     return output;
 }
 
+void RadHACApKChargeGram::ConfigureFieldChargeMap(
+    std::vector<int> indptr, std::vector<int> indices, std::vector<double> data) {
+    if (!m_curved || m_hexmode || m_wedgemode ||
+        indptr.size() != static_cast<size_t>(m_ndof)+1 || indptr.front() != 0 ||
+        indptr.back() < 0 || static_cast<size_t>(indptr.back()) != data.size() ||
+        indices.size() != data.size() || !std::is_sorted(indptr.begin(), indptr.end()) ||
+        std::any_of(indices.begin(), indices.end(), [&](int i) { return i < 0 || i >= m_operatorNFace; }))
+        throw std::invalid_argument("Invalid curved TET field charge map");
+    m_fieldChargeIndptr = std::move(indptr);
+    m_fieldChargeIndices = std::move(indices);
+    m_fieldChargeData = std::move(data);
+}
+
 std::shared_ptr<rad_hdiv::HDivFieldEvaluator>
 RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
     const std::vector<double>& magnetization,
@@ -13801,13 +13814,17 @@ RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
     if (m_d2)
         throw std::runtime_error("CreateConfiguredFieldEvaluator: use the planar 2D field evaluator");
 
+    const bool reference_charge = !m_fieldChargeIndptr.empty();
+    const auto& indptr = reference_charge ? m_fieldChargeIndptr : m_operatorBIndptr;
+    const auto& indices = reference_charge ? m_fieldChargeIndices : m_operatorBIndices;
+    const auto& data = reference_charge ? m_fieldChargeData : m_operatorBData;
     std::vector<double> charge(static_cast<size_t>(m_ndof), 0.0);
     for (int a = 0; a < m_ndof; ++a) {
         double value = 0.0;
-        for (int k = m_operatorBIndptr[static_cast<size_t>(a)];
-             k < m_operatorBIndptr[static_cast<size_t>(a) + 1]; ++k)
-            value += m_operatorBData[static_cast<size_t>(k)] *
-                     magnetization[static_cast<size_t>(m_operatorBIndices[static_cast<size_t>(k)])];
+        for (int k = indptr[static_cast<size_t>(a)];
+             k < indptr[static_cast<size_t>(a) + 1]; ++k)
+            value += data[static_cast<size_t>(k)] *
+                     magnetization[static_cast<size_t>(indices[static_cast<size_t>(k)])];
         charge[static_cast<size_t>(a)] = value;
     }
 
@@ -14167,9 +14184,180 @@ RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
             "an affine Q1 geometry; non-affine/warped HEX must be refined or "
             "promoted to the body-fitted BDM field stage");
 
-    // Curved HEX/WEDGE use their shared host quadrature directly.  Co-located charge modes are combined at
-    // each physical point, so the source count scales with elements, not with element modes.
-    if (m_hexmode || m_wedgemode) {
+    // Keep symmetric tensor quadrature on both cells and faces, so reference
+    // axis permutations commute with image reflection.
+    if (m_hexmode) {
+        using Host = rad_hdiv::HDivFieldEvaluator::MappedTensorHost;
+        struct Mode { std::array<int, 3> exponent; double coefficient; };
+        struct Rule { std::vector<double> points, weights; };
+        static const auto rules = [] {
+            std::vector<Rule> result;
+            for (int order : {4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48}) {
+                result.emplace_back();
+                GaussLegendre01(order, result.back().points, result.back().weights);
+            }
+            return result;
+        }();
+        std::vector<Host> hosts;
+        auto append = [&](const double* nodes, int dimension, const std::vector<int>& group) {
+            std::vector<Mode> modes;
+            for (int id : group) {
+                const double coefficient = charge[static_cast<size_t>(id)];
+                const int* e = &m_expo[static_cast<size_t>(id)*3];
+                if (coefficient != 0.0)
+                    modes.push_back({{e[0], e[1], e[2]}, coefficient});
+            }
+            if (modes.empty()) return;
+            const int node_count = dimension == 3 ? 27 : 9;
+            const auto geometry = std::vector<double>(nodes, nodes+3*node_count);
+            auto integrate = [geometry, modes = std::move(modes), dimension](
+                const Rule& rule, const double* anchor, auto&& sample) {
+                auto evaluate = [&](const double xi[3], double weight) {
+                    double x[3];
+                    if (dimension == 3) HexQ2MapX(geometry.data(), xi, x);
+                    else QuadQ2MapX(geometry.data(), xi, x);
+                    double density = 0.0;
+                    for (const auto& mode : modes) {
+                        double value = mode.coefficient;
+                        for (int axis = 0; axis < dimension; ++axis)
+                            for (int power = 0; power < mode.exponent[axis]; ++power)
+                                value *= xi[axis];
+                        density += value;
+                    }
+                    sample(x, density * weight);
+                };
+                const size_t count = rule.points.size();
+                const size_t depth = dimension == 3 ? count : 1;
+                for (size_t k = 0; k < depth; ++k)
+                    for (size_t j = 0; j < count; ++j)
+                        for (size_t i = 0; i < count; ++i) {
+                            const double u = rule.points[i], v = rule.points[j];
+                            const double w = dimension == 3 ? rule.points[k] : 0.0;
+                            const double weight = rule.weights[i] * rule.weights[j] *
+                                (dimension == 3 ? rule.weights[k] : 1.0);
+                            if (!anchor) {
+                                const double xi[3] = {u, v, w};
+                                evaluate(xi, weight);
+                                continue;
+                            }
+                            // Split an interior volume at the inverse target and
+                            // integrate each box as three Duffy pyramids.
+                            for (int corner = 0; corner < 8; ++corner) {
+                                const double extent[3] = {(corner&1 ? 1.0 : 0.0)-anchor[0],
+                                                          (corner&2 ? 1.0 : 0.0)-anchor[1],
+                                                          (corner&4 ? 1.0 : 0.0)-anchor[2]};
+                                const double measure = std::abs(extent[0]*extent[1]*extent[2]);
+                                if (measure == 0.0) continue;
+                                for (int lead = 0; lead < 3; ++lead) {
+                                    double xi[3] = {anchor[0], anchor[1], anchor[2]};
+                                    xi[lead] += extent[lead]*u;
+                                    xi[(lead+1)%3] += extent[(lead+1)%3]*u*v;
+                                    xi[(lead+2)%3] += extent[(lead+2)%3]*u*w;
+                                    evaluate(xi, weight*measure*u*u);
+                                }
+                            }
+                        }
+            };
+            Host host;
+            // Convert the tensor Lagrange nodes into Bernstein control points.
+            // Their convex hull encloses the full mapped source for tree bounds.
+            std::vector<double> controls(nodes, nodes+3*node_count);
+            for (int stride = 1; stride < node_count; stride *= 3)
+                for (int i = 0; i < node_count; ++i)
+                    if ((i/stride)%3 == 1)
+                        for (int axis = 0; axis < 3; ++axis)
+                            controls[3*i+axis] = 2*controls[3*i+axis] -
+                                0.5*(controls[3*(i-stride)+axis]+controls[3*(i+stride)+axis]);
+            for (int axis = 0; axis < 3; ++axis) {
+                host.support[0][axis] = host.support[1][axis] = controls[axis];
+                for (int i = 1; i < node_count; ++i) {
+                    host.support[0][axis] = std::min(host.support[0][axis], controls[3*i+axis]);
+                    host.support[1][axis] = std::max(host.support[1][axis], controls[3*i+axis]);
+                }
+            }
+            using Sample = std::array<double, 4>;
+            std::array<std::vector<Sample>, 3> cached;
+            for (size_t level = 0; level < cached.size(); ++level)
+                integrate(rules[level], nullptr, [&](const double* x, double q) {
+                    cached[level].push_back({x[0], x[1], x[2], q});
+                    if (level == 0) {
+                        host.xyz.insert(host.xyz.end(), x, x+3);
+                        host.strength.push_back(q);
+                    }
+                });
+            const std::array<double, 3> low = {host.support[0][0], host.support[0][1], host.support[0][2]};
+            const std::array<double, 3> high = {host.support[1][0], host.support[1][1], host.support[1][2]};
+            host.field = [integrate = std::move(integrate), cached = std::move(cached),
+                          geometry, dimension, low, high](const double* target,
+                              const double* direction, double* out) {
+                double reference[3];
+                const double* anchor = nullptr;
+                if (dimension == 3 && target[0] >= low[0] && target[0] <= high[0] &&
+                    target[1] >= low[1] && target[1] <= high[1] &&
+                    target[2] >= low[2] && target[2] <= high[2] &&
+                    HexQ2Inverse(geometry.data(), target, reference) &&
+                    std::all_of(reference, reference+3, [](double x) { return x >= 0 && x <= 1; }))
+                    anchor = reference;
+                if (anchor && direction)
+                    throw std::runtime_error("Mapped HEX field gradient inside a source host is unsupported");
+                std::array<double, 3> previous{};
+                int stable = 0;
+                for (size_t level = 0; level < rules.size(); ++level) {
+                    std::array<double, 3> value{};
+                    double scale = 0.0;
+                    auto accumulate = [&](const double* x, double q) {
+                        const double dx = target[0]-x[0], dy = target[1]-x[1], dz = target[2]-x[2];
+                        const double r2 = dx*dx+dy*dy+dz*dz;
+                        const double weight = q/(r2*std::sqrt(r2));
+                        if (direction) {
+                            const double radial = 3*(dx*direction[0]+dy*direction[1]+dz*direction[2])/r2;
+                            value[0] += weight*(direction[0]-radial*dx);
+                            value[1] += weight*(direction[1]-radial*dy);
+                            value[2] += weight*(direction[2]-radial*dz);
+                            scale += std::abs(weight)*std::hypot(direction[0], direction[1], direction[2]);
+                        } else {
+                            value[0] += weight*dx;
+                            value[1] += weight*dy;
+                            value[2] += weight*dz;
+                            scale += std::abs(q)/r2;
+                        }
+                    };
+                    if (!anchor && level < cached.size()) {
+                        for (const auto& sample : cached[level]) accumulate(sample.data(), sample[3]);
+                    } else {
+                        integrate(rules[level], anchor, accumulate);
+                    }
+                    const double error = std::hypot(value[0]-previous[0],
+                                                    value[1]-previous[1],
+                                                    value[2]-previous[2]);
+                    // Scale by the unsigned host field so the error estimate
+                    // remains meaningful when signed charges nearly cancel.
+                    if (level && std::isfinite(scale) && error <= 1e-7*scale) ++stable;
+                    else stable = 0;
+                    if (stable == 2) {
+                        for (int axis = 0; axis < 3; ++axis) out[axis] += value[axis];
+                        return;
+                    }
+                    previous = value;
+                }
+                throw std::runtime_error("Mapped HEX field quadrature failed to converge");
+            };
+            hosts.push_back(std::move(host));
+        };
+        for (int i = 0; i < m_n_el; ++i)
+            append(&m_hexNodes[static_cast<size_t>(i)*81], 3, m_cellCharges[i]);
+        for (int i = 0; i < m_hex_n_bf; ++i)
+            append(&m_quadNodes[static_cast<size_t>(i)*27], 2, m_faceCharges[i]);
+        auto evaluator = hosts.empty()
+            ? rad_hdiv::HDivFieldEvaluator::FromCloud({0,0,0}, {0}, m_image_masks, m_image_signs, options)
+            : rad_hdiv::HDivFieldEvaluator::FromMappedTensor(std::move(hosts), m_image_masks,
+                                                           m_image_signs, options);
+        evaluator->SetImageRotations(m_image_rot_angle);
+        return evaluator;
+    }
+
+    // WEDGE retains its prism product rule.
+    if (m_wedgemode) {
         std::vector<double> xyz;
         std::vector<double> strength;
         auto append_cloud = [&](const HexQuadCloud& cloud, const std::vector<int>& group) {
@@ -14184,52 +14372,7 @@ RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
                 strength.push_back(cloud.wgeo[q]*density);
             }
         };
-        if (m_hexmode) {
-            // A tensor-product rule is invariant under every signed permutation of the HEX reference
-            // axes.  That is essential for the IMA field contract: the explicit lower-half element and
-            // the reflected upper-half element must materialize the same physical point sources.  The
-            // Kuhn 6-tet / 2-tri split used by the near Gram integration is deliberately not reused here,
-            // because its diagonal selects an orientation and produced O(1e-4) full-vs-image field drift.
-            for (int host = 0; host < m_n_el; ++host) {
-                const double* nodes = &m_hexNodes[static_cast<size_t>(host)*81];
-                HexQuadCloud cloud;
-                const size_t ng = m_glOut.size();
-                cloud.pts.reserve(3*ng*ng*ng);
-                cloud.xi.reserve(3*ng*ng*ng);
-                cloud.wgeo.reserve(ng*ng*ng);
-                for (size_t iz = 0; iz < ng; ++iz)
-                    for (size_t iy = 0; iy < ng; ++iy)
-                        for (size_t ix = 0; ix < ng; ++ix) {
-                            const double xi[3] = {m_glOut[ix], m_glOut[iy], m_glOut[iz]};
-                            double X[3], J[3][3];
-                            HexQ2Map(nodes, xi, X, J);
-                            cloud.pts.insert(cloud.pts.end(), X, X+3);
-                            cloud.xi.insert(cloud.xi.end(), xi, xi+3);
-                            cloud.wgeo.push_back(m_gwOut[ix]*m_gwOut[iy]*m_gwOut[iz]);
-                        }
-                append_cloud(cloud, m_cellCharges[static_cast<size_t>(host)]);
-            }
-            for (int host = 0; host < m_hex_n_bf; ++host) {
-                const double* nodes = &m_quadNodes[static_cast<size_t>(host)*27];
-                HexQuadCloud cloud;
-                const size_t ng = m_glOut.size();
-                cloud.pts.reserve(3*ng*ng);
-                cloud.xi.reserve(3*ng*ng);
-                cloud.wgeo.reserve(ng*ng);
-                for (size_t iv = 0; iv < ng; ++iv)
-                    for (size_t iu = 0; iu < ng; ++iu) {
-                        const double uv[2] = {m_glOut[iu], m_glOut[iv]};
-                        double X[3], T[3][2];
-                        QuadQ2Map(nodes, uv, X, T);
-                        cloud.pts.insert(cloud.pts.end(), X, X+3);
-                        cloud.xi.push_back(uv[0]);
-                        cloud.xi.push_back(uv[1]);
-                        cloud.xi.push_back(0.0);
-                        cloud.wgeo.push_back(m_gwOut[iu]*m_gwOut[iv]);
-                    }
-                append_cloud(cloud, m_faceCharges[static_cast<size_t>(host)]);
-            }
-        } else {
+        {
             // Prism product quadrature is invariant under triangle-vertex permutations and axial
             // reflection.  Keep the 3-tet decomposition for singular Gram integration only.
             for (int host = 0; host < m_n_el; ++host) {
@@ -14344,7 +14487,7 @@ RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
     }
     auto evaluator = rad_hdiv::HDivFieldEvaluator::FromCurvedTet(
         std::move(volume), std::move(surface), m_gl, m_gw,
-        m_image_masks, m_image_signs, options);
+        m_image_masks, m_image_signs, options, reference_charge);
     evaluator->SetImageRotations(m_image_rot_angle);
     return evaluator;
 }

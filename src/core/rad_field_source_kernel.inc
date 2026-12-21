@@ -141,7 +141,7 @@ RAD_FIELD_KERNEL inline double CurvedTriDensity(const CurvedTriSource& source, d
 }
 
 RAD_FIELD_KERNEL inline void AddCurvedTet(const CurvedTetSource& source, const double r[3], double out[3], const double* gauss_points,
-    const double* gauss_weights, int nq) {
+    const double* gauss_weights, int nq, bool reference_charge) {
         double xi0[3];
         ClosestRefTet(source.nodes, r, xi0);
         const double corners[4][3] = {{0,0,0},{1,0,0},{0,1,0},{0,0,1}};
@@ -177,7 +177,7 @@ RAD_FIELD_KERNEL inline void AddCurvedTet(const CurvedTetSource& source, const d
                             const double weight = gauss_weights[static_cast<std::size_t>(ia)]
                                                 * gauss_weights[static_cast<std::size_t>(ib)]
                                                 * gauss_weights[static_cast<std::size_t>(ic)] / 3.0
-                                                * u*u*v*determinant*jacobian;
+                                                * u*u*v*determinant*(reference_charge ? 1.0 : jacobian);
                             const double scale = CurvedTetDensity(source, xi[0], xi[1], xi[2])
                                                * weight/(distance2*std::sqrt(distance2));
                             out[0] += scale*dx; out[1] += scale*dy; out[2] += scale*dz;
@@ -189,7 +189,7 @@ RAD_FIELD_KERNEL inline void AddCurvedTet(const CurvedTetSource& source, const d
     }
 
 RAD_FIELD_KERNEL inline void AddCurvedTriangle(const CurvedTriSource& source, const double r[3], double out[3], const double* gauss_points,
-    const double* gauss_weights, int nq) {
+    const double* gauss_weights, int nq, bool reference_charge) {
         double xi0[2];
         ClosestRefTri(source.nodes, r, xi0);
         const double corners[3][2] = {{0,0},{1,0},{0,1}};
@@ -212,7 +212,7 @@ RAD_FIELD_KERNEL inline void AddCurvedTriangle(const CurvedTriSource& source, co
                     if (distance2 <= 1e-300) continue;
                     const double weight = gauss_weights[static_cast<std::size_t>(iu)]
                                         * gauss_weights[static_cast<std::size_t>(iv)]
-                                        * u*determinant*jacobian;
+                                        * u*determinant*(reference_charge ? 1.0 : jacobian);
                     const double scale = CurvedTriDensity(source, xi, eta)
                                        * weight/(distance2*std::sqrt(distance2));
                     out[0] += scale*dx; out[1] += scale*dy; out[2] += scale*dz;
@@ -261,9 +261,9 @@ RAD_FIELD_KERNEL inline void AddFieldSource(const rad_hdiv::FieldSourceView& vie
             }
             for (int k = 0; k < 3; ++k) out[k] += value[k];
         } else if (atom.kind == SourceKind::CurvedTet) {
-            AddCurvedTet(view.curved_tets[atom.index], r, out, view.gauss_points, view.gauss_weights, view.nq);
+            AddCurvedTet(view.curved_tets[atom.index], r, out, view.gauss_points, view.gauss_weights, view.nq, view.reference_charge);
         } else if (atom.kind == SourceKind::CurvedTriangle) {
-            AddCurvedTriangle(view.curved_triangles[atom.index], r, out, view.gauss_points, view.gauss_weights, view.nq);
+            AddCurvedTriangle(view.curved_triangles[atom.index], r, out, view.gauss_points, view.gauss_weights, view.nq, view.reference_charge);
         } else {
             const rad_hdiv::FieldCloudPoint& source = view.points[atom.index];
             AddCloudPoint(source.position, source.strength, r, out);

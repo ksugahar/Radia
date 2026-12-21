@@ -38,7 +38,7 @@ struct FieldCurvedTriSource {
 };
 
 enum class FieldSourceKind : std::uint8_t {
-    Tet, Triangle, CubicTriangle, CurvedTet, CurvedTriangle, Point
+    Tet, Triangle, CubicTriangle, CurvedTet, CurvedTriangle, Point, MappedTensor
 };
 struct FieldSourceRef { FieldSourceKind kind; std::size_t index; };
 static_assert(std::is_trivially_copyable<FieldTetSource>::value, "CUDA source must be trivially copyable");

@@ -303,7 +303,7 @@ SourceAtom MakePointAtom(const PointSource& source, std::size_t index) {
 
 
 
-SourceAtom MakeCurvedTetAtom(const CurvedTetSource& source, std::size_t index) {
+SourceAtom MakeCurvedTetAtom(const CurvedTetSource& source, std::size_t index, bool reference_charge) {
     SourceAtom atom;
     atom.kind = SourceKind::CurvedTet;
     atom.index = index;
@@ -316,14 +316,14 @@ SourceAtom MakeCurvedTetAtom(const CurvedTetSource& source, std::size_t index) {
         double x[3], jacobian;
         CurvedTetMapMeasure(source.nodes, xi, eta, zeta, x, jacobian);
         const double weight = GL_W[ia]*GL_W[ib]*GL_W[ic]
-                            *(1.0-a)*(1.0-a)*(1.0-b)*jacobian;
+                            *(1.0-a)*(1.0-a)*(1.0-b)*(reference_charge ? 1.0 : jacobian);
         AddMoment(atom, {x[0], x[1], x[2]},
                   CurvedTetDensity(source, xi, eta, zeta)*weight);
     }
     return atom;
 }
 
-SourceAtom MakeCurvedTriAtom(const CurvedTriSource& source, std::size_t index) {
+SourceAtom MakeCurvedTriAtom(const CurvedTriSource& source, std::size_t index, bool reference_charge) {
     SourceAtom atom;
     atom.kind = SourceKind::CurvedTriangle;
     atom.index = index;
@@ -333,7 +333,7 @@ SourceAtom MakeCurvedTriAtom(const CurvedTriSource& source, std::size_t index) {
         const double eta = GL_X[iv]*(1.0-xi);
         double x[3], jacobian;
         CurvedTriMapMeasure(source.nodes, xi, eta, x, jacobian);
-        const double weight = GL_W[iu]*GL_W[iv]*(1.0-xi)*jacobian;
+        const double weight = GL_W[iu]*GL_W[iv]*(1.0-xi)*(reference_charge ? 1.0 : jacobian);
         AddMoment(atom, {x[0], x[1], x[2]}, CurvedTriDensity(source, xi, eta)*weight);
     }
     return atom;
@@ -350,6 +350,8 @@ struct HDivFieldEvaluator::Impl {
     std::vector<CurvedTetSource> curved_tets;
     std::vector<CurvedTriSource> curved_triangles;
     std::vector<PointSource> points;
+    std::vector<MappedTensorHost> mapped_hosts;
+    bool reference_charge = false;
     std::vector<double> gauss_points;
     std::vector<double> gauss_weights;
     std::vector<SourceAtom> atoms;
@@ -570,6 +572,10 @@ struct HDivFieldEvaluator::Impl {
 
     void AddExact(const SourceAtom& atom, const double r[3], double out[3],
                   std::size_t* offending = nullptr) const {
+        if (atom.kind == SourceKind::MappedTensor) {
+            mapped_hosts[atom.index].field(r, nullptr, out);
+            return;
+        }
         if (atom.kind == SourceKind::Point) {
             const auto& source=points[atom.index];
             AddCloudPoint(source.position.data(),source.strength,r,out);
@@ -600,13 +606,17 @@ struct HDivFieldEvaluator::Impl {
         }
         FieldSourceView view{tets.data(),triangles.data(),cubic_triangles.data(),
             curved_tets.data(),curved_triangles.data(),nullptr,
-            gauss_points.data(),gauss_weights.data(),static_cast<int>(gauss_points.size())};
+            gauss_points.data(),gauss_weights.data(),static_cast<int>(gauss_points.size()), reference_charge};
         AddFieldSource(view,{atom.kind,atom.index},r,out);
     }
 
     void AddExactDirectional(const SourceAtom& atom, const double r[3],
                              const double direction[3],
                              double derivative[3]) const {
+        if (atom.kind == SourceKind::MappedTensor) {
+            mapped_hosts[atom.index].field(r, direction, derivative);
+            return;
+        }
         const double zero_v4[4][3]{};
         const double zero_v3[3][3]{};
         if (atom.kind == SourceKind::Tet) {
@@ -1140,11 +1150,37 @@ std::shared_ptr<HDivFieldEvaluator> HDivFieldEvaluator::FromCloud(
     return std::shared_ptr<HDivFieldEvaluator>(new HDivFieldEvaluator(std::move(impl)));
 }
 
+std::shared_ptr<HDivFieldEvaluator> HDivFieldEvaluator::FromMappedTensor(
+    std::vector<MappedTensorHost> hosts, std::vector<int> image_masks,
+    std::vector<double> image_signs, const FieldEvaluatorOptions& options) {
+    auto impl = std::make_unique<Impl>();
+    impl->options = options;
+    impl->ValidateOptions();
+    impl->SetImages(std::move(image_masks), std::move(image_signs));
+    impl->mapped_hosts = std::move(hosts);
+    for (std::size_t i = 0; i < impl->mapped_hosts.size(); ++i) {
+        auto& host = impl->mapped_hosts[i];
+        SourceAtom atom;
+        atom.kind = SourceKind::MappedTensor;
+        atom.index = i;
+        SetBounds(atom, host.support);
+        for (std::size_t q = 0; q < host.strength.size(); ++q) {
+            const Vec x = {host.xyz[3*q], host.xyz[3*q+1], host.xyz[3*q+2]};
+            AddMoment(atom, x, host.strength[q]);
+        }
+        impl->atoms.push_back(atom);
+        host.xyz = {};
+        host.strength = {};
+    }
+    impl->BuildTree();
+    return std::shared_ptr<HDivFieldEvaluator>(new HDivFieldEvaluator(std::move(impl)));
+}
+
 std::shared_ptr<HDivFieldEvaluator> HDivFieldEvaluator::FromCurvedTet(
     std::vector<double> volume, std::vector<double> surface,
     std::vector<double> gauss_points, std::vector<double> gauss_weights,
     std::vector<int> image_masks, std::vector<double> image_signs,
-    const FieldEvaluatorOptions& options) {
+    const FieldEvaluatorOptions& options, bool reference_charge) {
     if (volume.size()%34 != 0 || surface.size()%24 != 0)
         throw std::invalid_argument("HDivFieldEvaluator.from_curved_tet: volume/surface shape mismatch");
     if (gauss_points.empty() || gauss_points.size() != gauss_weights.size())
@@ -1153,6 +1189,7 @@ std::shared_ptr<HDivFieldEvaluator> HDivFieldEvaluator::FromCurvedTet(
     impl->options = options;
     impl->ValidateOptions();
     impl->SetImages(std::move(image_masks), std::move(image_signs));
+    impl->reference_charge = reference_charge;
     impl->gauss_points = std::move(gauss_points);
     impl->gauss_weights = std::move(gauss_weights);
     impl->curved_tets.resize(volume.size()/34);
@@ -1162,7 +1199,7 @@ std::shared_ptr<HDivFieldEvaluator> HDivFieldEvaluator::FromCurvedTet(
         for (int i = 0; i < 10; ++i) for (int k = 0; k < 3; ++k)
             source.nodes[i][k] = block[3*i+k];
         for (int i = 0; i < 4; ++i) source.coefficient[i] = block[30+i];
-        impl->atoms.push_back(MakeCurvedTetAtom(source, e));
+        impl->atoms.push_back(MakeCurvedTetAtom(source, e, reference_charge));
     }
     impl->curved_triangles.resize(surface.size()/24);
     for (std::size_t e = 0; e < impl->curved_triangles.size(); ++e) {
@@ -1171,7 +1208,7 @@ std::shared_ptr<HDivFieldEvaluator> HDivFieldEvaluator::FromCurvedTet(
         for (int i = 0; i < 6; ++i) for (int k = 0; k < 3; ++k)
             source.nodes[i][k] = block[3*i+k];
         for (int i = 0; i < 6; ++i) source.coefficient[i] = block[18+i];
-        impl->atoms.push_back(MakeCurvedTriAtom(source, e));
+        impl->atoms.push_back(MakeCurvedTriAtom(source, e, reference_charge));
     }
     impl->BuildTree();
     return std::shared_ptr<HDivFieldEvaluator>(new HDivFieldEvaluator(std::move(impl)));
@@ -1342,6 +1379,8 @@ FieldCloudSnapshot HDivFieldEvaluator::ExportCloudSnapshot() const {
 }
 
 FieldCloudSnapshot HDivFieldEvaluator::ExportSnapshot() const {
+    if (!m_impl->mapped_hosts.empty() || m_impl->reference_charge)
+        throw std::invalid_argument("This field source cannot be exported in the legacy CUDA snapshot");
     FieldCloudSnapshot packed;
     packed.theta=m_impl->options.theta;
     packed.order=m_impl->order;
@@ -1385,6 +1424,7 @@ std::size_t HDivFieldEvaluator::AutoMinWork() const { return m_impl->options.aut
 double HDivFieldEvaluator::TreeRelativeTolerance() const { return m_impl->options.tree_relative_tolerance; }
 int HDivFieldEvaluator::ProbeCount() const { return m_impl->options.probe_count; }
 const char* HDivFieldEvaluator::SourceRepresentation() const {
+    if (!m_impl->mapped_hosts.empty()) return "mapped-tensor";
     if (!m_impl->curved_tets.empty() || !m_impl->curved_triangles.empty()) return "curved-element-exact";
     if (!m_impl->tets.empty() || !m_impl->triangles.empty()
             || !m_impl->cubic_triangles.empty()) return "analytic-tet";

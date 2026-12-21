@@ -8,6 +8,7 @@
 #define RAD_HDIV_FIELD_EVALUATOR_H
 
 #include <cstddef>
+#include <functional>
 #include <stdexcept>
 #include <memory>
 #include <string>
@@ -91,6 +92,15 @@ public:
         std::vector<double> image_signs,
         const FieldEvaluatorOptions& options = {});
 
+    struct MappedTensorHost {
+        double support[2][3]{};
+        std::vector<double> xyz, strength;
+        std::function<void(const double*, const double*, double*)> field;
+    };
+    static std::shared_ptr<HDivFieldEvaluator> FromMappedTensor(
+        std::vector<MappedTensorHost> hosts, std::vector<int> image_masks,
+        std::vector<double> image_signs, const FieldEvaluatorOptions& options);
+
     // Curved P2 tetrahedra retain their geometry and BDM1/BDM2 reference-charge
     // polynomials.  Direct leaves integrate the actual element instead of a
     // permanently sampled point cloud; tree nodes use moments built once.
@@ -104,7 +114,7 @@ public:
         std::vector<double> gauss_weights,
         std::vector<int> image_masks,
         std::vector<double> image_signs,
-        const FieldEvaluatorOptions& options = {});
+        const FieldEvaluatorOptions& options = {}, bool reference_charge = false);
 
     // Attach per-image rotation angles about +z (radians), one per image mask, matching the charge Gram's
     // SetImageRotations.  Empty (the default) keeps the pure-mirror path byte-identical.  The image transform

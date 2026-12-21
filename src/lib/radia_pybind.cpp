@@ -4644,6 +4644,15 @@ PYBIND11_MODULE(_radia_pybind, m) {
              },
              py::arg("B_indptr"), py::arg("B_indices"), py::arg("B_data"), py::arg("n_face"),
              "Register the geometry/FESpace charge map once on the persistent C++ operator.")
+        .def("_configure_field_charge_map",
+             [](RadHACApKChargeGram& s, I32Array row, I32Array col, F64Array values) {
+                 const auto indptr = array_1d_view<int>(row, "indptr");
+                 const auto indices = array_1d_view<int>(col, "indices");
+                 const auto data = array_1d_view<double>(values, "data");
+                 s.ConfigureFieldChargeMap({indptr.data, indptr.data+indptr.size},
+                                           {indices.data, indices.data+indices.size},
+                                           {data.data, data.data+data.size});
+             })
         .def("configure_vector_charge_map",
              [](RadHACApKChargeGram& s, I32Array B_indptr_a, I32Array B_indices_a,
                 F64Array B_data_a, int n_face, int n_components) {
