@@ -5,6 +5,112 @@ import numpy as np
 from scipy.linalg import solve_banded
 
 
+def _aitken_weight(residual, previous, weight):
+    """Panel-wise relaxation with fallback when the fixed-point residual grows."""
+    delta = residual - previous
+    denominator = np.sum(abs(delta)**2, axis=1)
+    numerator = np.sum((previous.conj()*delta).real, axis=1)
+    ratio = np.divide(-weight*numerator, denominator, out=np.full_like(weight, .5),
+                      where=denominator > 0)
+    growing = np.sum(abs(residual)**2, axis=1) > np.sum(abs(previous)**2, axis=1)
+    return np.where(growing, .5, np.clip(ratio, .25, 1.5))
+
+
+class TemperatureCellBatch:
+    """Independent finite cells sharing a node count, packed into one band."""
+
+    def __init__(self, nodes, temperatures, cylinder, material, frequency):
+        self.nodes = nodes
+        self.cylinder = np.asarray(cylinder, dtype=bool)
+        self.material = material
+        self.temperature = (temperatures[:, 1:] + temperatures[:, :-1]) / 2
+        self.dx = np.diff(nodes, axis=1)
+        if (not np.isfinite(nodes).all()
+                or np.any(self.dx <= 64*np.finfo(float).eps*nodes[:, -1:])):
+            raise ValueError("unresolved ESIM-T depth interval")
+        material.Conductivity(temperatures)
+        self.rho = 1 / material.Conductivity(self.temperature)
+        radius = (nodes[:, 1:] + nodes[:, :-1]) / 2
+        weight = np.where(self.cylinder[:, None], radius, 1.)
+        self.conductance = self.rho * weight / self.dx
+        self.volume = self.dx * weight
+        self.omega = 2*np.pi*frequency
+        self.mu = material.Permeability(self.temperature, 0.)
+        self.active_counts = []
+        self.relative_change = 0.
+
+    def Solve(self, amplitude, tol=1e-8, max_iter=200, *, strict=True):
+        if max_iter < 1 or not 0 < tol < 1:
+            raise ValueError("invalid ESIM-T nonlinear iteration controls")
+        amplitude = np.asarray(amplitude, dtype=float)
+        if (amplitude.shape != self.cylinder.shape
+                or not np.isfinite(amplitude).all() or np.any(amplitude <= 0)):
+            raise ValueError("expected positive finite amplitudes for all ESIM-T panels")
+        active = np.arange(len(amplitude))
+        field = np.empty_like(self.nodes, dtype=complex)
+        n = self.nodes.shape[1]
+        previous = np.zeros_like(self.mu)
+        weights = np.ones(len(amplitude))
+        self.relative_change = 0.
+        for iteration in range(max_iter):
+            self.active_counts.append(len(active))
+            mu = self.mu[active]
+            conductance = self.conductance[active]
+            mass = .5j * self.omega * mu * self.volume[active]
+            diagonal = np.zeros((len(active), n), dtype=complex)
+            diagonal[:, :-1] += conductance + mass
+            diagonal[:, 1:] += conductance + mass
+            upper, lower = -conductance.copy(), -conductance.copy()
+            rhs = np.zeros_like(diagonal)
+            cylinder = self.cylinder[active]
+            diagonal[cylinder, -1] = diagonal[~cylinder, 0] = 1
+            lower[cylinder, -1] = upper[~cylinder, 0] = 0
+            rhs[cylinder, -1] = amplitude[active[cylinder]]
+            rhs[~cylinder, 0] = amplitude[active[~cylinder]]
+            scale = np.abs(diagonal)
+            diagonal /= scale
+            upper /= scale[:, :-1]
+            lower /= scale[:, 1:]
+            rhs /= scale
+            band = np.zeros((3, len(active), n), dtype=complex)
+            band[0, :, 1:] = upper
+            band[1] = diagonal
+            band[2, :, :-1] = lower
+            h = solve_banded((1, 1), band.reshape(3, -1), rhs.ravel(),
+                             check_finite=False).reshape(rhs.shape)
+            residual = diagonal*h-rhs
+            residual[:, :-1] += upper*h[:, 1:]
+            residual[:, 1:] += lower*h[:, :-1]
+            if (not np.isfinite(h).all()
+                    or np.any(np.linalg.norm(residual, axis=1) > 1e-6*amplitude[active])):
+                raise RuntimeError("ESIM-T batched algebraic residual failed")
+            field[active] = h
+            midpoint = abs((h[:, :-1] + h[:, 1:]) * .5)
+            target = self.material.Permeability(self.temperature[active], midpoint)
+            change = np.max(abs(target-mu), axis=1) / np.max(abs(mu), axis=1)
+            unfinished = change >= tol
+            if not np.any(unfinished) or iteration + 1 == max_iter:
+                self.relative_change = float(np.max(change))
+                if strict and np.any(unfinished):
+                    raise RuntimeError("ESIM-T batched nonlinear iteration limit")
+                break
+            active = active[unfinished]
+            residual = (target-mu)[unfinished]
+            if iteration:
+                weights[active] = _aitken_weight(residual, previous[active], weights[active])
+            previous[active] = residual
+            trial = mu[unfinished] + weights[active, None]*residual
+            bad = np.any(trial <= 0, axis=1)
+            weights[active[bad]] = .5
+            self.mu[active] = mu[unfinished] + weights[active, None]*residual
+        loss = .5 * self.rho * abs(np.diff(field, axis=1)/self.dx)**2
+        volume = self.volume / np.where(self.cylinder, self.nodes[:, -1], 1.)[:, None]
+        power = np.sum(loss*volume, axis=1)
+        midpoint = abs((field[:, :-1]+field[:, 1:])*.5)
+        reactive = .5*self.omega*np.sum(self.mu*midpoint**2*volume, axis=1)
+        return 2*(power+1j*reactive)/amplitude**2, power, loss
+
+
 def _add_depth_arguments(parser):
     parser.add_argument('--esim-cell-max-iter', type=int, default=200,
                         help='Bounded nonlinear iterations per ESIM depth mesh')
@@ -30,7 +136,7 @@ def DepthMesh(length, delta, count, cylinder=False):
     return length - depth[::-1] if cylinder else depth
 
 
-def _linear_cell(solver, H0, mu):
+def _linear_cell(solver, H0, mu, *, element_rho=None):
     """Conservative nonuniform control volumes, row scaled before band solve.
 
     exp(+i omega t): -rho div(grad H) + i omega mu H = 0.
@@ -47,10 +153,15 @@ def _linear_cell(solver, H0, mu):
     left = np.r_[x[0], faces]
     right = np.r_[faces, x[-1]]
     volume = (right**2-left**2)*.5 if cylinder else right-left
-    conductance = solver.rho * (faces if cylinder else 1.) / dx
+    rho = solver.rho if element_rho is None else element_rho
+    conductance = rho * (faces if cylinder else 1.) / dx
     lower = np.zeros(n-1, complex)
     upper = np.zeros(n-1, complex)
-    diagonal = 1j*solver.omega*mu*volume
+    if element_rho is None:
+        diagonal = 1j*solver.omega*mu*volume
+    else:
+        mass = .5j * solver.omega * mu * dx * (faces if cylinder else 1.)
+        diagonal = np.r_[mass, 0] + np.r_[0, mass]
     diagonal[:-1] += conductance
     diagonal[1:] += conductance
     lower[:] = -conductance
@@ -156,12 +267,16 @@ class AdaptiveDepth:
                     return fine
                 # Compare local Joule integrals on nested pairs; bulk-mark the
                 # dominant depth intervals instead of refining the inert core.
-                h = coarse['H_solution']
-                hf = fine['H_solution']
-                q = abs(np.diff(h))**2/np.diff(x)
-                qf = (abs(np.diff(hf))**2/np.diff(self.mesh_points)).reshape(-1, 2).sum(axis=1)
-                weight = (x[1:]+x[:-1])/(2*x[-1]) if getattr(self, 'geometry', '') == 'cylinder' else 1.
-                indicator = abs(qf-q)*weight
+                if 'element_power' in coarse:
+                    indicator = abs(fine['element_power'].reshape(-1, 2).sum(axis=1)
+                                    - coarse['element_power'])
+                else:
+                    h = coarse['H_solution']
+                    hf = fine['H_solution']
+                    q = abs(np.diff(h))**2/np.diff(x)
+                    qf = (abs(np.diff(hf))**2/np.diff(self.mesh_points)).reshape(-1, 2).sum(axis=1)
+                    weight = (x[1:]+x[:-1])/(2*x[-1]) if getattr(self, 'geometry', '') == 'cylinder' else 1.
+                    indicator = abs(qf-q)*weight
                 order = np.argsort(indicator)[::-1]
                 total = indicator.sum()
                 marked = order[:np.searchsorted(np.cumsum(indicator[order]), .75*total)+1] if total else order

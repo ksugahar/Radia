@@ -273,7 +273,9 @@
       "tests/feec/test_hdiv_prolate_checked_input.py"
     ],
     "src/radia/esim_depth.py": [
-      "tests/test_esim_finite_slab_regression.py"
+      "tests/test_esim_finite_slab_regression.py",
+      "tests/test_esim_temperature_depth.py",
+      "validation_test/induction_heating/test_esim_temperature_depth.py"
     ],
     "tests/fixtures/esim_slab_A25_cf77cd6e0.json": [
       "tests/test_esim_finite_slab_regression.py"
@@ -959,6 +961,7 @@
         "tests/test_hysteresis_hdf5.py",
         "tests/test_ih_axisym_ht_transfer.py",
         "tests/test_ih_axisym_sibc.py",
+        "tests/test_esim_temperature_depth.py",
         "tests/test_ih_fin_adaptive_admission.py",
         "tests/test_ih_fin_adoption_entry.py",
         "tests/test_ih_fin_peec_axisym_surrogate.py",
@@ -1093,6 +1096,7 @@
         "validation_test/induction_heating/test_esim_panel_evaluator.py",
         "tests/test_esim_adaptive_depth.py",
         "validation_test/induction_heating/test_esim_adaptive_depth_validation.py",
+        "validation_test/induction_heating/test_esim_temperature_depth.py",
         "validation_test/panels/test_strong_coupling_cli_contract.py",
         "tests/test_bem_loop_work_pairings.py",
         "tests/test_bem_loop_panel_impedance.py",

@@ -93,6 +93,73 @@ def LoadBHFile(path: str) -> List[List[float]]:
 
 
 
+class CurieScaledBH:
+    """Temperature-dependent conductivity and secant permeability.
+
+    Tables contain (temperature in Celsius, value) pairs. Conductivity
+    and the low-temperature magnetic factor clamp to the tabulated range.
+    Above the last magnetic-factor knot the material has vacuum permeability.
+    An optional temperature range limits where these laws may be evaluated.
+    """
+
+    def __init__(self, reference, conductivity, magnetic_factor, *,
+                 temperature_range=None):
+        from radia.esim_cell_problem import BHCurveInterpolator
+
+        self._conductivity = self._Table(conductivity, "conductivity")
+        self._factor = self._Table(magnetic_factor, "magnetic factor")
+        if np.any(self._conductivity[:, 1] <= 0):
+            raise ValueError("conductivity must be positive")
+        if np.any(self._factor[:, 1] < 0) or np.any(self._factor[:, 1] > 1):
+            raise ValueError("magnetic factors must lie in [0, 1]")
+        if temperature_range is not None:
+            lower, upper = map(float, temperature_range)
+            if not np.isfinite([lower, upper]).all() or lower >= upper:
+                raise ValueError("temperature_range must have finite increasing bounds")
+            temperature_range = (lower, upper)
+        self.temperature_range = temperature_range
+        self.curie_temperature = float(self._factor[-1, 0])
+        self._bh = (BHCurveInterpolator(reference.bh_curve)
+                    if reference.bh_curve is not None else None)
+        self._linear_mu = MU_0 * reference.mu_r if self._bh is None else None
+        if self._bh is None and (not np.isfinite(self._linear_mu) or self._linear_mu <= 0):
+            raise ValueError("reference permeability must be finite and positive")
+
+    @staticmethod
+    def _Table(data, name):
+        table = np.array(data, dtype=float, copy=True)
+        if (table.ndim != 2 or table.shape[1] != 2 or len(table) == 0
+                or not np.isfinite(table).all() or np.any(np.diff(table[:, 0]) <= 0)):
+            raise ValueError(f"{name} requires finite pairs at increasing temperatures")
+        return table
+
+    def _Temperature(self, temperature):
+        values = np.asarray(temperature, dtype=float)
+        if not np.isfinite(values).all():
+            raise ValueError("temperature must be finite")
+        if self.temperature_range is not None:
+            lower, upper = self.temperature_range
+            if np.any((values < lower) | (values > upper)):
+                raise ValueError("temperature is outside the material range")
+        return values
+
+    def Conductivity(self, temperature):
+        """Evaluate conductivity in S/m."""
+        return np.interp(self._Temperature(temperature), *self._conductivity.T)
+
+    def Permeability(self, temperature, field_amplitude):
+        """Evaluate the absolute secant permeability in H/m."""
+        temperatures, fields = np.broadcast_arrays(
+            self._Temperature(temperature), np.asarray(field_amplitude, dtype=float))
+        if not np.isfinite(fields).all() or np.any(fields < 0):
+            raise ValueError("field amplitude must be finite and nonnegative")
+        factor = np.interp(temperatures, *self._factor.T, right=0.0)
+        reference_mu = self._linear_mu
+        if self._bh is not None:
+            reference_mu = self._bh.PermeabilityArray(fields)
+        return MU_0 + factor * (reference_mu - MU_0)
+
+
 @dataclass
 class EMMaterial:
     """Electromagnetic material properties.

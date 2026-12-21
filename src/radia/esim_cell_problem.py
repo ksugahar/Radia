@@ -379,7 +379,8 @@ class ESIMFiniteSlabSolver(AdaptiveDepth):
 
     def __init__(self, half_thickness, bh_curve=None, sigma=None, frequency=None,
                  n_nodes=100, complex_mu=None, mu_r=None, geometry='slab', *,
-                 mesh_tol=1e-3, max_nodes=32769, max_refinements=16, cell_max_iter=200):
+                 mesh_tol=1e-3, max_nodes=32769, max_refinements=16, cell_max_iter=200,
+                 material=None):
         """
         Initialize the Finite Slab/Cylinder Cell Problem solver.
 
@@ -396,6 +397,14 @@ class ESIMFiniteSlabSolver(AdaptiveDepth):
         if not SCIPY_AVAILABLE:
             raise ImportError("Scipy is required for ESIM Cell Problem solver")
 
+        self.material = material
+        self._temperature = None
+        self._warm_mu = None
+        if material is not None:
+            if any(value is not None for value in (sigma, mu_r, bh_curve, complex_mu)):
+                raise ValueError("depth-temperature material replaces scalar material inputs")
+            sigma = float(material.Conductivity(material.curie_temperature))
+            mu_r = float(material.Permeability(material.curie_temperature, 0)) / mu_0
         if sigma is None or frequency is None:
             raise ValueError("sigma and frequency are required parameters")
 
@@ -465,6 +474,7 @@ class ESIMFiniteSlabSolver(AdaptiveDepth):
             R: new ``half_thickness`` (slab) or radius (cylinder) [m].
         """
         self.half_thickness = R
+        self._warm_mu = None
         if self.delta < float('inf') and self.delta > 0:
             self.xi = R / self.delta
         else:
@@ -494,6 +504,8 @@ class ESIMFiniteSlabSolver(AdaptiveDepth):
         """
         if R_local is not None:
             self.SetRadius(float(R_local))
+        if self.material is not None:
+            return self._solve_temperature_mesh(H0, tol, max_iter, relaxation)
         n = self.n_nodes
         z = self.mesh_points
         a = self.half_thickness
@@ -579,6 +591,102 @@ class ESIMFiniteSlabSolver(AdaptiveDepth):
 
     def _solve_linear_system(self, H0, mu_dist):
         return _linear_cell(self, H0, mu_dist)
+
+    def SolveTemperature(self, H0, temperature, *, nodes=None, tol=1e-8):
+        """Solve with T(depth in m), or nodal temperatures on an explicit mesh.
+
+        Explicit nodes use the cell coordinates (radius for a cylinder).
+        This evaluates a prescribed discretization for convergence studies.
+        A callable on the default mesh uses adaptive refinement.
+        """
+        if self.material is None:
+            raise ValueError("SolveTemperature requires a temperature-dependent material")
+        if not np.isfinite(H0) or H0 <= 0 or not 0 < tol < 1:
+            raise ValueError("expected positive finite H0 and tolerance in (0, 1)")
+        original, count = self.mesh_points, self.n_nodes
+        x = original if nodes is None else np.asarray(nodes, dtype=float)
+        if (x.ndim != 1 or len(x) < 4 or len(x) > self.max_nodes
+                or not np.isfinite(x).all() or x[0] != 0 or x[-1] != self.half_thickness
+                or np.any(np.diff(x) <= 0)):
+            raise ValueError("invalid depth-temperature mesh")
+        cylinder = self.geometry == 'cylinder'
+        if callable(temperature):
+            self._temperature = lambda r: temperature(self.half_thickness - r if cylinder else r)
+        else:
+            values = np.asarray(temperature, dtype=float)
+            if values.shape != x.shape:
+                raise ValueError("expected one temperature per mesh node")
+            self._temperature = lambda r: np.interp(r, x, values)
+        try:
+            values = self._temperature_nodes(x)
+            offset = values - self.material.curie_temperature
+            across = (offset[:-1] * offset[1:] < 0)
+            crossings = x[:-1][across] - (
+                offset[:-1][across] * np.diff(x)[across] / np.diff(offset)[across])
+            if callable(temperature) and np.any(across):
+                from scipy.optimize import brentq
+                indices = np.flatnonzero(across)
+                crossings = [brentq(
+                    lambda r: self._temperature(r) - self.material.curie_temperature,
+                    x[i], x[i + 1], xtol=4*np.spacing(x[-1])) for i in indices]
+            crossings = np.asarray(crossings, dtype=float)
+            # A supplied node may already represent the interface to working
+            # precision. Keep that node instead of forming a singular sliver.
+            index = np.clip(np.searchsorted(x, crossings), 1, len(x) - 1)
+            separation = np.minimum(crossings - x[index - 1], x[index] - crossings)
+            minimum_interval = 64 * np.finfo(float).eps * x[-1]
+            interfaces = crossings[separation > minimum_interval]
+            self.mesh_points = np.sort(np.r_[x, interfaces])
+            self.n_nodes = len(self.mesh_points)
+            if self.n_nodes > self.max_nodes:
+                raise RuntimeError("Curie interfaces exceed the ESIM depth node budget")
+            if nodes is None:
+                return self.Solve(H0, tol=tol)
+            result = self._solve_on_mesh(H0, tol=tol, max_iter=self.cell_max_iter)
+            if not result['converged']:
+                raise RuntimeError("ESIM temperature-profile iteration limit")
+            return result
+        finally:
+            self.mesh_points, self.n_nodes = original, count
+            self._temperature = None
+
+    def _temperature_nodes(self, x):
+        if self._temperature is None:
+            raise ValueError("use SolveTemperature for a depth-temperature cell")
+        values = np.broadcast_to(np.asarray(self._temperature(x), dtype=float), x.shape)
+        self.material.Conductivity(values)
+        return values
+
+    def _solve_temperature_mesh(self, H0, tol, max_iter, relaxation):
+        x = self.mesh_points
+        dx = np.diff(x)
+        midpoints = x[:-1] + .5 * dx
+        values = self._temperature_nodes(x)
+        temperature = .5 * (values[:-1] + values[1:])
+        rho = 1 / self.material.Conductivity(temperature)
+        weight = midpoints / self.half_thickness if self.geometry == 'cylinder' else 1.
+        volume = weight * dx
+        mu = self.material.Permeability(temperature, 0.)
+        if self._warm_mu is not None:
+            mu = np.interp(midpoints, *self._warm_mu)
+        for iteration in range(1, max_iter + 1):
+            H = _linear_cell(self, H0, mu, element_rho=rho)
+            field = np.abs(.5 * (H[:-1] + H[1:]))
+            target = self.material.Permeability(temperature, field)
+            change = float(np.max(np.abs(target - mu)) / np.max(np.abs(mu)))
+            if change < tol:
+                self._warm_mu = (midpoints, mu)
+                break
+            mu = (1 - relaxation) * mu + relaxation * target
+        loss = .5 * rho * np.abs(np.diff(H) / dx)**2
+        element_power = loss * volume
+        power = float(np.sum(element_power))
+        reactive = float(.5 * self.omega * np.sum(mu * field**2 * volume))
+        return dict(Z=2 * complex(power, reactive) / H0**2, P_prime=power,
+                    Q_prime=reactive, P_magnetic=0., H_solution=H,
+                    mesh_points=x, loss_density=loss, element_power=element_power,
+                    converged=change < tol,
+                    iterations=iteration, relative_change=change)
 
     def _compute_resistance_ratio(self, H, mu_dist, H0):
         """
