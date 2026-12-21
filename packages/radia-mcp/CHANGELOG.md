@@ -7,6 +7,10 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Describe control-point splines, cylindrical magnet remanence, bilinear plasticity,
+  inertia relief, electric and thermal contact resistance, acoustic pressure and
+  complex impedance, and Tafel electrode kinetics in ModelIR 1.1.0.
+
 - Describe control-point spline interpolation and cylindrical permanent magnet remanence in ModelIR 1.1.0.
 
 - Record frequency-source phase and peak or RMS current amplitudes in ModelIR, and declare HDF5 dependencies for the affected extras.

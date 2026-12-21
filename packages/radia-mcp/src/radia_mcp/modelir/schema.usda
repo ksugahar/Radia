@@ -426,6 +426,27 @@ class "BoundaryConditionAPI" (
     }
 )
 {
+    double boundary:acousticPressureAmplitude (
+        customData = { string unit = "Pa" }
+    )
+    double boundary:acousticPressurePhase (
+        customData = { string unit = "rad" }
+    )
+    double boundary:specificAcousticImpedanceImaginary (
+        customData = { string unit = "Pa s/m" }
+    )
+    token boundary:electrodeKineticsLaw (
+        allowedTokens = ["tafel_anodic", "tafel_cathodic"]
+    )
+    double boundary:electrodeExchangeCurrentDensity (
+        customData = { string unit = "A/m^2" }
+    )
+    double boundary:electrodeTafelSlope (
+        customData = { string unit = "V" }
+    )
+    double boundary:electrodeEquilibriumPotential (
+        customData = { string unit = "V" }
+    )
     token boundary:selectorStatus (
         allowedTokens = ["unresolved"]
     )
@@ -487,7 +508,7 @@ class "BoundaryConditionAPI" (
             "perfect_electric_conductor", "perfect_magnetic_conductor", "insulation",
             "symmetry", "periodic", "antiperiodic", "kelvin_open", "asymptotic_open", "absorbing", "pml",
             "fixed_displacement", "mechanical_surface_load", "convection", "port", "normal_particle_velocity",
-            "acoustic_impedance", "prescribed_normal_inlet_speed", "outlet", "slip_wall", "solid_wall",
+            "acoustic_impedance", "prescribed_acoustic_pressure", "electrode_kinetics", "prescribed_normal_inlet_speed", "outlet", "slip_wall", "solid_wall",
             "free", "edge_load", "prescribed_normal_displacement", "prescribed_rotation",
             "interface_contact", "discontinuity", "uniform_displacement", "sound_hard",
             "spring_foundation", "fan_inlet", "paired_spring", "prescribed_temperature", "surface_radiation", "prescribed_current", "no_flux", "prescribed_flux", "no_diffusion", "referenced_field_load", "inlet_outlet", "remote_displacement", "rigid_coupling"

@@ -266,9 +266,98 @@ def validate_contact_resistance(stage):
             if set(primary).intersection(secondary):
                 _fail(prim, "contact:secondarySupport", "must be disjoint from primary support")
 
+def acoustic_pressure(peak, phase, omega_t):
+    """Evaluate compression-positive instantaneous pressure."""
+    from math import cos
+
+    if not all(map(isfinite, (peak, phase, omega_t))) or peak < 0:
+        raise ValueError("acoustic pressure requires finite inputs and nonnegative peak")
+    return peak * cos(omega_t + phase)
+
+
+def acoustic_impedance_response(resistance, reactance, velocity_peak):
+    """Return exp(+i omega t) peak pressure and time-averaged outward power."""
+    if not all(map(isfinite, (resistance, reactance, abs(velocity_peak)))):
+        raise ValueError("acoustic impedance inputs must be finite")
+    pressure = complex(resistance, reactance) * velocity_peak
+    return pressure, 0.5 * (pressure * complex(velocity_peak).conjugate()).real
+
+
+def electrode_current_density(law, exchange_density, slope, overpotential):
+    """Evaluate one Tafel branch, positive into the electrolyte."""
+    from math import exp
+
+    if (not all(map(isfinite, (exchange_density, slope, overpotential)))
+            or min(exchange_density, slope) <= 0):
+        raise ValueError("Tafel inputs must be finite with positive exchange density and slope")
+    if law == "tafel_anodic":
+        return exchange_density * exp(overpotential / slope)
+    if law == "tafel_cathodic":
+        return -exchange_density * exp(-overpotential / slope)
+    raise ValueError("unknown electrode kinetics law")
+
+
+def validate_boundary_laws(stage):
+    """Validate prescribed acoustic pressure, complex impedance and electrode kinetics."""
+    prims = list(stage.Traverse())
+    studies = [prim for prim in prims if prim.HasAPI("StudyAPI")]
+    pressure = ("boundary:acousticPressureAmplitude", "boundary:acousticPressurePhase")
+    impedance = "boundary:specificAcousticImpedanceImaginary"
+    electrode = ("boundary:electrodeKineticsLaw", "boundary:electrodeExchangeCurrentDensity",
+                 "boundary:electrodeTafelSlope", "boundary:electrodeEquilibriumPotential")
+    for prim in prims:
+        kind = _value(prim, "boundary:kind")
+        for expected, names in (("prescribed_acoustic_pressure", pressure),
+                                ("acoustic_impedance", (impedance,)),
+                                ("electrode_kinetics", electrode)):
+            if kind != expected:
+                for name in names:
+                    if _value(prim, name) is not None:
+                        _fail(prim, name, f"requires boundary:kind {expected}")
+        if _value(prim, impedance) is not None:
+            _number(prim, impedance)
+            _number(prim, "boundary:specificAcousticImpedance")
+        if kind not in ("prescribed_acoustic_pressure", "electrode_kinetics"):
+            continue
+        fields = _targets(prim, "boundary:field")
+        formulation = "acoustic" if kind == "prescribed_acoustic_pressure" else "electric_currents"
+        if not fields or any(_value(stage.GetPrimAtPath(path), "field:formulation") != formulation
+                             for path in fields):
+            _fail(prim, "boundary:field", f"requires {formulation} field targets")
+        if kind == "prescribed_acoustic_pressure":
+            _number(prim, pressure[0], nonnegative=True)
+            _number(prim, pressure[1])
+            applicable = [study for study in studies if not _targets(study, "study:fields")
+                          or set(fields).intersection(_targets(study, "study:fields"))]
+            if not applicable:
+                _fail(prim, "boundary:field", "requires a frequency study")
+            for study in applicable:
+                _token(study, "study:kind", ("frequency",))
+                _token(study, "study:phasorAmplitude", ("peak", "rms"))
+        else:
+            supports = _targets(prim, "boundary:supports")
+            if not supports or any(not stage.GetPrimAtPath(path) for path in supports):
+                _fail(prim, "boundary:supports", "requires electrode surface targets")
+            law = _token(prim, electrode[0], ("tafel_anodic", "tafel_cathodic"))
+            _number(prim, electrode[1], positive=True)
+            _number(prim, electrode[2], positive=True)
+            _number(prim, electrode[3])
+            potential, current = "boundary:electricPotential", "boundary:current"
+            has_potential = _value(prim, potential) is not None
+            has_current = _value(prim, current) is not None
+            if has_potential == has_current:
+                _fail(prim, f"{potential}/{current}", "requires exactly one excitation")
+            if has_potential:
+                _number(prim, potential)
+            else:
+                value = _number(prim, current)
+                if value == 0 or (value > 0) != (law == "tafel_anodic"):
+                    _fail(prim, current, "current sign must match the Tafel branch")
+
 
 def validate_laws(stage):
     """Validate optional material laws and boundary descriptions in the stage."""
     validate_interpolation_and_magnets(stage)
     validate_structural(stage)
     validate_contact_resistance(stage)
+    validate_boundary_laws(stage)

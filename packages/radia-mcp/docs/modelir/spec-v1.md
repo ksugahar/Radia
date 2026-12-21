@@ -340,6 +340,25 @@ The specification leaves side averaging undefined. A reader needing averaged
 values for a non-equipotential or non-isothermal side must refuse the model.
 A layer of thickness t and conductivity k has areal resistance t/k.
 
+## Acoustic boundaries and electrode kinetics
+
+Prescribed acoustic pressure is total, compression-positive pressure.
+The physical waveform is P_peak cos(ωt + phase), independent of the solver
+phasor time convention. Author peak or RMS amplitude convention on every
+frequency study using that acoustic field, and convert RMS to peak for the
+waveform. For acoustic impedance, outward normal velocity gives pressure
+p = (R + iX) v_n under exp(+iωt). Conjugate the impedance under exp(−iωt).
+The imaginary part defaults to zero and positive X is mass-like. Author
+the real part when supplying an imaginary part.
+
+Electrode kinetics applies on the electrolyte's electrode surface in an
+electric currents field. With η = φ_m − φ_e − E_eq, the anodic branch is
+j = j₀ exp(η/b) and the cathodic branch is j = −j₀ exp(−η/b). Positive
+current enters the electrolyte. Divide a slope per decade by ln 10 to
+obtain b. Specify either the metal potential or the signed total current.
+Under current control, the metal potential is one unknown shared across the
+supports. A Tafel branch admits only nonzero current of the matching sign.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -429,9 +448,9 @@ above and reads the typed OpenBoundaryAPI block.
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
 | `magnet:directionLaw` | token | — | Optional | — | `uniform`, `cylindrical_components` | Direction law |
-| `magnet:directionAxisOrigin` | double3 | m | Optional | — | — | Direction axis origin |
-| `magnet:directionAxis` | double3 | 1 | Optional | — | — | Direction axis |
-| `magnet:directionCoefficients` | double3 | 1 | Optional | — | — | Direction coefficients |
+| `magnet:directionAxisOrigin` | double3 | m | Required for cylindrical_components only | — | — | Direction axis origin |
+| `magnet:directionAxis` | double3 | 1 | Required for cylindrical_components only | — | — | Direction axis |
+| `magnet:directionCoefficients` | double3 | 1 | Required for cylindrical_components only | — | — | Direction coefficients |
 | `magnet:remanentFluxDensityNorm` | double | T | Optional | — | — | Magnitude of remanent flux density |
 | `magnet:recoilRelativePermeability` | double | 1 | Optional | — | — | Relative permeability of the magnet on its recoil line |
 
@@ -518,6 +537,13 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `boundary:acousticPressureAmplitude` | double | Pa | Required for prescribed_acoustic_pressure | — | — | Acoustic pressure amplitude |
+| `boundary:acousticPressurePhase` | double | rad | Required for prescribed_acoustic_pressure | — | — | Acoustic pressure phase |
+| `boundary:specificAcousticImpedanceImaginary` | double | Pa s/m | Optional | — | — | Specific acoustic impedance imaginary |
+| `boundary:electrodeKineticsLaw` | token | — | Required for electrode_kinetics | — | `tafel_anodic`, `tafel_cathodic` | Electrode kinetics law |
+| `boundary:electrodeExchangeCurrentDensity` | double | A/m^2 | Required for electrode_kinetics | — | — | Electrode exchange current density |
+| `boundary:electrodeTafelSlope` | double | V | Required for electrode_kinetics | — | — | Electrode tafel slope |
+| `boundary:electrodeEquilibriumPotential` | double | V | Required for electrode_kinetics | — | — | Electrode equilibrium potential |
 | `boundary:selectorStatus` | token | — | Optional | — | `unresolved` | Selector status |
 | `boundary:edgeLoad` | double3 | N/m | Optional | — | — | Edge load |
 | `boundary:rotationAxis` | double3 | — | Optional | — | — | Rotation axis |
@@ -542,7 +568,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:ownerBodies` | relationship | — | Optional | — | — | Resolved geometry body prims that own this condition or its selected supports. |
 | `boundary:portNumber` | int | — | Optional | — | — | Port number |
 | `boundary:portType` | token | — | Optional | — | — | Port type |
-| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
+| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
 | `boundary:asymptoticOrder` | int | — | Required only for asymptotic_open | — | — | First-order electrostatic asymptotic open boundary. The order must be 1. |
 | `boundary:asymptoticOrigin` | double3 | m | Required only for asymptotic_open | — | — | Expansion origin in the model coordinates of the support faces. |
 | `boundary:passiveScalarFlux` | double | — | Optional | — | — | Outward scalar flux in the scalar unit times m/s. Positive values leave the field region. |
@@ -931,8 +957,8 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
-| `plastic:law` | token | — | Optional | — | `bilinear_isotropic` | Law |
-| `plastic:yieldFunction` | token | — | Optional | — | `von_mises` | Yield function |
-| `plastic:initialYieldStress` | double | Pa | Optional | — | — | Initial yield stress |
-| `plastic:isotropicHardeningModulus` | double | Pa | Optional | — | — | Isotropic hardening modulus |
-| `plastic:stressStrainMeasure` | token | — | Optional | — | `true`, `engineering` | Stress strain measure |
+| `plastic:law` | token | — | Required with PlasticMaterialAPI | — | `bilinear_isotropic` | Law |
+| `plastic:yieldFunction` | token | — | Required with PlasticMaterialAPI | — | `von_mises` | Yield function |
+| `plastic:initialYieldStress` | double | Pa | Required with PlasticMaterialAPI | — | — | Initial yield stress |
+| `plastic:isotropicHardeningModulus` | double | Pa | Required with PlasticMaterialAPI | — | — | Isotropic hardening modulus |
+| `plastic:stressStrainMeasure` | token | — | Required with PlasticMaterialAPI | — | `true`, `engineering` | Stress strain measure |

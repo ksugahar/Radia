@@ -339,3 +339,22 @@ Dividing by lumped resistance gives total current or heat rate over the pair.
 The specification leaves side averaging undefined. A reader needing averaged
 values for a non-equipotential or non-isothermal side must refuse the model.
 A layer of thickness t and conductivity k has areal resistance t/k.
+
+## Acoustic boundaries and electrode kinetics
+
+Prescribed acoustic pressure is total, compression-positive pressure.
+The physical waveform is P_peak cos(ωt + phase), independent of the solver
+phasor time convention. Author peak or RMS amplitude convention on every
+frequency study using that acoustic field, and convert RMS to peak for the
+waveform. For acoustic impedance, outward normal velocity gives pressure
+p = (R + iX) v_n under exp(+iωt). Conjugate the impedance under exp(−iωt).
+The imaginary part defaults to zero and positive X is mass-like. Author
+the real part when supplying an imaginary part.
+
+Electrode kinetics applies on the electrolyte's electrode surface in an
+electric currents field. With η = φ_m − φ_e − E_eq, the anodic branch is
+j = j₀ exp(η/b) and the cathodic branch is j = −j₀ exp(−η/b). Positive
+current enters the electrolyte. Divide a slope per decade by ln 10 to
+obtain b. Specify either the metal potential or the signed total current.
+Under current control, the metal potential is one unknown shared across the
+supports. A Tafel branch admits only nonzero current of the matching sign.
