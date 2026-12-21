@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Describe inlet-outlet pressure and optional inflow temperature and turbulence state.
+
 - Describe floating thermal boundaries with a prescribed total outward heat flow.
 
 - Describe prescribed translation and whole-machine rotational dynamics in ModelIR 1.1.

@@ -217,11 +217,47 @@ def _validate_ideal_gas(stage, prims):
             _require_fields(stage, field, "field:temperatureField", _THERMAL)
 
 
+_INFLOW_KINDS = ("prescribed_normal_inlet_speed", "fan_inlet", "inlet_outlet")
+
+
+def inlet_outlet_static_pressure(pressure, density, velocity, *, entering):
+    """Return static gauge pressure using the full velocity on inflow."""
+    return pressure - density * sum(component**2 for component in velocity) / 2 if entering else pressure
+
+
+def _validate_inflow_state(stage, prim):
+    kind = _value(prim, "boundary:kind")
+    pressure = "boundary:pressure"
+    temperature = "boundary:inflowTemperature"
+    intensity = "boundary:inletTurbulenceIntensity"
+    scales = ("boundary:inletTurbulenceMixingLength", "boundary:inletTurbulentViscosityRatio")
+    present = [name for name in (temperature, intensity, *scales) if _value(prim, name) is not None]
+    if kind != "inlet_outlet" and not present:
+        return
+    fields = _require_fields(stage, prim, "boundary:field", _FLUID)
+    if kind not in _INFLOW_KINDS:
+        _fail(prim, present[0], "requires a boundary that can admit flow")
+    if kind == "inlet_outlet" and _value(prim, pressure) is not None:
+        _attribute_number(prim, pressure)
+    for name in present:
+        _attribute_number(prim, name, positive=True)
+    if set(present).intersection((intensity, *scales)):
+        if any(_value(field, "field:flowRegime") != "turbulent" for field in fields):
+            _fail(prim, intensity, "requires turbulent fields")
+        if intensity not in present or sum(name in present for name in scales) != 1:
+            _fail(prim, intensity, "requires intensity and exactly one turbulence length or viscosity ratio")
+
+
 def validate_flow_laws(stage):
     """Validate optional wall, potential-flow and buoyancy records."""
     prims = list(stage.Traverse())
+    from .usd_io import _stage_version
+
+    version = _stage_version(stage, optional=True)
     defaults = _defaults(prims)
     for prim in prims:
+        if version is None or version >= (1, 1, 0):
+            _validate_inflow_state(stage, prim)
         _validate_flow_boundary(stage, prim, defaults)
         _validate_buoyancy(stage, prim, prims)
         if _value(prim, "field:referencePressure") is not None:

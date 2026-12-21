@@ -635,3 +635,17 @@ is for the modeled part, with no symmetry multiplier. Planar models require
 positive thickness and axisymmetric models integrate the full revolution.
 The boundary stores no heat in time studies. A floating boundary requires
 explicit supports and each is exclusive of other thermal boundaries.
+
+## Inflow state
+
+At an `inlet_outlet` boundary, the reference gauge pressure p0 is
+`boundary:pressure` in Pa, zero when omitted. Outflow has static pressure p0.
+Inflow satisfies p + ρ |V|² / 2 = p0 using the full velocity V.
+
+Inflow temperature is positive in kelvins. Turbulent inflow can specify
+positive intensity I and either positive mixing length lm in metres or
+positive turbulent viscosity ratio r = μ_t/μ. The relations are
+k = 3/2 (I U)², ε = Cμ^(3/4) k^(3/2) / lm or ε = Cμ ρ k² / (μ r),
+and ω = ε / (Cμ k), with Cμ = 0.09. The speed U is unstated.
+A reader refuses to solve where inflow requires temperature or turbulence
+state and that state is missing. Automatic mode tokens preserve source notes.

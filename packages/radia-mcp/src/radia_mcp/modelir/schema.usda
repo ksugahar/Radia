@@ -727,8 +727,12 @@ class "BoundaryConditionAPI" (
             string unit = "Pa*s/m"
         }
     )
+    double boundary:inflowTemperature (customData = { string unit = "K" })
+    double boundary:inletTurbulenceIntensity (customData = { string unit = "1" })
+    double boundary:inletTurbulenceMixingLength (customData = { string unit = "m" })
+    double boundary:inletTurbulentViscosityRatio (customData = { string unit = "1" })
     double boundary:pressure (
-        doc = "Mechanical scalar or spatialValueTable pressure p in Pa gives traction -p*n for outward unit normal n. Positive pressure acts inward."
+        doc = "Mechanical scalar or spatialValueTable pressure p in Pa gives traction -p*n for outward unit normal n. Positive mechanical pressure acts inward. On inlet_outlet, pressure is the reference pressure relative to ambient."
         customData = {
             string unit = "Pa"
         }

@@ -636,6 +636,20 @@ positive thickness and axisymmetric models integrate the full revolution.
 The boundary stores no heat in time studies. A floating boundary requires
 explicit supports and each is exclusive of other thermal boundaries.
 
+## Inflow state
+
+At an `inlet_outlet` boundary, the reference gauge pressure p0 is
+`boundary:pressure` in Pa, zero when omitted. Outflow has static pressure p0.
+Inflow satisfies p + ρ |V|² / 2 = p0 using the full velocity V.
+
+Inflow temperature is positive in kelvins. Turbulent inflow can specify
+positive intensity I and either positive mixing length lm in metres or
+positive turbulent viscosity ratio r = μ_t/μ. The relations are
+k = 3/2 (I U)², ε = Cμ^(3/4) k^(3/2) / lm or ε = Cμ ρ k² / (μ r),
+and ω = ε / (Cμ k), with Cμ = 0.09. The speed U is unstated.
+A reader refuses to solve where inflow requires temperature or turbulence
+state and that state is missing. Automatic mode tokens preserve source notes.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -937,7 +951,11 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:excitationForm` | token | — | Optional | — | `incident_wave`, `prescribed_motion` | Excitation form |
 | `boundary:normalParticleVelocity` | double | m/s | Optional | — | — | Particle velocity along the outward normal of the field region. |
 | `boundary:specificAcousticImpedance` | double | Pa*s/m | Optional | — | — | Specific acoustic impedance |
-| `boundary:pressure` | double | Pa | Optional | — | — | Mechanical scalar or spatialValueTable pressure p in Pa gives traction -p*n for outward unit normal n. Positive pressure acts inward. |
+| `boundary:inflowTemperature` | double | K | Optional | — | — | Inflow temperature |
+| `boundary:inletTurbulenceIntensity` | double | 1 | Optional | — | — | Inlet turbulence intensity |
+| `boundary:inletTurbulenceMixingLength` | double | m | Optional | — | — | Inlet turbulence mixing length |
+| `boundary:inletTurbulentViscosityRatio` | double | 1 | Optional | — | — | Inlet turbulent viscosity ratio |
+| `boundary:pressure` | double | Pa | Optional | — | — | Mechanical scalar or spatialValueTable pressure p in Pa gives traction -p*n for outward unit normal n. Positive mechanical pressure acts inward. On inlet_outlet, pressure is the reference pressure relative to ambient. |
 | `boundary:pointLoad` | double3 | N | Required for point_load | — | — | Point load |
 | `boundary:pointLoadBasis` | token | — | Required for point_load | — | `per_point`, `total` | Point load basis |
 | `boundary:stageActivation` | token[] | — | Optional | — | `active`, `zero`, `released` | Boundary state at each load stage |
