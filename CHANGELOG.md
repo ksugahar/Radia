@@ -2,7 +2,16 @@
 
 ## Unreleased
 
-- radia-gpu: add experimental opt-in FP32 HDiv-MMM touching and near tetrahedral pair products with FP64 accumulation.
+## radia-gpu 5.7.0
+
+- Build the Windows x86-64 companion for sm_75, sm_80, sm_86, sm_89, sm_90, sm_100 and sm_120, with compute_75 PTX. Requires Radia 5.7.0 and pinned CUDA 12.8 runtime packages.
+- Evaluate supported Classic magnet and rectangular current snapshots on CUDA. Prepared HDiv field evaluation supports FP64 and opt-in mixed precision, with opt-in FP32 near-field evaluation for supported affine tetrahedral multipole routes. Unsupported precision and geometry combinations raise an error.
+- Match CPU charged-boundary behavior for affine TET and HEX field evaluation. Share CPU geometry and quadrature rules for mapped HEX, curved TET and cyclic image contributions, and enforce mirror-plane charge symmetry.
+- Add resident lattice FFT charge actions, including an opt-in FP32 mode, and use resident lattice operators in HDiv Newton and adjoint solves.
+- Use shared Newton trial certification and physical cone capacity in prepared CUDA HDiv solves. Reuse assembled tangents and add bounded tile caching and parallel ACA certification.
+- Add experimental opt-in FP32 HDiv-MMM touching and near tetrahedral pair products with FP64 accumulation.
+- Improve close facing-plate mutual quadrature on the CUDA PEEC/BEM route where available. The native CUDA PEEC/BEM module is Linux-only.
+- Remove the ICCG route and use AMS naming for the H(curl) preconditioner.
 
 ## 5.7.0
 

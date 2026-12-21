@@ -119,6 +119,21 @@ def test_build_entry_rejects_unreviewed_toolchain_and_admission(tmp_path, monkey
         builder.admission(record, builder.sha(record), "a" * 40)
 
 
+def test_windows_release_requires_exact_architecture_list(tmp_path, monkeypatch):
+    spec = importlib.util.spec_from_file_location("gpu_builder", ROOT / "packages/radia-gpu/build_python_gpu.py")
+    builder = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(builder)
+    monkeypatch.setattr(builder, "capture", lambda _: "release 12.8, V12.8.61")
+    monkeypatch.setattr(builder.subprocess, "run", lambda *args, **kwargs:
+                        SimpleNamespace(stdout="MSVC 19.44.1", stderr=""))
+    host = tmp_path / "cl.exe"
+    targets = ["75", "80", "86", "89", "90", "100", "120"]
+    builder.check_toolchain(tmp_path, host, targets, True)
+    for invalid in (["80"], targets[:-1], targets + ["101"], targets[::-1]):
+        with pytest.raises(RuntimeError, match="Explicit architectures"):
+            builder.check_toolchain(tmp_path, host, invalid, True)
+
+
 def test_shared_source_closure_resolves_without_legacy_search():
     import re
     core = ROOT / "packages/radia-gpu/native"
@@ -297,6 +312,12 @@ def test_public_build_receipt_excludes_private_admission_and_commands(tmp_path, 
     monkeypatch.setattr(builder, "headers", lambda: sdk)
     monkeypatch.setattr(builder, "cpu_sdk", lambda *_: (ROOT / "src/core", {}))
     def compile_fixture(command, output, label, commands):
+        if any(str(item).startswith("-gencode=") for item in command):
+            assert [item for item in command if str(item).startswith("-gencode=")] == [
+                *(f"-gencode=arch=compute_{arch},code=sm_{arch}"
+                  for arch in ("75", "80", "86", "89", "90", "100", "120")),
+                "-gencode=arch=compute_75,code=compute_75",
+            ]
         commands.append(list(map(str, command)))
         for item in command:
             if str(item).startswith("/OUT:"):
@@ -304,7 +325,7 @@ def test_public_build_receipt_excludes_private_admission_and_commands(tmp_path, 
     monkeypatch.setattr(builder, "execute", compile_fixture)
     monkeypatch.setattr(sys, "argv", ["build_python_gpu.py", "--cuda-root", str(matlab / "sys/cuda/win64/cuda"),
                         "--matlab-root", str(matlab), "--host-compiler", str(tmp_path / "cl.exe"),
-                        "--architectures", "80", "--output", str(out), "--admission", str(admission),
+                        "--architectures", "75", "80", "86", "89", "90", "100", "120", "--output", str(out), "--admission", str(admission),
                         "--admission-sha256", builder.sha(admission), "--components",
                         "_gpu_csr", "_gpu_resident_amg", "_gpu_ams"])
     builder.main()
@@ -312,6 +333,7 @@ def test_public_build_receipt_excludes_private_admission_and_commands(tmp_path, 
     assert len(receipts) == 3
     for receipt in receipts:
         record = json.loads(receipt.read_text())
+        assert record["ptx_architectures"] == ["75"]
         assert "admission" not in record and "commands" not in record
         assert "do-not-publish" not in receipt.read_text()
         assert str(matlab) not in receipt.read_text()

@@ -35,6 +35,8 @@ spec = importlib.util.spec_from_file_location("radia_gpu_build_payload", ROOT / 
 payload = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(payload)
 COMPONENTS = payload.COMPONENTS
+WINDOWS_RELEASE_TARGETS = ("75", "80", "86", "89", "90", "100", "120")
+WINDOWS_RELEASE_PTX = "75"
 
 
 def sha(path):
@@ -69,8 +71,9 @@ def check_toolchain(cuda_root, host, architectures, windows, *, workstation_vali
                 and int(targets[0]) >= 75 and targets[0] != "100")
         if not windows or not allowed:
             raise RuntimeError("Invalid Windows workstation validation targets")
-    elif compile_only or targets != (("80",) if windows else ("100",)):
-        raise RuntimeError("Explicit architectures must be Windows sm_80 or Linux sm_100")
+    elif compile_only or targets != (WINDOWS_RELEASE_TARGETS if windows else ("100",)):
+        expected = " ".join(WINDOWS_RELEASE_TARGETS) if windows else "100"
+        raise RuntimeError(f"Explicit architectures must be {expected} for this release build")
     if windows:
         compiler = subprocess.run([str(host)], capture_output=True, text=True, encoding="utf-8", errors="replace")
         host_version = compiler.stdout + compiler.stderr
@@ -400,7 +403,7 @@ def main():
     header_hashes = {p.relative_to(include).as_posix(): sha(p) for p in (include / "pybind11").rglob("*") if p.is_file()}
     commands = []
     objects = {}
-    windows_ptx = windows and not args.workstation_validation
+    ptx_architectures = [WINDOWS_RELEASE_PTX] if windows and not args.workstation_validation else []
     for module, cpp, cu in components:
         if module not in args.components:
             continue
@@ -413,8 +416,7 @@ def main():
                              "-I" + sysconfig.get_path("include")]
         cuda_command += cuda_sdk_flags
         cuda_command += ["-gencode=arch=compute_" + arch + ",code=sm_" + arch for arch in args.architectures]
-        if windows_ptx:
-            cuda_command.append("-gencode=arch=compute_80,code=compute_80")
+        cuda_command += [f"-gencode=arch=compute_{arch},code=compute_{arch}" for arch in ptx_architectures]
         if windows:
             cuda_command += ["-Xcompiler", "/MD"]
         if module == "_hdiv_cuda":
@@ -479,7 +481,7 @@ def main():
                        cpu_sdk_source_commit=cpu_commit,
                        binary_name=binary.name, binary_sha256=sha(binary), source_hashes=source_hashes | sdk_hashes,
                        pybind_header_hashes=header_hashes, python=sys.version, platform=platform.platform(),
-                       nvcc=nvcc_version, host_compiler=host_version, architectures=args.architectures, ptx_architectures=["80"] if windows_ptx else [],
+                       nvcc=nvcc_version, host_compiler=host_version, architectures=args.architectures, ptx_architectures=ptx_architectures,
                        fault_injection=False, device_fault_injection=False, lifecycle_diagnostic=False,
                        private_receipt_sha256=sha(private_receipt), runtime_import_checked=False,
                        generated_at_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
