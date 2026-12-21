@@ -307,7 +307,7 @@ class "BoundaryConditionAPI"
     double3 boundary:spatialValueAxis
     double boundary:spatialValueMultiplier
     token boundary:convectionModel (
-        doc = "natural_plate is an empirical natural-convection law for outward heat flux with the authored plate factor and characteristic length. Version 1 does not fix its formula or its use below ambient temperature."
+        doc = "natural_plate gives the outward heat flux q = 2.51 * plateFactor * characteristicLength^(-1/4) * (T - ambientTemperature)^(5/4) for a plate in air, with q in W/m^2, length in m, temperatures in K and a dimensionless plateFactor. The constant 2.51 has the unit W/(m^1.75 K^1.25). The law is not defined below ambient temperature."
         allowedTokens = ["natural_plate"]
     )
     double boundary:plateFactor

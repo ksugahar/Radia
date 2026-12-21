@@ -301,7 +301,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:spatialValueTable` | relationship | — | Optional | — | — | USD target paths for spatial Value Table |
 | `boundary:spatialValueAxis` | double3 | — | Optional | — | — | Spatial value axis |
 | `boundary:spatialValueMultiplier` | double | — | Optional | — | — | Spatial value multiplier |
-| `boundary:convectionModel` | token | — | Optional | — | `natural_plate` | natural_plate is an empirical natural-convection law for outward heat flux with the authored plate factor and characteristic length. Version 1 does not fix its formula or its use below ambient temperature. |
+| `boundary:convectionModel` | token | — | Optional | — | `natural_plate` | natural_plate gives the outward heat flux q = 2.51 * plateFactor * characteristicLength^(-1/4) * (T - ambientTemperature)^(5/4) for a plate in air, with q in W/m^2, length in m, temperatures in K and a dimensionless plateFactor. The constant 2.51 has the unit W/(m^1.75 K^1.25). The law is not defined below ambient temperature. |
 | `boundary:plateFactor` | double | — | Optional | — | — | Plate factor |
 | `boundary:characteristicLength` | double | m | Optional | — | — | Characteristic length |
 | `boundary:normalParticleVelocityMagnitude` | double | m/s | Optional | — | — | Normal particle velocity magnitude |
