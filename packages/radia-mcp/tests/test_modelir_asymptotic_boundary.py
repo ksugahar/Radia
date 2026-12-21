@@ -89,7 +89,6 @@ def test_usd_round_trip_and_names(record, tmp_path, default):
     (1, "space:kind", "axisymmetric", "space:kind"),
     (1, "space:kind", None, "space:kind"),
     (2, "field:formulation", "thermal", "electrostatic"),
-    (2, "field:defaultBoundary", "insulation", "exclusive"),
     (3, "boundary:asymptoticOrder", 2, "asymptoticOrder"),
     (3, "boundary:asymptoticOrder", None, "asymptoticOrder"),
     (3, "boundary:asymptoticOrigin", None, "asymptoticOrigin"),
@@ -121,6 +120,29 @@ def test_reject_invalid_targets(record, relationship, targets, error):
     boundary = record[3]
     boundary.GetRelationship(relationship).SetTargets(targets)
     with pytest.raises(ValueError, match=error):
+        validate_asymptotic_boundary(boundary)
+
+
+@pytest.mark.parametrize("use_token", [True, False])
+def test_named_boundary_accepts_field_default(record, use_token):
+    stage, _, field, boundary = record
+    if use_token:
+        field.GetAttribute("field:defaultBoundary").Set("insulation")
+    else:
+        other = stage.DefinePrim("/Model/Default")
+        other.AddAppliedSchema("BoundaryConditionAPI")
+        other.GetAttribute("boundary:kind").Set("insulation")
+        other.GetRelationship("boundary:field").SetTargets([field.GetPath()])
+        field.GetRelationship("field:defaultBoundaryCondition").SetTargets([other.GetPath()])
+    validate_asymptotic_boundary(boundary)
+
+
+def test_default_target_rejects_default_token(record):
+    _, _, field, boundary = record
+    boundary.GetRelationship("boundary:supports").ClearTargets(True)
+    field.GetRelationship("field:defaultBoundaryCondition").SetTargets([boundary.GetPath()])
+    field.GetAttribute("field:defaultBoundary").Set("insulation")
+    with pytest.raises(ValueError, match="exclusive"):
         validate_asymptotic_boundary(boundary)
 
 

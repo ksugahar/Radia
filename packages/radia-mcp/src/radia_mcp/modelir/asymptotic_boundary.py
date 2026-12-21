@@ -64,10 +64,10 @@ def validate_asymptotic_boundary(prim):
     path = prim.GetPath()
     defaults = _targets(field, "field:defaultBoundaryCondition")
     is_default = path in defaults
-    if _authored(field, "field:defaultBoundary"):
-        raise ValueError("field:defaultBoundary is exclusive with asymptotic_open")
     supports = _targets(prim, "boundary:supports")
     if is_default:
+        if _authored(field, "field:defaultBoundary"):
+            raise ValueError("field:defaultBoundary is exclusive with field:defaultBoundaryCondition")
         if len(defaults) != 1 or _authored(prim, "boundary:supports"):
             raise ValueError("The default condition must be one prim and omit boundary:supports")
     elif not supports or any(not stage.GetPrimAtPath(face) for face in supports):

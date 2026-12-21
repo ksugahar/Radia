@@ -200,7 +200,9 @@ the support faces, and exactly one electrostatic field. The model space
 must specify `three_dimensional`. Author supports unless the condition is
 the field's default through `field:defaultBoundaryCondition`. Such a default
 covers the unclaimed exterior faces and requires omitting supports and the
-default token. Other boundary kinds forbid the order and origin properties.
+default token. An explicit asymptotic boundary can coexist with a default
+token or a different default condition for the unclaimed faces.
+Other boundary kinds forbid the order and origin properties.
 Explicit supports cannot overlap another condition for the same field.
 
 The origin must lie off the support faces, and `n·r` must be nonnegative
