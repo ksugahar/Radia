@@ -440,6 +440,66 @@ with TaskManager():
     ...
 ```
 
+Keep the `.vol` as the source. A pickled Netgen mesh is a disposable
+cache. Keep it local and leave it out of archives and handoffs. Loading a
+pickle executes code, so only load cache files you made. Create and load
+the cache inside `TaskManager`.
+
+Caching pays off from the second load onward. For a single load, call
+`Mesh(path)` inside `TaskManager`. With 2.06 million tetrahedra and four
+threads, a direct load took 12.0 s, a cached load about 3.9 s, and creating
+the pickle took 15.1 s.
+
+```python
+import hashlib
+import os
+import pickle
+import sys
+import tempfile
+from pathlib import Path
+
+import netgen
+import ngsolve
+from netgen.meshing import Mesh as NetgenMesh
+
+
+def load_mesh(vol, cache_dir):
+    # Use an unchanged source .vol and a private, trusted cache directory.
+    vol = Path(vol)
+    cache_dir = Path(cache_dir)
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    with vol.open("rb") as source:
+        digest = hashlib.file_digest(source, "sha256").hexdigest()[:24]
+    python_version = f"{sys.version_info.major}.{sys.version_info.minor}"
+    cache = cache_dir / f"{digest}-{netgen.__version__}-{python_version}.pickle"
+
+    with ngsolve.TaskManager():
+        try:
+            cached = cache.open("rb")
+        except FileNotFoundError:
+            pass
+        else:
+            with cached:
+                return ngsolve.Mesh(pickle.load(cached))
+
+        mesh = NetgenMesh()
+        mesh.Load(str(vol))
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=cache_dir, delete=False) as output:
+                temporary = Path(output.name)
+                pickle.dump(mesh, output, protocol=pickle.HIGHEST_PROTOCOL)
+            try:
+                os.replace(temporary, cache)
+            except PermissionError:
+                # On Windows another reader can prevent replacement.
+                pass
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+        return ngsolve.Mesh(mesh)
+```
+
 ## 4. Setting threads INSIDE the context
 
 ```python

@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Document a disposable Netgen mesh cache for repeated loads inside TaskManager.
+
 - ModelIR 1.1.0 describes default exterior field conditions and generates exterior regions from exact reference geometry using cube, directional box and sphere rules with optional planar cuts.
 
 ## [3.0.0]
