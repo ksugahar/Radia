@@ -84,7 +84,10 @@ def check_order(order, source_commit):
         record = json.loads(Path(str(binary) + ".build.json").read_text(encoding="utf-8"))
         architectures = tuple(record["architectures"])
         ptx = tuple(record["ptx_architectures"])
-        allowed = {(("75",), ()), (("80",), ("80",))} if sys.platform == "win32" else {(("100",), ())}
+        if sys.platform == "win32":
+            allowed = {(("75",), ()), (payload.WINDOWS_ARCHITECTURES, payload.WINDOWS_PTX_ARCHITECTURES)}
+        else:
+            allowed = {(("100",), ())}
         if (architectures, ptx) not in allowed:
             raise RuntimeError("Unexpected companion wheel architectures")
         payload.verify_payload(binary.name, binary.read_bytes(), record, source_commit, architectures, ptx)
