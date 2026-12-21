@@ -300,13 +300,26 @@ def SolveHeatAxisymmetric(wp_vol,
                       csv_output="",
                       _wp_mesh=None,
                       _write_solution=True, convection_map=None,
-                      _meridian_esim=None):
+                      _meridian_esim=None, _meridian_em_refresh_interval=None):
     SetupPaths()
     t0 = time.perf_counter()
 
     from ngsolve import (Mesh, H1, BilinearForm, LinearForm, GridFunction,
                           CF, ds, dx, x as r_coord,
                           TaskManager, InnerProduct, Integrate, grad)
+
+    refresh_stride = None
+    if _meridian_em_refresh_interval is not None:
+        interval, step_size = float(_meridian_em_refresh_interval), float(dt)
+        if (_meridian_esim is None or not math.isfinite(interval) or interval <= 0
+                or not math.isfinite(step_size) or step_size <= 0):
+            raise ValueError("a positive EM refresh interval requires a meridian ESIM-T solve")
+        steps = interval / step_size
+        if not math.isfinite(steps) or steps < 1 or not math.isclose(
+                steps, round(steps), rel_tol=0., abs_tol=1e-10):
+            raise ValueError("the EM refresh interval must be an integer multiple of dt")
+        refresh_stride = round(steps)
+    iterated_meridian = _meridian_esim is not None and refresh_stride is None
 
     if _wp_mesh is None and not os.path.isfile(wp_vol):
         return {"error": f"--wp-vol not found: {wp_vol}"}
@@ -448,8 +461,8 @@ def SolveHeatAxisymmetric(wp_vol,
                 wp_mesh, set(heat_flux_names), a_local)
         else:
             if q_uniform is not None or qsurf_sol or em_table or ht_sol:
-                raise ValueError("meridian ESIM supplies the entire surface heat flux")
-            gf_q = q_cf = _meridian_esim.gf
+                raise ValueError("meridian ESIM-T supplies the entire volumetric heat source")
+            gf_q, q_cf = None, CF(0.0)
             qsurf_projection = {"mode": "axisymmetric-peec-bem-esim"}
     except (ValueError, FileNotFoundError) as exc:
         return {"error": str(exc)}
@@ -519,18 +532,19 @@ def SolveHeatAxisymmetric(wp_vol,
         stepper = ih_heat_transient.NonlinearHeatStepper(
             gfT, thermal_material,
             ih_heat_transient.HeatBoundaryTerms(
-                heat_flux=heat_flux_selector,
+                heat_flux=heat_flux_selector if _meridian_esim is None else "",
                 convection=(convection_selector if float(h_conv) and resolved_convection_map is None else ""),
                 convection_map=resolved_convection_map,
                 h_conv=float(h_conv), t_ext=float(t_ext),
                 radiation=radiation_selector if float(emissivity) else "",
                 emissivity=float(emissivity)),
             weight=weight, q_source=q_cf,
+            volume_source=None if _meridian_esim is None else _meridian_esim.gf,
             reuse_constant_matrix=_meridian_esim is not None,
-            q_update=(_meridian_esim.Update if _meridian_esim is not None else
+            q_update=(_meridian_esim.Update if iterated_meridian else
                       None if coupled is None else
                       (lambda g: coupled.Update(g, coupled_T_dofs))),
-            q_converged=None if _meridian_esim is None else _meridian_esim.PowerConverged,
+            q_converged=_meridian_esim.PowerConverged if iterated_meridian else None,
             q_damping=None if coupled is None else coupled.gf_damping,
             linear_solver=linear_solver,
             newton_tol_K=float(newton_tol),
@@ -581,8 +595,11 @@ def SolveHeatAxisymmetric(wp_vol,
         wp_mesh, radiation_names, weight=weight)
     A_surf_axisym = float(heat_flux_audit["area_m2"])
     q_int = float(heat_flux_audit["heat_input_W"])
-    _log(f"Q_SURF:int q dA = {q_int:.4e} W (axisym area "
-         f"{A_surf_axisym:.4e} m^2)")
+    if _meridian_esim is None:
+        _log(f"Q_SURF:int q dA = {q_int:.4e} W (axisym area "
+             f"{A_surf_axisym:.4e} m^2)")
+    else:
+        _log(f"Q_VOLUME:int q dV = {_meridian_esim.deposited_power:.4e} W")
     Q_input_J = 0.0
     linear_true_residual_max = 0.0
     from radia.ih_heat_transient import CheckedHeatIncrement
@@ -595,6 +612,8 @@ def SolveHeatAxisymmetric(wp_vol,
         if nonlinear:
             try:
                 with TaskManager():
+                    if refresh_stride is not None and step > 1 and (step-1) % refresh_stride == 0:
+                        _meridian_esim.Update(gfT)
                     stepper.Advance(float(dt))
             except (ValueError, RuntimeError) as exc:
                 return {"error": f"t={t:.4g} s: {exc}"}
@@ -640,6 +659,9 @@ def SolveHeatAxisymmetric(wp_vol,
             coupled.Audit())
     if _meridian_esim is not None:
         qsurf_projection["meridian_esim"] = _meridian_esim.Audit()
+        if refresh_stride is not None:
+            qsurf_projection["meridian_esim"]["em_refresh_interval_s"] = float(
+                _meridian_em_refresh_interval)
 
     # Raw order>=2 H1 coefficients are not temperatures, and vertices
     # alone can miss a higher-order field extremum.
@@ -705,18 +727,22 @@ def SolveHeatAxisymmetric(wp_vol,
                 fes_qg = H1(wp_mesh, order=int(fes_order))
                 gf_qg = GridFunction(fes_qg)
                 gf_qg.vec[:] = 0
-                gf_qg.Set(q_cf, definedon=heat_flux_region)
+                quantity = "q_surf" if _meridian_esim is None else "q_volume"
+                if _meridian_esim is None:
+                    gf_qg.Set(q_cf, definedon=heat_flux_region)
+                else:
+                    gf_qg.Set(_meridian_esim.gf)
                 sol_q = os.path.join(base_dir,
-                                     f"{stem}_qsurf.sol").replace("\\", "/")
+                                     f"{stem}_{quantity}.sol").replace("\\", "/")
                 gf_qg.Save(sol_q)
                 sol_entries.append(
                     {"sol": sol_q, "fes": "H1",
                      "fes_order": int(fes_order),
                      "fes_dim": 1,
-                     "name": "q_surf", "ncomp": 1})
+                     "name": quantity, "ncomp": 1})
             except Exception as e:
                 raise RuntimeError(
-                    f"could not write the q_surf overlay: "
+                    f"could not write the heat-source overlay: "
                     f"{type(e).__name__}: {e}") from e
             ConvertNetgenVolumeMeshToGmshMesh(msh_output, vol_T, sol_entries)
             gmsh_file = msh_output
@@ -785,7 +811,7 @@ def SolveHeatAxisymmetric(wp_vol,
                                      if nonlinear else linear_true_residual_max),
         "heat_input_history_W": heat_input_history,
         "step_wall_seconds": step_wall_seconds,
-        "q_surf_int_W": q_int,
+        ("q_surf_int_W" if _meridian_esim is None else "q_volume_int_W"): q_int,
         "surface_area_m2": A_surf_axisym,
         "n_steps": n_steps,
         "dt_s": float(dt),

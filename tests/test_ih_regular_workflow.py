@@ -20,6 +20,8 @@ def test_regular_panel_and_api_default_to_meridian(monkeypatch, tmp_path, capsys
     case.write_text("{}", encoding="utf-8")
     assert calc_ih.Main([str(case)]) == 0
     assert json.loads(capsys.readouterr().out)["route_seen"] == "meridian"
+    assert calc_ih.Main([str(case), "--route", "meridian"]) == 0
+    assert json.loads(capsys.readouterr().out)["route_seen"] == "meridian"
     assert calc_ih.Main([str(case), "--route", "3d"]) == 0
     assert json.loads(capsys.readouterr().out)["route_seen"] == "3d"
 

@@ -25,6 +25,7 @@ from radia import ih_thermal
 from radia.bem_sibc_solver import (ScalarBIESIBCSolver, _project_sibc_surface_heat,
                                    ComputePhiIncidentSurfacePoisson)
 from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
+from radia.em_material import CurieScaledBH, EMMaterial
 from radia.esim_cell_problem import ESIMCellProblemSolver, RequireESIMConverged
 from radia.esim_panel_evaluator import SolvePanelESIM
 from radia.ih_axisym_esim import SolvePEECAxisymmetricESIMHeat
@@ -116,6 +117,14 @@ def compare(work, *, maxh, current, frequency, dt, steps):
     # Direct cells at off-grid points quantify interpolation separately.
     stamped = time.perf_counter()
     t_knots = np.array([0., 20., 80., 200., 400., 700.])
+    conductivity, relative_mu = material.evaluate(t_knots)
+    factor = (relative_mu - 1) * mu_0 / initial_excess_slope
+    scale = max(float(np.max(factor)), 1.)
+    reference_bh = np.column_stack((room_bh[:, 0],
+                                   mu_0 * room_bh[:, 0] + scale * excess))
+    depth_material = CurieScaledBH(
+        EMMaterial("synthetic", float(conductivity[0]), 1., reference_bh),
+        np.column_stack((t_knots, conductivity)), np.column_stack((t_knots, factor / scale)))
     h_knots = np.array([1e-2, 1., 10., 50., 150., 500., 1500., 5000.,
                         15000., 50000., 150000., 500000., 1e6])
     table = np.array([
@@ -214,7 +223,7 @@ def compare(work, *, maxh, current, frequency, dt, steps):
     heat2 = SolvePEECAxisymmetricESIMHeat(
         target, workpiece_contract=contract, source_vol=source,
         source_contract=contract, incident_real_sol=files["real"],
-        incident_imag_sol=files["imag"], cell_factory=make_cell,
+        incident_imag_sol=files["imag"], material=depth_material,
         esim_tolerance=esim_tolerance, power_tolerance=power_tolerance,
         max_esim_iterations=max_iterations, probe_point=probe,
         heat_flux_boundaries="surface", dt=dt, t_end=dt*steps, h_conv=0,

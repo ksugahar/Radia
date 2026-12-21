@@ -10,8 +10,8 @@ from radia.ih_workflow import SolveIHESIMHeat
 def Main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", type=Path, help="IH case JSON")
-    parser.add_argument("--route", choices=("3d",),
-                        help="explicit 3D route for a non-axisymmetric workpiece")
+    parser.add_argument("--route", choices=("meridian", "3d"),
+                        help="meridian ESIM-T for a solid round bar, or the 3D route")
     args = parser.parse_args(argv)
     from ngsolve import TaskManager
 

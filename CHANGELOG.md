@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add depth-temperature ESIM for induction heating of solid round bars. The axisymmetric workflow accepts a temperature-dependent electromagnetic material and deposits the calculated loss in the workpiece volume.
 - ModelIR 1.1 readers reject unknown schema and property names and transforms they cannot apply. The default prim can declare prefixes for annotations.
 
 ## radia-gpu 5.7.0

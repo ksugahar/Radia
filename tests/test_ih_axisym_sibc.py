@@ -54,14 +54,14 @@ def test_bored_meridian_requires_and_responds_to_linked_flux():
     assert dropped["power"] == 0
 
 
-@pytest.mark.parametrize("real_cell", [False, True], ids=["surrogate", "finite-slab"])
-def test_meridian_esim_heat_entry(tmp_path, real_cell):
+@pytest.mark.parametrize("refresh_interval", [None, 2.0])
+def test_meridian_esim_heat_entry(tmp_path, refresh_interval):
     from netgen.geom2d import SplineGeometry
     from netgen.occ import Axes, Cylinder, OCCGeometry, Pnt, Z
     from ngsolve import GridFunction, H1, Mesh, z
 
     from radia import ih_thermal
-    from radia.esim_cell_problem import ESIMFiniteSlabSolver
+    from radia.em_material import CurieScaledBH, EMMaterial
     from radia.ih_axisym_esim import SolvePEECAxisymmetricESIMHeat
 
     solid = Cylinder(Axes(Pnt(0, 0, 0), Z), r=0.02, h=0.04)
@@ -94,44 +94,36 @@ def test_meridian_esim_heat_entry(tmp_path, real_cell):
     contract = {"schema": "radia.vol-label-contract.v1",
                 "required": {"materials": ["workpiece"],
                              "boundaries": ["surface"]}}
-    temperatures = []
-
-    class Cell:
-        def __init__(self, temperature):
-            self.temperature = temperature
-
-        def Solve(self, field):
-            return {"converged": True,
-                    "Z": 0.002 * (1 + 1j) * (1 + 0.01 * self.temperature)
-                    * (1 + field / 100_000)}
-
-    def cell_factory(temperature, frequency):
-        assert frequency == 5000
-        temperatures.append(temperature)
-        if real_cell:
-            return ESIMFiniteSlabSolver(
-                half_thickness=0.02, sigma=5.8e7/(1 + 0.004*(temperature - 20)),
-                frequency=frequency, mu_r=1)
-        return Cell(temperature)
+    material = CurieScaledBH(EMMaterial("synthetic", 2e6, 2.0),
+                             [[20, 2e6], [1000, 1e6]], [[750, 1.0]])
 
     options = dict(
         wp_vol=target, workpiece_contract=contract,
         source_vol=source, source_contract=contract,
         incident_real_sol=files[0], incident_imag_sol=files[1],
-        heat_flux_boundaries="surface", cell_factory=cell_factory,
+        heat_flux_boundaries="surface", material=material,
         esim_tolerance=1e-4, power_tolerance=1e-4,
-        geometry_tolerance=0.0015, dt=0.1, t_end=3*0.1, h_conv=0,
+        geometry_tolerance=0.0015, dt=1.0, t_end=5.0, h_conv=0,
         linear_solver="sparsecholesky", probe_point=(0.018, 0.02),
         _write_solution=False)
-    if not real_cell:
-        with pytest.raises(RuntimeError, match="did not converge in impedance and power"):
-            SolvePEECAxisymmetricESIMHeat(**options, max_esim_iterations=1)
-    result = SolvePEECAxisymmetricESIMHeat(**options, max_esim_iterations=30)
+    with pytest.raises(RuntimeError, match="did not converge in impedance and power"):
+        SolvePEECAxisymmetricESIMHeat(**options, max_esim_iterations=1)
+    result = SolvePEECAxisymmetricESIMHeat(
+        **options, max_esim_iterations=30, em_refresh_interval=refresh_interval)
     assert result["q_source"] == "axisymmetric-peec-bem-esim"
-    assert result["n_steps"] == 3
-    assert len(result["step_wall_seconds"]) == 3
+    assert result["n_steps"] == 5
+    assert len(result["step_wall_seconds"]) == 5
     assert result["T_probe_history_C"][-1] > result["T_probe_history_C"][0]
-    assert result["q_surf_int_W"] > 0
-    assert result["q_surf_int_W"] == pytest.approx(
+    assert result["q_volume_int_W"] > 0
+    assert result["q_volume_int_W"] == pytest.approx(
         result["qsurf_projection"]["meridian_esim"]["power_W"])
-    assert max(temperatures) > min(temperatures)
+    audit = result["qsurf_projection"]["meridian_esim"]
+    assert audit["deposited_power_W"] == pytest.approx(audit["power_W"])
+    assert set(audit["cells"]) == {"planar_depth_T", "cylinder_depth_T"}
+    assert len(audit["update_work"]) == audit["updates"]
+    if refresh_interval is not None:
+        assert audit["updates"] == 3
+        assert audit["em_refresh_interval_s"] == 2.
+    for update in audit["update_work"]:
+        assert update["bem_solves"] >= 3
+        assert update["band_solves"] == len(update["active_panels_by_band_solve"])

@@ -1,8 +1,7 @@
 """Compare the meridian route on the public 25 mm copper SIBC cylinder.
 
-This is a constant-impedance crosscheck using the prescribed ring current
-from validate_sibc_reaction_power. The nonlinear surrogate is exercised
-separately by the production-entry test.
+Compare a 3D constant-impedance surface source with the finite-depth
+axisymmetric volume source under the same prescribed ring current.
 """
 
 import argparse
@@ -24,6 +23,7 @@ from radia.bem_sibc_solver import (
 )
 from radia.bem_loop_extension import VectorPotentialFromFilaments, SolveLoopExtended
 from radia.biot_savart import EvaluateSegmentMagneticFieldBatch
+from radia.em_material import CurieScaledBH, EMMaterial
 from radia.ih_axisym_esim import SolvePEECAxisymmetricESIMHeat
 from radia.panels.calc_heat import SolveHeat
 from radia.panels.calc_inductance import _save_weak_heat_fields
@@ -31,6 +31,8 @@ from radia.vol_check import LoadCheckedMesh
 
 
 def compare(work, maxh, current=1.0, bore=0.0):
+    if bore:
+        raise ValueError("ESIM-T requires a solid round bar. Use axisymmetric FEM-BEM for bored bars.")
     timing = {}
     clock = time.perf_counter()
     radius, half_height, frequency, sigma = 0.025, 0.0125, 1000, 5.8e7
@@ -115,9 +117,7 @@ def compare(work, maxh, current=1.0, bore=0.0):
         panel_impedance=False, incident_potential=psi, incident_linkage=linkage)
     timing["em_artifact_export_s"] = time.perf_counter() - clock
 
-    class ConstantCell:
-        def solve(self, field):
-            return {"converged": True, "Z": impedance}
+    material = CurieScaledBH(EMMaterial("copper", sigma, 1.), [[20, sigma]], [[1000, 1.]])
 
     common = dict(material="copper", heat_flux_boundaries="surface", h_conv=0,
                   fes_order=2, dt=0.5, t_end=5, _write_solution=False)
@@ -131,10 +131,10 @@ def compare(work, maxh, current=1.0, bore=0.0):
     heat2 = SolvePEECAxisymmetricESIMHeat(
         target, workpiece_contract=contract, source_vol=source,
         source_contract=contract, incident_real_sol=paths["real"],
-        incident_imag_sol=paths["imag"], cell_factory=lambda t, f: ConstantCell(),
+        incident_imag_sol=paths["imag"], material=material,
         incident_flux_real_sol=paths.get("flux_real"),
         incident_flux_imag_sol=paths.get("flux_imag"),
-        esim_tolerance=1e-6, power_tolerance=1e-6, max_esim_iterations=10,
+        esim_tolerance=1e-6, power_tolerance=1e-6, max_esim_iterations=30,
         probe_point=(.020, .008), **common)
     timing["combined_meridian_s"] = time.perf_counter() - clock
     audit2 = heat2["qsurf_projection"]["meridian_esim"]
@@ -142,8 +142,8 @@ def compare(work, maxh, current=1.0, bore=0.0):
                   meridian_em_updates_s=audit2["update_seconds"])
     return {"mesh_size_m": maxh, "current_A_peak": current, "bore_radius_m": bore,
             "incident_gradient_relative_residual": gradient_residual,
-            "power_3d_W": float(power), "power_meridian_W": heat2["q_surf_int_W"],
-            "relative_power_difference": heat2["q_surf_int_W"] / power - 1,
+            "power_3d_W": float(power), "power_meridian_W": heat2["q_volume_int_W"],
+            "relative_power_difference": heat2["q_volume_int_W"] / power - 1,
             "probe_rz_m": [.020, .008], "time_s": heat2["t_history_s"],
             "probe_3d_C": heat3["T_probe_history_C"],
             "probe_meridian_C": heat2["T_probe_history_C"], "wall_time_s": timing}

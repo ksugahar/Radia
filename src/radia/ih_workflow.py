@@ -1,50 +1,8 @@
 """Regular induction-heating workflow for rotating workpieces of revolution."""
 
-import json
 import time
 
 import numpy as np
-
-
-def _complex_esim_factory(path):
-    """Read the complex impedance grid produced by calc_em_table."""
-    from scipy.interpolate import RegularGridInterpolator
-
-    with np.load(path, allow_pickle=False) as table:
-        h = np.asarray(table["H_grid"], float)
-        temperature = np.asarray(table["T_grid"], float)
-        z = np.asarray(table["Zs_re"], float) + 1j*np.asarray(table["Zs_im"], float)
-        frequency = float(json.loads(str(table["meta"]))["frequency"])
-    if (h.ndim != 1 or temperature.ndim != 1 or min(len(h), len(temperature)) < 2
-            or not np.isfinite(h).all() or not np.isfinite(temperature).all()
-            or min(h) <= 0 or np.any(np.diff(h) <= 0)
-            or np.any(np.diff(temperature) <= 0)
-            or z.shape != (len(h), len(temperature)) or not np.isfinite(z).all()
-            or np.any(z.real < 0) or not np.isfinite(frequency) or frequency <= 0):
-        raise ValueError("invalid complex ESIM table")
-    lookup = RegularGridInterpolator((np.log(h), temperature), z)
-
-    class Cell:
-        def __init__(self, surface_temperature):
-            self.temperature = surface_temperature
-
-        def Solve(self, amplitude):
-            # Approaching a field node uses the first tabulated impedance.
-            z_s = lookup((np.log(max(float(amplitude), h[0])), self.temperature)).item()
-            return {"Z": z_s, "converged": True}
-
-    def EvaluateImpedance(temperatures, amplitudes, excitation_frequency):
-        if not np.isclose(excitation_frequency, frequency, rtol=1e-8, atol=0):
-            raise ValueError("ESIM table frequency differs from the coil frequency")
-        return lookup((np.log(np.maximum(amplitudes, h[0])), temperatures))
-
-    def factory(surface_temperature, excitation_frequency):
-        if not np.isclose(excitation_frequency, frequency, rtol=1e-8, atol=0):
-            raise ValueError("ESIM table frequency differs from the coil frequency")
-        return Cell(surface_temperature)
-
-    factory.EvaluateImpedance = EvaluateImpedance
-    return factory
 
 
 def _coil_arguments(case):
@@ -90,7 +48,7 @@ def _write_incident(case, surface, rz, closed):
     return (potential, args.frequency, flux, anchor), audit
 
 
-def _run_meridian(case, cell_factory):
+def _run_meridian(case, material):
     from radia import ih_thermal
     from radia.ih_axisym_esim import (_checked_mesh, _ordered_boundary,
                                      SolvePEECAxisymmetricESIMHeat)
@@ -109,13 +67,14 @@ def _run_meridian(case, cell_factory):
     except ValueError as exc:
         raise ValueError(f"{exc}. Use --route 3d for a non-axisymmetric workpiece.") from exc
 
-    factory = cell_factory
-    if factory is None and "esim_cells" in case:
-        from radia.esim_lazy_table import LazyESIMTable
+    if material is None:
+        from radia.em_material import CurieScaledBH, EMMaterial
 
-        factory = LazyESIMTable(**case["esim_cells"])
-    if factory is None:
-        factory = _complex_esim_factory(case["esim_table"])
+        if "esim_cells" in case or "esim_table" in case:
+            raise ValueError("meridian ESIM-T requires esim_material instead of a scalar ESIM table")
+        options = dict(case["esim_material"])
+        reference = EMMaterial(**options.pop("reference"))
+        material = CurieScaledBH(reference, **options)
 
     files = case.get("incident_potential_sol")
     if files is None:
@@ -132,7 +91,7 @@ def _run_meridian(case, cell_factory):
         incident_real_sol=files.get("real"), incident_imag_sol=files.get("imag"),
         incident_flux_real_sol=files.get("flux_real"),
         incident_flux_imag_sol=files.get("flux_imag"),
-        cell_factory=factory, _meridian_drive=drive, _workpiece_mesh=target,
+        material=material, _meridian_drive=drive, _workpiece_mesh=target,
         **case["esim"], **case["thermal"])
     result.update(audit)
     return result
@@ -157,21 +116,21 @@ def _run_3d(case):
                       _wp_mesh=mesh, **case["thermal"])
 
 
-def SolveIHESIMHeat(case, *, route="meridian", cell_factory=None):
+def SolveIHESIMHeat(case, *, route="meridian", material=None):
     """Run the regular PEEC–ESIM heating workflow.
 
     The case supplies checked source and workpiece meshes, the coil arguments,
-    an ESIM table or cell grid, and thermal controls. The meridian assumes circumferentially
-    averaged excitation for a rotating workpiece of revolution. Python callers
-    can supply a cell factory taking temperature in Celsius and frequency in Hz.
+    an ESIM-T material and thermal controls. The meridian uses circumferentially
+    averaged excitation for a rotating solid round bar. Python callers
+    can supply a CurieScaledBH material.
     Python callers own the NGSolve TaskManager region.
     Select ``route="3d"`` explicitly for a non-axisymmetric workpiece.
     """
     started = time.perf_counter()
     if route == "meridian":
-        result = _run_meridian(case, cell_factory)
+        result = _run_meridian(case, material)
     elif route == "3d":
-        if cell_factory is not None:
+        if material is not None:
             raise ValueError("the explicit 3D route uses the coil arguments to select ESIM")
         result = _run_3d(case)
     else:
