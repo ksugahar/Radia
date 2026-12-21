@@ -274,6 +274,12 @@ TimeFunctionAPI.function:times
 TimeFunctionAPI.function:multipliers
 TimeFunctionAPI.function:interpolation
 TimeFunctionAPI.function:extrapolation
+ContactAPI.contact:electricResistanceBasis
+ContactAPI.contact:electricArealResistance
+ContactAPI.contact:electricLumpedResistance
+ContactAPI.contact:thermalResistanceBasis
+ContactAPI.contact:thermalArealResistance
+ContactAPI.contact:thermalLumpedResistance
 ContactAPI.contact:primarySupport
 ContactAPI.contact:secondarySupport
 ContactAPI.contact:penetrationTolerance

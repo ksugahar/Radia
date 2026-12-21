@@ -329,6 +329,17 @@ covers all elastic bodies. Readers must check that the bodies form a single
 connected set. Compare stress and strain, or remove arbitrary rigid motion
 before comparing displacements.
 
+## Electric and thermal contact resistance
+
+Author one resistance basis and its matching positive value for each active
+channel, with disjoint primary and secondary supports. Positive transfer
+points from primary to secondary. The potential or temperature difference
+divided by areal resistance gives pointwise current or heat flux density.
+Dividing by lumped resistance gives total current or heat rate over the pair.
+The specification leaves side averaging undefined. A reader needing averaged
+values for a non-equipotential or non-isothermal side must refuse the model.
+A layer of thickness t and conductivity k has areal resistance t/k.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -737,6 +748,12 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `contact:electricResistanceBasis` | token | — | Optional | — | `areal`, `lumped` | Electric resistance basis |
+| `contact:electricArealResistance` | double | Ohm m^2 | Optional | — | — | Electric areal resistance |
+| `contact:electricLumpedResistance` | double | Ohm | Optional | — | — | Electric lumped resistance |
+| `contact:thermalResistanceBasis` | token | — | Optional | — | `areal`, `lumped` | Thermal resistance basis |
+| `contact:thermalArealResistance` | double | K m^2/W | Optional | — | — | Thermal areal resistance |
+| `contact:thermalLumpedResistance` | double | K/W | Optional | — | — | Thermal lumped resistance |
 | `contact:primarySupport` | relationship | — | Optional | — | — | USD target paths for primary Support |
 | `contact:secondarySupport` | relationship | — | Optional | — | — | USD target paths for secondary Support |
 | `contact:penetrationTolerance` | double | m | Optional | — | — | Penetration tolerance |

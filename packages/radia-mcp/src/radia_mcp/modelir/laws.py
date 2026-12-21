@@ -236,8 +236,39 @@ def validate_structural(stage):
                     _fail(region, "region:material", "inertia relief requires a material with density")
                 _number(material, "material:density", positive=True)
 
+def contact_transfer(primary, secondary, resistance):
+    """Return the signed areal flux or lumped transfer, according to resistance units."""
+    if not all(map(isfinite, (primary, secondary, resistance))) or resistance <= 0:
+        raise ValueError("contact transfer requires finite side values and positive finite resistance")
+    return (primary - secondary) / resistance
+
+
+def validate_contact_resistance(stage):
+    """Validate resistance bases, values and support pairs."""
+    for prim in stage.Traverse():
+        for channel in ("electric", "thermal"):
+            prefix = f"contact:{channel}"
+            basis_name = prefix + "ResistanceBasis"
+            names = {"areal": prefix + "ArealResistance", "lumped": prefix + "LumpedResistance"}
+            if all(_value(prim, name) is None for name in (basis_name, *names.values())):
+                continue
+            basis = _token(prim, basis_name, tuple(names))
+            _number(prim, names[basis], positive=True)
+            other = names["lumped" if basis == "areal" else "areal"]
+            if _value(prim, other) is not None:
+                _fail(prim, other, "incompatible with the selected resistance basis")
+            primary = _targets(prim, "contact:primarySupport")
+            secondary = _targets(prim, "contact:secondarySupport")
+            for name, paths in (("contact:primarySupport", primary),
+                                ("contact:secondarySupport", secondary)):
+                if not paths or any(not stage.GetPrimAtPath(path) for path in paths):
+                    _fail(prim, name, "requires existing support targets")
+            if set(primary).intersection(secondary):
+                _fail(prim, "contact:secondarySupport", "must be disjoint from primary support")
+
 
 def validate_laws(stage):
     """Validate optional material laws and boundary descriptions in the stage."""
     validate_interpolation_and_magnets(stage)
     validate_structural(stage)
+    validate_contact_resistance(stage)

@@ -328,3 +328,14 @@ rigid modes free. The flag defaults to false and an omitted body selection
 covers all elastic bodies. Readers must check that the bodies form a single
 connected set. Compare stress and strain, or remove arbitrary rigid motion
 before comparing displacements.
+
+## Electric and thermal contact resistance
+
+Author one resistance basis and its matching positive value for each active
+channel, with disjoint primary and secondary supports. Positive transfer
+points from primary to secondary. The potential or temperature difference
+divided by areal resistance gives pointwise current or heat flux density.
+Dividing by lumped resistance gives total current or heat rate over the pair.
+The specification leaves side averaging undefined. A reader needing averaged
+values for a non-equipotential or non-isothermal side must refuse the model.
+A layer of thickness t and conductivity k has areal resistance t/k.

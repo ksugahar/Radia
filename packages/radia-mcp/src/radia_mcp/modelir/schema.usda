@@ -988,6 +988,24 @@ class "ContactAPI" (
     }
 )
 {
+    token contact:electricResistanceBasis (
+        allowedTokens = ["areal", "lumped"]
+    )
+    double contact:electricArealResistance (
+        customData = { string unit = "Ohm m^2" }
+    )
+    double contact:electricLumpedResistance (
+        customData = { string unit = "Ohm" }
+    )
+    token contact:thermalResistanceBasis (
+        allowedTokens = ["areal", "lumped"]
+    )
+    double contact:thermalArealResistance (
+        customData = { string unit = "K m^2/W" }
+    )
+    double contact:thermalLumpedResistance (
+        customData = { string unit = "K/W" }
+    )
     rel contact:primarySupport
     rel contact:secondarySupport
     double contact:penetrationTolerance (
