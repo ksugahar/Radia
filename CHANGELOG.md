@@ -61,6 +61,7 @@
 
 
 - The CPU lattice-FFT route supports ON/OFF topology optimization. Kernel construction reuses parallel charge blocks, operator application batches FFTs and tiles the frequency products, and affine iterations reuse material tangents and skip unused tangent assembly.
+- In a diagnostic 30 × 30 × 30 full-cube CPU benchmark, lattice FFT took 179 seconds end to end versus 784 seconds for the H-matrix. The comparison missed the 10× speed target.
 - Adjoint cell removal reuses a fixed lattice operator. Linear loads use the assembled representation and field evaluation can be deferred.
 - Hysteresis offers an experimental opt-in Envelope Stop solver with batched material evaluation and a full-tangent fallback for stalled Newton steps. Hantila remains the default.
 - Dense fin-volume PEEC sweeps share setup across frequencies, check provisional radial resolution before a solve, and report losses by lattice region.
