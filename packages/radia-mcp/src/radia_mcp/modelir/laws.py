@@ -426,6 +426,7 @@ def validate_laws(stage):
     validate_boundary_laws(stage)
     _validate_total_heat(stage)
     _validate_electromagnetic_laws(stage)
+    _validate_turbulence_bh_and_point_load(stage)
     from .flow_laws import validate_flow_laws, validate_scalar_laws
 
     validate_flow_laws(stage)
@@ -521,12 +522,7 @@ def _validate_electromagnetic_laws(stage):
             for field in fields:
                 if _value(_model_space(field), "space:kind") != "three_dimensional":
                     _fail(prim, "space:kind", "point charge requires three_dimensional space")
-            supports = [_prim(stage, path) for path in _targets(prim, "boundary:supports")]
-            if not supports or any(_value(support, "support:kind") != "vertex"
-                                   or _value(support, "support:dimension") not in (None, 0)
-                                   or not _vector(_value(support, "support:centroid"))
-                                   for support in supports):
-                _fail(prim, "boundary:supports", "requires vertices with finite support:centroid")
+            _require_vertex_supports(stage, prim)
         elif _value(prim, charge) is not None:
             _fail(prim, charge, "requires boundary:kind point_charge")
         if _value(prim, "field:defaultBoundary") == "point_charge":
@@ -549,3 +545,106 @@ def _validate_electromagnetic_laws(stage):
             fields = _targets(study, "study:fields")
             if _value(study, "study:kind") == "frequency" and (not fields or prim.GetPath() in fields):
                 _token(study, "study:phasorAmplitude", ("peak", "rms"))
+
+
+_BH_END_RULES = ("vacuum_permeability", "linear_last_two_rows", "reject")
+_STRUCTURAL = (FORMULATIONS_BY_PHYSICS["elasticity"]
+               + FORMULATIONS_BY_PHYSICS["piezoelectricity"])
+
+
+def evaluate_bh_extrapolation(strengths, densities, H, extrapolation=None, *, interpolation="linear"):
+    """Return B outside the table, reflecting negative H for a curve starting at zero."""
+    if (not len(strengths) or len(strengths) != len(densities)
+            or not all(map(isfinite, (*strengths, *densities, H)))
+            or any(a >= b for a, b in zip(strengths, strengths[1:]))):
+        raise ValueError("requires finite B-H rows with increasing field strengths")
+    if H < strengths[0]:
+        if strengths[0] != 0:
+            raise ValueError("B-H behavior below the first row is unstated")
+        reflected = -H
+        if reflected > strengths[-1]:
+            return -evaluate_bh_extrapolation(strengths, densities, reflected, extrapolation)
+        if interpolation == "cubic_bspline_control_points":
+            return -evaluate_bspline_table(strengths, densities, reflected)
+        if interpolation != "linear":
+            raise ValueError("unsupported B-H interpolation")
+        return -_linear_table_value(strengths, densities, reflected)
+    if H <= strengths[-1]:
+        raise ValueError("expected H outside the table")
+    if extrapolation == "vacuum_permeability":
+        slope = 4 * pi * 1e-7
+    elif extrapolation == "linear_last_two_rows" and len(strengths) >= 2:
+        slope = (densities[-1] - densities[-2]) / (strengths[-1] - strengths[-2])
+    else:
+        raise ValueError("B-H extrapolation above the last row is unavailable")
+    return densities[-1] + slope * (H - strengths[-1])
+
+
+def _linear_table_value(xs, ys, x):
+    from bisect import bisect_right
+
+    right = min(bisect_right(xs, x), len(xs) - 1)
+    if x == xs[right]:
+        return ys[right]
+    left = right - 1
+    return ys[left] + (ys[right] - ys[left]) * (x - xs[left]) / (xs[right] - xs[left])
+
+
+def point_load_per_vertex(force, basis, vertex_count):
+    """Return the model-axis force in N applied to each supported vertex."""
+    if not _vector(force) or type(vertex_count) is not int or vertex_count < 1:
+        raise ValueError("requires a finite force vector and a positive vertex count")
+    if basis not in ("per_point", "total"):
+        raise ValueError("expected per_point or total")
+    divisor = vertex_count if basis == "total" else 1
+    return tuple(component / divisor for component in force)
+
+
+def _require_vertex_supports(stage, prim):
+    supports = [_prim(stage, path) for path in _targets(prim, "boundary:supports")]
+    if not supports or any(_value(support, "support:kind") != "vertex"
+                           or _value(support, "support:dimension") not in (None, 0)
+                           or not _vector(_value(support, "support:centroid"))
+                           for support in supports):
+        _fail(prim, "boundary:supports", "requires vertices with finite support:centroid")
+
+
+def _validate_turbulence_bh_and_point_load(stage):
+    from .usd_io import _stage_version
+
+    version = _stage_version(stage, optional=True)
+    if version is not None and version < (1, 1, 0):
+        return
+    prims = list(stage.Traverse())
+    defaults = {path for field in prims for path in _targets(field, "field:defaultBoundaryCondition")}
+    for prim in prims:
+        turbulence = "field:turbulenceModel"
+        if _value(prim, turbulence) is not None:
+            _token(prim, turbulence, ("realizable_k_epsilon", "standard_k_epsilon", "sst_k_omega"))
+            if (not prim.HasAPI("FieldAPI")
+                    or _value(prim, "field:formulation") not in FORMULATIONS_BY_PHYSICS["fluid flow"]
+                    or _value(prim, "field:flowRegime") != "turbulent"):
+                _fail(prim, turbulence, "requires a turbulent fluid field")
+        if _value(prim, "bh:extrapolation") is not None:
+            _token(prim, "bh:extrapolation", _BH_END_RULES)
+        force, basis = "boundary:pointLoad", "boundary:pointLoadBasis"
+        if _value(prim, "field:defaultBoundary") == "point_load":
+            _fail(prim, "field:defaultBoundary", "point load cannot be a default boundary")
+        if _value(prim, "boundary:kind") != "point_load":
+            if _value(prim, force) is not None or _value(prim, basis) is not None:
+                _fail(prim, force, "requires boundary:kind point_load")
+            continue
+        if not _vector(_value(prim, force)):
+            _fail(prim, force, "requires a finite force vector")
+        _token(prim, basis, ("per_point", "total"))
+        if prim.GetPath() in defaults:
+            _fail(prim, "boundary:kind", "point load cannot be a default boundary")
+        fields = _require_fields(stage, prim, "boundary:field", _STRUCTURAL)
+        _require_vertex_supports(stage, prim)
+        for field in fields:
+            space = _model_space(field)
+            kind = _value(space, "space:kind")
+            if kind == "axisymmetric":
+                _fail(prim, "space:kind", "point load is undefined in axisymmetric space")
+            if kind == "planar":
+                _number(space, "space:thickness", positive=True)

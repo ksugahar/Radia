@@ -194,7 +194,9 @@ class "BHCurveAPI" (
     token bh:interpolation (
         doc = "cubic_bspline_control_points uses rows as clamped cubic B-spline control points. cubic_spline interpolates every row."
     )
-    token bh:extrapolation
+    token bh:extrapolation (
+        allowedTokens = ["vacuum_permeability", "linear_last_two_rows", "reject"]
+    )
 }
 
 class "PermanentMagnetAPI" (
@@ -389,7 +391,7 @@ class "FieldAPI" (
         allowedTokens = ["laminar", "turbulent"]
     )
     token field:turbulenceModel (
-        allowedTokens = ["realizable_k_epsilon"]
+        allowedTokens = ["realizable_k_epsilon", "standard_k_epsilon", "sst_k_omega"]
     )
     token field:wallTreatment (
         allowedTokens = ["two_layer_wolfshtein_wall_function"]
@@ -593,7 +595,7 @@ class "BoundaryConditionAPI" (
             "acoustic_impedance", "prescribed_acoustic_pressure", "electrode_kinetics", "prescribed_normal_inlet_speed", "outlet", "slip_wall", "solid_wall",
             "free", "edge_load", "prescribed_normal_displacement", "prescribed_rotation",
             "interface_contact", "discontinuity", "uniform_displacement", "sound_hard",
-            "spring_foundation", "fan_inlet", "paired_spring", "prescribed_temperature", "surface_radiation", "prescribed_current", "no_flux", "prescribed_flux", "no_diffusion", "referenced_field_load", "inlet_outlet", "remote_displacement", "rigid_coupling", "prescribed_scalar", "prescribed_velocity_potential", "moving_wall", "rotating_wall", "point_charge"
+            "spring_foundation", "fan_inlet", "paired_spring", "prescribed_temperature", "surface_radiation", "prescribed_current", "no_flux", "prescribed_flux", "no_diffusion", "referenced_field_load", "inlet_outlet", "remote_displacement", "rigid_coupling", "prescribed_scalar", "prescribed_velocity_potential", "moving_wall", "rotating_wall", "point_charge", "point_load"
         ]
     )
     int boundary:asymptoticOrder (
@@ -730,6 +732,12 @@ class "BoundaryConditionAPI" (
         customData = {
             string unit = "Pa"
         }
+    )
+    double3 boundary:pointLoad (
+        customData = { string unit = "N" }
+    )
+    token boundary:pointLoadBasis (
+        allowedTokens = ["per_point", "total"]
     )
     rel boundary:timeFunction
     double boundary:inletNormalSpeed (

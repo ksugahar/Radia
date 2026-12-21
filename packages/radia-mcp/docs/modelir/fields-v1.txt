@@ -198,6 +198,8 @@ BoundaryConditionAPI.boundary:excitationForm
 BoundaryConditionAPI.boundary:normalParticleVelocity
 BoundaryConditionAPI.boundary:specificAcousticImpedance
 BoundaryConditionAPI.boundary:pressure
+BoundaryConditionAPI.boundary:pointLoad
+BoundaryConditionAPI.boundary:pointLoadBasis
 BoundaryConditionAPI.boundary:timeFunction
 BoundaryConditionAPI.boundary:inletNormalSpeed
 BoundaryConditionAPI.boundary:inletTurbulentKineticEnergyMode

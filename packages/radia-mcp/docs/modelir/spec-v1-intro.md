@@ -312,6 +312,13 @@ Readers must refuse regions containing the axis, where the direction is
 undefined.
 
 
+For ModelIR 1.1.0, above the last B-H row, vacuum_permeability extends
+the last point with slope μ₀ = 4π × 10⁻⁷ H/m and linear_last_two_rows
+uses the last two rows' slope. The reject rule refuses evaluation there.
+An omitted rule is unknown and the reader refuses evaluation there.
+Below the first row, a table starting at H = 0 is odd, B(−H) = −B(H).
+For other starting points the lower-end behavior is unstated.
+
 ## Bilinear plasticity and inertia relief
 
 Small-strain associative von Mises plasticity uses an additive strain split.
@@ -328,6 +335,14 @@ rigid modes free. The flag defaults to false and an omitted body selection
 covers all elastic bodies. Readers must check that the bodies form a single
 connected set. Compare stress and strain, or remove arbitrary rigid motion
 before comparing displacements.
+
+A point load acts at supported vertices of elastic or piezoelectric fields.
+Author both the force vector in model axes (N) and its basis.
+With per_point, each vertex receives the vector. With total, each vertex
+receives an equal share. Each support is a vertex with an authored centroid.
+For planar models the force acts on the whole positive authored thickness.
+Axisymmetric models and default boundaries cannot use point loads.
+Point loads are compatible with inertia relief.
 
 ## Electric and thermal contact resistance
 
@@ -395,6 +410,9 @@ time function multiplies the value. Frequency studies interpret it as an
 in-phase real amplitude with the declared peak or RMS convention.
 
 ## Flow boundaries and buoyancy
+
+The standard_k_epsilon and sst_k_omega turbulence models describe turbulent
+fluid fields. An omitted wall treatment is unknown and readers never assume one.
 
 Moving and rotating walls and buoyancy apply to `fluid` fields. A
 prescribed velocity potential on a `potential_flow` field uses

@@ -40,7 +40,7 @@ MEANINGS = {
     "bh:fieldStrengths": "H sample coordinates paired by index with flux densities",
     "bh:fluxDensities": "B samples paired by index with field strengths",
     "bh:interpolation": "Evaluation policy between tabulated samples",
-    "bh:extrapolation": "Evaluation policy beyond the tabulated range",
+    "bh:extrapolation": "Upper-end B-H evaluation policy; missing means unknown",
     "magnet:remanentFluxDensityNorm": "Magnitude of remanent flux density",
     "magnet:recoilRelativePermeability": "Relative permeability of the magnet on its recoil line",
     "source:field": "Physical field equation receiving the excitation",
@@ -80,6 +80,8 @@ PRESENCE = {
     "material:molarMass": "Required for ideal_gas",
     "material:volumetricThermalExpansionCoefficient": "Required for thermal Boussinesq term",
 
+    "boundary:pointLoad": "Required for point_load",
+    "boundary:pointLoadBasis": "Required for point_load",
     "boundary:pointCharge": "Required for point_charge",
     "field:appliedFieldQuantity": "Paired with appliedFieldValue",
     "field:appliedFieldValue": "Paired with appliedFieldQuantity",

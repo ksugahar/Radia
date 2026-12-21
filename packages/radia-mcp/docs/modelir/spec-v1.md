@@ -312,6 +312,13 @@ Readers must refuse regions containing the axis, where the direction is
 undefined.
 
 
+For ModelIR 1.1.0, above the last B-H row, vacuum_permeability extends
+the last point with slope μ₀ = 4π × 10⁻⁷ H/m and linear_last_two_rows
+uses the last two rows' slope. The reject rule refuses evaluation there.
+An omitted rule is unknown and the reader refuses evaluation there.
+Below the first row, a table starting at H = 0 is odd, B(−H) = −B(H).
+For other starting points the lower-end behavior is unstated.
+
 ## Bilinear plasticity and inertia relief
 
 Small-strain associative von Mises plasticity uses an additive strain split.
@@ -328,6 +335,14 @@ rigid modes free. The flag defaults to false and an omitted body selection
 covers all elastic bodies. Readers must check that the bodies form a single
 connected set. Compare stress and strain, or remove arbitrary rigid motion
 before comparing displacements.
+
+A point load acts at supported vertices of elastic or piezoelectric fields.
+Author both the force vector in model axes (N) and its basis.
+With per_point, each vertex receives the vector. With total, each vertex
+receives an equal share. Each support is a vertex with an authored centroid.
+For planar models the force acts on the whole positive authored thickness.
+Axisymmetric models and default boundaries cannot use point loads.
+Point loads are compatible with inertia relief.
 
 ## Electric and thermal contact resistance
 
@@ -395,6 +410,9 @@ time function multiplies the value. Frequency studies interpret it as an
 in-phase real amplitude with the declared peak or RMS convention.
 
 ## Flow boundaries and buoyancy
+
+The standard_k_epsilon and sst_k_omega turbulence models describe turbulent
+fluid fields. An omitted wall treatment is unknown and readers never assume one.
 
 Moving and rotating walls and buoyancy apply to `fluid` fields. A
 prescribed velocity potential on a `potential_flow` field uses
@@ -631,7 +649,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `bh:fieldStrengths` | double[] | A/m | Optional | — | — | H sample coordinates paired by index with flux densities |
 | `bh:fluxDensities` | double[] | T | Optional | — | — | B samples paired by index with field strengths |
 | `bh:interpolation` | token | — | Optional | — | — | Evaluation policy between tabulated samples |
-| `bh:extrapolation` | token | — | Optional | — | — | Evaluation policy beyond the tabulated range |
+| `bh:extrapolation` | token | — | Optional | — | `vacuum_permeability`, `linear_last_two_rows`, `reject` | Upper-end B-H evaluation policy; missing means unknown |
 
 ### PermanentMagnetAPI
 
@@ -716,7 +734,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `field:defaultBoundary` | token | — | Optional | — | `free`, `insulation`, `convection`, `sound_hard`, `solid_wall`, `electrically_insulating_free`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `zero_surface_charge`, `slip_wall` | Applies to exterior faces of field bodies or regions unclaimed by a BoundaryConditionAPI for this field. Exclusive with field:defaultBoundaryCondition. Perfect electric conductor sets tangential vector potential (planar A_z) to zero. Perfect magnetic conductor sets tangential H to zero. Zero surface charge sets normal D to zero. Slip wall sets normal velocity and tangential traction to zero. |
 | `field:defaultBoundaryCondition` | relationship | — | Optional, exclusive with default token | — | — | One BoundaryConditionAPI prim with kind and values and no boundary:supports. Applies to the same unclaimed exterior faces as the mutually exclusive default token. |
 | `field:flowRegime` | token | — | Optional | — | `laminar`, `turbulent` | Flow regime |
-| `field:turbulenceModel` | token | — | Optional | — | `realizable_k_epsilon` | Turbulence model |
+| `field:turbulenceModel` | token | — | Optional | — | `realizable_k_epsilon`, `standard_k_epsilon`, `sst_k_omega` | Turbulence model |
 | `field:wallTreatment` | token | — | Optional | — | `two_layer_wolfshtein_wall_function` | Wall treatment |
 | `field:formulation` | token | — | Optional | — | — | Formulation |
 | `field:regions` | relationship | — | Optional | — | — | USD target paths for regions |
@@ -798,7 +816,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:ownerBodies` | relationship | — | Optional | — | — | Resolved geometry body prims that own this condition or its selected supports. |
 | `boundary:portNumber` | int | — | Optional | — | — | Port number |
 | `boundary:portType` | token | — | Optional | — | — | Port type |
-| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_scalar`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
+| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_scalar`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge`, `point_load` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
 | `boundary:asymptoticOrder` | int | — | Required only for asymptotic_open | — | — | First-order electrostatic asymptotic open boundary. The order must be 1. |
 | `boundary:asymptoticOrigin` | double3 | m | Required only for asymptotic_open | — | — | Expansion origin in the model coordinates of the support faces. |
 | `boundary:passiveScalarFlux` | double | — | Optional | — | — | Outward scalar flux in the scalar unit times m/s. Positive values leave the field region. |
@@ -840,6 +858,8 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:normalParticleVelocity` | double | m/s | Optional | — | — | Particle velocity along the outward normal of the field region. |
 | `boundary:specificAcousticImpedance` | double | Pa*s/m | Optional | — | — | Specific acoustic impedance |
 | `boundary:pressure` | double | Pa | Optional | — | — | Mechanical scalar or spatialValueTable pressure p in Pa gives traction -p*n for outward unit normal n. Positive pressure acts inward. |
+| `boundary:pointLoad` | double3 | N | Required for point_load | — | — | Point load |
+| `boundary:pointLoadBasis` | token | — | Required for point_load | — | `per_point`, `total` | Point load basis |
 | `boundary:timeFunction` | relationship | — | Optional | — | — | USD target paths for time Function |
 | `boundary:inletNormalSpeed` | double | m/s | Optional | — | — | Inlet normal speed |
 | `boundary:inletTurbulentKineticEnergyMode` | token | — | Optional | — | `automatic` | Inlet turbulent kinetic energy mode |

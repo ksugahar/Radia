@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Describe additional turbulence models, B-H extrapolation and structural point loads in ModelIR 1.1.0.
+
 - Add a total heat power source to ModelIR.
 
 - Add ModelIR time-function, winding, circuit, rotating-machine, conductor-group,
