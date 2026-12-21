@@ -405,9 +405,17 @@ MotorAPI.motor:slidingCoupling
 MotorAPI.motor:gapLayerCount
 MotorAPI.motor:gapCutFraction
 MotorAPI.motor:gapNodePitch
+MotorAPI.motor:motion
+MotorAPI.motor:rotationAxis
 MotorAPI.motor:inertia
+MotorAPI.motor:loadInertia
 MotorAPI.motor:loadTorque
 MotorAPI.motor:coulombFriction
+MotorAPI.motor:viscousFriction
+MotorAPI.motor:quadraticLoad
+MotorAPI.motor:initialAngularVelocity
+MotorAPI.motor:movingRegions
+MotorAPI.motor:translationVelocity
 MotorAPI.motor:cageEndRingResistance
 MotorAPI.motor:cageEndRingInductance
 MotorAPI.motor:sectorAngle

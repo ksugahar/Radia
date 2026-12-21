@@ -397,3 +397,33 @@ def test_geometry_binding_accepts_optional_artifact_pair(machine):
         validate_laws(stage)
     binding.GetAttribute("geometry:meshSha256").Set("a" * 64)
     validate_laws(stage)
+
+def test_motor_sector_acceleration():
+    from radia_mcp.modelir.machine_laws import motor_angular_acceleration, motor_load_torque
+
+    load = dict(coulomb_friction=5e-6, viscous_friction=2e-4, quadratic_load=1.1179779403e-4)
+    assert motor_load_torque(100, **load) == pytest.approx(1.13798294)
+    assert motor_angular_acceleration(
+        100, .6, inertia=6.269e-4, load_inertia=.003, sector_angle=pi, **load
+    ) == pytest.approx(17.0991921)
+    with pytest.raises(ValueError, match="nonpositive"):
+        motor_load_torque(0, **load)
+
+
+def test_motor_motion_roundtrip_and_legacy(machine):
+    stage, make = machine
+    motor = make("Motor", "Motor", motor_motion="equation_of_motion", motor_inertia=1.,
+                 motor_initialAngularVelocity=0., motor_rotationAxis=(0., 0., 1.))
+    moving = make("Moving", "Region")
+    slider = make("Slider", "Motor", motor_translationVelocity=(1., 0., 0.))
+    slider.GetRelationship("motor:movingRegions").SetTargets([moving.GetPath()])
+    layer = Sdf.Layer.CreateAnonymous(".usda")
+    assert layer.ImportFromString(stage.GetRootLayer().ExportToString())
+    reopened = Usd.Stage.Open(layer)
+    require_known_names(reopened)
+    validate_laws(reopened)
+    motor.GetAttribute("motor:motion").Clear()
+    with pytest.raises(ValueError, match="requires motor:motion"):
+        validate_laws(stage)
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.0.0")
+    validate_laws(stage)

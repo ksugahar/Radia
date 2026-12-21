@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Describe prescribed translation and whole-machine rotational dynamics in ModelIR 1.1.
+
 - Describe additional turbulence models, B-H extrapolation, structural point loads and
   load stages, and temperature-dependent film coefficients in ModelIR 1.1.0.
 

@@ -602,6 +602,30 @@ generated cut boundary sets are disjoint. The reader verifies that every
 outer face or edge belongs to one set by checking the mesh. Sliding pairs
 continue to use the motor's sliding-boundary relationship.
 
+## Machine motion
+
+Prescribed rotation uses `frame:angularVelocity` on the rotating regions.
+For `equation_of_motion`, the required unit `motor:rotationAxis` defines positive
+speed and torque by the right-hand rule. The required initial speed is in rad/s.
+The drawn geometry is the configuration at time zero.
+
+The whole-machine balance is (J + J_L) dω/dt = N T_em − T_load(ω).
+J is positive and J_L is optional and nonnegative, both in kg*m^2.
+Readers multiply the torque T_em of the modeled part by N = 2π / sectorAngle,
+or by one when no sector angle is given. Source data may leave unstated which
+torque was already scaled.
+
+For positive ω, T_load = table(ω) + C + b ω + q ω². The optional table
+maps angular speed in rad/s to torque in N*m. C, b and q are nonnegative
+and have units N*m, N*m*s/rad and N*m*s^2/rad^2, respectively.
+At nonpositive ω, the directions of the Coulomb and quadratic terms are
+unstated. The reference law therefore requires both coefficients to be zero
+at those speeds.
+
+Translation moves the drawn regions by v t, with a nonzero velocity v in
+model axes in m/s. Translation and rotation are mutually exclusive. Sliding
+boundaries are ordered with the moving surface first.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -1206,9 +1230,17 @@ above and reads the typed OpenBoundaryAPI block.
 | `motor:gapLayerCount` | int | — | Optional | — | — | Gap layer count |
 | `motor:gapCutFraction` | double | — | Optional | — | — | Gap cut fraction |
 | `motor:gapNodePitch` | double | rad | Optional | — | — | Mechanical angle between adjacent nodes on the sliding circle, for a uniform pitch. |
-| `motor:inertia` | double | — | Optional | — | — | Inertia |
-| `motor:loadTorque` | relationship | — | Optional | — | — | USD target paths for load Torque |
-| `motor:coulombFriction` | double | — | Optional | — | — | Coulomb friction |
+| `motor:motion` | token | — | Optional | — | `prescribed`, `equation_of_motion` | Motion |
+| `motor:rotationAxis` | double3 | — | Optional | — | — | Rotation axis |
+| `motor:inertia` | double | kg*m^2 | Optional | — | — | Inertia |
+| `motor:loadInertia` | double | kg*m^2 | Optional | — | — | Load inertia |
+| `motor:loadTorque` | relationship | — | Optional | — | — | Whole-machine load torque table from angular speed in rad/s to torque in N*m |
+| `motor:coulombFriction` | double | N*m | Optional | — | — | Coulomb friction |
+| `motor:viscousFriction` | double | N*m*s/rad | Optional | — | — | Viscous friction |
+| `motor:quadraticLoad` | double | N*m*s^2/rad^2 | Optional | — | — | Quadratic load |
+| `motor:initialAngularVelocity` | double | rad/s | Optional | — | — | Initial angular velocity |
+| `motor:movingRegions` | relationship | — | Optional | — | — | USD target paths for moving Regions |
+| `motor:translationVelocity` | double3 | m/s | Optional | — | — | Translation velocity |
 | `motor:cageEndRingResistance` | double | — | Optional | — | — | Cage end ring resistance |
 | `motor:cageEndRingInductance` | double | — | Optional | — | — | Cage end ring inductance |
 | `motor:sectorAngle` | double | rad | Optional | — | — | Sector angle |

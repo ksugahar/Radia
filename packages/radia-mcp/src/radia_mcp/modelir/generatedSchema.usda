@@ -1240,9 +1240,17 @@ class "MotorAPI" (
         doc = "Mechanical angle between adjacent nodes on the sliding circle, for a uniform pitch."
         customData = { string unit = "rad" }
     )
-    double motor:inertia
-    rel motor:loadTorque
-    double motor:coulombFriction
+    token motor:motion (allowedTokens = ["prescribed", "equation_of_motion"])
+    double3 motor:rotationAxis
+    double motor:inertia (customData = { string unit = "kg*m^2" })
+    double motor:loadInertia (customData = { string unit = "kg*m^2" })
+    rel motor:loadTorque (doc = "Whole-machine load torque table from angular speed in rad/s to torque in N*m")
+    double motor:coulombFriction (customData = { string unit = "N*m" })
+    double motor:viscousFriction (customData = { string unit = "N*m*s/rad" })
+    double motor:quadraticLoad (customData = { string unit = "N*m*s^2/rad^2" })
+    double motor:initialAngularVelocity (customData = { string unit = "rad/s" })
+    rel motor:movingRegions
+    double3 motor:translationVelocity (customData = { string unit = "m/s" })
     double motor:cageEndRingResistance
     double motor:cageEndRingInductance
     double motor:sectorAngle (customData = { string unit = "rad" })

@@ -172,7 +172,9 @@ def _validate_rotor_angle(prim, space, frames):
     rotating = set(_targets(prim, "motor:rotatingRegions"))
     axes = [axis for frame in frames if rotating.intersection(_targets(frame, "frame:regions"))
             if (axis := _value(frame, "frame:angularVelocity")) is not None and hypot(*axis) > 0]
-    axis = axes[0] if axes else _value(space, "space:planeNormal")
+    axis = _value(prim, "motor:rotationAxis") if _value(prim, "motor:motion") == "equation_of_motion" else (
+        axes[0] if axes else _value(space, "space:planeNormal")
+    )
     if not _vector(axis) or hypot(*axis) == 0:
         _fail(prim, names[2], "requires a rotation direction")
     direction = Gf.Vec3d(*axis) / hypot(*axis)
@@ -184,6 +186,69 @@ def _validate_rotor_angle(prim, space, frames):
     drawn = atan2(Gf.Dot(direction, Gf.Cross(stator, rotor)), Gf.Dot(stator, rotor))
     if abs(remainder(angle - drawn, 2 * pi)) > 1e-6:
         _fail(prim, names[2], "does not match the drawn rotor angle")
+
+
+def motor_load_torque(omega, *, table=None, coulomb_friction=0,
+                      viscous_friction=0, quadratic_load=0):
+    """Evaluate whole-machine resisting torque, with an optional table callable."""
+    if omega <= 0 and (coulomb_friction or quadratic_load):
+        raise ValueError("Coulomb friction and quadratic load are undefined at nonpositive speed")
+    tabulated = 0 if table is None else table(omega)
+    return tabulated + coulomb_friction + viscous_friction * omega + quadratic_load * omega**2
+
+
+def motor_angular_acceleration(omega, electromagnetic_torque, *, inertia,
+                               load_inertia=0, sector_angle=None, **load):
+    """Use modeled electromagnetic torque and whole-machine inertia and load."""
+    sectors = 1 if sector_angle is None else 2 * pi / sector_angle
+    return (sectors * electromagnetic_torque - motor_load_torque(omega, **load)) / (inertia + load_inertia)
+
+
+def _validate_motor_motion(stage, prim, frames):
+    motion = _value(prim, "motor:motion")
+    if motion is not None:
+        _token(prim, "motor:motion", ("prescribed", "equation_of_motion"))
+    coefficients = ("motor:loadInertia", "motor:coulombFriction",
+                    "motor:viscousFriction", "motor:quadraticLoad")
+    dynamics = ("motor:inertia", "motor:initialAngularVelocity", *coefficients)
+    torque = _targets(prim, "motor:loadTorque")
+    moving = _targets(prim, "motor:movingRegions")
+    velocity = _value(prim, "motor:translationVelocity")
+    if moving or velocity is not None:
+        if not moving or not _vector(velocity) or hypot(*velocity) == 0:
+            _fail(prim, "motor:translationVelocity", "requires moving regions and a nonzero finite velocity")
+        _forbid(prim, ("motor:motion", "motor:rotationAxis", "motor:slidingRadii", *dynamics))
+        if torque or _targets(prim, "motor:rotatingRegions"):
+            _fail(prim, "motor:movingRegions", "translation forbids rotating regions and load torque")
+        motion_regions = moving
+    elif motion == "equation_of_motion":
+        _attribute_number(prim, "motor:inertia", positive=True)
+        _attribute_number(prim, "motor:initialAngularVelocity")
+        if not _vector(_value(prim, "motor:rotationAxis"), unit=True):
+            _fail(prim, "motor:rotationAxis", "requires a unit vector")
+        for name in coefficients:
+            if _value(prim, name) is not None:
+                _attribute_number(prim, name, nonnegative=True)
+        if torque:
+            table = stage.GetPrimAtPath(torque[0]) if torque[0].IsPrimPath() else None
+            if (len(torque) != 1 or not table or "PropertyTableAPI" not in table.GetAppliedSchemas()
+                    or _value(table, "table:independentQuantity") != "angular_speed"
+                    or _value(table, "table:independentUnit") != "rad/s"
+                    or _value(table, "table:dependentUnit") != "N*m"):
+                _fail(prim, "motor:loadTorque", "requires one angular_speed PropertyTableAPI from rad/s to N*m")
+        motion_regions = _targets(prim, "motor:rotatingRegions")
+    else:
+        for name in dynamics:
+            if _value(prim, name) is not None:
+                _fail(prim, name, "requires motor:motion = equation_of_motion")
+        if torque:
+            _fail(prim, "motor:loadTorque", "requires motor:motion = equation_of_motion")
+        return
+    for frame in frames:
+        if set(motion_regions).intersection(_targets(frame, "frame:regions")) and (
+            _value(frame, "frame:angularVelocity") is not None
+        ):
+            _fail(frame, "frame:angularVelocity", "forbidden on regions with translation or equation of motion")
 
 
 def _validate_motor(stage, prim, space, frames):
@@ -203,10 +268,11 @@ def _validate_motor(stage, prim, space, frames):
         drawn = _value(winding, "winding:drawnGroupCount")
         if counts is not None and (1 if drawn is None else drawn) * sectors != counts[0] * counts[1]:
             _fail(prim, "motor:windings", f"{path} drawn groups times sectors must match series times parallel")
+    _validate_motor_motion(stage, prim, frames)
     _validate_rotor_angle(prim, space, frames)
     sides = _targets(prim, "motor:slidingBoundaries")
     if sides and len(sides) != 2:
-        _fail(prim, "motor:slidingBoundaries", "requires rotating and stationary sides in order")
+        _fail(prim, "motor:slidingBoundaries", "requires moving and stationary sides in order")
     radii = _value(prim, "motor:slidingRadii")
     single = ("linear_interpolation", "matching_nodes")
     band = ("air_gap_element", "deformable_meshed_band")

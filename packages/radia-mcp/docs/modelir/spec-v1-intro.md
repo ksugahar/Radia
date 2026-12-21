@@ -601,3 +601,27 @@ format, whatever the source of the file. Contact, periodic, outer and
 generated cut boundary sets are disjoint. The reader verifies that every
 outer face or edge belongs to one set by checking the mesh. Sliding pairs
 continue to use the motor's sliding-boundary relationship.
+
+## Machine motion
+
+Prescribed rotation uses `frame:angularVelocity` on the rotating regions.
+For `equation_of_motion`, the required unit `motor:rotationAxis` defines positive
+speed and torque by the right-hand rule. The required initial speed is in rad/s.
+The drawn geometry is the configuration at time zero.
+
+The whole-machine balance is (J + J_L) dω/dt = N T_em − T_load(ω).
+J is positive and J_L is optional and nonnegative, both in kg*m^2.
+Readers multiply the torque T_em of the modeled part by N = 2π / sectorAngle,
+or by one when no sector angle is given. Source data may leave unstated which
+torque was already scaled.
+
+For positive ω, T_load = table(ω) + C + b ω + q ω². The optional table
+maps angular speed in rad/s to torque in N*m. C, b and q are nonnegative
+and have units N*m, N*m*s/rad and N*m*s^2/rad^2, respectively.
+At nonpositive ω, the directions of the Coulomb and quadratic terms are
+unstated. The reference law therefore requires both coefficients to be zero
+at those speeds.
+
+Translation moves the drawn regions by v t, with a nonzero velocity v in
+model axes in m/s. Translation and rotation are mutually exclusive. Sliding
+boundaries are ordered with the moving surface first.
