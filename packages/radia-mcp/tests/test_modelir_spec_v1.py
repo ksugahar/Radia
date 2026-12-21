@@ -42,10 +42,8 @@ def test_analytic_conformance(case):
     import json
     import math
 
-    radia = pytest.importorskip("radia")
-    from radia_mcp.modelir.solve import SolveModelIR, _arc_supports_exact_geometry
-    if not _arc_supports_exact_geometry(getattr(radia, "ArcCurrent", None)):
-        pytest.skip("radia:environment:unavailable (ArcCurrent lacks Perturb)")
+    pytest.importorskip("radia")
+    from radia_mcp.modelir.solve import SolveModelIR
 
     root = PACKAGE / "docs/modelir/conformance"
     expected = json.loads((root / f"{case}.json").read_text(encoding="utf-8"))

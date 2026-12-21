@@ -108,16 +108,14 @@ def _coil_objects(source):
                        0.5 * current * weights, strict=True)
     else:
         raise ValueError(f"Unsupported coil geometry: {kind}")
-    if not _arc_supports_exact_geometry(ArcCurrent):
-        raise ModelIREnvironmentUnavailable(
-            "Exact circular coils require a Radia release after 5.6.0 with ArcCurrent's Perturb keyword."
-        )
+    # Remove the fallback once the dependency floor reaches Radia 5.7.0.
+    arc_options = {"Perturb": False} if _arc_supports_exact_geometry(ArcCurrent) else {}
     for offset, ampere_turns in stations:
         # Preserve the annulus geometry without changing Radia's process defaults.
         coil = ArcCurrent(
             [0, 0, 0], [radius - width / 2, radius + width / 2],
             [0, math.tau], height, 40, "man", "z", ampere_turns / (width * height),
-            Perturb=False,
+            **arc_options,
         )
         transform = Translation((np.asarray(center) + offset * axis).tolist())
         if angle:
@@ -293,6 +291,15 @@ def _solve_modelir(path, out_path, handles):
             "wall_time_s": perf_counter() - start,
         },
     }
+    if route in {"biot_savart", "kelvin_linear", "nonlinear_bh"} and any(
+        source.geometry.get("kind") in {"circular_loop", "finite_solenoid"}
+        for source in model.sources
+    ):
+        from radia import ArcCurrent
+
+        result["provenance"]["arc_geometry"] = (
+            "exact" if _arc_supports_exact_geometry(ArcCurrent) else "perturbed"
+        )
     if hdiv_demag is not None:
         result["hdiv_demag"] = hdiv_demag
         result["provenance"]["iterations"] = hdiv_demag["iterations"]

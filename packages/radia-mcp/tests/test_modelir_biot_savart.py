@@ -12,13 +12,6 @@ from radia_mcp.modelir.solve import SolveModelIR, _arc_supports_exact_geometry
 from radia_mcp.modelir.usd_io import write_model
 
 
-@pytest.fixture
-def exact_arcs():
-    if not _arc_supports_exact_geometry(getattr(radia, "ArcCurrent", None)):
-        pytest.skip("radia:environment:unavailable (ArcCurrent lacks Perturb)")
-
-
-@pytest.mark.usefixtures("exact_arcs")
 @pytest.mark.parametrize("kind", ["circular_loop", "finite_solenoid"])
 def test_on_axis_field(tmp_path, kind):
     radius = 0.1
@@ -55,7 +48,6 @@ def test_on_axis_field(tmp_path, kind):
     assert out.is_file()
 
 
-@pytest.mark.usefixtures("exact_arcs")
 @pytest.mark.parametrize("kind", ["circular_loop", "finite_solenoid"])
 def test_coil_frames_rotate_field_and_round_trip(tmp_path, kind):
     import numpy as np
@@ -92,7 +84,6 @@ def test_coil_frames_rotate_field_and_round_trip(tmp_path, kind):
         field({**geometry, "radial_reference": [0, 0, 1]}, points)
 
 
-@pytest.mark.usefixtures("exact_arcs")
 def test_exact_loop_field_against_elliptic_integrals(tmp_path):
     import numpy as np
     from scipy.special import ellipe, ellipk
@@ -108,7 +99,11 @@ def test_exact_loop_field_against_elliptic_integrals(tmp_path):
     )
     path = tmp_path / "loop.usda"
     write_model(path, model)
-    actual = SolveModelIR(path)["fields"][0]["B"]
+    result = SolveModelIR(path)
+    expected_geometry = "exact" if _arc_supports_exact_geometry(radia.ArcCurrent) else "perturbed"
+    assert result["provenance"]["arc_geometry"] == expected_geometry
+    limit = 1e-9 if expected_geometry == "exact" else 1e-6
+    actual = result["fields"][0]["B"]
 
     # Average the exact filament field over the rectangular conductor section.
     nodes, weights = np.polynomial.legendre.leggauss(32)
@@ -126,14 +121,18 @@ def test_exact_loop_field_against_elliptic_integrals(tmp_path):
         expected = filaments @ (weights / 2) @ (weights / 2)
         error = np.linalg.norm(field - expected) / np.linalg.norm(expected)
         print(f"r={r}, z={z}: relative field error={error:.6g}")
-        assert error <= 1e-9
+        assert error <= limit
 
 
-def test_exact_loop_reports_old_radia_as_unavailable(tmp_path, monkeypatch):
+def test_old_arc_constructor_reports_perturbed(tmp_path, monkeypatch):
     from radia_mcp.modelir.entry import modelir_solve
 
+    original = radia.ArcCurrent
+    calls = []
+
     def old_arc(center, radii, phi, height, segments, mode, axis, density):
-        pytest.fail("The unavailable constructor must not be called")
+        calls.append(density)
+        return original(center, radii, phi, height, segments, mode, axis, density)
 
     monkeypatch.setattr(radia, "ArcCurrent", old_arc)
     path = tmp_path / "loop.usda"
@@ -143,7 +142,6 @@ def test_exact_loop_reports_old_radia_as_unavailable(tmp_path, monkeypatch):
     )])
     write_model(path, model)
     result = modelir_solve(str(path))
-    assert result.is_error
-    message = result.content[0].text
-    assert message.startswith("radia:environment:unavailable ")
-    assert "after 5.6.0" in message and "Perturb" in message
+    assert not result.is_error
+    assert calls
+    assert result.structured_content["provenance"]["arc_geometry"] == "perturbed"
