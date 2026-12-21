@@ -387,6 +387,7 @@ class "BoundaryConditionAPI" (
         customData = { string unit = "rev/min" }
     )
     double boundary:normalDisplacement (
+        doc = "Displacement along the outward normal of the field region. Positive values move the surface outward."
         customData = { string unit = "m" }
     )
     token boundary:tangentialConstraint (
@@ -480,6 +481,7 @@ class "BoundaryConditionAPI" (
     rel boundary:pairedSupport
     rel boundary:pairTransform
     double boundary:current (
+        doc = "Electric current entering the field region through the supports. Positive values flow inward, opposite to the outward-positive boundary fluxes."
         customData = {
             string unit = "A"
         }
@@ -542,6 +544,7 @@ class "BoundaryConditionAPI" (
         allowedTokens = ["incident_wave", "prescribed_motion"]
     )
     double boundary:normalParticleVelocity (
+        doc = "Particle velocity along the outward normal of the field region."
         customData = {
             string unit = "m/s"
         }

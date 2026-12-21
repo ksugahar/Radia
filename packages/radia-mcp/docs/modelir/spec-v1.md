@@ -294,7 +294,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:fanPressureFlowTable` | double2[] | — | Optional | — | — | Increasing volumetric flow [m^3/s] and corresponding pressure rise [Pa]. |
 | `boundary:fanSlipFactor` | double | — | Optional | — | — | Fan slip factor |
 | `boundary:fanSpeedRPM` | double | rev/min | Optional | — | — | Fan speed rpm |
-| `boundary:normalDisplacement` | double | m | Optional | — | — | Normal displacement |
+| `boundary:normalDisplacement` | double | m | Optional | — | — | Displacement along the outward normal of the field region. Positive values move the surface outward. |
 | `boundary:tangentialConstraint` | token | — | Optional | — | `free`, `fixed` | Tangential constraint |
 | `boundary:pairedSpringStiffness` | double3 | N/m | Optional | — | — | Paired spring stiffness |
 | `boundary:pairedSpringDirection` | token | — | Optional | — | `longitudinal`, `global_xyz` | Paired spring direction |
@@ -333,7 +333,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:supports` | relationship | — | Optional | — | — | USD target paths for supports |
 | `boundary:pairedSupport` | relationship | — | Optional | — | — | USD target paths for paired Support |
 | `boundary:pairTransform` | relationship | — | Optional | — | — | USD target paths for pair Transform |
-| `boundary:current` | double | A | Optional | — | — | Current |
+| `boundary:current` | double | A | Optional | — | — | Electric current entering the field region through the supports. Positive values flow inward, opposite to the outward-positive boundary fluxes. |
 | `boundary:potentialTimeTable` | double2[] | — | Optional | — | — | Strictly increasing time in seconds and signed electric potential in volts relative to the model electrical reference. |
 | `boundary:electricPotential` | double | V | Optional | — | — | Electric potential |
 | `boundary:displacement` | double3 | m | Optional | — | — | Displacement |
@@ -346,7 +346,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:heatTransferCoefficient` | double | W/(m^2*K) | Optional | — | — | Heat transfer coefficient |
 | `boundary:ambientTemperature` | double | K | Optional | — | — | Ambient temperature |
 | `boundary:excitationForm` | token | — | Optional | — | `incident_wave`, `prescribed_motion` | Excitation form |
-| `boundary:normalParticleVelocity` | double | m/s | Optional | — | — | Normal particle velocity |
+| `boundary:normalParticleVelocity` | double | m/s | Optional | — | — | Particle velocity along the outward normal of the field region. |
 | `boundary:specificAcousticImpedance` | double | Pa*s/m | Optional | — | — | Specific acoustic impedance |
 | `boundary:pressure` | double | Pa | Optional | — | — | Mechanical scalar or spatialValueTable pressure p in Pa gives traction -p*n for outward unit normal n. Positive pressure acts inward. |
 | `boundary:timeFunction` | relationship | — | Optional | — | — | USD target paths for time Function |
