@@ -438,3 +438,12 @@ and `no_diffusion` retains its meaning.
 For steady one-dimensional transport with endpoint values c0 and cL,
 Pe = vL/D and c(x) = c0 + (cL - c0) expm1(Pe x/L)/expm1(Pe).
 At Pe = 0 the profile is linear.
+
+## Time functions
+
+A table has increasing times, dimensionless multipliers and optional periodic closure.
+A periodic table repeats starting at its first time and closes linearly when its
+last sample precedes the end of the period. A sampled sine and an analytic sine
+are different laws. Analytic cosine and sine use frequency in Hz and phase in
+radians, with zero phase by default. The multiplied source amplitude is peak.
+Coil phase describes harmonic excitation and cannot accompany a time function.

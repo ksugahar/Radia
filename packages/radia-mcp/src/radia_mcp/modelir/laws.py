@@ -430,6 +430,10 @@ def validate_laws(stage):
     validate_flow_laws(stage)
     validate_scalar_laws(stage)
 
+    from .machine_laws import validate_machine_laws
+
+    validate_machine_laws(stage)
+
 
 _EPSILON_0 = 8.8541878128e-12
 

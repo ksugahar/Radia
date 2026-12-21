@@ -911,6 +911,10 @@ class "InitialConditionAPI"
 
 class "TimeFunctionAPI"
 {
+    token function:kind (allowedTokens = ["table", "cosine", "sine"])
+    double function:period (customData = { string unit = "s" })
+    double function:frequency (customData = { string unit = "Hz" })
+    double function:phase (customData = { string unit = "rad" })
     double[] function:times (
         customData = {
             string unit = "s"

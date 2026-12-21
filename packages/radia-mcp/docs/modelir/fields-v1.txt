@@ -302,6 +302,10 @@ InitialConditionAPI.initial:temperature
 InitialConditionAPI.initial:displacement
 InitialConditionAPI.initial:velocity
 InitialConditionAPI.initial:electricPotential
+TimeFunctionAPI.function:kind
+TimeFunctionAPI.function:period
+TimeFunctionAPI.function:frequency
+TimeFunctionAPI.function:phase
 TimeFunctionAPI.function:times
 TimeFunctionAPI.function:multipliers
 TimeFunctionAPI.function:interpolation
