@@ -468,6 +468,10 @@ class "DistributedSourceAPI" (
             string unit = "W/m^3"
         }
     )
+    double distributedSource:totalHeatPower (
+        doc = "Total heat input, uniform over the volume of all supports together. Exclusive with volumetricHeating."
+        customData = { string unit = "W" }
+    )
     double3 distributedSource:bodyForceDensity (
         customData = {
             string unit = "N/m^3"

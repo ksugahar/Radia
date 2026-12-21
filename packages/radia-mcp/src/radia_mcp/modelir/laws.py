@@ -424,6 +424,7 @@ def validate_laws(stage):
     validate_structural(stage)
     validate_contact_resistance(stage)
     validate_boundary_laws(stage)
+    _validate_total_heat(stage)
     _validate_electromagnetic_laws(stage)
     from .flow_laws import validate_flow_laws, validate_scalar_laws
 
@@ -468,6 +469,38 @@ def _require_fields(stage, prim, relationship, formulations):
     return fields
 
 
+def _model_space(prim):
+    """Return the nearest prim that states space:kind, or an invalid prim."""
+    while prim and not prim.IsPseudoRoot() and _value(prim, "space:kind") is None:
+        prim = prim.GetParent()
+    return prim
+
+
+def heat_power_density(total_power, volumes):
+    """Return the uniform W/m^3 of one total power shared by all supported volumes."""
+    if not isfinite(total_power) or not volumes or any(not isfinite(v) or v <= 0 for v in volumes):
+        raise ValueError("requires finite power and positive finite volumes")
+    return total_power / sum(volumes)
+
+
+def _validate_total_heat(stage):
+    power, density = "distributedSource:totalHeatPower", "distributedSource:volumetricHeating"
+    for prim in stage.Traverse():
+        if _value(prim, power) is None:
+            continue
+        _number(prim, power)
+        if _value(prim, density) is not None:
+            _fail(prim, density, "incompatible with distributedSource:totalHeatPower")
+        fields = _require_fields(stage, prim, "source:field", FORMULATIONS_BY_PHYSICS["heat transfer"])
+        supports = _targets(prim, "source:supports")
+        if not supports or any(not _prim(stage, path) for path in supports):
+            _fail(prim, "source:supports", "total heat power requires existing supports")
+        for field in fields:
+            space = _model_space(field)
+            if _value(space, "space:kind") == "planar":
+                _number(space, "space:thickness", positive=True)
+
+
 def _validate_electromagnetic_laws(stage):
     prims = list(stage.Traverse())
     defaults = {path for field in prims for path in _targets(field, "field:defaultBoundaryCondition")}
@@ -486,10 +519,7 @@ def _validate_electromagnetic_laws(stage):
             if prim.GetPath() in defaults:
                 _fail(prim, "boundary:kind", "point charge cannot be a default boundary")
             for field in fields:
-                space = field
-                while space and not space.IsPseudoRoot() and _value(space, "space:kind") is None:
-                    space = space.GetParent()
-                if _value(space, "space:kind") != "three_dimensional":
+                if _value(_model_space(field), "space:kind") != "three_dimensional":
                     _fail(prim, "space:kind", "point charge requires three_dimensional space")
             supports = [_prim(stage, path) for path in _targets(prim, "boundary:supports")]
             if not supports or any(_value(support, "support:kind") != "vertex"

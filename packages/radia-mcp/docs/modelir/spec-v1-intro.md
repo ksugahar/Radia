@@ -370,6 +370,16 @@ evaluation below the offset or with the opposite overpotential sign.
 Pressure requires existing support faces or an exclusive field default.
 Electrode kinetics requires existing electrode faces and cannot be a field default.
 
+## Total heat power
+
+`distributedSource:totalHeatPower` states heat input in W, uniform over the
+volume of all supports together. Negative values remove heat. A reader that
+works on a mesh divides by the integrated volume of that mesh, so the applied
+power equals the authored value even where straight edges approximate a curve.
+The total refers to the modelled supports, without a symmetry factor. The
+volume is the revolved one in an axisymmetric model, and a planar model needs
+a positive `space:thickness`. A time function multiplies the power.
+
 ## Electrostatic charges and applied magnetic fields
 
 Uniform region charge enters the electrostatic equation as div D = rho.
@@ -512,7 +522,8 @@ H and vacuum H by volume fraction. Loss and mass density fall outside this law.
 
 ## Generated regions
 
-A generated gap or sector region can use `mesh_cells` for its shape.
+A generated region that is neither a box nor a sphere, such as a gap, a
+sector or a cavity filled with fluid, uses `mesh_cells` for its shape.
 Its geometry binding identifies the mesh artifact with the SHA-256 of the
 file bytes and selects cells by element kind and distinct zero-based positions
 in the file's element list for that kind. `geometry:meshFormat` fixes that

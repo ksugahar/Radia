@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Add a total heat power source to ModelIR.
+
 - Add ModelIR time-function, winding, circuit, rotating-machine, conductor-group,
   lamination and generated mesh-cell descriptions with validation and reference calculations.
 
