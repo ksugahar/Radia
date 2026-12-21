@@ -141,8 +141,16 @@ def _matches_template(name, templates, registry):
     return False
 
 
-def require_known_names(stage, *, applies_transforms=False, require_version=False):
+def require_known_names(
+    stage, *, applies_transforms=False, applies_imported_states=False, require_version=False,
+):
     """Raise for all rejected names, or return the scan report."""
+    from .imported_state import require_applicable_stage, validate_imported_states
+
+    if applies_imported_states:
+        validate_imported_states(stage)
+    else:
+        require_applicable_stage(stage)
     report = scan_names(stage, applies_transforms=applies_transforms, require_version=require_version)
     if report["rejected"]:
         details = "; ".join(f"{path}: {name}" for path, name in report["rejected"])

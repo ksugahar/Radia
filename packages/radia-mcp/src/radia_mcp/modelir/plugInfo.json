@@ -7,6 +7,16 @@
             "ResourcePath": ".",
             "Info": {
                 "Types": {
+                    "ModelIRImportedStateAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "ImportedStateAPI"
+                        },
+                        "schemaIdentifier": "ImportedStateAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
                     "ModelIRPhysicalQuantityAPI": {
                         "bases": [
                             "UsdAPISchemaBase"

@@ -356,3 +356,15 @@ OpenBoundaryAPI.openBoundary:outerRadius
 OpenBoundaryAPI.openBoundary:airRegion
 OpenBoundaryAPI.openBoundary:shellRegion
 OpenBoundaryAPI.openBoundary:outerBoundary
+ImportedStateAPI.importedState:study
+ImportedStateAPI.importedState:quantity
+ImportedStateAPI.importedState:role
+ImportedStateAPI.importedState:field
+ImportedStateAPI.importedState:regions
+ImportedStateAPI.importedState:supports
+ImportedStateAPI.importedState:location
+ImportedStateAPI.importedState:values
+ImportedStateAPI.importedState:valuesSha256
+ImportedStateAPI.importedState:valuesMeshSha256
+ImportedStateAPI.importedState:sourceStudy
+ImportedStateAPI.importedState:sourceTime

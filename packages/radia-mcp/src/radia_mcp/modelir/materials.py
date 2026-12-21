@@ -41,7 +41,7 @@ def material_completeness(stage):
     """Report separately for each region and applicable field."""
     from .names import require_known_names
 
-    require_known_names(stage)
+    require_known_names(stage, applies_transforms=True, applies_imported_states=True)
 
     def children(path):
         parent = stage.GetPrimAtPath(path)
@@ -150,7 +150,7 @@ def validate_material_inputs(stage):
     """Reject ambiguous electrical laws and malformed coordinate systems."""
     from .names import require_known_names
 
-    require_known_names(stage)
+    require_known_names(stage, applies_transforms=True, applies_imported_states=True)
 
     from pxr import Usd
 

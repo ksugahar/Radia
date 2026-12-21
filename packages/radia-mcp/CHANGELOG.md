@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Describe and validate neutral imported study results and mesh-indexed HDF5 values in ModelIR 1.1.0. Readers refuse imported states they cannot apply.
+
 - Reject ModelIR properties authored without their defining API in records from 1.1.0.
 
 - Describe and validate first-order asymptotic open boundaries for three-dimensional electrostatics in ModelIR 1.1.0.

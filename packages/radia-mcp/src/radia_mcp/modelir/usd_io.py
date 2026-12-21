@@ -186,7 +186,7 @@ def quadratic_connectivity(prim):
     """Read the corner and mid-edge indices in the declared neutral order."""
     from .names import require_known_names
 
-    require_known_names(prim.GetStage())
+    require_known_names(prim.GetStage(), applies_transforms=True, applies_imported_states=True)
     kind = prim.GetAttribute("connectivity:cellKind").Get()
     if kind == "tet10":
         corners = UsdGeom.TetMesh(prim).GetTetVertexIndicesAttr().Get()
@@ -248,7 +248,7 @@ def read_open_boundary(stage):
     """Read the optional model-level open boundary."""
     from .names import require_known_names
 
-    require_known_names(stage)
+    require_known_names(stage, applies_imported_states=True)
     return _read_open_boundary(stage)
 
 

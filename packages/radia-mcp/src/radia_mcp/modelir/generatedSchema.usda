@@ -1104,3 +1104,27 @@ class "OpenBoundaryAPI"
     rel openBoundary:shellRegion
     rel openBoundary:outerBoundary
 }
+
+class "ImportedStateAPI"
+{
+    rel importedState:study
+    token importedState:quantity (
+        allowedTokens = ["displacement", "volumetric_heating", "temperature", "pressure", "velocity"]
+    )
+    token importedState:role (
+        allowedTokens = ["deformed_geometry", "load", "initial_value"]
+    )
+    rel importedState:field
+    rel importedState:regions
+    rel importedState:supports
+    token importedState:location (
+        allowedTokens = ["node", "element"]
+    )
+    asset importedState:values
+    string importedState:valuesSha256
+    string importedState:valuesMeshSha256
+    rel importedState:sourceStudy
+    double importedState:sourceTime (
+        customData = { string unit = "s" }
+    )
+}

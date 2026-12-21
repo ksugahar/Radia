@@ -68,6 +68,18 @@ PRESENCE = {
     "region:generatedReferenceLength": "Optional for cube and directional box rules",
     "region:generatedReferenceRadius": "Optional for sphere rule",
     "region:generatedCutBoundaries": "Optional for automatic extent",
+    "importedState:study": "Required",
+    "importedState:quantity": "Required",
+    "importedState:role": "Required",
+    "importedState:field": "Required for load or initial value",
+    "importedState:regions": "Exclusive with supports",
+    "importedState:supports": "Exclusive with regions",
+    "importedState:location": "Required with values",
+    "importedState:values": "Exclusive with sourceStudy",
+    "importedState:valuesSha256": "Required with values",
+    "importedState:valuesMeshSha256": "Required with values",
+    "importedState:sourceStudy": "Exclusive with values",
+    "importedState:sourceTime": "Required for transient source study",
     "field:defaultBoundaryCondition": "Optional, exclusive with default token",
     "boundary:asymptoticOrder": "Required only for asymptotic_open",
     "boundary:asymptoticOrigin": "Required only for asymptotic_open",
@@ -116,6 +128,8 @@ def render():
                     "innerRadius": "Required with block",
                     "outerRadius": "Required for shell transform",
                 }.get(name, "Optional")
+            elif prim.name == "ImportedStateAPI":
+                reader = "Refuses stage"
             elif prop.name == "model:name":
                 presence, reader = "Required on record", "All record routes"
             if prop.name == "geometry:sourceFormat":

@@ -215,6 +215,65 @@ The reader is responsible for checking each whole face.
 `OpenBoundaryAPI` maps an exterior domain. The asymptotic condition acts on
 faces. Choose one treatment for each outer boundary.
 
+
+## Imported study results
+
+Apply `ImportedStateAPI` to a separate prim for each imported state. Link its
+receiving study and choose exactly one source, a values asset or another study
+in the same stage. Only transient source studies require a physical source
+time in seconds. Eigenfrequency and buckling results have undefined amplitudes.
+Self-dependencies and study cycles are invalid. Heating from a harmonic study
+is time averaged. Quantities with phase are outside this version.
+
+| Quantity | Role | Targets | Values location | Components and SI unit |
+|---|---|---|---|---|
+| displacement | deformed_geometry | regions | node | 3, m |
+| volumetric_heating | load | regions | node or element | 1, W/m³ |
+| temperature | load for thermal strain | regions | node | 1, K |
+| temperature | initial_value | regions | node | 1, K |
+| pressure | load, normal into the body | supports | node | 1, Pa |
+| velocity | initial_value | regions | node | 3, m/s |
+| pressure | initial_value | regions | node | 1, Pa |
+
+Choose exactly one nonempty set of resolved targets, as listed above. Loads
+and initial values require one receiving field. A geometry deformation applies
+to every field in its study and forbids a field relationship. For displacement
+and velocity, use two components when `space:kind` is planar or axisymmetric.
+Deformed geometry requires isotropic materials on the affected regions because
+material-axis rotation is undefined. The check is conservative. Every affected
+region requires a resolved material. Its authored matrix tensors and applicable
+override tensors must be exact scalar multiples of the identity. Elastic
+stiffness tensors, temperature-dependent stiffness matrices, piezoelectric
+materials and permanent magnets on the material or region are rejected.
+Material axes alone are allowed.
+
+A velocity initial value and pressure initial value must occur together, with
+identical receiving study, field and regions. Both must refer to the same
+source study and time, or both assets must refer to the same mesh hash.
+Imported states with the same study, field, quantity and role must have
+disjoint targets. An authored initial condition of the same quantity, field
+and region conflicts with the import.
+
+A values asset is an HDF5 file containing an int64 vector `index` of zero-based
+mesh indices and a float64 matrix `values` with one row per index and one
+column per component. Use the mesh file order, including the mesh element
+block order for element indices. Cover each node or element on the specified
+regions or supports exactly once. Negative or repeated indices, incomplete
+or extra coverage, and non-finite values are invalid. Use SI and global x, y, z
+component order, planar x, y, or axisymmetric r, z. Supply both lowercase
+SHA-256 digests. The caller compares the mesh hash and supplies the expected
+indices and component count to `read_imported_values`. Asset location is
+required for values and forbidden for a source study. Source studies imply no
+mesh mapping. A reader that needs one must refuse the input or document its
+mapping.
+
+Study predecessor and restart fields, boundary result fields, and
+`boundary:kind = referenced_field_load` depend on solver files and have no
+neutral meaning. From 1.1.0 they require an imported state in the stage. The
+imported state provides the source and the solver file fields record
+provenance. Earlier records keep their existing behavior. Package model
+readers refuse stages with ImportedStateAPI until they can apply it.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -770,3 +829,20 @@ above and reads the typed OpenBoundaryAPI block.
 | `openBoundary:airRegion` | relationship | — | Optional | All record routes | — | Physical air region inside the interface |
 | `openBoundary:shellRegion` | relationship | — | Optional | All record routes | — | Region representing the transformed exterior |
 | `openBoundary:outerBoundary` | relationship | — | Optional | All record routes | — | Selection identifying the exterior boundary |
+
+### ImportedStateAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `importedState:study` | relationship | — | Required | Refuses stage | — | USD target paths for study |
+| `importedState:quantity` | token | — | Required | Refuses stage | `displacement`, `volumetric_heating`, `temperature`, `pressure`, `velocity` | Quantity |
+| `importedState:role` | token | — | Required | Refuses stage | `deformed_geometry`, `load`, `initial_value` | Role |
+| `importedState:field` | relationship | — | Required for load or initial value | Refuses stage | — | USD target paths for field |
+| `importedState:regions` | relationship | — | Exclusive with supports | Refuses stage | — | USD target paths for regions |
+| `importedState:supports` | relationship | — | Exclusive with regions | Refuses stage | — | USD target paths for supports |
+| `importedState:location` | token | — | Required with values | Refuses stage | `node`, `element` | Location |
+| `importedState:values` | asset | — | Exclusive with sourceStudy | Refuses stage | — | Values |
+| `importedState:valuesSha256` | string | — | Required with values | Refuses stage | — | Values sha256 |
+| `importedState:valuesMeshSha256` | string | — | Required with values | Refuses stage | — | Values mesh sha256 |
+| `importedState:sourceStudy` | relationship | — | Exclusive with values | Refuses stage | — | USD target paths for source Study |
+| `importedState:sourceTime` | double | s | Required for transient source study | Refuses stage | — | Source time |
