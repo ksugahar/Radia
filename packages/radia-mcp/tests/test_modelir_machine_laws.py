@@ -283,3 +283,98 @@ def test_circuit_time_function_requires_amplitude(machine):
     branch.GetRelationship("circuit:timeFunction").SetTargets([time.GetPath()])
     with pytest.raises(ValueError, match="requires one source amplitude"):
         validate_laws(stage)
+
+
+@pytest.fixture
+def mesh_cells(machine):
+    stage, make = machine
+    region = make("Gap", "Region", region_generatedShape="mesh_cells")
+    region.AddAppliedSchema("GeometryBindingAPI")
+    for name, value in (
+        ("meshAsset", Sdf.AssetPath("gap.mesh")), ("meshSha256", "a" * 64),
+        ("elementKind", "triangle"), ("elementIndices", [0, 3]),
+    ):
+        assert region.GetAttribute("geometry:" + name).Set(value)
+    return stage, region
+
+
+def test_mesh_cells_roundtrip(mesh_cells):
+    from radia_mcp.modelir.exterior import validate_region_extent
+
+    stage, region = mesh_cells
+    for index, name in enumerate(("contactBoundaries", "periodicBoundaries", "outerBoundaries",
+                                  "generatedCutBoundaries")):
+        boundary = stage.DefinePrim(f"/Model/Boundary{index}", "Scope")
+        boundary.AddAppliedSchema("BoundaryConditionAPI")
+        region.GetRelationship("region:" + name).SetTargets([boundary.GetPath()])
+    layer = Sdf.Layer.CreateAnonymous(".usda")
+    assert layer.ImportFromString(stage.GetRootLayer().ExportToString())
+    reopened = Usd.Stage.Open(layer)
+    require_known_names(reopened)
+    validate_laws(reopened)
+    assert validate_region_extent(reopened.GetPrimAtPath(region.GetPath())) is None
+
+
+@pytest.mark.parametrize("name, value, error", [
+    ("meshAsset", None, "together"), ("meshSha256", None, "together"),
+    ("meshSha256", "A" * 64, "lower-case"), ("meshSha256", "a" * 63, "64"),
+    ("elementKind", None, "elementKind"),
+    ("elementIndices", [], "non-empty"), ("elementIndices", [2, 2], "distinct"),
+    ("elementIndices", [-1], "nonnegative"),
+])
+def test_invalid_mesh_cell_binding(mesh_cells, name, value, error):
+    stage, region = mesh_cells
+    attr = region.GetAttribute("geometry:" + name)
+    assert attr.Clear() if value is None else attr.Set(value)
+    with pytest.raises(ValueError, match=error):
+        validate_laws(stage)
+
+
+@pytest.mark.parametrize("name, value", [
+    ("Scale", 2), ("ScaleRule", "centred_cube"), ("BackScale", 2),
+    ("Radius", 1), ("BoundsMin", (0, 0, 0)), ("BoundsMax", (1, 1, 1)),
+    ("Center", (0, 0, 0)), ("CenterRule", "explicit"), ("Axis", (0, 0, 1)),
+    ("ReferenceLength", 2), ("ReferenceRadius", 2),
+])
+def test_mesh_cells_forbid_shape_inputs(mesh_cells, name, value):
+    stage, region = mesh_cells
+    assert region.GetAttribute("region:generated" + name).Set(value)
+    with pytest.raises(ValueError, match="forbids"):
+        validate_laws(stage)
+
+
+def test_mesh_cells_forbid_reference_parts(mesh_cells):
+    stage, region = mesh_cells
+    region.GetRelationship("region:generatedReferenceParts").SetTargets([region.GetPath()])
+    with pytest.raises(ValueError, match="forbids"):
+        validate_laws(stage)
+
+
+def test_mesh_cell_boundary_sets_cannot_share_a_support(mesh_cells):
+    stage, region = mesh_cells
+    support = stage.DefinePrim("/Model/Support", "Scope")
+    for name in ("contactBoundaries", "generatedCutBoundaries"):
+        boundary = stage.DefinePrim("/Model/" + name, "Scope")
+        boundary.AddAppliedSchema("BoundaryConditionAPI")
+        boundary.GetRelationship("boundary:supports").SetTargets([support.GetPath()])
+        region.GetRelationship("region:" + name).SetTargets([boundary.GetPath()])
+    with pytest.raises(ValueError, match="more than one set"):
+        validate_laws(stage)
+
+
+def test_mesh_cells_require_same_prim_binding(machine):
+    stage, make = machine
+    make("Gap", "Region", region_generatedShape="mesh_cells")
+    with pytest.raises(ValueError, match="GeometryBindingAPI"):
+        validate_laws(stage)
+
+
+def test_geometry_binding_accepts_optional_artifact_pair(machine):
+    stage, make = machine
+    binding = make("Binding", "GeometryBinding")
+    validate_laws(stage)
+    binding.GetAttribute("geometry:meshAsset").Set(Sdf.AssetPath("gap.mesh"))
+    with pytest.raises(ValueError, match="together"):
+        validate_laws(stage)
+    binding.GetAttribute("geometry:meshSha256").Set("a" * 64)
+    validate_laws(stage)

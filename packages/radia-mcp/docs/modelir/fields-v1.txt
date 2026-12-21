@@ -9,6 +9,8 @@ GeometryBindingAPI.geometry:sheetThickness
 GeometryBindingAPI.geometry:sheetConductionFields
 GeometryBindingAPI.geometry:body
 GeometryBindingAPI.geometry:mesh
+GeometryBindingAPI.geometry:meshAsset
+GeometryBindingAPI.geometry:meshSha256
 GeometryBindingAPI.geometry:elementKind
 GeometryBindingAPI.geometry:elementIndices
 GeometryBindingAPI.geometry:sourceBodyKey
@@ -30,6 +32,9 @@ RegionAPI.region:generatedBackScale
 RegionAPI.region:generatedCenterRule
 RegionAPI.region:generatedReferenceLength
 RegionAPI.region:generatedReferenceRadius
+RegionAPI.region:contactBoundaries
+RegionAPI.region:periodicBoundaries
+RegionAPI.region:outerBoundaries
 RegionAPI.region:generatedCutBoundaries
 RegionAPI.region:generatedShape
 RegionAPI.region:generatedCenter

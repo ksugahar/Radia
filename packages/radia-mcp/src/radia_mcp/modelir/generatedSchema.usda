@@ -19,6 +19,8 @@ class "GeometryBindingAPI"
     rel geometry:sheetConductionFields
     rel geometry:body
     rel geometry:mesh
+    asset geometry:meshAsset (doc = "Artifact containing the referenced mesh cells.")
+    string geometry:meshSha256 (doc = "Lower-case SHA-256 digest of the mesh artifact file bytes.")
     token geometry:elementKind
     int[] geometry:elementIndices
     string geometry:sourceBodyKey
@@ -80,11 +82,14 @@ class "RegionAPI"
         doc = "Farthest distance from the generated centre to the exact reference parts."
         customData = { string unit = "m" }
     )
+    rel region:contactBoundaries
+    rel region:periodicBoundaries
+    rel region:outerBoundaries
     rel region:generatedCutBoundaries (
         doc = "Distinct boundary condition prims defining planar cuts applied after generation. Keep the side containing the reference parts."
     )
     token region:generatedShape (
-        allowedTokens = ["box", "sphere"]
+        allowedTokens = ["box", "sphere", "mesh_cells"]
     )
     double3 region:generatedCenter (
         doc = "Uncut shape centre in region:coordinateSystem if authored, otherwise in model axes."

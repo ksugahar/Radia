@@ -509,3 +509,13 @@ curve, with permeability evaluated from the magnitude of the whole sheet flux
 density vector. Tangential H and normal B equal their sheet values. Tangential
 B averages sheet B and vacuum B by volume fraction, and normal H averages sheet
 H and vacuum H by volume fraction. Loss and mass density fall outside this law.
+
+## Generated regions
+
+A generated gap or sector region can use `mesh_cells` for its shape.
+Its geometry binding identifies the mesh artifact with the SHA-256 of the
+file bytes and selects cells by element kind and distinct zero-based positions
+in the file's element list for that kind. Contact, periodic, outer and
+generated cut boundary sets are disjoint. The reader verifies that every
+outer face or edge belongs to one set by checking the mesh. Sliding pairs
+continue to use the motor's sliding-boundary relationship.

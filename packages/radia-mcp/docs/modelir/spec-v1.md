@@ -510,6 +510,16 @@ density vector. Tangential H and normal B equal their sheet values. Tangential
 B averages sheet B and vacuum B by volume fraction, and normal H averages sheet
 H and vacuum H by volume fraction. Loss and mass density fall outside this law.
 
+## Generated regions
+
+A generated gap or sector region can use `mesh_cells` for its shape.
+Its geometry binding identifies the mesh artifact with the SHA-256 of the
+file bytes and selects cells by element kind and distinct zero-based positions
+in the file's element list for that kind. Contact, periodic, outer and
+generated cut boundary sets are disjoint. The reader verifies that every
+outer face or edge belongs to one set by checking the mesh. Sliding pairs
+continue to use the motor's sliding-boundary relationship.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -538,8 +548,10 @@ above and reads the typed OpenBoundaryAPI block.
 | `geometry:sheetConductionFields` | relationship | — | Optional | — | — | USD target paths for sheet Conduction Fields |
 | `geometry:body` | relationship | — | Optional | — | — | Geometry body associated with the selected mesh entities |
 | `geometry:mesh` | relationship | — | Optional | — | — | Mesh containing the selected entities |
+| `geometry:meshAsset` | asset | — | Optional | — | — | Artifact containing the referenced mesh cells. |
+| `geometry:meshSha256` | string | — | Optional | — | — | Lower-case SHA-256 digest of the mesh artifact file bytes. |
 | `geometry:elementKind` | token | — | Optional | — | — | Element kind |
-| `geometry:elementIndices` | int[] | — | Optional | — | — | Indices of the selected elements within the referenced mesh |
+| `geometry:elementIndices` | int[] | — | Optional | — | — | Zero-based positions in the mesh artifact element list of the specified kind for mesh_cells |
 | `geometry:sourceBodyKey` | string | — | Optional | — | — | Source identifier preserving the body association through conversion |
 
 ### GeometryAssetAPI
@@ -569,8 +581,11 @@ above and reads the typed OpenBoundaryAPI block.
 | `region:generatedCenterRule` | token | — | Required with a scale rule | — | `bounds_midpoint`, `explicit` | Required with a scale rule. Explicit uses region:generatedCenter. |
 | `region:generatedReferenceLength` | double | m | Optional for cube and directional box rules | — | — | Longest side of the exact reference bounds, measured on the revolved body for axisymmetry. |
 | `region:generatedReferenceRadius` | double | m | Optional for sphere rule | — | — | Farthest distance from the generated centre to the exact reference parts. |
+| `region:contactBoundaries` | relationship | — | Optional | — | — | USD target paths for contact Boundaries |
+| `region:periodicBoundaries` | relationship | — | Optional | — | — | USD target paths for periodic Boundaries |
+| `region:outerBoundaries` | relationship | — | Optional | — | — | USD target paths for outer Boundaries |
 | `region:generatedCutBoundaries` | relationship | — | Optional for automatic extent | — | — | Distinct boundary condition prims defining planar cuts applied after generation. Keep the side containing the reference parts. |
-| `region:generatedShape` | token | — | Required for automatic extent | — | `box`, `sphere` | Generated region shape (rectangle or circle in planar 2-D) |
+| `region:generatedShape` | token | — | Required for automatic extent | — | `box`, `sphere`, `mesh_cells` | Generated region shape (box, sphere, or a selection of mesh cells) |
 | `region:generatedCenter` | double3 | m | Required with computed sphere | — | — | Uncut shape centre in region:coordinateSystem if authored, otherwise in model axes. |
 | `region:generatedRadius` | double | m | Required with computed sphere | — | — | Radius of the full sphere or circle before cutting. |
 | `region:generatedBoundsMin` | double3 | m | Required with computed box | — | — | Uncut box minimum in region:coordinateSystem if authored, otherwise in model axes. |

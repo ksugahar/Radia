@@ -236,6 +236,7 @@ def _validate_conductor_group(stage, prim, space, used):
 
 def validate_machine_laws(stage):
     """Check ModelIR 1.1 machine descriptions."""
+    from .exterior import validate_mesh_binding, validate_mesh_cell_region
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)
@@ -247,6 +248,10 @@ def validate_machine_laws(stage):
     used = set()
     for prim in prims:
         schemas = prim.GetAppliedSchemas()
+        if "RegionAPI" in schemas and _value(prim, "region:generatedShape") == "mesh_cells":
+            validate_mesh_cell_region(prim)
+        elif "GeometryBindingAPI" in schemas:
+            validate_mesh_binding(prim)
         if "RegionAPI" in schemas:
             _validate_lamination(prim)
         if "MotorAPI" in schemas:

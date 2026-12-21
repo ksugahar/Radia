@@ -1,5 +1,7 @@
 """Compute and validate typed ModelIR exterior descriptions."""
 
+import re
+
 from math import hypot, isfinite
 
 
@@ -163,11 +165,57 @@ def _target(prim, path):
     return None
 
 
+def validate_mesh_binding(prim):
+    """Validate the optional artifact identity on a geometry binding."""
+    asset_name, hash_name = "geometry:meshAsset", "geometry:meshSha256"
+    authored = _authored(prim, asset_name), _authored(prim, hash_name)
+    if not any(authored):
+        return
+    asset, digest = _value(prim, asset_name), _value(prim, hash_name)
+    if not all(authored) or not asset or not asset.path or digest is None:
+        _reject("geometry:meshAsset and geometry:meshSha256 must be supplied together")
+    if not re.fullmatch("[0-9a-f]{64}", digest):
+        _reject("geometry:meshSha256 must contain 64 lower-case hexadecimal digits")
+
+
+def validate_mesh_cell_region(prim):
+    """Validate mesh-cell membership and disjoint outer boundary sets."""
+    if "GeometryBindingAPI" not in prim.GetAppliedSchemas():
+        _reject("mesh_cells requires GeometryBindingAPI on the region")
+    validate_mesh_binding(prim)
+    if not _authored(prim, "geometry:meshAsset") or not _value(prim, "geometry:elementKind"):
+        _reject("mesh_cells requires a mesh artifact and geometry:elementKind")
+    indices = _value(prim, "geometry:elementIndices")
+    if not indices or min(indices) < 0 or len(set(indices)) != len(indices):
+        _reject("geometry:elementIndices must be non-empty, distinct and nonnegative")
+    forbidden = tuple("region:generated" + suffix for suffix in
+                      ("Scale", "BackScale", "Radius", "Bounds", "Center", "Axis", "Reference"))
+    for prop in prim.GetAuthoredProperties():
+        if prop.GetName().startswith(forbidden):
+            _reject(f"mesh_cells forbids {prop.GetName()}")
+    seen = set()
+    for name in ("contactBoundaries", "periodicBoundaries", "outerBoundaries", "generatedCutBoundaries"):
+        rel = _relationship(prim, "region:" + name)
+        if rel is None:
+            continue
+        supports = set()
+        for path in rel.GetForwardedTargets():
+            target = _target(prim, path)
+            boundary_supports = _relationship(target, "boundary:supports") if target else None
+            supports.update(boundary_supports.GetForwardedTargets() if boundary_supports else [path])
+        if seen.intersection(supports):
+            _reject("mesh_cells boundary support belongs to more than one set")
+        seen.update(supports)
+
+
 def validate_region_extent(prim, reference_bounds=None, *, geometry="3d", farthest_distance=None):
     """Validate an automatic extent using caller-supplied region-frame bounds.
 
-    Return its computed or authored geometry, or None if not automatic.
+    Return its computed or authored geometry, or None for mesh cells or a nonautomatic extent.
     """
+    if _value(prim, "region:generatedShape") == "mesh_cells":
+        validate_mesh_cell_region(prim)
+        return None
     mode = _value(prim, "region:extentMode")
     if mode is None and not _authored(prim, "region:extentMode"):
         return None
