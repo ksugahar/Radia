@@ -1,6 +1,12 @@
 # Radia
 
 <p align="center">
+  <img src="docs/figures/radia_logo.png"
+       alt="Radia logo: 3D letters filled with a high-order hexahedral mesh"
+       width="640">
+</p>
+
+<p align="center">
   <strong>Electromagnetic CAE you can operate through AI and MCP</strong><br>
   Connect CAD, mesh control, field analysis, and result inspection on NGSolve,
   through the Python CPU API and MCP tools.
