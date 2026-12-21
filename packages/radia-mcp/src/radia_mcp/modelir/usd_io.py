@@ -41,17 +41,14 @@ def write_model(path, model):
     path.write_text(stage.GetRootLayer().ExportToString(), encoding="utf-8", newline="\n")
 
 
-def read_model(path):
-    """Read a ModelIR record authored by write_model."""
-    from . import IR_VERSION, ModelIR
+def _stage_version(stage, *, optional=False):
+    from . import IR_VERSION
 
-    layer = Sdf.Layer.OpenAsAnonymous(str(path))
-    if layer is None:
-        raise ValueError("Could not open ModelIR layer")
-    stage = Usd.Stage.Open(layer)
     prim = stage.GetDefaultPrim()
     version_attr = prim.GetAttribute("model:irVersion") if prim else None
     version = version_attr.Get() if version_attr else None
+    if not version_attr and optional:
+        return None
     # Draft 0.8 used the same wire layout and remains readable.
     major = IR_VERSION.split(".", 1)[0]
     if version != "0.8" and (
@@ -59,13 +56,27 @@ def read_model(path):
         or not re.fullmatch(rf"{major}\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", version)
     ):
         raise ValueError(f"Unsupported ModelIR version: {version!r}")
+    return (0, 8, 0) if version == "0.8" else tuple(map(int, version.split(".")))
+
+
+def read_model(path):
+    """Read a ModelIR record authored by write_model."""
+    from . import ModelIR
+    from .names import require_known_names
+
+    layer = Sdf.Layer.OpenAsAnonymous(str(path))
+    if layer is None:
+        raise ValueError("Could not open ModelIR layer")
+    stage = Usd.Stage.Open(layer)
+    prim = stage.GetDefaultPrim()
+    require_known_names(stage, require_version=True)
     record = {"name": prim.GetAttribute("model:name").Get()}
     for field in fields(ModelIR):
         attribute = prim.GetAttribute(f"model:record:{field.name}")
         if attribute and attribute.HasAuthoredValueOpinion():
             record[field.name] = json.loads(attribute.Get())
     model = ModelIR.from_dict(record)
-    model.open_boundary = read_open_boundary(stage)
+    model.open_boundary = _read_open_boundary(stage)
     return model
 
 
@@ -114,13 +125,18 @@ def write_observations(path, observations):
 
 
 def read_observations(path):
+    from .names import require_known_names
+
     stage = Usd.Stage.Open(str(path))
+    report = require_known_names(stage)
+    annotations = set(report["annotations"])
     if UsdGeom.GetStageMetersPerUnit(stage) != 1:
         raise ValueError("Expected metre coordinates")
     result = {}
     boxes = []
     for prim in stage.Traverse():
-        items = {attr.GetName(): attr.Get() for attr in prim.GetAuthoredAttributes()}
+        items = {attr.GetName(): attr.Get() for attr in prim.GetAuthoredAttributes()
+                 if (str(prim.GetPath()), attr.GetName()) not in annotations}
         if "physical:body" in items:
             shape = stage.GetPrimAtPath(prim.GetPath().AppendChild("Shape"))
             boxes.append({"name": items["physical:body"], "material": items["physical:material"],
@@ -168,6 +184,9 @@ def define_quadratic_mesh(stage, path, points, cells, kind):
 
 def quadratic_connectivity(prim):
     """Read the corner and mid-edge indices in the declared neutral order."""
+    from .names import require_known_names
+
+    require_known_names(prim.GetStage())
     kind = prim.GetAttribute("connectivity:cellKind").Get()
     if kind == "tet10":
         corners = UsdGeom.TetMesh(prim).GetTetVertexIndicesAttr().Get()
@@ -227,6 +246,13 @@ def write_open_boundary(stage, boundary):
 
 def read_open_boundary(stage):
     """Read the optional model-level open boundary."""
+    from .names import require_known_names
+
+    require_known_names(stage)
+    return _read_open_boundary(stage)
+
+
+def _read_open_boundary(stage):
     from .open_boundary import OpenBoundary
 
     prim = stage.GetPrimAtPath(_OPEN_BOUNDARY_PATH)

@@ -39,6 +39,10 @@ def valid_material_axes(x, y):
 
 def material_completeness(stage):
     """Report separately for each region and applicable field."""
+    from .names import require_known_names
+
+    require_known_names(stage)
+
     def children(path):
         parent = stage.GetPrimAtPath(path)
         return list(parent.GetChildren()) if parent else []
@@ -144,6 +148,10 @@ def material_completeness(stage):
 
 def validate_material_inputs(stage):
     """Reject ambiguous electrical laws and malformed coordinate systems."""
+    from .names import require_known_names
+
+    require_known_names(stage)
+
     from pxr import Usd
 
     for prim in Usd.PrimRange(stage.GetDefaultPrim()):

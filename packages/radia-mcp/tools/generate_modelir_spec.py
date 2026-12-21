@@ -11,6 +11,7 @@ DOCS = PACKAGE / "docs/modelir"
 
 # Explanations for fields whose wire names leave the convention ambiguous.
 MEANINGS = {
+    "model:annotationPrefixes": "Optional annotation namespace prefixes declared on the default prim.",
     "physical:quantity": "Identifier of the represented physical observable",
     "physical:unit": "Unit of the associated scalar observation",
     "physical:time": "Observation time",

@@ -833,6 +833,7 @@ class "HigherOrderConnectivityAPI"
 class "ModelNameAPI"
 {
     string model:name
+    string[] model:annotationPrefixes
 }
 
 class "MaterialAPI"

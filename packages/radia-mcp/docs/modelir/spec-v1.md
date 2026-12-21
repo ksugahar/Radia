@@ -162,6 +162,26 @@ present. The shell transform additionally requires an outer radius greater
 than the inner radius. Air, shell and outer-boundary relationships identify the
 mesh regions and boundary when authored.
 
+## Unknown names
+
+Starting with ModelIR 1.1.0, a reader must reject unknown applied API schemas
+and unknown authored properties in ModelIR namespaces. Properties defined by
+the prim's registered USD type or applied USD APIs, plus `xformOpOrder` and
+`xformOp:*`, are recognized. Arbitrary primvars require an annotation declaration.
+
+Other property names are allowed only if their first colon-separated component
+is listed in the optional `string[] model:annotationPrefixes` on the default
+prim. Annotations are reported and carry no model semantics. A prefix list
+cannot include ModelIR prefixes, `xformOp`, empty strings, duplicates, or
+strings containing colons. A model is invalid if a physical value is given
+only in an annotation or in `customData`. Tools cannot detect this. Writers
+must put physical values in spec fields and report any gaps in expressiveness.
+
+Readers must apply or reject non-identity local transforms, reset-stack
+markers and time-sampled transform operations. Known ModelIR fields without
+their defining API and unregistered prim types are reported. For version
+1.0.x and draft 0.8, all these findings are reported without rejecting the record.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -577,6 +597,7 @@ above and reads the typed OpenBoundaryAPI block.
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
 | `model:name` | string | — | Required on record | All record routes | — | Name |
+| `model:annotationPrefixes` | string[] | — | Optional | — | — | Optional annotation namespace prefixes declared on the default prim. |
 
 ### MaterialAPI
 

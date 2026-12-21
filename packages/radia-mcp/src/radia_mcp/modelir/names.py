@@ -1,0 +1,139 @@
+"""Classify authored names before reading a ModelIR stage."""
+
+
+def _property_names(definition, instance, registry):
+    if definition is None:
+        return set()
+    return {
+        registry.MakeMultipleApplyNameInstance(name, instance)
+        if instance and registry.IsMultipleApplyNameTemplate(name) else name
+        for name in definition.GetPropertyNames()
+    }
+
+
+def scan_names(stage, *, applies_transforms=False, require_version=False):
+    """Return sorted (prim path, name) pairs grouped by finding.
+
+    Scan composed authored properties and applied schema metadata, including
+    inactive prims and instance proxies wherever USD traverses them. Unloaded
+    contents, descendants hidden by inactive ancestors, unselected variants,
+    and layer opinions removed from composition are outside this scan.
+    Pass applies_transforms=True only when the reader applies the transforms.
+    require_version=True also rejects stages without a version attribute.
+    """
+    from dataclasses import fields
+
+    from pxr import Gf, Plug, Sdf, Usd, UsdGeom
+
+    from . import ModelIR
+    from .usd_io import _stage_version
+
+    version = _stage_version(stage, optional=not require_version)
+    strict = version is not None and version >= (1, 1, 0)
+    report = {key: [] for key in (
+        "rejected", "annotations", "transforms", "unapplied", "unknown_types", "legacy_findings"
+    )}
+    registry = Usd.SchemaRegistry()
+    plugin = Plug.Registry().GetPluginWithName("modelirPhysics")
+    schemas = {
+        info["schemaIdentifier"]: registry.FindAppliedAPIPrimDefinition(info["schemaIdentifier"])
+        for info in plugin.metadata["Types"].values()
+    }
+    known = {"model:irVersion", *(f"model:record:{field.name}" for field in fields(ModelIR))}
+    templates = set()
+    for definition in schemas.values():
+        for name in definition.GetPropertyNames():
+            (templates if registry.IsMultipleApplyNameTemplate(name) else known).add(name)
+    prefixes = {name.partition(":")[0] for name in known | templates}
+    default = stage.GetDefaultPrim()
+    annotations = set()
+    problems = []
+
+    if default:
+        attribute = default.GetAttribute("model:annotationPrefixes")
+        if attribute and attribute.HasAuthoredValueOpinion():
+            values = attribute.Get()
+            if attribute.GetTypeName() != Sdf.ValueTypeNames.StringArray or values is None:
+                problems.append((str(default.GetPath()), "model:annotationPrefixes (expected string[])"))
+            else:
+                for value in values:
+                    if not value or ":" in value or value in prefixes | {"xformOp"} or value in annotations:
+                        problems.append((str(default.GetPath()), f"model:annotationPrefixes ({value!r})"))
+                    else:
+                        annotations.add(value)
+
+    for prim in Usd.PrimRange.Stage(stage, Usd.TraverseInstanceProxies(Usd.PrimAllPrimsPredicate)):
+        path = str(prim.GetPath())
+        applied = set(prim.GetAppliedSchemas())
+        metadata = prim.GetMetadata("apiSchemas")
+        authored = set(metadata.GetAppliedItems()) if metadata is not None else set()
+        type_name = prim.GetTypeName()
+        concrete = registry.FindConcretePrimDefinition(type_name)
+        if type_name and not registry.GetTypeFromSchemaTypeName(type_name):
+            report["unknown_types"].append((path, type_name))
+        builtin = _property_names(concrete, "", registry)
+        model_properties = set()
+        for schema in applied | authored:
+            identifier, instance = registry.GetTypeNameAndInstance(schema)
+            if identifier in schemas:
+                if schema in applied:
+                    model_properties.update(_property_names(schemas[identifier], instance, registry))
+                continue
+            definition = registry.FindAppliedAPIPrimDefinition(identifier)
+            if definition is None and not registry.GetAPITypeFromSchemaTypeName(identifier):
+                problems.append((path, schema))
+            elif schema in applied:
+                builtin.update(_property_names(definition, instance, registry))
+        for prop in prim.GetAuthoredProperties():
+            name = prop.GetName()
+            prefix = name.partition(":")[0]
+            if name in builtin or name == "xformOpOrder" or name.startswith("xformOp:"):
+                continue
+            if name in known or name in model_properties or _matches_template(name, templates, registry):
+                if name not in model_properties and name != "model:irVersion" and not name.startswith("model:record:"):
+                    report["unapplied"].append((path, name))
+            elif prefix in prefixes:
+                problems.append((path, name))
+            elif prefix in annotations:
+                report["annotations"].append((path, name))
+            else:
+                problems.append((path, name))
+
+        xform = UsdGeom.Xformable(prim)
+        reasons = []
+        if xform.GetResetXformStack() or xform.GetLocalTransformation() != Gf.Matrix4d(1):
+            reasons.append("xformOpOrder")
+        reasons.extend(
+            attr.GetName() for attr in prim.GetAuthoredAttributes()
+            if attr.GetName().startswith("xformOp:") and attr.GetNumTimeSamples()
+        )
+        report["transforms"].extend((path, name) for name in reasons)
+        if not applies_transforms:
+            problems.extend((path, name) for name in reasons)
+
+    report["rejected" if strict else "legacy_findings"] = problems
+    return {key: sorted(set(entries)) for key, entries in report.items()}
+
+
+def _matches_template(name, templates, registry):
+    for template in templates:
+        prefix, suffix = template.split("__INSTANCE_NAME__", 1)
+        if name.startswith(prefix) and name.endswith(suffix):
+            end = len(name) - len(suffix)
+            instance = name[len(prefix):end]
+            if instance and registry.MakeMultipleApplyNameInstance(template, instance) == name:
+                return True
+    return False
+
+
+def require_known_names(stage, *, applies_transforms=False, require_version=False):
+    """Raise for all rejected names, or return the scan report."""
+    report = scan_names(stage, applies_transforms=applies_transforms, require_version=require_version)
+    if report["rejected"]:
+        details = "; ".join(f"{path}: {name}" for path, name in report["rejected"])
+        raise ValueError(
+            f"Unsupported ModelIR names or transforms: {details}. "
+            "Correct the schema names, declare annotation prefixes on the default prim, "
+            "or remove transforms the reader cannot apply."
+        )
+    return report

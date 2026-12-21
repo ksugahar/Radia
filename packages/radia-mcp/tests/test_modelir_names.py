@@ -1,0 +1,152 @@
+"""Guards: ModelIR reader name and transform rules across wire versions.
+Assumes: OpenUSD supplies registered prim definitions and composed metadata.
+"""
+
+import pytest
+
+pytest.importorskip("pxr")
+from pxr import Sdf, Usd, UsdGeom
+
+from radia_mcp.modelir import ModelIR
+from radia_mcp.modelir.names import require_known_names, scan_names
+from radia_mcp.modelir.usd_io import read_model, read_observations, write_model
+
+
+def stage_with_version(version="1.1.0"):
+    stage = Usd.Stage.CreateInMemory()
+    root = stage.DefinePrim("/Model", "Scope")
+    stage.SetDefaultPrim(root)
+    root.AddAppliedSchema("ModelNameAPI")
+    root.GetAttribute("model:name").Set("names")
+    root.CreateAttribute("model:irVersion", Sdf.ValueTypeNames.String).Set(version)
+    return stage, root
+
+
+def author(prim, name):
+    prim.CreateAttribute(name, Sdf.ValueTypeNames.String).Set("value")
+
+
+def test_registered_schemas_and_all_bad_names():
+    stage, root = stage_with_version()
+    prim = stage.DefinePrim("/Model/Domain", "Cube")
+    prim.AddAppliedSchema("PhysicsRigidBodyAPI")
+    prim.AddAppliedSchema("TypoAPI")
+    author(prim, "region:extendMode")
+    author(root, "model:record:typo")
+    assert scan_names(stage)["rejected"] == [
+        ("/Model", "model:record:typo"),
+        ("/Model/Domain", "TypoAPI"),
+        ("/Model/Domain", "region:extendMode"),
+    ]
+    with pytest.raises(ValueError) as error:
+        require_known_names(stage)
+    for name in ("TypoAPI", "region:extendMode", "model:record:typo"):
+        assert name in str(error.value)
+
+
+def test_builtin_properties_and_declared_annotations():
+    stage, root = stage_with_version()
+    cube = UsdGeom.Cube.Define(stage, "/Model/Cube")
+    cube.CreateSizeAttr(1)
+    cube.GetPrim().AddAppliedSchema("PhysicsRigidBodyAPI")
+    cube.GetPrim().GetAttribute("physics:rigidBodyEnabled").Set(True)
+    author(cube.GetPrim(), "primvars:extra")
+    author(cube.GetPrim(), "note")
+    assert scan_names(stage)["rejected"] == [
+        ("/Model/Cube", "note"), ("/Model/Cube", "primvars:extra")
+    ]
+    root.GetAttribute("model:annotationPrefixes").Set(["primvars", "note"])
+    assert require_known_names(stage)["annotations"] == [
+        ("/Model/Cube", "note"), ("/Model/Cube", "primvars:extra")
+    ]
+
+
+@pytest.mark.parametrize("prefixes", [["region"], ["xformOp"], [""], ["note", "note"], ["a:b"]])
+def test_invalid_annotation_prefixes(prefixes):
+    stage, root = stage_with_version()
+    root.GetAttribute("model:annotationPrefixes").Set(prefixes)
+    with pytest.raises(ValueError, match=r"/Model: model:annotationPrefixes"):
+        require_known_names(stage)
+
+
+@pytest.mark.parametrize("kind, finding", [
+    ("translate", "xformOpOrder"), ("reset", "xformOpOrder"), ("sample", "xformOp:translate"),
+])
+def test_transform_requires_reader_support(kind, finding):
+    stage, _ = stage_with_version()
+    xform = UsdGeom.Xform.Define(stage, "/Model/Domain")
+    op = xform.AddTranslateOp()
+    op.Set((0, 0, 0))
+    assert require_known_names(stage)["transforms"] == []
+    if kind == "translate":
+        op.Set((1, 0, 0))
+    elif kind == "reset":
+        xform.SetResetXformStack(True)
+    else:
+        op.Set((0, 0, 0), 1)
+    with pytest.raises(ValueError, match=f"/Model/Domain: {finding}"):
+        require_known_names(stage)
+    assert ("/Model/Domain", finding) in require_known_names(
+        stage, applies_transforms=True
+    )["transforms"]
+
+
+def test_known_unapplied_field_and_unknown_type_are_reported():
+    stage, _ = stage_with_version()
+    prim = stage.DefinePrim("/Model/Domain", "UnknownType")
+    author(prim, "model:name")
+    report = require_known_names(stage)
+    assert report["unapplied"] == [("/Model/Domain", "model:name")]
+    assert report["unknown_types"] == [("/Model/Domain", "UnknownType")]
+    prim.AddAppliedSchema("ModelNameAPI")
+    prim.SetTypeName("Scope")
+    report = require_known_names(stage)
+    assert report["unapplied"] == report["unknown_types"] == []
+
+
+@pytest.mark.parametrize("version", ["1.0.0", "0.8"])
+def test_legacy_reports_without_rejecting(version, tmp_path):
+    stage, root = stage_with_version(version)
+    author(root, "region:extendMode")
+    root.AddAppliedSchema("TypoAPI")
+    report = require_known_names(stage)
+    assert report["legacy_findings"] == [
+        ("/Model", "TypoAPI"), ("/Model", "region:extendMode")
+    ]
+    path = tmp_path / "legacy.usda"
+    stage.Export(str(path))
+    assert read_model(path).name == "names"
+
+
+def test_inactive_instance_proxy_is_scanned():
+    stage, _ = stage_with_version()
+    source = stage.DefinePrim("/Source")
+    child = stage.DefinePrim("/Source/Inactive")
+    author(child, "region:extendMode")
+    child.SetActive(False)
+    instance = stage.DefinePrim("/Model/Instance")
+    instance.GetReferences().AddInternalReference(source.GetPath())
+    instance.SetInstanceable(True)
+    assert ("/Model/Instance/Inactive", "region:extendMode") in scan_names(stage)["rejected"]
+
+
+def test_file_reader_checks(tmp_path):
+    path = tmp_path / "model.usda"
+    model = ModelIR(name="names")
+    write_model(path, model)
+    assert read_model(path) == model
+    stage = Usd.Stage.Open(str(path))
+    author(stage.GetDefaultPrim(), "region:extendMode")
+    stage.GetRootLayer().Save()
+    for reader in (read_model, read_observations):
+        with pytest.raises(ValueError, match="region:extendMode"):
+            reader(path)
+
+
+def test_model_reader_requires_version(tmp_path):
+    stage, root = stage_with_version()
+    root.RemoveProperty("model:irVersion")
+    path = tmp_path / "unversioned.usda"
+    stage.Export(str(path))
+    with pytest.raises(ValueError, match="Unsupported ModelIR version"):
+        read_model(path)

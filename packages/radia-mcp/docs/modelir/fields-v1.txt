@@ -271,6 +271,7 @@ ContactAPI.contact:frictionCoefficient
 HigherOrderConnectivityAPI.connectivity:cellKind
 HigherOrderConnectivityAPI.connectivity:midEdgePointIndices
 ModelNameAPI.model:name
+ModelNameAPI.model:annotationPrefixes
 MaterialAPI.material:viscosityModel
 MaterialAPI.material:powerLawFlowBehaviorIndex
 MaterialAPI.material:powerLawConsistencyIndex

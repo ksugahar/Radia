@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- ModelIR 1.1 readers reject unknown schema and property names and transforms they cannot apply. The default prim can declare prefixes for annotations.
+
 ## radia-gpu 5.7.0
 
 - Build the Windows x86-64 companion for sm_75, sm_80, sm_86, sm_89, sm_90, sm_100 and sm_120, with compute_75 PTX. Requires Radia 5.7.0 and pinned CUDA 12.8 runtime packages.
