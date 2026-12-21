@@ -5,7 +5,11 @@ shipped** + **why** in compact form. Older releases (≤ 0.4) are
 omitted; the 0.5 → 0.6 jump is when the standalone `radia-mcp` wheel
 crystallized as its own package.
 
-## [Unreleased]
+## [3.0.0]
+
+- Require Python 3.11 or newer and Radia 5.6.0 or newer for Radia-backed extras.
+
+- Exact circular loops and finite solenoids in ModelIR require a Radia release after 5.6.0. Filaments and other ModelIR routes support Radia 5.6.0. Exact circular-loop and finite-solenoid sources in `radia.ams` recipes have the same requirement.
 
 - Moved axisymmetric solve kernels behind ModelIR and updated their verification callers.
 
@@ -17,8 +21,6 @@ crystallized as its own package.
 - Added Python, CLI and MCP entry points for solving ModelIR cases and returning versioned JSON.
 
 - Added a ModelIR open boundary description for Kelvin and spherical shell transformations (Henrotte et al., 1999).
-
-## [3.0.0]
 
 - Replaced unpublished case details with general modeling guidance and retained published references.
 

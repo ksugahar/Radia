@@ -8,10 +8,17 @@ pytest.importorskip("pxr")
 radia = pytest.importorskip("radia")
 
 from radia_mcp.modelir import ModelIR, Output, Source
-from radia_mcp.modelir.solve import SolveModelIR
+from radia_mcp.modelir.solve import SolveModelIR, _arc_supports_exact_geometry
 from radia_mcp.modelir.usd_io import write_model
 
 
+@pytest.fixture
+def exact_arcs():
+    if not _arc_supports_exact_geometry(getattr(radia, "ArcCurrent", None)):
+        pytest.skip("radia:environment:unavailable (ArcCurrent lacks Perturb)")
+
+
+@pytest.mark.usefixtures("exact_arcs")
 @pytest.mark.parametrize("kind", ["circular_loop", "finite_solenoid"])
 def test_on_axis_field(tmp_path, kind):
     radius = 0.1
@@ -48,6 +55,7 @@ def test_on_axis_field(tmp_path, kind):
     assert out.is_file()
 
 
+@pytest.mark.usefixtures("exact_arcs")
 @pytest.mark.parametrize("kind", ["circular_loop", "finite_solenoid"])
 def test_coil_frames_rotate_field_and_round_trip(tmp_path, kind):
     import numpy as np
@@ -84,6 +92,7 @@ def test_coil_frames_rotate_field_and_round_trip(tmp_path, kind):
         field({**geometry, "radial_reference": [0, 0, 1]}, points)
 
 
+@pytest.mark.usefixtures("exact_arcs")
 def test_exact_loop_field_against_elliptic_integrals(tmp_path):
     import numpy as np
     from scipy.special import ellipe, ellipk

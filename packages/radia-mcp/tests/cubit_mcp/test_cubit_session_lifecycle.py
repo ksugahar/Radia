@@ -14,6 +14,7 @@ from radia_mcp.cubit import session
 
 
 def test_install_directory_environment_is_honored(tmp_path, monkeypatch):
+    pytest.importorskip("radia.cubit_locator")
     bin_dir = tmp_path / 'bin'
     bin_dir.mkdir()
     (bin_dir / 'cubit.py').touch()

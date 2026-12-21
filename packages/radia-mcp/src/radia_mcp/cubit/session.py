@@ -181,7 +181,7 @@ def _radia_cubit_locator():
         from radia import cubit_locator
     except ImportError as exc:
         raise CubitSessionError(
-            f"radia.cubit_locator not found ({exc}): install radia>5.5.0 in this interpreter") from exc
+            f"radia.cubit_locator not found ({exc}): install radia>=5.6.0 in this interpreter") from exc
     return cubit_locator
 
 

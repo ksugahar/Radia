@@ -4,12 +4,15 @@ No Cubit license needed."""
 import asyncio
 import json
 
+import pytest
+
 from radia_mcp.cubit import server as cubit_server
 from radia_mcp.cubit import session as cubit_session
 from radia_mcp.cubit.server import cubit_doctor, cubit_session_status
 
 
 def test_doctor_returns_per_check_statuses():
+    pytest.importorskip("radia.cubit_locator")
     out = json.loads(cubit_doctor())
     assert out["status"] in ("ok", "problems_found")
     checks = out["checks"]
@@ -22,6 +25,7 @@ def test_doctor_returns_per_check_statuses():
 
 
 def test_session_status_counts_failed_commands(monkeypatch):
+    pytest.importorskip("radia.cubit_locator")
     sess = cubit_session.CubitSession()
     sess._command_history = [{"line": "brick x 1", "ok": True},
                              {"line": "mesh volume 99", "ok": False}]
@@ -32,6 +36,7 @@ def test_session_status_counts_failed_commands(monkeypatch):
 
 
 def test_call_log_records_tool_calls(monkeypatch, tmp_path):
+    pytest.importorskip("radia.cubit_locator")
     monkeypatch.setenv("RADIA_MCP_STATE_DIR", str(tmp_path))
     monkeypatch.setattr(cubit_session, "_SINGLETON", None)
     asyncio.run(cubit_server.mcp.call_tool("cubit_session_status", {}))

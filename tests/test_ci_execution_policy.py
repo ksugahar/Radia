@@ -133,7 +133,7 @@ def test_distribution_ci_is_change_scoped_and_mcp_full_suite_is_explicit():
     assert "Classify radia-mcp change scope" in mcp
     assert 'git diff --name-only "$BASE_SHA...$GITHUB_SHA"' in mcp
     assert "mode=targeted" in mcp
-    assert "python_versions='[\"3.10\",\"3.11\",\"3.12\"]'" in mcp
+    assert "python_versions='[\"3.11\",\"3.12\"]'" in mcp
     assert "python_versions='[\"3.12\"]'" in mcp
     assert "python-version: ${{ fromJSON(needs.scope.outputs.python_versions) }}" in mcp
     assert "Prepare impact-scoped test plan" in mcp

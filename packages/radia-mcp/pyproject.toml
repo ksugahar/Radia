@@ -13,7 +13,7 @@ description = "MCP workflows and executable engineering guidance for Radia: buil
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [{name = "Kengo Sugahara"}]
 # Core servers import without Radia, Cubit, MKL or a native build.
 # Optional execution backends are installed only for their selected workflows.
@@ -30,14 +30,14 @@ maintenance = ["tomlkit>=0.13,<1"]
 build123d = [
     "build123d>=0.15",
     "Pillow>=10.0",
-    "radia>5.5.0",
+    "radia>=5.6.0",
 ]
 # Cubit MCP. Licensed Cubit is found at run time; check-vol comes from radia
 # (radia.vol_check); the curved .vol export
 # additionally needs the Radia wheel's Cubit converter.
 cubit = [
     "numpy>=1.24",
-    "radia>5.5.0",
+    "radia>=5.6.0",
 ]
 # gmsh_post: MSH v4.2 inspect / validate / convert / write_node_data, plus
 # the NumPy/SciPy field post-processing and Matplotlib raster tools.
@@ -66,7 +66,7 @@ numeric = [
 # Netgen checks STL closure before Cubit consumes the surface.
 shape-regeneration = [
     "numpy>=1.24",
-    "radia[topopt-cad]>5.5.0",
+    "radia[topopt-cad]>=5.6.0",
     "scipy>=1.10",
     "gmsh>=5.0.0.dev0",
 ]
@@ -82,12 +82,12 @@ youtube = [
 # radia for tools that embed radia computation. Install with:
 #   pip install radia-mcp[radia]
 radia = [
-    "radia>5.5.0",
+    "radia>=5.6.0",
     "scipy>=1.10",
 ]
 # Universal response network fitting (radia_ngsolve urn tools).
 urn = [
-    "radia[urn]>5.5.0",
+    "radia[urn]>=5.6.0",
 ]
 # All MCP servers including the radia-coupled knowledge base.
 full = [

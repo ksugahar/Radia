@@ -69,6 +69,7 @@ def test_setup_mode_fails_loud_when_cubit_is_missing(monkeypatch, capsys):
 
 
 def test_session_status_reports_headless_mode_and_journal():
+    pytest.importorskip("radia.cubit_locator")
     out = json.loads(cubit_session_status())
     assert out["execution_mode"] == "batch"
     assert "session_mode" not in out

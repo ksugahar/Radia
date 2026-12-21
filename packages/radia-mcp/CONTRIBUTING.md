@@ -8,7 +8,7 @@ first.
 
 ## Quick orientation
 
-- **Python ≥ 3.10**, pure-Python except for OCCT (via build123d),
+- **Python ≥ 3.11**, pure-Python except for OCCT (via build123d),
   gmsh, and the optional Radia core wheel.
 - Source layout:
   ```

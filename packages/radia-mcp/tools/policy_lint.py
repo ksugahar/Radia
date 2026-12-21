@@ -59,13 +59,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-try:
-    import tomllib                       # Python 3.11+ (stdlib)
-except ModuleNotFoundError:              # Python 3.10: tomllib is not in stdlib
-    try:
-        import tomli as tomllib          # drop-in backport (CI installs it on 3.10)
-    except ModuleNotFoundError:          # provenance scan does not need toml
-        tomllib = None
+import tomllib
 
 # ===========================================================================
 # A. STRUCTURE guard -- packaging / wheel boundary (commercial wrappers)
@@ -139,9 +133,8 @@ def check_packaging(root: Path) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warns: list[str] = []
 
-    if tomllib is None or not pyproject.is_file():
-        warns.append("[packaging] pyproject.toml unreadable (tomllib missing or "
-                     "file absent) -- structure guard skipped.")
+    if not pyproject.is_file():
+        warns.append("[packaging] pyproject.toml absent -- structure guard skipped.")
         return errors, warns
 
     with open(pyproject, "rb") as f:

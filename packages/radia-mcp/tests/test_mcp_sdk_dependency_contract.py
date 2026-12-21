@@ -7,12 +7,7 @@ import os
 from pathlib import Path
 import re
 
-try:
-    import tomllib
-except ModuleNotFoundError:  # pragma: no cover - Python 3.10
-    from importlib import import_module
-
-    tomllib = import_module("tomli")
+import tomllib
 
 
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]

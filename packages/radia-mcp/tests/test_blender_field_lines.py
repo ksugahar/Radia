@@ -148,12 +148,14 @@ def test_stdio_tool_call_imports_numpy_without_stalling(tmp_path):
     async def call():
         async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
             await session.initialize()
-            result = await session.call_tool("blender_field_lines", {
+            return await session.call_tool("blender_field_lines", {
                 "dataset_path": str(_dataset(tmp_path / "d.h5")), "out_dir": str(tmp_path / "out")})
-            return json.loads(result.content[0].text)
 
-    res = asyncio.run(asyncio.wait_for(call(), 90))
-    assert res["status"] == "error" and "RADIA_BLENDER_EXE" in res["message"], res
+    result = asyncio.run(asyncio.wait_for(call(), 90))
+    assert result.is_error, result
+    assert result.content[0].text == (
+        "radia:execution:failed The operation failed. Check the local tool diagnostics."
+    )
 
 
 @live

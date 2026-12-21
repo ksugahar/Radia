@@ -35,9 +35,9 @@ def test_cli_result_contract(tmp_path):
     path = tmp_path / "case.usda"
     out = tmp_path / "result.json"
     model = ModelIR(
-        "loop",
+        "filament",
         sources=[Source("coil", "coil", "air", current=2, geometry={
-            "kind": "circular_loop", "radius": 0.1, "width": 0.001, "height": 0.001,
+            "kind": "filaments", "paths": [[[-0.1, 0.1, 0], [0.1, 0.1, 0]]],
         })],
         outputs=[Output("axis", "B_at_point", point=[0, 0, 0])],
     )

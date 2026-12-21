@@ -5,7 +5,7 @@ meshing, electromagnetics, optimization, and post-processing.
 
 ## Install and discover
 
-Requires Python 3.10 or newer and MCP SDK mcp>=2.4.0,<3.
+Requires Python 3.11 or newer and MCP SDK mcp>=2.4.0,<3.
 
 ```sh
 pip install radia-mcp
@@ -25,6 +25,10 @@ For curved Kelvin artifacts, see the
 ## Optional install extras
 
 Add the extras you need when installing, for example `pip install radia-mcp[gmsh]`.
+
+### ModelIR
+
+Exact circular loops and finite solenoids in ModelIR require a Radia release after 5.6.0. Filaments and other ModelIR routes support Radia 5.6.0. See the [ModelIR v1 specification](docs/modelir/spec-v1.md).
 
 Available extras are `blender`, `build123d`, `cubit`, `full`, `gmsh`, `gpu`, `maintenance`, `modelir`, `numeric`, `radia`, `shape-regeneration`, `urn`, `youtube`.
 

@@ -53,16 +53,9 @@ def _snapshot(source: Path, commit: str, *, clean: bool) -> dict:
     ]
     if len(versions) != 1:
         raise ValueError("Candidate package version must be explicitly declared")
-    try:
-        import tomllib
+    import tomllib
 
-        manifest = tomllib.loads((source / "pyproject.toml").read_text(encoding="utf-8"))
-    except ImportError:
-        try:
-            import tomlkit
-        except ImportError as exc:
-            raise ValueError("Python 3.10 activation requires radia-mcp[maintenance]") from exc
-        manifest = tomlkit.parse((source / "pyproject.toml").read_text(encoding="utf-8"))
+    manifest = tomllib.loads((source / "pyproject.toml").read_text(encoding="utf-8"))
     project = manifest.get("project", {})
     if project.get("name") != "radia-mcp" or project.get("version") != versions[0]:
         raise ValueError("Only a consistent radia-mcp distribution may be activated")
