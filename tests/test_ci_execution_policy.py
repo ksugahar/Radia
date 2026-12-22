@@ -374,9 +374,9 @@ def test_policy_twins_define_the_same_compute_host_routing():
     assert "one heavy job at a time" in normalized.lower()
     assert "running jobs and available memory" in normalized
     assert "never stop another session's jobs" in normalized
-    assert "build-host CPU <=8 physical cores/job and <=6 host-wide is unconditional" in normalized
-    assert "no admission, owner-pool, idle-core or load gates" in normalized
-    assert "Count all CI/build/validation/research trees, not compiler children; <=6 TOTAL" in normalized
+    assert "build-host CPU jobs go through the job queue, <=4 cores/job (one block)" in normalized
+    assert "no other admission or load gates" in normalized
+    assert "Jobs have no time limit; one past 30 minutes is checked for a fault by its submitter" in normalized
     assert "After access approval, GPU scale, claim timing and validation jobs will run on Wisteria-A (one timing job at a time)" in normalized
     assert "GPU speed bar is the CPU of the same Wisteria-A node" in normalized
     assert "Record host CPU use, avoid oversubscription" in normalized
