@@ -146,13 +146,14 @@ def test_element_clusters_cover_the_full_charge_gram():
     )
     mesh.Curve(2)
     with ng.TaskManager():
-        fes = ng.HDiv(mesh, order=2)
+        fes = ng.HDiv(mesh, order=1)
         affine_mesh = MakeStructured3DMesh(hexes=True, nx=2, ny=2, nz=2)
         _, charge_clustered, _, _ = V._build_charge_gram_hex(
             ng.HDiv(affine_mesh, order=2), glout_n=2, glin_n=2, leafsize=64, eta=2.0,
         )
         _, grouped, _, _ = V._build_charge_gram_hex(
-            fes, glout_n=2, glin_n=2, leafsize=1, eta=1.0e-6,
+            fes, glout_n=2, glin_n=2, glnear_n=2, glin_self_n=2,
+            glpair_n=2, glpair_affine_n=2, leafsize=1, eta=1.0e-6,
         )
         stats = grouped.stats()
         assert stats["build_admissible_host_pairs"] == 0, stats
@@ -163,7 +164,8 @@ def test_element_clusters_cover_the_full_charge_gram():
         )
         strip.Curve(2)
         _, compressed, _, _ = V._build_charge_gram_hex(
-            ng.HDiv(strip, order=2), glout_n=2, glin_n=2, leafsize=1, eta=64.0,
+            ng.HDiv(strip, order=1), glout_n=2, glin_n=2, glnear_n=2, glin_self_n=2,
+            glpair_n=2, glpair_affine_n=2, leafsize=1, eta=64.0,
         )
         assert compressed.stats()["build_admissible_host_pairs"] > 0
         vector = np.random.default_rng(451).normal(size=int(stats["n_dof"]))

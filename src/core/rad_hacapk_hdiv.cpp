@@ -8054,7 +8054,10 @@ void RadHACApKChargeGram::ExtractCoordinates()
     }
     m_elementBounds.clear();
     m_dof_offset.clear();
-    if (!m_hexmode || m_wedgemode || m_d2 || !m_hostType.empty() || !m_image_masks.empty())
+    // Keep BDM2 charge clustering: the ranked mapped strip exposes excess
+    // projected ACA error under element clustering at the existing tolerance.
+    if (!m_hexmode || m_hexAffineOrder != 1 || m_wedgemode || m_d2 ||
+        !m_hostType.empty() || !m_image_masks.empty())
         return;
     if (std::all_of(m_hexAffineCell.begin(), m_hexAffineCell.end(),
                     [](unsigned char affine) { return affine != 0; }))
