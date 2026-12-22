@@ -6923,6 +6923,84 @@ PYBIND11_MODULE(_radia_pybind, m) {
             manager_=std::make_unique<RadHACApKBEMManager>(provider_,double_layer);
         }
 
+        // Static RT0 trace: degree-two panel rule on far pairs only.
+        // Analytic near blocks and the half jump are added by the caller.
+        static std::unique_ptr<PyHACApKBEMManager> FromStaticTraceFar(
+                py::array_t<double, py::array::c_style | py::array::forcecast> coords,
+                py::array_t<double, py::array::c_style | py::array::forcecast> panels,
+                py::array_t<int, py::array::c_style | py::array::forcecast> support) {
+            struct Panel {
+                std::array<TVector3d, 3> vertex, point;
+                TVector3d center, normal_area;
+                double area2, radius;
+            };
+            if (coords.ndim()!=2 || coords.shape(1)!=3 || coords.shape(0)<=0 ||
+                coords.shape(0)>std::numeric_limits<int>::max() ||
+                panels.ndim()!=2 || panels.shape(1)!=9 || panels.shape(0)<=0 ||
+                panels.shape(0)>std::numeric_limits<int>::max() ||
+                support.ndim()!=2 || support.shape(0)!=coords.shape(0) || support.shape(1)!=4)
+                throw std::invalid_argument("invalid static RT0 trace array dimensions");
+            const auto dot = [](const TVector3d& a, const TVector3d& b) {
+                return a.x*b.x+a.y*b.y+a.z*b.z;
+            };
+            const auto cross = [](const TVector3d& a, const TVector3d& b) {
+                return TVector3d(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);
+            };
+            std::vector<Panel> geometry(static_cast<size_t>(panels.shape(0)));
+            auto vertices = panels.unchecked<2>();
+            for (size_t i=0; i<geometry.size(); ++i) {
+                auto& p = geometry[i];
+                for (int j=0;j<3;++j)
+                    p.vertex[j] = TVector3d(vertices(i,3*j),vertices(i,3*j+1),vertices(i,3*j+2));
+                p.center = (p.vertex[0]+p.vertex[1]+p.vertex[2])*(1.0/3.0);
+                p.normal_area = cross(p.vertex[1]-p.vertex[0],p.vertex[2]-p.vertex[0]);
+                p.area2 = std::sqrt(dot(p.normal_area,p.normal_area));
+                if (!(p.area2>0) || !std::isfinite(p.area2))
+                    throw std::invalid_argument("degenerate static RT0 trace panel");
+                p.radius = 0;
+                for (int j=0;j<3;++j) {
+                    const auto offset = p.vertex[j]-p.center;
+                    p.point[j] = p.center+offset*0.5;
+                    p.radius = std::max(p.radius,std::sqrt(dot(offset,offset)));
+                }
+            }
+            struct Local { int panel, opposite, sign; };
+            std::vector<std::array<Local,2>> incidence(static_cast<size_t>(coords.shape(0)));
+            auto map = support.unchecked<2>();
+            for (size_t i=0;i<incidence.size();++i) for (int j=0;j<2;++j) {
+                const int panel=map(i,2*j), code=map(i,2*j+1);
+                if (panel<0 || static_cast<size_t>(panel)>=geometry.size() ||
+                    code==0 || code < -3 || code > 3)
+                    throw std::invalid_argument("invalid static RT0 trace support");
+                incidence[i][j] = {panel,std::abs(code)-1,code>0 ? 1 : -1};
+            }
+            auto entries = [geometry=std::move(geometry), incidence=std::move(incidence),dot,cross]
+                    (int nr,int nc,const int* rows,const int* cols,double* out) {
+                constexpr double weight=1.0/(144.0*3.14159265358979323846);
+                for(int i=0;i<nr;++i) for(int j=0;j<nc;++j) {
+                    double sum=0;
+                    for(const auto& a:incidence[rows[i]]) for(const auto& b:incidence[cols[j]]) {
+                        const auto& t=geometry[a.panel];
+                        const auto& s=geometry[b.panel];
+                        const auto centers=t.center-s.center;
+                        const double cutoff=4*(t.radius+s.radius);
+                        if(dot(centers,centers)<=cutoff*cutoff) continue;
+                        for(const auto& x:t.point) for(const auto& y:s.point) {
+                            const auto delta=x-y;
+                            const double r2=dot(delta,delta);
+                            const auto source=y-s.vertex[b.opposite];
+                            const auto test=x-t.vertex[a.opposite];
+                            sum += a.sign*b.sign*weight/t.area2 *
+                                dot(test,cross(t.normal_area,cross(source,delta)))/
+                                (r2*std::sqrt(r2));
+                        }
+                    }
+                    out[static_cast<size_t>(i)*nc+j]=sum;
+                }
+            };
+            return std::unique_ptr<PyHACApKBEMManager>(
+                new PyHACApKBEMManager(std::move(coords),std::move(entries),StaticTraceFarTag{}));
+        }
         static std::unique_ptr<PyHACApKBEMManager> FromRealGalerkin(
                 py::array_t<double, py::array::c_style | py::array::forcecast> coords,
                 py::capsule capsule) {
@@ -7002,6 +7080,14 @@ PYBIND11_MODULE(_radia_pybind, m) {
         }
 
     private:
+        struct StaticTraceFarTag {};
+        PyHACApKBEMManager(py::array_t<double, py::array::c_style | py::array::forcecast> coords,
+                           std::function<void(int,int,const int*,const int*,double*)> entries,
+                           StaticTraceFarTag)
+            : coords_(std::move(coords)) {
+            manager_=std::make_unique<RadHACApKBEMManager>(
+                coords_.data(),static_cast<int>(coords_.shape(0)),std::move(entries));
+        }
         // NGSolve IntegralOperator.CalcSubMatrixCapsule on its "backend" ABI.
         struct GalerkinBackend {
             void (*apply)(int, int, const int*, const int*, double*, void*);
@@ -7075,6 +7161,8 @@ PYBIND11_MODULE(_radia_pybind, m) {
         .def(py::init<py::array_t<double, py::array::c_style | py::array::forcecast>,
                        py::array_t<double, py::array::c_style | py::array::forcecast>>(),
              py::arg("coords"), py::arg("entries"))
+        .def_static("_from_static_trace_far", &PyHACApKBEMManager::FromStaticTraceFar,
+                    py::arg("coords"), py::arg("panels"), py::arg("support"))
         .def_static("_from_real_galerkin", &PyHACApKBEMManager::FromRealGalerkin,
                     py::arg("coords"), py::arg("capsule"))
         .def("BuildHMatrix", &PyHACApKBEMManager::BuildHMatrix,
