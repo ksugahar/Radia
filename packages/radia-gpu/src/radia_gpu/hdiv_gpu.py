@@ -1379,6 +1379,7 @@ def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_CO
             **plan_images,
         )
         permutation, blocks = gram._aca_geometry(aca["leaf_size"], aca["eta"])
+        arguments["aca"]["eps"] = gram._effective_aca_tolerance(aca["eps"])
         if len(permutation) != len(arguments["charge_host"]):
             raise ValueError("CPU and GPU ACA charge dimensions differ")
         digest = hashlib.sha256()
