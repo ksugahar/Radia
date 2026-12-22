@@ -340,6 +340,9 @@ InitialConditionAPI.initial:phase
 InitialConditionAPI.initial:regions
 InitialConditionAPI.initial:temperature
 InitialConditionAPI.initial:displacement
+InitialConditionAPI.initial:velocityPoints
+InitialConditionAPI.initial:velocityValues
+InitialConditionAPI.initial:velocityInterpolation
 InitialConditionAPI.initial:velocity
 InitialConditionAPI.initial:electricPotential
 TimeFunctionAPI.function:abscissa

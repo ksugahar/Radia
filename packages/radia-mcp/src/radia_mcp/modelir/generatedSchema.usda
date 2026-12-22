@@ -955,6 +955,9 @@ class "InitialConditionAPI"
             string unit = "m"
         }
     )
+    double3[] initial:velocityPoints (customData = { string unit = "m" })
+    double3[] initial:velocityValues (customData = { string unit = "m/s" })
+    token initial:velocityInterpolation (allowedTokens = ["nearest"])
     double3 initial:velocity (
         customData = {
             string unit = "m/s"

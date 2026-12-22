@@ -8,6 +8,7 @@ from pxr import Sdf, Usd
 from radia_mcp.modelir.acoustic_laws import (
     acoustic_wavenumber, incident_plane_pressure, validate_acoustic_laws,
 )
+from radia_mcp.modelir.materials import material_completeness
 from radia_mcp.modelir.names import require_known_names
 
 
@@ -53,6 +54,11 @@ def test_plane_pressure_reference():
     ("incidentWave:phaseOrigin", None, "phaseOrigin"),
     ("incidentWave:direction", (2, 0, 0), "unit vector"),
     ("incidentWave:direction", (0, 0, 1), "model plane"),
+    ("axis", None, "model axis"),
+    ("study", None, "frequency studies"),
+    ("amplitude", None, "phasorAmplitude"),
+    ("field", None, "requires field targets"),
+    ("count", None, "exactly one"),
 ])
 def test_plane_record(attr, value, error):
     stage = record()
@@ -60,15 +66,31 @@ def test_plane_record(attr, value, error):
     model.AddAppliedSchema("ModelSpaceAPI")
     model.GetAttribute("space:kind").Set("planar")
     field = api(stage, "Field", "FieldAPI", [("field:formulation", "acoustic")])
-    api(stage, "Study", "StudyAPI", [("study:kind", "frequency"), ("study:phasorAmplitude", "peak")])
+    study = api(stage, "Study", "StudyAPI", [("study:kind", "frequency"), ("study:phasorAmplitude", "peak")])
     wave = api(stage, "Wave", "IncidentWaveAPI", [
         ("incidentWave:kind", "plane"), ("incidentWave:pressureAmplitude", 2),
         ("incidentWave:phase", .3), ("incidentWave:phaseOrigin", (.1, 0, 0)),
         ("incidentWave:direction", (1, 0, 0)),
     ], [("incidentWave:field", [field.GetPath()])])
+    if attr == "axis":
+        model.GetAttribute("space:kind").Set("axisymmetric")
+        model.GetAttribute("space:axisDirection").Set((0, 0, 1))
+    elif attr == "study":
+        study.GetAttribute("study:kind").Set("stationary")
+    elif attr == "amplitude":
+        study.GetAttribute("study:phasorAmplitude").Clear()
+    elif attr == "field":
+        wave.GetRelationship("incidentWave:field").ClearTargets(True)
+    elif attr == "count":
+        other = api(stage, "Other", "FieldAPI", [("field:formulation", "acoustic")])
+        wave.GetRelationship("incidentWave:field").AddTarget(other.GetPath())
+    elif attr:
+        attribute = wave.GetAttribute(attr)
+        if value is None:
+            attribute.Clear()
+        else:
+            attribute.Set(value)
     if error:
-        property_ = wave.GetAttribute(attr)
-        property_.Clear() if value is None else property_.Set(value)
         with pytest.raises(ValueError, match=error):
             validate_acoustic_laws(stage)
         model.GetAttribute("model:irVersion").Set("1.0.0")
@@ -79,13 +101,18 @@ def test_plane_record(attr, value, error):
 @pytest.mark.parametrize("problem,error", [
     (None, None), ("scalar", "mutually exclusive"), ("missing", "distinct"),
     ("grid", "identical"), ("phasor", "phasorTimeConvention"),
+    ("wrong target", "PropertyTableAPI"), ("unit", "dependentUnit"),
+    ("frequency", "increasing"), ("values", "one finite value"),
 ])
 def test_complex_material(quantity, unit, problem, error):
     stage = record()
-    api(stage, "Field", "FieldAPI", [("field:formulation", "acoustic")])
+    api(stage, "Fields/Acoustic", "FieldAPI", [("field:formulation", "acoustic")])
     study = api(stage, "Study", "StudyAPI", [("study:kind", "frequency"),
                                             ("study:phasorTimeConvention", "exp(+jwt)")])
     material = api(stage, "Material", "MaterialAPI")
+    api(stage, "Regions/Fluid", "RegionAPI", targets=[
+        ("region:material", [material.GetPath()]),
+    ])
     name = "material:" + quantity
     for part in ("Real", "Imaginary"):
         table = api(stage, "Material/" + part, "PropertyTableAPI", [
@@ -93,8 +120,19 @@ def test_complex_material(quantity, unit, problem, error):
             ("table:dependentUnit", unit), ("table:inputs", [100, 200]),
             ("table:values", [1, 2]),
         ])
-        if part == "Imaginary" and problem == "grid":
-            table.GetAttribute("table:inputs").Set([100, 300])
+        if part == "Imaginary":
+            if problem == "grid":
+                table.GetAttribute("table:inputs").Set([100, 300])
+            elif problem == "wrong target":
+                table.RemoveAppliedSchema("PropertyTableAPI")
+                for attr in table.GetAuthoredAttributes():
+                    table.RemoveProperty(attr.GetName())
+            elif problem == "unit":
+                table.GetAttribute("table:dependentUnit").Set("K")
+            elif problem == "frequency":
+                table.GetAttribute("table:inputs").Set([200, 100])
+            elif problem == "values":
+                table.GetAttribute("table:values").Set([1])
         if part != "Imaginary" or problem != "missing":
             material.GetRelationship(name + part + "Table").SetTargets([table.GetPath()])
     if problem == "scalar":
@@ -107,3 +145,6 @@ def test_complex_material(quantity, unit, problem, error):
             validate_acoustic_laws(stage)
     else:
         validate_acoustic_laws(stage)
+        report = str(material_completeness(stage))
+        assert quantity not in report
+        assert ("soundSpeed" if quantity == "density" else "density") in report

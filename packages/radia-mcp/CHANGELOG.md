@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Describe position-dependent initial velocity with nearest-point interpolation.
+
 - Describe structural joint loads and isotropic thermoelastic damping.
 
 - Describe porous momentum resistance and steady age-of-air transport.

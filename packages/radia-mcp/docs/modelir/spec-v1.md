@@ -738,6 +738,14 @@ reference temperature T0. For isotropic material the volumetric heat source
 is `Q = -T0 alpha (3 lambda + 2 mu) d(div u)/dt`, with thermal strain from the
 same temperature. A reader refuses anisotropic thermoelastic damping.
 
+## Position-dependent initial velocity
+
+Author paired `initial:velocityPoints` and `initial:velocityValues` in model
+axes with the same nonzero length and distinct points. The table replaces
+`initial:velocity`. With `nearest`, use the velocity of the point at minimum
+Euclidean distance, choosing the first authored row if distances tie.
+A reader refuses a missing interpolation token.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -1217,6 +1225,9 @@ above and reads the typed OpenBoundaryAPI block.
 | `initial:regions` | relationship | — | Optional | — | — | USD target paths for regions |
 | `initial:temperature` | double | K | Optional | — | — | Temperature |
 | `initial:displacement` | double3 | m | Optional | — | — | Displacement |
+| `initial:velocityPoints` | double3[] | m | Optional | — | — | Velocity points |
+| `initial:velocityValues` | double3[] | m/s | Optional | — | — | Velocity values |
+| `initial:velocityInterpolation` | token | — | Optional | — | `nearest` | Velocity interpolation |
 | `initial:velocity` | double3 | m/s | Optional | — | — | Velocity |
 | `initial:electricPotential` | double | V | Optional | — | — | Electric potential |
 

@@ -737,3 +737,11 @@ a frequency or eigenfrequency study. It requires a positive absolute
 reference temperature T0. For isotropic material the volumetric heat source
 is `Q = -T0 alpha (3 lambda + 2 mu) d(div u)/dt`, with thermal strain from the
 same temperature. A reader refuses anisotropic thermoelastic damping.
+
+## Position-dependent initial velocity
+
+Author paired `initial:velocityPoints` and `initial:velocityValues` in model
+axes with the same nonzero length and distinct points. The table replaces
+`initial:velocity`. With `nearest`, use the velocity of the point at minimum
+Euclidean distance, choosing the first authored row if distances tie.
+A reader refuses a missing interpolation token.

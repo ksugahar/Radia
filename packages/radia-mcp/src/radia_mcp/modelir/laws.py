@@ -453,6 +453,9 @@ def validate_laws(stage):
     from .solid_laws import validate_solid_laws
 
     validate_solid_laws(stage)
+    from .initial_velocity import validate_initial_velocity_tables
+
+    validate_initial_velocity_tables(stage)
     _validate_film_laws(stage)
     _validate_floating_temperature(stage)
 

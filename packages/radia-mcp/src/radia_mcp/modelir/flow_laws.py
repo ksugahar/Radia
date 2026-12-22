@@ -337,10 +337,10 @@ def _validate_porous_region(stage, region):
     paths = _targets(region, solid)
     if not paths and all(_value(region, name) is None for name in (linear, quadratic, porosity)):
         return
-    if (_attribute_number(region, linear, nonnegative=True) == 0
-            and _attribute_number(region, quadratic, nonnegative=True) == 0):
+    c1 = _attribute_number(region, linear, nonnegative=True)
+    c2 = _attribute_number(region, quadratic, nonnegative=True)
+    if c1 == c2 == 0:
         _fail(region, linear, "at least one resistance must be positive")
-    _attribute_number(region, quadratic, nonnegative=True)
     if _value(region, porosity) is not None and _attribute_number(region, porosity, positive=True) > 1:
         _fail(region, porosity, "must be at most one")
     if paths and (len(paths) != 1 or not (material := _prim(stage, paths[0]))

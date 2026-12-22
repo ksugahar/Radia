@@ -61,3 +61,12 @@ def test_age(problem, error):
             validate_scalar_laws(stage)
     else:
         validate_scalar_laws(round_trip(stage))
+
+
+def test_porous_solid_requires_material():
+    stage = record()
+    api(stage, "Region", "RegionAPI", [
+        ("porous:linearResistance", 1), ("porous:quadraticResistance", 0),
+    ], [("porous:solidMaterial", ["/Model/Missing"])])
+    with pytest.raises(ValueError, match="one material target"):
+        validate_scalar_laws(round_trip(stage))
