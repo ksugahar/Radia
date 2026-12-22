@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define incremental B-H permeability and DC coil bias.
+
 - Define alternating cylindrical and circular-arc magnet poles.
 
 - Define power-law creep with time and strain hardening.

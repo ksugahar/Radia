@@ -179,6 +179,9 @@ class "MagneticMaterialAPI" (
     token magnetic:permeabilityState (
         allowedTokens = ["unknown", "unset"]
     )
+    rel magnetic:incrementalBHCurve
+    token magnetic:incrementalLookup (allowedTokens = ["H", "B"])
+    token magnetic:incrementalDirection (allowedTokens = ["parallel_only", "isotropic"])
     rel magnetic:bhCurve
     double magnetic:lossTangent (
         customData = {
@@ -455,6 +458,7 @@ class "CoilAPI" (
     )
     token coil:excitationKind
     token coil:returnConvention
+    double coil:biasCurrent (customData = { string unit = "A" })
     double coil:current (
         customData = {
             string unit = "A"

@@ -62,7 +62,7 @@ def _validate_shift(stage, prim, values, paths):
             _fail(prim, "prony:shiftTable", "requires one log10 shift table over temperature in K")
         try:
             temperatures = _value(table, "table:inputs")
-            _check_rows(temperatures, _value(table, "table:values"))
+            _check_rows(temperatures, _value(table, "table:values"), control_points=False)
         except ValueError as error:
             _fail(table, "table:inputs/table:values", str(error))
         if temperatures[0] <= 0:

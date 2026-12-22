@@ -42,14 +42,14 @@ def validate_expansion_tables(stage):
             columns = (_value(prim, "table:values"),)
         for rows in columns:
             try:
-                _check_rows(_value(prim, "table:inputs"), rows)
+                _check_rows(_value(prim, "table:inputs"), rows, control_points=False)
             except ValueError as error:
                 _fail(prim, "table:inputs", str(error))
 
 
 def linear_expansion_strain(temperatures, coefficients, initial, final, meaning, reference=None):
     """Return scalar strain within the row range for piecewise linear coefficients."""
-    _check_rows(temperatures, coefficients)
+    _check_rows(temperatures, coefficients, control_points=False)
     if not all(temperatures[0] <= t <= temperatures[-1] for t in (initial, final)):
         raise ValueError("integration endpoints must lie within the table")
 

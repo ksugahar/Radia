@@ -36,9 +36,10 @@ def _attribute_number(prim, name, *, positive=False, nonnegative=False):
     return value
 
 
-def _check_rows(x_rows, y_rows):
-    if x_rows is None or len(x_rows) < 2 or len(x_rows) == 3:
-        raise ValueError("requires two or at least four abscissas")
+def _check_rows(x_rows, y_rows, *, control_points=True):
+    if x_rows is None or len(x_rows) < 2 or (control_points and len(x_rows) == 3):
+        requirement = "two or at least four" if control_points else "at least two"
+        raise ValueError(f"requires {requirement} abscissas")
     if not all(map(isfinite, x_rows)) or any(a >= b for a, b in zip(x_rows, x_rows[1:])):
         raise ValueError("abscissas must be finite and strictly increasing")
     if y_rows is None or len(y_rows) != len(x_rows) or not all(map(isfinite, y_rows)):
@@ -570,6 +571,9 @@ def validate_laws(stage):
     from .creep_laws import validate_creep_laws
 
     validate_creep_laws(stage)
+    from .incremental_magnetics import validate_incremental_magnetics
+
+    validate_incremental_magnetics(stage)
 
 
 _EPSILON_0 = 8.8541878128e-12

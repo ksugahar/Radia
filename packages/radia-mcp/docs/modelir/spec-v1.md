@@ -1012,6 +1012,28 @@ elements. The neighbouring directions at a middle coincide only at
 r = R cos(pi/P). Both laws use the authored remanence magnitude throughout
 and exclude a separate region coordinate system.
 
+### DC-biased magnetics
+
+First solve the nonlinear DC bias using the main B-H curve and DC
+currents. At each point, use the operating H or B to look up dB/dH on
+the separate `magnetic:incrementalBHCurve`. Use this incremental
+permeability in the linear harmonic or static solve for a signal small
+relative to the bias. The lookup word selects H or B. The direction word
+applies the increment along the local bias direction (`parallel_only`)
+or in every direction (`isotropic`). A reader requires both words to
+interpret the incremental curve.
+
+The incremental table has strictly increasing H in A/m and nondecreasing B
+in T. Its linear segments give piecewise constant slopes. The derivative at
+a row is undefined and the reader uses the segment above it. When looking
+up B at repeated row values, use the segment above the last equal B row.
+At the upper endpoint no segment is available above the row.
+
+A coil in a frequency study of its field may have a plain DC
+`coil:biasCurrent` in A per turn, multiplied by the same `coil:turnCount`
+as the AC current. Only the AC signal uses `study:phasorAmplitude`.
+The bias can also be used in fields with linear materials.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -1102,6 +1124,9 @@ above and reads the typed OpenBoundaryAPI block.
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
 | `magnetic:permeabilityState` | token | — | Optional | — | `unknown`, `unset` | Permeability state |
+| `magnetic:incrementalBHCurve` | relationship | — | Optional | — | — | USD target paths for incremental BHCurve |
+| `magnetic:incrementalLookup` | token | — | Optional | — | `H`, `B` | Incremental lookup |
+| `magnetic:incrementalDirection` | token | — | Optional | — | `parallel_only`, `isotropic` | Incremental direction |
 | `magnetic:bhCurve` | relationship | — | Optional | — | — | Constitutive table relating field strength H to flux density B |
 | `magnetic:lossTangent` | double | 1 | Optional | — | — | Loss tangent |
 
@@ -1228,6 +1253,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `coil:turnCount` | double | 1 | Optional | — | — | Number of turns represented by the winding |
 | `coil:excitationKind` | token | — | Optional | — | — | Excitation kind |
 | `coil:returnConvention` | token | — | Optional | — | — | Return convention |
+| `coil:biasCurrent` | double | A | Optional | — | — | Bias current |
 | `coil:current` | double | A | Optional | — | — | Current carried by the excitation |
 | `coil:voltage` | double | V | Optional | — | — | Voltage |
 | `coil:phase` | double | rad | Optional | — | — | Phase in rad of the real cosine winding excitation. Positive phase leads. |

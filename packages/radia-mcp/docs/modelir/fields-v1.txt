@@ -56,6 +56,9 @@ RegionAPI.region:stageActive
 RegionAPI.region:coordinateSystem
 RegionAPI.region:pressureFlowInterpolation
 MagneticMaterialAPI.magnetic:permeabilityState
+MagneticMaterialAPI.magnetic:incrementalBHCurve
+MagneticMaterialAPI.magnetic:incrementalLookup
+MagneticMaterialAPI.magnetic:incrementalDirection
 MagneticMaterialAPI.magnetic:bhCurve
 MagneticMaterialAPI.magnetic:lossTangent
 BHCurveAPI.bh:fieldStrengths
@@ -122,6 +125,7 @@ SourceAPI.source:timeFunction
 CoilAPI.coil:turnCount
 CoilAPI.coil:excitationKind
 CoilAPI.coil:returnConvention
+CoilAPI.coil:biasCurrent
 CoilAPI.coil:current
 CoilAPI.coil:voltage
 CoilAPI.coil:phase

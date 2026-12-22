@@ -64,7 +64,7 @@ def validate_creep_laws(stage):
             _token(table, "table:interpolation", ("linear", "cubic_spline"))
             xs, ys = _value(table, "table:inputs"), _value(table, "table:values")
             try:
-                _check_rows(xs, ys)
+                _check_rows(xs, ys, control_points=False)
             except ValueError as error:
                 _fail(table, "table:inputs/table:values", str(error))
             if xs[0] <= 0 or any(y < 0 or (name != "creep:a0" and y == 0) for y in ys):
