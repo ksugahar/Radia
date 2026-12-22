@@ -258,6 +258,6 @@ def test_thermal_rejects_scalar_options(name, value):
 def test_undeclared_version_uses_current_rules():
     stage = record()
     coupling(stage, "unknown", *fields(stage, "thermal", "elastic"))
-    stage.GetDefaultPrim().GetAttribute("model:irVersion").Clear()
+    assert stage.GetDefaultPrim().RemoveProperty("model:irVersion")
     with pytest.raises(ValueError, match="coupling:quantity"):
         validate_laws(stage)
