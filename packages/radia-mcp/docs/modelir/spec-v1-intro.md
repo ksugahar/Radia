@@ -1255,3 +1255,17 @@ each row angle. The closed branch has zero voltage. A positive
 `circuit:offResistance` is the open-state resistance as authored. Omission
 gives an ideal open circuit. Symmetry and parallel factors apply as for
 other circuit branches.
+
+
+### Periodic pair factor
+
+From 1.1.0, a `periodic` boundary may specify both finite components
+`boundary:periodicFactorReal` and `boundary:periodicFactorImaginary` of a
+nonzero factor F. Omit both for F = 1. With an authored factor the boundary
+targets one field, and the ordered pair is the single own support in
+`boundary:supports` followed by the single partner in
+`boundary:pairedSupport`. Different fields may use different factors
+on the same pair. The partner value and each stress or flux component in
+the same axes equal F times the respective own value. The test function
+factor is 1/F. A nonzero imaginary component requires a frequency or
+eigenfrequency study and uses that study's phasor convention.

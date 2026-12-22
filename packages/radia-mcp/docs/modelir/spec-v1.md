@@ -1256,6 +1256,20 @@ each row angle. The closed branch has zero voltage. A positive
 gives an ideal open circuit. Symmetry and parallel factors apply as for
 other circuit branches.
 
+
+### Periodic pair factor
+
+From 1.1.0, a `periodic` boundary may specify both finite components
+`boundary:periodicFactorReal` and `boundary:periodicFactorImaginary` of a
+nonzero factor F. Omit both for F = 1. With an authored factor the boundary
+targets one field, and the ordered pair is the single own support in
+`boundary:supports` followed by the single partner in
+`boundary:pairedSupport`. Different fields may use different factors
+on the same pair. The partner value and each stress or flux component in
+the same axes equal F times the respective own value. The test function
+factor is 1/F. A nonzero imaginary component requires a frequency or
+eigenfrequency study and uses that study's phasor convention.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -1597,6 +1611,8 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:shellRotation` | double3 | rad | Optional | — | — | Right-handed shell rotation vector in global axes. |
 | `boundary:shellRotationActive` | bool[] | — | Optional | — | — | Three component activation flags for the shell rotation vector. |
 | `boundary:edgeMomentResultant` | double3 | N*m | Optional | — | — | Total right-handed moment over all record edges in global axes. |
+| `boundary:periodicFactorReal` | double | — | Optional | — | — | Periodic factor real |
+| `boundary:periodicFactorImaginary` | double | — | Optional | — | — | Periodic factor imaginary |
 | `boundary:pairedSupport` | relationship | — | Optional | — | — | USD target paths for paired Support |
 | `boundary:pairTransform` | relationship | — | Optional | — | — | USD target paths for pair Transform |
 | `boundary:current` | double | A | Optional | — | — | Electric current entering the field region through the supports. Positive values flow inward, opposite to the outward-positive boundary fluxes. |

@@ -768,6 +768,8 @@ class "BoundaryConditionAPI" (
         doc = "Total right-handed moment over all record edges in global axes."
         customData = { string unit = "N*m" }
     )
+    double boundary:periodicFactorReal
+    double boundary:periodicFactorImaginary
     rel boundary:pairedSupport
     rel boundary:pairTransform
     double boundary:current (

@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define field-specific factors for periodic pairs.
+
 - Define circuit diode and switch laws and motor friction at rest.
 
 - Define structural sheets, shell rotations and edge moments.

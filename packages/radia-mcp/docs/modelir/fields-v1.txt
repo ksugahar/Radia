@@ -232,6 +232,8 @@ BoundaryConditionAPI.boundary:jointLateralConstraint
 BoundaryConditionAPI.boundary:shellRotation
 BoundaryConditionAPI.boundary:shellRotationActive
 BoundaryConditionAPI.boundary:edgeMomentResultant
+BoundaryConditionAPI.boundary:periodicFactorReal
+BoundaryConditionAPI.boundary:periodicFactorImaginary
 BoundaryConditionAPI.boundary:pairedSupport
 BoundaryConditionAPI.boundary:pairTransform
 BoundaryConditionAPI.boundary:current

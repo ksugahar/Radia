@@ -529,6 +529,9 @@ def validate_laws(stage):
     validate_sheets(stage)
     validate_contact_resistance(stage)
     validate_boundary_laws(stage)
+    from .periodic_laws import validate_periodic_factors
+
+    validate_periodic_factors(stage)
     _validate_total_heat(stage)
     _validate_electromagnetic_laws(stage)
     from .electric_laws import validate_electric_laws
