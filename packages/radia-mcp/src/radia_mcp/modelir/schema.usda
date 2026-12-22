@@ -350,7 +350,9 @@ class "FieldAPI" (
     token field:scalarQuantity (
         allowedTokens = ["tracer", "molar_concentration", "mass_concentration", "mole_fraction", "mass_fraction", "age"]
     )
-    rel field:advectingField
+    rel field:advectingField (
+        doc = "Fluid velocity field for passive scalar transport or thermal advection."
+    )
     double field:turbulentSchmidtNumber (
         customData = { string unit = "1" }
     )
@@ -845,10 +847,25 @@ class "CouplingAPI" (
     }
 )
 {
-    token coupling:quantity
+    token coupling:quantity (
+        allowedTokens = [
+            "temperature", "joule_heating", "electromagnetic_loss", "magnetic_force",
+            "lorentz_force", "electrostatic_force", "fluid_traction", "structural_velocity",
+            "acoustic_pressure", "displacement", "thermoelastic_damping"
+        ]
+    )
     double coupling:referenceTemperature (customData = { string unit = "K" })
-    token coupling:direction
-    token coupling:temporalMode
+    token coupling:direction (allowedTokens = ["one_way", "two_way"])
+    token coupling:temporalMode (
+        allowedTokens = ["stationary", "instantaneous", "period_average", "harmonic", "second_harmonic"]
+    )
+    token[] coupling:lossComponents (
+        doc = "Distinct contributions to total electromagnetic loss, when stated."
+    )
+    token coupling:forceRepresentation (
+        allowedTokens = ["body_force_density", "surface_traction", "nodal_force"]
+        doc = "Spatial representation of the transferred force, when stated."
+    )
     rel coupling:sourceField
     rel coupling:targetField
     rel coupling:supports

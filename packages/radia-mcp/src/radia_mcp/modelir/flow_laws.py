@@ -370,21 +370,23 @@ def validate_scalar_laws(stage):
     for prim in prims:
         if prim.HasAPI("RegionAPI"):
             _validate_porous_region(stage, prim)
-        scalar = _value(prim, "field:formulation") == formulation[0]
+        field_formulation = _value(prim, "field:formulation")
+        scalar = field_formulation == formulation[0]
+        thermal = version is not None and field_formulation in _THERMAL
         quantity, ambient, advecting, schmidt = (
             "field:scalarQuantity", "field:ambientScalarValue", "field:advectingField",
             "field:turbulentSchmidtNumber",
         )
         paths = _targets(prim, advecting)
+        flow = None
+        if paths and (scalar or thermal):
+            if len(paths) != 1:
+                _fail(prim, advecting, "requires at most one flow field")
+            flow = _require_fields(stage, prim, advecting, _FLUID)[0]
         if scalar:
             units = _token(prim, quantity, _SCALARS)
             if _value(prim, ambient) is not None:
                 _scalar_value(prim, ambient, units)
-            flow = None
-            if paths:
-                if len(paths) != 1:
-                    _fail(prim, advecting, "requires at most one flow field")
-                flow = _require_fields(stage, prim, advecting, _FLUID)[0]
             if _value(prim, schmidt) is not None:
                 if _value(flow, "field:flowRegime") != "turbulent":
                     _fail(prim, schmidt, "requires a turbulent advecting field")
@@ -395,7 +397,9 @@ def validate_scalar_laws(stage):
                 if not material:
                     _fail(region, "region:material", "requires material with scalar diffusivity")
                 _attribute_number(material, "material:scalarDiffusivity", nonnegative=True)
-        elif paths or any(_value(prim, name) is not None for name in (quantity, ambient, schmidt)):
+        elif (paths and not thermal) or any(
+            _value(prim, name) is not None for name in (quantity, ambient, schmidt)
+        ):
             _fail(prim, "field:formulation", f"requires {formulation[0]}")
         if _value(prim, "material:scalarDiffusivity") is not None:
             _attribute_number(prim, "material:scalarDiffusivity", nonnegative=True)

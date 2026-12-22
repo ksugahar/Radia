@@ -722,6 +722,82 @@ implicit. Use `prescribed_scalar` with value zero at inlets and `no_flux` at
 walls. Turbulent age transport uses the turbulent Schmidt number. A reader
 refuses turbulent age transport without it.
 
+## Field couplings
+
+Each `CouplingAPI` prim transfers one quantity. The `coupling:sourceField`
+and `coupling:targetField` relationships each identify one field, and the
+fields must differ. Omit `coupling:supports` to apply the transfer everywhere
+both fields meet. The closed vocabulary and validation below apply from
+ModelIR 1.1.0. Earlier records retain their authored spellings.
+
+| Quantity | Source | Target | Law |
+|---|---|---|---|
+| `temperature` | Thermal | Structural, electromagnetic or fluid | Transfer the temperature field. |
+| `joule_heating` | Electric currents or magnetic | Thermal | Conduction loss only, q = J·E = σ‖E‖² for isotropic conductivity. |
+| `electromagnetic_loss` | Magnetic, electric or electromagnetic wave | Thermal | Sum the named loss components. With no component list, the set is unstated. |
+| `magnetic_force` | Magnetic | Structural | Total magnetic force on currents, magnetized material and magnets. |
+| `lorentz_force` | Magnetic | Structural | Force density f = J × B on conductors only. |
+| `electrostatic_force` | Electrostatic | Structural | Traction from the electric field Maxwell stress. |
+| `fluid_traction` | Fluid | Structural | Traction on the solid t = −p n + τ n, with static pressure p and viscous stress τ. |
+| `structural_velocity` | Structural | Acoustic | The fluid's normal velocity equals the structure's. Harmonic velocity is v = jωu with exp(+jωt) and v = −jωu with exp(−jωt). |
+| `acoustic_pressure` | Acoustic | Structural | Traction t = −p n for acoustic pressure p. |
+| `displacement` | Structural | Any other field | Solve the target field on the deformed geometry. |
+| `thermoelastic_damping` | Thermal or elastic | Elastic or thermal, respectively | Mutual coupling under the structural thermoelastic damping law. |
+
+Structural fields include elasticity and piezoelectricity. Piezoelectricity
+also counts as an electric field. Magnetic fields include magnetostatics and
+magnetodynamics. For both traction laws, n is the unit normal from the solid
+into the fluid.
+
+Optional `coupling:lossComponents` applies only to `electromagnetic_loss`.
+The list must be nonempty and distinct, drawn from `conduction`,
+`hysteresis`, `lamination_eddy`, `excess` and `dielectric`. Use
+`joule_heating` for conduction alone.
+
+Optional `coupling:forceRepresentation` applies to `magnetic_force`,
+`lorentz_force` and `electrostatic_force`. The choices are
+`body_force_density` (N/m³), `surface_traction` (N/m²) and `nodal_force`
+(N at nodes of the source mesh). These can produce the same resultant and
+different local stress. `lorentz_force` excludes `surface_traction`.
+
+Optional `coupling:direction` is `one_way` when the target does not influence
+the source solve. `two_way` means the fields are solved together and requires
+an opposite `two_way` coupling between the same fields. The pair may transfer
+different quantities, such as `structural_velocity` and `acoustic_pressure`.
+Opposite directions
+cannot both be `one_way` or mix `one_way` and `two_way`.
+`thermoelastic_damping` is already mutual and excludes this attribute.
+
+Optional `coupling:temporalMode` is `stationary` for the value of a steady
+source, `instantaneous` for the value at each transient time, or
+`period_average` for the mean over one period of a periodic source.
+`harmonic` carries a complex amplitude at the source study frequency for
+linear quantities and for forces linearized about a static state. Quadratic
+losses exclude `harmonic`. `second_harmonic` carries the complex amplitude at
+twice the source frequency and applies only to the three electromagnetic
+force quantities, `joule_heating` and `electromagnetic_loss`. The quadratic
+response to a purely harmonic source has a mean and a second harmonic. Use
+one prim per component when transferring both. An omitted mode leaves the
+mode unknown. `thermoelastic_damping` excludes `coupling:temporalMode`.
+
+When the source field belongs to a frequency study, `period_average`,
+`harmonic` and `second_harmonic` require that study's `study:phasorAmplitude`.
+The convention applies to the input phasors and to the second-harmonic
+output amplitude. For inputs a and b, the mean product is Re(a conj(b))/2
+with peak phasors or Re(a conj(b)) with RMS phasors. The second-harmonic
+product is a b/2 with peak phasors or a b/√2 with RMS phasors.
+
+A missing optional word leaves its meaning unstated unless a default is given.
+When a reader needs an unstated choice, it refuses the record or asks for it.
+
+Thermal advection uses `field:advectingField` on the thermal field with a
+single fluid field target. That field's velocity u contributes div(ρ c u T)
+to the heat equation, where ρ is density and c is specific heat capacity.
+When thermal and fluid fields share regions, omission leaves their advection
+relationship unstated and a reader refuses the record. Purely solid models
+need no advecting field. `field:scalarQuantity`, `field:ambientScalarValue`
+and `field:turbulentSchmidtNumber` remain specific to passive scalars.
+
 ## Structural joint load and thermoelastic damping
 
 A `joint_load` uses `boundary:supports` for the primary supports and
@@ -914,7 +990,7 @@ above and reads the typed OpenBoundaryAPI block.
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
 | `field:scalarQuantity` | token | — | Required for scalar_transport | — | `tracer`, `molar_concentration`, `mass_concentration`, `mole_fraction`, `mass_fraction`, `age` | Scalar quantity |
-| `field:advectingField` | relationship | — | Optional | — | — | USD target paths for advecting Field |
+| `field:advectingField` | relationship | — | Optional | — | — | Fluid velocity field for passive scalar transport or thermal advection. |
 | `field:turbulentSchmidtNumber` | double | 1 | Optional with turbulent advection | — | — | Turbulent schmidt number |
 | `field:ambientScalarValue` | double | — | Optional | — | — | Value carried in by fluid entering through an open boundary without a prescribed scalar value. |
 | `field:buoyancyModel` | token | — | Optional | — | `density_difference`, `boussinesq` | Buoyancy model |
@@ -1099,12 +1175,14 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
-| `coupling:quantity` | token | — | Optional | — | — | Quantity |
-| `coupling:referenceTemperature` | double | K | Optional | — | — | Reference temperature |
-| `coupling:direction` | token | — | Optional | — | — | Direction |
-| `coupling:temporalMode` | token | — | Optional | — | — | Temporal mode |
-| `coupling:sourceField` | relationship | — | Optional | — | — | USD target paths for source Field |
-| `coupling:targetField` | relationship | — | Optional | — | — | USD target paths for target Field |
+| `coupling:quantity` | token | — | Required with CouplingAPI from 1.1.0 | — | `temperature`, `joule_heating`, `electromagnetic_loss`, `magnetic_force`, `lorentz_force`, `electrostatic_force`, `fluid_traction`, `structural_velocity`, `acoustic_pressure`, `displacement`, `thermoelastic_damping` | Quantity |
+| `coupling:referenceTemperature` | double | K | Required for thermoelastic_damping | — | — | Reference temperature |
+| `coupling:direction` | token | — | Optional | — | `one_way`, `two_way` | Direction |
+| `coupling:temporalMode` | token | — | Optional | — | `stationary`, `instantaneous`, `period_average`, `harmonic`, `second_harmonic` | Temporal mode |
+| `coupling:lossComponents` | token[] | — | Optional | — | — | Distinct contributions to total electromagnetic loss, when stated. |
+| `coupling:forceRepresentation` | token | — | Optional | — | `body_force_density`, `surface_traction`, `nodal_force` | Spatial representation of the transferred force, when stated. |
+| `coupling:sourceField` | relationship | — | Required with CouplingAPI from 1.1.0 | — | — | USD target paths for source Field |
+| `coupling:targetField` | relationship | — | Required with CouplingAPI from 1.1.0 | — | — | USD target paths for target Field |
 | `coupling:supports` | relationship | — | Optional | — | — | USD target paths for supports |
 
 ### StudyAPI

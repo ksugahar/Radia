@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Describe and validate field coupling quantities, directions, temporal modes, transfer representations and thermal advection in ModelIR 1.1.
+
 - Describe position-dependent initial velocity with nearest-point or piecewise-linear interpolation along a line.
 
 - Describe structural joint loads and isotropic thermoelastic damping.

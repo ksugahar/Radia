@@ -240,6 +240,8 @@ CouplingAPI.coupling:quantity
 CouplingAPI.coupling:referenceTemperature
 CouplingAPI.coupling:direction
 CouplingAPI.coupling:temporalMode
+CouplingAPI.coupling:lossComponents
+CouplingAPI.coupling:forceRepresentation
 CouplingAPI.coupling:sourceField
 CouplingAPI.coupling:targetField
 CouplingAPI.coupling:supports

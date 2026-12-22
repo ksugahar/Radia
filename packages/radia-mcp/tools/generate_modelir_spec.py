@@ -71,6 +71,10 @@ MEANINGS = {
 }
 
 PRESENCE = {
+    "coupling:quantity": "Required with CouplingAPI from 1.1.0",
+    "coupling:sourceField": "Required with CouplingAPI from 1.1.0",
+    "coupling:targetField": "Required with CouplingAPI from 1.1.0",
+    "coupling:referenceTemperature": "Required for thermoelastic_damping",
     "field:scalarQuantity": "Required for scalar_transport",
     "material:scalarDiffusivity": "Required on scalar transport materials",
     "boundary:scalarValue": "Required for prescribed_scalar",

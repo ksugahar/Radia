@@ -1,0 +1,255 @@
+"""Guards: versioned coupling vocabulary, endpoints, direction and reference laws.
+Assumes: synthetic fields, peak/RMS phasors and an outward unit normal.
+"""
+from math import sqrt
+
+import pytest
+
+from radia_mcp.modelir import usd_io  # Registers the typed USD schemas.
+
+from radia_mcp.modelir.coupling_laws import (
+    fluid_traction, period_average_product, second_harmonic_product,
+)
+from radia_mcp.modelir.laws import validate_laws
+from test_modelir_acoustic_laws import api, record, round_trip
+
+
+def coupling(stage, quantity, source, target, name="Transfer", **options):
+    return api(stage, name, "CouplingAPI", [
+        ("coupling:quantity", quantity),
+        *((f"coupling:{key}", value) for key, value in options.items()),
+    ], [("coupling:sourceField", [source]), ("coupling:targetField", [target])])
+
+
+def fields(stage, source, target):
+    return [
+        api(stage, name, "FieldAPI", [("field:formulation", formulation)]).GetPath()
+        for name, formulation in (("Source", source), ("Target", target))
+    ]
+
+
+@pytest.mark.parametrize("quantity,source,target", [
+    ("temperature", "thermal", "piezoelectric"),
+    ("temperature", "thermal", "electromagnetic_waves"),
+    ("temperature", "thermal", "fluid"),
+    ("joule_heating", "electric_currents", "thermal"),
+    ("electromagnetic_loss", "piezoelectric", "thermal"),
+    ("magnetic_force", "magnetostatic", "elastic"),
+    ("lorentz_force", "magnetodynamic", "elastic"),
+    ("electrostatic_force", "electrostatic", "piezoelectric"),
+    ("fluid_traction", "fluid", "elastic"),
+    ("structural_velocity", "piezoelectric", "acoustic"),
+    ("acoustic_pressure", "acoustic", "elastic"),
+    ("displacement", "elastic", "elastic"),
+    ("thermoelastic_damping", "thermal", "elastic"),
+])
+def test_quantity_round_trip(quantity, source, target):
+    stage = record()
+    endpoints = fields(stage, source, target)
+    transfer = coupling(stage, quantity, *endpoints)
+    if quantity == "thermoelastic_damping":
+        api(stage, "Study", "StudyAPI", [("study:kind", "frequency")],
+            [("study:fields", endpoints)])
+        transfer.GetAttribute("coupling:referenceTemperature").Set(300)
+    validate_laws(round_trip(stage))
+
+
+@pytest.mark.parametrize("quantity,options,error", [
+    ("unknown", {}, "quantity"),
+    ("electromagnetic_loss", {"lossComponents": []}, "nonempty"),
+    ("electromagnetic_loss", {"lossComponents": ["excess", "excess"]}, "distinct"),
+    ("electromagnetic_loss", {"lossComponents": ["unknown"]}, "lossComponents"),
+    ("electromagnetic_loss", {"lossComponents": ["conduction"]}, "use joule_heating"),
+    ("joule_heating", {"lossComponents": ["dielectric"]}, "lossComponents"),
+    ("joule_heating", {"forceRepresentation": "nodal_force"}, "forceRepresentation"),
+    ("magnetic_force", {"forceRepresentation": "unknown"}, "forceRepresentation"),
+    ("lorentz_force", {"forceRepresentation": "surface_traction"}, "surface_traction"),
+    ("joule_heating", {"temporalMode": "harmonic"}, "quadratic"),
+    ("electromagnetic_loss", {"temporalMode": "harmonic"}, "quadratic"),
+    ("temperature", {"temporalMode": "second_harmonic"}, "requires an electromagnetic"),
+    ("joule_heating", {"temporalMode": "unknown"}, "temporalMode"),
+    ("joule_heating", {"direction": "unknown"}, "direction"),
+    ("thermoelastic_damping", {"direction": "one_way"}, "direction"),
+    ("thermoelastic_damping", {"temporalMode": "harmonic"}, "temporalMode"),
+])
+def test_reject_options(quantity, options, error):
+    stage = record()
+    if quantity == "thermoelastic_damping":
+        endpoints = fields(stage, "elastic", "thermal")
+        api(stage, "Study", "StudyAPI", [("study:kind", "frequency")],
+            [("study:fields", endpoints)])
+        options = {**options, "referenceTemperature": 300}
+    elif quantity == "temperature":
+        endpoints = fields(stage, "thermal", "elastic")
+    else:
+        structural = quantity in ("magnetic_force", "lorentz_force")
+        endpoints = fields(stage, "magnetodynamic", "elastic" if structural else "thermal")
+    coupling(stage, quantity, *endpoints, **options)
+    with pytest.raises(ValueError, match=error):
+        validate_laws(round_trip(stage))
+
+
+@pytest.mark.parametrize("problem,error", [
+    ("missing", "sourceField"), ("nonfield", "sourceField"),
+    ("many", "targetField.*exactly one"), ("wrong source", "sourceField"),
+    ("wrong target", "targetField"), ("same", "targetField.*different"),
+])
+def test_reject_endpoints(problem, error):
+    stage = record()
+    source, target = fields(stage, "elastic", "thermal")
+    transfer = coupling(stage, "displacement", source, target)
+    if problem in ("missing", "nonfield", "wrong source"):
+        paths = {"missing": [], "nonfield": ["/Model"], "wrong source": [target]}
+        transfer.GetRelationship("coupling:sourceField").SetTargets(paths[problem])
+    elif problem == "wrong target":
+        transfer.GetRelationship("coupling:targetField").SetTargets(["/Model"])
+    else:
+        transfer.GetRelationship("coupling:targetField").SetTargets(
+            [source, target] if problem == "many" else [source]
+        )
+    with pytest.raises(ValueError, match=error):
+        validate_laws(stage)
+
+
+@pytest.mark.parametrize("forward,reverse,error", [
+    ("two_way", "two_way", None),
+    ("two_way", None, "requires an opposite two_way"),
+    ("one_way", "one_way", "cannot include one_way"),
+    ("one_way", "two_way", "cannot include one_way"),
+    ("one_way", None, None),
+])
+def test_direction_pair(forward, reverse, error):
+    stage = record()
+    source, target = fields(stage, "magnetodynamic", "thermal")
+    coupling(stage, "electromagnetic_loss", source, target, direction=forward,
+             lossComponents=["conduction", "hysteresis"], temporalMode="period_average")
+    if reverse is not None:
+        coupling(stage, "temperature", target, source, name="Reverse", direction=reverse)
+    if error:
+        with pytest.raises(ValueError, match=error):
+            validate_laws(stage)
+    else:
+        validate_laws(round_trip(stage))
+
+
+@pytest.mark.parametrize("version", ["1.0.0", "1.0.9", "0.8"])
+def test_legacy_free_spellings(version):
+    stage = record()
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set(version)
+    source, target = fields(stage, "elastic", "thermal")
+    words = {"quantity": "legacy_quantity", "direction": "legacy_direction",
+             "temporalMode": "legacy_mode"}
+    coupling(stage, words["quantity"], source, target,
+             direction=words["direction"], temporalMode=words["temporalMode"])
+    reopened = round_trip(stage)
+    validate_laws(reopened)
+    prim = reopened.GetPrimAtPath("/Model/Transfer")
+    assert all(prim.GetAttribute(f"coupling:{name}").Get() == value for name, value in words.items())
+
+
+def test_period_average_product():
+    assert period_average_product(3 + 4j, 2 - 1j, "peak") == 1
+    assert period_average_product(3 + 4j, 2 - 1j, "rms") == 2
+    with pytest.raises(ValueError, match="peak or rms"):
+        period_average_product(3 + 4j, 2 - 1j, "unknown")
+
+
+def test_fluid_traction():
+    stress = ((0, 2, 0), (2, 0, 0), (0, 0, 0))
+    assert fluid_traction(5, stress, (1, 0, 0)) == (-5, 2, 0)
+
+
+@pytest.mark.parametrize("quantity,source,target", [
+    ("magnetic_force", "magnetodynamic", "elastic"),
+    ("lorentz_force", "magnetodynamic", "elastic"),
+    ("electrostatic_force", "electrostatic", "elastic"),
+    ("joule_heating", "electric_currents", "thermal"),
+    ("electromagnetic_loss", "magnetodynamic", "thermal"),
+])
+def test_second_harmonic_quantities(quantity, source, target):
+    stage = record()
+    endpoints = fields(stage, source, target)
+    coupling(stage, quantity, *endpoints, temporalMode="second_harmonic")
+    api(stage, "Study", "StudyAPI", [("study:kind", "frequency"), ("study:phasorAmplitude", "rms")],
+        [("study:fields", [endpoints[0]])])
+    validate_laws(round_trip(stage))
+
+
+@pytest.mark.parametrize("mode,selection,version,amplitude,error", [
+    ("period_average", "source", "1.1.0", None, "phasorAmplitude"),
+    ("harmonic", "both", "1.1.0", None, "phasorAmplitude"),
+    ("second_harmonic", "all", "1.1.0", None, "phasorAmplitude"),
+    ("period_average", "source", "1.1.0", "unknown", "phasorAmplitude"),
+    ("harmonic", "source", "1.1.0", "peak", None),
+    ("period_average", "target", "1.1.0", None, None),
+    ("instantaneous", "all", "1.1.0", None, None),
+    ("second_harmonic", "source", "1.0.0", None, None),
+])
+def test_source_study_amplitude(mode, selection, version, amplitude, error):
+    stage = record()
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set(version)
+    source, target = fields(stage, "magnetodynamic", "elastic")
+    coupling(stage, "magnetic_force", source, target, temporalMode=mode)
+    study_fields = {"source": [source], "target": [target], "both": [source, target], "all": []}
+    study = api(stage, "Study", "StudyAPI", [("study:kind", "frequency")],
+                [("study:fields", study_fields[selection])])
+    if amplitude is not None:
+        study.GetAttribute("study:phasorAmplitude").Set(amplitude)
+    reopened = round_trip(stage)
+    if error:
+        with pytest.raises(ValueError, match=error):
+            validate_laws(reopened)
+    else:
+        validate_laws(reopened)
+
+
+def test_two_way_acoustic_structure():
+    stage = record()
+    solid, acoustic = fields(stage, "elastic", "acoustic")
+    coupling(stage, "structural_velocity", solid, acoustic, direction="two_way")
+    coupling(stage, "acoustic_pressure", acoustic, solid, name="Reverse", direction="two_way")
+    validate_laws(round_trip(stage))
+
+
+def test_second_harmonic_product():
+    assert second_harmonic_product(3 + 4j, 2 - 1j, "peak") == 5 + 2.5j
+    assert second_harmonic_product(3 + 4j, 2 - 1j, "rms") == pytest.approx((10 + 5j) / sqrt(2))
+    with pytest.raises(ValueError, match="peak or rms"):
+        second_harmonic_product(3 + 4j, 2 - 1j, "unknown")
+
+
+@pytest.mark.parametrize("selection,version,error", [
+    ("fluid", "1.1.0", None),
+    ("missing", "1.1.0", None),
+    ("two", "1.1.0", "advectingField.*at most one"),
+    ("non-fluid", "1.1.0", "advectingField.*formulation"),
+    ("two", "1.0.0", None),
+])
+def test_thermal_advection(selection, version, error):
+    stage = record()
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set(version)
+    thermal, fluid = fields(stage, "thermal", "fluid")
+    other = api(stage, "OtherFluid", "FieldAPI", [("field:formulation", "fluid")]).GetPath()
+    targets = {"fluid": [fluid], "missing": [], "two": [fluid, other], "non-fluid": [thermal]}
+    stage.GetPrimAtPath(thermal).GetRelationship("field:advectingField").SetTargets(targets[selection])
+    reopened = round_trip(stage)
+    if error:
+        with pytest.raises(ValueError, match=error):
+            validate_laws(reopened)
+    else:
+        validate_laws(reopened)
+
+
+@pytest.mark.parametrize("name,value", [
+    ("field:scalarQuantity", "tracer"),
+    ("field:ambientScalarValue", 1.0),
+    ("field:turbulentSchmidtNumber", 1.0),
+])
+def test_thermal_rejects_scalar_options(name, value):
+    stage = record()
+    thermal, fluid = fields(stage, "thermal", "fluid")
+    prim = stage.GetPrimAtPath(thermal)
+    prim.GetRelationship("field:advectingField").SetTargets([fluid])
+    prim.GetAttribute(name).Set(value)
+    with pytest.raises(ValueError, match="requires passive_scalar"):
+        validate_laws(stage)
