@@ -1,4 +1,8 @@
-"""The public entry oracle evaluates a mapped HEX self block only once."""
+"""Mapped HEX charge-Gram assembly contracts.
+
+Guards: one integration per cached self block, and counters bounded to HACApK fill.
+Assumes: the production BDM2 route and an isolated, warped Q2 cell.
+"""
 
 import pytest
 
