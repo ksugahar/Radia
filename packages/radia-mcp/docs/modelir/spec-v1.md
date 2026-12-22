@@ -206,7 +206,9 @@ covers the unclaimed exterior faces and requires omitting supports and the
 default token. An explicit asymptotic boundary can coexist with a default
 token or a different default condition for the unclaimed faces.
 Other boundary kinds forbid the order and origin properties.
-Explicit supports cannot overlap another condition for the same field.
+Explicit supports cannot overlap another condition for the same field, except
+that a displacement condition may share supports with a prescribed shell
+rotation or an edge moment.
 
 For order 1, the origin must lie off the support faces, and `n·r` must be nonnegative
 everywhere on them. Sampling does not prove this over a curved face.
@@ -1206,6 +1208,32 @@ strain and enters the small-strain law σ = C : (ε − ε₀), where ε₀ incl
 stress-free contributions. Studies of the field with geometric nonlinearity
 enabled reject initial strain.
 
+
+### Structural sheets in three dimensions
+
+From 1.1.0, a region with thickness in three-dimensional space can specify
+`region:sheetModel` as `shell` (membrane and bending) or `membrane` (no bending).
+The reference surface is `mid_surface`. A reader refuses a structural sheet
+with either the sheet model or the reference surface omitted. For a shell,
+`region:transverseShear` can be `included` or `neglected`. When it is
+omitted, a reader may choose either and must report its choice.
+
+`prescribed_shell_rotation` constrains only the shell rotation degrees of
+freedom and leaves edge positions free. It requires `boundary:shellRotation`,
+a right-handed rotation vector θ in radians in global axes, and
+`boundary:shellRotationActive`, three activation flags. The vector magnitude
+may exceed 2π. With load factor s the director is d = exp(s [θ]×) d₀, with
+[θ]× the matrix that takes the cross product with θ. A reader refuses partial
+activation with geometric nonlinearity enabled. A reader also refuses a shell
+edge where a displacement condition leaves its rotation unstated. The
+`prescribed_rotation` condition describes positional motion.
+
+On `edge_load`, `boundary:edgeMomentResultant` is a finite right-handed
+moment in N·m in global axes, total over the record's edges and distributed
+uniformly per unit edge length. `boundary:surfaceMomentDensity` has units
+N/m. Follower behavior for the edge moment is unspecified, so a reader
+refuses it when geometric nonlinearity is enabled.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -1267,6 +1295,9 @@ above and reads the typed OpenBoundaryAPI block.
 | `initialStrain:value` | double | — | Optional | — | — | Isotropic stress-free small strain in the region. |
 | `initialStrain:tensor` | matrix3d | — | Optional | — | — | Symmetric stress-free small strain in region axes with tensor shear components. |
 | `region:thickness` | double | m | Optional | — | — | Thickness |
+| `region:sheetModel` | token | — | Optional | — | `shell`, `membrane` | Sheet model |
+| `region:sheetReferenceSurface` | token | — | Optional | — | `mid_surface` | Sheet reference surface |
+| `region:transverseShear` | token | — | Optional | — | `included`, `neglected` | Transverse shear |
 | `region:extentMode` | token | — | Optional | — | `explicit`, `automatic` | Absent leaves the extent unspecified. Explicit forbids scale inputs. Automatic requires a generated shape and a complete rule or computed geometry. |
 | `region:generatedReferenceParts` | relationship | — | Required with a scale rule | — | — | Exact as-modelled reference parts after any cuts, measured in the region frame or model axes. |
 | `region:generatedScaleRule` | token | — | Required for rule-based extent | — | `centred_cube`, `centred_sphere`, `directional_box` | A centred cube scales the longest reference side. A directional box extends one cube face. A centred sphere scales the farthest exact part distance from the centre. |
@@ -1515,7 +1546,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:ownerBodies` | relationship | — | Optional | — | — | Resolved geometry body prims that own this condition or its selected supports. |
 | `boundary:portNumber` | int | — | Optional | — | — | Port number |
 | `boundary:portType` | token | — | Optional | — | — | Port type |
-| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `floating_temperature`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `fan_outlet`, `prescribed_normal_outlet_speed`, `prescribed_volume_flow_rate`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_scalar`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge`, `point_load`, `joint_load` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
+| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `floating_temperature`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_shell_rotation`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `fan_outlet`, `prescribed_normal_outlet_speed`, `prescribed_volume_flow_rate`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_scalar`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge`, `point_load`, `joint_load` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
 | `boundary:asymptoticOrder` | int | — | Required only for asymptotic_open | — | — | Asymptotic open boundary order. Use 1 for electrostatics or 2 for magnetostatics. |
 | `boundary:asymptoticOrigin` | double3 | m | Required only for asymptotic_open | — | — | Expansion origin in the model coordinates of the support faces. |
 | `boundary:passiveScalarFlux` | double | — | Optional | — | — | Outward scalar flux in the scalar unit times m/s. Positive values leave the field region. |
@@ -1541,6 +1572,9 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:supports` | relationship | — | Optional | — | — | USD target paths for supports |
 | `boundary:jointForce` | double | N | Optional | — | — | Joint force |
 | `boundary:jointLateralConstraint` | bool | — | Optional | — | — | Joint lateral constraint |
+| `boundary:shellRotation` | double3 | rad | Optional | — | — | Right-handed shell rotation vector in global axes. |
+| `boundary:shellRotationActive` | bool[] | — | Optional | — | — | Three component activation flags for the shell rotation vector. |
+| `boundary:edgeMomentResultant` | double3 | N*m | Optional | — | — | Total right-handed moment over all record edges in global axes. |
 | `boundary:pairedSupport` | relationship | — | Optional | — | — | USD target paths for paired Support |
 | `boundary:pairTransform` | relationship | — | Optional | — | — | USD target paths for pair Transform |
 | `boundary:current` | double | A | Optional | — | — | Electric current entering the field region through the supports. Positive values flow inward, opposite to the outward-positive boundary fluxes. |

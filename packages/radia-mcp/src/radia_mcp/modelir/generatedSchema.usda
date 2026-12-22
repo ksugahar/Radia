@@ -63,6 +63,15 @@ class "RegionAPI"
     double region:thickness (
         customData = { string unit = "m" }
     )
+    token region:sheetModel (
+        allowedTokens = ["shell", "membrane"]
+    )
+    token region:sheetReferenceSurface (
+        allowedTokens = ["mid_surface"]
+    )
+    token region:transverseShear (
+        allowedTokens = ["included", "neglected"]
+    )
     token region:extentMode (
         doc = "Absent leaves the extent unspecified. Explicit forbids scale inputs. Automatic requires a generated shape and a complete rule or computed geometry."
         allowedTokens = ["explicit", "automatic"]
@@ -585,7 +594,7 @@ class "BoundaryConditionAPI"
             "symmetry", "periodic", "antiperiodic", "kelvin_open", "asymptotic_open", "absorbing", "pml",
             "fixed_displacement", "mechanical_surface_load", "convection", "floating_temperature", "port", "normal_particle_velocity",
             "acoustic_impedance", "prescribed_acoustic_pressure", "electrode_kinetics", "prescribed_normal_inlet_speed", "outlet", "slip_wall", "solid_wall",
-            "free", "edge_load", "prescribed_normal_displacement", "prescribed_rotation",
+            "free", "edge_load", "prescribed_shell_rotation", "prescribed_normal_displacement", "prescribed_rotation",
             "interface_contact", "discontinuity", "uniform_displacement", "sound_hard",
             "spring_foundation", "fan_inlet", "fan_outlet",
             "prescribed_normal_outlet_speed", "prescribed_volume_flow_rate", "paired_spring", "prescribed_temperature", "surface_radiation", "prescribed_current", "no_flux", "prescribed_flux", "no_diffusion", "referenced_field_load", "inlet_outlet", "remote_displacement", "rigid_coupling", "prescribed_scalar", "prescribed_velocity_potential", "moving_wall", "rotating_wall", "point_charge", "point_load", "joint_load"
@@ -641,6 +650,17 @@ class "BoundaryConditionAPI"
     rel boundary:supports
     double boundary:jointForce (customData = { string unit = "N" })
     bool boundary:jointLateralConstraint
+    double3 boundary:shellRotation (
+        doc = "Right-handed shell rotation vector in global axes."
+        customData = { string unit = "rad" }
+    )
+    bool[] boundary:shellRotationActive (
+        doc = "Three component activation flags for the shell rotation vector."
+    )
+    double3 boundary:edgeMomentResultant (
+        doc = "Total right-handed moment over all record edges in global axes."
+        customData = { string unit = "N*m" }
+    )
     rel boundary:pairedSupport
     rel boundary:pairTransform
     double boundary:current (

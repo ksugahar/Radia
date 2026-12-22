@@ -523,9 +523,10 @@ def validate_laws(stage):
     validate_cylindrical_material_axes(stage)
     validate_interpolation_and_magnets(stage)
     validate_structural(stage)
-    from .region_mechanics import validate_initial_strain
+    from .region_mechanics import validate_initial_strain, validate_sheets
 
     validate_initial_strain(stage)
+    validate_sheets(stage)
     validate_contact_resistance(stage)
     validate_boundary_laws(stage)
     _validate_total_heat(stage)

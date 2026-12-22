@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define structural sheets, shell rotations and edge moments.
+
 - Define initial stress-free strain for structural regions.
 
 - Define Akima B-H interpolation and the choice of abscissa.

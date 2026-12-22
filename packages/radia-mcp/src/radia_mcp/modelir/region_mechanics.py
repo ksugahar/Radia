@@ -1,9 +1,9 @@
 """Small-strain references and structural region validation."""
 
-from math import isfinite
+from math import cos, hypot, isfinite, sin
 
 from .._shared.numbers import is_finite_real
-from .laws import _STRUCTURAL, _fail, _targets, _value
+from .laws import _STRUCTURAL, _cross, _fail, _model_space, _targets, _token, _value, _vector
 
 
 def _strain_tensor(value):
@@ -62,3 +62,58 @@ def validate_initial_strain(stage):
             if (study.HasAPI("StudyAPI") and _value(study, "study:geometricNonlinearity") is True
                     and matching.intersection(_targets(study, "study:fields") or matching)):
                 _fail(prim, name, "incompatible with study:geometricNonlinearity")
+
+
+def shell_director(rotation, director, load_factor):
+    """Rotate a reference director by the scaled, right-handed rotation vector."""
+    angle = hypot(*rotation)
+    if angle == 0:
+        return tuple(director)
+    axis = tuple(component / angle for component in rotation)
+    cosine, sine = cos(load_factor * angle), sin(load_factor * angle)
+    projection = sum(a * b for a, b in zip(axis, director))
+    return tuple(cosine * d + sine * cross + (1 - cosine) * projection * a
+                 for d, cross, a in zip(director, _cross(axis, director), axis))
+
+
+def validate_sheets(stage):
+    from .usd_io import _stage_version
+
+    version = _stage_version(stage, optional=True)
+    if version is not None and version < (1, 1, 0):
+        return
+    sheet_model = "region:sheetModel"
+    surface = "region:sheetReferenceSurface"
+    shear = "region:transverseShear"
+    rotation = "boundary:shellRotation"
+    active = "boundary:shellRotationActive"
+    moment = "boundary:edgeMomentResultant"
+    for prim in stage.Traverse():
+        authored = {prop.GetName() for prop in prim.GetAuthoredProperties()}
+        if authored.intersection((sheet_model, surface, shear)):
+            if (not prim.HasAPI("RegionAPI") or _value(prim, "region:thickness") is None
+                    or _value(_model_space(prim), "space:kind") != "three_dimensional"):
+                _fail(prim, sheet_model, "requires a region with thickness in three-dimensional space")
+            model = _value(prim, sheet_model)
+            if sheet_model in authored:
+                _token(prim, sheet_model, ("shell", "membrane"))
+            if surface in authored:
+                _token(prim, surface, ("mid_surface",))
+            if shear in authored:
+                if model != "shell":
+                    _fail(prim, shear, "requires sheetModel shell")
+                _token(prim, shear, ("included", "neglected"))
+        kind = _value(prim, "boundary:kind")
+        if kind == "prescribed_shell_rotation" or authored.intersection((rotation, active)):
+            if not prim.HasAPI("BoundaryConditionAPI") or kind != "prescribed_shell_rotation":
+                _fail(prim, rotation, "requires prescribed_shell_rotation")
+            if not _vector(_value(prim, rotation)):
+                _fail(prim, rotation, "requires a finite rotation vector")
+            flags = _value(prim, active)
+            if flags is None or len(flags) != 3:
+                _fail(prim, active, "requires three activation flags")
+        if moment in authored:
+            if not prim.HasAPI("BoundaryConditionAPI") or kind != "edge_load":
+                _fail(prim, moment, "requires edge_load")
+            if not _vector(_value(prim, moment)):
+                _fail(prim, moment, "requires a finite moment vector")

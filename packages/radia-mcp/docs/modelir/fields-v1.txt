@@ -32,6 +32,9 @@ RegionAPI.region:laminationNormal
 RegionAPI.initialStrain:value
 RegionAPI.initialStrain:tensor
 RegionAPI.region:thickness
+RegionAPI.region:sheetModel
+RegionAPI.region:sheetReferenceSurface
+RegionAPI.region:transverseShear
 RegionAPI.region:extentMode
 RegionAPI.region:generatedReferenceParts
 RegionAPI.region:generatedScaleRule
@@ -226,6 +229,9 @@ BoundaryConditionAPI.boundary:radiationGroup
 BoundaryConditionAPI.boundary:supports
 BoundaryConditionAPI.boundary:jointForce
 BoundaryConditionAPI.boundary:jointLateralConstraint
+BoundaryConditionAPI.boundary:shellRotation
+BoundaryConditionAPI.boundary:shellRotationActive
+BoundaryConditionAPI.boundary:edgeMomentResultant
 BoundaryConditionAPI.boundary:pairedSupport
 BoundaryConditionAPI.boundary:pairTransform
 BoundaryConditionAPI.boundary:current

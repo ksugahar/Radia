@@ -40,3 +40,55 @@ def test_initial_strain_record(case):
             validate_laws(stage)
         stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.0.0")
     validate_laws(stage)
+
+
+def test_shell_director():
+    from math import tau
+
+    from radia_mcp.modelir.region_mechanics import shell_director
+
+    rotation, director = (tau, 0, 0), (0, 0, 1)
+    assert shell_director(rotation, director, .25) == pytest.approx((0, -1, 0))
+    assert shell_director(rotation, director, 1) == pytest.approx(director)
+
+
+@pytest.mark.parametrize("case,error", [
+    ("shell", None), ("missing model", None), ("missing surface", None),
+    ("no thickness", "thickness"), ("membrane shear", "transverseShear"),
+    ("rotation", None), ("missing flags", "shellRotationActive"),
+    ("missing rotation", "shellRotation"), ("wrong rotation kind", "shellRotation"),
+    ("moment", None), ("wrong moment kind", "edgeMomentResultant"),
+    ("nonfinite moment", "edgeMomentResultant"),
+])
+def test_sheet_record(case, error):
+    stage = record()
+    api(stage, "Space", "ModelSpaceAPI", [("space:kind", "three_dimensional")])
+    region = api(stage, "Space/Region", "RegionAPI")
+    if case != "no thickness":
+        region.GetAttribute("region:thickness").Set(.01)
+    if case != "missing model":
+        region.GetAttribute("region:sheetModel").Set("membrane" if case == "membrane shear" else "shell")
+        if case != "missing surface":
+            region.GetAttribute("region:sheetReferenceSurface").Set("mid_surface")
+    if case == "membrane shear":
+        region.GetAttribute("region:transverseShear").Set("included")
+    if "rotation" in case or case == "missing flags":
+        boundary = api(stage, "Rotation", "BoundaryConditionAPI", [
+            ("boundary:kind", "prescribed_rotation" if case == "wrong rotation kind"
+             else "prescribed_shell_rotation"),
+        ])
+        if case != "missing rotation":
+            boundary.GetAttribute("boundary:shellRotation").Set((1, 0, 0))
+        if case != "missing flags":
+            boundary.GetAttribute("boundary:shellRotationActive").Set([True, False, False])
+    if "moment" in case:
+        api(stage, "Moment", "BoundaryConditionAPI", [
+            ("boundary:kind", "free" if case == "wrong moment kind" else "edge_load"),
+            ("boundary:edgeMomentResultant", (float("inf") if case == "nonfinite moment" else 1, 0, 0)),
+        ])
+    stage = round_trip(stage)
+    if error:
+        with pytest.raises(ValueError, match=error):
+            validate_laws(stage)
+        stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.0.0")
+    validate_laws(stage)

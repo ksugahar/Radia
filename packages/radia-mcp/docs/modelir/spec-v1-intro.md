@@ -206,7 +206,9 @@ covers the unclaimed exterior faces and requires omitting supports and the
 default token. An explicit asymptotic boundary can coexist with a default
 token or a different default condition for the unclaimed faces.
 Other boundary kinds forbid the order and origin properties.
-Explicit supports cannot overlap another condition for the same field.
+Explicit supports cannot overlap another condition for the same field, except
+that a displacement condition may share supports with a prescribed shell
+rotation or an edge moment.
 
 For order 1, the origin must lie off the support faces, and `n·r` must be nonnegative
 everywhere on them. Sampling does not prove this over a curved face.
@@ -1205,3 +1207,29 @@ stress-free body. A positive scalar describes swelling. It adds to thermal
 strain and enters the small-strain law σ = C : (ε − ε₀), where ε₀ includes both
 stress-free contributions. Studies of the field with geometric nonlinearity
 enabled reject initial strain.
+
+
+### Structural sheets in three dimensions
+
+From 1.1.0, a region with thickness in three-dimensional space can specify
+`region:sheetModel` as `shell` (membrane and bending) or `membrane` (no bending).
+The reference surface is `mid_surface`. A reader refuses a structural sheet
+with either the sheet model or the reference surface omitted. For a shell,
+`region:transverseShear` can be `included` or `neglected`. When it is
+omitted, a reader may choose either and must report its choice.
+
+`prescribed_shell_rotation` constrains only the shell rotation degrees of
+freedom and leaves edge positions free. It requires `boundary:shellRotation`,
+a right-handed rotation vector θ in radians in global axes, and
+`boundary:shellRotationActive`, three activation flags. The vector magnitude
+may exceed 2π. With load factor s the director is d = exp(s [θ]×) d₀, with
+[θ]× the matrix that takes the cross product with θ. A reader refuses partial
+activation with geometric nonlinearity enabled. A reader also refuses a shell
+edge where a displacement condition leaves its rotation unstated. The
+`prescribed_rotation` condition describes positional motion.
+
+On `edge_load`, `boundary:edgeMomentResultant` is a finite right-handed
+moment in N·m in global axes, total over the record's edges and distributed
+uniformly per unit edge length. `boundary:surfaceMomentDensity` has units
+N/m. Follower behavior for the edge moment is unspecified, so a reader
+refuses it when geometric nonlinearity is enabled.
