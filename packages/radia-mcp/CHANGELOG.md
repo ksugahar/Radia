@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define prescribed fluid outlet speed, volume flow rate, and fan outlet.
+
 - Define an optional inlet-outlet loss based on boundary mean speed.
 
 - Define the two-layer wall treatment and its wall constants.

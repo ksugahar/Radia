@@ -240,6 +240,66 @@ def inlet_outlet_static_pressure(pressure, density, velocity, *, entering,
     return pressure - density * head / 2
 
 
+_DISTRIBUTED_FLOW = ("prescribed_volume_flow_rate", "fan_outlet")
+_OUTLET_KINDS = ("prescribed_normal_outlet_speed", *_DISTRIBUTED_FLOW)
+
+
+def _admits_prescribed_inflow(prim, kind):
+    rate = _value(prim, "boundary:volumeFlowRate")
+    return kind == "prescribed_volume_flow_rate" and rate is not None and rate < 0
+
+
+def _validate_fan_rows(rows):
+    if rows is None or len(rows) < 2:
+        raise ValueError("requires at least two fan pressure-flow rows")
+    if any(not all(map(isfinite, row)) or min(row) < 0 for row in rows):
+        raise ValueError("requires finite nonnegative flow and pressure rise")
+    if any(q1 <= q0 or p1 > p0 for (q0, p0), (q1, p1) in zip(rows, rows[1:])):
+        raise ValueError("requires strictly increasing flow and nonincreasing pressure rise")
+
+
+def fan_outlet_static_pressure(rows, flow, pressure=0):
+    """Return face-average static pressure with linear fan interpolation."""
+    _validate_fan_rows(rows)
+    if not rows[0][0] <= flow <= rows[-1][0]:
+        raise ValueError("flow is outside the fan pressure-flow table")
+    for (q0, p0), (q1, p1) in zip(rows, rows[1:]):
+        if flow <= q1:
+            return pressure - (p0 + (p1 - p0) * (flow - q0) / (q1 - q0))
+
+
+def _validate_outlet(stage, prim):
+    kind = _value(prim, "boundary:kind")
+    speed = "boundary:outletNormalSpeed"
+    distribution = "boundary:flowDistribution"
+    if kind == "prescribed_normal_outlet_speed":
+        _attribute_number(prim, speed, positive=True)
+    elif _value(prim, speed) is not None:
+        _fail(prim, speed, "requires prescribed_normal_outlet_speed")
+    if _value(prim, distribution) is not None:
+        if kind not in _DISTRIBUTED_FLOW:
+            _fail(prim, distribution, "requires prescribed_volume_flow_rate or fan_outlet")
+        _token(prim, distribution, ("uniform_normal_speed",))
+    if kind not in _OUTLET_KINDS:
+        return
+    _require_fields(stage, prim, "boundary:field", _FLUID)
+    if kind == "prescribed_volume_flow_rate":
+        rate = "boundary:volumeFlowRate"
+        if _attribute_number(prim, rate) == 0:
+            _fail(prim, rate, "requires nonzero flow")
+    if kind == "fan_outlet":
+        table = "boundary:fanPressureFlowTable"
+        try:
+            _validate_fan_rows(_value(prim, table))
+        except ValueError as error:
+            _fail(prim, table, str(error))
+        _token(prim, "boundary:pressureFlowInterpolation", ("linear", "spline"))
+        if _value(prim, "boundary:pressure") is not None:
+            _attribute_number(prim, "boundary:pressure")
+    if _targets(prim, "boundary:inflowPhase") and not _admits_prescribed_inflow(prim, kind):
+        _fail(prim, "boundary:inflowPhase", "requires a boundary that can admit flow")
+
+
 def _validate_inflow_state(stage, prim):
     kind = _value(prim, "boundary:kind")
     pressure = "boundary:pressure"
@@ -255,7 +315,7 @@ def _validate_inflow_state(stage, prim):
     if kind != "inlet_outlet" and not present:
         return
     fields = _require_fields(stage, prim, "boundary:field", _FLUID)
-    if kind not in _INFLOW_KINDS:
+    if kind not in _INFLOW_KINDS and not _admits_prescribed_inflow(prim, kind):
         _fail(prim, present[0], "requires a boundary that can admit flow")
     if kind == "inlet_outlet" and _value(prim, pressure) is not None:
         _attribute_number(prim, pressure)
@@ -334,6 +394,7 @@ def validate_flow_laws(stage):
     for prim in prims:
         if version is None or version >= (1, 1, 0):
             _validate_wall_constants(prim)
+            _validate_outlet(stage, prim)
             _validate_inflow_state(stage, prim)
             _validate_phases(stage, prim)
         _validate_flow_boundary(stage, prim, defaults)

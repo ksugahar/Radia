@@ -442,6 +442,30 @@ Author positive dimensionless field:wallLogConstant ($E$) and
 field:wallKarmanConstant ($\kappa$) only with this treatment. A reader
 refuses to solve if either constant is missing.
 
+A prescribed_normal_outlet_speed boundary requires positive
+boundary:outletNormalSpeed in m/s, outward and uniform over the support.
+A prescribed_volume_flow_rate boundary requires a nonzero
+boundary:volumeFlowRate, with outward flow positive. Use
+boundary:flowDistribution = uniform_normal_speed to prescribe a single
+normal speed across the record. Its discrete integral over the faces is
+the specified flow rate. No-slip edges may reduce the integral compared
+with the normal speed multiplied by the area.
+
+A fan_outlet boundary uses boundary:fanPressureFlowTable and
+boundary:pressureFlowInterpolation with the same flow distribution.
+The face-average static pressure is $p_0-\Delta p(Q)$, with $p_0$ from
+boundary:pressure (zero by default) and $Q$ the outward volume flow
+integrated over all faces of the record. The table contains at least two
+rows. Flow in cubic metres per second is nonnegative and strictly
+increasing. Pressure rise in pascals is nonnegative and nonincreasing.
+A reader refuses flow outside the table and refuses to solve a fan outlet
+or prescribed volume flow rate without boundary:flowDistribution.
+The pressure reference for fan_inlet is undefined in this version,
+so a reader refuses to solve it.
+
+These three new conditions apply to fluid fields. Among them, inflow
+state is allowed only on prescribed_volume_flow_rate with a negative rate.
+
 Moving and rotating walls and buoyancy apply to `fluid` fields. A
 prescribed velocity potential on a `potential_flow` field uses
 v = +grad phi. A moving no-slip wall translates in its plane. The reader
@@ -1392,6 +1416,8 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:rotationOrigin` | point3d | m | Optional | — | — | Rotation origin |
 | `boundary:rotationAngle` | double | rad | Optional | — | — | Rotation angle |
 | `boundary:rotationRadiusFixed` | bool | — | Optional | — | — | Rotation radius fixed |
+| `boundary:outletNormalSpeed` | double | — | Optional | — | — | Outlet normal speed |
+| `boundary:flowDistribution` | token | — | Optional | — | `uniform_normal_speed` | Flow distribution |
 | `boundary:inflowLossCoefficient` | double | — | Optional | — | — | Inflow loss coefficient |
 | `boundary:fanPressureFlowTable` | double2[] | — | Optional | — | — | Increasing volumetric flow [m^3/s] and corresponding pressure rise [Pa]. |
 | `boundary:fanSlipFactor` | double | — | Optional | — | — | Fan slip factor |
@@ -1413,7 +1439,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:ownerBodies` | relationship | — | Optional | — | — | Resolved geometry body prims that own this condition or its selected supports. |
 | `boundary:portNumber` | int | — | Optional | — | — | Port number |
 | `boundary:portType` | token | — | Optional | — | — | Port type |
-| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `floating_temperature`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_scalar`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge`, `point_load`, `joint_load` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
+| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `floating_temperature`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `fan_outlet`, `prescribed_normal_outlet_speed`, `prescribed_volume_flow_rate`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_scalar`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge`, `point_load`, `joint_load` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
 | `boundary:asymptoticOrder` | int | — | Required only for asymptotic_open | — | — | First-order electrostatic asymptotic open boundary. The order must be 1. |
 | `boundary:asymptoticOrigin` | double3 | m | Required only for asymptotic_open | — | — | Expansion origin in the model coordinates of the support faces. |
 | `boundary:passiveScalarFlux` | double | — | Optional | — | — | Outward scalar flux in the scalar unit times m/s. Positive values leave the field region. |

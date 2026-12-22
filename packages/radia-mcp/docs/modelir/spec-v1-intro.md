@@ -442,6 +442,30 @@ Author positive dimensionless field:wallLogConstant ($E$) and
 field:wallKarmanConstant ($\kappa$) only with this treatment. A reader
 refuses to solve if either constant is missing.
 
+A prescribed_normal_outlet_speed boundary requires positive
+boundary:outletNormalSpeed in m/s, outward and uniform over the support.
+A prescribed_volume_flow_rate boundary requires a nonzero
+boundary:volumeFlowRate, with outward flow positive. Use
+boundary:flowDistribution = uniform_normal_speed to prescribe a single
+normal speed across the record. Its discrete integral over the faces is
+the specified flow rate. No-slip edges may reduce the integral compared
+with the normal speed multiplied by the area.
+
+A fan_outlet boundary uses boundary:fanPressureFlowTable and
+boundary:pressureFlowInterpolation with the same flow distribution.
+The face-average static pressure is $p_0-\Delta p(Q)$, with $p_0$ from
+boundary:pressure (zero by default) and $Q$ the outward volume flow
+integrated over all faces of the record. The table contains at least two
+rows. Flow in cubic metres per second is nonnegative and strictly
+increasing. Pressure rise in pascals is nonnegative and nonincreasing.
+A reader refuses flow outside the table and refuses to solve a fan outlet
+or prescribed volume flow rate without boundary:flowDistribution.
+The pressure reference for fan_inlet is undefined in this version,
+so a reader refuses to solve it.
+
+These three new conditions apply to fluid fields. Among them, inflow
+state is allowed only on prescribed_volume_flow_rate with a negative rate.
+
 Moving and rotating walls and buoyancy apply to `fluid` fields. A
 prescribed velocity potential on a `potential_flow` field uses
 v = +grad phi. A moving no-slip wall translates in its plane. The reader
