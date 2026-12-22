@@ -180,15 +180,6 @@ __device__ inline int hexClassify(const HexDevice& d,int t,int s,HexAdjacency& a
     // The CPU sub-simplex pair rule lies between the near band and the distorted far switch; the staged bands leave it empty.
     return (img==0&&t==s)||inNearBand?hexGradedClass:hexSubPairClass;
 }
-// Far tensor rule of source host s (CPU GetHexFarRule / PhiInnerHexTensorVec).
-__device__ inline void hexFarInner(const HexDevice& d,int s,const double* p,int nS,double* inner){
-    const int n1=d.out.n,np=hexCell(d,s)?n1*n1*n1:n1*n1;const double* X=d.farX+3*std::size_t(s)*d.farStride;const double* W=d.farW+std::size_t(s)*d.farStride;
-    radia_hdiv_typed::HexSourceRulePotential(p,X,W,np,nS,
-        [&](int q,int local){
-            const double xi[3]={d.out.x[q%n1],d.out.x[(q/n1)%n1],hexCell(d,s)?d.out.x[q/(n1*n1)]:0.0};
-            return hexDensity(d,s,hexExponent(d,s,local),xi);
-        },inner);
-}
 // The far rule's source densities, once per block: every target point reads the same table.
 __device__ inline void hexFarDensities(const HexDevice& d,int s,int nS,double* table,int level=0){
     const HexRule& R=hexFarRule(d,level);const int n1=R.n,np=hexCell(d,s)?n1*n1*n1:n1*n1;
@@ -290,11 +281,12 @@ __device__ inline bool hexTypedInner(const HexDevice& d,bool onSource,int s,cons
 // CPU QuadBlockHexCompositeProduct inner: the exact self radial, the radial
 // rule anchored at the (clamped) source pre-image near the source, the outer
 // tensor rule beyond 1.5 far_inner host radii. A self pair stays on the unmapped point p, the others take pm.
-__device__ inline bool hexCompositeInner(const HexDevice& d,bool self,int s,const double* p,const double* pm,const double* xi,int nS,double* inner){
+__device__ inline bool hexCompositeInner(const HexDevice& d,bool self,int s,const double* p,
+        const double* pm,const double* xi,int nS,const double* sourceDensities,double* inner){
     if(self){hexRadialInner(d,s,p,xi,nS,inner);return true;}
     const double* c=d.center+3*std::size_t(s);
     if(radia_hdiv_typed::HexCompositeSourceIsSmooth(pm,c,d.size[s],d.farInner)){
-        hexFarInner(d,s,pm,nS,inner);return true;
+        hexFarInnerTable(d,s,pm,nS,sourceDensities,inner);return true;
     }
     double ref[3]={0.5,0.5,0.5};
     if(!(hexCell(d,s)?hexQ2Inverse(hexNodes(d,s),pm,ref):quadClosest(hexNodes(d,s),pm,ref)))return false;
@@ -366,14 +358,24 @@ __device__ inline void hexTensorBlock(const HexDevice& d,int t,int s,int img,int
         for(int l=threadIdx.x;l<nS;l+=blockDim.x)if(!hexMonomialCoeff(lin,scaleInv,cellS,hexExponent(d,s,l),scratch+std::size_t(l)*ncoeff))atomicExch(invalid,1);
         local=scratch;__syncthreads();}
     const bool switched=graded&&d.innerSwitch>0.0;const int nFar=hexFarRule(d,farLevel).n;
-    const int farPoints=cls==hexFarClass||switched?(cellS?nFar*nFar*nFar:nFar*nFar):0;
+    const bool composite=cls==hexCompositeClass;
+    // The smooth inner part of a non-self composite block uses the same source
+    // rule at every target point. Keep its charge densities in the existing
+    // far-table workspace, alongside the target rows.
+    const bool cacheSource=cls==hexFarClass||switched||(composite&&!self);
+    const int farPoints=cacheSource?(cellS?nFar*nFar*nFar:nFar*nFar):0;
     const std::size_t gradedCoeff=graded?std::size_t(hexGradedCoeff(d.order)):std::size_t(0);
     double* farTable=scratch+gradedCoeff;if(farPoints)hexFarDensities(d,s,nS,farTable,farLevel);
     double* rows=scratch+std::size_t(npS)*(4+nS)+gradedCoeff+std::size_t(farPoints)*nS;const int width=nS+nT;
     for(int q=threadIdx.x;q<npT;q+=blockDim.x){double xi[3],wq;
         if(product){const int a=q/(N*nc),b=(q/nc)%N,c=q%nc;xi[0]=R.x[a];xi[1]=R.x[b];xi[2]=cellT?R.x[c]:0.0;wq=R.w[a]*R.w[b]*(cellT?R.w[c]:1.0);}
         else{const int ix=q%N,iy=(q/N)%N,iz=q/(N*N);xi[0]=R.x[ix];xi[1]=R.x[iy];xi[2]=cellT?R.x[iz]:0.0;wq=R.w[ix]*R.w[iy]*(cellT?R.w[iz]:1.0);}
-        double X[3],Xm[3];hexPoint(d,t,xi,X);hexImagePoint(d,img,X,Xm);double* row=rows+std::size_t(q)*width;for(int l=0;l<nS;++l)row[l]=0.0;
+        double X[3],Xm[3];
+        if(composite){
+            const double* mapped=hexFarPoints(d,0,t)+3*std::size_t(q);
+            for(int axis=0;axis<3;++axis)X[axis]=mapped[axis];
+        }else hexPoint(d,t,xi,X);
+        hexImagePoint(d,img,X,Xm);double* row=rows+std::size_t(q)*width;for(int l=0;l<nS;++l)row[l]=0.0;
         if(product){for(int p=0;p<npS;++p){const double* sp=source+std::size_t(p)*(4+nS);
                 const double dx=Xm[0]-sp[0],dy=Xm[1]-sp[1],dz=Xm[2]-sp[2];const double r=sqrt(dx*dx+dy*dy+dz*dz);if(r<1e-300)continue;
                 const double w=sp[3]/r;for(int l=0;l<nS;++l)row[l]+=w*sp[4+l];}}
@@ -382,7 +384,7 @@ __device__ inline void hexTensorBlock(const HexDevice& d,int t,int s,int img,int
         else if(typedSource){const bool onSource=self&&fabs(X[0]-Xm[0])+fabs(X[1]-Xm[1])+fabs(X[2]-Xm[2])<=1e-12*d.size[s];
             if(!hexTypedInner(d,onSource,s,Xm,xi,analytic,typedCenter,local,nS,row))atomicExch(invalid,7);}
         else if(graded){if(!hexGradedInner(d,self,s,X,Xm,xi,nS,row,local))atomicExch(invalid,d.tangent.n?7:5);}
-        else if(!hexCompositeInner(d,self,s,X,Xm,xi,nS,row))atomicExch(invalid,4);
+        else if(!hexCompositeInner(d,self,s,X,Xm,xi,nS,farTable,row))atomicExch(invalid,4);
         for(int l=0;l<nT;++l)row[nS+l]=wq*hexDensity(d,t,hexExponent(d,t,l),xi);
     }
     __syncthreads();

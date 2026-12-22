@@ -173,6 +173,33 @@
       "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
     },
     {
+      "route": "hdiv-mapped-hex-entries",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
+      "cpu_oracle": "radia.vim.ChargeGram",
+      "pytest_node": "tests/test_hdiv_gpu_hex_device.py::test_hex_device_entries_match_cpu_charge_gram[sheared-2]",
+      "criterion": "ENTRY_REL",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-mapped-hex-action",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
+      "cpu_oracle": "radia.vim.ChargeGram and NGSolve mass",
+      "pytest_node": "tests/test_hdiv_gpu_hex_device.py::test_hex_device_operator_and_mass_match_cpu[sheared-2]",
+      "criterion": "OPERATOR_REL and MASS_REL",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
+      "route": "hdiv-mapped-hex-aca",
+      "module": "_hdiv_cuda",
+      "entry": "hdiv_gpu.PreparedHDivLinear.Solve",
+      "cpu_oracle": "radia.vim.ChargeGram and NGSolve mass",
+      "pytest_node": "tests/test_hdiv_gpu_hex_device.py::test_hex_device_linear_solve_matches_cpu_equation[sheared-2-aca]",
+      "criterion": "LINEAR_REL",
+      "enable_env": "RADIA_HDIV_NATIVE_TEST_DIR"
+    },
+    {
       "route": "hdiv-mixed",
       "module": "_hdiv_cuda",
       "entry": "hdiv_gpu.PreparedHDivLinear.Solve",

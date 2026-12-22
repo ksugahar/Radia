@@ -1368,9 +1368,15 @@ def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_CO
     space = images.reduced_space(mesh, order) if periodic else (fes if deformation is None else ng.HDiv(mesh, order=order))
     if compression == _GRAM_COMPRESSION:
         from radia.vim._vim import build_charge_gram
+        plan_images = {} if image_terms is None else {
+            "image_masks": image_terms["image_masks"],
+            "image_signs": image_terms["image_signs"],
+            "image_rot_angle": image_terms.get("image_rotations", ()),
+        }
         _, gram, _ = build_charge_gram(
             fes if periodic else space, curve_order=curve_order if curve_order == 2 or deformation is not None else None,
             excluded_boundaries=periodic, _materialize_mass=False, _build_hmatrix=False,
+            **plan_images,
         )
         permutation, blocks = gram._aca_geometry(aca["leaf_size"], aca["eta"])
         if len(permutation) != len(arguments["charge_host"]):
