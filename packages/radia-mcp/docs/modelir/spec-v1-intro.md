@@ -951,3 +951,19 @@ Tensor rows use `table:expansionTensorValues` in place of `table:values`.
 Each row is a 3 by 3 matrix in the same component order as the constant
 tensor, in the local axes identified by `region:coordinateSystem`.
 Apply the strain law component by component.
+
+### Prony viscoelasticity
+
+The authored isotropic E and nu are instantaneous values, giving
+G0 = E/[2(1 + nu)] and K0 = E/[3(1 - 2 nu)]. For the deviatoric series,
+G(t) = G0 [1 - sum(beta) + sum(beta_i exp(-t/T_i))]. The optional bulk
+series has the same form with K0. Without that series the bulk response is
+elastic. The positive ratios are fractions of the instantaneous modulus,
+and their sum may reach one. Positive relaxation times increase strictly.
+
+Reduced time is the integral of dt/aT. WLF uses
+log10(aT) = -C1 (T-Tr)/(C2+T-Tr). Arrhenius uses
+ln(aT) = (Ea/R)(1/T - 1/Tr) with R = 8.314462618 J/(mol K).
+The table law supplies log10(aT) in a temperature table in K.
+A reader requires a shift law if only the reference temperature is given.
+The explicit `none` law takes no shift data and uses aT = 1.

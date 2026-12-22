@@ -553,6 +553,9 @@ def validate_laws(stage):
     from .expansion_laws import validate_expansion_tables
 
     validate_expansion_tables(stage)
+    from .prony_laws import validate_prony_laws
+
+    validate_prony_laws(stage)
 
 
 _EPSILON_0 = 8.8541878128e-12

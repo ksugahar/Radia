@@ -389,6 +389,16 @@ HigherOrderConnectivityAPI.connectivity:cellKind
 HigherOrderConnectivityAPI.connectivity:midEdgePointIndices
 ModelNameAPI.model:name
 ModelNameAPI.model:annotationPrefixes
+MaterialAPI.prony:deviatoricRatios
+MaterialAPI.prony:deviatoricTimes
+MaterialAPI.prony:bulkRatios
+MaterialAPI.prony:bulkTimes
+MaterialAPI.prony:shiftLaw
+MaterialAPI.prony:referenceTemperature
+MaterialAPI.prony:wlfC1
+MaterialAPI.prony:wlfC2
+MaterialAPI.prony:activationEnergy
+MaterialAPI.prony:shiftTable
 MaterialAPI.material:scalarDiffusivity
 MaterialAPI.material:volumetricThermalExpansionCoefficient
 MaterialAPI.material:densityModel

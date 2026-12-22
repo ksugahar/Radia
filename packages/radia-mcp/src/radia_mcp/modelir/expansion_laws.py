@@ -5,7 +5,10 @@ from .laws import (
 
 
 def validate_expansion_tables(stage):
-    if _value(stage.GetDefaultPrim(), "model:irVersion") == "1.0.0":
+    from .usd_io import _stage_version
+
+    version = _stage_version(stage, optional=True)
+    if version is not None and version < (1, 1, 0):
         return
     meaning = "table:expansionMeaning"
     reference = "table:expansionReferenceTemperature"

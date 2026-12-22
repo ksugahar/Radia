@@ -1,0 +1,105 @@
+"""Prony relaxation and temperature shift descriptions."""
+from math import exp, fsum, isfinite
+
+from .laws import _attribute_number, _check_rows, _fail, _prim, _targets, _token, _value
+
+
+def _check_series(ratios, times):
+    if ratios is None or times is None or not ratios or len(ratios) != len(times):
+        raise ValueError("requires nonempty ratios and times of equal length")
+    if any(not isfinite(ratio) or ratio <= 0 for ratio in ratios) or fsum(ratios) > 1:
+        raise ValueError("requires positive ratios with sum at most one")
+    if (any(not isfinite(time) or time <= 0 for time in times)
+            or any(a >= b for a, b in zip(times, times[1:]))):
+        raise ValueError("requires positive, strictly increasing relaxation times")
+
+
+def relaxation_modulus(instantaneous, ratios, times, elapsed):
+    """Evaluate a shear or bulk Prony series at elapsed reduced time."""
+    _check_series(ratios, times)
+    if not isfinite(instantaneous) or instantaneous <= 0 or not isfinite(elapsed) or elapsed < 0:
+        raise ValueError("requires positive modulus and nonnegative elapsed time")
+    relaxing = fsum(ratio * exp(-elapsed / time) for ratio, time in zip(ratios, times))
+    return instantaneous * (1 - fsum(ratios) + relaxing)
+
+
+def wlf_log_shift(c1, c2, temperature, reference):
+    delta = temperature - reference
+    return -c1 * delta / (c2 + delta)
+
+
+def arrhenius_log_shift(activation_energy, temperature, reference):
+    return activation_energy / 8.314462618 * (1 / temperature - 1 / reference)
+
+
+def _validate_shift(stage, prim, values, paths):
+    law = values["shiftLaw"]
+    reference = "prony:referenceTemperature"
+    if values["referenceTemperature"] is not None or law in ("wlf", "arrhenius", "table"):
+        _attribute_number(prim, reference, positive=True)
+    if law is not None:
+        _token(prim, "prony:shiftLaw", ("none", "wlf", "arrhenius", "table"))
+    permitted = {
+        None: {"referenceTemperature"},
+        "none": set(),
+        "wlf": {"referenceTemperature", "wlfC1", "wlfC2"},
+        "arrhenius": {"referenceTemperature", "activationEnergy"},
+        "table": {"referenceTemperature", "shiftTable"},
+    }[law]
+    for name in ("referenceTemperature", "wlfC1", "wlfC2", "activationEnergy", "shiftTable"):
+        if values[name] is not None and name not in permitted:
+            _fail(prim, "prony:" + name, "incompatible with the authored shift law")
+    if law == "wlf":
+        _attribute_number(prim, "prony:wlfC1")
+        _attribute_number(prim, "prony:wlfC2", positive=True)
+    if law == "arrhenius":
+        _attribute_number(prim, "prony:activationEnergy")
+    if law == "table":
+        table = _prim(stage, paths[0]) if len(paths) == 1 else None
+        if (not table or not table.HasAPI("PropertyTableAPI")
+                or _value(table, "table:independentQuantity") != "temperature"
+                or _value(table, "table:independentUnit") != "K"):
+            _fail(prim, "prony:shiftTable", "requires one log10 shift table over temperature in K")
+        try:
+            temperatures = _value(table, "table:inputs")
+            _check_rows(temperatures, _value(table, "table:values"))
+        except ValueError as error:
+            _fail(table, "table:inputs/table:values", str(error))
+        if temperatures[0] <= 0:
+            _fail(table, "table:inputs", "requires positive absolute temperatures")
+
+
+def validate_prony_laws(stage):
+    from .usd_io import _stage_version
+
+    version = _stage_version(stage, optional=True)
+    if version is not None and version < (1, 1, 0):
+        return
+    names = ("deviatoricRatios", "deviatoricTimes", "bulkRatios", "bulkTimes",
+             "shiftLaw", "referenceTemperature", "wlfC1", "wlfC2", "activationEnergy")
+    for prim in stage.Traverse():
+        paths = _targets(prim, "prony:shiftTable")
+        values = {name: _value(prim, "prony:" + name) for name in names}
+        relation = prim.GetRelationship("prony:shiftTable")
+        values["shiftTable"] = paths if relation and relation.HasAuthoredTargets() else None
+        if all(value is None for value in values.values()):
+            continue
+        if not prim.HasAPI("MaterialAPI") or not prim.HasAPI("ElasticMaterialAPI"):
+            _fail(prim, "prony", "requires MaterialAPI with isotropic ElasticMaterialAPI")
+        _attribute_number(prim, "elastic:youngModulus", positive=True)
+        nu = _attribute_number(prim, "elastic:poissonRatio")
+        if not -1 < nu < 0.5:
+            _fail(prim, "elastic:poissonRatio", "requires -1 < nu < 0.5")
+        for name in ("elastic:stiffnessTensor", "elastic:stiffnessTemperatures",
+                     "elastic:stiffnessTemperatureValues", "elastic:stiffnessTemperatureInterpolation"):
+            if _value(prim, name) is not None:
+                _fail(prim, name, "Prony series require isotropic stiffness")
+        for prefix in ("deviatoric", "bulk"):
+            ratios, times = values[prefix + "Ratios"], values[prefix + "Times"]
+            if prefix == "bulk" and ratios is None and times is None:
+                continue
+            try:
+                _check_series(ratios, times)
+            except ValueError as error:
+                _fail(prim, "prony:" + prefix + "Ratios", str(error))
+        _validate_shift(stage, prim, values, paths)

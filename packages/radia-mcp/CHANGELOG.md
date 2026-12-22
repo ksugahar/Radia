@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define Prony relaxation and time-temperature shifts.
+
 - Define tangent and secant thermal expansion tables for scalar and tensor coefficients.
 
 - Refuse unsupported source time laws and surface radiation before selecting a ModelIR solver route.
