@@ -225,16 +225,19 @@ def SolveSweptSurface(path, omega, conductivity, *, aca_eps=None, corrected_trac
         apply_sl, _ = _build_hdiv_hmatrix(sl_operator, coords, aca_eps)
         if progress is not None:
             progress("single-layer compression", 1, 1)
-        # Independent NGSolve action for the residual, without expanding SL.
-        reference_sl = sl_operator.mat
+        # Evaluate the independent action from Galerkin entries. At large
+        # scale the FMM action may be repeatable without being additive.
+        reference_columns = np.arange(rt.ndof, dtype=np.int32)
 
         def apply_reference_sl(vector):
-            source = reference_sl.CreateColVector()
-            source.FV().NumPy()[:] = vector.real
-            real = (reference_sl * source).Evaluate().FV().NumPy().copy()
-            source.FV().NumPy()[:] = vector.imag
-            imag = (reference_sl * source).Evaluate().FV().NumPy().copy()
-            return real + 1j * imag
+            result = np.empty(rt.ndof, dtype=complex)
+            for start in range(0, rt.ndof, 64):
+                rows = reference_columns[start:start + 64]
+                entries = np.asarray(sl_operator.CalcSubMatrix(rows, reference_columns))
+                result[rows] = entries @ vector
+                if progress is not None and (start % 4096 == 0 or rows[-1] == rt.ndof - 1):
+                    progress("direct single-layer validation", int(rows[-1] + 1), rt.ndof)
+            return result
         def apply_trace(current):
             if corrected_trace:
                 return mass_factor.solve(corrected_principal(current)) + 0.5 * current
@@ -282,6 +285,8 @@ def SolveSweptSurface(path, omega, conductivity, *, aca_eps=None, corrected_trac
             sheet, potential = solution[:rt.ndof], constraint_scale * solution[rt.ndof:]
             physical = apply_trace(sheet) + incident_h
             trace = average @ physical
+            if diagnostic_sink is not None:
+                diagnostic_sink(correction, dict(sheet=sheet.copy(), potential=potential.copy()))
             reference_field = 1j * omega * MU_0 * apply_reference_sl(sheet)
             electric_terms = (
                 reference_field, test @ (block @ trace), surface_impedance * (local_mass @ physical),
