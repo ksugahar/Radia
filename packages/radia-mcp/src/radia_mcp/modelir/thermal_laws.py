@@ -1,0 +1,135 @@
+"""Thermal metadata and scalar reference laws for ModelIR 1.1."""
+
+from math import isfinite
+
+from .laws import (
+    _FILM_REL, _attribute_number, _check_film_rows, _fail, _prim, _require_fields,
+    _targets, _temperature_table_value, _token, _value,
+)
+from .materials import FORMULATIONS_BY_PHYSICS
+
+_THERMAL = FORMULATIONS_BY_PHYSICS["heat transfer"]
+_EMISSIVITY = "boundary:surfaceEmissivityTable"
+
+
+def power_law_film_flux(temperature, ambient, coefficient, exponent):
+    """Return signed outward heat flux in W/m^2."""
+    if not all(map(isfinite, (temperature, ambient, coefficient, exponent))) or coefficient <= 0 or exponent < 0:
+        raise ValueError("requires finite inputs, a positive coefficient and a nonnegative exponent")
+    delta = temperature - ambient
+    return coefficient * abs(delta)**exponent * delta
+
+
+def _check_emissivity_rows(temperatures, values):
+    _check_film_rows(temperatures, values)
+    if any(value > 1 for value in values):
+        raise ValueError("requires emissivities between zero and one")
+
+
+def evaluate_surface_emissivity(temperature, temperatures, values, *, interpolation="linear",
+                                lower_extrapolation=None, upper_extrapolation=None):
+    """Evaluate dimensionless emissivity at the surface temperature."""
+    _check_emissivity_rows(temperatures, values)
+    if not isfinite(temperature):
+        raise ValueError("requires finite surface temperature")
+    value = _temperature_table_value(temperature, temperatures, values, interpolation,
+                                     lower_extrapolation, upper_extrapolation)
+    if not 0 <= value <= 1:
+        raise ValueError("extrapolated emissivity is outside [0, 1]")
+    return value
+
+
+def next_state(state, sensor, lower, upper):
+    """Return the thermostat state after evaluating the sensor."""
+    if (state not in ("on", "off") or not all(map(isfinite, (sensor, lower, upper)))
+            or not 0 < lower < upper):
+        raise ValueError("requires a valid state, finite sensor and increasing positive limits")
+    if sensor > upper:
+        return "off"
+    if sensor < lower:
+        return "on"
+    return state
+
+
+def _validate_power_law(stage, prim):
+    model = "boundary:convectionModel"
+    coefficient, exponent = "boundary:filmCoefficient", "boundary:filmExponent"
+    if _value(prim, model) != "power_law_film":
+        for name in (coefficient, exponent):
+            if _value(prim, name) is not None:
+                _fail(prim, name, "requires power_law_film")
+        return
+    if not prim.HasAPI("BoundaryConditionAPI"):
+        _fail(prim, model, "requires BoundaryConditionAPI")
+    _require_fields(stage, prim, "boundary:field", _THERMAL)
+    _attribute_number(prim, coefficient, positive=True)
+    _attribute_number(prim, exponent, nonnegative=True)
+    _attribute_number(prim, "boundary:ambientTemperature", positive=True)
+    if _targets(prim, _FILM_REL) or any(_value(prim, "boundary:" + suffix) is not None
+                                       for suffix in ("heatTransferCoefficient", "plateFactor", "characteristicLength")):
+        _fail(prim, model, "incompatible with linear film and plate inputs")
+
+
+def _validate_emissivity(stage, prim):
+    targets = _targets(prim, _EMISSIVITY)
+    if not targets:
+        return
+    if not prim.HasAPI("BoundaryConditionAPI"):
+        _fail(prim, _EMISSIVITY, "requires BoundaryConditionAPI")
+    _require_fields(stage, prim, "boundary:field", _THERMAL)
+    if _value(prim, "boundary:surfaceEmissivity") is not None:
+        _fail(prim, _EMISSIVITY, "incompatible with surfaceEmissivity")
+    table = _prim(stage, targets[0]) if len(targets) == 1 else None
+    if not table or not table.HasAPI("PropertyTableAPI"):
+        _fail(prim, _EMISSIVITY, "requires one PropertyTableAPI target")
+    for name, value in (("independentQuantity", "temperature"), ("independentUnit", "K"),
+                        ("temperatureMeaning", "surface"), ("dependentUnit", "1")):
+        _token(table, "table:" + name, (value,))
+    try:
+        _check_emissivity_rows(_value(table, "table:inputs") or (), _value(table, "table:values") or ())
+    except ValueError as error:
+        _fail(table, "table:inputs/table:values", str(error))
+
+
+def _validate_thermostat(stage, prim, studies):
+    from .flow_laws import _region_materials
+
+    prefix = "distributedSource:thermostat"
+    regions, statistic, lower, upper, state, evaluation = (
+        prefix + name for name in ("Regions", "Statistic", "LowerTemperature",
+                                   "UpperTemperature", "InitialState", "Evaluation")
+    )
+    targets = _targets(prim, regions)
+    if not targets and all(_value(prim, name) is None for name in (statistic, lower, upper, state, evaluation)):
+        return
+    if not prim.HasAPI("DistributedSourceAPI") or all(
+        _value(prim, "distributedSource:" + name) is None for name in ("totalHeatPower", "volumetricHeating")
+    ):
+        _fail(prim, regions, "requires a distributed heat source")
+    fields = _require_fields(stage, prim, "source:field", _THERMAL)
+    for field in fields:
+        valid_regions = {region.GetPath() for region, _ in _region_materials(stage, field, stage.Traverse())}
+        if not targets or not set(targets).issubset(valid_regions):
+            _fail(prim, regions, "requires regions of the same thermal field")
+        applicable = [study for study in studies if not (selected := _targets(study, "study:fields"))
+                      or field.GetPath() in selected]
+        if not applicable or any(_value(study, "study:kind") != "transient" for study in applicable):
+            _fail(prim, regions, "requires transient studies")
+    _token(prim, statistic, ("maximum", "minimum", "volume_average"))
+    _token(prim, state, ("on", "off"))
+    _token(prim, evaluation, ("previous_step", "current_step"))
+    if _attribute_number(prim, lower, positive=True) >= _attribute_number(prim, upper, positive=True):
+        _fail(prim, upper, "must exceed the lower temperature")
+
+
+def validate_thermal_laws(stage):
+    from .usd_io import _stage_version
+
+    version = _stage_version(stage, optional=True)
+    if version is not None and version < (1, 1, 0):
+        return
+    studies = [prim for prim in stage.Traverse() if prim.HasAPI("StudyAPI")]
+    for prim in stage.Traverse():
+        _validate_power_law(stage, prim)
+        _validate_emissivity(stage, prim)
+        _validate_thermostat(stage, prim, studies)

@@ -476,6 +476,22 @@ class "DistributedSourceAPI" (
             string unit = "A/m^2"
         }
     )
+    rel distributedSource:thermostatRegions
+    token distributedSource:thermostatStatistic (
+        allowedTokens = ["maximum", "minimum", "volume_average"]
+    )
+    double distributedSource:thermostatLowerTemperature (
+        customData = { string unit = "K" }
+    )
+    double distributedSource:thermostatUpperTemperature (
+        customData = { string unit = "K" }
+    )
+    token distributedSource:thermostatInitialState (
+        allowedTokens = ["on", "off"]
+    )
+    token distributedSource:thermostatEvaluation (
+        allowedTokens = ["previous_step", "current_step"]
+    )
     double distributedSource:volumetricHeating (
         customData = {
             string unit = "W/m^3"
@@ -580,7 +596,13 @@ class "BoundaryConditionAPI" (
     double boundary:spatialValueMultiplier
     token boundary:convectionModel (
         doc = "natural_plate gives the outward heat flux q = 2.51 * plateFactor * characteristicLength^(-1/4) * (T - ambientTemperature)^(5/4) for a plate in air, with q in W/m^2, length in m, temperatures in K and a dimensionless plateFactor. The constant 2.51 has the unit W/(m^1.75 K^1.25). The law is not defined below ambient temperature."
-        allowedTokens = ["natural_plate", "linear_film"]
+        allowedTokens = ["natural_plate", "linear_film", "power_law_film"]
+    )
+    double boundary:filmCoefficient (
+        customData = { string unit = "W/(m^2*K^(1+n))" }
+    )
+    double boundary:filmExponent (
+        customData = { string unit = "1" }
     )
     double boundary:plateFactor
     double boundary:characteristicLength (
@@ -796,6 +818,7 @@ class "BoundaryConditionAPI" (
             string unit = "W/m^2"
         }
     )
+    rel boundary:surfaceEmissivityTable
     double boundary:surfaceEmissivity (
         customData = {
             string unit = "1"

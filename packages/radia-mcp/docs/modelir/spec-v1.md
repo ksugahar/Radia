@@ -840,6 +840,32 @@ and interpolate each velocity component piecewise linearly at the orthogonal
 projection onto the line, refusing projections outside the table endpoints.
 A reader refuses a missing interpolation token.
 
+## Power-law convection, emissivity and thermostats
+
+With `power_law_film`, ModelIR defines the outward flux as
+q = c |T − Ta|^n (T − Ta). The flux is negative below ambient Ta. Author a
+positive film coefficient c, a nonnegative film exponent n and the ambient
+temperature. This law excludes the linear coefficient, its table and the
+natural-plate inputs.
+
+`boundary:surfaceEmissivityTable` targets one property table mapping increasing
+surface temperatures in K to dimensionless emissivities in [0, 1]. It excludes
+scalar surface emissivity. The table governs interpolation and extrapolation.
+A reader refuses evaluation beyond an end with no authored extrapolation rule.
+
+A `discontinuity` gives each side of the face its own field nodes. Each side
+has zero normal heat flux, zero traction without contact, or zero normal
+current or electric flux, as appropriate to the field. Use ContactAPI for
+contact with finite resistance or transmitted force.
+
+A thermostat applies to volumetric heating or total heat power in a transient
+study. Supply sensor regions of the same thermal field, a statistic (maximum,
+minimum or volume average), two increasing positive thresholds in K, an
+initial state and evaluation timing (previous or current step). The source
+turns off above the upper threshold and on below the lower threshold. It keeps
+its state at and between the thresholds. The on state uses the authored heat
+input and the off state supplies zero heat.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -1062,6 +1088,12 @@ above and reads the typed OpenBoundaryAPI block.
 | `distributedSource:scalarSource` | double | — | Optional | — | — | Uniform source in the field scalar unit per second. |
 | `distributedSource:volumeChargeDensity` | double | C/m^3 | Optional | — | — | Volume charge density |
 | `distributedSource:currentDensity` | double3 | A/m^2 | Optional | — | — | Electric current per cross-sectional area |
+| `distributedSource:thermostatRegions` | relationship | — | Optional | — | — | USD target paths for thermostat Regions |
+| `distributedSource:thermostatStatistic` | token | — | Optional | — | `maximum`, `minimum`, `volume_average` | Thermostat statistic |
+| `distributedSource:thermostatLowerTemperature` | double | K | Optional | — | — | Thermostat lower temperature |
+| `distributedSource:thermostatUpperTemperature` | double | K | Optional | — | — | Thermostat upper temperature |
+| `distributedSource:thermostatInitialState` | token | — | Optional | — | `on`, `off` | Thermostat initial state |
+| `distributedSource:thermostatEvaluation` | token | — | Optional | — | `previous_step`, `current_step` | Thermostat evaluation |
 | `distributedSource:volumetricHeating` | double | W/m^3 | Optional | — | — | Heat input per unit volume |
 | `distributedSource:totalHeatPower` | double | W | Optional | — | — | Total heat input, uniform over the volume of all supports together. Exclusive with volumetricHeating. |
 | `distributedSource:bodyForceDensity` | double3 | N/m^3 | Optional | — | — | Force vector per unit volume |
@@ -1100,7 +1132,9 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:spatialValueTable` | relationship | — | Optional | — | — | USD target paths for spatial Value Table |
 | `boundary:spatialValueAxis` | double3 | — | Optional | — | — | Spatial value axis |
 | `boundary:spatialValueMultiplier` | double | — | Optional | — | — | Spatial value multiplier |
-| `boundary:convectionModel` | token | — | Optional | — | `natural_plate`, `linear_film` | natural_plate gives the outward heat flux q = 2.51 * plateFactor * characteristicLength^(-1/4) * (T - ambientTemperature)^(5/4) for a plate in air, with q in W/m^2, length in m, temperatures in K and a dimensionless plateFactor. The constant 2.51 has the unit W/(m^1.75 K^1.25). The law is not defined below ambient temperature. |
+| `boundary:convectionModel` | token | — | Optional | — | `natural_plate`, `linear_film`, `power_law_film` | natural_plate gives the outward heat flux q = 2.51 * plateFactor * characteristicLength^(-1/4) * (T - ambientTemperature)^(5/4) for a plate in air, with q in W/m^2, length in m, temperatures in K and a dimensionless plateFactor. The constant 2.51 has the unit W/(m^1.75 K^1.25). The law is not defined below ambient temperature. |
+| `boundary:filmCoefficient` | double | W/(m^2*K^(1+n)) | Optional | — | — | Film coefficient |
+| `boundary:filmExponent` | double | 1 | Optional | — | — | Film exponent |
 | `boundary:plateFactor` | double | — | Optional | — | — | Plate factor |
 | `boundary:characteristicLength` | double | m | Optional | — | — | Characteristic length |
 | `boundary:normalParticleVelocityMagnitude` | double | m/s | Optional | — | — | Normal particle velocity magnitude |
@@ -1171,6 +1205,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:outletPressure` | double | Pa | Optional | — | — | Outlet pressure |
 | `boundary:totalHeatFlow` | double | W | Optional | — | — | Total heat flow |
 | `boundary:heatFlux` | double | W/m^2 | Optional | — | — | Outward heat flux. Positive values remove heat from the field region. |
+| `boundary:surfaceEmissivityTable` | relationship | — | Optional | — | — | USD target paths for surface Emissivity Table |
 | `boundary:surfaceEmissivity` | double | 1 | Optional | — | — | Surface emissivity |
 | `boundary:surfaceChargeDensity` | double | C/m^2 | Optional | — | — | Surface charge density |
 | `boundary:pmlThickness` | double | m | Optional | — | — | Pml thickness |

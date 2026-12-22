@@ -839,3 +839,29 @@ With `linear_along_line`, author at least two collinear points in any order
 and interpolate each velocity component piecewise linearly at the orthogonal
 projection onto the line, refusing projections outside the table endpoints.
 A reader refuses a missing interpolation token.
+
+## Power-law convection, emissivity and thermostats
+
+With `power_law_film`, ModelIR defines the outward flux as
+q = c |T − Ta|^n (T − Ta). The flux is negative below ambient Ta. Author a
+positive film coefficient c, a nonnegative film exponent n and the ambient
+temperature. This law excludes the linear coefficient, its table and the
+natural-plate inputs.
+
+`boundary:surfaceEmissivityTable` targets one property table mapping increasing
+surface temperatures in K to dimensionless emissivities in [0, 1]. It excludes
+scalar surface emissivity. The table governs interpolation and extrapolation.
+A reader refuses evaluation beyond an end with no authored extrapolation rule.
+
+A `discontinuity` gives each side of the face its own field nodes. Each side
+has zero normal heat flux, zero traction without contact, or zero normal
+current or electric flux, as appropriate to the field. Use ContactAPI for
+contact with finite resistance or transmitted force.
+
+A thermostat applies to volumetric heating or total heat power in a transient
+study. Supply sensor regions of the same thermal field, a statistic (maximum,
+minimum or volume average), two increasing positive thresholds in K, an
+initial state and evaluation timing (previous or current step). The source
+turns off above the upper threshold and on below the lower threshold. It keeps
+its state at and between the thresholds. The on state uses the authored heat
+input and the off state supplies zero heat.

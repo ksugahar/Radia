@@ -540,6 +540,9 @@ def validate_laws(stage):
 
     validate_initial_velocity_tables(stage)
     _validate_film_laws(stage)
+    from .thermal_laws import validate_thermal_laws
+
+    validate_thermal_laws(stage)
     _validate_floating_temperature(stage)
 
 
@@ -774,6 +777,14 @@ def evaluate_film_heat_flux(temperature, ambient_temperature, temperatures, coef
     _check_film_rows(temperatures, coefficients)
     if not all(map(isfinite, (temperature, ambient_temperature))):
         raise ValueError("requires finite surface and ambient temperatures")
+    return _temperature_table_value(
+        temperature, temperatures, coefficients, interpolation,
+        lower_extrapolation, upper_extrapolation,
+    ) * (temperature - ambient_temperature)
+
+
+def _temperature_table_value(temperature, temperatures, coefficients, interpolation,
+                             lower_extrapolation, upper_extrapolation):
     if temperatures[0] <= temperature <= temperatures[-1]:
         if interpolation == "linear":
             h = _linear_table_value(temperatures, coefficients, temperature)
@@ -791,7 +802,7 @@ def evaluate_film_heat_flux(temperature, ambient_temperature, temperatures, coef
             h += slope * (temperature - temperatures[end])
         elif rule != "constant":
             raise ValueError("film table evaluation outside its rows is unavailable")
-    return h * (temperature - ambient_temperature)
+    return h
 
 
 def _validate_film_laws(stage):

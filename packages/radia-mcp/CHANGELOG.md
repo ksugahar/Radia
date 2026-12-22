@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Describe signed power-law convection, emissivity tables, discontinuities and transient thermostats.
+
 - Describe cylindrical material coordinate systems and their position-dependent axes.
 
 - Describe and validate field coupling quantities, directions, temporal modes, transfer representations and thermal advection in ModelIR 1.1.
