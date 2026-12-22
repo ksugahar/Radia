@@ -866,6 +866,21 @@ turns off above the upper threshold and on below the lower threshold. It keeps
 its state at and between the thresholds. The on state uses the authored heat
 input and the off state supplies zero heat.
 
+## Hall law and electrode deposit growth
+
+For electric currents, a signed `material:hallCoefficient` R_H in m^3/C and
+a uniform `field:hallMagneticFluxDensity` B in model axes give
+E = ρ J + R_H (B × J), with isotropic ρ = 1/σ. The Hall coefficient is
+positive for positive carriers. The Hall contribution is zero when either
+input is absent. A reader refuses an active Hall law with tensor conductivity.
+Planar models require B along model z and axisymmetric models forbid the law.
+
+For `electrode_kinetics`, author electrochemical equivalent k, deposit
+density ρ_d and current efficiency η together. The equivalent and density
+are positive and efficiency is in (0, 1]. Deposit thickness grows normal to
+the face at ds/dt = η k |J| / ρ_d. Geometry moves only when a displacement
+coupling specifies motion.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -1043,6 +1058,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `field:referenceScalarValue` | double | — | Optional | — | — | Reference value in the unit of the transported scalar. |
 | `field:referencePressure` | double | Pa | Required for ideal-gas flow | — | — | Reference pressure |
 | `field:appliedFieldQuantity` | token | — | Paired with appliedFieldValue | — | `magnetic_flux_density`, `magnetic_field_strength` | Applied field quantity |
+| `field:hallMagneticFluxDensity` | double3 | T | Optional | — | — | Uniform magnetic flux density in model axes for the Hall law. |
 | `field:appliedFieldValue` | double3 | — | Paired with appliedFieldQuantity | — | — | Far field in global axes, in T for magnetic_flux_density or A/m for magnetic_field_strength. |
 | `field:appliedFieldTimeFunction` | relationship | — | Optional | — | — | USD target paths for applied Field Time Function |
 | `field:bodies` | relationship | — | Optional | — | — | USD target paths for bodies |
@@ -1115,6 +1131,9 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:electrodeTafelSlope` | double | V | Required for Tafel branches only | — | — | Electrode tafel slope |
 | `boundary:electrodeOverpotentialOffset` | double | V | Required for linear branches only | — | — | Electrode overpotential offset |
 | `boundary:electrodeArealResistance` | double | Ohm m^2 | Required for linear branches only | — | — | Electrode areal resistance |
+| `boundary:electrochemicalEquivalent` | double | kg/(A*s) | Optional | — | — | Electrochemical equivalent |
+| `boundary:depositDensity` | double | kg/m^3 | Optional | — | — | Deposit density |
+| `boundary:currentEfficiency` | double | 1 | Optional | — | — | Current efficiency |
 | `boundary:electrodeEquilibriumPotential` | double | V | Required for electrode_kinetics | — | — | Electrode equilibrium potential |
 | `boundary:selectorStatus` | token | — | Optional | — | `unresolved` | Selector status |
 | `boundary:edgeLoad` | double3 | N/m | Optional | — | — | Edge load |
@@ -1423,6 +1442,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `material:heatCapacity` | double | J/(kg*K) | Optional | — | — | Heat capacity |
 | `material:thermalConductivity` | double | W/(m*K) | Optional | — | — | Thermal conductivity |
 | `material:thermalConductivityTensor` | matrix3d | W/(m*K) | Optional | — | — | Thermal conductivity tensor |
+| `material:hallCoefficient` | double | m^3/C | Optional | — | — | Signed Hall coefficient, positive for positive carriers. |
 | `material:electricConductivity` | double | S/m | Optional | — | — | Electric conductivity |
 | `material:electricConductivityTensor` | matrix3d | S/m | Optional | — | — | Electric conductivity tensor |
 | `material:relativePermittivity` | double | 1 | Optional | — | — | Relative permittivity |

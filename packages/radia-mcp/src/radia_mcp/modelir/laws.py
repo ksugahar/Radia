@@ -515,6 +515,9 @@ def validate_laws(stage):
     validate_boundary_laws(stage)
     _validate_total_heat(stage)
     _validate_electromagnetic_laws(stage)
+    from .electric_laws import validate_electric_laws
+
+    validate_electric_laws(stage)
     _validate_turbulence_bh_and_point_load(stage)
     from .flow_laws import validate_flow_laws, validate_scalar_laws
 

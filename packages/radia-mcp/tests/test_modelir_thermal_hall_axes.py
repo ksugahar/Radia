@@ -165,3 +165,69 @@ def test_thermostat_reference():
     for sensor in (300, 310, 320):
         assert next_state("on", sensor, 300, 320) == "on"
         assert next_state("off", sensor, 300, 320) == "off"
+
+def test_hall_reference():
+    from radia_mcp.modelir.electric_laws import hall_current_density, hall_electric_field, plating_growth_rate
+
+    flux = (0, 0, 0.5)
+    current = (10, 0, 0)
+    electric = hall_electric_field(1e-3, 2e-4, flux, current)
+    assert electric == pytest.approx((0.01, 0.001, 0))
+    assert hall_current_density(1e-3, 2e-4, flux, electric) == pytest.approx(current)
+    flux, current = (-0.2, 0.3, 0.5), (10, 4, -3)
+    electric = hall_electric_field(1e-3, -2e-4, flux, current)
+    assert hall_current_density(1e-3, -2e-4, flux, electric) == pytest.approx(current)
+    assert plating_growth_rate(1e-7, 1e4, 0.9, 100) == pytest.approx(9e-10)
+
+
+def test_hall_metadata():
+    stage = _stage()
+    field = _node(stage, "Current", "Field", field_formulation="electric_currents",
+                  field_hallMagneticFluxDensity=(0, 0, 0.5))
+    _round_trip(stage)
+    material = _node(stage, "Material", "Material", material_hallCoefficient=-2e-4)
+    _set(field, "field:hallMagneticFluxDensity", None)
+    _round_trip(stage)
+    _set(material, "material:hallCoefficient", float("inf"))
+    with pytest.raises(ValueError, match="hallCoefficient"):
+        validate_laws(stage)
+    _set(material, "material:hallCoefficient", 2e-4)
+    _set(field, "field:hallMagneticFluxDensity", (0, 0, 0.5))
+    model = stage.GetDefaultPrim()
+    assert model.ApplyAPI("ModelSpaceAPI")
+    _set(model, "space:kind", "planar")
+    _round_trip(stage)
+    _set(field, "field:hallMagneticFluxDensity", (1, 0, 0))
+    with pytest.raises(ValueError, match="model z"):
+        validate_laws(stage)
+    _set(model, "space:kind", "axisymmetric")
+    with pytest.raises(ValueError, match="axisymmetric"):
+        validate_laws(stage)
+    _set(field, "field:formulation", "elastic")
+    with pytest.raises(ValueError, match="electric currents"):
+        validate_laws(stage)
+    _set(model, "model:irVersion", "1.0.0")
+    _round_trip(stage)
+
+
+@pytest.mark.parametrize("name,value", [
+    ("electrochemicalEquivalent", None), ("electrochemicalEquivalent", 0),
+    ("depositDensity", None), ("depositDensity", 0), ("currentEfficiency", None),
+    ("currentEfficiency", 0), ("currentEfficiency", 1.01),
+])
+def test_plating_validation(name, value):
+    stage = _stage()
+    field = _node(stage, "Current", "Field", field_formulation="electric_currents")
+    face = stage.DefinePrim("/Model/Face")
+    wall = _node(stage, "Electrode", "BoundaryCondition", boundary_kind="electrode_kinetics",
+                 boundary_electrodeKineticsLaw="linear_cathodic",
+                 boundary_electrodeEquilibriumPotential=0, boundary_electrodeOverpotentialOffset=0,
+                 boundary_electrodeArealResistance=1, boundary_electricPotential=-1,
+                 boundary_electrochemicalEquivalent=1e-7, boundary_depositDensity=1e4,
+                 boundary_currentEfficiency=0.9)
+    _link(wall, "boundary:field", field)
+    _link(wall, "boundary:supports", face)
+    _round_trip(stage)
+    _set(wall, "boundary:" + name, value)
+    with pytest.raises(ValueError, match=name):
+        validate_laws(stage)

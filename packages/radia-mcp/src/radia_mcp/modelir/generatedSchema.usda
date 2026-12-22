@@ -305,6 +305,10 @@ class "FieldAPI"
     token field:appliedFieldQuantity (
         allowedTokens = ["magnetic_flux_density", "magnetic_field_strength"]
     )
+    double3 field:hallMagneticFluxDensity (
+        customData = { string unit = "T" }
+        doc = "Uniform magnetic flux density in model axes for the Hall law."
+    )
     double3 field:appliedFieldValue (
         doc = "Far field in global axes, in T for magnetic_flux_density or A/m for magnetic_field_strength."
     )
@@ -456,6 +460,15 @@ class "BoundaryConditionAPI"
     )
     double boundary:electrodeArealResistance (
         customData = { string unit = "Ohm m^2" }
+    )
+    double boundary:electrochemicalEquivalent (
+        customData = { string unit = "kg/(A*s)" }
+    )
+    double boundary:depositDensity (
+        customData = { string unit = "kg/m^3" }
+    )
+    double boundary:currentEfficiency (
+        customData = { string unit = "1" }
     )
     double boundary:electrodeEquilibriumPotential (
         customData = { string unit = "V" }
@@ -1124,6 +1137,10 @@ class "MaterialAPI"
         customData = {
             string unit = "W/(m*K)"
         }
+    )
+    double material:hallCoefficient (
+        customData = { string unit = "m^3/C" }
+        doc = "Signed Hall coefficient, positive for positive carriers."
     )
     double material:electricConductivity (
         customData = {

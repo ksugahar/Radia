@@ -93,6 +93,7 @@ FieldAPI.field:densityScalarSlope
 FieldAPI.field:referenceScalarValue
 FieldAPI.field:referencePressure
 FieldAPI.field:appliedFieldQuantity
+FieldAPI.field:hallMagneticFluxDensity
 FieldAPI.field:appliedFieldValue
 FieldAPI.field:appliedFieldTimeFunction
 FieldAPI.field:bodies
@@ -145,6 +146,9 @@ BoundaryConditionAPI.boundary:electrodeExchangeCurrentDensity
 BoundaryConditionAPI.boundary:electrodeTafelSlope
 BoundaryConditionAPI.boundary:electrodeOverpotentialOffset
 BoundaryConditionAPI.boundary:electrodeArealResistance
+BoundaryConditionAPI.boundary:electrochemicalEquivalent
+BoundaryConditionAPI.boundary:depositDensity
+BoundaryConditionAPI.boundary:currentEfficiency
 BoundaryConditionAPI.boundary:electrodeEquilibriumPotential
 BoundaryConditionAPI.boundary:selectorStatus
 BoundaryConditionAPI.boundary:edgeLoad
@@ -393,6 +397,7 @@ MaterialAPI.material:density
 MaterialAPI.material:heatCapacity
 MaterialAPI.material:thermalConductivity
 MaterialAPI.material:thermalConductivityTensor
+MaterialAPI.material:hallCoefficient
 MaterialAPI.material:electricConductivity
 MaterialAPI.material:electricConductivityTensor
 MaterialAPI.material:relativePermittivity

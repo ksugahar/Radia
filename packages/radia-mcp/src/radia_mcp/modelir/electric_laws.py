@@ -1,0 +1,71 @@
+"""Hall and electrode deposit reference laws and validation."""
+
+from math import hypot, isfinite
+
+from .laws import _attribute_number, _cross, _fail, _model_space, _value, _vector
+from .materials import FORMULATIONS_BY_PHYSICS
+
+
+def _hall_vector(resistivity, hall_coefficient, magnetic_flux_density, vector):
+    if (not isfinite(resistivity) or resistivity <= 0 or not isfinite(hall_coefficient)
+            or not _vector(magnetic_flux_density) or not _vector(vector)):
+        raise ValueError("requires positive isotropic resistivity and finite Hall inputs")
+    return tuple(hall_coefficient * b for b in magnetic_flux_density)
+
+
+def hall_electric_field(resistivity, hall_coefficient, magnetic_flux_density, current_density):
+    """Return E from J for the isotropic Hall law."""
+    h = _hall_vector(resistivity, hall_coefficient, magnetic_flux_density, current_density)
+    return tuple(resistivity * j + term for j, term in zip(current_density, _cross(h, current_density)))
+
+
+def hall_current_density(resistivity, hall_coefficient, magnetic_flux_density, electric_field):
+    """Invert the isotropic Hall law to return J from E."""
+    h = _hall_vector(resistivity, hall_coefficient, magnetic_flux_density, electric_field)
+    rho = resistivity
+    denominator = rho**2 + sum(component**2 for component in h)
+    projection = sum(b * e for b, e in zip(h, electric_field))
+    return tuple((rho * e - cross + b * projection / rho) / denominator
+                 for e, cross, b in zip(electric_field, _cross(h, electric_field), h))
+
+
+def plating_growth_rate(equivalent, density, efficiency, current_magnitude):
+    """Return the normal deposit growth speed in m/s."""
+    if (not all(map(isfinite, (equivalent, density, efficiency, current_magnitude)))
+            or equivalent <= 0 or density <= 0 or not 0 < efficiency <= 1 or current_magnitude < 0):
+        raise ValueError("invalid deposit properties or current magnitude")
+    return efficiency * equivalent * current_magnitude / density
+
+
+def validate_electric_laws(stage):
+    from .usd_io import _stage_version
+
+    version = _stage_version(stage, optional=True)
+    if version is not None and version < (1, 1, 0):
+        return
+    coefficient, flux = "material:hallCoefficient", "field:hallMagneticFluxDensity"
+    equivalent, density, efficiency = ("boundary:electrochemicalEquivalent",
+                                       "boundary:depositDensity", "boundary:currentEfficiency")
+    for prim in stage.Traverse():
+        if _value(prim, coefficient) is not None:
+            if not prim.HasAPI("MaterialAPI"):
+                _fail(prim, coefficient, "requires MaterialAPI")
+            _attribute_number(prim, coefficient)
+        magnetic_flux = _value(prim, flux)
+        if magnetic_flux is not None:
+            if not prim.HasAPI("FieldAPI") or _value(prim, "field:formulation") not in FORMULATIONS_BY_PHYSICS["electric currents"]:
+                _fail(prim, flux, "requires an electric currents field")
+            if not _vector(magnetic_flux):
+                _fail(prim, flux, "requires a finite vector")
+            kind = _value(_model_space(prim), "space:kind")
+            if kind == "axisymmetric":
+                _fail(prim, flux, "Hall law is undefined in axisymmetric space")
+            if kind == "planar" and hypot(magnetic_flux[0], magnetic_flux[1]) != 0:
+                _fail(prim, flux, "planar Hall flux density must be along model z")
+        if any(_value(prim, name) is not None for name in (equivalent, density, efficiency)):
+            if not prim.HasAPI("BoundaryConditionAPI") or _value(prim, "boundary:kind") != "electrode_kinetics":
+                _fail(prim, equivalent, "requires electrode_kinetics")
+            _attribute_number(prim, equivalent, positive=True)
+            _attribute_number(prim, density, positive=True)
+            if _attribute_number(prim, efficiency, positive=True) > 1:
+                _fail(prim, efficiency, "must not exceed one")

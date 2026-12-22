@@ -865,3 +865,18 @@ initial state and evaluation timing (previous or current step). The source
 turns off above the upper threshold and on below the lower threshold. It keeps
 its state at and between the thresholds. The on state uses the authored heat
 input and the off state supplies zero heat.
+
+## Hall law and electrode deposit growth
+
+For electric currents, a signed `material:hallCoefficient` R_H in m^3/C and
+a uniform `field:hallMagneticFluxDensity` B in model axes give
+E = ρ J + R_H (B × J), with isotropic ρ = 1/σ. The Hall coefficient is
+positive for positive carriers. The Hall contribution is zero when either
+input is absent. A reader refuses an active Hall law with tensor conductivity.
+Planar models require B along model z and axisymmetric models forbid the law.
+
+For `electrode_kinetics`, author electrochemical equivalent k, deposit
+density ρ_d and current efficiency η together. The equivalent and density
+are positive and efficiency is in (0, 1]. Deposit thickness grows normal to
+the face at ds/dt = η k |J| / ρ_d. Geometry moves only when a displacement
+coupling specifies motion.

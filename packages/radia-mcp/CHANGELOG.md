@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Describe the isotropic Hall law and electrode deposit growth.
+
 - Describe signed power-law convection, emissivity tables, discontinuities and transient thermostats.
 
 - Describe cylindrical material coordinate systems and their position-dependent axes.
