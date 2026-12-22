@@ -761,12 +761,14 @@ def _validate_turbulence_bh_and_point_load(stage):
     if version is not None and version < (1, 1, 0):
         return
     from .asymptotic_boundary import validate_asymptotic_boundary
+    from .bh_laws import validate_akima
 
     prims = list(stage.Traverse())
     defaults = {path for field in prims for path in _targets(field, "field:defaultBoundaryCondition")}
     for prim in prims:
         if prim.HasAPI("BoundaryConditionAPI"):
             validate_asymptotic_boundary(prim)
+        validate_akima(prim)
         turbulence = "field:turbulenceModel"
         if _value(prim, turbulence) is not None:
             _token(prim, turbulence, ("realizable_k_epsilon", "standard_k_epsilon", "sst_k_omega"))

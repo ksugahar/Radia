@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define Akima B-H interpolation and the choice of abscissa.
+
 - Clarify the uniform mechanical temperature and its thermal-strain role.
 
 - Define the second-order spherical asymptotic boundary for magnetostatics.

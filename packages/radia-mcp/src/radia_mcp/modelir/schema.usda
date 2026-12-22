@@ -207,6 +207,9 @@ class "BHCurveAPI" (
             string unit = "T"
         }
     )
+    token bh:interpolationVariable (
+        allowedTokens = ["flux_density", "field_strength"]
+    )
     token bh:interpolation (
         doc = "cubic_bspline_control_points uses rows as clamped cubic B-spline control points. cubic_spline interpolates every row."
     )
@@ -617,7 +620,9 @@ class "BoundaryConditionAPI" (
         customData = { string unit = "rad" }
     )
     bool boundary:rotationRadiusFixed
-    double boundary:outletNormalSpeed
+    double boundary:outletNormalSpeed (
+        customData = { string unit = "m/s" }
+    )
     token boundary:flowDistribution (
         allowedTokens = ["uniform_normal_speed"]
     )
@@ -683,7 +688,7 @@ class "BoundaryConditionAPI" (
         ]
     )
     int boundary:asymptoticOrder (
-        doc = "First-order electrostatic asymptotic open boundary. The order must be 1."
+        doc = "Asymptotic open boundary order. Use 1 for electrostatics or 2 for magnetostatics."
     )
     double3 boundary:asymptoticOrigin (
         doc = "Expansion origin in the model coordinates of the support faces."

@@ -63,6 +63,7 @@ MagneticMaterialAPI.magnetic:bhCurve
 MagneticMaterialAPI.magnetic:lossTangent
 BHCurveAPI.bh:fieldStrengths
 BHCurveAPI.bh:fluxDensities
+BHCurveAPI.bh:interpolationVariable
 BHCurveAPI.bh:interpolation
 BHCurveAPI.bh:extrapolation
 PermanentMagnetAPI.magnet:poleCount

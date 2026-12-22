@@ -336,6 +336,30 @@ An omitted rule is unknown and the reader refuses evaluation there.
 Below the first row, a table starting at H = 0 is odd, B(−H) = −B(H).
 For other starting points the lower-end behavior is unstated.
 
+### Akima B-H interpolation
+
+Use bh:interpolation = akima for the Akima (1970) piecewise cubic.
+Author bh:interpolationVariable only with akima. With flux_density the
+curve gives $H$ as a function of $B$ through every row, and $B(H)$ is
+its inverse. With field_strength the curve directly gives $B(H)$.
+The two columns have equal length, at least three rows, and each column
+is finite and strictly increasing. A reader refuses Akima interpolation
+when the interpolation variable is missing.
+
+Let $m_i$ be the slope of segment $i$ between consecutive rows. Extend
+the slopes by $m_{-1}=2m_0-m_1$ and $m_{-2}=3m_0-2m_1$. At the upper
+end, if $m_j$ is the last segment slope, use
+$m_{j+1}=2m_j-m_{j-1}$ and $m_{j+2}=3m_j-2m_{j-1}$. The node slope is
+$t_i=(w_Lm_{i-1}+w_Rm_i)/(w_L+w_R)$, with
+$w_L=|m_{i+1}-m_i|$ and $w_R=|m_{i-1}-m_{i-2}|$. When both weights
+vanish, use the mean of $m_{i-1}$ and $m_i$. Interpolate between rows
+with the cubic Hermite polynomial using these node slopes.
+
+The curve applies to field magnitudes. The authored table has no mirrored
+negative branch. A reader refuses any curve whose derivative is
+nonpositive anywhere over the rows. Beyond the last row, bh:extrapolation
+applies.
+
 ## Bilinear plasticity and inertia relief
 
 Small-strain associative von Mises plasticity uses an additive strain split.
@@ -492,7 +516,7 @@ requires a surface of revolution about that axis. The tangency tolerance
 is 1e-6 times the local speed.
 
 The `inlet_outlet` boundary opens a `fluid` field to still ambient fluid
-at zero relative pressure. The ambient gauge pressure is p0 (zero when boundary:pressure is omitted).
+at ambient gauge pressure p0, which is zero when boundary:pressure is omitted.
 On inflow, $p+\rho|V|^2/2=p_0-K\rho\bar U^2/2$, with $V$ the local full
 velocity and $\bar U$ the volume flow rate through all faces of the
 boundary record divided by their total area. Splitting an opening into
@@ -1272,6 +1296,7 @@ above and reads the typed OpenBoundaryAPI block.
 |---|---|---|---|---|---|---|
 | `bh:fieldStrengths` | double[] | A/m | Optional | — | — | H sample coordinates paired by index with flux densities |
 | `bh:fluxDensities` | double[] | T | Optional | — | — | B samples paired by index with field strengths |
+| `bh:interpolationVariable` | token | — | Optional | — | `flux_density`, `field_strength` | Interpolation variable |
 | `bh:interpolation` | token | — | Optional | — | — | Evaluation policy between tabulated samples |
 | `bh:extrapolation` | token | — | Optional | — | `vacuum_permeability`, `linear_last_two_rows`, `reject` | Upper-end B-H evaluation policy; missing means unknown |
 
@@ -1453,7 +1478,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:rotationOrigin` | point3d | m | Optional | — | — | Rotation origin |
 | `boundary:rotationAngle` | double | rad | Optional | — | — | Rotation angle |
 | `boundary:rotationRadiusFixed` | bool | — | Optional | — | — | Rotation radius fixed |
-| `boundary:outletNormalSpeed` | double | — | Optional | — | — | Outlet normal speed |
+| `boundary:outletNormalSpeed` | double | m/s | Optional | — | — | Outlet normal speed |
 | `boundary:flowDistribution` | token | — | Optional | — | `uniform_normal_speed` | Flow distribution |
 | `boundary:inflowLossCoefficient` | double | — | Optional | — | — | Inflow loss coefficient |
 | `boundary:fanPressureFlowTable` | double2[] | — | Optional | — | — | Increasing volumetric flow [m^3/s] and corresponding pressure rise [Pa]. |
@@ -1477,7 +1502,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:portNumber` | int | — | Optional | — | — | Port number |
 | `boundary:portType` | token | — | Optional | — | — | Port type |
 | `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `floating_temperature`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `fan_outlet`, `prescribed_normal_outlet_speed`, `prescribed_volume_flow_rate`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_scalar`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge`, `point_load`, `joint_load` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
-| `boundary:asymptoticOrder` | int | — | Required only for asymptotic_open | — | — | First-order electrostatic asymptotic open boundary. The order must be 1. |
+| `boundary:asymptoticOrder` | int | — | Required only for asymptotic_open | — | — | Asymptotic open boundary order. Use 1 for electrostatics or 2 for magnetostatics. |
 | `boundary:asymptoticOrigin` | double3 | m | Required only for asymptotic_open | — | — | Expansion origin in the model coordinates of the support faces. |
 | `boundary:passiveScalarFlux` | double | — | Optional | — | — | Outward scalar flux in the scalar unit times m/s. Positive values leave the field region. |
 | `boundary:resultAsset` | asset | — | Optional | — | — | Result asset |
