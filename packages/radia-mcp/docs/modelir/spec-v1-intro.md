@@ -990,3 +990,24 @@ A reader refuses evaluation outside the rows when the corresponding
 rule is missing. Reference scales keep interpolation of a0 independent
 of the unit system. Row-wise conversion of a0 changes the interpolation
 when a1 varies with temperature.
+
+### Alternating magnet poles
+
+For `cylindrical_components`, optional pole metadata consists of the even
+full-circle pole count P, the unit reference perpendicular to the axis, the
+right-handed first start angle phi0 in radians, and the first sign (+1 or -1).
+Author all four together. With phi measured from the reference, reduce
+phi-phi0 to [0, 2 pi) and let k = floor((phi-phi0)/(2 pi/P)).
+Multiply all cylindrical components by the first sign times (-1)^k.
+Direction is undefined on pole boundaries, where readers split elements.
+
+For `polar_arc`, author the same four words and positive arc radius R.
+The origin and axis define the cylindrical frame and no direction
+coefficients are used. Choose the nearest edge angle phi0 + 2 pi k/P.
+The arc centre Ck is R along that radial direction in the plane through
+the evaluation point perpendicular to the axis. With d directed from Ck
+to the point, the direction is sign (-1)^k (d cross axis)/|d|.
+It is undefined at the centre and at the pole middle, where readers split
+elements. The neighbouring directions at a middle coincide only at
+r = R cos(pi/P). Both laws use the authored remanence magnitude throughout
+and exclude a separate region coordinate system.

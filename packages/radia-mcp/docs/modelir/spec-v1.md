@@ -991,6 +991,27 @@ rule is missing. Reference scales keep interpolation of a0 independent
 of the unit system. Row-wise conversion of a0 changes the interpolation
 when a1 varies with temperature.
 
+### Alternating magnet poles
+
+For `cylindrical_components`, optional pole metadata consists of the even
+full-circle pole count P, the unit reference perpendicular to the axis, the
+right-handed first start angle phi0 in radians, and the first sign (+1 or -1).
+Author all four together. With phi measured from the reference, reduce
+phi-phi0 to [0, 2 pi) and let k = floor((phi-phi0)/(2 pi/P)).
+Multiply all cylindrical components by the first sign times (-1)^k.
+Direction is undefined on pole boundaries, where readers split elements.
+
+For `polar_arc`, author the same four words and positive arc radius R.
+The origin and axis define the cylindrical frame and no direction
+coefficients are used. Choose the nearest edge angle phi0 + 2 pi k/P.
+The arc centre Ck is R along that radial direction in the plane through
+the evaluation point perpendicular to the axis. With d directed from Ck
+to the point, the direction is sign (-1)^k (d cross axis)/|d|.
+It is undefined at the centre and at the pole middle, where readers split
+elements. The neighbouring directions at a middle coincide only at
+r = R cos(pi/P). Both laws use the authored remanence magnitude throughout
+and exclude a separate region coordinate system.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -1097,7 +1118,12 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
-| `magnet:directionLaw` | token | — | Optional | — | `uniform`, `cylindrical_components` | Direction law |
+| `magnet:poleCount` | int | — | Optional | — | — | Pole count |
+| `magnet:poleReferenceDirection` | double3 | — | Optional | — | — | Pole reference direction |
+| `magnet:firstPoleStartAngle` | double | rad | Optional | — | — | First pole start angle |
+| `magnet:firstPoleSign` | int | — | Optional | — | — | First pole sign |
+| `magnet:poleArcRadius` | double | m | Optional | — | — | Pole arc radius |
+| `magnet:directionLaw` | token | — | Optional | — | `uniform`, `cylindrical_components`, `polar_arc` | Direction law |
 | `magnet:directionAxisOrigin` | double3 | m | Required for cylindrical_components only | — | — | Direction axis origin |
 | `magnet:directionAxis` | double3 | 1 | Required for cylindrical_components only | — | — | Direction axis |
 | `magnet:directionCoefficients` | double3 | 1 | Required for cylindrical_components only | — | — | Direction coefficients |

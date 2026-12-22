@@ -188,6 +188,11 @@ def validate_cylindrical_material_axes(stage):
 
 def validate_interpolation_and_magnets(stage):
     """Validate control-point rows, side extrapolation and cylindrical magnet metadata."""
+    from .pole_laws import validate_pole_words
+    from .usd_io import _stage_version
+
+    version = _stage_version(stage, optional=True)
+    supports_poles = version is None or version >= (1, 1, 0)
     cylindrical = set()
     for prim in stage.Traverse():
         for prefix, x_name, y_name in (
@@ -203,17 +208,23 @@ def validate_interpolation_and_magnets(stage):
             if _value(prim, name) is not None:
                 _token(prim, name, ("constant", "linear_last_two_rows", "reject"))
         law = _value(prim, "magnet:directionLaw")
+        if supports_poles:
+            validate_pole_words(prim, law)
+        axis_laws = ("cylindrical_components", "polar_arc") if supports_poles else ("cylindrical_components",)
         if law is not None:
-            _token(prim, "magnet:directionLaw", ("uniform", "cylindrical_components"))
+            _token(prim, "magnet:directionLaw", ("uniform", *axis_laws))
         for name, unit in (("magnet:directionAxisOrigin", False),
                            ("magnet:directionAxis", True), ("magnet:directionCoefficients", True)):
             value = _value(prim, name)
-            if law == "cylindrical_components":
+            required = law in axis_laws and (
+                law != "polar_arc" or name != "magnet:directionCoefficients"
+            )
+            if required:
                 if not _vector(value, unit=unit):
                     _fail(prim, name, "requires a finite unit vector" if unit else "requires a finite point")
             elif value is not None:
-                _fail(prim, name, "requires cylindrical_components")
-        if law == "cylindrical_components":
+                _fail(prim, name, "incompatible with the authored magnet direction law")
+        if law in axis_laws:
             _attribute_number(prim, "magnet:remanentFluxDensityNorm", nonnegative=True)
             if prim.HasAPI("CoordinateSystemAPI"):
                 _fail(prim, "magnet:directionLaw", "cannot use a material coordinate system")
@@ -221,7 +232,7 @@ def validate_interpolation_and_magnets(stage):
     for prim in stage.Traverse():
         if cylindrical.intersection(_targets(prim, "region:material")):
             if _targets(prim, "region:coordinateSystem") or prim.HasAPI("CoordinateSystemAPI"):
-                _fail(prim, "region:coordinateSystem", "incompatible with cylindrical_components")
+                _fail(prim, "region:coordinateSystem", "incompatible with cylindrical_components or polar_arc")
 
 
 def hardening_modulus(E, Et):

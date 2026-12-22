@@ -219,8 +219,13 @@ class "PermanentMagnetAPI" (
     }
 )
 {
+    int magnet:poleCount
+    double3 magnet:poleReferenceDirection
+    double magnet:firstPoleStartAngle (customData = { string unit = "rad" })
+    int magnet:firstPoleSign
+    double magnet:poleArcRadius (customData = { string unit = "m" })
     token magnet:directionLaw (
-        allowedTokens = ["uniform", "cylindrical_components"]
+        allowedTokens = ["uniform", "cylindrical_components", "polar_arc"]
     )
     double3 magnet:directionAxisOrigin (
         customData = { string unit = "m" }
