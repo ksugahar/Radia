@@ -465,6 +465,15 @@ flux density in T or field strength in A/m in global axes. An optional
 time function multiplies the value. Frequency studies interpret it as an
 in-phase real amplitude with the declared peak or RMS convention.
 
+In stationary and frequency studies, a `perfect_magnetic_conductor` boundary
+record or default exterior condition of a field with an applied field imposes
+zero tangential reaction field. The total field satisfies n × H = n × H₀.
+H₀ is the applied field strength, or B₀ divided by exterior-material
+permeability when the applied quantity is `magnetic_flux_density`. With no
+applied field the condition is n × H = 0. A reader refuses the combination
+with an applied field in a transient study. It also refuses an applied
+field combined with `perfect_electric_conductor`.
+
 ## Flow boundaries and buoyancy
 
 The standard_k_epsilon and sst_k_omega turbulence models describe turbulent

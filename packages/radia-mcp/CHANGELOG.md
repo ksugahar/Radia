@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define the magnetic wall for a uniform applied field.
+
 - Define field-specific factors for periodic pairs.
 
 - Define circuit diode and switch laws and motor friction at rest.

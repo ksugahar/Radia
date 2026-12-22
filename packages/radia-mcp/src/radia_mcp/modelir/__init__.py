@@ -50,7 +50,7 @@ BC_KINDS = (
     "unspecified",                # identified support with no qualified condition kind
     # --- magnetics ---
     "magnetic_insulation",        # n x A = 0  (NGSolve Dirichlet on A_t)
-    "perfect_magnetic_conductor", # n x H = 0  (NGSolve natural BC)
+    "perfect_magnetic_conductor", # n x (H - H0) = 0 with applied H0 in stationary/frequency studies
     "perfect_electric_conductor", # n x E = 0  (waveguide TE=Neumann/TM=Dirichlet)
     "symmetry_normalB0",          # B.n = 0 symmetry plane
     "symmetry_tangentialH0",      # H x n = 0 symmetry plane
