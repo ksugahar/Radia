@@ -1036,3 +1036,23 @@ A coil in a frequency study of its field may have a plain DC
 `coil:biasCurrent` in A per turn, multiplied by the same `coil:turnCount`
 as the AC current. Only the AC signal uses `study:phasorAmplitude`.
 The bias can also be used in fields with linear materials.
+
+### Isochoric neo-Hookean elasticity
+
+A material with HyperelasticMaterialAPI authors all four properties together.
+The law is neo_hookean_isochoric and the volumetric law is
+quadratic_volume_ratio. The initial shear modulus G and bulk modulus K are
+finite and positive in Pa. Linear elastic constants, stiffness tensors and
+their temperature rows, Prony terms, creep terms and creep coefficient tables
+are incompatible with this law.
+
+For deformation gradient F, let J = det(F) > 0, b = F Fᵀ and I₁ = tr(b).
+The energy density per reference volume is
+G/2 (J^(-2/3) I₁ - 3) + K/2 (J - 1)^2. The Cauchy stress is
+G J^(-5/3) dev(b) + K (J - 1) I. In the small-strain limit this gives
+Hooke's law with G and K. For Poisson ratio ν,
+K = 2G(1 + ν)/(3(1 - 2ν)).
+
+A mechanical study using the material in a region of its selected fields
+requires study:geometricNonlinearity = true. With no field selection,
+the study uses all fields.

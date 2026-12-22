@@ -565,6 +565,9 @@ def validate_laws(stage):
     from .expansion_laws import validate_expansion_tables
 
     validate_expansion_tables(stage)
+    from .hyperelastic_laws import validate_hyperelastic_laws
+
+    validate_hyperelastic_laws(stage)
     from .prony_laws import validate_prony_laws
 
     validate_prony_laws(stage)

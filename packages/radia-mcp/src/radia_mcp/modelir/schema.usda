@@ -265,6 +265,19 @@ class "DielectricAPI" (
     )
 }
 
+class "HyperelasticMaterialAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    token hyperelastic:law (allowedTokens = ["neo_hookean_isochoric"])
+    token hyperelastic:volumetricLaw (allowedTokens = ["quadratic_volume_ratio"])
+    double hyperelastic:initialShearModulus (customData = { string unit = "Pa" })
+    double hyperelastic:initialBulkModulus (customData = { string unit = "Pa" })
+}
+
 class "ElasticMaterialAPI" (
     inherits = </APISchemaBase>
     customData = {

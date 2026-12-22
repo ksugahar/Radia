@@ -137,6 +137,16 @@
                         "schemaIdentifier": "DielectricAPI",
                         "schemaKind": "singleApplyAPI"
                     },
+                    "ModelIRHyperelasticMaterialAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "HyperelasticMaterialAPI"
+                        },
+                        "schemaIdentifier": "HyperelasticMaterialAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
                     "ModelIRElasticMaterialAPI": {
                         "bases": [
                             "UsdAPISchemaBase"

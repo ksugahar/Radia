@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define the isochoric neo-Hookean law with quadratic volumetric energy.
+
 - Define incremental B-H permeability and DC coil bias.
 
 - Define alternating cylindrical and circular-arc magnet poles.
