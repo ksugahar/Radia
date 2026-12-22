@@ -1,5 +1,6 @@
 """Incremental magnetic permeability and per-turn DC bias descriptions."""
 from bisect import bisect_right
+from itertools import pairwise
 from math import isfinite
 
 from .laws import (
@@ -16,7 +17,7 @@ _MAGNETIC = FORMULATIONS_BY_PHYSICS["magnetostatics"] + FORMULATIONS_BY_PHYSICS[
 
 def _check_bh_rows(strengths, densities):
     _check_rows(strengths, densities, control_points=False)
-    if any(first > next_value for first, next_value in zip(densities, densities[1:])):
+    if any(first > next_value for first, next_value in pairwise(densities)):
         raise ValueError("flux densities must be nondecreasing")
 
 

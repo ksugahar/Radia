@@ -1,6 +1,7 @@
 """Tabulated total core-loss density and versioned record validation."""
 
 from dataclasses import dataclass
+from itertools import pairwise
 from math import exp, log
 
 from .._shared.numbers import is_finite_real
@@ -15,7 +16,7 @@ _TOKENS = (("interpolation", "log_log"), ("extrapolation", "log_log_end_slope"),
 def _positive_increasing(values):
     return (values is not None and len(values) > 0
             and all(is_finite_real(value, positive=True) for value in values)
-            and all(left < right for left, right in zip(values, values[1:])))
+            and all(left < right for left, right in pairwise(values)))
 
 
 def _check_table(frequencies, row_counts, flux_densities, loss_densities):

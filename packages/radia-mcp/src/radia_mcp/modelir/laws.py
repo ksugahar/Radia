@@ -1,5 +1,6 @@
 """Validation and closed-form reference calculations for optional ModelIR laws."""
 
+from itertools import pairwise
 from math import hypot, isfinite, pi
 
 from .._shared.numbers import is_finite_real
@@ -40,7 +41,7 @@ def _check_rows(x_rows, y_rows, *, control_points=True):
     if x_rows is None or len(x_rows) < 2 or (control_points and len(x_rows) == 3):
         requirement = "two or at least four" if control_points else "at least two"
         raise ValueError(f"requires {requirement} abscissas")
-    if not all(map(isfinite, x_rows)) or any(a >= b for a, b in zip(x_rows, x_rows[1:])):
+    if not all(map(isfinite, x_rows)) or any(a >= b for a, b in pairwise(x_rows)):
         raise ValueError("abscissas must be finite and strictly increasing")
     if y_rows is None or len(y_rows) != len(x_rows) or not all(map(isfinite, y_rows)):
         raise ValueError("requires one finite ordinate per abscissa")
@@ -718,7 +719,7 @@ def evaluate_bh_extrapolation(strengths, densities, H, extrapolation=None, *, in
     """Return B outside the table, reflecting negative H for a curve starting at zero."""
     if (not len(strengths) or len(strengths) != len(densities)
             or not all(map(isfinite, (*strengths, *densities, H)))
-            or any(a >= b for a, b in zip(strengths, strengths[1:]))):
+            or any(a >= b for a, b in pairwise(strengths))):
         raise ValueError("requires finite B-H rows with increasing field strengths")
     if H < strengths[0]:
         if strengths[0] != 0:
@@ -823,7 +824,7 @@ _FILM_REL = "boundary:heatTransferCoefficientTable"
 
 def _check_film_rows(temperatures, coefficients):
     if (not len(temperatures) or not all(map(isfinite, temperatures))
-            or any(a >= b for a, b in zip(temperatures, temperatures[1:]))):
+            or any(a >= b for a, b in pairwise(temperatures))):
         raise ValueError("requires finite strictly increasing temperatures")
     if len(coefficients) != len(temperatures) or any(not isfinite(h) or h < 0 for h in coefficients):
         raise ValueError("requires one finite nonnegative film coefficient per temperature")

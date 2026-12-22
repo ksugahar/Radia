@@ -22,6 +22,7 @@ def test_switch_transition(angle, state):
 
 
 @pytest.mark.parametrize("kind,attr,value,error", [
+    ("switch", "single row", None, None),
     ("diode", None, None, None),
     ("diode", "circuit:saturationCurrent", 0, "saturationCurrent"),
     ("diode", "circuit:idealityFactor", None, "idealityFactor"),
@@ -57,7 +58,10 @@ def test_circuit_record(kind, attr, value, error):
         branch.GetAttribute("circuit:switchAnglePeriod").Set(1)
         if attr and attr.startswith("table:"):
             properties = table
-    if attr == "circuit:switchTable":
+    if attr == "single row":
+        table.GetAttribute("table:inputs").Set([0])
+        table.GetAttribute("table:values").Set([1])
+    elif attr == "circuit:switchTable":
         branch.GetRelationship(attr).ClearTargets(True)
     elif attr:
         attribute = properties.GetAttribute(attr)

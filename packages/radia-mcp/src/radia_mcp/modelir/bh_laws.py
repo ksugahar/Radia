@@ -1,6 +1,7 @@
 """Akima B-H validation and reference interpolation."""
 
 from bisect import bisect_right
+from itertools import pairwise
 from math import isfinite
 
 from .laws import _check_rows, _fail, _token, _value
@@ -10,7 +11,7 @@ def _check_akima_rows(x_rows, y_rows):
     if x_rows is None or len(x_rows) < 3:
         raise ValueError("Akima requires at least three rows")
     _check_rows(x_rows, y_rows, control_points=False)
-    if any(a >= b for a, b in zip(y_rows, y_rows[1:])):
+    if any(a >= b for a, b in pairwise(y_rows)):
         raise ValueError("Akima ordinates must be strictly increasing")
 
 
@@ -33,7 +34,7 @@ def akima_node_slopes(x_rows, y_rows):
     """Return ordinary Akima node slopes for increasing B-H columns."""
     _check_akima_rows(x_rows, y_rows)
     slopes = [(y1 - y0) / (x1 - x0)
-              for x0, x1, y0, y1 in zip(x_rows, x_rows[1:], y_rows, y_rows[1:])]
+              for (x0, x1), (y0, y1) in zip(pairwise(x_rows), pairwise(y_rows))]
     first, second = slopes[:2]
     penultimate, last = slopes[-2:]
     extended = [3 * first - 2 * second, 2 * first - second, *slopes,
@@ -54,7 +55,7 @@ def evaluate_akima_bh(x_rows, y_rows, x):
     if any(not isfinite(slope) or slope <= 0 for slope in slopes):
         raise ValueError("Akima derivative must be positive over the B-H table")
     segments = []
-    for index, (left, right) in enumerate(zip(slopes, slopes[1:])):
+    for index, (left, right) in enumerate(pairwise(slopes)):
         width = x_rows[index + 1] - x_rows[index]
         secant = (y_rows[index + 1] - y_rows[index]) / width
         # Cubic in the fraction of the interval, scaled by its width.

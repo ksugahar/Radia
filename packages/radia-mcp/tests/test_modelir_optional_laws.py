@@ -300,3 +300,49 @@ def test_film_record(name, value, error):
         _set({"boundary": boundary, "field": field, "table": table}[name.split(":")[0]], name, value)
     with pytest.raises(ValueError, match=error):
         validate_laws(stage)
+
+
+def test_single_structural_stage():
+    stage, _, study, boundary = _structural_stages()
+    _set(study, "study:loadStepCount", 1)
+    _set(study, "study:loadStepTimes", [1])
+    _set(boundary, "boundary:kind", "prescribed_normal_displacement")
+    _set(boundary, "boundary:stageActivation", ["released"])
+    _round_trip(stage)
+
+
+def test_single_load_stage_multiplier():
+    stage, _, study, boundary = _structural_stages()
+    _set(study, "study:loadStepCount", 1)
+    function = _node(stage, "Function", "TimeFunction", function_kind="table",
+                     function_abscissa="load_stage", function_times=[0],
+                     function_multipliers=[1], function_extrapolation="constant")
+    _link(boundary, "boundary:timeFunction", function)
+    _round_trip(stage)
+
+
+def test_single_film_row():
+    stage = _stage()
+    field = _node(stage, "Thermal", "Field", field_formulation="thermal")
+    boundary = _node(stage, "Film", "BoundaryCondition", boundary_kind="convection",
+                     boundary_ambientTemperature=300.0)
+    table = _node(stage, "Table", "PropertyTable", table_independentQuantity="temperature",
+                  table_independentUnit="K", table_dependentUnit="W/(m^2*K)",
+                  table_temperatureMeaning="surface", table_inputs=[300],
+                  table_values=[5], table_interpolation="linear")
+    _link(boundary, "boundary:field", field)
+    _link(boundary, "boundary:heatTransferCoefficientTable", table)
+    _round_trip(stage)
+
+
+def test_single_bh_row_extrapolation():
+    stage = _stage()
+    curve = _node(stage, "BH", "BHCurve", bh_fieldStrengths=[0], bh_fluxDensities=[0])
+    reopened = Usd.Stage.CreateInMemory()
+    assert reopened.GetRootLayer().ImportFromString(stage.GetRootLayer().ExportToString())
+    curve = reopened.GetPrimAtPath(curve.GetPath())
+    strengths = curve.GetAttribute("bh:fieldStrengths").Get()
+    densities = curve.GetAttribute("bh:fluxDensities").Get()
+    assert evaluate_bh_extrapolation(
+        strengths, densities, 1, "vacuum_permeability"
+    ) == pytest.approx(1.25663706e-6)

@@ -37,6 +37,7 @@ def test_plateau():
     ("same curve", "separate linear PropertyTableAPI"),
     ("decreasing B", "nondecreasing"),
     ("repeated H", "strictly increasing"),
+    ("single row", "at least two abscissas"),
 ])
 def test_curve_record(problem, error):
     stage = record()
@@ -49,6 +50,9 @@ def test_curve_record(problem, error):
         ("table:inputs", [0., 100., 100. if problem == "repeated H" else 200.]),
         ("table:values", [0., .1, .05 if problem == "decreasing B" else .15]),
     ])
+    if problem == "single row":
+        table.GetAttribute("table:inputs").Set([0])
+        table.GetAttribute("table:values").Set([0])
     attrs = []
     if problem not in ("missing words", "direction only"):
         attrs.append(("magnetic:incrementalLookup", "other" if problem == "wrong lookup" else "H"))

@@ -36,13 +36,14 @@ def test_reference_limits():
 
 @pytest.mark.parametrize("kind,field", [("transient", "time_multiplier"),
                                         ("frequency", "amplitude_envelope")])
-def test_record_roundtrip(tmp_path, kind, field):
+@pytest.mark.parametrize("samples", [[[0, 1], [20, 0]], [[0, 1]]])
+def test_record_roundtrip(tmp_path, kind, field, samples):
     source = Source("coil", "coil", "domain")
     old = ModelIR("pulse", sources=[source]).to_dict()["sources"][0]
     assert set(old) == {"name", "kind", "domain", "n_turns", "current", "j_density",
                         "direction", "magnitude", "geometry"}
     phase = .4 if kind == "frequency" else None
-    source = replace(source, phase_rad=phase, **{field: table()})
+    source = replace(source, phase_rad=phase, **{field: replace(table(), samples=samples)})
     model = ModelIR("pulse", sources=[source], study=Study(kind, frequency=10_000 if phase else 0))
     path = tmp_path / "pulse.usda"
     write_model(path, model)

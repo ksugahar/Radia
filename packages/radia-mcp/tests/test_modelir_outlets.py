@@ -58,12 +58,12 @@ def test_outlet_records(kind, attributes, error):
     boundary.GetRelationship("boundary:field").SetTargets([field.GetPath()])
     for name, value in attributes.items():
         assert boundary.GetAttribute("boundary:" + name).Set(value)
+    layer = Sdf.Layer.CreateAnonymous(".usda")
+    assert layer.ImportFromString(stage.GetRootLayer().ExportToString())
+    reopened = Usd.Stage.Open(layer)
     if error:
         with pytest.raises(ValueError, match=error):
-            validate_flow_laws(stage)
+            validate_flow_laws(reopened)
     else:
-        layer = Sdf.Layer.CreateAnonymous(".usda")
-        assert layer.ImportFromString(stage.GetRootLayer().ExportToString())
-        reopened = Usd.Stage.Open(layer)
         require_known_names(reopened)
         validate_flow_laws(reopened)

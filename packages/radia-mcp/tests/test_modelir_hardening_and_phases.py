@@ -29,10 +29,15 @@ def test_contact_angle_phase_side():
     assert contact_angle_for_phase(pi / 3, 1) == pytest.approx(2 * pi / 3)
 
 
-@pytest.mark.parametrize("error", [None, "hardeningTemperatures", "table:inputs", "table:values",
-                                    "initialYieldStress", "field:phases", "surfaceTension",
-                                    "contactAngle", "inflowPhase", "initial:phase"])
-def test_hardening_and_phase_records(error):
+@pytest.mark.parametrize("error,single_row", [
+    (None, True),
+    *((error, False) for error in (
+        None, "hardeningTemperatures", "table:inputs", "table:values",
+        "initialYieldStress", "field:phases", "surfaceTension",
+        "contactAngle", "inflowPhase", "initial:phase",
+    )),
+])
+def test_hardening_and_phase_records(error, single_row):
     stage = Usd.Stage.CreateInMemory()
     root = stage.DefinePrim("/Model")
     stage.SetDefaultPrim(root)
@@ -55,6 +60,12 @@ def test_hardening_and_phase_records(error):
                    table_values=[100e6, 150e6] if error != "table:values" else [100e6, 50e6])
               for i in range(2)]
     plastic.GetRelationship("plastic:hardeningTables").SetTargets([table.GetPath() for table in tables])
+    if single_row:
+        plastic.GetAttribute("plastic:hardeningTemperatures").Set([300])
+        plastic.GetRelationship("plastic:hardeningTables").SetTargets([tables[0].GetPath()])
+        stage.RemovePrim(tables[1].GetPath())
+        tables[0].GetAttribute("table:inputs").Set([0])
+        tables[0].GetAttribute("table:values").Set([100e6])
     if error == "initialYieldStress":
         plastic.GetAttribute("plastic:initialYieldStress").Set(100e6)
     flow = make("Flow", "Field", field_formulation="fluid", field_multiphaseModel="volume_of_fluid")

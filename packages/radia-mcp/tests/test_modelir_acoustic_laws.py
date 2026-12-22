@@ -99,7 +99,7 @@ def test_plane_record(attr, value, error):
 
 @pytest.mark.parametrize("quantity,unit", [("density", "kg/m^3"), ("soundSpeed", "m/s")])
 @pytest.mark.parametrize("problem,error", [
-    (None, None), ("scalar", "mutually exclusive"), ("missing", "distinct"),
+    (None, None), ("single row", None), ("scalar", "mutually exclusive"), ("missing", "distinct"),
     ("grid", "identical"), ("phasor", "phasorTimeConvention"),
     ("wrong target", "PropertyTableAPI"), ("unit", "dependentUnit"),
     ("frequency", "increasing"), ("values", "one finite value"),
@@ -120,6 +120,9 @@ def test_complex_material(quantity, unit, problem, error):
             ("table:dependentUnit", unit), ("table:inputs", [100, 200]),
             ("table:values", [1, 2]),
         ])
+        if problem == "single row":
+            table.GetAttribute("table:inputs").Set([100])
+            table.GetAttribute("table:values").Set([1])
         if part == "Imaginary":
             if problem == "grid":
                 table.GetAttribute("table:inputs").Set([100, 300])

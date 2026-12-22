@@ -1,6 +1,7 @@
 """Validation and reference interpolation for multilinear isotropic hardening."""
 
 from bisect import bisect_left
+from itertools import pairwise
 from math import isfinite
 
 from .laws import _fail, _prim, _targets, _token, _value
@@ -59,7 +60,7 @@ def validate_hardening_tables(stage, prim):
             _fail(prim, name, "forbidden with multilinear_isotropic")
     if len(targets) > 1 or knots is not None:
         if (not knots or len(knots) != len(targets) or not all(isfinite(t) and t > 0 for t in knots)
-                or any(a >= b for a, b in zip(knots, knots[1:]))):
+                or any(a >= b for a, b in pairwise(knots))):
             _fail(prim, temperatures, "requires strictly increasing positive temperatures, one per table")
     if mode is not None:
         _token(prim, interpolation, ("linear_at_equal_plastic_strain",))
@@ -72,9 +73,9 @@ def validate_hardening_tables(stage, prim):
             _fail(prim, tables, "requires PropertyTableAPI from equivalent plastic strain to Pa")
         inputs, stresses = (_value(table, name) for name in ("table:inputs", "table:values"))
         if (not inputs or inputs[0] != 0 or not all(map(isfinite, inputs))
-                or any(a >= b for a, b in zip(inputs, inputs[1:]))):
+                or any(a >= b for a, b in pairwise(inputs))):
             _fail(table, "table:inputs", "requires increasing finite strain starting at zero")
         if (not stresses or len(stresses) != len(inputs) or not all(map(isfinite, stresses))
-                or stresses[0] <= 0 or any(a > b for a, b in zip(stresses, stresses[1:]))):
+                or stresses[0] <= 0 or any(a > b for a, b in pairwise(stresses))):
             _fail(table, "table:values", "requires nondecreasing finite stresses with positive initial yield")
     return True

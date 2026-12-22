@@ -36,6 +36,7 @@ def test_akima_refuses_nonpositive_derivative(ordinates):
     ("1.1.0", "linear", "field_strength", B, H, "requires BHCurveAPI and akima"),
     ("1.1.0", None, "field_strength", B, H, "requires BHCurveAPI and akima"),
     ("1.1.0", "akima", "other", B, H, "expected one of"),
+    ("1.1.0", "akima", None, B[:1], H[:1], "at least three"),
     ("1.1.0", "akima", None, B[:2], H[:2], "at least three"),
     ("1.1.0", "akima", None, B[:-1], H, "one finite ordinate"),
     ("1.1.0", "akima", None, B, [0, 1, 1, 2, 3, 4], "abscissas"),
@@ -54,12 +55,12 @@ def test_akima_records(version, interpolation, variable, b, h, error):
                         ("interpolation", interpolation), ("interpolationVariable", variable)]:
         if value is not None:
             assert curve.GetAttribute("bh:" + name).Set(value)
+    layer = Sdf.Layer.CreateAnonymous(".usda")
+    assert layer.ImportFromString(stage.GetRootLayer().ExportToString())
+    reopened = Usd.Stage.Open(layer)
     if error:
         with pytest.raises(ValueError, match=error):
-            validate_laws(stage)
+            validate_laws(reopened)
     else:
-        layer = Sdf.Layer.CreateAnonymous(".usda")
-        assert layer.ImportFromString(stage.GetRootLayer().ExportToString())
-        reopened = Usd.Stage.Open(layer)
         require_known_names(reopened)
         validate_laws(reopened)

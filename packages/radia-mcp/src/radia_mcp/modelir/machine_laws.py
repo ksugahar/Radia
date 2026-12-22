@@ -1,6 +1,7 @@
 """Validation and closed-form reference laws for ModelIR machine records."""
 
 from bisect import bisect_right
+from itertools import pairwise
 from math import atan2, expm1, floor, hypot, isfinite, pi, remainder
 
 from pxr import Gf
@@ -48,7 +49,7 @@ def _validate_time_function(prim, *, allow_empty=False):
     if interpolation is not None:
         _token(prim, "function:interpolation", ("linear", "previous"))
     times, values = (_value(prim, name) for name in table_fields[:2])
-    if not times or not all(map(isfinite, times)) or any(a >= b for a, b in zip(times, times[1:])):
+    if not times or not all(map(isfinite, times)) or any(a >= b for a, b in pairwise(times)):
         _fail(prim, table_fields[0], "requires finite strictly increasing times")
     if abscissa == "load_stage" and times[0] < 0:
         _fail(prim, table_fields[0], "load_stage positions must start at zero or later")
@@ -139,7 +140,7 @@ def _validate_diode_switch(stage, prim):
         angles = _value(table, "table:inputs")
         states = _value(table, "table:values")
         if (not angles or angles[0] != 0 or not all(map(isfinite, angles))
-                or any(a >= b for a, b in zip(angles, angles[1:]))):
+                or any(a >= b for a, b in pairwise(angles))):
             _fail(table, "table:inputs", "requires strictly increasing finite angles starting at zero")
         if states is None or len(states) != len(angles) or any(s not in (0, 1) for s in states):
             _fail(table, "table:values", "requires one zero or one per angle")

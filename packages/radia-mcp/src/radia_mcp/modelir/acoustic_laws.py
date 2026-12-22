@@ -1,6 +1,7 @@
 """Incident acoustic waves and dispersive material descriptions."""
 
 from cmath import exp
+from itertools import pairwise
 from math import hypot, isfinite, pi
 
 from .laws import (
@@ -81,7 +82,7 @@ def _complex_table(stage, material, name, unit):
         inputs = _value(table, "table:inputs")
         values = _value(table, "table:values")
         if (not inputs or any(not isfinite(f) or f < 0 for f in inputs)
-                or any(a >= b for a, b in zip(inputs, inputs[1:]))):
+                or any(a >= b for a, b in pairwise(inputs))):
             _fail(table, "table:inputs", "requires increasing nonnegative finite frequencies")
         if values is None or len(values) != len(inputs) or not all(map(isfinite, values)):
             _fail(table, "table:values", "requires one finite value per frequency")

@@ -76,3 +76,13 @@ def test_total_core_loss_components(component):
             validate_laws(stage)
         stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.0.0")
     validate_laws(stage)
+
+
+def test_single_frequency_record():
+    stage = record()
+    values = dict(_VALID, frequencies=[50], rowCounts=[2],
+                  fluxDensities=[.5, 1], lossDensities=[1000, 4000])
+    material = api(stage, "Core", "CoreLossTableAPI",
+                   [("coreLoss:" + name, value) for name, value in values.items()])
+    material.AddAppliedSchema("MaterialAPI")
+    validate_laws(round_trip(stage))

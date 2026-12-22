@@ -1,5 +1,6 @@
 """ModelIR structural load-stage descriptions and load ramps."""
 
+from itertools import pairwise
 from math import isfinite
 
 from .laws import _STRUCTURAL, _fail, _attribute_number, _prim, _require_fields, _targets, _token, _value
@@ -68,7 +69,7 @@ def _validate_stage_activation(stage, boundary, applicable, activation):
                              for study in applicable):
         _fail(boundary, name, "length must match loadStepCount in every applicable study")
     if (_value(boundary, "boundary:kind") in _DISPLACEMENTS
-            and any(a == "released" and b != "released" for a, b in zip(activation, activation[1:]))):
+            and any(a == "released" and b != "released" for a, b in pairwise(activation))):
         _fail(boundary, name, "a released displacement cannot be imposed again")
 
 
@@ -120,7 +121,7 @@ def validate_stage_laws(stage):
             continue
         count = _attribute_number(study, "study:loadStepCount", positive=True)
         if (len(times) != count or not times or times[0] <= 0
-                or not all(map(isfinite, times)) or any(a >= b for a, b in zip(times, times[1:]))):
+                or not all(map(isfinite, times)) or any(a >= b for a, b in pairwise(times))):
             _fail(study, "study:loadStepTimes", "requires one positive increasing end time per stage")
     for boundary in prims:
         frame_activation = _value(boundary, "frame:stageActivation")

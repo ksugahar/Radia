@@ -1,5 +1,6 @@
 """Flow and scalar law validation and reference calculations."""
 
+from itertools import pairwise
 from math import exp, expm1, hypot, isfinite, log, pi
 
 from .laws import _fail, _attribute_number, _prim, _require_fields, _targets, _token, _value, _vector
@@ -254,7 +255,7 @@ def _validate_fan_rows(rows):
         raise ValueError("requires at least two fan pressure-flow rows")
     if any(not all(map(isfinite, row)) or min(row) < 0 for row in rows):
         raise ValueError("requires finite nonnegative flow and pressure rise")
-    if any(q1 <= q0 or p1 > p0 for (q0, p0), (q1, p1) in zip(rows, rows[1:])):
+    if any(q1 <= q0 or p1 > p0 for (q0, p0), (q1, p1) in pairwise(rows)):
         raise ValueError("requires strictly increasing flow and nonincreasing pressure rise")
 
 
@@ -263,7 +264,7 @@ def fan_outlet_static_pressure(rows, flow, pressure=0):
     _validate_fan_rows(rows)
     if not rows[0][0] <= flow <= rows[-1][0]:
         raise ValueError("flow is outside the fan pressure-flow table")
-    for (q0, p0), (q1, p1) in zip(rows, rows[1:]):
+    for (q0, p0), (q1, p1) in pairwise(rows):
         if flow <= q1:
             return pressure - (p0 + (p1 - p0) * (flow - q0) / (q1 - q0))
 
