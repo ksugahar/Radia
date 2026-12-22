@@ -161,8 +161,14 @@ def SolveSweptSurface(path, omega, conductivity, *, aca_eps=None, corrected_trac
     cap_mass = _ngsolve_csr(cap_form.mat)
     surface_impedance = (1 + 1j) * np.sqrt(omega * MU_0 / (2 * conductivity))
     local_mass = transverse_mass + cap_mass
-    test = (aggregate @ axial).T
-    average = diags(1 / np.outer(chord_lengths, edge_lengths).ravel()) @ test.T
+    # The section supplies h*E, where h is the bend metric. In the
+    # exterior pairing use reference area (chord length times contour
+    # length), while averaging physical magnetic traces by physical area.
+    axial_weak = aggregate @ axial
+    strip_area = aggregate @ panel_area
+    reference_area = np.outer(chord_lengths, edge_lengths).ravel()
+    average = diags(1 / strip_area) @ axial_weak
+    test = (diags(reference_area) @ average).T
 
     from scipy.sparse.linalg import splu
 
