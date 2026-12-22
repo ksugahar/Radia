@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define power-law creep with time and strain hardening.
+
 - Define Prony relaxation and time-temperature shifts.
 
 - Define tangent and secant thermal expansion tables for scalar and tensor coefficients.

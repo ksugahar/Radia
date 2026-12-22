@@ -556,6 +556,9 @@ def validate_laws(stage):
     from .prony_laws import validate_prony_laws
 
     validate_prony_laws(stage)
+    from .creep_laws import validate_creep_laws
+
+    validate_creep_laws(stage)
 
 
 _EPSILON_0 = 8.8541878128e-12

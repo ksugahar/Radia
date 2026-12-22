@@ -1108,6 +1108,12 @@ class "ModelNameAPI"
 
 class "MaterialAPI"
 {
+    double creep:a0
+    double creep:a1
+    double creep:a2
+    double creep:referenceStress (customData = { string unit = "Pa" })
+    double creep:referenceTime (customData = { string unit = "s" })
+    token creep:hardening (allowedTokens = ["time", "strain"])
     double[] prony:deviatoricRatios
     double[] prony:deviatoricTimes (customData = { string unit = "s" })
     double[] prony:bulkRatios

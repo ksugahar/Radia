@@ -968,6 +968,29 @@ The table law supplies log10(aT) in a temperature table in K.
 A reader requires a shift law if only the reference temperature is given.
 The explicit `none` law takes no shift data and uses aT = 1.
 
+### Power-law creep
+
+Let A = a0 (sigma/sigma_ref)^a1, where sigma is the von Mises stress.
+At constant stress and temperature the equivalent creep strain is
+A (t/t_ref)^a2. The positive reference stress and time are in Pa and s.
+The associated tensor rate is 3/2 times the equivalent rate times the
+deviatoric stress divided by sigma, with zero creep at zero stress.
+
+Time hardening uses equivalent rate (a2 A/t_ref)(t/t_ref)^(a2-1).
+Strain hardening uses equivalent rate (a2 A/t_ref)(eps/A)^(1-1/a2)
+for accumulated equivalent creep strain eps and positive A.
+Both give zero when A is zero. The hardening word is required unless
+a2 is the constant one or all its table rows equal one.
+
+Each coefficient is either a constant or a separate temperature table
+targeting that material property. The temperatures are in K and the
+coefficients are dimensionless. Use linear or interpolating cubic spline
+rows. Each table uses the existing lower and upper extrapolation rules.
+A reader refuses evaluation outside the rows when the corresponding
+rule is missing. Reference scales keep interpolation of a0 independent
+of the unit system. Row-wise conversion of a0 changes the interpolation
+when a1 varies with temperature.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -1521,6 +1544,12 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `creep:a0` | double | — | Optional | — | — | A0 |
+| `creep:a1` | double | — | Optional | — | — | A1 |
+| `creep:a2` | double | — | Optional | — | — | A2 |
+| `creep:referenceStress` | double | Pa | Optional | — | — | Reference stress |
+| `creep:referenceTime` | double | s | Optional | — | — | Reference time |
+| `creep:hardening` | token | — | Optional | — | `time`, `strain` | Hardening |
 | `prony:deviatoricRatios` | double[] | — | Optional | — | — | Deviatoric ratios |
 | `prony:deviatoricTimes` | double[] | s | Optional | — | — | Deviatoric times |
 | `prony:bulkRatios` | double[] | — | Optional | — | — | Bulk ratios |

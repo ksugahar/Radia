@@ -389,6 +389,12 @@ HigherOrderConnectivityAPI.connectivity:cellKind
 HigherOrderConnectivityAPI.connectivity:midEdgePointIndices
 ModelNameAPI.model:name
 ModelNameAPI.model:annotationPrefixes
+MaterialAPI.creep:a0
+MaterialAPI.creep:a1
+MaterialAPI.creep:a2
+MaterialAPI.creep:referenceStress
+MaterialAPI.creep:referenceTime
+MaterialAPI.creep:hardening
 MaterialAPI.prony:deviatoricRatios
 MaterialAPI.prony:deviatoricTimes
 MaterialAPI.prony:bulkRatios
