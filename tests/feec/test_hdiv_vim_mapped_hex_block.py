@@ -32,3 +32,24 @@ def test_bdm2_mapped_hex_entries_share_one_cell_block():
     after = gram.stats()
     assert after["hex_blk_general_near"] == first["hex_blk_general_near"]
     assert after["hex_general_shared_misses"] == first["hex_general_shared_misses"]
+
+def test_hacapk_build_counts_exclude_later_entry_requests():
+    mesh = MakeStructured3DMesh(
+        hexes=True, nx=1, ny=1, nz=1,
+        mapping=lambda x, y, z: (x + 0.2*y*z, y, z),
+    )
+    mesh.Curve(2)
+    with ng.TaskManager():
+        _, gram, _, _ = _vim._build_charge_gram_hex(
+            ng.HDiv(mesh, order=2), glout_n=3, glin_n=3,
+        )
+
+    stats = gram.stats()
+    assert stats["build_entry_requests"] == stats["build_dense_entries"] > 0
+    assert stats["build_aca_samples"] == 0
+    assert stats["build_directed_galerkin_integrals"] >= 27**2
+    assert stats["build_entry_requests_over_n_squared"] == pytest.approx(
+        stats["build_entry_requests"] / stats["n_dof"]**2
+    )
+    gram.entry(0, 26)
+    assert gram.stats()["build_entry_requests"] == stats["build_entry_requests"]

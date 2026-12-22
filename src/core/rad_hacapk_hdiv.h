@@ -29,6 +29,7 @@ class RadHACApKChargeGramDerivative;
 #include <string>
 #include <utility>
 #include <atomic>
+#include <cstdint>
 #include <limits>
 
 struct RadHACApKSymmetricLeafQuadratic {
@@ -384,6 +385,7 @@ public:
     ~RadHACApKChargeGram() override {}
 
     double GetInteractionMatrixElement(int a, int b) const override;
+    double ComputeSystemEntry(int a, int b) const override;
     void FillLatticeKernels(int width, double* kernels) const;
     void FillSymmetricLatticeKernels(const std::array<int, 3>& shape, int width, double* kernels) const;
 
@@ -805,6 +807,17 @@ private:
     std::vector<double> m_chargeSigmaInv;  // 1/sigma_p
     bool m_sigmaActive = false;            // leaves hold Ghat; applies wrap S
     mutable bool m_fillNormalized = false; // fill-time oracle serves Ghat
+    struct alignas(64) BuildWork {
+        std::atomic<std::uint64_t> entry_requests{0};
+        std::atomic<std::uint64_t> directed_integrals{0};
+    };
+    BuildWork& GetBuildWorker() const;
+    void CountBuildIntegrals(std::uint64_t count) const;
+    std::unique_ptr<BuildWork[]> m_buildWorkers;
+    int m_buildWorkerCount = 0;
+    std::uint64_t m_buildEntryRequests = 0;
+    std::uint64_t m_buildDenseEntries = 0;
+    std::uint64_t m_buildDirectedIntegrals = 0;
     std::vector<double> m_exactDenseNormalizedGram; // row-major Ghat; explicit medium-mesh fallback
     std::shared_ptr<radia_hdiv::LatticeFft> m_latticeFft;
     // Regression-only fault injection.  BuildHMatrix reads

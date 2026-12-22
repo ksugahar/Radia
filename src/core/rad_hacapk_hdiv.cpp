@@ -2233,6 +2233,7 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHOTet(
     const int nT = (int)targets.size(), nS = (int)sources.size();
     std::vector<double> block((size_t)nT*nS, 0.0), inner((size_t)nS, 0.0);
     if (nT == 0 || nS == 0) return block;
+    if (m_curved) CountBuildIntegrals(static_cast<std::uint64_t>(nT)*nS);
     // A mesh with any degree>=2 face mode turns host blocks on globally, so
     // eligible P1 host pairs reach this route too: same graded rule as the
     // scalar QuadDot/QuadDotRefl route.
@@ -3064,6 +3065,7 @@ bool RadHACApKChargeGram::ImageHostsTouch(int kindT, int hostT, int kindS, int h
 
 double RadHACApKChargeGram::QuadDotFar(int tgt, int src) const
 {
+    if (m_curved) CountBuildIntegrals(1);
     // cheap FAR evaluation (near/far adaptive quadrature): plain LOW-quad double Gauss of
     //   (1/4pi) INT_tgt INT_src m_t(x) m_s(y) / |x-y|.
     // Only called for WELL-SEPARATED pairs, where 1/|x-y| is SMOOTH -> low-order Gauss is accurate and the
@@ -4633,6 +4635,17 @@ std::vector<std::pair<std::string, double>> RadHACApKChargeGram::HexCacheStats()
     out.emplace_back("hex_sym_block_hit_rate", sbtot > 0.0 ? ld(m_hexSymBlockHits) / sbtot : 0.0);
     out.emplace_back("hex_sym_trans_block_hit_rate", sttot > 0.0 ? ld(m_hexSymTransBlockHits) / sttot : 0.0);
     out.emplace_back("ho_sym_block_hit_rate", hotot > 0.0 ? ld(m_hoSymBlockHits) / hotot : 0.0);
+    out.emplace_back("build_entry_requests", static_cast<double>(m_buildEntryRequests));
+    out.emplace_back("build_dense_entries", static_cast<double>(m_buildDenseEntries));
+    out.emplace_back("build_aca_samples", static_cast<double>(m_buildEntryRequests) - m_buildDenseEntries);
+    out.emplace_back("build_entry_requests_over_n_squared",
+                     m_n ? static_cast<double>(m_buildEntryRequests)/(static_cast<double>(m_n)*m_n) : 0.0);
+    // Directed coefficients of computed HEX and curved TET blocks, including
+    // both orientations where the rule symmetrizes them. Curved TET scalar
+    // far terms are included. A cached block lookup performs no integration.
+    out.emplace_back("build_directed_galerkin_integrals", static_cast<double>(m_buildDirectedIntegrals));
+    out.emplace_back("build_directed_galerkin_integrals_over_n_squared",
+                     m_n ? static_cast<double>(m_buildDirectedIntegrals)/(static_cast<double>(m_n)*m_n) : 0.0);
     out.emplace_back("curved_touch_blocks", (double)m_curvedTouchBlocks.size());
     out.emplace_back("curved_touch_build_time", m_curvedTouchBuildTime);
     return out;
@@ -5807,6 +5820,7 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHex(int kindT, int hT, int kin
     const int nT = (int)tgtG.size(), nS = (int)srcG.size();
     std::vector<double> blk((size_t)nT*nS, 0.0);
     if (nT == 0 || nS == 0) return blk;
+    CountBuildIntegrals(static_cast<std::uint64_t>(nT)*nS);
     auto face_affine = [this](int h) {
         const double* nd = &m_quadNodes[(size_t)h*27];
         const double* p0 = &nd[0];
@@ -8003,12 +8017,37 @@ bool RadHACApKChargeGram::BuildHMatrix(const RadHACApKParams& params)
     return RadHACApKBase::BuildHMatrix(params);
 }
 
+RadHACApKChargeGram::BuildWork& RadHACApKChargeGram::GetBuildWorker() const
+{
+    const int worker = ngcore::TaskManager::GetThreadId();
+    return m_buildWorkers[worker >= 0 && worker < m_buildWorkerCount
+                          ? worker : m_buildWorkerCount];
+}
+
+void RadHACApKChargeGram::CountBuildIntegrals(std::uint64_t count) const
+{
+    if (m_buildWorkers)
+        GetBuildWorker().directed_integrals.fetch_add(count, std::memory_order_relaxed);
+}
+
+double RadHACApKChargeGram::ComputeSystemEntry(int a, int b) const
+{
+    // Only the HACApK callback calls this virtual. Its count excludes the
+    // normalization pass, the post-fill Jacobi diagonal, and diagnostic calls.
+    if (m_fillNormalized && m_buildWorkers)
+        GetBuildWorker().entry_requests.fetch_add(1, std::memory_order_relaxed);
+    return GetInteractionMatrixElement(a, b);
+}
+
 void RadHACApKChargeGram::OnBuildStarting(const RadHACApKParams& params)
 {
     // This hook runs under the process-wide HACApK build mutex. Keep every
     // fill-state mutation here so concurrent constructors cannot race before
     // the base build acquires its lock.
     ResetHexCacheStats();
+    m_buildEntryRequests = 0;
+    m_buildDenseEntries = 0;
+    m_buildDirectedIntegrals = 0;
     m_testFillFailureAfter = -1;
     m_testFillEntryCalls.store(0, std::memory_order_relaxed);
     if (const char* value = std::getenv("RADIA_HDIV_TEST_FAIL_FILL_AFTER")) {
@@ -8034,6 +8073,21 @@ void RadHACApKChargeGram::OnBuildFinished(bool succeeded) noexcept
     // HACApK manager in the process.
     m_fillNormalized = false;
     m_sigmaActive = succeeded;
+    if (succeeded && m_buildWorkers) {
+        for (int worker = 0; worker <= m_buildWorkerCount; ++worker) {
+            m_buildEntryRequests += m_buildWorkers[worker].entry_requests.load(std::memory_order_relaxed);
+            m_buildDirectedIntegrals += m_buildWorkers[worker].directed_integrals.load(std::memory_order_relaxed);
+        }
+        const auto* matrix = static_cast<const st_cHACApK_leafmtxp_t*>(GetLeafmtxp());
+        for (int i = 1; i <= matrix->nlf; ++i) {
+            const auto* leaf = matrix->st_lf[i];
+            // A rank-overflow fallback leaves a dense block, whose entries
+            // are counted here. The preceding sampled requests remain ACA work.
+            if (leaf->ltmtx == 2 && leaf->a1)
+                m_buildDenseEntries += static_cast<std::uint64_t>(leaf->ndl)*leaf->ndt;
+        }
+    }
+    m_buildWorkers.reset();
 }
 
 void RadHACApKChargeGram::ComputeChargeSigma()
@@ -8541,6 +8595,9 @@ void RadHACApKChargeGram::MatVecSymManyConfigured(
 
 void RadHACApKChargeGram::OnBeforeBuild()
 {
+    // Worker-local cache lines avoid a single contended atomic in the oracle.
+    m_buildWorkerCount = ngcore::TaskManager::GetNumThreads();
+    m_buildWorkers = std::make_unique<BuildWork[]>(m_buildWorkerCount + 1);
     if (m_curved) PrecomputeCurvedTouchBlocks();
     // Charge-basis normalization: runs after the base build's
     // ExtractCoordinates (m_n is final here) and before the fill, so the
