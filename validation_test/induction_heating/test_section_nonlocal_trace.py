@@ -50,3 +50,23 @@ def test_bend_metric_uses_physical_trace_and_reference_work():
     np.testing.assert_allclose(field @ (test @ u), field @ (reference_area * u), rtol=1e-13)
     former = diags(1 / reference_area) @ diags(physical_area)
     assert np.linalg.norm(former @ field - field) > .1 * np.linalg.norm(field)
+
+
+def test_swept_bend_resistance(tmp_path):
+    """The complete bent-coil solve preserves the corrected strip pairing."""
+    from math import cos, sin
+
+    from radia.bem.nonlocal_sibc import SolveSweptSurface
+    from radia.bem.swept_surface import WriteSweptSurface
+
+    contour = [[0, 0], [.001, 0], [.001, .001], [0, .001]]
+    caps = [[0, 1, 2], [0, 2, 3]]
+    frames = [
+        [[.03*cos(t), .03*sin(t), 0], [0, 0, 1], [cos(t), sin(t), 0]]
+        for t in (0, .1, .2)
+    ]
+    path = tmp_path / "bend.vol"
+    WriteSweptSurface(path, contour, frames, caps, omega=44000, conductivity=5.8e7)
+    result = SolveSweptSurface(path, 44000, 5.8e7)
+    assert result["relative_residual"] < 1e-6
+    np.testing.assert_allclose(result["R"], 0.00010073621503950651, rtol=0.005)
