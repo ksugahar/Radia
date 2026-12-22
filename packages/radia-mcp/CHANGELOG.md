@@ -7,7 +7,7 @@ crystallized as its own package.
 
 ## [Unreleased]
 
-- Describe position-dependent initial velocity with nearest-point interpolation.
+- Describe position-dependent initial velocity with nearest-point or piecewise-linear interpolation along a line.
 
 - Describe structural joint loads and isotropic thermoelastic damping.
 

@@ -35,7 +35,7 @@ def test_porous_region(linear, quadratic, porosity, error):
 @pytest.mark.parametrize("problem,error", [
     (None, None), ("source", "implicit unit source"),
     ("negative", "nonnegative"), ("transient", "steady"),
-    ("schmidt", "turbulentSchmidtNumber"),
+    ("schmidt", None), ("invalid schmidt", "turbulentSchmidtNumber"),
 ])
 def test_age(problem, error):
     stage = record()
@@ -56,6 +56,8 @@ def test_age(problem, error):
         age.GetAttribute("field:ambientScalarValue").Set(-1)
     elif problem == "schmidt":
         age.GetAttribute("field:turbulentSchmidtNumber").Clear()
+    elif problem == "invalid schmidt":
+        age.GetAttribute("field:turbulentSchmidtNumber").Set(0)
     if error:
         with pytest.raises(ValueError, match=error):
             validate_scalar_laws(stage)

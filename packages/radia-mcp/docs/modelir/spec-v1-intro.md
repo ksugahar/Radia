@@ -744,4 +744,7 @@ Author paired `initial:velocityPoints` and `initial:velocityValues` in model
 axes with the same nonzero length and distinct points. The table replaces
 `initial:velocity`. With `nearest`, use the velocity of the point at minimum
 Euclidean distance, choosing the first authored row if distances tie.
+With `linear_along_line`, author at least two collinear points in any order
+and interpolate each velocity component piecewise linearly at the orthogonal
+projection onto the line, refusing projections outside the table endpoints.
 A reader refuses a missing interpolation token.

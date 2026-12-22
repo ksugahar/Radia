@@ -81,5 +81,11 @@ def validate_solid_laws(stage):
     for prim in prims:
         if _value(prim, "boundary:kind") == "joint_load":
             _joint_load(stage, prim)
+        else:
+            for name in ("boundary:jointForce", "boundary:jointLateralConstraint"):
+                if _value(prim, name) is not None:
+                    _fail(prim, name, "requires boundary:kind joint_load")
         if prim.HasAPI("CouplingAPI") and _value(prim, "coupling:quantity") == "thermoelastic_damping":
             _thermoelastic(stage, prim, studies, regions)
+        elif _value(prim, "coupling:referenceTemperature") is not None:
+            _fail(prim, "coupling:referenceTemperature", "requires thermoelastic_damping coupling")

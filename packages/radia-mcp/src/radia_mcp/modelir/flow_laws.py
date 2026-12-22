@@ -348,14 +348,12 @@ def _validate_porous_region(stage, region):
         _fail(region, solid, "requires one material target")
 
 
-def _validate_age(field, flow, studies):
+def _validate_age(field, studies):
     path = field.GetPath()
     applicable = [study for study in studies if not _targets(study, "study:fields")
                   or path in _targets(study, "study:fields")]
     if any(_value(study, "study:kind") == "transient" for study in applicable):
         _fail(field, "field:scalarQuantity", "age requires steady transport")
-    if _value(flow, "field:flowRegime") == "turbulent":
-        _attribute_number(field, "field:turbulentSchmidtNumber", positive=True)
 
 
 def validate_scalar_laws(stage):
@@ -392,7 +390,7 @@ def validate_scalar_laws(stage):
                     _fail(prim, schmidt, "requires a turbulent advecting field")
                 _attribute_number(prim, schmidt, positive=True)
             if units == "age":
-                _validate_age(prim, flow, studies)
+                _validate_age(prim, studies)
             for region, material in _region_materials(stage, prim, prims):
                 if not material:
                     _fail(region, "region:material", "requires material with scalar diffusivity")

@@ -80,3 +80,20 @@ def test_coupling_record(kind, quantity, temperature, problem, error):
         stage = round_trip(stage)
         validate_solid_laws(stage)
         assert ("thermalExpansionCoefficient" in str(material_completeness(stage))) == (quantity == "temperature")
+
+
+
+@pytest.mark.parametrize("name,attr,value,kind", [
+    ("BoundaryConditionAPI", "boundary:jointForce", 0, ("boundary:kind", "fixed_displacement")),
+    ("BoundaryConditionAPI", "boundary:jointLateralConstraint", False,
+     ("boundary:kind", "fixed_displacement")),
+    ("CouplingAPI", "coupling:referenceTemperature", 300, ("coupling:quantity", "temperature")),
+])
+def test_reject_ignored_solid_words(name, attr, value, kind):
+    stage = record()
+    api(stage, "Description", name, [kind, (attr, value)])
+    stage = round_trip(stage)
+    with pytest.raises(ValueError, match=attr):
+        validate_solid_laws(stage)
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.0.0")
+    validate_solid_laws(stage)
