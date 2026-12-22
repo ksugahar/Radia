@@ -39,6 +39,8 @@ def _validate_frame_stages(stage, frame, studies, activation):
     name = "frame:stageActivation"
     if not frame.HasAPI("FrameMotionAPI"):
         _fail(frame, name, "requires FrameMotionAPI")
+    if all(_value(frame, "frame:" + load) is None for load in ("acceleration", "angularVelocity")):
+        _fail(frame, name, "requires an acceleration or angular velocity to stage")
     fields = _require_fields(stage, frame, "frame:field", _STRUCTURAL)
     if not activation or any(value not in ("active", "zero") for value in activation):
         _fail(frame, name, "expected active or zero per stage")

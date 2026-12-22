@@ -61,6 +61,8 @@ def _validate_power_law(stage, prim):
         return
     if not prim.HasAPI("BoundaryConditionAPI"):
         _fail(prim, model, "requires BoundaryConditionAPI")
+    if _value(prim, "boundary:kind") not in (None, "convection"):
+        _fail(prim, model, "power_law_film requires boundary:kind convection")
     _require_fields(stage, prim, "boundary:field", _THERMAL)
     _attribute_number(prim, coefficient, positive=True)
     _attribute_number(prim, exponent, nonnegative=True)
@@ -77,6 +79,8 @@ def _validate_emissivity(stage, prim):
         return
     if not prim.HasAPI("BoundaryConditionAPI"):
         _fail(prim, _EMISSIVITY, "requires BoundaryConditionAPI")
+    if _value(prim, "boundary:kind") not in (None, "convection", "surface_radiation"):
+        _fail(prim, _EMISSIVITY, "requires boundary:kind surface_radiation or convection")
     _require_fields(stage, prim, "boundary:field", _THERMAL)
     if _value(prim, "boundary:surfaceEmissivity") is not None:
         _fail(prim, _EMISSIVITY, "incompatible with surfaceEmissivity")

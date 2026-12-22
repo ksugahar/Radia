@@ -235,7 +235,8 @@ def test_plating_validation(name, value):
 @pytest.mark.parametrize("activation", [["released", "active"], ["active"], []])
 def test_frame_schedule(activation):
     stage = _stage()
-    frame = _node(stage, "Frame", "FrameMotion", frame_stageActivation=["active", "zero"])
+    frame = _node(stage, "Frame", "FrameMotion", frame_acceleration=(0, 0, -9.8),
+                  frame_stageActivation=["active", "zero"])
     field = _node(stage, "Solid", "Field", field_formulation="elastic")
     _link(frame, "frame:field", field)
     study = _node(stage, "Study", "Study", study_loadStepCount=2)
@@ -339,3 +340,36 @@ def test_plating_requires_electrode_kinetics():
     _node(stage, "Wall", "BoundaryCondition", boundary_kind="free", boundary_currentEfficiency=1)
     with pytest.raises(ValueError, match="electrode_kinetics"):
         validate_laws(stage)
+
+
+def test_new_words_outside_their_boundary_kind_or_load():
+    """Guards: film power laws, emissivity tables and frame stages are never silently ignored."""
+    stage = _stage()
+    field = _thermal(stage)
+    film = _node(stage, "Film", "BoundaryCondition", boundary_kind="prescribed_temperature",
+                 boundary_convectionModel="power_law_film", boundary_filmCoefficient=2,
+                 boundary_filmExponent=0.25, boundary_ambientTemperature=300)
+    _link(film, "boundary:field", field)
+    with pytest.raises(ValueError, match="requires boundary:kind convection"):
+        validate_laws(stage)
+    _set(film, "boundary:kind", "convection")
+    table = _node(stage, "Table", "PropertyTable", table_independentQuantity="temperature",
+                  table_independentUnit="K", table_dependentUnit="1",
+                  table_temperatureMeaning="surface", table_inputs=[300, 400], table_values=[0.8, 0.6])
+    _link(film, "boundary:surfaceEmissivityTable", table)
+    _round_trip(stage)
+    wall = _node(stage, "Wall", "BoundaryCondition", boundary_kind="no_flux")
+    _link(wall, "boundary:field", field)
+    _link(wall, "boundary:surfaceEmissivityTable", table)
+    with pytest.raises(ValueError, match="surface_radiation or convection"):
+        validate_laws(stage)
+    _set(wall, "boundary:kind", "surface_radiation")
+    solid = _node(stage, "Solid", "Field", field_formulation="elastic")
+    study = _node(stage, "Load", "Study", study_kind="stationary", study_loadStepCount=2)
+    _link(study, "study:fields", solid)
+    frame = _node(stage, "Frame", "FrameMotion", frame_stageActivation=["active", "zero"])
+    _link(frame, "frame:field", solid)
+    with pytest.raises(ValueError, match="acceleration or angular velocity"):
+        validate_laws(stage)
+    _set(frame, "frame:angularVelocity", (0, 0, 10))
+    _round_trip(stage)

@@ -855,11 +855,12 @@ With `power_law_film`, ModelIR defines the outward flux as
 q = c |T − Ta|^n (T − Ta). The flux is negative below ambient Ta. Author a
 positive film coefficient c, a nonnegative film exponent n and the ambient
 temperature. This law excludes the linear coefficient, its table and the
-natural-plate inputs.
+natural-plate inputs and applies to the convection boundary kind.
 
 `boundary:surfaceEmissivityTable` targets one property table mapping increasing
 surface temperatures in K to dimensionless emissivities in [0, 1]. It excludes
-scalar surface emissivity. The table governs interpolation and extrapolation.
+scalar surface emissivity and applies to the surface_radiation and convection
+boundary kinds. The table governs interpolation and extrapolation.
 A reader refuses evaluation beyond an end with no authored extrapolation rule.
 
 A `discontinuity` gives each side of the face its own field nodes. Each side
@@ -892,7 +893,8 @@ coupling specifies motion.
 
 ## Staged body loads
 
-On structural fields, `frame:stageActivation` lists `active` or `zero` for
+On structural fields, `frame:stageActivation` stages an authored acceleration
+or angular velocity. It lists `active` or `zero` for
 each load stage of each applicable study. An omitted schedule is active in
 every stage. Use the structural stage ramp to obtain the multiplier s. It
 multiplies force density, giving ρ a s for an imposed acceleration and
