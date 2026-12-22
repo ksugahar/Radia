@@ -27,6 +27,28 @@ def stage_load_factor(activation, stage, fraction):
     return previous + (end - previous) * fraction
 
 
+def staged_body_force_density(density, acceleration, activation, stage, fraction):
+    """Scale the force density from a model-axis acceleration, including centrifugal acceleration."""
+    if activation is not None and any(value not in ("active", "zero") for value in activation):
+        raise ValueError("frame stages require active or zero")
+    scale = stage_load_factor(activation, stage, fraction)
+    return tuple(density * component * scale for component in acceleration)
+
+
+def _validate_frame_stages(stage, frame, studies, activation):
+    name = "frame:stageActivation"
+    if not frame.HasAPI("FrameMotionAPI"):
+        _fail(frame, name, "requires FrameMotionAPI")
+    fields = _require_fields(stage, frame, "frame:field", _STRUCTURAL)
+    if not activation or any(value not in ("active", "zero") for value in activation):
+        _fail(frame, name, "expected active or zero per stage")
+    for field in fields:
+        applicable = [study for study in studies if _structural_fields(study, [field])]
+        if not applicable or any(_value(study, "study:loadStepCount") != len(activation)
+                                 for study in applicable):
+            _fail(frame, name, "length must match loadStepCount in every applicable structural study")
+
+
 def _studies_for_boundary(studies, boundary):
     fields = set(_targets(boundary, "boundary:field"))
     return [study for study in studies if fields and
@@ -99,6 +121,9 @@ def validate_stage_laws(stage):
                 or not all(map(isfinite, times)) or any(a >= b for a, b in zip(times, times[1:]))):
             _fail(study, "study:loadStepTimes", "requires one positive increasing end time per stage")
     for boundary in prims:
+        frame_activation = _value(boundary, "frame:stageActivation")
+        if frame_activation is not None:
+            _validate_frame_stages(stage, boundary, studies, frame_activation)
         activation = _value(boundary, "boundary:stageActivation")
         if activation is not None:
             _validate_stage_activation(stage, boundary, _studies_for_boundary(studies, boundary), activation)

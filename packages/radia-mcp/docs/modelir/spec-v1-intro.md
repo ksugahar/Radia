@@ -586,8 +586,17 @@ H and vacuum H by volume fraction. Loss and mass density fall outside this law.
 
 ## Generated regions
 
-A generated region that is neither a box nor a sphere, such as a gap, a
-sector or a cavity filled with fluid, uses `mesh_cells` for its shape.
+A generated box, sphere or cylinder is its shape after cutting, minus every
+other region in the model. `mesh_cells` selects exact cells and uses no
+subtraction. Use it for shapes such as a gap, sector or fluid cavity without
+an analytic extent.
+
+In three-dimensional space, a generated cylinder gives the distinct centres
+of its two uncut ends in the region frame and a positive radius. The endpoint
+positions and radius give the full uncut geometry. Centre, box bounds and
+scale-rule inputs are forbidden.
+
+For `mesh_cells`, the cell selection defines the entire region.
 Its geometry binding identifies the mesh artifact with the SHA-256 of the
 file bytes and selects cells by element kind and distinct zero-based positions
 in the file's element list for that kind. `geometry:meshFormat` fixes that
@@ -880,3 +889,12 @@ density ρ_d and current efficiency η together. The equivalent and density
 are positive and efficiency is in (0, 1]. Deposit thickness grows normal to
 the face at ds/dt = η k |J| / ρ_d. Geometry moves only when a displacement
 coupling specifies motion.
+
+## Staged body loads
+
+On structural fields, `frame:stageActivation` lists `active` or `zero` for
+each load stage of each applicable study. An omitted schedule is active in
+every stage. Use the structural stage ramp to obtain the multiplier s. It
+multiplies force density, giving ρ a s for an imposed acceleration and
+ρ ω² r s for centrifugal loading at radius r. The angular velocity stays
+fixed during a load ramp.

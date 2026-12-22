@@ -530,6 +530,9 @@ def validate_laws(stage):
     from .stage_laws import validate_stage_laws
 
     validate_stage_laws(stage)
+    from .exterior import validate_generated_cylinders
+
+    validate_generated_cylinders(stage)
     from .acoustic_laws import validate_acoustic_laws
 
     validate_acoustic_laws(stage)

@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Describe staged structural body loads and generated cylinders.
+
 - Describe the isotropic Hall law and electrode deposit growth.
 
 - Describe signed power-law convection, emissivity tables, discontinuities and transient thermostats.

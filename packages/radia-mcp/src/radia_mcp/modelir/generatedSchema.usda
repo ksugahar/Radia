@@ -99,14 +99,22 @@ class "RegionAPI"
         doc = "Distinct boundary condition prims defining planar cuts applied after generation. Keep the side containing the reference parts."
     )
     token region:generatedShape (
-        allowedTokens = ["box", "sphere", "mesh_cells"]
+        allowedTokens = ["box", "sphere", "mesh_cells", "cylinder"]
+    )
+    double3 region:generatedCylinderStart (
+        doc = "Centre of the first uncut cylinder end in the region frame."
+        customData = { string unit = "m" }
+    )
+    double3 region:generatedCylinderEnd (
+        doc = "Centre of the second uncut cylinder end in the region frame."
+        customData = { string unit = "m" }
     )
     double3 region:generatedCenter (
         doc = "Uncut shape centre in region:coordinateSystem if authored, otherwise in model axes."
         customData = { string unit = "m" }
     )
     double region:generatedRadius (
-        doc = "Radius of the full sphere or circle before cutting."
+        doc = "Radius of the sphere, circle or cylinder before cutting."
         customData = { string unit = "m" }
     )
     double3 region:generatedBoundsMin (
@@ -1269,6 +1277,9 @@ class "CoordinateSystemAPI"
 
 class "FrameMotionAPI"
 {
+    token[] frame:stageActivation (
+        allowedTokens = ["active", "zero"]
+    )
     double3 frame:acceleration (
         doc = "Uniform acceleration applied to the regions; the body force density is +density * acceleration unless the field declares a buoyancy model. Gravity along -z is (0, 0, -9.8). This is not the acceleration of a moving frame, whose inertial force has the opposite sign."
         customData = { string unit = "m/s^2" }

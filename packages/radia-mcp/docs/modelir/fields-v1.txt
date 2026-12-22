@@ -44,6 +44,8 @@ RegionAPI.region:periodicBoundaries
 RegionAPI.region:outerBoundaries
 RegionAPI.region:generatedCutBoundaries
 RegionAPI.region:generatedShape
+RegionAPI.region:generatedCylinderStart
+RegionAPI.region:generatedCylinderEnd
 RegionAPI.region:generatedCenter
 RegionAPI.region:generatedRadius
 RegionAPI.region:generatedBoundsMin
@@ -428,6 +430,7 @@ CoordinateSystemAPI.coordinateSystem:zAxisComponents
 CoordinateSystemAPI.coordinateSystem:origin
 CoordinateSystemAPI.coordinateSystem:xAxis
 CoordinateSystemAPI.coordinateSystem:yAxis
+FrameMotionAPI.frame:stageActivation
 FrameMotionAPI.frame:acceleration
 FrameMotionAPI.frame:angularVelocity
 FrameMotionAPI.frame:rotationOrigin

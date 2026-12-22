@@ -586,8 +586,17 @@ H and vacuum H by volume fraction. Loss and mass density fall outside this law.
 
 ## Generated regions
 
-A generated region that is neither a box nor a sphere, such as a gap, a
-sector or a cavity filled with fluid, uses `mesh_cells` for its shape.
+A generated box, sphere or cylinder is its shape after cutting, minus every
+other region in the model. `mesh_cells` selects exact cells and uses no
+subtraction. Use it for shapes such as a gap, sector or fluid cavity without
+an analytic extent.
+
+In three-dimensional space, a generated cylinder gives the distinct centres
+of its two uncut ends in the region frame and a positive radius. The endpoint
+positions and radius give the full uncut geometry. Centre, box bounds and
+scale-rule inputs are forbidden.
+
+For `mesh_cells`, the cell selection defines the entire region.
 Its geometry binding identifies the mesh artifact with the SHA-256 of the
 file bytes and selects cells by element kind and distinct zero-based positions
 in the file's element list for that kind. `geometry:meshFormat` fixes that
@@ -881,6 +890,15 @@ are positive and efficiency is in (0, 1]. Deposit thickness grows normal to
 the face at ds/dt = η k |J| / ρ_d. Geometry moves only when a displacement
 coupling specifies motion.
 
+## Staged body loads
+
+On structural fields, `frame:stageActivation` lists `active` or `zero` for
+each load stage of each applicable study. An omitted schedule is active in
+every stage. Use the structural stage ramp to obtain the multiplier s. It
+multiplies force density, giving ρ a s for an imposed acceleration and
+ρ ω² r s for centrifugal loading at radius r. The angular velocity stays
+fixed during a load ramp.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -953,15 +971,17 @@ above and reads the typed OpenBoundaryAPI block.
 | `region:periodicBoundaries` | relationship | — | Optional | — | — | USD target paths for periodic Boundaries |
 | `region:outerBoundaries` | relationship | — | Optional | — | — | USD target paths for outer Boundaries |
 | `region:generatedCutBoundaries` | relationship | — | Optional for automatic extent | — | — | Distinct boundary condition prims defining planar cuts applied after generation. Keep the side containing the reference parts. |
-| `region:generatedShape` | token | — | Required for automatic extent | — | `box`, `sphere`, `mesh_cells` | Generated region shape (box, sphere, or a selection of mesh cells) |
+| `region:generatedShape` | token | — | Required for automatic extent | — | `box`, `sphere`, `mesh_cells`, `cylinder` | Generated region shape (box, sphere, cylinder, or a selection of mesh cells) |
+| `region:generatedCylinderStart` | double3 | m | Optional | — | — | Centre of the first uncut cylinder end in the region frame. |
+| `region:generatedCylinderEnd` | double3 | m | Optional | — | — | Centre of the second uncut cylinder end in the region frame. |
 | `region:generatedCenter` | double3 | m | Required with computed sphere | — | — | Uncut shape centre in region:coordinateSystem if authored, otherwise in model axes. |
-| `region:generatedRadius` | double | m | Required with computed sphere | — | — | Radius of the full sphere or circle before cutting. |
+| `region:generatedRadius` | double | m | Required with computed sphere | — | — | Radius of the sphere, circle or cylinder before cutting. |
 | `region:generatedBoundsMin` | double3 | m | Required with computed box | — | — | Uncut box minimum in region:coordinateSystem if authored, otherwise in model axes. |
 | `region:generatedBoundsMax` | double3 | m | Required with computed box | — | — | Uncut box maximum in region:coordinateSystem if authored, otherwise in model axes. |
 | `region:supports` | relationship | — | Optional | — | — | Geometric selections defining the physical region |
 | `region:material` | relationship | — | Optional | — | — | Constitutive data assigned to the region |
 | `region:stageActive` | bool[] | — | Optional | — | — | Stage active |
-| `region:coordinateSystem` | relationship | — | Optional | — | — | Frame for regional data, including generated geometry and reference bounds |
+| `region:coordinateSystem` | relationship | — | Optional | — | — | Frame for anisotropic material data, and for generated geometry and reference bounds when uniform |
 | `region:pressureFlowInterpolation` | token | — | Optional | — | `linear`, `spline` | Pressure flow interpolation |
 
 ### MagneticMaterialAPI
@@ -1493,6 +1513,7 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `frame:stageActivation` | token[] | — | Optional | — | `active`, `zero` | Stage activation |
 | `frame:acceleration` | double3 | m/s^2 | Optional | — | — | Uniform acceleration applied to the regions; the body force density is +density * acceleration unless the field declares a buoyancy model. Gravity along -z is (0, 0, -9.8). This is not the acceleration of a moving frame, whose inertial force has the opposite sign. |
 | `frame:angularVelocity` | double3 | rad/s | Optional | — | — | Angular velocity |
 | `frame:rotationOrigin` | point3d | m | Optional | — | — | Rotation origin |

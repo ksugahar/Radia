@@ -223,11 +223,68 @@ def validate_mesh_cell_region(prim):
         seen.update(supports)
 
 
+_CYLINDER_ENDS = ("region:generatedCylinderStart", "region:generatedCylinderEnd")
+_CYLINDER_FORBIDDEN = tuple("region:generated" + name for name in (
+    "Center", "BoundsMin", "BoundsMax", "ScaleRule", "Scale", "Axis", "CenterRule",
+    "BackScale", "ReferenceLength", "ReferenceRadius", "ReferenceParts",
+))
+
+
+def _validate_generated_cylinder(prim, geometry):
+    from .laws import _attribute_number, _fail, _model_space, _prim, _targets, _vector as finite_vector
+
+    shape = _value(prim, "region:generatedShape")
+    if shape != "cylinder":
+        for name in _CYLINDER_ENDS:
+            if _authored(prim, name):
+                _fail(prim, name, "requires generatedShape cylinder")
+        return None
+    if not prim.HasAPI("RegionAPI"):
+        _fail(prim, "region:generatedShape", "requires RegionAPI")
+    space = _model_space(prim)
+    kind = _value(space, "space:kind") if space else None
+    if geometry != "3d" or kind not in (None, "three_dimensional"):
+        _fail(prim, "region:generatedShape", "cylinder requires three-dimensional space")
+    for name in _CYLINDER_FORBIDDEN:
+        if _authored(prim, name) or _relationship(prim, name) is not None:
+            _fail(prim, name, "incompatible with cylinder")
+    cuts = "region:generatedCutBoundaries"
+    if any(not _has_boundary_api(_prim(prim.GetStage(), path)) for path in _targets(prim, cuts)):
+        _fail(prim, cuts, "requires resolved BoundaryConditionAPI prims")
+    start, end = (_value(prim, name) for name in _CYLINDER_ENDS)
+    for name, value in zip(_CYLINDER_ENDS, (start, end)):
+        if not finite_vector(value):
+            _fail(prim, name, "requires a finite endpoint")
+    if start == end:
+        _fail(prim, _CYLINDER_ENDS[1], "must differ from the start")
+    return tuple(start), tuple(end), _attribute_number(prim, "region:generatedRadius", positive=True)
+
+
+def validate_generated_cylinders(stage):
+    from .usd_io import _stage_version
+
+    version = _stage_version(stage, optional=True)
+    if version is not None and version < (1, 1, 0):
+        return
+    for prim in stage.Traverse():
+        _validate_generated_cylinder(prim, "3d")
+
+
 def validate_region_extent(prim, reference_bounds=None, *, geometry="3d", farthest_distance=None):
     """Validate an automatic extent using caller-supplied region-frame bounds.
 
     Return its computed or authored geometry, or None for mesh cells or a nonautomatic extent.
     """
+    if _value(prim, "region:generatedShape") == "cylinder" or any(
+        _authored(prim, name) for name in _CYLINDER_ENDS
+    ):
+        from .usd_io import _stage_version
+
+        version = _stage_version(prim.GetStage(), optional=True)
+        if version is None or version >= (1, 1, 0):
+            cylinder = _validate_generated_cylinder(prim, geometry)
+            if cylinder is not None:
+                return cylinder
     if _value(prim, "region:generatedShape") == "mesh_cells":
         validate_mesh_cell_region(prim)
         return None

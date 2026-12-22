@@ -231,3 +231,111 @@ def test_plating_validation(name, value):
     _set(wall, "boundary:" + name, value)
     with pytest.raises(ValueError, match=name):
         validate_laws(stage)
+
+@pytest.mark.parametrize("activation", [["released", "active"], ["active"], []])
+def test_frame_schedule(activation):
+    stage = _stage()
+    frame = _node(stage, "Frame", "FrameMotion", frame_stageActivation=["active", "zero"])
+    field = _node(stage, "Solid", "Field", field_formulation="elastic")
+    _link(frame, "frame:field", field)
+    study = _node(stage, "Study", "Study", study_loadStepCount=2)
+    _round_trip(stage)
+    _set(frame, "frame:stageActivation", activation)
+    with pytest.raises(ValueError, match="frame:stageActivation"):
+        validate_laws(stage)
+    _set(frame, "frame:stageActivation", ["active", "zero"])
+    _set(field, "field:formulation", "electric_currents")
+    with pytest.raises(ValueError, match="frame:field"):
+        validate_laws(stage)
+    _set(field, "field:formulation", "elastic")
+    _set(study, "study:loadStepCount", 3)
+    with pytest.raises(ValueError, match="loadStepCount"):
+        validate_laws(stage)
+    _set(stage.GetDefaultPrim(), "model:irVersion", "1.0.0")
+    _round_trip(stage)
+
+
+def test_staged_force_reference():
+    from radia_mcp.modelir.stage_laws import staged_body_force_density
+
+    assert staged_body_force_density(10, (0, 0, -2), ["active", "zero"], 1, 0.25) == (0, 0, -5)
+    centrifugal_acceleration = 4**2 * 2
+    assert staged_body_force_density(
+        10, (centrifugal_acceleration, 0, 0), ["active", "zero"], 2, 0.75
+    ) == (80, 0, 0)
+
+
+@pytest.mark.parametrize("name,value", [
+    ("generatedCylinderStart", None), ("generatedCylinderEnd", None),
+    ("generatedCylinderEnd", (0, 0, 0)), ("generatedCylinderEnd", (0, 0, float("inf"))),
+    ("generatedRadius", None), ("generatedRadius", 0),
+    ("generatedCenter", (0, 0, 0)), ("generatedBoundsMin", (-1, -1, -1)),
+    ("generatedBoundsMax", (1, 1, 1)), ("generatedScaleRule", "centred_cube"),
+    ("generatedAxis", (1, 0, 0)), ("generatedShape", "sphere"),
+])
+def test_cylinder_validation(name, value):
+    from radia_mcp.modelir.exterior import validate_region_extent
+
+    stage = _stage()
+    region = _node(stage, "Cylinder", "Region", region_generatedShape="cylinder",
+                   region_generatedCylinderStart=(0, 0, 0), region_generatedCylinderEnd=(0, 0, 2),
+                   region_generatedRadius=1)
+    _round_trip(stage)
+    assert validate_region_extent(region) == ((0, 0, 0), (0, 0, 2), 1)
+    with pytest.raises(ValueError, match="three-dimensional"):
+        validate_region_extent(region, geometry="planar")
+    model = stage.GetDefaultPrim()
+    assert model.ApplyAPI("ModelSpaceAPI")
+    _set(model, "space:kind", "axisymmetric")
+    with pytest.raises(ValueError, match="three-dimensional"):
+        validate_laws(stage)
+    _set(model, "space:kind", "three_dimensional")
+    _set(region, "region:" + name, value)
+    with pytest.raises(ValueError, match="region:generated"):
+        validate_laws(stage)
+
+def test_cylindrical_frame_relationships():
+    from pxr import Sdf
+
+    stage, frame, region = _cylindrical_frame()
+    other = stage.DefinePrim("/Model/Other")
+    relationship = other.CreateRelationship("constantFrame")
+    relationship.SetTargets([frame.GetPath()])
+    with pytest.raises(ValueError, match="constant coordinate frame"):
+        validate_laws(stage)
+    relationship.ClearTargets(True)
+    _link(region, "region:coordinateSystem", frame, other)
+    with pytest.raises(ValueError, match="one coordinate frame"):
+        validate_laws(stage)
+    region.GetRelationship("region:coordinateSystem").ClearTargets(True)
+    frame.RemoveAPI("CoordinateSystemAPI")
+    frame.CreateAttribute("coordinateSystem:directionLaw", Sdf.ValueTypeNames.Token).Set("cylindrical_components")
+    with pytest.raises(ValueError, match="CoordinateSystemAPI"):
+        validate_laws(stage)
+
+
+def test_thermal_relationship_rejections():
+    stage = _stage()
+    field = _thermal(stage)
+    wall = _node(stage, "Wall", "BoundaryCondition", boundary_kind="convection",
+                 boundary_convectionModel="power_law_film", boundary_filmCoefficient=2,
+                 boundary_filmExponent=0.25, boundary_ambientTemperature=300)
+    _link(wall, "boundary:field", field)
+    wrong = stage.DefinePrim("/Model/Wrong")
+    _link(wall, "boundary:heatTransferCoefficientTable", wrong)
+    with pytest.raises(ValueError, match="convectionModel"):
+        validate_laws(stage)
+    wall.GetRelationship("boundary:heatTransferCoefficientTable").ClearTargets(True)
+    _link(wall, "boundary:surfaceEmissivityTable", wrong)
+    with pytest.raises(ValueError, match="PropertyTableAPI"):
+        validate_laws(stage)
+    _link(wall, "boundary:surfaceEmissivityTable")
+    with pytest.raises(ValueError, match="PropertyTableAPI"):
+        validate_laws(stage)
+
+
+def test_plating_requires_electrode_kinetics():
+    stage = _stage()
+    _node(stage, "Wall", "BoundaryCondition", boundary_kind="free", boundary_currentEfficiency=1)
+    with pytest.raises(ValueError, match="electrode_kinetics"):
+        validate_laws(stage)

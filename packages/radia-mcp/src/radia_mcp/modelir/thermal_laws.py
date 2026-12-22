@@ -72,7 +72,8 @@ def _validate_power_law(stage, prim):
 
 def _validate_emissivity(stage, prim):
     targets = _targets(prim, _EMISSIVITY)
-    if not targets:
+    relationship = prim.GetRelationship(_EMISSIVITY)
+    if not relationship or not relationship.HasAuthoredTargets():
         return
     if not prim.HasAPI("BoundaryConditionAPI"):
         _fail(prim, _EMISSIVITY, "requires BoundaryConditionAPI")
@@ -100,7 +101,9 @@ def _validate_thermostat(stage, prim, studies):
                                    "UpperTemperature", "InitialState", "Evaluation")
     )
     targets = _targets(prim, regions)
-    if not targets and all(_value(prim, name) is None for name in (statistic, lower, upper, state, evaluation)):
+    relationship = prim.GetRelationship(regions)
+    if (not (relationship and relationship.HasAuthoredTargets())
+            and all(_value(prim, name) is None for name in (statistic, lower, upper, state, evaluation))):
         return
     if not prim.HasAPI("DistributedSourceAPI") or all(
         _value(prim, "distributedSource:" + name) is None for name in ("totalHeatPower", "volumetricHeating")
