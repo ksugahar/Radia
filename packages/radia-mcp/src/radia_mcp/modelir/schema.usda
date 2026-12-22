@@ -1377,6 +1377,18 @@ class "CoordinateSystemAPI" (
     }
 )
 {
+    token coordinateSystem:directionLaw (
+        allowedTokens = ["uniform", "cylindrical_components"]
+    )
+    double3 coordinateSystem:axis (
+        customData = { string unit = "1" }
+    )
+    double3 coordinateSystem:xAxisComponents (
+        customData = { string unit = "1" }
+    )
+    double3 coordinateSystem:zAxisComponents (
+        customData = { string unit = "1" }
+    )
     double3 coordinateSystem:origin (
         customData = {
             string unit = "m"

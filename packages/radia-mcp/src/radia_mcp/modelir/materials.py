@@ -184,8 +184,11 @@ def validate_material_inputs(stage):
 
     from pxr import Usd
 
+    from .laws import validate_cylindrical_material_axes
+
+    cylindrical = validate_cylindrical_material_axes(stage)
     for prim in Usd.PrimRange(stage.GetDefaultPrim()):
-        if prim.HasAPI("CoordinateSystemAPI"):
+        if prim.HasAPI("CoordinateSystemAPI") and prim.GetPath() not in cylindrical:
             origin, x, y = (prim.GetAttribute("coordinateSystem:" + name).Get()
                             for name in ("origin", "xAxis", "yAxis"))
             if origin is None or x is None or y is None or not valid_material_axes(x, y):

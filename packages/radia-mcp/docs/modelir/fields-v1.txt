@@ -407,6 +407,10 @@ MaterialOverrideAPI.override:property
 MaterialOverrideAPI.override:value
 MaterialOverrideAPI.override:valueTensor
 MaterialOverrideAPI.override:unit
+CoordinateSystemAPI.coordinateSystem:directionLaw
+CoordinateSystemAPI.coordinateSystem:axis
+CoordinateSystemAPI.coordinateSystem:xAxisComponents
+CoordinateSystemAPI.coordinateSystem:zAxisComponents
 CoordinateSystemAPI.coordinateSystem:origin
 CoordinateSystemAPI.coordinateSystem:xAxis
 CoordinateSystemAPI.coordinateSystem:yAxis

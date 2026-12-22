@@ -94,17 +94,96 @@ def remanence_direction(point, origin, axis, coefficients):
                              ("axis", axis, True), ("coefficients", coefficients, True)):
         if not _vector(item, unit=unit):
             raise ValueError(f"{name}: invalid cylindrical vector")
+    return _cylindrical_direction(_cylindrical_basis(point, origin, axis, axis_label="remanence"), coefficients)
+
+
+def _cross(first, second):
+    a, b, c = first
+    x, y, z = second
+    return b * z - c * y, c * x - a * z, a * y - b * x
+
+
+def _cylindrical_basis(point, origin, axis, *, axis_label="cylindrical"):
     offset = tuple(x - o for x, o in zip(point, origin))
     axial = sum(a * r for a, r in zip(axis, offset))
     radial = tuple(r - axial * a for r, a in zip(offset, axis))
     radius = hypot(*radial)
-    if radius == 0:
-        raise ValueError("point is on the remanence axis")
-    x, y, z = (r / radius for r in radial)
-    a, b, c = axis
-    tangent = (b * z - c * y, c * x - a * z, a * y - b * x)
-    cr, ct, cz = coefficients
-    return tuple(cr * r + ct * t + cz * a for r, t, a in zip((x, y, z), tangent, axis))
+    if radius == 0 or hypot(*_cross(offset, axis)) == 0:
+        raise ValueError(f"point is on the {axis_label} axis")
+    radial = tuple(r / radius for r in radial)
+    return radial, _cross(axis, radial), axis
+
+
+def _cylindrical_direction(basis, coefficients):
+    return tuple(sum(c * v for c, v in zip(coefficients, column)) for column in zip(*basis))
+
+
+def cylindrical_material_axes(point, origin, axis, x_components, z_components):
+    """Return the local x, y and z axes expressed in model axes."""
+    if not (_vector(point) and _vector(origin) and _vector(axis, unit=True)
+            and _orthogonal_units(x_components, z_components)):
+        raise ValueError("invalid cylindrical material axes")
+    basis = _cylindrical_basis(point, origin, axis)
+    x = _cylindrical_direction(basis, x_components)
+    z = _cylindrical_direction(basis, z_components)
+    return x, _cross(z, x), z
+
+
+def _orthogonal_units(x, z):
+    return (_vector(x, unit=True) and _vector(z, unit=True)
+            and abs(sum(a * b for a, b in zip(x, z))) <= 1e-9)
+
+
+def validate_cylindrical_material_axes(stage):
+    from .usd_io import _stage_version
+
+    version = _stage_version(stage, optional=True)
+    if version is not None and version < (1, 1, 0):
+        return set()
+
+    prefix = "coordinateSystem:"
+    law_name = prefix + "directionLaw"
+    names = tuple(prefix + suffix for suffix in ("axis", "xAxisComponents", "zAxisComponents"))
+    cylindrical = set()
+    for prim in stage.Traverse():
+        law = _value(prim, law_name)
+        axis, x, z = (_value(prim, name) for name in names)
+        if law is None and all(value is None for value in (axis, x, z)):
+            continue
+        if not prim.HasAPI("CoordinateSystemAPI"):
+            _fail(prim, law_name, "requires CoordinateSystemAPI")
+        if law is not None:
+            _token(prim, law_name, ("uniform", "cylindrical_components"))
+        if law != "cylindrical_components":
+            for name in names:
+                if _value(prim, name) is not None:
+                    _fail(prim, name, "requires cylindrical_components")
+            continue
+        if not _vector(_value(prim, prefix + "origin")) or not _vector(axis, unit=True):
+            _fail(prim, law_name, "requires a finite origin and unit axis")
+        if not _orthogonal_units(x, z):
+            _fail(prim, law_name, "requires orthogonal unit x and z components")
+        if any(_value(prim, prefix + name) is not None for name in ("xAxis", "yAxis")):
+            _fail(prim, law_name, "forbids uniform axes")
+        cylindrical.add(prim.GetPath())
+
+    for prim in stage.Traverse() if cylindrical else ():
+        for rel in prim.GetRelationships():
+            if not cylindrical.intersection(rel.GetForwardedTargets()):
+                continue
+            if rel.GetName() != "region:coordinateSystem" or not prim.HasAPI("RegionAPI"):
+                _fail(prim, rel.GetName(), "requires a constant coordinate frame")
+            if len(rel.GetForwardedTargets()) != 1:
+                _fail(prim, rel.GetName(), "requires one coordinate frame")
+            if _value(prim, "region:generatedShape") not in (None, "mesh_cells"):
+                _fail(prim, rel.GetName(), "generated geometry requires a constant frame")
+            kind = _value(_model_space(prim), "space:kind")
+            if kind == "axisymmetric":
+                _fail(prim, rel.GetName(), "cylindrical material axes are undefined in axisymmetric space")
+            axis = _value(stage.GetPrimAtPath(rel.GetForwardedTargets()[0]), names[0])
+            if kind == "planar" and hypot(axis[0], axis[1]) > 1e-9:
+                _fail(prim, rel.GetName(), "planar cylindrical material axes require a model z axis")
+    return cylindrical
 
 
 def validate_interpolation_and_magnets(stage):
@@ -429,6 +508,7 @@ def validate_boundary_laws(stage):
 
 def validate_laws(stage):
     """Validate optional material laws and boundary descriptions in the stage."""
+    validate_cylindrical_material_axes(stage)
     validate_interpolation_and_magnets(stage)
     validate_structural(stage)
     validate_contact_resistance(stage)

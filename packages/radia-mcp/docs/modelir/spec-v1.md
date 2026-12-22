@@ -605,9 +605,24 @@ continue to use the motor's sliding-boundary relationship.
 ## Material coordinate systems
 
 `region:coordinateSystem` orients all anisotropic material data in the region,
-including elastic, piezoelectric, dielectric, conductivity and permeability
-tensors, magnet direction except for `cylindrical_components`, and lamination
-normal. Model axes apply when it is absent.
+including elastic, piezoelectric, dielectric, electric and thermal conductivity,
+thermal expansion, permeability, uniform magnet direction and lamination normal.
+Model axes apply when the relationship is absent.
+
+The default `coordinateSystem:directionLaw` is `uniform`.
+For `cylindrical_components`, give an origin on the axis, a unit axis and
+orthogonal unit `xAxisComponents` and `zAxisComponents`. Their signed
+coefficients multiply the radial, tangential and axial unit vectors in that
+order. The radial vector points from the axis to the evaluation point. The
+tangent is the axis crossed with the radial vector. The local y axis is the
+local z axis crossed with the local x axis. Uniform x and y axes are forbidden.
+A planar model requires an axis along positive or negative model z.
+Axisymmetric models forbid this law.
+
+Use this frame through `region:coordinateSystem` for material data. Generated
+geometry and other relationships requiring constant frames cannot use it.
+Readers must reject regions whose support intersects the axis and magnets that
+also specify their own cylindrical direction law.
 
 ## Machine motion
 
@@ -1411,6 +1426,10 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `coordinateSystem:directionLaw` | token | — | Optional | — | `uniform`, `cylindrical_components` | Direction law |
+| `coordinateSystem:axis` | double3 | 1 | Optional | — | — | Axis |
+| `coordinateSystem:xAxisComponents` | double3 | 1 | Optional | — | — | X axis components |
+| `coordinateSystem:zAxisComponents` | double3 | 1 | Optional | — | — | Z axis components |
 | `coordinateSystem:origin` | double3 | m | Optional | — | — | Origin |
 | `coordinateSystem:xAxis` | double3 | 1 | Optional | — | — | X axis |
 | `coordinateSystem:yAxis` | double3 | 1 | Optional | — | — | Y axis |
