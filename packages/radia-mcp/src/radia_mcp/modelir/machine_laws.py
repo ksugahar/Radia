@@ -108,9 +108,9 @@ def diode_current(voltage, saturation_current, ideality_factor, junction_tempera
 def switch_state(angle, angles, states, period):
     """Evaluate a validated switch table on a periodically repeated angle axis."""
     cycle = floor(angle / period)
-    while cycle * period > angle:
+    if cycle * period > angle:
         cycle -= 1
-    while (cycle + 1) * period <= angle:
+    elif (cycle + 1) * period <= angle:
         cycle += 1
     origin = cycle * period
     # Compare against the shifted rows to avoid cancellation at repeated transitions.

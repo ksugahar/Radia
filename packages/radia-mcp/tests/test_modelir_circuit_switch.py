@@ -77,3 +77,12 @@ def test_switch_at_period_multiples(period):
     """
     for k in range(-300, 300):
         assert switch_state(k * period, [0, .3 * period, .6 * period], [1, 0, 0], period) == 1
+
+
+@pytest.mark.parametrize("angle", [1e30, -1e30])
+def test_switch_at_large_angle(angle):
+    """Guards: cycle correction terminates when consecutive origins coincide.
+    Assumes: the period is smaller than the spacing between adjacent floats.
+    """
+    states = [1, 0, 0]
+    assert switch_state(angle, [0, .3, .6], states, 1.0) in states
