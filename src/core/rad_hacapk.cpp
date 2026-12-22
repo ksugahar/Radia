@@ -321,7 +321,7 @@ bool RadHACApKBase::BuildHMatrix(const RadHACApKParams& params) {
             m_dof_offset.data(),
             m_ndof,
             ndim,
-            params.aca_eps,
+            EffectiveAcaTolerance(params.aca_eps),
             params.leaf_size,
             params.eta,
             params.max_rank,

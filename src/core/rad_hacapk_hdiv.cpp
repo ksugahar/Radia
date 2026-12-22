@@ -8082,9 +8082,7 @@ void RadHACApKChargeGram::ExtractCoordinates()
     }
     m_elementBounds.clear();
     m_dof_offset.clear();
-    // Keep BDM2 charge clustering: the ranked mapped strip exposes excess
-    // projected ACA error under element clustering at the existing tolerance.
-    if (!m_hexmode || m_hexAffineOrder != 1 || m_wedgemode || m_d2 ||
+    if (!m_hexmode || m_wedgemode || m_d2 ||
         !m_hostType.empty() || !m_image_masks.empty())
         return;
     if (std::all_of(m_hexAffineCell.begin(), m_hexAffineCell.end(),
@@ -8130,6 +8128,13 @@ void RadHACApKChargeGram::ExtractCoordinates()
         first = last;
     }
     m_n_elem = static_cast<int>(m_dof_offset.size())-1;
+}
+
+double RadHACApKChargeGram::EffectiveAcaTolerance(double requested) const
+{
+    // Grouped BDM2 leaves contain several charge modes per host. On the ranked
+    // mapped strip the nominal stopping estimate leaves too much projected error.
+    return IsVariableDOF() && m_hexAffineOrder == 2 ? std::min(requested, 1e-12) : requested;
 }
 
 bool RadHACApKChargeGram::BuildHMatrix(const RadHACApKParams& params)

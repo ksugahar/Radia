@@ -224,6 +224,7 @@ protected:
      * m_dof_offset). Return false for uniform DOF (m_nffc per element).
      */
     virtual bool IsVariableDOF() const = 0;
+    virtual double EffectiveAcaTolerance(double requested) const { return requested; }
 
     /**
      * Uniform DOF count per element (used when IsVariableDOF() is false).

@@ -168,11 +168,20 @@ def test_element_clusters_cover_the_full_charge_gram():
             glpair_n=2, glpair_affine_n=2, leafsize=1, eta=64.0,
         )
         assert compressed.stats()["build_admissible_host_pairs"] > 0
+        _, grouped_bdm2, _, _ = V._build_charge_gram_hex(
+            ng.HDiv(strip, order=2), glout_n=2, glin_n=2, glnear_n=2, glin_self_n=2,
+            leafsize=64, eta=2.0,
+        )
+        assert grouped_bdm2.stats()["build_admissible_host_pairs"] > 0
+        assert grouped_bdm2._effective_aca_tolerance(1e-10) == 1e-12
+        assert grouped_bdm2._effective_aca_tolerance(1e-13) == 1e-13
+        assert charge_clustered._effective_aca_tolerance(1e-10) == 1e-10
         vector = np.random.default_rng(451).normal(size=int(stats["n_dof"]))
         for gram, leaf_size, eta in (
             (charge_clustered, 64, 2.0),
             (grouped, 1, 1.0e-6),
             (compressed, 1, 64.0),
+            (grouped_bdm2, 64, 2.0),
         ):
             permutation, plan = gram._aca_geometry(leaf_size, eta)
             resident = gram._resident_leaf_snapshot(16)
