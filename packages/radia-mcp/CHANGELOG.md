@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define the second-order spherical asymptotic boundary for magnetostatics.
+
 - Define prescribed fluid outlet speed, volume flow rate, and fan outlet.
 
 - Define an optional inlet-outlet loss based on boundary mean speed.

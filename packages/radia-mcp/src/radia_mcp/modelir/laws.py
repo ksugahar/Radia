@@ -760,9 +760,13 @@ def _validate_turbulence_bh_and_point_load(stage):
     version = _stage_version(stage, optional=True)
     if version is not None and version < (1, 1, 0):
         return
+    from .asymptotic_boundary import validate_asymptotic_boundary
+
     prims = list(stage.Traverse())
     defaults = {path for field in prims for path in _targets(field, "field:defaultBoundaryCondition")}
     for prim in prims:
+        if prim.HasAPI("BoundaryConditionAPI"):
+            validate_asymptotic_boundary(prim)
         turbulence = "field:turbulenceModel"
         if _value(prim, turbulence) is not None:
             _token(prim, turbulence, ("realizable_k_epsilon", "standard_k_epsilon", "sst_k_omega"))

@@ -187,7 +187,7 @@ reader supports transforms, and an inverse entry counts as listing the operation
 their defining API and unregistered prim types are reported. For version
 1.0.x and draft 0.8, all these findings are reported without rejecting the record.
 
-## First-order asymptotic open boundary
+## Asymptotic open boundaries
 
 For three-dimensional electrostatics, `boundary:kind = asymptotic_open`
 sets the potential to zero at infinity through the face condition
@@ -208,13 +208,30 @@ token or a different default condition for the unclaimed faces.
 Other boundary kinds forbid the order and origin properties.
 Explicit supports cannot overlap another condition for the same field.
 
-The origin must lie off the support faces, and `n·r` must be nonnegative
+For order 1, the origin must lie off the support faces, and `n·r` must be nonnegative
 everywhere on them. Sampling does not prove this over a curved face.
 The reader is responsible for checking each whole face.
 
 `OpenBoundaryAPI` maps an exterior domain. The asymptotic condition acts on
 faces. Choose one treatment for each outer boundary.
 
+
+Order 2 applies to three-dimensional magnetostatics. Use the same origin,
+single-field, default and support conventions, with one magnetostatic
+field. The support is a sphere of radius $R$ centred at
+boundary:asymptoticOrigin, with homogeneous nonmagnetic medium of
+reluctivity $\nu_0$ at the face. The reader checks the sphere with a
+relative tolerance of $10^{-3}$ for curved-mesh nodes.
+
+The condition on $\mathbf n\times\nabla\times\mathbf A$ uses a surface
+curl operator defined by its weak form. Add
+$\frac{R}{2\mu_0}\int(\mathbf n\cdot\nabla\times\mathbf A)
+(\mathbf n\cdot\nabla\times\mathbf A')\,dS$ to the curl-curl form.
+This term is gauge invariant. For tangential multipole fields of degree
+$l$, the equation is $d(r A_t)/dr=-[l(l+1)/2] A_t$. The ratio of returned
+to outgoing magnetic scalar potential at the face is
+$\frac{l+1}{l}\frac{l(l+1)/2-l}{l+1+l(l+1)/2}$.
+The boundary is exact for a dipole at the origin.
 
 ## Phase and amplitude of frequency sources
 

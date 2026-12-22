@@ -15,6 +15,14 @@ def asymptotic_coefficient(point, normal, origin):
     return projection / radius_squared
 
 
+def magnetostatic_return_ratio(degree):
+    """Return the reflected-to-outgoing scalar potential ratio at the sphere."""
+    if isinstance(degree, bool) or not isinstance(degree, int) or degree < 1:
+        raise ValueError("requires an integer multipole degree of at least one")
+    coefficient = degree * (degree + 1) / 2
+    return ((degree + 1) / degree) * (coefficient - degree) / (degree + 1 + coefficient)
+
+
 def _value(prim, name):
     attr = prim.GetAttribute(name)
     return attr.Get() if attr else None
@@ -39,19 +47,29 @@ def validate_asymptotic_boundary(prim):
             raise ValueError("Asymptotic order and origin require asymptotic_open")
         return
 
-    if _value(prim, order_name) != 1:
-        raise ValueError("boundary:asymptoticOrder must be 1")
+    from .usd_io import _stage_version
+
+    stage = prim.GetStage()
+    version = _stage_version(stage, optional=True)
+    formulations = {1: ("electrostatic",)}
+    if version is None or version >= (1, 1, 0):
+        from .materials import FORMULATIONS_BY_PHYSICS
+
+        formulations[2] = FORMULATIONS_BY_PHYSICS["magnetostatics"]
+    order = _value(prim, order_name)
+    if order not in formulations:
+        raise ValueError("boundary:asymptoticOrder must be " + " or ".join(map(str, formulations)))
     origin = _value(prim, origin_name)
     if origin is None or not all(isfinite(component) for component in origin):
         raise ValueError("boundary:asymptoticOrigin must be finite")
 
-    stage = prim.GetStage()
     fields = _targets(prim, "boundary:field")
     field = stage.GetPrimAtPath(next(iter(fields))) if len(fields) == 1 else None
     if not field or "FieldAPI" not in field.GetAppliedSchemas() or (
-        _value(field, "field:formulation") != "electrostatic"
+        _value(field, "field:formulation") not in formulations[order]
     ):
-        raise ValueError("boundary:field must target exactly one electrostatic field")
+        physics = "electrostatic" if order == 1 else "magnetostatic"
+        raise ValueError(f"boundary:field must target exactly one {physics} field for boundary:asymptoticOrder {order}")
 
     space = field
     while space and not space.IsPseudoRoot() and not _authored(space, "space:kind"):

@@ -1,3 +1,6 @@
+"""Guards: asymptotic boundary context and multipole return ratios.
+Assumes: order two uses the spherical tangential multipole law.
+"""
 from itertools import product
 
 import pytest
@@ -166,3 +169,49 @@ def test_reject_overlapping_boundary(record, schema, relationship, error):
         other.GetRelationship("boundary:field").SetTargets([field.GetPath()])
     with pytest.raises(ValueError, match=error):
         validate_asymptotic_boundary(boundary)
+
+
+def test_multipole_return():
+    from radia_mcp.modelir.asymptotic_boundary import magnetostatic_return_ratio
+
+    for degree, expected in [(1, 0), (2, .25), (3, .4)]:
+        assert magnetostatic_return_ratio(degree) == pytest.approx(expected)
+    for degree in (0, 1.5, True):
+        with pytest.raises(ValueError, match="integer multipole degree"):
+            magnetostatic_return_ratio(degree)
+
+
+@pytest.mark.parametrize("version, order, formulation, space, error", [
+    ("1.1.0", 2, "magnetostatic", "three_dimensional", None),
+    (None, 2, "magnetostatic_A", "three_dimensional", None),
+    ("1.1.0", 2, "electrostatic", "three_dimensional", "magnetostatic"),
+    ("1.1.0", 1, "magnetostatic", "three_dimensional", "electrostatic"),
+    ("1.1.0", 2, "magnetostatic", "planar", "three_dimensional"),
+    ("1.1.0", 3, "magnetostatic", "three_dimensional", "asymptoticOrder"),
+    ("1.0.0", 1, "electrostatic", "three_dimensional", None),
+    ("1.0.0", 2, "magnetostatic", "three_dimensional", "asymptoticOrder"),
+])
+def test_order_two_records(record, version, order, formulation, space, error):
+    from pxr import Sdf, Usd
+    from radia_mcp.modelir.laws import validate_laws
+    from radia_mcp.modelir.names import require_known_names
+
+    stage, model, field, boundary = record
+    if version:
+        model.CreateAttribute("model:irVersion", Sdf.ValueTypeNames.String).Set(version)
+    model.GetAttribute("space:kind").Set(space)
+    field.GetAttribute("field:formulation").Set(formulation)
+    boundary.GetAttribute("boundary:asymptoticOrder").Set(order)
+    if error:
+        with pytest.raises(ValueError, match=error):
+            validate_asymptotic_boundary(boundary)
+        if version != "1.0.0":
+            with pytest.raises(ValueError, match=error):
+                validate_laws(stage)
+    else:
+        layer = Sdf.Layer.CreateAnonymous(".usda")
+        assert layer.ImportFromString(stage.GetRootLayer().ExportToString())
+        reopened = Usd.Stage.Open(layer)
+        require_known_names(reopened)
+        validate_asymptotic_boundary(reopened.GetPrimAtPath(boundary.GetPath()))
+        validate_laws(reopened)
