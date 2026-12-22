@@ -450,6 +450,9 @@ def validate_laws(stage):
     from .acoustic_laws import validate_acoustic_laws
 
     validate_acoustic_laws(stage)
+    from .solid_laws import validate_solid_laws
+
+    validate_solid_laws(stage)
     _validate_film_laws(stage)
     _validate_floating_temperature(stage)
 

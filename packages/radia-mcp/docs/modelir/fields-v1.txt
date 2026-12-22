@@ -188,6 +188,8 @@ BoundaryConditionAPI.boundary:radiationTemperatureSource
 BoundaryConditionAPI.boundary:radiationAmbientTemperature
 BoundaryConditionAPI.boundary:radiationGroup
 BoundaryConditionAPI.boundary:supports
+BoundaryConditionAPI.boundary:jointForce
+BoundaryConditionAPI.boundary:jointLateralConstraint
 BoundaryConditionAPI.boundary:pairedSupport
 BoundaryConditionAPI.boundary:pairTransform
 BoundaryConditionAPI.boundary:current
@@ -235,6 +237,7 @@ PortAPI.port:referenceImpedance
 PortAPI.port:kind
 PortAPI.port:modeCount
 CouplingAPI.coupling:quantity
+CouplingAPI.coupling:referenceTemperature
 CouplingAPI.coupling:direction
 CouplingAPI.coupling:temporalMode
 CouplingAPI.coupling:sourceField

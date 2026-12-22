@@ -603,7 +603,7 @@ class "BoundaryConditionAPI" (
             "acoustic_impedance", "prescribed_acoustic_pressure", "electrode_kinetics", "prescribed_normal_inlet_speed", "outlet", "slip_wall", "solid_wall",
             "free", "edge_load", "prescribed_normal_displacement", "prescribed_rotation",
             "interface_contact", "discontinuity", "uniform_displacement", "sound_hard",
-            "spring_foundation", "fan_inlet", "paired_spring", "prescribed_temperature", "surface_radiation", "prescribed_current", "no_flux", "prescribed_flux", "no_diffusion", "referenced_field_load", "inlet_outlet", "remote_displacement", "rigid_coupling", "prescribed_scalar", "prescribed_velocity_potential", "moving_wall", "rotating_wall", "point_charge", "point_load"
+            "spring_foundation", "fan_inlet", "paired_spring", "prescribed_temperature", "surface_radiation", "prescribed_current", "no_flux", "prescribed_flux", "no_diffusion", "referenced_field_load", "inlet_outlet", "remote_displacement", "rigid_coupling", "prescribed_scalar", "prescribed_velocity_potential", "moving_wall", "rotating_wall", "point_charge", "point_load", "joint_load"
         ]
     )
     int boundary:asymptoticOrder (
@@ -659,6 +659,8 @@ class "BoundaryConditionAPI" (
         doc = "Exchange group for surface-to-surface radiation within the thermal field."
     )
     rel boundary:supports
+    double boundary:jointForce (customData = { string unit = "N" })
+    bool boundary:jointLateralConstraint
     rel boundary:pairedSupport
     rel boundary:pairTransform
     double boundary:current (
@@ -844,6 +846,7 @@ class "CouplingAPI" (
 )
 {
     token coupling:quantity
+    double coupling:referenceTemperature (customData = { string unit = "K" })
     token coupling:direction
     token coupling:temporalMode
     rel coupling:sourceField

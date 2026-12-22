@@ -721,3 +721,19 @@ The transported scalar `age` is in seconds. It satisfies
 implicit. Use `prescribed_scalar` with value zero at inlets and `no_flux` at
 walls. Turbulent age transport uses the turbulent Schmidt number. A reader
 refuses turbulent age transport without it.
+
+## Structural joint load and thermoelastic damping
+
+A `joint_load` uses `boundary:supports` for the primary supports and
+`boundary:pairedSupport` for the secondary supports. Both sets must be
+nonempty and disjoint. The signed force acts along the line between the two
+support centroids. A positive force pulls the supports together. With
+geometric nonlinearity, the line follows the centroids. A reader refuses
+coincident centroids. The required lateral constraint flag holds relative
+motion transverse to this line when true.
+
+A `thermoelastic_damping` coupling joins one elastic and one thermal field in
+a frequency or eigenfrequency study. It requires a positive absolute
+reference temperature T0. For isotropic material the volumetric heat source
+is `Q = -T0 alpha (3 lambda + 2 mu) d(div u)/dt`, with thermal strain from the
+same temperature. A reader refuses anisotropic thermoelastic damping.

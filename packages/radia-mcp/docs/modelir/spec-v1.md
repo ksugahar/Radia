@@ -722,6 +722,22 @@ implicit. Use `prescribed_scalar` with value zero at inlets and `no_flux` at
 walls. Turbulent age transport uses the turbulent Schmidt number. A reader
 refuses turbulent age transport without it.
 
+## Structural joint load and thermoelastic damping
+
+A `joint_load` uses `boundary:supports` for the primary supports and
+`boundary:pairedSupport` for the secondary supports. Both sets must be
+nonempty and disjoint. The signed force acts along the line between the two
+support centroids. A positive force pulls the supports together. With
+geometric nonlinearity, the line follows the centroids. A reader refuses
+coincident centroids. The required lateral constraint flag holds relative
+motion transverse to this line when true.
+
+A `thermoelastic_damping` coupling joins one elastic and one thermal field in
+a frequency or eigenfrequency study. It requires a positive absolute
+reference temperature T0. For isotropic material the volumetric heat source
+is `Q = -T0 alpha (3 lambda + 2 mu) d(div u)/dt`, with thermal strain from the
+same temperature. A reader refuses anisotropic thermoelastic damping.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -990,7 +1006,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:ownerBodies` | relationship | — | Optional | — | — | Resolved geometry body prims that own this condition or its selected supports. |
 | `boundary:portNumber` | int | — | Optional | — | — | Port number |
 | `boundary:portType` | token | — | Optional | — | — | Port type |
-| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `floating_temperature`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_scalar`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge`, `point_load` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
+| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `floating_temperature`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_scalar`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge`, `point_load`, `joint_load` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
 | `boundary:asymptoticOrder` | int | — | Required only for asymptotic_open | — | — | First-order electrostatic asymptotic open boundary. The order must be 1. |
 | `boundary:asymptoticOrigin` | double3 | m | Required only for asymptotic_open | — | — | Expansion origin in the model coordinates of the support faces. |
 | `boundary:passiveScalarFlux` | double | — | Optional | — | — | Outward scalar flux in the scalar unit times m/s. Positive values leave the field region. |
@@ -1014,6 +1030,8 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:radiationAmbientTemperature` | double | K | Optional | — | — | Far-field radiation temperature in kelvin for a prescribed source. Independent of convection. |
 | `boundary:radiationGroup` | int | — | Optional | — | — | Exchange group for surface-to-surface radiation within the thermal field. |
 | `boundary:supports` | relationship | — | Optional | — | — | USD target paths for supports |
+| `boundary:jointForce` | double | N | Optional | — | — | Joint force |
+| `boundary:jointLateralConstraint` | bool | — | Optional | — | — | Joint lateral constraint |
 | `boundary:pairedSupport` | relationship | — | Optional | — | — | USD target paths for paired Support |
 | `boundary:pairTransform` | relationship | — | Optional | — | — | USD target paths for pair Transform |
 | `boundary:current` | double | A | Optional | — | — | Electric current entering the field region through the supports. Positive values flow inward, opposite to the outward-positive boundary fluxes. |
@@ -1071,6 +1089,7 @@ above and reads the typed OpenBoundaryAPI block.
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
 | `coupling:quantity` | token | — | Optional | — | — | Quantity |
+| `coupling:referenceTemperature` | double | K | Optional | — | — | Reference temperature |
 | `coupling:direction` | token | — | Optional | — | — | Direction |
 | `coupling:temporalMode` | token | — | Optional | — | — | Temporal mode |
 | `coupling:sourceField` | relationship | — | Optional | — | — | USD target paths for source Field |
