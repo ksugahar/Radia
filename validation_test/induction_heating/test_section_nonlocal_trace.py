@@ -22,6 +22,14 @@ def test_static_trace_against_rectangular_solid_angle():
         return opposite_edges[..., 1]
 
     blocks = IntegrateRT0TracePairs(target, source, signs, signs, order=24)
+    from radia.bem.near_trace import _AssembleNearBlocks
+
+    panel_indices = np.arange(len(target), dtype=np.intp)
+    native_blocks = _AssembleNearBlocks(
+        np.concatenate((target, source)), np.concatenate((signs, signs)),
+        panel_indices, panel_indices + len(target), 24, len(target), None,
+    )
+    np.testing.assert_allclose(native_blocks, blocks, rtol=1e-12, atol=1e-17)
     observed = np.einsum("pi,pij,pj->", axial_flux(target), blocks, axial_flux(source))
     nodes, weights = np.polynomial.legendre.leggauss(100)
     x, y = np.meshgrid(nodes*.0025, nodes*.005, indexing="ij")
