@@ -1984,6 +1984,27 @@ void RadHACApKChargeGram::PhiInnerHOCurvedHostVec(
     const double* gw = m_gw.data();
     const int nq = (int)m_gl.size();
 
+    const bool cell = kind == 0;
+    const int dimensions = cell ? 3 : 2;
+    const bool quadratic = std::all_of(charges.begin(), charges.end(), [&](int charge) {
+        const int* e = &m_expo[3*static_cast<size_t>(charge)];
+        return std::all_of(e, e + dimensions, [](int power) { return power >= 0 && power <= 2; });
+    });
+    auto accumulate = [&](double x, double y, double z, double weight) {
+        const double px[] = {1.0, x, x*x};
+        const double py[] = {1.0, y, y*y};
+        const double pz[] = {1.0, z, z*z};
+        for (size_t local = 0; local < charges.size(); ++local) {
+            const int* e = &m_expo[3*static_cast<size_t>(charges[local])];
+            const double xy = quadratic ? weight*px[e[0]]*py[e[1]]
+                                        : weight*rad_ipow(x, e[0])*rad_ipow(y, e[1]);
+            if (cell)
+                values[local] += xy*(quadratic ? pz[e[2]] : rad_ipow(z, e[2]));
+            else
+                values[local] += xy;
+        }
+    };
+
     if (kind == 0) {
         const double (*nodes)[3] = (const double(*)[3])&m_cellNodes[(size_t)host*30];
         double xi0[3];
@@ -2022,11 +2043,7 @@ void RadHACApKChargeGram::PhiInnerHOCurvedHostVec(
                             const double r = std::sqrt(dx*dx + dy*dy + dz*dz);
                             if (r < 1e-300) continue;
                             const double common = (gw[a]*gw[b]*gw[c]/3.0)*(u*u*v*D)*measure/r;
-                            for (size_t local = 0; local < charges.size(); ++local) {
-                                const int* e = &m_expo[(size_t)3*charges[local]];
-                                values[local] += common * rad_ipow(z[0], e[0]) * rad_ipow(z[1], e[1])
-                                                        * rad_ipow(z[2], e[2]);
-                            }
+                            accumulate(z[0], z[1], z[2], common);
                         }
                     }
                 }
@@ -2060,10 +2077,7 @@ void RadHACApKChargeGram::PhiInnerHOCurvedHostVec(
                 const double r = std::sqrt(dx*dx + dy*dy + dz*dz);
                 if (r < 1e-300) continue;
                 const double common = gw[a]*gw[b]*(u*sgn2)*measure/r;
-                for (size_t local = 0; local < charges.size(); ++local) {
-                    const int* e = &m_expo[(size_t)3*charges[local]];
-                    values[local] += common * rad_ipow(xi, e[0]) * rad_ipow(eta, e[1]);
-                }
+                accumulate(xi, eta, 0.0, common);
             }
         }
     }
