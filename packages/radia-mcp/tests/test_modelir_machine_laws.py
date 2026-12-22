@@ -316,6 +316,7 @@ def test_mesh_cells_roundtrip(mesh_cells):
     assert validate_region_extent(reopened.GetPrimAtPath(region.GetPath())) is None
 
 
+@pytest.mark.parametrize("route", ["direct", "supports"])
 @pytest.mark.parametrize("name, value, error", [
     ("meshAsset", None, "together"), ("meshSha256", None, "together"),
     ("meshSha256", "A" * 64, "lower-case"), ("meshSha256", "a" * 63, "64"),
@@ -326,9 +327,16 @@ def test_mesh_cells_roundtrip(mesh_cells):
     ("elementIndices", [], "non-empty"), ("elementIndices", [2, 2], "distinct"),
     ("elementIndices", [-1], "nonnegative"),
 ])
-def test_invalid_mesh_cell_binding(mesh_cells, name, value, error):
-    stage, region = mesh_cells
-    attr = region.GetAttribute("geometry:" + name)
+def test_invalid_mesh_cell_binding(request, route, name, value, error):
+    """Guards: each binding route requires a complete, valid selection.
+    Assumes: the fixtures start with valid synthetic HDF5 selections.
+    """
+    if route == "direct":
+        stage, binding = request.getfixturevalue("mesh_cells")
+    else:
+        stage, _, supports = request.getfixturevalue("mesh_cell_supports")
+        binding = supports[0]
+    attr = binding.GetAttribute("geometry:" + name)
     assert attr.Clear() if value is None else attr.Set(value)
     with pytest.raises(ValueError, match=error):
         validate_laws(stage)
@@ -381,10 +389,76 @@ def test_mesh_cell_formats_with_file_order(mesh_cells, mesh_format):
         validate_laws(stage)
 
 
-def test_mesh_cells_require_same_prim_binding(machine):
+def test_mesh_cells_require_one_binding_route(machine):
     stage, make = machine
     make("Gap", "Region", region_generatedShape="mesh_cells")
     with pytest.raises(ValueError, match="GeometryBindingAPI"):
+        validate_laws(stage)
+
+
+@pytest.fixture
+def mesh_cell_supports(mesh_cells):
+    stage, region = mesh_cells
+    supports = []
+    for kind in ("tet4", "prism6"):
+        support = stage.DefinePrim("/Model/" + kind)
+        support.AddAppliedSchema("GeometryBindingAPI")
+        for attr in region.GetAuthoredAttributes():
+            if attr.GetName().startswith("geometry:"):
+                support.GetAttribute(attr.GetName()).Set(attr.Get())
+        support.GetAttribute("geometry:elementKind").Set(kind)
+        support.GetAttribute("geometry:meshElementDataset").Set("/mesh/" + kind)
+        supports.append(support)
+    for attr in region.GetAuthoredAttributes():
+        if attr.GetName().startswith("geometry:"):
+            region.RemoveProperty(attr.GetName())
+    region.RemoveAppliedSchema("GeometryBindingAPI")
+    region.GetRelationship("region:supports").SetTargets([prim.GetPath() for prim in supports])
+    return stage, region, supports
+
+
+@pytest.mark.parametrize("count", [1, 2])
+def test_mesh_cells_support_union(mesh_cell_supports, count):
+    """Guards: one support or a mixed-element union defines a mesh-cell region.
+    Assumes: each support selects synthetic HDF5 cells sharing node coordinates.
+    """
+    from radia_mcp.modelir.exterior import validate_region_extent
+
+    stage, region, supports = mesh_cell_supports
+    region.GetRelationship("region:supports").SetTargets([prim.GetPath() for prim in supports[:count]])
+    require_known_names(stage)
+    validate_laws(stage)
+    assert validate_region_extent(region) is None
+
+
+@pytest.mark.parametrize("change, error", [
+    ("both", "exactly one"), ("unresolved", "does not resolve"),
+    ("no_api", "GeometryBindingAPI"), ("meshAsset", "share meshAsset"),
+    ("meshSha256", "share meshAsset"), ("meshFormat", "share meshAsset"),
+    ("meshNodeDataset", "share meshAsset"), ("elementKind", "distinct.*elementKind"),
+])
+def test_invalid_mesh_cell_union(mesh_cell_supports, change, error):
+    """Guards: support unions require one binding route and disjoint cells in one mesh.
+    Assumes: the original pair uses distinct kinds and separate element datasets.
+    """
+    stage, region, (first, second) = mesh_cell_supports
+    if change == "both":
+        region.AddAppliedSchema("GeometryBindingAPI")
+    elif change == "unresolved":
+        stage.RemovePrim(second.GetPath())
+    elif change == "no_api":
+        second.RemoveAppliedSchema("GeometryBindingAPI")
+    else:
+        value = {
+            "meshAsset": Sdf.AssetPath("other.mesh"), "meshSha256": "b" * 64,
+            "meshFormat": "msh", "meshNodeDataset": "/other/nodes",
+            "elementKind": first.GetAttribute("geometry:elementKind").Get(),
+        }[change]
+        second.GetAttribute("geometry:" + change).Set(value)
+        if change == "meshFormat":
+            for name in ("meshElementDataset", "meshNodeDataset"):
+                second.GetAttribute("geometry:" + name).Clear()
+    with pytest.raises(ValueError, match=error):
         validate_laws(stage)
 
 

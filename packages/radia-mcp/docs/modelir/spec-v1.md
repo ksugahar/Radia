@@ -710,7 +710,13 @@ positions and radius give the full uncut geometry. Centre, box bounds and
 scale-rule inputs are forbidden.
 
 For `mesh_cells`, the cell selection defines the entire region.
-Its geometry binding identifies the mesh artifact with the SHA-256 of the
+Use either `GeometryBindingAPI` on the region or `region:supports` targeting
+one or more prims with complete geometry bindings. The latter form takes the
+union of the selections. All targets share the mesh asset, SHA-256, format
+and, for HDF5, node dataset. Element datasets may differ. Each element kind
+and index pair occurs at most once across the targets.
+
+Each geometry binding identifies the mesh artifact with the SHA-256 of the
 file bytes and selects cells by element kind and distinct zero-based positions
 in the file's element list for that kind. `geometry:meshFormat` fixes that
 list: `netgen_vol` and `msh` count the elements of the kind in file order,

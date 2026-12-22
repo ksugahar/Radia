@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- ModelIR mesh-cell regions can combine selections from multiple mesh bindings.
+
 - Specify harmonic material loss factors and prescribed-current electrodes.
 
 - Define frequency-dependent total core-loss tables.

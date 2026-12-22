@@ -191,10 +191,9 @@ def validate_mesh_binding(prim):
             _reject(f"{name} requires geometry:meshFormat hdf5")
 
 
-def validate_mesh_cell_region(prim):
-    """Validate mesh-cell membership and disjoint outer boundary sets."""
-    if "GeometryBindingAPI" not in prim.GetAppliedSchemas():
-        _reject("mesh_cells requires GeometryBindingAPI on the region")
+def _mesh_cell_selection(prim):
+    if not prim.HasAPI("GeometryBindingAPI"):
+        _reject("mesh_cells support requires GeometryBindingAPI")
     validate_mesh_binding(prim)
     if not _authored(prim, "geometry:meshAsset") or not _value(prim, "geometry:elementKind"):
         _reject("mesh_cells requires a mesh artifact and geometry:elementKind")
@@ -203,6 +202,35 @@ def validate_mesh_cell_region(prim):
     indices = _value(prim, "geometry:elementIndices")
     if not indices or min(indices) < 0 or len(set(indices)) != len(indices):
         _reject("geometry:elementIndices must be non-empty, distinct and nonnegative")
+    identity = tuple(_value(prim, "geometry:" + name) for name in
+                     ("meshAsset", "meshSha256", "meshFormat", "meshNodeDataset"))
+    kind = _value(prim, "geometry:elementKind")
+    return identity, {(kind, index) for index in indices}
+
+
+def validate_mesh_cell_region(prim):
+    """Validate mesh-cell membership and disjoint outer boundary sets."""
+    rel = _relationship(prim, "region:supports")
+    paths = rel.GetForwardedTargets() if rel else []
+    direct = prim.HasAPI("GeometryBindingAPI")
+    if direct == bool(paths):
+        _reject("mesh_cells requires exactly one of GeometryBindingAPI on the region or region:supports")
+    if direct:
+        _mesh_cell_selection(prim)
+    else:
+        identity = None
+        cells = set()
+        for path in paths:
+            support = _target(prim, path)
+            if not support:
+                _reject(f"mesh_cells region:supports target {path} does not resolve")
+            mesh, selection = _mesh_cell_selection(support)
+            if identity is not None and mesh != identity:
+                _reject("mesh_cells supports must share meshAsset, meshSha256, meshFormat and meshNodeDataset")
+            if cells.intersection(selection):
+                _reject("mesh_cells supports must select distinct (elementKind, index) pairs")
+            identity = mesh
+            cells.update(selection)
     forbidden = tuple("region:generated" + suffix for suffix in
                       ("Scale", "BackScale", "Radius", "Bounds", "Center", "Axis", "Reference"))
     for prop in prim.GetAuthoredProperties():
