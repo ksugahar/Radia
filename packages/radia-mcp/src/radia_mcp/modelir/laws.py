@@ -478,10 +478,17 @@ def validate_boundary_laws(stage):
             if relationship and relationship.HasAuthoredTargets():
                 _fail(prim, "boundary:supports", "default pressure must omit supports")
         else:
-            faces = [stage.GetPrimAtPath(path) if path.IsPrimPath() else None for path in supports]
-            if not faces or any(not face or _value(face, "support:kind") not in (None, "face")
-                                or _value(face, "support:dimension") not in (None, 2) for face in faces):
-                _fail(prim, "boundary:supports", "requires existing support faces")
+            support_kind, dimension = "face", 2
+            if (kind == "prescribed_acoustic_pressure"
+                    and _value(_model_space(prim), "space:kind") in ("planar", "axisymmetric")):
+                support_kind, dimension = "edge", 1
+            targets = [stage.GetPrimAtPath(path) if path.IsPrimPath() else None for path in supports]
+            if not targets or any(
+                not target or _value(target, "support:kind") not in (None, support_kind)
+                or _value(target, "support:dimension") not in (None, dimension)
+                for target in targets
+            ):
+                _fail(prim, "boundary:supports", f"requires existing support {support_kind}s")
         if kind == "prescribed_acoustic_pressure":
             _attribute_number(prim, pressure[0], nonnegative=True)
             _attribute_number(prim, pressure[1])

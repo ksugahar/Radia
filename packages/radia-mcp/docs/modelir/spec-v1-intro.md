@@ -400,6 +400,10 @@ A layer of thickness t and conductivity k has areal resistance t/k.
 ## Acoustic boundaries and electrode kinetics
 
 Prescribed acoustic pressure is total, compression-positive pressure.
+Explicit supports are faces (dimension 2) in three-dimensional space and
+edges (dimension 1) in planar and axisymmetric spaces. With no authored
+`space:kind`, explicit supports follow the face rule. Support kind and
+dimension may be omitted.
 The physical waveform is P_peak cos(ωt + phase), independent of the solver
 phasor time convention. Author peak or RMS amplitude convention on every
 frequency study using that acoustic field, and convert RMS to peak for the

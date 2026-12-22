@@ -308,3 +308,52 @@ def test_electrode_cannot_be_default(stage):
     field.GetRelationship("field:defaultBoundaryCondition").SetTargets(["/Model/Electrode"])
     with pytest.raises(ValueError, match="boundary:kind"):
         validate_laws(stage)
+
+
+@pytest.mark.parametrize("space_kind, kind, dimension", [
+    ("three_dimensional", "face", 2), ("planar", "edge", 1),
+    ("axisymmetric", "edge", 1), (None, "face", 2),
+])
+def test_pressure_support_dimension(stage, space_kind, kind, dimension):
+    """Guards: explicit acoustic pressure selects the boundary dimension of its space.
+    Assumes: the synthetic frequency study and pressure values are valid.
+    """
+    model = stage.GetDefaultPrim()
+    model.AddAppliedSchema("ModelSpaceAPI")
+    if space_kind is not None:
+        assert model.GetAttribute("space:kind").Set(space_kind)
+    support = stage.GetPrimAtPath("/Model/Other")
+    pressure = stage.GetPrimAtPath("/Model/Pressure")
+    pressure.GetRelationship("boundary:supports").SetTargets([support.GetPath()])
+    kind_attr = support.GetAttribute("support:kind")
+    dimension_attr = support.GetAttribute("support:dimension")
+    validate_laws(stage)
+    assert kind_attr.Set(kind)
+    validate_laws(stage)
+    assert dimension_attr.Set(dimension)
+    validate_laws(stage)
+
+    assert kind_attr.Set("edge" if kind == "face" else "face")
+    with pytest.raises(ValueError, match=f"Pressure boundary:supports.*{kind}s"):
+        validate_laws(stage)
+    assert kind_attr.Clear()
+    validate_laws(stage)
+    assert dimension_attr.Set(3 - dimension)
+    with pytest.raises(ValueError, match=f"Pressure boundary:supports.*{kind}s"):
+        validate_laws(stage)
+
+
+def test_electrode_kinetics_rejects_edge_support(stage):
+    """Guards: electrode kinetics keeps face supports in planar space.
+    Assumes: pressure has its own valid support with omitted kind and dimension.
+    """
+    model = stage.GetDefaultPrim()
+    model.AddAppliedSchema("ModelSpaceAPI")
+    assert model.GetAttribute("space:kind").Set("planar")
+    support = stage.GetPrimAtPath("/Model/Other")
+    electrode = stage.GetPrimAtPath("/Model/Electrode")
+    electrode.GetRelationship("boundary:supports").SetTargets([support.GetPath()])
+    assert support.GetAttribute("support:kind").Set("edge")
+    assert support.GetAttribute("support:dimension").Set(1)
+    with pytest.raises(ValueError, match="Electrode boundary:supports.*faces"):
+        validate_laws(stage)

@@ -7,7 +7,7 @@ crystallized as its own package.
 
 ## [Unreleased]
 
-- ModelIR mesh-cell regions can combine selections from multiple mesh bindings.
+- ModelIR mesh-cell regions can combine selections from multiple mesh bindings, and planar and axisymmetric acoustic pressure can use edge supports.
 
 - Specify harmonic material loss factors and prescribed-current electrodes.
 
