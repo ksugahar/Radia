@@ -220,6 +220,7 @@ class "PermanentMagnetAPI"
 class "DielectricAPI"
 {
     double dielectric:lossTangent (
+        doc = "From 1.1.0, a nonnegative constant tan delta in frequency and eigenfrequency studies. Scale all permittivity components (at constant strain for piezoelectricity) by 1 - i tan delta for exp(+i omega t) and conjugate for exp(-i omega t). Transient use is unspecified."
         customData = {
             string unit = "1"
         }
@@ -284,7 +285,7 @@ class "ElasticMaterialAPI"
         }
     )
     double elastic:lossFactor (
-        doc = "Isotropic structural loss factor eta, zero or positive, for harmonic analysis. The complex stiffness is C * (1 + i * eta) with the time dependence exp(+i omega t), and every stiffness component uses the same factor. Version 1 does not define its use in transient or eigenfrequency analysis."
+        doc = "Nonnegative constant structural loss factor eta. From 1.1.0, all stiffness components use C * (1 + i * eta) in frequency and eigenfrequency studies for exp(+i omega t), conjugated for exp(-i omega t). Transient use is unspecified."
         customData = {
             string unit = "1"
         }
@@ -677,7 +678,7 @@ class "BoundaryConditionAPI"
     rel boundary:pairedSupport
     rel boundary:pairTransform
     double boundary:current (
-        doc = "Electric current entering the field region through the supports. Positive values flow inward, opposite to the outward-positive boundary fluxes."
+        doc = "Total current entering the field region through the supports. For prescribed_current on an electric currents field the entire support is one unknown equipotential and another condition must fix the potential level. The solution determines the current density."
         customData = {
             string unit = "A"
         }

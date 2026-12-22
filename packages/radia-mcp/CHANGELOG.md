@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Specify harmonic material loss factors and prescribed-current electrodes.
+
 - Define frequency-dependent total core-loss tables.
 
 - Define acoustic impedance on elastic and piezoelectric surfaces.

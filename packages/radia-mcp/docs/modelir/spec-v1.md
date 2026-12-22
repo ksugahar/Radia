@@ -1328,6 +1328,31 @@ hysteresis losses together. It excludes separate `hysteresis`,
 `conduction` or `dielectric`, those contributions come only from other
 materials.
 
+
+### Material loss factors
+
+From 1.1.0, `elastic:lossFactor` is a constant nonnegative η in frequency
+and eigenfrequency studies. Multiply the stiffness tensor C by (1 + iη).
+`dielectric:lossTangent` is a constant nonnegative tan δ in those studies.
+Multiply the entire permittivity tensor by (1 − i tan δ), using the
+constant-strain permittivity of a piezoelectric material. Piezoelectric
+coupling and mass density remain real.
+
+These factors use exp(+iωt). Conjugate them under exp(−iωt). Eigenfrequencies
+are complex with loss, and a positive imaginary part under exp(+iωt) gives
+decay. Transient use is unspecified, so a reader refuses it.
+
+### Prescribed current electrode
+
+For `prescribed_current` on an electric currents field, the whole support
+of a record is one equipotential at an unknown value. `boundary:current`
+is the total current entering the field region through that support.
+The solution determines the current density, which can vary over the
+support. At least one other condition must fix the potential level.
+A reader refuses the problem without that condition. A uniform current
+density condition requires separate vocabulary. The current distribution
+for other field physics is unspecified here.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -1459,7 +1484,7 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
-| `dielectric:lossTangent` | double | 1 | Optional | — | — | Loss tangent |
+| `dielectric:lossTangent` | double | 1 | Optional | — | — | From 1.1.0, a nonnegative constant tan delta in frequency and eigenfrequency studies. Scale all permittivity components (at constant strain for piezoelectricity) by 1 - i tan delta for exp(+i omega t) and conjugate for exp(-i omega t). Transient use is unspecified. |
 
 ### CoreLossTableAPI
 
@@ -1494,7 +1519,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `elastic:poissonRatio` | double | 1 | Optional | — | — | Poisson ratio |
 | `elastic:massProportionalDamping` | double | 1/s | Optional | — | — | Mass proportional damping |
 | `elastic:stiffnessProportionalDamping` | double | s | Optional | — | — | Stiffness proportional damping |
-| `elastic:lossFactor` | double | 1 | Optional | — | — | Isotropic structural loss factor eta, zero or positive, for harmonic analysis. The complex stiffness is C * (1 + i * eta) with the time dependence exp(+i omega t), and every stiffness component uses the same factor. Version 1 does not define its use in transient or eigenfrequency analysis. |
+| `elastic:lossFactor` | double | 1 | Optional | — | — | Nonnegative constant structural loss factor eta. From 1.1.0, all stiffness components use C * (1 + i * eta) in frequency and eigenfrequency studies for exp(+i omega t), conjugated for exp(-i omega t). Transient use is unspecified. |
 
 ### PiezoelectricAPI
 
@@ -1685,7 +1710,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:periodicFactorImaginary` | double | — | Optional | — | — | Periodic factor imaginary |
 | `boundary:pairedSupport` | relationship | — | Optional | — | — | USD target paths for paired Support |
 | `boundary:pairTransform` | relationship | — | Optional | — | — | USD target paths for pair Transform |
-| `boundary:current` | double | A | Optional | — | — | Electric current entering the field region through the supports. Positive values flow inward, opposite to the outward-positive boundary fluxes. |
+| `boundary:current` | double | A | Optional | — | — | Total current entering the field region through the supports. For prescribed_current on an electric currents field the entire support is one unknown equipotential and another condition must fix the potential level. The solution determines the current density. |
 | `boundary:potentialTimeTable` | double2[] | — | Optional | — | — | Strictly increasing time in seconds and signed electric potential in volts relative to the model electrical reference. |
 | `boundary:electricPotential` | double | V | Optional | — | — | Electric potential |
 | `boundary:displacement` | double3 | m | Optional | — | — | Displacement |

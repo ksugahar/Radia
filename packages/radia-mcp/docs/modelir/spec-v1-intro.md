@@ -1327,3 +1327,28 @@ hysteresis losses together. It excludes separate `hysteresis`,
 `lamination_eddy` and `excess` components. When the coupling also lists
 `conduction` or `dielectric`, those contributions come only from other
 materials.
+
+
+### Material loss factors
+
+From 1.1.0, `elastic:lossFactor` is a constant nonnegative η in frequency
+and eigenfrequency studies. Multiply the stiffness tensor C by (1 + iη).
+`dielectric:lossTangent` is a constant nonnegative tan δ in those studies.
+Multiply the entire permittivity tensor by (1 − i tan δ), using the
+constant-strain permittivity of a piezoelectric material. Piezoelectric
+coupling and mass density remain real.
+
+These factors use exp(+iωt). Conjugate them under exp(−iωt). Eigenfrequencies
+are complex with loss, and a positive imaginary part under exp(+iωt) gives
+decay. Transient use is unspecified, so a reader refuses it.
+
+### Prescribed current electrode
+
+For `prescribed_current` on an electric currents field, the whole support
+of a record is one equipotential at an unknown value. `boundary:current`
+is the total current entering the field region through that support.
+The solution determines the current density, which can vary over the
+support. At least one other condition must fix the potential level.
+A reader refuses the problem without that condition. A uniform current
+density condition requires separate vocabulary. The current distribution
+for other field physics is unspecified here.
