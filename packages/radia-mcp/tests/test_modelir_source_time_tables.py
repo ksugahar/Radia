@@ -5,6 +5,8 @@ Assumes: hand-evaluated linear interpolation and right-continuous step values.
 from dataclasses import replace
 
 import pytest
+
+pytest.importorskip("pxr")
 from pxr import Sdf, Usd
 
 from radia_mcp.modelir import ModelIR, PropertyTable, Source, Study
@@ -110,3 +112,34 @@ def test_typed_10_khz_pulse(tmp_path):
     source.GetRelationship("source:timeFunction").SetTargets([envelope.GetPath()])
     with pytest.raises(ValueError, match="incompatible"):
         validate_laws(stage)
+    source.GetRelationship("source:timeFunction").ClearTargets(True)
+    envelope.GetAttribute("function:multipliers").Set([1, -1])
+    with pytest.raises(ValueError, match="nonnegative"):
+        validate_laws(stage)
+    envelope.GetAttribute("function:multipliers").Set([1, 0])
+    envelope.GetAttribute("function:abscissa").Set("load_stage")
+    with pytest.raises(ValueError, match="time table|load_stage"):
+        validate_laws(stage)
+    envelope.GetAttribute("function:abscissa").Set("time")
+    source.GetRelationship("source:amplitudeEnvelope").SetTargets([field.GetPath()])
+    with pytest.raises(ValueError, match="time table"):
+        validate_laws(stage)
+    root.GetAttribute("model:irVersion").Set("1.0.0")
+    validate_laws(stage)
+    root.RemoveProperty("model:irVersion")
+    with pytest.raises(ValueError, match="time table"):
+        validate_laws(stage)
+
+
+def test_versionless_record_checks_source_context(tmp_path):
+    path = tmp_path / "source.usda"
+    write_model(path, ModelIR("source", sources=[Source("coil", "coil", "domain", time_multiplier=table())],
+                              study=Study("transient")))
+    stage = Usd.Stage.Open(str(path))
+    root = stage.GetDefaultPrim()
+    root.RemoveProperty("model:irVersion")
+    study = root.GetAttribute("model:record:study")
+    study.Set(study.Get().replace("transient", "stationary"))
+    stage.GetRootLayer().Save()
+    with pytest.raises(ValueError, match="transient study"):
+        read_model(path)

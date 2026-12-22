@@ -11,7 +11,7 @@ from importlib.metadata import version
 from pathlib import Path
 from time import perf_counter
 
-from .usd_io import read_model
+from .usd_io import _read_model_with_stage
 
 RESULT_SCHEMA = "radia-mcp.modelir-result.v1"
 RELATIVE_LIMIT = 1e-6
@@ -198,7 +198,24 @@ def _solve_modelir(path, out_path, handles):
     if out_path is not None and Path(out_path).resolve() == path.resolve():
         raise ValueError("Result path must differ from the ModelIR path")
     input_bytes = path.read_bytes()
-    model = read_model(path)
+    model, stage = _read_model_with_stage(path)
+    unsupported = {
+        name for name in ("time_multiplier", "amplitude_envelope")
+        if any(getattr(source, name) is not None for source in model.sources)
+    }
+    if any(boundary.kind == "surface_radiation" for boundary in model.boundary_conditions):
+        unsupported.add("surface_radiation")
+    for prim in stage.Traverse():
+        for name, feature in (("source:timeFunction", "time_multiplier"),
+                              ("source:amplitudeEnvelope", "amplitude_envelope")):
+            relationship = prim.GetRelationship(name)
+            if relationship and relationship.HasAuthoredTargets():
+                unsupported.add(feature)
+        kind = prim.GetAttribute("boundary:kind")
+        if kind and kind.Get() == "surface_radiation":
+            unsupported.add("surface_radiation")
+    if unsupported:
+        raise ValueError(f"This solver does not support ModelIR features: {', '.join(sorted(unsupported))}")
     if any(source.phase_rad for source in model.sources):
         raise ValueError("This solver does not support nonzero phase_rad")
     if path.read_bytes() != input_bytes:

@@ -933,3 +933,6 @@ The Python record requires surface_emissivity in [0, 1] and positive
 radiation_ambient_temperature in kelvin. Use one record per law. To apply
 convection and radiation on the same boundary, use two records with the
 same boundary name and add their outward fluxes.
+
+The ModelIR solve entry refuses source time multipliers, harmonic amplitude
+envelopes and surface radiation before selecting a route.

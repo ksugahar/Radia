@@ -65,7 +65,12 @@ def _stage_version(stage, *, optional=False):
 
 def read_model(path):
     """Read a ModelIR record authored by write_model."""
-    from . import ModelIR
+    model, _ = _read_model_with_stage(path)
+    return model
+
+
+def _read_model_with_stage(path):
+    from . import IR_VERSION, ModelIR
     from .names import require_known_names
 
     layer = Sdf.Layer.OpenAsAnonymous(str(path))
@@ -73,6 +78,10 @@ def read_model(path):
         raise ValueError("Could not open ModelIR layer")
     stage = Usd.Stage.Open(layer)
     prim = stage.GetDefaultPrim()
+    if (prim and not prim.GetAttribute("model:irVersion")
+            and any(attr.GetName().startswith("model:record:") for attr in prim.GetAuthoredAttributes())):
+        with Usd.EditContext(stage, stage.GetSessionLayer()):
+            prim.CreateAttribute("model:irVersion", Sdf.ValueTypeNames.String).Set(IR_VERSION)
     require_known_names(stage, require_version=True)
     record = {"name": prim.GetAttribute("model:name").Get()}
     for field in fields(ModelIR):
@@ -87,7 +96,7 @@ def read_model(path):
             boundary.validate_surface_radiation()
     model._validate_phasors(require_amplitude=modern)
     model.open_boundary = _read_open_boundary(stage)
-    return model
+    return model, stage
 
 
 def write_observations(path, observations):

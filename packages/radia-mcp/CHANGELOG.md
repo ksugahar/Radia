@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Refuse unsupported source time laws and surface radiation before selecting a ModelIR solver route.
+
 - Describe scalar surface radiation in Python ModelIR records.
 
 - Describe stepwise time tables and harmonic source amplitude envelopes.

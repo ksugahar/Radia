@@ -71,3 +71,32 @@ def test_nonlinear_bh_reports_missing_picard_diagnostics(tmp_path, monkeypatch):
     assert message.startswith("radia:environment:unavailable ")
     assert "Picard diagnostics" in message
     assert "after 5.6.0" in message
+
+
+@pytest.mark.parametrize("feature", ["time_multiplier", "amplitude_envelope", "surface_radiation"])
+def test_route_refuses_unsupported_record_features(tmp_path, feature):
+    """Guards: the common solver entry refuses features even on unused entities.
+    Assumes: an otherwise valid filament input with a region outside its route.
+    """
+    pytest.importorskip("pxr")
+    from radia_mcp.modelir import BoundaryCondition, ModelIR, PropertyTable, Source, Study
+    from radia_mcp.modelir.solve import _solve_modelir
+    from radia_mcp.modelir.usd_io import write_model
+
+    coil = Source("coil", "coil", "air", current=2, geometry={
+        "kind": "filaments", "paths": [[[-0.1, 0.1, 0], [0.1, 0.1, 0]]],
+    })
+    model = ModelIR("filament", sources=[coil])
+    if feature == "surface_radiation":
+        model.boundary_conditions.append(BoundaryCondition(
+            "unused", feature, surface_emissivity=.4, radiation_ambient_temperature=293.15,
+        ))
+    else:
+        table = PropertyTable("time", "multiplier", [[0, 1], [20, 0]], "previous")
+        model.sources.append(Source("unused", "heat_source", "other", **{feature: table}))
+        model.study = (Study("frequency", frequency=10_000, phasor_amplitude="peak")
+                       if feature == "amplitude_envelope" else Study("transient"))
+    path = tmp_path / "case.usda"
+    write_model(path, model)
+    with pytest.raises(ValueError, match=feature):
+        _solve_modelir(path, None, None)

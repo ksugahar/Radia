@@ -360,5 +360,7 @@ def validate_machine_laws(stage):
             _validate_amplitude_envelope(stage, prim, studies)
         if "TimeFunctionAPI" in schemas:
             _validate_time_function(prim, allow_empty=version is None)
+        elif _value(prim, "function:interpolation") == "previous":
+            _fail(prim, "function:interpolation", "previous requires TimeFunctionAPI")
         if _value(prim, "coil:phase") is not None and _targets(prim, "source:timeFunction"):
             _fail(prim, "coil:phase", "harmonic phase cannot be combined with a time function")
