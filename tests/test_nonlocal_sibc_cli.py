@@ -8,7 +8,7 @@ import json
 import numpy as np
 import pytest
 
-from radia.bem.nonlocal_sibc import main
+from radia.panels.calc_nonlocal_sibc import main
 from radia.bem.swept_surface import WriteSweptSurface
 
 
