@@ -1028,6 +1028,9 @@ in T. Its linear segments give piecewise constant slopes. The derivative at
 a row is undefined and the reader uses the segment above it. When looking
 up B at repeated row values, use the segment above the last equal B row.
 At the upper endpoint no segment is available above the row.
+Look up the magnitude of the operating H or B vector, so a curve starting at
+zero serves both signs of the bias. A reader refuses magnitudes outside the
+rows.
 
 A coil in a frequency study of its field may have a plain DC
 `coil:biasCurrent` in A per turn, multiplied by the same `coil:turnCount`
