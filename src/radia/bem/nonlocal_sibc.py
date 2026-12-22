@@ -54,6 +54,13 @@ def SolveSectionBoundarySystem(
     return sheet, solution[n:], magnetic_trace, relative_residual
 
 
+def _SectionTracePairing(axial_weak, physical_area, reference_area):
+    """Return the physical trace average and its metric-weighted dual test."""
+    from scipy.sparse import diags
+
+    average = diags(1 / physical_area) @ axial_weak
+    return average, (diags(reference_area) @ average).T
+
 def SolveSweptSurface(path, omega, conductivity, *, aca_eps=None, corrected_trace=False, return_source=None, progress=None, diagnostic_sink=None):
     """Solve the dense RT0 reference on a checked swept surface at one ampere."""
     from netgen.occ import OCCGeometry, WorkPlane
@@ -167,8 +174,7 @@ def SolveSweptSurface(path, omega, conductivity, *, aca_eps=None, corrected_trac
     axial_weak = aggregate @ axial
     strip_area = aggregate @ panel_area
     reference_area = np.outer(chord_lengths, edge_lengths).ravel()
-    average = diags(1 / strip_area) @ axial_weak
-    test = (diags(reference_area) @ average).T
+    average, test = _SectionTracePairing(axial_weak, strip_area, reference_area)
 
     from scipy.sparse.linalg import splu
 
