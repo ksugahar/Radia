@@ -222,14 +222,32 @@ def _validate_ideal_gas(stage, prims):
 _INFLOW_KINDS = ("prescribed_normal_inlet_speed", "fan_inlet", "inlet_outlet")
 
 
-def inlet_outlet_static_pressure(pressure, density, velocity, *, entering):
-    """Return static gauge pressure using the full velocity on inflow."""
-    return pressure - density * sum(component**2 for component in velocity) / 2 if entering else pressure
+def inlet_outlet_static_pressure(pressure, density, velocity, *, entering,
+                                 loss_coefficient=0, mean_speed=None):
+    """Return static gauge pressure at a point on an inlet-outlet boundary."""
+    if not isfinite(loss_coefficient) or loss_coefficient < 0:
+        raise ValueError("requires a finite, nonnegative loss coefficient")
+    if loss_coefficient:
+        if not entering:
+            raise ValueError("positive inflow loss requires inflow across the boundary")
+        if mean_speed is None or not isfinite(mean_speed):
+            raise ValueError("positive inflow loss requires a finite boundary mean speed")
+    if not entering:
+        return pressure
+    head = sum(component**2 for component in velocity)
+    if loss_coefficient:
+        head += loss_coefficient * mean_speed**2
+    return pressure - density * head / 2
 
 
 def _validate_inflow_state(stage, prim):
     kind = _value(prim, "boundary:kind")
     pressure = "boundary:pressure"
+    loss = "boundary:inflowLossCoefficient"
+    if _value(prim, loss) is not None:
+        if kind != "inlet_outlet":
+            _fail(prim, loss, "requires inlet_outlet")
+        _attribute_number(prim, loss, nonnegative=True)
     temperature = "boundary:inflowTemperature"
     intensity = "boundary:inletTurbulenceIntensity"
     scales = ("boundary:inletTurbulenceMixingLength", "boundary:inletTurbulentViscosityRatio")

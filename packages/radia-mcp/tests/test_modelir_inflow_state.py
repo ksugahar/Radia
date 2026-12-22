@@ -50,3 +50,43 @@ def test_inflow_record(kind, regime, intensity, length, ratio, temperature, erro
     reopened = Usd.Stage.Open(layer)
     require_known_names(reopened)
     validate_flow_laws(reopened)
+
+
+def test_inflow_loss_uses_boundary_mean_speed():
+    data = dict(loss_coefficient=4.5, mean_speed=.167)
+    assert inlet_outlet_static_pressure(0, 1.184, (.2, 0, 0), entering=True,
+                                       **data) == pytest.approx(-.097976296)
+    with pytest.raises(ValueError, match="requires inflow"):
+        inlet_outlet_static_pressure(0, 1.184, (.2, 0, 0), entering=False, **data)
+
+
+@pytest.mark.parametrize("version, kind, coefficient, error", [
+    ("1.1.0", "inlet_outlet", 4.5, None),
+    ("1.1.0", "inlet_outlet", 0., None),
+    ("1.1.0", "inlet_outlet", -1., "nonnegative"),
+    ("1.1.0", "inlet_outlet", float("inf"), "finite"),
+    ("1.1.0", "solid_wall", 1., "requires inlet_outlet"),
+    ("1.0.0", "solid_wall", 1., None),
+])
+def test_inflow_loss_record(version, kind, coefficient, error):
+    stage = Usd.Stage.CreateInMemory()
+    root = stage.DefinePrim("/Model")
+    stage.SetDefaultPrim(root)
+    root.CreateAttribute("model:irVersion", Sdf.ValueTypeNames.String).Set(version)
+    field = stage.DefinePrim("/Model/Flow")
+    field.AddAppliedSchema("FieldAPI")
+    field.GetAttribute("field:formulation").Set("fluid")
+    boundary = stage.DefinePrim("/Model/Opening")
+    boundary.AddAppliedSchema("BoundaryConditionAPI")
+    boundary.GetAttribute("boundary:kind").Set(kind)
+    boundary.GetRelationship("boundary:field").SetTargets([field.GetPath()])
+    assert boundary.GetAttribute("boundary:inflowLossCoefficient").Set(coefficient)
+    if error:
+        with pytest.raises(ValueError, match=error):
+            validate_flow_laws(stage)
+    else:
+        layer = Sdf.Layer.CreateAnonymous(".usda")
+        assert layer.ImportFromString(stage.GetRootLayer().ExportToString())
+        reopened = Usd.Stage.Open(layer)
+        require_known_names(reopened)
+        validate_flow_laws(reopened)

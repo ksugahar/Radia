@@ -451,9 +451,15 @@ requires a surface of revolution about that axis. The tangency tolerance
 is 1e-6 times the local speed.
 
 The `inlet_outlet` boundary opens a `fluid` field to still ambient fluid
-at zero relative pressure. Where fluid enters, the total pressure is zero:
-p + (1/2) rho |u|^2 = 0, with |u| the magnitude of the full velocity.
-Where fluid leaves, the static pressure is zero: p = 0. The direction is
+at zero relative pressure. The ambient gauge pressure is p0 (zero when boundary:pressure is omitted).
+On inflow, $p+\rho|V|^2/2=p_0-K\rho\bar U^2/2$, with $V$ the local full
+velocity and $\bar U$ the volume flow rate through all faces of the
+boundary record divided by their total area. Splitting an opening into
+multiple records changes the averaging domain. The optional finite
+dimensionless boundary:inflowLossCoefficient $K$ is nonnegative and
+applies only to inlet_outlet. Its default is zero. With positive loss,
+a reader refuses if fluid leaves anywhere on the record. With zero loss,
+the static pressure where fluid leaves is p0. The direction is
 decided locally from the sign of the normal velocity. Here p is the
 pressure of the field, relative to `field:referencePressure` where that
 is authored and to the reference hydrostatic pressure with buoyancy.
@@ -1386,6 +1392,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:rotationOrigin` | point3d | m | Optional | — | — | Rotation origin |
 | `boundary:rotationAngle` | double | rad | Optional | — | — | Rotation angle |
 | `boundary:rotationRadiusFixed` | bool | — | Optional | — | — | Rotation radius fixed |
+| `boundary:inflowLossCoefficient` | double | — | Optional | — | — | Inflow loss coefficient |
 | `boundary:fanPressureFlowTable` | double2[] | — | Optional | — | — | Increasing volumetric flow [m^3/s] and corresponding pressure rise [Pa]. |
 | `boundary:fanSlipFactor` | double | — | Optional | — | — | Fan slip factor |
 | `boundary:fanSpeedRPM` | double | rev/min | Optional | — | — | Fan speed rpm |
