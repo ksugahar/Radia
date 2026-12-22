@@ -32,7 +32,7 @@ _ENDPOINTS = {
     # The existing solid law checks that exactly one field is thermal.
     "thermoelastic_damping": (_ELASTIC + _THERMAL, _ELASTIC + _THERMAL),
 }
-_LOSS_COMPONENTS = ("conduction", "hysteresis", "lamination_eddy", "excess", "dielectric")
+_LOSS_COMPONENTS = ("conduction", "hysteresis", "lamination_eddy", "excess", "dielectric", "total_core_loss")
 _FORCE_QUANTITIES = ("magnetic_force", "lorentz_force", "electrostatic_force")
 _FORCE_REPRESENTATIONS = ("body_force_density", "surface_traction", "nodal_force")
 _LOSS_QUANTITIES = ("joule_heating", "electromagnetic_loss")
@@ -58,6 +58,9 @@ def _validate_options(prim, quantity, source, frequency_studies):
             _fail(prim, name, "requires nonempty, distinct components")
         if any(component not in _LOSS_COMPONENTS for component in components):
             _fail(prim, name, f"expected components from {', '.join(_LOSS_COMPONENTS)}")
+        if "total_core_loss" in components and set(components).intersection(
+                ("hysteresis", "lamination_eddy", "excess")):
+            _fail(prim, name, "total_core_loss cannot be combined with separate core-loss components")
         if list(components) == ["conduction"]:
             _fail(prim, name, "use joule_heating for conduction loss alone")
 

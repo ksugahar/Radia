@@ -23,6 +23,8 @@ import math
 from dataclasses import dataclass, field, asdict
 from typing import Any, Optional
 
+from .core_loss import CoreLossTable
+
 IR_VERSION = "1.1.0"
 
 # Formulations the IR models.  v1 was magnetostatics only; v2 adds the
@@ -169,6 +171,7 @@ class Material:
     damping: Optional[float] = None  # Legacy unqualified value.
     mass_proportional_damping: Optional[float] = None  # s^-1
     stiffness_proportional_damping: Optional[float] = None  # s
+    core_loss_table: Optional[CoreLossTable] = None
 
     def __post_init__(self):
         if self.resistivity is not None and self.conductivity != 0:
@@ -497,6 +500,8 @@ class ModelIR:
             materials=[
                 Material(**{
                     **material,
+                    "core_loss_table": (CoreLossTable(**material["core_loss_table"])
+                                        if material.get("core_loss_table") is not None else None),
                     "property_tables": [PropertyTable(**table) for table in material.get("property_tables", [])],
                     "linearized_resistivity": LinearizedResistivity(**material["linearized_resistivity"])
                     if material.get("linearized_resistivity") is not None else None,

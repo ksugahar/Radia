@@ -1294,3 +1294,36 @@ on the same pair. The partner value and each stress or flux component in
 the same axes equal F times the respective own value. The test function
 factor is 1/F. A nonzero imaginary component requires a frequency or
 eigenfrequency study and uses that study's phasor convention.
+
+
+### Total core loss tables
+
+From 1.1.0, a material can apply `CoreLossTableAPI` alongside `MaterialAPI`.
+All seven properties are required. `coreLoss:frequencies` gives one or more
+strictly increasing frequencies in Hz. `coreLoss:rowCounts` gives at least
+two rows per frequency. The `coreLoss:fluxDensities` amplitudes in T and
+`coreLoss:lossDensities` in W/m³ concatenate the curves in frequency order.
+Both arrays have length equal to the sum of row counts, and both increase
+strictly within each curve. Frequencies, amplitudes and losses in the table
+are finite and positive.
+
+Use `log_log` interpolation, `log_log_end_slope` extrapolation, and
+`total_core_loss` content. At positive amplitude B, interpolate each curve
+linearly in (ln B, ln p), then interpolate in (ln f, ln p). Outside the
+tabulated range, extend the line through the two nearest points on the
+respective axis. With one frequency a reader refuses other frequencies.
+Loss is zero at B = 0. Evaluate local loss at each integration point before
+integration. Averaging flux density over an element first gives a different
+result in general.
+
+A frequency study uses its study frequency and
+B = √(|Bₓ|² + |Bᵧ|² + |B𝓏|²) from peak phasor components, converting RMS
+components first. A stationary study has zero core loss. A transient reader
+refuses the table because the extraction of B and f from a waveform is
+unspecified.
+
+The `total_core_loss` coupling component includes eddy-current and
+hysteresis losses together. It excludes separate `hysteresis`,
+`lamination_eddy` and `excess` components. When the coupling also lists
+`conduction` or `dielectric`, those contributions come only from other
+materials.

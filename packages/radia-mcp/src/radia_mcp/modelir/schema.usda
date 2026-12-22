@@ -283,6 +283,22 @@ class "DielectricAPI" (
     )
 }
 
+class "CoreLossTableAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    double[] coreLoss:frequencies (customData = { string unit = "Hz" })
+    int[] coreLoss:rowCounts
+    double[] coreLoss:fluxDensities (customData = { string unit = "T" })
+    double[] coreLoss:lossDensities (customData = { string unit = "W/m^3" })
+    token coreLoss:interpolation (allowedTokens = ["log_log"])
+    token coreLoss:extrapolation (allowedTokens = ["log_log_end_slope"])
+    token coreLoss:content (allowedTokens = ["total_core_loss"])
+}
+
 class "HyperelasticMaterialAPI" (
     inherits = </APISchemaBase>
     customData = {
@@ -968,7 +984,7 @@ class "CouplingAPI" (
         allowedTokens = ["stationary", "instantaneous", "period_average", "harmonic", "second_harmonic"]
     )
     token[] coupling:lossComponents (
-        doc = "Distinct contributions to total electromagnetic loss, when stated."
+        doc = "Distinct contributions to electromagnetic loss, including total_core_loss for combined core loss."
     )
     token coupling:forceRepresentation (
         allowedTokens = ["body_force_density", "surface_traction", "nodal_force"]

@@ -1295,6 +1295,39 @@ the same axes equal F times the respective own value. The test function
 factor is 1/F. A nonzero imaginary component requires a frequency or
 eigenfrequency study and uses that study's phasor convention.
 
+
+### Total core loss tables
+
+From 1.1.0, a material can apply `CoreLossTableAPI` alongside `MaterialAPI`.
+All seven properties are required. `coreLoss:frequencies` gives one or more
+strictly increasing frequencies in Hz. `coreLoss:rowCounts` gives at least
+two rows per frequency. The `coreLoss:fluxDensities` amplitudes in T and
+`coreLoss:lossDensities` in W/m³ concatenate the curves in frequency order.
+Both arrays have length equal to the sum of row counts, and both increase
+strictly within each curve. Frequencies, amplitudes and losses in the table
+are finite and positive.
+
+Use `log_log` interpolation, `log_log_end_slope` extrapolation, and
+`total_core_loss` content. At positive amplitude B, interpolate each curve
+linearly in (ln B, ln p), then interpolate in (ln f, ln p). Outside the
+tabulated range, extend the line through the two nearest points on the
+respective axis. With one frequency a reader refuses other frequencies.
+Loss is zero at B = 0. Evaluate local loss at each integration point before
+integration. Averaging flux density over an element first gives a different
+result in general.
+
+A frequency study uses its study frequency and
+B = √(|Bₓ|² + |Bᵧ|² + |B𝓏|²) from peak phasor components, converting RMS
+components first. A stationary study has zero core loss. A transient reader
+refuses the table because the extraction of B and f from a waveform is
+unspecified.
+
+The `total_core_loss` coupling component includes eddy-current and
+hysteresis losses together. It excludes separate `hysteresis`,
+`lamination_eddy` and `excess` components. When the coupling also lists
+`conduction` or `dielectric`, those contributions come only from other
+materials.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -1427,6 +1460,18 @@ above and reads the typed OpenBoundaryAPI block.
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
 | `dielectric:lossTangent` | double | 1 | Optional | — | — | Loss tangent |
+
+### CoreLossTableAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `coreLoss:frequencies` | double[] | Hz | Required with CoreLossTableAPI | — | — | Frequencies |
+| `coreLoss:rowCounts` | int[] | — | Required with CoreLossTableAPI | — | — | Row counts |
+| `coreLoss:fluxDensities` | double[] | T | Required with CoreLossTableAPI | — | — | Flux densities |
+| `coreLoss:lossDensities` | double[] | W/m^3 | Required with CoreLossTableAPI | — | — | Loss densities |
+| `coreLoss:interpolation` | token | — | Required with CoreLossTableAPI | — | `log_log` | Interpolation |
+| `coreLoss:extrapolation` | token | — | Required with CoreLossTableAPI | — | `log_log_end_slope` | Extrapolation |
+| `coreLoss:content` | token | — | Required with CoreLossTableAPI | — | `total_core_loss` | Content |
 
 ### HyperelasticMaterialAPI
 
@@ -1699,7 +1744,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `coupling:referenceTemperature` | double | K | Required for thermoelastic_damping | — | — | Reference temperature |
 | `coupling:direction` | token | — | Optional | — | `one_way`, `two_way` | Direction |
 | `coupling:temporalMode` | token | — | Optional | — | `stationary`, `instantaneous`, `period_average`, `harmonic`, `second_harmonic` | Temporal mode |
-| `coupling:lossComponents` | token[] | — | Optional | — | — | Distinct contributions to total electromagnetic loss, when stated. |
+| `coupling:lossComponents` | token[] | — | Optional | — | — | Distinct contributions to electromagnetic loss, including total_core_loss for combined core loss. |
 | `coupling:forceRepresentation` | token | — | Optional | — | `body_force_density`, `surface_traction`, `nodal_force` | Spatial representation of the transferred force, when stated. |
 | `coupling:sourceField` | relationship | — | Required with CouplingAPI from 1.1.0 | — | — | USD target paths for source Field |
 | `coupling:targetField` | relationship | — | Required with CouplingAPI from 1.1.0 | — | — | USD target paths for target Field |

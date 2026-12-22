@@ -71,6 +71,14 @@ MEANINGS = {
 }
 
 PRESENCE = {
+    "coreLoss:frequencies": "Required with CoreLossTableAPI",
+    "coreLoss:rowCounts": "Required with CoreLossTableAPI",
+    "coreLoss:fluxDensities": "Required with CoreLossTableAPI",
+    "coreLoss:lossDensities": "Required with CoreLossTableAPI",
+    "coreLoss:interpolation": "Required with CoreLossTableAPI",
+    "coreLoss:extrapolation": "Required with CoreLossTableAPI",
+    "coreLoss:content": "Required with CoreLossTableAPI",
+
     "coupling:quantity": "Required with CouplingAPI from 1.1.0",
     "coupling:sourceField": "Required with CouplingAPI from 1.1.0",
     "coupling:targetField": "Required with CouplingAPI from 1.1.0",

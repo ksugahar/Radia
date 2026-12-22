@@ -83,6 +83,13 @@ PermanentMagnetAPI.magnet:directionCoefficients
 PermanentMagnetAPI.magnet:remanentFluxDensityNorm
 PermanentMagnetAPI.magnet:recoilRelativePermeability
 DielectricAPI.dielectric:lossTangent
+CoreLossTableAPI.coreLoss:frequencies
+CoreLossTableAPI.coreLoss:rowCounts
+CoreLossTableAPI.coreLoss:fluxDensities
+CoreLossTableAPI.coreLoss:lossDensities
+CoreLossTableAPI.coreLoss:interpolation
+CoreLossTableAPI.coreLoss:extrapolation
+CoreLossTableAPI.coreLoss:content
 HyperelasticMaterialAPI.hyperelastic:law
 HyperelasticMaterialAPI.hyperelastic:volumetricLaw
 HyperelasticMaterialAPI.hyperelastic:initialShearModulus

@@ -137,6 +137,16 @@
                         "schemaIdentifier": "DielectricAPI",
                         "schemaKind": "singleApplyAPI"
                     },
+                    "ModelIRCoreLossTableAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "CoreLossTableAPI"
+                        },
+                        "schemaIdentifier": "CoreLossTableAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
                     "ModelIRHyperelasticMaterialAPI": {
                         "bases": [
                             "UsdAPISchemaBase"

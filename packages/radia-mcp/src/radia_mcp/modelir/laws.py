@@ -561,6 +561,9 @@ def validate_laws(stage):
     from .coupling_laws import validate_coupling_laws
 
     validate_coupling_laws(stage)
+    from .core_loss import validate_core_loss_tables
+
+    validate_core_loss_tables(stage)
     from .initial_velocity import validate_initial_velocity_tables
 
     validate_initial_velocity_tables(stage)
