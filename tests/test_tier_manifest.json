@@ -967,6 +967,7 @@
         "tests/test_ih_lazy_esim_table.py",
         "tests/test_ih_meridian_acceptance.py",
         "tests/test_ih_meridian_coil.py",
+        "tests/test_nonlocal_sibc_cli.py",
         "tests/test_ih_meridian_vol_check.py",
         "tests/test_ih_regular_workflow.py",
         "tests/test_kelvin_benchmark_gmsh_export.py",
