@@ -148,3 +148,20 @@ def test_complex_material(quantity, unit, problem, error):
         report = str(material_completeness(stage))
         assert quantity not in report
         assert ("soundSpeed" if quantity == "density" else "density") in report
+
+
+@pytest.mark.parametrize("formulation", ["elastic", "piezoelectric"])
+@pytest.mark.parametrize("version", ["1.0.0", "1.1.0"])
+def test_solid_acoustic_impedance(formulation, version):
+    from radia_mcp.modelir.laws import acoustic_impedance_response, validate_laws
+
+    stage = record()
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set(version)
+    field = api(stage, "Field", "FieldAPI", [("field:formulation", formulation)])
+    api(stage, "Impedance", "BoundaryConditionAPI", [
+        ("boundary:kind", "acoustic_impedance"),
+        ("boundary:specificAcousticImpedance", 1.5e6),
+        ("boundary:specificAcousticImpedanceImaginary", 2e5),
+    ], [("boundary:field", [field.GetPath()])])
+    validate_laws(round_trip(stage))
+    assert acoustic_impedance_response(1.5e6, 2e5, .01) == (15000 + 2000j, 75)

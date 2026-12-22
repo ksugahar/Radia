@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define acoustic impedance on elastic and piezoelectric surfaces.
+
 - Define the magnetic wall for a uniform applied field.
 
 - Define field-specific factors for periodic pairs.

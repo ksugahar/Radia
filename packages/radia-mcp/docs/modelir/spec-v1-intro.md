@@ -408,6 +408,22 @@ p = (R + iX) v_n under exp(+iωt). Conjugate the impedance under exp(−iωt).
 The imaginary part defaults to zero and positive X is mass-like. Author
 the real part when supplying an imaginary part.
 
+When `boundary:field` targets an elastic or piezoelectric field, an
+`acoustic_impedance` condition on an exterior face applies traction
+t = −(R + iX) vₙ n, with outward unit normal n and outward normal velocity
+vₙ. Under exp(+iωt), velocity is iω times displacement. Tangential traction
+is zero. The pressure-field sign and conjugation rules apply. Positive
+R removes energy at a mean rate per area of ½R|vₙ|² for a peak amplitude.
+This condition acts in frequency and eigenfrequency studies, using the complex
+angular frequency in the latter, and gives zero traction in a stationary
+study. A transient reader uses t = −R vₙ n and refuses a nonzero X.
+A reader refuses the condition with geometric nonlinearity enabled.
+
+On a shared face of two solid regions of the field with continuous
+displacement, apply the force per area once per face. Reversing n also reverses
+vₙ and gives the same force. The meaning is unspecified for discontinuous
+displacement at a shared face, so a reader refuses it.
+
 Electrode kinetics applies on the electrolyte's electrode surface in an
 electric currents field. With η = φ_m − φ_e − E_eq, the anodic branch is
 j = j₀ exp(η/b) and the cathodic branch is j = −j₀ exp(−η/b). Positive
