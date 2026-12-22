@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define initial stress-free strain for structural regions.
+
 - Define Akima B-H interpolation and the choice of abscissa.
 
 - Clarify the uniform mechanical temperature and its thermal-strain role.

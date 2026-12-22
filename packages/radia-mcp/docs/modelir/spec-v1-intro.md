@@ -1193,3 +1193,15 @@ piezoelectric materials in regions of the eigenfrequency study's fields.
 Imported deformed_geometry carries shape without stress. It is
 incompatible with this linearization on the same eigenfrequency study
 because it would apply the shape twice.
+
+### Initial strain
+
+From 1.1.0 a structural region may specify exactly one finite
+`initialStrain:value` (isotropic scalar) or `initialStrain:tensor` (symmetric
+matrix). Off-diagonal entries are tensor shear strains, equal to half the
+engineering shear strains. Use the authored region coordinate system or the
+global axes when absent. The initial strain is the strain of the unconstrained,
+stress-free body. A positive scalar describes swelling. It adds to thermal
+strain and enters the small-strain law σ = C : (ε − ε₀), where ε₀ includes both
+stress-free contributions. Studies of the field with geometric nonlinearity
+enabled reject initial strain.

@@ -1194,6 +1194,18 @@ Imported deformed_geometry carries shape without stress. It is
 incompatible with this linearization on the same eigenfrequency study
 because it would apply the shape twice.
 
+### Initial strain
+
+From 1.1.0 a structural region may specify exactly one finite
+`initialStrain:value` (isotropic scalar) or `initialStrain:tensor` (symmetric
+matrix). Off-diagonal entries are tensor shear strains, equal to half the
+engineering shear strains. Use the authored region coordinate system or the
+global axes when absent. The initial strain is the strain of the unconstrained,
+stress-free body. A positive scalar describes swelling. It adds to thermal
+strain and enters the small-strain law σ = C : (ε − ε₀), where ε₀ includes both
+stress-free contributions. Studies of the field with geometric nonlinearity
+enabled reject initial strain.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -1252,6 +1264,8 @@ above and reads the typed OpenBoundaryAPI block.
 | `magnetic:solveInducedCurrent` | bool | — | Optional | — | — | Solve induced current |
 | `region:laminationFactor` | double | — | Optional | — | — | Lamination factor |
 | `region:laminationNormal` | double3 | — | Optional | — | — | Lamination normal |
+| `initialStrain:value` | double | — | Optional | — | — | Isotropic stress-free small strain in the region. |
+| `initialStrain:tensor` | matrix3d | — | Optional | — | — | Symmetric stress-free small strain in region axes with tensor shear components. |
 | `region:thickness` | double | m | Optional | — | — | Thickness |
 | `region:extentMode` | token | — | Optional | — | `explicit`, `automatic` | Absent leaves the extent unspecified. Explicit forbids scale inputs. Automatic requires a generated shape and a complete rule or computed geometry. |
 | `region:generatedReferenceParts` | relationship | — | Required with a scale rule | — | — | Exact as-modelled reference parts after any cuts, measured in the region frame or model axes. |

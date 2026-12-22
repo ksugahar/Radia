@@ -89,6 +89,12 @@ class "RegionAPI" (
     bool magnetic:solveInducedCurrent
     double region:laminationFactor
     double3 region:laminationNormal
+    double initialStrain:value (
+        doc = "Isotropic stress-free small strain in the region."
+    )
+    matrix3d initialStrain:tensor (
+        doc = "Symmetric stress-free small strain in region axes with tensor shear components."
+    )
     double region:thickness (
         customData = { string unit = "m" }
     )
