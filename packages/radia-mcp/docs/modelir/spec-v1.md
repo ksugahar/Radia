@@ -737,9 +737,10 @@ torque was already scaled.
 For positive ω, T_load = table(ω) + C + b ω + q ω². The optional table
 maps angular speed in rad/s to torque in N*m. C, b and q are nonnegative
 and have units N*m, N*m*s/rad and N*m*s^2/rad^2, respectively.
-At nonpositive ω, the directions of the Coulomb and quadratic terms are
-unstated. The reference law therefore requires both coefficients to be zero
-at those speeds.
+At rest the quadratic load torque is zero. Coulomb friction balances the sum
+of the other torques up to magnitude C. If the magnitude exceeds C, friction
+opposes the sum with magnitude C. At negative speed the directions of the
+Coulomb and quadratic terms remain unspecified.
 
 Translation moves the drawn regions by v t, with a nonzero velocity v in
 model axes in m/s. Translation and rotation are mutually exclusive. Sliding
@@ -1233,6 +1234,27 @@ moment in N·m in global axes, total over the record's edges and distributed
 uniformly per unit edge length. `boundary:surfaceMomentDensity` has units
 N/m. Follower behavior for the edge moment is unspecified, so a reader
 refuses it when geometric nonlinearity is enabled.
+
+
+### Diode and switch circuit branches
+
+From 1.1.0 a `diode` requires positive `circuit:saturationCurrent` Iₛ in A,
+`circuit:idealityFactor` n, and `circuit:junctionTemperature` T in K. Current
+into the anode is Iₛ expm1(qv/(nkT)), using the exact SI elementary charge q
+and Boltzmann constant k. The voltage v is the positive node (anode) potential
+relative to the negative node.
+
+A `switch` requires `circuit:switchTable` targeting one property table with
+independent quantity `rotor_angle`, unit `rad`, and interpolation `previous`.
+Its mechanical rotor angle is measured from the start of the study with the
+same positive direction as rotor speed. Reduce the angle modulo the required
+`circuit:switchAnglePeriod`, including for negative angles. The first row
+is at zero, further rows increase strictly, and the final row is below the
+period. Values are 0 (open) or 1 (closed), with the new state in effect at
+each row angle. The closed branch has zero voltage. A positive
+`circuit:offResistance` is the open-state resistance as authored. Omission
+gives an ideal open circuit. Symmetry and parallel factors apply as for
+other circuit branches.
 
 ## Typed USD schema
 
@@ -1976,6 +1998,12 @@ above and reads the typed OpenBoundaryAPI block.
 | `circuit:currentAmplitude` | double | A | Optional | — | — | Current amplitude |
 | `circuit:timeFunction` | relationship | — | Optional | — | — | Time function multiplying the source amplitude |
 | `circuit:winding` | relationship | — | Optional | — | — | Winding connected in this branch |
+| `circuit:saturationCurrent` | double | A | Optional | — | — | Saturation current |
+| `circuit:idealityFactor` | double | — | Optional | — | — | Ideality factor |
+| `circuit:junctionTemperature` | double | K | Optional | — | — | Junction temperature |
+| `circuit:switchTable` | relationship | — | Optional | — | — | USD target paths for switch Table |
+| `circuit:switchAnglePeriod` | double | rad | Optional | — | — | Switch angle period |
+| `circuit:offResistance` | double | Ohm | Optional | — | — | Off resistance |
 | `circuit:kind` | token | — | Optional | — | — | Source model element classification |
 | `circuit:positiveNode` | relationship | — | Optional | — | — | USD target paths for positive Node |
 | `circuit:negativeNode` | relationship | — | Optional | — | — | USD target paths for negative Node |

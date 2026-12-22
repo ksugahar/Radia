@@ -406,8 +406,11 @@ def test_motor_sector_acceleration():
     assert motor_angular_acceleration(
         100, .6, inertia=6.269e-4, load_inertia=.003, sector_angle=pi, **load
     ) == pytest.approx(17.0991921)
-    with pytest.raises(ValueError, match="nonpositive"):
-        motor_load_torque(0, **load)
+    assert motor_load_torque(0, **load) == 0
+    assert motor_load_torque(0, driving_torque=2e-6, **load) == 2e-6
+    assert motor_angular_acceleration(0, -1e-5, inertia=1, **load) == -5e-6
+    with pytest.raises(ValueError, match="negative"):
+        motor_load_torque(-1, **load)
 
 
 def test_motor_motion_roundtrip_and_legacy(machine):

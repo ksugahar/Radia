@@ -1464,6 +1464,12 @@ class "CircuitBranchAPI" (
     double circuit:currentAmplitude (customData = { string unit = "A" })
     rel circuit:timeFunction
     rel circuit:winding
+    double circuit:saturationCurrent (customData = { string unit = "A" })
+    double circuit:idealityFactor
+    double circuit:junctionTemperature (customData = { string unit = "K" })
+    rel circuit:switchTable
+    double circuit:switchAnglePeriod (customData = { string unit = "rad" })
+    double circuit:offResistance (customData = { string unit = "Ohm" })
     token circuit:kind
     rel circuit:positiveNode
     rel circuit:negativeNode

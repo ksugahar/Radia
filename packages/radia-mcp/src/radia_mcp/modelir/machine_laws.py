@@ -1,10 +1,11 @@
 """Validation and closed-form reference laws for ModelIR machine records."""
 
-from math import atan2, hypot, isfinite, pi, remainder
+from bisect import bisect_right
+from math import atan2, expm1, floor, hypot, isfinite, pi, remainder
 
 from pxr import Gf
 
-from .laws import _fail, _attribute_number, _targets, _token, _value, _vector
+from .laws import _fail, _attribute_number, _prim, _targets, _token, _value, _vector
 
 from .time_tables import evaluate_time_function as evaluate_time_function
 
@@ -93,6 +94,56 @@ def _validate_winding(prim):
         _token(prim, "winding:resistanceBasis", ("drawn_section", "assembled_winding"))
 
 
+_DIODE = ("circuit:saturationCurrent", "circuit:idealityFactor", "circuit:junctionTemperature")
+_SWITCH = ("circuit:switchTable", "circuit:switchAnglePeriod", "circuit:offResistance")
+
+
+def diode_current(voltage, saturation_current, ideality_factor, junction_temperature):
+    """Return the current entering the diode anode using exact SI constants."""
+    return saturation_current * expm1(
+        1.602176634e-19 * voltage / (ideality_factor * 1.380649e-23 * junction_temperature)
+    )
+
+
+def switch_state(angle, angles, states, period):
+    """Evaluate a validated switch table on a periodically repeated angle axis."""
+    origin = floor(angle / period) * period
+    # Compare against the shifted rows to avoid cancellation at repeated transitions.
+    return states[bisect_right(angles, angle, key=lambda row: origin + row) - 1]
+
+
+def _validate_diode_switch(stage, prim):
+    kind = _value(prim, "circuit:kind") if prim.HasAPI("CircuitBranchAPI") else None
+    for names, expected in ((_DIODE, "diode"), (_SWITCH, "switch")):
+        if kind != expected:
+            for name in names:
+                if prim.HasProperty(name) and prim.GetProperty(name).IsAuthored():
+                    _fail(prim, name, f"requires circuit:kind {expected}")
+    if kind == "diode":
+        for name in _DIODE:
+            _attribute_number(prim, name, positive=True)
+    if kind == "switch":
+        name, period_name, resistance = _SWITCH
+        targets = _targets(prim, name)
+        table = _prim(stage, targets[0]) if len(targets) == 1 else None
+        if not table or not table.HasAPI("PropertyTableAPI"):
+            _fail(prim, name, "requires one PropertyTableAPI target")
+        for property_name, token in (("independentQuantity", "rotor_angle"),
+                                     ("independentUnit", "rad"), ("interpolation", "previous")):
+            _token(table, f"table:{property_name}", (token,))
+        angles = _value(table, "table:inputs")
+        states = _value(table, "table:values")
+        if (not angles or angles[0] != 0 or not all(map(isfinite, angles))
+                or any(a >= b for a, b in zip(angles, angles[1:]))):
+            _fail(table, "table:inputs", "requires strictly increasing finite angles starting at zero")
+        if states is None or len(states) != len(angles) or any(s not in (0, 1) for s in states):
+            _fail(table, "table:values", "requires one zero or one per angle")
+        if _attribute_number(prim, period_name, positive=True) <= angles[-1]:
+            _fail(prim, period_name, "must exceed the last row angle")
+        if _value(prim, resistance) is not None:
+            _attribute_number(prim, resistance, positive=True)
+
+
 def _validate_circuit(stage, prim):
     voltage, current = "circuit:voltageAmplitude", "circuit:currentAmplitude"
     amplitudes = [name for name in (voltage, current) if _value(prim, name) is not None]
@@ -102,7 +153,7 @@ def _validate_circuit(stage, prim):
             _fail(prim, name, "requires exactly one source description")
         _attribute_number(prim, name)
         kind = _value(prim, "circuit:kind")
-        forbidden = ("resistor", "inductor", "capacitor", "winding")
+        forbidden = ("resistor", "inductor", "capacitor", "winding", "diode", "switch")
         if kind in forbidden or (kind, name) in (("voltage_source", current), ("current_source", voltage)):
             _fail(prim, name, "incompatible with circuit:kind")
     elif _targets(prim, "circuit:timeFunction"):
@@ -174,11 +225,14 @@ def _validate_rotor_angle(prim, space, frames):
 
 
 def motor_load_torque(omega, *, table=None, coulomb_friction=0,
-                      viscous_friction=0, quadratic_load=0):
-    """Evaluate whole-machine resisting torque, with an optional table callable."""
-    if omega <= 0 and (coulomb_friction or quadratic_load):
-        raise ValueError("Coulomb friction and quadratic load are undefined at nonpositive speed")
+                      viscous_friction=0, quadratic_load=0, driving_torque=0):
+    """Evaluate whole-machine resisting torque with an optional speed table."""
+    if omega < 0 and (coulomb_friction or quadratic_load):
+        raise ValueError("Coulomb friction and quadratic load are undefined at negative speed")
     tabulated = 0 if table is None else table(omega)
+    if omega == 0:
+        remaining = driving_torque - tabulated
+        return tabulated + min(coulomb_friction, max(-coulomb_friction, remaining))
     return tabulated + coulomb_friction + viscous_friction * omega + quadratic_load * omega**2
 
 
@@ -186,7 +240,8 @@ def motor_angular_acceleration(omega, electromagnetic_torque, *, inertia,
                                load_inertia=0, sector_angle=None, **load):
     """Use modeled electromagnetic torque and whole-machine inertia and load."""
     sectors = 1 if sector_angle is None else 2 * pi / sector_angle
-    return (sectors * electromagnetic_torque - motor_load_torque(omega, **load)) / (inertia + load_inertia)
+    driving = sectors * electromagnetic_torque
+    return (driving - motor_load_torque(omega, driving_torque=driving, **load)) / (inertia + load_inertia)
 
 
 def _validate_motor_motion(stage, prim, frames):
@@ -353,6 +408,7 @@ def validate_machine_laws(stage):
             _validate_winding(prim)
             if _value(prim, "winding:drawnGroupCount") is not None:
                 _attribute_number(prim, "winding:drawnGroupCount", positive=True)
+        _validate_diode_switch(stage, prim)
         if "CircuitBranchAPI" in schemas:
             _validate_circuit(stage, prim)
         envelope = prim.GetRelationship("source:amplitudeEnvelope")

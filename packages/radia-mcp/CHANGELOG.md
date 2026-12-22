@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define circuit diode and switch laws and motor friction at rest.
+
 - Define structural sheets, shell rotations and edge moments.
 
 - Define initial stress-free strain for structural regions.

@@ -533,6 +533,12 @@ CircuitBranchAPI.circuit:voltageAmplitude
 CircuitBranchAPI.circuit:currentAmplitude
 CircuitBranchAPI.circuit:timeFunction
 CircuitBranchAPI.circuit:winding
+CircuitBranchAPI.circuit:saturationCurrent
+CircuitBranchAPI.circuit:idealityFactor
+CircuitBranchAPI.circuit:junctionTemperature
+CircuitBranchAPI.circuit:switchTable
+CircuitBranchAPI.circuit:switchAnglePeriod
+CircuitBranchAPI.circuit:offResistance
 CircuitBranchAPI.circuit:kind
 CircuitBranchAPI.circuit:positiveNode
 CircuitBranchAPI.circuit:negativeNode
