@@ -247,6 +247,7 @@ protected:
 
     // Per-element DOF offset (size = n_elem + 1); required for variable-DOF build
     std::vector<int> m_dof_offset;
+    std::vector<double> m_elementBounds;
 
     // Element center coordinates for clustering, size = n_elem * 3
     std::vector<double> m_coordinates;

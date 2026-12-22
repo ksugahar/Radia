@@ -245,6 +245,7 @@ bool RadHACApKBase::BuildHMatrix(const RadHACApKParams& params) {
     ScopeExit build_state_scope([this, &build_succeeded]() noexcept {
         cHACApK_set_sym_fill(0);
         cHACApK_set_point_radius(nullptr);
+        cHACApK_set_element_bounds(nullptr);
         OnBuildFinished(build_succeeded);
     });
     OnBuildStarting(params);
@@ -267,6 +268,12 @@ bool RadHACApKBase::BuildHMatrix(const RadHACApKParams& params) {
     if (!m_pointRadius.empty() && m_pointRadius.size() != m_coordinates.size() / 3)
         throw std::runtime_error("BuildHMatrix: point radius table size does not match the element count");
     cHACApK_set_point_radius(m_pointRadius.empty() ? nullptr : m_pointRadius.data());
+
+    if (!m_elementBounds.empty()) {
+        if (!IsVariableDOF() || m_elementBounds.size() != 6*m_coordinates.size()/3)
+            throw std::runtime_error("BuildHMatrix: invalid element support box table");
+        cHACApK_set_element_bounds(m_elementBounds.data());
+    }
 
     if (m_n_elem == 0) {
         std::cerr << "[HACApK] Error: No elements" << std::endl;

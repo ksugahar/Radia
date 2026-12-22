@@ -409,6 +409,23 @@ static void rad_inv2x2(const double A[4], double Ai[4])    // inverse of a row-m
 #undef RADIA_P1_FIELD
 #undef RADIA_P1_KERNEL
 
+namespace {
+class ElementPairClock {
+public:
+    explicit ElementPairClock(std::atomic<std::uint64_t>* elapsed)
+        : m_elapsed(elapsed), m_start(elapsed ? Clock::now() : Clock::time_point{}) {}
+    ~ElementPairClock() {
+        if (m_elapsed)
+            m_elapsed->fetch_add(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                Clock::now()-m_start).count(), std::memory_order_relaxed);
+    }
+private:
+    using Clock = std::chrono::steady_clock;
+    std::atomic<std::uint64_t>* m_elapsed;
+    Clock::time_point m_start;
+};
+}
+
 static inline double rad_ipow(double base, int exponent)
 {
     return radia_hdiv_p1_diagonal::affineIntegerPower(base, exponent);
@@ -2248,6 +2265,8 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHOTet(
     std::vector<double> block((size_t)nT*nS, 0.0), inner((size_t)nS, 0.0);
     if (nT == 0 || nS == 0) return block;
     if (m_curved) CountBuildIntegrals(static_cast<std::uint64_t>(nT)*nS);
+    ElementPairClock pair_clock(m_buildWorkers && IsVariableDOF() ?
+        &GetBuildWorker().pair_ns[CurvedHostsTouch(kindT, hostT, kindS, hostS) ? 0 : 1] : nullptr);
     // A mesh with any degree>=2 face mode turns host blocks on globally, so
     // eligible P1 host pairs reach this route too: same graded rule as the
     // scalar QuadDot/QuadDotRefl route.
@@ -3080,6 +3099,8 @@ bool RadHACApKChargeGram::ImageHostsTouch(int kindT, int hostT, int kindS, int h
 double RadHACApKChargeGram::QuadDotFar(int tgt, int src) const
 {
     if (m_curved) CountBuildIntegrals(1);
+    ElementPairClock pair_clock(m_buildWorkers && IsVariableDOF()
+        ? &GetBuildWorker().pair_ns[2] : nullptr);
     // cheap FAR evaluation (near/far adaptive quadrature): plain LOW-quad double Gauss of
     //   (1/4pi) INT_tgt INT_src m_t(x) m_s(y) / |x-y|.
     // Only called for WELL-SEPARATED pairs, where 1/|x-y| is SMOOTH -> low-order Gauss is accurate and the
@@ -4649,6 +4670,13 @@ std::vector<std::pair<std::string, double>> RadHACApKChargeGram::HexCacheStats()
     out.emplace_back("hex_sym_block_hit_rate", sbtot > 0.0 ? ld(m_hexSymBlockHits) / sbtot : 0.0);
     out.emplace_back("hex_sym_trans_block_hit_rate", sttot > 0.0 ? ld(m_hexSymTransBlockHits) / sttot : 0.0);
     out.emplace_back("ho_sym_block_hit_rate", hotot > 0.0 ? ld(m_hoSymBlockHits) / hotot : 0.0);
+    if (IsVariableDOF() && GetLcontrol()) {
+        out.emplace_back("build_admissible_host_pairs", HACApK_lcontrol_get_time(GetLcontrol(), 93));
+        out.emplace_back("build_element_leaf_capacity", HACApK_lcontrol_get_time(GetLcontrol(), 94));
+        out.emplace_back("build_touching_worker_s", 1e-9*m_buildPairNs[0]);
+        out.emplace_back("build_near_disjoint_worker_s", 1e-9*m_buildPairNs[1]);
+        out.emplace_back("build_far_worker_s", 1e-9*m_buildPairNs[2]);
+    }
     out.emplace_back("build_entry_requests", static_cast<double>(m_buildEntryRequests));
     out.emplace_back("build_dense_entries", static_cast<double>(m_buildDenseEntries));
     out.emplace_back("build_aca_samples", static_cast<double>(m_buildEntryRequests) - m_buildDenseEntries);
@@ -5900,6 +5928,8 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHex(int kindT, int hT, int kin
     // within HEX_EXPONENTIAL_RULE_MAX_ANISOTROPY of each other (see the table at that constant); a
     // flatter pair takes the graded near tensor rule, whose accuracy does not depend on the aspect ratio.
     const bool in_near_band = touching_hosts || HexNearBand(kindT, hT, kindS, hS, img, sep, m_near_grade*(m_size[repA] + m_size[repB]));
+    ElementPairClock pair_clock(m_buildWorkers && IsVariableDOF()
+        ? &GetBuildWorker().pair_ns[touching_hosts ? 0 : in_near_band ? 1 : 2] : nullptr);
     bool exponential_ok = true;
     if (m_hexAffineOrder == 1 && HexPairDuffyEnabled() && in_near_band) {
         exponential_ok = HexPairExponentialRulesResolve(kindT, hT, kindS, hS, img, touching_hosts, nullptr);
@@ -8022,6 +8052,53 @@ void RadHACApKChargeGram::ExtractCoordinates()
         // leaves: lambda in [-790, 929]).
         m_pointRadius = m_size;
     }
+    m_elementBounds.clear();
+    m_dof_offset.clear();
+    if (!m_hexmode || m_wedgemode || m_d2 || !m_hostType.empty() || !m_image_masks.empty())
+        return;
+    if (std::all_of(m_hexAffineCell.begin(), m_hexAffineCell.end(),
+                    [](unsigned char affine) { return affine != 0; }))
+        return;
+    m_coordinates.clear();
+    m_pointRadius.clear();
+    m_dof_offset.push_back(0);
+    for (int first = 0; first < m_n;) {
+        const bool cell = m_kind[first] == 0;
+        const int host = m_host[first];
+        int last = first+1;
+        while (last < m_n && m_kind[last] == m_kind[first] && m_host[last] == host) ++last;
+        const auto& charges = cell ? m_cellCharges[host] : m_faceCharges[host];
+        if (charges.size() != static_cast<size_t>(last-first))
+            throw std::invalid_argument("Element clustering requires contiguous host charges");
+        const int count = cell ? 27 : 9;
+        const auto& geometry = cell ? m_hexNodes : m_quadNodes;
+        const auto* nodes = geometry.data()+static_cast<size_t>(host)*count*3;
+        double bounds[6];
+        for (int d=0; d<3; ++d) {
+            double control[27];
+            double scale = 0.0;
+            for (int k=0; k<count; ++k) {
+                control[k] = nodes[3*k+d];
+                scale = std::max(scale,std::abs(control[k]));
+            }
+            // Convert the Q2 nodal interpolant to a tensor Bernstein hull in place.
+            for (int stride=1; stride<count; stride*=3)
+                for (int k=0; k<count; ++k)
+                    if ((k/stride)%3 == 1)
+                        control[k] = 2*control[k] - 0.5*(control[k-stride]+control[k+stride]);
+            const auto limits = std::minmax_element(control,control+count);
+            const double margin = 128*std::numeric_limits<double>::epsilon()*scale;
+            bounds[d] = *limits.first-margin;
+            bounds[d+3] = *limits.second+margin;
+            if (!std::isfinite(bounds[d]) || !std::isfinite(bounds[d+3]))
+                throw std::invalid_argument("Nonfinite element cluster bounds");
+            m_coordinates.push_back(0.5*bounds[d]+0.5*bounds[d+3]);
+        }
+        m_elementBounds.insert(m_elementBounds.end(), bounds, bounds+6);
+        m_dof_offset.push_back(last);
+        first = last;
+    }
+    m_n_elem = static_cast<int>(m_dof_offset.size())-1;
 }
 
 bool RadHACApKChargeGram::BuildHMatrix(const RadHACApKParams& params)
@@ -8062,6 +8139,7 @@ void RadHACApKChargeGram::OnBuildStarting(const RadHACApKParams& params)
     m_buildEntryRequests = 0;
     m_buildDenseEntries = 0;
     m_buildDirectedIntegrals = 0;
+    for (auto& ns : m_buildPairNs) ns = 0;
     m_testFillFailureAfter = -1;
     m_testFillEntryCalls.store(0, std::memory_order_relaxed);
     if (const char* value = std::getenv("RADIA_HDIV_TEST_FAIL_FILL_AFTER")) {
@@ -8091,6 +8169,8 @@ void RadHACApKChargeGram::OnBuildFinished(bool succeeded) noexcept
         for (int worker = 0; worker <= m_buildWorkerCount; ++worker) {
             m_buildEntryRequests += m_buildWorkers[worker].entry_requests.load(std::memory_order_relaxed);
             m_buildDirectedIntegrals += m_buildWorkers[worker].directed_integrals.load(std::memory_order_relaxed);
+            for (int i=0; i<3; ++i)
+                m_buildPairNs[i] += m_buildWorkers[worker].pair_ns[i].load(std::memory_order_relaxed);
         }
         const auto* matrix = static_cast<const st_cHACApK_leafmtxp_t*>(GetLeafmtxp());
         for (int i = 1; i <= matrix->nlf; ++i) {
@@ -8291,6 +8371,7 @@ RadHACApKChargeGram::AcaGeometry(int leaf_size, double eta)
         ~Geometry() {
             cHACApK_set_sym_fill(0);
             cHACApK_set_point_radius(nullptr);
+            cHACApK_set_element_bounds(nullptr);
             HACApK_free_hmatrix_wrapper(matrix, control);
             HACApK_free_leafmtxp(matrix);
             HACApK_free_lcontrol(control);
@@ -8299,8 +8380,13 @@ RadHACApKChargeGram::AcaGeometry(int leaf_size, double eta)
     if (!geometry.matrix || !geometry.control) throw std::bad_alloc();
     cHACApK_set_point_radius(m_pointRadius.empty() ? nullptr : m_pointRadius.data());
     cHACApK_set_sym_fill(UseSymmetricFill() ? 1 : 0);
-    if (HACApK_build_geometry_wrapper(geometry.matrix, geometry.control, m_coordinates.data(),
-                                      m_n, leaf_size, eta) != 0)
+    cHACApK_set_element_bounds(m_elementBounds.empty() ? nullptr : m_elementBounds.data());
+    const int result_code = IsVariableDOF()
+        ? HACApK_build_element_geometry(geometry.matrix, geometry.control, m_coordinates.data(),
+                                       m_n_elem, m_dof_offset.data(), m_n, leaf_size, eta)
+        : HACApK_build_geometry_wrapper(geometry.matrix, geometry.control, m_coordinates.data(),
+                                        m_n, leaf_size, eta);
+    if (result_code != 0)
         throw std::runtime_error("HACApK ACA geometry construction failed");
     const auto* matrix = static_cast<const st_cHACApK_leafmtxp_t*>(geometry.matrix);
     const auto* ctl = static_cast<const st_cHACApK_lcontrol_t*>(geometry.control);
@@ -8387,6 +8473,7 @@ RadHACApKResidentSnapshot RadHACApKChargeGram::ResidentLeafSnapshot(
         RadHACApKResidentLeaf copy;
         copy.row=std::size_t(leaf->nstrtl-1);copy.column=std::size_t(leaf->nstrtt-1);
         copy.rows=std::size_t(leaf->ndl);copy.columns=std::size_t(leaf->ndt);
+        copy.admissible=leaf->admissible!=0;
         copy.rank=leaf->ltmtx==1?std::size_t(leaf->kt):0;
         const auto first=copy.columns*(copy.rank?copy.rank:copy.rows);
         const auto second=copy.rows*copy.rank;

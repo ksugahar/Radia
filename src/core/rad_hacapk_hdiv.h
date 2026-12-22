@@ -56,6 +56,7 @@ struct RadHACApKSymmetricLeafQuadraticReport {
 // Deep owned transfer data. No native pointer or borrowed factor escapes.
 struct RadHACApKResidentLeaf {
     std::size_t row=0,column=0,rows=0,columns=0,rank=0;
+    bool admissible=false;
     std::vector<double> a1,a2;
 };
 struct RadHACApKResidentSnapshot {
@@ -770,7 +771,7 @@ protected:
     bool UseSymmetricFill() const override { return true; }
     void OnBuildFinished(bool succeeded) noexcept override;
     void InitializeInvChi() override { m_inv_chi.assign(m_ndof, 0.0); }
-    bool IsVariableDOF() const override { return false; }
+    bool IsVariableDOF() const override { return !m_elementBounds.empty(); }
     int  GetUniformNFFC() const override { return 1; }
 
 private:
@@ -810,6 +811,7 @@ private:
     struct alignas(64) BuildWork {
         std::atomic<std::uint64_t> entry_requests{0};
         std::atomic<std::uint64_t> directed_integrals{0};
+        std::atomic<std::uint64_t> pair_ns[3]{};
     };
     BuildWork& GetBuildWorker() const;
     void CountBuildIntegrals(std::uint64_t count) const;
@@ -818,6 +820,7 @@ private:
     std::uint64_t m_buildEntryRequests = 0;
     std::uint64_t m_buildDenseEntries = 0;
     std::uint64_t m_buildDirectedIntegrals = 0;
+    std::uint64_t m_buildPairNs[3]{};
     std::vector<double> m_exactDenseNormalizedGram; // row-major Ghat; explicit medium-mesh fallback
     std::shared_ptr<radia_hdiv::LatticeFft> m_latticeFft;
     // Regression-only fault injection.  BuildHMatrix reads

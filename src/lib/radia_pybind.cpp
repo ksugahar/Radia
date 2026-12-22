@@ -4513,6 +4513,7 @@ PYBIND11_MODULE(_radia_pybind, m) {
                  for (const auto& leaf:snapshot.leaves) {
                      py::dict value;value["row"]=leaf.row;value["column"]=leaf.column;
                      value["rows"]=leaf.rows;value["columns"]=leaf.columns;value["rank"]=leaf.rank;
+                     value["admissible"]=leaf.admissible;
                      value["a1"]=to_numpy_1d(leaf.a1);value["a2"]=to_numpy_1d(leaf.a2);
                      leaves.append(std::move(value));
                  }

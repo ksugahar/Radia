@@ -134,3 +134,55 @@ def test_hacapk_build_counts_exclude_later_entry_requests():
     )
     gram.entry(0, 26)
     assert gram.stats()["build_entry_requests"] == stats["build_entry_requests"]
+
+
+def test_element_clusters_cover_the_full_charge_gram():
+    """Guards: grouped leaf coverage and agreement with the exported geometry plan.
+    Assumes: small warped HEX mesh and a dense-favoring admissibility value.
+    """
+    mesh = MakeStructured3DMesh(
+        hexes=True, nx=2, ny=2, nz=2,
+        mapping=lambda x, y, z: (x + 0.15*y*z, y, z),
+    )
+    mesh.Curve(2)
+    with ng.TaskManager():
+        fes = ng.HDiv(mesh, order=2)
+        affine_mesh = MakeStructured3DMesh(hexes=True, nx=2, ny=2, nz=2)
+        _, charge_clustered, _, _ = V._build_charge_gram_hex(
+            ng.HDiv(affine_mesh, order=2), glout_n=2, glin_n=2, leafsize=64, eta=2.0,
+        )
+        _, grouped, _, _ = V._build_charge_gram_hex(
+            fes, glout_n=2, glin_n=2, leafsize=1, eta=1.0e-6,
+        )
+        stats = grouped.stats()
+        assert stats["build_admissible_host_pairs"] == 0, stats
+        assert stats["build_element_leaf_capacity"] == stats["n_leaves"], stats
+        strip = MakeStructured3DMesh(
+            hexes=True, nx=8, ny=1, nz=1,
+            mapping=lambda x, y, z: (8*x + 0.15*y*z, y, z),
+        )
+        strip.Curve(2)
+        _, compressed, _, _ = V._build_charge_gram_hex(
+            ng.HDiv(strip, order=2), glout_n=2, glin_n=2, leafsize=1, eta=64.0,
+        )
+        assert compressed.stats()["build_admissible_host_pairs"] > 0
+        vector = np.random.default_rng(451).normal(size=int(stats["n_dof"]))
+        for gram, leaf_size, eta in (
+            (charge_clustered, 64, 2.0),
+            (grouped, 1, 1.0e-6),
+            (compressed, 1, 64.0),
+        ):
+            permutation, plan = gram._aca_geometry(leaf_size, eta)
+            resident = gram._resident_leaf_snapshot(16)
+            assert np.array_equal(permutation, resident["permutation"])
+            assert sorted(map(tuple, np.asarray(plan).reshape(-1, 5))) == sorted(
+                (leaf["row"], leaf["column"], leaf["rows"], leaf["columns"], int(leaf["admissible"]))
+                for leaf in resident["leaves"]
+            )
+        default_plan = compressed._aca_geometry(64, 2.0)
+        explicit_plan = compressed._aca_geometry(3, 2.0)
+        assert all(np.array_equal(default, explicit) for default, explicit in zip(default_plan, explicit_plan))
+        row = np.array([grouped.entry(0, j) for j in range(len(vector))])
+        expected = row @ vector
+        actual = grouped.ApplySymmetric(vector)[0]
+    assert abs(actual - expected) <= 1e-10 * np.linalg.norm(row) * np.linalg.norm(vector)

@@ -19,6 +19,7 @@
 #include <string.h>
 #include <math.h>
 #include <stdint.h>
+#include <limits.h>
 #include "../../core/rad_blas.h"
 #ifdef _WIN32
 #include <windows.h>
@@ -501,6 +502,8 @@ static int build_hmatrix_uniform(
     cHACApK_count_lntmx(st_clt, st_clt, ctl->param, ctl->lpmd, lnmtx, nofc, nffc, &ndpth);
 
     nlf = lnmtx[1] + lnmtx[2];  /* Total leaves = low-rank + dense */
+    if (getenv("RADIA_HACAPK_CAP_AUDIT"))
+        fprintf(stderr, "HACAPK_CAP uniform dofs=%d requested=%d capacity=%d\n", nd, nlf, nlf);
     if (print_level > 0) {
         printf("[HACApK] Leaf count: low-rank=%d, dense=%d, total=%d\n",
                lnmtx[1], lnmtx[2], nlf);
@@ -558,6 +561,8 @@ static int build_hmatrix_uniform(
         fflush(stdout);
     }
     cHACApK_sort_leafmtx(st_leafmtx, nlf);
+    for (ip = 1; ip <= nlf; ++ip)
+        st_leafmtx[ip]->admissible = st_leafmtx[ip]->ltmtx == 1;
     ctl->time[91] = matvec_wall_time() - t_phase;
     if (print_level > 0) {
         printf("[HACApK] Sort completed\n");
@@ -698,7 +703,7 @@ static void generate_leafmtx_varDOF_recursive(
     int *dof_offset,
     int *lodfc,
     int *p_nlf,
-    int nlf_max)
+    int nlf_max, uint64_t *admissible_pairs)
 {
     int il, it, id;
     int elem_start_l, elem_end_l, elem_start_t, elem_end_t;
@@ -780,7 +785,10 @@ static void generate_leafmtx_varDOF_recursive(
     /* Compute distance between clusters (need valid bmin/bmax) */
     zs = 0.0;
     if (st_cltl->bmin && st_cltl->bmax && st_cltt->bmin && st_cltt->bmax) {
-        for (id = 0; id < st_cltl->ndim; id++) {
+        /* The shared box builder stores axes at indices 1 through ndim.
+         * Keep the legacy reader unchanged for existing variable-DOF users. */
+        const int first_axis = cHACApK_has_element_bounds() ? 1 : 0;
+        for (id = first_axis; id < first_axis + st_cltl->ndim; id++) {
             if (st_cltl->bmax[id] < st_cltt->bmin[id]) {
                 double diff = st_cltt->bmin[id] - st_cltl->bmax[id];
                 zs += diff * diff;
@@ -796,9 +804,18 @@ static void generate_leafmtx_varDOF_recursive(
      * Check admissibility: clusters are well-separated if
      * min(diam_l, diam_t) <= eta * dist(l, t)
      *=========================================================================*/
-    if ((st_cltl->zwdth <= eta * zdistlt || st_cltt->zwdth <= eta * zdistlt) &&
-        (ndl >= nleaf && ndt >= nleaf)) {
+    if ((!cHACApK_has_element_bounds() || (zdistlt > 0.0 && perm_dof_start_l != perm_dof_start_t)) &&
+        (st_cltl->zwdth <= eta * zdistlt || st_cltt->zwdth <= eta * zdistlt) &&
+        (cHACApK_has_element_bounds() ?
+         (st_cltl->nsize > param[21] && st_cltt->nsize > param[21]) :
+         (ndl >= nleaf && ndt >= nleaf))) {
         /* Admissible: create low-rank block */
+        if (!st_leafmtx) {
+            if (*p_nlf < nlf_max) ++*p_nlf;
+            if (perm_dof_start_l < perm_dof_start_t)
+                *admissible_pairs += (uint64_t)st_cltl->nsize*st_cltt->nsize;
+            return;
+        }
         int nlf = *p_nlf + 1;
         if (nlf <= nlf_max) {
             st_cHACApK_leafmtx lf = st_leafmtx[nlf];
@@ -818,9 +835,13 @@ static void generate_leafmtx_varDOF_recursive(
         int nnsonl = st_cltl->nnson;
         int nnsont = st_cltt->nnson;
 
-        if (nnsonl == 0 || nnsont == 0 || ndl <= nleaf || ndt <= nleaf) {
+        if (nnsonl == 0 || nnsont == 0 ||
+            (cHACApK_has_element_bounds() ?
+             (st_cltl->nsize <= param[21] || st_cltt->nsize <= param[21]) :
+             (ndl <= nleaf || ndt <= nleaf))) {
             /* Create dense block */
-            int nlf = *p_nlf + 1;
+            if (!st_leafmtx) { if (*p_nlf < nlf_max) ++*p_nlf; return; }
+        int nlf = *p_nlf + 1;
             if (nlf <= nlf_max) {
                 st_cHACApK_leafmtx lf = st_leafmtx[nlf];
                 if (lf) {
@@ -843,7 +864,7 @@ static void generate_leafmtx_varDOF_recursive(
                             st_leafmtx,
                             st_cltl->pc_sons[il],  /* Already a pointer, not &pc_sons[il] */
                             st_cltt->pc_sons[it],
-                            param, lnmtx, nofc, dof_offset, lodfc, p_nlf, nlf_max);
+                            param, lnmtx, nofc, dof_offset, lodfc, p_nlf, nlf_max, admissible_pairs);
                     }
                 }
             }
@@ -855,7 +876,7 @@ static void generate_leafmtx_varDOF_recursive(
  * Build H-matrix with variable DOF per element (for mixed hex+tetra meshes)
  * Generate variable-degree-of-freedom blocks with OpenMP
  *=========================================================================*/
-int HACApK_build_hmatrix_varDOF_wrapper(
+static int build_hmatrix_variable(
     void *leafmtxp_void,
     void *ctl_void,
     double *coordinates,
@@ -867,7 +888,8 @@ int HACApK_build_hmatrix_varDOF_wrapper(
     int leaf_size,
     double eta,
     int max_rank,
-    int print_level)
+    int print_level,
+    int geometry_only)
 {
     st_cHACApK_leafmtxp leafmtxp = (st_cHACApK_leafmtxp)leafmtxp_void;
     st_cHACApK_lcontrol ctl = (st_cHACApK_lcontrol)ctl_void;
@@ -914,7 +936,9 @@ int HACApK_build_hmatrix_varDOF_wrapper(
 
     /* Set HACApK parameters */
     ctl->param[1] = (double)print_level;
-    ctl->param[21] = (double)leaf_size;
+    /* The charge-Gram default of 64 charges becomes three grouped hosts.
+     * An explicit control on the grouped route specifies hosts directly. */
+    ctl->param[21] = cHACApK_has_element_bounds() && leaf_size == 64 ? 3.0 : (double)leaf_size;
     ctl->param[22] = 1.0;
     ctl->param[41] = 1.0;
     ctl->param[42] = 0;
@@ -960,6 +984,7 @@ int HACApK_build_hmatrix_varDOF_wrapper(
     ndpth = 0;
     nclst = 0;
 
+    const double cluster_start = matvec_wall_time();
     cHACApK_generate_cbitree(&st_clt, gmid_t, ctl->param, ctl->lpmd, lodfc,
                               &ndpth, 0, 1, nofc, nofc, ndim, &nclst);
 
@@ -969,6 +994,7 @@ int HACApK_build_hmatrix_varDOF_wrapper(
 
     /* Compute bounding boxes */
     cHACApK_bndbox(st_clt, gmid_t, lodfc, nofc);
+    if (cHACApK_has_element_bounds()) ctl->time[90] = matvec_wall_time() - cluster_start;
 
     /*=========================================================================
      * Build DOF permutation array (lod)
@@ -991,8 +1017,31 @@ int HACApK_build_hmatrix_varDOF_wrapper(
      * Estimate maximum number of leaves
      * Conservative estimate: 4 * nofc (typical for H-matrix)
      *=========================================================================*/
-    nlf_max = 4 * nofc;
-    if (nlf_max < 100) nlf_max = 100;
+    const double leaf_start = matvec_wall_time();
+    uint64_t admissible_pairs = 0;
+    if (cHACApK_has_element_bounds()) {
+        nlf_max = 0;
+        generate_leafmtx_varDOF_recursive(NULL, st_clt, st_clt, ctl->param,
+                                         lnmtx, nofc, dof_offset, lodfc, &nlf_max, INT_MAX, &admissible_pairs);
+        if (nlf_max == INT_MAX || !nlf_max) {
+            cHACApK_free_st_clt(st_clt);
+            free(lodfc);
+            for (il=0; il<=ndim; ++il) free(gmid_t[il]);
+            free(gmid_t);
+            return -1;
+        }
+    } else {
+        nlf_max = 4 * nofc;
+        if (nlf_max < 100) nlf_max = 100;
+        if (getenv("RADIA_HACAPK_CAP_AUDIT")) {
+            int requested = 0;
+            generate_leafmtx_varDOF_recursive(NULL, st_clt, st_clt, ctl->param,
+                                             lnmtx, nofc, dof_offset, lodfc, &requested,
+                                             INT_MAX, &admissible_pairs);
+            fprintf(stderr, "HACAPK_CAP variable dofs=%d requested=%d capacity=%d\n",
+                    total_dof, requested, nlf_max);
+        }
+    }
 
     if (print_level > 0) {
         printf("[HACApK] Allocating up to %d leaf matrices\n", nlf_max);
@@ -1016,6 +1065,12 @@ int HACApK_build_hmatrix_varDOF_wrapper(
         st_leafmtx[ip] = (st_cHACApK_leafmtx)calloc(1, sizeof(st_cHACApK_leafmtx_t));
         if (!st_leafmtx[ip]) {
             fprintf(stderr, "[HACApK] Error: Memory allocation for leaf %d failed\n", ip);
+            for (int slot = 1; slot < ip; ++slot) free(st_leafmtx[slot]);
+            free(st_leafmtx);
+            cHACApK_free_st_clt(st_clt);
+            free(lodfc);
+            for (il = 0; il <= ndim; ++il) free(gmid_t[il]);
+            free(gmid_t);
             return -1;
         }
     }
@@ -1028,53 +1083,81 @@ int HACApK_build_hmatrix_varDOF_wrapper(
 
     generate_leafmtx_varDOF_recursive(
         st_leafmtx, st_clt, st_clt,
-        ctl->param, lnmtx, nofc, dof_offset, lodfc, &nlf, nlf_max);
+        ctl->param, lnmtx, nofc, dof_offset, lodfc, &nlf, nlf_max, NULL);
 
     if (print_level > 0) {
         printf("[HACApK] Generated %d leaf matrices (varDOF): lowrank=%d, dense=%d\n",
                nlf, lnmtx[1], lnmtx[2]);
     }
 
+    if (cHACApK_has_element_bounds()) {
+        uint64_t covered = 0;
+        for (ip=1; ip<=nlf; ++ip)
+            covered += (uint64_t)st_leafmtx[ip]->ndl*st_leafmtx[ip]->ndt;
+        if (nlf != nlf_max || covered != (uint64_t)total_dof*total_dof) {
+            fprintf(stderr, "[HACApK] Incomplete element leaf enumeration\n");
+            for (ip=1; ip<=nlf_max; ++ip) free(st_leafmtx[ip]);
+            free(st_leafmtx);
+            cHACApK_free_st_clt(st_clt);
+            free(lodfc);
+            for (il=0; il<=ndim; ++il) free(gmid_t[il]);
+            free(gmid_t);
+            return -1;
+        }
+        ctl->time[93] = (double)admissible_pairs;
+        ctl->time[94] = (double)nlf_max;
+        if (getenv("RADIA_HACAPK_CAP_AUDIT"))
+            fprintf(stderr, "HACAPK_CAP element dofs=%d requested=%d capacity=%d\n",
+                    total_dof, nlf, nlf_max);
+    }
     /* Sort leaves for efficient traversal */
     cHACApK_sort_leafmtx(st_leafmtx, nlf);
+    for (ip = 1; ip <= nlf; ++ip)
+        st_leafmtx[ip]->admissible = st_leafmtx[ip]->ltmtx == 1;
+    if (cHACApK_has_element_bounds()) ctl->time[91] = matvec_wall_time() - leaf_start;
+    const double fill_start = matvec_wall_time();
 
     /*=========================================================================
      * Fill leaf matrices with values using ACA+
      *=========================================================================*/
-    znrmmat = 1.0;
+    if (!geometry_only) {
+        znrmmat = 1.0;
 
-    /* Set global lod for C++ callback access during matrix fill */
-    g_hacapk_lod = ctl->lod;
-    g_hacapk_lod_size = total_dof;
+        /* Set global lod for C++ callback access during matrix fill */
+        g_hacapk_lod = ctl->lod;
+        g_hacapk_lod_size = total_dof;
 
-    {
-        int *lnps = (int*)calloc(nthr + 1, sizeof(int));
-        int *lnpe = (int*)calloc(nthr + 1, sizeof(int));
-        int nlf_per_thread = nlf / nthr;
-        int remainder = nlf % nthr;
-        int start = 1;
+        {
+            int *lnps = (int*)calloc(nthr + 1, sizeof(int));
+            int *lnpe = (int*)calloc(nthr + 1, sizeof(int));
+            int nlf_per_thread = nlf / nthr;
+            int remainder = nlf % nthr;
+            int start = 1;
 
-        ctl->lthr[0] = 1;
+            ctl->lthr[0] = 1;
 
-        for (il = 0; il < nthr; il++) {
-            int this_thread_nlf = nlf_per_thread + (il < remainder ? 1 : 0);
-            lnps[il] = start;
-            lnpe[il] = start + this_thread_nlf - 1;
-            start = lnpe[il] + 1;
-            ctl->lthr[il + 1] = start;
+            for (il = 0; il < nthr; il++) {
+                int this_thread_nlf = nlf_per_thread + (il < remainder ? 1 : 0);
+                lnps[il] = start;
+                lnpe[il] = start + this_thread_nlf - 1;
+                start = lnpe[il] + 1;
+                ctl->lthr[il + 1] = start;
+            }
+
+            cHACApK_fill_leafmtx_hyp(st_leafmtx, i_bemv, ctl->param, znrmmat,
+                                      ctl->lpmd, lnmtx, ctl->lod, ctl->lod, total_dof, nlf,
+                                      lnps, lnpe, ctl->lthr);
+
+            free(lnps);
+            free(lnpe);
         }
 
-        cHACApK_fill_leafmtx_hyp(st_leafmtx, i_bemv, ctl->param, znrmmat,
-                                  ctl->lpmd, lnmtx, ctl->lod, ctl->lod, total_dof, nlf,
-                                  lnps, lnpe, ctl->lthr);
+        if (cHACApK_has_element_bounds()) ctl->time[92] = matvec_wall_time() - fill_start;
 
-        free(lnps);
-        free(lnpe);
+        /* Clear global lod after matrix fill */
+        g_hacapk_lod = NULL;
+        g_hacapk_lod_size = 0;
     }
-
-    /* Clear global lod after matrix fill */
-    g_hacapk_lod = NULL;
-    g_hacapk_lod_size = 0;
 
     /*=========================================================================
      * Store results
@@ -1108,6 +1191,23 @@ int HACApK_build_hmatrix_varDOF_wrapper(
     free(gmid_t);
 
     return 0;
+}
+
+int HACApK_build_hmatrix_varDOF_wrapper(
+    void *matrix, void *control, double *coordinates, int n_elem,
+    int *offsets, int total_dof, int ndim, double eps, int leaf_size,
+    double eta, int max_rank, int print_level)
+{
+    return build_hmatrix_variable(matrix, control, coordinates, n_elem, offsets,
+                                  total_dof, ndim, eps, leaf_size, eta, max_rank, print_level, 0);
+}
+
+int HACApK_build_element_geometry(
+    void *matrix, void *control, double *coordinates, int n_elem,
+    int *offsets, int total_dof, int leaf_size, double eta)
+{
+    return build_hmatrix_variable(matrix, control, coordinates, n_elem, offsets,
+                                  total_dof, 3, 0.0, leaf_size, eta, 1, 0, 1);
 }
 
 /*=========================================================================

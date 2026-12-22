@@ -89,6 +89,9 @@ void cHACApK_set_index_set_entries(cHACApK_index_set_callback callback, void *co
  * box-gap admissibility, which declared blocks between TOUCHING hosts admissible and let ACA+ stop at
  * rank 5 on a block whose true quadratic was 2.9x larger (Radia HEX charge Gram, 2026-09-05). */
 static const double* g_point_radius = NULL;
+static const double* g_element_bounds = NULL;
+void cHACApK_set_element_bounds(const double* bounds) { g_element_bounds = bounds; }
+int cHACApK_has_element_bounds(void) { return g_element_bounds != NULL; }
 void cHACApK_set_point_radius(const double* radius) { g_point_radius = radius; }
 
 //***cHACApK_generate_frame_blrleaf
@@ -1453,16 +1456,31 @@ void cHACApK_bndbox(
   if(st_clt->nnson == 0) {
     /* leaf: box of the point SUPPORTS (centre +- radius when a radius table is set) */
     {
-      const double r1 = g_point_radius ? g_point_radius[lod[1]-1] : 0.0;
-      for(id=1; id<=ndim; id++) {
-        st_clt->bmin[id]=zgmid_t[id][lod[1]]-r1; st_clt->bmax[id]=zgmid_t[id][lod[1]]+r1;
-      }
-    }
-    for(il=2; il<=st_clt->nsize; il++) {
-      const double r = g_point_radius ? g_point_radius[lod[il]-1] : 0.0;
-      for(id=1; id<=ndim; id++) {
-        if(zgmid_t[id][lod[il]]-r < st_clt->bmin[id]) st_clt->bmin[id] = zgmid_t[id][lod[il]]-r;
-        if(st_clt->bmax[id] < zgmid_t[id][lod[il]]+r) st_clt->bmax[id] = zgmid_t[id][lod[il]]+r;
+      if (g_element_bounds) {
+        for (id=1; id<=ndim; ++id) {
+          const double *box = g_element_bounds + 6*(lod[1]-1);
+          st_clt->bmin[id] = box[id-1];
+          st_clt->bmax[id] = box[id+2];
+        }
+        for (il=2; il<=st_clt->nsize; ++il) {
+          const double *box = g_element_bounds + 6*(lod[il]-1);
+          for (id=1; id<=ndim; ++id) {
+            if (box[id-1] < st_clt->bmin[id]) st_clt->bmin[id] = box[id-1];
+            if (box[id+2] > st_clt->bmax[id]) st_clt->bmax[id] = box[id+2];
+          }
+        }
+      } else {
+        const double r1 = g_point_radius ? g_point_radius[lod[1]-1] : 0.0;
+        for(id=1; id<=ndim; id++) {
+          st_clt->bmin[id]=zgmid_t[id][lod[1]]-r1; st_clt->bmax[id]=zgmid_t[id][lod[1]]+r1;
+        }
+        for(il=2; il<=st_clt->nsize; il++) {
+          const double r = g_point_radius ? g_point_radius[lod[il]-1] : 0.0;
+          for(id=1; id<=ndim; id++) {
+            if(zgmid_t[id][lod[il]]-r < st_clt->bmin[id]) st_clt->bmin[id] = zgmid_t[id][lod[il]]-r;
+            if(st_clt->bmax[id] < zgmid_t[id][lod[il]]+r) st_clt->bmax[id] = zgmid_t[id][lod[il]]+r;
+          }
+        }
       }
     }
   } else {

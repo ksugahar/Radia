@@ -68,6 +68,7 @@ typedef struct st_cHACApK_leafmtx_t {
   double *a1, *a2;
 
   int nlf; // number of leaves(sub-matrices) in the MPI process
+  int admissible; // geometric flag before ACA can promote a leaf to dense
   struct st_cHACApK_leafmtx_t **st_lf;  // array of pointers to sub-leaves
 } st_cHACApK_leafmtx_t;
 
@@ -212,6 +213,9 @@ extern void cHACApK_set_sym_fill(int flag);
 /* Per-point support radius (original 0-based order, n_elem entries) used by cHACApK_bndbox to build
  * bounding boxes of SUPPORTS; NULL = plain point boxes.  Set around ONE build, reset to NULL after. */
 extern void cHACApK_set_point_radius(const double* radius);
+/* Interleaved [xmin,ymin,zmin,xmax,ymax,zmax], original element order. */
+extern void cHACApK_set_element_bounds(const double* bounds);
+extern int cHACApK_has_element_bounds(void);
 
 extern void cHACApK_count_blrnmb(
   st_cHACApK_cluster st_cltl,
@@ -312,5 +316,9 @@ extern void cHACApK_generate_cbitree(
   int md,
   int ndim,
   int *p_nclst);
+
+int HACApK_build_element_geometry(
+    void *matrix, void *control, double *coordinates, int n_elem,
+    int *offsets, int total_dof, int leaf_size, double eta);
 
 #endif // CHACAPK_BASE_H_INCLUDED
