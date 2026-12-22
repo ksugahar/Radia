@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define two-branch WLF shifts for Prony relaxation.
+
 - Define eigenfrequency linearization about a deformed stationary state.
 
 - Define the isochoric neo-Hookean law with quadratic volumetric energy.

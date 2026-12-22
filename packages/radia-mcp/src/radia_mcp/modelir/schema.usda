@@ -1306,10 +1306,12 @@ class "MaterialAPI" (
     double[] prony:deviatoricTimes (customData = { string unit = "s" })
     double[] prony:bulkRatios
     double[] prony:bulkTimes (customData = { string unit = "s" })
-    token prony:shiftLaw (allowedTokens = ["none", "wlf", "arrhenius", "table"])
+    token prony:shiftLaw (allowedTokens = ["none", "wlf", "wlf_two_branch", "arrhenius", "table"])
     double prony:referenceTemperature (customData = { string unit = "K" })
     double prony:wlfC1
     double prony:wlfC2 (customData = { string unit = "K" })
+    double prony:wlfC1Below
+    double prony:wlfC2Below (customData = { string unit = "K" })
     double prony:activationEnergy (customData = { string unit = "J/mol" })
     rel prony:shiftTable
     double material:scalarDiffusivity (

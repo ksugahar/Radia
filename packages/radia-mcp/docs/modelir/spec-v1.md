@@ -954,6 +954,9 @@ Apply the strain law component by component.
 
 ### Prony viscoelasticity
 
+A series given for Young's modulus with a constant Poisson ratio is
+written as identical deviatoric and bulk ratios and times. This is exact.
+
 The authored isotropic E and nu are instantaneous values, giving
 G0 = E/[2(1 + nu)] and K0 = E/[3(1 - 2 nu)]. For the deviatoric series,
 G(t) = G0 [1 - sum(beta) + sum(beta_i exp(-t/T_i))]. The optional bulk
@@ -962,7 +965,14 @@ elastic. The positive ratios are fractions of the instantaneous modulus,
 and their sum may reach one. Positive relaxation times increase strictly.
 
 Reduced time is the integral of dt/aT. WLF uses
-log10(aT) = -C1 (T-Tr)/(C2+T-Tr). Arrhenius uses
+log10(aT) = -C1 (T-Tr)/(C2+T-Tr). The two-branch law, wlf_two_branch,
+uses wlfC1 and wlfC2 at or above Tr and wlfC1Below and wlfC2Below below Tr.
+The reference temperature and all four finite coefficients are required.
+Both upper coefficients are positive and both lower coefficients are
+negative. The lower branch has no pole below Tr and log10(aT) grows on
+cooling. At Tr the shift is zero in log space. The one-sided slopes at
+Tr are -C1/C2 for the respective coefficient pairs and need not agree.
+The lower coefficients belong exclusively to the two-branch law. Arrhenius uses
 ln(aT) = (Ea/R)(1/T - 1/Tr) with R = 8.314462618 J/(mol K).
 The table law supplies log10(aT) in a temperature table in K.
 A reader requires a shift law if only the reference temperature is given.
@@ -1661,10 +1671,12 @@ above and reads the typed OpenBoundaryAPI block.
 | `prony:deviatoricTimes` | double[] | s | Optional | — | — | Deviatoric times |
 | `prony:bulkRatios` | double[] | — | Optional | — | — | Bulk ratios |
 | `prony:bulkTimes` | double[] | s | Optional | — | — | Bulk times |
-| `prony:shiftLaw` | token | — | Optional | — | `none`, `wlf`, `arrhenius`, `table` | Shift law |
+| `prony:shiftLaw` | token | — | Optional | — | `none`, `wlf`, `wlf_two_branch`, `arrhenius`, `table` | Shift law |
 | `prony:referenceTemperature` | double | K | Optional | — | — | Reference temperature |
 | `prony:wlfC1` | double | — | Optional | — | — | Wlf c1 |
 | `prony:wlfC2` | double | K | Optional | — | — | Wlf c2 |
+| `prony:wlfC1Below` | double | — | Optional | — | — | Wlf c1 below |
+| `prony:wlfC2Below` | double | K | Optional | — | — | Wlf c2 below |
 | `prony:activationEnergy` | double | J/mol | Optional | — | — | Activation energy |
 | `prony:shiftTable` | relationship | — | Optional | — | — | USD target paths for shift Table |
 | `material:scalarDiffusivity` | double | m^2/s | Required on scalar transport materials | — | — | Scalar diffusivity |

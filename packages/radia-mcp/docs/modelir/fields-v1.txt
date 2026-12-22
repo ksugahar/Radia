@@ -418,6 +418,8 @@ MaterialAPI.prony:shiftLaw
 MaterialAPI.prony:referenceTemperature
 MaterialAPI.prony:wlfC1
 MaterialAPI.prony:wlfC2
+MaterialAPI.prony:wlfC1Below
+MaterialAPI.prony:wlfC2Below
 MaterialAPI.prony:activationEnergy
 MaterialAPI.prony:shiftTable
 MaterialAPI.material:scalarDiffusivity

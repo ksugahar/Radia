@@ -1,4 +1,5 @@
 """Prony relaxation and temperature shift descriptions."""
+from itertools import pairwise
 from math import exp, fsum, isfinite
 
 from .laws import _attribute_number, _check_rows, _fail, _prim, _targets, _token, _value
@@ -10,7 +11,7 @@ def _check_series(ratios, times):
     if any(not isfinite(ratio) or ratio <= 0 for ratio in ratios) or fsum(ratios) > 1:
         raise ValueError("requires positive ratios with sum at most one")
     if (any(not isfinite(time) or time <= 0 for time in times)
-            or any(a >= b for a, b in zip(times, times[1:]))):
+            or any(a >= b for a, b in pairwise(times))):
         raise ValueError("requires positive, strictly increasing relaxation times")
 
 
@@ -28,30 +29,44 @@ def wlf_log_shift(c1, c2, temperature, reference):
     return -c1 * delta / (c2 + delta)
 
 
+def wlf_two_branch_log_shift(c1, c2, c1_below, c2_below, temperature, reference):
+    """Evaluate log10(aT), using the lower coefficient pair below reference."""
+    if temperature < reference:
+        c1, c2 = c1_below, c2_below
+    return wlf_log_shift(c1, c2, temperature, reference)
+
+
 def arrhenius_log_shift(activation_energy, temperature, reference):
     return activation_energy / 8.314462618 * (1 / temperature - 1 / reference)
 
 
-def _validate_shift(stage, prim, values, paths):
+def _validate_shift(stage, prim, values, paths, authored):
     law = values["shiftLaw"]
     reference = "prony:referenceTemperature"
-    if values["referenceTemperature"] is not None or law in ("wlf", "arrhenius", "table"):
+    if values["referenceTemperature"] is not None or law in ("wlf", "wlf_two_branch", "arrhenius", "table"):
         _attribute_number(prim, reference, positive=True)
     if law is not None:
-        _token(prim, "prony:shiftLaw", ("none", "wlf", "arrhenius", "table"))
+        _token(prim, "prony:shiftLaw", ("none", "wlf", "wlf_two_branch", "arrhenius", "table"))
     permitted = {
         None: {"referenceTemperature"},
         "none": set(),
         "wlf": {"referenceTemperature", "wlfC1", "wlfC2"},
+        "wlf_two_branch": {"referenceTemperature", "wlfC1", "wlfC2", "wlfC1Below", "wlfC2Below"},
         "arrhenius": {"referenceTemperature", "activationEnergy"},
         "table": {"referenceTemperature", "shiftTable"},
     }[law]
     for name in ("referenceTemperature", "wlfC1", "wlfC2", "activationEnergy", "shiftTable"):
         if values[name] is not None and name not in permitted:
             _fail(prim, "prony:" + name, "incompatible with the authored shift law")
-    if law == "wlf":
-        _attribute_number(prim, "prony:wlfC1")
+    if law in ("wlf", "wlf_two_branch"):
+        _attribute_number(prim, "prony:wlfC1", positive=law == "wlf_two_branch")
         _attribute_number(prim, "prony:wlfC2", positive=True)
+    for name in ("prony:wlfC1Below", "prony:wlfC2Below"):
+        if law == "wlf_two_branch":
+            if _attribute_number(prim, name) >= 0:
+                _fail(prim, name, "requires a negative coefficient")
+        elif name in authored:
+            _fail(prim, name, "incompatible with the authored shift law")
     if law == "arrhenius":
         _attribute_number(prim, "prony:activationEnergy")
     if law == "table":
@@ -82,7 +97,9 @@ def validate_prony_laws(stage):
         values = {name: _value(prim, "prony:" + name) for name in names}
         relation = prim.GetRelationship("prony:shiftTable")
         values["shiftTable"] = paths if relation and relation.HasAuthoredTargets() else None
-        if all(value is None for value in values.values()):
+        authored = {prop.GetName() for prop in prim.GetAuthoredProperties()}
+        if (not authored.intersection(("prony:wlfC1Below", "prony:wlfC2Below"))
+                and all(value is None for value in values.values())):
             continue
         if not prim.HasAPI("MaterialAPI") or not prim.HasAPI("ElasticMaterialAPI"):
             _fail(prim, "prony", "requires MaterialAPI with isotropic ElasticMaterialAPI")
@@ -102,4 +119,4 @@ def validate_prony_laws(stage):
                 _check_series(ratios, times)
             except ValueError as error:
                 _fail(prim, "prony:" + prefix + "Ratios", str(error))
-        _validate_shift(stage, prim, values, paths)
+        _validate_shift(stage, prim, values, paths, authored)
