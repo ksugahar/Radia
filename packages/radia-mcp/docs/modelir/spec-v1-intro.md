@@ -1000,6 +1000,26 @@ same boundary name and add their outward fluxes.
 The ModelIR solve entry refuses source time multipliers, harmonic amplitude
 envelopes and surface radiation before selecting a route.
 
+### Uniform mechanical temperature
+
+When study:mechanicalConstantTemperature is true, thermal strain uses
+study:mechanicalTemperature as the uniform reached temperature and
+study:stressFreeTemperature as the stress-free temperature, both in K.
+A reader refuses if either temperature is missing or if a temperature
+field coupling or imported temperature load also supplies thermal strain
+to the same study.
+
+When the flag is false, thermal strain receives a temperature only from
+an authored temperature field coupling or imported temperature load.
+Omitting the flag leaves the uniform temperature treatment unstated. A
+reader refuses an authored study:mechanicalTemperature without the flag.
+With study:loadSequence set to temperature_stages, the stage temperatures
+apply as defined by the load sequence.
+
+These properties select temperatures for thermal strain. The format has
+no property for selecting a fixed evaluation temperature for
+temperature-dependent material values.
+
 ### Temperature-dependent thermal expansion
 
 For a temperature table targeting the scalar or tensor thermal expansion

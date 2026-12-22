@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Clarify the uniform mechanical temperature and its thermal-strain role.
+
 - Define the second-order spherical asymptotic boundary for magnetostatics.
 
 - Define prescribed fluid outlet speed, volume flow rate, and fan outlet.
