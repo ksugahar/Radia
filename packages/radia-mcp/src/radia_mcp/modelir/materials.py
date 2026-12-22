@@ -100,6 +100,13 @@ def material_completeness(stage):
                                               "linzRes:temperatureCoefficient",
                                               "linzRes:referenceTemperature"):
             return True
+        if formulation == "acoustic" and quantity in {"density", "soundSpeed"}:
+            from .usd_io import _stage_version
+
+            if ((_stage_version(stage, optional=True) or (1, 1, 0)) >= (1, 1, 0)
+                    and all(targets(material, name + part + "Table")
+                            for part in ("Real", "Imaginary"))):
+                return True
         return has(material, name) or has(material, name + "Tensor") or any(
             path.name == name and path.GetPrimPath() == material.GetPath()
             for table in material.GetChildren() for path in targets(table, "table:dependentProperty")

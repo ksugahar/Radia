@@ -7,6 +7,16 @@
             "ResourcePath": ".",
             "Info": {
                 "Types": {
+                    "ModelIRIncidentWaveAPI": {
+                        "bases": [
+                            "UsdAPISchemaBase"
+                        ],
+                        "alias": {
+                            "UsdSchemaBase": "IncidentWaveAPI"
+                        },
+                        "schemaIdentifier": "IncidentWaveAPI",
+                        "schemaKind": "singleApplyAPI"
+                    },
                     "ModelIRPlasticMaterialAPI": {
                         "bases": [
                             "UsdAPISchemaBase"

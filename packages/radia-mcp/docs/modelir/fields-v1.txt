@@ -366,6 +366,8 @@ MaterialAPI.material:viscosityModel
 MaterialAPI.material:powerLawFlowBehaviorIndex
 MaterialAPI.material:powerLawConsistencyIndex
 MaterialAPI.material:powerLawLimitingViscosity
+MaterialAPI.material:densityRealTable
+MaterialAPI.material:densityImaginaryTable
 MaterialAPI.material:density
 MaterialAPI.material:heatCapacity
 MaterialAPI.material:thermalConductivity
@@ -379,6 +381,8 @@ MaterialAPI.material:relativePermeabilityTensor
 MaterialAPI.material:thermalExpansionCoefficient
 MaterialAPI.material:thermalExpansionCoefficientTensor
 MaterialAPI.material:dynamicViscosity
+MaterialAPI.material:soundSpeedRealTable
+MaterialAPI.material:soundSpeedImaginaryTable
 MaterialAPI.material:soundSpeed
 MaterialAPI.material:lossFactor
 MaterialAPI.material:resistivity
@@ -492,3 +496,9 @@ PlasticMaterialAPI.plastic:stressStrainMeasure
 ConductorGroupAPI.conductor:regions
 ConductorGroupAPI.conductor:netCurrent
 ConductorGroupAPI.conductor:joinedAcross
+IncidentWaveAPI.incidentWave:field
+IncidentWaveAPI.incidentWave:kind
+IncidentWaveAPI.incidentWave:pressureAmplitude
+IncidentWaveAPI.incidentWave:phase
+IncidentWaveAPI.incidentWave:direction
+IncidentWaveAPI.incidentWave:phaseOrigin

@@ -687,3 +687,21 @@ in N/m. Zero disables surface tension and excludes contact angles. A contact
 angle is measured through the first phase in radians from zero to π.
 The inflow phase also enters during backflow. Initial phase assignments apply
 to the specified regions. Gravity is `frame:acceleration`.
+
+## Incident acoustic plane waves and dispersive fluids
+
+A frequency study may describe a plane wave throughout an acoustic field with
+`IncidentWaveAPI`. The study supplies the peak or RMS amplitude convention.
+With `exp(+jwt)`, incident pressure is
+`P exp(j (phase - k d · (x - x0)))`, where `k = 2 pi f / c`.
+With `exp(-jwt)`, use the conjugate with the same physical wave parameters.
+Total pressure is incident plus scattered. Wall laws use total pressure and
+the open boundary uses scattered pressure. `boundary:excitationForm`
+`incident_wave` describes a surface excitation.
+
+A complex density or sound speed uses the matching RealTable and ImaginaryTable
+relationships on the material. Both target property tables on the same
+frequency grid in Hz and use the units of the replaced scalar property.
+The imaginary sign follows the authored study time convention. Each component
+uses its table's end rules. A reader refuses a missing component or a
+frequency outside the table when the corresponding end rule is missing.

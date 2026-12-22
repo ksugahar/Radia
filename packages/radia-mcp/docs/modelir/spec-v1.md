@@ -688,6 +688,24 @@ angle is measured through the first phase in radians from zero to π.
 The inflow phase also enters during backflow. Initial phase assignments apply
 to the specified regions. Gravity is `frame:acceleration`.
 
+## Incident acoustic plane waves and dispersive fluids
+
+A frequency study may describe a plane wave throughout an acoustic field with
+`IncidentWaveAPI`. The study supplies the peak or RMS amplitude convention.
+With `exp(+jwt)`, incident pressure is
+`P exp(j (phase - k d · (x - x0)))`, where `k = 2 pi f / c`.
+With `exp(-jwt)`, use the conjugate with the same physical wave parameters.
+Total pressure is incident plus scattered. Wall laws use total pressure and
+the open boundary uses scattered pressure. `boundary:excitationForm`
+`incident_wave` describes a surface excitation.
+
+A complex density or sound speed uses the matching RealTable and ImaginaryTable
+relationships on the material. Both target property tables on the same
+frequency grid in Hz and use the units of the replaced scalar property.
+The imaginary sign follows the authored study time convention. Each component
+uses its table's end rules. A reader refuses a missing component or a
+frequency outside the table when the corresponding end rule is missing.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -1218,6 +1236,8 @@ above and reads the typed OpenBoundaryAPI block.
 | `material:powerLawFlowBehaviorIndex` | double | — | Optional | — | — | Power law flow behavior index |
 | `material:powerLawConsistencyIndex` | double | — | Optional | — | — | Consistency in Pa*s^n, where n is the flow behavior index. |
 | `material:powerLawLimitingViscosity` | double | Pa*s | Optional | — | — | Power law limiting viscosity |
+| `material:densityRealTable` | relationship | — | Optional | — | — | USD target paths for density Real Table |
+| `material:densityImaginaryTable` | relationship | — | Optional | — | — | USD target paths for density Imaginary Table |
 | `material:density` | double | kg/m^3 | Optional | — | — | Density |
 | `material:heatCapacity` | double | J/(kg*K) | Optional | — | — | Heat capacity |
 | `material:thermalConductivity` | double | W/(m*K) | Optional | — | — | Thermal conductivity |
@@ -1231,6 +1251,8 @@ above and reads the typed OpenBoundaryAPI block.
 | `material:thermalExpansionCoefficient` | double | 1/K | Optional | — | — | Linear thermal expansion coefficient of a solid. |
 | `material:thermalExpansionCoefficientTensor` | matrix3d | 1/K | Optional | — | — | Thermal expansion coefficient tensor |
 | `material:dynamicViscosity` | double | Pa*s | Optional | — | — | Dynamic viscosity |
+| `material:soundSpeedRealTable` | relationship | — | Optional | — | — | USD target paths for sound Speed Real Table |
+| `material:soundSpeedImaginaryTable` | relationship | — | Optional | — | — | USD target paths for sound Speed Imaginary Table |
 | `material:soundSpeed` | double | m/s | Optional | — | — | Sound speed |
 | `material:lossFactor` | double | 1 | Optional | — | — | Loss factor |
 | `material:resistivity` | double | ohm*m | Optional | — | — | Resistivity |
@@ -1409,3 +1431,14 @@ above and reads the typed OpenBoundaryAPI block.
 | `conductor:regions` | relationship | — | Optional | — | — | USD target paths for regions |
 | `conductor:netCurrent` | token | — | Optional | — | `zero`, `unconstrained` | Net current |
 | `conductor:joinedAcross` | relationship | — | Optional | — | — | USD target paths for joined Across |
+
+### IncidentWaveAPI
+
+| Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
+|---|---|---|---|---|---|---|
+| `incidentWave:field` | relationship | — | Optional | — | — | USD target paths for field |
+| `incidentWave:kind` | token | — | Optional | — | `plane` | Kind |
+| `incidentWave:pressureAmplitude` | double | Pa | Optional | — | — | Pressure amplitude |
+| `incidentWave:phase` | double | rad | Optional | — | — | Phase |
+| `incidentWave:direction` | double3 | — | Optional | — | — | Direction |
+| `incidentWave:phaseOrigin` | double3 | m | Optional | — | — | Phase origin |

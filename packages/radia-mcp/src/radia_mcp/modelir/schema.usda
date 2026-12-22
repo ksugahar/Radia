@@ -1217,6 +1217,8 @@ class "MaterialAPI" (
     double material:powerLawLimitingViscosity (
         customData = { string unit = "Pa*s" }
     )
+    rel material:densityRealTable
+    rel material:densityImaginaryTable
     double material:density (
         customData = {
             string unit = "kg/m^3"
@@ -1283,6 +1285,8 @@ class "MaterialAPI" (
             string unit = "Pa*s"
         }
     )
+    rel material:soundSpeedRealTable
+    rel material:soundSpeedImaginaryTable
     double material:soundSpeed (
         customData = {
             string unit = "m/s"
@@ -1589,4 +1593,19 @@ class "ConductorGroupAPI" (
     rel conductor:regions
     token conductor:netCurrent (allowedTokens = ["zero", "unconstrained"])
     rel conductor:joinedAcross
+}
+
+class "IncidentWaveAPI" (
+    inherits = </APISchemaBase>
+    customData = {
+        token apiSchemaType = "singleApply"
+    }
+)
+{
+    rel incidentWave:field
+    token incidentWave:kind (allowedTokens = ["plane"])
+    double incidentWave:pressureAmplitude (customData = { string unit = "Pa" })
+    double incidentWave:phase (customData = { string unit = "rad" })
+    double3 incidentWave:direction
+    double3 incidentWave:phaseOrigin (customData = { string unit = "m" })
 }

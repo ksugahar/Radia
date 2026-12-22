@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Describe acoustic incident plane waves and dispersive fluid properties.
+
 - Describe multilinear isotropic hardening, two-phase flow and material coordinate systems.
 
 - Describe structural region activity and inactive-region treatment by load stage.
