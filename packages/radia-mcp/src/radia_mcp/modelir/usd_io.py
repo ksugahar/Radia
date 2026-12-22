@@ -22,6 +22,8 @@ def write_model(path, model):
     if path.suffix.lower() != ".usda":
         raise ValueError("Expected a .usda destination")
     model.validate_source_time_tables()
+    for boundary in model.boundary_conditions:
+        boundary.validate_surface_radiation()
     model._validate_phasors(require_amplitude=True)
     stage = Usd.Stage.CreateInMemory()
     prim = UsdGeom.Scope.Define(stage, "/Model").GetPrim()
@@ -81,6 +83,8 @@ def read_model(path):
     modern = _stage_version(stage) >= (1, 1, 0)
     if modern:
         model.validate_source_time_tables()
+        for boundary in model.boundary_conditions:
+            boundary.validate_surface_radiation()
     model._validate_phasors(require_amplitude=modern)
     model.open_boundary = _read_open_boundary(stage)
     return model

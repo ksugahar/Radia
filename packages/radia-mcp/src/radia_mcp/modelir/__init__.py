@@ -69,6 +69,7 @@ BC_KINDS = (
     "thermal_insulation",         # n.q = 0    (natural / adiabatic)
     "heat_flux",                  # n.q = value
     "convection",                 # n.q = h(T - value)
+    "surface_radiation",
     # --- structural: value unused / scalar pressure ---
     "fixed_displacement",         # u = 0  (Fixed Constraint)
     "roller",                     # u.n = 0 (Roller / symmetry)
@@ -198,6 +199,20 @@ class BoundaryCondition:
     time_multiplier: Optional[PropertyTable] = None
     convection_coefficient: Optional[float] = None  # W/(m² K)
     spatial_samples: list[list[float]] = field(default_factory=list)  # coordinates followed by value
+    surface_emissivity: Optional[float] = None
+    radiation_ambient_temperature: Optional[float] = None
+
+    def validate_surface_radiation(self) -> None:
+        """Check fields reserved for the scalar surface radiation law."""
+        from .thermal_laws import validate_surface_radiation_parameters
+
+        if self.kind != "surface_radiation":
+            if self.surface_emissivity is not None or self.radiation_ambient_temperature is not None:
+                raise ValueError("surface_emissivity and radiation_ambient_temperature require surface_radiation")
+            return
+        if self.value is not None or self.convection_coefficient is not None:
+            raise ValueError("surface_radiation forbids value and convection_coefficient")
+        validate_surface_radiation_parameters(self.surface_emissivity, self.radiation_ambient_temperature)
 
 
 @dataclass
@@ -414,6 +429,10 @@ class ModelIR:
             for name in ("phase_rad", "time_multiplier", "amplitude_envelope"):
                 if source[name] is None:
                     del source[name]
+        for boundary in record["boundary_conditions"]:
+            for name in ("surface_emissivity", "radiation_ambient_temperature"):
+                if boundary[name] is None:
+                    del boundary[name]
         if record["study"]["phasor_amplitude"] is None:
             del record["study"]["phasor_amplitude"]
         return record

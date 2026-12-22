@@ -2,6 +2,7 @@
 
 from math import isfinite
 
+from .._shared.numbers import is_finite_real
 from .laws import (
     _FILM_REL, _attribute_number, _check_film_rows, _fail, _prim, _require_fields,
     _targets, _temperature_table_value, _token, _value,
@@ -10,6 +11,24 @@ from .materials import FORMULATIONS_BY_PHYSICS
 
 _THERMAL = FORMULATIONS_BY_PHYSICS["heat transfer"]
 _EMISSIVITY = "boundary:surfaceEmissivityTable"
+
+
+STEFAN_BOLTZMANN = 5.670374419e-8  # W/(m^2 K^4)
+
+
+def validate_surface_radiation_parameters(emissivity, ambient_temperature):
+    if not is_finite_real(emissivity, nonnegative=True) or emissivity > 1:
+        raise ValueError("surface_emissivity must be finite and within [0, 1]")
+    if not is_finite_real(ambient_temperature, positive=True):
+        raise ValueError("radiation_ambient_temperature must be finite and positive")
+
+
+def surface_radiation_flux(temperature, ambient_temperature, emissivity):
+    """Return outward radiative flux in W/m^2 to a black ambient."""
+    validate_surface_radiation_parameters(emissivity, ambient_temperature)
+    if not is_finite_real(temperature, nonnegative=True):
+        raise ValueError("surface temperature must be finite and nonnegative")
+    return emissivity * STEFAN_BOLTZMANN * (temperature**4 - ambient_temperature**4)
 
 
 def power_law_film_flux(temperature, ambient, coefficient, exponent):
