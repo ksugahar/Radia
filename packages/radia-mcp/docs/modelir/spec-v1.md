@@ -706,6 +706,22 @@ The imaginary sign follows the authored study time convention. Each component
 uses its table's end rules. A reader refuses a missing component or a
 frequency outside the table when the corresponding end rule is missing.
 
+## Porous flow and age of air
+
+A porous region requires two nonnegative momentum resistance coefficients,
+with at least one positive. The momentum sink is
+`grad p = -(C1 + C2 |u|) u` for superficial (volume-averaged) velocity `u`.
+Optional porosity is greater than zero and at most one. Optional solid material
+identifies one material. Acoustic flow resistivity describes a separate law.
+A reader refuses to infer effective conductivity or derive the resistance
+coefficients from particle data.
+
+The transported scalar `age` is in seconds. It satisfies
+`u · grad(tau) - div(D grad(tau)) = 1` at steady state. The unit source is
+implicit. Use `prescribed_scalar` with value zero at inlets and `no_flux` at
+walls. Turbulent age transport uses the turbulent Schmidt number. A reader
+refuses turbulent age transport without it.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -757,6 +773,10 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
+| `porous:linearResistance` | double | Pa*s/m^2 | Optional | — | — | Linear resistance |
+| `porous:quadraticResistance` | double | Pa*s^2/m^3 | Optional | — | — | Quadratic resistance |
+| `porous:porosity` | double | 1 | Optional | — | — | Porosity |
+| `porous:solidMaterial` | relationship | — | Optional | — | — | USD target paths for solid Material |
 | `magnetic:solveInducedCurrent` | bool | — | Optional | — | — | Solve induced current |
 | `region:laminationFactor` | double | — | Optional | — | — | Lamination factor |
 | `region:laminationNormal` | double3 | — | Optional | — | — | Lamination normal |
@@ -866,7 +886,7 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
-| `field:scalarQuantity` | token | — | Required for scalar_transport | — | `tracer`, `molar_concentration`, `mass_concentration`, `mole_fraction`, `mass_fraction` | Scalar quantity |
+| `field:scalarQuantity` | token | — | Required for scalar_transport | — | `tracer`, `molar_concentration`, `mass_concentration`, `mole_fraction`, `mass_fraction`, `age` | Scalar quantity |
 | `field:advectingField` | relationship | — | Optional | — | — | USD target paths for advecting Field |
 | `field:turbulentSchmidtNumber` | double | 1 | Optional with turbulent advection | — | — | Turbulent schmidt number |
 | `field:ambientScalarValue` | double | — | Optional | — | — | Value carried in by fluid entering through an open boundary without a prescribed scalar value. |

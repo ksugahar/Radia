@@ -705,3 +705,19 @@ frequency grid in Hz and use the units of the replaced scalar property.
 The imaginary sign follows the authored study time convention. Each component
 uses its table's end rules. A reader refuses a missing component or a
 frequency outside the table when the corresponding end rule is missing.
+
+## Porous flow and age of air
+
+A porous region requires two nonnegative momentum resistance coefficients,
+with at least one positive. The momentum sink is
+`grad p = -(C1 + C2 |u|) u` for superficial (volume-averaged) velocity `u`.
+Optional porosity is greater than zero and at most one. Optional solid material
+identifies one material. Acoustic flow resistivity describes a separate law.
+A reader refuses to infer effective conductivity or derive the resistance
+coefficients from particle data.
+
+The transported scalar `age` is in seconds. It satisfies
+`u · grad(tau) - div(D grad(tau)) = 1` at steady state. The unit source is
+implicit. Use `prescribed_scalar` with value zero at inlets and `no_flux` at
+walls. Turbulent age transport uses the turbulent Schmidt number. A reader
+refuses turbulent age transport without it.

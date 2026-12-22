@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Describe porous momentum resistance and steady age-of-air transport.
+
 - Describe acoustic incident plane waves and dispersive fluid properties.
 
 - Describe multilinear isotropic hardening, two-phase flow and material coordinate systems.

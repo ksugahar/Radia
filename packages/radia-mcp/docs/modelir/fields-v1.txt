@@ -22,6 +22,10 @@ GeometryAssetAPI.geometry:sourceFormat
 GeometryAssetAPI.geometry:sourceSha256
 GeometryAssetAPI.geometry:sourceMetersPerUnit
 GeometryAssetAPI.geometry:importedBodies
+RegionAPI.porous:linearResistance
+RegionAPI.porous:quadraticResistance
+RegionAPI.porous:porosity
+RegionAPI.porous:solidMaterial
 RegionAPI.magnetic:solveInducedCurrent
 RegionAPI.region:laminationFactor
 RegionAPI.region:laminationNormal

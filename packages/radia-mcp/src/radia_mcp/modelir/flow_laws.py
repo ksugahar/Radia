@@ -10,7 +10,7 @@ from .materials import FORMULATIONS_BY_PHYSICS
 _FLUID = FORMULATIONS_BY_PHYSICS["fluid flow"]
 _PASSIVE_SCALAR = FORMULATIONS_BY_PHYSICS["scalar transport"]
 _THERMAL = FORMULATIONS_BY_PHYSICS["heat transfer"]
-_SCALARS = ("tracer", "molar_concentration", "mass_concentration", "mole_fraction", "mass_fraction")
+_SCALARS = ("tracer", "molar_concentration", "mass_concentration", "mole_fraction", "mass_fraction", "age")
 
 
 def velocity_from_potential_difference(left, right, length):
@@ -59,6 +59,8 @@ def _scalar_value(prim, name, quantity):
     value = _attribute_number(prim, name)
     if quantity in ("mole_fraction", "mass_fraction") and not 0 <= value <= 1:
         _fail(prim, name, "fraction must be between zero and one")
+    if quantity == "age" and value < 0:
+        _fail(prim, name, "age must be nonnegative")
     if quantity in ("molar_concentration", "mass_concentration") and value < 0:
         _fail(prim, name, "concentration must be nonnegative")
 
@@ -320,6 +322,42 @@ def steady_scalar_transport(x, length, c0, cL, peclet):
     return c0 + (cL - c0) * weight
 
 
+def porous_pressure_gradient(linear, quadratic, velocity):
+    """Return the momentum sink for superficial velocity in Pa/m."""
+    if (not _vector(velocity) or not all(map(isfinite, (linear, quadratic)))
+            or min(linear, quadratic) < 0 or linear == quadratic == 0):
+        raise ValueError("requires a finite velocity and nonnegative, nonzero resistance data")
+    resistance = linear + quadratic * hypot(*velocity)
+    return tuple(-resistance * component for component in velocity)
+
+
+def _validate_porous_region(stage, region):
+    linear, quadratic = "porous:linearResistance", "porous:quadraticResistance"
+    porosity, solid = "porous:porosity", "porous:solidMaterial"
+    paths = _targets(region, solid)
+    if not paths and all(_value(region, name) is None for name in (linear, quadratic, porosity)):
+        return
+    if (_attribute_number(region, linear, nonnegative=True) == 0
+            and _attribute_number(region, quadratic, nonnegative=True) == 0):
+        _fail(region, linear, "at least one resistance must be positive")
+    _attribute_number(region, quadratic, nonnegative=True)
+    if _value(region, porosity) is not None and _attribute_number(region, porosity, positive=True) > 1:
+        _fail(region, porosity, "must be at most one")
+    if paths and (len(paths) != 1 or not (material := _prim(stage, paths[0]))
+                  or not material.HasAPI("MaterialAPI")):
+        _fail(region, solid, "requires one material target")
+
+
+def _validate_age(field, flow, studies):
+    path = field.GetPath()
+    applicable = [study for study in studies if not _targets(study, "study:fields")
+                  or path in _targets(study, "study:fields")]
+    if any(_value(study, "study:kind") == "transient" for study in applicable):
+        _fail(field, "field:scalarQuantity", "age requires steady transport")
+    if _value(flow, "field:flowRegime") == "turbulent":
+        _attribute_number(field, "field:turbulentSchmidtNumber", positive=True)
+
+
 def validate_scalar_laws(stage):
     """Validate transported scalar fields, inputs and material diffusivity."""
     from .usd_io import _stage_version
@@ -329,8 +367,11 @@ def validate_scalar_laws(stage):
         return  # These laws and their requirements start with ModelIR 1.1.0.
     prims = list(stage.Traverse())
     defaults = _defaults(prims)
+    studies = [prim for prim in prims if prim.HasAPI("StudyAPI")]
     formulation = _PASSIVE_SCALAR
     for prim in prims:
+        if prim.HasAPI("RegionAPI"):
+            _validate_porous_region(stage, prim)
         scalar = _value(prim, "field:formulation") == formulation[0]
         quantity, ambient, advecting, schmidt = (
             "field:scalarQuantity", "field:ambientScalarValue", "field:advectingField",
@@ -350,6 +391,8 @@ def validate_scalar_laws(stage):
                 if _value(flow, "field:flowRegime") != "turbulent":
                     _fail(prim, schmidt, "requires a turbulent advecting field")
                 _attribute_number(prim, schmidt, positive=True)
+            if units == "age":
+                _validate_age(prim, flow, studies)
             for region, material in _region_materials(stage, prim, prims):
                 if not material:
                     _fail(region, "region:material", "requires material with scalar diffusivity")
@@ -372,5 +415,7 @@ def validate_scalar_laws(stage):
             for field in fields:
                 _scalar_value(prim, "initial:scalarValue", _token(field, quantity, _SCALARS))
         if _value(prim, "distributedSource:scalarSource") is not None:
-            _require_fields(stage, prim, "source:field", formulation)
+            fields = _require_fields(stage, prim, "source:field", formulation)
+            if any(_value(field, quantity) == "age" for field in fields):
+                _fail(prim, "distributedSource:scalarSource", "age has an implicit unit source")
             _attribute_number(prim, "distributedSource:scalarSource")

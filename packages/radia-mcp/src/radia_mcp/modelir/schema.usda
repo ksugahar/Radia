@@ -82,6 +82,10 @@ class "RegionAPI" (
     }
 )
 {
+    double porous:linearResistance (customData = { string unit = "Pa*s/m^2" })
+    double porous:quadraticResistance (customData = { string unit = "Pa*s^2/m^3" })
+    double porous:porosity (customData = { string unit = "1" })
+    rel porous:solidMaterial
     bool magnetic:solveInducedCurrent
     double region:laminationFactor
     double3 region:laminationNormal
@@ -344,7 +348,7 @@ class "FieldAPI" (
 )
 {
     token field:scalarQuantity (
-        allowedTokens = ["tracer", "molar_concentration", "mass_concentration", "mole_fraction", "mass_fraction"]
+        allowedTokens = ["tracer", "molar_concentration", "mass_concentration", "mole_fraction", "mass_fraction", "age"]
     )
     rel field:advectingField
     double field:turbulentSchmidtNumber (
