@@ -1121,6 +1121,11 @@ class "PropertyTableAPI" (
     token table:temperatureMeaning (
         allowedTokens = ["surface"]
     )
+    token table:expansionMeaning (
+        allowedTokens = ["tangent", "secant"]
+    )
+    double table:expansionReferenceTemperature (customData = { string unit = "K" })
+    matrix3d[] table:expansionTensorValues (customData = { string unit = "1/K" })
     token table:independentQuantity
     token table:independentUnit
     token table:dependentUnit

@@ -938,6 +938,20 @@ same boundary name and add their outward fluxes.
 The ModelIR solve entry refuses source time multipliers, harmonic amplitude
 envelopes and surface radiation before selecting a route.
 
+### Temperature-dependent thermal expansion
+
+For a temperature table targeting the scalar or tensor thermal expansion
+coefficient, a reader requires `table:expansionMeaning`. With `tangent`,
+small strain is the integral of alpha from the stress-free temperature T0
+to T. With `secant`, it is alpha(T)(T-Tr) - alpha(T0)(T0-Tr), where Tr is
+the positive absolute temperature in `table:expansionReferenceTemperature`.
+T0 is the initial or reference temperature of the study.
+
+Tensor rows use `table:expansionTensorValues` in place of `table:values`.
+Each row is a 3 by 3 matrix in the same component order as the constant
+tensor, in the local axes identified by `region:coordinateSystem`.
+Apply the strain law component by component.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -1416,6 +1430,9 @@ above and reads the typed OpenBoundaryAPI block.
 | `table:lowerExtrapolation` | token | — | Optional | — | `constant`, `linear_last_two_rows`, `reject` | Lower extrapolation |
 | `table:upperExtrapolation` | token | — | Optional | — | `constant`, `linear_last_two_rows`, `reject` | Upper extrapolation |
 | `table:temperatureMeaning` | token | — | Required for a film coefficient table | — | `surface` | Temperature meaning |
+| `table:expansionMeaning` | token | — | Optional | — | `tangent`, `secant` | Expansion meaning |
+| `table:expansionReferenceTemperature` | double | K | Optional | — | — | Expansion reference temperature |
+| `table:expansionTensorValues` | matrix3d[] | 1/K | Optional | — | — | Expansion tensor values |
 | `table:independentQuantity` | token | — | Optional | — | — | Independent quantity |
 | `table:independentUnit` | token | — | Optional | — | — | Independent unit |
 | `table:dependentUnit` | token | — | Optional | — | — | Dependent unit |

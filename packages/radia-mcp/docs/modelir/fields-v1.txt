@@ -344,6 +344,9 @@ ModelSpaceAPI.space:axisDirection
 PropertyTableAPI.table:lowerExtrapolation
 PropertyTableAPI.table:upperExtrapolation
 PropertyTableAPI.table:temperatureMeaning
+PropertyTableAPI.table:expansionMeaning
+PropertyTableAPI.table:expansionReferenceTemperature
+PropertyTableAPI.table:expansionTensorValues
 PropertyTableAPI.table:independentQuantity
 PropertyTableAPI.table:independentUnit
 PropertyTableAPI.table:dependentUnit

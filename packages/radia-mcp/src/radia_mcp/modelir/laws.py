@@ -550,6 +550,9 @@ def validate_laws(stage):
 
     validate_thermal_laws(stage)
     _validate_floating_temperature(stage)
+    from .expansion_laws import validate_expansion_tables
+
+    validate_expansion_tables(stage)
 
 
 _EPSILON_0 = 8.8541878128e-12

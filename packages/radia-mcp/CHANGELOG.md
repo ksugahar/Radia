@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define tangent and secant thermal expansion tables for scalar and tensor coefficients.
+
 - Refuse unsupported source time laws and surface radiation before selecting a ModelIR solver route.
 
 - Describe scalar surface radiation in Python ModelIR records.
