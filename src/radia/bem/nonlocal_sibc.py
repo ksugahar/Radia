@@ -61,8 +61,46 @@ def _SectionTracePairing(axial_weak, physical_area, reference_area):
     average = diags(1 / physical_area) @ axial_weak
     return average, (diags(reference_area) @ average).T
 
-def SolveSweptSurface(path, omega, conductivity, *, aca_eps=None, corrected_trace=False, return_source=None, progress=None, diagnostic_sink=None):
-    """Solve the dense RT0 reference on a checked swept surface at one ampere."""
+_VALIDATION_SEED = 2212
+
+
+def _ValidationRows(total, requested):
+    from operator import index
+
+    if requested is None:
+        return np.arange(total, dtype=np.int32)
+    try:
+        count = index(requested)
+    except TypeError as exc:
+        raise ValueError("validation_rows must be an integer") from exc
+    if isinstance(requested, (bool, np.bool_)) or not 1 <= count < total:
+        raise ValueError("validation_rows must be at least 1 and less than the electric row count")
+    rng = np.random.default_rng(_VALIDATION_SEED)
+    return np.sort(rng.choice(total, count, replace=False)).astype(np.int32)
+
+
+def _DirectSingleLayerRows(operator, vector, selected_rows, progress):
+    columns = np.arange(len(vector), dtype=np.int32)
+    result = np.empty(len(selected_rows), dtype=complex)
+    for start in range(0, len(selected_rows), 64):
+        rows = selected_rows[start:start + 64]
+        end = start + len(rows)
+        result[start:end] = np.asarray(operator.CalcSubMatrix(rows, columns)) @ vector
+        if progress is not None and (start % 4096 == 0 or end == len(selected_rows)):
+            progress("direct single-layer validation", end, len(selected_rows))
+    return result
+
+
+def SolveSweptSurface(path, omega, conductivity, *, aca_eps=None, corrected_trace=False,
+                      return_source=None, progress=None, diagnostic_sink=None, validation_rows=None):
+    """Solve the checked swept surface at one ampere.
+
+    Compressed solves check every direct row by default. Explicit sampling
+    can detect spread errors and usually misses defects confined to a few
+    rows. A sampled result has an estimate and no full independent residual.
+    """
+    if validation_rows is not None and aca_eps is None:
+        raise ValueError("validation_rows requires the compressed solve")
     from netgen.occ import OCCGeometry, WorkPlane
     from ngsolve import BND, BilinearForm, HDivSurface, LinearForm, Mesh, SurfaceL2, div, ds
     from ngsolve.bem import LaplaceSL
@@ -114,6 +152,10 @@ def SolveSweptSurface(path, omega, conductivity, *, aca_eps=None, corrected_trac
     if progress is not None:
         progress("section factorizations", len(cache), len(chord))
     rt = HDivSurface(mesh, order=0)
+    direct_rows = _ValidationRows(rt.ndof, validation_rows) if aca_eps is not None else None
+    sampled = validation_rows is not None
+    validation = "sampled" if sampled else "full"
+    sampled_residual = compressed_residual = None
     p0 = SurfaceL2(mesh, order=0)
     u, v = rt.TnT()
     q = p0.TestFunction()
@@ -239,17 +281,6 @@ def SolveSweptSurface(path, omega, conductivity, *, aca_eps=None, corrected_trac
             progress("single-layer compression", 1, 1)
         # Evaluate the independent action from Galerkin entries. At large
         # scale the FMM action may be repeatable without being additive.
-        reference_columns = np.arange(rt.ndof, dtype=np.int32)
-
-        def apply_reference_sl(vector):
-            result = np.empty(rt.ndof, dtype=complex)
-            for start in range(0, rt.ndof, 64):
-                rows = reference_columns[start:start + 64]
-                entries = np.asarray(sl_operator.CalcSubMatrix(rows, reference_columns))
-                result[rows] = entries @ vector
-                if progress is not None and (start % 4096 == 0 or rows[-1] == rt.ndof - 1):
-                    progress("direct single-layer validation", int(rows[-1] + 1), rt.ndof)
-            return result
         def apply_trace(current):
             if corrected_trace:
                 return mass_factor.solve(corrected_principal(current)) + 0.5 * current
@@ -299,7 +330,25 @@ def SolveSweptSurface(path, omega, conductivity, *, aca_eps=None, corrected_trac
             trace = average @ physical
             if diagnostic_sink is not None:
                 diagnostic_sink(correction, dict(sheet=sheet.copy(), potential=potential.copy()))
-            reference_field = 1j * omega * MU_0 * apply_reference_sl(sheet)
+            reference_field = 1j * omega * MU_0 * _DirectSingleLayerRows(sl_operator, sheet, direct_rows, progress)
+            if sampled:
+                continuity_defect = d @ sheet - g
+                other_electric = (test @ (block @ trace) + surface_impedance * (local_mass @ physical)
+                                  + d.T @ potential + 1j * omega * incident_a)
+                compressed_electric = other_electric + 1j * omega * MU_0 * apply_sl(sheet)
+                compressed_residual = float(
+                    np.hypot(np.linalg.norm(compressed_electric),
+                             np.linalg.norm(continuity_defect)) / np.linalg.norm(g))
+                direct_electric = other_electric[direct_rows] + reference_field
+                sampled_residual = float(
+                    np.hypot(np.sqrt(rt.ndof / len(direct_rows)) * np.linalg.norm(direct_electric),
+                             np.linalg.norm(continuity_defect)) / np.linalg.norm(g))
+                if code or not (sampled_residual <= 1e-6 and compressed_residual <= 1e-6):
+                    raise RuntimeError(
+                        f"sampled validation failed (estimate {sampled_residual:.3g}, "
+                        f"compressed residual {compressed_residual:.3g}); run full validation")
+                residual = None
+                break
             electric_terms = (
                 reference_field, test @ (block @ trace), surface_impedance * (local_mass @ physical),
                 d.T @ potential, 1j * omega * incident_a,
@@ -330,7 +379,7 @@ def SolveSweptSurface(path, omega, conductivity, *, aca_eps=None, corrected_trac
             # stopping norm is then relative to the defect, not the drive.
             solve_rhs = -true_defect
             solve_rhs[rt.ndof:] *= constraint_scale
-        if code or not residual <= 1e-6:
+        if not sampled and (code or not residual <= 1e-6):
             raise RuntimeError(f"HACApK solve returned {code} with true residual {residual:.3g}")
     if aca_eps is None:
         physical = projected @ sheet + incident_h
@@ -346,7 +395,10 @@ def SolveSweptSurface(path, omega, conductivity, *, aca_eps=None, corrected_trac
     return dict(R=float(surface_work.real + cap_R + transverse_R), cap_R=float(cap_R),
                 transverse_R=float(transverse_R), station_R=section_work.real, L=float(port.imag / omega + np.vdot(sheet, incident_a).real + return_self_L),
                 port_impedance=port, relative_residual=residual, sheet=sheet,
-                far_sample_error=far_sample_error)
+                far_sample_error=far_sample_error, validation=validation,
+                validation_rows_checked=len(direct_rows) if sampled else rt.ndof,
+                validation_rows_total=rt.ndof, validation_seed=_VALIDATION_SEED if sampled else None,
+                sampled_residual_estimate=sampled_residual, compressed_residual=compressed_residual)
 
 
 def _ImpressedReturnPairings(space, points, strengths):
@@ -393,6 +445,7 @@ def main(argv=None):
     parser.add_argument("--conductivity", type=float, required=True, help="conductivity in S/m")
     parser.add_argument("--threads", type=int, default=1, help="NGSolve CPU thread count")
     parser.add_argument("--aca-eps", type=float, help="HACApK relative assembly tolerance")
+    parser.add_argument("--validation-rows", type=int, help="sample direct rows in compressed mode; default checks all rows")
     parser.add_argument("--return-source", required=True,
                         help="NPZ with unit-current quadrature points, strengths and self_L")
     args = parser.parse_args(argv)
@@ -404,12 +457,18 @@ def main(argv=None):
     with TaskManager():
         result = SolveSweptSurface(
             args.surface, 2*np.pi*args.frequency, args.conductivity, aca_eps=args.aca_eps,
-            corrected_trace=True, return_source=impressed,
+            corrected_trace=True, return_source=impressed, validation_rows=args.validation_rows,
         )
     port = result["port_impedance"]
     print(json.dumps(dict(R_ohm=result["R"], L_H=result["L"], cap_R_ohm=result["cap_R"],
                           transverse_R_ohm=result["transverse_R"], port_R_ohm=port.real,
-                          port_X_ohm=port.imag, relative_residual=result["relative_residual"]),
+                          port_X_ohm=port.imag, relative_residual=result["relative_residual"],
+                          validation=result["validation"],
+                          validation_rows_checked=result["validation_rows_checked"],
+                          validation_rows_total=result["validation_rows_total"],
+                          validation_seed=result["validation_seed"],
+                          sampled_residual_estimate=result["sampled_residual_estimate"],
+                          compressed_residual=result["compressed_residual"]),
                      indent=2))
 
 
