@@ -439,6 +439,8 @@ class "FieldAPI" (
     token field:wallTreatment (
         allowedTokens = ["two_layer_wolfshtein_wall_function"]
     )
+    double field:wallLogConstant
+    double field:wallKarmanConstant
     token field:formulation
     rel field:regions
 }

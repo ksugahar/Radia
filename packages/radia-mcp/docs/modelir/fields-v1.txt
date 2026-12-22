@@ -119,6 +119,8 @@ FieldAPI.field:surfaceTension
 FieldAPI.field:flowRegime
 FieldAPI.field:turbulenceModel
 FieldAPI.field:wallTreatment
+FieldAPI.field:wallLogConstant
+FieldAPI.field:wallKarmanConstant
 FieldAPI.field:formulation
 FieldAPI.field:regions
 SourceAPI.source:kind

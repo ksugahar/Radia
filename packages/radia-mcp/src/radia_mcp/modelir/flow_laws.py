@@ -1,6 +1,6 @@
 """Flow and scalar law validation and reference calculations."""
 
-from math import exp, expm1, hypot, isfinite, pi
+from math import exp, expm1, hypot, isfinite, log, pi
 
 from .laws import _fail, _attribute_number, _prim, _require_fields, _targets, _token, _value, _vector
 
@@ -285,6 +285,27 @@ def _validate_phases(stage, prim):
                 _fail(prim, "boundary:contactAngle", "requires positive surface tension")
 
 
+def wall_function_u_plus(y_plus, log_constant, karman_constant):
+    """Evaluate the viscous or logarithmic branch at a first-layer point."""
+    if (not all(map(isfinite, (y_plus, log_constant, karman_constant)))
+            or y_plus < 0 or min(log_constant, karman_constant) <= 0):
+        raise ValueError("requires nonnegative y+ and positive finite wall constants")
+    if y_plus <= 5:
+        return y_plus
+    if y_plus >= 30:
+        return (log(log_constant) + log(y_plus)) / karman_constant
+    raise ValueError("wall function is undefined between y+ of 5 and 30")
+
+
+def _validate_wall_constants(prim):
+    for name in ("field:wallLogConstant", "field:wallKarmanConstant"):
+        if _value(prim, name) is not None:
+            if (_value(prim, "field:wallTreatment") != "two_layer_wolfshtein_wall_function"
+                    or _value(prim, "field:formulation") not in _FLUID):
+                _fail(prim, name, "requires a two_layer_wolfshtein_wall_function fluid field")
+            _attribute_number(prim, name, positive=True)
+
+
 def validate_flow_laws(stage):
     """Validate optional wall, potential-flow and buoyancy records."""
     prims = list(stage.Traverse())
@@ -294,6 +315,7 @@ def validate_flow_laws(stage):
     defaults = _defaults(prims)
     for prim in prims:
         if version is None or version >= (1, 1, 0):
+            _validate_wall_constants(prim)
             _validate_inflow_state(stage, prim)
             _validate_phases(stage, prim)
         _validate_flow_boundary(stage, prim, defaults)

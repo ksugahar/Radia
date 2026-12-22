@@ -427,6 +427,21 @@ in-phase real amplitude with the declared peak or RMS convention.
 The standard_k_epsilon and sst_k_omega turbulence models describe turbulent
 fluid fields. An omitted wall treatment is unknown and readers never assume one.
 
+The two_layer_wolfshtein_wall_function treatment uses
+$Re_y=\sqrt{k}y/\nu$. For $Re_y\le 200$, $\epsilon=C_\mu^{3/4}k^{3/2}/l$,
+$l=\kappa y(1-\exp(-Re_y/A))$, and $A=2\kappa C_\mu^{-3/4}$.
+
+In the first layer, $u_*=C_\mu^{1/4}\sqrt{k_1}$ and $y^+=u_*y_1/\nu$.
+The wall shear is $\rho\nu(y^+/u^+)U_1/y_1$ and the first-layer eddy
+viscosity is $\nu(y^+/u^+-1)$. Use $u^+=y^+$ for $y^+\le5$ and
+$u^+=\ln(Ey^+)/\kappa$ for $y^+\ge30$. A reader refuses to solve if a wall
+point has $5<y^+<30$. The placement of $y_1$ and $U_1$ at a node or cell
+centre is unspecified.
+
+Author positive dimensionless field:wallLogConstant ($E$) and
+field:wallKarmanConstant ($\kappa$) only with this treatment. A reader
+refuses to solve if either constant is missing.
+
 Moving and rotating walls and buoyancy apply to `fluid` fields. A
 prescribed velocity potential on a `potential_flow` field uses
 v = +grad phi. A moving no-slip wall translates in its plane. The reader

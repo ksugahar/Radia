@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define the two-layer wall treatment and its wall constants.
+
 - Define two-branch WLF shifts for Prony relaxation.
 
 - Define eigenfrequency linearization about a deformed stationary state.
