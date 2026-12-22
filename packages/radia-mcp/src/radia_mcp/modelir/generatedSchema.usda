@@ -843,6 +843,8 @@ class "StudyAPI"
         }
     )
     bool study:mechanicalConstantTemperature
+    rel study:linearizationStudy
+    token study:linearizationState (allowedTokens = ["deformed_state"])
     bool study:geometricNonlinearity
     token study:loadSequence (allowedTokens = ["temperature_stages"])
     token study:loadStepTemperatureMode (allowedTokens = ["uniform_absolute"])

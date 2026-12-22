@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define eigenfrequency linearization about a deformed stationary state.
+
 - Define the isochoric neo-Hookean law with quadratic volumetric energy.
 
 - Define incremental B-H permeability and DC coil bias.

@@ -82,6 +82,9 @@ def validate_hyperelastic_laws(stage):
     for study in prims:
         if study.HasAPI("StudyAPI") and structural_fields.intersection(
                 _targets(study, "study:fields") or structural_fields):
+            base = _targets(study, "study:linearizationStudy")
+            if _value(study, "study:kind") == "eigenfrequency" and base:
+                study = stage.GetPrimAtPath(base[0])
             _require_geometric_nonlinearity(study)
 
 

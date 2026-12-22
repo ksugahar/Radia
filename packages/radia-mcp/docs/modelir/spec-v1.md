@@ -1054,8 +1054,29 @@ Hooke's law with G and K. For Poisson ratio ν,
 K = 2G(1 + ν)/(3(1 - 2ν)).
 
 A mechanical study using the material in a region of its selected fields
-requires study:geometricNonlinearity = true. With no field selection,
+requires study:geometricNonlinearity = true. For an eigenfrequency study
+with deformed-state linearization, this requirement applies to its base
+study. With no field selection,
 the study uses all fields.
+
+### Eigenfrequency about a deformed stationary state
+
+An eigenfrequency StudyAPI can declare study:linearizationState =
+deformed_state together with study:linearizationStudy. The relationship
+targets exactly one different stationary StudyAPI. The base study cannot
+author either linearization property. Geometric nonlinearity alone does
+not imply this linearization. If the eigenfrequency study uses a
+hyperelastic material, its base study requires geometric nonlinearity.
+
+The eigenproblem uses tangent stiffness at the final converged state of
+the base study, including its deformed geometry and stress, with mass
+conserved. Base loads are held as dead loads with fixed direction
+and magnitude. A reader refuses loads that follow the surface and
+piezoelectric materials in regions of the eigenfrequency study's fields.
+
+Imported deformed_geometry carries shape without stress. It is
+incompatible with this linearization on the same eigenfrequency study
+because it would apply the shape twice.
 
 ## Typed USD schema
 
@@ -1463,6 +1484,8 @@ above and reads the typed OpenBoundaryAPI block.
 | `study:mechanicalTemperature` | double | K | Optional | — | — | Mechanical temperature |
 | `study:stressFreeTemperature` | double | K | Optional | — | — | Stress free temperature |
 | `study:mechanicalConstantTemperature` | bool | — | Optional | — | — | Mechanical constant temperature |
+| `study:linearizationStudy` | relationship | — | Optional | — | — | USD target paths for linearization Study |
+| `study:linearizationState` | token | — | Optional | — | `deformed_state` | Linearization state |
 | `study:geometricNonlinearity` | bool | — | Optional | — | — | Geometric nonlinearity |
 | `study:loadSequence` | token | — | Optional | — | `temperature_stages` | Load sequence |
 | `study:loadStepTemperatureMode` | token | — | Optional | — | `uniform_absolute` | Load step temperature mode |
