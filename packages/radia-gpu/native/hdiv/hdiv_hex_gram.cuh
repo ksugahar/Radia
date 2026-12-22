@@ -336,7 +336,12 @@ __device__ inline void hexTensorBlock(const HexDevice& d,int t,int s,int img,int
     const bool fp32=fp32Pairs&&hexTetNearProducts(d,t,s,img,cls);
     const int farLevel=cls==hexFarClass&&d.type?hexFarLevel(d,t,s,img):0;
     const HexRule& R=product?(d.affine[t]&&d.affine[s]?d.pairAffine:d.pair):graded?(cellT&&d.nearCell.n?d.nearCell:d.nearOut):hexFarRule(d,farLevel);
-    const int N=R.n,nc=cellT?N:1,npT=N*N*nc;int npS=0;
+    const bool composite=cls==hexCompositeClass;
+    const bool directComposite=composite&&img==0&&d.imageCount==0;
+    const bool near7=directComposite&&rad_hdiv::UseHexNearOuter(R.n, true, hexTouch(d,t,s,img),
+        radia_hdiv_typed::InHexNearBand(hexSep(d,t,s,img),d.nearGrade*(d.size[t]+d.size[s]),
+            nullptr,cellT?3:2,nullptr,cellS?3:2));
+    const int N=near7?rad_hdiv::HexNearOuterCount:R.n,nc=cellT?N:1,npT=N*N*nc;int npS=0;
     double* source=scratch;
     if(product){const int ncs=cellS?N:1;npS=N*N*ncs;
         for(int q=threadIdx.x;q<npS;q+=blockDim.x){const int a=q/(N*ncs),b=(q/ncs)%N,c=q%ncs;
@@ -358,7 +363,6 @@ __device__ inline void hexTensorBlock(const HexDevice& d,int t,int s,int img,int
         for(int l=threadIdx.x;l<nS;l+=blockDim.x)if(!hexMonomialCoeff(lin,scaleInv,cellS,hexExponent(d,s,l),scratch+std::size_t(l)*ncoeff))atomicExch(invalid,1);
         local=scratch;__syncthreads();}
     const bool switched=graded&&d.innerSwitch>0.0;const int nFar=hexFarRule(d,farLevel).n;
-    const bool composite=cls==hexCompositeClass;
     // The smooth inner part of a non-self composite block uses the same source
     // rule at every target point. Keep its charge densities in the existing
     // far-table workspace, alongside the target rows.
@@ -369,9 +373,17 @@ __device__ inline void hexTensorBlock(const HexDevice& d,int t,int s,int img,int
     double* rows=scratch+std::size_t(npS)*(4+nS)+gradedCoeff+std::size_t(farPoints)*nS;const int width=nS+nT;
     for(int q=threadIdx.x;q<npT;q+=blockDim.x){double xi[3],wq;
         if(product){const int a=q/(N*nc),b=(q/nc)%N,c=q%nc;xi[0]=R.x[a];xi[1]=R.x[b];xi[2]=cellT?R.x[c]:0.0;wq=R.w[a]*R.w[b]*(cellT?R.w[c]:1.0);}
+        else if(near7){
+            double wx,wy,wz=1.0;
+            rad_hdiv::HexNearOuterNode(q%N,xi[0],wx);
+            rad_hdiv::HexNearOuterNode((q/N)%N,xi[1],wy);
+            xi[2]=0.0;
+            if(cellT)rad_hdiv::HexNearOuterNode(q/(N*N),xi[2],wz);
+            wq=wx*wy*wz;
+        }
         else{const int ix=q%N,iy=(q/N)%N,iz=q/(N*N);xi[0]=R.x[ix];xi[1]=R.x[iy];xi[2]=cellT?R.x[iz]:0.0;wq=R.w[ix]*R.w[iy]*(cellT?R.w[iz]:1.0);}
         double X[3],Xm[3];
-        if(composite){
+        if(composite&&!near7){
             const double* mapped=hexFarPoints(d,0,t)+3*std::size_t(q);
             for(int axis=0;axis<3;++axis)X[axis]=mapped[axis];
         }else hexPoint(d,t,xi,X);
