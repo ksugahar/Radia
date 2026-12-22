@@ -11,6 +11,26 @@
 
 namespace rad_hdiv {
 
+constexpr int HexNearOuterCount = 7;
+
+RAD_HDIV_QUADRATURE_HD inline bool UseHexNearOuter(int originalCount, bool direct,
+                                                    bool touching, bool near)
+{
+    return originalCount == 9 && direct && !touching && near;
+}
+
+RAD_HDIV_QUADRATURE_HD inline void HexNearOuterNode(int index, double& point, double& weight)
+{
+    const double points[HexNearOuterCount] = {
+        0.025446043828620737, 0.12923440720030277, 0.2970774243113014, 0.5,
+        0.7029225756886985, 0.8707655927996972, 0.9745539561713793};
+    const double weights[HexNearOuterCount] = {
+        0.06474248308443485, 0.13985269574463833, 0.19091502525255947, 0.2089795918367347,
+        0.19091502525255947, 0.13985269574463833, 0.06474248308443485};
+    point = points[index];
+    weight = weights[index];
+}
+
 RAD_HDIV_QUADRATURE_HD inline bool CurvedCornerTouch(const int* a, int na, const int* b, int nb)
 {
     int shared = 0;

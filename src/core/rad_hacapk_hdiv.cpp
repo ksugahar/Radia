@@ -4980,15 +4980,17 @@ void RadHACApKChargeGram::BuildHexInnerRules()
 {
     m_hexInnerRules.clear();
     if (m_hexAffineOrder != 2) return;
-    m_hexInnerRules.resize((size_t)m_n_el + (size_t)m_hex_n_bf);
-    auto build = [&](int kind, int host, HexFarRule& rule) {
+    const size_t hosts = (size_t)m_n_el + (size_t)m_hex_n_bf;
+    const bool prepareNear = m_glOut.size() == 9 && m_image_masks.empty();
+    m_hexInnerRules.resize(hosts*(prepareNear ? 2 : 1));
+    auto build = [&](int kind, int host, HexFarRule& rule, const auto& points, const auto& weights) {
         const std::vector<int>& charges = kind == 0
             ? m_cellCharges[host] : m_faceCharges[host];
         const bool cell = kind == 0;
         // This rule serves only smooth non-near pairs.  Reuse the complete
         // outer tensor rule; m_glIn is reserved for the singular/near Duffy
         // kernel and may be deliberately much richer.
-        const int n1 = (int)m_glOut.size();
+        const int n1 = (int)points.size();
         const int np = cell ? n1*n1*n1 : n1*n1;
         const double* nodes = cell ? &m_hexNodes[(size_t)host*81]
                                    : &m_quadNodes[(size_t)host*27];
@@ -5002,23 +5004,32 @@ void RadHACApKChargeGram::BuildHexInnerRules()
             for (int iy = 0; iy < n1; ++iy)
                 for (int ix = 0; ix < n1; ++ix, ++q) {
                     const double reference[3] = {
-                        m_glOut[ix], m_glOut[iy], cell ? m_glOut[iz] : 0.0};
+                        points[ix], points[iy], cell ? points[iz] : 0.0};
                     if (cell) HexQ2MapX(nodes, reference, &rule.x[(size_t)3*q]);
                     else {
                         const double uv[2] = {reference[0], reference[1]};
                         QuadQ2MapX(nodes, uv, &rule.x[(size_t)3*q]);
                     }
-                    rule.w[q] = m_gwOut[ix]*m_gwOut[iy]
-                              * (cell ? m_gwOut[iz] : 1.0);
+                    rule.w[q] = weights[ix]*weights[iy]
+                              * (cell ? weights[iz] : 1.0);
                     for (int local = 0; local < (int)charges.size(); ++local)
                         rule.values[(size_t)q*charges.size() + local] =
                             HexMonoEval(charges[local], reference);
                 }
     };
-    for (int host = 0; host < m_n_el; ++host)
-        build(0, host, m_hexInnerRules[(size_t)host]);
-    for (int host = 0; host < m_hex_n_bf; ++host)
-        build(1, host, m_hexInnerRules[(size_t)m_n_el + (size_t)host]);
+    auto buildHosts = [&](size_t offset, const auto& points, const auto& weights) {
+        for (int host = 0; host < m_n_el; ++host)
+            build(0, host, m_hexInnerRules[offset+(size_t)host], points, weights);
+        for (int host = 0; host < m_hex_n_bf; ++host)
+            build(1, host, m_hexInnerRules[offset+(size_t)m_n_el+(size_t)host], points, weights);
+    };
+    buildHosts(0, m_glOut, m_gwOut);
+    if (prepareNear) {
+        std::array<double, rad_hdiv::HexNearOuterCount> points, weights;
+        for (int i = 0; i < rad_hdiv::HexNearOuterCount; ++i)
+            rad_hdiv::HexNearOuterNode(i, points[i], weights[i]);
+        buildHosts(hosts, points, weights);
+    }
 }
 
 std::vector<double> RadHACApKChargeGram::QuadBlockHexAffineFarProduct(
@@ -6465,7 +6476,18 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexCompositeProduct(
     const bool cellS = kindS == 0;
     const int nsubS = cellS ? 6 : 2;
     const size_t target_rule_index = cellT ? (size_t)hT : (size_t)m_n_el + (size_t)hT;
-    const HexFarRule& target_rule = m_hexInnerRules.at(target_rule_index);
+    const size_t hostCount = (size_t)m_n_el + (size_t)m_hex_n_bf;
+    bool reduced = false;
+    if (img == 0 && m_hexInnerRules.size() == 2*hostCount && (kindT != kindS || hT != hS)) {
+        const double* ct = &m_cent[3*(size_t)tgtG[0]];
+        const double* cs = &m_cent[3*(size_t)srcG[0]];
+        const double dx = ct[0]-cs[0], dy = ct[1]-cs[1], dz = ct[2]-cs[2];
+        const bool near = HexNearBand(kindT, hT, kindS, hS, img, std::sqrt(dx*dx+dy*dy+dz*dz),
+                                     m_near_grade*(m_size[tgtG[0]]+m_size[srcG[0]]));
+        reduced = rad_hdiv::UseHexNearOuter((int)m_glOut.size(), true,
+                                          HexHostsTouch(kindT, hT, kindS, hS, img), near);
+    }
+    const HexFarRule& target_rule = m_hexInnerRules.at(target_rule_index+(reduced ? hostCount : 0));
 
     bool self_pair = kindT == kindS && hT == hS;
     if (self_pair && img != 0) {
@@ -6480,7 +6502,13 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexCompositeProduct(
     }
 
     std::vector<double> inner(nS, 0.0);
-    const int nq = (int)m_glOut.size();
+    const int nq = reduced ? rad_hdiv::HexNearOuterCount : (int)m_glOut.size();
+    const auto targetNode = [&](int i) {
+        if (!reduced) return m_glOut[i];
+        double point, weight;
+        rad_hdiv::HexNearOuterNode(i, point, weight);
+        return point;
+    };
     size_t q = 0;
     auto accumulate = [&](const double* xi) {
         const double* target = &target_rule.x[3*q];
@@ -6541,11 +6569,11 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexCompositeProduct(
     if (cellT) {
         double xi[3];
         for (int iz = 0; iz < nq; ++iz) {
-            xi[2] = m_glOut[iz];
+            xi[2] = targetNode(iz);
             for (int iy = 0; iy < nq; ++iy) {
-                xi[1] = m_glOut[iy];
+                xi[1] = targetNode(iy);
                 for (int ix = 0; ix < nq; ++ix) {
-                    xi[0] = m_glOut[ix];
+                    xi[0] = targetNode(ix);
                     accumulate(xi);
                 }
             }
@@ -6553,9 +6581,9 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexCompositeProduct(
     } else {
         double xi[3] = {0.0, 0.0, 0.0};
         for (int iy = 0; iy < nq; ++iy) {
-            xi[1] = m_glOut[iy];
+            xi[1] = targetNode(iy);
             for (int ix = 0; ix < nq; ++ix) {
-                xi[0] = m_glOut[ix];
+                xi[0] = targetNode(ix);
                 accumulate(xi);
             }
         }
