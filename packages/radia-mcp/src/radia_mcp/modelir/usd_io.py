@@ -70,7 +70,7 @@ def read_model(path):
 
 
 def _read_model_with_stage(path):
-    from . import IR_VERSION, ModelIR
+    from . import ModelIR
     from .names import require_known_names
 
     layer = Sdf.Layer.OpenAsAnonymous(str(path))
@@ -78,10 +78,6 @@ def _read_model_with_stage(path):
         raise ValueError("Could not open ModelIR layer")
     stage = Usd.Stage.Open(layer)
     prim = stage.GetDefaultPrim()
-    if (prim and not prim.GetAttribute("model:irVersion")
-            and any(attr.GetName().startswith("model:record:") for attr in prim.GetAuthoredAttributes())):
-        with Usd.EditContext(stage, stage.GetSessionLayer()):
-            prim.CreateAttribute("model:irVersion", Sdf.ValueTypeNames.String).Set(IR_VERSION)
     require_known_names(stage, require_version=True)
     record = {"name": prim.GetAttribute("model:name").Get()}
     for field in fields(ModelIR):

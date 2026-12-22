@@ -93,7 +93,7 @@ def test_route_refuses_unsupported_record_features(tmp_path, feature):
         ))
     else:
         table = PropertyTable("time", "multiplier", [[0, 1], [20, 0]], "previous")
-        model.sources.append(Source("unused", "heat_source", "other", **{feature: table}))
+        model.sources.append(Source("unused", "current_density", "other", **{feature: table}))
         model.study = (Study("frequency", frequency=10_000, phasor_amplitude="peak")
                        if feature == "amplitude_envelope" else Study("transient"))
     path = tmp_path / "case.usda"

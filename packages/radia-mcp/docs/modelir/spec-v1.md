@@ -914,7 +914,8 @@ Outside a nonperiodic table, constant extrapolation holds the nearest end
 value. A reader refuses extrapolation when no rule is given.
 
 In a transient study, Source.time_multiplier scales instantaneous current
-and excludes phase_rad. In a frequency study, Source.amplitude_envelope
+and excludes phase_rad. Both Python tables apply to coil and current_density
+sources. In a frequency study, Source.amplitude_envelope
 (or source:amplitudeEnvelope on the USD source) is a nonnegative time-table
 factor on peak harmonic amplitude and preserves phase. The source cannot
 also specify a time multiplier or source:timeFunction. The envelope uses

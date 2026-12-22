@@ -69,7 +69,7 @@ BC_KINDS = (
     "thermal_insulation",         # n.q = 0    (natural / adiabatic)
     "heat_flux",                  # n.q = value
     "convection",                 # n.q = h(T - value)
-    "surface_radiation",
+    "surface_radiation",          # n.q = eps sigma_SB (T^4 - Ta^4), black ambient
     # --- structural: value unused / scalar pressure ---
     "fixed_displacement",         # u = 0  (Fixed Constraint)
     "roller",                     # u.n = 0 (Roller / symmetry)
@@ -210,8 +210,9 @@ class BoundaryCondition:
             if self.surface_emissivity is not None or self.radiation_ambient_temperature is not None:
                 raise ValueError("surface_emissivity and radiation_ambient_temperature require surface_radiation")
             return
-        if self.value is not None or self.convection_coefficient is not None:
-            raise ValueError("surface_radiation forbids value and convection_coefficient")
+        if (self.value is not None or self.convection_coefficient is not None
+                or self.time_multiplier is not None or self.spatial_samples):
+            raise ValueError("surface_radiation forbids value, convection_coefficient, time_multiplier and spatial_samples")
         validate_surface_radiation_parameters(self.surface_emissivity, self.radiation_ambient_temperature)
 
 
@@ -442,6 +443,9 @@ class ModelIR:
         from .time_tables import validate_time_table
 
         for source in self.sources:
+            if (source.kind not in ("coil", "current_density")
+                    and (source.time_multiplier is not None or source.amplitude_envelope is not None)):
+                raise ValueError("time_multiplier and amplitude_envelope scale the current of a coil or current_density source")
             if source.time_multiplier is not None:
                 if source.amplitude_envelope is not None or source.phase_rad is not None:
                     raise ValueError("time_multiplier cannot be combined with amplitude_envelope or phase_rad")

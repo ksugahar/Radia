@@ -131,15 +131,20 @@ def test_typed_10_khz_pulse(tmp_path):
         validate_laws(stage)
 
 
-def test_versionless_record_checks_source_context(tmp_path):
+def test_record_without_a_version_is_refused(tmp_path):
     path = tmp_path / "source.usda"
     write_model(path, ModelIR("source", sources=[Source("coil", "coil", "domain", time_multiplier=table())],
                               study=Study("transient")))
     stage = Usd.Stage.Open(str(path))
-    root = stage.GetDefaultPrim()
-    root.RemoveProperty("model:irVersion")
-    study = root.GetAttribute("model:record:study")
-    study.Set(study.Get().replace("transient", "stationary"))
+    stage.GetDefaultPrim().RemoveProperty("model:irVersion")
     stage.GetRootLayer().Save()
-    with pytest.raises(ValueError, match="transient study"):
+    with pytest.raises(ValueError, match="version"):
         read_model(path)
+
+
+@pytest.mark.parametrize("field,kind", [("time_multiplier", "transient"), ("amplitude_envelope", "frequency")])
+def test_time_laws_scale_currents_only(field, kind):
+    source = Source("heater", "heat_source", "domain", magnitude=1)
+    setattr(source, field, table())
+    with pytest.raises(ValueError, match="coil or current_density"):
+        ModelIR("heater", sources=[source], study=Study(kind)).validate_source_time_tables()

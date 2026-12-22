@@ -7,7 +7,7 @@ from dataclasses import replace
 import pytest
 
 pytest.importorskip("pxr")
-from radia_mcp.modelir import BoundaryCondition, ModelIR
+from radia_mcp.modelir import BoundaryCondition, ModelIR, PropertyTable
 from radia_mcp.modelir.thermal_laws import surface_radiation_flux
 from radia_mcp.modelir.usd_io import read_model, write_model
 
@@ -45,6 +45,8 @@ def test_radiation_roundtrip(tmp_path):
     ({"radiation_ambient_temperature": float("inf")}, "ambient_temperature"),
     ({"value": 0}, "forbids"),
     ({"convection_coefficient": 0}, "forbids"),
+    ({"spatial_samples": [[0, 0, 0, 1]]}, "forbids"),
+    ({"time_multiplier": PropertyTable("time", "multiplier", [[0, 1]])}, "forbids"),
 ])
 def test_radiation_rejections(tmp_path, changes, match):
     model = ModelIR("wall", boundary_conditions=[replace(RADIATION, **changes)])
