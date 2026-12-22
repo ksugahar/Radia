@@ -2,6 +2,8 @@
 Assumes: synthetic diode data and a mechanical rotor angle in radians.
 """
 
+from math import pi
+
 import pytest
 
 from radia_mcp.modelir.laws import validate_laws
@@ -66,3 +68,12 @@ def test_circuit_record(kind, attr, value, error):
             validate_laws(stage)
         stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.0.0")
     validate_laws(stage)
+
+
+@pytest.mark.parametrize("period", [1, 0.1, 2 * pi / 3, 2 * pi / 7])
+def test_switch_at_period_multiples(period):
+    """Guards: each repeated origin selects the first row.
+    Assumes: the query uses the same floating-point product as the origin.
+    """
+    for k in range(-300, 300):
+        assert switch_state(k * period, [0, .3 * period, .6 * period], [1, 0, 0], period) == 1
