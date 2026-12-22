@@ -2889,15 +2889,18 @@ RAD_FIELD_KERNEL static void P2TriShape(RAD_FIELD_REAL xi, RAD_FIELD_REAL eta, R
 }
 
 // X(xi,eta) and the two tangents dX/dxi, dX/deta for a P2 curved triangle (nodes = 6 x 3).
+template<bool WithTangents = true>
 RAD_FIELD_KERNEL static void CurvedTriEval(const RAD_FIELD_REAL nodes[6][3], RAD_FIELD_REAL xi, RAD_FIELD_REAL eta,
                           RAD_FIELD_REAL X[3], RAD_FIELD_REAL Xu[3], RAD_FIELD_REAL Xv[3])
 {
     RAD_FIELD_REAL N[6], dNxi[6], dNeta[6]; P2TriShape(xi, eta, N, dNxi, dNeta);
-    for (int k = 0; k < 3; ++k) { X[k]=0; Xu[k]=0; Xv[k]=0; }
+    for (int k = 0; k < 3; ++k) { X[k]=0; if constexpr (WithTangents) { Xu[k]=0; Xv[k]=0; } }
     for (int i = 0; i < 6; ++i) for (int k = 0; k < 3; ++k) {
         X[k]  += N[i]    * nodes[i][k];
-        Xu[k] += dNxi[i] * nodes[i][k];
-        Xv[k] += dNeta[i]* nodes[i][k];
+        if constexpr (WithTangents) {
+            Xu[k] += dNxi[i] * nodes[i][k];
+            Xv[k] += dNeta[i]* nodes[i][k];
+        }
     }
 }
 
@@ -2998,14 +3001,17 @@ RAD_FIELD_KERNEL static void P2TetShape(RAD_FIELD_REAL xi, RAD_FIELD_REAL eta, R
     }
 }
 
+template<bool WithJacobian = true>
 RAD_FIELD_KERNEL static void CurvedTetEval(const RAD_FIELD_REAL nodes[10][3], RAD_FIELD_REAL xi, RAD_FIELD_REAL eta, RAD_FIELD_REAL zeta,
                           RAD_FIELD_REAL X[3], RAD_FIELD_REAL Jac[3][3])     // Jac[k][c] = dX_k/dxi_c
 {
     RAD_FIELD_REAL N[10], dN[10][3]; P2TetShape(xi, eta, zeta, N, dN);
-    for (int k = 0; k < 3; ++k) { X[k]=0; for (int c=0;c<3;++c) Jac[k][c]=0; }
+    for (int k = 0; k < 3; ++k) { X[k]=0; if constexpr (WithJacobian) { for (int c=0;c<3;++c) Jac[k][c]=0; } }
     for (int i = 0; i < 10; ++i) for (int k = 0; k < 3; ++k) {
         X[k] += N[i]*nodes[i][k];
-        for (int c = 0; c < 3; ++c) Jac[k][c] += dN[i][c]*nodes[i][k];
+        if constexpr (WithJacobian) {
+            for (int c = 0; c < 3; ++c) Jac[k][c] += dN[i][c]*nodes[i][k];
+        }
     }
 }
 
@@ -3103,6 +3109,19 @@ RAD_FIELD_KERNEL RAD_FIELD_REAL CurvedTetPotential(const RAD_FIELD_REAL nodes[10
     CurvedTetPotentialMoments(nodes, p, gl, gw, nq, include_measure, 1,
         [&](int, int axis){ return exponents[axis]; }, &acc);
     return acc;
+}
+
+// Reference-density integration needs the physical point and no map measure.
+RAD_FIELD_KERNEL void CurvedTriMapPoint(const RAD_FIELD_REAL nodes[6][3], RAD_FIELD_REAL xi,
+                                       RAD_FIELD_REAL eta, RAD_FIELD_REAL X[3])
+{
+    CurvedTriEval<false>(nodes, xi, eta, X, nullptr, nullptr);
+}
+
+RAD_FIELD_KERNEL void CurvedTetMapPoint(const RAD_FIELD_REAL nodes[10][3], RAD_FIELD_REAL xi,
+                                       RAD_FIELD_REAL eta, RAD_FIELD_REAL zeta, RAD_FIELD_REAL X[3])
+{
+    CurvedTetEval<false>(nodes, xi, eta, zeta, X, nullptr);
 }
 
 // ---- OUTER-quadrature helpers for the curved charge Gram: curved physical point X(xi) + curved MEASURE at a

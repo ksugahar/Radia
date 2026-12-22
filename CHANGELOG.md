@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reuse tensor basis evaluations in HEX charge-Gram blocks and omit geometric measure evaluation for reference-density curved TET quadrature.
 - Add axisymmetric FEM-BEM coupling for induction heating of workpieces of revolution. The steel FEM deposits Joule loss in the thermal volume, and the exterior BEM uses a circumferentially averaged, coil-only drive. Workpiece feedback on coil current and impedance is outside the model.
 - Refine mapped HEX exterior field quadrature and evaluate curved TET fields from Piola-weighted HDiv charges.
 - Add depth-temperature ESIM for induction heating of solid round bars. The axisymmetric workflow accepts a temperature-dependent electromagnetic material and deposits the calculated loss in the workpiece volume.

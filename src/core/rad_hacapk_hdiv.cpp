@@ -1965,6 +1965,11 @@ void RadHACApKChargeGram::PhiInnerHOHostVec(
     }
 }
 
+namespace rad_hdiv {
+void CurvedTriMapPoint(const double nodes[6][3], double xi, double eta, double X[3]);
+void CurvedTetMapPoint(const double nodes[10][3], double xi, double eta, double zeta, double X[3]);
+}
+
 // Curved P2 counterpart of PhiInnerHOHostVec.  A scalar PhiAtHO_Curved call repeats the closest-reference
 // search, curved map/Jacobian, kernel distance, and Duffy loop for every co-located monomial.  NGSolve-style
 // element kernels evaluate geometry once and all local shape functions together; do the same here and return
@@ -2008,12 +2013,14 @@ void RadHACApKChargeGram::PhiInnerHOCurvedHostVec(
                             double z[3];
                             for (int k = 0; k < 3; ++k)
                                 z[k] = xi0[k] + u*(d1[k] + v*(e21[k] + w*e32[k]));
-                            double X[3], dV;
-                            rad_hdiv::CurvedTetMapMeasure(nodes, z[0], z[1], z[2], X, dV);
+                            double X[3], measure = 1.0;
+                            if (m_curvedReferenceDensity)
+                                rad_hdiv::CurvedTetMapPoint(nodes, z[0], z[1], z[2], X);
+                            else
+                                rad_hdiv::CurvedTetMapMeasure(nodes, z[0], z[1], z[2], X, measure);
                             const double dx = p[0]-X[0], dy = p[1]-X[1], dz = p[2]-X[2];
                             const double r = std::sqrt(dx*dx + dy*dy + dz*dz);
                             if (r < 1e-300) continue;
-                            const double measure = m_curvedReferenceDensity ? 1.0 : dV;
                             const double common = (gw[a]*gw[b]*gw[c]/3.0)*(u*u*v*D)*measure/r;
                             for (size_t local = 0; local < charges.size(); ++local) {
                                 const int* e = &m_expo[(size_t)3*charges[local]];
@@ -2044,12 +2051,14 @@ void RadHACApKChargeGram::PhiInnerHOCurvedHostVec(
                 const double v = gl[b];
                 const double xi = xi0[0] + u*e1x + u*v*(e2x-e1x);
                 const double eta = xi0[1] + u*e1y + u*v*(e2y-e1y);
-                double X[3], dA;
-                rad_hdiv::CurvedTriMapMeasure(nodes, xi, eta, X, dA);
+                double X[3], measure = 1.0;
+                if (m_curvedReferenceDensity)
+                    rad_hdiv::CurvedTriMapPoint(nodes, xi, eta, X);
+                else
+                    rad_hdiv::CurvedTriMapMeasure(nodes, xi, eta, X, measure);
                 const double dx = p[0]-X[0], dy = p[1]-X[1], dz = p[2]-X[2];
                 const double r = std::sqrt(dx*dx + dy*dy + dz*dz);
                 if (r < 1e-300) continue;
-                const double measure = m_curvedReferenceDensity ? 1.0 : dA;
                 const double common = gw[a]*gw[b]*(u*sgn2)*measure/r;
                 for (size_t local = 0; local < charges.size(); ++local) {
                     const int* e = &m_expo[(size_t)3*charges[local]];
@@ -3284,6 +3293,74 @@ double RadHACApKChargeGram::HexMonoEval(int charge, const double xi[3]) const
         for (int k = 0; k < e[d]; ++k) v *= xi[d];
     return v;
 }
+
+// Evaluate the canonical tensor-product basis by reusing each prefix.
+// Multiplying in x, y, z order preserves the scalar evaluator's rounding.
+class HexMonomialBlock {
+public:
+    static constexpr int capacity = 27;
+
+    HexMonomialBlock(bool cell, const std::vector<int>& charges, const std::vector<int>& exponents)
+        : m_charges(charges), m_exponents(exponents)
+    {
+        const size_t count = charges.size();
+        const int width = count == (cell ? 8 : 4) ? 2
+                        : count == (cell ? 27 : 9) ? 3 : 0;
+        if (!width) return;
+        for (int local = 0; local < static_cast<int>(count); ++local) {
+            const int* e = exponent(local);
+            if (e[0] != local % width || e[1] != local / width % width ||
+                e[2] != local / (width*width))
+                return;
+        }
+        m_tensorSize = static_cast<int>(count);
+    }
+
+    void Evaluate(const double* xi, double* values) const
+    {
+        switch (m_tensorSize) {
+        case 4:  EvaluateTensor<2, false>(xi, values); return;
+        case 8:  EvaluateTensor<2, true>(xi, values); return;
+        case 9:  EvaluateTensor<3, false>(xi, values); return;
+        case 27: EvaluateTensor<3, true>(xi, values); return;
+        }
+        for (int local = 0; local < static_cast<int>(m_charges.size()); ++local) {
+            const int* e = exponent(local);
+            double value = 1.0;
+            for (int axis = 0; axis < 3; ++axis)
+                for (int power = 0; power < e[axis]; ++power)
+                    value *= xi[axis];
+            values[local] = value;
+        }
+    }
+
+    bool IsTensor() const { return m_tensorSize != 0; }
+
+private:
+    const int* exponent(int local) const
+    {
+        return &m_exponents[3*static_cast<size_t>(m_charges[local])];
+    }
+
+    template<int Width, bool Cell>
+    static void EvaluateTensor(const double* xi, double* values)
+    {
+        values[0] = 1.0;
+        values[1] = xi[0];
+        if constexpr (Width == 3) values[2] = xi[0]*xi[0];
+        for (int y = 1; y < Width; ++y)
+            for (int x = 0; x < Width; ++x)
+                values[y*Width + x] = values[(y-1)*Width + x]*xi[1];
+        if constexpr (Cell)
+            for (int z = 1; z < Width; ++z)
+                for (int xy = 0; xy < Width*Width; ++xy)
+                    values[z*Width*Width + xy] = values[(z-1)*Width*Width + xy]*xi[2];
+    }
+
+    const std::vector<int>& m_charges;
+    const std::vector<int>& m_exponents;
+    int m_tensorSize = 0;
+};
 
 static constexpr int HEX_AFFINE_POLY_N = 84;
 static constexpr int QUAD_AFFINE_POLY_N = 35;
@@ -6264,9 +6341,16 @@ void RadHACApKChargeGram::PhiInnerHexRadialHostVec(
     const int nq = (int)m_glIn.size();
     const int nS = (int)srcG.size();
 
+    const HexMonomialBlock basis(cell, srcG, m_expo);
+    double values[HexMonomialBlock::capacity];
     radia_hdiv_typed::HexRadialPotential(
         cell,nodes,p,reference,m_glIn.data(),m_gwIn.data(),nq,nS,inn,HexQ2MapX,QuadQ2MapX,
-        [&](int local,const double* xi){return HexMonoEval(srcG[local],xi);});
+        [&](int local, const double* xi) {
+            if (!basis.IsTensor()) return HexMonoEval(srcG[local], xi);
+            // The shared rule visits the local modes in order at each point.
+            if (local == 0) basis.Evaluate(xi, values);
+            return values[local];
+        });
 }
 
 
@@ -6290,11 +6374,18 @@ void RadHACApKChargeGram::PhiInnerHexConeFanVec(
     const size_t nmax = (size_t)std::max(nqa, nqr);
     std::vector<double> tn(nmax), tw(nmax), sn(nmax), sw(nmax), rn(nmax), rw(nmax);
 
+    const HexMonomialBlock basis(cell, srcG, m_expo);
+    double values[HexMonomialBlock::capacity];
     radia_hdiv_typed::HexConeFanPotential(
         cell,nodes,p,reference,gla.data(),gwa.data(),nqa,glr.data(),gwr.data(),nqr,nS,inn,
         tn.data(),tw.data(),sn.data(),sw.data(),rn.data(),rw.data(),
         HexQ2MapX,QuadQ2MapX,HexQ2Map,QuadQ2Map,
-        [&](int local,const double* xi){return HexMonoEval(srcG[local],xi);});
+        [&](int local, const double* xi) {
+            if (!basis.IsTensor()) return HexMonoEval(srcG[local], xi);
+            // The shared rule visits the local modes in order at each point.
+            if (local == 0) basis.Evaluate(xi, values);
+            return values[local];
+        });
 }
 
 bool RadHACApKChargeGram::HexQ2ClosestReference(
@@ -6315,9 +6406,8 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexCompositeProduct(
     const bool cellT = kindT == 0;
     const bool cellS = kindS == 0;
     const int nsubS = cellS ? 6 : 2;
-    const double* target_nodes = cellT
-        ? &m_hexNodes[(size_t)hT*81]
-        : &m_quadNodes[(size_t)hT*27];
+    const size_t target_rule_index = cellT ? (size_t)hT : (size_t)m_n_el + (size_t)hT;
+    const HexFarRule& target_rule = m_hexInnerRules.at(target_rule_index);
 
     bool self_pair = kindT == kindS && hT == hS;
     if (self_pair && img != 0) {
@@ -6333,10 +6423,11 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexCompositeProduct(
 
     std::vector<double> inner(nS, 0.0);
     const int nq = (int)m_glOut.size();
-    auto accumulate = [&](const double* xi, double weight) {
-        double target[3];
-        if (cellT) HexQ2MapX(target_nodes, xi, target);
-        else QuadQ2MapX(target_nodes, xi, target);
+    size_t q = 0;
+    auto accumulate = [&](const double* xi) {
+        const double* target = &target_rule.x[3*q];
+        const double* target_values = &target_rule.values[q*nT];
+        const double weight = target_rule.w[q++];
         double source_eval[3];
         ImageEvalPoint(img, target, source_eval);
         std::fill(inner.begin(), inner.end(), 0.0);
@@ -6382,7 +6473,7 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexCompositeProduct(
             PhiInnerHexSubVec(kindS, hS, sub, source_eval, srcG, inner.data());
         }
         for (int lt = 0; lt < nT; ++lt) {
-            const double target_weight = weight*HexMonoEval(tgtG[lt], xi);
+            const double target_weight = weight*target_values[lt];
             double* row = &block[(size_t)lt*nS];
             for (int ls = 0; ls < nS; ++ls)
                 row[ls] += target_weight*inner[ls];
@@ -6397,7 +6488,7 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexCompositeProduct(
                 xi[1] = m_glOut[iy];
                 for (int ix = 0; ix < nq; ++ix) {
                     xi[0] = m_glOut[ix];
-                    accumulate(xi, m_gwOut[ix]*m_gwOut[iy]*m_gwOut[iz]);
+                    accumulate(xi);
                 }
             }
         }
@@ -6407,7 +6498,7 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexCompositeProduct(
             xi[1] = m_glOut[iy];
             for (int ix = 0; ix < nq; ++ix) {
                 xi[0] = m_glOut[ix];
-                accumulate(xi, m_gwOut[ix]*m_gwOut[iy]);
+                accumulate(xi);
             }
         }
     }
@@ -7045,6 +7136,8 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexPairDuffy(
     const int Nw = (int)glw.size();
     std::vector<int> idx((size_t)ndim, 0);
     std::vector<double> qT((size_t)nT), qS((size_t)nS);
+    const HexMonomialBlock target_basis(dT == 3, tgtG, m_expo);
+    const HexMonomialBlock source_basis(dS == 3, srcG, m_expo);
     // The same physical pair is summed in a different SUBDOMAIN order when it is reached as a direct
     // pair of the full model and as an image pair of the reduced model (or through another host's
     // lattice orientation); within a subdomain the point order is the same lexicographic order.  Each
@@ -7083,8 +7176,8 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexPairDuffy(
                     weight *= -(dx*(VT[0]-VS[0]) + dy*(VT[1]-VS[1])
                                 + dz*(VT[2]-VS[2]))/(r*r);
                 }
-                for (int lt = 0; lt < nT; ++lt) qT[(size_t)lt] = HexMonoEval(tgtG[lt], xi);
-                for (int ls = 0; ls < nS; ++ls) qS[(size_t)ls] = HexMonoEval(srcG[ls], eta);
+                target_basis.Evaluate(xi, qT.data());
+                source_basis.Evaluate(eta, qS.data());
                 for (int lt = 0; lt < nT; ++lt) {
                     const double wl = weight*qT[(size_t)lt];
                     double* row = &part[(size_t)lt*nS];
