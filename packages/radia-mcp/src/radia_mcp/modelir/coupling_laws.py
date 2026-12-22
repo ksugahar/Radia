@@ -89,7 +89,7 @@ def validate_coupling_laws(stage):
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)
-    if version is None or version < (1, 1, 0):
+    if version is not None and version < (1, 1, 0):
         return
 
     prims = list(stage.Traverse())

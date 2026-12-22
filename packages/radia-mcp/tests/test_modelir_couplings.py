@@ -253,3 +253,11 @@ def test_thermal_rejects_scalar_options(name, value):
     prim.GetAttribute(name).Set(value)
     with pytest.raises(ValueError, match="requires passive_scalar"):
         validate_laws(stage)
+
+
+def test_undeclared_version_uses_current_rules():
+    stage = record()
+    coupling(stage, "unknown", *fields(stage, "thermal", "elastic"))
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Clear()
+    with pytest.raises(ValueError, match="coupling:quantity"):
+        validate_laws(stage)

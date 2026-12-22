@@ -372,7 +372,7 @@ def validate_scalar_laws(stage):
             _validate_porous_region(stage, prim)
         field_formulation = _value(prim, "field:formulation")
         scalar = field_formulation == formulation[0]
-        thermal = version is not None and field_formulation in _THERMAL
+        thermal = field_formulation in _THERMAL
         quantity, ambient, advecting, schmidt = (
             "field:scalarQuantity", "field:ambientScalarValue", "field:advectingField",
             "field:turbulentSchmidtNumber",
