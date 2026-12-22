@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Describe stepwise time tables and harmonic source amplitude envelopes.
+
 - Describe staged structural body loads and generated cylinders.
 
 - Describe the isotropic Hall law and electrode deposit growth.

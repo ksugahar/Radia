@@ -900,3 +900,25 @@ every stage. Use the structural stage ramp to obtain the multiplier s. It
 multiplies force density, giving ρ a s for an imposed acceleration and
 ρ ω² r s for centrifugal loading at radius r. The angular velocity stays
 fixed during a load ramp.
+
+### Source time tables
+
+Use time in seconds and dimensionless multipliers. Linear interpolation is
+the default. With previous interpolation, row i holds from its time up to
+the next row's time. At a switch the right limit is the new value. A reader
+places a step boundary at each switch and uses the left limit for the step
+ending there, including implicit endpoint evaluation. States such as
+temperature stay continuous. A periodic previous table holds its last row
+until the next period starts. Load-stage tables use linear interpolation.
+Outside a nonperiodic table, constant extrapolation holds the nearest end
+value. A reader refuses extrapolation when no rule is given.
+
+In a transient study, Source.time_multiplier scales instantaneous current
+and excludes phase_rad. In a frequency study, Source.amplitude_envelope
+(or source:amplitudeEnvelope on the USD source) is a nonnegative time-table
+factor on peak harmonic amplitude and preserves phase. The source cannot
+also specify a time multiplier or source:timeFunction. The envelope uses
+the slow study's time, for example thermal time. Away from a switch its
+variation must be slow over a carrier period. With linear materials the
+period-averaged loss scales by the square of the envelope. With nonlinear
+materials solve the harmonic problem again for each amplitude.

@@ -186,6 +186,8 @@ class Source:
     magnitude: float = 0.0                        # scalar load: heat_source [W/m^3] / body_force comp
     geometry: dict[str, Any] = field(default_factory=dict)  # Coil path or geometry reference.
     phase_rad: Optional[float] = None
+    time_multiplier: Optional[PropertyTable] = None
+    amplitude_envelope: Optional[PropertyTable] = None
 
 
 @dataclass
@@ -223,7 +225,7 @@ class Output:
 
 @dataclass
 class Study:
-    kind: str = "stationary"                     # "stationary" | "frequency" | "eigenfrequency"
+    kind: str = "stationary"                     # "stationary" | "frequency" | "eigenfrequency" | "transient"
     frequency: float = 0.0
     nonlinear: bool = False
 
@@ -409,11 +411,28 @@ class ModelIR:
     def to_dict(self) -> dict:
         record = asdict(self)
         for source in record["sources"]:
-            if source["phase_rad"] is None:
-                del source["phase_rad"]
+            for name in ("phase_rad", "time_multiplier", "amplitude_envelope"):
+                if source[name] is None:
+                    del source[name]
         if record["study"]["phasor_amplitude"] is None:
             del record["study"]["phasor_amplitude"]
         return record
+
+    def validate_source_time_tables(self) -> None:
+        """Check source time laws against the record's study."""
+        from .time_tables import validate_time_table
+
+        for source in self.sources:
+            if source.time_multiplier is not None:
+                if source.amplitude_envelope is not None or source.phase_rad is not None:
+                    raise ValueError("time_multiplier cannot be combined with amplitude_envelope or phase_rad")
+                if self.study.kind != "transient":
+                    raise ValueError("time_multiplier requires a transient study")
+                validate_time_table(source.time_multiplier)
+            if source.amplitude_envelope is not None:
+                if self.study.kind != "frequency":
+                    raise ValueError("amplitude_envelope requires a frequency study")
+                validate_time_table(source.amplitude_envelope, nonnegative=True)
 
     def _validate_phasors(self, *, require_amplitude: bool) -> None:
         frequency = self.study.kind == "frequency"
@@ -461,7 +480,14 @@ class ModelIR:
                 })
                 for material in d.get("materials", [])
             ],
-            sources=[Source(**s) for s in d.get("sources", [])],
+            sources=[
+                Source(**{**source, **{
+                    name: PropertyTable(**source[name])
+                    for name in ("time_multiplier", "amplitude_envelope")
+                    if source.get(name) is not None
+                }})
+                for source in d.get("sources", [])
+            ],
             boundary_conditions=[
                 BoundaryCondition(**{**record, "time_multiplier": PropertyTable(**record["time_multiplier"])
                                      if record.get("time_multiplier") is not None else None})

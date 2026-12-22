@@ -432,6 +432,7 @@ class "SourceAPI" (
     token source:kind
     rel source:field
     rel source:supports
+    rel source:amplitudeEnvelope
     rel source:timeFunction
 }
 
@@ -1194,7 +1195,7 @@ class "TimeFunctionAPI" (
             string unit = "1"
         }
     )
-    token function:interpolation
+    token function:interpolation (allowedTokens = ["linear", "previous"])
     token function:extrapolation
 }
 

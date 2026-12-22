@@ -1,33 +1,12 @@
 """Validation and closed-form reference laws for ModelIR machine records."""
 
-from bisect import bisect_right
-from math import atan2, cos, hypot, isfinite, pi, remainder, sin
+from math import atan2, hypot, isfinite, pi, remainder
 
 from pxr import Gf
 
 from .laws import _fail, _attribute_number, _targets, _token, _value, _vector
 
-
-def evaluate_time_function(t, *, kind="table", times=None, multipliers=None,
-                           period=None, frequency=None, phase=0):
-    """Evaluate a validated law using linear interpolation and endpoint holding."""
-    if kind == "cosine":
-        return cos(2 * pi * frequency * t + phase)
-    if kind == "sine":
-        return sin(2 * pi * frequency * t + phase)
-    if period is not None:
-        t = (t - times[0]) % period + times[0]
-    index = bisect_right(times, t)
-    if index == 0:
-        return multipliers[0]
-    if index < len(times):
-        end, value = times[index], multipliers[index]
-    elif period is None or times[0] + period <= times[-1]:
-        return multipliers[-1]
-    else:
-        end, value = times[0] + period, multipliers[0]
-    start, initial = times[index - 1], multipliers[index - 1]
-    return initial + (value - initial) * (t - start) / (end - start)
+from .time_tables import evaluate_time_function as evaluate_time_function
 
 
 def _forbid(prim, names):
@@ -64,6 +43,9 @@ def _validate_time_function(prim, *, allow_empty=False):
             _attribute_number(prim, trig_fields[1])
         return
     _forbid(prim, trig_fields)
+    interpolation = _value(prim, "function:interpolation")
+    if interpolation is not None:
+        _token(prim, "function:interpolation", ("linear", "previous"))
     times, values = (_value(prim, name) for name in table_fields[:2])
     if not times or not all(map(isfinite, times)) or any(a >= b for a, b in zip(times, times[1:])):
         _fail(prim, table_fields[0], "requires finite strictly increasing times")
@@ -72,13 +54,16 @@ def _validate_time_function(prim, *, allow_empty=False):
     if values is None or len(values) != len(times) or not all(map(isfinite, values)):
         _fail(prim, table_fields[1], "requires one finite multiplier per time")
     if _value(prim, "function:period") is None:
+        if _value(prim, "function:extrapolation") is not None:
+            _token(prim, "function:extrapolation", ("constant",))
         return
     period = _attribute_number(prim, "function:period", positive=True)
     _forbid(prim, ("function:extrapolation",))
     span = times[-1] - times[0]
     if span > period:
         _fail(prim, "function:period", "must cover the table span")
-    if span == period and abs(values[-1] - values[0]) > 1e-12 * max(map(abs, values)):
+    if (interpolation != "previous" and span == period
+            and abs(values[-1] - values[0]) > 1e-12 * max(map(abs, values))):
         _fail(prim, "function:multipliers", "full-period endpoints must agree")
 
 
@@ -313,6 +298,27 @@ def _validate_conductor_group(stage, prim, space, used):
         used.add(path)
 
 
+def _validate_amplitude_envelope(stage, source, studies):
+    name = "source:amplitudeEnvelope"
+    targets = _targets(source, name)
+    if len(targets) != 1 or not source.HasAPI("SourceAPI"):
+        _fail(source, name, "requires SourceAPI and one TimeFunctionAPI target")
+    if _targets(source, "source:timeFunction"):
+        _fail(source, name, "incompatible with source:timeFunction")
+    table = stage.GetPrimAtPath(targets[0])
+    if (not table or not table.HasAPI("TimeFunctionAPI")
+            or _value(table, "function:kind") not in (None, "table")
+            or _value(table, "function:abscissa") not in (None, "time")):
+        _fail(source, name, "requires a time table")
+    values = _value(table, "function:multipliers")
+    if values is None or any(value < 0 for value in values):
+        _fail(source, name, "requires nonnegative multipliers")
+    fields = set(_targets(source, "source:field"))
+    if (not fields or not all(stage.GetPrimAtPath(path).HasAPI("FieldAPI") for path in fields)
+            or not any(not selected or fields.issubset(selected) for selected in studies)):
+        _fail(source, name, "requires a frequency study for the source field")
+
+
 def validate_machine_laws(stage):
     """Check ModelIR 1.1 machine descriptions."""
     from .exterior import validate_mesh_binding, validate_mesh_cell_region
@@ -324,6 +330,10 @@ def validate_machine_laws(stage):
     prims = list(stage.Traverse())
     space = next((prim for prim in prims if "ModelSpaceAPI" in prim.GetAppliedSchemas()), None)
     frames = [prim for prim in prims if "FrameMotionAPI" in prim.GetAppliedSchemas()]
+    studies = [
+        _targets(prim, "study:fields") for prim in prims
+        if prim.HasAPI("StudyAPI") and _value(prim, "study:kind") == "frequency"
+    ]
     used = set()
     for prim in prims:
         schemas = prim.GetAppliedSchemas()
@@ -345,6 +355,9 @@ def validate_machine_laws(stage):
                 _attribute_number(prim, "winding:drawnGroupCount", positive=True)
         if "CircuitBranchAPI" in schemas:
             _validate_circuit(stage, prim)
+        envelope = prim.GetRelationship("source:amplitudeEnvelope")
+        if envelope and envelope.HasAuthoredTargets():
+            _validate_amplitude_envelope(stage, prim, studies)
         if "TimeFunctionAPI" in schemas:
             _validate_time_function(prim, allow_empty=version is None)
         if _value(prim, "coil:phase") is not None and _targets(prim, "source:timeFunction"):

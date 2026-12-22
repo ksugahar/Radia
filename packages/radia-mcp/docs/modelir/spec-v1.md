@@ -901,6 +901,28 @@ multiplies force density, giving ρ a s for an imposed acceleration and
 ρ ω² r s for centrifugal loading at radius r. The angular velocity stays
 fixed during a load ramp.
 
+### Source time tables
+
+Use time in seconds and dimensionless multipliers. Linear interpolation is
+the default. With previous interpolation, row i holds from its time up to
+the next row's time. At a switch the right limit is the new value. A reader
+places a step boundary at each switch and uses the left limit for the step
+ending there, including implicit endpoint evaluation. States such as
+temperature stay continuous. A periodic previous table holds its last row
+until the next period starts. Load-stage tables use linear interpolation.
+Outside a nonperiodic table, constant extrapolation holds the nearest end
+value. A reader refuses extrapolation when no rule is given.
+
+In a transient study, Source.time_multiplier scales instantaneous current
+and excludes phase_rad. In a frequency study, Source.amplitude_envelope
+(or source:amplitudeEnvelope on the USD source) is a nonnegative time-table
+factor on peak harmonic amplitude and preserves phase. The source cannot
+also specify a time multiplier or source:timeFunction. The envelope uses
+the slow study's time, for example thermal time. Away from a switch its
+variation must be slow over a carrier period. With linear materials the
+period-averaged loss scales by the square of the envelope. With nonlinear
+materials solve the harmonic problem again for each amplitude.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -1102,6 +1124,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `source:kind` | token | — | Optional | — | — | Kind |
 | `source:field` | relationship | — | Optional | — | — | Physical field equation receiving the excitation |
 | `source:supports` | relationship | — | Optional | — | — | Geometric entities on which the excitation acts |
+| `source:amplitudeEnvelope` | relationship | — | Optional | — | — | USD target paths for amplitude Envelope |
 | `source:timeFunction` | relationship | — | Optional | — | — | Time dependence associated with the source |
 
 ### CoilAPI
@@ -1414,7 +1437,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `function:phase` | double | rad | Optional | — | — | Phase |
 | `function:times` | double[] | s or 1 | Optional | — | — | Time samples or dimensionless positions, as defined by function:abscissa |
 | `function:multipliers` | double[] | 1 | Optional | — | — | Multipliers |
-| `function:interpolation` | token | — | Optional | — | — | Interpolation |
+| `function:interpolation` | token | — | Optional | — | `linear`, `previous` | Interpolation |
 | `function:extrapolation` | token | — | Optional | — | — | Extrapolation |
 
 ### ContactAPI

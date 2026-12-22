@@ -112,6 +112,7 @@ FieldAPI.field:regions
 SourceAPI.source:kind
 SourceAPI.source:field
 SourceAPI.source:supports
+SourceAPI.source:amplitudeEnvelope
 SourceAPI.source:timeFunction
 CoilAPI.coil:turnCount
 CoilAPI.coil:excitationKind
