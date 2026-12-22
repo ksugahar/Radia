@@ -82,76 +82,52 @@ def IntegrateRT0TracePairs(target, source, target_sign, source_sign, *, order=12
     return result * target_sign[:, :, None] * source_sign[:, None, :]
 
 
+def _DuffyRule(order):
+    nodes, weights = np.polynomial.legendre.leggauss(order)
+    nodes = (nodes + 1) / 2
+    u, v = np.meshgrid(nodes, nodes, indexing="ij")
+    return np.column_stack((((1-u)*(1-v)).ravel(), u.ravel(), ((1-u)*v).ravel(),
+                            (np.outer(weights, weights)*(1-u)/4).ravel()))
+
+
+def _AssembleNearBlocks(triangles, signs, i, j, order, batch_size, progress):
+    from radia import _radia_pybind
+
+    low = _DuffyRule(min(order, 6))
+    high = _DuffyRule(order)
+    if progress is None:
+        return _radia_pybind._static_trace_near_blocks(triangles, signs, i, j, low, high)
+    result = np.empty((len(i), 3, 3))
+    for start in range(0, len(i), batch_size * 128):
+        end = min(start + batch_size * 128, len(i))
+        result[start:end] = _radia_pybind._static_trace_near_blocks(
+            triangles, signs, i[start:end], j[start:end], low, high)
+        progress("near quadrature", end, len(i))
+    return result
+
+
 def AssembleCorrectedPrincipalValue(space, *, order=10, batch_size=1024, far_coords=None, aca_eps=None, progress=None):
     """Assemble a dense far baseline and sparse analytic near replacement.
 
     Interaction batches bound scratch memory. Only the FE topology setup
     iterates over individual elements. The half jump is assembled separately.
     """
-    from itertools import islice
     from scipy.sparse import coo_matrix
 
     triangles, dofs, signs = _RT0PanelData(space)
     i, j = NearTrianglePairs(triangles)
     count = len(triangles)
-    near = np.sort(np.concatenate((i * count + j, np.arange(count) * (count + 1))))
     matrix_shape = (space.ndof, space.ndof)
-    centers = triangles.mean(axis=1)
-    radii = np.linalg.norm(triangles - centers[:, None], axis=2).max(axis=1)
-    correction = []
-    # Reuse rigidly translated/rotated panel pairs along repeated sweep
-    # spans. Quantization is 0.1 pm absolute in the target's local frame.
-    cache = {}
-    unit_sign = np.ones((batch_size, 3))
-    if progress is not None:
-        progress("near pairs", 0, len(i))
-    for start in range(0, len(i), batch_size):
-        t, s = i[start:start+batch_size], j[start:start+batch_size]
-        target, source = triangles[t], triangles[s]
-        first = target[:, 1] - target[:, 0]
-        normal = np.cross(first, target[:, 2] - target[:, 0])
-        first /= np.linalg.norm(first, axis=1)[:, None]
-        normal /= np.linalg.norm(normal, axis=1)[:, None]
-        axes = np.stack((first, np.cross(normal, first), normal), axis=2)
-        shape = np.concatenate((target[:, 1:], source), axis=1) - target[:, :1]
-        keys = np.rint((shape @ axes).reshape(-1, 15) * 1e13).astype(np.int64)
-        descriptors, representative, inverse = np.unique(
-            keys, axis=0, return_index=True, return_inverse=True)
-        key_bytes = [row.tobytes() for row in descriptors]
-        absent = np.asarray([k not in cache for k in key_bytes])
-        excess = len(cache) + np.count_nonzero(absent) - 100000
-        if excess > 0:
-            # Keep entries needed by the current batch while evicting old ones.
-            needed = set(key_bytes)
-            stale = list(islice((k for k in cache if k not in needed), max(excess, 4096)))
-            for k in stale:
-                del cache[k]
-        selected = representative[absent]
-        if len(selected):
-            # Use low-order target quadrature only where the analytic
-            # source moment varies smoothly over the target panel.
-            a, b = t[selected], s[selected]
-            separated = np.linalg.norm(centers[a] - centers[b], axis=1) >= 2 * (radii[a] + radii[b])
-            fresh = np.empty((len(selected), 3, 3))
-            for mask, target_order in ((separated, min(order, 6)), (~separated, order)):
-                subset = selected[mask]
-                count_subset = len(subset)
-                fresh[mask] = IntegrateRT0TracePairs(
-                    target[subset], source[subset], unit_sign[:count_subset],
-                    unit_sign[:count_subset], order=target_order)
-            cache.update(zip((k for k, missing in zip(key_bytes, absent) if missing), fresh))
-        blocks = np.stack([cache[k] for k in key_bytes])[inverse]
-        correction.append(blocks * signs[t, :, None] * signs[s, None, :])
-        if progress is not None and (start % (batch_size * 128) == 0 or start + batch_size >= len(i)):
-            progress("near quadrature", min(start + batch_size, len(i)), len(i))
-    if correction:
-        blocks = np.concatenate(correction)
+    blocks = _AssembleNearBlocks(triangles, signs, i, j, order, batch_size, progress)
+    if len(blocks):
         shape = blocks.shape
         sparse_near = coo_matrix((blocks.ravel(), (
             np.broadcast_to(dofs[i, :, None], shape).ravel(),
             np.broadcast_to(dofs[j, None, :], shape).ravel())), shape=matrix_shape).tocsr()
     else:
         sparse_near = coo_matrix(matrix_shape).tocsr()
+
+    del blocks
 
     if far_coords is not None:
         from radia import _radia_pybind
@@ -172,6 +148,7 @@ def AssembleCorrectedPrincipalValue(space, *, order=10, batch_size=1024, far_coo
             raise RuntimeError("failed to compress the static RT0 far trace")
         return manager, sparse_near, len(i)
 
+    near = np.sort(np.concatenate((i * count + j, np.arange(count) * (count + 1))))
     result = np.zeros(matrix_shape)
     # Degree-two triangle rule for well-separated pairs only.
     barycentric = (np.ones((3, 3)) + 3*np.eye(3)) / 6

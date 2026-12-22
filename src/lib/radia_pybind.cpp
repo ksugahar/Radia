@@ -101,6 +101,8 @@ void RadiaReleasePythonElement(int key) noexcept;
 extern "C" int RadObjCntCanAdd(int key, const int* members, int count);
 
 namespace py = pybind11;
+
+#include "rad_near_trace_bindings.h"
 using namespace pybind11::literals;
 
 // ============================================================================
@@ -2563,6 +2565,7 @@ bool RadiaRegistryReadExcludesWriterForTests(int key);
 void BindHDivReducedMaterial(py::module_& module);
 
 PYBIND11_MODULE(_radia_pybind, m) {
+    m.def("_static_trace_near_blocks", &radia_near_trace::Blocks);
     BindHDivReducedMaterial(m);
     m.def("_cubit_mesh_identity", [](const std::shared_ptr<netgen::Mesh>& mesh) {
         const auto address = reinterpret_cast<std::size_t>(mesh.get());
