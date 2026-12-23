@@ -15,7 +15,7 @@ from ._optional import optional
 
 np = optional("numpy")
 
-from .model import ModelError, need, number as usable_number, usable
+from .model import ModelError, need, usable
 
 NEEDED = {"origin", "turns", "current_A", "up", "width_mm", "height_mm", "start_mm", "path"}
 FIT = 1e-9  # m
@@ -200,7 +200,8 @@ class Coil:
 
     def to_modelir(self, have=None):
         """keywords for radia_mcp.modelir.Source: name, kind, domain, n_turns, current (A per turn, positive along the path).
-        have: values that ModelIR already holds; one that differs is an error, neither side is chosen.  ModelIR's own geometry,
+        have: existing ModelIR values, including zero turns or current. Pass no record if no winding was stated.
+        ModelIR's own geometry,
         direction and densities would describe the winding a second time, so they are refused.  The path and the section are not
         handed over: ModelIR's coil geometries (filaments, circular loop, solenoid) are not this one."""
         need(self.region, f"coil {self.name}: ModelIR needs the region that the coil fills")
@@ -209,9 +210,7 @@ class Coil:
             if v is None or k not in mine and (isinstance(v, (dict, list, tuple, str)) and not len(v) or type(v) in (int, float) and v == 0):
                 continue
             if k in ("n_turns", "current"):
-                if usable_number(v) and v == 0:
-                    continue
-                need(isinstance(v, (int, float, np.integer, np.floating)) and not isinstance(v, bool) and abs(v - mine[k]) <= 1e-12 * abs(mine[k]), f"coil {self.name}: {k} is {mine[k]} here and {v} in ModelIR")
+                need(isinstance(v, (int, float, np.integer, np.floating)) and not isinstance(v, bool) and abs(v - mine[k]) <= 1e-12 * abs(mine[k]), f"coil {self.name}: {k} is {mine[k]} here and {v} in ModelIR. Omit the existing record if no winding was stated.")
             elif k in mine:
                 need(isinstance(v, str) and v == mine[k], f"coil {self.name}: {k} is {mine[k]} here and {v} in ModelIR")
             else:

@@ -39,7 +39,7 @@ Corner indices precede midside indices. A quadrilateral goes around the perimete
 
 Bulges between coil samples can escape detection. Overlapping near sides can pass mesh checks; STEP checks refuse them. Corners hidden in extremely small bevels can pass. Layers thinner than 1e-5 of the model size can require a smaller tolerance in metres. Recipe checks can miss overlaps narrower than 0.002 mm. With meshed air, a face can require a region selector. The end of a row removed cannot be told from the row moved. A simultaneous mirror and shape change can prevent name transfer.
 
-Second-order overturning can be reported when the element still has positive total volume. ModelIR mesh transfer refuses second-order and interface elements. ModelIR owns materials, boundary conditions, sources and studies and refers to CAD mesh names. Coil source transfer compares turns and current at relative tolerance 1e-12. Existing zero or null values count as absent because the record cannot distinguish them from defaults.
+Second-order overturning can be reported when the element still has positive total volume. ModelIR mesh transfer refuses second-order and interface elements. ModelIR owns materials, boundary conditions, sources and studies and refers to CAD mesh names. Coil source transfer compares turns and current at relative tolerance 1e-12. Zero is a stated value and null is absent. Omit the existing record when no winding was stated.
 
 The Cubit journal resets the open model. The caller owns that session. Import and journal tests exercise a stand-in for the Cubit interface.
 
