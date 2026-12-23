@@ -26,6 +26,15 @@ def carry_step_names(folder, old_step, edited_step, output_folder, edited_unit="
         for name, row in model[group].items():
             find = row.get("find") or {}
             indices = find.get(key)
+            supported = {"by", "shape", key}
+            if group == "faces":
+                supported.add("region")
+            if find.keys() - supported:
+                questions[group][name] = {"status": ASK, "why": "the selector has keys that cannot be carried", "candidates": []}
+                continue
+            if "region" in find and find["region"] not in names["regions"]:
+                questions[group][name] = {"status": ASK, "why": "the selector region was not carried", "candidates": []}
+                continue
             if find.get("by") != "shape" or find.get("shape") != old_step or not indices or (key == "bodies" and len(indices) != 1):
                 questions[group][name] = {"status": ASK, "why": "the name has no supported mapping on the original STEP file", "candidates": []}
                 continue
@@ -41,6 +50,20 @@ def carry_step_names(folder, old_step, edited_step, output_folder, edited_unit="
             indices = [row["body"]] if key == "bodies" else row["faces"]
             names[group][name] = {"origin": model[group][name]["origin"],
                                  "find": {"by": "shape", "shape": edited.name, key: indices}}
+            find = model[group][name]["find"]
+            if "region" in find:
+                names[group][name]["find"]["region"] = find["region"]
             transferred[group][name] = dict(row)
     save(output, names, shapes=[(edited, edited.name, edited_unit)], overwrite=overwrite)
-    return {"output_folder": str(output), "names": transferred, "questions": questions}
+    not_carried = {}
+    for group in ("coils", "edges", "nodes", "interfaces"):
+        if model.get(group):
+            not_carried[group] = sorted(model[group])
+    for field in ("mesh", "mesh_request", "periodic", "recipe"):
+        if model.get(field):
+            not_carried[field] = True
+    other_shapes = sorted(shape["file"] for shape in model["shapes"] if shape["file"] != old_step)
+    if other_shapes:
+        not_carried["shapes"] = other_shapes
+    return {"output_folder": str(output), "names": transferred, "questions": questions,
+            "not_carried": not_carried}

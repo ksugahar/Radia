@@ -2,13 +2,9 @@
 import os
 from collections import namedtuple
 
-try:
+from ._optional import optional
 
-    import numpy as np
-
-except ModuleNotFoundError as exc:
-
-    raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
+np = optional("numpy")
 
 from . import elements as el
 from . import shapes as shp
@@ -510,18 +506,9 @@ def check(folder, plan_module=None, curved=CURVED, tolerance_m=None, used=()):
 def _boundary(mesh, ids, tol):
     """corner nodes of the facets on the outside of these regions; nodes nearer than tol count as one.  Facets cancel only against
     a neighbour on the other side, so elements that lie on each other are seen"""
-    try:
-        from scipy.sparse import coo_matrix
-    except ModuleNotFoundError as exc:
-        raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
-    try:
-        from scipy.sparse.csgraph import connected_components
-    except ModuleNotFoundError as exc:
-        raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
-    try:
-        from scipy.spatial import cKDTree
-    except ModuleNotFoundError as exc:
-        raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
+    coo_matrix = optional("scipy.sparse").coo_matrix
+    connected_components = optional("scipy.sparse.csgraph").connected_components
+    cKDTree = optional("scipy.spatial").cKDTree
 
     rows = {}
     for kind, c, i in mesh.blocks(3):
@@ -684,18 +671,9 @@ def _open(X, N, tol):
     """(A, B, node numbers of A, of B): the element edges that no neighbour shares, nodes at one place counted once"""
     if not X:
         return np.zeros((0, 3)), np.zeros((0, 3)), np.zeros(0, int), np.zeros(0, int)
-    try:
-        from scipy.sparse import coo_matrix
-    except ModuleNotFoundError as exc:
-        raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
-    try:
-        from scipy.sparse.csgraph import connected_components
-    except ModuleNotFoundError as exc:
-        raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
-    try:
-        from scipy.spatial import cKDTree
-    except ModuleNotFoundError as exc:
-        raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
+    coo_matrix = optional("scipy.sparse").coo_matrix
+    connected_components = optional("scipy.sparse.csgraph").connected_components
+    cKDTree = optional("scipy.spatial").cKDTree
 
     A, B = np.vstack([x.reshape(-1, 3) for x in X]), np.vstack([np.roll(x, -1, 1).reshape(-1, 3) for x in X])
     P, at = np.unique(np.vstack([A, B]), axis=0, return_inverse=True)
@@ -711,14 +689,8 @@ def _open(X, N, tol):
 def _along(f, rings, A, B, a, b, tol):
     """Every open edge of the mesh runs along an outline of the CAD face, and every outline has some.  Returns the area (m2)
     between the outlines and the chords"""
-    try:
-        from scipy.sparse import coo_matrix
-    except ModuleNotFoundError as exc:
-        raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
-    try:
-        from scipy.sparse.csgraph import connected_components
-    except ModuleNotFoundError as exc:
-        raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
+    coo_matrix = optional("scipy.sparse").coo_matrix
+    connected_components = optional("scipy.sparse.csgraph").connected_components
 
     edges = [(k, e) for k, r in enumerate(rings) for e in r]
     if not len(A) or not edges:

@@ -5,13 +5,9 @@ A reader is a function path -> Shape.  Everything it returns is in metres.
 import functools
 import os
 
-try:
+from ._optional import optional
 
-    import numpy as np
-
-except ModuleNotFoundError as exc:
-
-    raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
+np = optional("numpy")
 
 READERS = {}
 
@@ -100,10 +96,7 @@ def _to_line(X, a, b):
 
 def _kernel(x, shape):
     """distance in metres of one point in metres, by the CAD kernel: exact and slow"""
-    try:
-        import build123d as b
-    except ModuleNotFoundError as exc:
-        raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
+    b = optional("build123d")
     from nanocct.BRepExtrema import BRepExtrema_DistShapeShape
 
     q = BRepExtrema_DistShapeShape(b.Vertex(*(x * 1e3)).wrapped, shape)
@@ -112,10 +105,7 @@ def _kernel(x, shape):
 
 def _outlines(face):
     """(rings of Edge, tips): edges that a face meets twice, as the seam of a cylinder, bound nothing; a tip is an edge without length"""
-    try:
-        import build123d as b
-    except ModuleNotFoundError as exc:
-        raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
+    b = optional("build123d")
     from nanocct import TopoDS
     from nanocct.BRep import BRep_Tool
     from nanocct.TopAbs import TopAbs_EDGE
@@ -219,10 +209,7 @@ def read(path, unit="mm"):
 
 
 def _step(path):
-    try:
-        import build123d as b
-    except ModuleNotFoundError as exc:
-        raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
+    b = optional("build123d")
     from nanocct.gp import gp_Pnt2d
     from nanocct.IntTools import IntTools_FClass2d
     from nanocct.TopAbs import TopAbs_OUT

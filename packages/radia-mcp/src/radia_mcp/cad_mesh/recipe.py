@@ -19,13 +19,9 @@ only a body that a later feature made (operation NEW) lies there.
 """
 import math
 
-try:
+from ._optional import optional
 
-    import numpy as np
-
-except ModuleNotFoundError as exc:
-
-    raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
+np = optional("numpy")
 
 TOL = 1e-4  # mm
 FLAT = 1 - 1e-6   # cosine between two normals that are the same

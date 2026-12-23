@@ -14,13 +14,9 @@ import uuid
 import warnings
 import zipfile
 
-try:
+from ._optional import optional
 
-    import numpy as np
-
-except ModuleNotFoundError as exc:
-
-    raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
+np = optional("numpy")
 
 from . import elements as el
 

@@ -3,10 +3,9 @@
 Place alone does not tell which face is which: in a row of equal parts that moved by one pitch, the neighbour stands where the
 named part was.  So the faces are also compared with the same shape moved or turned; where that explains more of them, the names
 are asked for.  When both explain equally much (one end of a row deleted, or the row moved and the other end deleted), the names stay."""
-try:
-    import numpy as np
-except ModuleNotFoundError as exc:
-    raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
+from ._optional import optional
+
+np = optional("numpy")
 
 from .model import need
 
@@ -47,14 +46,8 @@ class _Marks:
     """what a face looks like wherever it stands, and where it stands (mm)"""
 
     def __init__(self, shape):
-        try:
-            import build123d as b
-        except ModuleNotFoundError as exc:
-            raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
-        try:
-            from scipy.spatial import cKDTree
-        except ModuleNotFoundError as exc:
-            raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
+        b = optional("build123d")
+        cKDTree = optional("scipy.spatial").cKDTree
         F = [f.native for f in shape.faces]
         self.faces = F
         self.kind = np.array([f.geom_type.name for f in F])
@@ -66,10 +59,7 @@ class _Marks:
 
     def _spread(self, i):
         """how the edges of a flat face lie round its middle: faces of one area with a hole elsewhere differ here"""
-        try:
-            import build123d as b
-        except ModuleNotFoundError as exc:
-            raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
+        b = optional("build123d")
         out = np.zeros((3, 3))
         for e in self.faces[i].edges() if self.normal[i].any() else ():
             v = np.array(tuple(e.center(b.CenterOf.MASS))) - self.centre[i]
@@ -78,10 +68,7 @@ class _Marks:
 
     def arms(self, i):
         """[(edge length, distance, direction)] from the middle of a flat face to the middles of its edges"""
-        try:
-            import build123d as b
-        except ModuleNotFoundError as exc:
-            raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
+        b = optional("build123d")
         out = []
         for e in self.faces[i].edges():
             v = np.array(tuple(e.center(b.CenterOf.MASS))) - self.centre[i]

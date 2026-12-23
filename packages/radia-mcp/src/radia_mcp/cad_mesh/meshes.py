@@ -1,8 +1,7 @@
 """Meshes of Gmsh, Netgen and Cubit as Mesh: same element table, face and region numbers of the source, unit as given."""
-try:
-    import numpy as np
-except ModuleNotFoundError as exc:
-    raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
+from ._optional import optional
+
+np = optional("numpy")
 
 from . import elements as el
 from .model import Mesh, need

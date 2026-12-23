@@ -1,4 +1,6 @@
 """A STEP file with one named part per body, for Onshape and other CAD.  Face names do not travel in STEP; inherit finds them again."""
+from ._optional import optional
+
 import copy
 import os
 import re
@@ -14,10 +16,7 @@ def _coded(name):
 
 def write_step(shape, bodies, path, label="model"):
     """shape: a read STEP; bodies {name: body}.  The file is read back, and takes its place only if every name is still there."""
-    try:
-        import build123d as b
-    except ModuleNotFoundError as exc:
-        raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
+    b = optional("build123d")
     need(bodies, "no body has a name")
     parts, names = [], [*bodies, label]
     mark = [f"NAME{k}OF{len(names)}" for k in range(len(names))]  # written first: the writer wraps lines inside long names

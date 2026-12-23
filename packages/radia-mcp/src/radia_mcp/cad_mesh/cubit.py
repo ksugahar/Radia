@@ -198,7 +198,9 @@ def _go(c, text):
 
 
 def cubit_journal(cubit, plan_module, plan, regions, faces, size, sizes=None, air=None, values=None, order=1, trial=4):
-    """(journal text, {"regions": {name: volumes}, "faces": {name: surfaces}}); Resets the open model. The caller owns that session.
+    """(journal text, {"regions": {name: volumes}, "faces": {name: surfaces}}).
+
+    Resets the open Cubit model; the caller owns that session.
     air: (commands that make one volume around everything, its centre); sizes {face name: mm}; trial: size of the mesh that finds the names"""
     for g, names in (("regions", regions), ("faces", faces)):
         for q in names:

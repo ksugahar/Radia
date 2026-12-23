@@ -4,10 +4,9 @@ One rule orders the middle nodes of every type: edges are sorted by their larger
 Quadrilaterals list their corners around the face; a prism is triangle 0 1 2 below 3 4 5, a hexahedron 0 1 2 3 below
 4 5 6 7, a pyramid base 0 1 2 3 with apex 4.  Volume elements are positive: face 0's normal points out, away from the top.
 """
-try:
-    import numpy as np
-except ModuleNotFoundError as exc:
-    raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
+from ._optional import optional
+
+np = optional("numpy")
 
 _EDGES = {"line": [(0, 1)], "tri": [(0, 1), (0, 2), (1, 2)], "quad": [(0, 1), (1, 2), (0, 3), (2, 3)],
           "tet": [(0, 1), (0, 2), (1, 2), (0, 3), (1, 3), (2, 3)],

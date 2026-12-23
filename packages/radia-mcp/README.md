@@ -26,7 +26,9 @@ For curved Kelvin artifacts, see the
 
 Add the extras you need when installing, for example `pip install radia-mcp[gmsh]`.
 
-Available extras are `blender`, `build123d`, `cubit`, `full`, `gmsh`, `gpu`, `maintenance`, `modelir`, `numeric`, `radia`, `shape-regeneration`, `urn`, `youtube`.
+The `cad-mesh` extra supports CAD mesh folders and STEP name transfer.
+
+Available extras are `blender`, `build123d`, `cad-mesh`, `cubit`, `full`, `gmsh`, `gpu`, `maintenance`, `modelir`, `numeric`, `radia`, `shape-regeneration`, `urn`, `youtube`.
 
 ## ModelIR
 

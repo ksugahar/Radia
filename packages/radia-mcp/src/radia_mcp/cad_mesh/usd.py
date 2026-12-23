@@ -4,13 +4,9 @@ Each body is /World/<name> with one closed Mesh of the same name.  A named face 
 both programs keep those, Blender as a material slot.  The other
 faces are the subset "unnamed" with the body's material: without it Blender counts them to the first named face.  It is a display and collision mesh; the exact shape stays in STEP."""
 
-try:
+from ._optional import optional
 
-    import numpy as np
-
-except ModuleNotFoundError as exc:
-
-    raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
+np = optional("numpy")
 
 from .model import need, number
 

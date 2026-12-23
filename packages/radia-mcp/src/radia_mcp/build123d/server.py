@@ -2305,6 +2305,8 @@ def carry_cad_mesh_names(
 ) -> str:
     """Carry shape names from a listed STEP file to edited STEP geometry in the specified output folder.
     Unclear matches are returned as questions. The end of a row removed cannot be told from the row moved.
+    The not_carried field reports omitted coils, mesh, mesh request, periodic entries, recipe,
+    edges, nodes, interfaces and other shapes when present.
     """
     try:
         from radia_mcp.cad_mesh.transfer import carry_step_names

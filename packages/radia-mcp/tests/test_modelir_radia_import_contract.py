@@ -10,6 +10,8 @@ PENDING = Path(__file__).with_name("modelir_pending_imports.json")
 
 # Each utility permission is limited to its Radia API and importing module.
 UTILITY_IMPORTS = {
+    # CoilBuilder builds geometry objects without solving.
+    "cad_mesh/_coils.py": {"radia.coil_builder.CoilBuilder"},
     "motor/server.py": {
         "radia.analytical_formulas.spm_slotless_airgap.SlotlessSurfaceMountedPermanentMagnetAirgapField",
     },
