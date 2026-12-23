@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define multilinear kinematic hardening and hardening-table temperature extrapolation.
+
 - Scope boundary conditions per study and define piezoelectric eigenfrequency linearization about a stationary state.
 
 - Use edge supports for planar and axisymmetric flow wall motion, velocity potential, scalar boundary values, and floating temperature.

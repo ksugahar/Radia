@@ -897,7 +897,7 @@ strictly between zero and one. Omission leaves the inactive-region method
 unstated. Loads on inactive regions and the timing of force removal when a
 region leaves are also unstated.
 
-## Multilinear isotropic hardening and two-phase flow
+## Multilinear hardening and two-phase flow
 
 Multilinear hardening tables map equivalent plastic strain to stress in Pa.
 The first strain is zero and its stress is the initial yield stress. Stress
@@ -906,6 +906,27 @@ in kelvins per table. Between those temperatures a reader requires
 `linear_at_equal_plastic_strain`. Interpolate each curve at the requested
 strain before blending in temperature. Strain beyond a table uses the
 corresponding extrapolation rule, or is refused if the rule is omitted.
+
+Both multilinear laws permit plastic:hardeningTemperatureExtrapolation
+when hardening temperatures are authored. Outside their interval,
+constant uses the nearest table. linear_nearest_two_tables uses the line
+through the nearest two tables at equal plastic strain. A reader refuses
+extrapolation without a rule, a nonpositive extrapolated initial yield
+stress, or a negative extrapolated slope.
+
+multilinear_kinematic uses one von Mises surface with radius equal to
+the first stress at the current temperature. A reader requires
+plastic:kinematicModel = accumulated_strain_modulus. The back stress
+increment is $d\boldsymbol{\alpha} = (2/3)H(T,p)d\boldsymbol{\varepsilon}_p$,
+where $p$ is accumulated equivalent plastic strain and $H$ is the
+table slope. An interior knot uses the following segment. At and beyond
+the final knot the slope is zero for constant continuation and the final
+segment slope for linear_last_two_rows. A reader refuses a tangent if
+the strain rule supplies no continuation. In a uniaxial plastic increment
+at fixed temperature the signed back stress change is the difference of
+the table stresses at the end and start of the increment. The difference
+integrates the slope across every crossed knot. A temperature change
+alone leaves the back stress unchanged.
 
 Volume of fluid uses two ordered material phases and requires surface tension
 in N/m. Zero disables surface tension and excludes contact angles. A contact

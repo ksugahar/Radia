@@ -1794,9 +1794,11 @@ class "PlasticMaterialAPI" (
 {
     rel plastic:hardeningTables
     double[] plastic:hardeningTemperatures (customData = { string unit = "K" })
+    token plastic:kinematicModel (allowedTokens = ["accumulated_strain_modulus"])
+    token plastic:hardeningTemperatureExtrapolation (allowedTokens = ["constant", "linear_nearest_two_tables"])
     token plastic:hardeningTemperatureInterpolation (allowedTokens = ["linear_at_equal_plastic_strain"])
     token plastic:law (
-        allowedTokens = ["bilinear_isotropic", "multilinear_isotropic"]
+        allowedTokens = ["bilinear_isotropic", "multilinear_isotropic", "multilinear_kinematic"]
     )
     token plastic:yieldFunction (
         allowedTokens = ["von_mises"]

@@ -593,6 +593,8 @@ ImportedStateAPI.importedState:sourceStudy
 ImportedStateAPI.importedState:sourceTime
 PlasticMaterialAPI.plastic:hardeningTables
 PlasticMaterialAPI.plastic:hardeningTemperatures
+PlasticMaterialAPI.plastic:kinematicModel
+PlasticMaterialAPI.plastic:hardeningTemperatureExtrapolation
 PlasticMaterialAPI.plastic:hardeningTemperatureInterpolation
 PlasticMaterialAPI.plastic:law
 PlasticMaterialAPI.plastic:yieldFunction
