@@ -160,3 +160,46 @@ def test_newton_ams_assembles_in_caller_task_manager(monkeypatch):
     finally:
         ng.SetNumThreads(previous_threads)
     assert assembly_count > 0
+
+
+def test_newton_cached_source_on_order_three_pyramid():
+    """Guards: the cached Newton tangent can assemble on a pyramid at rule order 8.
+
+    Assumes: a single pyramid with gauge regularization is enough to exercise
+    the production iron integrator. A subprocess contains native failures.
+    """
+    import os
+    from pathlib import Path
+    import subprocess
+    import sys
+    from textwrap import dedent
+
+    import radia
+
+    env = dict(os.environ, PYTHONPATH=str(Path(radia.__file__).resolve().parent.parent))
+
+    result = subprocess.run(
+        [sys.executable, "-c", dedent("""
+            import ngsolve as ng
+            from netgen.csg import Pnt
+            from netgen.meshing import Element3D, Mesh, MeshPoint
+            from radia.vector_potential_solver import VectorPotentialSolver
+
+            ng.SetNumThreads(1)
+            mesh = Mesh(dim=3)
+            corners = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0),
+                       (0.5, 0.5, 1)]
+            nodes = [mesh.Add(MeshPoint(Pnt(*point))) for point in corners]
+            mesh.SetMaterial(1, "iron")
+            mesh.Add(Element3D(1, nodes))
+            solver = VectorPotentialSolver(ng.Mesh(mesh), iron_domains="iron", order=3)
+            solver.SetSourceCoefficientFunction(ng.CF((1 + ng.x, ng.y, ng.z)))
+            bh = [[0., 0.], [50., 1.], [500., 1.5], [1e5, 2.]]
+            solver.SolveNonlinearNewton(
+                bh, dirichlet="", solver="direct", eps=1e-4, verbose=False,
+            )
+            assert ng.Norm(solver._A_gf.vec) > 0
+        """)],
+        capture_output=True, text=True, timeout=25, env=env,
+    )
+    assert result.returncode == 0, (result.returncode, result.stdout, result.stderr)

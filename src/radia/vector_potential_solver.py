@@ -851,8 +851,11 @@ class VectorPotentialSolver:
                     w_star, source + curl(sol), reaction, test_reaction, 1e-12)
                 for mat in iron_mats:
                     region = self.mesh.Materials(mat)
-                    integrator = SymbolicBFI(constitutive, definedon=region,
-                                             bonus_intorder=bonus_intorder)
+                    # SIMD assembly with cached point values can crash on
+                    # pyramid quadrature.
+                    integrator = SymbolicBFI(
+                        constitutive, definedon=region, bonus_intorder=bonus_intorder,
+                        simd_evaluate=False)
                     energy = SymbolicEnergy(
                         w_star(magnitude) - nu_0 * InnerProduct(source, reaction),
                         definedon=self.mesh.Materials(mat),
