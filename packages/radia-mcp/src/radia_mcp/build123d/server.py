@@ -2265,9 +2265,60 @@ register_status_tool(
 # Tool annotations + gate hiding + call log (shared hardening)
 # ============================================================
 
+@mcp.tool()
+def inspect_cad_mesh_folder(folder: str) -> str:
+    """Check a CAD mesh folder and report shape, name, and mesh consistency."""
+    from radia_mcp import cad_mesh
+
+    try:
+        report = cad_mesh.check(folder)
+    except (ValueError, ImportError) as exc:
+        return _dumps({"status": "error", "error": str(exc)})
+    return _dumps({
+        "status": "ok" if report.ok else "inconsistent",
+        "problems": [problem._asdict() for problem in report.problems],
+        "notes": report.notes,
+        "numbers": report.numbers,
+    })
+
+
+@mcp.tool()
+def inspect_cad_mesh_names(folder: str) -> str:
+    """List named regions, faces, edges, nodes, interfaces, and coils in a CAD mesh folder."""
+    from radia_mcp import cad_mesh
+
+    try:
+        model, _ = cad_mesh.load(folder)
+    except (ValueError, ImportError) as exc:
+        return _dumps({"status": "error", "error": str(exc)})
+    groups = ("regions", "faces", "edges", "nodes", "interfaces", "coils")
+    return _dumps({"status": "ok", "names": {group: sorted(model[group]) for group in groups}})
+
+
+_ROW_TRANSFER_LIMIT = "The end of a row removed cannot be told from the row moved."
+
+
+@mcp.tool()
+def carry_cad_mesh_names(
+    folder: str, old_step: str, edited_step: str, output_folder: str,
+    edited_unit: str = "mm", overwrite: bool = False,
+) -> str:
+    """Carry shape names from a listed STEP file to edited STEP geometry in the specified output folder.
+    Unclear matches are returned as questions. The end of a row removed cannot be told from the row moved.
+    """
+    try:
+        from radia_mcp.cad_mesh.transfer import carry_step_names
+
+        result = carry_step_names(folder, old_step, edited_step, output_folder, edited_unit, overwrite)
+    except (ValueError, ImportError, OSError) as exc:
+        return _dumps({"status": "error", "error": str(exc), "limit": _ROW_TRANSFER_LIMIT})
+    return _dumps({"status": "ok", **result, "limit": _ROW_TRANSFER_LIMIT})
+
+
 _DESTRUCTIVE_TOOLS: set[str] = set()
 _WRITING_TOOLS = {
     "build123d_defeature",
+    "carry_cad_mesh_names",
     # Builds from a JSON plan and may export files to export_dir.
     "build123d_build_plan",
     # Write STEP/preview files and/or spawn a Cubit batch process;
