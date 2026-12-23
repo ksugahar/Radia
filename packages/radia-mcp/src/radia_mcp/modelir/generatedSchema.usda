@@ -1343,7 +1343,16 @@ class "MaterialOverrideAPI"
 class "CoordinateSystemAPI"
 {
     token coordinateSystem:directionLaw (
-        allowedTokens = ["uniform", "cylindrical_components"]
+        allowedTokens = ["uniform", "cylindrical_components", "nodal_axes"]
+    )
+    asset coordinateSystem:axisValues (doc = "HDF5 node indices and global direction rows.")
+    string coordinateSystem:axisValuesSha256 (doc = "Lower-case SHA-256 digest of the axis file.")
+    string coordinateSystem:axisValuesMeshSha256 (doc = "Lower-case SHA-256 digest of the indexed mesh.")
+    token coordinateSystem:axisColumns (
+        allowedTokens = ["z", "z_x"]
+    )
+    token coordinateSystem:axisInterpolation (
+        allowedTokens = ["nodal_tensor", "element_mean"]
     )
     double3 coordinateSystem:axis (
         customData = { string unit = "1" }

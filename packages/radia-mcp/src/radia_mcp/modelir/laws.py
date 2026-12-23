@@ -1,5 +1,6 @@
 """Validation and closed-form reference calculations for optional ModelIR laws."""
 
+import re
 from itertools import pairwise
 from math import hypot, isfinite, pi
 
@@ -131,12 +132,62 @@ def cylindrical_material_axes(point, origin, axis, x_components, z_components):
     return x, _cross(z, x), z
 
 
+def read_nodal_axes(path, expected_sha256, expected_indices, columns):
+    """Return axis rows in mesh-node order, checking coverage and unit lengths."""
+    from .imported_state import read_imported_values
+
+    components = {"z": 3, "z_x": 6}[columns]
+    rows = read_imported_values(path, expected_sha256, expected_indices, components)
+    for row in rows:
+        for start in range(0, components, 3):
+            if abs(hypot(*row[start:start + 3]) - 1) > 1e-6:
+                raise ValueError(f"{path}: nodal axis must have unit length within 1e-6")
+    return rows
+
+
+def nodal_axes_frame(z, x=None):
+    """Return the local x, y and z axes in global components."""
+    length = hypot(*z)
+    if length < 1e-6:
+        raise ValueError("nodal z axis is degenerate")
+    z = tuple(component / length for component in z)
+    if x is None:
+        index = min(range(3), key=lambda i: abs(z[i]))
+        x = tuple(float(i == index) for i in range(3))
+    y = _cross(z, x)
+    length = hypot(*y)
+    if length < 1e-6:
+        raise ValueError("nodal z and x axes are parallel")
+    y = tuple(component / length for component in y)
+    return _cross(y, z), y, z
+
+
+def element_mean_axes(rows):
+    """Construct a frame from the arithmetic mean over all element nodes."""
+    mean = tuple(sum(column) / len(rows) for column in zip(*rows))
+    return nodal_axes_frame(mean[:3], mean[3:] or None)
+
+
+def interpolate_nodal_tensor(rows, shape_values, tensor):
+    """Interpolate the global components of a tensor rotated at each node."""
+    result = [[0.0] * 3 for _ in range(3)]
+    for row, weight in zip(rows, shape_values, strict=True):
+        frame = nodal_axes_frame(row[:3], tuple(row[3:]) or None)
+        for i in range(3):
+            for j in range(3):
+                result[i][j] += weight * sum(
+                    frame[a][i] * tensor[a][b] * frame[b][j]
+                    for a in range(3) for b in range(3)
+                )
+    return result
+
+
 def _orthogonal_units(x, z):
     return (_vector(x, unit=True) and _vector(z, unit=True)
             and abs(sum(a * b for a, b in zip(x, z))) <= 1e-9)
 
 
-def validate_cylindrical_material_axes(stage):
+def validate_spatial_material_axes(stage):
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)
@@ -146,16 +197,37 @@ def validate_cylindrical_material_axes(stage):
     prefix = "coordinateSystem:"
     law_name = prefix + "directionLaw"
     names = tuple(prefix + suffix for suffix in ("axis", "xAxisComponents", "zAxisComponents"))
-    cylindrical = set()
+    nodal_names = tuple(prefix + suffix for suffix in (
+        "axisValues", "axisValuesSha256", "axisValuesMeshSha256", "axisColumns", "axisInterpolation",
+    ))
+    spatial = set()
     for prim in stage.Traverse():
         law = _value(prim, law_name)
+        nodal_values = tuple(_value(prim, name) for name in nodal_names)
         axis, x, z = (_value(prim, name) for name in names)
-        if law is None and all(value is None for value in (axis, x, z)):
+        if law is None and all(value is None for value in (axis, x, z, *nodal_values)):
             continue
         if not prim.HasAPI("CoordinateSystemAPI"):
             _fail(prim, law_name, "requires CoordinateSystemAPI")
         if law is not None:
-            _token(prim, law_name, ("uniform", "cylindrical_components"))
+            _token(prim, law_name, ("uniform", "cylindrical_components", "nodal_axes"))
+        if law == "nodal_axes":
+            asset, digest, mesh_digest, _, _ = nodal_values
+            if asset is None or not asset.path:
+                _fail(prim, nodal_names[0], "requires an asset path")
+            for name, value in zip(nodal_names[1:3], (digest, mesh_digest)):
+                if not re.fullmatch("[0-9a-f]{64}", value or ""):
+                    _fail(prim, name, "requires 64 lower-case hexadecimal digits")
+            _token(prim, nodal_names[3], ("z", "z_x"))
+            _token(prim, nodal_names[4], ("nodal_tensor", "element_mean"))
+            for name in (*names, *(prefix + suffix for suffix in ("origin", "xAxis", "yAxis"))):
+                if _value(prim, name) is not None:
+                    _fail(prim, name, "incompatible with nodal_axes")
+            spatial.add(prim.GetPath())
+            continue
+        for name, value in zip(nodal_names, nodal_values):
+            if value is not None:
+                _fail(prim, name, "requires nodal_axes")
         if law != "cylindrical_components":
             for name in names:
                 if _value(prim, name) is not None:
@@ -167,11 +239,11 @@ def validate_cylindrical_material_axes(stage):
             _fail(prim, law_name, "requires orthogonal unit x and z components")
         if any(_value(prim, prefix + name) is not None for name in ("xAxis", "yAxis")):
             _fail(prim, law_name, "forbids uniform axes")
-        cylindrical.add(prim.GetPath())
+        spatial.add(prim.GetPath())
 
-    for prim in stage.Traverse() if cylindrical else ():
+    for prim in stage.Traverse() if spatial else ():
         for rel in prim.GetRelationships():
-            if not cylindrical.intersection(rel.GetForwardedTargets()):
+            if not spatial.intersection(rel.GetForwardedTargets()):
                 continue
             if rel.GetName() != "region:coordinateSystem" or not prim.HasAPI("RegionAPI"):
                 _fail(prim, rel.GetName(), "requires a constant coordinate frame")
@@ -180,12 +252,23 @@ def validate_cylindrical_material_axes(stage):
             if _value(prim, "region:generatedShape") not in (None, "mesh_cells"):
                 _fail(prim, rel.GetName(), "generated geometry requires a constant frame")
             kind = _value(_model_space(prim), "space:kind")
+            frame = stage.GetPrimAtPath(rel.GetForwardedTargets()[0])
+            if _value(frame, law_name) == "nodal_axes":
+                if kind in ("planar", "axisymmetric"):
+                    _fail(prim, rel.GetName(), "nodal material axes require three-dimensional space")
+                expected = _value(frame, nodal_names[2])
+                supports = (stage.GetPrimAtPath(path) for path in _targets(prim, "region:supports"))
+                for binding in (prim, *supports):
+                    digest = _value(binding, "geometry:meshSha256")
+                    if digest is not None and digest != expected:
+                        _fail(binding, "geometry:meshSha256", "does not match axisValuesMeshSha256")
+                continue
             if kind == "axisymmetric":
                 _fail(prim, rel.GetName(), "cylindrical material axes are undefined in axisymmetric space")
-            axis = _value(stage.GetPrimAtPath(rel.GetForwardedTargets()[0]), names[0])
+            axis = _value(frame, names[0])
             if kind == "planar" and hypot(axis[0], axis[1]) > 1e-9:
                 _fail(prim, rel.GetName(), "planar cylindrical material axes require a model z axis")
-    return cylindrical
+    return spatial
 
 
 def validate_interpolation_and_magnets(stage):
@@ -528,7 +611,7 @@ def validate_boundary_laws(stage):
 
 def validate_laws(stage):
     """Validate optional material laws and boundary descriptions in the stage."""
-    validate_cylindrical_material_axes(stage)
+    validate_spatial_material_axes(stage)
     validate_interpolation_and_magnets(stage)
     validate_structural(stage)
     from .region_mechanics import validate_initial_strain, validate_sheets

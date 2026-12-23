@@ -736,6 +736,37 @@ continue to use the motor's sliding-boundary relationship.
 
 ## Material coordinate systems
 
+In three-dimensional space a region can use `coordinateSystem:directionLaw =
+nodal_axes` through `region:coordinateSystem`. Author all five axis words:
+`axisValues`, `axisValuesSha256`, `axisValuesMeshSha256`, `axisColumns`, and
+`axisInterpolation` in the `coordinateSystem:` namespace. Constant frame
+words cannot accompany them. Both digests use 64 lower-case hexadecimal
+digits. Mesh digests on the region or its supports must agree with the axis
+mesh digest. The same material uses and magnet restrictions as for
+`cylindrical_components` apply.
+
+The axis asset uses the HDF5 layout in Imported study results. Its int64
+`index` gives zero-based mesh nodes, covering each node of the region exactly
+once. Its float64 `values` contains global z components for `axisColumns = z`,
+or z followed by x for `z_x`. Each direction has unit length within 1e-6.
+Regions sharing nodes can use different assets. A frame normalizes z, then
+normalizes y = z × x and sets x = y × z. With z alone a reader refuses unless
+every material tensor used in the region is invariant under rotation about z.
+
+- `nodal_tensor` rotates the material tensor into global components at each
+  node, then interpolates those components with the shape functions of all
+  geometry nodes. Directions are never averaged, so reversing a direction
+  that leaves the tensor unchanged gives the same result. A reader refuses
+  magnet directions, lamination normals, nonlinear anisotropic laws, and
+  symmetric positive definite properties whose interpolated tensor loses
+  positive definiteness at an evaluation point.
+- `element_mean` uses one frame for all tensors in an element. Its inputs are
+  the plain arithmetic means of the z and (when supplied) x rows over all
+  geometry nodes. These means can differ from shape-function interpolation at
+  the centroid of a second-order element. Adjacent rows need consistent
+  signs. A reader refuses an element if the mean z, or the cross product of
+  its normalized z and mean x, has length below 1e-6.
+
 `region:coordinateSystem` orients all anisotropic material data in the region,
 including elastic, piezoelectric, dielectric, electric and thermal conductivity,
 thermal expansion, permeability, uniform magnet direction and lamination normal.

@@ -373,3 +373,100 @@ def test_new_words_outside_their_boundary_kind_or_load():
         validate_laws(stage)
     _set(frame, "frame:angularVelocity", (0, 0, 10))
     _round_trip(stage)
+
+
+def _nodal_frame(version="1.1.0", columns="z", interpolation="nodal_tensor"):
+    stage = _stage(version)
+    frame = _node(stage, "Frame", "CoordinateSystem",
+                  coordinateSystem_directionLaw="nodal_axes",
+                  coordinateSystem_axisValues="axes.h5",
+                  coordinateSystem_axisValuesSha256="a" * 64,
+                  coordinateSystem_axisValuesMeshSha256="b" * 64,
+                  coordinateSystem_axisColumns=columns,
+                  coordinateSystem_axisInterpolation=interpolation)
+    region = _node(stage, "Region", "Region")
+    _link(region, "region:coordinateSystem", frame)
+    return stage, frame, region
+
+
+@pytest.mark.parametrize("columns", ["z", "z_x"])
+@pytest.mark.parametrize("interpolation", ["nodal_tensor", "element_mean"])
+def test_nodal_axes_schema(columns, interpolation):
+    stage, _, _ = _nodal_frame(columns=columns, interpolation=interpolation)
+    _round_trip(stage)
+
+
+@pytest.mark.parametrize("word,value", [
+    ("axisValues", None), ("axisValuesSha256", "A" * 64), ("axisValuesMeshSha256", "b"),
+    ("axisColumns", None), ("axisColumns", "x"), ("axisInterpolation", None),
+    ("axisInterpolation", "linear"), ("origin", (0, 0, 0)), ("axis", (0, 0, 1)),
+    ("xAxis", (1, 0, 0)), ("yAxis", (0, 1, 0)), ("xAxisComponents", (1, 0, 0)),
+    ("zAxisComponents", (0, 0, 1)), ("directionLaw", "uniform"),
+    ("directionLaw", "cylindrical_components"),
+])
+def test_nodal_axes_invalid_words(word, value):
+    stage, frame, _ = _nodal_frame()
+    _set(frame, "coordinateSystem:" + word, value)
+    with pytest.raises(ValueError, match="coordinateSystem"):
+        validate_laws(stage)
+
+
+@pytest.mark.parametrize("kind", ["planar", "axisymmetric"])
+def test_nodal_axes_three_dimensional_only(kind):
+    stage, _, _ = _nodal_frame()
+    model = stage.GetDefaultPrim()
+    model.ApplyAPI("ModelSpaceAPI")
+    _set(model, "space:kind", kind)
+    with pytest.raises(ValueError, match="three-dimensional"):
+        validate_laws(stage)
+
+
+def test_nodal_axes_legacy():
+    stage, frame, _ = _nodal_frame(version="1.0.0")
+    _set(frame, "coordinateSystem:axisInterpolation", None)
+    _round_trip(stage)
+
+
+def test_nodal_axes_calculations():
+    from radia_mcp.modelir.laws import element_mean_axes, interpolate_nodal_tensor
+
+    rows = [(0, 0, 1, 1, 0, 0), (1, 0, 0, 0, 0, -1)]
+    x, y, z = element_mean_axes(rows)
+    assert x == pytest.approx((2**-0.5, 0, -2**-0.5))
+    assert y == pytest.approx((0, 1, 0))
+    assert z == pytest.approx((2**-0.5, 0, 2**-0.5))
+    tensor = ((1, 0, 0), (0, 1, 0), (0, 0, 3))
+    for inputs, weights, expected in [
+        (rows, (0.5, 0.5), ((2, 0, 0), (0, 1, 0), (0, 0, 2))),
+        ([(*z, *x)], (1,), ((2, 0, 1), (0, 1, 0), (1, 0, 2))),
+        ([(0, 0, 1), (0, 0, -1)], (0.5, 0.5), tensor),
+    ]:
+        for actual, target in zip(interpolate_nodal_tensor(inputs, weights, tensor), expected):
+            assert actual == pytest.approx(target)
+    with pytest.raises(ValueError, match="degenerate"):
+        element_mean_axes([(0, 0, 1), (0, 0, -1)])
+    _, _, z = element_mean_axes([(0, 0, 1)] * 4 + [(1, 0, 0)] * 6)
+    assert z == pytest.approx((0.8320502943, 0, 0.5547001962))
+
+
+@pytest.mark.parametrize("columns,row", [("z", (0., 0., 1.)), ("z_x", (0., 0., 1., 1., 0., 0.))])
+def test_nodal_axis_reader(tmp_path, columns, row):
+    from hashlib import sha256
+
+    h5py = pytest.importorskip("h5py")
+    from radia_mcp.modelir.laws import read_nodal_axes
+
+    path = tmp_path / "axes.h5"
+    with h5py.File(path, "w") as f:
+        f.create_dataset("index", data=[4, 2], dtype="int64")
+        f.create_dataset("values", data=[row, row], dtype="float64")
+    digest = sha256(path.read_bytes()).hexdigest()
+    assert read_nodal_axes(path, digest, [2, 4], columns).tolist() == [list(row)] * 2
+    with pytest.raises(ValueError, match="SHA-256 mismatch"):
+        read_nodal_axes(path, "0" * 64, [2, 4], columns)
+    with pytest.raises(ValueError, match="coverage"):
+        read_nodal_axes(path, digest, [4], columns)
+    with h5py.File(path, "r+") as f:
+        f["values"][0, 2] = 0.9
+    with pytest.raises(ValueError, match="unit length"):
+        read_nodal_axes(path, sha256(path.read_bytes()).hexdigest(), [2, 4], columns)
