@@ -66,7 +66,12 @@ def _temperature_value(evaluate, strain, temperature, curves, temperatures, inte
     if outside:
         if blend(_curve_stress, 0) <= 0:
             raise ValueError("extrapolated initial yield stress must be positive")
-        knots = sorted(set(left[0]).union(right[0]))
+        knots = sorted(set(left[0]).union(right[0], (strain,)))
+        for inputs, _, lower, upper in (left, right):
+            if lower != "constant" and (lower != "linear_last_two_rows" or len(inputs) < 2):
+                knots = [point for point in knots if inputs[0] <= point]
+            if upper != "constant" and (upper != "linear_last_two_rows" or len(inputs) < 2):
+                knots = [point for point in knots if point <= inputs[-1]]
         for start, end in pairwise(knots):
             if blend(_curve_stress, end) < blend(_curve_stress, start):
                 raise ValueError("extrapolated hardening slope must be nonnegative")

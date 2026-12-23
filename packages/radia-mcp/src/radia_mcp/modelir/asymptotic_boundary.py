@@ -4,7 +4,7 @@ from math import isfinite
 
 
 def asymptotic_coefficient(point, normal, origin):
-    """Return (nﾂｷr)/|r|ﾂｲ for a point and its unit outward normal."""
+    """Return (n·r)/|r|² for a point and its unit outward normal."""
     r = tuple(x - o for x, o in zip(point, origin, strict=True))
     radius_squared = sum(x * x for x in r)
     if radius_squared == 0:

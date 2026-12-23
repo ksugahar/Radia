@@ -162,3 +162,19 @@ def test_temperature_extrapolation_and_back_stress():
     curves[-1] = ([0, .002, .01], [100, 100, 100], None, "constant")
     with pytest.raises(ValueError, match="slope"):
         multilinear_yield_stress(.004, 120, curves, extrapolation="linear_nearest_two_tables", **options)
+
+
+@pytest.mark.parametrize("temperature, expected", [(20, 193.0), (90, 361.0)])
+def test_temperature_extrapolation_on_common_strain_range(temperature, expected):
+    """Guards: extrapolation checks only the common strain domain.
+    Assumes: temperature and strain interpolation are piecewise linear.
+    """
+    from radia_mcp.modelir.plastic_laws import multilinear_yield_stress
+
+    curves = (((0, .002, .01), (200, 210, 250), None, None),
+              ((0, .002), (320, 330), None, None))
+    options = dict(temperatures=(25, 75), extrapolation="linear_nearest_two_tables")
+    assert multilinear_yield_stress(.001, temperature, curves, **options) == pytest.approx(expected)
+    softening = (curves[0], ((0, .002), (320, 320), None, None))
+    with pytest.raises(ValueError, match="slope must be nonnegative"):
+        multilinear_yield_stress(.001, 90, softening, **options)
