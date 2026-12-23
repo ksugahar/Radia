@@ -319,7 +319,7 @@ def SolveSweptSurface(path, omega, conductivity, *, aca_eps=None, corrected_trac
         solution = np.zeros_like(rhs)
         for correction in range(3):
             update, code = gmres(
-                operator, solve_rhs, M=inverse, rtol=1e-10, atol=0,
+                operator, solve_rhs, M=inverse, rtol=1e-6 if correction == 0 else 1e-10, atol=0,
                 restart=min(len(rhs), 512), maxiter=12,
                 callback=report_iteration if progress is not None else None, callback_type="pr_norm",
             )
