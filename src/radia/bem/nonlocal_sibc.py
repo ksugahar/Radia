@@ -317,9 +317,10 @@ def SolveSweptSurface(path, omega, conductivity, *, aca_eps=None, corrected_trac
 
         solve_rhs = rhs
         solution = np.zeros_like(rhs)
+        krylov_rtol = 1e-6
         for correction in range(3):
             update, code = gmres(
-                operator, solve_rhs, M=inverse, rtol=1e-6 if correction == 0 else 1e-10, atol=0,
+                operator, solve_rhs, M=inverse, rtol=krylov_rtol, atol=0,
                 restart=min(len(rhs), 512), maxiter=12,
                 callback=report_iteration if progress is not None else None, callback_type="pr_norm",
             )
@@ -376,6 +377,7 @@ def SolveSweptSurface(path, omega, conductivity, *, aca_eps=None, corrected_trac
                 break
             # Solve for the update against the scaled defect. The Krylov
             # stopping norm is then relative to the defect, not the drive.
+            krylov_rtol = max(1e-10, 0.1 * 1e-6 / residual)
             solve_rhs = -true_defect
             solve_rhs[rt.ndof:] *= constraint_scale
         if not sampled and (code or not residual <= 1e-6):
