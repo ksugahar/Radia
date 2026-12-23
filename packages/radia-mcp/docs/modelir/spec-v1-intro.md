@@ -594,6 +594,23 @@ rows. Flow in cubic metres per second is nonnegative and strictly
 increasing. Pressure rise in pascals is nonnegative and nonincreasing.
 A reader refuses flow outside the table and refuses to solve a fan outlet
 or prescribed volume flow rate without boundary:flowDistribution.
+An internal_fan boundary is a single incompressible-flow record.
+Its explicit boundary:supports are the suction faces and its explicit
+boundary:pairedSupport is the disjoint set of return faces. It specifies
+either a positive boundary:volumeFlowRate or boundary:fanPressureFlowTable
+with boundary:pressureFlowInterpolation. A reader refuses the record when
+boundary:flowDistribution = uniform_normal_speed is missing. The same
+outward-positive suction flow Q defined for prescribed_volume_flow_rate
+enters on the return side. In planar and axisymmetric spaces these supports
+are edges. Areas, flow and averages use the planar depth or the full swept
+area in axisymmetry.
+
+Each side has uniform normal speed and zero tangential velocity. A table
+sets the rise in area-mean static pressure from suction to return at Q.
+The fan adds no swirl or heat. On the return side the temperature, every
+transported scalar and each turbulence quantity (k, epsilon or omega)
+are uniform at their respective suction flow-weighted mean values.
+
 The pressure reference for fan_inlet is undefined in this version,
 so a reader refuses to solve it.
 

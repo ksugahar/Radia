@@ -78,7 +78,7 @@ def _region_materials(stage, field, prims):
         yield region, material
 
 
-def _boundary_supports(stage, boundary, fields, defaults, *, flat_edges=True):
+def _boundary_supports(stage, boundary, fields, defaults, *, flat_edges=True, relationship="boundary:supports"):
     owners = defaults.get(boundary.GetPath(), [])
     if owners:
         for field in owners:
@@ -88,13 +88,13 @@ def _boundary_supports(stage, boundary, fields, defaults, *, flat_edges=True):
         if boundary.GetRelationship("boundary:supports").HasAuthoredTargets():
             _fail(boundary, "boundary:supports", "default boundary must omit supports")
         return []
-    supports = [_prim(stage, path) for path in _targets(boundary, "boundary:supports")]
+    supports = [_prim(stage, path) for path in _targets(boundary, relationship)]
     flat = _value(_model_space(boundary), "space:kind") in ("planar", "axisymmetric")
     kind, dimension = ("edge", 1) if flat_edges and flat else ("face", 2)
     if not supports or any(not support or _value(support, "support:kind") not in (None, kind)
                            or _value(support, "support:dimension") not in (None, dimension)
                            for support in supports):
-        _fail(boundary, "boundary:supports", f"requires existing support {kind}s")
+        _fail(boundary, relationship, f"requires existing support {kind}s")
     return supports
 
 
@@ -281,8 +281,8 @@ def _validate_outlet(stage, prim):
     elif _value(prim, speed) is not None:
         _fail(prim, speed, "requires prescribed_normal_outlet_speed")
     if _value(prim, distribution) is not None:
-        if kind not in _DISTRIBUTED_FLOW:
-            _fail(prim, distribution, "requires prescribed_volume_flow_rate or fan_outlet")
+        if kind not in (*_DISTRIBUTED_FLOW, "internal_fan"):
+            _fail(prim, distribution, "requires prescribed_volume_flow_rate, fan_outlet or internal_fan")
         _token(prim, distribution, ("uniform_normal_speed",))
     if kind not in _OUTLET_KINDS:
         return
@@ -302,6 +302,64 @@ def _validate_outlet(stage, prim):
             _attribute_number(prim, "boundary:pressure")
     if _targets(prim, "boundary:inflowPhase") and not _admits_prescribed_inflow(prim, kind):
         _fail(prim, "boundary:inflowPhase", "requires a boundary that can admit flow")
+
+
+def internal_fan_return_pressure(rows, flow, suction_pressure):
+    """Return the mean static pressure on the return faces for a linear fan table."""
+    return suction_pressure - fan_outlet_static_pressure(rows, flow)
+
+
+def internal_fan_return_value(areas, speeds, values):
+    """Compute the suction flow-weighted mean applied uniformly on the return faces."""
+    samples = tuple(zip(areas, speeds, values, strict=True))
+    if any(not all(map(isfinite, row)) or row[0] <= 0 or row[1] < 0 for row in samples):
+        raise ValueError("requires positive areas, nonnegative speeds and finite samples")
+    flow = sum(area * speed for area, speed, _ in samples)
+    if not isfinite(flow) or flow <= 0:
+        raise ValueError("requires positive finite suction flow")
+    return sum(area * speed / flow * value for area, speed, value in samples)
+
+
+def internal_fan_uniform_transfer(flow, suction_areas, return_areas, suction_values):
+    """Return the outward normal speeds on each side and the uniform return value."""
+    suction_areas, return_areas = tuple(suction_areas), tuple(return_areas)
+    if (not suction_areas or not return_areas or not isfinite(flow) or flow <= 0
+            or any(not isfinite(a) or a <= 0 for a in (*suction_areas, *return_areas))):
+        raise ValueError("requires positive flow and positive areas on both sides")
+    suction_speed = flow / sum(suction_areas)
+    return_speed = -flow / sum(return_areas)
+    value = internal_fan_return_value(suction_areas, (suction_speed,) * len(suction_areas),
+                                      suction_values)
+    return suction_speed, return_speed, value
+
+
+def _validate_internal_fan(stage, prim, prims, defaults):
+    fields = _require_fields(stage, prim, "boundary:field", _FLUID)
+    if any(material and _value(material, "material:densityModel") == "ideal_gas"
+           for field in fields for _, material in _region_materials(stage, field, prims)):
+        _fail(prim, "boundary:field", "internal_fan requires incompressible flow")
+    if prim.GetPath() in defaults:
+        _fail(prim, "boundary:supports", "internal_fan requires explicit supports")
+    suction = _boundary_supports(stage, prim, fields, defaults)
+    partner = "boundary:pairedSupport"
+    returns = _boundary_supports(stage, prim, fields, defaults, relationship=partner)
+    if set(suction).intersection(returns):
+        _fail(prim, partner, "suction and return supports must be disjoint")
+    rate, table = "boundary:volumeFlowRate", "boundary:fanPressureFlowTable"
+    interpolation = "boundary:pressureFlowInterpolation"
+    rows = _value(prim, table)
+    if (rows is None) == (_value(prim, rate) is None):
+        _fail(prim, table, f"requires exactly one of {rate} or {table}")
+    if rows is None:
+        _attribute_number(prim, rate, positive=True)
+        if _value(prim, interpolation) is not None:
+            _fail(prim, interpolation, f"requires {table}")
+    else:
+        try:
+            _validate_fan_rows(rows)
+        except ValueError as error:
+            _fail(prim, table, str(error))
+        _token(prim, interpolation, ("linear", "spline"))
 
 
 def _validate_inflow_state(stage, prim):
@@ -486,6 +544,10 @@ def validate_flow_laws(stage):
             _validate_wall_constants(prim)
             _validate_wall_blending(stage, prim)
             _validate_outlet(stage, prim)
+            if _value(prim, "boundary:kind") == "internal_fan":
+                _validate_internal_fan(stage, prim, prims, defaults)
+            if _value(prim, "field:defaultBoundary") == "internal_fan":
+                _fail(prim, "field:defaultBoundary", "internal_fan requires explicit supports")
             _validate_inflow_state(stage, prim)
             _validate_phases(stage, prim)
         _validate_flow_boundary(stage, prim, defaults, version)
