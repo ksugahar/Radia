@@ -10,6 +10,7 @@
 
 #include "rad_hdiv_field_evaluator.h"
 #include "rad_hacapk_hdiv.h"
+#include "rad_hdiv_hex_mirror.h"
 #include "rad_lattice_kernel_symmetry.h"
 #include "rad_hdiv_lattice_fft.h"
 #include "rad_hdiv_quadrature.h"
@@ -6933,6 +6934,8 @@ struct HexSignatureHash {
 };
 }   // namespace
 
+RadHACApKChargeGram::~RadHACApKChargeGram() = default;
+
 // Congruence templates for the translation-congruent shared cache.  Two hosts are translated copies
 // when their Q2 lattice nodes, taken relative to the host centre and quantized to 1e-10 of the largest
 // host spread, and their charge exponents coincide.  Swept (extruded) meshes -- every 2.5-D magnet --
@@ -6976,7 +6979,7 @@ void RadHACApKChargeGram::BuildHexCongruenceTemplates(int n_el, int n_bf)
         }
         m_hexMirrorMaps = radia_hex_mirror::Detect(m_hexNodes, m_quadNodes, m_hexHostCenter, bases, n_el);
         for (const auto& maps : m_hexMirrorMaps)
-            for (const auto& map : maps)
+            for (const auto& map : maps.byMask)
                 if (map.host >= 0) ++m_hexMirrorMapCount;
         if (m_hexMirrorMapCount == 0) m_hexMirrorMaps.clear();
     }
@@ -7367,8 +7370,8 @@ RadHACApKChargeGram::HexSharedSlot(const HexSharedBlockKey& key) const
 const std::vector<double>& RadHACApKChargeGram::GetHexBlock(int kindT, int hT, int kindS, int hS, int img) const
 {
     if (img == 0 && !m_hexMirrorMaps.empty()) {
-        const auto& target = m_hexMirrorMaps[hT + (kindT == 0 ? 0 : m_n_el)];
-        const auto& source = m_hexMirrorMaps[hS + (kindS == 0 ? 0 : m_n_el)];
+        const auto& target = m_hexMirrorMaps[hT + (kindT == 0 ? 0 : m_n_el)].byMask;
+        const auto& source = m_hexMirrorMaps[hS + (kindS == 0 ? 0 : m_n_el)].byMask;
         std::pair<int, int> representative{hT, hS};
         bool hasOrbit = false;
         int best = 0;

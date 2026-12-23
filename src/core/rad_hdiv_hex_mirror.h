@@ -19,7 +19,9 @@ struct Map {
     int host = -1;
     std::vector<Term> terms;
 };
-using HostMaps = std::array<Map, 8>;
+struct HostMaps {
+    std::array<Map, 8> byMask;
+};
 
 inline Point Reflect(Point point, const Point& center, int mask)
 {
@@ -106,7 +108,7 @@ inline std::vector<HostMaps> Detect(const std::vector<double>& cellNodes,
                 const Point wanted = Reflect(point(&centers[3*h]), center, mask);
                 const auto start = std::lower_bound(sorted.begin(), sorted.end(), wanted[0]-tol,
                     [&](int candidate, double bound) { return x(candidate) < bound; });
-                auto& map = maps[h][mask];
+                auto& map = maps[h].byMask[mask];
                 for (auto it = start; it != sorted.end() && x(*it) <= wanted[0]+tol; ++it) {
                     const int other = *it;
                     if (DistanceSquared(wanted, point(&centers[3*other])) > tol2) continue;
@@ -138,9 +140,9 @@ inline std::vector<HostMaps> Detect(const std::vector<double>& cellNodes,
     auto verified = maps;
     for (int h = 0; h < hosts; ++h)
         for (int mask = 1; mask < 8; ++mask) {
-            auto& map = verified[h][mask];
+            auto& map = verified[h].byMask[mask];
             const int offset = h < cells ? 0 : cells;
-            if (map.host >= 0 && maps[map.host+offset][mask].host != h-offset) map = {};
+            if (map.host >= 0 && maps[map.host+offset].byMask[mask].host != h-offset) map = {};
         }
     return verified;
 }

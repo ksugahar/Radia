@@ -10,7 +10,6 @@
 #ifndef __RAD_HACAPK_HDIV_H
 #define __RAD_HACAPK_HDIV_H
 
-#include "rad_hdiv_hex_mirror.h"
 #include "rad_hacapk.h"     // RadHACApKBase
 #include "rad_hdiv_vim.h"   // analytic charge-potential kernels
 #include "rad_hdiv_field_evaluator.h"
@@ -24,6 +23,8 @@
 
 enum class ChargeDerivativeFamily { Hex, Tet, Wedge };
 namespace radia_hdiv { class LatticeFft; }
+namespace radia_hex_mirror { struct HostMaps; }
+
 class RadHACApKChargeGramDerivative;
 #include <memory>
 #include <functional>
@@ -384,7 +385,7 @@ public:
     // 3D X since a boundary face lives in space).  Values-only (the Piola charge model never uses |det J|).
     static void WedgeQ2MapX(const double* nd18, const double xi[3], double X[3]);
     static void TriSurfMap(const double* nd18, const double uv[2], double X[3]);   // nd18 = 6 nodes x 3D
-    ~RadHACApKChargeGram() override {}
+    ~RadHACApKChargeGram() override;
 
     double GetInteractionMatrixElement(int a, int b) const override;
     double ComputeSystemEntry(int a, int b) const override;
