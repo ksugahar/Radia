@@ -1,0 +1,26 @@
+{
+ "recipe": null,
+ "mesh_request": null,
+ "regions": {
+  "solid": {
+   "origin": "person",
+   "mesh": [
+    1
+   ],
+   "mesh_volume_m3": 1.6666666666666669e-10
+  }
+ },
+ "faces": {},
+ "edges": {},
+ "nodes": {},
+ "interfaces": {},
+ "periodic": [],
+ "coils": {},
+ "format": "cad-mesh/1.0.0",
+ "mesh": {
+  "unit": "mm",
+  "dimension": 3,
+  "sha256": "4ff2e16cf2b38601dc93cc0e608bb8ffda0ee891ce8f129ed59d59c7c94c812b"
+ },
+ "shapes": []
+}

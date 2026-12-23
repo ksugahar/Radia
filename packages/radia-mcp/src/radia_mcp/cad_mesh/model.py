@@ -24,7 +24,7 @@ except ModuleNotFoundError as exc:
 
 from . import elements as el
 
-FORMAT = "cad-mesh/draft-4"
+FORMAT = "cad-mesh/1.0.0"
 UNITS = {"m": 1.0, "cm": 1e-2, "mm": 1e-3, "um": 1e-6, "inch": 0.0254}
 ORIGINS = ("person", "recipe", "auto")
 GROUPS = {"regions": 3, "faces": 2, "edges": 1, "nodes": 0}
@@ -550,7 +550,7 @@ def _no_nan(text):
     raise ModelError(f"model.json holds {text}")
 
 
-def _finite(text):
+def _json_finite_float(text):
     v = float(text)
     need(np.isfinite(v), f"model.json holds {text}")
     return v
@@ -576,6 +576,29 @@ def _numbers(v, n, what):
     need(isinstance(v, list) and len(v) == n and all(type(x) in (int, float) for x in v), f"{what} needs {n} numbers")
 
 
+
+_JSON_FIELDS = {
+    "root": frozenset("format recipe mesh mesh_request regions faces edges nodes interfaces coils shapes periodic".split()),
+    "recipe": frozenset({"plan", "values"}),
+    "mesh": frozenset({"sha256", "unit", "dimension"}),
+    "shape": frozenset({"file", "unit", "sha256", "kind"}),
+    "regions": frozenset({"origin", "mesh", "find", "point", "point_m", "feature", "copy", "cad_volume_m3", "mesh_volume_m3"}),
+    "faces": frozenset({"origin", "mesh", "find", "cad_volume_m3", "mesh_volume_m3"}),
+    "edges": frozenset({"origin", "mesh", "cad_volume_m3", "mesh_volume_m3"}),
+    "nodes": frozenset({"origin", "mesh", "cad_volume_m3", "mesh_volume_m3"}),
+    "interfaces": frozenset({"origin", "mesh"}),
+    "find": frozenset({"by", "region", "shape", "bodies", "faces", "outer", "plane", "offset", "feature", "side", "edge", "copy", "all"}),
+    "mesh_request": frozenset({"size_m", "faces", "regions", "order"}),
+    "periodic": frozenset({"from", "to", "shift_m", "axis", "angle_deg", "axis_point_m"}),
+}
+
+
+def _json_fields(row, kind):
+    need(isinstance(row, dict), f"{kind} must be an object")
+    extra = row.keys() - _JSON_FIELDS[kind]
+    need(not extra, f"{kind}: unknown keys {sorted(extra)}")
+
+
 def _load(folder):
     from ._coils import check_rows
     path = os.path.join(folder, "model.json")
@@ -583,21 +606,26 @@ def _load(folder):
         spare = _cut_off(folder)
         raise ModelError(f"{folder} holds no model.json" + (f"; saving was cut off, and the old model is in {spare}" if spare else ""))
     with open(path, encoding="utf-8") as f:
-        m = json.load(f, parse_constant=_no_nan, parse_float=_finite, object_pairs_hook=_once)
+        m = json.load(f, parse_constant=_no_nan, parse_float=_json_finite_float, object_pairs_hook=_once)
     need(isinstance(m, dict) and m.get("format") == FORMAT, f"format {m.get('format') if isinstance(m, dict) else None!r} is not {FORMAT}")
+    _json_fields(m, "root")
     tables = {**{g: dict for g in GROUPS}, "interfaces": dict, "coils": dict, "shapes": list, "periodic": list}
     lost = {"recipe", "mesh", "mesh_request", *tables} - set(m)
     need(not lost, f"model.json has no {sorted(lost)}")
     for k, kind in tables.items():
         need(isinstance(m[k], kind) and all(isinstance(r, dict) for r in (m[k].values() if kind is dict else m[k])), f"{k} must be a {'table of names' if kind is dict else 'list'}")
     need(m["recipe"] is None or isinstance(m["recipe"], dict) and isinstance(m["recipe"].get("plan"), dict), "recipe needs its plan")
+    if m["recipe"] is not None:
+        _json_fields(m["recipe"], "recipe")
     for s in m["shapes"]:
+        _json_fields(s, "shape")
         file_name(s["file"])
         need(s["unit"] in UNITS, f"unknown length unit {s['unit']!r}")
         need(os.path.isfile(os.path.join(folder, s["file"])) and sha256(os.path.join(folder, s["file"])) == s["sha256"], f"{s['file']} is missing or was changed")
     need(len({s["file"].casefold() for s in m["shapes"]}) == len(m["shapes"]), "two shape files have one name")
     mesh = None
-    if m["mesh"]:
+    if m["mesh"] is not None:
+        _json_fields(m["mesh"], "mesh")
         path = os.path.join(folder, "mesh.npz")
         need(os.path.isfile(path), "mesh.npz is missing")
         need(sha256(path) == m["mesh"]["sha256"], "mesh.npz was changed")
@@ -605,6 +633,7 @@ def _load(folder):
             mesh = Mesh({k: z[k] for k in z.files}, m["mesh"]["unit"], m["mesh"]["dimension"])
     for group in (*GROUPS, "interfaces"):
         for name, row in m[group].items():
+            _json_fields(row, group)
             usable(name, group)
             need(row.get("mesh") is None or isinstance(row["mesh"], list) and all(type(i) is int for i in row["mesh"]), f"{name}: mesh is a list of numbers")
     for group in GROUPS:
@@ -636,7 +665,7 @@ def _load(folder):
         if not find:
             continue
         need(isinstance(find, dict) and find.get("by") in ("recipe", "shape", "outer"), f"{name}: find by recipe, shape or outer")
-        need(not [k for k in find if k.startswith("_")], f"{name}: unknown key in find")
+        _json_fields(find, "find")
         need("region" not in find or find["region"] in m["regions"], f"{name}: unknown region {find.get('region')!r}")
         need(find["by"] != "recipe" or m["recipe"], f"{name}: there is no recipe")
         need(find["by"] != "shape" or find.get("shape") in files, f"{name}: unknown shape file")
@@ -645,10 +674,13 @@ def _load(folder):
     check_rows(m["coils"], m["regions"], bool(m["recipe"]))
     need(all(r["origin"] in ORIGINS for r in m["coils"].values()), f"coils: origin must be one of {ORIGINS}")
     q = m["mesh_request"]
-    if q:
-        need(set(q) <= {"size_m", "faces", "regions", "order"} and all(x in m[g] for g in ("faces", "regions") for x in q.get(g, {})), "mesh_request: unknown key or name")
+    if q is not None:
+        _json_fields(q, "mesh_request")
+        need(type(q.get("order", 1)) is int and q.get("order", 1) in (1, 2), "mesh_request: order must be 1 or 2")
+        need(all(x in m[g] for g in ("faces", "regions") for x in q.get(g, {})), "mesh_request: unknown key or name")
         need(all(type(v) in (int, float) and v > 0 for v in [q.get("size_m", 1), *q.get("faces", {}).values(), *q.get("regions", {}).values()]), "mesh_request: sizes are positive metres")
     for q in m["periodic"]:
+        _json_fields(q, "periodic")
         need(q["from"] in m["faces"] and q["to"] in m["faces"], "periodic: unknown face name")
         need(q["from"] != q["to"], "periodic: from and to are the same face")
         keys = set(q) - {"from", "to"}
