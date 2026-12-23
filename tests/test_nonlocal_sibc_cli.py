@@ -41,7 +41,7 @@ def test_sampled_compressed_validation(tmp_path, monkeypatch):
                       omega=omega, conductivity=5.8e7)
     args = (surface, omega, 5.8e7)
     options = {"aca_eps": 1e-8}
-    full = sibc.SolveSweptSurface(*args, **options)
+    full = sibc.SolveSweptSurface(*args, validation_rows="all", **options)
     sampled = sibc.SolveSweptSurface(*args, validation_rows=4, **options)
     assert full["validation"] == "full"
     assert full["relative_residual"] <= 1e-6
@@ -77,7 +77,7 @@ def test_sampled_compressed_validation(tmp_path, monkeypatch):
 
     monkeypatch.setattr(sibc, "_DirectSingleLayerRows", inject)
     with pytest.raises(LocalDefectDetected):
-        sibc.SolveSweptSurface(*args, diagnostic_sink=check_first_full_residual, **options)
+        sibc.SolveSweptSurface(*args, diagnostic_sink=check_first_full_residual, validation_rows="all", **options)
     missed = sibc.SolveSweptSurface(*args, validation_rows=4, **options)
     assert missed["validation"] == "sampled" and missed["relative_residual"] is None
 

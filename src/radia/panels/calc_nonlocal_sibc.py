@@ -18,7 +18,7 @@ def main(argv=None):
     parser.add_argument("--conductivity", type=float, required=True, help="conductivity in S/m")
     parser.add_argument("--threads", type=int, default=1, help="NGSolve CPU thread count")
     parser.add_argument("--aca-eps", type=float, help="HACApK relative assembly tolerance")
-    parser.add_argument("--validation-rows", type=int, help="sample direct rows in compressed mode; default checks all rows")
+    parser.add_argument("--validation-rows", type=lambda value: value if value == "all" else int(value), help="direct rows in compressed mode: default 1024; use all for full validation")
     parser.add_argument("--return-source", required=True,
                         help="NPZ with unit-current quadrature points, strengths and self_L")
     args = parser.parse_args(argv)

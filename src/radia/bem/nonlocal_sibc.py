@@ -67,12 +67,12 @@ _VALIDATION_SEED = 2212
 def _ValidationRows(total, requested):
     from operator import index
 
-    if requested is None:
+    if isinstance(requested, str) and requested == 'all' or requested is None and total <= 1024:
         return np.arange(total, dtype=np.int32)
     try:
-        count = index(requested)
+        count = 1024 if requested is None else index(requested)
     except TypeError as exc:
-        raise ValueError("validation_rows must be an integer") from exc
+        raise ValueError("validation_rows must be an integer or 'all'") from exc
     if isinstance(requested, (bool, np.bool_)) or not 1 <= count < total:
         raise ValueError("validation_rows must be at least 1 and less than the electric row count")
     rng = np.random.default_rng(_VALIDATION_SEED)
@@ -95,11 +95,11 @@ def SolveSweptSurface(path, omega, conductivity, *, aca_eps=None, corrected_trac
                       return_source=None, progress=None, diagnostic_sink=None, validation_rows=None):
     """Solve the checked swept surface at one ampere.
 
-    Compressed solves check every direct row by default. Explicit sampling
+    Compressed solves sample 1024 direct rows by default, or check all if fewer.
     can detect spread errors and usually misses defects confined to a few
     rows. A sampled result has an estimate and no full independent residual.
     """
-    if validation_rows is not None and aca_eps is None:
+    if validation_rows is not None and validation_rows != "all" and aca_eps is None:
         raise ValueError("validation_rows requires the compressed solve")
     from netgen.occ import OCCGeometry, WorkPlane
     from ngsolve import BND, BilinearForm, HDivSurface, LinearForm, Mesh, SurfaceL2, div, ds
@@ -153,7 +153,7 @@ def SolveSweptSurface(path, omega, conductivity, *, aca_eps=None, corrected_trac
         progress("section factorizations", len(cache), len(chord))
     rt = HDivSurface(mesh, order=0)
     direct_rows = _ValidationRows(rt.ndof, validation_rows) if aca_eps is not None else None
-    sampled = validation_rows is not None
+    sampled = direct_rows is not None and len(direct_rows) < rt.ndof
     validation = "sampled" if sampled else "full"
     sampled_residual = compressed_residual = None
     p0 = SurfaceL2(mesh, order=0)
