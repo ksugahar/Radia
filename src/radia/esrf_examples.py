@@ -148,6 +148,7 @@ _SPECS = {
             "coil_pack_turns": (8, 7),
             "coil_pack_inner_radii_m": (32 * MM, 46.2 * MM),
             "coil_pack_outer_radii_m": (46.2 * MM, 60.4 * MM),
+            "coil_pack_centre_distances_m": (134 * MM, 139 * MM),
             "coil_straight_length_m": 402 * MM,
         },
         (
@@ -393,18 +394,20 @@ def BuildESRFCoils(number: int) -> list[CoilBuilder]:
         # base winding by -45 degrees before applying the x/y quadrupole image
         # symmetries.  Selecting the odd eighth-turn copies preserves that
         # source-to-pole phase; the first copy is 315 degrees == -45 degrees.
+        # The pole base is 178 mm from the beam axis.  Both layers end 4 mm
+        # inside it, so their centres are 178 - 4 - height/2.
         layers: list[CoilBuilder] = []
-        for turns, radius, height in ((8, 39.1, 80.0), (7, 53.3, 70.0)):
+        for turns, radius, height, centre in ((8, 39.1, 80.0, 134.0), (7, 53.3, 70.0, 139.0)):
             base = _racetrack(
                 turns * 533.3, radius=radius * MM, straight=402 * MM,
                 width=14.2 * MM, height=height * MM,
-                centre=(0, 178 * MM, 0), orientation=orientation,
+                centre=(0, centre * MM, 0), orientation=orientation,
             )
             minus = base.RotateCopies("z", 8)
             plus_base = _racetrack(
                 -turns * 533.3, radius=radius * MM, straight=402 * MM,
                 width=14.2 * MM, height=height * MM,
-                centre=(0, 178 * MM, 0), orientation=orientation,
+                centre=(0, centre * MM, 0), orientation=orientation,
             ).RotateCopies("z", 8)
             phase_indices = (7, 1, 3, 5)
             layers.extend(minus[index] if i % 2 == 0 else plus_base[index]

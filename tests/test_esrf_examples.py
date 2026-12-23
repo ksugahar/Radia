@@ -169,9 +169,10 @@ def test_example7_coils_preserve_notebook_minus_45_degree_phase():
         ])
         centres.append(endpoints.mean(axis=0))
     centres = np.asarray(centres)
-    expected = 178 * MM / np.sqrt(2.0)
-    assert np.abs(centres[:, 0]) == pytest.approx(np.full(8, expected))
-    assert np.abs(centres[:, 1]) == pytest.approx(np.full(8, expected))
+    # Pole base 178 mm, 4 mm gap, layer heights 80 and 70 mm (Example#7.nb coilsinput).
+    expected = np.array([134.0] * 4 + [139.0] * 4) * MM / np.sqrt(2.0)
+    assert np.abs(centres[:, 0]) == pytest.approx(expected)
+    assert np.abs(centres[:, 1]) == pytest.approx(expected)
     assert centres[:, 2] == pytest.approx(np.zeros(8), abs=1.0e-14)
     # The unrotated source centre is on +y (90 degrees); the notebook's
     # -45-degree transform therefore places the first winding at +45 degrees.
@@ -231,6 +232,24 @@ def test_example6_iron_contains_both_halves_of_all_four_poles():
     ])
     assert np.min(np.linalg.norm(end_vertices[:, 1:], axis=1)) == pytest.approx(
         28 * MM, abs=2.0e-10)
+
+
+@pytest.mark.parametrize("number", [5, 6, 7])
+def test_coils_do_not_overlap_iron(number):
+    """Guards: coil placement relative to the yoke. Assumes: OCC solid intersection."""
+    shapes = BuildESRFOCC(number, include_coils=True)
+    iron, coils = list(shapes["iron"].solids), list(shapes["coil"].solids)
+    assert iron and coils
+    boxes = [(np.array([b.x, b.y, b.z]), np.array([e.x, e.y, e.z]))
+             for b, e in (solid.bounding_box for solid in iron)]
+    volume = overlap = 0.0
+    for coil in coils:
+        volume += coil.mass
+        low, high = (np.array([p.x, p.y, p.z]) for p in coil.bounding_box)
+        for solid, (start, end) in zip(iron, boxes):
+            if np.all(low < end) and np.all(start < high):
+                overlap += sum(part.mass for part in (coil * solid).solids)
+    assert overlap <= 1.0e-9 * volume, f"overlap {overlap:.3e} m^3 of {volume:.3e} m^3, expected none"
 
 
 def test_example7_iron_preserves_original_symmetric_end_chamfer():
