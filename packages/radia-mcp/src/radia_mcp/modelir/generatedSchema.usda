@@ -603,6 +603,19 @@ class "BoundaryConditionAPI"
     double boundary:filmExponent (
         customData = { string unit = "1" }
     )
+    token boundary:plateFactorModel (
+        allowedTokens = ["prescribed", "linear_inclination"]
+    )
+    double boundary:plateFactorVertical
+    double boundary:plateFactorUp
+    double boundary:plateFactorDown
+    token boundary:characteristicLengthModel (
+        allowedTokens = ["prescribed", "vertical_height_or_4a_over_p"]
+    )
+    double boundary:verticalAngleLimit (
+        customData = { string unit = "deg" }
+    )
+    double3 boundary:upDirection
     double boundary:plateFactor
     double boundary:characteristicLength (
         customData = { string unit = "m" }

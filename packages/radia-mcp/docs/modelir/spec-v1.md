@@ -685,6 +685,37 @@ R = 8.314462618 J/(mol K). The low-Mach model uses constant p_ref
 and retains variable-density continuity d rho/dt + div(rho v) = 0.
 Without a density model the material uses its authored density.
 
+A natural_plate boundary may use prescribed or geometric values.
+Omitted boundary:plateFactorModel and boundary:characteristicLengthModel
+both mean prescribed. With boundary:plateFactorModel = linear_inclination,
+supply positive boundary:plateFactorVertical, boundary:plateFactorUp and
+boundary:plateFactorDown, and omit boundary:plateFactor. For inclination
+magnitude a in degrees, the factor is Cv + (Cx − Cv) a/90. Use Cx = Up
+when the normal points upward and Cx = Down when it points downward.
+
+In three-dimensional models, boundary:characteristicLengthModel =
+vertical_height_or_4a_over_p omits boundary:characteristicLength. When
+the inclination magnitude is at most boundary:verticalAngleLimit in
+degrees, use the face extent along up. Otherwise use four times its area
+divided by its perimeter. Subtract holes from the area and count their
+edges in the perimeter. The limit is in [0, 90]. A reader refuses an
+omitted limit when this length model is used.
+
+Either geometric model uses boundary:upDirection, a nonzero dimensionless
+vector normalized by the reader. A reader refuses a missing direction.
+An applicable frame:acceleration authored for a flow or structural field
+on a region bounded by these faces must point opposite to up within
+10⁻⁶ radians, or the reader refuses. Inclination is the angle between
+the face normal and the horizontal plane. Use the area-weighted mean
+outward unit normal. A reader refuses a mean of length less than 0.1.
+
+Each explicit boundary:supports target represents one geometric face and
+gets its own factor and length. One boundary may target several supports.
+A reader refuses a default or empty condition, or a target covering
+multiple geometric faces where that can be determined. Use geometric
+area, perimeter, height and normal. A reader with only mesh geometry
+states that these values are approximate.
+
 ## Transported scalars
 
 The `passive_scalar` field describes dc/dt + v dot grad c =
@@ -1957,6 +1988,13 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:convectionModel` | token | — | Optional | — | `natural_plate`, `linear_film`, `power_law_film` | natural_plate gives the outward heat flux q = 2.51 * plateFactor * characteristicLength^(-1/4) * (T - ambientTemperature)^(5/4) for a plate in air, with q in W/m^2, length in m, temperatures in K and a dimensionless plateFactor. The constant 2.51 has the unit W/(m^1.75 K^1.25). The law is not defined below ambient temperature. |
 | `boundary:filmCoefficient` | double | W/(m^2*K^(1+n)) | Optional | — | — | Film coefficient |
 | `boundary:filmExponent` | double | 1 | Optional | — | — | Film exponent |
+| `boundary:plateFactorModel` | token | — | Optional | — | `prescribed`, `linear_inclination` | Plate factor model |
+| `boundary:plateFactorVertical` | double | — | Optional | — | — | Plate factor vertical |
+| `boundary:plateFactorUp` | double | — | Optional | — | — | Plate factor up |
+| `boundary:plateFactorDown` | double | — | Optional | — | — | Plate factor down |
+| `boundary:characteristicLengthModel` | token | — | Optional | — | `prescribed`, `vertical_height_or_4a_over_p` | Characteristic length model |
+| `boundary:verticalAngleLimit` | double | deg | Optional | — | — | Vertical angle limit |
+| `boundary:upDirection` | double3 | — | Optional | — | — | Up direction |
 | `boundary:plateFactor` | double | — | Optional | — | — | Plate factor |
 | `boundary:characteristicLength` | double | m | Optional | — | — | Characteristic length |
 | `boundary:normalParticleVelocityMagnitude` | double | m/s | Optional | — | — | Normal particle velocity magnitude |

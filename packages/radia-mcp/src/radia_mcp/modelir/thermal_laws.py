@@ -149,6 +149,7 @@ def _validate_thermostat(stage, prim, studies):
 
 
 def validate_thermal_laws(stage):
+    from .plate_convection import validate_plate_convection
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)
@@ -156,6 +157,7 @@ def validate_thermal_laws(stage):
         return
     studies = [prim for prim in stage.Traverse() if prim.HasAPI("StudyAPI")]
     for prim in stage.Traverse():
+        validate_plate_convection(prim)
         _validate_power_law(stage, prim)
         _validate_emissivity(stage, prim)
         _validate_thermostat(stage, prim, studies)

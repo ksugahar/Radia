@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define per-face inclination and geometric length for natural plate convection.
+
 - Define irreversible permanent-magnet demagnetization with recoil from the lowest field.
 
 - Define steady and nested rotating frames for fluid fields in ModelIR.
