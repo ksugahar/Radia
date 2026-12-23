@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define potential-flow initial velocity for incompressible single-phase flow.
+
 - Define temperature-stage ramps and geometry tolerances for second-order asymptotic boundaries.
 
 - Define multilinear kinematic hardening and hardening-table temperature extrapolation.

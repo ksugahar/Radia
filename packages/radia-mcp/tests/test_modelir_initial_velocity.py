@@ -3,7 +3,10 @@ Assumes: synthetic points and velocities in model axes.
 """
 import pytest
 
-from radia_mcp.modelir.initial_velocity import linear_initial_velocity, validate_initial_velocity_tables
+from radia_mcp.modelir import usd_io  # Register the USD schemas before authoring records.
+from radia_mcp.modelir.initial_velocity import (
+    check_potential_flow_regions, linear_initial_velocity, validate_initial_velocity_tables,
+)
 from test_modelir_acoustic_laws import api, record, round_trip
 
 
@@ -76,3 +79,54 @@ def test_linear_velocity_projection():
         linear_initial_velocity(points, values, (3, 0, 0))
     assert linear_initial_velocity(points[::-1], values[::-1], (.5, 7, 0)) == (1, .5, 0)
     assert linear_initial_velocity(points, values, (2, 0, 0)) == values[-1]
+
+
+
+@pytest.mark.parametrize("case,error", [
+    ("valid", None), ("legacy", None), ("omitted", None), ("vector", "incompatible"),
+    ("points", "incompatible"), ("thermal", "formulation"), ("gas", "incompressible"),
+    ("phases", "single-phase"), ("unknown", "velocityLaw"), ("wrong_api", "InitialConditionAPI"),
+])
+def test_potential_flow_record(case, error):
+    from pxr import Sdf
+
+    stage = record()
+    if case == "legacy":
+        stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.0.0")
+    flow = api(stage, "Flow", "FieldAPI",
+               [("field:formulation", "thermal" if case == "thermal" else "fluid")])
+    if case == "phases":
+        flow.GetAttribute("field:multiphaseModel").Set("volume_of_fluid")
+    if case == "gas":
+        material = api(stage, "Gas", "MaterialAPI", [("material:densityModel", "ideal_gas")])
+        api(stage, "Region", "RegionAPI", targets=[("region:material", [material.GetPath()])])
+    if case == "wrong_api":
+        initial = stage.DefinePrim("/Model/Initial")
+        initial.CreateAttribute("initial:velocityLaw", Sdf.ValueTypeNames.Token).Set("potential_flow")
+    else:
+        attributes = [] if case == "omitted" else [
+            ("initial:velocityLaw", "unknown" if case == "unknown" else "potential_flow")
+        ]
+        if case in ("legacy", "vector"):
+            attributes.append(("initial:velocity", (0, 0, 0)))
+        if case == "points":
+            attributes.append(("initial:velocityPoints", [(0, 0, 0)]))
+        api(stage, "Initial", "InitialConditionAPI", attributes,
+            [("initial:field", [flow.GetPath()])])
+    if case == "wrong_api":
+        with pytest.raises(ValueError, match=error):
+            validate_initial_velocity_tables(stage)
+    elif error:
+        with pytest.raises(ValueError, match=error):
+            validate_initial_velocity_tables(round_trip(stage))
+    else:
+        validate_initial_velocity_tables(round_trip(stage))
+
+
+def test_potential_flow_checks_connected_regions_independently():
+    check_potential_flow_regions([([200, 200], [1]), ([300, 300], [-4]), ([], [-2, 2])],
+                                 flux_tolerance=0)
+    with pytest.raises(ValueError, match="equal pressures"):
+        check_potential_flow_regions([([200, 300], []), ([300], [])], flux_tolerance=0)
+    with pytest.raises(ValueError, match="fluxes must balance"):
+        check_potential_flow_regions([([], [1]), ([], [-1])], flux_tolerance=0)

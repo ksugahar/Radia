@@ -1,9 +1,9 @@
 """Position-dependent initial velocity in model axes."""
 
 from bisect import bisect_right
-from math import dist, hypot
+from math import dist, fsum, hypot, isfinite
 
-from .laws import _fail, _token, _value, _vector
+from .laws import _fail, _require_fields, _token, _value, _vector
 
 
 _INTERPOLATIONS = ("nearest", "linear_along_line")
@@ -52,6 +52,17 @@ def linear_initial_velocity(points, values, point):
     return tuple((1 - weight) * a + weight * b for a, b in zip(start, end))
 
 
+def check_potential_flow_regions(regions, *, flux_tolerance):
+    """Check each connected region's opening pressures and outward fluxes."""
+    if not isfinite(flux_tolerance) or flux_tolerance < 0:
+        raise ValueError("requires a finite nonnegative flux tolerance")
+    for opening_pressures, prescribed_fluxes in regions:
+        if len(set(opening_pressures)) > 1:
+            raise ValueError("pressure openings in a fluid region require equal pressures")
+        if not opening_pressures and abs(fsum(prescribed_fluxes)) > flux_tolerance:
+            raise ValueError("prescribed fluxes must balance in a fluid region without pressure openings")
+
+
 def validate_initial_velocity_tables(stage):
     """Check version 1.1 position and velocity row pairs."""
     from .usd_io import _stage_version
@@ -63,6 +74,24 @@ def validate_initial_velocity_tables(stage):
     interpolation = "initial:velocityInterpolation"
     for prim in stage.Traverse():
         points, values = _value(prim, point_name), _value(prim, value_name)
+        law = "initial:velocityLaw"
+        if _value(prim, law) is not None:
+            from .flow_laws import _FLUID, _region_materials
+
+            if not prim.HasAPI("InitialConditionAPI"):
+                _fail(prim, law, "requires InitialConditionAPI")
+            _token(prim, law, ("potential_flow",))
+            if (_value(prim, "initial:velocity") is not None or points is not None
+                    or values is not None or _value(prim, interpolation) is not None):
+                _fail(prim, law, "incompatible with an initial velocity vector or table")
+            fields = _require_fields(stage, prim, "initial:field", _FLUID)
+            for field in fields:
+                if _value(field, "field:multiphaseModel") is not None:
+                    _fail(prim, law, "requires single-phase flow")
+                if any(_value(material, "material:densityModel") == "ideal_gas"
+                       for _, material in _region_materials(stage, field, stage.Traverse())):
+                    _fail(prim, law, "requires incompressible flow")
+            continue
         if points is None and values is None and _value(prim, interpolation) is None:
             continue
         if _value(prim, "initial:velocity") is not None:

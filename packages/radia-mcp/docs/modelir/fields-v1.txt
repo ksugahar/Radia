@@ -401,6 +401,7 @@ InitialConditionAPI.initial:phase
 InitialConditionAPI.initial:regions
 InitialConditionAPI.initial:temperature
 InitialConditionAPI.initial:displacement
+InitialConditionAPI.initial:velocityLaw
 InitialConditionAPI.initial:velocityPoints
 InitialConditionAPI.initial:velocityValues
 InitialConditionAPI.initial:velocityInterpolation

@@ -1084,6 +1084,25 @@ and interpolate each velocity component piecewise linearly at the orthogonal
 projection onto the line, refusing projections outside the table endpoints.
 A reader refuses a missing interpolation token.
 
+For an incompressible single-phase fluid field, initial:velocityLaw =
+potential_flow sets $\mathbf u = \nabla\phi$ with $\nabla^2\phi = 0$.
+The potential is single-valued, so circulation around holes is zero.
+The law is exclusive with a uniform velocity or velocity table. Use
+prescribed normal inlet and outlet velocities at the start of the
+study. Walls and symmetry supports impose zero normal velocity on the
+initial potential problem. A reader refuses a moving or rotating wall
+with a nonzero initial normal velocity beyond the approximation of a
+mesh representing a surface moving in itself. Wall velocity enters by
+no-slip from the first time step.
+
+Within each connected fluid region, potential has the same constant on
+all pressure openings. The constant is independent between regions.
+A reader refuses different prescribed pressures among openings of the
+same region, or unbalanced prescribed fluxes in a region with no pressure
+opening. Incompressible pressure has no initial condition. A reader
+requires an initial velocity in a transient fluid study. Author
+initial:velocity = (0, 0, 0) for a start from rest.
+
 ## Power-law convection, emissivity and thermostats
 
 With `power_law_film`, ModelIR defines the outward flux as
@@ -2049,6 +2068,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `initial:regions` | relationship | — | Optional | — | — | USD target paths for regions |
 | `initial:temperature` | double | K | Optional | — | — | Temperature |
 | `initial:displacement` | double3 | m | Optional | — | — | Displacement |
+| `initial:velocityLaw` | token | — | Optional | — | `potential_flow` | Velocity law |
 | `initial:velocityPoints` | double3[] | m | Optional | — | — | Velocity points |
 | `initial:velocityValues` | double3[] | m/s | Optional | — | — | Velocity values |
 | `initial:velocityInterpolation` | token | — | Optional | — | `nearest`, `linear_along_line` | Velocity interpolation |
