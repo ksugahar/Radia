@@ -605,7 +605,7 @@ def solve_axi_eddy_harmonic_nonlinear(mesh, mu_of_B, sigma_cf, omega, applied_A,
     Each sweep reassembles the closed-form stiffness ``K = AxiHenrotteStiffnessBFI(mu)``
     with the permeability updated from the CURRENT complex A_phi solution, keeps the
     sigma-mass ``M = AxiHenrotteSigmaMassBFI(sigma)`` fixed, and re-solves the complex
-    ``S = K + j*w*M`` in scipy.  This is the FEMM "effective-mu" harmonic-balance
+    ``S = K + j*w*M`` in scipy.  This is the effective-permeability harmonic-balance
     approximation for nonlinear AC -- the axisymmetric analog of
     :func:`solve_planar_eddy_nonlinear`.
 
