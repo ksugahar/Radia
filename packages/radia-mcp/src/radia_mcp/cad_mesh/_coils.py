@@ -19,7 +19,7 @@ except ModuleNotFoundError as exc:
 
     raise ImportError("Install radia-mcp[cad-mesh] for this CAD mesh operation") from exc
 
-from .model import ModelError, need, usable
+from .model import ModelError, need, number as usable_number, usable
 
 NEEDED = {"origin", "turns", "current_A", "up", "width_mm", "height_mm", "start_mm", "path"}
 FIT = 1e-9  # m
@@ -213,6 +213,8 @@ class Coil:
             if v is None or k not in mine and (isinstance(v, (dict, list, tuple, str)) and not len(v) or type(v) in (int, float) and v == 0):
                 continue
             if k in ("n_turns", "current"):
+                if usable_number(v) and v == 0:
+                    continue
                 need(isinstance(v, (int, float, np.integer, np.floating)) and not isinstance(v, bool) and abs(v - mine[k]) <= 1e-12 * abs(mine[k]), f"coil {self.name}: {k} is {mine[k]} here and {v} in ModelIR")
             elif k in mine:
                 need(isinstance(v, str) and v == mine[k], f"coil {self.name}: {k} is {mine[k]} here and {v} in ModelIR")
@@ -220,6 +222,13 @@ class Coil:
                 need(k in ("phase_rad", "time_multiplier", "amplitude_envelope"), f"coil {self.name}: {k} in ModelIR would say something else about the winding")
                 out[k] = v
         return {**out, **mine}
+
+    def to_source(self, existing=None):
+        """Return a ModelIR Source, checking the winding against an existing record."""
+        from radia_mcp.modelir import Source
+
+        need(existing is None or isinstance(existing, Source), "existing must be a ModelIR Source")
+        return Source(**self.to_modelir(vars(existing) if existing is not None else None))
 
     def to_radia(self):
         """Radia objects with the exact straight and arc blocks, metres; needs the radia package"""
