@@ -4,6 +4,7 @@ Assumes: signed heat flows integrated over face supports.
 import pytest
 from pxr import Sdf, Usd
 
+from radia_mcp.modelir import usd_io  # Register the USD schemas before authoring records.
 from radia_mcp.modelir.laws import floating_temperature_residual, validate_laws
 from radia_mcp.modelir.names import require_known_names
 
@@ -52,4 +53,62 @@ def test_floating_temperature_record(invalid):
         assert layer.ImportFromString(stage.GetRootLayer().ExportToString())
         reopened = Usd.Stage.Open(layer)
         require_known_names(reopened)
+        validate_laws(reopened)
+
+
+@pytest.mark.parametrize("case,error", [
+    ("different_study", None), ("different_field", None), ("overlap", "shared support"),
+    ("empty", "distinct StudyAPI"), ("wrong_kind", "distinct StudyAPI"),
+    ("wrong_field", "each target must solve"), ("default", "default boundary"),
+    ("legacy", None),
+])
+def test_boundary_study_applies_per_field(case, error):
+    stage = Usd.Stage.CreateInMemory()
+    root = stage.DefinePrim("/Model")
+    stage.SetDefaultPrim(root)
+    root.CreateAttribute("model:irVersion", Sdf.ValueTypeNames.String).Set(
+        "1.0.0" if case == "legacy" else "1.1.0"
+    )
+
+    def make(name, api):
+        prim = stage.DefinePrim("/Model/" + name)
+        prim.AddAppliedSchema(api + "API")
+        return prim
+
+    first, second = (make(name, "Field") for name in ("First", "Second"))
+    for field in (first, second):
+        field.GetAttribute("field:formulation").Set("thermal")
+    study_a, study_b = (make(name, "Study") for name in ("StudyA", "StudyB"))
+    for study, field in ((study_a, first), (study_b, second)):
+        study.GetAttribute("study:kind").Set("stationary")
+        study.GetRelationship("study:fields").SetTargets([field.GetPath()])
+    support = make("Face", "SupportDescriptor")
+    floating = make("Floating", "BoundaryCondition")
+    floating.GetAttribute("boundary:kind").Set("floating_temperature")
+    floating.GetRelationship("boundary:field").SetTargets(
+        [first.GetPath()] if case == "wrong_field" else [first.GetPath(), second.GetPath()]
+    )
+    floating.GetRelationship("boundary:supports").SetTargets([support.GetPath()])
+    targets = {"empty": [], "wrong_kind": [support], "wrong_field": [study_b],
+               "legacy": [support]}
+    floating.GetRelationship("boundary:studies").SetTargets(
+        [target.GetPath() for target in targets.get(case, [study_a])]
+    )
+    other = make("Other", "BoundaryCondition")
+    other.GetRelationship("boundary:supports").SetTargets([support.GetPath()])
+    fields = [first] if case == "overlap" else [second]
+    other.GetRelationship("boundary:field").SetTargets([field.GetPath() for field in fields])
+    if case == "different_study":
+        other.GetRelationship("boundary:field").SetTargets([first.GetPath(), second.GetPath()])
+        other.GetRelationship("boundary:studies").SetTargets([study_b.GetPath()])
+    if case == "default":
+        first.GetRelationship("field:defaultBoundaryCondition").SetTargets([floating.GetPath()])
+    layer = Sdf.Layer.CreateAnonymous(".usda")
+    assert layer.ImportFromString(stage.GetRootLayer().ExportToString())
+    reopened = Usd.Stage.Open(layer)
+    require_known_names(reopened)
+    if error:
+        with pytest.raises(ValueError, match=error):
+            validate_laws(reopened)
+    else:
         validate_laws(reopened)

@@ -228,6 +228,7 @@ BoundaryConditionAPI.boundary:remoteTranslationMask
 BoundaryConditionAPI.boundary:remoteRotationMask
 BoundaryConditionAPI.boundary:remotePoint
 BoundaryConditionAPI.boundary:field
+BoundaryConditionAPI.boundary:studies
 BoundaryConditionAPI.boundary:pressureFlowInterpolation
 BoundaryConditionAPI.boundary:radiationExchange
 BoundaryConditionAPI.boundary:radiationTarget

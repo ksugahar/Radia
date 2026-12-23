@@ -1,6 +1,6 @@
 """Periodic field factors and paired boundary validation."""
 
-from .laws import _attribute_number, _fail, _prim, _targets, _value
+from .laws import _attribute_number, _boundary_study_fields, _fail, _prim, _targets, _value
 
 
 def periodic_partner(factor, value, stress_or_flux):
@@ -33,8 +33,6 @@ def validate_periodic_factors(stage):
         if not field or not field.HasAPI("FieldAPI"):
             _fail(prim, "boundary:field", "requires exactly one field")
         if factor.imag:
-            kinds = [_value(study, "study:kind") for study in studies
-                     if not _targets(study, "study:fields")
-                     or paths[0] in _targets(study, "study:fields")]
+            kinds = [_value(study, "study:kind") for study in _boundary_study_fields(studies, prim)]
             if not kinds or any(kind not in ("frequency", "eigenfrequency") for kind in kinds):
                 _fail(prim, imaginary, "complex factors require frequency or eigenfrequency studies")

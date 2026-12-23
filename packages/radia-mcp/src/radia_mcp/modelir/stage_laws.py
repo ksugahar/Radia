@@ -53,9 +53,9 @@ def _validate_frame_stages(stage, frame, studies, activation):
 
 
 def _studies_for_boundary(studies, boundary):
-    fields = set(_targets(boundary, "boundary:field"))
-    return [study for study in studies if fields and
-            (not _targets(study, "study:fields") or fields.intersection(_targets(study, "study:fields")))]
+    from .laws import _boundary_study_fields
+
+    return list(_boundary_study_fields(studies, boundary))
 
 
 def _validate_stage_activation(stage, boundary, applicable, activation):

@@ -411,7 +411,7 @@ def validate_structural(stage):
                 _fail(field, "field:defaultBoundary", "restrains a rigid mode in an inertia relief field")
         for boundary in prims:
             if (boundary.GetPath() in defaults
-                    or field_paths.intersection(_targets(boundary, "boundary:field"))):
+                    or field_paths.intersection(_boundary_study_fields([prim], boundary).get(prim, ()))):
                 if _value(boundary, "boundary:kind") in _RIGID_RESTRAINTS:
                     _fail(boundary, "boundary:kind", "restrains a rigid mode in an inertia relief field")
         field_bodies = {path for field in fields for path in _targets(field, "field:bodies")}
@@ -517,6 +517,50 @@ def electrode_current_density(law, exchange_density=None, slope=None, overpotent
     raise ValueError("unknown electrode kinetics law")
 
 
+def _boundary_study_fields(studies, boundary):
+    """Return the fields to which the condition applies in each study."""
+    from .usd_io import _stage_version
+
+    fields = set(_targets(boundary, "boundary:field"))
+    version = _stage_version(boundary.GetStage(), optional=True)
+    selected = (set(_targets(boundary, "boundary:studies"))
+                if version is None or version >= (1, 1, 0) else set())
+    result = {}
+    for study in studies:
+        if selected and study.GetPath() not in selected:
+            continue
+        solved = _targets(study, "study:fields")
+        active = fields.intersection(solved) if solved else fields
+        if active:
+            result[study] = active
+    return result
+
+
+def _validate_boundary_studies(stage):
+    from .usd_io import _stage_version
+
+    version = _stage_version(stage, optional=True)
+    if version is not None and version < (1, 1, 0):
+        return
+    prims = list(stage.Traverse())
+    defaults = {path for field in prims for path in _targets(field, "field:defaultBoundaryCondition")}
+    name = "boundary:studies"
+    for boundary in prims:
+        rel = boundary.GetRelationship(name)
+        if not rel or not rel.HasAuthoredTargets():
+            continue
+        if boundary.GetPath() in defaults:
+            _fail(boundary, name, "a default boundary must omit this relationship")
+        paths = _targets(boundary, name)
+        studies = [_prim(stage, path) for path in paths]
+        if not studies or len(set(paths)) != len(paths) or any(
+            not study or not study.HasAPI("StudyAPI") for study in studies
+        ):
+            _fail(boundary, name, "requires distinct StudyAPI targets")
+        if len(_boundary_study_fields(studies, boundary)) != len(studies):
+            _fail(boundary, name, "each target must solve a field of the boundary")
+
+
 def validate_boundary_laws(stage):
     """Validate prescribed acoustic pressure, complex impedance and electrode kinetics."""
     from .flow_laws import _boundary_supports, _defaults
@@ -558,8 +602,7 @@ def validate_boundary_laws(stage):
         if kind == "prescribed_acoustic_pressure":
             _attribute_number(prim, pressure[0], nonnegative=True)
             _attribute_number(prim, pressure[1])
-            applicable = [study for study in studies if not _targets(study, "study:fields")
-                          or set(fields).intersection(_targets(study, "study:fields"))]
+            applicable = _boundary_study_fields(studies, prim)
             if not applicable:
                 _fail(prim, "boundary:field", "requires a frequency study")
             for study in applicable:
@@ -601,6 +644,7 @@ def validate_laws(stage):
     validate_initial_strain(stage)
     validate_sheets(stage)
     validate_contact_resistance(stage)
+    _validate_boundary_studies(stage)
     validate_boundary_laws(stage)
     from .periodic_laws import validate_periodic_factors
 
@@ -979,7 +1023,9 @@ def _validate_floating_temperature(stage):
     prims = list(stage.Traverse())
     defaults = _defaults(prims)
     thermal = {prim.GetPath() for prim in prims if _value(prim, "field:formulation") in _THERMAL}
+    studies = [prim for prim in prims if prim.HasAPI("StudyAPI")]
     boundaries = [prim for prim in prims if thermal.intersection(_targets(prim, "boundary:field"))]
+    applicability = {boundary: _boundary_study_fields(studies, boundary) for boundary in boundaries}
     space = next((prim for prim in prims if prim.HasAPI("ModelSpaceAPI")), None)
     kind = "floating_temperature"
     heat = "boundary:totalHeatFlow"
@@ -994,7 +1040,10 @@ def _validate_floating_temperature(stage):
         if prim.GetPath() in defaults:
             _fail(prim, "boundary:kind", "floating temperature cannot be a default boundary")
         supports = {support.GetPath() for support in _boundary_supports(stage, prim, fields, defaults)}
+        active = applicability[prim]
         if any(other != prim and supports.intersection(_targets(other, "boundary:supports"))
+               and (not studies or any(fields.intersection(applicability[other].get(study, ()))
+                                       for study, fields in active.items()))
                for other in boundaries):
             _fail(prim, "boundary:supports", "shared support has another thermal boundary")
         if _value(prim, heat) is not None:

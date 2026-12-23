@@ -1308,8 +1308,29 @@ hyperelastic material, its base study requires geometric nonlinearity.
 The eigenproblem uses tangent stiffness at the final converged state of
 the base study, including its deformed geometry and stress, with mass
 conserved. Base loads are held as dead loads with fixed direction
-and magnitude. A reader refuses loads that follow the surface and
-piezoelectric materials in regions of the eigenfrequency study's fields.
+and magnitude. A reader refuses loads that follow the surface.
+
+For piezoelectricity the base state consists of displacement, electric
+potential and total stress, including piezoelectric stress, under the
+conditions acting in the base study. A piezoelectric base study may omit
+geometric nonlinearity. Material axes rotate with the rotation part of
+the base deformation gradient. Material coefficients are constant, and
+the formulation excludes Maxwell stress and electrostriction. The
+eigenproblem uses homogeneous conditions, with zero prescribed
+displacement and potential. A floating electrode retains an unknown
+equipotential with zero net charge.
+
+### Boundary conditions per study
+
+From 1.1.0, an authored boundary:studies relationship must list distinct
+StudyAPI targets. Each target must solve at least one of the condition's
+fields. The condition acts only on the fields it shares with each target
+study. Omitting the relationship applies the condition in every study
+solving any of its fields. An empty authored relationship is invalid.
+A default boundary condition omits this relationship. For each study and
+field, the default applies on supports unclaimed by an applicable
+condition. Conditions overlap only on common supports in a common
+study and field.
 
 Imported deformed_geometry carries shape without stress. It is
 incompatible with this linearization on the same eigenfrequency study

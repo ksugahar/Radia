@@ -647,6 +647,9 @@ class "BoundaryConditionAPI"
         customData = { string unit = "m" }
     )
     rel boundary:field
+    rel boundary:studies (
+        doc = "Studies in which this condition acts on the fields they solve."
+    )
     token boundary:pressureFlowInterpolation (
         allowedTokens = ["linear", "spline"]
     )

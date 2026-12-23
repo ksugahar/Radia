@@ -4,7 +4,7 @@ from math import isfinite
 
 
 def asymptotic_coefficient(point, normal, origin):
-    """Return (n·r)/|r|² for a point and its unit outward normal."""
+    """Return (nﾂｷr)/|r|ﾂｲ for a point and its unit outward normal."""
     r = tuple(x - o for x, o in zip(point, origin, strict=True))
     radius_squared = sum(x * x for x in r)
     if radius_squared == 0:
@@ -91,17 +91,27 @@ def validate_asymptotic_boundary(prim):
     elif not supports or any(not stage.GetPrimAtPath(face) for face in supports):
         raise ValueError("boundary:supports must identify resolved support faces")
 
+    from .laws import _boundary_study_fields
+
+    prims = list(stage.Traverse())
+    studies = [item for item in prims if item.HasAPI("StudyAPI")]
+    active = _boundary_study_fields(studies, prim)
     claimed = set()
+    claimed_by_study = {study: set() for study in active}
     mapped = set()
-    for other in stage.Traverse():
-        schemas = other.GetAppliedSchemas()
-        if "BoundaryConditionAPI" in schemas and other != prim and (
-            field.GetPath() in _targets(other, "boundary:field")
-        ):
-            claimed.update(_targets(other, "boundary:supports"))
-        if "OpenBoundaryAPI" in schemas:
+    for other in prims:
+        if other.HasAPI("BoundaryConditionAPI") and other != prim:
+            own_supports = _targets(other, "boundary:supports")
+            if not studies and field.GetPath() in _targets(other, "boundary:field"):
+                claimed.update(own_supports)
+            for study, fields in _boundary_study_fields(studies, other).items():
+                if study in active and field.GetPath() in fields:
+                    claimed_by_study[study].update(own_supports)
+                    claimed.update(own_supports)
+        if other.HasAPI("OpenBoundaryAPI"):
             mapped.update(_targets(other, "openBoundary:outerBoundary"))
     if supports & claimed:
         raise ValueError("A support face is already claimed by a condition for this field")
-    if (is_default and mapped - claimed) or supports & mapped:
+    if (is_default and (any(mapped - owned for owned in claimed_by_study.values())
+                        if studies else mapped - claimed)) or supports & mapped:
         raise ValueError("OpenBoundaryAPI already maps the same outer boundary")
