@@ -198,7 +198,7 @@ def test_element_clusters_cover_the_full_charge_gram():
         actual = grouped.ApplySymmetric(vector)[0]
     assert abs(actual - expected) <= 1e-10 * np.linalg.norm(row) * np.linalg.norm(vector)
 
-def _cell_gram(monkeypatch, *, perturb=False, direct=False):
+def _cell_gram(monkeypatch, *, perturb=False, direct=False, turn=None):
     mesh = MakeStructured3DMesh(
         hexes=True, nx=2, ny=1, nz=1,
         mapping=lambda x, y, z: (x, y + 0.2*x*(1-x)*z, z),
@@ -215,6 +215,11 @@ def _cell_gram(monkeypatch, *, perturb=False, direct=False):
         nodes = np.asarray(data["cell_nodes"]).reshape(2, 27, 3).copy()
         if perturb:
             nodes[1, 13, 0] += 1e-8
+        if turn is not None:
+            # Renumber the second cell: its reference axes are permuted and reversed.
+            axes, flips = turn
+            lattice = nodes[1].reshape(3, 3, 3, 3).transpose(*axes, 3)
+            nodes[1] = np.flip(lattice, axis=flips).reshape(27, 3)
         if direct:
             # A distant, uncharged cell shifts the bounding-box center without
             # changing the nodes, local bases or quadrature of either charged cell.
@@ -244,6 +249,17 @@ def test_curved_mirror_pair_matches_direct_gram(monkeypatch):
     assert stats["hex_mirror_reused_blocks"] > 0
     assert direct_stats["hex_mirror_reused_blocks"] == 0
     assert np.linalg.norm(reused-direct) <= 1e-12*np.linalg.norm(direct)
+
+
+@pytest.mark.parametrize("turn", [((1, 2, 0), ()), ((0, 2, 1), (1,))])
+def test_mirror_pair_with_turned_reference_axes_matches_direct_gram(monkeypatch, turn):
+    """Guards: axis order in the reflection pullback. Assumes: a cyclic turn and a swap with one reversal."""
+    reused, stats = _cell_gram(monkeypatch, turn=turn)
+    direct, direct_stats = _cell_gram(monkeypatch, turn=turn, direct=True)
+    assert stats["hex_mirror_reused_blocks"] > 0
+    assert direct_stats["hex_mirror_reused_blocks"] == 0
+    difference = np.linalg.norm(reused-direct)/np.linalg.norm(direct)
+    assert difference <= 1e-12, f"relative difference {difference:.3e}, expected <= 1e-12"
 
 
 def test_displaced_node_breaks_mirror_pair(monkeypatch):

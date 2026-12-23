@@ -52,12 +52,14 @@ inline std::vector<Term> Pullback(const std::vector<Exponent>& original,
                     const Exponent expanded{i,j,k};
                     Exponent exponent{};
                     int coefficient = 1;
+                    // Original axis axes[d] is representative axis d (reversed by flip bit d).
                     for (int d = 0; d < dim; ++d) {
-                        exponent[axes[d]] = expanded[d];
+                        const int a = axes[d];
+                        exponent[d] = expanded[a];
                         if (flips & (1 << d)) {
-                            if (expanded[d] % 2) coefficient = -coefficient;
-                            if (powers[d] == 2 && expanded[d] == 1) coefficient *= 2;
-                        } else if (expanded[d] != powers[d]) coefficient = 0;
+                            if (expanded[a] % 2) coefficient = -coefficient;
+                            if (powers[a] == 2 && expanded[a] == 1) coefficient *= 2;
+                        } else if (expanded[a] != powers[a]) coefficient = 0;
                     }
                     if (coefficient == 0) continue;
                     const auto row = std::find(representative.begin(), representative.end(), exponent);
