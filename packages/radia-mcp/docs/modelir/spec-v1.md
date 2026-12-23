@@ -614,6 +614,37 @@ are uniform at their respective suction flow-weighted mean values.
 The pressure reference for fan_inlet is undefined in this version,
 so a reader refuses to solve it.
 
+Each steady_rotating_frame has its own FrameMotionAPI prim and
+frame:motionModel = steady_rotating_frame. It targets one fluid field
+and its volume regions. A region belongs to at most one rotating frame.
+A fluid frame with frame:angularVelocity requires the motion model.
+The model requires frame:rotationOrigin and forbids frame:acceleration.
+A frame may target one frame:parentFrame of the same field. The parent has
+no parent of its own and its rate axis is parallel to the child's axis.
+
+Geometry is held at its drawn position. For position r, child rate w
+and origin c measured relative to the parent, and parent rate W about R,
+the laboratory frame velocity is W × (r − R) + w × (r − c). A frame
+without a parent has only the second term. With W + w = 0, the velocity
+is the uniform W × (c − R). Rate components are in laboratory axes.
+
+With laboratory velocity u, the steady momentum terms are
+ρ (u − v_f) · ∇u + ρ (W + w) × u. Mass conservation is div u = 0.
+Heat, scalars and turbulence quantities are carried by u − v_f.
+Laboratory velocity and pressure are continuous across frame boundaries.
+At a face between different frames or between a frame and a region at
+rest, the normal component of the difference in frame velocities is
+zero. A mesh reader evaluates the difference d at each facet centroid
+and refuses when |d · n| > 0.1 |d| for its unit normal n. A zero
+difference passes.
+
+Stated wall velocities are laboratory velocities. A no_slip wall is
+at rest in the laboratory. A wall turning with one frame uses
+rotating_wall at its rate and origin. For a nested frame with R = 0,
+a wall that follows the frame rotates at rate W + w about c w/(W + w),
+using signed rates about the common axis. With zero total rate it uses
+moving_wall at the uniform frame velocity.
+
 These three new conditions apply to fluid fields. Among them, inflow
 state is allowed only on prescribed_volume_flow_rate with a negative rate.
 
@@ -2274,6 +2305,8 @@ above and reads the typed OpenBoundaryAPI block.
 | `frame:acceleration` | double3 | m/s^2 | Optional | — | — | Uniform acceleration applied to the regions; the body force density is +density * acceleration unless the field declares a buoyancy model. Gravity along -z is (0, 0, -9.8). This is not the acceleration of a moving frame, whose inertial force has the opposite sign. |
 | `frame:angularVelocity` | double3 | rad/s | Optional | — | — | Angular velocity |
 | `frame:rotationOrigin` | point3d | m | Optional | — | — | Rotation origin |
+| `frame:motionModel` | token | — | Optional | — | `steady_rotating_frame` | Motion model |
+| `frame:parentFrame` | relationship | — | Optional | — | — | USD target paths for parent Frame |
 | `frame:regions` | relationship | — | Optional | — | — | USD target paths for regions |
 | `frame:field` | relationship | — | Optional | — | — | USD target paths for field |
 

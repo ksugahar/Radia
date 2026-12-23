@@ -1410,6 +1410,10 @@ class "FrameMotionAPI"
     point3d frame:rotationOrigin (
         customData = { string unit = "m" }
     )
+    token frame:motionModel (
+        allowedTokens = ["steady_rotating_frame"]
+    )
+    rel frame:parentFrame
     rel frame:regions
     rel frame:field
 }

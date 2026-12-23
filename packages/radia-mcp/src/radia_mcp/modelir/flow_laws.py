@@ -556,6 +556,10 @@ def validate_flow_laws(stage):
             if _value(prim, "field:formulation") not in _FLUID:
                 _fail(prim, "field:referencePressure", "requires a flow field")
             _attribute_number(prim, "field:referencePressure", positive=True)
+    if version is None or version >= (1, 1, 0):
+        from .rotating_frames import validate_rotating_frames
+
+        validate_rotating_frames(stage, prims)
     _validate_ideal_gas(stage, prims)
 
 

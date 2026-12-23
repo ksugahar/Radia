@@ -506,6 +506,8 @@ FrameMotionAPI.frame:stageActivation
 FrameMotionAPI.frame:acceleration
 FrameMotionAPI.frame:angularVelocity
 FrameMotionAPI.frame:rotationOrigin
+FrameMotionAPI.frame:motionModel
+FrameMotionAPI.frame:parentFrame
 FrameMotionAPI.frame:regions
 FrameMotionAPI.frame:field
 SupportDescriptorAPI.support:dimension

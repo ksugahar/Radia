@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define steady and nested rotating frames for fluid fields in ModelIR.
+
 - Define paired internal fans for incompressible flow in ModelIR.
 
 - Define power-mean velocity wall blending and thermal wall functions with optional Kader blending.
