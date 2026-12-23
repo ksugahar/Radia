@@ -153,7 +153,7 @@ def test_total_hodge_default_matches_response_and_overorder_is_diagnostic(monkey
     monkeypatch.setattr(ks, 'SolveMagnetostaticMixedTotalReducedOmegaKelvin', lambda *args, **kwargs: {})
     result = SolveStaticElectromagnetMixedTotalReducedOmega(
         mesh, 0, domain=domain, kelvin_radius=1, kelvin_offset=(0,0,0), order=1,
-        source_potential_contract='total_hodge', kelvin_source_h=0,
+        source_potential_contract='total_hodge', kelvin_source_h=0, source_trace_tolerance=0.05,
         source_projection_order=requested, linear_mu_r_by_material={'iron':1})
     assert orders == [expected]
     trace = result['static_electromagnet_contract']['source_trace']

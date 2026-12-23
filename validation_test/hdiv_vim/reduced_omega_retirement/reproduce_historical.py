@@ -175,6 +175,7 @@ def main() -> int:
                 bh_table=None,
                 source_projection_order=int(order),
                 source_potential_contract="total_hodge",
+                total_source_load="volume_diagnostic",  # the historical load
                 kelvin_source_h=kelvin_h_source)
         mixed_seconds = time.perf_counter() - started
         mixed_rows = shifted_omega_energy(

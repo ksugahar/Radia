@@ -505,7 +505,8 @@ def solve_omega(
             nonlinear_max_iterations=nonlinear_maximum_iterations,
             nonlinear_material_bonus_intorder=material_bonus_intorder if nonlinear else None,
             reduced_source_load=source_load,
-            total_source_load=source_load,
+            # "volume" here is an explicit formulation comparison.
+            total_source_load="volume_diagnostic" if source_load == "volume" else source_load,
             nonlinear_progress_callback=progress_callback,
             nonlinear_mu_r_initial=float(mu_r_initial),
             nonlinear_observation_points=observation_points,

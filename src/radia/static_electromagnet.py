@@ -210,21 +210,24 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
     region, ``"surface_flux"`` uses the equal boundary normal-flux form
     (``div H_s = 0``) and evaluates the source on faces only.
 
-    ``"auto"`` (default) chooses ``"surface_flux"``, for linear and B-H iron
-    alike, under ``total_hodge`` with a ``source_trace_tolerance`` and the
-    exact source, and ``"volume"`` otherwise.  If the surface Hodge gate then fails (a source that links the
-    iron), the total load falls back to ``"volume"``.  The reason is recorded
-    in ``source_trace["load_selection"]``.  The volume route's lift lies in
-    the response space, which makes it split-invariant: in the iron it is
-    algebraically reduced potential, so it carries the Simkin-Trowbridge
-    cancellation error.  That error is 0.2-0.4 % on the ESRF C-type example
-    at P2, but it grows with ``|H_s| / |H|`` on coarse iron meshes, where an
-    air-gap field does not reveal it.  The gated surface route keeps total
-    Omega in the iron, ``H = -grad(phi_total)``.
-    ``total_source_load="surface_flux"`` requires the ``total_hodge``
-    contract and ``source_trace_tolerance``, which then also gates the iron
-    boundary tangential residual: a linked source that the surface form cannot
-    represent fails instead of losing its harmonic part.
+    Under ``total_hodge`` the iron is solved with total Omega,
+    ``H = -grad(phi_total)``: ``total_source_load="auto"`` (default) and
+    ``"surface_flux"`` both take the gated surface route.  Therefore
+    ``source_trace_tolerance`` is required; it gates the iron boundary
+    tangential residual.  If the gate finds a source that links the iron,
+    which total Omega cannot represent, ``"auto"`` falls back to the volume
+    load with a ``RuntimeWarning`` and ``"surface_flux"`` raises.
+
+    The volume route's lift lies in the response space, which makes it
+    split-invariant: in the iron it is algebraically reduced potential, so it
+    carries the Simkin-Trowbridge cancellation error.  That error grows with
+    ``|H_s| / |H|`` on coarse iron meshes, where an air-gap field does not
+    reveal it.  ``total_source_load="volume"`` is therefore accepted only for
+    a source that fails the gate and raises ``ValueError`` otherwise.
+    ``"volume_diagnostic"`` runs it regardless, to measure that error; its
+    iron field is not a result.  The selection and its reason are recorded in
+    ``source_trace["load_selection"]``.  ``reduced_source_load="auto"`` uses
+    ``"surface_flux"`` with the exact source and ``"volume"`` otherwise.
 
     The reduced surface load is exact because air stays at mu0.  In the iron
     ``total_source_load="surface_flux"`` drops the harmonic remainder
@@ -246,20 +249,30 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
     from radia.kelvin_solver import SOURCE_LOADS, _check_linear_solver
 
     _check_linear_solver(linear_solver)
-    for name, value in (("reduced_source_load", reduced_source_load),
-                        ("total_source_load", total_source_load)):
-        if value != "auto" and value not in SOURCE_LOADS:
-            raise ValueError(f"{name} must be 'auto' or one of {SOURCE_LOADS}; got {value!r}")
-    # "auto": the gated surface-flux route under total_hodge (total Omega in
-    # the iron, see the docstring), the volume load otherwise.
-    gated_surface = (source_potential_contract == "total_hodge"
-                     and source_trace_tolerance is not None and source_representation == "exact")
+    for name, value, allowed in (
+            ("reduced_source_load", reduced_source_load, SOURCE_LOADS),
+            ("total_source_load", total_source_load, SOURCE_LOADS + ("volume_diagnostic",))):
+        if value != "auto" and value not in allowed:
+            raise ValueError(f"{name} must be 'auto' or one of {allowed}; got {value!r}")
+    if (source_potential_contract == "total_hodge" and source_trace_tolerance is None
+            and total_source_load != "volume_diagnostic"):
+        raise ValueError(
+            "source_potential_contract='total_hodge' requires source_trace_tolerance: without "
+            "its gate the iron cannot be solved with total Omega, and the volume load leaves a "
+            "cancellation error in the iron that the air-gap field does not show")
+    # Total Omega in the iron, see the docstring.
+    gated_surface = source_potential_contract == "total_hodge"
     load_selection = {"requested": {"reduced": reduced_source_load, "total": total_source_load}}
     total_auto = total_source_load == "auto"
     if reduced_source_load == "auto":
-        reduced_source_load = "surface_flux" if gated_surface else "volume"
+        reduced_source_load = (
+            "surface_flux" if gated_surface and source_trace_tolerance is not None
+            and source_representation == "exact" else "volume")
     if total_auto:
         total_source_load = "surface_flux" if gated_surface else "volume"
+    volume_requested = gated_surface and total_source_load == "volume"
+    if total_source_load == "volume_diagnostic":
+        total_source_load = "volume"
     if total_source_load == "surface_flux" and source_potential_contract != "total_hodge":
         raise ValueError("total_source_load='surface_flux' requires source_potential_contract='total_hodge'")
     if source_representation not in ("exact", "nodal"):
@@ -297,7 +310,7 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
     )
 
     reduced_load_h = None
-    total_load_h = source_h
+    total_load_h = None
     interpolation = {}
     if source_representation == "nodal":
         from radia.kelvin_solver import InterpolateSourceField, MaterialSetBoundarySigns
@@ -317,12 +330,14 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
         if source_potential_contract == "total_hodge":
             iron_materials = tuple(name for name in domain.total_materials
                                    if name not in domain.kelvin_materials)
-            total_interpolant = InterpolateSourceField(
-                mesh, source_h, load_region(iron_materials, total_source_load),
-                order=int(source_interpolation_order))
-            total_load_h = total_interpolant["field"]
-            interpolation["total"] = {key: total_interpolant[key]
-                                      for key in ("nodes", "order", "timings_seconds")}
+
+            def total_load_h(load):
+                interpolant = InterpolateSourceField(
+                    mesh, source_h, load_region(iron_materials, load),
+                    order=int(source_interpolation_order))
+                interpolation["total"] = {key: interpolant[key]
+                                          for key in ("nodes", "order", "timings_seconds")}
+                return interpolant["field"]
     trace_source_h = source_h if reduced_load_h is None else reduced_load_h
 
     from radia.kelvin_solver import (
@@ -371,7 +386,7 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
         def hodge(load):
             return ProjectSourceTotalHodge(
                 mesh,
-                total_load_h,
+                source_h if total_load_h is None else total_load_h(load),
                 total_source_materials,
                 order=int(source_projection_order),
                 bonus_intorder=bonus_intorder,
@@ -381,6 +396,21 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
                                       if load == "surface_flux" else None),
             )
 
+        if volume_requested:
+            try:
+                hodge("surface_flux")
+            except SurfaceFluxGateFailed as exc:
+                load_selection["total_volume"] = {
+                    "reason": "surface_flux tangential gate failed (source not exact on the iron)",
+                    "relative_tangential_residual": exc.relative_residual,
+                    "tolerance": exc.tolerance,
+                }
+            else:
+                raise ValueError(
+                    "total_source_load='volume' is refused: this source does not link the iron, so "
+                    "total Omega represents it, while the volume load leaves a cancellation error "
+                    "in the iron that the air-gap field does not show. Use 'auto', or "
+                    "'volume_diagnostic' to measure that error")
         try:
             source_hodge = hodge(total_source_load)
         except SurfaceFluxGateFailed as exc:

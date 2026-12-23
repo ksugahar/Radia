@@ -2438,15 +2438,16 @@ assert trace["iron_harmonic_remainder"] == "dropped"
 The adapter defaults both source loads to `"auto"`: linear or B-H iron with an
 exact source, the `total_hodge` contract and a source-trace tolerance selects
 the gated surface-flux load, and the iron field is `H = -grad(phi_total)`.
-Without a tolerance, or when the gate finds a source that links the iron, the
-volume load is used. That load keeps `H_s + grad(Phi_s)` in the iron, which is
+A missing tolerance is an error. Only when the gate finds a source that links
+the iron is the volume load used, with a warning. That load keeps `H_s + grad(Phi_s)` in the iron, which is
 algebraically a reduced potential there: its projection error scales with
 `|H_s|`, not with the far smaller iron `|H|`. In high-permeability, weakly
 saturated iron on a coarse mesh it can reach tens of percent of the iron B
 while the air-gap field still agrees to a fraction of a percent. Never accept
 the iron field on an air-gap check: compare B inside the iron, and check
-`iron_harmonic_remainder` is `"dropped"`. Do not pass
-`total_source_load="volume"` for a source that does not link the iron.
+`iron_harmonic_remainder` is `"dropped"`. `total_source_load="volume"` raises
+unless the source links the iron. `"volume_diagnostic"` measures the
+cancellation error and never supplies a result; do not copy it into a driver.
 
 Preserve `source_trace["load_selection"]` in results so requested and selected
 loads and their reason are auditable. The low-level Kelvin solver does not
