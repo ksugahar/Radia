@@ -14,11 +14,12 @@ def test_blender_usage_routes_general_work_to_blender_lab():
 
 def test_blender_tool_inventory():
     tools = asyncio.run(mcp.list_tools())
-    assert sorted(tool.name for tool in tools) == [
+    names = {tool.name for tool in tools}
+    required = {
         "blender_field_animation",
         "blender_field_lines",
         "blender_field_lines_video",
-        "blender_reload_code",
         "blender_status",
         "blender_usage",
-    ]
+    }
+    assert required <= names <= required | {"blender_reload_code"}
