@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Use edge supports for planar and axisymmetric flow wall motion, velocity potential, scalar boundary values, and floating temperature.
+
 - Add the optional CAD mesh format for STEP geometry, mesh tables, names, and winding geometry. The build123d server can check folders, list names, and carry names to edited STEP geometry.
 
 - Clarify circuit source polarity and capacitor behavior in a stationary start.

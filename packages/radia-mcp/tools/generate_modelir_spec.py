@@ -12,6 +12,11 @@ DOCS = PACKAGE / "docs/modelir"
 
 # Explanations for fields whose wire names leave the convention ambiguous.
 MEANINGS = {
+    "boundary:supports": (
+        "Prescribed acoustic pressure uses edges in planar and axisymmetric spaces and faces in 3-D. "
+        "From ModelIR 1.1.0 this rule also applies to moving and rotating walls, prescribed velocity "
+        "potential, scalar boundary values, and floating temperature."
+    ),
     "circuit:kind": "Source model element classification",
     "circuit:region": "Physical region associated with the branch",
     "circuit:source": "Excitation source associated with the branch",

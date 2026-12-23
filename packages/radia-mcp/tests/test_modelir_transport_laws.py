@@ -453,3 +453,64 @@ def test_inflow_scalar_flux():
         if x == 0:
             assert scalar == pytest.approx(1.8646647168)
             assert -flux == pytest.approx(inflow_scalar_flux(-velocity, scalar, entering))
+
+
+@pytest.mark.parametrize("space,kind,version,valid", [
+    ("planar", "edge", "1.1.0", True),
+    ("axisymmetric", "edge", "1.1.0", True),
+    ("three_dimensional", "face", "1.1.0", True),
+    ("three_dimensional", "edge", "1.1.0", False),
+    ("planar", "face", "1.0.0", True),
+    ("axisymmetric", "face", "1.0.0", True),
+])
+@pytest.mark.parametrize("kind_name,formulation,values", [
+    ("moving_wall", "fluid", {"boundary_wallVelocity": Gf.Vec3d(0, 1, 0)}),
+    ("rotating_wall", "fluid", {"boundary_wallAngularVelocity": 2,
+                               "boundary_rotationAxis": Gf.Vec3d(0, 0, 1),
+                               "boundary_rotationOrigin": Gf.Vec3d(0)}),
+    ("prescribed_velocity_potential", "potential_flow", {"boundary_velocityPotential": 2}),
+    ("floating_temperature", "thermal", {"boundary_totalHeatFlow": 2}),
+    ("prescribed_acoustic_pressure", "acoustic", {"boundary_acousticPressureAmplitude": 2,
+                                                "boundary_acousticPressurePhase": 0}),
+])
+def test_boundary_support_dimension(record, tmp_path, space, kind, version, valid,
+                                    kind_name, formulation, values):
+    if kind_name == "prescribed_acoustic_pressure" and version == "1.0.0":
+        kind, valid = "edge", True
+    stage, make = record
+    root = stage.GetDefaultPrim()
+    root.GetAttribute("space:kind").Set(space)
+    root.GetAttribute("space:thickness").Set(1)
+    root.GetAttribute("space:axisDirection").Set(Gf.Vec3d(0, 0, 1))
+    root.CreateAttribute("model:irVersion", Sdf.ValueTypeNames.String).Set(version)
+    field = make("Field", "Field", field_formulation=formulation)
+    if formulation == "acoustic":
+        make("Study", "Study", study_kind="frequency", study_phasorAmplitude="peak")
+    support = make("Support", "SupportDescriptor", support_kind=kind,
+                   support_dimension={"edge": 1, "face": 2}[kind])
+    make("Boundary", "BoundaryCondition", boundary_kind=kind_name, boundary_field=field,
+         boundary_supports=support, **values)
+    if valid:
+        round_trip(stage, tmp_path)
+    else:
+        with pytest.raises(ValueError, match="requires existing support faces"):
+            round_trip(stage, tmp_path)
+
+
+@pytest.mark.parametrize("space,kind,valid", [
+    ("planar", "edge", True),
+    ("axisymmetric", "edge", True),
+    ("three_dimensional", "face", True),
+    ("three_dimensional", "edge", False),
+])
+@pytest.mark.parametrize("boundary_kind", ["prescribed_scalar", "inflow_scalar"])
+def test_scalar_boundary_support_dimension(scalar_record, tmp_path, space, kind, valid, boundary_kind):
+    stage, nodes = scalar_record
+    stage.GetDefaultPrim().GetAttribute("space:kind").Set(space)
+    stage.GetPrimAtPath("/Model/Face").GetAttribute("support:kind").Set(kind)
+    nodes["boundary"].GetAttribute("boundary:kind").Set(boundary_kind)
+    if valid:
+        round_trip(stage, tmp_path)
+    else:
+        with pytest.raises(ValueError, match="requires existing support faces"):
+            round_trip(stage, tmp_path)

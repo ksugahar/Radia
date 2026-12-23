@@ -1794,7 +1794,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:radiationTemperatureSource` | token | — | Optional | — | `study_ambient`, `convection_ambient`, `prescribed` | Radiation temperature source |
 | `boundary:radiationAmbientTemperature` | double | K | Optional | — | — | Far-field radiation temperature in kelvin for a prescribed source. Independent of convection. |
 | `boundary:radiationGroup` | int | — | Optional | — | — | Exchange group for surface-to-surface radiation within the thermal field. |
-| `boundary:supports` | relationship | — | Optional | — | — | USD target paths for supports |
+| `boundary:supports` | relationship | — | Optional | — | — | Prescribed acoustic pressure uses edges in planar and axisymmetric spaces and faces in 3-D. From ModelIR 1.1.0 this rule also applies to moving and rotating walls, prescribed velocity potential, scalar boundary values, and floating temperature. |
 | `boundary:jointForce` | double | N | Optional | — | — | Joint force |
 | `boundary:jointLateralConstraint` | bool | — | Optional | — | — | Joint lateral constraint |
 | `boundary:shellRotation` | double3 | rad | Optional | — | — | Right-handed shell rotation vector in global axes. |

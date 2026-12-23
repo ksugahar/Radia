@@ -519,6 +519,8 @@ def electrode_current_density(law, exchange_density=None, slope=None, overpotent
 
 def validate_boundary_laws(stage):
     """Validate prescribed acoustic pressure, complex impedance and electrode kinetics."""
+    from .flow_laws import _boundary_supports, _defaults
+
     prims = list(stage.Traverse())
     studies = [prim for prim in prims if prim.HasAPI("StudyAPI")]
     pressure = ("boundary:acousticPressureAmplitude", "boundary:acousticPressurePhase")
@@ -528,10 +530,7 @@ def validate_boundary_laws(stage):
     tafel = ("boundary:electrodeExchangeCurrentDensity", "boundary:electrodeTafelSlope")
     linear = ("boundary:electrodeOverpotentialOffset", "boundary:electrodeArealResistance")
     electrode = (law_name, equilibrium, *tafel, *linear)
-    defaults = {}
-    for field in prims:
-        for target in _targets(field, "field:defaultBoundaryCondition"):
-            defaults.setdefault(target, []).append(field)
+    defaults = _defaults(prims)
     for prim in prims:
         kind = _value(prim, "boundary:kind")
         for expected, names in (("prescribed_acoustic_pressure", pressure),
@@ -552,30 +551,10 @@ def validate_boundary_laws(stage):
         if not fields or any(_value(stage.GetPrimAtPath(path), "field:formulation") not in formulations
                              for path in fields):
             _fail(prim, "boundary:field", f"requires {formulations[0]} field targets")
-        default_fields = defaults.get(prim.GetPath(), [])
-        supports = _targets(prim, "boundary:supports")
-        if default_fields:
-            if kind == "electrode_kinetics":
-                _fail(prim, "boundary:kind", "electrode kinetics cannot be a default boundary")
-            for field in default_fields:
-                if (field.GetPath() not in fields or _value(field, "field:defaultBoundary") is not None
-                        or len(_targets(field, "field:defaultBoundaryCondition")) != 1):
-                    _fail(field, "field:defaultBoundaryCondition", "requires one exclusive default for this field")
-            relationship = prim.GetRelationship("boundary:supports")
-            if relationship and relationship.HasAuthoredTargets():
-                _fail(prim, "boundary:supports", "default pressure must omit supports")
-        else:
-            support_kind, dimension = "face", 2
-            if (kind == "prescribed_acoustic_pressure"
-                    and _value(_model_space(prim), "space:kind") in ("planar", "axisymmetric")):
-                support_kind, dimension = "edge", 1
-            targets = [stage.GetPrimAtPath(path) if path.IsPrimPath() else None for path in supports]
-            if not targets or any(
-                not target or _value(target, "support:kind") not in (None, support_kind)
-                or _value(target, "support:dimension") not in (None, dimension)
-                for target in targets
-            ):
-                _fail(prim, "boundary:supports", f"requires existing support {support_kind}s")
+        if kind == "electrode_kinetics" and prim.GetPath() in defaults:
+            _fail(prim, "boundary:kind", "electrode kinetics cannot be a default boundary")
+        _boundary_supports(stage, prim, [_prim(stage, path) for path in fields], defaults,
+                           flat_edges=kind == "prescribed_acoustic_pressure")
         if kind == "prescribed_acoustic_pressure":
             _attribute_number(prim, pressure[0], nonnegative=True)
             _attribute_number(prim, pressure[1])

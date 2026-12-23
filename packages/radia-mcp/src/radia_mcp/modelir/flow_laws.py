@@ -3,7 +3,7 @@
 from itertools import pairwise
 from math import exp, expm1, hypot, isfinite, log, pi
 
-from .laws import _fail, _attribute_number, _prim, _require_fields, _targets, _token, _value, _vector
+from .laws import _fail, _attribute_number, _model_space, _prim, _require_fields, _targets, _token, _value, _vector
 
 from .materials import FORMULATIONS_BY_PHYSICS
 
@@ -78,7 +78,7 @@ def _region_materials(stage, field, prims):
         yield region, material
 
 
-def _boundary_supports(stage, boundary, fields, defaults):
+def _boundary_supports(stage, boundary, fields, defaults, *, flat_edges=True):
     owners = defaults.get(boundary.GetPath(), [])
     if owners:
         for field in owners:
@@ -89,10 +89,12 @@ def _boundary_supports(stage, boundary, fields, defaults):
             _fail(boundary, "boundary:supports", "default boundary must omit supports")
         return []
     supports = [_prim(stage, path) for path in _targets(boundary, "boundary:supports")]
-    if not supports or any(not support or _value(support, "support:kind") not in (None, "face")
-                           or _value(support, "support:dimension") not in (None, 2)
+    flat = _value(_model_space(boundary), "space:kind") in ("planar", "axisymmetric")
+    kind, dimension = ("edge", 1) if flat_edges and flat else ("face", 2)
+    if not supports or any(not support or _value(support, "support:kind") not in (None, kind)
+                           or _value(support, "support:dimension") not in (None, dimension)
                            for support in supports):
-        _fail(boundary, "boundary:supports", "requires existing support faces")
+        _fail(boundary, "boundary:supports", f"requires existing support {kind}s")
     return supports
 
 
@@ -104,7 +106,7 @@ def _defaults(prims):
     return defaults
 
 
-def _validate_flow_boundary(stage, prim, defaults):
+def _validate_flow_boundary(stage, prim, defaults, version):
     requirements = {"prescribed_velocity_potential": "boundary:velocityPotential",
                     "moving_wall": "boundary:wallVelocity", "rotating_wall": "boundary:wallAngularVelocity"}
     kind = _value(prim, "boundary:kind")
@@ -118,7 +120,8 @@ def _validate_flow_boundary(stage, prim, defaults):
     name = requirements[kind]
     formulations = FORMULATIONS_BY_PHYSICS["potential flow"] if kind == "prescribed_velocity_potential" else _FLUID
     fields = _require_fields(stage, prim, "boundary:field", formulations)
-    supports = _boundary_supports(stage, prim, fields, defaults)
+    supports = _boundary_supports(stage, prim, fields, defaults,
+                                  flat_edges=version is None or version >= (1, 1, 0))
     if kind == "prescribed_velocity_potential":
         _attribute_number(prim, name)
         return
@@ -398,7 +401,7 @@ def validate_flow_laws(stage):
             _validate_outlet(stage, prim)
             _validate_inflow_state(stage, prim)
             _validate_phases(stage, prim)
-        _validate_flow_boundary(stage, prim, defaults)
+        _validate_flow_boundary(stage, prim, defaults, version)
         _validate_buoyancy(stage, prim, prims)
         if _value(prim, "field:referencePressure") is not None:
             if _value(prim, "field:formulation") not in _FLUID:
