@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reuse directed charge-Gram blocks in the CPU HACApK build for mirror-symmetric mapped HEX BDM2 meshes. Build statistics report detected host maps and reused blocks.
+
 - Cluster mapped HEX BDM1 and BDM2 charge Grams by element, with an internal ACA stopping tolerance of `1e-12` or tighter for grouped BDM2. CPU and GPU use the same ACA plan and quadrature rules. Near-disjoint mapped HEX BDM2 pairs now use seven outer quadrature points, which can slightly change default results.
 - Reuse basis evaluations in HEX and curved TET charge-Gram blocks and omit unused geometric measures in reference-density TET quadrature. Charge-Gram build statistics report dense entry requests, ACA samples and directed HEX/TET integration work.
 - Add axisymmetric FEM-BEM coupling for induction heating of workpieces of revolution. The steel FEM deposits Joule loss in the thermal volume, and the exterior BEM uses a circumferentially averaged, coil-only drive. Workpiece feedback on coil current and impedance is outside the model.

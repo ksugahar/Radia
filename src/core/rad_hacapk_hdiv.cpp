@@ -4560,6 +4560,8 @@ std::vector<std::pair<std::string, double>> RadHACApKChargeGram::HexCacheStats()
     out.emplace_back("hex_congruent_cache_enabled", congruent_cache_enabled ? 1.0 : 0.0);
     out.emplace_back("hex_congruent_ready", m_hexCongruentReady ? 1.0 : 0.0);
     out.emplace_back("hex_congruent_templates", (double)m_hexCongruentTemplateCount);
+    out.emplace_back("hex_mirror_maps", (double)m_hexMirrorMapCount);
+    out.emplace_back("hex_mirror_reused_blocks", (double)m_hexMirrorReusedBlocks.load(std::memory_order_relaxed));
     out.emplace_back("hex_congruent_hosts", (double)m_hexHostCongruentTemplate.size());
     out.emplace_back("hex_far_one_sided_threshold", hex_far_one_sided);
     out.emplace_back("hex_affine_exact_near_factor", HEX_AFFINE_EXACT_NEAR_FACTOR);
@@ -4617,7 +4619,9 @@ std::vector<std::pair<std::string, double>> RadHACApKChargeGram::HexCacheStats()
         // Distinct keys held by the shared cache.  With compute-once, misses == entries; the pair
         // is kept so a regression back to duplicated evaluation would show as misses > entries.
         std::shared_lock<std::shared_mutex> rl(m_hexGeneralSharedMutex);
-        out.emplace_back("hex_general_shared_entries", (double)m_hexGeneralSharedCache.size());
+        const auto generalEntries = std::count_if(m_hexGeneralSharedCache.begin(), m_hexGeneralSharedCache.end(),
+            [](const auto& entry) { return entry.first.mode < 2; });
+        out.emplace_back("hex_general_shared_entries", (double)generalEntries);
     }
     out.emplace_back("wedge_far_one_sided_threshold", wedge_far_one_sided);
     out.emplace_back("wedge_trans_cache_scope", (double)wedge_trans_scope);
@@ -6963,6 +6967,19 @@ void RadHACApKChargeGram::BuildHexCongruenceTemplates(int n_el, int n_bf)
         }
     }
     if (!(scale > 0.0) || !std::isfinite(scale)) return;
+    if (m_hexAffineOrder == 2 && m_hostType.empty()) {
+        std::vector<std::vector<radia_hex_mirror::Exponent>> bases(n_host);
+        for (size_t h = 0; h < n_host; ++h) {
+            const auto& charges = h < (size_t)n_el ? m_cellCharges[h] : m_faceCharges[h-n_el];
+            for (int g : charges)
+                bases[h].push_back({m_expo[3*g], m_expo[3*g+1], m_expo[3*g+2]});
+        }
+        m_hexMirrorMaps = radia_hex_mirror::Detect(m_hexNodes, m_quadNodes, m_hexHostCenter, bases, n_el);
+        for (const auto& maps : m_hexMirrorMaps)
+            for (const auto& map : maps)
+                if (map.host >= 0) ++m_hexMirrorMapCount;
+        if (m_hexMirrorMapCount == 0) m_hexMirrorMaps.clear();
+    }
     const double quantum = 1e-10*scale;
     std::unordered_map<std::vector<long long>, int, HexSignatureHash> templates;
     std::vector<long long> sig;
@@ -7329,8 +7346,60 @@ bool RadHACApKChargeGram::HexHostsTouch(int kindT, int hT, int kindS, int hS, in
         [&](const double* node, double* out){ ImageApplyVector(img, node, out); }) != 0;
 }
 
+RadHACApKChargeGram::HexSharedBlockSlot&
+RadHACApKChargeGram::HexSharedSlot(const HexSharedBlockKey& key) const
+{
+    {
+        std::shared_lock<std::shared_mutex> lock(m_hexGeneralSharedMutex);
+        const auto it = m_hexGeneralSharedCache.find(key);
+        if (it != m_hexGeneralSharedCache.end()) {
+            if (key.mode < 2) m_hexGeneralSharedHits.fetch_add(1, std::memory_order_relaxed);
+            return *it->second;
+        }
+    }
+    std::unique_lock<std::shared_mutex> lock(m_hexGeneralSharedMutex);
+    auto it = m_hexGeneralSharedCache.find(key);
+    if (it == m_hexGeneralSharedCache.end())
+        it = m_hexGeneralSharedCache.emplace(key, std::make_unique<HexSharedBlockSlot>()).first;
+    return *it->second;
+}
+
 const std::vector<double>& RadHACApKChargeGram::GetHexBlock(int kindT, int hT, int kindS, int hS, int img) const
 {
+    if (img == 0 && !m_hexMirrorMaps.empty()) {
+        const auto& target = m_hexMirrorMaps[hT + (kindT == 0 ? 0 : m_n_el)];
+        const auto& source = m_hexMirrorMaps[hS + (kindS == 0 ? 0 : m_n_el)];
+        std::pair<int, int> representative{hT, hS};
+        bool hasOrbit = false;
+        int best = 0;
+        for (int mask = 1; mask < 8; ++mask) {
+            const std::pair<int, int> pair{target[mask].host, source[mask].host};
+            if (pair.first < 0 || pair.second < 0) continue;
+            hasOrbit |= pair != std::make_pair(hT, hS);
+            if (pair < representative) {
+                representative = pair;
+                best = mask;
+            }
+        }
+        if (hasOrbit) {
+            // Both directions keep their original target/source roles.
+            const HexSharedBlockKey key{2, kindT, representative.first, kindS, representative.second, 0, 0, 0, 0, 0};
+            auto& raw = HexSharedSlot(key);
+            std::call_once(raw.once, [&] {
+                raw.blk = QuadBlockHex(kindT, representative.first, kindS, representative.second, 0);
+            });
+            if (best == 0) return raw.blk;
+            const HexSharedBlockKey transformed{3, kindT, hT, kindS, hS, 0, 0, 0, 0, 0};
+            auto& output = HexSharedSlot(transformed);
+            std::call_once(output.once, [&] {
+                const size_t nt = (kindT == 0 ? m_cellCharges[hT] : m_faceCharges[hT]).size();
+                const size_t ns = (kindS == 0 ? m_cellCharges[hS] : m_faceCharges[hS]).size();
+                output.blk = radia_hex_mirror::Transform(raw.blk, target[best], source[best], nt, ns);
+                m_hexMirrorReusedBlocks.fetch_add(1, std::memory_order_relaxed);
+            });
+            return output.blk;
+        }
+    }
     const int wedge_scope = m_wedgemode ? WedgeTransCacheScope() : 2;
     // The expensive general-path blocks (graded near / site-radial band) take the INSTANCE-SHARED
     // compute-once cache on every mesh, uniform or not.  The per-thread translation cache below is a
@@ -7369,22 +7438,7 @@ const std::vector<double>& RadHACApKChargeGram::GetHexBlock(int kindT, int hT, i
             key.qx = key.qy = key.qz = 0;
         }
         m_hexGeneralSharedLookups.fetch_add(1, std::memory_order_relaxed);
-        HexSharedBlockSlot* slot = nullptr;
-        {
-            std::shared_lock<std::shared_mutex> rl(m_hexGeneralSharedMutex);
-            auto it = m_hexGeneralSharedCache.find(key);
-            if (it != m_hexGeneralSharedCache.end()) {
-                m_hexGeneralSharedHits.fetch_add(1, std::memory_order_relaxed);
-                slot = it->second.get();
-            }
-        }
-        if (!slot) {
-            std::unique_lock<std::shared_mutex> wl(m_hexGeneralSharedMutex);
-            auto it = m_hexGeneralSharedCache.find(key);
-            if (it == m_hexGeneralSharedCache.end())
-                it = m_hexGeneralSharedCache.emplace(key, std::make_unique<HexSharedBlockSlot>()).first;
-            slot = it->second.get();
-        }
+        auto* slot = &HexSharedSlot(key);
         // Compute-once: exactly one thread evaluates the block; the others block here until it is
         // stored.  A throwing evaluation leaves the flag unset, so the next caller retries.
         std::call_once(slot->once, [&]() {

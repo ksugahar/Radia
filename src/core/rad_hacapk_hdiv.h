@@ -10,6 +10,7 @@
 #ifndef __RAD_HACAPK_HDIV_H
 #define __RAD_HACAPK_HDIV_H
 
+#include "rad_hdiv_hex_mirror.h"
 #include "rad_hacapk.h"     // RadHACApKBase
 #include "rad_hdiv_vim.h"   // analytic charge-potential kernels
 #include "rad_hdiv_field_evaluator.h"
@@ -1330,6 +1331,10 @@ private:
         std::once_flag once;
         std::vector<double> blk;
     };
+    HexSharedBlockSlot& HexSharedSlot(const HexSharedBlockKey& key) const;
+    std::vector<radia_hex_mirror::HostMaps> m_hexMirrorMaps;
+    size_t m_hexMirrorMapCount = 0;
+    mutable std::atomic<long long> m_hexMirrorReusedBlocks{0};
     mutable std::shared_mutex m_hexGeneralSharedMutex;
     mutable std::unordered_map<HexSharedBlockKey, std::unique_ptr<HexSharedBlockSlot>, HexSharedBlockKeyHash>
         m_hexGeneralSharedCache;
