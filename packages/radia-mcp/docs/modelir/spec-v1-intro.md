@@ -691,7 +691,18 @@ is constant. Recommended element kinds are `resistor`, `inductor`,
 complete branch as connected, including sector contributions. Positive current
 flows from the positive node through the element to the negative node. A
 capacitor obeys i = C dv/dt, with voltage measured positive node minus negative
-node and initial voltage zero when omitted. Describe three-phase excitation
+node and initial voltage zero when omitted. For a `current_source`, a
+positive amplitude flows through the source from the positive node to the
+negative node, where it enters the rest of the circuit.
+
+With `magnetic:initialState = stationary_solution`, the start state solves
+the stationary fields and circuit with each source evaluated at the start
+of the study and zero voltage across inductances. Each capacitor is held
+at `circuit:initialVoltage` (0 V when omitted), so current can flow through
+the capacitor at the start. For a 10 V source in series with 10.1 ohm total
+resistance and a capacitor held at 0 V, the first current is 0.990099 A.
+
+Describe three-phase excitation
 with three single sources.
 
 ## Rotating machines

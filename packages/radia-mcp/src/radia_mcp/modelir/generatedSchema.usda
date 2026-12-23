@@ -880,7 +880,10 @@ class "CouplingAPI"
 
 class "StudyAPI"
 {
-    token magnetic:initialState (allowedTokens = ["zero_field", "stationary_solution"])
+    token magnetic:initialState (
+        allowedTokens = ["zero_field", "stationary_solution"]
+        doc = "Stationary start solves fields and circuit using source values at study start, zero voltage across inductances, and fixed capacitor initial voltages with current allowed."
+    )
     bool study:inertiaRelief
     rel study:inertiaReliefBodies
     double study:defaultTemperature (
@@ -1486,9 +1489,15 @@ class "CircuitBranchAPI" (
 )
 {
     double circuit:capacitance (customData = { string unit = "F" })
-    double circuit:initialVoltage (customData = { string unit = "V" })
+    double circuit:initialVoltage (
+        customData = { string unit = "V" }
+        doc = "Capacitor voltage, positive node minus negative node, held in the stationary start solution. Defaults to zero; current may be nonzero."
+    )
     double circuit:voltageAmplitude (customData = { string unit = "V" })
-    double circuit:currentAmplitude (customData = { string unit = "A" })
+    double circuit:currentAmplitude (
+        customData = { string unit = "A" }
+        doc = "Positive current crosses a current_source from its positive node to its negative node, where it enters the rest of the circuit."
+    )
     rel circuit:timeFunction
     rel circuit:winding
     double circuit:saturationCurrent (customData = { string unit = "A" })

@@ -90,3 +90,15 @@ def test_switch_at_large_angle(angle):
     """
     states = [1, 0, 0]
     assert switch_state(angle, [0, .3, .6], states, 1.0) in states
+
+
+def test_stationary_capacitor_start_legacy():
+    stage = record()
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.0.0")
+    capacitor = api(stage, "Capacitor", "CircuitBranchAPI", [
+        ("circuit:kind", "capacitor"), ("circuit:capacitance", 1e-3),
+        ("circuit:initialVoltage", 0.0),
+    ])
+    validate_laws(stage)
+    voltage = capacitor.GetAttribute("circuit:initialVoltage").Get()
+    assert (10.0 - voltage) / 10.1 == pytest.approx(0.990099)

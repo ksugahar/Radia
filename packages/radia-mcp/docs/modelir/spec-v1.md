@@ -691,7 +691,18 @@ is constant. Recommended element kinds are `resistor`, `inductor`,
 complete branch as connected, including sector contributions. Positive current
 flows from the positive node through the element to the negative node. A
 capacitor obeys i = C dv/dt, with voltage measured positive node minus negative
-node and initial voltage zero when omitted. Describe three-phase excitation
+node and initial voltage zero when omitted. For a `current_source`, a
+positive amplitude flows through the source from the positive node to the
+negative node, where it enters the rest of the circuit.
+
+With `magnetic:initialState = stationary_solution`, the start state solves
+the stationary fields and circuit with each source evaluated at the start
+of the study and zero voltage across inductances. Each capacitor is held
+at `circuit:initialVoltage` (0 V when omitted), so current can flow through
+the capacitor at the start. For a 10 V source in series with 10.1 ohm total
+resistance and a capacitor held at 0 V, the first current is 0.990099 A.
+
+Describe three-phase excitation
 with three single sources.
 
 ## Rotating machines
@@ -1862,7 +1873,7 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
-| `magnetic:initialState` | token | — | Optional | — | `zero_field`, `stationary_solution` | Initial state |
+| `magnetic:initialState` | token | — | Optional | — | `zero_field`, `stationary_solution` | Stationary start solves fields and circuit using source values at study start, zero voltage across inductances, and fixed capacitor initial voltages with current allowed. |
 | `study:inertiaRelief` | bool | — | Optional | — | — | Inertia relief |
 | `study:inertiaReliefBodies` | relationship | — | Optional | — | — | USD target paths for inertia Relief Bodies |
 | `study:defaultTemperature` | double | K | Optional | — | — | Default temperature |
@@ -2192,9 +2203,9 @@ above and reads the typed OpenBoundaryAPI block.
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
 | `circuit:capacitance` | double | F | Optional | — | — | Capacitance |
-| `circuit:initialVoltage` | double | V | Optional | — | — | Initial voltage |
+| `circuit:initialVoltage` | double | V | Optional | — | — | Capacitor voltage, positive node minus negative node, held in the stationary start solution. Defaults to zero; current may be nonzero. |
 | `circuit:voltageAmplitude` | double | V | Optional | — | — | Voltage amplitude |
-| `circuit:currentAmplitude` | double | A | Optional | — | — | Current amplitude |
+| `circuit:currentAmplitude` | double | A | Optional | — | — | Positive current crosses a current_source from its positive node to its negative node, where it enters the rest of the circuit. |
 | `circuit:timeFunction` | relationship | — | Optional | — | — | Time function multiplying the source amplitude |
 | `circuit:winding` | relationship | — | Optional | — | — | Winding connected in this branch |
 | `circuit:saturationCurrent` | double | A | Optional | — | — | Saturation current |

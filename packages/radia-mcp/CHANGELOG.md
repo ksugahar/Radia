@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Clarify circuit source polarity and capacitor behavior in a stationary start.
+
 - Define frozen stationary velocity imports and turbulent thermal diffusivity.
 
 - Define an inflow scalar value per opening through the total entering flux.
