@@ -443,6 +443,9 @@ def test_nodal_axes_calculations():
     ]:
         for actual, target in zip(interpolate_nodal_tensor(inputs, weights, tensor), expected):
             assert actual == pytest.approx(target)
+    first = interpolate_nodal_tensor([(0, 0, 1, 1, 0, 0)], (1,), tensor)
+    second = interpolate_nodal_tensor([(0, 0, 1, 0, 1, 0)], (1,), tensor)
+    assert first == second
     with pytest.raises(ValueError, match="degenerate"):
         element_mean_axes([(0, 0, 1), (0, 0, -1)])
     _, _, z = element_mean_axes([(0, 0, 1)] * 4 + [(1, 0, 0)] * 6)
@@ -470,3 +473,20 @@ def test_nodal_axis_reader(tmp_path, columns, row):
         f["values"][0, 2] = 0.9
     with pytest.raises(ValueError, match="unit length"):
         read_nodal_axes(path, sha256(path.read_bytes()).hexdigest(), [2, 4], columns)
+
+
+@pytest.mark.parametrize("epsilon", [0.0, 1e-7])
+def test_nodal_axis_reader_rejects_parallel_rows(tmp_path, epsilon):
+    from hashlib import sha256
+    from math import sqrt
+
+    h5py = pytest.importorskip("h5py")
+    from radia_mcp.modelir.laws import read_nodal_axes
+
+    path = tmp_path / "axes.h5"
+    with h5py.File(path, "w") as f:
+        f.create_dataset("index", data=[0], dtype="int64")
+        f.create_dataset("values", data=[(0, 0, 1, epsilon, 0, sqrt(1 - epsilon**2))],
+                         dtype="float64")
+    with pytest.raises(ValueError, match="parallel"):
+        read_nodal_axes(path, sha256(path.read_bytes()).hexdigest(), [0], "z_x")

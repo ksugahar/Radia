@@ -752,6 +752,9 @@ or z followed by x for `z_x`. Each direction has unit length within 1e-6.
 Regions sharing nodes can use different assets. A frame normalizes z, then
 normalizes y = z × x and sets x = y × z. With z alone a reader refuses unless
 every material tensor used in the region is invariant under rotation about z.
+Any right-handed transverse frame then produces the same nodal tensor.
+For z_x, each row's normalized z and x must have cross product of length at
+least 1e-6.
 
 - `nodal_tensor` rotates the material tensor into global components at each
   node, then interpolates those components with the shape functions of all
@@ -764,8 +767,9 @@ every material tensor used in the region is invariant under rotation about z.
   the plain arithmetic means of the z and (when supplied) x rows over all
   geometry nodes. These means can differ from shape-function interpolation at
   the centroid of a second-order element. Adjacent rows need consistent
-  signs. A reader refuses an element if the mean z, or the cross product of
-  its normalized z and mean x, has length below 1e-6.
+  signs. A reader refuses an element if the mean z has length below 1e-6.
+  For z_x it also refuses if the cross product of normalized mean z and
+  mean x has length below 1e-6.
 
 `region:coordinateSystem` orients all anisotropic material data in the region,
 including elastic, piezoelectric, dielectric, electric and thermal conductivity,

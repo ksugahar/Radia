@@ -142,6 +142,9 @@ def read_nodal_axes(path, expected_sha256, expected_indices, columns):
         for start in range(0, components, 3):
             if abs(hypot(*row[start:start + 3]) - 1) > 1e-6:
                 raise ValueError(f"{path}: nodal axis must have unit length within 1e-6")
+        if components == 6:
+            x = tuple(component / hypot(*row[3:]) for component in row[3:])
+            nodal_axes_frame(row[:3], x)
     return rows
 
 
