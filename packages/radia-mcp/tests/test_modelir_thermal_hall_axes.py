@@ -490,3 +490,25 @@ def test_nodal_axis_reader_rejects_parallel_rows(tmp_path, epsilon):
                          dtype="float64")
     with pytest.raises(ValueError, match="parallel"):
         read_nodal_axes(path, sha256(path.read_bytes()).hexdigest(), [0], "z_x")
+
+
+@pytest.mark.parametrize("on_support", [False, True])
+def test_nodal_axes_mesh_identity(on_support):
+    stage, _, region = _nodal_frame()
+    binding = _node(stage, "Support", "SupportDescriptor") if on_support else region
+    if on_support:
+        _link(region, "region:supports", binding)
+    binding.ApplyAPI("GeometryBindingAPI")
+    _set(binding, "geometry:meshAsset", "mesh.vol")
+    _set(binding, "geometry:meshSha256", "b" * 64)
+    validate_laws(stage)
+    _set(binding, "geometry:meshSha256", "c" * 64)
+    with pytest.raises(ValueError, match="axisValuesMeshSha256"):
+        validate_laws(stage)
+
+
+def test_nodal_axes_rejects_nonmaterial_use():
+    stage, frame, _ = _nodal_frame()
+    frame.CreateRelationship("test:frame").SetTargets([frame.GetPath()])
+    with pytest.raises(ValueError, match="constant coordinate frame"):
+        validate_laws(stage)
