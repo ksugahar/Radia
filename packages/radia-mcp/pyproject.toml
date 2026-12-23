@@ -22,6 +22,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+cad-mesh = ["numpy>=1.24", "scipy>=1.10", "build123d>=0.15", "usd-core>=26.11"]
 modelir = ["usd-core>=26.11", "h5py>=3.10"]
 gpu = ["radia-gpu"]
 maintenance = ["tomlkit>=0.13,<1"]
@@ -93,7 +94,7 @@ urn = [
 ]
 # All MCP servers including the radia-coupled knowledge base.
 full = [
-    "radia-mcp[blender,build123d,cubit,gmsh,modelir,numeric,shape-regeneration,youtube,radia,urn]",
+    "radia-mcp[blender,build123d,cad-mesh,cubit,gmsh,modelir,numeric,shape-regeneration,youtube,radia,urn]",
 ]
 
 [project.urls]
