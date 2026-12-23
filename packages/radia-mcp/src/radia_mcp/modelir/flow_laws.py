@@ -458,6 +458,11 @@ def _validate_age(field, studies):
         _fail(field, "field:scalarQuantity", "age requires steady transport")
 
 
+def inflow_scalar_flux(normal_velocity, scalar, inflow_value):
+    """Return outward total scalar flux using outward normal velocity."""
+    return normal_velocity * (inflow_value if normal_velocity < 0 else scalar)
+
+
 def validate_scalar_laws(stage):
     """Validate transported scalar fields, inputs and material diffusivity."""
     from .usd_io import _stage_version
@@ -505,15 +510,19 @@ def validate_scalar_laws(stage):
             _fail(prim, "field:formulation", f"requires {formulation[0]}")
         if _value(prim, "material:scalarDiffusivity") is not None:
             _attribute_number(prim, "material:scalarDiffusivity", nonnegative=True)
-        if _value(prim, "field:defaultBoundary") == "prescribed_scalar":
+        scalar_boundaries = ("prescribed_scalar", "inflow_scalar")
+        if _value(prim, "field:defaultBoundary") in scalar_boundaries:
             _fail(prim, "field:defaultBoundary", "requires a default boundary condition with values")
-        if _value(prim, "boundary:kind") == "prescribed_scalar":
+        kind = _value(prim, "boundary:kind")
+        if kind in scalar_boundaries:
             fields = _require_fields(stage, prim, "boundary:field", formulation)
             _boundary_supports(stage, prim, fields, defaults)
             for field in fields:
+                if kind == "inflow_scalar" and not _targets(field, advecting):
+                    _fail(prim, "boundary:kind", "inflow_scalar requires field:advectingField")
                 _scalar_value(prim, "boundary:scalarValue", _token(field, quantity, _SCALARS))
         elif _value(prim, "boundary:scalarValue") is not None:
-            _fail(prim, "boundary:scalarValue", "requires boundary:kind prescribed_scalar")
+            _fail(prim, "boundary:scalarValue", "requires boundary:kind prescribed_scalar or inflow_scalar")
         if _value(prim, "initial:scalarValue") is not None:
             fields = _require_fields(stage, prim, "initial:field", formulation)
             for field in fields:

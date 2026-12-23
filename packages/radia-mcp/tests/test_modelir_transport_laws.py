@@ -399,3 +399,57 @@ def test_missing_point_charge_error(electromagnetic):
     nodes["point"].GetAttribute("boundary:pointCharge").Clear()
     with pytest.raises(ValueError, match="requires an authored finite value"):
         validate_laws(stage)
+
+
+def test_inflow_scalar_default_and_supported_boundary(scalar_record, tmp_path):
+    stage, nodes = scalar_record
+    boundary, scalar = nodes["boundary"], nodes["scalar"]
+    boundary.GetAttribute("boundary:kind").Set("inflow_scalar")
+    round_trip(stage, tmp_path)
+    boundary.GetRelationship("boundary:supports").ClearTargets(True)
+    scalar.GetRelationship("field:defaultBoundaryCondition").SetTargets([boundary.GetPath()])
+    round_trip(stage, tmp_path)
+
+
+@pytest.mark.parametrize("case,error", [
+    ("missing_flow", "advectingField"), ("missing_value", "scalarValue"),
+    ("range", "fraction"), ("wrong_field", "passive_scalar"),
+    ("wrong_kind", "scalarValue"), ("missing_support", "boundary:supports"),
+])
+def test_inflow_scalar_invalid(scalar_record, case, error):
+    stage, nodes = scalar_record
+    boundary, scalar = nodes["boundary"], nodes["scalar"]
+    boundary.GetAttribute("boundary:kind").Set("inflow_scalar")
+    if case == "missing_flow":
+        scalar.GetAttribute("field:turbulentSchmidtNumber").Clear()
+        scalar.GetRelationship("field:advectingField").ClearTargets(True)
+    elif case == "missing_value":
+        boundary.GetAttribute("boundary:scalarValue").Clear()
+    elif case == "range":
+        boundary.GetAttribute("boundary:scalarValue").Set(1.01)
+    elif case == "wrong_field":
+        boundary.GetRelationship("boundary:field").SetTargets([nodes["flow"].GetPath()])
+    elif case == "wrong_kind":
+        boundary.GetAttribute("boundary:kind").Set("no_flux")
+    else:
+        boundary.GetRelationship("boundary:supports").ClearTargets(True)
+    with pytest.raises(ValueError, match=error):
+        validate_laws(stage)
+
+
+def test_inflow_scalar_flux():
+    from math import exp
+
+    from radia_mcp.modelir.flow_laws import inflow_scalar_flux
+
+    assert [inflow_scalar_flux(v, 5, 3) for v in (-2, 2, 0)] == [-6, 10, 0]
+    velocity, diffusion, length, entering, outlet = 1, 0.5, 1, 2, 1
+    for x in (0, 0.25, 0.5, length):
+        delta = (outlet - entering) * exp(velocity * (x - length) / diffusion)
+        scalar = entering + delta
+        derivative = velocity * delta / diffusion
+        flux = velocity * scalar - diffusion * derivative
+        assert flux == pytest.approx(velocity * entering)
+        if x == 0:
+            assert scalar == pytest.approx(1.8646647168)
+            assert -flux == pytest.approx(inflow_scalar_flux(-velocity, scalar, entering))

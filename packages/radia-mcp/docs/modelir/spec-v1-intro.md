@@ -593,6 +593,20 @@ describe a distinct condition. The distributed source uses the scalar
 unit per second. The existing passive scalar flux is outward positive,
 and `no_diffusion` retains its meaning.
 
+At each point of an `inflow_scalar` opening, let v.n be the velocity of the
+advecting field dotted with the outward normal and D_eff = D + nu_t/Sc_t.
+When v.n < 0, the outward total flux is
+(v.n) c - D_eff dc/dn = (v.n) c_in, where c_in is `boundary:scalarValue`.
+The scalar at the opening may differ from c_in. When v.n >= 0, the
+diffusive flux is zero. Use `prescribed_scalar` to fix the value at the
+opening. The inflow law also applies on open boundaries of the advecting
+flow with no scalar condition, with `field:ambientScalarValue` supplying
+c_in. An explicit scalar condition takes precedence on its supports,
+followed by a value-bearing default from `field:defaultBoundaryCondition`,
+then the ambient law on uncovered open flow boundaries. A reader refuses
+entering flow on such a boundary when no ambient value is supplied.
+An `inflow_scalar` condition requires an advecting field.
+
 For steady one-dimensional transport with endpoint values c0 and cL,
 Pe = vL/D and c(x) = c0 + (cL - c0) expm1(Pe x/L)/expm1(Pe).
 At Pe = 0 the profile is linear.

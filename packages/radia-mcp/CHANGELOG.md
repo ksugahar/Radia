@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define an inflow scalar value per opening through the total entering flux.
+
 - Define mesh-node material axes with nodal tensor interpolation or element-mean frames.
 
 - Correct the TEAM Problem 7 description from its problem statement: plate, square hole, racetrack coil, 2742 ampere-turns, 50 and 200 Hz, measured flux density, and a warning about the surface labels of the eddy-current tables.

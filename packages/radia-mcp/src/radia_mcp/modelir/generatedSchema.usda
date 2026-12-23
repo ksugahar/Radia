@@ -334,7 +334,7 @@ class "FieldAPI"
         customData = { string unit = "1" }
     )
     double field:ambientScalarValue (
-        doc = "Value carried in by fluid entering through an open boundary without a prescribed scalar value."
+        doc = "For open flow boundaries without a scalar condition, total outward flux equals outward normal velocity times this value on inflow; diffusive flux is zero otherwise."
     )
     token field:buoyancyModel (
         allowedTokens = ["density_difference", "boussinesq"]
@@ -481,7 +481,7 @@ class "DistributedSourceAPI"
 class "BoundaryConditionAPI"
 {
     double boundary:scalarValue (
-        doc = "Prescribed boundary value in the field scalar unit."
+        doc = "Scalar value in field units: fixed at the opening for prescribed_scalar, or carried by entering fluid for inflow_scalar."
     )
     double boundary:velocityPotential (
         customData = { string unit = "m^2/s" }
@@ -609,7 +609,7 @@ class "BoundaryConditionAPI"
             "free", "edge_load", "prescribed_shell_rotation", "prescribed_normal_displacement", "prescribed_rotation",
             "interface_contact", "discontinuity", "uniform_displacement", "sound_hard",
             "spring_foundation", "fan_inlet", "fan_outlet",
-            "prescribed_normal_outlet_speed", "prescribed_volume_flow_rate", "paired_spring", "prescribed_temperature", "surface_radiation", "prescribed_current", "no_flux", "prescribed_flux", "no_diffusion", "referenced_field_load", "inlet_outlet", "remote_displacement", "rigid_coupling", "prescribed_scalar", "prescribed_velocity_potential", "moving_wall", "rotating_wall", "point_charge", "point_load", "joint_load"
+            "prescribed_normal_outlet_speed", "prescribed_volume_flow_rate", "paired_spring", "prescribed_temperature", "surface_radiation", "prescribed_current", "no_flux", "prescribed_flux", "no_diffusion", "referenced_field_load", "inlet_outlet", "remote_displacement", "rigid_coupling", "prescribed_scalar", "inflow_scalar", "prescribed_velocity_potential", "moving_wall", "rotating_wall", "point_charge", "point_load", "joint_load"
         ]
     )
     int boundary:asymptoticOrder (

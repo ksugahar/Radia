@@ -593,6 +593,20 @@ describe a distinct condition. The distributed source uses the scalar
 unit per second. The existing passive scalar flux is outward positive,
 and `no_diffusion` retains its meaning.
 
+At each point of an `inflow_scalar` opening, let v.n be the velocity of the
+advecting field dotted with the outward normal and D_eff = D + nu_t/Sc_t.
+When v.n < 0, the outward total flux is
+(v.n) c - D_eff dc/dn = (v.n) c_in, where c_in is `boundary:scalarValue`.
+The scalar at the opening may differ from c_in. When v.n >= 0, the
+diffusive flux is zero. Use `prescribed_scalar` to fix the value at the
+opening. The inflow law also applies on open boundaries of the advecting
+flow with no scalar condition, with `field:ambientScalarValue` supplying
+c_in. An explicit scalar condition takes precedence on its supports,
+followed by a value-bearing default from `field:defaultBoundaryCondition`,
+then the ambient law on uncovered open flow boundaries. A reader refuses
+entering flow on such a boundary when no ambient value is supplied.
+An `inflow_scalar` condition requires an advecting field.
+
 For steady one-dimensional transport with endpoint values c0 and cL,
 Pe = vL/D and c(x) = c0 + (cL - c0) expm1(Pe x/L)/expm1(Pe).
 At Pe = 0 the profile is linear.
@@ -752,6 +766,9 @@ or z followed by x for `z_x`. Each direction has unit length within 1e-6.
 Regions sharing nodes can use different assets. A frame normalizes z, then
 normalizes y = z × x and sets x = y × z. With z alone a reader refuses unless
 every material tensor used in the region is invariant under rotation about z.
+Any right-handed transverse frame then produces the same nodal tensor.
+For z_x, each row's normalized z and x must have cross product of length at
+least 1e-6.
 
 - `nodal_tensor` rotates the material tensor into global components at each
   node, then interpolates those components with the shape functions of all
@@ -764,8 +781,9 @@ every material tensor used in the region is invariant under rotation about z.
   the plain arithmetic means of the z and (when supplied) x rows over all
   geometry nodes. These means can differ from shape-function interpolation at
   the centroid of a second-order element. Adjacent rows need consistent
-  signs. A reader refuses an element if the mean z, or the cross product of
-  its normalized z and mean x, has length below 1e-6.
+  signs. A reader refuses an element if the mean z has length below 1e-6.
+  For z_x it also refuses if the cross product of normalized mean z and
+  mean x has length below 1e-6.
 
 `region:coordinateSystem` orients all anisotropic material data in the region,
 including elastic, piezoelectric, dielectric, electric and thermal conductivity,
@@ -1598,7 +1616,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `field:scalarQuantity` | token | — | Required for scalar_transport | — | `tracer`, `molar_concentration`, `mass_concentration`, `mole_fraction`, `mass_fraction`, `age` | Scalar quantity |
 | `field:advectingField` | relationship | — | Optional | — | — | Fluid velocity field for passive scalar transport or thermal advection. |
 | `field:turbulentSchmidtNumber` | double | 1 | Optional with turbulent advection | — | — | Turbulent schmidt number |
-| `field:ambientScalarValue` | double | — | Optional | — | — | Value carried in by fluid entering through an open boundary without a prescribed scalar value. |
+| `field:ambientScalarValue` | double | — | Optional | — | — | For open flow boundaries without a scalar condition, total outward flux equals outward normal velocity times this value on inflow; diffusive flux is zero otherwise. |
 | `field:buoyancyModel` | token | — | Optional | — | `density_difference`, `boussinesq` | Buoyancy model |
 | `field:referenceDensity` | double | kg/m^3 | Required with buoyancy | — | — | Reference density |
 | `field:referenceTemperature` | double | K | Required for thermal Boussinesq term | — | — | Reference temperature |
@@ -1672,7 +1690,7 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
-| `boundary:scalarValue` | double | — | Required for prescribed_scalar | — | — | Prescribed boundary value in the field scalar unit. |
+| `boundary:scalarValue` | double | — | Required for prescribed_scalar | — | — | Scalar value in field units: fixed at the opening for prescribed_scalar, or carried by entering fluid for inflow_scalar. |
 | `boundary:velocityPotential` | double | m^2/s | Required for prescribed_velocity_potential | — | — | Velocity potential |
 | `boundary:wallVelocity` | double3 | m/s | Required for moving_wall | — | — | Wall velocity |
 | `boundary:wallAngularVelocity` | double | rad/s | Required for rotating_wall | — | — | Wall angular velocity |
@@ -1718,7 +1736,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:ownerBodies` | relationship | — | Optional | — | — | Resolved geometry body prims that own this condition or its selected supports. |
 | `boundary:portNumber` | int | — | Optional | — | — | Port number |
 | `boundary:portType` | token | — | Optional | — | — | Port type |
-| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `floating_temperature`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_shell_rotation`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `fan_outlet`, `prescribed_normal_outlet_speed`, `prescribed_volume_flow_rate`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_scalar`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge`, `point_load`, `joint_load` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
+| `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `floating_temperature`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_shell_rotation`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `fan_outlet`, `prescribed_normal_outlet_speed`, `prescribed_volume_flow_rate`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_scalar`, `inflow_scalar`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge`, `point_load`, `joint_load` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
 | `boundary:asymptoticOrder` | int | — | Required only for asymptotic_open | — | — | Asymptotic open boundary order. Use 1 for electrostatics or 2 for magnetostatics. |
 | `boundary:asymptoticOrigin` | double3 | m | Required only for asymptotic_open | — | — | Expansion origin in the model coordinates of the support faces. |
 | `boundary:passiveScalarFlux` | double | — | Optional | — | — | Outward scalar flux in the scalar unit times m/s. Positive values leave the field region. |
