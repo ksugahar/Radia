@@ -490,6 +490,11 @@ def validate_scalar_laws(stage):
             if len(paths) != 1:
                 _fail(prim, advecting, "requires at most one flow field")
             flow = _require_fields(stage, prim, advecting, _FLUID)[0]
+        prandtl = "field:turbulentPrandtlNumber"
+        if _value(prim, prandtl) is not None:
+            if not thermal or not paths:
+                _fail(prim, prandtl, "requires a thermal field with field:advectingField")
+            _attribute_number(prim, prandtl, positive=True)
         if scalar:
             units = _token(prim, quantity, _SCALARS)
             if _value(prim, ambient) is not None:

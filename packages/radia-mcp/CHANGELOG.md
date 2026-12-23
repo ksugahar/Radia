@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define frozen stationary velocity imports and turbulent thermal diffusivity.
+
 - Define an inflow scalar value per opening through the total entering flux.
 
 - Define mesh-node material axes with nodal tensor interpolation or element-mean frames.

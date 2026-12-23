@@ -267,6 +267,7 @@ is time averaged. Quantities with phase are outside this version.
 | temperature | initial_value | regions | node | 1, K |
 | pressure | load, normal into the body | supports | node | 1, Pa |
 | velocity | initial_value | regions | node | 3, m/s |
+| velocity | frozen_field | regions | stationary study only | m/s |
 | pressure | initial_value | regions | node | 1, Pa |
 
 Choose exactly one nonempty set of resolved targets, as listed above. Loads
@@ -286,7 +287,22 @@ identical receiving study, field and regions. Both must refer to the same
 source study and time, or both assets must refer to the same mesh hash.
 Imported states with the same study, field, quantity and role must have
 disjoint targets. An authored initial condition of the same quantity, field
-and region conflicts with the import.
+and region conflicts with an import except for frozen flow.
+
+A `frozen_field` velocity import holds one fluid field at the values of a
+stationary source study for the entire receiving study. It takes no values
+asset. If the source lists `study:fields`, that list must include the fluid
+field. The receiving study must list its solved fields and exclude the
+frozen field. It may solve passive scalar fields, thermal fields, or both,
+linked to the fluid field through `field:advectingField`. For turbulent flow
+the import holds eddy viscosity from the same solution with the velocity.
+No pressure partner is required. The same receiving study and field cannot
+also import a velocity initial value. An authored initial condition for the
+flow can coexist with the frozen import.
+
+A reader refuses a study solving a passive scalar or thermal field if any
+region shared with its advecting field is missing velocity from both a
+same-study solution and a frozen-field import.
 
 A values asset is an HDF5 file containing an int64 vector `index` of zero-based
 mesh indices and a float64 matrix `values` with one row per index and one
@@ -582,7 +598,8 @@ div((D + nu_t/Sc_t) grad c) + s for divergence-free v and
 constant density. With no advecting field there is pure diffusion.
 Molecular diffusivity D is nonnegative. For turbulent advection the
 optional turbulent Schmidt number Sc_t is positive. If it is missing,
-the reader refuses the record or documents its own value.
+the reader refuses the record or documents its own value. Frozen flow carries its
+source eddy viscosity into the same turbulent diffusivity law.
 
 From version 1.1.0 every `passive_scalar` field declares its scalar quantity.
 Tracer and fractions are dimensionless. Fractions range from zero to
@@ -992,7 +1009,13 @@ single fluid field target. That field's velocity u contributes div(ρ c u T)
 to the heat equation, where ρ is density and c is specific heat capacity.
 When thermal and fluid fields share regions, omission leaves their advection
 relationship unstated and a reader refuses the record. Purely solid models
-need no advecting field. `field:scalarQuantity`, `field:ambientScalarValue`
+need no advecting field. For a thermal field with turbulent advection,
+`field:turbulentPrandtlNumber` is positive and adds conductivity
+rho c nu_t / Pr_t in the clear fluid. The eddy viscosity comes from the
+same-study solution or the frozen flow. If the number is missing, a reader
+refuses or documents its own value. A reader refuses turbulent heat diffusion
+inside porous regions. The number defines no wall heat law.
+`field:scalarQuantity`, `field:ambientScalarValue`
 and `field:turbulentSchmidtNumber` remain specific to passive scalars.
 
 ## Structural joint load and thermoelastic damping

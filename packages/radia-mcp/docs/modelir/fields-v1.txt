@@ -109,6 +109,7 @@ PiezoelectricAPI.piezoelectric:permittivityAtConstantStrain
 AcousticFluidAPI.acoustic:flowResistivity
 FieldAPI.field:scalarQuantity
 FieldAPI.field:advectingField
+FieldAPI.field:turbulentPrandtlNumber
 FieldAPI.field:turbulentSchmidtNumber
 FieldAPI.field:ambientScalarValue
 FieldAPI.field:buoyancyModel

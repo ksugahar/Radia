@@ -326,3 +326,115 @@ def test_deformed_geometry_accepts_scalar_tensor(scene):
     set_attr(material, "material:thermalConductivityTensor", Gf.Matrix3d(2))
     state(scene, quantity="displacement", role="deformed_geometry")
     validate_imported_states(stage)
+
+
+def frozen_scene(scene, formulation="passive_scalar"):
+    stage, study, source, _, flow, region, _ = scene
+    set_attr(flow, "field:formulation", "fluid")
+    set_attr(flow, "field:flowRegime", "turbulent")
+    link(flow, "field:regions", region)
+    receiver = prim(stage, "Receiver", "FieldAPI")
+    set_attr(receiver, "field:formulation", formulation)
+    link(receiver, "field:advectingField", flow)
+    if formulation == "passive_scalar":
+        set_attr(receiver, "field:scalarQuantity", "tracer")
+        set_attr(receiver, "field:turbulentSchmidtNumber", 0.7)
+        set_attr(stage.GetPrimAtPath("/Model/Material"), "material:scalarDiffusivity", 0.1)
+        link(receiver, "field:regions", region)
+    else:
+        solid = prim(stage, "Solid", "RegionAPI")
+        link(receiver, "field:regions", region, solid)
+        set_attr(receiver, "field:turbulentPrandtlNumber", 0.85)
+    set_attr(study, "study:kind", "transient")
+    link(study, "study:fields", receiver)
+    link(source, "study:fields", flow)
+    return state(scene, quantity="velocity", role="frozen_field"), receiver
+
+
+@pytest.mark.parametrize("formulation", ["passive_scalar", "thermal"])
+def test_frozen_flow(scene, formulation):
+    from radia_mcp.modelir.laws import validate_laws
+
+    node, receiver = frozen_scene(scene, formulation)
+    initial = prim(scene[0], "FlowInitial", "InitialConditionAPI")
+    set_attr(initial, "initial:velocity", Gf.Vec3d(1, 0, 0))
+    link(initial, "initial:field", scene[4])
+    link(initial, "initial:regions", scene[5])
+    stage = Usd.Stage.Open(Sdf.Layer.CreateAnonymous())
+    stage.GetRootLayer().ImportFromString(scene[0].GetRootLayer().ExportToString())
+    validate_imported_states(stage)
+    validate_laws(stage)
+    if formulation == "thermal":
+        assert stage.GetPrimAtPath(receiver.GetPath()).GetAttribute(
+            "field:turbulentPrandtlNumber"
+        ).Get() == 0.85
+    set_attr(node, "importedState:role", "initial_value")
+    with pytest.raises(ValueError, match="conflicts with initial condition"):
+        validate_imported_states(scene[0])
+
+
+@pytest.mark.parametrize("case,error", [
+    ("transient", "stationary sourceStudy"), ("asset", "stationary sourceStudy"),
+    ("source_fields", "does not solve"), ("no_fields", "receiving study"),
+    ("solved_flow", "receiving study"), ("nonfluid", "fluid field"),
+    ("overlap", "overlaps"), ("initial_import", "conflicts with an imported velocity"),
+])
+def test_frozen_flow_invalid(scene, case, error):
+    node, receiver = frozen_scene(scene)
+    stage, study, source, _, flow, _, _ = scene
+    if case == "transient":
+        set_attr(source, "study:kind", "transient")
+        set_attr(node, "importedState:sourceTime", 1.0)
+    elif case == "asset":
+        asset(node)
+    elif case == "source_fields":
+        link(source, "study:fields", receiver)
+    elif case == "no_fields":
+        link(study, "study:fields")
+    elif case == "solved_flow":
+        link(study, "study:fields", receiver, flow)
+    elif case == "nonfluid":
+        set_attr(flow, "field:formulation", "thermal")
+    else:
+        role = "frozen_field" if case == "overlap" else "initial_value"
+        state(scene, "Second", "velocity", role)
+    with pytest.raises(ValueError, match=error):
+        validate_imported_states(stage)
+
+
+@pytest.mark.parametrize("case", ["zero", "nonfinite", "scalar", "no_advection"])
+def test_turbulent_prandtl_invalid(scene, case):
+    from radia_mcp.modelir.laws import validate_laws
+
+    _, receiver = frozen_scene(scene, "passive_scalar" if case == "scalar" else "thermal")
+    if case == "no_advection":
+        link(receiver, "field:advectingField")
+    value = {"zero": 0.0, "nonfinite": float("inf")}.get(case, 0.85)
+    set_attr(receiver, "field:turbulentPrandtlNumber", value)
+    with pytest.raises(ValueError, match="turbulentPrandtlNumber"):
+        validate_laws(scene[0])
+
+
+def test_frozen_flow_legacy_import(scene):
+    scene[0].GetDefaultPrim().GetAttribute("model:irVersion").Set("1.0.0")
+    state(scene)
+    validate_imported_states(scene[0])
+
+
+def test_frozen_flow_cycle(scene):
+    frozen_scene(scene)
+    reverse = state(scene, "Reverse")
+    link(reverse, "importedState:study", scene[2])
+    link(reverse, "importedState:sourceStudy", scene[1])
+    set_attr(reverse, "importedState:sourceTime", 0.0)
+    with pytest.raises(ValueError, match="study cycle"):
+        validate_imported_states(scene[0])
+
+
+def test_frozen_thermal_flow_may_omit_prandtl(scene):
+    from radia_mcp.modelir.laws import validate_laws
+
+    _, receiver = frozen_scene(scene, "thermal")
+    receiver.GetAttribute("field:turbulentPrandtlNumber").Clear()
+    validate_laws(scene[0])
+    validate_imported_states(scene[0])

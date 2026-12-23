@@ -417,6 +417,10 @@ class "FieldAPI" (
     rel field:advectingField (
         doc = "Fluid velocity field for passive scalar transport or thermal advection."
     )
+    double field:turbulentPrandtlNumber (
+        customData = { string unit = "1" }
+        doc = "Positive thermal Prandtl number for turbulent advection in clear fluid, whether solved or frozen. Adds conductivity rho c nu_t / Pr_t and defines no wall heat law."
+    )
     double field:turbulentSchmidtNumber (
         customData = { string unit = "1" }
     )
@@ -1752,7 +1756,7 @@ class "ImportedStateAPI" (
         allowedTokens = ["displacement", "volumetric_heating", "temperature", "pressure", "velocity"]
     )
     token importedState:role (
-        allowedTokens = ["deformed_geometry", "load", "initial_value"]
+        allowedTokens = ["deformed_geometry", "load", "initial_value", "frozen_field"]
     )
     rel importedState:field
     rel importedState:regions

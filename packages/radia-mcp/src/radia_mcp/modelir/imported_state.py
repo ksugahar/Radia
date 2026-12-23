@@ -13,6 +13,7 @@ _RULES = {
     ("temperature", "load"): ("regions", ("node",)),
     ("temperature", "initial_value"): ("regions", ("node",)),
     ("pressure", "load"): ("supports", ("node",)),
+    ("velocity", "frozen_field"): ("regions", ()),
     ("velocity", "initial_value"): ("regions", ("node",)),
     ("pressure", "initial_value"): ("regions", ("node",)),
 }
@@ -63,7 +64,7 @@ def _reject_legacy_inputs(stage):
                 raise ValueError(f"{prim.GetPath()}: {name} requires a stage with ImportedStateAPI")
 
 
-def _validate_state(prim):
+def _validate_state(prim, supports_frozen):
     stage = prim.GetStage()
     path = prim.GetPath()
 
@@ -89,7 +90,7 @@ def _validate_state(prim):
 
     study, = targets("study", "StudyAPI", count=1)
     quantity, role = value("quantity"), value("role")
-    if (quantity, role) not in _RULES:
+    if (quantity, role) not in _RULES or (role == "frozen_field" and not supports_frozen):
         fail(f"unsupported quantity and role: {quantity!r}, {role!r}")
     support_name, locations = _RULES[quantity, role]
     field = targets("field", "FieldAPI", count=0 if role == "deformed_geometry" else 1)
@@ -104,6 +105,19 @@ def _validate_state(prim):
     has_values = bool(values and values.path)
     if len(source) > 1 or bool(source) == has_values or (source and authored("values")):
         fail("specify exactly one of values and a single sourceStudy")
+    if role == "frozen_field":
+        from .flow_laws import _FLUID
+
+        if not source or _value(stage.GetPrimAtPath(source[0]), "study:kind") != "stationary":
+            fail("frozen_field requires a stationary sourceStudy")
+        if _value(stage.GetPrimAtPath(field[0]), "field:formulation") not in _FLUID:
+            fail("frozen_field requires a fluid field")
+        source_fields = _targets(stage.GetPrimAtPath(source[0]), "study:fields")
+        if source_fields and field[0] not in source_fields:
+            fail("sourceStudy does not solve the frozen field")
+        receiving_fields = _targets(stage.GetPrimAtPath(study), "study:fields")
+        if not receiving_fields or field[0] in receiving_fields:
+            fail("receiving study must list study:fields and exclude the frozen field")
     if source:
         for name in ("location", "valuesSha256", "valuesMeshSha256"):
             if authored(name):
@@ -183,7 +197,8 @@ def validate_imported_states(stage):
     """Validate stage relationships and metadata. File and mesh checks are separate."""
     from .usd_io import _stage_version
 
-    _stage_version(stage, optional=True)
+    version = _stage_version(stage, optional=True)
+    supports_frozen = version is None or version >= (1, 1, 0)
     prims = list(_prims(stage))
     states = [prim for prim in prims if "ImportedStateAPI" in prim.GetAppliedSchemas()]
     if not states:
@@ -195,8 +210,9 @@ def validate_imported_states(stage):
     dependencies = TopologicalSorter()
     coverage = {}
     pairs = {}
+    velocity_roles = {}
     for prim in states:
-        study, field, quantity, role, acted_on, source, identity = _validate_state(prim)
+        study, field, quantity, role, acted_on, source, identity = _validate_state(prim, supports_frozen)
         path = prim.GetPath()
         if role == "deformed_geometry":
             _validate_deformed_materials(prim, acted_on, overrides)
@@ -208,7 +224,11 @@ def validate_imported_states(stage):
             target = min(overlap)
             raise ValueError(f"{path}: overlaps imported state {previous[target]} at {target}")
         previous.update(dict.fromkeys(acted_on, path))
-        for condition in initial:
+        if quantity == "velocity":
+            previous_role = velocity_roles.setdefault((study, field), role)
+            if role != previous_role:
+                raise ValueError(f"{path}: frozen_field conflicts with an imported velocity initial_value")
+        for condition in initial if role != "frozen_field" else ():
             if (_value(condition, "initial:" + quantity) is not None
                     and set(field).intersection(_targets(condition, "initial:field"))
                     and acted_on.intersection(_targets(condition, "initial:regions"))):
