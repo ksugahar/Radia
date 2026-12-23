@@ -95,9 +95,8 @@ def SolveSweptSurface(path, omega, conductivity, *, aca_eps=None, corrected_trac
                       return_source=None, progress=None, diagnostic_sink=None, validation_rows=None):
     """Solve the checked swept surface at one ampere.
 
-    Compressed solves sample 1024 direct rows by default, or check all if fewer.
-    can detect spread errors and usually misses defects confined to a few
-    rows. A sampled result has an estimate and no full independent residual.
+    Compressed solves sample 1024 direct rows by default, or check every row when there are fewer.
+    Sampling can detect spread errors and can miss defects confined to a few rows. A sampled result has an estimate and no full independent residual.
     """
     if validation_rows is not None and validation_rows != "all" and aca_eps is None:
         raise ValueError("validation_rows requires the compressed solve")

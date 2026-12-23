@@ -84,3 +84,13 @@ def test_sampled_compressed_validation(tmp_path, monkeypatch):
     monkeypatch.setattr(sibc, "_ValidationRows", lambda total, requested: np.array([omitted], dtype=np.int32))
     with pytest.raises(RuntimeError, match="run full validation"):
         sibc.SolveSweptSurface(*args, validation_rows=1, **options)
+
+
+def test_default_validation_rows():
+    from radia.bem.nonlocal_sibc import _ValidationRows
+
+    np.testing.assert_array_equal(_ValidationRows(1024, None), np.arange(1024))
+    sampled = _ValidationRows(1025, None)
+    assert len(np.unique(sampled)) == 1024
+    assert sampled.min() >= 0 and sampled.max() < 1025
+    np.testing.assert_array_equal(_ValidationRows(1025, "all"), np.arange(1025))
