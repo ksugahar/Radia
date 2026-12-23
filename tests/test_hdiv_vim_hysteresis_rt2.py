@@ -124,3 +124,37 @@ def test_curved_rt2_production_hysteresis_models_reuse_quadrature_state(
     assert solver.operator_build_count == 1
     assert continued["charge_gram_wall_s"] == 0.0
     assert np.isfinite(continued["state"]["material_states"]).all()
+
+
+@pytest.mark.parametrize("element", ["tet", "prism", "hex"])
+@pytest.mark.parametrize("rule_order", [3, 5, 6, 8])
+def test_quadrature_coupling_keeps_point_order(element, rule_order):
+    """The state coupling integrates a point-sampled polynomial exactly.
+
+    Guards: ``_QuadratureCoupling`` pairs every state value with its own point.
+    The NGSolve SIMD evaluator mixes up tensor-rule points from order 5 on.
+    Assumes: affine elements and a source and BDM2 test functions whose
+    products the lowest rule integrates exactly.
+    """
+    from radia.vim._hysteresis import _QuadratureCoupling
+
+    mesh = MakeStructured3DMesh(
+        hexes=element != "tet", prism=element == "prism", nx=2, ny=1, nz=1)
+    source = ng.CF((2+ng.x, 1-ng.y, ng.x+3*ng.z))
+    with ng.TaskManager():
+        fes = ng.HDiv(mesh, order=2)
+        coupling = _QuadratureCoupling(fes, rule_order)
+        values = coupling.evaluate_coefficient(source)
+        load = coupling.weak_load(values)
+        volumes = ng.Integrate(ng.CF(1), mesh, element_wise=True).NumPy()
+        average = coupling.element_average(values, volumes)
+        exact_load = ng.LinearForm(source*fes.TestFunction()*ng.dx(bonus_intorder=4)).Assemble()
+        exact_average = np.column_stack([
+            ng.Integrate(source[i], mesh, element_wise=True).NumPy()/volumes
+            for i in range(3)])
+
+    expected = exact_load.vec.FV().NumPy()
+    load_error = np.linalg.norm(load-expected)/np.linalg.norm(expected)
+    average_error = np.linalg.norm(average-exact_average)/np.linalg.norm(exact_average)
+    assert load_error < 1e-11, f"weak load relative error {load_error:.3e}"
+    assert average_error < 1e-11, f"element average relative error {average_error:.3e}"

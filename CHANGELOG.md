@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix `radia.SolveHysteresis` at `order=2` with `state_quadrature_order` of 5 or higher. Quadrature states were paired with the wrong points, so earlier results with these settings are invalid; no error was raised. The default order 3 is unaffected.
 - Fix the coil position of ESRF example 7. Both coil layers were centred at the pole base, 178 mm from the beam axis, and 36 % of the coil volume lay inside the iron. They are now centred at 134 mm and 139 mm as in the original notebook. Earlier example 7 fields, exports and meshes are not valid for the original magnet.
 - Reuse directed charge-Gram blocks in the CPU HACApK build for mirror-symmetric mapped HEX BDM2 meshes. Build statistics report detected host maps and reused blocks.
 

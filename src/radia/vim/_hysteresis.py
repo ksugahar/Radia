@@ -86,6 +86,7 @@ from ._solve import (_f64, _h_solve_mass_riesz, _resolve_gram_params,
                      _configure_cpp_mass)
 from ._vim import build_charge_gram
 from ._envelope_stop import EnvelopeStopVector3D
+from ._nonlinear import _rule_integrator
 from ._capabilities import validate_hdiv_configuration
 
 from radia import MU0 as _MU0
@@ -363,7 +364,6 @@ class _QuadratureCoupling:
         self.scalar_space = IntegrationRuleSpace(
             self.mesh, order=self.integration_order)
         self.source_space = ng.VectorValued(self.scalar_space, dim=3)
-        self.measure = ng.dx(intrules=self.scalar_space.GetIntegrationRules())
         self.source_field = ng.GridFunction(self.source_space)
         self.sample_field = ng.GridFunction(self.source_space)
         self.npoints = int(self.scalar_space.ndof)
@@ -374,7 +374,8 @@ class _QuadratureCoupling:
         test = fes.TestFunction()
         self.source_to_hdiv = ng.BilinearForm(
             trialspace=self.source_space, testspace=fes)
-        self.source_to_hdiv += ng.InnerProduct(trial, test) * self.measure
+        self.source_to_hdiv += _rule_integrator(
+            ng.InnerProduct(trial, test), self.scalar_space)
         self.source_to_hdiv.Assemble()
 
         l2 = ng.L2(self.mesh, order=0)
@@ -382,7 +383,8 @@ class _QuadratureCoupling:
         self.to_element = []
         for component in range(3):
             form = ng.BilinearForm(trialspace=self.source_space, testspace=l2)
-            form += trial[component] * l2_test * self.measure
+            form += _rule_integrator(
+                trial[component] * l2_test, self.scalar_space)
             form.Assemble()
             self.to_element.append(form.mat)
 
