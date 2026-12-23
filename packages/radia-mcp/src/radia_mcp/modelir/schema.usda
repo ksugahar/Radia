@@ -257,6 +257,16 @@ class "PermanentMagnetAPI" (
     double3 magnet:directionCoefficients (
         customData = { string unit = "1" }
     )
+    token magnet:demagnetizationModel (
+        allowedTokens = ["recoil_from_lowest_point"]
+    )
+    rel magnet:demagnetizationCurve
+    token magnet:demagnetizationState (
+        allowedTokens = ["element", "integration_point"]
+    )
+    token magnet:demagnetizationField (
+        allowedTokens = ["along_magnetization", "magnitude"]
+    )
     double magnet:remanentFluxDensityNorm (
         customData = {
             string unit = "T"

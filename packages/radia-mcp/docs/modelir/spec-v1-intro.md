@@ -1232,6 +1232,32 @@ are positive and efficiency is in (0, 1]. Deposit thickness grows normal to
 the face at ds/dt = η k |J| / ρ_d. Geometry moves only when a displacement
 coupling specifies motion.
 
+A permanent magnet with magnet:demagnetizationModel = recoil_from_lowest_point
+tracks the lowest demagnetizing field Hm at the location selected by
+magnet:demagnetizationState, element or integration_point. The choice
+magnet:demagnetizationField = along_magnetization compares H along the
+magnetization direction with Hm. The magnitude choice compares the
+negative magnitude of H with Hm. The reader initializes Hm at zero,
+updates it only at accepted steps and retains it throughout the study.
+
+The relation magnet:demagnetizationCurve targets a linear property
+table of B in tesla versus H in amperes per metre. Its H rows strictly
+increase, its B rows are nondecreasing, and the row at H = 0 has positive
+B. The curve supplies the undamaged remanence and requires positive
+magnet:recoilRelativePermeability. The magnet omits
+magnet:remanentFluxDensityNorm when the curve is supplied. A reader
+refuses a missing curve, missing state or field choice, or a
+demagnetizing field below the first row.
+
+The longitudinal B is B_curve(Hm) + μ0 μ_rec (H_along − Hm). In the
+along_magnetization mode a new minimum is on the curve. Positive H
+in an undamaged magnet follows the recoil line from (0, B(0)).
+The transverse response follows the reversible magnet law. The
+demagnetization ratio is one minus the recoil line's zero-field
+intercept divided by the curve's B(0). A curve flatter than the
+recoil line can give a negative ratio, which is reported directly.
+A magnet without the model word uses the reversible law.
+
 ## Staged body loads
 
 On structural fields, `frame:stageActivation` stages an authored acceleration

@@ -80,6 +80,10 @@ PermanentMagnetAPI.magnet:directionLaw
 PermanentMagnetAPI.magnet:directionAxisOrigin
 PermanentMagnetAPI.magnet:directionAxis
 PermanentMagnetAPI.magnet:directionCoefficients
+PermanentMagnetAPI.magnet:demagnetizationModel
+PermanentMagnetAPI.magnet:demagnetizationCurve
+PermanentMagnetAPI.magnet:demagnetizationState
+PermanentMagnetAPI.magnet:demagnetizationField
 PermanentMagnetAPI.magnet:remanentFluxDensityNorm
 PermanentMagnetAPI.magnet:recoilRelativePermeability
 DielectricAPI.dielectric:lossTangent

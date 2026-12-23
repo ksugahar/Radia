@@ -79,6 +79,11 @@ def material_completeness(stage):
             return any(has(stage.GetPrimAtPath(path), "bh:fieldStrengths", "bh:fluxDensities")
                        for path in targets(material, "magnetic:bhCurve"))
         if quantity == "permanentMagnet":
+            from .demagnetization import MODEL, validate_demagnetization
+            from .usd_io import _stage_version
+
+            if value(material, MODEL) is not None and (_stage_version(stage, optional=True) or (1, 1, 0)) >= (1, 1, 0):
+                return validate_demagnetization(stage, material)
             return has(material, "magnet:remanentFluxDensityNorm", "magnet:recoilRelativePermeability")
         if quantity == "piezoelectricStressCharge":
             return bool(material and material.HasAPI("PiezoelectricAPI")

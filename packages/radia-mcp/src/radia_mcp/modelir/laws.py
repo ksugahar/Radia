@@ -276,6 +276,7 @@ def validate_spatial_material_axes(stage):
 
 def validate_interpolation_and_magnets(stage):
     """Validate control-point rows, side extrapolation and cylindrical magnet metadata."""
+    from .demagnetization import MODEL, validate_demagnetization
     from .pole_laws import validate_pole_words
     from .usd_io import _stage_version
 
@@ -312,8 +313,11 @@ def validate_interpolation_and_magnets(stage):
                     _fail(prim, name, "requires a finite unit vector" if unit else "requires a finite point")
             elif value is not None:
                 _fail(prim, name, "incompatible with the authored magnet direction law")
+        if supports_poles:
+            validate_demagnetization(stage, prim)
         if law in axis_laws:
-            _attribute_number(prim, "magnet:remanentFluxDensityNorm", nonnegative=True)
+            if not supports_poles or _value(prim, MODEL) is None:
+                _attribute_number(prim, "magnet:remanentFluxDensityNorm", nonnegative=True)
             if prim.HasAPI("CoordinateSystemAPI"):
                 _fail(prim, "magnet:directionLaw", "cannot use a material coordinate system")
             cylindrical.add(prim.GetPath())
