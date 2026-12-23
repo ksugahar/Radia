@@ -133,6 +133,10 @@ FieldAPI.field:surfaceTension
 FieldAPI.field:flowRegime
 FieldAPI.field:turbulenceModel
 FieldAPI.field:wallTreatment
+FieldAPI.field:wallBlending
+FieldAPI.field:wallBlendingExponent
+FieldAPI.field:thermalWallTreatment
+FieldAPI.field:thermalWallBlending
 FieldAPI.field:wallLogConstant
 FieldAPI.field:wallKarmanConstant
 FieldAPI.field:formulation

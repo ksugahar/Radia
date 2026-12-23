@@ -1,7 +1,7 @@
 """Flow and scalar law validation and reference calculations."""
 
 from itertools import pairwise
-from math import exp, expm1, hypot, isfinite, log, pi
+from math import exp, expm1, hypot, isfinite, log, pi, sqrt
 
 from .laws import _fail, _attribute_number, _model_space, _prim, _require_fields, _targets, _token, _value, _vector
 
@@ -367,16 +367,102 @@ def _validate_phases(stage, prim):
                 _fail(prim, "boundary:contactAngle", "requires positive surface tension")
 
 
-def wall_function_u_plus(y_plus, log_constant, karman_constant):
+def wall_function_u_plus(y_plus, log_constant, karman_constant, *, blending_exponent=None):
     """Evaluate the viscous or logarithmic branch at a first-layer point."""
     if (not all(map(isfinite, (y_plus, log_constant, karman_constant)))
             or y_plus < 0 or min(log_constant, karman_constant) <= 0):
         raise ValueError("requires nonnegative y+ and positive finite wall constants")
+    if blending_exponent is not None:
+        if not isfinite(blending_exponent) or blending_exponent <= 0 or log_constant <= 1:
+            raise ValueError("power mean requires a positive finite exponent and wall log constant > 1")
+        if y_plus < 1:
+            return y_plus
+        log_velocity = (log(log_constant) + log(y_plus)) / karman_constant
+        lower, upper = sorted((y_plus, log_velocity))
+        return lower * (1 + (lower / upper)**blending_exponent)**(-1 / blending_exponent)
     if y_plus <= 5:
         return y_plus
     if y_plus >= 30:
         return (log(log_constant) + log(y_plus)) / karman_constant
     raise ValueError("wall function is undefined between y+ of 5 and 30")
+
+
+def jayatilleke_shift(prandtl, turbulent_prandtl):
+    """Return the additive thermal logarithmic-law shift."""
+    if not all(isfinite(value) and value > 0 for value in (prandtl, turbulent_prandtl)):
+        raise ValueError("requires positive finite Prandtl numbers")
+    ratio = prandtl / turbulent_prandtl
+    return 9.24 * (ratio**.75 - 1) * (1 + .28 * exp(-.007 * ratio))
+
+
+def thermal_wall_t_plus(y_plus, prandtl, turbulent_prandtl, log_constant, karman_constant, *, blending=None):
+    """Return T+ for the thermal wall treatment at the first interior point."""
+    shift = jayatilleke_shift(prandtl, turbulent_prandtl)
+    if (not isfinite(y_plus) or y_plus < 0
+            or not all(isfinite(value) and value > 0 for value in (log_constant, karman_constant))):
+        raise ValueError("requires nonnegative y+ and positive finite wall constants")
+    if blending not in (None, "kader"):
+        raise ValueError("unsupported thermal wall blend")
+    if y_plus == 0:
+        return 0
+    viscous = prandtl * y_plus
+    blend_parameter = .01 * viscous**4 / (1 + 5 * prandtl**3 * y_plus)
+    viscous_weight = exp(-blend_parameter)
+    log_weight = exp(-1 / blend_parameter) if blend_parameter else 0
+    if blending is None and viscous_weight > .99:
+        return viscous
+    logarithmic = turbulent_prandtl * ((log(log_constant) + log(y_plus)) / karman_constant + shift)
+    if blending == "kader":
+        return viscous_weight * viscous + log_weight * logarithmic
+    if log_weight > .99:
+        return logarithmic
+    raise ValueError("thermal wall transition requires a blending rule")
+
+
+def thermal_wall_heat_flux(wall_temperature, first_temperature, distance, kinetic_energy, density,
+                           heat_capacity, viscosity, prandtl, turbulent_prandtl, log_constant,
+                           karman_constant, *, blending=None):
+    """Return wall-to-fluid heat flux using the first-point turbulent kinetic energy."""
+    if not all(isfinite(value) and value > 0 for value in
+               (distance, density, heat_capacity, viscosity, prandtl)):
+        raise ValueError("requires positive finite distance and fluid properties")
+    if not isfinite(kinetic_energy) or kinetic_energy < 0:
+        raise ValueError("requires nonnegative finite turbulent kinetic energy")
+    temperature_difference = wall_temperature - first_temperature
+    if kinetic_energy == 0:
+        return density * heat_capacity * (viscosity / prandtl) * temperature_difference / distance
+    friction_velocity = .09**.25 * sqrt(kinetic_energy)
+    y_plus = distance * friction_velocity / viscosity
+    t_plus = thermal_wall_t_plus(y_plus, prandtl, turbulent_prandtl, log_constant, karman_constant,
+                                 blending=blending)
+    if t_plus <= 0:
+        raise ValueError("requires positive T+ at the first interior point")
+    return density * heat_capacity * friction_velocity * temperature_difference / t_plus
+
+
+def _validate_wall_blending(stage, prim):
+    blend, exponent = "field:wallBlending", "field:wallBlendingExponent"
+    if _value(prim, blend) is not None:
+        if (_value(prim, "field:wallTreatment") != "two_layer_wolfshtein_wall_function"
+                or _value(prim, "field:formulation") not in _FLUID):
+            _fail(prim, blend, "requires a two_layer_wolfshtein_wall_function fluid field")
+        _token(prim, blend, ("power_mean",))
+        _attribute_number(prim, exponent, positive=True)
+    elif _value(prim, exponent) is not None:
+        _fail(prim, exponent, "requires field:wallBlending")
+
+    treatment, blend = "field:thermalWallTreatment", "field:thermalWallBlending"
+    if _value(prim, treatment) is not None:
+        if _value(prim, "field:formulation") not in _THERMAL:
+            _fail(prim, treatment, "requires a thermal field")
+        _token(prim, treatment, ("jayatilleke_wall_function",))
+        _require_fields(stage, prim, "field:advectingField", _FLUID)
+        if len(_targets(prim, "field:advectingField")) != 1:
+            _fail(prim, "field:advectingField", "requires exactly one fluid field")
+    if _value(prim, blend) is not None:
+        if _value(prim, treatment) is None:
+            _fail(prim, blend, "requires field:thermalWallTreatment")
+        _token(prim, blend, ("kader",))
 
 
 def _validate_wall_constants(prim):
@@ -398,6 +484,7 @@ def validate_flow_laws(stage):
     for prim in prims:
         if version is None or version >= (1, 1, 0):
             _validate_wall_constants(prim)
+            _validate_wall_blending(stage, prim)
             _validate_outlet(stage, prim)
             _validate_inflow_state(stage, prim)
             _validate_phases(stage, prim)

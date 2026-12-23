@@ -391,6 +391,10 @@ class "FieldAPI"
     token field:wallTreatment (
         allowedTokens = ["two_layer_wolfshtein_wall_function"]
     )
+    token field:wallBlending (allowedTokens = ["power_mean"])
+    double field:wallBlendingExponent
+    token field:thermalWallTreatment (allowedTokens = ["jayatilleke_wall_function"])
+    token field:thermalWallBlending (allowedTokens = ["kader"])
     double field:wallLogConstant
     double field:wallKarmanConstant
     token field:formulation

@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define power-mean velocity wall blending and thermal wall functions with optional Kader blending.
+
 - Define potential-flow initial velocity for incompressible single-phase flow.
 
 - Define temperature-stage ramps and geometry tolerances for second-order asymptotic boundaries.

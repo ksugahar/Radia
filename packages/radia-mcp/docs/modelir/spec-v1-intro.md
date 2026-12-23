@@ -303,6 +303,8 @@ field. The receiving study must list its solved fields and exclude the
 frozen field. It may solve passive scalar fields, thermal fields, or both,
 linked to the fluid field through `field:advectingField`. For turbulent flow
 the import holds eddy viscosity from the same solution with the velocity.
+When the source solution includes turbulent kinetic energy, the import
+also holds that solution's turbulent kinetic energy.
 No pressure partner is required. The same receiving study and field cannot
 also import a velocity initial value. An authored initial condition for the
 flow can coexist with the frozen import.
@@ -536,6 +538,43 @@ centre is unspecified.
 Author positive dimensionless field:wallLogConstant ($E$) and
 field:wallKarmanConstant ($\kappa$) only with this treatment. A reader
 refuses to solve if either constant is missing.
+
+For the two_layer_wolfshtein_wall_function treatment, field:wallBlending
+may be power_mean with a positive field:wallBlendingExponent $n$.
+Use $u^+=y^+$ for $y^+<1$. At every $y^+\ge 1$ use
+$u^+ = [(y^+)^{-n}+(\ln(Ey^+)/\kappa)^{-n}]^{-1/n}$.
+A reader refuses $E\le 1$ for this blend. When the blending word is
+omitted, use the separate viscous and logarithmic branches defined above.
+
+### Thermal wall functions
+
+A thermal field with field:advectingField may declare
+field:thermalWallTreatment = jayatilleke_wall_function. At positive
+first-point distance $d_1$, use $u_* = 0.09^{1/4}\sqrt{k_1}$,
+$y^+ = u_*d_1/\nu$ and wall-to-fluid flux
+$q = \rho c u_* (T_w-T_1)/T^+$. Use $E$ and $\kappa$ from the
+advecting flow's wall constants. The velocity blend does not enter $T^+$.
+
+The viscous value is $T_v^+=Pr\,y^+$. The logarithmic value is
+$T_\ell^+=Pr_t[\ln(Ey^+)/\kappa+P]$, where
+$P=9.24[(Pr/Pr_t)^{3/4}-1][1+0.28\exp(-0.007 Pr/Pr_t)]$.
+A reader requires field:turbulentPrandtlNumber for $Pr_t$.
+Set $G=0.01(Pr\,y^+)^4/(1+5Pr^3y^+)$. With
+field:thermalWallBlending = kader, use
+$T^+=\exp(-G)T_v^++\exp(-1/G)T_\ell^+$ throughout, with $T^+=0$
+at the wall. Without a blend, use the viscous value when
+$\exp(-G)>0.99$ and the logarithmic value when $\exp(-1/G)>0.99$.
+A reader refuses intermediate points without a blend.
+In the viscous part the flux is $q=\rho c(\nu/Pr)(T_w-T_1)/d_1$.
+This expression also supplies the limit at $k_1=0$.
+
+The treatment uses turbulent kinetic energy $k_1$ from the advecting
+flow solved in the same study, or from the source solution of a
+frozen_field velocity import. A reader refuses laminar flow or a
+turbulence model without $k$.
+
+[Jayatilleke (1969), The Influence of Prandtl Number and Surface Roughness on the Resistance of the Laminar Sublayer to Momentum and Heat Transfer](https://cir.nii.ac.jp/crid/1573105975200800384).
+[Kader (1981), International Journal of Heat and Mass Transfer 24, 1541–1544](https://doi.org/10.1016/0017-9310(81)90220-9).
 
 A prescribed_normal_outlet_speed boundary requires positive
 boundary:outletNormalSpeed in m/s, outward and uniform over the support.
