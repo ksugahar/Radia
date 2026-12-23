@@ -27,17 +27,19 @@ OVERVIEW = r"""
 PROBLEM_7 = r"""
 # TEAM Problem 7 — 3-D Eddy Current in Aluminium Plate (★ lab A-Φ formulation test)
 
-## Geometry (Nakata/Takahashi/Yoshida, COMPUMAG 1988)
+## Geometry (https://www.compumag.org/wp/wp-content/uploads/2018/06/problem7.pdf)
 
-A thick aluminium plate with a rectangular hole, driven by a 50 Hz rectangular
-coil. Eddy currents form in the plate; measurements: Bz on two horizontal lines
-above the plate (A1-B1 at z=34mm, y=72/144mm) and Jy through the plate (A3/A4).
+A thick aluminium plate with a square hole, driven by a racetrack coil at 50 Hz
+and 200 Hz. Eddy currents form in the plate; measurements: Bz on two horizontal
+lines above the plate (A1-B1 at y=72mm, A2-B2 at y=144mm, both z=34mm) and Jy on
+its two surfaces (A3-B3, A4-B4 at y=72mm). `team_eddy_current` topic problem_07
+gives the full dimensions and a warning about the labels of the Jy tables.
 
 ```
 Plate : 294×294×19 mm, Al (σ=35.26 MS/m), hole 108×108 mm at offset (18,18) mm
-Coil  : rectangular, 100×100 mm cross-section (wall 25 mm), 100 mm height,
-        2742 turns, NI≈1000 A (coil centred at ~(394,100) mm in xy, z=49..149 mm)
-Freq  : 50 Hz  (skin depth δ = 1/√(π·f·σ·μ₀) ≈ 12 mm in Al — partially penetrating)
+Coil  : racetrack, 200×200 mm outside, 25 mm wide, 100 mm high, 2742 ampere-turns
+        (centred at (194,100) mm in xy, z=49..149 mm)
+Freq  : 50 Hz and 200 Hz; the recipe and values below are for 50 Hz  (skin depth δ = 1/√(π·f·σ·μ₀) ≈ 12 mm in Al — partially penetrating)
 ```
 
 ## Open boundary: Kelvin transform (inner + outer sphere, Periodic BC)
@@ -68,7 +70,7 @@ Inner coil square (projected): x ∈ [0.144, 0.244], y ∈ [0.050, 0.150]
   tau_coil = (projy-y, x-projx, 0) / |tau|   [unit winding tangent]
   pot_coil = (0, 0, sqrt((projy-y)²+(projx-x)²) - 0.050)
 
-Linear form (N=2742, L=0.100 m, dw=0.025 m):
+Linear form (N=2742 turns at 1 A, L=0.100 m, dw=0.025 m):
   lf += -N/L · tau_coil · v_A.Trace() · ds("coili", bonus_intorder=4)
   lf += N/(dw·L) · pot_coil · curl(v_A) · dx("coil", bonus_intorder=4)
 
@@ -91,12 +93,12 @@ GMRes params (validated): tol=1e-8, maxsteps=2000, restart=200.
 ## Reference values (TEAM-7 measured, Gauss, complex)
 
 Line A1-B1 (y=72mm, z=34mm, x=0,18,...,288 mm — 17 points):
-  Real: -4.9, -17.9, -22.1, -20.2, -15.7, +0.4, +43.6, +78.1, +71.6, +60.4,
-        +53.9, +52.6, +53.8, +56.9, +59.2, +52.8, +27.6  [Gauss]
-  Imag: -1.2, +2.5, +4.2, +4.0, +3.1, +2.3, +1.9, +5.0, +12.6, +14.2,
-        +13.0, +12.4, +12.1, +12.3, +12.7, +10.0, +2.3  [Gauss]
+  Real: -4.90, -17.88, -22.13, -20.19, -15.67, +0.36, +43.64, +78.11, +71.55, +60.44,
+        +53.91, +52.62, +53.81, +56.91, +59.24, +52.78, +27.61  [Gauss]
+  Imag: -1.16, +2.84, +4.15, +4.00, +3.07, +2.31, +1.89, +4.97, +12.61, +14.15,
+        +13.04, +12.40, +12.05, +12.27, +12.66, +9.96, +2.36  [Gauss]
 
-Line A2-B2 (y=144mm, z=34mm): peak real ≈ +60 G at x≈144mm.
+Line A2-B2 (y=144mm, z=34mm): peak real +61.84 G at x=144mm.
 
 NGSolve <-> reference sign convention:
   Bz_ref_real = -1e4 * B[2].real [T→G conversion + sign flip]

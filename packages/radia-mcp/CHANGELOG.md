@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Correct the TEAM Problem 7 description from its problem statement: plate, square hole, racetrack coil, 2742 ampere-turns, 50 and 200 Hz, measured flux density, and a warning about the surface labels of the eddy-current tables.
+
 - Recommend total potential in the iron with AMG-preconditioned CG for mixed total/reduced Omega, and correct where the reduced-potential cancellation error occurs: in high-permeability, weakly saturated iron.
 
 - ModelIR mesh-cell regions can combine selections from multiple mesh bindings, and planar and axisymmetric acoustic pressure can use edge supports.

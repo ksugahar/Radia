@@ -24,27 +24,43 @@ PROBLEM_07 = r"""
 
 ## Geometry
 
-A thick aluminum plate with an OFF-CENTER circular hole, excited by
-a sinusoidal coil current above the plate.
+A thick aluminum plate with an OFF-CENTER square hole, excited by
+a sinusoidal coil current above the plate. Origin: a plate corner, z = 0
+at the bottom of the plate.
 
 ```
-Plate: 280 x 140 x 19 mm, sigma = 35.5 MS/m (aluminum)
-Hole: r=18 mm, center off-axis by 40 mm
-Coil: 100 x 100 mm above plate, 2742 turns, 30 A * sin(2π * 50 Hz)
-Air gap: 12 mm above plate, 22 mm below
+Plate: 294 x 294 x 19 mm, sigma = 3.526e7 S/m (aluminum)
+Hole:  108 x 108 mm, through, x and y = 18..126 mm
+Coil:  racetrack, 200 x 200 mm outside, 150 x 150 mm inside (25 mm wide),
+       100 mm high; x = 94..294, y = 0..200, z = 49..149 mm;
+       corner radii 50 mm outside, 25 mm inside; 2742 ampere-turns
+Gap:   30 mm between plate top (z = 19 mm) and coil
+Freq:  50 Hz and 200 Hz (skin depth 12 mm and 6 mm)
 ```
+
+## Measured data
+
+- Bz [G] on y = 72 mm and y = 144 mm, both at z = 34 mm, x = 0..288 mm
+- Jy [1e6 A/m2] on y = 72 mm on the two plate surfaces, z = 19 and z = 0 mm
+- Each at omega t = 0 (coil current at its maximum) and 90 degrees
+
+★ Check the surface before comparing Jy: in the distributed PDF the table
+labelled z = 0 holds the LARGER values (200 Hz, x = 126 mm: 4.163 and -2.328,
+against 1.401 and -1.304 in the table labelled z = 19). The coil is above the
+plate and the skin depth at 200 Hz is a third of the thickness, so the larger
+current belongs to the top, z = 19: the two labels appear to be exchanged.
 
 ## What it tests
 
 - ★ 3D harmonic eddy current FEM/BEM
 - Complex geometry (off-center hole)
 - Skin depth resolution near hole edge
-- 50 Hz response (relevant to power frequency)
+- 50 Hz and 200 Hz response
 
 ## Reference solutions
 
-Multiple published curves of Eddy current density on plate top surface
-along measurement lines. Experimental measurements + numerical results
+Published curves of Bz above the plate and of the eddy current density on
+both plate surfaces along the measurement lines. Experimental measurements + numerical results
 from Compumag/Cefc proceedings.
 
 ## Lab usage
@@ -56,7 +72,7 @@ from Compumag/Cefc proceedings.
 
 ## Reference
 
-[LOCAL] `05_TEAM_benchmark/problem07/problem7_Asymmetrical Conductor with a Hole.pdf` (63 MB - huge file)
+https://www.compumag.org/wp/wp-content/uploads/2018/06/problem7.pdf (scanned pages, no text layer; the measured values are on the last two pages)
 
 ## Cross-references
 
