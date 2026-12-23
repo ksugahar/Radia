@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define temperature-stage ramps and geometry tolerances for second-order asymptotic boundaries.
+
 - Define multilinear kinematic hardening and hardening-table temperature extrapolation.
 
 - Scope boundary conditions per study and define piezoelectric eigenfrequency linearization about a stationary state.

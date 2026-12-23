@@ -220,16 +220,23 @@ faces. Choose one treatment for each outer boundary.
 
 Order 2 applies to three-dimensional magnetostatics. Use the same origin,
 single-field, default and support conventions, with one magnetostatic
-field. The support is a sphere of radius $R$ centred at
-boundary:asymptoticOrigin, with homogeneous nonmagnetic medium of
-reluctivity $\nu_0$ at the face. The reader checks the sphere with a
-relative tolerance of $10^{-3}$ for curved-mesh nodes.
+field and homogeneous nonmagnetic medium of reluctivity $\nu_0$ at the
+boundary. $R$ is the mean distance from boundary:asymptoticOrigin over
+the distinct corner nodes of the entire boundary. A reader refuses any
+corner node farther than $10^{-3}R$ from that sphere. Each other geometry
+node must lie within $10^{-3}R$ of the sphere or of its position on the
+straight-sided face, evaluated at the same reference-element node using
+the first-order face map through its corners. A reader refuses a node
+that meets neither tolerance. Straight-sided faces approximate the
+sphere with decreasing geometric error under refinement.
 
 The condition on $\mathbf n\times\nabla\times\mathbf A$ uses a surface
 curl operator defined by its weak form. Add
 $\frac{R}{2\mu_0}\int(\mathbf n\cdot\nabla\times\mathbf A)
 (\mathbf n\cdot\nabla\times\mathbf A')\,dS$ to the curl-curl form.
-This term is gauge invariant. For tangential multipole fields of degree
+The coefficient uses the one boundary-wide $R$. The normal and surface
+measure are those of the meshed face. This term is gauge invariant.
+For tangential multipole fields of degree
 $l$, the equation is $d(r A_t)/dr=-[l(l+1)/2] A_t$. The ratio of returned
 to outgoing magnetic scalar potential at the face is
 $\frac{l+1}{l}\frac{l(l+1)/2-l}{l+1+l(l+1)/2}$.
@@ -1179,8 +1186,12 @@ When the flag is false, thermal strain receives a temperature only from
 an authored temperature field coupling or imported temperature load.
 Omitting the flag leaves the uniform temperature treatment unstated. A
 reader refuses an authored study:mechanicalTemperature without the flag.
-With study:loadSequence set to temperature_stages, the stage temperatures
-apply as defined by the load sequence.
+With study:loadSequence set to temperature_stages, each value in
+study:loadStepTemperatures is the uniform temperature at the end of its
+stage. Temperature varies linearly over the subdivisions or elapsed
+time from the previous stage's end temperature. The first stage starts
+at study:stressFreeTemperature. A reader refuses the sequence if that
+temperature is absent.
 
 These properties select temperatures for thermal strain. The format has
 no property for selecting a fixed evaluation temperature for
