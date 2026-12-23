@@ -34,7 +34,7 @@ def payload(delta=1e-5):
         return {
             "bonus": bonus,
             "order": 2,
-            "source_hodge": {"bonus_intorder": bonus, "relative_harmonic_norm": 0.0025},
+            "source_hodge": {"bonus_intorder": bonus, "relative_tangential_residual": 0.0025},
             "linear_residual": {"free_dofs": {"relative": 1e-12}},
             "block_action_residual": {"blocks": {
                 name: {"action_relative": 1e-12}
@@ -105,10 +105,10 @@ def test_missing_block_diagnostics_are_rejected(level):
 
 
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), -1.0])
-def test_invalid_harmonic_norm_is_rejected(value):
+def test_invalid_source_projection_residual_is_rejected(value):
     data = payload()
-    data["rows"][0]["source_hodge"]["relative_harmonic_norm"] = value
-    with pytest.raises(ValueError, match="harmonic"):
+    data["rows"][0]["source_hodge"]["relative_tangential_residual"] = value
+    with pytest.raises(ValueError, match="source projection"):
         MODULE.assess(data)
 
 

@@ -1,5 +1,9 @@
 # C-type source-load quadrature and response order (2026-09-27)
 
+These scripts use the iron volume source load, which Radia removed after 5.7.0;
+run them with Radia 5.7.0 or earlier. That load leaves a cancellation error in
+the iron field that the gap values below do not show.
+
 Diagnostic evidence, not three-engine acceptance. Linear C-type model,
 `mu_r = 1000`, coarse Cubit Kelvin mesh (`mesh_result_sha256` in every JSON;
 24,134 elements), Radia 5.0.1 release tree, NGSolve 6.2.2606, development host,

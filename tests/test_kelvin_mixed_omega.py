@@ -37,10 +37,6 @@ def test_reduced_normal_boundary_is_not_total_normal_boundary():
         with pytest.raises(ValueError,match='exterior'):
             SolveMagnetostaticMixedTotalReducedOmegaKelvin(
                 mesh,source,-ng.z,1.,(0,0,0),reduced_zero_normal_boundary='interface',**kwargs)
-        with pytest.raises(ValueError,match='cannot carry'):
-            SolveMagnetostaticMixedTotalReducedOmegaKelvin(
-                mesh,source,-ng.z,1.,(0,0,0),total_source_h=source,
-                current_free_total_source_boxes=[[[2.,2.,2.],[3.,3.,3.]]],**kwargs)
     assert correction['current_free_total_certificate']['passed']
     for point in ((.1,.1,.1),(.6,.1,.1)):
         assert np.linalg.norm(np.asarray(correction['H_cf'](mesh(*point)))-[0,0,1])<1e-10
@@ -369,83 +365,6 @@ def test_global_physical_source_potential_rejects_current_linked_field():
         )
 
 
-@pytest.mark.parametrize("bonus", [0, 6])
-def test_total_hodge_projection_retains_a_linked_harmonic_source(bonus):
-    """A linked curl-free field is split, not rejected or scalarized away."""
-    from netgen.occ import Box, Glue, OCCGeometry, Pnt
-    import ngsolve as ng
-    from radia.kelvin_solver import ProjectSourceTotalHodge
-
-    bars = [
-        Box(Pnt(-0.5, -1.0, 0.4), Pnt(0.5, 1.0, 1.0)),
-        Box(Pnt(-0.5, -1.0, -1.0), Pnt(0.5, 1.0, -0.4)),
-        Box(Pnt(-0.5, -1.0, -0.4), Pnt(0.5, -0.4, 0.4)),
-        Box(Pnt(-0.5, 0.4, -0.4), Pnt(0.5, 1.0, 0.4)),
-    ]
-    for bar in bars:
-        bar.mat("total")
-    mesh = ng.Mesh(OCCGeometry(Glue(bars)).GenerateMesh(maxh=0.35))
-    radius2 = ng.y * ng.y + ng.z * ng.z
-    linked_h = ng.CoefficientFunction((0.0, -ng.z / radius2, ng.y / radius2))
-
-    with ng.TaskManager():
-        source = ProjectSourceTotalHodge(
-            mesh, linked_h, ("total",), order=2, bonus_intorder=bonus)
-        test = source["fes"].TestFunction()
-        measure = ng.dx(definedon=mesh.Materials("total"), bonus_intorder=bonus)
-        orthogonality = ng.LinearForm(source["fes"])
-        orthogonality += (ng.InnerProduct(source["harmonic_field"], ng.grad(test))
-                          + 1e-12 * source["potential"] * test) * measure
-        orthogonality.Assemble()
-        load = ng.LinearForm(source["fes"])
-        load += ng.InnerProduct(linked_h, ng.grad(test)) * measure
-        load.Assemble()
-        assert ng.Norm(orthogonality.vec) / ng.Norm(load.vec) < 1e-10
-
-    assert source["bonus_intorder"] == bonus
-    assert source["relative_harmonic_norm"] > 0.5
-    reconstructed = -ng.grad(source["potential"]) + source["harmonic_field"]
-    error = ng.sqrt(ng.Integrate(
-        ng.InnerProduct(reconstructed - linked_h, reconstructed - linked_h),
-        mesh,
-    ))
-    assert float(error) < 1.0e-12
-
-
-def test_mixed_omega_accepts_the_total_hodge_source_components():
-    """The Hodge scalar and harmonic terms both enter the total region."""
-    import ngsolve as ng
-    from radia.kelvin_solver import (
-        ProjectSourceTotalHodge,
-        SolveMagnetostaticMixedTotalReducedOmegaKelvin,
-    )
-
-    mesh = _add_symmetry_point_gauges(_two_region_mesh(maxh=0.55), (0.0,))
-    source_h = ng.CoefficientFunction((-1.0, 0.0, 0.0))
-    with ng.TaskManager():
-        source = ProjectSourceTotalHodge(
-            mesh, source_h, ("total",), order=1)
-        result = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
-            mesh,
-            source_h,
-            source["potential"],
-            1.0,
-            (3.0, 0.0, 0.0),
-            mu_r_by_material={"reduced": 1.0, "total": 2.0},
-            reduced_materials=("reduced",),
-            total_materials=("total",),
-            interface_boundary="source_total_interface",
-            order=1,
-            dirichlet_bbbnd="GND",
-            total_source_h=source["harmonic_field"],
-            total_source_materials=("total",),
-        )
-
-    value = np.asarray(result["H_cf"](mesh(0.5, 0.1, 0.1)), dtype=float)
-    assert np.isfinite(value).all()
-    assert result["total_source_materials"] == ("total",)
-
-
 def test_mixed_omega_accepts_preassembled_reduced_source_load():
     """Replacing only the reduced volume load preserves the full system."""
     import ngsolve as ng
@@ -720,7 +639,7 @@ def test_ngsolve_bh_coefficient_function_matches_scalar_pchip_and_vacuum_tail():
         {"physical_materials": ("total",)},
         id="project_source_physical_potential-kwargs1",
     ),
-    ("ProjectSourceTotalHodge", {"total_source_materials": ("total",)}),
+    ("ProjectSourceTotalHodge", {"total_source_materials": ("total",), "tangential_tolerance": 0.05}),
 ])
 def test_source_projections_reject_retired_direct_backend_before_mesh_access(name, kwargs):
     import radia.kelvin_solver as kelvin
@@ -730,10 +649,16 @@ def test_source_projections_reject_retired_direct_backend_before_mesh_access(nam
 
 def test_source_projection_diagnostics_survive_many_threads():
     """Exercise the fixed heap share without changing the suite's thread count."""
+    import os
     import subprocess
     import sys
     from pathlib import Path
+    import radia
 
+    # The child must import the Radia under test, not another installed one.
+    source_root = str(Path(radia.__file__).resolve().parents[1])
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(
+        filter(None, (source_root, os.environ.get("PYTHONPATH"))))}
     # NGSolve has no public getter for the caller's configured thread count.
     # Keep the stress setting in a child instead of guessing how to restore it.
     script = r"""
@@ -746,21 +671,23 @@ ng.SetNumThreads(1)
 # still exercises 76 threads and the same high-order integral; Integrate's
 # fixed per-thread diagnostic heap is unaffected by SetHeapSize.
 ng.SetHeapSize(10_000_000)
-case = runpy.run_path(sys.argv[1])["_picard_case"]
-mesh, source, _, _ = case(maxh=0.35)
+case = runpy.run_path(sys.argv[1])
+mesh, source = case["_mesh"](0.35), case["_divergence_free_source"]()
 values = []
 for threads in (1, 76):
     ng.SetNumThreads(threads)
     with ng.TaskManager():
-        result = ProjectSourceTotalHodge(mesh, source, ("total",), order=2, bonus_intorder=12)
+        result = ProjectSourceTotalHodge(mesh, source, ("total",), order=2, bonus_intorder=12,
+                                         tangential_tolerance=0.9)
         assert result["inverse"] == "sparsecholesky"
         assert result["linear_true_relative_residual"] < 1e-8
-    values.append(result["relative_harmonic_norm"])
+    values.append(result["relative_tangential_residual"])
 np.testing.assert_allclose(values[0], values[1], rtol=1e-10, atol=0.)
 """
     result = subprocess.run(
-        [sys.executable, "-c", script, str(Path(__file__).resolve())],
-        capture_output=True, text=True, timeout=120, check=False)
+        [sys.executable, "-c", script,
+         str(Path(__file__).resolve().with_name("test_mixed_omega_source_load.py"))],
+        capture_output=True, text=True, timeout=120, check=False, env=env)
     assert result.returncode == 0, result.stdout + result.stderr
 
 

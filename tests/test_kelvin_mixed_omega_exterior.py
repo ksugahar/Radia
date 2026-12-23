@@ -122,7 +122,7 @@ def _solve(mesh, coil, mu_r_iron=1.0, kelvin_scale=1.0,
             kelvin_source_h=(
                 radia.KelvinRadiaFieldStrength(coil, OFFSET, RADIUS, (0.0, 0.0, 0.0))
                 if exact_exterior_source else None),
-            total_source_h=None, total_source_materials=(), return_system=return_system)
+            return_system=return_system)
     return result
 
 

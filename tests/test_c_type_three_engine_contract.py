@@ -80,7 +80,7 @@ def test_three_engine_runner_has_shared_physics_contract():
     assert 'reduced_total_interface="iron_air_interface"' in runner
     assert "source_trace_tolerance=source_trace_tolerance" in runner
     assert "source_trace" in runner
-    assert "iron volume Hodge split retains" in runner
+    assert "a coil that links the iron raises" in runner
     electromagnet = (ROOT / "src" / "radia" / "static_electromagnet.py").read_text(encoding="utf-8")
     assert 'int(order) if source_potential_contract == "total_hodge"' in electromagnet
     assert "else max(2, int(order))" in electromagnet

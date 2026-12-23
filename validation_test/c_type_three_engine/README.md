@@ -327,8 +327,9 @@ that folder.
 
 The high-level mixed-Omega API and this validation driver's `source_load`
 default to `auto` for newly executed calls. The ESRF coil-yoke wrapper also
-defaults `--mixed-source-load` to `auto`. Select `volume` or `surface_flux`
-explicitly to compare those routes. The result records the requested and
+defaults `--mixed-source-load` to `auto`. Since the
+release after 5.7.0 the setting selects the air load only: the iron always uses
+total Omega. The result records the requested and
 selected load in `source_trace.load_selection`; the checkpoint contract
 records the requested setting. Stored
 results preserve their original load, wheel/source identity and convergence

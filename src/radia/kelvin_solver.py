@@ -24,7 +24,6 @@ two-sphere Kelvin geometry built via
 from __future__ import annotations
 
 from radia._residual_gate import RELATIVE_LIMIT
-import functools
 import math
 import time
 from collections.abc import Mapping
@@ -408,22 +407,21 @@ SOURCE_LOADS = ("volume", "surface_flux")
 
 
 class SurfaceFluxGateFailed(RuntimeError):
-    """The surface-flux source load does not represent this source.
+    """Total Omega cannot represent this coil field in the iron.
 
-    Raised when the boundary tangential residual of the surface-flux Hodge
-    projection exceeds its tolerance: the source is not exact on the total
-    region (for example, current linking the iron), so only the volume load,
-    which keeps the harmonic remainder, is valid.
+    Raised when the boundary tangential residual of the source projection
+    exceeds its tolerance: the coil links the iron, or the iron surface mesh
+    is too coarse for the coil field.
     """
 
     def __init__(self, relative_residual, tolerance):
         self.relative_residual = float(relative_residual)
         self.tolerance = float(tolerance)
         super().__init__(
-            "surface_flux Hodge projection: boundary tangential residual "
-            f"{self.relative_residual:.3e} exceeds {self.tolerance:.3e}; the "
-            "source is not exact on this total region (linked current?). Use "
-            "source_load='volume', which retains the harmonic remainder")
+            f"boundary tangential residual {self.relative_residual:.3e} of the coil field on the "
+            f"iron exceeds {self.tolerance:.3e}. If the coil links the iron, total Omega has no "
+            "single-valued potential there: use a vector potential formulation. Otherwise refine "
+            "the iron surface mesh near the coil")
 
 
 class SurfaceFluxCompatibilityFailed(RuntimeError):
@@ -466,17 +464,6 @@ def _memoized_source(field):
         setter(False)
         if not had_cache:
             field.ClearCache()
-
-
-def _memoize_linked_source(function):
-    """Memoise ``H_s`` for a nonlinear mixed Omega solve that keeps a volume
-    ``total_source_h`` (the only case that re-evaluates the coil per step)."""
-    @functools.wraps(function)
-    def wrapper(mesh, H_s, *args, **kwargs):
-        target = H_s if kwargs.get("total_source_h") is not None else None
-        with _memoized_source(target):
-            return function(mesh, H_s, *args, **kwargs)
-    return wrapper
 
 
 def _check_source_load(name, value):
@@ -829,18 +816,13 @@ def _balance_surface_source_load(mesh, fes, load, test, signs, component_dofs,
 
 def ProjectSourceTotalHodge(
         mesh, H_s, total_source_materials, *, order=2, inverse="sparsecholesky",
-        gauge_vertices=None, bonus_intorder=4, source_load="volume",
-        tangential_tolerance=None, linear_solver="direct"):
-    """Split a linked source inside total-potential materials.
+        gauge_vertices=None, bonus_intorder=4,
+        tangential_tolerance, linear_solver="direct"):
+    """Potential ``Phi_s`` of the coil field ``H_s = -grad(Phi_s)`` in the iron.
 
-    On a multiply connected iron body a curl-free coil field need not be the
-    gradient of one single-valued scalar.  This volume projection computes
-
-    ``H_s = -grad(Phi_s) + H_harmonic``.
-
-    ``Phi_s`` supplies the reduced/total interface jump and ``H_harmonic``
-    carries the non-exact cohomology class in the total region.  The caller
-    owns the surrounding :class:`ngsolve.TaskManager` region.
+    ``Phi_s`` supplies the reduced/total interface jump of a total-Omega iron
+    region.  The caller owns the surrounding :class:`ngsolve.TaskManager`
+    region.
     The constant gauge is fixed by setting one actual mesh vertex to zero
     per connected projection component, without a mass penalty. Optional
     ``gauge_vertices`` selects zero-based mesh vertex numbers, exactly one
@@ -850,14 +832,12 @@ def ProjectSourceTotalHodge(
     bonuses does not establish source quadrature convergence or orthogonality
     against a different test space.
 
-    ``source_load="surface_flux"`` assembles the same right-hand side from
-    the source normal flux on the enclosing boundary (``div H_s = 0``), so the
-    source is evaluated on faces only.  That load determines the exact part
-    alone: a harmonic (linked-current) remainder is not represented by
-    boundary normal data.  It therefore requires ``tangential_tolerance`` and
-    fails when the boundary tangential residual
-    ``|n x (H_s + grad Phi_s)| / |n x H_s|`` exceeds it, which is what a
-    linked source produces.  The volume norms are not evaluated in this mode.
+    The right-hand side is the source normal flux on the enclosing boundary
+    (``div H_s = 0``), so the source is evaluated on faces only.  A coil that
+    links a multiply connected iron body has no single-valued ``Phi_s``.  The
+    boundary tangential residual ``|n x (H_s + grad Phi_s)| / |n x H_s|`` then
+    stays large, and above ``tangential_tolerance`` the projection raises
+    :class:`SurfaceFluxGateFailed`.
     The existing mean-flux removal is enforced on each connected component
     of the assembled H1 load, using its boundary functional and constant test
     vector. Its pre/post compatibility and removed boundary mean are returned
@@ -875,13 +855,11 @@ def ProjectSourceTotalHodge(
     if inverse != "sparsecholesky":
         raise ValueError("source projection requires inverse='sparsecholesky'")
     _check_linear_solver(linear_solver)
-    _check_source_load("source_load", source_load)
-    if source_load == "surface_flux" and (
-            tangential_tolerance is None or not math.isfinite(float(tangential_tolerance))
+    if (tangential_tolerance is None or not math.isfinite(float(tangential_tolerance))
             or float(tangential_tolerance) <= 0.0):
         raise ValueError(
-            "surface_flux Hodge projection needs a positive tangential_tolerance; "
-            "without it a linked-source harmonic remainder would be dropped silently")
+            "the source projection needs a positive tangential_tolerance: "
+            "it detects a coil that links the iron")
     names = tuple(str(name) for name in total_source_materials)
     if not names or len(names) != len(set(names)) or any(not name for name in names):
         raise ValueError(
@@ -907,28 +885,24 @@ def ProjectSourceTotalHodge(
     a_bf = BilinearForm(fes, symmetric=True)
     a_bf += InnerProduct(grad(potential), grad(test)) * d_total
     f_lf = LinearForm(fes)
-    if source_load == "volume":
-        f_lf += -InnerProduct(H_s, grad(test)) * d_total
-    else:
-        from ngsolve import specialcf
-        signs = MaterialSetBoundarySigns(mesh, names)
-        normal_flux = mesh.BoundaryCF(dict(signs), default=0.0) * InnerProduct(
-            H_s, specialcf.normal(mesh.dim))
-        f_lf += -normal_flux * test.Trace() * ds(
-            definedon=mesh.Boundaries("|".join(sorted(signs))),
-            bonus_intorder=int(bonus_intorder))
+    from ngsolve import specialcf
+    signs = MaterialSetBoundarySigns(mesh, names)
+    normal = specialcf.normal(mesh.dim)
+    normal_flux = mesh.BoundaryCF(dict(signs), default=0.0) * InnerProduct(H_s, normal)
+    d_boundary = ds(definedon=mesh.Boundaries("|".join(sorted(signs))),
+                    bonus_intorder=int(bonus_intorder))
+    f_lf += -normal_flux * test.Trace() * d_boundary
     a_bf.Assemble()
     f_lf.Assemble()
-    if source_load == "surface_flux":
-        component_balance = _balance_surface_source_load(
-            mesh, fes, f_lf, test, signs, component_dofs, bonus_intorder, H_s)
-        flux_balance = {
-            "component_compatibility": component_balance,
-            "net_outward_flux": -sum(c["assembled_net_load_before"] for c in component_balance),
-            "relative_flux_imbalance": max(c["raw_relative_flux_imbalance"] for c in component_balance),
-            "mean_outward_flux": -sum(c["assembled_net_load_before"] for c in component_balance)
-                / sum(c["boundary_area"] for c in component_balance),
-        }
+    component_balance = _balance_surface_source_load(
+        mesh, fes, f_lf, test, signs, component_dofs, bonus_intorder, H_s)
+    flux_balance = {
+        "component_compatibility": component_balance,
+        "net_outward_flux": -sum(c["assembled_net_load_before"] for c in component_balance),
+        "relative_flux_imbalance": max(c["raw_relative_flux_imbalance"] for c in component_balance),
+        "mean_outward_flux": -sum(c["assembled_net_load_before"] for c in component_balance)
+            / sum(c["boundary_area"] for c in component_balance),
+    }
     potential_gf = GridFunction(fes, name="total_source_potential")
     linear_iterations = None
     if linear_solver == "cg":
@@ -946,48 +920,16 @@ def ProjectSourceTotalHodge(
             / max(np.linalg.norm(f_lf.vec.FV().NumPy()), 1e-300)),
     }
 
-    harmonic_field = H_s + grad(potential_gf)
-    if source_load == "surface_flux":
-        from ngsolve import specialcf
-
-        normal = specialcf.normal(mesh.dim)
-        d_boundary = ds(definedon=mesh.Boundaries("|".join(sorted(signs))),
-                        bonus_intorder=int(bonus_intorder))
-        source_t = H_s - InnerProduct(H_s, normal) * normal
-        residual_t = source_t + grad(potential_gf).Trace()
-        residual_t = residual_t - InnerProduct(residual_t, normal) * normal
-        residual_norm = float(math.sqrt(_measure_integral(
-            mesh, InnerProduct(residual_t, residual_t), d_boundary, boundary=True)))
-        source_t_norm = float(math.sqrt(_measure_integral(
-            mesh, InnerProduct(source_t, source_t), d_boundary, boundary=True)))
-        relative_t = residual_norm / max(source_t_norm, 1.0e-300)
-        if relative_t > float(tangential_tolerance):
-            raise SurfaceFluxGateFailed(relative_t, float(tangential_tolerance))
-        return {
-            "potential": potential_gf,
-            "gauge": gauge_diagnostics,
-            "free_dofs": free_dofs,
-            "linear_true_relative_residual": linear_residual,
-            "inverse": "sparsecholesky",
-            "linear_solver": linear_solver,
-            "linear_iterations": linear_iterations,
-            "harmonic_field": harmonic_field,
-            "fes": fes,
-            "relative_harmonic_norm": None,
-            "harmonic_norm": None,
-            "source_norm": None,
-            "relative_tangential_residual": relative_t,
-            "tangential_tolerance": float(tangential_tolerance),
-            "boundary_signs": dict(signs),
-            "flux_balance": flux_balance,
-            "total_source_materials": names,
-            "bonus_intorder": int(bonus_intorder),
-            "source_load": source_load,
-        }
-    harmonic_norm = float(math.sqrt(_measure_integral(
-        mesh, InnerProduct(harmonic_field, harmonic_field), d_total, boundary=False)))
-    source_norm = float(math.sqrt(_measure_integral(
-        mesh, InnerProduct(H_s, H_s), d_total, boundary=False)))
+    source_t = H_s - InnerProduct(H_s, normal) * normal
+    residual_t = source_t + grad(potential_gf).Trace()
+    residual_t = residual_t - InnerProduct(residual_t, normal) * normal
+    residual_norm = float(math.sqrt(_measure_integral(
+        mesh, InnerProduct(residual_t, residual_t), d_boundary, boundary=True)))
+    source_t_norm = float(math.sqrt(_measure_integral(
+        mesh, InnerProduct(source_t, source_t), d_boundary, boundary=True)))
+    relative_t = residual_norm / max(source_t_norm, 1.0e-300)
+    if relative_t > float(tangential_tolerance):
+        raise SurfaceFluxGateFailed(relative_t, float(tangential_tolerance))
     return {
         "potential": potential_gf,
         "gauge": gauge_diagnostics,
@@ -996,14 +938,13 @@ def ProjectSourceTotalHodge(
         "inverse": "sparsecholesky",
         "linear_solver": linear_solver,
         "linear_iterations": linear_iterations,
-        "harmonic_field": harmonic_field,
         "fes": fes,
-        "relative_harmonic_norm": harmonic_norm / max(source_norm, 1.0e-300),
-        "harmonic_norm": harmonic_norm,
-        "source_norm": source_norm,
+        "relative_tangential_residual": relative_t,
+        "tangential_tolerance": float(tangential_tolerance),
+        "boundary_signs": dict(signs),
+        "flux_balance": flux_balance,
         "total_source_materials": names,
         "bonus_intorder": int(bonus_intorder),
-        "source_load": source_load,
     }
 
 
@@ -1500,7 +1441,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
         interface_constraint_scale=None, total_dirichlet_cf=None,
         mu_cf=None, kelvin_interface_boundary=None,
         kelvin_source_potential=None, kelvin_source_h=None,
-        total_source_h=None, total_source_materials=(), return_system=False,
+        return_system=False,
         phase_callback=None, source_rhs_reduced=None,
         reduced_normal_flux=None, reduced_flux_boundary=None,
         total_normal_flux=None, total_flux_boundary=None,
@@ -1508,8 +1449,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
         interface_multiplier_dirichlet_boundary=None,
         reduced_zero_normal_boundary=None, surface_dirichlet=None,
         kelvin_match_exact=False,
-        reduced_source_load="volume", total_source_load="volume",
-        total_source_potential=None, load_source_h=None,
+        reduced_source_load="volume", load_source_h=None,
         current_free_total_source_boxes=None, linear_solver="direct"):
     """Solve the mixed total/reduced Omega formulation.
 
@@ -1532,10 +1472,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
     interface trace mass is factorized. ``"direct"`` factorizes both.
 
     ``H_s`` is used in ``reduced_materials`` (the source enclosure), where
-    ``H = H_s - grad(phi_reduced)``.  A linked coil may additionally supply
-    ``total_source_h`` on ``total_source_materials``; this is the harmonic
-    remainder of the iron-volume Hodge split and gives
-    ``H = total_source_h - grad(phi_total)`` there.  Other total materials use
+    ``H = H_s - grad(phi_reduced)``.  The total materials use
     ``H = -grad(phi_total)``.  On ``interface_boundary`` the potentials are
     coupled by the exact source trace
 
@@ -1619,10 +1556,6 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             the narrow extension point for a caller-owned permeability;
             callers must not supply a physical-space coefficient in the Kelvin
             material.
-        total_source_h: optional non-exact harmonic source field retained in
-            the total-potential region.
-        total_source_materials: total-region materials on which
-            ``total_source_h`` is defined.  Supply both arguments together.
         source_rhs_reduced: optional preassembled reduced-region volume load
             in ``fes_reduced`` DOF order. The caller must establish the same
             source, permeability and quadrature contract as the omitted
@@ -1647,31 +1580,19 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             reduced permeability is one constant (checked).  It evaluates the
             source on faces only; the discrete loads differ by quadrature
             error, so compare before substituting one for the other.
-        total_source_load: the same choice for ``total_source_h`` on
-            ``total_source_materials``.  ``"surface_flux"`` needs
-            ``total_source_h`` to be the raw source ``H_s`` and
-            ``total_source_potential`` the Hodge potential ``Phi_s`` of
-            ``H_s + grad(Phi_s)``, and a constant permeability per material
-            (linear only; a supplied ``mu_cf`` must match it).
         load_source_h: optional representation of ``H_s`` used only in the
             reduced load (for example :func:`InterpolateSourceField`).  The
             reported reduced field still uses the exact ``H_s``.
         current_free_total_source_boxes: explicit conservative SI enclosures
             of all source currents, shape (N,2,3). Certify disjoint source
             support and vanishing real first cohomology in straight total
-            tetrahedra before using ``H_total=-grad(phi_total)``. Cannot be
-            combined with a total source decomposition. Completeness of the
+            tetrahedra before using ``H_total=-grad(phi_total)``. Completeness of the
             enclosures is caller-owned physical input, not inferred from H_s.
     """
     if inverse != "sparsecholesky":
         raise ValueError("direct FE solves require inverse='sparsecholesky'")
     _check_source_load("reduced_source_load", reduced_source_load)
     _check_linear_solver(linear_solver)
-    _check_source_load("total_source_load", total_source_load)
-    if (total_source_load == "surface_flux") != (total_source_potential is not None):
-        raise ValueError(
-            "total_source_potential is required by, and only used with, "
-            "total_source_load='surface_flux'")
     if reduced_source_load == "surface_flux" and source_rhs_reduced is not None:
         raise ValueError("source_rhs_reduced replaces the reduced load; do not combine it "
                          "with reduced_source_load='surface_flux'")
@@ -1687,8 +1608,6 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
                 "current-free support certificate cannot cover transformed Kelvin "
                 "total materials"
             )
-        if total_source_h is not None or total_source_potential is not None or total_source_materials:
-            raise ValueError("current-free total mode cannot carry a total source decomposition")
         from .source_free_region import _certify_current_free_total_region
         current_free_total_certificate = _certify_current_free_total_region(
             mesh, total_materials, current_free_total_source_boxes)
@@ -1725,13 +1644,6 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
         raise ValueError(
             f"kelvin_interface_boundary={kelvin_interface_boundary!r} is not "
             "a mesh boundary")
-    total_source_materials = tuple(str(name) for name in total_source_materials)
-    if (total_source_h is None) != (not total_source_materials):
-        raise ValueError(
-            "total_source_h and total_source_materials must be supplied together")
-    if not set(total_source_materials) <= total_set:
-        raise ValueError(
-            "total_source_materials must be contained in total_materials")
     if interface_constraint_scale is None:
         # Stiffness entries scale as mu * L; interface trace entries scale as
         # L^2.  This balancing does not alter the constraint, only the saddle
@@ -1998,31 +1910,6 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
         fixed_rhs += -mu_cf * kelvin_source_h * grad(test_reduced) * dx(
             definedon=kelvin_selector, bonus_intorder=bonus_intorder)
     f_lf = LinearForm(fes)
-    if total_source_h is not None:
-        total_source_selector = mesh.Materials("|".join(total_source_materials))
-        from ngsolve import IntegrationRule, VOL
-        # Bind one explicit rule for the mu-weighted harmonic load, so the
-        # discrete excitation does not depend on a form's inferred default.
-        material_rhs_measure = dx(
-            definedon=total_source_selector,
-            intrules={kind: IntegrationRule(kind, order=2 * int(order) + int(bonus_intorder))
-                      for kind in {element.type for element in mesh.Elements(VOL)}})
-        if total_source_load == "volume":
-            f_lf += mu_cf * total_source_h * grad(test_total) * material_rhs_measure
-        else:
-            # mu (H_s + grad Phi_s) . grad v = mu [(H_s . n_out) v on the
-            # boundary + grad Phi_s . grad v], material by material.
-            for name in total_source_materials:
-                mu_material = _uniform_permeability(
-                    mesh, mu_cf, (name,), mu_r_by_material, role="total")
-                flux_form, source_load_diagnostics[f"total:{name}"] = OutwardSourceFluxForm(
-                    mesh, total_source_h, MaterialSetBoundarySigns(mesh, (name,)),
-                    test_total.Trace(), materials=(name,), order=order,
-                    bonus_intorder=bonus_intorder, scale=mu_material)
-                f_lf += flux_form
-                f_lf += mu_material * InnerProduct(
-                    grad(total_source_potential), grad(test_total)) * dx(
-                        definedon=mesh.Materials(name), bonus_intorder=bonus_intorder)
     fixed_rhs += interface_constraint_scale * test_multiplier * source_potential * d_interface
     # Prescribed normal flux is part of the source, so it belongs to the cached
     # fixed right-hand side rather than the material-dependent one.
@@ -2155,18 +2042,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
 
     phi_reduced_gf, phi_total_gf, multiplier_gf = solution.components[:3]
     H_reduced = H_s - grad(phi_reduced_gf)
-    if total_source_load == "surface_flux":
-        # The load used the raw source and its Hodge potential separately;
-        # the field keeps the harmonic-remainder meaning of total_source_h.
-        total_source_h = total_source_h + grad(total_source_potential)
-    zero_h = CoefficientFunction((0.0, 0.0, 0.0))
-    total_source_by_material = mesh.MaterialCF({
-        material: total_source_h
-        if total_source_h is not None and material in total_source_materials
-        else zero_h
-        for material in total_materials
-    })
-    H_total = total_source_by_material - grad(phi_total_gf)
+    H_total = -grad(phi_total_gf)
     # Twisted 0-form: the stored exterior unknown is -Omega_comp, so the
     # computational-frame H is +grad of it rather than -grad.
     kelvin_exterior_source = (
@@ -2216,12 +2092,10 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
         "H_s": H_s,
         "source_potential": source_potential,
         "kelvin_source_potential": kelvin_source_potential,
-        "total_source_h": total_source_h,
-        "total_source_materials": total_source_materials,
         "current_free_total_certificate": current_free_total_certificate,
         "linear_solver": linear_solver,
         "linear_iterations": inverse_mat.iterations,
-        "source_loads": {"reduced": reduced_source_load, "total": total_source_load,
+        "source_loads": {"reduced": reduced_source_load,
                          "surface_flux_balance": source_load_diagnostics},
         "H_cf": H_cf,
         # The total-region field alone.  H_cf is a MaterialCF whose air entry
@@ -2420,7 +2294,7 @@ def SolveMagnetostaticMatchingTraceTotalReducedOmega(
         reduced_flux_boundary=None, solver="direct", inverse="sparsecholesky",
         cg_preconditioner="local", cg_tolerance=1.0e-10,
         cg_max_iterations=2000, return_system=False,
-        dirichlet_bbbnd=None, total_source_h=None, total_source_materials=(),
+        dirichlet_bbbnd=None,
         surface_dirichlet=None, Backend="cpu"):
     """Solve the finite-domain matching-trace mixed Omega problem as SPD.
 
@@ -2476,11 +2350,6 @@ def SolveMagnetostaticMatchingTraceTotalReducedOmega(
     actual = set(mesh.GetMaterials())
     reduced_set = set(reduced_materials)
     total_set = set(total_materials)
-    total_source_materials = tuple(total_source_materials)
-    if not set(total_source_materials) <= total_set:
-        raise ValueError("total_source_materials must be in total_materials")
-    if bool(total_source_materials) != (total_source_h is not None):
-        raise ValueError("total_source_h and total_source_materials must be supplied together")
     if (not reduced_set or not total_set or reduced_set & total_set
             or reduced_set | total_set != actual):
         raise ValueError(
@@ -2569,10 +2438,6 @@ def SolveMagnetostaticMatchingTraceTotalReducedOmega(
     if source_rhs_reduced is None:
         f_lf += mu_cf * H_s * grad(v) * dx(
             definedon=reduced_selector, bonus_intorder=bonus_intorder)
-    if total_source_h is not None:
-        f_lf += mu_cf * total_source_h * grad(v) * dx(
-            definedon=mesh.Materials("|".join(total_source_materials)),
-            bonus_intorder=bonus_intorder)
     if reduced_normal_flux is not None:
         reduced_flux_names = _boundaries_touching_materials(
             mesh, str(reduced_flux_boundary).split("|"), reduced_materials)
@@ -2679,8 +2544,7 @@ def SolveMagnetostaticMatchingTraceTotalReducedOmega(
     phi_reduced = solution - lift
     H_reduced = H_s - grad(solution) + grad(lift)
     zero = CoefficientFunction((0.0, 0.0, 0.0))
-    total_source = mesh.MaterialCF({name: total_source_h for name in total_source_materials}, default=zero)
-    H_total = total_source - grad(solution)
+    H_total = -grad(solution)
     components = []
     for component in range(3):
         components.append(mesh.MaterialCF({

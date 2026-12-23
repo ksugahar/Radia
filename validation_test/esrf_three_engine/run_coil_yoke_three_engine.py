@@ -430,7 +430,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="Mixed Omega volume/interface assembly bonus")
     parser.add_argument("--mixed-material-bonus", type=int, default=None,
                         help="Newton material quadrature bonus (defaults to mixed-bonus)")
-    parser.add_argument("--mixed-source-load", choices=("auto", "volume", "surface_flux"), default="auto")
+    parser.add_argument("--mixed-source-load", choices=("auto", "volume", "surface_flux"), default="auto",
+                        help="coil load in the air; the iron always uses total Omega")
     parser.add_argument("--mixed-exact-exterior-source", action="store_true",
                         help="Use exact Kelvin-pulled source instead of projected exterior trace")
     parser.add_argument("--relative-rms-tolerance", type=float, default=0.01)
@@ -756,7 +757,7 @@ def main(argv: list[str] | None = None) -> int:
             "hdiv_air_mesh_forbidden": True,
             "hdiv_image": options.hdiv_image,
             "fem_kelvin_mesh_shared": True,
-            "mixed_h1_source_potential": "total_volume_hodge_with_harmonic_cut",
+            "mixed_h1_source_potential": "total_omega_with_gated_source_projection",
         },
         "iron_mesh": str(iron_mesh_path),
         "iron_mesh_sha256": _sha256(iron_mesh_path),

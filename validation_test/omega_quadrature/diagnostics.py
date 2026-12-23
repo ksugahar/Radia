@@ -168,7 +168,7 @@ def constraint_violation(low, high, mesh):
         "interpretation": "diagnostic only; inspect value, trace and gauge before nesting"}
 
 
-def audit_energy(result, mesh, h_source, source_ext, harmonic, bonus, q):
+def audit_energy(result, mesh, h_source, source_ext, bonus, q):
     """Audit the already re-solved system, never label this a new solve."""
     fes = result["fes"]
     trial, test = fes.TnT()
@@ -189,9 +189,7 @@ def audit_energy(result, mesh, h_source, source_ext, harmonic, bonus, q):
                 ("load_air", "air", mu * h_source * ng.grad(test[0]),
                  mu * h_source * ng.grad(pr), False),
                 ("load_kelvin", "kelvin", -mu * source_ext * ng.grad(test[0]),
-                 -mu * source_ext * ng.grad(pr), False),
-                ("load_iron", "iron", mu * harmonic * ng.grad(test[1]),
-                 mu * harmonic * ng.grad(pt), False)):
+                 -mu * source_ext * ng.grad(pr), False)):
             measure = ng.dx(definedon=mesh.Materials(region), **options)
             form = ng.BilinearForm(fes, symmetric=True) if bilinear else ng.LinearForm(fes)
             form += expr * measure
@@ -225,9 +223,8 @@ def audit_energy(result, mesh, h_source, source_ext, harmonic, bonus, q):
             ("kelvin", mu * ng.InnerProduct(h-source_ext, h+source_ext))):
         fixed_W += 0.5 * float(ng.Integrate(
             density * ng.dx(definedon=mesh.Materials(region), intrules=rules), mesh))
-    offset = 0.5 * float(ng.Integrate(
-        (mu * ng.InnerProduct(harmonic, harmonic)
-         - MU0 * ng.InnerProduct(h_source, h_source))
+    offset = -0.5 * float(ng.Integrate(
+        MU0 * ng.InnerProduct(h_source, h_source)
         * ng.dx(definedon=mesh.Materials("iron"), intrules=rules), mesh))
     result["assembled_energy"]["fixed_rule_identity"] = {
         "W": fixed_W, "J": rows[1]["energy"], "source_offset": offset,

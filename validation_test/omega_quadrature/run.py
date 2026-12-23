@@ -148,10 +148,11 @@ def main():
     with ng.TaskManager():
         for bonus in sorted(set(args.bonuses)):
             source = solver.ProjectSourceTotalHodge(
-                mesh, h_s, ('iron',), order=args.source_order, bonus_intorder=bonus)
+                mesh, h_s, ('iron',), order=args.source_order, bonus_intorder=bonus,
+                tangential_tolerance=0.05)
             source_hodge = {
                 'bonus_intorder': source.get('bonus_intorder'),
-                'relative_harmonic_norm': source['relative_harmonic_norm'],
+                'relative_tangential_residual': source['relative_tangential_residual'],
             }
             if source_hodge['bonus_intorder'] != bonus:
                 raise RuntimeError('Hodge projection did not preserve the requested bonus_intorder')
@@ -165,8 +166,7 @@ def main():
                     total_materials=('iron', 'kelvin'), interface_boundary='iron_air_interface',
                     order=order, bonus_intorder=bonus, dirichlet_bbbnd='GND', inverse='sparsecholesky',
                     kelvin_mats=('kelvin',), kelvin_interface_boundary='kelvin_int',
-                    kelvin_source_h=h_ext, total_source_h=source['harmonic_field'],
-                    total_source_materials=('iron',), return_system=True)
+                    kelvin_source_h=h_ext, return_system=True)
                 solve_s = time.perf_counter() - start
                 actions = block_action_residual(result)
                 observations = field_observations(result, mesh, case)
@@ -195,7 +195,7 @@ def main():
                              'gates': {'energy_audit_completed': False}})
                 save()
                 for evaluation_order in sorted(set(args.evaluation_orders or [args.evaluation_order])):
-                    audit_energy(result, mesh, h_s, h_ext, source['harmonic_field'], bonus, evaluation_order)
+                    audit_energy(result, mesh, h_s, h_ext, bonus, evaluation_order)
                     rows[-1]['evaluation_audits'].append({
                         'evaluation_order': evaluation_order,
                         'energy': copy.deepcopy(result['assembled_energy']),

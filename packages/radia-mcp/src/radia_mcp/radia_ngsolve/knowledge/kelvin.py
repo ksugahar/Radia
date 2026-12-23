@@ -2429,25 +2429,27 @@ result = SolveStaticElectromagnetMixedTotalReducedOmega(
     mesh, radia.FieldCoefficient(coil, "h"), domain, R_K, kelvin_center,
     order=2, bh_table=table,                  # or linear_mu_r_by_material={...}
     source_potential_contract="total_hodge",
-    source_trace_tolerance=0.05,              # required: it gates the route
-    kelvin_source_h=exterior_source)          # loads "auto", linear_solver="cg"
+    source_trace_tolerance=0.05,              # required: detects a linking coil
+    kelvin_source_h=exterior_source)          # linear_solver="cg" by default
 trace = result["static_electromagnet_contract"]["source_trace"]
-assert trace["iron_harmonic_remainder"] == "dropped"
+print(trace["iron_relative_tangential_residual"])
 ```
 
-The adapter defaults both source loads to `"auto"`: linear or B-H iron with an
-exact source, the `total_hodge` contract and a source-trace tolerance selects
-the gated surface-flux load, and the iron field is `H = -grad(phi_total)`.
-A missing tolerance is an error. Only when the gate finds a source that links
-the iron is the volume load used, with a warning. That load keeps `H_s + grad(Phi_s)` in the iron, which is
-algebraically a reduced potential there: its projection error scales with
+The iron field is `H = -grad(phi_total)` for linear and B-H iron. A coil that
+links the iron (a closed core threaded by the winding) has no single-valued
+total potential there: the solve raises `SurfaceFluxGateFailed`. Use a vector
+potential formulation for that geometry; do not raise the tolerance.
+
+Radia up to 5.7.0 also offered `total_source_load="volume"`, and selected it
+silently without a tolerance. It keeps `H_s + grad(Phi_s)` in the iron, which
+is algebraically a reduced potential there: its projection error scales with
 `|H_s|`, not with the far smaller iron `|H|`. In high-permeability, weakly
 saturated iron on a coarse mesh it can reach tens of percent of the iron B
-while the air-gap field still agrees to a fraction of a percent. Never accept
-the iron field on an air-gap check: compare B inside the iron, and check
-`iron_harmonic_remainder` is `"dropped"`. `total_source_load="volume"` raises
-unless the source links the iron. `"volume_diagnostic"` measures the
-cancellation error and never supplies a result; do not copy it into a driver.
+while the air-gap field still agrees to a fraction of a percent. Later versions
+removed the argument, so remove it from copied drivers. With an older version,
+B-H iron needs `total_source_load="surface_flux"` and the tolerance; its linear
+iron keeps the remainder on either route, so update Radia for that case. Never
+accept the iron field on an air-gap check: compare B inside the iron.
 
 Preserve `source_trace["load_selection"]` in results so requested and selected
 loads and their reason are auditable. The low-level Kelvin solver does not

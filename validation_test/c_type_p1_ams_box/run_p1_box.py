@@ -967,14 +967,13 @@ def solve_mixed_omega_box(mesh: ng.Mesh, coil: int, material, *, nonlinear: bool
     t0 = time.perf_counter()
     with ng.TaskManager():
         hodge = ProjectSourceTotalHodge(mesh, source_h, ("iron",), order=order,
-                                           bonus_intorder=bonus_intorder)
+                                        bonus_intorder=bonus_intorder, tangential_tolerance=0.05)
     timing["source_hodge_projection_s"] = time.perf_counter() - t0
     reduced = tuple(name for name in ("air", "coil") if name in set(mesh.GetMaterials()))
     common = dict(
         reduced_materials=reduced, total_materials=("iron",),
         interface_boundary="iron_air_interface", order=order, dirichlet_bbbnd="GND",
         bonus_intorder=bonus_intorder, kelvin_mats=(), kelvin_match_exact=True,
-        total_source_h=hodge["harmonic_field"], total_source_materials=("iron",),
     )
     t0 = time.perf_counter()
     stats = {}
@@ -998,7 +997,7 @@ def solve_mixed_omega_box(mesh: ng.Mesh, coil: int, material, *, nonlinear: bool
                 description = {
                     "formulation": f"H1 mixed total/reduced Omega, order {order}",
                     "boundary": "natural B.n = 0 on the box; GND vertex gauge",
-                    "iron_relative_harmonic_norm": float(hodge["relative_harmonic_norm"]),
+                    "iron_relative_tangential_residual": float(hodge["relative_tangential_residual"]),
                     "linear_solver": "SparseCholesky (symmetric indefinite saddle point)",
                     "timing_s": timing, "ndof": None,
                 }
@@ -1015,8 +1014,8 @@ def solve_mixed_omega_box(mesh: ng.Mesh, coil: int, material, *, nonlinear: bool
     description = {
         "formulation": f"H1 mixed total/reduced Omega, order {order}",
         "boundary": "natural B.n = 0 on the box; GND vertex gauge",
-        "source": "exact Radia H_s in the reduced air/coil; total-Hodge split in iron",
-        "iron_relative_harmonic_norm": float(hodge["relative_harmonic_norm"]),
+        "source": "exact Radia H_s in the reduced air/coil; total Omega in iron",
+        "iron_relative_tangential_residual": float(hodge["relative_tangential_residual"]),
         "ndof": int(result["fes"].ndof),
         "linear_solver": "SparseCholesky (symmetric indefinite saddle point)",
         "phase_timings_seconds": result.get("phase_timings_seconds"),

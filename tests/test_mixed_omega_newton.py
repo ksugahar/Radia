@@ -72,47 +72,6 @@ def test_newton_linear_law_agrees_with_linear_mixed_solver(case):
         np.testing.assert_allclose(result['B_cf'](mesh(*p)), reference['B_cf'](mesh(*p)), rtol=1e-7, atol=1e-13)
 
 
-@pytest.mark.parametrize("bonus,uses_simd", [(4, True), (5, False), (7, False)])
-def test_coil_source_preserves_newton_quadrature(case, monkeypatch, bonus, uses_simd):
-    """Guards: mixed Omega assembly samples the coil at the original energy points."""
-    import radia
-    from radia import vector_potential_solver
-
-    coil = radia.TetrahedronCurrent(
-        [[2, 0, 0], [3, 0, 0], [2, 1, 0], [2, 0, 1]], [0, 0, 100])
-    options = dict(order=2, material_bonus_intorder=bonus,
-                   total_source_h=radia.FieldCoefficient(coil, "h"),
-                   total_source_materials=("total",))
-    scalar = "SymbolicEnergy::CalcDMat (nosimd)"
-    simd = "SymbolicEnergy::CalcDMat - simd"
-
-    def elapsed(name):
-        return next((timer["time"] for timer in ng.Timers() if timer["name"] == name), 0.)
-
-    before_scalar, before_simd = elapsed(scalar), elapsed(simd)
-    cached = run(case, **options)
-    stats = cached["nonlinear_stats"]
-    if uses_simd:
-        assert stats["tangent_assembly"] == "simd_quadrature_source"
-        assert elapsed(scalar) == before_scalar
-    else:
-        assert stats["tangent_assembly"] == "scalar_field_coefficient"
-    assert stats["tangent_quadrature_orders"] == {"ET.TET": bonus + 2}
-
-    assert elapsed(simd) == before_simd
-    assert elapsed(scalar) == before_scalar
-
-    # Reintroduce the original coefficient and use the automatic rule.
-    monkeypatch.setattr(vector_potential_solver, "_newton_source_at_quadrature",
-                        lambda source, *args, **kwargs: (None, {}, {}))
-    reference = run(case, **options)
-    assert elapsed(scalar) == before_scalar
-    mesh = case[0]
-    for point in [(0.5, 0.1, 0.2), (-0.5, 0.1, 0.2)]:
-        np.testing.assert_allclose(cached["B_cf"](mesh(*point)),
-                                   reference["B_cf"](mesh(*point)), rtol=1e-12, atol=0.)
-
-
 def test_current_free_certificate_survives_newton_linear_options(case):
     # Use an independently curl-free manufactured source, not the fixture's
     # additional rotational field in the total region.
@@ -243,15 +202,14 @@ def test_invalid_law_is_rejected_before_assembly(case):
 
 
 @pytest.mark.parametrize('order', [1, 2])
-def test_matching_trace_newton_preserves_harmonic_source_and_field(case, order):
+def test_matching_trace_newton_preserves_the_field(case, order):
     from radia.kelvin_solver import ProjectSourceInterfacePotential
     mesh, source, _, table = case
     with ng.TaskManager():
         trace = ProjectSourceInterfacePotential(mesh, source, 'source_total_interface',
                                                   order=order)['potential']
     consistent = mesh, source, trace, table
-    options = dict(order=order, total_source_h=ng.CF((0.01, 0., 0.02)),
-                   total_source_materials=('total',))
+    options = dict(order=order)
     reference = run(consistent, **options)
     condensed = run(consistent, condense_matching_trace=True, linear_solver='cg', **options)
     assert condensed['nonlinear_stats']['converged']

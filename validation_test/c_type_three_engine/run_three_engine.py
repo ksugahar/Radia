@@ -505,8 +505,6 @@ def solve_omega(
             nonlinear_max_iterations=nonlinear_maximum_iterations,
             nonlinear_material_bonus_intorder=material_bonus_intorder if nonlinear else None,
             reduced_source_load=source_load,
-            # "volume" here is an explicit formulation comparison.
-            total_source_load="volume_diagnostic" if source_load == "volume" else source_load,
             nonlinear_progress_callback=progress_callback,
             nonlinear_mu_r_initial=float(mu_r_initial),
             nonlinear_observation_points=observation_points,
@@ -533,17 +531,9 @@ def solve_omega(
             "requested_source_load": source_load,
             "iron_interface_boundary": "iron_air_interface",
             "projection_order": int(source_trace["projection_order"]),
-            # A surface-flux iron load evaluates the source on faces only and
-            # reports the boundary tangential residual instead of the volume
-            # harmonic norm, which is then None.
-            "iron_relative_harmonic_norm": (
-                None if source_trace.get("iron_relative_harmonic_norm") is None
-                else float(source_trace["iron_relative_harmonic_norm"])),
             "iron_relative_tangential_residual": source_trace.get(
                 "iron_relative_tangential_residual"),
             "reduced_source_load": source_trace.get("reduced_source_load", "volume"),
-            "total_source_load": source_trace.get("total_source_load", "volume"),
-            "iron_harmonic_remainder": source_trace.get("iron_harmonic_remainder", "volume"),
             "kelvin_interface_boundary": "kelvin_int",
             "kelvin_relative_tangential_residual": (
                 None if exact_exterior_source else
@@ -552,8 +542,7 @@ def solve_omega(
                                         if exact_exterior_source else "projected interface trace"),
             "relative_tolerance": float(source_trace_tolerance),
             "cut_policy": (
-                "the iron volume Hodge split retains the linked-source "
-                "harmonic/cohomology field; the Kelvin jump carries the "
+                "a coil that links the iron raises; the Kelvin jump carries the "
                 "orientation-reversed exact source 0-form"
             ),
         },

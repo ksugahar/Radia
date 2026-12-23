@@ -171,8 +171,8 @@ the production solver defaults are unchanged.
 
 **mixed_omega** -- first-order total/reduced scalar potential of
 `radia.kelvin_solver` on the same mesh: air and coil are the reduced region,
-iron the total region, the total-Hodge split supplies the interface trace and
-the harmonic remainder, natural `B.n = 0` on the box and the `GND` point gauge.
+iron the total region, the gated source projection supplies the interface
+trace, natural `B.n = 0` on the box and the `GND` point gauge.
 Its nonlinear loop is the production quadrature-based PCHIP coenergy Newton,
 with residual backtracking and both equation-residual and vector-field-change
 convergence checks (the earlier mixed Omega Picard route and its relaxation,

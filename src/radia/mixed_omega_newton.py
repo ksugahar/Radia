@@ -17,11 +17,6 @@ class MixedOmegaNewtonNotConverged(RuntimeError):
         self.state = state
 
 
-def _memoize_linked_source(function):
-    from .kelvin_solver import _memoize_linked_source
-    return _memoize_linked_source(function)
-
-
 def _point_tangent(mesh, table, nonlinear, linear_mu_cf, iron_h, mu0):
     """Symmetric d2w/dH2 at mapped points: the PCHIP law in iron, the constant mu elsewhere."""
     import ngsolve as ng
@@ -57,7 +52,6 @@ def _point_tangent(mesh, table, nonlinear, linear_mu_cf, iron_h, mu0):
     return evaluate
 
 
-@_memoize_linked_source
 def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
         mesh, H_s, source_potential, R_K, offset, *, bh_table,
         nonlinear_materials, reduced_materials, total_materials,
@@ -156,7 +150,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
     started = time.perf_counter()
     if condense_matching_trace:
         allowed = {"kelvin_mats", "kelvin_match_exact", "dirichlet_bbbnd",
-                   "total_source_h", "total_source_materials", "interface_constraint_scale"}
+                   "interface_constraint_scale"}
         active_options = {key for key, value in linear_options.items() if value is not None}
         if linear_options.get("kelvin_mats", ()) or active_options - allowed:
             raise ValueError("matching-trace Newton supports finite domains with a point gauge only")
@@ -166,11 +160,8 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
             bonus_intorder=bonus_intorder, inverse=inverse, return_system=True,
             solver=linear_solver, cg_tolerance=1e-10, Backend=Backend,
             cg_preconditioner="bddc_h1amg" if Backend == "gpu" else "h1amg",
-            dirichlet_bbbnd=linear_options.get("dirichlet_bbbnd", "GND"),
-            total_source_h=linear_options.get("total_source_h"),
-            total_source_materials=linear_options.get("total_source_materials", ()))
-        result.update(kelvin_materials=(), total_source_h=linear_options.get("total_source_h"),
-                      total_source_materials=linear_options.get("total_source_materials", ()))
+            dirichlet_bbbnd=linear_options.get("dirichlet_bbbnd", "GND"))
+        result.update(kelvin_materials=())
     else:
         result = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, H_s, source_potential, R_K, offset,
@@ -205,37 +196,13 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
         tangent += scale * (lm * (vt.Trace() - vr.Trace())
                             + vm * (ut.Trace() - ur.Trace())) * ng.ds(
             definedon=mesh.Boundaries(interface_boundary), bonus_intorder=bonus_intorder)
-    harmonic = result["total_source_h"]
-    harmonic_names = set(result["total_source_materials"])
-    zero = ng.CF((0., 0., 0.))
-    source = mesh.MaterialCF({name: harmonic if harmonic is not None
-                            and name in harmonic_names else zero for name in core})
-    energy_source = zero
-    rules = {}
-    rule_orders = {}
-    tangent_assembly = "simd_no_coil_source"
-    if harmonic is not None and harmonic_names.intersection(nonlinear):
-        from .vector_potential_solver import _newton_source_at_quadrature
-
-        cached_source, rules, rule_orders = _newton_source_at_quadrature(
-            source, fes, nonlinear, material_bonus_intorder,
-            simplex_difforder=1, allow_uncached=True)
-        if cached_source is None:
-            energy_source = source
-            tangent_assembly = "scalar_field_coefficient"
-        else:
-            energy_source = cached_source
-            tangent_assembly = "simd_quadrature_source"
-    quadrature_orders = {str(element): value for element, value in rule_orders.items()}
-    trial_h = energy_source - ng.grad(ut)
+    trial_h = -ng.grad(ut)
     # Smooth only the radial norm at machine-scale H, not the B(H) table.
     hmag = ng.sqrt(ng.InnerProduct(trial_h, trial_h) + 1e-24)
     correction = (coenergy_of(hmag)
                   - 0.5 * mu0 * float(mu_r_initial) * ng.InnerProduct(trial_h, trial_h))
     energy = ng.SymbolicEnergy(correction.Compile(), definedon=selector,
                                bonus_intorder=material_bonus_intorder)
-    for element_type, rule in rules.items():
-        energy.SetIntegrationRule(element_type, rule)
     residual_form = tangent
     residual_form += energy
     if Backend == "cpu":
@@ -244,14 +211,12 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
         tangent = ng.BilinearForm(fes, symmetric=True)
         for integrator in residual_form.integrators[:-1]:
             tangent += integrator
-        state = energy_source - ng.grad(solution if condense_matching_trace else solution.components[1])
+        state = -ng.grad(solution if condense_matching_trace else solution.components[1])
         constitutive = radial_hessian_form(
             coenergy_of, state, ng.grad(ut), ng.grad(vt), 1e-24,
             isotropic_offset=mu0 * float(mu_r_initial))
         integrator = ng.SymbolicBFI(constitutive, definedon=selector,
                                     bonus_intorder=material_bonus_intorder)
-        for element_type, rule in rules.items():
-            integrator.SetIntegrationRule(element_type, rule)
         tangent += integrator
     preconditioner = None
     if linear_solver == "cg" and Backend == "cpu" and condense_matching_trace:
@@ -282,7 +247,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
     # point: ESRF Example 6 spent 1875 s per iteration evaluating the coil at
     # iron quadrature points.  The returned B_cf stays uncompiled for the
     # same reason.
-    iron_h = source - ng.grad(solution if condense_matching_trace else solution.components[1])
+    iron_h = -ng.grad(solution if condense_matching_trace else solution.components[1])
     iron_magnitude = ng.sqrt(ng.InnerProduct(iron_h, iron_h) + 1e-24)
     secant = (b_of(iron_magnitude) / iron_magnitude).Compile()
     iron_b = (secant * iron_h).Compile()
@@ -300,11 +265,9 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
     for iteration in range(1, int(max_iterations) + 1):
         if converged:
             break
-        row = {"iteration": iteration, "residual_relative_before": norm / reference_norm,
-               "tangent_assembly": tangent_assembly,
-               "tangent_quadrature_orders": quadrature_orders}
+        row = {"iteration": iteration, "residual_relative_before": norm / reference_norm}
         previous.vec.data = solution.vec
-        before_h = source - ng.grad(previous if condense_matching_trace else previous.components[1])
+        before_h = -ng.grad(previous if condense_matching_trace else previous.components[1])
         before_mag = ng.sqrt(ng.InnerProduct(before_h, before_h) + 1e-24)
         before_b = (b_of(before_mag) / before_mag * before_h).Compile()
         t0 = time.perf_counter()
@@ -405,7 +368,6 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
         converged = norm / reference_norm <= residual_tolerance and relative_change <= tolerance
 
     stats = dict(method="quadrature_pchip_newton", material_sampling="integration_point",
-                 tangent_assembly=tangent_assembly, tangent_quadrature_orders=quadrature_orders,
                  matching_trace_condensed=bool(condense_matching_trace), linear_solver=linear_solver,
                  backend=Backend, device_report=device_report,
                  bh_interpolation=_bh_interpolation_kind(table[:, 0], table[:, 1]),

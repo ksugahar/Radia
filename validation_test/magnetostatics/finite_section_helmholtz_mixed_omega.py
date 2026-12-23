@@ -97,7 +97,6 @@ def solve(maxh: float, order: int) -> dict:
             mu_cf=mu, reduced_materials=("air",), total_materials=("core", "kelvin"),
             interface_boundary="core_air_interface", order=order,
             kelvin_interface_boundary="kelvin_int", kelvin_source_potential=outer["potential"],
-            total_source_h=None, total_source_materials=(),
         )
         field = np.asarray([result["B_cf"](mesh(0, 0, z)) for z in AXIS_Z], dtype=float)
     exact = np.asarray([exact_bz(z) for z in AXIS_Z])

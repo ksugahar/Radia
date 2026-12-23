@@ -33,9 +33,12 @@ def assess(payload: dict, low_bonus: int = 8, high_bonus: int = 12) -> dict:
     for bonus, row in ((low_bonus, low), (high_bonus, high)):
         source = row.get("source_hodge", {})
         checks[f"hodge_bonus_{bonus}"] = source.get("bonus_intorder") == bonus
-        norm = float(source["relative_harmonic_norm"])
+        # Evidence up to Radia 5.7.0 records the harmonic norm of a volume projection.
+        measure = ("relative_harmonic_norm" if "relative_harmonic_norm" in source
+                   else "relative_tangential_residual")
+        norm = float(source[measure])
         if not np.isfinite(norm) or norm < 0:
-            raise ValueError("harmonic norm must be finite and nonnegative")
+            raise ValueError("source projection residual must be finite and nonnegative")
         harmonic.append(norm)
         residual = row["linear_residual"]["free_dofs"]["relative"]
         checks[f"free_residual_{bonus}"] = (

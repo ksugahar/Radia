@@ -75,16 +75,14 @@ def test_mixed_point_gauge_does_not_absorb_source_flux():
     with ng.TaskManager():
         hodge = ProjectSourceTotalHodge(
             mesh, source, ('total',), order=2, bonus_intorder=0,
-            source_load='surface_flux', tangential_tolerance=.2)
+            tangential_tolerance=.2)
         results = [SolveMagnetostaticMixedTotalReducedOmegaKelvin(
             mesh, source, hodge['potential'], 1., (3., 0., 0.),
             mu_r_by_material={'reduced': 1., 'total': 50.},
             reduced_materials=('reduced',), total_materials=('total',),
             interface_boundary='source_total_interface', order=2, bonus_intorder=0,
             dirichlet_bbbnd=f'gauge_{index}', return_system=True,
-            total_source_materials=('total',), total_source_h=source,
-            total_source_potential=hodge['potential'],
-            reduced_source_load='surface_flux', total_source_load='surface_flux')
+            reduced_source_load='surface_flux')
             for index in (first, first+1)]
         for result in results:
             assert result['linear_residual']['all_dofs']['relative'] < 1e-8
@@ -131,32 +129,31 @@ def test_surface_flux_load_matches_the_volume_load(order):
                   reduced_materials=("reduced",), total_materials=("total",),
                   interface_boundary="source_total_interface", order=order,
                   bonus_intorder=SOURCE_BONUS_INTORDER,
-                  dirichlet_bbbnd="GND", return_system=True,
-                  total_source_materials=("total",))
+                  dirichlet_bbbnd="GND", return_system=True)
     with ng.TaskManager():
-        volume_hodge = ProjectSourceTotalHodge(
-            mesh, source, ("total",), order=order, bonus_intorder=SOURCE_BONUS_INTORDER)
-        surface_hodge = ProjectSourceTotalHodge(
-            mesh, source, ("total",), order=order, source_load="surface_flux",
+        hodge = ProjectSourceTotalHodge(
+            mesh, source, ("total",), order=order,
             tangential_tolerance=0.2, bonus_intorder=SOURCE_BONUS_INTORDER)
         volume = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
-            mesh, source, volume_hodge["potential"], 1.0, (3.0, 0.0, 0.0),
-            total_source_h=volume_hodge["harmonic_field"], **common)
+            mesh, source, hodge["potential"], 1.0, (3.0, 0.0, 0.0), **common)
         surface = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
-            mesh, source, surface_hodge["potential"], 1.0, (3.0, 0.0, 0.0),
-            total_source_h=source, total_source_potential=surface_hodge["potential"],
-            reduced_source_load="surface_flux", total_source_load="surface_flux", **common)
+            mesh, source, hodge["potential"], 1.0, (3.0, 0.0, 0.0),
+            reduced_source_load="surface_flux", **common)
 
-    gradient_difference = ng.sqrt(ng.Integrate(
-        ng.InnerProduct(ng.grad(volume_hodge["potential"]) - ng.grad(surface_hodge["potential"]),
-                        ng.grad(volume_hodge["potential"]) - ng.grad(surface_hodge["potential"]))
-        * ng.dx(definedon=mesh.Materials("total")), mesh))
-    gradient_norm = ng.sqrt(ng.Integrate(
-        ng.InnerProduct(ng.grad(volume_hodge["potential"]), ng.grad(volume_hodge["potential"]))
-        * ng.dx(definedon=mesh.Materials("total")), mesh))
-    assert gradient_difference / gradient_norm < 1e-7
-    assert surface_hodge["relative_harmonic_norm"] is None
-    assert 0.0 <= surface_hodge["relative_tangential_residual"] < 0.2
+    # The projection reproduces the volume projection of the same source.
+    space = hodge["fes"]
+    trial, test = space.TnT()
+    residual = ng.LinearForm(space)
+    residual += (source + ng.grad(hodge["potential"])) * ng.grad(test) * ng.dx(
+        definedon=mesh.Materials("total"), bonus_intorder=SOURCE_BONUS_INTORDER)
+    load = ng.LinearForm(space)
+    load += source * ng.grad(test) * ng.dx(
+        definedon=mesh.Materials("total"), bonus_intorder=SOURCE_BONUS_INTORDER)
+    with ng.TaskManager():
+        residual.Assemble()
+        load.Assemble()
+    assert ng.Norm(residual.vec) / ng.Norm(load.vec) < 1e-7
+    assert 0.0 <= hodge["relative_tangential_residual"] < 0.2
 
     # The test mesh has no point gauge, so compare the reduced-block load and
     # physical fields rather than whole vectors that carry additive constants.
@@ -165,7 +162,7 @@ def test_surface_flux_load_matches_the_volume_load(order):
              for result in (volume, surface)]
     assert np.linalg.norm(loads[1] - loads[0]) / np.linalg.norm(loads[0]) < 1e-6
     balance = surface["source_loads"]["surface_flux_balance"]
-    assert set(balance) == {"reduced", "total:total"}
+    assert set(balance) == {"reduced"}
     assert all(item["relative_flux_imbalance"] < 1e-6 for item in balance.values())
     for point in ((-0.5, 0.15, -0.1), (-0.15, -0.2, 0.25), (0.5, 0.1, 0.2), (0.2, -0.3, -0.1)):
         expected = np.asarray(volume["H_cf"](mesh(*point)))
@@ -259,63 +256,8 @@ def test_nonlinear_reduced_surface_flux_matches_the_volume_load(nonlinear_case, 
     assert np.linalg.norm(actual - expected, axis=1).max() <= 1e-6 * scale
 
 
-@pytest.mark.parametrize("case, expected", [
-    ("bh_gate_passes", ["surface_flux"]),
-    ("bh_gate_fails", ["surface_flux", "volume"]),
-    ("linear", ["surface_flux"]),
-    ("linear_gate_fails", ["surface_flux", "volume"]),
-])
-def test_auto_source_load_prefers_the_gated_surface_route(monkeypatch, case, expected):
-    """Default loads under total_hodge: gated surface flux, volume only after a failed gate."""
-    import warnings
-
-    import radia.kelvin_solver as kelvin
-    from radia.static_electromagnet import (
-        StaticElectromagnetMixedDomain, SolveStaticElectromagnetMixedTotalReducedOmega)
-
-    calls = []
-
-    class Stop(Exception):
-        pass
-
-    def hodge(mesh, H_s, materials, *, source_load, tangential_tolerance, **kwargs):
-        calls.append(source_load)
-        if case.endswith("gate_fails") and source_load == "surface_flux":
-            raise kelvin.SurfaceFluxGateFailed(0.2, tangential_tolerance)
-        assert (tangential_tolerance is not None) == (source_load == "surface_flux")
-        return {"potential": 0.0, "harmonic_field": None, "relative_harmonic_norm": None,
-                "bonus_intorder": 4}
-
-    def stop(*args, **kwargs):
-        raise Stop
-
-    monkeypatch.setattr(kelvin, "ProjectSourceTotalHodge", hodge)
-    monkeypatch.setattr(kelvin, "ProjectSourceInterfacePotential", stop)
-    monkeypatch.setattr(StaticElectromagnetMixedDomain, "_validate_mesh_labels",
-                        lambda self, *args: None)
-    domain = StaticElectromagnetMixedDomain(
-        reduced_materials=("air",), total_materials=("iron", "kelvin"), nonlinear_materials=("iron",))
-    material = ({"linear_mu_r_by_material": {"iron": 100.0}} if case.startswith("linear")
-                else {"bh_table": [[0.0, 0.0], [1.0, 1.0]]})
-    with warnings.catch_warnings(record=True) as caught, pytest.raises(Stop):
-        warnings.simplefilter("always")
-        SolveStaticElectromagnetMixedTotalReducedOmega(
-            _mesh(0.6), ng.CF((0.0, 0.0, 1.0)), domain, 1.0, (0.0, 0.0, 0.0), order=1,
-            source_potential_contract="total_hodge", source_trace_tolerance=0.05, **material)
-    assert calls == expected
-    # The fallback is never silent: it warns with the measured gate.
-    fallback = [w for w in caught if "selected 'volume'" in str(w.message)]
-    if case.endswith("gate_fails"):
-        assert len(fallback) == 1 and issubclass(fallback[0].category, RuntimeWarning)
-        assert "2.000e-01 exceeds 5.000e-02" in str(fallback[0].message)
-    else:
-        assert fallback == []
-
-
-@pytest.mark.parametrize("linear", [True, False])
-@pytest.mark.parametrize("load, remainder", [("auto", "dropped"), ("volume_diagnostic", "volume")])
-def test_total_potential_iron_carries_no_coil_field(monkeypatch, linear, load, remainder):
-    """The surface route solves H = -grad(phi) in the iron: no H_s term reaches the solver."""
+def _driver_with(monkeypatch, project, *, linear):
+    """The public driver with its projection and solvers replaced; returns (call, solver options)."""
     import radia.kelvin_solver as kelvin
     import radia.mixed_omega_newton as newton
     from radia.static_electromagnet import (
@@ -327,9 +269,7 @@ def test_total_potential_iron_carries_no_coil_field(monkeypatch, linear, load, r
         received.update(kwargs)
         return {}
 
-    monkeypatch.setattr(kelvin, "ProjectSourceTotalHodge", lambda *args, **kwargs: {
-        "potential": 0.0, "harmonic_field": "H_s remainder", "relative_harmonic_norm": None,
-        "bonus_intorder": 4})
+    monkeypatch.setattr(kelvin, "ProjectSourceTotalHodge", project)
     monkeypatch.setattr(kelvin, "SolveMagnetostaticMixedTotalReducedOmegaKelvin", solve)
     monkeypatch.setattr(newton, "SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin", solve)
     monkeypatch.setattr(StaticElectromagnetMixedDomain, "_validate_mesh_labels",
@@ -337,99 +277,56 @@ def test_total_potential_iron_carries_no_coil_field(monkeypatch, linear, load, r
     domain = StaticElectromagnetMixedDomain(
         reduced_materials=("air",), total_materials=("iron", "kelvin"),
         nonlinear_materials=() if linear else ("iron",))
-    material = ({"linear_mu_r_by_material": {"iron": 100.0}} if linear
-                else {"bh_table": [[0.0, 0.0], [1.0, 1.0]]})
-    result = SolveStaticElectromagnetMixedTotalReducedOmega(
-        _mesh(0.6), ng.CF((0.0, 0.0, 1.0)), domain, 1.0, (0.0, 0.0, 0.0), order=1,
-        source_potential_contract="total_hodge", source_trace_tolerance=0.05,
-        kelvin_source_h=ng.CF((0.0, 0.0, 0.0)), total_source_load=load, **material)
-    dropped = remainder == "dropped"
-    assert received["total_source_h"] == (None if dropped else "H_s remainder")
-    assert received["total_source_materials"] == (() if dropped else ("iron",))
-    assert received.get("total_source_load", "volume") == "volume"
-    assert received["linear_solver"] == "cg"
-    trace = result["static_electromagnet_contract"]["source_trace"]
-    assert trace["iron_harmonic_remainder"] == remainder
-    assert trace["source_projection_materials"] == ["iron"]
+    options = dict(order=1, source_potential_contract="total_hodge", source_trace_tolerance=0.05,
+                   kelvin_source_h=ng.CF((0.0, 0.0, 0.0)))
+    options.update({"linear_mu_r_by_material": {"iron": 100.0}} if linear
+                   else {"bh_table": [[0.0, 0.0], [1.0, 1.0]]})
+
+    def call(**changes):
+        return SolveStaticElectromagnetMixedTotalReducedOmega(
+            _mesh(0.6), ng.CF((0.0, 0.0, 1.0)), domain, 1.0, (0.0, 0.0, 0.0),
+            **{**options, **changes})
+    return call, received
 
 
 @pytest.mark.parametrize("linear", [True, False])
-@pytest.mark.parametrize("load, tolerance, links, message", [
-    ("auto", None, False, "requires source_trace_tolerance"),
-    ("surface_flux", None, False, "requires source_trace_tolerance"),
-    ("volume", None, False, "requires source_trace_tolerance"),
-    ("volume", 0.05, False, "'volume' is refused"),
-    ("volume", 0.05, True, None),
-    ("volume_diagnostic", None, False, None),
-])
-def test_volume_load_in_iron_needs_a_linking_source_or_the_diagnostic_name(
-        monkeypatch, linear, load, tolerance, links, message):
-    """No silent or copied "volume": it hid 10-18 % iron errors behind an exact gap field."""
+def test_total_potential_iron_carries_no_coil_field(monkeypatch, linear):
+    """H = -grad(phi) in the iron: only the interface potential reaches the solver."""
+    call, received = _driver_with(monkeypatch, lambda *args, **kwargs: {
+        "potential": 0.0, "relative_tangential_residual": 0.01, "bonus_intorder": 4}, linear=linear)
+    trace = call()["static_electromagnet_contract"]["source_trace"]
+    assert not [name for name in received if name.startswith("total_source")]
+    assert received["linear_solver"] == "cg"
+    assert received["reduced_source_load"] == "surface_flux"
+    assert trace["source_projection_materials"] == ["iron"]
+    assert trace["iron_relative_tangential_residual"] == 0.01
+
+
+@pytest.mark.parametrize("linear", [True, False])
+def test_the_iron_has_no_coil_field_load_to_select(monkeypatch, linear):
+    """It hid 10-18 % iron errors behind an exact gap field; a copied driver must stop."""
+    call, received = _driver_with(monkeypatch, None, linear=linear)
+    with pytest.raises(TypeError, match="total_source_load"):
+        call(total_source_load="volume")
+    with pytest.raises(ValueError, match="requires source_trace_tolerance"):
+        call(source_trace_tolerance=None)
+    assert received == {}
+
+
+@pytest.mark.parametrize("linear", [True, False])
+def test_a_linked_source_raises_instead_of_changing_the_formulation(monkeypatch, linear):
     import radia.kelvin_solver as kelvin
-    from radia.static_electromagnet import (
-        StaticElectromagnetMixedDomain, SolveStaticElectromagnetMixedTotalReducedOmega)
 
     calls = []
 
-    class Stop(Exception):
-        pass
+    def project(*args, tangential_tolerance, **kwargs):
+        calls.append(tangential_tolerance)
+        raise kelvin.SurfaceFluxGateFailed(0.2, tangential_tolerance)
 
-    def hodge(*args, source_load, tangential_tolerance, **kwargs):
-        calls.append(source_load)
-        if links and source_load == "surface_flux":
-            raise kelvin.SurfaceFluxGateFailed(0.2, tangential_tolerance)
-        return {"potential": 0.0, "harmonic_field": None, "relative_harmonic_norm": None,
-                "bonus_intorder": 4}
-
-    def stop(*args, **kwargs):
-        raise Stop
-
-    monkeypatch.setattr(kelvin, "ProjectSourceTotalHodge", hodge)
-    monkeypatch.setattr(kelvin, "ProjectSourceInterfacePotential", stop)
-    monkeypatch.setattr(StaticElectromagnetMixedDomain, "_validate_mesh_labels",
-                        lambda self, *args: None)
-    domain = StaticElectromagnetMixedDomain(
-        reduced_materials=("air",), total_materials=("iron", "kelvin"), nonlinear_materials=("iron",))
-    material = ({"linear_mu_r_by_material": {"iron": 100.0}} if linear
-                else {"bh_table": [[0.0, 0.0], [1.0, 1.0]]})
-    with pytest.raises(ValueError if message else Stop, match=message):
-        SolveStaticElectromagnetMixedTotalReducedOmega(
-            _mesh(0.6), ng.CF((0.0, 0.0, 1.0)), domain, 1.0, (0.0, 0.0, 0.0), order=1,
-            source_potential_contract="total_hodge", source_trace_tolerance=tolerance,
-            total_source_load=load, **material)
-    if message is None:
-        assert calls[-1] == "volume"
-
-
-@pytest.mark.parametrize("explicit, error", [
-    ("surface_flux", "gate"),       # an explicit request never falls back
-    ("auto", "other_runtime"),      # only the typed gate failure selects the volume load
-])
-def test_source_load_fallback_is_limited_to_the_auto_gate(monkeypatch, explicit, error):
-    import radia.kelvin_solver as kelvin
-    from radia.static_electromagnet import (
-        StaticElectromagnetMixedDomain, SolveStaticElectromagnetMixedTotalReducedOmega)
-
-    calls = []
-
-    def hodge(mesh, H_s, materials, *, source_load, tangential_tolerance, **kwargs):
-        calls.append(source_load)
-        if error == "gate":
-            raise kelvin.SurfaceFluxGateFailed(0.2, tangential_tolerance)
-        raise RuntimeError("surface_flux Hodge projection: boundary tangential residual 0.2")
-
-    monkeypatch.setattr(kelvin, "ProjectSourceTotalHodge", hodge)
-    monkeypatch.setattr(StaticElectromagnetMixedDomain, "_validate_mesh_labels",
-                        lambda self, *args: None)
-    domain = StaticElectromagnetMixedDomain(
-        reduced_materials=("air",), total_materials=("iron", "kelvin"), nonlinear_materials=("iron",))
-    expected = kelvin.SurfaceFluxGateFailed if error == "gate" else RuntimeError
-    with pytest.raises(expected):
-        SolveStaticElectromagnetMixedTotalReducedOmega(
-            _mesh(0.6), ng.CF((0.0, 0.0, 1.0)), domain, 1.0, (0.0, 0.0, 0.0), order=1,
-            source_potential_contract="total_hodge", source_trace_tolerance=0.05,
-            total_source_load=explicit, bh_table=[[0.0, 0.0], [1.0, 1.0]])
-    assert calls == ["surface_flux"]
+    call, received = _driver_with(monkeypatch, project, linear=linear)
+    with pytest.raises(kelvin.SurfaceFluxGateFailed, match="vector potential"):
+        call()
+    assert calls == [0.05] and received == {}
 
 
 @pytest.mark.parametrize("order", [1, 2])
@@ -443,7 +340,7 @@ def test_amg_cg_reproduces_the_direct_total_potential_solution(order):
     with ng.TaskManager():
         for solver in ("direct", "cg"):
             hodge = ProjectSourceTotalHodge(
-                mesh, source, ("total",), order=order, source_load="surface_flux",
+                mesh, source, ("total",), order=order,
                 tangential_tolerance=0.2, bonus_intorder=SOURCE_BONUS_INTORDER,
                 linear_solver=solver)
             result = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
@@ -464,7 +361,8 @@ def test_amg_cg_reproduces_the_direct_total_potential_solution(order):
                            for b in (difference, fields["direct"]))
             assert (error / norm) ** 0.5 < 1e-7
     with pytest.raises(ValueError, match="linear_solver"):
-        ProjectSourceTotalHodge(mesh, source, ("total",), linear_solver="amg")
+        ProjectSourceTotalHodge(mesh, source, ("total",), tangential_tolerance=0.2,
+                                linear_solver="amg")
 
 
 def test_surface_flux_hodge_refuses_a_linked_source():
@@ -482,7 +380,7 @@ def test_surface_flux_hodge_refuses_a_linked_source():
     with ng.TaskManager():
         with pytest.raises(RuntimeError, match="tangential residual"):
             ProjectSourceTotalHodge(mesh, linked, ("total",), order=2,
-                                       source_load="surface_flux", tangential_tolerance=0.05)
+                                    tangential_tolerance=0.05)
 
 
 def test_surface_flux_needs_its_gate_and_its_permeability():
@@ -491,10 +389,9 @@ def test_surface_flux_needs_its_gate_and_its_permeability():
 
     mesh = _mesh(0.6, point_gauge=True)
     source = _divergence_free_source()
-    with pytest.raises(ValueError, match="tangential_tolerance"):
-        ProjectSourceTotalHodge(mesh, source, ("total",), source_load="surface_flux")
-    with pytest.raises(ValueError, match="source_load"):
-        ProjectSourceTotalHodge(mesh, source, ("total",), source_load="nodal")
+    for tolerance in (None, 0.0, float("nan")):
+        with pytest.raises(ValueError, match="tangential_tolerance"):
+            ProjectSourceTotalHodge(mesh, source, ("total",), tangential_tolerance=tolerance)
     common = dict(reduced_materials=("reduced",), total_materials=("total",),
                   interface_boundary="source_total_interface", order=1, dirichlet_bbbnd="GND")
     with ng.TaskManager(), pytest.raises(ValueError, match="assembled permeability"):
@@ -502,7 +399,3 @@ def test_surface_flux_needs_its_gate_and_its_permeability():
             mesh, source, 0.0, 1.0, (3.0, 0.0, 0.0),
             mu_cf=ng.CF(5.0 * MU_0), mu_r_by_material={"reduced": 1.0, "total": 5.0},
             reduced_source_load="surface_flux", **common)
-    with pytest.raises(ValueError, match="total_source_potential"):
-        SolveMagnetostaticMixedTotalReducedOmegaKelvin(
-            mesh, source, 0.0, 1.0, (3.0, 0.0, 0.0), mu_r_by_material={"total": 5.0},
-            total_source_load="surface_flux", **common)

@@ -139,7 +139,7 @@ def test_cli_preserves_hold_and_partial_energy_evidence(tmp_path, monkeypatch, s
 
     def project_source(*args, **kwargs):
         projection_calls.append(kwargs)
-        return {'potential': 0, 'harmonic_field': 0, 'relative_harmonic_norm': 0,
+        return {'potential': 0, 'relative_tangential_residual': 0,
                 'bonus_intorder': kwargs['bonus_intorder']}
 
     solver = SimpleNamespace(
@@ -185,13 +185,13 @@ def test_cli_preserves_hold_and_partial_energy_evidence(tmp_path, monkeypatch, s
     assert len(calls) == len(expected_bonuses)
     assert all(call['return_system'] is True for call in calls)
     assert projection_calls == [
-        {'order': 3, 'bonus_intorder': value} for value in expected_bonuses]
+        {'order': 3, 'bonus_intorder': value, 'tangential_tolerance': 0.05} for value in expected_bonuses]
     assert report['source_hodge_by_bonus'] == {
-        str(value): {'bonus_intorder': value, 'relative_harmonic_norm': 0}
+        str(value): {'bonus_intorder': value, 'relative_tangential_residual': 0}
         for value in expected_bonuses}
     assert report['acceptance'].startswith('HOLD:')
     row = report['rows'][0]
-    assert row['source_hodge'] == {'bonus_intorder': 4, 'relative_harmonic_norm': 0}
+    assert row['source_hodge'] == {'bonus_intorder': 4, 'relative_tangential_residual': 0}
     assert all(row['source_hodge']['bonus_intorder'] == row['bonus'] for row in report['rows'])
     assert row['linear_residual'] == {'raw': 'retained'}
     if scenario == 'second_audit_raises':

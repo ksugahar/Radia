@@ -18,8 +18,7 @@ def disconnected_mesh():
 
 
 @pytest.mark.parametrize('order', [1, 2])
-@pytest.mark.parametrize('load', ['volume', 'surface_flux'])
-def test_vertex_gauge_is_exact_and_field_independent(disconnected_mesh, order, load):
+def test_vertex_gauge_is_exact_and_field_independent(disconnected_mesh, order):
     mesh = disconnected_mesh
     source = ng.CF((1., 2., -.3))
     vertices = [[v.nr for v in mesh.vertices if (v.point[0] < .01) == first]
@@ -29,8 +28,7 @@ def test_vertex_gauge_is_exact_and_field_independent(disconnected_mesh, order, l
     with ng.TaskManager():
         for chosen in choices:
             result = ProjectSourceTotalHodge(
-                mesh, source, ('iron',), order=order, source_load=load,
-                tangential_tolerance=1e-8 if load == 'surface_flux' else None,
+                mesh, source, ('iron',), order=order, tangential_tolerance=1e-8,
                 gauge_vertices=chosen)
             assert result['gauge']['vertices'] == chosen
             for dof in result['gauge']['dofs']:
@@ -53,11 +51,12 @@ def test_vertex_gauge_requires_one_owned_vertex_per_component(disconnected_mesh)
     mesh = disconnected_mesh
     source = ng.CF((1., 0., 0.))
     with ng.TaskManager():
-        default = ProjectSourceTotalHodge(mesh, source, ('iron',))
+        default = ProjectSourceTotalHodge(mesh, source, ('iron',), tangential_tolerance=1e-8)
         assert len(default['gauge']['vertices']) == 2
         for chosen in ([], [0], [0, 0], [-1, 0], [True, 1]):
             with pytest.raises(ValueError, match='gauge_vertices'):
-                ProjectSourceTotalHodge(mesh, source, ('iron',), gauge_vertices=chosen)
+                ProjectSourceTotalHodge(mesh, source, ('iron',), tangential_tolerance=1e-8,
+                                        gauge_vertices=chosen)
 
 
 @pytest.mark.parametrize('order', [2, 3])
@@ -75,7 +74,7 @@ def test_nonpolynomial_flux_is_balanced_per_component(disconnected_mesh, order):
         # This deliberately coarse test isolates compatibility, not source accuracy.
         results = [ProjectSourceTotalHodge(
             mesh, source, ('iron',), order=order, bonus_intorder=0,
-            source_load='surface_flux', tangential_tolerance=1.0,
+            tangential_tolerance=1.0,
             gauge_vertices=tuple(choose(v) for v in components))
             for choose in (min, max)]
         for result in results:
@@ -118,5 +117,5 @@ def test_non_solenoidal_source_is_not_hidden_by_mean_removal(disconnected_mesh):
         with pytest.raises(RuntimeError, match='component compatibility failed'):
             ProjectSourceTotalHodge(
                 disconnected_mesh, ng.CF((ng.x, ng.y, ng.z)), ('iron',),
-                order=2, source_load='surface_flux', bonus_intorder=16,
+                order=2, bonus_intorder=16,
                 tangential_tolerance=1.0)

@@ -205,7 +205,7 @@ def test_coil_yoke_journal_uses_kelvin_not_a_finite_outer_air_box(tmp_path):
     assert contract["response_materials"] == ("iron", "air", "kelvin")
     assert contract["coil_source"] == "shared mesh-free CoilBuilder solid current"
     assert contract["mixed_h1_source_potential"] == (
-        "total_volume_hodge_with_harmonic_cut"
+        "total_omega_with_gated_source_projection"
     )
     assert contract["finite_outer_air_box_forbidden"] is True
     assert vol.name == "coil_yoke_kelvin.vol"
