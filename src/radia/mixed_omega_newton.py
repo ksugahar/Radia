@@ -85,7 +85,8 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
 
     On CPU, ``linear_solver="cg"`` uses AMG for the Newton tangent's SPD block.
     The matching-trace form uses H1 AMG and the mixed form uses AMGPreconditioner
-    after eliminating the matching trace constraints.
+    after eliminating the matching trace constraints. The initial linear solve
+    uses the same solver.
 
     ``Backend="gpu"`` with the condensed form and ``linear_solver="cg"`` builds each
     tangent and its preconditioner on the device. The constitutive tensor is evaluated
@@ -176,7 +177,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin(
             reduced_materials=reduced, total_materials=total,
             interface_boundary=interface_boundary, order=order,
             mu_r_by_material=initial_mu, bonus_intorder=bonus_intorder,
-            inverse=inverse, return_system=True, **linear_options)
+            inverse=inverse, linear_solver=linear_solver, return_system=True, **linear_options)
     initial_seconds = time.perf_counter() - started
     fes = result["fes"]
     solution = result["solution"]

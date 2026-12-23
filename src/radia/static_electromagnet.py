@@ -168,6 +168,7 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
     nonlinear_material_bonus_intorder: int | None = None,
     nonlinear_progress_callback=None,
     inverse: str = "sparsecholesky",
+    linear_solver: str = "cg",
     bonus_intorder: int = 4,
     reduced_source_load: str = "auto",
     total_source_load: str = "auto",
@@ -188,6 +189,11 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
     the points where the result is consumed.  Non-convergence raises
     :class:`radia.mixed_omega_newton.MixedOmegaNewtonNotConverged`.
 
+    ``linear_solver="cg"`` (default) solves the volume systems (the iron source
+    projection, the linear solve and every Newton tangent) by AMG-preconditioned
+    CG with a true-residual check; ``"direct"`` factorizes them.  Interface trace
+    systems are small and always factorized.
+
     ``source_potential_contract="total_hodge"`` is the general CoilBuilder
     route.  It retains the non-exact harmonic/cut component of a linked source
     inside total-potential iron instead of forcing it into a scalar trace.
@@ -204,27 +210,29 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
     region, ``"surface_flux"`` uses the equal boundary normal-flux form
     (``div H_s = 0``) and evaluates the source on faces only.
 
-    ``"auto"`` (default) chooses ``"surface_flux"`` for B-H iron under
-    ``total_hodge`` with a ``source_trace_tolerance``, and ``"volume"``
-    otherwise.  If the surface Hodge gate then fails (a source that links the
+    ``"auto"`` (default) chooses ``"surface_flux"``, for linear and B-H iron
+    alike, under ``total_hodge`` with a ``source_trace_tolerance`` and the
+    exact source, and ``"volume"`` otherwise.  If the surface Hodge gate then fails (a source that links the
     iron), the total load falls back to ``"volume"``.  The reason is recorded
     in ``source_trace["load_selection"]``.  The volume route's lift lies in
     the response space, which makes it split-invariant: in the iron it is
     algebraically reduced potential, so it carries the Simkin-Trowbridge
     cancellation error.  That error is 0.2-0.4 % on the ESRF C-type example
-    at P2.  The gated surface route keeps total Omega in the iron.
+    at P2, but it grows with ``|H_s| / |H|`` on coarse iron meshes, where an
+    air-gap field does not reveal it.  The gated surface route keeps total
+    Omega in the iron, ``H = -grad(phi_total)``.
     ``total_source_load="surface_flux"`` requires the ``total_hodge``
     contract and ``source_trace_tolerance``, which then also gates the iron
     boundary tangential residual: a linked source that the surface form cannot
     represent fails instead of losing its harmonic part.
 
-    With ``bh_table`` the reduced surface load is exact (air stays at mu0).
-    The iron term ``mu(H) (H_s + grad Phi_s) . grad v`` cannot move to the
-    boundary because ``mu`` varies, so ``total_source_load="surface_flux"``
-    drops that harmonic remainder instead: once the gate shows the source is
-    exact on the iron, the remainder is zero in the continuous problem and
-    only the Hodge projection error of ``Phi_s``.  The result records it as
-    ``iron_harmonic_remainder="dropped"``.
+    The reduced surface load is exact because air stays at mu0.  In the iron
+    ``total_source_load="surface_flux"`` drops the harmonic remainder
+    ``H_s + grad Phi_s``: once the gate shows the source is exact on the iron,
+    the remainder is zero in the continuous problem and only the Hodge
+    projection error of ``Phi_s``.  Keeping it would add that error, which
+    scales with ``H_s``, to the much smaller iron field.  The result records
+    it as ``iron_harmonic_remainder="dropped"``.
 
     ``source_representation="nodal"`` replaces the coil field in every load
     (reduced load, source traces, iron Hodge projection and iron load) by its
@@ -235,15 +243,16 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
     grows where the mesh does not resolve the coil's proximity, so it must be
     validated per mesh.  Linear only.
     """
-    from radia.kelvin_solver import SOURCE_LOADS
+    from radia.kelvin_solver import SOURCE_LOADS, _check_linear_solver
 
+    _check_linear_solver(linear_solver)
     for name, value in (("reduced_source_load", reduced_source_load),
                         ("total_source_load", total_source_load)):
         if value != "auto" and value not in SOURCE_LOADS:
             raise ValueError(f"{name} must be 'auto' or one of {SOURCE_LOADS}; got {value!r}")
-    # "auto": the gated surface-flux route for B-H iron under total_hodge
-    # (remainder-free, see the docstring), the volume load otherwise.
-    gated_surface = (bh_table is not None and source_potential_contract == "total_hodge"
+    # "auto": the gated surface-flux route under total_hodge (total Omega in
+    # the iron, see the docstring), the volume load otherwise.
+    gated_surface = (source_potential_contract == "total_hodge"
                      and source_trace_tolerance is not None and source_representation == "exact")
     load_selection = {"requested": {"reduced": reduced_source_load, "total": total_source_load}}
     total_auto = total_source_load == "auto"
@@ -353,7 +362,6 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
             "relative_tolerance": source_trace_tolerance,
         }
         total_source_h = None
-        total_source_potential = None
         total_source_materials = ()
     elif source_potential_contract == "total_hodge":
         total_source_materials = tuple(
@@ -368,6 +376,7 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
                 order=int(source_projection_order),
                 bonus_intorder=bonus_intorder,
                 source_load=load,
+                linear_solver=linear_solver,
                 tangential_tolerance=(source_trace_tolerance
                                       if load == "surface_flux" else None),
             )
@@ -409,21 +418,18 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
         source_potential = source_hodge["potential"]
         kelvin_source_potential = (
             None if kelvin_trace is None else kelvin_trace["potential"])
-        if total_source_load == "surface_flux" and bh_table is not None:
-            # mu(H) varies in the iron: keep the gated exact part only.
+        projected_materials = list(total_source_materials)
+        if total_source_load == "surface_flux":
+            # Total Omega in the iron: keep the gated exact part only.
             total_source_h = None
-            total_source_potential = None
             total_source_materials = ()
-        elif total_source_load == "surface_flux":
-            total_source_h = total_load_h
-            total_source_potential = source_hodge["potential"]
         else:
             total_source_h = source_hodge["harmonic_field"]
-            total_source_potential = None
         source_diagnostics = {
             "contract": source_potential_contract,
             "projection_order": int(source_projection_order),
             "total_source_materials": list(total_source_materials),
+            "source_projection_materials": projected_materials,
             "iron_relative_harmonic_norm": (
                 None if source_hodge["relative_harmonic_norm"] is None
                 else float(source_hodge["relative_harmonic_norm"])),
@@ -432,10 +438,10 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
             "reduced_source_load": reduced_source_load,
             "total_source_load": total_source_load,
             "iron_harmonic_remainder": (
-                "dropped" if total_source_load == "surface_flux" and bh_table is not None
-                else "boundary_identity" if total_source_load == "surface_flux"
-                else "volume"),
+                "dropped" if total_source_load == "surface_flux" else "volume"),
             "projection_bonus_intorder": source_hodge["bonus_intorder"],
+            "projection_linear_solver": source_hodge.get("linear_solver"),
+            "projection_linear_iterations": source_hodge.get("linear_iterations"),
             "kelvin_exterior_source": (
                 "exact pulled-back field" if kelvin_trace is None
                 else "projected interface trace"),
@@ -459,7 +465,6 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
         source_potential = source_volume["potential"]
         kelvin_source_potential = source_potential
         total_source_h = None
-        total_source_potential = None
         total_source_materials = ()
         source_diagnostics = {
             "contract": source_potential_contract,
@@ -478,6 +483,7 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
         "dirichlet_bbbnd": domain.ground_boundary,
         "bonus_intorder": int(bonus_intorder),
         "inverse": inverse,
+        "linear_solver": linear_solver,
         "kelvin_mats": domain.kelvin_materials,
         "kelvin_match_exact": True,
         "kelvin_interface_boundary": domain.kelvin_interface,
@@ -496,8 +502,6 @@ def SolveStaticElectromagnetMixedTotalReducedOmega(
             kelvin_offset,
             mu_r_by_material=dict(linear_mu_r_by_material),
             reduced_source_load=reduced_source_load,
-            total_source_load=total_source_load,
-            total_source_potential=total_source_potential,
             load_source_h=reduced_load_h,
             **common,
         )

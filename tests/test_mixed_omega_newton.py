@@ -417,8 +417,9 @@ def test_cpu_amg_rebuilds_for_each_newton_step(case, monkeypatch, condensed):
     if condensed:
         assert matrices and set(matrices) == {"h1amg"}
     else:
-        assert len(matrices) == len(history)
-        assert not np.array_equal(matrices[0], matrices[1])
+        # One setup for the initial linear solve, then one per Newton tangent.
+        assert len(matrices) == 1 + len(history)
+        assert not np.array_equal(matrices[1], matrices[2])
     assert all(0 < row["linear_iterations"] < 3000 for row in history)
     mesh = case[0]
     for point in [(0.5, 0.1, 0.2), (-0.5, 0.1, 0.2)]:

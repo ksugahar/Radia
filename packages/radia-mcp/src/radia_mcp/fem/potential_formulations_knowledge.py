@@ -215,9 +215,12 @@ For static magnetostatic with current source:
 
 ## Critical pitfall
 
-In nonlinear iron, reduced potential schemes can have **cancellation errors**:
-H_source - grad Omega ≈ 0 in heavily-saturated regions, losing precision.
-Switch to total Omega in heavily-saturated regions, reduced in air.
+In high-permeability iron, reduced potential schemes have **cancellation
+errors**: H_source and grad Omega nearly cancel, and the small iron H is lost
+in their discretization error. It is worst in weakly saturated iron (largest
+mu) on coarse meshes and fades as the iron saturates. Use total Omega,
+H = -grad Omega, in all iron and reduced Omega in the air that holds the coil.
+The air-gap field barely shows the error; check B inside the iron.
 """
 
 

@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Recommend total potential in the iron with AMG-preconditioned CG for mixed total/reduced Omega, and correct where the reduced-potential cancellation error occurs: in high-permeability, weakly saturated iron.
+
 - ModelIR mesh-cell regions can combine selections from multiple mesh bindings, and planar and axisymmetric acoustic pressure can use edge supports.
 
 - Specify harmonic material loss factors and prescribed-current electrodes.

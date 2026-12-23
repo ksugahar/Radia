@@ -177,6 +177,46 @@ def _measure_integral(mesh, integrand, measure, *, boundary):
     form.Assemble()
     return float(form.vec[0])
 
+LINEAR_SOLVERS = ("direct", "cg")
+
+
+def _check_linear_solver(value):
+    if value not in LINEAR_SOLVERS:
+        raise ValueError(f"linear_solver must be one of {LINEAR_SOLVERS}; got {value!r}")
+
+
+def _solve_checked_amg(a_bf, f_lf, fes, potential_gf, *, free_dofs=None):
+    """AMG-preconditioned CG on the free block of an SPD H1 system, residual checked."""
+    from ngsolve.krylovspace import CGSolver
+    from scipy.sparse import coo_matrix, diags
+    from radia._residual_gate import check_true_residual
+    from radia.ams import AMGPreconditioner
+    from radia.ngsolve_sparse import RealSparseMatrixType
+
+    matrix = a_bf.mat
+    free = np.fromiter((bool(v) for v in (fes.FreeDofs() if free_dofs is None else free_dofs)),
+                       dtype=bool, count=fes.ndof)
+    rows, cols, values = matrix.COO()
+    assembled = coo_matrix((np.asarray(values), (np.asarray(rows), np.asarray(cols))),
+                           shape=(fes.ndof, fes.ndof)).tocsr()
+    if isinstance(matrix, RealSparseMatrixType(symmetric=True)):
+        assembled = assembled + assembled.T - diags(assembled.diagonal())
+    block = assembled[free][:, free].tocoo()
+    native = RealSparseMatrixType().CreateFromCOO(block.row, block.col, block.data, *block.shape)
+    solver = CGSolver(native, AMGPreconditioner(native), tol=1e-12, maxiter=3000,
+                      printrates=False)
+    rhs, answer = native.CreateColVector(), native.CreateRowVector()
+    rhs.FV().NumPy()[:] = f_lf.vec.FV().NumPy()[free]
+    answer.data = solver * rhs
+    potential_gf.vec[:] = 0.0
+    potential_gf.vec.FV().NumPy()[free] = answer.FV().NumPy()
+    residual = f_lf.vec.CreateVector()
+    residual.data = f_lf.vec - matrix * potential_gf.vec
+    return check_true_residual(
+        matrix, residual.FV().NumPy(), potential_gf.vec.FV().NumPy(),
+        f_lf.vec.FV().NumPy(), free, "AMG-CG FE"), int(solver.iterations)
+
+
 def _solve_checked_direct(a_bf, f_lf, fes, potential_gf, inverse, *, free_dofs=None):
     """Solve a homogeneous-Dirichlet FE system and check its free-row residual."""
     if inverse != "sparsecholesky":
@@ -790,7 +830,7 @@ def _balance_surface_source_load(mesh, fes, load, test, signs, component_dofs,
 def ProjectSourceTotalHodge(
         mesh, H_s, total_source_materials, *, order=2, inverse="sparsecholesky",
         gauge_vertices=None, bonus_intorder=4, source_load="volume",
-        tangential_tolerance=None):
+        tangential_tolerance=None, linear_solver="direct"):
     """Split a linked source inside total-potential materials.
 
     On a multiply connected iron body a curl-free coil field need not be the
@@ -828,9 +868,13 @@ def ProjectSourceTotalHodge(
     actual H1 assembly quadrature. Larger defects raise
     :class:`SurfaceFluxCompatibilityFailed`; resolve the source quadrature
     or source closure explicitly rather than absorbing it at the gauge.
+
+    ``linear_solver="cg"`` solves the projection by AMG-preconditioned CG
+    instead of a sparse factorization, under the same true-residual check.
     """
     if inverse != "sparsecholesky":
         raise ValueError("source projection requires inverse='sparsecholesky'")
+    _check_linear_solver(linear_solver)
     _check_source_load("source_load", source_load)
     if source_load == "surface_flux" and (
             tangential_tolerance is None or not math.isfinite(float(tangential_tolerance))
@@ -886,8 +930,13 @@ def ProjectSourceTotalHodge(
                 / sum(c["boundary_area"] for c in component_balance),
         }
     potential_gf = GridFunction(fes, name="total_source_potential")
-    linear_residual = _solve_checked_direct(
-        a_bf, f_lf, fes, potential_gf, inverse, free_dofs=free_dofs)
+    linear_iterations = None
+    if linear_solver == "cg":
+        linear_residual, linear_iterations = _solve_checked_amg(
+            a_bf, f_lf, fes, potential_gf, free_dofs=free_dofs)
+    else:
+        linear_residual = _solve_checked_direct(
+            a_bf, f_lf, fes, potential_gf, inverse, free_dofs=free_dofs)
     full_residual = f_lf.vec.CreateVector()
     full_residual.data = f_lf.vec - a_bf.mat * potential_gf.vec
     gauge_diagnostics = {
@@ -920,6 +969,8 @@ def ProjectSourceTotalHodge(
             "free_dofs": free_dofs,
             "linear_true_relative_residual": linear_residual,
             "inverse": "sparsecholesky",
+            "linear_solver": linear_solver,
+            "linear_iterations": linear_iterations,
             "harmonic_field": harmonic_field,
             "fes": fes,
             "relative_harmonic_norm": None,
@@ -943,6 +994,8 @@ def ProjectSourceTotalHodge(
         "free_dofs": free_dofs,
         "linear_true_relative_residual": linear_residual,
         "inverse": "sparsecholesky",
+        "linear_solver": linear_solver,
+        "linear_iterations": linear_iterations,
         "harmonic_field": harmonic_field,
         "fes": fes,
         "relative_harmonic_norm": harmonic_norm / max(source_norm, 1.0e-300),
@@ -1166,7 +1219,8 @@ def SolveMagnetostaticReducedOmegaKelvin(
         "data; automatic substitution is not supported.")
 
 
-def _matching_trace_direct_inverse(matrix, fes, *, order, cache=None, primal_cg=False):
+def _matching_trace_direct_inverse(matrix, fes, *, order, cache=None, primal_cg=False,
+                                   primal_tolerance=1e-12):
     """Eliminate matching H1 trace constraints before SparseCholesky.
 
     Solve the consistent free-row saddle system without a penalty or a changed
@@ -1178,7 +1232,8 @@ def _matching_trace_direct_inverse(matrix, fes, *, order, cache=None, primal_cg=
     An optional solve-local cache reuses topology and symbolic factorization.
     Its earlier inverses must not be used after another call updates the cache.
     The assembled constraints are still checked on every call.
-    With primal_cg, rebuild AMGPreconditioner for the current reduced matrix.
+    With primal_cg, rebuild AMGPreconditioner for the current reduced matrix;
+    ``primal_tolerance`` is its CG tolerance.
     """
     from radia.ngsolve_sparse import RealSparseMatrixType
     import ngsolve as ng
@@ -1314,7 +1369,7 @@ def _matching_trace_direct_inverse(matrix, fes, *, order, cache=None, primal_cg=
         preconditioner = AMGPreconditioner(primal_native)
         amg_setup_seconds = time.perf_counter() - started
         primal_inverse = CGSolver(primal_native, preconditioner,
-                                  tol=1e-12, maxiter=3000, printrates=False)
+                                  tol=float(primal_tolerance), maxiter=3000, printrates=False)
     else:
         primal_native, primal_inverse = factor(constrained_primal, "primal_factor")
 
@@ -1343,7 +1398,7 @@ def _matching_trace_direct_inverse(matrix, fes, *, order, cache=None, primal_cg=
                 relative = float(np.linalg.norm(constrained_primal @ reduced_solution - reduced_rhs))
                 relative /= residual_scale(np.linalg.norm(reduced_rhs))
                 if not np.isfinite(relative) or relative > RELATIVE_LIMIT:
-                    raise RuntimeError(f"Newton primal CG true relative residual {relative:.3e} "
+                    raise RuntimeError(f"mixed Omega primal CG true relative residual {relative:.3e} "
                                        f"exceeds {RELATIVE_LIMIT:g}")
             u = lift + transform @ reduced_solution
             lm = apply(trace_native, trace_inverse,
@@ -1455,7 +1510,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
         kelvin_match_exact=False,
         reduced_source_load="volume", total_source_load="volume",
         total_source_potential=None, load_source_h=None,
-        current_free_total_source_boxes=None):
+        current_free_total_source_boxes=None, linear_solver="direct"):
     """Solve the mixed total/reduced Omega formulation.
 
     The total/reduced scalar-potential split of Simkin and Trowbridge
@@ -1471,6 +1526,10 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
     matrix assembly, source RHS assembly, factorization and backsolve.
     Completed subphase durations are returned in ``phase_timings_seconds``;
     these do not include mesh, space setup or postprocessing time.
+
+    ``linear_solver="cg"`` eliminates the matching trace constraints and
+    solves the remaining SPD primal system by AMG-preconditioned CG; only the
+    interface trace mass is factorized. ``"direct"`` factorizes both.
 
     ``H_s`` is used in ``reduced_materials`` (the source enclosure), where
     ``H = H_s - grad(phi_reduced)``.  A linked coil may additionally supply
@@ -1607,6 +1666,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
     if inverse != "sparsecholesky":
         raise ValueError("direct FE solves require inverse='sparsecholesky'")
     _check_source_load("reduced_source_load", reduced_source_load)
+    _check_linear_solver(linear_solver)
     _check_source_load("total_source_load", total_source_load)
     if (total_source_load == "surface_flux") != (total_source_potential is not None):
         raise ValueError(
@@ -2005,7 +2065,12 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
 
     solution = GridFunction(fes)
     inverse_mat = timed_phase(
-        "factorization", lambda: _matching_trace_direct_inverse(a_bf.mat, fes, order=order))
+        "factorization", lambda: _matching_trace_direct_inverse(
+            a_bf.mat, fes, order=order, primal_cg=linear_solver == "cg",
+            # The iron field is a small part of the CG norm at high mu_r: at
+            # 1e-12 it kept a 2e-6 error for mu_r = 1e4.  No later step of a
+            # linear solve corrects it.
+            primal_tolerance=1e-14))
     if total_dirichlet_cf is None and not has_surface:
         effective_load = f_lf.vec
         def apply_inverse():
@@ -2061,7 +2126,7 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
 
     if not np.isfinite(solution.vec.FV().NumPy()).all():
         raise RuntimeError(
-            f"mixed Omega direct inverse {inverse!r} produced a non-finite solution; "
+            f"mixed Omega {linear_solver} solve ({inverse!r}) produced a non-finite solution; "
             "the saddle-point factorization is unsupported or failed (no fallback)")
 
     # A direct solve has no iteration history, but it still has a residual.
@@ -2154,6 +2219,8 @@ def SolveMagnetostaticMixedTotalReducedOmegaKelvin(
         "total_source_h": total_source_h,
         "total_source_materials": total_source_materials,
         "current_free_total_certificate": current_free_total_certificate,
+        "linear_solver": linear_solver,
+        "linear_iterations": inverse_mat.iterations,
         "source_loads": {"reduced": reduced_source_load, "total": total_source_load,
                          "surface_flux_balance": source_load_diagnostics},
         "H_cf": H_cf,

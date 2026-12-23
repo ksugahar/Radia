@@ -2401,9 +2401,12 @@ B_cf = result["B_cf"]
   linear total material, including explicit vacuum entries. Do not silently
   replace an unspecified pole piece by vacuum. P1 returned H, mu and B refer
   to the same assembled iterate; check both constitutive and iteration change.
-- The interface multiplier makes the system symmetric indefinite.  Use the
-  explicit SparseCholesky path with true-residual validation; do not
-  incorrectly force a positive-definite CG solve.
+- The interface multiplier makes the assembled system symmetric indefinite:
+  do not run a positive-definite CG on it as it stands. With
+  `linear_solver="cg"` the solver first eliminates the matching trace
+  constraints; the remaining primal system is SPD and is solved by
+  AMG-preconditioned CG with a true-residual check. Only the small interface
+  trace mass is factorized. `linear_solver="direct"` factorizes both.
 
 ## Cut / cohomology rule
 
@@ -2419,12 +2422,37 @@ the quadrature-point PCHIP Newton solver; the mixed-Omega Picard lanes were
 retired on 2026-09-30. Newton is not a hysteresis model. Linear total
 materials beside B-H iron must be declared in `linear_mu_r_by_material`.
 
-The adapter defaults both source loads to `"auto"`: B-H iron with an exact
-source, the `total_hodge` contract and a source-trace tolerance selects the
-gated surface-flux load; other supported cases select volume loads. Preserve
-`source_trace["load_selection"]` in results so requested and selected loads
-and their reason are auditable. The low-level Kelvin solver does not perform
-this automatic selection.
+## Recommended route: total potential in the iron, AMG-CG
+
+```python
+result = SolveStaticElectromagnetMixedTotalReducedOmega(
+    mesh, radia.FieldCoefficient(coil, "h"), domain, R_K, kelvin_center,
+    order=2, bh_table=table,                  # or linear_mu_r_by_material={...}
+    source_potential_contract="total_hodge",
+    source_trace_tolerance=0.05,              # required: it gates the route
+    kelvin_source_h=exterior_source)          # loads "auto", linear_solver="cg"
+trace = result["static_electromagnet_contract"]["source_trace"]
+assert trace["iron_harmonic_remainder"] == "dropped"
+```
+
+The adapter defaults both source loads to `"auto"`: linear or B-H iron with an
+exact source, the `total_hodge` contract and a source-trace tolerance selects
+the gated surface-flux load, and the iron field is `H = -grad(phi_total)`.
+Without a tolerance, or when the gate finds a source that links the iron, the
+volume load is used. That load keeps `H_s + grad(Phi_s)` in the iron, which is
+algebraically a reduced potential there: its projection error scales with
+`|H_s|`, not with the far smaller iron `|H|`. In high-permeability, weakly
+saturated iron on a coarse mesh it can reach tens of percent of the iron B
+while the air-gap field still agrees to a fraction of a percent. Never accept
+the iron field on an air-gap check: compare B inside the iron, and check
+`iron_harmonic_remainder` is `"dropped"`. Do not pass
+`total_source_load="volume"` for a source that does not link the iron.
+
+Preserve `source_trace["load_selection"]` in results so requested and selected
+loads and their reason are auditable. The low-level Kelvin solver does not
+perform this automatic selection and defaults to `linear_solver="direct"`.
+Compare element-wise fields between solvers: nodal averaging of B alone can
+differ from the element field by several percent on a coarse iron mesh.
 
 Keep source quadrature (`bonus_intorder`) separate from material quadrature:
 use `nonlinear_material_bonus_intorder` in the adapter, or

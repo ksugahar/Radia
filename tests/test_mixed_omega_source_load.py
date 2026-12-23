@@ -262,11 +262,13 @@ def test_nonlinear_reduced_surface_flux_matches_the_volume_load(nonlinear_case, 
 @pytest.mark.parametrize("case, expected", [
     ("bh_gate_passes", ["surface_flux"]),
     ("bh_gate_fails", ["surface_flux", "volume"]),
-    ("linear", ["volume"]),
+    ("linear", ["surface_flux"]),
+    ("linear_gate_fails", ["surface_flux", "volume"]),
+    ("linear_no_tolerance", ["volume"]),
     ("bh_no_tolerance", ["volume"]),
 ])
-def test_auto_source_load_prefers_the_gated_surface_route_for_bh_iron(monkeypatch, case, expected):
-    """Default loads: gated surface flux for B-H iron under total_hodge, volume otherwise."""
+def test_auto_source_load_prefers_the_gated_surface_route(monkeypatch, case, expected):
+    """Default loads: gated surface flux under total_hodge, volume otherwise."""
     import warnings
 
     import radia.kelvin_solver as kelvin
@@ -280,7 +282,7 @@ def test_auto_source_load_prefers_the_gated_surface_route_for_bh_iron(monkeypatc
 
     def hodge(mesh, H_s, materials, *, source_load, tangential_tolerance, **kwargs):
         calls.append(source_load)
-        if case == "bh_gate_fails" and source_load == "surface_flux":
+        if case.endswith("gate_fails") and source_load == "surface_flux":
             raise kelvin.SurfaceFluxGateFailed(0.2, tangential_tolerance)
         assert (tangential_tolerance is not None) == (source_load == "surface_flux")
         return {"potential": 0.0, "harmonic_field": None, "relative_harmonic_norm": None,
@@ -295,9 +297,9 @@ def test_auto_source_load_prefers_the_gated_surface_route_for_bh_iron(monkeypatc
                         lambda self, *args: None)
     domain = StaticElectromagnetMixedDomain(
         reduced_materials=("air",), total_materials=("iron", "kelvin"), nonlinear_materials=("iron",))
-    material = ({"linear_mu_r_by_material": {"iron": 100.0}} if case == "linear"
+    material = ({"linear_mu_r_by_material": {"iron": 100.0}} if case.startswith("linear")
                 else {"bh_table": [[0.0, 0.0], [1.0, 1.0]]})
-    tolerance = None if case == "bh_no_tolerance" else 0.05
+    tolerance = None if case.endswith("no_tolerance") else 0.05
     with warnings.catch_warnings(record=True) as caught, pytest.raises(Stop):
         warnings.simplefilter("always")
         SolveStaticElectromagnetMixedTotalReducedOmega(
@@ -306,11 +308,52 @@ def test_auto_source_load_prefers_the_gated_surface_route_for_bh_iron(monkeypatc
     assert calls == expected
     # The fallback is never silent: it warns with the measured gate.
     fallback = [w for w in caught if "selected 'volume'" in str(w.message)]
-    if case == "bh_gate_fails":
+    if case.endswith("gate_fails"):
         assert len(fallback) == 1 and issubclass(fallback[0].category, RuntimeWarning)
         assert "2.000e-01 exceeds 5.000e-02" in str(fallback[0].message)
     else:
         assert fallback == []
+
+
+@pytest.mark.parametrize("linear", [True, False])
+@pytest.mark.parametrize("load, remainder", [("auto", "dropped"), ("volume", "volume")])
+def test_total_potential_iron_carries_no_coil_field(monkeypatch, linear, load, remainder):
+    """The surface route solves H = -grad(phi) in the iron: no H_s term reaches the solver."""
+    import radia.kelvin_solver as kelvin
+    import radia.mixed_omega_newton as newton
+    from radia.static_electromagnet import (
+        StaticElectromagnetMixedDomain, SolveStaticElectromagnetMixedTotalReducedOmega)
+
+    received = {}
+
+    def solve(*args, **kwargs):
+        received.update(kwargs)
+        return {}
+
+    monkeypatch.setattr(kelvin, "ProjectSourceTotalHodge", lambda *args, **kwargs: {
+        "potential": 0.0, "harmonic_field": "H_s remainder", "relative_harmonic_norm": None,
+        "bonus_intorder": 4})
+    monkeypatch.setattr(kelvin, "SolveMagnetostaticMixedTotalReducedOmegaKelvin", solve)
+    monkeypatch.setattr(newton, "SolveMagnetostaticMixedTotalReducedOmegaNewtonKelvin", solve)
+    monkeypatch.setattr(StaticElectromagnetMixedDomain, "_validate_mesh_labels",
+                        lambda self, *args: None)
+    domain = StaticElectromagnetMixedDomain(
+        reduced_materials=("air",), total_materials=("iron", "kelvin"),
+        nonlinear_materials=() if linear else ("iron",))
+    material = ({"linear_mu_r_by_material": {"iron": 100.0}} if linear
+                else {"bh_table": [[0.0, 0.0], [1.0, 1.0]]})
+    result = SolveStaticElectromagnetMixedTotalReducedOmega(
+        _mesh(0.6), ng.CF((0.0, 0.0, 1.0)), domain, 1.0, (0.0, 0.0, 0.0), order=1,
+        source_potential_contract="total_hodge", source_trace_tolerance=0.05,
+        kelvin_source_h=ng.CF((0.0, 0.0, 0.0)), total_source_load=load, **material)
+    dropped = remainder == "dropped"
+    assert received["total_source_h"] == (None if dropped else "H_s remainder")
+    assert received["total_source_materials"] == (() if dropped else ("iron",))
+    assert received.get("total_source_load", "volume") == "volume"
+    assert received["linear_solver"] == "cg"
+    trace = result["static_electromagnet_contract"]["source_trace"]
+    assert trace["iron_harmonic_remainder"] == remainder
+    assert trace["source_projection_materials"] == ["iron"]
 
 
 @pytest.mark.parametrize("explicit, error", [
@@ -342,6 +385,41 @@ def test_source_load_fallback_is_limited_to_the_auto_gate(monkeypatch, explicit,
             source_potential_contract="total_hodge", source_trace_tolerance=0.05,
             total_source_load=explicit, bh_table=[[0.0, 0.0], [1.0, 1.0]])
     assert calls == ["surface_flux"]
+
+
+@pytest.mark.parametrize("order", [1, 2])
+def test_amg_cg_reproduces_the_direct_total_potential_solution(order):
+    from radia.kelvin_solver import (
+        ProjectSourceTotalHodge, SolveMagnetostaticMixedTotalReducedOmegaKelvin)
+
+    mesh = _mesh(0.4, point_gauge=True)
+    source = _divergence_free_source()
+    fields = {}
+    with ng.TaskManager():
+        for solver in ("direct", "cg"):
+            hodge = ProjectSourceTotalHodge(
+                mesh, source, ("total",), order=order, source_load="surface_flux",
+                tangential_tolerance=0.2, bonus_intorder=SOURCE_BONUS_INTORDER,
+                linear_solver=solver)
+            result = SolveMagnetostaticMixedTotalReducedOmegaKelvin(
+                mesh, source, hodge["potential"], 1.0, (3.0, 0.0, 0.0),
+                mu_r_by_material={"reduced": 1.0, "total": 1.0e4},
+                reduced_materials=("reduced",), total_materials=("total",),
+                interface_boundary="source_total_interface", order=order,
+                bonus_intorder=SOURCE_BONUS_INTORDER, dirichlet_bbbnd="GND",
+                linear_solver=solver)
+            assert result["linear_solver"] == hodge["linear_solver"] == solver
+            for record in (result, hodge):
+                assert (record["linear_iterations"] is None) == (solver == "direct")
+            fields[solver] = result["B_cf"]
+        difference = fields["cg"] - fields["direct"]
+        for material in ("reduced", "total"):
+            error, norm = (ng.Integrate(ng.InnerProduct(b, b), mesh,
+                                        definedon=mesh.Materials(material))
+                           for b in (difference, fields["direct"]))
+            assert (error / norm) ** 0.5 < 1e-7
+    with pytest.raises(ValueError, match="linear_solver"):
+        ProjectSourceTotalHodge(mesh, source, ("total",), linear_solver="amg")
 
 
 def test_surface_flux_hodge_refuses_a_linked_source():
