@@ -548,18 +548,19 @@ not part of the public docs surface.
 QuadBlockHex/QuadBlockWedge remain production routes for general cells. Box closed forms are axis-aligned local oracles, not replacements for warped/curved/swept cells; removable singularities require real limits and quadrants. Average directed AB/BA FAR quadrature for HEX, WEDGE and high-order TET: upper-triangle mirroring alone does not ensure reflection invariance. One-sided switches are diagnostic only.
 
 Very thin BDM2 HEX elements and narrow gaps between HEX elements whose meshes do not line up: a pair of elements is divided
-into at most 2048 parts. A pair that needs more raises on the device; on the CPU `radia.Solve` warns, and a pair of flat
-elements keeps a rule with about 1 % error. For two unit cubes (one element each, relative permeability 1000, meshes shifted
-by 0.247) this starts at a gap of about 4 % of the element size; the magnetization is low by 1.1 % at 2 % and by 1.6 % at 1 %,
-compared with the resolved integrals on the same mesh.
+into at most 2048 parts on the CPU and 65536 on the device. On the CPU `radia.Solve` warns about a pair that needs more, and
+a pair of flat elements keeps a rule with about 1 % error. For two unit cubes (one element each, relative permeability 1000,
+meshes shifted by 0.247) this starts at a gap of about 4 % of the element size; the magnetization is low by 1.1 % at 2 % and
+by 1.6 % at 1 %, compared with the resolved integrals on the same mesh, which the device computes.
 
-Flat BDM2 HEX elements more elongated than about 40 (less when sheared) cannot be divided against themselves. The device
-raises; on the CPU every flat pair of that mesh then uses the closed form and `radia.Solve` warns. On 2x2x1 plates of aspect
-5 to 35, where both apply, the closed form was within 0.2 % of the divided integrals. Refine in the plane, or use order 1.
+Flat BDM2 HEX elements more elongated than about 40 (less when sheared) exceed the CPU division. Every flat pair of that mesh
+then uses the closed form and `radia.Solve` warns; on 2x2x1 plates of aspect 5 to 100 it was within 0.2 % of the divided
+integrals. The device divides up to an aspect of more than 100, which is slow (minutes for four elements), and raises beyond.
+Refine in the plane, or use order 1.
 
-BDM1 HEX elements across a gap below one sixth of their size: the magnetization of the same cubes is high by up to 1.8 %
-(0.8 % at a gap of 10 %, 1.5 % at 2 %). Both backends warn; elongated elements are not checked. Use order 2, or refine the
-elements at the gap.
+BDM1 HEX elements across a gap below one sixth of their size: the magnetization of the same cubes is high by up to 1.5 %.
+Both backends warn; elongated elements are not checked. Use order 2, or refine the elements at the gap. BDM1 elements more
+elongated than 5 have no shape derivative.
 
 ## Topology optimization solver contract
 

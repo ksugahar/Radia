@@ -128,13 +128,14 @@ def test_a_narrow_gap_to_a_mirror_image_is_reported():
         V.build_charge_gram(ng.HDiv(mesh, order=1), image_masks=[4], image_signs=[1.0])
 
 
-def test_thin_flat_elements_are_divided():
+@pytest.mark.parametrize("aspect,reference", [(10, 117008.5685), (25, 107648.25)])
+def test_thin_flat_elements_are_divided(aspect, reference):
     """Guards: thin flat hosts take the pair kernel like their neighbours; mixed with the closed form the magnetization
-    was 0.27 % high here and the equation indefinite at aspect 25. Assumes: the reference divides without a limit."""
+    was 0.27 % high at aspect 10 and the equation indefinite at 25. Assumes: the reference divides without a limit."""
     import radia
-    result = radia.Solve(_plate(10), order=2, mu_r=1000.0, H_ext=ng.CF((0, 0, 1e5)), tol=1e-10, gram_eps=1e-10)
+    result = radia.Solve(_plate(aspect), order=2, mu_r=1000.0, H_ext=ng.CF((0, 0, 1e5)), tol=1e-10, gram_eps=1e-10)
     value = float(np.asarray(result["M_avg"])[2])
-    assert abs(value / 117008.5685 - 1.0) < 1e-6, value
+    assert abs(value / reference - 1.0) < 1e-6, value
 
 
 def test_a_mesh_too_thin_to_divide_takes_one_rule_and_warns():

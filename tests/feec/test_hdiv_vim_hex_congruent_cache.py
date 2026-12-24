@@ -32,7 +32,7 @@ def _swept_mesh(nz=4):
     """Graded x-spacing (non-uniform, so no global lattice), uniform layers along z."""
     return MakeStructured3DMesh(
         hexes=True, nx=2, ny=1, nz=nz,
-        mapping=lambda x, y, z: (x + 0.35 * x * x, 0.8 * y, 0.5 * z))
+        mapping=lambda x, y, z: (x + 0.35 * x * x, 0.8 * y, 0.8 * z))
 
 
 def _dense_gram(mesh):
@@ -69,7 +69,7 @@ def test_congruent_cache_engages_and_reproduces_the_uncached_gram(tmp_path):
         "from radia.vim import _vim as V\n"
         "import scipy.sparse as sp\n"
         "mesh = MakeStructured3DMesh(hexes=True, nx=2, ny=1, nz=4, "
-        "mapping=lambda x, y, z: (x + 0.35 * x * x, 0.8 * y, 0.5 * z))\n"
+        "mapping=lambda x, y, z: (x + 0.35 * x * x, 0.8 * y, 0.8 * z))\n"
         "with ng.TaskManager():\n"
         "    fes = ng.HDiv(mesh, order=1)\n"
         "    B, G, M, _ = V._build_charge_gram_hex(fes, eps=1e-10, build_hmatrix=False)\n"

@@ -68,8 +68,8 @@ inline bool HexElongated(const HexPart& part)
     return longest > HexPairMaxAnisotropy*shortest;
 }
 
-// Greatest number of parts of one host pair; a pair that needs more (a very thin curved plate) is not resolved.
-constexpr int HexSplitMaxParts = 2048;
+// Greatest number of parts of one host pair on the CPU and on the device; a pair that needs more is not resolved.
+constexpr int HexSplitMaxParts = 2048, HexSplitMaxDeviceParts = 65536;
 
 // emit(target part, source part, separation class, contact) for every part, or false when the pair does not resolve:
 // a contact that no bisection makes conforming, or too many parts. A pair within the shape limit is one part.

@@ -19,10 +19,9 @@ reached -3.46 against a largest eigenvalue of 26.8, which broke the shield solve
 down in CG at iteration 11.  Above the measured boundary the graded near tensor
 rule is used instead; it restores definiteness and is flat in AR.
 
-The threshold sits at the definiteness boundary rather than at the accuracy
-crossover (~AR 3) on purpose: between 3 and 12 the Duffy family is the less
-accurate one but still definite, and it is the only family with a consistent
-shape derivative, so meshes in that band stay differentiable.
+Definiteness is not accuracy: up to AR 12 the Gram stays definite, but a plate
+magnetized across its thickness was 14 % high at AR 10.  The threshold is
+therefore 5.  A flatter pair has no consistent shape derivative and raises there.
 """
 
 from __future__ import annotations
@@ -37,7 +36,7 @@ pytest.importorskip("ngsolve")
 import ngsolve as ng
 from ngsolve.meshes import MakeStructured3DMesh
 
-DEFINITE_LIMIT = 12.0
+SHAPE_LIMIT = 5.0
 
 
 def _gram(aspect_ratio, nx=1, ny=1):
@@ -55,25 +54,35 @@ def _gram(aspect_ratio, nx=1, ny=1):
     return gram, 0.5 * (dense + dense.T)
 
 
-@pytest.mark.parametrize("aspect_ratio", [1.0, 8.0, 12.0])
-def test_up_to_the_definiteness_limit_nothing_is_routed(aspect_ratio):
+@pytest.mark.parametrize("aspect_ratio", [1.0, 5.0])
+def test_up_to_the_shape_limit_nothing_is_routed(aspect_ratio):
     gram, dense = _gram(aspect_ratio)
     stats = gram.stats()
-    assert stats["hex_exponential_rule_max_anisotropy"] == DEFINITE_LIMIT
+    assert stats["hex_exponential_rule_max_anisotropy"] == SHAPE_LIMIT
     assert stats["hex_pair_anisotropy_graded"] == 0.0, (
-        "a pair at or below the measured definiteness limit must stay on the "
+        "a pair at or below the shape limit must stay on the "
         "Duffy family, which is the only one with a consistent shape "
         "derivative")
     assert np.linalg.eigvalsh(dense)[0] > 0.0
 
 
-@pytest.mark.parametrize("aspect_ratio", [14.0, 20.0, 100.0])
+@pytest.mark.parametrize("aspect_ratio", [8.0, 14.0, 20.0, 100.0])
 def test_beyond_the_limit_routing_restores_definiteness(aspect_ratio):
     gram, dense = _gram(aspect_ratio)
     assert gram.stats()["hex_pair_anisotropy_graded"] > 0.0
     smallest = np.linalg.eigvalsh(dense)[0]
     assert smallest > 0.0, (
         f"flat hex AR {aspect_ratio} still indefinite: lambda_min {smallest:.3e}")
+
+
+def test_a_plate_of_aspect_ten_has_the_order_two_magnetization():
+    """Guards: accuracy inside the range where the exponential rules stay definite; the magnetization was 14 % high.
+    Assumes: the reference is the divided BDM2 solve of the same mesh, 0.2 % away for BDM1."""
+    import radia
+    mesh = MakeStructured3DMesh(hexes=True, nx=2, ny=2, nz=1, mapping=lambda x, y, z: (x, y, z / 20.0))
+    result = radia.Solve(mesh, order=1, mu_r=1000.0, H_ext=ng.CF((0, 0, 1e5)), tol=1e-10)
+    value = float(np.asarray(result["M_avg"])[2])
+    assert abs(value / 117008.5685 - 1.0) < 5e-3, value
 
 
 def test_the_duffy_family_is_what_loses_definiteness(monkeypatch):
@@ -139,7 +148,7 @@ def test_the_dilation_identity_still_holds_below_the_limit():
     from radia.vim._vim import _charge_basis_hex, build_charge_gram
 
     mesh = MakeStructured3DMesh(hexes=True, nx=1, ny=1, nz=1,
-                                mapping=lambda x, y, z: (x, y, z / 8.0))
+                                mapping=lambda x, y, z: (x, y, z / 4.0))
     fes = ng.HDiv(mesh, order=1)
     with ng.TaskManager():
         cb = _charge_basis_hex(fes, cob_quad=3)

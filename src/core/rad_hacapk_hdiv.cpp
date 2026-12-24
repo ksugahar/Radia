@@ -882,12 +882,11 @@ static void GaussLegendre01(int n, std::vector<double>& x, std::vector<double>& 
 //   AR         8          10         12     |     14         16         18         20
 //   lambda_min +4.8e-7    +3.6e-7    +2.5e-7|    -9.2e-5    -2.7e-4    -6.8e-4    -2.2e-3
 //   negatives   0          0          0     |     3          4          4          4
-// The boundary is sharp between 12 and 14, so 12 is the last ratio the Duffy family may take.  Beyond it
-// the graded near tensor rule is used, which restores definiteness (lambda_min +2.2e-7 at AR 20) and
-// slightly improves conditioning at every AR measured.  The threshold is deliberately NOT set at the
-// accuracy crossover (~AR 3): between 3 and 12 the Duffy family is less accurate than the graded rule but
-// still definite, and it is the only family with a consistent shape derivative, so the meshes in that band
-// stay differentiable.  Relative error of the individual rules against analytic-reduced references
+// Beyond the threshold the graded near tensor rule is used, which restores definiteness (lambda_min +2.2e-7
+// at AR 20).  Definiteness is not accuracy: a 2x2x1 plate magnetized across its thickness was 0.5 % high at
+// AR 6, 14 % at 10 and 130 % at 11.9, so the threshold is 5.  The Duffy family is the only one with a
+// consistent shape derivative; a flatter pair raises there.
+// Relative error of the individual rules against analytic-reduced references
 // (constant-monomial entries; a x a x a/AR, a = 0.1 m):
 //   AR                        1      2      3      5      8     12     20     33     50    100
 //   side-face self (Duffy)    4e-9   6e-7   8e-6   1e-4   3e-4   2e-3   1e-2   9e-3   1e-2   9e-2
@@ -899,7 +898,7 @@ static void GaussLegendre01(int n, std::vector<double>& x, std::vector<double>& 
 // the exponential rate is divided by AR.  A 100 x 100 x 1 mm hex came back with four negative
 // eigenvalues (lambda_min -3.46 against lambda_max 26.8) and the thin-shield solve broke down in CG at
 // iteration 11; the graded rule stays flat at 1e-4 for every AR measured.
-static constexpr double HEX_EXPONENTIAL_RULE_MAX_ANISOTROPY_DEFAULT = 12.0;
+static constexpr double HEX_EXPONENTIAL_RULE_MAX_ANISOTROPY_DEFAULT = 5.0;
 
 // Diagnostic A/B of the crossover (performance/accuracy class; the effective value is published in
 // hmat_stats as hex_exponential_rule_max_anisotropy).  A huge value restores the pre-2026-09-20
