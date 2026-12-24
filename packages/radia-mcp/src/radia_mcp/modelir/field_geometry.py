@@ -57,6 +57,17 @@ _RULES = {
 
 def _validate_quadrature(field, study_kinds):
     formulation = _value(field, "field:formulation")
+    plate = "field:plateCoefficientEvaluation"
+    if field.GetAttribute(plate).HasAuthoredValueOpinion():
+        mode = _value(field, plate)
+        thermal = FORMULATIONS_BY_PHYSICS["heat transfer"]
+        if mode != "nodal_maximum":
+            _fail(field, plate, f"got {mode!r}; expected nodal_maximum")
+        if formulation not in (None, *thermal):
+            _fail(field, plate, f"got formulation {formulation!r}; expected a thermal formulation")
+        quadrature = field.GetAttribute("field:boundaryMatrixQuadrature")
+        if not quadrature.HasAuthoredValueOpinion():
+            _fail(field, plate, f"got {mode!r}; expected authored field:boundaryMatrixQuadrature")
     for name, choices in _RULES.items():
         if not field.GetAttribute(name).HasAuthoredValueOpinion():
             continue

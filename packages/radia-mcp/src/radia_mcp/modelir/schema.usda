@@ -503,6 +503,7 @@ class "FieldAPI" (
     token field:stiffnessQuadrature (allowedTokens = ["four_point"])
     token field:massQuadrature (allowedTokens = ["four_point", "eleven_point"])
     token field:bodyForceQuadrature (allowedTokens = ["four_point"])
+    token field:plateCoefficientEvaluation (allowedTokens = ["nodal_maximum"])
     token field:boundaryMatrixQuadrature (allowedTokens = ["edge_midpoints"])
     token field:magneticQuadrature (allowedTokens = ["vertices_and_face_centers"])
     token field:surfaceQuadrature (allowedTokens = ["edge_midpoints"])

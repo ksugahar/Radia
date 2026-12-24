@@ -418,6 +418,37 @@ For planar models the force acts on the whole positive authored thickness.
 Axisymmetric models and default boundaries cannot use point loads.
 Point loads are compatible with inertia relief.
 
+`study:inertiaReliefAccelerations` selects a nonempty list of distinct rigid
+accelerations in model axes and requires `study:inertiaRelief = true`.
+An omitted list selects all rigid components. In planar space, a translation
+axis must lie in the plane and a rotation axis must be parallel to
+`space:planeNormal` (model z by default). In axisymmetric space only a model
+translation axis parallel to `space:axisDirection` is available. An oblique
+direction may therefore have no corresponding token.
+
+Let c be the centre of mass of the selected bodies, m their mass, I their full
+inertia tensor about c, and F and M_c the applied resultant force and moment
+about c. For each listed translation, a_i = F_i / m. For the listed rotations L,
+solve I_LL alpha_L = M_L with the principal submatrix of I, including its
+products of inertia. Unlisted accelerations are zero. Apply the body force
+density -rho (a + alpha × (x - c)). The residual has force F_U on the unlisted
+translations and moment M_U - I_UL alpha_L on the unlisted rotations. With all
+six components selected in three-dimensional space both residuals vanish,
+equivalent to an omitted list.
+
+With an authored list, `study:suppressRigidBodyMotion = true` and
+`study:rigidModeRestraints` containing `nodal_mean_zero` may carry the residual.
+A reader refuses a nonzero residual without this restraint, using a stated
+tolerance. Boundary conditions that restrain rigid modes remain incompatible.
+
+For N restrained nodes with centroid g and offsets r_i = x_i - g, the
+transpose of the two mean constraints gives nodal reactions
+f_i = -F_res / N + b × r_i. The factor 1/N in the rotational constraint is
+absorbed into b. The moment equation about g is
+(sum_i (|r_i|² Id - r_i r_i^T)) b = -[M_res,c + (c - g) × F_res].
+The mesh determines these reactions. A zero residual gives zero reactions
+and the restraint selects the rigid motion.
+
 ## Electric and thermal contact resistance
 
 Author one resistance basis and its matching positive value for each active
@@ -692,6 +723,19 @@ and retains variable-density continuity d rho/dt + div(rho v) = 0.
 Without a density model the material uses its authored density.
 
 A natural_plate boundary may use prescribed or geometric values.
+By default the plate factor and characteristic length are evaluated per geometric
+face. On thermal fields, `field:plateCoefficientEvaluation = nodal_maximum`
+chooses a mesh-dependent discretization convention. At each node n, consider
+all geometric support faces containing n with a natural_plate condition acting
+on the field in the study. Resolve linear_inclination and
+vertical_height_or_4a_over_p per face first. Take the maximum factor C(n) and
+maximum length L(n) separately over those faces. The maxima can come from
+different faces. Other convection models do not contribute.
+
+This choice requires authored `field:boundaryMatrixQuadrature = edge_midpoints`
+and six-node triangles. Evaluate each natural_plate face's flux using C(n),
+L(n) and T(n) only at the mid-edge nodes, with that face's ambient temperature.
+Without an applicable natural_plate condition the choice has no effect.
 Omitted boundary:plateFactorModel and boundary:characteristicLengthModel
 both mean prescribed. With boundary:plateFactorModel = linear_inclination,
 supply positive boundary:plateFactorVertical, boundary:plateFactorUp and
@@ -1843,6 +1887,15 @@ containing both the unknown and test function, such as an asymptotic open
 boundary. Use six-node triangles and the reference edge midpoints with
 the weights of `field:surfaceQuadrature`. The fractions in the table
 multiply the reference triangle area and local surface Jacobian.
+
+On a thermal field, `field:boundaryMatrixQuadrature` covers every
+unknown-temperature-dependent part of convection and surface radiation,
+including nonlinear terms. `field:surfaceQuadrature` covers prescribed
+flux and ambient-only terms. For constant emissivity, the radiation terms
+eps sigma T^4 and -eps sigma Ta^4 use the boundary-matrix and surface rules,
+respectively. An inseparable law, such as natural_plate, power_law_film or
+h(T)(T - Ta), uses the boundary-matrix rule for the entire flux. Evaluate
+nonlinear laws at the temperature at the quadrature point.
 
 `field:magneticQuadrature = vertices_and_face_centers` integrates
 H(B) · curl w in a stationary three-dimensional magnetostatic vector

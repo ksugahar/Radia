@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Define thermal boundary quadrature and optional nodal coefficient evaluation for natural plate convection.
+
 - Run the ModelIR, CAD and Radia tests on Linux in the full audit, with their optional dependencies installed.
 
 - Add a conductor surface-snapshot topic with a tested coaxial ring example.

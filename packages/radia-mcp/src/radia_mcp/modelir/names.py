@@ -4,6 +4,7 @@ from .registration import require_schema_registration
 
 
 _INTRODUCED_IN = {
+    "field:plateCoefficientEvaluation": (1, 2, 0),
     "field:stiffnessQuadrature": (1, 2, 0),
     "field:massQuadrature": (1, 2, 0),
     "field:bodyForceQuadrature": (1, 2, 0),

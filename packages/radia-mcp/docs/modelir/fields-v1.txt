@@ -149,6 +149,7 @@ FieldAPI.field:thickness
 FieldAPI.field:stiffnessQuadrature
 FieldAPI.field:massQuadrature
 FieldAPI.field:bodyForceQuadrature
+FieldAPI.field:plateCoefficientEvaluation
 FieldAPI.field:boundaryMatrixQuadrature
 FieldAPI.field:magneticQuadrature
 FieldAPI.field:surfaceQuadrature

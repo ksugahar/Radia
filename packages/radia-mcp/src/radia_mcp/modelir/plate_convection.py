@@ -67,6 +67,15 @@ def natural_plate_flux(surface, ambient, factor, length):
     return 2.51 * factor * length**(-.25) * (surface - ambient)**1.25
 
 
+def nodal_plate_coefficients(face_values, node_faces):
+    """Return separate factor and length maxima at each supplied node."""
+    coefficients = {}
+    for node, faces in node_faces.items():
+        factors, lengths = zip(*(face_values[face] for face in faces), strict=True)
+        coefficients[node] = max(factors), max(lengths)
+    return coefficients
+
+
 def validate_plate_convection(prim):
     """Check authored inputs for geometric plate models."""
     require_schema_registration()
