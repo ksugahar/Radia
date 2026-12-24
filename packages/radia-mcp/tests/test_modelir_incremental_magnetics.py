@@ -197,7 +197,7 @@ def test_incremental_spline_version_and_rows():
         validate_incremental_magnetics(stage)
 
 
-@pytest.mark.parametrize("formulation", [None, "magnetostatic_A", "magnetic_scalar", "thermal"])
+@pytest.mark.parametrize("formulation", [None, "magnetostatic_A", "magnetodynamic_A", "magnetic_scalar", "thermal"])
 def test_centroid_evaluation_conformance(formulation):
     from radia_mcp.modelir.names import scan_names
 
@@ -210,7 +210,7 @@ def test_centroid_evaluation_conformance(formulation):
         attrs.append(("field:formulation", formulation))
     api(stage, "Field", "FieldAPI", attrs)
     if formulation in ("magnetic_scalar", "thermal"):
-        with pytest.raises(ValueError, match=f"{formulation}.*expected magnetostatic"):
+        with pytest.raises(ValueError, match=f"{formulation}.*expected one of magnetostatic"):
             validate_incremental_magnetics(stage)
     else:
         validate_incremental_magnetics(stage)

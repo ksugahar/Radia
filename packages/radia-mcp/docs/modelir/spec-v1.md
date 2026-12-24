@@ -1557,10 +1557,14 @@ more than one parameter on a constant part of the spline. A spline table
 has two or at least four rows.
 
 From ModelIR 1.2.0, `field:incrementalPermeabilityEvaluation =
-element_centroid` selects one constant permeability per element for a
-static magnetic vector-potential field. Evaluate the static B vector at
-the element centroid. For lookup H, obtain H from the main curve at |B|,
-then evaluate the incremental slope at H. For lookup B, evaluate the
+element_centroid` selects one constant incremental permeability per
+element. Author it on the field solved for the small signal. That field
+can be static or harmonic, and it can be the same field as the bias. The
+bias must come from a static vector-potential solution. A reader refuses
+other bias formulations. Evaluate the static B vector at the element
+centroid. For lookup H, obtain H from the main curve at |B|, then evaluate
+the incremental slope at H. Do not interpolate H to the centroid, because
+a nonlinear curve gives a different value. For lookup B, evaluate the
 incremental slope directly at |B|. The centroid B gives the direction
 for `parallel_only`. For curved elements the reader states its centroid
 convention or refuses the option. Without the word, use pointwise

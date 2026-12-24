@@ -163,6 +163,9 @@ def test_step_mean_of_source_table():
     assert mean_time_function(0, 1, **previous) == pytest.approx(3 / 2)
     assert mean_time_function(Fraction(3, 4), Fraction(5, 4), period=1,
                               **previous) == pytest.approx(1)
+    # Two whole periods of area 3/2 lie between the partial ones.
+    assert mean_time_function(Fraction(3, 4), Fraction(13, 4), period=1,
+                              **previous) == pytest.approx(7 / 5)
     for cuts in ((0, Fraction(1, 4), 1), (0, Fraction(1, 16), Fraction(1, 2), 1)):
         assert sum((b - a) * mean_time_function(a, b, **linear)
                    for a, b in zip(cuts, cuts[1:])) == pytest.approx(1 / 16)

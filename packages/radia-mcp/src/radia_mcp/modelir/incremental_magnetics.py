@@ -121,8 +121,9 @@ def _validate_evaluation(prim):
         _fail(prim, _EVALUATION, f"got {option!r}; expected element_centroid")
     formulation = _value(prim, "field:formulation")
     known = {name for names in FORMULATIONS_BY_PHYSICS.values() for name in names}
-    if formulation in known and formulation not in ("magnetostatic", "magnetostatic_A"):
-        _fail(prim, _EVALUATION, f"got formulation {formulation!r}; expected magnetostatic or magnetostatic_A")
+    allowed = tuple(name for name in _MAGNETIC if name != "magnetic_scalar")
+    if formulation in known and formulation not in allowed:
+        _fail(prim, _EVALUATION, f"got formulation {formulation!r}; expected one of {', '.join(allowed)}")
 
 
 def validate_incremental_magnetics(stage):
