@@ -77,6 +77,10 @@ an edge-element volume discretization to a dense exterior boundary operator.
 The revolved path exploits periodic geometry while allowing a
 non-axisymmetric incident field and temperature.
 
+The general 3D solver defaults to a nonlinear tolerance of `1e-3`.
+Tolerances far below this default may reach the Krylov iteration limit and
+raise a linearized-solve error.
+
 The 3D model solves steady harmonic excitation with one-way coil-to-workpiece
 coupling. The incident coil field is prescribed. In the tested 7 kHz gap
 comparison, neglecting workpiece feedback changed the loss by about 1% at
