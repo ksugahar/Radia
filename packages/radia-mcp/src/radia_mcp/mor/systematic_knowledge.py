@@ -24,6 +24,9 @@ Coverage:
 from __future__ import annotations
 from radia_mcp.common.topics import section_text
 
+from .conductor_page import CONDUCTOR_SURFACE_SNAPSHOTS
+from .nonlinear_page import NONLINEAR_MAGNETOSTATICS_POD
+
 
 MOR_TAXONOMY = """\
 ## MOR taxonomy — three families
@@ -680,6 +683,8 @@ LAB_RECOMMENDATION = """\
 
 For nonlinear HDiv magnetostatics, see `nonlinear_magnetostatics_pod`.
 
+For conductor skin layers, see `conductor_surface_snapshots`.
+
 ### Decision flowchart for a new MOR project
 
 ```
@@ -722,10 +727,8 @@ Worth considering for future investment:
   with FE-derived MOR for vendor-supplied components)
 """
 
-from .nonlinear_page import NONLINEAR_MAGNETOSTATICS_POD
-
-
 SECTIONS = {
+    "conductor_surface_snapshots": CONDUCTOR_SURFACE_SNAPSHOTS,
     "nonlinear_magnetostatics_pod": NONLINEAR_MAGNETOSTATICS_POD,
     "mor_taxonomy": MOR_TAXONOMY,
     "projection_pod_rb": PROJECTION_POD_RB,

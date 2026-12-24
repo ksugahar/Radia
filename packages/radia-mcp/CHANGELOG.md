@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## Unreleased
 
+- Add a conductor surface-snapshot topic with a tested coaxial ring example.
+
 - Add an energy-based POD topic for nonlinear HDiv magnetostatics, with a tested residual-bound example.
 
 ## [3.1.0]

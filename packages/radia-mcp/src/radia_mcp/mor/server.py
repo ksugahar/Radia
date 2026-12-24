@@ -42,6 +42,7 @@ def mor_systematic(topic: str = "mor_taxonomy") -> str:
             "software_lab"          - pyMOR / MORLab / lab tools
             "lab_recommendation"    - Decision guide for radia + NGSolve
             "nonlinear_magnetostatics_pod" - HDiv snapshot selection and residual bounds
+            "conductor_surface_snapshots" - Energy-based POD for conductor skin layers
             "all"                   - Everything
     """
     return get_systematic_mor_knowledge(topic)
