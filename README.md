@@ -462,11 +462,12 @@ are released independently.
 The Windows and manylinux x86_64 Radia wheels provide CPU execution through
 pybind11 and NGSolve. Starting with 5.8.0, the Windows wheel bundles the CUDA
 modules. Use `pip install "radia[gpu]"` to add the NVIDIA runtime. CPU execution
-needs no NVIDIA packages. The manylinux x86_64 wheel remains CPU-only.
+needs no NVIDIA packages. The manylinux x86_64 wheel remains CPU-only. The CPU
+route remains the GPU agreement reference.
 
 The Windows wheel includes native code and PTX for sm_75. Only sm_75 has been
 tested on a GPU. Newer GPUs compile PTX on first use, which can take many
-minutes for HDiv-MMM. The CPU route remains the GPU agreement reference.
+minutes for HDiv-MMM.
 See [CPU CI and GPU validation](docs/operations/ci-gpu-topology.md).
 
 [`radia-simulink`](packages/radia-simulink/README.md) owns MATLAB and Simulink
