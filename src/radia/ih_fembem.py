@@ -789,13 +789,40 @@ def _symbol(blocks, harmonic):
                for k, block in enumerate(blocks) if block.nnz)
 
 
+class _HarmonicOwners:
+    """Keep factor creation, solves and release on the same worker."""
+
+    def __init__(self, stack, workers):
+        from concurrent.futures import ThreadPoolExecutor
+
+        self.pools = [stack.enter_context(ThreadPoolExecutor(1)) for _ in range(workers)]
+        self.factors = [{} for _ in self.pools]
+        stack.callback(self.Clear)
+
+    def Run(self, action, harmonics):
+        futures = []
+        for harmonic in harmonics:
+            owner = harmonic % len(self.pools)
+            futures.append(self.pools[owner].submit(action, self.factors[owner], harmonic))
+        from concurrent.futures import wait
+
+        wait(futures)
+        for future in futures:
+            future.result()
+
+    def Clear(self):
+        for pool, factors in zip(self.pools, self.factors):
+            pool.submit(factors.clear).result()
+
+
 class _RotationInverse:
-    def __init__(self, boundary, stiffness_blocks, mass_blocks, loop, map_groups=map):
+    def __init__(self, boundary, stiffness_blocks, mass_blocks, loop, map_groups=map, owners=None):
         from scipy.sparse import csr_matrix
 
         self.orbits = orbits = boundary.volume_orbits
         self.size = orbits.size
         self.map_groups = map_groups
+        self.owners = owners
         periods = len(orbits)
         if not np.allclose(loop[orbits], loop[orbits[0]], rtol=1e-9, atol=1e-9 * abs(loop).max()):
             raise ValueError("Auxiliary loop violates signed rotation symmetry")
@@ -821,21 +848,33 @@ class _RotationInverse:
             return _HarmonicFactor(k, m)
 
         # SciPy releases SuperLU storage only in the thread that created it.
-        self.factors = [factorize(harmonic) for harmonic in range(periods // 2 + 1)]
+        self.harmonics = range(periods // 2 + 1)
+        if owners is None:
+            self.factors = [factorize(harmonic) for harmonic in self.harmonics]
+        else:
+            owners.Clear()
+
+            def build(factors, harmonic):
+                factors[harmonic] = factorize(harmonic)
+
+            owners.Run(build, self.harmonics)
 
     def __call__(self, rhs):
         values = np.fft.fft(rhs[self.orbits], axis=0)
         periods = len(values)
 
         # Opposite harmonics share a SuperLU factor. Use it serially within each pair.
-        def solve_pair(harmonic):
-            factor = self.factors[harmonic]
+        def solve_pair(factors, harmonic):
+            factor = factors[harmonic]
             values[harmonic] = factor.Solve(values[harmonic])
             opposite = (-harmonic) % periods
             if opposite != harmonic:
                 values[opposite] = factor.Solve(values[opposite], transpose=True)
 
-        list(self.map_groups(solve_pair, range(len(self.factors))))
+        if self.owners is None:
+            list(self.map_groups(lambda harmonic: solve_pair(self.factors, harmonic), self.harmonics))
+        else:
+            self.owners.Run(solve_pair, self.harmonics)
         result = np.zeros(self.size, dtype=complex)
         result[self.orbits] = np.fft.ifft(values, axis=0)
         return result
@@ -1394,12 +1433,16 @@ class VolumeFEMBEMSource:
             return
         workers = max(1, min(ng.GetNumThreads(), len(self.boundary.volume_orbits)))
         if workers > 1:
-            with threadpool_limits(limits=1, user_api="blas"), ThreadPoolExecutor(workers) as pool:
-                self._SolveUpdate(temperature, initial_relative_permeability, pool.map)
+            from contextlib import ExitStack
+
+            with threadpool_limits(limits=1, user_api="blas"), ExitStack() as stack:
+                pool = stack.enter_context(ThreadPoolExecutor(workers))
+                owners = _HarmonicOwners(stack, workers)
+                self._SolveUpdate(temperature, initial_relative_permeability, pool.map, owners)
         else:
             self._SolveUpdate(temperature, initial_relative_permeability, map)
 
-    def _SolveUpdate(self, temperature, initial_relative_permeability, map_groups):
+    def _SolveUpdate(self, temperature, initial_relative_permeability, map_groups, owners=None):
         mesh, boundary = self.mesh, self.boundary
         volume = boundary.volume
         general = isinstance(boundary, _ClosedBoundary)
@@ -1435,10 +1478,12 @@ class VolumeFEMBEMSource:
             mass_integrator.SetIntegrationRule(element, quadrature)
         mass_form += mass_integrator
         assembled_mass = mass_form.Assemble().mat
-        mass = _NativeMatrixAction(assembled_mass) if general else _csr(assembled_mass)
+        mass = _NativeMatrixAction(assembled_mass)
+        mass_blocks = None
         if not general:
-            mass.eliminate_zeros()
-        mass_blocks = None if general else curl.AverageMassBlocks(mass)
+            sparse_mass = _csr(assembled_mass)
+            sparse_mass.eliminate_zeros()
+            mass_blocks = curl.AverageMassBlocks(sparse_mass)
         del mass_form
         periods, points = curl.periods, curl.points
 
@@ -1448,14 +1493,32 @@ class VolumeFEMBEMSource:
         def combined(y):
             return y[:size] + 1j * y[size:]
 
+        trace, transpose_trace = boundary.trace, boundary.trace.T
+        if owners is not None:
+            def row_blocks(matrix):
+                matrix = matrix.tocsr()
+                ends = np.linspace(0, matrix.shape[0], len(owners.pools) + 1, dtype=int)
+                return [matrix[first:last] for first, last in zip(ends[:-1], ends[1:])]
+
+            trace_blocks = row_blocks(trace)
+            transpose_blocks = row_blocks(transpose_trace)
+
+            def air_trace(z):
+                flux = np.concatenate(list(map_groups(lambda block: block @ z, trace_blocks)))
+                potential = boundary.Apply(flux)
+                return np.concatenate(list(map_groups(
+                    lambda block: block @ potential, transpose_blocks)))
+        else:
+            def air_trace(z):
+                return transpose_trace @ boundary.Apply(trace @ z)
+
         def air(y):
-            trace = boundary.trace
             z = combined(y)
             if general:
                 correction = self._loop @ (self._loop.T @ z)
             else:
                 correction = self._loop * (self._loop @ z)
-            return split(trace.T @ boundary.Apply(trace @ z) / mu0 + correction)
+            return split(air_trace(z) / mu0 + correction)
 
         rhs = split(self._rhs)
         rhs_norm = np.linalg.norm(rhs)
@@ -1474,7 +1537,16 @@ class VolumeFEMBEMSource:
                 flux = curl.Curl(z, map_groups)
                 amplitude_squared = np.sum(flux[..., :periods]**2 + flux[..., periods:]**2, axis=0)
                 amplitude = np.sqrt(amplitude_squared.T.ravel())
-            secant, differential = self.material.Reluctivity(temperatures, amplitude)
+            if owners is None:
+                secant, differential = self.material.Reluctivity(temperatures, amplitude)
+            else:
+                def reluctivity(block):
+                    return self.material.Reluctivity(*block)
+
+                workers = len(owners.pools)
+                blocks = zip(np.array_split(temperatures, workers), np.array_split(amplitude, workers))
+                secant, differential = (np.concatenate(parts) for parts in zip(
+                    *map_groups(reluctivity, blocks)))
             if (not np.isfinite(amplitude).all() or
                     not np.all(np.isfinite(secant) & (secant > 0)) or
                     not np.all(np.isfinite(differential) & (differential > 0))):
@@ -1511,7 +1583,7 @@ class VolumeFEMBEMSource:
             if general:
                 return _ClosedVolumeInverse(volume, rule, rules, sigma, omega, averaged, surface_coefficient)
             stiffness = curl.Blocks(averaged, map_groups)
-            return _RotationInverse(boundary, stiffness, mass_blocks, self._loop, map_groups)
+            return _RotationInverse(boundary, stiffness, mass_blocks, self._loop, map_groups, owners)
 
         x = np.zeros(2 * size)
         if general and initial_relative_permeability is None:
@@ -1522,6 +1594,8 @@ class VolumeFEMBEMSource:
             initial = preconditioner_for(np.full((points, periods), 1 / (mu0 * initial_relative_permeability)))
             x = split(initial(self._rhs))
             del initial
+            if owners is not None:
+                owners.Clear()
         r, power, unit_flux, reluctivity, radial_increment = evaluate(x)
         steps, powers, residuals = [], [], []
         preconditioner = None

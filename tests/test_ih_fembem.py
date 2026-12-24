@@ -1,6 +1,7 @@
 """Focused checks for the volume FEM-BEM induction-heating discretization."""
 
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 from threading import get_ident
 from types import SimpleNamespace
 
@@ -14,7 +15,7 @@ ng = pytest.importorskip("ngsolve")
 
 from radia.ih_fembem import (
     ClosedSurfaceComponents, RevolveLayeredMesh, VolumeFEMBEMSource, _HarmonicFactor, _RevolvedBoundary,
-    _PeriodCurl, _RotationInverse, _check_revolved_boundary, _csr, _rotation_blocks, _rotation_orbits,
+    _HarmonicOwners, _PeriodCurl, _RotationInverse, _check_revolved_boundary, _csr, _rotation_blocks, _rotation_orbits,
 )
 
 
@@ -61,6 +62,7 @@ def test_harmonic_factor_keeps_signed_imaginary_offsets():
 @pytest.mark.parametrize("planes", [6, 8])
 def test_rotation_inverse_matches_unreduced_coupled_operator(planes, monkeypatch):
     caller = get_ident()
+    threaded = planes == 8
     lifetimes = []
     splu = sparse_linalg.splu
 
@@ -70,6 +72,8 @@ def test_rotation_inverse_matches_unreduced_coupled_operator(planes, monkeypatch
             self.creator = get_ident()
 
         def solve(self, *args, **kwargs):
+            if threaded:
+                assert self.creator == get_ident()
             return self.factor.solve(*args, **kwargs)
 
         def __del__(self):
@@ -91,12 +95,21 @@ def test_rotation_inverse_matches_unreduced_coupled_operator(planes, monkeypatch
         orbits = boundary.volume_orbits
         stiffness_blocks = _rotation_blocks(k, orbits, orbits, "Curl stiffness")
         mass_blocks = _rotation_blocks(m, orbits, orbits, "Conductive mass")
-        with ThreadPoolExecutor(max_workers=2) as pool:
+        with ExitStack() as stack:
+            pool = stack.enter_context(ThreadPoolExecutor(max_workers=2))
+            owners = _HarmonicOwners(stack, 2) if threaded else None
             for _ in range(3):
-                inverse = _RotationInverse(boundary, stiffness_blocks, mass_blocks, loop, pool.map)
+                inverse = _RotationInverse(
+                    boundary, stiffness_blocks, mass_blocks, loop, pool.map, owners)
                 result = inverse(rhs)
                 del inverse
-        assert lifetimes == [(caller, caller)] * (3 * (len(orbits) // 2 + 1))
+        assert len(lifetimes) == 3 * (len(orbits) // 2 + 1)
+        assert all(creator == releaser for creator, releaser in lifetimes)
+        worker_ids = {creator for creator, _ in lifetimes}
+        if threaded:
+            assert len(worker_ids) == 2 and caller not in worker_ids
+        else:
+            assert worker_ids == {caller}
     trace = boundary.trace
     coupled = ((k + 1j * m) @ result + loop * (loop @ result)
                + trace.T @ boundary.Apply(trace @ result) / mu0)
