@@ -46,7 +46,7 @@ def test_cylindrical_frame():
     _set(model, "space:kind", "planar")
     _round_trip(stage)
     _set(frame, "coordinateSystem:axis", (1, 0, 0))
-    with pytest.raises(ValueError, match="model z axis"):
+    with pytest.raises(ValueError, match="plane normal"):
         validate_laws(stage)
     _set(model, "space:kind", "axisymmetric")
     with pytest.raises(ValueError, match="axisymmetric"):
@@ -198,7 +198,7 @@ def test_hall_metadata():
     _set(model, "space:kind", "planar")
     _round_trip(stage)
     _set(field, "field:hallMagneticFluxDensity", (1, 0, 0))
-    with pytest.raises(ValueError, match="model z"):
+    with pytest.raises(ValueError, match="plane normal"):
         validate_laws(stage)
     _set(model, "space:kind", "axisymmetric")
     with pytest.raises(ValueError, match="axisymmetric"):
@@ -511,4 +511,37 @@ def test_nodal_axes_rejects_nonmaterial_use():
     stage, frame, _ = _nodal_frame()
     frame.CreateRelationship("test:frame").SetTargets([frame.GetPath()])
     with pytest.raises(ValueError, match="constant coordinate frame"):
+        validate_laws(stage)
+
+
+@pytest.mark.parametrize("check", ["material axis", "Hall flux", "incident wave"])
+@pytest.mark.parametrize("normal", [None, (0, -2, 0)])
+def test_planar_checks_follow_the_plane_normal(check, normal):
+    """Guards: planar checks that assume model z is the plane normal."""
+    along, across = ((0, 0, 1), (0, -1, 0)) if normal is None else ((0, -1, 0), (0, 0, 1))
+    if check == "material axis":
+        stage, prim, _ = _cylindrical_frame()
+        name, accepted, refused = "coordinateSystem:axis", along, across
+    elif check == "Hall flux":
+        stage = _stage()
+        prim = _node(stage, "Field", "Field", field_formulation="electric_currents")
+        name, accepted, refused = "field:hallMagneticFluxDensity", along, across
+    else:
+        stage = _stage()
+        field = _node(stage, "Field", "Field", field_formulation="acoustic")
+        _node(stage, "Study", "Study", study_kind="frequency", study_phasorAmplitude="peak")
+        prim = _node(stage, "Wave", "IncidentWave", incidentWave_kind="plane",
+                     incidentWave_pressureAmplitude=2, incidentWave_phase=0,
+                     incidentWave_phaseOrigin=(0, 0, 0))
+        _link(prim, "incidentWave:field", field)
+        name, accepted, refused = "incidentWave:direction", across, along
+    model = stage.GetDefaultPrim()
+    model.ApplyAPI("ModelSpaceAPI")
+    _set(model, "space:kind", "planar")
+    if normal is not None:
+        _set(model, "space:planeNormal", normal)
+    _set(prim, name, accepted)
+    _round_trip(stage)
+    _set(prim, name, refused)
+    with pytest.raises(ValueError, match="plane"):
         validate_laws(stage)

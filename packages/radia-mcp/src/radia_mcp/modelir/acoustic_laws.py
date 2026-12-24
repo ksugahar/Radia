@@ -5,7 +5,7 @@ from itertools import pairwise
 from math import hypot, isfinite, pi
 
 from .laws import (
-    _attribute_number, _fail, _model_space, _prim, _require_fields,
+    _attribute_number, _fail, _model_space, _plane_unit_normal, _prim, _require_fields,
     _targets, _token, _value, _vector,
 )
 
@@ -52,7 +52,8 @@ def _incident_wave(stage, wave, studies):
     if not _vector(_value(wave, origin_name)):
         _fail(wave, origin_name, "requires a finite point")
     space = _model_space(fields[0])
-    if _value(space, "space:kind") == "planar" and abs(direction[2]) > 1e-9:
+    if (_value(space, "space:kind") == "planar"
+            and abs(sum(d * n for d, n in zip(direction, _plane_unit_normal(space)))) > 1e-9):
         _fail(wave, name, "planar propagation must lie in the model plane")
     if _value(space, "space:kind") == "axisymmetric":
         axis = _value(space, "space:axisDirection")

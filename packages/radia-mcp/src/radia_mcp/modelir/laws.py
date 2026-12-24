@@ -254,7 +254,8 @@ def validate_spatial_material_axes(stage):
                 _fail(prim, rel.GetName(), "requires one coordinate frame")
             if _value(prim, "region:generatedShape") not in (None, "mesh_cells"):
                 _fail(prim, rel.GetName(), "generated geometry requires a constant frame")
-            kind = _value(_model_space(prim), "space:kind")
+            space = _model_space(prim)
+            kind = _value(space, "space:kind")
             frame = stage.GetPrimAtPath(rel.GetForwardedTargets()[0])
             if _value(frame, law_name) == "nodal_axes":
                 if kind in ("planar", "axisymmetric"):
@@ -269,8 +270,8 @@ def validate_spatial_material_axes(stage):
             if kind == "axisymmetric":
                 _fail(prim, rel.GetName(), "cylindrical material axes are undefined in axisymmetric space")
             axis = _value(frame, names[0])
-            if kind == "planar" and hypot(axis[0], axis[1]) > 1e-9:
-                _fail(prim, rel.GetName(), "planar cylindrical material axes require a model z axis")
+            if kind == "planar" and hypot(*_cross(axis, _plane_unit_normal(space))) > 1e-9:
+                _fail(prim, rel.GetName(), "planar cylindrical material axes require an axis along the plane normal")
     return spatial
 
 
@@ -751,6 +752,17 @@ def _model_space(prim):
     while prim and not prim.IsPseudoRoot() and _value(prim, "space:kind") is None:
         prim = prim.GetParent()
     return prim
+
+
+def _plane_unit_normal(space):
+    """Return the unit normal of a planar model, model z when none is authored."""
+    normal = _value(space, "space:planeNormal")
+    if normal is None:
+        return 0.0, 0.0, 1.0
+    if not _vector(normal) or hypot(*normal) == 0:
+        _fail(space, "space:planeNormal", "requires a finite nonzero vector")
+    length = hypot(*normal)
+    return tuple(component / length for component in normal)
 
 
 def heat_power_density(total_power, volumes):

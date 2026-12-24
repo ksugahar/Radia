@@ -950,7 +950,8 @@ coefficients multiply the radial, tangential and axial unit vectors in that
 order. The radial vector points from the axis to the evaluation point. The
 tangent is the axis crossed with the radial vector. The local y axis is the
 local z axis crossed with the local x axis. Uniform x and y axes are forbidden.
-A planar model requires an axis along positive or negative model z.
+A planar model requires an axis parallel or antiparallel to its plane normal.
+The plane normal is space:planeNormal, or model z when that is not authored.
 Axisymmetric models forbid this law.
 
 Use this frame through `region:coordinateSystem` for material data. Generated
@@ -1255,7 +1256,7 @@ a uniform `field:hallMagneticFluxDensity` B in model axes give
 E = ρ J + R_H (B × J), with isotropic ρ = 1/σ. The Hall coefficient is
 positive for positive carriers. The Hall contribution is zero when either
 input is absent. A reader refuses an active Hall law with tensor conductivity.
-Planar models require B along model z and axisymmetric models forbid the law.
+Planar models require B along the plane normal and axisymmetric models forbid the law.
 
 For `electrode_kinetics`, author electrochemical equivalent k, deposit
 density ρ_d and current efficiency η together. The equivalent and density

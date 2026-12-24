@@ -2,7 +2,7 @@
 
 from math import hypot, isfinite
 
-from .laws import _attribute_number, _cross, _fail, _model_space, _value, _vector
+from .laws import _attribute_number, _cross, _fail, _model_space, _plane_unit_normal, _value, _vector
 from .materials import FORMULATIONS_BY_PHYSICS
 
 
@@ -57,11 +57,13 @@ def validate_electric_laws(stage):
                 _fail(prim, flux, "requires an electric currents field")
             if not _vector(magnetic_flux):
                 _fail(prim, flux, "requires a finite vector")
-            kind = _value(_model_space(prim), "space:kind")
+            space = _model_space(prim)
+            kind = _value(space, "space:kind")
             if kind == "axisymmetric":
                 _fail(prim, flux, "Hall law is undefined in axisymmetric space")
-            if kind == "planar" and hypot(magnetic_flux[0], magnetic_flux[1]) != 0:
-                _fail(prim, flux, "planar Hall flux density must be along model z")
+            if kind == "planar" and (hypot(*_cross(magnetic_flux, _plane_unit_normal(space)))
+                                     > 1e-9 * hypot(*magnetic_flux)):
+                _fail(prim, flux, "planar Hall flux density must be along the plane normal")
         if any(_value(prim, name) is not None for name in (equivalent, density, efficiency)):
             if not prim.HasAPI("BoundaryConditionAPI") or _value(prim, "boundary:kind") != "electrode_kinetics":
                 _fail(prim, equivalent, "requires electrode_kinetics")

@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Use `space:planeNormal` in planar checks of incident waves, Hall flux density and cylindrical material axes.
+
 - Define per-face inclination and geometric length for natural plate convection.
 
 - Define irreversible permanent-magnet demagnetization with recoil from the lowest field.
