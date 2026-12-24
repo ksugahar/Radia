@@ -773,7 +773,7 @@ _RULE_ROW_BYTES = 32  # FlatRulePoint: xi[3], weight as float64.
 # error bound. A leaf reaching max_rank unconverged is stored as an exact dense
 # leaf of the same operator and counted (rank_cap="dense") or raises ("fail").
 _GRAM_COMPRESSION = "aca"
-GRAM_ACA_PRESET = dict(eps=1e-10, eta=2.0, leaf_size=64, max_rank=200, rank_cap="dense")
+GRAM_ACA_PRESET = dict(eps=1e-7, eta=2.0, leaf_size=64, max_rank=200, rank_cap="dense")
 # Metadata rows that exist only when the partition has admissible blocks.
 _ACA_OPTIONAL_ROWS = (("aca_leaf_spans", "H2D"), ("aca_leaf_status", "D2H"), ("aca_active_count", "D2H"),
                       ("aca_factor_pack_spans", "H2D"))
@@ -1363,8 +1363,7 @@ def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_CO
     import ngsolve as ng
     from radia.mesh_curve import LoadNetgenVolumeMesh
     from radia.vim._vim import (_prepare_gpu_charge_inputs, _require_curve_order, _prepare_gpu_curved_charge_inputs,
-                                _prepare_gpu_hex_charge_inputs, _prepare_gpu_mixed_charge_inputs,
-                                _warn_narrow_bdm1_hex_gaps)
+                                _prepare_gpu_hex_charge_inputs, _prepare_gpu_mixed_charge_inputs)
     aca = _checked_gram_compression(compression, aca)
     if compression == _GRAM_EXPANSION and images is not None and images.terms is not None:
         raise NotImplementedError("gram_compression='hca' has no image route: the kernel expansion reads the direct term only")
@@ -1402,6 +1401,7 @@ def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_CO
     elif family == _HEX:
         inputs = _prepare_gpu_hex_charge_inputs(fes, backend="gpu", excluded_boundaries=periodic)
         if order == 1:
+            from radia.vim._vim import _warn_narrow_bdm1_hex_gaps
             terms = image_terms or {}
             _warn_narrow_bdm1_hex_gaps(inputs["cell_nodes"], terms.get("image_masks"), terms.get("image_rotations"))
     elif curve_order == 2:

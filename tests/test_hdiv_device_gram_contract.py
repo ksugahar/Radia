@@ -3,6 +3,7 @@
 Assumes: no GPU, CUDA context or native artifact. Static source scans and
 host-side mapping checks; CPU/GPU Gram agreement is a separate validation run.
 """
+import inspect
 import importlib.util
 from pathlib import Path
 import re
@@ -593,3 +594,9 @@ def test_hex_gram_downloads_only_flags_and_table_sizes():
     expected = ["sizeof(classItems)", "sizeof(int)", "sizeof(x)", "sizeof(y)"]
     assert sorted(d.split(",")[2].strip() for d in downloads) == expected, downloads
     assert "cudaMemcpyToSymbol" not in source and "cudaMemcpyHostToDevice" not in source
+
+
+def test_the_device_route_warns_about_narrow_bdm1_gaps():
+    """Guards: the shared BDM1 gap check runs on the staged HEX lattices of the device route."""
+    source = inspect.getsource(hdiv_gpu._prepare_device_components)
+    assert "_warn_narrow_bdm1_hex_gaps(inputs[\"cell_nodes\"]" in source
