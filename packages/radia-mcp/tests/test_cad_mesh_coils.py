@@ -253,12 +253,13 @@ def test_empty_path_is_no_coil():
         Coil("c", track(path=[]))
 
 
-def test_find_without_bodies_and_reader_without_body_at_are_reported(tmp_path, monkeypatch):
+def test_find_without_bodies_is_refused_and_reader_without_body_at_is_reported(tmp_path, monkeypatch):
     b = pytest.importorskip("build123d")
     from radia_mcp.cad_mesh import shapes as shp
 
     tube = b.Cylinder(22, 6) - b.Cylinder(18, 6)
-    assert not step_report(tmp_path, [tube], ring(), [0], {"find": {"by": "shape", "shape": "s.step"}}).ok
+    with pytest.raises(cm.ModelError, match="needs .'bodies'"):
+        step_report(tmp_path, [tube], ring(), [0], {"find": {"by": "shape", "shape": "s.step"}})
     whole = shp.read(str(tmp_path / "s.step"))
     monkeypatch.setitem(shp.READERS, "foo", lambda p: shp.Shape(whole.faces, whole.volumes_m3))
     cm.save(tmp_path / "y", {"regions": {"w": {"origin": "person", "point_m": [0.02, 0, 0]}}, "faces": {}, "coils": {"c": ring(region="w")}}, shapes=[(tmp_path / "s.step", "s.foo", "mm")])
