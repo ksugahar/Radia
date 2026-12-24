@@ -31,7 +31,7 @@ PRECONDITIONERS = ("mass-diagonal", "mass-cholesky", "mass-polynomial", "mass-po
 def cuda():
     if not os.environ.get("RADIA_HDIV_NATIVE_TEST_DIR"):
         pytest.skip("Optional GPU lane requires RADIA_HDIV_NATIVE_TEST_DIR")
-    from radia_gpu.gpu import _native
+    from radia._gpu.gpu import _native
     return _native("_hdiv_cuda")
 
 
@@ -40,7 +40,7 @@ def _case(tmp_path, order, cuda, compression="aca", geometry=None, precision="fp
     from scipy.sparse import coo_matrix
     from netgen.csg import unit_cube
     import radia._radia_pybind as rp
-    from radia_gpu import hdiv_gpu
+    from radia._gpu import hdiv_gpu
     from radia.vim._vim import _prepare_gpu_charge_inputs
     path = tmp_path / f"cube-{order}.vol"
     if geometry is None:
@@ -157,7 +157,7 @@ def test_cuda_lattice_matches_native_cpu_entries(request):
     import ngsolve as ng
     import numpy as np
     import radia.vim
-    from radia_gpu.hdiv_gpu import LatticeChargeGram
+    from radia._gpu.hdiv_gpu import LatticeChargeGram
     from validation_test.feec.validate_lattice_charge_gram import _mesh
 
     limit = 1e-12  # Existing lattice M6 operator parity criterion.
@@ -188,7 +188,7 @@ def test_resident_lattice_newton_satisfies_cpu_aca_equation(tmp_path, request, c
     import ngsolve as ng
     from radia.vim._nonlinear import _EnergyMaterialQuadrature
     from radia.vim._solve import hdiv_demag_solve
-    from radia_gpu.hdiv_gpu import PreparedHDivNonlinear
+    from radia._gpu.hdiv_gpu import PreparedHDivNonlinear
     from tools.prepare_hdiv_mesh_receipt import prepare
     from validation_test.feec.validate_lattice_charge_gram import _mesh
 
@@ -252,7 +252,7 @@ def test_fp32_lattice_matches_cpu_action(masked, request):
         pytest.skip("Select the installed CUDA HDiv lane")
     import ngsolve as ng
     import radia.vim
-    from radia_gpu.hdiv_gpu import LatticeChargeGram
+    from radia._gpu.hdiv_gpu import LatticeChargeGram
     from validation_test.feec.validate_lattice_charge_gram import _mesh
 
     fes = ng.HDiv(_mesh(2, masked=masked), order=1)
@@ -286,7 +286,7 @@ def test_fp32_resident_lattice_newton_satisfies_cpu_aca_equation(tmp_path, reque
     import ngsolve as ng
     from radia.vim._nonlinear import _EnergyMaterialQuadrature
     from radia.vim._solve import hdiv_demag_solve
-    from radia_gpu.hdiv_gpu import PreparedHDivNonlinear
+    from radia._gpu.hdiv_gpu import PreparedHDivNonlinear
     from tools.prepare_hdiv_mesh_receipt import prepare
     from validation_test.feec.validate_lattice_charge_gram import _mesh
 

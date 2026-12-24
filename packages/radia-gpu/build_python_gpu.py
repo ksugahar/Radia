@@ -240,7 +240,7 @@ def installed_config(package, filename):
 
 
 def companion_dependencies():
-    return tomllib.loads((CORE.parent / "pyproject.toml").read_text(encoding="utf-8"))["project"]["dependencies"]
+    return tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["optional-dependencies"]["gpu"]
 
 
 def cuda_libraries(cuda, windows):
@@ -304,7 +304,7 @@ def build_hdiv_host(args, binary, cuda_object, include, cuda, out, commands):
 
 def cpu_sdk(commit, windows):
     cpu = metadata.distribution("radia")
-    companion = tomllib.loads((CORE.parent / "pyproject.toml").read_text(encoding="utf-8"))
+    companion = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     expected = companion["project"]["version"]
     if cpu.version != expected:
         raise RuntimeError(f"GPU SDK requires radia {expected}; found {cpu.version}")
@@ -375,7 +375,7 @@ def main():
     )
     cpu_commit = commit
     if args.published_cpu_sdk:
-        version = tomllib.loads((CORE.parent / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+        version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
         cpu_commit = capture(["git", "-C", ROOT, "rev-parse", "--verify", f"refs/tags/v{version}^{{commit}}"])
     sdk, sdk_files = cpu_sdk(cpu_commit, windows)
     include = headers()

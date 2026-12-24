@@ -261,20 +261,19 @@ def test_linux_stages_verified_peec_extensions_with_existing_payload(tmp_path, m
             assert (package / name).read_bytes() == (out / name).read_bytes()
 
 
-def test_gpu_dispatch_rejects_missing_and_mixed_versions_before_loading(monkeypatch):
+def test_gpu_dispatch_loads_only_bundled_backend(monkeypatch):
     path = ROOT / "src/radia/backends.py"
     spec = importlib.util.spec_from_file_location("backend_contract", path)
     backend = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(backend)
 
     def missing(name):
-        raise backend.metadata.PackageNotFoundError(name)
+        raise ModuleNotFoundError(name=name)
 
-    monkeypatch.setattr(backend.metadata, "distribution", missing)
-    with pytest.raises(RuntimeError, match="radia-gpu is not installed"):
+    monkeypatch.setattr(backend, "import_module", missing)
+    with pytest.raises(RuntimeError, match="does not contain GPU parts"):
         backend.LoadGPUBackend("fem_gpu")
 
-    monkeypatch.setattr(backend.metadata, "distribution", lambda _: SimpleNamespace(version="5.5.2"))
-    monkeypatch.setattr(backend.metadata, "version", lambda _: "5.5.3")
-    with pytest.raises(ImportError, match=r"requires radia 5\.5\.2; found 5\.5\.3"):
-        backend.LoadGPUBackend("fem_gpu")
+    provider = SimpleNamespace(_load_component=lambda name: ("loaded", name))
+    monkeypatch.setattr(backend, "import_module", {"radia._gpu": provider}.__getitem__)
+    assert backend.LoadGPUBackend("fem_gpu") == ("loaded", "fem_gpu")

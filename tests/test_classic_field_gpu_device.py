@@ -18,7 +18,7 @@ def test_classic_snapshot_gpu_field_matches_cpu(exact_geometry):
 
     if not os.environ.get("RADIA_HDIV_NATIVE_TEST_DIR"):
         pytest.skip("Optional GPU lane requires RADIA_HDIV_NATIVE_TEST_DIR")
-    import radia_gpu
+    import radia._gpu
 
     from .test_hdiv_gpu_images_device import FIELD_REL
 

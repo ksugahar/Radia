@@ -32,7 +32,7 @@ def cuda_member(name):
         member.suffix in {".ptx", ".cubin", ".fatbin", ".cu", ".cuh"}
         or bool(CUDA_LIBRARY.fullmatch(member.name.encode()))
         or (member.parts and member.parts[0] == "radia" and (
-            member.stem in CUDA_FRONTENDS
+            member.parts[:2] == ("radia", "_gpu") or member.stem in CUDA_FRONTENDS
             or bool(re.match(r"^_(gpu_|hdiv_cuda|fem_cuda|peec_(?:fin|hacapk|bem)_cuda)", member.name))))
     )
 
@@ -82,7 +82,7 @@ def verify_import():
     try:
         SolveFinVolumeGraphicsProcessingUnit(None, frequency=1.0, sigma=1.0, current_A=1.0)
     except RuntimeError as error:
-        if str(error) != "radia-gpu is not installed":
+        if str(error) != "This Radia wheel does not contain GPU parts":
             raise
     else:
         raise ValueError("An explicit GPU request did not fail on the CPU wheel")
@@ -135,8 +135,6 @@ def verify(path: Path, *, cuda_free=False) -> dict:
                     data = archive.read(name)
                     if CUDA_LIBRARY.search(data) or b".nv_fatbin" in data:
                         cuda.append(name)
-            cuda.extend(line for line in archive.read(metadata_paths[0]).decode("utf-8").split("\n\n", 1)[0].splitlines()
-                        if cuda_metadata(line))
             if cuda:
                 raise ValueError("CPU wheel contains CUDA content: " + ", ".join(cuda))
         if gpu_payloads:

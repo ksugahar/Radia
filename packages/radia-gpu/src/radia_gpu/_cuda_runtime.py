@@ -25,7 +25,7 @@ _identity = None
 
 def _pins(requirements=None):
     if requirements is None:
-        requirements = metadata.requires("radia-gpu") or ()
+        requirements = metadata.requires("radia") or ()
     result = {}
     for package, _ in _LIBRARIES:
         matches = [re.match(re.escape(package) + r"==([0-9.]+)(?:\s*;|$)", line)

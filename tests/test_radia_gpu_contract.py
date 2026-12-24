@@ -27,7 +27,7 @@ def load(name):
 
 def test_exact_gpu_pins_are_read_from_installed_metadata(monkeypatch):
     runtime = load("_cuda_runtime")
-    requirements = tomllib.loads((ROOT / "packages/radia-gpu/pyproject.toml").read_text(encoding="utf-8"))["project"]["dependencies"]
+    requirements = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["optional-dependencies"]["gpu"]
     monkeypatch.setattr(runtime.metadata, "requires", lambda _: requirements)
     pins = runtime._pins()
     assert set(pins) == {name for name, _ in runtime._LIBRARIES}

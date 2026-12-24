@@ -9,7 +9,7 @@ description = "Radia 3D Magnetostatics with NGSolve Integration and TaskManager 
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0 AND LicenseRef-ESRF-Radia AND MIT AND MPL-2.0"
-license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "LICENSE-APACHE-2.0", "src/ext/ams/LICENSE", "src/cubit_to_netgen/LICENSE"]
+license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "LICENSE-APACHE-2.0", "src/ext/ams/LICENSE", "src/cubit_to_netgen/LICENSE", "packages/radia-gpu/NOTICE", "packages/radia-gpu/THIRD_PARTY_NOTICES.md", "packages/radia-gpu/LICENSE", "packages/radia-gpu/LICENSE-APACHE-2.0"]
 authors = [
     {name = "Oleg Chubar", email = "chubar@bnl.gov"},
     {name = "Pascal Elleaume"},
@@ -46,6 +46,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+gpu = [
+    "nvidia-cuda-runtime-cu12==12.8.57; sys_platform == 'win32'",
+    "nvidia-cublas-cu12==12.8.3.14; sys_platform == 'win32'",
+    "nvidia-cusolver-cu12==11.7.2.55; sys_platform == 'win32'",
+    "nvidia-cusparse-cu12==12.5.7.53; sys_platform == 'win32'",
+    "nvidia-nvjitlink-cu12==12.8.61; sys_platform == 'win32'",
+    "nvidia-cufft-cu12==11.3.3.41; sys_platform == 'win32'",
+]
 optuna = ["optuna==5.0.0"]
 topopt-cad = [
     # Density/level-set -> watertight STL -> Cubit mesh regeneration.

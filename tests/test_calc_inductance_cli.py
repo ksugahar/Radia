@@ -143,9 +143,9 @@ def test_rejects_incompatible_loop_work_operator_before_loading_geometry(
     ])
     import importlib.util
 
-    missing = backend == "gpu" and importlib.util.find_spec("radia_gpu") is None
+    missing = backend == "gpu" and importlib.util.find_spec("radia._gpu") is None
     with pytest.raises(RuntimeError if missing else ValueError,
-                       match="radia-gpu is not installed" if missing else message):
+                       match="This Radia wheel does not contain GPU parts" if missing else message):
         calc_inductance.RunInductance(args)
 
 

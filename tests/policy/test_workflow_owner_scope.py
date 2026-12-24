@@ -112,7 +112,7 @@ def test_ordered_matching_preserves_actions_markdown_reinclusion():
 # Foreign files the radia-mcp-matrix lane really reads, with the reader that
 # proves it (pattern -> (reader, text the reader contains)).
 MCP_LANE_READS = {
-    "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py": ("packages/radia-mcp/src/radia_mcp/radia_ngsolve/hdiv_gpu.py", "from radia_gpu.hdiv_gpu import PreparedHDivNonlinear"),
+    "packages/radia-gpu/src/radia_gpu/hdiv_gpu.py": ("packages/radia-mcp/src/radia_mcp/radia_ngsolve/hdiv_gpu.py", "LoadGPUBackend(\"hdiv_gpu\").PreparedHDivNonlinear"),
     "README.md": ("packages/radia-mcp/tests/mcp_integration/test_matlab_source_contract.py", "README.md"),
     "packages/radia-simulink/matlab/+radia/+simulink/makeCircuitFieldStateSpace.m": ("tests/mcp_integration/test_circuit_field_simulink_contract.py", "makeCircuitFieldStateSpace"),
     "packages/radia-simulink/matlab/+radia/+simulink/buildCircuitFieldStateSpaceModel.m": ("tests/mcp_integration/test_circuit_field_simulink_contract.py", "buildCircuitFieldStateSpaceModel"),

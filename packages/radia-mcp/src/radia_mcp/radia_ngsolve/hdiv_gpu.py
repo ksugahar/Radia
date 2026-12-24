@@ -73,7 +73,8 @@ def hdiv_nonlinear_gpu_run(vol_path: str, label_contract: str, law_path: str,
     save()
     try:
         import ngsolve as ng
-        from radia_gpu.hdiv_gpu import PreparedHDivNonlinear
+        from radia.backends import LoadGPUBackend
+        PreparedHDivNonlinear = LoadGPUBackend("hdiv_gpu").PreparedHDivNonlinear
         with ng.TaskManager():
             factory = PreparedHDivNonlinear
             material = law
