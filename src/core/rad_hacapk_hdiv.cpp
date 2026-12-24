@@ -11,8 +11,12 @@
 #include "rad_hdiv_field_evaluator.h"
 #include "rad_hacapk_hdiv.h"
 #include "rad_hdiv_hex_mirror.h"
+#include "rad_hdiv_hex_pack.h"
+#include "rad_hdiv_hex_pair.h"
+#include "rad_two_stage_aca.h"
 #include "rad_lattice_kernel_symmetry.h"
 #include "rad_hdiv_lattice_fft.h"
+#include "rad_hdiv_mapped_field.h"
 #include "rad_hdiv_quadrature.h"
 #include "rad_parallel.h"
 extern "C" {
@@ -434,6 +438,7 @@ static inline double rad_ipow(double base, int exponent)
 #define RADIA_TYPED_KERNEL
 #define RADIA_TYPED_FIELD rad_hdiv
 #include "hdiv_typed_host_math.inc"
+#include "rad_hdiv_hex_split.h"
 #undef RADIA_TYPED_FIELD
 #undef RADIA_TYPED_KERNEL
 
@@ -4508,6 +4513,9 @@ void RadHACApKChargeGram::ResetHexCacheStats()
     m_hexBlkGeneralNear.store(0, std::memory_order_relaxed);
     m_hexPairNonconforming.store(0, std::memory_order_relaxed);
     m_hexPairAnisotropyGraded.store(0, std::memory_order_relaxed);
+    m_hexBlkLine.store(0, std::memory_order_relaxed);
+    m_hexBlkLineDeclined.store(0, std::memory_order_relaxed);
+    m_hexBlkLineDivided.store(0, std::memory_order_relaxed);
     m_hexBlkGeneralFar.store(0, std::memory_order_relaxed);
     m_hexNsAffineNear.store(0, std::memory_order_relaxed);
     m_hexNsAffineFar.store(0, std::memory_order_relaxed);
@@ -4590,6 +4598,12 @@ std::vector<std::pair<std::string, double>> RadHACApKChargeGram::HexCacheStats()
                      (double)(m_glPairAffineW.empty() ? m_glPairAffine.size() : m_glPairAffineW.size()));
     out.emplace_back("hex_pair_nonconforming", ld(m_hexPairNonconforming));
     out.emplace_back("hex_pair_anisotropy_graded", ld(m_hexPairAnisotropyGraded));
+    out.emplace_back("hex_line_blocks", ld(m_hexBlkLine));
+    out.emplace_back("hex_line_declined_blocks", ld(m_hexBlkLineDeclined));
+    out.emplace_back("hex_line_divided_blocks", ld(m_hexBlkLineDivided));
+    out.emplace_back("hex_line_max_anisotropy", rad_hdiv::HexPairMaxAnisotropy);
+    out.emplace_back("two_stage_blocks", ld(m_twoStageBlocks));
+    out.emplace_back("two_stage_declined_blocks", ld(m_twoStageDeclined));
     out.emplace_back("hex_exponential_rule_max_anisotropy", HexExponentialRuleMaxAnisotropy());
     out.emplace_back("hex_cluster_radius_enabled", HexClusterRadiusEnabled() ? 1.0 : 0.0);
     out.emplace_back("hex_glnear_n", (double)m_glNear.size());
@@ -5865,6 +5879,87 @@ std::vector<double> RadHACApKChargeGram::DirectionalDerivativeContractionsMany(
     return result;
 }
 
+namespace {
+// Gauss rules of the sum-factorized HEX pair kernel, one per separation class.
+struct HexLineRules {
+    double x[rad_hdiv::HexPairClasses][rad_hdiv::HexPairMaxOrder], w[rad_hdiv::HexPairClasses][rad_hdiv::HexPairMaxOrder];
+    HexLineRules()
+    {
+        for (int k = 0; k < rad_hdiv::HexPairClasses; ++k) {
+            const int order = rad_hdiv::HexPairOrders[k];
+            std::vector<double> gx, gw;
+            GaussLegendre01(order, gx, gw);
+            for (int i = 0; i < rad_hdiv::HexPairMaxOrder; ++i) {   // padded for whole SIMD packs
+                x[k][i] = i < order ? gx[(size_t)i] : 1.0;
+                w[k][i] = i < order ? gw[(size_t)i] : 0.0;
+            }
+        }
+    }
+};
+
+template<int E, int DT, int DS>
+void HexLineBlock(const rad_hdiv::HexPart& target, const rad_hdiv::HexPart& source, const radia_hdiv_typed::HexAdjacency& contact,
+                  const rad_hdiv::HexPairRule& rule, const std::vector<int>& targetCharges, const std::vector<int>& sourceCharges,
+                  const std::vector<int>& exponents, bool whole, double* block)
+{
+    static thread_local rad_hdiv::HexPairWorkspace<rad_hdiv::Pack8> work;
+    int targetStep[3] = {}, sourceStep[3] = {};
+    rad_hdiv::HexPairDuffyMoments<rad_hdiv::Pack8, E, DT - E, DS - E>(target.nodes, source.nodes, contact, rule, work, targetStep, sourceStep);
+    if (!whole) {
+        constexpr int size = rad_hdiv::HexPairIntegral<E, DT - E, DS - E, double>::Moments;
+        rad_hdiv::HexPartMoments(target.lo, target.len, DT, targetStep, size, work.moments);
+        rad_hdiv::HexPartMoments(source.lo, source.len, DS, sourceStep, size, work.moments);
+    }
+    const auto offset = [&](int g, const int* step) {
+        return exponents[(size_t)3*g]*step[0] + exponents[(size_t)3*g + 1]*step[1] + exponents[(size_t)3*g + 2]*step[2];
+    };
+    for (size_t i = 0; i < targetCharges.size(); ++i)
+        for (size_t j = 0; j < sourceCharges.size(); ++j)
+            block[i*sourceCharges.size() + j] +=
+                work.moments[offset(targetCharges[i], targetStep) + offset(sourceCharges[j], sourceStep)]*RAD_INV_FOUR_PI;
+}
+}
+
+// How the line kernel serves a BDM2 HEX pair, in both directions alike: whole hosts, divided hosts, or not at all.
+// A flat or nonconforming pair of affine hosts keeps the closed-form source potential, which needs no division.
+RadHACApKChargeGram::HexLineUse RadHACApKChargeGram::HexLineRoute(
+    int kindT, int hT, int kindS, int hS, int img, std::vector<double>* block) const
+{
+    if (!m_hexmode || m_hexAffineOrder != 2 || m_d2 || m_wedgemode || !m_hostType.empty()) return HexLineUse::none;
+    const rad_hdiv::HexPart target(kindT == 0 ? &m_hexNodes[(size_t)hT*81] : &m_quadNodes[(size_t)hT*27], kindT == 0 ? 3 : 2);
+    double moved[81];   // the source host moves with its image; its reference axes, exponents and Piola measure do not change
+    const double* nodes = kindS == 0 ? &m_hexNodes[(size_t)hS*81] : &m_quadNodes[(size_t)hS*27];
+    for (int i = 0; i < (kindS == 0 ? 27 : 9); ++i) ImageApplyVector(img, nodes + 3*i, moved + 3*i);
+    const rad_hdiv::HexPart source(moved, kindS == 0 ? 3 : 2);
+    const bool affine = HexHostAffine(kindT, hT) && HexHostAffine(kindS, hS);
+    const std::vector<int>& targetCharges = kindT == 0 ? m_cellCharges[hT] : m_faceCharges[hT];
+    const std::vector<int>& sourceCharges = kindS == 0 ? m_cellCharges[hS] : m_faceCharges[hS];
+    static const HexLineRules rules;
+    if (block) block->assign(targetCharges.size()*sourceCharges.size(), 0.0);
+    int parts = 0;
+    const bool resolved = rad_hdiv::HexDividePair(target, source,
+        [&](const rad_hdiv::HexPart& t, const rad_hdiv::HexPart& s, int separation, const radia_hdiv_typed::HexAdjacency& contact) {
+            ++parts;
+            if (!block) return;
+            const bool whole = t.len[0]*t.len[1]*t.len[2]*s.len[0]*s.len[1]*s.len[2] == 1.0;
+            const rad_hdiv::HexPairRule rule{rad_hdiv::HexPairOrders[separation], rules.x[separation], rules.w[separation]};
+            switch (std::max(0, contact.entity_dim)*4 + (kindT == 0 ? 2 : 0) + (kindS == 0 ? 1 : 0)) {
+#define RAD_HEX_LINE(E, DT, DS) case E*4 + (DT - 2)*2 + DS - 2: \
+                HexLineBlock<E, DT, DS>(t, s, contact, rule, targetCharges, sourceCharges, m_expo, whole, block->data()); break;
+            RAD_HEX_LINE(0,2,2) RAD_HEX_LINE(0,2,3) RAD_HEX_LINE(0,3,2) RAD_HEX_LINE(0,3,3)
+            RAD_HEX_LINE(1,2,2) RAD_HEX_LINE(1,2,3) RAD_HEX_LINE(1,3,2) RAD_HEX_LINE(1,3,3)
+            RAD_HEX_LINE(2,2,2) RAD_HEX_LINE(2,2,3) RAD_HEX_LINE(2,3,2) RAD_HEX_LINE(2,3,3) RAD_HEX_LINE(3,3,3)
+#undef RAD_HEX_LINE
+            default: throw std::logic_error("HEX line kernel: unsupported host contact");
+            }
+        }, affine ? 1 : rad_hdiv::HexSplitMaxParts);
+    if (resolved) return parts == 1 ? HexLineUse::whole : HexLineUse::divided;
+    if (affine) return HexLineUse::none;
+    throw std::runtime_error("HEX charge Gram: a curved order 2 host pair (kind " + std::to_string(kindT) + " host " + std::to_string(hT)
+        + ", kind " + std::to_string(kindS) + " host " + std::to_string(hS) + ") is too thin, too close or not conforming: it does not divide into "
+        + std::to_string(rad_hdiv::HexSplitMaxParts) + " parts of length ratio " + std::to_string(rad_hdiv::HexPairMaxAnisotropy) + ". Refine the long directions of the mesh.");
+}
+
 // The whole DIRECTED host-pair block (target host (kindT,hT) outer x source host (kindS,hS) inner) for every
 // local charge pair, computed in ONE pass.  All near/far/grading decisions are host+sub geometric (identical
 // across the block), so the per-entry value is served from ONE block computation -- the expensive kernel
@@ -5946,6 +6041,20 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHex(int kindT, int hT, int kin
     const bool in_near_band = touching_hosts || HexNearBand(kindT, hT, kindS, hS, img, sep, m_near_grade*(m_size[repA] + m_size[repB]));
     ElementPairClock pair_clock(m_buildWorkers && IsVariableDOF()
         ? &GetBuildWorker().pair_ns[touching_hosts ? 0 : in_near_band ? 1 : 2] : nullptr);
+    {
+        const auto t0 = std::chrono::steady_clock::now();
+        const HexLineUse use = HexLineRoute(kindT, hT, kindS, hS, img, &blk);
+        if (use != HexLineUse::none) {
+            m_hexBlkLine.fetch_add(1, std::memory_order_relaxed);
+            if (use == HexLineUse::divided) m_hexBlkLineDivided.fetch_add(1, std::memory_order_relaxed);
+            (in_near_band ? m_hexBlkGeneralNear : m_hexBlkGeneralFar).fetch_add(1, std::memory_order_relaxed);
+            (in_near_band ? m_hexNsGeneralNear : m_hexNsGeneralFar).fetch_add((long long)std::chrono::duration_cast<std::chrono::nanoseconds>(
+                std::chrono::steady_clock::now() - t0).count(), std::memory_order_relaxed);
+            return blk;
+        }
+        std::fill(blk.begin(), blk.end(), 0.0);
+    }
+    if (m_hexAffineOrder == 2) m_hexBlkLineDeclined.fetch_add(1, std::memory_order_relaxed);
     bool exponential_ok = true;
     if (m_hexAffineOrder == 1 && HexPairDuffyEnabled() && in_near_band) {
         exponential_ok = HexPairExponentialRulesResolve(kindT, hT, kindS, hS, img, touching_hosts, nullptr);
@@ -7523,6 +7632,17 @@ const std::vector<double>& RadHACApKChargeGram::GetHexSymBlock(int kindA, int hA
                 for (int lb = 0; lb < nB0; ++lb) sym[(size_t)la*nB0 + lb] = ba[(size_t)lb*nA0 + la];
             return sym;
         }
+        // The line kernel treats both hosts alike, so one direction serves a pair whose image is its own
+        // inverse (none or a mirror). A rotation is not its own inverse and keeps both directions.
+        const bool selfInverse = img == 0 || (size_t)img > m_image_rot_angle.size() || m_image_rot_angle[(size_t)img - 1] == 0.0;
+        if (selfInverse && !(kindA == kindB && hA == hB) && HexLineRoute(kindA, hA, kindB, hB, img, nullptr) != HexLineUse::none) {
+            if (kindA < kindB || (kindA == kindB && hA < hB)) return GetHexBlock(kindA, hA, kindB, hB, img);
+            const std::vector<double> ba = GetHexBlock(kindB, hB, kindA, hA, img);
+            std::vector<double> sym((size_t)nA0 * (size_t)nB0);
+            for (int la = 0; la < nA0; ++la)
+                for (int lb = 0; lb < nB0; ++lb) sym[(size_t)la*nB0 + lb] = ba[(size_t)lb*nA0 + la];
+            return sym;
+        }
         std::vector<double> ab = GetHexBlock(kindA, hA, kindB, hB, img);
         std::vector<double> ba = GetHexBlock(kindB, hB, kindA, hA, img);
         std::vector<double> sym((size_t)nA0 * (size_t)nB0);
@@ -8201,6 +8321,153 @@ bool RadHACApKChargeGram::BuildHMatrix(const RadHACApKParams& params)
     return RadHACApKBase::BuildHMatrix(params);
 }
 
+// Far leaves of the BDM2 HEX matrix in two stages: ACA+ on 1/r between the quadrature points of the hosts,
+// images included, then projection on the charges and recompression. The rules are those of the line
+// kernel, so a leaf with a pair below its far classes goes back to ACA on the matrix entries.
+struct RadHACApKChargeGram::TwoStageTables {
+    static constexpr const int* Orders = rad_hdiv::HexPairOrders + rad_hdiv::HexPairFarClass;
+    struct Host { double c[3], r; rad_hdiv::PointCloud pts[3]; };
+    std::vector<Host> host;                       // cells, then boundary faces
+    std::vector<double> weight[2][3];             // [dim-2][order][point*27 + exponent triple]
+    std::vector<rad_hdiv::AcaImage> images;
+    int cells = 0;
+};
+
+void RadHACApKChargeGram::PrepareTwoStage() const
+{
+    auto t = std::make_shared<TwoStageTables>();
+    t->cells = (int)m_cellCharges.size();
+    t->host.resize(m_cellCharges.size() + m_faceCharges.size());
+    double lag[3][6][3];
+    for (int o = 0; o < 3; ++o) {
+        const int m = TwoStageTables::Orders[o];
+        std::vector<double> x, w;
+        GaussLegendre01(m, x, w);
+        for (int i = 0; i < m; ++i) { lag[o][i][0] = (1-x[i])*(1-2*x[i]); lag[o][i][1] = 4*x[i]*(1-x[i]); lag[o][i][2] = x[i]*(2*x[i]-1); }
+        for (int dim = 2; dim <= 3; ++dim) {
+            auto& table = t->weight[dim-2][o];
+            for (int k = 0; k < (dim == 3 ? m : 1); ++k) for (int j = 0; j < m; ++j) for (int i = 0; i < m; ++i)
+                for (int e = 0; e < 27; ++e) {
+                    double v = w[i]*w[j]*std::pow(x[i], e%3)*std::pow(x[j], e/3%3);
+                    if (dim == 3) v *= w[k]*std::pow(x[k], e/9); else if (e >= 9) v = 0.0;
+                    table.push_back(v);
+                }
+        }
+    }
+    for (size_t h = 0; h < t->host.size(); ++h) {
+        auto& q = t->host[h];
+        const bool cell = (int)h < t->cells;
+        const int count = cell ? 27 : 9;
+        const double* nd = cell ? &m_hexNodes[h*81] : &m_quadNodes[(h - t->cells)*27];
+        q.r = 0.0;
+        for (int c = 0; c < 3; ++c) { q.c[c] = 0.0; for (int a = 0; a < count; ++a) q.c[c] += nd[3*a+c]/count; }
+        for (int a = 0; a < count; ++a) q.r = std::max(q.r, std::hypot(nd[3*a]-q.c[0], nd[3*a+1]-q.c[1], nd[3*a+2]-q.c[2]));
+        for (int o = 0; o < 3; ++o) {
+            const int m = TwoStageTables::Orders[o];
+            for (int k = 0; k < (cell ? m : 1); ++k) for (int j = 0; j < m; ++j) for (int i = 0; i < m; ++i) {
+                double p[3] = {};
+                for (int a = 0; a < count; ++a) {
+                    const double s = lag[o][i][a%3]*lag[o][j][a/3%3]*(cell ? lag[o][k][a/9] : 1.0);
+                    for (int c = 0; c < 3; ++c) p[c] += s*nd[3*a+c];
+                }
+                q.pts[o].add(p);
+            }
+        }
+    }
+    for (size_t g = 0; g < m_image_masks.size(); ++g) {
+        rad_hdiv::AcaImage image;
+        for (int b = 0; b < 3; ++b) {
+            double unit[3] = {}, mapped[3];
+            unit[b] = 1.0;
+            ImageApplyVector((int)g + 1, unit, mapped);
+            for (int a = 0; a < 3; ++a) image.map[3*a + b] = mapped[a];
+        }
+        image.sign = m_image_signs[g];
+        t->images.push_back(image);
+    }
+    m_twoStage = t;
+}
+
+int RadHACApKChargeGram::TwoStageBlock(int nr, int nc, const int* rows, const int* cols, double eps, int kmax, double* left, double* right) const
+{
+    const TwoStageTables& t = *m_twoStage;
+    struct Side { int n; const int* dof; std::vector<int> hosts, slot, order, offset; rad_hdiv::PointCloud cloud; std::vector<double> ratio, f; };
+    Side side[2];
+    side[0].n = nr; side[0].dof = rows; side[1].n = nc; side[1].dof = cols;
+    for (auto& s : side) {
+        std::unordered_map<int, int> seen;
+        for (int i = 0; i < s.n; ++i) {
+            const int g = s.dof[i] - 1, h = m_kind[g] == 0 ? m_host[g] : t.cells + m_host[g];
+            const auto it = seen.emplace(h, (int)s.hosts.size());
+            if (it.second) s.hosts.push_back(h);
+            s.slot.push_back(it.first->second);
+        }
+        s.ratio.assign(s.hosts.size(), 1e300);
+    }
+    for (size_t i = 0; i < side[0].hosts.size(); ++i) for (size_t j = 0; j < side[1].hosts.size(); ++j) {
+        const auto &a = t.host[side[0].hosts[i]], &b = t.host[side[1].hosts[j]];
+        double d = std::hypot(a.c[0]-b.c[0], a.c[1]-b.c[1], a.c[2]-b.c[2]);
+        for (const auto& image : t.images) {
+            double q[3];
+            rad_hdiv::AcaMap(image, false, b.c, q);
+            d = std::min(d, std::hypot(a.c[0]-q[0], a.c[1]-q[1], a.c[2]-q[2]));
+        }
+        const double q = d/(a.r + b.r);
+        side[0].ratio[i] = std::min(side[0].ratio[i], q);
+        side[1].ratio[j] = std::min(side[1].ratio[j], q);
+    }
+    for (auto& s : side) for (size_t h = 0; h < s.hosts.size(); ++h) {
+        const int separation = rad_hdiv::HexPairClass(s.ratio[h]);
+        if (separation < rad_hdiv::HexPairFarClass) { m_twoStageDeclined.fetch_add(1, std::memory_order_relaxed); return -1; }   // too close for the far rule: entry-wise ACA
+        const int o = separation - rad_hdiv::HexPairFarClass;
+        const auto& p = t.host[s.hosts[h]].pts[o];
+        s.order.push_back(o); s.offset.push_back(s.cloud.size());
+        s.cloud.x.insert(s.cloud.x.end(), p.x.begin(), p.x.end());
+        s.cloud.y.insert(s.cloud.y.end(), p.y.begin(), p.y.end());
+        s.cloud.z.insert(s.cloud.z.end(), p.z.begin(), p.z.end());
+    }
+    static thread_local std::vector<double> U, W;
+    const int k = rad_hdiv::PointAcaPlus(side[0].cloud, side[1].cloud, t.images, 0.3*eps, 200, U, W);
+    if (k <= 0 || k > nr || k > nc) { m_twoStageDeclined.fetch_add(1, std::memory_order_relaxed); return -1; }
+    for (int q = 0; q < 2; ++q) {   // project on the normalized charges, column-major
+        Side& s = side[q];
+        const std::vector<double>& F = q ? W : U;
+        const int m = s.cloud.size();
+        s.f.assign((size_t)s.n*k, 0.0);
+        for (int i = 0; i < s.n; ++i) {
+            const int g = s.dof[i] - 1, h = s.slot[i], o = s.order[h], e = m_expo[3*g] + 3*m_expo[3*g+1] + 9*m_expo[3*g+2];
+            const auto& table = t.weight[m_kind[g] == 0][o];
+            const int points = (int)table.size()/27;
+            double w[216];
+            const double scale = m_chargeSigmaInv[g]*(q ? 1.0 : RAD_INV_FOUR_PI);
+            for (int p = 0; p < points; ++p) w[p] = scale*table[(size_t)p*27 + e];
+            for (int l = 0; l < k; ++l) s.f[(size_t)l*s.n + i] = rad_hdiv::AcaDot(w, &F[(size_t)l*m + s.offset[h]], points);
+        }
+    }
+    std::vector<double> tau[2], R((size_t)k*k, 0.0), S(k), P((size_t)k*k), Qt((size_t)k*k);
+    for (int q = 0; q < 2; ++q) {
+        tau[q].resize(k);
+        if (LAPACKE_dgeqrf(LAPACK_COL_MAJOR, side[q].n, k, side[q].f.data(), side[q].n, tau[q].data())) throw std::runtime_error("two-stage ACA: QR failed");
+    }
+    for (int i = 0; i < k; ++i) for (int j = 0; j < k; ++j) for (int l = std::max(i, j); l < k; ++l)
+        R[(size_t)j*k + i] += side[0].f[(size_t)l*nr + i]*side[1].f[(size_t)l*nc + j];
+    if (LAPACKE_dgesdd(LAPACK_COL_MAJOR, 'S', k, k, R.data(), k, S.data(), P.data(), k, Qt.data(), k)) throw std::runtime_error("two-stage ACA: SVD failed");
+    double total = 0.0, tail = 0.0;
+    for (double v : S) total += v*v;
+    int rank = k;
+    while (rank > 1 && tail + S[rank-1]*S[rank-1] <= 0.49*eps*eps*total) { tail += S[rank-1]*S[rank-1]; --rank; }
+    if (rank >= kmax) { m_twoStageDeclined.fetch_add(1, std::memory_order_relaxed); return -1; }
+    for (int q = 0; q < 2; ++q) {
+        double* out = q ? right : left;
+        const int n = side[q].n;
+        std::fill(out, out + (size_t)n*rank, 0.0);
+        for (int l = 0; l < rank; ++l) for (int i = 0; i < k; ++i) out[(size_t)l*n + i] = q ? Qt[(size_t)i*k + l] : P[(size_t)l*k + i]*S[l];
+        if (LAPACKE_dormqr(LAPACK_COL_MAJOR, 'L', 'N', n, rank, k, side[q].f.data(), n, tau[q].data(), out, n)) throw std::runtime_error("two-stage ACA: basis failed");
+    }
+    m_twoStageBlocks.fetch_add(1, std::memory_order_relaxed);
+    return rank;
+}
+
 RadHACApKChargeGram::BuildWork& RadHACApKChargeGram::GetBuildWorker() const
 {
     const int worker = ngcore::TaskManager::GetThreadId();
@@ -8247,10 +8514,24 @@ void RadHACApKChargeGram::OnBuildStarting(const RadHACApKParams& params)
     m_fillNormalized = false;
     m_sigmaActive = false;
     m_exactDenseNormalizedGram.clear();
+    m_twoStageBlocks = 0;
+    m_twoStageDeclined = 0;
+    if (m_hexmode && m_hexAffineOrder == 2 && !m_d2 && !m_wedgemode && m_hostType.empty()) {
+        PrepareTwoStage();
+        // The requested tolerance: EffectiveAcaTolerance tightens only ACA on the matrix entries.
+        cHACApK_set_lowrank_block([](int nr, int nc, const int* rows, const int* cols, double, int kmax,
+                                     double* left, double* right, void* self) -> int {
+            const auto* gram = static_cast<const RadHACApKChargeGram*>(self);
+            try { return gram->TwoStageBlock(nr, nc, rows, cols, gram->m_derivativeAcaEps, kmax, left, right); }
+            catch (...) { RadHACApKCallback::CaptureCallbackException(); return 0; }
+        }, this);
+    }
 }
 
 void RadHACApKChargeGram::OnBuildFinished(bool succeeded) noexcept
 {
+    cHACApK_set_lowrank_block(nullptr, nullptr);
+    m_twoStage.reset();
     // The base owns both this callback and cHACApK_set_sym_fill while holding
     // the same mutex as the fill. Callback failures are rethrown only after
     // the C fill workers have joined, so exceptions and false returns
@@ -14536,7 +14817,7 @@ RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
         struct Rule { std::vector<double> points, weights; };
         static const auto rules = [] {
             std::vector<Rule> result;
-            for (int order : {4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48}) {
+            for (int order : rad_hdiv::mappedFieldOrders) {
                 result.emplace_back();
                 GaussLegendre01(order, result.back().points, result.back().weights);
             }
@@ -14570,55 +14851,12 @@ RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
                     }
                     sample(x, density * weight);
                 };
-                const size_t count = rule.points.size();
-                const size_t depth = dimension == 3 ? count : 1;
-                for (size_t k = 0; k < depth; ++k)
-                    for (size_t j = 0; j < count; ++j)
-                        for (size_t i = 0; i < count; ++i) {
-                            const double u = rule.points[i], v = rule.points[j];
-                            const double w = dimension == 3 ? rule.points[k] : 0.0;
-                            const double weight = rule.weights[i] * rule.weights[j] *
-                                (dimension == 3 ? rule.weights[k] : 1.0);
-                            if (!anchor) {
-                                const double xi[3] = {u, v, w};
-                                evaluate(xi, weight);
-                                continue;
-                            }
-                            // Split an interior volume at the inverse target and
-                            // integrate each box as three Duffy pyramids.
-                            for (int corner = 0; corner < 8; ++corner) {
-                                const double extent[3] = {(corner&1 ? 1.0 : 0.0)-anchor[0],
-                                                          (corner&2 ? 1.0 : 0.0)-anchor[1],
-                                                          (corner&4 ? 1.0 : 0.0)-anchor[2]};
-                                const double measure = std::abs(extent[0]*extent[1]*extent[2]);
-                                if (measure == 0.0) continue;
-                                for (int lead = 0; lead < 3; ++lead) {
-                                    double xi[3] = {anchor[0], anchor[1], anchor[2]};
-                                    xi[lead] += extent[lead]*u;
-                                    xi[(lead+1)%3] += extent[(lead+1)%3]*u*v;
-                                    xi[(lead+2)%3] += extent[(lead+2)%3]*u*w;
-                                    evaluate(xi, weight*measure*u*u);
-                                }
-                            }
-                        }
+                rad_hdiv::MappedHostRule(rule.points.data(), rule.weights.data(), static_cast<int>(rule.points.size()),
+                                         dimension, anchor, evaluate);
             };
             Host host;
-            // Convert the tensor Lagrange nodes into Bernstein control points.
-            // Their convex hull encloses the full mapped source for tree bounds.
-            std::vector<double> controls(nodes, nodes+3*node_count);
-            for (int stride = 1; stride < node_count; stride *= 3)
-                for (int i = 0; i < node_count; ++i)
-                    if ((i/stride)%3 == 1)
-                        for (int axis = 0; axis < 3; ++axis)
-                            controls[3*i+axis] = 2*controls[3*i+axis] -
-                                0.5*(controls[3*(i-stride)+axis]+controls[3*(i+stride)+axis]);
-            for (int axis = 0; axis < 3; ++axis) {
-                host.support[0][axis] = host.support[1][axis] = controls[axis];
-                for (int i = 1; i < node_count; ++i) {
-                    host.support[0][axis] = std::min(host.support[0][axis], controls[3*i+axis]);
-                    host.support[1][axis] = std::max(host.support[1][axis], controls[3*i+axis]);
-                }
-            }
+            std::vector<double> controls;
+            rad_hdiv::MappedHostBounds(nodes, dimension, host.support[0], host.support[1], controls);
             using Sample = std::array<double, 4>;
             std::array<std::vector<Sample>, 3> cached;
             for (size_t level = 0; level < cached.size(); ++level)
@@ -14635,56 +14873,19 @@ RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
                           geometry, dimension, low, high](const double* target,
                               const double* direction, double* out) {
                 double reference[3];
-                const double* anchor = nullptr;
-                if (dimension == 3 && target[0] >= low[0] && target[0] <= high[0] &&
-                    target[1] >= low[1] && target[1] <= high[1] &&
-                    target[2] >= low[2] && target[2] <= high[2] &&
-                    HexQ2Inverse(geometry.data(), target, reference) &&
-                    std::all_of(reference, reference+3, [](double x) { return x >= 0 && x <= 1; }))
-                    anchor = reference;
+                const double* anchor = dimension == 3 && rad_hdiv::MappedHostAnchor(
+                    geometry.data(), low.data(), high.data(), target, reference, HexQ2Map) ? reference : nullptr;
                 if (anchor && direction)
                     throw std::runtime_error("Mapped HEX field gradient inside a source host is unsupported");
-                std::array<double, 3> previous{};
-                int stable = 0;
-                for (size_t level = 0; level < rules.size(); ++level) {
-                    std::array<double, 3> value{};
-                    double scale = 0.0;
-                    auto accumulate = [&](const double* x, double q) {
-                        const double dx = target[0]-x[0], dy = target[1]-x[1], dz = target[2]-x[2];
-                        const double r2 = dx*dx+dy*dy+dz*dz;
-                        const double weight = q/(r2*std::sqrt(r2));
-                        if (direction) {
-                            const double radial = 3*(dx*direction[0]+dy*direction[1]+dz*direction[2])/r2;
-                            value[0] += weight*(direction[0]-radial*dx);
-                            value[1] += weight*(direction[1]-radial*dy);
-                            value[2] += weight*(direction[2]-radial*dz);
-                            scale += std::abs(weight)*std::hypot(direction[0], direction[1], direction[2]);
-                        } else {
-                            value[0] += weight*dx;
-                            value[1] += weight*dy;
-                            value[2] += weight*dz;
-                            scale += std::abs(q)/r2;
-                        }
-                    };
-                    if (!anchor && level < cached.size()) {
-                        for (const auto& sample : cached[level]) accumulate(sample.data(), sample[3]);
+                const bool converged = rad_hdiv::MappedHostField(target, direction, out, [&](int level, auto&& accumulate) {
+                    if (!anchor && static_cast<size_t>(level) < cached.size()) {
+                        for (const auto& sample : cached[static_cast<size_t>(level)]) accumulate(sample.data(), sample[3]);
                     } else {
-                        integrate(rules[level], anchor, accumulate);
+                        integrate(rules[static_cast<size_t>(level)], anchor, accumulate);
                     }
-                    const double error = std::hypot(value[0]-previous[0],
-                                                    value[1]-previous[1],
-                                                    value[2]-previous[2]);
-                    // Scale by the unsigned host field so the error estimate
-                    // remains meaningful when signed charges nearly cancel.
-                    if (level && std::isfinite(scale) && error <= 1e-7*scale) ++stable;
-                    else stable = 0;
-                    if (stable == 2) {
-                        for (int axis = 0; axis < 3; ++axis) out[axis] += value[axis];
-                        return;
-                    }
-                    previous = value;
-                }
-                throw std::runtime_error("Mapped HEX field quadrature failed to converge");
+                });
+                if (!converged)
+                    throw std::runtime_error("Mapped HEX field quadrature failed to converge");
             };
             hosts.push_back(std::move(host));
         };

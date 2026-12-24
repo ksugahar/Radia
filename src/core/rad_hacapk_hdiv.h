@@ -517,6 +517,11 @@ public:
     // Caller-exclusive immutable snapshot; do not rebuild the owner concurrently.
     std::pair<std::vector<int>, std::vector<int>> AcaGeometry(int leaf_size, double eta);
     double EffectiveAcaTolerance(double requested) const override;
+    struct TwoStageTables;
+    void PrepareTwoStage() const;
+    int TwoStageBlock(int nr, int nc, const int* rows, const int* cols, double eps, int kmax, double* left, double* right) const;
+    mutable std::shared_ptr<TwoStageTables> m_twoStage;            // only while a build runs
+    mutable std::atomic<long long> m_twoStageBlocks{0}, m_twoStageDeclined{0};
     RadHACApKResidentSnapshot ResidentLeafSnapshot(std::size_t maximum_bytes) const;
     // Internal owned snapshot/workspace, created once per explicitly accurate solve.
     std::function<void(const std::vector<double>&,std::vector<double>&)>
@@ -1272,6 +1277,9 @@ private:
     mutable std::atomic<long long> m_hexBlkGeneralNear{0};
     mutable std::atomic<long long> m_hexPairNonconforming{0};   // touching pairs without canonical frames (hanging nodes)
     mutable std::atomic<long long> m_hexPairAnisotropyGraded{0}; // near pairs whose length-scale ratio sent them to the graded rule
+    mutable std::atomic<long long> m_hexBlkLine{0};           // BDM2 pairs of the sum-factorized line kernel
+    mutable std::atomic<long long> m_hexBlkLineDeclined{0};   // BDM2 pairs of affine hosts left to the closed-form source potential (thin, close or nonconforming)
+    mutable std::atomic<long long> m_hexBlkLineDivided{0};    // BDM2 pairs whose hosts the line kernel divides
     mutable std::atomic<long long> m_hexBlkGeneralFar{0};
     mutable std::atomic<long long> m_hexNsAffineNear{0};
     mutable std::atomic<long long> m_hexNsAffineFar{0};
@@ -1358,6 +1366,8 @@ private:
         int permS[3] = {0, 1, 2}, flipS[3] = {0, 0, 0};
     };
     HexPairAdjacency HexPairAdjacencyOf(int kindT, int hT, int kindS, int hS, int img) const;
+    enum class HexLineUse { none, whole, divided };
+    HexLineUse HexLineRoute(int kindT, int hT, int kindS, int hS, int img, std::vector<double>* block) const;
     // Physical lengths of a host's reference axes from its Q2 lattice corners: shortest and longest.
     // Whether the exponentially convergent BDM1 rules (pair-domain Duffy, plain pair product) resolve
     // this pair.  They do while every length scale of the pair -- each host's axis anisotropy and, for a

@@ -7,6 +7,11 @@
 // The order 2 pyramid adds the rational div image x y / (1 - z), coded by a z exponent of -1.
 #include "rad_hdiv_quadrature.h"
 
+// The contact helpers, which a CUDA build also calls while it lists the host pairs.
+#ifndef RADIA_TYPED_SHARED
+#define RADIA_TYPED_SHARED RADIA_TYPED_KERNEL
+#endif
+
 namespace radia_hdiv_typed {
 template<class Density>
 RADIA_TYPED_KERNEL inline void HexSourceRulePotential(
@@ -152,7 +157,7 @@ RADIA_TYPED_KERNEL inline bool QuadAffineInverseForms(const double* nd9, double 
 enum HostType {hexHost=0,quadHost=1,tetHost=2,triHost=3,pyramidHost=4};
 // The math headers of the three compilers of this source declare isfinite differently; false for NaN and infinities.
 RADIA_TYPED_KERNEL inline bool finiteValue(double v){return fabs(v)<=1.7976931348623157e308;}
-RADIA_TYPED_KERNEL inline void HexAxisLengths(const double* nodes, int dimension,
+RADIA_TYPED_SHARED inline void HexAxisLengths(const double* nodes, int dimension,
                                              double& shortest, double& longest)
 {
     const int corners[3] = {2, 6, 18};
@@ -168,7 +173,7 @@ RADIA_TYPED_KERNEL inline void HexAxisLengths(const double* nodes, int dimension
 }
 
 template<class Map>
-RADIA_TYPED_KERNEL inline double HexPairAnisotropy(
+RADIA_TYPED_SHARED inline double HexPairAnisotropy(
     const double* target, int targetDim, const double* source, int sourceDim, bool touching, Map image)
 {
     double loT, hiT, loS, hiS;
@@ -494,7 +499,7 @@ RADIA_TYPED_KERNEL inline double CartesianPitch(const double* nodes, int dimensi
 
 // An adjacency can contain at most the 27 nodes of one complete Q2 cell.
 template<class Image>
-RADIA_TYPED_KERNEL inline int HexMatchingNodes(
+RADIA_TYPED_SHARED inline int HexMatchingNodes(
     const double* target, int targetCount, const double* source, int sourceCount,
     double radiusSum, Image image, unsigned char* targetPairs = nullptr,
     unsigned char* sourcePairs = nullptr)
@@ -531,7 +536,7 @@ struct HexAdjacency {
 };
 
 template<class Image>
-RADIA_TYPED_KERNEL inline HexAdjacency FindHexAdjacency(
+RADIA_TYPED_SHARED inline HexAdjacency FindHexAdjacency(
     const double* ndT, int dT, const double* ndS, int dS, double radiusSum, Image image)
 {
     HexAdjacency adj{-1, {0, 1, 2}, {0, 0, 0}, {0, 1, 2}, {0, 0, 0}};

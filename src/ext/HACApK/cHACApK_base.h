@@ -209,6 +209,8 @@ extern void cHACApK_fill_leafmtx_hyp(
 /* Symmetric-fill mode: skip filling strictly-lower leaves (only matvec_sym-valid; see cHACApK_base.c).
  * Set to 1 around ONE BuildHMatrix of a symmetric-use manager, reset to 0 after. */
 extern void cHACApK_set_sym_fill(int flag);
+typedef int (*cHACApK_lowrank_callback)(int ndl, int ndt, const int *rows, const int *cols, double eps, int kmax, double *zaa, double *zab, void *context);
+extern void cHACApK_set_lowrank_block(cHACApK_lowrank_callback callback, void *context);
 
 /* Per-point support radius (original 0-based order, n_elem entries) used by cHACApK_bndbox to build
  * bounding boxes of SUPPORTS; NULL = plain point boxes.  Set around ONE build, reset to NULL after. */

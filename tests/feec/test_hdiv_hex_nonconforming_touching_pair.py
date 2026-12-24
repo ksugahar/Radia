@@ -102,10 +102,10 @@ def test_nonconforming_touching_hex_pair_matches_the_analytic_interaction():
 def test_mapped_bdm2_face_image_pair_is_continuous(tmp_path):
     """The nearest rotated face pair resolves the same integral across the symmetric angle.
 
-    Assumes: the fixed outer rule of the one-cell sector. The paired reference
-    uses the 64-point plain fan rule on image faces with a constrained anchor.
-    The independently graded 16-point fan gives the same paired value within
-    3e-15. The direct entry is subtracted at each order.
+    Assumes: the one-cell sector. The paired reference is the integral itself,
+    from composite Gauss rules on both faces, halved towards the edges of the
+    target and towards the closest point of the source. It does not use the
+    charge matrix. A coarser split gives 0.5429120351.
     """
     from tests.test_hdiv_gpu_images_device import SEAM, SECTOR_ENTRY_REL, _gram_case, _sector
 
@@ -119,7 +119,7 @@ def test_mapped_bdm2_face_image_pair_is_continuous(tmp_path):
     _, direct, _ = _gram_case(mesh, 2, empty, seam=SEAM)
     row, col = 28, 34
     bare = direct.entry(row, col)
-    reference = 0.54283032984058921
+    reference = 0.5429121448249
     entries = []
     scales = []
     for delta in (0.0, 1e-15, -1e-15):

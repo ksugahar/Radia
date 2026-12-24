@@ -74,6 +74,15 @@
 static volatile int g_sym_fill = 0;
 void cHACApK_set_sym_fill(int flag) { g_sym_fill = flag; }
 
+/* Optional factorization of an admissible leaf; returns the rank, or -1 to use ACA on the entries. Set and
+ * cleared by the owner around one build, like cHACApK_set_sym_fill. */
+static cHACApK_lowrank_callback cHACApK_lowrank_block = NULL;
+static void *cHACApK_lowrank_context = NULL;
+void cHACApK_set_lowrank_block(cHACApK_lowrank_callback callback, void *context) {
+  cHACApK_lowrank_block = callback;
+  cHACApK_lowrank_context = context;
+}
+
 #ifndef RAD_HACAPK_BATCH_ENTRIES
 cHACApK_index_set_callback cHACApK_index_set_entries = NULL;
 void *cHACApK_index_set_context = NULL;
@@ -805,8 +814,10 @@ static void fill_one_leaf_block(int idx, void *data) {
       return;
     }
 
-    int kt = 0;
-    if(param[60]==1) {
+    int kt = -1;
+    if(cHACApK_lowrank_block) kt=cHACApK_lowrank_block(ndl,ndt,lodl+nstrtl,lodt+nstrtt,eps,kparam,zaa,zab,cHACApK_lowrank_context);
+    if(kt>=0) {
+    } else if(param[60]==1) {
       kt=cHACApK_aca(zaa,zab,param,ndl,ndt,nstrtl,nstrtt,lodl,i_bemv,kparam,eps,znrmmat,ACA_EPS);
     } else if(param[60]==2) {
       kt=cHACApK_acaplus(zaa,zab,param,ndl,ndt,nstrtl,nstrtt,lodl,i_bemv,kparam,eps,znrmmat,ACA_EPS);
