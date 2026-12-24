@@ -1665,6 +1665,34 @@ A reader refuses the problem without that condition. A uniform current
 density condition requires separate vocabulary. The current distribution
 for other field physics is unspecified here.
 
+### Acoustic absorbing boundaries
+
+From ModelIR 1.1.0, an absorbing boundary on an acoustic field may state
+`boundary:absorbingLaw`, `boundary:absorbingOrder` (1 or 2), and
+`boundary:absorbingOrigin` in model coordinates. A reader refuses a stated
+law without an order, and an outgoing law without an origin. A plane law
+forbids an origin. Spherical laws apply in 3-D and axisymmetry, with the
+origin on the model axis in axisymmetry. Cylindrical laws apply in planar
+space. The plane normal fixes orientation. The plane offset is unspecified,
+so validation cannot locate the planar absorbing origin relative to the plane.
+
+Let p_s be scattered pressure (whole pressure with no incident wave), k the
+wavenumber, r and r_hat the distance and unit direction from the absorbing
+origin O, and n the outward normal. With exp(+jwt), the normal derivative
+for order 1 is the following coefficient times p_s.
+
+- `plane` uses -jk.
+- `outgoing_spherical` uses -(jk + 1/r)(n dot r_hat).
+- `outgoing_cylindrical` uses -(jk + 1/(2r))(n dot r_hat), a large-r approximation.
+
+Order 2 applies only in frequency studies on a sphere of radius R centred
+at O. The normal derivative is -(jk + 1/R) p_s plus the surface Laplacian
+of p_s divided by 2 (jk + 1/R). The weak form uses the product of tangential
+gradients. Conjugate the coefficients for exp(-jwt). In transient order 1,
+replace jk by (1/c) d/dt. A reader refuses outgoing laws at r = 0 or
+n dot r_hat <= 0, and refuses order 2 on any surface other than the specified
+sphere.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -2006,6 +2034,9 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:portNumber` | int | — | Optional | — | — | Port number |
 | `boundary:portType` | token | — | Optional | — | — | Port type |
 | `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `floating_temperature`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_shell_rotation`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `fan_outlet`, `internal_fan`, `prescribed_normal_outlet_speed`, `prescribed_volume_flow_rate`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_scalar`, `inflow_scalar`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge`, `point_load`, `joint_load` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
+| `boundary:absorbingLaw` | token | — | Optional | — | `plane`, `outgoing_spherical`, `outgoing_cylindrical` | Absorbing law |
+| `boundary:absorbingOrder` | int | — | Optional | — | — | Absorbing order |
+| `boundary:absorbingOrigin` | double3 | m | Optional | — | — | Absorbing origin |
 | `boundary:asymptoticOrder` | int | — | Required only for asymptotic_open | — | — | Asymptotic open boundary order. Use 1 for electrostatics or 2 for magnetostatics. |
 | `boundary:asymptoticOrigin` | double3 | m | Required only for asymptotic_open | — | — | Expansion origin in the model coordinates of the support faces. |
 | `boundary:passiveScalarFlux` | double | — | Optional | — | — | Outward scalar flux in the scalar unit times m/s. Positive values leave the field region. |

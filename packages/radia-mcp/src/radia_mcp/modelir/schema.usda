@@ -750,6 +750,13 @@ class "BoundaryConditionAPI" (
             "prescribed_normal_outlet_speed", "prescribed_volume_flow_rate", "paired_spring", "prescribed_temperature", "surface_radiation", "prescribed_current", "no_flux", "prescribed_flux", "no_diffusion", "referenced_field_load", "inlet_outlet", "remote_displacement", "rigid_coupling", "prescribed_scalar", "inflow_scalar", "prescribed_velocity_potential", "moving_wall", "rotating_wall", "point_charge", "point_load", "joint_load"
         ]
     )
+    token boundary:absorbingLaw (
+        allowedTokens = ["plane", "outgoing_spherical", "outgoing_cylindrical"]
+    )
+    int boundary:absorbingOrder
+    double3 boundary:absorbingOrigin (
+        customData = { string unit = "m" }
+    )
     int boundary:asymptoticOrder (
         doc = "Asymptotic open boundary order. Use 1 for electrostatics or 2 for magnetostatics."
     )

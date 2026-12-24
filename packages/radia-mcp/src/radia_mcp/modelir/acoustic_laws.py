@@ -1,15 +1,16 @@
 """Incident acoustic waves and dispersive material descriptions."""
 
-from .registration import require_schema_registration
-
 from cmath import exp
 from itertools import pairwise
 from math import hypot, isfinite, pi
 
 from .laws import (
-    _attribute_number, _fail, _model_space, _plane_unit_normal, _prim, _require_fields,
+    _attribute_number, _cross, _fail, _model_space, _plane_unit_normal, _prim, _require_fields,
     _targets, _token, _value, _vector,
 )
+
+
+from .registration import require_schema_registration
 
 
 _TIME_CONVENTIONS = ("exp(+jwt)", "exp(-jwt)")
@@ -29,6 +30,74 @@ def incident_plane_pressure(amplitude, phase, direction, origin, point, frequenc
     if convention not in _TIME_CONVENTIONS:
         raise ValueError("unknown phasor time convention")
     return pressure if convention == _TIME_CONVENTIONS[0] else pressure.conjugate()
+
+
+_ABSORBING_SPACES = {
+    "plane": ("three_dimensional", "axisymmetric", "planar"),
+    "outgoing_spherical": ("three_dimensional", "axisymmetric"),
+    "outgoing_cylindrical": ("planar",),
+}
+_ABSORBING_LAW = "boundary:absorbingLaw"
+_ABSORBING_ORDER = "boundary:absorbingOrder"
+_ABSORBING_ORIGIN = "boundary:absorbingOrigin"
+
+
+def absorbing_coefficients(law, order, wavenumber, *, radius=None, normal_projection=None,
+                           convention="exp(+jwt)"):
+    """Return the coefficients of pressure and its surface Laplacian."""
+    if law not in _ABSORBING_SPACES or order not in (1, 2):
+        raise ValueError("unknown absorbing law or order")
+    if convention not in _TIME_CONVENTIONS:
+        raise ValueError("unknown phasor time convention")
+    if order == 2 and law != "outgoing_spherical":
+        raise ValueError("order two requires outgoing_spherical")
+    jk = (1j if convention == _TIME_CONVENTIONS[0] else -1j) * wavenumber
+    if law == "plane":
+        return -jk, 0
+    if radius is None or radius <= 0 or normal_projection is None or normal_projection <= 0:
+        raise ValueError("requires positive radius and radial normal projection")
+    radial = jk + (1 / radius if law == "outgoing_spherical" else 1 / (2 * radius))
+    if order == 2:
+        return -radial, 1 / (2 * radial)
+    return -radial * normal_projection, 0
+
+
+def _absorbing_boundary(stage, boundary, studies):
+    words = {_ABSORBING_LAW, _ABSORBING_ORDER, _ABSORBING_ORIGIN}.intersection(
+        prop.GetName() for prop in boundary.GetAuthoredProperties()
+    )
+    if not words:
+        return
+    if not boundary.HasAPI("BoundaryConditionAPI") or _value(boundary, "boundary:kind") != "absorbing":
+        _fail(boundary, _ABSORBING_LAW, "requires an absorbing boundary")
+    fields = _require_fields(stage, boundary, "boundary:field", ("acoustic",))
+    law = _token(boundary, _ABSORBING_LAW, _ABSORBING_SPACES)
+    order = _value(boundary, _ABSORBING_ORDER)
+    if _ABSORBING_ORDER in words and (type(order) is not int or order not in (1, 2)):
+        _fail(boundary, _ABSORBING_ORDER, "requires 1 or 2")
+    if order == 2 and law != "outgoing_spherical":
+        _fail(boundary, _ABSORBING_ORDER, "order two requires outgoing_spherical")
+    origin = _value(boundary, _ABSORBING_ORIGIN)
+    if _ABSORBING_ORIGIN in words and (law == "plane" or not _vector(origin)):
+        _fail(boundary, _ABSORBING_ORIGIN, "requires a finite origin and an outgoing law")
+    for field in fields:
+        space = _model_space(field)
+        kind = _value(space, "space:kind")
+        if kind is not None and kind not in _ABSORBING_SPACES[law]:
+            _fail(boundary, _ABSORBING_LAW, "incompatible with the model space")
+        if order == 2 and any(
+            _value(study, "study:kind") != "frequency"
+            for study in studies
+            if not _targets(study, "study:fields") or field.GetPath() in _targets(study, "study:fields")
+        ):
+            _fail(boundary, _ABSORBING_ORDER, "order two requires frequency studies")
+        if origin is not None and kind == "axisymmetric":
+            axis = _value(space, "space:axisDirection")
+            base = _value(space, "space:axisOrigin")
+            if _vector(axis, unit=True) and _vector(base):
+                offset = tuple(x - x0 for x, x0 in zip(origin, base))
+                if hypot(*_cross(offset, axis)) > 1e-9:
+                    _fail(boundary, _ABSORBING_ORIGIN, "origin must lie on the model axis")
 
 
 def _incident_wave(stage, wave, studies):
@@ -107,6 +176,7 @@ def validate_acoustic_laws(stage):
     studies = [prim for prim in prims if prim.HasAPI("StudyAPI")]
     acoustic = {prim.GetPath() for prim in prims if _value(prim, "field:formulation") == "acoustic"}
     for prim in prims:
+        _absorbing_boundary(stage, prim, studies)
         if prim.HasAPI("IncidentWaveAPI"):
             _incident_wave(stage, prim, studies)
         if prim.HasAPI("MaterialAPI"):

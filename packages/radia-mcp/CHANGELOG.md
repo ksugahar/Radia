@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define plane, spherical and cylindrical acoustic absorbing boundaries.
+
 - Require ModelIR schema registration before validating USD records.
 
 - Use `space:planeNormal` in planar checks of incident waves, Hall flux density and cylindrical material axes.

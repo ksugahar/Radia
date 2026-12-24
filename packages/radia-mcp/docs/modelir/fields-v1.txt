@@ -227,6 +227,9 @@ BoundaryConditionAPI.boundary:ownerBodies
 BoundaryConditionAPI.boundary:portNumber
 BoundaryConditionAPI.boundary:portType
 BoundaryConditionAPI.boundary:kind
+BoundaryConditionAPI.boundary:absorbingLaw
+BoundaryConditionAPI.boundary:absorbingOrder
+BoundaryConditionAPI.boundary:absorbingOrigin
 BoundaryConditionAPI.boundary:asymptoticOrder
 BoundaryConditionAPI.boundary:asymptoticOrigin
 BoundaryConditionAPI.boundary:passiveScalarFlux
