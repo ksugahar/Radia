@@ -357,3 +357,14 @@ def test_save_restores_old_folder_when_a_file_changes(tmp_path, monkeypatch, exi
         cm.save(folder, {}, overwrite=True)
     assert note.read_bytes() == b"new"
     assert list(tmp_path.iterdir()) == [folder]
+
+
+def test_step_root_label_can_match_a_body(tmp_path, step):
+    """Guards: STEP names are unique among siblings."""
+    b, write = step
+    shape = cm.read(write("two", [b.Box(1, 2, 3), b.Pos(5, 0, 0) * b.Box(2, 3, 4)]))
+    path = cm.write_step(shape, {"model": shape.body_at([0, 0, 0]),
+                                 "other": shape.body_at([0.005, 0, 0])}, tmp_path / "out.step")
+    back = b.import_step(str(path))
+    assert back.label == "model"
+    assert {body.label: round(body.volume) for body in back.children} == {"model": 6, "other": 24}

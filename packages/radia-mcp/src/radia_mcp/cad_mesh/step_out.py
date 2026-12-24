@@ -19,7 +19,7 @@ def write_step(shape, bodies, path, label="model"):
     need(bodies, "no body has a name")
     parts, names = [], [*bodies, label]
     usable(label, "label")
-    normalized = [n.replace("/", "_") for n in names if isinstance(n, str)]
+    normalized = [n.replace("/", "_") for n in bodies if isinstance(n, str)]
     need(len(set(normalized)) == len(normalized), "STEP names collide after replacing '/' with '_'")
     b = optional("build123d")
     mark = [f"NAME{k}OF{len(names)}" for k in range(len(names))]  # written first: the writer wraps lines inside long names
