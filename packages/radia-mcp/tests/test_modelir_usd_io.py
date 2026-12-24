@@ -68,7 +68,7 @@ def test_absent_optional_record_fields_round_trip(tmp_path, version):
     stage = Usd.Stage.Open(str(path))
     stage.GetDefaultPrim().GetAttribute("model:record:study").Set("null")
     text = stage.GetRootLayer().ExportToString()
-    path.write_text(text.replace('model:irVersion = "1.1.0"', f'model:irVersion = "{version}"'),
+    path.write_text(text.replace('model:irVersion = "1.2.0"', f'model:irVersion = "{version}"'),
                     encoding="utf8", newline="\n")
     assert read_model(path) == expected
 

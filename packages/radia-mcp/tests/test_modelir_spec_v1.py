@@ -23,13 +23,13 @@ def test_spec_and_field_set_match_schema():
     assert (docs / "fields-v1.txt").read_text(encoding="utf-8") == GENERATOR["schema_fields"](prims)
 
 
-@pytest.mark.parametrize("version", ["1.0.0", "1.2.3", "0.8", "2.0.0", "1.bad"])
+@pytest.mark.parametrize("version", ["1.0.0", "1.1.0", "1.2.0", "1.3.0", "0.8", "2.0.0", "1.bad"])
 def test_read_version(tmp_path, version):
     path = tmp_path / "model.usda"
     write_model(path, ModelIR("version check"))
     content = path.read_text(encoding="utf-8")
-    assert 'model:irVersion = "1.1.0"' in content
-    path.write_text(content.replace('model:irVersion = "1.1.0"', f'model:irVersion = "{version}"'),
+    assert 'model:irVersion = "1.2.0"' in content
+    path.write_text(content.replace('model:irVersion = "1.2.0"', f'model:irVersion = "{version}"'),
                     encoding="utf-8")
     if version in {"2.0.0", "1.bad"}:
         with pytest.raises(ValueError, match="Unsupported ModelIR version"):

@@ -3,6 +3,17 @@
 from .registration import require_schema_registration
 
 
+_INTRODUCED_IN = {
+    "field:stiffnessQuadrature": (1, 2, 0),
+    "field:massQuadrature": (1, 2, 0),
+    "field:bodyForceQuadrature": (1, 2, 0),
+    "field:boundaryMatrixQuadrature": (1, 2, 0),
+    "field:magneticQuadrature": (1, 2, 0),
+    "coil:divergenceTreatment": (1, 2, 0),
+    "coil:divergencePotentialCondition": (1, 2, 0),
+}
+
+
 def _property_names(definition, instance, registry):
     if definition is None:
         return set()
@@ -125,6 +136,12 @@ def scan_names(stage, *, applies_transforms=False, require_version=False):
         invalid_order = False
         for prop in prim.GetAuthoredProperties():
             name = prop.GetName()
+            introduced = _INTRODUCED_IN.get(name)
+            if version is not None and introduced is not None and version < introduced:
+                required = ".".join(map(str, introduced))
+                finding = f"{name} (declared ModelIR {'.'.join(map(str, version))}; requires ModelIR {required})"
+                problems.append((path, finding if strict else name))
+                continue
             if strict:
                 kind = builtin_kinds.get(name) or kinds.get(name)
                 if name == "xformOpOrder" or name.startswith("xformOp:"):

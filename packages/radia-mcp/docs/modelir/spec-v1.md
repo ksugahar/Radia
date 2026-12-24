@@ -14,7 +14,8 @@ conditions, study settings and output requests.
 
 ModelIR versions use semantic versioning. Within v1, extensions may only add
 optional fields or new allowed tokens. Readers reject unknown tokens without
-substitution. Writers emit 1.1.0. Removing or renaming a field, or changing its meaning, requires
+substitution. Writers emit 1.2.0. New optional words raise the minor version.
+A word is valid from the version that introduces it. Removing or renaming a field, or changing its meaning, requires
 v2. A record declares its version in the string attribute `model:irVersion`.
 Readers reject an unknown major version before interpreting the record. Schema
 changes require review by the schema owner and an update to the field-set
