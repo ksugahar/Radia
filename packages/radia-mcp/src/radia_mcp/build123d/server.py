@@ -1104,7 +1104,7 @@ def _export_target(write, base_name: str, export_dir: str, export_format: str) -
     """Export through ``write(path)`` and confirm a non-empty file exists."""
     import hashlib
     import re as _re_export
-    import tempfile
+    import uuid
 
     fmt = export_format.lower().strip()
     if fmt not in ("step", "brep", "stl"):
@@ -1117,8 +1117,7 @@ def _export_target(write, base_name: str, export_dir: str, export_format: str) -
     fpath = export_path / f"{safe}.{fmt}"
     try:
         export_path.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(dir=export_path, suffix=f".{fmt}", delete=False) as temporary:
-            draft = Path(temporary.name)
+        draft = export_path / f"{safe}.new-{uuid.uuid4().hex[:12]}.{fmt}"  # not tempfile: its files are private
         try:
             reported = write(fmt, str(draft))
             if reported is False or not draft.is_file() or draft.stat().st_size == 0:

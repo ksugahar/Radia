@@ -7,10 +7,6 @@ crystallized as its own package.
 
 ## [3.1.0]
 
-- build123d writes exports to a temporary file and replaces the destination only after a successful check. Cleaned export names get a stable digest suffix.
-
-- CAD folder saves accept an edited file when the replacement has identical contents and report the format token for foreign manifests.
-
 ### Requirements
 
 - Install Radia 5.7.0 or newer for Radia-backed extras.
@@ -113,6 +109,10 @@ crystallized as its own package.
 ### CAD mesh format
 
 - Add the optional CAD mesh format for STEP geometry, mesh tables, names, and winding geometry. The build123d server can check folders, list names, and carry names to edited STEP geometry.
+
+### build123d exports
+
+- Write exports to a temporary file and replace the destination only after a successful check. When cleaning changes a requested name, the file name ends in a stable digest of that name.
 
 ### Knowledge corrections
 
