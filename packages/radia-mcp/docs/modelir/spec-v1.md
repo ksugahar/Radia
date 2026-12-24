@@ -344,8 +344,9 @@ points of the same clamped cubic B-spline. With n rows, the knots consist of
 four zeros, interior knots i/(n−3) for i = 1 through n−4, and four ones.
 The abscissas must increase strictly. Evaluate y(x) by finding the parameter
 whose curve abscissa is x. Only the first and last rows are guaranteed to be
-interpolated. The `cubic_spline` method passes through every row. Two rows
-give a line, three are invalid, and four or more define the cubic curve.
+interpolated. The `cubic_spline` method passes through every row.
+Two rows give a line, three are invalid, and four or more define the cubic curve.
+A property table authored with `spline` requires the reader to state its interpolation rule.
 For B–H data the coordinates are H and B. A side-specific extrapolation
 token overrides the general token. Linear extrapolation uses the first two
 rows below the table and the last two above it. An unspecified side policy
@@ -737,7 +738,9 @@ kg/m^3 respectively. Use these units directly, without percent or ppm.
 Initial value, prescribed boundary value and ambient inflow value each
 describe a distinct condition. The distributed source uses the scalar
 unit per second. The existing passive scalar flux is outward positive,
-and `no_diffusion` retains its meaning.
+and `no_diffusion` sets the normal diffusive flux to zero.
+
+For thermal fields, `insulation` describes an impermeable surface with zero normal heat flux. For thermal and passive-scalar fields, `no_diffusion` sets the normal diffusive flux to zero (including turbulent conduction for heat) and leaves advective transport unrestricted. As a default boundary condition, `no_diffusion` can cover both flow openings and solid walls, where it gives an adiabatic thermal wall. The reader resolves flow openings when their supports cannot be compared from the record.
 
 At each point of an `inflow_scalar` opening, let v.n be the velocity of the
 advecting field dotted with the outward normal and D_eff = D + nu_t/Sc_t.
@@ -1837,6 +1840,10 @@ J a surface divergence there. A reader refuses unless it can state how
 its field equation treats that divergence. A reader refuses when the cut
 condition is absent.
 
+Units are free text checked by the unit rules, and `output:quantity`, `table:independentQuantity`, and `physical:classification` (including its plural form) use open vocabularies.
+
+The `custom_source` circuit kind preserves the authored source description. A reader must define how it handles the source before solving. The mesh element kind `triangle` preserves the existing mesh-cell selector spelling.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -1870,7 +1877,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `geometry:meshFormat` | token | — | Optional | — | `netgen_vol`, `msh`, `hdf5` | File format of geometry:meshAsset. It fixes the element order that geometry:elementIndices counts. |
 | `geometry:meshElementDataset` | string | — | Optional | — | — | Required with hdf5 and forbidden otherwise: absolute dataset path whose rows are the elements counted by geometry:elementIndices. Each row holds the zero-based node rows of one element in the msh node order. |
 | `geometry:meshNodeDataset` | string | — | Optional | — | — | Required with hdf5 and forbidden otherwise: absolute dataset path of the node coordinates in m, model axes, one row per node. |
-| `geometry:elementKind` | token | — | Optional | — | — | Element kind |
+| `geometry:elementKind` | token | — | Optional | — | `face`, `edge`, `vertex`, `tet4`, `tet10`, `tri3`, `tri6`, `prism6`, `prism15`, `pyr5`, `hex8`, `hex20`, `quad4`, `quad8`, `triangle` | Element kind |
 | `geometry:elementIndices` | int[] | — | Optional | — | — | Zero-based positions in the mesh artifact element list of the specified kind for mesh_cells |
 | `geometry:sourceBodyKey` | string | — | Optional | — | — | Source identifier preserving the body association through conversion |
 
@@ -1947,7 +1954,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `bh:fieldStrengths` | double[] | A/m | Optional | — | — | H sample coordinates paired by index with flux densities |
 | `bh:fluxDensities` | double[] | T | Optional | — | — | B samples paired by index with field strengths |
 | `bh:interpolationVariable` | token | — | Optional | — | `flux_density`, `field_strength` | Interpolation variable |
-| `bh:interpolation` | token | — | Optional | — | — | Evaluation policy between tabulated samples |
+| `bh:interpolation` | token | — | Optional | — | `akima`, `cubic_bspline_control_points`, `cubic_spline`, `linear` | Evaluation policy between tabulated samples |
 | `bh:extrapolation` | token | — | Optional | — | `vacuum_permeability`, `linear_last_two_rows`, `reject` | Upper-end B-H evaluation policy; missing means unknown |
 
 ### PermanentMagnetAPI
@@ -2078,14 +2085,14 @@ above and reads the typed OpenBoundaryAPI block.
 | `field:wallKarmanConstant` | double | — | Optional | — | — | Wall karman constant |
 | `field:thickness` | double | m | Optional | — | — | Thickness |
 | `field:surfaceQuadrature` | token | — | Optional | — | `edge_midpoints` | Surface quadrature |
-| `field:formulation` | token | — | Optional | — | — | Formulation |
+| `field:formulation` | token | — | Optional | — | `magnetostatic`, `magnetostatic_A`, `magnetic_scalar`, `magnetodynamic`, `magnetodynamic_A`, `electrostatic`, `electric_currents`, `electromagnetic_waves`, `thermal`, `heat_transfer`, `elastic`, `piezoelectric`, `acoustic`, `fluid`, `potential_flow`, `passive_scalar` | Formulation |
 | `field:regions` | relationship | — | Optional | — | — | USD target paths for regions |
 
 ### SourceAPI
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
-| `source:kind` | token | — | Optional | — | — | Kind |
+| `source:kind` | token | — | Optional | — | `coil`, `current_density`, `heat_source`, `body_force` | Kind |
 | `source:field` | relationship | — | Optional | — | — | Physical field equation receiving the excitation |
 | `source:supports` | relationship | — | Optional | — | — | Geometric entities on which the excitation acts |
 | `source:amplitudeEnvelope` | relationship | — | Optional | — | — | USD target paths for amplitude Envelope |
@@ -2096,8 +2103,8 @@ above and reads the typed OpenBoundaryAPI block.
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
 | `coil:turnCount` | double | 1 | Optional | — | — | Number of turns represented by the winding |
-| `coil:excitationKind` | token | — | Optional | — | — | Excitation kind |
-| `coil:returnConvention` | token | — | Optional | — | — | Return convention |
+| `coil:excitationKind` | token | — | Optional | — | `prescribed_current`, `external_circuit` | Excitation kind |
+| `coil:returnConvention` | token | — | Optional | — | `closed_loop`, `terminal_fed` | Return convention |
 | `coil:biasCurrent` | double | A | Optional | — | — | Bias current |
 | `coil:current` | double | A | Optional | — | — | Current carried by the excitation |
 | `coil:voltage` | double | V | Optional | — | — | Voltage |
@@ -2183,7 +2190,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `boundary:conductorBodies` | relationship | — | Optional | — | — | USD target paths for conductor Bodies |
 | `boundary:ownerBodies` | relationship | — | Optional | — | — | Resolved geometry body prims that own this condition or its selected supports. |
 | `boundary:portNumber` | int | — | Optional | — | — | Port number |
-| `boundary:portType` | token | — | Optional | — | — | Port type |
+| `boundary:portType` | token | — | Optional | — | `power`, `current`, `voltage`, `waveguide` | Port type |
 | `boundary:kind` | token | — | Optional | — | `prescribed_electric_potential`, `floating_conductor`, `perfect_electric_conductor`, `perfect_magnetic_conductor`, `insulation`, `symmetry`, `periodic`, `antiperiodic`, `kelvin_open`, `asymptotic_open`, `absorbing`, `pml`, `fixed_displacement`, `mechanical_surface_load`, `convection`, `floating_temperature`, `port`, `normal_particle_velocity`, `acoustic_impedance`, `prescribed_acoustic_pressure`, `electrode_kinetics`, `prescribed_normal_inlet_speed`, `outlet`, `slip_wall`, `solid_wall`, `free`, `edge_load`, `prescribed_shell_rotation`, `prescribed_normal_displacement`, `prescribed_rotation`, `interface_contact`, `discontinuity`, `uniform_displacement`, `sound_hard`, `spring_foundation`, `fan_inlet`, `fan_outlet`, `internal_fan`, `prescribed_normal_outlet_speed`, `prescribed_volume_flow_rate`, `paired_spring`, `prescribed_temperature`, `surface_radiation`, `prescribed_current`, `no_flux`, `prescribed_flux`, `no_diffusion`, `referenced_field_load`, `inlet_outlet`, `remote_displacement`, `rigid_coupling`, `prescribed_scalar`, `inflow_scalar`, `prescribed_velocity_potential`, `moving_wall`, `rotating_wall`, `point_charge`, `point_load`, `joint_load` | uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own. |
 | `boundary:absorbingLaw` | token | — | Optional | — | `plane`, `outgoing_spherical`, `outgoing_cylindrical` | Absorbing law |
 | `boundary:absorbingOrder` | int | — | Optional | — | — | Absorbing order |
@@ -2297,7 +2304,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `study:inertiaRelief` | bool | — | Optional | — | — | Inertia relief |
 | `study:inertiaReliefBodies` | relationship | — | Optional | — | — | USD target paths for inertia Relief Bodies |
 | `study:defaultTemperature` | double | K | Optional | — | — | Default temperature |
-| `study:kind` | token | — | Optional | — | — | Kind |
+| `study:kind` | token | — | Optional | — | `stationary`, `transient`, `frequency`, `eigenfrequency`, `linearized_buckling` | Kind |
 | `study:mechanicalTemperature` | double | K | Optional | — | — | Mechanical temperature |
 | `study:stressFreeTemperature` | double | K | Optional | — | — | Stress free temperature |
 | `study:mechanicalConstantTemperature` | bool | — | Optional | — | — | Mechanical constant temperature |
@@ -2365,8 +2372,8 @@ above and reads the typed OpenBoundaryAPI block.
 | `study:outputTimes` | double[] | s | Optional | — | — | Output times |
 | `study:eigenmodeCount` | int | 1 | Optional | — | — | Eigenmode count |
 | `study:eigenFrequencyTarget` | double | Hz | Optional | — | — | Eigen frequency target |
-| `study:phasorAmplitude` | token | — | Optional | — | — | Current and current density amplitude convention: peak or rms. |
-| `study:phasorTimeConvention` | token | — | Optional | — | — | Complex data time convention: exp(+jwt) or exp(-jwt). Required only for stored complex data. |
+| `study:phasorAmplitude` | token | — | Optional | — | `peak`, `rms` | Current and current density amplitude convention: peak or rms. |
+| `study:phasorTimeConvention` | token | — | Optional | — | `exp(+jwt)`, `exp(-jwt)` | Complex data time convention: exp(+jwt) or exp(-jwt). Required only for stored complex data. |
 
 ### OutputAPI
 
@@ -2384,7 +2391,7 @@ above and reads the typed OpenBoundaryAPI block.
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
 | `space:planeFormulation` | token | — | Optional | — | `plane_stress`, `plane_strain` | Plane formulation |
-| `space:kind` | token | — | Optional | — | — | three_dimensional uses all three coordinates. planar ignores the coordinate along space:planeNormal, model z when absent, and uses space:planeFormulation and space:thickness. axisymmetric is about space:axisOrigin and space:axisDirection. |
+| `space:kind` | token | — | Optional | — | `three_dimensional`, `planar`, `axisymmetric` | three_dimensional uses all three coordinates. planar ignores the coordinate along space:planeNormal, model z when absent, and uses space:planeFormulation and space:thickness. axisymmetric is about space:axisOrigin and space:axisDirection. |
 | `space:thickness` | double | m | Optional | — | — | Thickness |
 | `space:planeOrigin` | double3 | m | Optional | — | — | Plane origin |
 | `space:planeXAxis` | double3 | 1 | Optional | — | — | Plane xaxis |
@@ -2408,8 +2415,8 @@ above and reads the typed OpenBoundaryAPI block.
 | `table:dependentProperty` | relationship | — | Optional | — | — | USD target paths for dependent Property |
 | `table:inputs` | double[] | — | Optional | — | — | Inputs |
 | `table:values` | double[] | — | Optional | — | — | Values |
-| `table:interpolation` | token | — | Optional | — | — | cubic_bspline_control_points uses rows as clamped cubic B-spline control points. cubic_spline interpolates every row. |
-| `table:extrapolation` | token | — | Optional | — | — | Extrapolation |
+| `table:interpolation` | token | — | Optional | — | `linear`, `cubic_bspline_control_points`, `previous`, `spline`, `cubic_spline` | cubic_bspline_control_points uses rows as clamped cubic B-spline control points. cubic_spline interpolates every row. |
+| `table:extrapolation` | token | — | Optional | — | `linear` | Extrapolation |
 
 ### InitialConditionAPI
 
@@ -2462,7 +2469,7 @@ above and reads the typed OpenBoundaryAPI block.
 
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
-| `connectivity:cellKind` | token | — | Optional | — | — | Cell kind |
+| `connectivity:cellKind` | token | — | Optional | — | `tet10`, `tri6` | Cell kind |
 | `connectivity:midEdgePointIndices` | int[] | — | Optional | — | — | Mid edge point indices |
 
 ### ModelNameAPI
@@ -2644,7 +2651,7 @@ above and reads the typed OpenBoundaryAPI block.
 | `circuit:switchTable` | relationship | — | Optional | — | — | USD target paths for switch Table |
 | `circuit:switchAnglePeriod` | double | rad | Optional | — | — | Switch angle period |
 | `circuit:offResistance` | double | Ohm | Optional | — | — | Off resistance |
-| `circuit:kind` | token | — | Optional | — | — | Source model element classification |
+| `circuit:kind` | token | — | Optional | — | `winding`, `current_source`, `voltage_source`, `diode`, `switch`, `resistor`, `capacitor`, `inductor`, `custom_source` | Source model element classification |
 | `circuit:positiveNode` | relationship | — | Optional | — | — | USD target paths for positive Node |
 | `circuit:negativeNode` | relationship | — | Optional | — | — | USD target paths for negative Node |
 | `circuit:region` | relationship | — | Optional | — | — | Physical region associated with the branch |

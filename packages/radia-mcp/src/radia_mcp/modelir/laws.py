@@ -9,6 +9,9 @@ from .materials import FORMULATIONS_BY_PHYSICS
 from .registration import require_schema_registration
 
 
+_PHASOR_AMPLITUDES = ("peak", "rms")
+
+
 def _value(prim, name):
     attr = prim.GetAttribute(name) if prim else None
     return attr.Get() if attr and attr.HasAuthoredValueOpinion() else None
@@ -618,7 +621,7 @@ def validate_boundary_laws(stage):
                 _fail(prim, "boundary:field", "requires a frequency study")
             for study in applicable:
                 _token(study, "study:kind", ("frequency",))
-                _token(study, "study:phasorAmplitude", ("peak", "rms"))
+                _token(study, "study:phasorAmplitude", _PHASOR_AMPLITUDES)
         else:
             law = _token(prim, law_name, ("tafel_anodic", "tafel_cathodic", "linear_anodic", "linear_cathodic"))
             is_tafel = law.startswith("tafel_")
@@ -852,7 +855,7 @@ def _validate_electromagnetic_laws(stage):
         for study in studies:
             fields = _targets(study, "study:fields")
             if _value(study, "study:kind") == "frequency" and (not fields or prim.GetPath() in fields):
-                _token(study, "study:phasorAmplitude", ("peak", "rms"))
+                _token(study, "study:phasorAmplitude", _PHASOR_AMPLITUDES)
 
 
 _BH_END_RULES = ("vacuum_permeability", "linear_last_two_rows", "reject")

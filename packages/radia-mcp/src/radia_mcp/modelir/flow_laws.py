@@ -622,6 +622,64 @@ def inflow_scalar_flux(normal_velocity, scalar, inflow_value):
     return normal_velocity * (inflow_value if normal_velocity < 0 else scalar)
 
 
+_FLOW_OPENINGS = (*_INFLOW_KINDS, *_OUTLET_KINDS, "outlet")
+
+
+def _validate_thermal_boundary(stage, boundary, boundaries, defaults):
+    kind = _value(boundary, "boundary:kind")
+    if kind not in ("insulation", "no_diffusion"):
+        return
+    owners = defaults.get(boundary.GetPath(), [])
+    fields = [_prim(stage, path) for path in _targets(boundary, "boundary:field")] or owners
+    if kind == "no_diffusion":
+        if not fields or any(_value(field, "field:formulation") not in (*_THERMAL, *_PASSIVE_SCALAR)
+                             for field in fields):
+            _fail(boundary, "boundary:kind", "no_diffusion requires thermal or passive_scalar fields")
+        if owners:
+            _boundary_supports(stage, boundary, fields, defaults)
+        return
+    for field in fields:
+        if _value(field, "field:formulation") in _THERMAL:
+            _reject_insulated_openings(field, boundary, boundaries, default=bool(owners))
+
+
+def _reject_insulated_openings(field, boundary, boundaries, *, default):
+    flow = _targets(field, "field:advectingField")
+    if not flow:
+        return
+    stage = field.GetStage()
+    if default:
+        flow_field = _prim(stage, flow[0])
+        for name in ("field:bodies", "field:regions"):
+            domain = set(_targets(field, name))
+            flow_domain = set(_targets(flow_field, name))
+            if domain and (not flow_domain or not flow_domain <= domain):
+                # The flow opening is not necessarily on the thermal exterior.
+                return
+    supports = {path for path in _targets(boundary, "boundary:supports")
+                if stage.GetPrimAtPath(path)}
+    studies = set(_targets(boundary, "boundary:studies"))
+    claimed = set()
+    if default:
+        for condition in boundaries:
+            if (field.GetPath() in _targets(condition, "boundary:field")
+                    and not _targets(condition, "boundary:studies")):
+                claimed.update(_targets(condition, "boundary:supports"))
+    for opening in boundaries:
+        if (flow[0] not in _targets(opening, "boundary:field")
+                or _value(opening, "boundary:kind") not in _FLOW_OPENINGS):
+            continue
+        opening_studies = set(_targets(opening, "boundary:studies"))
+        if studies and opening_studies and studies.isdisjoint(opening_studies):
+            continue
+        opening_supports = {path for path in _targets(opening, "boundary:supports")
+                            if stage.GetPrimAtPath(path)}
+        overlap = opening_supports - claimed if default else opening_supports & supports
+        if overlap:
+            name = "field:defaultBoundary" if boundary == field else "boundary:kind"
+            _fail(boundary, name, "insulation on a flow opening requires no_diffusion instead")
+
+
 def validate_scalar_laws(stage):
     """Validate transported scalar fields, inputs and material diffusivity."""
     require_schema_registration()
@@ -634,6 +692,14 @@ def validate_scalar_laws(stage):
     defaults = _defaults(prims)
     studies = [prim for prim in prims if prim.HasAPI("StudyAPI")]
     formulation = _PASSIVE_SCALAR
+    boundaries = [prim for prim in prims if prim.HasAPI("BoundaryConditionAPI")]
+    if version is not None:
+        for boundary in boundaries:
+            _validate_thermal_boundary(stage, boundary, boundaries, defaults)
+        for field in prims:
+            if (_value(field, "field:formulation") in _THERMAL
+                    and _value(field, "field:defaultBoundary") == "insulation"):
+                _reject_insulated_openings(field, field, boundaries, default=True)
     for prim in prims:
         if prim.HasAPI("RegionAPI"):
             _validate_porous_region(stage, prim)

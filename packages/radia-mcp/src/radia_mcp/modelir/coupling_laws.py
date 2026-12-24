@@ -2,7 +2,7 @@
 
 from math import sqrt
 
-from .laws import _fail, _prim, _require_fields, _targets, _token, _value
+from .laws import _PHASOR_AMPLITUDES, _fail, _prim, _require_fields, _targets, _token, _value
 from .materials import FORMULATIONS_BY_PHYSICS as FORMULATIONS
 from .registration import require_schema_registration
 
@@ -85,7 +85,7 @@ def _validate_options(prim, quantity, source, frequency_studies):
         if mode in _PHASOR_MODES:
             for study, fields in frequency_studies:
                 if not fields or source in fields:
-                    _token(study, "study:phasorAmplitude", ("peak", "rms"))
+                    _token(study, "study:phasorAmplitude", _PHASOR_AMPLITUDES)
 
 
 def _validate_force_stress(stage, prims, coupling, quantity, source):

@@ -92,7 +92,7 @@ class StructuredSchema(unittest.TestCase):
                     self.assertEqual(actual, expected)
                 self.assertEqual(attr.GetCustomDataByKey("unit"), unit)
         kind = reopened.GetPrimAtPath("/Model").GetAttribute("study:kind")
-        self.assertIsNone(kind.GetMetadata("allowedTokens"))
+        self.assertIn(kind.Get(), kind.GetMetadata("allowedTokens"))
         copy = reopened.GetPrimAtPath("/Model/ExpansionTable")
         self.assertEqual(copy.GetRelationship("table:dependentProperty").GetTargets(), [target])
         for key in ("table:inputs", "table:values"):

@@ -52,7 +52,9 @@ class "GeometryBindingAPI" (
     )
     string geometry:meshElementDataset (doc = "Required with hdf5 and forbidden otherwise: absolute dataset path whose rows are the elements counted by geometry:elementIndices. Each row holds the zero-based node rows of one element in the msh node order.")
     string geometry:meshNodeDataset (doc = "Required with hdf5 and forbidden otherwise: absolute dataset path of the node coordinates in m, model axes, one row per node.")
-    token geometry:elementKind
+    token geometry:elementKind (
+        allowedTokens = ["face", "edge", "vertex", "tet4", "tet10", "tri3", "tri6", "prism6", "prism15", "pyr5", "hex8", "hex20", "quad4", "quad8", "triangle"]
+    )
     int[] geometry:elementIndices
     string geometry:sourceBodyKey
 }
@@ -228,6 +230,7 @@ class "BHCurveAPI" (
         allowedTokens = ["flux_density", "field_strength"]
     )
     token bh:interpolation (
+        allowedTokens = ["akima", "cubic_bspline_control_points", "cubic_spline", "linear"]
         doc = "cubic_bspline_control_points uses rows as clamped cubic B-spline control points. cubic_spline interpolates every row."
     )
     token bh:extrapolation (
@@ -498,7 +501,9 @@ class "FieldAPI" (
     double field:wallKarmanConstant
     double field:thickness (customData = { string unit = "m" })
     token field:surfaceQuadrature (allowedTokens = ["edge_midpoints"])
-    token field:formulation
+    token field:formulation (
+        allowedTokens = ["magnetostatic", "magnetostatic_A", "magnetic_scalar", "magnetodynamic", "magnetodynamic_A", "electrostatic", "electric_currents", "electromagnetic_waves", "thermal", "heat_transfer", "elastic", "piezoelectric", "acoustic", "fluid", "potential_flow", "passive_scalar"]
+    )
     rel field:regions
 }
 
@@ -509,7 +514,9 @@ class "SourceAPI" (
     }
 )
 {
-    token source:kind
+    token source:kind (
+        allowedTokens = ["coil", "current_density", "heat_source", "body_force"]
+    )
     rel source:field
     rel source:supports
     rel source:amplitudeEnvelope
@@ -528,8 +535,12 @@ class "CoilAPI" (
             string unit = "1"
         }
     )
-    token coil:excitationKind
-    token coil:returnConvention
+    token coil:excitationKind (
+        allowedTokens = ["prescribed_current", "external_circuit"]
+    )
+    token coil:returnConvention (
+        allowedTokens = ["closed_loop", "terminal_fed"]
+    )
     double coil:biasCurrent (customData = { string unit = "A" })
     double coil:current (
         customData = {
@@ -742,7 +753,9 @@ class "BoundaryConditionAPI" (
         doc = "Resolved geometry body prims that own this condition or its selected supports."
     )
     int boundary:portNumber
-    token boundary:portType
+    token boundary:portType (
+        allowedTokens = ["power", "current", "voltage", "waveguide"]
+    )
     token boundary:kind (
         doc = "uniform_displacement gives all support nodes one common unknown translation (UX, UY, UZ) per boundary, with no applied load of its own."
         allowedTokens = [
@@ -1065,7 +1078,9 @@ class "StudyAPI" (
             string unit = "K"
         }
     )
-    token study:kind
+    token study:kind (
+        allowedTokens = ["stationary", "transient", "frequency", "eigenfrequency", "linearized_buckling"]
+    )
     double study:mechanicalTemperature (
         customData = {
             string unit = "K"
@@ -1191,8 +1206,12 @@ class "StudyAPI" (
             string unit = "Hz"
         }
     )
-    token study:phasorAmplitude
-    token study:phasorTimeConvention
+    token study:phasorAmplitude (
+        allowedTokens = ["peak", "rms"]
+    )
+    token study:phasorTimeConvention (
+        allowedTokens = ["exp(+jwt)", "exp(-jwt)"]
+    )
 }
 
 class "OutputAPI" (
@@ -1221,6 +1240,7 @@ class "ModelSpaceAPI" (
         allowedTokens = ["plane_stress", "plane_strain"]
     )
     token space:kind (
+        allowedTokens = ["three_dimensional", "planar", "axisymmetric"]
         doc = "three_dimensional uses all three coordinates. planar ignores the coordinate along space:planeNormal, model z when absent, and uses space:planeFormulation and space:thickness. axisymmetric is about space:axisOrigin and space:axisDirection."
     )
     double space:thickness (
@@ -1277,9 +1297,12 @@ class "PropertyTableAPI" (
     double[] table:inputs
     double[] table:values
     token table:interpolation (
+        allowedTokens = ["linear", "cubic_bspline_control_points", "previous", "spline", "cubic_spline"]
         doc = "cubic_bspline_control_points uses rows as clamped cubic B-spline control points. cubic_spline interpolates every row."
     )
-    token table:extrapolation
+    token table:extrapolation (
+        allowedTokens = ["linear"]
+    )
 }
 
 class "InitialConditionAPI" (
@@ -1396,7 +1419,9 @@ class "HigherOrderConnectivityAPI" (
     }
 )
 {
-    token connectivity:cellKind
+    token connectivity:cellKind (
+        allowedTokens = ["tet10", "tri6"]
+    )
     int[] connectivity:midEdgePointIndices
 }
 
@@ -1771,7 +1796,9 @@ class "CircuitBranchAPI" (
     rel circuit:switchTable
     double circuit:switchAnglePeriod (customData = { string unit = "rad" })
     double circuit:offResistance (customData = { string unit = "Ohm" })
-    token circuit:kind
+    token circuit:kind (
+        allowedTokens = ["winding", "current_source", "voltage_source", "diode", "switch", "resistor", "capacitor", "inductor", "custom_source"]
+    )
     rel circuit:positiveNode
     rel circuit:negativeNode
     rel circuit:region

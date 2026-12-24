@@ -19,6 +19,7 @@ crystallized as its own package.
 
 ### ModelIR 1.1.0 — records and geometry
 
+- Validate closed token vocabularies and distinguish thermal insulation from zero diffusive flux at flow openings.
 - Define planar field thickness and triangular surface quadrature.
 - Use `space:planeNormal` in planar checks of incident waves, Hall flux density and cylindrical material axes.
 - Scope boundary conditions per study and define piezoelectric eigenfrequency linearization about a stationary state.

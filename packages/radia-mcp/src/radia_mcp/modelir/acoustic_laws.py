@@ -5,7 +5,7 @@ from itertools import pairwise
 from math import hypot, isfinite, pi
 
 from .laws import (
-    _attribute_number, _cross, _fail, _model_space, _plane_unit_normal, _prim, _require_fields,
+    _PHASOR_AMPLITUDES, _attribute_number, _cross, _fail, _model_space, _plane_unit_normal, _prim, _require_fields,
     _targets, _token, _value, _vector,
 )
 from .registration import require_schema_registration
@@ -111,7 +111,7 @@ def _incident_wave(stage, wave, studies):
     if not applicable or any(_value(study, "study:kind") != "frequency" for study in applicable):
         _fail(wave, field_name, "requires frequency studies")
     for study in applicable:
-        _token(study, "study:phasorAmplitude", ("peak", "rms"))
+        _token(study, "study:phasorAmplitude", _PHASOR_AMPLITUDES)
     _token(wave, "incidentWave:kind", ("plane",))
     _attribute_number(wave, "incidentWave:pressureAmplitude", positive=True)
     _attribute_number(wave, "incidentWave:phase")

@@ -514,3 +514,45 @@ def test_scalar_boundary_support_dimension(scalar_record, tmp_path, space, kind,
     else:
         with pytest.raises(ValueError, match="requires existing support faces"):
             round_trip(stage, tmp_path)
+
+
+@pytest.mark.parametrize("kind, default, formulation, opening_scope, rejected", [
+    ("no_diffusion", True, "thermal", "shared", False),
+    ("insulation", True, "thermal", "shared", True),
+    ("insulation", True, "thermal", "claimed", False),
+    ("insulation", True, "thermal", "unknown", False),
+    ("insulation", False, "thermal", "shared", True),
+    ("no_diffusion", False, "elastic", "shared", True),
+])
+def test_heat_flux_at_flow_openings(record, kind, default, formulation, opening_scope, rejected):
+    stage, make = record
+    stage.GetDefaultPrim().CreateAttribute("model:irVersion", Sdf.ValueTypeNames.String).Set("1.1.0")
+    flow = make("Flow", "Field", field_formulation="fluid")
+    heat = make("Heat", "Field", field_formulation=formulation)
+    if formulation == "thermal":
+        heat.GetRelationship("field:advectingField").SetTargets([flow.GetPath()])
+    opening = make("Opening", "SupportDescriptor", support_kind="face")
+    wall = make("Wall", "SupportDescriptor", support_kind="face")
+    make("Outlet", "BoundaryCondition", boundary_kind="outlet",
+         boundary_field=flow, boundary_supports=opening)
+    make("WallFlow", "BoundaryCondition", boundary_kind="solid_wall",
+         boundary_field=flow, boundary_supports=wall)
+    if opening_scope == "claimed":
+        make("OpeningHeat", "BoundaryCondition", boundary_kind="no_diffusion",
+             boundary_field=heat, boundary_supports=opening)
+    elif opening_scope == "unknown":
+        region = make("ThermalRegion", "Region")
+        heat.GetRelationship("field:regions").SetTargets([region.GetPath()])
+    if default and kind == "insulation":
+        heat.GetAttribute("field:defaultBoundary").Set(kind)
+    else:
+        boundary = make("HeatFlux", "BoundaryCondition", boundary_kind=kind, boundary_field=heat)
+        if default:
+            heat.GetRelationship("field:defaultBoundaryCondition").SetTargets([boundary.GetPath()])
+        else:
+            boundary.GetRelationship("boundary:supports").SetTargets([opening.GetPath()])
+    if rejected:
+        with pytest.raises(ValueError, match="no_diffusion"):
+            flow_laws.validate_scalar_laws(stage)
+    else:
+        flow_laws.validate_scalar_laws(stage)

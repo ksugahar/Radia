@@ -25,7 +25,7 @@ def test_initial_strain_record(case):
     stage = record()
     region = api(stage, "Region", "RegionAPI")
     api(stage, "Field", "FieldAPI", [
-        ("field:formulation", "acoustic_pressure" if case == "wrong field" else "elastic"),
+        ("field:formulation", "acoustic" if case == "wrong field" else "elastic"),
     ], [("field:regions", [region.GetPath()])])
     if case in {"tensor", "asymmetric", "both"}:
         upper = .1 if case == "asymmetric" else 0

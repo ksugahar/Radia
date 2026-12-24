@@ -289,3 +289,30 @@ def test_each_schema_token_is_checked(schema, name, type_name):
         assert not scan_names(stage)["rejected"]
     version.Set("1.1.0")
     assert ("/Model", f"{name} (unknown token {unknown!r})") in scan_names(stage)["rejected"]
+
+
+def test_closed_token_metadata_matches_readers():
+    """Guards: The documented and registered vocabularies track Python readers."""
+    from pathlib import Path
+
+    from radia_mcp.modelir import SOURCE_KINDS, materials
+    from radia_mcp.modelir.acoustic_laws import _TIME_CONVENTIONS
+    from radia_mcp.modelir.laws import _PHASOR_AMPLITUDES
+
+    directory = Path(materials.__file__).parent
+    authored, generated = (
+        Sdf.Layer.FindOrOpen(str(directory / name))
+        for name in ("schema.usda", "generatedSchema.usda")
+    )
+    vocabularies = {
+        "FieldAPI.field:formulation": {
+            token for group in materials.FORMULATIONS_BY_PHYSICS.values() for token in group
+        },
+        "SourceAPI.source:kind": set(SOURCE_KINDS),
+        "StudyAPI.study:phasorAmplitude": set(_PHASOR_AMPLITUDES),
+        "StudyAPI.study:phasorTimeConvention": set(_TIME_CONVENTIONS),
+    }
+    for name, expected in vocabularies.items():
+        for layer in (authored, generated):
+            tokens = list(layer.GetAttributeAtPath("/" + name).GetInfo("allowedTokens"))
+            assert len(tokens) == len(expected) and set(tokens) == expected, (name, tokens, expected)

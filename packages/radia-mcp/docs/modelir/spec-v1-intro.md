@@ -344,8 +344,9 @@ points of the same clamped cubic B-spline. With n rows, the knots consist of
 four zeros, interior knots i/(n−3) for i = 1 through n−4, and four ones.
 The abscissas must increase strictly. Evaluate y(x) by finding the parameter
 whose curve abscissa is x. Only the first and last rows are guaranteed to be
-interpolated. The `cubic_spline` method passes through every row. Two rows
-give a line, three are invalid, and four or more define the cubic curve.
+interpolated. The `cubic_spline` method passes through every row.
+Two rows give a line, three are invalid, and four or more define the cubic curve.
+A property table authored with `spline` requires the reader to state its interpolation rule.
 For B–H data the coordinates are H and B. A side-specific extrapolation
 token overrides the general token. Linear extrapolation uses the first two
 rows below the table and the last two above it. An unspecified side policy
@@ -737,7 +738,9 @@ kg/m^3 respectively. Use these units directly, without percent or ppm.
 Initial value, prescribed boundary value and ambient inflow value each
 describe a distinct condition. The distributed source uses the scalar
 unit per second. The existing passive scalar flux is outward positive,
-and `no_diffusion` retains its meaning.
+and `no_diffusion` sets the normal diffusive flux to zero.
+
+For thermal fields, `insulation` describes an impermeable surface with zero normal heat flux. For thermal and passive-scalar fields, `no_diffusion` sets the normal diffusive flux to zero (including turbulent conduction for heat) and leaves advective transport unrestricted. As a default boundary condition, `no_diffusion` can cover both flow openings and solid walls, where it gives an adiabatic thermal wall. The reader resolves flow openings when their supports cannot be compared from the record.
 
 At each point of an `inflow_scalar` opening, let v.n be the velocity of the
 advecting field dotted with the outward normal and D_eff = D + nu_t/Sc_t.
@@ -1836,3 +1839,7 @@ the normal current agrees across a cut in its integral only. This gives
 J a surface divergence there. A reader refuses unless it can state how
 its field equation treats that divergence. A reader refuses when the cut
 condition is absent.
+
+Units are free text checked by the unit rules, and `output:quantity`, `table:independentQuantity`, and `physical:classification` (including its plural form) use open vocabularies.
+
+The `custom_source` circuit kind preserves the authored source description. A reader must define how it handles the source before solving. The mesh element kind `triangle` preserves the existing mesh-cell selector spelling.
