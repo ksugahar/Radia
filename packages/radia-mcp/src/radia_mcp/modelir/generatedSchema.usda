@@ -409,6 +409,8 @@ class "FieldAPI"
     token field:thermalWallBlending (allowedTokens = ["kader"])
     double field:wallLogConstant
     double field:wallKarmanConstant
+    double field:thickness (customData = { string unit = "m" })
+    token field:surfaceQuadrature (allowedTokens = ["edge_midpoints"])
     token field:formulation
     rel field:regions
 }

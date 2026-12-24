@@ -72,3 +72,54 @@ def test_planar_total_heat_needs_thickness(heat):
         validate_laws(stage)
     root.GetAttribute("space:thickness").Set(0.01)
     validate_laws(stage)
+
+
+@pytest.mark.parametrize("space,depth,rule,error", [
+    ("planar", .01, "edge_midpoints", None),
+    ("planar", -.01, "edge_midpoints", "field:thickness"),
+    ("planar", float("inf"), "edge_midpoints", "field:thickness"),
+    ("three_dimensional", .01, "edge_midpoints", "planar"),
+    ("planar", .01, "unknown", "field:surfaceQuadrature"),
+])
+def test_field_depth_and_surface_rule(heat, space, depth, rule, error):
+    """Guards: field depth replaces required space depth, and surface rule is typed.
+
+    Assumes: a planar heat source needs depth to turn total power into density.
+    """
+    from pxr import Sdf
+
+    from test_modelir_acoustic_laws import round_trip
+
+    stage, root, field, _ = heat
+    root.CreateAttribute("model:irVersion", Sdf.ValueTypeNames.String).Set("1.1.0")
+    root.GetAttribute("space:kind").Set(space)
+    assert field.GetAttribute("field:thickness").Set(depth)
+    assert field.GetAttribute("field:surfaceQuadrature").Set(rule)
+    stage = round_trip(stage)
+    if error:
+        with pytest.raises(ValueError, match=error):
+            validate_laws(stage)
+    else:
+        validate_laws(stage)
+    root = stage.GetDefaultPrim()
+    root.GetAttribute("model:irVersion").Set("1.0.0")
+    root.GetAttribute("space:thickness").Set(.02)
+    validate_laws(stage)
+
+
+def test_region_depth_precedence(heat):
+    """Guards: a region's depth overrides its field and space depths.
+
+    Assumes: all thicknesses are authored on the same planar model.
+    """
+    from radia_mcp.modelir.field_geometry import field_thickness
+
+    stage, root, field, _ = heat
+    root.GetAttribute("space:kind").Set("planar")
+    root.GetAttribute("space:thickness").Set(.03)
+    field.GetAttribute("field:thickness").Set(.02)
+    region = stage.DefinePrim("/Model/Region")
+    region.AddAppliedSchema("RegionAPI")
+    region.GetAttribute("region:thickness").Set(.01)
+    assert field_thickness(field, root, region=region) == .01
+    assert field_thickness(field, root) == .02

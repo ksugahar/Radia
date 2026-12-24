@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define planar field thickness and triangular surface quadrature.
+
 - Define magnetic nodal stress, integration regions and tetrahedral quadrature.
 
 - Define staged nominal initial strain for large deformation.

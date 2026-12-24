@@ -1756,6 +1756,22 @@ a = (5 + 3 sqrt(5))/20 and b = (5 - sqrt(5))/20. At each point use
 stress, and evaluate the shape gradients. A reader refuses other shapes.
 When the quadrature word is absent the reader selects its rule.
 
+### Field thickness and surface quadrature
+
+From ModelIR 1.1.0, `field:thickness` is a positive depth in metres
+for a planar field. It replaces `space:thickness` for that field.
+In a region with `region:thickness`, the region depth takes precedence.
+Total heat power, point loads, and floating-temperature heat flow can use
+the field depth. Couplings transfer the total in newtons or watts across
+fields of different thickness. A thinner receiver carries the full total.
+
+With `field:surfaceQuadrature = edge_midpoints`, integrate boundary loads
+and sources on triangular faces at the three reference edge midpoints.
+Use a weight of 1/6 times the local surface Jacobian at each point on
+the reference triangle of area 1/2. On a flat affine face each weight is
+one third of the face area. A reader refuses other face shapes with this
+rule and selects its own rule when the word is absent.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -1995,6 +2011,8 @@ above and reads the typed OpenBoundaryAPI block.
 | `field:thermalWallBlending` | token | — | Optional | — | `kader` | Thermal wall blending |
 | `field:wallLogConstant` | double | — | Optional | — | — | Wall log constant |
 | `field:wallKarmanConstant` | double | — | Optional | — | — | Wall karman constant |
+| `field:thickness` | double | m | Optional | — | — | Thickness |
+| `field:surfaceQuadrature` | token | — | Optional | — | `edge_midpoints` | Surface quadrature |
 | `field:formulation` | token | — | Optional | — | — | Formulation |
 | `field:regions` | relationship | — | Optional | — | — | USD target paths for regions |
 

@@ -1,13 +1,12 @@
 """Validation and closed-form reference calculations for optional ModelIR laws."""
 
-from .registration import require_schema_registration
-
 import re
 from itertools import pairwise
 from math import hypot, isfinite, pi
 
 from .._shared.numbers import is_finite_real
 from .materials import FORMULATIONS_BY_PHYSICS
+from .registration import require_schema_registration
 
 
 def _value(prim, name):
@@ -662,6 +661,9 @@ def validate_laws(stage):
     from .periodic_laws import validate_periodic_factors
 
     validate_periodic_factors(stage)
+    from .field_geometry import validate_field_geometry
+
+    validate_field_geometry(stage)
     _validate_total_heat(stage)
     _validate_electromagnetic_laws(stage)
     from .electric_laws import validate_electric_laws
@@ -781,6 +783,8 @@ def heat_power_density(total_power, volumes):
 
 
 def _validate_total_heat(stage):
+    from .field_geometry import field_thickness
+
     power, density = "distributedSource:totalHeatPower", "distributedSource:volumetricHeating"
     for prim in stage.Traverse():
         if _value(prim, power) is None:
@@ -795,7 +799,7 @@ def _validate_total_heat(stage):
         for field in fields:
             space = _model_space(field)
             if _value(space, "space:kind") == "planar":
-                _attribute_number(space, "space:thickness", positive=True)
+                field_thickness(field, space)
 
 
 def _validate_electromagnetic_laws(stage):
@@ -906,6 +910,8 @@ def _require_vertex_supports(stage, prim):
 
 
 def _validate_turbulence_bh_and_point_load(stage):
+    from .field_geometry import field_thickness
+
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)
@@ -949,7 +955,7 @@ def _validate_turbulence_bh_and_point_load(stage):
             if kind == "axisymmetric":
                 _fail(prim, "space:kind", "point load is undefined in axisymmetric space")
             if kind == "planar":
-                _attribute_number(space, "space:thickness", positive=True)
+                field_thickness(field, space)
 
 
 _FILM_REL = "boundary:heatTransferCoefficientTable"
@@ -1038,6 +1044,8 @@ def floating_temperature_residual(outward_heat_flows, total_heat_flow=0):
 
 
 def _validate_floating_temperature(stage):
+    from .field_geometry import field_thickness
+
     from .flow_laws import _THERMAL, _boundary_supports, _defaults
     from .usd_io import _stage_version
 
@@ -1073,4 +1081,5 @@ def _validate_floating_temperature(stage):
         if _value(prim, heat) is not None:
             _attribute_number(prim, heat)
         if _value(space, "space:kind") == "planar":
-            _attribute_number(space, "space:thickness", positive=True)
+            for field in fields:
+                field_thickness(field, space)

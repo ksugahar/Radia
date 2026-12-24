@@ -145,6 +145,8 @@ FieldAPI.field:thermalWallTreatment
 FieldAPI.field:thermalWallBlending
 FieldAPI.field:wallLogConstant
 FieldAPI.field:wallKarmanConstant
+FieldAPI.field:thickness
+FieldAPI.field:surfaceQuadrature
 FieldAPI.field:formulation
 FieldAPI.field:regions
 SourceAPI.source:kind
