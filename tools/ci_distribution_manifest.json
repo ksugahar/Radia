@@ -2890,6 +2890,12 @@
       ]
     },
     {
+      "pattern": ".github/workflows/gpu-hosted-build-trial.yml",
+      "owners": [
+        "radia-gpu"
+      ]
+    },
+    {
       "pattern": ".github/workflows/gpu-agreement.yml",
       "owners": [
         "radia-gpu"
@@ -2982,6 +2988,29 @@
               "description": "Record only the H-matrix exactness diagnostic for this pytest node",
               "type": "string",
               "default": ""
+            }
+          }
+        }
+      },
+      "selector_refs": [],
+      "markdown_inputs": [],
+      "content_diff_active": [],
+      "required_paths": []
+    },
+    "gpu-hosted-build-trial": {
+      "workflow": ".github/workflows/gpu-hosted-build-trial.yml",
+      "owners": [
+        "radia-gpu"
+      ],
+      "scope": "distribution",
+      "native": false,
+      "events": {
+        "workflow_dispatch": {
+          "inputs": {
+            "source_ref": {
+              "description": "Release tag whose CUDA modules are compiled",
+              "type": "string",
+              "default": "radia-gpu-v5.7.0"
             }
           }
         }
