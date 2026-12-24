@@ -4515,6 +4515,7 @@ void RadHACApKChargeGram::ResetHexCacheStats()
     m_hexBlkLine.store(0, std::memory_order_relaxed);
     m_hexBlkLineDeclined.store(0, std::memory_order_relaxed);
     m_hexBlkLineDivided.store(0, std::memory_order_relaxed);
+    m_hexGapUnresolved.store(0, std::memory_order_relaxed);
     m_hexBlkGeneralFar.store(0, std::memory_order_relaxed);
     m_hexNsAffineNear.store(0, std::memory_order_relaxed);
     m_hexNsAffineFar.store(0, std::memory_order_relaxed);
@@ -4600,6 +4601,7 @@ std::vector<std::pair<std::string, double>> RadHACApKChargeGram::HexCacheStats()
     out.emplace_back("hex_line_blocks", ld(m_hexBlkLine));
     out.emplace_back("hex_line_declined_blocks", ld(m_hexBlkLineDeclined));
     out.emplace_back("hex_line_divided_blocks", ld(m_hexBlkLineDivided));
+    out.emplace_back("hex_gap_unresolved_blocks", ld(m_hexGapUnresolved));
     out.emplace_back("hex_line_max_anisotropy", rad_hdiv::HexPairMaxAnisotropy);
     out.emplace_back("two_stage_blocks", ld(m_twoStageBlocks));
     out.emplace_back("two_stage_declined_blocks", ld(m_twoStageDeclined));
@@ -5896,7 +5898,10 @@ RadHACApKChargeGram::HexLineUse RadHACApKChargeGram::HexLineRoute(
             }
         }, limit);
     if (resolved) return parts == 1 ? HexLineUse::whole : HexLineUse::divided;
-    if (affine) return HexLineUse::none;
+    if (affine) {
+        if (limit > 1) m_hexGapUnresolved.fetch_add(1, std::memory_order_relaxed);
+        return HexLineUse::none;
+    }
     throw std::runtime_error("HEX charge Gram: a curved order 2 host pair (kind " + std::to_string(kindT) + " host " + std::to_string(hT)
         + ", kind " + std::to_string(kindS) + " host " + std::to_string(hS) + ") is too thin, too close or not conforming: it does not divide into "
         + std::to_string(rad_hdiv::HexSplitMaxParts) + " parts of length ratio " + std::to_string(rad_hdiv::HexPairMaxAnisotropy) + ". Refine the long directions of the mesh.");

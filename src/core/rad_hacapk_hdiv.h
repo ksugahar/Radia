@@ -1258,6 +1258,7 @@ private:
     mutable std::atomic<long long> m_hexPairAnisotropyGraded{0}; // near pairs whose length-scale ratio sent them to the graded rule
     mutable std::atomic<long long> m_hexBlkLine{0};           // BDM2 pairs of the sum-factorized line kernel
     mutable std::atomic<long long> m_hexBlkLineDeclined{0};   // BDM2 pairs of affine hosts left to the closed-form source potential (thin, close or nonconforming)
+    mutable std::atomic<long long> m_hexGapUnresolved{0};      // of these, pairs across a gap that needs too many parts
     mutable std::atomic<long long> m_hexBlkLineDivided{0};    // BDM2 pairs whose hosts the line kernel divides
     mutable std::atomic<long long> m_hexBlkGeneralFar{0};
     mutable std::atomic<long long> m_hexNsAffineNear{0};

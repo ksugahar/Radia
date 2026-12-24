@@ -104,6 +104,17 @@ def test_facing_hosts_across_a_narrow_gap_with_shifted_nodes(order, limit):
     assert abs(value / reference - 1.0) < limit, (value, reference)
 
 
+def test_an_unresolved_gap_is_reported():
+    """Guards: a gap that would need too many parts is not integrated silently. Assumes: two unit cubes, gaps 0.01 and 0.05."""
+    import warnings
+    with ng.TaskManager():
+        with pytest.warns(RuntimeWarning, match="across a gap"):
+            V.build_charge_gram(ng.HDiv(_facing_cubes(0.01, 0.247), order=2))
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", RuntimeWarning)
+            V.build_charge_gram(ng.HDiv(_facing_cubes(0.05, 0.247), order=2))
+
+
 def test_flat_affine_pairs_keep_the_closed_form():
     """Guards: the shape limit of the kernel. Assumes: one box flattened below and above it."""
     declined = {}

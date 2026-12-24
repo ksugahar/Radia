@@ -3065,7 +3065,7 @@ def build_charge_gram(fes, intorder=None, eps=1e-7, leafsize=64, eta=2.0, far_qu
         # PURE-HEX BDM1/BDM2: tensor Qp charge basis + Q2 geometry; FLAT or Curve(2) one path.
         # curve_order is IGNORED for hex -- curved is automatic (GetTrafo picks up mesh.Curve(2)); the caller
         # Curve(2)'s the mesh before this call, exactly like the tet curved path.  Uses the hex-gated params.
-        return _finish_charge_gram_backend(_configure_cpp_operator(*_build_charge_gram_hex(
+        result = _finish_charge_gram_backend(_configure_cpp_operator(*_build_charge_gram_hex(
             fes, eps=eps, leafsize=leafsize, eta=eta,
             image_masks=image_masks, image_signs=image_signs,
             image_rot_angle=image_rot_angle,
@@ -3078,6 +3078,14 @@ def build_charge_gram(fes, intorder=None, eps=1e-7, leafsize=64, eta=2.0, far_qu
             # published as hex_glpair_n / hex_glpair_affine_n.
             glpair_n=hex_glpair_n, glpair_affine_n=hex_glpair_affine_n)),
             gram_backend=gram_backend, exact_dense_memory_mb=exact_dense_memory_mb)
+        unresolved = int(result[1].stats()["hex_gap_unresolved_blocks"])
+        if unresolved:
+            import warnings
+            warnings.warn(
+                f"{unresolved} BDM2 HEX charge blocks face each other across a gap of less than about five percent "
+                "of their size and are not fully resolved; below two percent the magnetization can be off by one to two "
+                "percent. Refine the elements at the gap, or line up the meshes on both sides.", RuntimeWarning, stacklevel=2)
+        return result
     if _vtypes == {6}:
         # PURE-WEDGE (PRISM) BDM1/BDM2: tri-Pp x z-Pp volume charge + mixed tri/quad-face
         # surface charge; 18-node Q2 geometry; FLAT or Curve(2) one path).  curve_order is IGNORED (curved is
