@@ -3,8 +3,10 @@
 import asyncio
 import hashlib
 import json
+import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from mcp import ClientSession, StdioServerParameters
@@ -19,8 +21,14 @@ def test_unreadable_case_is_stdio_error(tmp_path, malformed):
         path.write_text("invalid USDA", encoding="utf-8")
 
     async def call():
+        source = str(Path(__file__).resolve().parents[1] / "src")
+        pythonpath = os.pathsep.join(filter(None, (source, os.environ.get("PYTHONPATH"))))
         server = StdioServerParameters(
-            command=sys.executable, args=["-B", "-m", "radia_mcp.electromagnet.server"]
+            command=sys.executable, args=["-B", "-m", "radia_mcp.electromagnet.server"],
+            env={"PYTHONPATH": pythonpath, **{
+                name: os.environ[name] for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS")
+                if name in os.environ
+            }},
         )
         async with asyncio.timeout(25), stdio_client(server) as (read, write):
             async with ClientSession(read, write) as session:
