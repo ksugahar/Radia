@@ -37,7 +37,7 @@ ACA = dict(eps=1e-10, eta=2.0, leaf_size=8, max_rank=200, rank_cap="dense")
 # or crossing the Chebyshev axes moves the solution by order one, far beyond EXPANSION_REL (PROPOSED).
 EXPANSION = dict(ACA, eps=1e-5, eta=1.5, leaf_size=64, expansion_order=6)
 EXPANSION_REL = 5e-3
-STOP_ACA = dict(ACA, eps=1e-5, leaf_size=32)
+STOP_ACA = dict(ACA, eps=1e-5, leaf_size=16)   # boxes include the host extents: leaf 32 gives only 22 low-rank leaves
 STOP_REL = 2e-5
 BH_TABLE = np.array([[0., 0.], [50., .3], [100., .6], [200., 1.], [500., 1.3], [1e3, 1.45], [5e3, 1.65],
                      [2e4, 1.85], [1e5, 2.1], [1e6, 3.24]])
@@ -269,10 +269,10 @@ def test_mixed_kernel_expansion_stays_near_the_exact_device_gram(tmp_path, reque
 
 
 def test_aca_stop_verifies_rows_before_a_leaf_stops(tmp_path, request, cuda):
-    """Guards: a small last term does not stop a leaf until probe rows agree with its factors.
+    """Guards: a small residual row does not stop a leaf until all unused rows agree with its factors.
 
-    Assumes: the dense device route is the reference on identical inputs. Without the probes the distance is six times
-    the one with them on this mesh, because a few leaves stop early by hundreds of eps. The limit is a proposed value.
+    Assumes: the dense device route is the reference on identical inputs. The distance on this mesh is 1.3e-5, and
+    3.3e-4 when a leaf stops at its first small row. The limit is a proposed value.
     """
     from validation_test.hmatrix_cuda.hdiv_mixed_meshes import mixed_grid
     path = tmp_path / "grid.vol"
