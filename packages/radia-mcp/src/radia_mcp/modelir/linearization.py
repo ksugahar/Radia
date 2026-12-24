@@ -2,8 +2,6 @@
 
 from .hyperelastic_laws import _fields_with_hyperelastic_material
 from .laws import _fail, _prim, _targets, _token, _value
-
-
 from .registration import require_schema_registration
 
 

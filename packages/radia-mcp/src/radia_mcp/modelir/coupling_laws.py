@@ -4,7 +4,6 @@ from math import sqrt
 
 from .laws import _fail, _prim, _require_fields, _targets, _token, _value
 from .materials import FORMULATIONS_BY_PHYSICS as FORMULATIONS
-
 from .registration import require_schema_registration
 
 _THERMAL = FORMULATIONS["heat transfer"]

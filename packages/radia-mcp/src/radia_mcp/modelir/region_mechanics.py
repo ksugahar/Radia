@@ -4,8 +4,6 @@ from math import cos, hypot, isfinite, sin
 
 from .._shared.numbers import is_finite_real
 from .laws import _STRUCTURAL, _cross, _fail, _model_space, _targets, _token, _value, _vector
-
-
 from .registration import require_schema_registration
 
 

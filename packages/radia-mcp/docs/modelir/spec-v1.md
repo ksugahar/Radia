@@ -2380,7 +2380,7 @@ above and reads the typed OpenBoundaryAPI block.
 | Field | USD type | Unit | Presence | Solve reader | Allowed tokens | Meaning |
 |---|---|---|---|---|---|---|
 | `space:planeFormulation` | token | — | Optional | — | `plane_stress`, `plane_strain` | Plane formulation |
-| `space:kind` | token | — | Optional | — | — | three_dimensional uses all three coordinates. planar ignores z and uses space:planeFormulation and space:thickness. axisymmetric is about space:axisOrigin and space:axisDirection. |
+| `space:kind` | token | — | Optional | — | — | three_dimensional uses all three coordinates. planar ignores the coordinate along space:planeNormal, model z when absent, and uses space:planeFormulation and space:thickness. axisymmetric is about space:axisOrigin and space:axisDirection. |
 | `space:thickness` | double | m | Optional | — | — | Thickness |
 | `space:planeOrigin` | double3 | m | Optional | — | — | Plane origin |
 | `space:planeXAxis` | double3 | 1 | Optional | — | — | Plane xaxis |

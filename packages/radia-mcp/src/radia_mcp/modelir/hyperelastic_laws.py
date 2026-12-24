@@ -3,7 +3,6 @@
 import numpy as np
 
 from .laws import _STRUCTURAL, _attribute_number, _fail, _targets, _token, _value
-
 from .registration import require_schema_registration
 
 _LAW = "hyperelastic:law"

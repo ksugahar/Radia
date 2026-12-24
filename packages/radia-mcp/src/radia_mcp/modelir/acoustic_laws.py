@@ -8,8 +8,6 @@ from .laws import (
     _attribute_number, _cross, _fail, _model_space, _plane_unit_normal, _prim, _require_fields,
     _targets, _token, _value, _vector,
 )
-
-
 from .registration import require_schema_registration
 
 
