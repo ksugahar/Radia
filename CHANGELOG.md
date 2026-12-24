@@ -20,6 +20,7 @@
 - Add section-nonlocal surface impedance for linear swept conductors and a command-line coil R/L solver. Compressed solves sample 1,024 direct rows by default. Sampling can detect spread errors and miss defects confined to a few rows. Full direct validation is available explicitly.
 - Reuse basis evaluations in HEX and curved TET charge-Gram blocks and omit unused geometric measures in reference-density TET quadrature. Charge-Gram build statistics report dense entry requests, ACA samples and directed HEX/TET integration work.
 - Add axisymmetric FEM-BEM coupling for induction heating of workpieces of revolution. The steel FEM deposits Joule loss in the thermal volume, and the exterior BEM uses a circumferentially averaged, coil-only drive. Workpiece feedback on coil current and impedance is outside the model.
+- Add an experimental 3D FEM-BEM induction-heating source for layered workpieces of revolution with prescribed complex incident fields.
 - Refine mapped HEX exterior field quadrature and evaluate curved TET fields from Piola-weighted HDiv charges.
 - Add depth-temperature ESIM for induction heating of solid round bars. The axisymmetric workflow accepts a temperature-dependent electromagnetic material and deposits the calculated loss in the workpiece volume.
 - ModelIR 1.1 readers reject unknown schema and property names and transforms they cannot apply. The default prim can declare prefixes for annotations.
