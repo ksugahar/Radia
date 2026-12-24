@@ -55,39 +55,62 @@ def _check_rows(x_rows, y_rows, *, control_points=True):
 def evaluate_bspline_table(x_rows, y_rows, x):
     """Evaluate a clamped uniform cubic control-point curve at abscissa x."""
     _check_rows(x_rows, y_rows)
-    if not isfinite(x) or not x_rows[0] <= x <= x_rows[-1]:
-        raise ValueError("x must be finite and inside the table")
-    if x == x_rows[0]:
-        return y_rows[0]
-    if x == x_rows[-1]:
-        return y_rows[-1]
-    n = len(x_rows)
-    if n == 2:
-        t = (x - x_rows[0]) / (x_rows[1] - x_rows[0])
-        return (1 - t) * y_rows[0] + t * y_rows[1]
+    return _evaluate_bspline(x_rows, y_rows, x)
 
+
+def _evaluate_bspline(x_rows, y_rows, value, *, slope=False, lookup_by_y=False):
     from bisect import bisect_right
+
+    lookup_rows = y_rows if lookup_by_y else x_rows
+    if not isfinite(value) or not lookup_rows[0] <= value <= lookup_rows[-1]:
+        raise ValueError(f"Got {value!r}; expected a finite value inside the table")
+    n = len(x_rows)
+    width = min(n, 4)
+    if lookup_by_y and any(
+        y_rows[i] == value == y_rows[i + width - 1] for i in range(n - width + 1)
+    ):
+        raise ValueError(f"Got B={value!r} on a constant spline part; expected a unique parameter")
+    if n == 2:
+        dx = x_rows[1] - x_rows[0]
+        if slope:
+            return (y_rows[1] - y_rows[0]) / dx
+        t = (value - x_rows[0]) / dx
+        return (1 - t) * y_rows[0] + t * y_rows[1]
 
     knots = [0.0] * 4 + [i / (n - 3) for i in range(1, n - 3)] + [1.0] * 4
 
-    def coordinate(rows, u):
-        span = min(n - 1, bisect_right(knots, u) - 1)
-        values = list(rows[span - 3:span + 1])
-        for level in range(1, 4):
-            for j in range(3, level - 1, -1):
-                i = span - 3 + j
-                t = (u - knots[i]) / (knots[i + 4 - level] - knots[i])
+    def coordinate(rows, u, degree, axis):
+        span = min(len(rows) - 1, bisect_right(axis, u) - 1)
+        values = list(rows[span - degree:span + 1])
+        for level in range(1, degree + 1):
+            for j in range(degree, level - 1, -1):
+                i = span - degree + j
+                t = (u - axis[i]) / (axis[i + degree + 1 - level] - axis[i])
                 values[j] = (1 - t) * values[j - 1] + t * values[j]
-        return values[3]
+        return values[degree]
 
-    lower, upper = 0.0, 1.0
-    for _ in range(60):
+    if value == lookup_rows[0]:
+        u = 0.0
+    elif value == lookup_rows[-1]:
+        u = 1.0
+    else:
+        lower, upper = 0.0, 1.0
+        for _ in range(60):
+            u = (lower + upper) / 2
+            if coordinate(lookup_rows, u, 3, knots) < value:
+                lower = u
+            else:
+                upper = u
         u = (lower + upper) / 2
-        if coordinate(x_rows, u) < x:
-            lower = u
-        else:
-            upper = u
-    return coordinate(y_rows, (lower + upper) / 2)
+    if not slope:
+        return coordinate(y_rows, u, 3, knots)
+
+    def derivative(rows):
+        controls = [3 * (b - a) / (knots[i + 4] - knots[i + 1])
+                    for i, (a, b) in enumerate(pairwise(rows))]
+        return coordinate(controls, u, 2, knots[1:-1])
+
+    return derivative(y_rows) / derivative(x_rows)
 
 
 def _vector(value, *, unit=False):

@@ -1540,13 +1540,32 @@ or in every direction (`isotropic`). A reader requires both words to
 interpret the incremental curve.
 
 The incremental table has strictly increasing H in A/m and nondecreasing B
-in T. Its linear segments give piecewise constant slopes. The derivative at
+in T. For linear interpolation, the segments give piecewise constant slopes. The derivative at
 a row is undefined and the reader uses the segment above it. When looking
 up B at repeated row values, use the segment above the last equal B row.
 At the upper endpoint no segment is available above the row.
 Look up the magnitude of the operating H or B vector, so a curve starting at
 zero serves both signs of the bias. A reader refuses magnitudes outside the
 rows.
+
+From ModelIR 1.2.0, an incremental table may use
+`table:interpolation = cubic_bspline_control_points`. The incremental
+slope is B′(u)/H′(u) on the control-point spline. Find u from H(u) for
+lookup H or B(u) for lookup B. Both endpoints are included with one-sided
+derivatives. A reader refuses an out-of-range value and a B value with
+more than one parameter on a constant part of the spline. A spline table
+has two or at least four rows.
+
+From ModelIR 1.2.0, `field:incrementalPermeabilityEvaluation =
+element_centroid` selects one constant permeability per element for a
+static magnetic vector-potential field. Evaluate the static B vector at
+the element centroid. For lookup H, obtain H from the main curve at |B|,
+then evaluate the incremental slope at H. For lookup B, evaluate the
+incremental slope directly at |B|. The centroid B gives the direction
+for `parallel_only`. For curved elements the reader states its centroid
+convention or refuses the option. Without the word, use pointwise
+evaluation. The word has no effect in materials without an incremental
+curve.
 
 A coil in a frequency study of its field may have a plain DC
 `coil:biasCurrent` in A per turn, multiplied by the same `coil:turnCount`

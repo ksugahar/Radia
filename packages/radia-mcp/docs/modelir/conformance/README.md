@@ -61,3 +61,8 @@ ModelIR 1.2.0 and refuse its use on fluid fields or in a 1.1.0 record.
 The [source time table tests](../../../tests/test_modelir_source_time_tables.py)
 accept step means and step-end evaluation in transient thermal studies, and
 refuse them in stationary, all-elastic, and ModelIR 1.1.0 records.
+
+The [incremental magnetics tests](../../../tests/test_modelir_incremental_magnetics.py)
+exercise static vector-potential centroid evaluation and cubic control-point
+slopes, including refusal of incompatible formulations, ambiguous lookup,
+and ModelIR 1.1.0 use.

@@ -3,6 +3,10 @@ Assumes: synthetic SI rows and magnetic field tags.
 """
 import pytest
 
+pytest.importorskip("pxr")
+
+import radia_mcp.modelir.usd_io
+
 from radia_mcp.modelir.incremental_magnetics import (
     incremental_permeability, validate_incremental_magnetics,
 )
@@ -32,9 +36,9 @@ def test_plateau():
     ("direction only", "incrementalDirection"),
     ("wrong lookup", "incrementalLookup"),
     ("wrong direction", "incrementalDirection"),
-    ("missing table", "separate linear PropertyTableAPI"),
-    ("wrong unit", "separate linear PropertyTableAPI"),
-    ("same curve", "separate linear PropertyTableAPI"),
+    ("missing table", "separate PropertyTableAPI"),
+    ("wrong unit", "separate PropertyTableAPI"),
+    ("same curve", "separate PropertyTableAPI"),
     ("decreasing B", "nondecreasing"),
     ("repeated H", "strictly increasing"),
     ("single row", "at least two abscissas"),
@@ -130,3 +134,103 @@ def test_closed_coil_current_usd(distribution, cut, surfaces, error):
         validate_incremental_magnetics(stage)
     stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.0.0")
     validate_incremental_magnetics(stage)
+
+
+SPLINE = "cubic_bspline_control_points"
+
+
+def test_incremental_spline_slopes():
+    from radia_mcp.modelir.laws import evaluate_bspline_table
+
+    x = [0, 1, 2, 3]
+    y = [0, 1, 3, 6]
+    for value in (0, 1.5, 3):
+        assert incremental_permeability(x, [0, 2, 4, 6], value, "H",
+                                        interpolation=SPLINE) == pytest.approx(2)
+    h = 1.5
+    b = evaluate_bspline_table(x, y, h)
+    slope = incremental_permeability(x, y, h, "H", interpolation=SPLINE)
+    # The four controls give x=3u and y=3u+3u².
+    assert slope == pytest.approx(2)
+    eps = 1e-5
+    assert slope == pytest.approx((evaluate_bspline_table(x, y, h + eps)
+                                  - evaluate_bspline_table(x, y, h - eps)) / (2 * eps))
+    assert incremental_permeability(x, y, b, "B", interpolation=SPLINE) == pytest.approx(slope)
+    errors = []
+    for count in (10, 100):
+        xs = [3 * i / count for i in range(count + 1)]
+        ys = [evaluate_bspline_table(x, y, v) for v in xs]
+        errors.append(abs(incremental_permeability(xs, ys, h, "H") - slope))
+    assert errors[1] < errors[0] / 5
+    with pytest.raises(ValueError, match="unique parameter"):
+        incremental_permeability([0, 1, 2, 3, 4], [0, 0, 0, 0, 1], 0, "B",
+                                 interpolation=SPLINE)
+    with pytest.raises(ValueError, match="inside the table"):
+        incremental_permeability(x, y, -1, "H", interpolation=SPLINE)
+
+
+def test_incremental_spline_version_and_rows():
+    stage = record()
+    version = stage.GetDefaultPrim().GetAttribute("model:irVersion")
+    version.Set("1.2.0")
+    api(stage, "Main", "BHCurveAPI", [
+        ("bh:fieldStrengths", [0, 1]), ("bh:fluxDensities", [0, 1]),
+    ])
+    table = api(stage, "Increment", "PropertyTableAPI", [
+        ("table:independentQuantity", "magnetic_field_strength"),
+        ("table:independentUnit", "A/m"), ("table:dependentUnit", "T"),
+        ("table:interpolation", SPLINE),
+        ("table:inputs", [0, 1, 2, 3]), ("table:values", [0, 1, 1, 2]),
+    ])
+    api(stage, "Material", "MagneticMaterialAPI", [], [
+        ("magnetic:bhCurve", ["/Model/Main"]),
+        ("magnetic:incrementalBHCurve", ["/Model/Increment"]),
+    ])
+    validate_incremental_magnetics(stage)
+    version.Set("1.1.0")
+    with pytest.raises(ValueError, match="cubic_bspline_control_points.*requires ModelIR 1.2.0"):
+        validate_incremental_magnetics(stage)
+    version.Set("1.2.0")
+    table.GetAttribute("table:inputs").Set([0, 1, 2])
+    table.GetAttribute("table:values").Set([0, 1, 2])
+    with pytest.raises(ValueError, match="two or at least four"):
+        validate_incremental_magnetics(stage)
+
+
+@pytest.mark.parametrize("formulation", [None, "magnetostatic_A", "magnetic_scalar", "thermal"])
+def test_centroid_evaluation_conformance(formulation):
+    from radia_mcp.modelir.names import scan_names
+
+    stage = record()
+    version = stage.GetDefaultPrim().GetAttribute("model:irVersion")
+    version.Set("1.2.0")
+    word = "field:incrementalPermeabilityEvaluation"
+    attrs = [(word, "element_centroid")]
+    if formulation:
+        attrs.append(("field:formulation", formulation))
+    api(stage, "Field", "FieldAPI", attrs)
+    if formulation in ("magnetic_scalar", "thermal"):
+        with pytest.raises(ValueError, match=f"{formulation}.*expected magnetostatic"):
+            validate_incremental_magnetics(stage)
+    else:
+        validate_incremental_magnetics(stage)
+        assert not scan_names(stage)["rejected"]
+    version.Set("1.1.0")
+    assert any(word in name and "requires ModelIR 1.2.0" in name
+               for _, name in scan_names(stage)["rejected"])
+
+
+def test_centroid_uses_main_curve_after_flux_interpolation():
+    from statistics import mean
+    from radia_mcp.modelir.laws import _linear_table_value
+
+    # Collinear nodal B on two affine tetrahedra, with main H(B) kink at B=1.
+    for flux, expected_h in [([0, 0, 2, 2], 1), ([0, 2, 2, 2], 2)]:
+        def main_h(b):
+            return _linear_table_value([0, 1, 2], [0, 1, 3], b)
+
+        h = main_h(mean(flux))
+        assert h == expected_h
+        assert h != mean(map(main_h, flux))
+        assert incremental_permeability([0, 1.25, 2.1, 4], [0, 1.25, 2.95, 8.65],
+                                        h, "H") == pytest.approx(expected_h)

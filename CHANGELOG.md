@@ -3,6 +3,7 @@
 ## Unreleased
 
 - ModelIR 1.2.0 adds optional field integration rules and discrete coil load projection.
+- ModelIR 1.2.0 adds four-point thermal conduction quadrature, transient source load evaluation, and centroid and spline options for incremental permeability.
 
 - Fix a crash in the vector-potential Newton solver when assembling the iron tangent with cached source values on pyramids.
 

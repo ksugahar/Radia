@@ -5,7 +5,7 @@ from itertools import pairwise
 from math import isfinite
 
 from .laws import (
-    _attribute_number, _check_rows, _fail, _prim, _require_fields, _targets, _token, _value,
+    _attribute_number, _check_rows, _evaluate_bspline, _fail, _prim, _require_fields, _targets, _token, _value,
 )
 from .materials import FORMULATIONS_BY_PHYSICS
 from .registration import require_schema_registration
@@ -13,21 +13,28 @@ from .registration import require_schema_registration
 _CURVE = "magnetic:incrementalBHCurve"
 _LOOKUP = "magnetic:incrementalLookup"
 _DIRECTION = "magnetic:incrementalDirection"
+_SPLINE = "cubic_bspline_control_points"
+_EVALUATION = "field:incrementalPermeabilityEvaluation"
 _BIAS = "coil:biasCurrent"
 _MAGNETIC = FORMULATIONS_BY_PHYSICS["magnetostatics"] + FORMULATIONS_BY_PHYSICS["magnetodynamics"]
 
 
-def _check_bh_rows(strengths, densities):
-    _check_rows(strengths, densities, control_points=False)
+def _check_bh_rows(strengths, densities, *, spline=False):
+    _check_rows(strengths, densities, control_points=spline)
     if any(first > next_value for first, next_value in pairwise(densities)):
         raise ValueError("flux densities must be nondecreasing")
 
 
-def incremental_permeability(strengths, densities, value, lookup):
-    """Evaluate a segment slope of the incremental curve in H/m."""
-    _check_bh_rows(strengths, densities)
+def incremental_permeability(strengths, densities, value, lookup, *, interpolation="linear"):
+    """Evaluate the incremental B-H slope in H/m."""
+    if interpolation not in (None, "linear", _SPLINE):
+        raise ValueError(f"Got {interpolation!r}; expected linear or {_SPLINE}")
+    spline = interpolation == _SPLINE
+    _check_bh_rows(strengths, densities, spline=spline)
     if lookup not in ("H", "B"):
         raise ValueError("lookup must be H or B")
+    if spline:
+        return _evaluate_bspline(strengths, densities, value, slope=True, lookup_by_y=lookup == "B")
     rows = strengths if lookup == "H" else densities
     if not isfinite(value) or not rows[0] <= value < rows[-1]:
         raise ValueError("lookup has no segment above it within the rows")
@@ -35,7 +42,7 @@ def incremental_permeability(strengths, densities, value, lookup):
     return (densities[upper] - densities[upper - 1]) / (strengths[upper] - strengths[upper - 1])
 
 
-def _validate_curve(stage, prim):
+def _validate_curve(stage, prim, *, current_version):
     relation = prim.GetRelationship(_CURVE)
     targets = _targets(prim, _CURVE)
     if not (relation and relation.HasAuthoredTargets()):
@@ -57,11 +64,16 @@ def _validate_curve(stage, prim):
     if (not table or table == main_curve or not table.HasAPI("PropertyTableAPI")
             or _value(table, "table:independentQuantity") != "magnetic_field_strength"
             or _value(table, "table:independentUnit") != "A/m"
-            or _value(table, "table:dependentUnit") != "T"
-            or _value(table, "table:interpolation") not in (None, "linear")):
-        _fail(prim, _CURVE, "requires a separate linear PropertyTableAPI from H (A/m) to B (T)")
+            or _value(table, "table:dependentUnit") != "T"):
+        _fail(prim, _CURVE, "requires a separate PropertyTableAPI from H (A/m) to B (T)")
+    interpolation = _value(table, "table:interpolation")
+    if interpolation == _SPLINE and not current_version:
+        _fail(table, "table:interpolation", f"got {_SPLINE}; requires ModelIR 1.2.0 for an incremental curve")
+    if interpolation not in (None, "linear", _SPLINE):
+        _fail(table, "table:interpolation", f"got {interpolation!r}; expected linear or {_SPLINE}")
     try:
-        _check_bh_rows(_value(table, "table:inputs"), _value(table, "table:values"))
+        _check_bh_rows(_value(table, "table:inputs"), _value(table, "table:values"),
+                       spline=interpolation == _SPLINE)
     except ValueError as error:
         _fail(table, "table:inputs/table:values", str(error))
 
@@ -101,6 +113,18 @@ def _validate_coil_projection(prim):
             _fail(prim, name, f"got {value!r}; expected authored {required}")
 
 
+def _validate_evaluation(prim):
+    option = _value(prim, _EVALUATION)
+    if option is None:
+        return
+    if option != "element_centroid":
+        _fail(prim, _EVALUATION, f"got {option!r}; expected element_centroid")
+    formulation = _value(prim, "field:formulation")
+    known = {name for names in FORMULATIONS_BY_PHYSICS.values() for name in names}
+    if formulation in known and formulation not in ("magnetostatic", "magnetostatic_A"):
+        _fail(prim, _EVALUATION, f"got formulation {formulation!r}; expected magnetostatic or magnetostatic_A")
+
+
 def validate_incremental_magnetics(stage):
     require_schema_registration()
     from .usd_io import _stage_version
@@ -111,11 +135,14 @@ def validate_incremental_magnetics(stage):
     prims = list(stage.Traverse())
     studies = [_targets(prim, "study:fields") for prim in prims
                if prim.HasAPI("StudyAPI") and _value(prim, "study:kind") == "frequency"]
+    current_version = version is None or version >= (1, 2, 0)
     for prim in prims:
-        _validate_curve(stage, prim)
+        _validate_curve(stage, prim, current_version=current_version)
         _validate_coil_current(prim)
-        if version is None or version >= (1, 2, 0):
+        if current_version:
             _validate_coil_projection(prim)
+            if prim.HasAPI("FieldAPI"):
+                _validate_evaluation(prim)
         if _value(prim, _BIAS) is None:
             continue
         _attribute_number(prim, _BIAS)
