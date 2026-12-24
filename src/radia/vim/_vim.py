@@ -1699,7 +1699,10 @@ _BDM1_GAP_RATIO = 6.0   # below extent/6 the BDM1 pair rules lose 0.2 % of the m
 
 
 def _warn_narrow_bdm1_hex_gaps(cell_nodes, image_masks=None, image_rot_angle=None):
-    """Warn when BDM1 HEX elements face each other across a gap that the pair rules do not resolve; CPU and device."""
+    """Warn when BDM1 HEX elements face each other across a gap that the pair rules do not resolve; CPU and device.
+
+    Elongated elements are not checked: the layers of a thin conforming mesh are always that close.
+    """
     cells = np.asarray(cell_nodes, dtype=np.float64).reshape(-1, 3)
     pairs = _rp._hex_narrow_gap_pairs(cells, cells, True, _BDM1_GAP_RATIO)
     masks = [] if image_masks is None else [int(mask) for mask in image_masks]
@@ -1713,8 +1716,8 @@ def _warn_narrow_bdm1_hex_gaps(cell_nodes, image_masks=None, image_rot_angle=Non
     if pairs:
         import warnings
         warnings.warn(
-            f"{pairs} pairs of BDM1 HEX elements without a common node are closer than one sixth of their size (images "
-            "included); the magnetization can be off by one to two percent. Use order=2, or refine the elements at the "
+            f"{pairs} pairs of BDM1 HEX elements without a common node may be closer than one sixth of their size "
+            "(images included); the magnetization can then be off by one to two percent. Use order=2, or refine the elements at the "
             "gap.", RuntimeWarning, stacklevel=3)
 
 
@@ -3103,13 +3106,20 @@ def build_charge_gram(fes, intorder=None, eps=1e-7, leafsize=64, eta=2.0, far_qu
             # published as hex_glpair_n / hex_glpair_affine_n.
             glpair_n=hex_glpair_n, glpair_affine_n=hex_glpair_affine_n)),
             gram_backend=gram_backend, exact_dense_memory_mb=exact_dense_memory_mb)
-        unresolved = int(result[1].stats()["hex_gap_unresolved_blocks"])
+        stats = result[1].stats()
+        if stats["hex_flat_closed_form"]:
+            import warnings
+            warnings.warn(
+                "The mesh has very thin flat BDM2 HEX elements (length ratio of about 40 or more): all pairs of flat "
+                "elements take the closed-form source potential with a numerical outer rule, which is less accurate. "
+                "Refine the long directions of the thin elements.", RuntimeWarning, stacklevel=2)
+        unresolved = int(stats["hex_gap_unresolved_blocks"])
         if unresolved:
             import warnings
             warnings.warn(
-                f"{unresolved} BDM2 HEX charge blocks face each other across a gap of less than about five percent "
-                "of their size and are not fully resolved; below two percent the magnetization can be off by one to two "
-                "percent. Refine the elements at the gap, or line up the meshes on both sides.", RuntimeWarning, stacklevel=2)
+                f"{unresolved} BDM2 HEX charge blocks belong to thin elements or to elements that face each other across a "
+                "very narrow gap and are not fully resolved; the magnetization can be off by one to two percent. Refine "
+                "the long directions of these elements, or line up the meshes on both sides of the gap.", RuntimeWarning, stacklevel=2)
         return result
     if _vtypes == {6}:
         # PURE-WEDGE (PRISM) BDM1/BDM2: tri-Pp x z-Pp volume charge + mixed tri/quad-face

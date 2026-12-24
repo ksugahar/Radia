@@ -52,9 +52,8 @@ operator well-conditioned by construction -- the earlier "h-explosion => need AM
 artifact; the accurate analytic Gram + mass Riesz needs no auxiliary-space preconditioner.)
 
 The uniform-linear C++ CG path (auto/cpp-cg) builds the analytic Gram
-at the tight `gram_eps=1e-12`; per-region / nonlinear keep `1e-10`.  (With the symmetric matvec the CG
-no longer NEEDS 1e-12 for symmetry -- symmetry is now STRUCTURAL, independent of the ACA accuracy -- 1e-12 is
-kept only for solution ACCURACY + golden stability.)  An explicit `gram_eps` always wins.  All material solve
+at `gram_eps=1e-7`, like the per-region and nonlinear paths.  (Symmetry is STRUCTURAL, independent of the ACA
+accuracy, so the tolerance only sets the solution accuracy.)  An explicit `gram_eps` always wins.  All material solve
 paths are fail-loud: a non-converged solve RAISES (No-Fallbacks) rather than returning a wrong M.
 
 ON THE EARLIER "+N CG SCALE WALL" (recorded honestly): an earlier nonsymmetric-solver retreat was motivated by a
@@ -360,7 +359,7 @@ def _resolve_gram_params(*, gram_eps, far_quad, ho_far_factor):
     near-factor knob.
     """
     return {
-        "eps": gram_eps if gram_eps is not None else 1e-10,
+        "eps": gram_eps if gram_eps is not None else 1e-7,
         "far_quad": far_quad if far_quad is not None else 3,
         "ho_far_factor": ho_far_factor if ho_far_factor is not None else 2.0,
     }

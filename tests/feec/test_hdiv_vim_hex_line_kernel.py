@@ -1,8 +1,8 @@
 """Sum-factorized BDM2 HEX pair kernel: exact constants, routing of flat pairs, invariance.
 
 Guards: the touching rule and the separated rules of the shared pair kernel, its
-statistics, the division of long curved hosts, and the decision that leaves flat
-affine pairs to the closed form.
+statistics, the division of long curved and thin flat hosts, and the closed form
+that serves a flat mesh too thin to divide.
 Assumes: straight boxes, where closed forms exist, and one ring sector.
 """
 
@@ -117,14 +117,34 @@ def test_an_unresolved_gap_is_reported(order, narrow, wide):
             V.build_charge_gram(ng.HDiv(_facing_cubes(wide, 0.247), order=order))
 
 
-def test_flat_affine_pairs_keep_the_closed_form():
-    """Guards: the shape limit of the kernel. Assumes: one box flattened below and above it."""
-    declined = {}
-    for ratio in (4.0, 10.0):
-        gram, cells, _, _ = _gram(1, lambda x, y, z, ratio=ratio: (x, y, z / ratio))
-        gram.entry(int(cells[0]), int(cells[0]))
-        declined[ratio] = gram.stats()["hex_line_declined_blocks"]
-    assert declined[4.0] == 0 and declined[10.0] > 0, declined
+def _plate(aspect):
+    return MakeStructured3DMesh(hexes=True, nx=2, ny=2, nz=1, mapping=lambda x, y, z: (x, y, z / (2 * aspect)))
+
+
+def test_a_narrow_gap_to_a_mirror_image_is_reported():
+    """Guards: the BDM1 check includes images. Assumes: one unit cube 0.05 above its mirror plane."""
+    mesh = MakeStructured3DMesh(hexes=True, nx=1, ny=1, nz=1, mapping=lambda x, y, z: (x, y, z + 0.05))
+    with ng.TaskManager(), pytest.warns(RuntimeWarning, match="BDM1 HEX"):
+        V.build_charge_gram(ng.HDiv(mesh, order=1), image_masks=[4], image_signs=[1.0])
+
+
+def test_thin_flat_elements_are_divided():
+    """Guards: thin flat hosts take the pair kernel like their neighbours; mixed with the closed form the magnetization
+    was 0.27 % high here and the equation indefinite at aspect 25. Assumes: the reference divides without a limit."""
+    import radia
+    result = radia.Solve(_plate(10), order=2, mu_r=1000.0, H_ext=ng.CF((0, 0, 1e5)), tol=1e-10, gram_eps=1e-10)
+    value = float(np.asarray(result["M_avg"])[2])
+    assert abs(value / 117008.5685 - 1.0) < 1e-6, value
+
+
+def test_a_mesh_too_thin_to_divide_takes_one_rule_and_warns():
+    """Guards: no mixture of rules when the division gives up; that equation was indefinite.
+    Assumes: aspect 100; the bound is the accuracy of the closed form, seen at aspects that divide."""
+    import radia
+    with pytest.warns(RuntimeWarning, match="very thin flat"):
+        result = radia.Solve(_plate(100), order=2, mu_r=1000.0, H_ext=ng.CF((0, 0, 1e5)), tol=1e-10, gram_eps=1e-10)
+    value = float(np.asarray(result["M_avg"])[2])
+    assert abs(value / 102013.5448 - 1.0) < 2e-3, value
 
 
 def _ring_sectors(angle, thickness, radius=16.0):

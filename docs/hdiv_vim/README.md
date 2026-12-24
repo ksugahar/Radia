@@ -547,12 +547,15 @@ not part of the public docs surface.
 
 QuadBlockHex/QuadBlockWedge remain production routes for general cells. Box closed forms are axis-aligned local oracles, not replacements for warped/curved/swept cells; removable singularities require real limits and quadrants. Average directed AB/BA FAR quadrature for HEX, WEDGE and high-order TET: upper-triangle mirroring alone does not ensure reflection invariance. One-sided switches are diagnostic only.
 
-Narrow gaps between HEX elements whose meshes do not line up: the BDM2 integrals are resolved down to a gap of about 5 %
-of the element size. Below that, `radia.Solve` on the CPU warns; the pair of flat elements then keeps a rule with about 1 %
-error. For two unit cubes (one element each, relative permeability 1000, meshes shifted by 0.247) the magnetization is low
-by 1.1 % at a gap of 2 % and by 1.6 % at 1 %, compared with the resolved integrals on the same mesh. BDM1 keeps errors of
-about 1 % in the integral of the facing surfaces below a gap of 3 % and does not warn. Refine the elements at the gap, or
-line up the meshes on both sides.
+Very thin BDM2 HEX elements and narrow gaps between HEX elements whose meshes do not line up: a pair of elements is divided
+into at most 2048 parts. A pair that needs more raises on the device; on the CPU `radia.Solve` warns, and a pair of flat
+elements keeps a rule with about 1 % error. For two unit cubes (one element each, relative permeability 1000, meshes shifted
+by 0.247) this starts at a gap of about 4 % of the element size; the magnetization is low by 1.1 % at 2 % and by 1.6 % at 1 %,
+compared with the resolved integrals on the same mesh.
+
+BDM1 HEX elements across a gap below one sixth of their size: the magnetization of the same cubes is high by up to 1.8 %
+(0.8 % at a gap of 10 %, 1.5 % at 2 %). Both backends warn; elongated elements are not checked. Use order 2, or refine the
+elements at the gap.
 
 ## Topology optimization solver contract
 

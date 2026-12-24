@@ -3979,6 +3979,48 @@ RadHACApKChargeGram::RadHACApKChargeGram(
     }
     BuildHexCongruenceTemplates(n_el, m_hex_n_bf);   // translation-congruent pair cache (any mesh)
     BuildHexSiteTables();   // static-site radial tables (non-self near inner) + mapped site positions
+    m_hexFlatClosedForm = m_hexAffineOrder == 2 && m_hostType.empty() && HexFlatCellsTooThin();
+}
+
+// Whether the most elongated affine cell does not divide against itself or against a neighbour of the same shape. Its
+// pairs would keep the closed form while their neighbours are divided, and that mixture makes the equation indefinite.
+bool RadHACApKChargeGram::HexFlatCellsTooThin() const
+{
+    int cell = -1;
+    double worst = rad_hdiv::HexPairMaxAnisotropy;
+    for (int c = 0; c < m_n_el; ++c) {
+        if (!HexHostAffine(0, c)) continue;
+        double shortest, longest;
+        radia_hdiv_typed::HexAxisLengths(&m_hexNodes[(size_t)c*81], 3, shortest, longest);
+        if (longest > worst*shortest) { worst = longest/shortest; cell = c; }
+    }
+    if (cell < 0) return false;
+    // The cell with its six faces against itself and the seven neighbours on one side.
+    const double* nodes = &m_hexNodes[(size_t)cell*81];
+    const auto hosts = [nodes](int neighbour) {
+        double moved[81], face[27];
+        for (int i = 0; i < 81; ++i) {
+            moved[i] = nodes[i];
+            for (int a = 0, step = 1; a < 3; ++a, step *= 3)
+                if (neighbour >> a & 1) moved[i] += nodes[3*2*step + i%3] - nodes[i%3];
+        }
+        std::vector<rad_hdiv::HexPart> out{rad_hdiv::HexPart(moved, 3)};
+        for (int a = 0, step = 1; a < 3; ++a, step *= 3)
+            for (int side = 0; side < 3; side += 2) {
+                int k = 0;
+                for (int i = 0; i < 27; ++i)
+                    if ((i/step)%3 == side) std::copy_n(moved + 3*i, 3, face + 3*k++);
+                out.emplace_back(face, 2);
+            }
+        return out;
+    };
+    const auto count = [](const rad_hdiv::HexPart&, const rad_hdiv::HexPart&, int, const radia_hdiv_typed::HexAdjacency&) {};
+    const auto targets = hosts(0);
+    for (int neighbour = 0; neighbour < 8; ++neighbour)
+        for (const auto& source : hosts(neighbour))
+            for (const auto& target : targets)
+                if (!rad_hdiv::HexDividePair(target, source, count)) return true;
+    return false;
 }
 
 // WEDGE (PRISM) BDM1 ctor -- mirror of the hex ctor with 3-sub-tet prism cells + mixed tri/quad faces (see
@@ -4602,6 +4644,7 @@ std::vector<std::pair<std::string, double>> RadHACApKChargeGram::HexCacheStats()
     out.emplace_back("hex_line_declined_blocks", ld(m_hexBlkLineDeclined));
     out.emplace_back("hex_line_divided_blocks", ld(m_hexBlkLineDivided));
     out.emplace_back("hex_gap_unresolved_blocks", ld(m_hexGapUnresolved));
+    out.emplace_back("hex_flat_closed_form", m_hexFlatClosedForm ? 1.0 : 0.0);
     out.emplace_back("hex_line_max_anisotropy", rad_hdiv::HexPairMaxAnisotropy);
     out.emplace_back("two_stage_blocks", ld(m_twoStageBlocks));
     out.emplace_back("two_stage_declined_blocks", ld(m_twoStageDeclined));
@@ -5862,7 +5905,7 @@ void HexLineBlock(const rad_hdiv::HexPart& target, const rad_hdiv::HexPart& sour
 }
 
 // How the line kernel serves a BDM2 HEX pair, in both directions alike: whole hosts, divided hosts, or not at all.
-// A flat or nonconforming pair of affine hosts keeps the closed-form source potential, which needs no division.
+// A pair of affine hosts that does not divide keeps the closed-form source potential and is counted for the warning.
 RadHACApKChargeGram::HexLineUse RadHACApKChargeGram::HexLineRoute(
     int kindT, int hT, int kindS, int hS, int img, std::vector<double>* block) const
 {
@@ -5873,14 +5916,12 @@ RadHACApKChargeGram::HexLineUse RadHACApKChargeGram::HexLineRoute(
     for (int i = 0; i < (kindS == 0 ? 27 : 9); ++i) ImageApplyVector(img, nodes + 3*i, moved + 3*i);
     const rad_hdiv::HexPart source(moved, kindS == 0 ? 3 : 2);
     const bool affine = HexHostAffine(kindT, hT) && HexHostAffine(kindS, hS);
+    if (affine && m_hexFlatClosedForm) return HexLineUse::none;
     const std::vector<int>& targetCharges = kindT == 0 ? m_cellCharges[hT] : m_faceCharges[hT];
     const std::vector<int>& sourceCharges = kindS == 0 ? m_cellCharges[hS] : m_faceCharges[hS];
     static const HexLineRules rules;
     if (block) block->assign(targetCharges.size()*sourceCharges.size(), 0.0);
     int parts = 0;
-    // Straight hosts keep the closed-form potential when a host is thin, and are divided when only their gap is small.
-    const int limit = affine && (rad_hdiv::HexElongated(target) || rad_hdiv::HexElongated(source) || HexHostsTouch(kindT, hT, kindS, hS, img))
-        ? 1 : rad_hdiv::HexSplitMaxParts;
     const bool resolved = rad_hdiv::HexDividePair(target, source,
         [&](const rad_hdiv::HexPart& t, const rad_hdiv::HexPart& s, int separation, const radia_hdiv_typed::HexAdjacency& contact) {
             ++parts;
@@ -5896,10 +5937,10 @@ RadHACApKChargeGram::HexLineUse RadHACApKChargeGram::HexLineRoute(
 #undef RAD_HEX_LINE
             default: throw std::logic_error("HEX line kernel: unsupported host contact");
             }
-        }, limit);
+        });
     if (resolved) return parts == 1 ? HexLineUse::whole : HexLineUse::divided;
     if (affine) {
-        if (limit > 1) m_hexGapUnresolved.fetch_add(1, std::memory_order_relaxed);
+        m_hexGapUnresolved.fetch_add(1, std::memory_order_relaxed);
         return HexLineUse::none;
     }
     throw std::runtime_error("HEX charge Gram: a curved order 2 host pair (kind " + std::to_string(kindT) + " host " + std::to_string(hT)
@@ -14599,7 +14640,7 @@ RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
             const int node_count = dimension == 3 ? 27 : 9;
             const auto geometry = std::vector<double>(nodes, nodes+3*node_count);
             auto integrate = [geometry, modes = std::move(modes), dimension](
-                const Rule& rule, const double* anchor, auto&& sample) {
+                const Rule& rule, const rad_hdiv::MappedBox& box, const double* anchor, auto&& sample) {
                 auto evaluate = [&](const double xi[3], double weight) {
                     double x[3];
                     if (dimension == 3) HexQ2MapX(geometry.data(), xi, x);
@@ -14615,7 +14656,7 @@ RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
                     sample(x, density * weight);
                 };
                 rad_hdiv::MappedHostRule(rule.points.data(), rule.weights.data(), static_cast<int>(rule.points.size()),
-                                         dimension, anchor, evaluate);
+                                         dimension, box, anchor, evaluate);
             };
             Host host;
             std::vector<double> controls;
@@ -14623,7 +14664,7 @@ RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
             using Sample = std::array<double, 4>;
             std::array<std::vector<Sample>, 3> cached;
             for (size_t level = 0; level < cached.size(); ++level)
-                integrate(rules[level], nullptr, [&](const double* x, double q) {
+                integrate(rules[level], rad_hdiv::MappedBox{}, nullptr, [&](const double* x, double q) {
                     cached[level].push_back({x[0], x[1], x[2], q});
                     if (level == 0) {
                         host.xyz.insert(host.xyz.end(), x, x+3);
@@ -14644,11 +14685,18 @@ RadHACApKChargeGram::CreateConfiguredFieldEvaluator(
                     if (!anchor && static_cast<size_t>(level) < cached.size()) {
                         for (const auto& sample : cached[static_cast<size_t>(level)]) accumulate(sample.data(), sample[3]);
                     } else {
-                        integrate(rules[static_cast<size_t>(level)], anchor, accumulate);
+                        integrate(rules[static_cast<size_t>(level)], rad_hdiv::MappedBox{}, anchor, accumulate);
                     }
-                });
+                }) || rad_hdiv::MappedHostNearField(target, direction, dimension, anchor, out,
+                    [&](const double* xi, double* x) {
+                        if (dimension == 3) HexQ2MapX(geometry.data(), xi, x);
+                        else QuadQ2MapX(geometry.data(), xi, x);
+                    },
+                    [&](int level, const rad_hdiv::MappedBox& box, const double* local, auto&& accumulate) {
+                        integrate(rules[static_cast<size_t>(level)], box, local, accumulate);
+                    });
                 if (!converged)
-                    throw std::runtime_error("Mapped HEX field quadrature failed to converge");
+                    throw std::runtime_error("Mapped HEX field quadrature failed to converge: the target lies on the surface of a HEX host, or too near to it");
             };
             hosts.push_back(std::move(host));
         };
@@ -14965,11 +15013,21 @@ long long HexNarrowGapPairs(const double* targets, size_t targetCount, const dou
             rad_hdiv::HexPart part(nodes + 81*i, 3);
             if (!rad_hdiv::HexElongated(part)) out.push_back(part);
         }
-        std::sort(out.begin(), out.end(), [](const rad_hdiv::HexPart& a, const rad_hdiv::HexPart& b) { return a.centre[0] < b.centre[0]; });
         return out;
     };
-    const std::vector<rad_hdiv::HexPart> target = parts(targets, targetCount), source = sameSet ? target : parts(sources, sourceCount);
-    double widest = 0.0;
+    std::vector<rad_hdiv::HexPart> target = parts(targets, targetCount);
+    if (target.empty()) return 0;
+    int axis = 0;   // sweep along the widest extent: a sheet of cells has one centre on its normal
+    double extent = -1.0, widest = 0.0;
+    for (int a = 0; a < 3; ++a) {
+        const auto ends = std::minmax_element(target.begin(), target.end(), [a](const auto& x, const auto& y) { return x.centre[a] < y.centre[a]; });
+        const double size = ends.second->centre[a] - ends.first->centre[a];
+        if (size > extent) { extent = size; axis = a; }
+    }
+    const auto before = [axis](const rad_hdiv::HexPart& a, const rad_hdiv::HexPart& b) { return a.centre[axis] < b.centre[axis]; };
+    std::sort(target.begin(), target.end(), before);
+    std::vector<rad_hdiv::HexPart> source = sameSet ? target : parts(sources, sourceCount);
+    if (!sameSet) std::sort(source.begin(), source.end(), before);
     for (const auto& s : source) widest = std::max(widest, s.radius);
     const auto same = [](const double* in, double* out) { std::copy_n(in, 3, out); };
     long long found = 0;
@@ -14977,8 +15035,8 @@ long long HexNarrowGapPairs(const double* targets, size_t targetCount, const dou
         const rad_hdiv::HexPart& t = target[i];
         const double reach = 1.5*(t.radius + widest);   // a gap within extent/ratio keeps the centres closer than this
         auto s = sameSet ? source.begin() + (std::ptrdiff_t)i + 1
-            : std::lower_bound(source.begin(), source.end(), t.centre[0] - reach, [](const rad_hdiv::HexPart& a, double x) { return a.centre[0] < x; });
-        for (; s != source.end() && s->centre[0] <= t.centre[0] + reach; ++s) {
+            : std::lower_bound(source.begin(), source.end(), t.centre[axis] - reach, [axis](const rad_hdiv::HexPart& a, double x) { return a.centre[axis] < x; });
+        for (; s != source.end() && s->centre[axis] <= t.centre[axis] + reach; ++s) {
             if (std::hypot(t.centre[0] - s->centre[0], t.centre[1] - s->centre[1], t.centre[2] - s->centre[2]) > 1.5*(t.radius + s->radius)) continue;
             if (radia_hdiv_typed::FindHexAdjacency(t.nodes, 3, s->nodes, 3, t.radius + s->radius, same).entity_dim != -1) continue;
             if (radia_hdiv_typed::HexPairAnisotropy(t.nodes, 3, s->nodes, 3, false, ratio, same) > ratio) ++found;

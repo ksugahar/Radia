@@ -1029,6 +1029,8 @@ private:
     const std::vector<double>& PairRuleWNodes(int kindT, int hT, int kindS, int hS) const;
     const std::vector<double>& PairRuleWWeights(int kindT, int hT, int kindS, int hS) const;
     bool HexHostAffine(int kind, int h) const;
+    bool HexFlatCellsTooThin() const;
+    bool m_hexFlatClosedForm = false;   // BDM2: every pair of affine hosts takes the closed-form source potential
     const std::vector<double>& PairRuleNodes(int kindT, int hT, int kindS, int hS) const;
     const std::vector<double>& PairRuleWeights(int kindT, int hT, int kindS, int hS) const;
     bool m_nearInnerExact = true;                       // false = legacy static-site radial (diagnostic only)
