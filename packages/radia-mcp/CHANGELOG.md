@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [3.1.0]
 
+- build123d writes exports to a temporary file and replaces the destination only after a successful check. Cleaned export names get a stable digest suffix.
+
 ### Requirements
 
 - Install Radia 5.7.0 or newer for Radia-backed extras.

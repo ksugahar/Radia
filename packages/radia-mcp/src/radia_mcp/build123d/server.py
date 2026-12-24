@@ -922,6 +922,7 @@ async def build123d_build_plan(
     circular_pattern: id, features, axis, count (over a full turn).
     Each feature must give valid solids, and one that adds or removes must change the part.
     With export_dir the STEP is saved in a new directory and read back.
+    Exports replace destinations after a successful file check. Cleaned names receive a stable digest suffix.
     """
     import anyio
 
@@ -1101,21 +1102,32 @@ def _last_assigned(script: str, namespace: dict, kind) -> tuple:
 
 def _export_target(write, base_name: str, export_dir: str, export_format: str) -> dict:
     """Export through ``write(path)`` and confirm a non-empty file exists."""
+    import hashlib
     import re as _re_export
+    import tempfile
 
     fmt = export_format.lower().strip()
     if fmt not in ("step", "brep", "stl"):
         return {"export_error": f"Unknown format: {fmt}"}
     safe = _re_export.sub(r"[^A-Za-z0-9._-]+", "_", str(base_name)).strip("._") or "shape"
+    if safe != str(base_name):
+        digest = hashlib.sha256(str(base_name).encode("utf-8")).hexdigest()[:12]
+        safe = f"{safe}~{digest}"
     export_path = Path(export_dir)
-    export_path.mkdir(parents=True, exist_ok=True)
     fpath = export_path / f"{safe}.{fmt}"
     try:
-        reported = write(fmt, str(fpath))
+        export_path.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=export_path, suffix=f".{fmt}", delete=False) as temporary:
+            draft = Path(temporary.name)
+        try:
+            reported = write(fmt, str(draft))
+            if reported is False or not draft.is_file() or draft.stat().st_size == 0:
+                return {"export_error": f"{fmt} export wrote no file at {fpath}"}
+            draft.replace(fpath)
+        finally:
+            draft.unlink(missing_ok=True)
     except Exception as e:  # noqa: BLE001
         return {"export_error": f"{type(e).__name__}: {e}"}
-    if reported is False or not fpath.is_file() or fpath.stat().st_size == 0:
-        return {"export_error": f"{fmt} export wrote no file at {fpath}"}
     return {"exported": str(fpath)}
 
 
