@@ -484,7 +484,7 @@ works on a mesh divides by the integrated volume of that mesh, so the applied
 power equals the authored value even where straight edges approximate a curve.
 The total refers to the modelled supports, without a symmetry factor. The
 volume is the revolved one in an axisymmetric model, and a planar model needs
-a positive `space:thickness`. A time function multiplies the power.
+a positive depth from `field:thickness` or `space:thickness`. A time function multiplies the power.
 
 ## Linear film convection
 
