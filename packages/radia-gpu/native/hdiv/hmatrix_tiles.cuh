@@ -91,7 +91,7 @@ class TiledLeaves {
         check(cudaGetLastError());
     }
 public:
-    std::size_t coefficientBytes = 0, taskBytes = 0, partialCount = 0;   // partialCount: output slots of all tiles
+    std::size_t coefficientBytes = 0, taskBytes = 0, copyBytes = 0, partialCount = 0;   // partialCount: output slots of all tiles
     explicit operator bool() const { return coefficientBytes != 0; }
 
     // False: FP64 tiles do not fit beside the packed FP64 coefficients, which then stay in use.
@@ -152,12 +152,15 @@ public:
         std::stable_sort(product.begin(), product.end(), longer);
         const std::size_t bytes = checkedProduct(used, fp32 ? sizeof(float) : sizeof(double));
         const std::size_t tasks = (projection.size() + product.size())*sizeof(Tile) + (column.size() + row.size() + index.size())*sizeof(unsigned);
+        // The direction table lives only during the copy; the partial sums may outgrow the packed ones.
+        copyBytes = checkedProduct(to.size(), sizeof(Direction));
+        const std::size_t needed = bytes + tasks + copyBytes + checkedProduct(slot, sizeof(double));
         std::size_t free, total;
         check(cudaMemGetInfo(&free, &total));
-        const bool fits = fitsAboveReserve(free, total, bytes + tasks);
+        const bool fits = fitsAboveReserve(free, total, needed);
         if (!fits && !fp32) return false;
         if (!fits) throw std::runtime_error("H-matrix tiles would exceed the GPU reserve: " +
-            std::to_string((bytes + tasks) >> 20) + " MiB needed, " + std::to_string(free >> 20) + " of " + std::to_string(total >> 20) + " MiB free");
+            std::to_string(needed >> 20) + " MiB needed, " + std::to_string(free >> 20) + " of " + std::to_string(total >> 20) + " MiB free");
         columns.upload(column); rows.upload(row); slots.upload(index);
         if (!projection.empty()) projections.upload(projection);
         products.upload(product);

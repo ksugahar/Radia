@@ -383,7 +383,7 @@ public:
         valid();if(p.n!=n||p.directions.size()!=count||p.coefficientCount!=coefficients.size)throw std::invalid_argument("The plan does not match the resident H-matrix");
         const auto packed=checkedProduct(coefficients.size,sizeof(double));
         if(!tiles.build(p,fp32,directions.data,coefficients.data,stream))return;
-        setupPeakOwnedBytes=std::max(setupPeakOwnedBytes,ownedBytes+tiles.coefficientBytes+tiles.taskBytes);
+        setupPeakOwnedBytes=std::max(setupPeakOwnedBytes,ownedBytes+tiles.coefficientBytes+tiles.taskBytes+tiles.copyBytes);
         coefficients.release();ownedBytes+=tiles.coefficientBytes+tiles.taskBytes;ownedBytes-=packed;
         // A range wider than one tile column takes several output slots per row.
         if(tiles.partialCount>partial.size){ownedBytes+=(tiles.partialCount-partial.size)*sizeof(double);partial.release();partial.allocate(tiles.partialCount);}

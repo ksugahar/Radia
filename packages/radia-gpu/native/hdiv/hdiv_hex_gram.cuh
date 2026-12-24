@@ -3,9 +3,8 @@
 // charge monomials and 1D Gauss rules. The directed host-pair dispatch
 // mirrors the CPU QuadBlockHex without images: BDM1 touching conforming pairs
 // take the pair-domain Duffy rule, non-touching near-band pairs the plain pair
-// product, separated pairs the outer tensor far product; BDM2 affine near
-// pairs take the analytic sub-simplex source potential on the outer tensor
-// rule, other near pairs the composite radial rule. Anisotropic or
+// product, separated pairs the outer tensor far product; pure HEX meshes with
+// BDM2 charges take hdiv_hex_two_stage.cuh instead. Anisotropic or
 // non-conforming BDM1 near pairs take the CPU graded near tensor family:
 // the smootherstep-graded outer tensor rule with the analytic inner on affine
 // sources and the cone/fan inner on distorted ones. Every host pair of the pair table (all pairs for dense, the
@@ -151,7 +150,7 @@ __device__ inline HexAdjacency hexAdjacency(const HexDevice& d,int t,int s,int i
 }
 __device__ inline bool hexExponential(const HexDevice& d,int t,int s,bool touching,int img=0){
     return radia_hdiv_typed::HexPairAnisotropy(
-        hexNodes(d,t),hexCell(d,t)?3:2,hexNodes(d,s),hexCell(d,s)?3:2,touching,
+        hexNodes(d,t),hexCell(d,t)?3:2,hexNodes(d,s),hexCell(d,s)?3:2,touching,hexMaxAnisotropy,
         [&](const double* in,double* out){hexImageVector(d,img,in,out);}) <= hexMaxAnisotropy;
 }
 // Directed (target t, source s, image img) block family of the CPU QuadBlockHex.
@@ -380,7 +379,7 @@ __device__ inline void hexDuffyBlock(const HexDevice& d,int t,int s,int img,cons
     for(int i=threadIdx.x;i<nT*nS;i+=blockDim.x)out[i]=(acc[i]+cmp[i])*hexInvFourPi;
 }
 // One directed host-pair block per work item; t < 0 marks the absent second
-// direction of a self pair. Codes: 3 sub-simplex pair rule, 4 failed composite anchor, 5 failed closest point.
+// direction of a self pair. Codes: 3 sub-simplex pair rule, 5 failed closest point.
 struct HexWork {int t,s,img;std::size_t raw;};
 // Scratch-only canonicalization of direct order-one blocks on a uniform axis-aligned lattice.
 // Each candidate revalidates its reference lattice and charge exponents before sharing a block.
