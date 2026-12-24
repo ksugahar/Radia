@@ -469,6 +469,8 @@ class "CoilAPI"
     rel coil:positiveTerminal
     rel coil:negativeTerminal
     token coil:azimuthalSense (allowedTokens = ["positive", "negative"])
+    token coil:divergenceTreatment (allowedTokens = ["edge_incidence_projection", "volume_weighted_projection"])
+    token coil:divergencePotentialCondition (allowedTokens = ["zero", "free"])
     token coil:currentDistribution (allowedTokens = ["stationary_conduction"])
     rel coil:cutSurfaces
     token coil:cutCondition (allowedTokens = ["equipotential", "constant_jump"])

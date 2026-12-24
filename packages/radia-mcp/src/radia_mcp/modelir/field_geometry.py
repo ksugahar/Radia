@@ -41,7 +41,7 @@ def validate_field_geometry(stage):
 
         if version is None or version >= (1, 2, 0):
             kinds = {kind for paths, kind in studies if not paths or field.GetPath() in paths}
-            _validate_quadrature(field, kinds)
+            _validate_quadrature(field, kinds if studies else None)
 
 
 _STRUCTURAL = FORMULATIONS_BY_PHYSICS["elasticity"] + FORMULATIONS_BY_PHYSICS["piezoelectricity"]
@@ -68,14 +68,16 @@ def _validate_quadrature(field, study_kinds):
         if name == "field:massQuadrature":
             if formulation not in _STRUCTURAL:
                 _fail(field, name, f"got formulation {formulation!r}; expected one of {', '.join(_STRUCTURAL)}")
-            if study_kinds and None not in study_kinds and not study_kinds & {"frequency", "eigenfrequency"}:
-                _fail(field, name, f"got study kinds {sorted(study_kinds)}; expected frequency or eigenfrequency")
+            if (study_kinds is not None and None not in study_kinds
+                    and not study_kinds & {"frequency", "eigenfrequency"}):
+                actual = sorted(study_kinds) if study_kinds else "no study using this field"
+                _fail(field, name, f"got {actual}; expected a frequency or eigenfrequency study using this field")
         if name == "field:magneticQuadrature":
             if formulation not in ("magnetostatic", "magnetostatic_A"):
                 _fail(field, name, f"got formulation {formulation!r}; expected magnetostatic or magnetostatic_A")
             space = _value(_model_space(field), "space:kind")
             if space not in (None, "three_dimensional"):
                 _fail(field, name, f"got space {space!r}; expected three_dimensional")
-            unsupported = study_kinds - {None, "stationary"}
+            unsupported = (study_kinds or set()) - {None, "stationary"}
             if unsupported:
                 _fail(field, name, f"got study kinds {sorted(unsupported)}; expected stationary")

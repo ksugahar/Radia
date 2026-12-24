@@ -82,6 +82,25 @@ def _validate_coil_current(prim):
             _fail(prim, surfaces, "requires all equipotential cut surface targets")
 
 
+def _validate_coil_projection(prim):
+    treatment = "coil:divergenceTreatment"
+    condition = "coil:divergencePotentialCondition"
+    for name, choices, required in (
+        (treatment, ("edge_incidence_projection", "volume_weighted_projection"), "coil:currentDistribution"),
+        (condition, ("zero", "free"), treatment),
+    ):
+        attr = prim.GetAttribute(name)
+        if not attr or not attr.HasAuthoredValueOpinion():
+            continue
+        value = _value(prim, name)
+        if not prim.HasAPI("CoilAPI"):
+            _fail(prim, name, f"got {value!r}; expected CoilAPI")
+        if value not in choices:
+            _fail(prim, name, f"got {value!r}; expected one of {', '.join(choices)}")
+        if _value(prim, required) is None:
+            _fail(prim, name, f"got {value!r}; expected authored {required}")
+
+
 def validate_incremental_magnetics(stage):
     require_schema_registration()
     from .usd_io import _stage_version
@@ -95,6 +114,8 @@ def validate_incremental_magnetics(stage):
     for prim in prims:
         _validate_curve(stage, prim)
         _validate_coil_current(prim)
+        if version is None or version >= (1, 2, 0):
+            _validate_coil_projection(prim)
         if _value(prim, _BIAS) is None:
             continue
         _attribute_number(prim, _BIAS)

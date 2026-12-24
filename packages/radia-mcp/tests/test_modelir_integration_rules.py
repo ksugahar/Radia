@@ -1,0 +1,175 @@
+"""Guards: Optional ModelIR integration rules are versioned and reject invalid contexts."""
+
+from itertools import combinations, combinations_with_replacement, permutations
+from math import factorial, prod
+from pathlib import Path
+import re
+
+import pytest
+
+pytest.importorskip("pxr")
+
+import radia_mcp.modelir.usd_io
+from radia_mcp.modelir.field_geometry import validate_field_geometry
+from radia_mcp.modelir.incremental_magnetics import validate_incremental_magnetics
+from radia_mcp.modelir.names import scan_names
+from pxr import Sdf, Usd
+
+
+@pytest.mark.parametrize("word,token,context,invalid,diagnostic", [
+    ("field:stiffnessQuadrature", "four_point", ("elastic", None, None),
+     ("thermal", None, None), "thermal.*expected.*elastic"),
+    ("field:massQuadrature", "eleven_point", ("piezoelectric", None, "eigenfrequency"),
+     ("piezoelectric", None, "stationary"), "stationary.*expected a frequency or eigenfrequency"),
+    ("field:bodyForceQuadrature", "four_point", ("elastic", None, None),
+     ("elastic", None, None), "invalid.*expected.*four_point"),
+    ("field:boundaryMatrixQuadrature", "edge_midpoints", ("magnetostatic", None, None),
+     ("magnetostatic", None, None), "invalid.*expected.*edge_midpoints"),
+    ("field:magneticQuadrature", "vertices_and_face_centers", ("magnetostatic", "three_dimensional", "stationary"),
+     ("magnetostatic", "planar", "stationary"), "planar.*expected three_dimensional"),
+    ("coil:divergenceTreatment", "edge_incidence_projection", ("stationary_conduction", None, None),
+     (None, None, None), "edge_incidence_projection.*expected authored coil:currentDistribution"),
+    ("coil:divergencePotentialCondition", "free", ("stationary_conduction", "volume_weighted_projection", None),
+     ("stationary_conduction", None, None), "free.*expected authored coil:divergenceTreatment"),
+])
+def test_integration_conformance(word, token, context, invalid, diagnostic):
+    def record(values, authored_token):
+        stage = Usd.Stage.CreateInMemory()
+        model = stage.DefinePrim("/Model")
+        stage.SetDefaultPrim(model)
+        version = model.CreateAttribute("model:irVersion", Sdf.ValueTypeNames.String)
+        version.Set("1.2.0")
+        subject = stage.DefinePrim("/Model/Subject")
+        if word.startswith("field:"):
+            subject.ApplyAPI("FieldAPI")
+            formulation, space, study_kind = values
+            subject.GetAttribute("field:formulation").Set(formulation)
+            if space:
+                model.ApplyAPI("ModelSpaceAPI")
+                model.GetAttribute("space:kind").Set(space)
+            if study_kind:
+                study = stage.DefinePrim("/Model/Study")
+                study.ApplyAPI("StudyAPI")
+                study.GetAttribute("study:kind").Set(study_kind)
+            validator = validate_field_geometry
+        else:
+            subject.ApplyAPI("CoilAPI")
+            distribution, treatment, _ = values
+            if distribution:
+                subject.GetAttribute("coil:currentDistribution").Set(distribution)
+            if treatment:
+                subject.GetAttribute("coil:divergenceTreatment").Set(treatment)
+            validator = validate_incremental_magnetics
+        assert subject.GetAttribute(word).Set(authored_token)
+        return stage, version, validator
+
+    stage, version, validator = record(context, token)
+    assert not scan_names(stage)["rejected"]
+    validator(stage)
+    version.Set("1.1.0")
+    assert any(word in name and "requires ModelIR 1.2.0" in name
+               for _, name in scan_names(stage)["rejected"])
+    version.Set("1.0.9")
+    assert ("/Model/Subject", word) in scan_names(stage)["legacy_findings"]
+    stage, _, validator = record(invalid, "invalid" if diagnostic.startswith("invalid") else token)
+    with pytest.raises(ValueError, match=re.escape(word) + ".*" + diagnostic):
+        validator(stage)
+
+
+@pytest.mark.parametrize("rule,degree", [
+    ("four_point", 2), ("eleven_point", 4),
+    ("vertices_and_face_centers", 3), ("edge_midpoints", 2),
+])
+def test_quadrature_precision_from_specification(rule, degree):
+    sympy = pytest.importorskip("sympy")
+    spec = Path(__file__).resolve().parents[1] / "docs/modelir/spec-v1-intro.md"
+    source = spec.read_text(encoding="utf-8")
+    constants = {}
+    definitions = re.search(r"^Here (a = .*?)[.]$", source, re.M | re.S)[1]
+    for assignment in definitions.split(","):
+        name, expression = assignment.strip().split(" = ")
+        constants[name] = sympy.sympify(expression, locals=constants)
+    points = {}
+    for point, weight in re.findall(rf"^\| {rule} \| (.*?) \| (.*?) \|$", source, re.M):
+        orbit = set(permutations(sympy.sympify(point, locals=constants)))
+        points.update(dict.fromkeys(orbit, sympy.Rational(weight)))
+    dimension = len(next(iter(points))) - 1
+
+    def error(powers):
+        integral = sympy.Rational(factorial(dimension) * prod(map(factorial, powers)),
+                                  factorial(dimension + sum(powers)))
+        return sympy.simplify(sum(weight * prod(x ** power for x, power in zip(point, powers))
+                                 for point, weight in points.items()) - integral)
+
+    for order in range(degree + 1):
+        for powers in combinations_with_replacement(range(order + 1), dimension + 1):
+            if sum(powers) == order:
+                assert error(powers) == 0, powers
+    assert any(error(powers) != 0 for powers in combinations_with_replacement(
+        range(degree + 2), dimension + 1) if sum(powers) == degree + 1)
+
+
+def test_coil_projection_on_two_tetrahedra():
+    """Guards: Incidence and volume projections cancel the free-node divergence."""
+    import numpy as np
+
+    vertices = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, -2]])
+    cells = [(0, 1, 2, 3), (0, 1, 2, 4)]
+    edges = sorted({edge for cell in cells for edge in combinations(cell, 2)})
+    incidence = np.zeros((len(edges), len(vertices)))
+    for row, (a, b) in enumerate(edges):
+        incidence[row, [a, b]] = [-1, 1]
+    gradient = incidence[:, 1:]
+    stiffness = np.zeros((5, 5))
+    load = np.zeros(len(edges))
+    correction = np.zeros((len(edges), 5))
+    for cell in cells:
+        coords = vertices[list(cell)]
+        affine = np.column_stack([np.ones(4), coords])
+        grads = np.linalg.inv(affine)[1:].T
+        volume = abs(np.linalg.det(affine)) / 6
+        stiffness[np.ix_(cell, cell)] += volume * grads @ grads.T
+        for a, b in combinations(range(4), 2):
+            row = edges.index((cell[a], cell[b]))
+            correction[row, list(cell)] += volume * ((grads[b] - grads[a]) / 4) @ grads.T
+            # Integral of the product of two affine functions on a tetrahedron.
+            current = coords * [1, 2, 3] + [0, 1, 0]
+            moments = volume * (current.sum(axis=0) + current) / 20
+            load[row] += moments[a] @ grads[b] - moments[b] @ grads[a]
+    volume_map = correction[:, 1:] @ np.linalg.inv(stiffness[1:, 1:])
+
+    def edge_projection(values, matrix):
+        return values - matrix @ np.linalg.lstsq(matrix, values, rcond=None)[0]
+
+    projected = edge_projection(load, gradient)
+    weighted = load - volume_map @ (gradient.T @ load)
+    assert np.allclose(gradient.T @ projected, 0)
+    assert np.allclose(gradient.T @ weighted, 0)
+    assert not np.allclose(projected, weighted)
+    assert np.allclose(edge_projection(projected, gradient), projected)
+    assert np.allclose(projected - volume_map @ (gradient.T @ projected), projected)
+    scale = np.arange(1, len(edges) + 1)
+    rescaled = edge_projection(load * scale, gradient / scale[:, None]) / scale
+    assert not np.allclose(rescaled, projected)
+
+
+def test_edge_and_face_gradient_identities():
+    """Guards: The canonical functions have the stated edge traces and gradients."""
+    from fractions import Fraction
+
+    edges = list(combinations(range(4), 2))
+    grads = [(-1, -1, -1), (1, 0, 0), (0, 1, 0), (0, 0, 1)]
+    for u, v in edges:
+        tangent = [int(v == axis) - int(u == axis) for axis in range(1, 4)]
+        for t in (Fraction(0), Fraction(1, 2), Fraction(1)):
+            bary = [(1-t if i == u else t if i == v else 0) for i in range(4)]
+            vectors = {(a, b): [bary[a]*g_b - bary[b]*g_a for g_a, g_b in zip(grads[a], grads[b])]
+                       for a, b in edges}
+            traces = {edge: sum(g * component for g, component in zip(vector, tangent))
+                      for edge, vector in vectors.items()}
+            assert all(trace == int(edge == (u, v)) for edge, trace in traces.items())
+            for a, b, c in combinations(range(4), 3):
+                assert bary[c] * traces[a, b] == bary[a] * traces[b, c] == 0
+            for i in range(4):
+                assert tuple(sum((int(b == i) - int(a == i)) * vectors[a, b][j]
+                                 for a, b in edges) for j in range(3)) == grads[i]

@@ -7,7 +7,7 @@ import pytest
 pytest.importorskip("pxr")
 from pxr import Plug, Sdf, Usd, UsdGeom
 
-from radia_mcp.modelir import ModelIR
+from radia_mcp.modelir import IR_VERSION, ModelIR
 from radia_mcp.modelir.names import require_known_names, scan_names
 from radia_mcp.modelir.registration import require_schema_registration
 from radia_mcp.modelir.usd_io import read_model, read_observations, write_model
@@ -274,7 +274,7 @@ def _token_properties():
 
 @pytest.mark.parametrize("schema,name,type_name", list(_token_properties()))
 def test_each_schema_token_is_checked(schema, name, type_name):
-    """Guards: All declared token lists are enforced from ModelIR 1.1.0."""
+    """Guards: All declared token lists are enforced in the current ModelIR version."""
     stage = Usd.Stage.CreateInMemory()
     prim = stage.DefinePrim("/Model", "Scope")
     stage.SetDefaultPrim(prim)
@@ -287,8 +287,9 @@ def test_each_schema_token_is_checked(schema, name, type_name):
     for legacy in ("0.8", "1.0.7"):
         version.Set(legacy)
         assert not scan_names(stage)["rejected"]
-    version.Set("1.1.0")
-    assert ("/Model", f"{name} (unknown token {unknown!r})") in scan_names(stage)["rejected"]
+    version.Set(IR_VERSION)
+    assert any(path == "/Model" and finding.startswith(f"{name} (unknown token {unknown!r}")
+               for path, finding in scan_names(stage)["rejected"])
 
 
 def test_closed_token_metadata_matches_readers():

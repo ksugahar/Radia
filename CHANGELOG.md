@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- ModelIR 1.2.0 adds optional field integration rules and discrete coil load projection.
+
 - Fix a crash in the vector-potential Newton solver when assembling the iron tangent with cached source values on pyramids.
 
 - Fix the edge orientation of the AMS coarse solver (`radia_ams`) on periodic and Kelvin meshes. Edges whose vertex order reverses under the periodic identification had the wrong sign in the discrete gradient, so CG needed far too many iterations and could stop above the residual limit. On a C-type Kelvin mesh of 91,794 tetrahedra one linear step now takes 59 iterations instead of 1,999. Converged solutions are unchanged.

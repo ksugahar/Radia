@@ -39,3 +39,9 @@ comparison error remains diagnostic.
 
 The refined 400-step air-core voltage run measured a maximum relative
 current error of 0.00615997945736 against its existing 0.01 conformance limit.
+
+## Field integration and coil load projection
+
+The synthetic USD records in `tests/test_modelir_integration_rules.py` exercise
+an accepted and a refused record for each 1.2.0 word. They also exercise the
+legacy finding and version refusal for those same authored words.

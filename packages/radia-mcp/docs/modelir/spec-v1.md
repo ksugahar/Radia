@@ -1910,9 +1910,49 @@ source of that information. With `constant_jump` the current distribution
 is independent of cut placement. With `equipotential`, the relationship
 must identify all cut surfaces. Current depends on their placement, and
 the normal current agrees across a cut in its integral only. This gives
-J a surface divergence there. A reader refuses unless it can state how
-its field equation treats that divergence. A reader refuses when the cut
+J a surface divergence there. A reader uses the stated
+`coil:divergenceTreatment`. If it is absent, a reader refuses unless it
+states its own treatment of that divergence. A reader refuses when the cut
 condition is absent.
+
+### Discrete coil load projection
+
+From ModelIR 1.2.0, `coil:divergenceTreatment` requires
+`coil:currentDistribution`. It defines a numerical rule that depends on
+the mesh and edge space. The continuous problem remains the stationary
+conduction problem above.
+
+Order the vertices by global number. With barycentric coordinates
+L, the edge function for a < b is w_ab = L_a grad L_b − L_b grad L_a.
+It has unit circulation along its oriented edge and zero circulation
+along every other edge. The face functions of the 14-function second-order
+space are L_c w_ab and L_a w_bc for each a < b < c. Their line integral
+is zero on every edge. The gradient of L_i is the signed sum of incident
+edge functions, with signs given by the incidence column for vertex i.
+
+For `edge_incidence_projection`, let b be the load of J on the edge
+functions and G the node-to-edge incidence matrix with entries −1, 0, 1.
+Solve Gᵀ G φ = Gᵀ b, use b − G φ on the edge functions, and keep the face
+loads. This projection uses Euclidean weights and the edge-function
+scaling above. It covers the 6-function and 14-function spaces on straight
+tetrahedra. A reader refuses curved elements and the complete 20-function
+space, which also contains gradients of L_a L_b.
+
+For `volume_weighted_projection`, replace J by J − grad q and form
+the load from that current. Require the integral of
+(J − grad q) · grad v to vanish for every v in the potential space.
+Use the scalar space whose gradients belong to the edge space. Use
+the same quadrature for both integrals to cancel the discrete divergence.
+
+On outer faces with n × A = 0, remove their nodes and edges and fix φ
+or q to zero on the faces. If natural outer faces exist, a reader requires
+`coil:divergencePotentialCondition = zero | free`. This fixes the
+potential to zero or leaves it free there. The condition requires a
+treatment. On each connected part with no fixed potential, the potential
+is determined up to a constant and the load is unique.
+
+Both treatments keep a discretely divergence-free load unchanged.
+Time-harmonic and nonlinear problems are outside the verified range.
 
 Units are free text checked by the unit rules, and `output:quantity`, `table:independentQuantity`, and `physical:classification` (including its plural form) use open vocabularies.
 
@@ -2191,6 +2231,8 @@ above and reads the typed OpenBoundaryAPI block.
 | `coil:positiveTerminal` | relationship | — | Optional | — | — | USD target paths for positive Terminal |
 | `coil:negativeTerminal` | relationship | — | Optional | — | — | USD target paths for negative Terminal |
 | `coil:azimuthalSense` | token | — | Optional | — | `positive`, `negative` | Sign of azimuthal circulation in the coil frame |
+| `coil:divergenceTreatment` | token | — | Optional | — | `edge_incidence_projection`, `volume_weighted_projection` | Divergence treatment |
+| `coil:divergencePotentialCondition` | token | — | Optional | — | `zero`, `free` | Divergence potential condition |
 | `coil:currentDistribution` | token | — | Optional | — | `stationary_conduction` | Current distribution |
 | `coil:cutSurfaces` | relationship | — | Optional | — | — | USD target paths for cut Surfaces |
 | `coil:cutCondition` | token | — | Optional | — | `equipotential`, `constant_jump` | Cut condition |

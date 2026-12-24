@@ -165,7 +165,10 @@ def scan_names(stage, *, applies_transforms=False, require_version=False):
                         )
                         for word in words:
                             if word not in options:
-                                problems.append((path, f"{name} (unknown token {word!r})"))
+                                message = f"unknown token {word!r}"
+                                if introduced is not None:
+                                    message += f"; expected one of {', '.join(options)}"
+                                problems.append((path, f"{name} ({message})"))
             prefix = name.partition(":")[0]
             if name in builtin or name == "xformOpOrder" or name.startswith("xformOp:"):
                 continue
