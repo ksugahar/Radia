@@ -588,10 +588,10 @@ def _cut_off(folder):
     beside = os.path.dirname(folder)
     if os.path.exists(folder) or not os.path.isdir(beside):
         return []
-    ours = re.compile(re.escape(os.path.basename(folder)) + r"\.old-[0-9a-f]{12}")  # as _exchange names them; anything else is the user's
+    ours = re.compile(re.escape(os.path.normcase(os.path.basename(folder))) + r"\.old-[0-9a-f]{12}")  # as _exchange names them; anything else is the user's
     candidates = []
     for name in os.listdir(beside):
-        if ours.fullmatch(name):
+        if ours.fullmatch(os.path.normcase(name)):
             path = os.path.join(beside, name)
             info = os.lstat(path)
             if stat.S_ISDIR(info.st_mode) and not _is_link(info):
@@ -603,7 +603,7 @@ def _cut_off(folder):
     return sorted(candidates)
 
 
-def _exchange(draft, folder):
+def _exchange(draft, folder, snapshot):
     old = f"{folder}.old-{uuid.uuid4().hex[:12]}"
     moved = False
     need(not os.path.lexists(old), f"{old} already exists")

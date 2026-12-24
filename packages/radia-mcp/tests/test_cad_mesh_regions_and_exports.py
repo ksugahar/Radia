@@ -324,6 +324,17 @@ def test_step_rejects_colliding_reader_names(tmp_path):
     assert not list(tmp_path.iterdir())
 
 
+@pytest.mark.skipif(os.path.normcase("A") != "a", reason="requires case-normalizing paths")
+def test_interrupted_save_recovers_case_variant(tmp_path):
+    """Guards: Save recognizes a backup of the same destination under normcase."""
+    folder = tmp_path / "Recover"
+    cm.save(folder, {})
+    (folder / "notes.txt").write_bytes(b"keep")
+    folder.rename(tmp_path / "Recover.old-0123456789ab")
+    cm.save(tmp_path / "recover", {}, overwrite=True)
+    assert (folder / "notes.txt").read_bytes() == b"keep"
+
+
 @pytest.mark.parametrize("existing", [True, False])
 def test_save_restores_old_folder_when_a_file_changes(tmp_path, monkeypatch, existing):
     """Guards: Save detects late additions and edits before replacing a model."""
