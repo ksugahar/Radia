@@ -34,6 +34,8 @@ def test_contact_angle_phase_side():
 
 @pytest.mark.parametrize("error,single_row,law_case", [
     (None, True, "isotropic"),
+    ("hardeningTables", False, "empty_tables"),
+    ("hardeningTemperatures", False, "short_table_list"),
     *((error, False, "isotropic") for error in (
         None, "hardeningTemperatures", "table:inputs", "table:values",
         "initialYieldStress", "field:phases", "surfaceTension",
@@ -63,8 +65,12 @@ def test_hardening_and_phase_records(error, single_row, law_case):
                    table_independentUnit="1", table_dependentUnit="Pa",
                    table_inputs=[0, .1] if error != "table:inputs" else [.01, .1],
                    table_values=[100e6, 150e6] if error != "table:values" else [100e6, 50e6])
-              for i in range(2)]
+              for i in range(9 if law_case == "short_table_list" else 2)]
     plastic.GetRelationship("plastic:hardeningTables").SetTargets([table.GetPath() for table in tables])
+    if law_case == "empty_tables":
+        plastic.GetRelationship("plastic:hardeningTables").SetTargets([])
+    if law_case == "short_table_list":
+        plastic.GetAttribute("plastic:hardeningTemperatures").Set(list(range(300, 400, 10)))
     if single_row:
         plastic.GetAttribute("plastic:hardeningTemperatures").Set([300])
         plastic.GetRelationship("plastic:hardeningTables").SetTargets([tables[0].GetPath()])

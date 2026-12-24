@@ -722,6 +722,14 @@ def validate_laws(stage):
     from .incremental_magnetics import validate_incremental_magnetics
 
     validate_incremental_magnetics(stage)
+    from .names import scan_names
+    from .usd_io import _stage_version
+
+    if (_stage_version(stage, optional=True) or (1, 1, 0)) >= (1, 1, 0):
+        unapplied = scan_names(stage)["unapplied"]
+        if unapplied:
+            path, word = unapplied[0]
+            raise ValueError(f"{path} {word}: requires an applied API")
 
 
 _EPSILON_0 = 8.8541878128e-12

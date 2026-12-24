@@ -191,3 +191,25 @@ def test_legacy_unordered_transform_is_reported(version):
     assert report["legacy_findings"] == report["transforms"] == [
         ("/Model/Cube", "xformOp:translate")
     ]
+
+
+@pytest.mark.parametrize("version", [None, "1.0.0", "1.1.0"])
+def test_validate_laws_requires_applied_api(version):
+    """Guards: a modern law record requires the defining applied API.
+
+    Assumes: the field property alone cannot identify an applied field schema.
+    """
+    from radia_mcp.modelir.laws import validate_laws
+
+    stage, root = stage_with_version(version or "1.1.0")
+    if version is None:
+        root.RemoveProperty("model:irVersion")
+    field = stage.DefinePrim("/Model/Field")
+    field.CreateAttribute("field:surfaceQuadrature", Sdf.ValueTypeNames.Token).Set("edge_midpoints")
+    if version == "1.0.0":
+        validate_laws(stage)
+    else:
+        with pytest.raises(ValueError, match="field:surfaceQuadrature.*applied API"):
+            validate_laws(stage)
+    field.AddAppliedSchema("FieldAPI")
+    validate_laws(stage)

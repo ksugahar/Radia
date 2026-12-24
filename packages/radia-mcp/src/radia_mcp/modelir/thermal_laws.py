@@ -1,7 +1,5 @@
 """Thermal metadata and scalar reference laws for ModelIR 1.1."""
 
-from .registration import require_schema_registration
-
 from math import isfinite
 
 from .._shared.numbers import is_finite_real
@@ -10,6 +8,7 @@ from .laws import (
     _targets, _temperature_table_value, _token, _value,
 )
 from .materials import FORMULATIONS_BY_PHYSICS
+from .registration import require_schema_registration
 
 _THERMAL = FORMULATIONS_BY_PHYSICS["heat transfer"]
 _EMISSIVITY = "boundary:surfaceEmissivityTable"
@@ -145,7 +144,8 @@ def _validate_thermostat(stage, prim, studies):
             _fail(prim, regions, "requires transient studies")
     _token(prim, statistic, ("maximum", "minimum", "volume_average"))
     _token(prim, state, ("on", "off"))
-    _token(prim, evaluation, ("previous_step", "current_step"))
+    if _value(prim, evaluation) is not None:
+        _token(prim, evaluation, ("previous_step", "current_step"))
     if _attribute_number(prim, lower, positive=True) >= _attribute_number(prim, upper, positive=True):
         _fail(prim, upper, "must exceed the lower temperature")
 

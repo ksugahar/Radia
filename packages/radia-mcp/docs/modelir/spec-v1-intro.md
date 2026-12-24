@@ -1,6 +1,7 @@
 # ModelIR v1
 
 Python readers import `radia_mcp.modelir.usd_io` before opening USD. Validation requires the ModelIR applied schemas to be registered in USD.
+From ModelIR 1.1.0, law validation requires authored schema properties to have their defining API applied.
 
 The `nonlinear_bh` route requires Picard diagnostics from a Radia release after 5.6.0.
 
@@ -1028,6 +1029,7 @@ region leaves are also unstated.
 ## Multilinear hardening and two-phase flow
 
 Multilinear hardening tables map equivalent plastic strain to stress in Pa.
+Without an end rule on a hardening table, a reader refuses strain beyond its last row.
 The first strain is zero and its stress is the initial yield stress. Stress
 is nondecreasing. With multiple tables, specify one increasing temperature
 in kelvins per table. Between those temperatures a reader requires
@@ -1246,7 +1248,9 @@ contact with finite resistance or transmitted force.
 A thermostat applies to volumetric heating or total heat power in a transient
 study. Supply sensor regions of the same thermal field, a statistic (maximum,
 minimum or volume average), two increasing positive thresholds in K, an
-initial state and evaluation timing (previous or current step). The source
+initial state. Evaluation timing (previous or current step) is optional
+in the record. A reader refuses a thermostat without explicit timing.
+The source
 turns off above the upper threshold and on below the lower threshold. It keeps
 its state at and between the thresholds. The on state uses the authored heat
 input and the off state supplies zero heat.

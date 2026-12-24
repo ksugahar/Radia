@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Allow omitted thermostat timing, clarify hardening table endpoints and require applied APIs for law metadata.
+
 - Define stationary-conduction current and cut conditions for closed solid coils.
 
 - Define structural mass, initial acceleration and static free-motion choices.

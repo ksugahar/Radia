@@ -130,6 +130,7 @@ def test_emissivity_validation(name, value):
     ("thermostatStatistic", None), ("thermostatStatistic", "mean"),
     ("thermostatLowerTemperature", 0), ("thermostatUpperTemperature", 300),
     ("thermostatInitialState", None), ("thermostatEvaluation", "other"),
+    ("thermostatEvaluation", None),
     ("volumetricHeating", None),
 ])
 def test_thermostat_validation(name, value):
@@ -153,6 +154,10 @@ def test_thermostat_validation(name, value):
         validate_laws(stage)
     _set(study, "study:kind", "transient")
     _set(source, "distributedSource:" + name, value)
+    if name == "thermostatEvaluation" and value is None:
+        _round_trip(stage)
+        validate_laws(stage)
+        return
     with pytest.raises(ValueError, match="thermostat"):
         validate_laws(stage)
 
