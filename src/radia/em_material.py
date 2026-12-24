@@ -210,21 +210,6 @@ class CurieScaledBH:
             bisect = (candidate <= lower) | (candidate >= upper)
             field = np.where(converged, field, np.where(
                 bisect, lower + (upper - lower) / 2, candidate))
-        # Where the previous 48-step interval could move the secant by
-        # more than 1e-12, retain its rounding for those entries.
-        legacy_upper = np.minimum(target / MU_0, limit)
-        coarse = legacy_upper * 2.0**-49 > 0.99e-12 * field
-        if coarse.any():
-            upper = legacy_upper[coarse]
-            lower = np.zeros_like(upper)
-            coarse_target, coarse_scale = target[coarse], scale[coarse]
-            for _ in range(48):
-                middle = lower + (upper - lower) / 2
-                predicted = MU_0 * middle + coarse_scale * (law(middle) - MU_0 * middle)
-                below = predicted < coarse_target
-                lower = np.where(below, middle, lower)
-                upper = np.where(below, upper, middle)
-            field[coarse] = lower + (upper - lower) / 2
         differential = np.full(flux.shape, 1 / MU_0)
         differential[active] = 1 / (MU_0 + scale * (derivative(field) - MU_0))
         differential[near_zero] = 1 / initial[near_zero]
