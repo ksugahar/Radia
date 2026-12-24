@@ -1413,7 +1413,8 @@ def _prepare_device_components(path, order, native, *, aca, compression=_GRAM_CO
         arguments["patch_dofs"] = _preconditioner_patches(mesh, space, periodic)
     if compression == _GRAM_COMPRESSION:
         from radia.vim._vim import build_charge_gram
-        plan_images = {} if image_terms is None else {
+        # Images change the clusters of mapped HEX hosts only; the other families keep one plan with and without them.
+        plan_images = {} if image_terms is None or family != _HEX else {
             "image_masks": image_terms["image_masks"],
             "image_signs": image_terms["image_signs"],
             "image_rot_angle": image_terms.get("image_rotations", ()),

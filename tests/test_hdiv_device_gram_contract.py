@@ -234,7 +234,7 @@ def test_scope_check_budget_is_returned_as_an_owned_checked_copy(monkeypatch):
     native = _fake_device_staging(monkeypatch, calls, lambda **a: calls.append("material-scope") or published)
     sys.modules["radia.vim._vim"]._prepare_gpu_charge_inputs = lambda *a, **k: calls.append("charge-staging") or (None, None)
     monkeypatch.setattr(hdiv_gpu, "_device_charge_tables", lambda *a: calls.append("charge-tables") or (None, None))
-    monkeypatch.setattr(hdiv_gpu, "_device_gram_arguments", lambda *a: "gram")
+    monkeypatch.setattr(hdiv_gpu, "_device_gram_arguments", lambda *a: dict(family="tet"))
     monkeypatch.setattr(hdiv_gpu, "_fe_sources", lambda mesh, fes: dict(dofs=fes.ndof))
     setup = hdiv_gpu._prepare_device_components("mesh.vol", 2, native, aca=None, compression="dense")
     assert calls == ["mesh", "evaluation-staging", "material-scope", "charge-staging", "charge-tables"], calls
@@ -524,7 +524,7 @@ def hex_staged(cell=(2, 2, 2), face=(2, 2, 0)):
 
 
 def test_hex_rules_cross_as_indexed_rows_with_bands_and_no_tet_rule():
-    inputs, charge, geometry = hex_staged()
+    inputs, charge, geometry = hex_staged((1, 1, 1), (1, 1, 0))
     arguments = hdiv_gpu._device_gram_arguments(charge, inputs, geometry, None)
     assert arguments["family"] == "hex" and arguments["far_factor"] == 1e30
     assert arguments["hex_rules"].shape == (8, 3) and arguments["hex_rules"][:, 0].tolist() == [0, 0, 1, 1, 2, 2, 3, 3]
@@ -533,6 +533,14 @@ def test_hex_rules_cross_as_indexed_rows_with_bands_and_no_tet_rule():
     ledger = hdiv_gpu._expected_device_ledger(dict(arguments, compression="dense"))
     assert ("cell_q2_nodes_m", "H2D") in ledger and ("hex_invalid_flag", "H2D") in ledger
     assert not {p for p, _ in ledger} & {"cell_vertices_m", "tet_rule", "charge_kind", "charge_map_cell_vertices_m"}
+
+
+def test_order_two_hex_uploads_the_pair_kernel_inputs_instead_of_rule_bands():
+    inputs, charge, geometry = hex_staged()
+    arguments = hdiv_gpu._device_gram_arguments(charge, inputs, geometry, None)
+    ledger = hdiv_gpu._expected_device_ledger(dict(arguments, compression="dense"))
+    assert ledger["host_nodes", "H2D"] == 2*648, ledger   # one cell and one face, 27 nodes each
+    assert not {p for p, _ in ledger} & {"cell_q2_nodes_m", "hex_invalid_flag", "tet_rule"}, ledger
 
 
 @pytest.mark.parametrize("cell,face,ok", [
