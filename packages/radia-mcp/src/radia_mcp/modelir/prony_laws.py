@@ -28,13 +28,18 @@ def relaxation_modulus(instantaneous, ratios, times, elapsed):
 
 def wlf_log_shift(c1, c2, temperature, reference):
     delta = temperature - reference
-    return -c1 * delta / (c2 + delta)
+    denominator = c2 + delta
+    if denominator <= 0:
+        raise ValueError(f"WLF temperature must exceed {reference - c2:g} K (Tref - C2)")
+    return -c1 * delta / denominator
 
 
 def wlf_two_branch_log_shift(c1, c2, c1_below, c2_below, temperature, reference):
     """Evaluate log10(aT), using the lower coefficient pair below reference."""
     if temperature < reference:
-        c1, c2 = c1_below, c2_below
+        # Both lower-branch coefficients are negative. Use the temperature
+        # drop from reference with a positive denominator for this branch.
+        return wlf_log_shift(c1_below, -c2_below, reference, temperature)
     return wlf_log_shift(c1, c2, temperature, reference)
 
 

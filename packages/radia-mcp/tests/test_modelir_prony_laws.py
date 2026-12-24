@@ -142,3 +142,10 @@ def test_lower_coefficient_on_nonmaterial_without_version():
     prim.CreateAttribute("prony:wlfC1Below", Sdf.ValueTypeNames.Double).Set(-5.)
     with pytest.raises(ValueError, match="requires MaterialAPI"):
         validate_prony_laws(stage)
+
+
+@pytest.mark.parametrize("temperature", [249, 250])
+def test_wlf_rejects_temperatures_at_or_below_the_pole(temperature):
+    """Guards: WLF evaluates only above the active temperature limit."""
+    with pytest.raises(ValueError, match="250 K"):
+        wlf_log_shift(10, 50, temperature, 300)

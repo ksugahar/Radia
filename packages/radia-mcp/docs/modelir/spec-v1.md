@@ -1394,7 +1394,8 @@ series has the same form with K0. Without that series the bulk response is
 elastic. The positive ratios are fractions of the instantaneous modulus,
 and their sum may reach one. Positive relaxation times increase strictly.
 
-Reduced time is the integral of dt/aT. WLF uses
+Reduced time is the integral of dt/aT. The single-branch WLF law requires T > Tref - C2.
+WLF uses
 log10(aT) = -C1 (T-Tr)/(C2+T-Tr). The two-branch law, wlf_two_branch,
 uses wlfC1 and wlfC2 at or above Tr and wlfC1Below and wlfC2Below below Tr.
 The reference temperature and all four finite coefficients are required.
