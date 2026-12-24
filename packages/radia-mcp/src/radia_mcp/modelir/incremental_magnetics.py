@@ -1,6 +1,5 @@
 """Incremental magnetic permeability and per-turn DC bias descriptions."""
 
-from .registration import require_schema_registration
 from bisect import bisect_right
 from itertools import pairwise
 from math import isfinite
@@ -9,6 +8,7 @@ from .laws import (
     _attribute_number, _check_rows, _fail, _prim, _require_fields, _targets, _token, _value,
 )
 from .materials import FORMULATIONS_BY_PHYSICS
+from .registration import require_schema_registration
 
 _CURVE = "magnetic:incrementalBHCurve"
 _LOOKUP = "magnetic:incrementalLookup"
@@ -66,6 +66,22 @@ def _validate_curve(stage, prim):
         _fail(table, "table:inputs/table:values", str(error))
 
 
+def _validate_coil_current(prim):
+    distribution = "coil:currentDistribution"
+    condition = "coil:cutCondition"
+    surfaces = "coil:cutSurfaces"
+    words = {prop.GetName() for prop in prim.GetAuthoredProperties()}
+    if not words.intersection((distribution, condition, surfaces)):
+        return
+    if not prim.HasAPI("CoilAPI"):
+        _fail(prim, distribution, "requires CoilAPI")
+    _token(prim, distribution, ("stationary_conduction",))
+    if condition in words:
+        cut = _token(prim, condition, ("equipotential", "constant_jump"))
+        if cut == "equipotential" and not _targets(prim, surfaces):
+            _fail(prim, surfaces, "requires all equipotential cut surface targets")
+
+
 def validate_incremental_magnetics(stage):
     require_schema_registration()
     from .usd_io import _stage_version
@@ -78,6 +94,7 @@ def validate_incremental_magnetics(stage):
                if prim.HasAPI("StudyAPI") and _value(prim, "study:kind") == "frequency"]
     for prim in prims:
         _validate_curve(stage, prim)
+        _validate_coil_current(prim)
         if _value(prim, _BIAS) is None:
             continue
         _attribute_number(prim, _BIAS)

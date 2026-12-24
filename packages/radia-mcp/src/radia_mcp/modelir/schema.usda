@@ -549,6 +549,9 @@ class "CoilAPI" (
     rel coil:positiveTerminal
     rel coil:negativeTerminal
     token coil:azimuthalSense (allowedTokens = ["positive", "negative"])
+    token coil:currentDistribution (allowedTokens = ["stationary_conduction"])
+    rel coil:cutSurfaces
+    token coil:cutCondition (allowedTokens = ["equipotential", "constant_jump"])
     rel coil:windingDirection
 }
 

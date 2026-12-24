@@ -164,6 +164,9 @@ CoilAPI.coil:phase
 CoilAPI.coil:positiveTerminal
 CoilAPI.coil:negativeTerminal
 CoilAPI.coil:azimuthalSense
+CoilAPI.coil:currentDistribution
+CoilAPI.coil:cutSurfaces
+CoilAPI.coil:cutCondition
 CoilAPI.coil:windingDirection
 DistributedSourceAPI.distributedSource:scalarSource
 DistributedSourceAPI.distributedSource:volumeChargeDensity

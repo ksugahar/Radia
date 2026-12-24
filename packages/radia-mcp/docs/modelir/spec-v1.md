@@ -1810,6 +1810,25 @@ aids and do not represent a physical support. Enabling springs is
 incompatible with rigid motion suppression, inertia relief, or free
 motion balance in the same study.
 
+### Closed solid coil current
+
+From ModelIR 1.1.0, `coil:currentDistribution = stationary_conduction`
+defines J = -grad(phi) at uniform conductivity, with div J = 0 and n dot J
+= 0 on the sides. The net current through each section along
+`coil:windingDirection` is N I. This is a continuous problem. Interpolation
+of phi is the reader's discretization choice. If the distribution is absent,
+a reader refuses to choose one for a closed solid coil.
+
+`coil:cutSurfaces` and `coil:cutCondition` require stationary conduction and
+a closed loop. Loop closure is a reader check when geometry is the only
+source of that information. With `constant_jump` the current distribution
+is independent of cut placement. With `equipotential`, the relationship
+must identify all cut surfaces. Current depends on their placement, and
+the normal current agrees across a cut in its integral only. This gives
+J a surface divergence there. A reader refuses unless it can state how
+its field equation treats that divergence. A reader refuses when the cut
+condition is absent.
+
 ## Typed USD schema
 
 Generated from `schema.usda`. Required fields are conditional on the solve profile.
@@ -2078,6 +2097,9 @@ above and reads the typed OpenBoundaryAPI block.
 | `coil:positiveTerminal` | relationship | — | Optional | — | — | USD target paths for positive Terminal |
 | `coil:negativeTerminal` | relationship | — | Optional | — | — | USD target paths for negative Terminal |
 | `coil:azimuthalSense` | token | — | Optional | — | `positive`, `negative` | Sign of azimuthal circulation in the coil frame |
+| `coil:currentDistribution` | token | — | Optional | — | `stationary_conduction` | Current distribution |
+| `coil:cutSurfaces` | relationship | — | Optional | — | — | USD target paths for cut Surfaces |
+| `coil:cutCondition` | token | — | Optional | — | `equipotential`, `constant_jump` | Cut condition |
 | `coil:windingDirection` | relationship | — | Optional | — | — | Vector identifying the winding direction |
 
 ### DistributedSourceAPI

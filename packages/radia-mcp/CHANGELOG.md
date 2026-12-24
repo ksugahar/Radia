@@ -7,6 +7,8 @@ crystallized as its own package.
 
 ## [Unreleased]
 
+- Define stationary-conduction current and cut conditions for closed solid coils.
+
 - Define structural mass, initial acceleration and static free-motion choices.
 
 - Define planar field thickness and triangular surface quadrature.

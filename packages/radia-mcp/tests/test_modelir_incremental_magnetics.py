@@ -95,3 +95,38 @@ def test_coil_bias(kind, field_list, error):
             validate_incremental_magnetics(stage)
     else:
         validate_incremental_magnetics(stage)
+
+
+@pytest.mark.parametrize("distribution, cut, surfaces, error", [
+    ("stationary_conduction", "equipotential", True, None),
+    ("stationary_conduction", "equipotential", False, "cutSurfaces"),
+    ("stationary_conduction", "constant_jump", False, None),
+    ("stationary_conduction", None, False, None),
+    ("stationary_conduction", "bad", False, "cutCondition"),
+    ("bad", None, False, "currentDistribution"),
+    (None, "constant_jump", False, "currentDistribution"),
+    (None, None, True, "currentDistribution"),
+])
+def test_closed_coil_current_usd(distribution, cut, surfaces, error):
+    """Guards: stationary-conduction words and equipotential cut targets.
+
+    Assumes: the cut geometry is interpreted by the reader.
+    """
+    from radia_mcp.modelir.incremental_magnetics import validate_incremental_magnetics
+    from test_modelir_acoustic_laws import api, record, round_trip
+
+    stage = record()
+    stage.DefinePrim("/Model/Cut")
+    values = [(name, value) for name, value in (
+        ("coil:currentDistribution", distribution), ("coil:cutCondition", cut)
+    ) if value is not None]
+    targets = [("coil:cutSurfaces", ["/Model/Cut"])] if surfaces else []
+    api(stage, "Coil", "CoilAPI", values, targets)
+    stage = round_trip(stage)
+    if error:
+        with pytest.raises(ValueError, match=error):
+            validate_incremental_magnetics(stage)
+    else:
+        validate_incremental_magnetics(stage)
+    stage.GetDefaultPrim().GetAttribute("model:irVersion").Set("1.0.0")
+    validate_incremental_magnetics(stage)
