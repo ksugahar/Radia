@@ -2249,22 +2249,6 @@ def _inspect_step_readback(path: str) -> str:
         return _dumps(_error_payload_common("step_readback", traceback.format_exc()))
 
 
-_validation.install()
-
-register_status_tool(
-    mcp,
-    server_name='build123d-mcp', tool_name='build123d_status',
-    description='build123d STEP authoring (CAD-as-code) + Cubit interop',
-    subpackage='radia_mcp.build123d',
-    related_servers=["cubit-mcp"],
-    optional_deps=["build123d"],
-)
-
-
-# ============================================================
-# Tool annotations + gate hiding + call log (shared hardening)
-# ============================================================
-
 @mcp.tool()
 def inspect_cad_mesh_folder(folder: str) -> str:
     """Check a CAD mesh folder and report shape, name, and mesh consistency."""
@@ -2316,6 +2300,22 @@ def carry_cad_mesh_names(
         return _dumps({"status": "error", "error": str(exc), "limit": _ROW_TRANSFER_LIMIT})
     return _dumps({"status": "ok", **result, "limit": _ROW_TRANSFER_LIMIT})
 
+
+_validation.install()
+
+register_status_tool(
+    mcp,
+    server_name='build123d-mcp', tool_name='build123d_status',
+    description='build123d STEP authoring (CAD-as-code) + Cubit interop',
+    subpackage='radia_mcp.build123d',
+    related_servers=["cubit-mcp"],
+    optional_deps=["build123d"],
+)
+
+
+# ============================================================
+# Tool annotations + gate hiding + call log (shared hardening)
+# ============================================================
 
 _DESTRUCTIVE_TOOLS: set[str] = set()
 _WRITING_TOOLS = {

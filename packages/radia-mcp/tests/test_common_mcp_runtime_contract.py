@@ -270,3 +270,14 @@ def test_fleet_audit_writes_portable_hdf5_report(tmp_path):
         assert handle.attrs["artifact_id"] == "fleet-fixture"
         assert "report_json" in handle
         assert bool(handle["servers/fixture"].attrs["ok"]) is True
+
+
+def test_build123d_server_tools_have_complete_runtime_contract() -> None:
+    """Guards: a tool registered after the status tool loses its title and maturity."""
+    from radia_mcp.build123d import server
+    from radia_mcp.common.mcp_contract import audit_tool_contract
+
+    contract = audit_tool_contract(server.mcp)
+    assert "inspect_cad_mesh_folder" in contract["unstructured_output_tools"] + contract["structured_output_tools"]
+    assert contract["complete"], {key: value for key, value in contract.items()
+                                  if key.startswith(("missing_", "invalid_"))}
