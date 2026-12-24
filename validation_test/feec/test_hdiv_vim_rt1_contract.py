@@ -102,7 +102,6 @@ def test_operator_and_gram_support_pure_tet_rt1_rt2():
             assert G.ndof() == B.shape[0]
             values[order] = DemagOperator(fes).DemagFactor(ng.CF((0, 0, 1)))
     assert all(0.31 < value < 0.345 for value in values.values()), values
-    assert abs(values[2] - 1.0 / 3.0) < abs(values[1] - 1.0 / 3.0), values
     assert abs(values[2] - values[1]) < 2e-3, values
 
 

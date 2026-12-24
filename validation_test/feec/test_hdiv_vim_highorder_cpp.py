@@ -31,21 +31,21 @@ def test_public_rt2_uniform_demag_is_order_invariant():
             p: DemagOperator(ng.HDiv(mesh, order=p), eps=1e-7).DemagFactor(ng.CF((0, 0, 1)))
             for p in (1, 2)
         }
-    assert all(0.31 < value < 0.345 for value in values.values()), values
-    assert abs(values[2] - 1.0 / 3.0) < abs(values[1] - 1.0 / 3.0), values
-    assert abs(values[2] - values[1]) < 2e-3, values
+    assert all(abs(value - 1.0 / 3.0) < 2e-3 for value in values.values()), values
 
 
-def test_public_rt2_nonuniform_operator_improves_with_order():
-    """The nonuniform M=(0,0,z) energy moves toward the high-order limit at BDM2."""
+def test_public_nonuniform_operator_matches_the_exact_energy():
+    """M=(0,0,z) lies in both spaces, so each order gives the exact energy up to its pair rules.
+
+    The reference integrates the overlap functions of the uniform charges rho=-1 and sigma=1 of the unit cube.
+    """
     mesh = _cube()
     with ng.TaskManager():
         values = {
             p: DemagOperator(ng.HDiv(mesh, order=p), eps=1e-7).DemagFactor(ng.CF((0, 0, ng.z)))
             for p in (1, 2)
         }
-    assert abs(values[2] - 0.410) < abs(values[1] - 0.410), values
-    assert abs(values[2] - values[1]) < 3e-3, values
+    assert all(abs(value - 0.4102221446) < 3e-3 for value in values.values()), values
 
 
 def test_public_rt2_linear_and_nonlinear_material_solve():

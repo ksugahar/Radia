@@ -120,7 +120,7 @@ def test_radsolve_multiple_irons_dispatches_coupled_hdiv_and_sums_field():
     probes = np.array([[0.0, 0.0, 0.04], [0.03, -0.01, 0.02]])
     got_b = np.asarray(radia.Field(top, "b", probes), dtype=float)
     expected_b = MU0*(
-        radia.Field(direct, "h", probes)
+        radia.Field(direct, "h", probes, algorithm="multipole")   # the algorithm of the container route
         + np.array([0.0, 0.0, H0]))
     np.testing.assert_allclose(got_b, expected_b, rtol=2.0e-13, atol=1.0e-14)
 

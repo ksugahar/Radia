@@ -42,7 +42,7 @@ def test_soft_iron_hdiv_from_vol(tmp_path):
             iron.Solve(source=src, backend=backend)
             mz = sum(m[2] for (_c, m) in iron.Magnetization()) / len(iron.Magnetization())
             # field() returns total (iron+source); check it is finite at the centre
-            bz = iron.Field("b", [[0.0, 0.0, 0.0]])[0][2]
+            bz = iron.Field("b", [[L / 2, L / 2, L / 2]])[0][2]
         radia._test_reset_registry()
         return mz, bz
 
