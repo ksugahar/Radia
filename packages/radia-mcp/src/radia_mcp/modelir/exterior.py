@@ -1,5 +1,7 @@
 """Compute and validate typed ModelIR exterior descriptions."""
 
+from .registration import require_schema_registration
+
 import re
 
 from math import hypot, isfinite
@@ -167,6 +169,7 @@ def _target(prim, path):
 
 def validate_mesh_binding(prim):
     """Validate the optional artifact identity on a geometry binding."""
+    require_schema_registration()
     asset_name, hash_name = "geometry:meshAsset", "geometry:meshSha256"
     format_name = "geometry:meshFormat"
     dataset_names = "geometry:meshElementDataset", "geometry:meshNodeDataset"
@@ -210,6 +213,7 @@ def _mesh_cell_selection(prim):
 
 def validate_mesh_cell_region(prim):
     """Validate mesh-cell membership and disjoint outer boundary sets."""
+    require_schema_registration()
     rel = _relationship(prim, "region:supports")
     paths = rel.GetForwardedTargets() if rel else []
     direct = prim.HasAPI("GeometryBindingAPI")
@@ -289,6 +293,7 @@ def _validate_generated_cylinder(prim, geometry):
 
 
 def validate_generated_cylinders(stage):
+    require_schema_registration()
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)
@@ -303,6 +308,7 @@ def validate_region_extent(prim, reference_bounds=None, *, geometry="3d", farthe
 
     Return its computed or authored geometry, or None for mesh cells or a nonautomatic extent.
     """
+    require_schema_registration()
     if _value(prim, "region:generatedShape") == "cylinder" or any(
         _authored(prim, name) for name in _CYLINDER_ENDS
     ):
@@ -409,6 +415,7 @@ def _validate_schema_token(prim, name):
 
 def validate_field_default(prim):
     """Validate the authored default boundary token or relationship."""
+    require_schema_registration()
     name = "field:defaultBoundary"
     relationship = _relationship(prim, "field:defaultBoundaryCondition")
     if _authored(prim, name):

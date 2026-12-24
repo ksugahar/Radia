@@ -1,5 +1,7 @@
 """Validation and face coefficient for the ModelIR asymptotic boundary."""
 
+from .registration import require_schema_registration
+
 from math import isfinite
 
 
@@ -40,6 +42,7 @@ def _authored(prim, name):
 
 def validate_asymptotic_boundary(prim):
     """Validate a BoundaryConditionAPI record in its composed USD stage."""
+    require_schema_registration()
     order_name = "boundary:asymptoticOrder"
     origin_name = "boundary:asymptoticOrigin"
     if _value(prim, "boundary:kind") != "asymptotic_open":

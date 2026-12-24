@@ -1,5 +1,7 @@
 """Steady rotating frames with velocities expressed in laboratory axes."""
 
+from .registration import require_schema_registration
+
 from math import hypot
 
 from .flow_laws import _FLUID, _region_materials
@@ -28,6 +30,7 @@ def frame_facet_is_tangential(first, second, normal):
 
 
 def validate_rotating_frames(stage, prims):
+    require_schema_registration()
     model, angular, origin = "frame:motionModel", "frame:angularVelocity", "frame:rotationOrigin"
     field_name, regions, parent = "frame:field", "frame:regions", "frame:parentFrame"
     occupied = set()

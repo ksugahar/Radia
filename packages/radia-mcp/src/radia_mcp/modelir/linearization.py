@@ -1,5 +1,7 @@
 """Validate eigenfrequency descriptions about a deformed stationary state."""
 
+from .registration import require_schema_registration
+
 from .laws import _fail, _prim, _targets, _token, _value
 
 
@@ -12,6 +14,7 @@ def _authored(prim):
 
 
 def validate_linearization(stage):
+    require_schema_registration()
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)

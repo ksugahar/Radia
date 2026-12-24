@@ -1,5 +1,7 @@
 """Thermal metadata and scalar reference laws for ModelIR 1.1."""
 
+from .registration import require_schema_registration
+
 from math import isfinite
 
 from .._shared.numbers import is_finite_real
@@ -149,6 +151,7 @@ def _validate_thermostat(stage, prim, studies):
 
 
 def validate_thermal_laws(stage):
+    require_schema_registration()
     from .plate_convection import validate_plate_convection
     from .usd_io import _stage_version
 

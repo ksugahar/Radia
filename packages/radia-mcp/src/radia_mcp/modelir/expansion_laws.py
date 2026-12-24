@@ -1,10 +1,13 @@
 """Temperature-dependent small-strain thermal expansion."""
+
+from .registration import require_schema_registration
 from .laws import (
     _attribute_number, _check_rows, _fail, _linear_table_value, _targets, _token, _value,
 )
 
 
 def validate_expansion_tables(stage):
+    require_schema_registration()
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)

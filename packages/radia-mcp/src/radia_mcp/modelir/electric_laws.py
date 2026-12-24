@@ -1,5 +1,7 @@
 """Hall and electrode deposit reference laws and validation."""
 
+from .registration import require_schema_registration
+
 from math import hypot, isfinite
 
 from .laws import _attribute_number, _cross, _fail, _model_space, _plane_unit_normal, _value, _vector
@@ -38,6 +40,7 @@ def plating_growth_rate(equivalent, density, efficiency, current_magnitude):
 
 
 def validate_electric_laws(stage):
+    require_schema_registration()
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)

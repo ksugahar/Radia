@@ -1,5 +1,7 @@
 """Akima B-H validation and reference interpolation."""
 
+from .registration import require_schema_registration
+
 from bisect import bisect_right
 from itertools import pairwise
 from math import isfinite
@@ -17,6 +19,7 @@ def _check_akima_rows(x_rows, y_rows):
 
 def validate_akima(prim):
     """Check the interpolation variable and authored B-H columns."""
+    require_schema_registration()
     interpolation = _value(prim, "bh:interpolation")
     variable = "bh:interpolationVariable"
     if _value(prim, variable) is not None:

@@ -1,5 +1,7 @@
 """Validation and reference interpolation for multilinear hardening."""
 
+from .registration import require_schema_registration
+
 from bisect import bisect_left, bisect_right
 from itertools import pairwise
 from math import isfinite
@@ -108,6 +110,7 @@ def uniaxial_back_stress(back_stress, start, end, direction, temperature, curves
 
 def validate_hardening_tables(stage, prim):
     """Return whether the prim uses a validated multilinear record."""
+    require_schema_registration()
     tables, temperatures, interpolation = ("plastic:hardeningTables", "plastic:hardeningTemperatures",
                                             "plastic:hardeningTemperatureInterpolation")
     targets = _targets(prim, tables)

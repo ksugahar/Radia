@@ -1,5 +1,7 @@
 """ModelIR structural load-stage descriptions and load ramps."""
 
+from .registration import require_schema_registration
+
 from itertools import pairwise
 from math import isfinite
 
@@ -107,6 +109,7 @@ def _validate_region_stages(prims, studies):
 
 def validate_stage_laws(stage):
     """Check stage schedules and their use by boundaries."""
+    require_schema_registration()
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)

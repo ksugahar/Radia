@@ -1,5 +1,7 @@
 """Position-dependent initial velocity in model axes."""
 
+from .registration import require_schema_registration
+
 from bisect import bisect_right
 from math import dist, fsum, hypot, isfinite
 
@@ -65,6 +67,7 @@ def check_potential_flow_regions(regions, *, flux_tolerance):
 
 def validate_initial_velocity_tables(stage):
     """Check version 1.1 position and velocity row pairs."""
+    require_schema_registration()
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)

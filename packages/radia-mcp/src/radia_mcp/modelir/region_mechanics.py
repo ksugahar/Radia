@@ -1,5 +1,7 @@
 """Small-strain references and structural region validation."""
 
+from .registration import require_schema_registration
+
 from math import cos, hypot, isfinite, sin
 
 from .._shared.numbers import is_finite_real
@@ -30,6 +32,7 @@ def isotropic_initial_strain_stress(strain, initial_strain, young_modulus, poiss
 
 
 def validate_initial_strain(stage):
+    require_schema_registration()
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)
@@ -77,6 +80,7 @@ def shell_director(rotation, director, load_factor):
 
 
 def validate_sheets(stage):
+    require_schema_registration()
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)

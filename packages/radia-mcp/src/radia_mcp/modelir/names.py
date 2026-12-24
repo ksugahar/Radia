@@ -1,5 +1,7 @@
 """Classify authored names before reading a ModelIR stage."""
 
+from .registration import require_schema_registration
+
 
 def _property_names(definition, instance, registry):
     if definition is None:
@@ -21,6 +23,7 @@ def scan_names(stage, *, applies_transforms=False, require_version=False):
     Pass applies_transforms=True only when the reader applies the transforms.
     require_version=True also rejects stages without a version attribute.
     """
+    require_schema_registration()
     from dataclasses import fields
 
     from pxr import Gf, Plug, Sdf, Usd, UsdGeom

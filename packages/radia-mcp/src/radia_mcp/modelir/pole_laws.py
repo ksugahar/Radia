@@ -1,4 +1,6 @@
 """Alternating cylindrical and circular-arc remanence directions."""
+
+from .registration import require_schema_registration
 from math import atan2, cos, floor, hypot, isfinite, sin, tau
 
 from .laws import (
@@ -28,6 +30,7 @@ def _pole_error(axis, count, reference, start, sign):
 
 
 def validate_pole_words(prim, law):
+    require_schema_registration()
     values = [_value(prim, name) for name in _POLE_WORDS]
     radius = _value(prim, _ARC_RADIUS)
     if radius is not None or law == "polar_arc":

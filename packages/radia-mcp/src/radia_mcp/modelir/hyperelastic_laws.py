@@ -1,5 +1,7 @@
 """Isochoric neo-Hookean material descriptions and reference responses."""
 
+from .registration import require_schema_registration
+
 import numpy as np
 
 from .laws import _STRUCTURAL, _attribute_number, _fail, _targets, _token, _value
@@ -42,6 +44,7 @@ def neo_hookean_cauchy_stress(deformation_gradient, shear_modulus, bulk_modulus)
 
 
 def validate_hyperelastic_laws(stage):
+    require_schema_registration()
     from .creep_laws import _COEFFICIENTS
     from .usd_io import _stage_version
 

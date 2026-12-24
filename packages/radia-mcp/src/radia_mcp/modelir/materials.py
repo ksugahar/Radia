@@ -183,6 +183,9 @@ def material_completeness(stage):
 
 def validate_material_inputs(stage):
     """Reject ambiguous electrical laws and malformed coordinate systems."""
+    from .registration import require_schema_registration
+
+    require_schema_registration()
     from .names import require_known_names
 
     require_known_names(stage, applies_transforms=True, applies_imported_states=True)

@@ -1,4 +1,6 @@
 """Power-law creep descriptions and constant-temperature reference rates."""
+
+from .registration import require_schema_registration
 from math import inf, isfinite
 
 from .laws import _attribute_number, _check_rows, _fail, _targets, _token, _value
@@ -43,6 +45,7 @@ def strain_hardening_rate(a0, a1, a2, stress, reference_stress, strain, referenc
 
 
 def validate_creep_laws(stage):
+    require_schema_registration()
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)

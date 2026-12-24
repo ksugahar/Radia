@@ -1,4 +1,6 @@
 """Prony relaxation and temperature shift descriptions."""
+
+from .registration import require_schema_registration
 from itertools import pairwise
 from math import exp, fsum, isfinite
 
@@ -85,6 +87,7 @@ def _validate_shift(stage, prim, values, paths, authored):
 
 
 def validate_prony_laws(stage):
+    require_schema_registration()
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)

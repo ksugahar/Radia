@@ -1,5 +1,7 @@
 """Tabulated total core-loss density and versioned record validation."""
 
+from .registration import require_schema_registration
+
 from dataclasses import dataclass
 from itertools import pairwise
 from math import exp, log
@@ -85,6 +87,7 @@ def core_loss_density(table, flux_density, frequency):
 
 
 def validate_core_loss_tables(stage):
+    require_schema_registration()
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)

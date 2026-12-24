@@ -1,5 +1,7 @@
 """Validation and closed-form reference calculations for optional ModelIR laws."""
 
+from .registration import require_schema_registration
+
 import re
 from itertools import pairwise
 from math import hypot, isfinite, pi
@@ -191,6 +193,7 @@ def _orthogonal_units(x, z):
 
 
 def validate_spatial_material_axes(stage):
+    require_schema_registration()
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)
@@ -277,6 +280,7 @@ def validate_spatial_material_axes(stage):
 
 def validate_interpolation_and_magnets(stage):
     """Validate control-point rows, side extrapolation and cylindrical magnet metadata."""
+    require_schema_registration()
     from .demagnetization import MODEL, validate_demagnetization
     from .pole_laws import validate_pole_words
     from .usd_io import _stage_version
@@ -364,6 +368,7 @@ _RIGID_RESTRAINTS = {
 
 def validate_structural(stage):
     """Validate plasticity and stationary inertia relief."""
+    require_schema_registration()
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)
@@ -453,6 +458,7 @@ def contact_transfer(primary, secondary, resistance):
 
 def validate_contact_resistance(stage):
     """Validate resistance bases, values and support pairs."""
+    require_schema_registration()
     for prim in stage.Traverse():
         for channel in ("electric", "thermal"):
             prefix = f"contact:{channel}"
@@ -568,6 +574,7 @@ def _validate_boundary_studies(stage):
 
 def validate_boundary_laws(stage):
     """Validate prescribed acoustic pressure, complex impedance and electrode kinetics."""
+    require_schema_registration()
     from .flow_laws import _boundary_supports, _defaults
 
     prims = list(stage.Traverse())
@@ -641,6 +648,7 @@ def validate_boundary_laws(stage):
 
 def validate_laws(stage):
     """Validate optional material laws and boundary descriptions in the stage."""
+    require_schema_registration()
     validate_spatial_material_axes(stage)
     validate_interpolation_and_magnets(stage)
     validate_structural(stage)

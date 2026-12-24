@@ -1,5 +1,7 @@
 """Geometric inputs to natural plate convection."""
 
+from .registration import require_schema_registration
+
 from math import atan2, degrees, hypot, isfinite
 
 from .laws import _attribute_number, _cross, _fail, _model_space, _token, _value, _vector
@@ -67,6 +69,7 @@ def natural_plate_flux(surface, ambient, factor, length):
 
 def validate_plate_convection(prim):
     """Check authored inputs for geometric plate models."""
+    require_schema_registration()
     names = (_FACTOR, _LENGTH, *_FACTORS, _LIMIT, _UP)
     authored = {name for name in names if _value(prim, name) is not None}
     if not authored:

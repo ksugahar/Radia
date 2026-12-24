@@ -1,5 +1,7 @@
 # ModelIR v1
 
+Python readers import `radia_mcp.modelir.usd_io` before opening USD. Validation requires the ModelIR applied schemas to be registered in USD.
+
 The `nonlinear_bh` route requires Picard diagnostics from a Radia release after 5.6.0.
 
 ModelIR defines the analysis problem in SI units. Use STEP for external

@@ -1,5 +1,7 @@
 """Validation and closed-form reference laws for ModelIR machine records."""
 
+from .registration import require_schema_registration
+
 from bisect import bisect_right
 from itertools import pairwise
 from math import atan2, expm1, floor, hypot, isfinite, pi, remainder
@@ -382,6 +384,7 @@ def _validate_amplitude_envelope(stage, source, studies):
 
 def validate_machine_laws(stage):
     """Check ModelIR 1.1 machine descriptions."""
+    require_schema_registration()
     from .exterior import validate_mesh_binding, validate_mesh_cell_region
     from .usd_io import _stage_version
 

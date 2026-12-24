@@ -1,4 +1,6 @@
 """Incremental magnetic permeability and per-turn DC bias descriptions."""
+
+from .registration import require_schema_registration
 from bisect import bisect_right
 from itertools import pairwise
 from math import isfinite
@@ -65,6 +67,7 @@ def _validate_curve(stage, prim):
 
 
 def validate_incremental_magnetics(stage):
+    require_schema_registration()
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)

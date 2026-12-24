@@ -1,5 +1,7 @@
 """Flow and scalar law validation and reference calculations."""
 
+from .registration import require_schema_registration
+
 from itertools import pairwise
 from math import exp, expm1, hypot, isfinite, log, pi, sqrt
 
@@ -534,6 +536,7 @@ def _validate_wall_constants(prim):
 
 def validate_flow_laws(stage):
     """Validate optional wall, potential-flow and buoyancy records."""
+    require_schema_registration()
     prims = list(stage.Traverse())
     from .usd_io import _stage_version
 
@@ -621,6 +624,7 @@ def inflow_scalar_flux(normal_velocity, scalar, inflow_value):
 
 def validate_scalar_laws(stage):
     """Validate transported scalar fields, inputs and material diffusivity."""
+    require_schema_registration()
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)

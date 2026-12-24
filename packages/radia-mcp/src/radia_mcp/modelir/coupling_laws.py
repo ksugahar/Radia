@@ -1,5 +1,7 @@
 """Versioned validation and reference calculations for field couplings."""
 
+from .registration import require_schema_registration
+
 from math import sqrt
 
 from .laws import _fail, _require_fields, _targets, _token, _value
@@ -89,6 +91,7 @@ def _validate_options(prim, quantity, source, frequency_studies):
 
 def validate_coupling_laws(stage):
     """Check the field coupling vocabulary for ModelIR 1.1 and later."""
+    require_schema_registration()
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)

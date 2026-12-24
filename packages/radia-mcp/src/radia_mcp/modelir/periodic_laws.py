@@ -1,5 +1,7 @@
 """Periodic field factors and paired boundary validation."""
 
+from .registration import require_schema_registration
+
 from .laws import _attribute_number, _boundary_study_fields, _fail, _prim, _targets, _value
 
 
@@ -9,6 +11,7 @@ def periodic_partner(factor, value, stress_or_flux):
 
 
 def validate_periodic_factors(stage):
+    require_schema_registration()
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)

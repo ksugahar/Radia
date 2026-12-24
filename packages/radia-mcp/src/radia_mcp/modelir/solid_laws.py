@@ -1,5 +1,7 @@
 """Joint loads and isotropic thermoelastic coupling in ModelIR."""
 
+from .registration import require_schema_registration
+
 from math import hypot, isfinite
 
 from .laws import _attribute_number, _fail, _prim, _require_fields, _targets, _value, _vector
@@ -70,6 +72,7 @@ def _thermoelastic(stage, coupling, studies, regions):
 
 def validate_solid_laws(stage):
     """Check version 1.1 structural joint loads and thermoelastic damping."""
+    require_schema_registration()
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)

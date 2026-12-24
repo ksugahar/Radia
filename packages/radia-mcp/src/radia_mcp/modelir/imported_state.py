@@ -1,5 +1,7 @@
 """Validation and file input for the neutral imported-state schema."""
 
+from .registration import require_schema_registration
+
 from graphlib import CycleError, TopologicalSorter
 from hashlib import sha256
 from math import isfinite
@@ -195,6 +197,7 @@ def _validate_deformed_materials(prim, regions, overrides):
 
 def validate_imported_states(stage):
     """Validate stage relationships and metadata. File and mesh checks are separate."""
+    require_schema_registration()
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)

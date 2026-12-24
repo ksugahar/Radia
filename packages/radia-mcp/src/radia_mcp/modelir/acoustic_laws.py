@@ -1,5 +1,7 @@
 """Incident acoustic waves and dispersive material descriptions."""
 
+from .registration import require_schema_registration
+
 from cmath import exp
 from itertools import pairwise
 from math import hypot, isfinite, pi
@@ -95,6 +97,7 @@ def _complex_table(stage, material, name, unit):
 
 def validate_acoustic_laws(stage):
     """Check version 1.1 incident waves and complex fluid properties."""
+    require_schema_registration()
     from .usd_io import _stage_version
 
     version = _stage_version(stage, optional=True)

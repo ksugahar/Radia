@@ -1,5 +1,7 @@
 """Irreversible demagnetization with a minimum-field history variable."""
 
+from .registration import require_schema_registration
+
 from bisect import bisect_left
 from itertools import pairwise
 from math import hypot, isfinite, pi
@@ -26,6 +28,7 @@ def _check_demagnetization_rows(strengths, densities):
 
 def validate_demagnetization(stage, magnet):
     """Check the optional law and return whether it supplies remanence."""
+    require_schema_registration()
     relation = magnet.GetRelationship(CURVE)
     authored_curve = bool(relation and relation.HasAuthoredTargets())
     if _value(magnet, MODEL) is None:
