@@ -141,7 +141,7 @@ Flow2 Type II is retired. This section records the previous build and test route
   CMake toolchain file, and record both compiler versions.
 - Build the CPU wheel with `build_linux.py --profile t2-gb200 --jobs 2`
   and install the exact resulting wheel before compiling the companion.
-  Install the CUDA dependencies pinned in `packages/radia-gpu/pyproject.toml`.
+  Install the CUDA runtime versions pinned by the Windows `gpu` extra in the root `pyproject.toml` for the development environment.
 - Use `packages/radia-gpu/build_python_gpu.py --architectures 100`, then verify
   and stage the GPU payload with `tools/python_gpu_payload.py` into the
   companion build directory before building its wheel.

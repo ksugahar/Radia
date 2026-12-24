@@ -5,27 +5,26 @@ description: Prepare, verify, and hand off CPU and Python GPU release artifacts 
 
 # Radia release
 
-Qualify the Windows and manylinux x86_64 CPU wheels from one main SHA.
-Release when changes accumulate. The CPU wheels exclude CUDA. Release
-radia-simulink (CPU) after radia; it does not wait for radia-gpu. Release
-radia-gpu after radia with passing CPU/GPU agreement on the build host's
-workstation GPU at its own SHA (Wisteria-A results can provide additional evidence after access approval). GPU builds use the published CPU extension interface.
-Release any prerequisite CPU changes through Radia first and use the CPU
-implementation as the GPU agreement reference.
+Qualify the Windows and manylinux x86_64 wheels from one main SHA.
+Starting with 5.8.0 the Windows wheel bundles CUDA modules, and `radia[gpu]`
+adds the pinned NVIDIA runtime. The manylinux wheel remains CPU-only.
+Require CPU/GPU agreement on the exact Windows wheel on sm_75. Newer GPUs
+compile the bundled PTX on first use, which can take many minutes for HDiv-MMM.
+Release radia-simulink (CPU) after radia.
 
 | Order | Role | Work and evidence |
 | --- | --- | --- |
 | 1 | CPU build host | Develop and debug the CPU implementation. Run the shared precheck and the affected CPU checks. Hand off the checked source for the hosted builds. |
-| 2 | Hosted Windows CI | Build the Windows CPU wheel from the frozen source (`windows-2022`, MSVC 14.44 checked) and run its suite and the adopted validation cases on that exact wheel. |
+| 2 | Hosted Windows CI | Build and assemble the Windows wheel with CUDA modules from the frozen source (`windows-2022`, MSVC 14.44 checked) and run its suite and the adopted validation cases on that exact wheel. |
 | 2 | Hosted Linux CI | Build the manylinux x86_64 CPU wheel and run its suite and every adopted validation case on the installed wheel. |
 | 3 | Release owner's check | Verify that every receipt and both wheels to publish belong to the frozen SHA (recomputed hashes). |
 | 4 | Assigned release owner | Verify the evidence against the publication scope. Publish and distribute the accepted artifacts under each package's release workflow. |
 
 Resolve the machine mapping privately. The build host prepares CPU candidates,
-runs CUDA compile checks and the CPU/GPU agreement that qualifies radia-gpu on
+runs CUDA compile checks and the CPU/GPU agreement that qualifies the exact Windows wheel on
 its workstation GPU. Deployment runtimes take verified wheels only.
 The release requires both hosted CPU receipts for the frozen SHA.
-radia-gpu release notes may show workstation-GPU timings of GPU variants against
+Radia release notes may show workstation-GPU timings of GPU variants against
 each other, with hardware and conditions recorded; never against the CPU.
 
 ## Acceptance and handoff

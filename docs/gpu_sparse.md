@@ -2,7 +2,7 @@
 
 `radia.gpu` provides explicit CPU/GPU selection for real SPD systems. Importing
 the module does not import CUDA libraries. Optional GPU modules are built
-separately with CUDA 12.8 and use the exact pip runtime versions in Radia's
+with CUDA 12.8 and bundled in the Windows wheel starting with 5.8.0. They use the exact pip runtime versions in Radia's
 `gpu` dependency extra. A CPU or GPU binary from a different source revision
 is rejected. CUDA failures propagate; a GPU request never selects a CPU solve.
 
@@ -18,7 +18,7 @@ NGSolve owns matrix assembly, orientation, numbering and the caller's normal
 TaskManager policy. Given an assembled real matrix `a` and NGSolve vector `b`:
 
 ```python
-from radia_gpu.gpu import SolveSymmetricPositiveDefinite
+from radia._gpu.gpu import SolveSymmetricPositiveDefinite
 
 x, info = SolveSymmetricPositiveDefinite(a, b, backend="gpu", tolerance=1e-12, max_iterations=1000)
 ```
@@ -33,20 +33,16 @@ an incorrect solution to the full operator.
 route. It does not load a CUDA module. This is a separate requested operation,
 not a fallback or an accuracy test that GPU users must run before solving.
 
-## Existing AMGPreconditioner and AMS hierarchies
+## Existing AMGPreconditioner hierarchies
 
 Construct a real CPU hierarchy through the existing Radia/NGSolve setup workflow
 first. The GPU adapter consumes an owned algebraic snapshot; it does not create
 a finite-element space, replace a physical formulation or take over TaskManager.
 
 ```python
-from radia_gpu.gpu import AMG, AMS
+from radia._gpu.gpu import AMG
 
 with AMG(amg_hierarchy, backend="gpu") as solver:
-    x, info = solver.Solve(rhs_array, tolerance=1e-12, max_iterations=1000)
-
-with AMS(ams_hierarchy, backend="gpu") as solver:
-    applied, metadata = solver.Apply(rhs_array)
     x, info = solver.Solve(rhs_array, tolerance=1e-12, max_iterations=1000)
 ```
 
@@ -58,13 +54,11 @@ finite float64 values and exact int32 indices; no precision conversion is
 performed by the native snapshot parser.
 
 The AMG adapter preserves the existing AMGPreconditioner smoothing counts, transfers
-and coarse action. The AMS adapter supports existing real FP64 cycles 1 and 7,
-including their existing auxiliary AMG hierarchies. Mixed-precision and complex
-AMS are unsupported. Constrained RHS entries must be zero for a solve. Matrix
+and coarse action. Matrix
 and hierarchy snapshots are frozen: passing a different operator to
 `SolveSymmetricPositiveDefinite(..., preconditioner=solver)` is rejected. An update needs a new owner.
 
-Both adapters own their uploaded hierarchy until `close` or context exit.
+The AMG adapter owns its uploaded hierarchy until `close` or context exit.
 `close` is idempotent; operations after close fail. Native operations serialize
 against close without holding the Python GIL. A context belongs to the CUDA
 device selected at construction and refuses execution after a device change.

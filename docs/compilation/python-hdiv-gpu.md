@@ -1,6 +1,6 @@
 # Experimental Python HDiv-MMM CUDA build preparation
 
-`radia_gpu.hdiv_gpu.PreparedHDivNonlinear` owns the Python GPU workflow. The shared
+`radia._gpu.hdiv_gpu.PreparedHDivNonlinear` owns the Python GPU workflow. The shared
 numerical sources live once in `packages/radia-gpu/native/hdiv`. The plain
 `radia_hdiv_device` MEX links the nvcc object compiled for `_hdiv_cuda` at the
 same commit, without mexcuda; `packages/radia-simulink/tools/build_hdiv_mex.py`

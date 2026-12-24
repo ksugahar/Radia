@@ -6,10 +6,6 @@
       "owner": "radia",
       "target": "github-hosted"
     },
-    "gpu-hosted-build-trial.yml:build": {
-      "owner": "radia-gpu",
-      "target": "github-hosted"
-    },
     "gpu-agreement.yml:agreement": {
       "owner": "radia-gpu",
       "target": "gpu-agreement"
