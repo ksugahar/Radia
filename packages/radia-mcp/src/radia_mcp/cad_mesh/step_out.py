@@ -16,9 +16,12 @@ def _coded(name):
 
 def write_step(shape, bodies, path, label="model"):
     """shape: a read STEP; bodies {name: body}.  The file is read back, and takes its place only if every name is still there."""
-    b = optional("build123d")
     need(bodies, "no body has a name")
     parts, names = [], [*bodies, label]
+    usable(label, "label")
+    normalized = [n.replace("/", "_") for n in names if isinstance(n, str)]
+    need(len(set(normalized)) == len(normalized), "STEP names collide after replacing '/' with '_'")
+    b = optional("build123d")
     mark = [f"NAME{k}OF{len(names)}" for k in range(len(names))]  # written first: the writer wraps lines inside long names
     for n, i, q in zip(bodies, bodies.values(), mark):
         usable(n, "bodies")
@@ -26,7 +29,6 @@ def write_step(shape, bodies, path, label="model"):
         p = copy.deepcopy(shape.native[i])  # equal parts share one shape in STEP, and would share one name
         p.label = q
         parts.append(p)
-    usable(label, "label")
     folder, file = os.path.split(os.path.abspath(path))
     need(os.path.isdir(folder), f"{path}: no such folder")
     draft = os.path.join(folder, f"{file}.new-{uuid.uuid4().hex[:12]}.step")
@@ -40,9 +42,11 @@ def write_step(shape, bodies, path, label="model"):
             f.write(text)
         back = b.import_step(draft)
         read = lambda n: n.replace("/", "_")  # so does build123d when it reads
-        have = [(read(q.label), q.volume) for q in back.children]
-        lost = [n for n, p in zip(bodies, parts) if not any(h == read(n) and abs(v / p.volume - 1) < 1e-6 for h, v in have)]
-        need(not lost and len(have) == len(parts) and read(back.label) == read(label), f"STEP did not take the names {lost or [label]}")
+        have = {read(q.label): q.volume for q in back.children}
+        lost = [n for n, p in zip(bodies, parts)
+                if read(n) not in have or abs(have.pop(read(n)) / p.volume - 1) >= 1e-6]
+        need(not lost and not have and len(back.children) == len(parts) and read(back.label) == read(label),
+             f"STEP did not take the names {lost or [label]}")
         _rename(draft, path)
     except OSError as e:
         raise ModelError(f"{path} cannot be written, perhaps it is open in another program ({e})") from e

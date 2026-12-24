@@ -316,3 +316,9 @@ def test_usd_names_and_densities(tmp_path, step):
         else:
             with pytest.raises(cm.ModelError, match="USD"):
                 cm.write_usd(s, {n: 0}, {}, str(tmp_path / "k.usda"))
+
+
+def test_step_rejects_colliding_reader_names(tmp_path):
+    with pytest.raises(cm.ModelError, match="collide"):
+        cm.write_step(None, {"a/b": 0, "a_b": 1}, tmp_path / "out.step")
+    assert not list(tmp_path.iterdir())
