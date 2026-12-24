@@ -1,4 +1,4 @@
-"""Focused checks for the revolved induction-heating discretization."""
+"""Focused checks for the volume FEM-BEM induction-heating discretization."""
 
 from types import SimpleNamespace
 
@@ -10,7 +10,7 @@ from scipy.sparse import csr_matrix
 ng = pytest.importorskip("ngsolve")
 
 from radia.ih_fembem import (
-    RevolveLayeredMesh, VolumeFEMBEMSource, _HarmonicFactor, _RevolvedBoundary,
+    ClosedSurfaceComponents, RevolveLayeredMesh, VolumeFEMBEMSource, _HarmonicFactor, _RevolvedBoundary,
     _PeriodCurl, _RotationInverse, _check_revolved_boundary, _csr, _rotation_blocks, _rotation_orbits,
 )
 
@@ -222,3 +222,70 @@ def test_period_curl_matches_direct_assembly(order, planes):
         epsilon = 1e-5
         numerical = (residual(x + epsilon * y) - residual(x - epsilon * y)) / (2 * epsilon)
         np.testing.assert_allclose(operator.Tangent(y, tangent), numerical, rtol=1e-7, atol=1e-7)
+
+
+def _mesh_with_holes(holes, detached=False):
+    from netgen.occ import Box, Cylinder, Glue, OCCGeometry, Pnt, Z
+
+    body = Box(Pnt(-1., -.8, -.35), Pnt(1., .8, .35))
+    body.faces.name = "exterior"
+    for x in holes:
+        bore = Cylinder(Pnt(x, 0., -.35), Z, r=.18, h=.7)
+        bore.faces.name = "bore"
+        body -= bore
+    if detached:
+        unit = Box(Pnt(1.3, -.3, -.2), Pnt(1.8, .3, .2))
+        body = Glue([body, unit])
+    ng.SetNumThreads(2)
+    with ng.TaskManager():
+        return ng.Mesh(OCCGeometry(body).GenerateMesh(maxh=.45))
+
+
+@pytest.mark.parametrize(("holes", "detached", "genera"), [
+    ([], False, [0]), ([0.], False, [1]), ([-.5, .5], False, [2]), ([0.], True, [0, 1]),
+])
+def test_surface_genera(holes, detached, genera):
+    mesh = _mesh_with_holes(holes, detached)
+    assert sorted(genus for genus, _ in ClosedSurfaceComponents(mesh)) == genera
+
+
+@pytest.mark.parametrize(("holes", "loops"), [([0.], ()), ([], ((None, None),))])
+def test_requires_one_loop_per_handle(holes, loops):
+    mesh = _mesh_with_holes(holes)
+    field = ng.CF((0, 0, 0))
+    with pytest.raises(ValueError, match="requires .* auxiliary loop pairs"):
+        VolumeFEMBEMSource(mesh, None, 1., field, field, loops=loops)
+
+
+def test_general_closed_source_rotates_with_complex_drive():
+    class LinearMaterial:
+        def Conductivity(self, temperature):
+            return 5e6
+
+        def Reluctivity(self, temperature, amplitude):
+            value = np.full_like(amplitude, 1 / (2 * 4e-7 * np.pi))
+            return value, value
+
+    from netgen.occ import OCCGeometry, Pnt, Sphere
+
+    ng.SetNumThreads(2)
+    with ng.TaskManager():
+        mesh = ng.Mesh(OCCGeometry(Sphere(Pnt(0, 0, 0), .02)).GenerateMesh(maxh=.02))
+        mesh.Curve(3)
+        h = ng.CF((0., 0., 100.))
+        a = 2e-7 * np.pi * 100 * ng.CF((-ng.y, ng.x, 0.))
+        source = VolumeFEMBEMSource(mesh, LinearMaterial(), 60., h, a, order=1)
+        source.Update(293.)
+        initial = source.gf.vec.FV().NumPy().copy().reshape(2, -1)
+        power = source.power
+        phase = np.exp(.7j)
+        source.UpdateDrive(phase * h, phase * a)
+        source.Update(293.)
+        rotated = source.gf.vec.FV().NumPy().reshape(2, -1)
+
+    assert power > 0
+    assert source.power == pytest.approx(power, rel=1e-6, abs=0)
+    assert source.update_work["relative_residuals"][-1] <= 1e-6
+    field = initial[0] + 1j * initial[1]
+    difference = rotated[0] + 1j * rotated[1] - phase * field
+    assert np.linalg.norm(difference) <= 1e-6 * np.linalg.norm(field)

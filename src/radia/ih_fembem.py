@@ -1,9 +1,10 @@
 """Volume FEM-BEM geometry for induction-heated workpieces."""
 
-from collections import Counter
+from collections import Counter, defaultdict
 from operator import index
 
 import ngsolve as ng
+
 import numpy as np
 from netgen.meshing import Element2D, Element3D, FaceDescriptor, Mesh, MeshPoint, Pnt
 from scipy.spatial import Delaunay
@@ -694,20 +695,264 @@ class _RotationInverse:
 
 
 
-class VolumeFEMBEMSource:
-    """Induction heat source for a layered, revolved conducting workpiece.
+def ClosedSurfaceComponents(mesh):
+    """Return each closed boundary's genus and vertex IDs."""
+    volume_faces = defaultdict(int)
+    for element in mesh.Elements(ng.VOL):
+        for face in element.faces:
+            volume_faces[face.nr] += 1
+    if not volume_faces or max(volume_faces.values()) > 2:
+        raise ValueError("Workpiece volume has missing or non-manifold faces")
+    exterior = {index for index, count in volume_faces.items() if count == 1}
+    boundary = list(mesh.Elements(ng.BND))
+    covered = [face.nr for element in boundary for face in element.faces]
+    if len(covered) != len(exterior) or set(covered) != exterior:
+        raise ValueError("Workpiece boundary must cover each exterior face once")
+    faces = [tuple(vertex.nr for vertex in element.vertices) for element in boundary]
+    if not faces:
+        raise ValueError("Workpiece has no boundary faces")
+    edge_faces = defaultdict(list)
+    vertex_faces = defaultdict(set)
+    for index, face in enumerate(faces):
+        if len(face) < 3 or len(set(face)) != len(face):
+            raise ValueError("Degenerate workpiece boundary face")
+        for start, end in zip(face, face[1:] + face[:1]):
+            edge_faces[tuple(sorted((start, end)))].append((index, start < end))
+            vertex_faces[start].add(index)
 
-    The mesh must retain the element order from RevolveLayeredMesh. Incident
-    and auxiliary-loop fields are supplied as NGSolve coefficient functions.
+    neighbors = [[] for _ in faces]
+    vertex_neighbors = defaultdict(lambda: defaultdict(set))
+    face_edges = [[] for _ in faces]
+    for edge, adjacent in edge_faces.items():
+        if len(adjacent) != 2:
+            raise ValueError("Workpiece surface is open or has a non-manifold edge")
+        (a, forward_a), (b, forward_b) = adjacent
+        flip = forward_a == forward_b
+        neighbors[a].append((b, flip))
+        neighbors[b].append((a, flip))
+        face_edges[a].append(edge)
+        face_edges[b].append(edge)
+        for vertex in edge:
+            vertex_neighbors[vertex][a].add(b)
+            vertex_neighbors[vertex][b].add(a)
+
+    for vertex, incident in vertex_faces.items():
+        seen = set()
+        frontier = [next(iter(incident))]
+        while frontier:
+            face = frontier.pop()
+            if face in seen:
+                continue
+            seen.add(face)
+            frontier.extend(vertex_neighbors[vertex][face] - seen)
+        if seen != incident:
+            raise ValueError("Workpiece surface has a non-manifold vertex")
+
+    orientations = {}
+    components = []
+    for root in range(len(faces)):
+        if root in orientations:
+            continue
+        orientations[root] = False
+        frontier = [root]
+        vertex_ids, edges = set(), set()
+        count = 0
+        while frontier:
+            face = frontier.pop()
+            count += 1
+            vertex_ids.update(faces[face])
+            edges.update(face_edges[face])
+            for neighbor, flip in neighbors[face]:
+                orientation = orientations[face] ^ flip
+                if neighbor not in orientations:
+                    orientations[neighbor] = orientation
+                    frontier.append(neighbor)
+                elif orientations[neighbor] != orientation:
+                    raise ValueError("Workpiece surface is non-orientable")
+        twice_genus = 2 - len(vertex_ids) + len(edges) - count
+        if twice_genus < 0 or twice_genus % 2:
+            raise ValueError("Invalid Euler characteristic for a closed workpiece surface")
+        components.append((twice_genus // 2, frozenset(vertex_ids)))
+    return components
+
+class _ClosedBoundary:
+    """Dense boundary map and loop correction for a general closed workpiece."""
+
+    def __init__(self, mesh, order, loops, *, dense_bytes_limit):
+        from scipy.linalg import cho_factor, cho_solve
+        from scipy.sparse import csr_matrix
+        from ngsolve.bem import LaplaceDL, LaplaceSL
+
+        components = ClosedSurfaceComponents(mesh)
+        genus = sum(count for count, _ in components)
+        if len(loops) != genus:
+            raise ValueError(f"Workpiece requires {genus} auxiliary loop pairs, got {len(loops)}")
+        self.mesh = mesh
+        self.volume = volume = ng.HCurl(mesh, order=order)
+        surface = mesh.Boundaries(".*")
+        self.flux = flux = ng.Compress(ng.SurfaceL2(
+            mesh, order=order - 1, dual_mapping=True, definedon=surface))
+        potential = ng.Compress(ng.H1(mesh, order=order, definedon=surface))
+        estimated_bytes = 64 * (flux.ndof + potential.ndof)**2
+        if estimated_bytes > dense_bytes_limit:
+            raise ValueError(
+                f"Dense workpiece boundary estimate {estimated_bytes:,} bytes exceeds "
+                f"the limit {dense_bytes_limit:,} for {flux.ndof:,} flux DOFs "
+                f"and {potential.ndof:,} potential DOFs")
+
+        u, _ = volume.TnT()
+        l, w = flux.TnT()
+        f, g = potential.TnT()
+        normal = ng.specialcf.normal(3)
+        boundary_rule = ng.ds(bonus_intorder=2)
+        mass_rule = ng.ds(bonus_intorder=4)
+
+        def mixed(trial, test, integrand):
+            form = ng.BilinearForm(trialspace=trial, testspace=test)
+            form += integrand
+            return _csr(form.Assemble().mat)
+
+        mass = _csr(ng.BilinearForm(l.Trace() * w.Trace() * mass_rule).Assemble().mat)
+        rows, columns, values = [], [], []
+        for element in flux.Elements(ng.BND):
+            dofs = np.asarray(element.dofs)
+            inverse = cho_solve(cho_factor(mass[dofs][:, dofs].toarray()), np.eye(len(dofs)))
+            rows.extend(np.repeat(dofs, len(dofs)))
+            columns.extend(np.tile(dofs, len(dofs)))
+            values.extend(inverse.ravel())
+        self.inverse_flux_mass = csr_matrix((values, (rows, columns)), shape=mass.shape)
+        self.trace = (self.inverse_flux_mass @ mixed(
+            volume, flux, ng.curl(u).Trace() * normal * w.Trace() * mass_rule)).tocsr()
+        self.trace.eliminate_zeros()
+
+        def surface_curl(value):
+            return ng.Cross(ng.grad(value).Trace(), normal)
+
+        single = _csr((LaplaceSL(l * boundary_rule, use_fmm=False) * w * boundary_rule).mat)
+        double = _csr((LaplaceDL(f * boundary_rule, use_fmm=False) * w * boundary_rule).mat)
+        hyper = _csr((LaplaceSL(surface_curl(f) * boundary_rule, use_fmm=False)
+                      * surface_curl(g) * boundary_rule).mat).toarray()
+        coupling = (double + 0.5 * mixed(potential, flux, f.Trace() * w.Trace() * mass_rule)).toarray()
+
+        indicator_space = ng.H1(mesh, order=1)
+        for _, vertices in components:
+            indicator = ng.GridFunction(indicator_space)
+            for vertex in vertices:
+                dof, = indicator_space.GetDofNrs(ng.NodeId(ng.VERTEX, vertex))
+                indicator.vec[dof] = 1
+            gauge = np.asarray(ng.LinearForm(indicator * g.Trace() * ng.ds()).Assemble().vec)
+            hyper += np.outer(gauge, gauge) / gauge.sum()
+        hyper = (hyper + hyper.T) / 2
+        air = single.toarray() + coupling @ cho_solve(cho_factor(hyper), coupling.T)
+        self.air = (air + air.T) / 2
+        self._SetLoops(loops)
+
+    def Apply(self, flux):
+        return self.air @ flux
+
+    def _SetLoops(self, loops):
+        from scipy.linalg import cholesky, solve_triangular
+
+        if any(h.is_complex or a.is_complex for h, a in loops):
+            raise ValueError("Auxiliary loop fields must be real")
+        self.loop_h = [h for h, _ in loops]
+        self.loop_flux = [self.NormalFlux(h) for h in self.loop_h]
+        self.loop_columns = np.empty((self.volume.ndof, len(loops)))
+        if not loops:
+            self.loop_factor = np.empty((0, 0))
+            return
+
+        loop_incident = [self.IncidentLoad(h, flux) for h, flux in zip(self.loop_h, self.loop_flux)]
+        self.loop_columns[:] = np.column_stack(loop_incident)
+        gram = np.array([[self.FluxLinkage(a / (4e-7 * np.pi), h, flux_a, flux_h)
+                          for h, flux_h in zip(self.loop_h, self.loop_flux)]
+                         for (_, a), flux_a in zip(loops, self.loop_flux)])
+        if not np.isfinite(gram).all():
+            raise ValueError("Auxiliary loop Gram matrix must be finite")
+        scale = abs(gram).max()
+        if abs(gram - gram.T).max() > 1e-9 * scale:
+            raise ValueError("Auxiliary loop Gram matrix is not symmetric")
+        gram = (gram + gram.T) / 2
+        if np.linalg.eigvalsh(gram)[0] <= 1e-10 * scale:
+            raise ValueError("Auxiliary loops do not form an independent positive basis")
+        self.loop_factor = cholesky(gram, lower=True)
+        self.loop_columns = solve_triangular(self.loop_factor, self.loop_columns.T, lower=True).T
+
+    def _LinearLoad(self, space, coefficient):
+        def assemble(part):
+            form = ng.LinearForm(space)
+            form += ng.SymbolicLFI(part, ng.BND, bonus_intorder=6, simd_evaluate=False)
+            return form.Assemble().vec.FV().NumPy().copy()
+
+        result = assemble(coefficient.real)
+        return result + 1j * assemble(coefficient.imag) if coefficient.is_complex else result
+
+    def NormalFlux(self, h):
+        w = self.flux.TestFunction().Trace()
+        normal = ng.specialcf.normal(3)
+        return self.inverse_flux_mass @ self._LinearLoad(self.flux, (h * normal) * w)
+
+    def IncidentLoad(self, h, flux):
+        normal = ng.specialcf.normal(3)
+        v = self.volume.TestFunction().Trace()
+        return (self._LinearLoad(self.volume, -ng.Cross(normal, h) * v)
+                + self.trace.T @ self.Apply(flux))
+
+    def FluxLinkage(self, a, loop_h, flux, loop_flux):
+        normal = ng.specialcf.normal(3)
+        integrand = -ng.Cross(a, loop_h) * normal
+        return ng.Integrate(integrand * ng.ds(bonus_intorder=6), self.mesh) - loop_flux @ self.Apply(flux)
+
+    def Drive(self, h, a):
+        from scipy.linalg import solve_triangular
+
+        flux = self.NormalFlux(h)
+        incident = self.IncidentLoad(h, flux)
+        if not self.loop_h:
+            return incident
+        links = np.array([self.FluxLinkage(a / (4e-7 * np.pi), loop_h, flux, loop_flux)
+                          for loop_h, loop_flux in zip(self.loop_h, self.loop_flux)])
+        return incident - self.loop_columns @ solve_triangular(self.loop_factor, links, lower=True)
+
+class _ClosedVolumeInverse:
+    """Volume-only sparse Cholesky preconditioner for the general boundary route."""
+
+    def __init__(self, volume, rule, rules, conductivity, omega, reluctivity):
+        space = ng.HCurl(volume.mesh, order=volume.globalorder, complex=True)
+        u, v = space.TnT()
+        nu = ng.GridFunction(rule)
+        nu.vec.FV().NumPy()[:] = reluctivity
+        expression = nu * ng.curl(u) * ng.curl(v) + 1j * omega * conductivity * u * v
+        form = ng.BilinearForm(space, symmetric=True)
+        integrator = ng.SymbolicBFI(expression, simd_evaluate=False)
+        for kind, quadrature in rules.items():
+            integrator.SetIntegrationRule(kind, quadrature)
+        form += integrator
+        self.factor = form.Assemble().mat.Inverse(space.FreeDofs(), inverse="sparsecholesky")
+        self.source = self.factor.CreateColVector()
+        self.result = self.factor.CreateRowVector()
+
+    def __call__(self, rhs):
+        self.source.FV().NumPy()[:] = rhs
+        self.result.data = self.factor * self.source
+        return self.result.FV().NumPy().copy()
+
+
+class VolumeFEMBEMSource:
+    """Induction heat source for a closed conducting workpiece.
+
+    Supply auxiliary (H, A) pairs for the handles of a general closed mesh.
+    For a mesh from RevolveLayeredMesh, supply its plane count and loop fields.
+    All drive and auxiliary fields are NGSolve coefficient functions in SI.
     The temperature-dependent material supplies Conductivity and Reluctivity.
     """
 
     def __init__(self, mesh, material, frequency, impressed_h, impressed_a, *,
-                 loop_h, loop_a, planes, order=2, dense_bytes_limit=2**30,
+                 loop_h=None, loop_a=None, planes=None, loops=(), order=2, dense_bytes_limit=2**30,
                  nonlinear_tolerance=1e-3):
         if not np.isfinite(frequency) or frequency <= 0:
             raise ValueError("Frequency must be positive and finite")
-        if planes < 6 or planes % 2 or order < 1:
+        if order < 1 or (planes is not None and (planes < 6 or planes % 2)):
             raise ValueError("Invalid rotation plane count or finite element order")
         if not 0 < nonlinear_tolerance < 1:
             raise ValueError("Nonlinear tolerance must be between zero and one")
@@ -716,18 +961,34 @@ class VolumeFEMBEMSource:
         self.frequency = frequency
         self.order = order
         self.nonlinear_tolerance = nonlinear_tolerance
-        self.boundary = _RevolvedBoundary(mesh, order, planes, dense_bytes_limit=dense_bytes_limit)
+        if planes is None:
+            if loop_h is not None or loop_a is not None:
+                raise ValueError("Supply general workpiece loop fields with loops")
+            self.boundary = _ClosedBoundary(mesh, order, tuple(loops), dense_bytes_limit=dense_bytes_limit)
+        else:
+            if loops or loop_h is None or loop_a is None:
+                raise ValueError("A revolved workpiece requires one auxiliary loop pair")
+            self.boundary = _RevolvedBoundary(mesh, order, planes, dense_bytes_limit=dense_bytes_limit)
         self.UpdateDrive(impressed_h, impressed_a, loop_h=loop_h, loop_a=loop_a)
         self.gf = None
         self.loss = None
         self.power = None
         self.update_work = None
 
-    def UpdateDrive(self, impressed_h, impressed_a, *, loop_h, loop_a):
+    def UpdateDrive(self, impressed_h, impressed_a, *, loop_h=None, loop_a=None):
         self.gf = self.loss = self.power = self.update_work = None
         self._rhs = self._loop = None
-        self._rhs, self._loop = _drive_vector(
-            self.boundary, impressed_h, impressed_a, loop_h, loop_a)
+        if isinstance(self.boundary, _ClosedBoundary):
+            if loop_h is not None or loop_a is not None:
+                raise ValueError("General workpiece loop fields belong to the boundary")
+            self._rhs = self.boundary.Drive(impressed_h, impressed_a)
+            self._loop = self.boundary.loop_columns / np.sqrt(4e-7 * np.pi)
+        else:
+            if loop_h is None or loop_a is None:
+                raise ValueError("A revolved workpiece requires one auxiliary loop pair")
+            self._rhs, self._loop = _drive_vector(
+                self.boundary, impressed_h, impressed_a, loop_h, loop_a,
+            )
         if not np.isfinite(self._rhs).all() or not np.isfinite(self._loop).all():
             self._rhs = self._loop = None
             raise ValueError("Workpiece drive must be finite")
@@ -740,6 +1001,9 @@ class VolumeFEMBEMSource:
         from concurrent.futures import ThreadPoolExecutor
         from threadpoolctl import threadpool_limits
 
+        if isinstance(self.boundary, _ClosedBoundary):
+            self._SolveUpdate(temperature, initial_relative_permeability, map)
+            return
         workers = max(1, min(ng.GetNumThreads(), len(self.boundary.volume_orbits)))
         if workers > 1:
             with threadpool_limits(limits=1, user_api="blas"), ThreadPoolExecutor(workers) as pool:
@@ -752,6 +1016,7 @@ class VolumeFEMBEMSource:
 
         mesh, boundary = self.mesh, self.boundary
         volume = boundary.volume
+        general = isinstance(boundary, _ClosedBoundary)
         size = volume.ndof
         omega = 2 * np.pi * self.frequency
         mu0 = 4e-7 * np.pi
@@ -762,7 +1027,8 @@ class VolumeFEMBEMSource:
         if not hasattr(boundary, "period_curl"):
             rule = ng.comp.IntegrationRuleSpace(mesh, order=2 * self.order)
             rules = rule.GetIntegrationRules()
-            boundary.period_curl = _PeriodCurl(volume, rule, rules, boundary.volume_orbits)
+            orbits = np.arange(size)[None, :] if general else boundary.volume_orbits
+            boundary.period_curl = _PeriodCurl(volume, rule, rules, orbits)
             boundary.material_rule = rule, rules
         curl = boundary.period_curl
         rule, rules = boundary.material_rule
@@ -782,7 +1048,7 @@ class VolumeFEMBEMSource:
         mass_form += mass_integrator
         mass = _csr(mass_form.Assemble().mat)
         mass.eliminate_zeros()
-        mass_blocks = curl.AverageMassBlocks(mass)
+        mass_blocks = None if general else curl.AverageMassBlocks(mass)
         del mass_form
         periods, points = curl.periods, curl.points
 
@@ -795,7 +1061,11 @@ class VolumeFEMBEMSource:
         def air(y):
             trace = boundary.trace
             z = combined(y)
-            return split(trace.T @ boundary.Apply(trace @ z) / mu0 + self._loop * (self._loop @ z))
+            if general:
+                correction = self._loop @ (self._loop.T @ z)
+            else:
+                correction = self._loop * (self._loop @ z)
+            return split(trace.T @ boundary.Apply(trace @ z) / mu0 + correction)
 
         rhs = split(self._rhs)
         rhs_norm = np.linalg.norm(rhs)
@@ -831,14 +1101,17 @@ class VolumeFEMBEMSource:
             return residual + air(x) - rhs, power, unit_flux, reluctivity, radial_increment
 
         def preconditioner_for(reluctivity):
-            stiffness = curl.Blocks(reluctivity, map_groups)
+            averaged = reluctivity[:, 0] if general else reluctivity.mean(axis=1)
+            if general:
+                return _ClosedVolumeInverse(volume, rule, rules, sigma, omega, averaged)
+            stiffness = curl.Blocks(averaged, map_groups)
             return _RotationInverse(boundary, stiffness, mass_blocks, self._loop, map_groups)
 
         x = np.zeros(2 * size)
         if initial_relative_permeability is not None:
             if not np.isfinite(initial_relative_permeability) or initial_relative_permeability <= 0:
                 raise ValueError("Initial relative permeability must be positive and finite")
-            initial = preconditioner_for(np.full(points, 1 / (mu0 * initial_relative_permeability)))
+            initial = preconditioner_for(np.full((points, periods), 1 / (mu0 * initial_relative_permeability)))
             x = split(initial(self._rhs))
             del initial
         r, power, unit_flux, reluctivity, radial_increment = evaluate(x)
@@ -858,7 +1131,7 @@ class VolumeFEMBEMSource:
                 raise RuntimeError(f"Workpiece Newton solve did not converge ({residuals[-1]:.3g})")
             if step == 0 or steps[-1] > 10:
                 preconditioner = None
-                preconditioner = preconditioner_for(reluctivity.mean(axis=1))
+                preconditioner = preconditioner_for(reluctivity)
             material_tangent = curl.PrepareTangent(unit_flux, reluctivity, radial_increment)
 
             def apply(y):
