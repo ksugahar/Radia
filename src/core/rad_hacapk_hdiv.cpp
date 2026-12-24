@@ -3979,7 +3979,6 @@ RadHACApKChargeGram::RadHACApKChargeGram(
     }
     BuildHexCongruenceTemplates(n_el, m_hex_n_bf);   // translation-congruent pair cache (any mesh)
     BuildHexSiteTables();   // static-site radial tables (non-self near inner) + mapped site positions
-    BuildHexInnerRules();   // immutable complete-host BDM2 source rules; fill callbacks only read them
 }
 
 // WEDGE (PRISM) BDM1 ctor -- mirror of the hex ctor with 3-sub-tet prism cells + mixed tri/quad faces (see
@@ -4950,10 +4949,6 @@ void RadHACApKChargeGram::PhiInnerHexAffineFaceVec(int hS, const double p[3],
 // DISTORTED/curved pairs too (the HexDistortedFarFactor dispatch in QuadBlockHex, C-4 fill speedup).
 const RadHACApKChargeGram::HexFarRule& RadHACApKChargeGram::GetHexFarRule(int kind, int host) const
 {
-    const size_t materialized_index = kind == 0
-        ? (size_t)host : (size_t)m_n_el + (size_t)host;
-    if (materialized_index < m_hexInnerRules.size())
-        return m_hexInnerRules[materialized_index];
     const unsigned long long key =
         (unsigned long long)(kind != 0) | ((unsigned long long)(unsigned)host << 1);
     {
@@ -4993,62 +4988,6 @@ const RadHACApKChargeGram::HexFarRule& RadHACApKChargeGram::GetHexFarRule(int ki
     std::unique_lock<std::shared_mutex> wl(m_hexFarRuleMutex);
     auto it = m_hexFarRuleCache.emplace(key, std::move(rule)).first;   // racing first insert wins
     return it->second;
-}
-
-void RadHACApKChargeGram::BuildHexInnerRules()
-{
-    m_hexInnerRules.clear();
-    if (m_hexAffineOrder != 2) return;
-    const size_t hosts = (size_t)m_n_el + (size_t)m_hex_n_bf;
-    const bool prepareNear = m_glOut.size() == 9 && m_image_masks.empty();
-    m_hexInnerRules.resize(hosts*(prepareNear ? 2 : 1));
-    auto build = [&](int kind, int host, HexFarRule& rule, const auto& points, const auto& weights) {
-        const std::vector<int>& charges = kind == 0
-            ? m_cellCharges[host] : m_faceCharges[host];
-        const bool cell = kind == 0;
-        // This rule serves only smooth non-near pairs.  Reuse the complete
-        // outer tensor rule; m_glIn is reserved for the singular/near Duffy
-        // kernel and may be deliberately much richer.
-        const int n1 = (int)points.size();
-        const int np = cell ? n1*n1*n1 : n1*n1;
-        const double* nodes = cell ? &m_hexNodes[(size_t)host*81]
-                                   : &m_quadNodes[(size_t)host*27];
-        rule.np = np;
-        rule.n_local = (int)charges.size();
-        rule.x.resize((size_t)np*3);
-        rule.w.resize(np);
-        rule.values.resize((size_t)np*charges.size());
-        int q = 0;
-        for (int iz = 0; iz < (cell ? n1 : 1); ++iz)
-            for (int iy = 0; iy < n1; ++iy)
-                for (int ix = 0; ix < n1; ++ix, ++q) {
-                    const double reference[3] = {
-                        points[ix], points[iy], cell ? points[iz] : 0.0};
-                    if (cell) HexQ2MapX(nodes, reference, &rule.x[(size_t)3*q]);
-                    else {
-                        const double uv[2] = {reference[0], reference[1]};
-                        QuadQ2MapX(nodes, uv, &rule.x[(size_t)3*q]);
-                    }
-                    rule.w[q] = weights[ix]*weights[iy]
-                              * (cell ? weights[iz] : 1.0);
-                    for (int local = 0; local < (int)charges.size(); ++local)
-                        rule.values[(size_t)q*charges.size() + local] =
-                            HexMonoEval(charges[local], reference);
-                }
-    };
-    auto buildHosts = [&](size_t offset, const auto& points, const auto& weights) {
-        for (int host = 0; host < m_n_el; ++host)
-            build(0, host, m_hexInnerRules[offset+(size_t)host], points, weights);
-        for (int host = 0; host < m_hex_n_bf; ++host)
-            build(1, host, m_hexInnerRules[offset+(size_t)m_n_el+(size_t)host], points, weights);
-    };
-    buildHosts(0, m_glOut, m_gwOut);
-    if (prepareNear) {
-        std::array<double, rad_hdiv::HexNearOuterCount> points, weights;
-        for (int i = 0; i < rad_hdiv::HexNearOuterCount; ++i)
-            rad_hdiv::HexNearOuterNode(i, points[i], weights[i]);
-        buildHosts(hosts, points, weights);
-    }
 }
 
 std::vector<double> RadHACApKChargeGram::QuadBlockHexAffineFarProduct(
@@ -6076,6 +6015,9 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHex(int kindT, int hT, int kin
             && in_near_band)
         return timed(m_hexBlkGeneralNear, m_hexNsGeneralNear,
                      [&]{ return QuadBlockHexProductN(kindT, hT, kindS, hS, img); });
+    // The shared pair kernel serves every order 2 pair or raises; it leaves only pairs of affine hosts here.
+    if (m_hexAffineOrder == 2 && !(affineT && affineS))
+        throw std::logic_error("HEX charge Gram: an order 2 pair with a mapped host has no rule outside the pair kernel");
     if (affineT && affineS && (m_hexAffineOrder == 2 || !affine_exact_near)) {
         const bool exact_near = affine_exact_near;
         return exact_near
@@ -6094,15 +6036,6 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHex(int kindT, int hT, int kin
             return timed(m_hexBlkDistortedFar, m_hexNsDistortedFar,
                          [&]{ return QuadBlockHexAffineFarProduct(kindT, hT, kindS, hS, img); });
     }
-    // BDM2 mapped charges are one composite distribution per HDiv basis, not
-    // independent volume and surface sources.  A source-dependent target
-    // subdivision integrates those large pieces on different point sets and
-    // destroys their cancellation after B^T G B.  The fixed-host rule below
-    // evaluates every source host on the same target grid.  BDM1 keeps its
-    // established graded path; affine BDM2 was returned above.
-    if (m_hexAffineOrder == 2)
-        return timed(m_hexBlkGeneralNear, m_hexNsGeneralNear,
-                     [&]{ return QuadBlockHexCompositeProduct(kindT, hT, kindS, hS, img); });
     const auto t_general0 = std::chrono::steady_clock::now();
     const bool cellT = (kindT == 0), cellS = (kindS == 0);
     const int nsubT = cellT ? 6 : 2, nsubS = cellS ? 6 : 2;
@@ -6482,60 +6415,11 @@ std::vector<double> RadHACApKChargeGram::QuadBlockHexNearTensor(int kindT, int h
     return blk;
 }
 
-bool RadHACApKChargeGram::HexQ2Inverse(
-    const double* nodes, const double target[3], double reference[3])
-{
-    return rad_hdiv::HexInverse(nodes, target, reference, HexQ2Map);
-}
-
 bool RadHACApKChargeGram::QuadQ2ClosestReference(
     const double* nodes, const double target[3], double reference[2])
 {
     return rad_hdiv::QuadClosestReference(nodes, target, reference, QuadQ2MapX, QuadQ2Map);
 }
-
-void RadHACApKChargeGram::PhiInnerHexTensorVec(
-    int kindS, int hS, const double p[3],
-    const std::vector<int>& srcG, double* inn) const
-{
-    const size_t rule_index = kindS == 0
-        ? (size_t)hS : (size_t)m_n_el + (size_t)hS;
-    if (rule_index >= m_hexInnerRules.size())
-        throw std::logic_error("mapped HEX inner rule was not materialized");
-    const HexFarRule& source = m_hexInnerRules[rule_index];
-    if (source.n_local != (int)srcG.size())
-        throw std::logic_error("mapped HEX source-rule local charge count changed");
-    radia_hdiv_typed::HexSourceRulePotential(p, source.x.data(), source.w.data(),
-        source.np, source.n_local,
-        [&](int point, int local){ return source.values[(size_t)point*source.n_local + local]; }, inn);
-}
-
-void RadHACApKChargeGram::PhiInnerHexRadialHostVec(
-    int kindS, int hS, const double p[3], const double* reference,
-    const std::vector<int>& srcG, double* inn) const
-{
-    if (!reference)
-        throw std::invalid_argument(
-            "PhiInnerHexRadialHostVec requires a reference-space singular point");
-    const bool cell = kindS == 0;
-    const double* nodes = cell
-        ? &m_hexNodes[(size_t)hS*81]
-        : &m_quadNodes[(size_t)hS*27];
-    const int nq = (int)m_glIn.size();
-    const int nS = (int)srcG.size();
-
-    const HexMonomialBlock basis(cell, srcG, m_expo);
-    double values[HexMonomialBlock::capacity];
-    radia_hdiv_typed::HexRadialPotential(
-        cell,nodes,p,reference,m_glIn.data(),m_gwIn.data(),nq,nS,inn,HexQ2MapX,QuadQ2MapX,
-        [&](int local, const double* xi) {
-            if (!basis.IsTensor()) return HexMonoEval(srcG[local], xi);
-            // The shared rule visits the local modes in order at each point.
-            if (local == 0) basis.Evaluate(xi, values);
-            return values[local];
-        });
-}
-
 
 void RadHACApKChargeGram::PhiInnerHexConeFanVec(
     int kindS, int hS, const double p[3], const double* reference,
@@ -6575,135 +6459,6 @@ bool RadHACApKChargeGram::HexQ2ClosestReference(
     const double* nodes, const double target[3], double reference[3])
 {
     return rad_hdiv::HexClosestReference(nodes, target, reference, HexQ2Map, QuadQ2MapX, QuadQ2Map);
-}
-
-std::vector<double> RadHACApKChargeGram::QuadBlockHexCompositeProduct(
-    int kindT, int hT, int kindS, int hS, int img) const
-{
-    const std::vector<int>& tgtG = (kindT == 0) ? m_cellCharges[hT] : m_faceCharges[hT];
-    const std::vector<int>& srcG = (kindS == 0) ? m_cellCharges[hS] : m_faceCharges[hS];
-    const int nT = (int)tgtG.size(), nS = (int)srcG.size();
-    std::vector<double> block((size_t)nT*nS, 0.0);
-    if (nT == 0 || nS == 0) return block;
-
-    const bool cellT = kindT == 0;
-    const bool cellS = kindS == 0;
-    const int nsubS = cellS ? 6 : 2;
-    const size_t target_rule_index = cellT ? (size_t)hT : (size_t)m_n_el + (size_t)hT;
-    const size_t hostCount = (size_t)m_n_el + (size_t)m_hex_n_bf;
-    bool reduced = false;
-    if (img == 0 && m_hexInnerRules.size() == 2*hostCount && (kindT != kindS || hT != hS)) {
-        const double* ct = &m_cent[3*(size_t)tgtG[0]];
-        const double* cs = &m_cent[3*(size_t)srcG[0]];
-        const double dx = ct[0]-cs[0], dy = ct[1]-cs[1], dz = ct[2]-cs[2];
-        const bool near = HexNearBand(kindT, hT, kindS, hS, img, std::sqrt(dx*dx+dy*dy+dz*dz),
-                                     m_near_grade*(m_size[tgtG[0]]+m_size[srcG[0]]));
-        reduced = rad_hdiv::UseHexNearOuter((int)m_glOut.size(), true,
-                                          HexHostsTouch(kindT, hT, kindS, hS, img), near);
-    }
-    const HexFarRule& target_rule = m_hexInnerRules.at(target_rule_index+(reduced ? hostCount : 0));
-
-    bool self_pair = kindT == kindS && hT == hS;
-    if (self_pair && img != 0) {
-        const int representative = tgtG[0];
-        double reflected[3];
-        ImageEvalPoint(img, &m_cent[(size_t)3*representative], reflected);
-        const double distance =
-            std::abs(reflected[0] - m_cent[(size_t)3*representative])
-          + std::abs(reflected[1] - m_cent[(size_t)3*representative + 1])
-          + std::abs(reflected[2] - m_cent[(size_t)3*representative + 2]);
-        self_pair = distance < 1e-6*m_size[representative] + 1e-12;
-    }
-
-    std::vector<double> inner(nS, 0.0);
-    const int nq = reduced ? rad_hdiv::HexNearOuterCount : (int)m_glOut.size();
-    const auto targetNode = [&](int i) {
-        if (!reduced) return m_glOut[i];
-        double point, weight;
-        rad_hdiv::HexNearOuterNode(i, point, weight);
-        return point;
-    };
-    size_t q = 0;
-    auto accumulate = [&](const double* xi) {
-        const double* target = &target_rule.x[3*q];
-        const double* target_values = &target_rule.values[q*nT];
-        const double weight = target_rule.w[q++];
-        double source_eval[3];
-        ImageEvalPoint(img, target, source_eval);
-        std::fill(inner.begin(), inner.end(), 0.0);
-        const int representative = srcG[0];
-        const bool smooth_source = !self_pair && radia_hdiv_typed::HexCompositeSourceIsSmooth(
-            source_eval,&m_cent[(size_t)3*representative],m_size[(size_t)representative],m_far_inner_factor);
-        if (self_pair) {
-            PhiInnerHexRadialHostVec(
-                kindS, hS, target, xi, srcG, inner.data());
-        } else if (m_hexAffineOrder == 2 && !smooth_source) {
-            double source_reference[3] = {0.5, 0.5, 0.5};
-            bool inverted = false;
-            if (cellS) {
-                inverted = HexQ2Inverse(
-                    &m_hexNodes[(size_t)hS*81], source_eval, source_reference);
-                for (double& coordinate : source_reference)
-                    coordinate = std::clamp(coordinate, 0.0, 1.0);
-            } else {
-                inverted = QuadQ2ClosestReference(
-                    &m_quadNodes[(size_t)hS*27], source_eval, source_reference);
-            }
-            if (!inverted)
-                throw std::runtime_error(
-                    std::string("mapped HEX BDM2 near-pair reference inversion failed for ")
-                    + (cellS ? "cell host " : "face host ") + std::to_string(hS));
-            // Grade both fan coordinates for a nearby distinct face.
-            // A periodic copy and the matching direct neighbor use the same rule.
-            bool grade_face = false;
-            if (!cellS) {
-                double closest[3];
-                QuadQ2MapX(&m_quadNodes[(size_t)hS*27], source_reference, closest);
-                grade_face = radia_hdiv_typed::HexCompositeFaceUsesCone(
-                    source_eval,closest,m_size[(size_t)representative]);
-            }
-            if (grade_face)
-                PhiInnerHexConeFanVec(kindS, hS, source_eval, source_reference, srcG, inner.data());
-            else
-                PhiInnerHexRadialHostVec(
-                    kindS, hS, source_eval, source_reference, srcG, inner.data());
-        } else if (m_hexAffineOrder == 2) {
-            PhiInnerHexTensorVec(kindS, hS, source_eval, srcG, inner.data());
-        } else for (int sub = 0; sub < nsubS; ++sub) {
-            PhiInnerHexSubVec(kindS, hS, sub, source_eval, srcG, inner.data());
-        }
-        for (int lt = 0; lt < nT; ++lt) {
-            const double target_weight = weight*target_values[lt];
-            double* row = &block[(size_t)lt*nS];
-            for (int ls = 0; ls < nS; ++ls)
-                row[ls] += target_weight*inner[ls];
-        }
-    };
-
-    if (cellT) {
-        double xi[3];
-        for (int iz = 0; iz < nq; ++iz) {
-            xi[2] = targetNode(iz);
-            for (int iy = 0; iy < nq; ++iy) {
-                xi[1] = targetNode(iy);
-                for (int ix = 0; ix < nq; ++ix) {
-                    xi[0] = targetNode(ix);
-                    accumulate(xi);
-                }
-            }
-        }
-    } else {
-        double xi[3] = {0.0, 0.0, 0.0};
-        for (int iy = 0; iy < nq; ++iy) {
-            xi[1] = targetNode(iy);
-            for (int ix = 0; ix < nq; ++ix) {
-                xi[0] = targetNode(ix);
-                accumulate(xi);
-            }
-        }
-    }
-    for (double& value : block) value *= RAD_INV_FOUR_PI;
-    return block;
 }
 
 std::vector<double> RadHACApKChargeGram::HexVolumeSelfBlockDirectionalDerivative(

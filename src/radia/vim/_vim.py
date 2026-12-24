@@ -2881,7 +2881,7 @@ def _prepare_gpu_hex_charge_inputs(fes, *, backend, excluded_boundaries=(), live
     kind = [0]*(len(vels)*len(mons_v)) + [1]*(len(bels)*len(mons_s))
     expo = [i for _ in vels for m in mons_v for i in m] + [i for _ in bels for (a, b) in mons_s for i in (a, b, 0)]
     glout_n, glin_n = _hex_gram_rule_counts(fes)
-    # BDM2 has no graded near family: its near pairs take the affine or composite product.
+    # BDM2 has no graded near family: the shared pair kernel takes its near pairs.
     graded = dict(near=_g01(_HEX_GLNEAR_P1_N), inner_self=_g01(_HEX_GLIN_SELF_P1_N)) if p == 1 else {}
     return dict(
         family="hex", n_el=len(vels),

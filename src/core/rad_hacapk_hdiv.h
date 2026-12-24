@@ -1138,18 +1138,6 @@ private:
                            const std::vector<int>& srcG, double* inn,
                            const double* anchor = nullptr) const;  // inner over ALL source locals (shares sqrt);
                            // anchor = the outer point's reference coordinates in the SOURCE host (exact-anchor radial)
-    // Complete-host tensor rule for smooth mapped-BDM2 source potentials.
-    // The former degree-five sub-simplex far cloud was not exact enough for
-    // the O(1e-3) volume/surface cancellation of high charge modes.
-    void PhiInnerHexTensorVec(int kindS, int hS, const double p[3],
-                              const std::vector<int>& srcG, double* inn) const;
-    // Reflection-invariant whole-host Duffy rule for mapped-BDM2 self pairs.
-    // A cube is swept from the singular reference point to its six complete
-    // faces; a quad is swept to its four complete edges.  No diagonal is
-    // selected, so every signed reference-axis permutation is preserved.
-    void PhiInnerHexRadialHostVec(int kindS, int hS, const double p[3],
-                                  const double* reference,
-                                  const std::vector<int>& srcG, double* inn) const;
     // Cone/fan/sinh inner of the BDM1 near family (2026-09-05): six face cones from the apex (the
     // singular point -- the outer point of a self pair, the physical closest point of a touching pair),
     // each face integrated by four edge fans from the apex's physical foot, with Johnston-Elliott sinh
@@ -1162,10 +1150,6 @@ private:
     // Closest reference point of a (possibly exterior) physical point on a Q2 cell host: the converged
     // interior inverse, else the nearest of the six face closest-point solves.
     static bool HexQ2ClosestReference(const double* nd27, const double X[3], double xi[3]);
-    // Try the physical inverse for an accurate near-pair anchor.  For an
-    // exterior non-self target, retain the last finite in-cube point because
-    // any such point gives an exact six-cone partition of the source host.
-    static bool HexQ2Inverse(const double* nd27, const double X[3], double xi[3]);
     static bool QuadQ2ClosestReference(const double* nd9, const double X[3], double uv[2]);
     void PhiInnerHexAffineCellSubVec(int hS, int subB, const double p[3],
                                      const std::vector<int>& srcG, double* inn) const;
@@ -1176,11 +1160,6 @@ private:
     void PhiInnerHexAffineFaceVec(int hS, const double p[3],
                                   const std::vector<int>& srcG, double* inn) const;
     std::vector<double> QuadBlockHexAffineFarProduct(
-        int kindT, int hT, int kindS, int hS, int img) const;
-    // Mapped BDM2 uses one target-host quadrature grid for every source host.
-    // This preserves the volume/surface cancellation of one HDiv basis before
-    // the directed block is symmetrized into B^T G B.
-    std::vector<double> QuadBlockHexCompositeProduct(
         int kindT, int hT, int kindS, int hS, int img) const;
     // SELF inner by the tet path's PhiAtHO_Duffy RADIAL signed decomposition, ported to the REF frame:
     // anchor x0 = xiT, the outer point's OWN ref coords (the pulled-back kernel 1/|p-X(xi)| peaks there --
@@ -1410,8 +1389,6 @@ private:
     const HexFarRule& GetHexFarRule(int kind, int host) const;
     mutable std::shared_mutex m_hexFarRuleMutex;
     mutable std::unordered_map<unsigned long long, HexFarRule> m_hexFarRuleCache;
-    void BuildHexInnerRules();
-    std::vector<HexFarRule> m_hexInnerRules;  // cells, then boundary faces; immutable during fill
     void ResetHexCacheStats();
     // Directed block of a pair with a tet, pyramid or triangle host; see hdiv_typed_host_math.inc.
     std::vector<double> QuadBlockTyped(int kindT, int hT, int kindS, int hS) const;
