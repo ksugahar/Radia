@@ -588,10 +588,12 @@ def _cut_off(folder):
     beside = os.path.dirname(folder)
     if os.path.exists(folder) or not os.path.isdir(beside):
         return []
-    ours = re.compile(re.escape(os.path.normcase(os.path.basename(folder))) + r"\.old-[0-9a-f]{12}")  # as _exchange names them; anything else is the user's
+    basename = os.path.normcase(os.path.basename(folder))
+    ours = re.compile(r"\.old-[0-9a-f]{12}\Z")  # as _exchange names them
     candidates = []
     for name in os.listdir(beside):
-        if ours.fullmatch(os.path.normcase(name)):
+        backup = ours.search(name)
+        if backup and os.path.normcase(name[:backup.start()]) == basename:
             path = os.path.join(beside, name)
             info = os.lstat(path)
             if stat.S_ISDIR(info.st_mode) and not _is_link(info):
