@@ -77,6 +77,12 @@ an edge-element volume discretization to a dense exterior boundary operator.
 The revolved path exploits periodic geometry while allowing a
 non-axisymmetric incident field and temperature.
 
+The 3D model solves steady harmonic excitation with one-way coil-to-workpiece
+coupling. The incident coil field is prescribed. In the tested 7 kHz gap
+comparison, neglecting workpiece feedback changed the loss by about 1% at
+18 mm, 3% at 10 mm and 7% at 5 mm. Validation includes meshed-air finite-element
+comparisons and exact solutions.
+
 Pass frequency in hertz, incident H in A/m and incident vector potential A
 in T m. Both fields must be evaluable anywhere on the workpiece boundary. Supply a real auxiliary H/A pair for each handle. For a revolved mesh
 built with `RevolveLayeredMesh`, supply the plane count and its single

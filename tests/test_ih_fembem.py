@@ -178,6 +178,21 @@ def test_source_boundary_refuses_missing_or_mislabeled_faces(mutation):
             _check_revolved_boundary(altered, 6)
 
 
+def test_source_boundary_refuses_incomplete_volume_orbits(monkeypatch):
+    import radia.ih_fembem as fembem
+
+    def incomplete_orbits(space, region, periods):
+        orbits = _rotation_orbits(space, region, periods)
+        return orbits[:, :-1] if region == ng.VOL else orbits
+
+    monkeypatch.setattr(fembem, "_rotation_orbits", incomplete_orbits)
+    ng.SetNumThreads(2)
+    with ng.TaskManager():
+        mesh = RevolveLayeredMesh(MERIDIAN, [0.001], 0.008, 6)
+        with pytest.raises(ValueError, match="cover every workpiece DOF"):
+            _RevolvedBoundary(mesh, 1, 6, dense_bytes_limit=2**25)
+
+
 @pytest.mark.parametrize(("order", "planes"), [(1, 6), (2, 8), (3, 10)])
 def test_period_curl_matches_direct_assembly(order, planes):
     ng.SetNumThreads(2)
