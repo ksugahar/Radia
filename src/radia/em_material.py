@@ -179,18 +179,54 @@ class CurieScaledBH:
         active = inside & ~near_zero & (factor > 0)
         target = flux[active]
         scale = factor[active]
-        lower = np.zeros_like(target)
-        upper = np.minimum(target / MU_0, limit)
         law = bh._B_interp
-        for _ in range(48):
-            middle = lower + (upper - lower) / 2
-            predicted = MU_0 * middle + scale * (law(middle) - MU_0 * middle)
-            below = predicted < target
-            lower = np.where(below, middle, lower)
-            upper = np.where(below, upper, middle)
-        field = lower + (upper - lower) / 2
+        derivative = law.derivative()
+        vacuum_knots = MU_0 * bh.H_data
+        excess_knots = bh.B_data - vacuum_knots
+        left = np.zeros(target.shape, dtype=int)
+        right = np.full(target.shape, len(vacuum_knots) - 1, dtype=int)
+        while np.any(right - left > 1):
+            middle = (left + right) // 2
+            below = vacuum_knots[middle] + scale * excess_knots[middle] <= target
+            searching = right - left > 1
+            left = np.where(searching & below, middle, left)
+            right = np.where(searching & ~below, middle, right)
+        lower, upper = bh.H_data[left], bh.H_data[right]
+        flux_lower = vacuum_knots[left] + scale * excess_knots[left]
+        flux_upper = vacuum_knots[right] + scale * excess_knots[right]
+        field = lower + (upper - lower) * ((target - flux_lower) / (flux_upper - flux_lower))
+        tolerance = 4 * np.finfo(float).eps
+        converged = np.zeros(target.shape, dtype=bool)
+        for _ in range(64):
+            error = MU_0 * field + scale * (law(field) - MU_0 * field) - target
+            slope = MU_0 + scale * (derivative(field) - MU_0)
+            converged |= (abs(error) <= tolerance * target) | (
+                upper - lower <= tolerance * field)
+            if converged.all():
+                break
+            lower = np.where(error < 0, field, lower)
+            upper = np.where(error > 0, field, upper)
+            candidate = field - error / slope
+            bisect = (candidate <= lower) | (candidate >= upper)
+            field = np.where(converged, field, np.where(
+                bisect, lower + (upper - lower) / 2, candidate))
+        # Where the previous 48-step interval could move the secant by
+        # more than 1e-12, retain its rounding for those entries.
+        legacy_upper = np.minimum(target / MU_0, limit)
+        coarse = legacy_upper * 2.0**-49 > 0.99e-12 * field
+        if coarse.any():
+            upper = legacy_upper[coarse]
+            lower = np.zeros_like(upper)
+            coarse_target, coarse_scale = target[coarse], scale[coarse]
+            for _ in range(48):
+                middle = lower + (upper - lower) / 2
+                predicted = MU_0 * middle + coarse_scale * (law(middle) - MU_0 * middle)
+                below = predicted < coarse_target
+                lower = np.where(below, middle, lower)
+                upper = np.where(below, upper, middle)
+            field[coarse] = lower + (upper - lower) / 2
         differential = np.full(flux.shape, 1 / MU_0)
-        differential[active] = 1 / (MU_0 + scale * (law.derivative()(field) - MU_0))
+        differential[active] = 1 / (MU_0 + scale * (derivative(field) - MU_0))
         differential[near_zero] = 1 / initial[near_zero]
         secant = differential.copy()
         secant[active] = field / target
