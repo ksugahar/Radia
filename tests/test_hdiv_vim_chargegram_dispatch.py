@@ -6,6 +6,9 @@ structured cube benchmarks, so silently falling back to helper defaults can turn
 a requested fast HACApK build into a much tighter one.
 """
 
+from types import SimpleNamespace
+
+import numpy as np
 import pytest
 
 pytest.importorskip("ngsolve")
@@ -132,8 +135,17 @@ def test_chargegram_hex_shortcut_forwards_image_params(monkeypatch):
 
 def test_chargegram_curved_tet_matches_mesh_geometry_by_default(monkeypatch):
     calls = []
+    field_maps = []
+
+    class Gram:
+        def _configure_field_charge_map(self, *buffers):
+            field_maps.append([np.asarray(buffer).tolist() for buffer in buffers])
+
+    gram = Gram()
     basis = {
-        "B": "B", "M_mass": "M", "M_mass_ngsolve": "M_ng",
+        "B": "B", "field_B": SimpleNamespace(
+            indptr=np.array([0, 1]), indices=np.array([0]), data=np.array([2.0])),
+        "M_mass": "M", "M_mass_ngsolve": "M_ng",
         "cell_nodes": [], "face_nodes": [], "cell_vertices": [],
         "face_vertices": [], "n_el": 1, "host": [], "kind": [], "expo": [],
     }
@@ -148,7 +160,7 @@ def test_chargegram_curved_tet_matches_mesh_geometry_by_default(monkeypatch):
         lambda _order: ((([[0.0, 0.0, 0.0]], [1.0])),
                         (([[0.0, 0.0]], [1.0]))))
     monkeypatch.setattr(V, "_g01", lambda _order: ([0.0], [1.0]))
-    monkeypatch.setattr(V._rp, "_ChargeGramHMatrix", lambda **_kwargs: "G")
+    monkeypatch.setattr(V._rp, "_ChargeGramHMatrix", lambda **_kwargs: gram)
     configured = []
 
     def fake_configure(B, G, mass, ngsolve_mass):
@@ -160,5 +172,6 @@ def test_chargegram_curved_tet_matches_mesh_geometry_by_default(monkeypatch):
     result = V.build_charge_gram(_FES(_Mesh(3, 4, curve_order=2)))
 
     assert calls == [(3, True)]
-    assert configured == [("B", "G", "M", "M_ng")]
-    assert result == ("B", "G", "M")
+    assert configured == [("B", gram, "M", "M_ng")]
+    assert field_maps == [[[0, 1], [0], [2.0]]]
+    assert result == ("B", gram, "M")

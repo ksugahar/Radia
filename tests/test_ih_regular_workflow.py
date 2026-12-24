@@ -13,9 +13,10 @@ from radia.panels import calc_ih
 
 
 def test_regular_panel_and_api_default_to_meridian(monkeypatch, tmp_path, capsys):
-    monkeypatch.setattr(ih_workflow, "_run_meridian", lambda case, cell: {"route_seen": "meridian"})
+    monkeypatch.setattr(ih_workflow, "_run_meridian", lambda case, cell, *, method: {"route_seen": "meridian", "method": method})
     monkeypatch.setattr(ih_workflow, "_run_3d", lambda case: {"route_seen": "3d"})
-    assert ih_workflow.SolveIHESIMHeat({})["route_seen"] == "meridian"
+    default = ih_workflow.SolveIHESIMHeat({})
+    assert (default["route_seen"], default["method"]) == ("meridian", "esim-t")
     case = tmp_path / "case.json"
     case.write_text("{}", encoding="utf-8")
     assert calc_ih.Main([str(case)]) == 0
