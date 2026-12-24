@@ -54,6 +54,10 @@
       "owner": "radia-mcp",
       "target": "github-hosted"
     },
+    "radia-mcp-matrix.yml:full-dependencies": {
+      "owner": "radia-mcp",
+      "target": "github-hosted"
+    },
     "radia-mcp-matrix.yml:release-evidence": {
       "owner": "radia-mcp",
       "target": "github-hosted"

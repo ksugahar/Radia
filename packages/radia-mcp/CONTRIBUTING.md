@@ -201,6 +201,9 @@ Its `release-evidence` job refuses to publish unless a `workflow_dispatch`
 (full-audit) run of that workflow succeeded on the exact tagged commit, so run
 `gh workflow run radia-mcp-matrix.yml --ref main` on the candidate commit and
 wait for it to pass before tagging.
+The full audit has two test jobs: `selftest` proves the light install, and
+`full-dependencies` runs the tests that need OpenUSD, build123d or Radia.
+Tests that need Gmsh, Blender or Cubit are still skipped on the hosted runner.
 An approved `radia-mcp-v<version>` tag runs its release checks, builds and
 verifies the wheel, then publishes that same artifact through PyPI Trusted
 Publishing in the `pypi` environment. Do not replace this lane with a local
