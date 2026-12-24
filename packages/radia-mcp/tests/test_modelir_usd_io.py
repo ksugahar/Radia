@@ -8,7 +8,7 @@ pytest.importorskip("pxr")
 
 from pxr import Usd
 
-from radia_mcp.modelir.usd_io import read_observations, write_observations
+from radia_mcp.modelir.usd_io import read_model, read_observations, write_model, write_observations
 
 
 class ObservationRoundTrip(unittest.TestCase):
@@ -31,3 +31,43 @@ class ObservationRoundTrip(unittest.TestCase):
             self.assertEqual(readback, observations)
             write_observations(path / "second.usda", readback)
             self.assertEqual((path / "first.usda").read_bytes(), (path / "second.usda").read_bytes())
+
+
+@pytest.mark.parametrize("version", ["0.8", "1.0.0", "1.1.0"])
+@pytest.mark.parametrize("declaration", ['int model:record:materials = 1',
+                                        'string model:record:materials = "broken"',
+                                        'string model:record:materials = "null"'])
+def test_bad_record_is_diagnosed(tmp_path, version, declaration):
+    """Guards: Public reads report malformed record attributes consistently."""
+    path = tmp_path / "model.usda"
+    path.write_text(f"""#usda 1.0
+(defaultPrim = "Model")
+def Scope "Model" (prepend apiSchemas = ["ModelNameAPI"])
+{{
+    string model:name = "example"
+    string model:irVersion = "{version}"
+    {declaration}
+}}
+""", encoding="utf8", newline="\n")
+    with pytest.raises(ValueError, match="/Model: model:record:materials"):
+        read_model(path)
+
+
+
+@pytest.mark.parametrize("version", ["0.8", "1.0.0", "1.1.0"])
+def test_absent_optional_record_fields_round_trip(tmp_path, version):
+    """Guards: Published JSON null encodings still represent absent optional fields."""
+    from radia_mcp.modelir import ModelIR
+
+    expected = ModelIR(name="optional fields")
+    path = tmp_path / "model.usda"
+    write_model(path, expected)
+    text = path.read_text(encoding="utf8")
+    for name in ("motor", "design_problem", "axisymmetric_circuit"):
+        assert f'string model:record:{name} = "null"' in text
+    stage = Usd.Stage.Open(str(path))
+    stage.GetDefaultPrim().GetAttribute("model:record:study").Set("null")
+    text = stage.GetRootLayer().ExportToString()
+    path.write_text(text.replace('model:irVersion = "1.1.0"', f'model:irVersion = "{version}"'),
+                    encoding="utf8", newline="\n")
+    assert read_model(path) == expected

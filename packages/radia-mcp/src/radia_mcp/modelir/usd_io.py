@@ -87,10 +87,24 @@ def _read_model_with_stage(path):
     for field in fields(ModelIR):
         attribute = prim.GetAttribute(f"model:record:{field.name}")
         if attribute and attribute.HasAuthoredValueOpinion():
-            record[field.name] = json.loads(attribute.Get())
+            location = f"{prim.GetPath()}: {attribute.GetName()}"
+            value = attribute.Get()
+            if not isinstance(value, str):
+                raise ValueError(f"{location} must be a JSON string")
+            try:
+                decoded = json.loads(value)
+            except ValueError as exc:
+                raise ValueError(f"{location} contains invalid JSON") from exc
+            # The record decoder also treats an absent study as the default study.
+            if decoded is None and field.default is not None and field.name != "study":
+                raise ValueError(f"{location} contains JSON null")
+            record[field.name] = decoded
     if modern and (not isinstance(record["name"], str) or not record["name"].strip()):
         raise ValueError(f"{prim.GetPath()}: model:record:name must be a nonempty string")
-    model = ModelIR.from_dict(record)
+    try:
+        model = ModelIR.from_dict(record)
+    except TypeError as exc:
+        raise ValueError(f"{prim.GetPath()}: invalid model:record data ({exc})") from exc
     if modern:
         model.validate_source_time_tables()
         for boundary in model.boundary_conditions:
