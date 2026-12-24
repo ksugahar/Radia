@@ -654,11 +654,18 @@ class _RotationInverse:
             raise ValueError("Auxiliary loop violates signed rotation symmetry")
         mu0 = 4e-7 * np.pi
 
-        def factor_harmonic(harmonic):
+        def factorize(harmonic):
             k, m = (_symbol(blocks, harmonic) for blocks in (stiffness_blocks, mass_blocks))
             if harmonic == 0 or 2 * harmonic == periods:
                 k, m = k.real, m.real
-            factor = _HarmonicFactor(k, m)
+            return _HarmonicFactor(k, m)
+
+        # SciPy releases SuperLU storage only in the thread that created it.
+        count = periods // 2 + 1
+        factors = [factorize(harmonic) for harmonic in range(count)]
+
+        def reduce_harmonic(harmonic):
+            factor = factors[harmonic]
             trace = _symbol(boundary.trace_blocks, harmonic)
             air = boundary.symbols[harmonic] / mu0
             if harmonic == 0:
@@ -671,7 +678,7 @@ class _RotationInverse:
             correction = np.linalg.solve(np.eye(len(air)) + air @ response, air)
             return factor, trace, correction
 
-        self.factors = list(map_groups(factor_harmonic, range(periods // 2 + 1)))
+        self.factors = list(map_groups(reduce_harmonic, range(count)))
 
     def __call__(self, rhs):
         values = np.fft.fft(rhs[self.orbits], axis=0)
@@ -1164,6 +1171,7 @@ class VolumeFEMBEMSource:
                     break
             else:
                 raise RuntimeError("Workpiece Newton line search did not converge")
+        del preconditioner
         self.gf, self.loss, self.power = field, loss, powers[-1]
         self._loss_rules = rules
         self.update_work = {"krylov_steps": steps, "loss_history": powers, "relative_residuals": residuals}

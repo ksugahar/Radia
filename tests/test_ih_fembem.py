@@ -1,11 +1,14 @@
 """Focused checks for the volume FEM-BEM induction-heating discretization."""
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import get_ident
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from scipy.linalg import lu_factor, lu_solve
 from scipy.sparse import csr_matrix
+from scipy.sparse import linalg as sparse_linalg
 
 ng = pytest.importorskip("ngsolve")
 
@@ -56,7 +59,23 @@ def test_harmonic_factor_keeps_signed_imaginary_offsets():
 
 
 @pytest.mark.parametrize("planes", [6, 8])
-def test_rotation_inverse_matches_unreduced_coupled_operator(planes):
+def test_rotation_inverse_matches_unreduced_coupled_operator(planes, monkeypatch):
+    caller = get_ident()
+    lifetimes = []
+    splu = sparse_linalg.splu
+
+    class TrackedFactor:
+        def __init__(self, *args, **kwargs):
+            self.factor = splu(*args, **kwargs)
+            self.creator = get_ident()
+
+        def solve(self, *args, **kwargs):
+            return self.factor.solve(*args, **kwargs)
+
+        def __del__(self):
+            lifetimes.append((self.creator, get_ident()))
+
+    monkeypatch.setattr(sparse_linalg, "splu", TrackedFactor)
     ng.SetNumThreads(2)
     with ng.TaskManager():
         mesh = RevolveLayeredMesh(MERIDIAN, [0.001], 0.02, planes)
@@ -72,7 +91,12 @@ def test_rotation_inverse_matches_unreduced_coupled_operator(planes):
         orbits = boundary.volume_orbits
         stiffness_blocks = _rotation_blocks(k, orbits, orbits, "Curl stiffness")
         mass_blocks = _rotation_blocks(m, orbits, orbits, "Conductive mass")
-        result = _RotationInverse(boundary, stiffness_blocks, mass_blocks, loop)(rhs)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            for _ in range(3):
+                inverse = _RotationInverse(boundary, stiffness_blocks, mass_blocks, loop, pool.map)
+                result = inverse(rhs)
+                del inverse
+        assert lifetimes == [(caller, caller)] * (3 * (len(orbits) // 2 + 1))
     trace = boundary.trace
     coupled = ((k + 1j * m) @ result + loop * (loop @ result)
                + trace.T @ boundary.Apply(trace @ result) / mu0)
