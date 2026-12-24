@@ -4,6 +4,8 @@
 
 - Fix a crash in the vector-potential Newton solver when assembling the iron tangent with cached source values on pyramids.
 
+- Fix the edge orientation of the AMS coarse solver (`radia_ams`) on periodic and Kelvin meshes. Edges whose vertex order reverses under the periodic identification had the wrong sign in the discrete gradient, so CG needed far too many iterations and could stop above the residual limit. On a C-type Kelvin mesh of 91,794 tetrahedra one linear step now takes 59 iterations instead of 1,999. Converged solutions are unchanged.
+
 - Fix `radia.SolveHysteresis` at `order=2` with `state_quadrature_order` of 5 or higher. Quadrature states were paired with the wrong points, so earlier results with these settings are invalid; no error was raised. The default order 3 is unaffected.
 - Fix the coil position of ESRF example 7. Both coil layers were centred at the pole base, 178 mm from the beam axis, and 36 % of the coil volume lay inside the iron. They are now centred at 134 mm and 139 mm as in the original notebook. Earlier example 7 fields, exports and meshes are not valid for the original magnet.
 - Reuse directed charge-Gram blocks in the CPU HACApK build for mirror-symmetric mapped HEX BDM2 meshes. Build statistics report detected host maps and reused blocks.

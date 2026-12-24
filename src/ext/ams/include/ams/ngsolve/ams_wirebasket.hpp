@@ -61,13 +61,9 @@ inline shared_ptr<SparseMatrix<double>> BuildLowestOrderGradient(const ngcomp::M
         }
         auto columns = gradient->GetRowIndices(e);
         auto values = gradient->GetRowValues(e);
-        if (first < second) {
-            columns[0] = first;  values[0] = -1.0;
-            columns[1] = second; values[1] = 1.0;
-        } else {
-            columns[0] = second; values[0] = 1.0;
-            columns[1] = first;  values[1] = -1.0;
-        }
+        // The mapped numbers can reverse the physical order: orient by them, as the element does.
+        columns[0] = std::min(first, second); values[0] = -1.0;
+        columns[1] = std::max(first, second); values[1] = 1.0;
     });
     return gradient;
 }

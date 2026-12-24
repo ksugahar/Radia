@@ -1,4 +1,4 @@
-"""Guards: periodic HCurl edge numbering in wirebasket AMS. Assumes: two translated tetrahedra."""
+"""Guards: periodic HCurl edge numbering and orientation in wirebasket AMS. Assumes: translated tetrahedra, two boxes."""
 
 import numpy as np
 import pytest
@@ -174,3 +174,48 @@ def test_wirebasket_ams_pi_reproduces_constant_fields(periodic, complex_):
     want, active = _expected_pi_one(mesh, fes, periodic)
     assert active.sum() == (mesh.nedge - 3 if periodic else mesh.nedge)
     np.testing.assert_allclose(got[active], want[active], atol=1e-12, rtol=0)
+
+
+@pytest.mark.parametrize("complex_", [False, True])
+def test_wirebasket_ams_gradient_is_curl_free_across_the_seam(complex_):
+    """K G = 0 on the free edges of two boxes paired at one face, where the mapped vertex
+    numbers reverse the physical order of edges that leave the slave face. One reversed row leaves a
+    residual of the size of K and stalls CG on Kelvin meshes."""
+    from netgen.occ import Box, Glue, IdentificationType, OCCGeometry, X, gp_Trsf
+    from radia import ams
+
+    first, second = Box((0, 0, 0), (1, 1, 1)), Box((3, 0, 0), (4, 1, 1))
+    first.faces.Max(X).Identify(second.faces.Max(X), "seam", IdentificationType.PERIODIC,
+                                gp_Trsf.Translation((3, 0, 0)))
+    mesh = ng.Mesh(OCCGeometry(Glue([first, second])).GenerateMesh(maxh=0.4))
+    vertex_map = [ng.Periodic(ng.H1(mesh, order=1)).GetDofNrs(v)[0] for v in mesh.vertices]
+    fes = ng.Periodic(ng.HCurl(mesh, order=1, nograds=True, complex=complex_))
+    free = np.array(list(fes.FreeDofs()), dtype=bool)
+    ends = [[v.nr for v in edge.vertices] for edge in mesh.edges]
+    reversed_edges = sum(free[e] and (a < b) != (vertex_map[a] < vertex_map[b])
+                         for e, (a, b) in enumerate(ends))
+    assert reversed_edges > 0
+
+    u, v = fes.TnT()
+    matrix = ng.BilinearForm(fes, symmetric=True)
+    matrix += (ng.curl(u) * ng.curl(v) + 1e-6 * u * v) * ng.dx
+    pre = ng.Preconditioner(matrix, "bddc", coarsetype="radia_ams")
+    curl = ng.BilinearForm(fes)
+    curl += ng.curl(u) * ng.curl(v) * ng.dx
+    with ng.TaskManager():
+        matrix.Assemble()
+        curl.Assemble()
+
+    def dense(coo, height, width):
+        out = np.zeros((height, width))
+        np.add.at(out, (np.asarray(coo[0], dtype=int), np.asarray(coo[1], dtype=int)),
+                  np.real(np.asarray(coo[2])))
+        return out
+
+    rows, cols, vals, height, width = ams.AMSCoarseOperators()["G"]
+    gradient = dense((rows, cols, vals), height, width)[: fes.ndof]
+    gradient[~free] = 0
+    stiffness = dense(curl.mat.COO(), fes.ndof, fes.ndof)
+    residual = (stiffness @ gradient)[free]
+    assert np.abs(residual).max() <= 1e-12 * np.abs(stiffness).max()
+    del pre
