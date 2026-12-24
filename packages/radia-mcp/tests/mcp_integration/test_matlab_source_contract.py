@@ -41,15 +41,14 @@ def test_acoustic_validation_references_stay_out_of_native_gateways(monkeypatch)
         assert "radia_mex" not in source
 
 
-def test_root_readme_publishes_separate_cpu_and_gpu_ownership():
+def test_root_readme_and_metadata_state_cpu_gpu_and_matlab_ownership():
     root = Path(__file__).resolve().parents[4]
     readme = (root / "README.md").read_text(encoding="utf-8")
     distribution_section = readme.split("### Related distributions", 1)[1].split("\n### ", 1)[0]
     paragraphs = [" ".join(paragraph.split()) for paragraph in distribution_section.split("\n\n")]
     assert any(all(term in paragraph for term in (
         "Windows", "manylinux x86_64", "Radia wheels", "CPU execution", "pybind11",
-        "NGSolve", "separate radia-gpu distribution", "published extension interface",
-        "CPU/GPU agreement on a workstation GPU", "CPU route remains the GPU agreement reference",
+        "NGSolve", "CPU route remains the GPU agreement reference",
     )) for paragraph in paragraphs)
     assert any(all(term in paragraph for term in (
         "packages/radia-simulink/README.md", "MATLAB and Simulink", "CUDA MEX", "paused",
@@ -59,12 +58,15 @@ def test_root_readme_publishes_separate_cpu_and_gpu_ownership():
     import tomllib
 
     metadata = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
-    assert "gpu" not in metadata["project"]["optional-dependencies"]
-    companion = tomllib.loads((root / "packages/radia-gpu/pyproject.toml").read_text(encoding="utf-8"))
-    requirements = {requirement.name: requirement for requirement in
-                    map(Requirement, companion["project"]["dependencies"])}
-    assert str(requirements["radia"].specifier) == "==" + metadata["project"]["version"]
-    assert str(requirements["nvidia-cufft-cu12"].specifier) == "==11.3.3.41"
+    # CPU use needs no NVIDIA package; the gpu extra adds only the pinned runtime.
+    project = metadata["project"]
+    base = [Requirement(text).name for text in project["dependencies"]]
+    assert not [name for name in base if name.startswith("nvidia-")], base
+    runtime = list(map(Requirement, project["optional-dependencies"]["gpu"]))
+    assert runtime
+    for requirement in runtime:
+        assert requirement.name.startswith("nvidia-"), requirement
+        assert [item.operator for item in requirement.specifier] == ["=="], requirement
     distribution_ci = json.loads((root / "tools/ci_distribution_manifest.json").read_text(encoding="utf-8"))
     assert distribution_ci["lanes"]["radia-simulink-release"]["status"] == "paused"
     assert "Build.ps1 -MatlabMexOnly" not in readme
