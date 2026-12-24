@@ -28,6 +28,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+pytestmark = pytest.mark.skipif(
+    os.environ.get("RADIA_SOURCE_ONLY_CONTRACTS") == "1",
+    reason="requires native mesh and field dependencies",
+)
+
 ENTRY_REL = 1e-10
 OPERATOR_REL = 1e-9
 MASS_REL = 1e-12
