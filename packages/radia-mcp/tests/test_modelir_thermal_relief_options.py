@@ -117,6 +117,10 @@ def test_partial_relief_record(record):
     root = stage.GetDefaultPrim()
     root.ApplyAPI("ModelSpaceAPI")
     root.GetAttribute("space:kind").Set("planar")
+    for outside in ("translation_z", "rotation_x"):
+        selected.Set([outside])
+        with pytest.raises(ValueError, match=f"{outside}.*planar space.*expected"):
+            validate_structural(stage)
     selected.Set(["rotation_z", "translation_x"])
     validate_structural(stage)
     root.GetAttribute("space:planeNormal").Set(Gf.Vec3d(1, 1, 0))

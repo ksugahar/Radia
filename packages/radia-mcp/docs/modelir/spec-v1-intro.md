@@ -418,7 +418,7 @@ For planar models the force acts on the whole positive authored thickness.
 Axisymmetric models and default boundaries cannot use point loads.
 Point loads are compatible with inertia relief.
 
-`study:inertiaReliefAccelerations` selects a nonempty list of distinct rigid
+From ModelIR 1.2.0, `study:inertiaReliefAccelerations` selects a nonempty list of distinct rigid
 accelerations in model axes and requires `study:inertiaRelief = true`.
 An omitted list selects all rigid components. In planar space, a translation
 axis must lie in the plane and a rotation axis must be parallel to
@@ -723,19 +723,6 @@ and retains variable-density continuity d rho/dt + div(rho v) = 0.
 Without a density model the material uses its authored density.
 
 A natural_plate boundary may use prescribed or geometric values.
-By default the plate factor and characteristic length are evaluated per geometric
-face. On thermal fields, `field:plateCoefficientEvaluation = nodal_maximum`
-chooses a mesh-dependent discretization convention. At each node n, consider
-all geometric support faces containing n with a natural_plate condition acting
-on the field in the study. Resolve linear_inclination and
-vertical_height_or_4a_over_p per face first. Take the maximum factor C(n) and
-maximum length L(n) separately over those faces. The maxima can come from
-different faces. Other convection models do not contribute.
-
-This choice requires authored `field:boundaryMatrixQuadrature = edge_midpoints`
-and six-node triangles. Evaluate each natural_plate face's flux using C(n),
-L(n) and T(n) only at the mid-edge nodes, with that face's ambient temperature.
-Without an applicable natural_plate condition the choice has no effect.
 Omitted boundary:plateFactorModel and boundary:characteristicLengthModel
 both mean prescribed. With boundary:plateFactorModel = linear_inclination,
 supply positive boundary:plateFactorVertical, boundary:plateFactorUp and
@@ -765,6 +752,20 @@ A reader refuses a default or empty condition, or a target covering
 multiple geometric faces where that can be determined. Use geometric
 area, perimeter, height and normal. A reader with only mesh geometry
 states that these values are approximate.
+
+By default the plate factor and characteristic length are evaluated per geometric
+face. From ModelIR 1.2.0, on thermal fields `field:plateCoefficientEvaluation = nodal_maximum`
+chooses a mesh-dependent discretization convention. At each node n, consider
+all geometric support faces containing n with a natural_plate condition acting
+on the field in the study. Resolve linear_inclination and
+vertical_height_or_4a_over_p per face first. Take the maximum factor C(n) and
+maximum length L(n) separately over those faces. The maxima can come from
+different faces. Other convection models do not contribute.
+
+This choice requires authored `field:boundaryMatrixQuadrature = edge_midpoints`
+and six-node triangles. Evaluate each natural_plate face's flux using C(n),
+L(n) and T(n) only at the mid-edge nodes, with that face's ambient temperature.
+Without an applicable natural_plate condition the choice has no effect.
 
 ## Transported scalars
 
@@ -1387,8 +1388,8 @@ materials solve the harmonic problem again for each amplitude.
 
 A surface with emissivity epsilon and view factor one to a black ambient
 has outward heat flux q = epsilon sigma_SB (T^4 - Ta^4). Temperatures are
-absolute. The optional positive finite `study:stefanBoltzmannConstant`
-defines one constant per problem for all surface radiation in the study. The
+absolute. From ModelIR 1.2.0, the optional positive finite
+`study:stefanBoltzmannConstant` defines one constant per problem for all surface radiation in the study. The
 default is 5.670374419e-8 W/(m^2 K^4). The choice has no effect without
 surface radiation. A study with an explicit field list whose formulations are
 all known requires a thermal field to author the constant. This law applies to both
