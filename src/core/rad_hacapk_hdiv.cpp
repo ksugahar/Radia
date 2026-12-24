@@ -14957,3 +14957,32 @@ std::vector<std::pair<std::string, double>> RadHACApKChargeGram::LastSolveTiming
     };
 }
 
+long long HexNarrowGapPairs(const double* targets, size_t targetCount, const double* sources, size_t sourceCount, bool sameSet, double ratio)
+{
+    const auto parts = [](const double* nodes, size_t count) {
+        std::vector<rad_hdiv::HexPart> out;
+        for (size_t i = 0; i < count; ++i) {
+            rad_hdiv::HexPart part(nodes + 81*i, 3);
+            if (!rad_hdiv::HexElongated(part)) out.push_back(part);
+        }
+        std::sort(out.begin(), out.end(), [](const rad_hdiv::HexPart& a, const rad_hdiv::HexPart& b) { return a.centre[0] < b.centre[0]; });
+        return out;
+    };
+    const std::vector<rad_hdiv::HexPart> target = parts(targets, targetCount), source = sameSet ? target : parts(sources, sourceCount);
+    double widest = 0.0;
+    for (const auto& s : source) widest = std::max(widest, s.radius);
+    const auto same = [](const double* in, double* out) { std::copy_n(in, 3, out); };
+    long long found = 0;
+    for (size_t i = 0; i < target.size(); ++i) {
+        const rad_hdiv::HexPart& t = target[i];
+        const double reach = 1.5*(t.radius + widest);   // a gap within extent/ratio keeps the centres closer than this
+        auto s = sameSet ? source.begin() + (std::ptrdiff_t)i + 1
+            : std::lower_bound(source.begin(), source.end(), t.centre[0] - reach, [](const rad_hdiv::HexPart& a, double x) { return a.centre[0] < x; });
+        for (; s != source.end() && s->centre[0] <= t.centre[0] + reach; ++s) {
+            if (std::hypot(t.centre[0] - s->centre[0], t.centre[1] - s->centre[1], t.centre[2] - s->centre[2]) > 1.5*(t.radius + s->radius)) continue;
+            if (radia_hdiv_typed::FindHexAdjacency(t.nodes, 3, s->nodes, 3, t.radius + s->radius, same).entity_dim != -1) continue;
+            if (radia_hdiv_typed::HexPairAnisotropy(t.nodes, 3, s->nodes, 3, false, ratio, same) > ratio) ++found;
+        }
+    }
+    return found;
+}

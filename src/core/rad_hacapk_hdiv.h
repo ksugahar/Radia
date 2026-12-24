@@ -87,6 +87,11 @@ struct RadMassRieszCache;
  * The demag operator N = B^T G B is then applied matrix-free as B^T (G-Hmatvec (B m)) with B the
  * sparse charge map; the H-matrix gives the O(N log N) Gram matvec that makes the solve scalable
  * on real geometry.  Stores +G (ComputeSystemEntry = default); MatVec/stats from RadHACApKBase. */
+// Pairs of Q2 HEX cells (81 coordinates each) that share no node and lie closer than extent/ratio, where the BDM1 pair
+// rules lose accuracy. sameSet: the sources are the targets themselves. Elongated cells are left out: layers of a thin
+// conforming mesh are always that close. Shared by the CPU and the device route.
+long long HexNarrowGapPairs(const double* targets, size_t targetCount, const double* sources, size_t sourceCount, bool sameSet, double ratio);
+
 class RadHACApKChargeGram : public RadHACApKBase {
 public:
     // MONOPOLE mode: centroids [n*3] charge centroids; measures [n] cell volumes / face areas;

@@ -5716,6 +5716,11 @@ PYBIND11_MODULE(_radia_pybind, m) {
               HDiv-VIM solver, which owns its separate symmetric CG policy.
           )pbdoc");
 
+    m.def("_hex_narrow_gap_pairs", [](const F64Array& targets, const F64Array& sources, bool same, double ratio) {
+        if (targets.size()%81 || sources.size()%81 || !(ratio >= 1.0)) throw std::invalid_argument("Q2 HEX lattices of 27 nodes and a ratio of at least 1 are required");
+        py::gil_scoped_release release;
+        return HexNarrowGapPairs(targets.data(), (size_t)targets.size()/81, sources.data(), (size_t)sources.size()/81, same, ratio);
+    }, py::arg("targets"), py::arg("sources"), py::arg("same"), py::arg("ratio"));
     m.def("_planar_inverse_material", &radia_planar_charges::PlanarInverseMaterial);
     m.def("_planar_cone", &radia_planar_charges::PlanarCone);
     m.def("_hdiv_cone", &radia_planar_charges::HDivCone);

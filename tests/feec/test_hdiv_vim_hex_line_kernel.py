@@ -83,6 +83,7 @@ def _facing_cubes(gap, shift):
 
 
 @pytest.mark.parametrize("order,limit", [(1, 0.02), (2, 1e-6)])
+@pytest.mark.filterwarnings("ignore:.*BDM1 HEX elements:RuntimeWarning")
 def test_facing_hosts_across_a_narrow_gap_with_shifted_nodes(order, limit):
     """Guards: the gap of a host pair is bounded by the hosts, not by their lattice nodes, which are ten times farther
     apart here. Assumes: two unit cubes, gap 0.03, shift 0.247; the reference integrates the overlap function."""
@@ -104,15 +105,16 @@ def test_facing_hosts_across_a_narrow_gap_with_shifted_nodes(order, limit):
     assert abs(value / reference - 1.0) < limit, (value, reference)
 
 
-def test_an_unresolved_gap_is_reported():
-    """Guards: a gap that would need too many parts is not integrated silently. Assumes: two unit cubes, gaps 0.01 and 0.05."""
+@pytest.mark.parametrize("order,narrow,wide", [(1, 0.1, 0.2), (2, 0.01, 0.05)])
+def test_an_unresolved_gap_is_reported(order, narrow, wide):
+    """Guards: a gap that the pair rules do not resolve is not integrated silently. Assumes: two unit cubes."""
     import warnings
     with ng.TaskManager():
-        with pytest.warns(RuntimeWarning, match="across a gap"):
-            V.build_charge_gram(ng.HDiv(_facing_cubes(0.01, 0.247), order=2))
+        with pytest.warns(RuntimeWarning, match="gap"):
+            V.build_charge_gram(ng.HDiv(_facing_cubes(narrow, 0.247), order=order))
         with warnings.catch_warnings():
             warnings.simplefilter("error", RuntimeWarning)
-            V.build_charge_gram(ng.HDiv(_facing_cubes(0.05, 0.247), order=2))
+            V.build_charge_gram(ng.HDiv(_facing_cubes(wide, 0.247), order=order))
 
 
 def test_flat_affine_pairs_keep_the_closed_form():
