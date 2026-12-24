@@ -425,6 +425,201 @@ def _drive_vector(boundary, impressed_h, impressed_a, loop_h, loop_a):
 
 
 
+class _PeriodCurl:
+    """Element curl at material points, expressed in the first period's frame."""
+
+    def __init__(self, volume, rule, rules, orbits):
+        from scipy.sparse import csr_matrix
+
+        self.orbits = orbits
+        self.periods, self.width = orbits.shape
+        mesh = volume.mesh
+        if mesh.ne % self.periods or rule.ndof % self.periods:
+            raise ValueError("Workpiece material points do not form complete periods")
+        self.points = rule.ndof // self.periods
+        elements_per_period = mesh.ne // self.periods
+        first_period = ng.BitArray(mesh.ne)
+        first_period.Clear()
+        for number in range(elements_per_period):
+            first_period.Set(number)
+        weight = ng.LinearForm(rule)
+        weight_integrator = ng.SymbolicLFI(rule.TestFunction(), simd_evaluate=False)
+        for kind, quadrature in rules.items():
+            weight_integrator.SetIntegrationRule(kind, quadrature)
+        weight += weight_integrator
+        weights = weight.Assemble().vec.FV().NumPy().reshape(self.periods, self.points)
+        self.weight = weights[0].copy()
+        if (not np.all(np.isfinite(weights) & (weights != 0)) or
+                not np.allclose(weights / self.weight, 1, rtol=0, atol=1e-9)):
+            raise ValueError("Workpiece material weights must be finite, nonzero and periodic")
+
+        vector = ng.VectorValued(rule, dim=3)
+        form = ng.BilinearForm(trialspace=volume, testspace=vector)
+        curl_integrator = ng.SymbolicBFI(ng.curl(volume.TrialFunction()) * vector.TestFunction(),
+                                          simd_evaluate=False, definedonelements=first_period)
+        for kind, quadrature in rules.items():
+            curl_integrator.SetIntegrationRule(kind, quadrature)
+        form += curl_integrator
+        matrix = _csr(form.Assemble().mat)
+        where_period = np.empty(volume.ndof, dtype=int)
+        where_local = np.empty(volume.ndof, dtype=int)
+        where_period[orbits] = np.arange(self.periods)[:, None]
+        where_local[orbits] = np.arange(self.width)
+
+        points_by_shape = {}
+        start = 0
+        for number in range(elements_per_period):
+            points = np.asarray(rule.GetDofNrs(ng.ElementId(ng.VOL, number)))
+            if not len(points) or not np.array_equal(points, start + np.arange(len(points))):
+                raise ValueError("Workpiece material points must be consecutive within each element")
+            dofs_per_element = matrix.indptr[start + 1] - matrix.indptr[start]
+            points_by_shape.setdefault((len(points), dofs_per_element), []).append(points)
+            start += len(points)
+        if start != self.points:
+            raise ValueError("First rotation period has an unexpected number of material points")
+
+        self._sector_of_dof = where_period
+        self._local_dof = where_local
+        self.groups = []
+        for (_, dofs_per_element), point_sets in points_by_shape.items():
+            point_sets = np.asarray(point_sets)
+            for first in range(0, len(point_sets), 64):
+                points = point_sets[first:first + 64]
+                rows = points[:, None, :] + np.arange(3)[None, :, None] * rule.ndof
+                if np.any(matrix.indptr[rows + 1] - matrix.indptr[rows] != dofs_per_element):
+                    raise ValueError("Element curl rows have inconsistent trial support")
+                entries = matrix.indptr[rows][..., None] + np.arange(dofs_per_element)
+                columns = matrix.indices[entries]
+                dofs = columns[:, 0, 0]
+                if np.any(columns != dofs[:, None, None, :]):
+                    raise ValueError("Element curl rows do not share the same trial DOFs")
+                values = (matrix.data[entries] / self.weight[points][:, None, :, None])
+                values = values.reshape(len(points), -1, dofs_per_element)
+                sectors, local = where_period[dofs], where_local[dofs]
+                rotated = orbits[(sectors[..., None] + np.arange(self.periods)) % self.periods,
+                                 local[..., None]]
+                destinations, inverse = np.unique((sectors * self.width + local).ravel(), return_inverse=True)
+                scatter = csr_matrix((np.ones(dofs.size), (inverse, np.arange(dofs.size))),
+                                     shape=(len(destinations), dofs.size))
+                self.groups.append((points, values, rotated, sectors, local, destinations, scatter))
+        self._CheckCurl(volume, vector)
+
+    def _CheckCurl(self, volume, vector):
+        random = np.random.default_rng(1043)
+        complex_field = random.standard_normal(volume.ndof) + 1j * random.standard_normal(volume.ndof)
+        calculated = self.Curl(complex_field)
+        field = ng.GridFunction(volume)
+        reference = ng.GridFunction(vector)
+        for offset, coefficients in ((0, complex_field.real), (self.periods, complex_field.imag)):
+            field.vec.FV().NumPy()[:] = coefficients
+            reference.Interpolate(ng.curl(field))
+            expected = reference.vec.FV().NumPy().reshape(3, self.periods, self.points)
+            for period in range(self.periods):
+                angle = 2 * np.pi * period / self.periods
+                c, s = np.cos(angle), np.sin(angle)
+                rotation = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+                error = np.linalg.norm(rotation @ calculated[..., offset + period] - expected[:, period])
+                scale = np.linalg.norm(expected[:, period])
+                if not np.isfinite(error) or error > 1e-9 * scale:
+                    raise ValueError(f"Workpiece curl does not match NGSolve in period {period}")
+
+    @staticmethod
+    def _local_curl(values, rotated, field):
+        local = field[rotated]
+        return values @ np.concatenate((local.real, local.imag), axis=2)
+
+    def Curl(self, field, map_groups=map):
+        """Return curl[component, point, real and imaginary periods]."""
+        result = np.empty((3, self.points, 2 * self.periods))
+
+        def apply(group):
+            points, values, rotated, _, _, _, _ = group
+            curl = self._local_curl(values, rotated, field)
+            result[:, points] = curl.reshape(len(points), 3, points.shape[1], -1).transpose(1, 0, 2, 3)
+
+        list(map_groups(apply, self.groups))
+        return result
+
+    def _collect(self, contributions):
+        periods = self.periods
+        rows = np.zeros((self.orbits.size, 2 * periods))
+        for destinations, contribution in contributions:
+            rows[destinations] += contribution
+        complex_rows = rows[:, :periods] + 1j * rows[:, periods:]
+        result = np.zeros_like(self.orbits, dtype=complex)
+        for shift, block in enumerate(complex_rows.reshape(-1, self.width, periods)):
+            result += np.roll(block.T, shift, axis=0)
+        vector = np.empty(self.orbits.size, dtype=complex)
+        vector[self.orbits] = result
+        return vector
+
+    def Transpose(self, weighted_flux, map_groups=map):
+        """Apply the transpose to flux already multiplied by quadrature weights."""
+        def apply(group):
+            points, values, _, _, _, destinations, scatter = group
+            flux = weighted_flux[:, points].transpose(1, 0, 2, 3).reshape(len(points), values.shape[1], -1)
+            contribution = values.transpose(0, 2, 1) @ flux
+            return destinations, scatter @ contribution.reshape(-1, 2 * self.periods)
+
+        return self._collect(map_groups(apply, self.groups))
+
+    def PrepareTangent(self, unit_flux, reluctivity, radial_increment):
+        weight = self.weight[:, None]
+        weighted_reluctivity = reluctivity * weight
+        weighted_increment = radial_increment * weight
+        return [(unit_flux[:, points].transpose(1, 0, 2, 3),
+                 np.tile(weighted_reluctivity[points], 2)[:, None],
+                 weighted_increment[points][:, None])
+                for points, *_ in self.groups]
+
+    def Tangent(self, field, material, map_groups=map):
+        periods = self.periods
+
+        def apply(item):
+            (points, values, rotated, _, _, destinations, scatter), (unit_flux, reluctivity, radial) = item
+            direction = self._local_curl(values, rotated, field).reshape(unit_flux.shape)
+            product = np.einsum("ecqp,ecqp->eqp", unit_flux, direction)
+            projection = (product[..., :periods] + product[..., periods:])[:, None] * radial
+            direction *= reluctivity
+            direction[..., :periods] += unit_flux[..., :periods] * projection
+            direction[..., periods:] += unit_flux[..., periods:] * projection
+            contribution = values.transpose(0, 2, 1) @ direction.reshape(len(points), values.shape[1], -1)
+            return destinations, scatter @ contribution.reshape(-1, 2 * periods)
+
+        return self._collect(map_groups(apply, zip(self.groups, material)))
+
+    def Blocks(self, coefficient, map_groups=map):
+        from scipy.sparse import csr_matrix
+
+        def assemble(group):
+            points, values, _, sectors, local, _, _ = group
+            scale = np.tile((coefficient * self.weight)[points], 3)[..., None]
+            stiffness = values.transpose(0, 2, 1) @ (values * scale)
+            shift = (sectors[:, None, :] - sectors[:, :, None]) % self.periods
+            row, col = np.broadcast_arrays(local[:, :, None], local[:, None, :])
+            return shift.ravel(), row.ravel(), col.ravel(), stiffness.ravel()
+
+        shift, row, col, stiffness = (np.concatenate(parts) for parts in zip(*map_groups(assemble, self.groups)))
+        blocks = []
+        for period in range(self.periods):
+            selected = shift == period
+            blocks.append(csr_matrix((stiffness[selected], (row[selected], col[selected])),
+                                     shape=(self.width, self.width)))
+        return blocks
+
+    def AverageMassBlocks(self, mass):
+        """Project the assembled mass onto matrices invariant under rotation."""
+        from scipy.sparse import csr_matrix
+
+        entries = mass.tocoo()
+        sectors, local = self._sector_of_dof, self._local_dof
+        shifts = (sectors[entries.col] - sectors[entries.row]) % self.periods
+        return [csr_matrix((entries.data[shifts == offset] / self.periods,
+                            (local[entries.row[shifts == offset]], local[entries.col[shifts == offset]])),
+                           shape=(self.width, self.width))
+                for offset in range(self.periods)]
+
+
 class _HarmonicFactor:
     """Complex volume factor used only inside the rotation preconditioner."""
 
@@ -438,6 +633,7 @@ class _HarmonicFactor:
     def Solve(self, rhs, *, transpose=False):
         return self.factor.solve(rhs, trans="T" if transpose else "N")
 
+
 def _symbol(blocks, harmonic):
     periods = len(blocks)
     return sum(block * np.exp(2j * np.pi * harmonic * k / periods)
@@ -445,20 +641,19 @@ def _symbol(blocks, harmonic):
 
 
 class _RotationInverse:
-    def __init__(self, boundary, stiffness, mass, loop):
+    def __init__(self, boundary, stiffness_blocks, mass_blocks, loop, map_groups=map):
         from scipy.linalg import block_diag
         from scipy.sparse import csr_matrix, vstack
 
         self.orbits = orbits = boundary.volume_orbits
-        self.size = stiffness.shape[0]
+        self.size = orbits.size
+        self.map_groups = map_groups
         periods = len(orbits)
-        stiffness_blocks = _rotation_blocks(stiffness, orbits, orbits, "Curl stiffness")
-        mass_blocks = _rotation_blocks(mass, orbits, orbits, "Conductive mass")
         if not np.allclose(loop[orbits], loop[orbits[0]], rtol=1e-9, atol=1e-9 * abs(loop).max()):
             raise ValueError("Auxiliary loop violates signed rotation symmetry")
-        self.factors = []
         mu0 = 4e-7 * np.pi
-        for harmonic in range(periods // 2 + 1):
+
+        def factor_harmonic(harmonic):
             k, m = (_symbol(blocks, harmonic) for blocks in (stiffness_blocks, mass_blocks))
             if harmonic == 0 or 2 * harmonic == periods:
                 k, m = k.real, m.real
@@ -473,19 +668,26 @@ class _RotationInverse:
                 for i in range(0, trace.shape[0], 64)
             ])
             correction = np.linalg.solve(np.eye(len(air)) + air @ response, air)
-            self.factors.append((factor, trace, correction))
+            return factor, trace, correction
+
+        self.factors = list(map_groups(factor_harmonic, range(periods // 2 + 1)))
 
     def __call__(self, rhs):
         values = np.fft.fft(rhs[self.orbits], axis=0)
         periods = len(values)
-        for harmonic in range(periods):
-            transpose = harmonic > periods // 2
-            factor, trace, correction = self.factors[periods - harmonic if transpose else harmonic]
-            if transpose:
-                trace, correction = trace.conjugate(), correction.T
-            z = factor.Solve(values[harmonic], transpose=transpose)
-            values[harmonic] = z - factor.Solve(
-                trace.conj().T @ (correction @ (trace @ z)), transpose=transpose)
+
+        # Opposite harmonics share a SuperLU factor. Use it serially within each pair.
+        def solve_pair(harmonic):
+            factor, trace, correction = self.factors[harmonic]
+            z = factor.Solve(values[harmonic])
+            values[harmonic] = z - factor.Solve(trace.conjugate().T @ (correction @ (trace @ z)))
+            opposite = (-harmonic) % periods
+            if opposite != harmonic:
+                z = factor.Solve(values[opposite], transpose=True)
+                values[opposite] = z - factor.Solve(
+                    trace.T @ (correction.T @ (trace.conjugate() @ z)), transpose=True)
+
+        list(self.map_groups(solve_pair, range(len(self.factors))))
         result = np.zeros(self.size, dtype=complex)
         result[self.orbits] = np.fft.ifft(values, axis=0)
         return result
@@ -535,6 +737,17 @@ class VolumeFEMBEMSource:
         self.gf = self.loss = self.power = self.update_work = None
         if self._rhs is None:
             raise RuntimeError("A valid workpiece drive is required")
+        from concurrent.futures import ThreadPoolExecutor
+        from threadpoolctl import threadpool_limits
+
+        workers = max(1, min(ng.GetNumThreads(), len(self.boundary.volume_orbits)))
+        if workers > 1:
+            with threadpool_limits(limits=1, user_api="blas"), ThreadPoolExecutor(workers) as pool:
+                self._SolveUpdate(temperature, initial_relative_permeability, pool.map)
+        else:
+            self._SolveUpdate(temperature, initial_relative_permeability, map)
+
+    def _SolveUpdate(self, temperature, initial_relative_permeability, map_groups):
         from scipy.sparse.linalg import LinearOperator, gmres
 
         mesh, boundary = self.mesh, self.boundary
@@ -546,28 +759,32 @@ class VolumeFEMBEMSource:
         field = ng.GridFunction(pair)
         real, imag = field.components
         field_values = field.vec.FV().NumPy()
-        rule = ng.comp.IntegrationRuleSpace(mesh, order=2 * self.order)
-        rules = rule.GetIntegrationRules()
-        temp, sigma, nu, slope = (ng.GridFunction(rule) for _ in range(4))
-        flux = ng.GridFunction(ng.VectorValued(rule, dim=6))
+        if not hasattr(boundary, "period_curl"):
+            rule = ng.comp.IntegrationRuleSpace(mesh, order=2 * self.order)
+            rules = rule.GetIntegrationRules()
+            boundary.period_curl = _PeriodCurl(volume, rule, rules, boundary.volume_orbits)
+            boundary.material_rule = rule, rules
+        curl = boundary.period_curl
+        rule, rules = boundary.material_rule
+        temp, sigma = (ng.GridFunction(rule) for _ in range(2))
         temp.Interpolate(temperature if isinstance(temperature, ng.CF) else ng.CF(temperature))
         temperatures = temp.vec.FV().NumPy()
-        sigma.vec.FV().NumPy()[:] = self.material.Conductivity(temperatures)
-        if not np.all(np.isfinite(sigma.vec.FV().NumPy()) & (sigma.vec.FV().NumPy() > 0)):
+        conductivity = sigma.vec.FV().NumPy()
+        conductivity[:] = self.material.Conductivity(temperatures)
+        if not np.all(np.isfinite(conductivity) & (conductivity > 0)):
             raise ValueError("Workpiece conductivity must be positive and finite")
 
-        def integrator(kind, expression):
-            result = kind(expression, simd_evaluate=False)
-            for element, quadrature in rules.items():
-                result.SetIntegrationRule(element, quadrature)
-            return result
-
-        def material_integrator(kind, expression):
-            # Point-value coefficients have verified SIMD ordering through
-            # quadrature order four. Higher rules require scalar evaluation.
-            if self.order <= 2:
-                return expression * ng.dx(intrules=rules)
-            return integrator(kind, expression)
+        u, v = volume.TnT()
+        mass_form = ng.BilinearForm(volume)
+        mass_integrator = ng.SymbolicBFI(omega * sigma * u * v, simd_evaluate=False)
+        for element, quadrature in rules.items():
+            mass_integrator.SetIntegrationRule(element, quadrature)
+        mass_form += mass_integrator
+        mass = _csr(mass_form.Assemble().mat)
+        mass.eliminate_zeros()
+        mass_blocks = curl.AverageMassBlocks(mass)
+        del mass_form
+        periods, points = curl.periods, curl.points
 
         def split(z):
             return np.r_[z.real, z.imag]
@@ -580,75 +797,60 @@ class VolumeFEMBEMSource:
             z = combined(y)
             return split(trace.T @ boundary.Apply(trace @ z) / mu0 + self._loop * (self._loop @ z))
 
-        curl_field = ng.CF((ng.curl(real), ng.curl(imag)))
-        (ur, ui), (vr, vi) = pair.TnT()
-        trial_curl = ng.CF((ng.curl(ur), ng.curl(ui)))
-        test_curl = ng.CF((ng.curl(vr), ng.curl(vi)))
-        dot = ng.InnerProduct
-        residual_form = ng.LinearForm(pair)
-        residual_form += material_integrator(ng.SymbolicLFI,
-            nu * dot(curl_field, test_curl) + omega * sigma * (real * vi - imag * vr))
-        tangent = ng.BilinearForm(pair)
-        tangent += material_integrator(ng.SymbolicBFI, nu * dot(trial_curl, test_curl)
-            + slope * dot(flux, trial_curl) * dot(flux, test_curl)
-            + omega * sigma * (ur * vi - ui * vr))
-        u, v = volume.TnT()
-        stiff_form, mass_form = ng.BilinearForm(volume), ng.BilinearForm(volume)
-        stiff_form += integrator(ng.SymbolicBFI, nu * ng.curl(u) * ng.curl(v))
-        mass_form += integrator(ng.SymbolicBFI, omega * sigma * u * v)
         rhs = split(self._rhs)
         rhs_norm = np.linalg.norm(rhs)
         if not np.isfinite(rhs_norm) or not np.isfinite(temperatures).all():
             raise ValueError("Workpiece RHS norm and temperature must be finite")
         loss = 0.5 * sigma * omega**2 * (real**2 + imag**2)
-        loss_integral = loss * ng.dx(intrules=rules)
 
         def evaluate(x):
             if not np.isfinite(x).all():
                 raise RuntimeError("Nonfinite workpiece field")
             field_values[:] = x
-            flux.Interpolate(curl_field)
-            amplitude = np.linalg.norm(flux.vec.FV().NumPy().reshape(6, -1), axis=0)
+            z = combined(x)
+            flux = curl.Curl(z, map_groups)
+            amplitude_squared = np.sum(flux[..., :periods]**2 + flux[..., periods:]**2, axis=0)
+            amplitude = np.sqrt(amplitude_squared.T.ravel())
             secant, differential = self.material.Reluctivity(temperatures, amplitude)
             if (not np.isfinite(amplitude).all() or
                     not np.all(np.isfinite(secant) & (secant > 0)) or
                     not np.all(np.isfinite(differential) & (differential > 0))):
                 raise ValueError("Workpiece flux and reluctivity must be finite, with positive reluctivity")
-            nu.vec.FV().NumPy()[:] = secant
-            slope.vec.FV().NumPy()[:] = np.divide(
-                differential - secant, amplitude**2, out=np.zeros_like(amplitude), where=amplitude > 0)
-            return residual_form.Assemble().vec.FV().NumPy() + air(x) - rhs
+            reluctivity = secant.reshape(periods, points).T
+            local_amplitude = amplitude.reshape(periods, points).T
+            active = local_amplitude > np.sqrt(np.finfo(float).tiny)
+            denominator = np.tile(local_amplitude, 2)
+            unit_flux = np.divide(flux, denominator, out=np.zeros_like(flux), where=np.tile(active, 2))
+            radial_increment = np.where(active, (differential - secant).reshape(periods, points).T, 0)
+            if not np.isfinite(radial_increment).all():
+                raise ValueError("Workpiece radial reluctivity increment must be finite")
+            flux_weight = np.tile(reluctivity * curl.weight[:, None], 2)
+            conductive = mass @ z
+            residual = split(curl.Transpose(flux * flux_weight, map_groups) + 1j * conductive)
+            power = 0.5 * omega * np.vdot(z, conductive).real
+            return residual + air(x) - rhs, power, unit_flux, reluctivity, radial_increment
 
-        def averaged_matrix(form, coefficient):
-            values = coefficient.vec.FV().NumPy()
-            saved = values.copy()
-            sectors = len(boundary.volume_orbits)
-            values[:] = np.tile(saved.reshape(sectors, -1).mean(axis=0), sectors)
-            try:
-                return _csr(form.Assemble().mat)
-            finally:
-                values[:] = saved
+        def preconditioner_for(reluctivity):
+            stiffness = curl.Blocks(reluctivity, map_groups)
+            return _RotationInverse(boundary, stiffness, mass_blocks, self._loop, map_groups)
 
         x = np.zeros(2 * size)
         if initial_relative_permeability is not None:
             if not np.isfinite(initial_relative_permeability) or initial_relative_permeability <= 0:
                 raise ValueError("Initial relative permeability must be positive and finite")
-            nu.vec.FV().NumPy()[:] = 1 / (mu0 * initial_relative_permeability)
-            initial = _RotationInverse(
-                boundary, averaged_matrix(stiff_form, nu), averaged_matrix(mass_form, sigma), self._loop)
+            initial = preconditioner_for(np.full(points, 1 / (mu0 * initial_relative_permeability)))
             x = split(initial(self._rhs))
             del initial
-        r = evaluate(x)
+        r, power, unit_flux, reluctivity, radial_increment = evaluate(x)
         steps, powers, residuals = [], [], []
         preconditioner = None
-        direction, image = field.vec.CreateVector(), field.vec.CreateVector()
         for step in range(31):
             error = np.linalg.norm(r)
-            powers.append(float(ng.Integrate(loss_integral, mesh)))
+            powers.append(float(power))
             if not np.isfinite([error, powers[-1]]).all():
                 raise RuntimeError("Nonfinite workpiece residual or loss")
             residuals.append(error / rhs_norm if rhs_norm else error)
-            linear = not np.any(slope.vec.FV().NumPy())
+            linear = not np.any(radial_increment)
             tolerance = 1e-6 if linear else self.nonlinear_tolerance
             if error <= tolerance * rhs_norm:
                 break
@@ -656,14 +858,12 @@ class VolumeFEMBEMSource:
                 raise RuntimeError(f"Workpiece Newton solve did not converge ({residuals[-1]:.3g})")
             if step == 0 or steps[-1] > 10:
                 preconditioner = None
-                preconditioner = _RotationInverse(
-                    boundary, averaged_matrix(stiff_form, nu), averaged_matrix(mass_form, sigma), self._loop)
-            tangent.Assemble()
+                preconditioner = preconditioner_for(reluctivity.mean(axis=1))
+            material_tangent = curl.PrepareTangent(unit_flux, reluctivity, radial_increment)
 
             def apply(y):
-                direction.FV().NumPy()[:] = y
-                image.data = tangent.mat * direction
-                return image.FV().NumPy() + air(y)
+                z = combined(y)
+                return split(curl.Tangent(z, material_tangent, map_groups) + 1j * (mass @ z)) + air(y)
 
             def precondition(y):
                 return split(preconditioner(combined(y)))
@@ -682,11 +882,12 @@ class VolumeFEMBEMSource:
                 fraction = 0.5**backtrack
                 candidate = x - fraction * correction
                 trial = evaluate(candidate)
-                trial_error = np.linalg.norm(trial)
+                trial_error = np.linalg.norm(trial[0])
                 if not np.isfinite(trial_error):
                     raise RuntimeError("Nonfinite workpiece trial residual")
                 if trial_error < error * (1 - 1e-4 * fraction):
-                    x, r = candidate, trial
+                    x = candidate
+                    r, power, unit_flux, reluctivity, radial_increment = trial
                     break
             else:
                 raise RuntimeError("Workpiece Newton line search did not converge")

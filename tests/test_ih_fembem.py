@@ -11,7 +11,7 @@ ng = pytest.importorskip("ngsolve")
 
 from radia.ih_fembem import (
     RevolveLayeredMesh, VolumeFEMBEMSource, _HarmonicFactor, _RevolvedBoundary,
-    _RotationInverse, _check_revolved_boundary, _csr,
+    _PeriodCurl, _RotationInverse, _check_revolved_boundary, _csr, _rotation_blocks, _rotation_orbits,
 )
 
 
@@ -69,7 +69,10 @@ def test_rotation_inverse_matches_unreduced_coupled_operator(planes):
         loop = np.zeros(k.shape[0])
         loop[boundary.volume_orbits] = rng.normal(size=boundary.volume_orbits.shape[1])
         rhs = rng.normal(size=len(loop)) + 1j * rng.normal(size=len(loop))
-        result = _RotationInverse(boundary, k, m, loop)(rhs)
+        orbits = boundary.volume_orbits
+        stiffness_blocks = _rotation_blocks(k, orbits, orbits, "Curl stiffness")
+        mass_blocks = _rotation_blocks(m, orbits, orbits, "Conductive mass")
+        result = _RotationInverse(boundary, stiffness_blocks, mass_blocks, loop)(rhs)
     trace = boundary.trace
     coupled = ((k + 1j * m) @ result + loop * (loop @ result)
                + trace.T @ boundary.Apply(trace @ result) / mu0)
@@ -136,3 +139,86 @@ def test_source_boundary_refuses_missing_or_mislabeled_faces(mutation):
         altered = SimpleNamespace(Elements=lambda region: boundary if region == ng.BND else mesh.Elements(region))
         with pytest.raises(ValueError, match=expected):
             _check_revolved_boundary(altered, 6)
+
+
+@pytest.mark.parametrize(("order", "planes"), [(1, 6), (2, 8), (3, 10)])
+def test_period_curl_matches_direct_assembly(order, planes):
+    ng.SetNumThreads(2)
+    with ng.TaskManager():
+        mesh = RevolveLayeredMesh(MERIDIAN, [0.001], 0.015, planes)
+        volume = ng.HCurl(mesh, order=order)
+        orbits = _rotation_orbits(volume, ng.VOL, planes // 2)
+        rule = ng.comp.IntegrationRuleSpace(mesh, order=2 * order)
+        rules = rule.GetIntegrationRules()
+        operator = _PeriodCurl(volume, rule, rules, orbits)
+        rng = np.random.default_rng(604)
+        x = (rng.normal(size=volume.ndof) + 1j * rng.normal(size=volume.ndof)) * 1e-3
+        y = (rng.normal(size=volume.ndof) + 1j * rng.normal(size=volume.ndof)) * 1e-3
+        periods, points = operator.periods, operator.points
+        computed = operator.Curl(x)
+        vector = ng.VectorValued(rule, dim=3)
+        reference = ng.GridFunction(vector)
+        g = ng.GridFunction(volume)
+        for offset, component in ((0, x.real), (periods, x.imag)):
+            g.vec.FV().NumPy()[:] = component
+            reference.Interpolate(ng.curl(g))
+            expected = np.asarray(reference.vec).reshape(3, periods, points)
+            for period in range(periods):
+                angle = 2 * np.pi * period / periods
+                c, s = np.cos(angle), np.sin(angle)
+                rotation = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+                np.testing.assert_allclose(rotation @ computed[..., offset + period],
+                                           expected[:, period], rtol=1e-9, atol=1e-9)
+
+        nu = ng.GridFunction(rule)
+        temperature = ng.GridFunction(rule)
+        temperature.Interpolate(450 + 3000 * ng.x + 1700 * ng.y)
+        values = 1 + temperature.vec.FV().NumPy().reshape(periods, points) / 500
+        dual = rng.normal(size=computed.shape)
+        weighted_dual = dual * operator.weight[None, :, None]
+        np.testing.assert_allclose(np.vdot(computed, weighted_dual),
+                                   np.vdot(x, operator.Transpose(weighted_dual)).real, rtol=1e-10)
+        nu.vec.FV().NumPy()[:] = values.ravel()
+        u, v = volume.TnT()
+        integrator = ng.SymbolicBFI(nu * ng.curl(u) * ng.curl(v), simd_evaluate=False)
+        for kind, quadrature in rules.items():
+            integrator.SetIntegrationRule(kind, quadrature)
+        form = ng.BilinearForm(volume)
+        form += integrator
+        expected = _csr(form.Assemble().mat) @ x
+        actual = operator.Transpose(computed * np.tile(values.T * operator.weight[:, None], 2))
+        np.testing.assert_allclose(actual, expected, rtol=1e-9, atol=1e-9)
+
+        average = values.mean(axis=0)
+        nu.vec.FV().NumPy()[:] = np.tile(average, periods)
+        expected_blocks = _rotation_blocks(_csr(form.Assemble().mat), orbits, orbits, "Curl")
+        for actual, expected in zip(operator.Blocks(average), expected_blocks):
+            assert abs(actual - expected).max() <= 1e-9 * max(1, abs(expected).max())
+
+        mass_integrator = ng.SymbolicBFI(nu * u * v, simd_evaluate=False)
+        for kind, quadrature in rules.items():
+            mass_integrator.SetIntegrationRule(kind, quadrature)
+        mass_form = ng.BilinearForm(volume)
+        mass_form += mass_integrator
+        average_mass = _csr(mass_form.Assemble().mat)
+        nu.vec.FV().NumPy()[:] = values.ravel()
+        mass = _csr(mass_form.Assemble().mat)
+        expected_mass = _rotation_blocks(average_mass, orbits, orbits, "Mass")
+        for actual, expected in zip(operator.AverageMassBlocks(mass), expected_mass):
+            assert abs(actual - expected).max() <= 1e-9 * abs(average_mass).max()
+
+        def reluctivity(curl):
+            norm_squared = np.sum(curl[..., :periods]**2 + curl[..., periods:]**2, axis=0)
+            return 1 + 0.1 * norm_squared
+
+        def residual(field):
+            curl = operator.Curl(field)
+            return operator.Transpose(curl * np.tile(reluctivity(curl) * operator.weight[:, None], 2))
+
+        magnitude_squared = np.sum(computed[..., :periods]**2 + computed[..., periods:]**2, axis=0)
+        magnitude = np.tile(np.sqrt(magnitude_squared), 2)
+        unit_flux = np.divide(computed, magnitude, out=np.zeros_like(computed), where=magnitude > 0)
+        tangent = operator.PrepareTangent(unit_flux, reluctivity(computed), 0.2 * magnitude_squared)
+        epsilon = 1e-5
+        numerical = (residual(x + epsilon * y) - residual(x - epsilon * y)) / (2 * epsilon)
+        np.testing.assert_allclose(operator.Tangent(y, tangent), numerical, rtol=1e-7, atol=1e-7)
