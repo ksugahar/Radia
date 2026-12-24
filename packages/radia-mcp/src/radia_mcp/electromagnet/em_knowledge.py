@@ -639,9 +639,10 @@ simulation. The Play model is recommended (faster, no sign constraints).
 ## Play Model (Recommended)
 
 ```python
-from radia.hysteresis_io import load_hys_file
+import radia
+from radia.hysteresis_io import ConvertHysteresisLoopsToRadiaPlayModel
 
-K, eta, f_k_tables = load_hys_file('material.hys')
+K, eta, f_k_tables = ConvertHysteresisLoopsToRadiaPlayModel('material.hys')
 mat = radia.PlayHysteresisMaterial(K, eta, f_k_tables)
 # K: number of play operators
 # eta: ndarray[K], play thresholds in Tesla

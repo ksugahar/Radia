@@ -83,8 +83,9 @@ import radia
 with ngsolve.TaskManager():
     iron = radia.SoftIron(iron_mesh, mu_r=200.0)
     radia.Solve(iron, H_external=(H0, 0.0))
-    H = radia.Field(iron, "h", points, include_source=False)
-    torque = radia.Torque(iron, radia.Circle((0.0, 0.0), Rc))
+    H = iron.Field("h", points, include_source=False)
+    torque = radia.Torque(lambda point: iron.Field("h", point),
+                          radia.Circle((0.0, 0.0), Rc))
 ```
 """,
     "validation": """\

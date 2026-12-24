@@ -5,7 +5,6 @@ from radia_mcp.matrix_solvers.direct_solvers_knowledge import SOLVER_CAPACITY
 OVERVIEW = r"""# AMS (radia.ams)
 
 The Radia wheel bundles AMS and AMG preconditioners and iterative solvers.
-Radia 5.6.0 does not provide `radia.ams` (import raises `ModuleNotFoundError`). Every recipe here requires a Radia release after 5.6.0.
 
 The native CPU implementation lives in `src/ext/ams`.
 
@@ -17,8 +16,7 @@ The native CPU implementation lives in `src/ext/ams`.
 - Reserve `sparsecholesky` for small systems with a suitable matrix.
 - Use COCR for complex-symmetric systems and GMRES for nonsymmetric systems.
 
-Migration: the former `sparsesolv` tool and `radia.sparsesolv_ngsolve` module
-are now `ams` and `radia.ams`.
+Migration: use `radia.ams` and the `ams` tool for existing SparseSolv workflows.
 
 ## Architecture
 

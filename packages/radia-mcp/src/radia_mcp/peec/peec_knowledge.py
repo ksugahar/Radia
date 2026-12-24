@@ -333,7 +333,7 @@ PEEC_FASTHENRY = """
 ## Parsing FastHenry Input Files
 
 ```python
-from fasthenry_parser import FastHenryParser
+from radia.fasthenry_parser import FastHenryParser
 
 parser = FastHenryParser()
 parser.ParseFile('inductor.inp')
@@ -346,7 +346,7 @@ topo = builder.build_topology()
 freqs = parser.GetFrequencies()
 
 # Solve conductor / shielded PEEC. .magnetic blocks are rejected by solve().
-result = parser.solve(freqs)
+result = parser.Solve(freqs)
 ```
 
 ## Supported Directives
@@ -366,7 +366,7 @@ result = parser.solve(freqs)
 ## Magnetic Core Input (.magnetic)
 
 FastHenry `.magnetic` blocks are parsed only so inputs can be diagnosed.
-`parser.solve()` raises and points you to HDiv-VIM / reduced FEM for
+`parser.Solve()` raises and points you to HDiv-VIM / reduced FEM for
 magnetic cores.
 
 ## FastHenry .inp File Format Example
@@ -474,20 +474,21 @@ accuracy. (The full Dowell continued-fraction derivation is in
 For H-dependent (nonlinear) surface impedance on magnetic conductors:
 
 ```python
-from radia.esim_cell_problem import ESIMCellProblem
+from radia.esim_cell_problem import ESIMCellProblemSolver, RequireESIMConverged
 
 # BH curve data: [[H (A/m), B (T)], ...]
 BH_DATA = [[0, 0], [100, 0.1], [1000, 1.2], [50000, 2.0]]
 
-esim = ESIMCellProblem(
+esim = ESIMCellProblemSolver(
     bh_curve=BH_DATA,
     sigma=10e6,        # Conductivity [S/m]
-    freq=8000,         # Frequency [Hz]
+    frequency=8000,    # Frequency [Hz]
 )
 
 # Solve cell problem for surface field H0
-Z_s = esim.solve(H0=1000.0)
-# Z_s = complex surface impedance [Ohm/m^2]
+result = esim.Solve(H0=1000.0)
+RequireESIMConverged(result)
+Z_s = result["Z"]  # Complex surface impedance [Ohm]
 ```
 
 ESIM solves the 1D cell problem:

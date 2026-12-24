@@ -949,7 +949,7 @@ FastHenry .inp file  -->  FastHenryParser  -->  PEECBuilder (C++)  -->  PEECCirc
 ## Quick Start: FastHenry Input
 
 ```python
-from fasthenry_parser import FastHenryParser
+from radia.fasthenry_parser import FastHenryParser
 
 parser = FastHenryParser()
 parser.ParseString(\"\"\"
@@ -966,7 +966,7 @@ E1 N1 N2 w=1 h=1 nwinc=3 nhinc=3
 .end
 \"\"\")
 
-result = parser.solve()
+result = parser.Solve()
 print(f"DC: R={result['R'][0]*1e3:.3f} mOhm, L={result['L'][0]*1e9:.1f} nH")
 ```
 
@@ -1769,7 +1769,7 @@ solver.SetSourceFromCallback(lambda x,y,z: (Hx, Hy, Hz), resolution=31)
 solver.SetSourceCoefficientFunction(H_source_cf)
 
 # Solve
-solver.solve(method='auto')  # 'single' if mu_r<5000, 'two' otherwise
+solver.Solve(method='auto')  # 'single' if mu_r<5000, 'two' otherwise
 
 # Results
 B_cf = solver.GetFluxDensity()        # CoefficientFunction (Tesla)
@@ -2537,7 +2537,7 @@ solver = ESIMFiniteSlabSolver(
     sigma=5e6,              # [S/m]
     frequency=10000         # [Hz]
 )
-result = solver.solve(H0=1000)
+result = solver.Solve(H0=1000)
 # result['Z']: surface impedance with coth(gamma*t) correction
 # result['R_ac_over_R_dc']: AC/DC resistance ratio
 # result['H_profile']: H(z) depth profile
@@ -2571,11 +2571,12 @@ solver = ESIMCellProblemSolver(
 
 ### 1. PEEC Conductor Impedance (Radia)
 
-ESIMCoupledSolver uses ESI tables for PEEC conductor impedance:
+For a configured coil and ESIM workpiece, compute coil impedance including the reflected workpiece load:
 ```python
 from radia.esim_coupled_solver import ESIMCoupledSolver
-solver = ESIMCoupledSolver(topology, bh_curve, sigma, freq)
-Z_port = solver.ComputePortImpedance()
+solver = ESIMCoupledSolver(coil, workpiece, freq)
+solver.Solve()
+Z_port = solver.GetImpedanceSummary()["Z_total"]
 ```
 
 ### 2. NGSolve FEM Robin BC
@@ -2838,8 +2839,10 @@ All share the same geometry and coordinate system for cross-validation.
 ## Level 1: PEEC (fast screening)
 
 ```python
-from fasthenry_parser import FastHenryParser
-result = FastHenryParser().ParseString(inp).solve()  # L, R, Z(f)
+from radia.fasthenry_parser import FastHenryParser
+parser = FastHenryParser()
+parser.ParseString(inp)
+result = parser.Solve()  # L, R, Z(f)
 ```
 - Sub-second for 100 frequency points
 - Magnetic core via Delta_L from the Radia HDiv-VIM soft-iron route
@@ -2849,9 +2852,9 @@ result = FastHenryParser().ParseString(inp).solve()  # L, R, Z(f)
 
 ```python
 from radia.ngsbem_peec import NGBEMPEECSolver
-solver = NGBEMPEECSolver(mesh, order=0, sigma=5.8e7)
-solver.Assemble(intorder=6)
-Z = solver.SolveFrequency(1e6)
+solver = NGBEMPEECSolver(mesh, order=0, sigma=5.8e7, intorder=6)
+solver.Assemble()
+Z = solver.SolveFrequency([1e6])[0]
 ```
 - Surface current captures skin/proximity effects
 - Eddy current: scalar FEM-BEM (mu_r=1) or vector FEM-BEM (any mu_r)
@@ -3095,7 +3098,7 @@ robin = -1j * omega / Z_s
 a_bf += robin * u.Trace() * v.Trace() * ds("wp_surface")
 
 # ESIM Karl iteration for nonlinear Z_s:
-sol = esim_solver.solve(H_t_rms)
+sol = esim_solver.Solve(H_t_rms)
 Z_s = relax * sol['Z'] + (1 - relax) * Z_s_old
 ```
 

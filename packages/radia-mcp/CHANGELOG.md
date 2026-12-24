@@ -5,168 +5,119 @@ shipped** + **why** in compact form. Older releases (≤ 0.4) are
 omitted; the 0.5 → 0.6 jump is when the standalone `radia-mcp` wheel
 crystallized as its own package.
 
-## [Unreleased]
+## [3.1.0]
 
-- Allow omitted thermostat timing, clarify hardening table endpoints and require applied APIs for law metadata.
+### Requirements
 
-- Define stationary-conduction current and cut conditions for closed solid coils.
+- Install Radia 5.7.0 or newer for Radia-backed extras.
+- Import `radia_mcp.modelir.usd_io` before opening a USD file for validation. Validators require the ModelIR schema to be registered.
+- Apply the API that defines each law word in ModelIR 1.1.0 records. Validators reject properties authored without their defining API. ModelIR 1.0.x records keep their meaning.
 
-- Define structural mass, initial acceleration and static free-motion choices.
+### ModelIR 1.1.0 — records and geometry
 
 - Define planar field thickness and triangular surface quadrature.
-
-- Define magnetic nodal stress, integration regions and tetrahedral quadrature.
-
-- Define staged nominal initial strain for large deformation.
-
-- Define strain measures for linearization about a deformed state.
-
-- Define plane, spherical and cylindrical acoustic absorbing boundaries.
-
-- Require ModelIR schema registration before validating USD records.
-
 - Use `space:planeNormal` in planar checks of incident waves, Hall flux density and cylindrical material axes.
-
-- Define per-face inclination and geometric length for natural plate convection.
-
-- Define irreversible permanent-magnet demagnetization with recoil from the lowest field.
-
-- Define steady and nested rotating frames for fluid fields in ModelIR.
-
-- Define paired internal fans for incompressible flow in ModelIR.
-
-- Define power-mean velocity wall blending and thermal wall functions with optional Kader blending.
-
-- Define potential-flow initial velocity for incompressible single-phase flow.
-
-- Define temperature-stage ramps and geometry tolerances for second-order asymptotic boundaries.
-
-- Define multilinear kinematic hardening and hardening-table temperature extrapolation.
-
 - Scope boundary conditions per study and define piezoelectric eigenfrequency linearization about a stationary state.
-
-- Use edge supports for planar and axisymmetric flow wall motion, velocity potential, scalar boundary values, and floating temperature.
-
-- Add the optional CAD mesh format for STEP geometry, mesh tables, names, and winding geometry. The build123d server can check folders, list names, and carry names to edited STEP geometry.
-
-- Clarify circuit source polarity and capacitor behavior in a stationary start.
-
-- Define frozen stationary velocity imports and turbulent thermal diffusivity.
-
-- Define an inflow scalar value per opening through the total entering flux.
-
 - Define mesh-node material axes with nodal tensor interpolation or element-mean frames.
-
-- Correct the TEAM Problem 7 description from its problem statement: plate, square hole, racetrack coil, 2742 ampere-turns, 50 and 200 Hz, measured flux density, and a warning about the surface labels of the eddy-current tables.
-
-- Recommend total potential in the iron with AMG-preconditioned CG for mixed total/reduced Omega, and correct where the reduced-potential cancellation error occurs: in high-permeability, weakly saturated iron.
-
 - ModelIR mesh-cell regions can combine selections from multiple mesh bindings, and planar and axisymmetric acoustic pressure can use edge supports.
-
-- Specify harmonic material loss factors and prescribed-current electrodes.
-
-- Define frequency-dependent total core-loss tables.
-
-- Define acoustic impedance on elastic and piezoelectric surfaces.
-
-- Define the magnetic wall for a uniform applied field.
-
 - Define field-specific factors for periodic pairs.
-
-- Define circuit diode and switch laws and motor friction at rest.
-
-- Define structural sheets, shell rotations and edge moments.
-
-- Define initial stress-free strain for structural regions.
-
-- Define Akima B-H interpolation and the choice of abscissa.
-
-- Clarify the uniform mechanical temperature and its thermal-strain role.
-
-- Define the second-order spherical asymptotic boundary for magnetostatics.
-
-- Define prescribed fluid outlet speed, volume flow rate, and fan outlet.
-
-- Define an optional inlet-outlet loss based on boundary mean speed.
-
-- Define the two-layer wall treatment and its wall constants.
-
-- Define two-branch WLF shifts for Prony relaxation.
-
-- Define eigenfrequency linearization about a deformed stationary state.
-
-- Define the isochoric neo-Hookean law with quadratic volumetric energy.
-
-- Define incremental B-H permeability and DC coil bias.
-
-- Define alternating cylindrical and circular-arc magnet poles.
-
-- Define power-law creep with time and strain hardening.
-
-- Define Prony relaxation and time-temperature shifts.
-
-- Define tangent and secant thermal expansion tables for scalar and tensor coefficients.
-
-- Refuse unsupported source time laws and surface radiation before selecting a ModelIR solver route.
-
-- Describe scalar surface radiation in Python ModelIR records.
-
 - Describe stepwise time tables and harmonic source amplitude envelopes.
-
-- Describe staged structural body loads and generated cylinders.
-
-- Describe the isotropic Hall law and electrode deposit growth.
-
-- Describe signed power-law convection, emissivity tables, discontinuities and transient thermostats.
-
 - Describe cylindrical material coordinate systems and their position-dependent axes.
-
 - Describe and validate field coupling quantities, directions, temporal modes, transfer representations and thermal advection in ModelIR 1.1.
-
-- Describe position-dependent initial velocity with nearest-point or piecewise-linear interpolation along a line.
-
-- Describe structural joint loads and isotropic thermoelastic damping.
-
-- Describe porous momentum resistance and steady age-of-air transport.
-
-- Describe acoustic incident plane waves and dispersive fluid properties.
-
-- Describe multilinear isotropic hardening, two-phase flow and material coordinate systems.
-
-- Describe structural region activity and inactive-region treatment by load stage.
-
-- Describe inlet-outlet pressure and optional inflow temperature and turbulence state.
-
-- Describe floating thermal boundaries with a prescribed total outward heat flow.
-
-- Describe prescribed translation and whole-machine rotational dynamics in ModelIR 1.1.
-
-- Describe additional turbulence models, B-H extrapolation, structural point loads and
-  load stages, and temperature-dependent film coefficients in ModelIR 1.1.0.
-
-- Add a total heat power source to ModelIR.
-
 - Add ModelIR time-function, winding, circuit, rotating-machine, conductor-group,
   lamination and generated mesh-cell descriptions with validation and reference calculations.
-
-- Describe volume and point charge, applied magnetic fields, flow boundary
-  conditions and buoyancy, and transported scalars in ModelIR 1.1.0.
-
 - Describe control-point splines, cylindrical magnet remanence, bilinear plasticity,
   inertia relief, electric and thermal contact resistance, acoustic pressure and
   complex impedance, and Tafel and linear electrode kinetics in ModelIR 1.1.0.
-
-- Record frequency-source phase and peak or RMS current amplitudes in ModelIR, and declare HDF5 dependencies for the affected extras.
-
 - Describe and validate neutral imported study results and mesh-indexed HDF5 values in ModelIR 1.1.0. Readers refuse imported states they cannot apply.
+- ModelIR 1.1.0 describes default exterior field conditions and generates exterior regions from exact reference geometry using cube, directional box and sphere rules with optional planar cuts.
 
-- Reject ModelIR properties authored without their defining API in records from 1.1.0.
+### ModelIR 1.1.0 — electromagnetics and circuits
 
+- Define stationary-conduction current and cut conditions for closed solid coils.
+- Define magnetic nodal stress, integration regions and tetrahedral quadrature.
+- Define irreversible permanent-magnet demagnetization with recoil from the lowest field.
+- Clarify circuit source polarity and capacitor behavior in a stationary start.
+- Specify harmonic material loss factors and prescribed-current electrodes.
+- Define frequency-dependent total core-loss tables.
+- Define the magnetic wall for a uniform applied field.
+- Define circuit diode and switch laws and motor friction at rest.
+- Define Akima B-H interpolation and the choice of abscissa.
+- Define the second-order spherical asymptotic boundary for magnetostatics.
+- Define incremental B-H permeability and DC coil bias.
+- Define alternating cylindrical and circular-arc magnet poles.
+- Describe the isotropic Hall law and electrode deposit growth.
+- Describe additional turbulence models, B-H extrapolation, structural point loads and
+  load stages, and temperature-dependent film coefficients in ModelIR 1.1.0.
+- Describe volume and point charge, applied magnetic fields, flow boundary
+  conditions and buoyancy, and transported scalars in ModelIR 1.1.0.
+- Record frequency-source phase and peak or RMS current amplitudes in ModelIR, and declare HDF5 dependencies for the affected extras.
 - Describe and validate first-order asymptotic open boundaries for three-dimensional electrostatics in ModelIR 1.1.0.
 
+### ModelIR 1.1.0 — structures
+
+- Define structural mass, initial acceleration and static free-motion choices.
+- Define staged nominal initial strain for large deformation.
+- Define strain measures for linearization about a deformed state.
+- Define multilinear kinematic hardening and clarify hardening-table endpoints and temperature extrapolation.
+- Define structural sheets, shell rotations and edge moments.
+- Define initial stress-free strain for structural regions.
+- Clarify the uniform mechanical temperature and its thermal-strain role.
+- Define two-branch WLF shifts for Prony relaxation.
+- Define eigenfrequency linearization about a deformed stationary state.
+- Define the isochoric neo-Hookean law with quadratic volumetric energy.
+- Define power-law creep with time and strain hardening.
+- Define Prony relaxation and time-temperature shifts.
+- Define tangent and secant thermal expansion tables for scalar and tensor coefficients.
+- Describe staged structural body loads and generated cylinders.
+- Describe structural joint loads and isotropic thermoelastic damping.
+- Describe multilinear isotropic hardening, two-phase flow and material coordinate systems.
+- Describe structural region activity and inactive-region treatment by load stage.
+- Describe prescribed translation and whole-machine rotational dynamics in ModelIR 1.1.
+
+### ModelIR 1.1.0 — fluids, thermal and acoustics
+
+- Define plane, spherical and cylindrical acoustic absorbing boundaries.
+- Define per-face inclination and geometric length for natural plate convection.
+- Define steady and nested rotating frames for fluid fields in ModelIR.
+- Define paired internal fans for incompressible flow in ModelIR.
+- Define power-mean velocity wall blending and thermal wall functions with optional Kader blending.
+- Define potential-flow initial velocity for incompressible single-phase flow.
+- Define temperature-stage ramps and geometry tolerances for second-order asymptotic boundaries.
+- Use edge supports for planar and axisymmetric flow wall motion, velocity potential, scalar boundary values, and floating temperature.
+- Define frozen stationary velocity imports and turbulent thermal diffusivity.
+- Define an inflow scalar value per opening through the total entering flux.
+- Define acoustic impedance on elastic and piezoelectric surfaces.
+- Define prescribed fluid outlet speed, volume flow rate, and fan outlet.
+- Define an optional inlet-outlet loss based on boundary mean speed.
+- Define the two-layer wall treatment and its wall constants.
+- Describe scalar surface radiation in Python ModelIR records.
+- Describe signed power-law convection, emissivity tables, discontinuities and transient thermostats with optional timing.
+- Describe position-dependent initial velocity with nearest-point or piecewise-linear interpolation along a line.
+- Describe porous momentum resistance and steady age-of-air transport.
+- Describe acoustic incident plane waves and dispersive fluid properties.
+- Describe inlet-outlet pressure and optional inflow temperature and turbulence state.
+- Describe floating thermal boundaries with a prescribed total outward heat flow.
+- Add a total heat power source to ModelIR.
+
+### CAD mesh format
+
+- Add the optional CAD mesh format for STEP geometry, mesh tables, names, and winding geometry. The build123d server can check folders, list names, and carry names to edited STEP geometry.
+
+### Knowledge corrections
+
+- Update CAD-to-PEEC, hysteresis, scalar potential, ESIM and BEM examples to use the Radia 5.7.0 API.
+- Correct the TEAM Problem 7 description from its problem statement: plate, square hole, racetrack coil, 2742 ampere-turns, 50 and 200 Hz, measured flux density, and a warning about the surface labels of the eddy-current tables.
+- Recommend total potential in the iron with AMG-preconditioned CG for mixed total/reduced Omega with a Radia release after 5.7.0, and correct where the reduced-potential cancellation error occurs: in high-permeability, weakly saturated iron.
 - Document a disposable Netgen mesh cache for repeated loads inside TaskManager.
 
-- ModelIR 1.1.0 describes default exterior field conditions and generates exterior regions from exact reference geometry using cube, directional box and sphere rules with optional planar cuts.
+### Fixes
+
+- Preserve explicit zero winding values during ModelIR transfer and reject degenerate transverse nodal axes.
+- Read one-entry USD arrays in ModelIR laws and handle switch cycles at floating period boundaries and large angles.
+- Reject unknown ModelIR 1.1 names and USD transform operations omitted from the operation order.
+- Keep optional Blender development reload available in inventory checks.
+- Refuse unsupported source time laws and surface radiation before selecting a ModelIR solver route.
 
 ## [3.0.0]
 

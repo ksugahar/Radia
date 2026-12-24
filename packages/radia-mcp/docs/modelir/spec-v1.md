@@ -3,7 +3,7 @@
 Python readers import `radia_mcp.modelir.usd_io` before opening USD. Validation requires the ModelIR applied schemas to be registered in USD.
 From ModelIR 1.1.0, law validation requires authored schema properties to have their defining API applied.
 
-The `nonlinear_bh` route requires Picard diagnostics from a Radia release after 5.6.0.
+The `nonlinear_bh` route uses Radia 5.7.0 Picard diagnostics.
 
 ModelIR defines the analysis problem in SI units. Use STEP for external
 geometry and OpenUSD for scene composition, coordinate transforms and time
@@ -115,7 +115,7 @@ refer to the number of components.
 
 | Route and member | Type and SI unit | Presence and meaning |
 |---|---|---|
-| Coil and Kelvin `sources[].geometry.kind` | token | Required. `circular_loop`, `finite_solenoid` or `filaments` selects the winding geometry. Loops and solenoid stations are circular annuli. Results using arcs include optional `provenance.arc_geometry` with value `exact` when perturbation is disabled or `perturbed` on Radia 5.6.0. Filaments require `paths`, an array of point sequences in m. |
+| Coil and Kelvin `sources[].geometry.kind` | token | Required. `circular_loop`, `finite_solenoid` or `filaments` selects the winding geometry. Loops and solenoid stations are circular annuli. Results using arcs include optional `provenance.arc_geometry` with value `exact`. Filaments require `paths`, an array of point sequences in m. |
 | Coil and Kelvin `sources[].geometry.radius`, `width`, `height` | numbers, m | Required. Mean radius and radial and axial section dimensions. |
 | Coil and Kelvin `sources[].geometry.center` | three numbers, m | Optional. Centre defaults to the origin. |
 | Coil and Kelvin `sources[].geometry.axis`, `radial_reference` | unit three-vectors | Optional. Axial and first in-plane directions of the right-handed winding frame. |

@@ -1,11 +1,8 @@
 """Solve a solver-neutral magnetostatic case from a ModelIR layer."""
 
 import hashlib
-import inspect
 import json
 import math
-import re
-from functools import lru_cache
 from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
@@ -21,25 +18,6 @@ class ModelIRNotConverged(RuntimeError):
     """The solver failed the true-residual requirement."""
 
     error_id = "radia:solve:not_converged"
-
-
-class ModelIREnvironmentUnavailable(ImportError):
-    """An installed solver lacks a required capability."""
-
-    error_id = "radia:environment:unavailable"
-
-
-@lru_cache(maxsize=1)
-def _arc_supports_exact_geometry(constructor):
-    try:
-        parameter = inspect.signature(constructor).parameters.get("Perturb")
-    except (TypeError, ValueError):
-        # pybind11 exposes the signature on the initializer's docstring.
-        signature = getattr(constructor.__init__, "__doc__", "") or ""
-        return re.search(r"\bPerturb\s*:\s*bool\b", signature) is not None
-    return parameter is not None and parameter.kind in {
-        inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY,
-    }
 
 
 def _requested_points(output):
@@ -108,14 +86,12 @@ def _coil_objects(source):
                        0.5 * current * weights, strict=True)
     else:
         raise ValueError(f"Unsupported coil geometry: {kind}")
-    # Remove the fallback once the dependency floor reaches Radia 5.7.0.
-    arc_options = {"Perturb": False} if _arc_supports_exact_geometry(ArcCurrent) else {}
     for offset, ampere_turns in stations:
         # Preserve the annulus geometry without changing Radia's process defaults.
         coil = ArcCurrent(
             [0, 0, 0], [radius - width / 2, radius + width / 2],
             [0, math.tau], height, 40, "man", "z", ampere_turns / (width * height),
-            **arc_options,
+            Perturb=False,
         )
         transform = Translation((np.asarray(center) + offset * axis).tolist())
         if angle:
@@ -314,11 +290,7 @@ def _solve_modelir(path, out_path, handles):
         source.geometry.get("kind") in {"circular_loop", "finite_solenoid"}
         for source in model.sources
     ):
-        from radia import ArcCurrent
-
-        result["provenance"]["arc_geometry"] = (
-            "exact" if _arc_supports_exact_geometry(ArcCurrent) else "perturbed"
-        )
+        result["provenance"]["arc_geometry"] = "exact"
     if hdiv_demag is not None:
         result["hdiv_demag"] = hdiv_demag
         result["provenance"]["iterations"] = hdiv_demag["iterations"]

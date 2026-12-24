@@ -5,10 +5,10 @@ import math
 import pytest
 
 pytest.importorskip("pxr")
-radia = pytest.importorskip("radia")
+pytest.importorskip("radia")
 
 from radia_mcp.modelir import ModelIR, Output, Source
-from radia_mcp.modelir.solve import SolveModelIR, _arc_supports_exact_geometry
+from radia_mcp.modelir.solve import SolveModelIR
 from radia_mcp.modelir.usd_io import write_model
 
 
@@ -100,9 +100,8 @@ def test_exact_loop_field_against_elliptic_integrals(tmp_path):
     path = tmp_path / "loop.usda"
     write_model(path, model)
     result = SolveModelIR(path)
-    expected_geometry = "exact" if _arc_supports_exact_geometry(radia.ArcCurrent) else "perturbed"
-    assert result["provenance"]["arc_geometry"] == expected_geometry
-    limit = 1e-9 if expected_geometry == "exact" else 1e-6
+    assert result["provenance"]["arc_geometry"] == "exact"
+    limit = 1e-9
     actual = result["fields"][0]["B"]
 
     # Average the exact filament field over the rectangular conductor section.
@@ -122,26 +121,3 @@ def test_exact_loop_field_against_elliptic_integrals(tmp_path):
         error = np.linalg.norm(field - expected) / np.linalg.norm(expected)
         print(f"r={r}, z={z}: relative field error={error:.6g}")
         assert error <= limit
-
-
-def test_old_arc_constructor_reports_perturbed(tmp_path, monkeypatch):
-    from radia_mcp.modelir.entry import modelir_solve
-
-    original = radia.ArcCurrent
-    calls = []
-
-    def old_arc(center, radii, phi, height, segments, mode, axis, density):
-        calls.append(density)
-        return original(center, radii, phi, height, segments, mode, axis, density)
-
-    monkeypatch.setattr(radia, "ArcCurrent", old_arc)
-    path = tmp_path / "loop.usda"
-    model = ModelIR("Compatibility check", sources=[Source(
-        "loop", "coil", "air", current=2.0,
-        geometry={"kind": "circular_loop", "radius": 0.1, "width": 0.001, "height": 0.002},
-    )])
-    write_model(path, model)
-    result = modelir_solve(str(path))
-    assert not result.is_error
-    assert calls
-    assert result.structured_content["provenance"]["arc_geometry"] == "perturbed"

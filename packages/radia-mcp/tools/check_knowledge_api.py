@@ -30,7 +30,6 @@ def cited_modules(source):
 
 def check_installed():
     package = Path(__file__).resolve().parents[1] / "src" / "radia_mcp"
-    radia_source = package.parents[3] / "src"
     failures = []
     for path in sorted(package.rglob("*.py")):
         if "knowledge" not in path.parts and "knowledge" not in path.stem:
@@ -39,14 +38,6 @@ def check_installed():
             try:
                 importlib.import_module(module)
             except ImportError as error:
-                candidate = radia_source.joinpath(*module.split("."))
-                # AMS is native on main, with its checked-in interface stub.
-                if (
-                    module == "radia.ams"
-                    and version("radia") == "5.6.0"
-                    and candidate.with_suffix(".pyi").is_file()
-                ):
-                    continue
                 # URN is present in the wheel and imports with the dedicated extra.
                 if (
                     module == "radia.urn"

@@ -32,7 +32,9 @@ Available extras are `blender`, `build123d`, `cad-mesh`, `cubit`, `full`, `gmsh`
 
 ## ModelIR
 
-ModelIR supports circular loops and finite solenoids on Radia 5.6.0. Arc results report `arc_geometry` as `perturbed` on 5.6.0 or `exact` when Radia supports disabling perturbation. The measured relative error on 5.6.0 against the circular-loop reference was at most 1.7e-8. The ModelIR `nonlinear_bh` route and all `radia.ams` recipes require a Radia release after 5.6.0. Radia 5.6.0 does not provide `radia.ams`. See the [ModelIR v1 specification](docs/modelir/spec-v1.md).
+ModelIR supports circular loops and finite solenoids with exact arc geometry on Radia 5.7.0. See the [ModelIR v1 specification](docs/modelir/spec-v1.md).
+
+Install `radia-mcp[cad-mesh]` to read and write the CAD mesh format.
 
 ## MCP servers
 

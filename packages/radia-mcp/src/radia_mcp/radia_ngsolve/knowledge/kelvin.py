@@ -2034,7 +2034,7 @@ solver = ScalarPotentialSolver(
     kelvin_center=[cx, cy, cz])        # outer sphere center [m]
 
 solver.SetSourceFromRadia(coil)     # radia.Field -> H1 GridFunction (smooth)
-solver.solve()                         # auto-selects total_reduced for Kelvin
+solver.Solve()                         # auto-selects total_reduced for Kelvin
 B_cf = solver.GetFluxDensity()                  # per-material B CoefficientFunction
 
 # Evaluate B at any point (physical or Kelvin exterior)
@@ -2144,7 +2144,7 @@ from radia.kelvin_source import KelvinPermeabilityFactor
 solver = ScalarPotentialSolver(mesh, iron_domains='iron', mu_r=100,
     kelvin_region='air_outer', kelvin_radius=R, kelvin_center=c)
 solver.SetSourceFromRadia(coil)   # builds Omega_s + H_s as GridFunctions
-solver.solve()                        # auto-selects total_reduced
+solver.Solve()                        # auto-selects total_reduced
 B = solver.GetFluxDensity()
 #
 #     MANUAL (for custom setups):
@@ -2402,7 +2402,7 @@ B_cf = result["B_cf"]
   replace an unspecified pole piece by vacuum. P1 returned H, mu and B refer
   to the same assembled iterate; check both constitutive and iteration change.
 - The interface multiplier makes the assembled system symmetric indefinite:
-  do not run a positive-definite CG on it as it stands. With
+  use the direct solver on Radia 5.7.0. In a Radia release after 5.7.0, with
   `linear_solver="cg"` the solver first eliminates the matching trace
   constraints; the remaining primal system is SPD and is solved by
   AMG-preconditioned CG with a true-residual check. Only the small interface
@@ -2424,7 +2424,20 @@ materials beside B-H iron must be declared in `linear_mu_r_by_material`.
 
 ## Recommended route: total potential in the iron, AMG-CG
 
+A Radia release after 5.7.0 is required for the AMG-CG default, for
+`H = -grad(phi_total)` in linear iron, and for the strict source-trace
+gate with the simplified load API shown below. On 5.7.0 use the direct
+solver. For B-H iron set `source_potential_contract="total_hodge"`,
+`total_source_load="surface_flux"`, and `source_trace_tolerance` explicitly
+to require the surface route. The 5.7.0 linear route retains the source
+remainder. For linked coils use the vector-potential formulation.
+
+Example for a Radia release after 5.7.0.
+
 ```python
+import radia
+from radia.static_electromagnet import SolveStaticElectromagnetMixedTotalReducedOmega
+
 result = SolveStaticElectromagnetMixedTotalReducedOmega(
     mesh, radia.FieldCoefficient(coil, "h"), domain, R_K, kelvin_center,
     order=2, bh_table=table,                  # or linear_mu_r_by_material={...}
@@ -2435,7 +2448,7 @@ trace = result["static_electromagnet_contract"]["source_trace"]
 print(trace["iron_relative_tangential_residual"])
 ```
 
-The iron field is `H = -grad(phi_total)` for linear and B-H iron. A coil that
+On that route the iron field is `H = -grad(phi_total)` for linear and B-H iron. A coil that
 links the iron (a closed core threaded by the winding) has no single-valued
 total potential there: the solve raises `SurfaceFluxGateFailed`. Use a vector
 potential formulation for that geometry; do not raise the tolerance.

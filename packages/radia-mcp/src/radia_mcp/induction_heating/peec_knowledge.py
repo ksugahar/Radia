@@ -287,7 +287,7 @@ phi_inc = ComputePhiIncidentFromFilaments(wp_pts, paths, I_peec, n_quad=20)
 
 # 5. BEM-SIBC solve on workpiece (CACHE THE SOLVER)
 bem = ScalarBIESIBCSolver(wp_mesh)  # one-time ~10s
-sol = bem.solve(phi_inc, Z_s, omega)
+sol = bem.Solve(phi_inc, Z_s, omega)
 H_t_rms = sol['H_t_rms']
 P_total = sol['P_density'] * sol['area']
 ```
@@ -516,8 +516,10 @@ IH_PEEC_BEM_SIBC += SOLVER_CAPACITY
 def _fin_volume_guidance() -> str:
     try:
         from radia.fin_volume import _FIN_VOLUME_RANGE as limits
-    except ImportError:
-        # Standalone MCP installs and older Radia wheels use the published values.
+    except ModuleNotFoundError as error:
+        if error.name != "radia":
+            raise
+        # Standalone MCP installs use the published values.
         limits = {2: (0.657, 6.403), 3: (1.350, 21.952)}
 
     rows = "\n".join(

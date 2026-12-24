@@ -2128,17 +2128,18 @@ overwrite`), it feeds two production paths in this codebase:
 
 ```python
 from radia.coil_from_cad import ExtractCenterlineFromSTEP
-from radia.peec_topology import PEECBuilder, PEECCircuitSolver
+from radia.peec_matrices import PEECBuilder
+from radia.peec_topology import PEECCircuitSolver
 
 path_m, w_m, h_m = ExtractCenterlineFromSTEP("coil.step")  # CAD mm -> m
 b = PEECBuilder()
-prev = b.add_node_at(*path_m[0])
+first = prev = b.add_node_at(*path_m[0])
 for p, w, h in zip(path_m[1:], w_m[1:], h_m[1:]):
     nxt = b.add_node_at(*p)
     b.add_connected_segment(prev, nxt, w, h, sigma=5.8e7,
                             nwinc=3, nhinc=3)
     prev = nxt
-b.add_port(b.nodes[0], b.nodes[-1])
+b.add_port(first, prev)
 solver = PEECCircuitSolver(b.build_topology())
 Z = solver.ComputePortImpedance(freq=1e6)        # R + jωL
 ```

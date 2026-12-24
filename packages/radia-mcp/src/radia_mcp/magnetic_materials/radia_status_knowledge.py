@@ -46,8 +46,8 @@ hysteresis_mat.CommitState()          # commit converged step
 
 Load via:
 ```python
-from radia.hysteresis_io import load_hys_file
-K, eta, f_k_tables = load_hys_file('material.hys')
+from radia.hysteresis_io import ConvertHysteresisLoopsToRadiaPlayModel
+K, eta, f_k_tables = ConvertHysteresisLoopsToRadiaPlayModel('material.hys')
 ```
 
 ## Permanent magnet (no Solve needed for fixed M)

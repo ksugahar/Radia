@@ -108,8 +108,8 @@ topology = builder.build_topology()
 # Compute L, M, k vs frequency
 from radia.peec_topology import PEECCircuitSolver
 solver = PEECCircuitSolver(topology)
-Y = solver.compute_admittance_matrix(freq=85e3)
-# Extract L, M, k from Y
+Z = solver.ComputeImpedanceMatrix(freq=85e3)
+# Extract L, M, k from Z
 
 # Use the winding's measured or modeled AC resistance to estimate copper loss.
 

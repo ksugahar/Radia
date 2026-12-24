@@ -7,9 +7,6 @@ import runpy
 
 PACKAGE = Path(__file__).resolve().parents[1]
 AUDIT = runpy.run_path(str(PACKAGE / "tools" / "check_knowledge_api.py"))
-# The AMS migration note names this module from the released 5.6.0 wheel.
-PUBLISHED_MIGRATION_MODULE = "radia.sparsesolv_ngsolve"
-
 
 def test_knowledge_import_examples():
     radia_source = PACKAGE.parents[1] / "src"
@@ -24,7 +21,7 @@ def test_knowledge_import_examples():
             continue
         for module in sorted(set(AUDIT["cited_modules"](path.read_bytes()))):
             candidate = radia_source.joinpath(*module.split("."))
-            if module == PUBLISHED_MIGRATION_MODULE or module in native_modules or candidate.is_dir():
+            if module in native_modules or candidate.is_dir():
                 continue
             if not any(p.is_file() for p in (
                 candidate.with_suffix(".py"),

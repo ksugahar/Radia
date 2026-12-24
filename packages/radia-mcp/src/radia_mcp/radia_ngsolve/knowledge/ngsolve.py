@@ -3292,7 +3292,7 @@ solver = ESIMFiniteSlabSolver(
     half_thickness=0.005,  # 5mm half-thickness [m]
     bh_curve=bh_curve, sigma=sigma, frequency=freq
 )
-result = solver.solve(H0=1000)
+result = solver.Solve(H0=1000)
 Zs = result['Z']        # includes coth(gamma*t) correction
 rac_rdc = result['R_ac_over_R_dc']
 H_profile = result['H_profile']  # H(z) depth distribution

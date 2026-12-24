@@ -82,9 +82,9 @@ where:
 
 ```python
 import radia
-from radia.hysteresis_io import load_hys_file
+from radia.hysteresis_io import ConvertHysteresisLoopsToRadiaPlayModel
 
-K, eta, f_k_tables = load_hys_file('material.hys')
+K, eta, f_k_tables = ConvertHysteresisLoopsToRadiaPlayModel('material.hys')
 
 # The "B-input Stop model based energy model" = EnergyHysteresisMaterial
 # with the conventional `f_k` shape functions
@@ -505,7 +505,7 @@ Radia's hysteresis_io.py:
 # ...
 ```
 
-Load via `K, eta, f_k = load_hys_file(path)`.
+Load via `K, eta, f_k = ConvertHysteresisLoopsToRadiaPlayModel(path)`.
 
 Procedure to calibrate:
 1. Measure major loop B(H) up/down branches.
