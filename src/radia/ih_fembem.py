@@ -7,7 +7,6 @@ import ngsolve as ng
 
 import numpy as np
 from netgen.meshing import Element2D, Element3D, FaceDescriptor, Mesh, MeshPoint, Pnt
-from scipy.spatial import Delaunay
 
 
 def _cross(a, b):
@@ -117,6 +116,8 @@ def _meridian_cells(polygon, thicknesses, spacing):
     samples = np.vstack((inner, 0.5 * (inner + np.roll(inner, -1, axis=0))))
     distances = np.array([np.linalg.norm(samples - point, axis=1).min() for point in grid])
     core = np.vstack((inner, grid[distances > 0.6 * spacing]))
+
+    from scipy.spatial import Delaunay
 
     def triangulate():
         cells = Delaunay(core).simplices
@@ -420,7 +421,10 @@ def _check_component_flux(mesh, h, components):
                    if all(vertex.nr in vertices for vertex in face.vertices)]
         total = np.sum(flux[indices])
         reference = np.sum(scale[indices])
-        if not (np.isfinite(reference) and abs(total) <= 1e-5 * reference):
+        if not (np.isfinite(reference) and np.isfinite(total)):
+            raise ValueError("H and A must be evaluable anywhere on the workpiece boundary; "
+                             "values defined only on an integration rule are insufficient")
+        if not abs(total) <= 1e-5 * reference:
             raise ValueError("Impressed or auxiliary H has nonzero net flux through a closed component")
 
 
@@ -449,9 +453,12 @@ def _check_surface_fields(mesh, h, a):
             def mapped(points):
                 return trafo(ng.IntegrationRule(points.tolist(), weights.tolist()))
             samples = mapped(points)
-            step = 1e-5
-            tangent = (np.asarray(position(mapped(points + step * direction)))
-                       - np.asarray(position(mapped(points - step * direction)))) / (2 * step)
+            step = .01
+            forward = np.asarray(position(mapped(points + step * direction)))
+            backward = np.asarray(position(mapped(points - step * direction)))
+            forward2 = np.asarray(position(mapped(points + 2 * step * direction)))
+            backward2 = np.asarray(position(mapped(points - 2 * step * direction)))
+            tangent = (8 * (forward - backward) - (forward2 - backward2)) / (12 * step)
             h_values = np.asarray(h(samples))
             a_values = np.asarray(a(samples)) / mu0
             hc = (h_values * tangent).sum(axis=1) * weights
@@ -919,13 +926,86 @@ def ClosedSurfaceComponents(mesh):
         components.append((twice_genus // 2, frozenset(vertex_ids)))
     return components
 
+def _dense_ng_matrix(matrix):
+    values, columns, offsets = matrix.CSR()
+    values, columns, offsets = map(np.asarray, (values, columns, offsets))
+    result = np.zeros((matrix.height, matrix.width))
+    for row, (start, stop) in enumerate(zip(offsets[:-1], offsets[1:])):
+        result[row, columns[start:stop]] = values[start:stop]
+    return result
+
+
+def _projected_layers(mesh, flux, potential, order, dense_bytes_limit):
+    from ngsolve.bem import LaplaceDL, LaplaceSL
+
+    surface = mesh.Boundaries(".*")
+    high = ng.Compress(ng.SurfaceL2(mesh, order=order + 1, dual_mapping=True,
+                                  definedon=surface))
+    # Allow for the native layer, dense conversion and projection mass,
+    # rectangular lifting and its product, and the low-order boundary blocks.
+    estimated = (32 * high.ndof**2 + 24 * high.ndof * max(flux.ndof, potential.ndof)
+                 + 16 * (flux.ndof + potential.ndof)**2)
+    if estimated > dense_bytes_limit:
+        raise ValueError(f"Projected boundary estimate {estimated:,} bytes exceeds the limit")
+
+    trial, test = high.TnT()
+    vx = _dense_ng_matrix((LaplaceSL(trial * ng.ds, use_fmm=False) * test * ng.ds).mat)
+    rule = ng.ds(bonus_intorder=6)
+
+    def mixed(space, field):
+        form = ng.BilinearForm(trialspace=space, testspace=high)
+        form += field * test.Trace() * rule
+        return _dense_ng_matrix(form.Assemble().mat)
+
+    mass = mixed(high, trial.Trace())
+    f = potential.TrialFunction()
+    w = flux.TestFunction()
+    rot = ng.Cross(ng.grad(f).Trace(), ng.specialcf.normal(3))
+
+    def project(rhs):
+        for face in high.Elements(ng.BND):
+            dofs = np.asarray(face.dofs)
+            rhs[dofs] = np.linalg.solve(mass[np.ix_(dofs, dofs)], rhs[dofs])
+        return rhs
+
+    lifting = project(mixed(flux, flux.TrialFunction().Trace()))
+    single = lifting.T @ (vx @ lifting)
+    hyper = np.zeros((potential.ndof, potential.ndof))
+    for dim in range(3):
+        lifting = project(mixed(potential, rot[dim]))
+        hyper += lifting.T @ (vx @ lifting)
+    double_rule = ng.ds(bonus_intorder=1)
+    double = _dense_ng_matrix((LaplaceDL(f * double_rule, use_fmm=False) * w * double_rule).mat)
+    return single, double, hyper
+
+
+class _NativeMatrixAction:
+    """Apply real NGSolve matrices to real or complex coefficient arrays."""
+
+    def __init__(self, matrix):
+        self.matrix = matrix
+
+    @property
+    def T(self):
+        return _NativeMatrixAction(self.matrix.T)
+
+    def __matmul__(self, values):
+        source = ng.CreateVVector(self.matrix.width)
+        target = ng.CreateVVector(self.matrix.height)
+
+        def apply(part):
+            source.FV().NumPy()[:] = part
+            target.data = self.matrix * source
+            return target.FV().NumPy().copy()
+
+        result = apply(values.real)
+        return result + 1j * apply(values.imag) if np.iscomplexobj(values) else result
+
+
 class _ClosedBoundary:
     """Dense boundary map and loop correction for a general closed workpiece."""
 
     def __init__(self, mesh, order, loops, *, dense_bytes_limit):
-        from scipy.linalg import cho_factor, cho_solve
-        from scipy.sparse import csr_matrix
-        from ngsolve.bem import LaplaceDL, LaplaceSL
 
         components = ClosedSurfaceComponents(mesh)
         self.components = components
@@ -954,35 +1034,22 @@ class _ClosedBoundary:
         l, w = flux.TnT()
         f, g = potential.TnT()
         normal = ng.specialcf.normal(3)
-        boundary_rule = ng.ds(bonus_intorder=2)
         mass_rule = ng.ds(bonus_intorder=4)
 
         def mixed(trial, test, integrand):
             form = ng.BilinearForm(trialspace=trial, testspace=test)
             form += integrand
-            return _csr(form.Assemble().mat)
+            return form.Assemble().mat
 
-        mass = _csr(ng.BilinearForm(l.Trace() * w.Trace() * mass_rule).Assemble().mat)
-        rows, columns, values = [], [], []
-        for element in flux.Elements(ng.BND):
-            dofs = np.asarray(element.dofs)
-            inverse = cho_solve(cho_factor(mass[dofs][:, dofs].toarray()), np.eye(len(dofs)))
-            rows.extend(np.repeat(dofs, len(dofs)))
-            columns.extend(np.tile(dofs, len(dofs)))
-            values.extend(inverse.ravel())
-        self.inverse_flux_mass = csr_matrix((values, (rows, columns)), shape=mass.shape)
-        self.trace = (self.inverse_flux_mass @ mixed(
-            volume, flux, ng.curl(u).Trace() * normal * w.Trace() * mass_rule)).tocsr()
-        self.trace.eliminate_zeros()
-
-        def surface_curl(value):
-            return ng.Cross(ng.grad(value).Trace(), normal)
-
-        single = _csr((LaplaceSL(l * boundary_rule, use_fmm=False) * w * boundary_rule).mat)
-        double = _csr((LaplaceDL(f * boundary_rule, use_fmm=False) * w * boundary_rule).mat)
-        hyper = _csr((LaplaceSL(surface_curl(f) * boundary_rule, use_fmm=False)
-                      * surface_curl(g) * boundary_rule).mat).toarray()
-        coupling = (double + 0.5 * mixed(potential, flux, f.Trace() * w.Trace() * mass_rule)).toarray()
+        mass = ng.BilinearForm(l.Trace() * w.Trace() * mass_rule).Assemble().mat
+        inverse_mass = mass.Inverse(flux.FreeDofs(), inverse="sparsecholesky")
+        self.inverse_flux_mass = _NativeMatrixAction(inverse_mass)
+        trace = mixed(volume, flux, ng.curl(u).Trace() * normal * w.Trace() * mass_rule)
+        self.trace = _NativeMatrixAction(inverse_mass @ trace)
+        self.flux_mass = _NativeMatrixAction(mass)
+        single, double, hyper = _projected_layers(mesh, flux, potential, order, dense_bytes_limit)
+        coupling = double + 0.5 * _dense_ng_matrix(
+            mixed(potential, flux, f.Trace() * w.Trace() * mass_rule))
 
         indicator_space = ng.H1(mesh, order=1)
         for _, vertices in components:
@@ -993,7 +1060,8 @@ class _ClosedBoundary:
             gauge = np.asarray(ng.LinearForm(indicator * g.Trace() * ng.ds()).Assemble().vec)
             hyper += np.outer(gauge, gauge) / gauge.sum()
         hyper = (hyper + hyper.T) / 2
-        air = single.toarray() + coupling @ cho_solve(cho_factor(hyper), coupling.T)
+        lifted = np.linalg.solve(np.linalg.cholesky(hyper), coupling.T)
+        air = single + lifted.T @ lifted
         self.air = (air + air.T) / 2
         self._SetLoops(loops)
 
@@ -1001,8 +1069,6 @@ class _ClosedBoundary:
         return self.air @ flux
 
     def _SetLoops(self, loops):
-        from scipy.linalg import cholesky, solve_triangular
-
         self.loop_h = [h for h, _ in loops]
         self.loop_flux = [self.NormalFlux(h) for h in self.loop_h]
         self.loop_columns = np.empty((self.volume.ndof, len(loops)))
@@ -1023,8 +1089,8 @@ class _ClosedBoundary:
         gram = (gram + gram.T) / 2
         if np.linalg.eigvalsh(gram)[0] <= 1e-10 * scale:
             raise ValueError("Auxiliary loops do not form an independent positive basis")
-        self.loop_factor = cholesky(gram, lower=True)
-        self.loop_columns = solve_triangular(self.loop_factor, self.loop_columns.T, lower=True).T
+        self.loop_factor = np.linalg.cholesky(gram)
+        self.loop_columns = np.linalg.solve(self.loop_factor, self.loop_columns.T).T
 
     def _LinearLoad(self, space, coefficient):
         def assemble(part):
@@ -1052,8 +1118,6 @@ class _ClosedBoundary:
         return ng.Integrate(integrand, self.mesh, ng.BND, order=24) - loop_flux @ self.Apply(flux)
 
     def Drive(self, h, a):
-        from scipy.linalg import solve_triangular
-
         _check_component_flux(self.mesh, h, self.components)
         _check_surface_fields(self.mesh, h, a)
         flux = self.NormalFlux(h)
@@ -1062,12 +1126,80 @@ class _ClosedBoundary:
             return incident
         links = np.array([self.FluxLinkage(a / (4e-7 * np.pi), loop_h, flux, loop_flux)
                           for loop_h, loop_flux in zip(self.loop_h, self.loop_flux)])
-        return incident - self.loop_columns @ solve_triangular(self.loop_factor, links, lower=True)
+        return incident - self.loop_columns @ np.linalg.solve(self.loop_factor, links)
+
+class _RealKrylovOperator(ng.BaseMatrix):
+    def __init__(self, size, apply):
+        super().__init__()
+        self.size = size
+        self.apply = apply
+
+    def Height(self):
+        return self.size
+
+    def Width(self):
+        return self.size
+
+    def IsComplex(self):
+        return False
+
+    def CreateRowVector(self):
+        return ng.CreateVVector(self.size)
+
+    def CreateColVector(self):
+        return self.CreateRowVector()
+
+    def Mult(self, source, target):
+        target.FV().NumPy()[:] = self.apply(source.FV().NumPy())
+
+
+class _NativeVolume:
+    def __init__(self, field, rule, rules, sigma, omega):
+        self.points = rule.ndof
+        self.periods = 1
+        self.weight = ng.LinearForm(rule.TestFunction() * ng.dx(intrules=rules)).Assemble().vec.FV().NumPy().copy()
+        self.nu = ng.GridFunction(rule)
+        self.increment = ng.GridFunction(rule)
+        self.amplitude_squared = ng.GridFunction(rule)
+        pair = field.space
+        real, imag = field.components
+        br, bi = ng.curl(real), ng.curl(imag)
+        self.flux_squared = (br * br + bi * bi).Compile()
+        (ur, ui), (vr, vi) = pair.TnT()
+        test_flux = br * ng.curl(vr) + bi * ng.curl(vi)
+        trial_flux = br * ng.curl(ur) + bi * ng.curl(ui)
+        self.residual = ng.LinearForm(pair)
+        residual = ng.SymbolicLFI(self.nu * test_flux + omega * sigma * (real * vi - imag * vr),
+                                  simd_evaluate=False)
+        self.tangent = ng.BilinearForm(pair)
+        tangent = ng.SymbolicBFI(
+            self.nu * (ng.curl(ur) * ng.curl(vr) + ng.curl(ui) * ng.curl(vi))
+            + self.increment * trial_flux * test_flux + omega * sigma * (ur * vi - ui * vr),
+            simd_evaluate=False)
+        for kind, quadrature in rules.items():
+            residual.SetIntegrationRule(kind, quadrature)
+            tangent.SetIntegrationRule(kind, quadrature)
+        self.residual += residual
+        self.tangent += tangent
+
+    def Amplitude(self):
+        self.amplitude_squared.Interpolate(self.flux_squared)
+        return np.sqrt(self.amplitude_squared.vec.FV().NumPy())
+
+    def Residual(self, secant, differential, amplitude):
+        self.nu.vec.FV().NumPy()[:] = secant
+        self.increment.vec.FV().NumPy()[:] = np.divide(
+            differential - secant, amplitude**2, out=np.zeros_like(secant),
+            where=amplitude > np.sqrt(np.finfo(float).tiny))
+        if not np.isfinite(self.increment.vec.FV().NumPy()).all():
+            raise ValueError("Workpiece radial reluctivity increment must be finite")
+        return self.residual.Assemble().vec.FV().NumPy().copy()
+
 
 class _ClosedVolumeInverse:
     """Volume-only sparse Cholesky preconditioner for the general boundary route."""
 
-    def __init__(self, volume, rule, rules, conductivity, omega, reluctivity):
+    def __init__(self, volume, rule, rules, conductivity, omega, reluctivity, surface_coefficient):
         space = ng.HCurl(volume.mesh, order=volume.globalorder, complex=True)
         u, v = space.TnT()
         nu = ng.GridFunction(rule)
@@ -1078,6 +1210,9 @@ class _ClosedVolumeInverse:
         for kind, quadrature in rules.items():
             integrator.SetIntegrationRule(kind, quadrature)
         form += integrator
+        normal = ng.specialcf.normal(3)
+        form += (surface_coefficient * (ng.curl(u).Trace() * normal)
+                 * (ng.curl(v).Trace() * normal)) * ng.ds(bonus_intorder=4)
         self.factor = form.Assemble().mat.Inverse(space.FreeDofs(), inverse="sparsecholesky")
         self.source = self.factor.CreateColVector()
         self.result = self.factor.CreateRowVector()
@@ -1191,6 +1326,9 @@ class _ReactionExpansion:
 class VolumeFEMBEMSource:
     """Induction heat source for a closed conducting workpiece.
 
+    Impressed and auxiliary H and A must be evaluable anywhere on the
+    workpiece boundary, including on its edges and between quadrature points.
+
     Supply auxiliary (H, A) pairs for the handles of a general closed mesh.
     For a mesh from RevolveLayeredMesh, supply its plane count and loop fields.
     All drive and auxiliary fields are NGSolve coefficient functions in SI.
@@ -1262,11 +1400,11 @@ class VolumeFEMBEMSource:
             self._SolveUpdate(temperature, initial_relative_permeability, map)
 
     def _SolveUpdate(self, temperature, initial_relative_permeability, map_groups):
-        from scipy.sparse.linalg import LinearOperator, gmres
-
         mesh, boundary = self.mesh, self.boundary
         volume = boundary.volume
         general = isinstance(boundary, _ClosedBoundary)
+        if not general:
+            from scipy.sparse.linalg import LinearOperator, gmres
         size = volume.ndof
         omega = 2 * np.pi * self.frequency
         mu0 = 4e-7 * np.pi
@@ -1274,13 +1412,12 @@ class VolumeFEMBEMSource:
         field = ng.GridFunction(pair)
         real, imag = field.components
         field_values = field.vec.FV().NumPy()
-        if not hasattr(boundary, "period_curl"):
+        if not hasattr(boundary, "material_rule"):
             rule = ng.comp.IntegrationRuleSpace(mesh, order=2 * self.order)
             rules = rule.GetIntegrationRules()
-            orbits = np.arange(size)[None, :] if general else boundary.volume_orbits
-            boundary.period_curl = _PeriodCurl(volume, rule, rules, orbits)
+            if not general:
+                boundary.period_curl = _PeriodCurl(volume, rule, rules, boundary.volume_orbits)
             boundary.material_rule = rule, rules
-        curl = boundary.period_curl
         rule, rules = boundary.material_rule
         temp, sigma = (ng.GridFunction(rule) for _ in range(2))
         temp.Interpolate(temperature if isinstance(temperature, ng.CF) else ng.CF(temperature))
@@ -1290,14 +1427,17 @@ class VolumeFEMBEMSource:
         if not np.all(np.isfinite(conductivity) & (conductivity > 0)):
             raise ValueError("Workpiece conductivity must be positive and finite")
 
+        curl = _NativeVolume(field, rule, rules, sigma, omega) if general else boundary.period_curl
         u, v = volume.TnT()
         mass_form = ng.BilinearForm(volume)
         mass_integrator = ng.SymbolicBFI(omega * sigma * u * v, simd_evaluate=False)
         for element, quadrature in rules.items():
             mass_integrator.SetIntegrationRule(element, quadrature)
         mass_form += mass_integrator
-        mass = _csr(mass_form.Assemble().mat)
-        mass.eliminate_zeros()
+        assembled_mass = mass_form.Assemble().mat
+        mass = _NativeMatrixAction(assembled_mass) if general else _csr(assembled_mass)
+        if not general:
+            mass.eliminate_zeros()
         mass_blocks = None if general else curl.AverageMassBlocks(mass)
         del mass_form
         periods, points = curl.periods, curl.points
@@ -1328,15 +1468,22 @@ class VolumeFEMBEMSource:
                 raise RuntimeError("Nonfinite workpiece field")
             field_values[:] = x
             z = combined(x)
-            flux = curl.Curl(z, map_groups)
-            amplitude_squared = np.sum(flux[..., :periods]**2 + flux[..., periods:]**2, axis=0)
-            amplitude = np.sqrt(amplitude_squared.T.ravel())
+            if general:
+                amplitude = curl.Amplitude()
+            else:
+                flux = curl.Curl(z, map_groups)
+                amplitude_squared = np.sum(flux[..., :periods]**2 + flux[..., periods:]**2, axis=0)
+                amplitude = np.sqrt(amplitude_squared.T.ravel())
             secant, differential = self.material.Reluctivity(temperatures, amplitude)
             if (not np.isfinite(amplitude).all() or
                     not np.all(np.isfinite(secant) & (secant > 0)) or
                     not np.all(np.isfinite(differential) & (differential > 0))):
                 raise ValueError("Workpiece flux and reluctivity must be finite, with positive reluctivity")
             reluctivity = secant.reshape(periods, points).T
+            if general:
+                residual = curl.Residual(secant, differential, amplitude)
+                power = 0.5 * omega * np.vdot(z, mass @ z).real
+                return residual + air(x) - rhs, power, None, reluctivity, differential - secant
             local_amplitude = amplitude.reshape(periods, points).T
             active = local_amplitude > np.sqrt(np.finfo(float).tiny)
             denominator = np.tile(local_amplitude, 2)
@@ -1350,14 +1497,25 @@ class VolumeFEMBEMSource:
             power = 0.5 * omega * np.vdot(z, conductive).real
             return residual + air(x) - rhs, power, unit_flux, reluctivity, radial_increment
 
+        surface_coefficient = 0.
+        if general:
+            vector = np.random.default_rng(0).standard_normal(boundary.flux.ndof)
+            for _ in range(12):
+                image = boundary.inverse_flux_mass @ boundary.Apply(vector)
+                vector = image / np.linalg.norm(image)
+            surface_coefficient = 0.3 * (vector @ boundary.Apply(vector)) / (
+                mu0 * (vector @ (boundary.flux_mass @ vector)))
+
         def preconditioner_for(reluctivity):
             averaged = reluctivity[:, 0] if general else reluctivity.mean(axis=1)
             if general:
-                return _ClosedVolumeInverse(volume, rule, rules, sigma, omega, averaged)
+                return _ClosedVolumeInverse(volume, rule, rules, sigma, omega, averaged, surface_coefficient)
             stiffness = curl.Blocks(averaged, map_groups)
             return _RotationInverse(boundary, stiffness, mass_blocks, self._loop, map_groups)
 
         x = np.zeros(2 * size)
+        if general and initial_relative_permeability is None:
+            initial_relative_permeability = 20.
         if initial_relative_permeability is not None:
             if not np.isfinite(initial_relative_permeability) or initial_relative_permeability <= 0:
                 raise ValueError("Initial relative permeability must be positive and finite")
@@ -1379,28 +1537,47 @@ class VolumeFEMBEMSource:
                 break
             if step == 30:
                 raise RuntimeError(f"Workpiece Newton solve did not converge ({residuals[-1]:.3g})")
-            if step == 0 or steps[-1] > 10:
+            if step == 0 or steps[-1] > (40 if general else 10):
                 preconditioner = None
                 preconditioner = preconditioner_for(reluctivity)
-            material_tangent = curl.PrepareTangent(unit_flux, reluctivity, radial_increment)
+            if general:
+                tangent = _NativeMatrixAction(curl.tangent.Assemble().mat)
+            else:
+                material_tangent = curl.PrepareTangent(unit_flux, reluctivity, radial_increment)
 
             def apply(y):
+                if general:
+                    return tangent @ y + air(y)
                 z = combined(y)
                 return split(curl.Tangent(z, material_tangent, map_groups) + 1j * (mass @ z)) + air(y)
 
             def precondition(y):
                 return split(preconditioner(combined(y)))
 
-            history = []
-            op = LinearOperator((len(x), len(x)), matvec=lambda y: apply(precondition(y)), dtype=float)
             target = 1e-7 if linear else max(1e-6, min(1e-2, 0.1 * error / rhs_norm))
-            y, info = gmres(op, r, rtol=target, restart=150, maxiter=3,
-                            callback=history.append, callback_type="pr_norm")
-            correction = precondition(y)
+            if general:
+                solver = ng.krylovspace.GMRESSolver(
+                    mat=_RealKrylovOperator(len(x), lambda y: apply(precondition(y))),
+                    pre=_RealKrylovOperator(len(x), lambda y: y),
+                    tol=target * 0.3, restart=150, maxiter=450)
+                load = ng.CreateVVector(len(x))
+                load.FV().NumPy()[:] = r
+                result = load.CreateVector()
+                result.data = solver * load
+                correction = precondition(result.FV().NumPy())
+                iterations, info = solver.iterations, 0
+            else:
+                history = []
+                op = LinearOperator((len(x), len(x)), matvec=lambda y: apply(precondition(y)), dtype=float)
+                y, info = gmres(op, r, rtol=target, restart=150, maxiter=3,
+                                callback=history.append, callback_type="pr_norm")
+                correction, iterations = precondition(y), len(history)
             linear_error = np.linalg.norm(apply(correction) - r)
             if info or not np.isfinite(linear_error) or linear_error > target * error:
-                raise RuntimeError("Workpiece linearized solve failed the true residual check")
-            steps.append(len(history))
+                raise RuntimeError(
+                    f"Workpiece linearized solve failed the true residual check "
+                    f"({linear_error:.3g} > {target * error:.3g}; iterations={iterations})")
+            steps.append(iterations)
             for backtrack in range(20):
                 fraction = 0.5**backtrack
                 candidate = x - fraction * correction
@@ -1417,6 +1594,7 @@ class VolumeFEMBEMSource:
         del preconditioner
         self.gf, self.loss, self.power = field, loss, powers[-1]
         self._loss_rules = rules
+        self._reaction_weights = np.tile(curl.weight, curl.periods)
         self._reaction_material = conductivity.copy(), reluctivity.T.ravel().copy()
         self._reaction_expansion = None
         self.update_work = {"krylov_steps": steps, "loss_history": powers, "relative_residuals": residuals}
@@ -1443,8 +1621,7 @@ class VolumeFEMBEMSource:
             locations = sample(ng.CF((ng.x, ng.y, ng.z)))
             field = sample(real) + 1j * sample(imag)
             flux = sample(ng.curl(real)) + 1j * sample(ng.curl(imag))
-            curl = self.boundary.period_curl
-            weights = np.tile(curl.weight, curl.periods)[:, None]
+            weights = self._reaction_weights[:, None]
             currents = (-2j * np.pi * self.frequency * conductivity[:, None]) * field * weights
             moments = (1 / (4e-7 * np.pi) - reluctivity[:, None]) * flux * weights
             self._reaction_expansion = _ReactionExpansion(locations, currents, moments)

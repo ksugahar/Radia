@@ -31,23 +31,35 @@ class LinearMaterial:
         return value, value
 
 
-def _ring(points, radius, height):
-    """Unit-current circular filament, integrated with straight segments."""
+def _ring_coefficient(radius, height):
     angle = 2 * np.pi * np.arange(720) / 720
-    start = np.column_stack((radius * np.cos(angle), radius * np.sin(angle),
-                             np.full_like(angle, height)))
-    end = np.roll(start, -1, axis=0)
-    edges = end - start
-    length = np.linalg.norm(edges, axis=1)
-    fields = []
-    for chunk in np.array_split(points, max(1, (len(points) + 199) // 200)):
-        a, b = chunk[:, None] - start, chunk[:, None] - end
-        na, nb = np.linalg.norm(a, axis=2), np.linalg.norm(b, axis=2)
-        scale = (na + nb) / (4 * np.pi * na * nb * (na * nb + np.sum(a*b, axis=2)))
-        h = np.sum(scale[..., None] * np.cross(a, b), axis=1)
-        av = MU0 / (4 * np.pi) * (np.log((na + nb + length) / (na + nb - length)) / length) @ edges
-        fields.append((h, av))
-    return tuple(np.vstack(parts) for parts in zip(*fields))
+    vertices = np.column_stack((radius * np.cos(angle), radius * np.sin(angle),
+                                np.full_like(angle, height)))
+    position = ng.CF((ng.x, ng.y, ng.z))
+    h = a = ng.CF((0., 0., 0.))
+    for start, end in zip(vertices, np.roll(vertices, -1, axis=0)):
+        u, v = position - ng.CF(tuple(start)), position - ng.CF(tuple(end))
+        nu, nv = ng.sqrt(u * u), ng.sqrt(v * v)
+        length = float(np.linalg.norm(end - start))
+        h += ng.Cross(u, v) * ((nu + nv) / (4 * np.pi * nu * nv * (nu * nv + u * v)))
+        a += ng.CF(tuple((end - start) / length)) * (
+            MU0 / (4 * np.pi) * ng.log((nu + nv + length) / (nu + nv - length)))
+    return h.Compile(), a.Compile()
+
+
+def _radial_coefficient(function, radius):
+    nodes = np.cos(np.pi * (np.arange(24) + .5) / 24)
+    pieces = np.linspace(INNER, OUTER, 7)
+    result = None
+    for low, high in reversed(list(zip(pieces, pieces[1:]))):
+        radii = low + .5 * (nodes + 1) * (high - low)
+        coefficients = np.polynomial.Polynomial.fit(nodes, function(radii), 18).convert().coef
+        local = (2 * radius - low - high) / (high - low)
+        polynomial = complex(coefficients[-1])
+        for coefficient in coefficients[-2::-1]:
+            polynomial = complex(coefficient) + local * polynomial
+        result = polynomial if result is None else ng.IfPos(high - radius, polynomial, result)
+    return result
 
 
 def Run(mode, order, *, moved=False):
@@ -85,28 +97,17 @@ def Run(mode, order, *, moved=False):
         gf.Interpolate(cf, definedon=region)
         return gf.vec.FV().NumPy().reshape(3, -1).T.copy()
 
-    def coefficient(values):
-        gf = ng.GridFunction(vectors)
-        gf.vec.FV().NumPy()[:] = values.T.ravel()
-        return gf
-
-    def complex_coefficient(values):
-        return coefficient(values.real) + 1j * coefficient(values.imag)
-
     points = sample(ng.CF((ng.x, ng.y, ng.z)))
     x, y, z = points.T
     r = np.hypot(x, y)
     c, s = x/r, y/r
     zero = np.zeros_like(r)
     if mode == 0:
-        a = radial(r) * np.cos(axial_wave*z)
         br = axial_wave * radial(r) * np.sin(axial_wave*z)
         bz = (radial(r)/r + derivative(r)) * np.cos(axial_wave*z)
-        av = np.column_stack((-s*a, c*a, zero))
         b = np.column_stack((c*br, s*br, bz))
     else:
         br, bp = -radial(r)*s/r, -derivative(r)*c
-        av = np.column_stack((zero, zero, radial(r)*c))
         b = np.column_stack((c*br-s*bp, s*br+c*bp, zero))
 
     nz = sample(ng.specialcf.normal(3))[:, 2]
@@ -115,13 +116,30 @@ def Run(mode, order, *, moved=False):
                       np.column_stack((c, s, zero)) * np.where(r > .021, 1., -1.)[:, None])
     h = b / (MU0 * MU_R)
     h += (MU_R - 1) * np.sum(h * normal, axis=1)[:, None] * normal
-    reaction_h, reaction_a = _ring(points, .021, .004)
+    radius = ng.sqrt(ng.x**2 + ng.y**2)
+    cosine, sine = ng.x / radius, ng.y / radius
+    profile = _radial_coefficient(radial, radius)
+    slope = _radial_coefficient(derivative, radius)
+    if mode == 0:
+        axial = ng.cos(axial_wave * ng.z)
+        ar = profile * axial
+        br = axial_wave * profile * ng.sin(axial_wave * ng.z)
+        bz = (profile / radius + slope) * axial
+        field_a = ng.CF((-sine * ar, cosine * ar, 0.))
+        field_b = ng.CF((cosine * br, sine * br, bz))
+    else:
+        br, bp = -profile * sine / radius, -slope * cosine
+        field_a = ng.CF((0., 0., profile * cosine))
+        field_b = ng.CF((cosine * br - sine * bp, sine * br + cosine * bp, 0.))
+    normal_cf = ng.specialcf.normal(3)
+    field_h = (field_b + (MU_R - 1) * (field_b * normal_cf) * normal_cf) / (MU0 * MU_R)
+    reaction_h, reaction_a = _ring_coefficient(.021, .004)
     current = (.03 + .02j) * abs(h).max()
-    loop_h, loop_a = _ring(points, .022 if moved else .020, .003 if moved else 0.)
+    loop_h, loop_a = _ring_coefficient(.022 if moved else .020, .003 if moved else 0.)
     source = VolumeFEMBEMSource(
-        mesh, LinearMaterial(), FREQUENCY, complex_coefficient(h - current * reaction_h),
-        complex_coefficient(av - current * reaction_a), loop_h=coefficient(loop_h),
-        loop_a=coefficient(loop_a), planes=8, order=order)
+        mesh, LinearMaterial(), FREQUENCY, field_h - current * reaction_h,
+        field_a - current * reaction_a, loop_h=loop_h,
+        loop_a=loop_a, planes=8, order=order)
     source.Update(20.)
     return dict(mode=mode, order=order, moved=moved, expected_W=exact, power_W=source.power,
                 relative_error=source.power / exact - 1, dofs=source.boundary.volume.ndof,
