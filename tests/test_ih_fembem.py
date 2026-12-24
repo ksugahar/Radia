@@ -313,3 +313,26 @@ def test_general_closed_source_rotates_with_complex_drive():
     field = initial[0] + 1j * initial[1]
     difference = rotated[0] + 1j * rotated[1] - phase * field
     assert np.linalg.norm(difference) <= 1e-6 * np.linalg.norm(field)
+
+
+def test_reaction_multipoles_match_direct_kernel():
+    from radia.ih_fembem import _ReactionExpansion
+
+    rng = np.random.default_rng(729)
+    locations = rng.uniform(-.01, .01, (36, 3))
+    currents = rng.standard_normal((36, 3)) + 1j * rng.standard_normal((36, 3))
+    moments = .001 * (rng.standard_normal((36, 3)) + 1j * rng.standard_normal((36, 3)))
+    points = np.array([[.011, -.002, .003], [.025, .03, .01], [.05, -.005, 0.]])
+    displacement = points[:, None] - locations
+    radius = np.linalg.norm(displacement, axis=2)[..., None]
+    direct_a = 1e-7 * np.sum(currents / radius + np.cross(moments, displacement) / radius**3, axis=1)
+    direct_h = np.sum(
+        (np.cross(currents, displacement) - moments) / radius**3
+        + 3 * np.sum(displacement * moments, axis=2)[..., None] * displacement / radius**5,
+        axis=1,
+    ) / (4 * np.pi)
+    ng.SetNumThreads(2)
+    with ng.TaskManager():
+        potential, field = _ReactionExpansion(locations, currents, moments).Evaluate(points)
+    for actual, expected in [(potential, direct_a), (field, direct_h)]:
+        assert np.linalg.norm(actual - expected) <= 1e-6 * np.linalg.norm(expected)

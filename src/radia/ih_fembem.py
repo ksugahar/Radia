@@ -937,6 +937,101 @@ class _ClosedVolumeInverse:
         return self.result.FV().NumPy().copy()
 
 
+class _ReactionExpansion:
+    """Evaluate reaction multipoles outside the source clusters."""
+
+    def __init__(self, locations, currents, moments):
+        self.locations = np.ascontiguousarray(locations, dtype=float)
+        self.currents = np.asarray(currents, dtype=complex)
+        self.moments = np.asarray(moments, dtype=complex)
+        self.root = self._Cluster(np.arange(len(locations)))
+        self.scale = self.root[2]
+
+    def _Cluster(self, indices):
+        locations = self.locations[indices]
+        minimum, maximum = locations.min(axis=0), locations.max(axis=0)
+        center = (minimum + maximum) / 2
+        radius = np.linalg.norm(locations - center, axis=1).max()
+        return indices, center, radius, None, None
+
+    def _Split(self, cluster):
+        indices = cluster[0]
+        locations = self.locations[indices]
+        axis = np.argmax(np.ptp(locations, axis=0))
+        midpoint = len(indices) // 2
+        order = np.argpartition(locations[:, axis], midpoint)
+        return self._Cluster(indices[order[:midpoint]]), self._Cluster(indices[order[midpoint:]])
+
+    def _Build(self, cluster):
+        from ngsolve.bla import Vec3D
+        from ngsolve.fmm import SingularMLExpansion
+
+        indices, center, radius, _, _ = cluster
+        locations = self.locations[indices]
+        current = self.currents[indices]
+        moment = self.moments[indices]
+        expansions = []
+        for axis in range(3):
+            j, k = (axis + 1) % 3, (axis + 2) % 3
+            # NGSolve dipoles carry the opposite sign to the kernel derivative.
+            dipoles = np.zeros_like(moment)
+            dipoles[:, j], dipoles[:, k] = moment[:, k], -moment[:, j]
+            expansion = SingularMLExpansion(
+                Vec3D(*map(float, center)), max(1.001 * radius, self.scale * 1e-10), 1e-12)
+            expansion.AddCharges(locations, np.ascontiguousarray(current[:, axis]))
+            expansion.AddDipoles(locations, dipoles.real.copy(), 1.)
+            expansion.AddDipoles(locations, dipoles.imag.copy(), 1j)
+            expansion.Calc()
+            expansions.append(expansion)
+        return expansions
+
+    def _Potential(self, points):
+        potential = np.zeros((len(points), 3), dtype=complex)
+        stack = [(self.root, np.arange(len(points)))]
+        while stack:
+            cluster, targets = stack.pop()
+            indices, center, radius, expansions, children = cluster
+            distance = np.linalg.norm(points[targets] - center, axis=1)
+            far = distance > 1.15 * radius
+            if np.any(far):
+                if expansions is None:
+                    expansions = self._Build(cluster)
+                selected = targets[far]
+                for component, expansion in enumerate(expansions):
+                    potential[selected, component] += np.asarray(expansion.Evaluate(points[selected]))
+            if not np.all(far):
+                if len(indices) == 1 or radius == 0:
+                    raise ValueError("Reaction observation coincides with a source point")
+                if children is None:
+                    children = self._Split(cluster)
+                stack.extend((child, targets[~far]) for child in children)
+            if cluster is self.root:
+                self.root = indices, center, radius, expansions, children
+        return potential
+
+    def Evaluate(self, points):
+        points = np.asarray(points, dtype=float)
+        if points.ndim != 2 or points.shape[1] != 3 or not np.isfinite(points).all():
+            raise ValueError("Reaction points must be a finite array of shape (n, 3)")
+        if not len(points):
+            return np.empty((0, 3), complex), np.empty((0, 3), complex)
+        mu0 = 4e-7 * np.pi
+        step = self.scale * 5e-4
+        stencil = np.concatenate([points + multiple * step * axis
+                                  for axis in np.eye(3) for multiple in (1, -1, 2, -2)])
+        values = self._Potential(np.concatenate([points, stencil]))
+        potential = mu0 * values[:len(points)]
+        shifted = values[len(points):].reshape(3, 4, len(points), 3)
+        derivative = (8 * (shifted[:, 0] - shifted[:, 1])
+                      - shifted[:, 2] + shifted[:, 3]) / (12 * step)
+        magnetic_field = np.column_stack((
+            derivative[1, :, 2] - derivative[2, :, 1],
+            derivative[2, :, 0] - derivative[0, :, 2],
+            derivative[0, :, 1] - derivative[1, :, 0],
+        ))
+        return potential, magnetic_field
+
+
 class VolumeFEMBEMSource:
     """Induction heat source for a closed conducting workpiece.
 
@@ -1166,7 +1261,33 @@ class VolumeFEMBEMSource:
         del preconditioner
         self.gf, self.loss, self.power = field, loss, powers[-1]
         self._loss_rules = rules
+        self._reaction_material = conductivity.copy(), reluctivity.T.ravel().copy()
+        self._reaction_expansion = None
         self.update_work = {"krylov_steps": steps, "loss_history": powers, "relative_residuals": residuals}
+
+    def Reaction(self, points):
+        """Return reaction A (T m) and H (A/m) at exterior points."""
+        if self.gf is None:
+            raise RuntimeError("Update must succeed before requesting reaction fields")
+        if self._reaction_expansion is None:
+            rule, _ = self.boundary.material_rule
+            vector = ng.GridFunction(ng.VectorValued(rule, dim=3))
+
+            def sample(coefficient):
+                vector.Interpolate(coefficient)
+                return vector.vec.FV().NumPy().reshape(3, rule.ndof).T.copy()
+
+            conductivity, reluctivity = self._reaction_material
+            real, imag = self.gf.components
+            locations = sample(ng.CF((ng.x, ng.y, ng.z)))
+            field = sample(real) + 1j * sample(imag)
+            flux = sample(ng.curl(real)) + 1j * sample(ng.curl(imag))
+            curl = self.boundary.period_curl
+            weights = np.tile(curl.weight, curl.periods)[:, None]
+            currents = (-2j * np.pi * self.frequency * conductivity[:, None]) * field * weights
+            moments = (1 / (4e-7 * np.pi) - reluctivity[:, None]) * flux * weights
+            self._reaction_expansion = _ReactionExpansion(locations, currents, moments)
+        return self._reaction_expansion.Evaluate(points)
 
     def heat_load(self, test):
         """Build the weak heat load with the accepted electromagnetic loss."""
