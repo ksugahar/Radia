@@ -48,22 +48,25 @@ def _solve_energy_newton(owner, rhs, initial, tolerance, linear_tolerance, max_i
             self.weights = np.full(count, cone._cone_measure() / count)
             self.barrier = self.previous_rhs = None
             self.mass = self
-            self.last = None
+            self.last = self.stale = None
             self.bytes_in = self.bytes_out = self.scalar_bytes = 0
 
         def sample(self, state):
             self.sites = cone.evaluation_apply(np.ascontiguousarray(state), False).reshape(3, -1).T
             self.bytes_in += state.nbytes
             self.bytes_out += self.sites.nbytes
+            self.stale = None
             return self.sites
 
         def _cone_sites(self):
+            if self.stale is not None:   # the last evaluated state, sampled only when its sites are read
+                self.sample(self.stale)
             return self.sites, self.caps, self.weights
 
         def evaluate(self, state, barrier=0., slack=None):
             state = np.ascontiguousarray(state)
-            self.sample(state)
             if slack is None:
+                self.sample(state)
                 radius = np.linalg.norm(self.sites / self.caps[:, None], axis=1)
                 slack = (1. - radius) * (1. + radius)
             if np.any(~np.isfinite(slack) | (slack <= 0.)):
@@ -74,6 +77,7 @@ def _solve_energy_newton(owner, rhs, initial, tolerance, linear_tolerance, max_i
             self.bytes_out += local["gradient"].nbytes + force.nbytes
             self.scalar_bytes += 3 * np.dtype(np.float64).itemsize
             self.last = state.copy(), slack.copy(), barrier
+            self.stale = self.last[0]
             self.energy = local["energy"] + energy
             return self.energy, local["gradient"] + force
 
@@ -979,13 +983,17 @@ def _checked_device_assembly(assembly, arguments):
                            % (assembly.get("compression"), arguments["compression"]))
     counters = assembly.get("hmatrix")
     two_stage = _two_stage_gram(arguments)
-    want_counters = {"aca": _ACA_COUNTERS + (("kernel_rank_sum", "coefficient_bytes") if two_stage else ()),
+    want_counters = {"aca": _ACA_COUNTERS + (("kernel_rank_sum", "coefficient_bytes", "tiled") if two_stage else ()),
                      _GRAM_EXPANSION: _HCA_COUNTERS}.get(arguments["compression"])
     if want_counters is not None and (set(counters) != set(want_counters) or not all(
             type(v) is int and v >= 0 for v in counters.values())):
         raise RuntimeError("HDiv ACA Gram counters rejected: %r" % (counters,))
     assembly["charge_budget"] = _checked_charge_budget(assembly.get("charge_budget"), arguments["compression"])
     expected = _expected_device_ledger(arguments)
+    if two_stage and arguments["compression"] == "aca" and not counters["tiled"]:   # FP64 coefficients stayed packed
+        if arguments.get("fp32_pairs"):
+            raise RuntimeError("FP32 HDiv coefficients were not stored as tiles")
+        del expected["matrix_tiles", "H2D"]
     if arguments.get("fp32_pairs"):
         if not two_stage:   # the two-stage route counts its pairs on the host
             expected["pair_precision_counts", "D2H"] = 16

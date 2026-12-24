@@ -202,7 +202,8 @@ public:
         planTransfer(plan);
         record.transfers.push_back({"analytic_geometry","H2D",block.sources.size()*sizeof(radia_hmatrix_cuda::AnalyticSource)+block.quadrature.size()*sizeof(radia_hmatrix_cuda::QuadraturePoint)});
     }
-    std::size_t coefficientBytes()const{return resident->tileCoefficientBytes();}
+    bool tiled()const{return resident->tileCoefficientBytes()!=0;}
+    std::size_t coefficientBytes()const{return tiled()?resident->tileCoefficientBytes():resident->packedCoefficientBytes();}
     // B and B^T are generated on the device from NGSolve tables; no CSR crosses.
     // Change of the charge basis of a pure order 2 HEX mesh: entry (a, c) for cells, then for faces. Every host lists the same exponents.
     static radia_hmatrix_cuda::HostVector<double> recentring(const FlatInput& flat,const ChargeMapInput& charges,double shift){
@@ -257,7 +258,7 @@ public:
                 oracle.record("patch_charge_indices","D2H",resident->patches->indexDownloadBytes);
             }
             resident->storeTiles(plan,flat.fp32Pairs);
-            oracle.record("matrix_tiles","H2D",resident->tileTaskBytes());
+            if(resident->tileTaskBytes())oracle.record("matrix_tiles","H2D",resident->tileTaskBytes());
         }
         resident->setupPeakOwnedBytes=resident->ownedBytes+(oracleLive?oracle.ownedBytes+builder.scratchBytes:std::max(oracle.ownedBytes,builder.scratchBytes));
         record={flat.family=="mixed"?"device-mixed":flat.family=="hex"?"device-hex":flat.family=="curved-tet"?"device-curved-tet":"device-flat-tet",plan.n,resident->setupPeakOwnedBytes,oracle.launches+builder.launches,{}};
@@ -899,6 +900,7 @@ std::shared_ptr<DeviceOperator> createFlat(const FlatInput& input,const ChargeMa
             auto result=materialize(oracle);
             result->record.counters.push_back({"kernel_rank_sum",oracle.stats.kernelRankSum});
             result->record.counters.push_back({"coefficient_bytes",result->coefficientBytes()});
+            result->record.counters.push_back({"tiled",result->tiled()});
             return result;
         }
         if(block.fp32Pairs&&block.hex&&block.hostTypes.empty())

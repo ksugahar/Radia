@@ -68,9 +68,11 @@ __global__ void flatEvaluationApply(std::size_t ne,std::size_t local,std::size_t
     if(nodes==4)det=affineTet(vertices+12*e,affine);else{const double* row=maps+elementMapDoubles*t;J=tabulatedJacobian(row);det=row[9];}
     const auto q=std::size_t(elementPoints[t]);const int* dofs=elementDofs+e*local;const unsigned char* o=order+e*local;
     const double* S=shapes+(std::size_t(elementClass[e])*rule+k)*local*3;
-    for(int c=0;c<3;++c){radia_hmatrix_cuda::CompensatedDeviceSum sum;
-        for(std::size_t r=0;r<local;++r){const int i=o[r];sum.addProduct(piolaValue(J,det,S+3*i,c),x[dofs[i]]);}
-        v[std::size_t(c)*nq+q]=sum.get();}
+    // The element map is common to all functions of the point: sum in reference components, map once.
+    radia_hmatrix_cuda::CompensatedDeviceSum sum[3];
+    for(std::size_t r=0;r<local;++r){const int i=o[r];const double value=x[dofs[i]];for(int d=0;d<3;++d)sum[d].addProduct(S[3*i+d],value);}
+    const double reference[3]={sum[0].get(),sum[1].get(),sum[2].get()};
+    for(int c=0;c<3;++c)v[std::size_t(c)*nq+q]=piolaValue(J,det,reference,c);
 }
 // g = E^T y, one thread per DOF over its incident (element, slot) entries in
 // ascending element order: deterministic, with no floating-point atomics. For
@@ -137,8 +139,8 @@ __global__ void flatMassDiagnostics(std::size_t nd,const std::size_t* offsets,co
         sum+=fabs(v/d);}
     diagonal[row]=d;rowBound[row]=sum;
 }
-// Frozen material tangent K_rs = sum_q E_qr^T w_q T_q E_qs on the reference mass pattern, in two launches per
-// element batch, with T_q = sec_q I + (dif_q - sec_q) n_q n_q^T (the action of materialPointFields) or the cone tensor.
+// Frozen material tangent K_rs = sum_q E_qr^T w_q T_q E_qs on the reference mass pattern, by element
+// batches, with T_q = sec_q I + (dif_q - sec_q) n_q n_q^T (the action of materialPointFields) or the cone tensor.
 // E = J S/det J, so R_q = w_q J^T T_q J/det^2 acts on the tabulated shapes S: this kernel stores R_q S_j of every point.
 __global__ void flatTangentColumns(std::size_t first,std::size_t count,std::size_t local,std::size_t rule,std::size_t nq,std::size_t nodes,
     const double* vertices,const double* maps,const int* elementClass,const int* elementPoints,const double* shapes,
@@ -159,20 +161,36 @@ __global__ void flatTangentColumns(std::size_t first,std::size_t count,std::size
     const double* S=shapes+(std::size_t(elementClass[e])*rule+k)*local*3;double* out=columns+3*rule*local*(t/rule)+3*k;
     for(std::size_t j=0;j<local;++j)for(int a=0;a<3;++a)out[3*rule*j+a]=R[3*a]*S[3*j]+R[3*a+1]*S[3*j+1]+R[3*a+2]*S[3*j+2];
 }
+// The shapes with the points of one function side by side, as the products below read them.
+__global__ void flatTangentShapes(std::size_t local,std::size_t rule,const double* shapes,double* byFunction){
+    const auto t=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x,block=local*rule;const auto k=(t/local)%rule,i=t%local,c=t/block;
+    for(int a=0;a<3;++a)byFunction[3*(block*c+rule*i+k)+a]=shapes[3*t+a];
+}
+// Element matrix S_i^T R S_j: one thread per pair i>=j writes both triangles, so K is symmetric to the last bit.
+__global__ void flatTangentProducts(std::size_t first,std::size_t count,std::size_t local,std::size_t rule,
+    const int* elementClass,const double* byFunction,const double* columns,double* matrix){
+    const std::size_t pairs=local*(local+1)/2,t=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(t>=count*pairs)return;
+    const auto b=t/pairs,l=t%pairs;std::size_t i=std::size_t((sqrt(8.*double(l)+1.)-1.)/2.);
+    while(i*(i+1)/2>l)--i;
+    while((i+1)*(i+2)/2<=l)++i;
+    const auto j=l-i*(i+1)/2;
+    const double *s=byFunction+3*rule*(std::size_t(elementClass[first+b])*local+i),*v=columns+3*rule*(local*b+j);double sum=0.;
+    for(std::size_t k=0;k<3*rule;++k)sum=fma(s[k],v[k],sum);
+    double* K=matrix+b*local*local;K[i*local+j]=sum;K[j*local+i]=sum;
+}
 // One thread per element-local pair of the batch. A launch adds the elements that come `rank`-th among those of their row's
 // DOF, so no two threads of a launch meet in one slot: ascending element order, no floating-point atomics.
-__global__ void flatTangentEntries(std::size_t first,std::size_t count,std::size_t rank,std::size_t local,std::size_t rule,
-    const int* elementClass,const int* elementDofs,const double* shapes,const std::size_t* incidenceOffsets,const unsigned* incidence,
-    const std::size_t* massOffsets,const std::size_t* massIndices,const double* columns,double* values,int* invalid){
+__global__ void flatTangentEntries(std::size_t first,std::size_t count,std::size_t rank,std::size_t local,
+    const int* elementDofs,const std::size_t* incidenceOffsets,const unsigned* incidence,
+    const std::size_t* massOffsets,const std::size_t* massIndices,const double* matrix,double* values,int* invalid){
     const auto t=std::size_t(blockIdx.x)*blockDim.x+threadIdx.x;if(t>=count*local*local)return;
     const auto b=t/(local*local),e=first+b,i=(t/local)%local,j=t%local;const int* dofs=elementDofs+e*local;
     const auto row=std::size_t(dofs[i]),at=incidenceOffsets[row]+rank;
     if(at>=incidenceOffsets[row+1]||std::size_t(incidence[at])!=e*local+i)return;
     // A periodic element one cell across lists a DOF twice: its first slot takes all of them.
     for(std::size_t m=0;m<j;++m)if(dofs[m]==dofs[j])return;
-    const double* S=shapes+std::size_t(elementClass[e])*rule*local*3+3*i;double sum=0.;
-    for(std::size_t m=j;m<local;++m){if(dofs[m]!=dofs[j])continue;const double* V=columns+3*rule*(local*b+m);
-        for(std::size_t k=0;k<rule;++k){const double* s=S+3*local*k;sum+=s[0]*V[3*k]+s[1]*V[3*k+1]+s[2]*V[3*k+2];}}
+    const double* K=matrix+(b*local+i)*local;double sum=0.;
+    for(std::size_t m=j;m<local;++m)if(dofs[m]==dofs[j])sum+=K[m];
     std::size_t slot=0;if(!isfinite(sum)||!flatMassFind(massOffsets,massIndices,row,std::size_t(dofs[j]),slot)){atomicExch(invalid,1);return;}
     values[slot]+=sum;
 }
@@ -215,14 +233,17 @@ struct FlatEvaluationGroup {
             mostElements=std::size_t(value);
         }
         const std::size_t one=checkedProduct(3*rule,local),batch=std::min(ne,std::max<std::size_t>(1,(std::size_t(1)<<23)/one));
-        Buffer<double> columns;columns.allocate(checkedProduct(batch,one));
+        Buffer<double> byFunction,columns,matrix;byFunction.allocate(shapes.size);
+        columns.allocate(checkedProduct(batch,one));matrix.allocate(checkedProduct(batch,local*local));
+        flatTangentShapes<<<unsigned(shapes.size/(3*local)),unsigned(local),0,stream>>>(local,rule,shapes.data,byFunction.data);check(cudaGetLastError());
         for(std::size_t first=0;first<ne;first+=batch){const auto elements=std::min(batch,ne-first);
             flatTangentColumns<<<unsigned((elements*rule+63)/64),64,0,stream>>>(first,elements,local,rule,nq,nodes,vertices.data,maps.data,classes.data,points.data,
                 shapes.data,v,amplitude,law,weights,coneSlack,coneCap,coneBarrier,columns.data);check(cudaGetLastError());
+            flatTangentProducts<<<unsigned((elements*(local*(local+1)/2)+127)/128),128,0,stream>>>(first,elements,local,rule,classes.data,byFunction.data,columns.data,matrix.data);check(cudaGetLastError());
             for(std::size_t rank=0;rank<mostElements;++rank){
-                flatTangentEntries<<<unsigned((elements*local*local+127)/128),128,0,stream>>>(first,elements,rank,local,rule,classes.data,dofs.data,shapes.data,
-                    incidenceOffsets.data,incidence.data,pattern.offsets.data,pattern.indices.data,columns.data,values,invalid);check(cudaGetLastError());}}
-        check(cudaStreamSynchronize(stream));   // the batch buffer ends here
+                flatTangentEntries<<<unsigned((elements*local*local+127)/128),128,0,stream>>>(first,elements,rank,local,dofs.data,
+                    incidenceOffsets.data,incidence.data,pattern.offsets.data,pattern.indices.data,matrix.data,values,invalid);check(cudaGetLastError());}}
+        check(cudaStreamSynchronize(stream));   // the batch buffers end here
     }
 };
 // Tet, pyramid and hex groups write disjoint points of E x; E^T y sums the groups in order.

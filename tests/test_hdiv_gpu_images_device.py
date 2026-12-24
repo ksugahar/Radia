@@ -48,6 +48,9 @@ SEAM = ("periodic_min", "periodic_max")
 # Off every source plane of the cases: the closed forms are singular on a face (see the refusal test).
 _PROBES = np.array([[0.05, 0.0, 0.0], [0.02, 0.03, 0.012], [0.03, -0.02, 0.02], [0.0, 0.0, 0.03], [0.028, 0.0, 0.0]])
 _BH = [[0.0, 0.0], [200.0, 0.8], [1000.0, 1.4], [5000.0, 1.7], [50000.0, 1.95], [500000.0, 2.6]]
+# A measured table can have thousands of rows: M = 1.6 MA/m * H/(H + 400 A/m), 5001 rows, zero and 0.1 A/m to 500 kA/m.
+_H = np.r_[0.0, np.geomspace(0.1, 5e5, 5000)]
+_LONG_BH = np.c_[_H, 4e-7*np.pi*(_H + 1.6e6*_H/(_H + 400.0))].tolist()
 _KEYS = ("cell_vertices", "face_vertices", "charge_host", "charge_kind", "charge_exponents", "tet_rule", "tri_rule",
          "tet_low_rule", "tri_low_rule", "far_factor", "family", "hex_rules", "hex_bands")
 
@@ -424,12 +427,18 @@ def test_linear_solve_and_field_match_cpu(meshes, request, prepared, cuda, name,
                                          f"actual={same_state['field'].tolist()} expected={field_cpu.tolist()}")
 
 
-@pytest.mark.parametrize("name,order,images", [("cut", 2, dict(image="-x")), ("cut", 2, dict(image="+x")), ("poles", 2, dict(image_cyclic=6))])
+@pytest.mark.parametrize("name,order,images,table", [
+    ("cut", 2, dict(image="-x"), _BH), ("cut", 2, dict(image="+x"), _BH), ("poles", 2, dict(image_cyclic=6), _BH),
+    ("cut", 2, dict(image="-x"), _LONG_BH)], ids=("cut-2-images0", "cut-2-images1", "poles-2-images1", "cut-2-long_table"))
 @pytest.mark.gpu_device
-def test_nonlinear_solve_matches_cpu(meshes, request, prepared, cuda, name, order, images):
-    cpu, x_cpu = _cpu_solve(meshes[name], order, bh_table=_BH, nl_tol=REFERENCE_NL_TOL, **images)
+def test_nonlinear_solve_matches_cpu(meshes, request, prepared, cuda, name, order, images, table):
+    """Guards: the saturated device solve with image terms, and laws of more than 4096 table rows.
+
+    Assumes: the CPU solve of the same mesh, law and images is the reference.
+    """
+    cpu, x_cpu = _cpu_solve(meshes[name], order, bh_table=table, nl_tol=REFERENCE_NL_TOL, **images)
     field_cpu = np.asarray(radia.Field(cpu, "h", _PROBES, algorithm="direct"), dtype=float)
-    with prepared.PreparedHDivNonlinear.FromBHTable(meshes[name], _BH, backend="gpu", order=order, **_RECEIPT, **images) as device:
+    with prepared.PreparedHDivNonlinear.FromBHTable(meshes[name], table, backend="gpu", order=order, **_RECEIPT, **images) as device:
         solved = device.Solve((0.0, 0.0, 1e5), tolerance=1e-9, linear_tolerance=1e-10)
         field_gpu = device.Field(x_cpu, _PROBES, algorithm="direct")["field"]
     relative = np.linalg.norm(solved["x"] - x_cpu)/np.linalg.norm(x_cpu)

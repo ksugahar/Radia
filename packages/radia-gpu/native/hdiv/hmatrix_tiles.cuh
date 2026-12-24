@@ -94,7 +94,8 @@ public:
     std::size_t coefficientBytes = 0, taskBytes = 0, partialCount = 0;   // partialCount: output slots of all tiles
     explicit operator bool() const { return coefficientBytes != 0; }
 
-    void build(const Plan& plan, bool fp32, const Direction* packedDirections, const double* packed, cudaStream_t stream)
+    // False: FP64 tiles do not fit beside the packed FP64 coefficients, which then stay in use.
+    bool build(const Plan& plan, bool fp32, const Direction* packedDirections, const double* packed, cudaStream_t stream)
     {
         if (coefficientBytes) throw std::logic_error("H-matrix tiles are already built");
         struct Range { std::size_t inputs = 0; HostVector<std::size_t> members; };
@@ -153,7 +154,9 @@ public:
         const std::size_t tasks = (projection.size() + product.size())*sizeof(Tile) + (column.size() + row.size() + index.size())*sizeof(unsigned);
         std::size_t free, total;
         check(cudaMemGetInfo(&free, &total));
-        if (!fitsAboveReserve(free, total, bytes + tasks)) throw std::runtime_error("H-matrix tiles would exceed the GPU reserve: " +
+        const bool fits = fitsAboveReserve(free, total, bytes + tasks);
+        if (!fits && !fp32) return false;
+        if (!fits) throw std::runtime_error("H-matrix tiles would exceed the GPU reserve: " +
             std::to_string((bytes + tasks) >> 20) + " MiB needed, " + std::to_string(free >> 20) + " of " + std::to_string(total >> 20) + " MiB free");
         columns.upload(column); rows.upload(row); slots.upload(index);
         if (!projection.empty()) projections.upload(projection);
@@ -168,6 +171,7 @@ public:
         partialCount = slot;
         coefficientBytes = bytes;
         taskBytes = tasks;
+        return true;
     }
     // input: normalized vector in leaf order; output: in charge order.
     void apply(const double* input, double* tmp, double* partial, const std::size_t* permutation, const double* scale, double* output, cudaStream_t stream)

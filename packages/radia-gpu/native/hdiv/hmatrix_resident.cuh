@@ -377,11 +377,12 @@ public:
         oracle.fillDense(p,coefficients.data,permutation.data,scale.data,stream);
         check(cudaStreamSynchronize(stream));materialized=true;
     }
-    // Store the finished coefficients as FP32 or FP64 tiles and release the packed ones.
+    // Store the finished coefficients as FP32 or FP64 tiles and release the packed ones. FP64 coefficients stay packed
+    // when both forms do not fit; tileCoefficientBytes() is then zero.
     void storeTiles(const Plan& p,bool fp32){
         valid();if(p.n!=n||p.directions.size()!=count||p.coefficientCount!=coefficients.size)throw std::invalid_argument("The plan does not match the resident H-matrix");
         const auto packed=checkedProduct(coefficients.size,sizeof(double));
-        tiles.build(p,fp32,directions.data,coefficients.data,stream);
+        if(!tiles.build(p,fp32,directions.data,coefficients.data,stream))return;
         setupPeakOwnedBytes=std::max(setupPeakOwnedBytes,ownedBytes+tiles.coefficientBytes+tiles.taskBytes);
         coefficients.release();ownedBytes+=tiles.coefficientBytes+tiles.taskBytes;ownedBytes-=packed;
         // A range wider than one tile column takes several output slots per row.
@@ -391,6 +392,7 @@ public:
     template<class Table> void preparePatches(const Plan& p,const Table& table,int width);
     std::size_t tileTaskBytes()const{return tiles.taskBytes;}
     std::size_t tileCoefficientBytes()const{return tiles.coefficientBytes;}
+    std::size_t packedCoefficientBytes()const{return coefficients.size*sizeof(double);}
     void assemble(const AnalyticBlock& block){
         valid(true);if(materialized||initialized||count!=1||coefficients.size!=checkedProduct(n,n)||block.sources.size()!=n)
             throw std::invalid_argument("Analytic assembly requires a fresh single dense block");

@@ -92,7 +92,7 @@ def test_mass_ledger_is_the_material_build_without_the_law():
 def test_device_material_builder_downloads_only_scalar_flags_and_counts():
     source = (HDIV / "hdiv_flat_evaluation.cuh").read_text(encoding="utf-8")
     downloads = re.findall(r"cudaMemcpy\w*\(([^;]*)DeviceToHost", source)
-    assert len(downloads) == 4, downloads
+    assert len(downloads) == 5, downloads   # two flags, two counts and the mass bound
     assert all("sizeof(int)" in d or "sizeof(double)" in d for d in downloads), downloads
     assert "cudaMemcpyHostToDevice" not in source and ".uploadChunk(" in source
     for name in ("mass_nonzeros", "mass_flag", "mass_spectral_bound"):
