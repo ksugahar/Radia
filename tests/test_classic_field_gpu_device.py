@@ -18,7 +18,7 @@ def test_classic_snapshot_gpu_field_matches_cpu(exact_geometry):
 
     if not os.environ.get("RADIA_HDIV_NATIVE_TEST_DIR"):
         pytest.skip("Optional GPU lane requires RADIA_HDIV_NATIVE_TEST_DIR")
-    import radia._gpu
+    from radia._gpu import Field
 
     from .test_hdiv_gpu_images_device import FIELD_REL
 
@@ -29,7 +29,7 @@ def test_classic_snapshot_gpu_field_matches_cpu(exact_geometry):
     reference = np.asarray(radia.Field(model, "HB", POINTS))
     individual = [np.asarray(radia.Field(obj, "HB", POINTS)) for obj in (magnets, current)]
     for precision in ("fp64", "mixed", "fp32"):
-        actual = radia_gpu.Field(snapshot, "HB", POINTS, Backend="gpu", Precision=precision)
+        actual = Field(snapshot, "HB", POINTS, Backend="gpu", Precision=precision)
         assert np.isfinite(actual).all()
         for start in (0, 3):
             section = slice(start, start + 3)

@@ -39,7 +39,7 @@ def test_agreement_requires_the_exact_planned_nodes(tmp_path, gate_module):
     report = tmp_path / "report.xml"
     planned = ["tests/test_gpu.py::test_solve[aca]", "tests/test_gpu.py::test_field"]
     solve = '<testcase file="tests/test_gpu.py" name="test_solve[aca]"/>'
-    field = '<testcase file="tests/test_gpu.py" name="test_field"/>'
+    field = r'<testcase file="tests\test_gpu.py" name="test_field"/>'
     for cases in (solve, solve + solve, solve + field.replace("test_field", "test_other")):
         report.write_text(f"<testsuite>{cases}</testsuite>", encoding="utf-8")
         with pytest.raises(RuntimeError, match="Agreement nodes differ"):

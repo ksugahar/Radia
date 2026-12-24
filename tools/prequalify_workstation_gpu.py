@@ -10,7 +10,7 @@ import importlib.metadata as metadata
 import json
 import math
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
 import shutil
 import subprocess
@@ -92,7 +92,10 @@ def require_test_passes(path, planned=None):
                         for tag in ("skipped", "failure", "error")):
         raise RuntimeError("Selected tests must execute and pass without skips")
     if planned is not None:
-        reported = sorted(f"{case.get('file')}::{case.get('name')}" for case in cases)
+        reported = sorted(
+            f"{PureWindowsPath(case.get('file', '')).as_posix()}::{case.get('name')}"
+            for case in cases
+        )
         if reported != sorted(planned):
             raise RuntimeError(f"Agreement nodes differ: planned {sorted(planned)}, reported {reported}")
     return len(cases)
