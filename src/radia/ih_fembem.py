@@ -643,8 +643,7 @@ def _symbol(blocks, harmonic):
 
 class _RotationInverse:
     def __init__(self, boundary, stiffness_blocks, mass_blocks, loop, map_groups=map):
-        from scipy.linalg import block_diag
-        from scipy.sparse import csr_matrix, vstack
+        from scipy.sparse import csr_matrix
 
         self.orbits = orbits = boundary.volume_orbits
         self.size = orbits.size
@@ -656,29 +655,25 @@ class _RotationInverse:
 
         def factorize(harmonic):
             k, m = (_symbol(blocks, harmonic) for blocks in (stiffness_blocks, mass_blocks))
+            trace = _symbol(boundary.trace_blocks, harmonic)
+            air = boundary.symbols[harmonic] / mu0
+            # Only columns participating in the trace or loop can fill in.
+            loop_row = loop[orbits[0]] if harmonic == 0 else None
+            columns = np.unique(trace.indices if loop_row is None else
+                                np.concatenate((trace.indices, np.flatnonzero(loop_row))))
+            local_trace = trace[:, columns].toarray()
+            surface = local_trace.conj().T @ (air @ local_trace)
+            if loop_row is not None:
+                local_loop = loop_row[columns]
+                surface += periods * np.outer(local_loop, local_loop)
+            rows, cols = np.nonzero(surface)
+            k = k + csr_matrix((surface[rows, cols], (columns[rows], columns[cols])), shape=k.shape)
             if harmonic == 0 or 2 * harmonic == periods:
                 k, m = k.real, m.real
             return _HarmonicFactor(k, m)
 
         # SciPy releases SuperLU storage only in the thread that created it.
-        count = periods // 2 + 1
-        factors = [factorize(harmonic) for harmonic in range(count)]
-
-        def reduce_harmonic(harmonic):
-            factor = factors[harmonic]
-            trace = _symbol(boundary.trace_blocks, harmonic)
-            air = boundary.symbols[harmonic] / mu0
-            if harmonic == 0:
-                trace = vstack([trace, csr_matrix(loop[orbits[0]] * np.sqrt(periods))]).tocsr()
-                air = block_diag(air, 1)
-            response = np.column_stack([
-                trace @ factor.Solve(trace[i:i + 64].conjugate().T.toarray())
-                for i in range(0, trace.shape[0], 64)
-            ])
-            correction = np.linalg.solve(np.eye(len(air)) + air @ response, air)
-            return factor, trace, correction
-
-        self.factors = list(map_groups(reduce_harmonic, range(count)))
+        self.factors = [factorize(harmonic) for harmonic in range(periods // 2 + 1)]
 
     def __call__(self, rhs):
         values = np.fft.fft(rhs[self.orbits], axis=0)
@@ -686,14 +681,11 @@ class _RotationInverse:
 
         # Opposite harmonics share a SuperLU factor. Use it serially within each pair.
         def solve_pair(harmonic):
-            factor, trace, correction = self.factors[harmonic]
-            z = factor.Solve(values[harmonic])
-            values[harmonic] = z - factor.Solve(trace.conjugate().T @ (correction @ (trace @ z)))
+            factor = self.factors[harmonic]
+            values[harmonic] = factor.Solve(values[harmonic])
             opposite = (-harmonic) % periods
             if opposite != harmonic:
-                z = factor.Solve(values[opposite], transpose=True)
-                values[opposite] = z - factor.Solve(
-                    trace.T @ (correction.T @ (trace.conjugate() @ z)), transpose=True)
+                values[opposite] = factor.Solve(values[opposite], transpose=True)
 
         list(self.map_groups(solve_pair, range(len(self.factors))))
         result = np.zeros(self.size, dtype=complex)
