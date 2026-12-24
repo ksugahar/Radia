@@ -553,6 +553,10 @@ elements keeps a rule with about 1 % error. For two unit cubes (one element each
 by 0.247) this starts at a gap of about 4 % of the element size; the magnetization is low by 1.1 % at 2 % and by 1.6 % at 1 %,
 compared with the resolved integrals on the same mesh.
 
+Flat BDM2 HEX elements more elongated than about 40 (less when sheared) cannot be divided against themselves. The device
+raises; on the CPU every flat pair of that mesh then uses the closed form and `radia.Solve` warns. On 2x2x1 plates of aspect
+5 to 35, where both apply, the closed form was within 0.2 % of the divided integrals. Refine in the plane, or use order 1.
+
 BDM1 HEX elements across a gap below one sixth of their size: the magnetization of the same cubes is high by up to 1.8 %
 (0.8 % at a gap of 10 %, 1.5 % at 2 %). Both backends warn; elongated elements are not checked. Use order 2, or refine the
 elements at the gap.

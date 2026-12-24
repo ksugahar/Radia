@@ -14,7 +14,8 @@ import pytest
 
 CONVERGED, RANK_CAP = 1, 2
 EPS = 1e-5
-DELTA = 1e-6
+DELTA = 1e-5   # above the row bound EPS*|leaf|/sqrt(32), below the settled-term bound EPS*|leaf|
+PIVOTS = np.r_[1.0, DELTA, 1.0, np.zeros(29)]   # 32 rows: smaller leaves stop as dense storage, not at the cap
 
 
 @pytest.fixture(scope="module")
@@ -30,19 +31,19 @@ def _leaf(cuda, diagonal, outer, cap):
 
 
 def test_a_row_missed_at_the_cap_sends_the_leaf_dense(cuda):
-    report = _leaf(cuda, [1.0, DELTA, 1.0], [0.0, 0.0, 0.0], 2)
+    report = _leaf(cuda, PIVOTS, np.zeros(32), 2)
     assert (report["rank"], report["status"]) == (2, RANK_CAP), f"pivots 1, delta, 1 at cap 2 gave {report}, expected rank 2 and status {RANK_CAP}"
 
 
 def test_room_for_the_missed_row_reaches_it(cuda):
-    report = _leaf(cuda, [1.0, DELTA, 1.0], [0.0, 0.0, 0.0], 3)
+    report = _leaf(cuda, PIVOTS, np.zeros(32), 3)
     assert (report["rank"], report["status"]) == (3, CONVERGED), f"pivots 1, delta, 1 at cap 3 gave {report}, expected rank 3 and status {CONVERGED}"
 
 
 def test_rows_that_agree_at_the_cap_keep_the_factors(cuda):
     outer = np.cos(np.linspace(0.3, 2.5, 32))
     diagonal = np.zeros(32)
-    diagonal[5] = DELTA
+    diagonal[5] = 10 * DELTA   # the same place between the bounds of this larger leaf
     report = _leaf(cuda, diagonal, outer, 2)
     assert (report["rank"], report["status"]) == (2, CONVERGED), f"rank-2 leaf at cap 2 gave {report}, expected rank 2 and status {CONVERGED}"
 
